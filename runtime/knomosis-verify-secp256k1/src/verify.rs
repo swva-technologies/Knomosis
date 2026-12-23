@@ -91,10 +91,9 @@ pub const SIGNATURE_LEN: usize = 64;
 
 /// Length of the Knomosis WIRE signature: Ethereum-style
 /// `(r ‖ s ‖ v)` = 32 + 32 + 1 bytes.  This is the width the L2
-/// `SignedAction.sig` field carries, the width the batch actions-root
-/// leaf binds (Workstream SB ruling R7), and the width the L1
-/// fault-proof game's `terminateOnSingleStep` demands — one
-/// signature format across every stack.
+/// `SignedAction.sig` field carries, the width a blob slot holds, and
+/// the width L1's refutation recovers a key from — one signature
+/// format across every stack.
 pub const WIRE_SIGNATURE_LEN: usize = 65;
 
 /// The Ethereum `v` byte for an even-`y` recovery (recovery id 0).
@@ -222,7 +221,7 @@ pub fn verify(pk: &[u8], msg: &[u8], sig: &[u8]) -> bool {
 ///      runs `ecrecover(digest, v, r, s)`, so a signature whose
 ///      `(r, s)` verifies but whose `v` names the wrong candidate
 ///      point must be rejected HERE too — otherwise the L2 would
-///      admit an action the L1 fault-proof game refuses to defend.
+///      admit an action L1's refutation reads as a no-op.
 ///   3. `(r, s)` must parse with `1 ≤ r, s < n` and be low-s
 ///      (EIP-2 / BIP-62), same as the strict core.
 ///   4. Accept iff the recovered verifying key's SEC1-compressed

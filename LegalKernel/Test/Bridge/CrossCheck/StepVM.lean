@@ -169,9 +169,7 @@ including the cases a happy-path corpus would never reach:
   * a **self-transfer**, where the credit reads the DEBITED state and
     the net change is zero;
   * a **failing precondition**, where `step_impl` no-ops and both cells
-    keep their pre-values — the case the L1 currently REVERTS on, which
-    costs the responsible party the game by timeout rather than
-    settling it;
+    keep their pre-values;
   * a **same-actor chain**, where the payer IS the pool actor.
 -/
 
@@ -321,11 +319,7 @@ chained column asserted the latter, and this asserts the former.
 def multiProofGoldens : List Test.Bridge.CrossCheck.Json :=
   -- The probe signer's REGISTERED key: the SEC1-compressed secp256k1
   -- verifying key for secret scalar `0x01…01` — the same key the
-  -- `knomosis verify-check` self-test vector uses.  Registered so the
-  -- game consumers (`BatchGame.t.sol`, `KnomosisFaultProofGame.t.sol`)
-  -- can sign the probe's canonical digest IN-TEST with `vm.sign` and
-  -- drive the F-A signature gate's honest path; the probes' pre/post
-  -- roots include the registry cell accordingly.
+  -- `knomosis verify-check` self-test vector uses.
   let signerPk : ByteArray := ByteArray.mk
     #[0x03,0x1b,0x84,0xc5,0x56,0x7b,0x12,0x64,0x40,0x99,0x5d,0x3e,0xd5,0xaa,0xba,0x05,
       0x65,0xd7,0x1e,0x18,0x34,0x60,0x48,0x19,0xff,0x9c,0x17,0xf5,0xe9,0xd5,0xdd,0x07,0x8f]
@@ -401,20 +395,6 @@ def multiProofGoldens : List Test.Bridge.CrossCheck.Json :=
         , ("actionKindByte", .num (actionKindByte action).toNat)
         , ("actionFieldsHex", .str (hx (actionFieldsForL1 action)))
         , ("signerNat", .num signer.toNat)
-          -- The pre-state's expected nonce for the signer — the only
-          -- value the admission gate accepts a signature over, and
-          -- what the F-A digest recomputation uses.  Redundant with
-          -- the frontier's nonce cell; emitted so a consumer can sign
-          -- the digest without first decoding the cell.
-        , ("signerNonceNat", .num (Authority.expectsNonce es signer))
-          -- F-A: the signer's registry cell — its pre-value (empty =
-          -- canonically absent, the unregistered case) and its opening
-          -- against the PRE-state root, as `terminateOnSingleStep`
-          -- takes it.
-        , ("registryValueHex",
-           .str (hx (getCellValue es (.registry signer))))
-        , ("registryProof",
-           Test.Bridge.CrossCheck.proofJson (proveStateCells hashBytes es [.registry signer]))
         , ("l2LogIndex", .num idx)
         , ("proof", Test.Bridge.CrossCheck.proofJson b.proof)
         , ("cellCount", .num b.cells.length)

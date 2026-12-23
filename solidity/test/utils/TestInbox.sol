@@ -8,6 +8,7 @@ import {IKnomosisInbox} from "src/interfaces/IKnomosisInbox.sol";
 
 /// @notice An inbox that says what a test tells it.
 contract TestInbox is IKnomosisInbox {
+    uint256 public immutable START = block.number;
     mapping(uint256 turn => uint256 count) internal _slots;
     mapping(uint256 period => bool) public hasBatch;
     mapping(uint256 period => uint256) public reposted;

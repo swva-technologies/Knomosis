@@ -276,7 +276,7 @@ import LegalKernel.Bridge.ReceiptVerifiedClaim
 import LegalKernel.Bridge.WithdrawalRoot
 import LegalKernel.Bridge.WithdrawalProof
 -- The fault proof: the state's cells and their tree, the per-action
--- write sets, the terminal step's verifier and the bisection game.
+-- write sets, the step's verifier, refutation and the claim chain.
 import LegalKernel.FaultProof.Cell
 import LegalKernel.FaultProof.CellValue
 import LegalKernel.FaultProof.CellStore
@@ -297,27 +297,17 @@ import LegalKernel.FaultProof.SlotVerifier
 import LegalKernel.FaultProof.ClaimChainRefuter
 import LegalKernel.FaultProof.Refutation
 import LegalKernel.FaultProof.PolicyTableAdjudicable
-import LegalKernel.FaultProof.Step
-import LegalKernel.FaultProof.Game
 import LegalKernel.FaultProof.Coherence
 import LegalKernel.FaultProof.AbsentCellCreation
-import LegalKernel.FaultProof.GameTransitionEdgeCases
 import LegalKernel.FaultProof.StepVMCoherence
-import LegalKernel.FaultProof.TerminateBundle
-import LegalKernel.FaultProof.Strategy
-import LegalKernel.FaultProof.Honesty
-import LegalKernel.FaultProof.Settlement
 import LegalKernel.FaultProof.KeyDerivation
 import LegalKernel.FaultProof.StateCells
 import LegalKernel.FaultProof.SmtTree
 import LegalKernel.FaultProof.StateTree
-import LegalKernel.FaultProof.ActionsRoot
-import LegalKernel.FaultProof.ActionFieldsInjective
 import LegalKernel.FaultProof.HonestPreimages
 import LegalKernel.FaultProof.SmtInjective
 import LegalKernel.FaultProof.StateCellsInjective
 import LegalKernel.FaultProof.ProductionApply
-import LegalKernel.Encoding.GameState
 import LegalKernel.Meta.Headlines
 import LegalKernel.Meta.HashWitnesses
 import LegalKernel.Meta.ClaimWitnesses
@@ -340,6 +330,6 @@ namespace LegalKernel
     Lives outside `LegalKernel.Kernel` so that the trusted-core file
     contains only the §4.12 listing — the TCB audit tool can therefore
     enumerate `Kernel.lean` without seeing convenience constants. -/
-def kernelVersion : String := "0.14.28"
+def kernelVersion : String := "0.14.29"
 
 end LegalKernel

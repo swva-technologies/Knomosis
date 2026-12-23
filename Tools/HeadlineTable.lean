@@ -51,7 +51,7 @@ structure Entry where
   owedTo : Option String
   deriving Inhabited, BEq, Repr
 
-/-- `LegalKernel.FaultProof.Game` ↦ `FaultProof/Game.lean`. -/
+/-- `LegalKernel.FaultProof.Smt` ↦ `FaultProof/Smt.lean`. -/
 def fileOfModule (m : Name) : String :=
   let parts := m.components.map toString
   let parts := match parts with

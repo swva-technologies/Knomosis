@@ -13,8 +13,8 @@
 //! Gated on the Lean binary's presence at `<repo>/.lake/build/bin/
 //! knomosis` (built by `lake build`).  When absent — e.g. the
 //! Rust-only `ci-rust.yml` job, which never builds the Lean side —
-//! these tests SKIP rather than fail, mirroring the observer /
-//! event-subscribe crates' `real_knomosis_*` tests.
+//! these tests SKIP rather than fail, mirroring the
+//! event-subscribe crate's `real_knomosis_*` tests.
 //!
 //! These tests need NO signed actions (so the dev binary's `Verify`
 //! opaque returning `false` is irrelevant): the gas-pool genesis wiring
@@ -206,14 +206,12 @@ fn gas_pool_genesis_distinct_from_plain() {
     );
 }
 
-/// `export-terminate-bundle` runs under the log's own settings: a
-/// differing gas-pool cap is refused (exit 2) before anything is
-/// computed, and with no gas-pool flag the caps are read back from the
-/// sidecar.  The observer's terminate calldata is computed against
-/// `commitExtendedState`, which includes the gas-pool declaration, so a
-/// bundle built under other caps would be against the wrong root.
+/// `replay-up-to` runs under the log's own settings: a differing gas-pool
+/// cap is refused (exit 2) before anything is computed, and with no
+/// gas-pool flag the caps are read back from the sidecar.  The state root
+/// includes the gas-pool declaration, so other caps give another root.
 #[test]
-fn gas_pool_export_terminate_bundle_config_checked() {
+fn gas_pool_replay_up_to_config_checked() {
     let Some(bin) = locate_knomosis_binary() else {
         eprintln!("[SKIP] knomosis binary not found; run `lake build` to enable this test.");
         return;
@@ -237,7 +235,7 @@ fn gas_pool_export_terminate_bundle_config_checked() {
     );
     assert_eq!(code, Some(0), "gas-pool serve should exit 0");
 
-    // export-terminate-bundle with a WRONG cap → gas-pool-config error
+    // replay-up-to with a WRONG cap → gas-pool-config error
     // (the sidecar check fires before the idx bound check).
     let (code, stderr) = run_stderr(
         &bin,
@@ -247,16 +245,12 @@ fn gas_pool_export_terminate_bundle_config_checked() {
             "999",
             "--gas-pool-bold-cap",
             "3000",
-            "export-terminate-bundle",
+            "replay-up-to",
             log_s,
             "0",
         ],
     );
-    assert_eq!(
-        code,
-        Some(2),
-        "wrong-cap export-terminate-bundle must exit 2"
-    );
+    assert_eq!(code, Some(2), "wrong-cap replay-up-to must exit 2");
     assert!(
         stderr.contains("gas-pool-config"),
         "expected a gas-pool-config error, got stderr: {stderr}"
@@ -264,18 +258,10 @@ fn gas_pool_export_terminate_bundle_config_checked() {
 
     // With no gas-pool flag the setting is the log's, so the command
     // gets past it to the index check (the log is empty).
-    let (code, stderr) = run_stderr(
-        &bin,
-        &[
-            "--allow-fallback-hash",
-            "export-terminate-bundle",
-            log_s,
-            "0",
-        ],
-    );
-    assert_eq!(code, Some(2), "index 0 of an empty log must exit 2");
+    let (code, stderr) = run_stderr(&bin, &["--allow-fallback-hash", "replay-up-to", log_s, "1"]);
+    assert_eq!(code, Some(2), "index 1 of an empty log must exit 2");
     assert!(
-        stderr.contains("idx 0 >= log length 0") && !stderr.contains("gas-pool-config"),
+        stderr.contains("idx 1 > log length 0") && !stderr.contains("gas-pool-config"),
         "expected the index error, got stderr: {stderr}"
     );
 }

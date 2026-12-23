@@ -69,7 +69,7 @@
 //!
 //! The only way an action can "lose" a stage is for the *entire
 //! action* to be invalidated by an L1-level intervention (e.g. a
-//! successful fault-proof challenge), at which point the kernel
+//! successful refutation), at which point the kernel
 //! treats it as `NotAdmissible` rather than reporting a lower
 //! stage.  The stage ladder reflects forward progress only.
 //!

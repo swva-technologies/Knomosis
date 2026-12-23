@@ -26,7 +26,10 @@ hypothesis or conclusion changes.  When a theorem lands tagged
 
 `status:` is `approved` for every entry a statement reviewer signed off
 on 2026-12-21 (review record below), or `superseded` where RX.8 or the
-VS proofs have since changed the statement (tables below).
+VS proofs have since changed the statement (tables below).  The four GM.3
+entries are superseded too: they were proved, and DG.1c deleted them with
+the two-party game they are about.  `refute_sound`, `refute_complete` and
+`settled_root_true` (`sp3.md`) take their place.
 
 ## Vocabulary
 
@@ -602,7 +605,7 @@ The two existing theorems lose `h_truthful` / `h_kernel_truthful`;
 because the game is; the collision hypothesis is on `hashBytes`.
 
 ### `kernelStepApply_eq_truthRoot`
-status: approved · unit: GM.3
+status: superseded · unit: GM.3
 
 ```lean
 theorem kernelStepApply_eq_truthRoot
@@ -630,7 +633,7 @@ theorem kernelStepApply_eq_truthRoot
   follows RX.2 (`SignedAction` or the log entry that carries one).
 
 ### `honest_challenger_wins_against_invalid_state_root` (restated)
-status: approved · unit: GM.3 · headline (currently `@[headline_owed … "GM.3"]`)
+status: superseded · unit: GM.3
 
 ```lean
 theorem honest_challenger_wins_against_invalid_state_root
@@ -684,7 +687,7 @@ theorem honest_challenger_wins_against_invalid_state_root
   below derives the action from the batch's action root instead.
 
 ### `anchored_challenger_wins` (restated)
-status: approved · unit: GM.3 · headline (currently `@[headline_owed … "GM.3"]`)
+status: superseded · unit: GM.3
 
 ```lean
 theorem anchored_challenger_wins
@@ -734,7 +737,7 @@ theorem anchored_challenger_wins
   pre-state on the true action.
 
 ### `terminate_ok_requires_authentication`
-status: approved · unit: GM.3 · headline (currently `@[headline_owed … "GM.3"]`)
+status: superseded · unit: GM.3
 
 Statement unchanged (see `headlines.md`); GM.3 owes it a witness: a
 game state and terminate that settle, so the inversion's hypothesis is

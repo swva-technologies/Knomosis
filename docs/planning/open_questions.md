@@ -85,7 +85,6 @@ question becomes necessary for a workstream to proceed.
 | **NOW** (was: blocked CL.1) | ~~OQ-DOC-4~~ → **RESOLVED** (synthesis doc annotated in place) | CL.1 (cleanup landing) |
 | **Before EI lands** | OQ-EI-1 (Std `toList_canonical` audit) | EI.1.b |
 | **Before RH lands** | OQ-X-1 (Rust toolchain), OQ-X-2 (corpus format), OQ-RH-2 (re-org alert depth) | RH-H, RH-B.1, RH-G.1 |
-| **Before RH-G ships** | OQ-RH-1 (cell-proof format default) | RH-G.4 (coordinated with SC.2) |
 | **Before SC lands** | (none; OQ-SC-1 resolved in SC.1.c) | SC |
 | **Before WG.1 lands** | OQ-WG-1 (§15 numbering decision) | WG.1.a |
 | **Before CA.3 lands** | OQ-CA-1 (L1EscrowLedger ownership) | CA.3.a |
@@ -138,10 +137,6 @@ OQ-P7-1 (Phase 7 sub-workstream selection)
    └──► every Phase 7 sub-workstream's effort estimate
        (the menu shrinks based on this decision)
 
-OQ-RH-1 (cell-proof format default in observer)
-   ◄── depends on ► SC.2 landing
-   └──► RH-G.4 implementation choice
-
 OQ-CA-1 (L1EscrowLedger type ownership)
    └──► CA.3 implementation
 ```
@@ -190,7 +185,7 @@ OQ-CA-1 (L1EscrowLedger type ownership)
 | OQ-DOC-3 | `Test/Umbrella.lean` build-tag pin lift | RESOLVED | (resolved) | (a) Keep the pin |
 | OQ-DOC-4 | Audit synthesis doc post-AR refresh | RESOLVED | (resolved) | (a) Annotated in place |
 | OQ-EI-1 | EI.1.c necessity (Std `toList_canonical` audit) | RESOLVED | (resolved — EI.0–EI.8 complete) | Audit Std first; ship EI.1.c only if Std lacks |
-| OQ-RH-1 | Witness-state vs SMT cell-proof format default in observer | NEW | RH-G.4 + SC.2 coordination | Pre-SC: witness-state; post-SC: SMT-path |
+| OQ-RH-1 | Witness-state vs SMT cell-proof format default in observer | RESOLVED | (moot: one proof format, and DG.1c deleted the observer) | — |
 | OQ-RH-2 | Deep L1 re-org operator-alert threshold | RESOLVED | (resolved — shipped with RH) | (a) confirmationDepth = 12; halt on deeper |
 | OQ-SC-1 | Cell-proof bitmask format choice | RESOLVED | (resolved during SC.2 spec) | Bitmask + non-empty siblings concatenated |
 | OQ-WG-1 | GENESIS_PLAN §15 chapter numbering | RESOLVED | (resolved — landed as §15D) | (a) Renumber existing §15B → §16 |
@@ -1020,7 +1015,8 @@ crate ships a feature flag `cell-proof-format = {witness, smt}`.
 **Recommendation.**  (a).  Default tracks the L1-contract
 upgrade path.
 
-**Status.**  NEW; resolves when SC.2 reaches mainnet.
+**Status.**  RESOLVED as moot (2026-12-23): there is one proof format,
+and plan unit DG.1c deleted the observer.
 
 ### OQ-RH-2 — Deep L1 re-org operator-alert threshold
 
@@ -1041,8 +1037,8 @@ Both ship simultaneously.
 mechanisms shipped: the `ReorgWindow` sliding window
 (`knomosis-l1-ingest/src/reorg.rs`; shallow re-orgs absorbed,
 deeper ones surface an operator alert) and the
-`--confirmation-depth` CLI escape hatch (default 12) in both
-`knomosis-l1-ingest` and the fault-proof observer.
+`--confirmation-depth` CLI escape hatch (default 12) in
+`knomosis-l1-ingest`.
 
 ### OQ-WG-1 — GENESIS_PLAN §15 chapter numbering
 

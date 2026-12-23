@@ -473,13 +473,13 @@ round trip (see §9.3).
 
 | Operation (scenario) | User tx (gas, measured) | of which calldata (gas) | $ @ 30 gwei, $3k/ETH |
 |---|---:|---:|---:|
-| `depositETH` (v1.0 reference, first deposit) | 57 795 | 64 | ~$5.2 |
-| `depositETHWithFee` (first deposit) | 60 042 | 204 | ~$5.4 |
-| `depositETHWithFee` (repeat deposit) | 42 942 | 204 | ~$3.9 |
-| `depositETHWithFee` (repeat, migration-wired bridge) | 46 046 | 204 | ~$4.1 |
-| `depositERC20` of BOLD (first deposit) | 90 836 | 784 | ~$8.2 |
-| `depositERC20` of BOLD (repeat deposit) | 73 736 | 784 | ~$6.6 |
-| `depositERC20` of BOLD with ETH for budget (repeat deposit) | 79 688 | 784 | ~$7.2 |
+| `depositETH` (v1.0 reference, first deposit) | 57 773 | 64 | ~$5.2 |
+| `depositETHWithFee` (first deposit) | 60 020 | 204 | ~$5.4 |
+| `depositETHWithFee` (repeat deposit) | 42 920 | 204 | ~$3.9 |
+| `depositETHWithFee` (repeat, migration-wired bridge) | 46 024 | 204 | ~$4.1 |
+| `depositERC20` of BOLD (first deposit) | 90 814 | 784 | ~$8.2 |
+| `depositERC20` of BOLD (repeat deposit) | 73 714 | 784 | ~$6.6 |
+| `depositERC20` of BOLD with ETH for budget (repeat deposit) | 79 666 | 784 | ~$7.2 |
 | BOLD `approve` (prerequisite, fresh allowance) | 45 961 | 644 | ~$4.1 |
 | `withdrawWithProof` ETH (canonical 64-sibling proof) | 247 130 | 38 148 | ~$22.2 |
 | `withdrawWithProof` BOLD (canonical 64-sibling proof) | 263 477 | 38 172 | ~$23.7 |
@@ -489,13 +489,12 @@ round trip (see §9.3).
 | `emergencyDisableAmm` | 44 789 | 64 | ~$4.0 |
 | `confirmDisable` (3-of-N multisig, non-final confirmation) | 59 615 | 64 | ~$5.4 |
 | `confirmDisable` (3-of-N multisig, threshold-th — executes disable) | 107 778 | 64 | ~$9.7 |
-| Auto-trigger close (first branch, ETH, in shutdown) | 53 640 | 64 | ~$4.8 |
-| Auto-trigger close (last branch, rETH, in shutdown) | 68 896 | 64 | ~$6.2 |
-| Auto-trigger probe (no shutdown — reverts) | 47 100 | 64 | ~$4.2 |
-| `executeStepToRootMulti` (terminal step, 7 distinct cells) | 170 227 | 12 784 | ~$15.3 |
-| `executeStepToRootMulti` (terminal step, one cell deduped, 6 cells) | 154 953 | 12 072 | ~$13.9 |
-| `submitStateRoot` (one batched record; amortise over the batch size) | 241 085 | 1 368 | ~$21.7 |
-| `terminateOnSingleStep` (action inclusion proof + adjudicated step) | 348 925 | 18 472 | ~$31.4 |
+| Auto-trigger close (first branch, ETH, in shutdown) | 53 618 | 64 | ~$4.8 |
+| Auto-trigger close (last branch, rETH, in shutdown) | 68 874 | 64 | ~$6.2 |
+| Auto-trigger probe (no shutdown — reverts) | 47 078 | 64 | ~$4.2 |
+| `executeStepToRootMulti` (one action, 7 distinct cells) | 172 095 | 13 040 | ~$15.5 |
+| `executeStepToRootMulti` (one action, one cell deduped, 6 cells) | 156 674 | 12 328 | ~$14.1 |
+| `KnomosisInbox.post` (one full blob, after the first lap) | 48 499 | 356 | ~$4.4 |
 <!-- END GP.11.9 GENERATED BASELINE TABLE -->
 
 ### 9.3 Cost-structure observations
@@ -572,37 +571,11 @@ the committed baseline, which is why adjacent variant rows exist):
   first fee-split deposit; the no-shutdown probe "up to ~100k" vs a
   measured 47 205).
 
-### 9.5 Rollup economics: batched submission amortisation (Workstream SB)
+### 9.5 What an action costs on L1
 
-Batched state-root submission changed the L2's cost structure from
-**one L1 record per action** to **one L1 record per batch**.  A
-`submitStateRoot(end, prevEnd, stateCommit, actionsRoot)` covers every
-L2 action in `[prevEnd, end)` with one fixed-size record, one bond,
-and one chain-link fold — its gas is **batch-size-independent** (the
-measured `submitStateRoot_batch` row: 241 085 gas, of which 1 368 is
-the fixed 4-word calldata).  The amortised L1 cost per L2 action is
-therefore that constant divided by the batch size:
-
-| Batch size B | Amortised L1 gas / action | $ / action @ 30 gwei, $3k/ETH |
-|---:|---:|---:|
-| 1 (the retired per-action regime) | 241 085 | $21.70 |
-| 10 | 24 109 | $2.17 |
-| 100 | 2 411 | $0.217 |
-| 1 000 | **241** | **$0.0217** |
-| 10 000 | 24.1 | $0.00217 |
-| 65 536 (the default `MAX_ACTIONS_PER_BATCH`) | 3.7 | $0.00033 |
-
-At the reference cadence (a batch of 1 000 actions), an L2 action
-carries **≈241 gas of amortised L1 cost ≈ 2.2¢** — the same class as
-established optimistic rollups, versus ~$21.7/action under the
-retired one-record-per-action regime.  The batch size is an
-operational choice: larger batches amortise further but delay
-finalisation (the whole batch shares one dispute window) and
-concentrate more actions under one bond.
-
-**Once actions are posted in blobs** (plan units DA.1a to DG.2, not built
-yet), a turn of 6 minutes has one posting and a claim covers 60 turns.
-Estimated L1 gas per action, blob gas at its lowest price
+A turn of 6 minutes has one posting, whatever is in it, and a claim covers
+60 turns.  So the L1 cost of an action falls with the number of actions that
+share the turn.  Estimated L1 gas per action, blob gas at its lowest price
 (`docs/planning/blob_da_design.md` §7.2; DG.7 replaces the estimates):
 
 | Actions in the turn | Gas per action now | After the Glamsterdam fork |
@@ -613,30 +586,13 @@ Estimated L1 gas per action, blob gas at its lowest price
 | 360 | 129 | 149 |
 | 3,272 (a full turn) | 22 | 24 |
 
-**The dispute path is priced separately and paid only when a batch is
-disputed.**  The measured `terminateOnSingleStep_withInclusion` row —
-467 416 gas ≈ $42.1 — is the terminal transaction of a batch
-dispute: the disputed action re-derived as its signature-bound leaf,
-verified by inclusion against the batch's submitted actions root, its
-SIGNATURE verified against the signer's registered key, and the whole
-step adjudicated on the step VM's deduplicating multiproof.  Bisection
-moves before it are small fixed-cost calls (a midpoint store, an
-agree/disagree flag).  On the honest path nobody pays any of this;
-the game's bond economics (§`deployment_parameters.md`) make the
-loser fund the winner, so the expected cost of DEFENDING a correct
-batch is the bond's opportunity cost, not the gas.
+The measured posting is the `inboxPost_fullBlob` row of §9.2.  It is the
+first posting of its period, which also marks the period as used and draws
+the holders of the next one; the others of the period write one word less
+each.
 
-Part of the row is Workstream F-A's signature check: a proof
-opening the signer's
-registry cell against the disputed range's pre-root, a MODEXP call
-decompressing the SEC1 key, `ecrecover` over the digest, and the
-§8.8.5 EIP-712 digest rebuilt on-chain from the packed action
-fields.  It buys the property the fault proof was missing — before
-it, a batch could commit an action nobody signed and the terminal
-step would DEFEND it, because the step VM cannot evaluate the
-signature scheme.  The cost lands on a path taken only under dispute
-and funded by the losing party's bond, so it does not touch the
-per-action amortised figure above.
+A refutation is paid only when a claim is false, and the false claim's bond
+pays for it (`docs/economic_incentive_analysis.md` §2).
 
 ### 9.6 One AMM venue: the L2 reserve swap
 
@@ -653,8 +609,8 @@ mirror at Action 23 — was **excised before any deployment existed**
 (no contract was live, so no liquidity was stranded).  The
 excision closes what would otherwise be a standing two-venue price
 gap: one pool means one spot price, no arbitrage channel to monitor,
-and no L1→L2 swap-mirror pipeline to build.  An L2 swap costs ~241
-gas of amortised L1 (§9.5); users needing L1-side ETH↔BOLD
+and no L1→L2 swap-mirror pipeline to build.  What an L2 swap costs on L1
+is in §9.5; users needing L1-side ETH↔BOLD
 conversion use an external DEX.  Action index 23 and Event tag 21
 are permanent holes: the decoders on all three stacks refuse them
 like never-assigned tags, and they must never be reused.

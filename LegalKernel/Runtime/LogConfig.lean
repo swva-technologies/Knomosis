@@ -34,8 +34,7 @@ Every command that touches a log goes through `LogConfig.resolve`, once:
   * a setting not given is read back from the sidecar.
 
 So a reader that carries none of the producer's flags (the
-`knomosis-replay` auditor, the exporters, the fault-proof observer)
-runs under the producer's configuration, and no command can replay a
+`knomosis-replay` auditor, `replay-up-to`, a read-only `serve`) runs under the producer's configuration, and no command can replay a
 log under a different one.  With neither a flag nor a sidecar the
 default applies.
 

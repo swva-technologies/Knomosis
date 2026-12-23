@@ -41,14 +41,14 @@ overview that points here.
  ┌──────────────────────────────┐      ┌────────────────────────────┐   ┌──────────┐
  │ KnomosisBridge (custody)      │◄─────┤ knomosis-host (sequencer)  │   │  Licio   │
  │ KnomosisIdentityRegistry      │      │   admit → append event log │   │  Hono    │
- │ KnomosisStateRootSubmission   │◄────►│ knomosis-l1-ingest         │   │  BFF     │
- │ KnomosisFaultProofGame + StepVM│     │ knomosis-event-subscribe   │   │ (:3001)  │
- │ KnomosisDisputeVerifier{,V2}  │      │ knomosis-indexer (SQLite)  │   └────┬─────┘
+ │ KnomosisInbox                 │◄────►│ knomosis-l1-ingest         │   │  BFF     │
+ │ KnomosisClaimChain + Refuter  │      │ knomosis-event-subscribe   │   │ (:3001)  │
+ │ KnomosisDisputeVerifier       │      │ knomosis-indexer (SQLite)  │   └────┬─────┘
  │ KnomosisSequencerStake        │      │ knomosis-gateway (HTTP+SSE)│◄───────┘ bearer
  │ AmmDisasterRecoveryMultisig*  │      └────────────────────────────┘   server-to-server
- └──────────────────────────────┘             │  replay/audit           ┌──────────┐
-        ▲ watch + challenge                    └── knomosis-faultproof-  │  Licio   │
-        └──── knomosis-faultproof-observer ────────  observer           │  PWA     │
+ └──────────────────────────────┘                                       ┌──────────┐
+                                                                        │  Licio   │
+                                                                        │  PWA     │
                                                                         │ (:5173)  │
                                           * only on a functional-AMM     └──────────┘
                                             (BOLD-enabled) deployment       (via BFF)
@@ -67,10 +67,10 @@ stack against that manifest, (3) expose the gateway to Licio's BFF.
 | Need | How |
 |------|-----|
 | Toolchains | `./scripts/setup.sh --build` (Lean + Foundry + solc 0.8.36); `cd runtime && cargo build --release` (the Rust daemons) |
-| A funded **Sepolia deployer EOA** | The 9 deploys total ≈16.5M gas (measured 16 445 967 on the dry-run); ~0.5 test-ETH covers that at 30 gwei. Get test-ETH from a Sepolia faucet. |
+| A funded **Sepolia deployer EOA** | An ETH-only suite is 10 contracts and ≈23M gas (22 983 446 measured on the dry-run); ~0.7 test-ETH covers that at 30 gwei. Get test-ETH from a Sepolia faucet. |
 | A **Sepolia RPC endpoint** | Alchemy / Infura / a public endpoint → `SEPOLIA_RPC_URL` |
 | An **Etherscan API key** (Sepolia) | For `--verify` source-verification → `ETHERSCAN_API_KEY` (one Etherscan v2 key verifies on every chain) |
-| Production **actor addresses** | attestor, sequencer, treasury, adjudicator set, and — if BOLD-enabled — the BOLD circuit-breaker/admin and the AMM disaster-recovery multisig signer set. See §4. |
+| Production **actor addresses** | attestor, sequencer, adjudicator set, and — if BOLD-enabled — the BOLD circuit-breaker/admin and the AMM disaster-recovery multisig signer set. See §4. |
 | A **bridge-actor keystore** | A 32-byte secp256k1 key `knomosis-l1-ingest` signs L1→L2 ingress actions with (§6). |
 
 Never put a funded private key in a committed file or in shell history for a
@@ -109,11 +109,11 @@ Every fund-holding constructor value is **deployment-immutable**. Size them
 with the calibration harness before the broadcast:
 
 ```bash
-python3 scripts/economic_simulation.py       # IC-1 to IC-3, IC-6 and IC-7 + asserts
+python3 scripts/economic_simulation.py       # IC-6 and IC-7 + asserts
 ```
 
 Then set the environment for the deploy per `docs/deployment_parameters.md`
-(challenge bond, sequencer stake, TVL cap, fee band, drain caps, timeouts).
+(claim bond, sequencer stake, TVL cap, fee band, drain caps).
 The deploy script's env vars are enumerated in §4; every one has a
 testnet-sane default, so a bare dry-run runs with zero env, but a real
 deployment should set the actor addresses and the sized economics explicitly.
@@ -122,11 +122,11 @@ deployment should set the actor addresses and the sized economics explicitly.
 
 ## 4. Deploy the L1 contracts (`make deploy-sepolia`)
 
-`solidity/script/DeploySepolia.s.sol` deploys the **full 9-contract genesis
+`solidity/script/DeploySepolia.s.sol` deploys the **full genesis
 suite** as individual transactions via plain-nonce CREATE prediction (no
 CREATE3 bundler → **no `--disable-code-size-limit`** needed; every production
-contract is under EIP-170, the largest being `KnomosisStepVMRoot` at 20 163 B),
-verifies the post-deploy invariants (`assertConsistent()` on both clusters,
+contract is under EIP-170, the largest being `KnomosisAdmission` at 23 531 B),
+verifies the post-deploy invariants (`assertConsistent()`, the predicted addresses,
 `bridge.migration() == address(0)`, and `deploymentId` self-consistency), and
 writes the manifest to `solidity/deployments/sepolia.json`.
 
@@ -148,16 +148,15 @@ export KNOMOSIS_DEPLOYER_ACCOUNT=my-sepolia-deployer  # forge keystore (recommen
 # Production actors (examples — use YOUR addresses):
 export KNOMOSIS_ATTESTOR=0x...        # bridge off-chain signer EOA
 export KNOMOSIS_SEQUENCER=0x...       # the L2 sequencer EOA
-export KNOMOSIS_TREASURY=0x...        # fault-proof 5% skim recipient
 export KNOMOSIS_ADJUDICATORS=0x...,0x...,0x...  # explicit, DISTINCT, custodied set
                                       # (quorum defaults to the set size). The
                                       # KNOMOSIS_ADJUDICATOR base+_COUNT derivation
                                       # is placeholder-only (no known keys) — dry-run
                                       # / test use ONLY, never value-bearing.
 export KNOMOSIS_GENESIS_STATE_COMMIT=0x...  # REQUIRED, no default (the script
-                                      # hard-reverts without it): the ratified
-                                      # L2 genesis anchor — `knomosis
-                                      # export-batch` emits it (§4.4).
+                                      # hard-reverts without it): what `knomosis
+                                      # genesis-root` prints (release binary, the
+                                      # host's genesis flags).
 export KNOMOSIS_POLICY_TABLE=0x...    # REQUIRED: the L2 authority policy,
                                       # the `encoding` line of `knomosis
                                       # policy-table` (release binary, the
@@ -214,7 +213,7 @@ real BOLD token, use `make deploy-local` (a live anvil node) or
 | Variable | Default | Meaning |
 |----------|---------|---------|
 | `KNOMOSIS_VERSION_TAG` | `keccak256("knomosis-sepolia-v1")` | deployment-namespacing tag (must match the L2 kernel's tag) |
-| `KNOMOSIS_ATTESTOR` / `_SEQUENCER` / `_TREASURY` | placeholders | core actors (set for a real deploy) |
+| `KNOMOSIS_ATTESTOR` / `_SEQUENCER` | placeholders | core actors (set for a real deploy) |
 | `KNOMOSIS_ADJUDICATORS` | unset | explicit comma-separated adjudicator list — takes precedence over the base+`_COUNT` derivation; REQUIRED on a real broadcast (and by `scripts/deploy_sepolia_launch.sh`) |
 | `KNOMOSIS_ADJUDICATOR` / `_ADJUDICATOR_COUNT` / `_ADJUDICATOR_QUORUM` | base / 3 / 3 | dispute-verifier adjudicator set (the keyless base+count derivation — dry-run / test only; `_QUORUM` applies to either form) |
 | `KNOMOSIS_DISPUTE_WINDOW` / `_MAX_REDEMPTION` / `_ATTEST_STALE` / `_COOLDOWN` | 50 400 / 36 000 / 7 200 / 7 200 | bridge block windows (`disputeWindow ≥ maxRedemption`, both `> 0`) |
@@ -226,14 +225,10 @@ real BOLD token, use `make deploy-local` (a live anvil node) or
 | `KNOMOSIS_AMM_MULTISIG_SIGNERS` | unset | explicit comma-separated signer list — takes precedence over the base+`_COUNT` derivation; REQUIRED on a real functional-AMM broadcast (and by `scripts/deploy_sepolia_launch.sh`) |
 | `KNOMOSIS_AMM_MULTISIG_SIGNER` / `_COUNT` / `_THRESHOLD` | base / 5 / 3 | AMM disaster-recovery 3-of-N multisig (the keyless base+count derivation — dry-run / test only) |
 | `KNOMOSIS_SLASH_BPS` | 5000 | sequencer-stake slash ratio |
-| `KNOMOSIS_STATE_ROOT_BOND` / `_STATE_ROOT_DISPUTE_WINDOW` / `_WITHDRAWAL_WINDOW_BLOCKS` | 1e / 216 000 / 216 000 | state-root submission |
-| `KNOMOSIS_MIN_SUBMISSION_INTERVAL` / `_MAX_OUTSTANDING_ROOTS` | 100 / 100 | submission cadence + cap |
-| `KNOMOSIS_GENESIS_STATE_COMMIT` | **required** (no default on a real deploy) | the registry's genesis anchor (SB ruling R5): `commitExtendedState` of the ratified L2 genesis — `knomosis export-batch` emits it; a mismatch makes the first honest batch indefensible |
+| `KNOMOSIS_CLAIM_BOND` | 17e | wei a claimant of state roots locks, burned whole when one of its roots is false |
+| `KNOMOSIS_GENESIS_STATE_COMMIT` | **required** | the state root before the first action, the root before period 0 on the claim chain: `knomosis genesis-root` under the host's genesis flags prints it.  The script refuses one that is not a tree node, which means the genesis has no registered key |
 | `KNOMOSIS_POLICY_TABLE` | **required** | the L2 authority policy as its canonical `PolicyTable` encoding (PT.2): `knomosis policy-table` under the host's genesis flags prints it; the script decodes it (refusing a non-canonical table) and writes `policyTable` and `policyTableHash` to the manifest, which `knomosis_l2_sepolia_stack.sh` checks before starting the host |
-| `KNOMOSIS_MAX_ACTIONS_PER_BATCH` | 65 536 | operational ceiling on one batch's span (SB ruling R10; see `deployment_parameters.md` §3) |
-| `KNOMOSIS_BISECTION_TIMEOUT_BLOCKS` / `_MIN_CHALLENGE_BOND` / `_MIN_BISECTION_STEP_INTERVAL` | 21 600 / 0.05e / 5 | fault-proof game (`bond > 0`, `timeout > stepInterval`) |
-| `KNOMOSIS_VERIFIER_CHALLENGER_BOND` | `= minChallengeBond` | wei a challenger posts to `KnomosisDisputeVerifier.fileDispute` — refunded on UPHELD, forfeited to the sequencer on REJECTED |
-| `KNOMOSIS_SUBMISSION_BREAKER_SIGNERS` / `_THRESHOLD` | derived placeholders / 2 | the signers of the submission-breaker role multisig (`KnomosisRoleMultisig`, BF.3), which may only `haltSubmissions` / `resumeSubmissions`.  Required explicit on a real broadcast; threshold floor 2.  The multisig is never the sequencer (the constructor reverts `BreakerIsSequencer`), because a halt is reached on suspicion of the sequencer at least as often as for its benefit |
+| `KNOMOSIS_VERIFIER_CHALLENGER_BOND` | 0.05e | wei a challenger posts to `KnomosisDisputeVerifier.fileDispute` — refunded on UPHELD, forfeited to the sequencer on REJECTED |
 | `KNOMOSIS_MANIFEST_OUT` | `deployments/<network>.json` | manifest output path |
 | `KNOMOSIS_DEPLOYER_ACCOUNT` | unset | forge keystore account name for the broadcast signer (read by `solidity/Makefile`; preferred over a raw `PRIVATE_KEY` — §4.2) |
 | `KNOMOSIS_DEPLOYER_ADDRESS` | unset | the deployer's public address — lets `scripts/deploy_sepolia_launch.sh` pin the forked dry-run's `--sender` without a keystore unlock |
@@ -264,13 +259,14 @@ in the repo consumed contract addresses from a file before):
     "KnomosisSequencerStake": "0x…",
     "KnomosisAmmDisasterRecoveryMultisig": "0x…",
     "KnomosisStepVMRoot": "0x…",
-    "KnomosisStateRootSubmission": "0x…",
-    "KnomosisDisputeVerifierV2": "0x…",
-    "KnomosisFaultProofGame": "0x…"
+    "KnomosisAdmission": "0x…",
+    "BlobActionSource": "0x…",
+    "KnomosisInbox": "0x…",
+    "KnomosisRefuter": "0x…",
+    "KnomosisClaimChain": "0x…"
   },
-  "actors": { "attestor": "0x…", "sequencer": "0x…", "treasury": "0x…",
-              "boldCircuitBreaker": "0x…", "submissionBreaker": "0x…",
-              "boldAdmin": "0x…" }
+  "actors": { "attestor": "0x…", "sequencer": "0x…",
+              "boldCircuitBreaker": "0x…", "boldAdmin": "0x…" }
 }
 ```
 
@@ -278,9 +274,7 @@ The `chainId` field is the **L1** settlement chain (Sepolia 11155111 /
 mainnet 1).
 
 Consumers: `knomosis-l1-ingest` reads `.contracts.KnomosisBridge` +
-`.contracts.KnomosisIdentityRegistry` + `.deploymentId`;
-`knomosis-faultproof-observer` reads `.contracts.KnomosisFaultProofGame` +
-`.contracts.KnomosisStateRootSubmission` + `.deploymentId`; every
+`.contracts.KnomosisIdentityRegistry` + `.deploymentId`; every
 deploymentId-scoped daemon reads `.deploymentId`. Commit the manifest (or
 publish it to your ops store) so the whole team wires to the same addresses.
 
@@ -307,13 +301,11 @@ MANIFEST=solidity/deployments/sepolia.json \
 It prints the gateway URL + the path to a `chmod 600` bearer-token file (the
 raw token is **not** echoed to stdout — read it with `cat "$TOKEN_FILE"`) and
 holds the stack up until Ctrl-C. To also **anchor to Sepolia** (bridge L1
-deposits into L2 and
-run an independent watchtower), provide the RPC + keystores:
+deposits into L2), provide the RPC + keystore:
 
 ```bash
 SEPOLIA_RPC_URL=https://sepolia.infura.io/v3/<KEY> \
 BRIDGE_ACTOR_KEYSTORE=/secure/bridge-actor.key \
-OBSERVER_KEYSTORE=/secure/observer.key \
 MANIFEST=solidity/deployments/sepolia.json \
   ./scripts/knomosis_l2_sepolia_stack.sh
 ```
@@ -430,7 +422,7 @@ curl -sN -H "Authorization: Bearer $TOK" $GW/v1/events/stream   # live SSE (Ctrl
 - [ ] (browser-direct only) `--cors-origin http://localhost:5173` set + TLS
       terminated; else server-to-server via the Hono BFF.
 - [ ] (L1-anchored testing) `knomosis-l1-ingest` running so L1 deposits appear
-      as L2 balances; ≥1 independent `knomosis-faultproof-observer` funded.
+      as L2 balances.
 
 ---
 
@@ -442,69 +434,8 @@ This runbook drives §3.1 (all contracts deployed + verified),
 `Deployer` bundler carried), and adds the client-integration row (gateway
 auth-token file perms, optional `--tls-listen` / `--cors-origin`, read-only
 `--indexer-db`, `/readyz` probes). §3.2 (F-1/F-2) is §2 above; §3.3
-(watchtower liveness) is the observer in §6; §3.5 (key custody + monitoring)
+(watching) waits for plan unit DG.4b; §3.5 (key custody + monitoring)
 remains an operator responsibility.
-
----
-
-## 9A. The submission breaker (halting state-root submission)
-
-`KnomosisStateRootSubmission` carries a breaker that gates
-`submitStateRoot`.  It is **manual only** — `haltSubmissions()` /
-`resumeSubmissions()`, callable solely by the immutable
-`submissionBreaker` recorded in the manifest's
-`actors.submissionBreaker`.
-
-Use it for what a fault proof does not cover: a sequencer key suspected
-compromised, an upstream dependency found unsound, a planned migration.
-
-**Nothing trips it automatically, and a challenger win in particular
-does not.**  An earlier arrangement latched the breaker inside
-`revertStateRootsFrom`, reasoning that a proven-invalid root is the
-strongest evidence a sequencer is faulty.  The reasoning was sound and
-the mechanism was not, because of what has to happen next: the SB
-ruling-R1 recovery path IS the sequencer resubmitting the corrected
-batch after exactly that revert.  Latching there gated the REPAIR
-rather than a suspicious submission — it turned every challenger win
-into a manual intervention and stalled the chain whenever the breaker
-key was not immediately to hand.  Automatic halting and automatic
-recovery cannot both be had at that point; recovery wins.
-
-```bash
-# Is the chain halted?
-cast call "$SUBMISSION" "submissionsHalted()(bool)" --rpc-url "$SEPOLIA_RPC_URL"
-
-# Halt (breaker key only).
-cast send "$SUBMISSION" "haltSubmissions()" \
-  --rpc-url "$SEPOLIA_RPC_URL" --account "$BREAKER_ACCOUNT"
-
-# Resume, once you have established the cause is addressed.
-cast send "$SUBMISSION" "resumeSubmissions()" \
-  --rpc-url "$SEPOLIA_RPC_URL" --account "$BREAKER_ACCOUNT"
-```
-
-### What a halt does and does not stop
-
-STOPPED: `submitStateRoot` only — the frontier freezes.
-
-NOT stopped: `finaliseStateRoot`, `markDisputed`, `clearDisputed`,
-`slashSequencerBond`, `revertStateRootsFrom`, `reclaimRevertedBond`.
-Settlement of everything already submitted proceeds normally.  The
-scoping is deliberate: a safety brake that also stranded in-flight
-withdrawals would be a liveness failure wearing a safety hat.
-
-### Revert recovery is unattended
-
-The SB ruling-R1 recovery path — the sequencer re-extending from
-`canonicalTip` after a revert — needs no operator.  A challenger win
-reverts the range and the corrected chain resubmits on its own, exactly
-as it did before this breaker existed.  Pinned by
-`test_a_revert_does_not_halt_submission` and by the end-to-end
-`test_challenger_win_reverts_the_batch_then_recovery_resubmits`, both
-of which fail if a latch is reintroduced.
-
-Hold the breaker key somewhere you can reach during an incident, and
-distinctly from the sequencer's — the constructor enforces the latter.
 
 ---
 

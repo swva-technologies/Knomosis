@@ -71,15 +71,6 @@ fn answers_match_the_subcommands() {
             (reply.status, reply.text.as_str()),
             (Status::Refused, "idx 1 > log length 0")
         );
-        for batch in [None, Some((0, 1))] {
-            let reply = kernel
-                .query(Query::TerminateBundle { idx: 0, batch })
-                .unwrap();
-            assert_eq!(
-                (reply.status, reply.text.as_str()),
-                (Status::Refused, "idx 0 >= log length 0")
-            );
-        }
     }
     assert_eq!(writer.submit(b"junk").unwrap().status, Status::Malformed);
     assert_eq!(reader.submit(b"junk").unwrap().text, "ReadOnly");

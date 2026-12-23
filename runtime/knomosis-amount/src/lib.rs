@@ -421,7 +421,7 @@ impl<'de> Deserialize<'de> for Amount {
     /// has already written to disk stored amounts as JSON NUMBERS,
     /// because the predecessor type was a `u128`.  A strings-only
     /// reader would fail on all of them, turning a representation
-    /// widening into a data-loss event for existing observer and
+    /// widening into a data-loss event for existing
     /// indexer state.
     ///
     /// Safe here because the workspace serialises exclusively through

@@ -19,7 +19,7 @@ import LegalKernel.Test.Runtime.LoopHappyPath
   (`runtimeStep`), the fold (`runtimeReplay`) and the replay tool
   (`replayWith`) reach the same state on the runtime fixtures of
   `LoopHappyPath`.
-* The exported roots and terminate bundles are the runtime's own at
+* The exported roots and the steps' bundles are the runtime's own at
   every log index (RX.4).
 * A rejected submission is skipped without consuming a log index.
 * The two rejection kinds are distinguished.
@@ -108,7 +108,7 @@ def loopFoldReplayAgree : TestCase := {
 /-- RX.4: what the exporters publish for a log is what the runtime
     committed to.  At every log index of every fixture, the replayed
     prefix (`Main.lean`'s `withReplayedPrefix`) has the runtime state's
-    root, which is `canonicalCommitAt`; and the terminate bundle built
+    root, which is `canonicalCommitAt`; and the step's bundle built
     from it names the next runtime root and verifies against this one. -/
 def exportsMatchRuntime : TestCase := {
   name := "RX.4: exported roots and bundles are the runtime's, at every log index"
@@ -139,9 +139,6 @@ def exportsMatchRuntime : TestCase := {
         assertEq root.toList (FaultProof.commitExtendedState
             (FaultProof.stepReplay genesis 0 ((log.take idx).map (·.signedAction)))).toList
           s!"{label}: the verifier's fold {idx} = runtime root"
-        assertEq root.toList (FaultProof.truthRoot hashBytes cfg genesis
-            (log.map (·.signedAction)) idx).toList
-          s!"{label}: the game's truth {idx} = runtime root"
         match log[idx]?, roots[idx + 1]? with
         | some entry, some post =>
           assertEq post.toList entry.postStateHash.toList
@@ -150,12 +147,9 @@ def exportsMatchRuntime : TestCase := {
           match replayWith mockVerify testDeploymentId policy genesis forged with
           | .error (.postHashMismatch i) => assertEq idx i s!"{label}: refused at the forged entry"
           | _ => throw <| IO.userError s!"{label}: a forged root at entry {idx} was not refused"
-          let bundle := FaultProof.TerminateBundle.buildTerminateBundle preState.state entry idx
-          assertEq post.toList bundle.expectedPostCommit.toList
-            s!"{label}: bundle {idx} names the runtime's next root"
           assertEq (some post.toList)
             ((FaultProof.verifierPostRootMulti root entry.signedAction idx
-                { cells := bundle.openedCells, proof := bundle.wire }).map (·.toList))
+                (FaultProof.stepMultiBundle preState.state entry.signedAction)).map (·.toList))
             s!"{label}: bundle {idx} verifies against the exported pre-root"
         | _, _ => pure ()
 }

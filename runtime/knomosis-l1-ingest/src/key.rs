@@ -40,9 +40,8 @@
 //! `(r, s)` plus the recovery byte `v ∈ {27, 28}`.  The output is
 //! exactly what `knomosis-verify-secp256k1`'s wire path
 //! (`verify_signed_message`, the production semantics of Lean's
-//! `Verify` opaque) consumes, what the batch actions-root leaf
-//! binds (Workstream SB ruling R7), and what L1 `ecrecover`
-//! adjudicates at the fault-proof game's terminal step.
+//! `Verify` opaque) consumes, and what L1 `ecrecover` checks when a
+//! refutation re-runs the action.
 
 use k256::ecdsa::{RecoveryId, Signature, SigningKey, VerifyingKey};
 use k256::elliptic_curve::scalar::IsHigh;

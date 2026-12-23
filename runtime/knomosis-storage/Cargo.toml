@@ -5,8 +5,7 @@
 # under certain conditions. See: https://github.com/swva-technologies/Knomosis/blob/main/LICENSE
 
 # `knomosis-storage` — RH-E.0.  Storage abstraction crate + SQLite-backed
-# implementation shared by `knomosis-indexer` (RH-E.1) and
-# `knomosis-faultproof-observer` (RH-G).
+# implementation, used by `knomosis-indexer` (RH-E.1).
 #
 # Build artefact:
 #   * `rlib` (library) — exports the `Storage` / `StorageSnapshot` /

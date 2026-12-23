@@ -194,9 +194,8 @@ impl EventTopic {
     ///
     /// Returns the compile-time-pinned constant
     /// (`REGISTERED_ECDSA_TOPIC` etc.) rather than recomputing
-    /// keccak256 per call.  This hard-pins the wire format (matching
-    /// the RH-G observer's topic discipline) and makes log dispatch
-    /// allocation-free.  The
+    /// keccak256 per call.  This hard-pins the wire format and
+    /// makes log dispatch allocation-free.  The
     /// `topic_constants_match_keccak_of_signature` test verifies
     /// each constant equals `keccak256(self.signature())`, so a
     /// signature-string edit or a keccak-binding regression cannot

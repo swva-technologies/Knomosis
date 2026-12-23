@@ -12,7 +12,6 @@ import LegalKernel.Meta.WitnessHash
 import LegalKernel.Bridge.PolicyTables
 import LegalKernel.Bridge.WithdrawalRoot
 import LegalKernel.FaultProof.HonestPreimages
-import LegalKernel.FaultProof.Settlement
 import LegalKernel.FaultProof.Refutation
 import LegalKernel.FaultProof.StateTree
 import LegalKernel.FaultProof.VerifierAdmission
@@ -23,7 +22,7 @@ import LegalKernel.FaultProof.VerifierAdmission
 Remediation plan HP.4b, VS.10 and GM.3.  Every headline here assumes a hash that does
 not collide on the strings the theorem hashes.  Each witness runs the
 theorem's own objects (a wrap, a withdrawal proof, a tree, a state root,
-a dispute) under `checksumHash` and has the kernel check that hypothesis along with
+a segment) under `checksumHash` and has the kernel check that hypothesis along with
 the rest.
 -/
 
@@ -323,20 +322,17 @@ theorem multiFold_eq_commit_post_witness : witness_type% multiFold_eq_commit_pos
     of the state's own strings.  The proofs' strings are the tree's
     (`preimages_proveCells_subset`), so the kernel checks a list with no
     walk in it. -/
-theorem honestTerminate_collisionFree {es : ExtendedState} {st : LedgerAction} {pk : PublicKey}
+theorem honestTerminate_collisionFree {es : ExtendedState} {st : LedgerAction}
     (h_inj : KeyInjectiveOn checksumHash (stepCells es st es.bridge.nextWdId))
     (h_n : bundleNextWdId (stepMultiBundleWith checksumHash es st) = es.bridge.nextWdId)
-    (h_pk : es.registry[st.signer]? = some pk)
     (h : checksumsSeparate
       ((smtPreimages checksumHash smtDepth (stateCellEntries checksumHash es) ++
         floatPairs checksumHash (stateCellEntries checksumHash es)) ++
         (stepCells es st es.bridge.nextWdId).map cellKeyPreimage ++
-        getCellValue es (.registry st.signer) ::
           (multiFrontierOf checksumHash st.action st.signer es.bridge.nextWdId).map
             (getCellValue es)) = true) :
-    CollisionFreeOn (terminatePreimages checksumHash es st (stepMultiBundleWith checksumHash es st)
-      (getCellValue es (.registry st.signer))
-      (proveStateCells checksumHash es [.registry st.signer])) (cutHash checksumHash) := by
+    CollisionFreeOn (verifierPreimages checksumHash es st (stepMultiBundleWith checksumHash es st))
+      (cutHash checksumHash) := by
   have h_reads := bundleReads_stepMultiBundle (H := checksumHash) es st
   have h_live {u : CellTag} (h : getCellValue es u ≠ canonicalAbsentValue u) :=
     List.mem_append_right (verifierCells st.action st.signer es.bridge.nextWdId)
@@ -352,25 +348,20 @@ theorem honestTerminate_collisionFree {es : ExtendedState} {st : LedgerAction} {
       (openedOf_key_size checksumHash_size _ _) (stateCellEntries_key_size checksumHash_size es)
   have h_frontier := h_key (frontierOf_cons_ne_nil _ _) (frontierOf_keys_nodup checksumHash_size _)
     fun t ht u hu h => h_inj u (h_live hu) t (List.mem_append_left _ (mem_frontierOf _ t ht)) h
-  have h_registry := h_key (ts := [.registry st.signer]) (by simp) (by simp)
-    fun t ht => List.mem_singleton.mp ht ▸ registry_key_apart h_pk h_inj
   have h_claims : claimedOpenings checksumHash (stepMultiBundleWith checksumHash es st)
         (multiFrontierOf checksumHash st.action st.signer es.bridge.nextWdId)
       = openedOf checksumHash es
         (multiFrontierOf checksumHash st.action st.signer es.bridge.nextWdId) :=
     List.map_congr_left fun t ht => by rw [h_reads t ht]; rfl
   refine (collisionFreeOn_checksumHash h).mono fun x hx => ?_
-  unfold terminatePreimages verifierPreimages at hx
-  simp only [h_n, h_claims, List.mem_append, List.mem_cons, List.mem_flatMap] at hx ⊢
-  rcases hx with (((hx | hx) | hx) | ⟨t, ht, hx⟩) | hx | hx | hx
+  unfold verifierPreimages at hx
+  simp only [h_n, h_claims, List.mem_append, List.mem_flatMap] at hx ⊢
+  rcases hx with ((hx | hx) | hx) | ⟨t, ht, hx⟩
   · exact .inl (.inl (List.mem_append.mp (h_frontier x hx)))
   · exact .inl (.inl (.inl hx))
   · exact .inl (.inr hx)
   · rw [h_reads t ht] at hx
-    exact .inr (.inr (List.mem_map.mpr ⟨t, ht, .symm (by simpa using hx)⟩))
-  · exact .inr (.inl hx)
-  · exact .inr (.inl hx)
-  · exact .inl (.inl (List.mem_append.mp (h_registry x hx)))
+    exact .inr (List.mem_map.mpr ⟨t, ht, .symm (by simpa using hx)⟩)
 
 /-- The transfer is admissible where every signature verifies and the
     table restricts nobody. -/
@@ -407,17 +398,15 @@ namespace HonestStep
 variable {es : ExtendedState} {st : SignedAction}
 
 /-- An honest step, from what the kernel can check of it. -/
-theorem of_checks {pk : PublicKey} (adjudicable : FaultProofAdjudicable st.action = true)
+theorem of_checks (adjudicable : FaultProofAdjudicable st.action = true)
     (wellFormed : StateCellsWellFormed es) (canonical : ExtendedState.CanonicalBounds es)
     (action : Action.fieldsBounded st.action)
     (keys : CollisionFreeOn ((stepCells es st es.bridge.nextWdId).map cellKeyPreimage) checksumHash)
     (h_n : bundleNextWdId (stepMultiBundleWith checksumHash es st) = es.bridge.nextWdId)
-    (h_pk : es.registry[st.signer]? = some pk)
     (h : checksumsSeparate
       ((smtPreimages checksumHash smtDepth (stateCellEntries checksumHash es) ++
         floatPairs checksumHash (stateCellEntries checksumHash es)) ++
         (stepCells es st es.bridge.nextWdId).map cellKeyPreimage ++
-        getCellValue es (.registry st.signer) ::
           (multiFrontierOf checksumHash st.action st.signer es.bridge.nextWdId).map
             (getCellValue es)) = true) : HonestStep es st where
   adjudicable := adjudicable
@@ -425,9 +414,8 @@ theorem of_checks {pk : PublicKey} (adjudicable : FaultProofAdjudicable st.actio
   canonical := canonical
   action := action
   keys := keys
-  collisionFree := (honestTerminate_collisionFree (pk := pk)
-    (stepCells_keyInjective _ _ _ wellFormed action canonical.bs_nxt keys) h_n h_pk h).mono
-    fun _ => List.mem_append_left _
+  collisionFree := honestTerminate_collisionFree
+    (stepCells_keyInjective _ _ _ wellFormed action canonical.bs_nxt keys) h_n h
 
 variable (idx : Nat) (h : HonestStep es st)
 include idx h
@@ -467,8 +455,8 @@ end HonestStep
 
 /-- The transfer. -/
 theorem oneTransfer_honest : HonestStep oneHolder oneTransfer :=
-  .of_checks (pk := holderKey) rfl oneHolder_wellFormed.1 oneHolder_canonical (by decide)
-    oneTransfer_keys (by decide +kernel) (by decide +kernel) (by decide +kernel)
+  .of_checks rfl oneHolder_wellFormed.1 oneHolder_canonical (by decide)
+    oneTransfer_keys (by decide +kernel) (by decide +kernel)
 
 /-- Room 1 has one member, account 7, who opened proposal 0 a turn after
     joining: pay account 8 thirty of the treasury's hundred units.  The
@@ -524,15 +512,15 @@ theorem oneRoom_wellFormed {approve : UInt64} (h : approve = 0 ∨ approve = 1) 
 
 /-- The vote. -/
 theorem oneVote_honest : HonestStep (oneRoom 0) oneVote :=
-  .of_checks (pk := holderKey) rfl (oneRoom_wellFormed (.inl rfl))
+  .of_checks rfl (oneRoom_wellFormed (.inl rfl))
     (oneRoom_canonical (.inl rfl)) (by decide) (collisionFreeOn_of_cutHash separate)
-    (by decide +kernel) (by decide +kernel) (by decide +kernel)
+    (by decide +kernel) (by decide +kernel)
 
 /-- The payout. -/
 theorem onePayout_honest : HonestStep (oneRoom 1) onePayout :=
-  .of_checks (pk := holderKey) rfl (oneRoom_wellFormed (.inr rfl))
+  .of_checks rfl (oneRoom_wellFormed (.inr rfl))
     (oneRoom_canonical (.inr rfl)) (by decide) (collisionFreeOn_of_cutHash separate)
-    (by decide +kernel) (by decide +kernel) (by decide +kernel)
+    (by decide +kernel) (by decide +kernel)
 
 /-- The transfer, accepted at its true root. -/
 @[witness_for verifierPostRootMulti_complete]
@@ -707,194 +695,5 @@ theorem refute_sound_witness : witness_type% refute_sound :=
        transferSegment_keys, if_pos rfl]
      decide,
    trivial⟩
-
-/-! ## A dispute
-
-Actor 7 sends actor 8 thirty units three times, and the last transfer is
-disputed.  Each settlement theorem runs on that log: the sequencer's
-upper claim is the true root in one game and, in the other, the root
-before the transfer, as if it had never run. -/
-
-/-- A verifier that accepts every signature, under no policy. -/
-def disputeCfg : RuntimeConfig :=
-  { verify := fun _ _ _ => true, policy := AuthorityPolicy.unrestricted,
-    deploymentId := ByteArray.empty }
-
-/-- Actor 7's transfer at nonce `n`, with a signature of the L1's width. -/
-def transferAt (n : Nat) : SignedAction :=
-  { oneTransfer with nonce := n, sig := ⟨(List.replicate 65 0).toArray⟩ }
-
-/-- The three transfers. -/
-def disputeLog : List SignedAction := [transferAt 0, transferAt 1, transferAt 2]
-
-/-- The batch the sequencer committed. -/
-def disputeBatch : List LogEntry :=
-  disputeLog.map fun st => ⟨ByteArray.empty, st, ByteArray.empty⟩
-
-/-- The state before the disputed transfer. -/
-abbrev disputeState : ExtendedState := truthState disputeCfg oneHolder disputeLog 2
-
-/-- A game down to the third entry, whose upper claim is the true root
-    after `n` entries. -/
-def disputeGame (n : Nat) : GameState :=
-  { sequencer := 1, challenger := 2,
-    range := {
-      low := ⟨2, truthRoot checksumHash disputeCfg oneHolder disputeLog 2⟩
-      high := ⟨3, truthRoot checksumHash disputeCfg oneHolder disputeLog n⟩ },
-    pendingMidpoint := none, depth := 1, turn := .sequencer,
-    sequencerBond := 1, challengerBond := 1, status := .inProgress,
-    deploymentId := ByteArray.empty, actionsRoot := actionsRoot checksumHash 0 disputeBatch }
-
-/-- The disputed transfer's inclusion proof. -/
-abbrev disputeActionProof : SmtMultiProof := buildActionProof checksumHash 0 disputeBatch 2
-
-/-- The runtime accepts the disputed transfer. -/
-theorem dispute_admitted : ∃ es', runtimeStep disputeCfg disputeState 2 (transferAt 2) = .ok es' := by
-  have h : (runtimeStep disputeCfg disputeState 2 (transferAt 2)).isOk = true := by decide +kernel
-  match h_s : runtimeStep disputeCfg disputeState 2 (transferAt 2) with
-  | .ok es'  => exact ⟨es', rfl⟩
-  | .error _ => rw [h_s] at h; cases h
-
-/-- The pre-state's cells are well formed. -/
-theorem disputeState_wellFormed : StateCellsWellFormed disputeState := by
-  unfold StateCellsWellFormed CellTag.KeyBounded
-  decide +kernel
-
-/-- The transfer is in the batch at index 2. -/
-theorem dispute_committed :
-    verifyActionProof checksumHash (actionsRoot checksumHash 0 disputeBatch) 2
-      (actionLeafValue checksumHash (transferAt 2)) disputeActionProof = true :=
-  verifyActionProof_buildActionProof checksumHash_size 0 disputeBatch 2
-    ⟨ByteArray.empty, transferAt 2, ByteArray.empty⟩ rfl (by decide)
-    (collisionFreeOn_of_cutHash separate)
-
-/-- The pre-state's fields fit their heads. -/
-theorem disputeState_canonical : ExtendedState.CanonicalBounds disputeState where
-  base_amt := by decide +kernel
-  nonces_val := by decide +kernel
-  registry_size := by decide +kernel
-  lp_pol := by decide +kernel
-  bs_cons_id := by decide +kernel
-  bs_cons_rec := by decide +kernel
-  bs_pend_id := by decide +kernel
-  bs_pend_wd := by decide +kernel
-  bs_nxt := by decide +kernel
-  bs_tvlCap := by decide +kernel
-  bs_totalLocked := by decide +kernel
-  budget_val := BudgetState.balance_lt (by decide) (by decide +kernel)
-  cost_val := by decide +kernel
-  gov_room := by decide +kernel
-  gov_effect := by decide +kernel
-
-/-- The disputed step's cell keys do not collide. -/
-theorem dispute_keys :
-    CollisionFreeOn ((stepCells disputeState (transferAt 2) disputeState.bridge.nextWdId).map
-      cellKeyPreimage) checksumHash :=
-  collisionFreeOn_of_cutHash separate
-
-/-- Its cells have distinct keys. -/
-theorem dispute_keyInjective : KeyInjectiveOn checksumHash
-    (stepCells disputeState (transferAt 2) disputeState.bridge.nextWdId) :=
-  stepCells_keyInjective _ _ _ disputeState_wellFormed (by decide) (by decide +kernel) dispute_keys
-
-/-- No two strings of the honest terminal step collide. -/
-theorem dispute_collisionFree :
-    CollisionFreeOn (terminatePreimages checksumHash disputeState (transferAt 2)
-      (stepMultiBundleWith checksumHash disputeState (transferAt 2))
-      (getCellValue disputeState (.registry 7))
-      (proveStateCells checksumHash disputeState [.registry 7])) (cutHash checksumHash) :=
-  honestTerminate_collisionFree (pk := holderKey) dispute_keyInjective
-    (by decide +kernel) (by decide +kernel) (by decide +kernel)
-
-/-- The step the sequencer runs. -/
-abbrev disputeStep : KernelStep := buildKernelStep checksumHash disputeState (transferAt 2) 2
-
--- The elaborator compares the true roots by name; only the kernel evaluates them.
-attribute [local irreducible] truthState truthRoot
-
-/-- That step settles, whichever root the sequencer claimed. -/
-theorem dispute_settles (n : Nat) :
-    applyTransitionWith checksumHash disputeCfg.verify (disputeGame n)
-        (.terminateOnSingleStep disputeStep disputeActionProof
-          (getCellValue disputeState (.registry 7))
-          (proveStateCells checksumHash disputeState [.registry 7]))
-      = .ok { disputeGame n with
-          status := outcome .sequencer
-            (truthRoot checksumHash disputeCfg oneHolder disputeLog 3
-              = truthRoot checksumHash disputeCfg oneHolder disputeLog n) } :=
-  have ⟨es', h_admitted⟩ := dispute_admitted
-  honest_terminate_settles checksumHash_size disputeCfg oneHolder es' disputeLog (disputeGame n)
-    (transferAt 2) disputeActionProof rfl rfl rfl rfl rfl rfl dispute_committed rfl h_admitted
-    disputeState_wellFormed disputeState_canonical rfl dispute_keys
-
-/-- The sequencer that claimed the root before the transfer is wrong. -/
-theorem dispute_disagree :
-    inDisagreementWithTruth (truthRoot checksumHash disputeCfg oneHolder disputeLog)
-      (disputeGame 2) :=
-  ⟨rfl, by decide +kernel⟩
-
-/-- The honest step, run in the false game. -/
-@[witness_for terminate_ok_requires_authentication]
-theorem terminate_ok_requires_authentication_witness :
-    witness_type% terminate_ok_requires_authentication :=
-  ⟨checksumHash, disputeCfg.verify, disputeGame 2, _, disputeStep, disputeActionProof, _, _,
-   dispute_settles 2, trivial⟩
-
-/-- The false game, which its own sequencer's honest step loses. -/
-@[witness_for honest_challenger_wins_against_invalid_state_root]
-theorem honest_challenger_wins_against_invalid_state_root_witness :
-    witness_type% honest_challenger_wins_against_invalid_state_root :=
-  have ⟨es', h_admitted⟩ := dispute_admitted
-  ⟨checksumHash, checksumHash_size, disputeCfg, oneHolder, es', disputeLog, disputeGame 2, _,
-   disputeStep, disputeActionProof, _, _, rfl, dispute_disagree, rfl, h_admitted,
-   disputeState_wellFormed, disputeState_canonical, rfl, dispute_collisionFree,
-   dispute_settles 2, trivial⟩
-
-/-- No two strings the two openings of the disputed action hash collide. -/
-theorem dispute_action_collisionFree :
-    CollisionFreeOn (actionBindingPreimages checksumHash 2 (transferAt 2) (transferAt 2)
-      disputeActionProof disputeActionProof) (cutHash checksumHash) := by
-  let entries := batchActionEntries checksumHash 0 disputeBatch
-  let opened := [openedAction checksumHash 2 (actionLeafValue checksumHash (transferAt 2))]
-  have h_walk := preimages_proveCells_subset (entries := entries) (opened := opened)
-    checksumHash_size (by simp [opened])
-    (fun o ho => List.mem_singleton.mp ho ▸ opens_of_mem
-      (mem_batchActionEntries 0 disputeBatch 2 ⟨.empty, transferAt 2, .empty⟩ rfl))
-    (List.pairwise_singleton _ _)
-    (batchActionEntries_bitsDistinct checksumHash_size 0 disputeBatch (by decide)
-      (collisionFreeOn_of_cutHash separate))
-    (fun o ho => List.mem_singleton.mp ho ▸ actionKey_size checksumHash_size 2)
-    (batchActionEntries_keys_size checksumHash_size 0 disputeBatch)
-  refine (collisionFreeOn_checksumHash (S :=
-    actionLeafPreimage (StepVMCoherence.actionKindByte (transferAt 2).action) 7
-        (StepVMCoherence.actionFieldsForL1 (transferAt 2).action) (transferAt 2).sig ::
-      actionLeafValue checksumHash (transferAt 2) ::
-      (smtPreimages checksumHash smtDepth entries ++ floatPairs checksumHash entries))
-    (by decide +kernel)).mono fun x hx => ?_
-  simp only [actionBindingPreimages, List.mem_cons, List.mem_append] at hx ⊢
-  rcases hx with hx | hx | hx | hx | hx | hx
-  · exact .inl hx
-  · exact .inl hx
-  · exact .inr (.inl hx)
-  · exact .inr (.inl hx)
-  · exact .inr (.inr (List.mem_append.mp (h_walk x hx)))
-  · exact .inr (.inr (List.mem_append.mp (h_walk x hx)))
-
-/-- The same game, with the batch's own proof of the transfer. -/
-@[witness_for anchored_challenger_wins]
-theorem anchored_challenger_wins_witness : witness_type% anchored_challenger_wins :=
-  have ⟨es', h_admitted⟩ := dispute_admitted
-  ⟨checksumHash, checksumHash_size, disputeCfg, oneHolder, es', disputeLog, disputeGame 2, _,
-   disputeStep, disputeActionProof, disputeActionProof, _, _, transferAt 2, rfl, dispute_disagree,
-   rfl, rfl, dispute_committed, h_admitted, disputeState_wellFormed, disputeState_canonical, rfl,
-   dispute_action_collisionFree, dispute_collisionFree, dispute_settles 2, trivial⟩
-
-/-- The true game. -/
-@[witness_for honest_sequencer_wins]
-theorem honest_sequencer_wins_witness : witness_type% honest_sequencer_wins :=
-  have ⟨es', h_admitted⟩ := dispute_admitted
-  ⟨checksumHash, checksumHash_size, disputeCfg, oneHolder, es', disputeLog, disputeGame 3,
-   transferAt 2, disputeActionProof, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, dispute_committed,
-   rfl, h_admitted, disputeState_wellFormed, disputeState_canonical, rfl, dispute_keys, trivial⟩
 
 end LegalKernel.Meta.Witnesses

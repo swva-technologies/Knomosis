@@ -55,7 +55,7 @@ def maxRequestBytes : Nat := 64 * 1024
 inductive Request where
   /-- Kind 0: process this CBE-encoded `SignedAction`. -/
   | submit (action : ByteArray)
-  /-- Kinds 1 to 4: answer a question about the log. -/
+  /-- Kind 1: answer a question about the log. -/
   | query (q : LogQuery)
   deriving DecidableEq
 
@@ -67,10 +67,6 @@ def Request.decode (frame : ByteArray) : Option Request :=
   else match frame.get! 0, frame.size - 1 with
     | 0, _ => some (.submit (frame.extract 1 frame.size))
     | 1, 8 => some (.query (.stateRoot (arg 0)))
-    | 2, 8 => some (.query (.terminateBundle (arg 0) none))
-    | 2, 24 => some (.query (.terminateBundle (arg 0) (some (arg 1, arg 2))))
-    | 3, 16 => some (.query (.batchExport (arg 0) (arg 1)))
-    | 4, 24 => some (.query (.actionProof (arg 0) (arg 1) (arg 2)))
     | _, _ => none
 
 /-- What a request came to.  The status bytes of a submission are the

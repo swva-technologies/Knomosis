@@ -54,16 +54,6 @@
 #                                  library + binary with fixture
 #                                  generator, latency histogram, JSON
 #                                  report, baseline regression check).
-#   * `knomosis-faultproof-observer`
-#                                — fully implemented (RH-G: off-chain
-#                                  bisection-game observer daemon.
-#                                  Game state machine + honest
-#                                  strategy + L1 watcher with re-org
-#                                  handling + persistence via
-#                                  knomosis-storage + pluggable submitter
-#                                  trait with mock impl + ABI calldata
-#                                  encoder for the four observer-
-#                                  callable contract methods).
 #   * `knomosis-blob`               — action data in EIP-4844 blobs: slots,
 #                                  commitments, cell and element proofs.
 
@@ -80,7 +70,6 @@ members = [
     "knomosis-event-subscribe",
     "knomosis-storage",
     "knomosis-indexer",
-    "knomosis-faultproof-observer",
     "knomosis-bench",
     "knomosis-gateway",
     "knomosis-gateway-bench",
@@ -108,7 +97,7 @@ exclude = [
 # version here propagates to every member crate via
 # `version.workspace = true`.
 [workspace.package]
-version = "0.14.28"
+version = "0.14.29"
 edition = "2021"
 # `rust-version` documents the workspace's minimum-supported-Rust-
 # version (MSRV).  `rust-toolchain.toml` pins the build channel; this
@@ -199,8 +188,7 @@ sha2 = { version = "0.11", default-features = false }
 #   * `serde` / `serde_json` — JSON-RPC request / response framing.
 #     `serde`'s `derive` feature lets us derive (De)Serialize on
 #     typed RPC envelopes; `serde_json` is the actual codec.  Both
-#     are runtime deps of the L1 ingestor (and the future fault-
-#     proof observer).
+#     are runtime deps of the L1 ingestor.
 #   * `tempfile` — dev-only; used across the workspace for isolated
 #     tempdir creation.  Pinned at `~3.14`, chosen when the workspace
 #     MSRV was 1.83 (newer tempfile needs Rust >= 1.85 for

@@ -115,12 +115,8 @@ def requestsDecode : TestCase := {
       assert (Request.decode frame = some r) what
     ok (request 0 "abc".toUTF8) (.submit "abc".toUTF8) "submit"
     ok (question 1 [7]) (.query (.stateRoot 7)) "state root"
-    ok (question 2 [7]) (.query (.terminateBundle 7 none)) "bundle"
-    ok (question 2 [7, 4, 2 ^ 63]) (.query (.terminateBundle 7 (some (4, 2 ^ 63)))) "bundle in batch"
-    ok (question 3 [4, 8]) (.query (.batchExport 4 8)) "batch"
-    ok (question 4 [4, 8, 7]) (.query (.actionProof 4 8 7)) "action proof"
     for (frame, what) in [(.empty, "empty"), (question 1 [], "no index"), (question 1 [1, 2], "two"),
-        (question 2 [1, 2], "half a batch"), (question 5 [1], "unknown kind")] do
+        (question 2 [1], "unknown kind")] do
       assert (Request.decode frame).isNone what
 }
 
@@ -131,16 +127,9 @@ def sessionMatchesColdReplay : TestCase := {
   name := "a session's answers are those of a replay from genesis"
   body := withLog fun log => do
     let sts := transfers 10
-    let questions := (List.range 11).map LogQuery.stateRoot ++
-      [.terminateBundle 6 none, .terminateBundle 6 (some (5, 9)), .batchExport 5 9,
-       .actionProof 5 9 6, .batchExport 9 9, .actionProof 5 9 9, .terminateBundle 10 none,
-       .stateRoot 11, .batchExport 5 11]
+    let questions := (List.range 12).map LogQuery.stateRoot
     let encode : LogQuery → ByteArray
       | .stateRoot i => question 1 [i]
-      | .terminateBundle i none => question 2 [i]
-      | .terminateBundle i (some (p, s)) => question 2 [i, p, s]
-      | .batchExport p s => question 3 [p, s]
-      | .actionProof p s i => question 4 [p, s, i]
     let refused := (sts.take 1).map (request 0 ∘ bytesOf) ++ [request 0 "junk".toUTF8, request 9 .empty]
     let overBudget := (transfers 11).drop 10 |>.map (request 0 ∘ bytesOf)
     let (code, held, replies) ← talk (← writer log)
@@ -159,7 +148,7 @@ def sessionMatchesColdReplay : TestCase := {
       | .ok text => ((0 : UInt8), text)
       | .error e => ((1 : UInt8), e)
     assertEq cold (rest.drop 4) "answers"
-    assertEq 5 ((rest.drop 4).filter (·.1 == 1)).length "the last five have no answer"
+    assertEq 1 ((rest.drop 4).filter (·.1 == 1)).length "the last has no answer"
 }
 
 /-- A state is kept at each multiple of the interval, and reaching an

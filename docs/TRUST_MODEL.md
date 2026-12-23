@@ -21,8 +21,8 @@ are properties of the code, not of a running system.
 
 | You trust | Why, today | Removed by |
 |---|---|---|
-| **One sequencer** | A single key orders and submits every batch (`KnomosisStateRootSubmission.sequencer`, immutable).  It can censor and it can halt. | SQ.2–SQ.5 (anyone with a bond takes turns drawn from L1 randomness); DA.6a–d bound what the holder of a turn can censor and carry the chain, alone or in relayed batches, when every holder is silent |
-| **One attestor key on the withdrawal path** | `KnomosisBridge` pays `withdrawWithProof` against roots signed by the immutable `attestor` (`KnomosisBridge.sol`), not against roots the fault proof has confirmed.  The fault proof is not on the funds path. | BF.1 (withdrawals read the settled root), BF.2 (attestor, `submitStateRoot`, `revertToPriorRoot` and the rollback authority removed) |
+| **One sequencer** | A single key orders and submits every batch (`KnomosisSequencerStake.sequencer`, immutable; the inbox takes postings from nobody else).  It can censor and it can halt. | SQ.2–SQ.5 (anyone with a bond takes turns drawn from L1 randomness); DA.6a–d bound what the holder of a turn can censor and carry the chain, alone or in relayed batches, when every holder is silent |
+| **One attestor key on the withdrawal path** | `KnomosisBridge` pays `withdrawWithProof` against roots signed by the immutable `attestor` (`KnomosisBridge.sol`), not against the roots `KnomosisClaimChain` has settled.  The claims are not on the funds path. | BF.1 (withdrawals read the settled root), BF.2 (attestor, `submitStateRoot` and `revertToPriorRoot` removed) |
 
 ### Privileged roles (inventory)
 
@@ -34,15 +34,13 @@ means a migration (`KnomosisMigration`, with its 30-day grace window).
 |---|---|---|---|---|
 | `boldCircuitBreaker` | `KnomosisBridge` | `closeBoldCircuit` / `openBoldCircuit`: pause and resume BOLD deposits | move funds, change roots or immutables, touch the ETH leg or withdrawals | an M-of-N `KnomosisRoleMultisig` (floor 2) confined to those two functions |
 | `boldAdmin` | `KnomosisBridge` | `setBoldTvlCap` within `[0, tvlCap]` | everything else | its own M-of-N `KnomosisRoleMultisig` confined to `setBoldTvlCap` |
-| `submissionBreaker` | `KnomosisStateRootSubmission` | `haltSubmissions` / `resumeSubmissions` | revert or finalise a root, slash a bond, touch the game; never the sequencer (`BreakerIsSequencer`) | an M-of-N `KnomosisRoleMultisig` confined to those two functions |
 | `ammDisasterRecovery` | `KnomosisBridge` | `emergencyDisableAmm`, one way | anything else | `KnomosisAmmDisasterRecoveryMultisig`, 3-of-N floor |
-| `approvedAdjudicators` | `KnomosisDisputeVerifier`, `KnomosisDisputeVerifierV2` | sign dispute verdicts | act below the quorum | a committee with an explicit quorum |
-| `sequencer` | `KnomosisStateRootSubmission`, `KnomosisSequencerStake` | order and submit batches; censor and halt (see above) | finalise a root the fault proof rejects | one key (above) |
+| `approvedAdjudicators` | `KnomosisDisputeVerifier` | sign dispute verdicts | act below the quorum | a committee with an explicit quorum |
+| `sequencer` | `KnomosisSequencerStake` | post every turn; censor and halt (see above) | settle a false root while one honest party watches | one key (above) |
 | `attestor` | `KnomosisBridge`, and through `predecessor.attestor()` the `KnomosisMigration` record | sign the roots `withdrawWithProof` pays against; sign a migration | activate a migration before its 30-day grace window | one key (above) |
-| `faultProofRollbackAuthority` | `KnomosisBridge` | roll back a root the fault proof overturned | act without an upheld fault-proof verdict | a contract (`KnomosisDisputeVerifierV2`), not a key |
 
-`DeploySepolia` and `DeployFaultProof` deploy the role multisigs and
-check that each target pins its multisig; a real broadcast refuses
+`DeploySepolia` deploys the role multisigs and checks that each
+target pins its multisig; a real broadcast refuses
 derived placeholder signers and the retired single-address variables.
 The contracts themselves accept any address for these roles (as for the
 AMM multisig), so a deployment made with another script must keep the
@@ -50,22 +48,21 @@ same discipline.
 
 | You trust | Why, today | Removed by |
 |---|---|---|
-| **A quorum of each emergency role** | The three reversible emergency roles are M-of-N multisigs, so one stolen key can no longer pause BOLD deposits, move the BOLD cap or halt submission; a colluding quorum can, and no role can be rotated without a migration. | BF.6a (every role in the inventory is deleted, the multisigs and signed migrations included; fixed limits and public triggers replace them), BF.6b (the L2 paths they fed).  What replaces this trust is stated by those units: with no role left, nobody can pause or rescue the contracts, so a bug that pays out wrongly is unrecoverable, and no deployment holds real money before MV.2 proves the refutation path and MV.3 the other contracts that hold or release funds.  A chain that only stops settling is covered by a fixed rule: after 30 days anyone may close the bridge, and users are paid from the last settled state (BF.8a, BF.8b) |
+| **A quorum of each emergency role** | The two reversible emergency roles are M-of-N multisigs, so one stolen key can no longer pause BOLD deposits or move the BOLD cap; a colluding quorum can, and no role can be rotated without a migration. | BF.6a (every role in the inventory is deleted, the multisigs and signed migrations included; fixed limits and public triggers replace them), BF.6b (the L2 paths they fed).  What replaces this trust is stated by those units: with no role left, nobody can pause or rescue the contracts, so a bug that pays out wrongly is unrecoverable, and no deployment holds real money before MV.2 proves the refutation path and MV.3 the other contracts that hold or release funds.  A chain that only stops settling is covered by a fixed rule: after 30 days anyone may close the bridge, and users are paid from the last settled state (BF.8a, BF.8b) |
 
 ## Data availability and censorship
 
 | You trust | Why, today | Removed by |
 |---|---|---|
-| **The sequencer to publish its log** | L1 receives only `(stateCommit, actionsRoot)` per batch.  Without the sequencer's log nobody can reconstruct the state or dispute a root. | DA.3–DA.5 (actions posted in EIP-4844 blobs and reconstructed from L1 plus a beacon endpoint), DA.9 (this line rewritten to blob retention, at least one archive that keeps the data of an unsettled period (DA.8), and the KZG assumptions) |
+| **The sequencer to publish its log** | `KnomosisInbox` records the blobs a turn posts, but no node reads or writes them yet.  Without the sequencer's log nobody can reconstruct the state or refute a root. | DA.4, DA.5, SQ.4 (actions posted in EIP-4844 blobs and reconstructed from L1 plus a beacon endpoint), DA.9 (this line rewritten to blob retention, at least one archive that keeps the data of an unsettled period (DA.8), and the KZG assumptions) |
 | **The sequencer to include your transaction** | There is no forced-inclusion queue.  So a contract wallet, which has no key to sign with, cannot act on L2 yet, and `KnomosisIdentityRegistry.revoke()` does not disable a key on L2 (register REM-03). | DA.6a–d (forced inclusion: entries D blocks old enter the order oldest first, up to a fixed number a turn, so a costly flood can delay an entry but nobody can refuse it; an entry is authorised by its L1 caller, contract wallets and key revocation included, and anyone may relay a batch of other users' signed actions); with SQ.2, the queue is processed even when every sequencer has stopped |
 
-## The dispute game
+## Disputes
 
 | You trust | Why, today | Removed by |
 |---|---|---|
-| **That the first challenger is honest** | The dispute game is single-challenger: one game per root.  A spoiler can open the game on a false root and play it badly, locking out an honest challenger.  Until DG ships, one honest observer is not enough. | RF.3 (every settled root is true if one watcher acts in time), DG.1a–DG.1b (anyone deletes a false claim in one transaction, with no game to lock), DG.5 (permanent attack suite) |
-| **That every admitted action was admissible** | Terminate adjudicates execution, not admission: an inadmissible action in a committed batch is not adjudicated as a no-op on L1.  The settlement theorems (`anchored_challenger_wins`, `honest_sequencer_wins`) therefore assume the disputed entry was admitted (`h_admitted`). | DG.1c (the game goes; `KnomosisRefuter`, which takes its place, leaves the root as it was where `KnomosisAdmission`, the L1 mirror of the ledger's rules, refuses an action) |
-| **That no committed action makes the step verifier revert** | An unknown or unsupported action kind, fields of the wrong length and a signature that is not 65 bytes make the L1 step verifier revert instead of doing nothing, so a step over such an action cannot be settled on its merits (register REM-07). | DG.1c (the game goes; `KnomosisRefuter`, which takes its place, reads slots with `SlotReader`, which never reverts and passes on only well-formed actions of a supported kind), MV.2 (a verdict on every input, proved) |
+| **That one honest party watches** | A claim that nobody refutes for seven days settles.  If one honest party refutes every false claim in time, every settled root is the true one (`settled_root_true`). | Stays: it is the assumption of an optimistic rollup.  DG.4b ships the watcher, DG.8 pays for it from fees |
+| **The hand-written refuter** | `KnomosisRefuter` reads the slots and decides admission as Lean does on every random segment tried, but nothing proves the contracts equal to the model. | MV.1 and MV.2 (a verdict on every input, proved) |
 
 ## Governed rooms
 
@@ -79,7 +76,7 @@ same discipline.
 |---|---|---|
 | **Hand-written Solidity and Rust mirrors** | The L1 verifier and the Rust runtime re-implement the Lean model by hand.  `executeStepToRootMulti` is checked against Lean on twenty corpus probes; no mirror is proved equal to its Lean specification. | MX (generated differential corpus over every adjudicable kind), MV.1 (the step derivations proved equal to their Lean specification; required for M4), MV.2 (the whole refutation path) and MV.3 (the claim chain, inbox, payout, sale and exit), both required for M5 |
 | **The Lean compiler and the extern shims** | Proofs are about the Lean terms; the binary is what the Lean compiler emits plus the C/Rust adaptors behind `@[extern]` (`knomosis_verify_ecdsa`, the keccak hash).  `hash-check` / `verify-check` and `scripts/verify_release_crypto.sh` check that the production adaptors are linked; nothing proves the compiler or the adaptors correct. | Named assumption; stays (plan §15.1) |
-| **The Rust host, gateway, indexer and observer** | They are tested, not verified. | Named assumption; stays (plan §15.1) |
+| **The Rust host, gateway and indexer** | They are tested, not verified. | Named assumption; stays (plan §15.1) |
 
 ## Named cryptographic assumptions
 

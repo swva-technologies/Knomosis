@@ -30,9 +30,6 @@ This file ships nine theorems:
     compare` sub-state.  Conclusion is `Std.TreeMap.Equiv` on the
     underlying maps.
 
-  * **EI.7.a** `Bridge.EthAddress.toBytes_injective` — direct
-    application of the existing `EthAddress.ofBytes_toBytes` round-trip.
-
   * **EI.7.b** `Bridge.PendingWithdrawal.encode_injective` — inner-record
     injectivity for the 4-field `PendingWithdrawal` struct.  Routes
     through the `pendingWithdrawal_roundtrip` precursor (also shipped
@@ -292,32 +289,6 @@ theorem Bridge.BridgeState.encodeConsumed_injective
           rw [h_lhs, h_rhs] at this
           exact this
   exact Std.TreeMap.equiv_iff_toList_eq.mpr h_toList
-
-/-! ## EI.7.a — `Bridge.EthAddress.toBytes_injective`
-
-The L1-address byte-serialisation injectivity.  Direct corollary of
-the existing `EthAddress.ofBytes_toBytes` round-trip lemma. -/
-
-/-- EI.7.a — `Bridge.EthAddress.toBytes_injective`.  Two `EthAddress`
-    values with equal byte serialisations are equal.
-
-    **Proof.**  `EthAddress.ofBytes` is a left-inverse of `toBytes`
-    (`EthAddress.ofBytes_toBytes`).  Two equal byte serialisations
-    apply the same `ofBytes` decoder, yielding `some a₁ = some a₂`
-    which gives `a₁ = a₂` via `Option.some.inj`. -/
-theorem Bridge.EthAddress.toBytes_injective
-    (e₁ e₂ : Bridge.EthAddress)
-    (h : Bridge.EthAddress.toBytes e₁ = Bridge.EthAddress.toBytes e₂) :
-    e₁ = e₂ := by
-  have r₁ : Bridge.EthAddress.ofBytes (Bridge.EthAddress.toBytes e₁) = some e₁ :=
-    Bridge.EthAddress.ofBytes_toBytes e₁
-  have r₂ : Bridge.EthAddress.ofBytes (Bridge.EthAddress.toBytes e₂) = some e₂ :=
-    Bridge.EthAddress.ofBytes_toBytes e₂
-  rw [h] at r₁
-  -- r₁ : ofBytes (toBytes e₂) = some e₁
-  -- r₂ : ofBytes (toBytes e₂) = some e₂
-  have : some e₁ = some e₂ := r₁.symm.trans r₂
-  exact Option.some.inj this
 
 /-! ## EI.7.b — `Bridge.PendingWithdrawal.encode_injective`
 

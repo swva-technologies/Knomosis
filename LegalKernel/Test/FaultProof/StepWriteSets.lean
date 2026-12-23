@@ -257,12 +257,9 @@ def tests : List TestCase :=
         -- log entry has a failing `pre`.
         --
         -- It stops being invisible at the flip.  A DISHONEST
-        -- sequencer can bind an inadmissible action into the
-        -- log-entry chain, and `terminateOnSingleStep` may then be
-        -- reached on the CHALLENGER's turn (the turn alternates
-        -- through `respondToMidpoint`).  A revert is not a verdict:
-        -- the responsible party simply cannot call, and loses by
-        -- timeout.  Any input on which `executeStep` reverts is a
+        -- sequencer can post an inadmissible action, and a revert is
+        -- not a verdict: whoever refutes the claim simply cannot
+        -- call.  Any input on which `executeStep` reverts is a
         -- weapon against whoever's turn it is.
         --
         -- So the flip owes one of two things: `executeStep` total
@@ -551,7 +548,7 @@ def tests : List TestCase :=
         -- No bulk exclusions: the write set is state-keyed, so all
         -- variants are covered.  A regression that
         -- reintroduced the hypotheses would fail HERE rather than
-        -- quietly narrowing what the game can adjudicate.
+        -- quietly narrowing what L1 can adjudicate.
         let _complete : ∀ (es : ExtendedState) (st : LedgerAction) (idx : Nat),
             WriteSetComplete es (stepFunction es st idx) st.action st.signer :=
           writeSetComplete_stepFunction

@@ -3,18 +3,18 @@ pragma solidity ^0.8.36;
 
 import {BoldTestSupport} from "test/utils/BoldTestSupport.sol";
 import {stdStorage, StdStorage, Test} from "forge-std/Test.sol";
+import {Vm} from "forge-std/Vm.sol";
 import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 
 import {KnomosisBridge} from "src/contracts/KnomosisBridge.sol";
 import {KnomosisAmmDisasterRecoveryMultisig} from
     "src/contracts/KnomosisAmmDisasterRecoveryMultisig.sol";
-import {KnomosisFaultProofGame} from "src/contracts/KnomosisFaultProofGame.sol";
-import {KnomosisStateRootSubmission} from "src/contracts/KnomosisStateRootSubmission.sol";
+import {KnomosisInbox} from "src/contracts/KnomosisInbox.sol";
+import {IKnomosisClaimChain} from "src/interfaces/IKnomosisClaimChain.sol";
+import {ISequencerSeats} from "src/interfaces/ISequencerSeats.sol";
 import {KnomosisStepVMRoot} from "src/contracts/KnomosisStepVMRoot.sol";
 import {StepWrites} from "src/lib/StepWrites.sol";
-import {ActionsRoot} from "src/lib/ActionsRoot.sol";
 import {SmtVerifier} from "src/lib/SmtVerifier.sol";
-import {SignedActionProbe} from "test/utils/SignedActionProbe.sol";
 import {StepVMRootProbeHarness} from "test/utils/StepVMRootProbeHarness.sol";
 import {WithdrawalFlowHarness} from "test/utils/WithdrawalFlowHarness.sol";
 import {MockBoldOz} from "test/utils/MockBoldOz.sol";
@@ -262,7 +262,6 @@ abstract contract BenchmarkGasV1_3Base is Test, BoldTestSupport {
                 enableLiquityAutoCircuitTrigger: true,
                 ammSeedRatioBps: SEED_RATIO_BPS,
                 ammDisasterRecovery: recovery_,
-                faultProofRollbackAuthority: address(0),
                 erc20ResourceIds: rids,
                 erc20TokenAddrs: toks
             })
@@ -1052,10 +1051,9 @@ contract BenchmarkGasV1_3DisasterRecoveryTest is BenchmarkGasV1_3Base {
 }
 
 /// @title BenchmarkGasV1_3StepVMRootTest
-/// @notice The fault proof's TERMINAL STEP —
-///         `KnomosisStepVMRoot.executeStepToRootMulti`, the call
-///         `KnomosisFaultProofGame.terminateOnSingleStep` makes to
-///         adjudicate a converged bisection.
+/// @notice One re-run step: `KnomosisStepVMRoot.executeStepToRootMulti`,
+///         the call `KnomosisRefuter` makes for each admitted action of a
+///         disputed segment.
 ///
 /// @dev    Not a v1.3 bridge operation, and here for a reason the rest
 ///         of the suite makes obvious by contrast: every other L1
@@ -1191,292 +1189,75 @@ contract BenchmarkGasV1_3StepVMRootTest is BenchmarkGasV1_3Base, StepVMRootProbe
 
 }
 
-/// @title BenchmarkGasV1_3BatchSubmissionTest
-/// @notice Workstream SB — the batched `submitStateRoot`: ONE L1
-///         record covering `[prevEnd, end)` L2 actions, its chain
-///         link folded from the batch's actions root.  The measured
-///         gas is BATCH-SIZE-INDEPENDENT (one record, one fold, a
-///         fixed 4-word calldata), which is the whole economic point:
-///         the amortised L1 cost per L2 action is this number divided
-///         by the batch size — the `docs/gas_pool_runbook.md` §9
-///         amortisation table is derived from exactly this benchmark.
-contract BenchmarkGasV1_3BatchSubmissionTest is BenchmarkGasV1_3Base {
-    KnomosisStateRootSubmission internal registry;
-
-    uint128 internal constant ROOT_BOND = 1 ether;
-    /// @dev The batch size the runbook's headline amortisation quotes.
-    ///      The measured gas does not depend on it (the record is one
-    ///      fixed-size store either way); it parameterises the sanity
-    ///      pin that ONE record really covers this many entries.
-    uint64 internal constant BATCH_SIZE = 1000;
+/// @title BenchmarkGasV1_3InboxTest
+/// @notice `KnomosisInbox.post` of one full blob: what a sequencer pays to
+///         publish 1,024 slots of actions, beside the blob itself.  The
+///         inbox writes one word, over the posting of an earlier lap, so
+///         this is the cost of every turn after the first lap.
+/// forge-config: default.isolate = false
+contract BenchmarkGasV1_3InboxTest is BenchmarkGasV1_3Base, IKnomosisClaimChain, ISequencerSeats {
+    /// @dev Turns the inbox remembers before it writes over the first.
+    uint256 internal constant LAP = 128 * 60;
+    uint256 internal constant SEGMENTS = 128;
     address internal constant SEQUENCER = address(0xACE);
 
-    bytes32 internal batchCommit;
-    bytes32 internal batchActionsRoot;
+    KnomosisInbox internal inbox;
+    uint256 public marker;
 
     function setUp() public {
-        registry = new KnomosisStateRootSubmission(
-            ROOT_BOND,
-            100, // dispute window
-            1, // min submission interval
-            10, // max outstanding roots
-            SEQUENCER,
-            address(this), // fault-proof game (unused by the benchmark)
-            bytes32(uint256(0xBA7C4)),
-            100, // withdrawal finalisation window
-            keccak256("knomosis.bench.genesis"),
-            65_536, // max actions per batch (the operational default)
-            BREAKER);
-        batchCommit = keccak256("knomosis.bench.batch.commit");
-        batchActionsRoot = keccak256("knomosis.bench.batch.actionsRoot");
-        vm.deal(SEQUENCER, 10 ether);
-    }
-
-    /// @notice One batched submission: entries `[0, 1000)` under one
-    ///         record, one bond, one chain-link fold.
-    function test_gas_submitStateRoot_batch() public {
-        _bench(
-            "submitStateRoot_batch",
-            SEQUENCER,
-            address(registry),
-            ROOT_BOND,
-            abi.encodeCall(
-                KnomosisStateRootSubmission.submitStateRoot,
-                (BATCH_SIZE, 0, batchCommit, batchActionsRoot)
-            ),
-            true
-        );
-    }
-
-    /// @notice Pins what the benchmark measures: the single submission
-    ///         extends the canonical tip across the WHOLE batch, and
-    ///         the one record carries the batch bounds, the commit,
-    ///         the actions root, and the bond.
-    function test_sanity_batchSubmissionEffects() public {
+        vm.prevrandao(uint256(2));
+        inbox = new KnomosisInbox(this, this);
+        _reach(60);
+        _withBlob();
         vm.prank(SEQUENCER);
-        registry.submitStateRoot{value: ROOT_BOND}(
-            BATCH_SIZE, 0, batchCommit, batchActionsRoot
-        );
-        assertEq(
-            registry.canonicalTip(),
-            BATCH_SIZE,
-            "one record extends the tip across the whole batch"
-        );
-        (
-            address seq,
-            bytes32 commit,
-            ,
-            ,
-            uint128 bond,
-            ,
-            bool finalised,
-            bool disputed,
-            uint64 prevEnd,
-            bytes32 ar
-        ) = registry.roots(BATCH_SIZE);
-        assertEq(seq, SEQUENCER, "record keyed to the sequencer");
-        assertEq(commit, batchCommit, "record carries the batch commit");
-        assertEq(bond, ROOT_BOND, "record holds the one batch bond");
-        assertEq(prevEnd, 0, "batch covers [0, BATCH_SIZE)");
-        assertEq(ar, batchActionsRoot, "record carries the actions root");
-        assertFalse(finalised, "not yet finalised");
-        assertFalse(disputed, "not disputed");
+        inbox.post(60, SEGMENTS);
+        marker = 2;
+        _reach(60 + LAP);
     }
-}
 
-/// @title BenchmarkGasV1_3TerminateInclusionTest
-/// @notice Workstream SB — the batched game's terminal step with its
-///         action INCLUSION PROOF: `terminateOnSingleStep` re-derives
-///         the disputed action's signature-bound leaf, verifies it
-///         against the batch's submitted actions root (ruling R7),
-///         and adjudicates the step on `KnomosisStepVMRoot`.  The
-///         scenario stages the full dispute — a 4-entry batch
-///         submitted on the REAL registry, challenged, and bisected
-///         down to its first step — in `setUp`, so the benchmark
-///         measures exactly the terminal transaction an honest
-///         sequencer pays to defend a batch.  Driven by the corpus's
-///         `transfer` probe (a real pre-root/action/wire/post-root
-///         quintuple); the batch tree is the single-leaf cell SMT,
-///         so its inclusion proof is one empty gap per level.
-contract BenchmarkGasV1_3TerminateInclusionTest is
-    BenchmarkGasV1_3Base,
-    StepVMRootProbeHarness,
-    SignedActionProbe
-{
-    KnomosisStepVMRoot internal vmRoot;
-    KnomosisStateRootSubmission internal registry;
-    KnomosisFaultProofGame internal game;
+    function paused(uint256) external pure returns (bool) {
+        return false;
+    }
 
-    address internal constant TREASURY = address(0xBEEF);
-    address internal constant SEQUENCER = address(0xACE);
-    address internal constant CHALLENGER = address(0xCAFE);
-    uint128 internal constant ROOT_BOND = 1 ether;
-    uint128 internal constant CHALLENGE_BOND = 0.05 ether;
-    uint64 internal constant STEP_INTERVAL = 1;
-    /// @dev The deployment id the registry publishes and the game
-    ///      copies into each game — the §8.8.5 signing domain the
-    ///      F-A gate recomputes the digest under.
-    bytes32 internal constant DEPLOYMENT_ID = bytes32(uint256(0xBA7C4));
+    function holder(uint256, uint256) external pure returns (address) {
+        return SEQUENCER;
+    }
 
-    string internal raw;
-    string internal probeBase;
-    /// @dev The probe action's REAL 65-byte wire signature
-    ///      `(r ‖ s ‖ v)` — hashed into the leaf per ruling R7 and
-    ///      VERIFIED by the F-A gate, so the benchmarked transaction
-    ///      measures the honest defence including the signature check
-    ///      (registry opening + decompression + ecrecover).
-    ///      Signed once in the setup: signing makes an external call,
-    ///      which would use up a pending `vm.prank`.
-    bytes private probeSig;
-    uint256 internal gameId;
+    /// @dev Draw for the period of `turn`, then enter that turn.
+    function _reach(uint256 turn) internal {
+        vm.roll(inbox.START() + turn * 30 - 1000);
+        inbox.draw();
+        vm.roll(inbox.START() + turn * 30 + 1);
+    }
 
-    function setUp() public {
-        vmRoot = new KnomosisStepVMRoot();
-        raw = readFixture(STEP_VM_FIXTURE);
-        _requireKeccakLinked(raw, ".isKeccak256Linked");
-        probeBase = findMultiProbeBase(raw, "transfer");
-        ProbeInput memory probe = loadProbeInput(raw, probeBase);
-        probeSig = signAction(
-            probe.actionKind, probe.actionFields, probe.signer,
-            probe.signerNonce, DEPLOYMENT_ID);
+    /// @dev Give the next transaction one blob, by a hash L1 would take.
+    function _withBlob() internal {
+        bytes32[] memory blobs = new bytes32[](1);
+        blobs[0] = bytes32((uint256(keccak256("blob")) >> 8) | (1 << 248));
+        vm.blobhashes(blobs);
+    }
 
-        uint64 n = vm.getNonce(address(this));
-        address predictedGame = vm.computeCreateAddress(address(this), n + 1);
-        registry = new KnomosisStateRootSubmission(
-            ROOT_BOND,
-            100,
-            STEP_INTERVAL,
-            10,
-            SEQUENCER,
-            predictedGame,
-            DEPLOYMENT_ID,
-            100,
-            probe.preRoot, // genesis = the probe's pre-root
-            65_536,
-            BREAKER);
-        game = new KnomosisFaultProofGame(
-            100, // bisection response timeout
-            CHALLENGE_BOND,
-            STEP_INTERVAL,
-            TREASURY,
-            address(vmRoot),
-            address(registry),
-            address(0) // dispute-verifier forwarding disabled
-        );
-        assertEq(address(game), predictedGame, "game address prediction holds");
-        vm.deal(SEQUENCER, 10 ether);
-        vm.deal(CHALLENGER, 10 ether);
-
-        // A 4-entry batch whose first step is the probe; the later
-        // commits are bisection scaffolding no step VM ever runs on.
-        bytes32[5] memory commits;
-        commits[0] = probe.preRoot;
-        commits[1] = probePostRoot(raw, probeBase);
-        for (uint8 i = 2; i < 5; i++) {
-            commits[i] = keccak256(abi.encodePacked(commits[i - 1], i));
-        }
+    /// @dev Isolated mode gives a transaction with blobs no blob gas price to
+    ///      pay with, so it cannot run one.  Add what a transaction costs by
+    ///      itself; the call earns no refund.
+    function test_gas_inboxPost_fullBlob() public {
+        bytes memory data = abi.encodeCall(KnomosisInbox.post, (60 + LAP, SEGMENTS));
+        _withBlob();
         vm.prank(SEQUENCER);
-        registry.submitStateRoot{value: ROOT_BOND}(
-            4, 0, commits[4], _probeActionsRoot(probe)
+        (bool ok,) = address(inbox).call(data);
+        Vm.Gas memory gas = vm.lastCallGas();
+        assertTrue(ok);
+        assertEq(gas.gasRefunded, 0, "no refund");
+        vm.snapshotValue(
+            SNAP_GROUP, "inboxPost_fullBlob", 21_000 + _calldataGas(data) + gas.gasTotalUsed
         );
+        vm.snapshotValue(SNAP_GROUP, "inboxPost_fullBlob.calldata_gas", _calldataGas(data));
+    }
 
-        // Challenge + bisect INSIDE the batch: [0,4] → [0,2] → [0,1].
-        vm.prank(CHALLENGER);
-        gameId = game.initiateChallenge{value: CHALLENGE_BOND}(
-            4, bytes32(uint256(0xC1)), probe.preRoot, 0
-        );
-        _rollPastInterval();
+    function test_sanity_inboxScenarioAssumptions() public {
+        _withBlob();
         vm.prank(SEQUENCER);
-        game.submitMidpoint(gameId, commits[2]);
-        _rollPastInterval();
-        vm.prank(CHALLENGER);
-        game.respondToMidpoint(gameId, false);
-        _rollPastInterval();
-        vm.prank(SEQUENCER);
-        game.submitMidpoint(gameId, commits[1]);
-        _rollPastInterval();
-        vm.prank(CHALLENGER);
-        game.respondToMidpoint(gameId, false);
-        _rollPastInterval();
-    }
-
-    /// @notice The terminal step: leaf re-derivation + single-leaf
-    ///         inclusion verification + the step VM's multiproof fold.
-    function test_gas_terminateOnSingleStep_withInclusion() public {
-        ProbeInput memory probe = loadProbeInput(raw, probeBase);
-        _bench(
-            "terminateOnSingleStep_withInclusion",
-            SEQUENCER,
-            address(game),
-            0,
-            abi.encodeCall(
-                KnomosisFaultProofGame.terminateOnSingleStep,
-                (
-                    gameId,
-                    probe.actionKind,
-                    probe.actionFields,
-                    probe.signer,
-                    probeSig,
-                    _singleEntryProof(),
-                    probe.cells,
-                    probe.proof,
-                    probe.registryValue,
-                    probe.registryProof
-                )
-            ),
-            true
-        );
-    }
-
-    /// @notice Pins the staged scenario and the benchmarked call's
-    ///         effects: the terminate settles `SequencerWon` on the
-    ///         REAL registry — record cleared, tip unmoved, nothing
-    ///         reverted — so the measured transaction is the honest
-    ///         defence, not a revert path.
-    function test_sanity_terminateInclusionEffects() public {
-        ProbeInput memory probe = loadProbeInput(raw, probeBase);
-        vm.prank(SEQUENCER);
-        game.terminateOnSingleStep(
-            gameId,
-            probe.actionKind,
-            probe.actionFields,
-            probe.signer,
-            probeSig,
-            _singleEntryProof(),
-            probe.cells,
-            probe.proof,
-            probe.registryValue,
-            probe.registryProof
-        );
-        (, , , , uint128 bond, , bool finalised, bool disputed, ,) =
-            registry.roots(4);
-        assertEq(bond, ROOT_BOND, "bond stays until finalisation");
-        assertFalse(disputed, "sequencer win clears the disputed flag");
-        assertFalse(finalised, "not yet finalised");
-        assertFalse(registry.isStateRootReverted(4), "nothing reverted");
-        assertEq(registry.canonicalTip(), 4, "tip unmoved");
-        assertGt(
-            game.pendingWithdrawals(SEQUENCER),
-            0,
-            "winner credited the forfeited challenger bond share"
-        );
-    }
-
-    /// @dev The actions root of a batch holding the probe's action.
-    function _probeActionsRoot(ProbeInput memory probe)
-        private
-        view
-        returns (bytes32)
-    {
-        return _singleLeafActionsRoot(0, keccak256(
-            abi.encodePacked(
-                probe.actionKind, probe.signer, probe.actionFields, probeSig
-            )
-        ));
-    }
-
-    /// @dev Roll past the per-move step interval.
-    function _rollPastInterval() private {
-        vm.roll(vm.getBlockNumber() + STEP_INTERVAL + 1);
+        inbox.post(60 + LAP, SEGMENTS);
+        assertEq(inbox.slots(60 + LAP), SEGMENTS * 8, "a full blob");
     }
 }

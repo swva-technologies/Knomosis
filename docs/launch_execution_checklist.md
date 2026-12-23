@@ -18,7 +18,7 @@ them.
 - Parameter sizing: `docs/deployment_parameters.md` + `scripts/economic_simulation.py`
 - Fill-in env template: `solidity/deploy.sepolia.env.example`
 - One-command wrapper: `scripts/deploy_sepolia_launch.sh`
-- Watchtower / fault-proof ops: `docs/fault_proof_runbook.md`
+- Dispute and watching ops: `docs/fault_proof_runbook.md`
 - Gas-pool / claim ops: `docs/gas_pool_runbook.md`
 - Readiness gates: `docs/testnet_readiness.md` §3
 
@@ -45,24 +45,21 @@ them.
       deploy logic is unaffected but the broadcast aborts. See
       `DEVELOPMENT.md` §10.5.
 - [ ] **Parameters sized.** Run `python3 scripts/economic_simulation.py`
-      against YOUR target gas price × trace depth; confirm the IC-1/2/5/6
-      asserts pass with the values you will use. Record them. See
+      with YOUR claim bond and highest gas price; confirm its asserts
+      pass with the values you will use. Record them. See
       `docs/deployment_parameters.md`.
 - [ ] **Env filled.** `cp solidity/deploy.sepolia.env.example
       solidity/deploy.sepolia.env` and fill every `SET-THIS…` — including
-      `KNOMOSIS_GENESIS_STATE_COMMIT` (the genesis extended-state commit;
-      required, no default — the deploy script hard-reverts without it),
+      `KNOMOSIS_GENESIS_STATE_COMMIT` (what `knomosis genesis-root` prints with
+      the host's genesis flags; required, no default) and
       `KNOMOSIS_POLICY_TABLE` (the `encoding` line of `knomosis
-      policy-table` with the host's genesis flags; required)
-      and `KNOMOSIS_SUBMISSION_BREAKER_SIGNERS` (the signers of the
-      submission-breaker role multisig; a real broadcast refuses the
-      derived placeholders). The filled copy is
+      policy-table` with the same flags; required). The filled copy is
       git-ignored — never commit it.
 - [ ] **Keys custodied** (see §5 for the full inventory). Each on-chain role
-      (attestor, sequencer, treasury, adjudicators, BOLD breaker/admin, the
+      (attestor, sequencer, adjudicators, BOLD breaker/admin, the
       AMM multisig signers) is an address whose key you control — **none is
       the deployer EOA**, and the AMM multisig has ≥ 3 distinct signers.
-- [ ] **Deployer EOA funded** with enough Sepolia ETH for ~9
+- [ ] **Deployer EOA funded** with enough Sepolia ETH for ~14
       contract-creation txs + the AMM seed (a few test-ETH is ample).
 - [ ] **RPC + Etherscan** set (`SEPOLIA_RPC_URL`, `ETHERSCAN_API_KEY`).
 
@@ -111,21 +108,21 @@ the manifest in the same run, or `--dry-run` to stop before broadcasting.
 ## 4. Ongoing operations (the launch is not "done" at broadcast)
 
 ### 4.1 Watchtower liveness (IC-3 — load-bearing, no constructor substitutes)
-- [ ] **≥ 1 independent, funded `knomosis-faultproof-observer`** running with
-      its own truth oracle and L1 submitter key. See
-      `docs/fault_proof_runbook.md`.
-- [ ] **Alert on bisection-timeout headroom:** page if an honest response
-      would approach `bisectionResponseTimeout`; the observer must always be
-      able to respond within a round.
-- [ ] Run a **second, independently-operated** observer before the bridge
-      holds material value (do not co-locate all watchtowers).
+- [ ] **`draw()` called once** on the inbox, or no turn of the first
+      periods has a holder. See `docs/fault_proof_runbook.md` §3.
+- [ ] **≥ 1 independent, funded watcher** that replays the L2 and compares
+      every claimed root (plan unit DG.4b).
+- [ ] **Alert on late settlement:** page long before the oldest unsettled
+      period is nine days old, when posting stops.
+- [ ] Run a **second, independently-operated** watcher before the bridge
+      holds material value (do not co-locate them).
 
 ### 4.2 Monitoring + alerting
 - [ ] **TVL vs caps:** alert as bridged value approaches `tvlCap` /
       `boldTvlCap` (raising a cap needs a migration — lead time).
-- [ ] **Dispute / challenge events:** surface every `StateRoot` challenge,
-      dispute filing, and settlement; a challenge that goes unanswered is an
-      incident.
+- [ ] **Dispute / challenge events:** surface every `Claimed`, `BondBurned`,
+      `RivalShown` and `ChainClosed` event and every dispute filing; a false
+      claim nobody has refuted is an incident.
 - [ ] **BOLD circuit breaker + AMM state:** alert on any pause / disable and
       on the receipt-verified-claim (GP.8.5) reimbursement flow; run ≥ 1
       independent `receipt_verifier` observer for the BOLD leg (a stale
@@ -136,24 +133,23 @@ the manifest in the same run, or `--dry-run` to stop before broadcasting.
 
 ### 4.3 Key custody + rotation
 - [ ] **Inventory** (each held separately; NOT the deployer EOA):
-      `attestor`, `sequencer`, `treasury`, the `adjudicator` set, the
+      `attestor`, `sequencer`, the `adjudicator` set, the
       `gasPoolActor` / `sequencerActor`, the BOLD `circuitBreaker` +
       `admin` (distinct), the L1 submitter, and the **AMM multisig signers**.
 - [ ] **Multisig hygiene:** BOLD breaker/admin and the AMM disaster-recovery
       signers are multisigs (audit-21 B.2). Collusion of `threshold` AMM
       signers must cost more than the AMM reserve value. The multisig's 7-day
       group-expiry bounds a stale-quorum attack — track it.
-- [ ] **Rotation:** immutable on-chain roles (attestor, sequencer, treasury,
+- [ ] **Rotation:** immutable on-chain roles (attestor, sequencer,
       the fixed adjudicator set, BOLD roles) can only be changed by a
       `KnomosisMigration` redeploy — plan rotations as migrations. Off-chain
-      keys (observer/L1-submitter, gateway bearer tokens) rotate freely;
+      keys (watcher, L1 submitter, gateway bearer tokens) rotate freely;
       schedule a cadence and rotate on any suspected exposure.
 
 ### 4.4 Incident response
 - [ ] **AMM emergency:** the disaster-recovery multisig fires
       `emergencyDisableAmm()` (3-of-N); the L2 reserve-reclamation flow
-      follows. Runbook: `docs/fault_proof_runbook.md` §10 (recovery decision
-      tree) and `docs/gas_pool_runbook.md`.
+      follows. Runbook: `docs/gas_pool_runbook.md`.
 - [ ] **BOLD emergency:** the `circuitBreaker` pauses the BOLD leg
       (pause-only; it cannot move funds).
 - [ ] **Teardown / redeploy** procedure: runbook §10.

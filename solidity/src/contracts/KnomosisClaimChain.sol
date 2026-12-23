@@ -4,6 +4,7 @@
 //  Copyright (C) 2026  Adam Hall
 pragma solidity 0.8.36;
 
+import {IKnomosisClaimChain} from "../interfaces/IKnomosisClaimChain.sol";
 import {IKnomosisInbox} from "../interfaces/IKnomosisInbox.sol";
 import {IKnomosisRefuter} from "../interfaces/IKnomosisRefuter.sol";
 import {BlobDomain} from "../lib/BlobDomain.sol";
@@ -19,7 +20,7 @@ import {ElementOpening} from "../lib/ElementOpening.sol";
 ///         (`docs/planning/refutation_protocol_design.md`).
 /// @dev    The state machine is `LegalKernel/FaultProof/ClaimChain.lean`, and
 ///         `ClaimChainProofs.lean` has what is proved of it.  Every block here
-///         is counted from `START`.
+///         is counted from `START`, the inbox's.
 ///
 ///         A claim lives in an event and in the calldata of whoever uses it;
 ///         storage has one word for it.  A claimed root is an element of the
@@ -27,7 +28,7 @@ import {ElementOpening} from "../lib/ElementOpening.sol";
 ///         else says where it is.
 ///
 ///         No owner, no proxy.
-contract KnomosisClaimChain {
+contract KnomosisClaimChain is IKnomosisClaimChain {
     /// @notice One period's roots, claimed under a bond.
     /// @param  start  the root before the period.
     /// @param  blobs  the versioned hashes of the blobs that hold the roots.
@@ -128,7 +129,7 @@ contract KnomosisClaimChain {
     /// @dev The root before period 0, as claims have it.
     bytes32 private immutable GENESIS;
 
-    /// @notice The first period that is not settled.
+    /// @inheritdoc IKnomosisClaimChain
     uint256 public marker;
 
     /// @notice One more than the block the chain was closed in, or 0.
@@ -155,7 +156,7 @@ contract KnomosisClaimChain {
         INBOX = inbox;
         REFUTER = refuter;
         BOND = bondAmount;
-        START = block.number;
+        START = inbox.START();
         GENESIS = genesisRoot >> 8;
     }
 
@@ -391,8 +392,7 @@ contract KnomosisClaimChain {
         return bytes32((uint256(_record(period).root) << 8) | NODE);
     }
 
-    /// @notice Whether a turn takes no blobs, because the oldest unsettled
-    ///         period was more than nine days old when it opened.
+    /// @inheritdoc IKnomosisClaimChain
     function paused(uint256 turn) external view returns (bool) {
         uint256 opens = ClaimClock.turnOpens(turn);
         if (opens <= ClaimClock.PAUSE_BLOCKS) return false;

@@ -267,19 +267,9 @@ def BridgeAdmissibleWith
   -- mirror is committed, the sequencer's admission gate refuses every
   -- user swap, freezing the pool for the bridge-signed reclaim sweep.
   --
-  -- **Enforcement boundary (deliberate, mirrors conjunct 9).**  Like
-  -- every `BridgeAdmissibleWith` conjunct, this is a SEQUENCER-side
-  -- admission check, not part of the total `productionApplyBudget`
-  -- semantics the fault-proof game replays — the game adjudicates
-  -- what an admitted step COMPUTES, not whether the sequencer should
-  -- have admitted it.  The game-enforceable half of the disable story
-  -- is downstream: the reclaim sweep drains the reserve to zero, and
-  -- `Laws.reserveSwap`'s minimum-liquidity floor — a precondition
-  -- over OPENED balances the verifier re-evaluates — then makes every
-  -- later swap a provable no-op.  So a sequencer that ignores this
-  -- conjunct can at worst let swaps trade at the law's proven
-  -- constant-product price during the disable→sweep window, never
-  -- reach past the sweep.
+  -- L1 checks it too: the kill switch is one of the cells a disputed
+  -- swap opens (`Action.readCells`), and `verifierAdmissible` runs this
+  -- predicate on them.
   (∀ fromResource toResource user amountIn minAmountOut reserveActor,
     st.action = .reserveSwap fromResource toResource user amountIn
                   minAmountOut reserveActor →
@@ -287,13 +277,10 @@ def BridgeAdmissibleWith
   -- (11) fault-proof-only exclusion (plan AD.5).  A deployment that
   -- settles every step by the one-step fault proof must never log an
   -- action that proof cannot adjudicate: the bulk pair's write set
-  -- grows with the state, so no bounded bundle opens it and an honest
-  -- responder would lose the game over a valid step.  Unlike
-  -- conjuncts 9 and 10 the exclusion is not a matter of sequencer
-  -- discretion: an admitted bulk step is one the game cannot settle,
-  -- so it is refused at admission, on every policy that carries the
-  -- flag (a `PolicyTable` with `faultProofOnly`, or any composition
-  -- with one).
+  -- grows with the state, so no bounded bundle opens it and a false
+  -- root over such a step could not be refuted.  So it is refused at
+  -- admission, on every policy that carries the flag (a `PolicyTable`
+  -- with `faultProofOnly`, or any composition with one).
   (P.faultProofOnly = true → st.action.tag ∉ bulkTags)
 
 /-- Projection: bridge admissibility implies kernel admissibility.

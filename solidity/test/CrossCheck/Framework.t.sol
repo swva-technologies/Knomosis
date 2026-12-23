@@ -4,7 +4,6 @@ pragma solidity ^0.8.36;
 import {Test} from "forge-std/Test.sol";
 import {Vm} from "forge-std/Vm.sol";
 
-import {ActionsRoot} from "src/lib/ActionsRoot.sol";
 import {SmtMultiVerifier} from "src/lib/SmtMultiVerifier.sol";
 
 /// @title CrossCheckFramework
@@ -73,31 +72,6 @@ abstract contract CrossCheckFramework is Test {
             }
             ws[i] = w;
         }
-    }
-
-    /// @notice The actions root of a batch holding ONE action, at
-    ///         absolute index `actionIdx`.  A lone leaf floats to the
-    ///         top, so the root is that leaf.
-    ///
-    /// @dev    Spelled out rather than asked of the library, so a seeded
-    ///         root checks the library's walk.
-    function _singleLeafActionsRoot(uint64 actionIdx, bytes32 leafCommit)
-        internal
-        pure
-        returns (bytes32)
-    {
-        bytes32 h = keccak256(abi.encodePacked(
-            ActionsRoot.actionKey(actionIdx), keccak256(abi.encodePacked(leafCommit))));
-        return bytes32((uint256(h) & ~uint256(0xff)) | 1);
-    }
-
-    /// @notice The proof of the only entry of a tree: 256 empty gaps.
-    function _singleEntryProof()
-        internal
-        pure
-        returns (SmtMultiVerifier.Proof memory proof)
-    {
-        proof.gapMask = new bytes(32);
     }
 
     /// @notice Skip the test with a logged reason.  Mirrors the Lean

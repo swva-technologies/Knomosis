@@ -1328,19 +1328,6 @@ def test_bridgeState_encodeConsumed_distinguishes : TestCase := {
     assert (e1 != e2) "encodeConsumed collided on distinct amounts"
 }
 
-/-! ### EI.7.a — `Bridge.EthAddress.toBytes_injective` -/
-
-/-- Term-level API stability for `EthAddress.toBytes_injective`. -/
-def test_ethAddress_toBytes_injective_api : TestCase := {
-  name := "Bridge.EthAddress.toBytes_injective API stability"
-  body := do
-    let _proof : ∀ (e₁ e₂ : LegalKernel.Bridge.EthAddress),
-        Bridge.EthAddress.toBytes e₁ = Bridge.EthAddress.toBytes e₂ →
-        e₁ = e₂ :=
-      Bridge.EthAddress.toBytes_injective
-    pure ()
-}
-
 /-- Distinct EthAddresses produce distinct byte serialisations. -/
 def test_ethAddress_toBytes_distinguishes : TestCase := {
   name := "Bridge.EthAddress.toBytes distinguishes distinct addresses"
@@ -1680,8 +1667,6 @@ def tests : List TestCase :=
     -- EI.6.c — Bridge.BridgeState.encodeConsumed_injective.
   , test_bridgeState_encodeConsumed_injective_api
   , test_bridgeState_encodeConsumed_distinguishes
-    -- EI.7.a — Bridge.EthAddress.toBytes_injective.
-  , test_ethAddress_toBytes_injective_api
   , test_ethAddress_toBytes_distinguishes
     -- EI.7.b — Bridge.PendingWithdrawal.encode_injective.
   , test_pendingWithdrawal_encode_injective_api

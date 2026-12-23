@@ -16,9 +16,12 @@ import {KnomosisAmmDisasterRecoveryMultisig} from
     "src/contracts/KnomosisAmmDisasterRecoveryMultisig.sol";
 import {KnomosisRoleMultisig} from "src/contracts/KnomosisRoleMultisig.sol";
 import {KnomosisStepVMRoot} from "src/contracts/KnomosisStepVMRoot.sol";
-import {KnomosisStateRootSubmission} from "src/contracts/KnomosisStateRootSubmission.sol";
-import {KnomosisDisputeVerifierV2} from "src/contracts/KnomosisDisputeVerifierV2.sol";
-import {KnomosisFaultProofGame} from "src/contracts/KnomosisFaultProofGame.sol";
+import {KnomosisAdmission} from "src/contracts/KnomosisAdmission.sol";
+import {BlobActionSource} from "src/contracts/BlobActionSource.sol";
+import {KnomosisInbox} from "src/contracts/KnomosisInbox.sol";
+import {KnomosisRefuter} from "src/contracts/KnomosisRefuter.sol";
+import {KnomosisClaimChain} from "src/contracts/KnomosisClaimChain.sol";
+import {IKnomosisClaimChain} from "src/interfaces/IKnomosisClaimChain.sol";
 import {PolicyTableChecker} from "./PolicyTableChecker.sol";
 
 /// @title DeploySepolia
@@ -34,8 +37,7 @@ import {PolicyTableChecker} from "./PolicyTableChecker.sol";
 ///
 ///         It emits a machine-readable JSON manifest
 ///         (`deployments/<network>.json`) that the L2 daemon stack
-///         (`knomosis-l1-ingest`, `knomosis-faultproof-observer`), the
-///         gateway, and the Licio client consume — closing the
+///         (`knomosis-l1-ingest`), the gateway, and the Licio client consume — closing the
 ///         `docs/testnet_readiness.md` §3 "no addresses manifest" gap.
 ///
 ///         Run (dry-run / in-memory simulation, writes the manifest with the
@@ -46,7 +48,7 @@ import {PolicyTableChecker} from "./PolicyTableChecker.sol";
 ///         Real Sepolia broadcast + Etherscan source-verification:
 ///         ```bash
 ///         SEPOLIA_RPC_URL=... ETHERSCAN_API_KEY=... \
-///         KNOMOSIS_ATTESTOR=0x... KNOMOSIS_SEQUENCER=0x... KNOMOSIS_TREASURY=0x... \
+///         KNOMOSIS_ATTESTOR=0x... KNOMOSIS_SEQUENCER=0x... \
 ///         forge script script/DeploySepolia.s.sol \
 ///             --rpc-url sepolia --broadcast --verify --slow \
 ///             --private-key $PRIVATE_KEY
@@ -64,17 +66,14 @@ import {PolicyTableChecker} from "./PolicyTableChecker.sol";
 ///           FUNCTIONAL AMM is configured], [the BOLD circuit-breaker and
 ///           BOLD-admin `KnomosisRoleMultisig`s only when BOLD is enabled];
 ///           then `assertConsistent()`.
-///           Cluster B (fault-proof stack): StepVM, StateRootSubmission,
-///           DisputeVerifierV2, FaultProofGame (its constructor requires
-///           `stateRootSubmission.code > 0 && stepVM.code > 0`), then the
-///           submission-breaker `KnomosisRoleMultisig`; then
-///           `assertConsistent()`.
-///         Every reversible emergency role (BOLD circuit breaker, BOLD admin,
-///         submission breaker) is an M-of-N `KnomosisRoleMultisig`, never a
+///           Cluster B (actions and roots on L1): StepVMRoot, Admission,
+///           BlobActionSource, Inbox (which names the claim chain, so its
+///           address is predicted), Refuter, ClaimChain.
+///         Each reversible emergency role (BOLD circuit breaker, BOLD
+///         admin) is an M-of-N `KnomosisRoleMultisig`, never a
 ///         single key (BF.3; `docs/TRUST_MODEL.md` "Operators and keys").
-///         The recovery contracts (`KnomosisMigration`,
-///         `KnomosisFaultProofMigration`) are NOT genesis contracts —
-///         `bridge.migration()` is `address(0)` at v1 genesis.
+///         The recovery contract `KnomosisMigration` is NOT a genesis
+///         contract: `bridge.migration()` is `address(0)` at v1 genesis.
 contract DeploySepolia is Script {
     /// @notice Burn sink for the slash-burn remainder (mirrors the F.3
     ///         `TestnetAcceptance` / `Deployer` convention).
@@ -85,11 +84,9 @@ contract DeploySepolia is Script {
     //      `forge script` in-memory simulation run with zero env). ----
     address internal constant PLACEHOLDER_ATTESTOR = address(0xA11A5);
     address internal constant PLACEHOLDER_SEQUENCER = address(0x5E9);
-    address internal constant PLACEHOLDER_TREASURY = address(0x7EA5);
     address internal constant PLACEHOLDER_ADJUDICATOR = address(0xAD30);
     address internal constant PLACEHOLDER_BOLD_BREAKER_SIGNER = address(0xB12E6);
     address internal constant PLACEHOLDER_BOLD_ADMIN_SIGNER = address(0xAD814);
-    address internal constant PLACEHOLDER_SUBMISSION_BREAKER_SIGNER = address(0x5B4E0);
     address internal constant PLACEHOLDER_MULTISIG_SIGNER = address(0xD801);
 
     /// @notice Every deployment-shaping parameter, resolved from the
@@ -99,7 +96,6 @@ contract DeploySepolia is Script {
         // Cluster-A actors.
         address attestor;
         address sequencer;
-        address treasury;
         address[] adjudicators;
         uint8 quorum;
         // Bridge windows + economics.
@@ -126,24 +122,12 @@ contract DeploySepolia is Script {
         ///      refunded on UPHELD and forfeited to the sequencer on
         ///      REJECTED.  An open dispute locks the sequencer's whole
         ///      stake, so this is what prices the griefing vector that
-        ///      permissionless filing would otherwise open.  Defaulted
-        ///      to the cluster-B `minChallengeBond` so both bonded
-        ///      entry points to the adjudication surface cost the same.
+        ///      permissionless filing would otherwise open.
         uint256 verifierChallengerBond;
-        // Cluster-B fault-proof params.
-        uint128 stateRootBond;
-        uint64 srDisputeWindow;
-        uint64 minSubmissionInterval;
-        uint64 maxOutstandingRoots;
-        uint64 withdrawalFinalisationWindow;
-        uint64 bisectionResponseTimeout;
-        uint128 minChallengeBond;
-        uint64 minBisectionStepInterval;
-        // The submission breaker, held by a `KnomosisRoleMultisig`.
-        RoleQuorum submissionBreaker;
-        // Workstream SB batching parameters.
+        // The claim chain: the bond that covers a claimant's claims, and the
+        // state root of the ledger before its first action.
+        uint256 claimBond;
         bytes32 genesisStateCommit;
-        uint64 maxActionsPerBatch;
         // Manifest output path.
         string outPath;
         string network;
@@ -171,11 +155,12 @@ contract DeploySepolia is Script {
         address ammMultisig; // address(0) when no functional AMM
         address boldBreakerMultisig; // address(0) when BOLD is disabled
         address boldAdminMultisig; // address(0) when BOLD is disabled
-        address submissionBreakerMultisig;
         address stepVM;
-        address stateRootSubmission;
-        address disputeVerifierV2;
-        address faultProofGame;
+        address admission;
+        address actionSource;
+        address inbox;
+        address refuter;
+        address claimChain;
         bytes32 deploymentId;
         bool boldEnabled;
     }
@@ -198,7 +183,6 @@ contract DeploySepolia is Script {
 
         cfg.attestor = vm.envOr("KNOMOSIS_ATTESTOR", PLACEHOLDER_ATTESTOR);
         cfg.sequencer = vm.envOr("KNOMOSIS_SEQUENCER", PLACEHOLDER_SEQUENCER);
-        cfg.treasury = vm.envOr("KNOMOSIS_TREASURY", PLACEHOLDER_TREASURY);
 
         // Adjudicator set.  A REAL (value-bearing) deployment MUST supply an
         // explicit, distinct, independently-custodied set via
@@ -252,8 +236,6 @@ contract DeploySepolia is Script {
         cfg.boldTvlCap = vm.envOr("KNOMOSIS_BOLD_TVL_CAP", cfg.tvlCap);
         cfg.boldBreaker = _readRoleQuorum("KNOMOSIS_BOLD_BREAKER", PLACEHOLDER_BOLD_BREAKER_SIGNER);
         cfg.boldAdmin = _readRoleQuorum("KNOMOSIS_BOLD_ADMIN", PLACEHOLDER_BOLD_ADMIN_SIGNER);
-        cfg.submissionBreaker =
-            _readRoleQuorum("KNOMOSIS_SUBMISSION_BREAKER", PLACEHOLDER_SUBMISSION_BREAKER_SIGNER);
         cfg.enableLiquityAutoTrigger = vm.envOr("KNOMOSIS_ENABLE_LIQUITY_AUTOTRIGGER", false);
         cfg.ammSeedRatioBps = uint16(vm.envOr("KNOMOSIS_AMM_SEED_RATIO_BPS", uint256(0)));
 
@@ -314,31 +296,18 @@ contract DeploySepolia is Script {
 
         cfg.slashRatioBps = vm.envOr("KNOMOSIS_SLASH_BPS", uint256(5_000));
 
-        cfg.stateRootBond = uint128(vm.envOr("KNOMOSIS_STATE_ROOT_BOND", uint256(1 ether)));
-        cfg.srDisputeWindow =
-            uint64(vm.envOr("KNOMOSIS_STATE_ROOT_DISPUTE_WINDOW", uint256(216_000)));
-        cfg.minSubmissionInterval =
-            uint64(vm.envOr("KNOMOSIS_MIN_SUBMISSION_INTERVAL", uint256(100)));
-        cfg.maxOutstandingRoots =
-            uint64(vm.envOr("KNOMOSIS_MAX_OUTSTANDING_ROOTS", uint256(100)));
-        cfg.withdrawalFinalisationWindow =
-            uint64(vm.envOr("KNOMOSIS_WITHDRAWAL_WINDOW_BLOCKS", uint256(216_000)));
-        cfg.bisectionResponseTimeout =
-            uint64(vm.envOr("KNOMOSIS_BISECTION_TIMEOUT_BLOCKS", uint256(21_600)));
-        cfg.minChallengeBond =
-            uint128(vm.envOr("KNOMOSIS_MIN_CHALLENGE_BOND", uint256(0.05 ether)));
-        cfg.minBisectionStepInterval =
-            uint64(vm.envOr("KNOMOSIS_MIN_BISECTION_STEP_INTERVAL", uint256(5)));
-        // The genesis anchor's state commit is REQUIRED: the registry
-        // writes its record 0 from it, and an all-zero commit is
-        // refused at construction.  Produce it with the L2's
-        // `knomosis export-batch` genesis output (or
-        // `commitExtendedState` of the deployment's genesis state).
+        cfg.verifierChallengerBond =
+            vm.envOr("KNOMOSIS_VERIFIER_CHALLENGER_BOND", uint256(0.05 ether));
+
+        // `docs/planning/refutation_protocol_design.md` derives the default.
+        cfg.claimBond = vm.envOr("KNOMOSIS_CLAIM_BOND", uint256(17 ether));
+        // REQUIRED: `commitExtendedState` of the ledger's genesis state.  The
+        // claim chain refuses a value whose last byte does not mark a tree
+        // node, so refuse it here, before anything is deployed.
         cfg.genesisStateCommit = vm.envBytes32("KNOMOSIS_GENESIS_STATE_COMMIT");
-        cfg.maxActionsPerBatch =
-            uint64(vm.envOr("KNOMOSIS_MAX_ACTIONS_PER_BATCH", uint256(65_536)));
-        cfg.verifierChallengerBond = vm.envOr(
-            "KNOMOSIS_VERIFIER_CHALLENGER_BOND", uint256(cfg.minChallengeBond)
+        require(
+            uint8(uint256(cfg.genesisStateCommit)) == 2,
+            "KNOMOSIS_GENESIS_STATE_COMMIT is not a state root (its last byte must be 02)"
         );
 
         // PT.2: the L2's authority policy, REQUIRED like the genesis
@@ -378,15 +347,10 @@ contract DeploySepolia is Script {
                 cfg.sequencer != PLACEHOLDER_SEQUENCER,
                 "KNOMOSIS_SEQUENCER is the placeholder (unset) on a real broadcast"
             );
-            require(
-                cfg.treasury != PLACEHOLDER_TREASURY,
-                "KNOMOSIS_TREASURY is the placeholder (unset) on a real broadcast"
-            );
             // A zero core actor slips past the sentinels above (they are all
             // non-zero), yet reverts a constructor mid-broadcast — attestor via
             // KnomosisBridge `NotAttestor`, sequencer via KnomosisSequencerStake
-            // `ZeroAddress`, treasury via KnomosisFaultProofGame `ZeroAddress` —
-            // after earlier contracts are already live.  Reject them here so the
+            // `ZeroAddress` — after earlier contracts are already live.  Reject them here so the
             // typo costs zero gas.
             require(
                 cfg.attestor != address(0),
@@ -395,10 +359,6 @@ contract DeploySepolia is Script {
             require(
                 cfg.sequencer != address(0),
                 "KNOMOSIS_SEQUENCER is the zero address on a real broadcast"
-            );
-            require(
-                cfg.treasury != address(0),
-                "KNOMOSIS_TREASURY is the zero address on a real broadcast"
             );
             // The adjudicator committee must be the operator's EXPLICIT list, not
             // the `base+i` derivation — which is keyless test-only even for a
@@ -409,16 +369,11 @@ contract DeploySepolia is Script {
                 adjExplicit,
                 "KNOMOSIS_ADJUDICATORS (explicit committee list) is required on a real broadcast: the base+i derivation is keyless test-only"
             );
-            // The submission breaker always deploys; the BOLD roles only on a
-            // BOLD-enabled deployment.  Each must name an EXPLICIT signer set:
-            // the base+i derivation is keyless, so a derived quorum could never
-            // act.  The retired single-key variables are refused rather than
-            // ignored, so an operator who still sets one learns it is gone.
-            _requireRoleQuorumForBroadcast(cfg.submissionBreaker, "KNOMOSIS_SUBMISSION_BREAKER");
-            require(
-                !vm.envExists("KNOMOSIS_SUBMISSION_BREAKER_ADDRESS"),
-                "KNOMOSIS_SUBMISSION_BREAKER_ADDRESS is retired: the submission breaker is a KnomosisRoleMultisig (set KNOMOSIS_SUBMISSION_BREAKER_SIGNERS)"
-            );
+            // The BOLD roles deploy only on a BOLD-enabled deployment.  Each
+            // must name an EXPLICIT signer set: the base+i derivation is
+            // keyless, so a derived quorum could never act.  The retired
+            // single-key variables are refused rather than ignored, so an
+            // operator who still sets one learns it is gone.
             require(
                 !vm.envExists("KNOMOSIS_BOLD_CIRCUIT_BREAKER") && !vm.envExists("KNOMOSIS_BOLD_ADMIN"),
                 "KNOMOSIS_BOLD_CIRCUIT_BREAKER / KNOMOSIS_BOLD_ADMIN are retired: the BOLD roles are KnomosisRoleMultisigs (set KNOMOSIS_BOLD_BREAKER_SIGNERS / KNOMOSIS_BOLD_ADMIN_SIGNERS)"
@@ -460,14 +415,6 @@ contract DeploySepolia is Script {
             _requireEnvFits("KNOMOSIS_MAX_REDEMPTION", type(uint64).max);
             _requireEnvFits("KNOMOSIS_ATTEST_STALE", type(uint64).max);
             _requireEnvFits("KNOMOSIS_COOLDOWN", type(uint64).max);
-            _requireEnvFits("KNOMOSIS_STATE_ROOT_DISPUTE_WINDOW", type(uint64).max);
-            _requireEnvFits("KNOMOSIS_MIN_SUBMISSION_INTERVAL", type(uint64).max);
-            _requireEnvFits("KNOMOSIS_MAX_OUTSTANDING_ROOTS", type(uint64).max);
-            _requireEnvFits("KNOMOSIS_WITHDRAWAL_WINDOW_BLOCKS", type(uint64).max);
-            _requireEnvFits("KNOMOSIS_BISECTION_TIMEOUT_BLOCKS", type(uint64).max);
-            _requireEnvFits("KNOMOSIS_MIN_BISECTION_STEP_INTERVAL", type(uint64).max);
-            _requireEnvFits("KNOMOSIS_STATE_ROOT_BOND", type(uint128).max);
-            _requireEnvFits("KNOMOSIS_MIN_CHALLENGE_BOND", type(uint128).max);
 
             // (3) Env values that FIT their field width but violate a downstream
             //     constructor bound.  Each reverts a specific constructor
@@ -513,27 +460,8 @@ contract DeploySepolia is Script {
                 cfg.slashRatioBps <= 10_000,
                 "KNOMOSIS_SLASH_BPS exceeds 10000 (stake SlashRatioOutOfRange) on a real broadcast"
             );
-            //   State-root-submission bounds:
-            require(
-                cfg.stateRootBond > 0,
-                "KNOMOSIS_STATE_ROOT_BOND is zero (state-root InvalidBond) on a real broadcast"
-            );
-            require(
-                cfg.srDisputeWindow > 0,
-                "KNOMOSIS_STATE_ROOT_DISPUTE_WINDOW is zero (state-root WindowTooShort) on a real broadcast"
-            );
-            require(
-                cfg.srDisputeWindow >= cfg.withdrawalFinalisationWindow,
-                "KNOMOSIS_STATE_ROOT_DISPUTE_WINDOW < KNOMOSIS_WITHDRAWAL_WINDOW_BLOCKS (state-root WindowTooShort) on a real broadcast"
-            );
-            require(
-                cfg.minSubmissionInterval > 0,
-                "KNOMOSIS_MIN_SUBMISSION_INTERVAL is zero (state-root SubmissionTooFrequent) on a real broadcast"
-            );
-            require(
-                cfg.maxOutstandingRoots > 0,
-                "KNOMOSIS_MAX_OUTSTANDING_ROOTS is zero (state-root TooManyOutstandingRoots) on a real broadcast"
-            );
+            //   Claims with no bond would cost a false claimant nothing.
+            require(cfg.claimBond > 0, "KNOMOSIS_CLAIM_BOND is zero on a real broadcast");
 
             // (4) The manifest output path must live under `deployments/`, the
             //     only directory `foundry.toml` `fs_permissions` grants
@@ -576,7 +504,7 @@ contract DeploySepolia is Script {
 
     /// @notice On a real broadcast, revert if the decimal env value at `key`
     ///         exceeds `max` — i.e. it would silently narrow when cast to its
-    ///         on-chain field width (`uint16` / `uint64` / `uint128`).  Reads the
+    ///         on-chain field width (`uint16` / `uint64`).  Reads the
     ///         raw `uint256` with a `0` default (which always fits), so an unset
     ///         knob is a no-op while a set-but-oversized one fails fast, before
     ///         any broadcast.
@@ -733,18 +661,6 @@ contract DeploySepolia is Script {
             boldEnabled ? vm.computeCreateAddress(deployer, nBoldRoles) : address(0);
         address predBoldAdmin =
             boldEnabled ? vm.computeCreateAddress(deployer, nBoldRoles + 1) : address(0);
-        // The bridge's R6 `faultProofRollbackAuthority` is the V2
-        // verifier, which deploys in Cluster B — predict its address
-        // ACROSS the cluster by counting the deployments between the
-        // bridge and V2: verifier, stake, [AMM multisig], [two BOLD
-        // role multisigs], stepVM, submission, then V2.  The count is require-checked twice
-        // below (against Cluster B's own prediction before V2
-        // deploys, and against the deployed address after), so an
-        // inserted deployment fails the script rather than shipping
-        // a bridge whose rollback authority points at nothing.
-        address predV2FromA =
-            vm.computeCreateAddress(deployer, nBoldRoles + (boldEnabled ? 2 : 0) + 2);
-
         KnomosisBridge bridge = new KnomosisBridge(
             KnomosisBridge.ConstructorArgs({
                 knomosisVersionTag: cfg.versionTag,
@@ -766,7 +682,6 @@ contract DeploySepolia is Script {
                 enableLiquityAutoCircuitTrigger: autoTrigger,
                 ammSeedRatioBps: cfg.ammSeedRatioBps,
                 ammDisasterRecovery: predM,
-                faultProofRollbackAuthority: predV2FromA,
                 erc20ResourceIds: new uint64[](0),
                 erc20TokenAddrs: new address[](0)
             })
@@ -835,84 +750,20 @@ contract DeploySepolia is Script {
             keccak256(abi.encode(block.chainid, address(bridge), cfg.versionTag));
         require(deploymentId == bridge.deploymentId(), "deploymentId mismatch vs bridge");
 
-        // ---------------- Cluster B (fault-proof stack) ----------------
+        // ---------------- Cluster B (actions and roots on L1) ----------------
         KnomosisStepVMRoot stepVM = new KnomosisStepVMRoot();
-
-        uint64 nB = vm.getNonce(deployer);
-        address predSub = vm.computeCreateAddress(deployer, nB);
-        address predV2 = vm.computeCreateAddress(deployer, nB + 1);
-        address predGame = vm.computeCreateAddress(deployer, nB + 2);
-        address predSubBreaker = vm.computeCreateAddress(deployer, nB + 3);
-        // Fail fast if Cluster A's cross-cluster V2 prediction (baked
-        // into the bridge's immutable rollback authority) has drifted
-        // from Cluster B's own — i.e. a deployment was inserted
-        // between the two prediction points.
-        require(predV2 == predV2FromA, "cross-cluster V2 prediction drift");
-
-        // The submission breaker (EG.2): may halt / resume state-root
-        // submission.  BF.3: it is an M-of-N role multisig deployed after
-        // the game (its constructor needs the submission's code), so the
-        // submission pins its predicted address.  The constructor refuses a
-        // breaker equal to the sequencer.
-        KnomosisStateRootSubmission submission = new KnomosisStateRootSubmission(
-            cfg.stateRootBond,
-            cfg.srDisputeWindow,
-            cfg.minSubmissionInterval,
-            cfg.maxOutstandingRoots,
-            cfg.sequencer,
-            predGame,
-            deploymentId,
-            cfg.withdrawalFinalisationWindow,
-            cfg.genesisStateCommit,
-            cfg.maxActionsPerBatch,
-            predSubBreaker);
-        require(address(submission) == predSub, "submission prediction mismatch");
-
-        KnomosisDisputeVerifierV2 verifierV2 = new KnomosisDisputeVerifierV2(
-            predGame,
-            address(submission),
-            cfg.adjudicators,
-            cfg.quorum,
-            address(bridge),
-            address(stake),
-            cfg.attestor,
-            deploymentId
-        );
-        require(address(verifierV2) == predV2, "verifierV2 prediction mismatch");
-
-        KnomosisFaultProofGame game = new KnomosisFaultProofGame(
-            cfg.bisectionResponseTimeout,
-            cfg.minChallengeBond,
-            cfg.minBisectionStepInterval,
-            cfg.treasury,
-            address(stepVM),
-            address(submission),
-            address(verifierV2)
-        );
-        require(address(game) == predGame, "game prediction mismatch");
-        // The R6 wiring is closed end-to-end: game → V2 → bridge.
-        require(game.disputeVerifier() == address(verifierV2), "game verifier mismatch");
-
-        bytes4[] memory subSel = new bytes4[](2);
-        subSel[0] = KnomosisStateRootSubmission.haltSubmissions.selector;
-        subSel[1] = KnomosisStateRootSubmission.resumeSubmissions.selector;
-        d.submissionBreakerMultisig = _deployRoleMultisig(
-            address(submission), subSel, cfg.submissionBreaker, predSubBreaker, "submission breaker"
-        );
-        require(
-            submission.submissionBreaker() == d.submissionBreakerMultisig,
-            "submission breaker mismatch"
-        );
-        require(
-            bridge.faultProofRollbackAuthority() == address(verifierV2),
-            "bridge rollback authority mismatch"
-        );
-
-        // These four revert on inconsistency (they are `view`, return nothing).
         stepVM.assertConsistent();
-        submission.assertConsistent();
-        verifierV2.assertConsistent();
-        game.assertConsistent();
+        KnomosisAdmission admission = new KnomosisAdmission(cfg.policyTableHash, deploymentId);
+        BlobActionSource source = new BlobActionSource();
+
+        // The inbox asks the claim chain whether posting is paused, and the
+        // chain reads the inbox, so the inbox pins the chain's predicted address.
+        address predChain = vm.computeCreateAddress(deployer, vm.getNonce(deployer) + 2);
+        KnomosisInbox inbox = new KnomosisInbox(IKnomosisClaimChain(predChain), stake);
+        KnomosisRefuter refuter = new KnomosisRefuter(inbox, source, admission, stepVM);
+        KnomosisClaimChain chain =
+            new KnomosisClaimChain(inbox, refuter, cfg.claimBond, cfg.genesisStateCommit);
+        require(address(chain) == predChain, "claim chain prediction mismatch");
 
         vm.stopBroadcast();
 
@@ -921,9 +772,11 @@ contract DeploySepolia is Script {
         d.disputeVerifier = address(verifier);
         d.sequencerStake = address(stake);
         d.stepVM = address(stepVM);
-        d.stateRootSubmission = address(submission);
-        d.disputeVerifierV2 = address(verifierV2);
-        d.faultProofGame = address(game);
+        d.admission = address(admission);
+        d.actionSource = address(source);
+        d.inbox = address(inbox);
+        d.refuter = address(refuter);
+        d.claimChain = address(chain);
         d.deploymentId = deploymentId;
         d.boldEnabled = boldEnabled;
 
@@ -945,11 +798,12 @@ contract DeploySepolia is Script {
         console.log("KnomosisAmmDisasterRecovery:", d.ammMultisig);
         console.log("BOLD breaker multisig:     ", d.boldBreakerMultisig);
         console.log("BOLD admin multisig:       ", d.boldAdminMultisig);
-        console.log("Submission breaker multisig:", d.submissionBreakerMultisig);
         console.log("KnomosisStepVMRoot:        ", d.stepVM);
-        console.log("KnomosisStateRootSubmission:", d.stateRootSubmission);
-        console.log("KnomosisDisputeVerifierV2: ", d.disputeVerifierV2);
-        console.log("KnomosisFaultProofGame:    ", d.faultProofGame);
+        console.log("KnomosisAdmission:         ", d.admission);
+        console.log("BlobActionSource:          ", d.actionSource);
+        console.log("KnomosisInbox:             ", d.inbox);
+        console.log("KnomosisRefuter:           ", d.refuter);
+        console.log("KnomosisClaimChain:        ", d.claimChain);
     }
 
     /// @notice Emit the machine-readable deployment manifest that the L2
@@ -957,7 +811,7 @@ contract DeploySepolia is Script {
     ///         `deployments/` directory (`make deploy-sepolia` mkdir's it) and
     ///         the `fs_permissions` read-write entry in `foundry.toml`.
     function _writeManifest(DeployConfig memory cfg, Deployed memory d) internal {
-        // Nested `contracts` object (game serialized LAST so its return value
+        // Nested `contracts` object (the claim chain serialized LAST so its return value
         // is the full object).
         string memory c = "contracts";
         vm.serializeAddress(c, "KnomosisIdentityRegistry", d.registry);
@@ -965,8 +819,10 @@ contract DeploySepolia is Script {
         vm.serializeAddress(c, "KnomosisDisputeVerifier", d.disputeVerifier);
         vm.serializeAddress(c, "KnomosisSequencerStake", d.sequencerStake);
         vm.serializeAddress(c, "KnomosisStepVMRoot", d.stepVM);
-        vm.serializeAddress(c, "KnomosisStateRootSubmission", d.stateRootSubmission);
-        vm.serializeAddress(c, "KnomosisDisputeVerifierV2", d.disputeVerifierV2);
+        vm.serializeAddress(c, "KnomosisAdmission", d.admission);
+        vm.serializeAddress(c, "BlobActionSource", d.actionSource);
+        vm.serializeAddress(c, "KnomosisInbox", d.inbox);
+        vm.serializeAddress(c, "KnomosisRefuter", d.refuter);
         if (d.ammMultisig != address(0)) {
             vm.serializeAddress(c, "KnomosisAmmDisasterRecoveryMultisig", d.ammMultisig);
         }
@@ -974,26 +830,15 @@ contract DeploySepolia is Script {
             vm.serializeAddress(c, "KnomosisBoldCircuitBreakerMultisig", d.boldBreakerMultisig);
             vm.serializeAddress(c, "KnomosisBoldAdminMultisig", d.boldAdminMultisig);
         }
-        vm.serializeAddress(c, "KnomosisSubmissionBreakerMultisig", d.submissionBreakerMultisig);
-        string memory contractsJson = vm.serializeAddress(c, "KnomosisFaultProofGame", d.faultProofGame);
+        string memory contractsJson = vm.serializeAddress(c, "KnomosisClaimChain", d.claimChain);
 
         // Nested `actors` object.
         string memory a = "actors";
         vm.serializeAddress(a, "attestor", cfg.attestor);
         vm.serializeAddress(a, "sequencer", cfg.sequencer);
-        vm.serializeAddress(a, "treasury", cfg.treasury);
         // The role holders are read back OFF THE DEPLOYED CONTRACTS: an
         // immutable read cannot drift from what was constructed.
         vm.serializeAddress(a, "boldCircuitBreaker", KnomosisBridge(payable(d.bridge)).boldCircuitBreaker());
-        // The EG.2 submission breaker.  Read back OFF THE DEPLOYED
-        // CONTRACT rather than from config: the manifest is what an
-        // operator consults to learn which key can halt the chain, and
-        // an immutable read cannot drift from what was actually
-        // constructed.
-        vm.serializeAddress(
-            a,
-            "submissionBreaker",
-            KnomosisStateRootSubmission(d.stateRootSubmission).submissionBreaker());
         string memory actorsJson =
             vm.serializeAddress(a, "boldAdmin", KnomosisBridge(payable(d.bridge)).boldAdmin());
 

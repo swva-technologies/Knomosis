@@ -11,8 +11,7 @@
 //! [`KernelProcess`] owns the child: it starts it, sends one framed
 //! request at a time, and starts a new one when the child exits, breaks
 //! the protocol or misses its deadline.  The host submits actions through
-//! it; the fault-proof observer asks a read-only one for state roots and
-//! terminate bundles.
+//! it; a watcher asks a read-only one for state roots.
 //!
 //! The child's stderr is drained on a thread of its own, into the log, so
 //! however much the child writes there it never blocks on a full pipe.
@@ -36,9 +35,9 @@ use std::time::Duration;
 /// The longest request frame the kernel reads (Lean `maxRequestBytes`).
 pub const MAX_REQUEST_BYTES: usize = 64 * 1024;
 
-/// The longest reply this client accepts.  The largest is a terminate
-/// bundle's JSON.
-pub const MAX_REPLY_BYTES: usize = 64 * 1024 * 1024;
+/// The longest reply this client accepts.  A reply is a state root or a
+/// message.
+pub const MAX_REPLY_BYTES: usize = 64 * 1024;
 
 /// How long the child may take over one request.
 pub const DEFAULT_REQUEST_TIMEOUT: Duration = Duration::from_mins(1);
@@ -78,30 +77,14 @@ pub enum Query {
         /// The number of entries.
         idx: u64,
     },
-    /// Entry `idx`'s terminate bundle, as JSON.
-    TerminateBundle {
-        /// The entry.
-        idx: u64,
-        /// The batch `[prev_end, end)` to prove its inclusion in.
-        batch: Option<(u64, u64)>,
-    },
 }
 
 impl Query {
     /// The request frame's payload.
     fn payload(self) -> Vec<u8> {
-        let (kind, args) = match self {
-            Self::StateRoot { idx } => (1, vec![idx]),
-            Self::TerminateBundle { idx, batch: None } => (2, vec![idx]),
-            Self::TerminateBundle {
-                idx,
-                batch: Some((prev_end, end)),
-            } => (2, vec![idx, prev_end, end]),
-        };
-        let mut payload = vec![kind];
-        for arg in args {
-            payload.extend_from_slice(&arg.to_be_bytes());
-        }
+        let Self::StateRoot { idx } = self;
+        let mut payload = vec![1];
+        payload.extend_from_slice(&idx.to_be_bytes());
         payload
     }
 }
@@ -433,26 +416,12 @@ impl KernelProcess {
 mod tests {
     use super::Query;
 
-    /// The payloads `docs/abi.md` §8.2 gives each question.
+    /// The payload `docs/abi.md` §8.2 gives the question.
     #[test]
-    fn query_payloads() {
-        let args = |payload: &[u8]| {
-            payload[1..]
-                .chunks(8)
-                .map(|c| u64::from_be_bytes(c.try_into().unwrap()))
-                .collect::<Vec<_>>()
-        };
-        let bundle = |batch| Query::TerminateBundle { idx: 7, batch }.payload();
-        for (payload, kind, expected) in [
-            (
-                Query::StateRoot { idx: 1 << 40 }.payload(),
-                1,
-                vec![1 << 40],
-            ),
-            (bundle(None), 2, vec![7]),
-            (bundle(Some((5, 9))), 2, vec![7, 5, 9]),
-        ] {
-            assert_eq!((payload[0], args(&payload)), (kind, expected));
-        }
+    fn query_payload() {
+        assert_eq!(
+            Query::StateRoot { idx: 0x0102 }.payload(),
+            [1, 0, 0, 0, 0, 0, 0, 1, 2]
+        );
     }
 }

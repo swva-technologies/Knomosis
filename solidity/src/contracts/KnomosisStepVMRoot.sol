@@ -53,11 +53,9 @@ import {StepWrites} from "../lib/StepWrites.sol";
 ///         **A failing precondition is a no-op, not a revert.**  Every
 ///         derivation evaluates the law's precondition and returns the
 ///         pre-values when it fails, because `step_impl` is
-///         `if pre then apply_impl else id`.  Reverting would not be a
-///         verdict: the terminal step is callable only by whoever's
-///         turn it is, so any reverting input costs the responsible
-///         party the game by timeout — and the turn can land on the
-///         challenger.  Reverts here are reserved for a MALFORMED
+///         `if pre then apply_impl else id`.  A revert would be no
+///         answer: a false root over such a step could not be refuted.
+///         Reverts here are reserved for a MALFORMED
 ///         submission (a bundle naming the wrong cells, an opening that
 ///         does not verify), which is a submission failure rather than
 ///         a state-transition outcome.

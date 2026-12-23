@@ -11,7 +11,7 @@
 LegalKernel.Runtime.History: a log with the states it passed through
 (Genesis Plan §8.7, §13.2; remediation plan CK.1).
 
-A query about a past log index (its state root, a terminate bundle)
+A query about a past log index (its state root)
 needs the state at that index.  A `History` keeps the state at every
 multiple of `interval`, so reaching any index replays fewer than
 `interval` entries.  Consecutive states share all but the cells written

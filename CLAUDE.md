@@ -27,10 +27,10 @@ no-silent-illegality, invariant preservation) are inductive theorems
 rather than trust in operators.  The kernel is the discipline; the
 contribution is the proved chain from a published state root to a
 dispute's verdict.  Around it: an Ethereum L2 (Solidity
-bridge, batched state-root submission, a bisection fault proof whose
-terminal step adjudicates a deduplicating SMT multiproof), a Rust host
-runtime (host, L1 ingest, event subscription, indexer, observer,
-gateway) and the Lex law language.
+bridge, an inbox for actions, bonded claims about state roots and a
+refuter that deletes a false one in one transaction), a Rust host runtime
+(host, L1 ingest, event subscription, indexer, gateway) and the Lex law
+language.
 
 The active work is `docs/planning/remediation_plan.md`: post-audit
 remediation through a Sepolia testnet (M4) to a production-ready,
@@ -80,6 +80,8 @@ python3 scripts/check_audit_register.py  # audit register + the generated AR roa
                                       #   and passes its functional self-test
 .lake/build/bin/knomosis policy-table # the deployment's policy table and hash
                                       #   (the deploy manifest's KNOMOSIS_POLICY_TABLE)
+.lake/build/bin/knomosis genesis-root # the root before the first action
+                                      #   (KNOMOSIS_GENESIS_STATE_COMMIT)
 .lake/build/bin/knomosis bootstrap /tmp/test.log
 .lake/build/bin/knomosis-replay /tmp/test.log
 
@@ -100,7 +102,7 @@ cd solidity && make deploy-sepolia        # REAL broadcast: see docs/sepolia_dep
 ./scripts/verify_secp256k1_link.sh [--check]  # verifier link proof + SHA-256 pin
 ./scripts/verify_keccak_link.sh [--check]     # hash-adaptor link proof + SHA-256 pin
 ./scripts/verify_release_crypto.sh        # both adaptors in one binary (release gate)
-python3 scripts/economic_simulation.py    # incentive envelope (IC-1 to IC-3, IC-6, IC-7)
+python3 scripts/economic_simulation.py    # incentive envelope (IC-6, IC-7)
 
 # Rust (runtime/README.md; toolchain pinned in runtime/rust-toolchain.toml).
 cd runtime && cargo build --workspace --all-targets
@@ -398,11 +400,6 @@ The Genesis Plan promises a small set of type-level guarantees
 | RF | An answer about a claimed root is right | `FaultProof.refute_sound` | `FaultProof/Refutation.lean` |
 | RF | Every false root can be refuted | `FaultProof.refute_complete` | `FaultProof/Refutation.lean` |
 | RF | The ledger's own refuter decides every segment | `FaultProof.ClaimChain.Setting.refuter_decides` | `FaultProof/ClaimChainRefuter.lean` |
-| H | Each response halves the range | `FaultProof.range_halves_on_response_agree`, `FaultProof.range_halves_on_response_disagree` | `FaultProof/Game.lean` |
-| SB | Terminate settles only authenticated actions | `FaultProof.terminate_ok_requires_authentication` | `FaultProof/Settlement.lean` |
-| H | Honest challenger wins | `FaultProof.honest_challenger_wins_against_invalid_state_root` | `FaultProof/Settlement.lean` |
-| SB | Anchored challenger wins | `FaultProof.anchored_challenger_wins` | `FaultProof/Settlement.lean` |
-| H | Honest sequencer wins | `FaultProof.honest_sequencer_wins` | `FaultProof/Settlement.lean` |
 
 <!-- headline-table:end -->
 
@@ -421,12 +418,12 @@ modifying any non-TCB property needs one reviewer.
 |------|------|--------|
 | 0–6 | Genesis Plan phases: foundations, runtime, disputes | Complete |
 | E, LP, LX | Ethereum integration A–G; actor-scoped policies; Lex M1–M3 | Complete (Lean side) |
-| H, SC, SVC | Fault proof: the terminal step adjudicates an SMT multiproof on all three stacks | Complete; verifier proved sound and complete |
+| H, SC, SVC | One-step verifier over an SMT multiproof, which the L1 refuter runs | Complete; proved sound and complete; the two-party game is deleted (DG.1c) |
 | RH, GW | Rust host runtime; HTTP/JSON + SSE gateway | Complete; G2.1c submit pipelining frozen until M4 |
-| SB, AX | Batched submission; L1-AMM excision (the L2 pool is the one venue; `Action` 8–11, 17, 18, 23 and `Event` 5–7, 13–15, 21 are permanent holes) | Complete |
+| SB, AX | L2 AMM; L1-AMM excision (the L2 pool is the one venue; `Action` 8–11, 17, 18, 23 and `Event` 5–7, 13–15, 21 are permanent holes) | Complete |
 | CA, EI | Chain-level bridge accounting; encoder injectivity | Complete; accounting over runtime traces is plan workstream CB |
 | GP, FQ | Gas pool, budgets, AMM; fair queuing | GP.10 ratification open; the GP.8.5 v2 receipt gate is built, not wired (AD.7) |
-| AR | Audit remediation | In progress: 126 findings (audits 19 to 22): 102 closed, 5 superseded, 8 accepted, 11 open (2 critical, high or major), each open one owned by a plan unit; generated from `docs/audits/register.yaml` |
+| AR | Audit remediation | In progress: 126 findings (audits 19 to 22): 103 closed, 5 superseded, 8 accepted, 10 open (2 critical, high or major), each open one owned by a plan unit; generated from `docs/audits/register.yaml` |
 | — | Post-audit remediation (`docs/planning/remediation_plan.md`) | Phase 0 complete; Phase 1 in progress; M1 to M5 ahead |
 | 7 | Genesis Plan phase 7: advanced capabilities | Frozen until M4 |
 
@@ -457,14 +454,14 @@ every match.  Commit messages are out of scope.
 ## Current development status
 
 The version (`kernelVersion` in `LegalKernel.lean`, mirrored from
-`lakefile.lean`, currently `0.14.28`) is the single build identifier,
+`lakefile.lean`, currently `0.14.29`) is the single build identifier,
 surfaced by `knomosis info`.  Approximate test counts (only monotonic
 growth is expected; nothing pins them):
 
 | Surface | Tests | Canonical query |
 |---------|-------|-----------------|
 | Lean | ~2 320 in 154 suites | `lake test` |
-| Rust | ~2 130 across 15 crates | `cd runtime && cargo test --workspace` |
+| Rust | ~2 130 across 14 crates | `cd runtime && cargo test --workspace` |
 | Solidity | ~630 in 53 forge suites | `cd solidity && forge test` |
 
 A bare `lake test` runs on the FALLBACK hash, where the hash-dependent

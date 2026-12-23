@@ -37,7 +37,7 @@ pub enum OperatorExitCode {
     GeneralFailure = 1,
     /// Operator-actionable failure: a runtime condition the binary
     /// cannot resolve itself.  Examples: keystore not found,
-    /// configuration invalid, fault-proof watcher's L1 RPC
+    /// configuration invalid, the watcher's L1 RPC
     /// unreachable beyond the retry budget.
     OperatorAction = 2,
     /// The binary is a skeleton; the implementing work unit (per

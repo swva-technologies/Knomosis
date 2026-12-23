@@ -4,6 +4,7 @@
 //  Copyright (C) 2026  Adam Hall
 pragma solidity 0.8.36;
 
+import {ClaimClock} from "./ClaimClock.sol";
 import {CBEDecode} from "./CBEDecode.sol";
 import {CBEEncode} from "./CBEEncode.sol";
 import {RoomFields} from "./RoomFields.sol";
@@ -31,9 +32,6 @@ library RoomSteps {
     uint256 private constant PROPOSAL = 2;
     /// @dev The signer's vote.
     uint256 private constant VOTE = 3;
-
-    /// @notice Slots in a turn.  Mirrors `Governance.slotsPerTurn`.
-    uint256 internal constant SLOTS_PER_TURN = 3272;
 
     /* Where a room's record holds each field. */
     uint256 private constant ROOM_STEWARD = 9;
@@ -79,7 +77,7 @@ library RoomSteps {
     ) internal pure returns (bool applies) {
         // Lean's `UInt64` turn wraps too.
         // forge-lint: disable-next-line(unsafe-typecast)
-        uint64 turn = uint64(logIndex / SLOTS_PER_TURN);
+        uint64 turn = uint64(logIndex / ClaimClock.TURN_SLOTS);
         if (kind == 26) return _open(cells, fields);
         if (kind == 27) return _setRole(cells, fields, signer, turn);
         if (kind == 28) return _propose(cells, fields, turn);

@@ -338,7 +338,7 @@ def budgetGateOtherActorUnaffected : TestCase := {
 /-! ## The log and the fault-proof core -/
 
 /-- Each runtime step is `stepFunction` of the state before, which is
-    what the dispute game adjudicates.  The logged entries replay to the
+    what a refutation re-runs.  The logged entries replay to the
     same final state, and fail from a genesis with another action
     cost. -/
 def stepsAreAdjudicatedAndReplay : TestCase := {

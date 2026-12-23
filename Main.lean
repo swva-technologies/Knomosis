@@ -8,7 +8,6 @@
 -/
 
 import LegalKernel
-import LegalKernel.FaultProof.TerminateBundle
 import LegalKernel.Runtime.HexFormat
 import Deployments.Examples.GasPoolExample
 
@@ -39,6 +38,9 @@ its first argument (plus the `help` alias):
                           hex-encoded leaf + sibling path to stdout.
                           Suitable for piping into `KnomosisBridge.sol`'s
                           L1 redemption call.
+  * `knomosis policy-table` — print the deployment's policy table and hash.
+  * `knomosis genesis-root` — print the state root before the first action,
+                          under the genesis flags given.
   * `knomosis gas-pool-demo`  (Workstream GP.7.4)
                         — run the worked unified-gas-pool deployment
                           end-to-end (genesis wiring → ETH and BOLD
@@ -84,6 +86,24 @@ def cmdInfo : IO UInt32 := do
     IO.println s!"  hash-grade:  fallback (FNV-1a-64 padded to 32, NOT FOR PRODUCTION)"
   pure 0
 
+/-- Whether `command` may print a hash that goes into a deployment.  Only a
+    keccak-linked binary may, or one told to with `--allow-fallback-hash`. -/
+def mayPrintHash (command : String) (allowFallbackHash : Bool) : IO Bool := do
+  if Bridge.isKeccak256Linked then return true
+  if allowFallbackHash then
+    IO.eprintln s!"warning: FNV fallback hash; what {command} prints must not go into a deployment"
+    return true
+  IO.eprintln s!"error: {command} needs the keccak-256 hash adaptor; this binary runs the FNV fallback (--allow-fallback-hash to print anyway)"
+  return false
+
+/-- `knomosis genesis-root [genesis flags]`: print the state root of the
+    ledger before its first action, which the L1 claim chain is deployed
+    with (`KNOMOSIS_GENESIS_STATE_COMMIT`). -/
+def cmdGenesisRoot (genesis : ExtendedState) (allowFallbackHash : Bool) : IO UInt32 := do
+  unless ← mayPrintHash "genesis-root" allowFallbackHash do return 1
+  IO.println s!"0x{bytesHex (FaultProof.commitExtendedState genesis)}"
+  return 0
+
 /-- `knomosis policy-table [genesis flags]`: print the deployment's
     policy table (PT.2) as its canonical encoding and its
     `PolicyTable.hash`, the value a deployment manifest records.  The
@@ -91,12 +111,7 @@ def cmdInfo : IO UInt32 := do
     fallback the command refuses unless `--allow-fallback-hash` is given
     (tests), and then marks the hash as not for a manifest. -/
 def cmdPolicyTable (t : PolicyTable) (allowFallbackHash : Bool) : IO UInt32 := do
-  if !Bridge.isKeccak256Linked then
-    if allowFallbackHash then
-      IO.eprintln "warning: FNV fallback hash; this policy-table hash must not go in a manifest"
-    else
-      IO.eprintln "error: policy-table needs the keccak-256 hash adaptor; this binary runs the FNV fallback (--allow-fallback-hash to print anyway)"
-      return 1
+  unless ← mayPrintHash "policy-table" allowFallbackHash do return 1
   IO.println s!"encoding 0x{bytesHex (Encoding.PolicyTable.encodeAsBytes t)}"
   IO.println s!"hash 0x{bytesHex (Encoding.PolicyTable.hash t)}"
   return 0
@@ -278,26 +293,13 @@ def cmdSnapshot (logPath : System.FilePath) (snapPath : System.FilePath)
     IO.println s!"  wrote {snapPath}"
     pure 0
 
-/-- The four subcommands that ask one question of a log
-    (`Runtime.LogQuery`), by name and arguments; an error on an argument
-    that is not a number, `none` on any other command line. -/
+/-- The subcommand that asks one question of a log (`Runtime.LogQuery`),
+    by name and arguments; an error on an argument that is not a number,
+    `none` on any other command line. -/
 def parseLogQuery : List String → Option (Except String (String × String × LogQuery))
   | "replay-up-to" :: log :: args =>
     build "replay-up-to" log args fun
       | [idx] => some (.stateRoot idx)
-      | _ => none
-  | "export-terminate-bundle" :: log :: args =>
-    build "export-terminate-bundle" log args fun
-      | [idx] => some (.terminateBundle idx none)
-      | [idx, prevEnd, stop] => some (.terminateBundle idx (some (prevEnd, stop)))
-      | _ => none
-  | "export-batch" :: log :: args =>
-    build "export-batch" log args fun
-      | [prevEnd, stop] => some (.batchExport prevEnd stop)
-      | _ => none
-  | "export-action-proof" :: log :: args =>
-    build "export-action-proof" log args fun
-      | [prevEnd, stop, idx] => some (.actionProof prevEnd stop idx)
       | _ => none
   | _ => none
 where
@@ -308,12 +310,9 @@ where
     | some idxs => (question idxs).map fun q => .ok (cmd, log, q)
     | none => some (.error s!"knomosis {cmd}: arguments {args} are not Nats")
 
-/-- Subcommands `replay-up-to LOG IDX`, `export-terminate-bundle LOG IDX
-    [PREV_END END]`, `export-batch LOG PREV_END END` and
-    `export-action-proof LOG PREV_END END IDX`: answer one question about
-    the log as one line on stdout, the text `knomosis serve` replies with.
-    Exit 1 if the log does not replay, 2 if an index is outside the log or
-    the batch. -/
+/-- Subcommand `replay-up-to LOG IDX`: answer one question about the log
+    as one line on stdout, the text `knomosis serve` replies with.  Exit 1
+    if the log does not replay, 2 if the index is outside it. -/
 def cmdLogQuery (cmd : String) (logPath : System.FilePath) (q : LogQuery)
     (cfg : LogConfig) (deploymentId : ByteArray) : IO UInt32 :=
   withLogEntries cmd logPath fun entries => do
@@ -409,6 +408,9 @@ def cmdHelp : IO UInt32 := do
   IO.println "        (print the deployment policy table the genesis flags select:"
   IO.println "         its canonical encoding and PolicyTable.hash, the value a"
   IO.println "         deployment manifest records; keccak-linked binary only)"
+  IO.println "  knomosis [GLOBAL_FLAGS] genesis-root"
+  IO.println "        (print the state root before the first action, which the L1"
+  IO.println "         claim chain is deployed with; keccak-linked binary only)"
   IO.println "  knomosis [GLOBAL_FLAGS] serve [--read-only] LOG"
   IO.println "        (hold the log's state in memory and answer framed requests"
   IO.println "         on stdin with frames on stdout, docs/abi.md section 8.2;"
@@ -418,9 +420,6 @@ def cmdHelp : IO UInt32 := do
   IO.println "  knomosis [GLOBAL_FLAGS] snapshot         LOG SNAP_PATH"
   IO.println "  knomosis [GLOBAL_FLAGS] withdrawal-proof SNAP_PATH ID"
   IO.println "  knomosis [GLOBAL_FLAGS] replay-up-to      LOG IDX"
-  IO.println "  knomosis [GLOBAL_FLAGS] export-terminate-bundle LOG IDX [PREV_END END]"
-  IO.println "  knomosis [GLOBAL_FLAGS] export-batch      LOG PREV_END END"
-  IO.println "  knomosis [GLOBAL_FLAGS] export-action-proof LOG PREV_END END IDX"
   IO.println "  knomosis [GLOBAL_FLAGS] extract-events    --log LOG"
   IO.println "  knomosis gas-pool-demo"
   IO.println "  knomosis help"
@@ -729,8 +728,6 @@ def warnIfNoDeploymentId (did : Option ByteArray) : IO Unit :=
 def logPathOf? : List String → Option String
   | ["replay", log] | ["bootstrap", log] | ["snapshot", log, _] => some log
   | "replay-up-to" :: log :: _ => some log
-  | "export-terminate-bundle" :: log :: _ => some log
-  | "export-batch" :: log :: _ => some log
   | ["serve", log] | ["serve", "--read-only", log] => some log
   | ["extract-events", "--log", log] => some log
   | _ => none
@@ -768,6 +765,7 @@ def main (args : List String) : IO UInt32 := do
   | [] => cmdHelp
   | ["info"] => cmdInfo
   | ["policy-table"] => cmdPolicyTable cfg.policyTable allowFallbackHash
+  | ["genesis-root"] => cmdGenesisRoot cfg.genesis allowFallbackHash
   | ["hash-check"] => cmdHashCheck
   | ["verify-check"] => cmdVerifyCheck
   | ["help"] => cmdHelp
