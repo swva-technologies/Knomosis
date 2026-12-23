@@ -210,6 +210,7 @@ bond.
 **After settling.**  A claim for a settled period that has another root
 at any place is false too, and showing the place burns its bond.  A bond
 is free again a day after the last period its owner claimed has settled.
+Bonds have numbers that are used once, so a burned one never comes back.
 That day is for showing such a difference.
 
 **Why strictly in order.**  A claim says "if the period before ended at
@@ -236,8 +237,10 @@ keeps its promises.
 **Posting again.**  Anyone may post the blobs of a period again.  Their
 hashes are compared with the records, and the period has 10 new days.
 
-**Closing** first settles every period that can settle.  After it nothing
-is accepted: no batch, no claim, no deposit.
+**Closing** is refused while the oldest unsettled period can settle, so
+whoever closes settles every period that can.  After it nothing is
+accepted: no batch, no claim, no deposit.  False claims can still be
+burned for a day, and then every bond that is left is free.
 
 **Cases.**
 
@@ -369,17 +372,29 @@ def refuteSegment (H) (verify) (T : PolicyTable) (d : ByteArray) (record : List 
 claims, the bonds, the rivals shown, the age of each period's data and
 the block number.  A transaction is one of `record`, `postAgain`, `bond`,
 `claim`, `join`, `refute`, `showRival`, `burnStart`, `burnSettled`,
-`settle`, `release` and `close`.  Refutation enters as a predicate:
+`settle`, `release` and `close`.  Refutation enters as a function:
 
 ```lean
-structure Refuter where
-  /-- `refuted segment pre post`: somebody can make L1 say so. -/
-  refuted : SegmentId → Root → Root → Prop
+structure Refuter (Root : Type) where
+  /-- The segment, the element before and the element after. -/
+  refuted : SegmentId → Option Root → Option Root → Bool
 ```
 
-RF.3 assumes two things of it, which RF.2b proves of the real one: it
-never holds of a true step, and it holds where `pre` is true and `post`
-is not.
+RF.3 assumes one thing of it (`Refuter.Decides`): after a true root it
+refutes exactly what is not the true root after the segment.
+`refuter_decides` proves that of `refuteSegment` with whatever bundles
+somebody shows, from `refute_sound` and `refute_complete`.
+
+The machine is `FaultProof/ClaimChain.lean`.  Four of its rules make the
+sections above exact:
+
+- A claim is refuted only for a period that is not settled.  One that has
+  settled is judged against the settled roots.
+- A period without a batch takes no claim.  It settles by itself.
+- A claim that still waits for blobs has no clock.  It cannot be refuted,
+  shown as a rival or settled.
+- What a transaction reads of an old period must not have been written
+  over in its ring, or it is refused.
 
 **What RF.3 proves.**
 
@@ -387,10 +402,15 @@ is not.
 |---|---|
 | `settled_root_true` | With one watcher that gets a refutation in before T, every settled root is the true one |
 | `honest_bond_safe` | A claimant with only true claims never loses its bond or a claim |
-| `true_claim_settles` | Once the period before it is settled, a true claim settles T after it was made, or when the last rival shown against it is gone, whichever is later |
+| `true_claim_settles` | Once the period before it is settled and T is over, one transaction settles a true claim, or one refutes a rival that was shown against it. Rivals cannot be shown after the cut-off and a burned one never returns, so the claim settles when the last is gone |
 
 All three hold for every sequence of transactions by any number of
-parties.
+parties (`FaultProof/ClaimChainProofs.lean`).
+
+**Runs for the contract.**  `Tests claim-runs SEED COUNT PATH` writes
+random runs: each transaction with its block, whether the machine takes
+it, and what can be seen of the chain after it (`Test/Gen/ClaimRuns.lean`).
+DG.3 replays them on the contract.
 
 ## 9. What was not chosen, and what came before
 

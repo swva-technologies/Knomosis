@@ -15,11 +15,11 @@
       "**/*.lean"
     ],
     "digest_algorithm": "sha256",
-    "source_digest": "0efd52e6ebfcc1fe8b71d3825803bec2b439ee410c6bbdc0d67a8140b27f43a9"
+    "source_digest": "f57c358d2055d20c6ac825e58f5b10a5ba89cf651fb520922e1ae36c4980a3dd"
   },
   "summary": {
-    "module_count": 378,
-    "declaration_count": 5988
+    "module_count": 383,
+    "declaration_count": 6174
   },
   "modules": [
     {
@@ -275,6 +275,7 @@
           "called": [
             "Action",
             "ActorId",
+            "act",
             "deploymentTable_agrees"
           ]
         },
@@ -718,13 +719,13 @@
         {
           "kind": "namespace",
           "name": "LegalKernel",
-          "line": 324,
+          "line": 326,
           "called": []
         },
         {
           "kind": "def",
           "name": "kernelVersion",
-          "line": 340,
+          "line": 342,
           "called": [
             "LegalKernel"
           ]
@@ -1490,7 +1491,8 @@
           "line": 156,
           "called": [
             "Action",
-            "ActorId"
+            "ActorId",
+            "act"
           ]
         },
         {
@@ -1514,7 +1516,8 @@
           "name": "AuthorityPolicy.union",
           "line": 206,
           "called": [
-            "AuthorityPolicy"
+            "AuthorityPolicy",
+            "act"
           ]
         },
         {
@@ -1522,7 +1525,8 @@
           "name": "AuthorityPolicy.intersect",
           "line": 218,
           "called": [
-            "AuthorityPolicy"
+            "AuthorityPolicy",
+            "act"
           ]
         },
         {
@@ -1533,6 +1537,7 @@
             "Action",
             "ActorId",
             "AuthorityPolicy",
+            "act",
             "decEq"
           ]
         },
@@ -1542,7 +1547,8 @@
           "line": 241,
           "called": [
             "Action",
-            "ActorId"
+            "ActorId",
+            "act"
           ]
         },
         {
@@ -1551,7 +1557,8 @@
           "line": 246,
           "called": [
             "Action",
-            "ActorId"
+            "ActorId",
+            "act"
           ]
         },
         {
@@ -1562,7 +1569,8 @@
             "Action",
             "ActorId",
             "AuthorityPolicy",
-            "AuthorityPolicy.union"
+            "AuthorityPolicy.union",
+            "act"
           ]
         },
         {
@@ -1573,7 +1581,8 @@
             "Action",
             "ActorId",
             "AuthorityPolicy",
-            "AuthorityPolicy.intersect"
+            "AuthorityPolicy.intersect",
+            "act"
           ]
         },
         {
@@ -1583,7 +1592,8 @@
           "called": [
             "Action",
             "ActorId",
-            "AuthorityPolicy.singleton"
+            "AuthorityPolicy.singleton",
+            "act"
           ]
         },
         {
@@ -1594,7 +1604,8 @@
             "Action",
             "ActorId",
             "AuthorityPolicy",
-            "AuthorityPolicy.union"
+            "AuthorityPolicy.union",
+            "act"
           ]
         },
         {
@@ -1606,7 +1617,8 @@
             "ActorId",
             "AuthorityPolicy",
             "AuthorityPolicy.empty",
-            "AuthorityPolicy.union"
+            "AuthorityPolicy.union",
+            "act"
           ]
         },
         {
@@ -1627,6 +1639,7 @@
             "KeyRegistry.register",
             "LegalKernel",
             "PublicKey",
+            "act",
             "lookup",
             "mint",
             "transfer"
@@ -2061,7 +2074,8 @@
           "called": [
             "ActorId",
             "Nonce",
-            "compare"
+            "compare",
+            "next"
           ]
         },
         {
@@ -2069,7 +2083,8 @@
           "name": "NonceState.empty",
           "line": 75,
           "called": [
-            "NonceState"
+            "NonceState",
+            "next"
           ]
         },
         {
@@ -2118,7 +2133,8 @@
           "called": [
             "ActorId",
             "ExtendedState",
-            "expectsNonce"
+            "expectsNonce",
+            "next"
           ]
         },
         {
@@ -2333,7 +2349,8 @@
           "called": [
             "Action",
             "ActorId",
-            "KindGrant"
+            "KindGrant",
+            "act"
           ]
         },
         {
@@ -2354,6 +2371,7 @@
             "Action",
             "ActorId",
             "PolicyRule",
+            "act",
             "rule"
           ]
         },
@@ -2382,7 +2400,8 @@
           "line": 225,
           "called": [
             "Action",
-            "PolicyTable"
+            "PolicyTable",
+            "act"
           ]
         },
         {
@@ -2392,7 +2411,8 @@
           "called": [
             "Action",
             "ActorId",
-            "PolicyTable"
+            "PolicyTable",
+            "act"
           ]
         },
         {
@@ -2401,7 +2421,8 @@
           "line": 234,
           "called": [
             "AuthorityPolicy",
-            "PolicyTable"
+            "PolicyTable",
+            "act"
           ]
         },
         {
@@ -2421,7 +2442,8 @@
             "ActorId",
             "PolicyTable",
             "PolicyTable.kindAdmitted",
-            "PolicyTable.permits"
+            "PolicyTable.permits",
+            "act"
           ]
         },
         {
@@ -2432,7 +2454,8 @@
             "Action",
             "ActorId",
             "PolicyTable",
-            "PolicyTable.permits"
+            "PolicyTable.permits",
+            "act"
           ]
         },
         {
@@ -2450,7 +2473,8 @@
           "called": [
             "Action",
             "ActorId",
-            "PolicyTable"
+            "PolicyTable",
+            "act"
           ]
         },
         {
@@ -2473,7 +2497,8 @@
             "ActorId",
             "PolicyTable",
             "PolicyTable.permits",
-            "PolicyTable.ruleFor"
+            "PolicyTable.ruleFor",
+            "act"
           ]
         },
         {
@@ -2485,6 +2510,7 @@
             "ActorId",
             "PolicyRule",
             "PolicyRule.allows",
+            "act",
             "rule"
           ]
         },
@@ -2529,6 +2555,7 @@
             "PolicyRule.allows_cases",
             "PolicyTable",
             "ResourceId",
+            "act",
             "unbackedMoverTags"
           ]
         },
@@ -2542,6 +2569,7 @@
             "LegalKernel.Authority",
             "PolicyTable",
             "PolicyTable.kindAdmitted",
+            "act",
             "bulkTags"
           ]
         }
@@ -2638,6 +2666,7 @@
             "expectsNonce",
             "expectsNonce_advance_other",
             "expectsNonce_strict_mono",
+            "next",
             "signed"
           ]
         },
@@ -2699,6 +2728,7 @@
             "LedgerAction",
             "PublicKey",
             "Signature",
+            "next",
             "signingInput"
           ]
         },
@@ -4638,7 +4668,8 @@
           "line": 593,
           "called": [
             "BridgeState",
-            "BridgeState.AmmMirrorsEq"
+            "BridgeState.AmmMirrorsEq",
+            "trans"
           ]
         },
         {
@@ -4700,6 +4731,7 @@
             "Signature",
             "apply_bridge_admissible_with",
             "es0",
+            "refl",
             "step"
           ]
         },
@@ -4718,6 +4750,7 @@
             "Signature",
             "apply_bridge_admissible_with_preserves_amm_mirrors",
             "es0",
+            "refl",
             "step"
           ]
         },
@@ -7591,6 +7624,7 @@
             "InboxCall.entry",
             "Lane",
             "actionAt",
+            "next",
             "ofCalls",
             "places",
             "places_ofCalls"
@@ -7603,7 +7637,8 @@
           "called": [
             "Inbox",
             "InboxCall",
-            "entries"
+            "entries",
+            "next"
           ]
         },
         {
@@ -7629,6 +7664,7 @@
             "LegalKernel.Bridge",
             "Sound",
             "entries",
+            "next",
             "ofCalls",
             "record",
             "sound_record"
@@ -7839,6 +7875,7 @@
           "line": 187,
           "called": [
             "Placement",
+            "next",
             "usedIn"
           ]
         },
@@ -7848,6 +7885,7 @@
           "line": 199,
           "called": [
             "Placement",
+            "next",
             "usedIn"
           ]
         },
@@ -7942,6 +7980,7 @@
             "backlog",
             "delayBlocks",
             "full_turns_le_backlog",
+            "next",
             "place",
             "record",
             "turnBlocks",
@@ -8174,6 +8213,7 @@
             "PolicyTable.permits",
             "PolicyTable.ruleFor",
             "PolicyTable.toPolicy",
+            "act",
             "unrestrictedTable"
           ]
         },
@@ -8197,6 +8237,7 @@
             "PolicyTable.kindAdmitted",
             "PolicyTable.permits",
             "PolicyTable.ruleFor",
+            "act",
             "gasPoolActor",
             "gasPoolActorAuthorized",
             "gasPoolAuthorityPolicy",
@@ -8224,6 +8265,7 @@
             "PolicyTable.kindAdmitted",
             "PolicyTable.permits",
             "PolicyTable.ruleFor",
+            "act",
             "ammReserveActor",
             "ammReserveActorAuthorized",
             "ammReserveTable"
@@ -8306,6 +8348,7 @@
             "KindGrant.allows",
             "PolicyRule.allows",
             "PolicyRule.grantFor",
+            "act",
             "reserveSwap",
             "reserveSwapBindingGrant",
             "reserveSwapBindingRule",
@@ -8331,6 +8374,7 @@
             "PolicyTable.permits",
             "PolicyTable.ruleFor",
             "PolicyTable.toPolicy",
+            "act",
             "ammReserveActor",
             "ammReserveActorAuthorized",
             "cfg",
@@ -8362,6 +8406,7 @@
           "called": [
             "Action",
             "ActorId",
+            "act",
             "reserveSwapUserBinding"
           ]
         },
@@ -8399,6 +8444,7 @@
             "KindGrant.allows",
             "PolicyRule.allows",
             "PolicyRule.grantFor",
+            "act",
             "binaryRule",
             "refuseKindGrant",
             "reserveSwapBindingGrant",
@@ -8427,6 +8473,7 @@
             "PolicyRule.allows",
             "PolicyRule.deny",
             "PolicyRule.grantFor",
+            "act",
             "deploymentTable",
             "gasPoolGrant",
             "gasPoolRow",
@@ -8460,6 +8507,7 @@
             "PolicyTable.permits_eq_true_iff",
             "PolicyTable.permits_of_not_faultProofOnly",
             "PolicyTable.ruleFor",
+            "act",
             "binaryRule_allows",
             "binaryTable",
             "bulkTags",
@@ -9854,6 +9902,7 @@
             "ResourceId",
             "Signature",
             "bridgeGenesisOk_step",
+            "refl",
             "step"
           ]
         },
@@ -9970,6 +10019,7 @@
             "Action.doesNotDebitPoolAt",
             "AuthorityPolicy",
             "ResourceId",
+            "act",
             "gasPoolActor"
           ]
         },
@@ -9982,6 +10032,7 @@
             "RuntimeConfig",
             "RuntimeReachable",
             "cfg",
+            "refl",
             "step"
           ]
         },
@@ -10002,6 +10053,7 @@
             "ResourceId",
             "RuntimeConfig",
             "RuntimeReachable",
+            "act",
             "cfg",
             "gasPoolActor",
             "gasPoolActorAuthorized",
@@ -10011,6 +10063,7 @@
             "mEth",
             "pool_nondecreasing_of_does_not_debit_budget",
             "pool_signed_step_drain_le_budget",
+            "refl",
             "runtimeReachable_idx_le",
             "runtimeStep_ok_iff",
             "runtime_drain_arith",
@@ -10032,6 +10085,7 @@
             "GasPoolConfig",
             "PoolGuardedPolicy",
             "ResourceId",
+            "act",
             "ammReserveActor",
             "binaryTable",
             "binaryTable_agrees",
@@ -10050,6 +10104,7 @@
             "Bridge",
             "GasPoolConfig",
             "LegalKernel",
+            "act",
             "binaryTable",
             "binaryTable_agrees",
             "cfg",
@@ -12740,7 +12795,8 @@
           "line": 365,
           "called": [
             "Stream",
-            "natFromBytesLE"
+            "natFromBytesLE",
+            "next"
           ]
         },
         {
@@ -15681,6 +15737,7 @@
             "Stream",
             "fits_of_decode",
             "headResult",
+            "next",
             "postedCodec"
           ]
         },
@@ -16250,7 +16307,8 @@
             "NonceState",
             "Stream",
             "compare",
-            "decodeMap"
+            "decodeMap",
+            "next"
           ]
         },
         {
@@ -16576,6 +16634,7 @@
             "Stream",
             "encodeSortedPairs_injective_bounded",
             "nat_roundtrip",
+            "next",
             "nonceState_pair_proj_injective"
           ]
         },
@@ -16587,7 +16646,8 @@
             "ActorId",
             "NonceState",
             "NonceState.encode",
-            "NonceState.encode_injective"
+            "NonceState.encode_injective",
+            "next"
           ]
         },
         {
@@ -17706,6 +17766,7 @@
             "Signature",
             "apply_bridge_admissible_with",
             "deploymentId",
+            "refl",
             "step"
           ]
         },
@@ -17740,6 +17801,7 @@
             "Signature",
             "apply_bridge_admissible_with",
             "deploymentId",
+            "refl",
             "step"
           ]
         },
@@ -17757,6 +17819,7 @@
             "apply_bridge_admissible_with",
             "expectsNonce",
             "expectsNonce_admissible_step_le",
+            "refl",
             "step"
           ]
         },
@@ -17804,6 +17867,7 @@
             "PublicKey",
             "Signature",
             "balancesBounded_admissible_step",
+            "refl",
             "step"
           ]
         },
@@ -18264,6 +18328,7 @@
             "cellDatum",
             "compare",
             "getElem?_writeEntry_ne",
+            "next",
             "setCell"
           ]
         },
@@ -18434,6 +18499,7 @@
             "LegalKernel",
             "balance",
             "base",
+            "next",
             "proposal",
             "room",
             "writeEntry"
@@ -18739,7 +18805,8 @@
             "cellDatum_setCell_ne",
             "getCellValue",
             "getCellValue_eq_value",
-            "getCellValue_setCell_ne"
+            "getCellValue_setCell_ne",
+            "trans"
           ]
         },
         {
@@ -18764,6 +18831,1534 @@
             "getCellValue",
             "getCellValue_eq_value",
             "openedState"
+          ]
+        }
+      ]
+    },
+    {
+      "module": "LegalKernel.FaultProof.ClaimChain",
+      "path": "LegalKernel/FaultProof/ClaimChain.lean",
+      "declaration_count": 52,
+      "declarations": [
+        {
+          "kind": "namespace",
+          "name": "LegalKernel",
+          "line": 36,
+          "called": []
+        },
+        {
+          "kind": "namespace",
+          "name": "FaultProof",
+          "line": 37,
+          "called": []
+        },
+        {
+          "kind": "namespace",
+          "name": "ClaimChain",
+          "line": 38,
+          "called": []
+        },
+        {
+          "kind": "def",
+          "name": "turnBlocks",
+          "line": 43,
+          "called": []
+        },
+        {
+          "kind": "def",
+          "name": "periodTurns",
+          "line": 46,
+          "called": []
+        },
+        {
+          "kind": "def",
+          "name": "periodBlocks",
+          "line": 49,
+          "called": [
+            "periodTurns",
+            "turnBlocks"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "closingBlocks",
+          "line": 52,
+          "called": []
+        },
+        {
+          "kind": "def",
+          "name": "standBlocks",
+          "line": 55,
+          "called": []
+        },
+        {
+          "kind": "def",
+          "name": "cutoffBlocks",
+          "line": 59,
+          "called": []
+        },
+        {
+          "kind": "def",
+          "name": "dataBlocks",
+          "line": 62,
+          "called": []
+        },
+        {
+          "kind": "def",
+          "name": "pauseBlocks",
+          "line": 66,
+          "called": []
+        },
+        {
+          "kind": "def",
+          "name": "exitBlocks",
+          "line": 70,
+          "called": []
+        },
+        {
+          "kind": "def",
+          "name": "releaseBlocks",
+          "line": 74,
+          "called": []
+        },
+        {
+          "kind": "def",
+          "name": "ringPeriods",
+          "line": 77,
+          "called": []
+        },
+        {
+          "kind": "def",
+          "name": "turnSlots",
+          "line": 80,
+          "called": []
+        },
+        {
+          "kind": "def",
+          "name": "segmentSlots",
+          "line": 83,
+          "called": []
+        },
+        {
+          "kind": "def",
+          "name": "claimElements",
+          "line": 86,
+          "called": []
+        },
+        {
+          "kind": "def",
+          "name": "turnOpens",
+          "line": 89,
+          "called": [
+            "turnBlocks"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "turnCloses",
+          "line": 92,
+          "called": [
+            "closingBlocks",
+            "turnOpens"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "periodOpens",
+          "line": 95,
+          "called": [
+            "periodTurns",
+            "turnOpens"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "periodCloses",
+          "line": 98,
+          "called": [
+            "closingBlocks",
+            "periodOpens"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "exitOpens",
+          "line": 102,
+          "called": [
+            "exitBlocks",
+            "periodOpens"
+          ]
+        },
+        {
+          "kind": "structure",
+          "name": "SegmentId",
+          "line": 108,
+          "called": []
+        },
+        {
+          "kind": "structure",
+          "name": "Refuter",
+          "line": 119,
+          "called": [
+            "SegmentId"
+          ]
+        },
+        {
+          "kind": "structure",
+          "name": "Claim",
+          "line": 124,
+          "called": [
+            "start"
+          ]
+        },
+        {
+          "kind": "structure",
+          "name": "Settled",
+          "line": 143,
+          "called": [
+            "ClaimChain"
+          ]
+        },
+        {
+          "kind": "structure",
+          "name": "ClaimChain",
+          "line": 156,
+          "called": [
+            "Claim",
+            "Settled",
+            "genesis"
+          ]
+        },
+        {
+          "kind": "namespace",
+          "name": "ClaimChain",
+          "line": 177,
+          "called": []
+        },
+        {
+          "kind": "def",
+          "name": "init",
+          "line": 182,
+          "called": [
+            "ClaimChain",
+            "genesis"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "marker",
+          "line": 187,
+          "called": [
+            "ClaimChain"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "rootBefore",
+          "line": 190,
+          "called": [
+            "ClaimChain"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "inRing",
+          "line": 196,
+          "called": [
+            "ClaimChain",
+            "Settled",
+            "ringPeriods"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "segments",
+          "line": 202,
+          "called": [
+            "ClaimChain",
+            "periodTurns",
+            "segmentSlots"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "hasBatch",
+          "line": 206,
+          "called": [
+            "ClaimChain",
+            "periodTurns"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "isSegment",
+          "line": 210,
+          "called": [
+            "ClaimChain",
+            "SegmentId",
+            "periodTurns"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "SegmentId.place",
+          "line": 214,
+          "called": [
+            "SegmentId",
+            "periodTurns"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "Claim.element",
+          "line": 217,
+          "called": [
+            "Claim",
+            "join",
+            "place"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "turnEnd",
+          "line": 220,
+          "called": [
+            "Claim",
+            "ClaimChain",
+            "SegmentId.place"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "before",
+          "line": 224,
+          "called": [
+            "Claim",
+            "ClaimChain",
+            "SegmentId",
+            "SegmentId.place"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "endRoot",
+          "line": 231,
+          "called": [
+            "Claim",
+            "ClaimChain",
+            "periodTurns"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "claimOf",
+          "line": 234,
+          "called": [
+            "Claim",
+            "ClaimChain"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "burn",
+          "line": 239,
+          "called": [
+            "ClaimChain"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "dataEnds",
+          "line": 243,
+          "called": [
+            "ClaimChain",
+            "dataBlocks",
+            "periodOpens"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "paused",
+          "line": 249,
+          "called": [
+            "ClaimChain",
+            "pauseBlocks",
+            "periodBlocks",
+            "turnOpens"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "claimable",
+          "line": 257,
+          "called": [
+            "ClaimChain",
+            "exitOpens",
+            "periodCloses",
+            "standBlocks"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "putClaim",
+          "line": 263,
+          "called": [
+            "Claim",
+            "ClaimChain",
+            "ringPeriods"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "isFree",
+          "line": 269,
+          "called": [
+            "ClaimChain",
+            "releaseBlocks"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "canSettle",
+          "line": 276,
+          "called": [
+            "Claim",
+            "ClaimChain",
+            "standBlocks"
+          ]
+        },
+        {
+          "kind": "inductive",
+          "name": "Transaction",
+          "line": 283,
+          "called": [
+            "SegmentId",
+            "join",
+            "record",
+            "start"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "act",
+          "line": 323,
+          "called": [
+            "ClaimChain",
+            "Refuter",
+            "Transaction",
+            "claimElements",
+            "cutoffBlocks",
+            "dataBlocks",
+            "exitOpens",
+            "join",
+            "periodCloses",
+            "periodTurns",
+            "record",
+            "ringPeriods",
+            "standBlocks",
+            "start",
+            "turnCloses",
+            "turnOpens",
+            "turnSlots"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "step",
+          "line": 395,
+          "called": [
+            "ClaimChain",
+            "Refuter",
+            "Transaction",
+            "act"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "run",
+          "line": 401,
+          "called": [
+            "ClaimChain",
+            "FaultProof",
+            "LegalKernel",
+            "Refuter",
+            "Transaction"
+          ]
+        }
+      ]
+    },
+    {
+      "module": "LegalKernel.FaultProof.ClaimChainProofs",
+      "path": "LegalKernel/FaultProof/ClaimChainProofs.lean",
+      "declaration_count": 69,
+      "declarations": [
+        {
+          "kind": "namespace",
+          "name": "LegalKernel",
+          "line": 20,
+          "called": []
+        },
+        {
+          "kind": "namespace",
+          "name": "FaultProof",
+          "line": 21,
+          "called": []
+        },
+        {
+          "kind": "namespace",
+          "name": "ClaimChain",
+          "line": 22,
+          "called": []
+        },
+        {
+          "kind": "structure",
+          "name": "Ledger",
+          "line": 29,
+          "called": [
+            "SegmentId",
+            "after"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "Ledger.runSegments",
+          "line": 34,
+          "called": [
+            "Ledger"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "Ledger.runTurns",
+          "line": 39,
+          "called": [
+            "ClaimChain",
+            "Ledger"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "Ledger.rootAt",
+          "line": 44,
+          "called": [
+            "ClaimChain",
+            "Ledger",
+            "periodTurns"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "Ledger.before",
+          "line": 49,
+          "called": [
+            "ClaimChain",
+            "Ledger",
+            "SegmentId"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "Ledger.Idle",
+          "line": 53,
+          "called": [
+            "ClaimChain",
+            "Ledger",
+            "periodTurns"
+          ]
+        },
+        {
+          "kind": "structure",
+          "name": "Claim.IsTrue",
+          "line": 57,
+          "called": [
+            "Claim",
+            "ClaimChain",
+            "Ledger",
+            "SegmentId",
+            "start"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "Refuter.Decides",
+          "line": 67,
+          "called": [
+            "ClaimChain",
+            "Ledger",
+            "Refuter",
+            "SegmentId",
+            "post"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "segments_pos",
+          "line": 72,
+          "called": [
+            "ClaimChain"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "isSegment_iff",
+          "line": 76,
+          "called": [
+            "ClaimChain",
+            "SegmentId",
+            "periodTurns"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "isSegment_last",
+          "line": 80,
+          "called": [
+            "ClaimChain",
+            "periodTurns"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "Ledger.runTurns_succ",
+          "line": 85,
+          "called": [
+            "ClaimChain",
+            "Ledger"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "before_eq",
+          "line": 94,
+          "called": [
+            "Claim",
+            "ClaimChain",
+            "Ledger",
+            "SegmentId.place",
+            "periodTurns",
+            "trans"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "Claim.IsTrue.before",
+          "line": 110,
+          "called": [
+            "Claim",
+            "ClaimChain",
+            "Ledger",
+            "SegmentId",
+            "before_eq",
+            "periodTurns"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "isTrue_of_not_refuted",
+          "line": 122,
+          "called": [
+            "Claim",
+            "ClaimChain",
+            "Ledger",
+            "Refuter",
+            "SegmentId",
+            "SegmentId.place",
+            "before_eq",
+            "periodTurns"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "Claim.IsTrue.endRoot",
+          "line": 153,
+          "called": [
+            "Claim",
+            "ClaimChain",
+            "Ledger",
+            "Ledger.rootAt",
+            "isSegment_last",
+            "periodTurns"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "Ledger.rootAt_empty",
+          "line": 162,
+          "called": [
+            "ClaimChain",
+            "Ledger",
+            "periodTurns",
+            "trans"
+          ]
+        },
+        {
+          "kind": "inductive",
+          "name": "Burns",
+          "line": 188,
+          "called": [
+            "Claim",
+            "ClaimChain",
+            "Refuter",
+            "SegmentId",
+            "Settled",
+            "Transaction",
+            "join",
+            "start"
+          ]
+        },
+        {
+          "kind": "inductive",
+          "name": "Effect",
+          "line": 207,
+          "called": [
+            "Burns",
+            "Claim",
+            "ClaimChain",
+            "Refuter",
+            "SegmentId",
+            "Transaction",
+            "burn",
+            "periodCloses",
+            "periodTurns",
+            "record",
+            "ringPeriods",
+            "turnCloses"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "claimOf_some",
+          "line": 248,
+          "called": [
+            "Claim",
+            "ClaimChain"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "act_effect",
+          "line": 253,
+          "called": [
+            "ClaimChain",
+            "Effect",
+            "Refuter",
+            "Transaction",
+            "act",
+            "burn",
+            "claimOf_some",
+            "guarded",
+            "join",
+            "record",
+            "start"
+          ]
+        },
+        {
+          "kind": "structure",
+          "name": "Inv",
+          "line": 347,
+          "called": [
+            "ClaimChain",
+            "SegmentId",
+            "periodCloses",
+            "periodTurns",
+            "ringPeriods"
+          ]
+        },
+        {
+          "kind": "structure",
+          "name": "Later",
+          "line": 365,
+          "called": [
+            "ClaimChain",
+            "genesis",
+            "turnCloses"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "turnCloses_le",
+          "line": 375,
+          "called": [
+            "periodCloses",
+            "periodTurns",
+            "turnCloses"
+          ]
+        },
+        {
+          "kind": "namespace",
+          "name": "Later",
+          "line": 381,
+          "called": [
+            "ClaimChain"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "refl",
+          "line": 388,
+          "called": [
+            "ClaimChain",
+            "Later"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "trans",
+          "line": 391,
+          "called": [
+            "Later",
+            "genesis"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "segments",
+          "line": 397,
+          "called": [
+            "Later",
+            "periodCloses",
+            "periodTurns",
+            "turnCloses_le"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "isSegment",
+          "line": 402,
+          "called": [
+            "Later",
+            "SegmentId",
+            "isSegment_iff",
+            "periodCloses"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "hasBatch",
+          "line": 409,
+          "called": [
+            "Later",
+            "periodCloses",
+            "turnCloses_le"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "before",
+          "line": 418,
+          "called": [
+            "Claim",
+            "Later",
+            "SegmentId",
+            "periodCloses",
+            "periodTurns",
+            "turnEnd"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "endRoot",
+          "line": 431,
+          "called": [
+            "Claim",
+            "Later",
+            "periodCloses",
+            "turnEnd"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "Effect.later",
+          "line": 439,
+          "called": [
+            "ClaimChain",
+            "Effect",
+            "Later",
+            "Refuter",
+            "Transaction",
+            "record"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "Inv.claimOf",
+          "line": 449,
+          "called": [
+            "Claim",
+            "ClaimChain",
+            "claimOf_some"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "mem_putClaim",
+          "line": 459,
+          "called": [
+            "Claim",
+            "ClaimChain",
+            "putClaim",
+            "ringPeriods"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "mem_burn",
+          "line": 465,
+          "called": [
+            "Claim",
+            "ClaimChain",
+            "burn"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "Inv.init",
+          "line": 470,
+          "called": [
+            "Inv",
+            "init"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "Inv.wait",
+          "line": 475,
+          "called": [
+            "ClaimChain",
+            "Inv"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "Inv.near",
+          "line": 486,
+          "called": [
+            "ClaimChain",
+            "periodTurns",
+            "ringPeriods"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "Inv.effect",
+          "line": 495,
+          "called": [
+            "Claim",
+            "ClaimChain",
+            "Effect",
+            "Refuter",
+            "Transaction",
+            "burn",
+            "claimOf_some",
+            "marker",
+            "periodCloses",
+            "record",
+            "ringPeriods",
+            "shown",
+            "trans"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "step_inv",
+          "line": 625,
+          "called": [
+            "ClaimChain",
+            "Effect",
+            "Later",
+            "Refuter",
+            "Transaction",
+            "act_effect",
+            "next",
+            "step"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "next",
+          "line": 637,
+          "called": [
+            "ClaimChain",
+            "Refuter",
+            "Transaction"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "next_inv",
+          "line": 641,
+          "called": [
+            "ClaimChain",
+            "Inv",
+            "Later",
+            "Refuter",
+            "Transaction",
+            "next",
+            "refl",
+            "step_inv"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "run_inv",
+          "line": 649,
+          "called": [
+            "ClaimChain",
+            "Inv",
+            "Later",
+            "Refuter",
+            "Transaction",
+            "next_inv",
+            "refl",
+            "trans"
+          ]
+        },
+        {
+          "kind": "instance",
+          "name": "decidableSegments",
+          "line": 660,
+          "called": [
+            "ClaimChain",
+            "SegmentId",
+            "periodTurns"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "Watched",
+          "line": 672,
+          "called": [
+            "ClaimChain",
+            "Refuter",
+            "SegmentId",
+            "Transaction",
+            "standBlocks"
+          ]
+        },
+        {
+          "kind": "instance",
+          "name": "decidableWatched",
+          "line": 681,
+          "called": [
+            "ClaimChain",
+            "Refuter",
+            "Transaction",
+            "Watched"
+          ]
+        },
+        {
+          "kind": "structure",
+          "name": "Truthful",
+          "line": 689,
+          "called": [
+            "ClaimChain",
+            "Ledger",
+            "SegmentId",
+            "Settled",
+            "join",
+            "periodCloses"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "Truthful.rootBefore",
+          "line": 699,
+          "called": [
+            "ClaimChain",
+            "Ledger"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "Truthful.effect",
+          "line": 709,
+          "called": [
+            "ClaimChain",
+            "Effect",
+            "Later",
+            "Ledger",
+            "Refuter",
+            "SegmentId",
+            "Settled",
+            "Transaction",
+            "Truthful",
+            "canSettle",
+            "claimOf_some",
+            "isTrue_of_not_refuted",
+            "join",
+            "marker",
+            "periodCloses",
+            "standBlocks"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "run_truthful",
+          "line": 762,
+          "called": [
+            "ClaimChain",
+            "Later",
+            "Ledger",
+            "Refuter",
+            "Transaction",
+            "Truthful",
+            "Truthful.effect",
+            "Watched",
+            "next",
+            "next_inv",
+            "run_inv",
+            "step_inv",
+            "trans"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "Truthful.init",
+          "line": 785,
+          "called": [
+            "ClaimChain",
+            "Ledger",
+            "Truthful",
+            "init"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "settled_root_true",
+          "line": 796,
+          "called": [
+            "Ledger",
+            "Refuter",
+            "Transaction",
+            "Watched",
+            "genesis",
+            "init",
+            "refl",
+            "run",
+            "run_truthful"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "BondTrue",
+          "line": 808,
+          "called": [
+            "ClaimChain",
+            "Ledger"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "Honest",
+          "line": 813,
+          "called": [
+            "ClaimChain",
+            "Ledger",
+            "Refuter",
+            "Transaction"
+          ]
+        },
+        {
+          "kind": "instance",
+          "name": "decidableIsTrue",
+          "line": 819,
+          "called": [
+            "Claim",
+            "ClaimChain",
+            "Ledger",
+            "SegmentId"
+          ]
+        },
+        {
+          "kind": "instance",
+          "name": "decidableHonest",
+          "line": 826,
+          "called": [
+            "ClaimChain",
+            "Honest",
+            "Ledger",
+            "Refuter",
+            "Transaction"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "read_true",
+          "line": 837,
+          "called": [
+            "Claim",
+            "ClaimChain",
+            "Later",
+            "Ledger",
+            "SegmentId",
+            "periodCloses"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "not_burns",
+          "line": 849,
+          "called": [
+            "Burns",
+            "ClaimChain",
+            "Later",
+            "Ledger",
+            "Refuter",
+            "Transaction",
+            "claimOf_some",
+            "read_true",
+            "start",
+            "trans"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "safe_effect",
+          "line": 876,
+          "called": [
+            "ClaimChain",
+            "Effect",
+            "Later",
+            "Ledger",
+            "Refuter",
+            "Transaction",
+            "burn",
+            "marker",
+            "not_burns",
+            "ringPeriods"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "safe_run",
+          "line": 913,
+          "called": [
+            "ClaimChain",
+            "Honest",
+            "Later",
+            "Ledger",
+            "Refuter",
+            "Transaction",
+            "Truthful",
+            "Watched",
+            "marker",
+            "next",
+            "next_inv",
+            "run_inv",
+            "run_truthful",
+            "safe_effect",
+            "step_inv",
+            "trans"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "run_append",
+          "line": 950,
+          "called": [
+            "ClaimChain",
+            "Refuter",
+            "Transaction",
+            "run"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "watched_append",
+          "line": 955,
+          "called": [
+            "ClaimChain",
+            "Refuter",
+            "Transaction",
+            "Watched"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "honest_bond_safe",
+          "line": 966,
+          "called": [
+            "Honest",
+            "Later",
+            "Ledger",
+            "Refuter",
+            "Transaction",
+            "Watched",
+            "genesis",
+            "init",
+            "marker",
+            "refl",
+            "run",
+            "run_append",
+            "run_inv",
+            "run_truthful",
+            "safe_run",
+            "watched_append"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "bind_guard",
+          "line": 990,
+          "called": []
+        },
+        {
+          "kind": "theorem",
+          "name": "true_claim_settles",
+          "line": 1000,
+          "called": [
+            "Claim",
+            "ClaimChain",
+            "FaultProof",
+            "Ledger",
+            "LegalKernel",
+            "Refuter",
+            "SegmentId",
+            "Transaction",
+            "Watched",
+            "act",
+            "bind_guard",
+            "burn",
+            "canSettle",
+            "genesis",
+            "init",
+            "isTrue_of_not_refuted",
+            "marker",
+            "refl",
+            "rootBefore",
+            "run",
+            "run_inv",
+            "run_truthful",
+            "standBlocks",
+            "step"
+          ]
+        }
+      ]
+    },
+    {
+      "module": "LegalKernel.FaultProof.ClaimChainRefuter",
+      "path": "LegalKernel/FaultProof/ClaimChainRefuter.lean",
+      "declaration_count": 16,
+      "declarations": [
+        {
+          "kind": "namespace",
+          "name": "LegalKernel",
+          "line": 25,
+          "called": []
+        },
+        {
+          "kind": "namespace",
+          "name": "FaultProof",
+          "line": 26,
+          "called": []
+        },
+        {
+          "kind": "namespace",
+          "name": "ClaimChain",
+          "line": 27,
+          "called": [
+            "H",
+            "LegalKernel.Authority",
+            "LegalKernel.Bridge",
+            "LegalKernel.Runtime"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "before_map",
+          "line": 37,
+          "called": [
+            "ClaimChain",
+            "Ledger",
+            "SegmentId",
+            "periodTurns",
+            "segments",
+            "turns"
+          ]
+        },
+        {
+          "kind": "structure",
+          "name": "Setting",
+          "line": 70,
+          "called": [
+            "ExtendedState",
+            "L1Deposit",
+            "ListEntry",
+            "PolicyTable",
+            "RuntimeConfig",
+            "SegmentId",
+            "cfg",
+            "entries",
+            "genesis",
+            "record",
+            "table"
+          ]
+        },
+        {
+          "kind": "namespace",
+          "name": "Setting",
+          "line": 82,
+          "called": [
+            "ClaimChain"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "stateBefore",
+          "line": 87,
+          "called": [
+            "ExtendedState",
+            "SegmentId",
+            "before",
+            "init",
+            "runList"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "element",
+          "line": 92,
+          "called": [
+            "ExtendedState",
+            "H",
+            "commitExtendedStateWith",
+            "l1Root"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "ledger",
+          "line": 97,
+          "called": [
+            "H",
+            "Ledger",
+            "after",
+            "element",
+            "runList"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "refuter",
+          "line": 106,
+          "called": [
+            "H",
+            "MultiBundle",
+            "Refuter",
+            "SegmentId",
+            "bundles",
+            "empty",
+            "post",
+            "refuteSegment",
+            "shown"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "ledger_after",
+          "line": 113,
+          "called": [
+            "H",
+            "SegmentId",
+            "after",
+            "element",
+            "ledger",
+            "runList"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "ledger_before",
+          "line": 120,
+          "called": [
+            "H",
+            "SegmentId",
+            "before",
+            "before_map",
+            "element",
+            "init",
+            "runList"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "element_ne_empty",
+          "line": 126,
+          "called": [
+            "ExtendedState",
+            "H",
+            "Hash32",
+            "element",
+            "empty",
+            "isL1Root_l1Root",
+            "l1Root",
+            "smtDepth",
+            "smtRoot",
+            "smtRoot_size",
+            "stateCellEntries"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "ledger_idle",
+          "line": 134,
+          "called": [
+            "H",
+            "next",
+            "periodTurns"
+          ]
+        },
+        {
+          "kind": "structure",
+          "name": "Sound",
+          "line": 145,
+          "called": [
+            "CollisionFreeOn",
+            "H",
+            "Hash32",
+            "MultiBundle",
+            "SegmentId",
+            "SegmentReady",
+            "bundles",
+            "cellKeyPreimage",
+            "cutHash",
+            "element",
+            "fits",
+            "genesis",
+            "hash",
+            "policy",
+            "segmentBundles",
+            "segmentKeyPreimages",
+            "segmentPreimages",
+            "shown",
+            "stateCellTags"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "refuter_decides",
+          "line": 175,
+          "called": [
+            "ClaimChain",
+            "FaultProof",
+            "H",
+            "LegalKernel",
+            "MultiBundle",
+            "SegmentId",
+            "Setting",
+            "after",
+            "before",
+            "bundles",
+            "element",
+            "element_ne_empty",
+            "empty",
+            "post",
+            "refute_complete",
+            "refute_sound",
+            "refuter",
+            "runList",
+            "shown",
+            "trans"
           ]
         }
       ]
@@ -20630,7 +22225,8 @@
             "smtCellKey",
             "smtDepth",
             "stateCellEntries",
-            "stateCellEntries_key_size"
+            "stateCellEntries_key_size",
+            "trans"
           ]
         },
         {
@@ -20735,6 +22331,7 @@
             "ActorId",
             "FaultProofAdjudicable",
             "PolicyTable",
+            "act",
             "faultProofAdjudicable_eq_true_iff_tag",
             "faultProofOnly_forbids_bulk"
           ]
@@ -21086,6 +22683,7 @@
             "bundles",
             "emptyBundle",
             "entryPostRoot",
+            "next",
             "record"
           ]
         },
@@ -21152,6 +22750,7 @@
             "StateCommit",
             "advance",
             "bundles",
+            "next",
             "record"
           ]
         },
@@ -21285,7 +22884,9 @@
             "cfg",
             "expectsNonce",
             "headRoom_one",
+            "next",
             "record",
+            "refl",
             "runOrSkip",
             "run_eq_action",
             "runtimeStep_fields",
@@ -21352,6 +22953,7 @@
             "stateCellEntries",
             "stateCellEntries_bitsDistinct_of_live",
             "stateCellTags",
+            "trans",
             "wholeRoot",
             "wholeRoot_l1Root"
           ]
@@ -21444,6 +23046,7 @@
             "L1Deposit",
             "ResourceId",
             "nat_le_sum_of_mem",
+            "next",
             "record"
           ]
         },
@@ -21503,6 +23106,7 @@
             "commitExtendedStateWith",
             "cutHash",
             "entryPostRoot_sound",
+            "next",
             "record",
             "runList",
             "segmentPreimages"
@@ -21533,6 +23137,7 @@
             "cutHash",
             "isL1Root_l1Root",
             "l1Root",
+            "next",
             "post",
             "record",
             "refuteFrom",
@@ -22278,6 +23883,7 @@
             "RuntimeConfig",
             "apply_bridge_admissible_with_budget_eq",
             "cfg",
+            "next",
             "runOrSkip",
             "runtimeStep_ok_iff",
             "stepGatesAdmit"
@@ -22482,6 +24088,7 @@
             "cfg",
             "commitExtendedStateWith",
             "cutHash",
+            "next",
             "runOrSkip",
             "runOrSkip_of_admitted",
             "runOrSkip_of_not_adjudicable",
@@ -22508,6 +24115,7 @@
             "actionKeyPreimages",
             "bundleShapeOk",
             "commitExtendedStateWith",
+            "next",
             "stepMultiBundleWith",
             "verifierPostRootMultiWith",
             "verifierPostRootMulti_complete"
@@ -22633,7 +24241,8 @@
             "slotPreimages",
             "slotStep",
             "slotStep_of_none",
-            "stepCells_keyInjective"
+            "stepCells_keyInjective",
+            "trans"
           ]
         },
         {
@@ -22819,7 +24428,8 @@
           "called": [
             "BitsDistinctBelow",
             "lowHalf",
-            "separated_descend"
+            "separated_descend",
+            "trans"
           ]
         },
         {
@@ -22829,7 +24439,8 @@
           "called": [
             "BitsDistinctBelow",
             "highHalf",
-            "separated_descend"
+            "separated_descend",
+            "trans"
           ]
         },
         {
@@ -23120,7 +24731,8 @@
             "H",
             "emptyHash",
             "floats",
-            "joinHash"
+            "joinHash",
+            "next"
           ]
         },
         {
@@ -23134,6 +24746,7 @@
             "floats",
             "floats_nodeHash",
             "joinHash",
+            "next",
             "nodeHash"
           ]
         },
@@ -23397,7 +25010,8 @@
             "smtRoot_nil",
             "smtRoot_singleton",
             "smtRoot_size",
-            "smtRoot_succ_of_not_floats"
+            "smtRoot_succ_of_not_floats",
+            "trans"
           ]
         }
       ]
@@ -23643,7 +25257,8 @@
             "filter_range_getElem?",
             "gapBit",
             "gapBit_buildMultiProof",
-            "keptOf"
+            "keptOf",
+            "trans"
           ]
         },
         {
@@ -23780,6 +25395,7 @@
             "expandMultiProof",
             "gapCount",
             "multiWalk",
+            "next",
             "opened",
             "smtDepth"
           ]
@@ -24287,6 +25903,7 @@
             "join",
             "key",
             "keyBit",
+            "next",
             "onlyKey",
             "set",
             "set_of_onlyKey",
@@ -24883,6 +26500,7 @@
             "multiWalk_gapHigh",
             "multiWalk_gapLow",
             "multiWalk_merge",
+            "next",
             "opened",
             "walkPairs"
           ]
@@ -24896,7 +26514,8 @@
             "OpenedCell",
             "multiWalk",
             "multiWalk_succ_cases",
-            "opened"
+            "opened",
+            "trans"
           ]
         },
         {
@@ -25043,6 +26662,7 @@
             "smtRoot_singleton",
             "smtRoot_size",
             "smtRoot_succ_of_not_floats",
+            "trans",
             "walkPairs",
             "walkPreimages"
           ]
@@ -25096,6 +26716,7 @@
             "multiWalk_floats",
             "nodeHash_inj",
             "node_children",
+            "trans",
             "walkPreimages"
           ]
         },
@@ -25252,7 +26873,8 @@
             "H",
             "OpenedCell",
             "SmtEntries",
-            "loneLeaf"
+            "loneLeaf",
+            "next"
           ]
         },
         {
@@ -25517,7 +27139,8 @@
           "name": "CellBlock",
           "line": 87,
           "called": [
-            "CellTag"
+            "CellTag",
+            "kinds"
           ]
         },
         {
@@ -25840,7 +27463,8 @@
             "stateCellEntries_perm_of_commitSmt_eq",
             "stateCellKeyPreimages",
             "stateCellTags",
-            "stateCommitSmtPreimages"
+            "stateCommitSmtPreimages",
+            "trans"
           ]
         },
         {
@@ -26040,12 +27664,14 @@
             "SmtEntries",
             "cells",
             "entries",
+            "next",
             "ofEntries",
             "presentValue",
             "separatedBelow_of_size",
             "smtCellKey",
             "smtCellKey_size",
-            "smtDepth"
+            "smtDepth",
+            "trans"
           ]
         },
         {
@@ -26063,6 +27689,7 @@
             "getCellValue",
             "holds_stateCellEntries",
             "mem_stateCellTags_of_live",
+            "next",
             "nodup_of_bitsDistinct",
             "perm_of_nodup_of_mem_iff",
             "presentValue",
@@ -26179,6 +27806,7 @@
             "StateCommit",
             "bundleShapeOk",
             "kernelStepApply",
+            "next",
             "step",
             "verifierPostRootMultiWith"
           ]
@@ -27792,6 +29420,7 @@
             "derivedCellValue_of_reads",
             "getCellValue",
             "multiFrontierOf",
+            "next",
             "plannedBalances",
             "postCellValue",
             "stateBalanceReader",
@@ -27941,7 +29570,8 @@
             "bundleValueAt",
             "claimedOpenings",
             "mapM_claimed",
-            "multiFrontierOf"
+            "multiFrontierOf",
+            "next"
           ]
         },
         {
@@ -28288,6 +29918,7 @@
             "stepCells_keyInjective",
             "stepFunction",
             "stepFunction_off_frontier",
+            "trans",
             "verifierPostRootMultiWith",
             "verifierPostRootMultiWith_of_crossing",
             "verifierPostRootMultiWith_of_reads",
@@ -28752,6 +30383,7 @@
             "getBalance",
             "getBalance_setBalance_other",
             "getBalance_setBalance_same",
+            "next",
             "setBalance"
           ]
         },
@@ -28812,6 +30444,7 @@
             "expectsNonce",
             "localPolicyPermits",
             "mem_writeCells_budget_credited",
+            "next",
             "nextBudgets",
             "nextBudgets_eq_none_iff",
             "nextGovernance_congr",
@@ -28963,7 +30596,8 @@
             "cbeTagUint",
             "cborHeadDecode",
             "decodeNatCellValue",
-            "natFromBytesLE_lt"
+            "natFromBytesLE_lt",
+            "next"
           ]
         },
         {
@@ -32753,7 +34387,8 @@
             "step_impl",
             "swap_leg_arithmetic",
             "totalSupply_setBalance",
-            "totalSupply_setBalance_other"
+            "totalSupply_setBalance_other",
+            "trans"
           ]
         },
         {
@@ -33525,6 +35160,251 @@
       ]
     },
     {
+      "module": "LegalKernel.Meta.ClaimWitnesses",
+      "path": "LegalKernel/Meta/ClaimWitnesses.lean",
+      "declaration_count": 20,
+      "declarations": [
+        {
+          "kind": "namespace",
+          "name": "LegalKernel.Meta.Witnesses",
+          "line": 22,
+          "called": [
+            "LegalKernel",
+            "LegalKernel.Authority",
+            "LegalKernel.Bridge",
+            "LegalKernel.FaultProof",
+            "LegalKernel.Runtime"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "countingLedger",
+          "line": 32,
+          "called": []
+        },
+        {
+          "kind": "def",
+          "name": "countingRefuter",
+          "line": 35,
+          "called": [
+            "post"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "falseClaim",
+          "line": 40,
+          "called": [
+            "record"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "itsRefutation",
+          "line": 47,
+          "called": []
+        },
+        {
+          "kind": "theorem",
+          "name": "countingRefuter_decides",
+          "line": 51,
+          "called": [
+            "ClaimChain",
+            "countingLedger"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "counting_idle",
+          "line": 55,
+          "called": [
+            "ClaimChain"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "settled_root_true_witness",
+          "line": 62,
+          "called": [
+            "countingLedger",
+            "countingRefuter",
+            "countingRefuter_decides",
+            "counting_idle",
+            "falseClaim",
+            "itsRefutation"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "honest_bond_safe_witness",
+          "line": 69,
+          "called": [
+            "countingLedger",
+            "countingRefuter",
+            "countingRefuter_decides",
+            "counting_idle",
+            "falseClaim",
+            "itsRefutation"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "true_claim_settles_witness",
+          "line": 77,
+          "called": [
+            "countingLedger",
+            "countingRefuter",
+            "countingRefuter_decides",
+            "counting_idle",
+            "falseClaim"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "afterTransfer",
+          "line": 89,
+          "called": [
+            "ExtendedState",
+            "oneHolder",
+            "provableConfig",
+            "runList",
+            "transferSegment"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "transferSetting",
+          "line": 92,
+          "called": [
+            "cfg",
+            "entries",
+            "genesis",
+            "oneHolder",
+            "provableConfig",
+            "provableTable",
+            "record",
+            "table",
+            "transferSegment"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "transferChain",
+          "line": 100,
+          "called": [
+            "ClaimChain",
+            "checksumHash",
+            "oneHolder"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "transferShown",
+          "line": 105,
+          "called": [
+            "MultiBundle",
+            "checksumHash",
+            "provableConfig",
+            "segmentBundles",
+            "transferChain"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "transferSetting_states",
+          "line": 111,
+          "called": [
+            "ClaimChain",
+            "ExtendedState",
+            "afterTransfer",
+            "oneHolder",
+            "provableConfig",
+            "runList",
+            "transferChain",
+            "transferSegment"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "transferSetting_ready",
+          "line": 129,
+          "called": [
+            "SegmentReady",
+            "SegmentReady.run",
+            "oneHolder",
+            "provableConfig",
+            "transferChain",
+            "transferSegment",
+            "transferSegment_ready",
+            "transferSetting_states"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "afterTransfer_keys",
+          "line": 142,
+          "called": [
+            "CollisionFreeOn",
+            "afterTransfer",
+            "cellKeyPreimage",
+            "checksumHash",
+            "cutHash",
+            "stateCellTags"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "transferSetting_keys",
+          "line": 147,
+          "called": [
+            "CollisionFreeOn",
+            "afterTransfer_keys",
+            "cellKeyPreimage",
+            "checksumHash",
+            "cutHash",
+            "stateCellTags",
+            "transferChain",
+            "transferSetting_states"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "transferSetting_sound",
+          "line": 155,
+          "called": [
+            "bundles",
+            "checksumHash",
+            "checksumHash_size",
+            "collisionFreeOn_of_cutHash",
+            "fits",
+            "genesis",
+            "hash",
+            "policy",
+            "transferChain",
+            "transferSegment_collisionFree",
+            "transferSegment_keys",
+            "transferSetting_keys",
+            "transferSetting_ready",
+            "transferShown",
+            "transferSlots"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "refuter_decides_witness",
+          "line": 185,
+          "called": [
+            "LegalKernel.Meta.Witnesses",
+            "checksumHash",
+            "transferChain",
+            "transferSetting",
+            "transferSetting_sound",
+            "transferShown"
+          ]
+        }
+      ]
+    },
+    {
       "module": "LegalKernel.Meta.GovernanceWitnesses",
       "path": "LegalKernel/Meta/GovernanceWitnesses.lean",
       "declaration_count": 26,
@@ -33734,7 +35614,8 @@
             "quiet_step",
             "roomCfg",
             "runtimeFold",
-            "runtimeStep_fields"
+            "runtimeStep_fields",
+            "trans"
           ]
         },
         {
@@ -33861,7 +35742,7 @@
     {
       "module": "LegalKernel.Meta.HashWitnesses",
       "path": "LegalKernel/Meta/HashWitnesses.lean",
-      "declaration_count": 99,
+      "declaration_count": 100,
       "declarations": [
         {
           "kind": "namespace",
@@ -34876,7 +36757,6 @@
             "provableConfig",
             "provableTable",
             "refute_complete",
-            "refute_sound",
             "transferSegment",
             "transferSegment_keys",
             "transferSegment_ready"
@@ -34884,13 +36764,34 @@
         },
         {
           "kind": "theorem",
+          "name": "transferSegment_collisionFree",
+          "line": 681,
+          "called": [
+            "CollisionFreeOn",
+            "cellKeyPreimage",
+            "checksumHash",
+            "cutHash",
+            "entryBundle",
+            "oneHolder",
+            "provableConfig",
+            "refute_sound",
+            "segmentBundles",
+            "segmentPreimages",
+            "stateCellTags",
+            "stepCells",
+            "transferSegment",
+            "transferSlots_read",
+            "verifierPreimages"
+          ]
+        },
+        {
+          "kind": "theorem",
           "name": "refute_sound_witness",
-          "line": 682,
+          "line": 697,
           "called": [
             "checksumHash",
             "checksumHash_size",
             "commitExtendedStateWith",
-            "entryBundle",
             "l1Root",
             "oneHolder",
             "provableConfig",
@@ -34899,19 +36800,16 @@
             "refute_sound",
             "runList",
             "segmentBundles",
-            "segmentPreimages",
-            "stepCells",
             "transferSegment",
+            "transferSegment_collisionFree",
             "transferSegment_keys",
-            "transferSegment_ready",
-            "transferSlots_read",
-            "verifierPreimages"
+            "transferSegment_ready"
           ]
         },
         {
           "kind": "def",
           "name": "disputeCfg",
-          "line": 710,
+          "line": 718,
           "called": [
             "AuthorityPolicy.unrestricted",
             "RuntimeConfig",
@@ -34922,7 +36820,7 @@
         {
           "kind": "def",
           "name": "transferAt",
-          "line": 715,
+          "line": 723,
           "called": [
             "SignedAction",
             "oneTransfer"
@@ -34931,7 +36829,7 @@
         {
           "kind": "def",
           "name": "disputeLog",
-          "line": 719,
+          "line": 727,
           "called": [
             "SignedAction",
             "transferAt"
@@ -34940,7 +36838,7 @@
         {
           "kind": "def",
           "name": "disputeBatch",
-          "line": 722,
+          "line": 730,
           "called": [
             "LogEntry"
           ]
@@ -34948,7 +36846,7 @@
         {
           "kind": "abbrev",
           "name": "disputeState",
-          "line": 726,
+          "line": 734,
           "called": [
             "ExtendedState",
             "disputeCfg",
@@ -34960,7 +36858,7 @@
         {
           "kind": "def",
           "name": "disputeGame",
-          "line": 730,
+          "line": 738,
           "called": [
             "GameState",
             "actionsRoot",
@@ -34977,7 +36875,7 @@
         {
           "kind": "abbrev",
           "name": "disputeActionProof",
-          "line": 740,
+          "line": 748,
           "called": [
             "SmtMultiProof",
             "buildActionProof",
@@ -34988,7 +36886,7 @@
         {
           "kind": "theorem",
           "name": "dispute_admitted",
-          "line": 743,
+          "line": 751,
           "called": [
             "disputeCfg",
             "disputeState",
@@ -34999,7 +36897,7 @@
         {
           "kind": "theorem",
           "name": "disputeState_wellFormed",
-          "line": 750,
+          "line": 758,
           "called": [
             "CellTag.KeyBounded",
             "StateCellsWellFormed",
@@ -35009,7 +36907,7 @@
         {
           "kind": "theorem",
           "name": "dispute_committed",
-          "line": 755,
+          "line": 763,
           "called": [
             "actionLeafValue",
             "actionsRoot",
@@ -35026,7 +36924,7 @@
         {
           "kind": "theorem",
           "name": "disputeState_canonical",
-          "line": 763,
+          "line": 771,
           "called": [
             "ExtendedState.CanonicalBounds",
             "disputeState"
@@ -35035,7 +36933,7 @@
         {
           "kind": "theorem",
           "name": "dispute_keys",
-          "line": 781,
+          "line": 789,
           "called": [
             "CollisionFreeOn",
             "cellKeyPreimage",
@@ -35049,7 +36947,7 @@
         {
           "kind": "theorem",
           "name": "dispute_keyInjective",
-          "line": 787,
+          "line": 795,
           "called": [
             "KeyInjectiveOn",
             "checksumHash",
@@ -35064,7 +36962,7 @@
         {
           "kind": "theorem",
           "name": "dispute_collisionFree",
-          "line": 792,
+          "line": 800,
           "called": [
             "CollisionFreeOn",
             "checksumHash",
@@ -35083,7 +36981,7 @@
         {
           "kind": "abbrev",
           "name": "disputeStep",
-          "line": 801,
+          "line": 809,
           "called": [
             "KernelStep",
             "buildKernelStep",
@@ -35097,7 +36995,7 @@
         {
           "kind": "theorem",
           "name": "dispute_settles",
-          "line": 807,
+          "line": 815,
           "called": [
             "applyTransitionWith",
             "checksumHash",
@@ -35125,7 +37023,7 @@
         {
           "kind": "theorem",
           "name": "dispute_disagree",
-          "line": 822,
+          "line": 830,
           "called": [
             "checksumHash",
             "disputeCfg",
@@ -35140,7 +37038,7 @@
         {
           "kind": "theorem",
           "name": "terminate_ok_requires_authentication_witness",
-          "line": 829,
+          "line": 837,
           "called": [
             "checksumHash",
             "disputeActionProof",
@@ -35154,7 +37052,7 @@
         {
           "kind": "theorem",
           "name": "honest_challenger_wins_against_invalid_state_root_witness",
-          "line": 836,
+          "line": 844,
           "called": [
             "checksumHash",
             "checksumHash_size",
@@ -35176,7 +37074,7 @@
         {
           "kind": "theorem",
           "name": "dispute_action_collisionFree",
-          "line": 845,
+          "line": 853,
           "called": [
             "CollisionFreeOn",
             "action",
@@ -35211,7 +37109,7 @@
         {
           "kind": "theorem",
           "name": "anchored_challenger_wins_witness",
-          "line": 876,
+          "line": 884,
           "called": [
             "anchored_challenger_wins",
             "checksumHash",
@@ -35237,7 +37135,7 @@
         {
           "kind": "theorem",
           "name": "honest_sequencer_wins_witness",
-          "line": 885,
+          "line": 893,
           "called": [
             "LegalKernel.Meta.Witnesses",
             "checksumHash",
@@ -36108,7 +38006,8 @@
             "AuthorityPolicy.unrestricted",
             "canonicalBounds_base_amt_of_reachable",
             "mintedBalancesBounded",
-            "mintedState"
+            "mintedState",
+            "refl"
           ]
         },
         {
@@ -36611,6 +38510,7 @@
             "nonceWitness_adm0",
             "nonceWitness_adm1",
             "nonceWitness_adm2",
+            "refl",
             "step"
           ]
         },
@@ -36677,6 +38577,7 @@
             "firstFreezeAdmitted",
             "freezeAt",
             "nonceWitnessGenesis",
+            "refl",
             "step"
           ]
         },
@@ -37138,7 +39039,9 @@
           "kind": "theorem",
           "name": "get_insert_cases",
           "line": 54,
-          "called": []
+          "called": [
+            "next"
+          ]
         },
         {
           "kind": "theorem",
@@ -37288,6 +39191,7 @@
             "cfg",
             "consumed_cases",
             "pending_cases",
+            "refl",
             "runtimeStep_fields",
             "runtimeStep_gate",
             "stateCellsWellFormed_iff",
@@ -37400,6 +39304,7 @@
             "headRoom_step",
             "pending_cases",
             "policy_cases",
+            "refl",
             "registry_cases",
             "runtimeStep",
             "runtimeStep_budgetsFit",
@@ -37418,6 +39323,7 @@
             "RuntimeConfig",
             "RuntimeReachable",
             "cfg",
+            "refl",
             "step"
           ]
         },
@@ -37437,6 +39343,7 @@
             "cfg",
             "headRoom_step",
             "idx_le_of_runtimeReachable",
+            "refl",
             "step"
           ]
         }
@@ -37668,6 +39575,7 @@
             "ReplayError",
             "Signature",
             "extractEvents",
+            "next",
             "replayStepWith"
           ]
         },
@@ -37784,6 +39692,7 @@
             "ExtendedState",
             "es0",
             "ext_step_impl",
+            "refl",
             "step"
           ]
         },
@@ -37797,6 +39706,7 @@
             "ExtendedState",
             "es0",
             "ext_step_impl",
+            "refl",
             "step"
           ]
         },
@@ -38172,6 +40082,7 @@
             "Turn",
             "action",
             "firstTreasury",
+            "next",
             "nextGovernance",
             "room"
           ]
@@ -38321,6 +40232,7 @@
             "RuntimeConfig",
             "cfg",
             "isBallot",
+            "next",
             "room",
             "runtimeFold",
             "runtimeFoldLogged",
@@ -38364,6 +40276,7 @@
             "RuntimeConfig",
             "cfg",
             "enacted",
+            "next",
             "room",
             "runtimeFold",
             "runtimeStep_proposal"
@@ -38523,6 +40436,7 @@
             "cfg",
             "firstTreasury",
             "getBalance",
+            "next",
             "payoutFrom",
             "room",
             "runtimeFold",
@@ -38551,6 +40465,7 @@
             "firstTreasury",
             "getBalance",
             "logged_once",
+            "next",
             "payoutFrom",
             "room",
             "runtimeFold",
@@ -38574,10 +40489,12 @@
             "RuntimeConfig",
             "action",
             "cfg",
+            "next",
             "nextGovernance_other",
             "room",
             "runtimeFold",
             "runtimeStep_fields",
+            "trans",
             "treasuryOf",
             "treasuryOf_ne"
           ]
@@ -38949,7 +40866,8 @@
             "History",
             "ReplayError",
             "RuntimeConfig",
-            "cfg"
+            "cfg",
+            "next"
           ]
         },
         {
@@ -39014,6 +40932,7 @@
             "LogEntry.hash",
             "RuntimeConfig",
             "cfg",
+            "next",
             "replayLoopWith"
           ]
         },
@@ -39045,6 +40964,7 @@
             "RuntimeConfig",
             "cfg",
             "nearest",
+            "next",
             "replayLoopWith",
             "replayPrefix",
             "replayWith"
@@ -39061,6 +40981,7 @@
             "Sound",
             "cfg",
             "fill",
+            "next",
             "replayPrefix",
             "replaySegment_eq"
           ]
@@ -39076,6 +40997,7 @@
             "cfg",
             "fill_spec",
             "nearest_spec",
+            "next",
             "replayPrefix",
             "replaySegment_eq",
             "stateAt"
@@ -39093,6 +41015,7 @@
             "Sound",
             "cfg",
             "entry",
+            "next",
             "push",
             "replayPrefix"
           ]
@@ -39113,6 +41036,7 @@
             "cfg",
             "entries",
             "genesis",
+            "next",
             "prevHashAt",
             "push",
             "replayLoopWith",
@@ -39379,6 +41303,7 @@
             "RuntimeConfig",
             "cfg",
             "chain_conserves",
+            "refl",
             "runtimeStep",
             "step"
           ]
@@ -39406,6 +41331,7 @@
             "bridgeActor",
             "cfg",
             "genesis",
+            "next",
             "record",
             "runOrSkip",
             "runtimeStep_fields",
@@ -39445,7 +41371,8 @@
             "BridgeState",
             "DepositId",
             "L1Deposit",
-            "applyActionToBridgeState"
+            "applyActionToBridgeState",
+            "next"
           ]
         },
         {
@@ -39470,6 +41397,7 @@
             "deposit_bridge",
             "genesis",
             "ledgerSum_insert_absent",
+            "next",
             "record",
             "runOrSkip",
             "runtimeStep_fields",
@@ -39523,6 +41451,7 @@
             "depositIds",
             "entry",
             "genesis",
+            "next",
             "posted",
             "record",
             "runList",
@@ -39617,6 +41546,7 @@
             "gasPoolActor",
             "getBalance",
             "maxAmount",
+            "next",
             "setBalance",
             "totalDeposited",
             "totalSupply_setBalance",
@@ -39662,6 +41592,7 @@
             "deposit_pre",
             "genesis",
             "maxAmount",
+            "next",
             "nextGovernance",
             "record",
             "registeredKeyFits",
@@ -39976,7 +41907,8 @@
             "FrameError",
             "LogEntry",
             "bytes",
-            "decodeFrameAt"
+            "decodeFrameAt",
+            "next"
           ]
         },
         {
@@ -40329,7 +42261,8 @@
             "LogEntry",
             "LogEntry.hash",
             "RuntimeState",
-            "entry"
+            "entry",
+            "next"
           ]
         },
         {
@@ -40359,6 +42292,7 @@
             "deploymentId",
             "entry",
             "extractEvents",
+            "next",
             "runtimeStep"
           ]
         },
@@ -40481,6 +42415,7 @@
             "acceptedEntry",
             "entry",
             "extractEvents",
+            "next",
             "runtimeStep"
           ]
         }
@@ -40539,6 +42474,7 @@
             "budgetCreditTo",
             "budget_changes_only_by_grant_or_charge",
             "cfg",
+            "next",
             "nextBudgets",
             "nextBudgets_eq_none_iff",
             "runtimeStep",
@@ -40596,6 +42532,7 @@
             "RuntimeConfig",
             "apply_bridge_admissible_with_budget_eq",
             "cfg",
+            "next",
             "runtimeStep",
             "runtimeStep_ok_iff",
             "stepFunction",
@@ -40612,6 +42549,7 @@
             "ReplayPoint",
             "RuntimeConfig",
             "cfg",
+            "next",
             "runtimeFold",
             "runtimeFoldLogged",
             "runtimeStep_ok_eq",
@@ -40771,6 +42709,7 @@
             "ReplayPoint",
             "RuntimeConfig",
             "cfg",
+            "refl",
             "runtimeStep",
             "step"
           ]
@@ -40785,6 +42724,8 @@
             "RuntimeConfig",
             "RuntimeReachable",
             "cfg",
+            "next",
+            "refl",
             "runtimeFold",
             "step"
           ]
@@ -40822,8 +42763,10 @@
             "apply_bridge_admissible_with_agreeOffBudget",
             "bridgeAdmissibleWith_congr_agreeOffBudget",
             "cfg",
+            "refl",
             "runtimeStep_agreeOffBudget",
-            "step"
+            "step",
+            "trans"
           ]
         },
         {
@@ -40837,7 +42780,8 @@
             "RuntimeConfig",
             "RuntimeReachable",
             "admissibleReachable_of_runtimeReachable_from",
-            "cfg"
+            "cfg",
+            "refl"
           ]
         },
         {
@@ -40852,6 +42796,7 @@
             "RuntimeReachable",
             "apply_certified_eq_step_impl",
             "cfg",
+            "refl",
             "runtimeStep_base_eq_apply_certified",
             "step"
           ]
@@ -40918,6 +42863,7 @@
             "Signature",
             "chainBroken",
             "deploymentId",
+            "next",
             "policy",
             "runtimeStep"
           ]
@@ -40983,6 +42929,7 @@
             "LogEntry",
             "RuntimeConfig",
             "cfg",
+            "next",
             "replayStepWith",
             "runtimeStep"
           ]
@@ -40998,6 +42945,7 @@
             "RuntimeConfig",
             "cfg",
             "entries",
+            "next",
             "replayLoopWith",
             "replayStepWith_ok",
             "runtimeFold"
@@ -41038,6 +42986,7 @@
             "cfg",
             "commitExtendedState",
             "entries",
+            "next",
             "replayLoopWith",
             "replayStepWith_ok",
             "runtimeFold",
@@ -41128,7 +43077,8 @@
             "cfg",
             "runtimeFold",
             "runtimeLog",
-            "runtimeStep"
+            "runtimeStep",
+            "trans"
           ]
         },
         {
@@ -41343,7 +43293,8 @@
             "expectsNonce",
             "expectsNonce_apply_bridge",
             "runtimeStep",
-            "runtimeStep_agreeOffBudget"
+            "runtimeStep_agreeOffBudget",
+            "trans"
           ]
         },
         {
@@ -41376,6 +43327,7 @@
             "RuntimeConfig",
             "cfg",
             "key",
+            "next",
             "runtimeFold",
             "runtimeFoldLogged",
             "runtimeStep"
@@ -41554,6 +43506,7 @@
             "Snapshot",
             "entries",
             "interval",
+            "next",
             "restoreSnapshot"
           ]
         },
@@ -41952,6 +43905,7 @@
             "ReplayPoint",
             "RuntimeConfig",
             "cfg",
+            "next",
             "runtimeFold"
           ]
         },
@@ -42457,6 +44411,7 @@
             "LegalKernel.Test.Authority.IdentityTests",
             "PublicKey",
             "TestCase",
+            "act",
             "assert",
             "k1",
             "k2",
@@ -42529,6 +44484,7 @@
             "LocalPolicy.empty",
             "LocalPolicyClause",
             "TestCase",
+            "act",
             "actBurn",
             "actFreeze",
             "actMint",
@@ -43025,6 +44981,7 @@
             "ResourceId",
             "Signature",
             "TestCase",
+            "act",
             "ammReserveActor",
             "ammReserveTable_agrees",
             "assert",
@@ -43949,6 +45906,7 @@
             "LocalPolicy",
             "LocalPolicy.empty",
             "TestCase",
+            "act",
             "action",
             "allActionSamples",
             "ammReserveActor",
@@ -44307,7 +46265,8 @@
           "called": [
             "Json",
             "genesisStateCommit",
-            "hexFromBytes"
+            "hexFromBytes",
+            "next"
           ]
         },
         {
@@ -46668,7 +48627,8 @@
             "Nonce",
             "ResourceId",
             "base",
-            "compare"
+            "compare",
+            "next"
           ]
         },
         {
@@ -47061,6 +49021,7 @@
             "GameTransition",
             "TraceStep",
             "applyTransition",
+            "next",
             "outcome"
           ]
         },
@@ -47094,6 +49055,7 @@
           "line": 267,
           "called": [
             "Trace",
+            "init",
             "mkCommit",
             "mkInitialState",
             "mkTrace"
@@ -47105,6 +49067,7 @@
           "line": 277,
           "called": [
             "Trace",
+            "init",
             "mkCommit",
             "mkInitialState",
             "mkTrace"
@@ -47116,6 +49079,7 @@
           "line": 286,
           "called": [
             "Trace",
+            "init",
             "mkCommit",
             "mkInitialState",
             "mkTrace"
@@ -47127,6 +49091,7 @@
           "line": 303,
           "called": [
             "Trace",
+            "init",
             "mkInitialState",
             "mkTrace"
           ]
@@ -47137,6 +49102,7 @@
           "line": 311,
           "called": [
             "Trace",
+            "init",
             "mkInitialState",
             "mkTrace"
           ]
@@ -47147,6 +49113,7 @@
           "line": 320,
           "called": [
             "Trace",
+            "init",
             "mkInitialState",
             "mkTrace"
           ]
@@ -47157,6 +49124,7 @@
           "line": 329,
           "called": [
             "Trace",
+            "init",
             "mkCommit",
             "mkInitialState",
             "mkTrace"
@@ -47168,6 +49136,7 @@
           "line": 351,
           "called": [
             "Trace",
+            "init",
             "mkCommit",
             "mkInitialState",
             "mkTrace"
@@ -47179,6 +49148,7 @@
           "line": 361,
           "called": [
             "Trace",
+            "init",
             "mkCommit",
             "mkInitialState",
             "mkTrace"
@@ -47190,6 +49160,7 @@
           "line": 370,
           "called": [
             "Trace",
+            "init",
             "mkCommit",
             "mkInitialState",
             "mkTrace"
@@ -47201,6 +49172,7 @@
           "line": 381,
           "called": [
             "Trace",
+            "init",
             "mkCommit",
             "mkInitialState",
             "mkTrace"
@@ -47212,6 +49184,7 @@
           "line": 390,
           "called": [
             "Trace",
+            "init",
             "mkCommit",
             "mkInitialState",
             "mkTrace"
@@ -47223,6 +49196,7 @@
           "line": 399,
           "called": [
             "Trace",
+            "init",
             "mkInitialState",
             "mkTrace"
           ]
@@ -47233,6 +49207,7 @@
           "line": 407,
           "called": [
             "Trace",
+            "init",
             "mkCommit",
             "mkInitialState",
             "mkTrace"
@@ -47244,6 +49219,7 @@
           "line": 418,
           "called": [
             "Trace",
+            "init",
             "mkCommit",
             "mkInitialState",
             "mkTrace"
@@ -47256,6 +49232,7 @@
           "called": [
             "GameTransition",
             "Trace",
+            "init",
             "mkCommit",
             "mkInitialState",
             "mkTrace"
@@ -47303,6 +49280,7 @@
           "line": 488,
           "called": [
             "Trace",
+            "init",
             "mkCommit",
             "mkInitialState",
             "mkTrace",
@@ -47317,6 +49295,7 @@
           "line": 506,
           "called": [
             "Trace",
+            "init",
             "mkCommit",
             "mkInitialState",
             "mkTrace"
@@ -47329,6 +49308,7 @@
           "called": [
             "Trace",
             "base",
+            "init",
             "mkCommit",
             "mkInitialState",
             "mkTrace"
@@ -47343,6 +49323,7 @@
             "Trace",
             "action",
             "base",
+            "init",
             "mkCommit",
             "mkInitialState",
             "mkTrace"
@@ -47372,6 +49353,7 @@
             "Trace",
             "TurnSide",
             "cfg",
+            "init",
             "mkCommit",
             "mkInitialState",
             "mkTrace"
@@ -47677,6 +49659,7 @@
           "called": [
             "GovernanceState",
             "empty",
+            "init",
             "turnOf"
           ]
         },
@@ -47889,6 +49872,7 @@
             "bytes",
             "fixtureName",
             "generated",
+            "kinds",
             "liveActionTags",
             "writeHashDependentFixture"
           ]
@@ -48110,6 +50094,7 @@
             "absentValueGoldens",
             "balanceWriteGoldens",
             "cbeEncoderGoldens",
+            "kinds",
             "multiProofGoldens",
             "recordWriteGoldens",
             "uniformWriteGoldens",
@@ -48721,6 +50706,7 @@
             "LocalPolicyClause",
             "ResourceId",
             "TestCase",
+            "act",
             "action",
             "assert",
             "assertEq",
@@ -50056,6 +52042,7 @@
             "RuntimeConfig",
             "RuntimeReachable",
             "TestCase",
+            "act",
             "binaryTable",
             "binaryTable_poolGuarded",
             "binaryTable_pool_authorized",
@@ -51155,6 +53142,7 @@
             "Action",
             "ActorId",
             "TestCase",
+            "act",
             "assert",
             "centralBankActor",
             "mint",
@@ -53197,7 +55185,8 @@
           "called": [
             "ActorId",
             "Nonce",
-            "compare"
+            "compare",
+            "next"
           ]
         },
         {
@@ -53207,7 +55196,8 @@
           "called": [
             "ActorId",
             "Nonce",
-            "compare"
+            "compare",
+            "next"
           ]
         },
         {
@@ -53217,7 +55207,8 @@
           "called": [
             "NonceState.encode",
             "NonceState.encode_injective",
-            "TestCase"
+            "TestCase",
+            "next"
           ]
         },
         {
@@ -53228,7 +55219,8 @@
             "ActorId",
             "NonceState.encode",
             "NonceState.expectedNonce_eq_of_encode_eq",
-            "TestCase"
+            "TestCase",
+            "next"
           ]
         },
         {
@@ -53242,7 +55234,8 @@
             "TestCase",
             "assert",
             "compare",
-            "genNonceState_single"
+            "genNonceState_single",
+            "next"
           ]
         },
         {
@@ -53256,7 +55249,8 @@
             "TestCase",
             "assert",
             "compare",
-            "genNonceState_single"
+            "genNonceState_single",
+            "next"
           ]
         },
         {
@@ -53269,7 +55263,8 @@
             "NonceState.encode",
             "TestCase",
             "assertEq",
-            "compare"
+            "compare",
+            "next"
           ]
         },
         {
@@ -54044,7 +56039,8 @@
             "assertEq",
             "base",
             "bytes",
-            "expectsNonce"
+            "expectsNonce",
+            "next"
           ]
         },
         {
@@ -54284,6 +56280,7 @@
             "ExtendedState",
             "KeyRegistry.empty",
             "base",
+            "next",
             "setBalance"
           ]
         },
@@ -54295,6 +56292,7 @@
             "ExtendedState",
             "KeyRegistry.empty",
             "base",
+            "next",
             "setBalance"
           ]
         },
@@ -54321,6 +56319,7 @@
             "ExtendedState",
             "KeyRegistry.empty",
             "base",
+            "next",
             "setBalance"
           ]
         },
@@ -54332,6 +56331,7 @@
             "ExtendedState",
             "KeyRegistry.empty",
             "base",
+            "next",
             "setBalance"
           ]
         },
@@ -54376,6 +56376,7 @@
             "dummySig",
             "extractEvents",
             "freezeResource",
+            "next",
             "post",
             "preStateOneHundred"
           ]
@@ -54392,6 +56393,7 @@
             "dummySig",
             "extractEvents",
             "freezeResource",
+            "next",
             "post",
             "preStateOneHundred"
           ]
@@ -54408,6 +56410,7 @@
             "dummySig",
             "extractEvents",
             "freezeResource",
+            "next",
             "post",
             "preStateOneHundred"
           ]
@@ -54437,6 +56440,7 @@
             "assertEq",
             "dummySig",
             "extractEvents",
+            "next",
             "post",
             "preStateOneHundred"
           ]
@@ -54455,6 +56459,7 @@
             "dummySig",
             "extractEvents",
             "mint",
+            "next",
             "post",
             "preStateOneHundred",
             "setBalance"
@@ -54474,6 +56479,7 @@
             "burn",
             "dummySig",
             "extractEvents",
+            "next",
             "post",
             "preStateOneHundred",
             "setBalance"
@@ -54492,6 +56498,7 @@
             "base",
             "dummySig",
             "extractEvents",
+            "next",
             "post",
             "preStateOneHundred",
             "reward",
@@ -54511,6 +56518,7 @@
             "base",
             "dummySig",
             "extractEvents",
+            "next",
             "post",
             "preStateOneHundred",
             "reward"
@@ -54530,6 +56538,7 @@
             "base",
             "dummySig",
             "extractEvents",
+            "next",
             "post",
             "preStateOneHundred",
             "transfer"
@@ -54546,6 +56555,7 @@
             "assertEq",
             "dummySig",
             "extractEvents",
+            "next",
             "post",
             "preStateOneHundred",
             "transfer"
@@ -54592,6 +56602,7 @@
             "deposit",
             "dummySig",
             "extractEvents",
+            "next",
             "post",
             "preStateOneHundred",
             "setBalance"
@@ -54610,6 +56621,7 @@
             "base",
             "dummySig",
             "extractEvents",
+            "next",
             "post",
             "preStateOneHundred",
             "setBalance",
@@ -54628,6 +56640,7 @@
             "deposit",
             "dummySig",
             "extractEvents",
+            "next",
             "post",
             "preStateOneHundred"
           ]
@@ -54678,6 +56691,7 @@
             "assertEq",
             "dummySig",
             "extractEvents",
+            "next",
             "post",
             "preStateOneHundred"
           ]
@@ -54693,6 +56707,7 @@
             "assertEq",
             "dummySig",
             "extractEvents",
+            "next",
             "post",
             "preStateOneHundred"
           ]
@@ -54709,6 +56724,7 @@
             "assertEq",
             "dummySig",
             "extractEvents",
+            "next",
             "post",
             "preStateOneHundred"
           ]
@@ -54724,6 +56740,7 @@
             "assertEq",
             "dummySig",
             "extractEvents",
+            "next",
             "post",
             "preStateOneHundred"
           ]
@@ -54739,6 +56756,7 @@
             "TestCase",
             "dummySig",
             "extractEvents",
+            "next",
             "post",
             "preStateOneHundred"
           ]
@@ -54754,6 +56772,7 @@
             "TestCase",
             "dummySig",
             "extractEvents",
+            "next",
             "post",
             "preStateOneHundred"
           ]
@@ -54795,6 +56814,7 @@
             "ExtendedState",
             "KeyRegistry.empty",
             "base",
+            "next",
             "setBalance"
           ]
         },
@@ -54812,6 +56832,7 @@
             "distributeOthers",
             "dummySig",
             "extractEvents",
+            "next",
             "post",
             "preBulkWithLiveZero",
             "step_impl"
@@ -54844,6 +56865,7 @@
             "base",
             "dummySig",
             "extractEvents",
+            "next",
             "post",
             "proportionalDilute",
             "setBalance",
@@ -54864,6 +56886,7 @@
             "base",
             "dummySig",
             "extractEvents",
+            "next",
             "post",
             "reserveSwap",
             "setBalance",
@@ -54883,6 +56906,7 @@
             "base",
             "dummySig",
             "extractEvents",
+            "next",
             "post",
             "reserveSwap",
             "setBalance",
@@ -55447,7 +57471,8 @@
             "KeyRegistry",
             "Nonce",
             "ResourceId",
-            "compare"
+            "compare",
+            "next"
           ]
         },
         {
@@ -56151,6 +58176,7 @@
             "hashBytes",
             "l1Root",
             "mockVerify",
+            "next",
             "post",
             "posted",
             "record",
@@ -56221,7 +58247,8 @@
             "Nonce",
             "ResourceId",
             "base",
-            "compare"
+            "compare",
+            "next"
           ]
         },
         {
@@ -56686,7 +58713,8 @@
             "Nonce",
             "ResourceId",
             "base",
-            "compare"
+            "compare",
+            "next"
           ]
         },
         {
@@ -56704,6 +58732,7 @@
             "check",
             "commitExtendedState",
             "entries",
+            "kinds",
             "populated",
             "stateCellEntries",
             "stateCellTags"
@@ -56736,7 +58765,8 @@
             "Nonce",
             "ResourceId",
             "base",
-            "compare"
+            "compare",
+            "next"
           ]
         },
         {
@@ -56900,7 +58930,8 @@
             "KeyRegistry",
             "Nonce",
             "ResourceId",
-            "compare"
+            "compare",
+            "next"
           ]
         },
         {
@@ -57053,6 +59084,7 @@
             "Nonce",
             "ResourceId",
             "compare",
+            "next",
             "weiPerBudgetUnit"
           ]
         },
@@ -57189,6 +59221,7 @@
             "Nonce",
             "ResourceId",
             "compare",
+            "next",
             "weiPerBudgetUnit"
           ]
         },
@@ -57969,6 +60002,7 @@
             "genesisState",
             "governance",
             "mockPubKey",
+            "next",
             "range",
             "resources",
             "room",
@@ -58082,6 +60116,7 @@
             "chance",
             "genGrant",
             "genTable",
+            "kinds",
             "pick",
             "range",
             "reserveSwap",
@@ -58238,6 +60273,371 @@
             "GenCase",
             "LegalKernel.Test.Gen",
             "verifierWriteCells"
+          ]
+        }
+      ]
+    },
+    {
+      "module": "LegalKernel.Test.Gen.ClaimRuns",
+      "path": "LegalKernel/Test/Gen/ClaimRuns.lean",
+      "declaration_count": 28,
+      "declarations": [
+        {
+          "kind": "namespace",
+          "name": "LegalKernel.Test.Gen.ClaimRuns",
+          "line": 33,
+          "called": [
+            "Abi",
+            "LegalKernel.FaultProof",
+            "LegalKernel.Test",
+            "LegalKernel.Test.Bridge.CrossCheck",
+            "LegalKernel.Test.Gen.StepCorpus",
+            "hexFromBytes",
+            "uint256BE"
+          ]
+        },
+        {
+          "kind": "abbrev",
+          "name": "Chain",
+          "line": 43,
+          "called": [
+            "ClaimChain"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "ledger",
+          "line": 46,
+          "called": [
+            "Chain",
+            "Ledger",
+            "periodTurns"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "refuter",
+          "line": 52,
+          "called": [
+            "Chain",
+            "Refuter",
+            "after",
+            "ledger",
+            "post",
+            "start"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "segmentsOf",
+          "line": 56,
+          "called": [
+            "Chain",
+            "SegmentId",
+            "periodTurns"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "elementsFrom",
+          "line": 62,
+          "called": [
+            "Chain",
+            "after",
+            "ledger",
+            "segmentsOf",
+            "start"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "trueRoot",
+          "line": 72,
+          "called": [
+            "Chain",
+            "ledger",
+            "rootAt"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "falseAt",
+          "line": 75,
+          "called": [
+            "Chain",
+            "Claim",
+            "SegmentId",
+            "refuter",
+            "segmentsOf"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "differAt",
+          "line": 80,
+          "called": [
+            "Chain",
+            "Claim",
+            "SegmentId",
+            "segmentsOf"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "genSegment",
+          "line": 84,
+          "called": [
+            "Chain",
+            "Gen",
+            "SegmentId",
+            "periodTurns",
+            "range"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "pickClaim",
+          "line": 89,
+          "called": [
+            "Chain",
+            "Claim",
+            "Gen",
+            "below"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "genClaim",
+          "line": 95,
+          "called": [
+            "Chain",
+            "Gen",
+            "Transaction",
+            "below",
+            "chance",
+            "elementsFrom",
+            "full",
+            "start",
+            "trueRoot",
+            "weighted"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "genRecord",
+          "line": 116,
+          "called": [
+            "Chain",
+            "Gen",
+            "Transaction",
+            "chance",
+            "pick",
+            "range",
+            "record",
+            "turnBlocks",
+            "turnSlots",
+            "weighted"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "genTransaction",
+          "line": 123,
+          "called": [
+            "Chain",
+            "Claim",
+            "Gen",
+            "Transaction",
+            "chance",
+            "differAt",
+            "falseAt",
+            "genClaim",
+            "genRecord",
+            "genSegment",
+            "join",
+            "pick",
+            "pickClaim",
+            "range",
+            "segmentsOf",
+            "weighted"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "genBlock",
+          "line": 168,
+          "called": [
+            "Chain",
+            "Gen",
+            "exitOpens",
+            "periodCloses",
+            "pick",
+            "range",
+            "releaseBlocks",
+            "standBlocks",
+            "weighted"
+          ]
+        },
+        {
+          "kind": "structure",
+          "name": "GenRun",
+          "line": 180,
+          "called": [
+            "Chain",
+            "Transaction",
+            "final"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "extend",
+          "line": 189,
+          "called": [
+            "Chain",
+            "Transaction",
+            "refuter"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "genRun",
+          "line": 195,
+          "called": [
+            "Gen",
+            "GenRun",
+            "chance",
+            "elementsFrom",
+            "extend",
+            "falseAt",
+            "genBlock",
+            "genTransaction",
+            "init",
+            "periodCloses",
+            "range",
+            "record",
+            "ringPeriods",
+            "standBlocks"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "genRuns",
+          "line": 226,
+          "called": [
+            "GenRun",
+            "genRun",
+            "replicateGen",
+            "seed"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "nats",
+          "line": 231,
+          "called": [
+            "Abi"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "element",
+          "line": 234,
+          "called": []
+        },
+        {
+          "kind": "def",
+          "name": "transactionAbi",
+          "line": 237,
+          "called": [
+            "Abi",
+            "Transaction",
+            "element",
+            "join",
+            "nats",
+            "record",
+            "start"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "chainAbi",
+          "line": 255,
+          "called": [
+            "Abi",
+            "Chain",
+            "element",
+            "nats",
+            "turnBlocks"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "runLine",
+          "line": 268,
+          "called": [
+            "Abi",
+            "GenRun",
+            "chainAbi",
+            "encode",
+            "hexFromBytes",
+            "init",
+            "next",
+            "refuter",
+            "steps",
+            "transactionAbi",
+            "uint256BE"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "write",
+          "line": 280,
+          "called": [
+            "Rng.ofSeed",
+            "genRun",
+            "run",
+            "runLine",
+            "seed"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "kinds",
+          "line": 292,
+          "called": []
+        },
+        {
+          "kind": "def",
+          "name": "kindOf",
+          "line": 297,
+          "called": [
+            "Transaction",
+            "join",
+            "record"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "tests",
+          "line": 303,
+          "called": [
+            "LegalKernel.Test.Gen.ClaimRuns",
+            "TestCase",
+            "assert",
+            "assertEq",
+            "elementsFrom",
+            "genRuns",
+            "hexFromBytes",
+            "init",
+            "join",
+            "kindOf",
+            "refused",
+            "refuter",
+            "run",
+            "runLine",
+            "segmentsOf",
+            "trueRoot",
+            "uint256BE"
           ]
         }
       ]
@@ -58521,6 +60921,7 @@
           "line": 81,
           "called": [
             "Abi",
+            "init",
             "uint256BE"
           ]
         },
@@ -58939,6 +61340,7 @@
             "Gen",
             "action",
             "below",
+            "element",
             "range",
             "replicateGen",
             "set",
@@ -59146,6 +61548,7 @@
             "Turn",
             "VoteRule",
             "accepts",
+            "act",
             "assert",
             "assertEq",
             "burn",
@@ -60993,6 +63396,7 @@
           "name": "ShortTrace",
           "line": 26,
           "called": [
+            "refl",
             "step"
           ]
         },
@@ -61002,6 +63406,7 @@
           "line": 33,
           "called": [
             "ShortTrace",
+            "refl",
             "step"
           ]
         },
@@ -61019,7 +63424,8 @@
           "name": "short_trace_empty_witness",
           "line": 48,
           "called": [
-            "ShortTrace"
+            "ShortTrace",
+            "refl"
           ]
         },
         {
@@ -64550,6 +66956,7 @@
             "ExtendedState",
             "KeyRegistry.empty",
             "base",
+            "next",
             "setBalance"
           ]
         },
@@ -65344,6 +67751,7 @@
             "ExtendedState",
             "KeyRegistry.empty",
             "base",
+            "next",
             "setBalance"
           ]
         },
@@ -65889,6 +68297,7 @@
             "es0",
             "interval",
             "loadSnapshot",
+            "next",
             "question",
             "request",
             "rootAt",
@@ -66021,6 +68430,7 @@
             "entries",
             "genesis",
             "interval",
+            "next",
             "replayPrefix",
             "runtimeStep"
           ]
@@ -66085,6 +68495,7 @@
             "ExtendedState",
             "KeyRegistry.empty",
             "base",
+            "next",
             "setBalance"
           ]
         },
@@ -66316,6 +68727,7 @@
             "genesis",
             "hashBytes",
             "mockVerify",
+            "next",
             "policy",
             "post",
             "replayWith",
@@ -66664,7 +69076,8 @@
           "name": "deferralDetectsUppercaseMarkers",
           "line": 59,
           "called": [
-            "TestCase"
+            "TestCase",
+            "marker"
           ]
         },
         {
@@ -67036,6 +69449,7 @@
             "entries",
             "entry",
             "ids",
+            "kinds",
             "parseAuthorityBindings",
             "parseLawBindingEntry"
           ]
@@ -67113,6 +69527,7 @@
             "deploymentId",
             "deploymentIdDefName",
             "deploymentManifestHashDefName",
+            "next",
             "parseDeployClause",
             "parseDeployment",
             "resolveLawName",
@@ -67872,6 +70287,7 @@
           "called": [
             "ImplStmtKind",
             "SynthResult",
+            "kinds",
             "synth_freeze_preserving"
           ]
         },
@@ -67916,6 +70332,7 @@
             "ImplStmtKind",
             "PropertyKind",
             "SynthResult",
+            "kinds",
             "synth_conservative",
             "synth_freeze_preserving",
             "synth_local",
@@ -69278,7 +71695,8 @@
           "called": [
             "Gen",
             "collectSegments",
-            "genNat"
+            "genNat",
+            "segments"
           ]
         },
         {
@@ -72682,6 +75100,7 @@
             "entry",
             "extractEventsStepWith",
             "maxExtractFrameBytes",
+            "next",
             "policy"
           ]
         },
@@ -72870,7 +75289,7 @@
         {
           "kind": "def",
           "name": "runSuites",
-          "line": 229,
+          "line": 230,
           "called": [
             "failed",
             "runAll"
@@ -72879,8 +75298,9 @@
         {
           "kind": "def",
           "name": "main",
-          "line": 521,
+          "line": 524,
           "called": [
+            "corpus",
             "runSuites",
             "seed"
           ]
@@ -73808,7 +76228,9 @@
           "kind": "def",
           "name": "isTestPath",
           "line": 100,
-          "called": []
+          "called": [
+            "segments"
+          ]
         },
         {
           "kind": "def",
@@ -73939,7 +76361,9 @@
           "kind": "def",
           "name": "basename",
           "line": 149,
-          "called": []
+          "called": [
+            "segments"
+          ]
         },
         {
           "kind": "structure",

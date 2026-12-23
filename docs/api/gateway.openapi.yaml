@@ -14,7 +14,7 @@ info:
   # release version, served as `contractVersion` on /v1/info and pinned
   # by consumers (Licio's `gateway_contract_version`).  The gateway test
   # `contract_version_matches_openapi_document` keeps the two equal.
-  version: 0.14.24
+  version: 0.14.25
   summary: >-
     HTTP/JSON + SSE gateway fronting the Knomosis binary host, event-subscribe,
     and indexer surfaces for browser-facing consumers (first consumer: Licio BFF).
@@ -1065,7 +1065,7 @@ components:
             document's info.version, which is the Knomosis release version).
             A consumer compares it with its pin and refuses to run on a
             mismatch.
-          examples: ["0.14.24"]
+          examples: ["0.14.25"]
         deploymentId: { type: string }
         okAdmissionStage:
           type: string

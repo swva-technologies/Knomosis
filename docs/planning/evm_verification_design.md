@@ -12,8 +12,9 @@ It names what MV.1 proves and with which tools.  It starts from
 `docs/planning/prior_art.md` §4, which this note overtakes: much of what
 follows appeared after it was written.
 
-**Status: proposed.  The verdict is "go".  The trial of section 6 ran on
-our own bytes on 2026-12-23 and passed all four steps.**
+**Status: approved by the owner on 2026-12-23, with the work to start
+after the dispute protocol.  The trial of section 6 ran on our own bytes
+on 2026-12-23 and passed all four steps.**
 
 ## 1. The verdict
 

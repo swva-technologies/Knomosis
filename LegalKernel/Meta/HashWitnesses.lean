@@ -678,6 +678,21 @@ theorem refute_complete_witness : witness_type% refute_complete :=
    transferSegment, .empty, transferSegment_ready, by simp [transferSegment, ListEntry.Fits],
    transferSegment_keys, trivial⟩
 
+/-- No strings of the transfer's honest bundles collide. -/
+theorem transferSegment_collisionFree :
+    CollisionFreeOn ((stateCellTags oneHolder).map cellKeyPreimage ++
+      segmentPreimages checksumHash provableConfig [] oneHolder transferSegment
+        (segmentBundles checksumHash provableConfig [] oneHolder transferSegment))
+      (cutHash checksumHash) :=
+  oneTransfer_honest.collisionFree.mono fun x hx => by
+    simp only [segmentPreimages, transferSegment, ListEntry.action?, transferSlots_read,
+      segmentBundles, entryBundle, List.headD_cons,
+      Option.map_some, Option.getD_some, List.append_nil, List.mem_append] at hx
+    rcases hx with hx | hx
+    · simp only [verifierPreimages, stepCells, List.map_append, List.mem_append]
+      exact .inl (.inr (.inr hx))
+    · exact hx
+
 /-- The honest bundles for the transfer, and the root it leaves. -/
 @[witness_for refute_sound]
 theorem refute_sound_witness : witness_type% refute_sound :=
@@ -685,14 +700,7 @@ theorem refute_sound_witness : witness_type% refute_sound :=
    transferSegment,
    l1Root (commitExtendedStateWith checksumHash (runList provableConfig [] oneHolder transferSegment)),
    segmentBundles checksumHash provableConfig [] oneHolder transferSegment, transferSegment_ready,
-   oneTransfer_honest.collisionFree.mono fun x hx => by
-     simp only [segmentPreimages, transferSegment, ListEntry.action?, transferSlots_read,
-       segmentBundles, entryBundle, List.headD_cons,
-       Option.map_some, Option.getD_some, List.append_nil, List.mem_append] at hx
-     rcases hx with hx | hx
-     · simp only [verifierPreimages, stepCells, List.map_append, List.mem_append]
-       exact .inl (.inr (.inr hx))
-     · exact hx,
+   transferSegment_collisionFree,
    by
      rw [refute_complete checksumHash_size provableConfig provableTable rfl rfl [] oneHolder
        transferSegment _ transferSegment_ready (by simp [transferSegment, ListEntry.Fits])
