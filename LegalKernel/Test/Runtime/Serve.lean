@@ -259,6 +259,31 @@ def followerReads : TestCase := {
     assertEq "ReadOnly" (String.fromUTF8! r.body) "no submissions"
 }
 
+/-- A follower that has seen a torn append reads the shorter entry a
+    restarted writer puts in its place. -/
+def followerSurvivesRecovery : TestCase := {
+  name := "a read-only server follows a writer that recovered from a crash"
+  body := withLog fun log => do
+    writeLog log 3
+    let whole ← IO.FS.readBinFile log
+    let entries ← entriesOf log
+    let some third := entries[2]? | throw <| IO.userError "no third entry"
+    let two := whole.size - (encodeFrame third).length
+    -- A torn append longer than the third entry: its header promises more.
+    let torn := ByteArray.mk (frameMagicBytes ++ natToBytesLE 5000 8 ++ List.replicate 4000 7).toArray
+    IO.FS.writeBinFile log (whole.extract 0 two ++ torn)
+    let sv ← openFollower cfg es0 log interval
+    let ask (sv : Server) (i : Nat) := handle sv (question 1 [i])
+    let (sv, r) ← ask sv 3
+    assert (r.status = .refused) "the append is torn"
+    let .ok (_, some _) ← loadAndTruncate log | throw <| IO.userError "no torn append dropped"
+    let h ← IO.FS.Handle.mk log .append
+    h.write (whole.extract two whole.size)
+    h.flush
+    let (_, r) ← ask sv 3
+    assertEq (rootAt entries 2) (String.fromUTF8! r.body) "the entry in its place"
+}
+
 /-- A frame longer than any request ends the process, and so does an end
     of input inside one. -/
 def badFrames : TestCase := {
@@ -296,7 +321,7 @@ def apiStable : TestCase := {
 /-- All tests. -/
 def tests : List TestCase :=
   [requestsDecode, sessionMatchesColdReplay, keptStates, restartFromSnapshot, snapshotIsChecked,
-   oneWriter, followerReads, badFrames, apiStable]
+   oneWriter, followerReads, followerSurvivesRecovery, badFrames, apiStable]
 
 end Serve
 end LegalKernel.Test.Runtime

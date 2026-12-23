@@ -15,11 +15,11 @@
       "**/*.lean"
     ],
     "digest_algorithm": "sha256",
-    "source_digest": "97dfd7234a6692a700d1a4cc5496b91edfe241580e23feeabc3faf1c73494834"
+    "source_digest": "f7cad700ca0540fdffaa0d4fbd4fe69e9c3ca6000b738bbf751270ebbb307b67"
   },
   "summary": {
     "module_count": 363,
-    "declaration_count": 6006
+    "declaration_count": 6008
   },
   "modules": [
     {
@@ -38896,7 +38896,7 @@
     {
       "module": "LegalKernel.Runtime.LogFile",
       "path": "LegalKernel/Runtime/LogFile.lean",
-      "declaration_count": 38,
+      "declaration_count": 39,
       "declarations": [
         {
           "kind": "namespace",
@@ -39220,16 +39220,24 @@
         },
         {
           "kind": "def",
-          "name": "truncateFile",
-          "line": 545,
+          "name": "openAt",
+          "line": 536,
           "called": [
             "handle"
           ]
         },
         {
           "kind": "def",
+          "name": "truncateFile",
+          "line": 551,
+          "called": [
+            "openAt"
+          ]
+        },
+        {
+          "kind": "def",
           "name": "loadAndTruncate",
-          "line": 569,
+          "line": 562,
           "called": [
             "FrameError",
             "LogCorruption",
@@ -39242,7 +39250,7 @@
         {
           "kind": "def",
           "name": "verifyChain",
-          "line": 594,
+          "line": 587,
           "called": [
             "ContentHash",
             "LogEntry",
@@ -39253,13 +39261,13 @@
         {
           "kind": "theorem",
           "name": "frameMagicBytes_length",
-          "line": 613,
+          "line": 606,
           "called": []
         },
         {
           "kind": "theorem",
           "name": "frameTrailer_length",
-          "line": 616,
+          "line": 609,
           "called": [
             "Stream",
             "frameTrailer",
@@ -39269,7 +39277,7 @@
         {
           "kind": "theorem",
           "name": "encodeFrame_length",
-          "line": 624,
+          "line": 617,
           "called": [
             "LegalKernel",
             "LogEntry",
@@ -40642,7 +40650,7 @@
         {
           "kind": "structure",
           "name": "Server",
-          "line": 183,
+          "line": 184,
           "called": [
             "History",
             "RuntimeConfig",
@@ -40653,7 +40661,7 @@
         {
           "kind": "def",
           "name": "openWriter",
-          "line": 194,
+          "line": 195,
           "called": [
             "ExtendedState",
             "RuntimeConfig",
@@ -40674,13 +40682,12 @@
         {
           "kind": "def",
           "name": "openFollower",
-          "line": 217,
+          "line": 218,
           "called": [
             "ExtendedState",
             "RuntimeConfig",
             "Server",
             "cfg",
-            "empty",
             "entries",
             "genesis",
             "interval",
@@ -40690,7 +40697,7 @@
         {
           "kind": "def",
           "name": "saveKept",
-          "line": 224,
+          "line": 225,
           "called": [
             "RuntimeState",
             "interval",
@@ -40700,7 +40707,7 @@
         {
           "kind": "def",
           "name": "submit",
-          "line": 236,
+          "line": 237,
           "called": [
             "Reply",
             "Server",
@@ -40713,18 +40720,19 @@
         {
           "kind": "def",
           "name": "catchUp",
-          "line": 252,
+          "line": 255,
           "called": [
             "Server",
             "bytes",
             "decodeLog",
-            "entries"
+            "entries",
+            "openAt"
           ]
         },
         {
           "kind": "def",
           "name": "handle",
-          "line": 264,
+          "line": 273,
           "called": [
             "Reply",
             "Request.decode",
@@ -40736,7 +40744,7 @@
         {
           "kind": "def",
           "name": "loop",
-          "line": 275,
+          "line": 284,
           "called": [
             "Server",
             "beToNat",
@@ -40749,7 +40757,7 @@
         {
           "kind": "def",
           "name": "run",
-          "line": 297,
+          "line": 306,
           "called": [
             "LegalKernel",
             "Reply.frame",
@@ -66867,7 +66875,7 @@
     {
       "module": "LegalKernel.Test.Runtime.Serve",
       "path": "LegalKernel/Test/Runtime/Serve.lean",
-      "declaration_count": 26,
+      "declaration_count": 27,
       "declarations": [
         {
           "kind": "namespace",
@@ -67175,8 +67183,34 @@
         },
         {
           "kind": "def",
-          "name": "badFrames",
+          "name": "followerSurvivesRecovery",
           "line": 263,
+          "called": [
+            "Server",
+            "TestCase",
+            "assert",
+            "assertEq",
+            "cfg",
+            "encodeFrame",
+            "entries",
+            "entriesOf",
+            "es0",
+            "frameMagicBytes",
+            "handle",
+            "interval",
+            "loadAndTruncate",
+            "natToBytesLE",
+            "openFollower",
+            "question",
+            "rootAt",
+            "withLog",
+            "writeLog"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "badFrames",
+          "line": 288,
           "called": [
             "TestCase",
             "assert",
@@ -67191,7 +67225,7 @@
         {
           "kind": "def",
           "name": "apiStable",
-          "line": 275,
+          "line": 300,
           "called": [
             "CommittedState",
             "ExtendedState",
@@ -67212,7 +67246,7 @@
         {
           "kind": "def",
           "name": "tests",
-          "line": 296,
+          "line": 321,
           "called": [
             "LegalKernel.Test.Runtime",
             "Serve",
@@ -67220,6 +67254,7 @@
             "apiStable",
             "badFrames",
             "followerReads",
+            "followerSurvivesRecovery",
             "keptStates",
             "oneWriter",
             "requestsDecode",

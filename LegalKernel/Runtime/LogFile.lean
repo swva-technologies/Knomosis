@@ -531,33 +531,26 @@ def readAllEntries (path : System.FilePath) :
   else
     pure (.ok ([], 0, none))
 
-/-- Truncate the log file at `path` to the first `len` bytes.
-    Used by `loadAndTruncate` to discard the partial tail of a
-    crashed write.
+/-- Open the file at `path` with the cursor after its first `len` bytes,
+    or at its end if it is shorter.  Core exposes no seek, so the cursor
+    gets there by reading. -/
+partial def openAt (path : System.FilePath) (mode : IO.FS.Mode) (len : Nat) :
+    IO IO.FS.Handle := do
+  let handle ← IO.FS.Handle.mk path mode
+  let rec skip (left : Nat) : IO Unit := do
+    if left > 0 then
+      let read ← handle.read (USize.ofNat (min left (1024 * 1024)))
+      if ! read.isEmpty then
+        skip (left - read.size)
+  skip len
+  return handle
 
-    Implemented with `IO.FS.Handle.truncate`, which Lean core does
-    expose — the previous read-the-whole-file-and-rewrite-the-prefix
-    approach was documented as a stand-in for an FFI that was never
-    needed.  Rewriting also had a durability hazard the syscall does
-    not: it destroyed the file's contents before writing them back, so
-    a crash mid-write lost the recovered prefix as well as the partial
-    tail.  `truncate` shortens in place and never touches the retained
-    bytes. -/
+/-- Truncate the log file at `path` to the first `len` bytes, in place:
+    the retained bytes are never rewritten, so a crash cannot lose them.
+    Used by `loadAndTruncate` to discard the partial tail of a crashed
+    write. -/
 def truncateFile (path : System.FilePath) (len : Nat) : IO Unit := do
-  let handle ← IO.FS.Handle.mk path IO.FS.Mode.readWrite
-  handle.rewind
-  -- `truncate` cuts at the handle's CURRENT position, and core exposes
-  -- no seek, so advance the cursor by reading the retained prefix.
-  -- The read is bounded by `len` (the recovered prefix), never by the
-  -- corrupt tail's declared length.
-  let kept ← handle.read (USize.ofNat len)
-  -- A short read means the file is already at most `len` bytes: the
-  -- cursor sits at EOF and truncating there is a no-op, which is the
-  -- correct behaviour for "truncate to a length we already satisfy".
-  if kept.size < len then
-    pure ()
-  else
-    handle.truncate
+  (← openAt path .readWrite len).truncate
 
 /-- The runtime startup path: read the log and drop the torn append at
     its end, if there is one.  Returns the entries, and the torn frame's

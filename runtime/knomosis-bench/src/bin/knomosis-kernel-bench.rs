@@ -59,8 +59,12 @@ fn main() -> ExitCode {
         eprintln!("usage: knomosis-kernel-bench BINARY LOG_LENGTH...");
         return ExitCode::from(1);
     };
-    if !lengths.is_sorted() || lengths.first().is_none_or(|first| *first < SENDERS) {
-        eprintln!("the log lengths must ascend, from at least {SENDERS}");
+    // Each measurement appends `SAMPLE` entries to the one log.
+    let ascending = lengths
+        .windows(2)
+        .all(|pair| pair[0].saturating_add(SAMPLE) <= pair[1]);
+    if !ascending || lengths.first().is_none_or(|first| *first < SENDERS) {
+        eprintln!("the log lengths must start at {SENDERS} or more and ascend by {SAMPLE} or more");
         return ExitCode::from(1);
     }
     match run(Path::new(binary), &lengths) {

@@ -15,7 +15,7 @@
       "**/*.rs"
     ],
     "digest_algorithm": "sha256",
-    "source_digest": "773232bab1e6f68a3126903619e793d1ec516555d559572e20fad55f7c517351"
+    "source_digest": "00bef8b874fcfb270a75955d75845d0ecd3bae468fc8e48f20a8b23f8323c2f4"
   },
   "summary": {
     "module_count": 193,
@@ -933,19 +933,22 @@
           "line": 54,
           "called": [
             "Err",
+            "SAMPLE",
             "SENDERS",
             "_",
             "args",
+            "ascending",
             "binary",
             "iter",
             "parse",
-            "run"
+            "run",
+            "saturating_add"
           ]
         },
         {
           "kind": "fn",
           "name": "run",
-          "line": 75,
+          "line": 79,
           "called": [
             "Err",
             "Error",
@@ -975,7 +978,7 @@
         {
           "kind": "fn",
           "name": "old_state_roots",
-          "line": 124,
+          "line": 128,
           "called": [
             "Error",
             "KernelProcess",
@@ -989,7 +992,7 @@
         {
           "kind": "struct",
           "name": "Workload",
-          "line": 134,
+          "line": 138,
           "called": [
             "BridgeActorKey"
           ]
@@ -997,13 +1000,13 @@
         {
           "kind": "impl",
           "name": "Workload",
-          "line": 139,
+          "line": 143,
           "called": []
         },
         {
           "kind": "fn",
           "name": "new",
-          "line": 140,
+          "line": 144,
           "called": [
             "BridgeActorKey",
             "Error",
@@ -1017,7 +1020,7 @@
         {
           "kind": "fn",
           "name": "settings",
-          "line": 155,
+          "line": 159,
           "called": [
             "ActorId",
             "BRIDGE",
@@ -1033,7 +1036,7 @@
         {
           "kind": "fn",
           "name": "submit",
-          "line": 170,
+          "line": 174,
           "called": [
             "BRIDGE",
             "Error",
@@ -1059,7 +1062,7 @@
         {
           "kind": "fn",
           "name": "accepted",
-          "line": 202,
+          "line": 206,
           "called": [
             "Err",
             "Reply",
@@ -1069,7 +1072,7 @@
         {
           "kind": "fn",
           "name": "spread",
-          "line": 211,
+          "line": 215,
           "called": []
         }
       ]

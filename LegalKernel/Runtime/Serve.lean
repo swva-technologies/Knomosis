@@ -176,9 +176,10 @@ inductive Source where
       snapshot being saved, and the log, locked for as long as this
       holds it. -/
   | writer (rs : RuntimeState) (saving : Task (Except IO.Error Unit)) (lock : IO.FS.Handle)
-  /-- Another process does: the log, open where reading stopped, and the
-      bytes of an append seen in part. -/
-  | follower (log : IO.FS.Handle) (partly : ByteArray)
+  /-- Another process does: the log's path, where the entries read so far
+      end, and the log open there, unless a part of an append was read
+      too. -/
+  | follower (logPath : System.FilePath) (offset : Nat) (log : Option IO.FS.Handle)
 
 /-- A server's state. -/
 structure Server where
@@ -218,7 +219,7 @@ def openWriter (cfg : RuntimeConfig) (genesis : ExtendedState) (logPath : System
 def openFollower (cfg : RuntimeConfig) (genesis : ExtendedState) (logPath : System.FilePath)
     (interval : Nat := keptInterval) : IO Server :=
   return { cfg, history := { genesis, interval, entries := #[] }
-           source := .follower (← IO.FS.Handle.mk logPath .read) .empty }
+           source := .follower logPath 0 (← IO.FS.Handle.mk logPath .read) }
 
 /-- Save the state `rs`, one entry ago the newest, if it ends an interval
     and the last save is done. -/
@@ -249,17 +250,25 @@ def submit (sv : Server) (action : ByteArray) : IO (Server × Reply) := do
     | .error .budgetRejected => return (sv, .text .refused "InsufficientBudget")
     | .error .notAdmissible => return (sv, .text .refused "NotAdmissible")
 
-/-- Take in what the writer appended since the last look. -/
+/-- Take in what the writer appended since the last look.  An append seen
+    in part is read again from its start at the next look: a writer that
+    restarts after a crash removes it and writes another in its place. -/
 def catchUp (sv : Server) : IO Server := do
-  let .follower log partly := sv.source | return sv
-  let bytes := partly ++ (← log.readBinToEnd)
+  let .follower logPath offset log := sv.source | return sv
+  let log ← match log with
+    | some log => pure log
+    | none => openAt logPath .read offset
+  let bytes ← log.readBinToEnd
   match decodeLog bytes with
   | .error c => throw <| IO.userError <|
       s!"log refused after entry {sv.history.entries.size}: {repr c.error}"
   | .ok (entries, consumed, _) =>
+    -- After a partial append the log is opened again at the next look, not
+    -- now: the handle would keep the bytes there today in its buffer.
+    let log := if consumed = bytes.size then some log else none
     return { sv with
       history := { sv.history with entries := sv.history.entries ++ entries.toArray }
-      source := .follower log (bytes.extract consumed bytes.size) }
+      source := .follower logPath (offset + consumed) log }
 
 /-- Answer one request. -/
 def handle (sv : Server) (frame : ByteArray) : IO (Server × Reply) := do
