@@ -316,6 +316,7 @@ These are settled and are not re-opened by this plan.
 | Exit from a chain that cannot settle (2026-12-22) | 30 days after the end of an active period that has not settled, anyone may close the bridge for good; users are paid from the last settled state and unsettled deposits are returned. Accepted cost: everything after that state is undone, sold withdrawals included | BF.8a, BF.8b |
 | Funds with no L1 owner at the exit (2026-12-22) | A room treasury names an L1 address in its charter record and is paid there; the swap pool's reserves and the gas pool's surplus stay locked | BF.8a |
 | What a wallet signs (2026-12-23) | The action's own fields, as EIP-712 typed data the wallet shows, with no network to add. Rejected: showing one hash, and a session key kept in the browser | LI.6 |
+| Where an account number is tied to its Ethereum address (2026-12-23) | In the L1 inbox contract, at the address's first accepted call.  Rejected: a copy in the ledger's own state, which every dispute over a queued action would have to open | DA.6a, DA.6b |
 
 ### 3.2 Ground rules for every unit
 

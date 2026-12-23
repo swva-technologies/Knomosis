@@ -17,6 +17,10 @@ with AD.2b, which follows AD.2a directly.
 
 - **2026-12-23.**  The owner approved `verifierAdmissible_iff` and
   `slotsAt_sound` as written.
+- **2026-12-23.**  The owner approved the six theorems of DA.6a and the 19
+  headlines that DA.6a restated over `LedgerAction`, as written.
+- **2026-12-23.**  The owner approved `only_recorded_deposits_credited` and
+  `deposit_always_applies` as written.
 
 ## AD.2b: the verifier's admission check
 
@@ -164,7 +168,7 @@ theorem slot_step_total {H : ByteArray → ByteArray} (hH : Hash32 H)
    `registerIdentity` may not.
 
 ### `batch_slots_disjoint`
-status: proposed · unit: DA.6a · headline
+status: approved · unit: DA.6a · headline
 
 ```lean
 theorem batch_slots_disjoint (es : List InboxEntry) :
@@ -178,7 +182,7 @@ theorem batch_slots_disjoint (es : List InboxEntry) :
 - **Witness.**  Three entries of one block, in a range of 104 slots.
 
 ### `forced_included`
-status: proposed · unit: DA.6a · headline
+status: approved · unit: DA.6a · headline
 
 ```lean
 theorem forced_included (es : List InboxEntry) (e : InboxEntry)
@@ -199,7 +203,7 @@ theorem forced_included (es : List InboxEntry) (e : InboxEntry)
   recorded later.  No hypothesis mentions a sequencer.
 
 ### `queued_acts_only_as_caller`
-status: proposed · unit: DA.6a · headline
+status: approved · unit: DA.6a · headline
 
 ```lean
 theorem queued_acts_only_as_caller (lane : Lane) (calls : List InboxCall)
@@ -213,7 +217,7 @@ theorem queued_acts_only_as_caller (lane : Lane) (calls : List InboxCall)
 - **Witness.**  Calls from two addresses, one of them calling twice.
 
 ### `queued_ignores_nonce`
-status: proposed · unit: DA.6a · headline
+status: approved · unit: DA.6a · headline
 
 ```lean
 theorem queued_ignores_nonce (cfg : RuntimeConfig) (es : ExtendedState) (idx : Nat)
@@ -226,7 +230,7 @@ theorem queued_ignores_nonce (cfg : RuntimeConfig) (es : ExtendedState) (idx : N
 - **Witness.**  An account whose nonce somebody else has moved.
 
 ### `queued_needs_no_budget`
-status: proposed · unit: DA.6a · headline
+status: approved · unit: DA.6a · headline
 
 ```lean
 theorem queued_needs_no_budget (cfg : RuntimeConfig) (es es' : ExtendedState) (idx : Nat)
@@ -241,7 +245,7 @@ theorem queued_needs_no_budget (cfg : RuntimeConfig) (es es' : ExtendedState) (i
 - **Witness.**  An account with no budget at all.
 
 ### `disabled_key_never_signs`
-status: proposed · unit: DA.6a · headline
+status: approved · unit: DA.6a · headline
 
 ```lean
 theorem disabled_key_never_signs (cfg : RuntimeConfig) (es : ExtendedState) (idx : Nat)
@@ -297,7 +301,7 @@ where noted.
    that way: each batch takes the deposits after the last one taken (DG.2).
 
 ### `deposit_always_applies`
-status: proposed · unit: AD.3 · headline
+status: approved · unit: AD.3 · headline
 
 ```lean
 theorem deposit_always_applies {cfg : RuntimeConfig} {T : PolicyTable}
@@ -318,7 +322,7 @@ theorem deposit_always_applies {cfg : RuntimeConfig} {T : PolicyTable}
   account queued.
 
 ### `only_recorded_deposits_credited`
-status: proposed · unit: AD.3 · headline
+status: approved · unit: AD.3 · headline
 
 ```lean
 theorem only_recorded_deposits_credited {cfg : RuntimeConfig} {T : PolicyTable}
