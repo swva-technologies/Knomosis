@@ -505,11 +505,12 @@
   source: docs/audits/19-findings-and-followups.md#i-11
   title: "Reward and stake economics have sharp edges"
   severity: informational
-  status: open
+  status: closed
   owner: RF.4
   evidence:
     - file: docs/economic_incentive_analysis.md
-    - note: "RF.0 and RF.4 derive T and bond sizes from analysis and measured gas"
+    - file: scripts/economic_simulation.py
+    - note: "The minted dispute reward and its stake are deleted; IC-7 sizes the bond that replaces them"
 
 # i-2, i-3, i-4, i-5 and i-10 are positive observations with nothing to
 # remediate; they are not register entries.
@@ -553,10 +554,11 @@
   source: docs/audits/20-production-security-review-and-external-audit-scope.md#5-findings
   title: "Economic incentives are unmodelled"
   severity: informational
-  status: open
+  status: closed
   owner: RF.4
   evidence:
     - file: scripts/economic_simulation.py
+    - test: LegalKernel/Test/FaultProof/ClaimChainControls.lean::settled_root_needs_watcher
 
 # ---------------------------------------------------------------- audit 21
 

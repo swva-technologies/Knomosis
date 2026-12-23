@@ -15,11 +15,11 @@
       "**/*.lean"
     ],
     "digest_algorithm": "sha256",
-    "source_digest": "f57c358d2055d20c6ac825e58f5b10a5ba89cf651fb520922e1ae36c4980a3dd"
+    "source_digest": "282194455d4b52cf93bc6b61b324ef3dc919ad60ea1afdf518623879c7726c2c"
   },
   "summary": {
-    "module_count": 383,
-    "declaration_count": 6174
+    "module_count": 384,
+    "declaration_count": 6205
   },
   "modules": [
     {
@@ -57531,6 +57531,404 @@
       ]
     },
     {
+      "module": "LegalKernel.Test.FaultProof.ClaimChainControls",
+      "path": "LegalKernel/Test/FaultProof/ClaimChainControls.lean",
+      "declaration_count": 31,
+      "declarations": [
+        {
+          "kind": "namespace",
+          "name": "LegalKernel.Test.FaultProof.ClaimChainControls",
+          "line": 26,
+          "called": [
+            "LegalKernel.FaultProof",
+            "LegalKernel.Meta.Witnesses",
+            "LegalKernel.Test",
+            "countingLedger",
+            "countingRefuter",
+            "countingRefuter_decides",
+            "counting_idle"
+          ]
+        },
+        {
+          "kind": "abbrev",
+          "name": "Run",
+          "line": 36,
+          "called": [
+            "Transaction"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "always",
+          "line": 40,
+          "called": []
+        },
+        {
+          "kind": "def",
+          "name": "unwatched",
+          "line": 47,
+          "called": [
+            "Run",
+            "always",
+            "record"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "settled_root_needs_watcher",
+          "line": 52,
+          "called": [
+            "Ledger",
+            "Refuter",
+            "Run",
+            "always",
+            "countingLedger",
+            "countingRefuter",
+            "countingRefuter_decides",
+            "counting_idle",
+            "genesis",
+            "init",
+            "run",
+            "unwatched"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "settled_root_needs_refuter",
+          "line": 62,
+          "called": [
+            "Ledger",
+            "Refuter",
+            "Run",
+            "Watched",
+            "always",
+            "countingLedger",
+            "counting_idle",
+            "genesis",
+            "init",
+            "run",
+            "unwatched"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "settled_root_needs_idle",
+          "line": 73,
+          "called": [
+            "Ledger",
+            "Refuter",
+            "Run",
+            "Watched",
+            "countingLedger",
+            "countingRefuter",
+            "countingRefuter_decides",
+            "genesis",
+            "init",
+            "run"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "outrun",
+          "line": 82,
+          "called": [
+            "Run",
+            "always",
+            "record"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "honest_bond_needs_watcher",
+          "line": 88,
+          "called": [
+            "Honest",
+            "Ledger",
+            "Refuter",
+            "Run",
+            "countingLedger",
+            "countingRefuter",
+            "countingRefuter_decides",
+            "counting_idle",
+            "genesis",
+            "init",
+            "outrun",
+            "run"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "runBy",
+          "line": 106,
+          "called": [
+            "ClaimChain",
+            "Run",
+            "Transaction",
+            "rule"
+          ]
+        },
+        {
+          "kind": "abbrev",
+          "name": "real",
+          "line": 111,
+          "called": [
+            "ClaimChain",
+            "Transaction",
+            "act",
+            "countingRefuter"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "runBy_real",
+          "line": 114,
+          "called": [
+            "ClaimChain",
+            "Run",
+            "countingRefuter",
+            "real",
+            "run",
+            "runBy",
+            "step"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "exposed",
+          "line": 119,
+          "called": [
+            "ClaimChain",
+            "SegmentId",
+            "real"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "rivalsByBlob",
+          "line": 130,
+          "called": [
+            "ClaimChain",
+            "Transaction",
+            "cutoffBlocks",
+            "real",
+            "standBlocks"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "twoTrue",
+          "line": 142,
+          "called": [
+            "Run",
+            "always",
+            "record"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "rivals_judged_by_roots",
+          "line": 150,
+          "called": [
+            "canSettle",
+            "countingLedger",
+            "countingRefuter",
+            "exposed",
+            "init",
+            "marker",
+            "rivalsByBlob",
+            "run",
+            "runBy",
+            "twoTrue"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "burnOne",
+          "line": 165,
+          "called": [
+            "ClaimChain",
+            "Transaction",
+            "real"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "manyUnderOne",
+          "line": 172,
+          "called": [
+            "Run",
+            "always",
+            "record"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "refutation_removes_all",
+          "line": 179,
+          "called": [
+            "burnOne",
+            "countingRefuter",
+            "exposed",
+            "init",
+            "manyUnderOne",
+            "run",
+            "runBy"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "sharedClock",
+          "line": 188,
+          "called": [
+            "ClaimChain",
+            "Transaction",
+            "join",
+            "real",
+            "start"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "falseStart",
+          "line": 199,
+          "called": [
+            "Run",
+            "always",
+            "record"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "joinedLate",
+          "line": 204,
+          "called": [
+            "Run",
+            "join"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "claims_have_own_clocks",
+          "line": 210,
+          "called": [
+            "countingRefuter",
+            "exposed",
+            "falseStart",
+            "init",
+            "joinedLate",
+            "run",
+            "runBy",
+            "sharedClock"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "servedBlocks",
+          "line": 220,
+          "called": []
+        },
+        {
+          "kind": "def",
+          "name": "oldData",
+          "line": 224,
+          "called": [
+            "ClaimChain",
+            "Transaction",
+            "exitOpens",
+            "join",
+            "periodCloses",
+            "real",
+            "standBlocks",
+            "start"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "joinedUnserved",
+          "line": 236,
+          "called": [
+            "Run",
+            "join",
+            "servedBlocks",
+            "standBlocks"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "data_has_age_limit",
+          "line": 243,
+          "called": [
+            "countingRefuter",
+            "exposed",
+            "falseStart",
+            "init",
+            "joinedUnserved",
+            "oldData",
+            "run",
+            "runBy",
+            "servedBlocks"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "pausedNow",
+          "line": 255,
+          "called": [
+            "ClaimChain",
+            "Transaction",
+            "pauseBlocks",
+            "periodOpens",
+            "real",
+            "record"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "stuck",
+          "line": 262,
+          "called": [
+            "ClaimChain",
+            "countingRefuter",
+            "init",
+            "record",
+            "run"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "pause_judged_at_opening",
+          "line": 267,
+          "called": [
+            "pausedNow",
+            "real",
+            "record",
+            "stuck",
+            "turnCloses",
+            "turnOpens"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "tests",
+          "line": 277,
+          "called": [
+            "ClaimChain",
+            "LegalKernel.Test.FaultProof.ClaimChainControls",
+            "TestCase",
+            "assertEq",
+            "falseStart",
+            "init",
+            "joinedLate",
+            "joinedUnserved",
+            "oldData",
+            "real",
+            "runBy",
+            "sharedClock"
+          ]
+        }
+      ]
+    },
+    {
       "module": "LegalKernel.Test.FaultProof.Coherence",
       "path": "LegalKernel/Test/FaultProof/Coherence.lean",
       "declaration_count": 5,
@@ -75289,7 +75687,7 @@
         {
           "kind": "def",
           "name": "runSuites",
-          "line": 230,
+          "line": 231,
           "called": [
             "failed",
             "runAll"
@@ -75298,7 +75696,7 @@
         {
           "kind": "def",
           "name": "main",
-          "line": 524,
+          "line": 527,
           "called": [
             "corpus",
             "runSuites",

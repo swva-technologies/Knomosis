@@ -73,6 +73,22 @@ bonds during long disputes; correlated-censorship of the L1 itself
 (out of scope — inherited from L1); the 5 % treasury skim must not make
 honest challenging −EV at small `R` (re-check IC-1 *after* the skim).
 
+### 2.1 Claims and one-transaction refutations
+
+Workstreams RF and DG replace the game: anybody claims roots under one
+bond, and one transaction that shows a false root burns it
+(`docs/planning/refutation_protocol_design.md` §6).
+
+- **(IC-7) A false bond costs its owner at least ten times what its
+  refutation costs a watcher, and the refutations fit the time there is.**
+  The refund is the gas used at the block's base fee and a fixed tip, so a
+  watcher loses only the tip above that.  A bond of 17 ETH pays for the
+  dearest transaction L1 allows at up to 1,013 gwei.  To outrun one
+  refutation in each block an attacker needs 43,200 bonds, 734,400 ETH.
+- IC-3 stays: somebody honest has to watch within seven days.  Nobody is
+  paid for finding a false claim, because the cheat could collect that
+  itself; watchers are paid from fees (plan unit DG.8).
+
 ## 3. (Retired)
 
 The adjudicated L2 dispute pipeline and its filing stake are deleted;
@@ -183,11 +199,11 @@ value.
 ## 7. Quantitative companion
 
 `scripts/economic_simulation.py` is the numeric counterpart to this
-document.  It models the two mechanisms above, sweeps the
+document.  It models the mechanisms above, sweeps the
 deployment-immutable parameters, and prints markdown tables (min
 incentive-compatible bond per trace-depth × gas-price; the v1-honour-system vs v2-receipt-verified pool
 over-payment).  Run with no arguments to also `--assert` that IC-1 /
-IC-2 / IC-6 hold across the swept grid (non-zero exit on any
+IC-2 / IC-6 / IC-7 hold across the swept grid (non-zero exit on any
 violation).  A representative result: at 50 gwei and a depth-2²⁰ trace,
 the min incentive-compatible challenge bond is ≈ 0.115 ETH; the v2 gate
 removes up to ~90 % of the v1 worst-case pool over-payment when the

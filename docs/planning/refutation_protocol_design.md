@@ -284,8 +284,21 @@ after a few blocks (DG.4b).
 
 **What an attacker can buy.**  With N bonds it forces N refutations, in N
 transactions that nobody has to answer in order.  Its loss is N bonds;
-the watchers' is the tips above the fixed one.  RF.4 works out how many
-blocks N refutations need against T.
+the watchers' is the tips above the fixed one.
+`scripts/economic_simulation.py` (condition IC-7) works it out for
+refutations as dear as L1 allows, one in each block, and 60M gas in a
+block:
+
+| Attack | Takes |
+|---|---|
+| Leave one false claim unrefuted for its seven days, with a day to notice | 43,200 bonds, 734,400 ETH |
+| Delay a true claim by rivals shown just before the cut-off | 7,200 bonds for nothing, then 17 ETH a block |
+| Hold a period up until the chain closes | 172,800 bonds, 2.9M ETH |
+| Keep refutations out by filling blocks | All the ETH there is within about half an hour, since full blocks raise the base fee by an eighth each |
+
+**Parameters for DG.6.**  A bond of 17 ETH; a fixed tip of 2 gwei; T,
+cut-off and release as in section 1.  The refund is whole up to 1,013
+gwei, tip included.
 
 ## 7. Fitting L1
 
@@ -406,6 +419,25 @@ sections above exact:
 
 All three hold for every sequence of transactions by any number of
 parties (`FaultProof/ClaimChainProofs.lean`).
+
+**Why the rules are as they are.**
+`LegalKernel/Test/FaultProof/ClaimChainControls.lean` takes one thing away
+at a time and shows a run that goes wrong.
+
+| Without | What happens |
+|---|---|
+| A watcher | A false root settles, and an honest claimant then loses its bond |
+| A refuter that decides | A false root settles while everybody watches |
+| Rivals judged by their roots, and not by their blobs | Two true claims block each other, and nobody can delete either |
+| One refutation removing every claim of the bond | A false claim is left whose refutation no bond pays for |
+| A clock of its own for each joined claim | A false root settles in the block its claim is made in |
+| The age limit for data | A false claim is made when nobody can read its blobs any more, and settles |
+| The pause judged at the turn's opening | A sequencer whose turn opened for data is refused when it posts |
+
+The attacks on the clock and on the age limit use a claim with a false
+start root that is right from there on.  Nothing refutes it, and its start
+can be judged only when the marker comes; somebody else then joins it with
+the true start.
 
 **Runs for the contract.**  `Tests claim-runs SEED COUNT PATH` writes
 random runs: each transaction with its block, whether the machine takes
