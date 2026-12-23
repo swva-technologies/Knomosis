@@ -9,7 +9,7 @@
 
 /-
 LegalKernel.FaultProof.VerifierAdmission — admission, decided from the
-cells a bundle opens (Genesis Plan §15B; remediation plan AD.2a).
+cells a bundle opens (Genesis Plan §15B; remediation plan AD.2a, AD.2b).
 
 The terminal step computes what an admitted action does.  Whether the
 action was admissible is a question about the pre-state too, and a
@@ -21,6 +21,9 @@ There is one admission rule.  The verifier does not restate it: it
 writes the opened cells into an empty state and asks the runtime's own
 predicate about the result.  `admission_congr` is why that is sound:
 the rule looks at the cells `admissionCells` names and at nothing else.
+`verifierAdmissible_iff` states the result for a bundle: one that opens
+the step's cells against the pre-root, whoever built it, gets the
+runtime's own verdict.
 
 The two bulk actions are outside: their preconditions read every balance
 of a resource, and `FaultProofAdjudicable` excludes them.
@@ -28,9 +31,7 @@ of a resource, and `FaultProofAdjudicable` excludes them.
 This module is **not** part of the trusted computing base.
 -/
 
-import LegalKernel.FaultProof.CellWrites
-import LegalKernel.FaultProof.ProductionApply
-import LegalKernel.FaultProof.VerifierWrites
+import LegalKernel.FaultProof.Terminate
 import LegalKernel.Authority.PolicyTable
 import LegalKernel.Runtime.Decide
 
@@ -39,6 +40,7 @@ namespace FaultProof
 
 open LegalKernel.Authority
 open LegalKernel.Bridge
+open LegalKernel.Encoding (Action.fieldsBounded)
 
 /-! ## The cells admission reads -/
 
@@ -211,7 +213,7 @@ private theorem cellDatum_applyCellWrites (es : ExtendedState)
 
 /-- **On cells read from a state, the verifier's check is the runtime's
     admission** at that state. -/
-@[api] theorem verifierAdmissible_of_reads
+private theorem verifierAdmissible_of_reads
     (verify : PublicKey → ByteArray → Signature → Bool) (T : PolicyTable) (d : ByteArray)
     (es : ExtendedState) (st : SignedAction) (read : CellValueReader)
     (h_adj : FaultProofAdjudicable st.action = true) (h_bounds : ExtendedState.CanonicalBounds es)
@@ -238,6 +240,46 @@ private theorem cellDatum_applyCellWrites (es : ExtendedState)
   rw [h_ws _ h_read]
   simp only [Option.map_some, h_adj, Bool.true_and, h_gate, decide_eq_decide.mpr h_adm]
   simp [Bool.decide_and]
+
+/-- An action the width gate refuses is admitted on neither side. -/
+private theorem budgetGateAdmits_of_unbounded {st : SignedAction} (es : ExtendedState)
+    (h : ¬ Action.fieldsBounded st.action) : budgetGateAdmits es st = false := by
+  simp [budgetGateAdmits, widthGate, widthGateAt, h]
+
+/-- **The verifier admits exactly what the runtime admits.**  Whatever
+    bundle a responder submits, if it opens the step's cells against the
+    true pre-root, the check on its values and the policy table is the
+    runtime's admission at that state.
+
+    `verifierPreimages` names the responder's own strings, so getting a
+    different verdict exhibits a collision inside that finite set. -/
+@[headline "AD" "The verifier admits what the runtime admits"]
+theorem verifierAdmissible_iff {H : ByteArray → ByteArray} (hH : Hash32 H)
+    (verify : PublicKey → ByteArray → Signature → Bool) (T : PolicyTable) (d : ByteArray)
+    (es : ExtendedState) (st : SignedAction) (b : MultiBundle)
+    (h_wf : StateCellsWellFormed es) (h_bounds : ExtendedState.CanonicalBounds es)
+    (h_cf : CollisionFreeOn (verifierPreimages H es st b) (cutHash H))
+    (h_adj : FaultProofAdjudicable st.action = true)
+    (h_ok : bundleShapeOk H (commitExtendedStateWith H es) st.action st.signer b = true) :
+    verifierAdmissible verify T d (bundleValueAt b) st = true ↔
+      BridgeAdmissibleWith verify T.toPolicy d es st ∧ budgetGateAdmits es st = true := by
+  by_cases h_action : Action.fieldsBounded st.action
+  case neg =>
+    unfold verifierAdmissible
+    cases openedState (bundleValueAt b) (admissionCells st.action st.signer) <;>
+      simp [budgetGateAdmits_of_unbounded _ h_action]
+  obtain ⟨h_src, h_read⟩ := bundleReads_of_shapeOk hH es st b h_wf h_bounds h_action h_cf h_ok
+  have h_inj := (stepCells_keyInjective es st _ h_wf h_action (bundleNextWdId_lt b)
+    (collisionFreeOn_stepCells h_cf)).mono fun _ => List.mem_append_left _
+  rw [h_src] at h_inj
+  rw [verifierAdmissible_of_reads verify T d es st _ h_adj h_bounds fun t ht =>
+    h_read t (mem_frontierOf_of_mem _ h_inj t ?_), decide_eq_true_iff]
+  simp only [admissionCells, verifierCells, verifierWriteCells, List.cons_append,
+    List.mem_cons, List.mem_append] at ht ⊢
+  rcases ht with h | h | h
+  · exact .inl h
+  · exact .inr (.inl (.inl h))
+  · exact .inr (.inr h)
 
 end FaultProof
 end LegalKernel

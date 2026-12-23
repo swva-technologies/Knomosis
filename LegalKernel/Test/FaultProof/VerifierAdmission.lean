@@ -10,7 +10,7 @@
 /-
 LegalKernel.Test.FaultProof.VerifierAdmission — the verifier's admission
 check against the runtime's verdict on generated steps (Genesis Plan
-§15B; remediation plan AD.2a).
+§15B; remediation plan AD.2a, AD.2b).
 -/
 
 import LegalKernel.FaultProof.VerifierAdmission
@@ -61,16 +61,18 @@ def tests : List TestCase :=
         for c in (genCases 11 600).filter (!FaultProofAdjudicable ·.st.action) do
           assert (!check c fun t => some (getCellValue c.es t)) s!"kind {c.st.action.tag}"
     }
-  , { name := "API stability: verifierAdmissible_of_reads"
+  , { name := "API stability: verifierAdmissible_iff"
     , body := do
-        let _ : ∀ (verify : PublicKey → ByteArray → Signature → Bool) (T : PolicyTable)
-            (d : ByteArray) (es : ExtendedState) (st : SignedAction) (read : CellValueReader),
-            FaultProofAdjudicable st.action = true → ExtendedState.CanonicalBounds es →
-            (∀ t ∈ admissionCells st.action st.signer, read t = some (getCellValue es t)) →
-            verifierAdmissible verify T d read st
-              = decide (BridgeAdmissibleWith verify T.toPolicy d es st ∧
-                  budgetGateAdmits es st = true) :=
-          verifierAdmissible_of_reads
+        let _ : ∀ {H : ByteArray → ByteArray}, Hash32 H →
+            ∀ (verify : PublicKey → ByteArray → Signature → Bool) (T : PolicyTable)
+            (d : ByteArray) (es : ExtendedState) (st : SignedAction) (b : MultiBundle),
+            StateCellsWellFormed es → ExtendedState.CanonicalBounds es →
+            CollisionFreeOn (verifierPreimages H es st b) (cutHash H) →
+            FaultProofAdjudicable st.action = true →
+            bundleShapeOk H (commitExtendedStateWith H es) st.action st.signer b = true →
+            (verifierAdmissible verify T d (bundleValueAt b) st = true ↔
+              BridgeAdmissibleWith verify T.toPolicy d es st ∧ budgetGateAdmits es st = true) :=
+          verifierAdmissible_iff
         pure ()
     }
   ]

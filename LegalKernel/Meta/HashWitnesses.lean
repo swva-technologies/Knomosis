@@ -9,10 +9,12 @@
 
 import LegalKernel.Meta.Vacuity
 import LegalKernel.Meta.WitnessHash
+import LegalKernel.Bridge.PolicyTables
 import LegalKernel.Bridge.WithdrawalRoot
 import LegalKernel.FaultProof.HonestPreimages
 import LegalKernel.FaultProof.Settlement
 import LegalKernel.FaultProof.StateTree
+import LegalKernel.FaultProof.VerifierAdmission
 
 /-!
 # Non-vacuity witnesses for the hash headlines
@@ -397,6 +399,36 @@ theorem verifierPostRootMulti_eq_none_iff_witness :
     witness_type% verifierPostRootMulti_eq_none_iff :=
   ⟨checksumHash, checksumHash_size, oneHolder, oneTransfer, 0, oneTransferBundle,
    oneHolder_wellFormed.1, oneHolder_canonical, by decide, oneTransfer_collisionFree, trivial⟩
+
+/-- The transfer is admissible where every signature verifies and the
+    table restricts nobody. -/
+theorem oneTransfer_admissible :
+    Bridge.BridgeAdmissibleWith (fun _ _ _ => true) unrestrictedTable.toPolicy ByteArray.empty
+      oneHolder oneTransfer := by
+  decide +kernel
+
+/-- The honest bundle, on a step both sides admit. -/
+@[witness_for verifierAdmissible_iff]
+theorem verifierAdmissible_iff_witness : witness_type% verifierAdmissible_iff :=
+  have h_ok : bundleShapeOk checksumHash (commitExtendedStateWith checksumHash oneHolder)
+      oneTransfer.action oneTransfer.signer oneTransferBundle = true := by
+    refine (Bool.eq_false_or_eq_true _).resolve_right fun h => ?_
+    have := (verifierPostRootMulti_eq_none_iff checksumHash_size oneHolder oneTransfer 0
+      oneTransferBundle oneHolder_wellFormed.1 oneHolder_canonical (by decide)
+      oneTransfer_collisionFree).mpr (.inr h)
+    rw [verifierPostRootMulti_complete checksumHash_size oneHolder oneTransfer 0 rfl
+      oneHolder_wellFormed.1 oneHolder_canonical (by decide) oneTransfer_keys] at this
+    cases this
+  ⟨checksumHash, checksumHash_size, (fun _ _ _ => true), unrestrictedTable, ByteArray.empty, oneHolder,
+   oneTransfer, oneTransferBundle, oneHolder_wellFormed.1, oneHolder_canonical,
+   oneTransfer_collisionFree, rfl, h_ok, trivial⟩
+
+/-- The same transfer, which the guarded entry point admits. -/
+@[witness_for apply_bridge_admissible_with_budget_eq]
+theorem apply_bridge_admissible_with_budget_eq_witness :
+    witness_type% apply_bridge_admissible_with_budget_eq :=
+  ⟨(fun _ _ _ => true), unrestrictedTable.toPolicy, ByteArray.empty, oneHolder, oneTransfer, 0,
+   oneTransfer_admissible, trivial⟩
 
 /-! ## A dispute
 
