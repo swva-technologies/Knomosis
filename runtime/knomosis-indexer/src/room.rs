@@ -30,6 +30,8 @@ pub struct VoteRule {
     pub quorum_bps: u64,
     /// The share of approvals to exceed, in basis points.
     pub threshold_bps: u64,
+    /// The least number of approvals.
+    pub min_approvals: u64,
     /// Turns the vote stays open.
     pub window: u64,
     /// Turns between the end of the vote and the first enactment.

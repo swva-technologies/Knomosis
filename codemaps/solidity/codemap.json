@@ -15,7 +15,7 @@
       "**/*.sol"
     ],
     "digest_algorithm": "sha256",
-    "source_digest": "2a6436916093fb314a4cd089fe28fe1789efd28f337e219f4f3c02988c000b07"
+    "source_digest": "a9b0fab9b4a821c980f22b818081d8b8a124e62cc58512306ff89c2bc09db90a"
   },
   "summary": {
     "module_count": 127,
@@ -6084,7 +6084,7 @@
         {
           "kind": "function",
           "name": "run",
-          "line": 71,
+          "line": 72,
           "called": [
             "_cancel",
             "_castVote",
@@ -6097,7 +6097,7 @@
         {
           "kind": "function",
           "name": "_open",
-          "line": 95,
+          "line": 96,
           "called": [
             "_field",
             "_rulesValid"
@@ -6106,7 +6106,7 @@
         {
           "kind": "function",
           "name": "_setRole",
-          "line": 103,
+          "line": 104,
           "called": [
             "_field",
             "_num",
@@ -6116,7 +6116,7 @@
         {
           "kind": "function",
           "name": "_propose",
-          "line": 125,
+          "line": 126,
           "called": [
             "_field",
             "_num",
@@ -6127,7 +6127,7 @@
         {
           "kind": "function",
           "name": "_castVote",
-          "line": 152,
+          "line": 153,
           "called": [
             "_field",
             "_num",
@@ -6137,7 +6137,7 @@
         {
           "kind": "function",
           "name": "_cancel",
-          "line": 173,
+          "line": 174,
           "called": [
             "_num",
             "_put"
@@ -6146,7 +6146,7 @@
         {
           "kind": "function",
           "name": "_enact",
-          "line": 186,
+          "line": 187,
           "called": [
             "_copy",
             "_enactable",
@@ -6160,7 +6160,7 @@
         {
           "kind": "function",
           "name": "_rulesValid",
-          "line": 221,
+          "line": 222,
           "called": [
             "_ruleValid"
           ]
@@ -6168,7 +6168,7 @@
         {
           "kind": "function",
           "name": "_ruleValid",
-          "line": 225,
+          "line": 226,
           "called": [
             "_field"
           ]
@@ -6176,7 +6176,7 @@
         {
           "kind": "function",
           "name": "_passes",
-          "line": 232,
+          "line": 233,
           "called": [
             "_num",
             "approve"
@@ -6185,7 +6185,7 @@
         {
           "kind": "function",
           "name": "_enactable",
-          "line": 241,
+          "line": 243,
           "called": [
             "_num"
           ]
@@ -6193,13 +6193,13 @@
         {
           "kind": "function",
           "name": "_field",
-          "line": 256,
+          "line": 258,
           "called": []
         },
         {
           "kind": "function",
           "name": "_num",
-          "line": 261,
+          "line": 263,
           "called": [
             "record"
           ]
@@ -6207,7 +6207,7 @@
         {
           "kind": "function",
           "name": "_put",
-          "line": 270,
+          "line": 272,
           "called": [
             "record"
           ]
@@ -6215,7 +6215,7 @@
         {
           "kind": "function",
           "name": "_copy",
-          "line": 279,
+          "line": 281,
           "called": [
             "record"
           ]
@@ -6223,7 +6223,7 @@
         {
           "kind": "function",
           "name": "_startsWith",
-          "line": 286,
+          "line": 288,
           "called": [
             "record"
           ]

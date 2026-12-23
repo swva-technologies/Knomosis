@@ -319,6 +319,7 @@ impl<'a> Cursor<'a> {
         Ok(VoteRule {
             quorum_bps: self.read_uint()?,
             threshold_bps: self.read_uint()?,
+            min_approvals: self.read_uint()?,
             window: self.read_uint()?,
             delay: self.read_uint()?,
             grace: self.read_uint()?,
@@ -607,6 +608,7 @@ fn write_vote_rule(out: &mut Vec<u8>, rule: &VoteRule) {
     for n in [
         rule.quorum_bps,
         rule.threshold_bps,
+        rule.min_approvals,
         rule.window,
         rule.delay,
         rule.grace,

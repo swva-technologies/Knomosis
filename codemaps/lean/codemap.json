@@ -15,7 +15,7 @@
       "**/*.lean"
     ],
     "digest_algorithm": "sha256",
-    "source_digest": "de708d670e0a1ea1113d9aead5c48e37138cd79a47c61c714aef5a83470c4c66"
+    "source_digest": "a4ec1ff7f81c16dd7b7f11a37820ea43cfc630ecb99b9d074e92e7b8c49f9ea1"
   },
   "summary": {
     "module_count": 385,
@@ -14150,7 +14150,7 @@
         {
           "kind": "instance",
           "name": "instEncodableRoom",
-          "line": 78,
+          "line": 80,
           "called": [
             "Encodable",
             "Room",
@@ -14166,7 +14166,7 @@
         {
           "kind": "instance",
           "name": "instEncodableEffect",
-          "line": 93,
+          "line": 95,
           "called": [
             "Effect",
             "Encodable",
@@ -14185,7 +14185,7 @@
         {
           "kind": "instance",
           "name": "instEncodableOutcome",
-          "line": 124,
+          "line": 126,
           "called": [
             "Encodable",
             "Outcome",
@@ -14197,7 +14197,7 @@
         {
           "kind": "instance",
           "name": "instEncodableChoice",
-          "line": 134,
+          "line": 136,
           "called": [
             "Choice",
             "Encodable",
@@ -14208,7 +14208,7 @@
         {
           "kind": "instance",
           "name": "instEncodableProposal",
-          "line": 144,
+          "line": 146,
           "called": [
             "Encodable",
             "Proposal",
@@ -14222,7 +14222,7 @@
         {
           "kind": "instance",
           "name": "instEncodableProd",
-          "line": 161,
+          "line": 163,
           "called": [
             "Encodable",
             "decode",
@@ -14232,7 +14232,7 @@
         {
           "kind": "instance",
           "name": "instEncodableGovernanceState",
-          "line": 169,
+          "line": 171,
           "called": [
             "Encodable",
             "GovernanceState",
@@ -14248,7 +14248,7 @@
         {
           "kind": "theorem",
           "name": "ethAddress_roundtrip",
-          "line": 186,
+          "line": 188,
           "called": [
             "EthAddress",
             "EthAddress.ofBytes_toBytes",
@@ -14261,7 +14261,7 @@
         {
           "kind": "theorem",
           "name": "hash_roundtrip",
-          "line": 192,
+          "line": 194,
           "called": [
             "Stream",
             "byteArray_roundtrip",
@@ -14271,7 +14271,7 @@
         {
           "kind": "theorem",
           "name": "voteRule_roundtrip",
-          "line": 199,
+          "line": 201,
           "called": [
             "Stream",
             "VoteRule",
@@ -14282,7 +14282,7 @@
         {
           "kind": "theorem",
           "name": "room_roundtrip",
-          "line": 205,
+          "line": 207,
           "called": [
             "Room",
             "Room.fieldsBounded",
@@ -14297,7 +14297,7 @@
         {
           "kind": "theorem",
           "name": "effect_roundtrip",
-          "line": 212,
+          "line": 214,
           "called": [
             "Effect",
             "Effect.fieldsBounded",
@@ -14315,7 +14315,7 @@
         {
           "kind": "theorem",
           "name": "outcome_roundtrip",
-          "line": 226,
+          "line": 228,
           "called": [
             "Outcome",
             "Stream",
@@ -14326,7 +14326,7 @@
         {
           "kind": "theorem",
           "name": "choice_roundtrip",
-          "line": 232,
+          "line": 234,
           "called": [
             "Choice",
             "Stream",
@@ -14337,7 +14337,7 @@
         {
           "kind": "theorem",
           "name": "proposal_roundtrip",
-          "line": 238,
+          "line": 240,
           "called": [
             "Effect.fieldsBounded",
             "Proposal",
@@ -14352,7 +14352,7 @@
         {
           "kind": "def",
           "name": "RoomAction.fieldsBounded",
-          "line": 251,
+          "line": 253,
           "called": [
             "Effect.fieldsBounded",
             "RoomAction",
@@ -14362,7 +14362,7 @@
         {
           "kind": "def",
           "name": "RoomAction.encodeFields",
-          "line": 260,
+          "line": 262,
           "called": [
             "RoomAction",
             "Stream",
@@ -14376,7 +14376,7 @@
         {
           "kind": "def",
           "name": "RoomAction.decodeFields",
-          "line": 275,
+          "line": 277,
           "called": [
             "DecodeError",
             "RoomAction",
@@ -14392,7 +14392,7 @@
         {
           "kind": "theorem",
           "name": "roomAction_roundtrip",
-          "line": 309,
+          "line": 311,
           "called": [
             "RoomAction",
             "RoomAction.decodeFields",
@@ -14412,7 +14412,7 @@
         {
           "kind": "theorem",
           "name": "roomAction_length_le",
-          "line": 317,
+          "line": 319,
           "called": [
             "Effect",
             "Effect.fieldsBounded",
@@ -14436,7 +14436,7 @@
         {
           "kind": "theorem",
           "name": "eq_of_decode",
-          "line": 347,
+          "line": 349,
           "called": [
             "Encodable"
           ]
@@ -14444,7 +14444,7 @@
         {
           "kind": "theorem",
           "name": "room_encode_injective",
-          "line": 355,
+          "line": 357,
           "called": [
             "Room",
             "Room.fieldsBounded",
@@ -14455,7 +14455,7 @@
         {
           "kind": "theorem",
           "name": "proposal_encode_injective",
-          "line": 360,
+          "line": 362,
           "called": [
             "Effect.fieldsBounded",
             "Proposal",
@@ -14466,7 +14466,7 @@
         {
           "kind": "theorem",
           "name": "choice_encode_injective",
-          "line": 365,
+          "line": 367,
           "called": [
             "Choice",
             "Encoding",
@@ -31957,7 +31957,7 @@
         {
           "kind": "def",
           "name": "Proposal.closes",
-          "line": 134,
+          "line": 135,
           "called": [
             "Proposal"
           ]
@@ -31965,7 +31965,7 @@
         {
           "kind": "def",
           "name": "Proposal.enactable",
-          "line": 137,
+          "line": 138,
           "called": [
             "Proposal",
             "Turn"
@@ -31974,7 +31974,7 @@
         {
           "kind": "def",
           "name": "Proposal.addVote",
-          "line": 142,
+          "line": 143,
           "called": [
             "Choice",
             "Proposal"
@@ -31983,7 +31983,7 @@
         {
           "kind": "def",
           "name": "RoomAction.apply",
-          "line": 152,
+          "line": 153,
           "called": [
             "ActorId",
             "Governance",
@@ -32054,7 +32054,7 @@
         {
           "kind": "structure",
           "name": "Room",
-          "line": 63,
+          "line": 66,
           "called": [
             "ActorId",
             "EthAddress",
@@ -32068,7 +32068,7 @@
         {
           "kind": "inductive",
           "name": "Effect",
-          "line": 81,
+          "line": 84,
           "called": [
             "ActorId",
             "Amount",
@@ -32085,7 +32085,7 @@
         {
           "kind": "inductive",
           "name": "Outcome",
-          "line": 92,
+          "line": 95,
           "called": [
             "enacted"
           ]
@@ -32093,13 +32093,13 @@
         {
           "kind": "inductive",
           "name": "Choice",
-          "line": 102,
+          "line": 105,
           "called": []
         },
         {
           "kind": "structure",
           "name": "Proposal",
-          "line": 112,
+          "line": 115,
           "called": [
             "Effect",
             "Outcome",
@@ -32113,7 +32113,7 @@
         {
           "kind": "def",
           "name": "Proposal.count",
-          "line": 132,
+          "line": 135,
           "called": [
             "Choice",
             "Proposal"
@@ -32122,13 +32122,13 @@
         {
           "kind": "def",
           "name": "pairCmp",
-          "line": 140,
+          "line": 143,
           "called": []
         },
         {
           "kind": "structure",
           "name": "GovernanceState",
-          "line": 160,
+          "line": 163,
           "called": [
             "ActorId",
             "Choice",
@@ -32145,7 +32145,7 @@
         {
           "kind": "def",
           "name": "GovernanceState.empty",
-          "line": 173,
+          "line": 176,
           "called": [
             "GovernanceState"
           ]
@@ -32153,7 +32153,7 @@
         {
           "kind": "def",
           "name": "GovernanceState.room?",
-          "line": 176,
+          "line": 179,
           "called": [
             "GovernanceState",
             "Room",
@@ -32164,7 +32164,7 @@
         {
           "kind": "def",
           "name": "GovernanceState.role?",
-          "line": 180,
+          "line": 183,
           "called": [
             "ActorId",
             "GovernanceState",
@@ -32176,7 +32176,7 @@
         {
           "kind": "def",
           "name": "GovernanceState.proposal?",
-          "line": 184,
+          "line": 187,
           "called": [
             "GovernanceState",
             "Proposal",
@@ -32188,7 +32188,7 @@
         {
           "kind": "def",
           "name": "GovernanceState.vote?",
-          "line": 189,
+          "line": 192,
           "called": [
             "ActorId",
             "Choice",
@@ -40408,7 +40408,7 @@
         {
           "kind": "theorem",
           "name": "enacted_requires_quorum",
-          "line": 296,
+          "line": 297,
           "called": [
             "GovernanceState.empty",
             "GovernanceState.proposal?",
@@ -40430,7 +40430,7 @@
         {
           "kind": "structure",
           "name": "RoomsNumbered",
-          "line": 311,
+          "line": 313,
           "called": [
             "GovernanceState",
             "Proposal",
@@ -40444,7 +40444,7 @@
         {
           "kind": "theorem",
           "name": "runtimeStep_numbered",
-          "line": 319,
+          "line": 321,
           "called": [
             "ExtendedState",
             "LedgerAction",
@@ -40469,7 +40469,7 @@
         {
           "kind": "theorem",
           "name": "runtimeStep_payout",
-          "line": 359,
+          "line": 361,
           "called": [
             "ActorId",
             "Effect",
@@ -40493,7 +40493,7 @@
         {
           "kind": "theorem",
           "name": "transfer_source_le",
-          "line": 379,
+          "line": 381,
           "called": [
             "ActorId",
             "Amount",
@@ -40509,7 +40509,7 @@
         {
           "kind": "theorem",
           "name": "treasuryOf_injective",
-          "line": 392,
+          "line": 394,
           "called": [
             "RoomId",
             "firstTreasury",
@@ -40519,7 +40519,7 @@
         {
           "kind": "theorem",
           "name": "runtimeStep_treasury",
-          "line": 405,
+          "line": 407,
           "called": [
             "ExtendedState",
             "LedgerAction",
@@ -40548,7 +40548,7 @@
         {
           "kind": "theorem",
           "name": "treasury_fold",
-          "line": 438,
+          "line": 440,
           "called": [
             "LedgerAction",
             "ReplayPoint",
@@ -40572,7 +40572,7 @@
         {
           "kind": "theorem",
           "name": "treasury_outflow_requires_enactment",
-          "line": 468,
+          "line": 470,
           "called": [
             "GovernanceState.empty",
             "LedgerAction",
@@ -40602,7 +40602,7 @@
         {
           "kind": "theorem",
           "name": "treasury_keyless",
-          "line": 509,
+          "line": 511,
           "called": [
             "LedgerAction",
             "LegalKernel",
@@ -60343,7 +60343,7 @@
         {
           "kind": "def",
           "name": "genHash",
-          "line": 171,
+          "line": 172,
           "called": [
             "Gen",
             "below"
@@ -60352,7 +60352,7 @@
         {
           "kind": "def",
           "name": "genEffect",
-          "line": 174,
+          "line": 175,
           "called": [
             "Gen",
             "below",
@@ -60369,7 +60369,7 @@
         {
           "kind": "def",
           "name": "genGovernance",
-          "line": 184,
+          "line": 185,
           "called": [
             "Gen",
             "chance",
@@ -60395,7 +60395,7 @@
         {
           "kind": "def",
           "name": "genState",
-          "line": 219,
+          "line": 220,
           "called": [
             "BridgeState",
             "BudgetState",
@@ -60437,7 +60437,7 @@
         {
           "kind": "def",
           "name": "wellFormed",
-          "line": 271,
+          "line": 272,
           "called": [
             "ExtendedState"
           ]
@@ -60445,7 +60445,7 @@
         {
           "kind": "def",
           "name": "genActionOfKind",
-          "line": 284,
+          "line": 285,
           "called": [
             "Action",
             "ActorId",
@@ -60490,7 +60490,7 @@
         {
           "kind": "def",
           "name": "genRoomStep",
-          "line": 353,
+          "line": 354,
           "called": [
             "Action",
             "ActorId",
@@ -60513,7 +60513,7 @@
         {
           "kind": "def",
           "name": "genGrant",
-          "line": 390,
+          "line": 391,
           "called": [
             "Action",
             "Gen",
@@ -60528,7 +60528,7 @@
         {
           "kind": "def",
           "name": "genCaseTable",
-          "line": 403,
+          "line": 404,
           "called": [
             "Action",
             "ActorId",
@@ -60550,7 +60550,7 @@
         {
           "kind": "structure",
           "name": "GenCase",
-          "line": 425,
+          "line": 426,
           "called": [
             "ExtendedState",
             "PolicyTable",
@@ -60561,7 +60561,7 @@
         {
           "kind": "def",
           "name": "GenCase.config",
-          "line": 436,
+          "line": 437,
           "called": [
             "GenCase",
             "RuntimeConfig",
@@ -60575,7 +60575,7 @@
         {
           "kind": "def",
           "name": "preferredSigner",
-          "line": 442,
+          "line": 443,
           "called": [
             "ActorId",
             "Gen",
@@ -60589,7 +60589,7 @@
         {
           "kind": "def",
           "name": "genCase",
-          "line": 450,
+          "line": 451,
           "called": [
             "Gen",
             "GenCase",
@@ -60623,7 +60623,7 @@
         {
           "kind": "def",
           "name": "genCases",
-          "line": 505,
+          "line": 506,
           "called": [
             "GenCase",
             "genCase",
@@ -60634,7 +60634,7 @@
         {
           "kind": "inductive",
           "name": "StepVerdict",
-          "line": 515,
+          "line": 516,
           "called": [
             "accepted"
           ]
@@ -60642,7 +60642,7 @@
         {
           "kind": "def",
           "name": "GenCase.verdict",
-          "line": 525,
+          "line": 526,
           "called": [
             "GenCase",
             "StepVerdict",
@@ -60653,7 +60653,7 @@
         {
           "kind": "def",
           "name": "GenCase.preHolds",
-          "line": 533,
+          "line": 534,
           "called": [
             "GenCase"
           ]
@@ -60661,7 +60661,7 @@
         {
           "kind": "def",
           "name": "GenCase.crossing",
-          "line": 538,
+          "line": 539,
           "called": [
             "GenCase",
             "widthGate"
@@ -60670,7 +60670,7 @@
         {
           "kind": "def",
           "name": "GenCase.frontier",
-          "line": 542,
+          "line": 543,
           "called": [
             "CellTag",
             "GenCase",
@@ -60681,7 +60681,7 @@
         {
           "kind": "def",
           "name": "GenCase.presentAbsent",
-          "line": 546,
+          "line": 547,
           "called": [
             "GenCase",
             "hashBytes",
@@ -60692,7 +60692,7 @@
         {
           "kind": "def",
           "name": "GenCase.duplicateCells",
-          "line": 552,
+          "line": 553,
           "called": [
             "GenCase",
             "LegalKernel.Test.Gen",
@@ -66874,7 +66874,7 @@
         {
           "kind": "def",
           "name": "tests",
-          "line": 113,
+          "line": 114,
           "called": [
             "LegalKernel.Test.Runtime.GovernanceReachable",
             "TestCase",

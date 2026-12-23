@@ -15,7 +15,7 @@
       "**/*.rs"
     ],
     "digest_algorithm": "sha256",
-    "source_digest": "443b5bfbbafdf895091e32ff9d0ad0c17f0dd3a8314cf2d42fbc8020d9278fe9"
+    "source_digest": "2110a0fb86acfd74ba4feb09ba37b256b05b79078d4f90f073afd4cf1d4bb21b"
   },
   "summary": {
     "module_count": 207,
@@ -25477,7 +25477,7 @@
         {
           "kind": "fn",
           "name": "write_seeded_log",
-          "line": 317,
+          "line": 318,
           "called": [
             "bytes",
             "encode_frame",
@@ -25487,7 +25487,7 @@
         {
           "kind": "mod",
           "name": "tests",
-          "line": 327,
+          "line": 328,
           "called": [
             "proposal_key",
             "room_key"
@@ -25496,13 +25496,13 @@
         {
           "kind": "const",
           "name": "DEMO_ADDRESS",
-          "line": 338,
+          "line": 339,
           "called": []
         },
         {
           "kind": "fn",
           "name": "start_rewrites_config_and_seeds",
-          "line": 346,
+          "line": 347,
           "called": [
             "DEMO_ADDRESS",
             "address_key",
@@ -26344,7 +26344,7 @@
         {
           "kind": "fn",
           "name": "charter",
-          "line": 364,
+          "line": 365,
           "called": [
             "Charter",
             "Value",
@@ -26356,7 +26356,7 @@
         {
           "kind": "fn",
           "name": "effect",
-          "line": 373,
+          "line": 374,
           "called": [
             "Effect",
             "Value",
@@ -26369,7 +26369,7 @@
         {
           "kind": "fn",
           "name": "room_action",
-          "line": 395,
+          "line": 396,
           "called": [
             "RoomAction",
             "Value",
@@ -26383,7 +26383,7 @@
         {
           "kind": "mod",
           "name": "tests",
-          "line": 430,
+          "line": 431,
           "called": [
             "Charter",
             "Choice",
@@ -26400,7 +26400,7 @@
         {
           "kind": "fn",
           "name": "render",
-          "line": 440,
+          "line": 441,
           "called": [
             "Event",
             "EventJson",
@@ -26413,7 +26413,7 @@
         {
           "kind": "fn",
           "name": "balance_changed_matches_the_contract_example",
-          "line": 446,
+          "line": 447,
           "called": [
             "actor",
             "event_type",
@@ -26427,7 +26427,7 @@
         {
           "kind": "fn",
           "name": "bigints_render_as_decimal_strings",
-          "line": 465,
+          "line": 466,
           "called": [
             "actor",
             "amount",
@@ -26440,7 +26440,7 @@
         {
           "kind": "fn",
           "name": "byte_fields_render_as_0x_hex",
-          "line": 489,
+          "line": 490,
           "called": [
             "actor",
             "amount",
@@ -26454,7 +26454,7 @@
         {
           "kind": "fn",
           "name": "every_known_tag_renders_with_its_registry_name",
-          "line": 511,
+          "line": 512,
           "called": [
             "ALL_EVENT_TYPES",
             "Event",
@@ -26474,7 +26474,7 @@
         {
           "kind": "fn",
           "name": "every_tag_pins_the_full_v62_envelope",
-          "line": 538,
+          "line": 539,
           "called": [
             "ALL_EVENT_TYPES",
             "actor",
@@ -26496,7 +26496,7 @@
         {
           "kind": "fn",
           "name": "expected_envelopes",
-          "line": 568,
+          "line": 569,
           "called": [
             "Value",
             "json"
@@ -26505,7 +26505,7 @@
         {
           "kind": "fn",
           "name": "unknown_tag_is_forwarded_as_base64_raw",
-          "line": 666,
+          "line": 667,
           "called": [
             "actor",
             "event_type",
@@ -26519,7 +26519,7 @@
         {
           "kind": "fn",
           "name": "corrupt_known_tag_fails_closed",
-          "line": 681,
+          "line": 682,
           "called": [
             "Err",
             "payload",
@@ -26530,7 +26530,7 @@
         {
           "kind": "fn",
           "name": "empty_payload_is_unparseable",
-          "line": 693,
+          "line": 694,
           "called": [
             "Err",
             "render_event"
@@ -26539,7 +26539,7 @@
         {
           "kind": "fn",
           "name": "sample_events",
-          "line": 704,
+          "line": 705,
           "called": [
             "Event",
             "actor",
@@ -26553,7 +26553,7 @@
         {
           "kind": "fn",
           "name": "sample_room_events",
-          "line": 795,
+          "line": 796,
           "called": [
             "Charter",
             "Event",
@@ -32338,7 +32338,7 @@
         {
           "kind": "fn",
           "name": "a_room_and_its_proposal_render_the_contract_shapes",
-          "line": 91,
+          "line": 92,
           "called": [
             "Charter",
             "Proposal",
@@ -47063,7 +47063,7 @@
         {
           "kind": "fn",
           "name": "read_hash",
-          "line": 327,
+          "line": 328,
           "called": [
             "DecodeError",
             "hash",
@@ -47073,7 +47073,7 @@
         {
           "kind": "fn",
           "name": "read_charter",
-          "line": 333,
+          "line": 334,
           "called": [
             "Charter",
             "DecodeError",
@@ -47085,7 +47085,7 @@
         {
           "kind": "fn",
           "name": "read_effect",
-          "line": 342,
+          "line": 343,
           "called": [
             "DecodeError",
             "Effect",
@@ -47101,7 +47101,7 @@
         {
           "kind": "fn",
           "name": "read_room_event",
-          "line": 358,
+          "line": 359,
           "called": [
             "DecodeError",
             "Event",
@@ -47122,7 +47122,7 @@
         {
           "kind": "fn",
           "name": "decode_all",
-          "line": 395,
+          "line": 396,
           "called": [
             "Cursor",
             "DecodeError",
@@ -47136,7 +47136,7 @@
         {
           "kind": "fn",
           "name": "decode_room",
-          "line": 412,
+          "line": 413,
           "called": [
             "Charter",
             "DecodeError",
@@ -47153,7 +47153,7 @@
         {
           "kind": "fn",
           "name": "decode_proposal",
-          "line": 438,
+          "line": 439,
           "called": [
             "DecodeError",
             "Proposal",
@@ -47171,7 +47171,7 @@
         {
           "kind": "fn",
           "name": "decode_event",
-          "line": 459,
+          "line": 460,
           "called": [
             "DecodeError",
             "Err",
@@ -47196,7 +47196,7 @@
         {
           "kind": "fn",
           "name": "write_uint",
-          "line": 566,
+          "line": 567,
           "called": [
             "CBE_TAG_UINT",
             "push",
@@ -47206,7 +47206,7 @@
         {
           "kind": "fn",
           "name": "write_amount_head",
-          "line": 578,
+          "line": 579,
           "called": [
             "Amount",
             "CBE_TAG_AMOUNT",
@@ -47217,7 +47217,7 @@
         {
           "kind": "fn",
           "name": "write_byte_string",
-          "line": 584,
+          "line": 585,
           "called": [
             "CBE_TAG_BYTES",
             "len",
@@ -47229,7 +47229,7 @@
         {
           "kind": "fn",
           "name": "write_amount",
-          "line": 596,
+          "line": 597,
           "called": [
             "Amount",
             "amount",
@@ -47239,7 +47239,7 @@
         {
           "kind": "fn",
           "name": "write_eth_address",
-          "line": 601,
+          "line": 602,
           "called": [
             "EthAddress",
             "addr",
@@ -47249,7 +47249,7 @@
         {
           "kind": "fn",
           "name": "write_vote_rule",
-          "line": 605,
+          "line": 606,
           "called": [
             "VoteRule",
             "rule",
@@ -47259,7 +47259,7 @@
         {
           "kind": "fn",
           "name": "write_charter",
-          "line": 617,
+          "line": 619,
           "called": [
             "Charter",
             "charter",
@@ -47271,7 +47271,7 @@
         {
           "kind": "fn",
           "name": "write_effect",
-          "line": 624,
+          "line": 626,
           "called": [
             "Effect",
             "amount",
@@ -47286,7 +47286,7 @@
         {
           "kind": "fn",
           "name": "write_room_action",
-          "line": 648,
+          "line": 650,
           "called": [
             "RoomAction",
             "action",
@@ -47301,7 +47301,7 @@
         {
           "kind": "fn",
           "name": "encode_room",
-          "line": 677,
+          "line": 679,
           "called": [
             "Room",
             "charter",
@@ -47315,7 +47315,7 @@
         {
           "kind": "fn",
           "name": "encode_proposal",
-          "line": 691,
+          "line": 693,
           "called": [
             "Proposal",
             "effect",
@@ -47329,7 +47329,7 @@
         {
           "kind": "fn",
           "name": "encode_event",
-          "line": 720,
+          "line": 722,
           "called": [
             "Event",
             "action",
@@ -47351,7 +47351,7 @@
         {
           "kind": "fn",
           "name": "amount_to_be_bytes",
-          "line": 884,
+          "line": 886,
           "called": [
             "AMOUNT_BYTES",
             "Amount",
@@ -47362,7 +47362,7 @@
         {
           "kind": "fn",
           "name": "amount_from_be_bytes",
-          "line": 892,
+          "line": 894,
           "called": [
             "AMOUNT_BYTES",
             "Amount",
@@ -47372,7 +47372,7 @@
         {
           "kind": "mod",
           "name": "tests",
-          "line": 897,
+          "line": 899,
           "called": [
             "CBE_TAG_AMOUNT",
             "CBE_TAG_UINT",
@@ -47387,7 +47387,7 @@
         {
           "kind": "fn",
           "name": "constants",
-          "line": 907,
+          "line": 909,
           "called": [
             "ETH_ADDRESS_BYTES",
             "HARD_MAX_BYTE_STRING_LEN",
@@ -47397,7 +47397,7 @@
         {
           "kind": "fn",
           "name": "round_trip_balance_changed",
-          "line": 915,
+          "line": 917,
           "called": [
             "actor",
             "bytes",
@@ -47409,7 +47409,7 @@
         {
           "kind": "fn",
           "name": "round_trip_nonce_advanced",
-          "line": 928,
+          "line": 930,
           "called": [
             "actor",
             "bytes",
@@ -47420,7 +47420,7 @@
         {
           "kind": "fn",
           "name": "round_trip_identity_registered",
-          "line": 939,
+          "line": 941,
           "called": [
             "actor",
             "bytes",
@@ -47432,7 +47432,7 @@
         {
           "kind": "fn",
           "name": "round_trip_identity_revoked",
-          "line": 949,
+          "line": 951,
           "called": [
             "actor",
             "bytes",
@@ -47443,7 +47443,7 @@
         {
           "kind": "fn",
           "name": "round_trip_time_recorded",
-          "line": 956,
+          "line": 958,
           "called": [
             "bytes",
             "decode_event",
@@ -47453,7 +47453,7 @@
         {
           "kind": "fn",
           "name": "round_trip_reward_issued",
-          "line": 965,
+          "line": 967,
           "called": [
             "amount",
             "bytes",
@@ -47465,7 +47465,7 @@
         {
           "kind": "fn",
           "name": "round_trip_withdrawal_requested",
-          "line": 976,
+          "line": 978,
           "called": [
             "amount",
             "bytes",
@@ -47477,7 +47477,7 @@
         {
           "kind": "fn",
           "name": "round_trip_deposit_credited",
-          "line": 989,
+          "line": 991,
           "called": [
             "amount",
             "bytes",
@@ -47489,7 +47489,7 @@
         {
           "kind": "fn",
           "name": "round_trip_local_policy_declared",
-          "line": 1001,
+          "line": 1003,
           "called": [
             "actor",
             "bytes",
@@ -47500,7 +47500,7 @@
         {
           "kind": "fn",
           "name": "round_trip_local_policy_revoked",
-          "line": 1011,
+          "line": 1013,
           "called": [
             "actor",
             "bytes",
@@ -47511,7 +47511,7 @@
         {
           "kind": "fn",
           "name": "round_trip_deposit_with_fee_credited",
-          "line": 1019,
+          "line": 1021,
           "called": [
             "decode_event",
             "encode_event"
@@ -47520,7 +47520,7 @@
         {
           "kind": "fn",
           "name": "round_trip_action_budget_top_up",
-          "line": 1032,
+          "line": 1034,
           "called": [
             "amount",
             "decode_event",
@@ -47531,7 +47531,7 @@
         {
           "kind": "fn",
           "name": "round_trip_gas_pool_claim",
-          "line": 1044,
+          "line": 1046,
           "called": [
             "amount",
             "bytes",
@@ -47543,7 +47543,7 @@
         {
           "kind": "fn",
           "name": "round_trip_budget_consumed",
-          "line": 1056,
+          "line": 1058,
           "called": [
             "actor",
             "amount",
@@ -47555,7 +47555,7 @@
         {
           "kind": "fn",
           "name": "round_trip_reserve_swap_executed",
-          "line": 1067,
+          "line": 1069,
           "called": [
             "bytes",
             "decode_event",
@@ -47565,7 +47565,7 @@
         {
           "kind": "fn",
           "name": "round_trip_reserve_seeded",
-          "line": 1082,
+          "line": 1084,
           "called": [
             "amount",
             "bytes",
@@ -47577,7 +47577,7 @@
         {
           "kind": "fn",
           "name": "reserve_swap_executed_byte_layout",
-          "line": 1098,
+          "line": 1100,
           "called": [
             "CBE_TAG_AMOUNT",
             "CBE_TAG_UINT",
@@ -47590,7 +47590,7 @@
         {
           "kind": "fn",
           "name": "budget_consumed_byte_layout",
-          "line": 1128,
+          "line": 1130,
           "called": [
             "actor",
             "amount",
@@ -47603,7 +47603,7 @@
         {
           "kind": "fn",
           "name": "deposit_with_fee_credited_byte_layout",
-          "line": 1149,
+          "line": 1151,
           "called": [
             "CBE_TAG_AMOUNT",
             "CBE_TAG_UINT",
@@ -47616,7 +47616,7 @@
         {
           "kind": "fn",
           "name": "action_budget_top_up_byte_layout",
-          "line": 1173,
+          "line": 1175,
           "called": [
             "CBE_TAG_AMOUNT",
             "amount",
@@ -47630,7 +47630,7 @@
         {
           "kind": "fn",
           "name": "retired_tags_rejected",
-          "line": 1191,
+          "line": 1193,
           "called": [
             "CBE_TAG_UINT",
             "Err",
@@ -47643,7 +47643,7 @@
         {
           "kind": "fn",
           "name": "empty_payload_truncated",
-          "line": 1204,
+          "line": 1206,
           "called": [
             "Err",
             "decode_event",
@@ -47653,7 +47653,7 @@
         {
           "kind": "fn",
           "name": "trailing_bytes_rejected",
-          "line": 1213,
+          "line": 1215,
           "called": [
             "Err",
             "actor",
@@ -47666,7 +47666,7 @@
         {
           "kind": "fn",
           "name": "unknown_tag_rejected",
-          "line": 1226,
+          "line": 1228,
           "called": [
             "Err",
             "bytes",
@@ -47679,7 +47679,7 @@
         {
           "kind": "fn",
           "name": "bad_head_tag_rejected",
-          "line": 1240,
+          "line": 1242,
           "called": [
             "Err",
             "bytes",
@@ -47692,7 +47692,7 @@
         {
           "kind": "fn",
           "name": "truncated_mid_payload",
-          "line": 1260,
+          "line": 1262,
           "called": [
             "Err",
             "actor",
@@ -47706,7 +47706,7 @@
         {
           "kind": "fn",
           "name": "byte_string_too_long_rejected",
-          "line": 1278,
+          "line": 1280,
           "called": [
             "Err",
             "HARD_MAX_BYTE_STRING_LEN",
@@ -47719,7 +47719,7 @@
         {
           "kind": "fn",
           "name": "eth_address_wrong_length_rejected",
-          "line": 1301,
+          "line": 1303,
           "called": [
             "CBE_TAG_AMOUNT",
             "CBE_TAG_UINT",
@@ -47733,7 +47733,7 @@
         {
           "kind": "fn",
           "name": "encode_event_deterministic",
-          "line": 1337,
+          "line": 1339,
           "called": [
             "amount",
             "encode_event",
@@ -47743,7 +47743,7 @@
         {
           "kind": "fn",
           "name": "balance_changed_byte_layout",
-          "line": 1352,
+          "line": 1354,
           "called": [
             "CBE_TAG_AMOUNT",
             "CBE_TAG_UINT",
@@ -47758,7 +47758,7 @@
         {
           "kind": "fn",
           "name": "balance_above_narrow_bound_round_trips",
-          "line": 1387,
+          "line": 1389,
           "called": [
             "actor",
             "bytes",
@@ -47770,7 +47770,7 @@
         {
           "kind": "fn",
           "name": "balance_on_narrow_head_is_rejected",
-          "line": 1401,
+          "line": 1403,
           "called": [
             "CBE_TAG_AMOUNT",
             "CBE_TAG_UINT",
@@ -47787,7 +47787,7 @@
         {
           "kind": "fn",
           "name": "decoder_does_not_panic_on_random_input",
-          "line": 1431,
+          "line": 1433,
           "called": [
             "_",
             "decode_event"
@@ -48603,7 +48603,7 @@
         {
           "kind": "struct",
           "name": "Charter",
-          "line": 42,
+          "line": 44,
           "called": [
             "EthAddress",
             "VoteRule"
@@ -48612,7 +48612,7 @@
         {
           "kind": "enum",
           "name": "Effect",
-          "line": 55,
+          "line": 57,
           "called": [
             "ActorId",
             "Amount",
@@ -48625,19 +48625,19 @@
         {
           "kind": "enum",
           "name": "Choice",
-          "line": 78,
+          "line": 80,
           "called": []
         },
         {
           "kind": "enum",
           "name": "Outcome",
-          "line": 89,
+          "line": 91,
           "called": []
         },
         {
           "kind": "struct",
           "name": "Room",
-          "line": 100,
+          "line": 102,
           "called": [
             "ActorId",
             "Charter",
@@ -48647,7 +48647,7 @@
         {
           "kind": "struct",
           "name": "Proposal",
-          "line": 113,
+          "line": 115,
           "called": [
             "Effect",
             "Outcome",
@@ -48660,7 +48660,7 @@
         {
           "kind": "enum",
           "name": "RoomAction",
-          "line": 134,
+          "line": 136,
           "called": [
             "ActorId",
             "Charter",
@@ -48675,13 +48675,13 @@
         {
           "kind": "impl",
           "name": "RoomAction",
-          "line": 179,
+          "line": 181,
           "called": []
         },
         {
           "kind": "fn",
           "name": "event_tag",
-          "line": 182,
+          "line": 184,
           "called": []
         }
       ]

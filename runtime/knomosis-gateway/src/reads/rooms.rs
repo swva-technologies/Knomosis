@@ -83,6 +83,7 @@ mod tests {
     const RULE: VoteRule = VoteRule {
         quorum_bps: 6000,
         threshold_bps: 5000,
+        min_approvals: 2,
         window: 3,
         delay: 2,
         grace: 1,
@@ -121,8 +122,8 @@ mod tests {
             (&room_key(2), &[1, 2, 3]),
         ]);
         let rule = |grace: &str| {
-            json!({"quorumBps": "6000", "thresholdBps": "5000", "window": "3", "delay": "2",
-                   "grace": grace})
+            json!({"quorumBps": "6000", "thresholdBps": "5000", "minApprovals": "2",
+                   "window": "3", "delay": "2", "grace": grace})
         };
         assert_eq!(
             body(&room_view(&reads, 1)),

@@ -2324,8 +2324,8 @@ authority boundary.
 votes.  Six laws (`Action` 26 to 31) act on it.  A proposal states its
 effect when it is opened, copies the number of members and the voting
 rule in force, and is enacted at most once, by anyone, after its window
-and delay have passed and its counters meet the quorum and the
-threshold.  Tallies are counters, so every law writes a number of cells
+and delay have passed and its counters meet the quorum, the threshold
+and the least number of approvals its rule names.  Tallies are counters, so every law writes a number of cells
 its action fixes and every governance step can be disputed.  A room's
 treasury is an account no key can ever be written for, and `enact` is
 the only law that debits it.  Time is the turn of the step's log
@@ -2342,8 +2342,8 @@ deployment without rooms has the root it had before.
 
 Four theorems hold along every run of the runtime
 (`LegalKernel/Runtime/GovernanceReachable.lean`): no vote is logged
-twice, a tally is the votes logged, an enacted proposal met its quorum
-and threshold, and a treasury falls only by payouts that were enacted,
+twice, a tally is the votes logged, an enacted proposal met its quorum,
+its threshold and its least number of approvals, and a treasury falls only by payouts that were enacted,
 each once.  A fifth, `treasury_keyless`, says no run writes a treasury's
 key.  Who belongs on the member list is the registrar's word
 (`docs/TRUST_MODEL.md`).  The full design is

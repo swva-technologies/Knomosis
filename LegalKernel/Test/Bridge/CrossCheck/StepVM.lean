@@ -456,7 +456,7 @@ def writeSetGoldens : List Test.Bridge.CrossCheck.Json :=
   let hx := Test.Bridge.CrossCheck.hexFromBytes
   let charterHash : ByteArray := ⟨Array.replicate 32 0xC4⟩
   let rule : Governance.VoteRule :=
-    { quorumBps := 5000, thresholdBps := 5000, window := 3, delay := 1, grace := 2 }
+    { quorumBps := 5000, thresholdBps := 5000, minApprovals := 1, window := 3, delay := 1, grace := 2 }
   let probes : List Action :=
     [ .transfer 1 signer 8 30, .mint 1 8 5, .burn 1 8 5, .freezeResource 1
     , .replaceKey 8 (ByteArray.mk #[1, 2, 3]), .reward 1 8 5

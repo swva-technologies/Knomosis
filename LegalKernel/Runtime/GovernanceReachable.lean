@@ -290,8 +290,9 @@ private theorem enacted_fold (cfg : RuntimeConfig) (p : ReplayPoint) (log : List
       · exact hpass
     · exact ih p h
 
-/-- **Nothing is enacted without its quorum and its majority.**
-    Strategy: the step that enacts a proposal checks both on the counters
+/-- **Nothing is enacted without its quorum, its majority and the least
+    number of approvals its rule names.**
+    Strategy: the step that enacts a proposal checks all three on the counters
     it has, and nothing changes an enacted proposal. -/
 @[headline "GL.2" "Enacted means quorum and threshold met"]
 theorem enacted_requires_quorum (cfg : RuntimeConfig) (p : ReplayPoint) (log : List LedgerAction)
@@ -301,10 +302,11 @@ theorem enacted_requires_quorum (cfg : RuntimeConfig) (p : ReplayPoint) (log : L
     pr.rule.quorumBps.toNat * pr.electorate.toNat
         ≤ 10000 * (pr.count .approve + pr.count .reject + pr.count .abstain) ∧
       pr.rule.thresholdBps.toNat * (pr.count .approve + pr.count .reject)
-        < 10000 * pr.count .approve := by
+        < 10000 * pr.count .approve ∧
+      pr.rule.minApprovals.toNat ≤ pr.count .approve := by
   have h := enacted_fold cfg p log room n
     (by simp [h_empty, GovernanceState.proposal?, GovernanceState.empty]) pr h_pr h_enacted
-  simpa [Proposal.passes] using h
+  simpa [Proposal.passes, and_assoc] using h
 
 /-! ## The treasuries -/
 

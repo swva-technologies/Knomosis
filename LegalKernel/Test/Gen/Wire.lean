@@ -59,7 +59,7 @@ def wireAddress : Gen EthAddress := do
 
 /-- A voting rule. -/
 def wireRule : Gen Governance.VoteRule := do
-  pure ⟨← wireId, ← wireId, ← wireId, ← wireId, ← wireId⟩
+  pure ⟨← wireId, ← wireId, ← wireId, ← wireId, ← wireId, ← wireId⟩
 
 /-- An effect of any of the three kinds. -/
 def wireEffect : Gen Governance.Effect := do

@@ -36,7 +36,7 @@ can move a room's treasury, change its charter or replace its steward.
 | Who writes roles | The room's registrar, an account named when the room opens and changed only by a vote | Licio's identity check decides who is eligible, and the ledger sees only the role.  The steward does not hold this power: one key that could both admit voters and stop votes would control the room |
 | What the steward can do | Cancel an open or passed proposal before it is enacted, except one that replaces the steward or the registrar | Licio's rule is that the steward validates and never authors.  Without the exception a steward could make the seat permanent |
 | Ratifying and executing | One law, `enact`, instead of the four in the plan (`ratify`, `updateCharter`, `rotateSteward`, `executePayout`) | The effect is fixed when the proposal opens, so a separate ratification would only store a verdict that `enact` can read from the counters.  One law means one gate, one verifier arm and one proof |
-| N-of-M approval | No law of its own.  A room whose members are the signers, with a quorum of N, is that rule | The counters already do it |
+| N-of-M approval | No law of its own.  The members are the signers and the rule's `minApprovals` is N | A quorum of N is not that rule: abstentions count toward it, so one approval and two abstentions would pay out of a 2 of 3 room (GL.8) |
 | Bounties | The room treasury holds them; which bounty a payment funds stays in Licio | An account per bounty would add a law and prove nothing new |
 | Expiry | No field here.  SQ.8a gives every signed action a last turn, and a proposal has its own closing turns | One expiry rule for all actions |
 | Exit address | A field of the room record, changed by a charter proposal | BF.8a pays a room's treasury there if the chain cannot settle (§3.1 of the plan) |
@@ -47,6 +47,7 @@ can move a room's treasury, change its charter or replace its steward.
 structure VoteRule where
   quorumBps    : UInt64  -- of the members counted at opening; at most 10,000
   thresholdBps : UInt64  -- of approve + reject; at most 10,000
+  minApprovals : UInt64  -- approvals it takes, however few the members
   window       : UInt64  -- turns the vote stays open; at least 1
   delay        : UInt64  -- turns between closing and the first enactment
   grace        : UInt64  -- turns in which it may be enacted; at least 1
@@ -127,14 +128,18 @@ its action: a payout writes two balances, a charter change writes the
 room.  The gate compares it with the stored one, so the signer chooses
 nothing.
 
-**Tally.**  It passes when both hold, in exact integers:
+**Tally.**  It passes when all three hold, in exact integers:
 
 - `10000 · (approve + reject + abstain) ≥ quorumBps · electorate`
 - `10000 · approve > thresholdBps · (approve + reject)`
+- `approve ≥ minApprovals`
 
-These are Licio's bars (`packages/governance/src/proposal-tally.ts`): the
+The first two are Licio's bars (`packages/governance/src/proposal-tally.ts`): the
 quorum counts everybody who voted, the threshold is strict and ignores
-abstentions, and nothing is decided before the deadline.  A vote nobody
+abstentions, and nothing is decided before the deadline.  The third is a
+number of people, not a share, and is not lowered when members leave: a
+room with fewer members than its rule asks for passes nothing until the
+registrar admits some.  A vote nobody
 took part in fails the second line whatever the rules say.
 
 An action that does not apply is refused by the runtime, and is a no-op
@@ -220,7 +225,7 @@ Added as §8.11 with GL.1a:
 > proposal states its effect when it is opened, copies the number of
 > members and the voting rule in force, and is enacted at most once, by
 > anyone, after its window and delay have passed and its counters meet
-> the quorum and the threshold.  Tallies are counters, so every law
+> the quorum, the threshold and the least number of approvals.  Tallies are counters, so every law
 > writes a number of cells its action fixes and every governance step can
 > be disputed.  A room's treasury is an account no key can ever be
 > written for, and `enact` is the only law that debits it.  Time is the

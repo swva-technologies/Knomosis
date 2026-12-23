@@ -93,7 +93,8 @@ def apiPins : TestCase := {
         pr.rule.quorumBps.toNat * pr.electorate.toNat
             ≤ 10000 * (pr.count .approve + pr.count .reject + pr.count .abstain) ∧
           pr.rule.thresholdBps.toNat * (pr.count .approve + pr.count .reject)
-            < 10000 * pr.count .approve := @enacted_requires_quorum
+            < 10000 * pr.count .approve ∧
+          pr.rule.minApprovals.toNat ≤ pr.count .approve := @enacted_requires_quorum
     let _ : ∀ (cfg : RuntimeConfig) (p : ReplayPoint) (log : List LedgerAction),
         p.state.governance = .empty → ∀ room : RoomId, room < firstTreasury → ∀ r : ResourceId,
         let paid := (runtimeFoldLogged cfg p log).filterMap (payoutFrom room r)

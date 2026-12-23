@@ -59,7 +59,7 @@ theorem tally_eq_votes_cast (cfg : RuntimeConfig) (p : ReplayPoint) (log : List 
 ```
 
 ### `enacted_requires_quorum`
-status: approved · unit: GL.2a · headline
+status: approved · unit: GL.2a, GL.8 · headline
 
 ```lean
 theorem enacted_requires_quorum (cfg : RuntimeConfig) (p : ReplayPoint) (log : List SignedAction)
@@ -69,8 +69,11 @@ theorem enacted_requires_quorum (cfg : RuntimeConfig) (p : ReplayPoint) (log : L
     pr.rule.quorumBps.toNat * pr.electorate.toNat
         ≤ 10000 * (pr.count .approve + pr.count .reject + pr.count .abstain) ∧
       pr.rule.thresholdBps.toNat * (pr.count .approve + pr.count .reject)
-        < 10000 * pr.count .approve
+        < 10000 * pr.count .approve ∧
+      pr.rule.minApprovals.toNat ≤ pr.count .approve
 ```
+
+GL.8 added the last clause, approved on 2026-12-23.
 
 ### `treasury_outflow_requires_enactment`
 status: approved · unit: GL.2b · headline

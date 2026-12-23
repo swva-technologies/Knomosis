@@ -184,7 +184,7 @@ library SignInput {
     function _roomTypeHash(uint8 kind, bytes calldata fields) private pure returns (bytes32) {
         if (kind == 26) {
             return keccak256(
-                "OpenRoom(uint64 room,uint64 registrar,uint64 steward,bytes charterHash,address exitAddress,uint64 charterQuorumBps,uint64 charterThresholdBps,uint64 charterWindow,uint64 charterDelay,uint64 charterGrace,uint64 payoutQuorumBps,uint64 payoutThresholdBps,uint64 payoutWindow,uint64 payoutDelay,uint64 payoutGrace,uint64 signer,uint64 nonce)"
+                "OpenRoom(uint64 room,uint64 registrar,uint64 steward,bytes charterHash,address exitAddress,uint64 charterQuorumBps,uint64 charterThresholdBps,uint64 charterMinApprovals,uint64 charterWindow,uint64 charterDelay,uint64 charterGrace,uint64 payoutQuorumBps,uint64 payoutThresholdBps,uint64 payoutMinApprovals,uint64 payoutWindow,uint64 payoutDelay,uint64 payoutGrace,uint64 signer,uint64 nonce)"
             );
         }
         if (kind == 27) {
@@ -206,7 +206,7 @@ library SignInput {
         if (kind == 28) {
             if (effect == RoomFields.CHARTER) {
                 return keccak256(
-                    "ProposeCharter(uint64 room,uint64 proposal,bytes charterHash,address exitAddress,uint64 charterQuorumBps,uint64 charterThresholdBps,uint64 charterWindow,uint64 charterDelay,uint64 charterGrace,uint64 payoutQuorumBps,uint64 payoutThresholdBps,uint64 payoutWindow,uint64 payoutDelay,uint64 payoutGrace,uint64 signer,uint64 nonce)"
+                    "ProposeCharter(uint64 room,uint64 proposal,bytes charterHash,address exitAddress,uint64 charterQuorumBps,uint64 charterThresholdBps,uint64 charterMinApprovals,uint64 charterWindow,uint64 charterDelay,uint64 charterGrace,uint64 payoutQuorumBps,uint64 payoutThresholdBps,uint64 payoutMinApprovals,uint64 payoutWindow,uint64 payoutDelay,uint64 payoutGrace,uint64 signer,uint64 nonce)"
                 );
             }
             if (effect == RoomFields.OFFICERS) {
@@ -220,7 +220,7 @@ library SignInput {
         }
         if (effect == RoomFields.CHARTER) {
             return keccak256(
-                "EnactCharter(uint64 room,uint64 proposal,bytes charterHash,address exitAddress,uint64 charterQuorumBps,uint64 charterThresholdBps,uint64 charterWindow,uint64 charterDelay,uint64 charterGrace,uint64 payoutQuorumBps,uint64 payoutThresholdBps,uint64 payoutWindow,uint64 payoutDelay,uint64 payoutGrace,uint64 signer,uint64 nonce)"
+                "EnactCharter(uint64 room,uint64 proposal,bytes charterHash,address exitAddress,uint64 charterQuorumBps,uint64 charterThresholdBps,uint64 charterMinApprovals,uint64 charterWindow,uint64 charterDelay,uint64 charterGrace,uint64 payoutQuorumBps,uint64 payoutThresholdBps,uint64 payoutMinApprovals,uint64 payoutWindow,uint64 payoutDelay,uint64 payoutGrace,uint64 signer,uint64 nonce)"
             );
         }
         if (effect == RoomFields.OFFICERS) {

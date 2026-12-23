@@ -65,8 +65,8 @@ def TypedField.encode (H : ByteArray → ByteArray) : TypedField → ByteArray
 
 /-- The members both rules of a charter take on the wallet's screen. -/
 def ruleMembers : String :=
-  "uint64 charterQuorumBps,uint64 charterThresholdBps,uint64 charterWindow,\
-    uint64 charterDelay,uint64 charterGrace,uint64 payoutQuorumBps,uint64 payoutThresholdBps,\
+  "uint64 charterQuorumBps,uint64 charterThresholdBps,uint64 charterMinApprovals,uint64 charterWindow,\
+    uint64 charterDelay,uint64 charterGrace,uint64 payoutQuorumBps,uint64 payoutThresholdBps,uint64 payoutMinApprovals,\
     uint64 payoutWindow,uint64 payoutDelay,uint64 payoutGrace"
 
 /-- The members of an effect. -/
@@ -134,7 +134,7 @@ def typeString : Action → String
 
 /-- A rule's members. -/
 def ruleFields (r : VoteRule) : List TypedField :=
-  [.word r.quorumBps.toNat, .word r.thresholdBps.toNat, .word r.window.toNat,
+  [.word r.quorumBps.toNat, .word r.thresholdBps.toNat, .word r.minApprovals.toNat, .word r.window.toNat,
    .word r.delay.toNat, .word r.grace.toNat]
 
 /-- An effect's members. -/

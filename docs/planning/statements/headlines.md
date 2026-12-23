@@ -1140,9 +1140,10 @@ status: approved
                     x6.count LegalKernel.Governance.Choice.reject +
                   x6.count LegalKernel.Governance.Choice.abstain) ∧
             x6.rule.thresholdBps.toNat *
-                (x6.count LegalKernel.Governance.Choice.approve +
-                  x6.count LegalKernel.Governance.Choice.reject) <
-              10000 * x6.count LegalKernel.Governance.Choice.approve
+                  (x6.count LegalKernel.Governance.Choice.approve +
+                    x6.count LegalKernel.Governance.Choice.reject) <
+                10000 * x6.count LegalKernel.Governance.Choice.approve ∧
+              x6.rule.minApprovals.toNat ≤ x6.count LegalKernel.Governance.Choice.approve
 ```
 
 ## LegalKernel.Runtime.treasury_outflow_requires_enactment

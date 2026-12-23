@@ -475,7 +475,7 @@ theorem oneTransfer_honest : HonestStep oneHolder oneTransfer :=
     proposal has `approve` votes. -/
 def oneRoom (approve : UInt64) : ExtendedState :=
   let rule : Governance.VoteRule :=
-    { quorumBps := 5000, thresholdBps := 5000, window := 1, delay := 0, grace := 1 }
+    { quorumBps := 5000, thresholdBps := 5000, minApprovals := 1, window := 1, delay := 0, grace := 1 }
   let governance : Governance.GovernanceState :=
     { Governance.GovernanceState.empty with
       rooms := (∅ : Std.TreeMap _ _ _).insert 1

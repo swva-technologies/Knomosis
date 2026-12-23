@@ -161,10 +161,11 @@ def genDeclaredPolicy : Gen LocalPolicy := do
 /-- The rooms a case draws from. -/
 def rooms : List Governance.RoomId := [1, 2, 3]
 
-/-- A voting rule: any quorum and threshold, short windows, and
+/-- A voting rule: any quorum and threshold, few approvals, short windows, and
     sometimes no turn to vote in, which no law writes. -/
 def genRule : Gen Governance.VoteRule := do
   pure { quorumBps := ← pick 0 [0, 2500, 6000, 10000], thresholdBps := ← pick 0 [0, 5000, 9000]
+         minApprovals := UInt64.ofNat (← range 0 3)
          window := UInt64.ofNat (← weighted (range 1 4) [(5, range 1 4), (1, pure 0)])
          delay := UInt64.ofNat (← range 0 2), grace := UInt64.ofNat (← range 1 6) }
 

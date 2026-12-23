@@ -129,7 +129,8 @@ def Proposal.passes (p : Proposal) : Bool :=
   p.rule.quorumBps.toNat * p.electorate.toNat
       ≤ 10000 * (p.count .approve + p.count .reject + p.count .abstain) &&
     p.rule.thresholdBps.toNat * (p.count .approve + p.count .reject)
-      < 10000 * p.count .approve
+      < 10000 * p.count .approve &&
+    p.rule.minApprovals.toNat ≤ p.count .approve
 
 /-- The first turn after the vote. -/
 def Proposal.closes (p : Proposal) : Nat := p.opened.toNat + p.rule.window.toNat
