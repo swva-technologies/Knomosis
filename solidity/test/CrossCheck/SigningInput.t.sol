@@ -61,6 +61,11 @@ contract SigningInputCrossCheck is CrossCheckFramework {
         return vm.parseBytes(vm.parseJsonString(json, string.concat(base, key)));
     }
 
+    /// @dev The last kind the L1 settles.  The room actions after it join
+    ///      the step verifier with plan unit GL.5a; until then the library
+    ///      refuses them.
+    uint8 internal constant LAST_SETTLED_KIND = 25;
+
     /// Lean, this library and Foundry agree on every row.
     function test_digest_matches_lean_and_foundry() public {
         string memory json = vm.readFile(FIXTURE);
@@ -72,6 +77,13 @@ contract SigningInputCrossCheck is CrossCheckFramework {
             string memory base = string.concat(".entries[", vm.toString(i), "]");
             beginEntry(base);
             Row memory r = _row(json, base);
+            if (r.kind > LAST_SETTLED_KIND) {
+                vm.expectRevert(
+                    abi.encodeWithSelector(SignInput.UnknownActionKind.selector, r.kind)
+                );
+                this.signingDigest(r.kind, r.fields, r.signer, r.nonce, r.deploymentId);
+                continue;
+            }
             bytes32 digest =
                 this.signingDigest(r.kind, r.fields, r.signer, r.nonce, r.deploymentId);
             assertEq(digest, keccak256(r.message), string.concat("Lean differs at ", base));

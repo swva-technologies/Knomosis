@@ -158,6 +158,7 @@ import LegalKernel.Authority.SignedAction
 import LegalKernel.Authority.TypedAction
 import LegalKernel.Authority.Budget
 import LegalKernel.Authority.BudgetGate
+import LegalKernel.Authority.GovernanceGate
 import LegalKernel.Authority.PolicyTable
 import LegalKernel.Encoding.LocalPolicy
 import LegalKernel.LocalPolicy.LawClassification
@@ -275,6 +276,7 @@ import LegalKernel.FaultProof.Cell
 import LegalKernel.FaultProof.CellValue
 import LegalKernel.FaultProof.CellStore
 import LegalKernel.FaultProof.CellWrites
+import LegalKernel.FaultProof.RoomCells
 import LegalKernel.FaultProof.CanonicalBounds
 import LegalKernel.FaultProof.BoundsReachable
 import LegalKernel.FaultProof.Smt

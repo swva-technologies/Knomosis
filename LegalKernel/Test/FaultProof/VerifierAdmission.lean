@@ -29,7 +29,7 @@ open LegalKernel.Test.MockCrypto
 
 /-- The check on a case, from a reader. -/
 def check (c : GenCase) (read : CellValueReader) : Bool :=
-  verifierAdmissible mockVerify genTable genDeploymentId read c.st
+  verifierAdmissible mockVerify genTable genDeploymentId read c.st c.idx
 
 /-- The reader that opens exactly the cells `ts` of the case's pre-state. -/
 def opens (c : GenCase) (ts : List CellTag) : CellValueReader :=
@@ -65,13 +65,14 @@ def tests : List TestCase :=
     , body := do
         let _ : ∀ {H : ByteArray → ByteArray}, Hash32 H →
             ∀ (verify : PublicKey → ByteArray → Signature → Bool) (T : PolicyTable)
-            (d : ByteArray) (es : ExtendedState) (st : SignedAction) (b : MultiBundle),
+            (d : ByteArray) (es : ExtendedState) (st : SignedAction) (idx : Nat)
+            (b : MultiBundle),
             StateCellsWellFormed es → ExtendedState.CanonicalBounds es →
             CollisionFreeOn (verifierPreimages H es st b) (cutHash H) →
             FaultProofAdjudicable st.action = true →
             bundleShapeOk H (commitExtendedStateWith H es) st.action st.signer b = true →
-            (verifierAdmissible verify T d (bundleValueAt b) st = true ↔
-              BridgeAdmissibleWith verify T.toPolicy d es st ∧ budgetGateAdmits es st = true) :=
+            (verifierAdmissible verify T d (bundleValueAt b) st idx = true ↔
+              BridgeAdmissibleWith verify T.toPolicy d es st ∧ stepGatesAdmit es st idx = true) :=
           verifierAdmissible_iff
         pure ()
     }

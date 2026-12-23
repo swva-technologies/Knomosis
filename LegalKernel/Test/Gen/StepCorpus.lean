@@ -312,7 +312,7 @@ def write (seed n : Nat) (path : System.FilePath) : IO UInt32 := do
   IO.FS.withFile path .write fun h => do
     let mut rng := Rng.ofSeed seed
     for _ in [0:n] do
-      let ((c, as), rng') := (do let c ← genCase; pure (c, ← attempts c) : Gen _).run rng
+      let ((c, as), rng') := (do let c ← genCase l1ActionTags; pure (c, ← attempts c) : Gen _).run rng
       rng := rng'
       h.putStrLn (caseLine c as)
   return 0

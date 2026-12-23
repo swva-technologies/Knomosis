@@ -84,11 +84,14 @@ private theorem runtimeStep_fields (cfg : RuntimeConfig) (es es' : ExtendedState
     es'.localPolicies = applyActionToLocalPolicies es.localPolicies st.signer st.action ∧
     es'.bridge = applyActionToBridgeState es.bridge st.action idx ∧
     es'.actionCost = es.actionCost ∧
-    es'.governance = es.governance := by
+    nextGovernance (Governance.turnOf idx) st.action st.signer es.governance
+      = some es'.governance := by
   obtain ⟨h, happ⟩ := (runtimeStep_ok_iff cfg es es' idx st).1 hok
   have hn := fun a => expectsNonce_admissible_step_le (idx := idx) h a
+  obtain ⟨_, _, _, _, g, hg, heq⟩ := apply_bridge_admissible_with_budget_eq_some_iff.mp happ
+  rw [show es'.governance = g from heq ▸ rfl]
   rw [apply_bridge_admissible_with_budget_eq_with_budgets happ]
-  exact ⟨rfl, hn, rfl, rfl, rfl, rfl, rfl, rfl⟩
+  exact ⟨rfl, hn, rfl, rfl, rfl, rfl, rfl, hg⟩
 
 /-- The width gate's four checks, read off a successful step. -/
 private theorem runtimeStep_gate (cfg : RuntimeConfig) (es es' : ExtendedState)
@@ -218,6 +221,66 @@ theorem stateCellsWellFormed_of_runtimeReachable (cfg : RuntimeConfig)
     (stateCellsWellFormed_of_runtimeReachable cfg p q₁ hgen h₁)
     (stateCellsWellFormed_of_runtimeReachable cfg p q₂ hgen h₂) hcf heq t
 
+/-! ## What a room action writes -/
+
+/-- A step's rooms hold old rooms, whose charter hash it may keep, and
+    rooms and effects the width gate checked. -/
+private theorem governance_cases {now : Governance.Turn} {action : Action} {signer : ActorId}
+    {g g' : Governance.GovernanceState} (hb : Action.fieldsBounded action)
+    (h : nextGovernance now action signer g = some g')
+    (hr : ∀ (k : Governance.RoomId) (r : Governance.Room), g.rooms[k]? = some r → Room.fieldsBounded r)
+    (hp : ∀ (k : Governance.RoomId × Governance.ProposalId) (p : Governance.Proposal),
+      g.proposals[k]? = some p → Effect.fieldsBounded p.effect) :
+    (∀ (k : Governance.RoomId) (r : Governance.Room), g'.rooms[k]? = some r → Room.fieldsBounded r) ∧
+      (∀ (k : Governance.RoomId × Governance.ProposalId) (p : Governance.Proposal),
+        g'.proposals[k]? = some p → Effect.fieldsBounded p.effect) := by
+  cases action with
+  | room a =>
+    replace h : a.apply now signer g = some g' := h
+    have hroom {k₀ : Governance.RoomId} {r₀ : Governance.Room} (h₀ : Room.fieldsBounded r₀)
+        (k : Governance.RoomId) (r : Governance.Room) (h : (g.rooms.insert k₀ r₀)[k]? = some r) :
+        Room.fieldsBounded r := by
+      rcases get_insert_cases _ _ _ _ _ h with ⟨_, rfl⟩ | h
+      · exact h₀
+      · exact hr k r h
+    have hprop {k₀ : Governance.RoomId × Governance.ProposalId} {p₀ : Governance.Proposal}
+        (h₀ : Effect.fieldsBounded p₀.effect) (k : Governance.RoomId × Governance.ProposalId)
+        (p : Governance.Proposal) (h : (g.proposals.insert k₀ p₀)[k]? = some p) :
+        Effect.fieldsBounded p.effect := by
+      rcases get_insert_cases _ _ _ _ _ h with ⟨_, rfl⟩ | h
+      · exact h₀
+      · exact hp k p h
+    rcases a with _ | ⟨_, _, _ | _⟩ | _ | ⟨_, _, _ | _ | _⟩ | _ | ⟨_, _, _ | _ | _⟩
+    all_goals
+      simp only [Governance.RoomAction.apply, Option.bind_eq_bind, Option.bind_eq_some_iff,
+        Option.pure_def, Option.some.injEq] at h
+    case openRoom => obtain ⟨_, _, rfl⟩ := h; exact ⟨hroom hb, hp⟩
+    case setRole.false | setRole.true =>
+      obtain ⟨r, h, _, _, rfl⟩ := h
+      exact ⟨hroom (r₀ := { r with members := _ }) (hr _ r h), hp⟩
+    case propose => obtain ⟨_, _, _, _, rfl⟩ := h; exact ⟨hr, hprop hb⟩
+    case castVote.approve | castVote.reject | castVote.abstain =>
+      obtain ⟨_, _, p, h, _, _, rfl⟩ := h
+      exact ⟨hr, hprop (hp _ p h)⟩
+    case cancelProposal =>
+      obtain ⟨_, _, p, h, _, _, rfl⟩ := h
+      exact ⟨hr, hprop (hp _ p h)⟩
+    case enact.payout =>
+      obtain ⟨p, h, _, _, rfl⟩ := h
+      exact ⟨hr, hprop (hp _ p h)⟩
+    case enact.charter =>
+      obtain ⟨p, h, _, _, r, _, rfl⟩ := h
+      exact ⟨hroom hb, hprop (hp _ p h)⟩
+    case enact.officers =>
+      obtain ⟨p, h, _, _, r, h', rfl⟩ := h
+      exact ⟨hroom (hr _ r h'), hprop (hp _ p h)⟩
+  | _ =>
+    unfold nextGovernance at h
+    dsimp only at h
+    split at h
+    · cases h; exact ⟨hr, hp⟩
+    · cases h
+
 /-! ## Room to grow -/
 
 /-- `HeadRoom p k`: `k` more steps from `p` cannot overflow the 8-byte
@@ -274,6 +337,9 @@ private theorem canonicalBounds_step (cfg : RuntimeConfig) (p : ReplayPoint)
       (fun r a => getBalance_lt_of_canonicalBounds p.state r a hc)
       (.step st es' hok (.refl _))
   have hidx := hroom.index
+  obtain ⟨hrooms, heffects⟩ := governance_cases hb hgov
+    (fun k r h => hc.gov_room (k, r) (TreeMap.mem_toList_iff_getElem?_eq_some.mpr h))
+    (fun k q h => hc.gov_effect (k, q) (TreeMap.mem_toList_iff_getElem?_eq_some.mpr h))
   -- Entries by membership, for the maps that keep old entries.
   have hpols : ∀ q ∈ es'.localPolicies.toList, LocalPolicy.fieldsBounded q.2 := by
     intro q hq
@@ -325,8 +391,8 @@ private theorem canonicalBounds_step (cfg : RuntimeConfig) (p : ReplayPoint)
     bs_totalLocked := by rw [hbr, hlock]; exact hc.bs_totalLocked
     budget_val := runtimeStep_budgetsFit cfg _ es' _ st hc.budget_val hok
     cost_val := by rw [hbp]; exact hc.cost_val
-    gov_room := by rw [hgov]; exact hc.gov_room
-    gov_effect := by rw [hgov]; exact hc.gov_effect }
+    gov_room := fun q hq => hrooms q.1 q.2 (TreeMap.mem_toList_iff_getElem?_eq_some.mp hq)
+    gov_effect := fun q hq => heffects q.1 q.2 (TreeMap.mem_toList_iff_getElem?_eq_some.mp hq) }
 
 /-- A trace never lowers the log index. -/
 private theorem idx_le_of_runtimeReachable {cfg : RuntimeConfig} {p q : ReplayPoint}

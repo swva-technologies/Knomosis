@@ -74,13 +74,13 @@ pub const EVENT_TAG_HEAD_LEN: usize = 9;
 
 /// The exclusive upper bound of the ASSIGNED `Event` tag range on
 /// the Lean side (`LegalKernel/Events/Types.lean::Event.tag`,
-/// indices `0..=24`) — NOT the live-constructor count.  Bumped by
+/// indices `0..=30`) — NOT the live-constructor count.  Bumped by
 /// amendment when the Lean inductive grows.  The
 /// [`RETIRED_EVENT_TAGS`] are holes INSIDE the range: a payload
 /// carrying one classifies as [`EventClass::Unknown`], exactly like a
 /// never-assigned tag, and is forwarded verbatim
 /// (additive-extension policy, `docs/abi.md` §11).
-pub const KNOWN_EVENT_TAG_COUNT: u64 = 25;
+pub const KNOWN_EVENT_TAG_COUNT: u64 = 31;
 
 /// Tags whose constructor was deleted: the dispute and fault-proof
 /// game events (5, 6, 7, 13, 14, 15), the delegated budget top-up now covered by
@@ -149,13 +149,25 @@ pub enum EventType {
     /// `depositWithFee` seed leg's attribution event (Workstream
     /// SB).  Tag 24.
     ReserveSeeded,
+    /// A governed room was opened.  Tag 25.
+    RoomOpened,
+    /// A member was admitted to a room, or removed.  Tag 26.
+    RoleSet,
+    /// A member opened a proposal.  Tag 27.
+    ProposalOpened,
+    /// A member voted.  Tag 28.
+    VoteCast,
+    /// The steward stopped a proposal.  Tag 29.
+    ProposalCancelled,
+    /// A passed proposal took effect.  Tag 30.
+    ProposalEnacted,
 }
 
 /// Every live [`EventType`] in ascending frozen tag order: exactly
 /// the tags of `0..KNOWN_EVENT_TAG_COUNT` outside
 /// [`RETIRED_EVENT_TAGS`].  Used by exhaustive coverage tests and by
 /// tooling that needs to walk the registry.
-pub const ALL_EVENT_TYPES: [EventType; 17] = [
+pub const ALL_EVENT_TYPES: [EventType; 23] = [
     EventType::BalanceChanged,
     EventType::NonceAdvanced,
     EventType::IdentityRegistered,
@@ -173,6 +185,12 @@ pub const ALL_EVENT_TYPES: [EventType; 17] = [
     EventType::AmmReservesReclaimed,
     EventType::ReserveSwapExecuted,
     EventType::ReserveSeeded,
+    EventType::RoomOpened,
+    EventType::RoleSet,
+    EventType::ProposalOpened,
+    EventType::VoteCast,
+    EventType::ProposalCancelled,
+    EventType::ProposalEnacted,
 ];
 
 impl EventType {
@@ -198,6 +216,12 @@ impl EventType {
             Self::AmmReservesReclaimed => 22,
             Self::ReserveSwapExecuted => 23,
             Self::ReserveSeeded => 24,
+            Self::RoomOpened => 25,
+            Self::RoleSet => 26,
+            Self::ProposalOpened => 27,
+            Self::VoteCast => 28,
+            Self::ProposalCancelled => 29,
+            Self::ProposalEnacted => 30,
         }
     }
 
@@ -225,6 +249,12 @@ impl EventType {
             Self::AmmReservesReclaimed => "ammReservesReclaimed",
             Self::ReserveSwapExecuted => "reserveSwapExecuted",
             Self::ReserveSeeded => "reserveSeeded",
+            Self::RoomOpened => "roomOpened",
+            Self::RoleSet => "roleSet",
+            Self::ProposalOpened => "proposalOpened",
+            Self::VoteCast => "voteCast",
+            Self::ProposalCancelled => "proposalCancelled",
+            Self::ProposalEnacted => "proposalEnacted",
         }
     }
 
@@ -515,7 +545,7 @@ mod tests {
     fn constants_pinned() {
         assert_eq!(CBE_TAG_UINT, 0x00);
         assert_eq!(EVENT_TAG_HEAD_LEN, 9);
-        assert_eq!(KNOWN_EVENT_TAG_COUNT, 25);
+        assert_eq!(KNOWN_EVENT_TAG_COUNT, 31);
     }
 
     /// `ALL_EVENT_TYPES` is in ascending frozen tag order and
@@ -547,7 +577,7 @@ mod tests {
     fn from_tag_unknown_returns_none() {
         for tag in RETIRED_EVENT_TAGS
             .into_iter()
-            .chain([25, 26, 99, 1_000, u64::MAX])
+            .chain([31, 32, 99, 1_000, u64::MAX])
         {
             assert_eq!(
                 EventType::from_tag(tag),

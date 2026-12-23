@@ -60,7 +60,7 @@ inductive SupplyClass where
 def _root_.LegalKernel.Authority.Action.supplyClass : Action → SupplyClass
   | .transfer _ _ _ _ | .freezeResource _ | .replaceKey _ _ | .registerIdentity _ _
   | .declareLocalPolicy _ | .revokeLocalPolicy | .topUpActionBudget _ _
-  | .reclaimAmmReserves _ _ _ _ | .reserveSwap _ _ _ _ _ _ => .neutral
+  | .reclaimAmmReserves _ _ _ _ | .reserveSwap _ _ _ _ _ _ | .room _ => .neutral
   | .deposit _ _ _ _ | .depositWithFee _ _ _ _ _ | .withdraw _ _ _ _ => .bridgeBacked
   | .mint _ _ _ | .burn _ _ _ | .reward _ _ _ | .distributeOthers _ _ _
   | .proportionalDilute _ _ _ => .unbacked
@@ -69,7 +69,9 @@ def _root_.LegalKernel.Authority.Action.supplyClass : Action → SupplyClass
     Strategy: case on the action; both sides compute. -/
 @[api] theorem supplyClass_unbacked_iff (a : Action) :
     a.supplyClass = .unbacked ↔ a.tag ∈ unbackedMoverTags := by
-  cases a <;> simp [Action.supplyClass, Action.tag, unbackedMoverTags]
+  cases a with
+  | room a => cases a <;> simp [Action.supplyClass, Action.tag, unbackedMoverTags, Governance.RoomAction.tag]
+  | _ => simp [Action.supplyClass, Action.tag, unbackedMoverTags]
 
 /-- A conservative law leaves total supply unchanged whether or not its
     precondition holds: when it fails, `step_impl` is the identity. -/
@@ -108,6 +110,11 @@ def _root_.LegalKernel.Authority.Action.supplyClass : Action → SupplyClass
   case reserveSwap fr tr user amountIn minOut reserveActor =>
     exact totalSupply_step_impl_of_conservative
       (Laws.reserveSwap fr tr user amountIn minOut reserveActor) s r
+  case room a =>
+    simp only [Action.toTransition]
+    cases a.payment? with
+    | none => exact totalSupply_step_impl_of_conservative (Laws.freezeResource 0) s r
+    | some p => exact totalSupply_step_impl_of_conservative (Laws.transfer p.1 _ _ _) s r
 
 /-- A bridge-backed action is a `BridgeAction`. -/
 @[api] theorem exists_bridgeAction_of_bridgeBacked (a : Action)

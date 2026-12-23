@@ -203,6 +203,7 @@ def actionKindByte : Action → UInt8
   -- from the opened pre-value cells at the shared
   -- `AmmMath.swapFeeBps`.
   | .reserveSwap _ _ _ _ _ _        => 25
+  | .room a                         => UInt8.ofNat a.tag
 
 /-! ## `actionFieldsForL1` — canonical byte layout per variant
 
@@ -223,7 +224,7 @@ truncation boundary.  Widening the CBE head alone would have left
 the fault proof unable to adjudicate an action whose amount the L2
 can represent.
 
-For OPAQUE variants (DeclareLocalPolicy, RevokeLocalPolicy) the layout
+For OPAQUE variants (DeclareLocalPolicy, RevokeLocalPolicy, Room) the layout
 is the Lean-side `Encodable.encode` payload: the L1 stores the bytes
 and never reads inside them.
 
@@ -307,6 +308,10 @@ def actionFieldsForL1 : Action → ByteArray
       uint64BE fromResource.toNat ++ uint64BE toResource.toNat ++
       uint64BE user.toNat ++ uint256BE amountIn ++ uint256BE minAmountOut ++
       uint64BE reserveActor.toNat
+  -- The canonical fields, as the ledger encodes them: a proposal's cell
+  -- holds its effect in this form, so the L1 compares and stores the
+  -- bytes without taking them apart.
+  | .room a => ByteArray.mk (RoomAction.encodeFields a).toArray
 
 /-! ## The L1 log-entry chain
 

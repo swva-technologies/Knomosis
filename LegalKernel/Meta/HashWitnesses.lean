@@ -420,7 +420,7 @@ theorem verifierAdmissible_iff_witness : witness_type% verifierAdmissible_iff :=
       oneHolder_wellFormed.1 oneHolder_canonical (by decide) oneTransfer_keys] at this
     cases this
   ⟨checksumHash, checksumHash_size, (fun _ _ _ => true), unrestrictedTable, ByteArray.empty, oneHolder,
-   oneTransfer, oneTransferBundle, oneHolder_wellFormed.1, oneHolder_canonical,
+   oneTransfer, 0, oneTransferBundle, oneHolder_wellFormed.1, oneHolder_canonical,
    oneTransfer_collisionFree, rfl, h_ok, trivial⟩
 
 /-- The same transfer, which the guarded entry point admits. -/

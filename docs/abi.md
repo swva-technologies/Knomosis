@@ -259,14 +259,13 @@ Encoded as the concatenation of:
 
 ## 5. The `Action` CBE Encoding
 
-The `Action` type has 17 constructors at frozen tags between 0 and 25.
+Actions have 23 kinds at frozen tags between 0 and 31.
 The wire tag is `Action.tag`
 (`LegalKernel/Authority/LocalPolicySemantics.lean`), mirrored
 constructor-for-constructor by the CBE encoder; it is not the inductive
 position.  Tags 8 to 11, 17, 18 and 21 to 23 belonged to deleted actions and
 are permanent holes: every decoder refuses them like a never-assigned
-tag, and they are never reused.  A new constructor takes the next free
-tag, 26.
+tag, and they are never reused.  A new kind takes the next free tag, 32.
 
 ```
 Action.transfer            := 0
@@ -290,6 +289,14 @@ Action.topUpActionBudget    := 20 -- Workstream GP (buy action budget with L2 ET
 -- 23 is RETIRED (the excised L1-AMM ammSwap mirror).
 Action.reclaimAmmReserves   := 24 -- Workstream GP (post-disable sweep; GP.11.10)
 Action.reserveSwap          := 25 -- Workstream SB (user-signed L2 AMM swap)
+-- 26 to 31 act on a governed room (Genesis Plan §8.11).  Lean holds them
+-- in one constructor, `Action.room`; on the wire each is a kind of its own.
+RoomAction.openRoom         := 26
+RoomAction.setRole          := 27
+RoomAction.propose          := 28
+RoomAction.castVote         := 29
+RoomAction.cancelProposal   := 30
+RoomAction.enact            := 31
 ```
 
 Each Action is encoded as `<constructor uint> :: <fields>`.  For
@@ -346,7 +353,36 @@ Action.reserveSwap fromResource toResource user amountIn minAmountOut reserveAct
   CBE-uint(25) ++ CBE-uint(fromResource) ++ CBE-uint(toResource) ++
   CBE-uint(user) ++ CBE-amount(amountIn) ++ CBE-amount(minAmountOut) ++
   CBE-uint(reserveActor)
+
+openRoom room registrar steward charterHash exitAddress charterRule payoutRule  →
+  CBE-uint(26) ++ CBE-uint(room) ++ CBE-uint(registrar) ++ CBE-uint(steward) ++
+  CBE-bstr(charterHash) ++ CBE-bstr(exitAddress) ++ rule(charterRule) ++
+  rule(payoutRule)
+setRole room actor member           →  CBE-uint(27) ++ CBE-uint(room) ++
+                                       CBE-uint(actor) ++ CBE-uint(member: 0 or 1)
+propose room proposal effect        →  CBE-uint(28) ++ CBE-uint(room) ++
+                                       CBE-uint(proposal) ++ effect
+castVote room proposal choice       →  CBE-uint(29) ++ CBE-uint(room) ++
+                                       CBE-uint(proposal) ++ CBE-uint(choice)
+cancelProposal room proposal        →  CBE-uint(30) ++ CBE-uint(room) ++
+                                       CBE-uint(proposal)
+enact room proposal effect          →  CBE-uint(31) ++ CBE-uint(room) ++
+                                       CBE-uint(proposal) ++ effect
+
+rule    →  CBE-uint of quorumBps, thresholdBps, window, delay, grace
+choice  →  0 approve, 1 reject, 2 abstain
+effect  →  CBE-uint(0) ++ CBE-bstr(charterHash) ++ CBE-bstr(exitAddress) ++
+             rule(charterRule) ++ rule(payoutRule)
+        |  CBE-uint(1) ++ CBE-uint(registrar) ++ CBE-uint(steward)
+        |  CBE-uint(2) ++ CBE-uint(resource) ++ CBE-uint(recipient) ++
+             CBE-amount(amount)
 ```
+
+A charter hash is exactly 32 bytes and an exit address 20; anything else
+is refused.  The bytes after the tag are also the form a room action
+takes in a blob slot and in its fault-proof leaf.  The `knomosis` binary
+refuses kinds 26 to 31 until the L1 step verifier can settle one
+(`Bridge.binaryRule`).
 
 `Action.depositWithFee` is ETH (resource 0) only.  `poolAmount` includes
 `seedAmount`, the bridge-attested slice the L2 law credits to the AMM
@@ -432,6 +468,13 @@ Event.budgetConsumed             := 20 -- GP.6.4 (per-action charge)
 Event.ammReservesReclaimed       := 22 -- GP.11.10 (post-disable sweep)
 Event.reserveSwapExecuted        := 23 -- Workstream SB (user L2 swap)
 Event.reserveSeeded              := 24 -- Workstream SB (deposit seed leg)
+-- 25 to 30 record a governed room's actions (one Lean constructor, `room`).
+roomOpened                       := 25
+roleSet                          := 26
+proposalOpened                   := 27
+voteCast                         := 28
+proposalCancelled                := 29
+proposalEnacted                  := 30
 ```
 
 Field layouts (mirrored from `LegalKernel/Events/Types.lean`; amounts
@@ -448,6 +491,7 @@ ride a CBE amount head, every other field a CBE uint head):
 | 22  | `ammReservesReclaimed`       | `resource, amount, reserveActor, poolActor`                                  |
 | 23  | `reserveSwapExecuted`        | `fromResource, toResource, user, amountIn, amountOut, reserveActor`          |
 | 24  | `reserveSeeded`              | `resource, amount, reserveActor, depositId`                                  |
+| 25 to 30 | the room events         | `signer`, then the fields of the action with tag + 1 (§5.1)                  |
 
 `depositWithFeeCredited` (16) is emitted in addition to the
 `balanceChanged` (0) events of a fee-split deposit.  `poolAmount` is what
@@ -481,7 +525,7 @@ These tags carry no change to the §11 EVENT-frame layout — they
 emit at the existing 9-byte CBE tag head (§11.1) and stream
 additively.  The Rust-side streamer's tag registry
 (`runtime/knomosis-event-subscribe/src/event_type.rs`) mirrors the
-full 0..24 tag space (`KNOWN_EVENT_TAG_COUNT = 25`).
+full 0..30 tag space (`KNOWN_EVENT_TAG_COUNT = 31`).
 
 ### 5.6 Workstream-LP `LocalPolicy` CBE Encoding
 
@@ -656,6 +700,19 @@ defines.
 | 20 | `TopUpActionBudget(uint64 recipient,uint64 units` |
 | 24 | `ReclaimAmmReserves(uint64 resource,uint256 amount,uint64 reserveActor,uint64 poolActor` |
 | 25 | `ReserveSwap(uint64 fromResource,uint64 toResource,uint64 actor,uint256 amountIn,uint256 minAmountOut,uint64 reserveActor` |
+| 26 | `OpenRoom(uint64 room,uint64 registrar,uint64 steward,bytes charterHash,address exitAddress,` *rules* |
+| 27 | `SetRole(uint64 room,uint64 actor,bool member` |
+| 28 | `ProposeCharter(`, `ProposeOfficers(` or `ProposePayout(`, then `uint64 room,uint64 proposal,` *effect* |
+| 29 | `CastVote(uint64 room,uint64 proposal,string choice` (`approve`, `reject` or `abstain`) |
+| 30 | `CancelProposal(uint64 room,uint64 proposal` |
+| 31 | `EnactCharter(`, `EnactOfficers(` or `EnactPayout(`, then as for 28 |
+
+*rules* is `uint64 charterQuorumBps,uint64 charterThresholdBps,uint64
+charterWindow,uint64 charterDelay,uint64 charterGrace` and the same five
+with `payout` for `charter`.  *effect* is `bytes charterHash,address
+exitAddress,` *rules* for a charter, `uint64 registrar,uint64 steward` for
+officers, and `uint64 resource,uint64 recipient,uint256 amount` for a
+payout.
 
 The domain has no `chainId`.  A wallet refuses typed data whose
 `chainId` is not the network it is on, and the ledger is not a network a

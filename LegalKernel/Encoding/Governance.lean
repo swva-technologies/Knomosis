@@ -8,7 +8,7 @@
 -/
 
 
-import LegalKernel.Governance.State
+import LegalKernel.Governance.Action
 import LegalKernel.Encoding.Encodable
 import LegalKernel.Meta.Attributes
 
@@ -241,6 +241,107 @@ theorem proposal_roundtrip (p : Proposal) (rest : Stream) (h : Effect.fieldsBoun
   rw [Encodable.encode, Encodable.decode]
   simp [instEncodableProposal, uInt64_roundtrip, voteRule_roundtrip, outcome_roundtrip,
     effect_roundtrip _ _ h, bind, Except.bind]
+
+/-! ## Room actions
+
+The kind byte or head is written by the two action codecs
+(`Encoding/Action.lean`, `Encoding/PostedAction.lean`); both use the
+fields below. -/
+
+/-- What a room action must satisfy to be encoded. -/
+def RoomAction.fieldsBounded : RoomAction → Prop
+  | .openRoom _ _ _ charterHash _ _ _ => charterHash.size = 32
+  | .propose _ _ effect | .enact _ _ effect => Effect.fieldsBounded effect
+  | .setRole _ _ _ | .castVote _ _ _ | .cancelProposal _ _ => True
+
+instance (a : RoomAction) : Decidable (RoomAction.fieldsBounded a) := by
+  cases a <;> unfold RoomAction.fieldsBounded <;> infer_instance
+
+/-- A room action's fields, in order. -/
+def RoomAction.encodeFields : RoomAction → Stream
+  | .openRoom room registrar steward charterHash exitAddress charterRule payoutRule =>
+    Encodable.encode room ++ (Encodable.encode registrar ++ (Encodable.encode steward ++
+      (Encodable.encode charterHash ++ (Encodable.encode exitAddress ++
+        (Encodable.encode charterRule ++ Encodable.encode payoutRule)))))
+  | .setRole room actor member =>
+    Encodable.encode room ++ (Encodable.encode actor ++ Encodable.encode member)
+  | .propose room number effect | .enact room number effect =>
+    Encodable.encode room ++ (Encodable.encode number ++ Encodable.encode effect)
+  | .castVote room number choice =>
+    Encodable.encode room ++ (Encodable.encode number ++ Encodable.encode choice)
+  | .cancelProposal room number => Encodable.encode room ++ Encodable.encode number
+
+/-- Read the fields of the room action with this kind; any other kind is
+    refused. -/
+def RoomAction.decodeFields (kind : Nat) (s : Stream) :
+    Except DecodeError (RoomAction × Stream) := do
+  if kind < 26 ∨ 31 < kind then throw (.invalidConstructorIndex kind)
+  let (room, s) ← Encodable.decode s
+  match kind with
+  | 26 =>
+    let (registrar, s) ← Encodable.decode s
+    let (steward, s) ← Encodable.decode s
+    let (charterHash, s) ← decodeHash s
+    let (exitAddress, s) ← Encodable.decode s
+    let (charterRule, s) ← Encodable.decode s
+    let (payoutRule, s) ← Encodable.decode s
+    return (.openRoom room registrar steward charterHash exitAddress charterRule payoutRule, s)
+  | 27 =>
+    let (actor, s) ← Encodable.decode s
+    let (member, s) ← Encodable.decode s
+    return (.setRole room actor member, s)
+  | 28 =>
+    let (number, s) ← Encodable.decode s
+    let (effect, s) ← Encodable.decode s
+    return (.propose room number effect, s)
+  | 29 =>
+    let (number, s) ← Encodable.decode s
+    let (choice, s) ← Encodable.decode s
+    return (.castVote room number choice, s)
+  | 30 =>
+    let (number, s) ← Encodable.decode s
+    return (.cancelProposal room number, s)
+  | _ =>
+    let (number, s) ← Encodable.decode s
+    let (effect, s) ← Encodable.decode s
+    return (.enact room number effect, s)
+
+/-- A room action's fields read back. -/
+theorem roomAction_roundtrip (a : RoomAction) (rest : Stream) (h : RoomAction.fieldsBounded a) :
+    RoomAction.decodeFields a.tag (RoomAction.encodeFields a ++ rest) = .ok (a, rest) := by
+  cases a <;> simp only [RoomAction.fieldsBounded] at h <;>
+    simp [RoomAction.decodeFields, RoomAction.tag, RoomAction.encodeFields, uInt64_roundtrip,
+      bool_roundtrip, voteRule_roundtrip, ethAddress_roundtrip, choice_roundtrip, h,
+      hash_roundtrip, effect_roundtrip, bind, Except.bind, pure, Except.pure]
+
+/-- The longest room action opens a room or proposes a charter. -/
+theorem roomAction_length_le (a : RoomAction) (h : RoomAction.fieldsBounded a) :
+    (RoomAction.encodeFields a).length ≤ 187 := by
+  have nat (n : Nat) : (Encodable.encode n).length = 9 := cborHeadEncode_length _ n
+  have id (n : UInt64) : (Encodable.encode n).length = 9 := cborHeadEncode_length _ _
+  have bool (b : Bool) : (Encodable.encode b).length = 9 := cborHeadEncode_length _ _
+  have amount (n : Nat) : (encodeAmount n).length = 33 := cborAmountHeadEncode_length n
+  have bytes (b : ByteArray) : (Encodable.encode b).length = 9 + b.size := by
+    show (cborHeadEncode _ _ ++ b.data.toList).length = _
+    rw [List.length_append, cborHeadEncode_length]; rfl
+  have address (x : EthAddress) : (Encodable.encode x).length = 29 := by
+    show (Encodable.encode x.toBytes).length = 29
+    rw [bytes, EthAddress.toBytes_size]
+  have rule (r : VoteRule) : (Encodable.encode r).length = 45 := by
+    rw [Encodable.encode]; simp [instEncodableVoteRule, id]
+  have effect (e : Effect) (he : Effect.fieldsBounded e) : (Encodable.encode e).length ≤ 169 := by
+    rw [Encodable.encode]
+    cases e <;> simp only [Effect.fieldsBounded] at he <;>
+      simp [instEncodableEffect, nat, id, amount, bytes, address, rule, he]
+  cases a with
+  | propose _ _ e | enact _ _ e =>
+    have := effect e h
+    simp only [RoomAction.encodeFields, List.length_append, id]; omega
+  | castVote _ _ c => simp [RoomAction.encodeFields, id, show (Encodable.encode c).length = 9 from nat _]
+  | openRoom =>
+    simp only [RoomAction.fieldsBounded] at h
+    simp [RoomAction.encodeFields, id, bytes, address, rule, h]
+  | _ => simp [RoomAction.encodeFields, id, bool]
 
 /-! ## Injectivity: equal bytes, equal record -/
 

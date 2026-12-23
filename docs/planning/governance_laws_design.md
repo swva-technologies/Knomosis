@@ -103,8 +103,11 @@ three counters rise by one per step, which bounds them the way
 
 ## 4. Laws
 
-Written in Lex, one file each under `LegalKernel/Laws/Governance/`.
-`now` is the turn of the step.
+One function, `RoomAction.apply` (`LegalKernel/Governance/Action.lean`),
+holds all six: the rooms after the action, or `none` where it does not
+apply.  They act on the rooms and not on balances, so they are not Lex
+laws; a payout's transfer is the existing one.  `now` is the turn of the
+step.
 
 | Action | Index | Signer | Applies only if | Effect |
 |---|---|---|---|---|
@@ -144,16 +147,20 @@ emits the usual balance changes as well.
 
 ## 5. Where the check runs
 
-The laws act on `ExtendedState`, as `replaceKey` does.  Their conditions
-form one new conjunct of `BridgeAdmissibleWith`, `governanceAdmits es
-now st`, decidable by evaluation.  `enact` with a payout compiles to
-`Laws.transfer` from the treasury, so the balance check, the supply class
-and every conservation theorem are the existing ones.  The policy table
-gains the self-bound rule for the five signed kinds that name no other
-principal, and `Action.fieldsBounded` gains their widths.
+`nextGovernance now action signer rooms`
+(`LegalKernel/Authority/GovernanceGate.lean`) is to the rooms what
+`nextBudgets` is to the budgets: the state after the action, or `none`
+where the ledger refuses it.  `apply_bridge_admissible_with_budget` runs
+both.  It also refuses every other action that would take money from a
+treasury or write its key, so a treasury's safety rests on no policy.
+`enact` with a payout is a transfer out of the treasury, so the balance
+check, the supply class and every conservation theorem are the existing
+ones.  The laws check the signer themselves, so the policy table needs no
+rule for these kinds; the binary's table refuses them until the L1 can
+settle one (GL.5a).  `Action.fieldsBounded` gains their widths.
 
 The dispute verifier needs no second copy of any of this:
-`verifierAdmissible` runs the same predicate on the opened cells.
+`derivedCellValue` runs `nextGovernance` on the opened cells.
 
 | Action | Writes, besides nonce and budget | Reads, besides the action cost, key and policy |
 |---|---|---|
@@ -174,9 +181,10 @@ from the room number and the proposal holds its own rule.
 
 `docs/planning/statements/sp2g.md` holds the statements:
 `vote_counted_once`, `tally_eq_votes_cast`, `enacted_requires_quorum` and
-`treasury_outflow_requires_enactment`.  `verifierPostRootMulti_sound`,
-`verifierPostRootMulti_complete` and `verifierAdmissible_iff` keep their
-approved text over the longer action list (GL.4b).
+`treasury_outflow_requires_enactment`.  `verifierPostRootMulti_sound` and
+`verifierPostRootMulti_complete` keep their approved text over the longer
+action list; `verifierAdmissible_iff` gains the log position, which gives
+the turn (GL.4b).
 
 ## 7. What a room still trusts
 

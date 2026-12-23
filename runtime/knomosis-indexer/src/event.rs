@@ -10,8 +10,7 @@
 //! ## Frozen constructor indices
 //!
 //! Per `LegalKernel/Events/Types.lean` (§8.9.2) and `docs/abi.md`
-//! §5.3, the `Event` inductive has 25 constructors with frozen
-//! indices.  This module exposes the same shape as a Rust enum so
+//! §5.3, every event has a frozen index.  This module exposes the same shape as a Rust enum so
 //! the decoder can produce typed values without reaching into
 //! raw bytes everywhere.
 //!
@@ -42,6 +41,7 @@
 //! | 22  | `AmmReservesReclaimed`         | `resource, amount, reserve_actor, pool_actor`                     |
 //! | 23  | `ReserveSwapExecuted`          | `from_resource, to_resource, user, amount_in, amount_out, ra`     |
 //! | 24  | `ReserveSeeded`                | `resource, amount, reserve_actor, deposit_id`                     |
+//! | 25 to 30 | `Room`                    | `signer`, then the room action's fields ([`crate::room`])         |
 //!
 //! Tags 16, 17, 18 and 20 are the gas-pool family: 16 and 17 credit an
 //! actor's action budget, 20 debits it, so together they carry the
@@ -66,6 +66,8 @@
 //!   * `Bridge.DepositId` (UInt64) → [`DepositId`] = `u64`.
 //!   * `Bridge.EthAddress` (Fin 2^160) → 20-byte `[u8; 20]`.
 //!   * `Nat` (general) → `u64` at the encoding boundary.
+
+use crate::room::{RoomAction, RoomId};
 
 /// 64-bit ActorId mirroring `Authority.ActorId`.
 pub type ActorId = u64;
@@ -293,6 +295,16 @@ pub enum Event {
         /// The originating L1 deposit id.
         deposit_id: u64,
     },
+    /// `signer` did this to a governed room.  Tags 25 to 30, one for
+    /// each kind of room action.
+    Room {
+        /// Who signed the action.
+        signer: ActorId,
+        /// The room.
+        room: RoomId,
+        /// What was done.
+        action: RoomAction,
+    },
 }
 
 impl Event {
@@ -318,6 +330,7 @@ impl Event {
             Self::AmmReservesReclaimed { .. } => 22,
             Self::ReserveSwapExecuted { .. } => 23,
             Self::ReserveSeeded { .. } => 24,
+            Self::Room { action, .. } => action.event_tag(),
         }
     }
 
@@ -358,6 +371,7 @@ impl Event {
             Self::AmmReservesReclaimed { reserve_actor, .. }
             | Self::ReserveSeeded { reserve_actor, .. } => Some(*reserve_actor),
             Self::ReserveSwapExecuted { user, .. } => Some(*user),
+            Self::Room { signer, .. } => Some(*signer),
             Self::TimeRecorded { .. } => None,
         }
     }

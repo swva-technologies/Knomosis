@@ -42,6 +42,7 @@ import LegalKernel.Authority.Crypto
 import LegalKernel.Authority.LocalPolicy
 import LegalKernel.Bridge.AddressBook
 import LegalKernel.Bridge.State
+import LegalKernel.Governance.Action
 
 namespace LegalKernel
 namespace Events
@@ -199,6 +200,10 @@ inductive Event
   | reserveSeeded          (resource : ResourceId) (amount : Amount)
                             (reserveActor : ActorId)
                             (depositId : Bridge.DepositId)
+  /-- `signer` did this to a governed room.  Frozen indices 25 to 30,
+      one for each kind of room action: opened, role set, proposed,
+      voted, cancelled, enacted. -/
+  | room                   (signer : ActorId) (action : Governance.RoomAction)
   deriving Repr, DecidableEq
 
 /-! ## §8.9.1.bis Event constructor-index projection (AR.6)
@@ -238,6 +243,7 @@ above):
   22 — `ammReservesReclaimed`    (Workstream GP / GP.11.10)
   23 — `reserveSwapExecuted`     (Workstream SB)
   24 — `reserveSeeded`           (Workstream SB)
+  25 to 30 — `room`: opened, role set, proposed, voted, cancelled, enacted
 
 The regression-tier pins live in `LegalKernel/Test/Events/Types.lean`. -/
 
@@ -262,6 +268,7 @@ def Event.tag : Event → Nat
   | .ammReservesReclaimed _ _ _ _    => 22
   | .reserveSwapExecuted  _ _ _ _ _ _ => 23
   | .reserveSeeded        _ _ _ _    => 24
+  | .room                 _ a        => a.tag - 1
 
 /-! ## Convenience predicates -/
 
@@ -305,6 +312,7 @@ def Event.actor : Event → Option ActorId
   | .reserveSwapExecuted _ _ user _ _ _             => some user
   -- Workstream SB: the reserve actor credited by the seed leg.
   | .reserveSeeded _ _ ra _                         => some ra
+  | .room signer _                                  => some signer
 
 /-- The resource that this event affects, if any. -/
 def Event.resource : Event → Option ResourceId

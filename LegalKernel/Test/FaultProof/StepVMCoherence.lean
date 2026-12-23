@@ -335,7 +335,7 @@ def tests : List TestCase :=
             , budgets := BudgetState.empty.credit signer 50
             , actionCost := 3 }
         let after := productionApplyBudget es st 0
-        assert (budgetGateAdmits es st) "the action is admitted"
+        assert (stepGatesAdmit es st 0) "the action is admitted"
         assert ((getCellValue es (.budget signer)).toList
                   != (getCellValue after (.budget signer)).toList)
           "but the production advance moves the cell"
@@ -396,7 +396,7 @@ def tests : List TestCase :=
             (h : LegalKernel.Bridge.BridgeAdmissibleWith verify P d es st),
             LegalKernel.Bridge.apply_bridge_admissible_with_budget verify P d es st
                 l2LogIndex h
-              = (if budgetGateAdmits es st then
+              = (if stepGatesAdmit es st l2LogIndex then
                    some (productionApplyBudget es st l2LogIndex) else none) :=
           apply_bridge_admissible_with_budget_eq
         pure ()

@@ -13,7 +13,7 @@ LegalKernel.Test.Bridge.AmmReservePolicy — Workstream GP.11.6 test suite.
 Exercises the canonical `ammReservePolicy`
 (`LegalKernel/Bridge/AmmReservePolicy.lean`).  Coverage:
 
-  * **Deny-list shape.**  `ammReserveDeniedTags = [0, 1, …, 25]`
+  * **Deny-list shape.**  `ammReserveDeniedTags = [0, 1, …, 31]`
     (EVERY Action tag — the reserve key is inert under the one-AMM
     topology), the retired 23 stays denied, and
     `Action.tag_lt_denyListBound` bounds the range.
@@ -53,7 +53,7 @@ open LegalKernel.Test
 /-- A non-reserve actor (any actor other than `ammReserveActor` = 3). -/
 def someUser : ActorId := 7
 
-/-- A representative Action for EVERY live frozen tag (0..25 minus
+/-- A representative Action for EVERY live frozen tag (0..31 minus
     the retired 23).  Used to drive `ammReservePolicy_denies_all`
     across the whole Action set, with no live tag skipped. -/
 def allActionSamples : List (Nat × Action) :=
@@ -81,22 +81,18 @@ def allActionSamples : List (Nat × Action) :=
 /-- All GP.11.6 test cases. -/
 def tests : List TestCase :=
   [ -- ## Deny-list shape
-    { name := "GP.11.6: ammReserveDeniedTags = [0..25] (deny ALL)"
+    { name := "GP.11.6: ammReserveDeniedTags = [0..31] (deny ALL)"
     , body := do
-        assertEq (expected := List.range 26)
+        assertEq (expected := List.range 32)
           (actual := ammReserveDeniedTags) "deny-list contents"
-    }
-  , { name := "GP.11.6: ammReserveDeniedTags has 26 entries (0..25)"
-    , body := do
-        assertEq (expected := 26) (actual := ammReserveDeniedTags.length) "deny-list length"
     }
   , { name := "GP.11.6: 23 ∈ ammReserveDeniedTags (the RETIRED tag stays denied)"
     , body := do
         assert (decide ((23 : Nat) ∈ ammReserveDeniedTags)) "retired 23 must stay denied"
     }
-  , { name := "GP.11.6: every tag in 0..25 ∈ ammReserveDeniedTags"
+  , { name := "GP.11.6: every tag in 0..31 ∈ ammReserveDeniedTags"
     , body := do
-        for t in List.range 26 do
+        for t in List.range 32 do
           assert (decide (t ∈ ammReserveDeniedTags)) s!"tag {t} should be denied"
     }
   , { name := "GP.11.6: 0 ∈ ammReserveDeniedTags (transfer denied for reserve)"

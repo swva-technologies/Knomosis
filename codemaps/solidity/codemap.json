@@ -15,7 +15,7 @@
       "**/*.sol"
     ],
     "digest_algorithm": "sha256",
-    "source_digest": "0f239fc3bfd321470faed3532c5b9de47a2b0d71f44d0c7feab0aea0b79e3742"
+    "source_digest": "2ee25b7b1c6e1dc535ad25859a7dd759184879568db7493bcf51d5e9ce265988"
   },
   "summary": {
     "module_count": 100,
@@ -10935,7 +10935,7 @@
         {
           "kind": "function",
           "name": "test_digest_matches_lean_and_foundry",
-          "line": 64,
+          "line": 69,
           "called": [
             "Row",
             "VmTypedData",
@@ -10950,25 +10950,25 @@
         {
           "kind": "function",
           "name": "test_unknown_and_retired_kinds_revert",
-          "line": 86,
+          "line": 98,
           "called": []
         },
         {
           "kind": "function",
           "name": "test_wrong_length_fields_revert",
-          "line": 97,
+          "line": 109,
           "called": []
         },
         {
           "kind": "function",
           "name": "test_short_fixed_prefix_reverts",
-          "line": 110,
+          "line": 122,
           "called": []
         },
         {
           "kind": "function",
           "name": "signingDigest",
-          "line": 118,
+          "line": 130,
           "called": [
             "deploymentId"
           ]
@@ -10976,7 +10976,7 @@
         {
           "kind": "function",
           "name": "_document",
-          "line": 131,
+          "line": 143,
           "called": [
             "Row",
             "_isUint",
@@ -10987,7 +10987,7 @@
         {
           "kind": "function",
           "name": "_isUint",
-          "line": 168,
+          "line": 180,
           "called": [
             "_same"
           ]
@@ -10995,7 +10995,7 @@
         {
           "kind": "function",
           "name": "_width",
-          "line": 172,
+          "line": 184,
           "called": [
             "_same"
           ]
@@ -11003,13 +11003,13 @@
         {
           "kind": "function",
           "name": "_same",
-          "line": 180,
+          "line": 192,
           "called": []
         },
         {
           "kind": "function",
           "name": "_slice",
-          "line": 184,
+          "line": 196,
           "called": []
         }
       ]

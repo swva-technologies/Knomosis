@@ -55,6 +55,17 @@ def wireBytes (n : Nat) : Gen ByteArray := do
 def wireAddress : Gen EthAddress := do
   pure ⟨(← wireNat 20) % ethAddressBound, Nat.mod_lt _ (Nat.two_pow_pos 160)⟩
 
+/-- A voting rule. -/
+def wireRule : Gen Governance.VoteRule := do
+  pure ⟨← wireId, ← wireId, ← wireId, ← wireId, ← wireId⟩
+
+/-- An effect of any of the three kinds. -/
+def wireEffect : Gen Governance.Effect := do
+  match ← below 3 with
+  | 0 => pure (.charter (← wireBytes 32) (← wireAddress) (← wireRule) (← wireRule))
+  | 1 => pure (.officers (← wireId) (← wireId))
+  | _ => pure (.payout (← wireId) (← wireId) (← wireAmount))
+
 /-- A policy of up to three clauses, each of any of the four shapes with
     lists of up to three entries. -/
 def wirePolicy : Gen LocalPolicy := do
@@ -87,8 +98,15 @@ def wireAction (kind : Nat) : Gen Action := do
   | 19 => pure (.depositWithFee (← wireId) (← wireAmount) (← wireAmount) (← wireNat 8) (← wireAmount))
   | 20 => pure (.topUpActionBudget (← wireId) (← wireNat 8))
   | 24 => pure (.reclaimAmmReserves (← wireId) (← wireAmount) (← wireId) (← wireId))
-  | _  => pure (.reserveSwap (← wireId) (← wireId) (← wireId) (← wireAmount) (← wireAmount)
+  | 25 => pure (.reserveSwap (← wireId) (← wireId) (← wireId) (← wireAmount) (← wireAmount)
                   (← wireId))
+  | 26 => pure (.room (.openRoom (← wireId) (← wireId) (← wireId) (← wireBytes 32)
+                  (← wireAddress) (← wireRule) (← wireRule)))
+  | 27 => pure (.room (.setRole (← wireId) (← wireId) (← chance 1 2)))
+  | 28 => pure (.room (.propose (← wireId) (← wireId) (← wireEffect)))
+  | 29 => pure (.room (.castVote (← wireId) (← wireId) (← pick .approve [.approve, .reject, .abstain])))
+  | 30 => pure (.room (.cancelProposal (← wireId) (← wireId)))
+  | _  => pure (.room (.enact (← wireId) (← wireId) (← wireEffect)))
 
 /-- A signed action of constructor index `kind`, with a signature of the
     admitted length. -/

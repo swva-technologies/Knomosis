@@ -127,6 +127,7 @@ pub mod daemon;
 pub mod decoder;
 pub mod event;
 pub mod indexer;
+pub mod room;
 
 /// Crate name, mirrored from `Cargo.toml`.
 pub const CRATE_NAME: &str = "knomosis-indexer";

@@ -436,6 +436,22 @@ theorem productionApplyBudget_getBalance_of_not_written
       (balance_pair_ne h.2.1)]
     exact getBalance_setBalance_of_ne _ 0 recipient _ r a
       (balance_pair_ne h.1)
+  | room ra =>
+    rw [hact] at h
+    cases ra
+    case enact room n e =>
+      cases e
+      case payout r' recipient amount =>
+        simp only [Action.writeCells, RoomAction.writeCells, Action.stateWriteCells,
+          List.append_nil, List.mem_append, List.mem_cons, List.not_mem_nil, or_false,
+          not_or] at h
+        show LegalKernel.getBalance ((Laws.transfer r' (Governance.treasuryOf room) recipient
+          amount).apply_impl es.base) r a = _
+        simp only [Laws.transfer]
+        rw [getBalance_setBalance_of_ne _ r' recipient _ r a (balance_pair_ne h.1.2.1)]
+        exact getBalance_setBalance_of_ne _ r' _ _ r a (balance_pair_ne h.1.1)
+      all_goals rfl
+    all_goals rfl
   | topUpActionBudget recipient units =>
     rw [hact] at h
     simp only [Action.writeCells, Action.stateWriteCells, List.append_nil,
@@ -672,7 +688,8 @@ theorem writeSetComplete_stepFunction
           subst he
           exact h (List.mem_cons_of_mem _ (List.mem_append_left _
             (mem_writeCells_budget_credited st.action st.signer a units hc)))))
-    rfl
+    (fun _ h => roomDatum_nextGovernance_of_not_written _ st.action st.signer es.governance
+      fun hm => h (List.mem_cons_of_mem _ (List.mem_append_left _ hm)))
 
 /-! ## Inverting write-set membership
 
@@ -694,7 +711,7 @@ than argued.
     why `deriveNonceCellValue_correct` can be action-independent. -/
 theorem nonce_eq_signer (a : Action) (signer x : ActorId)
     (h : CellTag.nonce x ∈ a.writeCells signer) : x = signer := by
-  cases a <;> simp_all [Action.writeCells]
+  cases a <;> simp_all [Action.writeCells, not_mem_roomAction_writeCells, CellTag.isRoom]
 
 /-- Every action writes the signer's budget cell, so the
     derivation's second read is always available. -/
@@ -707,7 +724,7 @@ theorem budget_signer_mem (a : Action) (signer : ActorId) :
 theorem registry_cases (a : Action) (signer x : ActorId)
     (h : CellTag.registry x ∈ a.writeCells signer) :
     (∃ k, a = .replaceKey x k) ∨ (∃ pk, a = .registerIdentity x pk) := by
-  cases a <;> simp_all [Action.writeCells]
+  cases a <;> simp_all [Action.writeCells, not_mem_roomAction_writeCells, CellTag.isRoom]
 
 /-- A local-policy cell in the write set is the SIGNER's — an actor
     cannot declare a policy for anyone else — and only the two policy
@@ -715,7 +732,7 @@ theorem registry_cases (a : Action) (signer x : ActorId)
 theorem localPolicy_cases (a : Action) (signer x : ActorId)
     (h : CellTag.localPolicy x ∈ a.writeCells signer) :
     x = signer ∧ ((∃ p, a = .declareLocalPolicy p) ∨ a = .revokeLocalPolicy) := by
-  cases a <;> simp_all [Action.writeCells]
+  cases a <;> simp_all [Action.writeCells, not_mem_roomAction_writeCells, CellTag.isRoom]
 
 /-- A consumed cell in the write set carries the action's own deposit
     id, so the derivation's record is the action's own fields rather
@@ -724,13 +741,13 @@ theorem bridgeConsumed_cases (a : Action) (signer : ActorId) (d : LegalKernel.Br
     (h : CellTag.bridgeConsumed d ∈ a.writeCells signer) :
     (∃ r rcp amt, a = .deposit r rcp amt d) ∨
       (∃ rcp ua pam sa, a = .depositWithFee rcp ua pam d sa) := by
-  cases a <;> simp_all [Action.writeCells]
+  cases a <;> simp_all [Action.writeCells, not_mem_roomAction_writeCells, CellTag.isRoom]
 
 /-- The next-withdrawal-id counter is written by `withdraw` alone. -/
 theorem bridgeNextWdId_cases (a : Action) (signer : ActorId)
     (h : CellTag.bridgeNextWdId ∈ a.writeCells signer) :
     ∃ r s amt rcp, a = .withdraw r s amt rcp := by
-  cases a <;> simp_all [Action.writeCells]
+  cases a <;> simp_all [Action.writeCells, not_mem_roomAction_writeCells, CellTag.isRoom]
 
 end FaultProof
 end LegalKernel

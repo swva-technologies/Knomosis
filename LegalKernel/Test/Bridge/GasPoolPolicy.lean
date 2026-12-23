@@ -68,7 +68,7 @@ def pol : LocalPolicy := gasPoolPolicy mEth mBold
 def someUser : ActorId := 7
 
 /-- A representative non-transfer Action for EVERY frozen non-transfer
-    tag (1..25 — i.e. all of 0..25 except `transfer` = 0).  Used to
+    tag (1..31 — i.e. all of 0..31 except `transfer` = 0).  Used to
     drive `gasPoolPolicy_denies_all_non_transfer` across the whole
     non-transfer Action set, with no tag skipped. -/
 def nonTransferSamples : List (Nat × Action) :=
@@ -96,22 +96,18 @@ def nonTransferSamples : List (Nat × Action) :=
 /-- All GP.7.2 test cases. -/
 def tests : List TestCase :=
   [ -- ## Deny-list shape
-    { name := "GP.7.2: gasPoolDeniedTags = [1..25]"
+    { name := "GP.7.2: gasPoolDeniedTags = [1..31]"
     , body := do
-        assertEq (expected := (List.range 26).filter (· ≠ 0))
+        assertEq (expected := (List.range 32).filter (· ≠ 0))
           (actual := gasPoolDeniedTags) "deny-list contents"
-    }
-  , { name := "GP.7.2: gasPoolDeniedTags has 25 entries (1..25)"
-    , body := do
-        assertEq (expected := 25) (actual := gasPoolDeniedTags.length) "deny-list length"
     }
   , { name := "GP.7.2: 0 ∉ gasPoolDeniedTags (transfer survives)"
     , body := do
         assert (decide ((0 : Nat) ∉ gasPoolDeniedTags)) "0 should not be denied"
     }
-  , { name := "GP.7.2: every tag 1..25 ∈ gasPoolDeniedTags"
+  , { name := "GP.7.2: every tag 1..31 ∈ gasPoolDeniedTags"
     , body := do
-        for t in List.range 26 do
+        for t in List.range 32 do
           if t ≠ 0 then
             assert (decide (t ∈ gasPoolDeniedTags)) s!"tag {t} should be denied"
     }
@@ -128,7 +124,7 @@ def tests : List TestCase :=
     }
   , { name := "GP.7.2: Action.tag_lt_denyListBound term-level API"
     , body := do
-        let _f : (a : Action) → Action.tag a < 26 := Action.tag_lt_denyListBound
+        let _f : (a : Action) → Action.tag a < 32 := Action.tag_lt_denyListBound
         pure ()
     }
   , { name := "GP.7.2: mem_gasPoolDeniedTags_of_tag_ne_zero term-level API"
@@ -138,7 +134,7 @@ def tests : List TestCase :=
         pure ()
     }
   , -- ## Only-transfer outflow: every non-transfer Action is denied.
-    { name := "GP.7.2: gasPoolPolicy denies every non-transfer Action (tags 1..25)"
+    { name := "GP.7.2: gasPoolPolicy denies every non-transfer Action (tags 1..31)"
     , body := do
         for (tag, act) in nonTransferSamples do
           -- Sanity: the fixture's stated tag matches the Action's tag.

@@ -149,6 +149,7 @@ def encodeShortAction : Action → Stream
       (encodeShort ra.toNat ++ encodeShort pa.toNat)))
   | .reserveSwap fr tr user ai mao ra => 25 :: (encodeShort fr.toNat ++ (encodeShort tr.toNat ++
       (encodeShort user.toNat ++ (encodeShort ai ++ (encodeShort mao ++ encodeShort ra.toNat)))))
+  | .room a => UInt8.ofNat a.tag :: RoomAction.encodeFields a
 
 /-- Read a resource, an account and an amount, the fields of six kinds. -/
 def readMove (mk : ResourceId → ActorId → Amount → Action) (s : Stream) :
@@ -227,13 +228,20 @@ def readShortAction : Stream → Option (Action × Stream)
       let (mao, s) ← readAmount s
       let (ra, s) ← readId s
       return (.reserveSwap fr tr user ai mao ra, s)
-    | _ => none
+    | kind => do
+      let (a, s) ← (RoomAction.decodeFields kind s).toOption
+      return (.room a, s)
 
 /-- Read back an action, whatever follows it. -/
 theorem readShortAction_encode (a : Action) (rest : Stream) (hb : Action.fieldsBounded a)
     (hkey : registeredKeyFits a = true) :
     readShortAction (encodeShortAction a ++ rest) = some (a, rest) := by
   cases a with
+  | room a =>
+    have h := roomAction_roundtrip a rest hb
+    cases a <;>
+      simp only [Governance.RoomAction.tag] at h <;>
+      simp [encodeShortAction, readShortAction, Governance.RoomAction.tag, h, Except.toOption]
   | declareLocalPolicy p =>
     have h : Encodable.decode (T := LocalPolicy) (Encodable.encode p ++ rest) = .ok (p, rest) :=
       localPolicy_roundtrip p rest hb
@@ -271,6 +279,10 @@ theorem encodeShortAction_length_le (a : Action) (hb : Action.fieldsBounded a)
   have hid : ∀ x : UInt64, (encodeShort x.toNat).length ≤ 9 :=
     fun x => encodeShort_length_le x.toNat 8 x.toNat_lt
   cases a with
+  | room a =>
+    have := roomAction_length_le a hb
+    simp only [encodeShortAction, List.length_cons, LocalPolicy.MAX_POLICY_ENCODE_BYTES]
+    omega
   | declareLocalPolicy p =>
     have := hb.2.2
     show (LocalPolicy.encode p).length + 1 ≤ _

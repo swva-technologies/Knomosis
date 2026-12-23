@@ -65,6 +65,7 @@ agreement".
 import LegalKernel.FaultProof.CellStore
 import LegalKernel.FaultProof.CanonicalBounds
 import LegalKernel.FaultProof.StateCellsInjective
+import LegalKernel.FaultProof.RoomCells
 import LegalKernel.FaultProof.StepVariants
 import LegalKernel.Meta.Attributes
 
@@ -515,7 +516,8 @@ theorem writeSetComplete_of_field_footprints
     (h_ammDisabled : post.bridge.ammDisabled = pre.bridge.ammDisabled)
     (h_eb : ∀ a, CellTag.budget a ∉ action.writeCellsAt pre signer →
       post.budgets.balance a = pre.budgets.balance a)
-    (h_gov : post.governance = pre.governance) :
+    (h_gov : ∀ t, t ∉ action.writeCellsAt pre signer →
+      roomDatum post.governance t = roomDatum pre.governance t) :
     WriteSetComplete pre post action signer := by
   intro t h_notin
   cases t with
@@ -546,7 +548,62 @@ theorem writeSetComplete_of_field_footprints
     rw [getCellValue_budget, getCellValue_budget, h_eb a h_notin]
   | actionCost => exact absurd (List.mem_append_left _ List.mem_cons_self) h_notin
   | room _ | role _ _ | proposal _ _ | vote _ _ _ =>
-    simp only [getCellValue, h_gov]
+    rw [getCellValue_eq_value, getCellValue_eq_value, cellDatum_eq_roomDatum _ rfl,
+      cellDatum_eq_roomDatum _ rfl, h_gov _ h_notin]
+
+/-! ## A state from opened cells -/
+
+/-- The empty state with the cells `ts` written as `read` gives them;
+    `none` when `read` lacks one. -/
+def openedState (read : CellValueReader) (ts : List CellTag) : Option ExtendedState :=
+  (ts.mapM fun t => (read t).map (t, ·)).map (applyCellWrites .empty)
+
+/-- Writing a state's own values into another makes the two hold the same
+    wherever a value was written or they already agreed. -/
+private theorem cellDatum_applyCellWrites (es : ExtendedState)
+    (h_bounds : ExtendedState.CanonicalBounds es) : ∀ (ts : List CellTag) (target : ExtendedState),
+      (∀ t, t.appendOnly = true → getCellValue es t = canonicalAbsentValue t →
+        getCellValue target t = canonicalAbsentValue t) →
+      ∀ t, t ∈ ts ∨ cellDatum target t = cellDatum es t →
+        cellDatum (applyCellWrites target (ts.map fun u => (u, getCellValue es u))) t
+          = cellDatum es t := by
+  intro ts
+  induction ts with
+  | nil => intro _ _ t ht; exact ht.resolve_left List.not_mem_nil
+  | cons u rest ih =>
+    intro target h_absent t ht
+    have h_self := cellDatum_setCell_getCellValue target es u h_bounds (h_absent u)
+    refine ih _ (fun x h_kind h_v => ?_) t ?_
+    · rcases Classical.em (x = u) with rfl | hx
+      · rw [getCellValue_eq_value, h_self, ← getCellValue_eq_value, h_v]
+      · rw [getCellValue_setCell_ne _ _ _ _ hx]; exact h_absent x h_kind h_v
+    · rcases Classical.em (t = u) with rfl | hx
+      · exact .inr h_self
+      · rcases ht with ht | ht
+        · exact .inl ((List.mem_cons.mp ht).resolve_left hx)
+        · exact .inr ((cellDatum_setCell_ne target t u _ hx).trans ht)
+
+/-- **Cells read from a state open to a state that holds the same there.** -/
+theorem openedState_of_reads (es : ExtendedState) (h_bounds : ExtendedState.CanonicalBounds es)
+    (read : CellValueReader) (ts : List CellTag)
+    (h_read : ∀ t ∈ ts, read t = some (getCellValue es t)) :
+    ∃ es', openedState read ts = some es' ∧ ∀ t ∈ ts, cellDatum es' t = cellDatum es t := by
+  have h_ws : (ts.mapM fun t => (read t).map (t, ·))
+      = some (ts.map fun t => (t, getCellValue es t)) := by
+    clear h_bounds
+    induction ts with
+    | nil => rfl
+    | cons t rest ih =>
+      rw [List.mapM_cons, h_read t List.mem_cons_self,
+        ih fun u hu => h_read u (List.mem_cons_of_mem _ hu)]
+      rfl
+  refine ⟨_, by unfold openedState; rw [h_ws]; rfl, fun t ht =>
+    cellDatum_applyCellWrites es h_bounds ts .empty (fun t h_kind _ => ?_) t (.inl ht)⟩
+  rw [getCellValue_eq_value]
+  cases t <;> first
+    | exact Bool.noConfusion h_kind
+    | simp [cellDatum, ExtendedState.empty, KeyRegistry.empty, BridgeState.empty,
+        CellDatum.value, canonicalAbsentValue]
 
 end FaultProof
 end LegalKernel

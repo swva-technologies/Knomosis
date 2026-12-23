@@ -553,6 +553,22 @@ theorem pool_nondecreasing_of_does_not_debit
             getBalance_credit_nondecreasing _ toResource rLeg user gasPoolActor
               (Laws.reserveQuote es.base fromResource toResource reserveActor
                 amountIn)
+  | room a =>
+      -- A room pays from its treasury, which is not the pool.
+      intro _ _
+      have h_pay {r : ResourceId} {treasury recipient : ActorId} {amount : Amount}
+          (h : a.payment? = some (r, treasury, recipient, amount)) : treasury ≠ gasPoolActor := by
+        rcases a with _ | _ | _ | _ | _ | ⟨room, _, _ | _ | _⟩ <;> cases h
+        exact Governance.treasuryOf_ne (by decide) room
+      simp only [Action.toTransition]
+      cases h : a.payment? with
+      | none => exact Nat.le_refl _
+      | some p =>
+        obtain ⟨r, treasury, recipient, amount⟩ := p
+        refine Nat.le_trans (Nat.le_of_eq ?_)
+          (getBalance_credit_nondecreasing _ r rLeg recipient gasPoolActor amount)
+        exact (getBalance_setBalance_other es.base r rLeg treasury gasPoolActor _
+          (.inr (h_pay h))).symm
   | freezeResource r            => intro _ _; exact Nat.le_refl _
   | replaceKey actor key        => intro _ _; exact Nat.le_refl _
   | registerIdentity actor key  => intro _ _; exact Nat.le_refl _
@@ -673,7 +689,7 @@ private theorem covers_arith (w b b' g pool pool' : Nat) (hb : b' ≤ b + g)
     (hsafe : Action.doesNotDebitPoolAt 0 st.signer st.action)
     (hcov : weiPerBudgetUnit * es.budgets.total ≤ getBalance es.base 0 gasPoolActor) :
     weiPerBudgetUnit * es'.budgets.total ≤ getBalance es'.base 0 gasPoolActor := by
-  obtain ⟨_, hgate, b, hb, hes⟩ := apply_bridge_admissible_with_budget_eq_some_iff.mp hsuc
+  obtain ⟨_, hgate, b, hb, _, _, hes⟩ := apply_bridge_admissible_with_budget_eq_some_iff.mp hsuc
   have hbud : es'.budgets = b := by rw [← hes]
   rw [hbud]
   refine covers_arith _ _ _ _ _ _ (total_nextBudgets_le hb) hcov ?_

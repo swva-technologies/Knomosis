@@ -365,6 +365,8 @@ def bridgeAuthorizedAction : Action → Bool
   | .revokeLocalPolicy            => false
   -- A top-up is the user's own purchase, never a bridge attestation.
   | .topUpActionBudget _ _        => false
+  -- Rooms are run by their members and officers.
+  | .room _                       => false
   -- Index 23 (`ammSwap`) is RETIRED with the excised L1 embedded AMM;
   -- the constructor no longer exists, so no arm is needed.
   -- GP.11.10: `reclaimAmmReserves` (index 24) is bridge-attested —

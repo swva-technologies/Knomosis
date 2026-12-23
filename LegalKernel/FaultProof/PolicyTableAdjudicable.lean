@@ -47,7 +47,9 @@ open LegalKernel.Runtime
     fault-proof predicate cannot drift apart. -/
 @[api] theorem faultProofAdjudicable_eq_true_iff_tag (a : Action) :
     FaultProofAdjudicable a = true ↔ a.tag ∉ bulkTags := by
-  cases a <;> simp [FaultProofAdjudicable, Action.tag, bulkTags]
+  cases a with
+  | room ra => cases ra <;> simp [FaultProofAdjudicable, Action.tag, bulkTags, Governance.RoomAction.tag]
+  | _ => simp [FaultProofAdjudicable, Action.tag, bulkTags]
 
 /-- **A fault-proof-only table authorises only adjudicable actions.**
 

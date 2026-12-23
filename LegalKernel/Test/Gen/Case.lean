@@ -41,12 +41,13 @@ kinds, a user for budget purchases), and the action is usually about
 that signer; the nonce is
 usually the expected one; the signature usually passes `mockVerify`.
 The authority policy is the binary's own: the gas-pool and AMM-reserve
-deployment table, so the policy's refusals are exercised too.
+deployment table, so the policy's refusals are exercised too.  A room
+action is usually drawn from those the rooms accept in the case's turn.
 
 **Well-formedness.**  `wellFormed` is what the runtime maintains and
 the commitment assumes: every balance and bridge amount is under
 `Laws.maxAmount`, every pending withdrawal sits at its own id below
-`nextWdId`.  The distribution test checks every generated state
+`nextWdId`, every room record fits its encoding.  The distribution test checks every generated state
 against it.
 -/
 
@@ -142,6 +143,60 @@ def genDeclaredPolicy : Gen LocalPolicy := do
         let cap : LocalPolicyClause := .capAmount (← genResource) (← range 0 20)
         pick .empty [⟨[deny 110]⟩, ⟨[cap, deny 105]⟩, ⟨[deny 111]⟩, ⟨[cap, deny 106]⟩]) ]
 
+/-- The rooms a case draws from. -/
+def rooms : List Governance.RoomId := [1, 2, 3]
+
+/-- A voting rule: any quorum and threshold, short windows, and
+    sometimes no turn to vote in, which no law writes. -/
+def genRule : Gen Governance.VoteRule := do
+  pure { quorumBps := ← pick 0 [0, 2500, 6000, 10000], thresholdBps := ← pick 0 [0, 5000, 9000]
+         window := UInt64.ofNat (← weighted (range 1 4) [(12, range 1 4), (1, pure 0)])
+         delay := UInt64.ofNat (← range 0 2), grace := UInt64.ofNat (← range 1 6) }
+
+/-- A hash of the one admitted length. -/
+def genHash : Gen ByteArray := do pure ⟨Array.replicate 32 (UInt8.ofNat (← below 256))⟩
+
+/-- An effect of any kind.  A payout sometimes goes back into a treasury. -/
+def genEffect : Gen Governance.Effect := do
+  match ← below 4 with
+  | 0 => pure (.charter (← genHash) (← genEthAddress) (← genRule) (← genRule))
+  | 1 => pure (.officers (← genActor) (← genActor))
+  | _ => pure (.payout (← genResource)
+           (← pick 4 (Governance.treasuryOf 1 :: actors.drop 4)) (← range 0 12))
+
+/-- Rooms part way through their votes: a member joined in one of the
+    first turns, a proposal opened in one of the next, and a counter is
+    sometimes full. -/
+def genGovernance : Gen Governance.GovernanceState := do
+  let mut g := Governance.GovernanceState.empty
+  let user := pick 4 (actors.drop 4)
+  let counter := weighted (range 0 4) [(15, range 0 4), (1, pure (2 ^ 64 - 1))]
+  for room in rooms do
+    if ← chance 2 3 then
+      let r : Governance.Room :=
+        { registrar := ← user, steward := ← user, charterHash := ← genHash
+          exitAddress := ← genEthAddress, members := UInt64.ofNat (← counter)
+          charterRule := ← genRule, payoutRule := ← genRule }
+      g := { g with rooms := g.rooms.insert room r }
+      for a in actors.drop 4 do
+        if ← chance 2 3 then
+          g := { g with roles := g.roles.insert (room, a) (UInt64.ofNat (← range 0 3)) }
+      for number in ([0, 1] : List Governance.ProposalId) do
+        if ← chance 2 3 then
+          let p : Governance.Proposal :=
+            { effect := ← genEffect, rule := ← genRule
+              opened := UInt64.ofNat (← range 1 5)
+              electorate := UInt64.ofNat (← range 0 4), approve := UInt64.ofNat (← counter)
+              reject := UInt64.ofNat (← counter), abstain := UInt64.ofNat (← counter)
+              outcome := ← weighted (pure .pending)
+                [(6, pure .pending), (1, pure .enacted), (1, pure .cancelled)] }
+          g := { g with proposals := g.proposals.insert (room, number) p }
+          for a in actors.drop 4 do
+            if ← chance 1 3 then
+              let choice ← pick .approve [.approve, .reject, .abstain]
+              g := { g with votes := g.votes.insert ((room, number), a) choice }
+  pure g
+
 /-! ## States -/
 
 /-- A pre-state.  Each sub-state map is filled sparsely over the
@@ -160,6 +215,10 @@ def genState : Gen ExtendedState := do
   if ← chance 3 4 then
     for r in resources do
       base := setBalance base r ammReserveActor (← range AmmMath.minimumLiquidity 3000)
+  for r in resources do
+    for room in rooms do
+      if ← chance 3 4 then
+        base := setBalance base r (Governance.treasuryOf room) (← genBalance)
   let mut registry : KeyRegistry := ∅
   for a in actors do
     if ← chance 5 6 then registry := registry.insert a (mockPubKey a.toNat)
@@ -190,16 +249,18 @@ def genState : Gen ExtendedState := do
       boldCircuitClosed := ← chance 1 8,
       ammDisabled := ← chance 1 4 }
   pure { base, nonces, registry, bridge, localPolicies := policies, budgets,
-         actionCost := ← range 1 2 }
+         actionCost := ← range 1 2, governance := ← genGovernance }
 
 /-- What the runtime keeps true of every state and the commitment
-    relies on: balances and bridge amounts under `Laws.maxAmount`, and
-    every pending withdrawal stored at its own id below `nextWdId`. -/
+    relies on: balances and bridge amounts under `Laws.maxAmount`, room
+    records that fit their encoding, and every pending withdrawal stored at its own id below `nextWdId`. -/
 def wellFormed (es : ExtendedState) : Bool :=
   es.base.balances.toList.all (fun p => p.2.toList.all (fun q => decide (q.2 < Laws.maxAmount))) &&
   es.bridge.consumed.toList.all (fun p => decide (p.2.amount < Laws.maxAmount)) &&
   es.bridge.pending.toList.all (fun p =>
-    decide (p.1 < es.bridge.nextWdId ∧ p.2.wdId = p.1 ∧ p.2.amount < Laws.maxAmount))
+    decide (p.1 < es.bridge.nextWdId ∧ p.2.wdId = p.1 ∧ p.2.amount < Laws.maxAmount)) &&
+  es.governance.rooms.toList.all (fun p => decide (Encoding.Room.fieldsBounded p.2)) &&
+  es.governance.proposals.toList.all (fun p => decide (Encoding.Effect.fieldsBounded p.2.effect))
 
 /-! ## Actions -/
 
@@ -270,6 +331,33 @@ def genActionOfKind (es : ExtendedState) (signer : ActorId) (kind : Nat) : Gen A
         [(3, range (min 5 (bal r a)) (bal r a)), (1, genAmountFor (bal r a))]
       pure (.reserveSwap r toR a amountIn (← range 0 3) reserve)
 
+/-- A room action of constructor index `kind` and its signer, usually a
+    pair the rooms of `es` accept in turn `now`. -/
+def genRoomStep (es : ExtendedState) (now : Governance.Turn) (kind : Nat) :
+    Gen (ActorId × Action) := do
+  let g := es.governance
+  let effect ← genEffect
+  let proposals := g.proposals.toList
+  let candidates : List Governance.RoomAction ← match kind with
+    | 26 => rooms.mapM fun room => do
+        pure (.openRoom room (← genActor) (← genActor) (← genHash) (← genEthAddress)
+          (← genRule) (← genRule))
+    | 27 => pure (rooms.flatMap fun room => (actors.drop 4).flatMap fun a =>
+        [.setRole room a true, .setRole room a false])
+    | 28 => pure (rooms.flatMap fun room =>
+        ([0, 1, 2] : List Governance.ProposalId).map fun n => .propose room n effect)
+    | 29 => do
+        let choice ← pick .approve [.approve, .reject, .abstain]
+        pure (proposals.map fun (key, _) => .castVote key.1 key.2 choice)
+    | 30 => pure (proposals.map fun (key, _) => .cancelProposal key.1 key.2)
+    | _  => pure (proposals.flatMap fun (key, p) =>
+        [.enact key.1 key.2 p.effect, .enact key.1 key.2 effect])
+  let steps := (actors.drop 4).flatMap fun signer => candidates.map fun a => (signer, Action.room a)
+  let accepted := steps.filter fun (signer, a) => (nextGovernance now a signer g).isSome
+  let other : ActorId × Action := (← genActor, .room (.cancelProposal 1 2))
+  let any ← pick other steps
+  weighted (pure any) [(4, pick any accepted), (1, pure any)]
+
 /-! ## Cases -/
 
 /-- One adjudicated step's inputs. -/
@@ -293,10 +381,12 @@ def preferredSigner (kind : Nat) : Gen ActorId :=
   else if kind ∈ [20, 25] then pick 4 (actors.drop 4)
   else genActor
 
-/-- One case.  -/
-def genCase : Gen GenCase := do
+/-- One case, of a kind in `kinds`.  -/
+def genCase (kinds : List Nat := liveActionTags) : Gen GenCase := do
   let es ← genState
-  let kind ← pick 0 liveActionTags
+  let kind ← pick 0 kinds
+  let turn ← range 0 9
+  let idx := turn * Governance.slotsPerTurn + (← range 0 12)
   let signer ← weighted genActor [(7, preferredSigner kind), (3, genActor)]
   -- A delegated top-up needs a recipient that names the signer, which a
   -- drawn policy rarely does.
@@ -307,8 +397,8 @@ def genCase : Gen GenCase := do
     else if kind = 19 && (← chance 1 5) then
       pure { es with base := setBalance es.base 0 ammReserveActor (Laws.maxAmount - 1 - (← below 3)) }
     else pure es
-  let action ← genActionOfKind es signer kind
-  let idx ← range 0 12
+  let (signer, action) ← if kind ≥ 26 then genRoomStep es (Governance.turnOf idx) kind
+    else do pure (signer, ← genActionOfKind es signer kind)
   let expected := expectsNonce es signer
   let nonce ← weighted (pure expected) [(9, pure expected), (1, do pure (expected + (← range 1 2)))]
   let sig ← weighted (pure (mockSign ByteArray.empty ByteArray.empty))

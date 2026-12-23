@@ -45,7 +45,7 @@ theorem verifierAdmissible_iff {H : ByteArray → ByteArray} (hH : Hash32 H)
     (h_adj : FaultProofAdjudicable st.action = true)
     (h_ok : bundleShapeOk H (commitExtendedStateWith H es) st.action st.signer b = true) :
     verifierAdmissible verify T d (bundleValueAt b) st = true ↔
-      BridgeAdmissibleWith verify T.toPolicy d es st ∧ budgetGateAdmits es st = true
+      BridgeAdmissibleWith verify T.toPolicy d es st ∧ stepGatesAdmit es st = true
 ```
 
 - **Witness.**  The honest bundle for one transfer, which both sides

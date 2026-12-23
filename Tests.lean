@@ -165,6 +165,7 @@ import LegalKernel.Test.Bridge.CrossCheck.MigrationAttestation
 import LegalKernel.Test.Bridge.CrossCheck.Goldens
 -- Workstream H — fault-proof migration test suites.
 import LegalKernel.Test.FaultProof.Cell
+import LegalKernel.Test.Governance.Laws
 import LegalKernel.Test.Governance.State
 import LegalKernel.Test.FaultProof.Smt
 import LegalKernel.Test.FaultProof.StateRoot
@@ -408,6 +409,8 @@ def runSuites : IO UInt32 := do
   -- Workstream H — fault-proof migration suites.
   failed := failed + (← runAll "faultproof-cell"
                                     LegalKernel.Test.FaultProof.Cell.tests)
+  failed := failed + (← runAll "governance-laws"
+                                    LegalKernel.Test.Governance.Laws.tests)
   failed := failed + (← runAll "governance-state"
                                     LegalKernel.Test.Governance.State.tests)
   failed := failed + (← runAll "faultproof-smt"

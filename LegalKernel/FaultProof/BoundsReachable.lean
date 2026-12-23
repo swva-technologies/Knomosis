@@ -215,6 +215,14 @@ theorem balancesBounded_apply_impl (a : Action) (signer : ActorId) (s : State)
   | registerIdentity _ _ => exact hs
   | declareLocalPolicy _ => exact hs
   | revokeLocalPolicy => exact hs
+  -- A room action pays by the transfer law, or leaves the balances alone.
+  | room a =>
+      unfold Action.toTransition at hpre ⊢
+      cases hp : a.payment? with
+      | none => simpa only [hp] using hs
+      | some p =>
+        simp only [hp] at hpre ⊢
+        exact balancesBounded_setBalance (balancesBounded_setBalance_sub hs) hpre.2.2
   -- Credits: the bound is the precondition's own conjunct.
   | mint r to amount => exact balancesBounded_setBalance hs hpre.2
   | reward r to amount => exact balancesBounded_setBalance hs hpre.2

@@ -79,6 +79,7 @@ import LegalKernel.Authority.Crypto
 import LegalKernel.Authority.LocalPolicy
 import LegalKernel.Bridge.AddressBook
 import LegalKernel.Bridge.State
+import LegalKernel.Governance.Action
 
 namespace LegalKernel
 namespace Authority
@@ -286,6 +287,10 @@ inductive Action
       Frozen action index 25. -/
   | reserveSwap (fromResource toResource : ResourceId) (user : ActorId)
                 (amountIn minAmountOut : Amount) (reserveActor : ActorId)
+  /-- An action on a governed room (Genesis Plan §8.11), frozen indices
+      26 to 31 (`Governance.RoomAction.tag`).  Its effect on the rooms is
+      `Governance.RoomAction.apply`, run by the admission layer. -/
+  | room (a : Governance.RoomAction)
   -- Workstream-LX (LX.17): codegen-managed Lex constructors land
   -- between the fence markers below.  M1's example law (frozen
   -- index 17) deliberately does not extend `Action` — it lives
@@ -293,7 +298,7 @@ inductive Action
   -- M1.  M2 (LX.22 – LX.30) populates this fence as the kernel-
   -- built-in laws are re-expressed in Lex.
   -- Indices 8 to 11, 17, 18 and 21 to 23 are retired and never reused.
-  -- Future Lex-generated ctors (M2+) will append at index 26+.
+  -- Future Lex-generated ctors (M2+) will append at index 32+.
   -- BEGIN LEX-GENERATED (do not edit by hand)
   -- END LEX-GENERATED
   deriving Repr, DecidableEq
@@ -310,8 +315,10 @@ inductive Action
       the gas pool;
     * `freezeResource r` → `Laws.freezeResource r`;
     * the authority-level actions (`replaceKey`, `registerIdentity`,
-      the local-policy actions) → the kernel no-op `Laws.freezeResource 0`; their effect is
-      applied outside the kernel step by the admission layer. -/
+      the local-policy actions, the room actions) → the kernel no-op
+      `Laws.freezeResource 0`; their effect is applied outside the kernel
+      step by the admission layer;
+    * a room action that pays → `Laws.transfer` out of the treasury. -/
 def Action.toTransition (a : Action) (signer : ActorId) : Transition :=
   match a with
   | .transfer r s r' a            => Laws.transfer r s r' a
@@ -360,6 +367,10 @@ def Action.toTransition (a : Action) (signer : ActorId) : Transition :=
   -- (`Bridge.reserveSwapUserBinding`), never through the law's
   -- parameters — so it compiles directly to the kernel law.
   | .reserveSwap fr tr user ai mao ra => Laws.reserveSwap fr tr user ai mao ra
+  | .room a =>
+    match a.payment? with
+    | some (r, treasury, recipient, amount) => Laws.transfer r treasury recipient amount
+    | none => Laws.freezeResource 0
   -- Workstream-LX (LX.17): codegen-managed Lex transition
   -- arms land between the fence markers below.  Empty in M1;
   -- populated in M2 once the kernel-built-in laws are re-expressed

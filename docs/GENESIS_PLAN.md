@@ -2320,8 +2320,12 @@ treasury is an account no key can ever be written for, and `enact` is
 the only law that debits it.  Time is the turn of the step's log
 position.
 
-The state is `LegalKernel/Governance/State.lean` and its encoding
-`LegalKernel/Encoding/Governance.lean`.  Each entry is a cell of the
+The state is `LegalKernel/Governance/State.lean`, the six laws are
+`RoomAction.apply` in `LegalKernel/Governance/Action.lean`, and the
+encoding is `LegalKernel/Encoding/Governance.lean`.  `nextGovernance`
+runs the law beside the budget charge, in the runtime and in the dispute
+verifier alike, and refuses any other action that would take money from a
+treasury or write its key.  Each entry is a cell of the
 state root (kinds 15 to 18), and an empty component has none, so a
 deployment without rooms has the root it had before.  The full design is
 `docs/planning/governance_laws_design.md`.
@@ -5446,8 +5450,10 @@ Action.topUpActionBudget    := 20 -- Workstream GP (buy budget, §15E.4)
 -- excised L1-AMM ammSwap mirror); never reuse.
 Action.reclaimAmmReserves   := 24 -- Workstream GP (GP.11.10 reserve reclamation)
 Action.reserveSwap          := 25 -- Workstream SB (user-signed L2 AMM swap)
+-- 26 to 31: openRoom, setRole, propose, castVote, cancelProposal, enact
+-- (§8.11; one Lean constructor, `Action.room`).
 
--- Event constructors (frozen indices 0..24)
+-- Event constructors (frozen indices 0..30)
 Event.balanceChanged       := 0
 Event.nonceAdvanced        := 1
 Event.identityRegistered   := 2
@@ -5470,6 +5476,8 @@ Event.budgetConsumed             := 20 -- Workstream GP (GP.6.4 per-action debit
 Event.ammReservesReclaimed       := 22 -- Workstream GP (GP.11.10 reclamation)
 Event.reserveSwapExecuted        := 23 -- Workstream SB (user L2 swap)
 Event.reserveSeeded              := 24 -- Workstream SB (deposit seed leg)
+-- 25 to 30: roomOpened, roleSet, proposalOpened, voteCast,
+-- proposalCancelled, proposalEnacted (§8.11; one Lean constructor, `room`).
 ```
 
 Per-constructor field shapes are recorded in `docs/abi.md`

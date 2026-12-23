@@ -13,8 +13,7 @@
 //! `event_subscribe_cbe.json` is the hex of LEAN's
 //! `Encoding.Event.encode` (not a Rust self-encoding), so these
 //! tests prove the registry's leading-tag assumption against REAL
-//! Lean bytes for all 25 frozen constructors (tags 0..=24, through
-//! Workstream SB's `reserveSwapExecuted` / `reserveSeeded`).
+//! Lean bytes for every live tag.
 //!
 //! For each fixture entry this asserts:
 //!   * [`peek_event_tag`] reads exactly the entry's `tag` from the
@@ -214,7 +213,7 @@ fn lean_event_classify_known_matches_name() {
     }
 }
 
-/// The canonical entries cover every LIVE known tag exactly once —
+/// The canonical entries cover every LIVE known tag —
 /// a sync gate: if Lean appends a constructor, this fails until the
 /// fixture (and registry) catch up.  A fixture that
 /// carries a retired tag fails here too.
@@ -228,13 +227,15 @@ fn lean_event_canonical_covers_all_known_tags() {
         .map(|e| e.tag)
         .collect();
     canonical_tags.sort_unstable();
+    // A room event has a row for each effect it can carry.
+    canonical_tags.dedup();
     let expected: Vec<u64> = (0..KNOWN_EVENT_TAG_COUNT)
         .filter(|t| !RETIRED_EVENT_TAGS.contains(t))
         .collect();
     assert_eq!(
         canonical_tags, expected,
         "canonical entries must cover the live tags of 0..{KNOWN_EVENT_TAG_COUNT} \
-         (minus the retired tags) exactly once"
+         (minus the retired tags)"
     );
     // Every canonical tag resolves through the registry.
     for tag in &canonical_tags {

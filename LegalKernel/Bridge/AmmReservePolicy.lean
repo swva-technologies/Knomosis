@@ -43,14 +43,14 @@ Fund recovery needs no reserve signature either — the bridge-signed
 authority.
 
 **Deny-list maintenance contract (forcing function).**
-`ammReserveDeniedTags` is `List.range 26` = `[0, 1, …, 25]` — the
+`ammReserveDeniedTags` is `List.range 32` = `[0, 1, …, 31]` — the
 whole current frozen tag set.  This range is a manually-maintained
 constant: whenever a NEW Action constructor is appended at index N,
 this constant must be bumped to `List.range (N+1)`.  The maintenance
 is mechanically enforced by `Action.tag_lt_denyListBound` (already
 defined in `GasPoolPolicy.lean`), whose exhaustive `cases action`
 proof fails to elaborate the moment an Action constructor whose tag
-is `≥ 26` is added; `ammReservePolicy_denies_all` consumes that bound
+is `≥ 32` is added; `ammReservePolicy_denies_all` consumes that bound
 (via `mem_ammReserveDeniedTags`), so a forgotten range bump is a
 build break rather than a silent reserve-outflow escalation.
 
@@ -89,15 +89,15 @@ open LegalKernel.Encoding (Encodable)
 /-- The Action tags the AMM-reserve actor is forbidden from signing:
     EVERY constructor index.
 
-    `List.range 26 = [0, 1, …, 25]` — the whole current frozen Action
+    `List.range 32 = [0, 1, …, 31]` — the whole current frozen Action
     tag set, the retired index 23 included.  The reserve is a pure
     COUNTERPARTY: user-signed `reserveSwap` actions (25) trade against
     its balances and the bridge-signed `reclaimAmmReserves` (24)
     sweeps them, so no signature of its own is ever legitimate.  See
     the module docstring's maintenance contract: a new constructor at
-    index ≥ 26 forces a bump here, caught at build time by
+    index ≥ 32 forces a bump here, caught at build time by
     `ammReservePolicy_denies_all`. -/
-def ammReserveDeniedTags : List Nat := List.range 26
+def ammReserveDeniedTags : List Nat := List.range 32
 
 /-- The canonical `LocalPolicy` governing `ammReserveActor` outflow.
 
@@ -115,9 +115,9 @@ def ammReservePolicy : LocalPolicy :=
 /-! ## Deny-list membership (the forcing-function lemma) -/
 
 /-- Every Action's tag is a member of `ammReserveDeniedTags`.  Holds
-    because each current Action tag is `< 26`
+    because each current Action tag is `< 32`
     (`Action.tag_lt_denyListBound`) and the deny-list is every value
-    in `[0, 26)`. -/
+    in `[0, 32)`. -/
 theorem mem_ammReserveDeniedTags (action : Action) :
     Action.tag action ∈ ammReserveDeniedTags := by
   simp only [ammReserveDeniedTags, List.mem_range]
@@ -450,8 +450,8 @@ theorem ammReserveGenesisState_preserves_gasPool_localPolicy
 /-! ### CBE encoding prerequisites (GP.7.4 genesis-persistence pattern) -/
 
 /-- **`ammReservePolicy` satisfies the CBE encoding bounds.**  The
-    single-clause policy uses only `denyTags` with 26 entries (all
-    values < 26 < 2^64), well within the §3.0 field limits.  This
+    single-clause policy uses only `denyTags` with 32 entries (all
+    values < 32 < 2^64), well within the §3.0 field limits.  This
     is the prerequisite for the round-trip theorem below. -/
 theorem ammReservePolicy_fieldsBounded :
     Encoding.LocalPolicy.fieldsBounded ammReservePolicy := by
@@ -463,7 +463,7 @@ theorem ammReservePolicy_fieldsBounded :
   refine ⟨by decide, ?_⟩
   apply List.all_eq_true.mpr
   intro n hn
-  have hlt : n < 26 := by
+  have hlt : n < 32 := by
     simpa [ammReserveDeniedTags] using hn
   exact decide_eq_true (by omega)
 

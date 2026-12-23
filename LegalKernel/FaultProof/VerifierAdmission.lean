@@ -42,14 +42,6 @@ open LegalKernel.Authority
 open LegalKernel.Bridge
 open LegalKernel.Encoding (Action.fieldsBounded)
 
-/-! ## The cells admission reads -/
-
-/-- Every cell admission reads.  The nonce, the budgets, the balances, the
-    consumed deposit, a registered actor's key and the withdrawal counter
-    are cells the action writes; the action cost is read by every step. -/
-def admissionCells (a : Action) (signer : ActorId) : List CellTag :=
-  .actionCost :: a.writeCells signer ++ a.readCells signer
-
 /-! ## Admission reads nothing else -/
 
 /-- A balance after one write, at any cell. -/
@@ -72,6 +64,14 @@ private theorem pre_congr {es es' : ExtendedState} {a : Action} {signer : ActorI
   cases a with
   | distributeOthers => cases h_adj
   | proportionalDilute => cases h_adj
+  | room a =>
+    simp only [Action.toTransition]
+    cases h_pay : a.payment? with
+    | none => exact Iff.rfl
+    | some p =>
+      have h_cells := payment_cells h_pay signer
+      simp only [Laws.transfer, Laws.AmountBounded, getBalance_setBalance,
+        h _ _ (List.mem_append_left _ h_cells.1), h _ _ (List.mem_append_left _ h_cells.2)]
   | _ =>
     simp only [Action.writeCells, List.mem_cons, List.not_mem_nil, or_false, reduceCtorEq,
       CellTag.balance.injEq, or_imp, forall_and, and_imp, forall_eq_apply_imp_iff,
@@ -93,10 +93,10 @@ private theorem signer_mem_writeCells (a : Action) (signer : ActorId) :
     same budget gates. -/
 theorem admission_congr {verify : PublicKey → ByteArray → Signature → Bool}
     {P : AuthorityPolicy} {d : ByteArray} {es es' : ExtendedState} {st : SignedAction}
-    (h_adj : FaultProofAdjudicable st.action = true)
+    {idx : Nat} (h_adj : FaultProofAdjudicable st.action = true)
     (h : ∀ t ∈ admissionCells st.action st.signer, cellDatum es t = cellDatum es' t) :
     (BridgeAdmissibleWith verify P d es st ↔ BridgeAdmissibleWith verify P d es' st) ∧
-      budgetGateAdmits es st = budgetGateAdmits es' st := by
+      stepGatesAdmit es st idx = stepGatesAdmit es' st idx := by
   have written {t : CellTag} (ht : t ∈ st.action.writeCells st.signer) :
       cellDatum es t = cellDatum es' t :=
     h t (List.mem_cons_of_mem _ (List.mem_append_left _ ht))
@@ -166,85 +166,44 @@ theorem admission_congr {verify : PublicKey → ByteArray → Signature → Bool
       rw [Bool.eq_iff_iff, Option.isSome_iff_ne_none, Option.isSome_iff_ne_none, ne_eq, ne_eq,
         nextBudgets_eq_none_iff, nextBudgets_eq_none_iff, h_cost,
         budget (signer_mem_writeCells _ _).2]
-    unfold budgetGateAdmits
-    rw [h_width, h_topUp, h_pays]
+    have h_rooms := (nextGovernance_congr (Governance.turnOf idx) st.action st.signer
+      fun t ht => roomDatum_of_cellDatum (h t (List.mem_cons_of_mem _ ht))).1
+    unfold stepGatesAdmit
+    rw [h_width, h_topUp, h_pays, h_rooms]
 
 /-! ## The verifier's check -/
-
-/-- The empty state with the cells `ts` written as `read` gives them;
-    `none` when `read` lacks one. -/
-def openedState (read : CellValueReader) (ts : List CellTag) : Option ExtendedState :=
-  (ts.mapM fun t => (read t).map (t, ·)).map (applyCellWrites .empty)
 
 /-- **Is the action admissible, by the opened cells and the policy table
     alone?**  The runtime's own rule, evaluated on the opened cells; a
     missing cell admits nothing. -/
 def verifierAdmissible (verify : PublicKey → ByteArray → Signature → Bool) (T : PolicyTable)
-    (d : ByteArray) (read : CellValueReader) (st : SignedAction) : Bool :=
+    (d : ByteArray) (read : CellValueReader) (st : SignedAction) (l2LogIndex : Nat) : Bool :=
   match openedState read (admissionCells st.action st.signer) with
   | none    => false
   | some es => FaultProofAdjudicable st.action &&
-      decide (BridgeAdmissibleWith verify T.toPolicy d es st) && budgetGateAdmits es st
-
-/-- Writing a state's own values into another makes the two hold the same
-    wherever a value was written or they already agreed. -/
-private theorem cellDatum_applyCellWrites (es : ExtendedState)
-    (h_bounds : ExtendedState.CanonicalBounds es) : ∀ (ts : List CellTag) (target : ExtendedState),
-      (∀ t, t.appendOnly = true → getCellValue es t = canonicalAbsentValue t →
-        getCellValue target t = canonicalAbsentValue t) →
-      ∀ t, t ∈ ts ∨ cellDatum target t = cellDatum es t →
-        cellDatum (applyCellWrites target (ts.map fun u => (u, getCellValue es u))) t
-          = cellDatum es t := by
-  intro ts
-  induction ts with
-  | nil => intro _ _ t ht; exact ht.resolve_left List.not_mem_nil
-  | cons u rest ih =>
-    intro target h_absent t ht
-    have h_self := cellDatum_setCell_getCellValue target es u h_bounds (h_absent u)
-    refine ih _ (fun x h_kind h_v => ?_) t ?_
-    · rcases Classical.em (x = u) with rfl | hx
-      · rw [getCellValue_eq_value, h_self, ← getCellValue_eq_value, h_v]
-      · rw [getCellValue_setCell_ne _ _ _ _ hx]; exact h_absent x h_kind h_v
-    · rcases Classical.em (t = u) with rfl | hx
-      · exact .inr h_self
-      · rcases ht with ht | ht
-        · exact .inl ((List.mem_cons.mp ht).resolve_left hx)
-        · exact .inr ((cellDatum_setCell_ne target t u _ hx).trans ht)
+      decide (BridgeAdmissibleWith verify T.toPolicy d es st) && stepGatesAdmit es st l2LogIndex
 
 /-- **On cells read from a state, the verifier's check is the runtime's
     admission** at that state. -/
 private theorem verifierAdmissible_of_reads
     (verify : PublicKey → ByteArray → Signature → Bool) (T : PolicyTable) (d : ByteArray)
-    (es : ExtendedState) (st : SignedAction) (read : CellValueReader)
+    (es : ExtendedState) (st : SignedAction) (idx : Nat) (read : CellValueReader)
     (h_adj : FaultProofAdjudicable st.action = true) (h_bounds : ExtendedState.CanonicalBounds es)
     (h_read : ∀ t ∈ admissionCells st.action st.signer, read t = some (getCellValue es t)) :
-    verifierAdmissible verify T d read st
-      = decide (BridgeAdmissibleWith verify T.toPolicy d es st ∧ budgetGateAdmits es st = true) := by
-  have h_ws : ∀ ts : List CellTag, (∀ t ∈ ts, read t = some (getCellValue es t)) →
-      (ts.mapM fun t => (read t).map (t, ·)) = some (ts.map fun t => (t, getCellValue es t)) := by
-    intro ts
-    induction ts with
-    | nil => intro _; rfl
-    | cons t rest ih =>
-      intro h
-      rw [List.mapM_cons, h t List.mem_cons_self, ih fun u hu => h u (List.mem_cons_of_mem _ hu)]
-      rfl
-  have h_cells := cellDatum_applyCellWrites es h_bounds (admissionCells st.action st.signer)
-    .empty fun t h_kind _ => by
-      rw [getCellValue_eq_value]
-      cases t <;> first | exact Bool.noConfusion h_kind | simp [cellDatum, ExtendedState.empty, KeyRegistry.empty,
-        BridgeState.empty, CellDatum.value, canonicalAbsentValue]
+    verifierAdmissible verify T d read st idx
+      = decide (BridgeAdmissibleWith verify T.toPolicy d es st ∧ stepGatesAdmit es st idx = true) := by
+  obtain ⟨es', h_opened, h_cells⟩ := openedState_of_reads es h_bounds read _ h_read
   obtain ⟨h_adm, h_gate⟩ := admission_congr (verify := verify) (P := T.toPolicy) (d := d) h_adj
-    fun t ht => h_cells t (.inl ht)
-  unfold verifierAdmissible openedState
-  rw [h_ws _ h_read]
-  simp only [Option.map_some, h_adj, Bool.true_and, h_gate, decide_eq_decide.mpr h_adm]
+    (idx := idx) h_cells
+  unfold verifierAdmissible
+  rw [h_opened]
+  simp only [h_adj, Bool.true_and, h_gate, decide_eq_decide.mpr h_adm]
   simp [Bool.decide_and]
 
 /-- An action the width gate refuses is admitted on neither side. -/
-private theorem budgetGateAdmits_of_unbounded {st : SignedAction} (es : ExtendedState)
-    (h : ¬ Action.fieldsBounded st.action) : budgetGateAdmits es st = false := by
-  simp [budgetGateAdmits, widthGate, widthGateAt, h]
+private theorem stepGatesAdmit_of_unbounded {st : SignedAction} (es : ExtendedState)
+    (idx : Nat) (h : ¬ Action.fieldsBounded st.action) : stepGatesAdmit es st idx = false := by
+  simp [stepGatesAdmit, widthGate, widthGateAt, h]
 
 /-- **The verifier admits exactly what the runtime admits.**  Whatever
     bundle a responder submits, if it opens the step's cells against the
@@ -256,30 +215,24 @@ private theorem budgetGateAdmits_of_unbounded {st : SignedAction} (es : Extended
 @[headline "AD" "The verifier admits what the runtime admits"]
 theorem verifierAdmissible_iff {H : ByteArray → ByteArray} (hH : Hash32 H)
     (verify : PublicKey → ByteArray → Signature → Bool) (T : PolicyTable) (d : ByteArray)
-    (es : ExtendedState) (st : SignedAction) (b : MultiBundle)
+    (es : ExtendedState) (st : SignedAction) (idx : Nat) (b : MultiBundle)
     (h_wf : StateCellsWellFormed es) (h_bounds : ExtendedState.CanonicalBounds es)
     (h_cf : CollisionFreeOn (verifierPreimages H es st b) (cutHash H))
     (h_adj : FaultProofAdjudicable st.action = true)
     (h_ok : bundleShapeOk H (commitExtendedStateWith H es) st.action st.signer b = true) :
-    verifierAdmissible verify T d (bundleValueAt b) st = true ↔
-      BridgeAdmissibleWith verify T.toPolicy d es st ∧ budgetGateAdmits es st = true := by
+    verifierAdmissible verify T d (bundleValueAt b) st idx = true ↔
+      BridgeAdmissibleWith verify T.toPolicy d es st ∧ stepGatesAdmit es st idx = true := by
   by_cases h_action : Action.fieldsBounded st.action
   case neg =>
     unfold verifierAdmissible
     cases openedState (bundleValueAt b) (admissionCells st.action st.signer) <;>
-      simp [budgetGateAdmits_of_unbounded _ h_action]
+      simp [stepGatesAdmit_of_unbounded _ _ h_action]
   obtain ⟨h_src, h_read⟩ := bundleReads_of_shapeOk hH es st b h_wf h_bounds h_action h_cf h_ok
   have h_inj := (stepCells_keyInjective es st _ h_wf h_action (bundleNextWdId_lt b)
     (collisionFreeOn_stepCells h_cf)).mono fun _ => List.mem_append_left _
   rw [h_src] at h_inj
-  rw [verifierAdmissible_of_reads verify T d es st _ h_adj h_bounds fun t ht =>
-    h_read t (mem_frontierOf_of_mem _ h_inj t ?_), decide_eq_true_iff]
-  simp only [admissionCells, verifierCells, verifierWriteCells, List.cons_append,
-    List.mem_cons, List.mem_append] at ht ⊢
-  rcases ht with h | h | h
-  · exact .inl h
-  · exact .inr (.inl (.inl h))
-  · exact .inr (.inr h)
+  rw [verifierAdmissible_of_reads verify T d es st idx _ h_adj h_bounds fun t ht =>
+    h_read t (mem_multiFrontierOf_of_admissionCells es st h_inj t ht), decide_eq_true_iff]
 
 end FaultProof
 end LegalKernel

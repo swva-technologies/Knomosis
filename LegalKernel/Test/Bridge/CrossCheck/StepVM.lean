@@ -551,12 +551,12 @@ def tests : List Test.TestCase :=
               s!"{v}: the fold must move the root unless the width gate refuses the action"
           | _, _, _, _ => throw <| IO.userError "malformed multiproof golden"
     }
-  , { name := "every action kind has a write-set golden"
+  , { name := "every action kind the L1 settles has a write-set golden"
     , body := do
         let kinds := writeSetGoldens.filterMap fun
           | .obj (("actionKindByte", .num k) :: _) => some k
           | _ => none
-        Test.assertEq (expected := Test.liveActionTags)
+        Test.assertEq (expected := Test.l1ActionTags)
           (actual := kinds) "each live kind once, in order"
     }
   , { name := "write step_vm.json fixture file"

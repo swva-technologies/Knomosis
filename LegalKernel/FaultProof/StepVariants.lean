@@ -41,6 +41,24 @@ qualification.  The Lean compiler looks up
 `Action` argument; placing the definitions here aligns the
 namespace with the type. -/
 
+/-- The cells a room action writes.  A payout also moves two balances,
+    which lead. -/
+def RoomAction.writeCells (signer : ActorId) : Governance.RoomAction → List CellTag
+  | .openRoom room .. => [.room room]
+  | .setRole room actor _ => [.room room, .role room actor]
+  | .propose room n _ | .cancelProposal room n => [.proposal room n]
+  | .castVote room n _ => [.proposal room n, .vote room n signer]
+  | .enact room n (.payout r to _) =>
+      [.balance r (Governance.treasuryOf room), .balance r to, .proposal room n]
+  | .enact room n _ => [.room room, .proposal room n]
+
+/-- The cells a room action reads and does not write. -/
+def RoomAction.readCells (signer : ActorId) : Governance.RoomAction → List CellTag
+  | .propose room _ _ => [.room room, .role room signer]
+  | .castVote room _ _ => [.role room signer]
+  | .cancelProposal room _ => [.room room]
+  | .openRoom .. | .setRole .. | .enact .. => []
+
 /-- The cell tags an action writes.  Per the §4.13 contract,
     every action advances the signer's nonce; the per-action
     additional writes are captured by the per-variant arms below.
@@ -122,17 +140,19 @@ def Action.writeCells : Action → ActorId → List CellTag
   | .reserveSwap fr tr user _ _ ra, signer =>
       [.balance fr user, .balance fr ra, .balance tr ra, .balance tr user,
        .nonce signer, .budget signer]
+  | .room a, signer => RoomAction.writeCells signer a ++ [.nonce signer, .budget signer]
 
 /-- The cells admission reads besides those the action writes: the
     signer's key and policy, the policy of an actor whose budget somebody
-    else tops up, and the AMM kill switch for the two actions it
-    governs. -/
+    else tops up, the AMM kill switch for the two actions it governs,
+    and what a room's rules look at. -/
 def Action.readCells (a : Action) (signer : ActorId) : List CellTag :=
   .registry signer :: .localPolicy signer ::
     (match a with
      | .topUpActionBudget recipient _   => [.localPolicy recipient]
      | .reclaimAmmReserves _ _ _ _      => [.bridgeAmmDisabled]
      | .reserveSwap _ _ _ _ _ _         => [.bridgeAmmDisabled]
+     | .room a                          => RoomAction.readCells signer a
      | _                                => [])
 
 /-- The cells an action writes whose KEY is a function of the

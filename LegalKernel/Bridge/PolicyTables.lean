@@ -108,6 +108,11 @@ def ammReserveTable : PolicyTable where
         · subst h1
           simp [List.lookup, sequencerActor, gasPoolActor, and_assoc]
         · simp [h0, h1]
+    | room ra =>
+      cases ra <;>
+        simp [PolicyTable.permits, PolicyTable.kindAdmitted, PolicyTable.ruleFor, gasPoolTable,
+          PolicyRule.allows, PolicyRule.grantFor, gasPoolGrant, Action.tag,
+          Governance.RoomAction.tag]
     | _ =>
       simp [PolicyTable.permits, PolicyTable.kindAdmitted, PolicyTable.ruleFor, gasPoolTable, PolicyRule.allows,
         PolicyRule.grantFor, gasPoolGrant, Action.tag]
@@ -186,6 +191,10 @@ theorem reserveSwapBindingRule_allows (a : ActorId) (act : Action) :
     rw [h25]
     simp only [List.contains_cons, List.contains_nil, Bool.or_false, Bool.and_true,
       Bool.true_and, Bool.not_true, Bool.false_or, Bool.and_eq_true, beq_iff_eq]
+  | room ra =>
+    cases ra <;>
+      simp [reserveSwapBindingRule, reserveSwapBindingGrant, reserveSwapUserBinding,
+        PolicyRule.allows, PolicyRule.grantFor, Action.tag, Governance.RoomAction.tag]
   | _ =>
     simp [reserveSwapBindingRule, reserveSwapBindingGrant, reserveSwapUserBinding,
       PolicyRule.allows, PolicyRule.grantFor, Action.tag]
@@ -286,47 +295,62 @@ instance (a : ActorId) (act : Action) : Decidable (signerBinding a act) := by
 /-- A grant that binds kind `k`'s principal to the signer. -/
 def selfBoundGrant (k : Nat) : KindGrant := { kind := k, selfBound := true }
 
+/-- The room actions' kinds (26 to 31). -/
+def roomTags : List Nat := (List.range 6).map (· + 26)
+
+/-- A grant that refuses kind `k` whatever it names: no party is allowed. -/
+def refuseGrant (k : Nat) : KindGrant := { kind := k, counterparties := some [] }
+
 /-- The default rule of the binary: every principal-bearing kind bound
     to its signer (`transfer` 0, `replaceKey` 4, `withdraw` 14), the
     swap bound to its signer and the reserve (25), and every unbacked
-    supply mover refused (1, 2, 5, 6, 7).  Grants ascend by kind. -/
+    supply mover refused (1, 2, 5, 6, 7).  The room actions (26 to 31) are
+    refused until the L1 step verifier can settle one (plan GL.5a).  Grants
+    ascend by kind. -/
 def binaryRule : PolicyRule where
   grants := [selfBoundGrant 0, refuseKindGrant 1, refuseKindGrant 2, selfBoundGrant 4,
     refuseKindGrant 5, refuseKindGrant 6, refuseKindGrant 7, selfBoundGrant 14,
-    reserveSwapBindingGrant]
+    reserveSwapBindingGrant] ++ roomTags.map refuseGrant
   otherKinds := true
 
 /-- The binary's default rule allows exactly the bound actions that move
-    no unbacked supply.  Strategy: by action; each kind reads one grant,
+    no unbacked supply and touch no room.  Strategy: by action; each kind reads one grant,
     or none. -/
 @[api] theorem binaryRule_allows (a : ActorId) (act : Action) :
     binaryRule.allows a act = true ↔
-      act.tag ∉ unbackedMoverTags ∧ signerBinding a act := by
-  cases act <;>
-    simp [binaryRule, PolicyRule.allows, PolicyRule.grantFor, selfBoundGrant, refuseKindGrant,
+      act.tag ∉ unbackedMoverTags ∧ act.tag ∉ roomTags ∧ signerBinding a act := by
+  cases act
+  case room ra =>
+    cases ra <;> simp [binaryRule, PolicyRule.allows, PolicyRule.grantFor, selfBoundGrant,
+      refuseKindGrant, reserveSwapBindingGrant, refuseGrant, roomTags, KindGrant.allows,
+      Action.tag, Governance.RoomAction.tag, List.range, List.range.loop,
+      Action.counterparty?]
+  all_goals
+    simp [binaryRule, refuseGrant, roomTags, List.range, List.range.loop, PolicyRule.allows, PolicyRule.grantFor, selfBoundGrant, refuseKindGrant,
       reserveSwapBindingGrant, KindGrant.allows, Action.tag, Action.resource?,
       Action.principal?, Action.counterparty?, Action.amount?, unbackedMoverTags, signerBinding,
       reserveSwapUserBinding, Option.all]
   all_goals exact fun h _ => h
 
 /-- The restricted rows of `deploymentTable` (the gas pool's and the
-    reserve's) allow only bound actions that move no unbacked supply.
+    reserve's) allow only bound actions that move no unbacked supply and
+    touch no room.
     Strategy: each row grants only the pool's own capped transfer, or
     nothing. -/
 private theorem deploymentTable_row_binds (gas : Option GasPoolConfig)
     (amm : Option AmmReserveConfig) (row : PolicyRow)
     (hrow : row ∈ (deploymentTable gas amm).rows) (a : ActorId) (act : Action)
     (hallow : row.rule.allows a act = true) :
-    act.tag ∉ unbackedMoverTags ∧ signerBinding a act := by
+    act.tag ∉ unbackedMoverTags ∧ act.tag ∉ roomTags ∧ signerBinding a act := by
   cases gas <;> cases amm <;> simp [deploymentTable] at hrow <;>
     first
     | (rcases hrow with rfl | rfl)
     | subst hrow <;> skip
   all_goals
-    cases act <;>
-      simp_all [PolicyRule.allows, PolicyRule.grantFor, PolicyRule.deny, gasPoolRow, gasPoolGrant,
-        unbackedMoverTags, Action.tag, KindGrant.allows, Action.resource?, Action.principal?,
-        Action.counterparty?, Action.amount?, signerBinding, reserveSwapUserBinding, Option.all]
+    cases act <;> (try rename_i ra; cases ra) <;>
+      simp_all [Governance.RoomAction.tag, PolicyRule.allows, PolicyRule.grantFor, PolicyRule.deny, gasPoolRow, gasPoolGrant,
+        unbackedMoverTags, roomTags, List.range, List.range.loop, Action.tag, KindGrant.allows,
+        Action.resource?, Action.principal?, Action.counterparty?, Action.amount?, signerBinding, reserveSwapUserBinding, Option.all]
 
 /-- **The table the `knomosis` binary runs.**  The rows of
     `deploymentTable` (the gas pool's and the reserve's), with
@@ -341,7 +365,7 @@ def binaryTable (gas : Option GasPoolConfig) (amm : Option AmmReserveConfig) : P
     faultProofOnly := true }
 
 /-- **`binaryTable` is `deploymentPolicy` held to `signerBinding`,
-    without the unbacked supply movers.**  Strategy: the bulk setting
+    without the unbacked supply movers and the room actions.**  Strategy: the bulk setting
     refuses a subset of those kinds; a signer with a row gets that row's
     rule, which allows only bound, backed actions already
     (`deploymentTable_row_binds`); any other signer gets `binaryRule`
@@ -351,7 +375,7 @@ def binaryTable (gas : Option GasPoolConfig) (amm : Option AmmReserveConfig) : P
     (amm : Option AmmReserveConfig) (a : ActorId) (act : Action) :
     (binaryTable gas amm).toPolicy.authorized a act ↔
       (deploymentPolicy gas amm).authorized a act ∧ act.tag ∉ unbackedMoverTags ∧
-        signerBinding a act := by
+        act.tag ∉ roomTags ∧ signerBinding a act := by
   rw [← deploymentTable_agrees]
   show (binaryTable gas amm).permits a act = true ↔
     (deploymentTable gas amm).permits a act = true ∧ _
@@ -384,7 +408,7 @@ def binaryTable (gas : Option GasPoolConfig) (amm : Option AmmReserveConfig) : P
       cases amm with
       | none => rfl
       | some _ => exact (reserveSwapBindingRule_allows a act).2 hb.1
-    exact ⟨fun ⟨_, hu, hb⟩ => ⟨hdef hb, hu, hb⟩, fun ⟨_, hu, hb⟩ => ⟨hkind hu, hu, hb⟩⟩
+    exact ⟨fun ⟨_, hu, hb⟩ => ⟨hdef hb.2, hu, hb⟩, fun ⟨_, hu, hb⟩ => ⟨hkind hu, hu, hb⟩⟩
 
 /-- **The binary's table is bridge-backed** (plan CB.2): no signer may
     mint, burn, reward or bulk-move ETH or BOLD, so the chain-accounting

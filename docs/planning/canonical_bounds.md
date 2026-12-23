@@ -36,7 +36,7 @@ top-up, budget gates), `Bridge/State.lean` (`markConsumed`,
 * **Gate** — `Authority.widthGate` refuses the action before anything
   is applied.  It runs first in the budget gate chain, which both the
   runtime (`apply_bridge_admissible_with_budget`) and the fault-proof
-  core (`budgetGateAdmits`) evaluate, and the adjudicated step evaluates
+  core (`stepGatesAdmit`) evaluate, and the adjudicated step evaluates
   it too, so a crossing write is a no-op
   (`Runtime.runtimeFold_skips_crossing`,
   `FaultProof.stepFunction_of_crossing`) and a sequencer that skips the

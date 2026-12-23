@@ -347,14 +347,14 @@ status: baseline
 ```
 
 ## LegalKernel.FaultProof.apply_bridge_admissible_with_budget_eq
-status: approved
+status: proposed
 ```lean
 ∀ (x0 : LegalKernel.Authority.PublicKey → ByteArray → LegalKernel.Authority.Signature → Bool)
   (x1 : LegalKernel.Authority.AuthorityPolicy) (x2 : ByteArray)
   (x3 : LegalKernel.Authority.ExtendedState) (x4 : LegalKernel.Authority.SignedAction) (x5 : Nat)
   (x6 : LegalKernel.Bridge.BridgeAdmissibleWith x0 x1 x2 x3 x4),
   LegalKernel.Bridge.apply_bridge_admissible_with_budget x0 x1 x2 x3 x4 x5 x6 =
-    if LegalKernel.FaultProof.budgetGateAdmits x3 x4 = Bool.true then
+    if LegalKernel.FaultProof.stepGatesAdmit x3 x4 x5 = Bool.true then
       Option.some (LegalKernel.FaultProof.productionApplyBudget x3 x4 x5)
     else Option.none
 ```
@@ -973,27 +973,27 @@ status: approved
 ```
 
 ## LegalKernel.FaultProof.verifierAdmissible_iff
-status: approved
+status: proposed
 ```lean
 ∀ {x0 : ByteArray → ByteArray},
   LegalKernel.Bridge.Hash32 x0 →
     ∀ (x2 : LegalKernel.Authority.PublicKey → ByteArray → LegalKernel.Authority.Signature → Bool)
       (x3 : LegalKernel.Authority.PolicyTable) (x4 : ByteArray)
       (x5 : LegalKernel.Authority.ExtendedState) (x6 : LegalKernel.Authority.SignedAction)
-      (x7 : LegalKernel.FaultProof.MultiBundle),
+      (x7 : Nat) (x8 : LegalKernel.FaultProof.MultiBundle),
       LegalKernel.FaultProof.StateCellsWellFormed x5 →
         LegalKernel.FaultProof.ExtendedState.CanonicalBounds x5 →
-          LegalKernel.Bridge.CollisionFreeOn (LegalKernel.FaultProof.verifierPreimages x0 x5 x6 x7)
+          LegalKernel.Bridge.CollisionFreeOn (LegalKernel.FaultProof.verifierPreimages x0 x5 x6 x8)
               (LegalKernel.FaultProof.cutHash x0) →
             LegalKernel.FaultProof.FaultProofAdjudicable x6.action = Bool.true →
               LegalKernel.FaultProof.bundleShapeOk x0
-                    (LegalKernel.FaultProof.commitExtendedStateWith x0 x5) x6.action x6.signer x7 =
+                    (LegalKernel.FaultProof.commitExtendedStateWith x0 x5) x6.action x6.signer x8 =
                   Bool.true →
                 (LegalKernel.FaultProof.verifierAdmissible x2 x3 x4
-                      (LegalKernel.FaultProof.bundleValueAt x7) x6 =
+                      (LegalKernel.FaultProof.bundleValueAt x8) x6 x7 =
                     Bool.true ↔
                   LegalKernel.Bridge.BridgeAdmissibleWith x2 x3.toPolicy x4 x5 x6 ∧
-                    LegalKernel.FaultProof.budgetGateAdmits x5 x6 = Bool.true)
+                    LegalKernel.FaultProof.stepGatesAdmit x5 x6 x7 = Bool.true)
 ```
 
 ## LegalKernel.FaultProof.range_halves_on_response_agree
