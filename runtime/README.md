@@ -8,7 +8,7 @@
 
 # Knomosis Rust host-runtime workspace
 
-This directory houses the **14 workspace crates** that materialise
+This directory houses the **15 workspace crates** that materialise
 Knomosis's deployment-supplied substrates (cryptographic adaptors, L1
 event watcher, off-chain fault-proof observer), the host-level
 services Phase 5 deferred (network adaptor, event subscription,
@@ -79,6 +79,11 @@ it needs.  Current state:
     its own thread and replaces a process that fails.  Used by
     `knomosis-host` (writer) and `knomosis-faultproof-observer`
     (read-only).
+  * **`knomosis-blob`** — action data in EIP-4844 blobs
+    (`docs/planning/blob_da_design.md`).  Library.  Writes signed
+    actions in their short form, lays them out in slots and blobs, and
+    makes the commitments and proofs L1 checks, with `c-kzg`.  For the
+    batch poster and the watcher; the host does not link it.
   * **`knomosis-event-subscribe`** — RH-D event-subscription
     server.  Library + binary.  Tails Knomosis's transition log,
     extracts deployment-facing events via the Lean `knomosis`
@@ -266,6 +271,15 @@ runtime/
 ├── knomosis-kernel-process/            — client of `knomosis serve`
 │                                       (library)
 │
+├── knomosis-blob/                      — action data in blobs (library)
+│   ├── src/
+│   │   ├── posted.rs                — CBE signed action → short form
+│   │   ├── slots.rs                 — slots and blobs
+│   │   └── proofs.rs                — commitments, cell and element proofs
+│   └── tests/
+│       ├── lean_slots.rs            — held to `blob_slots.json`
+│       └── proofs.rs                — compared with `rust_eth_kzg`
+│
 ├── knomosis-l1-ingest/                 — RH-B L1 event watcher daemon
 │   ├── Cargo.toml
 │   ├── src/
@@ -383,7 +397,7 @@ cd runtime/
 # downloads the pinned 1.97 stable channel via rustup.
 cargo build --workspace --all-targets
 
-# Run every member crate's tests (~2 260 across the 14 crates).
+# Run every member crate's tests (~2 260 across the 15 crates).
 # `cargo test --workspace` is the canonical query; per-crate
 # breakdowns are recorded in CLAUDE.md's "Current development
 # status" section.

@@ -330,8 +330,15 @@ against `rust_eth_kzg` 0.10.0, which is a dev-dependency only.
   used, and it is maintained.  `alloy` already builds blob transactions
   with it, so the poster carries one library and not two.
 - **Both audits predate the versions named here.**  The audit covers a
-  2025 commit of `c-kzg`.  DA.4 reads the changes since then before the
-  version is pinned.
+  2025 commit of `c-kzg`.  DA.4 read every change to the C code between
+  the commit that fixed the audit's findings (`cd73526`) and 2.1.8, whose
+  published crate matches its tag in the five files that make commitments
+  and proofs.  In what a prover runs there are three: points at infinity
+  are left out before the multi-scalar multiplication, proofs are
+  converted to bytes in one batch, and the scaling step of the inverse
+  transform moved from the points to the coefficients.  The other
+  changes are renames, recovery and batch verification, which this design
+  does not use.  Tests compare the results with `rust_eth_kzg`.
 - Both libraries stand on `blst`, so agreement between them does not test
   the curve arithmetic.  The EVM precompiles in DA.3's tests do.
 - `blst` had one medium and two low findings in that audit, fixed since.
@@ -345,8 +352,13 @@ against `rust_eth_kzg` 0.10.0, which is a dev-dependency only.
 
     d39b9f2d047cc9dca2de58f264b6a09448ccd34db967881a6713eacacf0f26b7
 
-DA.4 pins it and compares its points with those the consensus
-specification publishes, which this note did not do.  The 64 points and
+The Rust binding compiles in the same points as three binary files, and
+`Cargo.lock` pins the crate that holds them by its SHA-256.  DA.4 compared
+the text file and the three binary files with
+`presets/mainnet/trusted_setups/trusted_setup_4096.json` in
+`ethereum/consensus-specs`: every point is the same.  `rust_eth_kzg`
+carries that JSON file byte for byte, so the test that compares the two
+libraries' commitments and proofs also guards the setup.  The 64 points and
 the one G2 point the L1 contract holds are derived from the same file by
 a script, and DA.3's tests check them.
 

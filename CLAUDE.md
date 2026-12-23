@@ -444,7 +444,7 @@ growth is expected; nothing pins them):
 | Surface | Tests | Canonical query |
 |---------|-------|-----------------|
 | Lean | ~2 320 in 154 suites | `lake test` |
-| Rust | ~2 130 across 14 crates | `cd runtime && cargo test --workspace` |
+| Rust | ~2 130 across 15 crates | `cd runtime && cargo test --workspace` |
 | Solidity | ~630 in 53 forge suites | `cd solidity && forge test` |
 
 A bare `lake test` runs on the FALLBACK hash, where the hash-dependent

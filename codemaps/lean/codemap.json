@@ -15,11 +15,11 @@
       "**/*.lean"
     ],
     "digest_algorithm": "sha256",
-    "source_digest": "c10413049a697bcde5cb905a6f14fe750b665f5ebe6e4c6d622669799f06de74"
+    "source_digest": "aa37b49a536e334d5ed152cee45327a819231926ba5c5ffb6426e41648dc6193"
   },
   "summary": {
-    "module_count": 355,
-    "declaration_count": 5524
+    "module_count": 356,
+    "declaration_count": 5533
   },
   "modules": [
     {
@@ -37942,6 +37942,7 @@
             "Action",
             "ExtendedState",
             "ExtendedState.empty",
+            "actions",
             "applyActionToBridgeState"
           ]
         },
@@ -38867,6 +38868,105 @@
             "entries",
             "happyFixtures",
             "timeoutFixtures"
+          ]
+        }
+      ]
+    },
+    {
+      "module": "LegalKernel.Test.Bridge.CrossCheck.BlobSlots",
+      "path": "LegalKernel/Test/Bridge/CrossCheck/BlobSlots.lean",
+      "declaration_count": 9,
+      "declarations": [
+        {
+          "kind": "namespace",
+          "name": "LegalKernel.Test.Bridge.CrossCheck",
+          "line": 25,
+          "called": []
+        },
+        {
+          "kind": "namespace",
+          "name": "BlobSlots",
+          "line": 26,
+          "called": [
+            "LegalKernel.Authority",
+            "LegalKernel.Test"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "rowsPerKind",
+          "line": 33,
+          "called": []
+        },
+        {
+          "kind": "def",
+          "name": "generated",
+          "line": 36,
+          "called": [
+            "Action.fieldsBounded",
+            "SignedAction",
+            "registeredKeyFits",
+            "rowsPerKind"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "largest",
+          "line": 42,
+          "called": [
+            "SignedAction",
+            "wireSignatureSize"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "actions",
+          "line": 48,
+          "called": [
+            "SignedAction",
+            "largest"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "hexStream",
+          "line": 53,
+          "called": [
+            "Json",
+            "Stream",
+            "hexFromBytes"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "buildFixture",
+          "line": 56,
+          "called": [
+            "Json",
+            "SignedAction",
+            "blobEncode",
+            "encode",
+            "hexStream",
+            "postedCodec",
+            "projectSigned"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "tests",
+          "line": 66,
+          "called": [
+            "BlobSlots",
+            "LegalKernel.Test.Bridge.CrossCheck",
+            "TestCase",
+            "assert",
+            "assertEq",
+            "blobDecode",
+            "blobEncode",
+            "liveActionTags",
+            "postedCodec",
+            "projectSigned",
+            "slotsPerBlob"
           ]
         }
       ]
@@ -50824,6 +50924,7 @@
             "TestCase",
             "actionFieldsForL1",
             "actionKindByte",
+            "actions",
             "apply_bridge_admissible_with_budget_eq",
             "apply_bridge_admissible_with_eq_productionApply",
             "assert",
@@ -59365,6 +59466,7 @@
             "TestCase",
             "assert",
             "assertEq",
+            "largest",
             "nonceWitnessGenesis",
             "widthGate"
           ]
@@ -65668,7 +65770,7 @@
         {
           "kind": "def",
           "name": "runSuites",
-          "line": 220,
+          "line": 221,
           "called": [
             "failed",
             "runAll"
@@ -65677,7 +65779,7 @@
         {
           "kind": "def",
           "name": "main",
-          "line": 498,
+          "line": 500,
           "called": [
             "runSuites",
             "seed"

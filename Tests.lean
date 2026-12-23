@@ -157,6 +157,7 @@ import LegalKernel.Test.Bridge.CrossCheck.DepositReceiptHash
 import LegalKernel.Test.Bridge.CrossCheck.DepositFeeSplit
 import LegalKernel.Test.Bridge.CrossCheck.Ingest
 import LegalKernel.Test.Bridge.CrossCheck.SigningInput
+import LegalKernel.Test.Bridge.CrossCheck.BlobSlots
 import LegalKernel.Test.Bridge.CrossCheck.AmmMath
 import LegalKernel.Test.Bridge.CrossCheck.EventCbe
 import LegalKernel.Test.Bridge.CrossCheck.WithdrawalProof
@@ -392,6 +393,7 @@ def runSuites : IO UInt32 := do
   failed := failed + (← runAll "crosscheck-ingest"  Bridge.CrossCheck.Ingest.tests)
   failed := failed + (← runAll "crosscheck-signing-input"
                                     Bridge.CrossCheck.SigningInput.tests)
+  failed := failed + (← runAll "crosscheck-blob-slots" Bridge.CrossCheck.BlobSlots.tests)
   failed := failed + (← runAll "crosscheck-amm-getamountout"
                                     Bridge.CrossCheck.AmmMathCrossCheck.tests)
   failed := failed + (← runAll "crosscheck-event-cbe"
