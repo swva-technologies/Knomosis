@@ -12,9 +12,8 @@ It names what MV.1 proves and with which tools.  It starts from
 `docs/planning/prior_art.md` §4, which this note overtakes: much of what
 follows appeared after it was written.
 
-**Status: draft.  The verdict is "go, if the trial of section 6 passes".
-That trial has not run, so nothing below was tried on our own contracts
-except where it says so.**
+**Status: proposed.  The verdict is "go".  The trial of section 6 ran on
+our own bytes on 2026-12-23 and passed all four steps.**
 
 ## 1. The verdict
 
@@ -112,29 +111,63 @@ keep it in step with Lean.
 
 ## 6. The trial
 
-It decides between go and no-go, and runs in a scratch directory.
+It ran on 2026-12-23 in a scratch directory, on Blanc at commit 7ae11a1
+and Lean v4.37.1, with four cores and 15 GB of memory.
 
-1. Wrap `SmtMultiVerifier.roots` in a contract of its own and lift its
-   bytes.  Pass: Blanc's checker accepts the certificate.
-2. Lift `KnomosisStepVMRoot` and `KnomosisAdmission` whole.  Pass: the
-   producer finishes, and one entry's check stays under 8 GB.
-3. Prove `reverseBytes` and `leafHash` equal to their Lean definitions
-   from the bytes.  Pass: done in a day.
-4. Prove the loop of `_climb` equal to the walk along one path.  This is
-   the hard step.  Pass: done in a week, with a size from which the rest
-   can be estimated.
+| Step | Pass mark | Result |
+|---|---|---|
+| 1. Lift a wrapper of `SmtMultiVerifier.roots` | The checker accepts the certificate | Accepted: 2,896 bytes, 50 s, 3.0 GB |
+| 2. Lift both large contracts whole | One entry's check under 8 GB | All entries of `KnomosisStepVMRoot` (318) in 600 s and 5.2 GB, of `KnomosisAdmission` (324) in 393 s and 4.4 GB |
+| 3. `reverseBytes` and `leafHash` from the bytes | A day | Proved, in under an hour |
+| 4. The loop of `_climb` equals the walk along one path | A week | Proved the same day, about 40 minutes after step 3 |
 
-If 1 or 2 fails, the fallback is the same target on Yul semantics, with
-the compiler from Yul down named as trusted.  If 4 fails, it is a no-go,
-and §11.3 of the plan says what follows: the M4 tag waits.
+Every theorem rests on `propext`, `Classical.choice` and `Quot.sound`
+only.
+
+**What step 4 says.**  From any state of the loop, the deployed code
+reverts exactly where the climb refuses a lone leaf.  Otherwise it returns
+the climb's two hashes, leaves the cursor where the climb leaves it, and
+touches no other memory above the scratch space.  The climb it is compared
+with goes one level at a time, so the proof covers the code's jump over
+runs of empty siblings, its reload of the mask word and the five functions
+it calls.
+The climb is stated over 256-bit words; tying it to `multiWalk` over byte
+strings is part of MV.1b.
+
+**The method that worked.**  Blanc's own proofs track gas and the whole
+machine.  Ours do not need to: 700 lines give a gas-free interpreter for
+the lifted program, its agreement with every run of the bytes that does
+not halt exceptionally, and one rewriting rule for each instruction.  A
+goal about a function then rewrites to the values it returns, and what is
+left is arithmetic.  Loops are ordinary inductions.
+
+**What that leaves out.**  A run that halts exceptionally, by running out
+of gas or stack, is a revert to its caller, so equality does not need it.
+That an honest input never does so is the gas bound, and belongs to MV.2.
+
+**Found on the way.**  `solc` appends a metadata hash to the bytes.  A
+byte of it can look like a jump target, and in `KnomosisStepVMRoot` one
+did, so the lifter refused the contract.  Built without metadata
+(`cbor_metadata = false`, `bytecode_hash = "none"`) it lifts, and is 54
+bytes shorter.  MV.1a makes that the release setting.
+
+**The size of the rest.**  The certificate of `KnomosisStepVMRoot` has
+25,199 nodes.  The climb and its helpers are about 570 of them, 2%, and
+took about 420 lines.  At that rate the contract is some 20,000 lines,
+less what repeats: its cell derivations share their decoding.  Two things
+the climb did not exercise will cost more than the rate says: arrays of
+structs in memory, which need a separation argument, and the long
+decoding of calldata.  The published proofs of contracts this size took 18
+to 30 hours of agent time, and nothing in the trial points to a different
+order.
 
 ## 7. What follows for the plan
 
-On a go, MV.1 splits into these units, each of size L.
+MV.1 splits into these units, each of size L.
 
 | Unit | What |
 |---|---|
-| MV.1a | `verification/`: the pinned dependencies, the gates, and a certificate for the release bytes regenerated and compared in CI |
+| MV.1a | `verification/`: the pinned dependencies, the interpreter layer of section 6, the gates, builds without metadata, and a certificate for the release bytes regenerated and compared in CI |
 | MV.1b | The walk: `SmtMultiVerifier.roots` equals `SmtMultiProof.root` |
 | MV.1c | The derived cells: `StepWrites` equals `derivedCellValue`, kind by kind |
 | MV.1d | The entry point: calldata decoding, the verdict on every input |
