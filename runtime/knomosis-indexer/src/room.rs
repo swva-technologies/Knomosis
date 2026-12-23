@@ -16,6 +16,10 @@ use crate::event::{ActorId, Amount, EthAddress, ResourceId};
 /// The number of a room.
 pub type RoomId = u64;
 
+/// The bit that makes a room's number the account of its treasury (Lean's
+/// `Governance.firstTreasury`).
+pub const TREASURY_BIT: u64 = 1 << 63;
+
 /// The number of a proposal in its room.
 pub type ProposalId = u64;
 
@@ -79,6 +83,51 @@ pub enum Choice {
     Reject,
     /// Counted toward the quorum only.
     Abstain,
+}
+
+/// Where a proposal stands.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum Outcome {
+    /// Open, or closed and not acted on.
+    Pending,
+    /// Its effect has been applied.
+    Enacted,
+    /// The steward cancelled it.
+    Cancelled,
+}
+
+/// A room, as the kernel holds it.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct Room {
+    /// The account that admits members.
+    pub registrar: ActorId,
+    /// The account that may cancel proposals.
+    pub steward: ActorId,
+    /// The charter and the rules.
+    pub charter: Charter,
+    /// How many members it has now.
+    pub members: u64,
+}
+
+/// A proposal with its tally, as the kernel holds it.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct Proposal {
+    /// What enacting it does.
+    pub effect: Effect,
+    /// The rule in force when it opened.
+    pub rule: VoteRule,
+    /// The turn it opened in.
+    pub opened: u64,
+    /// How many members the room had then.
+    pub electorate: u64,
+    /// Votes for.
+    pub approve: u64,
+    /// Votes against.
+    pub reject: u64,
+    /// Abstentions.
+    pub abstain: u64,
+    /// Where it stands.
+    pub outcome: Outcome,
 }
 
 /// One of the six things an account may do to a room.

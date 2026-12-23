@@ -427,7 +427,7 @@ key-rotation permission.
 
 ### 5.3 The `Event` constructors
 
-Event tags run from 0 to 24.  Tags 5 to 7, 13 to 15, 19 and 21 belonged to
+Event tags run from 0 to 30.  Tags 5 to 7, 13 to 15, 19 and 21 belonged to
 deleted events and are permanent holes, refused by every decoder and
 never reused.  Tags 16 and up are in §5.4:
 
@@ -2036,9 +2036,7 @@ graceful drain.
   * Engineering plan:
     `docs/dev_history/rust_host_runtime_plan.md` §RH-D; gas-pool
     event variants: `docs/dev_history/unified_gas_pool_plan.md` §GP.6.3.
-  * Event constructor table (frozen indices 0..24, including the
-    Workstream-GP gas-pool family 16..22 and the Workstream-SB
-    pair 23/24):
+  * Event constructor table (frozen indices 0..30):
     `LegalKernel/Events/Types.lean` + §5.3.
   * Event-extraction reference function:
     `LegalKernel/Events/Extract.lean::extractEvents`.
@@ -2150,12 +2148,17 @@ re-deriving keys from the source.
 
 ### 11A.1 Storage layout
 
-The indexer's state is the `kv` table under three reserved key prefixes:
+The indexer's state is the `kv` table under these reserved key prefixes:
 
 | Prefix | Length    | Content                                | Value format          |
 |--------|-----------|----------------------------------------|-----------------------|
 | `b/`   | 18 bytes  | balance for `(actor, resource)`        | 32-byte BE integer    |
 | `u/`   | 10 bytes  | action budget for `actor`              | 32-byte BE integer    |
+| `n/`   | 10 bytes  | next nonce of `actor`                  | 8-byte BE integer     |
+| `k/`   | 10 bytes  | public key of `actor`                  | the key's bytes       |
+| `a/`   | 22 bytes  | account registered for an L1 address   | 8-byte BE actor id    |
+| `r/`   | 10 bytes  | a governed room                        | the kernel's cell value |
+| `p/`   | 18 bytes  | a proposal of a room, `(room, number)` | the kernel's cell value |
 | `c/`   | varies    | indexer control cells                  | UTF-8 or fixed-width  |
 
 ### 11A.2 Balance key layout
@@ -2183,7 +2186,7 @@ tuples in lex order.
 | Key             | Value type           | Content                                  |
 |-----------------|----------------------|------------------------------------------|
 | `c/cursor`      | 8-byte BE u64        | Last successfully-processed event seq   |
-| `c/identifier`  | UTF-8 text           | Indexer identifier (e.g. `knomosis-indexer/v2`) |
+| `c/identifier`  | UTF-8 text           | Indexer identifier (e.g. `knomosis-indexer/v3`) |
 
 The cursor advances atomically with each batch's balance
 updates inside a single `Storage::transaction`.  On restart,
@@ -2235,6 +2238,22 @@ inside one transaction (§11A.6).
 | 16  | `depositWithFeeCredited` | `budget[recipient] += units` |
 | 17  | `actionBudgetTopUp`      | `budget[recipient] += units` |
 | 20  | `budgetConsumed`         | `budget[actor] -= amount`   |
+
+**Accounts (`n/`, `k/` and `a/`):**
+
+| Tag | Event                | Effect                                               |
+|-----|----------------------|------------------------------------------------------|
+| 1   | `nonceAdvanced`      | `nonce[actor] = newNonce`                            |
+| 2   | `identityRegistered` | `key[actor] = key`; an actor's first key also sets `account[address of key] = actor`, unless that address has an account |
+| 3   | `identityRevoked`    | `key[actor]` is removed                              |
+
+Only a first key names an address: a holder may replace its key by
+anyone's public key, and must not take that person's place by it.
+
+**Rooms (`r/` and `p/`):** tags 25 to 30 replay `RoomAction.apply` over
+the records, with the turn read off the sequence number.  The cells are
+the bytes the kernel holds (`getCellValue`), which
+`room_records.json` checks.
 
 The balance dispatch is **idempotent under `BalanceChanged`
 priority**: if a single batch contains both a typed event (e.g.

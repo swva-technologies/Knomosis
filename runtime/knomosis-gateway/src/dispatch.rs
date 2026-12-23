@@ -84,6 +84,18 @@ pub fn dispatch(route: &Route, state: &AppState, payload: &RequestPayload) -> Ro
         Route::ActorBudget { actor } => with_reads(state, |reads| {
             crate::reads::budget::actor_budget(reads, *actor)
         }),
+        Route::ActorAccount { actor } => with_reads(state, |reads| {
+            crate::reads::accounts::actor_account(reads, *actor)
+        }),
+        Route::AddressAccount { address } => with_reads(state, |reads| {
+            crate::reads::accounts::address_account(reads, address)
+        }),
+        Route::Room { room } => {
+            with_reads(state, |reads| crate::reads::rooms::room_view(reads, *room))
+        }
+        Route::Proposal { room, proposal } => with_reads(state, |reads| {
+            crate::reads::rooms::proposal_view(reads, *room, *proposal)
+        }),
         Route::Pool { pool, resource } => with_reads(state, |reads| {
             crate::reads::pools::pool_view(reads, *pool, *resource)
         }),

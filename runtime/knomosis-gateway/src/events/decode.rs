@@ -121,7 +121,7 @@ struct Rendered {
 }
 
 /// `0x`-hex encode a byte field (§6.2).
-fn hex(bytes: &[u8]) -> String {
+pub(crate) fn hex(bytes: &[u8]) -> String {
     use std::fmt::Write;
     let mut out = String::with_capacity(2 + bytes.len() * 2);
     out.push_str("0x");
@@ -352,7 +352,7 @@ fn render_known(event: &Event) -> Rendered {
     }
 }
 
-fn vote_rule(rule: &VoteRule) -> Value {
+pub(crate) fn vote_rule(rule: &VoteRule) -> Value {
     json!({
         "quorumBps": rule.quorum_bps.to_string(),
         "thresholdBps": rule.threshold_bps.to_string(),
@@ -362,7 +362,7 @@ fn vote_rule(rule: &VoteRule) -> Value {
     })
 }
 
-fn charter(charter: &Charter) -> Value {
+pub(crate) fn charter(charter: &Charter) -> Value {
     json!({
         "charterHash": hex(&charter.charter_hash),
         "exitAddress": hex(&charter.exit_address),
@@ -371,7 +371,7 @@ fn charter(charter: &Charter) -> Value {
     })
 }
 
-fn effect(effect: &Effect) -> Value {
+pub(crate) fn effect(effect: &Effect) -> Value {
     match effect {
         Effect::Charter(to) => json!({ "kind": "charter", "charter": charter(to) }),
         Effect::Officers { registrar, steward } => json!({

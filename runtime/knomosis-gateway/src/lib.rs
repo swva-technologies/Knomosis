@@ -30,8 +30,10 @@
 //!   * `GET /v1/info` — deployment metadata: deployment id + admission
 //!     stage (config echo), the host / event-subscribe wire protocol
 //!     versions, and the live indexer cursor (G1.8).
-//!   * the read endpoints — `GET /v1/actors/{id}/balances[/{resource}]`,
-//!     `/budget`, and `GET /v1/pools/{pool}?resource=` (G1.6b / G1.7).
+//!   * the read endpoints — `GET /v1/addresses/{address}`,
+//!     `GET /v1/actors/{id}`, `/balances[/{resource}]` and `/budget`,
+//!     `GET /v1/pools/{pool}?resource=`, and
+//!     `GET /v1/rooms/{room}[/proposals/{proposal}]`.
 //!   * the submit path — `POST /v1/actions` (G2), forwarding client-signed
 //!     `SignedAction` bytes opaquely to the host.
 //!   * the events track — `GET /v1/events` backfill + `GET /v1/events/stream`

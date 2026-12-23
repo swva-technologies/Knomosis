@@ -24,6 +24,7 @@ because the forge suites read most of them too.
 | `l1_ingest.json`: generated runs of L1 events through `Bridge.ingest` | `Ingest.lean` | `knomosis-l1-ingest/tests/lean_ingest.rs` |
 | `policy_table.json` | `PolicyTable.lean` | `knomosis-l1-ingest/tests/cross_stack_policy_table.rs` |
 | `event_subscribe_cbe.json` | `EventCbe.lean` | `tests/cross_stack_lean_event.rs` in `knomosis-event-subscribe`, `knomosis-indexer` and `knomosis-gateway` |
+| `room_records.json` | `RoomRecords.lean` | `tests/lean_rooms.rs` in `knomosis-indexer` |
 | `observer_game_traces.json` | `ObserverGameTraces.lean` | `knomosis-faultproof-observer/tests/observer_game_traces.rs` |
 
 `lake test` fails when a committed corpus differs from what Lean writes

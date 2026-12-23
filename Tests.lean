@@ -161,6 +161,7 @@ import LegalKernel.Test.Bridge.CrossCheck.SigningInput
 import LegalKernel.Test.Bridge.CrossCheck.BlobSlots
 import LegalKernel.Test.Bridge.CrossCheck.AmmMath
 import LegalKernel.Test.Bridge.CrossCheck.EventCbe
+import LegalKernel.Test.Bridge.CrossCheck.RoomRecords
 import LegalKernel.Test.Bridge.CrossCheck.WithdrawalProof
 import LegalKernel.Test.Bridge.CrossCheck.MigrationAttestation
 import LegalKernel.Test.Bridge.CrossCheck.Goldens
@@ -402,6 +403,8 @@ def runSuites : IO UInt32 := do
                                     Bridge.CrossCheck.AmmMathCrossCheck.tests)
   failed := failed + (← runAll "crosscheck-event-cbe"
                                     Bridge.CrossCheck.EventCbe.tests)
+  failed := failed + (← runAll "crosscheck-room-records"
+                                    Bridge.CrossCheck.RoomRecords.tests)
   failed := failed + (← runAll "crosscheck-withdrawal-proof"
                                     Bridge.CrossCheck.WithdrawalProof.tests)
   failed := failed + (← runAll "crosscheck-migration-attestation"

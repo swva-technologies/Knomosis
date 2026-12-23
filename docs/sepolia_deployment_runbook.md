@@ -380,6 +380,8 @@ server-to-server topology (§7.1) is preferred.
 |---------------|---------|
 | `GET /readyz` | readiness (auth-exempt) — 200 once host+subscribe+indexer are reachable |
 | `GET /v1/info` | deploymentId, admission stage, wire-protocol versions, indexer cursor, action cost |
+| `GET /v1/addresses/{address}`, `GET /v1/actors/{id}` | an account: signer address and next nonce |
+| `GET /v1/rooms/{room}` · `…/proposals/{proposal}` | a governed room; a proposal and its tally |
 | `GET /v1/actors/{id}/balances` · `…/balances/{resource}` | per-actor balances (ETag/304 revalidation) |
 | `GET /v1/actors/{id}/budget` | the actor's prepaid action budget |
 | `GET /v1/pools/{pool}?resource={0\|1}` | gas-pool ledger (0=ETH, 1=BOLD) |

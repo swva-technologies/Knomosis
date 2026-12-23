@@ -15,11 +15,11 @@
       "**/*.lean"
     ],
     "digest_algorithm": "sha256",
-    "source_digest": "c2bb53a1b7585a12b5779bd729e063fb4748871b0136d7451d421d37dd29b7d0"
+    "source_digest": "654a3c076ed8083615c880f82f29e2685eef2c332cc80fd30139c5e8a6bbe67a"
   },
   "summary": {
-    "module_count": 367,
-    "declaration_count": 5742
+    "module_count": 368,
+    "declaration_count": 5750
   },
   "modules": [
     {
@@ -10188,6 +10188,7 @@
           "called": [
             "H",
             "WithdrawalProof",
+            "final",
             "smtHeight",
             "verifyProofRec"
           ]
@@ -44140,6 +44141,7 @@
             "GameState",
             "GameTransition",
             "TraceStep",
+            "final",
             "step"
           ]
         },
@@ -44686,6 +44688,105 @@
             "rejects",
             "sizedTable",
             "writeHashDependentFixture"
+          ]
+        }
+      ]
+    },
+    {
+      "module": "LegalKernel.Test.Bridge.CrossCheck.RoomRecords",
+      "path": "LegalKernel/Test/Bridge/CrossCheck/RoomRecords.lean",
+      "declaration_count": 8,
+      "declarations": [
+        {
+          "kind": "namespace",
+          "name": "LegalKernel.Test.Bridge.CrossCheck.RoomRecords",
+          "line": 25,
+          "called": [
+            "LegalKernel.Authority",
+            "LegalKernel.FaultProof",
+            "LegalKernel.Test"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "rule",
+          "line": 35,
+          "called": [
+            "VoteRule"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "amended",
+          "line": 39,
+          "called": [
+            "Effect",
+            "rule"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "steps",
+          "line": 44,
+          "called": [
+            "ActorId",
+            "RoomAction",
+            "amended",
+            "payout",
+            "rule",
+            "slotsPerTurn"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "final",
+          "line": 66,
+          "called": [
+            "GovernanceState",
+            "empty",
+            "turnOf"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "buildFixture",
+          "line": 71,
+          "called": [
+            "CellTag",
+            "Event",
+            "ExtendedState.empty",
+            "GovernanceState",
+            "Json",
+            "getCellValue",
+            "governance",
+            "hexFromBytes",
+            "proposal",
+            "room"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "writeFixtureFile",
+          "line": 84,
+          "called": [
+            "TestCase",
+            "assertEq",
+            "buildFixture",
+            "enacted",
+            "encode",
+            "final",
+            "outcome",
+            "writeFixture"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "tests",
+          "line": 93,
+          "called": [
+            "LegalKernel.Test.Bridge.CrossCheck.RoomRecords",
+            "TestCase",
+            "writeFixtureFile"
           ]
         }
       ]
@@ -59686,6 +59787,7 @@
             "assertEq",
             "ballotKey",
             "enacted",
+            "final",
             "getBalance",
             "isBallot",
             "payoutFrom",
@@ -68176,6 +68278,7 @@
             "ClauseGroup",
             "clauseOrderIndex",
             "extractClauseKeyword",
+            "final",
             "isBlankLine",
             "isClauseStartLine",
             "isCommentLine"
@@ -68786,7 +68889,7 @@
         {
           "kind": "def",
           "name": "runSuites",
-          "line": 224,
+          "line": 225,
           "called": [
             "failed",
             "runAll"
@@ -68795,7 +68898,7 @@
         {
           "kind": "def",
           "name": "main",
-          "line": 508,
+          "line": 511,
           "called": [
             "runSuites",
             "seed"

@@ -64,7 +64,7 @@ tags:
   - name: actions
     description: Submit signed actions for kernel admission (write path → knomosis-host, abi.md §10).
   - name: state
-    description: Read balances / budgets / pools from the indexer view (abi.md §11A).
+    description: Read accounts, balances, budgets, pools, rooms and proposals from the indexer view (abi.md §11A).
   - name: events
     description: Backfill and live-stream sequenced events (abi.md §11).
   - name: system
@@ -139,6 +139,56 @@ paths:
         '502': { $ref: '#/components/responses/UpstreamUnavailable' }
         '503': { $ref: '#/components/responses/Busy' }
         '504': { $ref: '#/components/responses/UpstreamTimeout' }
+
+  /addresses/{address}:
+    get:
+      tags: [state]
+      operationId: getAccountByAddress
+      summary: Find the account registered for an L1 address.
+      description: |
+        What a wallet asks first: which account is mine, whose signatures does it
+        accept now, and which nonce comes next. 404 until a registration for the
+        address has reached the ledger.
+      parameters:
+        - $ref: '#/components/parameters/Address'
+      responses:
+        '200':
+          description: The account.
+          headers:
+            X-Knomosis-Seq: { $ref: '#/components/headers/KnomosisSeq' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Account' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+        '503': { $ref: '#/components/responses/UpstreamUnavailable' }
+
+  /actors/{actorId}:
+    get:
+      tags: [state]
+      operationId: getAccount
+      summary: Get an account's signer and next nonce.
+      description: |
+        The same view by account number. An account the ledger has never seen
+        has no signer and nonce `"0"` (not 404).
+      parameters:
+        - $ref: '#/components/parameters/ActorId'
+      responses:
+        '200':
+          description: The account.
+          headers:
+            X-Knomosis-Seq: { $ref: '#/components/headers/KnomosisSeq' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Account' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+        '503': { $ref: '#/components/responses/UpstreamUnavailable' }
 
   /actors/{actorId}/balances:
     get:
@@ -248,6 +298,61 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/PoolView' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+        '503': { $ref: '#/components/responses/UpstreamUnavailable' }
+
+  /rooms/{room}:
+    get:
+      tags: [state]
+      operationId: getRoom
+      summary: Get a governed room.
+      description: |
+        The charter, the rules and the officers in force, as the kernel holds them.
+        The treasury is an ordinary account: read its money from
+        `/actors/{treasury}/balances`.
+      parameters:
+        - $ref: '#/components/parameters/RoomId'
+      responses:
+        '200':
+          description: The room.
+          headers:
+            X-Knomosis-Seq: { $ref: '#/components/headers/KnomosisSeq' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Room' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+        '503': { $ref: '#/components/responses/UpstreamUnavailable' }
+
+  /rooms/{room}/proposals/{proposal}:
+    get:
+      tags: [state]
+      operationId: getProposal
+      summary: Get a proposal and its tally.
+      description: |
+        A vote is accepted in turns `opened` to `opened + rule.window - 1` from an
+        account that became a member before turn `opened`. The effect may be
+        enacted from turn `opened + rule.window + rule.delay`, for `rule.grace`
+        turns, if at least `rule.quorumBps` of the electorate voted and approvals
+        are more than `rule.thresholdBps` of approvals and rejections.
+      parameters:
+        - $ref: '#/components/parameters/RoomId'
+        - $ref: '#/components/parameters/ProposalId'
+      responses:
+        '200':
+          description: The proposal.
+          headers:
+            X-Knomosis-Seq: { $ref: '#/components/headers/KnomosisSeq' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Proposal' }
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
@@ -443,8 +548,26 @@ components:
       name: actorId
       in: path
       required: true
-      description: Opaque actor identifier (e.g. a 0x-prefixed address or its mapped ActorId).
+      description: Account number. `/addresses/{address}` finds the one registered for an L1 address.
       schema: { $ref: '#/components/schemas/ActorId' }
+    Address:
+      name: address
+      in: path
+      required: true
+      description: An L1 address, in either case.
+      schema: { $ref: '#/components/schemas/Address' }
+    RoomId:
+      name: room
+      in: path
+      required: true
+      description: The number of a room.
+      schema: { $ref: '#/components/schemas/BigInt' }
+    ProposalId:
+      name: proposal
+      in: path
+      required: true
+      description: The number of a proposal in its room.
+      schema: { $ref: '#/components/schemas/BigInt' }
     Resource:
       name: resource
       in: path
@@ -659,9 +782,7 @@ components:
       type: string
       pattern: '^[0-9]+$'
       description: >-
-        Indexer actor id (the §11A.2 keyspace u64) as a decimal string.
-        Resolution from an on-chain address to this id happens upstream
-        (l1-ingest address book); see OQ-GW-7.
+        Account number (a u64) as a decimal string.
       examples: ["161"]
     Resource:
       type: string
@@ -730,6 +851,109 @@ components:
           items: { $ref: '#/components/schemas/Balance' }
         seq: { $ref: '#/components/schemas/Cursor' }
 
+    Address:
+      type: string
+      pattern: '^0x[0-9a-fA-F]{40}$'
+      description: A 20-byte L1 address. Answers use lower case.
+      examples: ["0x7e5f4552091a69125d5dfcb7b8c2659029395bdf"]
+    Account:
+      type: object
+      required: [actorId, signerAddress, nextNonce, seq]
+      properties:
+        actorId: { $ref: '#/components/schemas/ActorId' }
+        signerAddress:
+          description: >-
+            The address whose signatures the account accepts now; null while
+            it has no key. It differs from the address the account was
+            registered for after a key replacement.
+          oneOf:
+            - $ref: '#/components/schemas/Address'
+            - type: "null"
+        nextNonce:
+          type: string
+          pattern: '^[0-9]+$'
+          description: >-
+            The nonce the account's next action must carry, as of `seq`. An
+            action accepted since then has moved it.
+        seq: { $ref: '#/components/schemas/Cursor' }
+
+    VoteRule:
+      type: object
+      required: [quorumBps, thresholdBps, window, delay, grace]
+      properties:
+        quorumBps: { $ref: '#/components/schemas/BigInt' }
+        thresholdBps: { $ref: '#/components/schemas/BigInt' }
+        window: { $ref: '#/components/schemas/BigInt' }
+        delay: { $ref: '#/components/schemas/BigInt' }
+        grace: { $ref: '#/components/schemas/BigInt' }
+    Charter:
+      type: object
+      required: [charterHash, exitAddress, charterRule, payoutRule]
+      properties:
+        charterHash: { type: string, pattern: '^0x[0-9a-f]{64}$' }
+        exitAddress: { $ref: '#/components/schemas/Address' }
+        charterRule: { $ref: '#/components/schemas/VoteRule' }
+        payoutRule: { $ref: '#/components/schemas/VoteRule' }
+    Room:
+      type: object
+      required: [room, treasury, registrar, steward, members, charter, seq]
+      properties:
+        room: { $ref: '#/components/schemas/BigInt' }
+        treasury:
+          description: The account that holds the room's money (2^63 + room).
+          $ref: '#/components/schemas/ActorId'
+        registrar: { $ref: '#/components/schemas/ActorId' }
+        steward: { $ref: '#/components/schemas/ActorId' }
+        members: { $ref: '#/components/schemas/BigInt' }
+        charter: { $ref: '#/components/schemas/Charter' }
+        seq: { $ref: '#/components/schemas/Cursor' }
+    Effect:
+      description: What a proposal does when it is enacted.
+      oneOf:
+        - type: object
+          required: [kind, charter]
+          properties:
+            kind: { const: charter }
+            charter: { $ref: '#/components/schemas/Charter' }
+        - type: object
+          required: [kind, registrar, steward]
+          properties:
+            kind: { const: officers }
+            registrar: { $ref: '#/components/schemas/ActorId' }
+            steward: { $ref: '#/components/schemas/ActorId' }
+        - type: object
+          required: [kind, resource, recipient, amount]
+          properties:
+            kind: { const: payout }
+            resource: { $ref: '#/components/schemas/Resource' }
+            recipient: { $ref: '#/components/schemas/ActorId' }
+            amount: { $ref: '#/components/schemas/BigInt' }
+    Proposal:
+      type: object
+      required: [room, proposal, effect, rule, opened, turn, electorate,
+                 approve, reject, abstain, outcome, seq]
+      properties:
+        room: { $ref: '#/components/schemas/BigInt' }
+        proposal: { $ref: '#/components/schemas/BigInt' }
+        effect: { $ref: '#/components/schemas/Effect' }
+        rule:
+          description: The rule in force when the proposal opened.
+          $ref: '#/components/schemas/VoteRule'
+        opened:
+          description: The turn it opened in.
+          $ref: '#/components/schemas/BigInt'
+        turn:
+          description: The turn the ledger's next entry falls in.
+          $ref: '#/components/schemas/BigInt'
+        electorate:
+          description: How many members the room had when it opened.
+          $ref: '#/components/schemas/BigInt'
+        approve: { $ref: '#/components/schemas/BigInt' }
+        reject: { $ref: '#/components/schemas/BigInt' }
+        abstain: { $ref: '#/components/schemas/BigInt' }
+        outcome: { type: string, enum: [pending, enacted, cancelled] }
+        seq: { $ref: '#/components/schemas/Cursor' }
+
     BudgetView:
       type: object
       required: [actorId, remaining, seq]
@@ -780,7 +1004,7 @@ components:
             consumer can dedup on `(seq, index)` independently of transport).
         type:
           type: string
-          description: Event-type name from the abi.md §11A.5 registry (frozen tags 0..24; tag 21 is a permanent hole, never emitted).
+          description: Event-type name from the abi.md §11A.5 registry (frozen tags 0..30; the retired tags are never emitted).
           examples: ["balanceChanged"]
         actor:
           type: [string, "null"]

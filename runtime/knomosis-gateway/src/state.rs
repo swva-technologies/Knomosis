@@ -47,7 +47,7 @@ pub enum StateError {
         reason: String,
     },
     /// The `--indexer-db` opened, but its `c/identifier` cell does not match
-    /// `knomosis-indexer/v2` (or is absent) — the gateway is pointed at a
+    /// `knomosis-indexer/v3` (or is absent) — the gateway is pointed at a
     /// foreign / incompatible database whose balances/budgets it would
     /// otherwise misinterpret.  Fail fast at startup rather than serve wrong
     /// data.
@@ -155,7 +155,7 @@ impl AppState {
     ///
     /// Returns [`StateError::IndexerOpen`] if the configured indexer
     /// database cannot be opened read-only, [`StateError::IndexerIdentity`]
-    /// if its `c/identifier` cell does not match `knomosis-indexer/v2`, or
+    /// if its `c/identifier` cell does not match `knomosis-indexer/v3`, or
     /// [`StateError::AuthLoad`] if the configured token file cannot be read.
     pub fn new(config: Config) -> Result<Self, StateError> {
         let reads = match &config.indexer_db {
@@ -169,7 +169,7 @@ impl AppState {
                 // Fail fast on a foreign / incompatible database: the
                 // schema-compatible open above does NOT prove this is *the*
                 // indexer's database, so require its `c/identifier` cell to
-                // match `knomosis-indexer/v2` before serving any reads.
+                // match `knomosis-indexer/v3` before serving any reads.
                 verify_identifier(&storage, INDEXER_IDENTIFIER).map_err(|e| {
                     StateError::IndexerIdentity {
                         path: path.display().to_string(),

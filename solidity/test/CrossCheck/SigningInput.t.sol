@@ -66,6 +66,11 @@ contract SigningInputCrossCheck is CrossCheckFramework {
     ///      refuses them.
     uint8 internal constant LAST_SETTLED_KIND = 25;
 
+    function _refused(Row memory r) private {
+        vm.expectRevert(abi.encodeWithSelector(SignInput.UnknownActionKind.selector, r.kind));
+        this.signingDigest(r.kind, r.fields, r.signer, r.nonce, r.deploymentId);
+    }
+
     /// Lean, this library and Foundry agree on every row.
     function test_digest_matches_lean_and_foundry() public {
         string memory json = vm.readFile(FIXTURE);
@@ -78,10 +83,7 @@ contract SigningInputCrossCheck is CrossCheckFramework {
             beginEntry(base);
             Row memory r = _row(json, base);
             if (r.kind > LAST_SETTLED_KIND) {
-                vm.expectRevert(
-                    abi.encodeWithSelector(SignInput.UnknownActionKind.selector, r.kind)
-                );
-                this.signingDigest(r.kind, r.fields, r.signer, r.nonce, r.deploymentId);
+                _refused(r);
                 continue;
             }
             bytes32 digest =
@@ -146,7 +148,7 @@ contract SigningInputCrossCheck is CrossCheckFramework {
         string[] memory members = vm.split(vm.replace(head[1], ")", ""), ",");
         string memory types;
         string memory values;
-        uint256 at = 0;
+        uint256 offset = 0;
         for (uint256 i = 0; i < members.length; i++) {
             string[] memory m = vm.split(members[i], " ");
             string memory value;
@@ -155,19 +157,14 @@ contract SigningInputCrossCheck is CrossCheckFramework {
             } else if (i == members.length - 1) {
                 value = vm.toString(uint256(r.nonce));
             } else {
-                uint256 width = _width(m[0], r.fields.length - at);
-                bytes memory cut = _slice(r.fields, at, width);
-                value = _isUint(m[0])
-                    ? vm.toString(vm.parseUint(vm.toString(cut)))
-                    : vm.toString(cut);
-                at += width;
+                (value, offset) = _field(r.fields, offset, m[0]);
             }
             string memory comma = i == 0 ? "" : ",";
             types =
                 string.concat(types, comma, '{"name":"', m[1], '","type":"', m[0], '"}');
             values = string.concat(values, comma, '"', m[1], '":"', value, '"');
         }
-        assertEq(at, r.fields.length, "the type string does not cover the fields");
+        assertEq(offset, r.fields.length, "the type string does not cover the fields");
         return string.concat(
             '{"types":{"EIP712Domain":[{"name":"name","type":"string"},',
             '{"name":"version","type":"string"},{"name":"salt","type":"bytes32"}],"',
@@ -176,6 +173,19 @@ contract SigningInputCrossCheck is CrossCheckFramework {
             vm.toString(keccak256(r.deploymentId)),
             string.concat('"},"message":{', values, "}}")
         );
+    }
+
+    /// @dev The value of the field of type `t` at `offset`, and where the
+    ///      next field starts.
+    function _field(bytes memory fields, uint256 offset, string memory t)
+        internal
+        pure
+        returns (string memory value, uint256 next)
+    {
+        uint256 width = _width(t, fields.length - offset);
+        bytes memory cut = _slice(fields, offset, width);
+        value = _isUint(t) ? vm.toString(vm.parseUint(vm.toString(cut))) : vm.toString(cut);
+        next = offset + width;
     }
 
     function _isUint(string memory t) internal pure returns (bool) {
@@ -194,14 +204,14 @@ contract SigningInputCrossCheck is CrossCheckFramework {
         return keccak256(bytes(a)) == keccak256(bytes(b));
     }
 
-    function _slice(bytes memory b, uint256 at, uint256 width)
+    function _slice(bytes memory b, uint256 offset, uint256 width)
         internal
         pure
         returns (bytes memory cut)
     {
         cut = new bytes(width);
         for (uint256 i = 0; i < width; i++) {
-            cut[i] = b[at + i];
+            cut[i] = b[offset + i];
         }
     }
 }

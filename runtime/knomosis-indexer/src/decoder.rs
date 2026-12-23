@@ -36,7 +36,7 @@
 use knomosis_amount::AMOUNT_BYTES;
 
 use crate::event::{Amount, EthAddress, Event};
-use crate::room::{Charter, Choice, Effect, RoomAction, VoteRule};
+use crate::room::{Charter, Choice, Effect, Outcome, Proposal, Room, RoomAction, VoteRule};
 
 /// CBE tag byte for an unsigned integer.  Matches Lean's
 /// `Encoding.CBOR.cbeTagUint`.
@@ -325,11 +325,15 @@ impl<'a> Cursor<'a> {
         })
     }
 
+    fn read_hash(&mut self) -> Result<[u8; 32], DecodeError> {
+        let mut hash = [0u8; 32];
+        hash.copy_from_slice(&self.read_byte_string_exact(32)?);
+        Ok(hash)
+    }
+
     fn read_charter(&mut self) -> Result<Charter, DecodeError> {
-        let mut charter_hash = [0u8; 32];
-        charter_hash.copy_from_slice(&self.read_byte_string_exact(32)?);
         Ok(Charter {
-            charter_hash,
+            charter_hash: self.read_hash()?,
             exit_address: self.read_eth_address()?,
             charter_rule: self.read_vote_rule()?,
             payout_rule: self.read_vote_rule()?,
@@ -386,6 +390,65 @@ impl<'a> Cursor<'a> {
             action,
         })
     }
+}
+
+/// Decode a whole buffer with `read`, refusing trailing bytes.
+fn decode_all<T>(
+    bytes: &[u8],
+    read: impl FnOnce(&mut Cursor) -> Result<T, DecodeError>,
+) -> Result<T, DecodeError> {
+    let mut cursor = Cursor::new(bytes);
+    let value = read(&mut cursor)?;
+    match cursor.remaining() {
+        0 => Ok(value),
+        trailing => Err(DecodeError::TrailingBytes { trailing }),
+    }
+}
+
+/// Decode the kernel's bytes for a room.
+///
+/// # Errors
+///
+/// See [`DecodeError`].
+pub fn decode_room(bytes: &[u8]) -> Result<Room, DecodeError> {
+    decode_all(bytes, |c| {
+        let registrar = c.read_uint()?;
+        let steward = c.read_uint()?;
+        let charter_hash = c.read_hash()?;
+        let exit_address = c.read_eth_address()?;
+        let members = c.read_uint()?;
+        Ok(Room {
+            registrar,
+            steward,
+            charter: Charter {
+                charter_hash,
+                exit_address,
+                charter_rule: c.read_vote_rule()?,
+                payout_rule: c.read_vote_rule()?,
+            },
+            members,
+        })
+    })
+}
+
+/// Decode the kernel's bytes for a proposal.
+///
+/// # Errors
+///
+/// See [`DecodeError`].
+pub fn decode_proposal(bytes: &[u8]) -> Result<Proposal, DecodeError> {
+    decode_all(bytes, |c| {
+        Ok(Proposal {
+            effect: c.read_effect()?,
+            rule: c.read_vote_rule()?,
+            opened: c.read_uint()?,
+            electorate: c.read_uint()?,
+            approve: c.read_uint()?,
+            reject: c.read_uint()?,
+            abstain: c.read_uint()?,
+            outcome: c.read_case(&[Outcome::Pending, Outcome::Enacted, Outcome::Cancelled])?,
+        })
+    })
 }
 
 /// Decode an event from its CBE-encoded payload.
@@ -608,6 +671,39 @@ fn write_room_action(out: &mut Vec<u8>, action: &RoomAction) {
         }
         RoomAction::CancelProposal { proposal } => write_uint(out, *proposal),
     }
+}
+
+/// The kernel's bytes for a room.  Inverse of [`decode_room`].
+#[must_use]
+pub fn encode_room(room: &Room) -> Vec<u8> {
+    let mut out = Vec::new();
+    write_uint(&mut out, room.registrar);
+    write_uint(&mut out, room.steward);
+    write_byte_string(&mut out, &room.charter.charter_hash);
+    write_eth_address(&mut out, &room.charter.exit_address);
+    write_uint(&mut out, room.members);
+    write_vote_rule(&mut out, &room.charter.charter_rule);
+    write_vote_rule(&mut out, &room.charter.payout_rule);
+    out
+}
+
+/// The kernel's bytes for a proposal.  Inverse of [`decode_proposal`].
+#[must_use]
+pub fn encode_proposal(proposal: &Proposal) -> Vec<u8> {
+    let mut out = Vec::new();
+    write_effect(&mut out, &proposal.effect);
+    write_vote_rule(&mut out, &proposal.rule);
+    for n in [
+        proposal.opened,
+        proposal.electorate,
+        proposal.approve,
+        proposal.reject,
+        proposal.abstain,
+        proposal.outcome as u64,
+    ] {
+        write_uint(&mut out, n);
+    }
+    out
 }
 
 /// Re-encode an event back to bytes.  Inverse of [`decode_event`].

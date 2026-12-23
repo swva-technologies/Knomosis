@@ -312,8 +312,7 @@ pub fn encode_respond_calldata(game_id: u128, agree: bool) -> Vec<u8> {
 /// it; it does not construct proofs.
 #[derive(Clone, Debug, Eq, PartialEq, serde::Deserialize, serde::Serialize)]
 pub struct OpenedCell {
-    /// The cell kind (uint8 in Solidity; 0=Balance, 1=Nonce,
-    /// 2=Registry, …, 14=ActionCost).
+    /// The cell kind: Lean's `CellTag` index, a uint8 in Solidity.
     pub cell_kind: u8,
     /// The first key (resource id / actor id / deposit id /
     /// withdrawal id, depending on `cell_kind`).  Encoded as uint256.

@@ -834,12 +834,14 @@ name = "knomosis-indexer"
 version = "0.14.21"
 dependencies = [
  "hex",
+ "k256",
  "knomosis-amount",
  "knomosis-cli-common",
  "knomosis-storage",
  "proptest",
  "serde",
  "serde_json",
+ "sha3",
  "tempfile",
  "thiserror",
  "tracing",

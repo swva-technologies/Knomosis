@@ -41,11 +41,13 @@ use std::collections::HashSet;
 
 use knomosis_storage::storage::Storage;
 
+use crate::account::apply_account_event;
 use crate::balance::{BalanceError, BalanceTxView};
 use crate::budget_view::{apply_budget_event, BudgetError};
 use crate::cursor::{advance_cursor_in_tx, ensure_identifier, read_cursor, CursorError};
 use crate::decoder::DecodeError;
 use crate::event::{ActorId, Event, ResourceId};
+use crate::room_view::{apply_room_event, RoomError};
 use crate::INDEXER_IDENTIFIER;
 
 /// Maximum number of events allowed in a single `apply_batch`
@@ -74,6 +76,9 @@ pub enum IndexerError {
     /// Budget-view error (overflow / underflow / corrupt cell).
     #[error("budget-view error: {0}")]
     Budget(#[from] BudgetError),
+    /// Room-view error (missing or corrupt record).
+    #[error("room-view error: {0}")]
+    Room(#[from] RoomError),
     /// Cursor error (non-monotone / corrupt cell / identifier
     /// mismatch).
     #[error("cursor error: {0}")]
@@ -193,8 +198,8 @@ impl<'a, S: Storage + ?Sized> Indexer<'a, S> {
     }
 
     /// Apply a batch of events that share the same seq.  Atomic
-    /// commit: balance view, budget view and cursor advance go in one
-    /// storage transaction.
+    /// commit: every view and the cursor advance go in one storage
+    /// transaction.
     ///
     /// # Errors
     ///
@@ -256,6 +261,8 @@ impl<'a, S: Storage + ?Sized> Indexer<'a, S> {
         // so log order never underflows.
         for event in events {
             apply_budget_event(&mut *tx, event)?;
+            apply_account_event(&mut *tx, event)?;
+            apply_room_event(&mut *tx, seq, event)?;
         }
         // Last, so nothing is staged after the advance.
         advance_cursor_in_tx(&mut *tx, seq)?;

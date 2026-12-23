@@ -15,11 +15,11 @@
       "**/*.sol"
     ],
     "digest_algorithm": "sha256",
-    "source_digest": "2ee25b7b1c6e1dc535ad25859a7dd759184879568db7493bcf51d5e9ce265988"
+    "source_digest": "81383420a88bdcbead00c8950d79d79c7cc70fdb3eae0b55c3f3208836503c72"
   },
   "summary": {
     "module_count": 100,
-    "declaration_count": 1948
+    "declaration_count": 1950
   },
   "modules": [
     {
@@ -10887,7 +10887,7 @@
     {
       "module": "SigningInput.t",
       "path": "solidity/test/CrossCheck/SigningInput.t.sol",
-      "declaration_count": 16,
+      "declaration_count": 18,
       "declarations": [
         {
           "kind": "interface",
@@ -10934,12 +10934,21 @@
         },
         {
           "kind": "function",
+          "name": "_refused",
+          "line": 68,
+          "called": [
+            "Row"
+          ]
+        },
+        {
+          "kind": "function",
           "name": "test_digest_matches_lean_and_foundry",
-          "line": 69,
+          "line": 74,
           "called": [
             "Row",
             "VmTypedData",
             "_document",
+            "_refused",
             "_requireIdentifier",
             "_row",
             "beginEntry",
@@ -10950,25 +10959,25 @@
         {
           "kind": "function",
           "name": "test_unknown_and_retired_kinds_revert",
-          "line": 98,
+          "line": 100,
           "called": []
         },
         {
           "kind": "function",
           "name": "test_wrong_length_fields_revert",
-          "line": 109,
+          "line": 111,
           "called": []
         },
         {
           "kind": "function",
           "name": "test_short_fixed_prefix_reverts",
-          "line": 122,
+          "line": 124,
           "called": []
         },
         {
           "kind": "function",
           "name": "signingDigest",
-          "line": 130,
+          "line": 132,
           "called": [
             "deploymentId"
           ]
@@ -10976,9 +10985,17 @@
         {
           "kind": "function",
           "name": "_document",
-          "line": 143,
+          "line": 145,
           "called": [
             "Row",
+            "_field"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "_field",
+          "line": 179,
+          "called": [
             "_isUint",
             "_slice",
             "_width"
@@ -10987,7 +11004,7 @@
         {
           "kind": "function",
           "name": "_isUint",
-          "line": 180,
+          "line": 190,
           "called": [
             "_same"
           ]
@@ -10995,7 +11012,7 @@
         {
           "kind": "function",
           "name": "_width",
-          "line": 184,
+          "line": 194,
           "called": [
             "_same"
           ]
@@ -11003,13 +11020,13 @@
         {
           "kind": "function",
           "name": "_same",
-          "line": 192,
+          "line": 202,
           "called": []
         },
         {
           "kind": "function",
           "name": "_slice",
-          "line": 196,
+          "line": 206,
           "called": []
         }
       ]
