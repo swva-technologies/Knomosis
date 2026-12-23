@@ -126,6 +126,7 @@ import LegalKernel.Test.Gen.Case
 import LegalKernel.Test.Gen.Wire
 import LegalKernel.Test.Gen.Distribution
 import LegalKernel.Test.Gen.Rng
+import LegalKernel.Test.Gen.ClaimRuns
 import LegalKernel.Test.Gen.StepCorpus
 import LegalKernel.Test.Runtime.GenesisKeySidecar
 import LegalKernel.Test.Runtime.LogConfig
@@ -187,6 +188,7 @@ import LegalKernel.Test.FaultProof.StepWriteSets
 import LegalKernel.Test.FaultProof.Terminate
 import LegalKernel.Test.FaultProof.VerifierAdmission
 import LegalKernel.Test.FaultProof.SlotVerifier
+import LegalKernel.Test.FaultProof.Refutation
 import LegalKernel.Test.FaultProof.BoundsReachable
 import LegalKernel.Test.FaultProof.Step
 import LegalKernel.Test.FaultProof.Game
@@ -332,6 +334,7 @@ def runSuites : IO UInt32 := do
                                     Runtime.AmmReserveSidecarTests.tests)
   failed := failed + (← runAll "gen-distribution"  Gen.DistributionTests.tests)
   failed := failed + (← runAll "gen-step-corpus"   Gen.StepCorpus.tests)
+  failed := failed + (← runAll "gen-claim-runs"    Gen.ClaimRuns.tests)
   failed := failed + (← runAll "runtime-genesis-key-sidecar"
                                     Runtime.GenesisKeySidecarTests.tests)
   failed := failed + (← runAll "runtime-log-config"
@@ -455,6 +458,8 @@ def runSuites : IO UInt32 := do
                                     LegalKernel.Test.FaultProof.VerifierAdmission.tests)
   failed := failed + (← runAll "faultproof-slot-verifier"
                                     LegalKernel.Test.FaultProof.SlotVerifier.tests)
+  failed := failed + (← runAll "faultproof-refutation"
+                                    LegalKernel.Test.FaultProof.Refutation.tests)
   failed := failed + (← runAll "faultproof-bounds-reachable"
                                     LegalKernel.Test.FaultProof.BoundsReachable.tests)
   failed := failed + (← runAll "faultproof-step"
@@ -513,12 +518,16 @@ def runSuites : IO UInt32 := do
     IO.println s!"{failed} TESTS FAILED"
     pure 1
 
-/-- Test-driver entry point: every suite, or
-    `step-corpus SEED COUNT PATH`, which writes the generated
-    step-verifier corpus for the Solidity consumer. -/
+/-- Test-driver entry point: every suite, or `step-corpus SEED COUNT PATH`
+    and `claim-runs SEED COUNT PATH`, which write the generated
+    step-verifier corpus and the claim chain's runs for the Solidity
+    consumers. -/
 def main : List String → IO UInt32
-  | ["step-corpus", seed, count, path] =>
-    match seed.toNat?, count.toNat? with
-    | some s, some n => Gen.StepCorpus.write s n path
-    | _, _           => do IO.eprintln "step-corpus: SEED and COUNT are numbers"; pure 1
+  | [corpus, seed, count, path] =>
+    match corpus, seed.toNat?, count.toNat? with
+    | "step-corpus", some s, some n => Gen.StepCorpus.write s n path
+    | "claim-runs", some s, some n => Gen.ClaimRuns.write s n path
+    | _, _, _ => do
+      IO.eprintln "usage: Tests (step-corpus | claim-runs) SEED COUNT PATH"
+      pure 1
   | _ => runSuites

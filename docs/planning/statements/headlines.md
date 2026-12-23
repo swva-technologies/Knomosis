@@ -1250,6 +1250,216 @@ status: approved
               (x7.idx - x6.idx) * LegalKernel.Bridge.legCap x1 x2 x3
 ```
 
+## LegalKernel.FaultProof.ClaimChain.settled_root_true
+status: proposed
+```lean
+∀ {x0 : Type} [x1 : DecidableEq x0] (x2 : LegalKernel.FaultProof.ClaimChain.Refuter x0)
+  (x3 : LegalKernel.FaultProof.ClaimChain.Ledger x0) (x4 : x0)
+  (x5 : List (Nat × LegalKernel.FaultProof.ClaimChain.Transaction x0)),
+  x2.Decides x3
+      (LegalKernel.FaultProof.ClaimChain.run x2 (LegalKernel.FaultProof.ClaimChain.init x4) x5) →
+    x3.Idle
+        (LegalKernel.FaultProof.ClaimChain.run x2 (LegalKernel.FaultProof.ClaimChain.init x4) x5) →
+      LegalKernel.FaultProof.ClaimChain.Watched x2 (LegalKernel.FaultProof.ClaimChain.init x4) x5 →
+        ∀ (x9 : Nat) (x10 : LegalKernel.FaultProof.ClaimChain.Settled x0),
+          (LegalKernel.FaultProof.ClaimChain.run x2 (LegalKernel.FaultProof.ClaimChain.init x4)
+                    x5).settled[x9]? =
+              Option.some x10 →
+            x10.root =
+              x3.rootAt
+                (LegalKernel.FaultProof.ClaimChain.run x2
+                  (LegalKernel.FaultProof.ClaimChain.init x4) x5)
+                (x9 + 1)
+```
+
+## LegalKernel.FaultProof.ClaimChain.honest_bond_safe
+status: proposed
+```lean
+∀ {x0 : Type} [x1 : DecidableEq x0] (x2 : LegalKernel.FaultProof.ClaimChain.Refuter x0)
+  (x3 : LegalKernel.FaultProof.ClaimChain.Ledger x0) (x4 : x0)
+  (x5 x6 : List (Nat × LegalKernel.FaultProof.ClaimChain.Transaction x0)) (x7 : Nat),
+  x2.Decides x3
+      (LegalKernel.FaultProof.ClaimChain.run x2 (LegalKernel.FaultProof.ClaimChain.init x4)
+        (x5 ++ x6)) →
+    x3.Idle
+        (LegalKernel.FaultProof.ClaimChain.run x2 (LegalKernel.FaultProof.ClaimChain.init x4)
+          (x5 ++ x6)) →
+      LegalKernel.FaultProof.ClaimChain.Watched x2 (LegalKernel.FaultProof.ClaimChain.init x4)
+          (x5 ++ x6) →
+        x7 ∈
+            (LegalKernel.FaultProof.ClaimChain.run x2 (LegalKernel.FaultProof.ClaimChain.init x4)
+                x5).bonds →
+          LegalKernel.FaultProof.ClaimChain.Honest x2 x3
+              (LegalKernel.FaultProof.ClaimChain.run x2 (LegalKernel.FaultProof.ClaimChain.init x4)
+                (x5 ++ x6))
+              x7
+              (LegalKernel.FaultProof.ClaimChain.run x2 (LegalKernel.FaultProof.ClaimChain.init x4)
+                x5)
+              x6 →
+            (∀ (x13 : Nat), ¬(x13, LegalKernel.FaultProof.ClaimChain.Transaction.release x7) ∈ x6) →
+              x7 ∈
+                  (LegalKernel.FaultProof.ClaimChain.run x2
+                      (LegalKernel.FaultProof.ClaimChain.init x4) (x5 ++ x6)).bonds ∧
+                ∀ (x14 : LegalKernel.FaultProof.ClaimChain.Claim x0),
+                  x14 ∈
+                      (LegalKernel.FaultProof.ClaimChain.run x2
+                          (LegalKernel.FaultProof.ClaimChain.init x4) x5).claims →
+                    x14.bond = x7 →
+                      x14.since.isSome = Bool.true →
+                        (LegalKernel.FaultProof.ClaimChain.run x2
+                                (LegalKernel.FaultProof.ClaimChain.init x4) (x5 ++ x6)).marker ≤
+                            x14.period →
+                          ∃ x19,
+                            { bond := x14.bond, period := x14.period, start := x14.start,
+                                elements := x14.elements, oldest := x14.oldest, since := x14.since,
+                                rivals := x19 } ∈
+                              (LegalKernel.FaultProof.ClaimChain.run x2
+                                  (LegalKernel.FaultProof.ClaimChain.init x4) (x5 ++ x6)).claims
+```
+
+## LegalKernel.FaultProof.ClaimChain.true_claim_settles
+status: proposed
+```lean
+∀ {x0 : Type} [x1 : DecidableEq x0] (x2 : LegalKernel.FaultProof.ClaimChain.Refuter x0)
+  (x3 : LegalKernel.FaultProof.ClaimChain.Ledger x0) (x4 : x0)
+  (x5 : List (Nat × LegalKernel.FaultProof.ClaimChain.Transaction x0)),
+  x2.Decides x3
+      (LegalKernel.FaultProof.ClaimChain.run x2 (LegalKernel.FaultProof.ClaimChain.init x4) x5) →
+    x3.Idle
+        (LegalKernel.FaultProof.ClaimChain.run x2 (LegalKernel.FaultProof.ClaimChain.init x4) x5) →
+      LegalKernel.FaultProof.ClaimChain.Watched x2 (LegalKernel.FaultProof.ClaimChain.init x4) x5 →
+        (LegalKernel.FaultProof.ClaimChain.run x2 (LegalKernel.FaultProof.ClaimChain.init x4)
+                x5).closed =
+            Option.none →
+          ∀ (x10 : LegalKernel.FaultProof.ClaimChain.Claim x0),
+            x10 ∈
+                (LegalKernel.FaultProof.ClaimChain.run x2
+                    (LegalKernel.FaultProof.ClaimChain.init x4) x5).claims →
+              x10.period =
+                  (LegalKernel.FaultProof.ClaimChain.run x2
+                      (LegalKernel.FaultProof.ClaimChain.init x4) x5).marker →
+                LegalKernel.FaultProof.ClaimChain.Claim.IsTrue x3
+                    (LegalKernel.FaultProof.ClaimChain.run x2
+                      (LegalKernel.FaultProof.ClaimChain.init x4) x5)
+                    x10 →
+                  ∀ (x14 : Nat),
+                    (LegalKernel.FaultProof.ClaimChain.run x2
+                            (LegalKernel.FaultProof.ClaimChain.init x4) x5).block ≤
+                        x14 →
+                      Option.any
+                            (fun x16 =>
+                              Decidable.decide
+                                (x16 + LegalKernel.FaultProof.ClaimChain.standBlocks ≤ x14))
+                            x10.since =
+                          Bool.true →
+                        (∃ x17,
+                            LegalKernel.FaultProof.ClaimChain.step x2
+                                  (LegalKernel.FaultProof.ClaimChain.run x2
+                                    (LegalKernel.FaultProof.ClaimChain.init x4) x5)
+                                  x14
+                                  (LegalKernel.FaultProof.ClaimChain.Transaction.settle
+                                    (Option.some x10.bond)) =
+                                Option.some x17 ∧
+                              x17.settled =
+                                (LegalKernel.FaultProof.ClaimChain.run x2
+                                      (LegalKernel.FaultProof.ClaimChain.init x4) x5).settled ++
+                                  [{
+                                      root :=
+                                        x3.rootAt
+                                          (LegalKernel.FaultProof.ClaimChain.run x2
+                                            (LegalKernel.FaultProof.ClaimChain.init x4) x5)
+                                          (x10.period + 1),
+                                      block := x14, elements := x10.elements }]) ∨
+                          ∃ x17,
+                            x17 ∈ x10.rivals ∧
+                              x17 ∈
+                                  (LegalKernel.FaultProof.ClaimChain.run x2
+                                      (LegalKernel.FaultProof.ClaimChain.init x4) x5).bonds ∧
+                                ∃ x18 x19,
+                                  LegalKernel.FaultProof.ClaimChain.step x2
+                                        (LegalKernel.FaultProof.ClaimChain.run x2
+                                          (LegalKernel.FaultProof.ClaimChain.init x4) x5)
+                                        x14
+                                        (LegalKernel.FaultProof.ClaimChain.Transaction.refute x17
+                                          x18) =
+                                      Option.some x19 ∧
+                                    ¬x17 ∈ x19.bonds
+```
+
+## LegalKernel.FaultProof.refute_sound
+status: proposed
+```lean
+∀ {x0 : ByteArray → ByteArray},
+  LegalKernel.Bridge.Hash32 x0 →
+    ∀ (x2 : LegalKernel.Runtime.RuntimeConfig) (x3 : LegalKernel.Authority.PolicyTable),
+      x2.policy = x3.toPolicy →
+        x3.faultProofOnly = Bool.true →
+          ∀ (x6 : List LegalKernel.Runtime.L1Deposit) (x7 : LegalKernel.Authority.ExtendedState)
+            (x8 : List (Nat × LegalKernel.Runtime.ListEntry)) (x9 : ByteArray)
+            (x10 : List LegalKernel.FaultProof.MultiBundle),
+            LegalKernel.FaultProof.SegmentReady x7 x8 →
+              LegalKernel.Bridge.CollisionFreeOn
+                  (List.map LegalKernel.FaultProof.cellKeyPreimage
+                      (LegalKernel.FaultProof.stateCellTags x7) ++
+                    LegalKernel.FaultProof.segmentPreimages x0 x2 x6 x7 x8 x10)
+                  (LegalKernel.FaultProof.cutHash x0) →
+                LegalKernel.FaultProof.refuteSegment x0 x2.verify x3 x2.deploymentId x6 x8
+                      (LegalKernel.FaultProof.l1Root
+                        (LegalKernel.FaultProof.commitExtendedStateWith x0 x7))
+                      x9 x10 ≠
+                    LegalKernel.FaultProof.Verdict.badWitness →
+                  (LegalKernel.FaultProof.refuteSegment x0 x2.verify x3 x2.deploymentId x6 x8
+                        (LegalKernel.FaultProof.l1Root
+                          (LegalKernel.FaultProof.commitExtendedStateWith x0 x7))
+                        x9 x10 =
+                      LegalKernel.FaultProof.Verdict.refuted ↔
+                    x9 ≠
+                      LegalKernel.FaultProof.l1Root
+                        (LegalKernel.FaultProof.commitExtendedStateWith x0
+                          (LegalKernel.Runtime.runList x2 x6 x7 x8)))
+```
+
+## LegalKernel.FaultProof.refute_complete
+status: proposed
+```lean
+∀ {x0 : ByteArray → ByteArray},
+  LegalKernel.Bridge.Hash32 x0 →
+    ∀ (x2 : LegalKernel.Runtime.RuntimeConfig) (x3 : LegalKernel.Authority.PolicyTable),
+      x2.policy = x3.toPolicy →
+        x3.faultProofOnly = Bool.true →
+          ∀ (x6 : List LegalKernel.Runtime.L1Deposit) (x7 : LegalKernel.Authority.ExtendedState)
+            (x8 : List (Nat × LegalKernel.Runtime.ListEntry)) (x9 : ByteArray),
+            LegalKernel.FaultProof.SegmentReady x7 x8 →
+              (∀ (x11 : Nat × LegalKernel.Runtime.ListEntry),
+                  x11 ∈ x8 → LegalKernel.Runtime.ListEntry.Fits x6 x11.snd) →
+                LegalKernel.Bridge.CollisionFreeOn
+                    (List.map LegalKernel.FaultProof.cellKeyPreimage
+                        (LegalKernel.FaultProof.stateCellTags x7) ++
+                      LegalKernel.FaultProof.segmentKeyPreimages x2 x6 x7 x8)
+                    x0 →
+                  LegalKernel.FaultProof.refuteSegment x0 x2.verify x3 x2.deploymentId x6 x8
+                      (LegalKernel.FaultProof.l1Root
+                        (LegalKernel.FaultProof.commitExtendedStateWith x0 x7))
+                      x9 (LegalKernel.FaultProof.segmentBundles x0 x2 x6 x7 x8) =
+                    if
+                        x9 =
+                          LegalKernel.FaultProof.l1Root
+                            (LegalKernel.FaultProof.commitExtendedStateWith x0
+                              (LegalKernel.Runtime.runList x2 x6 x7 x8)) then
+                      LegalKernel.FaultProof.Verdict.upheld
+                    else LegalKernel.FaultProof.Verdict.refuted
+```
+
+## LegalKernel.FaultProof.ClaimChain.Setting.refuter_decides
+status: proposed
+```lean
+∀ {x0 : ByteArray → ByteArray} (x1 : LegalKernel.FaultProof.ClaimChain.Setting)
+  (x2 : LegalKernel.FaultProof.ClaimChain ByteArray)
+  {x3 :
+    LegalKernel.FaultProof.ClaimChain.SegmentId → List (List LegalKernel.FaultProof.MultiBundle)},
+  x1.Sound x2 x0 x3 → (x1.refuter x0 x3).Decides (x1.ledger x2 x0) x2
+```
+
 ## LegalKernel.FaultProof.range_halves_on_response_agree
 status: baseline
 ```lean

@@ -340,3 +340,173 @@ theorem only_recorded_deposits_credited {cfg : RuntimeConfig} {T : PolicyTable}
 
 - **Consumer, for both.**  DG.2 (the L1 record), AD.8 (the bridge signs
   nothing) and BF.8b (the exit returns what was never credited).
+
+## RF.2a, RF.2b: what L1 says of a claimed root
+
+### What the reviewer is asked
+
+1. `pre` and `post` are elements of the claim's blob.  L1 holds a zero
+   byte and the first 31 bytes of a root (`l1Root`).  An element of any
+   other form, or no element at all, is not a root and is refuted with
+   nothing shown.
+2. The segment is a stretch of the action list, and `runList` is what
+   the ledger does with it (AD.3).  So the theorems cover posted slots,
+   queue entries and deposits alike.
+3. `h_ready` asks for a ledger whose cells fit their widths, that has a
+   price for an action and one account with a key, and whose counters
+   have room to the end of the segment.  It holds everywhere if it holds
+   at genesis (`SegmentReady.run`).  The price and the key put a node at
+   the top of the state tree, which is what lets L1 leave out the last
+   byte of a root.
+4. In `refute_sound` the bundles are anybody's, and `segmentPreimages`
+   names the strings they hash, as in `osp_adjudicates_runtimeStep`.  The
+   theorem says nothing of `badWitness`, which has no effect on L1.
+5. In `refute_complete` the bundles are the honest ones, and only cell
+   keys must not collide.  `h_fits` is the width of queued actions and
+   deposits, which L1 reads from bytes of that width
+   (`fits_of_bridgeAccepts` for deposits).
+
+### `refute_sound`
+status: proposed · unit: RF.2b · headline
+
+```lean
+theorem refute_sound (hH : Hash32 H) (cfg : RuntimeConfig) (T : PolicyTable)
+    (h_policy : cfg.policy = T.toPolicy) (h_only : T.faultProofOnly = true)
+    (record : List L1Deposit) (es : ExtendedState) (seg : List (Nat × ListEntry))
+    (post : ByteArray) (bundles : List MultiBundle) (h_ready : SegmentReady es seg)
+    (h_cf : CollisionFreeOn ((stateCellTags es).map cellKeyPreimage ++
+      segmentPreimages H cfg record es seg bundles) (cutHash H))
+    (h : refuteSegment H cfg.verify T cfg.deploymentId record seg
+      (l1Root (commitExtendedStateWith H es)) post bundles ≠ .badWitness) :
+    refuteSegment H cfg.verify T cfg.deploymentId record seg
+        (l1Root (commitExtendedStateWith H es)) post bundles = .refuted ↔
+      post ≠ l1Root (commitExtendedStateWith H (runList cfg record es seg))
+```
+
+- **Witness.**  The honest bundles for a segment with one transfer, and the root it
+  leaves (`Meta/HashWitnesses.lean`).
+- **Consumer.**  RF.3, as the first of the two facts it assumes of a refuter.
+
+### `refute_complete`
+status: proposed · unit: RF.2b · headline
+
+```lean
+theorem refute_complete (hH : Hash32 H) (cfg : RuntimeConfig) (T : PolicyTable)
+    (h_policy : cfg.policy = T.toPolicy) (h_only : T.faultProofOnly = true)
+    (record : List L1Deposit) (es : ExtendedState) (seg : List (Nat × ListEntry))
+    (post : ByteArray) (h_ready : SegmentReady es seg) (h_fits : ∀ e ∈ seg, e.2.Fits record)
+    (h_cf : CollisionFreeOn ((stateCellTags es).map cellKeyPreimage ++
+      segmentKeyPreimages cfg record es seg) H) :
+    refuteSegment H cfg.verify T cfg.deploymentId record seg
+        (l1Root (commitExtendedStateWith H es)) post (segmentBundles H cfg record es seg) =
+      if post = l1Root (commitExtendedStateWith H (runList cfg record es seg)) then .upheld
+      else .refuted
+```
+
+- **Witness.**  The same segment, against an element that is no root.
+- **Consumer.**  RF.3, as the second; DG.1b mirrors `refuteSegment`.
+
+## RF.1, RF.3: the claim chain
+
+### What the reviewer is asked
+
+1. The machine (`FaultProof/ClaimChain.lean`) is the design approved in
+   RF.0.  Five of its rules are new or sharper:
+   - bonds are numbered, and a burned number never comes back;
+   - closing is refused while the oldest unsettled period can settle,
+     where the note had closing settle it;
+   - after closing, false claims can still be burned for a day, and then
+     every bond that is left is free.  The note left an honest bond with an
+     unsettled claim locked for ever;
+   - a period without a batch takes no claim, and a claim that waits for
+     blobs can be neither refuted nor shown nor settled;
+   - a transaction that needs an old period's record is refused once the
+     ring has written over it.
+2. A root is any type.  `Ledger.after` is what the ledger does with a
+   segment, `L.rootAt c p` the true root before period `p`, and
+   `Ledger.Idle` says that a turn with no batch does nothing.
+3. `Refuter.Decides` is all that is asked of a refuter: after a true root
+   it refutes exactly what is not the true root after the segment.
+   `refuter_decides` shows it of `refuteSegment`.  Its premise `Sound`
+   lists what RF.2b asks for, segment by segment, and that somebody who
+   knows the ledger shows the honest bundles.
+4. `Watched` is the one assumption about people: when a claim of the
+   period at the marker, with the settled root as its start, has stood its
+   seven days, no refutation of it is outstanding.
+5. `honest_bond_safe` splits the run where the bond is looked at first.
+   `Honest` says that the claims under the bond are true all along, which
+   its owner alone decides, and `h_kept` that the owner does not take the
+   bond back.  Of a claim only the list of rivals can change.
+6. `true_claim_settles` gives one step: a settlement, or the end of a
+   rival.  That the rivals run out is the cut-off of `showRival` and
+   the numbering of bonds, and is not part of the statement.
+
+### `settled_root_true`
+status: proposed · unit: RF.3 · headline
+
+```lean
+theorem settled_root_true (R : Refuter Root) (L : Ledger Root) (genesis : Root)
+    (ts : List (Nat × Transaction Root)) (h_R : R.Decides L ((init genesis).run R ts))
+    (h_idle : L.Idle ((init genesis).run R ts)) (h_watch : Watched R (init genesis) ts) :
+    ∀ p x, ((init genesis).run R ts).settled[p]? = some x →
+      x.root = L.rootAt ((init genesis).run R ts) (p + 1)
+```
+
+- **Witness.**  A dispute over a ledger of numbers: a true claim, a false one shown as its
+  rival, the refutation, and the settlement (`Meta/ClaimWitnesses.lean`).
+- **Consumer.**  The bridge's payouts (BF.1, WD.1) and the exit (BF.8a).
+
+### `honest_bond_safe`
+status: proposed · unit: RF.3 · headline
+
+```lean
+theorem honest_bond_safe (R : Refuter Root) (L : Ledger Root) (genesis : Root)
+    (ts us : List (Nat × Transaction Root)) (bond : Nat)
+    (h_R : R.Decides L ((init genesis).run R (ts ++ us)))
+    (h_idle : L.Idle ((init genesis).run R (ts ++ us)))
+    (h_watch : Watched R (init genesis) (ts ++ us))
+    (h_live : bond ∈ ((init genesis).run R ts).bonds)
+    (h_honest : Honest R L ((init genesis).run R (ts ++ us)) bond ((init genesis).run R ts) us)
+    (h_kept : ∀ block, (block, .release bond) ∉ us) :
+    bond ∈ ((init genesis).run R (ts ++ us)).bonds ∧
+      ∀ k ∈ ((init genesis).run R ts).claims, k.bond = bond → k.since.isSome = true →
+        ((init genesis).run R (ts ++ us)).marker ≤ k.period →
+          ∃ rivals, { k with rivals } ∈ ((init genesis).run R (ts ++ us)).claims
+```
+
+- **Witness.**  The true claim in that dispute, from before its rival is refuted.
+- **Consumer.**  DG.4b, whose watcher claims under its own bond; RF.4.
+
+### `true_claim_settles`
+status: proposed · unit: RF.3 · headline
+
+```lean
+theorem true_claim_settles (R : Refuter Root) (L : Ledger Root) (genesis : Root)
+    (ts : List (Nat × Transaction Root)) (h_R : R.Decides L ((init genesis).run R ts))
+    (h_idle : L.Idle ((init genesis).run R ts)) (h_watch : Watched R (init genesis) ts)
+    (h_open : ((init genesis).run R ts).closed = none) (k : Claim Root)
+    (h_k : k ∈ ((init genesis).run R ts).claims)
+    (h_next : k.period = ((init genesis).run R ts).marker)
+    (h_true : k.IsTrue L ((init genesis).run R ts)) (block : Nat)
+    (h_block : ((init genesis).run R ts).block ≤ block)
+    (h_time : k.since.any (· + standBlocks ≤ block) = true) :
+    (∃ c, ((init genesis).run R ts).step R block (.settle (some k.bond)) = some c ∧
+      c.settled = ((init genesis).run R ts).settled ++
+        [⟨L.rootAt ((init genesis).run R ts) (k.period + 1), block, k.elements⟩]) ∨
+    ∃ r ∈ k.rivals, r ∈ ((init genesis).run R ts).bonds ∧ ∃ s c,
+      ((init genesis).run R ts).step R block (.refute r s) = some c ∧ r ∉ c.bonds
+```
+
+- **Witness.**  The same claim after seven days, with the rival still alive.
+- **Consumer.**  BF.8a (`exit_only_when_stuck`).
+
+### `refuter_decides`
+status: proposed · unit: RF.3 · headline
+
+```lean
+theorem refuter_decides {shown : SegmentId → List (List MultiBundle)} (h : S.Sound c H shown) :
+    (S.refuter H shown).Decides (S.ledger c H) c
+```
+
+- **Witness.**  A chain whose first turn holds the transfer of RF.2b's witness.
+- **Consumer.**  The three theorems above, which it brings down to the ledger.

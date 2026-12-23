@@ -92,13 +92,6 @@ def ListEntry.depositId? : ListEntry → Option DepositId
   | .deposit id => some id
   | _ => none
 
-/-- Run an action; one the runtime refuses changes nothing. -/
-def runOrSkip (cfg : RuntimeConfig) (es : ExtendedState) (idx : Nat) (st : LedgerAction) :
-    ExtendedState :=
-  match runtimeStep cfg es idx st with
-  | .ok es'  => es'
-  | .error _ => es
-
 /-- What an entry does to the ledger.  A deposit the bridge has no record
     of does nothing. -/
 def ListEntry.run (cfg : RuntimeConfig) (record : List L1Deposit) (es : ExtendedState)

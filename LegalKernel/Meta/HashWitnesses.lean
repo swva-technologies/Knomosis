@@ -13,7 +13,7 @@ import LegalKernel.Bridge.PolicyTables
 import LegalKernel.Bridge.WithdrawalRoot
 import LegalKernel.FaultProof.HonestPreimages
 import LegalKernel.FaultProof.Settlement
-import LegalKernel.FaultProof.SlotVerifier
+import LegalKernel.FaultProof.Refutation
 import LegalKernel.FaultProof.StateTree
 import LegalKernel.FaultProof.VerifierAdmission
 
@@ -641,6 +641,71 @@ theorem osp_adjudicates_runtimeStep_witness : witness_type% osp_adjudicates_runt
    slot_step_total checksumHash_size provableConfig provableTable rfl rfl oneHolder 0
      transferSlots oneTransfer_honest.wellFormed oneTransfer_honest.canonical
      (by simp only [slotKeyPreimages, transferSlots_read]; exact oneTransfer_honest.keys),
+   trivial⟩
+
+/-! ## A segment -/
+
+/-- A segment with the transfer's slot in it. -/
+def transferSegment : List (Nat × ListEntry) := [(0, .posted transferSlots)]
+
+/-- The state before it is one L1 can judge it from. -/
+theorem transferSegment_ready : SegmentReady oneHolder transferSegment where
+  cells := oneTransfer_honest.wellFormed
+  bounds := oneTransfer_honest.canonical
+  anchored := ⟨by decide, 7, holderKey, by decide +kernel⟩
+  index := by decide
+  nonces a := by
+    have h_none : (ExtendedState.empty.nonces.next)[a]? = none := Std.TreeMap.getElem?_emptyc
+    show expectsNonce ExtendedState.empty a + 1 < _
+    unfold expectsNonce
+    rw [h_none]
+    decide
+
+/-- The transfer's cell keys, the state's own among them, do not collide. -/
+theorem transferSegment_keys : CollisionFreeOn ((stateCellTags oneHolder).map cellKeyPreimage ++
+    segmentKeyPreimages provableConfig [] oneHolder transferSegment) checksumHash :=
+  oneTransfer_honest.keys.mono fun x hx => by
+    simp only [segmentKeyPreimages, transferSegment, ListEntry.action?, transferSlots_read,
+      Option.map_some, Option.getD_some, List.append_nil, List.mem_append] at hx
+    rcases hx with hx | hx
+    · rw [stepCells, List.map_append]; exact List.mem_append_right _ hx
+    · exact hx
+
+/-- The transfer runs; the empty string, which is no root, is refuted. -/
+@[witness_for refute_complete]
+theorem refute_complete_witness : witness_type% refute_complete :=
+  ⟨checksumHash, checksumHash_size, provableConfig, provableTable, rfl, rfl, [], oneHolder,
+   transferSegment, .empty, transferSegment_ready, by simp [transferSegment, ListEntry.Fits],
+   transferSegment_keys, trivial⟩
+
+/-- No strings of the transfer's honest bundles collide. -/
+theorem transferSegment_collisionFree :
+    CollisionFreeOn ((stateCellTags oneHolder).map cellKeyPreimage ++
+      segmentPreimages checksumHash provableConfig [] oneHolder transferSegment
+        (segmentBundles checksumHash provableConfig [] oneHolder transferSegment))
+      (cutHash checksumHash) :=
+  oneTransfer_honest.collisionFree.mono fun x hx => by
+    simp only [segmentPreimages, transferSegment, ListEntry.action?, transferSlots_read,
+      segmentBundles, entryBundle, List.headD_cons,
+      Option.map_some, Option.getD_some, List.append_nil, List.mem_append] at hx
+    rcases hx with hx | hx
+    · simp only [verifierPreimages, stepCells, List.map_append, List.mem_append]
+      exact .inl (.inr (.inr hx))
+    · exact hx
+
+/-- The honest bundles for the transfer, and the root it leaves. -/
+@[witness_for refute_sound]
+theorem refute_sound_witness : witness_type% refute_sound :=
+  ⟨checksumHash, checksumHash_size, provableConfig, provableTable, rfl, rfl, [], oneHolder,
+   transferSegment,
+   l1Root (commitExtendedStateWith checksumHash (runList provableConfig [] oneHolder transferSegment)),
+   segmentBundles checksumHash provableConfig [] oneHolder transferSegment, transferSegment_ready,
+   transferSegment_collisionFree,
+   by
+     rw [refute_complete checksumHash_size provableConfig provableTable rfl rfl [] oneHolder
+       transferSegment _ transferSegment_ready (by simp [transferSegment, ListEntry.Fits])
+       transferSegment_keys, if_pos rfl]
+     decide,
    trivial⟩
 
 /-! ## A dispute

@@ -1,0 +1,347 @@
+-- SPDX-License-Identifier: GPL-3.0-or-later
+/-
+  Knomosis  - A Societal Kernel
+  Copyright (C) 2026  Adam Hall
+  This program comes with ABSOLUTELY NO WARRANTY.
+  This is free software, and you are welcome to redistribute it
+  under certain conditions. See: https://github.com/swva-technologies/Knomosis/blob/main/LICENSE
+-/
+
+
+import LegalKernel.FaultProof.ClaimChainProofs
+import LegalKernel.Test.Framework
+import LegalKernel.Test.Gen.Rng
+import LegalKernel.Test.Gen.StepCorpus
+
+/-!
+LegalKernel.Test.Gen.ClaimRuns: random runs of the claim chain (Genesis
+Plan §12.4; remediation plan RF.1, RF.3).
+
+The ledger is one over numbers: a segment of a turn with a batch adds one,
+any other does nothing.  Bond 0 is honest.  Everybody else sends whatever
+is most likely to get something past L1: false roots, false starts, rivals,
+refutations of true claims, transactions in the wrong block.  In a run that
+is watched, somebody refutes a false claim of the period at the marker
+before it can settle.
+
+`Tests claim-runs` writes the runs for the contract's tests (DG.3): each
+transaction, whether the machine takes it, and all that can be seen of the
+chain after it.
+
+This module is not part of the trusted computing base.
+-/
+
+namespace LegalKernel.Test.Gen.ClaimRuns
+
+open LegalKernel.Test.Bridge.CrossCheck (hexFromBytes)
+open LegalKernel.FaultProof.StepVMCoherence (uint256BE)
+open LegalKernel.FaultProof
+open LegalKernel.FaultProof.ClaimChain
+open LegalKernel.Test
+open LegalKernel.Test.Gen.StepCorpus (Abi)
+
+/-- A chain whose roots are numbers. -/
+abbrev Chain := ClaimChain Nat
+
+/-- A segment of a turn with a batch adds one. -/
+def ledger (c : Chain) : Ledger Nat :=
+  ⟨fun s r => if c.slots (s.period * periodTurns + s.turn) = 0 then r else r + 1⟩
+
+/-- It refutes what the ledger does not do.  A turn takes nothing after it
+    closes and only a closed one is claimed, so the last chain of a run
+    judges as every chain before it. -/
+def refuter (c : Chain) : Refuter Nat :=
+  ⟨fun s start post => post != start.map ((ledger c).after s)⟩
+
+/-- Every segment of a period. -/
+def segmentsOf (c : Chain) (period : Nat) : List SegmentId :=
+  (List.range periodTurns).flatMap fun turn =>
+    (List.range (c.segments period turn)).map fun j => ⟨period, turn, j⟩
+
+/-- What a true claim of a period has in its blobs when it starts at
+    `start`; a place that is no segment's holds no root. -/
+def elementsFrom (c : Chain) (period start : Nat) : List (Option Nat) := Id.run do
+  let mut root := start
+  let mut out : Array (Option Nat) := #[]
+  for s in segmentsOf c period do
+    root := (ledger c).after s root
+    if out.size ≤ s.place then out := out ++ Array.replicate (s.place + 1 - out.size) none
+    out := out.set! s.place (some root)
+  return out.toList
+
+/-- The true root before a period. -/
+def trueRoot (c : Chain) (period : Nat) : Nat := (ledger c).rootAt c period
+
+/-- A segment L1 can be shown to refute the claim at. -/
+def falseAt (c : Chain) (k : Claim Nat) : Option SegmentId :=
+  (segmentsOf c k.period).find? fun s =>
+    (refuter c).refuted s (c.before k s) (k.element s.place)
+
+/-- A segment two claims have different roots after. -/
+def differAt (c : Chain) (k k' : Claim Nat) : Option SegmentId :=
+  (segmentsOf c k.period).find? fun s => k.element s.place ≠ k'.element s.place
+
+/-- Any segment of a period, or one just past it. -/
+def genSegment (c : Chain) (period : Nat) : Gen SegmentId := do
+  let turn ← range 0 periodTurns
+  pure ⟨period, turn, ← range 0 (c.segments period turn)⟩
+
+/-- A claim of the chain, if it has one that `p` holds of. -/
+def pickClaim (c : Chain) (p : Claim Nat → Bool := fun _ => true) : Gen (Option (Claim Nat)) := do
+  let ks := c.claims.filter p
+  if ks.isEmpty then pure none else pure (ks[← below ks.length]?)
+
+/-- A claim of a period: true under bond 0, and under another as often
+    false. -/
+def genClaim (c : Chain) (bond period : Nat) : Gen (Transaction Nat) := do
+  let start := trueRoot c period
+  let full := elementsFrom c period start
+  -- What is missing of a claim that waits for blobs.
+  if let some k := c.claimOf bond period then
+    if k.since.isNone then
+      return .claim bond period k.start (full.drop k.elements.length) true
+  if bond = 0 || (← chance 1 3) then
+    if ← chance 1 4 then return .claim bond period start (full.take 70) (full.length ≤ 70)
+    return .claim bond period start full true
+  weighted (pure (.claim bond period (start + 1) (elementsFrom c period (start + 1)) true))
+    [ (4, do pure (.claim bond period start (full.set (← below full.length) (some 1000)) true)),
+      -- From some place on, as if one more thing had happened.
+      (4, do
+        let from_ ← below full.length
+        let shifted := full.mapIdx fun i e => if i < from_ then e else e.map (· + 1)
+        pure (.claim bond period start shifted true)),
+      (2, do pure (.claim bond period start (full.take (← below full.length)) true)),
+      (1, pure (.claim bond period (start + 1) (elementsFrom c period (start + 1)) true)) ]
+
+/-- A batch, mostly in a turn that takes it. -/
+def genRecord (c : Chain) : Gen (Transaction Nat) := do
+  let turn := c.block / turnBlocks + (← pick 1 [0, 1, 1, 1, 2]) - 1
+  let slots ← weighted (range 1 20) [(400, range 1 20), (20, pure 0), (1, pure turnSlots)]
+  pure (.record turn slots (← chance 1 2))
+
+/-- What somebody asks of the chain.  Nobody finds the false root of a claim
+    in a run that is not `watched`, except by luck. -/
+def genTransaction (watched : Bool) (c : Chain) : Gen (Transaction Nat) := do
+  let anyBond ← range 0 c.nextBond
+  let aBond ← if ← chance 1 8 then pure anyBond else pick anyBond c.bonds
+  let anyPeriod ← range (c.marker - 1) (c.marker + 2)
+  let open_ := (List.range' c.marker 3).filter fun p => c.claimable c.block aBond p
+  let period ← if ← chance 1 8 then pure anyPeriod else pick anyPeriod open_
+  let ofClaim (p : Claim Nat → Bool) (f : Claim Nat → Gen (Transaction Nat)) := do
+    match ← pickClaim c p with
+    | some k => f k
+    | none => genRecord c
+  weighted (pure .bond)
+    [ (10, genRecord c),
+      (1, pure (.postAgain period)),
+      (1, pure .bond),
+      (if open_.isEmpty then 2 else 14, do genClaim c (← if ← chance 1 3 then pure 0 else pure aBond) period),
+      (2, ofClaim (fun _ => true) fun k => pure (.join (max 1 aBond) k.period k.start k.bond)),
+      (4, ofClaim (fun k => k.period ≥ c.marker) fun k => do
+        let s ← genSegment c k.period
+        let found := if watched ∧ (← chance 3 4) then falseAt c k else none
+        pure (.refute k.bond (found.getD s))),
+      (8, ofClaim (fun k => k.period ≥ c.marker) fun k =>
+        ofClaim (fun k' => k'.period = k.period ∧ k'.bond ≠ k.bond) fun k' =>
+        match differAt c k k' with
+        | some s => pure (.showRival k.bond k'.bond s)
+        | none => do pure (.showRival k.bond k'.bond (← genSegment c k.period))),
+      (2, do
+        let wrong := (← pickClaim c fun k => (c.rootBefore k.period).any (· ≠ k.start))
+        match wrong <|> (← pickClaim c) with
+        | some k => pure (.burnStart k.bond k.period)
+        | none => genRecord c),
+      (3, ofClaim (fun k => k.period < c.marker) fun k => do
+        let settled := c.settled[k.period]?
+        let differs := (segmentsOf c k.period).find? fun s =>
+          some (k.element s.place) ≠ settled.map (·.elements[s.place]?.join)
+        pure (.burnSettled k.bond (differs.getD (← genSegment c k.period)))),
+      (8, do
+        match ← pickClaim c (c.canSettle c.block) with
+        | some k => pure (.settle (some k.bond))
+        | none => if ← chance 1 2 then pure (.settle none) else
+            pure (.settle (some aBond))),
+      (1, pure (.release aBond)),
+      (1, pure .close) ]
+
+/-- The block of the next transaction: this one, a little later, or when
+    something becomes possible. -/
+def genBlock (c : Chain) : Gen Nat := do
+  let slip ← range 0 2
+  let soon := c.block + (← range 0 40)
+  let times := [periodCloses c.marker, periodCloses (c.marker + 1)] ++
+    c.claims.filterMap (fun k => k.since.map (· + standBlocks)) ++
+    (c.settled.getLast?.map (·.block + releaseBlocks)).toList ++
+    (c.closed.map (· + releaseBlocks)).toList
+  let later := (times.map (· + slip - 1)).filter (c.block ≤ ·)
+  weighted (pure soon)
+    [ (40, pure soon), (8, pick soon later), (1, pure (exitOpens c.marker + slip - 1)) ]
+
+/-- A run: its transactions with their blocks, and the chain at the end. -/
+structure GenRun where
+  /-- Does somebody watch? -/
+  watched : Bool
+  /-- The transactions. -/
+  ts : List (Nat × Transaction Nat)
+  /-- The chain they lead to. -/
+  final : Chain
+
+/-- One more transaction. -/
+def extend (c : Chain) (ts : Array (Nat × Transaction Nat)) (t : Nat × Transaction Nat) :
+    Chain × Array (Nat × Transaction Nat) :=
+  ((c.step (refuter c) t.1 t.2).getD c, ts.push t)
+
+/-- A run of about `n` transactions.  One in eight first settles empty
+    periods until the rings have gone round. -/
+def genRun (n : Nat) : Gen GenRun := do
+  let watched ← chance 2 3
+  let mut st := extend (init 0) #[] (0, .bond)
+  st := extend st.1 st.2 (0, .bond)
+  if ← chance 1 8 then
+    st := extend st.1 st.2 (1, .record 0 9 false)
+    let block := periodCloses 0
+    let elements := elementsFrom st.1 0 0
+    st := extend st.1 st.2 (block, .claim 0 0 0 elements true)
+    st := extend st.1 st.2 (block, .claim 1 0 0 elements true)
+    st := extend st.1 st.2 (block + standBlocks, .settle (some 0))
+    for p in List.range' 1 (ringPeriods - 1 + (← range 0 1)) do
+      st := extend st.1 st.2 (max st.1.block (periodCloses p), .settle none)
+    st := extend st.1 st.2 (st.1.block, .burnStart 1 0)
+    st := extend st.1 st.2 (st.1.block, .burnSettled 1 ⟨0, 0, 0⟩)
+    st := extend st.1 st.2 (st.1.block, .release 1)
+  for _ in [0:n] do
+    let c := st.1
+    let block := max c.block (← genBlock c)
+    if watched then
+      for k in c.claims do
+        if k.period = c.marker ∧ k.since.any (· + standBlocks ≤ block) then
+          if let some s := falseAt c k then
+            st := extend st.1 st.2 (c.block, .refute k.bond s)
+    -- Now and then somebody is behind the chain.
+    let block := if ← chance 1 40 then block - 1 else block
+    let c := { st.1 with block := max c.block block }
+    st := extend st.1 st.2 (block, ← genTransaction watched c)
+  pure ⟨watched, st.2.toList, st.1⟩
+
+/-- The first `n` runs of the stream `seed` names. -/
+def genRuns (seed n : Nat) : List GenRun := (replicateGen n (genRun 60)).run' seed
+
+/-! ## For the contract -/
+
+/-- A list of numbers. -/
+def nats (xs : List Nat) : Abi := .array (xs.map .nat)
+
+/-- An element: 0 is none, and a root is one more than its number. -/
+def element (e : Option Nat) : Nat := (e.map (· + 1)).getD 0
+
+/-- A transaction: its kind, its numbers and its elements. -/
+def transactionAbi : Transaction Nat → List Abi
+  | .record turn slots blob => [.nat 0, nats [turn, slots, blob.toNat], nats []]
+  | .postAgain period => [.nat 1, nats [period], nats []]
+  | .bond => [.nat 2, nats [], nats []]
+  | .claim bond period start elements last =>
+    [.nat 3, nats [bond, period, start, last.toNat], nats (elements.map element)]
+  | .join bond period start other => [.nat 4, nats [bond, period, start, other], nats []]
+  | .refute bond s => [.nat 5, nats [bond, s.period, s.turn, s.segment], nats []]
+  | .showRival bond rival s => [.nat 6, nats [bond, rival, s.period, s.turn, s.segment], nats []]
+  | .burnStart bond period => [.nat 7, nats [bond, period], nats []]
+  | .burnSettled bond s => [.nat 8, nats [bond, s.period, s.turn, s.segment], nats []]
+  | .settle bond => [.nat 9, nats bond.toList, nats []]
+  | .release bond => [.nat 10, nats [bond], nats []]
+  | .close => [.nat 11, nats [], nats []]
+
+/-- What can be seen of a chain: the marker, the last settled period, the
+    bonds, the claims with the number of their elements, whether it is
+    closed, and the slots and the last re-posting around the marker. -/
+def chainAbi (c : Chain) : Abi :=
+  let last := c.settled.getLast?
+  .struct
+    [ .nat c.marker, .nat ((last.map (·.root)).getD c.genesis), .nat ((last.map (·.block)).getD 0),
+      .nat c.nextBond, nats c.bonds,
+      .array (c.claims.map fun k => .struct
+        [ .nat k.bond, .nat k.period, .nat k.start, .nat k.elements.length, .nat k.oldest,
+          .nat (element k.since), nats k.rivals ]),
+      .nat (element c.closed),
+      .nat (c.slots (c.block / turnBlocks)), .nat (c.reposted c.marker) ]
+
+/-- A run as the consumer's `ClaimStep[]`, in hex: for each transaction its
+    block, itself, whether it is taken, and the chain after it. -/
+def runLine (r : GenRun) : String := Id.run do
+  let mut c := init 0
+  let mut steps : Array Abi := #[]
+  for (block, t) in r.ts do
+    let next := c.step (refuter r.final) block t
+    c := next.getD c
+    steps := steps.push
+      (Abi.struct ([.nat block] ++ transactionAbi t ++ [.nat next.isSome.toNat, chainAbi c]))
+  return hexFromBytes (uint256BE 32 ++ (Abi.array steps.toList).encode)
+
+/-- Write the first `n` runs of the stream `seed` names to `path`, one per
+    line. -/
+def write (seed n : Nat) (path : System.FilePath) : IO UInt32 := do
+  IO.FS.withFile path .write fun h => do
+    let mut rng := Rng.ofSeed seed
+    for _ in [0:n] do
+      let (r, rng') := (genRun 60).run rng
+      rng := rng'
+      h.putStrLn (runLine r)
+  return 0
+
+/-! ## Tests -/
+
+/-- The names of the transactions, in the order of their kinds. -/
+def kinds : List String :=
+  ["record", "postAgain", "bond", "claim", "join", "refute", "showRival", "burnStart",
+   "burnSettled", "settle", "release", "close"]
+
+/-- A transaction's place in it. -/
+def kindOf : Transaction Nat → Nat
+  | .record .. => 0 | .postAgain _ => 1 | .bond => 2 | .claim .. => 3 | .join .. => 4
+  | .refute .. => 5 | .showRival .. => 6 | .burnStart .. => 7 | .burnSettled .. => 8
+  | .settle _ => 9 | .release _ => 10 | .close => 11
+
+/-- Tests. -/
+def tests : List TestCase :=
+  [ { name := "every transaction is taken and refused somewhere"
+    , body := do
+        let mut taken := Array.replicate kinds.length 0
+        let mut refused := Array.replicate kinds.length 0
+        for r in genRuns 31 150 do
+          let mut c := init 0
+          for (block, t) in r.ts do
+            match c.step (refuter r.final) block t with
+            | some c' => c := c'; taken := taken.modify (kindOf t) (· + 1)
+            | none => refused := refused.modify (kindOf t) (· + 1)
+        for (kind, i) in kinds.zipIdx do
+          assert (taken[i]! ≥ 3) s!"{kind} is taken {taken[i]!} times"
+          assert (refused[i]! ≥ 3) s!"{kind} is refused {refused[i]!} times"
+    }
+  , { name := "whoever is watched settles nothing false, and an honest bond survives"
+    , body := do
+        let mut settled := 0
+        let mut cheated := 0
+        for r in genRuns 32 150 do
+          let c := (init 0).run (refuter r.final) r.ts
+          assert (c.marker = r.final.marker ∧ c.bonds = r.final.bonds) "the last chain judges alike"
+          let wrong := c.settled.zipIdx.any fun (x, p) => x.root ≠ trueRoot r.final (p + 1) ||
+            (x.elements ≠ [] && (segmentsOf c p).any fun s => x.elements[s.place]?.join ≠
+              (elementsFrom r.final p (trueRoot r.final p))[s.place]?.join)
+          if r.watched then
+            assert (!wrong) "a false root settled"
+            assert (0 ∈ c.bonds ∨ r.ts.any (·.2 = .release 0)) "an honest bond burned"
+            settled := settled + (c.settled.filter (·.elements ≠ [])).length
+          else if wrong then cheated := cheated + 1
+        assert (settled ≥ 50) s!"{settled} claims settled"
+        assert (cheated ≥ 5) s!"{cheated} runs without a watcher settled a false root"
+    }
+  , { name := "a run's first word is where its steps start"
+    , body := do
+        for r in genRuns 33 5 do
+          let line := runLine r
+          assert (line.length % 64 = 2) "whole words"
+          assertEq (expected := uint256BE 32 ++ uint256BE r.ts.length |> hexFromBytes)
+            (actual := (line.take 130).toString) "the head and the number of steps"
+    }
+  ]
+
+end LegalKernel.Test.Gen.ClaimRuns

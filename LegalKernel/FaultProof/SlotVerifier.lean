@@ -44,16 +44,48 @@ open LegalKernel.Runtime
 
 variable {H : ByteArray → ByteArray}
 
-/-! ## What a slot does -/
+/-! ## What an action does -/
+
+/-- Run an action; one the runtime refuses changes nothing. -/
+def runOrSkip (cfg : RuntimeConfig) (es : ExtendedState) (idx : Nat) (st : LedgerAction) :
+    ExtendedState :=
+  match runtimeStep cfg es idx st with
+  | .ok es'  => es'
+  | .error _ => es
+
+/-- An action the runtime refuses does nothing. -/
+theorem runOrSkip_of_refused {cfg : RuntimeConfig} {es : ExtendedState} {idx : Nat}
+    {st : LedgerAction}
+    (hno : ¬ (BridgeAdmissibleWith cfg.verify cfg.policy cfg.deploymentId es st ∧
+        stepGatesAdmit es st idx = true)) :
+    runOrSkip cfg es idx st = es := by
+  unfold runOrSkip
+  split
+  · next es' hok =>
+    obtain ⟨hadm, happ⟩ := (runtimeStep_ok_iff ..).mp hok
+    rw [apply_bridge_admissible_with_budget_eq] at happ
+    split at happ
+    · next hg => exact absurd ⟨hadm, hg⟩ hno
+    · cases happ
+  · rfl
+
+/-- An action the runtime admits runs. -/
+theorem runOrSkip_of_admitted {cfg : RuntimeConfig} {es : ExtendedState} {idx : Nat}
+    {st : LedgerAction}
+    (hadm : BridgeAdmissibleWith cfg.verify cfg.policy cfg.deploymentId es st)
+    (hgate : stepGatesAdmit es st idx = true) :
+    runOrSkip cfg es idx st = stepFunction es st idx := by
+  have hok := (runtimeStep_ok_iff cfg es _ idx st).mpr
+    ⟨hadm, by rw [apply_bridge_admissible_with_budget_eq, if_pos hgate]⟩
+  simp only [runOrSkip, hok]
+  exact (stepFunction_of_width (widthGate_of_stepGatesAdmit hgate)).symm
 
 /-- **What the first of `slots` does to the ledger** at position `idx`. -/
 def slotStep (cfg : RuntimeConfig) (es : ExtendedState) (idx : Nat) (slots : List Stream) :
     ExtendedState :=
   match headResult postedCodec slots with
   | none   => es
-  | some p => match runtimeStep cfg es idx (expandProjection es p) with
-    | .ok es'  => es'
-    | .error _ => es
+  | some p => runOrSkip cfg es idx (expandProjection es p)
 
 /-- A slot that holds no action does nothing. -/
 theorem slotStep_of_none {cfg : RuntimeConfig} {es : ExtendedState} {idx : Nat}
@@ -61,37 +93,18 @@ theorem slotStep_of_none {cfg : RuntimeConfig} {es : ExtendedState} {idx : Nat}
     slotStep cfg es idx slots = es := by
   simp [slotStep, h]
 
-/-- A slot that holds an action the runtime refuses does nothing. -/
-theorem slotStep_of_refused {cfg : RuntimeConfig} {es : ExtendedState} {idx : Nat}
-    {slots : List Stream} {p : PostedAction} (h : headResult postedCodec slots = some p)
-    (hno : ¬ (BridgeAdmissibleWith cfg.verify cfg.policy cfg.deploymentId es
-        (expandProjection es p) ∧ stepGatesAdmit es (expandProjection es p) idx = true)) :
-    slotStep cfg es idx slots = es := by
-  have : ∀ es', runtimeStep cfg es idx (expandProjection es p) ≠ .ok es' := by
-    intro es' hok
-    obtain ⟨hadm, happ⟩ := (runtimeStep_ok_iff ..).mp hok
-    rw [apply_bridge_admissible_with_budget_eq] at happ
-    split at happ
-    · next hg => exact hno ⟨hadm, hg⟩
-    · cases happ
-  simp only [slotStep, h]
-  split
-  · next es' hok => exact absurd hok (this es')
-  · rfl
-
-/-- A slot that holds an action the runtime admits runs it. -/
-theorem slotStep_of_admitted {cfg : RuntimeConfig} {es : ExtendedState} {idx : Nat}
-    {slots : List Stream} {p : PostedAction} (h : headResult postedCodec slots = some p)
-    (hadm : BridgeAdmissibleWith cfg.verify cfg.policy cfg.deploymentId es
-        (expandProjection es p))
-    (hgate : stepGatesAdmit es (expandProjection es p) idx = true) :
-    slotStep cfg es idx slots = stepFunction es (expandProjection es p) idx := by
-  have hok := (runtimeStep_ok_iff cfg es _ idx (expandProjection es p)).mpr
-    ⟨hadm, by rw [apply_bridge_admissible_with_budget_eq, if_pos hgate]⟩
-  simp only [slotStep, h, hok]
-  exact (stepFunction_of_width (widthGate_of_stepGatesAdmit hgate)).symm
-
 /-! ## The verifier -/
+
+/-- **The root after an action**, from the root before it and the opened
+    cells.  `none` means the bundle does not open the action's cells. -/
+def actionPostRoot (H : ByteArray → ByteArray) (verify : PublicKey → ByteArray → Signature → Bool)
+    (T : PolicyTable) (d : ByteArray) (preRoot : StateCommit) (idx : Nat) (st : LedgerAction)
+    (b : MultiBundle) : Option StateCommit :=
+  if FaultProofAdjudicable st.action = false then some preRoot
+  else if bundleShapeOk H preRoot st.action st.signer b = false then none
+  else if verifierAdmissible verify T d (bundleValueAt b) st idx then
+    verifierPostRootMultiWith H preRoot st idx b
+  else some preRoot
 
 /-- The nonce a bundle opens for `signer`. -/
 def bundleNonce (b : MultiBundle) (signer : ActorId) : Nat :=
@@ -106,20 +119,18 @@ def slotPostRoot (H : ByteArray → ByteArray) (verify : PublicKey → ByteArray
   match headResult postedCodec slots with
   | none   => some preRoot
   | some p =>
-    if FaultProofAdjudicable p.action = false then some preRoot
-    else if bundleShapeOk H preRoot p.action p.signer b = false then none
-    else
-      let st : SignedAction := ⟨p.action, p.signer, bundleNonce b p.signer, p.sig⟩
-      if verifierAdmissible verify T d (bundleValueAt b) st idx then
-        verifierPostRootMultiWith H preRoot st idx b
-      else some preRoot
+    let st : SignedAction := ⟨p.action, p.signer, bundleNonce b p.signer, p.sig⟩
+    actionPostRoot H verify T d preRoot idx st b
+
+/-- The bundle for a slot that opens no cell. -/
+def emptyBundle : MultiBundle := ⟨[], ⟨[], .empty, #[]⟩⟩
 
 /-- The bundle an honest party submits for a slot: the opened cells of its
     action, or nothing where there is no action. -/
 def slotBundle (H : ByteArray → ByteArray) (es : ExtendedState) (slots : List Stream) :
     MultiBundle :=
   match headResult postedCodec slots with
-  | none   => ⟨[], ⟨[], .empty, #[]⟩⟩
+  | none   => emptyBundle
   | some p => stepMultiBundleWith H es (expandProjection es p)
 
 /-- The strings whose collision could move the verdict on a slot. -/
@@ -129,65 +140,127 @@ def slotPreimages (H : ByteArray → ByteArray) (es : ExtendedState) (slots : Li
   | none   => []
   | some p => verifierPreimages H es (expandProjection es p) b
 
+/-- The strings that tell apart the cells an action's step touches. -/
+def actionKeyPreimages (es : ExtendedState) (st : LedgerAction) : List ByteArray :=
+  (stepCells es st es.bridge.nextWdId).map cellKeyPreimage
+
 /-- The strings that tell apart the cells a slot's step touches. -/
 def slotKeyPreimages (es : ExtendedState) (slots : List Stream) : List ByteArray :=
   match headResult postedCodec slots with
   | none   => []
-  | some p => (stepCells es (expandProjection es p) es.bridge.nextWdId).map cellKeyPreimage
-
-/-- On a bundle that opens the action's cells to what the state holds, the
-    verifier returns the root of what the ledger does.
-
-    Strategy: the bundle opens the nonce the ledger expects, so the action
-    it judges is the one `slotStep` runs, and `verifierAdmissible_of_reads`
-    makes the two admission checks one. -/
-private theorem slotPostRoot_of_reads {cfg : RuntimeConfig} {T : PolicyTable}
-    (h_policy : cfg.policy = T.toPolicy) {es : ExtendedState} {idx : Nat} {slots : List Stream}
-    {b : MultiBundle} {p : PostedAction} (h_slot : headResult postedCodec slots = some p)
-    (h_adj : FaultProofAdjudicable p.action = true)
-    (h_bounds : ExtendedState.CanonicalBounds es)
-    (h_inj : KeyInjectiveOn H (verifierCells p.action p.signer es.bridge.nextWdId))
-    (h_read : BundleReads H es (expandProjection es p) b)
-    (h_ok : bundleShapeOk H (commitExtendedStateWith H es) p.action p.signer b = true)
-    (h_post : verifierPostRootMultiWith H (commitExtendedStateWith H es)
-        (SignedAction.toLedger ⟨p.action, p.signer, expectsNonce es p.signer, p.sig⟩) idx b
-      = some (commitExtendedStateWith H (stepFunction es (expandProjection es p) idx))) :
-    slotPostRoot H cfg.verify T cfg.deploymentId (commitExtendedStateWith H es) idx slots b
-      = some (commitExtendedStateWith H (slotStep cfg es idx slots)) := by
-  have h_cells : ∀ t ∈ admissionCells p.action p.signer,
-      bundleValueAt b t = some (getCellValue es t) := fun t ht =>
-    h_read t (mem_multiFrontierOf_of_admissionCells es (expandProjection es p) h_inj t ht)
-  have h_nonce : bundleNonce b p.signer = expectsNonce es p.signer := by
-    unfold bundleNonce
-    rw [h_cells _ (List.mem_cons_of_mem _ (List.mem_append_left _
-      (signer_mem_writeCells p.action p.signer).1)), Option.bind_some]
-    exact congrArg (·.getD 0) (decodeNatCellValue_natCellValue _
-      (expectsNonce_lt_of_canonicalBounds es p.signer h_bounds))
-  have h_adm := verifierAdmissible_of_reads cfg.verify T cfg.deploymentId es
-    (expandProjection es p) idx (bundleValueAt b) h_adj h_bounds h_cells
-  rw [← h_policy] at h_adm
-  unfold slotPostRoot
-  simp only [h_slot, h_adj, h_ok, h_nonce, Bool.true_eq_false, if_false]
-  change (if verifierAdmissible cfg.verify T cfg.deploymentId (bundleValueAt b)
-    (expandProjection es p) idx = true then _ else _) = _
-  by_cases h_run : BridgeAdmissibleWith cfg.verify cfg.policy cfg.deploymentId es
-      (expandProjection es p) ∧ stepGatesAdmit es (expandProjection es p) idx = true
-  · rw [if_pos (by rw [h_adm]; exact decide_eq_true h_run), h_post,
-      slotStep_of_admitted h_slot h_run.1 h_run.2]
-  · rw [if_neg (by rw [h_adm]; simpa using h_run), slotStep_of_refused h_slot h_run]
+  | some p => actionKeyPreimages es (expandProjection es p)
 
 /-- Where the verifier answers without the cells, the ledger does nothing:
-    the slot holds no action, or one a deployment whose log is provable
-    refuses. -/
-private theorem slotStep_of_not_adjudicable {cfg : RuntimeConfig} {T : PolicyTable}
+    a deployment whose log is provable refuses the action. -/
+private theorem runOrSkip_of_not_adjudicable {cfg : RuntimeConfig} {T : PolicyTable}
     (h_policy : cfg.policy = T.toPolicy) (h_only : T.faultProofOnly = true)
-    {es : ExtendedState} {idx : Nat} {slots : List Stream} {p : PostedAction}
-    (h_slot : headResult postedCodec slots = some p)
-    (h_adj : FaultProofAdjudicable p.action = false) : slotStep cfg es idx slots = es :=
-  slotStep_of_refused h_slot fun h => by
-    have : FaultProofAdjudicable p.action = true :=
+    {es : ExtendedState} {idx : Nat} {st : LedgerAction}
+    (h_adj : FaultProofAdjudicable st.action = false) : runOrSkip cfg es idx st = es :=
+  runOrSkip_of_refused fun h => by
+    have : FaultProofAdjudicable st.action = true :=
       bridgeAdmissible_adjudicable h.1 (by rw [h_policy]; exact h_only)
     rw [h_adj] at this; cases this
+
+/-- **A root returned for an action is the root of what the ledger does
+    with it**, whoever built the bundle. -/
+@[api] theorem actionPostRoot_sound (hH : Hash32 H) (cfg : RuntimeConfig) (T : PolicyTable)
+    (h_policy : cfg.policy = T.toPolicy) (h_only : T.faultProofOnly = true)
+    (es : ExtendedState) (idx : Nat) (st : LedgerAction) (b : MultiBundle) (r : StateCommit)
+    (h_wf : StateCellsWellFormed es) (h_bounds : ExtendedState.CanonicalBounds es)
+    (h_cf : CollisionFreeOn (verifierPreimages H es st b) (cutHash H))
+    (h : actionPostRoot H cfg.verify T cfg.deploymentId (commitExtendedStateWith H es) idx st b
+      = some r) :
+    r = commitExtendedStateWith H (runOrSkip cfg es idx st) := by
+  unfold actionPostRoot at h
+  cases h_adj : FaultProofAdjudicable st.action with
+  | false =>
+    rw [if_pos h_adj] at h
+    rw [runOrSkip_of_not_adjudicable h_policy h_only h_adj, Option.some.inj h]
+  | true =>
+    rw [if_neg (by simp [h_adj])] at h
+    cases h_ok : bundleShapeOk H (commitExtendedStateWith H es) st.action st.signer b with
+    | false => rw [if_pos h_ok] at h; cases h
+    | true =>
+      have h_iff := verifierAdmissible_iff hH cfg.verify T cfg.deploymentId es st idx b h_wf
+        h_bounds h_cf h_adj h_ok
+      rw [← h_policy] at h_iff
+      rw [if_neg (by simp [h_ok])] at h
+      split at h
+      · next h_v =>
+        have h_run := h_iff.mp h_v
+        rw [runOrSkip_of_admitted h_run.1 h_run.2]
+        exact verifierPostRootMulti_sound hH es st idx b r h_wf h_bounds h_cf h
+      · next h_v =>
+        rw [runOrSkip_of_refused (mt h_iff.mpr h_v), Option.some.inj h]
+
+/-- An honest bundle has the right cells. -/
+private theorem bundleShapeOk_stepMultiBundle (hH : Hash32 H) {es : ExtendedState}
+    {st : LedgerAction} (h_adj : FaultProofAdjudicable st.action = true)
+    (h_wf : StateCellsWellFormed es) (h_bounds : ExtendedState.CanonicalBounds es)
+    (h_action : Action.fieldsBounded st.action)
+    (h_cf : CollisionFreeOn (actionKeyPreimages es st) H) :
+    bundleShapeOk H (commitExtendedStateWith H es) st.action st.signer
+      (stepMultiBundleWith H es st) = true := by
+  have h_post := verifierPostRootMulti_complete hH es st 0 h_adj h_wf h_bounds h_action h_cf
+  unfold verifierPostRootMultiWith at h_post
+  split at h_post
+  · next h => exact (Bool.and_eq_true_iff.mp h).2
+  · cases h_post
+
+/-- The admission cells of an action, on a bundle that reads the state. -/
+private theorem admissionCells_of_reads {es : ExtendedState} {st : LedgerAction}
+    {b : MultiBundle} (h_inj : KeyInjectiveOn H (verifierCells st.action st.signer
+      es.bridge.nextWdId)) (h_read : BundleReads H es st b) :
+    ∀ t ∈ admissionCells st.action st.signer, bundleValueAt b t = some (getCellValue es t) :=
+  fun t ht => h_read t (mem_multiFrontierOf_of_admissionCells es st h_inj t ht)
+
+/-- **The honest bundle always gets the root of what the ledger does.** -/
+@[api] theorem actionPostRoot_complete (hH : Hash32 H) (cfg : RuntimeConfig) (T : PolicyTable)
+    (h_policy : cfg.policy = T.toPolicy) (h_only : T.faultProofOnly = true)
+    (es : ExtendedState) (idx : Nat) (st : LedgerAction)
+    (h_wf : StateCellsWellFormed es) (h_bounds : ExtendedState.CanonicalBounds es)
+    (h_action : Action.fieldsBounded st.action)
+    (h_cf : CollisionFreeOn (actionKeyPreimages es st) H) :
+    actionPostRoot H cfg.verify T cfg.deploymentId (commitExtendedStateWith H es) idx st
+        (stepMultiBundleWith H es st)
+      = some (commitExtendedStateWith H (runOrSkip cfg es idx st)) := by
+  unfold actionPostRoot
+  cases h_adj : FaultProofAdjudicable st.action with
+  | false => rw [if_pos rfl, runOrSkip_of_not_adjudicable h_policy h_only h_adj]
+  | true =>
+    have h_inj := (stepCells_keyInjective es st _ h_wf h_action h_bounds.bs_nxt h_cf).mono
+      fun _ => List.mem_append_left _
+    have h_adm := verifierAdmissible_of_reads cfg.verify T cfg.deploymentId es st idx _ h_adj
+      h_bounds (admissionCells_of_reads h_inj (bundleReads_stepMultiBundle es st))
+    rw [← h_policy] at h_adm
+    rw [if_neg (by simp), if_neg (by
+      simp [bundleShapeOk_stepMultiBundle hH h_adj h_wf h_bounds h_action h_cf]), h_adm]
+    by_cases h_run : BridgeAdmissibleWith cfg.verify cfg.policy cfg.deploymentId es st ∧
+        stepGatesAdmit es st idx = true
+    · rw [if_pos (decide_eq_true h_run), runOrSkip_of_admitted h_run.1 h_run.2]
+      exact verifierPostRootMulti_complete hH es st idx h_adj h_wf h_bounds h_action h_cf
+    · rw [if_neg (by simpa using h_run), runOrSkip_of_refused h_run]
+
+/-- On a bundle that reads the state, the verifier judges the very action
+    the ledger runs: the bundle opens the nonce the ledger expects. -/
+private theorem slotPostRoot_of_reads {verify : PublicKey → ByteArray → Signature → Bool}
+    {T : PolicyTable} {d : ByteArray} {es : ExtendedState} {idx : Nat}
+    {slots : List Stream} {b : MultiBundle} {p : PostedAction}
+    (h_slot : headResult postedCodec slots = some p)
+    (h_bounds : ExtendedState.CanonicalBounds es)
+    (h_inj : KeyInjectiveOn H (verifierCells p.action p.signer es.bridge.nextWdId))
+    (h_read : BundleReads H es (expandProjection es p) b) (root : StateCommit) :
+    slotPostRoot H verify T d root idx slots b
+      = actionPostRoot H verify T d root idx (expandProjection es p) b := by
+  have h_nonce : bundleNonce b p.signer = expectsNonce es p.signer := by
+    unfold bundleNonce
+    rw [admissionCells_of_reads (st := expandProjection es p) h_inj h_read _
+      (List.mem_cons_of_mem _ (List.mem_append_left _
+        (signer_mem_writeCells p.action p.signer).1)), Option.bind_some]
+    exact congrArg (·.getD 0) (decodeNatCellValue_natCellValue _
+      (expectsNonce_lt_of_canonicalBounds es p.signer h_bounds))
+  simp only [slotPostRoot, h_slot, h_nonce]
+  rfl
 
 /-- **The verifier decides what the runtime does.**  Whatever bytes the
     slot holds and whoever built the bundle, a root the verifier returns is
@@ -209,33 +282,31 @@ theorem osp_adjudicates_runtimeStep (hH : Hash32 H) (cfg : RuntimeConfig) (T : P
     rw [slotStep_of_none h_slot, h]
   | some p =>
     simp only [slotPreimages, h_slot] at h_cf
-    cases h_adj : FaultProofAdjudicable p.action with
-    | false =>
-      simp only [slotPostRoot, h_slot, h_adj, if_true, Option.some.injEq] at h
-      rw [slotStep_of_not_adjudicable h_policy h_only h_slot h_adj, h]
+    simp only [slotStep, h_slot]
+    refine actionPostRoot_sound hH cfg T h_policy h_only es idx (expandProjection es p) b r h_wf
+      h_bounds h_cf ?_
+    cases h_ok : bundleShapeOk H (commitExtendedStateWith H es) p.action p.signer b with
     | true =>
-      cases h_ok : bundleShapeOk H (commitExtendedStateWith H es) p.action p.signer b with
-      | false => simp [slotPostRoot, h_slot, h_adj, h_ok] at h
-      | true =>
-        have h_action := (headResult_fits h_slot).1
-        obtain ⟨h_src, h_read⟩ := bundleReads_of_shapeOk hH es (expandProjection es p) b h_wf
-          h_bounds h_action h_cf h_ok
-        have h_inj := (stepCells_keyInjective es (expandProjection es p) _ h_wf h_action
-          (bundleNextWdId_lt b) (collisionFreeOn_stepCells h_cf)).mono
-          fun _ => List.mem_append_left _
-        rw [h_src] at h_inj
-        have h_post := verifierPostRootMulti_eq_none_iff hH es (expandProjection es p) idx b h_wf
-          h_bounds h_action h_cf
-        cases h_v : verifierPostRootMultiWith H (commitExtendedStateWith H es)
-            (expandProjection es p) idx b with
-        | none =>
-          rw [h_v] at h_post
-          exact absurd (h_post.mp rfl) (by simpa [expandProjection] using ⟨h_adj, h_ok⟩)
-        | some r' =>
-          obtain rfl := verifierPostRootMulti_sound hH es (expandProjection es p) idx b r' h_wf
-            h_bounds h_cf h_v
-          rw [slotPostRoot_of_reads h_policy h_slot h_adj h_bounds h_inj h_read h_ok h_v] at h
-          exact (Option.some.inj h).symm
+      have h_action := (headResult_fits h_slot).1
+      obtain ⟨h_src, h_read⟩ := bundleReads_of_shapeOk hH es (expandProjection es p) b h_wf
+        h_bounds h_action h_cf h_ok
+      have h_inj := (stepCells_keyInjective es (expandProjection es p) _ h_wf h_action
+        (bundleNextWdId_lt b) (collisionFreeOn_stepCells h_cf)).mono
+        fun _ => List.mem_append_left _
+      rw [h_src] at h_inj
+      rw [← slotPostRoot_of_reads h_slot h_bounds h_inj h_read, h]
+    | false =>
+      -- No cell was opened, and neither side looks at the nonce.
+      have h_same (n : Nat) : actionPostRoot H cfg.verify T cfg.deploymentId
+          (commitExtendedStateWith H es) idx (SignedAction.toLedger ⟨p.action, p.signer, n, p.sig⟩) b =
+          if FaultProofAdjudicable p.action = false then some (commitExtendedStateWith H es)
+          else none := by
+        unfold actionPostRoot
+        by_cases h_a : FaultProofAdjudicable p.action = false
+        · exact (if_pos h_a).trans (if_pos h_a).symm
+        · exact (if_neg h_a).trans ((if_pos h_ok).trans (if_neg h_a).symm)
+      simp only [slotPostRoot, h_slot] at h
+      exact (h_same _).trans ((h_same _).symm.trans h)
 
 /-- **Every slot has a verdict.**  Whatever bytes the slot holds, the
     honest bundle gets the root of what the ledger does with it.  So no
@@ -254,25 +325,13 @@ theorem slot_step_total (hH : Hash32 H) (cfg : RuntimeConfig) (T : PolicyTable)
   | none => simp only [slotPostRoot, h_slot, slotStep_of_none h_slot]
   | some p =>
     simp only [slotKeyPreimages, h_slot] at h_cf
-    cases h_adj : FaultProofAdjudicable p.action with
-    | false =>
-      simp only [slotPostRoot, h_slot, h_adj, if_true,
-        slotStep_of_not_adjudicable h_policy h_only h_slot h_adj]
-    | true =>
-      have h_action := (headResult_fits h_slot).1
-      have h_post := verifierPostRootMulti_complete hH es (expandProjection es p) idx h_adj h_wf
-        h_bounds h_action h_cf
-      have h_inj := (stepCells_keyInjective es (expandProjection es p) _ h_wf h_action
-        h_bounds.bs_nxt h_cf).mono fun _ => List.mem_append_left _
-      have h_ok : bundleShapeOk H (commitExtendedStateWith H es) p.action p.signer
-          (stepMultiBundleWith H es (expandProjection es p)) = true := by
-        unfold verifierPostRootMultiWith at h_post
-        split at h_post
-        · next h => exact (Bool.and_eq_true_iff.mp h).2
-        · cases h_post
-      simp only [slotBundle, h_slot]
-      exact slotPostRoot_of_reads h_policy h_slot h_adj h_bounds h_inj
-        (bundleReads_stepMultiBundle es _) h_ok h_post
+    have h_action := (headResult_fits h_slot).1
+    have h_inj := (stepCells_keyInjective es (expandProjection es p) _ h_wf h_action
+      h_bounds.bs_nxt h_cf).mono fun _ => List.mem_append_left _
+    simp only [slotBundle, slotStep, h_slot]
+    rw [slotPostRoot_of_reads h_slot h_bounds h_inj (bundleReads_stepMultiBundle es _)]
+    exact actionPostRoot_complete hH cfg T h_policy h_only es idx (expandProjection es p) h_wf
+      h_bounds h_action h_cf
 
 end FaultProof
 end LegalKernel
