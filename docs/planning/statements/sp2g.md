@@ -17,7 +17,7 @@ in `LegalKernel/Runtime/GovernanceReachable.lean`.
 `status:` is `proposed` until a statement reviewer signs an entry off.
 
 - **2026-12-23.**  The owner approved the packet's four entries as written.
-- **2026-12-23, amendments, not yet signed off.**  The proofs changed two
+- **2026-12-23, amendments, approved by the owner.**  The proofs changed two
   entries.  `vote_counted_once` holds from any state, so it loses
   `h_empty`.  `treasury_outflow_requires_enactment` loses `h_keyless`,
   because the laws refuse an action that names a treasury whether or not
@@ -38,7 +38,7 @@ in `LegalKernel/Runtime/GovernanceReachable.lean`.
    is the registrar's decision, and the design note says so.
 
 ### `vote_counted_once`
-status: proposed · unit: GL.2a · headline
+status: approved · unit: GL.2a · headline
 
 ```lean
 theorem vote_counted_once (cfg : RuntimeConfig) (p : ReplayPoint) (log : List SignedAction) :
@@ -73,7 +73,7 @@ theorem enacted_requires_quorum (cfg : RuntimeConfig) (p : ReplayPoint) (log : L
 ```
 
 ### `treasury_outflow_requires_enactment`
-status: proposed · unit: GL.2b · headline
+status: approved · unit: GL.2b · headline
 
 ```lean
 theorem treasury_outflow_requires_enactment (cfg : RuntimeConfig) (p : ReplayPoint)
@@ -100,7 +100,8 @@ passed its vote.
 
 ## Older headlines whose statement changed
 
-Their full text is in `headlines.md`.  Not yet signed off.
+Their full text is in `headlines.md`.  The owner approved all three on
+2026-12-23.
 
 | Headline | Change |
 |---|---|

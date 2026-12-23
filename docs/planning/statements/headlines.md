@@ -85,7 +85,7 @@ status: approved
 ```
 
 ## LegalKernel.Authority.localPolicy_meta_action_independent
-status: proposed
+status: approved
 ```lean
 ∀ (x0 : LegalKernel.Authority.ExtendedState) (x1 : LegalKernel.ActorId)
   (x2 : LegalKernel.Authority.Action),
@@ -347,7 +347,7 @@ status: baseline
 ```
 
 ## LegalKernel.FaultProof.apply_bridge_admissible_with_budget_eq
-status: proposed
+status: approved
 ```lean
 ∀ (x0 : LegalKernel.Authority.PublicKey → ByteArray → LegalKernel.Authority.Signature → Bool)
   (x1 : LegalKernel.Authority.AuthorityPolicy) (x2 : ByteArray)
@@ -567,7 +567,7 @@ status: approved
 ```
 
 ## LegalKernel.Runtime.vote_counted_once
-status: proposed
+status: approved
 ```lean
 ∀ (x0 : LegalKernel.Runtime.RuntimeConfig) (x1 : LegalKernel.Runtime.ReplayPoint)
   (x2 : List LegalKernel.Authority.SignedAction),
@@ -612,7 +612,7 @@ status: approved
 ```
 
 ## LegalKernel.Runtime.treasury_outflow_requires_enactment
-status: proposed
+status: approved
 ```lean
 ∀ (x0 : LegalKernel.Runtime.RuntimeConfig) (x1 : LegalKernel.Runtime.ReplayPoint)
   (x2 : List LegalKernel.Authority.SignedAction),
@@ -1044,7 +1044,7 @@ status: approved
 ```
 
 ## LegalKernel.FaultProof.verifierAdmissible_iff
-status: proposed
+status: approved
 ```lean
 ∀ {x0 : ByteArray → ByteArray},
   LegalKernel.Bridge.Hash32 x0 →
