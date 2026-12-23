@@ -100,7 +100,7 @@ cd solidity && make deploy-sepolia        # REAL broadcast: see docs/sepolia_dep
 ./scripts/verify_secp256k1_link.sh [--check]  # verifier link proof + SHA-256 pin
 ./scripts/verify_keccak_link.sh [--check]     # hash-adaptor link proof + SHA-256 pin
 ./scripts/verify_release_crypto.sh        # both adaptors in one binary (release gate)
-python3 scripts/economic_simulation.py    # incentive envelope (IC-1 to IC-3, IC-6)
+python3 scripts/economic_simulation.py    # incentive envelope (IC-1 to IC-3, IC-6, IC-7)
 
 # Rust (runtime/README.md; toolchain pinned in runtime/rust-toolchain.toml).
 cd runtime && cargo build --workspace --all-targets
@@ -426,7 +426,7 @@ modifying any non-TCB property needs one reviewer.
 | SB, AX | Batched submission; L1-AMM excision (the L2 pool is the one venue; `Action` 8–11, 17, 18, 23 and `Event` 5–7, 13–15, 21 are permanent holes) | Complete |
 | CA, EI | Chain-level bridge accounting; encoder injectivity | Complete; accounting over runtime traces is plan workstream CB |
 | GP, FQ | Gas pool, budgets, AMM; fair queuing | GP.10 ratification open; the GP.8.5 v2 receipt gate is built, not wired (AD.7) |
-| AR | Audit remediation | In progress: 126 findings (audits 19 to 22): 100 closed, 5 superseded, 8 accepted, 13 open (2 critical, high or major), each open one owned by a plan unit; generated from `docs/audits/register.yaml` |
+| AR | Audit remediation | In progress: 126 findings (audits 19 to 22): 102 closed, 5 superseded, 8 accepted, 11 open (2 critical, high or major), each open one owned by a plan unit; generated from `docs/audits/register.yaml` |
 | — | Post-audit remediation (`docs/planning/remediation_plan.md`) | Phase 0 complete; Phase 1 in progress; M1 to M5 ahead |
 | 7 | Genesis Plan phase 7: advanced capabilities | Frozen until M4 |
 
@@ -457,7 +457,7 @@ every match.  Commit messages are out of scope.
 ## Current development status
 
 The version (`kernelVersion` in `LegalKernel.lean`, mirrored from
-`lakefile.lean`, currently `0.14.25`) is the single build identifier,
+`lakefile.lean`, currently `0.14.26`) is the single build identifier,
 surfaced by `knomosis info`.  Approximate test counts (only monotonic
 growth is expected; nothing pins them):
 

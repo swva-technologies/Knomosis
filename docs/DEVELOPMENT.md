@@ -542,7 +542,7 @@ Two first-party Python scripts; both run on stdlib only (no `pip install`):
 
 ```bash
 python3 scripts/regenerate_codemaps.py   # regenerate codemaps/*/codemap.json (CI gate)
-python3 scripts/economic_simulation.py   # economic-incentive simulation (IC-1 to IC-3, IC-6)
+python3 scripts/economic_simulation.py   # economic-incentive simulation (IC-1 to IC-3, IC-6, IC-7)
 ```
 
 - **`regenerate_codemaps.py`** is deterministic — it reads only tracked source
@@ -918,6 +918,13 @@ Selected; `LegalKernel/Test/` holds the full catalogue.
   the Solidity verifier answer 2,000 cases (50,000 nightly, from a new
   seed) and fails if they miss a line or branch of the step verifier.
   `KNOMOSIS_STEP_CASES` and `KNOMOSIS_STEP_SEED` choose others.
+- `gen-claim-runs` — random runs of the claim chain
+  (`Test/Gen/ClaimRuns.lean`): the suite checks that every transaction is
+  taken and refused somewhere and that a watched run settles nothing
+  false.  `verify_keccak_crossstack.sh` replays 500 runs (10,000 nightly,
+  from a new seed) on `KnomosisClaimChain` and compares what can be seen
+  of it after every transaction.  `KNOMOSIS_CLAIM_RUNS` and
+  `KNOMOSIS_CLAIM_SEED` choose others.
   The twenty committed probes of `step_vm.json` are the smoke test a
   bare `forge test` runs.
 - `faultproof-hash-generic` — the hash-generic SMT layer: a second 32-byte

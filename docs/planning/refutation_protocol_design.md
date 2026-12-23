@@ -43,15 +43,16 @@ included.**
 | Cut-off | A rival shown later than this before the end of a claim's T does not count | 7,200 blocks, 1 day |
 | Data age | A period is claimed only while its data is younger | 72,000 blocks, 10 days |
 | Pause | A turn takes no blob data if it opens later than this after the start of the oldest unsettled period | 64,800 blocks, 9 days |
-| Exit | A period with a batch, unsettled this long after its end, closes the chain | 216,000 blocks, 30 days |
+| Exit | The time of every claim of a period is over this long after its end | 216,000 blocks, 30 days |
+| Notice | What can settle at the exit has this long before anybody may close the chain | 7,200 blocks, 1 day |
 | Ring | Periods for which L1 keeps records | 128, or 32 days |
 
 Every length is in L1 blocks of 12 seconds, counted from one deployment
 block.  All of them are constants of the contracts.
 
 **Why the ring has 128 places.**  A period needs its record until it is
-settled, and the exit comes 30 days, or 120 periods, after its end.  128
-is the next power of two.  Nothing may be recorded for a period 128 or
+settled, and the chain can be closed 31 days, or 124 periods, after its
+end.  128 is the next power of two.  Nothing may be recorded for a period 128 or
 more past the marker of section 4.  So a place is reused only for a
 period whose predecessor in that place is settled, and an old record can
 never be read as a new one.
@@ -74,21 +75,25 @@ A claim is one record per claimant and period:
 - the period;
 - the root it starts from;
 - the blob hashes that hold its roots;
-- the hash and number of an L1 block after the period closed;
-- the block in which its last blob was added, from which T runs.
+- the blocks in which its first and its last blob were added.  The age of
+  its data counts from the first, and T from the last.
 
 L1 stores the hash of the record, one storage slot, in the ring under
-claimant and period.  The record itself is in an event and in the
+claimant and period.  Its last byte is replaced by the period's lap round
+the ring, so that L1 can tell a claim it has for the period from an older
+one in the same place.  The record itself is in an event and in the
 calldata of whoever uses it.
 
 **When.**  Once the last turn of the period has closed, which is 25
 blocks after it ends (§10.8 of the plan), and while the period is not
 settled.  A claim whose T would end after the exit opens is refused.
 
-**The named block.**  If an L1 reorganisation changes the data of the
+**The named block.**  Whoever claims or joins names an L1 block after the
+period closed, by number and hash.  If an L1 reorganisation changes the data of the
 period, it also removes the named block, and with it the claim's
 transaction, whose check against `blockhash` fails.  The claim is then
-gone, not false, and its bond is safe.
+gone, not false, and its bond is safe.  The check is made once and nothing
+of it is kept.
 
 **Where a root sits.**  The root after segment `j` of turn `t`, both from
 0, is element `t + 60·j`.  The largest place is 59 + 60·408 = 24,539, and
@@ -178,7 +183,9 @@ claims only what it has replayed.
 **Rivals.**  Two claims for one period with the same start root are
 rivals once somebody opens both at one place and shows different roots.
 At most one of them is true.  Blob hashes are not compared, since one
-list of roots can be packed with different unused elements.
+list of roots can be packed with different unused elements.  L1 keeps, for
+each claim, which rivals were shown and how many are left; whoever settles
+the claim names those whose bond is gone, and they are struck off.
 
 Showing a rival blocks a claim while the rival lives.  It blocks only the
 claim it is shown against, and only when shown before that claim's
@@ -228,7 +235,7 @@ its period to end, and T.
 |---|---|
 | 9 | Turns that open from now on take no blob data. Queue entries go on, their data does not expire |
 | 10 | The period can no longer be claimed, unless somebody posts its blobs again |
-| 30, after the end of a period with a batch | Anyone may close the chain for good, and the bridge pays out from the last settled root (BF.8a) |
+| 31, after the end of a period with a batch | Anyone may close the chain for good, and the bridge pays out from the last settled root (BF.8a) |
 
 **The pause is decided at the turn's opening block**, not when the data is
 posted.  A sequencer that saw its turn open for data can always post, and
@@ -237,9 +244,12 @@ keeps its promises.
 **Posting again.**  Anyone may post the blobs of a period again.  Their
 hashes are compared with the records, and the period has 10 new days.
 
-**Closing** is refused while the oldest unsettled period can settle, so
-whoever closes settles every period that can.  After it nothing is
-accepted: no batch, no claim, no deposit.  False claims can still be
+**Closing** leaves whatever can settle a day.  The time of the last claim
+of a period is over 30 days after its end at the latest, and until then no
+one can close the chain; after that anyone who wants the period settled has
+a day to send one transaction.  L1 cannot itself see whether some claim could
+settle, since it keeps a word for each and no list, and a count of them would
+have to follow every bond that burns.  After the closing nothing is accepted: no batch, no claim, no deposit.  False claims can still be
 burned for a day, and then every bond that is left is free.
 
 **Cases.**
@@ -250,9 +260,9 @@ burned for a day, and then every bond that is left is free.
 | A false claim stands beside a true one | It is refuted, or, if the refuter is broken, blocked by the true one |
 | Only a false claim, and no watcher for 7 days | It settles. This is the one assumption: somebody honest watches |
 | Many false claims under many bonds | Each needs one refutation, in any order. A true claim is delayed only by a rival shown before its cut-off, and that rival costs its owner a bond |
-| L1 changes and the refuter always fails | No period with two rivals settles. The chain closes after 30 days and everyone is paid |
-| The data of a period is lost everywhere | It cannot be claimed or refuted safely. The chain closes after 30 days |
-| 128 periods pass without settling | The ring is full and nothing is recorded. The exit opened two days earlier |
+| L1 changes and the refuter always fails | No period with two rivals settles. The chain closes after 31 days and everyone is paid |
+| The data of a period is lost everywhere | It cannot be claimed or refuted safely. The chain closes after 31 days |
+| 128 periods pass without settling | The ring is full and nothing is recorded. The chain could be closed a day earlier |
 
 ## 6. Money
 
@@ -284,8 +294,21 @@ after a few blocks (DG.4b).
 
 **What an attacker can buy.**  With N bonds it forces N refutations, in N
 transactions that nobody has to answer in order.  Its loss is N bonds;
-the watchers' is the tips above the fixed one.  RF.4 works out how many
-blocks N refutations need against T.
+the watchers' is the tips above the fixed one.
+`scripts/economic_simulation.py` (condition IC-7) works it out for
+refutations as dear as L1 allows, one in each block, and 60M gas in a
+block:
+
+| Attack | Takes |
+|---|---|
+| Leave one false claim unrefuted for its seven days, with a day to notice | 43,200 bonds, 734,400 ETH |
+| Delay a true claim by rivals shown just before the cut-off | 7,200 bonds for nothing, then 17 ETH a block |
+| Hold a period up until the chain closes | 180,000 bonds, 3.1M ETH |
+| Keep refutations out by filling blocks | All the ETH there is within about half an hour, since full blocks raise the base fee by an eighth each |
+
+**Parameters for DG.6.**  A bond of 17 ETH; a fixed tip of 2 gwei; T,
+cut-off and release as in section 1.  The refund is whole up to 1,013
+gwei, tip included.
 
 ## 7. Fitting L1
 
@@ -319,11 +342,16 @@ None of them has an owner or a proxy.
 
 | Contract | Does | Holds state |
 |---|---|---|
-| `KnomosisClaimChain` | Bonds, claims, rivals, the marker, settled roots | Yes |
+| `KnomosisClaimChain` | Bonds, claims, rivals, the marker, settled roots; opens the claimed roots | Yes |
 | `KnomosisInbox` (DG.2) | Batch records and turn counts | Yes |
-| `KnomosisRefuter` | Opens roots and slots, folds the segment, stores `advance` | Yes |
+| `KnomosisRefuter` | Opens slots, folds the segment, stores `advance` | Yes |
 | `KnomosisAdmission` (AD.6) | Is this action admissible on these cells? | No |
 | `KnomosisStepVMRoot` | The root after an admitted action | No |
+
+A refutation goes to the claim chain, which opens the two roots and asks
+the refuter whether the second follows from the first.  So the refuter knows
+nothing of claims, and the claim chain takes one word from it.  An element is
+opened with EIP-4844's own precompile for 50,000 gas.
 
 The refuter gets a root or a refusal back from the last two.  A call that
 runs out of gas or reverts makes the whole refutation revert: it is never
@@ -385,7 +413,7 @@ refutes exactly what is not the true root after the segment.
 `refuter_decides` proves that of `refuteSegment` with whatever bundles
 somebody shows, from `refute_sound` and `refute_complete`.
 
-The machine is `FaultProof/ClaimChain.lean`.  Four of its rules make the
+The machine is `FaultProof/ClaimChain.lean`.  Six of its rules make the
 sections above exact:
 
 - A claim is refuted only for a period that is not settled.  One that has
@@ -395,6 +423,9 @@ sections above exact:
   shown as a rival or settled.
 - What a transaction reads of an old period must not have been written
   over in its ring, or it is refused.
+- A rival is shown against a claim once.
+- A bond is free a day after the last period it was used for has settled.
+  Periods settle in order, so the ones before it settled earlier.
 
 **What RF.3 proves.**
 
@@ -407,10 +438,30 @@ sections above exact:
 All three hold for every sequence of transactions by any number of
 parties (`FaultProof/ClaimChainProofs.lean`).
 
+**Why the rules are as they are.**
+`LegalKernel/Test/FaultProof/ClaimChainControls.lean` takes one thing away
+at a time and shows a run that goes wrong.
+
+| Without | What happens |
+|---|---|
+| A watcher | A false root settles, and an honest claimant then loses its bond |
+| A refuter that decides | A false root settles while everybody watches |
+| Rivals judged by their roots, and not by their blobs | Two true claims block each other, and nobody can delete either |
+| One refutation removing every claim of the bond | A false claim is left whose refutation no bond pays for |
+| A clock of its own for each joined claim | A false root settles in the block its claim is made in |
+| The age limit for data | A false claim is made when nobody can read its blobs any more, and settles |
+| The pause judged at the turn's opening | A sequencer whose turn opened for data is refused when it posts |
+
+The attacks on the clock and on the age limit use a claim with a false
+start root that is right from there on.  Nothing refutes it, and its start
+can be judged only when the marker comes; somebody else then joins it with
+the true start.
+
 **Runs for the contract.**  `Tests claim-runs SEED COUNT PATH` writes
 random runs: each transaction with its block, whether the machine takes
 it, and what can be seen of the chain after it (`Test/Gen/ClaimRuns.lean`).
-DG.3 replays them on the contract.
+`solidity/test/ClaimRuns.t.sol` replays them on `KnomosisClaimChain`, with an
+inbox and a refuter that stand in for DG.2's and DG.1b's.
 
 ## 9. What was not chosen, and what came before
 

@@ -1,0 +1,556 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//
+//  Knomosis  - A Societal Kernel
+//  Copyright (C) 2026  Adam Hall
+pragma solidity 0.8.36;
+
+import {IKnomosisInbox} from "../interfaces/IKnomosisInbox.sol";
+import {IKnomosisRefuter} from "../interfaces/IKnomosisRefuter.sol";
+import {BlobDomain} from "../lib/BlobDomain.sol";
+import {ClaimClock} from "../lib/ClaimClock.sol";
+import {ElementOpening} from "../lib/ElementOpening.sol";
+
+/// @title KnomosisClaimChain
+/// @notice How state roots become final.  Anybody may claim the roots of a
+///         period under a bond, and anybody may delete a false claim with one
+///         transaction, which burns the bond and every claim under it.  A
+///         period settles by a claim that has stood seven days, starts from
+///         the root before it and has no living rival
+///         (`docs/planning/refutation_protocol_design.md`).
+/// @dev    The state machine is `LegalKernel/FaultProof/ClaimChain.lean`, and
+///         `ClaimChainProofs.lean` has what is proved of it.  Every block here
+///         is counted from `START`.
+///
+///         A claim lives in an event and in the calldata of whoever uses it;
+///         storage has one word for it.  A claimed root is an element of the
+///         claim's blobs, and its place follows from its segment, so nothing
+///         else says where it is.
+///
+///         No owner, no proxy.
+contract KnomosisClaimChain {
+    /// @notice One period's roots, claimed under a bond.
+    /// @param  start  the root before the period.
+    /// @param  blobs  the versioned hashes of the blobs that hold the roots.
+    /// @param  oldest the block of the first blob.
+    /// @param  since  the block of the last one, from which the claim's time
+    ///                runs; 0 while blobs may still be added.
+    struct Claim {
+        uint256 bond;
+        uint256 period;
+        bytes32 start;
+        bytes32[] blobs;
+        uint256 oldest;
+        uint256 since;
+    }
+
+    /// @notice A segment of a claim's period, by its turn in the period and its
+    ///         number in the turn.
+    struct Segment {
+        uint256 turn;
+        uint256 index;
+    }
+
+    /// @dev `claimed` is one more than the last period claimed under the bond.
+    struct Bond {
+        address owner;
+        uint64 claimed;
+    }
+
+    /// @dev `blobs` is the hash of the blob hashes of the claim the period
+    ///      settled by, and 0 for an empty period.
+    struct Settled {
+        bytes32 root;
+        bytes32 blobs;
+        uint256 inBlock;
+    }
+
+    struct Rivals {
+        uint256 count;
+        mapping(uint256 bond => bool) shown;
+    }
+
+    event BondLocked(uint256 indexed bond, address indexed owner);
+    event BondReleased(uint256 indexed bond);
+    /// @notice The bond is lost, and every claim under it is gone.
+    event BondBurned(uint256 indexed bond);
+    /// @notice A claim, or one with more blobs than before.
+    event Claimed(uint256 indexed bond, uint256 indexed period, Claim claim);
+    event RivalShown(uint256 indexed bond, uint256 indexed period, uint256 rival);
+    event PeriodSettled(uint256 indexed period, bytes32 root);
+    event ChainClosed();
+
+    /// @notice The chain is closed for good.
+    error IsClosed();
+    /// @notice The bond is not locked, or not the caller's.
+    error NotYourBond();
+    error WrongBond();
+    error BondNotFree();
+    error TransferFailed();
+    /// @notice The period is settled, empty, not over, or too old to claim.
+    error NotClaimable();
+    /// @notice The named block is not one of this chain after the period.
+    error WrongBlock();
+    error AlreadyClaimed();
+    error NotARoot();
+    /// @notice No blob came with the transaction, or the claim would have more
+    ///         than six.
+    error WrongBlobs();
+    /// @notice There is no such claim, or it is not in the state this needs.
+    error NoSuchClaim();
+    error NoSuchSegment();
+    /// @notice What was shown does not show what it has to.
+    error NothingShown();
+    error TooLate();
+    error CannotSettle();
+    /// @notice The period has not settled, or its record is gone.
+    error NoRecord();
+    error CannotClose();
+
+    /// @dev The most blobs a claim may have.  They hold the 409 segments of 60
+    ///      full turns.
+    uint256 private constant CLAIM_BLOBS = 6;
+
+    /// @dev What a claim has where its blobs hold no root.
+    bytes32 private constant NONE = bytes32(type(uint256).max);
+
+    /// @dev The last byte of a state root whose tree has a node at the top.
+    uint256 private constant NODE = 2;
+
+    IKnomosisInbox public immutable INBOX;
+    IKnomosisRefuter public immutable REFUTER;
+
+    /// @notice What a claimant locks.
+    uint256 public immutable BOND;
+
+    /// @notice The block from which all others are counted.
+    uint256 public immutable START;
+
+    /// @dev The root before period 0, as claims have it.
+    bytes32 private immutable GENESIS;
+
+    /// @notice The first period that is not settled.
+    uint256 public marker;
+
+    /// @notice One more than the block the chain was closed in, or 0.
+    uint256 public closed;
+
+    /// @notice The number of the next bond.  No number is used twice, so a
+    ///         burned bond stays dead.
+    uint256 public nextBond;
+
+    mapping(uint256 bond => Bond) public bonds;
+    mapping(uint256 bond => mapping(uint256 place => bytes32)) private _claims;
+    mapping(uint256 bond => mapping(uint256 period => Rivals)) private _rivals;
+    mapping(uint256 place => Settled) private _settled;
+
+    /// @param genesisRoot the state root the ledger starts from.  It has to be a
+    ///        node's, because claims leave out the byte that says so.
+    constructor(
+        IKnomosisInbox inbox,
+        IKnomosisRefuter refuter,
+        uint256 bondAmount,
+        bytes32 genesisRoot
+    ) {
+        if (uint8(uint256(genesisRoot)) != NODE) revert NotARoot();
+        INBOX = inbox;
+        REFUTER = refuter;
+        BOND = bondAmount;
+        START = block.number;
+        GENESIS = genesisRoot >> 8;
+    }
+
+    modifier whileOpen() {
+        if (closed != 0) revert IsClosed();
+        _;
+    }
+
+    // ---------------------------------------------------------------- Bonds
+
+    /// @notice Lock a bond.  It covers every claim made under it.
+    function lockBond() external payable whileOpen returns (uint256 bond) {
+        if (msg.value != BOND) revert WrongBond();
+        bond = nextBond++;
+        bonds[bond].owner = msg.sender;
+        emit BondLocked(bond, msg.sender);
+    }
+
+    /// @notice Take a bond back, a day after the last period claimed under it
+    ///         has settled, or after the chain was closed.
+    function release(uint256 bond) external {
+        Bond memory b = bonds[bond];
+        if (b.owner != msg.sender) revert NotYourBond();
+        if (closed != 0) {
+            if (closed - 1 + ClaimClock.RELEASE_BLOCKS > _now()) revert BondNotFree();
+        } else if (b.claimed != 0) {
+            uint256 period = b.claimed - 1;
+            if (
+                period >= marker
+                    || _settled[period % ClaimClock.RING_PERIODS].inBlock + ClaimClock.RELEASE_BLOCKS
+                        > _now()
+            ) revert BondNotFree();
+        }
+        delete bonds[bond];
+        emit BondReleased(bond);
+        (bool ok,) = msg.sender.call{value: BOND}("");
+        if (!ok) revert TransferFailed();
+    }
+
+    // --------------------------------------------------------------- Claims
+
+    /// @notice Claim the roots of a period, in the blobs of this transaction.
+    /// @param  start  the root before the period, as claims have roots.
+    /// @param  number a block after the period closed, at most 256 blocks ago,
+    ///                and `named` its hash.  If L1 drops that block, and the
+    ///                period's data with it, it drops the claim too.
+    /// @param  last   whether these are all its blobs.
+    function claim(
+        uint256 bond,
+        uint256 period,
+        bytes32 start,
+        uint256 number,
+        bytes32 named,
+        bool last
+    ) external whileOpen {
+        _newClaim(bond, period, start, number, named);
+        _put(Claim(bond, period, start, _withBlobs(new bytes32[](0)), _now(), last ? _now() : 0));
+    }
+
+    /// @notice Add the blobs of this transaction to a claim that waits for
+    ///         them.
+    function addBlobs(Claim calldata k, bool last) external whileOpen {
+        _claimable(k.bond, k.period);
+        _known(k);
+        if (k.since != 0) revert NoSuchClaim();
+        _young(k);
+        _put(Claim(k.bond, k.period, k.start, _withBlobs(k.blobs), k.oldest, last ? _now() : 0));
+    }
+
+    /// @notice Claim a period with the blobs of somebody else's claim.  The new
+    ///         claim has its own time.
+    function join(uint256 bond, bytes32 start, Claim calldata other, uint256 number, bytes32 named)
+        external
+        whileOpen
+    {
+        _newClaim(bond, other.period, start, number, named);
+        _complete(other);
+        _young(other);
+        _put(Claim(bond, other.period, start, other.blobs, other.oldest, _now()));
+    }
+
+    // -------------------------------------------------------------- Disputes
+
+    /// @notice Burn a claim's bond because the root it has after a segment does
+    ///         not follow from the one before.
+    /// @param  pre     opens the root before, unless that is the claim's start.
+    /// @param  post    opens the root after, unless the claim has no blob for it.
+    /// @param  witness what the refuter needs to run the segment.  Nothing, if
+    ///                 there is no root after it.
+    function refute(
+        Claim calldata k,
+        Segment calldata s,
+        bytes calldata pre,
+        bytes calldata post,
+        bytes calldata witness
+    ) external {
+        _complete(k);
+        if (k.period < marker) revert TooLate();
+        bytes32 rootAfter = _rootAfter(k.blobs, _place(k.period, s), post);
+        if (rootAfter != NONE) {
+            bytes32 rootBefore = _rootBeforeSegment(k, s, pre);
+            // Where that is missing the segment before it is the false one.
+            if (
+                rootBefore == NONE
+                    || !REFUTER.refuted(
+                        k.period * ClaimClock.PERIOD_TURNS + s.turn,
+                        s.index,
+                        rootBefore,
+                        rootAfter,
+                        witness
+                    )
+            ) revert NothingShown();
+        }
+        _burn(k.bond);
+    }
+
+    /// @notice Show against a claim another one with the same start and another
+    ///         root after some segment.  It cannot settle while that one lives.
+    function showRival(
+        Claim calldata k,
+        Claim calldata rival,
+        Segment calldata s,
+        bytes calldata opening,
+        bytes calldata rivalOpening
+    ) external whileOpen {
+        _complete(k);
+        _complete(rival);
+        if (rival.period != k.period || rival.start != k.start) revert NothingShown();
+        if (
+            k.period < marker
+                || _now() + ClaimClock.CUTOFF_BLOCKS >= k.since + ClaimClock.STAND_BLOCKS
+        ) revert TooLate();
+        uint256 place = _place(k.period, s);
+        if (_rootAfter(k.blobs, place, opening) == _rootAfter(rival.blobs, place, rivalOpening)) {
+            revert NothingShown();
+        }
+        Rivals storage rivals = _rivals[k.bond][k.period];
+        if (rivals.shown[rival.bond]) revert NothingShown();
+        rivals.shown[rival.bond] = true;
+        ++rivals.count;
+        emit RivalShown(k.bond, k.period, rival.bond);
+    }
+
+    /// @notice Strike rivals whose bond is gone off a claim's list.
+    function clearRivals(uint256 bond, uint256 period, uint256[] calldata dead) public {
+        Rivals storage rivals = _rivals[bond][period];
+        for (uint256 i = 0; i < dead.length; ++i) {
+            if (!rivals.shown[dead[i]] || bonds[dead[i]].owner != address(0)) {
+                revert NothingShown();
+            }
+            rivals.shown[dead[i]] = false;
+        }
+        rivals.count -= dead.length;
+    }
+
+    /// @notice Burn the bond of a claim that starts from another root than the
+    ///         one that settled before its period.
+    function burnStart(Claim calldata k) external {
+        _known(k);
+        if (k.start == _rootBefore(k.period)) revert NothingShown();
+        _burn(k.bond);
+    }
+
+    /// @notice Burn the bond of a claim that has another root than the one its
+    ///         period settled by.
+    /// @param  settledBlobs the blob hashes of that one.
+    function burnSettled(
+        Claim calldata k,
+        Segment calldata s,
+        bytes calldata opening,
+        bytes32[] calldata settledBlobs,
+        bytes calldata settledOpening
+    ) external {
+        _complete(k);
+        if (keccak256(abi.encodePacked(settledBlobs)) != _record(k.period).blobs) {
+            revert NothingShown();
+        }
+        uint256 place = _place(k.period, s);
+        if (_rootAfter(k.blobs, place, opening) == _rootAfter(settledBlobs, place, settledOpening)) revert NothingShown();
+        _burn(k.bond);
+    }
+
+    // ------------------------------------------------------------ Settlement
+
+    /// @notice Settle the period at the marker by a claim.
+    /// @param  opening opens the claim's root after its last segment.
+    /// @param  dead    rivals of the claim whose bond is gone; with them the
+    ///                 whole list must be struck off.
+    function settle(Claim calldata k, bytes calldata opening, uint256[] calldata dead)
+        external
+        whileOpen
+    {
+        _complete(k);
+        clearRivals(k.bond, k.period, dead);
+        if (
+            k.period != marker || k.start != _rootBefore(k.period)
+                || k.since + ClaimClock.STAND_BLOCKS > _now()
+                || _rivals[k.bond][k.period].count != 0
+        ) revert CannotSettle();
+        uint256 turn = ClaimClock.PERIOD_TURNS - 1;
+        uint256 place = _place(k.period, Segment(turn, _segments(k.period, turn) - 1));
+        bytes32 root = _rootAfter(k.blobs, place, opening);
+        if (root == NONE) revert CannotSettle();
+        _settle(root, keccak256(abi.encodePacked(k.blobs)));
+    }
+
+    /// @notice Settle the period at the marker because nothing is in it.
+    function settleEmpty() external whileOpen {
+        uint256 period = marker;
+        if (_now() < ClaimClock.periodCloses(period) || INBOX.hasBatch(period)) {
+            revert CannotSettle();
+        }
+        _settle(_rootBefore(period), 0);
+    }
+
+    /// @notice Close the chain for good: a period with a batch is unsettled 31
+    ///         days after its end.  The time of its last claim was over a day
+    ///         before that, so whatever could settle it has had that day.
+    function close() external whileOpen {
+        if (
+            _now() < ClaimClock.exitOpens(marker) + ClaimClock.NOTICE_BLOCKS
+                || !INBOX.hasBatch(marker)
+        ) revert CannotClose();
+        closed = _now() + 1;
+        emit ChainClosed();
+    }
+
+    // ----------------------------------------------------------------- Views
+
+    /// @notice The state root after a settled period.  Once there is one it
+    ///         stays, until 128 later periods have settled and this reverts.
+    function confirmedStateRoot(uint256 period) external view returns (bytes32) {
+        return bytes32((uint256(_record(period).root) << 8) | NODE);
+    }
+
+    /// @notice Whether a turn takes no blobs, because the oldest unsettled
+    ///         period was more than nine days old when it opened.
+    function paused(uint256 turn) external view returns (bool) {
+        uint256 opens = ClaimClock.turnOpens(turn);
+        if (opens <= ClaimClock.PAUSE_BLOCKS) return false;
+        // Periods settle in order, so the youngest of the old ones decides.
+        uint256 period = (opens - ClaimClock.PAUSE_BLOCKS - 1) / ClaimClock.PERIOD_BLOCKS;
+        return period >= marker || _settled[period % ClaimClock.RING_PERIODS].inBlock > opens;
+    }
+
+    /// @notice How many of the rivals shown against a claim are not struck off.
+    function rivalCount(uint256 bond, uint256 period) external view returns (uint256) {
+        return _rivals[bond][period].count;
+    }
+
+    /// @notice Whether this is a claim under a live bond.
+    function isClaim(Claim calldata k) public view returns (bool) {
+        return bonds[k.bond].owner != address(0)
+            && _claims[k.bond][k.period % ClaimClock.RING_PERIODS] == _word(k);
+    }
+
+    // -------------------------------------------------------------- Internals
+
+    function _now() private view returns (uint256) {
+        return block.number - START;
+    }
+
+    /// @dev The word kept for a claim.  Its last byte is the period's lap round
+    ///      the ring, which tells a claim of the period from an older one in
+    ///      the same place.  The laps start again at 0 after 22 years.
+    function _word(Claim memory k) private pure returns (bytes32) {
+        return (keccak256(abi.encode(k)) & ~bytes32(uint256(0xff))) | _lap(k.period);
+    }
+
+    function _lap(uint256 period) private pure returns (bytes32) {
+        return bytes32((period / ClaimClock.RING_PERIODS) % 256);
+    }
+
+    function _known(Claim calldata k) private view {
+        if (!isClaim(k)) revert NoSuchClaim();
+    }
+
+    /// @dev A claim that has all its blobs.
+    function _complete(Claim calldata k) private view {
+        _known(k);
+        if (k.since == 0) revert NoSuchClaim();
+    }
+
+    /// @dev Its blobs can still be read by everybody.
+    function _young(Claim calldata k) private view {
+        if (_now() >= k.oldest + ClaimClock.DATA_BLOCKS) revert TooLate();
+    }
+
+    /// @dev May the caller claim the period under the bond now?
+    function _claimable(uint256 bond, uint256 period) private view {
+        if (bonds[bond].owner != msg.sender) revert NotYourBond();
+        if (period < marker || _now() < ClaimClock.periodCloses(period)) revert NotClaimable();
+        uint256 posted = INBOX.reposted(period);
+        uint256 opened = ClaimClock.periodOpens(period);
+        if (
+            !INBOX.hasBatch(period)
+                || _now() >= (posted > opened ? posted : opened) + ClaimClock.DATA_BLOCKS
+                || _now() + ClaimClock.STAND_BLOCKS > ClaimClock.exitOpens(period)
+        ) revert NotClaimable();
+    }
+
+    function _newClaim(uint256 bond, uint256 period, bytes32 start, uint256 number, bytes32 named)
+        private
+        view
+    {
+        _claimable(bond, period);
+        // The last block that could still record something.
+        if (
+            number + 1 < START + ClaimClock.periodCloses(period) || named == 0
+                || blockhash(number) != named
+        ) revert WrongBlock();
+        if (uint256(start) >> 248 != 0) revert NotARoot();
+        bytes32 there = _claims[bond][period % ClaimClock.RING_PERIODS];
+        if (there != 0 && uint8(uint256(there)) == uint8(uint256(_lap(period)))) {
+            revert AlreadyClaimed();
+        }
+    }
+
+    /// @dev `blobs` and then those of the transaction.
+    function _withBlobs(bytes32[] memory blobs) private view returns (bytes32[] memory out) {
+        uint256 count = 0;
+        while (blobhash(count) != 0) ++count;
+        if (count == 0 || blobs.length + count > CLAIM_BLOBS) revert WrongBlobs();
+        out = new bytes32[](blobs.length + count);
+        for (uint256 i = 0; i < out.length; ++i) {
+            out[i] = i < blobs.length ? blobs[i] : blobhash(i - blobs.length);
+        }
+    }
+
+    function _put(Claim memory k) private {
+        _claims[k.bond][k.period % ClaimClock.RING_PERIODS] = _word(k);
+        Bond storage b = bonds[k.bond];
+        if (b.claimed <= k.period) b.claimed = uint64(k.period + 1);
+        emit Claimed(k.bond, k.period, k);
+    }
+
+    /// @dev The money stays here and nobody can take it out.
+    function _burn(uint256 bond) private {
+        delete bonds[bond];
+        emit BondBurned(bond);
+    }
+
+    function _settle(bytes32 root, bytes32 blobs) private {
+        uint256 period = marker++;
+        _settled[period % ClaimClock.RING_PERIODS] = Settled(root, blobs, _now());
+        emit PeriodSettled(period, root);
+    }
+
+    function _record(uint256 period) private view returns (Settled storage) {
+        if (period >= marker || marker > period + ClaimClock.RING_PERIODS) revert NoRecord();
+        return _settled[period % ClaimClock.RING_PERIODS];
+    }
+
+    /// @dev The settled root before a period.
+    function _rootBefore(uint256 period) private view returns (bytes32) {
+        return period == 0 ? GENESIS : _record(period - 1).root;
+    }
+
+    /// @dev The segments of a turn of a period.
+    function _segments(uint256 period, uint256 turn) private view returns (uint256) {
+        return ClaimClock.segments(INBOX.slots(period * ClaimClock.PERIOD_TURNS + turn));
+    }
+
+    /// @dev The place of the root after a segment, if there is that segment.
+    function _place(uint256 period, Segment memory s) private view returns (uint256) {
+        if (s.turn >= ClaimClock.PERIOD_TURNS || s.index >= _segments(period, s.turn)) {
+            revert NoSuchSegment();
+        }
+        return s.turn + ClaimClock.PERIOD_TURNS * s.index;
+    }
+
+    /// @dev The root a claim has before a segment.
+    function _rootBeforeSegment(Claim calldata k, Segment calldata s, bytes calldata opening)
+        private
+        view
+        returns (bytes32)
+    {
+        if (s.index != 0) {
+            uint256 place = s.turn + ClaimClock.PERIOD_TURNS * (s.index - 1);
+            return _rootAfter(k.blobs, place, opening);
+        }
+        if (s.turn == 0) return k.start;
+        uint256 last = _segments(k.period, s.turn - 1) - 1;
+        return _rootAfter(k.blobs, s.turn - 1 + ClaimClock.PERIOD_TURNS * last, opening);
+    }
+
+    /// @dev The root at a place of some blobs, or `NONE`.
+    function _rootAfter(bytes32[] calldata blobs, uint256 place, bytes calldata opening)
+        private
+        view
+        returns (bytes32)
+    {
+        uint256 blob = place / BlobDomain.ELEMENTS;
+        if (blob >= blobs.length) return NONE;
+        bytes32 root = ElementOpening.read(blobs[blob], place % BlobDomain.ELEMENTS, opening);
+        return uint256(root) >> 248 == 0 ? root : NONE;
+    }
+}

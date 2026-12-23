@@ -15,11 +15,11 @@
       "**/*.lean"
     ],
     "digest_algorithm": "sha256",
-    "source_digest": "f57c358d2055d20c6ac825e58f5b10a5ba89cf651fb520922e1ae36c4980a3dd"
+    "source_digest": "eb980601a5a32ac64365de8f4d37c33a48686a5b59f8888ab90ebae92f7e0436"
   },
   "summary": {
-    "module_count": 383,
-    "declaration_count": 6174
+    "module_count": 384,
+    "declaration_count": 6207
   },
   "modules": [
     {
@@ -18838,7 +18838,7 @@
     {
       "module": "LegalKernel.FaultProof.ClaimChain",
       "path": "LegalKernel/FaultProof/ClaimChain.lean",
-      "declaration_count": 52,
+      "declaration_count": 53,
       "declarations": [
         {
           "kind": "namespace",
@@ -18917,38 +18917,44 @@
         },
         {
           "kind": "def",
-          "name": "releaseBlocks",
+          "name": "noticeBlocks",
           "line": 74,
           "called": []
         },
         {
           "kind": "def",
+          "name": "releaseBlocks",
+          "line": 78,
+          "called": []
+        },
+        {
+          "kind": "def",
           "name": "ringPeriods",
-          "line": 77,
+          "line": 81,
           "called": []
         },
         {
           "kind": "def",
           "name": "turnSlots",
-          "line": 80,
+          "line": 84,
           "called": []
         },
         {
           "kind": "def",
           "name": "segmentSlots",
-          "line": 83,
+          "line": 87,
           "called": []
         },
         {
           "kind": "def",
           "name": "claimElements",
-          "line": 86,
+          "line": 90,
           "called": []
         },
         {
           "kind": "def",
           "name": "turnOpens",
-          "line": 89,
+          "line": 93,
           "called": [
             "turnBlocks"
           ]
@@ -18956,7 +18962,7 @@
         {
           "kind": "def",
           "name": "turnCloses",
-          "line": 92,
+          "line": 96,
           "called": [
             "closingBlocks",
             "turnOpens"
@@ -18965,7 +18971,7 @@
         {
           "kind": "def",
           "name": "periodOpens",
-          "line": 95,
+          "line": 99,
           "called": [
             "periodTurns",
             "turnOpens"
@@ -18974,7 +18980,7 @@
         {
           "kind": "def",
           "name": "periodCloses",
-          "line": 98,
+          "line": 102,
           "called": [
             "closingBlocks",
             "periodOpens"
@@ -18983,7 +18989,7 @@
         {
           "kind": "def",
           "name": "exitOpens",
-          "line": 102,
+          "line": 105,
           "called": [
             "exitBlocks",
             "periodOpens"
@@ -18992,13 +18998,13 @@
         {
           "kind": "structure",
           "name": "SegmentId",
-          "line": 108,
+          "line": 111,
           "called": []
         },
         {
           "kind": "structure",
           "name": "Refuter",
-          "line": 119,
+          "line": 122,
           "called": [
             "SegmentId"
           ]
@@ -19006,7 +19012,7 @@
         {
           "kind": "structure",
           "name": "Claim",
-          "line": 124,
+          "line": 127,
           "called": [
             "start"
           ]
@@ -19014,7 +19020,7 @@
         {
           "kind": "structure",
           "name": "Settled",
-          "line": 143,
+          "line": 146,
           "called": [
             "ClaimChain"
           ]
@@ -19022,7 +19028,7 @@
         {
           "kind": "structure",
           "name": "ClaimChain",
-          "line": 156,
+          "line": 159,
           "called": [
             "Claim",
             "Settled",
@@ -19032,13 +19038,13 @@
         {
           "kind": "namespace",
           "name": "ClaimChain",
-          "line": 177,
+          "line": 180,
           "called": []
         },
         {
           "kind": "def",
           "name": "init",
-          "line": 182,
+          "line": 185,
           "called": [
             "ClaimChain",
             "genesis"
@@ -19047,14 +19053,6 @@
         {
           "kind": "def",
           "name": "marker",
-          "line": 187,
-          "called": [
-            "ClaimChain"
-          ]
-        },
-        {
-          "kind": "def",
-          "name": "rootBefore",
           "line": 190,
           "called": [
             "ClaimChain"
@@ -19062,8 +19060,16 @@
         },
         {
           "kind": "def",
+          "name": "rootBefore",
+          "line": 193,
+          "called": [
+            "ClaimChain"
+          ]
+        },
+        {
+          "kind": "def",
           "name": "inRing",
-          "line": 196,
+          "line": 199,
           "called": [
             "ClaimChain",
             "Settled",
@@ -19073,7 +19079,7 @@
         {
           "kind": "def",
           "name": "segments",
-          "line": 202,
+          "line": 205,
           "called": [
             "ClaimChain",
             "periodTurns",
@@ -19083,7 +19089,7 @@
         {
           "kind": "def",
           "name": "hasBatch",
-          "line": 206,
+          "line": 209,
           "called": [
             "ClaimChain",
             "periodTurns"
@@ -19092,7 +19098,7 @@
         {
           "kind": "def",
           "name": "isSegment",
-          "line": 210,
+          "line": 213,
           "called": [
             "ClaimChain",
             "SegmentId",
@@ -19102,7 +19108,7 @@
         {
           "kind": "def",
           "name": "SegmentId.place",
-          "line": 214,
+          "line": 217,
           "called": [
             "SegmentId",
             "periodTurns"
@@ -19111,7 +19117,7 @@
         {
           "kind": "def",
           "name": "Claim.element",
-          "line": 217,
+          "line": 220,
           "called": [
             "Claim",
             "join",
@@ -19121,7 +19127,7 @@
         {
           "kind": "def",
           "name": "turnEnd",
-          "line": 220,
+          "line": 223,
           "called": [
             "Claim",
             "ClaimChain",
@@ -19131,7 +19137,7 @@
         {
           "kind": "def",
           "name": "before",
-          "line": 224,
+          "line": 227,
           "called": [
             "Claim",
             "ClaimChain",
@@ -19142,7 +19148,7 @@
         {
           "kind": "def",
           "name": "endRoot",
-          "line": 231,
+          "line": 234,
           "called": [
             "Claim",
             "ClaimChain",
@@ -19152,7 +19158,7 @@
         {
           "kind": "def",
           "name": "claimOf",
-          "line": 234,
+          "line": 237,
           "called": [
             "Claim",
             "ClaimChain"
@@ -19161,7 +19167,7 @@
         {
           "kind": "def",
           "name": "burn",
-          "line": 239,
+          "line": 242,
           "called": [
             "ClaimChain"
           ]
@@ -19169,7 +19175,7 @@
         {
           "kind": "def",
           "name": "dataEnds",
-          "line": 243,
+          "line": 246,
           "called": [
             "ClaimChain",
             "dataBlocks",
@@ -19179,7 +19185,7 @@
         {
           "kind": "def",
           "name": "paused",
-          "line": 249,
+          "line": 252,
           "called": [
             "ClaimChain",
             "pauseBlocks",
@@ -19190,7 +19196,7 @@
         {
           "kind": "def",
           "name": "claimable",
-          "line": 257,
+          "line": 260,
           "called": [
             "ClaimChain",
             "exitOpens",
@@ -19201,7 +19207,7 @@
         {
           "kind": "def",
           "name": "putClaim",
-          "line": 263,
+          "line": 266,
           "called": [
             "Claim",
             "ClaimChain",
@@ -19211,7 +19217,7 @@
         {
           "kind": "def",
           "name": "isFree",
-          "line": 269,
+          "line": 273,
           "called": [
             "ClaimChain",
             "releaseBlocks"
@@ -19220,7 +19226,7 @@
         {
           "kind": "def",
           "name": "canSettle",
-          "line": 276,
+          "line": 280,
           "called": [
             "Claim",
             "ClaimChain",
@@ -19230,7 +19236,7 @@
         {
           "kind": "inductive",
           "name": "Transaction",
-          "line": 283,
+          "line": 287,
           "called": [
             "SegmentId",
             "join",
@@ -19241,7 +19247,7 @@
         {
           "kind": "def",
           "name": "act",
-          "line": 323,
+          "line": 329,
           "called": [
             "ClaimChain",
             "Refuter",
@@ -19251,6 +19257,7 @@
             "dataBlocks",
             "exitOpens",
             "join",
+            "noticeBlocks",
             "periodCloses",
             "periodTurns",
             "record",
@@ -19265,7 +19272,7 @@
         {
           "kind": "def",
           "name": "step",
-          "line": 395,
+          "line": 401,
           "called": [
             "ClaimChain",
             "Refuter",
@@ -19276,7 +19283,7 @@
         {
           "kind": "def",
           "name": "run",
-          "line": 401,
+          "line": 407,
           "called": [
             "ClaimChain",
             "FaultProof",
@@ -57531,6 +57538,404 @@
       ]
     },
     {
+      "module": "LegalKernel.Test.FaultProof.ClaimChainControls",
+      "path": "LegalKernel/Test/FaultProof/ClaimChainControls.lean",
+      "declaration_count": 31,
+      "declarations": [
+        {
+          "kind": "namespace",
+          "name": "LegalKernel.Test.FaultProof.ClaimChainControls",
+          "line": 26,
+          "called": [
+            "LegalKernel.FaultProof",
+            "LegalKernel.Meta.Witnesses",
+            "LegalKernel.Test",
+            "countingLedger",
+            "countingRefuter",
+            "countingRefuter_decides",
+            "counting_idle"
+          ]
+        },
+        {
+          "kind": "abbrev",
+          "name": "Run",
+          "line": 36,
+          "called": [
+            "Transaction"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "always",
+          "line": 40,
+          "called": []
+        },
+        {
+          "kind": "def",
+          "name": "unwatched",
+          "line": 47,
+          "called": [
+            "Run",
+            "always",
+            "record"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "settled_root_needs_watcher",
+          "line": 52,
+          "called": [
+            "Ledger",
+            "Refuter",
+            "Run",
+            "always",
+            "countingLedger",
+            "countingRefuter",
+            "countingRefuter_decides",
+            "counting_idle",
+            "genesis",
+            "init",
+            "run",
+            "unwatched"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "settled_root_needs_refuter",
+          "line": 62,
+          "called": [
+            "Ledger",
+            "Refuter",
+            "Run",
+            "Watched",
+            "always",
+            "countingLedger",
+            "counting_idle",
+            "genesis",
+            "init",
+            "run",
+            "unwatched"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "settled_root_needs_idle",
+          "line": 73,
+          "called": [
+            "Ledger",
+            "Refuter",
+            "Run",
+            "Watched",
+            "countingLedger",
+            "countingRefuter",
+            "countingRefuter_decides",
+            "genesis",
+            "init",
+            "run"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "outrun",
+          "line": 82,
+          "called": [
+            "Run",
+            "always",
+            "record"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "honest_bond_needs_watcher",
+          "line": 88,
+          "called": [
+            "Honest",
+            "Ledger",
+            "Refuter",
+            "Run",
+            "countingLedger",
+            "countingRefuter",
+            "countingRefuter_decides",
+            "counting_idle",
+            "genesis",
+            "init",
+            "outrun",
+            "run"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "runBy",
+          "line": 106,
+          "called": [
+            "ClaimChain",
+            "Run",
+            "Transaction",
+            "rule"
+          ]
+        },
+        {
+          "kind": "abbrev",
+          "name": "real",
+          "line": 111,
+          "called": [
+            "ClaimChain",
+            "Transaction",
+            "act",
+            "countingRefuter"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "runBy_real",
+          "line": 114,
+          "called": [
+            "ClaimChain",
+            "Run",
+            "countingRefuter",
+            "real",
+            "run",
+            "runBy",
+            "step"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "exposed",
+          "line": 119,
+          "called": [
+            "ClaimChain",
+            "SegmentId",
+            "real"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "rivalsByBlob",
+          "line": 130,
+          "called": [
+            "ClaimChain",
+            "Transaction",
+            "cutoffBlocks",
+            "real",
+            "standBlocks"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "twoTrue",
+          "line": 142,
+          "called": [
+            "Run",
+            "always",
+            "record"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "rivals_judged_by_roots",
+          "line": 150,
+          "called": [
+            "canSettle",
+            "countingLedger",
+            "countingRefuter",
+            "exposed",
+            "init",
+            "marker",
+            "rivalsByBlob",
+            "run",
+            "runBy",
+            "twoTrue"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "burnOne",
+          "line": 165,
+          "called": [
+            "ClaimChain",
+            "Transaction",
+            "real"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "manyUnderOne",
+          "line": 172,
+          "called": [
+            "Run",
+            "always",
+            "record"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "refutation_removes_all",
+          "line": 179,
+          "called": [
+            "burnOne",
+            "countingRefuter",
+            "exposed",
+            "init",
+            "manyUnderOne",
+            "run",
+            "runBy"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "sharedClock",
+          "line": 188,
+          "called": [
+            "ClaimChain",
+            "Transaction",
+            "join",
+            "real",
+            "start"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "falseStart",
+          "line": 199,
+          "called": [
+            "Run",
+            "always",
+            "record"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "joinedLate",
+          "line": 204,
+          "called": [
+            "Run",
+            "join"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "claims_have_own_clocks",
+          "line": 210,
+          "called": [
+            "countingRefuter",
+            "exposed",
+            "falseStart",
+            "init",
+            "joinedLate",
+            "run",
+            "runBy",
+            "sharedClock"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "servedBlocks",
+          "line": 220,
+          "called": []
+        },
+        {
+          "kind": "def",
+          "name": "oldData",
+          "line": 224,
+          "called": [
+            "ClaimChain",
+            "Transaction",
+            "exitOpens",
+            "join",
+            "periodCloses",
+            "real",
+            "standBlocks",
+            "start"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "joinedUnserved",
+          "line": 236,
+          "called": [
+            "Run",
+            "join",
+            "servedBlocks",
+            "standBlocks"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "data_has_age_limit",
+          "line": 243,
+          "called": [
+            "countingRefuter",
+            "exposed",
+            "falseStart",
+            "init",
+            "joinedUnserved",
+            "oldData",
+            "run",
+            "runBy",
+            "servedBlocks"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "pausedNow",
+          "line": 255,
+          "called": [
+            "ClaimChain",
+            "Transaction",
+            "pauseBlocks",
+            "periodOpens",
+            "real",
+            "record"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "stuck",
+          "line": 262,
+          "called": [
+            "ClaimChain",
+            "countingRefuter",
+            "init",
+            "record",
+            "run"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "pause_judged_at_opening",
+          "line": 267,
+          "called": [
+            "pausedNow",
+            "real",
+            "record",
+            "stuck",
+            "turnCloses",
+            "turnOpens"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "tests",
+          "line": 277,
+          "called": [
+            "ClaimChain",
+            "LegalKernel.Test.FaultProof.ClaimChainControls",
+            "TestCase",
+            "assertEq",
+            "falseStart",
+            "init",
+            "joinedLate",
+            "joinedUnserved",
+            "oldData",
+            "real",
+            "runBy",
+            "sharedClock"
+          ]
+        }
+      ]
+    },
+    {
       "module": "LegalKernel.Test.FaultProof.Coherence",
       "path": "LegalKernel/Test/FaultProof/Coherence.lean",
       "declaration_count": 5,
@@ -60280,7 +60685,7 @@
     {
       "module": "LegalKernel.Test.Gen.ClaimRuns",
       "path": "LegalKernel/Test/Gen/ClaimRuns.lean",
-      "declaration_count": 28,
+      "declaration_count": 29,
       "declarations": [
         {
           "kind": "namespace",
@@ -60317,7 +60722,7 @@
         {
           "kind": "def",
           "name": "refuter",
-          "line": 52,
+          "line": 53,
           "called": [
             "Chain",
             "Refuter",
@@ -60330,7 +60735,7 @@
         {
           "kind": "def",
           "name": "segmentsOf",
-          "line": 56,
+          "line": 57,
           "called": [
             "Chain",
             "SegmentId",
@@ -60340,7 +60745,7 @@
         {
           "kind": "def",
           "name": "elementsFrom",
-          "line": 62,
+          "line": 63,
           "called": [
             "Chain",
             "after",
@@ -60352,7 +60757,7 @@
         {
           "kind": "def",
           "name": "trueRoot",
-          "line": 72,
+          "line": 73,
           "called": [
             "Chain",
             "ledger",
@@ -60362,7 +60767,7 @@
         {
           "kind": "def",
           "name": "falseAt",
-          "line": 75,
+          "line": 76,
           "called": [
             "Chain",
             "Claim",
@@ -60374,7 +60779,7 @@
         {
           "kind": "def",
           "name": "differAt",
-          "line": 80,
+          "line": 81,
           "called": [
             "Chain",
             "Claim",
@@ -60385,7 +60790,7 @@
         {
           "kind": "def",
           "name": "genSegment",
-          "line": 84,
+          "line": 85,
           "called": [
             "Chain",
             "Gen",
@@ -60397,7 +60802,7 @@
         {
           "kind": "def",
           "name": "pickClaim",
-          "line": 89,
+          "line": 90,
           "called": [
             "Chain",
             "Claim",
@@ -60408,7 +60813,7 @@
         {
           "kind": "def",
           "name": "genClaim",
-          "line": 95,
+          "line": 96,
           "called": [
             "Chain",
             "Gen",
@@ -60425,7 +60830,7 @@
         {
           "kind": "def",
           "name": "genRecord",
-          "line": 116,
+          "line": 120,
           "called": [
             "Chain",
             "Gen",
@@ -60442,7 +60847,7 @@
         {
           "kind": "def",
           "name": "genTransaction",
-          "line": 123,
+          "line": 127,
           "called": [
             "Chain",
             "Claim",
@@ -60465,11 +60870,14 @@
         {
           "kind": "def",
           "name": "genBlock",
-          "line": 168,
+          "line": 172,
           "called": [
             "Chain",
             "Gen",
+            "cutoffBlocks",
+            "dataBlocks",
             "exitOpens",
+            "noticeBlocks",
             "periodCloses",
             "pick",
             "range",
@@ -60481,7 +60889,7 @@
         {
           "kind": "structure",
           "name": "GenRun",
-          "line": 180,
+          "line": 187,
           "called": [
             "Chain",
             "Transaction",
@@ -60491,7 +60899,7 @@
         {
           "kind": "def",
           "name": "extend",
-          "line": 189,
+          "line": 196,
           "called": [
             "Chain",
             "Transaction",
@@ -60501,7 +60909,7 @@
         {
           "kind": "def",
           "name": "genRun",
-          "line": 195,
+          "line": 202,
           "called": [
             "Gen",
             "GenRun",
@@ -60513,16 +60921,18 @@
             "genTransaction",
             "init",
             "periodCloses",
+            "pick",
             "range",
             "record",
             "ringPeriods",
-            "standBlocks"
+            "standBlocks",
+            "start"
           ]
         },
         {
           "kind": "def",
           "name": "genRuns",
-          "line": 226,
+          "line": 235,
           "called": [
             "GenRun",
             "genRun",
@@ -60533,7 +60943,7 @@
         {
           "kind": "def",
           "name": "nats",
-          "line": 231,
+          "line": 240,
           "called": [
             "Abi"
           ]
@@ -60541,17 +60951,27 @@
         {
           "kind": "def",
           "name": "element",
-          "line": 234,
+          "line": 243,
           "called": []
         },
         {
           "kind": "def",
+          "name": "blobAbi",
+          "line": 246,
+          "called": [
+            "Abi",
+            "element",
+            "nats"
+          ]
+        },
+        {
+          "kind": "def",
           "name": "transactionAbi",
-          "line": 237,
+          "line": 250,
           "called": [
             "Abi",
             "Transaction",
-            "element",
+            "blobAbi",
             "join",
             "nats",
             "record",
@@ -60561,7 +60981,7 @@
         {
           "kind": "def",
           "name": "chainAbi",
-          "line": 255,
+          "line": 268,
           "called": [
             "Abi",
             "Chain",
@@ -60573,7 +60993,7 @@
         {
           "kind": "def",
           "name": "runLine",
-          "line": 268,
+          "line": 281,
           "called": [
             "Abi",
             "GenRun",
@@ -60591,7 +61011,7 @@
         {
           "kind": "def",
           "name": "write",
-          "line": 280,
+          "line": 293,
           "called": [
             "Rng.ofSeed",
             "genRun",
@@ -60603,13 +61023,13 @@
         {
           "kind": "def",
           "name": "kinds",
-          "line": 292,
+          "line": 305,
           "called": []
         },
         {
           "kind": "def",
           "name": "kindOf",
-          "line": 297,
+          "line": 310,
           "called": [
             "Transaction",
             "join",
@@ -60619,7 +61039,7 @@
         {
           "kind": "def",
           "name": "tests",
-          "line": 303,
+          "line": 316,
           "called": [
             "LegalKernel.Test.Gen.ClaimRuns",
             "TestCase",
@@ -75289,7 +75709,7 @@
         {
           "kind": "def",
           "name": "runSuites",
-          "line": 230,
+          "line": 231,
           "called": [
             "failed",
             "runAll"
@@ -75298,7 +75718,7 @@
         {
           "kind": "def",
           "name": "main",
-          "line": 524,
+          "line": 527,
           "called": [
             "corpus",
             "runSuites",

@@ -266,4 +266,32 @@ log "step-verifier corpus: coverage of the last ${STEP_BATCH} cases ..."
   python3 scripts/check_step_coverage.py cache/step_corpus/lcov.info )
 rm -rf "${STEP_DIR}"
 
+# ------------------------------------------------------------------
+# 8. Random runs of the claim chain (DG.1a, DG.3): Lean says which
+#    transactions are taken and what the chain looks like after each, and
+#    `KnomosisClaimChain` has to agree.  Seeded and sized like step 6.
+# ------------------------------------------------------------------
+CLAIM_RUNS="${KNOMOSIS_CLAIM_RUNS:-500}"
+CLAIM_SEED="${KNOMOSIS_CLAIM_SEED:-1}"
+CLAIM_BATCH=500
+CLAIM_SHARDS=4
+CLAIM_DIR="${ROOT}/solidity/cache/claim_runs"
+mkdir -p "${CLAIM_DIR}"
+log "claim chain: ${CLAIM_RUNS} runs, seed ${CLAIM_SEED} ..."
+for ((done_runs = 0; done_runs < CLAIM_RUNS; done_runs += CLAIM_BATCH)); do
+    pids=()
+    for ((shard = 0; shard < CLAIM_SHARDS; shard++)); do
+        seed=$((CLAIM_SEED * 1000000 + done_runs + shard))
+        .lake/build/bin/Tests claim-runs "${seed}" $((CLAIM_BATCH / CLAIM_SHARDS)) \
+            "${CLAIM_DIR}/shard-${shard}" &
+        pids+=("$!")
+    done
+    for pid in "${pids[@]}"; do wait "${pid}"; done
+    cat "${CLAIM_DIR}"/shard-* > "${CLAIM_DIR}/runs"
+    ( cd solidity && KNOMOSIS_CLAIM_RUN_FILE=cache/claim_runs/runs \
+        KNOMOSIS_CLAIM_RUN_COUNT="${CLAIM_BATCH}" \
+        forge test --gas-limit 5000000000000 --match-test test_generated_runs_match_lean )
+done
+rm -rf "${CLAIM_DIR}"
+
 log "PASSED — Lean<->EVM keccak256 byte-equivalence verified across all corpora."

@@ -1251,7 +1251,7 @@ status: approved
 ```
 
 ## LegalKernel.FaultProof.ClaimChain.settled_root_true
-status: proposed
+status: approved
 ```lean
 ∀ {x0 : Type} [x1 : DecidableEq x0] (x2 : LegalKernel.FaultProof.ClaimChain.Refuter x0)
   (x3 : LegalKernel.FaultProof.ClaimChain.Ledger x0) (x4 : x0)
@@ -1273,7 +1273,7 @@ status: proposed
 ```
 
 ## LegalKernel.FaultProof.ClaimChain.honest_bond_safe
-status: proposed
+status: approved
 ```lean
 ∀ {x0 : Type} [x1 : DecidableEq x0] (x2 : LegalKernel.FaultProof.ClaimChain.Refuter x0)
   (x3 : LegalKernel.FaultProof.ClaimChain.Ledger x0) (x4 : x0)
@@ -1318,7 +1318,7 @@ status: proposed
 ```
 
 ## LegalKernel.FaultProof.ClaimChain.true_claim_settles
-status: proposed
+status: approved
 ```lean
 ∀ {x0 : Type} [x1 : DecidableEq x0] (x2 : LegalKernel.FaultProof.ClaimChain.Refuter x0)
   (x3 : LegalKernel.FaultProof.ClaimChain.Ledger x0) (x4 : x0)
@@ -1387,7 +1387,7 @@ status: proposed
 ```
 
 ## LegalKernel.FaultProof.refute_sound
-status: proposed
+status: approved
 ```lean
 ∀ {x0 : ByteArray → ByteArray},
   LegalKernel.Bridge.Hash32 x0 →
@@ -1420,7 +1420,7 @@ status: proposed
 ```
 
 ## LegalKernel.FaultProof.refute_complete
-status: proposed
+status: approved
 ```lean
 ∀ {x0 : ByteArray → ByteArray},
   LegalKernel.Bridge.Hash32 x0 →
@@ -1451,7 +1451,7 @@ status: proposed
 ```
 
 ## LegalKernel.FaultProof.ClaimChain.Setting.refuter_decides
-status: proposed
+status: approved
 ```lean
 ∀ {x0 : ByteArray → ByteArray} (x1 : LegalKernel.FaultProof.ClaimChain.Setting)
   (x2 : LegalKernel.FaultProof.ClaimChain ByteArray)

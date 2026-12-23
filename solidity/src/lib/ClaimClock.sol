@@ -1,0 +1,76 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//
+//  Knomosis  - A Societal Kernel
+//  Copyright (C) 2026  Adam Hall
+pragma solidity 0.8.36;
+
+/// @title ClaimClock
+/// @notice The lengths of the claim chain, in L1 blocks from its first, and
+///         what follows from them
+///         (`LegalKernel/FaultProof/ClaimChain.lean`, "The clock").
+library ClaimClock {
+    /// @dev A turn, and a period: six hours.
+    uint256 internal constant TURN_BLOCKS = 30;
+    uint256 internal constant PERIOD_TURNS = 60;
+    uint256 internal constant PERIOD_BLOCKS = PERIOD_TURNS * TURN_BLOCKS;
+
+    /// @dev A turn is closed this long after its last block.
+    uint256 internal constant CLOSING_BLOCKS = 25;
+
+    /// @dev A claim stands this long before it can settle: seven days.
+    uint256 internal constant STAND_BLOCKS = 50_400;
+
+    /// @dev A rival counts if it is shown this long before the end of a
+    ///      claim's time: a day.
+    uint256 internal constant CUTOFF_BLOCKS = 7200;
+
+    /// @dev Blobs are used while they are younger than this: ten days.
+    uint256 internal constant DATA_BLOCKS = 72_000;
+
+    /// @dev A turn takes no blob if it opens later than this after the start
+    ///      of the oldest unsettled period: nine days.
+    uint256 internal constant PAUSE_BLOCKS = 64_800;
+
+    /// @dev A period may be claimed only if the claim's time ends this long
+    ///      after the period: thirty days.
+    uint256 internal constant EXIT_BLOCKS = 216_000;
+
+    /// @dev What can settle then has this long before anybody may close the
+    ///      chain: a day.
+    uint256 internal constant NOTICE_BLOCKS = 7200;
+
+    /// @dev A bond is free this long after the last period it was used for
+    ///      has settled: a day.
+    uint256 internal constant RELEASE_BLOCKS = 7200;
+
+    /// @dev Periods L1 keeps records for.
+    uint256 internal constant RING_PERIODS = 128;
+
+    /// @dev Slots in a segment, after each of which a claim has a root.
+    uint256 internal constant SEGMENT_SLOTS = 8;
+
+    /// @dev The first block of a turn, and of a period.
+    function turnOpens(uint256 turn) internal pure returns (uint256) {
+        return turn * TURN_BLOCKS;
+    }
+
+    function periodOpens(uint256 period) internal pure returns (uint256) {
+        return period * PERIOD_BLOCKS;
+    }
+
+    /// @dev The block from which every turn of a period is closed.
+    function periodCloses(uint256 period) internal pure returns (uint256) {
+        return periodOpens(period + 1) + CLOSING_BLOCKS;
+    }
+
+    /// @dev The block at which the time of every claim of a period is over.
+    function exitOpens(uint256 period) internal pure returns (uint256) {
+        return periodOpens(period + 1) + EXIT_BLOCKS;
+    }
+
+    /// @dev The segments of a turn with `slots` slots.  An empty turn has
+    ///      one, which changes nothing.
+    function segments(uint256 slots) internal pure returns (uint256) {
+        return slots == 0 ? 1 : (slots + SEGMENT_SLOTS - 1) / SEGMENT_SLOTS;
+    }
+}

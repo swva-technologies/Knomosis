@@ -66,9 +66,13 @@ def dataBlocks : Nat := 72000
     the oldest unsettled period: nine days. -/
 def pauseBlocks : Nat := 64800
 
-/-- A period with a batch that is unsettled this long after its end lets
-    anybody close the chain: thirty days. -/
+/-- A claim's time must end at most this long after its period: thirty
+    days. -/
 def exitBlocks : Nat := 216000
+
+/-- What can settle then has this long before anybody may close the chain:
+    a day. -/
+def noticeBlocks : Nat := 7200
 
 /-- A bond is free this long after the last period it was used for has
     settled: a day. -/
@@ -98,8 +102,7 @@ def periodOpens (period : Nat) : Nat := turnOpens (period * periodTurns)
 /-- The block from which every turn of a period is closed. -/
 def periodCloses (period : Nat) : Nat := periodOpens (period + 1) + closingBlocks
 
-/-- The block from which an unsettled period lets anybody close the
-    chain. -/
+/-- The block at which the time of every claim of a period is over. -/
 def exitOpens (period : Nat) : Nat := periodOpens (period + 1) + exitBlocks
 
 /-! ## The state -/
@@ -265,13 +268,14 @@ def putClaim (c : ClaimChain Root) (k : Claim Root) : ClaimChain Root :=
   { c with claims := k :: c.claims.filter fun k' =>
       ¬ (k'.bond = k.bond ∧ k'.period % ringPeriods = k.period % ringPeriods) }
 
-/-- Is a bond free?  Every period it was used for settled a day ago; and once
-    the chain is closed every bond that is left is free a day later. -/
+/-- Is a bond free?  The last period it was used for settled a day ago, and
+    with it all before; and once the chain is closed every bond that is left
+    is free a day later. -/
 def isFree (c : ClaimChain Root) (bond : Nat) : Bool :=
   match c.closed with
   | some block => block + releaseBlocks ≤ c.block
-  | none => c.claims.all fun k => k.bond ≠ bond ||
-      (c.inRing k.period).any (·.block + releaseBlocks ≤ c.block)
+  | none => ((c.claims.filter (·.bond = bond)).map (·.period)).max?.all fun period =>
+      (c.inRing period).any (·.block + releaseBlocks ≤ c.block)
 
 /-- Can the period at the marker settle by this claim at `block`? -/
 def canSettle [DecidableEq Root] (c : ClaimChain Root) (block : Nat) (k : Claim Root) : Bool :=
@@ -310,7 +314,9 @@ inductive Transaction (Root : Type) where
   | settle (bond : Option Nat)
   /-- Take a bond back. -/
   | release (bond : Nat)
-  /-- Close the chain for good. -/
+  /-- Close the chain for good: a period with a batch is unsettled although
+      whatever could settle it had a day since its last claim's time was
+      over. -/
   | close
   deriving Repr, DecidableEq
 
@@ -320,7 +326,7 @@ inductive Transaction (Root : Type) where
     Once the chain is closed nothing settles any more, but a false claim can
     still be burned until the bonds are free.  L1 keeps its records in rings
     of `ringPeriods`, so what a transaction reads of a settled period must
-    not have been written over. -/
+    not have been written over.  The root before period 0 is in none. -/
 def act [DecidableEq Root] (R : Refuter Root) (c : ClaimChain Root) :
     Transaction Root → Option (ClaimChain Root)
   | .record turn slots blob => do
@@ -358,19 +364,19 @@ def act [DecidableEq Root] (R : Refuter Root) (c : ClaimChain Root) :
     let k ← c.claimOf bond s.period
     let k' ← c.claimOf rival s.period
     guard (c.closed = none ∧ c.marker ≤ s.period ∧ c.isSegment s ∧ k'.since.isSome ∧
-      k.start = k'.start ∧ k.element s.place ≠ k'.element s.place ∧
+      k.start = k'.start ∧ k.element s.place ≠ k'.element s.place ∧ rival ∉ k.rivals ∧
       k.since.any (c.block + cutoffBlocks < · + standBlocks))
     pure { c with claims := c.claims.map fun x =>
       if x.bond = bond ∧ x.period = s.period then { x with rivals := rival :: x.rivals } else x }
   | .burnStart bond period => do
     let k ← c.claimOf bond period
     let root ← c.rootBefore period
-    guard (c.marker < period + ringPeriods ∧ k.start ≠ root)
+    guard ((period = 0 ∨ c.marker < period + ringPeriods) ∧ k.start ≠ root)
     pure (c.burn bond)
   | .burnSettled bond s => do
     let k ← c.claimOf bond s.period
     let p ← c.settled[s.period]?
-    guard (c.marker < s.period + ringPeriods ∧ k.since.isSome ∧ c.isSegment s ∧
+    guard (c.marker ≤ s.period + ringPeriods ∧ k.since.isSome ∧ c.isSegment s ∧
       c.slots ((s.period + ringPeriods) * periodTurns + s.turn) = 0 ∧
       k.element s.place ≠ p.elements[s.place]?.join)
     pure (c.burn bond)
@@ -388,8 +394,8 @@ def act [DecidableEq Root] (R : Refuter Root) (c : ClaimChain Root) :
     guard (bond ∈ c.bonds ∧ c.isFree bond)
     pure (c.burn bond)
   | .close => do
-    guard (c.closed = none ∧ c.hasBatch c.marker ∧ exitOpens c.marker ≤ c.block ∧
-      ¬ c.claims.any (c.canSettle c.block))
+    guard (c.closed = none ∧ c.hasBatch c.marker ∧
+      exitOpens c.marker + noticeBlocks ≤ c.block)
     pure { c with closed := some c.block }
 
 /-- **One transaction**, in a block no earlier than the last one's. -/

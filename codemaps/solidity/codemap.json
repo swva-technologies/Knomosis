@@ -15,11 +15,11 @@
       "**/*.sol"
     ],
     "digest_algorithm": "sha256",
-    "source_digest": "2d0c49c65b3eb8611e637b1c90296be1f8888e2f75d89ac0177dc98c70c6a136"
+    "source_digest": "e36c363c6a174b5f2024968319b867dec73201e865f4fe3555c2e984a395b814"
   },
   "summary": {
-    "module_count": 113,
-    "declaration_count": 2093
+    "module_count": 122,
+    "declaration_count": 2283
   },
   "modules": [
     {
@@ -1362,6 +1362,593 @@
           "kind": "receive",
           "name": "receive",
           "line": 1836,
+          "called": []
+        }
+      ]
+    },
+    {
+      "module": "KnomosisClaimChain",
+      "path": "solidity/src/contracts/KnomosisClaimChain.sol",
+      "declaration_count": 67,
+      "declarations": [
+        {
+          "kind": "contract",
+          "name": "KnomosisClaimChain",
+          "line": 29,
+          "called": []
+        },
+        {
+          "kind": "struct",
+          "name": "Claim",
+          "line": 36,
+          "called": []
+        },
+        {
+          "kind": "struct",
+          "name": "Segment",
+          "line": 47,
+          "called": []
+        },
+        {
+          "kind": "struct",
+          "name": "Bond",
+          "line": 53,
+          "called": []
+        },
+        {
+          "kind": "struct",
+          "name": "Settled",
+          "line": 60,
+          "called": []
+        },
+        {
+          "kind": "struct",
+          "name": "Rivals",
+          "line": 66,
+          "called": []
+        },
+        {
+          "kind": "event",
+          "name": "BondLocked",
+          "line": 71,
+          "called": []
+        },
+        {
+          "kind": "event",
+          "name": "BondReleased",
+          "line": 72,
+          "called": []
+        },
+        {
+          "kind": "event",
+          "name": "BondBurned",
+          "line": 74,
+          "called": []
+        },
+        {
+          "kind": "event",
+          "name": "Claimed",
+          "line": 76,
+          "called": [
+            "Claim",
+            "claim"
+          ]
+        },
+        {
+          "kind": "event",
+          "name": "RivalShown",
+          "line": 77,
+          "called": []
+        },
+        {
+          "kind": "event",
+          "name": "PeriodSettled",
+          "line": 78,
+          "called": []
+        },
+        {
+          "kind": "event",
+          "name": "ChainClosed",
+          "line": 79,
+          "called": []
+        },
+        {
+          "kind": "error",
+          "name": "IsClosed",
+          "line": 82,
+          "called": []
+        },
+        {
+          "kind": "error",
+          "name": "NotYourBond",
+          "line": 84,
+          "called": []
+        },
+        {
+          "kind": "error",
+          "name": "WrongBond",
+          "line": 85,
+          "called": []
+        },
+        {
+          "kind": "error",
+          "name": "BondNotFree",
+          "line": 86,
+          "called": []
+        },
+        {
+          "kind": "error",
+          "name": "TransferFailed",
+          "line": 87,
+          "called": []
+        },
+        {
+          "kind": "error",
+          "name": "NotClaimable",
+          "line": 89,
+          "called": []
+        },
+        {
+          "kind": "error",
+          "name": "WrongBlock",
+          "line": 91,
+          "called": []
+        },
+        {
+          "kind": "error",
+          "name": "AlreadyClaimed",
+          "line": 92,
+          "called": []
+        },
+        {
+          "kind": "error",
+          "name": "NotARoot",
+          "line": 93,
+          "called": []
+        },
+        {
+          "kind": "error",
+          "name": "WrongBlobs",
+          "line": 96,
+          "called": []
+        },
+        {
+          "kind": "error",
+          "name": "NoSuchClaim",
+          "line": 98,
+          "called": []
+        },
+        {
+          "kind": "error",
+          "name": "NoSuchSegment",
+          "line": 99,
+          "called": []
+        },
+        {
+          "kind": "error",
+          "name": "NothingShown",
+          "line": 101,
+          "called": []
+        },
+        {
+          "kind": "error",
+          "name": "TooLate",
+          "line": 102,
+          "called": []
+        },
+        {
+          "kind": "error",
+          "name": "CannotSettle",
+          "line": 103,
+          "called": []
+        },
+        {
+          "kind": "error",
+          "name": "NoRecord",
+          "line": 105,
+          "called": []
+        },
+        {
+          "kind": "error",
+          "name": "CannotClose",
+          "line": 106,
+          "called": [
+            "Bond",
+            "IKnomosisInbox",
+            "IKnomosisRefuter",
+            "Rivals",
+            "Settled",
+            "_rivals"
+          ]
+        },
+        {
+          "kind": "constructor",
+          "name": "constructor",
+          "line": 147,
+          "called": [
+            "IKnomosisInbox",
+            "IKnomosisRefuter",
+            "NotARoot"
+          ]
+        },
+        {
+          "kind": "modifier",
+          "name": "whileOpen",
+          "line": 161,
+          "called": [
+            "IsClosed"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "lockBond",
+          "line": 169,
+          "called": [
+            "BondLocked",
+            "WrongBond",
+            "whileOpen"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "release",
+          "line": 178,
+          "called": [
+            "Bond",
+            "BondNotFree",
+            "BondReleased",
+            "NotYourBond",
+            "TransferFailed",
+            "_now"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "claim",
+          "line": 205,
+          "called": [
+            "Claim",
+            "_newClaim",
+            "_now",
+            "_put",
+            "_withBlobs",
+            "whileOpen"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "addBlobs",
+          "line": 219,
+          "called": [
+            "Claim",
+            "NoSuchClaim",
+            "_claimable",
+            "_known",
+            "_now",
+            "_put",
+            "_withBlobs",
+            "_young",
+            "whileOpen"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "join",
+          "line": 229,
+          "called": [
+            "Claim",
+            "_complete",
+            "_newClaim",
+            "_now",
+            "_put",
+            "_young",
+            "whileOpen"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "refute",
+          "line": 247,
+          "called": [
+            "Claim",
+            "NothingShown",
+            "Segment",
+            "TooLate",
+            "_burn",
+            "_complete",
+            "_place",
+            "_rootAfter",
+            "_rootBeforeSegment"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "showRival",
+          "line": 276,
+          "called": [
+            "Claim",
+            "NothingShown",
+            "RivalShown",
+            "Rivals",
+            "Segment",
+            "TooLate",
+            "_complete",
+            "_now",
+            "_place",
+            "_rivals",
+            "_rootAfter",
+            "whileOpen"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "clearRivals",
+          "line": 302,
+          "called": [
+            "NothingShown",
+            "Rivals",
+            "_rivals"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "burnStart",
+          "line": 315,
+          "called": [
+            "Claim",
+            "NothingShown",
+            "_burn",
+            "_known",
+            "_rootBefore"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "burnSettled",
+          "line": 324,
+          "called": [
+            "Claim",
+            "NothingShown",
+            "Segment",
+            "_burn",
+            "_complete",
+            "_place",
+            "_record",
+            "_rootAfter"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "settle",
+          "line": 346,
+          "called": [
+            "CannotSettle",
+            "Claim",
+            "Segment",
+            "_complete",
+            "_now",
+            "_place",
+            "_rivals",
+            "_rootAfter",
+            "_rootBefore",
+            "_segments",
+            "_settle",
+            "clearRivals",
+            "whileOpen"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "settleEmpty",
+          "line": 365,
+          "called": [
+            "CannotSettle",
+            "_now",
+            "_rootBefore",
+            "_settle",
+            "whileOpen"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "close",
+          "line": 376,
+          "called": [
+            "CannotClose",
+            "ChainClosed",
+            "_now",
+            "whileOpen"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "confirmedStateRoot",
+          "line": 389,
+          "called": [
+            "_record"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "paused",
+          "line": 395,
+          "called": []
+        },
+        {
+          "kind": "function",
+          "name": "rivalCount",
+          "line": 404,
+          "called": [
+            "_rivals"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "isClaim",
+          "line": 409,
+          "called": [
+            "Claim",
+            "_word"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "_now",
+          "line": 416,
+          "called": []
+        },
+        {
+          "kind": "function",
+          "name": "_word",
+          "line": 423,
+          "called": [
+            "Claim",
+            "_lap"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "_lap",
+          "line": 427,
+          "called": []
+        },
+        {
+          "kind": "function",
+          "name": "_known",
+          "line": 431,
+          "called": [
+            "Claim",
+            "NoSuchClaim",
+            "isClaim"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "_complete",
+          "line": 436,
+          "called": [
+            "Claim",
+            "NoSuchClaim",
+            "_known"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "_young",
+          "line": 442,
+          "called": [
+            "Claim",
+            "TooLate",
+            "_now"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "_claimable",
+          "line": 447,
+          "called": [
+            "NotClaimable",
+            "NotYourBond",
+            "_now"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "_newClaim",
+          "line": 459,
+          "called": [
+            "AlreadyClaimed",
+            "NotARoot",
+            "WrongBlock",
+            "_claimable",
+            "_lap"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "_withBlobs",
+          "line": 477,
+          "called": [
+            "WrongBlobs"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "_put",
+          "line": 487,
+          "called": [
+            "Bond",
+            "Claim",
+            "Claimed",
+            "_word"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "_burn",
+          "line": 495,
+          "called": [
+            "BondBurned"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "_settle",
+          "line": 500,
+          "called": [
+            "PeriodSettled",
+            "Settled",
+            "_now"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "_record",
+          "line": 506,
+          "called": [
+            "NoRecord",
+            "Settled"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "_rootBefore",
+          "line": 512,
+          "called": [
+            "_record"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "_segments",
+          "line": 517,
+          "called": []
+        },
+        {
+          "kind": "function",
+          "name": "_place",
+          "line": 522,
+          "called": [
+            "NoSuchSegment",
+            "Segment",
+            "_segments"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "_rootBeforeSegment",
+          "line": 530,
+          "called": [
+            "Claim",
+            "Segment",
+            "_rootAfter",
+            "_segments"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "_rootAfter",
+          "line": 545,
           "called": []
         }
       ]
@@ -4091,6 +4678,37 @@
       ]
     },
     {
+      "module": "IKnomosisInbox",
+      "path": "solidity/src/interfaces/IKnomosisInbox.sol",
+      "declaration_count": 4,
+      "declarations": [
+        {
+          "kind": "interface",
+          "name": "IKnomosisInbox",
+          "line": 10,
+          "called": []
+        },
+        {
+          "kind": "function",
+          "name": "slots",
+          "line": 12,
+          "called": []
+        },
+        {
+          "kind": "function",
+          "name": "hasBatch",
+          "line": 15,
+          "called": []
+        },
+        {
+          "kind": "function",
+          "name": "reposted",
+          "line": 19,
+          "called": []
+        }
+      ]
+    },
+    {
       "module": "IKnomosisMigration",
       "path": "solidity/src/interfaces/IKnomosisMigration.sol",
       "declaration_count": 8,
@@ -4141,6 +4759,25 @@
           "kind": "function",
           "name": "migrationStateRootLogIdx",
           "line": 38,
+          "called": []
+        }
+      ]
+    },
+    {
+      "module": "IKnomosisRefuter",
+      "path": "solidity/src/interfaces/IKnomosisRefuter.sol",
+      "declaration_count": 2,
+      "declarations": [
+        {
+          "kind": "interface",
+          "name": "IKnomosisRefuter",
+          "line": 9,
+          "called": []
+        },
+        {
+          "kind": "function",
+          "name": "refuted",
+          "line": 18,
           "called": []
         }
       ]
@@ -4397,7 +5034,9 @@
           "kind": "function",
           "name": "_listed",
           "line": 225,
-          "called": []
+          "called": [
+            "next"
+          ]
         },
         {
           "kind": "function",
@@ -4489,6 +5128,33 @@
             "AmmMathInsufficientInput",
             "AmmMathInsufficientLiquidity"
           ]
+        }
+      ]
+    },
+    {
+      "module": "BlobDomain",
+      "path": "solidity/src/lib/BlobDomain.sol",
+      "declaration_count": 3,
+      "declarations": [
+        {
+          "kind": "library",
+          "name": "BlobDomain",
+          "line": 9,
+          "called": []
+        },
+        {
+          "kind": "function",
+          "name": "point",
+          "line": 22,
+          "called": [
+            "pow"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "pow",
+          "line": 30,
+          "called": []
         }
       ]
     },
@@ -4735,29 +5401,27 @@
     {
       "module": "CellOpening",
       "path": "solidity/src/lib/CellOpening.sol",
-      "declaration_count": 11,
+      "declaration_count": 9,
       "declarations": [
         {
           "kind": "library",
           "name": "CellOpening",
-          "line": 29,
+          "line": 31,
           "called": []
         },
         {
           "kind": "function",
           "name": "elementsOffset",
-          "line": 49,
+          "line": 48,
           "called": []
         },
         {
           "kind": "function",
           "name": "verify",
-          "line": 56,
+          "line": 55,
           "called": [
             "_interpolate",
             "_pairingHolds",
-            "_pow",
-            "_reverse6",
             "_setSetupTerms",
             "_setTerm",
             "_twiddles",
@@ -4768,54 +5432,118 @@
         {
           "kind": "function",
           "name": "_versionedHash",
-          "line": 96,
-          "called": []
+          "line": 93,
+          "called": [
+            "point"
+          ]
         },
         {
           "kind": "function",
           "name": "_interpolate",
-          "line": 116,
-          "called": [
-            "_pow"
-          ]
-        },
-        {
-          "kind": "function",
-          "name": "_twiddles",
-          "line": 161,
-          "called": [
-            "_pow"
-          ]
-        },
-        {
-          "kind": "function",
-          "name": "_setTerm",
-          "line": 170,
+          "line": 113,
           "called": []
         },
         {
           "kind": "function",
+          "name": "_twiddles",
+          "line": 159,
+          "called": []
+        },
+        {
+          "kind": "function",
+          "name": "_setTerm",
+          "line": 168,
+          "called": [
+            "point"
+          ]
+        },
+        {
+          "kind": "function",
           "name": "_setSetupTerms",
-          "line": 183,
+          "line": 181,
           "called": []
         },
         {
           "kind": "function",
           "name": "_pairingHolds",
-          "line": 198,
+          "line": 196,
+          "called": []
+        }
+      ]
+    },
+    {
+      "module": "ClaimClock",
+      "path": "solidity/src/lib/ClaimClock.sol",
+      "declaration_count": 6,
+      "declarations": [
+        {
+          "kind": "library",
+          "name": "ClaimClock",
+          "line": 10,
           "called": []
         },
         {
           "kind": "function",
-          "name": "_reverse6",
-          "line": 211,
+          "name": "turnOpens",
+          "line": 52,
           "called": []
         },
         {
           "kind": "function",
-          "name": "_pow",
-          "line": 217,
+          "name": "periodOpens",
+          "line": 56,
           "called": []
+        },
+        {
+          "kind": "function",
+          "name": "periodCloses",
+          "line": 61,
+          "called": [
+            "periodOpens"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "exitOpens",
+          "line": 66,
+          "called": [
+            "periodOpens"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "segments",
+          "line": 72,
+          "called": [
+            "slots"
+          ]
+        }
+      ]
+    },
+    {
+      "module": "ElementOpening",
+      "path": "solidity/src/lib/ElementOpening.sol",
+      "declaration_count": 3,
+      "declarations": [
+        {
+          "kind": "library",
+          "name": "ElementOpening",
+          "line": 14,
+          "called": []
+        },
+        {
+          "kind": "error",
+          "name": "BadElementOpening",
+          "line": 16,
+          "called": []
+        },
+        {
+          "kind": "function",
+          "name": "read",
+          "line": 22,
+          "called": [
+            "BadElementOpening"
+          ]
         }
       ]
     },
@@ -5015,7 +5743,8 @@
             "Rule",
             "_bool",
             "_count",
-            "_grant"
+            "_grant",
+            "next"
           ]
         },
         {
@@ -5027,7 +5756,8 @@
             "PolicyTableNotAscending",
             "_bool",
             "_count",
-            "_optionUints"
+            "_optionUints",
+            "next"
           ]
         },
         {
@@ -5035,7 +5765,8 @@
           "name": "_count",
           "line": 170,
           "called": [
-            "PolicyTableTooLong"
+            "PolicyTableTooLong",
+            "next"
           ]
         },
         {
@@ -5045,7 +5776,8 @@
           "called": [
             "PolicyTableBadOption",
             "PolicyTableNotAscending",
-            "_count"
+            "_count",
+            "next"
           ]
         },
         {
@@ -5053,7 +5785,8 @@
           "name": "_bool",
           "line": 198,
           "called": [
-            "PolicyTableBadBool"
+            "PolicyTableBadBool",
+            "next"
           ]
         }
       ]
@@ -5269,25 +6002,33 @@
           "kind": "function",
           "name": "_num",
           "line": 261,
-          "called": []
+          "called": [
+            "record"
+          ]
         },
         {
           "kind": "function",
           "name": "_put",
           "line": 270,
-          "called": []
+          "called": [
+            "record"
+          ]
         },
         {
           "kind": "function",
           "name": "_copy",
           "line": 279,
-          "called": []
+          "called": [
+            "record"
+          ]
         },
         {
           "kind": "function",
           "name": "_startsWith",
           "line": 286,
-          "called": []
+          "called": [
+            "record"
+          ]
         }
       ]
     },
@@ -5802,6 +6543,7 @@
             "_maskWord",
             "_sibling",
             "msb",
+            "next",
             "run"
           ]
         },
@@ -8368,6 +9110,7 @@
             "KnomosisRoleMultisig",
             "_deployRaw",
             "bridge",
+            "close",
             "setCap",
             "signers"
           ]
@@ -10236,6 +10979,241 @@
       ]
     },
     {
+      "module": "ClaimRuns.t",
+      "path": "solidity/test/ClaimRuns.t.sol",
+      "declaration_count": 28,
+      "declarations": [
+        {
+          "kind": "contract",
+          "name": "RunInbox",
+          "line": 13,
+          "called": [
+            "IKnomosisInbox",
+            "hasBatch",
+            "reposted"
+          ]
+        },
+        {
+          "kind": "error",
+          "name": "Overwritten",
+          "line": 18,
+          "called": []
+        },
+        {
+          "kind": "function",
+          "name": "record",
+          "line": 20,
+          "called": [
+            "hasBatch"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "postAgain",
+          "line": 25,
+          "called": [
+            "reposted"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "slots",
+          "line": 29,
+          "called": [
+            "Overwritten"
+          ]
+        },
+        {
+          "kind": "contract",
+          "name": "RunRefuter",
+          "line": 36,
+          "called": [
+            "IKnomosisRefuter",
+            "RunInbox"
+          ]
+        },
+        {
+          "kind": "constructor",
+          "name": "constructor",
+          "line": 39,
+          "called": [
+            "RunInbox"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "refuted",
+          "line": 43,
+          "called": []
+        },
+        {
+          "kind": "contract",
+          "name": "ClaimRunsTest",
+          "line": 60,
+          "called": [
+            "CrossCheckFramework"
+          ]
+        },
+        {
+          "kind": "struct",
+          "name": "ClaimView",
+          "line": 61,
+          "called": []
+        },
+        {
+          "kind": "struct",
+          "name": "ChainView",
+          "line": 71,
+          "called": [
+            "ClaimView",
+            "reposted",
+            "slots"
+          ]
+        },
+        {
+          "kind": "struct",
+          "name": "ClaimStep",
+          "line": 83,
+          "called": [
+            "ChainView"
+          ]
+        },
+        {
+          "kind": "struct",
+          "name": "Known",
+          "line": 93,
+          "called": [
+            "KnomosisClaimChain",
+            "RunInbox"
+          ]
+        },
+        {
+          "kind": "receive",
+          "name": "receive",
+          "line": 116,
+          "called": []
+        },
+        {
+          "kind": "function",
+          "name": "test_generated_runs_match_lean",
+          "line": 118,
+          "called": [
+            "_skipWithReason"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "next",
+          "line": 136,
+          "called": [
+            "ClaimStep"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "run",
+          "line": 150,
+          "called": [
+            "ClaimStep",
+            "KnomosisClaimChain",
+            "RunInbox",
+            "RunRefuter",
+            "_compare",
+            "_send",
+            "_where"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "_where",
+          "line": 179,
+          "called": []
+        },
+        {
+          "kind": "function",
+          "name": "_send",
+          "line": 194,
+          "called": [
+            "ChainView",
+            "ClaimStep",
+            "_call",
+            "_claim",
+            "_keep",
+            "_open",
+            "_placeBefore",
+            "_tip"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "_call",
+          "line": 290,
+          "called": []
+        },
+        {
+          "kind": "function",
+          "name": "_tip",
+          "line": 294,
+          "called": []
+        },
+        {
+          "kind": "function",
+          "name": "_claim",
+          "line": 299,
+          "called": [
+            "_blobs",
+            "_call",
+            "_keep",
+            "_tip"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "_keep",
+          "line": 331,
+          "called": [
+            "Known"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "_blobs",
+          "line": 339,
+          "called": []
+        },
+        {
+          "kind": "function",
+          "name": "_open",
+          "line": 349,
+          "called": []
+        },
+        {
+          "kind": "function",
+          "name": "_placeBefore",
+          "line": 364,
+          "called": [
+            "slots"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "_compare",
+          "line": 380,
+          "called": [
+            "ChainView",
+            "ClaimView",
+            "_has"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "_has",
+          "line": 417,
+          "called": []
+        }
+      ]
+    },
+    {
       "module": "ConstructorHardening.t",
       "path": "solidity/test/ConstructorHardening.t.sol",
       "declaration_count": 21,
@@ -12022,7 +13000,8 @@
           "called": [
             "_isUint",
             "_slice",
-            "_width"
+            "_width",
+            "next"
           ]
         },
         {
@@ -12032,7 +13011,8 @@
           "called": [
             "_isUint",
             "_same",
-            "_slice"
+            "_slice",
+            "next"
           ]
         },
         {
@@ -12089,7 +13069,8 @@
           "name": "_next",
           "line": 30,
           "called": [
-            "_slice"
+            "_slice",
+            "next"
           ]
         },
         {
@@ -12739,6 +13720,88 @@
             "checkEq",
             "fixtureExists",
             "readFixture"
+          ]
+        }
+      ]
+    },
+    {
+      "module": "ElementOpening.t",
+      "path": "solidity/test/ElementOpening.t.sol",
+      "declaration_count": 9,
+      "declarations": [
+        {
+          "kind": "contract",
+          "name": "ElementOpeningTest",
+          "line": 12,
+          "called": [
+            "CrossCheckFramework"
+          ]
+        },
+        {
+          "kind": "struct",
+          "name": "Case",
+          "line": 15,
+          "called": [
+            "hash"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "setUp",
+          "line": 24,
+          "called": [
+            "Case",
+            "_key",
+            "hash"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "_key",
+          "line": 39,
+          "called": []
+        },
+        {
+          "kind": "function",
+          "name": "read",
+          "line": 45,
+          "called": [
+            "hash"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "_refused",
+          "line": 53,
+          "called": [
+            "hash"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "test_every_opening_shows_its_element",
+          "line": 58,
+          "called": [
+            "Case"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "testFuzz_a_changed_opening_is_refused",
+          "line": 65,
+          "called": [
+            "Case",
+            "_refused"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "test_another_place_or_blob_is_refused",
+          "line": 75,
+          "called": [
+            "Case",
+            "_refused",
+            "hash"
           ]
         }
       ]
@@ -13701,6 +14764,755 @@
             "disputeWindowBlocks",
             "migration",
             "sequencerStake"
+          ]
+        }
+      ]
+    },
+    {
+      "module": "KnomosisClaimChain.t",
+      "path": "solidity/test/KnomosisClaimChain.t.sol",
+      "declaration_count": 70,
+      "declarations": [
+        {
+          "kind": "contract",
+          "name": "TestInbox",
+          "line": 14,
+          "called": [
+            "IKnomosisInbox",
+            "hasBatch",
+            "reposted",
+            "slots"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "record",
+          "line": 19,
+          "called": [
+            "hasBatch",
+            "slots"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "postAgain",
+          "line": 24,
+          "called": [
+            "reposted"
+          ]
+        },
+        {
+          "kind": "contract",
+          "name": "TestRefuter",
+          "line": 31,
+          "called": [
+            "IKnomosisRefuter",
+            "TestInbox"
+          ]
+        },
+        {
+          "kind": "error",
+          "name": "BadWitness",
+          "line": 34,
+          "called": []
+        },
+        {
+          "kind": "constructor",
+          "name": "constructor",
+          "line": 36,
+          "called": [
+            "TestInbox"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "refuted",
+          "line": 40,
+          "called": [
+            "BadWitness"
+          ]
+        },
+        {
+          "kind": "contract",
+          "name": "KnomosisClaimChainTest",
+          "line": 54,
+          "called": [
+            "KnomosisClaimChain",
+            "TestInbox"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "setUp",
+          "line": 75,
+          "called": [
+            "KnomosisClaimChain",
+            "TestInbox",
+            "TestRefuter"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "_goto",
+          "line": 88,
+          "called": []
+        },
+        {
+          "kind": "function",
+          "name": "_closes",
+          "line": 92,
+          "called": []
+        },
+        {
+          "kind": "function",
+          "name": "_lock",
+          "line": 96,
+          "called": []
+        },
+        {
+          "kind": "function",
+          "name": "_truth",
+          "line": 102,
+          "called": [
+            "_segments"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "_segments",
+          "line": 117,
+          "called": [
+            "slots"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "_blob",
+          "line": 122,
+          "called": []
+        },
+        {
+          "kind": "function",
+          "name": "_one",
+          "line": 127,
+          "called": []
+        },
+        {
+          "kind": "function",
+          "name": "_attach",
+          "line": 132,
+          "called": [
+            "_blob",
+            "_one"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "_open",
+          "line": 138,
+          "called": []
+        },
+        {
+          "kind": "function",
+          "name": "_open",
+          "line": 148,
+          "called": []
+        },
+        {
+          "kind": "function",
+          "name": "_seg",
+          "line": 155,
+          "called": []
+        },
+        {
+          "kind": "function",
+          "name": "_claim",
+          "line": 163,
+          "called": [
+            "_attach",
+            "roots"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "_endOpening",
+          "line": 181,
+          "called": [
+            "_open",
+            "_segments"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "_settle",
+          "line": 185,
+          "called": [
+            "_endOpening"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "_record",
+          "line": 191,
+          "called": []
+        },
+        {
+          "kind": "function",
+          "name": "_claimed",
+          "line": 197,
+          "called": [
+            "_claim",
+            "_closes",
+            "_goto",
+            "_lock",
+            "_record",
+            "_truth"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "_expect",
+          "line": 204,
+          "called": []
+        },
+        {
+          "kind": "function",
+          "name": "test_genesis_has_to_be_a_node",
+          "line": 210,
+          "called": [
+            "KnomosisClaimChain",
+            "TestRefuter",
+            "_expect"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "test_a_claim_settles_after_seven_days_and_its_bond_is_free_a_day_later",
+          "line": 216,
+          "called": [
+            "_claimed",
+            "_endOpening",
+            "_expect",
+            "_goto"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "test_a_bond_has_one_size_and_one_owner",
+          "line": 245,
+          "called": [
+            "_expect",
+            "_lock"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "test_a_bond_waits_for_the_last_of_its_periods",
+          "line": 258,
+          "called": [
+            "_claim",
+            "_closes",
+            "_expect",
+            "_goto",
+            "_lock",
+            "_record",
+            "_settle",
+            "_truth"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "_refuseClaim",
+          "line": 281,
+          "called": [
+            "_attach",
+            "_expect",
+            "_truth"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "test_a_period_is_claimed_once_closed_and_while_its_data_is_young",
+          "line": 289,
+          "called": [
+            "_claim",
+            "_closes",
+            "_goto",
+            "_lock",
+            "_record",
+            "_refuseClaim",
+            "_truth"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "test_a_claim_has_to_end_before_the_exit_opens",
+          "line": 303,
+          "called": [
+            "_claim",
+            "_goto",
+            "_lock",
+            "_record",
+            "_refuseClaim",
+            "_truth"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "test_an_empty_or_settled_period_takes_no_claim",
+          "line": 314,
+          "called": [
+            "_closes",
+            "_goto",
+            "_lock",
+            "_refuseClaim"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "test_the_named_block_is_a_recent_one_after_the_period",
+          "line": 323,
+          "called": [
+            "_attach",
+            "_closes",
+            "_expect",
+            "_goto",
+            "_lock",
+            "_record",
+            "_truth"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "test_a_start_is_a_root",
+          "line": 345,
+          "called": [
+            "_attach",
+            "_closes",
+            "_expect",
+            "_goto",
+            "_lock",
+            "_record",
+            "_truth"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "test_a_period_is_claimed_once_and_its_place_is_used_again",
+          "line": 356,
+          "called": [
+            "_claim",
+            "_claimed",
+            "_closes",
+            "_expect",
+            "_goto",
+            "_record",
+            "_refuseClaim",
+            "_settle",
+            "_truth"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "testFuzz_only_the_claim_itself_is_known",
+          "line": 378,
+          "called": [
+            "_claimed"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "test_a_claim_with_blobs_to_come_is_not_a_claim_yet",
+          "line": 394,
+          "called": [
+            "_attach",
+            "_blob",
+            "_claim",
+            "_closes",
+            "_endOpening",
+            "_expect",
+            "_goto",
+            "_lock",
+            "_one",
+            "_open",
+            "_record",
+            "_seg",
+            "_truth",
+            "roots"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "test_a_claim_has_one_to_six_blobs_and_young_ones",
+          "line": 460,
+          "called": [
+            "_closes",
+            "_expect",
+            "_goto",
+            "_lock",
+            "_one",
+            "_record"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "_join",
+          "line": 496,
+          "called": []
+        },
+        {
+          "kind": "function",
+          "name": "test_a_joined_claim_has_its_own_time",
+          "line": 509,
+          "called": [
+            "_claimed",
+            "_endOpening",
+            "_expect",
+            "_goto",
+            "_join",
+            "_lock"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "test_old_blobs_are_not_joined",
+          "line": 524,
+          "called": [
+            "_claimed",
+            "_expect",
+            "_goto",
+            "_join",
+            "_lock"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "_false",
+          "line": 540,
+          "called": [
+            "_claim",
+            "_closes",
+            "_goto",
+            "_lock",
+            "_record",
+            "_truth",
+            "roots"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "test_a_true_root_is_not_refuted",
+          "line": 552,
+          "called": [
+            "_claimed",
+            "_expect",
+            "_open",
+            "_seg"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "test_a_false_first_root_is_refuted_from_the_start",
+          "line": 568,
+          "called": [
+            "_expect",
+            "_false",
+            "_open",
+            "_seg"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "test_a_false_root_is_refuted_from_the_segment_before",
+          "line": 580,
+          "called": [
+            "_false",
+            "_open",
+            "_seg"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "test_a_false_root_is_refuted_from_the_turn_before",
+          "line": 588,
+          "called": [
+            "_false",
+            "_open",
+            "_seg"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "test_a_missing_root_is_false_without_a_run",
+          "line": 597,
+          "called": [
+            "_expect",
+            "_false",
+            "_open",
+            "_seg"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "test_a_claim_without_a_blob_for_a_root_is_false",
+          "line": 608,
+          "called": [
+            "_claim",
+            "_closes",
+            "_expect",
+            "_goto",
+            "_lock",
+            "_seg",
+            "_truth"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "test_an_opening_of_something_else_is_refused",
+          "line": 622,
+          "called": [
+            "_claimed",
+            "_expect",
+            "_open",
+            "_seg"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "test_one_refutation_removes_every_claim_of_the_bond",
+          "line": 632,
+          "called": [
+            "_claim",
+            "_closes",
+            "_false",
+            "_goto",
+            "_open",
+            "_record",
+            "_refuseClaim",
+            "_seg",
+            "_truth"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "test_a_settled_period_is_not_refuted",
+          "line": 644,
+          "called": [
+            "_expect",
+            "_false",
+            "_goto",
+            "_open",
+            "_seg",
+            "_settle"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "_rivals",
+          "line": 655,
+          "called": [
+            "_claim",
+            "_claimed",
+            "_lock",
+            "_truth",
+            "roots"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "_dead",
+          "line": 666,
+          "called": []
+        },
+        {
+          "kind": "function",
+          "name": "test_a_claim_waits_for_its_rival_to_go",
+          "line": 671,
+          "called": [
+            "_dead",
+            "_expect",
+            "_goto",
+            "_open",
+            "_rivals",
+            "_seg"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "test_rivals_are_struck_off_ahead_of_settlement",
+          "line": 703,
+          "called": [
+            "_dead",
+            "_goto",
+            "_open",
+            "_rivals",
+            "_seg"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "test_rivals_have_one_start_and_different_roots",
+          "line": 715,
+          "called": [
+            "_expect",
+            "_join",
+            "_lock",
+            "_open",
+            "_rivals",
+            "_seg"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "test_two_missing_roots_do_not_differ",
+          "line": 731,
+          "called": [
+            "_claim",
+            "_closes",
+            "_expect",
+            "_goto",
+            "_lock",
+            "_open",
+            "_record",
+            "_seg",
+            "_truth",
+            "roots"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "test_a_rival_shown_in_the_last_day_does_not_count",
+          "line": 747,
+          "called": [
+            "_expect",
+            "_goto",
+            "_open",
+            "_rivals",
+            "_seg"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "test_a_false_start_burns_when_the_marker_comes",
+          "line": 760,
+          "called": [
+            "_claim",
+            "_closes",
+            "_expect",
+            "_goto",
+            "_lock",
+            "_record",
+            "_truth"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "test_a_false_start_neither_settles_nor_hides_a_true_one",
+          "line": 772,
+          "called": [
+            "_claim",
+            "_claimed",
+            "_endOpening",
+            "_expect",
+            "_goto",
+            "_lock",
+            "_truth"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "test_a_claim_unlike_the_settled_one_burns",
+          "line": 785,
+          "called": [
+            "_expect",
+            "_goto",
+            "_open",
+            "_rivals",
+            "_seg"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "test_periods_settle_in_order",
+          "line": 809,
+          "called": [
+            "_claim",
+            "_closes",
+            "_endOpening",
+            "_expect",
+            "_goto",
+            "_lock",
+            "_record",
+            "_settle",
+            "_truth"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "test_an_empty_period_settles_by_itself",
+          "line": 827,
+          "called": [
+            "_closes",
+            "_expect",
+            "_goto",
+            "_record"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "test_a_claim_without_an_end_does_not_settle",
+          "line": 839,
+          "called": [
+            "_endOpening",
+            "_expect",
+            "_false",
+            "_goto"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "test_a_stuck_chain_closes_after_a_month_and_a_day",
+          "line": 849,
+          "called": [
+            "_claimed",
+            "_endOpening",
+            "_expect",
+            "_false",
+            "_goto",
+            "_seg"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "test_after_the_end_false_claims_burn_for_a_day_and_then_bonds_are_free",
+          "line": 881,
+          "called": [
+            "_claim",
+            "_claimed",
+            "_expect",
+            "_goto",
+            "_lock",
+            "_open",
+            "_seg",
+            "_truth",
+            "roots"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "test_an_idle_chain_does_not_close",
+          "line": 902,
+          "called": [
+            "_expect",
+            "_goto"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "test_a_turn_is_paused_by_the_period_nine_days_before_it_opens",
+          "line": 910,
+          "called": [
+            "_goto"
           ]
         }
       ]

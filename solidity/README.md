@@ -1,7 +1,7 @@
 # Knomosis Solidity contracts
 
-L1 mirror of Knomosis's kernel: **eleven immutable contracts, fifteen
-shared libraries, seven interfaces** that anchor deposits, state-root
+L1 mirror of Knomosis's kernel: **immutable contracts, with their shared
+libraries and interfaces,** that anchor deposits, state-root
 submissions, withdrawals, the dispute pipeline, sequencer staking,
 interactive fault proofs (Workstream H), L1 step-VM coherence (Workstream SVC), and the attested-handoff
 migration mechanism.
@@ -28,6 +28,7 @@ solidity/
 │   │   ├── BlobActionSource.sol                  — slots of an EIP-4844 blob, by cell openings
 │   │   ├── KnomosisAdmission.sol                 — whether the ledger admits an action
 │   │   ├── KnomosisBridge.sol             (E.1)  — L1 escrow
+│   │   ├── KnomosisClaimChain.sol                — claims, bonds and settled roots (DG.1a)
 │   │   ├── KnomosisDisputeVerifier.sol    (E.2)  — three-variant pipeline (v1)
 │   │   ├── KnomosisDisputeVerifierV2.sol  (H)    — pipeline + fault-proof claim
 │   │   ├── KnomosisIdentityRegistry.sol   (E.3)  — KeyRegistry mirror
@@ -38,19 +39,20 @@ solidity/
 │   │   ├── KnomosisStepVMRoot.sol         (H)    — single-step → state-root verifier (pure)
 │   │   ├── KnomosisFaultProofMigration.sol (H)   — v1 → v2 migration
 │   │   └── KnomosisAmmDisasterRecoveryMultisig.sol (GP.11.10) — 3-of-N AMM kill-switch quorum
-│   ├── interfaces/                            — 8 public interface files
-│   │                                            (E.1-E.5 + ILiquityV2TroveManager
-│   │                                            (GP.5.5) + IKnomosisAmmDisasterRecovery
-│   │                                            (GP.11.10))
+│   ├── interfaces/                            — what the contracts call of each
+│   │                                            other and of others
 │   └── lib/
 │       ├── ActionSignature.sol  — whether a key signed an action
 │       ├── ActionsRoot.sol      — per-batch actions-root SMT (SB)
 │       ├── Admission.sol        — the ledger's admission rules (mirrors Lean FaultProof/VerifierAdmission)
 │       ├── AmmMath.sol          — constant-product AMM math (prices the L2 reserveSwap)
+│       ├── BlobDomain.sol       — the points a blob's elements are values at
 │       ├── CBEDecode.sol        — CBE byte decoder (mirrors Lean)
 │       ├── CBEEncode.sol        — CBE value encoders (inverse of CBEDecode)
 │       ├── CellOpening.sol      — proves what cells of an EIP-4844 blob hold (EIP-2537)
+│       ├── ClaimClock.sol       — the claim chain's lengths (mirrors Lean FaultProof/ClaimChain)
 │       ├── CREATE3.sol          — proxy-factory deploy for cyclic refs
+│       ├── ElementOpening.sol   — proves one element of an EIP-4844 blob
 │       ├── KnomosisEip712.sol   — EIP-712 domain + struct-hash helpers
 │       ├── KzgSetup.sol         — the trusted setup's G1 points, as a contract's code
 │       ├── LogChain.sol         — batched-submission hash chain (SB)
