@@ -1,0 +1,244 @@
+<!--
+  Knomosis  - A Societal Kernel
+  Copyright (C) 2026  Adam Hall
+  This program comes with ABSOLUTELY NO WARRANTY.
+  This is free software, and you are welcome to redistribute it
+  under certain conditions. See: https://github.com/swva-technologies/Knomosis/blob/main/LICENSE
+-->
+# Open sequencing: design (SQ.0)
+
+Remediation-plan unit SQ.0 (`docs/planning/remediation_plan.md` §10.8).
+It fixes who may post a turn, how that is drawn, when a turn closes, what
+a slot costs, what a poster earns and what a sequencer's promise is
+worth.
+
+**Status: proposed.  No Lean or Solidity starts from it before the owner
+has approved it.**
+
+## 1. In one paragraph
+
+Anyone locks a bond and has a seat.  Each turn of 6 minutes is drawn for
+one seat, from L1's own randomness, and only that seat may post in it.
+If it stays silent the turn still holds the queue, the deposits and the
+relayed batches.  A poster is paid the cost of its posting plus a tenth,
+by a formula, out of what the actions of that posting paid.  A sequencer
+that breaks a signed promise loses its bond.  Nobody can take another
+person's money by holding seats, however many: sequencers order actions
+and never claim roots.
+
+## 2. Seats
+
+| Quantity | Value | Why |
+|---|---|---|
+| Bond of a seat | 4 ETH | See below |
+| Activation delay | Up to the end of the period after the next | Seats are fixed before the randomness that draws from them exists |
+| Exit delay | 50,400 blocks, 7 days | Longer than every turn already drawn (12 hours), closing (25 blocks) and the evidence window (1 day) |
+| Seats per address | Any number | L1 cannot tell who is behind an address, so a limit would only be a nuisance |
+
+**The size of the bond.**  A larger bond makes a broken promise dearer
+and a takeover dearer, and keeps small operators out.  The earnings are
+small (section 5), so a bond must not need them to pay interest.  With 10
+honest seats, an attacker needs 90 seats for 90% of the turns:
+
+| Bond | An honest operator locks | 90% of the turns ties up |
+|---|---|---|
+| 1 ETH | 1 ETH | 90 ETH |
+| **4 ETH** | 4 ETH | 360 ETH |
+| 32 ETH | 32 ETH | 2,880 ETH |
+
+The attacker gets its bonds back, so none of these numbers prevents it.
+What protects users is the queue, which does not depend on seats.  The
+bond is a constant of the contract.
+
+**The list.**  Seats stand in a numbered list.  A new seat takes the
+first vacant place, or a new one at the end.  Entering, leaving and
+slashing change who is drawn, and each takes effect only in a period
+whose draw has not been fixed yet.
+
+## 3. The draw
+
+Three periods are involved:
+
+| Period | What happens |
+|---|---|
+| P − 2 | At its end the list of seats for P is fixed, with its length `n` |
+| P − 1 | The first inbox transaction records `prevrandao` of its block as the randomness `R` of P |
+| P | Turn `t` belongs to seat `H(R, t, i) mod n`, for the first `i` below 32 whose place is active |
+
+- Any call to the inbox records the draw, and there is one that does
+  nothing else.  A sequencer that wants its turns will send it.
+- If nobody did, P has no holders.  It carries the queue, the deposits
+  and the relayed batches.
+- With half of the places vacant, a turn finds no seat in 1 case of 4
+  billion.  With 90% vacant, in 3 of 100.
+- A turn drawn for a seat that has been slashed since has no holder.
+- An operator knows its turns between 0 and 6 hours before P starts.
+
+**What an L1 proposer can do.**  Whoever keeps the recording transaction
+out of one block gets another draw.  One draw covers 60 turns, so there
+is little to choose.  With a third of the seats and the best of three
+draws, an operator holds 23 turns in place of 20.
+
+## 4. A turn
+
+| L1 block, from the opening | What happens |
+|---|---|
+| 0 | The turn opens. Queue entries, deposits and relayed batches in it are fixed. The holder may give promises |
+| 1 to 54 | The holder posts, once |
+| 30 | The next turn opens |
+| 55 | The turn closes. Nothing enters it any more |
+
+**The deadline.**  25 blocks remain after the turn's end.  Builders of
+90% of all blocks, acting together, keep a posting out for 25 blocks in 7
+cases of 100.
+
+**Ranges.**  Those of `blob_da_design.md` §5: 104 slots for the queue, 96
+for deposits, 1,024 for relayed batches, and the rest, at least 2,048,
+for the holder.  The first three are fixed when the turn opens, so the
+holder knows its first slot.
+
+**Building on a turn that is not posted yet.**  Turn `t` may be posted 25
+blocks into turn `t + 1`.  Until then the holder of `t + 1` can promise a
+place, and nothing about the result.  When `t` is on L1 or closed, its
+result follows from L1 and the holder can say it.  A holder replays; it
+never asks the previous holder.
+
+**Reorganisations.**  A turn, a draw and a batch are functions of L1
+blocks, so a node that follows L1 rolls back with it.  After two epochs,
+about 13 minutes, L1 has finalised them.
+
+## 5. What a slot costs and who is paid
+
+The plan prices a slot at a fixed amount of gas.  There is no good
+number for it.  A posting costs L1 the same with 1 slot or 1,000, so a
+price that pays for a quiet turn overcharges a busy one:
+
+| Fixed price | Covers a turn from | A transfer at 1 gwei | Taken above cost in a turn of 360 |
+|---|---|---|---|
+| 12,000 gas | 4 slots | 0.000012 ETH | 90 times the cost |
+| 1,600 gas | 30 slots | 0.0000016 ETH | 11 times |
+| 200 gas | 240 slots | 0.0000002 ETH | 0.5 times |
+
+**Proposed instead: the batch shares its cost.**
+
+    cost  = 48,000 gas · base fee + blobs · 131,072 · blob base fee
+    price = ⌈cost · 1.2 / slots⌉,  at least 1 budget unit
+
+`slots` is the number of slots the batch recorded.  48,000 gas is the
+posting (36,314 measured, 7,200 more after Glamsterdam) and one sixtieth
+of the claims of a period, rounded up.  DG.7 replaces it by the measured
+figure.  Of the 1.2, 1 pays the poster's cost, 0.1 is the poster's
+margin, and 0.1 goes to the pool that pays watchers (DG.8).
+
+| Slots in the batch | Gas per slot | At 1 gwei |
+|---|---|---|
+| 1 | 57,600 | 0.0000576 ETH |
+| 4 (about 1,000 actions a day) | 14,400 | 0.0000144 ETH |
+| 36 | 1,600 | 0.0000016 ETH |
+| 360 | 160 | 0.00000016 ETH |
+| 3,272 | 18 | 0.00000002 ETH |
+
+Blob gas comes on top.  At the lowest blob price it adds 8,192 gas per
+blob.
+
+- **It is still a function of L1 data alone.**  Every input is in the
+  batch's record, so `slotPrice_from_l1` keeps its form, and no cell
+  holds a price.
+- **A signed action names the most it pays per slot.**  The poster knows
+  how many slots it posts, so it leaves out what would refuse the price.
+  When few actions wait, it posts later in its turn, or not at all.
+- **A poster cannot earn by posting badly.**  The charges of a full batch
+  are 1.2 times the cost, however many slots it has.  A slot that holds
+  nothing, or an action that is refused, pays nothing, and the poster
+  bears its share.  Leaving actions out raises the price of the others,
+  and not what it earns.
+- **It is paid what was charged, up to 1.1 times the cost.**  The poster
+  is the sender in the batch's record.  A relayed batch pays its relayer
+  in the same way.
+- **Waiting for a dear block** raises the cost and the margin in the same
+  proportion, by a tenth of the cost at most, and users with a lower
+  limit drop out.
+
+**What it earns.**  With 1,000 actions a day at 1 gwei, all sequencers
+together get back 0.0115 ETH of costs a day and 0.00115 ETH of margin.
+Nobody runs a seat for that.  Early on, sequencers are people who want
+the chain to run.
+
+**No subsidy.**  If the actions do not cover a posting, the poster loses
+the difference or waits.  The queue works in any case.
+
+## 6. Promises
+
+A promise is a signed statement of the holder:
+
+    (turn, hash of the turn's opening block, slot, hash of the slots' content)
+
+It says that this action will stand at this slot.  Wallets show it as
+"pending".
+
+**Broken** means that the turn has closed and
+
+- the posting recorded the same opening block and holds something else at
+  the slot, or ends before it; or
+- there is no posting, and L1 still confirms the named block as the
+  turn's opening block.  L1 serves the hashes of the last 8,191 blocks,
+  about 27 hours (EIP-2935).
+
+Anybody shows it.  The whole bond of the seat burns, and the gas of the
+transaction is refunded, at the base fee and a small tip, as for a
+refutation.  There is no reward, because a sequencer could accuse itself.
+
+**Not broken** is a promise that names a block an L1 reorganisation
+removed.  Nothing else excuses it: not a full queue, not a price, not the
+posting pause, which is decided at the same opening block.
+
+**What it is not.**  It does not promise a result, and the bond does not
+insure anybody.  One bond stands behind every promise of a turn, and only
+the holder knows how many it gave.
+
+## 7. What a holder can still do
+
+| It can | What bounds it |
+|---|---|
+| Leave an action out | Another holder's turn, or the queue: 13 to 19 minutes |
+| Choose the order inside its turn | Swaps clear in rounds (SR), votes do not depend on order |
+| Stay silent | The turn runs with the queue, the deposits and the relayed batches |
+| Break a promise | It loses the bond |
+| Hold most seats | The table below, and the queue |
+
+| Seats in one hand | Mean wait for another holder | 1 user in 20 waits longer than |
+|---|---|---|
+| 33% | 6 min | 17 min |
+| 51% | 9 min | 27 min |
+| 90% | 57 min | 2.8 h |
+| 99% | 10 h | 30 h |
+
+The figures come from 200,000 simulated arrivals.
+
+**The bound SQ.5 tests.**  An honest action sent to the queue runs within
+19 minutes, plus one turn for every 104 slots queued before it, whatever
+sequencers do.
+
+## 8. Lean
+
+| Name | Statement |
+|---|---|
+| `holder` | A function of the randomness, the fixed list and the turn |
+| `slotPrice` | A function of the batch's record |
+| `order_from_l1` | The list of actions is determined by L1 data for every behaviour of every sequencer |
+| `slotPrice_from_l1` | Two runs over the same L1 data charge the same price |
+| `poster_pay_le_charges` | A poster gets at most what its slots paid |
+| `poster_pay_le_cost_plus_margin` | and at most 1.1 times the formula's cost |
+| `pool_covers_unspent_budget` | The pool always holds what unspent budget was bought for |
+
+The bonds, the draw's recording and the promises are Solidity.  SQ.2 is
+tested against runs of the Lean model.
+
+## 9. Points for the reviewer
+
+1. **The shared price of section 5** replaces the plan's fixed gas per
+   slot.
+2. **A bond of 4 ETH.**
+3. **A tenth of the cost as margin, and a tenth for watchers.**
+4. **32 tries** to find an active seat, so that vacant places need no
+   clean-up.
