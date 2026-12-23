@@ -40,7 +40,8 @@ pub struct KernelSettings {
 
 impl KernelSettings {
     /// The flags the binary takes for these settings.
-    fn flags(&self) -> Vec<String> {
+    #[must_use]
+    pub fn flags(&self) -> Vec<String> {
         let mut flags = Vec::new();
         let mut set = |flag: &str, value: String| flags.extend([flag.to_owned(), value]);
         if let Some(hex) = &self.deployment_id {

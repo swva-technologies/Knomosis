@@ -448,11 +448,9 @@ lane (`ci-rust.yml`):
   * **SQLite indexer (WU 5.8)** — shipped as `knomosis-indexer`
     (RH-E.1) over the `knomosis-storage` abstraction (RH-E.0).
   * **Benchmark suite (WU 5.11)** — shipped as `knomosis-bench`
-    (RH-F).  The one target still open from the original list:
-    the §RH-F goal of ≥ 10 000 tx/sec is not yet met — observed
-    ~7 000-7 500 ops/sec at the default workload, bottlenecked
-    by the host's RPC pipeline rather than the kernel (see the
-    plan's §RH-F gap analysis).
+    (RH-F).  The §RH-F goal of ≥ 10 000 tx/sec is not met: the
+    kernel executes 1,500 to 2,200 actions per second, and data
+    availability allows fewer (`docs/throughput.md`).
 
 These remain *interop* deliverables: the in-Lean kernel + runtime
 is fully functional and end-to-end-tested without them.

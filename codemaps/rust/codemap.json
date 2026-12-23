@@ -15,11 +15,11 @@
       "**/*.rs"
     ],
     "digest_algorithm": "sha256",
-    "source_digest": "e1d323cf592cdd3228b67291434f00db7eb5d232bc038f85d49b08dd869416a1"
+    "source_digest": "773232bab1e6f68a3126903619e793d1ec516555d559572e20fad55f7c517351"
   },
   "summary": {
-    "module_count": 192,
-    "declaration_count": 5954
+    "module_count": 193,
+    "declaration_count": 5971
   },
   "modules": [
     {
@@ -877,6 +877,204 @@
       ]
     },
     {
+      "module": "runtime::knomosis-bench::src::bin::knomosis-kernel-bench",
+      "path": "runtime/knomosis-bench/src/bin/knomosis-kernel-bench.rs",
+      "declaration_count": 17,
+      "declarations": [
+        {
+          "kind": "const",
+          "name": "SENDERS",
+          "line": 40,
+          "called": []
+        },
+        {
+          "kind": "const",
+          "name": "FIRST_SENDER",
+          "line": 42,
+          "called": [
+            "ActorId"
+          ]
+        },
+        {
+          "kind": "const",
+          "name": "RECIPIENTS",
+          "line": 44,
+          "called": []
+        },
+        {
+          "kind": "const",
+          "name": "SAMPLE",
+          "line": 46,
+          "called": []
+        },
+        {
+          "kind": "const",
+          "name": "QUERIES",
+          "line": 48,
+          "called": []
+        },
+        {
+          "kind": "const",
+          "name": "BRIDGE",
+          "line": 50,
+          "called": [
+            "ActorId"
+          ]
+        },
+        {
+          "kind": "const",
+          "name": "SEED",
+          "line": 52,
+          "called": []
+        },
+        {
+          "kind": "fn",
+          "name": "main",
+          "line": 54,
+          "called": [
+            "Err",
+            "SENDERS",
+            "_",
+            "args",
+            "binary",
+            "iter",
+            "parse",
+            "run"
+          ]
+        },
+        {
+          "kind": "fn",
+          "name": "run",
+          "line": 75,
+          "called": [
+            "Err",
+            "Error",
+            "SAMPLE",
+            "_",
+            "binary",
+            "check",
+            "clone",
+            "drop",
+            "flag",
+            "flags",
+            "kernel",
+            "max",
+            "old_state_roots",
+            "p50",
+            "p99",
+            "path",
+            "record",
+            "settings",
+            "start",
+            "submit",
+            "summarise",
+            "summary",
+            "total"
+          ]
+        },
+        {
+          "kind": "fn",
+          "name": "old_state_roots",
+          "line": 124,
+          "called": [
+            "Error",
+            "KernelProcess",
+            "QUERIES",
+            "accepted",
+            "kernel",
+            "query",
+            "spread"
+          ]
+        },
+        {
+          "kind": "struct",
+          "name": "Workload",
+          "line": 134,
+          "called": [
+            "BridgeActorKey"
+          ]
+        },
+        {
+          "kind": "impl",
+          "name": "Workload",
+          "line": 139,
+          "called": []
+        },
+        {
+          "kind": "fn",
+          "name": "new",
+          "line": 140,
+          "called": [
+            "BridgeActorKey",
+            "Error",
+            "SEED",
+            "SENDERS",
+            "_",
+            "actor_private_scalar",
+            "key"
+          ]
+        },
+        {
+          "kind": "fn",
+          "name": "settings",
+          "line": 155,
+          "called": [
+            "ActorId",
+            "BRIDGE",
+            "BridgeActorKey",
+            "FIRST_SENDER",
+            "KernelSettings",
+            "actor",
+            "budget_policy",
+            "key",
+            "public_key_compressed"
+          ]
+        },
+        {
+          "kind": "fn",
+          "name": "submit",
+          "line": 170,
+          "called": [
+            "BRIDGE",
+            "Error",
+            "FIRST_SENDER",
+            "KernelProcess",
+            "RECIPIENTS",
+            "SENDERS",
+            "accepted",
+            "action",
+            "amount",
+            "encode_signed_action",
+            "kernel",
+            "key",
+            "nonce",
+            "r",
+            "sign_keccak256",
+            "signature",
+            "signer",
+            "signing_input",
+            "spread"
+          ]
+        },
+        {
+          "kind": "fn",
+          "name": "accepted",
+          "line": 202,
+          "called": [
+            "Err",
+            "Reply",
+            "text"
+          ]
+        },
+        {
+          "kind": "fn",
+          "name": "spread",
+          "line": 211,
+          "called": []
+        }
+      ]
+    },
+    {
       "module": "runtime::knomosis-bench::src::config",
       "path": "runtime/knomosis-bench/src/config.rs",
       "declaration_count": 52,
@@ -1430,31 +1628,31 @@
         {
           "kind": "const",
           "name": "DEFAULT_PER_ACTOR_BALANCE",
-          "line": 69,
+          "line": 68,
           "called": []
         },
         {
           "kind": "const",
           "name": "ACTOR_SCALAR_DOMAIN",
-          "line": 75,
+          "line": 74,
           "called": []
         },
         {
           "kind": "const",
           "name": "SECP256K1_ORDER_BE",
-          "line": 82,
+          "line": 81,
           "called": []
         },
         {
           "kind": "const",
           "name": "MAX_SCALAR_ATTEMPT_INDEX",
-          "line": 94,
+          "line": 93,
           "called": []
         },
         {
           "kind": "const",
           "name": "MAX_SCALAR_ATTEMPTS",
-          "line": 99,
+          "line": 98,
           "called": [
             "MAX_SCALAR_ATTEMPT_INDEX"
           ]
@@ -1462,7 +1660,7 @@
         {
           "kind": "enum",
           "name": "FixtureError",
-          "line": 103,
+          "line": 102,
           "called": [
             "Amount",
             "EncodeError",
@@ -1474,7 +1672,7 @@
         {
           "kind": "struct",
           "name": "FixtureConfig",
-          "line": 142,
+          "line": 141,
           "called": [
             "Amount",
             "ResourceId",
@@ -1484,7 +1682,7 @@
         {
           "kind": "impl",
           "name": "Default for FixtureConfig",
-          "line": 165,
+          "line": 164,
           "called": [
             "FixtureConfig"
           ]
@@ -1492,7 +1690,7 @@
         {
           "kind": "fn",
           "name": "default",
-          "line": 166,
+          "line": 165,
           "called": [
             "DEFAULT_PER_ACTOR_BALANCE",
             "seed",
@@ -1502,13 +1700,13 @@
         {
           "kind": "impl",
           "name": "FixtureConfig",
-          "line": 179,
+          "line": 178,
           "called": []
         },
         {
           "kind": "fn",
           "name": "validate",
-          "line": 191,
+          "line": 190,
           "called": [
             "Err",
             "FixtureError",
@@ -1518,7 +1716,7 @@
         {
           "kind": "struct",
           "name": "Fixture",
-          "line": 228,
+          "line": 227,
           "called": [
             "FixtureConfig",
             "config"
@@ -1527,25 +1725,25 @@
         {
           "kind": "impl",
           "name": "Fixture",
-          "line": 242,
+          "line": 241,
           "called": []
         },
         {
           "kind": "fn",
           "name": "len",
-          "line": 245,
+          "line": 244,
           "called": []
         },
         {
           "kind": "fn",
           "name": "is_empty",
-          "line": 251,
+          "line": 250,
           "called": []
         },
         {
           "kind": "fn",
           "name": "average_payload_bytes",
-          "line": 258,
+          "line": 257,
           "called": [
             "is_empty",
             "iter",
@@ -1556,7 +1754,7 @@
         {
           "kind": "fn",
           "name": "max_payload_bytes",
-          "line": 270,
+          "line": 269,
           "called": [
             "iter",
             "max"
@@ -1565,7 +1763,7 @@
         {
           "kind": "fn",
           "name": "actor_private_scalar",
-          "line": 289,
+          "line": 288,
           "called": [
             "ACTOR_SCALAR_DOMAIN",
             "Err",
@@ -1582,7 +1780,7 @@
         {
           "kind": "fn",
           "name": "scalar_in_range",
-          "line": 313,
+          "line": 312,
           "called": [
             "SECP256K1_ORDER_BE",
             "iter"
@@ -1591,7 +1789,7 @@
         {
           "kind": "fn",
           "name": "generate",
-          "line": 348,
+          "line": 347,
           "called": [
             "ActorId",
             "BridgeActorKey",
@@ -1620,7 +1818,7 @@
         {
           "kind": "mod",
           "name": "tests",
-          "line": 416,
+          "line": 415,
           "called": [
             "DEFAULT_PER_ACTOR_BALANCE",
             "Fixture",
@@ -1637,7 +1835,7 @@
         {
           "kind": "fn",
           "name": "default_config_has_documented_balance",
-          "line": 426,
+          "line": 425,
           "called": [
             "DEFAULT_PER_ACTOR_BALANCE"
           ]
@@ -1645,13 +1843,13 @@
         {
           "kind": "fn",
           "name": "default_config_deployment_id_stable",
-          "line": 437,
+          "line": 436,
           "called": []
         },
         {
           "kind": "fn",
           "name": "validate_rejects_zero_actor_count",
-          "line": 446,
+          "line": 445,
           "called": [
             "Err",
             "validate"
@@ -1660,7 +1858,7 @@
         {
           "kind": "fn",
           "name": "validate_rejects_zero_transfer_count",
-          "line": 454,
+          "line": 453,
           "called": [
             "Err",
             "validate"
@@ -1669,7 +1867,7 @@
         {
           "kind": "fn",
           "name": "validate_rejects_oversize_transfer_amount",
-          "line": 466,
+          "line": 465,
           "called": [
             "Err",
             "_",
@@ -1679,7 +1877,7 @@
         {
           "kind": "fn",
           "name": "validate_accepts_max_transfer_amount",
-          "line": 483,
+          "line": 482,
           "called": [
             "validate"
           ]
@@ -1687,7 +1885,7 @@
         {
           "kind": "fn",
           "name": "scalar_in_range_accepts_one",
-          "line": 492,
+          "line": 491,
           "called": [
             "scalar_in_range"
           ]
@@ -1695,7 +1893,7 @@
         {
           "kind": "fn",
           "name": "scalar_in_range_rejects_zero",
-          "line": 500,
+          "line": 499,
           "called": [
             "scalar_in_range"
           ]
@@ -1703,7 +1901,7 @@
         {
           "kind": "fn",
           "name": "scalar_in_range_rejects_n_exactly",
-          "line": 506,
+          "line": 505,
           "called": [
             "SECP256K1_ORDER_BE",
             "scalar_in_range"
@@ -1712,7 +1910,7 @@
         {
           "kind": "fn",
           "name": "scalar_in_range_rejects_just_above_n",
-          "line": 513,
+          "line": 512,
           "called": [
             "SECP256K1_ORDER_BE",
             "scalar_in_range"
@@ -1721,7 +1919,7 @@
         {
           "kind": "fn",
           "name": "scalar_in_range_accepts_just_below_n",
-          "line": 525,
+          "line": 524,
           "called": [
             "SECP256K1_ORDER_BE",
             "scalar_in_range"
@@ -1730,7 +1928,7 @@
         {
           "kind": "fn",
           "name": "actor_scalar_deterministic",
-          "line": 533,
+          "line": 532,
           "called": [
             "actor_private_scalar"
           ]
@@ -1738,7 +1936,7 @@
         {
           "kind": "fn",
           "name": "actor_scalar_distinct_indices",
-          "line": 542,
+          "line": 541,
           "called": [
             "actor_private_scalar"
           ]
@@ -1746,7 +1944,7 @@
         {
           "kind": "fn",
           "name": "actor_scalar_distinct_seeds",
-          "line": 551,
+          "line": 550,
           "called": [
             "actor_private_scalar"
           ]
@@ -1754,7 +1952,7 @@
         {
           "kind": "fn",
           "name": "actor_scalar_always_in_range",
-          "line": 559,
+          "line": 558,
           "called": [
             "actor_private_scalar",
             "scalar_in_range"
@@ -1763,7 +1961,7 @@
         {
           "kind": "fn",
           "name": "generate_small_fixture",
-          "line": 568,
+          "line": 567,
           "called": [
             "fixture",
             "generate",
@@ -1773,7 +1971,7 @@
         {
           "kind": "fn",
           "name": "generate_deterministic",
-          "line": 583,
+          "line": 582,
           "called": [
             "generate"
           ]
@@ -1781,7 +1979,7 @@
         {
           "kind": "fn",
           "name": "generate_seed_changes_payloads",
-          "line": 595,
+          "line": 594,
           "called": [
             "clone",
             "generate",
@@ -1791,7 +1989,7 @@
         {
           "kind": "fn",
           "name": "payloads_start_with_transfer_tag",
-          "line": 612,
+          "line": 611,
           "called": [
             "fixture",
             "generate",
@@ -1803,7 +2001,7 @@
         {
           "kind": "fn",
           "name": "per_actor_nonces_strictly_increase",
-          "line": 627,
+          "line": 626,
           "called": [
             "fixture",
             "generate",
@@ -1816,7 +2014,7 @@
         {
           "kind": "fn",
           "name": "fixture_size_accessors",
-          "line": 679,
+          "line": 678,
           "called": [
             "average_payload_bytes",
             "fixture",
@@ -1829,7 +2027,7 @@
         {
           "kind": "fn",
           "name": "max_scalar_attempts_documented",
-          "line": 701,
+          "line": 700,
           "called": [
             "MAX_SCALAR_ATTEMPTS",
             "MAX_SCALAR_ATTEMPT_INDEX"
@@ -1838,7 +2036,7 @@
         {
           "kind": "fn",
           "name": "empty_fixture_accessors",
-          "line": 711,
+          "line": 710,
           "called": [
             "Fixture",
             "average_payload_bytes",
@@ -39472,7 +39670,7 @@
         {
           "kind": "fn",
           "name": "flags",
-          "line": 42,
+          "line": 43,
           "called": [
             "action_cost",
             "budget_policy",
@@ -39491,7 +39689,7 @@
         {
           "kind": "enum",
           "name": "PersistentKernelError",
-          "line": 82,
+          "line": 83,
           "called": [
             "KernelProcessError",
             "error",
@@ -39502,7 +39700,7 @@
         {
           "kind": "struct",
           "name": "PersistentKernel",
-          "line": 105,
+          "line": 106,
           "called": [
             "KernelProcess"
           ]
@@ -39510,26 +39708,27 @@
         {
           "kind": "impl",
           "name": "PersistentKernel",
-          "line": 109,
+          "line": 110,
           "called": []
         },
         {
           "kind": "fn",
           "name": "start",
-          "line": 116,
+          "line": 117,
           "called": [
             "KernelCommand",
             "KernelSettings",
             "PersistentKernelError",
             "check_production_crypto",
             "flag",
-            "flags"
+            "flags",
+            "settings"
           ]
         },
         {
           "kind": "fn",
           "name": "check_production_crypto",
-          "line": 132,
+          "line": 133,
           "called": [
             "Err",
             "KernelCommand",
@@ -39541,7 +39740,7 @@
         {
           "kind": "impl",
           "name": "Kernel for PersistentKernel",
-          "line": 150,
+          "line": 151,
           "called": [
             "Kernel",
             "PersistentKernel"
@@ -39550,7 +39749,7 @@
         {
           "kind": "fn",
           "name": "submit",
-          "line": 151,
+          "line": 152,
           "called": [
             "Err",
             "KernelResponse",
@@ -39562,13 +39761,13 @@
         {
           "kind": "fn",
           "name": "identifier",
-          "line": 170,
+          "line": 171,
           "called": []
         },
         {
           "kind": "mod",
           "name": "tests",
-          "line": 176,
+          "line": 177,
           "called": [
             "BudgetPolicy",
             "BudgetPricing",
@@ -39581,7 +39780,7 @@
         {
           "kind": "fn",
           "name": "settings_become_flags",
-          "line": 186,
+          "line": 187,
           "called": [
             "KernelSettings",
             "_",
@@ -39590,13 +39789,14 @@
             "flag",
             "flags",
             "is_empty",
+            "settings",
             "unix"
           ]
         },
         {
           "kind": "fn",
           "name": "replies_become_verdicts",
-          "line": 218,
+          "line": 219,
           "called": [
             "PersistentKernel",
             "as_str",
@@ -40476,7 +40676,8 @@
             "budget_pricing",
             "clone",
             "gas_pool_caps",
-            "log"
+            "log",
+            "settings"
           ]
         },
         {

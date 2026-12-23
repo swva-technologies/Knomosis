@@ -76,7 +76,7 @@ solidity/
                                     and 11 more shared helpers
 ```
 
-Total: **~920 forge tests passing across 65 suites** (`forge test`;
+Total: **~825 forge tests passing across 62 suites** (`forge test`;
 fuzz and property tests additionally report per-test run counts).
 None are skipped: the hash-dependent cross-check corpora are keccak
 artifacts by construction (the Lean fixture writers refuse to author

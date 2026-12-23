@@ -3764,21 +3764,14 @@ via Workstream RH — the `runtime/` workspace (see §12's RH rows and
   pre-funded actors + 10000 pre-signed Transfer payloads),
   spawns an in-process knomosis-host backed by MockKernel,
   drives a concurrent workload over Unix-socket / TCP, and
-  emits a versioned JSON report.  Observed throughput at
-  landing (on a developer x86_64 workstation, opt-level=3,
-  LTO=thin): ~7500 ops/sec at the default
-  64-worker workload, with p50 ~ 8 ms and p99 ~ 13 ms.  The
-  §RH-F target of ≥ 10k tx/sec + p99 < 10 ms is partially
-  met (75% of throughput; 1.3× over budget on p99); the gap
-  is rooted in the knomosis-host wire format's one-shot
-  connection-per-request lifecycle (§10.5 ABI) and the
-  listener's polling accept-loop, both of which are out of
-  scope for RH-F (a persistent-connection extension would be
-  a wire-format amendment).  The harness faithfully measures
-  the production wire-format ceiling and supports baseline
-  regression detection via `--baseline <PATH>` for CI gating.
-  See `docs/dev_history/rust_host_runtime_plan.md` §RH-F
-  closeout for the full per-sub-unit decomposition.
+  emits a versioned JSON report.  Its ~7500 requests per second
+  are a transport-only figure: the kernel behind the host says yes
+  to everything.  `knomosis-kernel-bench` measures the Lean kernel
+  itself, with the production hash and verifier: 1,500 to 2,200
+  actions per second up to a million log entries.
+  The 10k tx/sec target is therefore not met, and neither figure
+  is the limit: the posting format allows about 9 per second
+  (`docs/throughput.md`).
 - WU 5.12: `LegalKernel/Runtime/Snapshot.lean` ships the
   `Snapshot` record (`stateHash`, `encodedState`, `logIndex`,
   `seedHash`), `takeSnapshot` / `restoreSnapshot`, the file IO

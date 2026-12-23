@@ -429,26 +429,6 @@ Workstream-C / Phase-4.  Each per-actor policy is wrapped as a
 length-prefixed CBE byte string before being placed in the outer
 map's value slot. -/
 
-/-- Helper: encode a list of `(key, value)` pairs (already sorted) as
-    a CBE map.  Mirrors `Encoding.encodeSortedPairs` from
-    `Encoding/State.lean`, but kept private to this module so we
-    don't pull in the State encoder for LP.2's needs.
-
-    **INVARIANT (load-bearing for EI.5.d).**  This definition must
-    remain byte-identical to `Encoding.encodeSortedPairs` in
-    `LegalKernel/Encoding/State.lean`.  EI.5.d's headline theorem
-    `LocalPolicies.encodeMap_injective` relies on the
-    definitional `rfl`-equality between these two definitions
-    (via `localPolicies_encodeMap_eq_via_outerProj` in
-    `LegalKernel/Encoding/LocalPolicyInjective.lean`).  Any
-    optimisation or refactor here must mirror the public sibling
-    in lockstep, or EI.5.d's proof breaks silently. -/
-private def encodeSortedPairs {K V : Type} [Encodable K] [Encodable V]
-    (pairs : List (K × V)) : Stream :=
-  cborHeadEncode cbeTagMap pairs.length ++
-    pairs.foldr (fun p acc =>
-      Encodable.encode p.1 ++ Encodable.encode p.2 ++ acc) []
-
 /-- Wrap a policy payload as a length-prefixed CBE byte string for
     placement in the outer `LocalPolicies` map's value slot.
 
@@ -466,63 +446,28 @@ def LocalPolicies.encodeMap (lp : LocalPolicies) : Stream :=
   encodeSortedPairs (lp.toList.map (fun (a, p) =>
     (a.toNat, LocalPolicy.encodeAsBytes p)))
 
-/-- Decode the outer-map header and recover a list of `(ActorId,
-    encoded-policy-bytes)` pairs.  Mirrors `decodeMap` from
-    `Encoding/State.lean` but kept private to this module. -/
-private def decodeNPairs {K V : Type} [Encodable K] [Encodable V] :
-    Nat → Stream → Except DecodeError (List (K × V) × Stream)
-  | 0,     s => .ok ([], s)
-  | k + 1, s =>
-    match Encodable.decode (T := K) s with
-    | .ok (key, s') =>
-      match Encodable.decode (T := V) s' with
-      | .ok (val, s'') =>
-        match decodeNPairs k s'' with
-        | .ok (rest, s''') => .ok ((key, val) :: rest, s''')
-        | .error e => .error e
-      | .error e => .error e
-    | .error e => .error e
-
-/-- Predicate: the keys of `pairs` are *strictly* ascending under
-    `cmp`.  Strictly ascending implies both sorted and duplicate-
-    free, which together are the §8.8.2 / §8.8.6 canonicalisation
-    requirement for CBE maps. -/
-private def keysStrictlyAscending {K V : Type} (cmp : K → K → Ordering)
-    (pairs : List (K × V)) : Bool :=
-  match pairs with
-  | []                    => true
-  | _ :: []               => true
-  | (k₁, _) :: (k₂, v₂) :: rest =>
-      (cmp k₁ k₂ == Ordering.lt) && keysStrictlyAscending cmp ((k₂, v₂) :: rest)
-
 /-- Decode a `LocalPolicies` map from a sorted-key CBE map of
     `(actor → encoded-policy-bytes)` pairs.  Inner-policy decoding
     is performed for each entry; canonicality is enforced on the
     keys. -/
 def LocalPolicies.decodeMap (s : Stream) :
     Except DecodeError (LocalPolicies × Stream) :=
-  match cborHeadDecode s cbeTagMap with
-  | .ok (count, rest) =>
-    match decodeNPairs (K := Nat) (V := ByteArray) count rest with
-    | .ok (pairs, rest') =>
-      if keysStrictlyAscending compare pairs then
-        let inner : Except DecodeError (List (ActorId × LocalPolicy)) :=
-          pairs.foldlM
-            (fun (acc : List (ActorId × LocalPolicy))
-                 (p : Nat × ByteArray) =>
-              match LocalPolicy.decode p.2.data.toList with
-              -- Cons + reverse: `acc ++ [x]` walks the whole
-              -- accumulator per element, so decoding an N-entry map
-              -- cost O(N^2) on attacker-controlled input.
-              | .ok (lp, []) => .ok ((p.1.toUInt64, lp) :: acc)
-              | .ok (_, _ :: _) => .error (.trailingBytes 1)
-              | .error e => .error e)
-            []
-        match inner with
-        | .ok entries => .ok (TreeMap.ofList entries.reverse compare, rest')
-        | .error e => .error e
-      else
-        .error (.nonCanonical "localPolicies map keys must be strictly ascending")
+  match Encoding.decodeMap (K := Nat) (V := ByteArray) s with
+  | .ok (pairs, rest) =>
+    let inner : Except DecodeError (List (ActorId × LocalPolicy)) :=
+      pairs.foldlM
+        (fun (acc : List (ActorId × LocalPolicy))
+             (p : Nat × ByteArray) =>
+          match LocalPolicy.decode p.2.data.toList with
+          -- Cons + reverse: `acc ++ [x]` walks the whole
+          -- accumulator per element, so decoding an N-entry map
+          -- cost O(N^2) on attacker-controlled input.
+          | .ok (lp, []) => .ok ((p.1.toUInt64, lp) :: acc)
+          | .ok (_, _ :: _) => .error (.trailingBytes 1)
+          | .error e => .error e)
+        []
+    match inner with
+    | .ok entries => .ok (TreeMap.ofList entries.reverse compare, rest)
     | .error e => .error e
   | .error e => .error e
 

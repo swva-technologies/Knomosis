@@ -90,9 +90,9 @@ source ~/.elan/env            # put lean/lake on PATH for the current shell
 **The three canonical "did I break anything?" queries:**
 
 ```bash
-lake test                                   # Lean — ~3 235 tests across 170 suites
-(cd runtime  && cargo test --workspace)     # Rust — ~2 483 tests across the 13-crate workspace
-(cd solidity && forge test)                 # Solidity — ~920 tests across 65 suites
+lake test                                   # Lean — ~2 625 tests across 160 suites
+(cd runtime  && cargo test --workspace)     # Rust — ~2 260 tests across the 14-crate workspace
+(cd solidity && forge test)                 # Solidity — ~825 tests across 62 suites
 ```
 
 ## 3. Repository topology
@@ -121,7 +121,7 @@ Solidity mirror (L1 contracts)          Rust mirror (host runtime)
 | `Deployments/` | Lean | Worked example deployments |
 | `Tools/` | Lean | Non-Lex audit binaries + shared `Tools.Common` library |
 | `Main.lean`, `Replay.lean`, `Tests.lean` | Lean | The `knomosis` CLI, the `knomosis-replay` audit binary, the `lake test` driver |
-| `runtime/` | Rust | 13-crate Cargo workspace (host runtime + crypto adaptors + observers + gateway), plus the separate nightly-only `fuzz/` workspace |
+| `runtime/` | Rust | 14-crate Cargo workspace (host runtime + crypto adaptors + observers + gateway), plus the separate nightly-only `fuzz/` workspace |
 | `solidity/` | Solidity | 11 contracts + 16 libraries + 7 interfaces (Foundry project) |
 | `scripts/` | Bash/Python | `setup.sh`, codemap regen, cross-stack orchestration, economic simulation |
 | `codemaps/` | JSON | Generated per-language navigation maps (a CI gate) |
@@ -445,7 +445,7 @@ Run these gates from `runtime/` before pushing any Rust change — they mirror
 cd runtime
 cargo fmt --all -- --check                              # style gate (run first)
 cargo build --workspace --all-targets --locked          # compile gate
-cargo test --workspace --locked                          # ~2 483 tests, 14 crates
+cargo test --workspace --locked                          # ~2 260 tests, 14 crates
 cargo clippy --workspace --all-targets --locked -- -D warnings   # every lint is an error
 ```
 
@@ -495,7 +495,7 @@ and the fault-proof / SMT / step-VM plans.
 cd solidity
 ./scripts/vendor-deps.sh        # one-time: vendor OZ v5.0.2 + forge-std v1.9.4
 forge build
-forge test                      # ~920 tests across 65 suites
+forge test                      # ~825 tests across 62 suites
 make test-cross-stack           # CrossCheck/ only (Lean ↔ Solidity equivalence)
 make audit-caps                 # GP.5.2 constitutional fee-split-cap gate
 make audit-caps-selftest        # proves the cap gate actually trips

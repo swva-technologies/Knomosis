@@ -99,36 +99,6 @@ attacker forge an alternative-but-equally-valid encoding of the
 same logical state with a different signature input.  See
 GENESIS_PLAN.md §8.8.6 for the threat model. -/
 
-/-- Encode a list of `(key, value)` pairs (already sorted) as a CBE
-    map: map tag + 8-byte LE pair count + alternating key / value
-    encodings.  The "sorted" property is the caller's responsibility
-    (the encoder works for any list, but only sorted-key inputs are
-    canonical). -/
-def encodeSortedPairs {K V : Type} [Encodable K] [Encodable V]
-    (pairs : List (K × V)) : Stream :=
-  cborHeadEncode cbeTagMap pairs.length ++
-    pairs.foldr (fun p acc =>
-      Encodable.encode p.1 ++ Encodable.encode p.2 ++ acc) []
-
-/-- Decode `n` `(K × V)` pairs from the front of `s`.  Returns the
-    pair list (in decode order) and the residual stream.  Does NOT
-    enforce key ordering; that is the caller's responsibility (see
-    `decodeMap`, which performs the canonicalisation check after
-    `decodeNPairs` returns). -/
-def decodeNPairs {K V : Type} [Encodable K] [Encodable V] :
-    Nat → Stream → Except DecodeError (List (K × V) × Stream)
-  | 0,     s => .ok ([], s)
-  | k + 1, s =>
-    match Encodable.decode (T := K) s with
-    | .ok (key, s') =>
-      match Encodable.decode (T := V) s' with
-      | .ok (val, s'') =>
-        match decodeNPairs k s'' with
-        | .ok (rest, s''') => .ok ((key, val) :: rest, s''')
-        | .error e => .error e
-      | .error e => .error e
-    | .error e => .error e
-
 /-! ### `encodeSortedPairs` round-trip + injectivity (EI.1.e)
 
 The load-bearing polymorphic injectivity lemma for the
@@ -489,52 +459,6 @@ theorem encodeAsBytes_equiv_injective_of_encode_equiv_injective
     rw [h_arr]
   rw [List.toList_toArray, List.toList_toArray] at h_list
   exact hInj h_list
-
-/-- Predicate: the keys of `pairs` are *strictly* ascending under
-    `cmp`.  Strictly ascending implies both sorted and duplicate-
-    free, which together are the §8.8.2 / §8.8.6 canonicalisation
-    requirement for CBE maps. -/
-def keysStrictlyAscending {K V : Type} (cmp : K → K → Ordering)
-    (pairs : List (K × V)) : Bool :=
-  match pairs with
-  | []                    => true
-  | _ :: []               => true
-  | (k₁, _) :: (k₂, v₂) :: rest =>
-      (cmp k₁ k₂ == Ordering.lt) && keysStrictlyAscending cmp ((k₂, v₂) :: rest)
-
-/-- Decode a CBE map header + N pairs, enforcing the canonical
-    sorted-key + distinct-key discipline.
-
-    Rejects inputs whose decoded pair list is not strictly ascending
-    by key under `cmp` with `nonCanonical`.  The default `cmp` is
-    `compare`, matching what `TreeMap.toList` produces (and what
-    every CBE encoder must produce to be canonical).
-
-    **DoS-hardening note.**  In principle a malicious encoder can
-    set `count` to a huge value and rely on `decodeNPairs` to
-    recurse deeply.  In practice the recursion depth is bounded by
-    the input size (each successful element decode consumes ≥ 9
-    bytes via the CBE head; each pair therefore ≥ 18 bytes), and
-    every concrete in-tree `Encodable` instance returns
-    `unexpectedEof` on a too-short stream — so the recursion
-    terminates within `rest.length / 18` steps regardless of the
-    declared count.  The runtime adaptor's max-message-size policy
-    (Phase 5; not in-tree) is the right place to bound the
-    *outer* input size; this decoder gracefully fails on any input
-    whose declared count exceeds what the actual bytes can satisfy. -/
-def decodeMap {K V : Type} [Encodable K] [Encodable V]
-    (s : Stream) (cmp : K → K → Ordering := by exact compare) :
-    Except DecodeError (List (K × V) × Stream) :=
-  match cborHeadDecode s cbeTagMap with
-  | .ok (count, rest) =>
-    match decodeNPairs count rest with
-    | .ok (pairs, rest') =>
-      if keysStrictlyAscending cmp pairs then
-        .ok (pairs, rest')
-      else
-        .error (.nonCanonical "map keys must be strictly ascending")
-    | .error e => .error e
-  | .error e => .error e
 
 /-! ## Amount-valued maps (128-bit values)
 

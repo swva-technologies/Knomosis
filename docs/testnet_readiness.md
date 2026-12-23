@@ -128,8 +128,9 @@ and the SVC step-VM + SC SMT cross-stack corpora.
       CREATE3 bundler harness — see the `Deployer` note above).
 - [ ] The F.1.x cross-stack equivalence + SVC step-VM + SC SMT corpora
       pass against the deployed step-VM / verifiers.
-- [ ] `knomosis-bench` throughput on the target hardware meets the
-      deployment's TPS target (baseline ~7.5k ops/sec observed).
+- [ ] `knomosis-kernel-bench` on the target hardware, with the production
+      hash and verifier, meets the deployment's target, and the target is
+      below the data-availability limit (`docs/throughput.md`).
 
 ### 3.5 Operations
 - [ ] `docs/fault_proof_runbook.md` + `docs/gas_pool_runbook.md`
@@ -212,7 +213,7 @@ and the SVC step-VM + SC SMT cross-stack corpora.
 ## 4. Status & gaps
 
 **Ready (shipped & verified):** the full operational daemon set, the L1
-contract suite (~920 forge tests green across 65 suites, 0 skipped),
+contract suite (~825 forge tests green across 62 suites, 0 skipped),
 the cross-stack corpora, the F.3 acceptance harness, and the two
 operator runbooks.  The system is *functionally* deployable to a
 testnet today.

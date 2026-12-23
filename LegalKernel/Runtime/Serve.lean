@@ -128,10 +128,10 @@ def snapshotPath (logPath : System.FilePath) : System.FilePath :=
   logPath.toString ++ ".snapshot"
 
 /-- Replace the snapshot file, whole or not at all. -/
-def replaceSnapshot (logPath : System.FilePath) (snap : Snapshot) : IO Unit := do
-  let path := snapshotPath logPath
+@[noinline] def replaceSnapshot (rs : RuntimeState) : IO Unit := do
+  let path := snapshotPath rs.logPath
   let partly : System.FilePath := path.toString ++ ".partial"
-  saveSnapshot partly snap
+  saveSnapshot partly (takeSnapshot rs.toCommittedState rs.prevHash rs.logIndex)
   IO.FS.rename partly path
 
 /-- The snapshot's state and the multiple of `interval` it stands at, if
@@ -228,8 +228,10 @@ def saveKept (interval : Nat) (rs : RuntimeState) (saving : Task (Except IO.Erro
     return saving
   if let .error e := saving.get then
     IO.eprintln s!"warning: snapshot not saved: {e}"
-  IO.asTask do
-    replaceSnapshot rs.logPath (takeSnapshot rs.toCommittedState rs.prevHash rs.logIndex)
+  -- `replaceSnapshot` takes the state, not the snapshot, and is not
+  -- inlined: the compiler would encode a snapshot named here before it
+  -- starts the task, and the action would wait for it.
+  IO.asTask (replaceSnapshot rs)
 
 /-- Process one submitted action. -/
 def submit (sv : Server) (action : ByteArray) : IO (Server × Reply) := do

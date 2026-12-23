@@ -264,8 +264,8 @@ the kernel.
   *frozen* resource genuinely change a per-actor balance —
   witnessing the necessity of the disjointness hypothesis).
 
-`lake test` runs every suite via the `Tests.lean` driver (~3 235
-total tests across 170 suites at the current version; `lake test`
+`lake test` runs every suite via the `Tests.lean` driver (~2 625
+total tests across 160 suites at the current version; `lake test`
 is the canonical query.  The per-section counts cited above are the
 Phase-2 baselines, with Phase-4-prelude bumps documented in the
 Phase-4-prelude section below) and exits non-zero on any failure; CI

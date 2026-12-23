@@ -15,11 +15,11 @@
       "**/*.lean"
     ],
     "digest_algorithm": "sha256",
-    "source_digest": "76b024ad205ead7cffa7c3f6cda0d8a1e35f0d70d10a2f31e0a2265f45363faa"
+    "source_digest": "97dfd7234a6692a700d1a4cc5496b91edfe241580e23feeabc3faf1c73494834"
   },
   "summary": {
     "module_count": 363,
-    "declaration_count": 6004
+    "declaration_count": 6006
   },
   "modules": [
     {
@@ -15177,24 +15177,24 @@
     {
       "module": "LegalKernel.Encoding.Encodable",
       "path": "LegalKernel/Encoding/Encodable.lean",
-      "declaration_count": 79,
+      "declaration_count": 87,
       "declarations": [
         {
           "kind": "namespace",
           "name": "LegalKernel",
-          "line": 81,
+          "line": 82,
           "called": []
         },
         {
           "kind": "namespace",
           "name": "Encoding",
-          "line": 82,
+          "line": 83,
           "called": []
         },
         {
           "kind": "class",
           "name": "Encodable",
-          "line": 95,
+          "line": 96,
           "called": [
             "DecodeError",
             "Stream",
@@ -15205,13 +15205,13 @@
         {
           "kind": "namespace",
           "name": "Encodable",
-          "line": 103,
+          "line": 104,
           "called": []
         },
         {
           "kind": "def",
           "name": "decodeAll",
-          "line": 111,
+          "line": 112,
           "called": [
             "DecodeError",
             "Stream",
@@ -15221,7 +15221,7 @@
         {
           "kind": "def",
           "name": "encodeBytes",
-          "line": 121,
+          "line": 122,
           "called": [
             "encode"
           ]
@@ -15229,7 +15229,7 @@
         {
           "kind": "def",
           "name": "decodeAllBytes",
-          "line": 126,
+          "line": 127,
           "called": [
             "DecodeError",
             "Encodable",
@@ -15239,7 +15239,7 @@
         {
           "kind": "instance",
           "name": "instEncodableBool",
-          "line": 141,
+          "line": 142,
           "called": [
             "Encodable",
             "cbeTagUint",
@@ -15253,7 +15253,7 @@
         {
           "kind": "theorem",
           "name": "bool_roundtrip",
-          "line": 152,
+          "line": 153,
           "called": [
             "Stream",
             "cbeTagUint",
@@ -15266,7 +15266,7 @@
         {
           "kind": "theorem",
           "name": "bool_roundtrip_empty",
-          "line": 172,
+          "line": 173,
           "called": [
             "bool_roundtrip"
           ]
@@ -15274,7 +15274,7 @@
         {
           "kind": "theorem",
           "name": "bool_encode_injective",
-          "line": 178,
+          "line": 179,
           "called": [
             "DecodeError",
             "Stream",
@@ -15284,7 +15284,7 @@
         {
           "kind": "instance",
           "name": "instEncodableNat",
-          "line": 195,
+          "line": 196,
           "called": [
             "Encodable",
             "cbeTagUint",
@@ -15297,7 +15297,7 @@
         {
           "kind": "theorem",
           "name": "nat_roundtrip",
-          "line": 202,
+          "line": 203,
           "called": [
             "Stream",
             "cbeTagUint",
@@ -15309,7 +15309,7 @@
         {
           "kind": "theorem",
           "name": "nat_roundtrip_empty",
-          "line": 208,
+          "line": 209,
           "called": [
             "nat_roundtrip"
           ]
@@ -15317,7 +15317,7 @@
         {
           "kind": "theorem",
           "name": "nat_encode_injective",
-          "line": 215,
+          "line": 216,
           "called": [
             "DecodeError",
             "Stream",
@@ -15327,7 +15327,7 @@
         {
           "kind": "def",
           "name": "encodeAmount",
-          "line": 243,
+          "line": 244,
           "called": [
             "Stream",
             "cborAmountHeadEncode"
@@ -15336,7 +15336,7 @@
         {
           "kind": "def",
           "name": "decodeAmount",
-          "line": 247,
+          "line": 248,
           "called": [
             "DecodeError",
             "Stream",
@@ -15346,7 +15346,7 @@
         {
           "kind": "theorem",
           "name": "amount_roundtrip",
-          "line": 252,
+          "line": 253,
           "called": [
             "Stream",
             "cborAmountHeadRoundtrip_append",
@@ -15357,7 +15357,7 @@
         {
           "kind": "theorem",
           "name": "amount_roundtrip_empty",
-          "line": 257,
+          "line": 258,
           "called": [
             "cborAmountHeadRoundtrip",
             "decodeAmount",
@@ -15367,7 +15367,7 @@
         {
           "kind": "theorem",
           "name": "encodeAmount_ne_encodeNat",
-          "line": 264,
+          "line": 265,
           "called": [
             "cborAmountHeadEncode_ne_cborHeadEncode",
             "encodeAmount"
@@ -15376,7 +15376,7 @@
         {
           "kind": "structure",
           "name": "AmountValue",
-          "line": 294,
+          "line": 295,
           "called": [
             "val"
           ]
@@ -15384,7 +15384,7 @@
         {
           "kind": "instance",
           "name": "instEncodableAmountValue",
-          "line": 299,
+          "line": 300,
           "called": [
             "AmountValue",
             "Encodable",
@@ -15397,13 +15397,13 @@
         {
           "kind": "theorem",
           "name": "AmountValue.mk_injective",
-          "line": 309,
+          "line": 310,
           "called": []
         },
         {
           "kind": "theorem",
           "name": "amountValue_roundtrip",
-          "line": 316,
+          "line": 317,
           "called": [
             "AmountValue",
             "Stream",
@@ -15415,7 +15415,7 @@
         {
           "kind": "theorem",
           "name": "amountValue_roundtrip_empty",
-          "line": 325,
+          "line": 326,
           "called": [
             "AmountValue",
             "amountValue_roundtrip"
@@ -15424,7 +15424,7 @@
         {
           "kind": "theorem",
           "name": "amountValue_encode_injective",
-          "line": 332,
+          "line": 333,
           "called": [
             "AmountValue",
             "DecodeError",
@@ -15436,7 +15436,7 @@
         {
           "kind": "structure",
           "name": "BoundedNat",
-          "line": 352,
+          "line": 353,
           "called": [
             "val"
           ]
@@ -15444,7 +15444,7 @@
         {
           "kind": "namespace",
           "name": "BoundedNat",
-          "line": 359,
+          "line": 360,
           "called": [
             "val"
           ]
@@ -15452,7 +15452,7 @@
         {
           "kind": "instance",
           "name": "instEncodableBoundedNat",
-          "line": 371,
+          "line": 372,
           "called": [
             "BoundedNat",
             "Encodable",
@@ -15466,7 +15466,7 @@
         {
           "kind": "theorem",
           "name": "boundedNat_roundtrip",
-          "line": 383,
+          "line": 384,
           "called": [
             "BoundedNat",
             "Stream",
@@ -15479,7 +15479,7 @@
         {
           "kind": "theorem",
           "name": "boundedNat_encode_injective",
-          "line": 398,
+          "line": 399,
           "called": [
             "BoundedNat",
             "DecodeError",
@@ -15490,7 +15490,7 @@
         {
           "kind": "def",
           "name": "encodeBytesList",
-          "line": 413,
+          "line": 414,
           "called": [
             "Stream",
             "cbeTagBytes",
@@ -15500,7 +15500,7 @@
         {
           "kind": "def",
           "name": "decodeBytesList",
-          "line": 418,
+          "line": 419,
           "called": [
             "DecodeError",
             "Stream",
@@ -15511,7 +15511,7 @@
         {
           "kind": "instance",
           "name": "instEncodableByteArray",
-          "line": 428,
+          "line": 429,
           "called": [
             "Encodable",
             "decode",
@@ -15523,7 +15523,7 @@
         {
           "kind": "theorem",
           "name": "byteArray_mk_data_toList_toArray",
-          "line": 438,
+          "line": 439,
           "called": [
             "mk"
           ]
@@ -15531,7 +15531,7 @@
         {
           "kind": "theorem",
           "name": "byteArray_data_toList_length",
-          "line": 446,
+          "line": 447,
           "called": [
             "mk"
           ]
@@ -15539,19 +15539,19 @@
         {
           "kind": "theorem",
           "name": "list_take_self_length",
-          "line": 454,
+          "line": 455,
           "called": []
         },
         {
           "kind": "theorem",
           "name": "list_drop_self_length",
-          "line": 461,
+          "line": 462,
           "called": []
         },
         {
           "kind": "theorem",
           "name": "byteArray_roundtrip",
-          "line": 468,
+          "line": 469,
           "called": [
             "Stream",
             "byteArray_data_toList_length",
@@ -15568,7 +15568,7 @@
         {
           "kind": "theorem",
           "name": "byteArray_roundtrip_empty",
-          "line": 492,
+          "line": 493,
           "called": [
             "byteArray_roundtrip"
           ]
@@ -15576,7 +15576,7 @@
         {
           "kind": "theorem",
           "name": "byteArray_encode_injective",
-          "line": 498,
+          "line": 499,
           "called": [
             "DecodeError",
             "Stream",
@@ -15586,7 +15586,7 @@
         {
           "kind": "def",
           "name": "encodeList",
-          "line": 520,
+          "line": 521,
           "called": [
             "Encodable",
             "Stream",
@@ -15597,7 +15597,7 @@
         {
           "kind": "def",
           "name": "decodeListN",
-          "line": 526,
+          "line": 527,
           "called": [
             "DecodeError",
             "Encodable",
@@ -15607,7 +15607,7 @@
         {
           "kind": "instance",
           "name": "instEncodableList",
-          "line": 536,
+          "line": 537,
           "called": [
             "Encodable",
             "cbeTagArray",
@@ -15621,7 +15621,7 @@
         {
           "kind": "def",
           "name": "ElemRoundtrip",
-          "line": 546,
+          "line": 547,
           "called": [
             "Encodable",
             "Stream"
@@ -15630,7 +15630,7 @@
         {
           "kind": "theorem",
           "name": "decodeListN_encode_foldr",
-          "line": 553,
+          "line": 554,
           "called": [
             "ElemRoundtrip",
             "Encodable",
@@ -15641,7 +15641,7 @@
         {
           "kind": "theorem",
           "name": "list_roundtrip",
-          "line": 568,
+          "line": 569,
           "called": [
             "ElemRoundtrip",
             "Encodable",
@@ -15658,7 +15658,7 @@
         {
           "kind": "def",
           "name": "ElemRoundtripIn",
-          "line": 601,
+          "line": 602,
           "called": [
             "Encodable",
             "Stream"
@@ -15667,7 +15667,7 @@
         {
           "kind": "theorem",
           "name": "decodeListN_encode_foldr_bounded",
-          "line": 608,
+          "line": 609,
           "called": [
             "ElemRoundtripIn",
             "Encodable",
@@ -15678,7 +15678,7 @@
         {
           "kind": "theorem",
           "name": "list_roundtrip_bounded",
-          "line": 631,
+          "line": 632,
           "called": [
             "ElemRoundtripIn",
             "Encodable",
@@ -15695,7 +15695,7 @@
         {
           "kind": "instance",
           "name": "instEncodableOption",
-          "line": 651,
+          "line": 652,
           "called": [
             "Encodable",
             "cbeTagArray",
@@ -15709,7 +15709,7 @@
         {
           "kind": "theorem",
           "name": "option_roundtrip",
-          "line": 667,
+          "line": 668,
           "called": [
             "ElemRoundtrip",
             "Encodable",
@@ -15724,7 +15724,7 @@
         {
           "kind": "instance",
           "name": "instEncodableUInt8",
-          "line": 703,
+          "line": 704,
           "called": [
             "Encodable",
             "decode",
@@ -15734,7 +15734,7 @@
         {
           "kind": "instance",
           "name": "instEncodableUInt16",
-          "line": 715,
+          "line": 716,
           "called": [
             "Encodable",
             "decode",
@@ -15744,7 +15744,7 @@
         {
           "kind": "instance",
           "name": "instEncodableUInt32",
-          "line": 727,
+          "line": 728,
           "called": [
             "Encodable",
             "decode",
@@ -15754,7 +15754,7 @@
         {
           "kind": "instance",
           "name": "instEncodableUInt64",
-          "line": 739,
+          "line": 740,
           "called": [
             "Encodable",
             "decode",
@@ -15764,7 +15764,7 @@
         {
           "kind": "theorem",
           "name": "uInt8_roundtrip",
-          "line": 752,
+          "line": 753,
           "called": [
             "Stream",
             "nat_roundtrip"
@@ -15773,7 +15773,7 @@
         {
           "kind": "theorem",
           "name": "uInt16_roundtrip",
-          "line": 777,
+          "line": 778,
           "called": [
             "Stream",
             "nat_roundtrip"
@@ -15782,7 +15782,7 @@
         {
           "kind": "theorem",
           "name": "uInt32_roundtrip",
-          "line": 802,
+          "line": 803,
           "called": [
             "Stream",
             "nat_roundtrip"
@@ -15791,7 +15791,7 @@
         {
           "kind": "theorem",
           "name": "uInt64_roundtrip",
-          "line": 827,
+          "line": 828,
           "called": [
             "Stream",
             "nat_roundtrip"
@@ -15800,13 +15800,13 @@
         {
           "kind": "namespace",
           "name": "Encodable",
-          "line": 890,
+          "line": 891,
           "called": []
         },
         {
           "kind": "theorem",
           "name": "Encodable_via_decode_inj",
-          "line": 901,
+          "line": 902,
           "called": [
             "DecodeError",
             "Encodable",
@@ -15816,7 +15816,7 @@
         {
           "kind": "theorem",
           "name": "Encodable_via_decode_inj_append",
-          "line": 919,
+          "line": 920,
           "called": [
             "Encodable",
             "Encodable_via_decode_inj",
@@ -15826,7 +15826,7 @@
         {
           "kind": "theorem",
           "name": "encodeAsBytes_eq_injective_of_encode_eq_injective",
-          "line": 959,
+          "line": 960,
           "called": [
             "Stream",
             "encode"
@@ -15835,7 +15835,7 @@
         {
           "kind": "theorem",
           "name": "uInt8_encode_injective",
-          "line": 985,
+          "line": 986,
           "called": [
             "Stream",
             "uInt8_roundtrip"
@@ -15844,7 +15844,7 @@
         {
           "kind": "theorem",
           "name": "uInt16_encode_injective",
-          "line": 991,
+          "line": 992,
           "called": [
             "Stream",
             "uInt16_roundtrip"
@@ -15853,7 +15853,7 @@
         {
           "kind": "theorem",
           "name": "uInt32_encode_injective",
-          "line": 997,
+          "line": 998,
           "called": [
             "Stream",
             "uInt32_roundtrip"
@@ -15862,7 +15862,7 @@
         {
           "kind": "theorem",
           "name": "uInt64_encode_injective",
-          "line": 1003,
+          "line": 1004,
           "called": [
             "Stream",
             "uInt64_roundtrip"
@@ -15871,7 +15871,7 @@
         {
           "kind": "theorem",
           "name": "list_encode_injective",
-          "line": 1021,
+          "line": 1022,
           "called": [
             "DecodeError",
             "ElemRoundtrip",
@@ -15883,7 +15883,7 @@
         {
           "kind": "theorem",
           "name": "option_encode_injective",
-          "line": 1044,
+          "line": 1045,
           "called": [
             "DecodeError",
             "ElemRoundtrip",
@@ -15895,13 +15895,13 @@
         {
           "kind": "namespace",
           "name": "Encodable",
-          "line": 1080,
+          "line": 1081,
           "called": []
         },
         {
           "kind": "class",
           "name": "HasInjective",
-          "line": 1086,
+          "line": 1087,
           "called": [
             "Encodable",
             "Stream"
@@ -15910,13 +15910,13 @@
         {
           "kind": "namespace",
           "name": "HasInjective",
-          "line": 1091,
+          "line": 1092,
           "called": []
         },
         {
           "kind": "instance",
           "name": "instBool",
-          "line": 1094,
+          "line": 1095,
           "called": [
             "HasInjective",
             "bool_encode_injective"
@@ -15925,7 +15925,7 @@
         {
           "kind": "instance",
           "name": "instBoundedNat",
-          "line": 1099,
+          "line": 1100,
           "called": [
             "BoundedNat",
             "HasInjective",
@@ -15935,7 +15935,7 @@
         {
           "kind": "instance",
           "name": "instUInt8",
-          "line": 1103,
+          "line": 1104,
           "called": [
             "HasInjective",
             "uInt8_encode_injective"
@@ -15944,7 +15944,7 @@
         {
           "kind": "instance",
           "name": "instUInt16",
-          "line": 1107,
+          "line": 1108,
           "called": [
             "HasInjective",
             "uInt16_encode_injective"
@@ -15953,7 +15953,7 @@
         {
           "kind": "instance",
           "name": "instUInt32",
-          "line": 1111,
+          "line": 1112,
           "called": [
             "HasInjective",
             "uInt32_encode_injective"
@@ -15962,13 +15962,103 @@
         {
           "kind": "instance",
           "name": "instUInt64",
-          "line": 1117,
+          "line": 1118,
           "called": [
             "Encodable",
-            "Encoding",
             "HasInjective",
-            "LegalKernel",
             "uInt64_encode_injective"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "encodeSortedPairs",
+          "line": 1135,
+          "called": [
+            "Encodable",
+            "Stream",
+            "cbeTagMap",
+            "cborHeadEncode"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "decodeNPairs",
+          "line": 1146,
+          "called": [
+            "DecodeError",
+            "Encodable",
+            "Stream",
+            "key",
+            "val"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "decodeNPairsOnto",
+          "line": 1162,
+          "called": [
+            "DecodeError",
+            "Encodable",
+            "Stream",
+            "key",
+            "val"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "decodeNPairsOnto_eq",
+          "line": 1174,
+          "called": [
+            "Encodable",
+            "Stream",
+            "decodeNPairs",
+            "decodeNPairsOnto",
+            "key",
+            "val"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "decodeNPairsLoop",
+          "line": 1198,
+          "called": [
+            "DecodeError",
+            "Encodable",
+            "Stream",
+            "decodeNPairsOnto"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "decodeNPairs_eq_loop",
+          "line": 1203,
+          "called": [
+            "decodeNPairs",
+            "decodeNPairsLoop",
+            "decodeNPairsOnto_eq"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "keysStrictlyAscending",
+          "line": 1212,
+          "called": []
+        },
+        {
+          "kind": "def",
+          "name": "decodeMap",
+          "line": 1240,
+          "called": [
+            "DecodeError",
+            "Encodable",
+            "Encoding",
+            "LegalKernel",
+            "Stream",
+            "cbeTagMap",
+            "cborHeadDecode",
+            "compare",
+            "decodeNPairs",
+            "keysStrictlyAscending"
           ]
         }
       ]
@@ -16193,7 +16283,7 @@
     {
       "module": "LegalKernel.Encoding.LocalPolicy",
       "path": "LegalKernel/Encoding/LocalPolicy.lean",
-      "declaration_count": 33,
+      "declaration_count": 30,
       "declarations": [
         {
           "kind": "namespace",
@@ -16464,19 +16554,8 @@
         },
         {
           "kind": "def",
-          "name": "encodeSortedPairs",
-          "line": 445,
-          "called": [
-            "Encodable",
-            "Stream",
-            "cbeTagMap",
-            "cborHeadEncode"
-          ]
-        },
-        {
-          "kind": "def",
           "name": "LocalPolicy.encodeAsBytes",
-          "line": 459,
+          "line": 439,
           "called": [
             "LocalPolicy",
             "LocalPolicy.encode"
@@ -16485,7 +16564,7 @@
         {
           "kind": "def",
           "name": "LocalPolicies.encodeMap",
-          "line": 464,
+          "line": 444,
           "called": [
             "LocalPolicies",
             "LocalPolicy.encodeAsBytes",
@@ -16495,26 +16574,8 @@
         },
         {
           "kind": "def",
-          "name": "decodeNPairs",
-          "line": 471,
-          "called": [
-            "DecodeError",
-            "Encodable",
-            "Stream",
-            "key",
-            "val"
-          ]
-        },
-        {
-          "kind": "def",
-          "name": "keysStrictlyAscending",
-          "line": 489,
-          "called": []
-        },
-        {
-          "kind": "def",
           "name": "LocalPolicies.decodeMap",
-          "line": 501,
+          "line": 452,
           "called": [
             "ActorId",
             "DecodeError",
@@ -16522,18 +16583,14 @@
             "LocalPolicy",
             "LocalPolicy.decode",
             "Stream",
-            "cbeTagMap",
-            "cborHeadDecode",
             "compare",
-            "decodeNPairs",
-            "entries",
-            "keysStrictlyAscending"
+            "entries"
           ]
         },
         {
           "kind": "instance",
           "name": "instEncodableLocalPolicies",
-          "line": 528,
+          "line": 473,
           "called": [
             "Encodable",
             "LocalPolicies",
@@ -16546,7 +16603,7 @@
         {
           "kind": "theorem",
           "name": "localPolicies_encodeMap_deterministic_of_equiv",
-          "line": 535,
+          "line": 480,
           "called": [
             "Encoding",
             "LegalKernel",
@@ -17293,7 +17350,7 @@
     {
       "module": "LegalKernel.Encoding.State",
       "path": "LegalKernel/Encoding/State.lean",
-      "declaration_count": 63,
+      "declaration_count": 59,
       "declarations": [
         {
           "kind": "namespace",
@@ -17310,32 +17367,9 @@
           ]
         },
         {
-          "kind": "def",
-          "name": "encodeSortedPairs",
-          "line": 106,
-          "called": [
-            "Encodable",
-            "Stream",
-            "cbeTagMap",
-            "cborHeadEncode"
-          ]
-        },
-        {
-          "kind": "def",
-          "name": "decodeNPairs",
-          "line": 117,
-          "called": [
-            "DecodeError",
-            "Encodable",
-            "Stream",
-            "key",
-            "val"
-          ]
-        },
-        {
           "kind": "theorem",
           "name": "decodeNPairs_encode_foldr",
-          "line": 161,
+          "line": 131,
           "called": [
             "ElemRoundtrip",
             "Encodable",
@@ -17346,7 +17380,7 @@
         {
           "kind": "theorem",
           "name": "encodeSortedPairs_injective",
-          "line": 211,
+          "line": 181,
           "called": [
             "DecodeError",
             "ElemRoundtrip",
@@ -17361,7 +17395,7 @@
         {
           "kind": "theorem",
           "name": "decodeNPairs_encode_foldr_in",
-          "line": 283,
+          "line": 253,
           "called": [
             "Encodable",
             "Stream",
@@ -17371,7 +17405,7 @@
         {
           "kind": "theorem",
           "name": "encodeSortedPairs_injective_bounded",
-          "line": 333,
+          "line": 303,
           "called": [
             "DecodeError",
             "Encodable",
@@ -17385,7 +17419,7 @@
         {
           "kind": "theorem",
           "name": "encodeSortedPairs_self_delim_split",
-          "line": 403,
+          "line": 373,
           "called": [
             "DecodeError",
             "Encodable",
@@ -17399,7 +17433,7 @@
         {
           "kind": "theorem",
           "name": "encodeAsBytes_equiv_injective_of_encode_equiv_injective",
-          "line": 476,
+          "line": 446,
           "called": [
             "Stream",
             "encode"
@@ -17407,29 +17441,8 @@
         },
         {
           "kind": "def",
-          "name": "keysStrictlyAscending",
-          "line": 496,
-          "called": []
-        },
-        {
-          "kind": "def",
-          "name": "decodeMap",
-          "line": 524,
-          "called": [
-            "DecodeError",
-            "Encodable",
-            "Stream",
-            "cbeTagMap",
-            "cborHeadDecode",
-            "compare",
-            "decodeNPairs",
-            "keysStrictlyAscending"
-          ]
-        },
-        {
-          "kind": "def",
           "name": "balanceMapPair",
-          "line": 564,
+          "line": 488,
           "called": [
             "ActorId",
             "Amount",
@@ -17439,7 +17452,7 @@
         {
           "kind": "theorem",
           "name": "balanceMapPair_injective",
-          "line": 569,
+          "line": 493,
           "called": [
             "ActorId",
             "Amount",
@@ -17449,7 +17462,7 @@
         {
           "kind": "def",
           "name": "BalanceMap.encode",
-          "line": 599,
+          "line": 523,
           "called": [
             "BalanceMap",
             "Stream",
@@ -17460,7 +17473,7 @@
         {
           "kind": "def",
           "name": "BalanceMap.encodeAsBytes",
-          "line": 617,
+          "line": 541,
           "called": [
             "BalanceMap",
             "BalanceMap.encode"
@@ -17469,7 +17482,7 @@
         {
           "kind": "def",
           "name": "State.encode",
-          "line": 626,
+          "line": 550,
           "called": [
             "BalanceMap.encodeAsBytes",
             "State",
@@ -17480,7 +17493,7 @@
         {
           "kind": "def",
           "name": "BalanceMap.decode",
-          "line": 637,
+          "line": 561,
           "called": [
             "ActorId",
             "Amount",
@@ -17495,7 +17508,7 @@
         {
           "kind": "def",
           "name": "State.decode",
-          "line": 652,
+          "line": 576,
           "called": [
             "BalanceMap",
             "BalanceMap.decode",
@@ -17511,7 +17524,7 @@
         {
           "kind": "instance",
           "name": "instEncodableState",
-          "line": 673,
+          "line": 597,
           "called": [
             "Encodable",
             "State",
@@ -17524,7 +17537,7 @@
         {
           "kind": "def",
           "name": "NonceState.encode",
-          "line": 686,
+          "line": 610,
           "called": [
             "NonceState",
             "Stream",
@@ -17534,7 +17547,7 @@
         {
           "kind": "def",
           "name": "KeyRegistry.encodeMap",
-          "line": 690,
+          "line": 614,
           "called": [
             "KeyRegistry",
             "Stream",
@@ -17544,7 +17557,7 @@
         {
           "kind": "def",
           "name": "Bridge.DepositRecord.encode",
-          "line": 727,
+          "line": 651,
           "called": [
             "Stream",
             "encodeAmount"
@@ -17553,7 +17566,7 @@
         {
           "kind": "def",
           "name": "Bridge.DepositRecord.decode",
-          "line": 735,
+          "line": 659,
           "called": [
             "DecodeError",
             "Stream",
@@ -17564,7 +17577,7 @@
         {
           "kind": "def",
           "name": "Bridge.DepositRecord.encodeAsBytes",
-          "line": 766,
+          "line": 690,
           "called": [
             "Bridge.DepositRecord.encode"
           ]
@@ -17572,7 +17585,7 @@
         {
           "kind": "def",
           "name": "Bridge.BridgeState.encodeConsumed",
-          "line": 771,
+          "line": 695,
           "called": [
             "Bridge.DepositRecord.encodeAsBytes",
             "Stream",
@@ -17582,7 +17595,7 @@
         {
           "kind": "def",
           "name": "Bridge.PendingWithdrawal.encode",
-          "line": 783,
+          "line": 707,
           "called": [
             "Stream",
             "encodeAmount"
@@ -17591,7 +17604,7 @@
         {
           "kind": "def",
           "name": "Bridge.PendingWithdrawal.encodeAsBytes",
-          "line": 798,
+          "line": 722,
           "called": [
             "Bridge.PendingWithdrawal.encode"
           ]
@@ -17599,7 +17612,7 @@
         {
           "kind": "def",
           "name": "Bridge.PendingWithdrawal.decode",
-          "line": 803,
+          "line": 727,
           "called": [
             "DecodeError",
             "Stream",
@@ -17609,7 +17622,7 @@
         {
           "kind": "def",
           "name": "Bridge.BridgeState.encodePending",
-          "line": 836,
+          "line": 760,
           "called": [
             "Bridge.PendingWithdrawal.encodeAsBytes",
             "Stream",
@@ -17619,7 +17632,7 @@
         {
           "kind": "def",
           "name": "Bridge.BridgeState.encode",
-          "line": 850,
+          "line": 774,
           "called": [
             "Bridge.BridgeState.encodeConsumed",
             "Bridge.BridgeState.encodePending",
@@ -17630,7 +17643,7 @@
         {
           "kind": "def",
           "name": "Bridge.BridgeState.decodeConsumed",
-          "line": 861,
+          "line": 785,
           "called": [
             "Bridge.DepositRecord.decode",
             "DecodeError",
@@ -17643,7 +17656,7 @@
         {
           "kind": "def",
           "name": "Bridge.BridgeState.decodePending",
-          "line": 881,
+          "line": 805,
           "called": [
             "Bridge.PendingWithdrawal.decode",
             "DecodeError",
@@ -17656,7 +17669,7 @@
         {
           "kind": "def",
           "name": "Bridge.BridgeState.decode",
-          "line": 903,
+          "line": 827,
           "called": [
             "Bridge.BridgeState.decodeConsumed",
             "Bridge.BridgeState.decodePending",
@@ -17668,7 +17681,7 @@
         {
           "kind": "instance",
           "name": "instEncodableBridgeState",
-          "line": 937,
+          "line": 861,
           "called": [
             "Bridge.BridgeState.decode",
             "Bridge.BridgeState.encode",
@@ -17680,7 +17693,7 @@
         {
           "kind": "def",
           "name": "ActorBudget.encode",
-          "line": 942,
+          "line": 866,
           "called": [
             "ActorBudget",
             "Stream"
@@ -17689,7 +17702,7 @@
         {
           "kind": "def",
           "name": "ActorBudget.decode",
-          "line": 947,
+          "line": 871,
           "called": [
             "ActorBudget",
             "DecodeError",
@@ -17699,7 +17712,7 @@
         {
           "kind": "instance",
           "name": "instEncodableActorBudget",
-          "line": 956,
+          "line": 880,
           "called": [
             "ActorBudget",
             "ActorBudget.decode",
@@ -17712,7 +17725,7 @@
         {
           "kind": "def",
           "name": "BudgetPolicy.encode",
-          "line": 963,
+          "line": 887,
           "called": [
             "BudgetPolicy",
             "Stream",
@@ -17723,7 +17736,7 @@
         {
           "kind": "def",
           "name": "BudgetPolicy.decode",
-          "line": 972,
+          "line": 896,
           "called": [
             "BudgetPolicy",
             "DecodeError",
@@ -17735,7 +17748,7 @@
         {
           "kind": "instance",
           "name": "instEncodableBudgetPolicy",
-          "line": 994,
+          "line": 918,
           "called": [
             "BudgetPolicy",
             "BudgetPolicy.decode",
@@ -17748,7 +17761,7 @@
         {
           "kind": "def",
           "name": "EpochBudgetState.encode",
-          "line": 1015,
+          "line": 939,
           "called": [
             "EpochBudgetState",
             "Stream",
@@ -17758,7 +17771,7 @@
         {
           "kind": "def",
           "name": "EpochBudgetState.decode",
-          "line": 1022,
+          "line": 946,
           "called": [
             "ActorBudget",
             "DecodeError",
@@ -17771,7 +17784,7 @@
         {
           "kind": "instance",
           "name": "instEncodableEpochBudgetState",
-          "line": 1029,
+          "line": 953,
           "called": [
             "Encodable",
             "EpochBudgetState",
@@ -17784,7 +17797,7 @@
         {
           "kind": "theorem",
           "name": "actorBudget_roundtrip",
-          "line": 1056,
+          "line": 980,
           "called": [
             "ActorBudget",
             "ActorBudget.decode",
@@ -17796,7 +17809,7 @@
         {
           "kind": "theorem",
           "name": "actorBudget_encode_injective",
-          "line": 1075,
+          "line": 999,
           "called": [
             "ActorBudget",
             "ActorBudget.encode",
@@ -17808,7 +17821,7 @@
         {
           "kind": "theorem",
           "name": "budgetPolicy_bounded_roundtrip",
-          "line": 1098,
+          "line": 1022,
           "called": [
             "BudgetPolicy.decode",
             "BudgetPolicy.encode",
@@ -17821,7 +17834,7 @@
         {
           "kind": "theorem",
           "name": "budgetPolicy_encode_injective",
-          "line": 1138,
+          "line": 1062,
           "called": [
             "BudgetPolicy",
             "BudgetPolicy.encode",
@@ -17833,7 +17846,7 @@
         {
           "kind": "def",
           "name": "ExtendedState.encode",
-          "line": 1168,
+          "line": 1092,
           "called": [
             "ActorBudget",
             "Bridge.BridgeState.encode",
@@ -17851,7 +17864,7 @@
         {
           "kind": "def",
           "name": "NonceState.decode",
-          "line": 1180,
+          "line": 1104,
           "called": [
             "ActorId",
             "DecodeError",
@@ -17865,7 +17878,7 @@
         {
           "kind": "def",
           "name": "KeyRegistry.decodeMap",
-          "line": 1190,
+          "line": 1114,
           "called": [
             "ActorId",
             "DecodeError",
@@ -17878,7 +17891,7 @@
         {
           "kind": "def",
           "name": "ExtendedState.decode",
-          "line": 1201,
+          "line": 1125,
           "called": [
             "ActorBudget",
             "Bridge.BridgeState.decode",
@@ -17898,7 +17911,7 @@
         {
           "kind": "instance",
           "name": "instEncodableExtendedState",
-          "line": 1227,
+          "line": 1151,
           "called": [
             "Encodable",
             "ExtendedState",
@@ -17911,7 +17924,7 @@
         {
           "kind": "theorem",
           "name": "balanceMap_encode_deterministic_of_equiv",
-          "line": 1253,
+          "line": 1177,
           "called": [
             "BalanceMap",
             "BalanceMap.encode"
@@ -17920,7 +17933,7 @@
         {
           "kind": "theorem",
           "name": "depositRecord_roundtrip",
-          "line": 1269,
+          "line": 1193,
           "called": [
             "Bridge.DepositRecord.decode",
             "Bridge.DepositRecord.encode",
@@ -17935,7 +17948,7 @@
         {
           "kind": "theorem",
           "name": "pendingWithdrawal_roundtrip",
-          "line": 1326,
+          "line": 1250,
           "called": [
             "Bridge.PendingWithdrawal.decode",
             "Bridge.PendingWithdrawal.encode",
@@ -17950,7 +17963,7 @@
         {
           "kind": "theorem",
           "name": "actorId_encode_injective",
-          "line": 1415,
+          "line": 1339,
           "called": [
             "ActorId",
             "Stream",
@@ -17960,7 +17973,7 @@
         {
           "kind": "theorem",
           "name": "resourceId_encode_injective",
-          "line": 1421,
+          "line": 1345,
           "called": [
             "ResourceId",
             "Stream",
@@ -17970,7 +17983,7 @@
         {
           "kind": "theorem",
           "name": "amount_encode_injective",
-          "line": 1427,
+          "line": 1351,
           "called": [
             "Amount",
             "nat_encode_injective"
@@ -17979,7 +17992,7 @@
         {
           "kind": "theorem",
           "name": "nonce_encode_injective",
-          "line": 1436,
+          "line": 1360,
           "called": [
             "Nonce",
             "nat_encode_injective"
@@ -17988,7 +18001,7 @@
         {
           "kind": "theorem",
           "name": "depositId_encode_injective",
-          "line": 1445,
+          "line": 1369,
           "called": [
             "nat_encode_injective"
           ]
@@ -17996,7 +18009,7 @@
         {
           "kind": "theorem",
           "name": "withdrawalId_encode_injective",
-          "line": 1455,
+          "line": 1379,
           "called": [
             "nat_encode_injective"
           ]
@@ -18004,7 +18017,7 @@
         {
           "kind": "theorem",
           "name": "publicKey_encode_injective",
-          "line": 1468,
+          "line": 1392,
           "called": [
             "Encoding",
             "LegalKernel",
@@ -40581,9 +40594,10 @@
           "name": "replaceSnapshot",
           "line": 130,
           "called": [
-            "Snapshot",
+            "RuntimeState",
             "saveSnapshot",
-            "snapshotPath"
+            "snapshotPath",
+            "takeSnapshot"
           ]
         },
         {
@@ -40680,14 +40694,13 @@
           "called": [
             "RuntimeState",
             "interval",
-            "replaceSnapshot",
-            "takeSnapshot"
+            "replaceSnapshot"
           ]
         },
         {
           "kind": "def",
           "name": "submit",
-          "line": 234,
+          "line": 236,
           "called": [
             "Reply",
             "Server",
@@ -40700,7 +40713,7 @@
         {
           "kind": "def",
           "name": "catchUp",
-          "line": 250,
+          "line": 252,
           "called": [
             "Server",
             "bytes",
@@ -40711,7 +40724,7 @@
         {
           "kind": "def",
           "name": "handle",
-          "line": 262,
+          "line": 264,
           "called": [
             "Reply",
             "Request.decode",
@@ -40723,7 +40736,7 @@
         {
           "kind": "def",
           "name": "loop",
-          "line": 273,
+          "line": 275,
           "called": [
             "Server",
             "beToNat",
@@ -40736,7 +40749,7 @@
         {
           "kind": "def",
           "name": "run",
-          "line": 295,
+          "line": 297,
           "called": [
             "LegalKernel",
             "Reply.frame",
@@ -55932,7 +55945,7 @@
     {
       "module": "LegalKernel.Test.Encoding.State",
       "path": "LegalKernel/Test/Encoding/State.lean",
-      "declaration_count": 39,
+      "declaration_count": 40,
       "declarations": [
         {
           "kind": "namespace",
@@ -56384,8 +56397,19 @@
         },
         {
           "kind": "def",
+          "name": "decoderReadsLargeMap",
+          "line": 711,
+          "called": [
+            "TestCase",
+            "assert",
+            "decodeMap",
+            "encodeSortedPairs"
+          ]
+        },
+        {
+          "kind": "def",
           "name": "tests",
-          "line": 710,
+          "line": 723,
           "called": [
             "LegalKernel.Test.Encoding",
             "StateTests",
@@ -56403,6 +56427,7 @@
             "budgetPolicyRoundtripAPI",
             "budgetPolicyRoundtripSmoke",
             "decoderAcceptsCanonicalMap",
+            "decoderReadsLargeMap",
             "decoderRejectsDuplicateKeys",
             "decoderRejectsNarrowHeadBalance",
             "decoderRejectsUnsortedKeys",

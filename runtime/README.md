@@ -108,7 +108,8 @@ it needs.  Current state:
     Reports p50 / p90 / p99 / p999 latency + sustained
     throughput.  Optional `--report` JSON sidecar + `--baseline`
     regression check + absolute `--target-tps` /
-    `--target-p99-ms` gates for CI.
+    `--target-p99-ms` gates for CI.  A second binary,
+    `knomosis-kernel-bench`, measures the Lean kernel process.
   * **`knomosis-faultproof-observer`** — RH-G.  Off-chain
     bisection-game observer daemon.  Watches L1 for
     `FaultProofGameOpened` / `BisectionMidpointSubmitted` /
@@ -346,6 +347,7 @@ runtime/
 │   ├── src/
 │   │   ├── lib.rs                   — crate root + constants
 │   │   ├── main.rs                  — binary entry point
+│   │   ├── bin/knomosis-kernel-bench.rs — the Lean kernel by log length
 │   │   ├── config.rs                — CLI flag parser
 │   │   ├── fixture.rs               — deterministic actor + transfer fixture
 │   │   ├── histogram.rs             — latency histogram + percentile reporter
@@ -381,7 +383,7 @@ cd runtime/
 # downloads the pinned 1.97 stable channel via rustup.
 cargo build --workspace --all-targets
 
-# Run every member crate's tests (~2 483 across the 14 crates).
+# Run every member crate's tests (~2 260 across the 14 crates).
 # `cargo test --workspace` is the canonical query; per-crate
 # breakdowns are recorded in CLAUDE.md's "Current development
 # status" section.
@@ -438,9 +440,11 @@ cargo run --release -p knomosis-bench -- \
 
 The binary uses knomosis-host's MockKernel by default (returns Ok
 in `O(µs)` per submission); this isolates the host's framing /
-queue / worker overhead from any kernel-level cost.  Bench against
-the real Lean kernel by pointing `--connect` at a separately-spawned
-knomosis-host running with the production `PersistentKernel`.
+queue / worker overhead from any kernel-level cost, so its figure is
+transport-only.  `knomosis-kernel-bench BINARY LOG_LENGTH...` measures
+the real Lean kernel by log length; the results, and the data
+availability that limits a deployment first, are in
+[`docs/throughput.md`](../docs/throughput.md).
 
 ### Regenerating cross-stack fixtures
 

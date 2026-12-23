@@ -38,7 +38,7 @@
   <a href="https://github.com/swva-technologies/Knomosis/actions/workflows/ci-solidity.yml">
     <img alt="Solidity CI" src="https://img.shields.io/github/actions/workflow/status/swva-technologies/Knomosis/ci-solidity.yml?branch=main&label=Solidity%20CI" />
   </a>
-  <img alt="Version" src="https://img.shields.io/badge/version-v0.14.17-blue" />
+  <img alt="Version" src="https://img.shields.io/badge/version-v0.14.18-blue" />
   <img alt="Lean" src="https://img.shields.io/badge/Lean-4.29.1-10b981" />
   <img alt="License" src="https://img.shields.io/badge/license-GPL--3.0--or--later-informational" />
 </p>
@@ -68,11 +68,12 @@ The canonical design specification is [`docs/GENESIS_PLAN.md`](docs/GENESIS_PLAN
 
 | Attribute | Value |
 |---|---|
-| Version | `v0.14.17` |
+| Version | `v0.14.18` |
 | L2 chain id (EIP-155) | `8357` production · `83572` test (add-network via the gateway `/rpc` shim; wallets sign L2 actions against it) |
 | Lean toolchain | `v4.29.1` (pinned in `lean-toolchain`) |
 | TCB core | `LegalKernel/Kernel.lean`, `LegalKernel/RBMapLemmas.lean` |
 | Lean ecosystem dependency policy | Lean core + Std core only in kernel TCB |
+| Throughput | about 9 actions per second by design: data availability is the limit, the kernel executes 1,500 to 2,200 ([`docs/throughput.md`](docs/throughput.md)) |
 | Primary language stacks | Lean 4, Solidity (Foundry), Rust (stable 1.97 in `runtime/`) |
 
 ## Architecture overview
