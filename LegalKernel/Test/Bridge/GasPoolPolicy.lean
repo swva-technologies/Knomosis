@@ -84,11 +84,9 @@ def nonTransferSamples : List (Nat × Action) :=
   , (14, .withdraw 0 someUser 5 EthAddress.zero)
   , (15, .declareLocalPolicy LocalPolicy.empty)
   , (16, .revokeLocalPolicy)
-  , (19, .depositWithFee 0 someUser gasPoolActor 5 5 5 0 2)
-  , (20, .topUpActionBudget 0 5 5 gasPoolActor)
-  , (21, .topUpActionBudgetFor someUser 0 5 5 gasPoolActor)
-  , (22, .claimBudgetRefund 0 5 5 gasPoolActor)
-  -- 23 is the RETIRED `ammSwap` index — no constructor exists; the
+  , (19, .depositWithFee someUser 5 5 0 2)
+  , (20, .topUpActionBudget someUser 5)
+  -- 21 to 23 are retired indices: no constructor exists; the
   -- deny-list still contains it (checked below).
   , (24, .reclaimAmmReserves 0 5 someUser gasPoolActor)
   , (25, .reserveSwap 0 1 someUser 5 1 someUser) ]

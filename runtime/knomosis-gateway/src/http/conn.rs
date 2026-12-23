@@ -706,9 +706,11 @@ fn serve_stream<W: Write>(
 // ---------------------------------------------------------------------------
 
 /// A fully-read, framing-unambiguous request — the head combined with its
-/// (eagerly-read) body.  Used **only by the parser tests** (the live path reads
-/// the body lazily, post-gate, via [`serve_parsed`]'s closure).
-#[cfg(test)]
+/// (eagerly-read) body.  Used **only by the parser tests and the fuzz target**
+/// (the live path reads the body lazily, post-gate, via [`serve_parsed`]'s
+/// closure).
+#[cfg(any(test, fuzzing))]
+#[derive(Debug, Eq, PartialEq)]
 struct ParsedRequest {
     method: String,
     path: String,
@@ -746,7 +748,7 @@ struct RequestHead {
 impl RequestHead {
     /// Combine this head with its (already-read) `body` into a full
     /// [`ParsedRequest`] — **test-only** (the live path reads the body lazily).
-    #[cfg(test)]
+    #[cfg(any(test, fuzzing))]
     fn into_request(self, body: Vec<u8>) -> ParsedRequest {
         ParsedRequest {
             method: self.method,
@@ -765,7 +767,7 @@ impl RequestHead {
 }
 
 /// Why [`read_head`] did not yield a request.
-#[derive(Debug)]
+#[derive(Debug, Eq, PartialEq)]
 enum RequestError {
     /// A clean EOF before any request bytes — a closed idle keep-alive.
     ConnectionClosed,
@@ -908,6 +910,9 @@ fn parse_request_line(line: &str) -> Result<(String, String, Version), RequestEr
             "only origin-form request targets are supported",
         ));
     }
+    if !target.bytes().all(|b| b.is_ascii_graphic()) {
+        return Err(reject(400, "Bad Request", "malformed request target"));
+    }
     let version = match version {
         "HTTP/1.1" => Version::Http11,
         "HTTP/1.0" => Version::Http10,
@@ -988,7 +993,12 @@ fn read_headers<R: BufRead>(reader: &mut R) -> Result<HeaderSet, RequestError> {
         if name.is_empty() || name.bytes().any(|b| !is_tchar(b)) {
             return Err(reject(400, "Bad Request", "malformed header field name"));
         }
-        insert_header(&mut headers, name, value.trim())?;
+        // A control character in a value (RFC 9110 §5.5), a bare CR above all,
+        // is one an edge proxy may read as the end of the line.
+        if value.bytes().any(|b| b.is_ascii_control() && b != b'\t') {
+            return Err(reject(400, "Bad Request", "malformed header field value"));
+        }
+        insert_header(&mut headers, name, trim_ows(value))?;
     }
 }
 
@@ -1020,7 +1030,7 @@ fn insert_header(headers: &mut HeaderSet, name: &str, value: &str) -> Result<(),
         headers.transfer_encoding = true;
     } else if name.eq_ignore_ascii_case("connection") {
         for token in value.split(',') {
-            let token = token.trim();
+            let token = trim_ows(token);
             if token.eq_ignore_ascii_case("close") {
                 headers.connection_close = true;
             } else if token.eq_ignore_ascii_case("keep-alive") {
@@ -1045,7 +1055,7 @@ fn insert_header(headers: &mut HeaderSet, name: &str, value: &str) -> Result<(),
         // spec-compliant behaviour — the client knows we could not satisfy it).
         let mut saw_continue = false;
         for token in value.split(',') {
-            let token = token.trim();
+            let token = trim_ows(token);
             if token.eq_ignore_ascii_case("100-continue") {
                 saw_continue = true;
             } else if !token.is_empty() {
@@ -1136,6 +1146,13 @@ fn strip_eol(s: &str) -> &str {
         .map_or(s, |s| s.strip_suffix('\r').unwrap_or(s))
 }
 
+/// Strip optional whitespace, which is SP and HTAB alone (RFC 9110 §5.6.3).
+/// `str::trim` also strips Unicode spaces, so it would read a length that an
+/// edge proxy refuses.
+fn trim_ows(s: &str) -> &str {
+    s.trim_matches([' ', '\t'])
+}
+
 /// RFC 7230 token character (for method + header-field-name validation).
 fn is_tchar(b: u8) -> bool {
     b.is_ascii_alphanumeric()
@@ -1156,6 +1173,115 @@ fn is_tchar(b: u8) -> bool {
                 | b'|'
                 | b'~'
         )
+}
+
+// ---------------------------------------------------------------------------
+// The reader's promises, checked on any bytes
+// ---------------------------------------------------------------------------
+
+/// Read `data` as one connection's bytes and check what the reader promises,
+/// panicking if it broke a promise:
+///
+///   * it reads the same requests however the bytes arrive;
+///   * a second, simpler reading of every accepted head finds the same body
+///     length, so an edge proxy has no other framing to find.
+///
+/// The libFuzzer target `gateway_read_request` and this module's property
+/// test both call it.
+#[cfg(any(test, fuzzing))]
+pub fn check_request_reader(data: &[u8]) {
+    let whole = read_connection(data, 8 * 1024);
+    assert_eq!(whole, read_connection(data, 1), "the reads' sizes mattered");
+    for (head, request) in &whole.0 {
+        check_framing(head, request);
+    }
+}
+
+/// Every request on a connection that sends `data` and closes, each with the
+/// bytes of its head, and the error that ended the reading, if one did.
+#[cfg(any(test, fuzzing))]
+fn read_connection(
+    data: &[u8],
+    buffer: usize,
+) -> (Vec<(&[u8], ParsedRequest)>, Option<RequestError>) {
+    let mut reader = BufReader::with_capacity(buffer, data);
+    let position = |r: &BufReader<&[u8]>| data.len() - r.get_ref().len() - r.buffer().len();
+    let mut requests = Vec::new();
+    loop {
+        let start = position(&reader);
+        let head = match read_head(&mut reader, MAX_BODY_BYTES) {
+            Ok(head) => head,
+            Err(e) => return (requests, Some(e)),
+        };
+        let head_bytes = &data[start..position(&reader)];
+        let body = match read_body(&mut reader, head.content_length) {
+            Ok(body) => body,
+            Err(e) => return (requests, Some(e)),
+        };
+        let request = head.into_request(body);
+        let keep_alive = request.keep_alive;
+        requests.push((head_bytes, request));
+        if !keep_alive {
+            return (requests, None);
+        }
+    }
+}
+
+/// Check that `head` allows one reading only, and that it gives `request`'s
+/// framing.
+#[cfg(any(test, fuzzing))]
+fn check_framing(head: &[u8], request: &ParsedRequest) {
+    let head = std::str::from_utf8(head).expect("an accepted head is UTF-8");
+    let text = head.replace("\r\n", "\n");
+    assert!(
+        !text
+            .chars()
+            .any(|c| c.is_ascii_control() && !"\n\t".contains(c)),
+        "a control character was accepted"
+    );
+    let text = text
+        .strip_suffix("\n\n")
+        .expect("a head ends in a blank line");
+    let mut lines = text.split('\n');
+    let request_line = lines.next().expect("a head has a request line");
+    let mut target = request.path.clone();
+    if request_line.contains('?') {
+        target = format!("{target}?{}", request.query);
+    }
+    assert!(
+        ["HTTP/1.1", "HTTP/1.0"]
+            .map(|version| format!("{} {target} {version}", request.method))
+            .contains(&request_line.to_string()),
+        "the request line was not read as sent"
+    );
+    let mut lengths = Vec::new();
+    for line in lines {
+        let (name, value) = line.split_once(':').expect("a header has a colon");
+        assert!(
+            !name.is_empty() && !name.contains(char::is_whitespace),
+            "a malformed header name was accepted"
+        );
+        assert!(
+            !name.eq_ignore_ascii_case("transfer-encoding"),
+            "a transfer coding was accepted"
+        );
+        if name.eq_ignore_ascii_case("content-length") {
+            lengths.push(value.trim_matches([' ', '\t']));
+        }
+    }
+    let length = match lengths[..] {
+        [] => 0,
+        [digits] => {
+            assert!(digits.bytes().all(|b| b.is_ascii_digit()));
+            digits.parse().expect("an accepted length fits")
+        }
+        _ => panic!("two lengths were accepted"),
+    };
+    assert_eq!(
+        request.body.len(),
+        length,
+        "the body is not the length sent"
+    );
 }
 
 // ---------------------------------------------------------------------------
@@ -1300,8 +1426,75 @@ mod tests {
         ConnControl, DeadlineStream, RequestError, Version,
     };
     use crate::http::RouteOutcome;
+    use proptest::prelude::*;
     use std::io::{BufReader, Read};
     use std::time::{Duration, Instant};
+
+    /// Bytes near a request: the reader's own keywords and delimiters, mixed
+    /// with arbitrary bytes.
+    fn request_bytes() -> impl Strategy<Value = Vec<u8>> {
+        let fragment = prop_oneof![
+            8 => prop::sample::select(vec![
+                "GET / HTTP/1.1\r\n",
+                "POST /v1/actions?a=b HTTP/1.1\r\n",
+                "PUT /x HTTP/1.0\n",
+                "Content-Length: 5\r\n",
+                "content-length:",
+                "Transfer-Encoding: chunked\r\n",
+                "Connection: close\r\n",
+                "Connection: keep-alive\r\n",
+                "Expect: 100-continue\r\n",
+                "X: y",
+                ":",
+                " ",
+                "\t",
+                "\r",
+                "\n",
+                "\r\n",
+                "\r\n\r\n",
+                "\u{b}",
+                "\u{a0}",
+                "0",
+                "5",
+                "hello",
+            ])
+            .prop_map(|s| s.as_bytes().to_vec()),
+            1 => prop::collection::vec(any::<u8>(), 0..8),
+        ];
+        prop::collection::vec(fragment, 0..16).prop_map(|parts| parts.concat())
+    }
+
+    proptest! {
+        #![proptest_config(ProptestConfig::with_cases(4096))]
+
+        /// The stable-toolchain twin of the `gateway_read_request` fuzz target.
+        #[test]
+        fn reader_keeps_its_promises_on_any_bytes(data in request_bytes()) {
+            super::check_request_reader(&data);
+        }
+    }
+
+    /// Whitespace other than SP and HTAB, and a control character anywhere in
+    /// the head, are refused: an edge proxy may read them another way.
+    #[test]
+    fn refuses_bytes_a_proxy_may_read_another_way() {
+        for request in [
+            "POST / HTTP/1.1\r\nContent-Length: 1\u{a0}\r\n\r\nx",
+            "POST / HTTP/1.1\r\nContent-Length: 1\u{b}\r\n\r\nx",
+            "GET / HTTP/1.1\r\nX: a\rContent-Length: 1\r\n\r\nx",
+            "GET / HTTP/1.1\r\nX: \0\r\n\r\n",
+            "GET /a\rb HTTP/1.1\r\n\r\n",
+            "GET /\u{e9} HTTP/1.1\r\n\r\n",
+        ] {
+            assert!(
+                matches!(
+                    parse(request.as_bytes(), 1024),
+                    Err(RequestError::Reject { status: 400, .. })
+                ),
+                "{request:?}"
+            );
+        }
+    }
 
     /// Parse a full request (head + body) from a byte slice — the same
     /// `read_head` → `read_body` sequence the connection loop runs (minus the

@@ -201,7 +201,7 @@ contract StepVMRootReserveSwapTest is Test {
         // The uniform pair, keyed by the signer.
         assertEq(cells[4].kind, 1, "cell 4 nonce");
         assertEq(cells[4].keyA, USER, "cell 4 signer");
-        assertEq(cells[5].kind, 13, "cell 5 epochBudget");
+        assertEq(cells[5].kind, 13, "cell 5 budget");
         assertEq(cells[5].keyA, USER, "cell 5 signer");
     }
 

@@ -52,14 +52,14 @@ top-up, budget gates), `Bridge/State.lean` (`markConsumed`,
 | 3 | `registry_size` | Gate | `registeredKeyFits`: `registerIdentity` and `replaceKey` admit only a 33-byte compressed key, the check the genesis-key sidecar makes | A19-canonical-bounds |
 | 4 | `lp_pol` | Gate | `declareLocalPolicy` requires `LocalPolicy.fieldsBounded` (through `Action.fieldsBounded`): at most 1,024 bytes encoded, and every count and field under its head; `capAmount`, a wei amount, rides the 33-byte amount head | A22-13 closed |
 | 5 | `bs_cons_id` | Gate | `Action.fieldsBounded` requires `depositId < 2^64` | A19-canonical-bounds |
-| 6 | `bs_cons_rec` | Law and gate | `resource` is a `UInt64`, so it is bounded by type.  `userAmount` is bounded by the law (`AmountBounded` on the recipient's credit) and, with `poolAmount < 2^256` and `budgetGrant < 2^64`, by `Action.fieldsBounded` | A19-canonical-bounds |
+| 6 | `bs_cons_rec` | Law and gate | `resource` is a `UInt64`, so it is bounded by type.  `amount` is the credit of a `deposit`, bounded by the law (`AmountBounded`), or `userAmount + poolAmount` of a `depositWithFee`, whose sum `Action.fieldsBounded` keeps under `2^256` | A19-canonical-bounds |
 | 7 | `bs_pend_id` | Trace | Keys are `nextWdId` values (field 9) | A19-canonical-bounds |
 | 8 | `bs_pend_wd` | Law and trace | `resource` is bounded by type; `amount <= getBalance < 2^256` by `withdraw`'s `pre` and `BalancesBounded`; `l2LogIndex` is the log position (trace); `wdId` is overwritten with the key by `appendWithdrawal` (trace) | A19-canonical-bounds |
 | 9 | `bs_nxt` | Gate | `withdrawalIdFits`: a withdrawal is refused when the bumped counter would reach `2^64` (`runtimeStep_nextWdId_fits`) | A19-canonical-bounds |
 | 10 | `bs_tvlCap` | Genesis | No action writes it (`Bridge/Admissible.lean`: the mirror fields are constant under every action) | A19-canonical-bounds |
 | 11 | `bs_totalLocked` | Genesis | Same as 10 | A19-canonical-bounds |
-| 12 | `eb_val` | Trace (epoch), Gate (balance) | `lastSeenEpoch` is the current epoch, which `advanceEpoch` raises by at most one per step (trace).  `budgetCreditFits` refuses a grant that would lift the credited balance to `2^64`, on all three granting actions; preserved by every accepted step from a genesis whose free tier fits (`runtimeStep_budgetsFit`) | A22-14, A22-15, A22-46 closed |
-| 13 | `bp_val` | Genesis and trace | `freeTier` and `actionCost` keep their genesis values (`mkBounded` clamps the cost to at least 1); `currentEpoch` rises by at most one per step | A19-canonical-bounds |
+| 12 | `eb_val` | Gate | `budgetCreditFits` refuses a credit that would lift the budget to `2^64`; preserved by every accepted step (`runtimeStep_budgetsFit`) | A22-14, A22-15, A22-46 closed |
+| 13 | `bp_val` | Genesis | No action moves the action cost | A19-canonical-bounds |
 
 The first draft had twelve more fields, for the length of each map and
 the framed size of each inner map and record.  Only the injectivity of
@@ -70,11 +70,9 @@ encodings since the cell root replaced the concatenated commitment
 ## Totals
 
 * Law: 1 field fully (`base_amt`), plus the amount parts of 6 and 8.
-* Trace: 2 fields (2, 7), plus the index part of 8, the epoch part of
-  12 and the epoch part of 13.
-* Genesis: 2 fields (10, 11), plus the policy scalars of 13.
-* Gate: 4 fields (3, 4, 5, 9), plus `poolAmount` and
-  `budgetGrant` in 6 and `budgetBalance` in 12.
+* Trace: 2 fields (2, 7), plus the index part of 8.
+* Genesis: 3 fields (10, 11, 13).
+* Gate: 5 fields (3, 4, 5, 9, 12), plus the fee-split sum in 6.
 
 ## Where the gate runs
 

@@ -61,7 +61,8 @@ with `AmmDisasterRecoveryRequired`.
 
 ## 2. The safety posture: deposits halted, withdrawals continue
 
-Closing the BOLD circuit halts **only** `depositBoldWithFee`.  It does
+Closing the BOLD circuit halts **only** BOLD deposits (`depositERC20` for
+resource 1).  It does
 **not** stop:
 
 * ETH deposits (`depositETH` / `depositETHWithFee`),
@@ -106,8 +107,8 @@ auto-trigger fire) when any of the following holds:
   `closeBoldCircuitIfAnyLiquityBranchShutdown()` on a deployment that
   opted in (`enableLiquityAutoCircuitTrigger == true`).  See §4.
 
-After closing, confirm `boldCircuitClosed() == true` and that a test
-`depositBoldWithFee` reverts `BoldDepositPaused`.
+After closing, confirm `boldCircuitClosed() == true` and that a test BOLD
+`depositERC20` reverts `BoldDepositPaused`.
 
 ### 3.3 How to reopen
 
@@ -124,7 +125,7 @@ Reopen **only** after the incident resolves:
    collateral mix is currently active.
 3. Run a manual sanity check: the bridge's BOLD balance
    (`BOLD.balanceOf(bridge)`) reconciles with `boldTotalLockedValue()`
-   and the L2 gas-pool accounting equation (§15E.11).
+   and the L2 accounting equation (GENESIS_PLAN §15D.4).
 4. The `boldCircuitBreaker` multisig's quorum confirms
    `openBoldCircuit()`, which then runs.  Emits
    `BoldCircuitOpened(timestamp)`.
@@ -363,50 +364,22 @@ indicates the host is saturated overall.
 See `docs/dev_history/GP.8_SEQUENCER_INTEGRATION_PLAN.md` §2 (design) and
 §2.6 (the trust/safety invariants) for the full treatment.
 
-### 8.1 Budget admission epochs: the action-clock model (Track C)
+### 8.1 Action budgets
 
-When the host runs the GP.6.2 budget admission gate (`--budget-policy`),
-the per-actor budget refills on an **epoch** boundary.  The shipped flags
-configure that gate:
+Every action but the bridge actor's is charged against its signer's
+prepaid budget.  One unit is 1 gwei of ETH.  There is one setting:
 
 | Flag | Meaning |
 |------|---------|
-| `--free-tier <N>`     | Per-epoch budget floor granted to every actor (needs `--current-epoch ≥ 1`). |
-| `--action-cost <C>`   | Per-action budget debit (clamped `≥ 1`; default 1). |
-| `--current-epoch <E>` | The current epoch index (default 0). |
-| `--epoch-length <N>`  | Admitted actions per epoch (`0` = no advancement). |
+| `--action-cost <C>` | Units charged per action (default 1; 0 is refused). |
 
-**The epoch is an action clock, not a wall clock.**  An epoch advances
-every `--epoch-length` *admitted actions*, as a deterministic function of
-the log index — `epoch = logIndex / epochLength` (the indexer mirrors it
-as `epoch_for_seq(seq) = (seq − 1) / epoch_length`,
-`runtime/knomosis-indexer/src/budget_view.rs`).  Because the epoch is a
-pure function of position in the log, deterministic replay reproduces
-every epoch — and therefore every admit/reject verdict — exactly.  This
-is the property `replay` (`LegalKernel/Runtime/Replay.lean`, a pure
-function) and the `replenishment_via_epoch_advance`
-(`LegalKernel/Authority/SignedAction.lean`) theorem carry, exercised
-end-to-end by the `epochAdvanceReplenishesAndReplays` value-level test.
-
-**There is no `--epoch-duration-seconds` flag (a deliberate non-goal).**
-A wall-clock epoch would break replay determinism: re-running the same
-log later would land actions in different epochs (different budgets,
-different verdicts), so the off-chain truth oracle, the indexer, and the
-fault-proof observer could disagree with the sequencer on whether an
-action was admitted — a regression of the load-bearing property the
-GP.6.2 post-audit established.  The wall-clock flag the original GP.8.2
-sketch proposed was therefore **not** added, and a `knomosis-host`
-regression test (`config::tests::epoch_duration_seconds_flag_does_not_exist`)
-pins that the parser rejects `--epoch-duration-seconds` as an unknown
-flag, so the name can never silently reappear.
-
-**Approximating a time-based epoch.**  A deployment that wants
-roughly-time-based replenishment can choose
-`--epoch-length ≈ target_seconds × observed_admit_rate` (actions/second),
-accepting that the mapping is load-dependent — but it must not introduce
-a real clock into the admission path.  See
-`docs/dev_history/GP.8_SEQUENCER_INTEGRATION_PLAN.md` §6.3 for the design
-decision.
+The cost is part of the genesis state, so it is fixed for the life of the
+log and the `<LOG>.actioncost` sidecar pins it (`abi.md` §10.2.3).  An
+actor gets units from an ETH deposit's fee or by signing
+`topUpActionBudget`, which pays the gas pool; the credit lands before the
+charge, so an empty budget is never stuck while its owner holds ETH.  An
+actor who cannot pay is refused with `InsufficientBudget`.  Units do not
+expire and are not refunded.
 
 ---
 
@@ -437,9 +410,9 @@ benchmark:
   transaction target pre-warmed (EIP-2929).  Test-harness overhead is
   excluded by construction.  This is measured, not modelled — the
   isolated-vs-unisolated deltas decode to the gas as
-  `21 000 + calldata − refunds` on all 21 GP.11.9 benchmarks (e.g.
+  `21 000 + calldata − refunds` on every GP.11.9 benchmark (e.g.
   `closeBoldCircuit` +21 064 = 21 000 + 64 calldata;
-  `depositBoldWithFee` +13 816 = 21 000 + 416 − 2 800
+  a BOLD `depositERC20` +14 184 = 21 000 + 784 − 2 800
   reentrancy-guard reset − 4 800 allowance-clear refund).
 * **Calldata gas** (`<name>.calldata_gas`) — the exact EIP-2028
   intrinsic cost (16/non-zero byte, 4/zero byte) of the canonical
@@ -500,28 +473,29 @@ round trip (see §9.3).
 
 | Operation (scenario) | User tx (gas, measured) | of which calldata (gas) | $ @ 30 gwei, $3k/ETH |
 |---|---:|---:|---:|
-| `depositETH` (v1.0 reference, first deposit) | 57 891 | 64 | ~$5.2 |
-| `depositETHWithFee` (first deposit) | 61 514 | 204 | ~$5.5 |
-| `depositETHWithFee` (repeat deposit) | 44 414 | 204 | ~$4.0 |
-| `depositETHWithFee` (repeat, migration-wired bridge) | 47 518 | 204 | ~$4.3 |
-| `depositBoldWithFee` (first deposit) | 89 339 | 416 | ~$8.0 |
-| `depositBoldWithFee` (repeat deposit) | 72 239 | 416 | ~$6.5 |
+| `depositETH` (v1.0 reference, first deposit) | 57 795 | 64 | ~$5.2 |
+| `depositETHWithFee` (first deposit) | 60 053 | 204 | ~$5.4 |
+| `depositETHWithFee` (repeat deposit) | 42 953 | 204 | ~$3.9 |
+| `depositETHWithFee` (repeat, migration-wired bridge) | 46 057 | 204 | ~$4.1 |
+| `depositERC20` of BOLD (first deposit) | 90 827 | 784 | ~$8.2 |
+| `depositERC20` of BOLD (repeat deposit) | 73 727 | 784 | ~$6.6 |
+| `depositERC20` of BOLD with ETH for budget (repeat deposit) | 79 682 | 784 | ~$7.2 |
 | BOLD `approve` (prerequisite, fresh allowance) | 45 961 | 644 | ~$4.1 |
-| `withdrawWithProof` ETH (canonical 64-sibling proof) | 247 504 | 38 148 | ~$22.3 |
-| `withdrawWithProof` BOLD (canonical 64-sibling proof) | 263 851 | 38 172 | ~$23.7 |
-| `closeBoldCircuit` | 44 759 | 64 | ~$4.0 |
-| `openBoldCircuit` | 22 941 | 64 | ~$2.1 |
-| `setBoldTvlCap` | 28 046 | 276 | ~$2.5 |
-| `emergencyDisableAmm` | 44 806 | 64 | ~$4.0 |
+| `withdrawWithProof` ETH (canonical 64-sibling proof) | 247 600 | 38 148 | ~$22.3 |
+| `withdrawWithProof` BOLD (canonical 64-sibling proof) | 263 950 | 38 172 | ~$23.8 |
+| `closeBoldCircuit` | 44 748 | 64 | ~$4.0 |
+| `openBoldCircuit` | 22 930 | 64 | ~$2.1 |
+| `setBoldTvlCap` | 28 014 | 276 | ~$2.5 |
+| `emergencyDisableAmm` | 44 795 | 64 | ~$4.0 |
 | `confirmDisable` (3-of-N multisig, non-final confirmation) | 59 615 | 64 | ~$5.4 |
-| `confirmDisable` (3-of-N multisig, threshold-th — executes disable) | 107 795 | 64 | ~$9.7 |
-| Auto-trigger close (first branch, ETH, in shutdown) | 53 745 | 64 | ~$4.8 |
-| Auto-trigger close (last branch, rETH, in shutdown) | 69 001 | 64 | ~$6.2 |
-| Auto-trigger probe (no shutdown — reverts) | 47 205 | 64 | ~$4.2 |
-| `executeStepToRootMulti` (terminal step, 4 distinct cells + policy) | 138 813 | 9 800 | ~$12.5 |
-| `executeStepToRootMulti` (terminal step, one cell deduped to four) | 124 917 | 9 064 | ~$11.2 |
+| `confirmDisable` (3-of-N multisig, threshold-th — executes disable) | 107 784 | 64 | ~$9.7 |
+| Auto-trigger close (first branch, ETH, in shutdown) | 53 646 | 64 | ~$4.8 |
+| Auto-trigger close (last branch, rETH, in shutdown) | 68 902 | 64 | ~$6.2 |
+| Auto-trigger probe (no shutdown — reverts) | 47 103 | 64 | ~$4.2 |
+| `executeStepToRootMulti` (terminal step, 4 distinct cells + policy) | 115 542 | 9 648 | ~$10.4 |
+| `executeStepToRootMulti` (terminal step, one cell deduped to four) | 101 671 | 8 924 | ~$9.2 |
 | `submitStateRoot` (one batched record; amortise over the batch size) | 241 085 | 1 368 | ~$21.7 |
-| `terminateOnSingleStep` (action inclusion proof + adjudicated step) | 314 826 | 14 964 | ~$28.3 |
+| `terminateOnSingleStep` (action inclusion proof + adjudicated step) | 292 218 | 15 348 | ~$26.3 |
 <!-- END GP.11.9 GENERATED BASELINE TABLE -->
 
 ### 9.3 Cost-structure observations
@@ -534,14 +508,16 @@ the committed baseline, which is why adjacent variant rows exist):
   first-ever BOLD credits a fresh ERC-20 balance slot; both pairs of
   rows differ by precisely the EVM's zero→non-zero SSTORE surcharge
   (22 100 − 5 000).  Quote first-time users the "first" rows.
-* **Fee-split machinery overhead ≈ 3.6k gas.**  `depositETHWithFee`
+* **Fee-split machinery overhead ≈ 2.3k gas.**  `depositETHWithFee`
   (first) minus the plain `depositETH` reference: the fee arithmetic,
-  budget-grant conversion, AMM seeding, the richer event + receipt
-  hash, and the slightly larger calldata, all-in.
-* **BOLD-leg premium ≈ 28k gas.**  `depositBoldWithFee` minus
-  `depositETHWithFee` (same shape): the `transferFrom` pull, the two
-  `balanceOf` delta reads, the allowance write (its clear-to-zero
-  refund already netted), and the per-BOLD TVL accounting.
+  the AMM seed split, the richer event and receipt hash, and the
+  slightly larger calldata, all-in.
+* **BOLD premium ≈ 31k gas.**  `depositERC20` of BOLD minus
+  `depositETHWithFee`: the `transferFrom` pull, the two `balanceOf`
+  delta reads, the allowance write (its clear-to-zero refund already
+  netted), and the per-BOLD TVL accounting.
+* **Budget with a token deposit ≈ 6k gas.**  Sending ETH along with a
+  BOLD deposit adds the second, all-fee deposit in the same transaction.
 * **Migration-wired premium ≈ 3.1k gas per operation.**  Production
   deployments that pre-wire a predicted `KnomosisMigration` successor
   (solidity/README, "Production deployment notes") pay one external
@@ -553,7 +529,7 @@ the committed baseline, which is why adjacent variant rows exist):
   refund, but per FLOW the exact-approval shape needs a fresh ~46k
   `approve` before every operation while the infinite shape pays its
   ~46k approve once — so infinite approval wins from the second
-  operation onward.  The trade applies to `depositBoldWithFee`.
+  operation onward.  The trade applies to BOLD's `depositERC20`.
 * **The exit leg dominates the round trip.**  `withdrawWithProof`
   costs a measured ~247.5–263.9k per transaction (~5.6× a repeat
   deposit), of which ~38.1k is the 64-sibling proof calldata and the
@@ -891,19 +867,23 @@ from `gasPoolActor` to `sequencerActor` (`ActorId 2`), signed by the
 pool key.  The claim is built by
 `knomosis-l1-ingest::sequencer_claim::SequencerClaim::build` (v1
 honour-system) or `::build_receipt_backed` (v2 receipt-verified, §11.3)
-and admitted under the GP.7.4 `gasPoolPolicy` (see `abi.md` §10.2.6).
+and admitted under the GP.7.4 `gasPoolPolicy` (see `abi.md` §10.2.5).
 
 ### 11.1 Provisioning (or claims fail closed)
 
-`gasPoolActor` is **not** budget-exempt (only `bridgeActor` is) and the
-production kernel always runs in bounded-budget mode (genesis default
-`.bounded 0 1 0` is deny-by-default).  Before the first claim:
+`gasPoolActor` is **not** budget-exempt (only `bridgeActor` is), and
+every budget starts at zero.  Before the first claim:
 
   * **Register the `gasPoolActor` key** (e.g. a `bridgeActor`-signed
     `registerIdentity`, or at genesis) and hold it behind a KMS /
     `Zeroizing` keystore — the constructor takes a `BridgeActorKey`.
-  * **Run with `freeTier ≥ 1` and `currentEpoch ≥ 1`** (Track C already
-    requires this for users; it extends to `gasPoolActor` itself).
+  * **Fund the budgets.**  Register the `sequencerActor` key too, send it
+    some L2 ETH from any account, and have it sign
+    `topUpActionBudget 2 <units>` for itself and then
+    `topUpActionBudget 1 <units>` for the pool, whose genesis policy lets
+    the sequencer and nobody else do so.  The pool cannot buy its own
+    budget, since it would be paying itself.  Each claim is charged the
+    action cost.
   * **Track the nonce** — advance it monotonically per claim
     (`AdmissibleWith` requires `nonce = expectsNonce`).
 
@@ -917,13 +897,11 @@ vulnerability, but a real prerequisite.
     (`--gas-pool-{eth,bold}-cap`); the constructor makes over-cap
     *unconstructible*.  Across `n` admitted claims the leg balance falls
     by at most `n × cap` (proven: GP.7.3 `pool_drain_bounded_on_runtime_trace`).
-  * **Cadence.** Claims are periodic and infrequent; keep claim
-    frequency within `gasPoolActor`'s per-epoch budget (`freeTier` + any
-    `topUpActionBudget`).  Claiming more often than the budget allows
-    fails closed.
+  * **Cadence.** Claims are periodic and infrequent.  A claim the pool's
+    budget cannot pay for is refused; top it up first.
   * **Honour system (v1).** `amount` is the operator's *estimate* of L1
     gas spent — not a proven receipt.  Size the cap so the worst-case
-    over-claim per epoch is an acceptable loss.  Set the claimed `amount` from your
+    over-claim is an acceptable loss.  Set the claimed `amount` from your
     L1 submitter's actual gas accounting between claims.  For a
     *cryptographically bounded* ETH-leg claim, use the v2 receipt-backed
     path (§11.3) instead — it caps the amount at the real L1 wei cost.

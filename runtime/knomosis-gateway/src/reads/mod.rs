@@ -19,8 +19,7 @@ pub mod balances;
 pub mod budget;
 pub mod pools;
 
-/// Decode an 8-byte BE `u64` control cell (a cursor or a current-epoch
-/// counter): absent → `Some(0)` (a fresh database); exactly 8 bytes →
+/// Decode an 8-byte BE `u64` control cell (the indexer cursor): absent → `Some(0)` (a fresh database); exactly 8 bytes →
 /// `Some(v)`; any other length → `None` (corruption — the caller fails
 /// closed with a `500`).
 pub(crate) fn decode_control_u64(cell: Option<&[u8]>) -> Option<u64> {

@@ -70,10 +70,8 @@
 //!     refused at admission rather than double-credited.  (The
 //!     watcher's forwarded-set dedup is the optimisation; the
 //!     consumed-set rejection is the correctness argument.)
-//!   * **Amounts are range-checked, never truncated**
-//!     ([`amount_from_be_bytes`]): a raw `uint256` field that does
-//!     not fit the runtime's `u128` `Amount` is REFUSED with a typed
-//!     error that halts the watcher for operator intervention.
+//!   * **Amounts are carried exactly**: every raw `uint256` word is an
+//!     `Amount`.
 //!   * **An unregistered depositor is assigned a fresh `ActorId`**
 //!     (the same `EmitWithAssignment` machinery registrations use),
 //!     so no deposit is ever silently dropped.  The assigned actor
@@ -85,8 +83,8 @@
 //!     `registerIdentity`, which this path never emits for a
 //!     book-known address.
 
-use crate::action::{Action, ActorId, DepositId, EthAddress, Nonce, PublicKey};
-use crate::address_book::{AddressBook, BRIDGE_ACTOR_ID, GAS_POOL_ACTOR_ID};
+use crate::action::{Action, ActorId, Amount, DepositId, EthAddress, Nonce, PublicKey};
+use crate::address_book::{AddressBook, BRIDGE_ACTOR_ID};
 use crate::events::IngestedEvent;
 
 /// The signer / nonce / action triple the translator emits
@@ -196,24 +194,6 @@ pub fn preview_ingest(
     }
 }
 
-/// Errors surfaced by the deposit-materialising translation
-/// ([`preview_ingest_materialising`]).
-///
-/// Currently empty.  It carried one variant, `AmountOverflow`, raised
-/// when a raw `uint256` amount field exceeded the runtime's `u128`
-/// `Amount` representation — fail-closed, never truncating, which was
-/// the right posture for a limit the runtime could not lift.  Widening
-/// `Amount` to the kernel's own `2^256` bound lifted it: every L1
-/// `uint256` word is now representable, so the refusal has no
-/// remaining trigger.
-///
-/// The type is retained rather than removed because
-/// `preview_ingest_materialising` is fallible in shape and the watcher
-/// matches on it; a future materialisation check (a malformed address
-/// book, an unassignable depositor) belongs here.
-#[derive(Clone, Debug, Eq, PartialEq, thiserror::Error)]
-pub enum MaterialiseError {}
-
 /// Derive the L2 deposit id from an L1 deposit's `receiptHash`: the
 /// first 8 bytes, big-endian.  Content-derived and deterministic —
 /// the same L1 deposit re-derives the same id across restarts,
@@ -236,43 +216,12 @@ pub fn deposit_id_from_receipt(receipt_hash: &[u8; 32]) -> DepositId {
     u64::from_be_bytes(prefix)
 }
 
-/// Decode an L1 `uint256` field into an [`crate::action::Amount`].
-///
-/// TOTAL: every 32-byte big-endian word denotes a valid amount, so
-/// there is no rejection path.
-///
-/// It used to have one.  While an `Amount` was a `u128` this refused
-/// any word with a non-zero high half, returning
-/// `MaterialiseError::AmountOverflow` -- fail-closed rather than
-/// truncating, which was the right call, but it meant a legitimate L1
-/// deposit at or above `2^128` could not be materialised at all even
-/// though the kernel admits anything below `2^256`.  Widening the
-/// representation removes the refusal rather than relaxing it: the
-/// values that used to be rejected are now representable.
-///
-/// `field` is retained in the signature for call-site readability and
-/// to keep the diff at those sites empty; it no longer names anything
-/// that can fail.
-#[must_use]
-pub fn amount_from_be_bytes(bytes: &[u8; 32], field: &'static str) -> crate::action::Amount {
-    let _ = field;
-    crate::action::Amount::from_be_bytes(*bytes)
-}
-
 /// The deposit-materialising translation (Workstream SB.9).  Like
-/// [`preview_ingest`] — peek-only, never mutates the book — but the
-/// two deposit events construct bridge-signed deposit `Action`s
-/// instead of returning `NoAction`:
-///
-///   * `DepositInitiated` → `Action::Deposit { r, recipient,
-///     amount, deposit_id }`;
-///   * `DepositWithFeeInitiated` → `Action::DepositWithFee { r,
-///     recipient, pool_actor: GAS_POOL_ACTOR_ID, user_amount,
-///     pool_amount, budget_grant, deposit_id, seed_amount }` — the
-///     seed leg lifted verbatim from the event's `ammSeedAmount`
-///     (the L2 law splits the pool credit as `poolAmount −
-///     seedAmount` to the pool actor and `seedAmount` to the AMM
-///     reserve actor, matching the L1 event exactly).
+/// [`preview_ingest`] it only peeks at the book, but the two deposit
+/// events build bridge-signed deposit `Action`s instead of `NoAction`:
+/// `DepositInitiated` becomes `Action::Deposit` and
+/// `DepositWithFeeInitiated` becomes `Action::DepositWithFee`, each
+/// field lifted from the event.
 ///
 /// The recipient is the book-resolved `ActorId` for the depositor;
 /// an unknown depositor gets a fresh id via the same
@@ -280,16 +229,12 @@ pub fn amount_from_be_bytes(bytes: &[u8; 32], field: &'static str) -> crate::act
 /// module docstring for why that is sound and why no deposit is
 /// ever dropped).  Every other event variant delegates to
 /// [`preview_ingest`] unchanged.
-///
-/// # Errors
-///
-/// Returns [`MaterialiseError::AmountOverflow`] if any amount field
-/// exceeds the `u128` representation (fail-closed; never truncates).
+#[must_use]
 pub fn preview_ingest_materialising(
     book: &AddressBook,
     event: &IngestedEvent,
     current_nonce: Nonce,
-) -> Result<Translated, MaterialiseError> {
+) -> Translated {
     match event {
         IngestedEvent::DepositInitiated {
             depositor,
@@ -297,58 +242,31 @@ pub fn preview_ingest_materialising(
             amount,
             receipt_hash,
             ..
-        } => {
-            let amount = amount_from_be_bytes(amount, "DepositInitiated.amount");
-            let deposit_id = deposit_id_from_receipt(receipt_hash);
-            let r = *resource_id;
-            Ok(materialise_deposit_for(
-                book,
-                depositor,
-                current_nonce,
-                |recipient| Action::Deposit {
-                    r,
-                    recipient,
-                    amount,
-                    deposit_id,
-                },
-            ))
-        }
+        } => materialise_deposit_for(book, depositor, current_nonce, |recipient| {
+            Action::Deposit {
+                r: *resource_id,
+                recipient,
+                amount: Amount::from_be_bytes(*amount),
+                deposit_id: deposit_id_from_receipt(receipt_hash),
+            }
+        }),
         IngestedEvent::DepositWithFeeInitiated {
             sender,
-            resource_id,
             user_amount,
             pool_amount,
             amm_seed_amount,
-            budget_grant,
             receipt_hash,
             ..
-        } => {
-            let user_amount =
-                amount_from_be_bytes(user_amount, "DepositWithFeeInitiated.userAmount");
-            let pool_amount =
-                amount_from_be_bytes(pool_amount, "DepositWithFeeInitiated.poolAmount");
-            let seed_amount =
-                amount_from_be_bytes(amm_seed_amount, "DepositWithFeeInitiated.ammSeedAmount");
-            let deposit_id = deposit_id_from_receipt(receipt_hash);
-            let r = *resource_id;
-            let budget_grant = *budget_grant;
-            Ok(materialise_deposit_for(
-                book,
-                sender,
-                current_nonce,
-                |recipient| Action::DepositWithFee {
-                    r,
-                    recipient,
-                    pool_actor: GAS_POOL_ACTOR_ID,
-                    user_amount,
-                    pool_amount,
-                    budget_grant,
-                    deposit_id,
-                    seed_amount,
-                },
-            ))
-        }
-        other => Ok(preview_ingest(book, other, current_nonce)),
+        } => materialise_deposit_for(book, sender, current_nonce, |recipient| {
+            Action::DepositWithFee {
+                recipient,
+                user_amount: Amount::from_be_bytes(*user_amount),
+                pool_amount: Amount::from_be_bytes(*pool_amount),
+                deposit_id: deposit_id_from_receipt(receipt_hash),
+                seed_amount: Amount::from_be_bytes(*amm_seed_amount),
+            }
+        }),
+        other => preview_ingest(book, other, current_nonce),
     }
 }
 
@@ -491,18 +409,6 @@ fn preview_registration(
             })
         }
     }
-}
-
-/// Errors surfaced by the higher-level translation pipeline.
-/// `ingest` itself is total; this enum is reserved for the
-/// downstream `sign + submit` pipeline that consumes
-/// `UnsignedAction`.
-#[derive(Debug, thiserror::Error)]
-pub enum TranslationError {
-    /// The translator received an event variant it can't handle.
-    /// Reserved for future event types not yet wired through.
-    #[error("unsupported event variant: {0}")]
-    UnsupportedEvent(&'static str),
 }
 
 #[cfg(test)]
@@ -650,12 +556,9 @@ mod tests {
         let sender = EthAddress::from_bytes(&[3u8; 20]).unwrap();
         let event = IngestedEvent::DepositWithFeeInitiated {
             sender,
-            resource_id: 7,
-            token: EthAddress::ZERO,
             user_amount: [0; 32],
             pool_amount: [0; 32],
             amm_seed_amount: [0; 32],
-            budget_grant: 0,
             depositor_nonce: 0,
             receipt_hash: [0; 32],
             block_number: 1,
@@ -664,36 +567,6 @@ mod tests {
         };
         let result = ingest(&mut book, &event, 0);
         assert!(result.is_none());
-        assert!(book.is_empty());
-    }
-
-    /// A BOLD fee-split deposit (`resourceId = 1`, Workstream GP.5.4)
-    /// translates to no action just like the ETH one — the translation
-    /// is resourceId-agnostic, so BOLD needs no per-resource branch.
-    #[test]
-    fn deposit_with_fee_bold_emits_no_action() {
-        let mut book = AddressBook::new();
-        let sender = EthAddress::from_bytes(&[3u8; 20]).unwrap();
-        let event = IngestedEvent::DepositWithFeeInitiated {
-            sender,
-            resource_id: 1, // RESOURCE_ID_BOLD
-            token: EthAddress::from_bytes(&[
-                0x64, 0x40, 0xf1, 0x44, 0xb7, 0xe5, 0x0d, 0x6a, 0x84, 0x39, 0x33, 0x65, 0x10, 0x31,
-                0x2d, 0x2f, 0x54, 0xbe, 0xb0, 0x1d,
-            ])
-            .unwrap(),
-            user_amount: [0; 32],
-            pool_amount: [0; 32],
-            amm_seed_amount: [0; 32],
-            budget_grant: 33,
-            depositor_nonce: 7,
-            receipt_hash: [0; 32],
-            block_number: 1,
-            tx_hash: [0; 32],
-            log_index: 0,
-        };
-        let result = ingest(&mut book, &event, 0);
-        assert!(result.is_none(), "BOLD fee-split deposit -> NoAction");
         assert!(book.is_empty());
     }
 
@@ -995,8 +868,7 @@ mod tests {
 
     // ---- SB.9 deposit materialisation ----
 
-    use super::{amount_from_be_bytes, deposit_id_from_receipt, preview_ingest_materialising};
-    use crate::address_book::GAS_POOL_ACTOR_ID;
+    use super::{deposit_id_from_receipt, preview_ingest_materialising};
 
     /// A 32-byte big-endian amount holding `v` in the low 16 bytes.
     fn be_amount(v: u128) -> [u8; 32] {
@@ -1049,7 +921,7 @@ mod tests {
         let mut receipt = [0u8; 32];
         receipt[0..8].copy_from_slice(&42u64.to_be_bytes());
         let event = deposit_event(depositor, be_amount(1_000_000), receipt, 5, [0xaa; 32], 2);
-        match preview_ingest_materialising(&book, &event, 7).unwrap() {
+        match preview_ingest_materialising(&book, &event, 7) {
             Translated::Emit(u) => {
                 assert_eq!(u.signer, BRIDGE_ACTOR_ID);
                 assert_eq!(u.nonce, 7);
@@ -1068,8 +940,7 @@ mod tests {
     }
 
     /// Round-trip: a `DepositWithFeeInitiated` materialises
-    /// `Action::DepositWithFee` with the seed leg lifted verbatim
-    /// and the canonical gas-pool actor as `pool_actor`.
+    /// `Action::DepositWithFee` with every field lifted verbatim.
     #[test]
     fn materialised_fee_split_deposit_round_trip() {
         let mut book = AddressBook::new();
@@ -1079,31 +950,25 @@ mod tests {
         receipt[0..8].copy_from_slice(&99u64.to_be_bytes());
         let event = IngestedEvent::DepositWithFeeInitiated {
             sender,
-            resource_id: 1,
-            token: EthAddress::from_bytes(&[0x64; 20]).unwrap(),
             user_amount: be_amount(600),
             pool_amount: be_amount(400),
             amm_seed_amount: be_amount(320),
-            budget_grant: 33,
             depositor_nonce: 3,
             receipt_hash: receipt,
             block_number: 6,
             tx_hash: [0xbb; 32],
             log_index: 1,
         };
-        match preview_ingest_materialising(&book, &event, 11).unwrap() {
+        match preview_ingest_materialising(&book, &event, 11) {
             Translated::Emit(u) => {
                 assert_eq!(u.signer, BRIDGE_ACTOR_ID);
                 assert_eq!(u.nonce, 11);
                 assert_eq!(
                     u.action,
                     Action::DepositWithFee {
-                        r: 1,
                         recipient: recipient_id,
-                        pool_actor: GAS_POOL_ACTOR_ID,
                         user_amount: Amount::from_u64(600),
                         pool_amount: Amount::from_u64(400),
-                        budget_grant: 33,
                         deposit_id: 99,
                         seed_amount: Amount::from_u64(320),
                     }
@@ -1123,7 +988,7 @@ mod tests {
         let depositor = EthAddress::from_bytes(&[0x77; 20]).unwrap();
         let expected_fresh = book.next_actor_id();
         let event = deposit_event(depositor, be_amount(5), [0x11; 32], 1, [0; 32], 0);
-        match preview_ingest_materialising(&book, &event, 0).unwrap() {
+        match preview_ingest_materialising(&book, &event, 0) {
             Translated::EmitWithAssignment {
                 action,
                 address,
@@ -1158,58 +1023,29 @@ mod tests {
         let receipt = [0x5a; 32];
         let before = deposit_event(depositor, be_amount(77), receipt, 10, [0x01; 32], 0);
         let after = deposit_event(depositor, be_amount(77), receipt, 13, [0x02; 32], 4);
-        let a = preview_ingest_materialising(&book, &before, 3).unwrap();
-        let b = preview_ingest_materialising(&book, &after, 3).unwrap();
+        let a = preview_ingest_materialising(&book, &before, 3);
+        let b = preview_ingest_materialising(&book, &after, 3);
         assert_eq!(a, b, "re-orged re-delivery derives an identical action");
     }
 
-    /// OVERFLOW: an amount whose high 16 bytes are non-zero is
-    /// REFUSED with the offending field named — never truncated.
-    /// A deposit whose amount sits ABOVE the retired `u128` ceiling
-    /// now materialises, exactly.
-    ///
-    /// This case used to assert the opposite: that such an amount was
-    /// REFUSED with `MaterialiseError::AmountOverflow`, naming the
-    /// offending field.  Refusing was right while the runtime could
-    /// not represent the value -- truncating would have been finding
-    /// C-3 all over again -- but it meant a legitimate L1 deposit the
-    /// kernel admits could not be brought to L2 at all.  Widening
-    /// removed the refusal by removing its cause, so the assertion
-    /// inverts: the action is BUILT, and it carries the exact value.
+    /// An amount above `u128::MAX` materialises exactly.
     #[test]
-    fn materialised_amount_above_the_retired_ceiling_is_carried_exactly() {
+    fn materialised_amount_above_u128_is_carried_exactly() {
         let mut book = AddressBook::new();
         let depositor = EthAddress::from_bytes(&[9u8; 20]).unwrap();
         book.try_assign(&depositor).unwrap();
         let mut over = be_amount(1);
-        over[15] = 0x01; // lowest bit of the high half -> 2^128 + 1
+        over[15] = 0x01; // 2^128 + 1
         let expected = Amount::from_be_bytes(over);
         assert_eq!(expected.to_u128(), None, "the probe is out of u128 range");
-
         let event = deposit_event(depositor, over, [0; 32], 1, [0; 32], 0);
-        let translated = preview_ingest_materialising(&book, &event, 0)
-            .expect("an amount past the retired ceiling must materialise");
-        let action = match translated {
-            Translated::Emit(u) => u.action,
-            Translated::EmitWithAssignment { action, .. } => action.action,
-            Translated::NoAction => panic!("expected a materialised deposit, got NoAction"),
-        };
-        match action {
-            crate::action::Action::Deposit { amount, .. } => {
-                assert_eq!(amount, expected, "the amount must survive intact");
-            }
-            other => panic!("expected a Deposit action, got {other:?}"),
+        match preview_ingest_materialising(&book, &event, 0) {
+            Translated::Emit(UnsignedAction {
+                action: Action::Deposit { amount, .. },
+                ..
+            }) => assert_eq!(amount, expected),
+            other => panic!("expected a Deposit, got {other:?}"),
         }
-    }
-
-    /// BOUNDARY: exactly `u128::MAX` (high half zero, low half all
-    /// 0xff) converts losslessly.
-    #[test]
-    fn materialised_amount_u128_max_passes() {
-        assert_eq!(
-            amount_from_be_bytes(&be_amount(u128::MAX), "t"),
-            Amount::from_u128(u128::MAX)
-        );
     }
 
     /// The materialising preview DELEGATES non-deposit events to the
@@ -1227,7 +1063,7 @@ mod tests {
             log_index: 0,
         };
         assert_eq!(
-            preview_ingest_materialising(&book, &registration, 5).unwrap(),
+            preview_ingest_materialising(&book, &registration, 5),
             preview_ingest(&book, &registration, 5)
         );
         let revoked = IngestedEvent::Revoked {
@@ -1237,7 +1073,7 @@ mod tests {
             log_index: 1,
         };
         assert_eq!(
-            preview_ingest_materialising(&book, &revoked, 5).unwrap(),
+            preview_ingest_materialising(&book, &revoked, 5),
             Translated::NoAction
         );
     }

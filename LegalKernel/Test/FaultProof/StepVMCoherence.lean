@@ -15,7 +15,7 @@ extension.
   * `actionKindByte` is the variant's index on both stacks, with the
     retired index left as a hole.
   * `actionFieldsForL1` puts each field where the L1 decoder reads it.
-  * Every action declares the nonce and epoch-budget cells it writes, and
+  * Every action declares the nonce and budget cells it writes, and
     the production advance is the runtime's.
 -/
 
@@ -121,32 +121,17 @@ def tests : List TestCase :=
     , body := do
         assertEq (expected := (19 : UInt8))
           (actual := actionKindByte
-            (.depositWithFee 0 0 0 0 0 0 0 0))
+            (.depositWithFee 0 0 0 0 0))
           "depositWithFee"
     }
   , { name := "actionKindByte: topUpActionBudget is 20"
     , body := do
         assertEq (expected := (20 : UInt8))
           (actual := actionKindByte
-            (.topUpActionBudget 0 0 0 0))
+            (.topUpActionBudget 0 0))
           "topUpActionBudget"
     }
-  , { name := "actionKindByte: topUpActionBudgetFor is 21"
-    , body := do
-        assertEq (expected := (21 : UInt8))
-          (actual := actionKindByte
-            (.topUpActionBudgetFor 0 0 0 0 0))
-          "topUpActionBudgetFor"
-    }
-  , { name := "actionKindByte: claimBudgetRefund is 22"
-    , body := do
-        assertEq (expected := (22 : UInt8))
-          (actual := actionKindByte
-            (.claimBudgetRefund 0 0 0 0))
-          "claimBudgetRefund"
-    }
-  -- Kind 23 (`ammSwap`) is RETIRED with the excised L1 embedded AMM;
-  -- the neighbouring pins (22 above, 24 below) guard the hole.
+  -- Kinds 21, 22 and 23 are retired; the neighbouring pins guard the hole.
   , { name := "actionKindByte: reclaimAmmReserves is 24"
     , body := do
         assertEq (expected := (24 : UInt8))
@@ -280,58 +265,22 @@ def tests : List TestCase :=
     }
   , { name := "cross-stack: depositWithFee field layout matches Solidity decoder"
     , body := do
-        -- Workstream GP closure + Workstream SB: depositWithFee's
-        -- eight-field layout is fixed at 5 × uint64BE + 3 × uint256BE
-        -- = 136 bytes, the three wide fields being the wei-denominated
-        -- userAmount, poolAmount, and the APPENDED seedAmount (so
-        -- every pre-existing offset survives).  This test pins the
-        -- byte offsets so the Solidity `_step19` decoder reads each
-        -- field at the matching offset and with the matching width.
         let bytes := actionFieldsForL1
-          (.depositWithFee (1 : UInt64) (2 : UInt64) (3 : UInt64)
-                           (4 : Nat) (5 : Nat) (6 : Nat) (7 : Nat) (8 : Nat))
-        assertEq (expected := 136) (actual := bytes.size)
-                 "5 × uint64BE + 3 × uint256BE = 136 bytes"
-        assertEq (expected := 1) (actual := bigEndian bytes 0 8)   "r"
-        assertEq (expected := 2) (actual := bigEndian bytes 8 8)   "recipient"
-        assertEq (expected := 3) (actual := bigEndian bytes 16 8)  "poolActor"
-        assertEq (expected := 4) (actual := bigEndian bytes 24 32) "userAmount"
-        assertEq (expected := 5) (actual := bigEndian bytes 56 32) "poolAmount"
-        assertEq (expected := 6) (actual := bigEndian bytes 88 8)  "budgetGrant"
-        assertEq (expected := 7) (actual := bigEndian bytes 96 8)  "depositId"
-        assertEq (expected := 8) (actual := bigEndian bytes 104 32) "seedAmount"
+          (.depositWithFee (1 : UInt64) (2 : Nat) (3 : Nat) (4 : Nat) (5 : Nat))
+        assertEq (expected := 112) (actual := bytes.size)
+                 "2 × uint64BE + 3 × uint256BE = 112 bytes"
+        assertEq (expected := 1) (actual := bigEndian bytes 0 8)   "recipient"
+        assertEq (expected := 2) (actual := bigEndian bytes 8 32)  "userAmount"
+        assertEq (expected := 3) (actual := bigEndian bytes 40 32) "poolAmount"
+        assertEq (expected := 4) (actual := bigEndian bytes 72 8)  "depositId"
+        assertEq (expected := 5) (actual := bigEndian bytes 80 32) "seedAmount"
     }
   , { name := "cross-stack: topUpActionBudget field layout matches Solidity decoder"
     , body := do
-        let bytes := actionFieldsForL1
-          (.topUpActionBudget (1 : UInt64) (2 : Nat) (3 : Nat) (4 : UInt64))
-        assertEq (expected := 56) (actual := bytes.size)
-                 "3 × uint64BE + 1 × uint256BE = 56 bytes"
-        assertEq (expected := 1) (actual := bigEndian bytes 0 8)   "gasResource"
-        assertEq (expected := 2) (actual := bigEndian bytes 8 32)  "gasAmount"
-        assertEq (expected := 3) (actual := bigEndian bytes 40 8)  "budgetIncrement"
-        assertEq (expected := 4) (actual := bigEndian bytes 48 8)  "poolActor"
-    }
-  , { name := "cross-stack: topUpActionBudgetFor field layout matches Solidity decoder"
-    , body := do
-        -- GP.5.3 closure: topUpActionBudgetFor's five-field layout is
-        -- fixed at 4 × uint64BE + 1 × uint256BE = 64 bytes.  The
-        -- leading `recipient` field shifts the gas-transfer fields
-        -- right by 8 bytes relative to topUpActionBudget; this pins
-        -- the byte offsets so the Solidity `_step21` decoder reads
-        -- gasResource at 8, the 32-byte gasAmount at 16, poolActor at
-        -- 56 (recipient at 0 and budgetIncrement at 48 are
-        -- admission-layer, not hashed).
-        let bytes := actionFieldsForL1
-          (.topUpActionBudgetFor (1 : UInt64) (2 : UInt64) (3 : Nat)
-                                 (4 : Nat) (5 : UInt64))
-        assertEq (expected := 64) (actual := bytes.size)
-                 "4 × uint64BE + 1 × uint256BE = 64 bytes"
-        assertEq (expected := 1) (actual := bigEndian bytes 0 8)   "recipient"
-        assertEq (expected := 2) (actual := bigEndian bytes 8 8)   "gasResource"
-        assertEq (expected := 3) (actual := bigEndian bytes 16 32) "gasAmount"
-        assertEq (expected := 4) (actual := bigEndian bytes 48 8)  "budgetIncrement"
-        assertEq (expected := 5) (actual := bigEndian bytes 56 8)  "poolActor"
+        let bytes := actionFieldsForL1 (.topUpActionBudget (1 : UInt64) (2 : Nat))
+        assertEq (expected := 16) (actual := bytes.size) "2 × uint64BE = 16 bytes"
+        assertEq (expected := 1) (actual := bigEndian bytes 0 8) "recipient"
+        assertEq (expected := 2) (actual := bigEndian bytes 8 8) "units"
     }
   , { name := "OBLIGATION: writeCells declares the nonce for every action"
     , body := do
@@ -343,34 +292,21 @@ def tests : List TestCase :=
           , .registerIdentity 7 (ByteArray.mk #[1])
           , .deposit 1 8 5 3, .withdraw 1 7 5 LegalKernel.Bridge.EthAddress.zero
           , .declareLocalPolicy Authority.LocalPolicy.empty, .revokeLocalPolicy
-          , .depositWithFee 1 8 9 5 1 1 3 1, .topUpActionBudget 1 5 1 9
-          , .topUpActionBudgetFor 8 1 5 1 9, .claimBudgetRefund 1 1 5 9
+          , .depositWithFee 8 5 1 3 1, .topUpActionBudget 8 1
           , .reclaimAmmReserves 1 5 9 8 ]
         for a in actions do
           if !((Action.writeCells a signer).contains (.nonce signer)) then
             throw <| IO.userError
               s!"writeCells omits the nonce for kind {actionKindByte a}"
     }
-  , { name := "every action DECLARES the signer's epoch-budget cell"
+  , { name := "every action declares the signer's budget cell"
     , body := do
-        -- Read from `EpochBudgetState.consume`, which ends in
-        -- `ebs.insert a b'` unconditionally: under a `.bounded`
-        -- policy every admitted action from a non-bridge signer
-        -- rewrites the signer's budget entry.  So the runtime's
-        -- advance moves `.epochBudget signer` on EVERY action, and
-        -- `Action.writeCells` declares that cell for NONE of the 25.
-        --
-        -- This is the budget-leg peer of the nonce obligation above,
-        -- and it is strictly larger in consequence: the nonce gap
-        -- makes the post-root wrong for every action, and so does
-        -- this one.
+        -- The charge is signer-keyed and fires whatever the action is.
         let signer : ActorId := 7
         let action : Action := .transfer 1 signer 8 5
         let st : SignedAction := { action, signer, nonce := 0, sig := ByteArray.empty }
-        assert ((Action.writeCells action signer).contains (.epochBudget signer))
-          "writeCells declares the epoch-budget write"
-        -- Declared on every variant, not just this one: the consume
-        -- is signer-keyed and fires regardless of the action.
+        assert ((Action.writeCells action signer).contains (.budget signer))
+          "writeCells declares the budget write"
         let actions : List Action :=
           [ .transfer 1 7 8 5, .mint 1 8 5, .burn 1 8 5, .freezeResource 1
           , .replaceKey 7 (ByteArray.mk #[1]), .reward 1 8 5
@@ -378,47 +314,41 @@ def tests : List TestCase :=
           , .registerIdentity 7 (ByteArray.mk #[1])
           , .deposit 1 8 5 3, .withdraw 1 7 5 LegalKernel.Bridge.EthAddress.zero
           , .declareLocalPolicy Authority.LocalPolicy.empty, .revokeLocalPolicy
-          , .depositWithFee 1 8 9 5 1 1 3 1, .topUpActionBudget 1 5 1 9
-          , .topUpActionBudgetFor 8 1 5 1 9, .claimBudgetRefund 1 1 5 9
+          , .depositWithFee 8 5 1 3 1, .topUpActionBudget 8 1
           , .reclaimAmmReserves 1 5 9 8 ]
         for a in actions do
-          if !((Action.writeCells a signer).contains (.epochBudget signer)) then
+          if !((Action.writeCells a signer).contains (.budget signer)) then
             throw <| IO.userError
-              s!"writeCells omits the epoch budget for kind {actionKindByte a}"
-        -- And the two delegated variants additionally declare the
-        -- RECIPIENT's cell, because that is where their grant lands.
-        assert ((Action.writeCells (.depositWithFee 1 8 9 5 1 1 3 1) signer).contains
-                  (.epochBudget 8))
+              s!"writeCells omits the budget for kind {actionKindByte a}"
+        -- And the two crediting variants additionally declare the
+        -- RECIPIENT's cell, because that is where the credit lands.
+        assert ((Action.writeCells (.depositWithFee 8 5 1 3 1) signer).contains
+                  (.budget 8))
           "depositWithFee declares the recipient's budget cell"
-        assert ((Action.writeCells (.topUpActionBudgetFor 8 1 5 1 9) signer).contains
-                  (.epochBudget 8))
-          "topUpActionBudgetFor declares the recipient's budget cell"
-        -- A state with a bounded budget policy and the signer funded.
+        assert ((Action.writeCells (.topUpActionBudget 8 1) signer).contains
+                  (.budget 8))
+          "topUpActionBudget declares the recipient's budget cell"
+        -- A state whose signer can pay.
         let es : ExtendedState :=
           { ExtendedState.empty with
               base := LegalKernel.setBalance ExtendedState.empty.base 1 signer 100
-            , budgetPolicy := .bounded 10 3 1 0 }
-        -- The cell moves exactly when the consume SUCCEEDS, which is
-        -- what admission requires — so on the adjudication path (where
-        -- L2 admission already happened) it always moves.  At epoch 0
-        -- against an empty budget the consume refuses and the cell
-        -- stays put, which is why the epoch is 1 here: `normalise`
-        -- refreshes the balance to the free tier first.
+            , budgets := BudgetState.empty.credit signer 50
+            , actionCost := 3 }
         let after := productionApplyBudget es st 0
-        assert (budgetGateAdmits es st {}) "the action is admitted"
-        assert ((getCellValue es (.epochBudget signer)).toList
-                  != (getCellValue after (.epochBudget signer)).toList)
+        assert (budgetGateAdmits es st) "the action is admitted"
+        assert ((getCellValue es (.budget signer)).toList
+                  != (getCellValue after (.budget signer)).toList)
           "but the production advance moves the cell"
         -- And it moves the published root, so a step VM that omitted
         -- the write would compute a root no state has.
-        let omitted : ExtendedState := { after with epochBudgets := es.epochBudgets }
+        let omitted : ExtendedState := { after with budgets := es.budgets }
         assert ((commitExtendedState omitted).toList
                   != (commitExtendedState after).toList)
           "omitting it lands on a different root"
     }
-  , { name := "productionApplyBudget models the epoch-budget leg"
+  , { name := "productionApplyBudget models the budget leg"
     , body := do
-        -- The runtime consumes the signer's epoch budget on every
+        -- The runtime charges the signer's budget on every
         -- non-bridgeActor action, which `productionApply` alone does
         -- not model.  Budget cells are tag 13, so the root binds them.
         let signer : ActorId := 7
@@ -427,27 +357,26 @@ def tests : List TestCase :=
           , sig := ByteArray.empty }
         let es : ExtendedState :=
           { ExtendedState.empty with
-              budgetPolicy := .bounded 10 3 0 0
-            , epochBudgets := (∅ : EpochBudgetState).insert signer
-                                { lastSeenEpoch := 0, budgetBalance := 50 } }
+              actionCost := 3
+            , budgets := (∅ : BudgetState).insert signer 50 }
         let viaBudget := productionApplyBudget es st 0
         let viaBridge := productionApply es st 0
-        assert ((getCellValue viaBudget (.epochBudget signer)).toList
-                  != (getCellValue viaBridge (.epochBudget signer)).toList)
-          "the budget leg moves the signer's epoch-budget cell"
+        assert ((getCellValue viaBudget (.budget signer)).toList
+                  != (getCellValue viaBridge (.budget signer)).toList)
+          "the budget leg moves the signer's budget cell"
         assert ((commitExtendedState viaBudget).toList
                   != (commitExtendedState viaBridge).toList)
           "and therefore the root"
-        -- `bridgeActor` is exempt from the consume, so its budget
+        -- `bridgeActor` is exempt from the charge, so its budget
         -- cell does not move.
         let stBridge : SignedAction :=
           { action := .transfer 1 0 8 0, signer := LegalKernel.Bridge.bridgeActor
           , nonce := 0, sig := ByteArray.empty }
         assertEq (expected := (getCellValue (productionApply es stBridge 0)
-                    (.epochBudget LegalKernel.Bridge.bridgeActor)).toList)
+                    (.budget LegalKernel.Bridge.bridgeActor)).toList)
           (actual := (getCellValue (productionApplyBudget es stBridge 0)
-                    (.epochBudget LegalKernel.Bridge.bridgeActor)).toList)
-          "bridgeActor is exempt from the consume"
+                    (.budget LegalKernel.Bridge.bridgeActor)).toList)
+          "bridgeActor is exempt from the charge"
     }
   , { name := "API stability: the production-faithful core"
     , body := do
@@ -464,11 +393,10 @@ def tests : List TestCase :=
               Authority.Signature → Bool)
             (P : Authority.AuthorityPolicy) (d : ByteArray) (es : ExtendedState)
             (st : SignedAction) (l2LogIndex : Nat)
-            (h : LegalKernel.Bridge.BridgeAdmissibleWith verify P d es st)
-            (pricing : BudgetPricing),
+            (h : LegalKernel.Bridge.BridgeAdmissibleWith verify P d es st),
             LegalKernel.Bridge.apply_bridge_admissible_with_budget verify P d es st
-                l2LogIndex h pricing
-              = (if budgetGateAdmits es st pricing then
+                l2LogIndex h
+              = (if budgetGateAdmits es st then
                    some (productionApplyBudget es st l2LogIndex) else none) :=
           apply_bridge_admissible_with_budget_eq
         pure ()

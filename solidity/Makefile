@@ -111,10 +111,10 @@ snapshot-gas-selftest:
 	python3 scripts/generate_gas_runbook_table.py --selftest
 
 # Workstream GP.5.2 — constitutional fee-split-cap audit gate.
-# Pure grep/sed/awk; no solc/forge dependency.  Fails if MAX_FEE_BPS_CAP,
-# MIN_WEI_PER_BUDGET_UNIT, or MAX_BUDGET_PER_DEPOSIT drift from their
-# canonical values in KnomosisBridge.sol.  Changing any value is a
-# Genesis-Plan §13.6 amendment + two-reviewer rule.
+# Pure grep/sed/awk; no solc/forge dependency.  Fails if a compile-time
+# cap or address pin in KnomosisBridge.sol drifts from its canonical
+# value.  Changing any value is a Genesis-Plan §13.6 amendment +
+# two-reviewer rule.
 .PHONY: audit-caps
 audit-caps:
 	./scripts/audit_compile_time_caps.sh

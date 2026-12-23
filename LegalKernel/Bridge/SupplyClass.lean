@@ -9,9 +9,6 @@
 
 import LegalKernel.Bridge.ChainAccounting
 import LegalKernel.Authority.PolicyTable
-import LegalKernel.Laws.TopUpActionBudget
-import LegalKernel.Laws.TopUpActionBudgetFor
-import LegalKernel.Laws.ClaimBudgetRefund
 import LegalKernel.Laws.ReserveSwap
 import LegalKernel.Laws.ReclaimAmmReserves
 import LegalKernel.Laws.Freeze
@@ -27,9 +24,8 @@ Each action is, for the supply of every resource, one of three things:
 
 * **neutral**: it moves value between actors (or nothing), so total
   supply at every resource is unchanged: `transfer`, `reserveSwap`,
-  `reclaimAmmReserves`, `freezeResource`, the identity, local-policy,
-  both top-ups and the
-  budget refund;
+  `reclaimAmmReserves`, `freezeResource`, the identity and local-policy
+  actions, and the budget top-up;
 * **bridge-backed**: it moves supply against an L1 flow the bridge
   ledger records: `deposit`, `depositWithFee`, `withdraw`;
 * **unbacked**: it creates or destroys supply with no bridge flow:
@@ -63,10 +59,9 @@ inductive SupplyClass where
 /-- The supply class of each action. -/
 def _root_.LegalKernel.Authority.Action.supplyClass : Action → SupplyClass
   | .transfer _ _ _ _ | .freezeResource _ | .replaceKey _ _ | .registerIdentity _ _
-  | .declareLocalPolicy _ | .revokeLocalPolicy | .topUpActionBudget _ _ _ _
-  | .topUpActionBudgetFor _ _ _ _ _ | .claimBudgetRefund _ _ _ _
+  | .declareLocalPolicy _ | .revokeLocalPolicy | .topUpActionBudget _ _
   | .reclaimAmmReserves _ _ _ _ | .reserveSwap _ _ _ _ _ _ => .neutral
-  | .deposit _ _ _ _ | .depositWithFee _ _ _ _ _ _ _ _ | .withdraw _ _ _ _ => .bridgeBacked
+  | .deposit _ _ _ _ | .depositWithFee _ _ _ _ _ | .withdraw _ _ _ _ => .bridgeBacked
   | .mint _ _ _ | .burn _ _ _ | .reward _ _ _ | .distributeOthers _ _ _
   | .proportionalDilute _ _ _ => .unbacked
 
@@ -104,14 +99,9 @@ def _root_.LegalKernel.Authority.Action.supplyClass : Action → SupplyClass
     exact totalSupply_step_impl_of_conservative (Laws.freezeResource 0) s r
   case revokeLocalPolicy =>
     exact totalSupply_step_impl_of_conservative (Laws.freezeResource 0) s r
-  case topUpActionBudget gr ga bi pa =>
-    exact totalSupply_step_impl_of_conservative (Laws.topUpActionBudget signer gr ga bi pa) s r
-  case topUpActionBudgetFor recipient gr ga bi pa =>
+  case topUpActionBudget recipient units =>
     exact totalSupply_step_impl_of_conservative
-      (Laws.topUpActionBudgetFor recipient signer gr ga bi pa) s r
-  case claimBudgetRefund gr bu w pa =>
-    exact totalSupply_step_impl_of_conservative
-      (Laws.claimBudgetRefund signer pa gr (bu * w)) s r
+      (Laws.transfer 0 signer gasPoolActor (weiPerBudgetUnit * units)) s r
   case reclaimAmmReserves rr amount reserveActor poolActor =>
     exact totalSupply_step_impl_of_conservative
       (Laws.reclaimAmmReserves rr amount reserveActor poolActor) s r
@@ -124,8 +114,8 @@ def _root_.LegalKernel.Authority.Action.supplyClass : Action → SupplyClass
     (hc : a.supplyClass = .bridgeBacked) : ∃ ba : BridgeAction, a = ba.toAction := by
   cases a <;> simp only [Action.supplyClass, reduceCtorEq] at hc
   case deposit r recipient amount d => exact ⟨.deposit r recipient amount d, rfl⟩
-  case depositWithFee r recipient pool ua pa bg d sa =>
-    exact ⟨.depositWithFee r recipient pool ua pa bg d sa, rfl⟩
+  case depositWithFee recipient ua pa d sa =>
+    exact ⟨.depositWithFee recipient ua pa d sa, rfl⟩
   case withdraw r sender amount rcp => exact ⟨.withdraw r sender amount rcp, rfl⟩
 
 /-- A bridge-backed step preserves the conservation equation at a

@@ -266,38 +266,34 @@ The L1 escrow for deposits and withdrawals.
 | E.1.4  | `circuitOpen` modifier — automatic state-driven halt |
 | E.1.5  | `revertToPriorRoot(...)` — dispute-triggered rollback |
 | GP.5.1 | `depositETHWithFee(uint16 chosenFeeBps)` — user-chosen fee-split deposit |
-| GP.5.4 | `depositBoldWithFee(uint256 amount, uint16 chosenFeeBps)` — BOLD fee-split deposit |
+| GP.5.4 | `depositERC20(uint64, IERC20, uint256)` payable — BOLD, with ETH along for action budget |
 | GP.5.5 | `closeBoldCircuit()` / `openBoldCircuit()` / `closeBoldCircuitIfAnyLiquityBranchShutdown()` / `setBoldTvlCap(uint256)` — BOLD circuit breaker + per-BOLD TVL cap |
 | GP.11.1 | `ammSeedRatioBps()` — the immutable deposit-seed ratio + its cap (the embedded-AMM reserve books this WU scaffolded were EXCISED under the one-AMM L2-primary topology) |
 | GP.11.2 | deposit-side AMM seed split — `_registerDepositWithFee` computes `floor(poolAmount * ammSeedRatioBps / 10000)` per fee-split deposit; the split is carried in `DepositWithFeeInitiated.ammSeedAmount`, bound in the `receiptHash`, and credited to the L2 reserve actor by the kernel (the backing wei stays in general escrow) |
 | GP.11.3 | `emergencyDisableAmm()` — one-way kill switch for the L2 AMM (`ammDisasterRecovery` role); flips the state-root-committed `ammDisabled` flag (the L1 `ammSwap` entry point this WU shipped was excised with the L1 venue) |
 | GP.11.9 | gas-cost benchmarks — `test/BenchmarkGasV1_3.t.sol` (per-call gas + exact calldata cost) + committed `test/BenchmarkGasV1_3.gas-baseline.json` + `make snapshot-gas{,-check,-selftest}` + one-sided >5%-increase CI gate + generated runbook table |
 
-**GP.5.1 fee-split deposit.**  `depositETHWithFee(chosenFeeBps)` lets
-the caller pick a fee in basis points within the deployment's
-immutable `[minFeeBps, maxFeeBps]` band (capped above by the
-constitutional `MAX_FEE_BPS_CAP = 5000`).  `msg.value` splits into a
-`userAmount` (credited to the caller on L2) and a `poolAmount` (the
-gas-pool fee); the pool credit converts to an action-budget grant at
-the immutable `weiPerBudgetUnitEth` rate, clamped at
-`MAX_BUDGET_PER_DEPOSIT = 10^12`.  `userAmount + poolAmount =
-msg.value` exactly (the floor-division residue favours the user).  The
-shared `_registerDepositWithFee` helper is resource-generic so the
-GP.5.4 BOLD entry point reuses it.  Coverage:
-`test/BridgeFeeSplit.t.sol` (behavioural) and
-`test/CrossCheck/DepositFeeSplit.t.sol` (byte-for-byte cross-stack
-equivalence against the Lean `deposit_fee_split.json` fixture, via the
-`test/utils/FeeSplitMath.sol` reference).
+**GP.5.1 fee deposit.**  `depositETHWithFee(chosenFeeBps)` lets the
+caller pick a fee in basis points within the deployment's immutable
+`[minFeeBps, maxFeeBps]` band (capped above by the constitutional
+`MAX_FEE_BPS_CAP = 5000`).  `msg.value` splits into a `userAmount`
+(credited to the caller on L2) and a `poolAmount` (the fee);
+`userAmount + poolAmount = msg.value` exactly, the floor-division
+residue going to the user.  On L2 the caller is credited one unit of
+action budget for each whole gwei the gas pool keeps, a rate fixed by
+the protocol, so the bridge holds no price.  Only ETH buys budget.
+Coverage: `test/BridgeFeeSplit.t.sol` (behavioural) and
+`test/CrossCheck/DepositFeeSplit.t.sol` (byte-for-byte against the
+Lean `deposit_fee_split.json` corpus, by the `test/utils/FeeSplitMath.sol`
+reference and on a live bridge).
 
-**GP.5.2 constitutional-cap audit gate.**  The three compile-time
-fee-split caps — `MAX_FEE_BPS_CAP = 5000` (50% max fee),
-`MIN_WEI_PER_BUDGET_UNIT = 1` (rules out divide-by-zero), and
-`MAX_BUDGET_PER_DEPOSIT = 10^12` (per-deposit budget-grant ceiling) —
-are protected by two independent layers.  The compiled-contract pin
-`test/BridgeFeeSplit.t.sol::test_compileTimeCaps_pinned` asserts each
-value through the public getter; the source-level grep gate
-`scripts/audit_compile_time_caps.sh` (run via `make audit-caps`) fails
-before `solc` runs if any literal drifts in `KnomosisBridge.sol`.
+**GP.5.2 constitutional-cap audit gate.**  The compile-time caps, such
+as `MAX_FEE_BPS_CAP = 5000` (50% max fee), are protected by two
+independent layers.  A compiled-contract pin
+(`test/BridgeFeeSplit.t.sol::test_compileTimeCaps_pinned` and its
+siblings) asserts each value through the public getter; the source-level
+gate `scripts/audit_compile_time_caps.sh` (run via `make audit-caps`)
+fails before `solc` runs if any literal drifts in `KnomosisBridge.sol`.
 The gate reads each cap's value *by name* (anchored on `constant
 <name> =`), checks the declared `uintN` width, requires exactly one
 declaration, and matches over a comment-stripped view of the source
@@ -305,7 +301,7 @@ declaration, and matches over a comment-stripped view of the source
 comment cannot mask a drifted real declaration) — so a value change, a
 type narrowing, a missing / duplicated declaration, or a comment-masked
 drift all fail closed, while a value-preserving underscore reformat
-(`1_000_000_000_000` vs `1000000000000`) passes.
+(`100_000` vs `100000`) passes.
 `scripts/audit_compile_time_caps_selftest.sh` (run via `make
 audit-caps-selftest`) proves those behaviours reproducibly — it
 asserts the gate accepts the canonical source and rejects every drift
@@ -317,23 +313,19 @@ pin alongside the full suite.  The gate audits two files:
 `KnomosisBridge.sol` — the authoritative source of these caps — and
 `KnomosisAmmDisasterRecoveryMultisig.sol` (pinning the GP.11.10
 governance constants `MIN_DISABLE_THRESHOLD` / `MAX_SIGNERS` /
-`CONFIRMATION_WINDOW`); the derived Solidity mirror in
-`test/utils/FeeSplitMath.sol` is held equal to the contract getter by
-`test_compileTimeCaps_pinned`, and the Lean mirror by the
-`deposit_fee_split.json` cross-stack corpus.  Changing any cap is a
+`CONFIRMATION_WINDOW`).  Changing any cap is a
 Genesis-Plan §13.6 amendment that triggers the two-reviewer rule; the
 gate's `CAPS` table must be updated in the same PR.  GP.5.5 extends the
 same gate with three address pins for the constitutional Liquity V2
 per-branch TroveManagers (`LIQUITY_V2_TROVE_MANAGER_ETH /
 _WSTETH / _RETH` — the contracts whose `shutdownTime()` the BOLD
-auto-trigger reads) AND a fourth uintN cap
+auto-trigger reads) AND the cap
 (`LIQUITY_ORACLE_READ_GAS = 100k` — the per-TroveManager staticcall
 gas cap that bounds malicious-callee griefing), all under the
 identical dual-layer protection (source gate + runtime pins
 `test_troveManagerConstants_pinned` / `test_liquityOracleReadGas_pinned`);
-the self-test now runs 47 cases (includes a multi-line-declaration
-tolerance check that confirms the gate handles forge-fmt-wrapped
-address pins correctly).  GP.11.1 adds the constitutional cap
+the self-test also confirms that the gate reads a declaration
+forge-fmt wrapped over two lines.  GP.11.1 adds the constitutional cap
 `MAX_AMM_SEED_RATIO_BPS = 8000` (the 80% cap on the deposit→AMM seed
 ratio) to the same gate, with the runtime pin
 `test/AmmStorage.t.sol::test_ammCompileTimeCaps_pinned`.  (The
@@ -357,74 +349,33 @@ no-AMM-setter-selector probe for the "no admin mutation surface"
 criterion, the ratio-invariance of the canonical deposit event, and
 a constructor-guard ordering pin).
 
-**GP.11.2 deposit-side AMM seed split.**  The shared
-`_registerDepositWithFee` computes each fee-split deposit's seed leg
-via the `view _ammSeedSplit(resourceId, poolAmount)` helper:
-`ammSeedAmount = floor(poolAmount * ammSeedRatioBps / 10000)` (0 when
-the AMM is disabled, the seed floors to zero, or the resource is off
-the ETH/BOLD gas legs), leaving the free-pool remainder
-`poolAmount - ammSeedAmount`.  The seed is credited to the L2 reserve
-actor by the kernel; its backing wei stays in the bridge's general
-escrow (ordinary TVL — there are no L1 reserve books).  Conservation
-is exact (`userAmount + ammSeedAmount + freePoolAmount = deposit`).
-Checked arithmetic throughout (`ammSeedRatioBps <= MAX_AMM_SEED_RATIO_BPS =
-8000 < 10000` ⇒ the seed never exceeds the pool fee).  The split is carried
-in the canonical `DepositWithFeeInitiated` event — Workstream GP.11.2
-inserts a `uint256 ammSeedAmount` field after `poolAmount` — and BOUND in
-the `receiptHash` (`keccak256(abi.encode(deploymentId, sender, resourceId,
-token, userAmount, poolAmount, ammSeedAmount, budgetGrant, depositorNonce))`),
-so the L2 reconstructs `freePoolAmount = poolAmount - ammSeedAmount` from one
-event and a replay with a tampered split is rejected (the receiptHash is
-sensitive to `ammSeedAmount`).  This bumps the event's topic-0 hash and the
-receiptHash preimage (a v1.3 wire addition), propagated cross-stack in
-lockstep to the Rust ingestor (`knomosis-l1-ingest`: pinned topic +
-`decode_event` offsets + `amm_seed_amount` variant field) and the
-`deposit_fee_split{,_bold}.json` receiptHash corpora (whose 64 randomised
-entries now draw a random `ammSeedRatioBps ∈ [0, 8000]`, so the binding is
-cross-stack-verified with non-zero seeds — and pinned against a generator
-regression by the `countNonZeroSeed` header, which each consumer
-independently recounts and asserts).  Coverage:
-`test/AmmDepositSeeding.t.sol` (per-leg seed reporting via the event's
-`ammSeedAmount`, the disabled / zero-fee / dust `ammSeedAmount == 0`
-paths, `test_receiptHash_bindsAmmSeedAmount` + the BOLD-leg
-`test_boldReceiptHash_bindsAmmSeedAmount` (tamper-evidence), leg
-independence, `test_cappedDeposit_revertsAndDoesNotSeed` +
-`test_plainDepositETH_doesNotSeed` (negative paths),
-`test_ammSeedSplit_knownVectors` (a non-circular hand-computed anchor
-for the reference), `test_gas_seedingOverhead` (a COMPARATIVE gas
-pin: enabled − disabled overhead, far tighter than an absolute
-envelope) and three conservation fuzz tests), plus the
-`BridgeFeeSplitBold.t.sol::test_e2e_ammReserveSurvivesBoldWithdrawal`
-end-to-end test (the seed's escrow BACKING survives a withdrawal that
-drains all non-seed value — the irreducible TVL floor behind the L2
-reserve actor) and the `ammSeedSplit` reference in
-`test/utils/FeeSplitMath.sol`.
+**GP.11.2 deposit-side AMM seed split.**  A fee deposit's seed leg is
+`ammSeedAmount = floor(poolAmount * ammSeedRatioBps / 10000)`, computed
+by the `view _ammSeedSplit(poolAmount)` helper: 0 when the AMM is
+disabled, when BOLD is, or when the seed floors to zero.  The gas pool
+keeps `poolAmount - ammSeedAmount`.  The seed is credited to the L2
+reserve actor by the kernel; its backing wei stays in the bridge's
+general escrow (ordinary TVL — there are no L1 reserve books).  The
+split is carried in the `DepositWithFeeInitiated` event and bound in the
+receipt, `keccak256(abi.encode(deploymentId, sender, 0, userAmount,
+poolAmount, ammSeedAmount, depositorNonce))` with the ETH resource id
+third, so a replay with a tampered split hashes differently.  An indexer
+tracking the L2 pool's reserve accumulates `ammSeedAmount` or reads the
+reserve actor's balances from the L2.  Coverage:
+`test/AmmDepositSeeding.t.sol` (the event's seed at each kind of ratio,
+the zero-fee and dust cases, the receipt's binding, the deposits that
+seed nothing, a comparative gas pin and the conservation fuzz test).
 
-*Integrator / operator notes.*  (1) The canonical event carries the
-per-deposit seed (`ammSeedAmount`), not a resulting reserve balance;
-an indexer tracking the L2 pool's reserve accumulates `ammSeedAmount`
-across deposits or reads the reserve actor's balances from the L2
-(the design deliberately folds the split into the single canonical
-event rather than emitting a separate Uniswap-style `Sync`).
-(2) GP.11.2 changed the `DepositWithFeeInitiated` topic-0 hash
-(`0xdffb2055…e4c8f5`) and its `receiptHash` preimage (the v1.3 wire
-addition).  Any off-chain consumer pinned to the pre-GP.11.2 topic must
-re-pin to the new one (the bundled Rust `knomosis-l1-ingest` already does);
-an AMM-disabled deployment emits the same new event with `ammSeedAmount ==
-0`, so there is no behavioural difference beyond the wire format.
-
-**GP.5.4 BOLD fee-split deposit.**  `depositBoldWithFee(amount,
-chosenFeeBps)` is the BOLD-currency mirror of `depositETHWithFee`:
-identical fee-split arithmetic and the same resource-generic
-`_registerDepositWithFee` bookkeeping, but value arrives as the pinned
-BOLD ERC-20 via `safeTransferFrom` (with a balance-delta check that
-rejects a fee-on-transfer / rebase token, reverting
-`BoldTransferAmountMismatch`), the pool credit accrues at
-`RESOURCE_ID_BOLD = 1`, and the budget grant uses the immutable
-`weiPerBudgetUnitBold` rate.  BOLD support is **opt-in**: the
+**GP.5.4 BOLD deposits.**  BOLD is deposited by
+`depositERC20(RESOURCE_ID_BOLD, boldToken, amount)` like any other
+ERC-20, with the same balance-delta check against fee-on-transfer and
+rebasing tokens, plus the two GP.5.5 checks below.  The function is
+payable: ETH sent along is registered as a second deposit, all of it
+fee, so a depositor of another asset arrives on L2 with action budget.
+BOLD support is **opt-in**: the
 constructor takes a `boldTokenAddress` that is either `address(0)`
 (BOLD disabled — the bridge still deploys on chains without BOLD, and
-the entry point reverts `BoldNotEnabled`) or a valid BOLD token.  The
+a BOLD deposit reverts `UnsupportedResource`) or a valid BOLD token.  The
 token is **chain-conditional** (a §13.6 amendment): on **mainnet**
 (chainid 1) it must equal the constitutional pin `BOLD_TOKEN_ADDRESS`
 (`0x6440f144b7e50D6a8439336510312d2F54beB01D`); on **any other chain**
@@ -432,18 +383,12 @@ token is **chain-conditional** (a §13.6 amendment): on **mainnet**
 operator-supplied chain-native BOLD token.  In either case the
 constructor cross-checks `boldToken.symbol() == EXPECTED_BOLD_SYMBOL`
 (defence-in-depth — a reverting, absent, or mismatched symbol fails
-construction) and requires `weiPerBudgetUnitBold >=
-MIN_WEI_PER_BUDGET_UNIT`.  The effective token is exposed via the
-`boldToken()` immutable.  Coverage:
-`test/BridgeFeeSplitBold.t.sol` (behavioural mirror of the ETH suite
-plus the non-conformant BOLD mocks — fee-on-transfer,
-false-returning transfer, wrong / reverting / absent symbol, opt-out)
-and `test/CrossCheck/DepositFeeSplitBold.t.sol` (byte-for-byte
-cross-stack equivalence against the Lean `deposit_fee_split_bold.json`
-fixture, including a live-contract per-entry deposit check), with the
-BOLD mocks in `test/utils/MockBold.sol`, and a full end-to-end deposit
--> escrow -> attested-state-root -> finalise -> `withdrawWithProof` ->
-replay-rejection lifecycle test.  When BOLD is enabled the constructor
+construction).  The effective token is exposed via the
+`boldToken()` immutable.  Coverage: `test/BoldDeposit.t.sol` (the
+constructor's checks, the non-conformant mocks of
+`test/utils/MockBold.sol`, deposits with and without ETH along, and an
+end-to-end deposit -> escrow -> attested-state-root -> finalise ->
+`withdrawWithProof` -> replay-rejection test).  When BOLD is enabled the constructor
 AUTO-BINDS `(RESOURCE_ID_BOLD -> boldToken)` in the resource map
 and reserves both from the deployer's map (`BoldResourceReserved`), so
 BOLD withdrawals via `withdrawWithProof` always resolve to the effective
@@ -464,8 +409,7 @@ bridge itself; `BoldRolesNotDistinct` / `BoldRoleIsBridge` enforce).
 
 1. **Per-currency circuit breaker.**  `closeBoldCircuit()` /
    `openBoldCircuit()` (`onlyBoldCircuitBreaker`) toggle
-   `boldCircuitClosed`, which the `boldCircuitOpen` modifier on
-   `depositBoldWithFee` enforces.  A closed BOLD circuit halts *only*
+   `boldCircuitClosed`, which `depositERC20` checks for BOLD.  A closed BOLD circuit halts *only*
    BOLD deposits — ETH deposits and *all* withdrawals (including BOLD)
    keep working (the "deposits halted, withdrawals continue" posture
    used by established bridges during a depeg event).
@@ -502,7 +446,7 @@ bridge itself; `BoldRolesNotDistinct` / `BoldRoleIsBridge` enforce).
    commitment; it defaults to 0 (fails closed) when a deployer leaves
    it unset.
 
-Coverage: `test/BoldCircuitBreaker.t.sol` (82 cases incl. a stateful
+Coverage: `test/BoldCircuitBreaker.t.sol` (incl. a stateful
 Foundry-invariant suite — manual + auto circuit toggling, access
 control + least-privilege separation + roles-not-distinct +
 role-is-bridge + TM-distinctness constructor guards, per-branch
@@ -517,7 +461,7 @@ per-branch oracle-fault tests for FOUR fault classes (wrong-size /
 oversized / revert / code-removed) × three branches = 12 cases,
 three mutating-callee tests proving the staticcall context blocks
 SSTORE, three constructor-revert-ordering pins, a malicious-BOLD
-reentrancy attack test on `depositBoldWithFee`, two grief-bounded
+reentrancy attack test on `depositERC20`, two grief-bounded
 gas tests pinning the `LIQUITY_ORACLE_READ_GAS` cap, seven
 gas-regression smoke tests, and three Foundry-invariant tests
 (`boldTotalLockedValue <= totalLockedValue`,
@@ -533,7 +477,7 @@ circuit and the branch-shutdown signal calibration.
 
 **GP.11.9 gas-cost benchmarks.**  `test/BenchmarkGasV1_3.t.sol` pins a
 deterministic gas baseline for every v1.3 L1 operation and the
-round-trip exit legs: `depositETHWithFee` / `depositBoldWithFee` in
+round-trip exit legs: `depositETHWithFee` / a BOLD `depositERC20` in
 first-deposit and repeat shapes, the BOLD `approve` prerequisite
 (measured against the OZ-faithful `MockBoldOz`, whose
 `_spendAllowance` skips the allowance write at max allowance exactly

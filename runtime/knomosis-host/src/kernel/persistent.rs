@@ -13,7 +13,6 @@ use std::process::{Command, Stdio};
 use knomosis_kernel_process::{KernelCommand, KernelProcess, KernelProcessError, Status};
 
 use super::{Kernel, KernelResponse};
-use crate::budget::{BudgetPolicy, BudgetPricing};
 use crate::verdict::Verdict;
 
 /// The deployment's settings, each a flag of the `knomosis` binary.  The
@@ -23,13 +22,11 @@ use crate::verdict::Verdict;
 pub struct KernelSettings {
     /// The deployment id, in hex.
     pub deployment_id: Option<String>,
-    /// The budget policy of the genesis state (GP.6.2).
-    pub budget_policy: Option<BudgetPolicy>,
+    /// What one action costs, in budget units (one unit is a gwei).
+    pub action_cost: Option<u64>,
     /// The gas pool's per-action drain caps in ETH and BOLD (GP.7.4);
     /// `None` is a deployment without the pool.
     pub gas_pool: Option<(u64, u64)>,
-    /// What budget costs and refunds pay (GP.9.1, CB.6).
-    pub budget_pricing: Option<BudgetPricing>,
     /// The genesis key registry, as canonical `actor:hex` entries
     /// ([`crate::config::parse_genesis_key`]).
     pub genesis_keys: Vec<String>,
@@ -47,27 +44,12 @@ impl KernelSettings {
         if let Some(hex) = &self.deployment_id {
             set("--deployment-id", hex.clone());
         }
-        if let Some(BudgetPolicy::Bounded {
-            free_tier,
-            action_cost,
-            current_epoch,
-            epoch_length,
-        }) = self.budget_policy
-        {
-            set("--budget-policy", "bounded".to_owned());
-            set("--free-tier", free_tier.to_string());
-            set("--action-cost", action_cost.to_string());
-            set("--current-epoch", current_epoch.to_string());
-            set("--epoch-length", epoch_length.to_string());
+        if let Some(cost) = self.action_cost {
+            set("--action-cost", cost.to_string());
         }
         if let Some((eth, bold)) = self.gas_pool {
             set("--gas-pool-eth-cap", eth.to_string());
             set("--gas-pool-bold-cap", bold.to_string());
-        }
-        if let Some(pricing) = self.budget_pricing {
-            for (flag, value) in pricing.flags() {
-                set(flag, value.to_string());
-            }
         }
         for key in &self.genesis_keys {
             set("--genesis-key", key.clone());
@@ -177,7 +159,6 @@ impl Kernel for PersistentKernel {
 #[cfg(test)]
 mod tests {
     use super::{KernelSettings, PersistentKernel};
-    use crate::budget::{BudgetPolicy, BudgetPricing};
     use crate::kernel::Kernel;
     use crate::verdict::Verdict;
     use knomosis_kernel_process::{KernelCommand, KernelProcess};
@@ -187,29 +168,18 @@ mod tests {
     #[test]
     fn settings_become_flags() {
         assert!(KernelSettings::default().flags().is_empty());
-        let pricing = BudgetPricing::default();
         let settings = KernelSettings {
             deployment_id: Some("ab12".to_owned()),
-            budget_policy: Some(BudgetPolicy::mk_bounded(5, 2, 1, 100)),
+            action_cost: Some(2),
             gas_pool: Some((1000, 3000)),
-            budget_pricing: Some(pricing),
             genesis_keys: vec!["0:02aa".to_owned(), "7:03bb".to_owned()],
             allow_fallback_crypto: true,
         };
-        let mut expected = "--deployment-id ab12 --budget-policy bounded --free-tier 5 \
-             --action-cost 2 --current-epoch 1 --epoch-length 100 \
-             --gas-pool-eth-cap 1000 --gas-pool-bold-cap 3000"
+        let expected: Vec<_> = "--deployment-id ab12 --action-cost 2 \
+             --gas-pool-eth-cap 1000 --gas-pool-bold-cap 3000 \
+             --genesis-key 0:02aa --genesis-key 7:03bb --allow-fallback-hash"
             .split_whitespace()
-            .map(str::to_owned)
-            .collect::<Vec<_>>();
-        for (flag, value) in pricing.flags() {
-            expected.extend([flag.to_owned(), value.to_string()]);
-        }
-        expected.extend(
-            "--genesis-key 0:02aa --genesis-key 7:03bb --allow-fallback-hash"
-                .split_whitespace()
-                .map(str::to_owned),
-        );
+            .collect();
         assert_eq!(settings.flags(), expected);
     }
 

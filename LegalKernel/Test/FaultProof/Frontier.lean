@@ -15,9 +15,8 @@ the same-cell case it exists to get right.
 module's FIRST test is the duplicate-cell one rather than its last.
 The corpus cannot see the question: `deriveTransferBalances` at an
 alias returns BOTH entries equal, and every sibling in the
-`derive*Balances` family is alias-aware the same way, so the three
-duplicate probes (`selfTransfer`, `depositWithFeeSelf`,
-`topUpActionBudgetForSelf`) pass under a first-occurrence rule and a
+`derive*Balances` family is alias-aware the same way, so the
+duplicate probes (`selfTransfer`, `depositWithFeeSelf`) pass under a first-occurrence rule and a
 last-occurrence one alike.  A dedup bug is invisible to them.
 
 So the tests here are ordered by what they discriminate, not by what
@@ -44,6 +43,7 @@ open LegalKernel
 open LegalKernel.Runtime (hashBytes)
 open LegalKernel.FaultProof
 open LegalKernel.Authority
+open LegalKernel.Bridge (gasPoolActor)
 open LegalKernel.Test
 
 namespace LegalKernel.Test.FaultProof.Frontier
@@ -53,11 +53,11 @@ namespace LegalKernel.Test.FaultProof.Frontier
     for free, which is why it is the shape the design has to survive
     rather than an edge case it may decline. -/
 def selfTransferCells : List CellTag :=
-  [ .balance 1 7, .balance 1 7, .nonce 7, .epochBudget 7 ]
+  [ .balance 1 7, .balance 1 7, .nonce 7, .budget 7 ]
 
 /-- The same step's DISTINCT-cell sibling, for contrast. -/
 def transferCells : List CellTag :=
-  [ .balance 1 7, .balance 1 8, .nonce 7, .epochBudget 7 ]
+  [ .balance 1 7, .balance 1 8, .nonce 7, .budget 7 ]
 
 /-- Tests. -/
 def tests : List TestCase :=
@@ -192,14 +192,11 @@ def tests : List TestCase :=
         -- aliased cell is the observable consequence: it refuses only
         -- on disagreement, and there is none to find.
         let read : BalanceReader := fun _ _ => some 100
-        let aliased : List Action :=
-          [ .transfer 1 7 7 30                 -- sender = receiver
-          , .depositWithFee 1 7 7 30 5 0 0 2   -- recipient = pool
-          , .topUpActionBudget 1 30 0 7        -- payer = pool
-          , .topUpActionBudgetFor 7 1 30 0 7   -- recipient = payer = pool
-          , .claimBudgetRefund 1 3 10 7        -- pool = claimant
-          , .reclaimAmmReserves 1 100 7 7 ]    -- reserve = pool
-        for a in aliased do
+        let aliased : List (Action × (ResourceId × ActorId)) :=
+          [ (.transfer 1 7 7 30, (1, 7))                       -- sender = receiver
+          , (.depositWithFee gasPoolActor 30 5 0 2, (0, gasPoolActor)) -- recipient = pool
+          , (.reclaimAmmReserves 1 100 7 7, (1, 7)) ]          -- reserve = pool
+        for (a, (r, x)) in aliased do
           match plannedBalances read a 7 with
           | none      => assertEq (expected := "some") (actual := "none")
                            "the aliased variant plans"
@@ -207,7 +204,7 @@ def tests : List TestCase :=
               assertEq (expected := true) (actual := aliasConsistent plan)
                 "the aliased plan agrees"
               assertEq (expected := true)
-                (actual := (plannedBalanceAt? plan 1 7).isSome)
+                (actual := (plannedBalanceAt? plan r x).isSome)
                 "the lookup resolves rather than refusing"
     }
   , -- The order primitives the frontier is built on.
@@ -285,7 +282,7 @@ def tests : List TestCase :=
         -- Computing it on a real write set is the value-level check
         -- that the theorem is about the function the code runs.
         let cells : List CellTag :=
-          [.budgetPolicy, .balance 1 7, .balance 1 8, .nonce 7, .epochBudget 7]
+          [.actionCost, .balance 1 7, .balance 1 8, .nonce 7, .budget 7]
         for t in cells do
           for u in cells do
             if (smtCellKey hashBytes t == smtCellKey hashBytes u) == false then

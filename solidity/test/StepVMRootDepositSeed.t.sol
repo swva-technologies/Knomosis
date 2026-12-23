@@ -57,31 +57,24 @@ contract StepVMRootDepositSeedProxy {
 contract StepVMRootDepositSeedTest is Test {
     StepVMRootDepositSeedProxy internal proxy;
 
-    /// @dev The canonical fixture's actors and resource.
-    uint64 internal constant R = 1;
+    /// @dev The canonical fixture's actors.
     uint64 internal constant RECIPIENT = 10;
-    uint64 internal constant POOL = 99;
     uint64 internal constant SIGNER = 0; // bridgeActor signs deposits.
 
     function setUp() public {
         proxy = new StepVMRootDepositSeedProxy();
     }
 
-    /// @dev The 136-byte kind-19 field layout: r at 0, recipient at 8,
-    ///      poolActor at 16, userAmount at 24 (32 bytes), poolAmount
-    ///      at 56 (32 bytes), budgetGrant at 88, depositId at 96, and
-    ///      the Workstream SB APPENDED seedAmount at 104 (32 bytes).
+    /// @dev The 112-byte kind-19 field layout: recipient at 0,
+    ///      userAmount at 8 (32 bytes), poolAmount at 40 (32 bytes),
+    ///      depositId at 72 and seedAmount at 80 (32 bytes).
     function _fields(
         uint64 recipient,
-        uint64 poolActor,
         uint256 userAmount,
         uint256 poolAmount,
         uint256 seedAmount
     ) internal pure returns (bytes memory) {
-        return abi.encodePacked(
-            uint64(R), recipient, poolActor,
-            userAmount, poolAmount,
-            uint64(5), uint64(42), seedAmount);
+        return abi.encodePacked(recipient, userAmount, poolAmount, uint64(42), seedAmount);
     }
 
     /* ---------------------------------------------------------- */
@@ -89,43 +82,41 @@ contract StepVMRootDepositSeedTest is Test {
     /* ---------------------------------------------------------- */
 
     /// @notice The write set is the three balance cells in the law's
-    ///         write order — the seed target pinned to the canonical
-    ///         AMM reserve actor, never read from calldata — then the
+    ///         write order, in ETH — the pool and the reserve pinned to
+    ///         their canonical actors, never read from calldata — then the
     ///         consumed cell, the uniform pair, and the recipient's
     ///         budget cell.
     function test_writeSet_is_the_three_legs_plus_records() public view {
         StepWrites.Cell[] memory cells =
-            proxy.deriveWriteSet(19, _fields(RECIPIENT, POOL, 7, 3, 2), SIGNER);
+            proxy.deriveWriteSet(19, _fields(RECIPIENT, 7, 3, 2), SIGNER);
         assertEq(cells.length, 7, "seven cells");
         assertEq(cells[0].kind, 0, "cell 0 balance");
-        assertEq(cells[0].keyA, R, "cell 0 resource");
+        assertEq(cells[0].keyA, 0, "cell 0 resource");
         assertEq(cells[0].keyB, RECIPIENT, "cell 0 recipient");
         assertEq(cells[1].kind, 0, "cell 1 balance");
-        assertEq(cells[1].keyB, POOL, "cell 1 pool");
+        assertEq(cells[1].keyB, StepWrites.GAS_POOL_ACTOR, "cell 1 pool");
         assertEq(cells[2].kind, 0, "cell 2 balance");
-        assertEq(cells[2].keyA, R, "cell 2 resource");
+        assertEq(cells[2].keyA, 0, "cell 2 resource");
         assertEq(
             cells[2].keyB, StepWrites.AMM_RESERVE_ACTOR,
-            "cell 2 is the PINNED reserve actor"
+            "cell 2 reserve"
         );
         assertEq(cells[3].kind, 4, "cell 3 bridgeConsumed");
         assertEq(cells[3].keyA, 42, "cell 3 depositId");
         assertEq(cells[4].kind, 1, "cell 4 nonce");
         assertEq(cells[4].keyA, SIGNER, "cell 4 signer");
-        assertEq(cells[5].kind, 13, "cell 5 epochBudget");
+        assertEq(cells[5].kind, 13, "cell 5 budget");
         assertEq(cells[5].keyA, SIGNER, "cell 5 signer");
-        assertEq(cells[6].kind, 13, "cell 6 epochBudget");
-        assertEq(cells[6].keyA, RECIPIENT, "cell 6 grant recipient");
+        assertEq(cells[6].kind, 13, "cell 6 budget");
+        assertEq(cells[6].keyA, RECIPIENT, "cell 6 credited actor");
     }
 
-    /// @notice 135 bytes is one short of the widened layout and must
-    ///         be refused — the appended seed field is load-bearing,
-    ///         not optional.
-    function test_writeSet_refuses_the_preSeed_layout() public {
-        bytes memory short_ = new bytes(135);
+    /// @notice One byte short of the layout is refused.
+    function test_writeSet_refuses_short_fields() public {
+        bytes memory short_ = new bytes(111);
         vm.expectRevert(
             abi.encodeWithSelector(
-                StepWrites.ActionFieldsTooShort.selector, uint8(19), uint256(135)));
+                StepWrites.ActionFieldsTooShort.selector, uint8(19), uint256(111)));
         proxy.deriveWriteSet(19, short_, SIGNER);
     }
 
@@ -136,7 +127,7 @@ contract StepVMRootDepositSeedTest is Test {
     /// @notice Distinct actors: recipient +7, pool +(3−2), reserve +2.
     function test_three_legs_split_the_fee() public view {
         (uint256 n0, uint256 n1, uint256 n2, uint256 n3) = proxy.planBalances4(
-            19, _fields(RECIPIENT, POOL, 7, 3, 2), SIGNER, 40, 5, 0, 77);
+            19, _fields(RECIPIENT, 7, 3, 2), SIGNER, 40, 5, 0, 77);
         assertEq(n0, 47, "recipient +userAmount");
         assertEq(n1, 6, "pool +(poolAmount - seedAmount)");
         assertEq(n2, 2, "reserve +seedAmount");
@@ -147,7 +138,7 @@ contract StepVMRootDepositSeedTest is Test {
     ///         cell is planned at its pre-value.
     function test_zero_seed_keeps_the_fee_on_the_pool() public view {
         (uint256 n0, uint256 n1, uint256 n2,) = proxy.planBalances4(
-            19, _fields(RECIPIENT, POOL, 7, 3, 0), SIGNER, 40, 5, 9, 0);
+            19, _fields(RECIPIENT, 7, 3, 0), SIGNER, 40, 5, 9, 0);
         assertEq(n0, 47, "recipient +userAmount");
         assertEq(n1, 8, "pool +poolAmount");
         assertEq(n2, 9, "reserve untouched");
@@ -156,7 +147,7 @@ contract StepVMRootDepositSeedTest is Test {
     /// @notice Full seed: the whole fee reaches the reserve.
     function test_full_seed_reaches_the_reserve() public view {
         (, uint256 n1, uint256 n2,) = proxy.planBalances4(
-            19, _fields(RECIPIENT, POOL, 7, 3, 3), SIGNER, 40, 5, 9, 0);
+            19, _fields(RECIPIENT, 7, 3, 3), SIGNER, 40, 5, 9, 0);
         assertEq(n1, 5, "pool +0");
         assertEq(n2, 12, "reserve +poolAmount");
     }
@@ -168,7 +159,7 @@ contract StepVMRootDepositSeedTest is Test {
     ///         would instead revert, and a revert is not a verdict.
     function test_over_seed_is_a_noop() public view {
         (uint256 n0, uint256 n1, uint256 n2,) = proxy.planBalances4(
-            19, _fields(RECIPIENT, POOL, 7, 3, 4), SIGNER, 40, 5, 9, 0);
+            19, _fields(RECIPIENT, 7, 3, 4), SIGNER, 40, 5, 9, 0);
         assertEq(n0, 40, "recipient unchanged");
         assertEq(n1, 5, "pool unchanged");
         assertEq(n2, 9, "reserve unchanged");
@@ -178,7 +169,7 @@ contract StepVMRootDepositSeedTest is Test {
     ///         split — a partial application is never planned.
     function test_recipient_ceiling_refuses_the_split() public view {
         (uint256 n0, uint256 n1, uint256 n2,) = proxy.planBalances4(
-            19, _fields(RECIPIENT, POOL, 7, 3, 2), SIGNER,
+            19, _fields(RECIPIENT, 7, 3, 2), SIGNER,
             type(uint256).max, 5, 9, 0);
         assertEq(n0, type(uint256).max, "recipient unchanged");
         assertEq(n1, 5, "pool unchanged");
@@ -189,7 +180,7 @@ contract StepVMRootDepositSeedTest is Test {
     ///         conjunct: the earlier legs must not fire either.
     function test_seed_ceiling_refuses_the_split() public view {
         (uint256 n0, uint256 n1, uint256 n2,) = proxy.planBalances4(
-            19, _fields(RECIPIENT, POOL, 7, 3, 2), SIGNER,
+            19, _fields(RECIPIENT, 7, 3, 2), SIGNER,
             40, 5, type(uint256).max, 0);
         assertEq(n0, 40, "recipient unchanged");
         assertEq(n1, 5, "pool unchanged");
@@ -205,23 +196,10 @@ contract StepVMRootDepositSeedTest is Test {
     ///         write landing on the shared cell.
     function test_recipient_pool_alias_chains() public view {
         (uint256 n0, uint256 n1, uint256 n2,) = proxy.planBalances4(
-            19, _fields(RECIPIENT, RECIPIENT, 7, 3, 2), SIGNER, 40, 40, 0, 0);
+            19, _fields(StepWrites.GAS_POOL_ACTOR, 7, 3, 2), SIGNER, 40, 40, 0, 0);
         assertEq(n0, 48, "shared cell: 40 + 7 + (3 - 2)");
         assertEq(n1, 48, "both slots publish the same value");
         assertEq(n2, 2, "reserve +seedAmount");
-    }
-
-    /// @notice pool = reserve: the seed leg reads the net leg's write,
-    ///         so the shared cell nets back to the FULL fee and both
-    ///         slots publish it.
-    function test_pool_reserve_alias_nets_the_full_fee() public view {
-        (uint256 n0, uint256 n1, uint256 n2,) = proxy.planBalances4(
-            19,
-            _fields(RECIPIENT, StepWrites.AMM_RESERVE_ACTOR, 7, 3, 2),
-            SIGNER, 40, 5, 5, 0);
-        assertEq(n0, 47, "recipient +userAmount");
-        assertEq(n1, 8, "shared cell: 5 + (3 - 2) + 2");
-        assertEq(n2, 8, "both slots publish the same value");
     }
 
     /// @notice recipient = reserve: the seed leg reads the recipient's
@@ -230,7 +208,7 @@ contract StepVMRootDepositSeedTest is Test {
     function test_recipient_reserve_alias_chains() public view {
         (uint256 n0, uint256 n1, uint256 n2,) = proxy.planBalances4(
             19,
-            _fields(StepWrites.AMM_RESERVE_ACTOR, POOL, 7, 3, 2),
+            _fields(StepWrites.AMM_RESERVE_ACTOR, 7, 3, 2),
             SIGNER, 40, 5, 40, 0);
         assertEq(n0, 49, "shared cell: 40 + 7 + 2");
         assertEq(n1, 6, "pool +(poolAmount - seedAmount)");

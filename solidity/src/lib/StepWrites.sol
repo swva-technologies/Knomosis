@@ -13,57 +13,35 @@ import {SmtMultiVerifier} from "./SmtMultiVerifier.sol";
 ///         each written cell's new value DERIVED from the proven
 ///         pre-values, in canonical CBE bytes.
 ///
-/// @dev    **Why derived and not supplied.**  Once `executeStep`
-///         returns a state root, it folds a list of writes into the
-///         pre-root.  A fold over writes the RESPONDER supplies is not
-///         adjudication — a party free to choose the `newValue` column
-///         folds to a root of their choosing and wins every game.  The
-///         fold is sound only over a write list the verifier derived
-///         itself, which is what these functions are.
+/// @dev    **Why derived and not supplied.**  The terminal step folds a
+///         list of writes into the pre-root.  A fold over writes the
+///         RESPONDER supplies is not adjudication: a party free to
+///         choose the new values folds to a root of their choosing and
+///         wins every game.
 ///
-///         **Scope: the two cells every action writes.**  The nonce
-///         and the epoch budget are declared by `Action.writeCells` on
-///         all twenty-five variants, and `stepVMHash` reads and emits
-///         BALANCE cells only — so these are exactly the cells the
-///         current step VM is silent about, and the ones its output
-///         would be wrong about for every action the moment it is
-///         compared against a state root.  The per-variant balance
-///         derivations follow.
-///
-///         Lean mirrors, each with a `*_correct` theorem against
-///         `getCellValue (productionApplyBudget es st idx)`:
-///         `deriveNonceCellValue`, `deriveEpochBudget` /
-///         `deriveEpochBudgetCellValue`,
-///         `productionApplyBudget_epochBudgets_eq`.
+///         Two cells are written by every action, the signer's nonce
+///         and its action budget; the rest vary by action.  Each
+///         derivation has a `*_correct` theorem in Lean against the
+///         state the sequencer publishes.
 library StepWrites {
-    /// @notice An actor's budget, as the epoch-budget cell carries it.
-    /// @dev    Both components in ONE cell, so a proof cannot open the
-    ///         balance without also fixing the epoch it belongs to —
-    ///         reading them apart would let a stale-epoch balance be
-    ///         presented as current.
-    struct ActorBudget {
-        uint256 lastSeenEpoch;
-        uint256 budgetBalance;
-    }
-
-    /// @notice The deployment's budget policy, as its cell carries it.
-    struct BudgetPolicy {
-        uint256 freeTier;
-        uint256 actionCost;
-        uint256 currentEpoch;
-        uint256 epochLength;
-    }
-
     /// @notice A cell value did not decode as the shape its kind
     ///         requires.
     /// @dev    Fail-closed, and deliberately not a default: a nonce
-    ///         defaulting to zero is a replay, and a budget defaulting
-    ///         to a fresh free tier is minting.
+    ///         defaulting to zero is a replay, and an action cost
+    ///         defaulting to zero is free actions.
     error MalformedCellValue();
 
-    /// @notice The bridge actor, exempt from the budget consume.
+    /// @notice The bridge actor, exempt from the action cost.
     ///         Mirrors `LegalKernel.Bridge.bridgeActor`.
     uint64 internal constant BRIDGE_ACTOR = 0;
+
+    /// @notice The gas pool actor, which every budget purchase pays.
+    ///         Mirrors `LegalKernel.Bridge.gasPoolActor`.
+    uint64 internal constant GAS_POOL_ACTOR = 1;
+
+    /// @notice How many wei buy one unit of action budget: one gwei.
+    ///         Mirrors `LegalKernel.Authority.weiPerBudgetUnit`.
+    uint256 internal constant WEI_PER_BUDGET_UNIT = 1 gwei;
 
     /// @notice The canonical AMM reserve actor — the seed leg's target
     ///         (Workstream SB).  Mirrors `LegalKernel.Bridge.ammReserveActor`,
@@ -97,53 +75,33 @@ library StepWrites {
         return SmtMultiVerifier.reverseBytes(word);
     }
 
-    /// @dev Read one CBE uint at `offset`.  Reverts on a wrong tag; the
-    ///      caller has checked the length of the whole value.
-    function _readUint(bytes memory data, uint256 offset)
-        private
-        pure
-        returns (uint256 v)
-    {
-        if (uint8(data[offset]) != CBEEncode.CBE_TAG_UINT) revert MalformedCellValue();
-        return uint64(_readLittleEndian(data, offset + 1));
-    }
-
-    /// @notice Decode a nonce cell.
+    /// @notice Decode a counter cell: a nonce, the withdrawal counter,
+    ///         a budget or the action cost.
     /// @dev    The residual must be EMPTY: a cell holds exactly one
     ///         encoded value, so trailing bytes mean the responder
     ///         appended something, and accepting them would let two
     ///         distinct bundles derive the same write.
-    function decodeNonce(bytes memory value) internal pure returns (uint256) {
+    function decodeCounter(bytes memory value) internal pure returns (uint256) {
         if (value.length != CBE_UINT_LEN) revert MalformedCellValue();
-        return _readUint(value, 0);
-    }
-
-    /// @dev Read one CBE amount at `offset`.  The 33-byte sibling of
-    ///      `_readUint`, and a SEPARATE tag: a balance and a counter
-    ///      holding the same number are different cell values, which is
-    ///      what stops a proof opening one from being replayed as the
-    ///      other.
-    function _readAmount(bytes memory data, uint256 offset)
-        private
-        pure
-        returns (uint256 v)
-    {
-        if (uint8(data[offset]) != CBEEncode.CBE_TAG_AMOUNT) revert MalformedCellValue();
-        return _readLittleEndian(data, offset + 1);
+        if (uint8(value[0]) != CBEEncode.CBE_TAG_UINT) revert MalformedCellValue();
+        return uint64(_readLittleEndian(value, 1));
     }
 
     /// @notice Decode a balance cell.
     ///
-    /// @dev    The canonically-ABSENT balance decodes here too — it is
+    /// @dev    The 33-byte sibling of `decodeCounter`, with a SEPARATE
+    ///         tag: a balance and a counter holding the same number are
+    ///         different cell values, which is what stops a proof
+    ///         opening one from being replayed as the other.
+    ///
+    ///         The canonically-ABSENT balance decodes here too — it is
     ///         the amount head over zero, not an empty buffer — so a
     ///         step crediting a fresh actor reads its pre-value through
-    ///         this function like any other.  That is why absence is a
-    ///         VALUE rather than a missing cell: the alternative would
-    ///         need a second read path exercised on the first line of
-    ///         the first handler.
+    ///         this function like any other.
     function decodeAmount(bytes memory value) internal pure returns (uint256) {
         if (value.length != CBE_AMOUNT_LEN) revert MalformedCellValue();
-        return _readAmount(value, 0);
+        if (uint8(value[0]) != CBEEncode.CBE_TAG_AMOUNT) revert MalformedCellValue();
+        return _readLittleEndian(value, 1);
     }
 
     /// @notice Read a big-endian unsigned integer of `width` bytes from
@@ -167,252 +125,60 @@ library StepWrites {
         return uint256(bytes32(fields[offset:offset + width])) >> (256 - 8 * width);
     }
 
-    /// @notice Decode an epoch-budget cell: two uints in sequence.
-    function decodeActorBudget(bytes memory value)
-        internal
-        pure
-        returns (ActorBudget memory)
-    {
-        if (value.length != 2 * CBE_UINT_LEN) revert MalformedCellValue();
-        return ActorBudget({
-            lastSeenEpoch: _readUint(value, 0),
-            budgetBalance: _readUint(value, CBE_UINT_LEN)
-        });
-    }
+    /* ---------------------------------------------------------- */
+    /* The counter cells                                          */
+    /* ---------------------------------------------------------- */
 
-    /// @notice Decode a budget-policy cell.
-    /// @dev    Five uints: a constructor tag (always `0`, since
-    ///         `BudgetPolicy` has one constructor) then the four
-    ///         fields.  The tag is CHECKED rather than skipped — an
-    ///         unknown one means a policy this verifier does not model,
-    ///         and guessing at it would adjudicate under the wrong
-    ///         rules.  So is an action cost of zero, which no policy
-    ///         has: Lean's constructor clamps it to one.
-    function decodeBudgetPolicy(bytes memory value)
-        internal
-        pure
-        returns (BudgetPolicy memory policy)
-    {
-        if (value.length != 5 * CBE_UINT_LEN) revert MalformedCellValue();
-        if (_readUint(value, 0) != 0) revert MalformedCellValue();
-        policy = BudgetPolicy({
-            freeTier: _readUint(value, CBE_UINT_LEN),
-            actionCost: _readUint(value, 2 * CBE_UINT_LEN),
-            currentEpoch: _readUint(value, 3 * CBE_UINT_LEN),
-            epochLength: _readUint(value, 4 * CBE_UINT_LEN)
-        });
-        if (policy.actionCost == 0) revert MalformedCellValue();
-    }
-
-    /// @notice The policy the entry at `l2LogIndex` runs under: the
-    ///         proven one, with its epoch advanced when the index
-    ///         crosses a positive multiple of the epoch length.
-    /// @dev    Mirrors `BudgetPolicy.advanceEpoch`.  An epoch length of
-    ///         zero turns advancement off.
-    function budgetPolicyAt(bytes memory policyValue, uint256 l2LogIndex)
-        internal
-        pure
-        returns (BudgetPolicy memory policy)
-    {
-        policy = decodeBudgetPolicy(policyValue);
-        if (policy.epochLength != 0 && l2LogIndex != 0
-            && l2LogIndex % policy.epochLength == 0) {
-            policy.currentEpoch += 1;
-        }
-    }
-
-    /// @notice The budget-policy cell's post-value, on every action.
-    /// @dev    Mirrors `VerifierWrites.deriveBudgetPolicyCellValue`.
-    function deriveBudgetPolicyCellValue(bytes memory policyValue, uint256 l2LogIndex)
+    /// @notice A counter's post-value: `pre + 1`.
+    /// @dev    Every action writes the signer's nonce this way, and
+    ///         `withdraw` the withdrawal counter.  The pending cell is
+    ///         keyed by that counter's PRE-value, so a reset would let
+    ///         a later withdrawal overwrite an earlier one.  Mirrors
+    ///         `VerifierWrites.deriveCounterCellValue`.
+    function deriveCounterCellValue(bytes memory preValue)
         internal
         pure
         returns (bytes memory)
     {
-        BudgetPolicy memory p = budgetPolicyAt(policyValue, l2LogIndex);
-        return bytes.concat(
-            CBEEncode.uintValue(0), CBEEncode.uintValue(p.freeTier),
-            CBEEncode.uintValue(p.actionCost), CBEEncode.uintValue(p.currentEpoch),
-            CBEEncode.uintValue(p.epochLength)
-        );
+        return CBEEncode.uintValue(decodeCounter(preValue) + 1);
     }
 
-    /* ---------------------------------------------------------- */
-    /* The nonce cell                                             */
-    /* ---------------------------------------------------------- */
-
-    /// @notice The nonce cell's post-value: `pre + 1`, on every action.
+    /// @notice An actor's budget after a step: what the action credits
+    ///         it, less what the action charges it.
     ///
-    /// @dev    Uniform across all twenty-five variants because
-    ///         `kernelCoreApply` advances the signer's nonce BEFORE it
-    ///         dispatches on the action at all.  Mirrors
-    ///         `VerifierWrites.deriveNonceCellValue`.
+    /// @dev    Mirrors `VerifierWrites.deriveBudgetCellValue`.  Three
+    ///         cells, each load-bearing: the action cost, the signer's
+    ///         budget and the target's own.  A signer who cannot pay
+    ///         leaves EVERY budget as it was, so a derivation reading
+    ///         the target's cell alone would credit a recipient on a
+    ///         step nobody paid for.  The credit counts first, so a
+    ///         purchase can pay for itself.
     ///
-    /// @param  preValue the proven pre-state nonce cell.
-    /// @return the canonical post-state cell bytes.
-    function deriveNonce(bytes memory preValue)
-        internal
-        pure
-        returns (bytes memory)
-    {
-        return CBEEncode.uintValue(decodeNonce(preValue) + 1);
-    }
-
-    /* ---------------------------------------------------------- */
-    /* The epoch-budget cell                                      */
-    /* ---------------------------------------------------------- */
-
-    /// @dev `ActorBudget.normalise`: crossing into a later epoch
-    ///      refreshes the balance to at least the free tier.
-    function _normalise(ActorBudget memory b, uint256 now_, uint256 freeTier)
-        private
-        pure
-        returns (ActorBudget memory)
-    {
-        if (b.lastSeenEpoch < now_) {
-            return ActorBudget({
-                lastSeenEpoch: now_,
-                budgetBalance: b.budgetBalance > freeTier ? b.budgetBalance : freeTier
-            });
-        }
-        return b;
-    }
-
-    /// @notice What an actor may still spend under `policy`: the proven
-    ///         cell, refreshed if its epoch has passed.
-    /// @dev    Mirrors the reading in `Authority.budgetCreditFits`.
-    function currentBudget(BudgetPolicy memory policy, ActorBudget memory b)
-        internal
-        pure
-        returns (uint256)
-    {
-        return _normalise(b, policy.currentEpoch, policy.freeTier).budgetBalance;
-    }
-
-    /// @dev `ActorBudget.topUp`: normalise, then credit.
-    function _topUp(
-        ActorBudget memory b,
-        uint256 now_,
-        uint256 freeTier,
-        uint256 amount
-    ) private pure returns (ActorBudget memory) {
-        ActorBudget memory bn = _normalise(b, now_, freeTier);
-        return ActorBudget({
-            lastSeenEpoch: bn.lastSeenEpoch,
-            budgetBalance: bn.budgetBalance + amount
-        });
-    }
-
-    /// @dev `ActorBudget.consume`: normalise, then debit if affordable.
-    ///      `ok = false` means the consume was REFUSED, which freezes
-    ///      every actor's budget for this step — not just the signer's.
-    function _consume(
-        ActorBudget memory b,
-        uint256 now_,
-        uint256 freeTier,
-        uint256 cost
-    ) private pure returns (bool ok, ActorBudget memory out) {
-        ActorBudget memory bn = _normalise(b, now_, freeTier);
-        if (cost <= bn.budgetBalance) {
-            return (true, ActorBudget({
-                lastSeenEpoch: bn.lastSeenEpoch,
-                budgetBalance: bn.budgetBalance - cost
-            }));
-        }
-        return (false, b);
-    }
-
-    /// @notice The grant's effect on ONE actor's budget.
-    ///         Mirrors `VerifierWrites.applyGrantAt`.
+    ///         The caller has checked that the credit fits the cell
+    ///         (`Authority.budgetCreditFits`), so nothing here wraps.
     ///
-    /// @dev    The recipient differs per variant — `depositWithFee`
-    ///         grants to the deposit's recipient, `topUpActionBudget`
-    ///         to the SIGNER, `topUpActionBudgetFor` to the named
-    ///         recipient — which is why this cannot collapse into "top
-    ///         up the signer".
-    ///
-    ///         **A zero grant is not "no grant".**  `_topUp`
-    ///         normalises before it adds, so on a stale cell
-    ///         `topUp(.., 0)` still refreshes the balance to the free
-    ///         tier and moves `lastSeenEpoch`.  Lean's authority
-    ///         (`VerifierWrites.applyGrantAt`) has no zero-amount case
-    ///         and neither does the sequencer
-    ///         (`ProductionApply.budgetGrant`), so a verifier that
-    ///         short-circuits on `grantAmount == 0` computes a
-    ///         different post-root than the one the honest sequencer
-    ///         published — reachable whenever a deposit's
-    ///         `poolAmount / weiPerBudgetUnit` floors to zero.  Which
-    ///         variants grant is therefore carried explicitly by
-    ///         `grants` rather than inferred from the amount, and that
-    ///         also retires the `grantRecipient == 0` sentinel, which
-    ///         collided with the real actor id `0`.
-    ///
-    /// @param  grants         whether this variant grants budget at all.
-    /// @param  grantRecipient the actor the action grants to; ignored
-    ///         when `grants` is false.
-    /// @param  grantAmount    the granted units; may be zero on a
-    ///         granting variant.
-    function applyGrantAt(
-        uint64 target,
-        bool grants,
-        uint64 grantRecipient,
-        uint256 grantAmount,
-        uint256 freeTier,
-        uint256 currentEpoch,
-        ActorBudget memory pre
-    ) internal pure returns (ActorBudget memory) {
-        if (!grants || target != grantRecipient) return pre;
-        return _topUp(pre, currentEpoch, freeTier, grantAmount);
-    }
-
-    /// @notice **One actor's epoch budget after the advance, derived
-    ///         from proven cells alone.**
-    ///
-    /// @dev    Mirrors `VerifierWrites.deriveEpochBudget`.  Three
-    ///         branches, each a real case rather than bookkeeping:
-    ///
-    ///           * the bridge actor is exempt from the consume, so a
-    ///             bridge-credited deposit cannot be starved by a
-    ///             budget it never had;
-    ///           * a REFUSED consume leaves the budgets entirely alone
-    ///             — grant included — so a step the actor could not
-    ///             afford grants nothing;
-    ///           * otherwise the grant lands on the CONSUMED state, in
-    ///             that order.  A grant applied to the pre-consume
-    ///             budget would let a top-up pay for itself.
-    ///
-    ///         Takes THREE cells, and each is load-bearing: the policy
-    ///         selects the branch, the SIGNER's budget decides whether
-    ///         the consume succeeds (which gates the write to EVERY
-    ///         actor), and the target's own supplies the value.  A
-    ///         derivation reading only the target's cell would credit a
-    ///         grant recipient on a step the signer could not afford.
-    function deriveEpochBudget(
-        BudgetPolicy memory policy,
-        ActorBudget memory signerPre,
-        ActorBudget memory targetPre,
+    /// @param  creditRecipient the actor the action buys budget for;
+    ///         ignored when `creditUnits` is zero.
+    /// @param  creditUnits     the units it buys.
+    function deriveBudgetCellValue(
+        bytes memory costValue,
+        bytes memory signerValue,
+        bytes memory targetValue,
         uint64 signer,
         uint64 target,
-        bool grants,
-        uint64 grantRecipient,
-        uint256 grantAmount,
-        uint256 refundExtra
-    ) internal pure returns (ActorBudget memory) {
-        if (signer == BRIDGE_ACTOR) {
-            return applyGrantAt(
-                target, grants, grantRecipient, grantAmount,
-                policy.freeTier, policy.currentEpoch, targetPre
-            );
+        uint64 creditRecipient,
+        uint256 creditUnits
+    ) internal pure returns (bytes memory) {
+        uint256 cost = decodeCounter(costValue);
+        if (signer == BRIDGE_ACTOR) cost = 0;
+        uint256 signerFunds = decodeCounter(signerValue)
+            + (creditRecipient == signer ? creditUnits : 0);
+        uint256 post = decodeCounter(targetValue);
+        if (signerFunds >= cost) {
+            if (target == creditRecipient) post += creditUnits;
+            if (target == signer) post -= cost;
         }
-        (bool ok, ActorBudget memory consumed) = _consume(
-            signerPre, policy.currentEpoch, policy.freeTier,
-            policy.actionCost + refundExtra
-        );
-        if (!ok) return targetPre;
-        ActorBudget memory afterConsume = target == signer ? consumed : targetPre;
-        return applyGrantAt(
-            target, grants, grantRecipient, grantAmount,
-            policy.freeTier, policy.currentEpoch, afterConsume
-        );
+        return CBEEncode.uintValue(post);
     }
 
     /* ---------------------------------------------------------- */
@@ -526,54 +292,6 @@ library StepWrites {
         return creditFits(bal, amount) ? bal + amount : bal;
     }
 
-    /// @notice The chained same-resource pair: write `x`, then write
-    ///         `y` reading the already-written state.
-    ///
-    /// @dev    Mirrors `VerifierWrites.deriveChainPair`.  `debit` is
-    ///         taken from `x` and `credit` given to `y`; when the two
-    ///         actors coincide the credit sees the debited value, so
-    ///         the pair nets out rather than double-counting.  Used by
-    ///         `topUpActionBudget`, `topUpActionBudgetFor`,
-    ///         `claimBudgetRefund` (the mirror) and — with `debit = 0`
-    ///         — `depositWithFee`.
-    function deriveChainPair(
-        uint256 xBal,
-        uint256 yBal,
-        uint64 x,
-        uint64 y,
-        uint256 debit,
-        uint256 credit
-    ) internal pure returns (uint256 newX, uint256 newY) {
-        uint256 nx = xBal - debit;
-        uint256 ny = (x == y ? nx : yBal) + credit;
-        return (x == y ? ny : nx, ny);
-    }
-
-    /// @notice `topUpActionBudget` / `topUpActionBudgetFor`: the payer
-    ///         is debited, the pool credited.
-    /// @dev    `sufficient` carries the whole precondition, which for
-    ///         the delegated form includes `recipient != payer` — a
-    ///         self-delegation is a no-op rather than a top-up, and a
-    ///         derivation blind to that would move balances the advance
-    ///         leaves alone.  There is NO positivity conjunct, so a
-    ///         zero top-up is an admissible no-op.
-    function deriveTopUpBalances(
-        uint256 payerBal,
-        uint256 poolBal,
-        uint64 payer,
-        uint64 poolActor,
-        uint256 gasAmount,
-        bool sufficient
-    ) internal pure returns (uint256 newPayer, uint256 newPool) {
-        if (!sufficient) return (payerBal, poolBal);
-        // The credit leg reads the POST-DEBIT pool, matching the law's
-        // conjunct; when payer and pool coincide the credited value is
-        // the payer's own balance back.
-        uint256 creditPre = payer == poolActor ? payerBal - gasAmount : poolBal;
-        if (!creditFits(creditPre, gasAmount)) return (payerBal, poolBal);
-        return deriveChainPair(payerBal, poolBal, payer, poolActor, gasAmount, gasAmount);
-    }
-
     /// @notice `depositWithFee` (Workstream SB three-leg): credit the
     ///         recipient, then the pool's NET share
     ///         `poolAmount − seedAmount`, then the reserve's
@@ -593,21 +311,17 @@ library StepWrites {
     ///         revert is not a no-op verdict.  Evaluating the
     ///         `seedAmount ≤ poolAmount` conjunct first is
     ///         semantics-preserving — the CONJUNCTION is false either
-    ///         way — and keeps the arithmetic wrap-free (the
-    ///         `_planRefundBalances` idiom).
+    ///         way — and keeps the arithmetic wrap-free.
     ///
-    ///         Every pairwise actor coincidence is a chain branch, not
-    ///         an assumption: a recipient who IS the pool, a pool that
-    ///         IS the reserve, and a recipient who IS the reserve each
-    ///         read the earlier write, and the published value for an
-    ///         earlier cell is the LAST write landing on it.
+    ///         A recipient who IS the pool or the reserve is a chain
+    ///         branch, not an assumption: the later leg reads the
+    ///         earlier write, and the published value for the earlier
+    ///         cell is the LAST write landing on it.
     function deriveDepositWithFeeBalances(
         uint256 recipientBal,
         uint256 poolBal,
         uint256 reserveBal,
         uint64 recipient,
-        uint64 poolActor,
-        uint64 reserveActor,
         uint256 userAmount,
         uint256 poolAmount,
         uint256 seedAmount
@@ -622,19 +336,18 @@ library StepWrites {
         }
         uint256 net = poolAmount - seedAmount;
         uint256 nx = recipientBal + userAmount;
-        uint256 r2 = recipient == poolActor ? nx : poolBal;
+        uint256 r2 = recipient == GAS_POOL_ACTOR ? nx : poolBal;
         if (!creditFits(r2, net)) return (recipientBal, poolBal, reserveBal);
         uint256 ny = r2 + net;
-        uint256 r3 = poolActor == reserveActor
-            ? ny
-            : (recipient == reserveActor ? nx : reserveBal);
+        uint256 r3 = recipient == AMM_RESERVE_ACTOR ? nx : reserveBal;
         if (!creditFits(r3, seedAmount)) {
             return (recipientBal, poolBal, reserveBal);
         }
         uint256 nz = r3 + seedAmount;
         return (
-            reserveActor == recipient ? nz : (poolActor == recipient ? ny : nx),
-            reserveActor == poolActor ? nz : ny,
+            recipient == AMM_RESERVE_ACTOR ? nz
+                : (recipient == GAS_POOL_ACTOR ? ny : nx),
+            ny,
             nz
         );
     }
@@ -650,15 +363,10 @@ library StepWrites {
         uint256 amount
     ) internal pure returns (uint256 newReserve, uint256 newPool) {
         // `reserveActor != poolActor` is a precondition conjunct, so
-        // the credit leg always reads the pool's own pre-value here;
-        // the post-debit form is kept anyway to mirror the law rather
-        // than to rely on that conjunct holding.
+        // the credit reads the pool's own pre-value.
         if (reserveBal == amount && reserveActor != poolActor && amount > 0
-                && creditFits(
-                    reserveActor == poolActor ? reserveBal - amount : poolBal,
-                    amount)) {
-            return deriveChainPair(
-                reserveBal, poolBal, reserveActor, poolActor, amount, amount);
+                && creditFits(poolBal, amount)) {
+            return (0, poolBal + amount);
         }
         return (reserveBal, poolBal);
     }
@@ -679,7 +387,7 @@ library StepWrites {
     ///         `reserveQuoteDomainBounded` conjunct bounding the
     ///         constant-product numerator and denominator below
     ///         `2^256`; this mirror evaluates those bounds wrap-free
-    ///         (the `_planRefundBalances` idiom) BEFORE touching
+    ///         BEFORE touching
     ///         checked arithmetic, so an out-of-domain swap is the
     ///         same no-op on both stacks.
     ///
@@ -842,23 +550,16 @@ library StepWrites {
         return "";
     }
 
-    /// @notice `deposit` / `depositWithFee`'s consumed-deposit write.
-    /// @dev    Mirrors `Encoding.Bridge.DepositRecord.encode`:
-    ///         `uint resource || amount userAmount || amount poolAmount
-    ///         || uint budgetGrant`.  `deposit` is the degenerate case
-    ///         with `poolAmount = budgetGrant = 0`.
-    function deriveConsumedCellValue(
-        uint256 resource,
-        uint256 userAmount,
-        uint256 poolAmount,
-        uint256 budgetGrant
-    ) internal pure returns (bytes memory) {
+    /// @notice `deposit` / `depositWithFee`'s consumed-deposit write:
+    ///         the resource and the whole amount the deposit locked.
+    /// @dev    Mirrors `Encoding.Bridge.DepositRecord.encode`.
+    function deriveConsumedCellValue(uint256 resource, uint256 amount)
+        internal
+        pure
+        returns (bytes memory)
+    {
         return bytes.concat(
-            CBEEncode.uintValue(resource),
-            CBEEncode.amountValue(userAmount),
-            CBEEncode.amountValue(poolAmount),
-            CBEEncode.uintValue(budgetGrant)
-        );
+            CBEEncode.uintValue(resource), CBEEncode.amountValue(amount));
     }
 
     /// @notice `withdraw`'s pending-withdrawal write.
@@ -894,20 +595,6 @@ library StepWrites {
         );
     }
 
-    /// @notice `withdraw`'s counter write: `pre + 1`.
-    /// @dev    The nonce's shape, and for the same class of reason — a
-    ///         reset counter would let a later withdrawal overwrite an
-    ///         earlier one's pending cell.  The pending cell is keyed
-    ///         by this counter's PRE-value, which is the one place a
-    ///         verifier reads a cell to learn WHICH cell to write.
-    function deriveNextWdIdCellValue(bytes memory preValue)
-        internal
-        pure
-        returns (bytes memory)
-    {
-        return CBEEncode.uintValue(decodeNonce(preValue) + 1);
-    }
-
     /* ---------------------------------------------------------- */
     /* The write SET                                              */
     /* ---------------------------------------------------------- */
@@ -931,8 +618,8 @@ library StepWrites {
 
     /// @dev    One bit per kind at or below 25 that has no derivable
     ///         write set: the bulk pair 6 and 7, and the retired kinds
-    ///         8 to 11, 17, 18 and 23.
-    uint256 private constant RETIRED_OR_BULK_KINDS = 0x860FC0;
+    ///         8 to 11, 17, 18 and 21 to 23.
+    uint256 private constant RETIRED_OR_BULK_KINDS = 0xE60FC0;
 
     /// @notice Whether the fault proof can adjudicate a step of this
     ///         kind.  Mirrors `FaultProof.FaultProofAdjudicable`.
@@ -945,8 +632,8 @@ library StepWrites {
     ///         False on exactly the two bulk variants — whose write set
     ///         is the actor set at a resource, which an L1 holding only
     ///         the pre-root cannot enumerate — on the retired kinds (8
-    ///         to 11, 17, 18 and 23, permanent holes the L2 decoder
-    ///         refuses), and on unknown kinds.
+    ///         to 11, 17, 18 and 21 to 23, permanent holes the L2
+    ///         decoder refuses), and on unknown kinds.
     function isAdjudicable(uint8 actionKind) internal pure returns (bool) {
         return actionKind <= 25 && (RETIRED_OR_BULK_KINDS >> actionKind) & 1 == 0;
     }
@@ -966,9 +653,9 @@ library StepWrites {
         return uint64(bytes8(fields[offset:offset + 8]));
     }
 
-    /// @dev The nonce + epoch-budget pair every action writes, appended
+    /// @dev The nonce + budget pair every action writes, appended
     ///      after the variant's own cells.  `CellKind.Nonce = 1`,
-    ///      `CellKind.EpochBudget = 13`.
+    ///      `CellKind.Budget = 13`.
     ///
     ///      `slot` is the index of the FIRST of the two; the pair
     ///      occupies `slot` and `slot + 1`.  Named `slot` rather than
@@ -993,7 +680,7 @@ library StepWrites {
     ///         field-offset slip fails there rather than being reasoned
     ///         about.  Offsets are where a mirror goes silently wrong:
     ///         the layouts are big-endian with mixed widths
-    ///         (`uint64BE` identifiers, `uint128BE` amounts), so a
+    ///         (`uint64BE` identifiers, `uint256BE` amounts), so a
     ///         one-field slip still decodes to a plausible actor id.
     ///
     /// @param  nextWdIdPre the proven `.bridgeNextWdId` pre-value; the
@@ -1052,38 +739,24 @@ library StepWrites {
             // which is why `Action.stateWriteCells` exists.
             out[4] = Cell({kind: 5, keyA: nextWdIdPre, keyB: 0});
         } else if (actionKind == 19) {                  // depositWithFee
-            // Workstream SB three-leg: the balance cells LEAD the set
-            // (recipient, pool, then the canonical AMM reserve — the
-            // seed target the compiled law pins), so the plan's slots
-            // 0..2 are this variant's three chained credits.  The
-            // appended seedAmount widened the fields 104 → 136 bytes.
-            _need(actionKind, fields, 136);
+            // recipient @0, userAmount @8, poolAmount @40, depositId
+            // @72, seedAmount @80.  The balance cells LEAD the set, so
+            // the plan's slots 0..2 are the three chained credits.
+            _need(actionKind, fields, 112);
             out = new Cell[](7);
-            uint64 r = _fieldUint64(fields, 0);
-            uint64 recipient = _fieldUint64(fields, 8);
-            out[0] = Cell({kind: 0, keyA: r, keyB: recipient});
-            out[1] = Cell({kind: 0, keyA: r, keyB: _fieldUint64(fields, 16)});
-            out[2] = Cell({kind: 0, keyA: r, keyB: AMM_RESERVE_ACTOR});
-            // depositId sits after BOTH 32-byte amounts and budgetGrant.
-            out[3] = Cell({kind: 4, keyA: _fieldUint64(fields, 96), keyB: 0});
+            uint64 recipient = _fieldUint64(fields, 0);
+            out[0] = Cell({kind: 0, keyA: 0, keyB: recipient});
+            out[1] = Cell({kind: 0, keyA: 0, keyB: GAS_POOL_ACTOR});
+            out[2] = Cell({kind: 0, keyA: 0, keyB: AMM_RESERVE_ACTOR});
+            out[3] = Cell({kind: 4, keyA: _fieldUint64(fields, 72), keyB: 0});
             _appendUniform(out, 4, signer);
             out[6] = Cell({kind: 13, keyA: recipient, keyB: 0});
-        } else if (actionKind == 20 || actionKind == 22) {
-            // topUpActionBudget / claimBudgetRefund: `gr || _ || _ || pa`.
-            // The middle pair straddles a 32-byte amount, so `pa` is
-            // at 48 rather than 32.
-            _need(actionKind, fields, 56);
-            out = new Cell[](4);
-            uint64 gr = _fieldUint64(fields, 0);
-            out[0] = Cell({kind: 0, keyA: gr, keyB: signer});
-            out[1] = Cell({kind: 0, keyA: gr, keyB: _fieldUint64(fields, 48)});
-            _appendUniform(out, 2, signer);
-        } else if (actionKind == 21) {                  // topUpActionBudgetFor
-            _need(actionKind, fields, 64);
+        } else if (actionKind == 20) {                  // topUpActionBudget
+            // recipient @0, units @8.  The signer pays the gas pool.
+            _need(actionKind, fields, 16);
             out = new Cell[](5);
-            uint64 gr = _fieldUint64(fields, 8);
-            out[0] = Cell({kind: 0, keyA: gr, keyB: signer});
-            out[1] = Cell({kind: 0, keyA: gr, keyB: _fieldUint64(fields, 56)});
+            out[0] = Cell({kind: 0, keyA: 0, keyB: signer});
+            out[1] = Cell({kind: 0, keyA: 0, keyB: GAS_POOL_ACTOR});
             _appendUniform(out, 2, signer);
             out[4] = Cell({kind: 13, keyA: _fieldUint64(fields, 0), keyB: 0});
         } else if (actionKind == 24) {                  // reclaimAmmReserves
@@ -1160,13 +833,14 @@ library StepWrites {
         returns (bytes memory)
     {
         // Balances and the four bridge amount scalars ride the amount
-        // head; nonces, the withdrawal counter and the two 0/1 flags
-        // ride the uint head.
+        // head; nonces, the withdrawal counter, the 0/1 flags, budgets
+        // and the action cost ride the uint head.
         if (cellKind == 0 || cellKind == 7 || cellKind == 8
             || cellKind == 10 || cellKind == 11) {
             return CBEEncode.amountValue(0);
         }
-        if (cellKind == 1 || cellKind == 6 || cellKind == 9 || cellKind == 12) {
+        if (cellKind == 1 || cellKind == 6 || cellKind == 9
+            || (cellKind >= 12 && cellKind <= 14)) {
             return CBEEncode.uintValue(0);
         }
         // Registry, local policy and the two bridge records read as
@@ -1178,18 +852,6 @@ library StepWrites {
         // gate.
         if (cellKind == 2 || cellKind == 3 || cellKind == 4 || cellKind == 5) {
             return "";
-        }
-        if (cellKind == 13) {                       // epochBudget
-            return CBEEncode.epochBudgetValue(0, 0);
-        }
-        if (cellKind == 14) {                       // budgetPolicy
-            // `BudgetPolicy.bounded 0 0 0 0`: the constructor tag then
-            // four zero fields.
-            return bytes.concat(
-                CBEEncode.uintValue(0),
-                CBEEncode.uintValue(0), CBEEncode.uintValue(0),
-                CBEEncode.uintValue(0), CBEEncode.uintValue(0)
-            );
         }
         revert ActionNotAdjudicable(cellKind);
     }
@@ -1237,30 +899,5 @@ library StepWrites {
     {
         if (isCanonicallyAbsent(cellKind, value)) return bytes32(0);
         return SmtMultiVerifier.leafHash(key, keccak256(value));
-    }
-
-    /// @notice The epoch-budget cell's post-value, in canonical bytes.
-    /// @dev    The byte-level counterpart, mirroring
-    ///         `VerifierWrites.deriveEpochBudgetCellValue`: the action
-    ///         is priced in the epoch its log index runs in.
-    function deriveEpochBudgetCellValue(
-        bytes memory policyValue,
-        bytes memory signerValue,
-        bytes memory targetValue,
-        uint64 signer,
-        uint64 target,
-        bool grants,
-        uint64 grantRecipient,
-        uint256 grantAmount,
-        uint256 refundExtra,
-        uint256 l2LogIndex
-    ) internal pure returns (bytes memory) {
-        ActorBudget memory out = deriveEpochBudget(
-            budgetPolicyAt(policyValue, l2LogIndex),
-            decodeActorBudget(signerValue),
-            decodeActorBudget(targetValue),
-            signer, target, grants, grantRecipient, grantAmount, refundExtra
-        );
-        return CBEEncode.epochBudgetValue(out.lastSeenEpoch, out.budgetBalance);
     }
 }

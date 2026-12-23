@@ -46,9 +46,8 @@ def base : ExtendedState :=
   { base          := st
   , nonces        := { next := (∅ : Std.TreeMap ActorId Nonce compare).insert 7 3 }
   , registry      := (∅ : KeyRegistry).insert 7 (ByteArray.mk #[1, 2, 3])
-  , epochBudgets  := (∅ : EpochBudgetState).insert 7
-                       { lastSeenEpoch := 2, budgetBalance := 50 }
-  , budgetPolicy  := .bounded 10 3 4 0 }
+  , budgets  := (∅ : BudgetState).insert 7 50
+  , actionCost  := 3 }
 
 /-- A transfer-shaped write list: debit 7, credit 8, bump the nonce. -/
 def transferWrites : List CellWrite :=
@@ -77,8 +76,8 @@ def tests : List TestCase :=
         let untouched : List CellTag :=
           [ .balance 1 9, .balance 2 7, .nonce 8, .registry 7, .localPolicy 7
           , .bridgeConsumed 3, .bridgePending 4, .bridgeNextWdId
-          , .bridgeBoldTvlCap, .bridgeAmmDisabled, .epochBudget 7
-          , .budgetPolicy ]
+          , .bridgeBoldTvlCap, .bridgeAmmDisabled, .budget 7
+          , .actionCost ]
         for t in untouched do
           assertEq (expected := (getCellValue base t).toList)
             (actual := (getCellValue es' t).toList)
@@ -156,8 +155,8 @@ def tests : List TestCase :=
         let rebuilt := applyCellWrites base (stepCellWrites base post action 7)
         let probes : List CellTag :=
           [ .balance 1 7, .balance 1 8, .balance 1 9, .nonce 7, .nonce 8
-          , .registry 7, .localPolicy 7, .epochBudget 7, .bridgeNextWdId
-          , .budgetPolicy, .bridgeAmmDisabled ]
+          , .registry 7, .localPolicy 7, .budget 7, .bridgeNextWdId
+          , .actionCost, .bridgeAmmDisabled ]
         for t in probes do
           assertEq (expected := (getCellValue post t).toList)
             (actual := (getCellValue rebuilt t).toList)
@@ -200,11 +199,11 @@ def tests : List TestCase :=
         assert (complete.contains (.bridgePending 5))
           "the complete set names it, keyed by the pre-state's counter"
         assertEq (expected := static.length + 2) (actual := complete.length)
-          "and adds it and the budget policy"
-        -- Every OTHER variant adds the budget policy alone.
+          "and adds it and the action cost"
+        -- Every OTHER variant adds the action cost alone.
         for a in [Authority.Action.transfer 1 7 8 5, .mint 1 7 5, .freezeResource 1,
                   .deposit 1 7 5 3, .reserveSwap 1 2 7 5 1 3] do
-          assertEq (expected := (CellTag.budgetPolicy :: Authority.Action.writeCells a 7).map
+          assertEq (expected := (CellTag.actionCost :: Authority.Action.writeCells a 7).map
               (fun t => repr t |>.pretty))
             (actual := (Authority.Action.writeCellsAt seeded a 7).map (fun t => repr t |>.pretty))
             s!"writeCellsAt widened a non-withdraw action: {repr a}"

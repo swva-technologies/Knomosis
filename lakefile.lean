@@ -24,7 +24,7 @@ package knomosis where
   -- Lockstep with the Rust workspace version
   -- (`runtime/Cargo.toml`'s `[workspace.package] version`).  Bumped
   -- on every PR per the patch-version-bump policy in `CLAUDE.md`.
-  version := v!"0.14.18"
+  version := v!"0.14.19"
   -- Per-package Lean options.  Phase 0's hygiene gate:
   --
   -- * `autoImplicit := false` — every universe / type variable must
@@ -266,6 +266,13 @@ lean_exe count_sorries where
 lean_exe stub_audit where
   root := `StubAudit
   supportInterpreter := true
+
+/-- The Lean event decoder as a process, for the Rust tests and the fuzz
+    target that compare the indexer's decoder with it (remediation plan
+    MX.7). -/
+@[default_target]
+lean_exe event_decode_oracle where
+  root := `Tools.EventDecodeOracle
 
 /-- Term-level API-stability gate.  CLAUDE.md promises that every
     post-Phase-0 theorem carries a term-level test "whose elaboration

@@ -336,375 +336,43 @@ def extendedStateLPDeterministic : TestCase := {
     else throw <| IO.userError "encoding non-deterministic"
 }
 
-/-! ## Workstream GP / GP.3.1 — ExtendedState budget fields -/
+/-! ## Budgets and the action cost -/
 
-/-- `ExtendedState` round-trip preserves epoch budget entries and
-    bounded `budgetPolicy`. -/
+/-- `ExtendedState` round-trip preserves the budgets and the action
+    cost. -/
 def extendedStateBudgetFieldsRoundtrip : TestCase := {
-  name := "ExtendedState round-trip preserves epochBudgets and budgetPolicy"
-  body := do
-    let ebs := EpochBudgetState.topUp EpochBudgetState.empty 7 3 11 42
-    let es : Authority.ExtendedState :=
-      { base := emptyState
-      , nonces := Authority.NonceState.empty
-      , registry := Authority.KeyRegistry.empty
-      , localPolicies := Authority.LocalPolicies.empty
-      , epochBudgets := ebs
-      , budgetPolicy := .bounded 11 5 3 0 }
-    let bytes := Encodable.encode (T := Authority.ExtendedState) es
-    match Encodable.decode (T := Authority.ExtendedState) bytes with
-    | .ok (es', rest) =>
-      assertEq (0 : Nat) rest.length "no residual"
-      assertEq (EpochBudgetState.currentBudget es.epochBudgets 7 3 11)
-        (EpochBudgetState.currentBudget es'.epochBudgets 7 3 11)
-        "budget cell survives encode/decode"
-      assertEq es.budgetPolicy es'.budgetPolicy "budgetPolicy survives encode/decode"
-    | .error e =>
-      throw <| IO.userError s!"ExtendedState decode failed: {repr e}"
-}
-
-/-- Decoder rejects an invalid `BudgetPolicy` tag in the final segment
-    of `ExtendedState` encoding. -/
-def extendedStateRejectsInvalidBudgetPolicyTag : TestCase := {
-  name := "ExtendedState decode rejects invalid budgetPolicy tag"
+  name := "ExtendedState round-trip preserves budgets and actionCost"
   body := do
     let es : Authority.ExtendedState :=
-      { base := emptyState
-      , nonces := Authority.NonceState.empty
-      , registry := Authority.KeyRegistry.empty
-      , localPolicies := Authority.LocalPolicies.empty
-      , epochBudgets := EpochBudgetState.empty
-      , budgetPolicy := .bounded 0 1 0 0 }
-    let good := Encodable.encode (T := Authority.ExtendedState) es
-    -- Replace final budgetPolicy segment with invalid tag 2.
-    let bad :=
-      State.encode es.base ++
-      NonceState.encode es.nonces ++
-      KeyRegistry.encodeMap es.registry ++
-      Bridge.BridgeState.encode es.bridge ++
-      LocalPolicies.encodeMap es.localPolicies ++
-      encodeSortedPairs (K := Nat) (V := ActorBudget)
-        (es.epochBudgets.toList.map (fun (a, b) => (a.toNat, b))) ++
-      Encodable.encode (T := Nat) 2
-    -- sanity: ensure we actually changed bytes
-    assert (good ≠ bad) "constructed malformed bytes must differ"
-    match Encodable.decode (T := Authority.ExtendedState) bad with
-    | .ok _ => throw <| IO.userError "BUG: invalid budgetPolicy tag was accepted"
-    | .error _ => pure ()
+      { ExtendedState.empty with budgets := BudgetState.empty.credit 7 42, actionCost := 3 }
+    match Encodable.decode (T := Authority.ExtendedState) (Encodable.encode es) with
+    | .ok (es', _) =>
+      assertEq (expected := 42) (actual := es'.budgets.balance 7) "budget survives"
+      assertEq (expected := 3) (actual := es'.actionCost) "actionCost survives"
+    | .error e => throw <| IO.userError s!"decode failed: {repr e}"
 }
 
-/-- Decoder rejects bounded budget policy with zero actionCost:
-    this would otherwise disable budget consumption in bounded mode. -/
-def extendedStateRejectsZeroActionCostPolicy : TestCase := {
-  name := "ExtendedState decode rejects budgetPolicy actionCost = 0"
-  body := do
-    let es : Authority.ExtendedState :=
-      { base := emptyState
-      , nonces := Authority.NonceState.empty
-      , registry := Authority.KeyRegistry.empty
-      , localPolicies := Authority.LocalPolicies.empty
-      , epochBudgets := EpochBudgetState.empty
-      , budgetPolicy := .bounded 0 1 0 0 }
-    let bad :=
-      State.encode es.base ++
-      NonceState.encode es.nonces ++
-      KeyRegistry.encodeMap es.registry ++
-      Bridge.BridgeState.encode es.bridge ++
-      LocalPolicies.encodeMap es.localPolicies ++
-      encodeSortedPairs (K := Nat) (V := ActorBudget)
-        (es.epochBudgets.toList.map (fun (a, b) => (a.toNat, b))) ++
-      Encodable.encode (T := Nat) 0 ++ -- bounded tag
-      Encodable.encode (T := Nat) 0 ++ -- freeTier
-      Encodable.encode (T := Nat) 0 ++ -- actionCost (invalid)
-      Encodable.encode (T := Nat) 0    -- currentEpoch
-    match Encodable.decode (T := Authority.ExtendedState) bad with
-    | .ok _ => throw <| IO.userError "BUG: zero actionCost policy was accepted"
-    | .error _ => pure ()
-}
-
-/-! ## GP.3.1.d — `ActorBudget` and `BudgetPolicy` encoder injectivity -/
-
-/-- `actorBudget_roundtrip` is term-level callable with the expected
-    signature.  Pin so the GP.3.1.d theorem signature does not silently
-    drift. -/
-def actorBudgetRoundtripAPI : TestCase := {
-  name := "actorBudget_roundtrip API stability"
-  body := do
-    let _proof :
-        ∀ (b : ActorBudget) (rest : Stream),
-          b.lastSeenEpoch < 256 ^ 8 →
-          b.budgetBalance < 256 ^ 8 →
-          ActorBudget.decode (ActorBudget.encode b ++ rest) = .ok (b, rest) :=
-      actorBudget_roundtrip
-    pure ()
-}
-
-/-- `actorBudget_encode_injective` is term-level callable.  Equal
-    encoded bytes imply equal `ActorBudget` structures under
-    canonical-encoding bounds. -/
-def actorBudgetEncodeInjectiveAPI : TestCase := {
-  name := "actorBudget_encode_injective API stability"
-  body := do
-    let _proof :
-        ∀ (b₁ b₂ : ActorBudget),
-          b₁.lastSeenEpoch < 256 ^ 8 →
-          b₁.budgetBalance < 256 ^ 8 →
-          b₂.lastSeenEpoch < 256 ^ 8 →
-          b₂.budgetBalance < 256 ^ 8 →
-          ActorBudget.encode b₁ = ActorBudget.encode b₂ →
-          b₁ = b₂ :=
-      actorBudget_encode_injective
-    pure ()
-}
-
-/-- `budgetPolicy_bounded_roundtrip` is term-level callable.  Encode-
-    then-decode reconstructs `.bounded` exactly under canonical
-    bounds + `actionCost ≥ 1`. -/
-def budgetPolicyRoundtripAPI : TestCase := {
-  name := "budgetPolicy_bounded_roundtrip API stability"
-  body := do
-    let _proof :
-        ∀ (freeTier actionCost currentEpoch epochLength : Nat) (rest : Stream),
-          freeTier < 256 ^ 8 →
-          actionCost < 256 ^ 8 →
-          currentEpoch < 256 ^ 8 →
-          epochLength < 256 ^ 8 →
-          1 ≤ actionCost →
-          BudgetPolicy.decode
-              (BudgetPolicy.encode (.bounded freeTier actionCost currentEpoch epochLength) ++ rest)
-            = .ok (.bounded freeTier actionCost currentEpoch epochLength, rest) :=
-      budgetPolicy_bounded_roundtrip
-    pure ()
-}
-
-/-- `budgetPolicy_encode_injective` is term-level callable. -/
-def budgetPolicyEncodeInjectiveAPI : TestCase := {
-  name := "budgetPolicy_encode_injective API stability"
-  body := do
-    let _proof :
-        ∀ (p₁ p₂ : BudgetPolicy),
-          (∀ ft ac ce el, p₁ = .bounded ft ac ce el →
-              ft < 256 ^ 8 ∧ ac < 256 ^ 8 ∧ ce < 256 ^ 8 ∧ el < 256 ^ 8 ∧ 1 ≤ ac) →
-          (∀ ft ac ce el, p₂ = .bounded ft ac ce el →
-              ft < 256 ^ 8 ∧ ac < 256 ^ 8 ∧ ce < 256 ^ 8 ∧ el < 256 ^ 8 ∧ 1 ≤ ac) →
-          BudgetPolicy.encode p₁ = BudgetPolicy.encode p₂ →
-          p₁ = p₂ :=
-      budgetPolicy_encode_injective
-    pure ()
-}
-
-/-- Distinct `ActorBudget`s encode to distinct bytes — the value-level
-    consequence of the encoder-injectivity theorem.  Catches silent
-    encoder-collapse regressions even when canonical bounds aren't
-    available to discharge the theorem statement directly. -/
-def actorBudgetEncodeDistinguishesFields : TestCase := {
-  name := "ActorBudget.encode distinguishes lastSeenEpoch and budgetBalance"
-  body := do
-    let b1 : ActorBudget := { lastSeenEpoch := 3, budgetBalance := 5 }
-    let b2 : ActorBudget := { lastSeenEpoch := 4, budgetBalance := 5 }
-    let b3 : ActorBudget := { lastSeenEpoch := 3, budgetBalance := 6 }
-    assert (ActorBudget.encode b1 ≠ ActorBudget.encode b2)
-      "ActorBudget.encode must distinguish lastSeenEpoch"
-    assert (ActorBudget.encode b1 ≠ ActorBudget.encode b3)
-      "ActorBudget.encode must distinguish budgetBalance"
-}
-
-/-- Distinct `BudgetPolicy`s encode to distinct bytes.  Catches
-    encoder-collapse regressions across all three fields. -/
-def budgetPolicyEncodeDistinguishesFields : TestCase := {
-  name := "BudgetPolicy.encode distinguishes freeTier, actionCost, currentEpoch"
-  body := do
-    let p1 : BudgetPolicy := .bounded 10 1 0 0
-    let p2 : BudgetPolicy := .bounded 11 1 0 0
-    let p3 : BudgetPolicy := .bounded 10 2 0 0
-    let p4 : BudgetPolicy := .bounded 10 1 1 0
-    assert (BudgetPolicy.encode p1 ≠ BudgetPolicy.encode p2)
-      "BudgetPolicy.encode must distinguish freeTier"
-    assert (BudgetPolicy.encode p1 ≠ BudgetPolicy.encode p3)
-      "BudgetPolicy.encode must distinguish actionCost"
-    assert (BudgetPolicy.encode p1 ≠ BudgetPolicy.encode p4)
-      "BudgetPolicy.encode must distinguish currentEpoch"
-}
-
-/-- Round-trip smoke check: encoding then decoding an `ActorBudget`
-    with non-trivial fields recovers the original. -/
-def actorBudgetRoundtripSmoke : TestCase := {
-  name := "ActorBudget round-trip recovers original (value-level)"
-  body := do
-    let b : ActorBudget := { lastSeenEpoch := 5, budgetBalance := 42 }
-    let bytes := ActorBudget.encode b ++ ([] : Stream)
-    match ActorBudget.decode bytes with
-    | .ok (b', rest) =>
-      assertEq b.lastSeenEpoch b'.lastSeenEpoch "lastSeenEpoch survives"
-      assertEq b.budgetBalance b'.budgetBalance "budgetBalance survives"
-      assertEq (0 : Nat) rest.length "no residual bytes"
-    | .error e =>
-      throw <| IO.userError s!"ActorBudget decode failed: {repr e}"
-}
-
-/-- Round-trip smoke check: encoding then decoding a `BudgetPolicy`
-    with non-trivial fields recovers the original. -/
-def budgetPolicyRoundtripSmoke : TestCase := {
-  name := "BudgetPolicy round-trip recovers original (value-level)"
-  body := do
-    let p : BudgetPolicy := .bounded 7 3 11 0
-    let bytes := BudgetPolicy.encode p ++ ([] : Stream)
-    match BudgetPolicy.decode bytes with
-    | .ok (p', rest) =>
-      assertEq p p' "BudgetPolicy survives encode+decode"
-      assertEq (0 : Nat) rest.length "no residual bytes"
-    | .error e =>
-      throw <| IO.userError s!"BudgetPolicy decode failed: {repr e}"
-}
-
-/-- `ExtendedState.encode` is sensitive to changes in the new
-    GP.3.1 budget fields: two states differing only in
-    `budgetPolicy` (or only in `epochBudgets`) must encode to
-    distinct byte streams.  This is the value-level contrapositive
-    of encoder injectivity for the new fields, and catches
-    encoder-collapse regressions where someone might forget to
-    include a field in the encoding. -/
+/-- States differing only in one budget or only in the action cost
+    encode differently. -/
 def extendedStateEncodeSensitiveToBudgetFields : TestCase := {
-  name := "ExtendedState.encode is sensitive to budgetPolicy and epochBudgets"
+  name := "ExtendedState.encode is sensitive to budgets and actionCost"
   body := do
-    let esBase : Authority.ExtendedState :=
-      { base := emptyState
-      , nonces := Authority.NonceState.empty
-      , registry := Authority.KeyRegistry.empty
-      , localPolicies := Authority.LocalPolicies.empty
-      , epochBudgets := EpochBudgetState.empty
-      , budgetPolicy := .bounded 5 1 0 0 }
-    -- Vary budgetPolicy: freeTier 5 → 6.
-    let esOther1 : Authority.ExtendedState :=
-      { esBase with budgetPolicy := .bounded 6 1 0 0 }
-    -- Vary budgetPolicy: actionCost 1 → 2.
-    let esOther2 : Authority.ExtendedState :=
-      { esBase with budgetPolicy := .bounded 5 2 0 0 }
-    -- Vary budgetPolicy: currentEpoch 0 → 7.
-    let esOther3 : Authority.ExtendedState :=
-      { esBase with budgetPolicy := .bounded 5 1 7 0 }
-    -- Vary epochBudgets: insert an entry.
-    let esOther4 : Authority.ExtendedState :=
-      { esBase with
-        epochBudgets := EpochBudgetState.topUp EpochBudgetState.empty 42 0 5 3 }
-    let baseBytes := Encodable.encode (T := Authority.ExtendedState) esBase
-    let b1 := Encodable.encode (T := Authority.ExtendedState) esOther1
-    let b2 := Encodable.encode (T := Authority.ExtendedState) esOther2
-    let b3 := Encodable.encode (T := Authority.ExtendedState) esOther3
-    let b4 := Encodable.encode (T := Authority.ExtendedState) esOther4
-    assert (baseBytes ≠ b1)
-      "ExtendedState.encode must distinguish budgetPolicy.freeTier"
-    assert (baseBytes ≠ b2)
-      "ExtendedState.encode must distinguish budgetPolicy.actionCost"
-    assert (baseBytes ≠ b3)
-      "ExtendedState.encode must distinguish budgetPolicy.currentEpoch"
-    assert (baseBytes ≠ b4)
-      "ExtendedState.encode must distinguish epochBudgets entries"
+    let base := ExtendedState.empty
+    let bytes := Encodable.encode (T := Authority.ExtendedState)
+    assert (bytes base ≠ bytes { base with actionCost := 2 }) "actionCost must be encoded"
+    assert (bytes base ≠ bytes { base with budgets := BudgetState.empty.credit 42 3 })
+      "budgets must be encoded"
 }
 
-/-! ### GP.6.2 — byte-exact cross-stack known vectors
-
-These pin the EXACT CBE byte layout of `ActorBudget.encode`,
-`BudgetPolicy.encode`, and the `encodeSortedPairs` map form embedded
-in `ExtendedState.encode` for `epochBudgets`.  The
-`knomosis-host::budget` Rust mirror pins the SAME hand-computed bytes
-(`runtime/knomosis-host/src/budget.rs` known-vector tests), so the two
-sides are byte-for-byte equivalent — the GP.6.2 "byte-equivalent CBE
-encoding to the Lean side" deliverable.  The expected bytes are built
-from a hand-rolled layout helper (NOT the production encoder), so the
-check is non-circular. -/
-
-/-- Hand-rolled CBE uint head (`cbeTagUint` + 8-byte LE value),
-    independent of the production encoder.  Valid for `n < 256`
-    (every value in the known vectors fits a single low byte). -/
-private def kvUint (n : Nat) : List UInt8 :=
-  [0x00, UInt8.ofNat n, 0, 0, 0, 0, 0, 0, 0]
-
-/-- Hand-rolled CBE map head (`cbeTagMap` + 8-byte LE count),
-    independent of the production encoder.  Valid for `count < 256`. -/
-private def kvMapHead (count : Nat) : List UInt8 :=
-  [0x05, UInt8.ofNat count, 0, 0, 0, 0, 0, 0, 0]
-
-/-- `ActorBudget.encode { lastSeenEpoch := 1, budgetBalance := 2 }`
-    is `lastSeenEpoch` uint ++ `budgetBalance` uint, byte-for-byte. -/
-def actorBudgetEncodeKnownVector : TestCase := {
-  name := "ActorBudget.encode byte-exact known vector (cross-stack)"
+/-- `BudgetState` orders its keys unsigned, which the canonical map
+    encoding relies on.  The `2^63` boundary is where a signed
+    comparison would differ. -/
+def budgetsLargeKeyOrdering : TestCase := {
+  name := "BudgetState orders UInt64 keys unsigned-ascending"
   body := do
-    let b : ActorBudget := { lastSeenEpoch := 1, budgetBalance := 2 }
-    assertEq (kvUint 1 ++ kvUint 2) (ActorBudget.encode b)
-      "ActorBudget.encode {1,2} byte layout"
-}
-
-/-- Multi-byte cross-stack vector: `ActorBudget.encode` lays each
-    `Nat` field as a full 8-byte little-endian head (not just the low
-    byte).  Pinned against an EXPLICIT hand-computed LE literal for
-    the same value the Rust `actor_budget_encode_multibyte_le` test
-    pins, so the byte-equivalence covers the full 8-byte range. -/
-def actorBudgetEncodeMultibyteKnownVector : TestCase := {
-  name := "ActorBudget.encode multi-byte LE known vector (cross-stack)"
-  body := do
-    -- lastSeenEpoch = 0x0102030405060708, budgetBalance = 0x1122334455667788.
-    let b : ActorBudget :=
-      { lastSeenEpoch := 0x0102030405060708, budgetBalance := 0x1122334455667788 }
-    let expected : List UInt8 :=
-      [0x00, 0x08, 0x07, 0x06, 0x05, 0x04, 0x03, 0x02, 0x01,
-       0x00, 0x88, 0x77, 0x66, 0x55, 0x44, 0x33, 0x22, 0x11]
-    assertEq expected (ActorBudget.encode b) "ActorBudget.encode multi-byte LE layout"
-}
-
-/-- `BudgetPolicy.encode (.bounded 10 1 2 4)` is the constructor tag 0
-    followed by the `freeTier`, `actionCost`, `currentEpoch` and
-    `epochLength` uints. -/
-def budgetPolicyEncodeKnownVector : TestCase := {
-  name := "BudgetPolicy.encode byte-exact known vector (cross-stack)"
-  body := do
-    let p : BudgetPolicy := .bounded 10 1 2 4
-    assertEq (kvUint 0 ++ kvUint 10 ++ kvUint 1 ++ kvUint 2 ++ kvUint 4) (BudgetPolicy.encode p)
-      "BudgetPolicy.encode (.bounded 10 1 2 4) byte layout"
-}
-
-/-- The `epochBudgets` map form embedded in `ExtendedState.encode`
-    (`encodeSortedPairs` over the actor→cell pairs) is byte-exact: a
-    map head (count 2) then each `(actorId, cell)` pair in ascending
-    actor order.  Pinned against the Rust
-    `epoch_budget_state_encode_known_vector` mirror. -/
-def epochBudgetsMapEncodeKnownVector : TestCase := {
-  name := "epochBudgets encodeSortedPairs byte-exact known vector (cross-stack)"
-  body := do
-    -- Insert out of order; the TreeMap stores ascending by key.
-    let ebs : EpochBudgetState :=
-      (EpochBudgetState.empty.insert (20 : ActorId)
-            ({ lastSeenEpoch := 2, budgetBalance := 7 } : ActorBudget)).insert (10 : ActorId)
-        ({ lastSeenEpoch := 1, budgetBalance := 5 } : ActorBudget)
-    -- Exactly the expression `ExtendedState.encode` uses for the
-    -- `epochBudgets` segment.
-    let actual := encodeSortedPairs (ebs.toList.map (fun p => (p.1.toNat, p.2)))
-    let expected : List UInt8 :=
-      kvMapHead 2 ++
-      (kvUint 10 ++ kvUint 1 ++ kvUint 5) ++
-      (kvUint 20 ++ kvUint 2 ++ kvUint 7)
-    assertEq expected actual "epochBudgets map byte layout"
-}
-
-/-- `EpochBudgetState` (a `TreeMap ActorId ActorBudget compare`)
-    orders its keys UNSIGNED-ascending — the property the cross-stack
-    map encoding relies on to match the Rust `BTreeMap<u64>` mirror.
-    The `2^63` boundary distinguishes unsigned from signed ordering:
-    under unsigned `1 < 2^63`; a signed comparison would treat `2^63`
-    as negative and sort it first.  Paired with the Rust
-    `epoch_budget_state_orders_keys_unsigned` test, this pins the
-    cross-stack ordering contract for the full `UInt64` range. -/
-def epochBudgetsLargeKeyOrdering : TestCase := {
-  name := "EpochBudgetState orders UInt64 keys unsigned-ascending (cross-stack)"
-  body := do
-    let cell : ActorBudget := { lastSeenEpoch := 0, budgetBalance := 0 }
-    -- 2^63 = 9223372036854775808.  Insert the large key first.
-    let ebs : EpochBudgetState :=
-      (EpochBudgetState.empty.insert (9223372036854775808 : ActorId) cell).insert
-        (1 : ActorId) cell
-    let keys := ebs.toList.map (fun p => p.1)
-    assertEq [(1 : ActorId), (9223372036854775808 : ActorId)] keys
-      "EpochBudgetState.toList must order UInt64 keys unsigned-ascending"
+    let budgets := (BudgetState.empty.credit 9223372036854775808 1).credit 1 1
+    assertEq [(1 : ActorId), (9223372036854775808 : ActorId)] (budgets.toList.map (·.1))
+      "BudgetState.toList must order UInt64 keys unsigned-ascending"
 }
 
 /-- A snapshot of a deployment with 300,000 accounts loads: the map
@@ -733,26 +401,9 @@ def tests : List TestCase :=
    extendedStateLocalPoliciesRoundtrip,
    extendedStateMultiActorPoliciesRoundtrip,
    extendedStateLPDeterministic,
-   -- GP.3.1:
    extendedStateBudgetFieldsRoundtrip,
-   extendedStateRejectsInvalidBudgetPolicyTag,
-   extendedStateRejectsZeroActionCostPolicy,
-   -- GP.3.1.d (encoder injectivity for new fields):
-   actorBudgetRoundtripAPI,
-   actorBudgetEncodeInjectiveAPI,
-   budgetPolicyRoundtripAPI,
-   budgetPolicyEncodeInjectiveAPI,
-   actorBudgetEncodeDistinguishesFields,
-   budgetPolicyEncodeDistinguishesFields,
-   actorBudgetRoundtripSmoke,
-   budgetPolicyRoundtripSmoke,
    extendedStateEncodeSensitiveToBudgetFields,
-   -- GP.6.2 (byte-exact cross-stack known vectors):
-   actorBudgetEncodeKnownVector,
-   actorBudgetEncodeMultibyteKnownVector,
-   budgetPolicyEncodeKnownVector,
-   epochBudgetsMapEncodeKnownVector,
-   epochBudgetsLargeKeyOrdering]
+   budgetsLargeKeyOrdering]
 
 end StateTests
 end LegalKernel.Test.Encoding

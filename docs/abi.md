@@ -43,8 +43,7 @@ the cited Lean / Solidity / Rust code; this document tracks it.
 
 > **256-bit amount ABI break (finding C-3).**  Value-carrying fields
 > — balances, transfer / mint / burn / reward amounts, deposit and
-> withdrawal amounts, fee splits, gas amounts and the budget→gas rate
-> — ride a 33-byte CBE **amount** head (`0x06` + 32 LE).  The
+> withdrawal amounts, fee splits and gas amounts — ride a 33-byte CBE **amount** head (`0x06` + 32 LE).  The
 > `actionFieldsForL1` layout the L1 step VM reads made the same move,
 > `uint64BE → uint256BE`, and so did the fault-proof balance *cell
 > values*.
@@ -92,10 +91,9 @@ the cited Lean / Solidity / Rust code; this document tracks it.
 > balance ledger — the assumption the bisection game rests on.
 >
 > **What did NOT move.**  Identifiers (`ActorId`, `ResourceId`,
-> `DepositId`, `WithdrawalId`), log indices, epoch numbers, nonces,
-> constructor tags, length prefixes, and budget **unit counts**
-> (`budgetGrant`, `budgetIncrement`, `budgetUnits`,
-> `ActorBudget.budgetBalance`, `BudgetPolicy.{freeTier,actionCost}`).
+> `DepositId`, `WithdrawalId`), log indices, nonces, constructor tags,
+> length prefixes, and budget **unit counts** (an actor's budget, the
+> units a top-up buys, the action cost).
 > These are counters or `UInt64`-typed at the source and cannot
 > exceed the narrow range.
 >
@@ -261,11 +259,11 @@ Encoded as the concatenation of:
 
 ## 5. The `Action` CBE Encoding
 
-The `Action` type has 19 constructors at frozen tags between 0 and 25.
+The `Action` type has 17 constructors at frozen tags between 0 and 25.
 The wire tag is `Action.tag`
 (`LegalKernel/Authority/LocalPolicySemantics.lean`), mirrored
 constructor-for-constructor by the CBE encoder; it is not the inductive
-position.  Tags 8 to 11, 17, 18 and 23 belonged to deleted actions and
+position.  Tags 8 to 11, 17, 18 and 21 to 23 belonged to deleted actions and
 are permanent holes: every decoder refuses them like a never-assigned
 tag, and they are never reused.  A new constructor takes the next free
 tag, 26.
@@ -286,10 +284,9 @@ Action.withdraw            := 14  -- Workstream C (bridge L2 → L1)
 Action.declareLocalPolicy  := 15  -- Workstream LP (actor-scoped policies)
 Action.revokeLocalPolicy   := 16  -- Workstream LP (actor-scoped policies)
 -- 17 and 18 are RETIRED (the fault-proof record actions).
-Action.depositWithFee       := 19 -- Workstream GP (fee-split deposit; GP.2.1)
-Action.topUpActionBudget    := 20 -- Workstream GP (self-funded top-up; GP.2.2)
-Action.topUpActionBudgetFor := 21 -- Workstream GP (delegated top-up; GP.3.4)
-Action.claimBudgetRefund    := 22 -- Workstream GP (budget refund; GP.9.1)
+Action.depositWithFee       := 19 -- Workstream GP (fee-split ETH deposit)
+Action.topUpActionBudget    := 20 -- Workstream GP (buy action budget with L2 ETH)
+-- 21 and 22 are RETIRED (a second top-up kind, budget refunds).
 -- 23 is RETIRED (the excised L1-AMM ammSwap mirror).
 Action.reclaimAmmReserves   := 24 -- Workstream GP (post-disable sweep; GP.11.10)
 Action.reserveSwap          := 25 -- Workstream SB (user-signed L2 AMM swap)
@@ -334,23 +331,12 @@ Action.declareLocalPolicy policy  →
 Action.revokeLocalPolicy  →
   CBE-uint(16)
 
-Action.depositWithFee r recipient poolActor userAmount poolAmount budgetGrant depositId seedAmount  →
-  CBE-uint(19) ++ CBE-uint(r) ++ CBE-uint(recipient) ++
-  CBE-uint(poolActor) ++ CBE-amount(userAmount) ++
-  CBE-amount(poolAmount) ++ CBE-uint(budgetGrant) ++
-  CBE-uint(depositId) ++ CBE-amount(seedAmount)
+Action.depositWithFee recipient userAmount poolAmount depositId seedAmount  →
+  CBE-uint(19) ++ CBE-uint(recipient) ++ CBE-amount(userAmount) ++
+  CBE-amount(poolAmount) ++ CBE-uint(depositId) ++ CBE-amount(seedAmount)
 
-Action.topUpActionBudget gasResource gasAmount budgetIncrement poolActor  →
-  CBE-uint(20) ++ CBE-uint(gasResource) ++ CBE-amount(gasAmount) ++
-  CBE-uint(budgetIncrement) ++ CBE-uint(poolActor)
-
-Action.topUpActionBudgetFor recipient gasResource gasAmount budgetIncrement poolActor  →
-  CBE-uint(21) ++ CBE-uint(recipient) ++ CBE-uint(gasResource) ++
-  CBE-amount(gasAmount) ++ CBE-uint(budgetIncrement) ++ CBE-uint(poolActor)
-
-Action.claimBudgetRefund gasResource budgetUnits weiPerBudgetUnit poolActor  →
-  CBE-uint(22) ++ CBE-uint(gasResource) ++ CBE-uint(budgetUnits) ++
-  CBE-amount(weiPerBudgetUnit) ++ CBE-uint(poolActor)
+Action.topUpActionBudget recipient units  →
+  CBE-uint(20) ++ CBE-uint(recipient) ++ CBE-uint(units)
 
 Action.reclaimAmmReserves r amount reserveActor poolActor  →
   CBE-uint(24) ++ CBE-uint(r) ++ CBE-amount(amount) ++
@@ -362,10 +348,13 @@ Action.reserveSwap fromResource toResource user amountIn minAmountOut reserveAct
   CBE-uint(reserveActor)
 ```
 
-`Action.depositWithFee`'s `seedAmount` (Workstream SB) is the
-APPENDED bridge-attested slice of the pool leg the L2 law credits to
-the AMM reserve actor (the deposit fee-split's seed leg); every
-pre-existing field keeps its offset.  `Action.reserveSwap` (25,
+`Action.depositWithFee` is ETH (resource 0) only.  `poolAmount` includes
+`seedAmount`, the bridge-attested slice the L2 law credits to the AMM
+reserve actor; the gas pool keeps the rest, which buys the recipient one
+budget unit per whole gwei.  `Action.topUpActionBudget` moves
+`units × 10^9` wei of L2 ETH from the signer to the gas pool and credits
+`recipient`, who must either be the signer or have consented to it with
+an `allowTopUpFrom` policy clause.  `Action.reserveSwap` (25,
 Workstream SB) is the USER-signed L2 swap: the kernel law computes
 `amountOut = AmmMath.getAmountOut amountIn rFrom rTo swapFeeBps`
 over the reserve actor's live balances and requires
@@ -402,7 +391,7 @@ key-rotation permission.
 
 ### 5.3 The `Event` constructors
 
-Event tags run from 0 to 24.  Tags 5 to 7, 13 to 15 and 21 belonged to
+Event tags run from 0 to 24.  Tags 5 to 7, 13 to 15, 19 and 21 belonged to
 deleted events and are permanent holes, refused by every decoder and
 never reused.  Tags 16 and up are in §5.4:
 
@@ -430,17 +419,14 @@ kernel-level balance deltas use `balanceChanged`.
 
 ### 5.4 Workstream-GP `Event` Inductive Extension
 
-The unified-gas-pool workstream (§15E) appends six live `Event`
-constructors at frozen indices 16..20 / 22 plus the since-retired
-21 (the excised L1-AMM mirror's `ammSwapExecuted`); Workstream SB
-later appends 23..24:
+The unified-gas-pool workstream (§15E) and Workstream SB add:
 
 ```
 Event.depositWithFeeCredited     := 16 -- GP §15E v1.0 (fee-split deposit)
-Event.actionBudgetTopUp          := 17 -- GP §15E v1.0 (self-funded top-up)
+Event.actionBudgetTopUp          := 17 -- GP §15E v1.0 (budget top-up)
 Event.gasPoolClaim               := 18 -- GP §15E v1.0 (pool drain; GP.7)
-Event.delegatedActionBudgetTopUp := 19 -- GP.3.4 (delegated top-up)
-Event.budgetConsumed             := 20 -- GP.6.4 (per-action budget debit)
+-- 19 is RETIRED (the second top-up kind).
+Event.budgetConsumed             := 20 -- GP.6.4 (per-action charge)
 -- 21 is RETIRED (the excised L1-AMM mirror's ammSwapExecuted) — a
 -- permanent hole the decoder refuses like a never-assigned tag.
 Event.ammReservesReclaimed       := 22 -- GP.11.10 (post-disable sweep)
@@ -448,39 +434,34 @@ Event.reserveSwapExecuted        := 23 -- Workstream SB (user L2 swap)
 Event.reserveSeeded              := 24 -- Workstream SB (deposit seed leg)
 ```
 
-Field layouts (mirrored from `LegalKernel/Events/Types.lean`, each
-field a CBE uint head):
+Field layouts (mirrored from `LegalKernel/Events/Types.lean`; amounts
+ride a CBE amount head, every other field a CBE uint head):
 
 | Tag | Constructor                  | Fields                                                                       |
 |-----|------------------------------|------------------------------------------------------------------------------|
-| 16  | `depositWithFeeCredited`     | `resource, recipient, poolActor, userAmount, poolAmount, budgetGrant, depositId` |
-| 17  | `actionBudgetTopUp`          | `signer, gasResource, gasAmount, budgetIncrement, poolActor`                 |
+| 16  | `depositWithFeeCredited`     | `recipient, userAmount, poolAmount, units, depositId`                         |
+| 17  | `actionBudgetTopUp`          | `recipient, signer, units, amount`                                           |
 | 18  | `gasPoolClaim`               | `resource, sequencer, amount`                                                |
-| 19  | `delegatedActionBudgetTopUp` | `recipient, signer, gasResource, gasAmount, budgetIncrement, poolActor`      |
+| 19  | RETIRED (`delegatedActionBudgetTopUp`) | a permanent hole; never reuse                                      |
 | 20  | `budgetConsumed`             | `actor, amount`                                                              |
 | 21  | RETIRED (`ammSwapExecuted`)  | the excised L1-AMM mirror's event — a permanent hole; never reuse            |
 | 22  | `ammReservesReclaimed`       | `resource, amount, reserveActor, poolActor`                                  |
 | 23  | `reserveSwapExecuted`        | `fromResource, toResource, user, amountIn, amountOut, reserveActor`          |
 | 24  | `reserveSeeded`              | `resource, amount, reserveActor, depositId`                                  |
 
-`depositWithFeeCredited` (16) is emitted IN ADDITION to the
-kernel-level `balanceChanged` (0) on a fee-split deposit, so an
-indexer can distinguish a fee-split deposit (with its budget-grant
-breakdown) from a legacy `depositCredited` (10).  Indexers
-maintaining a per-actor budget view (WU GP.6.4) credit the
-*recipient* on tag 19 (NOT the signer/payer), per the delegated
-top-up semantics.
+`depositWithFeeCredited` (16) is emitted in addition to the
+`balanceChanged` (0) events of a fee-split deposit.  `poolAmount` is what
+the gas pool kept, without the seed (`reserveSeeded` carries that), and
+`units` is the budget it bought `recipient`.  `actionBudgetTopUp` (17)
+reports `units` bought for `recipient` with `amount` wei of `signer`'s
+ETH.
 
-`budgetConsumed` (20, GP.6.4) is emitted by `extractEvents` on
-every admitted action whose signer is NOT exempt from budget
-consumption — i.e. `signer ≠ Bridge.bridgeActor` (the bridgeActor
-is exempt per the GP.3.2.c kernel consume-exemption) AND the
-deployment runs a `.bounded freeTier actionCost _` policy with
-`actionCost > 0`.  The `amount` is exactly the kernel's
-`actionCost` (`EpochBudgetState.consume` debits precisely that
-much).  Indexers consume tag 20 to maintain a per-epoch "budget
-consumed" counter and compute "N actions remaining this epoch"
-(see §11A).
+`budgetConsumed` (20) is emitted for every admitted action whose signer
+is not the bridge actor; `amount` is the deployment's action cost.  A
+purchase is credited before the action is charged, and the events come in
+that order.  Tags 16, 17 and 20 are the only ways a budget moves
+(`Authority.budget_changes_only_by_grant_or_charge`), so an indexer that
+applies them holds the kernel's budget exactly (§11A.4).
 
 Tag 21 belonged to the bridge-attested L1-AMM swap mirror and was
 RETIRED with the embedded L1 AMM: the decoders on every stack refuse
@@ -719,8 +700,8 @@ knomosis help
 
 `gas-pool-demo` (GP.7.4) is self-contained — it runs the unified
 gas-pool worked deployment end-to-end with its own deterministic demo
-crypto and a fixed deployment id, so the global crypto / budget /
-gas-pool flags below do not apply to it.
+crypto and a fixed deployment id, so the global crypto, action-cost
+and gas-pool flags below do not apply to it.
 
 Global flags (recognised anywhere in the argument list and stripped
 before subcommand dispatch):
@@ -745,24 +726,17 @@ before subcommand dispatch):
                                `knomosis-replay` REFUSES to start
                                without this flag (see §9).
 
-The remaining global flags configure the GP budget / gas-pool /
-refund-rate machinery.  Each non-default value is persisted to a
+The remaining global flags configure the action cost, the gas pool and
+the genesis keys.  Each non-default value is persisted to a
 sidecar next to the log (§10.2).  A log-touching command runs under the
 log's settings: a flag that differs from the sidecar exits 2 naming the
 original flags, and a setting given no flag is read back from the
 sidecar, so a reader needs none of the producer's flags.
 
-  * `--budget-policy bounded` (GP.6.2) — enable the per-actor
-        epoch-budget admission gate.  Refine with the four sub-flags
-        below; omitting all of them keeps the deny-all genesis default.
-  * `--free-tier <N>`        — per-epoch budget floor for a normalised
-                               actor cell.
-  * `--action-cost <C>`      — per-action budget debit (clamped to ≥ 1;
-                               default 1).
-  * `--current-epoch <E>`    — base epoch index (default 0).
-  * `--epoch-length <N>`     — admitted log entries per budget epoch
-                               (default 0 = no advancement).  Persisted
-                               to the `<LOG>.budgetcfg` sidecar.
+  * `--action-cost <N>`      — the budget units each action costs its
+                               signer (at least 1; default 1).
+                               Persisted to the `<LOG>.actioncost`
+                               sidecar (§10.2.3).
   * `--gas-pool-eth-cap <N>` (GP.7.4) — enable the unified-gas-pool
         genesis wiring with an ETH-leg (resource 0) per-action drain
         cap of N.
@@ -770,18 +744,6 @@ sidecar, so a reader needs none of the producer's flags.
         drain cap.  Supplying either gas-pool flag enables the wiring;
         a missing cap defaults to 0 (that leg cannot drain).  Persisted
         to the `<LOG>.gaspoolcfg` sidecar.
-  * `--wei-per-budget-unit-eth <N>` / `--wei-per-budget-unit-bold <N>`
-        (GP.9.1) — the refund rate a `claimBudgetRefund` on that leg is
-        pinned to (default 0: refunds off).  At most one leg may be
-        non-zero (CB.6, one refund leg).
-  * `--budget-unit-price-eth <N>` / `--budget-unit-price-bold <N>` (CB.6)
-        — the mint price floor: the least gas a top-up pays per budget
-        unit on that leg (default 1; 0 is refused).
-  * `--max-refund-per-action-eth <N>` / `--max-refund-per-action-bold
-        <N>` (CB.6) — the cap on one refund's payout on that leg
-        (default 0, which admits no refund).
-        The six pricing values are persisted to the
-        `<LOG>.budgetpricingcfg` sidecar (§10.2.5).
   * `--amm-reserve` (Workstream SB / GP.11.6) — enable the
         AMM-reserve genesis wiring: declares `ammReservePolicy` for
         `ammReserveActor` (ActorId 3) in the genesis `localPolicies`
@@ -823,8 +785,8 @@ Exit codes:
   * `1` — runtime error (bootstrap failed, parse error, replay
           failed, snapshot load/decode error, etc.).
   * `2` — argument error: an unrecognised subcommand, a malformed
-          numeric global flag (e.g. `--free-tier ten`), a sidecar
-          config mismatch (budget / gas-pool / refund-rate), or a
+          numeric global flag (e.g. `--action-cost ten`), a sidecar
+          config mismatch (action cost, gas pool), or a
           non-Nat / out-of-range positional argument (`ID`, `IDX`).
 
 Output format (stdout):
@@ -980,11 +942,11 @@ Output format (one or two lines):
     identifier — e.g. `blake3-256` (the Genesis Plan §8.8.4 target),
     or `keccak256/EVM-compatible/v1` under the keccak-linked
     cross-stack build (`KNOMOSIS_HASH_BACKEND=keccak256`).
-  * `CONFIG_ERROR <msg>` (exit 1) when a budget / gas-pool /
-    refund-rate sidecar fails to load or parse.  `knomosis-replay`
+  * `CONFIG_ERROR <msg>` (exit 1) when an action-cost,
+    gas-pool or genesis-key sidecar fails to load or parse.  `knomosis-replay`
     takes NO config flags — it RE-DERIVES the producer's config
-    from the persisted sidecars (`<LOG>.budgetcfg`,
-    `<LOG>.gaspoolcfg`, `<LOG>.budgetpricingcfg`, `<LOG>.genesiskeys`) — so a corrupt
+    from the persisted sidecars (`<LOG>.actioncost`,
+    `<LOG>.gaspoolcfg`, `<LOG>.ammreservecfg`, `<LOG>.genesiskeys`), so a corrupt
     sidecar fails loudly rather than auditing under the wrong
     config.
   * `FALLBACK_HASH_NOT_PERMITTED` (Audit-3.1) on the fallback hash
@@ -1165,7 +1127,7 @@ subscribe via RH-D when it ships.
 ### 10.2.2 Budget-exhaustion reason (Workstream GP.6.2 / OQ-GP-3)
 
 The per-actor budget admission gate (Workstream GP) rejects an
-action whose signer has insufficient epoch budget.  Per the OQ-GP-3
+action whose signer cannot pay the action cost.  Per the OQ-GP-3
 wire-format-stability decision, this rejection does NOT add a new
 verdict byte: it FOLDS under the existing `NotAdmissible` (`1`)
 verdict, carrying the canonical reason string
@@ -1180,10 +1142,7 @@ reason string; the verdict byte is unchanged, so `PROTOCOL_VERSION`
 is unchanged and pre-GP clients keep working.
 
 The reason string is emitted by the Lean kernel reached through
-`PersistentKernel`, the only budget gate (`apply_bridge_admissible_with_budget`,
-enabled by the `--budget-policy bounded --free-tier N
---action-cost C --current-epoch E` flags the `PersistentKernel`
-forwards).  The gate chain opens with the
+`PersistentKernel`, the only budget gate (`apply_bridge_admissible_with_budget`).  The gate chain opens with the
 width gate (`Authority.widthGate`), which refuses an action whose
 fields, credited budget or withdrawal id would overflow the
 fixed-width heads the state root commits to.  Its `none` outcome surfaces as
@@ -1199,33 +1158,21 @@ binary with a registered genesis key over raw TCP
 (`runtime/knomosis-l1-ingest/tests/lean_budget_over_wire.rs`, run by
 `scripts/verify_secp256k1_link.sh`).
 
-### 10.2.3 Budget-config sidecar + epoch advancement (GP.6.2)
+### 10.2.3 Action cost + sidecar
 
-The per-actor budget gate's configuration — the bounded policy
-(`freeTier`, `actionCost`, `currentEpoch`, `epochLength`) — participates in every log entry's post-state hash, so it is
-fixed for the life of a log.  Two on-disk / CLI facts follow:
+What an action costs its signer (`--action-cost N`, default 1, never 0)
+is part of the state every log entry's root commits to, so it is fixed
+for the life of a log.  With a cost other than 1 the `knomosis` binary
+writes a one-line sidecar, `<LOG>.actioncost`, on the first successful
+bootstrap:
 
-  * **Epoch advancement (`--epoch-length N`).**  With `N > 0` the
-    effective budget epoch advances by one every `N` admitted log
-    entries (the L2 action-clock realisation of OQ-GP-4), lazily
-    replenishing each actor's free tier.  It is a deterministic
-    function of the log index, so replay reproduces every epoch.
-    `N = 0` (default) keeps the epoch fixed.  The flag seeds the
-    genesis policy; from there the state root commits to the length, so
-    the fault-proof verifier advances the same epochs.  The `knomosis` binary,
-    and the `knomosis-host` daemon both accept the flag.
-  * **`<LOG>.budgetcfg` sidecar.**  When a deployment uses a
-    NON-default budget config, the `knomosis` binary writes a one-line
-    sidecar next to the log on first successful bootstrap:
+```text
+knomosis-action-cost/v1 <N>
+```
 
-    ```text
-    knomosis-budget/v1 <freeTier> <actionCost> <currentEpoch> <epochLength>
-    ```
-
-    Every log-touching subcommand runs under this policy: a differing
-    budget flag exits 2 with a `budget-config mismatch` naming the
-    original flags, and no budget flag reads it back.  Default-config deployments write no sidecar (the
-    pre-GP.6.2 on-disk footprint is unchanged).
+Every log-touching subcommand runs under this cost: a differing flag
+exits 2 with an `action-cost mismatch` naming the original value, and no
+flag reads it back.
 
 ### 10.2.4 Gas-pool genesis config + sidecar (GP.7.4)
 
@@ -1235,7 +1182,7 @@ per-leg per-action drain caps; the `knomosis` binary then declares
 intersects `gasPoolAuthorityPolicy` into the deployment policy (both
 halves of the GP.7.4 contract).  Because the genesis `localPolicies`
 declaration participates in every log entry's post-state hash, the
-gas-pool config — exactly like the budget config — is fixed for the
+gas-pool config — exactly like the action cost — is fixed for the
 life of a log:
 
   * **Flags (`--gas-pool-eth-cap N` / `--gas-pool-bold-cap M`).**
@@ -1258,44 +1205,7 @@ life of a log:
     flags, and no gas-pool flag reads them back.  Gas-pool-disabled deployments write no
     sidecar (the pre-GP.7.4 on-disk footprint is unchanged).
 
-### 10.2.5 Budget price list + sidecar (GP.9.1, CB.6)
-
-The admission gate prices every budget top-up and every
-`claimBudgetRefund` (Action tag 22) against the deployment's budget
-price list (`Authority/BudgetPricing.lean`), per gas leg (ETH at
-resource 0, BOLD at resource 1):
-
-  * **Refund rate** (`--wei-per-budget-unit-eth/bold`): the
-    `weiPerBudgetUnit` a refund is pinned to; `0` disables refunds on
-    that leg.  At most one leg may be non-zero (the one-refund-leg
-    rule): a budget unit is one scalar, so with two refund legs a unit
-    bought on the cheaper leg could be refunded on the dearer one.
-    While refunds are on, top-ups are accepted on the refund leg only.
-  * **Mint price** (`--budget-unit-price-eth/bold`, default 1): every
-    top-up pays at least `budgetIncrement × price` (and at least
-    `budgetIncrement × refundRate`) on its leg.
-  * **Refund cap** (`--max-refund-per-action-eth/bold`, default 0): one
-    refund pays out at most this much, which with the gas-pool authority
-    caps bounds the pool's outflow per admitted action
-    (`Bridge.pool_drain_bounded_on_runtime_trace`).
-
-The flags are threaded through every log-touching subcommand and the
-Rust host forwards them (`knomosis-host` accepts the same six flags).
-The `knomosis` binary writes a one-line sidecar next to the log, the
-default price list included:
-
-```text
-knomosis-budget-pricing/v1 <refundEth> <refundBold> <priceEth> <priceBold> <capEth> <capBold>
-```
-
-A log-touching subcommand runs under the sidecar's price list: it
-decides which top-ups and refunds are admissible, so a differing flag
-exits 2 with a `budget-pricing mismatch`, and with none of the six flags
-it is read back.  A log carrying the retired pre-CB.6
-`<LOG>.refundratecfg` sidecar is refused: it was admitted without the
-mint price floor and would diverge on replay.
-
-### 10.2.6 Sequencer reimbursement claim (GP.8 Track B)
+### 10.2.5 Sequencer reimbursement claim (GP.8 Track B)
 
 The sequencer funds its L1 state-root submissions from the gas pool
 (`gasPoolActor`, `ActorId 1`).  A **reimbursement claim** is a single
@@ -1322,15 +1232,15 @@ clamped to the supplied per-action cap.  The pool key is held behind
 
 **Honour-system caveat (v1).**  `amount` is the operator's *estimate* of
 L1 gas spent on the leg since the last claim — it is **not** proven to
-equal real spend.  A malicious operator can claim up to the cap every
-epoch; this is bounded (per action by the cap, per trace by the GP.7.3
+equal real spend.  A malicious operator can claim up to the cap on
+every claim its budget pays for; this is bounded (per action by the cap, per trace by the GP.7.3
 `pool_drain_bounded_on_runtime_trace`), and adds no trust beyond the
 liveness trust already placed in the sequencer.
 
 **Provisioning.**  `gasPoolActor` is not budget-exempt (only
-`bridgeActor` is), so a claiming deployment must run with `freeTier ≥ 1`
-and a registered, nonce-tracked `gasPoolActor` key, or claims fail
-closed (`InsufficientBudget` / nonce error); see `docs/gas_pool_runbook.md`.
+`bridgeActor` is), so a claiming deployment must buy it budget (a top-up it
+signs, or one it allows another actor to sign) and register its
+`gasPoolActor` key, or claims fail closed (`InsufficientBudget` / nonce error); see `docs/gas_pool_runbook.md`.
 
 **Receipt-verified path (v2, GP.8.5 — shipped).**  The v2 path makes
 `amount` provable by binding it to a concrete L1 batch-publication gas
@@ -1788,9 +1698,8 @@ head `knomosis-indexer::decoder` reads).  The set of tags is
 **append-only** (`LegalKernel/Events/Types.lean::Event.tag`): a new
 constructor — e.g. the Workstream-GP gas-pool family at tags 16/17/18
 (`depositWithFeeCredited`, `actionBudgetTopUp`, `gasPoolClaim`), the
-GP.3.4 `delegatedActionBudgetTopUp` at 19, the GP.6.4
-`budgetConsumed` at 20, and the GP.11.10 `ammReservesReclaimed` at
-22 (21 is the retired `ammSwapExecuted`'s permanent hole) — emits
+GP.6.4 `budgetConsumed` at 20, and the GP.11.10
+`ammReservesReclaimed` at 22 (19 and 21 are permanent holes) — emits
 at the SAME 9-byte
 head with no new fields in the *frame*.  The frame layout is
 therefore unchanged, and no `PROTOCOL_VERSION` bump is required.  The
@@ -2095,15 +2004,10 @@ returns `false`, so signed frames require a production-linked verifier
 
 **Deployment-config forwarding.**  Replay must run under the SAME
 deployment config the log was produced with: the `--deployment-id`
-(domain-separates signature verification) and the budget policy /
-epoch schedule (drives the per-actor admission gate; refused when it
-differs from the `<LOG>.budgetcfg` sidecar, read back when omitted).  The
-`knomosis-event-subscribe` daemon therefore accepts `--deployment-id`,
-`--budget-policy` / `--free-tier` / `--action-cost` / `--current-epoch`,
-and `--epoch-length`, and its `SubprocessExtractor` PREPENDS them as
-global flags before `extract-events` (so the spawned argv is
-`knomosis [those flags] extract-events --log <log>`).  A default-config
-deployment forwards nothing (the invocation is unchanged).
+(domain-separates signature verification), which the
+`knomosis-event-subscribe` daemon accepts and its `SubprocessExtractor`
+prepends as a global flag.  Every other setting is read back from the
+log's sidecars.
 
 **Response size.**  A single log frame's event list is bounded by
 `HARD_MAX_EVENT_COUNT` (2^20).  The multi-actor laws
@@ -2111,7 +2015,7 @@ deployment forwards nothing (the invocation is unchanged).
 `balanceChanged` per recipient, and `Laws.BulkBounded` — a conjunct of
 both preconditions — caps the recipients at
 `maxRecipientsPerBulkAction` (256), so a single bulk action contributes
-at most 256 balance events plus the uniform nonce / budget pair.
+at most 256 balance events plus the nonce and budget events.
 `HARD_MAX_EVENT_COUNT` is therefore a DoS ceiling several orders above
 the real per-action bound; a count above it is a subprocess protocol
 violation.
@@ -2152,42 +2056,15 @@ on-disk key schema so operator tools (queries, dashboards,
 audits) can read the indexer's database directly without
 re-deriving keys from the source.
 
-### 11A.1 Storage layout (kv keyspaces + GP.6.4 SQL tables)
+### 11A.1 Storage layout
 
-The indexer's state lives in TWO storage surfaces of the same
-SQLite database:
+The indexer's state is the `kv` table under three reserved key prefixes:
 
-**(a) The `kv` blob table** holds the balance view + control
-cells under reserved key prefixes:
-
-| Prefix | Length    | Content                                | Value format          | Workstream |
-|--------|-----------|----------------------------------------|-----------------------|------------|
-| `b/`   | 18 bytes  | balance for `(actor, resource)`        | 16-byte BE u128       | RH-E.1     |
-| `c/`   | varies    | indexer control cells                  | UTF-8 or fixed-width  | RH-E.1     |
-
-The `c/` control cells are `c/cursor`, `c/identifier`, and (new
-in GP.6.4) `c/current_epoch` (8-byte BE u64 — the indexer's
-persisted epoch counter, see §11A.4).
-
-**(b) Five dedicated GP.6.4 SQL tables** (created by
-`knomosis-storage`'s `migration_002_budget_views`, schema
-version 2) hold the per-actor budget + per-pool-actor balance
-views.  Each is `(actor BLOB PRIMARY KEY, value BLOB)
-WITHOUT ROWID`, with an 8-byte BE u64 actor key and a 16-byte
-BE u128 value:
-
-| Table                                  | Content                                              | Workstream |
-|----------------------------------------|------------------------------------------------------|------------|
-| `actor_budgets`                        | lifetime cumulative budget grants per actor          | GP.6.4     |
-| `actor_budgets_current_epoch_grants`   | per-actor grants WITHIN the current epoch            | GP.6.4     |
-| `actor_budgets_current_epoch_consumed` | per-actor consumption WITHIN the current epoch       | GP.6.4     |
-| `pool_balances_eth`                    | per-pool-actor NET ETH (resource 0) balance          | GP.6.4     |
-| `pool_balances_bold`                   | per-pool-actor NET BOLD (resource 1) balance         | GP.6.4     |
-
-(The GP.6.4 v1 design used `u/`/`pe/`/`pb/` kv keyspaces; the
-v2.1 refactor replaced those with the five physical SQL tables
-above so the kv-balance writes and the budget-table writes
-commit atomically in one combined transaction — see §11A.6.)
+| Prefix | Length    | Content                                | Value format          |
+|--------|-----------|----------------------------------------|-----------------------|
+| `b/`   | 18 bytes  | balance for `(actor, resource)`        | 32-byte BE integer    |
+| `u/`   | 10 bytes  | action budget for `actor`              | 32-byte BE integer    |
+| `c/`   | varies    | indexer control cells                  | UTF-8 or fixed-width  |
 
 ### 11A.2 Balance key layout
 
@@ -2201,8 +2078,7 @@ offset  size  field
    10    8    resource id (big-endian u64)
 ```
 
-The value is exactly 16 bytes: the balance encoded as a
-big-endian u128.  An absent cell means "balance is zero" (per
+The value is exactly 32 bytes: the balance encoded big-endian.  An absent cell means "balance is zero" (per
 the kernel's no-cell-means-zero convention).
 
 The fixed-width BE encoding ensures `scan(b"b/" + actor(8BE))`
@@ -2215,8 +2091,7 @@ tuples in lex order.
 | Key             | Value type           | Content                                  |
 |-----------------|----------------------|------------------------------------------|
 | `c/cursor`      | 8-byte BE u64        | Last successfully-processed event seq   |
-| `c/identifier`  | UTF-8 text           | Indexer identifier (e.g. `knomosis-indexer/v1`) |
-| `c/current_epoch` | 8-byte BE u64      | Persisted budget-epoch counter (GP.6.4; see §11A.1, §11A.4) |
+| `c/identifier`  | UTF-8 text           | Indexer identifier (e.g. `knomosis-indexer/v2`) |
 
 The cursor advances atomically with each batch's balance
 updates inside a single `Storage::transaction`.  On restart,
@@ -2230,66 +2105,26 @@ database whose identifier disagrees with the binary's
 `IdentifierMismatch` error rather than silently corrupting
 the database.
 
-### 11A.4 GP.6.4 budget / pool tables — semantics
+### 11A.4 Action budgets
 
-The five GP.6.4 tables (§11A.1) track the following.  Budget /
-grant / pool credits use CHECKED arithmetic and HALT the batch
-on `u128::MAX` overflow (consistent with the balance view's
-halt-on-overflow discipline — NOT saturating).  Pool drains use
-checked subtraction and HALT on underflow.
+The key is `"u/"` followed by the actor id (8 bytes, big-endian); an
+absent cell is zero.  A cell holds the units of budget the actor has
+left, exactly as the kernel does: the three events of §11A.5 that move it
+are the only ways the kernel moves it
+(`Authority.budget_changes_only_by_grant_or_charge`).
 
-  * `actor_budgets[a]` = lifetime cumulative budget grants to
-    actor `a`.  Sourced from the three grant events: tag 16
-    (`depositWithFeeCredited.budgetGrant` → `recipient`), tag 17
-    (`actionBudgetTopUp.budgetIncrement` → `signer`), tag 19
-    (`delegatedActionBudgetTopUp.budgetIncrement` → `recipient`,
-    NOT `signer`).
-  * `actor_budgets_current_epoch_grants[a]` = the same grants,
-    but accumulated only WITHIN the current epoch (DELETE-reset
-    at every epoch boundary — see "Epoch resets" below).
-  * `actor_budgets_current_epoch_consumed[a]` = per-actor budget
-    consumption within the current epoch, sourced from tag 20
-    (`budgetConsumed.amount` → `actor`).
-  * `pool_balances_eth[p]` = per-pool-actor cumulative ETH
-    (resource 0) FEE INFLOW: tags 16/17/19 `pool_amount` /
-    `gas_amount` when resource = 0.  Never debited.
-  * `pool_balances_bold[p]` = symmetric, for BOLD (resource 1).
+Arithmetic is checked.  A credit past the cell's range or a charge past
+zero cannot come from a truthful stream, so it halts the batch
+(§11A.6a) instead of publishing a wrong budget.
 
-**`gasPoolClaim` (tag 18) and the pool's balance.**  Tag 18
-changes no table.  A pool's balance is its ledger cell
-(`balance_key(pool, resource)`), which the balance view keeps
-exact from `BalanceChanged`: it is net of every inflow and outflow
-(fees, plain transfers in, the sequencer's claims, budget refunds,
-AMM reclaims).  The gateway's `net: true` pool view and the
-indexer's `query-pool-*` commands read that cell.  The fee-inflow
-tables cannot serve as a balance: a pool funded by a plain transfer
-has no fee event, so a drain checked against them could underflow on
-a valid claim and halt the indexer.
-
-**Epoch resets ("N actions remaining this epoch").**  The
-indexer persists a `c/current_epoch` cell.  On each batch, the
-indexer computes `epoch = (seq − 1) / epoch_length` (with
-`--epoch-length N`; `0` disables).  The `(seq − 1)` aligns the
-indexer's epoch boundaries EXACTLY with the kernel's
-`logIndex / epochLength` because the tail reader's `seq` is
-1-indexed while the kernel `logIndex` is 0-indexed
-(`logIndex = seq − 1`).  When the computed epoch differs from
-the persisted one, the two `*_current_epoch_*` tables are
-DELETE-reset and the new epoch is persisted — all inside the
-same combined transaction (§11A.6).  A deployment UI computes
-`remaining_this_epoch(a) = freeTier + grants_this_epoch −
-consumed_this_epoch`, which equals the kernel's authoritative
-`currentBudget` exactly when `freeTier = 0` (genesis default)
-or the actor's carryover ≤ `freeTier`, and is a conservative
-lower bound otherwise (the grant events do not carry the kernel
-budget balance — see the `remaining_this_epoch` docstring in
-`runtime/knomosis-indexer/src/budget_view.rs`).
+A gas pool's balance is its ordinary ledger cell,
+`balance_key(1, resource)`, which `BalanceChanged` keeps exact through
+every payment in and out.
 
 ### 11A.5 Event dispatch table
 
-For each `Event` (frozen tags 0..24 per §5.3–5.4), the indexer
-applies the following balance-view and budget-table operations,
-ALL inside ONE `SqliteCombinedTransaction` (§11A.6).
+For each `Event` (§5.3–5.4), the indexer applies the following, all
+inside one transaction (§11A.6).
 
 **Balance view (`b/` kv keyspace):**
 
@@ -2301,18 +2136,13 @@ ALL inside ONE `SqliteCombinedTransaction` (§11A.6).
 | 10  | `DepositCredited`      | `credit(recipient, resource, amount)` (saturating, skipped if BalanceChanged covers same key) |
 | all other tags         | no-op (balance view unaffected)                |
 
-**Budget / pool tables (five SQL tables, GP.6.4):**
+**Budgets (`u/` kv keyspace):**
 
-| Tag | Event                          | budget-table effect (lifetime + current-epoch) | pool-table effect                              |
-|-----|--------------------------------|-------------------------------------------------|------------------------------------------------|
-| 16  | `depositWithFeeCredited`       | `actor_budgets[recipient]` AND `…_current_epoch_grants[recipient]` += `budgetGrant` | if `r ∈ {0,1}`: `pool_balances_{eth,bold}[poolActor]` += `poolAmount` |
-| 17  | `actionBudgetTopUp`            | both `[signer]` += `budgetIncrement`            | if `gr ∈ {0,1}`: `[poolActor]` += `gasAmount`  |
-| 18  | `gasPoolClaim`                 | no-op                                           | no-op (the claim moves the ledger cells) |
-| 19  | `delegatedActionBudgetTopUp`   | both `[recipient]` += `budgetIncrement` (NOT signer) | if `gr ∈ {0,1}`: `[poolActor]` += `gasAmount` |
-| 20  | `budgetConsumed`               | `…_current_epoch_consumed[actor]` += `amount`   | no-op                                          |
-| 21  | RETIRED (`ammSwapExecuted`)    | (a permanent hole — decodes as an unknown tag)  | no-op |
-| 22  | `ammReservesReclaimed`         | no-op (typed decode only — the paired `balanceChanged` events are authoritative) | no-op |
-| other tags                         | no-op                                       | no-op                                          |
+| Tag | Event                    | Effect                      |
+|-----|--------------------------|-----------------------------|
+| 16  | `depositWithFeeCredited` | `budget[recipient] += units` |
+| 17  | `actionBudgetTopUp`      | `budget[recipient] += units` |
+| 20  | `budgetConsumed`         | `budget[actor] -= amount`   |
 
 The balance dispatch is **idempotent under `BalanceChanged`
 priority**: if a single batch contains both a typed event (e.g.
@@ -2336,37 +2166,22 @@ verification work against a running `knomosis-host`.
 
 Each event-batch (one log frame's worth of events, all
 sharing the same seq) commits atomically inside a single
-`SqliteCombinedTransaction` — opened once via
-`CombinedStorage::begin_combined_tx`, it spans BOTH the `kv`
-table (balance cells + cursor) AND the five GP.6.4 budget /
-pool tables under one `BEGIN IMMEDIATE`.  `apply_batch`
-(`knomosis-indexer/src/indexer.rs`) runs five passes inside
-that single transaction:
+`Storage::transaction`.  `Indexer::apply_batch`
+(`knomosis-indexer/src/indexer.rs`) applies, in that transaction:
 
-  0. **Epoch boundary** — `dispatch_epoch_if_crossed` resets
-     the two per-epoch tables (`actor_budgets_current_epoch_grants`,
-     `..._consumed`) when `seq` crosses an epoch boundary
-     (run FIRST so the dispatch loop credits into the
-     freshly-reset tables — see §11A.4 for the
-     `(seq − 1) / epoch_length` alignment with the kernel's
-     `logIndex / epochLength`).
   1. **Balance semantic events** — `RewardIssued` /
      `WithdrawalRequested` / `DepositCredited` for pairs NOT
      covered by a `BalanceChanged` in the same batch.
   2. **Balance authoritative sets** — `BalanceChanged`
      applied as authoritative `set`s (overrides the semantic
      pass for the same `(actor, resource)`).
-  3. **GP.6.4 budget / pool dispatch** — `dispatch_event`
-     routes tags 16/17/19/20 to the budget tables (tag 18
-     changes no table).
-  4. **Cursor advance** — `advance_cursor_via_combined`
-     writes `c/cursor` last.
+  3. **Budgets** — tags 16, 17 and 20, in log order.
+  4. **Cursor advance** — `c/cursor`, last.
 
-`tx.commit()` then makes every balance update, budget / pool
-update, AND the cursor advance visible at once.
+`tx.commit()` then makes every update visible at once.
 
 On any per-event error (balance underflow, budget over/under-flow,
-corrupt cell, etc.), the combined transaction rolls back; the
+corrupt cell, etc.), the transaction rolls back; the
 cursor does NOT advance; the indexer's next subscribe re-delivers
 the failing batch (so an operator can intervene before progress
 resumes).  On a `commit()` error, the in-memory cursor is re-synced
@@ -2376,15 +2191,11 @@ indexer with `CursorRecoveryFailed` (restart required).
 
 ### 11A.6a Halt-on-overflow / -underflow discipline
 
-The balance view's credits are SATURATING (clamp at
-`u128::MAX`), matching the kernel's `Nat`-saturation default.
-The GP.6.4 budget / pool tables instead use CHECKED arithmetic:
-a credit that would overflow returns a typed
-`BudgetDispatchError` and rolls the WHOLE batch back rather than silently wrapping or clamping.  A
-`u128` budget counter cannot realistically overflow under any
-honest workload (it would take ≈ 3.4 × 10³⁸ lifetime grants), so
-the halt is a corruption tripwire, not an expected control-flow
-path.
+The balance view's credits saturate; the `BalanceChanged` of the same
+batch is authoritative.  Budgets use checked arithmetic: a credit or a
+charge that leaves the cell's range returns a typed `BudgetError` and
+rolls the whole batch back.  It means the view has missed or invented an
+event, not that a user did something unusual.
 
 ### 11A.7 SQLite schema
 
@@ -2406,36 +2217,11 @@ CREATE TABLE _meta(
 );
 ```
 
-**Schema version 2** (`migration_002_budget_views`, GP.6.4)
-adds the five budget / pool tables, each with the SAME uniform
-`(actor BLOB PRIMARY KEY NOT NULL, value BLOB NOT NULL) WITHOUT
-ROWID` shape (8-byte BE u64 actor key, 16-byte BE u128 value):
-
-```sql
-CREATE TABLE actor_budgets(                       -- lifetime-cumulative grants
-    actor BLOB PRIMARY KEY NOT NULL, value BLOB NOT NULL) WITHOUT ROWID;
-CREATE TABLE actor_budgets_current_epoch_grants(  -- per-epoch grants (reset on boundary)
-    actor BLOB PRIMARY KEY NOT NULL, value BLOB NOT NULL) WITHOUT ROWID;
-CREATE TABLE actor_budgets_current_epoch_consumed(-- per-epoch consumption (reset on boundary)
-    actor BLOB PRIMARY KEY NOT NULL, value BLOB NOT NULL) WITHOUT ROWID;
-CREATE TABLE pool_balances_eth(                   -- NET ETH gas-pool inflow (deposits − drains)
-    actor BLOB PRIMARY KEY NOT NULL, value BLOB NOT NULL) WITHOUT ROWID;
-CREATE TABLE pool_balances_bold(                  -- NET BOLD gas-pool inflow (deposits − drains)
-    actor BLOB PRIMARY KEY NOT NULL, value BLOB NOT NULL) WITHOUT ROWID;
-```
-
-`_meta` carries the storage layer's schema version
-(`schema_version` key); after both migrations the on-disk
-version is `2` (`target_schema_version() == MIGRATIONS.len()`).
-Migrations are append-only: once published, a migration body is
-never modified, and every `CREATE TABLE` uses `IF NOT EXISTS`
-so re-running is idempotent.
-
-All tables share the `kv` table's `WITHOUT ROWID` shape so the
-8-byte-BE actor key is the clustered primary key — a point
-lookup is one B-tree descent, and a `scan` over a single table
-enumerates its actors in ascending key order (matching the Lean
-`TreeMap` iteration order).
+Versions 2 to 4 widened the amount cells to 32 bytes and created, then
+dropped, separate budget tables; a current database holds only the two
+tables above.  `_meta` carries the schema version (`schema_version`
+key).  Migrations are append-only: once published, a migration body is
+never modified.
 
 The database is opened in WAL mode (`journal_mode = WAL`) with
 `synchronous = NORMAL` by default.  Operators wanting strict
@@ -2443,42 +2229,26 @@ durability override via `SqliteOpenOptions::with_synchronous`.
 
 ### 11A.8 Indexer CLI
 
-The `knomosis-indexer` binary exposes one daemon plus four
+The `knomosis-indexer` binary exposes one daemon and two
 one-shot query subcommands:
 
   * `knomosis-indexer daemon` — long-running daemon that
     subscribes to knomosis-event-subscribe and maintains the
-    balance + GP.6.4 budget / pool views.  Required flag:
+    balance and budget views.  Required flag:
     `--storage <PATH>`.  Optional flags: `--subscribe <ADDR>`,
     `--max-frame-size <BYTES>`, `--reconnect-backoff-ms <MS>`,
     `--max-reconnects <N>`, `--verify-against-knomosis <URL>`
     (reserved; setting it aborts the daemon at startup with
     `OperatorExitCode::NotImplemented`, exit 3),
-    and the GP.6.4 additions `--gas-pool-actor <id>` (enables
-    tag-18 pool-drain accounting; absent ⇒ pool ledgers are
-    deposit-only), `--epoch-length <N>` (`> 0` ⇒ per-epoch
-    grant / consumed tables reset every `N` log frames, aligned
-    to the kernel's `logIndex / epochLength`; `0` ⇒ never
-    reset), and `--verify-budget-against-knomosis <URL>`
+    and `--verify-budget-against-knomosis <URL>`
     (reserved; setting it likewise aborts the daemon with
     `OperatorExitCode::NotImplemented`, exit 3).
 
   * `knomosis-indexer query <actor> <resource>` — one-shot
     balance lookup.  Output: `<actor> <resource> <balance>\n`.
 
-  * `knomosis-indexer query-budget <actor>` (GP.6.4) —
-    one-shot budget-view lookup.  Required flag:
-    `--storage <PATH>`; optional flag: `--free-tier <N>`, which
-    changes the remaining-budget arithmetic — the output gains
-    `remaining_this_epoch = free_tier + grants_this_epoch −
-    consumed_this_epoch`.  Output: `<actor> lifetime=<N>
-    grants_this_epoch=<N> consumed_this_epoch=<N>
-    [remaining_this_epoch=<N>]\n`.
-
-  * `knomosis-indexer query-pool-eth <actor>` /
-    `knomosis-indexer query-pool-bold <actor>` (GP.6.4) —
-    one-shot NET gas-pool inflow lookup for the ETH / BOLD
-    resource.  Output: `<actor> <pool_balance>\n`.
+  * `knomosis-indexer query-budget <actor>` — one-shot budget
+    lookup.  Output: `<actor> <units>\n`.
 
   All subcommands exit 0 on success, except that `daemon` exits 3
   (`OperatorExitCode::NotImplemented`) at startup when either
@@ -2489,14 +2259,10 @@ one-shot query subcommands:
   * Storage trait surface: `runtime/knomosis-storage/src/storage.rs`.
   * SQLite implementation: `runtime/knomosis-storage/src/sqlite.rs`.
   * Migrations: `runtime/knomosis-storage/src/migration.rs`.
-  * Budget tables + transaction (GP.6.4):
-    `runtime/knomosis-storage/src/budget_storage.rs`.
-  * Combined (kv + budget) transaction (GP.6.4):
-    `runtime/knomosis-storage/src/combined_transaction.rs`.
   * Indexer library: `runtime/knomosis-indexer/src/lib.rs`.
   * Event decoder: `runtime/knomosis-indexer/src/decoder.rs`.
   * Balance view: `runtime/knomosis-indexer/src/balance.rs`.
-  * Budget / pool view (GP.6.4):
+  * Budget view:
     `runtime/knomosis-indexer/src/budget_view.rs`.
   * Cursor: `runtime/knomosis-indexer/src/cursor.rs`.
   * Indexer orchestration: `runtime/knomosis-indexer/src/indexer.rs`.
@@ -2582,7 +2348,7 @@ contract's frozen surface.  Each catalogue below is COMPLETE —
 every `error` declaration in the contract source — with its
 count stated:
 
-  * `KnomosisBridge` (57), by family:
+  * `KnomosisBridge` (53), by family:
     - *Base bridge + constructor guards* (24): `NotAttestor`,
       `NotDisputeVerifier`, `AttestationStale`, `DisputeCooldown`,
       `TvlCapReached`, `MigrationActivated`, `NonMonotonic`,
@@ -2604,19 +2370,16 @@ count stated:
       `InvalidRecipient` (added by audit-3; rejects withdrawals
       to address(0)), `ZeroDisputeWindow`,
       `ZeroMaxAttestationStaleBlocks`.
-    - *Fee-split deposits, GP.5.1/GP.9.1* (6): `ZeroDeposit`,
+    - *Fee-split deposits, GP.5.1/GP.9.1* (5): `ZeroDeposit`,
       `FeeBpsBelowMin(uint16 chosenFeeBps)`,
       `FeeBpsAboveMax(uint16 chosenFeeBps)`,
       `MinFeeBpsExceedsMax(uint16 minFeeBps, uint16 maxFeeBps)`,
-      `MaxFeeBpsExceedsCap(uint16 maxFeeBps)`,
-      `WeiPerBudgetUnitTooSmall(uint64 weiPerBudgetUnit)`.
-    - *BOLD deposits + roles, GP.5.4/GP.5.5* (16):
+      `MaxFeeBpsExceedsCap(uint16 maxFeeBps)`.
+    - *BOLD deposits + roles, GP.5.4/GP.5.5* (13):
       `BoldTokenAddressMismatch(address provided)`,
       `BoldTokenSymbolMismatch(string actualSymbol)`,
       `BoldTokenSymbolUnavailable`,
-      `BoldTransferAmountMismatch(uint256 expected, uint256 actual)`,
-      `BoldNotEnabled`, `BoldResourceReserved`,
-      `BoldDepositViaFeeSplitOnly`, `BoldDepositPaused`,
+      `BoldResourceReserved`, `BoldDepositPaused`,
       `BoldTvlCapReached`,
       `BoldTvlCapExceedsGlobal(uint256 boldTvlCap, uint256 tvlCap)`,
       `NotBoldCircuitBreaker`, `NotBoldAdmin`,
@@ -3135,12 +2898,10 @@ All contracts immutable per Workstream-E §20 discipline.
     There is no per-opening verdict to fail; that single aggregate
     check is the point.
 
-  The frontier always includes the budget-policy cell `(14, 0, 0)`:
-  the step at `l2LogIndex` advances the epoch when that index crosses a
-  multiple of the committed epoch length, so every step writes it (off
-  a boundary, to its own value).  A frontier without it fails the shape
-  check.  Its value is five CBE uints: the constructor tag `0`, then
-  `freeTier`, `actionCost`, `currentEpoch`, `epochLength`.
+  The frontier always includes the action-cost cell `(14, 0, 0)`: every
+  step reads it to price the signer's charge, and no step moves it.  A
+  frontier without it fails the shape check.  Its value is one CBE uint.
+  An actor's budget is the cell `(13, actor, 0)`, also one CBE uint.
 
   **Order carries no information.**  Every cell is opened against the
   same root, so the verifier SORTS the frontier by path index
@@ -3280,13 +3041,12 @@ silently re-grouping these indices.
 > holes there; a retired law's line stays as a live tombstone),
 > NOT the frozen kernel `Action` tag space of §5: `ammSwap` sits
 > at Lex index 20 as a tombstone while the `Action` tag hole is
-> 23, and `topUpActionBudget` / `topUpActionBudgetFor` /
-> `reclaimAmmReserves` / `reserveSwap` are Lex indices
-> 18 / 19 / 21 / 22 against `Action` tags 20 / 21 / 24 / 25.
+> 23, and `topUpActionBudget` / `reclaimAmmReserves` / `reserveSwap` are
+> Lex indices 18 / 21 / 22 against `Action` tags 20 / 24 / 25.
 
 Workstream GP appends `Action` indices 19..24 (`depositWithFee`,
-`topUpActionBudget`, `topUpActionBudgetFor`, `claimBudgetRefund`,
-`reclaimAmmReserves`; 23 is the retired `ammSwap`'s permanent hole)
+`topUpActionBudget`, `reclaimAmmReserves`; 21, 22 and 23 are
+permanent holes)
 and Workstream SB appends 25 (`reserveSwap`); their field layouts
 live in §5 / §5.1 and the L1-side `actionFieldsForL1` byte layouts
 in §15.3.
@@ -3340,12 +3100,9 @@ Where:
   * `encodePending` is the canonical sorted-pair encoding of
     `[(WithdrawalId, PendingWithdrawal.encodeAsBytes)]`.
   * Each `DepositRecord` encodes as
-    `CBE-uint(resource.toNat) ++ CBE-amount(userAmount) ++
-     CBE-amount(poolAmount) ++ CBE-uint(budgetGrant)` (the GP.4.1
-     four-field widening; the pre-widening form was the two-segment
-     `CBE-uint(resource.toNat) ++ CBE-uint(amount)`).  The two
-     value-carrying legs ride the 33-byte `0x06` amount head;
-     `resource` and `budgetGrant` are 9-byte CBE uints.
+    `CBE-uint(resource.toNat) ++ CBE-amount(amount)`, where `amount`
+    is everything the deposit added to the ledger (for a fee-split
+    deposit, the user's share and the pool fee together).
   * Each `PendingWithdrawal` encodes as
     `CBE-uint(resource.toNat) ++ CBE-bstr(EthAddress.toBytes recipient) ++
      CBE-amount(amount) ++ CBE-uint(l2LogIndex) ++ CBE-uint(wdId)`.
@@ -3469,14 +3226,12 @@ deposit events translate to no action, per the Lean-mirror default):
         `consumed`-set conjunct refuses the replay; a prefix
         collision (~`N²/2⁶⁵`) fails closed — the second deposit is
         refused admission, never double-credited.
-  * `DepositWithFeeInitiated(address indexed sender, uint64 indexed resourceId, address indexed token, uint256 userAmount, uint256 poolAmount, uint256 ammSeedAmount, uint64 budgetGrant, uint64 depositorNonce, bytes32 receiptHash)`
-    → `Action.depositWithFee r recipient poolActor userAmount
-    poolAmount budgetGrant depositId seedAmount` with the same
-    recipient/depositId/range-check rules, `poolActor` the canonical
-    gas-pool actor (id 1), and `seedAmount` lifted verbatim from the
-    event's `ammSeedAmount` (the L2 law splits the pool credit as
-    `poolAmount − seedAmount` to the pool actor and `seedAmount` to
-    the AMM reserve actor, matching the L1 event exactly).
+  * `DepositWithFeeInitiated(address indexed sender, uint256 userAmount, uint256 poolAmount, uint256 ammSeedAmount, uint64 depositorNonce, bytes32 receiptHash)`
+    → `Action.depositWithFee recipient userAmount poolAmount depositId
+    seedAmount` with the same recipient, depositId and range-check
+    rules, and `seedAmount` taken from the event's `ammSeedAmount`.
+    ETH only; the L2 law credits `seedAmount` of the fee to the AMM
+    reserve and the rest to the gas pool.
 
 **`KnomosisIdentityRegistry`:**
 

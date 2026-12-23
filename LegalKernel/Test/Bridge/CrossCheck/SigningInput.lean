@@ -123,12 +123,8 @@ def handWritten : List Json :=
   , mkEntry "declareLocalPolicy:canonical"
       (.declareLocalPolicy Authority.LocalPolicy.empty) 7 13
   , mkEntry "revokeLocalPolicy:canonical" .revokeLocalPolicy 7 14
-  , mkEntry "depositWithFee:canonical" (.depositWithFee 0 1 2 1000 500 10 42 25) 1 17
-  , mkEntry "topUpActionBudget:canonical" (.topUpActionBudget 0 100 5 2) 7 18
-  , mkEntry "topUpActionBudgetFor:canonical"
-      (.topUpActionBudgetFor 7 0 100 5 2) 8 19
-  , mkEntry "claimBudgetRefund:canonical" (.claimBudgetRefund 0 50 5 2) 2 20
-  -- Tag 23 (`ammSwap`) is RETIRED — no canonical signing vector.
+  , mkEntry "depositWithFee:canonical" (.depositWithFee 1 1000 500 42 25) 1 17
+  , mkEntry "topUpActionBudget:canonical" (.topUpActionBudget 7 5) 7 18
   , mkEntry "reclaimAmmReserves:canonical" (.reclaimAmmReserves 0 777 3 2) 1 22
   , mkEntry "reserveSwap:canonical" (.reserveSwap 0 1 7 1000 900 3) 7 23
     -- Boundary rows.

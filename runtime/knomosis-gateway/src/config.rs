@@ -10,10 +10,8 @@
 //! **Surface (the read-only slice, through G1.3):** the HTTP listen
 //! address (`--listen`) + the plaintext connection cap
 //! (`--max-connections`); the read backend (`--indexer-db`); the
-//! budget-policy echo (`--free-tier` / `--action-cost` /
-//! `--epoch-length` / `--gas-pool-actor`); the `/v1/info` + `/readyz`
-//! metadata (`--deployment-id`, `--ok-admission-stage`, `--host-addr`,
-//! `--event-subscribe-addr`); the fail-closed auth token file
+//! `/v1/info` + `/readyz` metadata (`--deployment-id`, `--action-cost`,
+//! `--ok-admission-stage`, `--host-addr`, `--event-subscribe-addr`); the fail-closed auth token file
 //! (`--auth-token-file`, G1.4); the per-credential rate cap
 //! (`--rate-limit-rps`, G1.3); the submit governors (`--host-addr`,
 //! `--host-pool-size`, `--host-max-inflight`, `--request-deadline-ms`,
@@ -57,17 +55,8 @@ pub const MAX_CONNECTIONS_ENV: &str = "KNX_GW_MAX_CONNECTIONS";
 /// precedence over the environment.
 pub const INDEXER_DB_ENV: &str = "KNX_GW_INDEXER_DB";
 
-/// Environment variable mirroring `--free-tier`.
-pub const FREE_TIER_ENV: &str = "KNX_GW_FREE_TIER";
-
 /// Environment variable mirroring `--action-cost`.
 pub const ACTION_COST_ENV: &str = "KNX_GW_ACTION_COST";
-
-/// Environment variable mirroring `--epoch-length`.
-pub const EPOCH_LENGTH_ENV: &str = "KNX_GW_EPOCH_LENGTH";
-
-/// Environment variable mirroring `--gas-pool-actor`.
-pub const GAS_POOL_ACTOR_ENV: &str = "KNX_GW_GAS_POOL_ACTOR";
 
 /// Environment variable mirroring `--deployment-id`.
 pub const DEPLOYMENT_ID_ENV: &str = "KNX_GW_DEPLOYMENT_ID";
@@ -260,20 +249,9 @@ OPTIONS:
                        Path to the knomosis-indexer SQLite database,
                        opened READ-ONLY for balance/budget/pool reads
                        (env KNX_GW_INDEXER_DB) [default: reads disabled]
-    --free-tier <N>    Per-epoch free budget units echoed in the budget
-                       view; MUST match the deployment policy
-                       (env KNX_GW_FREE_TIER) [default: 0]
-    --action-cost <N>  Per-action budget cost echoed in the budget view
-                       (env KNX_GW_ACTION_COST) [default: 0]
-    --epoch-length <N> Budget-epoch length echoed in /v1/info; MUST match
-                       the indexer's --epoch-length
-                       (env KNX_GW_EPOCH_LENGTH) [default: 0]
-    --gas-pool-actor <ID>
-                       Gas-pool actor id (GP.6.4).  A pool view for
-                       THIS id is the pool actor's ledger balance, net
-                       of every outflow (net=true); any other id is
-                       the gross inflow table (net=false)
-                       (env KNX_GW_GAS_POOL_ACTOR) [default: unset]
+    --action-cost <N>  Budget units one action costs, echoed in /v1/info;
+                       MUST match the kernel's --action-cost
+                       (env KNX_GW_ACTION_COST) [default: 1]
     --deployment-id <ID>
                        Deployment identifier echoed in /v1/info
                        (env KNX_GW_DEPLOYMENT_ID) [default: empty]
@@ -588,26 +566,11 @@ pub struct Config {
     /// balance / budget / pool reads (G1.6b).  `None` disables the read
     /// endpoints (they answer `503`); set via `--indexer-db`.
     pub indexer_db: Option<PathBuf>,
-    /// Per-epoch free budget units, echoed in the `BudgetView` and used
-    /// in `remaining = freeTier + grants − consumed` (G1.7).  MUST match
-    /// the deployment's budget policy (the gateway cannot self-check
-    /// this — an operator obligation, §9.2).  Default `0`.
-    pub free_tier: u128,
-    /// Per-action budget cost, echoed in the `BudgetView` (G1.7).
-    /// Default `0`.
-    pub action_cost: u128,
-    /// The budget-epoch length (`--epoch-length`), echoed in `/v1/info`'s
-    /// budget-policy block so an operator can diff it against the
-    /// indexer's `--epoch-length` (drift observability; the gateway does
-    /// not itself reset epochs — the indexer does).  Default `0`.
-    pub epoch_length: u64,
-    /// The gas-pool actor id (GP.6.4); `Some(id)` makes `GET
-    /// /v1/pools/{id}` serve that actor's ledger balance, net of every
-    /// outflow, as `net = true`, and every other pool id the gross
-    /// inflow table as `net = false`.  The net value is the kernel's
-    /// balance cell.  `None` (the default) reports
-    /// every pool view as `net = false`.
-    pub gas_pool_actor: Option<u64>,
+    /// Budget units one action costs, echoed in `/v1/info` so a client can
+    /// turn a remaining budget into a number of actions.  MUST match the
+    /// kernel's `--action-cost` (an operator obligation, §9.2).  At
+    /// least 1, and 1 by default, as in the kernel.
+    pub action_cost: u64,
     /// The deployment identifier echoed in `/v1/info` (`--deployment-id`).
     /// Operator-supplied metadata; defaults to the empty string.
     pub deployment_id: String,
@@ -728,11 +691,7 @@ impl Config {
             .or_else(|| std::env::var(INDEXER_DB_ENV).ok())
             .map(PathBuf::from);
 
-        let free_tier = parse_u128_flag("--free-tier", raw.free_tier, FREE_TIER_ENV)?;
-        let action_cost = parse_u128_flag("--action-cost", raw.action_cost, ACTION_COST_ENV)?;
-        let epoch_length = parse_u64_flag("--epoch-length", raw.epoch_length, EPOCH_LENGTH_ENV)?;
-        let gas_pool_actor =
-            parse_optional_u64_flag("--gas-pool-actor", raw.gas_pool_actor, GAS_POOL_ACTOR_ENV)?;
+        let action_cost = resolve_action_cost(raw.action_cost)?;
 
         let deployment_id = raw
             .deployment_id
@@ -789,10 +748,7 @@ impl Config {
             listen,
             max_connections,
             indexer_db,
-            free_tier,
             action_cost,
-            epoch_length,
-            gas_pool_actor,
             deployment_id,
             l2_chain_id,
             ok_admission_stage,
@@ -826,10 +782,7 @@ impl Config {
             listen: "127.0.0.1:0".parse().expect("loopback addr"),
             max_connections: 1,
             indexer_db: None,
-            free_tier: 0,
-            action_cost: 0,
-            epoch_length: 0,
-            gas_pool_actor: None,
+            action_cost: 1,
             deployment_id: String::new(),
             l2_chain_id: DEFAULT_L2_CHAIN_ID,
             ok_admission_stage: AdmissionStage::Finalized,
@@ -1405,10 +1358,7 @@ struct RawArgs {
     listen: Option<String>,
     max_connections: Option<String>,
     indexer_db: Option<String>,
-    free_tier: Option<String>,
     action_cost: Option<String>,
-    epoch_length: Option<String>,
-    gas_pool_actor: Option<String>,
     deployment_id: Option<String>,
     l2_chain_id: Option<String>,
     ok_admission_stage: Option<String>,
@@ -1458,15 +1408,8 @@ impl RawArgs {
                     raw.max_connections = Some(take_value(args, &mut i, "--max-connections")?);
                 }
                 "--indexer-db" => raw.indexer_db = Some(take_value(args, &mut i, "--indexer-db")?),
-                "--free-tier" => raw.free_tier = Some(take_value(args, &mut i, "--free-tier")?),
                 "--action-cost" => {
                     raw.action_cost = Some(take_value(args, &mut i, "--action-cost")?);
-                }
-                "--epoch-length" => {
-                    raw.epoch_length = Some(take_value(args, &mut i, "--epoch-length")?);
-                }
-                "--gas-pool-actor" => {
-                    raw.gas_pool_actor = Some(take_value(args, &mut i, "--gas-pool-actor")?);
                 }
                 "--deployment-id" => {
                     raw.deployment_id = Some(take_value(args, &mut i, "--deployment-id")?);
@@ -1592,36 +1535,6 @@ fn resolve_max_connections(cli_raw: Option<String>) -> Result<usize, ConfigError
     }
 }
 
-/// Resolve a `u128` flag: CLI value > env var > `0`.  Returns a typed
-/// [`ConfigError::InvalidValue`] on a non-numeric value.
-fn parse_u128_flag(
-    flag: &str,
-    cli_raw: Option<String>,
-    env_var: &str,
-) -> Result<u128, ConfigError> {
-    match cli_raw.or_else(|| std::env::var(env_var).ok()) {
-        None => Ok(0),
-        Some(raw) => raw.parse::<u128>().map_err(|e| ConfigError::InvalidValue {
-            flag: flag.to_string(),
-            value: raw,
-            reason: e.to_string(),
-        }),
-    }
-}
-
-/// Resolve a `u64` flag: CLI value > env var > `0`.  Returns a typed
-/// [`ConfigError::InvalidValue`] on a non-numeric value.
-fn parse_u64_flag(flag: &str, cli_raw: Option<String>, env_var: &str) -> Result<u64, ConfigError> {
-    match cli_raw.or_else(|| std::env::var(env_var).ok()) {
-        None => Ok(0),
-        Some(raw) => raw.parse::<u64>().map_err(|e| ConfigError::InvalidValue {
-            flag: flag.to_string(),
-            value: raw,
-            reason: e.to_string(),
-        }),
-    }
-}
-
 /// Resolve an OPTIONAL `u64` flag: CLI value > env var > `None`
 /// (absent).  A present-but-non-numeric value is a hard
 /// [`ConfigError::InvalidValue`] rather than a silent `None`, so a
@@ -1641,6 +1554,19 @@ fn parse_optional_u64_flag(
                 value: raw,
                 reason: e.to_string(),
             }),
+    }
+}
+
+/// Resolve `--action-cost`: CLI value > env var > `1`.  Zero is refused,
+/// as the kernel refuses it.
+fn resolve_action_cost(cli_raw: Option<String>) -> Result<u64, ConfigError> {
+    match parse_optional_u64_flag("--action-cost", cli_raw, ACTION_COST_ENV)? {
+        Some(0) => Err(ConfigError::InvalidValue {
+            flag: "--action-cost".to_string(),
+            value: "0".to_string(),
+            reason: "must be at least 1".to_string(),
+        }),
+        cost => Ok(cost.unwrap_or(1)),
     }
 }
 
@@ -1769,58 +1695,20 @@ mod tests {
         );
     }
 
-    /// `--free-tier` / `--action-cost` / `--epoch-length` default to 0
-    /// and parse as integers.
+    /// `--action-cost` defaults to the kernel's 1, parses, and refuses
+    /// zero and non-numbers.
     #[test]
-    fn budget_knobs_default_and_parse() {
-        std::env::remove_var(super::FREE_TIER_ENV);
+    fn action_cost_parses() {
         std::env::remove_var(super::ACTION_COST_ENV);
-        std::env::remove_var(super::EPOCH_LENGTH_ENV);
-        let cfg = Config::parse(&argv(&[])).unwrap();
-        assert_eq!(cfg.free_tier, 0);
-        assert_eq!(cfg.action_cost, 0);
-        assert_eq!(cfg.epoch_length, 0);
-        let cfg = Config::parse(&argv(&[
-            "--free-tier",
-            "1000",
-            "--action-cost",
-            "5",
-            "--epoch-length",
-            "7200",
-        ]))
-        .unwrap();
-        assert_eq!(cfg.free_tier, 1000);
+        assert_eq!(Config::parse(&argv(&[])).unwrap().action_cost, 1);
+        let cfg = Config::parse(&argv(&["--action-cost", "5"])).unwrap();
         assert_eq!(cfg.action_cost, 5);
-        assert_eq!(cfg.epoch_length, 7200);
-    }
-
-    /// A non-numeric budget knob → `InvalidValue`.
-    #[test]
-    fn budget_knob_non_numeric_rejected() {
-        assert!(matches!(
-            Config::parse(&argv(&["--free-tier", "lots"])),
-            Err(ConfigError::InvalidValue { .. })
-        ));
-    }
-
-    /// `--gas-pool-actor` is optional (`None` by default) and parses to
-    /// `Some(id)` when supplied.
-    #[test]
-    fn gas_pool_actor_optional_and_parsed() {
-        std::env::remove_var(super::GAS_POOL_ACTOR_ENV);
-        assert_eq!(Config::parse(&argv(&[])).unwrap().gas_pool_actor, None);
-        let cfg = Config::parse(&argv(&["--gas-pool-actor", "161"])).unwrap();
-        assert_eq!(cfg.gas_pool_actor, Some(161));
-    }
-
-    /// A present-but-non-numeric `--gas-pool-actor` is a hard error, not
-    /// a silent disable.
-    #[test]
-    fn gas_pool_actor_non_numeric_rejected() {
-        assert!(matches!(
-            Config::parse(&argv(&["--gas-pool-actor", "pool"])),
-            Err(ConfigError::InvalidValue { .. })
-        ));
+        for bad in ["0", "lots"] {
+            assert!(matches!(
+                Config::parse(&argv(&["--action-cost", bad])),
+                Err(ConfigError::InvalidValue { .. })
+            ));
+        }
     }
 
     /// `--deployment-id` defaults to empty and is overridable.

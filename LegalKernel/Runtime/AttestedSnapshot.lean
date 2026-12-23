@@ -230,7 +230,7 @@ inductive AttestedBootstrapError where
     Verifies the attestor signature against `attestorRegistry`
     using `verify`, then delegates to `bootstrapFromSnapshotWith`
     (which performs the AR.3.1 anchor check and replays the tail under
-    the same `verify` and the deployment's `pricing`).
+    the same `verify`).
 
     Production callers supply the deployment's attestor public-key
     registry as `attestorRegistry`; for cross-replica scenarios
@@ -243,8 +243,7 @@ def bootstrapFromAttestedSnapshotWith
     (attestorRegistry : KeyRegistry)
     (att : AttestedSnapshot)
     (logPath : System.FilePath)
-    (deploymentId : ByteArray := ByteArray.empty)
-    (pricing : BudgetPricing := {}) :
+    (deploymentId : ByteArray := ByteArray.empty) :
     IO (Except AttestedBootstrapError (RuntimeState × Option FrameError)) := do
   -- 1. Attestor-signature gate.
   if ¬ verifyAttestationWith verify attestorRegistry att then
@@ -253,7 +252,7 @@ def bootstrapFromAttestedSnapshotWith
     -- 2. Delegate to the inner bootstrap (which carries the
     --    AR.3.1 anchor check).
     match (← bootstrapFromSnapshotWith verify policy att.snap logPath deploymentId
-            pricing) with
+) with
     | .ok result => pure (.ok result)
     | .error e   => pure (.error (.inner e))
 
@@ -265,11 +264,10 @@ def bootstrapFromAttestedSnapshot
     (attestorRegistry : KeyRegistry)
     (att : AttestedSnapshot)
     (logPath : System.FilePath)
-    (deploymentId : ByteArray := ByteArray.empty)
-    (pricing : BudgetPricing := {}) :
+    (deploymentId : ByteArray := ByteArray.empty) :
     IO (Except AttestedBootstrapError (RuntimeState × Option FrameError)) :=
   bootstrapFromAttestedSnapshotWith Verify policy attestorRegistry
-                                    att logPath deploymentId pricing
+                                    att logPath deploymentId
 
 end Runtime
 end LegalKernel

@@ -1309,10 +1309,8 @@ ships this layout.
 
 ## §12 Workstream GP open questions (OQ-GP-1 … OQ-GP-11)
 
-  * OQ-GP-1 — Free-tier grant and epoch-length calibration.
-  * OQ-GP-2 — ETH `weiPerBudgetUnit` operator tuning envelope.
-  * OQ-GP-3 — BOLD `weiPerBudgetUnit` operator tuning envelope.
-  * OQ-GP-4 — `MAX_BUDGET_PER_DEPOSIT` safety-vs-UX clamp level.
+  * OQ-GP-1 to OQ-GP-4 — RESOLVED (RX.9, RX.10): budgets have no free
+    tier, epoch, conversion price or cap left to calibrate.
   * OQ-GP-5 — Delegated top-up allowlist UX and revocation flow.
   * OQ-GP-6 — Per-resource gas-pool drain-cap defaults.
   * OQ-GP-7 — BOLD-circuit emergency closure operational policy.
@@ -1327,7 +1325,7 @@ ships this layout.
     theorems) and Rust (`SequencerClaim::build_receipt_backed` +
     `is_receipt_backed_by`).  An admitted v2 claim is bounded by
     `min(cap, L1 wei cost)`, and v2 is a proven pure strengthening of v1
-    (see `abi.md` §10.2.6).  **Both follow-ons now shipped:** (a) the
+    (see `abi.md` §10.2.5).  **Both follow-ons now shipped:** (a) the
     **BOLD-leg price oracle** — `LegalKernel.Bridge` adds the second opaque
     `l1EthBoldRateOracle` (ETH→BOLD rate as a floored rational,
     fail-closed) + `boldReceiptReimbursement` + the
@@ -1358,22 +1356,9 @@ ships this layout.
     deployment-optional, so it is composed, not forced globally).
   * OQ-GP-9 — Sequencer reimbursement cadence and batch sizing.
   * OQ-GP-10 — Bridge-actor automation failure-domain isolation.
-  * OQ-GP-11 — Whether the L1 step-VM commit (`stepVMHash` /
-    `KnomosisStepVM.executeStep`) should bind the `epochBudgets`
-    ledger.  **Current decision (GP.3.3 / GP.5.3 / GP.9.1): no.**  The
-    step-VM commit binds only the balance / registry / bridge cells that
-    have a `CellTag`; the admission-layer budget effects of
-    `depositWithFee` (`budgetGrant`), `topUpActionBudget`
-    (`budgetIncrement`), `topUpActionBudgetFor` (`recipient` +
-    `budgetIncrement`), and `claimBudgetRefund` (the `action_cost +
-    budget_units` budget consume — only the two balance writes are
-    bound) — like the nonce for every variant — are excluded by design,
-    so a sequencer lie about a budget effect is not caught by the
-    bisection game's single-step re-execution.  Binding it would require an
-    `epochBudgets` `CellTag` + cell-proof construction (Lean) and a
-    matching decoder (Solidity) — a §13.6 amendment, deliberately out
-    of GP.5.3 scope.  Detailed rationale: `FaultProof/StepVMCoherence.lean`
-    module docstring + `docs/GENESIS_PLAN.md` §15E.9.
+  * OQ-GP-11 — RESOLVED: budgets and the action cost are cells of the
+    state root, so the terminal step derives every credit and charge
+    (`docs/GENESIS_PLAN.md` §15E.9).
 
 ---
 

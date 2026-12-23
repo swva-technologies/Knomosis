@@ -63,7 +63,7 @@ host** — WAL shared memory is host-local).
 | `POST /rpc` | Wallet-discovery JSON-RPC shim (`eth_chainId`, `net_version`, `eth_blockNumber`, `web3_clientVersion`) so a browser wallet's Add-Network flow can resolve the L2 chain id. | exempt |
 | `GET /v1/info` | Deployment + protocol metadata + the config echo. | required |
 | `GET /v1/actors/{id}/balances[/{resource}]` | Balance view(s). | required |
-| `GET /v1/actors/{id}/budget` | Epoch budget view. | required |
+| `GET /v1/actors/{id}/budget` | The actor's prepaid action budget. | required |
 | `GET /v1/pools/{pool}?resource={0\|1}` | Gas-pool resource view. | required |
 | `POST /v1/actions` | Submit a client-signed `SignedAction` to the host. | required |
 | `GET /v1/events?since=&limit=&type=` | Cursor-paginated event backfill. | required |
@@ -86,8 +86,7 @@ Secrets (the auth token file) are passed **by path, never argv/env value**.
 | `--listen` (`KNX_GW_LISTEN`) | `127.0.0.1:8080` | HTTP listen address (loopback-safe). |
 | `--max-connections` (`…_MAX_CONNECTIONS`) | `1024` | Cap on simultaneously-active **plaintext** connections; the gateway serves each on its own thread (the spawn-storm DoS bound + concurrency governor). |
 | `--indexer-db` (`…_INDEXER_DB`) | unset → reads `503` | Indexer SQLite path, opened **read-only**. |
-| `--free-tier` / `--action-cost` / `--epoch-length` | `0` | Budget-view rendering + `/v1/info` echo (**must match the deployment policy**, §10). |
-| `--gas-pool-actor` (`…_GAS_POOL_ACTOR`) | unset | The gas-pool actor: its pool view is its ledger balance, `net: true` (§10). |
+| `--action-cost` (`…_ACTION_COST`) | `1` | Echoed as `/v1/info.actionCost` (**must match the deployment's**, §10). |
 | `--deployment-id` / `--ok-admission-stage` | `""` / `Finalized` | `/v1/info` metadata echo. |
 | `--l2-chain-id` (`…_L2_CHAIN_ID`) | `83572` (test) | EIP-155 chain id served by the `/rpc` shim and echoed by `/v1/info` (`8357` = production). |
 | `--host-addr` (`…_HOST_ADDR`) | unset → submit `503` | Host upstream (loopback plaintext); probed by `/readyz`. |
@@ -250,7 +249,7 @@ stops the process (without the drain).
 | New SSE connections refused at high fan-out | The configured `--sse-max-streams` cap is reached (a `503` + short `Retry-After`). | Raise `--sse-max-streams` (each live stream is one thread); the no-leak soak confirms slots are never *leaked*.  (The former `tiny_http` task-ceiling, OQ-GW-14, is closed — the own HTTP stack serves each connection on its own thread, so the ceiling is exactly `--sse-max-streams`.) |
 | Startup refuses with a permission error | The `--auth-token-file` is world-readable. | `chmod 600` the token file. |
 | Every request `401` despite a token | No `--auth-token-file` configured (fail-closed) — see the startup warning. | Configure the token file. |
-| Config drift (wrong budget / pool numbers) | `--free-tier` / `--gas-pool-actor` mismatch the deployment (§10). | Diff `/v1/info`'s echo against the indexer's config; reconcile. |
+| `/v1/info.actionCost` differs from what actions are charged | `--action-cost` does not match the deployment (§10). | Set it to the host's value. |
 
 ---
 
@@ -274,10 +273,7 @@ The gateway **cannot** verify these against the live deployment; a mismatch
 silently renders the wrong numbers.  Keep them in lockstep and verify via
 `/v1/info`:
 
-  * `--free-tier` / `--action-cost` / `--epoch-length` == the deployment's
-    budget policy.
-  * `--gas-pool-actor` == the deployment's gas-pool actor (its pool view
-    is served from the ledger cell as `net: true`).
+  * `--action-cost` == the deployment's action cost.
   * `--indexer-db` points at the **same** indexer the host/upstreams feed,
     on the **same host** (WAL is host-local), with the **writer live**.
 
@@ -336,7 +332,7 @@ knomosis-gateway --listen 127.0.0.1:8080 \
   --host-addr 127.0.0.1:7654 \
   --event-subscribe-addr 127.0.0.1:7655 \
   --auth-token-file /etc/knomosis/gw.tokens \
-  --gas-pool-actor 161 --free-tier 1000 --action-cost 5 --epoch-length 7200 \
+  --action-cost 5 \
   --l2-chain-id 8357          # production chain id for the /rpc shim
                               # (default 83572 = test; §3)
 

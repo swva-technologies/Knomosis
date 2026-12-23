@@ -110,12 +110,16 @@ pub const MIGRATIONS: &[Migration] = &[
         name: "widen_amount_cells",
         apply: migration_003_widen_amount_cells,
     },
+    Migration {
+        name: "drop_budget_tables",
+        apply: migration_004_drop_budget_tables,
+    },
 ];
 
 /// Compile-time assertion that the migration table fits in u32.
 /// Without this, a future PR that adds u32::MAX + 1 migrations
 /// would silently truncate the version counter.  At time of
-/// writing (3 migrations), this is trivially below the cap.
+/// writing (4 migrations), this is trivially below the cap.
 const _MIGRATIONS_FIT_IN_U32: () = assert!(
     MIGRATIONS.len() <= u32::MAX as usize,
     "knomosis-storage MIGRATIONS table overflows u32"
@@ -310,9 +314,9 @@ fn migration_001_initial_kv_table(conn: &Connection) -> Result<(), rusqlite::Err
     Ok(())
 }
 
-/// Second migration (Workstream GP / GP.6.4): create the three
-/// per-actor budget / pool tables that
-/// `knomosis-indexer::budget_view` consumes.
+/// Second migration (Workstream GP / GP.6.4): create the per-epoch
+/// budget and pool tables.  [`migration_004_drop_budget_tables`]
+/// drops them again.
 ///
 /// Tables created:
 ///   * `actor_budgets(actor BLOB PRIMARY KEY, value BLOB)`:
@@ -462,6 +466,21 @@ fn migration_003_widen_amount_cells(conn: &Connection) -> Result<(), rusqlite::E
     Ok(())
 }
 
+/// Fourth migration: drop the five budget and pool tables.  A budget is
+/// one number per actor now, kept in the `kv` table like a balance, and
+/// a pool's balance is its ledger cell.
+///
+/// Frozen at index 4 (schema version 4).
+fn migration_004_drop_budget_tables(conn: &Connection) -> Result<(), rusqlite::Error> {
+    conn.execute_batch(
+        "DROP TABLE IF EXISTS actor_budgets;\
+         DROP TABLE IF EXISTS actor_budgets_current_epoch_grants;\
+         DROP TABLE IF EXISTS actor_budgets_current_epoch_consumed;\
+         DROP TABLE IF EXISTS pool_balances_eth;\
+         DROP TABLE IF EXISTS pool_balances_bold;",
+    )
+}
+
 /// Read every `(key, value)` the `select_sql` returns and rewrite the
 /// value zero-extended to [`knomosis_amount::AMOUNT_BYTES`].
 ///
@@ -526,93 +545,20 @@ mod tests {
         assert_eq!(MIGRATIONS[0].name, "initial_kv_table");
     }
 
-    /// The second migration is the `gp_6_4_budget_views` step
-    /// (frozen at index 2 / schema version 2).  Same load-bearing
-    /// contract as the index-1 migration: tools / operators
-    /// expecting schema-version 2 to mean "the GP.6.4 budget /
-    /// pool tables exist" read this constant to confirm.
+    /// The per-epoch budget and pool tables are gone from a current
+    /// database, whether it is fresh or was created with them.
     #[test]
-    fn second_migration_is_gp_6_4_budget_views() {
-        assert!(MIGRATIONS.len() >= 2, "expected at least 2 migrations");
-        assert_eq!(MIGRATIONS[1].name, "gp_6_4_budget_views");
-    }
-
-    /// After migrations apply, the five GP.6.4 tables exist.
-    /// Pins the migration's DDL side effects against the
-    /// migration's name; any future PR that renames a table must
-    /// also update this list (and update the indexer's
-    /// `budget_view.rs` to match).
-    #[test]
-    fn gp_6_4_tables_exist_after_migration() {
+    fn budget_tables_are_dropped() {
         let mut conn = Connection::open_in_memory().unwrap();
         apply_migrations(&mut conn).unwrap();
-        for table in [
-            "actor_budgets",
-            "actor_budgets_current_epoch_grants",
-            "actor_budgets_current_epoch_consumed",
-            "pool_balances_eth",
-            "pool_balances_bold",
-        ] {
-            let count: i64 = conn
-                .query_row(
-                    "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = ?1",
-                    rusqlite::params![table],
-                    |row| row.get(0),
-                )
-                .unwrap_or_else(|e| panic!("table existence probe failed for {table}: {e}"));
-            assert_eq!(count, 1, "table {table} not created by migration_002");
-        }
-    }
-
-    /// The GP.6.4 tables share a uniform schema: `actor BLOB
-    /// PRIMARY KEY NOT NULL` + `value BLOB NOT NULL`, both
-    /// `WITHOUT ROWID`.  Pin the schema shape so a future PR that
-    /// changes a column type / NULLability / WITHOUT-ROWID is
-    /// caught up front.
-    #[test]
-    fn gp_6_4_tables_have_uniform_schema() {
-        let mut conn = Connection::open_in_memory().unwrap();
-        apply_migrations(&mut conn).unwrap();
-        for table in [
-            "actor_budgets",
-            "actor_budgets_current_epoch_grants",
-            "actor_budgets_current_epoch_consumed",
-            "pool_balances_eth",
-            "pool_balances_bold",
-        ] {
-            let sql_lower: String = conn
-                .query_row(
-                    "SELECT LOWER(sql) FROM sqlite_master WHERE type = 'table' AND name = ?1",
-                    rusqlite::params![table],
-                    |row| row.get(0),
-                )
-                .unwrap();
-            assert!(
-                sql_lower.contains("actor blob primary key not null"),
-                "table {table}: missing canonical actor column ({sql_lower})"
-            );
-            assert!(
-                sql_lower.contains("value blob not null"),
-                "table {table}: missing canonical value column ({sql_lower})"
-            );
-            assert!(
-                sql_lower.contains("without rowid"),
-                "table {table}: missing WITHOUT ROWID ({sql_lower})"
-            );
-        }
-    }
-
-    /// Re-applying migrations on an already-up-to-date DB is a no-op.
-    /// Catches accidental side effects in the migration body.
-    #[test]
-    fn gp_6_4_migration_idempotent() {
-        let mut conn = Connection::open_in_memory().unwrap();
-        apply_migrations(&mut conn).unwrap();
-        let v1 = current_schema_version(&conn).unwrap();
-        apply_migrations(&mut conn).unwrap();
-        let v2 = current_schema_version(&conn).unwrap();
-        assert_eq!(v1, v2);
-        assert_eq!(v2, target_schema_version());
+        let tables: Vec<String> = conn
+            .prepare("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name")
+            .unwrap()
+            .query_map([], |row| row.get(0))
+            .unwrap()
+            .collect::<Result<_, _>>()
+            .unwrap();
+        assert_eq!(tables, ["_meta", "kv"]);
     }
 
     /// `target_schema_version` matches the table length cast to
@@ -849,8 +795,10 @@ mod tests {
     /// already-current database survives it.
     #[test]
     fn widening_is_idempotent() {
-        let mut conn = Connection::open_in_memory().unwrap();
-        apply_migrations(&mut conn).unwrap();
+        // The last version with the budget tables.
+        let conn = Connection::open_in_memory().unwrap();
+        migration_001_initial_kv_table(&conn).unwrap();
+        migration_002_budget_views(&conn).unwrap();
 
         let mut key = b"b/".to_vec();
         key.extend_from_slice(&7u64.to_be_bytes());

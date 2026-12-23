@@ -166,57 +166,25 @@ library SignInput {
             );
         }
         if (kind == 19) {
-            // depositWithFee: u64 r ‖ u64 recipient ‖ u64 poolActor ‖
-            // u256 userAmount ‖ u256 poolAmount ‖ u64 budgetGrant ‖
-            // u64 depositId ‖ u256 seedAmount.
-            _requireLen(kind, fields, 136);
-            return bytes.concat(
-                tag,
-                CBEEncode.uintValue(_u64BE(fields, 0)),
-                CBEEncode.uintValue(_u64BE(fields, 8)),
-                CBEEncode.uintValue(_u64BE(fields, 16)),
-                CBEEncode.amountValue(_u256BE(fields, 24)),
-                CBEEncode.amountValue(_u256BE(fields, 56)),
-                CBEEncode.uintValue(_u64BE(fields, 88)),
-                CBEEncode.uintValue(_u64BE(fields, 96)),
-                CBEEncode.amountValue(_u256BE(fields, 104))
-            );
-        }
-        if (kind == 20) {
-            // topUpActionBudget: u64 gasResource ‖ u256 gasAmount ‖
-            // u64 budgetIncrement ‖ u64 poolActor.
-            _requireLen(kind, fields, 56);
+            // depositWithFee: u64 recipient ‖ u256 userAmount ‖
+            // u256 poolAmount ‖ u64 depositId ‖ u256 seedAmount.
+            _requireLen(kind, fields, 112);
             return bytes.concat(
                 tag,
                 CBEEncode.uintValue(_u64BE(fields, 0)),
                 CBEEncode.amountValue(_u256BE(fields, 8)),
-                CBEEncode.uintValue(_u64BE(fields, 40)),
-                CBEEncode.uintValue(_u64BE(fields, 48))
+                CBEEncode.amountValue(_u256BE(fields, 40)),
+                CBEEncode.uintValue(_u64BE(fields, 72)),
+                CBEEncode.amountValue(_u256BE(fields, 80))
             );
         }
-        if (kind == 21) {
-            // topUpActionBudgetFor: u64 recipient ‖ u64 gasResource ‖
-            // u256 gasAmount ‖ u64 budgetIncrement ‖ u64 poolActor.
-            _requireLen(kind, fields, 64);
+        if (kind == 20) {
+            // topUpActionBudget: u64 recipient ‖ u64 units.
+            _requireLen(kind, fields, 16);
             return bytes.concat(
                 tag,
                 CBEEncode.uintValue(_u64BE(fields, 0)),
-                CBEEncode.uintValue(_u64BE(fields, 8)),
-                CBEEncode.amountValue(_u256BE(fields, 16)),
-                CBEEncode.uintValue(_u64BE(fields, 48)),
-                CBEEncode.uintValue(_u64BE(fields, 56))
-            );
-        }
-        if (kind == 22) {
-            // claimBudgetRefund: u64 gasResource ‖ u64 budgetUnits ‖
-            // u256 weiPerBudgetUnit ‖ u64 poolActor.
-            _requireLen(kind, fields, 56);
-            return bytes.concat(
-                tag,
-                CBEEncode.uintValue(_u64BE(fields, 0)),
-                CBEEncode.uintValue(_u64BE(fields, 8)),
-                CBEEncode.amountValue(_u256BE(fields, 16)),
-                CBEEncode.uintValue(_u64BE(fields, 48))
+                CBEEncode.uintValue(_u64BE(fields, 8))
             );
         }
         if (kind == 24) {

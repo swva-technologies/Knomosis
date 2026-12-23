@@ -36,7 +36,7 @@ use knomosis_gateway::state::AppState;
 use knomosis_host::frame::read_frame;
 use knomosis_host::verdict::{Verdict, VerdictResponse};
 use knomosis_indexer::balance::balance_key;
-use knomosis_indexer::budget_view::CURRENT_EPOCH_KEY;
+use knomosis_indexer::budget_view::budget_key;
 use knomosis_indexer::client::KIND_EVENT;
 use knomosis_indexer::cursor::{ensure_identifier, CURSOR_KEY};
 use knomosis_indexer::decoder::encode_event;
@@ -127,21 +127,13 @@ fn start_harness_cfg(
     writer
         .put(&balance_key(9, 0), &Amount::from_u64(5).to_be_bytes())
         .unwrap();
-    // Budget: epoch 3, grants 100, consumed 30.
-    let mut tx = writer.combined_transaction().unwrap();
-    tx.credit_actor_budget_current_epoch_grants(7, Amount::from_u64(100))
-        .unwrap();
-    tx.credit_actor_budget_current_epoch_consumed(7, Amount::from_u64(30))
-        .unwrap();
-    tx.commit().unwrap();
-    writer.put(CURRENT_EPOCH_KEY, &3u64.to_be_bytes()).unwrap();
-    // Pool 161: ETH 1000 gross inflow; its ledger balance after the
-    // sequencer's claims is 640 (what the net view serves).
-    let mut tx = writer.combined_transaction().unwrap();
-    tx.credit_pool_eth(161, Amount::from_u64(1000)).unwrap();
-    tx.commit().unwrap();
+    // Budget: 70 units left.
     writer
-        .put(&balance_key(161, 0), &Amount::from_u64(640).to_be_bytes())
+        .put(&budget_key(7), &Amount::from_u64(70).to_be_bytes())
+        .unwrap();
+    // Gas pool: 640 wei of ETH.
+    writer
+        .put(&balance_key(1, 0), &Amount::from_u64(640).to_be_bytes())
         .unwrap();
     // Cursor.
     writer.put(CURSOR_KEY, &42u64.to_be_bytes()).unwrap();
@@ -150,10 +142,7 @@ fn start_harness_cfg(
         listen: "127.0.0.1:0".parse().unwrap(),
         max_connections: 4,
         indexer_db: Some(db_path),
-        free_tier: 50,
         action_cost: 5,
-        epoch_length: 0,
-        gas_pool_actor: Some(161),
         deployment_id: "knx-integration".to_string(),
         ok_admission_stage: AdmissionStage::Finalized,
         host_addr,
@@ -369,26 +358,17 @@ fn single_balance_and_budget_and_pool_endpoints() {
     assert_eq!(r.status, 200);
     assert_eq!(r.json()["amount"], "1000");
 
-    // Budget: remaining = freeTier(50) + grants(100) − consumed(30) = 120.
     let r = get(h.addr, "/v1/actors/7/budget");
     assert_eq!(r.status, 200);
     let v = r.json();
-    assert_eq!(v["epoch"], "3");
-    assert_eq!(v["remaining"], "120");
-    assert_eq!(v["freeTier"], "50");
-    assert_eq!(v["actionCost"], "5");
+    assert_eq!(v["remaining"], "70");
+    assert_eq!(v["seq"], "42");
 
-    // Pool 161 is the configured gas-pool actor → net = true.
-    let r = get(h.addr, "/v1/pools/161?resource=0");
+    let r = get(h.addr, "/v1/pools/1?resource=0");
     assert_eq!(r.status, 200);
     let v = r.json();
-    assert_eq!(v["poolId"], "161");
+    assert_eq!(v["poolId"], "1");
     assert_eq!(v["balance"], "640");
-    assert_eq!(v["net"], true);
-
-    // A different pool → net = false (gross).
-    let r = get(h.addr, "/v1/pools/999?resource=0");
-    assert_eq!(r.json()["net"], false);
 }
 
 #[test]
@@ -458,17 +438,17 @@ fn concurrent_writer_keeps_reads_well_formed_and_monotonic() {
     let writer_thread = thread::spawn(move || {
         let mut v: u128 = 1000;
         while !w_stop.load(Ordering::Relaxed) {
-            let mut tx = writer.combined_transaction().unwrap();
+            let mut tx = writer.transaction().unwrap();
             // Written through `Amount::to_be_bytes`, so the concurrent
             // writer produces cells at exactly the width the reader
             // expects rather than at whatever a raw integer happens to
             // be.
-            tx.kv_put(&balance_key(7, 0), &Amount::from(v).to_be_bytes())
+            tx.put(&balance_key(7, 0), &Amount::from(v).to_be_bytes())
                 .unwrap();
-            tx.kv_put(&balance_key(7, 1), &Amount::from(v + 1).to_be_bytes())
+            tx.put(&balance_key(7, 1), &Amount::from(v + 1).to_be_bytes())
                 .unwrap();
             #[allow(clippy::cast_possible_truncation)]
-            tx.kv_put(CURSOR_KEY, &(v as u64).to_be_bytes()).unwrap();
+            tx.put(CURSOR_KEY, &(v as u64).to_be_bytes()).unwrap();
             tx.commit().unwrap();
             v += 1;
             thread::sleep(Duration::from_millis(1));
@@ -953,10 +933,7 @@ fn start_sse_harness_cfg(event_subscribe_addr: SocketAddr, sse: SseConfig) -> Ss
         listen: "127.0.0.1:0".parse().unwrap(),
         max_connections: 4,
         indexer_db: None,
-        free_tier: 0,
-        action_cost: 0,
-        epoch_length: 0,
-        gas_pool_actor: None,
+        action_cost: 1,
         deployment_id: "knx-sse".to_string(),
         ok_admission_stage: AdmissionStage::Finalized,
         host_addr: None,

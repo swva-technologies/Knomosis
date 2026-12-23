@@ -165,7 +165,7 @@ def tests : List TestCase :=
             (actual := getBalance post.base 0 gasPoolActor) "pool unchanged by external mint"
           let _nd : getBalance es0.base 0 gasPoolActor ≤
               getBalance post.base 0 gasPoolActor :=
-            pool_nondecreasing_of_does_not_debit mockVerify pol testDeploymentId es0 st 0 h
+            pool_nondecreasing_of_does_not_debit mockVerify pol testDeploymentId es0 st 0 hb
               (by decide)
         else
           throw <| IO.userError "pol rejected an external mint"
@@ -181,7 +181,7 @@ def tests : List TestCase :=
             (actual := getBalance post.base 0 gasPoolActor) "pool unchanged by external transfer"
           let _nd : getBalance es0.base 0 gasPoolActor ≤
               getBalance post.base 0 gasPoolActor :=
-            pool_nondecreasing_of_does_not_debit mockVerify pol testDeploymentId es0 st 0 h
+            pool_nondecreasing_of_does_not_debit mockVerify pol testDeploymentId es0 st 0 hb
               (Or.inr (by decide))
         else
           throw <| IO.userError "pol rejected an external self-sender transfer"
@@ -205,11 +205,7 @@ def tests : List TestCase :=
   , -- ## Runtime-entry lift: the bound over the LITERAL budget-gated bridge entry
     { name := "GP.7.3: pool_signed_step_drain_le_budget bounds the production runtime entry"
     , body := do
-        -- A permissive budget policy so `gasPoolActor` (not budget-exempt)
-        -- clears the gate.  The free tier is granted on epoch advance, so
-        -- `currentEpoch = 1 > 0` (a fresh actor's `lastEpoch`) gives it the
-        -- `freeTier` balance; the kernel drain is unaffected by the budget gate.
-        let esB : ExtendedState := { es0 with budgetPolicy := .bounded 10 1 1 0 }
+        let esB : ExtendedState := { es0 with budgets := BudgetState.empty.credit gasPoolActor 10 }
         let st := mkSignedAction (.transfer 0 gasPoolActor sequencerActor 800) gasPoolActor esB
         if hb : BridgeAdmissibleWith mockVerify pol testDeploymentId esB st then
           match hsuc : apply_bridge_admissible_with_budget mockVerify pol testDeploymentId esB st 0 hb with
@@ -389,11 +385,11 @@ def tests : List TestCase :=
               (P : LegalKernel.Authority.AuthorityPolicy) (d : ByteArray)
               (es : LegalKernel.Authority.ExtendedState)
               (st : LegalKernel.Authority.SignedAction) (rLeg : LegalKernel.ResourceId)
-              (h : LegalKernel.Authority.AdmissibleWith verify P d es st),
+              (h : LegalKernel.Bridge.BridgeAdmissibleWith verify P d es st),
               LegalKernel.Bridge.Action.doesNotDebitPoolAt rLeg st.signer st.action →
                 LegalKernel.getBalance es.base rLeg LegalKernel.Bridge.gasPoolActor ≤
                   LegalKernel.getBalance
-                    (LegalKernel.Authority.apply_admissible_with verify P d es st h).base rLeg
+                    (LegalKernel.Authority.apply_admissible_with verify P d es st h.toAdmissibleWith).base rLeg
                     LegalKernel.Bridge.gasPoolActor :=
           @pool_nondecreasing_of_does_not_debit
         let _t14 :
@@ -472,10 +468,8 @@ def tests : List TestCase :=
               (st : LegalKernel.Authority.SignedAction) (mEth mBold : LegalKernel.Amount)
               (rLeg : LegalKernel.ResourceId) (idx : Nat)
               (h : LegalKernel.Bridge.BridgeAdmissibleWith verify P d es st)
-              (pricing : LegalKernel.Authority.BudgetPricing)
-              (es' : LegalKernel.Authority.ExtendedState),
-              LegalKernel.Bridge.apply_bridge_admissible_with_budget verify P d es st idx h
-                    pricing =
+              {es' : LegalKernel.Authority.ExtendedState},
+              LegalKernel.Bridge.apply_bridge_admissible_with_budget verify P d es st idx h =
                   Option.some es' →
                 st.signer = LegalKernel.Bridge.gasPoolActor →
                   LegalKernel.Bridge.gasPoolActorAuthorized mEth mBold
@@ -493,10 +487,8 @@ def tests : List TestCase :=
               (es : LegalKernel.Authority.ExtendedState)
               (st : LegalKernel.Authority.SignedAction) (rLeg : LegalKernel.ResourceId)
               (idx : Nat) (h : LegalKernel.Bridge.BridgeAdmissibleWith verify P d es st)
-              (pricing : LegalKernel.Authority.BudgetPricing)
-              (es' : LegalKernel.Authority.ExtendedState),
-              LegalKernel.Bridge.apply_bridge_admissible_with_budget verify P d es st idx h
-                    pricing =
+              {es' : LegalKernel.Authority.ExtendedState},
+              LegalKernel.Bridge.apply_bridge_admissible_with_budget verify P d es st idx h =
                   Option.some es' →
                 LegalKernel.Bridge.Action.doesNotDebitPoolAt rLeg st.signer st.action →
                   LegalKernel.getBalance es.base rLeg LegalKernel.Bridge.gasPoolActor ≤
@@ -511,10 +503,8 @@ def tests : List TestCase :=
               (es : LegalKernel.Authority.ExtendedState)
               (st : LegalKernel.Authority.SignedAction) (idx : Nat)
               (h : LegalKernel.Bridge.BridgeAdmissibleWith verify P d es st)
-              (pricing : LegalKernel.Authority.BudgetPricing)
-              (es' : LegalKernel.Authority.ExtendedState),
-              LegalKernel.Bridge.apply_bridge_admissible_with_budget verify P d es st idx h
-                    pricing =
+              {es' : LegalKernel.Authority.ExtendedState},
+              LegalKernel.Bridge.apply_bridge_admissible_with_budget verify P d es st idx h =
                   Option.some es' →
                 es'.base =
                   (LegalKernel.Authority.apply_admissible_with verify P d es st

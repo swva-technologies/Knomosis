@@ -35,10 +35,10 @@
 //! | 16  | `RevokeLocalPolicy`       | (no fields)                                |
 //! | 17  | RETIRED | a permanent hole; never reuse |
 //! | 18  | RETIRED | a permanent hole; never reuse |
-//! | 19  | `DepositWithFee`          | `r, recipient, pool_actor, user_amount, pool_amount, budget_grant, deposit_id, seed_amount` |
-//! | 20  | `TopUpActionBudget`       | `gas_resource, gas_amount, budget_increment, pool_actor` |
-//! | 21  | `TopUpActionBudgetFor`    | `recipient, gas_resource, gas_amount, budget_increment, pool_actor` |
-//! | 22  | `ClaimBudgetRefund`       | `gas_resource, budget_units, wei_per_budget_unit, pool_actor` |
+//! | 19  | `DepositWithFee`          | `recipient, user_amount, pool_amount, deposit_id, seed_amount` |
+//! | 20  | `TopUpActionBudget`       | `recipient, units` |
+//! | 21  | RETIRED | a permanent hole; never reuse |
+//! | 22  | RETIRED | a permanent hole; never reuse |
 //! | 23  | RETIRED (`ammSwap`)       | the excised L1-AMM mirror — a permanent hole; never reuse |
 //! | 24  | `ReclaimAmmReserves`      | `r, amount, reserve_actor, pool_actor` |
 //! | 25  | `ReserveSwap`             | `from_resource, to_resource, user, amount_in, min_amount_out, reserve_actor` |
@@ -56,11 +56,8 @@
 //!
 //! `Withdraw` (tag 14) is sketched here for forward-compatibility;
 //! the ingestor never emits it (withdrawals originate on the L2).
-//! `TopUpActionBudget` / `TopUpActionBudgetFor` (tags 20 / 21,
-//! Workstream GP) are similarly encoder-completeness constructors:
-//! the encoder must be able to produce their CBE bytes
-//! byte-equivalent to Lean for the kernel-layer admission path
-//! that `bridgeActor` uses with these constructors.
+//! `TopUpActionBudget` (tag 20) is likewise there for encoder
+//! completeness: users sign it on the L2.
 //!
 //! ## Mathematical contract
 //!
@@ -282,97 +279,36 @@ pub enum Action {
     },
     /// `revokeLocalPolicy`.  Tag 16.  No fields.
     RevokeLocalPolicy,
-    /// `depositWithFee(r, recipient, poolActor, userAmount,
-    /// poolAmount, budgetGrant, depositId)`.  Tag 19 (Workstream
-    /// GP).  The fee-split deposit credits the recipient with
-    /// `userAmount` of resource `r` and the gas-pool actor with
-    /// `poolAmount` of resource `r`, AND grants the recipient
-    /// `budgetGrant` units of action-budget headroom.  Emitted by
-    /// the ingestor for `DepositWithFeeInitiated` events when
-    /// deposit materialisation is enabled (`--materialise-deposits`,
-    /// Workstream SB.9); `NoAction` otherwise.
+    /// `depositWithFee(recipient, userAmount, poolAmount, depositId,
+    /// seedAmount)`.  Tag 19.  An ETH deposit that buys action budget:
+    /// `user_amount` credits the recipient, `pool_amount` pays the gas
+    /// pool, and the recipient receives one budget unit per gwei of
+    /// `pool_amount - seed_amount`.  Emitted for
+    /// `DepositWithFeeInitiated` events when deposit materialisation
+    /// is enabled (`--materialise-deposits`); `NoAction` otherwise.
     DepositWithFee {
-        /// The resource id being credited (0 = native ETH, 1 = BOLD).
-        r: ResourceId,
-        /// The L2 actor receiving the user-facing credit.
+        /// The L2 actor receiving the credit and the budget.
         recipient: ActorId,
-        /// The gas-pool actor receiving the pool credit.
-        pool_actor: ActorId,
-        /// The portion of the deposit credited to the recipient.
+        /// The portion credited to the recipient.
         user_amount: Amount,
-        /// The portion of the deposit credited to the gas pool.
+        /// The portion paid to the gas pool, seed included.
         pool_amount: Amount,
-        /// The action-budget headroom granted to the recipient.
-        /// `u64` on the L1 wire; bounded `≤ MAX_BUDGET_PER_DEPOSIT
-        /// = 10^12` by the contract; the Lean side stores it as a
-        /// `Nat`, encoded byte-equivalently via the standard CBE
-        /// uint head.
-        budget_grant: u64,
-        /// The L1 deposit id (per-depositor nonce).
+        /// The L1 deposit id.
         deposit_id: DepositId,
-        /// The slice of the pool leg seeded into the canonical AMM
-        /// reserve actor (Workstream SB; appended field, wei-
-        /// denominated, `seed_amount <= pool_amount` enforced by the
-        /// kernel law's precondition).
+        /// The slice of the pool leg seeded into the AMM reserve
+        /// actor (`seed_amount <= pool_amount`, by the law's
+        /// precondition).
         seed_amount: Amount,
     },
-    /// `topUpActionBudget(gasResource, gasAmount, budgetIncrement,
-    /// poolActor)`.  Tag 20 (Workstream GP).  Lets an actor pay
-    /// `gasAmount` of `gasResource` into the gas pool in exchange
-    /// for `budgetIncrement` units of additional action-budget
-    /// headroom.  Currently not emitted by the ingestor; included
-    /// for encoder completeness.
+    /// `topUpActionBudget(recipient, units)`.  Tag 20.  The signer
+    /// pays the gas pool one gwei of L2 ETH per unit, and the recipient
+    /// (the signer or anyone else) receives the units.  Not emitted by
+    /// the ingestor; included for encoder completeness.
     TopUpActionBudget {
-        /// The resource used to pay gas (typically the deployment's
-        /// native gas resource).
-        gas_resource: ResourceId,
-        /// The gas amount debited from the signer.
-        gas_amount: Amount,
-        /// The budget headroom credited to the signer.
-        budget_increment: u64,
-        /// The gas-pool actor receiving the gas payment.
-        pool_actor: ActorId,
-    },
-    /// `topUpActionBudgetFor(recipient, gasResource, gasAmount,
-    /// budgetIncrement, poolActor)`.  Tag 21 (Workstream GP.3.4).
-    /// Like `TopUpActionBudget`, but the signer (delegate) pays
-    /// gas on behalf of a *different* actor (`recipient`) whose
-    /// budget gets credited.  Requires the recipient's prior
-    /// consent (the `allowTopUpFrom` local-policy clause).
-    /// Currently not emitted by the ingestor; included for
-    /// encoder completeness.
-    TopUpActionBudgetFor {
-        /// The L2 actor whose budget gets credited.
+        /// The L2 actor whose budget is credited.
         recipient: ActorId,
-        /// The resource used to pay gas.
-        gas_resource: ResourceId,
-        /// The gas amount debited from the signer (delegate).
-        gas_amount: Amount,
-        /// The budget headroom credited to the recipient.
-        budget_increment: u64,
-        /// The gas-pool actor receiving the gas payment.
-        pool_actor: ActorId,
-    },
-    /// `claimBudgetRefund(gasResource, budgetUnits, weiPerBudgetUnit,
-    /// poolActor)`.  Tag 22 (Workstream GP.9.1 refund-on-exit).  The
-    /// signer (claimant) is CREDITED `budgetUnits × weiPerBudgetUnit`
-    /// of `gasResource` OUT OF the gas pool — the mirror of
-    /// `TopUpActionBudget` (debit/credit reversed).  Never an
-    /// L1-ingested event (it is an L2 user action); included for
-    /// `Action`-mirror completeness + cross-stack CBE byte-equivalence
-    /// (the Lean→Rust differential pins it).
-    ClaimBudgetRefund {
-        /// The resource the refund is paid in (0 = native ETH, 1 = BOLD).
-        gas_resource: ResourceId,
-        /// The number of purchased action-budget units being retired.
-        /// `u64` on the wire; the Lean side stores it as a `Nat`,
-        /// encoded byte-equivalently via the standard CBE uint head.
-        budget_units: u64,
-        /// The trusted budget→gas exchange rate (wei per budget unit).
-        /// Pinned by the admission gate; same `Nat`-as-CBE encoding.
-        wei_per_budget_unit: Amount,
-        /// The gas-pool actor the refund is paid from.
-        pool_actor: ActorId,
+        /// The number of budget units bought.
+        units: u64,
     },
     /// `reclaimAmmReserves(r, amount, reserveActor, poolActor)`.
     /// Tag 24 (Workstream GP.11.10).  Bridge-attested EXACT SWEEP of
@@ -440,9 +376,7 @@ impl Action {
             Self::RevokeLocalPolicy => 16,
             Self::DepositWithFee { .. } => 19,
             Self::TopUpActionBudget { .. } => 20,
-            Self::TopUpActionBudgetFor { .. } => 21,
-            Self::ClaimBudgetRefund { .. } => 22,
-            // 23 is the retired ammSwap's permanent hole.
+            // 21 to 23 are permanent holes.
             Self::ReclaimAmmReserves { .. } => 24,
             Self::ReserveSwap { .. } => 25,
         }
@@ -564,12 +498,9 @@ mod tests {
         assert_eq!(Action::RevokeLocalPolicy.tag(), 16);
         assert_eq!(
             Action::DepositWithFee {
-                r: 0,
                 recipient: 0,
-                pool_actor: 0,
                 user_amount: Amount::from_u64(0),
                 pool_amount: Amount::from_u64(0),
-                budget_grant: 0,
                 deposit_id: 0,
                 seed_amount: Amount::from_u64(0),
             }
@@ -578,24 +509,11 @@ mod tests {
         );
         assert_eq!(
             Action::TopUpActionBudget {
-                gas_resource: 0,
-                gas_amount: Amount::from_u64(0),
-                budget_increment: 0,
-                pool_actor: 0,
+                recipient: 0,
+                units: 0,
             }
             .tag(),
             20
-        );
-        assert_eq!(
-            Action::TopUpActionBudgetFor {
-                recipient: 0,
-                gas_resource: 0,
-                gas_amount: Amount::from_u64(0),
-                budget_increment: 0,
-                pool_actor: 0,
-            }
-            .tag(),
-            21
         );
         assert_eq!(
             Action::ReclaimAmmReserves {
@@ -619,44 +537,6 @@ mod tests {
             .tag(),
             25
         );
-    }
-
-    /// Distinct GP-family constructors have distinct tags so a
-    /// `DepositWithFee` log can never collide with a
-    /// `TopUpActionBudget` or `TopUpActionBudgetFor` on the wire.
-    #[test]
-    fn gp_family_tags_pairwise_distinct() {
-        let deposit_with_fee = Action::DepositWithFee {
-            r: 0,
-            recipient: 0,
-            pool_actor: 0,
-            user_amount: Amount::from_u64(0),
-            pool_amount: Amount::from_u64(0),
-            budget_grant: 0,
-            deposit_id: 0,
-            seed_amount: Amount::from_u64(0),
-        };
-        let top_up = Action::TopUpActionBudget {
-            gas_resource: 0,
-            gas_amount: Amount::from_u64(0),
-            budget_increment: 0,
-            pool_actor: 0,
-        };
-        let top_up_for = Action::TopUpActionBudgetFor {
-            recipient: 0,
-            gas_resource: 0,
-            gas_amount: Amount::from_u64(0),
-            budget_increment: 0,
-            pool_actor: 0,
-        };
-        let tags = [deposit_with_fee.tag(), top_up.tag(), top_up_for.tag()];
-        for i in 0..tags.len() {
-            for j in (i + 1)..tags.len() {
-                assert_ne!(tags[i], tags[j], "GP-family tag collision: {i} vs {j}");
-            }
-        }
-        // And the values are exactly the Lean-side frozen indices.
-        assert_eq!(tags, [19, 20, 21]);
     }
 
     /// `EthAddress::from_bytes` rejects non-20-byte inputs.

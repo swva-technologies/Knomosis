@@ -21,9 +21,8 @@ mirror-differential corpora (remediation plan §11.1 MX.1, Genesis Plan
 §15D.9).
 
 A `GenCase` is everything one adjudicated step depends on: a
-pre-state, a signed action, its log index and the deployment's epoch
-length.  `genCases seed n` is a pure function of its arguments, so a
-corpus entry is reproduced from its seed and position alone.
+pre-state, a signed action and its log index.  `genCases seed n` is a
+pure function of its arguments, so a corpus entry is reproduced from its seed and position alone.
 
 **Shape of the draws.**  States live over eight actors (the four
 reserved ones, `bridgeActor` to `ammReserveActor`, and four users) and
@@ -32,12 +31,11 @@ enough that two draws often touch the same cell.  Each sub-state is
 populated sparsely, so a cell a step opens is sometimes present and
 sometimes absent.  Balances are mostly small, sometimes exactly what
 an action needs, sometimes within a few units of `Laws.maxAmount`, so
-both outcomes of every arithmetic precondition occur.  Epoch budgets and
-the withdrawal counter are sometimes within three of their 8-byte
+both outcomes of every arithmetic precondition occur.  Budgets and the
+ withdrawal counter are sometimes within three of their 8-byte
 heads, and a registered key sometimes has a refused length, so the width
 gate refuses some cases of every kind it can refuse.  Every one of
-the twenty-five live action kinds is drawn with equal weight (index 23
-is the retired `ammSwap` and never drawn).  The signer is drawn first,
+the live action kinds (`liveActionTags`) is drawn with equal weight.  The signer is drawn first,
 usually the one the kind expects (the bridge actor for bridge-only
 kinds, a user for budget purchases), and the action is usually about
 that signer; the nonce is
@@ -75,13 +73,6 @@ def genDeploymentId : ByteArray := ByteArray.mk (Array.replicate 32 0x5A)
 
 /-- The gas-pool caps of the generated deployment. -/
 def genGasPoolConfig : GasPoolConfig := { maxDrainPerActionEth := 5, maxDrainPerActionBold := 5 }
-
-/-- The generated deployment's budget price list: refunds on the ETH
-    leg (the one refund leg), mint prices on both legs, and a per-action
-    refund cap a large draw can exceed.  BOLD top-ups and refunds are
-    therefore refused, which the distribution suite counts as refusals. -/
-def genPricing : BudgetPricing :=
-  { refundRateEth := 2, mintPriceEth := 2, mintPriceBold := 3, refundCapEth := 20 }
 
 /-- The generated deployment's authority policy: the binary's table with
     the gas pool and the AMM reserve both enabled. -/
@@ -151,13 +142,17 @@ def genDeclaredPolicy : Gen LocalPolicy := do
 /-! ## States -/
 
 /-- A pre-state.  Each sub-state map is filled sparsely over the
-    universe; the budget policy's epoch and the per-actor budgets are
-    drawn so that normalisation, consumption and refusal all occur. -/
+    universe; the per-actor budgets are drawn so that both a paid and
+    an unpaid charge occur. -/
 def genState : Gen ExtendedState := do
   let mut base := genesisState
   for r in resources do
     for a in actors do
       if ← chance 1 2 then base := setBalance base r a (← genBalance)
+  -- Some users hold enough ETH to buy budget units.
+  for a in actors.drop 4 do
+    if ← chance 1 2 then
+      base := setBalance base 0 a (weiPerBudgetUnit * (← range 1 12) + (← below 3))
   -- The AMM reserve usually holds liquidity above the swap floor.
   if ← chance 3 4 then
     for r in resources do
@@ -168,10 +163,10 @@ def genState : Gen ExtendedState := do
   let mut nonces : NonceState := NonceState.empty
   for a in actors do
     if ← chance 1 2 then nonces := { next := nonces.next.insert a (← range 0 5) }
-  let mut budgets : EpochBudgetState := ∅
+  let mut budgets : BudgetState := ∅
   for a in actors do
     if ← chance 1 2 then
-      budgets := budgets.insert a { lastSeenEpoch := ← range 0 3, budgetBalance := ← genCounter 12 }
+      budgets := budgets.insert a (← genCounter 12)
   let mut policies : LocalPolicies := ∅
   for a in actors.drop 4 do
     if ← chance 1 3 then policies := policies.insert a (← genLocalPolicy)
@@ -179,8 +174,7 @@ def genState : Gen ExtendedState := do
   for d in List.range 6 do
     if ← chance 1 3 then
       consumed := consumed.insert d
-        { resource := ← genResource, userAmount := ← range 0 40,
-          poolAmount := ← range 0 10, budgetGrant := ← range 0 5 }
+        { resource := ← genResource, amount := ← range 0 50 }
   let nextWdId ← genCounter 4
   let mut pending : Std.TreeMap WithdrawalId PendingWithdrawal compare := ∅
   for w in List.range (min nextWdId 4) do
@@ -192,18 +186,15 @@ def genState : Gen ExtendedState := do
     { consumed, pending, nextWdId,
       boldCircuitClosed := ← chance 1 8,
       ammDisabled := ← chance 1 4 }
-  let policy := BudgetPolicy.bounded (← range 0 3) (← range 1 2) (← range 0 3)
-    (← pick 0 [0, 1, 2, 3, 4])
-  pure { base, nonces, registry, bridge, localPolicies := policies,
-         epochBudgets := budgets, budgetPolicy := policy }
+  pure { base, nonces, registry, bridge, localPolicies := policies, budgets,
+         actionCost := ← range 1 2 }
 
 /-- What the runtime keeps true of every state and the commitment
     relies on: balances and bridge amounts under `Laws.maxAmount`, and
     every pending withdrawal stored at its own id below `nextWdId`. -/
 def wellFormed (es : ExtendedState) : Bool :=
   es.base.balances.toList.all (fun p => p.2.toList.all (fun q => decide (q.2 < Laws.maxAmount))) &&
-  es.bridge.consumed.toList.all (fun p =>
-    decide (p.2.userAmount < Laws.maxAmount ∧ p.2.poolAmount < Laws.maxAmount)) &&
+  es.bridge.consumed.toList.all (fun p => decide (p.2.amount < Laws.maxAmount)) &&
   es.bridge.pending.toList.all (fun p =>
     decide (p.1 < es.bridge.nextWdId ∧ p.2.wdId = p.1 ∧ p.2.amount < Laws.maxAmount))
 
@@ -215,8 +206,6 @@ def wellFormed (es : ExtendedState) : Bool :=
 def genActionOfKind (es : ExtendedState) (signer : ActorId) (kind : Nat) : Gen Action := do
   let bal (r : ResourceId) (a : ActorId) : Amount := getBalance es.base r a
   let r ← genResource
-  -- ETH is the generated refund leg, so it is drawn most often.
-  let gasR ← weighted genResource [(5, pure 0), (2, pure 1), (1, pure 2)]
   let a ← weighted genActor [(3, pure signer), (1, genActor)]
   let b ← weighted genActor [(1, pure a), (4, genActor)]
   match kind with
@@ -242,30 +231,25 @@ def genActionOfKind (es : ExtendedState) (signer : ActorId) (kind : Nat) : Gen A
   | 15 => pure (.declareLocalPolicy (← genDeclaredPolicy))
   | 16 => pure .revokeLocalPolicy
   | 19 => do
-      let pool ← weighted genActor [(3, pure gasPoolActor), (1, genActor)]
+      -- Usually a pool leg worth whole budget units.
       let poolAmount ← weighted (range 0 10)
-        [(4, range 0 10), (1, do pure (Laws.maxAmount - 1 - (← below 3)))]
-      pure (.depositWithFee r a pool (← range 0 40) poolAmount (← genSmall) (← range 0 7)
-              (← weighted (range 0 poolAmount)
-                [ (3, range 0 poolAmount), (1, pure poolAmount),
-                  (1, pure (min (poolAmount + 1) (Laws.maxAmount - 1))) ]))
-  | 20 | 21 => do
-      let pool ← weighted genActor [(3, pure gasPoolActor), (1, genActor)]
-      let inc ← genSmall
-      -- Usually priced to pass the price check, sometimes not.
-      let gas ← weighted (genAmountFor (bal gasR signer))
-        [ (3, do pure (max (inc * genPricing.mintPrice gasR) 1 + (← below 3))),
-          (1, genAmountFor (bal gasR signer)) ]
-      -- A delegated top-up usually names a recipient that consented.
+        [ (4, do pure (weiPerBudgetUnit * (← genSmall) + (← range 0 10))), (1, range 0 10),
+          (1, do pure (Laws.maxAmount - 1 - (← below 3))),
+          -- More units than a budget cell holds, in a sum that still fits.
+          (1, pure (Laws.maxAmount / 2)) ]
+      let seed ← weighted (range 0 10)
+        [ (3, range 0 (min 10 poolAmount)), (1, pure poolAmount),
+          (1, pure (min (poolAmount + 1) (Laws.maxAmount - 1))) ]
+      pure (.depositWithFee a (← range 0 40) poolAmount (← range 0 7) seed)
+  | 20 => do
+      -- Usually units the signer can pay for, bought for itself or for a
+      -- recipient that consented.
+      let units ← weighted genSmall
+        [(3, range 0 (bal 0 signer / weiPerBudgetUnit)), (1, genSmall)]
       let consenting := actors.filter fun x => x ≠ signer && delegatedTopUpConsentBool es x signer
-      let recipient ← weighted (pure b) [(3, pick b consenting), (1, pure b)]
-      if kind = 20 then pure (.topUpActionBudget gasR gas inc pool)
-      else pure (.topUpActionBudgetFor recipient gasR gas inc pool)
-  | 22 => do
-      let pool ← weighted genActor [(3, pure gasPoolActor), (1, genActor)]
-      let rate ← weighted genSmall [(4, pure (genPricing.refundRate gasR)), (1, genSmall)]
-      let units ← weighted genSmall [(3, pure 1), (1, genSmall)]
-      pure (.claimBudgetRefund gasR units rate pool)
+      let recipient ← weighted (pure signer)
+        [(3, pure signer), (3, pick b consenting), (1, pure b)]
+      pure (.topUpActionBudget recipient units)
   | 24 => do
       let reserve ← weighted genActor [(3, pure ammReserveActor), (1, genActor)]
       let pool ← weighted genActor [(3, pure gasPoolActor), (1, genActor)]
@@ -296,33 +280,33 @@ structure GenCase where
 
 /-- The runtime configuration every case runs under. -/
 def genConfig : RuntimeConfig :=
-  { verify := mockVerify, policy := genPolicy, deploymentId := genDeploymentId,
-    pricing := genPricing }
+  { verify := mockVerify, policy := genPolicy, deploymentId := genDeploymentId }
 
 /-- The signer a kind is usually submitted by: the bridge actor for the
-    bridge-only kinds (`Action.isBridgeOnly`), a user for the budget
-    purchases and refunds (which refuse the bridge and the pool) and
-    for swaps, any actor otherwise. -/
+    bridge-only kinds (`Action.isBridgeOnly`), a user for budget
+    purchases (which refuse the bridge and the pool) and for swaps, any actor otherwise. -/
 def preferredSigner (kind : Nat) : Gen ActorId :=
   if kind ∈ [12, 13, 19, 24] then pure bridgeActor
-  else if kind ∈ [20, 21, 22, 25] then pick 4 (actors.drop 4)
+  else if kind ∈ [20, 25] then pick 4 (actors.drop 4)
   else genActor
 
-/-- One case.  The nonce is read off the epoch-advanced state, which is
-    what the admission gate reads. -/
+/-- One case.  -/
 def genCase : Gen GenCase := do
   let es ← genState
   let kind ← pick 0 liveActionTags
   let signer ← weighted genActor [(7, preferredSigner kind), (3, genActor)]
   -- A delegated top-up needs a recipient that names the signer, which a
   -- drawn policy rarely does.
-  let es ← if kind = 21 && (← chance 1 2) then do
+  let es ← if kind = 20 && (← chance 1 2) then do
       let consent : LocalPolicy := ⟨[.allowTopUpFrom [signer]]⟩
       pure { es with localPolicies := es.localPolicies.insert (← pick 4 (actors.drop 4)) consent }
+    -- An AMM reserve with no room left for the seed.
+    else if kind = 19 && (← chance 1 5) then
+      pure { es with base := setBalance es.base 0 ammReserveActor (Laws.maxAmount - 1 - (← below 3)) }
     else pure es
   let action ← genActionOfKind es signer kind
   let idx ← range 0 12
-  let expected := expectsNonce (es.withAdvancedEpoch idx) signer
+  let expected := expectsNonce es signer
   let nonce ← weighted (pure expected) [(9, pure expected), (1, do pure (expected + (← range 1 2)))]
   let sig ← weighted (pure (mockSign ByteArray.empty ByteArray.empty))
     [(19, pure (mockSign ByteArray.empty ByteArray.empty)), (1, pure ByteArray.empty)]
@@ -334,9 +318,9 @@ def genCases (seed n : Nat) : List GenCase := (replicateGen n genCase).run' seed
 /-! ## Classification
 
 What the distribution test counts: the kind, whether the kernel
-precondition held, whether a write would cross its width, the runtime's verdict, which opened cells exist in
-the pre-state, whether two of the step's writes name one cell, and
-whether the log index crosses an epoch boundary. -/
+precondition held, whether a write would cross its width, the
+runtime's verdict, which opened cells exist in the pre-state, and
+whether two of the step's writes name one cell. -/
 
 /-- The runtime's verdict on a case. -/
 inductive StepVerdict where
@@ -355,18 +339,15 @@ def GenCase.verdict (c : GenCase) : StepVerdict :=
   | .error .notAdmissible => .notAdmissible
   | .error .budgetRejected => .budgetRejected
 
-/-- The state the step sees: the pre-state with its epoch advanced. -/
-def GenCase.effective (c : GenCase) : ExtendedState := c.es.withAdvancedEpoch c.idx
-
 /-- Whether the kernel precondition of the action holds at the
-    effective state. -/
+    pre-state. -/
 def GenCase.preHolds (c : GenCase) : Bool :=
   let t := c.st.action.toTransition c.st.signer
-  @decide (t.pre c.effective.base) (t.decPre c.effective.base)
+  @decide (t.pre c.es.base) (t.decPre c.es.base)
 
 /-- Whether the action writes past a fixed-width head. -/
 def GenCase.crossing (c : GenCase) : Bool :=
-  !widthGate c.st.action c.st.signer c.effective
+  !widthGate c.st.action c.es
 
 /-- The cells the step's multiproof opens. -/
 def GenCase.frontier (c : GenCase) : List CellTag :=
@@ -382,9 +363,5 @@ def GenCase.presentAbsent (c : GenCase) : Nat × Nat :=
 def GenCase.duplicateCells (c : GenCase) : Bool :=
   let ws := verifierWriteCells c.st.action c.st.signer c.es.bridge.nextWdId
   ws.eraseDups.length != ws.length
-
-/-- Whether the case's log index advances the budget epoch. -/
-def GenCase.epochBoundary (c : GenCase) : Bool :=
-  c.effective.budgetPolicy != c.es.budgetPolicy
 
 end LegalKernel.Test.Gen

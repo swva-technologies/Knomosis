@@ -1130,31 +1130,28 @@ fn cbe_event(tag: u64, fields: &[u64]) -> Vec<u8> {
 
 /// **WU GP.6.3 acceptance: gas-pool-family events stream verbatim.**
 ///
-/// A subscriber receives the four Workstream-GP event payloads
+/// A subscriber receives the gas-pool event payloads
 /// (`depositWithFeeCredited` 16, `actionBudgetTopUp` 17,
-/// `gasPoolClaim` 18, `delegatedActionBudgetTopUp` 19) byte-for-byte
-/// unchanged.  Also asserts the event-type registry classifies each
+/// `gasPoolClaim` 18, `budgetConsumed` 20) byte-for-byte unchanged.  Also asserts the event-type registry classifies each
 /// produced payload as exactly the expected `Known` variant — tying
 /// the on-the-wire bytes to the registry catalogue.
 #[test]
 fn gas_pool_family_events_stream_verbatim() {
-    // depositWithFeeCredited: resource, recipient, poolActor,
-    // userAmount, poolAmount, budgetGrant, depositId.
-    let deposit_with_fee = cbe_event(16, &[0, 7, 1, 900, 100, 50, 12]);
-    // actionBudgetTopUp: signer, gasResource, gasAmount,
-    // budgetIncrement, poolActor.
-    let action_budget_topup = cbe_event(17, &[7, 0, 500, 10, 1]);
+    // depositWithFeeCredited: recipient, userAmount, poolAmount, units,
+    // depositId.
+    let deposit_with_fee = cbe_event(16, &[7, 900, 100, 50, 12]);
+    // actionBudgetTopUp: recipient, signer, units, amount.
+    let action_budget_topup = cbe_event(17, &[9, 7, 10, 500]);
     // gasPoolClaim: resource, sequencer, amount.
     let gas_pool_claim = cbe_event(18, &[0, 2, 250]);
-    // delegatedActionBudgetTopUp: recipient, signer, gasResource,
-    // gasAmount, budgetIncrement, poolActor.
-    let delegated_topup = cbe_event(19, &[9, 7, 0, 500, 10, 1]);
+    // budgetConsumed: actor, amount.
+    let budget_consumed = cbe_event(20, &[7, 1]);
 
     let expected: Vec<(Vec<u8>, EventType)> = vec![
         (deposit_with_fee, EventType::DepositWithFeeCredited),
         (action_budget_topup, EventType::ActionBudgetTopUp),
         (gas_pool_claim, EventType::GasPoolClaim),
-        (delegated_topup, EventType::DelegatedActionBudgetTopUp),
+        (budget_consumed, EventType::BudgetConsumed),
     ];
 
     // Sanity: the registry recognises each produced payload as the
@@ -1165,7 +1162,6 @@ fn gas_pool_family_events_stream_verbatim() {
             EventClass::Known(*ty),
             "registry should classify the {ty} payload"
         );
-        assert!(ty.is_gas_pool_family());
     }
 
     let log = tempfile::NamedTempFile::new().unwrap();
@@ -1263,7 +1259,7 @@ fn future_unknown_event_tag_streams_verbatim() {
 #[test]
 fn mixed_legacy_and_gas_pool_batch_streams_in_order() {
     let balance_changed = cbe_event(0, &[0, 7, 0, 900]);
-    let deposit_with_fee = cbe_event(16, &[0, 7, 1, 900, 100, 50, 12]);
+    let deposit_with_fee = cbe_event(16, &[7, 900, 100, 50, 12]);
     let batch = vec![balance_changed.clone(), deposit_with_fee.clone()];
 
     let log = tempfile::NamedTempFile::new().unwrap();
@@ -1320,8 +1316,8 @@ fn extractor_records_event_type_stats() {
     let extractor = Box::new(MockExtractor::new());
     extractor.set_responses(vec![
         MockResponse::Ok(vec![cbe_event(18, &[0, 2, 250])]), // gasPoolClaim
-        MockResponse::Ok(vec![cbe_event(16, &[0, 7, 1, 900, 100, 50, 12])]), // depositWithFeeCredited
-        MockResponse::Ok(vec![cbe_event(50, &[1, 2, 3])]),                   // unknown future tag
+        MockResponse::Ok(vec![cbe_event(16, &[7, 900, 100, 50, 12])]), // depositWithFeeCredited
+        MockResponse::Ok(vec![cbe_event(50, &[1, 2, 3])]),   // unknown future tag
     ]);
     let stats = Arc::new(EventStreamStats::new());
     let (mut cfg, addr) = make_server(&log_path, extractor, 64, 64);

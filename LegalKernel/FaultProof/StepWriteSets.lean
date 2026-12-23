@@ -20,18 +20,18 @@ The work splits in two, and only the second half is per-variant:
 
   * **The field footprints of `productionApplyBudget` itself.**  Six of
     the seven `ExtendedState` fields have an action-independent story —
-    the budget policy is never written, the six bridge scalars are
-    never written, the nonce moves only at the signer, and the epoch
-    budgets move only at the signer and at a grant recipient.  Proved
+    the action cost is never written, the bridge scalars are never
+    written, the nonce moves only at the signer, and the budgets move
+    only at the signer and at the actor the action credits.  Proved
     once, here.
   * **The balance footprint of each law.**  `getBalance` after
-    `step_impl` is where the twenty-five variants genuinely differ, and
+    `step_impl` is where the variants genuinely differ, and
     `Conservation.LocalTo` does not cover it: that class is about
     RESOURCE locality, and a step VM needs actor locality within a
     resource too (a transfer moves two actors at one resource, and the
     cell space is keyed by the pair).
 
-All twenty-five variants are in scope, bulk included.  The two bulk
+All variants are in scope, bulk included.  The two bulk
 actions were once out of scope on the grounds that they touch every
 non-excluded actor's balance and so have no finite write set.  They do
 have one — `Laws.bulkRecipients`, capped by the law's own
@@ -78,70 +78,17 @@ theorem kernelCoreApply_nonces (es : ExtendedState) (st : SignedAction) :
   unfold kernelCoreApply
   cases st.action <;> rfl
 
-/-- The epoch budgets and the budget policy are outside
-    `kernelCoreApply` entirely; `stepFunction` adds the budget leg. -/
-theorem kernelCoreApply_epochBudgets (es : ExtendedState) (st : SignedAction) :
-    (kernelCoreApply es st).epochBudgets = es.epochBudgets := by
-  unfold kernelCoreApply
-  cases st.action <;> rfl
-
-/-- ...and the policy likewise. -/
-theorem kernelCoreApply_budgetPolicy (es : ExtendedState) (st : SignedAction) :
-    (kernelCoreApply es st).budgetPolicy = es.budgetPolicy := by
-  unfold kernelCoreApply
-  cases st.action <;> rfl
-
 /-! ## `productionApplyBudget`'s field footprints
 
-The three branches of `productionApplyBudget` differ in `epochBudgets`
-and in nothing else, so every other field is read off
-`productionApply` — and through it off `kernelCoreApply`, except the
-bridge. -/
-
-/-- **The budget leg touches only `epochBudgets`.**  Stated
-    existentially because which of the three branches is taken depends
-    on the consume, and no caller needs to know: the point is that the
-    other six fields are the same either way. -/
-theorem productionApplyBudget_eq_productionApply_off_budget
-    (es : ExtendedState) (st : SignedAction) (idx : Nat) :
-    ∃ ebs : EpochBudgetState,
-      productionApplyBudget es st idx =
-        { productionApply es st idx with epochBudgets := ebs } := by
-  unfold productionApplyBudget
-  cases h_pol : es.budgetPolicy with
-  | bounded freeTier actionCost currentEpoch epochLength =>
-    simp only []
-    by_cases h : st.signer = bridgeActor
-    · refine ⟨budgetGrant st.signer st.action freeTier currentEpoch es.epochBudgets, ?_⟩
-      simp only [if_pos h]
-    · simp only [if_neg h]
-      cases _hc : EpochBudgetState.consume es.epochBudgets st.signer currentEpoch
-                    freeTier (actionCost + refundConsumeExtra st.action) with
-      | none      => exact ⟨(productionApply es st idx).epochBudgets, rfl⟩
-      | some ebs' =>
-        exact ⟨budgetGrant st.signer st.action freeTier currentEpoch ebs', rfl⟩
+`productionApplyBudget` replaces `budgets` in `productionApply` and
+nothing else, so every other field is read off `productionApply`, and
+through it off `kernelCoreApply`, except the bridge. -/
 
 /-- The base state after the production advance is the kernel step. -/
 theorem productionApplyBudget_base (es : ExtendedState) (st : SignedAction) (idx : Nat) :
     (productionApplyBudget es st idx).base =
       step_impl es.base (Action.toTransition st.action st.signer) := by
-  obtain ⟨_, h⟩ := productionApplyBudget_eq_productionApply_off_budget es st idx
-  rw [h]
-  show (productionApply es st idx).base = _
-  unfold productionApply
   exact kernelCoreApply_base es st
-
-/-- **The budget policy is never written.**  No `Action` constructor
-    changes the deployment's policy; epoch advancement is a runtime
-    concern threaded through `ExtendedState`, not a step effect. -/
-theorem productionApplyBudget_budgetPolicy
-    (es : ExtendedState) (st : SignedAction) (idx : Nat) :
-    (productionApplyBudget es st idx).budgetPolicy = es.budgetPolicy := by
-  obtain ⟨_, h⟩ := productionApplyBudget_eq_productionApply_off_budget es st idx
-  rw [h]
-  show (productionApply es st idx).budgetPolicy = _
-  unfold productionApply
-  exact kernelCoreApply_budgetPolicy es st
 
 /-- **The nonce moves only at the signer.** -/
 theorem productionApplyBudget_expectsNonce_of_ne
@@ -149,13 +96,10 @@ theorem productionApplyBudget_expectsNonce_of_ne
     (h_ne : a ≠ st.signer) :
     Authority.expectsNonce (productionApplyBudget es st idx) a =
       Authority.expectsNonce es a := by
-  obtain ⟨_, h⟩ := productionApplyBudget_eq_productionApply_off_budget es st idx
   have h_n : (productionApplyBudget es st idx).nonces
       = { next := es.nonces.next.insert st.signer
-            (Authority.expectsNonce es st.signer + 1) } := by
-    rw [h]
-    show (kernelCoreApply es st).nonces = _
-    exact kernelCoreApply_nonces es st
+            (Authority.expectsNonce es st.signer + 1) } :=
+    kernelCoreApply_nonces es st
   show (productionApplyBudget es st idx).nonces.next[a]?.getD 0 = _
   rw [h_n]
   show (es.nonces.next.insert st.signer _)[a]?.getD 0 = _
@@ -163,90 +107,26 @@ theorem productionApplyBudget_expectsNonce_of_ne
   rfl
 
 
-/-! ### The epoch budgets
-
-Two actors can move: the signer (the consume) and, for the three
-budget-granting actions, the grant recipient.  `budgetGrant` names the
-latter, so the footprint is stated against it rather than against a
-constructor list. -/
-
-/-- `budgetGrant` writes at most one actor's budget, and names which. -/
-theorem budgetGrant_getElem?_of_ne (signer : ActorId) (action : Action)
-    (freeTier currentEpoch : Nat) (ebs : EpochBudgetState) (a : ActorId)
-    (h_dwf : ∀ r recipient poolActor ua pa bg d sa,
-      action = .depositWithFee r recipient poolActor ua pa bg d sa → a ≠ recipient)
-    (h_top : ∀ gr ga bi pa, action = .topUpActionBudget gr ga bi pa → a ≠ signer)
-    (h_for : ∀ recipient gr ga bi pa,
-      action = .topUpActionBudgetFor recipient gr ga bi pa → a ≠ recipient) :
-    (budgetGrant signer action freeTier currentEpoch ebs)[a]? = ebs[a]? := by
-  unfold budgetGrant EpochBudgetState.topUp
-  cases hact : action with
-  | depositWithFee r recipient poolActor ua pa bg d sa =>
-    exact LegalKernel.RBMap.find?_insert_other _ recipient a _
-      (fun he => h_dwf r recipient poolActor ua pa bg d sa hact (he ▸ rfl))
-  | topUpActionBudget gr ga bi pa =>
-    exact LegalKernel.RBMap.find?_insert_other _ signer a _
-      (fun he => h_top gr ga bi pa hact (he ▸ rfl))
-  | topUpActionBudgetFor recipient gr ga bi pa =>
-    exact LegalKernel.RBMap.find?_insert_other _ recipient a _
-      (fun he => h_for recipient gr ga bi pa hact (he ▸ rfl))
-  | _ => rfl
-
-/-- **The epoch budgets move only at the signer and the grant
-    recipient.**
-
-    The `a ≠ signer` hypothesis covers the consume, whose write-back is
-    unconditional — `EpochBudgetState.consume` ends in `ebs.insert a b'`
-    even when it only normalises across an epoch boundary.  The three
-    grant hypotheses cover `budgetGrant`. -/
-theorem productionApplyBudget_epochBudgets_of_ne
+/-- **The budgets move only at the signer and the credited actor.** -/
+theorem productionApplyBudget_budget_of_ne
     (es : ExtendedState) (st : SignedAction) (idx : Nat) (a : ActorId)
     (h_signer : a ≠ st.signer)
-    (h_dwf : ∀ r recipient poolActor ua pa bg d sa,
-      st.action = .depositWithFee r recipient poolActor ua pa bg d sa → a ≠ recipient)
-    (h_for : ∀ recipient gr ga bi pa,
-      st.action = .topUpActionBudgetFor recipient gr ga bi pa → a ≠ recipient) :
-    (productionApplyBudget es st idx).epochBudgets[a]? = es.epochBudgets[a]? := by
-  have h_grant : ∀ ebs : EpochBudgetState,
-      (budgetGrant st.signer st.action
-        (match es.budgetPolicy with | .bounded ft _ _ _ => ft)
-        (match es.budgetPolicy with | .bounded _ _ ce _ => ce) ebs)[a]? = ebs[a]? := by
-    intro ebs
-    exact budgetGrant_getElem?_of_ne _ _ _ _ _ _ h_dwf
-      (fun _ _ _ _ _ => h_signer) h_for
-  unfold productionApplyBudget
-  cases h_pol : es.budgetPolicy with
-  | bounded freeTier actionCost currentEpoch epochLength =>
-    simp only []
-    by_cases h : st.signer = bridgeActor
-    · simp only [if_pos h]
-      show (budgetGrant st.signer st.action freeTier currentEpoch es.epochBudgets)[a]? = _
-      exact budgetGrant_getElem?_of_ne _ _ _ _ _ _ h_dwf
-        (fun _ _ _ _ _ => h_signer) h_for
-    · simp only [if_neg h]
-      cases hc : EpochBudgetState.consume es.epochBudgets st.signer currentEpoch
-                   freeTier (actionCost + refundConsumeExtra st.action) with
-      | none      =>
-        show (productionApply es st idx).epochBudgets[a]? = _
-        unfold productionApply
-        show (kernelCoreApply es st).epochBudgets[a]? = _
-        rw [kernelCoreApply_epochBudgets es st]
-      | some ebs' =>
-        show (budgetGrant st.signer st.action freeTier currentEpoch ebs')[a]? = _
-        rw [budgetGrant_getElem?_of_ne _ _ _ _ _ _ h_dwf
-          (fun _ _ _ _ _ => h_signer) h_for]
-        -- The consume's write-back is an insert at the SIGNER, so it
-        -- too misses `a`.
-        unfold EpochBudgetState.consume at hc
-        cases hb : (es.epochBudgets[st.signer]?.getD ActorBudget.empty).consume
-                     currentEpoch freeTier (actionCost + refundConsumeExtra st.action) with
-        | none   => rw [hb] at hc; exact absurd hc (by simp)
-        | some b =>
-          rw [hb] at hc
-          have : ebs' = es.epochBudgets.insert st.signer b := by
-            injection hc with hc'; exact hc'.symm
-          rw [this]
-          exact LegalKernel.RBMap.find?_insert_other _ st.signer a _ (Ne.symm h_signer)
+    (h_credit : ∀ target units, budgetCredit st.action = some (target, units) → a ≠ target) :
+    (productionApplyBudget es st idx).budgets.balance a = es.budgets.balance a := by
+  show ((nextBudgets es.actionCost st.action st.signer es.budgets).getD es.budgets).balance a = _
+  cases hn : nextBudgets es.actionCost st.action st.signer es.budgets with
+  | none => rfl
+  | some b =>
+    have hmove := budget_changes_only_by_grant_or_charge hn a
+    have h1 : budgetChargeTo es.actionCost st.signer a = 0 :=
+      if_neg (fun h => h_signer h.1.symm)
+    have h2 : budgetCreditTo st.action a = 0 := by
+      unfold budgetCreditTo
+      cases hc : budgetCredit st.action with
+      | none => rfl
+      | some p => exact if_neg (fun h => h_credit p.1 p.2 hc h.symm)
+    rw [h1, h2] at hmove
+    exact hmove
 
 /-! ## Registry and local policies
 
@@ -260,8 +140,6 @@ theorem productionApplyBudget_registry_of_ne
     (h_rk : ∀ actor newKey, st.action = .replaceKey actor newKey → a ≠ actor)
     (h_ri : ∀ actor pk, st.action = .registerIdentity actor pk → a ≠ actor) :
     (productionApplyBudget es st idx).registry[a]? = es.registry[a]? := by
-  obtain ⟨_, h⟩ := productionApplyBudget_eq_productionApply_off_budget es st idx
-  rw [h]
   show (kernelCoreApply es st).registry[a]? = _
   unfold kernelCoreApply
   cases hact : st.action with
@@ -280,8 +158,6 @@ theorem productionApplyBudget_localPolicies_of_ne
     (h_dec : ∀ policy, st.action = .declareLocalPolicy policy → a ≠ st.signer)
     (h_rev : st.action = .revokeLocalPolicy → a ≠ st.signer) :
     (productionApplyBudget es st idx).localPolicies[a]? = es.localPolicies[a]? := by
-  obtain ⟨_, h⟩ := productionApplyBudget_eq_productionApply_off_budget es st idx
-  rw [h]
   show (kernelCoreApply es st).localPolicies[a]? = _
   unfold kernelCoreApply
   cases hact : st.action with
@@ -333,8 +209,8 @@ exists. -/
 theorem productionApplyBudget_bridgeConsumed_of_ne
     (es : ExtendedState) (st : SignedAction) (idx : Nat) (d : Bridge.DepositId)
     (h_dep : ∀ r recipient amount d', st.action = .deposit r recipient amount d' → d ≠ d')
-    (h_dwf : ∀ r recipient poolActor ua pa bg d' sa,
-      st.action = .depositWithFee r recipient poolActor ua pa bg d' sa → d ≠ d') :
+    (h_dwf : ∀ recipient ua pa d' sa,
+      st.action = .depositWithFee recipient ua pa d' sa → d ≠ d') :
     (productionApplyBudget es st idx).bridge.consumed[d]? = es.bridge.consumed[d]? := by
   rw [productionApplyBudget_bridge]
   unfold applyActionToBridgeState
@@ -344,11 +220,11 @@ theorem productionApplyBudget_bridgeConsumed_of_ne
     unfold Bridge.BridgeState.markConsumed
     exact LegalKernel.RBMap.find?_insert_other _ d' d _
       (fun he => h_dep r recipient amount d' hact (he ▸ rfl))
-  | depositWithFee r recipient poolActor ua pa bg d' sa =>
+  | depositWithFee recipient ua pa d' sa =>
     show (es.bridge.markConsumed d' _).consumed[d]? = _
     unfold Bridge.BridgeState.markConsumed
     exact LegalKernel.RBMap.find?_insert_other _ d' d _
-      (fun he => h_dwf r recipient poolActor ua pa bg d' sa hact (he ▸ rfl))
+      (fun he => h_dwf recipient ua pa d' sa hact (he ▸ rfl))
   | _ => rfl
 
 /-- A pending-withdrawal cell moves only at the pre-state's
@@ -488,7 +364,7 @@ theorem productionApplyBudget_getBalance_of_not_written
       = LegalKernel.getBalance es.base r a := by
   rw [productionApplyBudget_base]
   refine getBalance_step_impl_of_untouched es.base _ r a ?_
-  -- The policy cell is no balance cell, so drop it from the set.
+  -- The cost cell is no balance cell, so drop it from the set.
   replace h : CellTag.balance r a ∉
       st.action.writeCells st.signer ++ st.action.stateWriteCells es st.signer :=
     fun hm => h (List.mem_cons_of_mem _ hm)
@@ -546,53 +422,31 @@ theorem productionApplyBudget_getBalance_of_not_written
     -- first conjunct is the STATIC half rather than the first cell.
     exact getBalance_setBalance_of_ne _ r' sender _ r a
       (balance_pair_ne h.1.1)
-  | depositWithFee r' recipient poolActor ua pa bg d sa =>
+  | depositWithFee recipient ua pa d sa =>
     rw [hact] at h
     simp only [Action.writeCells, Action.stateWriteCells, List.append_nil,
       List.mem_append, List.mem_cons, List.not_mem_nil, or_false, not_or] at h
     show LegalKernel.getBalance
-      ((Laws.depositWithFee r' recipient poolActor ua pa bg d sa
+      ((Laws.depositWithFee 0 recipient Bridge.gasPoolActor ua pa sa
         Bridge.ammReserveActor).apply_impl es.base) r a = _
     simp only [Laws.depositWithFee]
-    rw [getBalance_setBalance_of_ne _ r' Bridge.ammReserveActor _ r a
+    rw [getBalance_setBalance_of_ne _ 0 Bridge.ammReserveActor _ r a
       (balance_pair_ne h.2.2.1)]
-    rw [getBalance_setBalance_of_ne _ r' poolActor _ r a
+    rw [getBalance_setBalance_of_ne _ 0 Bridge.gasPoolActor _ r a
       (balance_pair_ne h.2.1)]
-    exact getBalance_setBalance_of_ne _ r' recipient _ r a
+    exact getBalance_setBalance_of_ne _ 0 recipient _ r a
       (balance_pair_ne h.1)
-  | topUpActionBudget gr ga bi pa =>
+  | topUpActionBudget recipient units =>
     rw [hact] at h
     simp only [Action.writeCells, Action.stateWriteCells, List.append_nil,
       List.mem_append, List.mem_cons, List.not_mem_nil, or_false, not_or] at h
-    show LegalKernel.getBalance
-      ((Laws.topUpActionBudget st.signer gr ga bi pa).apply_impl es.base) r a = _
-    simp only [Laws.topUpActionBudget]
-    rw [getBalance_setBalance_of_ne _ gr pa _ r a
+    show LegalKernel.getBalance ((Laws.transfer 0 st.signer Bridge.gasPoolActor
+      (weiPerBudgetUnit * units)).apply_impl es.base) r a = _
+    simp only [Laws.transfer]
+    rw [getBalance_setBalance_of_ne _ 0 Bridge.gasPoolActor _ r a
       (balance_pair_ne h.2.1)]
-    exact getBalance_setBalance_of_ne _ gr st.signer _ r a
+    exact getBalance_setBalance_of_ne _ 0 st.signer _ r a
       (balance_pair_ne h.1)
-  | topUpActionBudgetFor recipient gr ga bi pa =>
-    rw [hact] at h
-    simp only [Action.writeCells, Action.stateWriteCells, List.append_nil,
-      List.mem_append, List.mem_cons, List.not_mem_nil, or_false, not_or] at h
-    show LegalKernel.getBalance
-      ((Laws.topUpActionBudgetFor recipient st.signer gr ga bi pa).apply_impl es.base) r a = _
-    simp only [Laws.topUpActionBudgetFor]
-    rw [getBalance_setBalance_of_ne _ gr pa _ r a
-      (balance_pair_ne h.2.1)]
-    exact getBalance_setBalance_of_ne _ gr st.signer _ r a
-      (balance_pair_ne h.1)
-  | claimBudgetRefund gr bu w pa =>
-    rw [hact] at h
-    simp only [Action.writeCells, Action.stateWriteCells, List.append_nil,
-      List.mem_append, List.mem_cons, List.not_mem_nil, or_false, not_or] at h
-    show LegalKernel.getBalance
-      ((Laws.claimBudgetRefund st.signer pa gr (bu * w)).apply_impl es.base) r a = _
-    simp only [Laws.claimBudgetRefund]
-    rw [getBalance_setBalance_of_ne _ gr st.signer _ r a
-      (balance_pair_ne h.1)]
-    exact getBalance_setBalance_of_ne _ gr pa _ r a
-      (balance_pair_ne h.2.1)
   | reclaimAmmReserves r' amount ra pa =>
     rw [hact] at h
     simp only [Action.writeCells, Action.stateWriteCells, List.append_nil,
@@ -672,10 +526,10 @@ theorem mem_writeCellsAt_nonce (es : ExtendedState) (action : Action) (signer : 
   unfold Action.writeCellsAt Action.writeCells Action.stateWriteCells
   cases action <;> simp
 
-/-- ...and, under a `.bounded` policy, consumes the signer's budget. -/
-theorem mem_writeCellsAt_epochBudget
+/-- ...and charges the signer's budget. -/
+theorem mem_writeCellsAt_budget_signer
     (es : ExtendedState) (action : Action) (signer : ActorId) :
-    CellTag.epochBudget signer ∈ action.writeCellsAt es signer := by
+    CellTag.budget signer ∈ action.writeCellsAt es signer := by
   unfold Action.writeCellsAt Action.writeCells Action.stateWriteCells
   cases action <;> simp
 
@@ -715,11 +569,11 @@ theorem mem_writeCellsAt_consumed_deposit
 
 /-- `depositWithFee` likewise. -/
 theorem mem_writeCellsAt_consumed_depositWithFee
-    (es : ExtendedState) (r : ResourceId) (recipient poolActor : ActorId)
-    (ua pa : Amount) (bg : Nat) (d : Bridge.DepositId) (sa : Amount)
+    (es : ExtendedState) (recipient : ActorId)
+    (ua pa : Amount) (d : Bridge.DepositId) (sa : Amount)
     (signer : ActorId) :
     CellTag.bridgeConsumed d
-      ∈ (Action.depositWithFee r recipient poolActor ua pa bg d sa).writeCellsAt
+      ∈ (Action.depositWithFee recipient ua pa d sa).writeCellsAt
           es signer := by
   simp [Action.writeCellsAt, Action.writeCells, Action.stateWriteCells]
 
@@ -741,24 +595,13 @@ theorem mem_writeCellsAt_nextWdId_withdraw
       ∈ (Action.withdraw r sender amount rcp).writeCellsAt es signer := by
   simp [Action.writeCellsAt, Action.writeCells, Action.stateWriteCells]
 
-/-- The two budget-GRANTING actions whose grant lands on someone other
-    than the signer declare that recipient's budget cell. -/
-theorem mem_writeCellsAt_epochBudget_depositWithFee
-    (es : ExtendedState) (r : ResourceId) (recipient poolActor : ActorId)
-    (ua pa : Amount) (bg : Nat) (d : Bridge.DepositId) (sa : Amount)
-    (signer : ActorId) :
-    CellTag.epochBudget recipient
-      ∈ (Action.depositWithFee r recipient poolActor ua pa bg d sa).writeCellsAt
-          es signer := by
-  simp [Action.writeCellsAt, Action.writeCells, Action.stateWriteCells]
-
-/-- ...and the delegated top-up likewise. -/
-theorem mem_writeCellsAt_epochBudget_topUpFor
-    (es : ExtendedState) (recipient : ActorId) (gr : ResourceId)
-    (ga : Amount) (bi : Nat) (pa signer : ActorId) :
-    CellTag.epochBudget recipient
-      ∈ (Action.topUpActionBudgetFor recipient gr ga bi pa).writeCellsAt es signer := by
-  simp [Action.writeCellsAt, Action.writeCells, Action.stateWriteCells]
+/-- The actor an action credits budget to has its budget cell
+    declared. -/
+theorem mem_writeCells_budget_credited
+    (action : Action) (signer target : ActorId) (units : Nat)
+    (h : budgetCredit action = some (target, units)) :
+    CellTag.budget target ∈ action.writeCells signer := by
+  cases action <;> simp_all [budgetCredit, Action.writeCells]
 
 /-- **`WriteSetComplete` for the step, on every action.**
 
@@ -769,73 +612,66 @@ theorem mem_writeCellsAt_epochBudget_topUpFor
     publishes — the property the fault-proof game has never had and
     cannot adjudicate without.
 
-    All twenty-five, bulk included: `Action.stateWriteCells` names the
+    All of them, bulk included: `Action.stateWriteCells` names the
     bulk recipient set, so there is nothing left to exclude.
-
-    The epoch advance changes the budget policy alone, so every
-    footprint of the production advance read from the advanced state is
-    one read from `es`; the policy cell itself is always declared. -/
+    The action cost is always declared, and never changes. -/
 @[headline "B-3" "A step's write set is complete"]
 theorem writeSetComplete_stepFunction
     (es : ExtendedState) (st : SignedAction) (idx : Nat) :
     WriteSetComplete es (stepFunction es st idx) st.action st.signer := by
-  let es₀ := es.withAdvancedEpoch idx
-  cases h_width : widthGate st.action st.signer es₀ with
+  cases h_width : widthGate st.action es with
   | false => rw [stepFunction_of_crossing h_width]; exact fun _ _ => rfl
   | true =>
   rw [stepFunction_of_width h_width]
   exact writeSetComplete_of_field_footprints es _ st.action st.signer
-    (fun r a h => productionApplyBudget_getBalance_of_not_written es₀ st idx r a h)
-    (fun a h => productionApplyBudget_expectsNonce_of_ne es₀ st idx a (by
+    (fun r a h => productionApplyBudget_getBalance_of_not_written es st idx r a h)
+    (fun a h => productionApplyBudget_expectsNonce_of_ne es st idx a (by
       intro he; subst he; exact h (mem_writeCellsAt_nonce es st.action st.signer)))
-    (fun a h => productionApplyBudget_registry_of_ne es₀ st idx a
+    (fun a h => productionApplyBudget_registry_of_ne es st idx a
       (by intro actor newKey hact he
           subst he; rw [hact] at h
           exact h (mem_writeCellsAt_registry_replaceKey es a newKey st.signer))
       (by intro actor pk hact he
           subst he; rw [hact] at h
           exact h (mem_writeCellsAt_registry_registerIdentity es a pk st.signer)))
-    (fun a h => productionApplyBudget_localPolicies_of_ne es₀ st idx a
+    (fun a h => productionApplyBudget_localPolicies_of_ne es st idx a
       (by intro policy hact he
           subst he; rw [hact] at h
           exact h (mem_writeCellsAt_localPolicy_declare es policy st.signer))
       (by intro hact he
           subst he; rw [hact] at h
           exact h (mem_writeCellsAt_localPolicy_revoke es st.signer)))
-    (fun d h => productionApplyBudget_bridgeConsumed_of_ne es₀ st idx d
+    (fun d h => productionApplyBudget_bridgeConsumed_of_ne es st idx d
       (by intro r recipient amount d' hact he
           subst he; rw [hact] at h
           exact h (mem_writeCellsAt_consumed_deposit es r recipient amount d st.signer))
-      (by intro r recipient poolActor ua pa bg d' sa hact he
+      (by intro recipient ua pa d' sa hact he
           subst he; rw [hact] at h
-          exact h (mem_writeCellsAt_consumed_depositWithFee es r recipient poolActor
-            ua pa bg d sa st.signer)))
-    (fun w h => productionApplyBudget_bridgePending_of_ne es₀ st idx w
+          exact h (mem_writeCellsAt_consumed_depositWithFee es recipient
+            ua pa d sa st.signer)))
+    (fun w h => productionApplyBudget_bridgePending_of_ne es st idx w
       (by intro r sender amount rcp hact he
           subst he; rw [hact] at h
           exact h (mem_writeCellsAt_pending_withdraw es r sender amount rcp st.signer)))
-    (fun h => productionApplyBudget_bridgeNextWdId_of_ne es₀ st idx
+    (fun h => productionApplyBudget_bridgeNextWdId_of_ne es st idx
       (by intro r sender amount rcp hact
           rw [hact] at h
           exact h (mem_writeCellsAt_nextWdId_withdraw es r sender amount rcp st.signer)))
-    ((productionApplyBudget_bridge es₀ st idx) ▸
+    ((productionApplyBudget_bridge es st idx) ▸
       (applyActionToBridgeState_scalars es.bridge st.action idx).1)
-    ((productionApplyBudget_bridge es₀ st idx) ▸
+    ((productionApplyBudget_bridge es st idx) ▸
       (applyActionToBridgeState_scalars es.bridge st.action idx).2.1)
-    ((productionApplyBudget_bridge es₀ st idx) ▸
+    ((productionApplyBudget_bridge es st idx) ▸
       (applyActionToBridgeState_scalars es.bridge st.action idx).2.2.1)
-    ((productionApplyBudget_bridge es₀ st idx) ▸
+    ((productionApplyBudget_bridge es st idx) ▸
       (applyActionToBridgeState_scalars es.bridge st.action idx).2.2.2)
-    (fun a h => productionApplyBudget_epochBudgets_of_ne es₀ st idx a
+    (fun a h => productionApplyBudget_budget_of_ne es st idx a
       (by intro he; subst he
-          exact h (mem_writeCellsAt_epochBudget es st.action st.signer))
-      (by intro r recipient poolActor ua pa bg d sa hact he
-          subst he; rw [hact] at h
-          exact h (mem_writeCellsAt_epochBudget_depositWithFee es r a poolActor
-            ua pa bg d sa st.signer))
-      (by intro recipient gr ga bi pa hact he
-          subst he; rw [hact] at h
-          exact h (mem_writeCellsAt_epochBudget_topUpFor es a gr ga bi pa st.signer)))
+          exact h (mem_writeCellsAt_budget_signer es st.action st.signer))
+      (by intro target units hc he
+          subst he
+          exact h (List.mem_cons_of_mem _ (List.mem_append_left _
+            (mem_writeCells_budget_credited st.action st.signer a units hc)))))
 
 /-! ## Inverting write-set membership
 
@@ -859,10 +695,10 @@ theorem nonce_eq_signer (a : Action) (signer x : ActorId)
     (h : CellTag.nonce x ∈ a.writeCells signer) : x = signer := by
   cases a <;> simp_all [Action.writeCells]
 
-/-- Every action writes the signer's epoch-budget cell, so the
+/-- Every action writes the signer's budget cell, so the
     derivation's second read is always available. -/
-theorem epochBudget_signer_mem (a : Action) (signer : ActorId) :
-    CellTag.epochBudget signer ∈ a.writeCells signer := by
+theorem budget_signer_mem (a : Action) (signer : ActorId) :
+    CellTag.budget signer ∈ a.writeCells signer := by
   cases a <;> simp [Action.writeCells]
 
 /-- A registry cell in the write set names the action's own actor, and
@@ -886,7 +722,7 @@ theorem localPolicy_cases (a : Action) (signer x : ActorId)
 theorem bridgeConsumed_cases (a : Action) (signer : ActorId) (d : LegalKernel.Bridge.DepositId)
     (h : CellTag.bridgeConsumed d ∈ a.writeCells signer) :
     (∃ r rcp amt, a = .deposit r rcp amt d) ∨
-      (∃ r rcp pa ua pam bg sa, a = .depositWithFee r rcp pa ua pam bg d sa) := by
+      (∃ rcp ua pam sa, a = .depositWithFee rcp ua pam d sa) := by
   cases a <;> simp_all [Action.writeCells]
 
 /-- The next-withdrawal-id counter is written by `withdraw` alone. -/

@@ -29,7 +29,7 @@ via `agreeOffOpened_openedOf` — so it is what makes the merged walk's
 open is a cell the step does not move, hence a sibling both roots
 share.  `writeSetComplete_of_field_footprints` reduces it to one
 footprint per field, and `StepWriteSets.lean` supplies them for all
-twenty-five variants.
+variants.
 
 This module once also hosted the CHAINED fold — `canonicalCellChain`,
 `ChainCoherent` and the per-link coherence machinery — which was the
@@ -134,7 +134,7 @@ production advance gives it — so every value written is one
 above cover, and this composes them into the single statement the
 write list needs.
 
-The alternative would be for each of the twenty-five per-variant
+The alternative would be for each per-variant
 proofs to pick the right per-kind law for each of its up-to-six cells.
 This does it once, over all fifteen kinds. -/
 
@@ -291,24 +291,12 @@ theorem getCellValue_setCell_getCellValue
         (natCellValue (if source.bridge.ammDisabled then 1 else 0))) _
       = natCellValue (if source.bridge.ammDisabled then 1 else 0)
     exact getCellValue_setCell_bridgeAmmDisabled target _
-  | epochBudget a =>
-    rw [getCellValue_epochBudget']
-    obtain ⟨h_epoch, h_bal⟩ := actorBudget_bounded_of_canonicalBounds source a h_bounds
-    exact getCellValue_setCell_epochBudget target a _ h_epoch h_bal
-  | budgetPolicy =>
-    -- Named as an equation and REWRITTEN rather than case-split: the
-    -- read-back law is stated over the `bounded` constructor, and
-    -- leaving `source.budgetPolicy` in the goal makes the unifier
-    -- chase the encoder through it.
-    have h_ex : ∃ ft ac ce el, source.budgetPolicy = .bounded ft ac ce el := by
-      cases source.budgetPolicy with | bounded ft ac ce el => exact ⟨ft, ac, ce, el, rfl⟩
-    obtain ⟨ft, ac, ce, el, h_eq⟩ := h_ex
-    obtain ⟨h_ft, h_ac, h_ce, h_el, h_pos⟩ := h_bounds.bp_val ft ac ce el h_eq
-    have h_v : getCellValue source .budgetPolicy
-        = budgetPolicyCellValue (.bounded ft ac ce el) := by
-      rw [getCellValue_budgetPolicy', h_eq]
-    rw [h_v]
-    exact getCellValue_setCell_budgetPolicy target ft ac ce el h_ft h_ac h_ce h_el h_pos
+  | budget a =>
+    rw [getCellValue_budget]
+    exact getCellValue_setCell_budget target a _ (h_bounds.budget_val a)
+  | actionCost =>
+    rw [getCellValue_actionCost]
+    exact getCellValue_setCell_actionCost target _ h_bounds.cost_val
 
 /-! ## A step's write list
 
@@ -333,7 +321,7 @@ def stepCellWrites (pre post : ExtendedState) (action : Authority.Action)
 
 /-- **The declared write set is complete for a step.**
 
-    The obligation each of the twenty-five per-variant proofs
+    The obligation each per-variant proof
     discharges, and the only one left after this module: the advance
     changes no cell the declaration omits.
 
@@ -427,9 +415,9 @@ rather than slipping through a `| _ =>` catch-all. -/
     because no `Action` constructor touches them —
     `applyActionToBridgeState` writes `consumed`, `pending` and
     `nextWdId` and nothing else — so making them conditional would
-    invite a caller to believe otherwise.  The budget policy takes no
-    hypothesis: every step may advance its epoch, so
-    `Action.writeCellsAt` always declares it. -/
+    invite a caller to believe otherwise.  The action cost takes no
+    hypothesis: `Action.writeCellsAt` always names it, because every
+    step reads it. -/
 theorem writeSetComplete_of_field_footprints
     (pre post : ExtendedState) (action : Authority.Action) (signer : ActorId)
     (h_bal : ∀ r a, CellTag.balance r a ∉ action.writeCellsAt pre signer →
@@ -450,8 +438,8 @@ theorem writeSetComplete_of_field_footprints
     (h_tvlCap : post.bridge.boldTvlCap = pre.bridge.boldTvlCap)
     (h_tvl : post.bridge.boldTotalLockedValue = pre.bridge.boldTotalLockedValue)
     (h_ammDisabled : post.bridge.ammDisabled = pre.bridge.ammDisabled)
-    (h_eb : ∀ a, CellTag.epochBudget a ∉ action.writeCellsAt pre signer →
-      post.epochBudgets[a]? = pre.epochBudgets[a]?) :
+    (h_eb : ∀ a, CellTag.budget a ∉ action.writeCellsAt pre signer →
+      post.budgets.balance a = pre.budgets.balance a) :
     WriteSetComplete pre post action signer := by
   intro t h_notin
   cases t with
@@ -478,9 +466,9 @@ theorem writeSetComplete_of_field_footprints
   | bridgeAmmDisabled =>
     show getCellValue post .bridgeAmmDisabled = _
     unfold getCellValue; rw [h_ammDisabled]
-  | epochBudget a =>
-    rw [getCellValue_epochBudget', getCellValue_epochBudget', h_eb a h_notin]
-  | budgetPolicy => exact absurd (List.mem_append_left _ List.mem_cons_self) h_notin
+  | budget a =>
+    rw [getCellValue_budget, getCellValue_budget, h_eb a h_notin]
+  | actionCost => exact absurd (List.mem_append_left _ List.mem_cons_self) h_notin
 
 end FaultProof
 end LegalKernel

@@ -35,7 +35,7 @@ open LegalKernel.Authority
     a `History` answers from nearer states. -/
 def replayPrefix (cfg : RuntimeConfig) (genesis : ExtendedState) (entries : Array LogEntry)
     (idx : Nat) : Except ReplayError CommittedState :=
-  replayWith cfg.verify cfg.deploymentId cfg.policy genesis (entries.toList.take idx) cfg.pricing
+  replayWith cfg.verify cfg.deploymentId cfg.policy genesis (entries.toList.take idx)
 
 /-- A log and some of the states it passed through. -/
 structure History where
@@ -67,7 +67,7 @@ def nearest (h : History) : Nat → Nat × CommittedState
 /-- Replay entries `[start, stop)` from the state `cs` before them. -/
 def replaySegment (cfg : RuntimeConfig) (h : History) (start stop : Nat)
     (cs : CommittedState) : Except ReplayError CommittedState :=
-  replayLoopWith cfg.verify cfg.deploymentId cfg.policy cfg.pricing start (h.prevHashAt start) cs
+  replayLoopWith cfg.verify cfg.deploymentId cfg.policy start (h.prevHashAt start) cs
     (h.entries.extract start stop).toList
 
 /-- Replay `n` intervals from the state at `j * interval`, keeping the
@@ -117,10 +117,10 @@ structure Sound (cfg : RuntimeConfig) (h : History) : Prop where
 /-- A replay of `a ++ b` is the replay of `b` from where `a` ended. -/
 theorem replayLoopWith_append (cfg : RuntimeConfig) (idx : Nat) (prevHash : ContentHash)
     (cs mid : CommittedState) (a b : List LogEntry)
-    (ha : replayLoopWith cfg.verify cfg.deploymentId cfg.policy cfg.pricing idx prevHash cs a =
+    (ha : replayLoopWith cfg.verify cfg.deploymentId cfg.policy idx prevHash cs a =
             .ok mid) :
-    replayLoopWith cfg.verify cfg.deploymentId cfg.policy cfg.pricing idx prevHash cs (a ++ b) =
-      replayLoopWith cfg.verify cfg.deploymentId cfg.policy cfg.pricing (idx + a.length)
+    replayLoopWith cfg.verify cfg.deploymentId cfg.policy idx prevHash cs (a ++ b) =
+      replayLoopWith cfg.verify cfg.deploymentId cfg.policy (idx + a.length)
         ((a.getLast?.map LogEntry.hash).getD prevHash) mid b := by
   induction a generalizing idx prevHash cs with
   | nil => cases ha; rfl

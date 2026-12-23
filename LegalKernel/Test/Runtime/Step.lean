@@ -18,7 +18,7 @@ import LegalKernel.Test.Runtime.LoopHappyPath
 * The IO loop (`processSignedActionWith`), the pure step
   (`runtimeStep`), the fold (`runtimeReplay`) and the replay tool
   (`replayWith`) reach the same state on the runtime fixtures of
-  `LoopHappyPath`, including across budget-epoch boundaries.
+  `LoopHappyPath`.
 * The exported roots and terminate bundles are the runtime's own at
   every log index (RX.4).
 * A rejected submission is skipped without consuming a log index.
@@ -66,16 +66,12 @@ def fixtures : List (String × ExtendedState × List (ExtendedState → SignedAc
       [ fun es => mkSignedAction (.transfer 1 10 20 5) 10 es
       , fun es => mkSignedAction (.transfer 1 20 10 3) 20 es
       , fun es => mkSignedAction (.transfer 1 10 20 1) 10 es ])
-  , ("epoch boundaries (epochLength 1)", es0_ticking,
-      [ fun es => mkSignedAction (.transfer 1 10 20 1) 10 es
-      , fun es => mkSignedAction (.transfer 1 10 20 1) 10 es
-      , fun es => mkSignedAction (.transfer 1 10 20 1) 10 es ])
   , ("budget exhaustion and a stale resubmission", es0_oneShot,
       [ fun es => mkSignedAction (.transfer 1 10 20 1) 10 es
       , fun es => mkSignedAction (.transfer 1 10 20 1) 10 es
       , fun es => mkSignedAction (.transfer 1 20 10 1) 20 es
       , fun _  => mkSignedAction (.transfer 1 20 10 1) 20 es0_oneShot ])
-  , ("withdrawals (epochLength 1)", es0_ticking,
+  , ("withdrawals", es0,
       [ fun es => mkSignedAction (.withdraw 1 10 5 ⟨0xAB, by decide⟩) 10 es
       , fun es => mkSignedAction (.withdraw 1 20 1 ⟨0xCD, by decide⟩) 20 es ])
   ]
@@ -171,8 +167,7 @@ def rejectionsAreSkipped : TestCase := {
   name := "RX.2: a rejected submission is skipped without consuming an index"
   body := do
     let st1 := mkSignedAction (.transfer 1 10 20 1) 10 es0_oneShot
-    -- Under `.bounded 1 1 1 0` with no epoch advance, the second action by
-    -- actor 10 is budget-rejected; actor 20's action is then accepted
+    -- Actor 10 holds one unit, so its second action is budget-rejected; actor 20's action is then accepted
     -- at index 1, not 2.
     match runtimeStep cfg es0_oneShot 0 st1 with
     | .error e => throw <| IO.userError s!"first action rejected: {repr e}"
@@ -193,13 +188,13 @@ def rejectionsAreSkipped : TestCase := {
 def rejectionKinds : TestCase := {
   name := "RX.1: runtimeStep classifies budget and admissibility rejections"
   body := do
-    -- Genesis default `.bounded 0 1 0`: admissible, but no budget.
-    let esDeny : ExtendedState := { es0 with budgetPolicy := .bounded 0 1 0 0 }
+    -- Admissible, but the signer holds no budget.
+    let esDeny : ExtendedState := { es0 with budgets := BudgetState.empty }
     let st := mkSignedAction (.transfer 1 10 20 1) 10 esDeny
     match runtimeStep cfg esDeny 0 st with
     | .error .budgetRejected => pure ()
     | .error e => throw <| IO.userError s!"expected budgetRejected, got {repr e}"
-    | .ok _ => throw <| IO.userError "BUG: deny-all budget admitted an action"
+    | .ok _ => throw <| IO.userError "BUG: an unpaid action was admitted"
     -- A wrong nonce fails base admissibility.
     let stale := { st with nonce := st.nonce + 7 }
     match runtimeStep cfg es0 0 stale with
@@ -258,9 +253,9 @@ def apiPins : TestCase := {
     let _ : ∀ (cfg : RuntimeConfig) (es es' : ExtendedState) (idx : Nat) (st : SignedAction),
         runtimeStep cfg es idx st = .ok es' ↔
           ∃ h : Bridge.BridgeAdmissibleWith cfg.verify cfg.policy cfg.deploymentId
-                  (es.withAdvancedEpoch idx) st,
+                  es st,
             Bridge.apply_bridge_admissible_with_budget cfg.verify cfg.policy
-              cfg.deploymentId (es.withAdvancedEpoch idx) st idx h cfg.pricing =
+              cfg.deploymentId es st idx h =
               some es' := @runtimeStep_ok_iff
     let _ : ∀ (cfg : RuntimeConfig) (p : ReplayPoint) (l₁ l₂ : List SignedAction),
         runtimeFold cfg p (l₁ ++ l₂) = runtimeFold cfg (runtimeFold cfg p l₁) l₂ :=
@@ -285,13 +280,13 @@ def apiPins : TestCase := {
           runtimeStep cfg es idx st = .ok es' := @runtimeFoldLogged_accepted
     let _ : ∀ (cfg : RuntimeConfig) (genesis : ExtendedState) (cs' : CommittedState)
         (entries : List LogEntry),
-        replayWith cfg.verify cfg.deploymentId cfg.policy genesis entries cfg.pricing =
+        replayWith cfg.verify cfg.deploymentId cfg.policy genesis entries =
           .ok cs' →
         runtimeReplay cfg genesis (entries.map (·.signedAction)) = cs'.state :=
       @replayWith_ok_eq_runtimeReplay
     let _ : ∀ (cfg : RuntimeConfig) (genesis : ExtendedState) (cs' : CommittedState)
         (entries : List LogEntry),
-        replayWith cfg.verify cfg.deploymentId cfg.policy genesis entries cfg.pricing =
+        replayWith cfg.verify cfg.deploymentId cfg.policy genesis entries =
           .ok cs' →
         (∀ l₁ e l₂, entries = l₁ ++ e :: l₂ →
           StepKeysDistinct (runtimeReplay cfg genesis (l₁.map (·.signedAction)))

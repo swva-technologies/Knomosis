@@ -174,14 +174,14 @@ theorem state_encode_injective_witness : witness_type% State.encode_injective :=
 theorem nonceState_encode_injective_witness : witness_type% NonceState.encode_injective :=
   ⟨⟨∅⟩, ⟨∅⟩, by witness_fill⟩
 
-/-- A five-unit deposit with no pool leg. -/
-def sampleDeposit : DepositRecord := ⟨0, 5, 0, 0⟩
+/-- A five-wei deposit. -/
+def sampleDeposit : DepositRecord := ⟨0, 5⟩
 
 /-- The sample deposit record is within every bound. -/
 @[witness_for Encoding.Bridge.DepositRecord.encode_injective]
 theorem depositRecord_encode_injective_witness :
     witness_type% Encoding.Bridge.DepositRecord.encode_injective :=
-  ⟨sampleDeposit, sampleDeposit, by witness_fill⟩
+  ⟨sampleDeposit, sampleDeposit, by decide, by decide, rfl, trivial⟩
 
 /-- A five-unit pending withdrawal to the zero address. -/
 def sampleWithdrawal : PendingWithdrawal := ⟨0, EthAddress.zero, 5, 0, 0⟩
@@ -238,7 +238,7 @@ theorem getCellValue_setCell_getCellValue_witness :
   ⟨ExtendedState.empty, ExtendedState.empty, .nonce 1,
    by
      constructor <;> first
-       | (intro _ _ _ _ h; cases h; decide)
+       | exact BudgetState.balance_lt (by decide) (by decide)
        | witness_fill,
    by witness_fill, trivial⟩
 
@@ -353,7 +353,7 @@ theorem chain_accounting_equation_witness : witness_type% Bridge.chain_accountin
 
 The witnesses below run real runtime traces: a verifier that accepts
 every signature, the binary's table with a gas pool, and a genesis
-whose signers are registered and hold a free budget tier, so their
+whose signers are registered and hold a budget, so their
 submissions are logged (`Test/Bridge/RuntimePoolDrain.lean` checks the
 step counts). -/
 
@@ -366,13 +366,13 @@ def binaryPoolCfg : Runtime.RuntimeConfig :=
     deploymentId := ByteArray.empty }
 
 /-- The pool holds 1000 ETH; the pool, the bridge and actor `7` are
-    registered; every signer has a free tier of 10 actions. -/
+    registered; the pool holds a budget of 10 actions. -/
 def witnessGenesis : ExtendedState :=
   { base := setBalance genesisState 0 gasPoolActor 1000
   , nonces := NonceState.empty
   , registry := ((KeyRegistry.empty.register gasPoolActor ByteArray.empty).register
       bridgeActor ByteArray.empty).register 7 ByteArray.empty
-  , budgetPolicy := .bounded 10 1 1 0 }
+  , budgets := BudgetState.empty.credit gasPoolActor 10 }
 
 /-- Three capped pool transfers to the sequencer, and between them actor
     `7`'s attempt to transfer the pool's balance to itself. -/
@@ -391,7 +391,7 @@ def poolWitnessLog : List SignedAction :=
 theorem pool_drain_bounded_on_runtime_trace_witness :
     witness_type% Bridge.pool_drain_bounded_on_runtime_trace :=
   ⟨binaryPoolCfg, 100, 50, 0, binaryTable_pool_authorized witnessGasCfg none,
-    binaryTable_poolPriced (some witnessGasCfg) none 0, ⟨0, witnessGenesis⟩, _,
+    binaryTable_poolGuarded (some witnessGasCfg) none 0, ⟨0, witnessGenesis⟩, _,
     Runtime.runtime_trace_reachable binaryPoolCfg ⟨0, witnessGenesis⟩ poolWitnessLog,
     trivial⟩
 
@@ -408,8 +408,8 @@ theorem witnessGenesisCanonical : ExtendedState.CanonicalBounds witnessGenesis w
   bs_nxt := by decide
   bs_tvlCap := by decide
   bs_totalLocked := by decide
-  eb_val := by decide
-  bp_val := fun _ _ _ _ h => by cases h; decide
+  budget_val := BudgetState.balance_lt (by decide) (by decide)
+  cost_val := by decide
 
 /-- The pool genesis has room for a million actions. -/
 theorem witnessGenesisHeadRoom : Runtime.HeadRoom ⟨0, witnessGenesis⟩ 1000000 where
@@ -419,7 +419,6 @@ theorem witnessGenesisHeadRoom : Runtime.HeadRoom ⟨0, witnessGenesis⟩ 100000
     have h : expectsNonce witnessGenesis a = 0 := by
       simp [expectsNonce, witnessGenesis, NonceState.empty]
     rw [h]; decide
-  epoch := fun _ _ _ _ h => by cases h; decide
 
 /-- The pool genesis along `poolWitnessLog`, whose fold logs at most its
     four entries. -/
@@ -460,7 +459,7 @@ def replayWitnessLog : List SignedAction :=
     `depositWithFee` with the same id, then two fresh deposits. -/
 def depositReplayWitnessLog : List SignedAction :=
   [ { action := .deposit 0 7 5 70, signer := bridgeActor, nonce := 0, sig := default },
-    { action := .depositWithFee 0 7 gasPoolActor 5 0 0 70 0, signer := bridgeActor, nonce := 1,
+    { action := .depositWithFee 7 5 0 70 0, signer := bridgeActor, nonce := 1,
       sig := default },
     { action := .deposit 0 7 5 71, signer := bridgeActor, nonce := 1, sig := default },
     { action := .deposit 0 7 5 72, signer := bridgeActor, nonce := 2, sig := default } ]
@@ -480,12 +479,12 @@ theorem deposit_never_reapplied_witness : witness_type% Runtime.deposit_never_re
 /-- A verifier that accepts every signature. -/
 abbrev acceptAll : PublicKey → ByteArray → Signature → Bool := fun _ _ _ => true
 
-/-- The empty state with actor `7` registered and a free tier of 10
+/-- The empty state with actor `7` registered and a budget of 10
     actions. -/
 def nonceWitnessGenesis : ExtendedState :=
   { ExtendedState.empty with
     registry := KeyRegistry.empty.register 7 ByteArray.empty
-    budgetPolicy := .bounded 10 1 1 0 }
+    budgets := BudgetState.empty.credit 7 10 }
 
 /-- Actor `7` freezing resource `0` at nonce `n`. -/
 def freezeAt (n : Nat) : SignedAction :=
@@ -568,8 +567,7 @@ theorem ext_invariant_preservation_witness :
 /-- The budget leg accepts actor `7`'s first freeze. -/
 theorem firstFreezeBudgeted :
     (apply_bridge_admissible_with_budget acceptAll AuthorityPolicy.unrestricted ByteArray.empty
-      (nonceWitnessGenesis.withAdvancedEpoch 0) (freezeAt 0) 0 nonceWitness_adm0
-      {}).isSome = true := by decide
+      nonceWitnessGenesis (freezeAt 0) 0 nonceWitness_adm0).isSome = true := by decide
 
 /-- Actor `7`'s first freeze is accepted by the runtime. -/
 @[witness_for Runtime.runtimeStep_ext]

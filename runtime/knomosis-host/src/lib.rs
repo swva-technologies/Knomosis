@@ -33,10 +33,6 @@
 //!     stage information internally without changing the wire-
 //!     format byte for `Verdict::Ok`; forward-compatible with
 //!     decentralized sequencing.
-//!   * [`budget`] — the budget-policy flag type (GP.6.2) that
-//!     `config` parses and `PersistentKernel` forwards to the Lean
-//!     `knomosis` binary, which alone decides budget admission
-//!     (`InsufficientBudget` under `Verdict::NotAdmissible`).
 //!   * [`queue`] — the worker queue(s).  `BoundedQueue` wraps a
 //!     `sync_channel` with a non-blocking `try_submit` API (the FIFO
 //!     default), returning the `Busy` verdict when full rather than
@@ -224,7 +220,6 @@
 #![doc(html_root_url = "https://docs.rs/knomosis-host/0.1.0")]
 
 pub mod admission;
-pub mod budget;
 pub mod config;
 pub mod fair;
 pub mod frame;

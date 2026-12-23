@@ -126,8 +126,8 @@ theorem stateCellTags_nodup (es : ExtendedState) :
     (fun wp : WithdrawalId × PendingWithdrawal => CellTag.bridgePending wp.1)
     5 (fun _ => rfl) es.bridge.pending.toList
   have k_eb := kindIndex_of_mem_map
-    (fun ab : ActorId × ActorBudget => CellTag.epochBudget ab.1)
-    13 (fun _ => rfl) es.epochBudgets.toList
+    (fun ab : ActorId × Nat => CellTag.budget ab.1)
+    13 (fun _ => rfl) es.budgets.toList
   have k_single : ∀ t ∈ singletonCellTags, 6 ≤ t.kindIndex ∧ t.kindIndex ≠ 13 := by
     decide
   -- Per-block internal distinctness.
@@ -155,7 +155,7 @@ theorem stateCellTags_nodup (es : ExtendedState) :
   -- Assemble, left-associated, one `pairwise_append` per join.
   unfold stateCellTags
   refine List.pairwise_append.mpr ⟨?_, by decide, ?_⟩
-  · refine List.pairwise_append.mpr ⟨?_, p_map es.epochBudgets CellTag.epochBudget
+  · refine List.pairwise_append.mpr ⟨?_, p_map es.budgets CellTag.budget
       (fun _ _ h => by injection h), ?_⟩
     · refine List.pairwise_append.mpr ⟨?_, p_map es.bridge.pending CellTag.bridgePending
         (fun _ _ h => by injection h), ?_⟩
@@ -233,7 +233,7 @@ theorem stateCellTags_nodup (es : ExtendedState) :
 
 /-! ## Enumeration completeness for the keyed sub-states
 
-`StateCells` proves the balance and epoch-budget entries are
+`StateCells` proves the balance and budget entries are
 enumerated.  The remaining five keyed sub-states need the same
 statement, because the absent-cell lemma below reads them
 contrapositively: a cell that is not enumerated is a cell whose
@@ -332,10 +332,10 @@ theorem getCellValue_of_not_mem (es : ExtendedState) (t : CellTag)
     match h_w : es.bridge.pending[w]? with
     | none    => simp only [getCellValue, canonicalAbsentValue, h_w]
     | some pw => exact absurd (bridgePending_tag_enumerated es w pw h_w) h
-  | epochBudget a =>
-    match h_b : es.epochBudgets[a]? with
-    | none   => simp only [getCellValue, canonicalAbsentValue, h_b, Option.getD_none]; rfl
-    | some b => exact absurd (epochBudget_tag_enumerated es a b
+  | budget a =>
+    match h_b : es.budgets[a]? with
+    | none   => simp only [getCellValue, canonicalAbsentValue, BudgetState.balance, h_b, Option.getD_none]
+    | some b => exact absurd (budget_tag_enumerated es a b
                   (Std.TreeMap.mem_toList_iff_getElem?_eq_some.mpr h_b)) h
   | bridgeNextWdId => exact absurd (singleton_tags_enumerated es _ (by decide)) h
   | bridgeBoldCircuitClosed => exact absurd (singleton_tags_enumerated es _ (by decide)) h
@@ -343,7 +343,7 @@ theorem getCellValue_of_not_mem (es : ExtendedState) (t : CellTag)
   | bridgeBoldTotalLockedValue =>
     exact absurd (singleton_tags_enumerated es _ (by decide)) h
   | bridgeAmmDisabled => exact absurd (singleton_tags_enumerated es _ (by decide)) h
-  | budgetPolicy => exact absurd (singleton_tags_enumerated es _ (by decide)) h
+  | actionCost => exact absurd (singleton_tags_enumerated es _ (by decide)) h
 
 /-- A cell that holds a value is enumerated. -/
 theorem mem_stateCellTags_of_live (es : ExtendedState) (t : CellTag)

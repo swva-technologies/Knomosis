@@ -44,21 +44,8 @@ contract StepVMCrossCheckProxy {
     }
 
     /// @dev `expectRevert` needs an external call boundary.
-    function deriveNonce(bytes memory pre)
-        external
-        pure
-        returns (bytes memory)
-    {
-        return StepWrites.deriveNonce(pre);
-    }
-
-    /// @dev `expectRevert` needs an external call boundary.
-    function deriveBudgetPolicy(bytes memory pre, uint256 l2LogIndex)
-        external
-        pure
-        returns (bytes memory)
-    {
-        return StepWrites.deriveBudgetPolicyCellValue(pre, l2LogIndex);
+    function deriveCounter(bytes memory pre) external pure returns (bytes memory) {
+        return StepWrites.deriveCounterCellValue(pre);
     }
 
     /// @dev Calldata boundaries for the two field-passthrough
@@ -97,7 +84,7 @@ contract StepVMCrossCheckProxy {
         pure
         returns (uint256 asUint, uint256 asAmount)
     {
-        asUint = StepWrites.decodeNonce(CBEEncode.uintValue(n));
+        asUint = StepWrites.decodeCounter(CBEEncode.uintValue(n));
         asAmount = StepWrites.decodeAmount(CBEEncode.amountValue(n));
     }
 
@@ -295,26 +282,15 @@ contract StepVMCrossCheck is CrossCheckFramework {
         }
     }
 
-    /// @notice **The three cells every step writes are derived
-    ///         identically on both stacks.**
+    /// @notice **The two cells every step writes are derived identically
+    ///         on both stacks.**
     ///
-    ///         `stepVMHash` reads and emits BALANCE cells only, while
-    ///         `Action.writeCells` declares `.nonce signer` and
-    ///         `.epochBudget signer` on all twenty-five variants — so
-    ///         these are exactly the cells the current step VM is
-    ///         silent about, and the ones its output would be wrong
-    ///         about for EVERY action once it is compared against a
-    ///         state root.
-    ///
-    ///         The epoch-budget half is where a mirror is most likely
-    ///         to diverge, because the branch is not local to the
-    ///         target: the consume is checked against the SIGNER's
-    ///         budget but gates the write to every actor, and the
-    ///         grant recipient differs per variant.  Both are
-    ///         exercised — `topUpActionBudgetFor` at the signer AND at
-    ///         the recipient, since that is the variant where the two
-    ///         differ and a "top up the signer" shortcut would agree
-    ///         everywhere else.
+    /// @dev    The budget half is where a mirror could diverge, because
+    ///         the branch is not local to the target: the signer's
+    ///         funds decide whether any actor is credited, and the
+    ///         credited actor differs per variant.  The goldens cover a
+    ///         signer who can pay, one who can pay only out of the
+    ///         action's own credit, and one who cannot.
     function test_uniformWrites_match_lean() public {
         if (!fixtureExists(FIXTURE_NAME)) {
             _skipWithReason("fixture missing");
@@ -337,72 +313,48 @@ contract StepVMCrossCheck is CrossCheckFramework {
     {
         // The nonce: `pre + 1`, on every variant.
         assertEq(
-            StepWrites.deriveNonce(
+            StepWrites.deriveCounterCellValue(
                 vm.parseJsonBytes(raw, string.concat(base, ".noncePreHex"))),
             vm.parseJsonBytes(raw, string.concat(base, ".noncePostHex")),
             string.concat("nonce derivation mismatch at ", base)
         );
-        // The budget policy: the epoch advances at a boundary.
+        // The budget: the cost, the signer's budget and the target's.
         assertEq(
-            StepWrites.deriveBudgetPolicyCellValue(
-                vm.parseJsonBytes(raw, string.concat(base, ".policyHex")),
-                vm.parseJsonUint(raw, string.concat(base, ".l2LogIndex"))),
-            vm.parseJsonBytes(raw, string.concat(base, ".policyPostHex")),
-            string.concat("budget-policy derivation mismatch at ", base)
-        );
-        // The epoch budget: policy + signer's budget + target's budget.
-        assertEq(
-            StepWrites.deriveEpochBudgetCellValue(
-                vm.parseJsonBytes(raw, string.concat(base, ".policyHex")),
+            StepWrites.deriveBudgetCellValue(
+                vm.parseJsonBytes(raw, string.concat(base, ".actionCostHex")),
                 vm.parseJsonBytes(raw, string.concat(base, ".signerBudgetPreHex")),
                 vm.parseJsonBytes(raw, string.concat(base, ".targetBudgetPreHex")),
                 uint64(vm.parseJsonUint(raw, string.concat(base, ".signer"))),
                 uint64(vm.parseJsonUint(raw, string.concat(base, ".target"))),
-                vm.parseJsonBool(raw, string.concat(base, ".grants")),
-                uint64(vm.parseJsonUint(raw, string.concat(base, ".grantRecipient"))),
-                vm.parseJsonUint(raw, string.concat(base, ".grantAmount")),
-                vm.parseJsonUint(raw, string.concat(base, ".refundExtra")),
-                vm.parseJsonUint(raw, string.concat(base, ".l2LogIndex"))
+                uint64(vm.parseJsonUint(raw, string.concat(base, ".creditRecipient"))),
+                vm.parseJsonUint(raw, string.concat(base, ".creditUnits"))
             ),
             vm.parseJsonBytes(raw, string.concat(base, ".targetBudgetPostHex")),
-            string.concat("epoch-budget derivation mismatch at ", base)
+            string.concat("budget derivation mismatch at ", base)
         );
     }
 
     /// @notice The derivations are fail-closed on a malformed cell.
     ///
     /// @dev    Not a default, and the distinction is the point: a nonce
-    ///         defaulting to zero is a replay, and a budget defaulting
-    ///         to a fresh free tier is minting.  A trailing byte is
+    ///         defaulting to zero is a replay.  A trailing byte is
     ///         rejected too — a cell holds exactly one encoded value,
     ///         and accepting padding would let two distinct bundles
     ///         derive the same write.
     function test_uniformWrites_are_fail_closed() public {
         vm.expectRevert(StepWrites.MalformedCellValue.selector);
-        proxy.deriveNonce(hex"");
+        proxy.deriveCounter(hex"");
         vm.expectRevert(StepWrites.MalformedCellValue.selector);
-        proxy.deriveNonce(hex"FF0000000000000000");   // wrong tag
+        proxy.deriveCounter(hex"FF0000000000000000");   // wrong tag
         vm.expectRevert(StepWrites.MalformedCellValue.selector);
-        proxy.deriveNonce(hex"000000000000000000" hex"00"); // trailing byte
+        proxy.deriveCounter(hex"000000000000000000" hex"00"); // trailing byte
         // ...and the well-formed value still derives, so the checks
         // above are rejecting what they name rather than everything.
         assertEq(
-            proxy.deriveNonce(CBEEncode.uintValue(41)),
+            proxy.deriveCounter(CBEEncode.uintValue(41)),
             CBEEncode.uintValue(42),
             "a well-formed nonce cell must still derive"
         );
-    }
-
-    /// @notice A policy cell with an action cost of zero is refused, as
-    ///         Lean's decoder refuses it: no policy has one, and
-    ///         adjudicating under it would make every action free.
-    function test_decodeBudgetPolicy_refuses_a_zero_action_cost() public {
-        bytes memory head = bytes.concat(CBEEncode.uintValue(0), CBEEncode.uintValue(5));
-        bytes memory tail = bytes.concat(CBEEncode.uintValue(0), CBEEncode.uintValue(0));
-        vm.expectRevert(StepWrites.MalformedCellValue.selector);
-        proxy.deriveBudgetPolicy(bytes.concat(head, CBEEncode.uintValue(0), tail), 1);
-        bytes memory priced = bytes.concat(head, CBEEncode.uintValue(1), tail);
-        assertEq(proxy.deriveBudgetPolicy(priced, 1), priced, "a priced policy decodes");
     }
 
     /// @notice **The per-variant balance derivations agree.**
@@ -462,9 +414,6 @@ contract StepVMCrossCheck is CrossCheckFramework {
             gotX = StepWrites.deriveDebitBalance(xPre, amountA);
         } else if (k == keccak256("deposit")) {
             gotX = StepWrites.deriveDepositBalance(xPre, amountA);
-        } else if (k == keccak256("topUp")) {
-            (gotX, gotY) = StepWrites.deriveTopUpBalances(
-                xPre, yPre, x, y, amountA, amountA <= xPre);
         } else {
             revert(string.concat("unknown balance golden kind at ", base));
         }
@@ -529,7 +478,7 @@ contract StepVMCrossCheck is CrossCheckFramework {
         } else if (k == keccak256("declaredPolicy")) {
             got = proxy.deriveDeclaredPolicy(payload);
         } else if (k == keccak256("consumed")) {
-            got = StepWrites.deriveConsumedCellValue(a, b, c, d);
+            got = StepWrites.deriveConsumedCellValue(a, b);
         } else if (k == keccak256("pending")) {
             got = StepWrites.derivePendingCellValue(a, payload, b, c, d);
         } else {
@@ -544,7 +493,7 @@ contract StepVMCrossCheck is CrossCheckFramework {
     ///         earlier one's entry.
     function test_nextWdIdWrite_advances_by_one() public view {
         assertEq(
-            StepWrites.deriveNextWdIdCellValue(CBEEncode.uintValue(4)),
+            StepWrites.deriveCounterCellValue(CBEEncode.uintValue(4)),
             CBEEncode.uintValue(5),
             "the withdrawal counter must advance by one"
         );
@@ -563,10 +512,9 @@ contract StepVMCrossCheck is CrossCheckFramework {
     ///
     ///         The markers are NOT uniform, which is why this is a
     ///         golden rather than a constant: balances and the bridge
-    ///         amount scalars carry the 17-byte AMOUNT head, counters
+    ///         amount scalars carry the 33-byte AMOUNT head, counters
     ///         and flags the 9-byte UINT head, the record cells are
-    ///         genuinely empty, and the two budget cells are runs of
-    ///         zero uints (two and four).  Getting a kind's head wrong
+    ///         genuinely empty.  Getting a kind's head wrong
     ///         produces plausible-looking zero bytes of the wrong
     ///         length.
     function test_canonicalAbsentValues_match_lean() public {
@@ -694,12 +642,12 @@ contract StepVMCrossCheck is CrossCheckFramework {
             vm.parseJsonUint(raw, string.concat(base, ".nextWdIdPre"))
         );
         uint256 m = vm.parseJsonUint(raw, string.concat(base, ".cellCount"));
-        // Lean's set is a whole step's, so it leads with the budget
-        // policy.  `deriveWriteSet` is the action's share: the contract
-        // adds the policy cell itself, on every action.
+        // Lean's set is a whole step's, so it leads with the action
+        // cost.  `deriveWriteSet` is the action's share: the contract
+        // opens the cost cell itself, on every action.
         assertEq(
             vm.parseJsonUint(raw, string.concat(base, ".cells[0].cellKind")), 14,
-            string.concat("the budget policy must lead at ", base)
+            string.concat("the action cost must lead at ", base)
         );
         assertEq(got.length + 1, m, string.concat("cell count at ", base));
         for (uint256 j = 0; j < got.length; j++) {
@@ -723,9 +671,9 @@ contract StepVMCrossCheck is CrossCheckFramework {
     ///         one, so both directions are checked.
     function test_writeSet_refuses_the_bulk_pair_and_the_retired_kinds() public {
         // Long enough for EVERY adjudicable kind's `_need` floor: the
-        // widest is `depositWithFee` at 136 bytes.
-        bytes memory fields = new bytes(136);
-        uint8[9] memory refused = [6, 7, 8, 9, 10, 11, 17, 18, 23];
+        // widest is `depositWithFee` at 112 bytes.
+        bytes memory fields = new bytes(112);
+        uint8[11] memory refused = [6, 7, 8, 9, 10, 11, 17, 18, 21, 22, 23];
         for (uint256 i = 0; i < refused.length; i++) {
             vm.expectRevert(abi.encodeWithSelector(
                 StepWrites.ActionNotAdjudicable.selector, refused[i]));

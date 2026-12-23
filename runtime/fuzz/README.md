@@ -26,11 +26,14 @@ deposit-decode path, potentially a mis-credit).
 | `l1_ingest_decode_event` | `knomosis-l1-ingest` L1-log ABI decoder — biases `topic0` to a real event-signature hash so the deep per-event decode arm (the deposit paths that credit L2 balances) is reached | `knomosis_l1_ingest::events::decode_event` |
 | `indexer_decode_event` | `knomosis-indexer` event decoder — the CBE-frame → typed `Event` reconstruction the read model runs on the subscription stream | `knomosis_indexer::decoder::decode_event` |
 | `observer_terminate_bundle_json` | `knomosis-faultproof-observer` terminate-bundle intake — the JSON a `knomosis export-terminate-bundle` subprocess writes, carrying a MULTIPROOF whose three unbounded fields (the frontier array, the gap mask, the packed siblings) vary independently and constrain each other, plus the all-or-nothing batch binding (Workstream SB: the 65-byte signature and the inclusion wire against the batch's actions root) | `knomosis_faultproof_observer::strategy::parse_terminate_bundle_json` |
+| `gateway_read_request` | `knomosis-gateway` HTTP/1.1 request reader, the public network boundary. It must also read the same requests however the bytes arrive, and accept no head that a proxy could frame another way | `knomosis_gateway::http::conn::check_request_reader` |
+| `event_decode_lean_differential` | The indexer's event decoder against Lean's: both read the same event, or both refuse. Lean's runs as a child process, so `lake build event_decode_oracle` first | `knomosis_indexer::decoder::decode_event` |
 
 These are the **nightly-only** counterpart to the stable-toolchain
 proptest fuzz that already rides `ci-rust.yml`
 (`read_request_never_panics_*`, `decode_event_with_valid_topic0_*`,
-`decoder_fuzz_*`): the proptests give a bounded, deterministic,
+`decoder_fuzz_*`, `reader_keeps_its_promises_on_any_bytes`,
+`both_decoders_read_the_same_events`): the proptests give a bounded, deterministic,
 CI-on-every-PR smoke; libFuzzer gives coverage-guided depth.
 
 ## Why a separate workspace
@@ -53,7 +56,7 @@ cargo install cargo-fuzz --locked        # pin: 0.13.2 (see ci-fuzz.yml)
 # From the runtime workspace root (the dir that contains fuzz/):
 cd runtime
 
-cargo +nightly fuzz list                 # the five targets above
+cargo +nightly fuzz list                 # the six targets above
 
 # Run one target (Ctrl-C to stop; add -max_total_time=<s> to bound it).
 # The committed dictionaries seed the branch-guarding magic bytes (the
@@ -62,6 +65,8 @@ cargo +nightly fuzz run host_read_request -- -dict=fuzz/dictionaries/host.dict
 cargo +nightly fuzz run l1_ingest_decode_event
 cargo +nightly fuzz run indexer_decode_event -- -dict=fuzz/dictionaries/indexer.dict
 cargo +nightly fuzz run observer_terminate_bundle_json
+cargo +nightly fuzz run gateway_read_request -- -dict=fuzz/dictionaries/http.dict
+cargo +nightly fuzz run event_decode_lean_differential -- -dict=fuzz/dictionaries/indexer.dict
 
 # Just compile every target (the API-drift guard CI runs on every PR):
 cargo +nightly fuzz build

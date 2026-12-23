@@ -29,7 +29,7 @@ for the states a runtime trace reaches.
   wide for a cell key (`stateCellsWellFormed_iff`), and
   `Authority.widthGate` refuses each.
 * `canonicalBounds_of_runtimeReachable` also needs room to grow.  A
-  nonce, the budget epoch and the log index rise by at most one per
+  nonce and the log index rise by at most one per
   step, so they stay under their 8-byte heads only for a trace that is
   short enough.  `HeadRoom p k` says `p` has room for `k` more steps.
 
@@ -73,7 +73,7 @@ end Maps
 /-! ## What a step writes -/
 
 /-- Every field a successful step leaves, except the budget table: the
-    budget leg writes `epochBudgets` only, so the rest are the
+    budget leg writes `budgets` only, so the rest are the
     unbudgeted bridge step's, which are read off by definition. -/
 private theorem runtimeStep_fields (cfg : RuntimeConfig) (es es' : ExtendedState)
     (idx : Nat) (st : SignedAction) (hok : runtimeStep cfg es idx st = .ok es') :
@@ -83,11 +83,10 @@ private theorem runtimeStep_fields (cfg : RuntimeConfig) (es es' : ExtendedState
     es'.registry = applyActionToRegistry es.registry st.action ∧
     es'.localPolicies = applyActionToLocalPolicies es.localPolicies st.signer st.action ∧
     es'.bridge = applyActionToBridgeState es.bridge st.action idx ∧
-    es'.budgetPolicy = (es.withAdvancedEpoch idx).budgetPolicy := by
+    es'.actionCost = es.actionCost := by
   obtain ⟨h, happ⟩ := (runtimeStep_ok_iff cfg es es' idx st).1 hok
-  have heq := apply_bridge_admissible_with_budget_eq_with_epochBudgets _ _ _ _ _ _ h happ
   have hn := fun a => expectsNonce_admissible_step_le (idx := idx) h a
-  rw [heq]
+  rw [apply_bridge_admissible_with_budget_eq_with_budgets happ]
   exact ⟨rfl, hn, rfl, rfl, rfl, rfl, rfl⟩
 
 /-- The width gate's four checks, read off a successful step. -/
@@ -121,7 +120,7 @@ private theorem stateCellsWellFormed_iff (es : ExtendedState) :
     have key0 : (0 : Nat) < 256 ^ 32 := by decide
     cases t with
     | balance r a => exact ⟨toNat_key r, toNat_key a⟩
-    | nonce a | registry a | localPolicy a | epochBudget a => exact ⟨toNat_key a, key0⟩
+    | nonce a | registry a | localPolicy a | budget a => exact ⟨toNat_key a, key0⟩
     | bridgeConsumed d =>
       cases hg : es.bridge.consumed[d]? with
       | some r => exact ⟨h.consumed d r hg, key0⟩
@@ -130,7 +129,7 @@ private theorem stateCellsWellFormed_iff (es : ExtendedState) :
       cases hg : es.bridge.pending[w]? with
       | some r => exact ⟨h.pending w r hg, key0⟩
       | none => simp_all [stateCellTags, singletonCellTags]
-    | budgetPolicy | bridgeNextWdId | bridgeBoldCircuitClosed | bridgeBoldTvlCap
+    | actionCost | bridgeNextWdId | bridgeBoldCircuitClosed | bridgeBoldTvlCap
     | bridgeBoldTotalLockedValue | bridgeAmmDisabled => exact ⟨key0, key0⟩
 
 /-- A written registry holds old keys and 33-byte keys. -/
@@ -162,8 +161,7 @@ private theorem consumed_cases (bs : BridgeState) (action : Action) (idx : Nat)
     (hb : Action.fieldsBounded action) (d : DepositId) (r : DepositRecord)
     (hg : (applyActionToBridgeState bs action idx).consumed[d]? = some r) :
     bs.consumed[d]? = some r ∨
-      (d < 256 ^ 8 ∧ r.userAmount < 256 ^ 32 ∧ r.poolAmount < 256 ^ 32 ∧
-        r.budgetGrant < 256 ^ 8) := by
+      (d < 256 ^ 8 ∧ r.amount < 256 ^ 32) := by
   cases action <;> first
     | exact .inl hg
     | (rcases get_insert_cases _ _ _ _ _ hg with ⟨rfl, rfl⟩ | h
@@ -233,108 +231,20 @@ theorem stateCellsWellFormed_of_runtimeReachable (cfg : RuntimeConfig)
 
 /-- `HeadRoom p k`: `k` more steps from `p` cannot overflow the 8-byte
     head of a counter.  Per step the log index rises by one, and a nonce
-    and the budget epoch by at most one. -/
+    by at most one. -/
 structure HeadRoom (p : ReplayPoint) (k : Nat) : Prop where
   /-- The log index, which a withdrawal records. -/
   index : p.idx + k ≤ 256 ^ 8
   /-- Each actor's next nonce. -/
   nonce : ∀ a, expectsNonce p.state a + k < 256 ^ 8
-  /-- The budget epoch. -/
-  epoch : ∀ ft ac ce el, p.state.budgetPolicy = .bounded ft ac ce el → ce + k < 256 ^ 8
 
 /-- Room for a longer trace is room for a shorter one. -/
 @[api] theorem HeadRoom.mono {p : ReplayPoint} {k k' : Nat} (h : HeadRoom p k)
     (hle : k' ≤ k) : HeadRoom p k' where
   index := Nat.le_trans (Nat.add_le_add_left hle _) h.index
   nonce := fun a => Nat.lt_of_le_of_lt (Nat.add_le_add_left hle _) (h.nonce a)
-  epoch := fun ft ac ce el hp => by have := h.epoch ft ac ce el hp; omega
-
-/-! ### Budgets -/
-
-/-- No cell of a budget table is ahead of the 8-byte head. -/
-private def SeenFit (ebs : EpochBudgetState) : Prop :=
-  ∀ (a : ActorId) (b : ActorBudget), ebs[a]? = some b → b.lastSeenEpoch < 256 ^ 8
-
-private theorem seenFit_normalise {ebs : EpochBudgetState} (h : SeenFit ebs)
-    (a : ActorId) (now ft : Nat) (hnow : now < 256 ^ 8) :
-    ((ebs[a]?.getD ActorBudget.empty).normalise now ft).lastSeenEpoch < 256 ^ 8 := by
-  rw [ActorBudget.normalise_lastSeenEpoch_eq_max]
-  refine Nat.max_lt.mpr ⟨?_, hnow⟩
-  cases hc : ebs[a]? with
-  | none => decide
-  | some b => exact h a b hc
-
-private theorem seenFit_insert {ebs : EpochBudgetState} (h : SeenFit ebs)
-    (a : ActorId) (b : ActorBudget) (hb : b.lastSeenEpoch < 256 ^ 8) :
-    SeenFit (ebs.insert a b) := by
-  intro a' b' hg
-  rcases get_insert_cases _ _ _ _ _ hg with ⟨_, rfl⟩ | h'
-  · exact hb
-  · exact h a' b' h'
-
-private theorem seenFit_consume {ebs ebs' : EpochBudgetState} (h : SeenFit ebs)
-    (a : ActorId) (now ft cost : Nat) (hnow : now < 256 ^ 8)
-    (hc : ebs.consume a now ft cost = some ebs') : SeenFit ebs' := by
-  unfold EpochBudgetState.consume ActorBudget.consume at hc
-  dsimp only at hc
-  split at hc
-  · next b' hb =>
-    cases hc
-    split at hb
-    · cases hb
-      exact seenFit_insert h a _ (seenFit_normalise h a now ft hnow)
-    · cases hb
-  · cases hc
-
-private theorem seenFit_grant {ebs : EpochBudgetState} (h : SeenFit ebs)
-    (signer : ActorId) (action : Action) (now ft : Nat) (hnow : now < 256 ^ 8) :
-    SeenFit (budgetGrant signer action ft now ebs) := by
-  cases action <;> first
-    | exact h
-    | exact seenFit_insert h _ _ (seenFit_normalise h _ now ft hnow)
-
-/-- A step keeps every budget cell's epoch in range.  Strategy: the
-    budgeted apply is a consume, unless the signer is the bridge,
-    followed by at most one grant. -/
-private theorem runtimeStep_seenFit (cfg : RuntimeConfig) (es es' : ExtendedState)
-    (idx : Nat) (st : SignedAction) (ft ac ce el : Nat)
-    (hpol : (es.withAdvancedEpoch idx).budgetPolicy = .bounded ft ac ce el)
-    (hce : ce < 256 ^ 8) (h : SeenFit es.epochBudgets)
-    (hok : runtimeStep cfg es idx st = .ok es') : SeenFit es'.epochBudgets := by
-  rw [runtimeStep_ok_eq cfg es es' idx st hok,
-    stepFunction_of_width (widthGate_of_runtimeStep_ok cfg es es' idx st hok)]
-  unfold productionApplyBudget
-  rw [hpol]
-  dsimp only
-  split
-  · exact seenFit_grant h _ _ _ _ hce
-  · split
-    · have : (productionApply (es.withAdvancedEpoch idx) st idx).epochBudgets
-          = es.epochBudgets := by
-        unfold productionApply
-        exact kernelCoreApply_epochBudgets _ st
-      rw [this]
-      exact h
-    · next hc => exact seenFit_grant (seenFit_consume h _ _ _ _ hce hc) _ _ _ _ hce
 
 /-! ## The canonical bounds, along a trace -/
-
-/-- The epoch advance keeps the free tier and the cost, and raises the
-    epoch by at most one. -/
-private theorem withAdvancedEpoch_policy (es : ExtendedState) (idx : Nat) :
-    ∃ ft ac ce ce' el, es.budgetPolicy = .bounded ft ac ce el ∧
-      (es.withAdvancedEpoch idx).budgetPolicy = .bounded ft ac ce' el ∧ ce' ≤ ce + 1 := by
-  cases hp : es.budgetPolicy with
-  | bounded ft ac ce el =>
-    have heff : (es.withAdvancedEpoch idx).budgetPolicy
-        = (BudgetPolicy.bounded ft ac ce el).advanceEpoch idx := by
-      rw [← hp]; rfl
-    rw [heff]
-    unfold BudgetPolicy.advanceEpoch
-    dsimp only
-    split
-    · exact ⟨ft, ac, ce, ce + 1, el, rfl, rfl, Nat.le_refl _⟩
-    · exact ⟨ft, ac, ce, ce, el, rfl, rfl, Nat.le_succ _⟩
 
 /-- A bridge write leaves the two value caps alone. -/
 private theorem bridge_caps (bs : BridgeState) (action : Action) (idx : Nat) :
@@ -347,22 +257,16 @@ private theorem bridge_caps (bs : BridgeState) (action : Action) (idx : Nat) :
 private theorem headRoom_step (cfg : RuntimeConfig) (p : ReplayPoint) (es' : ExtendedState)
     (st : SignedAction) (k : Nat) (hroom : HeadRoom p (k + 1))
     (hok : runtimeStep cfg p.state p.idx st = .ok es') : HeadRoom ⟨p.idx + 1, es'⟩ k := by
-  obtain ⟨_, hnon, _, _, _, _, hbp⟩ := runtimeStep_fields cfg _ es' _ st hok
-  obtain ⟨ft, ac, ce, ce', el, hpol, hpol', hce⟩ := withAdvancedEpoch_policy p.state p.idx
-  have hep := hroom.epoch ft ac ce el hpol
-  refine ⟨?_, fun a => ?_, fun ft₂ ac₂ ce₂ el₂ h => ?_⟩
+  obtain ⟨_, hnon, _⟩ := runtimeStep_fields cfg _ es' _ st hok
+  refine ⟨?_, fun a => ?_⟩
   · have := hroom.index
     show p.idx + 1 + k ≤ _; omega
   · refine Nat.lt_of_le_of_lt (Nat.add_le_add_right (hnon a) k) ?_
     rw [Nat.add_assoc, Nat.add_comm 1 k]
     exact hroom.nonce a
-  · change es'.budgetPolicy = _ at h
-    rw [hbp, hpol'] at h
-    cases h
-    omega
 
 /-- One step from a canonical state with room for it reaches a canonical
-    state.  Strategy: the nonces and the epoch come from the room the
+    state.  Strategy: the nonces come from the room the
     post-state still has (`headRoom_step`); each remaining entry is an
     old one or one the width gate checked; balances by
     `balancesBounded_of_runtimeReachable`. -/
@@ -374,14 +278,6 @@ private theorem canonicalBounds_step (cfg : RuntimeConfig) (p : ReplayPoint)
   obtain ⟨hb, hk, hw⟩ := runtimeStep_gate cfg _ es' _ st hok
   obtain ⟨_, _, _, hr, hl, hbr, hbp⟩ := runtimeStep_fields cfg _ es' _ st hok
   obtain ⟨htvl, hlock⟩ := bridge_caps p.state.bridge st.action p.idx
-  obtain ⟨ft, ac, ce, ce', el, hpol, hpol', hce⟩ := withAdvancedEpoch_policy p.state p.idx
-  have hbp₀ := hc.bp_val ft ac ce el hpol
-  have hep := hroom.epoch ft ac ce el hpol
-  have hce' : ce' < 256 ^ 8 := by omega
-  have hseen := runtimeStep_seenFit cfg _ es' _ st ft ac ce' el hpol' hce'
-    (fun a b hg => (hc.eb_val (a, b) (TreeMap.mem_toList_iff_getElem?_eq_some.mpr hg)).1) hok
-  have hfit := runtimeStep_budgetsFit cfg _ es' _ st ft ac ce' el hpol' hbp₀.1
-    (fun a b hg => (hc.eb_val (a, b) (TreeMap.mem_toList_iff_getElem?_eq_some.mpr hg)).2) hok
   have hbal : BalancesBounded es' :=
     balancesBounded_of_runtimeReachable cfg p ⟨p.idx + 1, es'⟩
       (fun r a => getBalance_lt_of_canonicalBounds p.state r a hc)
@@ -396,7 +292,7 @@ private theorem canonicalBounds_step (cfg : RuntimeConfig) (p : ReplayPoint)
     · exact hc.lp_pol q (TreeMap.mem_toList_iff_getElem?_eq_some.mpr h)
     · exact h
   have hcons : ∀ q ∈ es'.bridge.consumed.toList, q.1 < 256 ^ 8 ∧
-      q.2.userAmount < 256 ^ 32 ∧ q.2.poolAmount < 256 ^ 32 ∧ q.2.budgetGrant < 256 ^ 8 := by
+      q.2.amount < 256 ^ 32 := by
     intro q hq
     have hg := TreeMap.mem_toList_iff_getElem?_eq_some.mp hq
     rw [hbr] at hg
@@ -436,13 +332,8 @@ private theorem canonicalBounds_step (cfg : RuntimeConfig) (p : ReplayPoint)
     bs_nxt := runtimeStep_nextWdId_fits cfg _ es' _ st hc.bs_nxt hok
     bs_tvlCap := by rw [hbr, htvl]; exact hc.bs_tvlCap
     bs_totalLocked := by rw [hbr, hlock]; exact hc.bs_totalLocked
-    eb_val := fun q hq => by
-      have hg := TreeMap.mem_toList_iff_getElem?_eq_some.mp hq
-      exact ⟨hseen q.1 q.2 hg, hfit q.1 q.2 hg⟩
-    bp_val := fun ft₂ ac₂ ce₂ el₂ h => by
-      rw [hbp, hpol'] at h
-      cases h
-      exact ⟨hbp₀.1, hbp₀.2.1, hce', hbp₀.2.2.2⟩ }
+    budget_val := runtimeStep_budgetsFit cfg _ es' _ st hc.budget_val hok
+    cost_val := by rw [hbp]; exact hc.cost_val }
 
 /-- A trace never lowers the log index. -/
 private theorem idx_le_of_runtimeReachable {cfg : RuntimeConfig} {p q : ReplayPoint}

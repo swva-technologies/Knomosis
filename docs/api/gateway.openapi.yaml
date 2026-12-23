@@ -14,7 +14,7 @@ info:
   # release version, served as `contractVersion` on /v1/info and pinned
   # by consumers (Licio's `gateway_contract_version`).  The gateway test
   # `contract_version_matches_openapi_document` keeps the two equal.
-  version: 0.14.18
+  version: 0.14.19
   summary: >-
     HTTP/JSON + SSE gateway fronting the Knomosis binary host, event-subscribe,
     and indexer surfaces for browser-facing consumers (first consumer: Licio BFF).
@@ -204,8 +204,8 @@ paths:
     get:
       tags: [state]
       operationId: getBudget
-      summary: Get an actor's epoch budget view (Workstream GP).
-      description: Reads the indexer budget view (abi.md §11A.4) for the current epoch.
+      summary: Get an actor's action budget (Workstream GP).
+      description: Reads the actor's prepaid action budget from the indexer (abi.md §11A.4).
       parameters:
         - $ref: '#/components/parameters/ActorId'
       responses:
@@ -232,15 +232,11 @@ paths:
         Reads the indexer gas-pool ledger (abi.md §11A.4) for a single
         (pool actor, resource). The `resource` query parameter selects the
         ledger (`0` = ETH, `1` = BOLD); it defaults to `0` when omitted. A
-        pool actor with no recorded inflows returns balance `"0"` (not 404),
+        pool actor with no ledger entry returns balance `"0"` (not 404),
         matching the balance endpoints.
 
-        The `net` field is `true` only when this `poolId` is the gateway's
-        configured `--gas-pool-actor`; that pool's `balance` is then the
-        pool actor's own ledger balance, which is net of every outflow
-        (the sequencer's tag-18 claims, budget refunds, AMM reclaims and
-        any other transfer). Every other pool reports the gross inflow
-        table (fees paid in by tags 16/17/19, `net = false`).
+        The balance is the pool actor's own ledger balance, so it already
+        reflects every payment out of the pool.
       parameters:
         - $ref: '#/components/parameters/PoolId'
         - $ref: '#/components/parameters/PoolResource'
@@ -371,8 +367,8 @@ paths:
       description: |
         Surfaces the deployment id, the kernel's declared `Verdict::Ok`
         admission stage (abi.md §10.2.1), the submit/events protocol versions,
-        the current indexer cursor + on-disk schema version, and the echoed
-        budget/pool config (so a gateway/indexer config drift is observable).
+        the current indexer cursor + on-disk schema version, and the
+        deployment's action cost.
       responses:
         '200':
           description: Service metadata.
@@ -790,34 +786,27 @@ components:
 
     BudgetView:
       type: object
-      required: [actorId, epoch, remaining, seq]
-      description: Per-actor epoch budget view (Workstream GP; abi.md §11A.4).
+      required: [actorId, remaining, seq]
+      description: An actor's prepaid action budget (Workstream GP; abi.md §11A.4).
       properties:
         actorId: { $ref: '#/components/schemas/ActorId' }
-        epoch: { $ref: '#/components/schemas/BigInt' }
-        freeTier: { $ref: '#/components/schemas/BigInt' }
         remaining:
           type: string
           pattern: '^[0-9]+$'
           description: >-
-            Indexer-computed `freeTier + grants_this_epoch − consumed_this_epoch`.
-            A CONSERVATIVE LOWER BOUND on the kernel's authoritative budget in
-            general (exact only when freeTier=0 or carryover ≤ freeTier; abi.md
-            §11A.4). Not to be presented as exact until the G6 read path lands.
-        actionCost: { $ref: '#/components/schemas/BigInt' }
-        gasBalance:
-          type: [string, "null"]
-          pattern: '^[0-9]+$'
+            Budget units the actor can still spend: everything it bought
+            minus everything its actions were charged. Equal to the
+            kernel's value as of `seq`. One unit costs 1 gwei of ETH; an
+            action costs the `actionCost` that `/v1/info` reports.
         seq: { $ref: '#/components/schemas/Cursor' }
 
     PoolView:
       type: object
-      required: [poolId, resource, balance, net, seq]
+      required: [poolId, resource, balance, seq]
       description: >-
         Per-(pool-actor, resource) gas-pool ledger (abi.md §11A.4). `resource`
-        is "0" (ETH) or "1" (BOLD). `balance` is the pool actor's ledger balance
-        (net of every outflow) when this pool is the configured gas-pool actor,
-        else gross inflows; `net` says which.
+        is "0" (ETH) or "1" (BOLD). `balance` is the pool actor's own ledger
+        balance.
       properties:
         poolId:
           type: string
@@ -825,12 +814,6 @@ components:
           description: Gas-pool actor id (the §11A.2 keyspace u64) as a decimal string.
         resource: { $ref: '#/components/schemas/Resource' }
         balance: { $ref: '#/components/schemas/BigInt' }
-        net:
-          type: boolean
-          description: >-
-            True when poolId is the gateway's configured --gas-pool-actor (so
-            the balance is its ledger balance, net of every outflow); false for
-            any other pool (gross fee inflow).
         seq: { $ref: '#/components/schemas/Cursor' }
 
     Event:
@@ -903,7 +886,7 @@ components:
       type: object
       required:
         [contractVersion, deploymentId, l2ChainId, okAdmissionStage, submitProtocolVersion,
-         eventsProtocolVersion, indexerSeq, indexerSchemaVersion, budgetPolicy]
+         eventsProtocolVersion, indexerSeq, indexerSchemaVersion, actionCost]
       properties:
         contractVersion:
           type: string
@@ -912,7 +895,7 @@ components:
             document's info.version, which is the Knomosis release version).
             A consumer compares it with its pin and refuses to run on a
             mismatch.
-          examples: ["0.14.18"]
+          examples: ["0.14.19"]
         deploymentId: { type: string }
         l2ChainId:
           type: integer
@@ -936,26 +919,15 @@ components:
           description: >-
             The on-disk indexer schema version, or null when reads are
             disabled (no --indexer-db).
-        budgetPolicy: { $ref: '#/components/schemas/BudgetPolicyEcho' }
+        actionCost:
+          type: string
+          pattern: '^[0-9]+$'
+          description: >-
+            Budget units each signed action is charged (--action-cost).
+            Must match the host's; the gateway cannot verify it.
         kernel:
           type: string
           description: Kernel implementation behind the host (e.g. PersistentKernel).
-    BudgetPolicyEcho:
-      type: object
-      required: [freeTier, actionCost, epochLength, gasPoolActor]
-      description: >-
-        The gateway's echoed budget / gas-pool configuration. These are
-        operator obligations the gateway cannot self-verify (§9.2);
-        surfacing them here makes a gateway/indexer config drift
-        observable. `gasPoolActor` is null when --gas-pool-actor is unset.
-      properties:
-        freeTier: { $ref: '#/components/schemas/BigInt' }
-        actionCost: { $ref: '#/components/schemas/BigInt' }
-        epochLength: { $ref: '#/components/schemas/BigInt' }
-        gasPoolActor:
-          type: [string, "null"]
-          pattern: '^[0-9]+$'
-          description: The configured gas-pool actor id, or null if unset.
     Readiness:
       type: object
       required: [ready, host, subscribe, indexer]

@@ -195,12 +195,12 @@ theorem root_of_agree_witness : witness_type% SmtMultiProof.root_of_agree :=
 
 /-! ## States -/
 
-/-- Actor 7 is registered, has a free tier of 10 actions and holds 100
-    units of resource 1. -/
+/-- Actor 7 is registered, has a budget of 10 actions and holds 100 units
+    of resource 1. -/
 def oneHolder : ExtendedState :=
   { ExtendedState.empty with
     registry := KeyRegistry.empty.register 7 ByteArray.empty
-    budgetPolicy := .bounded 10 1 1 0
+    budgets := BudgetState.empty.credit 7 10
     base := { balances := (∅ : Std.TreeMap _ _ _).insert 1 ((∅ : Std.TreeMap _ _ _).insert 7 100) } }
 
 /-- The same, after actor 7 emptied a balance of resource 3: a different
@@ -258,8 +258,8 @@ theorem oneHolder_canonical : ExtendedState.CanonicalBounds oneHolder where
   bs_nxt := by decide
   bs_tvlCap := by decide
   bs_totalLocked := by decide
-  eb_val := by decide
-  bp_val := fun _ _ _ _ h => by cases h; decide
+  budget_val := BudgetState.balance_lt (by decide) (by decide)
+  cost_val := by decide
 
 /-- The step's cell keys do not collide. -/
 theorem oneTransfer_keys :
@@ -469,10 +469,8 @@ theorem disputeState_canonical : ExtendedState.CanonicalBounds disputeState wher
   bs_nxt := by decide +kernel
   bs_tvlCap := by decide +kernel
   bs_totalLocked := by decide +kernel
-  eb_val := by decide +kernel
-  bp_val := fun _ _ _ _ h => by
-    rw [show disputeState.budgetPolicy = .bounded 10 1 1 0 by decide +kernel] at h
-    cases h; decide
+  budget_val := BudgetState.balance_lt (by decide) (by decide +kernel)
+  cost_val := by decide +kernel
 
 /-- The disputed step's cell keys do not collide. -/
 theorem dispute_keys :

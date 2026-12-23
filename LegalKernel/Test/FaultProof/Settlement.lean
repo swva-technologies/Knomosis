@@ -72,9 +72,8 @@ private def settlementBase : ExtendedState :=
   , nonces        := { next := (∅ : Std.TreeMap ActorId Nonce compare).insert 7 3 }
   , registry      := (∅ : KeyRegistry).insert 7 (ByteArray.mk #[1, 2, 3])
   , bridge        := LegalKernel.Bridge.BridgeState.empty
-  , epochBudgets  := (∅ : EpochBudgetState).insert 7
-                       { lastSeenEpoch := 2, budgetBalance := 50 }
-  , budgetPolicy  := .bounded 100 1 2 0 }
+  , budgets  := (∅ : BudgetState).insert 7 50
+  , actionCost  := 1 }
 
 /-- The published root of `settlementBase` — the agreed `low`. -/
 private def oneCommit : StateCommit := commitExtendedState settlementBase

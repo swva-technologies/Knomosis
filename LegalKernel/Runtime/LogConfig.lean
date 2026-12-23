@@ -8,9 +8,8 @@
 -/
 
 import LegalKernel.Bridge.PolicyTables
+import LegalKernel.Runtime.ActionCostSidecar
 import LegalKernel.Runtime.AmmReserveSidecar
-import LegalKernel.Runtime.BudgetPricingSidecar
-import LegalKernel.Runtime.BudgetSidecar
 import LegalKernel.Runtime.GasPoolSidecar
 import LegalKernel.Runtime.GenesisKeySidecar
 import LegalKernel.Runtime.Step
@@ -20,11 +19,11 @@ import LegalKernel.Runtime.Step
 
 Genesis Plan §8.7 (replay); remediation plan RX.4.
 
-A log can only be replayed from the genesis state, and under the policy
-and price list, that produced it.  Five settings decide those, each
-persisted in a sidecar next to the log: the budget policy, the gas-pool
-caps, the AMM-reserve switch, the budget price list and the genesis
-keys.  `LogConfig` is the five together, and it is the ONLY place the
+A log can only be replayed from the genesis state, and under the policy,
+that produced it.  Four settings decide those, each persisted in a
+sidecar next to the log: the action cost, the gas-pool caps, the
+AMM-reserve switch and the genesis keys.  `LogConfig` is the four
+together, and it is the ONLY place the
 binaries turn them into a genesis state (`genesis`) and a
 `RuntimeConfig` (`runtimeConfig`).
 
@@ -43,19 +42,10 @@ default applies.
 **What a restart relies on (RX.7).**  `Runtime.restart_resumes`
 proves that replaying the runtime's log and continuing reaches the state
 of the uninterrupted run, for one fixed genesis state and
-`RuntimeConfig`.  The sidecars supply exactly that hypothesis, setting
-by setting:
-
-  * budget policy, gas-pool caps, AMM reserve, genesis keys: the genesis
-    state, and the gas-pool and AMM settings also the policy.  Every
-    log entry's post-state hash covers the genesis fields, so a lost or
-    altered sidecar makes the replay of a non-empty log fail rather than
-    diverge.
-  * price list: the admission rules only.  No state or hash covers it,
-    so its sidecar is trusted: it is written for every log, the default
-    list included, and altering it changes which submissions a restarted
-    runtime accepts (never the effect of one already logged, whose
-    amounts are in the action).
+`RuntimeConfig`.  The sidecars supply exactly that hypothesis: each belongs to the genesis state (the gas-pool and AMM settings also to
+the policy), and every log entry's post-state hash covers it, so a lost
+or altered sidecar makes the replay of a non-empty log fail rather than
+diverge.
 
 The deployment id is not a sidecar.  Signatures cover it, so a wrong one
 makes the replay of a non-empty log fail.
@@ -71,22 +61,20 @@ open LegalKernel.Authority
     keys) is "not given": the default, or the log's own setting once
     `resolve` has read it back. -/
 structure LogConfig where
-  /-- The genesis budget policy (`BudgetSidecar`). -/
-  budgetPolicy : Option BudgetPolicy := none
+  /-- What each action costs its signer (`ActionCostSidecar`). -/
+  actionCost   : Option Nat := none
   /-- The gas-pool drain caps; `none` means no pool
       (`GasPoolSidecar`). -/
   gasPool      : Option Bridge.GasPoolConfig := none
   /-- The AMM-reserve switch (`AmmReserveSidecar`). -/
   ammReserve   : Option Bridge.AmmReserveConfig := none
-  /-- The budget price list (`BudgetPricingSidecar`). -/
-  pricing      : Option BudgetPricing := none
   /-- The genesis key registry (`GenesisKeySidecar`). -/
   genesisKeys  : List GenesisKeySidecar.GenesisKey := []
 
 namespace LogConfig
 
-/-- The state the log starts from: the empty state with the budget
-    policy stamped in, the gas-pool and AMM-reserve actors' local
+/-- The state the log starts from: the empty state with the action
+    cost stamped in, the gas-pool and AMM-reserve actors' local
     policies declared, and the genesis keys registered.  Each is the
     identity when its setting is absent. -/
 def genesis (c : LogConfig) : ExtendedState :=
@@ -94,7 +82,7 @@ def genesis (c : LogConfig) : ExtendedState :=
     (Bridge.ammReserveGenesisStateOfConfig
       (Bridge.gasPoolGenesisStateOfConfig
         { ExtendedState.empty with
-            budgetPolicy := c.budgetPolicy.getD ExtendedState.empty.budgetPolicy }
+            actionCost := c.actionCost.getD ExtendedState.empty.actionCost }
         c.gasPool)
       c.ammReserve)
     c.genesisKeys
@@ -117,7 +105,6 @@ def runtimeConfig (c : LogConfig) (deploymentId : ByteArray) : RuntimeConfig whe
   verify       := Verify
   policy       := c.policyTable.toPolicy
   deploymentId := deploymentId
-  pricing      := c.pricing.getD {}
 
 /-- One setting's resolution: a given value must agree with the
     persisted one, and an absent one is read back. -/
@@ -154,23 +141,18 @@ def mismatchError (name persisted given : String) : String :=
     that differs from the log's, or on a corrupt sidecar. -/
 def resolve (logPath : System.FilePath) (given : LogConfig) :
     IO (Except String LogConfig) := do
-  let budget ← BudgetSidecar.load logPath
+  let cost ← ActionCostSidecar.load logPath
   let gasPool ← GasPoolSidecar.load logPath
   let amm ← AmmReserveSidecar.load logPath
-  let pricing ← BudgetPricingSidecar.load logPath
   let keys ← GenesisKeySidecar.load logPath
   return do
-    let budgetPolicy ← resolveSetting given.budgetPolicy (← budget) (· == ·)
-      (fun p g => mismatchError "budget-config"
-        (BudgetSidecar.describeFlags p) (BudgetSidecar.describeFlags g))
+    let actionCost ← resolveSetting given.actionCost (← cost) (· == ·)
+      (fun p g => mismatchError "action-cost" s!"--action-cost {p}" s!"--action-cost {g}")
     let gasPool ← resolveSetting given.gasPool (← gasPool) (· == ·)
       (fun p g => mismatchError "gas-pool-config"
         (GasPoolSidecar.describeFlags p) (GasPoolSidecar.describeFlags g))
     let ammReserve ← resolveSetting given.ammReserve (← amm) (· == ·)
       (fun _ _ => mismatchError "AMM-reserve" "--amm-reserve" "--amm-reserve")
-    let pricing ← resolveSetting given.pricing (← pricing) (· == ·)
-      (fun p g => mismatchError "budget-pricing"
-        (BudgetPricingSidecar.describeFlags p) (BudgetPricingSidecar.describeFlags g))
     let nonEmpty := fun (ks : List GenesisKeySidecar.GenesisKey) =>
       if ks.isEmpty then none else some ks
     -- Compared as registries, so the order of the flags does not matter.
@@ -179,16 +161,15 @@ def resolve (logPath : System.FilePath) (given : LogConfig) :
                     (GenesisKeySidecar.registryOf p).toList)
       (fun p g => mismatchError "genesis-key"
         (GenesisKeySidecar.describeFlags p) (GenesisKeySidecar.describeFlags g))
-    return { budgetPolicy, gasPool, ammReserve, pricing
+    return { actionCost, gasPool, ammReserve
              genesisKeys := genesisKeys.getD [] }
 
 /-- IO: record the settings next to the log, after a successful
     bootstrap.  Never overwrites an existing sidecar. -/
 def writeSidecarsIfAbsent (logPath : System.FilePath) (c : LogConfig) : IO Unit := do
-  if let some p := c.budgetPolicy then BudgetSidecar.writeSidecarIfAbsent logPath p
+  if let some n := c.actionCost then ActionCostSidecar.writeSidecarIfAbsent logPath n
   GasPoolSidecar.writeSidecarIfAbsent logPath c.gasPool
   AmmReserveSidecar.writeSidecarIfAbsent logPath c.ammReserve
-  BudgetPricingSidecar.writeSidecarIfAbsent logPath (c.pricing.getD {})
   GenesisKeySidecar.writeSidecarIfAbsent logPath c.genesisKeys
 
 end LogConfig

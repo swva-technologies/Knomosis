@@ -59,10 +59,7 @@ def es0 : ExtendedState :=
   { base := base0
   , nonces := NonceState.empty
   , registry := registry
-  -- Budget-enabled runtime path: give a non-zero free tier at an
-  -- epoch strictly greater than the default cell epoch so the first
-  -- admission normalises each signer's budget above zero.
-  , budgetPolicy := .bounded 10 1 1 0 }
+  , budgets := (BudgetState.empty.credit 10 10).credit 20 10 }
 
 /-- Build a mockSign-valid `SignedAction` for the given action,
     signer (whose nonce is `expectsNonce es signer`), against
@@ -202,40 +199,22 @@ def processSignedActionWithHappyPath : TestCase := {
     IO.FS.removeFile tmp
 }
 
-/-! ## GP.3.2 — Budget-bounded admission gate (production path)
+/-! ## The budget gate on the production path
 
-These tests pin the value-level behaviour of `processSignedActionWith`
-under the GP.3.2 budget gate: with a low free-tier and the same actor
-submitting back-to-back actions, the gate must fire on budget
-exhaustion (NOT on the upstream admissibility check). -/
+One signer submits back-to-back actions: the gate, not the admissibility
+check, refuses the first action its budget cannot pay for. -/
 
-/-- Genesis-default `ExtendedState` (`.bounded 0 1 0`) rejects EVERY
-    signed action at the budget gate because freeTier=0 and
-    `EpochBudgetState.consume` floors balance at freeTier on
-    `lastSeenEpoch < currentEpoch` (false when both are 0).
-
-    This pins the "deny-by-default" safety posture introduced by
-    Workstream-GP: a deployment that bootstraps with
-    `ExtendedState.empty` (or omits `budgetPolicy` from a struct
-    literal) admits nothing until budget state is explicitly
-    configured.  Future code that "relaxes" the genesis default to
-    something more permissive must update this test in lockstep —
-    the test name + assertion make the security cost of any such
-    change visible. -/
+/-- `ExtendedState.empty` holds no budget, so it denies every signer but
+    the bridge until a deposit or a top-up grants units. -/
 def genesisDefaultDeniesAdmission : TestCase := {
-  name := "GP.3.2: ExtendedState.empty (.bounded 0 1 0 0) denies all admission via budget gate"
+  name := "ExtendedState.empty holds no budget, so it admits no signer but the bridge"
   body := do
     -- Register actor 10 + fund a balance so admissibility passes at
     -- every conjunct EXCEPT the budget gate.
     let base0 : State := setBalance emptyState 1 10 100
     let registry := KeyRegistry.empty.register 10 (mockPubKey 10)
     let esGenesisDefault : ExtendedState :=
-      -- Deliberately OMIT budgetPolicy / epochBudgets to test that
-      -- the defaults bite.
       { base := base0, nonces := NonceState.empty, registry := registry }
-    -- Confirm the default policy literally.
-    assertEq (BudgetPolicy.bounded 0 1 0 0) esGenesisDefault.budgetPolicy
-      "ExtendedState default budgetPolicy must be .bounded 0 1 0"
     -- Try to submit a valid (mock-signed, admissible-at-kernel)
     -- action.  The budget gate must reject.
     let tmp := s!"/tmp/knomosis-gp32-genesisdeny-{(← IO.monoNanosNow)}.log"
@@ -261,17 +240,13 @@ def genesisDefaultDeniesAdmission : TestCase := {
         "BUG: genesis-default rejection was .notAdmissible (expected .budgetRejected)"
 }
 
-/-- A `RuntimeState` with the production deploymentId + a budget
-    policy that grants exactly ONE budget unit per actor per epoch.
-    Used by the GP.3.2 budget-exhaustion tests below. -/
+/-- `es0` with a budget of exactly one action each. -/
 def es0_oneShot : ExtendedState :=
-  { es0 with budgetPolicy := .bounded 1 1 1 0 }
+  { es0 with budgets := (BudgetState.empty.credit 10 1).credit 20 1 }
 
-/-- The first admissible action under `.bounded 1 1 1 0` succeeds:
-    the actor's normalised budget is `max 0 1 = 1`, consume 1 → 0,
-    action applies. -/
+/-- The one action a budget of one unit pays for succeeds. -/
 def budgetGateFirstActionSucceeds : TestCase := {
-  name := "GP.3.2: first action under .bounded 1 1 1 0 succeeds via processSignedActionWith"
+  name := "a budget of one unit pays for one action via processSignedActionWith"
   body := do
     let tmp := s!"/tmp/knomosis-gp32-firstsuccess-{(← IO.monoNanosNow)}.log"
     let rs0 : RuntimeState :=
@@ -292,11 +267,11 @@ def budgetGateFirstActionSucceeds : TestCase := {
     IO.FS.removeFile tmp
 }
 
-/-- After the first action exhausts the per-epoch budget, the same
+/-- After the first action spends the budget, the same
     signer's second action is rejected by the budget gate, even
     though signature + nonce would be valid. -/
 def budgetGateExhaustionRejects : TestCase := {
-  name := "GP.3.2: second action under .bounded 1 1 1 0 rejected by budget gate"
+  name := "the action after the budget is spent is refused by the gate"
   body := do
     let tmp := s!"/tmp/knomosis-gp32-exhausted-{(← IO.monoNanosNow)}.log"
     let rs0 : RuntimeState :=
@@ -330,11 +305,11 @@ def budgetGateExhaustionRejects : TestCase := {
 }
 
 /-- The budget gate is signer-keyed: even when actor 10's budget is
-    exhausted, actor 20 retains their full per-epoch budget and can
+    exhausted, actor 20 retains their own budget and can
     still admit an action.  This is the cross-actor-isolation
     property of the budget gate. -/
 def budgetGateOtherActorUnaffected : TestCase := {
-  name := "GP.3.2: budget exhaustion is signer-keyed (other actor unaffected)"
+  name := "budget exhaustion is signer-keyed (other actor unaffected)"
   body := do
     let tmp := s!"/tmp/knomosis-gp32-isolation-{(← IO.monoNanosNow)}.log"
     let rs0 : RuntimeState :=
@@ -348,7 +323,7 @@ def budgetGateOtherActorUnaffected : TestCase := {
     let st1 := mkSignedAction (.transfer 1 10 20 5) 10 es0_oneShot
     match (← processSignedActionWith mockVerify testDeploymentId rs0 st1) with
     | .ok pr1 =>
-      -- Actor 20's budget is fresh (max 0 1 = 1 after normalise).
+      -- Actor 20's budget is fresh (1).
       let st2 := mkSignedAction (.transfer 1 20 10 3) 20 pr1.state.state
       match (← processSignedActionWith mockVerify testDeploymentId pr1.state st2) with
       | .ok pr2 =>
@@ -360,43 +335,18 @@ def budgetGateOtherActorUnaffected : TestCase := {
     IO.FS.removeFile tmp
 }
 
-/-! ## GP.6.2 epoch advancement (OQ-GP-4) -/
+/-! ## The log and the fault-proof core -/
 
-/-- `BudgetPolicy.advanceEpoch` increments the epoch by one exactly
-    when `logIndex` crosses a positive multiple of the policy's
-    `epochLength`; `epochLength = 0` is the identity. -/
-def advanceEpochFormula : TestCase := {
-  name := "GP.6.2: BudgetPolicy.advanceEpoch increments at epoch boundaries"
+/-- Each runtime step is `stepFunction` of the state before, which is
+    what the dispute game adjudicates.  The logged entries replay to the
+    same final state, and fail from a genesis with another action
+    cost. -/
+def stepsAreAdjudicatedAndReplay : TestCase := {
+  name := "each runtime step is stepFunction; the log replays only from its own genesis"
   body := do
-    for idx in [0, 100] do
-      assertEq (BudgetPolicy.bounded 5 1 7 0) (BudgetPolicy.advanceEpoch (.bounded 5 1 7 0) idx)
-        s!"epochLength 0 is the identity (idx {idx})"
-    for (idx, epoch) in [(0, 7), (1, 7), (2, 7), (3, 8), (4, 7), (6, 8)] do
-      assertEq (BudgetPolicy.bounded 5 1 epoch 3)
-        (BudgetPolicy.advanceEpoch (.bounded 5 1 7 3) idx) s!"epochLength 3, idx {idx}"
-}
-
-/-- `es0_oneShot` with one-entry epochs. -/
-def es0_ticking : ExtendedState :=
-  { es0 with budgetPolicy := .bounded 1 1 1 1 }
-
-/-- End-to-end epoch advancement: with one-entry epochs every admitted
-    action lands in a fresh epoch, so the per-epoch free tier is lazily
-    replenished and a SINGLE actor can act repeatedly — whereas
-    `budgetGateExhaustionRejects` (epoch length 0) shows the second
-    action rejected.
-
-    Each state is `stepFunction` of the one before, which is what the
-    dispute game adjudicates (`runtimeStep_ok_eq`; the second and third
-    entries cross a boundary).  The entry list replays to the same
-    final state, and fails from a genesis whose policy commits to
-    another epoch length. -/
-def epochAdvanceReplenishesAndReplays : TestCase := {
-  name := "GP.6.2: epoch advancement replenishes free tier + replays deterministically"
-  body := do
-    let tmp := s!"/tmp/knomosis-gp62-epoch-{(← IO.monoNanosNow)}.log"
+    let tmp := s!"/tmp/knomosis-steps-{(← IO.monoNanosNow)}.log"
     let mut rs : RuntimeState :=
-      { CommittedState.of es0_ticking with
+      { CommittedState.of es0 with
         policy       := policy
       , prevHash     := zeroHash
       , logIndex     := 0
@@ -410,105 +360,19 @@ def epochAdvanceReplenishesAndReplays : TestCase := {
       | .ok pr =>
         assertEq (hashEncodable (FaultProof.stepFunction rs.state st i)).toList
           (hashEncodable pr.state.state).toList s!"entry {i} is stepFunction of the state before"
-        assertEq (BudgetPolicy.bounded 1 1 (1 + i) 1) pr.state.state.budgetPolicy
-          s!"entry {i} ran in epoch {1 + i}"
+        assertEq (9 - i) (pr.state.state.budgets.balance 10) s!"entry {i} cost one unit"
         rs := pr.state
         entries := entries ++ [pr.entry]
-    match replayWith mockVerify testDeploymentId policy es0_ticking entries with
+    match replayWith mockVerify testDeploymentId policy es0 entries with
     | .error e => throw <| IO.userError s!"replay failed: {repr e}"
     | .ok st =>
       assertEq (hashEncodable rs.state).toList (hashEncodable st.state).toList
         "replay reproduces the runtime final state"
-    match replayWith mockVerify testDeploymentId policy es0_oneShot entries with
+    match replayWith mockVerify testDeploymentId policy { es0 with actionCost := 2 } entries with
     | .ok _ =>
-      throw <| IO.userError "BUG: a genesis with another epoch length replayed the log"
+      throw <| IO.userError "BUG: a genesis with another action cost replayed the log"
     | .error _ => pure ()
     IO.FS.removeFile tmp
-}
-
-/-! ## GP.9.1 — Refund-on-exit through the production runtime entry
-
-These pin the `RuntimeState.refundRate` threading (`Loop.lean`,
-`processSignedActionWith` → `apply_bridge_admissible_with_budget …
-rs.refundRate`): the runtime admits a signed `claimBudgetRefund` ONLY
-when it carries the deployment's calibrated rate, pays the claimant from
-the pool, retires the budget, and writes the log entry — the
-binary-level "click-to-withdraw" end-to-end.  The second case pins the
-fail-safe: omitting the rate (the default `fun _ => 0`) makes the
-runtime reject the very same refund. -/
-
-/-- The refund claimant (a regular user actor). -/
-def refundClaimant : ActorId := 10
-
-/-- Pre-state for the refund tests: the gas pool (`Bridge.gasPoolActor`)
-    holds 5000 at the ETH-leg resource 0, the claimant holds 100 there
-    and carries 100 purchased budget units, registered with a mock
-    pubkey, under a `bounded 10 1 0` policy (so `refundableBudget = 100 −
-    (1 + 10) = 89`). -/
-def esRefund : ExtendedState :=
-  { base := setBalance (setBalance emptyState 0 Bridge.gasPoolActor 5000) 0 refundClaimant 100
-  , nonces := NonceState.empty
-  , registry := KeyRegistry.empty.register refundClaimant (mockPubKey refundClaimant.toNat)
-  , epochBudgets := EpochBudgetState.empty.topUp refundClaimant 0 0 100
-  , budgetPolicy := .bounded 10 1 0 0 }
-
-/-- The deployment's active ETH-leg refund rate (5 wei / budget unit;
-    refunds disabled at every other resource). -/
-def refundRateActive : BudgetPricing :=
-  { refundRateEth := 5, mintPriceEth := 5, refundCapEth := 1000000 }
-
-/-- GP.9.1: a signed `claimBudgetRefund` is admitted through the runtime
-    entry when `RuntimeState.refundRate` carries the active rate; the
-    claimant is paid `89 × 5` from the pool and the budget is retired to
-    the free tier. -/
-def refundThroughRuntimeAdmitted : TestCase := {
-  name := "GP.9.1: processSignedActionWith admits a refund under the active rate (click-to-withdraw)"
-  body := do
-    let tmp := s!"/tmp/knomosis-gp91-refund-{(← IO.monoNanosNow)}.log"
-    let rs0 : RuntimeState :=
-      { CommittedState.of esRefund with
-        policy := policy, prevHash := zeroHash, logIndex := 0
-      , logPath := System.FilePath.mk tmp, deploymentId := testDeploymentId
-      , pricing := refundRateActive }
-    let st := mkSignedAction (.claimBudgetRefund 0 89 5 Bridge.gasPoolActor) refundClaimant esRefund
-    let result ← processSignedActionWith mockVerify testDeploymentId rs0 st
-    match result with
-    | .ok pr =>
-      assertEq (expected := 545) (actual := getBalance pr.state.state.base 0 refundClaimant)
-        "claimant paid 89 × 5 (100 → 545)"
-      assertEq (expected := 4555) (actual := getBalance pr.state.state.base 0 Bridge.gasPoolActor)
-        "pool debited 89 × 5 (5000 → 4555)"
-      assertEq (expected := 10)
-        (actual := pr.state.state.epochBudgets.currentBudget refundClaimant 0 10)
-        "budget retired to the free tier (anti-drain)"
-      assertEq (expected := 1) (actual := pr.state.logIndex) "logIndex advanced"
-      -- The rate is preserved into the next runtime state, so a
-      -- multi-step refund chain stays enabled.
-      assert (decide (pr.state.pricing.refundRate 0 = 5)) "refundRate preserved into rs'"
-    | .error e =>
-      throw <| IO.userError s!"refund should be admitted under the active rate; got: {repr e}"
-    IO.FS.removeFile tmp
-}
-
-/-- GP.9.1: the SAME signed refund is REJECTED through the runtime entry
-    when `RuntimeState.refundRate` is the disabled default — base
-    admissible, but the budget gate refuses (the rate pin fails), so the
-    runtime returns `.budgetRejected` and writes no log entry. -/
-def refundThroughRuntimeRejectedByDefault : TestCase := {
-  name := "GP.9.1: processSignedActionWith rejects the refund under the disabled default rate"
-  body := do
-    let tmp := s!"/tmp/knomosis-gp91-refund-off-{(← IO.monoNanosNow)}.log"
-    -- rs0 OMITS refundRate ⇒ defaults to `fun _ => 0` (refunds disabled).
-    let rs0 : RuntimeState :=
-      { CommittedState.of esRefund with
-        policy := policy, prevHash := zeroHash, logIndex := 0
-      , logPath := System.FilePath.mk tmp, deploymentId := testDeploymentId }
-    let st := mkSignedAction (.claimBudgetRefund 0 89 5 Bridge.gasPoolActor) refundClaimant esRefund
-    match (← processSignedActionWith mockVerify testDeploymentId rs0 st) with
-    | .ok _ => throw <| IO.userError "refund must be rejected when the runtime rate is disabled"
-    | .error .budgetRejected => pure ()
-    | .error e => throw <| IO.userError s!"expected budgetRejected; got: {repr e}"
-    if ← (System.FilePath.mk tmp).pathExists then IO.FS.removeFile tmp
 }
 
 /-! ## Term-level API stability -/
@@ -535,17 +399,11 @@ def tests : List TestCase :=
   , replayProtection
   , processSignedActionWithHappyPath
   , processSignedActionWithAPI
-  -- GP.3.2 budget gate (production path):
   , budgetGateFirstActionSucceeds
   , budgetGateExhaustionRejects
   , budgetGateOtherActorUnaffected
   , genesisDefaultDeniesAdmission
-  -- GP.6.2 epoch advancement (OQ-GP-4):
-  , advanceEpochFormula
-  , epochAdvanceReplenishesAndReplays
-  -- GP.9.1 refund-on-exit (click-to-withdraw through the runtime):
-  , refundThroughRuntimeAdmitted
-  , refundThroughRuntimeRejectedByDefault
+  , stepsAreAdjudicatedAndReplay
   ]
 
 end LoopHappyPath

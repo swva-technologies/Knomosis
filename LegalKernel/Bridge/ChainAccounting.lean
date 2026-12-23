@@ -163,18 +163,17 @@ private theorem totalSupply_three_credits
     master lemma `totalSupply_setBalance` once per mint. -/
 private theorem totalSupply_after_depositWithFee
     (r : ResourceId) (recipient poolActor : ActorId)
-    (userAmount poolAmount : Amount) (budgetGrant : Nat) (d : DepositId)
-    (seedAmount : Amount) (reserveActor : ActorId)
+    (userAmount poolAmount seedAmount : Amount) (reserveActor : ActorId)
     (s : State)
-    (hpre : (Laws.depositWithFee r recipient poolActor userAmount poolAmount
-              budgetGrant d seedAmount reserveActor).pre s) :
-    TotalSupply (step_impl s (Laws.depositWithFee r recipient poolActor
-        userAmount poolAmount budgetGrant d seedAmount reserveActor)) r
+    (hpre : (Laws.depositWithFee r recipient poolActor userAmount poolAmount seedAmount
+      reserveActor).pre s) :
+    TotalSupply (step_impl s (Laws.depositWithFee r recipient poolActor userAmount poolAmount seedAmount
+      reserveActor)) r
       = TotalSupply s r + (userAmount + poolAmount) := by
   have hseed : seedAmount ≤ poolAmount := hpre.2.2.1
   rw [step_impl, if_pos hpre]
-  calc TotalSupply ((Laws.depositWithFee r recipient poolActor userAmount
-          poolAmount budgetGrant d seedAmount reserveActor).apply_impl s) r
+  calc TotalSupply ((Laws.depositWithFee r recipient poolActor userAmount poolAmount seedAmount
+      reserveActor).apply_impl s) r
       = TotalSupply s r
           + (userAmount + (poolAmount - seedAmount) + seedAmount) :=
         totalSupply_three_credits s r recipient poolActor reserveActor
@@ -188,12 +187,11 @@ theorem depositWithFee_step_base
     {verify : PublicKey → ByteArray → Signature → Bool}
     {P : AuthorityPolicy} {dep : ByteArray} {es : ExtendedState}
     {st : SignedAction} {idx : Nat}
-    {r₀ : ResourceId} {recip pool : ActorId} {ua pa : Amount}
-    {bg : Nat} {dpid : DepositId} {sa : Amount}
-    (haction : st.action = Action.depositWithFee r₀ recip pool ua pa bg dpid sa)
+    {recip : ActorId} {ua pa : Amount} {dpid : DepositId} {sa : Amount}
+    (haction : st.action = Action.depositWithFee recip ua pa dpid sa)
     (h : BridgeAdmissibleWith verify P dep es st) :
     (apply_bridge_admissible_with verify P dep es st idx h).base
-      = step_impl es.base (Laws.depositWithFee r₀ recip pool ua pa bg dpid sa
+      = step_impl es.base (Laws.depositWithFee 0 recip gasPoolActor ua pa sa
           ammReserveActor) := by
   rw [apply_bridge_admissible_with_base, haction]
   rfl
@@ -205,27 +203,26 @@ theorem depositWithFee_step_supply
     {verify : PublicKey → ByteArray → Signature → Bool}
     {P : AuthorityPolicy} {dep : ByteArray} {es : ExtendedState}
     {st : SignedAction} {idx : Nat}
-    {r₀ : ResourceId} {recip pool : ActorId} {ua pa : Amount}
-    {bg : Nat} {dpid : DepositId} {sa : Amount}
-    (haction : st.action = Action.depositWithFee r₀ recip pool ua pa bg dpid sa)
+    {recip : ActorId} {ua pa : Amount} {dpid : DepositId} {sa : Amount}
+    (haction : st.action = Action.depositWithFee recip ua pa dpid sa)
     (h : BridgeAdmissibleWith verify P dep es st)
     (r : ResourceId) :
     TotalSupply (apply_bridge_admissible_with verify P dep es st idx h).base r
-      = TotalSupply es.base r + (if r₀ = r then ua + pa else 0) := by
+      = TotalSupply es.base r + (if 0 = r then ua + pa else 0) := by
   rw [depositWithFee_step_base haction h]
-  have hpre : (Laws.depositWithFee r₀ recip pool ua pa bg dpid sa
+  have hpre : (Laws.depositWithFee 0 recip gasPoolActor ua pa sa
       ammReserveActor).pre es.base := by
     have hp := h.1.2.2.2.1
     rw [haction] at hp
     exact hp
-  by_cases hr : r₀ = r
+  by_cases hr : (0 : ResourceId) = r
   · subst hr
     rw [if_pos rfl]
-    exact totalSupply_after_depositWithFee r₀ recip pool ua pa bg dpid sa
+    exact totalSupply_after_depositWithFee 0 recip gasPoolActor ua pa sa
       ammReserveActor es.base hpre
   · rw [if_neg hr, Nat.add_zero]
     unfold TotalSupply
-    rw [Laws.depositWithFee_other_resource_untouched r₀ r recip pool ua pa bg dpid
+    rw [Laws.depositWithFee_other_resource_untouched 0 r recip gasPoolActor ua pa
           sa ammReserveActor es.base hr]
 
 /-! ## Withdrawal-ledger deltas
@@ -235,63 +232,6 @@ The `withdraw` step appends a `PendingWithdrawal` at the fresh key
 `totalWithdrawn` fold is a `pending.insert` at an absent key.  The
 freshness of `nextWdId` is the reachability invariant
 `WithdrawalsMonotonic` below (it is *not* an admissibility fact). -/
-
-/-- List-sum form of a `Nat`-projecting fold over the `pending` map.
-    The withdrawal-ledger analogue of `Accounting.depositFold_eq_listSum`
-    (re-derived here because that helper is `private`). -/
-private theorem pendingFold_eq_listSum (f : PendingWithdrawal → Nat)
-    (m : TreeMap WithdrawalId PendingWithdrawal compare) :
-    m.foldl (fun acc _ wd => acc + f wd) 0 =
-    (m.toList.map (fun p => f p.2)).sum := by
-  have hmap : m.foldl (fun acc _ wd => acc + f wd) 0 =
-      (m.toList.map (fun p => f p.2)).foldl (· + ·) 0 := by
-    rw [TreeMap.foldl_eq_foldl_toList]
-    generalize m.toList = l
-    suffices h : ∀ (acc : Nat),
-        l.foldl (fun a b => a + f b.2) acc =
-        (l.map (fun p => f p.2)).foldl (· + ·) acc by
-      exact h 0
-    intro acc
-    induction l generalizing acc with
-    | nil => rfl
-    | cons _ _ ih => simp only [List.foldl, List.map_cons]; exact ih _
-  rw [hmap, ← List.sum_eq_foldl_nat]
-
-/-- Fresh-insert delta for a projected `pending` fold: inserting a fresh
-    `(k, v)` increases the fold by exactly `f v`.  Reduces to `List.sum`
-    permutation invariance via `TreeMap.toList_insert_perm`, exactly as
-    `Accounting.depositFold_insert_absent` does for the deposit ledger. -/
-private theorem pendingFold_insert_absent (f : PendingWithdrawal → Nat)
-    (m : TreeMap WithdrawalId PendingWithdrawal compare) (k : WithdrawalId)
-    (v : PendingWithdrawal) (h : ¬ k ∈ m) :
-    (m.insert k v).foldl (fun acc _ wd => acc + f wd) 0 =
-    m.foldl (fun acc _ wd => acc + f wd) 0 + f v := by
-  rw [pendingFold_eq_listSum f (m.insert k v), pendingFold_eq_listSum f m]
-  have hperm :
-      (m.insert k v).toList.Perm
-        (⟨k, v⟩ :: m.toList.filter (fun x => decide ¬(k == x.fst) = true)) :=
-    TreeMap.toList_insert_perm
-  have hfilter :
-      m.toList.filter (fun x => decide ¬(k == x.fst) = true) = m.toList := by
-    apply List.filter_eq_self.mpr
-    intro p hp
-    simp only [decide_eq_true_eq]
-    intro hbeq
-    apply h
-    rcases p with ⟨pk, pv⟩
-    have hk : k = pk := LawfulBEq.eq_of_beq hbeq
-    rw [hk, TreeMap.mem_iff_isSome_getElem?,
-        TreeMap.mem_toList_iff_getElem?_eq_some.mp hp]
-    rfl
-  rw [hfilter] at hperm
-  have hperm_vals :
-      ((m.insert k v).toList.map (fun p => f p.2)).Perm
-        (f v :: m.toList.map (fun p => f p.2)) := by
-    have := hperm.map (fun p => f p.2)
-    simpa using this
-  rw [hperm_vals.sum_nat]
-  simp only [List.sum_cons]
-  omega
 
 /-- Withdrawal ids are assigned monotonically: every id present in
     `pending` is strictly below `nextWdId`, the next id to assign.  This
@@ -332,7 +272,7 @@ theorem withdraw_step_withdrawn
     rfl
   unfold totalWithdrawn
   rw [hbridge]
-  exact pendingFold_insert_absent (fun wd => PendingWithdrawal.amountAt wd r)
+  exact ledgerSum_insert_absent (fun wd => PendingWithdrawal.amountAt wd r)
     es.bridge.pending es.bridge.nextWdId
     { resource := r₀, recipient := rcp, amount := amt, l2LogIndex := idx,
             wdId := es.bridge.nextWdId }
@@ -365,9 +305,8 @@ theorem depositWithFee_step_withdrawn
     {verify : PublicKey → ByteArray → Signature → Bool}
     {P : AuthorityPolicy} {dep : ByteArray} {es : ExtendedState}
     {st : SignedAction} {idx : Nat}
-    {r₀ : ResourceId} {recip pool : ActorId} {ua pa : Amount}
-    {bg : Nat} {dpid : DepositId} {sa : Amount}
-    (haction : st.action = Action.depositWithFee r₀ recip pool ua pa bg dpid sa)
+    {recip : ActorId} {ua pa : Amount} {dpid : DepositId} {sa : Amount}
+    (haction : st.action = Action.depositWithFee recip ua pa dpid sa)
     (h : BridgeAdmissibleWith verify P dep es st)
     (r : ResourceId) :
     totalWithdrawn (apply_bridge_admissible_with verify P dep es st idx h) r
@@ -382,12 +321,8 @@ theorem depositWithFee_step_withdrawn
 
 /-! ## Deposit-ledger deltas
 
-`totalDeposited` reads only `es.bridge.consumed`, so each delta lifts the
-existing GP.4.2 `*_step_eq_*` deltas (stated on `{es with bridge := …}`)
-to the production stepper via `totalDeposited_unchanged_when_bridge_eq`
-(the two states share a `bridge`).  The deposit-id freshness side
-condition is discharged from the `BridgeAdmissibleWith` uniqueness
-conjunct. -/
+A deposit records its amount under an id `BridgeAdmissibleWith` has just
+checked is unused, so its effect is one new ledger entry. -/
 
 /-- Deposit-ledger delta of a `deposit` bridge step: `totalDeposited` at
     `r` rises by `amt` if the deposit is for `r`, else is unchanged. -/
@@ -404,50 +339,41 @@ theorem deposit_step_deposited
   have hfresh : ¬ dpid ∈ es.bridge.consumed := by
     have hc := h.depositIdFresh r₀ recip amt dpid haction
     rw [TreeMap.mem_iff_contains, hc]; simp
-  have hbeq : (apply_bridge_admissible_with verify P dep es st idx h).bridge
-      = ({ es with bridge := applyActionToBridgeState es.bridge (Action.deposit r₀ recip amt dpid) idx } : ExtendedState).bridge := by
-    show applyActionToBridgeState es.bridge st.action idx
-        = applyActionToBridgeState es.bridge (Action.deposit r₀ recip amt dpid) idx
+  have hbridge : (apply_bridge_admissible_with verify P dep es st idx h).bridge
+      = es.bridge.markConsumed dpid { resource := r₀, amount := amt } := by
+    show applyActionToBridgeState es.bridge st.action idx = _
     rw [haction]
-  rw [totalDeposited_unchanged_when_bridge_eq _ _ hbeq r]
-  have hU := totalUserDeposited_step_eq_deposit es r₀ recip amt dpid idx r hfresh
-  have hP := totalPoolDeposited_step_eq_deposit es r₀ recip amt dpid idx r hfresh
-  have hSplit1 := totalUserDeposited_plus_pool_eq_totalDeposited
-    ({ es with bridge := applyActionToBridgeState es.bridge (Action.deposit r₀ recip amt dpid) idx } : ExtendedState) r
-  have hSplit2 := totalUserDeposited_plus_pool_eq_totalDeposited es r
-  omega
+    rfl
+  unfold totalDeposited
+  rw [hbridge]
+  exact ledgerSum_insert_absent (fun rec => DepositRecord.amountAt rec r)
+    es.bridge.consumed dpid _ hfresh
 
-/-- Deposit-ledger delta of a `depositWithFee` bridge step:
-    `totalDeposited` at `r` rises by `userAmount + poolAmount` if the
-    deposit is for `r`, else is unchanged. -/
+/-- Deposit-ledger delta of a `depositWithFee` bridge step: ETH deposits
+    rise by `userAmount + poolAmount`, every other resource is
+    unchanged. -/
 theorem depositWithFee_step_deposited
     {verify : PublicKey → ByteArray → Signature → Bool}
     {P : AuthorityPolicy} {dep : ByteArray} {es : ExtendedState}
     {st : SignedAction} {idx : Nat}
-    {r₀ : ResourceId} {recip pool : ActorId} {ua pa : Amount}
-    {bg : Nat} {dpid : DepositId} {sa : Amount}
-    (haction : st.action = Action.depositWithFee r₀ recip pool ua pa bg dpid sa)
+    {recip : ActorId} {ua pa : Amount} {dpid : DepositId} {sa : Amount}
+    (haction : st.action = Action.depositWithFee recip ua pa dpid sa)
     (h : BridgeAdmissibleWith verify P dep es st)
     (r : ResourceId) :
     totalDeposited (apply_bridge_admissible_with verify P dep es st idx h) r
-      = totalDeposited es r + (if r₀ = r then ua + pa else 0) := by
+      = totalDeposited es r + (if 0 = r then ua + pa else 0) := by
   have hfresh : ¬ dpid ∈ es.bridge.consumed := by
-    have hc := h.depositWithFeeIdFresh r₀ recip pool ua pa bg dpid sa haction
+    have hc := h.depositWithFeeIdFresh recip ua pa dpid sa haction
     rw [TreeMap.mem_iff_contains, hc]; simp
-  have hbeq : (apply_bridge_admissible_with verify P dep es st idx h).bridge
-      = ({ es with bridge := applyActionToBridgeState es.bridge (Action.depositWithFee r₀ recip pool ua pa bg dpid sa) idx } : ExtendedState).bridge := by
-    show applyActionToBridgeState es.bridge st.action idx
-        = applyActionToBridgeState es.bridge (Action.depositWithFee r₀ recip pool ua pa bg dpid sa) idx
+  have hbridge : (apply_bridge_admissible_with verify P dep es st idx h).bridge
+      = es.bridge.markConsumed dpid { resource := 0, amount := ua + pa } := by
+    show applyActionToBridgeState es.bridge st.action idx = _
     rw [haction]
-  rw [totalDeposited_unchanged_when_bridge_eq _ _ hbeq r,
-      ← totalUserDeposited_plus_pool_eq_totalDeposited
-        ({ es with bridge := applyActionToBridgeState es.bridge (Action.depositWithFee r₀ recip pool ua pa bg dpid sa) idx } : ExtendedState) r,
-      totalUserDeposited_step_eq es r₀ recip pool ua pa bg dpid sa idx r hfresh,
-      totalPoolDeposited_step_eq es r₀ recip pool ua pa bg dpid sa idx r hfresh,
-      ← totalUserDeposited_plus_pool_eq_totalDeposited es r]
-  by_cases hr : r₀ = r
-  · simp only [if_pos hr]; omega
-  · simp only [if_neg hr]; omega
+    rfl
+  unfold totalDeposited
+  rw [hbridge]
+  exact ledgerSum_insert_absent (fun rec => DepositRecord.amountAt rec r)
+    es.bridge.consumed dpid _ hfresh
 
 /-- Deposit-ledger delta of a `withdraw` bridge step: `totalDeposited`
     is unchanged (`withdraw` mutates `pending`, leaving `consumed`). -/
@@ -461,12 +387,13 @@ theorem withdraw_step_deposited
     (r : ResourceId) :
     totalDeposited (apply_bridge_admissible_with verify P dep es st idx h) r
       = totalDeposited es r := by
-  obtain ⟨hU, hP⟩ := accounting_userpool_delta_withdraw verify P dep es st idx h
-    ⟨r₀, sender, amt, rcp, haction⟩ r
-  have hSplit1 := totalUserDeposited_plus_pool_eq_totalDeposited
-    (apply_bridge_admissible_with verify P dep es st idx h) r
-  have hSplit2 := totalUserDeposited_plus_pool_eq_totalDeposited es r
-  omega
+  have hconsumed : (apply_bridge_admissible_with verify P dep es st idx h).bridge.consumed
+      = es.bridge.consumed := by
+    show (applyActionToBridgeState es.bridge st.action idx).consumed = es.bridge.consumed
+    rw [haction]
+    rfl
+  unfold totalDeposited
+  rw [hconsumed]
 
 /-- One bridge step preserves `WithdrawalsMonotonic`.  Deposits leave
     `pending` / `nextWdId` untouched; a withdrawal inserts at `nextWdId`
@@ -485,16 +412,16 @@ theorem withdrawalsMonotonic_step
       intro k hmem
       have hb : (apply_bridge_admissible_with verify P dep es st idx h).bridge
           = es.bridge.markConsumed dpid
-              { resource := r₀, userAmount := amt, poolAmount := 0, budgetGrant := 0 } := by
+              { resource := r₀, amount := amt } := by
         show applyActionToBridgeState es.bridge st.action idx = _
         rw [haction]; rfl
       rw [hb] at hmem ⊢
       exact hmono k hmem
-  | depositWithFee r₀ recip pool ua pa bg dpid =>
+  | depositWithFee recip ua pa dpid sa =>
       intro k hmem
       have hb : (apply_bridge_admissible_with verify P dep es st idx h).bridge
           = es.bridge.markConsumed dpid
-              { resource := r₀, userAmount := ua, poolAmount := pa, budgetGrant := bg } := by
+              { resource := 0, amount := ua + pa } := by
         show applyActionToBridgeState es.bridge st.action idx = _
         rw [haction]; rfl
       rw [hb] at hmem ⊢
@@ -538,7 +465,7 @@ theorem withdrawalsMonotonic_step
       have hD := deposit_step_deposited (idx := idx) haction h r
       show _ + _ = _
       omega
-  | depositWithFee r₀ recip pool ua pa bg dpid =>
+  | depositWithFee recip ua pa dpid sa =>
       have hW := depositWithFee_step_withdrawn (idx := idx) haction h r
       have hS := depositWithFee_step_supply (idx := idx) haction h r
       have hD := depositWithFee_step_deposited (idx := idx) haction h r

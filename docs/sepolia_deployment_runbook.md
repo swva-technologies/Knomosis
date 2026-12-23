@@ -344,13 +344,12 @@ With no genesis key at all the launcher warns, and nothing signed is admitted.
 Daemon roles + the exact per-daemon flags are in
 `docs/dev_history/rust_host_runtime_plan.md` and each crate's `--help`.
 
-**Budget policy.**  The kernel always runs a per-actor budget; a
-genesis without budget flags is `bounded 0 1 0 0`, which refuses every
-action but the bridge actor's.  The launcher therefore always passes one:
-`FREE_TIER=1000` actions per actor per epoch at `ACTION_COST=1`, with a
-new epoch every `EPOCH_LENGTH=1000` accepted actions.  Set those (and
-`CURRENT_EPOCH`, at least 1) before the first start: they seed the genesis
-state, so they are fixed for the life of the log.
+**Action budgets.**  Every actor but the bridge pays for its actions from
+a prepaid budget that starts at zero: `ACTION_COST` units an action
+(default 1), one unit per gwei of ETH.  A user gets units from the fee of
+an ETH deposit, from ETH sent along with a token deposit, or by signing
+`topUpActionBudget` with L2 ETH.  Set `ACTION_COST` before the first
+start: it seeds the genesis state, so it is fixed for the life of the log.
 
 ---
 
@@ -392,10 +391,10 @@ server-to-server topology (§7.1) is preferred.
 | Method + path | Purpose |
 |---------------|---------|
 | `GET /readyz` | readiness (auth-exempt) — 200 once host+subscribe+indexer are reachable |
-| `GET /v1/info` | deploymentId, **`l2ChainId`**, admission stage, wire-protocol versions, indexer cursor, budget policy |
+| `GET /v1/info` | deploymentId, **`l2ChainId`**, admission stage, wire-protocol versions, indexer cursor, action cost |
 | `POST /rpc` | read-only Ethereum JSON-RPC shim (auth-exempt) for wallet "Add Network": `eth_chainId` / `net_version` / `eth_blockNumber` / `web3_clientVersion` (§7.4) |
 | `GET /v1/actors/{id}/balances` · `…/balances/{resource}` | per-actor balances (ETag/304 revalidation) |
-| `GET /v1/actors/{id}/budget` | current-epoch budget view |
+| `GET /v1/actors/{id}/budget` | the actor's prepaid action budget |
 | `GET /v1/pools/{pool}?resource={0\|1}` | gas-pool ledger (0=ETH, 1=BOLD) |
 | `POST /v1/actions` | submit a client-signed `SignedAction` (octet-stream or json+base64) → §5 verdict; `Idempotency-Key` dedups |
 | `GET /v1/events?since&limit&type` | cursor-paginated event backfill |

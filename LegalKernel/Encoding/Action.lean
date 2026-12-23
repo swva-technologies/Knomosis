@@ -48,10 +48,10 @@ The constructor-tag map (frozen):
   | 16  | `revokeLocalPolicy`  | (no fields)                                             |
   | 17  | RETIRED (`faultProofChallenge`) | the decoder refuses the tag; never reuse |
   | 18  | RETIRED (`faultProofResolution`) | the decoder refuses the tag; never reuse |
-  | 19  | `depositWithFee`     | `resource`, `recipient`, `poolActor`, `userAmount`, `poolAmount`, `budgetGrant`, `depositId`, `seedAmount` |
-  | 20  | `topUpActionBudget`  | `gasResource`, `gasAmount`, `budgetIncrement`, `poolActor` |
-  | 21  | `topUpActionBudgetFor` | `recipient`, `gasResource`, `gasAmount`, `budgetIncrement`, `poolActor` |
-  | 22  | `claimBudgetRefund`  | `gasResource`, `budgetUnits`, `weiPerBudgetUnit`, `poolActor` |
+  | 19  | `depositWithFee`     | `recipient`, `userAmount`, `poolAmount`, `depositId`, `seedAmount` |
+  | 20  | `topUpActionBudget`  | `recipient`, `units`                                    |
+  | 21  | RETIRED (`topUpActionBudgetFor`) | the decoder refuses the tag; never reuse |
+  | 22  | RETIRED (`claimBudgetRefund`) | the decoder refuses the tag; never reuse |
   | 23  | RETIRED (`ammSwap`)  | the excised L1-AMM mirror — the decoder refuses tag 23; never reuse |
   | 24  | `reclaimAmmReserves` | `r`, `amount`, `reserveActor`, `poolActor`              |
   | 25  | `reserveSwap`        | `fromResource`, `toResource`, `user`, `amountIn`, `minAmountOut`, `reserveActor` |
@@ -59,7 +59,7 @@ The constructor-tag map (frozen):
 The `Action.fieldsBounded` predicate captures the canonical-encoding
 bound on every numeric field: `< 2^256` for the wei-denominated amount
 fields, which ride the 33-byte CBE amount head, and `< 2^64` for
-identifiers, unit counts, nonces, epochs and deposit ids, which ride
+identifiers, unit counts, nonces and deposit ids, which ride
 the 9-byte uint head.  Round-trip and injectivity
 hold for `Action`s that satisfy `fieldsBounded`; outside that range
 the encoder is total but lossy.  Phase 5's runtime adaptor must gate
@@ -91,7 +91,7 @@ serialising. -/
 
 /-- The canonical-encoding bound on every numeric field of `a`:
     `< 2^256` for a wei-denominated amount, `< 2^64` for an
-    identifier, unit count, nonce, epoch, index or deposit id.  For
+    identifier, unit count, nonce, index or deposit id.  For
     `replaceKey`, the public key's byte length is the relevant bound.
     For `declareLocalPolicy` it is the policy's own
     `fieldsBounded`. -/
@@ -124,20 +124,12 @@ def Action.fieldsBounded : Action → Prop
       amount < 256 ^ 32
   | .declareLocalPolicy p           => LocalPolicy.fieldsBounded p
   | .revokeLocalPolicy              => True
-  -- Workstream GP (v1.0): depositWithFee + topUpActionBudget.
-  | .depositWithFee r recipient poolActor userAmount poolAmount budgetGrant depositId seedAmount =>
-      r.toNat < 256 ^ 8 ∧ recipient.toNat < 256 ^ 8 ∧ poolActor.toNat < 256 ^ 8 ∧
-      userAmount < 256 ^ 32 ∧ poolAmount < 256 ^ 32 ∧
-      budgetGrant < 256 ^ 8 ∧ depositId < 256 ^ 8 ∧ seedAmount < 256 ^ 32
-  | .topUpActionBudget gasResource gasAmount budgetIncrement poolActor =>
-      gasResource.toNat < 256 ^ 8 ∧ gasAmount < 256 ^ 32 ∧
-      budgetIncrement < 256 ^ 8 ∧ poolActor.toNat < 256 ^ 8
-  | .topUpActionBudgetFor recipient gasResource gasAmount budgetIncrement poolActor =>
-      recipient.toNat < 256 ^ 8 ∧ gasResource.toNat < 256 ^ 8 ∧
-      gasAmount < 256 ^ 32 ∧ budgetIncrement < 256 ^ 8 ∧ poolActor.toNat < 256 ^ 8
-  | .claimBudgetRefund gasResource budgetUnits weiPerBudgetUnit poolActor =>
-      gasResource.toNat < 256 ^ 8 ∧ budgetUnits < 256 ^ 8 ∧
-      weiPerBudgetUnit < 256 ^ 32 ∧ poolActor.toNat < 256 ^ 8
+  | .depositWithFee recipient userAmount poolAmount depositId seedAmount =>
+      -- The consumed-deposit record holds the sum.
+      recipient.toNat < 256 ^ 8 ∧ userAmount + poolAmount < 256 ^ 32 ∧
+      depositId < 256 ^ 8 ∧ seedAmount < 256 ^ 32
+  | .topUpActionBudget recipient units =>
+      recipient.toNat < 256 ^ 8 ∧ units < 256 ^ 8
   -- Workstream GP (GP.11.10): reclaimAmmReserves.
   | .reclaimAmmReserves r amount reserveActor poolActor =>
       r.toNat < 256 ^ 8 ∧ amount < 256 ^ 32 ∧
@@ -231,39 +223,19 @@ def Action.encode : Action → Stream
       Encodable.encode (T := LocalPolicy) p
   | .revokeLocalPolicy              =>
       Encodable.encode (T := Nat) 16
-  -- Workstream GP (v1.0): depositWithFee + topUpActionBudget.
-  | .depositWithFee r recipient poolActor userAmount poolAmount budgetGrant depositId seedAmount =>
+  | .depositWithFee recipient userAmount poolAmount depositId seedAmount =>
       Encodable.encode (T := Nat) 19 ++
-      Encodable.encode (T := Nat) r.toNat ++
       Encodable.encode (T := Nat) recipient.toNat ++
-      Encodable.encode (T := Nat) poolActor.toNat ++
       encodeAmount userAmount ++
       encodeAmount poolAmount ++
-      Encodable.encode (T := Nat) budgetGrant ++
       Encodable.encode (T := Nat) depositId ++
       encodeAmount seedAmount
-  | .topUpActionBudget gasResource gasAmount budgetIncrement poolActor =>
+  | .topUpActionBudget recipient units =>
       Encodable.encode (T := Nat) 20 ++
-      Encodable.encode (T := Nat) gasResource.toNat ++
-      encodeAmount gasAmount ++
-      Encodable.encode (T := Nat) budgetIncrement ++
-      Encodable.encode (T := Nat) poolActor.toNat
-  | .topUpActionBudgetFor recipient gasResource gasAmount budgetIncrement poolActor =>
-      Encodable.encode (T := Nat) 21 ++
       Encodable.encode (T := Nat) recipient.toNat ++
-      Encodable.encode (T := Nat) gasResource.toNat ++
-      encodeAmount gasAmount ++
-      Encodable.encode (T := Nat) budgetIncrement ++
-      Encodable.encode (T := Nat) poolActor.toNat
-  -- Workstream GP (GP.9.1): claimBudgetRefund.
-  | .claimBudgetRefund gasResource budgetUnits weiPerBudgetUnit poolActor =>
-      Encodable.encode (T := Nat) 22 ++
-      Encodable.encode (T := Nat) gasResource.toNat ++
-      Encodable.encode (T := Nat) budgetUnits ++
-      encodeAmount weiPerBudgetUnit ++
-      Encodable.encode (T := Nat) poolActor.toNat
-  -- Tag 23 (`ammSwap`) is RETIRED — no encode arm; the decoder
-  -- refuses the tag below.
+      Encodable.encode (T := Nat) units
+  -- Tags 21 to 23 are RETIRED: no encode arm, and the decoder refuses
+  -- them below.
   -- Workstream GP (GP.11.10): reclaimAmmReserves.
   | .reclaimAmmReserves r amount reserveActor poolActor =>
       Encodable.encode (T := Nat) 24 ++
@@ -458,84 +430,33 @@ def Action.decode (s : Stream) : Except DecodeError (Action × Stream) :=
     -- revokeLocalPolicy (no fields)
     .ok (.revokeLocalPolicy, s₁)
   | .ok (19, s₁) =>
-    -- depositWithFee (resource, recipient, poolActor, userAmount, poolAmount, budgetGrant, depositId)
+    -- depositWithFee (recipient, userAmount, poolAmount, depositId, seedAmount)
     match Action.readUInt64Field s₁ with
-    | .ok (r, s₂) =>
-      match Action.readUInt64Field s₂ with
-      | .ok (recipient, s₃) =>
-        match Action.readUInt64Field s₃ with
-        | .ok (poolActor, s₄) =>
-          match Action.readAmountField s₄ with
-          | .ok (userAmount, s₅) =>
+    | .ok (recipient, s₂) =>
+      match Action.readAmountField s₂ with
+      | .ok (userAmount, s₃) =>
+        match Action.readAmountField s₃ with
+        | .ok (poolAmount, s₄) =>
+          match Action.readNatField s₄ with
+          | .ok (depositId, s₅) =>
             match Action.readAmountField s₅ with
-            | .ok (poolAmount, s₆) =>
-              match Action.readNatField s₆ with
-              | .ok (budgetGrant, s₇) =>
-                match Action.readNatField s₇ with
-                | .ok (depositId, s₈) =>
-                  match Action.readAmountField s₈ with
-                  | .ok (seedAmount, s₉) =>
-                    .ok (.depositWithFee r recipient poolActor userAmount
-                            poolAmount budgetGrant depositId seedAmount, s₉)
-                  | .error e => .error e
-                | .error e => .error e
-              | .error e => .error e
+            | .ok (seedAmount, s₆) =>
+              .ok (.depositWithFee recipient userAmount poolAmount depositId seedAmount, s₆)
             | .error e => .error e
           | .error e => .error e
         | .error e => .error e
       | .error e => .error e
     | .error e => .error e
   | .ok (20, s₁) =>
-    -- topUpActionBudget (gasResource, gasAmount, budgetIncrement, poolActor)
-    match Action.readUInt64Field s₁ with
-    | .ok (gasResource, s₂) =>
-      match Action.readAmountField s₂ with
-      | .ok (gasAmount, s₃) =>
-        match Action.readNatField s₃ with
-        | .ok (budgetIncrement, s₄) =>
-          match Action.readUInt64Field s₄ with
-          | .ok (poolActor, s₅) =>
-            .ok (.topUpActionBudget gasResource gasAmount budgetIncrement poolActor, s₅)
-          | .error e => .error e
-        | .error e => .error e
-      | .error e => .error e
-    | .error e => .error e
-  | .ok (21, s₁) =>
-    -- topUpActionBudgetFor (recipient, gasResource, gasAmount, budgetIncrement, poolActor)
+    -- topUpActionBudget (recipient, units)
     match Action.readUInt64Field s₁ with
     | .ok (recipient, s₂) =>
-      match Action.readUInt64Field s₂ with
-      | .ok (gasResource, s₃) =>
-        match Action.readAmountField s₃ with
-        | .ok (gasAmount, s₄) =>
-          match Action.readNatField s₄ with
-          | .ok (budgetIncrement, s₅) =>
-            match Action.readUInt64Field s₅ with
-            | .ok (poolActor, s₆) =>
-              .ok (.topUpActionBudgetFor recipient gasResource gasAmount
-                      budgetIncrement poolActor, s₆)
-            | .error e => .error e
-          | .error e => .error e
-        | .error e => .error e
-      | .error e => .error e
-    | .error e => .error e
-  | .ok (22, s₁) =>
-    -- claimBudgetRefund (gasResource, budgetUnits, weiPerBudgetUnit, poolActor)
-    match Action.readUInt64Field s₁ with
-    | .ok (gasResource, s₂) =>
       match Action.readNatField s₂ with
-      | .ok (budgetUnits, s₃) =>
-        match Action.readAmountField s₃ with
-        | .ok (weiPerBudgetUnit, s₄) =>
-          match Action.readUInt64Field s₄ with
-          | .ok (poolActor, s₅) =>
-            .ok (.claimBudgetRefund gasResource budgetUnits weiPerBudgetUnit poolActor, s₅)
-          | .error e => .error e
-        | .error e => .error e
+      | .ok (units, s₃) => .ok (.topUpActionBudget recipient units, s₃)
       | .error e => .error e
     | .error e => .error e
-  -- Tag 23 (`ammSwap`) is RETIRED: it falls through to the
-  -- unknown-tag refusal below, exactly like a never-assigned tag.
+  -- Tags 21 to 23 are RETIRED: they fall through to the unknown-tag
+  -- refusal below, exactly like a never-assigned tag.
   | .ok (24, s₁) =>
     -- reclaimAmmReserves (r, amount, reserveActor, poolActor)
     match Action.readUInt64Field s₁ with
@@ -858,127 +779,37 @@ theorem action_roundtrip (a : Action) (rest : Stream) (h : Action.fieldsBounded 
     show Action.decode (Action.encode .revokeLocalPolicy ++ rest) = .ok (_, rest)
     unfold Action.encode Action.decode
     rw [nat_roundtrip 16 _ (by decide)]
-  | depositWithFee r recipient poolActor userAmount poolAmount budgetGrant depositId seedAmount =>
-    obtain ⟨_, _, _, h4, h5, h6, h7, h8⟩ := h
+  | depositWithFee recipient userAmount poolAmount depositId seedAmount =>
+    obtain ⟨_, h23, h4, h5⟩ := h
+    have h2 := Nat.lt_of_le_of_lt (Nat.le_add_right userAmount poolAmount) h23
+    have h3 := Nat.lt_of_le_of_lt (Nat.le_add_left poolAmount userAmount) h23
     show Action.decode (Action.encode
-            (.depositWithFee r recipient poolActor userAmount poolAmount budgetGrant
-              depositId seedAmount) ++ rest)
+            (.depositWithFee recipient userAmount poolAmount depositId seedAmount) ++ rest)
         = .ok (_, rest)
     unfold Action.encode Action.decode
-    rw [show
-      Encodable.encode (T := Nat) 19 ++ Encodable.encode (T := Nat) r.toNat ++
-        Encodable.encode (T := Nat) recipient.toNat ++
-        Encodable.encode (T := Nat) poolActor.toNat ++
-        encodeAmount userAmount ++
-        encodeAmount poolAmount ++
-        Encodable.encode (T := Nat) budgetGrant ++
-        Encodable.encode (T := Nat) depositId ++
-        encodeAmount seedAmount ++ rest =
-      Encodable.encode (T := Nat) 19 ++ (Encodable.encode (T := Nat) r.toNat ++
-        (Encodable.encode (T := Nat) recipient.toNat ++
-        (Encodable.encode (T := Nat) poolActor.toNat ++
-        (encodeAmount userAmount ++
-        (encodeAmount poolAmount ++
-        (Encodable.encode (T := Nat) budgetGrant ++
-        (Encodable.encode (T := Nat) depositId ++
-        (encodeAmount seedAmount ++ rest))))))))
-        from by simp [List.append_assoc]]
+    simp only [List.append_assoc]
     rw [nat_roundtrip 19 _ (by decide)]
     dsimp only
-    rw [readUInt64Field_roundtrip r _]
-    dsimp only
     rw [readUInt64Field_roundtrip recipient _]
     dsimp only
-    rw [readUInt64Field_roundtrip poolActor _]
+    rw [readAmountField_roundtrip userAmount _ h2]
     dsimp only
-    rw [readAmountField_roundtrip userAmount _ h4]
+    rw [readAmountField_roundtrip poolAmount _ h3]
     dsimp only
-    rw [readAmountField_roundtrip poolAmount _ h5]
+    rw [readNatField_roundtrip depositId _ h4]
     dsimp only
-    rw [readNatField_roundtrip budgetGrant _ h6]
-    dsimp only
-    rw [readNatField_roundtrip depositId _ h7]
-    dsimp only
-    rw [readAmountField_roundtrip seedAmount rest h8]
-  | topUpActionBudget gasResource gasAmount budgetIncrement poolActor =>
-    obtain ⟨_, h2, h3, _⟩ := h
-    show Action.decode (Action.encode
-            (.topUpActionBudget gasResource gasAmount budgetIncrement poolActor) ++ rest)
+    rw [readAmountField_roundtrip seedAmount rest h5]
+  | topUpActionBudget recipient units =>
+    obtain ⟨_, h2⟩ := h
+    show Action.decode (Action.encode (.topUpActionBudget recipient units) ++ rest)
         = .ok (_, rest)
     unfold Action.encode Action.decode
-    rw [show
-      Encodable.encode (T := Nat) 20 ++ Encodable.encode (T := Nat) gasResource.toNat ++
-        encodeAmount gasAmount ++
-        Encodable.encode (T := Nat) budgetIncrement ++
-        Encodable.encode (T := Nat) poolActor.toNat ++ rest =
-      Encodable.encode (T := Nat) 20 ++ (Encodable.encode (T := Nat) gasResource.toNat ++
-        (encodeAmount gasAmount ++
-        (Encodable.encode (T := Nat) budgetIncrement ++
-        (Encodable.encode (T := Nat) poolActor.toNat ++ rest))))
-        from by simp [List.append_assoc]]
+    simp only [List.append_assoc]
     rw [nat_roundtrip 20 _ (by decide)]
     dsimp only
-    rw [readUInt64Field_roundtrip gasResource _]
-    dsimp only
-    rw [readAmountField_roundtrip gasAmount _ h2]
-    dsimp only
-    rw [readNatField_roundtrip budgetIncrement _ h3]
-    dsimp only
-    rw [readUInt64Field_roundtrip poolActor rest]
-  | topUpActionBudgetFor recipient gasResource gasAmount budgetIncrement poolActor =>
-    obtain ⟨_, _, h3, h4, _⟩ := h
-    show Action.decode (Action.encode
-            (.topUpActionBudgetFor recipient gasResource gasAmount budgetIncrement poolActor) ++ rest)
-        = .ok (_, rest)
-    unfold Action.encode Action.decode
-    rw [show
-      Encodable.encode (T := Nat) 21 ++ Encodable.encode (T := Nat) recipient.toNat ++
-        Encodable.encode (T := Nat) gasResource.toNat ++
-        encodeAmount gasAmount ++
-        Encodable.encode (T := Nat) budgetIncrement ++
-        Encodable.encode (T := Nat) poolActor.toNat ++ rest =
-      Encodable.encode (T := Nat) 21 ++ (Encodable.encode (T := Nat) recipient.toNat ++
-        (Encodable.encode (T := Nat) gasResource.toNat ++
-        (encodeAmount gasAmount ++
-        (Encodable.encode (T := Nat) budgetIncrement ++
-        (Encodable.encode (T := Nat) poolActor.toNat ++ rest)))))
-        from by simp [List.append_assoc]]
-    rw [nat_roundtrip 21 _ (by decide)]
-    dsimp only
     rw [readUInt64Field_roundtrip recipient _]
     dsimp only
-    rw [readUInt64Field_roundtrip gasResource _]
-    dsimp only
-    rw [readAmountField_roundtrip gasAmount _ h3]
-    dsimp only
-    rw [readNatField_roundtrip budgetIncrement _ h4]
-    dsimp only
-    rw [readUInt64Field_roundtrip poolActor rest]
-  | claimBudgetRefund gasResource budgetUnits weiPerBudgetUnit poolActor =>
-    obtain ⟨_, h2, h3, _⟩ := h
-    show Action.decode (Action.encode
-            (.claimBudgetRefund gasResource budgetUnits weiPerBudgetUnit poolActor) ++ rest)
-        = .ok (_, rest)
-    unfold Action.encode Action.decode
-    rw [show
-      Encodable.encode (T := Nat) 22 ++ Encodable.encode (T := Nat) gasResource.toNat ++
-        Encodable.encode (T := Nat) budgetUnits ++
-        encodeAmount weiPerBudgetUnit ++
-        Encodable.encode (T := Nat) poolActor.toNat ++ rest =
-      Encodable.encode (T := Nat) 22 ++ (Encodable.encode (T := Nat) gasResource.toNat ++
-        (Encodable.encode (T := Nat) budgetUnits ++
-        (encodeAmount weiPerBudgetUnit ++
-        (Encodable.encode (T := Nat) poolActor.toNat ++ rest))))
-        from by simp [List.append_assoc]]
-    rw [nat_roundtrip 22 _ (by decide)]
-    dsimp only
-    rw [readUInt64Field_roundtrip gasResource _]
-    dsimp only
-    rw [readNatField_roundtrip budgetUnits _ h2]
-    dsimp only
-    rw [readAmountField_roundtrip weiPerBudgetUnit _ h3]
-    dsimp only
-    rw [readUInt64Field_roundtrip poolActor rest]
+    rw [readNatField_roundtrip units rest h2]
   | reclaimAmmReserves r amount reserveActor poolActor =>
     obtain ⟨_, h2, _, _⟩ := h
     show Action.decode (Action.encode
@@ -1102,10 +933,8 @@ theorem Action.tag_matches_encode_tag (a : Action) :
          Encodable.encode (T := Nat) (Action.tag .revokeLocalPolicy) ++ []
     rw [List.append_nil]
     rfl
-  | depositWithFee _ _ _ _ _ _ _ _  => exact ⟨_, rfl⟩
-  | topUpActionBudget _ _ _ _     => exact ⟨_, rfl⟩
-  | topUpActionBudgetFor _ _ _ _ _ => exact ⟨_, rfl⟩
-  | claimBudgetRefund _ _ _ _     => exact ⟨_, rfl⟩
+  | depositWithFee _ _ _ _ _  => exact ⟨_, rfl⟩
+  | topUpActionBudget _ _     => exact ⟨_, rfl⟩
   | reclaimAmmReserves _ _ _ _    => exact ⟨_, rfl⟩
   | reserveSwap _ _ _ _ _ _       => exact ⟨_, rfl⟩
 

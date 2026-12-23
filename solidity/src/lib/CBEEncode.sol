@@ -75,7 +75,7 @@ library CBEEncode {
     /// @notice Encode a `Nat` as the canonical 9-byte CBE uint.
     ///
     /// @dev    The form every counter-shaped cell takes: nonces, the
-    ///         withdrawal-id counter, the epoch-budget components, and
+    ///         withdrawal-id counter, budgets, the action cost, and
     ///         the 0/1 booleans.
     ///
     /// @param  n the value; must be below `2^64`.
@@ -117,23 +117,5 @@ library CBEEncode {
         return bytes.concat(
             bytes1(CBE_TAG_BYTES), _head(payload.length), payload
         );
-    }
-
-    /// @notice Encode an epoch-budget cell: two uints in sequence.
-    ///
-    /// @dev    Both components in ONE cell, so a proof cannot open the
-    ///         balance without also fixing the epoch it belongs to —
-    ///         reading them apart would let a stale-epoch balance be
-    ///         presented as current.
-    ///
-    /// @param  lastSeenEpoch the epoch the budget was last normalised in.
-    /// @param  budgetBalance the remaining budget.
-    /// @return the 18-byte encoding.
-    function epochBudgetValue(uint256 lastSeenEpoch, uint256 budgetBalance)
-        internal
-        pure
-        returns (bytes memory)
-    {
-        return bytes.concat(uintValue(lastSeenEpoch), uintValue(budgetBalance));
     }
 }

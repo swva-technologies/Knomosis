@@ -35,7 +35,7 @@ abstract contract BoldTestSupport is Test {
     ///         changing it.
     ///
     ///         So this is an INDEPENDENT literal, and
-    ///         `BridgeFeeSplitBold.test_boldConstants_pinned` compares it
+    ///         `BoldDeposit.test_boldConstants_pinned` compares it
     ///         against the deployed constant.  Two independent values
     ///         and one assertion between them; previously the same
     ///         literal appeared eighteen times across twelve files, any

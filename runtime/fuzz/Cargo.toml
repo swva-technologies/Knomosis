@@ -46,6 +46,7 @@ arbitrary = { version = "1", features = ["derive"] }
 # The crates under test, by path.  Pinned to the workspace crates so a
 # signature change breaks `cargo +nightly fuzz build` in CI (the
 # API-drift guard).
+knomosis-gateway = { path = "../knomosis-gateway" }
 knomosis-host = { path = "../knomosis-host" }
 knomosis-l1-ingest = { path = "../knomosis-l1-ingest" }
 knomosis-indexer = { path = "../knomosis-indexer" }
@@ -85,6 +86,20 @@ bench = false
 [[bin]]
 name = "observer_terminate_bundle_json"
 path = "fuzz_targets/observer_terminate_bundle_json.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "gateway_read_request"
+path = "fuzz_targets/gateway_read_request.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "event_decode_lean_differential"
+path = "fuzz_targets/event_decode_lean_differential.rs"
 test = false
 doc = false
 bench = false

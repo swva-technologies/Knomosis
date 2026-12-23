@@ -59,7 +59,7 @@ structure KernelStep where
   /-- The 32-byte commit of the claimed post-state. -/
   postStateCommit : StateCommit
   /-- The entry's log index: the one the runtime applies it at.  A
-      withdrawal records it and the budget epoch turns on it.  On L1
+      withdrawal records it.  On L1
       the game supplies `g.low.idx` rather than reading it from the
       caller. -/
   l2LogIndex      : Nat
@@ -121,7 +121,7 @@ theorem bundleShapeOk_of_kernelStepApply {step : KernelStep} {r : StateCommit}
   · cases h
 
 /-- **An empty bundle is refused.**  Every step writes the signer's
-    nonce and epoch budget, so the verifier's cell list is never empty
+    nonce and budget, so the verifier's cell list is never empty
     and an empty bundle fails the shape check. -/
 theorem kernelStepApply_empty_bundle_refused
     (pre : StateCommit) (sa : SignedAction) (claim : StateCommit)
@@ -131,7 +131,7 @@ theorem kernelStepApply_empty_bundle_refused
           postStateCommit := claim, l2LogIndex := idx,
           bundle := { cells := [], proof := wire } } = none := by
   unfold kernelStepApply verifierPostRootMultiWith
-  -- The frontier leads with the budget-policy cell on every variant, so
+  -- The frontier leads with the action-cost cell on every variant, so
   -- it is never empty and an empty submission fails the shape check.
   simp [bundleShapeOk, verifierWriteCells, frontierShapeOk_nil_of_cons]
 

@@ -602,8 +602,8 @@ contract KnomosisFaultProofGame is ReentrancyGuard {
         //
         // `g.low.idx` is the disputed entry's log index, the one its
         // leaf opened at above and the one the L2 runtime applied it
-        // at.  A withdrawal records it and the budget epoch turns on
-        // it, so the game supplies it rather than the caller.
+        // at.  A withdrawal records it, so the game supplies it rather
+        // than the caller.
         bytes32 computedPostCommit = stepVM.executeStepToRootMulti(
             g.low.commit, actionKind, actionFields, signer,
             g.low.idx, opened, proof);
@@ -1046,11 +1046,10 @@ contract KnomosisFaultProofGame is ReentrancyGuard {
         //
         // `widestFrontier` is the probe because it exists only on the
         // multiproof build and its answer is checkable: the widest
-        // adjudicable write set plus the budget-policy cell, which
+        // adjudicable write set plus the action-cost cell, which
         // must fit the opening cap the same contract publishes.  The
         // probe buffer carries slack over the step VM's own
-        // `PROBE_FIELD_BYTES` floor (160 since the Workstream SB
-        // 136-byte kind-19 layout) so a future layout widening moves
+        // `PROBE_FIELD_BYTES` floor (160) so a future layout widening moves
         // the floor without silently breaking this deploy-time check.
         uint256 widest = stepVM.widestFrontier(new bytes(256));
         require(widest > 0, "StepVMNotMultiproof");

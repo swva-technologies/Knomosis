@@ -36,7 +36,7 @@ contract InactiveMigration {
 
 /// @title BenchmarkGasV1_3Base
 /// @notice Workstream GP.11.9 — gas-cost benchmarks for the v1.3 L1
-///         operations (`depositETHWithFee`, `depositBoldWithFee`, the BOLD
+///         operations (`depositETHWithFee`, a BOLD `depositERC20`, the BOLD
 ///         `approve` prerequisite, and both
 ///         approval shapes, the BOLD circuit-breaker surface, the AMM kill
 ///         switch, the Liquity auto-trigger paths, and the
@@ -74,7 +74,7 @@ contract InactiveMigration {
 ///            verified: isolated-vs-unisolated deltas decode to the gas
 ///            as `21 000 + calldata − refunds` on all 21 GP.11.9
 ///            benchmarks (e.g. `closeBoldCircuit` +21 064 = 21 000 + 64;
-///            `depositBoldWithFee` +13 816 = 21 000 + 416 − 2 800
+///            `depositERC20` = 21 000 + calldata − 2 800
 ///            reentrancy-guard reset − 4 800 allowance-clear refund).
 ///         2. Alongside every gas entry the helper records
 ///            `<name>.calldata_gas` — the exact EIP-2028 intrinsic
@@ -146,9 +146,6 @@ abstract contract BenchmarkGasV1_3Base is Test, BoldTestSupport {
 
     /// @dev Liquidity-provider staging deposits (seed the AMM + pre-warm
     ///      the pool accumulators to their steady-state non-zero shape).
-    ///      100 ETH and 300 000 BOLD at the 5000-bps max fee with a
-    ///      3000-bps seed ratio leave reserves of exactly 15 ETH and
-    ///      45 000 BOLD — a realistic 1 ETH : 3000 BOLD spot price.
     uint256 internal constant LP_ETH_DEPOSIT = 100 ether;
     uint256 internal constant LP_BOLD_DEPOSIT = 300_000 ether;
     uint16 internal constant LP_FEE_BPS = 5000;
@@ -224,8 +221,7 @@ abstract contract BenchmarkGasV1_3Base is Test, BoldTestSupport {
     /// @notice The canonical benchmark deployment: BOLD-enabled, AMM at
     ///         the production-recommended 30% seed ratio, Liquity
     ///         auto-trigger enabled, kill-switch role wired, keyed
-    ///         attestor, full `[0, 5000]` fee band,
-    ///         1-gwei-per-budget-unit exchange rates on both legs.
+    ///         attestor, full `[0, 5000]` fee band.
     /// @param  migration_ The migration immutable: `address(0)` for the
     ///         initial-deployment shape (no successor planned), or a
     ///         not-yet-activated successor for the migration-wired shape
@@ -258,8 +254,6 @@ abstract contract BenchmarkGasV1_3Base is Test, BoldTestSupport {
                 tvlCap: type(uint256).max,
                 minFeeBps: 0,
                 maxFeeBps: 5000,
-                weiPerBudgetUnitEth: 1_000_000_000,
-                weiPerBudgetUnitBold: 1_000_000_000,
                 boldTokenAddress: BOLD,
                 boldTvlCap: type(uint256).max,
                 boldCircuitBreaker: BREAKER,
@@ -286,7 +280,7 @@ abstract contract BenchmarkGasV1_3Base is Test, BoldTestSupport {
     }
 
     /// @notice Pre-warm `b` to its steady-state shape: the LP's two
-    ///         max-fee deposits make `totalLockedValue` and
+    ///         deposits make `totalLockedValue` and
     ///         `boldTotalLockedValue` non-zero, so every benchmarked
     ///         call runs against warm (non-zero) accounting slots.
     ///         (The excised L1 AMM's book staging is gone with the
@@ -298,13 +292,13 @@ abstract contract BenchmarkGasV1_3Base is Test, BoldTestSupport {
         b.depositETHWithFee{value: LP_ETH_DEPOSIT}(LP_FEE_BPS);
         _mintApprove(b, lp, LP_BOLD_DEPOSIT);
         vm.prank(lp);
-        b.depositBoldWithFee(LP_BOLD_DEPOSIT, LP_FEE_BPS);
+        b.depositERC20(BOLD_RID, IERC20(BOLD), LP_BOLD_DEPOSIT);
     }
 }
 
 /// @title BenchmarkGasV1_3DepositsTest
 /// @notice GP.11.9 deposit benchmarks: the plain v1.0 `depositETH`
-///         reference point, `depositETHWithFee` / `depositBoldWithFee`
+///         reference point, `depositETHWithFee` and a BOLD `depositERC20`
 ///         each in the two recurring shapes — a user's FIRST deposit (the
 ///         per-depositor `depositNonce` slot is written 0 → 1, the
 ///         expensive fresh-SSTORE shape) and a REPEAT deposit (nonce
@@ -340,7 +334,7 @@ contract BenchmarkGasV1_3DepositsTest is BenchmarkGasV1_3Base {
         vm.prank(bob);
         bridge.depositETHWithFee{value: BENCH_ETH_AMOUNT}(BENCH_FEE_BPS);
         vm.prank(bob);
-        bridge.depositBoldWithFee(BENCH_BOLD_AMOUNT, BENCH_FEE_BPS);
+        bridge.depositERC20(BOLD_RID, IERC20(BOLD), BENCH_BOLD_AMOUNT);
         vm.prank(bob);
         MockBoldOz(BOLD).approve(address(bridge), BENCH_BOLD_AMOUNT);
 
@@ -357,8 +351,8 @@ contract BenchmarkGasV1_3DepositsTest is BenchmarkGasV1_3Base {
         MockBoldOz(BOLD).mint(carol, 10_000 ether);
     }
 
-    /// @notice v1.0 reference point: a plain `depositETH` (no fee split,
-    ///         no budget grant, no AMM seeding) by a first-time depositor.
+    /// @notice v1.0 reference point: a plain `depositETH` (no fee,
+    ///         so no action budget and no AMM seeding) by a first-time depositor.
     ///         The delta against `depositETHWithFee_firstDeposit` is the
     ///         all-in cost of the GP.5.1 fee-split machinery.
     function test_gas_depositETH_reference() public {
@@ -396,33 +390,52 @@ contract BenchmarkGasV1_3DepositsTest is BenchmarkGasV1_3Base {
         );
     }
 
-    /// @notice `depositBoldWithFee`, first-ever deposit by this depositor
+    /// @notice A BOLD deposit, first-ever deposit by this depositor
     ///         (exact approval staged in `setUp`).
-    function test_gas_depositBoldWithFee_firstDeposit() public {
+    function test_gas_depositBold_firstDeposit() public {
         _bench(
-            "depositBoldWithFee_firstDeposit",
+            "depositBold_firstDeposit",
             alice,
             address(bridge),
             0,
-            abi.encodeCall(bridge.depositBoldWithFee, (BENCH_BOLD_AMOUNT, BENCH_FEE_BPS)),
+            abi.encodeCall(
+                bridge.depositERC20, (BOLD_RID, IERC20(BOLD), BENCH_BOLD_AMOUNT)
+            ),
             true
         );
     }
 
-    /// @notice `depositBoldWithFee`, repeat deposit (steady-state shape).
-    function test_gas_depositBoldWithFee_repeatDeposit() public {
+    /// @notice A BOLD deposit, repeat deposit (steady-state shape).
+    function test_gas_depositBold_repeatDeposit() public {
         _bench(
-            "depositBoldWithFee_repeatDeposit",
+            "depositBold_repeatDeposit",
             bob,
             address(bridge),
             0,
-            abi.encodeCall(bridge.depositBoldWithFee, (BENCH_BOLD_AMOUNT, BENCH_FEE_BPS)),
+            abi.encodeCall(
+                bridge.depositERC20, (BOLD_RID, IERC20(BOLD), BENCH_BOLD_AMOUNT)
+            ),
+            true
+        );
+    }
+
+    /// @notice A repeat BOLD deposit with ETH alongside, the shape that
+    ///         arrives on L2 with action budget.
+    function test_gas_depositBold_withBudget() public {
+        _bench(
+            "depositBold_withBudget",
+            bob,
+            address(bridge),
+            0.001 ether,
+            abi.encodeCall(
+                bridge.depositERC20, (BOLD_RID, IERC20(BOLD), BENCH_BOLD_AMOUNT)
+            ),
             true
         );
     }
 
     /// @notice The BOLD `approve` prerequisite transaction (fresh
-    ///         allowance slot, 0 → non-zero): every `depositBoldWithFee`
+    ///         allowance slot, 0 → non-zero): every BOLD deposit
     ///         flow pays this once beforehand.
     function test_gas_boldApprove_fresh() public {
         _bench(
@@ -482,7 +495,7 @@ contract BenchmarkGasV1_3DepositsTest is BenchmarkGasV1_3Base {
 
         uint256 boldTvlBefore = bridge.boldTotalLockedValue();
         vm.prank(bob);
-        bridge.depositBoldWithFee(BENCH_BOLD_AMOUNT, BENCH_FEE_BPS);
+        bridge.depositERC20(BOLD_RID, IERC20(BOLD), BENCH_BOLD_AMOUNT);
         assertEq(
             bridge.boldTotalLockedValue(),
             boldTvlBefore + BENCH_BOLD_AMOUNT,
@@ -829,7 +842,7 @@ contract BenchmarkGasV1_3WithdrawalsTest is BenchmarkGasV1_3Base, WithdrawalFlow
         bridge.depositETHWithFee{value: 2 ether}(BENCH_FEE_BPS);
         _mintApprove(bridge, alice, 100 ether);
         vm.prank(alice);
-        bridge.depositBoldWithFee(100 ether, BENCH_FEE_BPS);
+        bridge.depositERC20(BOLD_RID, IERC20(BOLD), 100 ether);
         // Residual BOLD so the recipient's balance write on redemption is
         // the typical non-zero -> non-zero shape.
         MockBoldOz(BOLD).mint(alice, 50 ether);

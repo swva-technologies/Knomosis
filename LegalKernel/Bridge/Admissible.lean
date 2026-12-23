@@ -53,13 +53,11 @@ Coverage map:
 
   * §7.0a (WU C.0) — `BridgeAdmissibleWith`,
     `apply_bridge_admissible_with`, `applyActionToBridgeState`,
-    `BridgeAdmissibleWith.toAdmissibleWith`,
-    `apply_bridge_admissible_with_kernel_agreement`,
-    `apply_bridge_admissible_with_preserves_bridge_for_non_bridge`.
+    `BridgeAdmissibleWith.toAdmissibleWith`.
   * §7.1.3 (WU C.1.3) — `apply_admissible_with_preserves_bridge`.
 -/
 
-import LegalKernel.Authority.SignedAction
+import LegalKernel.Authority.BudgetGate
 import LegalKernel.Authority.PolicyTable
 import LegalKernel.Bridge.State
 import LegalKernel.Bridge.BridgeActor
@@ -95,15 +93,8 @@ user-initiated flow.  See CLAUDE.md's audit-1 changelog. -/
       * `registerIdentity` — first-time bridge-attested identity
         registration.
       * `deposit` — bridge-attested L1 deposit credit.
-      * `depositWithFee` (Workstream GP) — bridge-attested L1
-        deposit credit with user-chosen fee split AND a budget
-        grant; the `bridgePolicy` AuthorityPolicy layer rejects
-        non-bridge signers, and the kernel-only admission gate
-        (`depositWithFee_signerCheck`) provides the matching
-        defence-in-depth at the gate layer.  Including it here
-        means `BridgeAdmissibleWith` ALSO requires
-        `signer = bridgeActor` on the production bridge-aware
-        path — three layers of agreement on the same invariant.
+      * `depositWithFee` — bridge-attested L1 deposit credit whose
+        fee buys the recipient an action budget.
 
     Returns `false` for `withdraw` (user-initiated) and
     `topUpActionBudget` (user-initiated; user pays gas to refill
@@ -111,7 +102,7 @@ user-initiated flow.  See CLAUDE.md's audit-1 changelog. -/
 def Action.isBridgeOnly : Action → Bool
   | .registerIdentity _ _              => true
   | .deposit _ _ _ _                   => true
-  | .depositWithFee _ _ _ _ _ _ _ _      => true
+  | .depositWithFee _ _ _ _ _          => true
   | .reclaimAmmReserves _ _ _ _        => true
   | _                                  => false
 
@@ -128,12 +119,7 @@ def Action.isBridgeOnly : Action → Bool
     — bridge-signing is forced, yet the policy would reject it.  This
     theorem rules that out at the type level, so adding a new
     `isBridgeOnly` action without authorising it is a compile-time
-    failure here rather than a silent dead-on-arrival action variant.
-
-    (Workstream-GP fix: `depositWithFee` is `isBridgeOnly` but was
-    initially absent from `bridgeAuthorizedAction`; this theorem now
-    pins that it — and every present and future `isBridgeOnly`
-    variant — is authorised.) -/
+    failure here rather than a silent dead-on-arrival action variant. -/
 theorem bridgeAuthorizedAction_of_isBridgeOnly
     (action : Action) (h : Action.isBridgeOnly action = true) :
     bridgeAuthorizedAction action = true := by
@@ -144,7 +130,7 @@ theorem bridgeAuthorizedAction_of_isBridgeOnly
 The bridge-side state-update helper.  For most actions this is the
 identity (the bridge state is unchanged).  For `deposit` and
 `depositWithFee`, the deposit-id is recorded in `consumed` with its
-`(resource, userAmount, poolAmount, budgetGrant)` metadata.  For
+resource and the amount it credited.  For
 `withdraw`, a new `PendingWithdrawal` entry is inserted at `nextWdId`
 and the counter is bumped. -/
 
@@ -159,27 +145,16 @@ and the counter is bumped. -/
     payload (`BridgeAdmissibleWith` conjunct 6b enforces freshness
     at admission time, and this function persists the consumption at
     apply time so subsequent admissions reject duplicates).  The
-    `consumed` entry records the `(userAmount, poolAmount)` split
-    plus the `budgetGrant` separately (GP.4.1 widening); their sum
-    `userAmount + poolAmount` is the total credited to L2 balances,
-    matching the deposit-accounting invariant that `consumed` tracks
-    "the L2 supply expansion attributable to this L1 event".  A
-    fee-less `.deposit` records `userAmount := amount` with
-    `poolAmount = budgetGrant = 0`. -/
+    `consumed` entry records the whole amount the deposit credited to
+    L2 balances, so for `.depositWithFee` it is
+    `userAmount + poolAmount`: the seed is a part of `poolAmount`. -/
 def applyActionToBridgeState (bs : BridgeState) (action : Action)
     (l2LogIndex : Nat) : BridgeState :=
   match action with
   | .deposit r _recipient amount d =>
-    bs.markConsumed d ({ resource := r, userAmount := amount,
-                         poolAmount := 0, budgetGrant := 0 })
-  | .depositWithFee r _recipient _poolActor userAmount poolAmount budgetGrant d
-                     _seedAmount =>
-    -- Workstream SB: `seedAmount` splits the POOL leg on the balance
-    -- side only; the L2 supply expansion this deposit accounts for is
-    -- still `userAmount + poolAmount`, so the consumed record is
-    -- unchanged.
-    bs.markConsumed d ({ resource := r, userAmount := userAmount,
-                         poolAmount := poolAmount, budgetGrant := budgetGrant })
+    bs.markConsumed d { resource := r, amount := amount }
+  | .depositWithFee _recipient userAmount poolAmount d _seedAmount =>
+    bs.markConsumed d { resource := 0, amount := userAmount + poolAmount }
   | .withdraw r _sender amount rcp =>
     bs.appendWithdrawal
       { resource    := r
@@ -192,39 +167,6 @@ def applyActionToBridgeState (bs : BridgeState) (action : Action)
         wdId        := bs.nextWdId }
   | _ => bs
 
-/-- Smoke check: non-bridge actions leave `BridgeState` unchanged.
-    Excludes `.deposit`, `.depositWithFee`, and `.withdraw` — the
-    three bridge-mutating constructors. -/
-theorem applyActionToBridgeState_non_bridge
-    (bs : BridgeState) (action : Action) (idx : Nat)
-    (hne_dep : ∀ r recipient amount d, action ≠ .deposit r recipient amount d)
-    (hne_dwf : ∀ r recipient poolActor ua pa bg d sa,
-      action ≠ .depositWithFee r recipient poolActor ua pa bg d sa)
-    (hne_wd  : ∀ r sender amount rcp, action ≠ .withdraw r sender amount rcp) :
-    applyActionToBridgeState bs action idx = bs := by
-  unfold applyActionToBridgeState
-  cases hact : action with
-  | transfer _ _ _ _              => rfl
-  | mint _ _ _                    => rfl
-  | burn _ _ _                    => rfl
-  | freezeResource _              => rfl
-  | replaceKey _ _                => rfl
-  | reward _ _ _                  => rfl
-  | distributeOthers _ _ _        => rfl
-  | proportionalDilute _ _ _      => rfl
-  | registerIdentity _ _          => rfl
-  | deposit r recipient amount d  => exact absurd hact (hne_dep r recipient amount d)
-  | withdraw r sender amount rcp  => exact absurd hact (hne_wd r sender amount rcp)
-  | declareLocalPolicy _          => rfl
-  | revokeLocalPolicy             => rfl
-  | depositWithFee r recipient poolActor ua pa bg d sa =>
-      exact absurd hact (hne_dwf r recipient poolActor ua pa bg d sa)
-  | topUpActionBudget _ _ _ _     => rfl
-  | topUpActionBudgetFor _ _ _ _ _ => rfl
-  | claimBudgetRefund _ _ _ _     => rfl
-  | reclaimAmmReserves _ _ _ _    => rfl
-  | reserveSwap _ _ _ _ _ _       => rfl
-
 /-- A `.depositWithFee` admission persists the `depositId` in
     `bridge.consumed`.  Companion to `applyActionToBridgeState`'s
     new `.depositWithFee` arm: the `consumed` cell becomes `true`,
@@ -232,12 +174,10 @@ theorem applyActionToBridgeState_non_bridge
     the same `depositId` is rejected by `BridgeAdmissibleWith`'s
     deposit-id-uniqueness conjuncts. -/
 @[simp] theorem applyActionToBridgeState_depositWithFee_consumed
-    (bs : BridgeState) (r : ResourceId) (recipient poolActor : ActorId)
-    (userAmount poolAmount : Amount) (budgetGrant : Nat)
+    (bs : BridgeState) (recipient : ActorId) (userAmount poolAmount : Amount)
     (d : DepositId) (seedAmount : Amount) (idx : Nat) :
     (applyActionToBridgeState bs
-      (.depositWithFee r recipient poolActor userAmount poolAmount budgetGrant d
-        seedAmount)
+      (.depositWithFee recipient userAmount poolAmount d seedAmount)
       idx).consumed.contains d = true := by
   unfold applyActionToBridgeState BridgeState.markConsumed
   simp
@@ -294,10 +234,8 @@ def BridgeAdmissibleWith
   -- the bridge-aware admission path would accept the same
   -- bridge-signed depositWithFee payload multiple times and
   -- re-credit user/pool balances + re-grant budget on each replay.
-  (∀ r recipient poolActor userAmount poolAmount budgetGrant depositId
-      seedAmount,
-    st.action = .depositWithFee r recipient poolActor userAmount poolAmount
-                  budgetGrant depositId seedAmount →
+  (∀ recipient userAmount poolAmount depositId seedAmount,
+    st.action = .depositWithFee recipient userAmount poolAmount depositId seedAmount →
     es.bridge.consumed.contains depositId = false) ∧
   -- (7) registration first-time-only:
   (∀ actor pk,
@@ -403,14 +341,11 @@ theorem BridgeAdmissibleWith.depositWithFeeIdFresh
     {P : AuthorityPolicy} {d : ByteArray}
     {es : ExtendedState} {st : SignedAction}
     (h : BridgeAdmissibleWith verify P d es st)
-    (r : ResourceId) (recipient poolActor : ActorId)
-    (userAmount poolAmount : Amount) (budgetGrant : Nat)
+    (recipient : ActorId) (userAmount poolAmount : Amount)
     (depositId : DepositId) (seedAmount : Amount)
-    (heq : st.action = .depositWithFee r recipient poolActor userAmount
-                          poolAmount budgetGrant depositId seedAmount) :
+    (heq : st.action = .depositWithFee recipient userAmount poolAmount depositId seedAmount) :
     es.bridge.consumed.contains depositId = false :=
-  h.2.2.1 r recipient poolActor userAmount poolAmount budgetGrant depositId
-    seedAmount heq
+  h.2.2.1 recipient userAmount poolAmount depositId seedAmount heq
 
 /-- The first-time-registration conjunct, projected. -/
 theorem BridgeAdmissibleWith.registrationFresh
@@ -540,111 +475,56 @@ def apply_bridge_admissible_with
   { es' with bridge :=
       applyActionToBridgeState es.bridge st.action l2LogIndex }
 
-/-! ## `apply_bridge_admissible_with_budget` (RB.2 — bridge-aware
-    runtime entry combining admission + bridge state + budget gate)
+/-! ## The runtime entry: admission, bridge state and budget gate -/
 
-The runtime entry-point analogue of `apply_admissible_with_budget`
-(`Authority/SignedAction.lean`).  Threads through the GP.3.2
-bounded-policy budget gate on top of `apply_bridge_admissible_with`,
-which means a single call:
+/-- **The state advance the runtime runs.**  It refuses an action the
+    width gate or the top-up gate rejects, or whose signer cannot pay
+    for it; otherwise it applies the action with
+    `apply_bridge_admissible_with` and stores the new budgets
+    (`Authority.nextBudgets`).
 
-  * verifies the kernel-level admissibility (via the
-    `BridgeAdmissibleWith` witness),
-  * gates the action on the signer's epoch budget (consume-only
-    path, mirroring `apply_admissible_with_budget`),
-  * advances the kernel state, nonce ledger, registry, and local-
-    policy table (via `apply_admissible_with`),
-  * updates the bridge state for `deposit` / `withdraw` actions
-    (via `applyActionToBridgeState`).
-
-`l2LogIndex` is the runtime's view of "where this signed action sits
-in the deployment's log".  For `processSignedActionWith` it equals
-`rs.logIndex` (the index THIS action will be appended at; identical
-to `rs.logIndex + 0` since `appendEntry` is called immediately
-after); for `replayStepWith` it equals the entry's index within the
-log being replayed.  The bridge state writes a `PendingWithdrawal`
-record carrying this index for withdraws, so the index threads
-through to L1-side withdrawal proofs (Workstream D). -/
-
-/-- RB.2 — bridge-aware admission entry combining the four
-    layers (kernel admissibility, bridge state advance, budget gate,
-    L2 log-index threading).  Returns `none` exactly when the budget
-    gate rejects the action; otherwise returns the fully-advanced
-    `ExtendedState` (kernel + nonce + registry + local policies +
-    bridge + budget) wrapped in `some`.
-
-    Compared with the legacy `apply_admissible_with_budget`
-    (`Authority/SignedAction.lean`), this entry adds the
-    bridge-state mutation step and consumes the stronger
-    `BridgeAdmissibleWith` witness — so deposit-id-uniqueness,
-    first-time-registration, and bridge-only-signer obligations
-    are all enforced atomically with the kernel-level admission.
-
-    The legacy entry remains in source for callers that don't yet
-    thread the bridge witness (none in the runtime tree post-RB.3,
-    but it ships for future deployments / external integrations
-    that bypass the bridge layer).
-
-    **GP.3.2.c bridgeActor exemption (per OQ-GP-6).**  When
-    `st.signer = bridgeActor`, the consume step is skipped entirely.
-    Mirrors the exemption in `apply_admissible_with_budget`; both
-    paths share the same upstream rationale (bridge actions are
-    L1-gas-gated already). -/
+    `l2LogIndex` is where this action sits in the deployment's log.  A
+    withdrawal records it, so L1 withdrawal proofs carry it too. -/
 def apply_bridge_admissible_with_budget
     (verify : PublicKey → ByteArray → Signature → Bool)
     (P : AuthorityPolicy) (d : ByteArray) (es : ExtendedState)
     (st : SignedAction) (l2LogIndex : Nat)
-    (h : BridgeAdmissibleWith verify P d es st)
-    (pricing : BudgetPricing := {}) :
+    (h : BridgeAdmissibleWith verify P d es st) :
     Option ExtendedState :=
-  match es.budgetPolicy with
-  | .bounded freeTier actionCost currentEpoch _ =>
-      -- GP.3.2 + GP.3.4 + GP.9.1 safety gates: the width gate plus five
-      -- named action-specific checks.  Mirrors the gates in
-      -- `Authority/SignedAction.lean`'s `apply_admissible_with_budget`
-      -- exactly.  See those helpers' docstrings for the security
-      -- rationale (four topUp attack vectors + the non-bridge
-      -- depositWithFee attack + the GP.3.4 delegated-top-up
-      -- gas-safety + default-deny recipient-consent gate + the GP.9.1
-      -- top-up → refund round-trip non-profitability seal + the GP.9.1
-      -- refund rate-pin / pool-pin / free-tier-bound / solvency gate).
-      if ! widthGate st.action st.signer es then
-        none
-      else if ! topUpActionBudget_gasCheck st.action st.signer es then
-        none
-      else if ! depositWithFee_signerCheck st.action st.signer then
-        none
-      else if ! topUpActionBudgetFor_gate st.action st.signer es then
-        none
-      else if ! topUpPriceCheck st.action pricing then
-        none
-      else if ! claimBudgetRefund_gate st.action st.signer es pricing then
-        none
-      else
-      let applyGrant (ebs : EpochBudgetState) : EpochBudgetState :=
-        match st.action with
-        | .depositWithFee _ recipient _ _ _ budgetGrant _ _ =>
-            ebs.topUp recipient currentEpoch freeTier budgetGrant
-        | .topUpActionBudget _ _ budgetIncrement _ =>
-            ebs.topUp st.signer currentEpoch freeTier budgetIncrement
-        | .topUpActionBudgetFor recipient _ _ budgetIncrement _ =>
-            -- GP.3.4: grant targets the RECIPIENT; consent enforced by
-            -- `topUpActionBudgetFor_gate` above.
-            ebs.topUp recipient currentEpoch freeTier budgetIncrement
-        | _ => ebs
-      if st.signer = bridgeActor then
-        -- GP.3.2.c: bridgeActor exemption (per OQ-GP-6).  Skip consume.
-        let applied := apply_bridge_admissible_with verify P d es st l2LogIndex h
-        some { applied with epochBudgets := applyGrant es.epochBudgets }
-      else
-        -- GP.9.1: the refund-aware consume amount (`actionCost +
-        -- budgetUnits` for a refund, `actionCost` otherwise).
-        match EpochBudgetState.consume es.epochBudgets st.signer
-                currentEpoch freeTier (actionCost + refundConsumeExtra st.action) with
-        | none => none
-        | some ebs' =>
-            let applied := apply_bridge_admissible_with verify P d es st l2LogIndex h
-            some { applied with epochBudgets := applyGrant ebs' }
+  if widthGate st.action es && topUpGate st.action st.signer es then
+    (nextBudgets es.actionCost st.action st.signer es.budgets).map fun budgets =>
+      { apply_bridge_admissible_with verify P d es st l2LogIndex h with budgets := budgets }
+  else none
+
+/-- **What an accepted step did.**  Every property of the runtime's
+    state advance is read off this one characterisation: both gates
+    held, the signer paid, and the result is the unbudgeted step with
+    the new budgets stored. -/
+theorem apply_bridge_admissible_with_budget_eq_some_iff
+    {verify : PublicKey → ByteArray → Signature → Bool}
+    {P : AuthorityPolicy} {d : ByteArray} {es es' : ExtendedState}
+    {st : SignedAction} {idx : Nat} {h : BridgeAdmissibleWith verify P d es st} :
+    apply_bridge_admissible_with_budget verify P d es st idx h = some es' ↔
+      widthGate st.action es = true ∧ topUpGate st.action st.signer es = true ∧
+      ∃ budgets, nextBudgets es.actionCost st.action st.signer es.budgets = some budgets ∧
+        { apply_bridge_admissible_with verify P d es st idx h with budgets := budgets } = es' := by
+  unfold apply_bridge_admissible_with_budget
+  split <;> rename_i hg <;> simp only [Bool.and_eq_true] at hg
+  · simp [hg]
+  · simp only [reduceCtorEq, false_iff]
+    exact fun hs => hg ⟨hs.1, hs.2.1⟩
+
+/-- An accepted step leaves every field but the budgets where the
+    unbudgeted step puts it. -/
+theorem apply_bridge_admissible_with_budget_eq_with_budgets
+    {verify : PublicKey → ByteArray → Signature → Bool}
+    {P : AuthorityPolicy} {d : ByteArray} {es es' : ExtendedState}
+    {st : SignedAction} {idx : Nat} {h : BridgeAdmissibleWith verify P d es st}
+    (hsuc : apply_bridge_admissible_with_budget verify P d es st idx h = some es') :
+    es' = { apply_bridge_admissible_with verify P d es st idx h with
+              budgets := es'.budgets } := by
+  obtain ⟨_, _, _, _, rfl⟩ := apply_bridge_admissible_with_budget_eq_some_iff.mp hsuc
+  rfl
 
 /-! ## Pass-through preservation theorems (§7.1.3) -/
 
@@ -737,54 +617,18 @@ theorem apply_bridge_admissible_with_preserves_amm_mirrors
     (applyActionToBridgeState es.bridge st.action idx) es.bridge
   exact applyActionToBridgeState_preserves_amm_mirrors es.bridge st.action idx
 
-/-- Runtime-entry lift: when the budget-gated bridge entry admits a
-    step (`= some es'`), all four mirrors carry over unchanged.  The
-    budget layer wraps `apply_bridge_admissible_with` and further
-    touches only `epochBudgets`. -/
+/-- Runtime-entry lift: a step the runtime accepts carries all four
+    mirrors over unchanged. -/
 theorem apply_bridge_admissible_with_budget_preserves_amm_mirrors
     (verify : PublicKey → ByteArray → Signature → Bool)
     (P : AuthorityPolicy) (d : ByteArray) (es : ExtendedState)
     (st : SignedAction) (idx : Nat)
     (h : BridgeAdmissibleWith verify P d es st)
-    (pricing : BudgetPricing)
     (es' : ExtendedState)
-    (happly : apply_bridge_admissible_with_budget verify P d es st idx h pricing
-              = some es') :
+    (happly : apply_bridge_admissible_with_budget verify P d es st idx h = some es') :
     BridgeState.AmmMirrorsEq es'.bridge es.bridge := by
-  unfold apply_bridge_admissible_with_budget at happly
-  cases hp : es.budgetPolicy with
-  | bounded freeTier actionCost currentEpoch epochLength =>
-    rw [hp] at happly
-    dsimp only at happly
-    -- Walk the six gate `if`s; each `none` (then-)branch contradicts
-    -- `happly : none = some es'`.
-    replace happly := (of_guard_eq_some happly).2
-    split at happly
-    · exact absurd happly (by simp)
-    split at happly
-    · exact absurd happly (by simp)
-    split at happly
-    · exact absurd happly (by simp)
-    split at happly
-    · exact absurd happly (by simp)
-    split at happly
-    · exact absurd happly (by simp)
-    -- The two `some` arms (bridgeActor-exempt / consume-some) both wrap
-    -- `apply_bridge_admissible_with` and override only `epochBudgets`,
-    -- so `.bridge` projects through the record update definitionally.
-    split at happly
-    · -- bridgeActor exemption arm.
-      have hes' := Option.some.inj happly
-      rw [← hes']
-      exact apply_bridge_admissible_with_preserves_amm_mirrors
-        verify P d es st idx h
-    · -- consume path: the inner match on `EpochBudgetState.consume`.
-      split at happly
-      · exact absurd happly (by simp)
-      · have hes' := Option.some.inj happly
-        rw [← hes']
-        exact apply_bridge_admissible_with_preserves_amm_mirrors
-          verify P d es st idx h
+  rw [apply_bridge_admissible_with_budget_eq_with_budgets happly]
+  exact apply_bridge_admissible_with_preserves_amm_mirrors verify P d es st idx h
 
 /-! ### The admitted-step trace and chain-level mirror constancy -/
 
@@ -835,57 +679,6 @@ theorem ammDisabled_constant_over_admitted_trace
     es'.bridge.ammDisabled = es0.bridge.ammDisabled :=
   (amm_mirrors_constant_over_admitted_trace verify P d es0 n es' h).2.2.2
 
-/-! ## Bridge-aware kernel agreement (§7.0a) -/
-
-/-- The bridge-aware entry point agrees with the Phase-3 entry point
-    on the `base` field. -/
-theorem apply_bridge_admissible_with_base_agrees
-    (verify : PublicKey → ByteArray → Signature → Bool)
-    (P : AuthorityPolicy) (d : ByteArray) (es : ExtendedState)
-    (st : SignedAction) (idx : Nat)
-    (h : BridgeAdmissibleWith verify P d es st) :
-    (apply_bridge_admissible_with verify P d es st idx h).base =
-    (apply_admissible_with verify P d es st h.toAdmissibleWith).base := rfl
-
-/-- The bridge-aware entry point agrees with the Phase-3 entry point
-    on the `nonces` field. -/
-theorem apply_bridge_admissible_with_nonces_agrees
-    (verify : PublicKey → ByteArray → Signature → Bool)
-    (P : AuthorityPolicy) (d : ByteArray) (es : ExtendedState)
-    (st : SignedAction) (idx : Nat)
-    (h : BridgeAdmissibleWith verify P d es st) :
-    (apply_bridge_admissible_with verify P d es st idx h).nonces =
-    (apply_admissible_with verify P d es st h.toAdmissibleWith).nonces := rfl
-
-/-- The bridge-aware entry point agrees with the Phase-3 entry point
-    on the `registry` field. -/
-theorem apply_bridge_admissible_with_registry_agrees
-    (verify : PublicKey → ByteArray → Signature → Bool)
-    (P : AuthorityPolicy) (d : ByteArray) (es : ExtendedState)
-    (st : SignedAction) (idx : Nat)
-    (h : BridgeAdmissibleWith verify P d es st) :
-    (apply_bridge_admissible_with verify P d es st idx h).registry =
-    (apply_admissible_with verify P d es st h.toAdmissibleWith).registry := rfl
-
-/-- Non-bridge actions: the bridge-aware entry point preserves the
-    bridge field structurally (since `applyActionToBridgeState`
-    returns its input unchanged for non-bridge constructors).
-    Excludes the three bridge-mutating constructors: `.deposit`,
-    `.depositWithFee` (Workstream GP), and `.withdraw`. -/
-theorem apply_bridge_admissible_with_preserves_bridge_for_non_bridge
-    (verify : PublicKey → ByteArray → Signature → Bool)
-    (P : AuthorityPolicy) (d : ByteArray) (es : ExtendedState)
-    (st : SignedAction) (idx : Nat)
-    (h : BridgeAdmissibleWith verify P d es st)
-    (hne_dep : ∀ r recipient amount d', st.action ≠ .deposit r recipient amount d')
-    (hne_dwf : ∀ r recipient poolActor ua pa bg d' sa,
-      st.action ≠ .depositWithFee r recipient poolActor ua pa bg d' sa)
-    (hne_wd  : ∀ r sender amount rcp, st.action ≠ .withdraw r sender amount rcp) :
-    (apply_bridge_admissible_with verify P d es st idx h).bridge = es.bridge := by
-  unfold apply_bridge_admissible_with
-  show applyActionToBridgeState es.bridge st.action idx = es.bridge
-  exact applyActionToBridgeState_non_bridge es.bridge st.action idx hne_dep hne_dwf hne_wd
-
 /-! ## §7.0a — Post-application bridge-state invariants
 
 After a successful `apply_bridge_admissible_with` call, the
@@ -921,682 +714,6 @@ theorem withdraw_bumps_nextWdId
        es.bridge.nextWdId + 1
   rw [heq]
   rfl
-
-/-! ## Budget-gate bridge/kernel agreement (GP.3.2 + GP.3.4 completion)
-
-The runtime applies via `apply_bridge_admissible_with_budget`, but the
-GP.3.2 / GP.3.4 budget theorems in `Authority/SignedAction.lean` are
-stated against the kernel-only `apply_admissible_with_budget`.  Rather
-than duplicate each proof for the bridge path, we prove ONE structural
-lemma — the bridge budget gate is *exactly* the kernel budget gate
-with a `bridge`-field stamp — and lift every budget property through
-it.
-
-This is the load-bearing observation: `apply_bridge_admissible_with`
-is definitionally `{ apply_admissible_with … with bridge := … }`, and
-the two budget gates share byte-identical gate logic, `applyGrant`
-helper, and consume step.  So the bridge result is the kernel result
-mapped through a single `bridge`-field update — which touches NO
-budget / base / nonce / registry / policy field.  Every such field
-(in particular `epochBudgets`) therefore agrees, and the `some` /
-`none` structure is identical. -/
-
-/-- **Structural agreement (on the budget ledger).**  The bridge-aware
-    and kernel-only budget gates agree on the post-state `epochBudgets`
-    field (lifted through `Option.map`): same `some` / `none` shape,
-    same budget ledger.  This holds because the two gates share
-    byte-identical gate logic, `applyGrant`, and consume step, and the
-    only structural difference (`apply_bridge_admissible_with` =
-    `{ apply_admissible_with … with bridge := … }`) never touches
-    `epochBudgets`.  Stated on the `epochBudgets` *field* (not the whole
-    record) so the leaves close by structure-projection without any
-    record-update commutation. -/
-theorem apply_bridge_admissible_with_budget_epochBudgets_eq
-    (verify : PublicKey → ByteArray → Signature → Bool)
-    (P : AuthorityPolicy) (d : ByteArray) (es : ExtendedState)
-    (st : SignedAction) (idx : Nat)
-    (h : BridgeAdmissibleWith verify P d es st)
-    (pricing : BudgetPricing := {}) :
-    Option.map (fun e => e.epochBudgets)
-      (apply_bridge_admissible_with_budget verify P d es st idx h pricing) =
-    Option.map (fun e => e.epochBudgets)
-      (apply_admissible_with_budget verify P d es st h.toAdmissibleWith pricing) := by
-  -- Deliberately do NOT unfold `apply_bridge_admissible_with`: in every
-  -- success leaf the `epochBudgets` field is OVERWRITTEN by the shared
-  -- `applyGrant`, so the differing base record (`apply_bridge_admissible_with`
-  -- vs `apply_admissible_with`) is projected away.  `{ _ with epochBudgets
-  -- := X }.epochBudgets` reduces to `X` regardless of `_`.
-  unfold apply_bridge_admissible_with_budget apply_admissible_with_budget
-  cases es.budgetPolicy with
-  | bounded freeTier actionCost currentEpoch epochLength =>
-    cases hw : widthGate st.action st.signer es with
-    | false => simp
-    | true =>
-    cases hg1 : topUpActionBudget_gasCheck st.action st.signer es with
-    | false => simp
-    | true =>
-      cases hg2 : depositWithFee_signerCheck st.action st.signer with
-      | false => simp
-      | true =>
-        cases hg3 : topUpActionBudgetFor_gate st.action st.signer es with
-        | false => simp
-        | true =>
-          -- GP.9.1: both gates carry the same round-trip non-profitability
-          -- gate, both consulting the SAME `refundRate`, so it is
-          -- byte-identical on both sides at every rate (not just the
-          -- default) — the agreement lifts the round-trip seal to the
-          -- production path along with every other budget property.
-          cases hgRT : topUpPriceCheck st.action pricing with
-          | false => simp
-          | true =>
-            -- GP.9.1: both gates also carry the same refund gate, both
-            -- consulting the SAME `refundRate`, so it too is byte-identical
-            -- on both sides at every rate.
-            cases hg4 : claimBudgetRefund_gate st.action st.signer es pricing with
-            | false => simp
-            | true =>
-              by_cases hbr : st.signer = Bridge.bridgeActor
-              · -- bridgeActor branch.  `simp` reduces the control flow,
-                -- `Option.map`, and the `epochBudgets` projection, leaving
-                -- two structurally-identical `applyGrant` matches that are
-                -- distinct match-auxiliaries; `cases` on the scrutinee
-                -- reduces both per-constructor.
-                simp [hbr]
-                cases st.action <;> rfl
-              · cases hc : EpochBudgetState.consume es.epochBudgets st.signer
-                              currentEpoch freeTier (actionCost + refundConsumeExtra st.action) with
-                | none => simp [hbr, hc]
-                | some ebs' =>
-                    simp [hbr, hc]
-                    cases st.action <;> rfl
-
-/-- Corollary: the two budget gates reject in lockstep. -/
-theorem apply_bridge_admissible_with_budget_none_iff
-    (verify : PublicKey → ByteArray → Signature → Bool)
-    (P : AuthorityPolicy) (d : ByteArray) (es : ExtendedState)
-    (st : SignedAction) (idx : Nat)
-    (h : BridgeAdmissibleWith verify P d es st)
-    (pricing : BudgetPricing := {}) :
-    apply_bridge_admissible_with_budget verify P d es st idx h pricing = none ↔
-    apply_admissible_with_budget verify P d es st h.toAdmissibleWith pricing = none := by
-  have hmap := apply_bridge_admissible_with_budget_epochBudgets_eq verify P d es st idx h pricing
-  constructor
-  · intro hb
-    rw [hb] at hmap
-    cases hk : apply_admissible_with_budget verify P d es st h.toAdmissibleWith pricing with
-    | none => rfl
-    | some _ => rw [hk] at hmap; simp at hmap
-  · intro hk
-    rw [hk] at hmap
-    cases hb : apply_bridge_admissible_with_budget verify P d es st idx h pricing with
-    | none => rfl
-    | some _ => rw [hb] at hmap; simp at hmap
-
-/-- Corollary: on a successful bridge admission, the kernel-only gate
-    also succeeds with an `ExtendedState` carrying the *same*
-    `epochBudgets` (the bridge stamp only rewrites the `bridge` field).
-    This is the bridge between the production path and the kernel-only
-    GP.3.2 / GP.3.4 budget theorems: any property of
-    `(apply_admissible_with_budget …).epochBudgets` transfers verbatim
-    to the production `(apply_bridge_admissible_with_budget …)`. -/
-theorem apply_bridge_admissible_with_budget_kernel_epochBudgets
-    (verify : PublicKey → ByteArray → Signature → Bool)
-    (P : AuthorityPolicy) (d : ByteArray) (es : ExtendedState)
-    (st : SignedAction) (idx : Nat)
-    (h : BridgeAdmissibleWith verify P d es st)
-    {pricing : BudgetPricing}
-    {es' : ExtendedState}
-    (hsuc : apply_bridge_admissible_with_budget verify P d es st idx h pricing = some es') :
-    ∃ esK, apply_admissible_with_budget verify P d es st h.toAdmissibleWith pricing = some esK ∧
-           esK.epochBudgets = es'.epochBudgets := by
-  have hmap := apply_bridge_admissible_with_budget_epochBudgets_eq verify P d es st idx h pricing
-  rw [hsuc] at hmap
-  cases hk : apply_admissible_with_budget verify P d es st h.toAdmissibleWith pricing with
-  | none => rw [hk] at hmap; simp at hmap
-  | some esK =>
-      refine ⟨esK, rfl, ?_⟩
-      rw [hk] at hmap
-      -- hmap : some esK.epochBudgets = some es'.epochBudgets
-      simpa using hmap.symm
-
-/-- The production budget gate preserves the accounting-relevant fields.
-    On a successful `apply_bridge_admissible_with_budget` (the function
-    the runtime `processSignedActionWith` / replay path executes), the
-    resulting state's `base` and `bridge` fields are exactly those of
-    the underlying `apply_bridge_admissible_with` step — the budget gate
-    overwrites only `epochBudgets` in every `some` branch.
-
-    Consequence: every accounting property proved over
-    `apply_bridge_admissible_with` (the `totalDeposited` /
-    `totalUserDeposited` / `totalPoolDeposited` / `totalWithdrawn`
-    deltas, which read only `base` and `bridge`) transfers verbatim to
-    the literal production runtime entry. -/
-theorem apply_bridge_admissible_with_budget_base_bridge_eq
-    (verify : PublicKey → ByteArray → Signature → Bool)
-    (P : AuthorityPolicy) (d : ByteArray) (es : ExtendedState)
-    (st : SignedAction) (idx : Nat)
-    (h : BridgeAdmissibleWith verify P d es st)
-    {pricing : BudgetPricing}
-    {es' : ExtendedState}
-    (hsuc : apply_bridge_admissible_with_budget verify P d es st idx h pricing = some es') :
-    es'.base = (apply_bridge_admissible_with verify P d es st idx h).base ∧
-    es'.bridge = (apply_bridge_admissible_with verify P d es st idx h).bridge := by
-  unfold apply_bridge_admissible_with_budget at hsuc
-  cases es.budgetPolicy with
-  | bounded freeTier actionCost currentEpoch epochLength =>
-    -- Exhaustively split the control flow (three safety gates, the
-    -- bridgeActor branch, the consume match) in `hsuc`.  Every `none`
-    -- leaf contradicts `hsuc = some es'`; every `some` leaf returns
-    -- `{ apply_bridge_admissible_with … with epochBudgets := … }`, whose
-    -- `base` / `bridge` projections are the underlying step's by
-    -- record-update construction (`⟨rfl, rfl⟩`).
-    repeat' split at hsuc
-    all_goals first
-      | (simp only [Option.some.injEq] at hsuc; subst hsuc; exact ⟨rfl, rfl⟩)
-      | simp at hsuc
-
-/-- The budget leg writes only `epochBudgets`: a successful budgeted
-    step is the unbudgeted bridge step with that one field replaced.
-    Strategy: the same exhaustive split as
-    `apply_bridge_admissible_with_budget_base_bridge_eq`; every `some`
-    leaf is a record update of `epochBudgets` alone. -/
-@[api] theorem apply_bridge_admissible_with_budget_eq_with_epochBudgets
-    (verify : PublicKey → ByteArray → Signature → Bool)
-    (P : AuthorityPolicy) (d : ByteArray) (es : ExtendedState)
-    (st : SignedAction) (idx : Nat)
-    (h : BridgeAdmissibleWith verify P d es st)
-    {pricing : BudgetPricing}
-    {es' : ExtendedState}
-    (hsuc : apply_bridge_admissible_with_budget verify P d es st idx h pricing = some es') :
-    es' = { apply_bridge_admissible_with verify P d es st idx h with
-              epochBudgets := es'.epochBudgets } := by
-  unfold apply_bridge_admissible_with_budget at hsuc
-  cases es.budgetPolicy with
-  | bounded freeTier actionCost currentEpoch epochLength =>
-    repeat' split at hsuc
-    all_goals first
-      | (simp only [Option.some.injEq] at hsuc; subst hsuc; rfl)
-      | simp at hsuc
-
-/-! ## Bridge-aware (production-path) budget theorems (GP.3.2 + GP.3.4)
-
-The runtime (`Runtime/Loop.lean`, `Runtime/Replay.lean`) dispatches on
-`BridgeAdmissibleWith` and applies via
-`apply_bridge_admissible_with_budget`.  The GP.3.2 / GP.3.4 budget
-theorems in `Authority/SignedAction.lean` were stated against the
-kernel-only `apply_admissible_with_budget`; the bridge-aware mirrors
-below pin the SAME properties on the *production* path.
-
-Each is a uniform lift through the agreement corollaries above
-(`apply_bridge_admissible_with_budget_kernel_epochBudgets` for success
-cases, `apply_bridge_admissible_with_budget_none_iff` for rejection
-cases) — so there is exactly one proof of the gate structure (the
-agreement lemma), and every property transfers verbatim.  This
-completes the bridge-side coverage GP.3.2 left to value-level tests. -/
-
-/-- GP.3.2.e (bridge mirror) — every non-bridge, non-`depositWithFee`,
-    non-`topUpActionBudget`, non-`topUpActionBudgetFor` action admitted
-    on the production path reduces the signer's budget by `actionCost`. -/
-theorem admission_consumes_budget_on_success_bridge
-    {verify : PublicKey → ByteArray → Signature → Bool}
-    {P : AuthorityPolicy} {d : ByteArray} {es : ExtendedState}
-    {st : SignedAction} (idx : Nat) {h : BridgeAdmissibleWith verify P d es st}
-    {freeTier actionCost currentEpoch epochLength : Nat}
-    (hpolicy : es.budgetPolicy = .bounded freeTier actionCost currentEpoch epochLength)
-    (hne_bridge : st.signer ≠ Bridge.bridgeActor)
-    (hne_dep : ∀ r recipient poolActor ua pa bg dep sa,
-      st.action ≠ .depositWithFee r recipient poolActor ua pa bg dep sa)
-    (hne_topup : ∀ gr ga bi pa, st.action ≠ .topUpActionBudget gr ga bi pa)
-    (hne_topupFor : ∀ recipient gr ga bi pa,
-      st.action ≠ .topUpActionBudgetFor recipient gr ga bi pa)
-    (hne_refund : ∀ gr bu w pa, st.action ≠ .claimBudgetRefund gr bu w pa)
-    {es' : ExtendedState}
-    (hsuc : apply_bridge_admissible_with_budget verify P d es st idx h = some es') :
-    EpochBudgetState.currentBudget es'.epochBudgets st.signer currentEpoch freeTier =
-    EpochBudgetState.currentBudget es.epochBudgets st.signer currentEpoch freeTier - actionCost := by
-  obtain ⟨_, hk, heb⟩ :=
-    apply_bridge_admissible_with_budget_kernel_epochBudgets verify P d es st idx h hsuc
-  rw [← heb]
-  exact admission_consumes_budget_on_success hpolicy hne_bridge hne_dep hne_topup hne_topupFor
-    hne_refund hk
-
-/-- GP.3.2.f (bridge mirror) — a non-bridge actor with insufficient
-    budget is rejected on the production path. -/
-theorem admission_rejected_when_budget_zero_bridge
-    (verify : PublicKey → ByteArray → Signature → Bool)
-    (P : AuthorityPolicy) (d : ByteArray) (es : ExtendedState)
-    (st : SignedAction) (idx : Nat) (h : BridgeAdmissibleWith verify P d es st)
-    (freeTier actionCost currentEpoch epochLength : Nat)
-    (hpolicy : es.budgetPolicy = .bounded freeTier actionCost currentEpoch epochLength)
-    (hne_bridge : st.signer ≠ Bridge.bridgeActor)
-    (hbudget : EpochBudgetState.currentBudget es.epochBudgets st.signer currentEpoch freeTier
-                  < actionCost) :
-    apply_bridge_admissible_with_budget verify P d es st idx h = none := by
-  rw [apply_bridge_admissible_with_budget_none_iff]
-  exact admission_rejected_when_budget_zero verify P d es st h.toAdmissibleWith
-    freeTier actionCost currentEpoch epochLength hpolicy hne_bridge hbudget
-
-/-- GP.3.2.g (bridge mirror) — a bridgeActor-signed action leaves
-    bridgeActor's own budget unchanged on the production path. -/
-theorem bridgeActor_budget_exempt_bridge
-    (verify : PublicKey → ByteArray → Signature → Bool)
-    (P : AuthorityPolicy) (d : ByteArray) (es : ExtendedState)
-    (st : SignedAction) (idx : Nat) (h : BridgeAdmissibleWith verify P d es st)
-    (freeTier actionCost currentEpoch epochLength : Nat)
-    (hpolicy : es.budgetPolicy = .bounded freeTier actionCost currentEpoch epochLength)
-    (hbridge : st.signer = Bridge.bridgeActor)
-    (hne_topup : ∀ gr ga bi pa, st.action ≠ .topUpActionBudget gr ga bi pa)
-    (hne_topupFor : ∀ recipient gr ga bi pa,
-      st.action ≠ .topUpActionBudgetFor recipient gr ga bi pa)
-    (hne_refund : ∀ gr bu w pa, st.action ≠ .claimBudgetRefund gr bu w pa)
-    (hne_dep_to_bridge : ∀ r recipient poolActor ua pa bg dep sa,
-      st.action = .depositWithFee r recipient poolActor ua pa bg dep sa →
-      recipient ≠ Bridge.bridgeActor)
-    {es' : ExtendedState}
-    (hsuc : apply_bridge_admissible_with_budget verify P d es st idx h = some es') :
-    EpochBudgetState.currentBudget es'.epochBudgets Bridge.bridgeActor currentEpoch freeTier =
-    EpochBudgetState.currentBudget es.epochBudgets Bridge.bridgeActor currentEpoch freeTier := by
-  obtain ⟨_, hk, heb⟩ :=
-    apply_bridge_admissible_with_budget_kernel_epochBudgets verify P d es st idx h hsuc
-  rw [← heb]
-  exact bridgeActor_budget_exempt verify P d es st h.toAdmissibleWith
-    freeTier actionCost currentEpoch epochLength hpolicy hbridge hne_topup hne_topupFor hne_refund
-    hne_dep_to_bridge hk
-
-/-- GP.3.2.g (bridge mirror) — a successful `depositWithFee` on the
-    production path grants the recipient `budgetGrant`. -/
-theorem depositWithFee_grants_budget_bridge
-    (verify : PublicKey → ByteArray → Signature → Bool)
-    (P : AuthorityPolicy) (d : ByteArray) (es : ExtendedState)
-    (r : ResourceId) (recipient poolActor : ActorId)
-    (userAmount poolAmount : Amount) (budgetGrant : Nat) (depositId : DepositId)
-    (seedAmount : Amount)
-    (signer : ActorId) (nonce : Nonce) (sig : Signature) (idx : Nat)
-    (h : BridgeAdmissibleWith verify P d es
-            ⟨.depositWithFee r recipient poolActor userAmount poolAmount
-                              budgetGrant depositId seedAmount, signer, nonce,
-              sig⟩)
-    (freeTier actionCost currentEpoch epochLength : Nat)
-    (hpolicy : es.budgetPolicy = .bounded freeTier actionCost currentEpoch epochLength)
-    {es' : ExtendedState}
-    (hsuc : apply_bridge_admissible_with_budget verify P d es
-              ⟨.depositWithFee r recipient poolActor userAmount poolAmount
-                                budgetGrant depositId seedAmount, signer, nonce,
-                sig⟩ idx h
-            = some es') :
-    EpochBudgetState.currentBudget es'.epochBudgets recipient currentEpoch freeTier =
-    EpochBudgetState.currentBudget es.epochBudgets recipient currentEpoch freeTier + budgetGrant := by
-  obtain ⟨_, hk, heb⟩ :=
-    apply_bridge_admissible_with_budget_kernel_epochBudgets verify P d es _ idx h hsuc
-  rw [← heb]
-  exact depositWithFee_grants_budget verify P d es r recipient poolActor userAmount poolAmount
-    budgetGrant depositId seedAmount signer nonce sig h.toAdmissibleWith freeTier
-    actionCost currentEpoch epochLength hpolicy hk
-
-/-- GP.3.2.g (bridge mirror) — a successful `depositWithFee` on the
-    production path changes no actor's budget except the recipient's. -/
-theorem depositWithFee_budget_locality_bridge
-    (verify : PublicKey → ByteArray → Signature → Bool)
-    (P : AuthorityPolicy) (d : ByteArray) (es : ExtendedState)
-    (r : ResourceId) (recipient poolActor : ActorId)
-    (userAmount poolAmount : Amount) (budgetGrant : Nat) (depositId : DepositId)
-    (seedAmount : Amount)
-    (signer : ActorId) (nonce : Nonce) (sig : Signature) (idx : Nat)
-    (h : BridgeAdmissibleWith verify P d es
-            ⟨.depositWithFee r recipient poolActor userAmount poolAmount
-                              budgetGrant depositId seedAmount, signer, nonce,
-              sig⟩)
-    (freeTier actionCost currentEpoch epochLength : Nat)
-    (hpolicy : es.budgetPolicy = .bounded freeTier actionCost currentEpoch epochLength)
-    (other : ActorId) (hne_other : other ≠ recipient)
-    {es' : ExtendedState}
-    (hsuc : apply_bridge_admissible_with_budget verify P d es
-              ⟨.depositWithFee r recipient poolActor userAmount poolAmount
-                                budgetGrant depositId seedAmount, signer, nonce,
-                sig⟩ idx h
-            = some es') :
-    EpochBudgetState.currentBudget es'.epochBudgets other currentEpoch freeTier =
-    EpochBudgetState.currentBudget es.epochBudgets other currentEpoch freeTier := by
-  obtain ⟨_, hk, heb⟩ :=
-    apply_bridge_admissible_with_budget_kernel_epochBudgets verify P d es _ idx h hsuc
-  rw [← heb]
-  exact depositWithFee_budget_locality verify P d es r recipient poolActor userAmount poolAmount
-    budgetGrant depositId seedAmount signer nonce sig h.toAdmissibleWith freeTier
-    actionCost currentEpoch epochLength hpolicy other hne_other hk
-
-/-- GP.3.2.h (bridge mirror) — a successful self-`topUpActionBudget` on
-    the production path produces a net budget change of
-    `budgetIncrement - actionCost` on the signer's slot. -/
-theorem topUpActionBudget_net_budget_change_bridge
-    (verify : PublicKey → ByteArray → Signature → Bool)
-    (P : AuthorityPolicy) (d : ByteArray) (es : ExtendedState)
-    (gasResource : ResourceId) (gasAmount : Amount)
-    (budgetIncrement : Nat) (poolActor : ActorId)
-    (signer : ActorId) (nonce : Nonce) (sig : Signature) (idx : Nat)
-    (h : BridgeAdmissibleWith verify P d es
-            ⟨.topUpActionBudget gasResource gasAmount budgetIncrement poolActor,
-              signer, nonce, sig⟩)
-    (freeTier actionCost currentEpoch epochLength : Nat)
-    (hpolicy : es.budgetPolicy = .bounded freeTier actionCost currentEpoch epochLength)
-    (hne_bridge : signer ≠ Bridge.bridgeActor)
-    {es' : ExtendedState}
-    (hsuc : apply_bridge_admissible_with_budget verify P d es
-              ⟨.topUpActionBudget gasResource gasAmount budgetIncrement poolActor,
-                signer, nonce, sig⟩ idx h = some es') :
-    EpochBudgetState.currentBudget es'.epochBudgets signer currentEpoch freeTier =
-    EpochBudgetState.currentBudget es.epochBudgets signer currentEpoch freeTier
-      - actionCost + budgetIncrement := by
-  obtain ⟨_, hk, heb⟩ :=
-    apply_bridge_admissible_with_budget_kernel_epochBudgets verify P d es _ idx h hsuc
-  rw [← heb]
-  exact topUpActionBudget_net_budget_change verify P d es gasResource gasAmount budgetIncrement
-    poolActor signer nonce sig h.toAdmissibleWith freeTier actionCost currentEpoch
-    epochLength hpolicy hne_bridge hk
-
-/-- **GP.9.1 round-trip non-profitability (bridge mirror, self-funded).**
-    The production-path counterpart of
-    `topUpActionBudget_roundtrip_not_profitable`: a `topUpActionBudget`
-    admitted through `apply_bridge_admissible_with_budget` at an ARBITRARY
-    deployment refund rate proves `budgetIncrement × refundRate gasResource
-    ≤ gasAmount`.  The bridge and kernel budget gates carry the identical
-    price gate consulting the same price list
-    (`apply_bridge_admissible_with_budget_kernel_epochBudgets`), so the
-    economic seal holds on the runtime entry exactly as on the kernel
-    entry. -/
-theorem topUpActionBudget_roundtrip_not_profitable_bridge
-    (verify : PublicKey → ByteArray → Signature → Bool)
-    (P : AuthorityPolicy) (d : ByteArray) (es : ExtendedState)
-    (gasResource : ResourceId) (gasAmount : Amount)
-    (budgetIncrement : Nat) (poolActor : ActorId)
-    (signer : ActorId) (nonce : Nonce) (sig : Signature) (idx : Nat)
-    (h : BridgeAdmissibleWith verify P d es
-            ⟨.topUpActionBudget gasResource gasAmount budgetIncrement poolActor,
-              signer, nonce, sig⟩)
-    (pricing : BudgetPricing)
-    {es' : ExtendedState}
-    (hsuc : apply_bridge_admissible_with_budget verify P d es
-              ⟨.topUpActionBudget gasResource gasAmount budgetIncrement poolActor,
-                signer, nonce, sig⟩ idx h pricing = some es') :
-    budgetIncrement * pricing.refundRate gasResource ≤ gasAmount := by
-  obtain ⟨_, hk, _⟩ :=
-    apply_bridge_admissible_with_budget_kernel_epochBudgets verify P d es _ idx h hsuc
-  exact topUpActionBudget_roundtrip_not_profitable verify P d es gasResource gasAmount
-    budgetIncrement poolActor signer nonce sig h.toAdmissibleWith pricing hk
-
-/-- **GP.9.1 round-trip non-profitability (bridge mirror, delegated).**
-    The production-path counterpart of
-    `topUpActionBudgetFor_roundtrip_not_profitable`: a delegated top-up
-    admitted through `apply_bridge_admissible_with_budget` at an arbitrary
-    refund rate proves `budgetIncrement × refundRate gasResource ≤
-    gasAmount`, closing the drain vector for the delegated path on the
-    runtime entry. -/
-theorem topUpActionBudgetFor_roundtrip_not_profitable_bridge
-    (verify : PublicKey → ByteArray → Signature → Bool)
-    (P : AuthorityPolicy) (d : ByteArray) (es : ExtendedState)
-    (recipient : ActorId) (gasResource : ResourceId) (gasAmount : Amount)
-    (budgetIncrement : Nat) (poolActor : ActorId)
-    (signer : ActorId) (nonce : Nonce) (sig : Signature) (idx : Nat)
-    (h : BridgeAdmissibleWith verify P d es
-            ⟨.topUpActionBudgetFor recipient gasResource gasAmount budgetIncrement poolActor,
-              signer, nonce, sig⟩)
-    (pricing : BudgetPricing)
-    {es' : ExtendedState}
-    (hsuc : apply_bridge_admissible_with_budget verify P d es
-              ⟨.topUpActionBudgetFor recipient gasResource gasAmount budgetIncrement poolActor,
-                signer, nonce, sig⟩ idx h pricing = some es') :
-    budgetIncrement * pricing.refundRate gasResource ≤ gasAmount := by
-  obtain ⟨_, hk, _⟩ :=
-    apply_bridge_admissible_with_budget_kernel_epochBudgets verify P d es _ idx h hsuc
-  exact topUpActionBudgetFor_roundtrip_not_profitable verify P d es recipient gasResource gasAmount
-    budgetIncrement poolActor signer nonce sig h.toAdmissibleWith pricing hk
-
-/-- **CB.6 mint price floor (bridge mirror, self-funded).**  A
-    `topUpActionBudget` admitted on the production path paid at least
-    `pricing.mintPrice gasResource` per budget unit it minted (audit 22,
-    A22-08 / A22-10), whatever the refund configuration. -/
-@[api] theorem topUpActionBudget_mint_priced_bridge
-    (verify : PublicKey → ByteArray → Signature → Bool)
-    (P : AuthorityPolicy) (d : ByteArray) (es : ExtendedState)
-    (gasResource : ResourceId) (gasAmount : Amount)
-    (budgetIncrement : Nat) (poolActor : ActorId)
-    (signer : ActorId) (nonce : Nonce) (sig : Signature) (idx : Nat)
-    (h : BridgeAdmissibleWith verify P d es
-            ⟨.topUpActionBudget gasResource gasAmount budgetIncrement poolActor,
-              signer, nonce, sig⟩)
-    (pricing : BudgetPricing)
-    {es' : ExtendedState}
-    (hsuc : apply_bridge_admissible_with_budget verify P d es
-              ⟨.topUpActionBudget gasResource gasAmount budgetIncrement poolActor,
-                signer, nonce, sig⟩ idx h pricing = some es') :
-    budgetIncrement * pricing.mintPrice gasResource ≤ gasAmount := by
-  obtain ⟨_, hk, _⟩ :=
-    apply_bridge_admissible_with_budget_kernel_epochBudgets verify P d es _ idx h hsuc
-  exact topUpActionBudget_mint_priced verify P d es gasResource gasAmount
-    budgetIncrement poolActor signer nonce sig h.toAdmissibleWith pricing hk
-
-/-- **CB.6 mint price floor (bridge mirror, delegated).**  A
-    `topUpActionBudgetFor` admitted on the production path paid at least
-    `pricing.mintPrice gasResource` per budget unit it minted (audit 22,
-    A22-08 / A22-10), whatever the refund configuration. -/
-@[api] theorem topUpActionBudgetFor_mint_priced_bridge
-    (verify : PublicKey → ByteArray → Signature → Bool)
-    (P : AuthorityPolicy) (d : ByteArray) (es : ExtendedState)
-    (recipient : ActorId) (gasResource : ResourceId) (gasAmount : Amount)
-    (budgetIncrement : Nat) (poolActor : ActorId)
-    (signer : ActorId) (nonce : Nonce) (sig : Signature) (idx : Nat)
-    (h : BridgeAdmissibleWith verify P d es
-            ⟨.topUpActionBudgetFor recipient gasResource gasAmount budgetIncrement poolActor,
-              signer, nonce, sig⟩)
-    (pricing : BudgetPricing)
-    {es' : ExtendedState}
-    (hsuc : apply_bridge_admissible_with_budget verify P d es
-              ⟨.topUpActionBudgetFor recipient gasResource gasAmount budgetIncrement poolActor,
-                signer, nonce, sig⟩ idx h pricing = some es') :
-    budgetIncrement * pricing.mintPrice gasResource ≤ gasAmount := by
-  obtain ⟨_, hk, _⟩ :=
-    apply_bridge_admissible_with_budget_kernel_epochBudgets verify P d es _ idx h hsuc
-  exact topUpActionBudgetFor_mint_priced verify P d es recipient gasResource gasAmount
-    budgetIncrement poolActor signer nonce sig h.toAdmissibleWith pricing hk
-
-/-- GP.3.2.i (bridge mirror) — a non-deposit, non-topup, non-bridge
-    admission on the production path mutates only the signer's budget. -/
-theorem admission_locality_in_budget_bridge
-    (verify : PublicKey → ByteArray → Signature → Bool)
-    (P : AuthorityPolicy) (d : ByteArray) (es : ExtendedState)
-    (st : SignedAction) (idx : Nat) (h : BridgeAdmissibleWith verify P d es st)
-    (freeTier actionCost currentEpoch epochLength : Nat)
-    (hpolicy : es.budgetPolicy = .bounded freeTier actionCost currentEpoch epochLength)
-    (hne_bridge : st.signer ≠ Bridge.bridgeActor)
-    (hne_dep : ∀ r recipient poolActor ua pa bg dep sa,
-      st.action ≠ .depositWithFee r recipient poolActor ua pa bg dep sa)
-    (hne_topup : ∀ gr ga bi pa, st.action ≠ .topUpActionBudget gr ga bi pa)
-    (hne_topupFor : ∀ recipient gr ga bi pa,
-      st.action ≠ .topUpActionBudgetFor recipient gr ga bi pa)
-    (hne_refund : ∀ gr bu w pa, st.action ≠ .claimBudgetRefund gr bu w pa)
-    (other : ActorId) (hne : st.signer ≠ other)
-    {es' : ExtendedState}
-    (hsuc : apply_bridge_admissible_with_budget verify P d es st idx h = some es') :
-    EpochBudgetState.currentBudget es'.epochBudgets other currentEpoch freeTier =
-    EpochBudgetState.currentBudget es.epochBudgets other currentEpoch freeTier := by
-  obtain ⟨_, hk, heb⟩ :=
-    apply_bridge_admissible_with_budget_kernel_epochBudgets verify P d es st idx h hsuc
-  rw [← heb]
-  exact admission_locality_in_budget verify P d es st h.toAdmissibleWith
-    freeTier actionCost currentEpoch epochLength hpolicy hne_bridge hne_dep hne_topup hne_topupFor
-    hne_refund other hne hk
-
-/-! ### GP.3.4 delegated-top-up (production-path mirrors) -/
-
-/-- GP.3.4.g (bridge mirror) — the production path rejects a delegated
-    top-up whose recipient has not pre-authorised the signer.  The
-    default-deny guarantee on the runtime entry. -/
-theorem delegatedTopUp_requires_allowTopUpFrom_bridge
-    (verify : PublicKey → ByteArray → Signature → Bool)
-    (P : AuthorityPolicy) (d : ByteArray) (es : ExtendedState)
-    (recipient : ActorId) (gr : ResourceId) (ga : Amount) (bi : Nat) (pa : ActorId)
-    (signer : ActorId) (nonce : Nonce) (sig : Signature) (idx : Nat)
-    (h : BridgeAdmissibleWith verify P d es
-            ⟨.topUpActionBudgetFor recipient gr ga bi pa, signer, nonce, sig⟩)
-    (freeTier actionCost currentEpoch epochLength : Nat)
-    (hpolicy : es.budgetPolicy = .bounded freeTier actionCost currentEpoch epochLength)
-    (h_no_consent : delegatedTopUpConsentBool es recipient signer = false) :
-    apply_bridge_admissible_with_budget verify P d es
-      ⟨.topUpActionBudgetFor recipient gr ga bi pa, signer, nonce, sig⟩ idx h = none := by
-  rw [apply_bridge_admissible_with_budget_none_iff]
-  exact delegatedTopUp_requires_allowTopUpFrom verify P d es recipient gr ga bi pa
-    signer nonce sig h.toAdmissibleWith freeTier actionCost currentEpoch epochLength hpolicy h_no_consent
-
-/-- GP.3.4.g (bridge mirror) — a successful delegated top-up on the
-    production path credits the recipient's budget by `budgetIncrement`. -/
-theorem delegatedTopUp_grants_budget_to_recipient_bridge
-    (verify : PublicKey → ByteArray → Signature → Bool)
-    (P : AuthorityPolicy) (d : ByteArray) (es : ExtendedState)
-    (recipient : ActorId) (gr : ResourceId) (ga : Amount) (bi : Nat) (pa : ActorId)
-    (signer : ActorId) (nonce : Nonce) (sig : Signature) (idx : Nat)
-    (h : BridgeAdmissibleWith verify P d es
-            ⟨.topUpActionBudgetFor recipient gr ga bi pa, signer, nonce, sig⟩)
-    (freeTier actionCost currentEpoch epochLength : Nat)
-    (hpolicy : es.budgetPolicy = .bounded freeTier actionCost currentEpoch epochLength)
-    {es' : ExtendedState}
-    (hsuc : apply_bridge_admissible_with_budget verify P d es
-              ⟨.topUpActionBudgetFor recipient gr ga bi pa, signer, nonce, sig⟩ idx h
-            = some es') :
-    EpochBudgetState.currentBudget es'.epochBudgets recipient currentEpoch freeTier =
-    EpochBudgetState.currentBudget es.epochBudgets recipient currentEpoch freeTier + bi := by
-  obtain ⟨_, hk, heb⟩ :=
-    apply_bridge_admissible_with_budget_kernel_epochBudgets verify P d es _ idx h hsuc
-  rw [← heb]
-  exact delegatedTopUp_grants_budget_to_recipient verify P d es recipient gr ga bi pa
-    signer nonce sig h.toAdmissibleWith freeTier actionCost currentEpoch epochLength hpolicy hk
-
-/-- GP.3.4.g (bridge mirror) — a successful delegated top-up on the
-    production path consumes the signer's budget by `actionCost`. -/
-theorem delegatedTopUp_signer_budget_consumed_bridge
-    (verify : PublicKey → ByteArray → Signature → Bool)
-    (P : AuthorityPolicy) (d : ByteArray) (es : ExtendedState)
-    (recipient : ActorId) (gr : ResourceId) (ga : Amount) (bi : Nat) (pa : ActorId)
-    (signer : ActorId) (nonce : Nonce) (sig : Signature) (idx : Nat)
-    (h : BridgeAdmissibleWith verify P d es
-            ⟨.topUpActionBudgetFor recipient gr ga bi pa, signer, nonce, sig⟩)
-    (freeTier actionCost currentEpoch epochLength : Nat)
-    (hpolicy : es.budgetPolicy = .bounded freeTier actionCost currentEpoch epochLength)
-    {es' : ExtendedState}
-    (hsuc : apply_bridge_admissible_with_budget verify P d es
-              ⟨.topUpActionBudgetFor recipient gr ga bi pa, signer, nonce, sig⟩ idx h
-            = some es') :
-    EpochBudgetState.currentBudget es'.epochBudgets signer currentEpoch freeTier =
-    EpochBudgetState.currentBudget es.epochBudgets signer currentEpoch freeTier - actionCost := by
-  obtain ⟨_, hk, heb⟩ :=
-    apply_bridge_admissible_with_budget_kernel_epochBudgets verify P d es _ idx h hsuc
-  rw [← heb]
-  exact delegatedTopUp_signer_budget_consumed verify P d es recipient gr ga bi pa
-    signer nonce sig h.toAdmissibleWith freeTier actionCost currentEpoch epochLength hpolicy hk
-
-/-- GP.3.4.g (bridge mirror) — a successful delegated top-up on the
-    production path changes only the recipient's and signer's budgets. -/
-theorem delegatedTopUp_budget_locality_bridge
-    (verify : PublicKey → ByteArray → Signature → Bool)
-    (P : AuthorityPolicy) (d : ByteArray) (es : ExtendedState)
-    (recipient : ActorId) (gr : ResourceId) (ga : Amount) (bi : Nat) (pa : ActorId)
-    (signer : ActorId) (nonce : Nonce) (sig : Signature) (idx : Nat)
-    (h : BridgeAdmissibleWith verify P d es
-            ⟨.topUpActionBudgetFor recipient gr ga bi pa, signer, nonce, sig⟩)
-    (freeTier actionCost currentEpoch epochLength : Nat)
-    (hpolicy : es.budgetPolicy = .bounded freeTier actionCost currentEpoch epochLength)
-    (other : ActorId) (hne_signer : other ≠ signer) (hne_recipient : other ≠ recipient)
-    {es' : ExtendedState}
-    (hsuc : apply_bridge_admissible_with_budget verify P d es
-              ⟨.topUpActionBudgetFor recipient gr ga bi pa, signer, nonce, sig⟩ idx h
-            = some es') :
-    EpochBudgetState.currentBudget es'.epochBudgets other currentEpoch freeTier =
-    EpochBudgetState.currentBudget es.epochBudgets other currentEpoch freeTier := by
-  obtain ⟨_, hk, heb⟩ :=
-    apply_bridge_admissible_with_budget_kernel_epochBudgets verify P d es _ idx h hsuc
-  rw [← heb]
-  exact delegatedTopUp_budget_locality verify P d es recipient gr ga bi pa
-    signer nonce sig h.toAdmissibleWith freeTier actionCost currentEpoch epochLength hpolicy
-    other hne_signer hne_recipient hk
-
-/-! ### GP.9.1 refund-on-exit — bridge (production-path) mirrors
-
-The runtime (`Runtime/Loop.lean`, `Runtime/Replay.lean`) admits a
-`claimBudgetRefund` through `apply_bridge_admissible_with_budget … rs.pricing`
-with a *deployment-supplied* price list.  The kernel-only refund
-guarantees (`admission_refund_consumes_budget`,
-`admission_refund_preserves_free_tier` in `Authority/SignedAction.lean`)
-are stated for an ARBITRARY `refundRate`; the two mirrors below lift
-them to the production path for the SAME arbitrary rate — so the
-"retire exactly the remaining purchased budget" ledger guarantee and
-the free-tier anti-drain guarantee hold on the actual runtime entry at
-every configuration in which refunds function (not only the
-refunds-off default).  Both lift uniformly through the (now
-rate-generic) `apply_bridge_admissible_with_budget_kernel_epochBudgets`
-agreement corollary, so there is still exactly one proof of the gate
-structure. -/
-
-/-- GP.9.1 (bridge mirror) — a `claimBudgetRefund` admitted on the
-    production path reduces the claimant's `currentBudget` by EXACTLY
-    `actionCost + budgetUnits` (the per-action cost plus the retired
-    purchased budget), at the deployment's `refundRate`. -/
-theorem admission_refund_consumes_budget_bridge
-    (verify : PublicKey → ByteArray → Signature → Bool)
-    (P : AuthorityPolicy) (d : ByteArray) (es : ExtendedState)
-    (gasResource : ResourceId) (budgetUnits weiPerBudgetUnit : Nat)
-    (poolActor signer : ActorId) (nonce : Nonce) (sig : Signature) (idx : Nat)
-    (h : BridgeAdmissibleWith verify P d es
-            ⟨.claimBudgetRefund gasResource budgetUnits weiPerBudgetUnit poolActor,
-              signer, nonce, sig⟩)
-    (pricing : BudgetPricing)
-    (freeTier actionCost currentEpoch epochLength : Nat)
-    (hpolicy : es.budgetPolicy = .bounded freeTier actionCost currentEpoch epochLength)
-    (hsigner : signer ≠ Bridge.bridgeActor)
-    (hgate : claimBudgetRefund_gate
-              (.claimBudgetRefund gasResource budgetUnits weiPerBudgetUnit poolActor)
-              signer es pricing = true)
-    {es' : ExtendedState}
-    (hsuc : apply_bridge_admissible_with_budget verify P d es
-              ⟨.claimBudgetRefund gasResource budgetUnits weiPerBudgetUnit poolActor,
-                signer, nonce, sig⟩ idx h pricing = some es') :
-    EpochBudgetState.currentBudget es'.epochBudgets signer currentEpoch freeTier =
-    EpochBudgetState.currentBudget es.epochBudgets signer currentEpoch freeTier
-      - (actionCost + budgetUnits) := by
-  obtain ⟨_, hk, heb⟩ :=
-    apply_bridge_admissible_with_budget_kernel_epochBudgets verify P d es _ idx h hsuc
-  rw [← heb]
-  exact admission_refund_consumes_budget verify P d es gasResource budgetUnits
-    weiPerBudgetUnit poolActor signer nonce sig h.toAdmissibleWith pricing
-    freeTier actionCost currentEpoch epochLength hpolicy hsigner hgate hk
-
-/-- GP.9.1 (bridge mirror) — a `claimBudgetRefund` admitted on the
-    production path leaves the claimant's post-state `currentBudget` at
-    or ABOVE the free tier (the anti-drain guarantee, end-to-end on the
-    runtime entry, at the deployment's `refundRate`). -/
-theorem admission_refund_preserves_free_tier_bridge
-    (verify : PublicKey → ByteArray → Signature → Bool)
-    (P : AuthorityPolicy) (d : ByteArray) (es : ExtendedState)
-    (gasResource : ResourceId) (budgetUnits weiPerBudgetUnit : Nat)
-    (poolActor signer : ActorId) (nonce : Nonce) (sig : Signature) (idx : Nat)
-    (h : BridgeAdmissibleWith verify P d es
-            ⟨.claimBudgetRefund gasResource budgetUnits weiPerBudgetUnit poolActor,
-              signer, nonce, sig⟩)
-    (pricing : BudgetPricing)
-    (freeTier actionCost currentEpoch epochLength : Nat)
-    (hpolicy : es.budgetPolicy = .bounded freeTier actionCost currentEpoch epochLength)
-    (hsigner : signer ≠ Bridge.bridgeActor)
-    (hgate : claimBudgetRefund_gate
-              (.claimBudgetRefund gasResource budgetUnits weiPerBudgetUnit poolActor)
-              signer es pricing = true)
-    {es' : ExtendedState}
-    (hsuc : apply_bridge_admissible_with_budget verify P d es
-              ⟨.claimBudgetRefund gasResource budgetUnits weiPerBudgetUnit poolActor,
-                signer, nonce, sig⟩ idx h pricing = some es') :
-    freeTier ≤ EpochBudgetState.currentBudget es'.epochBudgets signer currentEpoch freeTier := by
-  obtain ⟨_, hk, heb⟩ :=
-    apply_bridge_admissible_with_budget_kernel_epochBudgets verify P d es _ idx h hsuc
-  rw [← heb]
-  exact admission_refund_preserves_free_tier verify P d es gasResource budgetUnits
-    weiPerBudgetUnit poolActor signer nonce sig h.toAdmissibleWith pricing
-    freeTier actionCost currentEpoch epochLength hpolicy hsigner hgate hk
 
 end Bridge
 end LegalKernel

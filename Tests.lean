@@ -53,7 +53,6 @@ import LegalKernel.Test.Laws.ProportionalDilute
 import LegalKernel.Test.Laws.Deposit
 import LegalKernel.Test.Laws.Withdraw
 import LegalKernel.Test.Laws.DepositWithFee
-import LegalKernel.Test.Laws.TopUpActionBudget
 import LegalKernel.Test.Laws.ReclaimAmmReserves
 import LegalKernel.Test.Laws.ReserveSwap
 import LegalKernel.Test.Authority.Action
@@ -61,11 +60,9 @@ import LegalKernel.Test.Authority.Identity
 import LegalKernel.Test.Authority.LocalPolicy
 import LegalKernel.Test.Authority.LocalPolicyAdmissibility
 import LegalKernel.Test.Authority.Nonce
-import LegalKernel.Test.Authority.ActorBudget
+import LegalKernel.Test.Authority.Budget
 import LegalKernel.Test.Authority.SignedAction
 import LegalKernel.Test.Authority.SignedActionHappyPath
-import LegalKernel.Test.Authority.SignedActionBudget
-import LegalKernel.Test.Authority.DelegatedTopup
 import LegalKernel.Test.Authority.PolicyTable
 import LegalKernel.Test.MockCrypto
 import LegalKernel.Test.Property
@@ -120,7 +117,7 @@ import LegalKernel.Test.Runtime.ExtTransition
 import LegalKernel.Test.Runtime.WidthGate
 import LegalKernel.Test.Runtime.CanonicalReachable
 import LegalKernel.Test.Bridge.RuntimeAccounting
-import LegalKernel.Test.Runtime.BudgetSidecar
+import LegalKernel.Test.Runtime.ActionCostSidecar
 import LegalKernel.Test.Runtime.GasPoolSidecar
 import LegalKernel.Test.Runtime.AmmReserveSidecar
 import LegalKernel.Test.Gen.Case
@@ -128,7 +125,6 @@ import LegalKernel.Test.Gen.Wire
 import LegalKernel.Test.Gen.Distribution
 import LegalKernel.Test.Gen.Rng
 import LegalKernel.Test.Gen.StepCorpus
-import LegalKernel.Test.Runtime.BudgetPricingSidecar
 import LegalKernel.Test.Runtime.GenesisKeySidecar
 import LegalKernel.Test.Runtime.LogConfig
 import LegalKernel.Test.Runtime.BridgeAdmission
@@ -145,12 +141,10 @@ import LegalKernel.Test.Bridge.AmmReservePolicy
 import LegalKernel.Test.Bridge.PoolDrainBound
 import LegalKernel.Test.Bridge.RuntimePoolDrain
 import LegalKernel.Test.Bridge.ReceiptVerifiedClaim
-import LegalKernel.Test.Bridge.BudgetRefund
 import LegalKernel.Test.Bridge.Ingest
 import LegalKernel.Test.Bridge.State
 import LegalKernel.Test.Bridge.Admissible
 import LegalKernel.Test.Bridge.Accounting
-import LegalKernel.Test.Bridge.ChainAccounting
 import LegalKernel.Test.Bridge.WithdrawalRoot
 import LegalKernel.Test.Bridge.WithdrawalProof
 import LegalKernel.Test.Bridge.WithdrawalProofCLI
@@ -160,10 +154,8 @@ import LegalKernel.Test.Bridge.CrossCheck.EcdsaVerify
 import LegalKernel.Test.Bridge.CrossCheck.Keccak256
 import LegalKernel.Test.Bridge.CrossCheck.DepositReceiptHash
 import LegalKernel.Test.Bridge.CrossCheck.DepositFeeSplit
-import LegalKernel.Test.Bridge.CrossCheck.DepositFeeSplitBold
 import LegalKernel.Test.Bridge.CrossCheck.Ingest
 import LegalKernel.Test.Bridge.CrossCheck.SigningInput
-import LegalKernel.Test.Bridge.CrossCheck.BoldDeposit
 import LegalKernel.Test.Bridge.CrossCheck.AmmMath
 import LegalKernel.Test.Bridge.CrossCheck.EventCbe
 import LegalKernel.Test.Bridge.CrossCheck.WithdrawalProof
@@ -248,14 +240,10 @@ def runSuites : IO UInt32 := do
   failed := failed + (← runAll "authority-localpolicy-admissibility"
                                     Authority.LocalPolicyAdmissibility.tests)
   failed := failed + (← runAll "authority-nonce"    Authority.NonceTests.tests)
-  failed := failed + (← runAll "authority-actorbudget" Authority.ActorBudgetTests.tests)
+  failed := failed + (← runAll "authority-budget" Authority.BudgetTests.tests)
   failed := failed + (← runAll "authority-signed"   Authority.SignedActionTests.tests)
   failed := failed + (← runAll "authority-signed-happy-path"
                                     Authority.SignedActionHappyPath.tests)
-  failed := failed + (← runAll "authority-signed-budget"
-                                    Authority.SignedActionBudget.tests)
-  failed := failed + (← runAll "authority-delegated-topup"
-                                    Authority.DelegatedTopup.tests)
   failed := failed + (← runAll "authority-policy-table"
                                     Authority.PolicyTableTests.tests)
   failed := failed + (← runAll "encoding-cbor"      Encoding.CBORTests.tests)
@@ -324,16 +312,14 @@ def runSuites : IO UInt32 := do
   failed := failed + (← runAll "runtime-width-gate" Runtime.WidthGateTests.tests)
   failed := failed + (← runAll "runtime-canonical-reachable" Runtime.CanonicalReachableTests.tests)
   failed := failed + (← runAll "bridge-runtime-accounting" Bridge.RuntimeAccountingTests.tests)
-  failed := failed + (← runAll "runtime-budget-sidecar"
-                                    Runtime.BudgetSidecarTests.tests)
+  failed := failed + (← runAll "runtime-action-cost-sidecar"
+                                    Runtime.ActionCostSidecarTests.tests)
   failed := failed + (← runAll "runtime-gas-pool-sidecar"
                                     Runtime.GasPoolSidecarTests.tests)
   failed := failed + (← runAll "runtime-amm-reserve-sidecar"
                                     Runtime.AmmReserveSidecarTests.tests)
   failed := failed + (← runAll "gen-distribution"  Gen.DistributionTests.tests)
   failed := failed + (← runAll "gen-step-corpus"   Gen.StepCorpus.tests)
-  failed := failed + (← runAll "runtime-budget-pricing-sidecar"
-                                    Runtime.BudgetPricingSidecarTests.tests)
   failed := failed + (← runAll "runtime-genesis-key-sidecar"
                                     Runtime.GenesisKeySidecarTests.tests)
   failed := failed + (← runAll "runtime-log-config"
@@ -374,8 +360,6 @@ def runSuites : IO UInt32 := do
   failed := failed + (← runAll "bridge-runtime-pool-drain" Bridge.RuntimePoolDrainTests.tests)
   failed := failed + (← runAll "bridge-receipt-verified-claim"
                                     Bridge.ReceiptVerifiedClaimTests.tests)
-  failed := failed + (← runAll "bridge-budget-refund"
-                                    Bridge.BudgetRefundTests.tests)
   failed := failed + (← runAll "bridge-ingest"
                                     Bridge.IngestTests.tests)
   failed := failed + (← runAll "bridge-state"
@@ -384,8 +368,6 @@ def runSuites : IO UInt32 := do
                                     Bridge.AdmissibleTests.tests)
   failed := failed + (← runAll "bridge-accounting"
                                     Bridge.AccountingTests.tests)
-  failed := failed + (← runAll "bridge-chain-accounting"
-                                    Bridge.ChainAccountingTests.tests)
   failed := failed + (← runAll "bridge-withdrawal-root"
                                     Bridge.WithdrawalRootTests.tests)
   failed := failed + (← runAll "bridge-withdrawal-proof"
@@ -404,13 +386,9 @@ def runSuites : IO UInt32 := do
                                     Bridge.CrossCheck.DepositReceiptHash.tests)
   failed := failed + (← runAll "crosscheck-deposit-fee-split"
                                     Bridge.CrossCheck.DepositFeeSplit.tests)
-  failed := failed + (← runAll "crosscheck-deposit-fee-split-bold"
-                                    Bridge.CrossCheck.DepositFeeSplitBold.tests)
   failed := failed + (← runAll "crosscheck-ingest"  Bridge.CrossCheck.Ingest.tests)
   failed := failed + (← runAll "crosscheck-signing-input"
                                     Bridge.CrossCheck.SigningInput.tests)
-  failed := failed + (← runAll "crosscheck-bold-deposit"
-                                    Bridge.CrossCheck.BoldDeposit.tests)
   failed := failed + (← runAll "crosscheck-amm-getamountout"
                                     Bridge.CrossCheck.AmmMathCrossCheck.tests)
   failed := failed + (← runAll "crosscheck-event-cbe"

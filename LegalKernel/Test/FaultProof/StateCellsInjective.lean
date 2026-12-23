@@ -49,23 +49,21 @@ def populated : ExtendedState :=
         , consumed    :=
             (∅ : Std.TreeMap LegalKernel.Bridge.DepositId
                    LegalKernel.Bridge.DepositRecord compare).insert 11
-              { resource := 1, userAmount := 40, poolAmount := 10
-              , budgetGrant := 2 }
+              { resource := 1, amount := 50 }
         , pending     :=
             (∅ : Std.TreeMap LegalKernel.Bridge.WithdrawalId
                    LegalKernel.Bridge.PendingWithdrawal compare).insert 4
               { resource := 1
               , recipient := LegalKernel.Bridge.EthAddress.zero
               , amount := 25, l2LogIndex := 9 } }
-  , epochBudgets  := (∅ : EpochBudgetState).insert 7
-                       { lastSeenEpoch := 2, budgetBalance := 50 }
-  , budgetPolicy  := .bounded 10 3 4 0 }
+  , budgets  := (∅ : BudgetState).insert 7 50
+  , actionCost  := 3 }
 
 /-- Tags that are absent from `populated` in every keyed sub-state. -/
 def absentTags : List CellTag :=
   [ .balance 1 999, .balance 99 7, .nonce 999, .registry 999
   , .localPolicy 999, .bridgeConsumed 999, .bridgePending 999
-  , .epochBudget 999 ]
+  , .budget 999 ]
 
 /-- Tests. -/
 def tests : List TestCase :=
@@ -131,7 +129,7 @@ def tests : List TestCase :=
         assert (tags.contains (.localPolicy 7)) "localPolicy"
         assert (tags.contains (.bridgeConsumed 11)) "bridgeConsumed"
         assert (tags.contains (.bridgePending 4)) "bridgePending"
-        assert (tags.contains (.epochBudget 7)) "epochBudget"
+        assert (tags.contains (.budget 7)) "budget"
         assert (tags.contains (.balance 1 7)) "balance, resource 1"
         assert (tags.contains (.balance 2 7)) "balance, resource 2"
     }
@@ -188,7 +186,7 @@ def tests : List TestCase :=
   , { name := "a live cell opens against the published root"
     , body := do
         let root := commitExtendedState populated
-        for t in [CellTag.balance 1 7, .nonce 7, .registry 7, .epochBudget 7,
+        for t in [CellTag.balance 1 7, .nonce 7, .registry 7, .budget 7,
                   .bridgeConsumed 11, .bridgePending 4, .bridgeNextWdId] do
           let p := proveStateCells hashBytes populated [t]
           assertEq (expected := true)

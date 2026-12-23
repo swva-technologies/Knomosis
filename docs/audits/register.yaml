@@ -62,8 +62,9 @@
   status: closed
   owner: GP
   evidence:
-    - decl: MAX_TOPUP_BUDGET_PER_ACTION
-    - suite: authority-signed-budget
+    - decl: pool_paid_for_credit
+    - suite: authority-budget
+    - note: "RX.10: a unit is bought with exactly weiPerBudgetUnit of ETH paid to the gas pool, so no cap is needed"
 
 - id: A19-B-2
   source: docs/audits/19-findings-and-followups.md#critical-findings
@@ -729,10 +730,9 @@
   status: closed
   owner: CB.6
   evidence:
-    - decl: topUpActionBudget_mint_priced
-    - decl: topUpPriceCheck_budget_le_gas
-    - test: "LegalKernel/Test/Bridge/BudgetRefund.lean::price gate: rejects cheap mint, accepts fair price, floor binds at the default price list"
-    - note: "CB.6: topUpPriceCheck carries the mint price floor budgetIncrement * mintPrice <= gasAmount, mintPrice >= 1 structurally (BudgetPricing), so 1 wei mints at most 1 unit under every configuration"
+    - decl: pool_paid_for_credit
+    - test: "LegalKernel/Test/Authority/Budget.lean::a top-up pays the pool the exact price and is charged after its credit"
+    - note: "CB.6 added a price floor; RX.10 replaced it by the fixed price of 1 gwei a unit, which the top-up transfer itself charges"
 
 - id: A22-09
   source: docs/audits/22-full-codebase-sweep.md#verified-findings-verifier-severity-critical-first
@@ -741,10 +741,8 @@
   status: closed
   owner: CB.6
   evidence:
-    - decl: topUp_leg_eq_refund_leg
-    - decl: BudgetPricing.refundRate_pos_unique
-    - test: "LegalKernel/Test/Bridge/BudgetRefund.lean::CB.6: one refund leg — a top-up on the other leg is refused (A22-09)"
-    - note: "CB.6 (decision 2026-12-21): at most one leg carries a refund rate and, while refunds are on, top-ups pay on that leg only, so a refunded unit was bought on the leg that refunds it"
+    - decl: budget_changes_only_by_grant_or_charge
+    - note: "CB.6 allowed refunds on one leg only; RX.10 then deleted refunds and budget sold for BOLD"
 
 - id: A22-10
   source: docs/audits/22-full-codebase-sweep.md#verified-findings-verifier-severity-critical-first
@@ -753,10 +751,9 @@
   status: closed
   owner: CB.6
   evidence:
-    - decl: topUpActionBudget_mint_priced_bridge
-    - decl: topUpActionBudgetFor_mint_priced_bridge
-    - test: "LegalKernel/Test/Bridge/BudgetRefund.lean::END-TO-END: the SAME top-up is REJECTED under the default price list (CB.6 floor)"
-    - note: "CB.6: deployment-configured mint price per leg (--budget-unit-price-eth/-bold, default 1), threaded alongside the refund rate and pinned per log by the budget-pricing sidecar"
+    - decl: pool_paid_for_credit
+    - test: "LegalKernel/Test/Authority/Budget.lean::a top-up pays the pool the exact price and is charged after its credit"
+    - note: "CB.6 added a configured price per leg; RX.10 replaced it by the fixed price of 1 gwei a unit"
 
 - id: A22-11
   source: docs/audits/22-full-codebase-sweep.md#verified-findings-verifier-severity-critical-first
@@ -776,10 +773,8 @@
   owner: CB.6
   evidence:
     - decl: pool_drain_bounded_on_runtime_trace
-    - decl: priced_step_drain_le
-    - decl: refund_rejected_over_cap
-    - test: "LegalKernel/Test/Bridge/BudgetRefund.lean::CB.6: a refund on the production path is a priced step within the cap"
-    - note: "CB.6: per-action refund cap in claimBudgetRefund_gate. CB.5: the GP.7.3 headline pool_drain_bounded_on_runtime_trace bounds both outflows along every runtime trace under PoolPricedPolicy, which the binary's table satisfies"
+    - decl: binaryTable_poolGuarded
+    - note: "CB.6 capped refunds and CB.5 counted them in the bound; RX.10 deleted them, so the pool's own capped transfers are its only outflow under PoolGuardedPolicy, which the binary's table satisfies"
 
 - id: A22-13
   source: docs/audits/22-full-codebase-sweep.md#verified-findings-verifier-severity-critical-first
@@ -973,8 +968,8 @@
     - file: runtime/knomosis-gateway/src/reads/pools.rs
     - test: LegalKernel/Test/Events/Extract.lean::transferEmitsThreeEvents
     - test: LegalKernel/Test/Events/Extract.lean::ordinaryTransferEmitsNoPoolClaim
-    - test: runtime/knomosis-gateway/src/reads/pools.rs::net_view_reads_the_ledger_cell_for_both_resources
-    - note: "extractEvents emits gasPoolClaim on every gas-pool to sequencer transfer, and the net:true pool view is the pool actor's ledger cell, net of every outflow"
+    - test: runtime/knomosis-gateway/src/reads/pools.rs::pool_view_renders_contract_shape_per_resource
+    - note: "extractEvents emits gasPoolClaim on every gas-pool to sequencer transfer, and the pool view is the pool actor's ledger cell, net of every outflow"
 
 - id: A22-31
   source: docs/audits/22-full-codebase-sweep.md#verified-findings-verifier-severity-critical-first
@@ -1097,11 +1092,12 @@
   source: docs/audits/22-full-codebase-sweep.md#second-verification-pass--the-remainder
   title: "Laws.topUpActionBudget and Laws.depositWithFee ship with no conservation, locality, or classification results, unlike every sibling law"
   severity: minor
-  status: open
+  status: closed
   owner: CB.1
   evidence:
-    - file: LegalKernel/Laws/TopUpActionBudget.lean
-    - note: "topUpActionBudget and depositWithFee still have no conservation or classification results; CB.1's per-action supplyClass theorem covers both"
+    - decl: totalSupply_step_of_neutral
+    - decl: depositWithFee_step_supply
+    - note: "RX.10 makes a top-up the transfer law, which has all three. depositWithFee_step_supply gives the exact supply change of a fee-split deposit at every resource, and supplyClass classifies both (CB.1)"
 
 - id: A22-43
   source: docs/audits/22-full-codebase-sweep.md#second-verification-pass--the-remainder
@@ -1123,8 +1119,7 @@
   evidence:
     - decl: apply_admissible_base
     - test: "LegalKernel/Test/Authority/Action.lean::toTransition: a top-up's precondition is the payer's gas balance"
-    - test: "LegalKernel/Test/Authority/Action.lean::toTransition: a refund's precondition is the pool's balance"
-    - test: "LegalKernel/Test/Authority/DelegatedTopup.lean::GP.3.4 admit: insufficient gas rejected"
+    - test: "LegalKernel/Test/Authority/Budget.lean::a top-up of nothing, or beyond the signer's ETH, is inadmissible"
     - note: "KR.2 deleted compileTransition: AdmissibleWith conjunct 5 is (Action.toTransition st.action st.signer).pre, the transition execution runs"
 
 - id: A22-45
@@ -1222,8 +1217,8 @@
   status: closed
   owner: CK.7
   evidence:
-    - file: runtime/knomosis-indexer/src/budget_view.rs
-    - test: runtime/knomosis-indexer/src/indexer.rs::corrupt_current_epoch_cell_halts_the_batch
+    - test: runtime/knomosis-indexer/src/budget_view.rs::corrupt_cell_fails_closed
+    - note: "CK.7 made a corrupt epoch cell halt the batch; RX.9 deleted the epoch, and a corrupt budget cell halts it"
 
 - id: A22-54
   source: docs/audits/22-full-codebase-sweep.md#second-verification-pass--the-remainder
@@ -1232,8 +1227,8 @@
   status: closed
   owner: CK.7
   evidence:
-    - file: runtime/knomosis-indexer/src/indexer.rs
-    - test: runtime/knomosis-indexer/src/indexer.rs::reopen_under_another_epoch_length_refuses_to_start
+    - file: runtime/knomosis-indexer/src/budget_view.rs
+    - note: "CK.7 pinned the epoch length on disk; RX.9 deleted epochs, so the budget view has no parameter to disagree about"
 
 - id: A22-55
   source: docs/audits/22-full-codebase-sweep.md#second-verification-pass--the-remainder
@@ -1255,7 +1250,7 @@
   owner: RX.3b
   evidence:
     - file: solidity/src/lib/StepWrites.sol
-    - test: solidity/test/CrossCheck/StepVM.t.sol::test_decodeBudgetPolicy_refuses_a_zero_action_cost
+    - note: "RX.3b added the check; RX.9 replaced the policy cell by an action-cost cell that is one plain number, which both stacks decode alike"
 
 - id: A22-57
   source: docs/audits/22-full-codebase-sweep.md#second-verification-pass--the-remainder
@@ -1454,22 +1449,23 @@
   source: docs/planning/remediation_plan.md
   title: "With budget refunds on, budget bought with BOLD can be refunded in ETH, so BOLD deposits drain the gas pool's ETH at the configured prices"
   severity: major
-  status: open
+  status: closed
   owner: RX.10
   evidence:
-    - file: LegalKernel/Bridge/Admissible.lean
-    - decl: apply_bridge_admissible_with_budget
-    - note: "Run on 2026-12-22: a 100 BOLD deposit with a 50% fee, then one refund, took 50 of the pool's 100 ETH at 1 gwei a unit on both legs. Refunds are off by default. Posters paid in ETH for charges bought in BOLD would open the same gap with refunds off, so RX.10 sells budget for ETH only and deletes refunds"
+    - decl: pool_paid_for_credit
+    - decl: pool_covers_budget_step
+    - note: "RX.10 sells budget for ETH only and deletes refunds. Run on 2026-12-22, before the fix: a 100 BOLD deposit with a 50% fee, then one refund, took 50 of the pool's 100 ETH at 1 gwei a unit on both legs. Refunds are off by default. Posters paid in ETH for charges bought in BOLD would have opened the same gap with refunds off"
 
 - id: REM-09
   source: docs/planning/remediation_plan.md
   title: "A deposit grants budget for its whole fee, the share that goes to the swap pool included, so the gas pool can hold less than the unspent budgets were sold for"
   severity: major
-  status: open
+  status: closed
   owner: RX.10
   evidence:
-    - file: solidity/src/contracts/KnomosisBridge.sol
-    - note: "Run on 2026-12-22 against the Lean model: with an 80% seed share a 50 ETH fee adds 10 ETH to the gas pool and grants budget for 50. Affects deployments with a seed share above zero; exploitable for ETH only while refunds are on. RX.10 grants from the gas pool's share alone"
+    - decl: budgetCredit
+    - decl: pool_paid_for_credit
+    - note: "RX.10 credits (poolAmount - seedAmount) / weiPerBudgetUnit, the gas pool's own share. Run on 2026-12-22 against the Lean model of the time: with an 80% seed share a 50 ETH fee adds 10 ETH to the gas pool and grants budget for 50. Affects deployments with a seed share above zero; exploitable for ETH only while refunds are on"
 
 - id: REM-10
   source: docs/planning/remediation_plan.md
@@ -1495,11 +1491,11 @@
   source: docs/planning/remediation_plan.md
   title: "A top-up is capped at 1,000,000 units, less than one action slot is planned to cost once L1 gas passes about 83 gwei, so a user could not buy enough budget to act"
   severity: medium
-  status: open
+  status: closed
   owner: RX.10
   evidence:
-    - decl: MAX_TOPUP_BUDGET_PER_ACTION
-    - note: "Run on 2026-12-22: a top-up of 1,000,000 units is accepted and one of 1,200,000 refused. Reached only once the price of a slot follows L1 gas (SQ.7a). RX.10 deletes the cap; the width of the amount bounds it"
+    - decl: topUp_never_stranded
+    - note: "RX.10 deletes the cap; the width of the budget cell bounds a top-up. Run on 2026-12-22, before the fix: a top-up of 1,000,000 units was accepted and one of 1,200,000 refused"
 
 # ---------------------------------------------------------------- owed witnesses (TR.4)
 #

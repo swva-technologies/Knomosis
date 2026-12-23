@@ -28,7 +28,6 @@ and that it reaches every shape the MX corpora depend on:
 * step frontiers holding present and absent cells together;
 * duplicate-cell shapes (two writes naming one cell), for each kind
   that can produce one, and accepted;
-* epoch boundaries, accepted and refused;
 * writes past a fixed-width head, for every kind that can make one.
 -/
 
@@ -51,16 +50,15 @@ def fingerprint (c : GenCase) : String :=
 
 /-- The kinds whose transition has a real precondition: every kind
     whose `toTransition` is a law other than `freezeResource`. -/
-def kindsWithPrecondition : List Nat := [0, 1, 2, 5, 6, 7, 13, 14, 19, 20, 21, 22, 24, 25]
+def kindsWithPrecondition : List Nat := [0, 1, 2, 5, 6, 7, 13, 14, 19, 20, 24, 25]
 
 /-- The kinds that can name one cell twice: a self-transfer, a deposit
-    whose recipient is the pool, a budget purchase or refund signed by
-    or for the pool's own row, a reclaim or swap whose parties coincide. -/
-def kindsWithDuplicates : List Nat := [0, 19, 20, 21, 22, 24, 25]
+    whose recipient is the pool, a budget purchase for oneself, a reclaim or swap whose parties coincide. -/
+def kindsWithDuplicates : List Nat := [0, 19, 20, 24, 25]
 
 /-- The kinds the width gate can refuse: the two that register a key, a
-    withdrawal, a declared policy, and the three that grant budget. -/
-def kindsWithWidths : List Nat := [4, 12, 14, 15, 19, 20, 21]
+    withdrawal, a declared policy, and the two that grant budget. -/
+def kindsWithWidths : List Nat := [4, 12, 14, 15, 19, 20]
 
 /-- The cases of kind `k`. -/
 def ofKind (k : Nat) : List GenCase := corpus.filter (·.st.action.tag == k)
@@ -126,15 +124,6 @@ def tests : List TestCase :=
             s!"kind {k}: crossing writes {if k ∈ kindsWithWidths then "missing" else "unexpected"}"
         assert (corpus.all (fun c => !c.crossing || c.verdict != .accepted))
           "a crossing write was accepted"
-    }
-  , { name := "Gen: epoch boundaries, accepted and refused"
-    , body := do
-        let bs := corpus.filter (·.epochBoundary)
-        assert (bs.any (·.verdict == .accepted)) "no accepted step at an epoch boundary"
-        assert (bs.any (·.verdict != .accepted)) "no refused step at an epoch boundary"
-        assert (corpus.any (fun c =>
-            (match c.es.budgetPolicy with | .bounded _ _ _ el => el > 0) && !c.epochBoundary))
-          "no step inside an epoch"
     }
   ]
 

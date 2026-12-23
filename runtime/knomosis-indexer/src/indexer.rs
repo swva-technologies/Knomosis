@@ -5,55 +5,28 @@
 // This is free software, and you are welcome to redistribute it
 // under certain conditions. See: https://github.com/swva-technologies/Knomosis/blob/main/LICENSE
 
-//! Indexer orchestration: dispatch events to the balance view +
-//! the GP.6.4 budget / pool tables + advance the cursor atomically
-//! via a single `SqliteCombinedTransaction` block.
-//!
-//! ## What changed in GP.6.4 v2.0
-//!
-//! Previously (v1) the indexer's `apply_batch` opened a kv-only
-//! `Storage::transaction` and the budget views lived in
-//! kv-keyspace prefixes (`u/`, `pe/`, `pb/`) inside the same kv
-//! table.  v2.0 switches to FIVE physical SQLite tables (created
-//! by `migration_002_budget_views`) and uses
-//! `CombinedTransactionOps` so the kv operations (balance +
-//! cursor) AND the budget-table operations commit atomically
-//! together inside a single `BEGIN IMMEDIATE ... COMMIT` block.
+//! Indexer orchestration: dispatch events to the balance view and the
+//! budget view and advance the cursor, atomically, in one storage
+//! transaction.
 //!
 //! ## Dispatch table
 //!
-//! For each incoming `Event`, the indexer applies the following
-//! per-view updates:
-//!
-//! **Balance view (kv `b/` keyspace, unchanged from v1):**
-//!
-//! | Tag | Constructor               | Balance-view effect                                |
-//! |-----|---------------------------|----------------------------------------------------|
-//! | 0   | `BalanceChanged`          | `set(actor, resource, new_value)` (authoritative)  |
-//! | 8   | `RewardIssued`            | `credit(recipient, resource, amount)` if no `BalanceChanged` |
-//! | 9   | `WithdrawalRequested`     | `debit(sender, resource, amount)` if no `BalanceChanged`    |
-//! | 10  | `DepositCredited`         | `credit(recipient, resource, amount)` if no `BalanceChanged`|
-//! | All other tags            | no-op (balance view unaffected)                        |
-//!
-//! **GP.6.4 budget / pool view (5 physical SQLite tables):**
-//!
-//! See [`crate::budget_view`]'s docstring for the per-tag
-//! dispatch.  Briefly: tags 16/17/19 credit budget grants
-//! (lifetime + current-epoch) and the pool's fee-inflow total;
-//! tag 18 changes no table (the pool's balance is its ledger cell);
-//! tag 20 (GP.6.4) credits current-epoch consumption.
+//! | Tag | Constructor              | Effect                                                      |
+//! |-----|--------------------------|-------------------------------------------------------------|
+//! | 0   | `BalanceChanged`         | `set(actor, resource, new_value)` (authoritative)           |
+//! | 8   | `RewardIssued`           | `credit(recipient, resource, amount)` if no `BalanceChanged`|
+//! | 9   | `WithdrawalRequested`    | `debit(sender, resource, amount)` if no `BalanceChanged`    |
+//! | 10  | `DepositCredited`        | `credit(recipient, resource, amount)` if no `BalanceChanged`|
+//! | 16, 17, 20 | budget events     | see [`crate::budget_view`]                                  |
+//! | All other tags                 | no-op                                                |
 //!
 //! ## Atomicity
 //!
-//! Each event-batch (one log frame's worth of events, all
-//! sharing the same seq) is applied inside a single
-//! `SqliteCombinedTransaction`.  The transaction's last operation
-//! is the cursor advance.  On commit, every balance update + the
-//! budget-table updates + the cursor advance become visible
-//! atomically.  On any per-event error, the transaction is rolled
-//! back and the entire batch is discarded — the cursor does NOT
-//! advance, and the indexer's next subscribe will re-deliver the
-//! failing batch.
+//! Each event batch (one log frame's events, all sharing a seq) is
+//! applied inside a single storage transaction whose last operation is
+//! the cursor advance.  On any per-event error the whole batch is
+//! rolled back, the cursor does not move, and the next subscribe
+//! re-delivers it.
 //!
 //! ## Idempotency
 //!
@@ -66,18 +39,13 @@
 
 use std::collections::HashSet;
 
-use knomosis_storage::combined_transaction::{
-    CombinedStorage, CombinedTransactionError, CombinedTransactionOps,
-};
 use knomosis_storage::storage::Storage;
 
-use crate::balance::{BalanceError, BALANCE_KEY_LEN, BALANCE_KEY_PREFIX, BALANCE_VALUE_LEN};
-use crate::budget_view::{
-    dispatch_epoch_if_crossed, dispatch_event, BudgetDispatchError, EPOCH_LENGTH_KEY,
-};
-use crate::cursor::{ensure_identifier, read_cursor, CursorError, CURSOR_KEY, CURSOR_VALUE_LEN};
-use crate::decoder::{amount_from_be_bytes, amount_to_be_bytes, DecodeError};
-use crate::event::{ActorId, Amount, Event, ResourceId};
+use crate::balance::{BalanceError, BalanceTxView};
+use crate::budget_view::{apply_budget_event, BudgetError};
+use crate::cursor::{advance_cursor_in_tx, ensure_identifier, read_cursor, CursorError};
+use crate::decoder::DecodeError;
+use crate::event::{ActorId, Event, ResourceId};
 use crate::INDEXER_IDENTIFIER;
 
 /// Maximum number of events allowed in a single `apply_batch`
@@ -103,12 +71,9 @@ pub enum IndexerError {
     /// Balance-view error (overflow / underflow / corrupt cell).
     #[error("balance error: {0}")]
     Balance(#[from] BalanceError),
-    /// Budget-view dispatch error (overflow / underflow / corrupt
-    /// cell from the GP.6.4 budget tables).  Distinct from
-    /// [`IndexerError::Balance`] so an operator can tell which
-    /// view's invariant failed.
+    /// Budget-view error (overflow / underflow / corrupt cell).
     #[error("budget-view error: {0}")]
-    BudgetView(#[from] BudgetDispatchError),
+    Budget(#[from] BudgetError),
     /// Cursor error (non-monotone / corrupt cell / identifier
     /// mismatch).
     #[error("cursor error: {0}")]
@@ -151,26 +116,6 @@ pub enum IndexerError {
         /// The offending seq.
         offending_seq: u64,
     },
-    /// The database was built under another `--epoch-length`.  The epoch
-    /// tables are scoped by it, so the indexer refuses to start rather
-    /// than mis-scope them (A22-54); rebuild from an empty database to
-    /// change it.
-    #[error(
-        "--epoch-length {configured} differs from the {stored} this database was built under; \
-         rebuild it from an empty database to change the epoch length"
-    )]
-    EpochLengthMismatch {
-        /// The value persisted on first open.
-        stored: u64,
-        /// The value this process was started with.
-        configured: u64,
-    },
-    /// The persisted epoch-length cell has the wrong width (corrupt).
-    #[error("corrupt epoch-length cell: expected 8 bytes, got {actual}")]
-    CorruptEpochLength {
-        /// The cell's length on disk.
-        actual: usize,
-    },
     /// `tx.commit()` reported an error but the SQLite-level state
     /// may have partially succeeded; the in-memory cursor was
     /// reloaded from disk.  Recoverable.
@@ -199,79 +144,39 @@ pub enum IndexerError {
     Poisoned,
 }
 
-/// Indexer-side accessors that the apply path needs:
-///   * `Storage` for startup reads (cursor + identifier).
-///   * `CombinedStorage` for atomic kv + budget tx during
-///     `apply_batch`.
-pub trait IndexerStorage: Storage + CombinedStorage {}
-impl<T: Storage + CombinedStorage + ?Sized> IndexerStorage for T {}
-
-/// An indexer instance backed by a storage that supports BOTH
-/// kv operations (via [`Storage`]) AND combined kv + budget
-/// transactions (via [`CombinedStorage`]).  The production impl
-/// is `SqliteStorage`; tests can use fault-injecting adaptors.
-///
-/// Construct via [`Indexer::open`] (default config: no
-/// `--epoch-length`) or
-/// [`Indexer::open_with_config`] (explicit config).
-pub struct Indexer<'a, S: IndexerStorage + ?Sized> {
+/// An indexer instance over a [`Storage`] backend.
+pub struct Indexer<'a, S: Storage + ?Sized> {
     storage: &'a S,
     /// Last-committed cursor value, mirrored in memory.
     cursor: u64,
     /// Poisoned by a previous `CursorRecoveryFailed`; subsequent
     /// `apply_batch` calls reject with [`IndexerError::Poisoned`].
     poisoned: bool,
-    /// GP.6.4: `--epoch-length` config.  When > 0, the indexer
-    /// resets the per-epoch tables every `epoch_length` seqs.
-    /// When 0, epoch advancement is disabled.
-    epoch_length: u64,
 }
 
-impl<S: IndexerStorage + ?Sized> std::fmt::Debug for Indexer<'_, S> {
+impl<S: Storage + ?Sized> std::fmt::Debug for Indexer<'_, S> {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("Indexer")
             .field("cursor", &self.cursor)
             .field("poisoned", &self.poisoned)
-            .field("epoch_length", &self.epoch_length)
             .finish_non_exhaustive()
     }
 }
 
-impl<'a, S: IndexerStorage + ?Sized> Indexer<'a, S> {
-    /// Open an indexer over `storage` with default GP.6.4
-    /// config (no `--epoch-length`).
-    /// See [`Self::open_with_config`] for explicit-config
-    /// construction.
+impl<'a, S: Storage + ?Sized> Indexer<'a, S> {
+    /// Open an indexer over `storage`.
     ///
     /// # Errors
     ///
     /// See [`IndexerError`].
     pub fn open(storage: &'a S) -> Result<Self, IndexerError> {
-        Self::open_with_config(storage, 0)
-    }
-
-    /// Open an indexer with explicit GP.6.4 configuration:
-    ///   * `epoch_length`: `> 0` triggers per-epoch table resets
-    ///     every `epoch_length` seqs; `0` disables.
-    ///
-    /// # Errors
-    ///
-    /// See [`IndexerError`].
-    pub fn open_with_config(storage: &'a S, epoch_length: u64) -> Result<Self, IndexerError> {
         ensure_identifier(storage, INDEXER_IDENTIFIER)?;
-        ensure_epoch_length(storage, epoch_length)?;
         let cursor = read_cursor(storage)?;
-        tracing::info!(
-            cursor,
-            identifier = INDEXER_IDENTIFIER,
-            epoch_length,
-            "indexer opened (GP.6.4 v2.0)"
-        );
+        tracing::info!(cursor, identifier = INDEXER_IDENTIFIER, "indexer opened");
         Ok(Self {
             storage,
             cursor,
             poisoned: false,
-            epoch_length,
         })
     }
 
@@ -287,16 +192,9 @@ impl<'a, S: IndexerStorage + ?Sized> Indexer<'a, S> {
         self.cursor
     }
 
-    /// Configured `--epoch-length`.  See
-    /// [`Self::open_with_config`].
-    #[must_use]
-    pub fn epoch_length(&self) -> u64 {
-        self.epoch_length
-    }
-
     /// Apply a batch of events that share the same seq.  Atomic
-    /// commit: balance view + budget tables + cursor advance go
-    /// in one `SqliteCombinedTransaction`.
+    /// commit: balance view, budget view and cursor advance go in one
+    /// storage transaction.
     ///
     /// # Errors
     ///
@@ -335,24 +233,14 @@ impl<'a, S: IndexerStorage + ?Sized> Indexer<'a, S> {
             })
             .collect();
 
-        // Open the SINGLE combined transaction.
-        let mut tx = self.storage.begin_combined_tx().map_err(map_combined_err)?;
+        let mut tx = self.storage.transaction()?;
 
-        // ----- Pass 0 (GP.6.4): epoch boundary check -----
-        // Reset per-epoch tables if seq crosses an epoch boundary
-        // (BEFORE per-event dispatch so the dispatch loop credits
-        // into the freshly-reset tables).
-        dispatch_epoch_if_crossed(&mut *tx, seq, self.epoch_length)?;
-
-        // ----- Pass 1 (balance semantic events) -----
-        // Apply RewardIssued / WithdrawalRequested / DepositCredited
-        // where (actor, resource) is NOT covered by a BalanceChanged.
+        let mut balances = BalanceTxView::new(&mut *tx);
+        // Semantic events first, for the pairs no `BalanceChanged`
+        // covers, then the authoritative `set`s.
         for event in events {
-            apply_balance_semantic_event(&mut *tx, event, &bc_pairs)?;
+            apply_balance_semantic_event(&mut balances, event, &bc_pairs)?;
         }
-
-        // ----- Pass 2 (balance authoritative `set`s) -----
-        // Apply BalanceChanged events as authoritative `set`s.
         for event in events {
             if let Event::BalanceChanged {
                 resource,
@@ -361,22 +249,16 @@ impl<'a, S: IndexerStorage + ?Sized> Indexer<'a, S> {
                 ..
             } = event
             {
-                balance_set(&mut *tx, *actor, *resource, *new_value)?;
+                balances.set(*actor, *resource, *new_value)?;
             }
         }
-
-        // ----- Pass 3 (GP.6.4 budget / pool dispatch) -----
-        // Dispatch GP-family events (tags 16/17/19/20) to the
-        // budget tables; tag 18 changes no table (the ledger cells
-        // carry the claim).
+        // The kernel emits an action's budget credit before its charge,
+        // so log order never underflows.
         for event in events {
-            dispatch_event(&mut *tx, event)?;
+            apply_budget_event(&mut *tx, event)?;
         }
-
-        // ----- Pass 4 (cursor advance) -----
-        // Cursor advance is the last operation inside the tx.
-        // On failure, the entire batch rolls back.
-        advance_cursor_via_combined(&mut *tx, self.cursor, seq)?;
+        // Last, so nothing is staged after the advance.
+        advance_cursor_in_tx(&mut *tx, seq)?;
 
         // Commit.  On commit failure, re-sync the in-memory
         // cursor with disk (matching the v1 recovery discipline).
@@ -391,7 +273,7 @@ impl<'a, S: IndexerStorage + ?Sized> Indexer<'a, S> {
                     if disk_cursor >= seq {
                         Err(IndexerError::CommitAmbiguous { seq, disk_cursor })
                     } else {
-                        Err(map_combined_err(commit_err))
+                        Err(commit_err.into())
                     }
                 }
                 Err(cursor_err) => {
@@ -418,12 +300,11 @@ impl<'a, S: IndexerStorage + ?Sized> Indexer<'a, S> {
     }
 }
 
-/// Apply a semantic event (RewardIssued / WithdrawalRequested /
-/// DepositCredited) to the balance view inside a combined
-/// transaction, but only if `(actor, resource)` is not covered
-/// by a BalanceChanged in the same batch.
+/// Apply a semantic event (`RewardIssued` / `WithdrawalRequested` /
+/// `DepositCredited`) to the balance view, but only if `(actor,
+/// resource)` is not covered by a `BalanceChanged` in the same batch.
 fn apply_balance_semantic_event(
-    tx: &mut dyn CombinedTransactionOps,
+    balances: &mut BalanceTxView<'_>,
     event: &Event,
     bc_pairs: &HashSet<(ActorId, ResourceId)>,
 ) -> Result<(), IndexerError> {
@@ -437,7 +318,7 @@ fn apply_balance_semantic_event(
             if bc_pairs.contains(&(*sender, *resource)) {
                 return Ok(());
             }
-            balance_debit(tx, *sender, *resource, *amount)?;
+            balances.debit(*sender, *resource, *amount)?;
         }
         Event::RewardIssued {
             resource,
@@ -453,228 +334,22 @@ fn apply_balance_semantic_event(
             if bc_pairs.contains(&(*recipient, *resource)) {
                 return Ok(());
             }
-            balance_credit(tx, *recipient, *resource, *amount)?;
+            balances.credit(*recipient, *resource, *amount)?;
         }
         _ => {}
     }
     Ok(())
 }
 
-/// Build the canonical balance key.  Mirrors
-/// [`crate::balance::balance_key`] inline so the combined-tx
-/// path doesn't depend on the keyspace-based BalanceTxView types.
-fn balance_key_bytes(actor: ActorId, resource: ResourceId) -> [u8; BALANCE_KEY_LEN] {
-    let mut k = [0u8; BALANCE_KEY_LEN];
-    k[0..2].copy_from_slice(BALANCE_KEY_PREFIX);
-    k[2..10].copy_from_slice(&actor.to_be_bytes());
-    k[10..18].copy_from_slice(&resource.to_be_bytes());
-    k
-}
-
-/// Read a balance cell via the combined tx.  Returns 0 if absent.
-fn balance_get(
-    tx: &dyn CombinedTransactionOps,
-    actor: ActorId,
-    resource: ResourceId,
-) -> Result<Amount, IndexerError> {
-    let key = balance_key_bytes(actor, resource);
-    let cell = tx.kv_get(&key).map_err(map_combined_err)?;
-    match cell {
-        None => Ok(Amount::ZERO),
-        Some(bytes) if bytes.len() == BALANCE_VALUE_LEN => {
-            let mut buf = [0u8; BALANCE_VALUE_LEN];
-            buf.copy_from_slice(&bytes);
-            Ok(amount_from_be_bytes(&buf))
-        }
-        Some(bytes) => Err(IndexerError::Balance(BalanceError::CorruptCell {
-            actor,
-            resource,
-            expected: BALANCE_VALUE_LEN,
-            actual: bytes.len(),
-        })),
-    }
-}
-
-/// Set a balance cell via the combined tx.
-fn balance_set(
-    tx: &mut dyn CombinedTransactionOps,
-    actor: ActorId,
-    resource: ResourceId,
-    value: Amount,
-) -> Result<(), IndexerError> {
-    let key = balance_key_bytes(actor, resource);
-    let cell = amount_to_be_bytes(value);
-    tx.kv_put(&key, &cell).map_err(map_combined_err)?;
-    Ok(())
-}
-
-/// Credit a balance cell, halting on overflow (saturates the cell
-/// to u128::MAX before returning the error, matching the v1
-/// `BalanceTxView::credit` discipline).
-fn balance_credit(
-    tx: &mut dyn CombinedTransactionOps,
-    actor: ActorId,
-    resource: ResourceId,
-    delta: Amount,
-) -> Result<Amount, IndexerError> {
-    let current = balance_get(tx, actor, resource)?;
-    match current.checked_add(delta) {
-        Some(sum) => {
-            balance_set(tx, actor, resource, sum)?;
-            Ok(sum)
-        }
-        None => {
-            balance_set(tx, actor, resource, Amount::MAX)?;
-            Err(IndexerError::Balance(BalanceError::CreditOverflow {
-                actor,
-                resource,
-                delta,
-            }))
-        }
-    }
-}
-
-/// Debit a balance cell, halting on underflow.
-fn balance_debit(
-    tx: &mut dyn CombinedTransactionOps,
-    actor: ActorId,
-    resource: ResourceId,
-    delta: Amount,
-) -> Result<Amount, IndexerError> {
-    let current = balance_get(tx, actor, resource)?;
-    match current.checked_sub(delta) {
-        Some(diff) => {
-            balance_set(tx, actor, resource, diff)?;
-            Ok(diff)
-        }
-        None => Err(IndexerError::Balance(BalanceError::DebitUnderflow {
-            actor,
-            resource,
-            current,
-            delta,
-        })),
-    }
-}
-
-/// Advance the cursor inside the combined tx, using the combined-tx kv
-/// methods.  Returns CursorError on non-monotonic advance or corrupt cell.
-///
-/// Follows [`crate::cursor::advance_cursor_in_tx`] but is deliberately
-/// STRICTER: that function admits `new_value == current` (an idempotent
-/// re-write of a bare cursor cell), whereas this one rejects it, because
-/// the batch's balance/budget effects are staged in the same transaction
-/// and re-applying them would double-count.  See the check below.
-fn advance_cursor_via_combined(
-    tx: &mut dyn CombinedTransactionOps,
-    in_memory_cursor: u64,
-    new_value: u64,
-) -> Result<(), IndexerError> {
-    let cell = tx.kv_get(CURSOR_KEY).map_err(map_combined_err)?;
-    let on_disk_cursor: u64 = match cell {
-        None => 0,
-        Some(bytes) if bytes.len() == CURSOR_VALUE_LEN => {
-            let mut buf = [0u8; CURSOR_VALUE_LEN];
-            buf.copy_from_slice(&bytes);
-            u64::from_be_bytes(buf)
-        }
-        Some(bytes) => {
-            return Err(IndexerError::Cursor(CursorError::CorruptCell {
-                expected: CURSOR_VALUE_LEN,
-                actual: bytes.len(),
-            }));
-        }
-    };
-    // The in-memory cursor should match disk (last-committed
-    // value); if not, we have an external writer or a recovery
-    // anomaly.  Use the stricter of the two for the monotonicity
-    // check.
-    //
-    // STRICTER than the generic `cursor::advance_cursor_in_tx`, which
-    // permits `new_value == current` because re-writing a cursor cell to
-    // the value it already holds is harmless for a bare cursor write.
-    // Here it is NOT harmless: this call is the tail of `apply_batch`,
-    // which has already staged the batch's balance and budget effects in
-    // the same transaction.  `apply_batch`'s entry guard rejects
-    // `seq <= self.cursor`, so `current == new_value` can only mean
-    // `on_disk_cursor == seq` while our in-memory cursor lagged — i.e.
-    // exactly the "external writer" anomaly the comment above names,
-    // where another writer already applied this seq.  Committing would
-    // then count every non-authoritative credit/debit in the batch a
-    // second time.  Reject instead; the normal path is unaffected because
-    // there `current == self.cursor < seq`.
-    let current = on_disk_cursor.max(in_memory_cursor);
-    if new_value <= current {
-        return Err(IndexerError::Cursor(CursorError::NonMonotonicAdvance {
-            current,
-            attempted: new_value,
-        }));
-    }
-    tx.kv_put(CURSOR_KEY, &new_value.to_be_bytes())
-        .map_err(map_combined_err)?;
-    Ok(())
-}
-
-/// Helper: convert a [`CombinedTransactionError`] into an
-/// [`IndexerError`].  Routes Storage errors via
-/// `IndexerError::Storage` and Budget errors via
-/// `IndexerError::BudgetView`.
-fn map_combined_err(e: CombinedTransactionError) -> IndexerError {
-    match e {
-        CombinedTransactionError::Storage(s) => IndexerError::Storage(s),
-        CombinedTransactionError::Budget(b) => {
-            IndexerError::BudgetView(CombinedTransactionError::Budget(b))
-        }
-    }
-}
-
-/// Persist `--epoch-length` on a database's first open and refuse any
-/// later open under a different value (A22-54).  A database written before
-/// the value was persisted adopts the configured one.
-///
-/// # Errors
-///
-/// [`IndexerError::EpochLengthMismatch`] on a different stored value,
-/// [`IndexerError::CorruptEpochLength`] on a cell of the wrong width, or a
-/// storage error.
-pub fn ensure_epoch_length<S: Storage + ?Sized>(
-    storage: &S,
-    configured: u64,
-) -> Result<(), IndexerError> {
-    match storage.get(EPOCH_LENGTH_KEY)? {
-        None => {
-            storage.put(EPOCH_LENGTH_KEY, &configured.to_be_bytes())?;
-            Ok(())
-        }
-        Some(bytes) => {
-            let stored = u64::from_be_bytes(bytes.as_slice().try_into().map_err(|_| {
-                IndexerError::CorruptEpochLength {
-                    actual: bytes.len(),
-                }
-            })?);
-            if stored == configured {
-                Ok(())
-            } else {
-                Err(IndexerError::EpochLengthMismatch { stored, configured })
-            }
-        }
-    }
-}
-
 #[cfg(test)]
 mod tests {
-    use super::{Indexer, IndexerError, IndexerStorage};
+    use super::{Indexer, IndexerError};
     use crate::balance::BalanceView;
-    use crate::budget_view::BudgetReadView;
+    use crate::budget_view::{budget_key, read_budget};
     use crate::event::{Event, RESOURCE_ID_ETH};
     use knomosis_amount::Amount;
     use knomosis_storage::sqlite::SqliteStorage;
     use knomosis_storage::storage::Storage;
-
-    /// Open a fresh in-memory indexer.
-    fn open_indexer() -> (SqliteStorage, ()) {
-        let s = SqliteStorage::open_in_memory().unwrap();
-        (s, ())
-    }
 
     /// Indexer is constructable + reads cursor 0 from a fresh DB.
     #[test]
@@ -683,60 +358,6 @@ mod tests {
         let ix = Indexer::open(&s).unwrap();
         assert_eq!(ix.cursor(), 0);
         assert!(!ix.is_poisoned());
-        assert_eq!(ix.epoch_length(), 0);
-    }
-
-    /// `open_with_config` records the epoch_length.
-    #[test]
-    fn open_with_config_records_settings() {
-        let s = SqliteStorage::open_in_memory().unwrap();
-        let ix = Indexer::open_with_config(&s, 100).unwrap();
-        assert_eq!(ix.epoch_length(), 100);
-    }
-
-    /// A22-54: the epoch length is persisted on first open, a reopen under
-    /// the same value succeeds, and one under another value refuses to
-    /// start instead of mis-scoping the epoch tables.
-    #[test]
-    fn reopen_under_another_epoch_length_refuses_to_start() {
-        let s = SqliteStorage::open_in_memory().unwrap();
-        Indexer::open_with_config(&s, 100).unwrap();
-        assert!(Indexer::open_with_config(&s, 100).is_ok());
-        assert!(matches!(
-            Indexer::open_with_config(&s, 200),
-            Err(IndexerError::EpochLengthMismatch {
-                stored: 100,
-                configured: 200
-            })
-        ));
-        // A corrupt cell is refused too.
-        s.put(crate::budget_view::EPOCH_LENGTH_KEY, &[1, 2, 3])
-            .unwrap();
-        assert!(matches!(
-            Indexer::open_with_config(&s, 100),
-            Err(IndexerError::CorruptEpochLength { actual: 3 })
-        ));
-    }
-
-    /// A22-53: a corrupt current-epoch cell halts the batch (fails closed)
-    /// rather than reading as epoch 0 and resetting a live epoch's tables.
-    #[test]
-    fn corrupt_current_epoch_cell_halts_the_batch() {
-        let s = SqliteStorage::open_in_memory().unwrap();
-        let mut ix = Indexer::open_with_config(&s, 10).unwrap();
-        s.put(crate::budget_view::CURRENT_EPOCH_KEY, &[0xff; 3])
-            .unwrap();
-        let err = ix
-            .apply_batch(
-                1,
-                &[Event::BudgetConsumed {
-                    actor: 42,
-                    amount: 1,
-                }],
-            )
-            .unwrap_err();
-        assert!(matches!(err, IndexerError::BudgetView(_)), "{err}");
-        assert_eq!(ix.cursor(), 0, "the batch did not commit");
     }
 
     /// Reopen preserves the cursor across indexer instances.
@@ -761,10 +382,9 @@ mod tests {
         assert_eq!(ix.cursor(), 1);
     }
 
-    /// BalanceChanged sets the balance authoritatively (via
-    /// combined tx).
+    /// BalanceChanged sets the balance authoritatively.
     #[test]
-    fn dispatch_balance_changed_combined_tx() {
+    fn dispatch_balance_changed() {
         let s = SqliteStorage::open_in_memory().unwrap();
         let mut ix = Indexer::open(&s).unwrap();
         ix.apply_batch(
@@ -781,9 +401,9 @@ mod tests {
         assert_eq!(bv.get(42, 1).unwrap(), Amount::from_u64(500));
     }
 
-    /// RewardIssued credits the recipient (via combined tx).
+    /// RewardIssued credits the recipient.
     #[test]
-    fn dispatch_reward_issued_combined_tx() {
+    fn dispatch_reward_issued() {
         let s = SqliteStorage::open_in_memory().unwrap();
         let mut ix = Indexer::open(&s).unwrap();
         ix.apply_batch(
@@ -928,7 +548,7 @@ mod tests {
     }
 
     /// **Audit-regression**: a multi-event batch (transfer-shaped)
-    /// applies atomically via the combined tx.
+    /// applies atomically.
     #[test]
     fn transfer_shaped_batch_atomic() {
         let s = SqliteStorage::open_in_memory().unwrap();
@@ -966,10 +586,10 @@ mod tests {
         assert_eq!(bv.get(2, 0).unwrap(), Amount::from_u64(200));
     }
 
-    /// GP.6.4: depositWithFee credits BOTH balance view AND
-    /// budget view atomically via the combined tx.
+    /// A fee deposit moves the balance view and the budget view in one
+    /// batch, and the recipient's next action is charged from it.
     #[test]
-    fn deposit_with_fee_credits_both_views_atomically() {
+    fn deposit_with_fee_credits_both_views() {
         let s = SqliteStorage::open_in_memory().unwrap();
         let mut ix = Indexer::open(&s).unwrap();
         ix.apply_batch(
@@ -988,166 +608,36 @@ mod tests {
                     new_value: Amount::from_u64(100),
                 },
                 Event::DepositWithFeeCredited {
-                    resource: RESOURCE_ID_ETH,
                     recipient: 42,
-                    pool_actor: 1,
                     user_amount: Amount::from_u64(900),
                     pool_amount: Amount::from_u64(100),
-                    budget_grant: 50,
+                    units: 50,
                     deposit_id: 7,
                 },
             ],
         )
         .unwrap();
-        let bv = BalanceView::new(&s);
-        let budget = BudgetReadView::new(&s);
-        assert_eq!(bv.get(42, RESOURCE_ID_ETH).unwrap(), Amount::from_u64(900));
-        assert_eq!(bv.get(1, RESOURCE_ID_ETH).unwrap(), Amount::from_u64(100));
-        assert_eq!(budget.get_actor_budget(42).unwrap(), Amount::from_u64(50));
-        assert_eq!(
-            budget.get_actor_budget_current_epoch_grants(42).unwrap(),
-            Amount::from_u64(50)
-        );
-        assert_eq!(budget.get_pool_eth(1).unwrap(), Amount::from_u64(100));
-    }
-
-    /// GP.6.4: BudgetConsumed (tag 20) credits the current-epoch
-    /// consumed counter via the combined tx.
-    #[test]
-    fn budget_consumed_credits_current_epoch_consumed() {
-        let s = SqliteStorage::open_in_memory().unwrap();
-        let mut ix = Indexer::open(&s).unwrap();
         ix.apply_batch(
-            1,
+            2,
             &[Event::BudgetConsumed {
                 actor: 42,
                 amount: 1,
             }],
         )
         .unwrap();
-        let budget = BudgetReadView::new(&s);
-        assert_eq!(
-            budget.get_actor_budget_current_epoch_consumed(42).unwrap(),
-            Amount::from_u64(1)
-        );
-    }
-
-    /// A pool funded by a plain transfer (no fee event) can be claimed
-    /// from without halting the indexer: the claim moves the ledger
-    /// cells, and the fee-inflow table is not consulted.
-    #[test]
-    fn gas_pool_claim_from_transfer_funded_pool_advances() {
-        let s = SqliteStorage::open_in_memory().unwrap();
-        let mut ix = Indexer::open(&s).unwrap();
-        ix.apply_batch(
-            1,
-            &[Event::BalanceChanged {
-                resource: RESOURCE_ID_ETH,
-                actor: 1,
-                old_value: Amount::from_u64(0),
-                new_value: Amount::from_u64(300),
-            }],
-        )
-        .unwrap();
-        ix.apply_batch(
-            2,
-            &[
-                Event::GasPoolClaim {
-                    resource: RESOURCE_ID_ETH,
-                    sequencer: 2,
-                    amount: Amount::from_u64(300),
-                },
-                Event::BalanceChanged {
-                    resource: RESOURCE_ID_ETH,
-                    actor: 1,
-                    old_value: Amount::from_u64(300),
-                    new_value: Amount::from_u64(0),
-                },
-                Event::BalanceChanged {
-                    resource: RESOURCE_ID_ETH,
-                    actor: 2,
-                    old_value: Amount::from_u64(0),
-                    new_value: Amount::from_u64(300),
-                },
-            ],
-        )
-        .unwrap();
-        assert_eq!(ix.cursor(), 2);
         let bv = BalanceView::new(&s);
-        assert_eq!(bv.get(1, RESOURCE_ID_ETH).unwrap(), Amount::from_u64(0));
-        assert_eq!(bv.get(2, RESOURCE_ID_ETH).unwrap(), Amount::from_u64(300));
-        let budget = BudgetReadView::new(&s);
-        assert_eq!(budget.get_pool_eth(1).unwrap(), Amount::from_u64(0));
+        assert_eq!(bv.get(42, RESOURCE_ID_ETH).unwrap(), Amount::from_u64(900));
+        assert_eq!(bv.get(1, RESOURCE_ID_ETH).unwrap(), Amount::from_u64(100));
+        assert_eq!(read_budget(&s, 42).unwrap(), Amount::from_u64(49));
     }
 
-    /// GP.6.4: epoch advancement resets per-epoch tables but
-    /// preserves lifetime tables.
+    /// **Atomicity**: a budget overflow halts the WHOLE batch,
+    /// balances included.
     #[test]
-    fn epoch_advancement_resets_per_epoch_tables() {
+    fn budget_overflow_rolls_back_the_batch() {
         let s = SqliteStorage::open_in_memory().unwrap();
-        // epoch_length = 10 → epoch crosses every 10 seqs.
-        let mut ix = Indexer::open_with_config(&s, 10).unwrap();
-        // Apply in epoch 0 (seq 1).
-        ix.apply_batch(
-            1,
-            &[Event::ActionBudgetTopUp {
-                signer: 42,
-                gas_resource: RESOURCE_ID_ETH,
-                gas_amount: Amount::from_u64(10),
-                budget_increment: 100,
-                pool_actor: 1,
-            }],
-        )
-        .unwrap();
-        let budget = BudgetReadView::new(&s);
-        assert_eq!(budget.get_actor_budget(42).unwrap(), Amount::from_u64(100));
-        assert_eq!(
-            budget.get_actor_budget_current_epoch_grants(42).unwrap(),
-            Amount::from_u64(100)
-        );
-        // Cross to epoch 1.  The kernel advances epoch at
-        // logIndex == epochLength (= 10), which surfaces as
-        // seq = logIndex + 1 = 11.  (seq 10 ⇒ logIndex 9 is
-        // still epoch 0, so it would NOT cross — the
-        // off-by-one the audit corrected.)
-        ix.apply_batch(
-            11,
-            &[Event::ActionBudgetTopUp {
-                signer: 42,
-                gas_resource: RESOURCE_ID_ETH,
-                gas_amount: Amount::from_u64(5),
-                budget_increment: 50,
-                pool_actor: 1,
-            }],
-        )
-        .unwrap();
-        let budget = BudgetReadView::new(&s);
-        // Lifetime accumulates (100 + 50 = 150).
-        assert_eq!(budget.get_actor_budget(42).unwrap(), Amount::from_u64(150));
-        // Current-epoch resets to just the new credit (50).
-        assert_eq!(
-            budget.get_actor_budget_current_epoch_grants(42).unwrap(),
-            Amount::from_u64(50)
-        );
-    }
-
-    /// **Atomicity**: a budget overflow halts the WHOLE batch
-    /// (kv + budget tables rolled back together).
-    #[test]
-    fn budget_overflow_rolls_back_kv() {
-        let s = SqliteStorage::open_in_memory().unwrap();
-        // Pre-saturate the budget for actor 42 via a direct
-        // BudgetStorage write.
-        {
-            use knomosis_storage::combined_transaction::CombinedStorage;
-            let mut tx = s.begin_combined_tx().unwrap();
-            tx.credit_actor_budget(42, Amount::MAX.checked_sub(Amount::from_u64(5)).unwrap())
-                .unwrap();
-            tx.commit().unwrap();
-        }
+        s.put(&budget_key(42), &Amount::MAX.to_be_bytes()).unwrap();
         let mut ix = Indexer::open(&s).unwrap();
-        // A batch that updates a balance AND tries to credit
-        // 100 more budget → budget overflow.
         let result = ix.apply_batch(
             1,
             &[
@@ -1158,28 +648,17 @@ mod tests {
                     new_value: Amount::from_u64(555),
                 },
                 Event::ActionBudgetTopUp {
+                    recipient: 42,
                     signer: 42,
-                    gas_resource: RESOURCE_ID_ETH,
-                    gas_amount: Amount::from_u64(1),
-                    budget_increment: 100,
-                    pool_actor: 1,
+                    units: 100,
+                    amount: Amount::from_u64(1),
                 },
             ],
         );
-        assert!(matches!(result, Err(IndexerError::BudgetView(_))));
-        // **Critical**: cursor stays at 0 AND the balance change
-        // for actor 99 was rolled back.
+        assert!(matches!(result, Err(IndexerError::Budget(_))));
         assert_eq!(ix.cursor(), 0);
         let bv = BalanceView::new(&s);
         assert_eq!(bv.get(99, 0).unwrap(), Amount::from_u64(0));
-    }
-
-    /// `IndexerStorage` blanket impl: SqliteStorage qualifies
-    /// (the production storage backend).  Compile-time check.
-    #[test]
-    fn sqlite_storage_implements_indexer_storage() {
-        fn assert_indexer_storage<T: IndexerStorage>() {}
-        assert_indexer_storage::<SqliteStorage>();
     }
 
     /// Identifier mismatch on reopen rejects (preserved from v1).
@@ -1205,7 +684,6 @@ mod tests {
     /// success.  Pin on the happy path.
     #[test]
     fn cursor_updates_on_commit_success() {
-        let (_s, ()) = open_indexer();
         let s = SqliteStorage::open_in_memory().unwrap();
         let mut ix = Indexer::open(&s).unwrap();
         let pre = ix.cursor();

@@ -41,9 +41,9 @@ its first argument (plus the `help` alias):
                           L1 redemption call.
   * `knomosis gas-pool-demo`  (Workstream GP.7.4)
                         — run the worked unified-gas-pool deployment
-                          end-to-end (genesis wiring → ETH + BOLD
-                          `depositWithFee` → dual sequencer claim →
-                          log persist → replay round-trip).
+                          end-to-end (genesis wiring → ETH and BOLD
+                          deposits → sequencer claim → log persist →
+                          replay round-trip).
                           Self-contained; uses the example's demo crypto.
   * `knomosis help`         — show the per-subcommand usage text.
 
@@ -231,8 +231,7 @@ def cmdReplay (logPath : System.FilePath)
   IO.println s!"replaying log {logPath}"
   withLogEntries "replay" logPath fun entries => do
   IO.println s!"  parsed {entries.length} entries"
-  match replayWith run.verify run.deploymentId run.policy cfg.genesis entries
-          run.pricing with
+  match replayWith run.verify run.deploymentId run.policy cfg.genesis entries with
   | .ok finalState =>
     IO.println s!"  final state root: {bytesHex finalState.root}"
     pure 0
@@ -247,8 +246,7 @@ def cmdBootstrap (logPath : System.FilePath)
     (cfg : LogConfig) (deploymentId : ByteArray) : IO UInt32 := do
   let run := cfg.runtimeConfig deploymentId
   IO.println s!"bootstrapping from log {logPath}"
-  match (← bootstrap run.policy cfg.genesis logPath deploymentId
-            run.pricing) with
+  match (← bootstrap run.policy cfg.genesis logPath deploymentId) with
   | .error e =>
     IO.eprintln s!"bootstrap failed: {repr e}"
     pure 1
@@ -268,8 +266,7 @@ def cmdSnapshot (logPath : System.FilePath) (snapPath : System.FilePath)
     (cfg : LogConfig) (deploymentId : ByteArray) : IO UInt32 := do
   let run := cfg.runtimeConfig deploymentId
   IO.println s!"taking snapshot from log {logPath}"
-  match (← bootstrap run.policy cfg.genesis logPath deploymentId
-            run.pricing) with
+  match (← bootstrap run.policy cfg.genesis logPath deploymentId) with
   | .error e =>
     IO.eprintln s!"bootstrap failed: {repr e}"
     pure 1
@@ -435,30 +432,13 @@ def cmdHelp : IO UInt32 := do
   IO.println "        padded to 32 bytes).  Use only for explicit test runs."
   IO.println "  --deployment-id <hex>"
   IO.println "        Domain-separation tag threaded into every signing input."
-  IO.println "  --budget-policy bounded"
-  IO.println "        Enable the per-actor epoch-budget admission gate (GP.6.2)."
-  IO.println "        Refine with the three sub-flags below; omitting all four"
-  IO.println "        keeps the deny-all genesis default (.bounded 0 1 0 0)."
-  IO.println "  --free-tier <N>"
-  IO.println "        Per-epoch budget floor a normalised actor cell is raised to."
-  IO.println "  --action-cost <C>"
-  IO.println "        Per-action budget debit (clamped to >= 1; default 1)."
-  IO.println "  --current-epoch <E>"
-  IO.println "        Base epoch index (default 0).  NOTE: a fresh actor is"
-  IO.println "        granted the free tier only when the EFFECTIVE epoch is"
-  IO.println "        >= 1 (an empty cell's last-seen epoch is 0 and is floored"
-  IO.println "        only when strictly earlier than the effective epoch)."
-  IO.println "  --epoch-length <N>"
-  IO.println "        Admitted log entries per budget epoch (default 0 = no"
-  IO.println "        advancement).  With N > 0 the effective epoch advances by"
-  IO.println "        one every N admitted actions, lazily replenishing each"
-  IO.println "        actor's free tier (OQ-GP-4, L2-action-clock).  Seeds the"
-  IO.println "        genesis budget policy, which the state root commits to,"
-  IO.println "        so replay and the fault-proof verifier reproduce every"
-  IO.println "        epoch.  A non-default budget policy is persisted to the"
-  IO.println "        `<LOG>.budgetcfg` sidecar; a log-touching command with a"
-  IO.println "        different one is refused, and with no budget flag the"
-  IO.println "        policy is read back."
+  IO.println "  --action-cost <N>"
+  IO.println "        Budget units every action costs its signer (default 1; 0 is"
+  IO.println "        refused).  One unit is one gwei of prepaid ETH.  Part of the"
+  IO.println "        genesis state: a cost other than 1 is persisted to the"
+  IO.println "        `<LOG>.actioncost` sidecar, a log-touching command with a"
+  IO.println "        different one is refused, and without the flag the cost is"
+  IO.println "        read back."
   IO.println "  --gas-pool-eth-cap <N>"
   IO.println "        Enable the GP.7.4 unified-gas-pool genesis wiring with an"
   IO.println "        ETH-leg (resource 0) per-action drain cap of N.  Declares"
@@ -473,30 +453,6 @@ def cmdHelp : IO UInt32 := do
   IO.println "        persisted to a `<LOG>.gaspoolcfg` sidecar and cross-checked"
   IO.println "        on every log-touching command (it participates in the"
   IO.println "        log's post-state hashes), like the budget config."
-  IO.println "  --wei-per-budget-unit-eth <N>"
-  IO.println "        Enable GP.9.1 refund-on-exit at the ETH leg (resource 0):"
-  IO.println "        the trusted weiPerBudgetUnit a `claimBudgetRefund` action is"
-  IO.println "        pinned to (use the SAME rate the GP.5.1 deposit grant used)."
-  IO.println "        Omitting it keeps refunds DISABLED at ETH (the fail-safe"
-  IO.println "        default — a refund must then carry rate 0, a zero payout the"
-  IO.println "        gate rejects)."
-  IO.println "  --wei-per-budget-unit-bold <N>"
-  IO.println "        The BOLD-leg (resource 1) refund rate (default 0: refunds"
-  IO.println "        disabled there)."
-  IO.println "  --budget-unit-price-eth <N>"
-  IO.println "  --budget-unit-price-bold <N>"
-  IO.println "        CB.6 mint price floor: the least gas a top-up pays per"
-  IO.println "        budget unit minted on that leg (default 1; 0 is refused)."
-  IO.println "  --max-refund-per-action-eth <N>"
-  IO.println "  --max-refund-per-action-bold <N>"
-  IO.println "        CB.6 cap on one claimBudgetRefund's payout on that leg"
-  IO.println "        (default 0, which admits no refund: enabling refunds"
-  IO.println "        takes a cap)."
-  IO.println "        The six pricing values are persisted to a"
-  IO.println "        `<LOG>.budgetpricingcfg` sidecar.  A log-touching command"
-  IO.println "        with none of the six flags reads the price list back from"
-  IO.println "        it; one with any of them must match it (they decide which"
-  IO.println "        top-ups and refunds are admissible)."
   IO.println "  --amm-reserve"
   IO.println "        Enable the Workstream-SB AMM-reserve genesis wiring:"
   IO.println "        declares ammReservePolicy for ammReserveActor (ActorId 3)"
@@ -593,7 +549,7 @@ def maxExtractFrameBytes : Nat := 16 * 1024 * 1024
     idx)` across stdin frames; returns the process exit code. -/
 partial def extractEventsLoop
     (stdin stdout : IO.FS.Stream) (deploymentId : ByteArray)
-    (policy : AuthorityPolicy) (pricing : BudgetPricing)
+    (policy : AuthorityPolicy)
     (cs : CommittedState) (prevHash : ContentHash) (idx : Nat) : IO UInt32 := do
   match (← Serve.readExactOrEof stdin 12) with
   | none => return 0   -- clean EOF at a frame boundary: done.
@@ -617,8 +573,7 @@ partial def extractEventsLoop
           IO.eprintln s!"extract-events: {residual.length} trailing byte(s) in frame at seq {seq}"
           return 1
         else
-          match extractEventsStepWith Verify deploymentId policy cs prevHash entry idx
-                  pricing with
+          match extractEventsStepWith Verify deploymentId policy cs prevHash entry idx with
           | .error err =>
             IO.eprintln s!"extract-events: replay failed at idx {idx} (seq {seq}): {repr err}"
             return 1
@@ -626,7 +581,7 @@ partial def extractEventsLoop
             -- Pure, unit-tested wire encoding (see EventStream).
             stdout.write (encodeExtractResponse seq events)
             stdout.flush
-            extractEventsLoop stdin stdout deploymentId policy pricing
+            extractEventsLoop stdin stdout deploymentId policy
               next (LogEntry.hash entry) (idx + 1)
 
 /-- Subcommand: `knomosis extract-events --log LOG`.  Streams the
@@ -634,7 +589,7 @@ partial def extractEventsLoop
     stdin, in the wire format documented above.
 
     **State seed.**  Replay starts from `genesis` (the demo genesis +
-    any configured budget policy) at `zeroHash` — the fresh-deployment
+    any configured action cost) at `zeroHash` — the fresh-deployment
     case.  A snapshot-seeded deployment would need the seed threaded
     in (a future extension; the off-chain extractor today feeds frames
     from the start of the log).
@@ -653,38 +608,19 @@ def cmdExtractEvents (cfg : LogConfig) (deploymentId : ByteArray) : IO UInt32 :=
   let stdin ← IO.getStdin
   let stdout ← IO.getStdout
   extractEventsLoop stdin stdout deploymentId run.policy
-    run.pricing (.of cfg.genesis) zeroHash 0
+    (.of cfg.genesis) zeroHash 0
 
 /-- Parsed global-flag bundle.  Carries the boolean / optional flag
     values plus the residual argument list (with recognised global
-    flags stripped) for the subcommand dispatcher.
-
-    GP.6.2 adds the budget-policy flags (`--budget-policy bounded`,
-    `--free-tier N`, `--action-cost C`, `--current-epoch E`) so the
-    `knomosis-host` `PersistentKernel` can configure the per-actor budget
-    admission gate that GP.3.2 wired into `processSignedActionWith` /
-    `replayWith`.  Without a budget flag the genesis budget policy
-    stays at the `ExtendedState.empty` default (`.bounded 0 1 0`),
-    preserving the pre-GP.6.2 behaviour byte-for-byte. -/
+    flags stripped) for the subcommand dispatcher. -/
 structure GlobalFlags where
   /-- `--allow-fallback-hash` present (suppress the fallback-hash
       startup warning). -/
   allowFallbackHash : Bool := false
   /-- `--deployment-id <hex>` decoded value, if supplied. -/
   deploymentId : Option ByteArray := none
-  /-- Raw `--budget-policy <mode>` value, if supplied (the only
-      recognised mode is `"bounded"`). -/
-  budgetMode : Option String := none
-  /-- `--free-tier <n>` value, if supplied and a valid `Nat`. -/
-  freeTier : Option Nat := none
   /-- `--action-cost <n>` value, if supplied and a valid `Nat`. -/
   actionCost : Option Nat := none
-  /-- `--current-epoch <n>` value, if supplied and a valid `Nat`. -/
-  currentEpoch : Option Nat := none
-  /-- `--epoch-length <n>` value (GP.6.2 epoch advancement): admitted
-      log entries per budget epoch.  `none` / `0` disables
-      advancement (the epoch stays at `currentEpoch`). -/
-  epochLength : Option Nat := none
   /-- `--gas-pool-eth-cap <n>` value (GP.7.4): the ETH-leg (resource 0)
       per-action drain cap.  Supplying this OR `--gas-pool-bold-cap`
       enables the gas-pool genesis wiring (`gasPoolPolicy` declared for
@@ -695,30 +631,6 @@ structure GlobalFlags where
   /-- `--gas-pool-bold-cap <n>` value (GP.7.4): the BOLD-leg (resource 1)
       per-action drain cap.  See `gasPoolEthCap`. -/
   gasPoolBoldCap : Option Nat := none
-  /-- `--wei-per-budget-unit-eth <n>` value (GP.9.1): the trusted ETH-leg
-      (resource 0) refund exchange rate the `claimBudgetRefund` admission
-      gate pins each refund's `weiPerBudgetUnit` to.  `none` / `0` keeps
-      refunds DISABLED at ETH (the fail-safe default); a deployment that
-      offers refunds supplies the SAME rate its GP.5.1 deposit grant
-      used. -/
-  refundRateEth : Option Nat := none
-  /-- `--wei-per-budget-unit-bold <n>` value (GP.9.1): the BOLD-leg
-      (resource 1) refund exchange rate.  See `refundRateEth`. -/
-  refundRateBold : Option Nat := none
-  /-- `--budget-unit-price-eth <n>` value (CB.6): the least wei a
-      top-up pays per budget unit minted on the ETH leg.  Default `1`;
-      `0` is refused. -/
-  mintPriceEth : Option Nat := none
-  /-- `--budget-unit-price-bold <n>` value (CB.6): the BOLD-leg mint
-      price.  See `mintPriceEth`. -/
-  mintPriceBold : Option Nat := none
-  /-- `--max-refund-per-action-eth <n>` value (CB.6): the most one
-      `claimBudgetRefund` may pay out on the ETH leg.  Default `0`,
-      which admits no refund, so enabling refunds takes a cap. -/
-  refundCapEth : Option Nat := none
-  /-- `--max-refund-per-action-bold <n>` value (CB.6): the BOLD-leg
-      per-action refund cap.  See `refundCapEth`. -/
-  refundCapBold : Option Nat := none
   /-- `--amm-reserve` presence (Workstream SB / GP.11.6): opt the
       deployment into the AMM-reserve genesis wiring — declare
       `ammReservePolicy` for `ammReserveActor`, intersect
@@ -730,40 +642,14 @@ structure GlobalFlags where
       the genesis key registry (`GenesisKeySidecar`).  Without one, no
       signer is registered and no signed action is admissible. -/
   genesisKeySpecs : List String := []
-  /-- First malformed numeric budget flag encountered, if any (e.g.
-      `--free-tier ten`).  Recorded rather than silently dropped so
-      `main` can FAIL loudly instead of running under a different
-      budget config than the operator intended (which would also be
-      persisted to the sidecar).  Mirrors the Rust host parser, which
-      already rejects invalid numeric budget flags. -/
-  budgetFlagError : Option String := none
+  /-- The first malformed numeric flag, if any (`--action-cost ten`).
+      `main` refuses it: running under another configuration than the
+      operator meant would also persist it. -/
+  numericFlagError : Option String := none
   /-- Residual args with recognised global flags stripped. -/
   rest : List String := []
 
 namespace GlobalFlags
-
-/-- The genesis budget policy implied by the parsed flags, if any.
-
-    A policy is assembled when `--budget-policy bounded` is supplied
-    OR any of the four sub-flags is present (with `bounded` the only
-    mode).  `BudgetPolicy.mkBounded` clamps `actionCost` to `>= 1`,
-    matching the Lean smart constructor and the Rust mirror.
-
-    A non-`"bounded"` `--budget-policy` value yields `none` (the
-    operator is warned in `main` and the genesis default applies). -/
-def budgetPolicy? (g : GlobalFlags) : Option BudgetPolicy :=
-  match g.budgetMode with
-  | some "bounded" =>
-    some (BudgetPolicy.mkBounded (g.freeTier.getD 0) (g.actionCost.getD 1) (g.currentEpoch.getD 0)
-      (g.epochLength.getD 0))
-  | some _ => none
-  | none =>
-    if g.freeTier.isSome || g.actionCost.isSome || g.currentEpoch.isSome ||
-        g.epochLength.isSome then
-      some (BudgetPolicy.mkBounded (g.freeTier.getD 0) (g.actionCost.getD 1) (g.currentEpoch.getD 0)
-      (g.epochLength.getD 0))
-    else
-      none
 
 /-- The deployment's opt-in gas-pool config implied by the flags
     (GP.7.4).  `some ⟨ethCap, boldCap⟩` when EITHER `--gas-pool-eth-cap`
@@ -777,58 +663,34 @@ def gasPoolConfig? (g : GlobalFlags) : Option Bridge.GasPoolConfig :=
     some { maxDrainPerActionEth := g.gasPoolEthCap.getD 0
          , maxDrainPerActionBold := g.gasPoolBoldCap.getD 0 }
 
-/-- `true` iff a `--budget-policy` value other than `"bounded"` was
-    supplied (used to emit an operator warning). -/
-def hasUnknownBudgetMode (g : GlobalFlags) : Bool :=
-  match g.budgetMode with
-  | some m => m != "bounded"
-  | none => false
-
-/-- The budget price list the flags give, if any of the six pricing
-    flags is present (GP.9.1, CB.6).  A missing refund rate or cap is `0`
-    (refunds off on that leg), a missing mint price is `1`; a zero mint
-    price is an error. -/
-def pricing? (g : GlobalFlags) : Except String (Option BudgetPricing) :=
-  if g.refundRateEth.isSome || g.refundRateBold.isSome || g.mintPriceEth.isSome ||
-      g.mintPriceBold.isSome || g.refundCapEth.isSome || g.refundCapBold.isSome then
-    some <$> BudgetPricing.ofFlags
-      (g.refundRateEth.getD 0) (g.refundRateBold.getD 0)
-      (g.mintPriceEth.getD 1) (g.mintPriceBold.getD 1)
-      (g.refundCapEth.getD 0) (g.refundCapBold.getD 0)
-  else
-    .ok none
-
 /-- The log settings the flags give; a setting without a flag is absent,
     for `LogConfig.resolve` to read back.  An error names a malformed or
-    repeated `--genesis-key`, or a zero mint price: running under another
+    repeated `--genesis-key`, or a zero action cost: running under another
     configuration than the operator meant would also persist it. -/
 def logConfig (g : GlobalFlags) : Except String LogConfig := do
-  return { budgetPolicy := g.budgetPolicy?
+  if g.actionCost = some 0 then
+    throw "--action-cost must be at least 1"
+  return { actionCost   := g.actionCost
            gasPool      := g.gasPoolConfig?
            ammReserve   := if g.ammReserveEnabled then some {} else none
-           pricing      := ← g.pricing?
            genesisKeys  := ← GenesisKeySidecar.parseEntries g.genesisKeySpecs }
 
 end GlobalFlags
 
-/-- GP.6.2: record a numeric budget flag into the flag bundle, or note
-    a parse error.  On a valid `Nat` the `setter` stamps the parsed
-    value; on a malformed value (e.g. `--free-tier ten`) the error is
-    recorded in `budgetFlagError` (the first one is kept) so `main` can
-    fail loudly rather than silently running under a defaulted budget
-    config.  Mirrors the Rust host's strict numeric-flag parsing. -/
+/-- Record a numeric flag: `setter` stamps a valid value, and the first
+    malformed one is kept in `numericFlagError` for `main` to refuse. -/
 def recordNatFlag (g : GlobalFlags) (flag n : String)
     (setter : GlobalFlags → Nat → GlobalFlags) : GlobalFlags :=
   match n.toNat? with
   | some v => setter g v
   | none =>
     let msg := s!"{flag} expects a non-negative integer, got '{n}'"
-    { g with budgetFlagError := g.budgetFlagError.orElse (fun _ => some msg) }
+    { g with numericFlagError := g.numericFlagError.orElse (fun _ => some msg) }
 
 /-- Pre-parse global flags from the argument list.  Returns the
     [`GlobalFlags`] bundle (flag values + residual args).
     Audit-3.1 introduced `--allow-fallback-hash`; AR.2.6 added
-    `--deployment-id <hex>`; GP.6.2 adds the budget-policy flags.
+    `--deployment-id <hex>`.
 
     Recognised global flags are stripped from anywhere in the
     argument list (the dispatcher matches the residual `rest`), so
@@ -839,19 +701,9 @@ def parseGlobalFlags (args : List String) : GlobalFlags :=
     | [] => {}
     | "--allow-fallback-hash" :: rest => { go rest with allowFallbackHash := true }
     | "--deployment-id" :: hex :: rest => { go rest with deploymentId := decodeHexString hex }
-    | "--budget-policy" :: mode :: rest => { go rest with budgetMode := some mode }
-    | "--free-tier" :: n :: rest => recordNatFlag (go rest) "--free-tier" n (fun g v => { g with freeTier := some v })
     | "--action-cost" :: n :: rest => recordNatFlag (go rest) "--action-cost" n (fun g v => { g with actionCost := some v })
-    | "--current-epoch" :: n :: rest => recordNatFlag (go rest) "--current-epoch" n (fun g v => { g with currentEpoch := some v })
-    | "--epoch-length" :: n :: rest => recordNatFlag (go rest) "--epoch-length" n (fun g v => { g with epochLength := some v })
     | "--gas-pool-eth-cap" :: n :: rest => recordNatFlag (go rest) "--gas-pool-eth-cap" n (fun g v => { g with gasPoolEthCap := some v })
     | "--gas-pool-bold-cap" :: n :: rest => recordNatFlag (go rest) "--gas-pool-bold-cap" n (fun g v => { g with gasPoolBoldCap := some v })
-    | "--wei-per-budget-unit-eth" :: n :: rest => recordNatFlag (go rest) "--wei-per-budget-unit-eth" n (fun g v => { g with refundRateEth := some v })
-    | "--wei-per-budget-unit-bold" :: n :: rest => recordNatFlag (go rest) "--wei-per-budget-unit-bold" n (fun g v => { g with refundRateBold := some v })
-    | "--budget-unit-price-eth" :: n :: rest => recordNatFlag (go rest) "--budget-unit-price-eth" n (fun g v => { g with mintPriceEth := some v })
-    | "--budget-unit-price-bold" :: n :: rest => recordNatFlag (go rest) "--budget-unit-price-bold" n (fun g v => { g with mintPriceBold := some v })
-    | "--max-refund-per-action-eth" :: n :: rest => recordNatFlag (go rest) "--max-refund-per-action-eth" n (fun g v => { g with refundCapEth := some v })
-    | "--max-refund-per-action-bold" :: n :: rest => recordNatFlag (go rest) "--max-refund-per-action-bold" n (fun g v => { g with refundCapBold := some v })
     | "--amm-reserve" :: rest => { go rest with ammReserveEnabled := true }
     | "--genesis-key" :: spec :: rest =>
       let g := go rest
@@ -889,11 +741,7 @@ def logPathOf? : List String → Option String
     dispatcher (Audit-3.1 + AR.2.6). -/
 def main (args : List String) : IO UInt32 := do
   let flags := parseGlobalFlags args
-  -- GP.6.2: a malformed numeric budget flag (e.g. `--free-tier ten`)
-  -- is a hard error, not a silently-ignored default — running under
-  -- the wrong budget config would also persist that config to the
-  -- sidecar.  Mirrors the Rust host's strict numeric-flag parsing.
-  match flags.budgetFlagError with
+  match flags.numericFlagError with
   | some msg =>
     IO.eprintln s!"error: {msg}"
     return 2
@@ -916,9 +764,6 @@ def main (args : List String) : IO UInt32 := do
   let allowFallbackHash := flags.allowFallbackHash
   let depId? := flags.deploymentId
   let depId : ByteArray := depId?.getD ByteArray.empty
-  if flags.hasUnknownBudgetMode then
-    IO.eprintln
-      "warning: --budget-policy accepts only 'bounded'; ignoring unrecognised value (using genesis default budget policy)"
   match flags.rest with
   | [] => cmdHelp
   | ["info"] => cmdInfo
@@ -928,10 +773,10 @@ def main (args : List String) : IO UInt32 := do
   | ["help"] => cmdHelp
   | ["gas-pool-demo"] => do
     -- GP.7.4 worked deployment: runs the unified-gas-pool example
-    -- end-to-end (genesis wiring → ETH + BOLD deposits → dual sequencer
+    -- end-to-end (genesis wiring → ETH and BOLD deposits → sequencer
     -- claim → log persist → replay round-trip).  Self-contained: it
     -- uses the example's own deterministic demo crypto + a fixed
-    -- deployment id, so the global crypto / budget flags don't apply.
+    -- deployment id, so the global crypto and cost flags don't apply.
     warnIfFallbackHash allowFallbackHash
     Deployments.Examples.GasPoolExample.runGasPoolExample
   | ["replay", log]   => do

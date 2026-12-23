@@ -47,7 +47,7 @@ pub enum StateError {
         reason: String,
     },
     /// The `--indexer-db` opened, but its `c/identifier` cell does not match
-    /// `knomosis-indexer/v1` (or is absent) — the gateway is pointed at a
+    /// `knomosis-indexer/v2` (or is absent) — the gateway is pointed at a
     /// foreign / incompatible database whose balances/budgets it would
     /// otherwise misinterpret.  Fail fast at startup rather than serve wrong
     /// data.
@@ -89,7 +89,7 @@ pub struct ReadState {
 #[derive(Debug)]
 pub struct AppState {
     /// The validated gateway configuration.  Handlers read deployment
-    /// parameters (the budget-policy echo, the gas-pool actor, …) from
+    /// parameters (the deployment id, the action cost, …) from
     /// here as the endpoints that need them land.
     pub config: Config,
     /// The read backend, present iff `--indexer-db` was configured.
@@ -155,7 +155,7 @@ impl AppState {
     ///
     /// Returns [`StateError::IndexerOpen`] if the configured indexer
     /// database cannot be opened read-only, [`StateError::IndexerIdentity`]
-    /// if its `c/identifier` cell does not match `knomosis-indexer/v1`, or
+    /// if its `c/identifier` cell does not match `knomosis-indexer/v2`, or
     /// [`StateError::AuthLoad`] if the configured token file cannot be read.
     pub fn new(config: Config) -> Result<Self, StateError> {
         let reads = match &config.indexer_db {
@@ -169,7 +169,7 @@ impl AppState {
                 // Fail fast on a foreign / incompatible database: the
                 // schema-compatible open above does NOT prove this is *the*
                 // indexer's database, so require its `c/identifier` cell to
-                // match `knomosis-indexer/v1` before serving any reads.
+                // match `knomosis-indexer/v2` before serving any reads.
                 verify_identifier(&storage, INDEXER_IDENTIFIER).map_err(|e| {
                     StateError::IndexerIdentity {
                         path: path.display().to_string(),
@@ -231,10 +231,7 @@ mod tests {
             listen: "127.0.0.1:0".parse().expect("loopback addr"),
             max_connections: 1,
             indexer_db,
-            free_tier: 0,
-            action_cost: 0,
-            epoch_length: 0,
-            gas_pool_actor: None,
+            action_cost: 1,
             deployment_id: String::new(),
             ok_admission_stage: crate::config::AdmissionStage::Finalized,
             host_addr: None,

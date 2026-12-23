@@ -50,7 +50,7 @@ wrong event is a *deployment-level* observability bug, not a kernel
 bug.
 -/
 
-import LegalKernel.Authority.SignedAction
+import LegalKernel.Authority.BudgetGate
 import LegalKernel.Bridge.AddressBook
 import LegalKernel.Events.Types
 
@@ -215,74 +215,15 @@ def actionEvents
     -- semantic event (`localPolicyRevoked`) is emitted by
     -- `extractEvents` (LP.10).
     []
-  | .depositWithFee r recipient poolActor _userAmount _poolAmount
-                     _budgetGrant _depositId _seedAmount =>
-    -- Workstream GP §15E (v1.0) + SB: bridge depositWithFee.  Emit
-    -- three delta-filtered `balanceChanged` events — the recipient,
-    -- the poolActor (whose credit is the NET share), and the
-    -- canonical AMM reserve's seed leg; the deployment-level
-    -- semantic events (`depositWithFeeCredited`, `reserveSeeded`)
-    -- are emitted unconditionally by `extractEvents` (which has the
-    -- budget-grant and deposit-id in scope).
-    let recipOld := LegalKernel.getBalance preState  r recipient
-    let recipNew := LegalKernel.getBalance postState r recipient
-    let poolOld  := LegalKernel.getBalance preState  r poolActor
-    let poolNew  := LegalKernel.getBalance postState r poolActor
-    let resOld   := LegalKernel.getBalance preState  r Bridge.ammReserveActor
-    let resNew   := LegalKernel.getBalance postState r Bridge.ammReserveActor
-    let evRecip := if recipOld != recipNew then
-                     [Event.balanceChanged r recipient recipOld recipNew] else []
-    let evPool  := if poolOld != poolNew then
-                     [Event.balanceChanged r poolActor poolOld poolNew] else []
-    let evRes   := if resOld != resNew then
-                     [Event.balanceChanged r Bridge.ammReserveActor resOld resNew]
-                   else []
-    evRecip ++ evPool ++ evRes
-  | .topUpActionBudget gasResource _gasAmount _budgetIncrement poolActor =>
-    -- Workstream GP §15E (v1.0): L2 user self-topup.  The signer
-    -- (whose balance is debited) is NOT in scope at the
-    -- action-only `actionEvents` layer; we cannot emit a
-    -- delta-filtered `balanceChanged` for the signer here.
-    -- Instead, the semantic `actionBudgetTopUp` event is emitted
-    -- by `extractEvents` (which has the signer in scope from
-    -- `SignedAction.signer`); that event carries the signer +
-    -- gas-payment metadata.  We can still emit the poolActor's
-    -- balance change (signer-independent).
-    let poolOld := LegalKernel.getBalance preState  gasResource poolActor
-    let poolNew := LegalKernel.getBalance postState gasResource poolActor
-    if poolOld != poolNew then
-      [Event.balanceChanged gasResource poolActor poolOld poolNew]
-    else
-      []
-  | .topUpActionBudgetFor _recipient gasResource _gasAmount _budgetIncrement poolActor =>
-    -- Workstream GP §15E (GP.3.4): delegated top-up.  As with
-    -- `topUpActionBudget`, the signer (whose balance is debited) is
-    -- not in scope at the action-only `actionEvents` layer; the
-    -- signer's `balanceChanged` and the semantic
-    -- `delegatedActionBudgetTopUp` event are emitted by
-    -- `extractEvents` (which has the signer in scope).  We can still
-    -- emit the poolActor's balance change here (signer-independent).
-    let poolOld := LegalKernel.getBalance preState  gasResource poolActor
-    let poolNew := LegalKernel.getBalance postState gasResource poolActor
-    if poolOld != poolNew then
-      [Event.balanceChanged gasResource poolActor poolOld poolNew]
-    else
-      []
-  | .claimBudgetRefund gasResource _budgetUnits _weiPerBudgetUnit poolActor =>
-    -- Workstream GP §15E (GP.9.1): refund-on-exit.  The signer
-    -- (claimant, whose balance is CREDITED from the pool) is not in
-    -- scope at the action-only `actionEvents` layer; the signer's
-    -- `balanceChanged` is emitted by `extractEvents` (which has the
-    -- signer in scope).  We emit the poolActor's balance change here
-    -- (the pool is DEBITED; signer-independent).  The refund's budget
-    -- DEBIT surfaces via the `budgetConsumed` event in `extractEvents`,
-    -- whose amount includes the retired `budgetUnits`.
-    let poolOld := LegalKernel.getBalance preState  gasResource poolActor
-    let poolNew := LegalKernel.getBalance postState gasResource poolActor
-    if poolOld != poolNew then
-      [Event.balanceChanged gasResource poolActor poolOld poolNew]
-    else
-      []
+  | .depositWithFee recipient _userAmount _poolAmount _depositId _seedAmount =>
+    -- Three delta-filtered legs: the recipient, the gas pool and the
+    -- AMM reserve.
+    balanceChangeEvents preState postState 0 [recipient] ++
+    balanceChangeEvents preState postState 0 [Bridge.gasPoolActor] ++
+    balanceChangeEvents preState postState 0 [Bridge.ammReserveActor]
+  | .topUpActionBudget _recipient _units =>
+    -- The payer is the signer, which only `extractEvents` has in scope.
+    balanceChangeEvents preState postState 0 [Bridge.gasPoolActor]
   | .reclaimAmmReserves resource _amount reserveActor poolActor =>
     -- Workstream GP (GP.11.10): post-disable reserve sweep.  The sweep
     -- debits the reserve actor (to zero) and credits the pool actor at
@@ -380,35 +321,18 @@ def extractEvents
     | .revokeLocalPolicy    => [Event.localPolicyRevoked st.signer]
     | _                     => []
   let gasPoolEvts : List Event :=
-    -- Workstream GP §15E (v1.0) semantic gas-pool events.  Emitted
-    -- UNCONDITIONALLY (mirroring bridge / LP / fault-proof / reward
-    -- events): the budget grant / topup is an admission-layer
-    -- effect that downstream indexers consume to maintain a
-    -- per-actor "current epoch budget" view.  The semantic events
-    -- carry the full action payload; the kernel-level
-    -- `balanceChanged` events live in `actionEvents`.
+    -- Semantic gas-pool events, emitted unconditionally: the budget
+    -- credit is an admission-layer effect that indexers consume to
+    -- maintain a per-actor budget view.
     match st.action with
-    | .depositWithFee r recipient poolActor userAmount poolAmount
-                       budgetGrant depositId seedAmount =>
-      -- Workstream SB: the frozen tag-16 event keeps its shape, and
-      -- its `poolAmount` slot carries the ACTUAL pool credit — the
-      -- NET `poolAmount - seedAmount` — so pool-view indexers stay
-      -- exact; the seed leg gets its own `reserveSeeded` event,
-      -- attributable to the deposit by id.
-      [Event.depositWithFeeCredited r recipient poolActor
-                                     userAmount (poolAmount - seedAmount)
-                                     budgetGrant depositId,
-       Event.reserveSeeded r seedAmount Bridge.ammReserveActor depositId]
-    | .topUpActionBudget gasResource gasAmount budgetIncrement poolActor =>
-      -- The signer (whose budget is incremented) comes from the
-      -- enclosing SignedAction.
-      [Event.actionBudgetTopUp st.signer gasResource gasAmount
-                                budgetIncrement poolActor]
-    | .topUpActionBudgetFor recipient gasResource gasAmount budgetIncrement poolActor =>
-      -- GP.3.4: the budget is credited to `recipient`; the signer
-      -- (delegate/payer) comes from the enclosing SignedAction.
-      [Event.delegatedActionBudgetTopUp recipient st.signer gasResource
-                                gasAmount budgetIncrement poolActor]
+    | .depositWithFee recipient userAmount poolAmount depositId seedAmount =>
+      -- `poolAmount` here is what the gas pool kept; the seed leg gets
+      -- its own event, attributable to the deposit by id.
+      [Event.depositWithFeeCredited recipient userAmount (poolAmount - seedAmount)
+         (budgetCreditTotal st.action) depositId,
+       Event.reserveSeeded 0 seedAmount Bridge.ammReserveActor depositId]
+    | .topUpActionBudget recipient units =>
+      [Event.actionBudgetTopUp recipient st.signer units (weiPerBudgetUnit * units)]
     | .reclaimAmmReserves resource amount reserveActor poolActor =>
       -- GP.11.10: post-disable reserve sweep semantic event.  Emitted
       -- UNCONDITIONALLY like the other bridge-family events: indexers
@@ -427,83 +351,16 @@ def extractEvents
           reserveActor amountIn)
         reserveActor]
     | _                                     => []
-  -- Workstream GP §15E (v1.0): for `topUpActionBudget`, also emit
-  -- the signer's gas-balance change as a delta-filtered
-  -- `balanceChanged` event.  This event lives outside `actionEvents`
-  -- because `actionEvents` doesn't have the signer in scope (the
-  -- function only takes the action payload, not the enclosing
-  -- SignedAction).
+  -- A top-up also debits the signer.
   let topUpSignerBalanceEvt : List Event :=
     match st.action with
-    | .topUpActionBudget gasResource _gasAmount _bi _poolActor =>
-      let oldV := LegalKernel.getBalance preState.base  gasResource st.signer
-      let newV := LegalKernel.getBalance postState.base gasResource st.signer
-      if oldV != newV then
-        [Event.balanceChanged gasResource st.signer oldV newV]
-      else
-        []
-    | .topUpActionBudgetFor _recipient gasResource _gasAmount _bi _poolActor =>
-      -- GP.3.4: the signer (delegate/payer) is debited; emit the
-      -- signer's gas-balance change as a delta-filtered event.
-      let oldV := LegalKernel.getBalance preState.base  gasResource st.signer
-      let newV := LegalKernel.getBalance postState.base gasResource st.signer
-      if oldV != newV then
-        [Event.balanceChanged gasResource st.signer oldV newV]
-      else
-        []
-    | .claimBudgetRefund gasResource _budgetUnits _w _poolActor =>
-      -- GP.9.1: the signer (claimant) is CREDITED from the pool; emit
-      -- the signer's gas-balance change as a delta-filtered event.
-      let oldV := LegalKernel.getBalance preState.base  gasResource st.signer
-      let newV := LegalKernel.getBalance postState.base gasResource st.signer
-      if oldV != newV then
-        [Event.balanceChanged gasResource st.signer oldV newV]
-      else
-        []
-    | _                                     => []
-  -- Workstream GP / GP.6.4: budget-consumption event.  Emitted on
-  -- every admitted action whose signer is NOT exempt from
-  -- consumption (i.e., signer ≠ bridgeActor) and whose
-  -- `BudgetPolicy.bounded.actionCost > 0`.  The amount EXACTLY
-  -- matches the admission gate's consume step
-  -- (`apply_admissible_with_budget`, GP.3.2): non-bridge signers
-  -- pay `actionCost` per admitted action; bridgeActor is exempt
-  -- (GP.3.2.c, OQ-GP-6).
-  --
-  -- **Why we don't compute from pre/post deltas.**  Topup-class
-  -- actions (`topUpActionBudget`, `topUpActionBudgetFor`) have
-  -- both a credit AND a debit; the net `pre - post` confounds
-  -- them.  Indexers consuming this event want the CONSUMPTION
-  -- specifically (so they can compute remaining = freeTier +
-  -- grants - consumption), so we derive it directly from the
-  -- BudgetPolicy.
-  --
-  -- **Atomic with admission.**  The runtime invokes
-  -- `extractEvents` only when admission succeeded.  Per the
-  -- GP.3.2 invariant, admission succeeded ⇒ either signer is
-  -- bridgeActor (no consumption) or `current_budget ≥ actionCost`
-  -- (consumption of exactly `actionCost`).
+    | .topUpActionBudget _ _ => balanceChangeEvents preState.base postState.base 0 [st.signer]
+    | _ => []
+  -- What the step charged the signer.  Not a pre/post difference: a
+  -- top-up both credits and charges.
+  let charged := budgetChargeTo preState.actionCost st.signer st.signer
   let budgetConsumedEvts : List Event :=
-    if st.signer = Bridge.bridgeActor then
-      []  -- bridgeActor exemption (GP.3.2.c / OQ-GP-6)
-    else
-      match preState.budgetPolicy with
-      | .bounded _freeTier actionCost _currentEpoch _epochLength =>
-        -- GP.9.1: a `claimBudgetRefund` consumes `actionCost +
-        -- budgetUnits` (the retired purchased budget ON TOP of the
-        -- per-action cost), exactly matching the admission gate's
-        -- refund-aware consume amount, so the indexer's per-epoch
-        -- "consumed this epoch" tally stays an EXACT mirror of the
-        -- kernel.  For every other action the extra is `0`, so the
-        -- emitted amount is `actionCost` (the pre-GP.9.1 behaviour).
-        let consumed := actionCost +
-          (match st.action with
-           | .claimBudgetRefund _ budgetUnits _ _ => budgetUnits
-           | _ => 0)
-        if consumed > 0 then
-          [Event.budgetConsumed st.signer consumed]
-        else
-          []  -- zero-cost configuration: nothing to emit
+    if charged > 0 then [Event.budgetConsumed st.signer charged] else []
   let oldN     := expectsNonce preState  st.signer
   let newN     := expectsNonce postState st.signer
   let nonceEvt := [Event.nonceAdvanced st.signer oldN newN]
@@ -540,12 +397,8 @@ theorem extractEvents_nonempty
 
 /-- `freezeResource` emits exactly one event (the nonce advance) and
     no action events, when the signer is exempt from budget consumption
-    (i.e., the bridgeActor — see GP.3.2.c / OQ-GP-6).  The `h_bridge`
-    hypothesis is the load-bearing assumption that suppresses the
-    GP.6.4 `budgetConsumed` event.  Non-bridge signers under a
-    `.bounded _ ac _` policy with `ac > 0` additionally emit
-    `Event.budgetConsumed signer ac` per
-    `extractEvents_freeze_emits_budgetConsumed_for_non_bridge`. -/
+    (i.e., the bridgeActor).  Any other signer also emits
+    `budgetConsumed`; see `extractEvents_emits_budgetConsumed`. -/
 theorem extractEvents_freeze_only_nonce
     (pre post : ExtendedState) (r : ResourceId)
     (signer : ActorId) (nonce : Nonce) (sig : Signature)
@@ -553,13 +406,11 @@ theorem extractEvents_freeze_only_nonce
     extractEvents pre post ⟨.freezeResource r, signer, nonce, sig⟩ =
     [Event.nonceAdvanced signer (expectsNonce pre signer) (expectsNonce post signer)] := by
   subst h_bridge
-  simp [extractEvents, actionEvents]
+  simp [extractEvents, actionEvents, budgetChargeTo]
 
 /-- `replaceKey` emits the registration event, then the nonce event,
     when the signer is exempt from budget consumption (bridgeActor).
-    The `h_bridge` hypothesis suppresses the GP.6.4 `budgetConsumed`
-    event; non-bridge signers under a bounded policy emit the
-    consumption event additionally (see GP.6.4 documentation). -/
+    Any other signer also emits `budgetConsumed`. -/
 theorem extractEvents_replaceKey_emits_registration
     (pre post : ExtendedState) (actor : ActorId) (newKey : PublicKey)
     (signer : ActorId) (nonce : Nonce) (sig : Signature)
@@ -568,7 +419,7 @@ theorem extractEvents_replaceKey_emits_registration
     [Event.identityRegistered actor newKey,
      Event.nonceAdvanced signer (expectsNonce pre signer) (expectsNonce post signer)] := by
   subst h_bridge
-  simp [extractEvents, actionEvents]
+  simp [extractEvents, actionEvents, budgetChargeTo]
 
 /-! ## Workstream C.5 — bridge event extraction
 
@@ -681,133 +532,48 @@ deposit or top-up still emits the corresponding semantic event
 (matching the `rewardIssued` / bridge / LP event
 convention). -/
 
-/-- Workstream GP §15E (v1.0): `depositWithFee` always emits a
-    `depositWithFeeCredited` event in its output list.  The event
-    carries the full action payload (resource, recipient,
-    poolActor, userAmount, poolAmount, budgetGrant, depositId).
-    Indexers consume this event to maintain a per-actor "deposits
-    received with fee split" view. -/
+/-- `depositWithFee` always emits a `depositWithFeeCredited` event. -/
 theorem extractEvents_depositWithFee_emits_credited
-    (pre post : ExtendedState) (r : ResourceId)
-    (recipient poolActor : ActorId)
-    (userAmount poolAmount : Amount) (budgetGrant : Nat)
+    (pre post : ExtendedState) (recipient : ActorId)
+    (userAmount poolAmount : Amount)
     (depositId : LegalKernel.Bridge.DepositId) (seedAmount : Amount)
     (signer : ActorId) (nonce : Nonce) (sig : Signature) :
-    Event.depositWithFeeCredited r recipient poolActor userAmount
-                                  (poolAmount - seedAmount) budgetGrant
-                                  depositId ∈
+    Event.depositWithFeeCredited recipient userAmount (poolAmount - seedAmount)
+        ((poolAmount - seedAmount) / weiPerBudgetUnit) depositId ∈
     extractEvents pre post
-      ⟨.depositWithFee r recipient poolActor userAmount poolAmount
-                        budgetGrant depositId seedAmount, signer, nonce, sig⟩ := by
-  unfold extractEvents
-  -- The depositWithFeeCredited event leads the `gasPoolEvts`
-  -- segment (position 5 in the 7-segment post-GP.6.4 output list),
-  -- now paired with the Workstream-SB `reserveSeeded` event.
-  show _ ∈ _ ++ _ ++ _ ++ _ ++
-            [Event.depositWithFeeCredited r recipient poolActor userAmount
-                                            (poolAmount - seedAmount)
-                                            budgetGrant depositId,
-             Event.reserveSeeded r seedAmount Bridge.ammReserveActor
-                                  depositId] ++ _ ++ _
-  refine List.mem_append.mpr (Or.inl ?_)
-  refine List.mem_append.mpr (Or.inl ?_)
-  refine List.mem_append.mpr (Or.inr ?_)
-  exact List.mem_cons_self
+      ⟨.depositWithFee recipient userAmount poolAmount depositId seedAmount, signer, nonce, sig⟩ := by
+  simp [extractEvents, budgetCreditTotal, budgetCredit]
 
-/-- Workstream SB: a `depositWithFee` also emits the `reserveSeeded`
-    event — the seed leg's own observable, attributable to the L1
-    deposit by id. -/
+/-- A `depositWithFee` also emits the `reserveSeeded` event, the seed
+    leg's own observable, attributable to the L1 deposit by id. -/
 theorem extractEvents_depositWithFee_emits_reserveSeeded
-    (pre post : ExtendedState) (r : ResourceId)
-    (recipient poolActor : ActorId)
-    (userAmount poolAmount : Amount) (budgetGrant : Nat)
+    (pre post : ExtendedState) (recipient : ActorId)
+    (userAmount poolAmount : Amount)
     (depositId : LegalKernel.Bridge.DepositId) (seedAmount : Amount)
     (signer : ActorId) (nonce : Nonce) (sig : Signature) :
-    Event.reserveSeeded r seedAmount Bridge.ammReserveActor depositId ∈
+    Event.reserveSeeded 0 seedAmount Bridge.ammReserveActor depositId ∈
     extractEvents pre post
-      ⟨.depositWithFee r recipient poolActor userAmount poolAmount
-                        budgetGrant depositId seedAmount, signer, nonce, sig⟩ := by
-  unfold extractEvents
-  show _ ∈ _ ++ _ ++ _ ++ _ ++
-            [Event.depositWithFeeCredited r recipient poolActor userAmount
-                                            (poolAmount - seedAmount)
-                                            budgetGrant depositId,
-             Event.reserveSeeded r seedAmount Bridge.ammReserveActor
-                                  depositId] ++ _ ++ _
-  refine List.mem_append.mpr (Or.inl ?_)
-  refine List.mem_append.mpr (Or.inl ?_)
-  refine List.mem_append.mpr (Or.inr ?_)
-  exact List.mem_cons_of_mem _ List.mem_cons_self
+      ⟨.depositWithFee recipient userAmount poolAmount depositId seedAmount, signer, nonce, sig⟩ := by
+  simp [extractEvents]
 
-/-- Workstream GP §15E (v1.0): `topUpActionBudget` always emits an
-    `actionBudgetTopUp` event in its output list.  The event
-    carries the signer (whose budget is incremented) + the action
-    payload (gasResource, gasAmount, budgetIncrement, poolActor). -/
+/-- `topUpActionBudget` always emits an `actionBudgetTopUp` event, which
+    names both the credited actor and the payer. -/
 theorem extractEvents_topUpActionBudget_emits_topUp
-    (pre post : ExtendedState) (gasResource : ResourceId)
-    (gasAmount : Amount) (budgetIncrement : Nat) (poolActor : ActorId)
+    (pre post : ExtendedState) (recipient : ActorId) (units : Nat)
     (signer : ActorId) (nonce : Nonce) (sig : Signature) :
-    Event.actionBudgetTopUp signer gasResource gasAmount budgetIncrement
-                              poolActor ∈
-    extractEvents pre post
-      ⟨.topUpActionBudget gasResource gasAmount budgetIncrement poolActor,
-        signer, nonce, sig⟩ := by
-  unfold extractEvents
-  -- The actionBudgetTopUp event is in the `gasPoolEvts` segment.
-  show _ ∈ _ ++ _ ++ _ ++ _ ++
-            [Event.actionBudgetTopUp signer gasResource gasAmount budgetIncrement
-                                       poolActor] ++ _ ++ _
-  refine List.mem_append.mpr (Or.inl ?_)
-  refine List.mem_append.mpr (Or.inl ?_)
-  refine List.mem_append.mpr (Or.inr ?_)
-  exact List.mem_singleton.mpr rfl
+    Event.actionBudgetTopUp recipient signer units (weiPerBudgetUnit * units) ∈
+    extractEvents pre post ⟨.topUpActionBudget recipient units, signer, nonce, sig⟩ := by
+  simp [extractEvents]
 
-/-! ## Workstream GP / GP.6.4 — budget-consumption event extraction
+/-! ## Budget-consumption event extraction -/
 
-The `budgetConsumed` event is emitted on every admitted action whose
-signer is NOT exempt from consumption (i.e., signer ≠ bridgeActor)
-and whose `BudgetPolicy.bounded.actionCost > 0`.  Bridge-signed
-actions never emit `budgetConsumed` because the bridgeActor is
-exempt from consumption per GP.3.2.c / OQ-GP-6. -/
-
-/-- GP.6.4: a non-bridge signer's admitted action under a
-    `.bounded freeTier actionCost _ _` policy with `actionCost > 0`
-    emits a `budgetConsumed signer actionCost` event in the
-    output list.  Hypotheses:
-      * `h_not_bridge`: the signer is NOT the bridgeActor.
-      * `h_policy`: the deployment uses a `.bounded` policy with
-        the given `actionCost`.
-      * `h_cost`: the actionCost is positive (so consumption
-        actually happens and the event is emitted, not
-        delta-filtered). -/
-theorem extractEvents_emits_budgetConsumed_for_non_bridge_signer
-    (pre post : ExtendedState) (st : SignedAction) (actionCost : Nat)
-    (h_not_bridge : st.signer ≠ Bridge.bridgeActor)
-    (h_policy : ∃ freeTier currentEpoch epochLength,
-      pre.budgetPolicy = .bounded freeTier actionCost currentEpoch epochLength)
-    (h_cost : actionCost > 0)
-    (hne_refund : ∀ gr bu w pa, st.action ≠ .claimBudgetRefund gr bu w pa) :
-    Event.budgetConsumed st.signer actionCost ∈ extractEvents pre post st := by
-  obtain ⟨freeTier, currentEpoch, epochLength, h_eq⟩ := h_policy
-  -- GP.9.1: off the refund path the refund-extra `budgetUnits` is `0`,
-  -- so the consume amount is exactly `actionCost`.
-  have hmatch : (match st.action with
-                 | .claimBudgetRefund _ budgetUnits _ _ => budgetUnits
-                 | _ => 0) = 0 := by
-    cases hact : st.action with
-    | claimBudgetRefund gr bu w pa => exact absurd hact (hne_refund gr bu w pa)
-    | _ => rfl
-  unfold extractEvents
-  -- The budgetConsumedEvts is in the post-GP.6.4 7th segment of an
-  -- 8-segment output list; reduce the refund-extra match to `0`, then
-  -- collapse the if-then-else to its non-empty branch.
-  rw [hmatch]
-  simp only [h_eq, if_neg h_not_bridge, Nat.add_zero, if_pos h_cost]
-  -- Now budgetConsumedEvts = [Event.budgetConsumed st.signer actionCost];
-  -- it's in position 7.
-  refine List.mem_append.mpr (Or.inl ?_)
-  refine List.mem_append.mpr (Or.inr ?_)
-  exact List.mem_singleton.mpr rfl
+/-- An action signed by anyone but the bridge emits what it was charged,
+    unless actions are free. -/
+@[api] theorem extractEvents_emits_budgetConsumed
+    (pre post : ExtendedState) (st : SignedAction)
+    (h_not_bridge : st.signer ≠ Bridge.bridgeActor) (h_cost : 0 < pre.actionCost) :
+    Event.budgetConsumed st.signer pre.actionCost ∈ extractEvents pre post st := by
+  simp [extractEvents, budgetChargeTo, h_not_bridge, h_cost]
 
 end Events
 end LegalKernel

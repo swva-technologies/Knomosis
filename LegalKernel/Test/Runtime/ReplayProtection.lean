@@ -81,7 +81,7 @@ def depositIdReader : TestCase := {
   name := "CB.5: SignedAction.depositId?"
   body := do
     assertEq (some 7) (signedAt (.deposit 1 10 5 7) bridgeActor 0).depositId? "deposit"
-    assertEq (some 9) (signedAt (.depositWithFee 0 1 2 5 1 0 9 0) bridgeActor 0).depositId?
+    assertEq (some 9) (signedAt (.depositWithFee 1 5 1 9 0) bridgeActor 0).depositId?
       "depositWithFee"
     assertEq none (signedAt (.transfer 1 10 20 5) 10 0).depositId? "transfer"
 }

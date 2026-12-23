@@ -70,11 +70,9 @@ def allActionSamples : List (Nat × Action) :=
   , (14, .withdraw 0 someUser 5 EthAddress.zero)
   , (15, .declareLocalPolicy LocalPolicy.empty)
   , (16, .revokeLocalPolicy)
-  , (19, .depositWithFee 0 someUser gasPoolActor 5 5 5 0 2)
-  , (20, .topUpActionBudget 0 5 5 gasPoolActor)
-  , (21, .topUpActionBudgetFor someUser 0 5 5 gasPoolActor)
-  , (22, .claimBudgetRefund 0 5 5 gasPoolActor)
-  -- 23 is the RETIRED `ammSwap` index — no constructor exists.
+  , (19, .depositWithFee someUser 5 5 0 2)
+  , (20, .topUpActionBudget someUser 5)
+  -- 21 to 23 are retired indices: no constructor exists.
   , (24, .reclaimAmmReserves 0 5 ammReserveActor gasPoolActor)
   , (25, .reserveSwap 0 1 someUser 100 95 ammReserveActor) ]
 
@@ -265,8 +263,8 @@ def tests : List TestCase :=
                  (ammReserveGenesisState es).registry = es.registry ∧
                  (ammReserveGenesisState es).nonces = es.nonces ∧
                  (ammReserveGenesisState es).bridge = es.bridge ∧
-                 (ammReserveGenesisState es).epochBudgets = es.epochBudgets ∧
-                 (ammReserveGenesisState es).budgetPolicy = es.budgetPolicy :=
+                 (ammReserveGenesisState es).budgets = es.budgets ∧
+                 (ammReserveGenesisState es).actionCost = es.actionCost :=
           ammReserveGenesisState_preserves_kernel_substates
         pure ()
     }

@@ -62,10 +62,9 @@ def sampleEvents : List Event :=
   , .depositCredited 4 7 100000 42
   , .localPolicyDeclared 9 { clauses := [] }
   , .localPolicyRevoked 9
-  , .depositWithFeeCredited 0 7 1 900 100 50 12
-  , .actionBudgetTopUp 7 0 500 10 1
+  , .depositWithFeeCredited 7 900 100 50 12
+  , .actionBudgetTopUp 9 7 10 500
   , .gasPoolClaim 0 2 250
-  , .delegatedActionBudgetTopUp 9 7 0 500 10 1
   , .budgetConsumed 42 1
   -- The retired tags have no sample; the negative control below pins
   -- the decoder's refusal.
@@ -99,7 +98,7 @@ def requiredTag : Event → Nat
   | .depositWithFeeCredited     .. => 16
   | .actionBudgetTopUp          .. => 17
   | .gasPoolClaim               .. => 18
-  | .delegatedActionBudgetTopUp .. => 19
+  -- 19 is retired: reserved, never reused.
   | .budgetConsumed             .. => 20
   -- 21 is the RETIRED `ammSwapExecuted` index — reserved, never reused.
   | .ammReservesReclaimed       .. => 22
@@ -180,26 +179,23 @@ def leadingTagHeadMatchesTag : TestCase := {
         s!"leading head for tag {Event.tag e}"
 }
 
-/-- The GP-family events (16/17/18/19/20) encode to distinct byte
+/-- The GP-family events (16/17/18/20) encode to distinct byte
     sequences (their tags differ, so the leading heads differ).
     GP.6.4 added tag 20 (`budgetConsumed`) to the family. -/
 def gasPoolFamilyDistinct : TestCase := {
   name := "gas-pool-family events encode distinctly"
   body := do
     let h16 := (Encodable.encode (T := Event)
-      (Event.depositWithFeeCredited 0 7 1 900 100 50 12)).take 9
+      (Event.depositWithFeeCredited 7 900 100 50 12)).take 9
     let h17 := (Encodable.encode (T := Event)
-      (Event.actionBudgetTopUp 7 0 500 10 1)).take 9
+      (Event.actionBudgetTopUp 9 7 10 500)).take 9
     let h18 := (Encodable.encode (T := Event)
       (Event.gasPoolClaim 0 2 250)).take 9
-    let h19 := (Encodable.encode (T := Event)
-      (Event.delegatedActionBudgetTopUp 9 7 0 500 10 1)).take 9
     let h20 := (Encodable.encode (T := Event)
       (Event.budgetConsumed 42 1)).take 9
     assert
-      (h16 != h17 && h16 != h18 && h16 != h19 && h16 != h20 &&
-       h17 != h18 && h17 != h19 && h17 != h20 &&
-       h18 != h19 && h18 != h20 && h19 != h20)
+      (h16 != h17 && h16 != h18 && h16 != h20 &&
+       h17 != h18 && h17 != h20 && h18 != h20)
       "gas-pool-family leading heads must be pairwise distinct"
 }
 

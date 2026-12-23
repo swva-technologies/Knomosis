@@ -11,10 +11,7 @@
 LegalKernel.Test.Bridge.CrossCheck.EventCbe — WU GP.6.3 / RH-D.
 
 Generates the `event_subscribe_cbe.json` cross-stack fixture: one
-reference vector per LIVE `Events.Event` constructor (frozen tags
-0..24 minus the RETIRED 21 — the excised L1-AMM mirror
-`ammSwapExecuted` — including the Workstream-SB
-`reserveSwapExecuted` / `reserveSeeded` at tags 23/24), each
+reference vector per LIVE `Events.Event` constructor, each
 carrying the constructor's canonical CBE bytes computed by LEAN's
 `Encoding.Event.encode`.
 
@@ -31,7 +28,7 @@ field of every entry is the hex of Lean's `Event.encode`, and the
 Rust consumer
 (`runtime/knomosis-event-subscribe/tests/cross_stack_lean_event.rs`)
 asserts `peek_event_tag` reads exactly `tag` and `classify` resolves
-to the named `EventType` for all 25 constructors.
+to the named `EventType` for every live constructor.
 
 **What it catches.**  A Lean encoder change (frozen-index bump,
 field-order edit) drifts the committed JSON — `lake test`'s
@@ -91,7 +88,6 @@ def eventKind : Event → String
   | .depositWithFeeCredited ..     => "depositWithFeeCredited"
   | .actionBudgetTopUp ..          => "actionBudgetTopUp"
   | .gasPoolClaim ..               => "gasPoolClaim"
-  | .delegatedActionBudgetTopUp .. => "delegatedActionBudgetTopUp"
   | .budgetConsumed ..             => "budgetConsumed"
   | .ammReservesReclaimed ..       => "ammReservesReclaimed"
   | .reserveSwapExecuted ..        => "reserveSwapExecuted"
@@ -115,7 +111,7 @@ def mkEntry (e : Event) (category : String) : Json :=
     ]
 
 /-- One canonical event per frozen constructor, in tag order
-    (`canonicalEvents[i].tag = i`).  The single source of truth for
+    .  The single source of truth for
     the canonical entries and the tag-coverage test. -/
 def canonicalEvents : List Event :=
   [ .balanceChanged 7 42 100 250
@@ -128,10 +124,9 @@ def canonicalEvents : List Event :=
   , .depositCredited 4 7 100000 42
   , .localPolicyDeclared 9 { clauses := [] }
   , .localPolicyRevoked 9
-  , .depositWithFeeCredited 0 7 1 900 100 50 12
-  , .actionBudgetTopUp 7 0 500 10 1
+  , .depositWithFeeCredited 7 900 100 50 12
+  , .actionBudgetTopUp 9 7 10 10000000000
   , .gasPoolClaim 0 2 250
-  , .delegatedActionBudgetTopUp 9 7 0 500 10 1
   , .budgetConsumed 42 1
   -- Tag 21 (`ammSwapExecuted`) is RETIRED — the fixture carries no
   -- vector for it, and the Rust sweep names the hole explicitly.
@@ -139,20 +134,17 @@ def canonicalEvents : List Event :=
   , .reserveSwapExecuted 0 1 7 500 480 3
   , .reserveSeeded 0 400 3 42 ]
 
-/-- The six gas-pool-family edge-value events (tags 16..20),
-    exercising the Rust head peek across field magnitudes.
-    Includes one `budgetConsumed` edge case (tag 20) added in
-    GP.6.4. -/
+/-- The gas-pool-family edge-value events (tags 16..20),
+    exercising the Rust head peek across field magnitudes. -/
 def gasPoolEdgeEvents : List Event :=
-  [ .depositWithFeeCredited 0 0 0 0 0 0 0
-  , .actionBudgetTopUp 0 0 0 0 0
+  [ .depositWithFeeCredited 0 0 0 0 0
+  , .actionBudgetTopUp 0 0 0 0
   , .gasPoolClaim 0 0 0
-  , .delegatedActionBudgetTopUp 0 0 0 0 0 0
   , .gasPoolClaim 18446744073709551615 18446744073709551615 18446744073709551615
   , .budgetConsumed 0 0 ]
 
-/-- The fixture entries: one canonical vector per frozen constructor
-    (tags 0..24, in order), plus the gas-pool edge-value variants. -/
+/-- The fixture entries: one canonical vector per live constructor,
+    in tag order, plus the gas-pool edge-value variants. -/
 def entries : List Json :=
   canonicalEvents.map (mkEntry · "canonical") ++
   gasPoolEdgeEvents.map (mkEntry · "gp-edge")
@@ -177,11 +169,11 @@ def fixtureName : String := "event_subscribe_cbe.json"
 
 /-! ## Test cases -/
 
-/-- One entry per live event, plus the six gas-pool edge cases. -/
+/-- One entry per live event, plus the gas-pool edge cases. -/
 def entryCount : TestCase := {
   name := "event_subscribe_cbe fixture entry count"
   body := do
-    assertEq (liveEventTags.length + 6) entries.length "entry count"
+    assertEq (liveEventTags.length + gasPoolEdgeEvents.length) entries.length "entry count"
 }
 
 /-- The canonical entries cover the live tags, in order. -/

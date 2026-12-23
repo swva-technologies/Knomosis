@@ -29,16 +29,16 @@ the two agree wherever the guarded form is defined.
 ## Scope
 
 Both legs are covered.  The bridge leg is `productionApply`.  The
-budget leg — `apply_bridge_admissible_with_budget`'s `epochBudgets`
-grant and consume — is `productionApplyBudget`, split from the
-five-gate admission predicate `budgetGateAdmits` because the guarded
+budget leg, the credit and the charge of `Authority.nextBudgets`, is
+`productionApplyBudget`, split from the
+admission predicate `budgetGateAdmits` because the guarded
 entry point returns `Option ExtendedState` and a step VM needs the
 computation, not the gate: by the time a bisection game reaches a
 single step, admission already happened on L2 and the dispute is
 over what the state became.  `apply_bridge_admissible_with_budget_eq`
 composes the two back into the guarded entry point.
 
-`stepFunction` puts the epoch advance in front, and `stepReplay`
+`stepFunction` is the step the game adjudicates, and `stepReplay`
 folds it along a log.  `Runtime.stepReplay_runtimeFoldLogged`
 (`Runtime/Reachable.lean`) proves that the fold over what the runtime
 logged is the runtime's state.
@@ -107,72 +107,28 @@ theorem apply_bridge_admissible_with_eq_productionApply
 /-! ## The budget leg
 
 `apply_bridge_admissible_with_budget` is the entry point the runtime
-actually calls (`Runtime/Loop.lean:220`, `:558`).  On top of the
-bridge-aware advance it mutates `epochBudgets`: a grant for the three
-budget-granting actions, and a consume for every signer except
-`bridgeActor`.  It returns `Option ExtendedState` because six
-admission gates can refuse — which is exactly why its total form has
-to separate "what it computes when it admits" from "whether it
-admits".
+calls.  On top of the bridge-aware advance it stores the new budgets,
+and it returns `Option ExtendedState` because the gates can refuse.
+`productionApplyBudget` is what it computes when it admits and
+`budgetGateAdmits` is whether it does;
+`apply_bridge_admissible_with_budget_eq` composes the two back.  The
+step VM needs the computation, not the gate: by the time the bisection
+game reaches a single step, admission already happened on L2 and the
+dispute is over what the state became. -/
 
-`productionApplyBudget` is the former.  `budgetGateAdmits` is the
-latter, and the two compose back into the guarded entry point by
-`apply_bridge_admissible_with_budget_eq`.  The step VM needs the
-computation, not the gate: by the time the bisection game reaches a
-single step, admission already happened on L2 and the dispute is
-over what the state became. -/
-
-/-- The epoch-budget grant leg: the three actions that mint budget,
-    and the identity for every other action. -/
-def budgetGrant (signer : ActorId) (action : Action)
-    (freeTier currentEpoch : Nat) (ebs : EpochBudgetState) : EpochBudgetState :=
-  match action with
-  | .depositWithFee _ recipient _ _ _ g _ _ =>
-      ebs.topUp recipient currentEpoch freeTier g
-  | .topUpActionBudget _ _ inc _ =>
-      ebs.topUp signer currentEpoch freeTier inc
-  | .topUpActionBudgetFor recipient _ _ inc _ =>
-      ebs.topUp recipient currentEpoch freeTier inc
-  | _ => ebs
-
-/-- Whether the six admission gates plus the consume succeed.  Split
-    out from the computation because the step VM needs what the
-    advance produces, not whether admission would have allowed it —
-    admission already happened on L2. -/
-def budgetGateAdmits (es : ExtendedState) (st : SignedAction)
-    (pricing : BudgetPricing) : Bool :=
-  match es.budgetPolicy with
-  | .bounded freeTier actionCost currentEpoch _ =>
-      widthGate st.action st.signer es &&
-      topUpActionBudget_gasCheck st.action st.signer es &&
-      depositWithFee_signerCheck st.action st.signer &&
-      topUpActionBudgetFor_gate st.action st.signer es &&
-      topUpPriceCheck st.action pricing &&
-      claimBudgetRefund_gate st.action st.signer es pricing &&
-      (st.signer = bridgeActor ||
-        (EpochBudgetState.consume es.epochBudgets st.signer currentEpoch freeTier
-          (actionCost + refundConsumeExtra st.action)).isSome)
+/-- Whether the width gate and the top-up gate pass and the signer can
+    pay. -/
+def budgetGateAdmits (es : ExtendedState) (st : SignedAction) : Bool :=
+  widthGate st.action es && topUpGate st.action st.signer es &&
+    (nextBudgets es.actionCost st.action st.signer es.budgets).isSome
 
 /-- What the runtime's budget-aware entry point computes when it
-    admits: the bridge-aware advance, then the consume (skipped for
-    `bridgeActor`), then the grant. -/
+    admits: the bridge-aware advance and the new budgets.  Where the
+    signer cannot pay, the budgets stay as they were. -/
 def productionApplyBudget (es : ExtendedState) (st : SignedAction)
     (l2LogIndex : Nat) : ExtendedState :=
-  match es.budgetPolicy with
-  | .bounded freeTier actionCost currentEpoch _ =>
-      let applied := productionApply es st l2LogIndex
-      if st.signer = bridgeActor then
-        { applied with
-            epochBudgets :=
-              budgetGrant st.signer st.action freeTier currentEpoch es.epochBudgets }
-      else
-        match EpochBudgetState.consume es.epochBudgets st.signer currentEpoch freeTier
-                (actionCost + refundConsumeExtra st.action) with
-        | none      => applied
-        | some ebs' =>
-            { applied with
-                epochBudgets :=
-                  budgetGrant st.signer st.action freeTier currentEpoch ebs' }
+  { productionApply es st l2LogIndex with
+      budgets := (nextBudgets es.actionCost st.action st.signer es.budgets).getD es.budgets }
 
 /-- **The budget-aware core is faithful.**  Wherever the guarded
     entry point admits, it returns exactly `productionApplyBudget`;
@@ -186,101 +142,52 @@ theorem apply_bridge_admissible_with_budget_eq
     (verify : PublicKey → ByteArray → Signature → Bool)
     (P : AuthorityPolicy) (d : ByteArray) (es : ExtendedState)
     (st : SignedAction) (l2LogIndex : Nat)
-    (h : BridgeAdmissibleWith verify P d es st)
-    (pricing : BudgetPricing) :
-    apply_bridge_admissible_with_budget verify P d es st l2LogIndex h pricing =
-      (if budgetGateAdmits es st pricing then
+    (h : BridgeAdmissibleWith verify P d es st) :
+    apply_bridge_admissible_with_budget verify P d es st l2LogIndex h =
+      (if budgetGateAdmits es st then
          some (productionApplyBudget es st l2LogIndex)
        else none) := by
   unfold apply_bridge_admissible_with_budget budgetGateAdmits productionApplyBudget
-  cases _h_pol : es.budgetPolicy with
-  | bounded freeTier actionCost currentEpoch epochLength =>
-    -- Peel the six gates in order; each false arm is `none` on both
-    -- sides, and the surviving arm splits on the bridgeActor
-    -- exemption and then on the consume.
-    by_cases g₀ : widthGate st.action st.signer es
-    case neg => simp [g₀]
-    by_cases g₁ : topUpActionBudget_gasCheck st.action st.signer es
-    case neg => simp [g₀, g₁]
-    by_cases g₂ : depositWithFee_signerCheck st.action st.signer
-    case neg => simp [g₀, g₁, g₂]
-    by_cases g₃ : topUpActionBudgetFor_gate st.action st.signer es
-    case neg => simp [g₀, g₁, g₂, g₃]
-    by_cases g₄ : topUpPriceCheck st.action pricing
-    case neg => simp [g₀, g₁, g₂, g₃, g₄]
-    by_cases g₅ : claimBudgetRefund_gate st.action st.signer es pricing
-    case neg => simp [g₀, g₁, g₂, g₃, g₄, g₅]
-    simp only [g₀, g₁, g₂, g₃, g₄, g₅, Bool.true_and, Bool.and_true]
-    by_cases hb : st.signer = bridgeActor
-    · simp only [hb, if_pos, decide_true, Bool.true_or]
-      rw [apply_bridge_admissible_with_eq_productionApply]
-      simp only [budgetGrant]
-      cases st.action <;> rfl
-    · cases h_c : EpochBudgetState.consume es.epochBudgets st.signer currentEpoch
-                    freeTier (actionCost + refundConsumeExtra st.action) with
-      | none   => simp [hb]
-      | some _ =>
-        simp only [hb, decide_false, Bool.false_or, Option.isSome_some]
-        rw [apply_bridge_admissible_with_eq_productionApply]
-        simp only [budgetGrant]
-        cases st.action <;> rfl
+  rw [apply_bridge_admissible_with_eq_productionApply]
+  cases widthGate st.action es && topUpGate st.action st.signer es <;>
+    cases nextBudgets es.actionCost st.action st.signer es.budgets <;> rfl
 
 /-- The bridge sub-state after one production advance: the bridge leg's
     effect, which the budget leg leaves alone. -/
 theorem productionApplyBudget_bridge
     (es : ExtendedState) (st : SignedAction) (l2LogIndex : Nat) :
     (productionApplyBudget es st l2LogIndex).bridge
-      = applyActionToBridgeState es.bridge st.action l2LogIndex := by
-  unfold productionApplyBudget productionApply
-  -- Only `epochBudgets` differs between the three branches; the
-  -- bridge field is written once, before any of them.  The consume is
-  -- a match on a non-constructor, so generalise it rather than
-  -- hoping for iota.
-  cases h_pol : es.budgetPolicy with
-  | bounded freeTier actionCost currentEpoch epochLength =>
-    simp only []
-    by_cases h : st.signer = bridgeActor
-    · simp only [if_pos h]
-    · simp only [if_neg h]
-      cases _hc : EpochBudgetState.consume es.epochBudgets st.signer currentEpoch
-                    freeTier (actionCost + refundConsumeExtra st.action) with
-      | none   => simp only []
-      | some _ => simp only []
+      = applyActionToBridgeState es.bridge st.action l2LogIndex := rfl
 
 /-! ## The adjudicated step -/
 
-/-- **One step of the chain**: the epoch advance for log index
-    `l2LogIndex`, then the production advance.  An action that would
-    push a field past its fixed-width head leaves the state alone, as
-    the runtime's refusal does.  This is the function the runtime
+/-- **One step of the chain**: the production advance.  An action that
+    would push a field past its fixed-width head leaves the state alone,
+    as the runtime's refusal does.  This is the function the runtime
     computes when it accepts (`Runtime.runtimeStep_ok_eq`) and the one
     the terminal step adjudicates. -/
 def stepFunction (es : ExtendedState) (st : SignedAction) (l2LogIndex : Nat) :
     ExtendedState :=
-  let es₀ := es.withAdvancedEpoch l2LogIndex
-  if widthGate st.action st.signer es₀ then productionApplyBudget es₀ st l2LogIndex else es
+  if widthGate st.action es then productionApplyBudget es st l2LogIndex else es
 
 /-- Where the width gate passes, the step is the production advance. -/
 theorem stepFunction_of_width {es : ExtendedState} {st : SignedAction} {idx : Nat}
-    (h : widthGate st.action st.signer (es.withAdvancedEpoch idx) = true) :
-    stepFunction es st idx = productionApplyBudget (es.withAdvancedEpoch idx) st idx :=
+    (h : widthGate st.action es = true) :
+    stepFunction es st idx = productionApplyBudget es st idx :=
   if_pos h
 
 /-- **Where it refuses, the step is a no-op.** -/
 @[api] theorem stepFunction_of_crossing {es : ExtendedState} {st : SignedAction} {idx : Nat}
-    (h : widthGate st.action st.signer (es.withAdvancedEpoch idx) = false) :
+    (h : widthGate st.action es = false) :
     stepFunction es st idx = es :=
   if_neg (by simp [h])
 
 /-- The budget gates open with the width gate. -/
 theorem widthGate_of_budgetGateAdmits {es : ExtendedState} {st : SignedAction}
-    {pricing : BudgetPricing} (h : budgetGateAdmits es st pricing = true) :
-    widthGate st.action st.signer es = true := by
-  unfold budgetGateAdmits at h
-  cases hp : es.budgetPolicy
-  rw [hp] at h
-  simp only [Bool.and_eq_true] at h
-  exact h.1.1.1.1.1.1
+    (h : budgetGateAdmits es st = true) :
+    widthGate st.action es = true := by
+  simp only [budgetGateAdmits, Bool.and_eq_true] at h
+  exact h.1.1
 
 /-- `stepFunction` along the log entries from index `idx`, checking
     nothing: the fault proof judges logs whose admissibility is the

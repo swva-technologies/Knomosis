@@ -153,8 +153,6 @@ contract Deployer {
         bargs.tvlCap = p.tvlCap;
         bargs.minFeeBps = 0;
         bargs.maxFeeBps = 5000; // == KnomosisBridge.MAX_FEE_BPS_CAP
-        bargs.weiPerBudgetUnitEth = 1; // == KnomosisBridge.MIN_WEI_PER_BUDGET_UNIT
-        bargs.weiPerBudgetUnitBold = 0;
         bargs.boldTokenAddress = address(0);
         bargs.boldTvlCap = 0;
         bargs.boldCircuitBreaker = address(0);

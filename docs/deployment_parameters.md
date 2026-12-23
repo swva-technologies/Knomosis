@@ -113,7 +113,6 @@ uint64 disputeWindowBlocks, address burnAddress)`
 |-------|------|-----------|----------|
 | `tvlCap` | wei | §5 (exposure bound) | Global ceiling on bridged value.  Bounds total at-risk capital; start conservative on a young deployment and raise via migration as confidence grows. |
 | `minFeeBps` / `maxFeeBps` | bps | §5 (user picks fee) | The band within which a depositor **chooses** the pool fee.  The deployer cannot extract via a high default (the *user* picks); a malicious user paying a high fee only gifts the sequencer.  **Constructor guards:** `minFeeBps ≤ maxFeeBps` and `maxFeeBps ≤ MAX_FEE_BPS_CAP (= 5000 bps = 50 %)`.  Size the band to the real L1-cost-recovery range. |
-| `weiPerBudgetUnitEth` / `weiPerBudgetUnitBold` | wei/unit | IC-6 | Convert deposited fee value into action-budget units.  **Guard:** non-zero (`WeiPerBudgetUnitTooSmall`).  Sets how much execution a fee buys; calibrate against per-action L1 cost. |
 | `boldTvlCap` | wei | §5 (per-asset bound) | Per-BOLD TVL sub-cap.  **Guard:** `≤ tvlCap` (`BoldTvlCapExceedsGlobal`).  Bounds single-asset (BOLD) exposure; the circuit breaker + Liquity auto-trigger are the dynamic complements. |
 | `ammSeedRatioBps` | bps | §5 | Fraction of each pool-fee deposit routed to AMM liquidity.  **Guard:** `≤ MAX_AMM_SEED_RATIO_BPS`.  `0` disables the AMM (pre-v1.3 behaviour). |
 | `boldCircuitBreaker` | address | §5 | Emergency BOLD-pause role.  Cannot move funds / alter roots / change immutables.  Held by a `KnomosisRoleMultisig` (`KNOMOSIS_BOLD_BREAKER_SIGNERS` / `_THRESHOLD`, floor 2) that may call only `closeBoldCircuit` / `openBoldCircuit` (BF.3, audit-21 B.2). |
@@ -160,10 +159,10 @@ One IC condition is governed outside the Solidity constructors:
 
 - **Gas-pool drain + claim budget (IC-6)** — `maxDrainPerAction{Eth,Bold}`
   live in the `gasPoolActor` `LocalPolicy` (genesis manifest; GP.7.2/7.3),
-  and the claim frequency is the `gasPoolActor`'s per-epoch budget
-  (`--free-tier` / `--epoch-length`, `docs/gas_pool_runbook.md` §8.1).  Size
-  so the honest reimbursement clears but the worst-case per-epoch over-claim
-  is an acceptable loss; **enable the v2 receipt-verified path (GP.8.5)
+  and each claim is charged `--action-cost` budget units
+  (`docs/gas_pool_runbook.md` §8.1), which the sequencer buys for the pool.
+  The budget is not a limit on the operator, so size the caps for the
+  worst-case over-claim at the claim rate you would notice and stop; **enable the v2 receipt-verified path (GP.8.5)
   before the pool holds material value.**  v2 covers **both legs**: the ETH
   leg is wei-exact (oracle-free), and the BOLD leg converts the wei cost at
   an attested **ETH→BOLD rate oracle** (`l1EthBoldRateOracle`, GENESIS_PLAN

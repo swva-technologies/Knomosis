@@ -13,12 +13,7 @@ import {CBEDecode} from "src/lib/CBEDecode.sol";
 ///         encoding.  Shared by every suite that hand-builds a blob the
 ///         production `CBEDecode` reader has to accept.
 ///
-/// @dev    This existed twice — once in `WithdrawalFlowHarness` and once
-///         copied verbatim into `BridgeFeeSplitBold.t.sol` — which meant
-///         a wire-format change had to be applied to both or one suite
-///         silently kept testing the old layout.  Both now inherit this.
-///
-///         **Head widths are load-bearing.**  `_cbeUint` is the 9-byte
+/// @dev    **Head widths are load-bearing.**  `_cbeUint` is the 9-byte
 ///         head (tag 0x00 + 8 LE) for identifiers, log indices, lengths
 ///         and budget-UNIT counts; `_cbeAmount` is the 33-byte head
 ///         (tag 0x06 + 32 LE) for value-carrying amounts.  Using the

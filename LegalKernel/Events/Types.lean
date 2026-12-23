@@ -136,29 +136,16 @@ inductive Event
   /-- An actor revoked their local policy (Workstream LP / LP.10).
       Carries the actor.  Frozen index 12. -/
   | localPolicyRevoked  (actor : ActorId)
-  /-- A bridge `depositWithFee` was credited on L2 (Workstream GP
-      §15E v1.0).  Carries the L1 deposit-receipt id, the L2
-      recipient, the resource, the credited user amount, the
-      pool amount, and the budget grant amount.  Indexers consume
-      this event to maintain a per-actor "deposits received" view
-      with the budget-grant breakdown.  Distinct from
-      `depositCredited` (index 10) so consumers can distinguish
-      legacy deposits from fee-split deposits.  Frozen index 16. -/
-  | depositWithFeeCredited (resource : ResourceId) (recipient : ActorId)
-                            (poolActor : ActorId)
-                            (userAmount poolAmount : Amount)
-                            (budgetGrant : Nat)
-                            (depositId : Bridge.DepositId)
-  /-- An L2 actor topped up their action budget (Workstream GP
-      §15E v1.0).  Carries the signer (whose budget is
-      incremented), the gas resource debited, the gas amount, the
-      budget increment, and the poolActor receiving the gas.
-      Indexers consume this event to maintain a per-actor
-      "current epoch budget" view + the L2 gas-pool drain
-      accounting.  Frozen index 17. -/
-  | actionBudgetTopUp     (signer : ActorId) (gasResource : ResourceId)
-                            (gasAmount : Amount) (budgetIncrement : Nat)
-                            (poolActor : ActorId)
+  /-- A `depositWithFee` credited `recipient` on L2 with `userAmount` wei
+      and `units` of action budget; `poolAmount` is what the gas pool
+      kept of the fee.  A fee deposit is always ETH.  Frozen index 16. -/
+  | depositWithFeeCredited (recipient : ActorId) (userAmount poolAmount : Amount)
+                            (units : Nat) (depositId : Bridge.DepositId)
+  /-- `signer` paid the gas pool `amount` wei, which bought `recipient`
+      (themselves, or an actor who allowed it) `units` of action budget.
+      Frozen index 17. -/
+  | actionBudgetTopUp      (recipient signer : ActorId) (units : Nat)
+                            (amount : Amount)
   /-- The gas pool was drained by `amount` units of `resource` to
       `sequencerActor` (Workstream GP §15E v1.0).  `extractEvents`
       emits it, after the two `balanceChanged` events, for every
@@ -167,41 +154,11 @@ inductive Event
       the indexer's pool view drains on it.  Frozen index 18. -/
   | gasPoolClaim          (resource : ResourceId) (sequencer : ActorId)
                             (amount : Amount)
-  /-- A delegate topped up *another* actor's action budget
-      (Workstream GP / GP.3.4 `topUpActionBudgetFor`).  Carries the
-      `recipient` (whose budget is incremented), the `signer`
-      (delegate/payer), the gas resource debited from the signer, the
-      gas amount, the budget increment credited to the recipient, and
-      the poolActor receiving the gas.  Distinct from
-      `actionBudgetTopUp` because the budget target (`recipient`)
-      differs from the payer (`signer`); indexers maintaining a
-      per-actor budget view must credit the recipient, not the
-      signer.  Frozen index 19. -/
-  | delegatedActionBudgetTopUp (recipient signer : ActorId)
-                            (gasResource : ResourceId) (gasAmount : Amount)
-                            (budgetIncrement : Nat) (poolActor : ActorId)
-  /-- An actor's per-epoch action budget was consumed by `amount`
-      units (Workstream GP / GP.6.4).  Emitted by `extractEvents`
-      on every successful admission whose signer is NOT exempt
-      from consumption (i.e., signer ≠ bridgeActor) and whose
-      `BudgetPolicy.bounded.actionCost > 0`.  Indexers consume this
-      event to compute "current-epoch budget remaining" =
-      `freeTier + grants_this_epoch − consumed_this_epoch`, the
-      load-bearing semantics behind the deployment-UI promise
-      "you have N actions remaining this epoch."  Distinct from the
-      three grant events (`depositWithFeeCredited`,
-      `actionBudgetTopUp`, `delegatedActionBudgetTopUp`), which
-      track CREDITS to the budget ledger; `budgetConsumed` tracks
-      DEBITS.  The bridgeActor exemption from GP.3.2.c means
-      bridge-signed actions never emit `budgetConsumed` (the
-      bridgeActor's L1-gas-gated authority makes L2 budget
-      gating redundant).  Frozen index 20. -/
+  /-- `actor` was charged `amount` units of action budget for an action
+      it signed.  Every successful action of a signer other than the
+      bridge emits it, so an indexer's budget view is what was bought
+      minus what was charged.  Frozen index 20. -/
   | budgetConsumed         (actor : ActorId) (amount : Nat)
-  -- Index 21 (`ammSwapExecuted`) is RETIRED.  It mirrored the L1
-  -- embedded AMM's swaps; the L1 AMM was excised under the one-AMM
-  -- L2-primary topology (the live swap event is
-  -- `reserveSwapExecuted`, index 23).  The index stays reserved —
-  -- the decoder refuses tag 21 and nothing may ever reuse it.
   /-- An `Action.reclaimAmmReserves` was applied (Workstream
       GP.11.10): the disabled AMM's frozen L2 reserve balance at
       `resource` was swept — exactly `amount`, the reserve actor's
@@ -275,7 +232,7 @@ above):
   16 — `depositWithFeeCredited`  (Workstream GP §15E v1.0)
   17 — `actionBudgetTopUp`       (Workstream GP §15E v1.0)
   18 — `gasPoolClaim`            (Workstream GP §15E v1.0)
-  19 — `delegatedActionBudgetTopUp` (Workstream GP / GP.3.4)
+  19 — RETIRED (`delegatedActionBudgetTopUp`; never reuse)
   20 — `budgetConsumed`          (Workstream GP / GP.6.4)
   21 — RETIRED (`ammSwapExecuted`; the excised L1-AMM mirror — never reuse)
   22 — `ammReservesReclaimed`    (Workstream GP / GP.11.10)
@@ -298,12 +255,10 @@ def Event.tag : Event → Nat
   | .depositCredited      _ _ _ _     => 10
   | .localPolicyDeclared  _ _         => 11
   | .localPolicyRevoked   _           => 12
-  | .depositWithFeeCredited _ _ _ _ _ _ _ => 16
-  | .actionBudgetTopUp    _ _ _ _ _   => 17
+  | .depositWithFeeCredited _ _ _ _ _ => 16
+  | .actionBudgetTopUp    _ _ _ _     => 17
   | .gasPoolClaim         _ _ _       => 18
-  | .delegatedActionBudgetTopUp _ _ _ _ _ _ => 19
   | .budgetConsumed       _ _         => 20
-  -- 21 is the RETIRED `ammSwapExecuted` index — reserved, never reused.
   | .ammReservesReclaimed _ _ _ _    => 22
   | .reserveSwapExecuted  _ _ _ _ _ _ => 23
   | .reserveSeeded        _ _ _ _    => 24
@@ -336,12 +291,9 @@ def Event.actor : Event → Option ActorId
   | .depositCredited _ a _ _      => some a
   | .localPolicyDeclared a _      => some a
   | .localPolicyRevoked a         => some a
-  | .depositWithFeeCredited _ a _ _ _ _ _ => some a
-  | .actionBudgetTopUp a _ _ _ _      => some a
+  | .depositWithFeeCredited a _ _ _ _ => some a
+  | .actionBudgetTopUp a _ _ _        => some a
   | .gasPoolClaim _ s _               => some s
-  -- GP.3.4: the budget target is the recipient (the actor whose
-  -- per-actor budget view an indexer must credit).
-  | .delegatedActionBudgetTopUp recipient _ _ _ _ _ => some recipient
   -- GP.6.4: the actor whose budget was debited.
   | .budgetConsumed a _                             => some a
   -- GP.11.10: the reserve actor whose balance was swept (indexers
@@ -360,10 +312,9 @@ def Event.resource : Event → Option ResourceId
   | .rewardIssued r _ _            => some r
   | .withdrawalRequested r _ _ _ _ => some r
   | .depositCredited r _ _ _       => some r
-  | .depositWithFeeCredited r _ _ _ _ _ _ => some r
-  | .actionBudgetTopUp _ r _ _ _   => some r
+  | .depositWithFeeCredited _ _ _ _ _ => some 0
+  | .actionBudgetTopUp _ _ _ _     => some 0
   | .gasPoolClaim r _ _            => some r
-  | .delegatedActionBudgetTopUp _ _ r _ _ _ => some r
   | .ammReservesReclaimed r _ _ _  => some r
   | .reserveSeeded r _ _ _         => some r
   | _                              => none

@@ -377,17 +377,13 @@ def tests : List TestCase :=
   , { name := "bridgeAuthorizedAction returns true for depositWithFee (GP fix)"
     , body := do
         assertEq (expected := true)
-          (actual := bridgeAuthorizedAction (.depositWithFee 1 10 1 90 10 5 42 7))
+          (actual := bridgeAuthorizedAction (.depositWithFee 10 90 10 42 7))
           "depositWithFee is bridge-authorised"
     }
-  , { name := "bridgeAuthorizedAction returns false for the user gas actions"
+  , { name := "bridgeAuthorizedAction returns false for topUpActionBudget"
     , body := do
         assertEq (expected := false)
-          (actual := bridgeAuthorizedAction (.topUpActionBudget 1 10 5 1))
-          "topUpActionBudget (user self-topup)"
-        assertEq (expected := false)
-          (actual := bridgeAuthorizedAction (.topUpActionBudgetFor 20 1 10 5 1))
-          "topUpActionBudgetFor (delegated, user-initiated)"
+          (actual := bridgeAuthorizedAction (.topUpActionBudget 10 5)) "topUpActionBudget"
     }
   , { name := "bridgePolicy authorises bridge-signed depositWithFee (end-to-end fix)"
     , body := do
@@ -395,18 +391,14 @@ def tests : List TestCase :=
         -- depositWithFee was unadmittable under bridgePolicy despite
         -- being `isBridgeOnly`.
         let _h : bridgePolicy.authorized bridgeActor
-                  (.depositWithFee 1 10 1 90 10 5 42 7) :=
-          bridgePolicy_authorizes_depositWithFee 1 10 1 90 10 5 42 7
+                  (.depositWithFee 10 90 10 42 7) :=
+          bridgePolicy_authorizes_depositWithFee 10 90 10 42 7
         pure ()
     }
-  , { name := "bridgePolicy rejects bridge-signed topUpActionBudget / topUpActionBudgetFor"
+  , { name := "bridgePolicy rejects bridge-signed topUpActionBudget"
     , body := do
-        let _h1 : ¬ bridgePolicy.authorized bridgeActor
-                    (.topUpActionBudget 1 10 5 1) :=
-          bridgePolicy_rejects_topUpActionBudget 1 10 5 1
-        let _h2 : ¬ bridgePolicy.authorized bridgeActor
-                    (.topUpActionBudgetFor 20 1 10 5 1) :=
-          bridgePolicy_rejects_topUpActionBudgetFor 20 1 10 5 1
+        let _h1 : ¬ bridgePolicy.authorized bridgeActor (.topUpActionBudget 10 5) :=
+          bridgePolicy_rejects_topUpActionBudget 10 5
         pure ()
     }
     -- ## Workstream GP.7.0 — exhaustive characterisation of the
@@ -426,7 +418,7 @@ def tests : List TestCase :=
         assertEq (expected := true)
           (actual := bridgeAuthorizedAction (.deposit 1 10 100 42)) "deposit"
         assertEq (expected := true)
-          (actual := bridgeAuthorizedAction (.depositWithFee 1 10 1 90 10 5 42 7))
+          (actual := bridgeAuthorizedAction (.depositWithFee 10 90 10 42 7))
           "depositWithFee"
     }
   , { name := "GP.7.0: bridgeAuthorizedAction_eq_true_iff forward at replaceKey"
@@ -440,10 +432,9 @@ def tests : List TestCase :=
                     (Action.replaceKey 1 samplePk) = .registerIdentity actor pk) ∨
                  (∃ r recipient amount d,
                     (Action.replaceKey 1 samplePk) = .deposit r recipient amount d) ∨
-                 (∃ r recipient poolActor userAmount poolAmount budgetGrant d seedAmount,
+                 (∃ recipient userAmount poolAmount d seedAmount,
                     (Action.replaceKey 1 samplePk) =
-                      .depositWithFee r recipient poolActor userAmount
-                                      poolAmount budgetGrant d seedAmount) ∨
+                      .depositWithFee recipient userAmount poolAmount d seedAmount) ∨
                    (∃ r amount reserveActor poolActor,
                     (Action.replaceKey 1 samplePk) = .reclaimAmmReserves r amount reserveActor poolActor) :=
           (bridgeAuthorizedAction_eq_true_iff (.replaceKey 1 samplePk)).mp (by decide)
@@ -460,9 +451,9 @@ def tests : List TestCase :=
     }
   , { name := "GP.7.0: bridgeAuthorizedAction_eq_true_iff backward at depositWithFee"
     , body := do
-        let _h : bridgeAuthorizedAction (.depositWithFee 1 10 1 90 10 5 42 7) = true :=
-          (bridgeAuthorizedAction_eq_true_iff (.depositWithFee 1 10 1 90 10 5 42 7)).mpr
-            (Or.inr (Or.inr (Or.inr (Or.inl ⟨1, 10, 1, 90, 10, 5, 42, 7, rfl⟩))))
+        let _h : bridgeAuthorizedAction (.depositWithFee 10 90 10 42 7) = true :=
+          (bridgeAuthorizedAction_eq_true_iff (.depositWithFee 10 90 10 42 7)).mpr
+            (Or.inr (Or.inr (Or.inr (Or.inl ⟨10, 90, 10, 42, 7, rfl⟩))))
         pure ()
     }
   , { name := "GP.7.0: bridgeAuthorizedAction_eq_true_iff forward at depositWithFee"
@@ -473,18 +464,17 @@ def tests : List TestCase :=
         -- right-hand disjunction (no over-broad authority, applied
         -- positively to the GP action).
         let _h : (∃ actor newKey,
-                    (Action.depositWithFee 1 10 1 90 10 5 42 7) = .replaceKey actor newKey) ∨
+                    (Action.depositWithFee 10 90 10 42 7) = .replaceKey actor newKey) ∨
                  (∃ actor pk,
-                    (Action.depositWithFee 1 10 1 90 10 5 42 7) = .registerIdentity actor pk) ∨
+                    (Action.depositWithFee 10 90 10 42 7) = .registerIdentity actor pk) ∨
                  (∃ r recipient amount d,
-                    (Action.depositWithFee 1 10 1 90 10 5 42 7) = .deposit r recipient amount d) ∨
-                 (∃ r recipient poolActor userAmount poolAmount budgetGrant d seedAmount,
-                    (Action.depositWithFee 1 10 1 90 10 5 42 7) =
-                      .depositWithFee r recipient poolActor userAmount
-                                      poolAmount budgetGrant d seedAmount) ∨
+                    (Action.depositWithFee 10 90 10 42 7) = .deposit r recipient amount d) ∨
+                 (∃ recipient userAmount poolAmount d seedAmount,
+                    (Action.depositWithFee 10 90 10 42 7) =
+                      .depositWithFee recipient userAmount poolAmount d seedAmount) ∨
                    (∃ r amount reserveActor poolActor,
-                    (Action.depositWithFee 1 10 1 90 10 5 42 7) = .reclaimAmmReserves r amount reserveActor poolActor) :=
-          (bridgeAuthorizedAction_eq_true_iff (.depositWithFee 1 10 1 90 10 5 42 7)).mp
+                    (Action.depositWithFee 10 90 10 42 7) = .reclaimAmmReserves r amount reserveActor poolActor) :=
+          (bridgeAuthorizedAction_eq_true_iff (.depositWithFee 10 90 10 42 7)).mp
             (by decide)
         pure ()
     }
@@ -495,9 +485,8 @@ def tests : List TestCase :=
                    (∃ actor newKey, action = .replaceKey actor newKey) ∨
                    (∃ actor pk, action = .registerIdentity actor pk) ∨
                    (∃ r recipient amount d, action = .deposit r recipient amount d) ∨
-                   (∃ r recipient poolActor userAmount poolAmount budgetGrant d seedAmount,
-                     action = .depositWithFee r recipient poolActor userAmount
-                                               poolAmount budgetGrant d seedAmount) ∨
+                   (∃ recipient userAmount poolAmount d seedAmount,
+                     action = .depositWithFee recipient userAmount poolAmount d seedAmount) ∨
                    (∃ r amount reserveActor poolActor,
                      action = .reclaimAmmReserves r amount reserveActor poolActor)) :=
           bridgeAuthorizedAction_eq_true_iff
@@ -513,7 +502,7 @@ def tests : List TestCase :=
         if ¬ (decide (bridgePolicy.authorized bridgeActor (.deposit 1 10 100 42))) then
           throw <| IO.userError "deposit should be authorised"
         if ¬ (decide (bridgePolicy.authorized bridgeActor
-                       (.depositWithFee 1 10 1 90 10 5 42 7))) then
+                       (.depositWithFee 10 90 10 42 7))) then
           throw <| IO.userError "depositWithFee should be authorised"
         -- Term-level: the bundled theorem witnesses all four at once.
         let _h := bridgePolicy_authorizes_all_bridge_actions
@@ -527,10 +516,9 @@ def tests : List TestCase :=
                     bridgePolicy.authorized bridgeActor (.registerIdentity actor pk)) ∧
                  (∀ r recipient amount d,
                     bridgePolicy.authorized bridgeActor (.deposit r recipient amount d)) ∧
-                 (∀ r recipient poolActor userAmount poolAmount budgetGrant d seedAmount,
+                 (∀ recipient userAmount poolAmount d seedAmount,
                     bridgePolicy.authorized bridgeActor
-                      (.depositWithFee r recipient poolActor userAmount poolAmount
-                                        budgetGrant d seedAmount)) ∧
+                      (.depositWithFee recipient userAmount poolAmount d seedAmount)) ∧
                  (∀ r amount reserveActor poolActor,
                     bridgePolicy.authorized bridgeActor
                       (.reclaimAmmReserves r amount reserveActor poolActor)) :=
@@ -563,21 +551,11 @@ def tests : List TestCase :=
     }
   , { name := "GP.7.0: bridgePolicy_rejects_non_bridgeable rejects topUpActionBudget"
     , body := do
-        let _h : ¬ bridgePolicy.authorized bridgeActor (.topUpActionBudget 1 10 5 1) :=
-          bridgePolicy_rejects_non_bridgeable (.topUpActionBudget 1 10 5 1)
+        let _h : ¬ bridgePolicy.authorized bridgeActor (.topUpActionBudget 10 5) :=
+          bridgePolicy_rejects_non_bridgeable (.topUpActionBudget 10 5)
             (by simp) (by simp) (by simp) (by simp) (by simp)
-        if (decide (bridgePolicy.authorized bridgeActor (.topUpActionBudget 1 10 5 1))) then
+        if (decide (bridgePolicy.authorized bridgeActor (.topUpActionBudget 10 5))) then
           throw <| IO.userError "topUpActionBudget must be rejected for bridge actor"
-    }
-  , { name := "GP.7.0: bridgePolicy_rejects_non_bridgeable rejects topUpActionBudgetFor"
-    , body := do
-        let _h : ¬ bridgePolicy.authorized bridgeActor
-                    (.topUpActionBudgetFor 20 1 10 5 1) :=
-          bridgePolicy_rejects_non_bridgeable (.topUpActionBudgetFor 20 1 10 5 1)
-            (by simp) (by simp) (by simp) (by simp) (by simp)
-        if (decide (bridgePolicy.authorized bridgeActor
-                     (.topUpActionBudgetFor 20 1 10 5 1))) then
-          throw <| IO.userError "topUpActionBudgetFor must be rejected for bridge actor"
     }
   , { name := "GP.7.0: bridgePolicy_rejects_non_bridgeable term-level API"
     , body := do
@@ -585,9 +563,8 @@ def tests : List TestCase :=
                  (∀ actor newKey, action ≠ .replaceKey actor newKey) →
                  (∀ actor pk, action ≠ .registerIdentity actor pk) →
                  (∀ r recipient amount d, action ≠ .deposit r recipient amount d) →
-                 (∀ r recipient poolActor userAmount poolAmount budgetGrant d seedAmount,
-                    action ≠ .depositWithFee r recipient poolActor userAmount
-                                              poolAmount budgetGrant d seedAmount) →
+                 (∀ recipient userAmount poolAmount d seedAmount,
+                    action ≠ .depositWithFee recipient userAmount poolAmount d seedAmount) →
                  (∀ r amount reserveActor poolActor,
                     action ≠ .reclaimAmmReserves r amount reserveActor poolActor) →
                  ¬ bridgePolicy.authorized bridgeActor action :=
@@ -610,7 +587,7 @@ def tests : List TestCase :=
         let es : ExtendedState :=
           { base := genesisState, nonces := NonceState.empty, registry := registry }
         let st := mkSignedAction
-          (.depositWithFee 1 10 99 50 50 200 42 20) Bridge.bridgeActor es
+          (.depositWithFee 10 50 50 42 20) Bridge.bridgeActor es
         -- The whole BridgeAdmissibleWith predicate must hold, and the
         -- bridge-aware entry point must produce a post-state.
         if h : BridgeAdmissibleWith mockVerify bridgePolicy testDeploymentId es st then
@@ -671,7 +648,7 @@ def tests : List TestCase :=
         let registry := KeyRegistry.empty.register Bridge.bridgeActor (mockPubKey 0)
         let es : ExtendedState :=
           { base := genesisState, nonces := NonceState.empty, registry := registry }
-        let st := mkSignedAction (.topUpActionBudget 1 10 5 1) Bridge.bridgeActor es
+        let st := mkSignedAction (.topUpActionBudget 10 5) Bridge.bridgeActor es
         if (BridgeAdmissibleWith mockVerify bridgePolicy testDeploymentId es st) then
           throw <| IO.userError
             "bridgePolicy unexpectedly admitted a bridge-signed topUpActionBudget"

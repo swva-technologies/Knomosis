@@ -47,7 +47,7 @@ def tests : List TestCase :=
         assertEq (expected := true)  (actual := Action.isBridgeOnly (.registerIdentity 10 ⟨#[]⟩))
                  "registerIdentity flagged"
         assertEq (expected := true)
-                 (actual := Action.isBridgeOnly (.depositWithFee 1 10 99 50 50 1000 42 20))
+                 (actual := Action.isBridgeOnly (.depositWithFee 10 50 50 42 20))
                  "depositWithFee flagged (Workstream GP)"
     }
   , { name := "Action.isBridgeOnly: withdraw is NOT bridge-only (audit-1)"
@@ -63,7 +63,7 @@ def tests : List TestCase :=
         -- pays gas to refill their own action budget) and must NOT
         -- be bridge-only.
         assertEq (expected := false)
-          (actual := Action.isBridgeOnly (.topUpActionBudget 1 50 100 99))
+          (actual := Action.isBridgeOnly (.topUpActionBudget 10 50))
           "topUpActionBudget must NOT be bridge-only"
     }
   , { name := "Action.isBridgeOnly: non-bridge constructors are not flagged"
@@ -90,25 +90,18 @@ def tests : List TestCase :=
         -- `bridge.consumed` so a second admission with the same
         -- depositId is rejected at `BridgeAdmissibleWith` conjunct 6b.
         let bs := applyActionToBridgeState BridgeState.empty
-                    (.depositWithFee 1 10 99 50 50 1000 77 20) 0
+                    (.depositWithFee 10 50 50 77 20) 0
         assertEq (expected := true) (actual := bs.isConsumed 77)
                  "depositWithFee depositId consumed"
         assertEq (expected := false) (actual := bs.isConsumed 78)
                  "different depositId not consumed"
-        -- GP.4.1: the consumed record stores the (userAmount,
-        -- poolAmount, budgetGrant) split separately.  Action was
-        -- depositWithFee r=1 recipient=10 poolActor=99 userAmount=50
-        -- poolAmount=50 budgetGrant=1000 depositId=77.
+        -- The record holds the ETH that came in, both legs together.
         match bs.consumed[(77 : DepositId)]? with
         | some rec =>
-          assertEq (expected := (1 : ResourceId)) (actual := rec.resource)
+          assertEq (expected := (0 : ResourceId)) (actual := rec.resource)
                    "consumed resource"
-          assertEq (expected := (50 : Amount)) (actual := rec.userAmount)
-                   "consumed userAmount"
-          assertEq (expected := (50 : Amount)) (actual := rec.poolAmount)
-                   "consumed poolAmount"
-          assertEq (expected := (1000 : Nat)) (actual := rec.budgetGrant)
-                   "consumed budgetGrant"
+          assertEq (expected := (100 : Amount)) (actual := rec.amount)
+                   "consumed amount"
         | none => throw <| IO.userError "depositId entry not found"
     }
   , { name := "depositWithFee and deposit share the consumed map"
@@ -121,39 +114,18 @@ def tests : List TestCase :=
         -- replay using the L1-attested depositId space.
         let bs0 := applyActionToBridgeState BridgeState.empty (.deposit 1 10 100 50) 0
         let bs1 := applyActionToBridgeState bs0
-                     (.depositWithFee 1 11 99 30 20 500 51 5) 1
+                     (.depositWithFee 11 30 20 51 5) 1
         assertEq (expected := true) (actual := bs1.isConsumed 50) "deposit consumed"
         assertEq (expected := true) (actual := bs1.isConsumed 51) "depositWithFee consumed"
         assertEq (expected := (2 : Nat)) (actual := bs1.consumed.size)
                  "both depositIds tracked together"
-    }
-  , { name := "applyActionToBridgeState: depositWithFee self-recipient amount sums correctly"
-    , body := do
-        -- When recipient = poolActor, the consumed entry still records
-        -- the (userAmount, poolAmount, budgetGrant) split; their sum
-        -- (30 + 20 = 50) is the total credited.  Action was
-        -- depositWithFee r=1 recipient=10 poolActor=10 userAmount=30
-        -- poolAmount=20 budgetGrant=100 depositId=88.
-        let bs := applyActionToBridgeState BridgeState.empty
-                    (.depositWithFee 1 10 10 30 20 100 88 5) 0
-        match bs.consumed[(88 : DepositId)]? with
-        | some rec =>
-          assertEq (expected := (30 : Amount)) (actual := rec.userAmount)
-                   "self-recipient depositWithFee userAmount = 30"
-          assertEq (expected := (20 : Amount)) (actual := rec.poolAmount)
-                   "self-recipient depositWithFee poolAmount = 20"
-          assertEq (expected := (100 : Nat)) (actual := rec.budgetGrant)
-                   "self-recipient depositWithFee budgetGrant = 100"
-          assertEq (expected := (50 : Nat)) (actual := (rec.userAmount + rec.poolAmount))
-                   "self-recipient depositWithFee credits total 50"
-        | none => throw <| IO.userError "depositId entry not found"
     }
   , { name := "applyActionToBridgeState: topUpActionBudget is identity"
     , body := do
         -- topUpActionBudget is user-initiated, no L1 attestation, so
         -- it MUST NOT mutate BridgeState.
         let bs := applyActionToBridgeState BridgeState.empty
-                    (.topUpActionBudget 1 50 100 99) 0
+                    (.topUpActionBudget 10 50) 0
         assertEq (expected := (0 : Nat)) (actual := bs.consumed.size) "no consumed entry"
         assertEq (expected := (0 : Nat)) (actual := bs.nextWdId) "nextWdId unchanged"
     }
@@ -214,7 +186,7 @@ def tests : List TestCase :=
         -- (e.g., from a prior `.depositWithFee` admission).
         let bs : BridgeState :=
           BridgeState.empty.markConsumed 42
-            ({ resource := 1, userAmount := 100, poolAmount := 0, budgetGrant := 0 })
+            ({ resource := 1, amount := 100 })
         -- `BridgeAdmissibleWith` conjunct 6b says: for any
         -- `.depositWithFee` action with depositId `d`,
         -- `consumed.contains d = false`.  When the pre-state's
@@ -242,7 +214,7 @@ def tests : List TestCase :=
         assertEq (expected := true) (actual := bs0.isConsumed 7)
                  "first action consumed depositId 7"
         -- Any future `BridgeAdmissibleWith` evaluation on a
-        -- `.depositWithFee r recipient poolActor ua pa bg 7`
+        -- `.depositWithFee` with id 7
         -- WOULD fail conjunct 6b because consumed[7] = true.  We
         -- assert the precondition at value level.
         assertEq (expected := false)
@@ -262,7 +234,7 @@ def tests : List TestCase :=
   , { name := "Cell-writes consistency: depositWithFee writes .bridgeConsumed d"
     , body := do
         let d : DepositId := 0xABCDEF
-        let action : Action := .depositWithFee 1 10 99 30 20 500 d 5
+        let action : Action := .depositWithFee 10 30 20 d 5
         -- Static declaration: .bridgeConsumed d is in writeCells.
         let declared := action.writeCells 7
         let hasBridgeConsumed := declared.any
@@ -294,17 +266,6 @@ def tests : List TestCase :=
                    (h : Admissible P es st),
                    (apply_admissible P es st h).bridge = es.bridge :=
           apply_admissible_preserves_bridge
-        pure ()
-    }
-  , { name := "applyActionToBridgeState_non_bridge: term-level API"
-    , body := do
-        let _t : ∀ (bs : BridgeState) (action : Action) (idx : Nat),
-                  (∀ r recipient amount d, action ≠ .deposit r recipient amount d) →
-                  (∀ r recipient poolActor ua pa bg d sa,
-                    action ≠ .depositWithFee r recipient poolActor ua pa bg d sa) →
-                  (∀ r sender amount rcp, action ≠ .withdraw r sender amount rcp) →
-                  applyActionToBridgeState bs action idx = bs :=
-          applyActionToBridgeState_non_bridge
         pure ()
     }
   , { name := "BridgeAdmissibleWith.toAdmissibleWith: term-level API"
@@ -347,12 +308,11 @@ def tests : List TestCase :=
               (es : LegalKernel.Authority.ExtendedState)
               (st : LegalKernel.Authority.SignedAction),
               LegalKernel.Bridge.BridgeAdmissibleWith verify P d es st →
-                ∀ (r : LegalKernel.ResourceId) (recipient poolActor : LegalKernel.ActorId)
-                  (userAmount poolAmount : LegalKernel.Amount) (budgetGrant : Nat)
+                ∀ (recipient : LegalKernel.ActorId)
+                  (userAmount poolAmount : LegalKernel.Amount)
                   (depositId : LegalKernel.Bridge.DepositId) (seedAmount : LegalKernel.Amount),
                   st.action =
-                      LegalKernel.Authority.Action.depositWithFee r recipient poolActor
-                        userAmount poolAmount budgetGrant depositId seedAmount →
+                      LegalKernel.Authority.Action.depositWithFee recipient userAmount poolAmount depositId seedAmount →
                     Std.TreeMap.contains es.bridge.consumed depositId = Bool.false :=
           @BridgeAdmissibleWith.depositWithFeeIdFresh
         pure ()
@@ -393,14 +353,12 @@ def tests : List TestCase :=
   , { name := "applyActionToBridgeState_depositWithFee_consumed: term-level API (Workstream GP)"
     , body := do
         let _t :
-            ∀ (bs : LegalKernel.Bridge.BridgeState) (r : LegalKernel.ResourceId)
-              (recipient poolActor : LegalKernel.ActorId)
-              (userAmount poolAmount : LegalKernel.Amount) (budgetGrant : Nat)
+            ∀ (bs : LegalKernel.Bridge.BridgeState) (recipient : LegalKernel.ActorId)
+              (userAmount poolAmount : LegalKernel.Amount)
               (d : LegalKernel.Bridge.DepositId) (seedAmount : LegalKernel.Amount) (idx : Nat),
               Std.TreeMap.contains
                   (LegalKernel.Bridge.applyActionToBridgeState bs
-                      (LegalKernel.Authority.Action.depositWithFee r recipient poolActor
-                        userAmount poolAmount budgetGrant d seedAmount)
+                      (LegalKernel.Authority.Action.depositWithFee recipient userAmount poolAmount d seedAmount)
                       idx).consumed
                   d =
                 Bool.true :=
@@ -466,9 +424,9 @@ def tests : List TestCase :=
         let _r := bridgeAuthorizedAction_of_isBridgeOnly (.registerIdentity 1 ⟨#[]⟩) (by decide)
         let _d := bridgeAuthorizedAction_of_isBridgeOnly (.deposit 1 10 100 42) (by decide)
         let _f := bridgeAuthorizedAction_of_isBridgeOnly
-                    (.depositWithFee 1 10 1 90 10 5 42 7) (by decide)
+                    (.depositWithFee 10 90 10 42 7) (by decide)
         assertEq (expected := true)
-          (actual := bridgeAuthorizedAction (.depositWithFee 1 10 1 90 10 5 42 7))
+          (actual := bridgeAuthorizedAction (.depositWithFee 10 90 10 42 7))
           "depositWithFee authorised (the GP fix)"
     }
   ]

@@ -111,10 +111,8 @@ contract DeploySepolia is Script {
         uint256 tvlCap;
         uint16 minFeeBps;
         uint16 maxFeeBps;
-        uint64 weiPerBudgetUnitEth;
         // BOLD + AMM.  `boldToken == address(0)` opts OUT of BOLD (ETH-only).
         address boldToken;
-        uint64 weiPerBudgetUnitBold;
         uint256 boldTvlCap;
         // The two BOLD roles are each held by a `KnomosisRoleMultisig`.
         RoleQuorum boldBreaker;
@@ -249,13 +247,9 @@ contract DeploySepolia is Script {
         cfg.tvlCap = vm.envOr("KNOMOSIS_TVL_CAP", uint256(100_000 ether));
         cfg.minFeeBps = uint16(vm.envOr("KNOMOSIS_MIN_FEE_BPS", uint256(0)));
         cfg.maxFeeBps = uint16(vm.envOr("KNOMOSIS_MAX_FEE_BPS", uint256(5_000)));
-        cfg.weiPerBudgetUnitEth =
-            uint64(vm.envOr("KNOMOSIS_WEI_PER_BUDGET_UNIT_ETH", uint256(1_000_000_000)));
 
         // BOLD + AMM.  Unset KNOMOSIS_BOLD_TOKEN => ETH-only (address(0)).
         cfg.boldToken = vm.envOr("KNOMOSIS_BOLD_TOKEN", address(0));
-        cfg.weiPerBudgetUnitBold =
-            uint64(vm.envOr("KNOMOSIS_WEI_PER_BUDGET_UNIT_BOLD", uint256(1_000_000_000)));
         cfg.boldTvlCap = vm.envOr("KNOMOSIS_BOLD_TVL_CAP", cfg.tvlCap);
         cfg.boldBreaker = _readRoleQuorum("KNOMOSIS_BOLD_BREAKER", PLACEHOLDER_BOLD_BREAKER_SIGNER);
         cfg.boldAdmin = _readRoleQuorum("KNOMOSIS_BOLD_ADMIN", PLACEHOLDER_BOLD_ADMIN_SIGNER);
@@ -467,8 +461,6 @@ contract DeploySepolia is Script {
             _requireEnvFits("KNOMOSIS_MAX_REDEMPTION", type(uint64).max);
             _requireEnvFits("KNOMOSIS_ATTEST_STALE", type(uint64).max);
             _requireEnvFits("KNOMOSIS_COOLDOWN", type(uint64).max);
-            _requireEnvFits("KNOMOSIS_WEI_PER_BUDGET_UNIT_ETH", type(uint64).max);
-            _requireEnvFits("KNOMOSIS_WEI_PER_BUDGET_UNIT_BOLD", type(uint64).max);
             _requireEnvFits("KNOMOSIS_STATE_ROOT_DISPUTE_WINDOW", type(uint64).max);
             _requireEnvFits("KNOMOSIS_MIN_SUBMISSION_INTERVAL", type(uint64).max);
             _requireEnvFits("KNOMOSIS_MAX_OUTSTANDING_ROOTS", type(uint64).max);
@@ -502,10 +494,6 @@ contract DeploySepolia is Script {
             require(
                 cfg.ammSeedRatioBps <= 8000,
                 "KNOMOSIS_AMM_SEED_RATIO_BPS exceeds MAX_AMM_SEED_RATIO_BPS=8000 (bridge AmmSeedRatioExceedsMax) on a real broadcast"
-            );
-            require(
-                cfg.weiPerBudgetUnitEth > 0,
-                "KNOMOSIS_WEI_PER_BUDGET_UNIT_ETH is zero (bridge WeiPerBudgetUnitTooSmall) on a real broadcast"
             );
             //   Bridge window topology (dispute window must dominate; neither the
             //   dispute window nor the attestation-staleness window may be zero):
@@ -547,13 +535,6 @@ contract DeploySepolia is Script {
                 cfg.maxOutstandingRoots > 0,
                 "KNOMOSIS_MAX_OUTSTANDING_ROOTS is zero (state-root TooManyOutstandingRoots) on a real broadcast"
             );
-            //   BOLD-leg budget-unit floor (only consulted when BOLD is enabled):
-            if (cfg.boldToken != address(0)) {
-                require(
-                    cfg.weiPerBudgetUnitBold > 0,
-                    "KNOMOSIS_WEI_PER_BUDGET_UNIT_BOLD is zero (bridge WeiPerBudgetUnitTooSmall) on a real BOLD broadcast"
-                );
-            }
 
             // (4) The manifest output path must live under `deployments/`, the
             //     only directory `foundry.toml` `fs_permissions` grants
@@ -779,8 +760,6 @@ contract DeploySepolia is Script {
                 tvlCap: cfg.tvlCap,
                 minFeeBps: cfg.minFeeBps,
                 maxFeeBps: cfg.maxFeeBps,
-                weiPerBudgetUnitEth: cfg.weiPerBudgetUnitEth,
-                weiPerBudgetUnitBold: cfg.weiPerBudgetUnitBold,
                 boldTokenAddress: cfg.boldToken,
                 boldTvlCap: cfg.boldTvlCap,
                 boldCircuitBreaker: predBoldBreaker,

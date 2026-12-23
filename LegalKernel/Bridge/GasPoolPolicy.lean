@@ -21,8 +21,8 @@ reimburse itself for L1 publishing gas.
 `gasPoolPolicy` enforces that discipline as a per-actor
 `LocalPolicy` (Workstream LP) consulted by the admission layer
 (`Authority/SignedAction.lean`'s `localPolicyPermits` conjunct)
-whenever `gasPoolActor` signs an action.  It combines five
-conjunctive clauses:
+whenever `gasPoolActor` signs an action.  It combines six
+clauses:
 
   1. `denyTags gasPoolDeniedTags` — deny every Action constructor
      tag EXCEPT `transfer` (tag 0).  Reading the `denyTags`
@@ -42,6 +42,10 @@ conjunctive clauses:
      operators typically calibrate so the USD-denominated cap is
      similar across legs (a BOLD claim of 10 000 BOLD ≈ $10 000;
      an ETH claim of 1 ETH ≈ $3 000).
+  6. `allowTopUpFrom [sequencerActor]` — the sequencer may buy the pool
+     the action budget its claims are charged.  The pool cannot buy its
+     own (it would be paying itself), so without this consent no claim
+     could ever be paid for.
 
 The two legs are mathematically independent: the resource-keyed
 `requireRecipientIn` / `capAmount` clauses are vacuous on an action
@@ -49,7 +53,7 @@ over a non-matching resource (the `r' ≠ r` left disjunct), so the
 ETH-leg constraints never block a legitimate BOLD-leg transfer and
 vice versa (`gasPoolPolicy_eth_bold_independent`).
 
-The *per-epoch* drain bound — the pool's balance cannot fall by
+The *trace-level* drain bound — the pool's balance cannot fall by
 more than `trace.length × maxDrainPerAction` across any contiguous
 admitted trace — is NOT a single-clause property.  It is an
 inductive accounting argument over the admitted-trace structure,
@@ -117,10 +121,10 @@ def gasPoolDeniedTags : List Nat := (List.range 26).filter (· ≠ 0)
 
     Parameterised by the per-leg per-action caps
     `maxDrainPerActionEth` (resource 0) and `maxDrainPerActionBold`
-    (resource 1).  Combines five clauses conjunctively (see the
-    module docstring): deny every non-`transfer` tag, and on each of
-    the two pool resources require the recipient be `sequencerActor`
-    and the amount be at most the leg's cap.
+    (resource 1).  Combines six clauses (see the module docstring):
+    deny every non-`transfer` tag, on each of the two pool resources
+    require the recipient be `sequencerActor` and the amount be at most
+    the leg's cap, and let `sequencerActor` top up the pool's budget.
 
     Exact reach (`gasPoolPolicy_permits_transfer_iff`): a
     `gasPoolActor`-signed action passes this `LocalPolicy` iff it is a
@@ -143,7 +147,8 @@ def gasPoolPolicy
       , .requireRecipientIn 0 [sequencerActor]
       , .capAmount 0 maxDrainPerActionEth
       , .requireRecipientIn 1 [sequencerActor]
-      , .capAmount 1 maxDrainPerActionBold ] }
+      , .capAmount 1 maxDrainPerActionBold
+      , .allowTopUpFrom [sequencerActor] ] }
 
 /-! ## Deny-list membership (the forcing-function lemma)
 
@@ -384,13 +389,14 @@ theorem gasPoolPolicy_permits_sequencer_transfer_eth
         gasPoolActor (.transfer 0 sender sequencerActor amount) := by
   intro c hc
   simp only [gasPoolPolicy, List.mem_cons, List.not_mem_nil, or_false] at hc
-  rcases hc with rfl | rfl | rfl | rfl | rfl
+  rcases hc with rfl | rfl | rfl | rfl | rfl | rfl
   · exact zero_not_mem_gasPoolDeniedTags
   · rw [LocalPolicyClause.requireRecipientIn_permits_transfer]
     exact Or.inr List.mem_cons_self
   · rw [LocalPolicyClause.capAmount_permits_transfer]; exact Or.inr h
   · rw [LocalPolicyClause.requireRecipientIn_permits_transfer]; exact Or.inl (by decide)
   · rw [LocalPolicyClause.capAmount_permits_transfer]; exact Or.inl (by decide)
+  · trivial
 
 /-- **BOLD-leg sequencer claim admitted.**  The resource-1 mirror of
     `gasPoolPolicy_permits_sequencer_transfer_eth`: a pool `transfer`
@@ -404,13 +410,14 @@ theorem gasPoolPolicy_permits_sequencer_transfer_bold
         gasPoolActor (.transfer 1 sender sequencerActor amount) := by
   intro c hc
   simp only [gasPoolPolicy, List.mem_cons, List.not_mem_nil, or_false] at hc
-  rcases hc with rfl | rfl | rfl | rfl | rfl
+  rcases hc with rfl | rfl | rfl | rfl | rfl | rfl
   · exact zero_not_mem_gasPoolDeniedTags
   · rw [LocalPolicyClause.requireRecipientIn_permits_transfer]; exact Or.inl (by decide)
   · rw [LocalPolicyClause.capAmount_permits_transfer]; exact Or.inl (by decide)
   · rw [LocalPolicyClause.requireRecipientIn_permits_transfer]
     exact Or.inr List.mem_cons_self
   · rw [LocalPolicyClause.capAmount_permits_transfer]; exact Or.inr h
+  · trivial
 
 /-! ## Complete characterisation of the permitted set (`permits_iff`)
 
@@ -489,7 +496,7 @@ theorem gasPoolPolicy_permits_transfer_iff
   · -- Backward: both per-leg conditions imply every clause permits.
     rintro ⟨hE, hB⟩ c hc
     simp only [gasPoolPolicy, List.mem_cons, List.not_mem_nil, or_false] at hc
-    rcases hc with rfl | rfl | rfl | rfl | rfl
+    rcases hc with rfl | rfl | rfl | rfl | rfl | rfl
     · -- denyTags: the transfer tag (0) is not in the deny-list.
       exact zero_not_mem_gasPoolDeniedTags
     · -- requireRecipientIn 0: from the ETH condition.
@@ -512,6 +519,8 @@ theorem gasPoolPolicy_permits_transfer_iff
       rcases hB with hr | ⟨_, hle⟩
       · exact Or.inl hr
       · exact Or.inr hle
+    · -- allowTopUpFrom restricts nothing the pool signs.
+      trivial
 
 /-! ## The resource-`≥ 2` boundary (honest scope of the policy)
 
@@ -718,8 +727,8 @@ theorem gasPoolPolicy_transfer_sender_independent
 For GP.7.4 to declare `gasPoolPolicy` at genesis (a
 `declareLocalPolicy` whose payload must round-trip through the LP.2
 CBE codec and pass the §3.0 DoS bounds), the policy must satisfy
-`LocalPolicy.fieldsBounded`.  `gasPoolPolicy` has 5 clauses (≤ 64),
-two singleton recipient lists (≤ 64), and two `capAmount` clauses
+`LocalPolicy.fieldsBounded`.  `gasPoolPolicy` has 6 clauses (≤ 64),
+three singleton actor lists (≤ 64), and two `capAmount` clauses
 whose bound is `< 2^256`.  The theorem below discharges
 `fieldsBounded` exactly when both caps are below `2^256`, the width
 of every wei amount.  This
@@ -728,8 +737,8 @@ rests on. -/
 
 /-- **Canonical boundedness.**  `gasPoolPolicy` satisfies
     `LocalPolicy.fieldsBounded` whenever both per-leg caps are below
-    `2^256` (`256 ^ 32`).  The clause count (5) and the singleton
-    recipient lists are unconditionally under their heads; the
+    `2^256` (`256 ^ 32`).  The clause count (6) and the singleton
+    actor lists are unconditionally under their heads; the
     only data-dependent obligation is the `capAmount` bound, which
     holds for any cap an EVM word can carry. -/
 theorem gasPoolPolicy_fieldsBounded
@@ -740,17 +749,17 @@ theorem gasPoolPolicy_fieldsBounded
       (gasPoolPolicy maxDrainPerActionEth maxDrainPerActionBold) := by
   -- `fieldsBounded` is a conjunction: the clause count, every
   -- clause's own `fieldsBounded`, and the size limit.  Unfold the policy to its
-  -- concrete 5-clause list so the count and the per-clause `.all`
+  -- concrete 6-clause list so the count and the per-clause `.all`
   -- reduce.
   unfold Encoding.LocalPolicy.fieldsBounded gasPoolPolicy
   refine ⟨?_, ?_, ?_⟩
-  · -- Clause count: the literal 5-clause list has `length = 5`.
-    -- Reduce `.length` to the literal `5` (independent of the cap
+  · -- Clause count: the literal 6-clause list has `length = 6`.
+    -- Reduce `.length` to the literal `6` (independent of the cap
     -- values) before deciding, so no free variable reaches `decide`.
     show List.length _ < 256 ^ 8
     simp only [List.length_cons, List.length_nil]
     decide
-  · -- The `.all` over the 5 concrete clauses is a `&&`-chain of
+  · -- The `.all` over the 6 concrete clauses is a `&&`-chain of
     -- per-clause `decide (fieldsBounded cᵢ)`.  Split the chain into a
     -- `∧` of `decide … = true` facts, then turn each back into its
     -- underlying `Prop` via `decide_eq_true_eq`, and unfold the
@@ -758,8 +767,8 @@ theorem gasPoolPolicy_fieldsBounded
     simp only [List.all_cons, List.all_nil, Bool.and_true,
       Bool.and_eq_true, decide_eq_true_eq,
       Encoding.LocalPolicyClause.fieldsBounded]
-    -- Goal: (denyTags bound) ∧ (req₀ len) ∧ (cap₀) ∧ (req₁ len) ∧ (cap₁).
-    refine ⟨⟨by decide, ?_⟩, by decide, hEth, by decide, hBold⟩
+    -- Goal: (denyTags bound) ∧ (req₀ len) ∧ (cap₀) ∧ (req₁ len) ∧ (cap₁) ∧ (topUp len).
+    refine ⟨⟨by decide, ?_⟩, by decide, hEth, by decide, hBold, by decide⟩
     -- denyTags: every tag in `(List.range 26).filter (· ≠ 0)` is < 2^64.
     apply List.all_eq_true.mpr
     intro n hn
@@ -767,7 +776,7 @@ theorem gasPoolPolicy_fieldsBounded
       have := List.mem_filter.mp hn |>.1
       simpa using List.mem_range.mp this
     exact decide_eq_true (by omega)
-  · -- The size: 426 bytes, whatever the caps are.
+  · -- The size: 453 bytes, whatever the caps are.
     have hdeny : (Encodable.encode (LocalPolicyClause.denyTags gasPoolDeniedTags)).length
         = 243 := by set_option maxRecDepth 2048 in decide
     have hto (r : ResourceId) : (Encodable.encode
@@ -778,9 +787,13 @@ theorem gasPoolPolicy_fieldsBounded
         (Encodable.encode (LocalPolicyClause.capAmount r m)).length = 51 := by
       simp [Encodable.encode, Encoding.LocalPolicyClause.encode,
         Encoding.cborHeadEncode_length, Encoding.encodeAmount_length]
+    have htop : (Encodable.encode
+        (LocalPolicyClause.allowTopUpFrom [sequencerActor])).length = 27 := by
+      simp [Encodable.encode, Encoding.LocalPolicyClause.encode, Encoding.encodeList,
+        Encoding.cborHeadEncode_length]
     show (Encoding.encodeList _).length ≤ _
     simp only [Encoding.encodeList, List.foldr, List.length_append, List.length_nil,
-      Encoding.cborHeadEncode_length, hdeny, hto, hcap]
+      Encoding.cborHeadEncode_length, hdeny, hto, hcap, htop]
     decide
 
 /-- **CBE round-trip.**  `gasPoolPolicy` round-trips through the LP.2
@@ -1148,7 +1161,7 @@ theorem gasPoolGenesisState_preserves_other_localPolicies
 
 /-- **The genesis wiring is surgical: only `localPolicies` changes.**
     The kernel balances, nonce ledger, key registry, bridge ledger,
-    per-actor budgets, and budget policy are all carried over from the
+    per-actor budgets, and action cost are all carried over from the
     base genesis unchanged — the state half declares one local policy
     and mutates nothing else. -/
 theorem gasPoolGenesisState_preserves_kernel_substates
@@ -1157,8 +1170,8 @@ theorem gasPoolGenesisState_preserves_kernel_substates
     (gasPoolGenesisState es mEth mBold).registry = es.registry ∧
     (gasPoolGenesisState es mEth mBold).nonces = es.nonces ∧
     (gasPoolGenesisState es mEth mBold).bridge = es.bridge ∧
-    (gasPoolGenesisState es mEth mBold).epochBudgets = es.epochBudgets ∧
-    (gasPoolGenesisState es mEth mBold).budgetPolicy = es.budgetPolicy :=
+    (gasPoolGenesisState es mEth mBold).budgets = es.budgets ∧
+    (gasPoolGenesisState es mEth mBold).actionCost = es.actionCost :=
   ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩
 
 /-! ### Policy-half contract -/
@@ -1267,7 +1280,7 @@ theorem gasPoolGenesisPolicy_authorizes_sequencer_eth
 
 /-- **The legitimate BOLD-leg sequencer claim is still admitted.**  The
     resource-`1` mirror of `gasPoolGenesisPolicy_authorizes_sequencer_eth`. -/
-theorem gasPoolGenesisPolicy_authorizes_sequencer_bold
+@[api] theorem gasPoolGenesisPolicy_authorizes_sequencer_bold
     (P : AuthorityPolicy) (mEth mBold : Amount) (amount : Amount)
     (hP : P.authorized gasPoolActor (.transfer 1 gasPoolActor sequencerActor amount))
     (h : amount ≤ mBold) :

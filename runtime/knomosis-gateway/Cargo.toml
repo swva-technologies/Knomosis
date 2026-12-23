@@ -130,6 +130,8 @@ doc_markdown = "allow"
 [lints.rust]
 missing_docs = "warn"
 unreachable_pub = "warn"
+# `cargo fuzz` builds with `--cfg fuzzing`.
+unexpected_cfgs = { level = "warn", check-cfg = ["cfg(fuzzing)"] }
 # `forbid` is appropriate: the gateway is pure-Rust orchestration over
 # rustls 0.23 + the std net stack + the sibling crates.  No FFI surface.
 unsafe_code = "forbid"

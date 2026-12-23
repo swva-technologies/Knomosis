@@ -20,24 +20,14 @@
 //! `knomosis-l1-ingest/src/encoding.rs`:
 //!
 //!   * `u64` / `Nat` field → 9 bytes (`0x00` tag + 8-byte LE u64).
-//!   * `Amount` / `Nonce` field → 9 bytes (CBE uint; the encoder
-//!     guarantees the value fits in u64 via
-//!     `Action.fieldsBounded`).
+//!   * `Amount` field → 33 bytes (`0x06` tag + 32-byte LE integer).
 //!   * Byte string → variable (`0x02` tag + 8-byte LE length +
 //!     payload).
 //!   * `EthAddress` → 29 bytes (encoded as a 20-byte byte string).
 //!
-//! ## Note on the Lean side
-//!
-//! As of this PR's landing the Lean side does NOT yet ship an
-//! `Encodable Event` instance — the `knomosis extract-events`
-//! subcommand is deferred (per CLAUDE.md "Workstream RH-D" entry
-//! and the plan §RH-D.2 closeout).  This decoder uses the
-//! established CBE convention so it remains compatible the
-//! moment the Lean encoder lands.  Until then, the indexer's
-//! integration tests use synthetic Event payloads produced by
-//! [`encode_event`] (the reverse of [`decode_event`]) — same
-//! byte format as the future Lean encoder.
+//! The authority is Lean's `Encoding/Event.lean`;
+//! `tests/cross_stack_lean_event.rs` pins this decoder to it byte for
+//! byte.
 //!
 //! ## CBE constants
 //!
@@ -45,7 +35,7 @@
 
 use knomosis_amount::AMOUNT_BYTES;
 
-use crate::event::{Amount, BudgetUnits, DepositId, EthAddress, Event, Nonce, WithdrawalId};
+use crate::event::{Amount, EthAddress, Event};
 
 /// CBE tag byte for an unsigned integer.  Matches Lean's
 /// `Encoding.CBOR.cbeTagUint`.
@@ -246,28 +236,6 @@ impl<'a> Cursor<'a> {
         Ok(Amount::from_le_bytes(le))
     }
 
-    /// Read a CBE uint and re-cast to `BudgetUnits` (= `u128`).
-    /// Semantically distinct from `read_amount` but uses the same
-    /// wire encoding (CBE uint head + 8-byte LE u64) — the field
-    /// is a `Nat` on the Lean side bounded `< 2^64` by the
-    /// canonical encoding.  Named separately so the decoder's
-    /// per-field discipline reads clearly.
-    fn read_budget_units(&mut self) -> Result<BudgetUnits, DecodeError> {
-        Ok(BudgetUnits::from(self.read_uint()?))
-    }
-
-    /// Read a CBE uint as a `Nonce` (= `u128`).  A nonce is a
-    /// per-actor COUNTER, not a value, so it stays on the 8-byte
-    /// `CBE_TAG_UINT` head even as amounts widen to the 33-byte
-    /// (1 tag + 32 LE) `CBE_TAG_AMOUNT` head.  Previously these fields went through
-    /// `read_amount`, which would have silently widened them along
-    /// with real amounts and desynchronised this decoder from Lean's
-    /// `Encoding/Event.lean` (which encodes `oldN`/`newN` as plain
-    /// `Nat`).
-    fn read_nonce(&mut self) -> Result<Nonce, DecodeError> {
-        Ok(Nonce::from(self.read_uint()?))
-    }
-
     /// Read a CBE byte string (tag 0x02 + 8-byte LE length +
     /// payload).
     fn read_byte_string(&mut self) -> Result<Vec<u8>, DecodeError> {
@@ -347,8 +315,8 @@ pub fn decode_event(payload: &[u8]) -> Result<Event, DecodeError> {
         },
         1 => Event::NonceAdvanced {
             actor: cursor.read_uint()?,
-            old_nonce: cursor.read_nonce()?,
-            new_nonce: cursor.read_nonce()?,
+            old_nonce: cursor.read_uint()?,
+            new_nonce: cursor.read_uint()?,
         },
         2 => Event::IdentityRegistered {
             actor: cursor.read_uint()?,
@@ -386,37 +354,26 @@ pub fn decode_event(payload: &[u8]) -> Result<Event, DecodeError> {
             actor: cursor.read_uint()?,
         },
         16 => Event::DepositWithFeeCredited {
-            resource: cursor.read_uint()?,
             recipient: cursor.read_uint()?,
-            pool_actor: cursor.read_uint()?,
             user_amount: cursor.read_amount()?,
             pool_amount: cursor.read_amount()?,
-            budget_grant: cursor.read_budget_units()?,
+            units: cursor.read_uint()?,
             deposit_id: cursor.read_uint()?,
         },
         17 => Event::ActionBudgetTopUp {
+            recipient: cursor.read_uint()?,
             signer: cursor.read_uint()?,
-            gas_resource: cursor.read_uint()?,
-            gas_amount: cursor.read_amount()?,
-            budget_increment: cursor.read_budget_units()?,
-            pool_actor: cursor.read_uint()?,
+            units: cursor.read_uint()?,
+            amount: cursor.read_amount()?,
         },
         18 => Event::GasPoolClaim {
             resource: cursor.read_uint()?,
             sequencer: cursor.read_uint()?,
             amount: cursor.read_amount()?,
         },
-        19 => Event::DelegatedActionBudgetTopUp {
-            recipient: cursor.read_uint()?,
-            signer: cursor.read_uint()?,
-            gas_resource: cursor.read_uint()?,
-            gas_amount: cursor.read_amount()?,
-            budget_increment: cursor.read_budget_units()?,
-            pool_actor: cursor.read_uint()?,
-        },
         20 => Event::BudgetConsumed {
             actor: cursor.read_uint()?,
-            amount: cursor.read_budget_units()?,
+            amount: cursor.read_uint()?,
         },
         22 => Event::AmmReservesReclaimed {
             resource: cursor.read_uint()?,
@@ -476,26 +433,6 @@ fn write_byte_string(out: &mut Vec<u8>, payload: &[u8]) {
     out.extend_from_slice(payload);
 }
 
-/// Errors surfaced by [`encode_event_checked`].  Mirrors the
-/// shape of `knomosis-l1-ingest/src/encoding.rs::EncodeError`.
-#[derive(Debug, thiserror::Error, Eq, PartialEq)]
-pub enum EncodeError {
-    /// A `BudgetUnits` field exceeded the CBE canonical-encoding
-    /// bound (`< 2^64`) for the 8-byte uint head.  The Lean encoder
-    /// silently truncates such values; the Rust checked path rejects
-    /// them so callers can surface the error to the operator.
-    ///
-    /// Amounts no longer reach this error: they ride the 33-byte
-    /// (1 tag + 32 LE) amount head, whose range is the full 256-bit
-    /// `Amount` the Rust type carries, so the checked encoder cannot
-    /// reject one.
-    #[error("amount field {value} exceeds 2^64 CBE encoding bound")]
-    AmountExceedsBound {
-        /// The offending field's value.
-        value: u128,
-    },
-}
-
 /// Encode an `Amount` into `out` on the 33-byte (1 tag + 32 LE)
 /// amount head.
 ///
@@ -506,54 +443,12 @@ fn write_amount(out: &mut Vec<u8>, amount: Amount) {
     write_amount_head(out, amount);
 }
 
-/// Encode a `BudgetUnits` (u128 fitting in u64) into `out`.
-/// Same wire encoding as [`write_amount`]; the alias keeps the
-/// per-field discipline readable on the GP-family encoder arms.
-fn write_budget_units(out: &mut Vec<u8>, units: BudgetUnits) {
-    let n = (units & u128::from(u64::MAX)) as u64;
-    write_uint(out, n);
-}
-
-/// Encode a `Nonce` into `out` on the 8-byte uint head.  Counterpart
-/// of [`Cursor::read_nonce`]: a nonce is a counter, not a value, and
-/// must not follow amounts onto the wider amount head.
-fn write_nonce(out: &mut Vec<u8>, nonce: Nonce) {
-    let n = (nonce & u128::from(u64::MAX)) as u64;
-    write_uint(out, n);
-}
-
-/// Encode a `BudgetUnits` into `out`, rejecting values `>= 2^64`.
-/// Sibling of [`write_amount`] for the budget-unit fields.
-/// Encode a `Nonce` into `out`, rejecting values `>= 2^64`.  Sibling
-/// of [`write_amount`] for the counter fields, which stay on
-/// the 8-byte uint head.
-fn write_nonce_checked(out: &mut Vec<u8>, nonce: Nonce) -> Result<(), EncodeError> {
-    if nonce >= 1u128 << 64 {
-        return Err(EncodeError::AmountExceedsBound { value: nonce });
-    }
-    #[allow(clippy::cast_possible_truncation)] // bound-checked above
-    let n = nonce as u64;
-    write_uint(out, n);
-    Ok(())
-}
-
-fn write_budget_units_checked(out: &mut Vec<u8>, units: BudgetUnits) -> Result<(), EncodeError> {
-    if units >= 1u128 << 64 {
-        return Err(EncodeError::AmountExceedsBound { value: units });
-    }
-    #[allow(clippy::cast_possible_truncation)] // bound-checked above
-    let n = units as u64;
-    write_uint(out, n);
-    Ok(())
-}
-
 /// Encode an EthAddress into `out` (as a 20-byte byte string).
 fn write_eth_address(out: &mut Vec<u8>, addr: &EthAddress) {
     write_byte_string(out, addr);
 }
 
-/// Re-encode an event back to bytes.  Inverse of [`decode_event`]
-/// up to the `Amount`-fits-in-u64 bound (per CBE).
+/// Re-encode an event back to bytes.  Inverse of [`decode_event`].
 ///
 /// **Public** because it is cross-checked **byte-for-byte** against the
 /// Lean-side `Encoding.Event.encode` authority (the `instEncodableEvent`
@@ -586,8 +481,8 @@ pub fn encode_event(event: &Event) -> Vec<u8> {
             new_nonce,
         } => {
             write_uint(&mut out, *actor);
-            write_nonce(&mut out, *old_nonce);
-            write_nonce(&mut out, *new_nonce);
+            write_uint(&mut out, *old_nonce);
+            write_uint(&mut out, *new_nonce);
         }
         Event::IdentityRegistered { actor, key } => {
             write_uint(&mut out, *actor);
@@ -637,34 +532,28 @@ pub fn encode_event(event: &Event) -> Vec<u8> {
             write_byte_string(&mut out, policy);
         }
         Event::DepositWithFeeCredited {
-            resource,
             recipient,
-            pool_actor,
             user_amount,
             pool_amount,
-            budget_grant,
+            units,
             deposit_id,
         } => {
-            write_uint(&mut out, *resource);
             write_uint(&mut out, *recipient);
-            write_uint(&mut out, *pool_actor);
             write_amount(&mut out, *user_amount);
             write_amount(&mut out, *pool_amount);
-            write_budget_units(&mut out, *budget_grant);
+            write_uint(&mut out, *units);
             write_uint(&mut out, *deposit_id);
         }
         Event::ActionBudgetTopUp {
+            recipient,
             signer,
-            gas_resource,
-            gas_amount,
-            budget_increment,
-            pool_actor,
+            units,
+            amount,
         } => {
+            write_uint(&mut out, *recipient);
             write_uint(&mut out, *signer);
-            write_uint(&mut out, *gas_resource);
-            write_amount(&mut out, *gas_amount);
-            write_budget_units(&mut out, *budget_increment);
-            write_uint(&mut out, *pool_actor);
+            write_uint(&mut out, *units);
+            write_amount(&mut out, *amount);
         }
         Event::GasPoolClaim {
             resource,
@@ -675,24 +564,9 @@ pub fn encode_event(event: &Event) -> Vec<u8> {
             write_uint(&mut out, *sequencer);
             write_amount(&mut out, *amount);
         }
-        Event::DelegatedActionBudgetTopUp {
-            recipient,
-            signer,
-            gas_resource,
-            gas_amount,
-            budget_increment,
-            pool_actor,
-        } => {
-            write_uint(&mut out, *recipient);
-            write_uint(&mut out, *signer);
-            write_uint(&mut out, *gas_resource);
-            write_amount(&mut out, *gas_amount);
-            write_budget_units(&mut out, *budget_increment);
-            write_uint(&mut out, *pool_actor);
-        }
         Event::BudgetConsumed { actor, amount } => {
             write_uint(&mut out, *actor);
-            write_budget_units(&mut out, *amount);
+            write_uint(&mut out, *amount);
         }
         Event::AmmReservesReclaimed {
             resource,
@@ -735,192 +609,6 @@ pub fn encode_event(event: &Event) -> Vec<u8> {
     out
 }
 
-/// Re-encode an event back to bytes, rejecting amounts >= 2^64
-/// with [`EncodeError::AmountExceedsBound`].
-///
-/// This is the **safe** variant of [`encode_event`].  Production
-/// code that handles arbitrary Amount values (e.g., values sourced
-/// from operator input or external systems) should route through
-/// this function instead of `encode_event`.  The unchecked
-/// `encode_event` silently truncates to match the Lean encoder's
-/// documented behaviour for out-of-bounds Nats — appropriate for
-/// the test path where Amounts are bounded by construction, but a
-/// footgun for general use.
-///
-/// # Errors
-///
-/// Returns [`EncodeError::AmountExceedsBound`] if any of the
-/// event's `Amount` / `Nonce` / `payout` fields is `>= 2^64`.
-pub fn encode_event_checked(event: &Event) -> Result<Vec<u8>, EncodeError> {
-    let mut out = Vec::new();
-    write_uint(&mut out, u64::from(event.tag()));
-    match event {
-        Event::BalanceChanged {
-            resource,
-            actor,
-            old_value,
-            new_value,
-        } => {
-            write_uint(&mut out, *resource);
-            write_uint(&mut out, *actor);
-            write_amount(&mut out, *old_value);
-            write_amount(&mut out, *new_value);
-        }
-        Event::NonceAdvanced {
-            actor,
-            old_nonce,
-            new_nonce,
-        } => {
-            write_uint(&mut out, *actor);
-            write_nonce_checked(&mut out, *old_nonce)?;
-            write_nonce_checked(&mut out, *new_nonce)?;
-        }
-        Event::IdentityRegistered { actor, key } => {
-            write_uint(&mut out, *actor);
-            write_byte_string(&mut out, key);
-        }
-        Event::IdentityRevoked { actor } | Event::LocalPolicyRevoked { actor } => {
-            write_uint(&mut out, *actor);
-        }
-        Event::TimeRecorded { time } => {
-            write_uint(&mut out, *time);
-        }
-        Event::RewardIssued {
-            resource,
-            recipient,
-            amount,
-        } => {
-            write_uint(&mut out, *resource);
-            write_uint(&mut out, *recipient);
-            write_amount(&mut out, *amount);
-        }
-        Event::WithdrawalRequested {
-            resource,
-            sender,
-            amount,
-            recipient_l1,
-            withdrawal_id,
-        } => {
-            write_uint(&mut out, *resource);
-            write_uint(&mut out, *sender);
-            write_amount(&mut out, *amount);
-            write_eth_address(&mut out, recipient_l1);
-            write_uint(&mut out, *withdrawal_id);
-        }
-        Event::DepositCredited {
-            resource,
-            recipient,
-            amount,
-            deposit_id,
-        } => {
-            write_uint(&mut out, *resource);
-            write_uint(&mut out, *recipient);
-            write_amount(&mut out, *amount);
-            write_uint(&mut out, *deposit_id);
-        }
-        Event::LocalPolicyDeclared { actor, policy } => {
-            write_uint(&mut out, *actor);
-            write_byte_string(&mut out, policy);
-        }
-        Event::DepositWithFeeCredited {
-            resource,
-            recipient,
-            pool_actor,
-            user_amount,
-            pool_amount,
-            budget_grant,
-            deposit_id,
-        } => {
-            write_uint(&mut out, *resource);
-            write_uint(&mut out, *recipient);
-            write_uint(&mut out, *pool_actor);
-            write_amount(&mut out, *user_amount);
-            write_amount(&mut out, *pool_amount);
-            write_budget_units_checked(&mut out, *budget_grant)?;
-            write_uint(&mut out, *deposit_id);
-        }
-        Event::ActionBudgetTopUp {
-            signer,
-            gas_resource,
-            gas_amount,
-            budget_increment,
-            pool_actor,
-        } => {
-            write_uint(&mut out, *signer);
-            write_uint(&mut out, *gas_resource);
-            write_amount(&mut out, *gas_amount);
-            write_budget_units_checked(&mut out, *budget_increment)?;
-            write_uint(&mut out, *pool_actor);
-        }
-        Event::GasPoolClaim {
-            resource,
-            sequencer,
-            amount,
-        } => {
-            write_uint(&mut out, *resource);
-            write_uint(&mut out, *sequencer);
-            write_amount(&mut out, *amount);
-        }
-        Event::DelegatedActionBudgetTopUp {
-            recipient,
-            signer,
-            gas_resource,
-            gas_amount,
-            budget_increment,
-            pool_actor,
-        } => {
-            write_uint(&mut out, *recipient);
-            write_uint(&mut out, *signer);
-            write_uint(&mut out, *gas_resource);
-            write_amount(&mut out, *gas_amount);
-            write_budget_units_checked(&mut out, *budget_increment)?;
-            write_uint(&mut out, *pool_actor);
-        }
-        Event::BudgetConsumed { actor, amount } => {
-            write_uint(&mut out, *actor);
-            write_budget_units_checked(&mut out, *amount)?;
-        }
-        Event::AmmReservesReclaimed {
-            resource,
-            amount,
-            reserve_actor,
-            pool_actor,
-        } => {
-            write_uint(&mut out, *resource);
-            write_amount(&mut out, *amount);
-            write_uint(&mut out, *reserve_actor);
-            write_uint(&mut out, *pool_actor);
-        }
-        Event::ReserveSwapExecuted {
-            from_resource,
-            to_resource,
-            user,
-            amount_in,
-            amount_out,
-            reserve_actor,
-        } => {
-            write_uint(&mut out, *from_resource);
-            write_uint(&mut out, *to_resource);
-            write_uint(&mut out, *user);
-            write_amount(&mut out, *amount_in);
-            write_amount(&mut out, *amount_out);
-            write_uint(&mut out, *reserve_actor);
-        }
-        Event::ReserveSeeded {
-            resource,
-            amount,
-            reserve_actor,
-            deposit_id,
-        } => {
-            write_uint(&mut out, *resource);
-            write_amount(&mut out, *amount);
-            write_uint(&mut out, *reserve_actor);
-            write_uint(&mut out, *deposit_id);
-        }
-    }
-    Ok(out)
-}
-
 /// Convenience: an Amount value as a fixed-length 32-byte big-endian
 /// byte string suitable for storage as a balance value.  Used by
 /// the balance store and the indexer.  Not part of the CBE wire
@@ -939,26 +627,11 @@ pub fn amount_from_be_bytes(bytes: &[u8; AMOUNT_BYTES]) -> Amount {
     Amount::from_be_bytes(*bytes)
 }
 
-/// Re-exports of the per-type aliases for downstream consumers
-/// that just need the decoder.  Mirrors the same set in
-/// `crate::event`.
-pub use crate::event::{ActorId as DActorId, Amount as DAmount, ResourceId as DResourceId};
-
-#[allow(dead_code)] // alias kept for naming consistency in tests
-type _Aliases = (
-    DActorId,
-    DAmount,
-    DResourceId,
-    Nonce,
-    DepositId,
-    WithdrawalId,
-);
-
 #[cfg(test)]
 mod tests {
     use super::{
-        decode_event, encode_event, encode_event_checked, DecodeError, CBE_TAG_AMOUNT,
-        CBE_TAG_UINT, ETH_ADDRESS_BYTES, HARD_MAX_BYTE_STRING_LEN, HEAD_LEN,
+        decode_event, encode_event, DecodeError, CBE_TAG_AMOUNT, CBE_TAG_UINT, ETH_ADDRESS_BYTES,
+        HARD_MAX_BYTE_STRING_LEN, HEAD_LEN,
     };
     use crate::event::Event;
     use knomosis_amount::Amount;
@@ -1075,34 +748,29 @@ mod tests {
         assert_eq!(decode_event(&bytes).unwrap(), e);
     }
 
-    /// Round-trip: `DepositWithFeeCredited` (GP tag 16).
+    /// Round-trip: `DepositWithFeeCredited` (tag 16).
     #[test]
     fn round_trip_deposit_with_fee_credited() {
         let e = Event::DepositWithFeeCredited {
-            resource: 0,
             recipient: 42,
-            pool_actor: 1,
             user_amount: Amount::from_u64(900),
             pool_amount: Amount::from_u64(100),
-            budget_grant: 50,
+            units: 50,
             deposit_id: 7,
         };
-        let bytes = encode_event(&e);
-        assert_eq!(decode_event(&bytes).unwrap(), e);
+        assert_eq!(decode_event(&encode_event(&e)).unwrap(), e);
     }
 
-    /// Round-trip: `ActionBudgetTopUp` (GP tag 17).
+    /// Round-trip: `ActionBudgetTopUp` (tag 17).
     #[test]
     fn round_trip_action_budget_top_up() {
         let e = Event::ActionBudgetTopUp {
-            signer: 99,
-            gas_resource: 0,
-            gas_amount: Amount::from_u64(10),
-            budget_increment: 100,
-            pool_actor: 1,
+            recipient: 55,
+            signer: 77,
+            units: 100,
+            amount: Amount::from_u64(10),
         };
-        let bytes = encode_event(&e);
-        assert_eq!(decode_event(&bytes).unwrap(), e);
+        assert_eq!(decode_event(&encode_event(&e)).unwrap(), e);
     }
 
     /// Round-trip: `GasPoolClaim` (GP tag 18).
@@ -1112,21 +780,6 @@ mod tests {
             resource: 0,
             sequencer: 2,
             amount: Amount::from_u64(5000),
-        };
-        let bytes = encode_event(&e);
-        assert_eq!(decode_event(&bytes).unwrap(), e);
-    }
-
-    /// Round-trip: `DelegatedActionBudgetTopUp` (GP tag 19).
-    #[test]
-    fn round_trip_delegated_action_budget_top_up() {
-        let e = Event::DelegatedActionBudgetTopUp {
-            recipient: 55,
-            signer: 77,
-            gas_resource: 0,
-            gas_amount: Amount::from_u64(10),
-            budget_increment: 100,
-            pool_actor: 1,
         };
         let bytes = encode_event(&e);
         assert_eq!(decode_event(&bytes).unwrap(), e);
@@ -1224,197 +877,60 @@ mod tests {
         assert_eq!(&bytes[19..27], &1u64.to_le_bytes());
     }
 
-    /// GP tag-16 wire-layout: `DepositWithFeeCredited` is the
-    /// widest GP variant — pin the byte count + tag head.
-    /// Layout: 1 tag-head + 7 fields × 9 bytes = 72 bytes.
+    /// Tag-16 wire layout: the two ETH amounts ride the 33-byte amount
+    /// head, everything else the 9-byte uint head — 102 bytes.
     #[test]
     fn deposit_with_fee_credited_byte_layout() {
-        let e = Event::DepositWithFeeCredited {
-            resource: 1,
+        let bytes = encode_event(&Event::DepositWithFeeCredited {
             recipient: 2,
-            pool_actor: 3,
             user_amount: Amount::from_u64(4),
             pool_amount: Amount::from_u64(5),
-            budget_grant: 6,
+            units: 6,
             deposit_id: 7,
-        };
-        let bytes = encode_event(&e);
-        // tag(9) + resource(9) + recipient(9) + pool_actor(9)
-        // + user_amount(33) + pool_amount(33) + budget_grant(9)
-        // + deposit_id(9) = 120 bytes.  The two wei-denominated
-        // amounts are 33 bytes; `budget_grant` is a UNIT count and
-        // stays 9.
-        assert_eq!(bytes.len(), 120);
-        // Tag head: 0x00 + 8-byte LE 16.
-        assert_eq!(bytes[0], CBE_TAG_UINT);
+        });
+        assert_eq!(bytes.len(), 102);
         assert_eq!(&bytes[1..9], &16u64.to_le_bytes());
-        // Resource head.
-        assert_eq!(bytes[9], CBE_TAG_UINT);
-        assert_eq!(&bytes[10..18], &1u64.to_le_bytes());
-        // user_amount at 36..69 on the amount head.  The `u128` value
-        // occupies the LOW 16 body bytes; the high 16 are zero, which
-        // is what an over-wide value would have to disturb.
-        assert_eq!(bytes[36], CBE_TAG_AMOUNT);
-        assert_eq!(&bytes[37..53], &4u128.to_le_bytes());
-        assert_eq!(&bytes[53..69], &[0u8; 16], "amount high half is zero");
-        // pool_amount at 69..102 on the amount head.
-        assert_eq!(bytes[69], CBE_TAG_AMOUNT);
-        assert_eq!(&bytes[70..86], &5u128.to_le_bytes());
-        // budget_grant at 102..111 — a UNIT count, so the narrow head.
-        assert_eq!(bytes[102], CBE_TAG_UINT);
-        assert_eq!(&bytes[103..111], &6u64.to_le_bytes());
-        // Spot-check field-7 (deposit_id) head at 111..120.
-        assert_eq!(bytes[111], CBE_TAG_UINT);
-        assert_eq!(&bytes[112..120], &7u64.to_le_bytes());
+        assert_eq!(&bytes[10..18], &2u64.to_le_bytes());
+        assert_eq!(bytes[18], CBE_TAG_AMOUNT);
+        assert_eq!(&bytes[19..35], &4u128.to_le_bytes());
+        assert_eq!(&bytes[35..51], &[0u8; 16], "amount high half is zero");
+        assert_eq!(bytes[51], CBE_TAG_AMOUNT);
+        assert_eq!(&bytes[52..68], &5u128.to_le_bytes());
+        assert_eq!(bytes[84], CBE_TAG_UINT);
+        assert_eq!(&bytes[85..93], &6u64.to_le_bytes());
+        assert_eq!(&bytes[94..102], &7u64.to_le_bytes());
     }
 
-    /// GP tag-19 wire-layout: `DelegatedActionBudgetTopUp` is
-    /// 6 narrow fields (tag, recipient, signer, gas_resource,
-    /// budget_increment, pool_actor) × 9 = 54 bytes + the
-    /// wei-denominated `gas_amount` on the 33-byte amount head = 87.
+    /// Tag-17 wire layout: recipient, signer, units, then the amount —
+    /// 69 bytes.
     #[test]
-    fn delegated_action_budget_top_up_byte_layout() {
-        let e = Event::DelegatedActionBudgetTopUp {
+    fn action_budget_top_up_byte_layout() {
+        let bytes = encode_event(&Event::ActionBudgetTopUp {
             recipient: 55,
             signer: 77,
-            gas_resource: 0,
-            gas_amount: Amount::from_u64(10),
-            budget_increment: 100,
-            pool_actor: 1,
-        };
-        let bytes = encode_event(&e);
-        assert_eq!(bytes.len(), 87);
-        // Tag head: 0x00 + 8-byte LE 19.
-        assert_eq!(bytes[0], CBE_TAG_UINT);
-        assert_eq!(&bytes[1..9], &19u64.to_le_bytes());
-        // First field: recipient = 55 (NOT signer — the load-bearing
-        // ordering distinguishes this variant from tag 17).
-        assert_eq!(bytes[9], CBE_TAG_UINT);
+            units: 100,
+            amount: Amount::from_u64(10),
+        });
+        assert_eq!(bytes.len(), 69);
+        assert_eq!(&bytes[1..9], &17u64.to_le_bytes());
         assert_eq!(&bytes[10..18], &55u64.to_le_bytes());
-        // Second field: signer = 77.
-        assert_eq!(bytes[18], CBE_TAG_UINT);
         assert_eq!(&bytes[19..27], &77u64.to_le_bytes());
-        // gas_amount at 36..69 on the amount head; budget_increment
-        // that follows is a UNIT count and stays narrow.
+        assert_eq!(&bytes[28..36], &100u64.to_le_bytes());
         assert_eq!(bytes[36], CBE_TAG_AMOUNT);
         assert_eq!(&bytes[37..53], &10u128.to_le_bytes());
-        assert_eq!(bytes[69], CBE_TAG_UINT);
-        assert_eq!(&bytes[70..78], &100u64.to_le_bytes());
     }
 
-    /// Tag 17 (`ActionBudgetTopUp`) and tag 19
-    /// (`DelegatedActionBudgetTopUp`) MUST produce
-    /// byte-distinguishable encodings even for "identical-shape"
-    /// data — the leading tag separator + field-order swap on the
-    /// first two fields makes them non-colliding.
+    /// A retired tag is refused like a never-assigned one.
     #[test]
-    fn tag_17_and_19_byte_distinct() {
-        // Field overlap: signer = 77, gas_resource = 0,
-        // gas_amount = 10, budget_increment = 100, pool_actor = 1.
-        let e17 = Event::ActionBudgetTopUp {
-            signer: 77,
-            gas_resource: 0,
-            gas_amount: Amount::from_u64(10),
-            budget_increment: 100,
-            pool_actor: 1,
-        };
-        // Tag 19 has the same trailing 5 fields if recipient = 77,
-        // but the recipient field comes BEFORE signer in tag 19.
-        let e19 = Event::DelegatedActionBudgetTopUp {
-            recipient: 77,
-            signer: 77,
-            gas_resource: 0,
-            gas_amount: Amount::from_u64(10),
-            budget_increment: 100,
-            pool_actor: 1,
-        };
-        let b17 = encode_event(&e17);
-        let b19 = encode_event(&e19);
-        // Different lengths: tag 17 has 5 fields, tag 19 has 6.
-        assert!(b17.len() < b19.len(), "tag 19 must be longer");
-        // Leading tag bytes differ.
-        assert_eq!(&b17[1..9], &17u64.to_le_bytes());
-        assert_eq!(&b19[1..9], &19u64.to_le_bytes());
-    }
-
-    /// Checked encoder accepts bounded GP-family amounts.
-    #[test]
-    fn encode_event_checked_accepts_gp_family() {
-        let events = vec![
-            Event::DepositWithFeeCredited {
-                resource: 0,
-                recipient: 42,
-                pool_actor: 1,
-                user_amount: Amount::from_u64(900),
-                pool_amount: Amount::from_u64(100),
-                budget_grant: 50,
-                deposit_id: 7,
-            },
-            Event::ActionBudgetTopUp {
-                signer: 99,
-                gas_resource: 0,
-                gas_amount: Amount::from_u64(10),
-                budget_increment: 100,
-                pool_actor: 1,
-            },
-            Event::GasPoolClaim {
-                resource: 0,
-                sequencer: 2,
-                amount: Amount::from_u64(5000),
-            },
-            Event::DelegatedActionBudgetTopUp {
-                recipient: 55,
-                signer: 77,
-                gas_resource: 0,
-                gas_amount: Amount::from_u64(10),
-                budget_increment: 100,
-                pool_actor: 1,
-            },
-        ];
-        for e in &events {
-            let checked = encode_event_checked(e).unwrap();
-            let unchecked = encode_event(e);
-            assert_eq!(checked, unchecked, "byte mismatch for {e:?}");
-            let decoded = decode_event(&checked).unwrap();
-            assert_eq!(decoded, *e);
+    fn retired_tags_rejected() {
+        for tag in [5u64, 6, 7, 13, 14, 15, 19, 21] {
+            let mut bytes = vec![CBE_TAG_UINT];
+            bytes.extend_from_slice(&tag.to_le_bytes());
+            bytes.extend_from_slice(&[0u8; 128]);
+            assert!(
+                matches!(decode_event(&bytes), Err(DecodeError::UnknownTag { tag: t }) if t == tag)
+            );
         }
-    }
-
-    /// Checked encoder rejects out-of-range `budget_grant`.
-    #[test]
-    fn encode_event_checked_rejects_oversize_budget_grant() {
-        let e = Event::DepositWithFeeCredited {
-            resource: 0,
-            recipient: 0,
-            pool_actor: 0,
-            user_amount: Amount::from_u64(0),
-            pool_amount: Amount::from_u64(0),
-            budget_grant: 1u128 << 64, // exactly 2^64 — out of range
-            deposit_id: 0,
-        };
-        match encode_event_checked(&e) {
-            Err(super::EncodeError::AmountExceedsBound { value }) => {
-                assert_eq!(value, 1u128 << 64);
-            }
-            other => panic!("expected AmountExceedsBound, got {other:?}"),
-        }
-    }
-
-    /// Checked encoder rejects out-of-range `budget_increment`
-    /// on tag 17.
-    #[test]
-    fn encode_event_checked_rejects_oversize_budget_increment_tag17() {
-        let e = Event::ActionBudgetTopUp {
-            signer: 0,
-            gas_resource: 0,
-            gas_amount: Amount::from_u64(0),
-            budget_increment: u128::MAX,
-            pool_actor: 0,
-        };
-        assert!(matches!(
-            encode_event_checked(&e),
-            Err(super::EncodeError::AmountExceedsBound { .. })
-        ));
     }
 
     /// Empty payload → Truncated at offset 0.
@@ -1657,117 +1173,6 @@ mod tests {
         for p in patterns {
             // Either Ok or Err — never panic.
             let _ = decode_event(p);
-        }
-    }
-
-    /// `encode_event_checked` accepts bounded amounts.
-    #[test]
-    fn encode_event_checked_accepts_bounded() {
-        let e = Event::BalanceChanged {
-            resource: 1,
-            actor: 2,
-            old_value: Amount::from_u64(100),
-            new_value: Amount::from_u64(200),
-        };
-        let bytes = encode_event_checked(&e).unwrap();
-        // Round-trip via the regular decoder.
-        let decoded = decode_event(&bytes).unwrap();
-        assert_eq!(decoded, e);
-    }
-
-    /// `encode_event_checked` rejects out-of-range amounts.
-    #[test]
-    fn encode_event_checked_accepts_full_width_amount() {
-        // `u128::MAX` used to exceed the encodable range and be
-        // rejected; on the amount head it is representable, so the
-        // checked encoder must accept it AND round-trip it.  A
-        // rejection here would mean the runtime cannot express a
-        // balance the kernel can hold.
-        let e = Event::BalanceChanged {
-            resource: 1,
-            actor: 2,
-            old_value: Amount::from_u64(0),
-            new_value: Amount::MAX,
-        };
-        let bytes = encode_event_checked(&e).expect("full-width amount must encode");
-        assert_eq!(decode_event(&bytes).unwrap(), e);
-    }
-
-    /// The `AmountExceedsBound` guard is still live — it now protects
-    /// the fields that genuinely stayed narrow.  A budget-UNIT count
-    /// at or above `2^64` is rejected rather than truncated.
-    #[test]
-    fn encode_event_checked_rejects_out_of_range_budget_units() {
-        let e = Event::ActionBudgetTopUp {
-            signer: 1,
-            gas_resource: 0,
-            gas_amount: Amount::from_u64(10),
-            budget_increment: 1u128 << 64,
-            pool_actor: 2,
-        };
-        match encode_event_checked(&e) {
-            Err(super::EncodeError::AmountExceedsBound { value }) => {
-                assert_eq!(value, 1u128 << 64);
-            }
-            other => panic!("expected AmountExceedsBound, got {other:?}"),
-        }
-    }
-
-    /// `encode_event_checked` rejects exactly 2^64 (boundary).
-    #[test]
-    fn encode_event_checked_accepts_the_old_boundary() {
-        // Exactly `2^64` — the value the 8-byte head truncated to 0,
-        // and the boundary a wei-denominated amount crosses at
-        // ~18.45 ETH.  It must now encode and round-trip exactly.
-        let e = Event::RewardIssued {
-            resource: 0,
-            recipient: 0,
-            amount: Amount::from_u128(1u128 << 64),
-        };
-        let bytes = encode_event_checked(&e).expect("2^64 must encode");
-        assert_eq!(decode_event(&bytes).unwrap(), e);
-    }
-
-    /// `encode_event_checked` accepts the largest in-range value
-    /// (2^64 - 1).
-    #[test]
-    fn encode_event_checked_accepts_max_u64() {
-        let e = Event::RewardIssued {
-            resource: 0,
-            recipient: 0,
-            amount: Amount::from(u64::MAX),
-        };
-        let bytes = encode_event_checked(&e).unwrap();
-        let decoded = decode_event(&bytes).unwrap();
-        assert_eq!(decoded, e);
-    }
-
-    /// `encode_event_checked` matches `encode_event` byte-for-byte
-    /// for in-range amounts.
-    #[test]
-    fn encode_event_checked_matches_unchecked_in_range() {
-        let events = vec![
-            Event::BalanceChanged {
-                resource: 1,
-                actor: 2,
-                old_value: Amount::from_u64(100),
-                new_value: Amount::from_u64(200),
-            },
-            Event::NonceAdvanced {
-                actor: 1,
-                old_nonce: 0,
-                new_nonce: 1,
-            },
-            Event::RewardIssued {
-                resource: 0,
-                recipient: 0,
-                amount: Amount::from(u64::MAX),
-            },
-        ];
-        for e in &events {
-            let unchecked = encode_event(e);
-            let checked = encode_event_checked(e).unwrap();
-            assert_eq!(unchecked, checked, "byte mismatch for {e:?}");
         }
     }
 }

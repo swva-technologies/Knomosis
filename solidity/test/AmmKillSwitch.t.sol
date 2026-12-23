@@ -183,7 +183,7 @@ contract AmmKillSwitchTest is AmmTestBase, WithdrawalFlowHarness, DepositEventDe
         bridge.depositETH{value: 40 ether}();
         _mintApprove(bridge, lp, 120_000 ether);
         vm.prank(lp);
-        bridge.depositBoldWithFee(120_000 ether, 0);
+        bridge.depositERC20(1, MockBold(BOLD), 120_000 ether);
 
         vm.prank(AMM_DR);
         bridge.emergencyDisableAmm();

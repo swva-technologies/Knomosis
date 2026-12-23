@@ -8,7 +8,7 @@
 //! G2.2 verdict → HTTP mapping (the authoritative §5 table).
 //!
 //! Rule: *processing-succeeded-but-kernel-declined* is **200**, not 4xx —
-//! a budget/policy rejection is a normal, displayable outcome, so it
+//! a budget or policy rejection is a normal, displayable outcome, so it
 //! returns the `VerdictResponse` body with `accepted: false`, not an
 //! error status.
 //!

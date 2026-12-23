@@ -58,8 +58,8 @@ A cell the step writes twice (a self-transfer) is opened once, so the
 responsible party is not charged for a redundant walk.  The proof's
 shape is fixed by the cell set, so a truncated proof reverts with a
 named error rather than being padded out and walked to a wrong root.
-And the budget-policy cell is in every frontier: a step whose log index
-crosses a multiple of the committed epoch length advances the epoch.  `knomosis
+And the action-cost cell is in every frontier, because every step reads
+it to price its signer's charge.  `knomosis
 export-terminate-bundle` emits exactly this shape (`opened_cells`,
 `proof`) and the observer forwards it.
 

@@ -386,11 +386,7 @@ pub mod subprocess {
         binary: PathBuf,
         log_path: PathBuf,
         /// Global flags prepended before the `extract-events`
-        /// subcommand (GP.6.3): the deployment config
-        /// (`--deployment-id` + budget policy + epoch schedule) the
-        /// log was produced under, so replay re-verifies signatures
-        /// against the right domain and reconstructs the right budget
-        /// epochs.  Empty for a default-config deployment.
+        /// subcommand (the deployment id).
         global_args: Vec<String>,
         identifier: String,
         state: Mutex<Option<SubprocessState>>,
@@ -459,11 +455,8 @@ pub mod subprocess {
             }
         }
 
-        /// Set the global flags prepended before `extract-events`
-        /// when spawning (GP.6.3): the deployment config
-        /// (`--deployment-id` + budget policy + epoch schedule) the
-        /// log was produced under.  Builder form so the default
-        /// constructor stays 2-arg for the common / test case.
+        /// Set the global flags prepended before `extract-events` when
+        /// spawning.
         #[must_use]
         pub fn with_global_args(mut self, global_args: Vec<String>) -> Self {
             self.global_args = global_args;

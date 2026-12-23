@@ -20,7 +20,7 @@ import LegalKernel.Meta.Witnesses
   logs only the pool's own transfers and stays within the bound.
 * Negative control: under an unrestricted policy the stranger's
   transfer is logged and drains past the bound, which is what
-  `PoolPricedPolicy` rules out.
+  `PoolGuardedPolicy` rules out.
 * The CB.5 headline witnesses run real traces: each logs three steps.
 * API pins with full type ascriptions.
 -/
@@ -52,7 +52,7 @@ def es0 : ExtendedState :=
   , nonces := NonceState.empty
   , registry := (KeyRegistry.empty.register gasPoolActor (mockPubKey gasPoolActor.toNat)).register
       stranger (mockPubKey stranger.toNat)
-  , budgetPolicy := .bounded 10 1 1 0 }
+  , budgets := (BudgetState.empty.credit gasPoolActor 10).credit stranger 10 }
 
 /-- A runtime configuration under `policy`. -/
 def cfgOf (policy : AuthorityPolicy) : RuntimeConfig :=
@@ -72,19 +72,19 @@ def submissions : List SignedAction :=
 
 /-- The bound holds along the binary's trace, and the theft is refused. -/
 def binaryTrace : TestCase := {
-  name := "CB.5: the binary's trace drains the pool within the priced cap"
+  name := "CB.5: the binary's trace drains the pool within the cap"
   body := do
     let cfg := cfgOf (binaryTable (some gasCfg) none).toPolicy
     let q := runtimeFold cfg ⟨0, es0⟩ submissions
     assertEq (2 : Nat) q.idx "the stranger's transfer is not logged"
     let after := getBalance q.state.base 0 gasPoolActor
     assertEq (840 : Amount) after "the pool paid 160 to the sequencer"
-    assert (decide (1000 ≤ after + q.idx * pricedDrainCap 100 50 cfg.pricing 0))
+    assert (decide (1000 ≤ after + q.idx * legCap 100 50 0))
       "1000 ≤ 840 + 2 × 100"
     assertEq (0 : Amount) (getBalance q.state.base 0 stranger) "the stranger got nothing"
 }
 
-/-- Negative control: without `PoolPricedPolicy` the bound fails. -/
+/-- Negative control: without `PoolGuardedPolicy` the bound fails. -/
 def unrestrictedTrace : TestCase := {
   name := "CB.5: negative control — an unrestricted policy lets a stranger drain the pool"
   body := do
@@ -92,7 +92,7 @@ def unrestrictedTrace : TestCase := {
     let q := runtimeFold cfg ⟨0, es0⟩ submissions
     assertEq (900 : Amount) (getBalance q.state.base 0 stranger) "the theft was logged"
     let after := getBalance q.state.base 0 gasPoolActor
-    assert (! decide (1000 ≤ after + q.idx * pricedDrainCap 100 50 cfg.pricing 0))
+    assert (! decide (1000 ≤ after + q.idx * legCap 100 50 0))
       "the drain exceeds the step count times the cap"
 }
 
@@ -113,20 +113,20 @@ def witnessTraces : TestCase := {
 def apiPins : TestCase := {
   name := "CB.5: API stability (runtime pool drain)"
   body := do
-    let _ : AuthorityPolicy → ResourceId → Prop := @PoolPricedPolicy
+    let _ : AuthorityPolicy → ResourceId → Prop := @PoolGuardedPolicy
     let _ : ∀ {cfg : RuntimeConfig} {p q : ReplayPoint}, RuntimeReachable cfg p q →
         p.idx ≤ q.idx := @runtimeReachable_idx_le
     let _ : ∀ (cfg : RuntimeConfig) (mEth mBold : Amount) (rLeg : ResourceId),
         (∀ act, cfg.policy.authorized gasPoolActor act →
           gasPoolActorAuthorized mEth mBold gasPoolActor act) →
-        PoolPricedPolicy cfg.policy rLeg →
+        PoolGuardedPolicy cfg.policy rLeg →
         ∀ (p q : ReplayPoint), RuntimeReachable cfg p q →
         getBalance p.state.base rLeg gasPoolActor ≤
           getBalance q.state.base rLeg gasPoolActor +
-            (q.idx - p.idx) * pricedDrainCap mEth mBold cfg.pricing rLeg :=
+            (q.idx - p.idx) * legCap mEth mBold rLeg :=
       @pool_drain_bounded_on_runtime_trace
     let _ : ∀ (gas : Option GasPoolConfig) (amm : Option AmmReserveConfig) (rLeg : ResourceId),
-        PoolPricedPolicy (binaryTable gas amm).toPolicy rLeg := @binaryTable_poolPriced
+        PoolGuardedPolicy (binaryTable gas amm).toPolicy rLeg := @binaryTable_poolGuarded
     let _ : ∀ (cfg : GasPoolConfig) (amm : Option AmmReserveConfig) (act : Action),
         (binaryTable (some cfg) amm).toPolicy.authorized gasPoolActor act →
         gasPoolActorAuthorized cfg.maxDrainPerActionEth cfg.maxDrainPerActionBold

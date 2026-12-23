@@ -128,8 +128,8 @@ own signers, so a registered key moves only its own balance
 (`Bridge.binaryTable_agrees`).  A deployment that ratifies another
 table owes the same binding.  The gas pool's drain bound
 (`Bridge.pool_drain_bounded_on_runtime_trace`) holds under a second
-obligation, `PoolPricedPolicy`: every pool outflow a non-pool signer
-can cause is a priced budget top-up or refund.  The binary's table
-meets it by proof (`Bridge.binaryTable_poolPriced`).  Out of scope: compromise of the host operating
+obligation, `PoolGuardedPolicy`: no signer but the pool is authorised
+an action that debits the pool.  The binary's table
+meets it by proof (`Bridge.binaryTable_poolGuarded`).  Out of scope: compromise of the host operating
 system or hardware, a soundness bug in Lean's type checker, and
 liveness of the network that carries transactions to the sequencer.

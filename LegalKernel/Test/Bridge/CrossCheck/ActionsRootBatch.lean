@@ -95,7 +95,7 @@ def batches : List Batch :=
         [ entryOf (.transfer 1 7 8 30) 7 0 0x21
         , entryOf (.mint 1 9 500) 2 1 0x22
           -- The seeded three-leg split (kind 19, 136-byte fields).
-        , entryOf (.depositWithFee 1 10 99 700 300 5 42 120) 0 2 0x23 ] }
+        , entryOf (.depositWithFee 10 700 300 42 120) 0 2 0x23 ] }
   , { name := "deepFive", first := 1000
     , entries :=
         [ entryOf (.deposit 1 8 5 3) 0 3 0x31
@@ -103,7 +103,7 @@ def batches : List Batch :=
           -- The user-facing swap (kind 25, 96-byte fields).
         , entryOf (.reserveSwap 0 1 12 1000 900 3) 12 0 0x33
           -- A full-seed split: the whole fee reaches the reserve.
-        , entryOf (.depositWithFee 0 11 99 900 100 7 43 100) 0 4 0x34
+        , entryOf (.depositWithFee 11 900 100 43 100) 0 4 0x34
           -- The empty-fields variant, so a zero-width `fields` slice
           -- rides the pre-image split too.
         , entryOf .revokeLocalPolicy 9 2 0x35 ] }

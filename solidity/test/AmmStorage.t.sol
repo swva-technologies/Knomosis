@@ -6,7 +6,7 @@ import {Test} from "forge-std/Test.sol";
 
 import {KnomosisBridge} from "src/contracts/KnomosisBridge.sol";
 import {FeeSplitMath} from "test/utils/FeeSplitMath.sol";
-import {MockBold} from "test/utils/MockBold.sol";
+import {DepositEventDecoder} from "test/utils/DepositEventDecoder.sol";
 
 /// @title AmmStorageTest
 /// @notice Workstream GP.11.1 — the AMM seed configuration surface: the
@@ -32,18 +32,12 @@ import {MockBold} from "test/utils/MockBold.sol";
 ///         (a disabled deposit seeds nothing and matches the
 ///         `FeeSplitMath` reference) and
 ///         `test_coreSplit_ratioInvariant_butAmmSeedScales`
-///         (the core `(userAmount, poolAmount, budgetGrant)` triple is
+///         (the core `(userAmount, poolAmount)` split is
 ///         ratio-invariant while the `ammSeedAmount` field — and the
 ///         receiptHash — scales with the ratio).  The comprehensive
 ///         seed-split behaviour lives in `AmmDepositSeeding.t.sol`.
-contract AmmStorageTest is Test, BoldTestSupport {
+contract AmmStorageTest is Test, BoldTestSupport, DepositEventDecoder {
     address private alice = address(0xA1);
-
-    /// @dev Mirror of `KnomosisBridge.RESOURCE_ID_NATIVE_ETH` (a contract
-    ///      constant is not reachable via the type name from another
-    ///      contract).
-    uint64 private constant NATIVE_ETH = 0;
-
 
     /// @dev GP.5.5 BOLD safety roles.  A BOLD-enabled deployment requires
     ///      both non-zero and distinct; the AMM-storage tests do not
@@ -52,21 +46,6 @@ contract AmmStorageTest is Test, BoldTestSupport {
     address private constant BOLD_ADMIN = address(0xAD814);
     /// @dev The GP.11.3 AMM disaster-recovery (kill-switch) role.
     address private constant AMM_DR = address(0xA33D6);
-
-    /// @dev Local copy of the contract event for `vm.expectEmit`.  GP.11.2
-    ///      added `ammSeedAmount` (0 on AMM-disabled deposits, the seeded
-    ///      portion when enabled).
-    event DepositWithFeeInitiated(
-        address indexed sender,
-        uint64 indexed resourceId,
-        address indexed token,
-        uint256 userAmount,
-        uint256 poolAmount,
-        uint256 ammSeedAmount,
-        uint64 budgetGrant,
-        uint64 depositorNonce,
-        bytes32 receiptHash
-    );
 
     function setUp() public {
         vm.deal(alice, type(uint128).max);
@@ -110,8 +89,6 @@ contract AmmStorageTest is Test, BoldTestSupport {
                 tvlCap: type(uint256).max,
                 minFeeBps: 0,
                 maxFeeBps: maxFeeBps,
-                weiPerBudgetUnitEth: 1_000_000_000,
-                weiPerBudgetUnitBold: 0,
                 boldTokenAddress: address(0),
                 boldTvlCap: 0,
                 boldCircuitBreaker: address(0),
@@ -151,8 +128,6 @@ contract AmmStorageTest is Test, BoldTestSupport {
                 tvlCap: type(uint256).max,
                 minFeeBps: 0,
                 maxFeeBps: 5000,
-                weiPerBudgetUnitEth: 1_000_000_000,
-                weiPerBudgetUnitBold: 1_000_000_000,
                 boldTokenAddress: BOLD,
                 boldTvlCap: type(uint256).max,
                 boldCircuitBreaker: BOLD_BREAKER,
@@ -167,45 +142,29 @@ contract AmmStorageTest is Test, BoldTestSupport {
         );
     }
 
-    /// @notice Mint `amount` BOLD to `user` and approve `bridge` for it.
-    /// @notice `vm.expectEmit` setup asserting `bridge` emits a
-    ///         `DepositWithFeeInitiated` carrying exactly the given split.
-    ///         The per-bridge `receiptHash` is recomputed from the bridge's
-    ///         own `deploymentId` + current nonce (it legitimately differs
-    ///         between two deployments at different addresses; the split
-    ///         itself must not).
-    function _expectSplitEmit(
+    /// @notice Deposit as alice and check the emitted receipt against
+    ///         the reference split and the expected `seed`.
+    function _depositExpecting(
         KnomosisBridge bridge,
-        address user,
-        uint256 userAmount,
-        uint256 poolAmount,
-        uint256 ammSeedAmount,
-        uint64 budgetGrant
+        uint256 value,
+        uint16 feeBps,
+        uint256 seed
     ) internal {
-        uint64 nonce = bridge.depositNonce(user);
-        bytes32 expectedHash = FeeSplitMath.receiptHash(
-            bridge.deploymentId(),
-            user,
-            NATIVE_ETH,
-            address(0),
-            userAmount,
-            poolAmount,
-            ammSeedAmount,
-            budgetGrant,
-            nonce
-        );
-        vm.expectEmit(true, true, true, true, address(bridge));
-        emit DepositWithFeeInitiated(
-            user,
-            NATIVE_ETH,
-            address(0),
-            userAmount,
-            poolAmount,
-            ammSeedAmount,
-            budgetGrant,
-            nonce,
-            expectedHash
-        );
+        uint256 tvlBefore = bridge.totalLockedValue();
+        uint64 nonce = bridge.depositNonce(alice);
+        vm.recordLogs();
+        vm.prank(alice);
+        bridge.depositETHWithFee{value: value}(feeBps);
+        DepositReceipt memory r = _findDepositReceipt(vm.getRecordedLogs());
+
+        (uint256 userAmount, uint256 poolAmount) = FeeSplitMath.split(value, feeBps);
+        assertEq(r.userAmount, userAmount, "userAmount");
+        assertEq(r.poolAmount, poolAmount, "poolAmount");
+        assertEq(r.ammSeedAmount, seed, "ammSeedAmount");
+        assertEq(r.nonce, nonce, "nonce");
+        assertEq(r.receiptHash, _receiptHashOf(bridge.deploymentId(), r), "receiptHash");
+        assertEq(bridge.totalLockedValue(), tvlBefore + value, "TVL grows by the FULL deposit");
+        assertEq(bridge.depositNonce(alice), nonce + 1, "nonce advanced");
     }
 
     // ------------------------------------------------------------------
@@ -281,36 +240,7 @@ contract AmmStorageTest is Test, BoldTestSupport {
     ///         reference, TVL grows by the full deposit, the per-depositor
     ///         nonce advances, and the emitted `ammSeedAmount` is 0.
     function test_deposit_doesNotSeedReserves_whenDisabled() public {
-        KnomosisBridge bridge = _deploy(0);
-
-        uint256 value = 1 ether;
-        uint16 feeBps = 1000; // 10%
-        (uint256 userAmount, uint256 poolAmount, uint64 budgetGrant) =
-            FeeSplitMath.split(value, feeBps, bridge.weiPerBudgetUnitEth());
-
-        uint64 nonce = bridge.depositNonce(alice);
-        // AMM disabled: ammSeedAmount is 0, so freePoolAmount == poolAmount.
-        bytes32 expectedHash = FeeSplitMath.receiptHash(
-            bridge.deploymentId(),
-            alice,
-            NATIVE_ETH,
-            address(0),
-            userAmount,
-            poolAmount,
-            0,
-            budgetGrant,
-            nonce
-        );
-
-        vm.expectEmit(true, true, true, true, address(bridge));
-        emit DepositWithFeeInitiated(
-            alice, NATIVE_ETH, address(0), userAmount, poolAmount, 0, budgetGrant, nonce, expectedHash
-        );
-        vm.prank(alice);
-        bridge.depositETHWithFee{value: value}(feeBps);
-
-        assertEq(bridge.totalLockedValue(), value, "TVL grows by the FULL deposit (v1.2 behaviour)");
-        assertEq(bridge.depositNonce(alice), nonce + 1, "nonce advanced");
+        _depositExpecting(_deploy(0), 1 ether, 1000, 0);
     }
 
     /// @notice GP.11.3 review fix (comment 1): a BOLD-DISABLED deployment
@@ -327,61 +257,13 @@ contract AmmStorageTest is Test, BoldTestSupport {
         assertEq(bridge.ammSeedRatioBps(), 8000, "ratio stored despite BOLD off");
         assertFalse(bridge.boldEnabled(), "BOLD disabled");
 
-        uint256 value = 4 ether;
-        uint16 feeBps = 2500;
-        (uint256 userAmount, uint256 poolAmount, uint64 budgetGrant) =
-            FeeSplitMath.split(value, feeBps, bridge.weiPerBudgetUnitEth());
-
-        // The emitted event carries ammSeedAmount == 0 (nothing seeded), so the
-        // free pool is the whole poolAmount.
-        uint64 nonce = bridge.depositNonce(alice);
-        bytes32 expectedHash = FeeSplitMath.receiptHash(
-            bridge.deploymentId(), alice, NATIVE_ETH, address(0), userAmount, poolAmount, 0, budgetGrant, nonce
-        );
-        vm.expectEmit(true, true, true, true, address(bridge));
-        emit DepositWithFeeInitiated(
-            alice, NATIVE_ETH, address(0), userAmount, poolAmount, 0, budgetGrant, nonce, expectedHash
-        );
-        vm.prank(alice);
-        bridge.depositETHWithFee{value: value}(feeBps);
-
-        assertEq(bridge.totalLockedValue(), value, "full deposit still credited to TVL");
-    }
-
-    /// @notice GP.11.2: a non-zero seed ratio carves a seed leg out of
-    ///         the pool fee (reported in the event, credited to the L2
-    ///         reserve actor by the kernel) while the FULL deposit is
-    ///         still credited to TVL — the seed is a reclassification of
-    ///         pool fee already inside the escrow, not new value.  A
-    ///         minimal positive sanity check; the exhaustive seed-split
-    ///         behaviour lives in `AmmDepositSeeding.t.sol`.
-    function test_deposit_seedsReserves_whenRatioNonZero() public {
-        // ETH seeding accrues only on a FUNCTIONAL AMM (BOLD-enabled): a
-        // BOLD-disabled deployment seeds nothing regardless of ratio (see
-        // `test_boldDisabled_seedsNothing_despitePositiveRatio`).
-        _etchBold();
-        KnomosisBridge bridge = _deployBoldEnabled(8000);
-
-        uint256 value = 3 ether;
-        uint16 feeBps = 2500;
-        (, uint256 poolAmount,) = FeeSplitMath.split(value, feeBps, bridge.weiPerBudgetUnitEth());
-        (uint256 ammSeed,) = FeeSplitMath.ammSeedSplit(poolAmount, 8000);
-        assertGt(ammSeed, 0, "non-trivial seed expected at the max ratio");
-
-        vm.prank(alice);
-        bridge.depositETHWithFee{value: value}(feeBps);
-
-        assertEq(
-            bridge.totalLockedValue(),
-            value,
-            "TVL grows by the FULL deposit (the L2-bound seed stays in escrow)"
-        );
+        _depositExpecting(bridge, 4 ether, 2500, 0);
     }
 
     /// @notice The CORE fee split is ratio-invariant, but the GP.11.2
     ///         `ammSeedAmount` scales with the ratio.  Two deployments
     ///         differing ONLY in `ammSeedRatioBps` compute the IDENTICAL
-    ///         `(userAmount, poolAmount, budgetGrant)` triple and credit the
+    ///         `(userAmount, poolAmount)` split and credit the
     ///         IDENTICAL TVL — the AMM seed is carved OUT of the pool fee,
     ///         never added to it.  The only emitted field that changes is
     ///         `ammSeedAmount` (0 when disabled; `floor(poolAmount * ratio /
@@ -401,33 +283,12 @@ contract AmmStorageTest is Test, BoldTestSupport {
         uint256 value = 2 ether;
         uint16 feeBps = 1500;
 
-        // The core split depends only on (value, feeBps, rate) — identical
-        // across the two deployments.  `_expectSplitEmit` pins the full
-        // emitted event per bridge (the per-deployment receiptHash differs
-        // because its deploymentId binds the contract address, AND the
-        // ammSeedAmount differs by ratio).
-        (uint256 userAmount, uint256 poolAmount, uint64 budgetGrant) =
-            FeeSplitMath.split(value, feeBps, disabled.weiPerBudgetUnitEth());
+        (, uint256 poolAmount) = FeeSplitMath.split(value, feeBps);
         (uint256 maxSeedAmount,) = FeeSplitMath.ammSeedSplit(poolAmount, 8000);
         assertGt(maxSeedAmount, 0, "non-trivial seed at the max ratio");
 
-        // Disabled bridge: ammSeedAmount == 0 in the emitted event.
-        _expectSplitEmit(disabled, alice, userAmount, poolAmount, 0, budgetGrant);
-        vm.prank(alice);
-        disabled.depositETHWithFee{value: value}(feeBps);
-
-        // Max-seed bridge: SAME core split, but ammSeedAmount == maxSeedAmount.
-        _expectSplitEmit(maxSeed, alice, userAmount, poolAmount, maxSeedAmount, budgetGrant);
-        vm.prank(alice);
-        maxSeed.depositETHWithFee{value: value}(feeBps);
-
-        assertEq(
-            disabled.totalLockedValue(), maxSeed.totalLockedValue(), "identical TVL across ratios"
-        );
-        assertEq(disabled.totalLockedValue(), value, "TVL == full deposit on both");
-        assertEq(
-            disabled.depositNonce(alice), maxSeed.depositNonce(alice), "identical nonce advance"
-        );
+        _depositExpecting(disabled, value, feeBps, 0);
+        _depositExpecting(maxSeed, value, feeBps, maxSeedAmount);
     }
 
     // ------------------------------------------------------------------
@@ -446,7 +307,7 @@ contract AmmStorageTest is Test, BoldTestSupport {
         assertEq(bridge.ammSeedRatioBps(), 5000, "seed ratio set");
 
         // Three identical deposits: each seeds the same amount.
-        (, uint256 poolAmount,) = FeeSplitMath.split(1 ether, 500, bridge.weiPerBudgetUnitEth());
+        (, uint256 poolAmount) = FeeSplitMath.split(1 ether, 500);
         (uint256 seedPerDeposit,) = FeeSplitMath.ammSeedSplit(poolAmount, 5000);
         assertGt(seedPerDeposit, 0, "non-trivial per-deposit seed");
 
@@ -527,37 +388,6 @@ contract AmmStorageTest is Test, BoldTestSupport {
 
         // The getters remain the only read surface and read unchanged.
         assertEq(bridge.ammSeedRatioBps(), 5000, "seed ratio unchanged");
-    }
-
-    // ------------------------------------------------------------------
-    // BOLD leg: a real BOLD deposit on a BOLD-ENABLED bridge carries a
-    // BOLD seed leg (the ETH-leg tests run BOLD-disabled).
-    // ------------------------------------------------------------------
-
-    /// @notice GP.11.2 on the BOLD leg: a `depositBoldWithFee` on a
-    ///         BOLD-enabled bridge computes a seed leg of
-    ///         `floor(poolAmount * ratio / 10000)` while the deposit
-    ///         credits the global and per-BOLD TVL by the FULL amount.
-    ///         Exercises the BOLD seed path the ETH-leg tests cannot;
-    ///         the exhaustive BOLD seed coverage lives in
-    ///         `AmmDepositSeeding.t.sol`.
-    function test_boldDeposit_seedsReserve() public {
-        _etchBold();
-        KnomosisBridge bridge = _deployBoldEnabled(8000);
-
-        uint256 amount = 5 ether; // 5e18 BOLD-wei
-        uint16 feeBps = 2500; // 25% fee
-        _mintApprove(bridge, alice, amount);
-
-        (, uint256 poolAmount,) = FeeSplitMath.split(amount, feeBps, bridge.weiPerBudgetUnitBold());
-        (uint256 ammSeed,) = FeeSplitMath.ammSeedSplit(poolAmount, 8000);
-        assertGt(ammSeed, 0, "non-trivial BOLD seed expected");
-
-        vm.prank(alice);
-        bridge.depositBoldWithFee(amount, feeBps);
-
-        assertEq(bridge.totalLockedValue(), amount, "BOLD deposit credits the full global TVL");
-        assertEq(bridge.boldTotalLockedValue(), amount, "BOLD deposit credits the per-BOLD TVL");
     }
 
     // ------------------------------------------------------------------

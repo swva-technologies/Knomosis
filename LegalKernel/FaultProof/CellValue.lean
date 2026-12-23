@@ -56,12 +56,10 @@ entry for the cell key. -/
       (counters, not wei).
     * `registry`, `localPolicy`, `bridgeConsumed`, `bridgePending`:
       empty bytes.
-    * The bridge scalars, the budget-policy scalars and the flags:
-      a CBE `0` on the head their present form uses (amount head for
+    * The bridge scalars and the flags: a CBE `0` on the head their present form uses (amount head for
       the value-carrying ones, uint head for counters and flags), so
       absent and present are read by one decoder path.
-    * `epochBudget`: two CBE `0`s, matching the present form's
-      `lastSeenEpoch ++ budgetBalance` pair. -/
+    * `budget` and `actionCost`: a CBE `0` on the uint head. -/
 def canonicalAbsentValue : CellTag → ByteArray
   | .balance _ _                => ByteArray.mk (Encoding.encodeAmount 0).toArray
   | .nonce _                    => ByteArray.mk (Encodable.encode (T := Nat) 0).toArray
@@ -74,12 +72,8 @@ def canonicalAbsentValue : CellTag → ByteArray
   | .bridgeBoldTvlCap           => ByteArray.mk (Encoding.encodeAmount 0).toArray
   | .bridgeBoldTotalLockedValue => ByteArray.mk (Encoding.encodeAmount 0).toArray
   | .bridgeAmmDisabled          => ByteArray.mk (Encodable.encode (T := Nat) 0).toArray
-  | .epochBudget _              =>
-    ByteArray.mk
-      ((Encodable.encode (T := Nat) 0) ++ (Encodable.encode (T := Nat) 0)).toArray
-  | .budgetPolicy               =>
-    ByteArray.mk (Encodable.encode (T := Authority.BudgetPolicy)
-      (.bounded 0 0 0 0)).toArray
+  | .budget _                   => ByteArray.mk (Encodable.encode (T := Nat) 0).toArray
+  | .actionCost                 => ByteArray.mk (Encodable.encode (T := Nat) 0).toArray
 
 /-! ## `getCellValue` (§12.1.2 helper) -/
 
@@ -158,27 +152,17 @@ def getCellValue (es : ExtendedState) (tag : CellTag) : ByteArray :=
   | .bridgeAmmDisabled =>
     ByteArray.mk
       (Encodable.encode (T := Nat) (if es.bridge.ammDisabled then 1 else 0)).toArray
-  -- Per-actor epoch budget.  Both components in one cell, so a proof
-  -- cannot open the balance without also fixing the epoch it belongs
-  -- to — reading them apart would let a stale-epoch balance be
-  -- presented as current.
-  | .epochBudget a =>
-    let b := es.epochBudgets[a]?.getD Authority.ActorBudget.empty
-    ByteArray.mk
-      ((Encodable.encode (T := Nat) b.lastSeenEpoch) ++
-       (Encodable.encode (T := Nat) b.budgetBalance)).toArray
-  -- The budget policy, whole.  One cell, because `BudgetPolicy` is one
-  -- value: a cell is the unit a write updates, and a cell holding a
-  -- component would make every write a read-modify-write of the rest.
-  | .budgetPolicy =>
-    ByteArray.mk (Encodable.encode (T := Authority.BudgetPolicy) es.budgetPolicy).toArray
+  | .budget a =>
+    ByteArray.mk (Encodable.encode (T := Nat) (es.budgets.balance a)).toArray
+  | .actionCost =>
+    ByteArray.mk (Encodable.encode (T := Nat) es.actionCost).toArray
 
 /-! ## Cell-space coverage
 
 `commitExtendedState` binds all seven `ExtendedState` fields, but
 the cell space only ever covered part of them.  Concretely: the
-GP.11.8 AMM mirror, the GP.11.10 kill switch, the per-actor epoch
-budgets and the budget policy were all inside the published state
+GP.11.8 AMM mirror, the GP.11.10 kill switch, the per-actor
+budgets and the action cost were all inside the published state
 root and had **no cell tag**, so a fault proof could not open them.
 A dispute that turned on "the sequencer forged `ammDisabled`" or
 "the sequencer inflated an actor's budget" had nothing to prove
@@ -232,22 +216,6 @@ theorem getCellValue_ammDisabled_distinguishes
         .bridgeAmmDisabled := by
   simp [getCellValue, h]
   decide
-
-/-- An actor's epoch budget is readable through its cell, with the
-    epoch and the balance in one value. -/
-theorem getCellValue_epochBudget (es : ExtendedState) (a : ActorId) :
-    getCellValue es (.epochBudget a) =
-      (let b := es.epochBudgets[a]?.getD Authority.ActorBudget.empty
-       ByteArray.mk
-         ((Encodable.encode (T := Nat) b.lastSeenEpoch) ++
-          (Encodable.encode (T := Nat) b.budgetBalance)).toArray) := rfl
-
-/-- The budget-policy cell reads the whole policy. -/
-theorem getCellValue_budgetPolicy_eq
-    (es : ExtendedState) :
-    getCellValue es .budgetPolicy =
-      ByteArray.mk (Encodable.encode (T := Authority.BudgetPolicy)
-        es.budgetPolicy).toArray := rfl
 
 /-! ## `isCellAbsent` (§12.3.4 helper) -/
 
@@ -382,26 +350,13 @@ def setCell (es : ExtendedState) (tag : CellTag) (value : ByteArray) :
     | .ok (n, _) =>
       { es with bridge := { es.bridge with ammDisabled := n != 0 } }
     | .error _   => es
-  | .epochBudget a =>
-    -- Both components in one cell, decoded in sequence: the epoch
-    -- must travel with the balance it belongs to.
+  | .budget a =>
     match Encodable.decode (T := Nat) value.data.toList with
-    | .ok (epoch, rest) =>
-      match Encodable.decode (T := Nat) rest with
-      | .ok (bal, _) =>
-        { es with
-            epochBudgets :=
-              es.epochBudgets.insert a
-                { lastSeenEpoch := epoch, budgetBalance := bal } }
-      | .error _ => es
-    | .error _ => es
-  | .budgetPolicy =>
-    -- A genuine point write.  The three-cell form had to read the
-    -- other two components back out of `es` and rebuild, so a
-    -- "single-cell write" silently depended on two cells it did not
-    -- name.
-    match Encodable.decode (T := Authority.BudgetPolicy) value.data.toList with
-    | .ok (p, _) => { es with budgetPolicy := p }
+    | .ok (n, _) => { es with budgets := es.budgets.insert a n }
+    | .error _   => es
+  | .actionCost =>
+    match Encodable.decode (T := Nat) value.data.toList with
+    | .ok (n, _) => { es with actionCost := n }
     | .error _   => es
 
 end FaultProof

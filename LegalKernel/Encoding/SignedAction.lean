@@ -32,7 +32,7 @@ here produce wrong serialisations, but cannot violate any kernel
 invariant.
 -/
 
-import LegalKernel.Authority.SignedAction
+import LegalKernel.Authority.BudgetGate
 import LegalKernel.Encoding.Action
 import LegalKernel.Meta.Attributes
 
@@ -196,7 +196,7 @@ theorem action_encode_length_le (a : Action) (hbounded : Action.fieldsBounded a)
     the width gate, with a wire signature, encodes to at most
     `MAX_SIGNED_ACTION_BYTES`. -/
 @[api] theorem signedAction_encode_length_le (st : SignedAction) (es : ExtendedState)
-    (hgate : widthGate st.action st.signer es = true)
+    (hgate : widthGate st.action es = true)
     (hsig : st.sig.size = wireSignatureSize) :
     (Encodable.encode (T := SignedAction) st).length ≤ MAX_SIGNED_ACTION_BYTES := by
   simp only [widthGate, widthGateAt, Bool.and_eq_true, decide_eq_true_eq] at hgate

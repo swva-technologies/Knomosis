@@ -721,8 +721,8 @@ bridge actor:
     revenue and the per-actor budget top-up payments at both
     `ResourceId 0` (ETH) and `ResourceId 1` (BOLD).  Its outflow is
     bounded by the canonical `gasPoolPolicy` (GP.7.2): it may only
-    `transfer` to `sequencerActor`, capped per action; the per-epoch
-    drain bound is the inductive GP.7.3 theorem.
+    `transfer` to `sequencerActor`, capped per action; the drain
+    bound over a trace is the inductive GP.7.3 theorem.
 
   * `sequencerActor` (`ActorId 2`) is the deployment's sequencer key:
     the sole authorised recipient of `gasPoolActor` outflow, and the

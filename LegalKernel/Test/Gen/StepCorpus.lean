@@ -208,7 +208,7 @@ def Mutation.apply (es : ExtendedState) (b : MultiBundle) :
         | []      => [(uint256BE 1, uint256BE 2)]
         | _ :: ws => ws } })
   | .repeatedCell => do
-      pure (some { b with cells := b.cells ++ [← pick (.budgetPolicy, .empty) b.cells] })
+      pure (some { b with cells := b.cells ++ [← pick (.actionCost, .empty) b.cells] })
   | .missingCell => do
       let ts := b.cells.map Prod.fst
       pure (some (openCells es (ts.eraseIdx (← below ts.length))))
@@ -223,7 +223,7 @@ def Mutation.apply (es : ExtendedState) (b : MultiBundle) :
       let ws := (List.range 33).map fun i => (uint256BE i, uint256BE 1)
       pure (some { b with proof := { b.proof with witnesses := ws } })
   | .witnessedCell => do
-      let (t, v) ← pick (.budgetPolicy, .empty) b.cells
+      let (t, v) ← pick (.actionCost, .empty) b.cells
       let ws := b.proof.witnesses ++ [(smtCellKey hashBytes t, hashBytes v)]
       pure (some { b with proof := { b.proof with witnesses := ws } })
   | .damagedCell => do

@@ -97,9 +97,8 @@ def reserveQuote (s : State) (fromResource toResource : ResourceId)
     a swap with `amountIn` near `2^255` (admissible — balances range
     to `maxAmount`) would be a step Lean admits and the mirror cannot
     execute.  With it, the out-of-domain swap is a NO-OP on both
-    stacks: the mirror evaluates these bounds wrap-free (the
-    `_planRefundBalances` overflow idiom) and no-ops exactly when
-    Lean does.
+    stacks: the mirror evaluates these bounds wrap-free and no-ops
+    exactly when Lean does.
 
     Every real economy sits far inside the domain — the bound rejects
     only quotes whose 256-bit intermediate terms genuinely do not

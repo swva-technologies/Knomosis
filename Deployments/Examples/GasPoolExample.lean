@@ -16,16 +16,18 @@ example deployment: a unified-gas-pool deployment ratified at genesis.
 This is the canonical GP.7.4 acceptance gate: a complete, runnable
 deployment that wires the gas-pool discipline at genesis via the
 `gasPoolGenesis` hook (`LegalKernel/Bridge/GasPoolPolicy.lean`) and
-exercises the full lifecycle through BOTH currency legs:
+exercises the full lifecycle:
 
-  1. A bridge-signed ETH `depositWithFee` credits the user, skims the
-     fee to `gasPoolActor` (resource 0), and grants the user an
-     L2 action budget.
-  2. A bridge-signed BOLD `depositWithFee` does the same on resource 1.
-  3. The sequencer (holding the `gasPoolActor` pool-control key) claims
-     accrued ETH-leg revenue with a capped `transfer` to
-     `sequencerActor`.
-  4. … and the same on the BOLD leg.
+  1. A bridge-signed ETH `depositWithFee` credits the user, moves the
+     fee to `gasPoolActor` and grants the user one budget unit per gwei
+     of it.
+  2. A BOLD deposit that carries ETH for its budget: a plain `deposit`
+     of the BOLD, and a `depositWithFee` whose whole ETH is the fee.
+  3. The operator, an ordinary depositor, sends `sequencerActor` a
+     little ETH, and the sequencer buys budget with it, first for itself
+     and then for `gasPoolActor`, whose policy lets it.
+  4. The sequencer (holding the `gasPoolActor` pool-control key) claims
+     accrued revenue with a capped `transfer` to `sequencerActor`.
 
 The deployment's `AuthorityPolicy` is the GP.7.4 genesis wiring
 `AuthorityPolicy.unrestricted.intersect (gasPoolAuthorityPolicy mEth
@@ -38,7 +40,7 @@ The policy the example runs is that wiring as data: `exampleTable`,
 the binary's `deploymentTable` for this gas-pool config, which
 `examplePolicy_iff_genesis` proves equal to it (PT.2).
 
-`runGasPoolExamplePure` runs the four-step sequence through the
+`runGasPoolExamplePure` runs the sequence through the
 SAME bridge-aware admission gate the `knomosis` runtime uses
 (`apply_bridge_admissible_with_budget`), deterministically and without
 IO; the integration test (`LegalKernel/Test/Deployments/GasPoolExample.lean`)
@@ -77,10 +79,8 @@ open LegalKernel.Runtime
 
 /-! ## Deployment configuration -/
 
-/-- The ETH-leg (`ResourceId 0`) per-action drain cap.  Calibrated so a
-    single sequencer claim reimburses roughly one L1 batch-publishing
-    transaction (≈ 1 ETH in the narrative; the demo uses round units). -/
-def maxDrainPerActionEth : Amount := 1000
+/-- The ETH-leg (`ResourceId 0`) per-action drain cap: 100 gwei. -/
+def maxDrainPerActionEth : Amount := 100 * weiPerBudgetUnit
 
 /-- The BOLD-leg (`ResourceId 1`) per-action drain cap.  Independent of
     the ETH cap so a deployment can calibrate the two legs for USD
@@ -97,13 +97,6 @@ def userActor : ActorId := 4
 /-- The deployment's domain-separation tag (a short demo value; a
     production deployment supplies a 32-byte id via `--deployment-id`). -/
 def exampleDeploymentId : ByteArray := ByteArray.mk #[0x67, 0x70, 0x37, 0x34]
-
-/-- The deployment's per-actor epoch-budget policy: a free tier of 100
-    action-budget units per epoch, an action cost of 1, at epoch 1.
-    The free tier lets `gasPoolActor` (the sequencer's pool-control key,
-    not budget-exempt) sign its capped claims; a production deployment
-    calibrates the free tier to the sequencer's expected claim cadence. -/
-def exampleBudgetPolicy : BudgetPolicy := .bounded 100 1 1 0
 
 /-! ## Demo cryptography (toy verifier; NOT for production)
 
@@ -138,8 +131,8 @@ def examplePubKey (id : Nat) : PublicKey :=
 
 /-- The base genesis state before the gas-pool wiring: the four actors
     (bridge / gas-pool / sequencer / user) registered with demo public
-    keys, the `exampleBudgetPolicy` budget mode, and otherwise empty
-    (no balances, no nonces, no declared local policies — the deposits
+    keys, and otherwise empty
+    (no balances, no budgets, no nonces, no declared local policies — the deposits
     materialise balances; the hook declares `gasPoolPolicy`). -/
 def exampleBaseState : ExtendedState :=
   { base     := genesisState
@@ -147,8 +140,7 @@ def exampleBaseState : ExtendedState :=
   , registry := KeyRegistry.empty.register bridgeActor (examplePubKey bridgeActor.toNat)
                   |>.register gasPoolActor (examplePubKey gasPoolActor.toNat)
                   |>.register sequencerActor (examplePubKey sequencerActor.toNat)
-                  |>.register userActor (examplePubKey userActor.toNat)
-  , budgetPolicy := exampleBudgetPolicy }
+                  |>.register userActor (examplePubKey userActor.toNat) }
 
 /-- The GP.7.4 genesis configuration: declares `gasPoolPolicy` for
     `gasPoolActor` AND intersects `gasPoolAuthorityPolicy` into the
@@ -165,7 +157,7 @@ def exampleState : ExtendedState := exampleGenesis.state
 /-- The deployment's policy as data (PT.2): the binary's
     `deploymentTable` with this example's gas pool and no AMM reserve,
     so the example runs exactly the table `knomosis policy-table
-    --gas-pool-eth-cap 1000 --gas-pool-bold-cap 3000` prints. -/
+    --gas-pool-eth-cap 100000000000 --gas-pool-bold-cap 3000` prints. -/
 def exampleTable : PolicyTable :=
   deploymentTable
     (some { maxDrainPerActionEth := maxDrainPerActionEth
@@ -184,39 +176,49 @@ def examplePolicy : AuthorityPolicy := exampleTable.toPolicy
 
 /-! ## The worked action sequence -/
 
-/-- Step 1 — a bridge-signed ETH `depositWithFee`: credit `userActor`
-    9000 ETH and skim a 1000-ETH fee to `gasPoolActor` (resource 0),
-    granting the user 50 action-budget units; deposit id 1.  This
-    deployment seeds no AMM reserves (`seedAmount = 0`), so the pool
-    keeps the whole fee. -/
+/-- Step 1: a bridge-signed ETH `depositWithFee` credits `userActor`
+    9000 gwei and pays `gasPoolActor` a fee of 50, which grants the user
+    50 budget units; deposit id 1.  This deployment seeds no AMM reserve
+    (`seedAmount = 0`), so the pool keeps the whole fee. -/
 def ethDepositAction : Action :=
-  .depositWithFee 0 userActor gasPoolActor 9000 1000 50 1 0
+  .depositWithFee userActor (9000 * weiPerBudgetUnit) (50 * weiPerBudgetUnit) 1 0
 
-/-- Step 2 — a bridge-signed BOLD `depositWithFee`: credit `userActor`
-    27000 BOLD and skim a 3000-BOLD fee to `gasPoolActor` (resource 1),
-    granting the user 150 action-budget units; deposit id 2.  Seedless
-    like the ETH leg. -/
+/-- Step 2: a bridge-signed deposit of 27000 BOLD units to `userActor`;
+    deposit id 2.  BOLD buys no budget. -/
 def boldDepositAction : Action :=
-  .depositWithFee 1 userActor gasPoolActor 27000 3000 150 2 0
+  .deposit 1 userActor 27000 2
 
-/-- Step 3 — the sequencer's ETH-leg claim: a capped `transfer` of 800
-    ETH from `gasPoolActor`'s own balance to `sequencerActor` (within
-    the 1000-ETH cap). -/
+/-- Step 3: the ETH the BOLD depositor sent along for its budget, 150
+    gwei, all of it the fee; deposit id 3. -/
+def boldBudgetAction : Action :=
+  .depositWithFee userActor 0 (150 * weiPerBudgetUnit) 3 0
+
+/-- Step 4: the ETH the sequencer buys its first budget with. -/
+def fundSequencerAction : Action :=
+  .transfer 0 userActor sequencerActor (20 * weiPerBudgetUnit)
+
+/-- Step 5: the sequencer's own budget.  It holds none, and the purchase
+    pays for itself. -/
+def sequencerTopUpAction : Action := .topUpActionBudget sequencerActor 10
+
+/-- Step 6: the pool's budget, which `gasPoolPolicy` lets the sequencer
+    buy and the pool's own claims are charged to. -/
+def poolTopUpAction : Action := .topUpActionBudget gasPoolActor 10
+
+/-- Step 7: the sequencer's claim, a capped `transfer` of 80 gwei from
+    `gasPoolActor`'s own balance to `sequencerActor`. -/
 def ethClaimAction : Action :=
-  .transfer 0 gasPoolActor sequencerActor 800
+  .transfer 0 gasPoolActor sequencerActor (80 * weiPerBudgetUnit)
 
-/-- Step 4 — the sequencer's BOLD-leg claim: a capped `transfer` of 2500
-    BOLD from `gasPoolActor`'s own balance to `sequencerActor` (within
-    the 3000-BOLD cap). -/
-def boldClaimAction : Action :=
-  .transfer 1 gasPoolActor sequencerActor 2500
-
-/-- The four worked steps as `(signer, action)` pairs, in order. -/
+/-- The seven worked steps as `(signer, action)` pairs, in order. -/
 def exampleSteps : List (ActorId × Action) :=
   [ (bridgeActor, ethDepositAction)
   , (bridgeActor, boldDepositAction)
-  , (gasPoolActor, ethClaimAction)
-  , (gasPoolActor, boldClaimAction) ]
+  , (bridgeActor, boldBudgetAction)
+  , (userActor, fundSequencerAction)
+  , (sequencerActor, sequencerTopUpAction)
+  , (sequencerActor, poolTopUpAction)
+  , (gasPoolActor, ethClaimAction) ]
 
 /-- Build a demo-signed `SignedAction` for `action` by `signer` at the
     nonce `es` expects, against `exampleDeploymentId`. -/
@@ -269,8 +271,8 @@ def runGasPoolExamplePure : Except String ExtendedState :=
 
 These are pure facts about the deployment's genesis wiring — no
 signatures, no runtime.  They make the example proof-carrying: the
-genesis declares the pool policy, and the two legitimate sequencer
-claims are authorised by the deployment policy. -/
+genesis declares the pool policy, and the
+sequencer's claim is authorised by the deployment policy. -/
 
 /-- The genesis state declares `gasPoolPolicy` for `gasPoolActor`. -/
 theorem example_declares_gas_pool_policy :
@@ -279,18 +281,12 @@ theorem example_declares_gas_pool_policy :
   gasPoolGenesisState_declares_policy exampleBaseState
     maxDrainPerActionEth maxDrainPerActionBold
 
-/-- The deployment policy authorises the ETH-leg sequencer claim (it is
+/-- The deployment policy authorises the sequencer's claim (it is
     a capped pool→sequencer transfer of the pool's own funds). -/
 theorem example_eth_claim_authorized :
     examplePolicy.authorized gasPoolActor ethClaimAction :=
   (examplePolicy_iff_genesis _ _).mpr <| gasPoolGenesisPolicy_authorizes_sequencer_eth AuthorityPolicy.unrestricted
-    maxDrainPerActionEth maxDrainPerActionBold 800 trivial (by decide)
-
-/-- The deployment policy authorises the BOLD-leg sequencer claim. -/
-theorem example_bold_claim_authorized :
-    examplePolicy.authorized gasPoolActor boldClaimAction :=
-  (examplePolicy_iff_genesis _ _).mpr <| gasPoolGenesisPolicy_authorizes_sequencer_bold AuthorityPolicy.unrestricted
-    maxDrainPerActionEth maxDrainPerActionBold 2500 trivial (by decide)
+    maxDrainPerActionEth maxDrainPerActionBold (80 * weiPerBudgetUnit) trivial (by decide)
 
 /-- The deployment policy bars `gasPoolActor` meta-actions (the GP.7.4
     headline: a held pool key cannot revoke its own `gasPoolPolicy`). -/
@@ -306,18 +302,17 @@ runtime's per-action entry — persisting a log, then replays it via
 `replayWith` to confirm the genesis wiring survives the runtime's
 process → log → replay round-trip byte-for-byte. -/
 
-/-- Render the user / pool / sequencer balances + the user's granted
-    budget from a final state, one per line. -/
+/-- Render the user / pool / sequencer balances and budgets from a final state, one per line. -/
 def formatExampleReport (fs : ExtendedState) : String :=
   let line (label : String) (v : Nat) : String := s!"    {label} = {v}\n"
   "  final balances + budget:\n" ++
   line "user    ETH " (getBalance fs.base 0 userActor) ++
   line "user    BOLD" (getBalance fs.base 1 userActor) ++
   line "pool    ETH " (getBalance fs.base 0 gasPoolActor) ++
-  line "pool    BOLD" (getBalance fs.base 1 gasPoolActor) ++
   line "seq     ETH " (getBalance fs.base 0 sequencerActor) ++
-  line "seq     BOLD" (getBalance fs.base 1 sequencerActor) ++
-  line "user budget " (EpochBudgetState.currentBudget fs.epochBudgets userActor 1 100)
+  line "user budget " (fs.budgets.balance userActor) ++
+  line "pool budget " (fs.budgets.balance gasPoolActor) ++
+  line "seq  budget " (fs.budgets.balance sequencerActor)
 
 /-- Process the worked steps through `processSignedActionWith`,
     threading the `RuntimeState`; the first rejection aborts with its

@@ -83,8 +83,8 @@ IC-4 and IC-5 went with them.
 **Mechanism (verified — `GasPoolPolicy.lean`, GP.7.3).** Pool outflow is
 capped per action (`maxDrainPerAction{Eth,Bold}`) to `sequencerActor`
 only, and `pool_drain_bounded_on_runtime_trace` proves the leg-`r`
-balance falls by ≤ `n × pricedDrainCap` across `n` logged steps of any
-runtime trace, refunds included.  The v1
+balance falls by ≤ `n × legCap` across `n` logged steps of any
+runtime trace.  The v1
 reimbursement is **honour-system**: `amount` is *not* proven to equal
 real L1 gas spent (§2.9 of the GP.8 plan).
 
@@ -93,16 +93,15 @@ real L1 gas spent (§2.9 of the GP.8 plan).
 - The **absolute loss is bounded** (per action by the cap, per trace by
   GP.7.3) regardless of operator honesty — this is the load-bearing
   protection and it is *proven*.
-- A fully-malicious sequencer can claim up-to-cap every epoch
+- A fully-malicious sequencer can keep claiming up to the cap
   irrespective of real spend; this is accepted because (i) the cap
   bounds it, (ii) the sequencer is *already* trusted for liveness (it
   can censor/stall regardless), and (iii) the claims are
   public, so a sustained over-claim is visible.  **The reimbursement adds no new
   trust beyond the liveness trust already placed in the sequencer.**
-- **(IC-6)** A deployment should size `maxDrainPerAction` and the claim
-  frequency (`gasPoolActor`'s per-epoch budget) so that the *honest*
-  reimbursement clears but the *worst-case* over-claim is an acceptable
-  loss for the epoch.  The v2 path (GP.8.5, receipt-verified) removes
+- **(IC-6)** A deployment should size `maxDrainPerAction` so that the *honest*
+  reimbursement clears but the *worst-case* over-claim, at the claim
+  rate its operators would notice and stop, is an acceptable loss.  The v2 path (GP.8.5, receipt-verified) removes
   the honour-system gap and should be prioritised before the pool holds
   significant value.
 

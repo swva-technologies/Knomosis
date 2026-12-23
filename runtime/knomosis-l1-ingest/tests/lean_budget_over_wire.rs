@@ -9,12 +9,13 @@
 //!
 //! An in-process `knomosis-host` drives the REAL `knomosis` binary
 //! (`PersistentKernel`) built with the production secp256k1 verifier.
-//! The genesis registry holds one test key (`--genesis-key`), the
-//! budget policy is `.bounded 1 1 1`, and real ECDSA-signed actions
-//! go over raw TCP.  The first action is admitted; the second is refused
-//! with the wire-stable `InsufficientBudget` reason, decided by Lean
-//! (the host keeps no budget ledger of its own).  A signer outside
-//! the registry is refused without that reason.
+//! The genesis registry gives the bridge and one user the same test key
+//! (`--genesis-key`), and real ECDSA-signed actions go over raw TCP.
+//! The user holds no budget, so its first action is refused with the
+//! wire-stable `InsufficientBudget` reason, decided by Lean (the host
+//! keeps no budgets of its own).  A deposit that buys one unit pays for
+//! one action and not for the next.  A signer outside the registry is
+//! refused without that reason.
 //!
 //! The binary path comes from `KNOMOSIS_SECP_BINARY`;
 //! `scripts/verify_secp256k1_link.sh` builds it and runs this test.
@@ -30,7 +31,6 @@ use std::sync::Arc;
 use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
 
-use knomosis_host::budget::BudgetPolicy;
 use knomosis_host::frame::encode_frame;
 use knomosis_host::kernel::persistent::{KernelSettings, PersistentKernel};
 use knomosis_host::kernel::Kernel;
@@ -38,7 +38,8 @@ use knomosis_host::listener::tcp::TcpListener;
 use knomosis_host::server::{Server, ServerConfigBuilder};
 use knomosis_kernel_process::KernelCommand;
 
-use knomosis_l1_ingest::action::Action;
+use knomosis_l1_ingest::action::{Action, Amount};
+use knomosis_l1_ingest::address_book::BRIDGE_ACTOR_ID;
 use knomosis_l1_ingest::encoding::signing_input;
 use knomosis_l1_ingest::key::BridgeActorKey;
 use knomosis_l1_ingest::submitter::SignedActionForSubmit;
@@ -78,12 +79,13 @@ fn hex(bytes: &[u8]) -> String {
     })
 }
 
-/// A `freezeResource 0` action (precondition `True`, so admission
-/// rests on registration, signature, nonce and budget alone) signed
-/// by the test key over the Lean signing input (empty deployment id,
-/// as the host sends no `--deployment-id` here).
-fn signed_action(signer: u64, nonce: u128) -> Vec<u8> {
-    let action = Action::FreezeResource { r: 0 };
+/// A `freezeResource 0` action: its precondition is `True`, so admission
+/// rests on registration, signature, nonce and budget alone.
+const FREEZE: Action = Action::FreezeResource { r: 0 };
+
+/// `action` signed by the test key over the Lean signing input (empty
+/// deployment id, as the host sends no `--deployment-id` here).
+fn signed_action(action: Action, signer: u64, nonce: u128) -> Vec<u8> {
     let input = signing_input(&action, signer, nonce, &[]).expect("signing input");
     let signature = test_key().sign_keccak256(&input).expect("sign");
     SignedActionForSubmit {
@@ -147,12 +149,14 @@ fn lean_budget_rejection_over_wire() {
         return;
     };
     let temp = tempfile::tempdir().unwrap();
-    let key = format!("{SIGNER}:{}", hex(&test_key().public_key_compressed()));
+    let key = hex(&test_key().public_key_compressed());
     let kernel = PersistentKernel::start(
         KernelCommand::new(binary, temp.path().join("log")),
         &KernelSettings {
-            budget_policy: Some(BudgetPolicy::mk_bounded(1, 1, 1, 0)),
-            genesis_keys: vec![key],
+            genesis_keys: vec![
+                format!("{BRIDGE_ACTOR_ID}:{key}"),
+                format!("{SIGNER}:{key}"),
+            ],
             // The binary links the production verifier but the fallback
             // hash; the test exercises admission, not the hash.
             allow_fallback_crypto: true,
@@ -162,20 +166,33 @@ fn lean_budget_rejection_over_wire() {
     .expect("kernel starts");
     let (addr, stop, handle) = spawn_host(kernel);
 
-    // The free tier admits one action.
-    let (v1, r1) = submit(addr, &signed_action(SIGNER, 0));
-    assert_eq!((v1, r1.as_str()), (0, ""), "first action admitted");
+    // The signer holds no budget yet.
+    let (verdict, reason) = submit(addr, &signed_action(FREEZE, SIGNER, 0));
+    assert_eq!((verdict, reason.as_str()), (1, "InsufficientBudget"));
 
-    // The second exceeds the budget: refused by Lean's budget gate.
-    let (v2, r2) = submit(addr, &signed_action(SIGNER, 1));
-    assert_eq!(v2, 1, "second action NotAdmissible");
-    assert_eq!(r2, "InsufficientBudget");
+    // The bridge, which pays nothing, credits a deposit whose pool
+    // amount of one gwei buys one unit.
+    let deposit = Action::DepositWithFee {
+        recipient: SIGNER,
+        user_amount: Amount::from_u64(1),
+        pool_amount: Amount::from_u64(1_000_000_000),
+        deposit_id: 1,
+        seed_amount: Amount::from_u64(0),
+    };
+    let (verdict, reason) = submit(addr, &signed_action(deposit, BRIDGE_ACTOR_ID, 0));
+    assert_eq!((verdict, reason.as_str()), (0, ""), "deposit admitted");
+
+    // The unit pays for one action and not for the next.
+    let (verdict, reason) = submit(addr, &signed_action(FREEZE, SIGNER, 0));
+    assert_eq!((verdict, reason.as_str()), (0, ""), "first action admitted");
+    let (verdict, reason) = submit(addr, &signed_action(FREEZE, SIGNER, 1));
+    assert_eq!((verdict, reason.as_str()), (1, "InsufficientBudget"));
 
     // A signer outside the genesis registry fails admission itself,
     // so it never reaches the budget gate.
-    let (v3, r3) = submit(addr, &signed_action(UNREGISTERED, 0));
-    assert_eq!(v3, 1, "unregistered signer NotAdmissible");
-    assert_ne!(r3, "InsufficientBudget");
+    let (verdict, reason) = submit(addr, &signed_action(FREEZE, UNREGISTERED, 0));
+    assert_eq!(verdict, 1, "unregistered signer NotAdmissible");
+    assert_ne!(reason, "InsufficientBudget");
 
     join_host(&stop, handle);
 }

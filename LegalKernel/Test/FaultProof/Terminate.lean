@@ -35,23 +35,23 @@ open LegalKernel.Test
 
 namespace LegalKernel.Test.FaultProof.Terminate
 
-/-- A populated two-resource state with a policy whose free tier
-    actually admits a consume.  The same base the cross-stack
+/-- A populated two-resource state with a budget that
+    pays for the step.  The same base the cross-stack
     write-bundle goldens use, for the same reason: over an empty one
     the interesting variants no-op and every check passes vacuously. -/
 def base : ExtendedState :=
   let st : LegalKernel.State :=
     { balances :=
-        ((∅ : Std.TreeMap ResourceId BalanceMap compare).insert 1
+        (((∅ : Std.TreeMap ResourceId BalanceMap compare).insert 0
+           ((∅ : BalanceMap).insert 7 (20 * weiPerBudgetUnit))).insert 1
            ((((∅ : BalanceMap).insert 7 100).insert 8 40).insert 9 25)).insert 2
            ((∅ : BalanceMap).insert 9 60) }
   { base          := st
   , nonces        := { next := (∅ : Std.TreeMap ActorId Nonce compare).insert 7 3 }
   , registry      := (∅ : KeyRegistry).insert 7 (ByteArray.mk #[1, 2, 3])
   , bridge        := { LegalKernel.Bridge.BridgeState.empty with nextWdId := 5 }
-  , epochBudgets  := (∅ : EpochBudgetState).insert 7
-                       { lastSeenEpoch := 2, budgetBalance := 50 }
-  , budgetPolicy  := .bounded 100 1 2 0 }
+  , budgets  := (∅ : BudgetState).insert 7 50
+  , actionCost  := 1 }
 
 /-- Sign an action as actor 7. -/
 def sign (a : Authority.Action) : SignedAction :=
@@ -60,7 +60,7 @@ def sign (a : Authority.Action) : SignedAction :=
 /-- The probe set.  Every distinct SHAPE the verifier has to handle,
     not every variant: the two-cell chain and its coinciding case, the
     failing precondition, the state-keyed cell, the duplicate
-    epoch-budget cell, the two-resource swap, and each of the
+    budget cell, the two-resource swap, and each of the
     action-field-derived cells. -/
 def probes : List (String × Authority.Action) :=
   [ ("transfer",            .transfer 1 7 8 30)
@@ -76,18 +76,13 @@ def probes : List (String × Authority.Action) :=
   , ("freezeResource",      .freezeResource 1)
   , ("withdraw",            .withdraw 1 7 5 LegalKernel.Bridge.EthAddress.zero)
   , ("deposit",             .deposit 1 8 5 3)
-  , ("depositWithFee",      .depositWithFee 1 8 9 5 2 3 4 1)
-    -- The recipient IS the signer, so the epoch-budget cell appears
+  , ("depositWithFee",      .depositWithFee 8 5 2 4 1)
+    -- The recipient IS the signer, so the budget cell appears
     -- twice in the write set.
-  , ("depositWithFeeSelf",  .depositWithFee 1 7 9 5 2 3 5 1)
-  , ("topUpActionBudget",   .topUpActionBudget 1 10 4 9)
-    -- The delegated form's `recipient ≠ payer` conjunct FAILS.
-  , ("topUpActionBudgetForSelf", .topUpActionBudgetFor 7 1 10 4 9)
-  , ("topUpActionBudgetFor", .topUpActionBudgetFor 8 1 10 4 9)
-    -- The chain runs pool-first while the write set leads with the
-    -- claimant: the two orders are opposite, and a verifier that
-    -- confused them computes the mirror of the law.
-  , ("claimBudgetRefund",   .claimBudgetRefund 1 2 3 9)
+  , ("depositWithFeeSelf",  .depositWithFee 7 5 2 5 1)
+  , ("topUpActionBudget",   .topUpActionBudget 7 10)
+    -- A top-up for someone else, which writes two budget cells.
+  , ("topUpActionBudgetForOther", .topUpActionBudget 8 10)
   , ("registerIdentity",    .registerIdentity 8 (ByteArray.mk (Array.replicate 33 2)))
   , ("replaceKey",          .replaceKey 8 (ByteArray.mk (Array.replicate 33 3)))
   , ("declareLocalPolicy",  .declareLocalPolicy Authority.LocalPolicy.empty)
@@ -116,20 +111,6 @@ def coreTests : List TestCase :=
           assertEq (expected := some expected.toList)
             (actual := (runProbe a).map ByteArray.toList)
             s!"{name}: the verifier must reach the published post-root"
-    }
-  , { name := "the verifier reaches the published post-root across an epoch boundary"
-    , body := do
-        -- Epochs of two entries: index 4 opens one, 3 and 5 do not.  The
-        -- boundary step writes the policy cell and prices the action in
-        -- the new epoch, so both cells must follow the advance.
-        let ticking : ExtendedState := { base with budgetPolicy := .bounded 100 1 2 2 }
-        for idx in [3, 4, 5] do
-          for (name, a) in probes do
-            let st := sign a
-            let expected := commitExtendedState (stepFunction ticking st idx)
-            assertEq (expected := some expected.toList)
-              (actual := (stepMultiPostRoot ticking st idx).map ByteArray.toList)
-              s!"{name} at index {idx}: the verifier must reach the published post-root"
     }
   , { name := "every probe MOVES the root"
     , body := do
@@ -222,7 +203,7 @@ def coreTests : List TestCase :=
             for t in multiFrontierOf hashBytes a 7 base.bridge.nextWdId do
               assertEq (expected := some (getCellValue post t).toList)
                 (actual := (derivedCellValue (bundleValueAt b)
-                  (getCellValue base .budgetPolicy) a 7 0 plan t).map ByteArray.toList)
+                  a 7 0 plan t).map ByteArray.toList)
                 s!"{name}: the derivation must reach the post-state at {repr t}"
     }
   , { name := "the honest merged fold lands on the published post-root"
@@ -387,13 +368,13 @@ def multiTests : List TestCase :=
                             tampered).isNone)
               s!"{name}: a set padding bit was accepted"
     }
-  , { name := "the frontier includes the policy cell"
+  , { name := "the frontier includes the action cost cell"
     , body := do
-        -- Every step may advance the epoch, so every step writes it.
+        -- Every step's charge reads it.
         let f := multiFrontierOf hashBytes (.transfer 1 7 8 30) 7 0
         assertEq (expected := true)
-          (actual := f.any (fun t => smtCellKey hashBytes t == smtCellKey hashBytes .budgetPolicy))
-          "the policy cell is in the frontier"
+          (actual := f.any (fun t => smtCellKey hashBytes t == smtCellKey hashBytes .actionCost))
+          "the action cost cell is in the frontier"
         assertEq (expected := true) (actual := pathSorted hashBytes f)
           "and the frontier is still strictly sorted"
     }
@@ -404,7 +385,7 @@ def multiTests : List TestCase :=
         -- one opening per cell there is nothing to disambiguate, and
         -- the lookup says so directly.
         let b : MultiBundle :=
-          { cells := [(.nonce 7, natCellValue 3), (.budgetPolicy, ByteArray.empty)]
+          { cells := [(.nonce 7, natCellValue 3), (.actionCost, ByteArray.empty)]
           , proof := zeroGapWire }
         assertEq (expected := some (natCellValue 3).toList)
           (actual := (bundleValueAt b (.nonce 7)).map ByteArray.toList)
@@ -467,7 +448,7 @@ def narrowId : Nat := 9
 def withDeposit (d : Nat) : ExtendedState :=
   { base with bridge := { base.bridge with
       consumed := base.bridge.consumed.insert d
-        { resource := 1, userAmount := 5, poolAmount := 0, budgetGrant := 0 } } }
+        { resource := 1, amount := 5 } } }
 
 /-- Tests for the necessity of each hypothesis. -/
 def necessityTests : List TestCase :=

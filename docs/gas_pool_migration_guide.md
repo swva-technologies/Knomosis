@@ -18,10 +18,10 @@ the unified gas pool / per-actor budgets / AMM.  Pairs with
 | Surface | Pre-GP | Post-GP |
 |---------|--------|---------|
 | **Reserved `ActorId`s** | only `bridgeActor = 0` | `+ gasPoolActor = 1`, `sequencerActor = 2`, `ammReserveActor = 3`; first *user* actor is now **4** (`AddressBook.empty.nextActorId = 4`) |
-| **`Action` indices** | 0–18 | `+ 19` depositWithFee, `20` topUpActionBudget, `21` topUpActionBudgetFor, `22` claimBudgetRefund, `24` reclaimAmmReserves, `25` reserveSwap (all frozen; 23 is the retired L1-AMM mirror's permanent hole) |
-| **Budgets** | none | bounded per-actor per-epoch budget (deny-by-default genesis `.bounded 0 1 0`) |
+| **`Action` indices** | 0–18 | `+ 19` depositWithFee, `20` topUpActionBudget, `24` reclaimAmmReserves, `25` reserveSwap (all frozen; 21, 22 and 23 are permanent holes) |
+| **Budgets** | none | prepaid per-actor budget, one unit per gwei of ETH; every actor starts at zero |
 | **Gas pool** | none | `gasPoolPolicy` governs `gasPoolActor` outflow (capped `transfer` to `sequencerActor` only) |
-| **Bridge state** | `consumed`/`pending` | `+` per-deposit `(userAmount, poolAmount, budgetGrant)` split, `+` 3 BOLD mirror fields, `+` `ammDisabled` |
+| **Bridge state** | `consumed`/`pending` | `+` 3 BOLD mirror fields, `+` `ammDisabled` |
 
 The action-index and reserved-actor sets are **frozen** (pinned by
 `addressBook_empty_nextActorId` and the `Action`/`Event` tag regression
@@ -33,11 +33,10 @@ tests); they will not move under you.
    the reserved range **`{1, 2, 3}`** must be remapped (§3).  Fresh
    deployments bootstrapped on a current build never hit this — the
    adaptor issues the first user actor `4`.
-2. **Inventory deposits.**  Legacy `Action.deposit` records carry
-   `userAmount := amount`, `poolAmount = 0`, `budgetGrant = 0` — they
-   stay valid; only *new* `depositWithFee` deposits carry a split.
-3. **Decide which GP features you are enabling** (budgets / gas pool /
-   refund-on-exit / AMM).  Each is opt-in via flags; you can adopt a
+2. **Inventory deposits.**  `Action.deposit` records keep their
+   `{resource, amount}` shape; a `depositWithFee` records the sum of its
+   two legs the same way.
+3. **Decide which GP features you are enabling** (gas pool / AMM).  Each is opt-in via flags; you can adopt a
    subset.  The AMM + its 3-of-N disaster-recovery multisig
    (`docs/gas_pool_runbook.md` §10) are independent.
 
@@ -78,30 +77,28 @@ post-state hash, the caps are **fixed for the life of the log** and the
 `<LOG>.gaspoolcfg` sidecar pins them: on restart a forgotten cap is read
 back from it and a changed cap is refused.
 
-## 5. Step 3 — Configure budgets and (optional) refund-on-exit
+## 5. Step 3 — Fund the budgets
 
-GP runs in **bounded-budget** mode; the deny-by-default genesis
-(`freeTier = 0`) rejects every action.  A live deployment must set:
+Every action but the bridge actor's is charged `--action-cost` units
+(default 1), and every budget starts at zero.  An actor gets units from
+an ETH deposit with a fee (`depositETHWithFee`, or ETH sent along with a
+token deposit), or by signing `topUpActionBudget`, which pays the gas
+pool 1 gwei of L2 ETH a unit and works from an empty budget.  Existing
+actors who hold L2 ETH therefore need nothing at migration; one who holds
+only tokens needs ETH first.
 
-  * `freeTier ≥ 1` and `currentEpoch ≥ 1` (per-actor per-epoch headroom);
-  * `weiPerBudgetUnit{Eth,Bold} ≥ 1` (budget→gas exchange rate);
-  * the budget price list (GP.9.1, CB.6): `--budget-unit-price-{eth,bold}`
-    (mint price floor, default 1) and, for refund-on-exit on ONE leg,
-    `--wei-per-budget-unit-{eth,bold}` with `--max-refund-per-action-{eth,bold}`
-    (the `<LOG>.budgetpricingcfg` sidecar pins all six; `abi.md` §10.2.5).
-
-Size these per `docs/economic_incentive_analysis.md` (IC‑4…IC‑6 for the
-stake/budget envelope).  All three configs (budget / gas-pool /
-refund-rate) are sidecar-pinned and cross-checked before every replay.
+The action cost is a state cell fixed at genesis, and the
+`<LOG>.actioncost` sidecar pins it (`abi.md` §10.2.3).
 
 ## 6. Step 4 — Provision the reserved actors
 
-  * **`gasPoolActor` (1)** — register a key + track its nonce + give it
-    `freeTier ≥ 1`, or sequencer reimbursement claims fail closed
-    (`docs/gas_pool_runbook.md` §11; the claim itself is `abi.md`
-    §10.2.6).
+  * **`gasPoolActor` (1)** — register a key, track its nonce, and have
+    the sequencer buy it a budget, or its reimbursement claims are
+    refused (`docs/gas_pool_runbook.md` §11; the claim itself is `abi.md`
+    §10.2.5).
   * **`sequencerActor` (2)** — the sole authorised recipient of pool
-    outflow; no special provisioning beyond being the claim target.
+    outflow and the one signer `gasPoolPolicy` lets top up the pool's
+    budget; register a key and send it a little ETH.
   * **`ammReserveActor` (3)** — the L2 pool's reserve key; funded by
     the deposit fee-split's seed leg when the AMM is enabled
     (`ammSeedRatioBps > 0`); otherwise inert.
@@ -112,7 +109,7 @@ refund-rate) are sidecar-pinned and cross-checked before every replay.
    production binary (a non-production fallback hash is unsafe for the
    state commitment — `docs/audits/20-…` F‑1).
 2. **Config sidecars:** bootstrap the migrated log once; confirm the
-   `.budgetcfg` / `.gaspoolcfg` / `.budgetpricingcfg` sidecars are written
+   `.actioncost` (unless the cost is 1) and `.gaspoolcfg` sidecars are written
    and that a restart with the same flags cross-checks clean.
 3. **Replay round-trip:** `knomosis-replay <LOG>` must reproduce the
    final state hash (the canonical audit check).

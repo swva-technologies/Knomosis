@@ -23,8 +23,9 @@ the per-step facts of the gas-pool drain bound.
   * Both lift onto the budget-gated bridge entry the runtime executes
     (`pool_signed_step_drain_le_budget`,
     `pool_nondecreasing_of_does_not_debit_budget`).
+  * A step that does not debit the pool keeps its ETH at least equal to
+    what all unspent budgets were sold for (`pool_covers_budget_step`).
 
-`Bridge/RefundDrainBound.lean` adds the refund outflow, and
 `Bridge/RuntimePoolDrain.lean` folds the step bound over a runtime trace
 (`pool_drain_bounded_on_runtime_trace`, the GP.7.3 headline).
 
@@ -37,7 +38,7 @@ stated in terms of the complementary `gasPoolAuthorityPolicy`.  For
 signers other than the pool, `doesNotDebitPoolAt` is the deployment's
 `sender = signer` discipline: under `AuthorityPolicy.unrestricted` an
 arbitrary actor could drain the pool, which is why the runtime bound
-assumes `PoolPricedPolicy`.
+assumes `PoolGuardedPolicy`.
 
 ## A note on the arithmetic helpers
 
@@ -348,33 +349,17 @@ deployment's `hext` obligation is fully dischargeable. -/
 
 /-- The decidable structural condition under which an action's kernel
     step cannot decrease `gasPoolActor`'s balance at leg `rLeg`.  The
-    five debit-bearing constructors carve out the dangerous case (a debit
-    on leg `rLeg` whose source is the pool); every other constructor is
-    credit-only or a no-op and qualifies unconditionally (`_ => True`). -/
+    debit-bearing constructors carve out the dangerous case (a debit on
+    leg `rLeg` whose source is the pool); every other constructor is
+    credit-only or a no-op and qualifies unconditionally (`_ => True`).
+    So does `reclaimAmmReserves`: bridge admission pins the actor it
+    debits to the swap pool's reserve, and the sweep credits the gas
+    pool. -/
 def Action.doesNotDebitPoolAt (rLeg : ResourceId) (signer : ActorId) : Action → Prop
   | .transfer r sender _ _          => r ≠ rLeg ∨ sender ≠ gasPoolActor
   | .burn r fromActor _             => r ≠ rLeg ∨ fromActor ≠ gasPoolActor
   | .withdraw r sender _ _          => r ≠ rLeg ∨ sender ≠ gasPoolActor
-  | .topUpActionBudget gr _ _ _     => gr ≠ rLeg ∨ signer ≠ gasPoolActor
-  | .topUpActionBudgetFor _ gr _ _ _ => gr ≠ rLeg ∨ signer ≠ gasPoolActor
-  -- GP.9.1: a refund DEBITS its `poolActor` field (the pool, when
-  -- `poolActor = gasPoolActor`).  It misses the pool's `rLeg` slot
-  -- exactly when the resource differs OR the named pool actor is not
-  -- `gasPoolActor`.  A pool-DEBITING refund (`gr = rLeg ∧ pa =
-  -- gasPoolActor`) is therefore NOT `doesNotDebitPoolAt`: its outflow
-  -- is bounded by the CB.6 per-action refund cap instead
-  -- (`refund_step_drain_le_cap`), and `Action.poolOutflowPricedAt`
-  -- admits it alongside the actions that do not debit the pool.
-  | .claimBudgetRefund gr _ _ pa    => gr ≠ rLeg ∨ pa ≠ gasPoolActor
-  -- GP.11.10: a reclaim debits its `reserveActor` field at `r` (the
-  -- exact sweep).  It misses the pool's `rLeg` slot exactly when the
-  -- resource differs OR the named reserve actor is not `gasPoolActor`.
-  -- In practice the bridge admission pins `reserveActor =
-  -- ammReserveActor ≠ gasPoolActor` (so a real sweep CREDITS the pool
-  -- and never debits it), but the proof obligation requires the
-  -- structural guard.
-  | .reclaimAmmReserves r _ reserveActor _ =>
-      r ≠ rLeg ∨ reserveActor ≠ gasPoolActor
+  | .topUpActionBudget _ _          => 0 ≠ rLeg ∨ signer ≠ gasPoolActor
   -- Workstream SB: a reserveSwap debits TWO cells — the user at
   -- `fromResource` and the reserve actor at `toResource` — so the
   -- guard is the conjunction of both misses.  In practice the
@@ -411,18 +396,20 @@ theorem pool_nondecreasing_of_does_not_debit
     (verify : PublicKey → ByteArray → Signature → Bool)
     (P : AuthorityPolicy) (d : ByteArray) (es : ExtendedState)
     (st : SignedAction) (rLeg : ResourceId)
-    (h : AdmissibleWith verify P d es st)
+    (h : BridgeAdmissibleWith verify P d es st)
     (hsafe : Action.doesNotDebitPoolAt rLeg st.signer st.action) :
     getBalance es.base rLeg gasPoolActor ≤
-      getBalance (apply_admissible_with verify P d es st h).base rLeg gasPoolActor := by
+      getBalance (apply_admissible_with verify P d es st h.toAdmissibleWith).base
+        rLeg gasPoolActor := by
   rw [apply_admissible_with_base]
+  have hreclaim := h.reclaimGate
   apply step_impl_nondecreasing_of_apply_nondecreasing
-  -- Revert the safety hypothesis so `cases` substitutes the action into
-  -- both it and the goal; re-introduce (reduced) per branch.
-  revert hsafe
+  -- Revert the hypotheses on the action so `cases` substitutes it into
+  -- them and the goal; re-introduce (reduced) per branch.
+  revert hsafe hreclaim
   cases st.action with
   | transfer r sender receiver amount =>
-      intro hsafe; simp only [Action.doesNotDebitPoolAt] at hsafe
+      intro hsafe _; simp only [Action.doesNotDebitPoolAt] at hsafe
       show getBalance es.base rLeg gasPoolActor ≤
         getBalance ((Laws.transfer r sender receiver amount).apply_impl es.base) rLeg gasPoolActor
       simp only [Laws.transfer]
@@ -430,47 +417,45 @@ theorem pool_nondecreasing_of_does_not_debit
         (getBalance_credit_nondecreasing _ r rLeg receiver gasPoolActor amount)
       exact (getBalance_setBalance_other es.base r rLeg sender gasPoolActor _ hsafe).symm
   | mint r to amount =>
-      intro _
+      intro _ _
       show getBalance es.base rLeg gasPoolActor ≤
         getBalance ((Laws.mint r to amount).apply_impl es.base) rLeg gasPoolActor
       exact getBalance_credit_nondecreasing es.base r rLeg to gasPoolActor amount
   | reward r to amount =>
-      intro _
+      intro _ _
       show getBalance es.base rLeg gasPoolActor ≤
         getBalance ((Laws.reward r to amount).apply_impl es.base) rLeg gasPoolActor
       exact getBalance_credit_nondecreasing es.base r rLeg to gasPoolActor amount
   | deposit r recipient amount depositId =>
-      intro _
+      intro _ _
       show getBalance es.base rLeg gasPoolActor ≤
         getBalance ((Laws.deposit r recipient amount depositId).apply_impl es.base)
           rLeg gasPoolActor
       exact getBalance_credit_nondecreasing es.base r rLeg recipient gasPoolActor amount
-  | depositWithFee r recipient poolActor userAmount poolAmount budgetGrant
-      depositId seedAmount =>
+  | depositWithFee recipient userAmount poolAmount depositId seedAmount =>
       -- Workstream SB: three credit legs (recipient, pool NET, seed);
       -- credits never lower the pool's cell.
-      intro _
+      intro _ _
       show getBalance es.base rLeg gasPoolActor ≤
-        getBalance ((Laws.depositWithFee r recipient poolActor userAmount poolAmount
-          budgetGrant depositId seedAmount
+        getBalance ((Laws.depositWithFee 0 recipient gasPoolActor userAmount poolAmount seedAmount
           Bridge.ammReserveActor).apply_impl es.base) rLeg gasPoolActor
       simp only [Laws.depositWithFee]
       refine Nat.le_trans
-        (getBalance_credit_nondecreasing es.base r rLeg recipient gasPoolActor userAmount) ?_
+        (getBalance_credit_nondecreasing es.base 0 rLeg recipient gasPoolActor userAmount) ?_
       refine Nat.le_trans
-        (getBalance_credit_nondecreasing _ r rLeg poolActor gasPoolActor
+        (getBalance_credit_nondecreasing _ 0 rLeg gasPoolActor gasPoolActor
           (poolAmount - seedAmount)) ?_
-      exact getBalance_credit_nondecreasing _ r rLeg Bridge.ammReserveActor
+      exact getBalance_credit_nondecreasing _ 0 rLeg Bridge.ammReserveActor
         gasPoolActor seedAmount
   | distributeOthers r excluded amount =>
-      intro _
+      intro _ _
       show getBalance es.base rLeg gasPoolActor ≤
         getBalance ((Laws.distributeOthers r excluded amount).apply_impl es.base) rLeg gasPoolActor
       simp only [Laws.distributeOthers]
       apply getBalance_foldl_credit_nondecreasing
       intro _ _; exact Nat.le_add_right _ _
   | proportionalDilute r excluded totalReward =>
-      intro _
+      intro _ _
       show getBalance es.base rLeg gasPoolActor ≤
         getBalance ((Laws.proportionalDilute r excluded totalReward).apply_impl es.base)
           rLeg gasPoolActor
@@ -478,60 +463,33 @@ theorem pool_nondecreasing_of_does_not_debit
       apply getBalance_foldl_credit_nondecreasing
       intro _ _; exact Nat.le_add_right _ _
   | burn r fromActor amount =>
-      intro hsafe; simp only [Action.doesNotDebitPoolAt] at hsafe
+      intro hsafe _; simp only [Action.doesNotDebitPoolAt] at hsafe
       show getBalance es.base rLeg gasPoolActor ≤
         getBalance ((Laws.burn r fromActor amount).apply_impl es.base) rLeg gasPoolActor
       simp only [Laws.burn]
       exact Nat.le_of_eq (getBalance_setBalance_other es.base r rLeg fromActor gasPoolActor _ hsafe).symm
   | withdraw r sender amount recipientL1 =>
-      intro hsafe; simp only [Action.doesNotDebitPoolAt] at hsafe
+      intro hsafe _; simp only [Action.doesNotDebitPoolAt] at hsafe
       show getBalance es.base rLeg gasPoolActor ≤
         getBalance ((Laws.withdraw r sender amount recipientL1).apply_impl es.base)
           rLeg gasPoolActor
       simp only [Laws.withdraw]
       exact Nat.le_of_eq (getBalance_setBalance_other es.base r rLeg sender gasPoolActor _ hsafe).symm
-  | topUpActionBudget gasResource gasAmount budgetIncrement poolActor =>
-      intro hsafe; simp only [Action.doesNotDebitPoolAt] at hsafe
+  | topUpActionBudget recipient units =>
+      intro hsafe _; simp only [Action.doesNotDebitPoolAt] at hsafe
       show getBalance es.base rLeg gasPoolActor ≤
-        getBalance ((Laws.topUpActionBudget st.signer gasResource gasAmount budgetIncrement
-          poolActor).apply_impl es.base) rLeg gasPoolActor
-      simp only [Laws.topUpActionBudget]
+        getBalance ((Laws.transfer 0 st.signer gasPoolActor
+          (weiPerBudgetUnit * units)).apply_impl es.base) rLeg gasPoolActor
+      simp only [Laws.transfer]
       refine Nat.le_trans (Nat.le_of_eq ?_)
-        (getBalance_credit_nondecreasing _ gasResource rLeg poolActor gasPoolActor gasAmount)
-      exact (getBalance_setBalance_other es.base gasResource rLeg st.signer gasPoolActor _
-        hsafe).symm
-  | topUpActionBudgetFor recipient gasResource gasAmount budgetIncrement poolActor =>
-      intro hsafe; simp only [Action.doesNotDebitPoolAt] at hsafe
-      show getBalance es.base rLeg gasPoolActor ≤
-        getBalance ((Laws.topUpActionBudgetFor recipient st.signer gasResource gasAmount
-          budgetIncrement poolActor).apply_impl es.base) rLeg gasPoolActor
-      simp only [Laws.topUpActionBudgetFor]
-      refine Nat.le_trans (Nat.le_of_eq ?_)
-        (getBalance_credit_nondecreasing _ gasResource rLeg poolActor gasPoolActor gasAmount)
-      exact (getBalance_setBalance_other es.base gasResource rLeg st.signer gasPoolActor _
-        hsafe).symm
-  | claimBudgetRefund gasResource budgetUnits weiPerBudgetUnit poolActor =>
-      -- GP.9.1: a refund DEBITS `poolActor` and CREDITS the claimant
-      -- (`st.signer`).  Mirror of `topUpActionBudget` with the debit /
-      -- credit roles swapped: the outer (credit) write at `st.signer`
-      -- is non-decreasing for the pool; the inner (debit) write at
-      -- `poolActor` misses `gasPoolActor`'s `rLeg` slot under `hsafe`
-      -- (`gasResource ≠ rLeg ∨ poolActor ≠ gasPoolActor`).
-      intro hsafe; simp only [Action.doesNotDebitPoolAt] at hsafe
-      show getBalance es.base rLeg gasPoolActor ≤
-        getBalance ((Laws.claimBudgetRefund st.signer poolActor gasResource
-          (budgetUnits * weiPerBudgetUnit)).apply_impl es.base) rLeg gasPoolActor
-      simp only [Laws.claimBudgetRefund]
-      refine Nat.le_trans (Nat.le_of_eq ?_)
-        (getBalance_credit_nondecreasing _ gasResource rLeg st.signer gasPoolActor
-          (budgetUnits * weiPerBudgetUnit))
-      exact (getBalance_setBalance_other es.base gasResource rLeg poolActor gasPoolActor _
-        hsafe).symm
+        (getBalance_credit_nondecreasing _ 0 rLeg gasPoolActor gasPoolActor _)
+      exact (getBalance_setBalance_other es.base 0 rLeg st.signer gasPoolActor _ hsafe).symm
   | reclaimAmmReserves r amount reserveActor poolActor =>
-      -- GP.11.10: a reclaim debits `reserveActor` at `r` (inner; misses
-      -- the pool's `rLeg` cell under `hsafe`) then credits `poolActor`
-      -- at `r` (outer; non-decreasing for pool) — the transfer shape.
-      intro hsafe; simp only [Action.doesNotDebitPoolAt] at hsafe
+      -- Admission pins the debited actor to the reserve, which is not
+      -- the pool; the outer write is a credit.
+      intro _ hreclaim
+      have hres : reserveActor ≠ gasPoolActor := by
+        rw [(hreclaim r amount reserveActor poolActor rfl).1]; decide
       show getBalance es.base rLeg gasPoolActor ≤
         getBalance ((Laws.reclaimAmmReserves r amount reserveActor
           poolActor).apply_impl es.base) rLeg gasPoolActor
@@ -539,14 +497,14 @@ theorem pool_nondecreasing_of_does_not_debit
       refine Nat.le_trans (Nat.le_of_eq ?_)
         (getBalance_credit_nondecreasing _ r rLeg poolActor gasPoolActor amount)
       exact (getBalance_setBalance_other es.base r rLeg reserveActor gasPoolActor _
-        hsafe).symm
+        (Or.inr hres)).symm
   | reserveSwap fromResource toResource user amountIn minAmountOut reserveActor =>
       -- Workstream SB: four writes — the user's debit at
       -- `fromResource` (misses the pool's cell under `hsafe.1`), the
       -- reserve's credit at `fromResource` (non-decreasing), the
       -- reserve's debit at `toResource` (misses under `hsafe.2`), the
       -- user's credit at `toResource` (non-decreasing).
-      intro hsafe; simp only [Action.doesNotDebitPoolAt] at hsafe
+      intro hsafe _; simp only [Action.doesNotDebitPoolAt] at hsafe
       show getBalance es.base rLeg gasPoolActor ≤
         getBalance ((Laws.reserveSwap fromResource toResource user amountIn
           minAmountOut reserveActor).apply_impl es.base) rLeg gasPoolActor
@@ -595,51 +553,38 @@ theorem pool_nondecreasing_of_does_not_debit
             getBalance_credit_nondecreasing _ toResource rLeg user gasPoolActor
               (Laws.reserveQuote es.base fromResource toResource reserveActor
                 amountIn)
-  | freezeResource r            => intro _; exact Nat.le_refl _
-  | replaceKey actor key        => intro _; exact Nat.le_refl _
-  | registerIdentity actor key  => intro _; exact Nat.le_refl _
-  | declareLocalPolicy p        => intro _; exact Nat.le_refl _
-  | revokeLocalPolicy           => intro _; exact Nat.le_refl _
+  | freezeResource r            => intro _ _; exact Nat.le_refl _
+  | replaceKey actor key        => intro _ _; exact Nat.le_refl _
+  | registerIdentity actor key  => intro _ _; exact Nat.le_refl _
+  | declareLocalPolicy p        => intro _ _; exact Nat.le_refl _
+  | revokeLocalPolicy           => intro _ _; exact Nat.le_refl _
 
-/-! ## Lift onto the literal production runtime entry
+/-! ## Lift onto the entry the runtime runs
 
-The per-step facts above are stated over `apply_admissible_with` — the
-canonical balance-affecting step.  The runtime (`processSignedActionWith`)
-applies via the budget-gated bridge entry
-`apply_bridge_admissible_with_budget`, which (on success) returns the same
-state with only `epochBudgets` overwritten and the bridge ledger updated —
-neither of which touches an actor's `.base` balance beyond the kernel
-step.  The lemmas below lift the per-step drain bound onto that literal
-entry, matching the GP.4.2 accounting theorems' production-faithfulness
-standard. -/
+`apply_bridge_admissible_with_budget` returns the kernel step's balances:
+beyond it, it writes only the budgets and the bridge ledger. -/
 
-/-- On a successful budget-gated bridge step, the post-state's kernel
-    `base` equals the `apply_admissible_with` base — the budget gate and
-    bridge-ledger update leave the balances the kernel step produced.
-    Chains `apply_bridge_admissible_with_budget_base_bridge_eq` with
-    `apply_bridge_admissible_with_base_agrees`. -/
+/-- An accepted step's kernel state is the kernel step's. -/
 theorem apply_bridge_admissible_with_budget_base_eq_apply
     (verify : PublicKey → ByteArray → Signature → Bool)
     (P : AuthorityPolicy) (d : ByteArray) (es : ExtendedState)
     (st : SignedAction) (idx : Nat) (h : BridgeAdmissibleWith verify P d es st)
-    {pricing : BudgetPricing} {es' : ExtendedState}
-    (hsuc : apply_bridge_admissible_with_budget verify P d es st idx h pricing = some es') :
+    {es' : ExtendedState}
+    (hsuc : apply_bridge_admissible_with_budget verify P d es st idx h = some es') :
     es'.base = (apply_admissible_with verify P d es st h.toAdmissibleWith).base := by
-  rw [(apply_bridge_admissible_with_budget_base_bridge_eq verify P d es st idx h hsuc).1]
-  exact apply_bridge_admissible_with_base_agrees verify P d es st idx h
+  rw [apply_bridge_admissible_with_budget_eq_with_budgets hsuc]
+  rfl
 
-/-- **Per-step drain bound over the production runtime entry.**  A
-    successful budget-gated bridge step signed by `gasPoolActor` and
-    authorised by `gasPoolActorAuthorized` drains the pool's leg-`rLeg`
-    balance by at most `legCap` — the same bound, now over the literal
-    `apply_bridge_admissible_with_budget` the runtime executes. -/
+/-- **Per-step drain bound over the runtime entry.**  An accepted step
+    signed by `gasPoolActor` and authorised by `gasPoolActorAuthorized`
+    lowers the pool's leg-`rLeg` balance by at most `legCap`. -/
 theorem pool_signed_step_drain_le_budget
     (verify : PublicKey → ByteArray → Signature → Bool)
     (P : AuthorityPolicy) (d : ByteArray) (es : ExtendedState)
     (st : SignedAction) (mEth mBold : Amount) (rLeg : ResourceId) (idx : Nat)
     (h : BridgeAdmissibleWith verify P d es st)
-    {pricing : BudgetPricing} {es' : ExtendedState}
-    (hsuc : apply_bridge_admissible_with_budget verify P d es st idx h pricing = some es')
+    {es' : ExtendedState}
+    (hsuc : apply_bridge_admissible_with_budget verify P d es st idx h = some es')
     (hsigner : st.signer = gasPoolActor)
     (hauth : gasPoolActorAuthorized mEth mBold gasPoolActor st.action) :
     getBalance es.base rLeg gasPoolActor ≤
@@ -647,22 +592,97 @@ theorem pool_signed_step_drain_le_budget
   rw [apply_bridge_admissible_with_budget_base_eq_apply verify P d es st idx h hsuc]
   exact pool_signed_step_drain_le verify P d es st mEth mBold rLeg h.toAdmissibleWith hsigner hauth
 
-/-- **External non-interference over the production runtime entry.**  A
-    successful budget-gated bridge step whose action satisfies
-    `doesNotDebitPoolAt` leaves the pool's leg-`rLeg` balance
-    non-decreasing — the exhaustive external discharge, now over the
-    runtime entry. -/
+/-- **External non-interference over the runtime entry.**  An accepted
+    step whose action satisfies `doesNotDebitPoolAt` does not lower the
+    pool's leg-`rLeg` balance. -/
 theorem pool_nondecreasing_of_does_not_debit_budget
     (verify : PublicKey → ByteArray → Signature → Bool)
     (P : AuthorityPolicy) (d : ByteArray) (es : ExtendedState)
     (st : SignedAction) (rLeg : ResourceId) (idx : Nat)
     (h : BridgeAdmissibleWith verify P d es st)
-    {pricing : BudgetPricing} {es' : ExtendedState}
-    (hsuc : apply_bridge_admissible_with_budget verify P d es st idx h pricing = some es')
+    {es' : ExtendedState}
+    (hsuc : apply_bridge_admissible_with_budget verify P d es st idx h = some es')
     (hsafe : Action.doesNotDebitPoolAt rLeg st.signer st.action) :
     getBalance es.base rLeg gasPoolActor ≤ getBalance es'.base rLeg gasPoolActor := by
   rw [apply_bridge_admissible_with_budget_base_eq_apply verify P d es st idx h hsuc]
-  exact pool_nondecreasing_of_does_not_debit verify P d es st rLeg h.toAdmissibleWith hsafe
+  exact pool_nondecreasing_of_does_not_debit verify P d es st rLeg h hsafe
+
+/-! ## The pool holds what the budgets were sold for -/
+
+/-- An action that sells budget pays the pool for it: the pool's ETH
+    grows by at least `weiPerBudgetUnit` for each unit credited.
+    Strategy: only a deposit's fee and a top-up credit any.  The first
+    mints the pool `poolAmount - seedAmount` wei and credits that
+    amount's whole gwei; the second transfers the exact price from a
+    signer the top-up gate requires not to be the pool. -/
+theorem pool_paid_for_credit
+    (verify : PublicKey → ByteArray → Signature → Bool)
+    (P : AuthorityPolicy) (d : ByteArray) (es : ExtendedState)
+    (st : SignedAction) (h : AdmissibleWith verify P d es st)
+    (hgate : topUpGate st.action st.signer es = true)
+    (hsold : budgetCredit st.action ≠ none) :
+    getBalance es.base 0 gasPoolActor + weiPerBudgetUnit * budgetCreditTotal st.action ≤
+      getBalance (apply_admissible_with verify P d es st h).base 0 gasPoolActor := by
+  have hpre : (Action.toTransition st.action st.signer).pre es.base := h.2.2.2.1
+  rw [apply_admissible_with_base]
+  unfold step_impl
+  rw [if_pos hpre]
+  revert hpre hgate hsold
+  cases st.action with
+  | depositWithFee recipient userAmount poolAmount depositId seedAmount =>
+    intro _ _ _
+    show getBalance es.base 0 gasPoolActor
+        + weiPerBudgetUnit * ((poolAmount - seedAmount) / weiPerBudgetUnit) ≤
+      getBalance ((Laws.depositWithFee 0 recipient gasPoolActor userAmount poolAmount seedAmount
+        ammReserveActor).apply_impl es.base) 0 gasPoolActor
+    simp only [Laws.depositWithFee]
+    refine Nat.le_trans ?_ (getBalance_credit_nondecreasing _ 0 0 ammReserveActor gasPoolActor _)
+    rw [getBalance_setBalance_same]
+    exact Nat.add_le_add
+      (getBalance_credit_nondecreasing es.base 0 0 recipient gasPoolActor userAmount)
+      (Nat.mul_div_le _ _)
+  | topUpActionBudget recipient units =>
+    intro hgate _ _
+    simp only [topUpGate, Bool.and_eq_true, decide_eq_true_eq] at hgate
+    show getBalance es.base 0 gasPoolActor + weiPerBudgetUnit * units ≤
+      getBalance ((Laws.transfer 0 st.signer gasPoolActor
+        (weiPerBudgetUnit * units)).apply_impl es.base) 0 gasPoolActor
+    simp only [Laws.transfer]
+    rw [getBalance_setBalance_same,
+      getBalance_setBalance_other es.base 0 0 st.signer gasPoolActor _ (Or.inr hgate.1)]
+    exact Nat.le_refl _
+  | _ => intro _ hsold _; exact absurd rfl hsold
+
+/-- The step of the coverage invariant, over `Nat`. -/
+private theorem covers_arith (w b b' g pool pool' : Nat) (hb : b' ≤ b + g)
+    (hcov : w * b ≤ pool) (hpaid : pool + w * g ≤ pool') : w * b' ≤ pool' := by
+  have := Nat.mul_le_mul_left w hb
+  rw [Nat.mul_add] at this
+  omega
+
+/-- **The pool keeps covering the budgets** (RX.10).  If the pool's ETH
+    is worth at least the sum of all unspent budgets, it still is after
+    any accepted step that does not debit the pool.  The steps that do
+    are the pool's own capped payouts to the sequencer. -/
+@[api] theorem pool_covers_budget_step
+    (verify : PublicKey → ByteArray → Signature → Bool)
+    (P : AuthorityPolicy) (d : ByteArray) (es : ExtendedState)
+    (st : SignedAction) (idx : Nat) (h : BridgeAdmissibleWith verify P d es st)
+    {es' : ExtendedState}
+    (hsuc : apply_bridge_admissible_with_budget verify P d es st idx h = some es')
+    (hsafe : Action.doesNotDebitPoolAt 0 st.signer st.action)
+    (hcov : weiPerBudgetUnit * es.budgets.total ≤ getBalance es.base 0 gasPoolActor) :
+    weiPerBudgetUnit * es'.budgets.total ≤ getBalance es'.base 0 gasPoolActor := by
+  obtain ⟨_, hgate, b, hb, hes⟩ := apply_bridge_admissible_with_budget_eq_some_iff.mp hsuc
+  have hbud : es'.budgets = b := by rw [← hes]
+  rw [hbud]
+  refine covers_arith _ _ _ _ _ _ (total_nextBudgets_le hb) hcov ?_
+  by_cases hsold : budgetCredit st.action = none
+  · have h0 : budgetCreditTotal st.action = 0 := by simp [budgetCreditTotal, hsold]
+    rw [h0, Nat.mul_zero, Nat.add_zero]
+    exact pool_nondecreasing_of_does_not_debit_budget verify P d es st 0 idx h hsuc hsafe
+  · rw [apply_bridge_admissible_with_budget_base_eq_apply verify P d es st idx h hsuc]
+    exact pool_paid_for_credit verify P d es st h.toAdmissibleWith hgate hsold
 
 end Bridge
 end LegalKernel

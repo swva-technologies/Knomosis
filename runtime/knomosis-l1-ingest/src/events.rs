@@ -82,26 +82,11 @@ pub const DEPOSIT_INITIATED_TOPIC: TopicHash = [
     0x6b, 0xba, 0xee, 0x70, 0xb5, 0x15, 0xc2, 0x23, 0x06, 0x8b, 0x38, 0x59, 0xa4, 0x15, 0x85, 0xe9,
 ];
 
-/// Compile-time-pinned `keccak256` topic-0 hash for the
-/// Workstream-GP fee-split deposit event
-/// `DepositWithFeeInitiated(address,uint64,address,uint256,uint256,uint256,uint64,uint64,bytes32)`.
-///
-/// This is the WU GP.6.1 deliverable: the topic hash is baked into
-/// the source as a `pub const` for compile-time pinning (matching
-/// the RH-G observer's hard-pinned topic discipline).  The
-/// `topic_constants_match_keccak_of_signature` test verifies it
-/// equals `keccak256(EventTopic::DepositWithFeeInitiated.signature())`,
-/// so a signature-string drift or a keccak-binding regression is
-/// caught mechanically rather than silently producing logs that no
-/// node ever emits.
-///
-/// Workstream GP.11.2 inserted the `uint256 ammSeedAmount` field after
-/// `poolAmount` (the embedded-AMM seed is carried in the canonical event
-/// and bound in the receiptHash), so the signature — and therefore this
-/// topic hash — changed from the GP.6.1 form.
+/// Compile-time-pinned `keccak256` topic-0 hash for
+/// `DepositWithFeeInitiated(address,uint256,uint256,uint256,uint64,bytes32)`.
 pub const DEPOSIT_WITH_FEE_INITIATED_TOPIC: TopicHash = [
-    0xdf, 0xfb, 0x20, 0x55, 0xd2, 0x79, 0x87, 0x3f, 0xcf, 0x95, 0x36, 0x0d, 0x6f, 0x94, 0xb9, 0x25,
-    0x76, 0x4a, 0xc7, 0x8f, 0x9a, 0xe2, 0xa0, 0xef, 0xbb, 0x6f, 0x3c, 0xfa, 0xe0, 0xe4, 0xc8, 0xf5,
+    0x47, 0xf3, 0xdf, 0x31, 0x94, 0x0a, 0x51, 0xb7, 0x14, 0x29, 0xb3, 0xf6, 0x20, 0xe9, 0xde, 0xcb,
+    0x97, 0xad, 0xbe, 0x50, 0x11, 0x23, 0x7c, 0x48, 0xdc, 0x96, 0x55, 0xb6, 0x3c, 0xd1, 0xa1, 0x71,
 ];
 
 /// Compile-time-pinned `keccak256` topic-0 hash for the Workstream
@@ -163,12 +148,10 @@ pub enum EventTopic {
     /// resourceId, address token, uint256 amount, uint64
     /// depositorNonce, bytes32 receiptHash)`.
     DepositInitiated,
-    /// `DepositWithFeeInitiated(address indexed sender, uint64 indexed
-    /// resourceId, address indexed token, uint256 userAmount, uint256
-    /// poolAmount, uint64 budgetGrant, uint64 depositorNonce, bytes32
-    /// receiptHash)` — the Workstream-GP user-chosen fee-split deposit
-    /// (`KnomosisBridge.depositETHWithFee`).  Note three indexed
-    /// params (`token` is indexed here, unlike `DepositInitiated`).
+    /// `DepositWithFeeInitiated(address indexed sender, uint256
+    /// userAmount, uint256 poolAmount, uint256 ammSeedAmount, uint64
+    /// depositorNonce, bytes32 receiptHash)`: the ETH deposit that buys
+    /// action budget (`KnomosisBridge.depositETHWithFee`).
     DepositWithFeeInitiated,
     /// `AmmDisabled(uint256 timestamp)` — the Workstream-GP.11.10
     /// one-way AMM kill switch
@@ -194,10 +177,7 @@ impl EventTopic {
                 "DepositInitiated(address,uint64,address,uint256,uint64,bytes32)"
             }
             Self::DepositWithFeeInitiated => {
-                // Matches `KnomosisBridge.DepositWithFeeInitiated`
-                // (Workstream GP.5.1; GP.11.2 inserted `ammSeedAmount` after
-                // `poolAmount`).
-                "DepositWithFeeInitiated(address,uint64,address,uint256,uint256,uint256,uint64,uint64,bytes32)"
+                "DepositWithFeeInitiated(address,uint256,uint256,uint256,uint64,bytes32)"
             }
             Self::AmmDisabled => {
                 // Matches `KnomosisBridge.AmmDisabled` (Workstream
@@ -323,34 +303,21 @@ pub enum IngestedEvent {
         /// Log index within the transaction.
         log_index: u64,
     },
-    /// `DepositWithFeeInitiated` — a user-chosen fee-split deposit was
-    /// registered on L1 (Workstream GP.5.1).  Like `DepositInitiated`,
-    /// the default (Lean-mirror) mode emits no `Action` and records
-    /// the event only in the watcher's audit log; with the opt-in
-    /// `--materialise-deposits` flag (Workstream SB.9) the translator
-    /// constructs a bridge-signed `Action::DepositWithFee` carrying
-    /// the fee split and the seed leg lifted verbatim from this
-    /// event's fields.
+    /// `DepositWithFeeInitiated`: an ETH deposit that also buys action
+    /// budget.  Like `DepositInitiated`, `NoAction` by default; with
+    /// `--materialise-deposits` the translator builds a bridge-signed
+    /// `Action::DepositWithFee` from these fields.
     DepositWithFeeInitiated {
         /// The depositor's Ethereum address (`msg.sender`).
         sender: EthAddress,
-        /// The Knomosis `ResourceId`.
-        resource_id: u64,
-        /// The token contract (0x000... for native ETH).
-        token: EthAddress,
         /// The amount credited to the recipient (raw `uint256` bytes).
         user_amount: [u8; 32],
-        /// The full pool fee (raw `uint256` bytes).  The free-pool portion
-        /// credited to the gas-pool actor is `pool_amount - amm_seed_amount`.
+        /// The amount paid to the pool, seed included (raw `uint256`
+        /// bytes).
         pool_amount: [u8; 32],
-        /// The AMM-liquidity seed carved from the pool fee (Workstream
-        /// GP.11.2; raw `uint256` bytes).  `0` on an AMM-disabled
-        /// deployment (`ammSeedRatioBps == 0`).  Bound in `receipt_hash`.
+        /// The AMM-liquidity seed carved from the pool amount (raw
+        /// `uint256` bytes); `0` on an AMM-disabled deployment.
         amm_seed_amount: [u8; 32],
-        /// The action-budget grant (`min(poolAmount / weiPerBudgetUnit,
-        /// MAX_BUDGET_PER_DEPOSIT)`; reflects the FULL pool fee, independent
-        /// of the AMM split; fits `u64`).
-        budget_grant: u64,
         /// The per-depositor nonce.
         depositor_nonce: u64,
         /// The 32-byte receipt hash (`keccak256(abi.encode(...))`).
@@ -730,39 +697,27 @@ pub fn decode_event(log: &RawLog) -> Result<Option<IngestedEvent>, DecodeError> 
             }))
         }
         EventTopic::DepositWithFeeInitiated => {
-            // Topics: [signature_hash, sender, resourceId, token] —
-            // THREE indexed params (token is indexed here, unlike
-            // DepositInitiated).  Data (Workstream GP.11.2 inserted
-            // ammSeedAmount after poolAmount): uint256 userAmount + uint256
-            // poolAmount + uint256 ammSeedAmount + uint64 budgetGrant +
-            // uint64 depositorNonce + bytes32 receiptHash (6 × 32 = 192
-            // bytes).
-            if log.topics.len() != 4 {
+            // Topics: [signature_hash, sender].  Data: uint256
+            // userAmount + uint256 poolAmount + uint256 ammSeedAmount +
+            // uint64 depositorNonce + bytes32 receiptHash.
+            if log.topics.len() != 2 {
                 return Err(DecodeError::TopicCountMismatch {
                     event: "DepositWithFeeInitiated",
-                    expected: 4,
+                    expected: 2,
                     actual: log.topics.len(),
                 });
             }
             let sender = decode_abi_address(&log.topics[1], "topic 1")?;
-            let resource_id = slot_to_u64(&log.topics[2], 0)?;
-            let token = decode_abi_address(&log.topics[3], "topic 3 (token)")?;
             let user_amount = read_slot(&log.data, 0)?;
             let pool_amount = read_slot(&log.data, 32)?;
             let amm_seed_amount = read_slot(&log.data, 64)?;
-            let budget_grant_slot = read_slot(&log.data, 96)?;
-            let budget_grant = decode_abi_u64(&budget_grant_slot, 96)?;
-            let nonce_slot = read_slot(&log.data, 128)?;
-            let depositor_nonce = decode_abi_u64(&nonce_slot, 128)?;
-            let receipt_hash = read_slot(&log.data, 160)?;
+            let depositor_nonce = decode_abi_u64(&read_slot(&log.data, 96)?, 96)?;
+            let receipt_hash = read_slot(&log.data, 128)?;
             Ok(Some(IngestedEvent::DepositWithFeeInitiated {
                 sender,
-                resource_id,
-                token,
                 user_amount,
                 pool_amount,
                 amm_seed_amount,
-                budget_grant,
                 depositor_nonce,
                 receipt_hash,
                 block_number: log.block_number,
@@ -797,7 +752,7 @@ pub fn decode_event(log: &RawLog) -> Result<Option<IngestedEvent>, DecodeError> 
 mod tests {
     use super::{
         decode_abi_address, decode_abi_bytes, decode_abi_u64, decode_event, DecodeError,
-        EventTopic, IngestedEvent, RawLog, TopicHash, DEPOSIT_WITH_FEE_INITIATED_TOPIC,
+        EventTopic, IngestedEvent, RawLog, TopicHash,
     };
     use crate::action::EthAddress;
 
@@ -841,22 +796,6 @@ mod tests {
                 "pinned constant for {variant:?} disagrees with keccak256(signature)"
             );
         }
-    }
-
-    /// The WU GP.6.1 deliverable: the exported
-    /// `DEPOSIT_WITH_FEE_INITIATED_TOPIC` constant is the
-    /// fee-split event's topic-0 and is reachable through the
-    /// `EventTopic` API.
-    #[test]
-    fn deposit_with_fee_topic_constant_is_exported_and_canonical() {
-        assert_eq!(
-            DEPOSIT_WITH_FEE_INITIATED_TOPIC,
-            EventTopic::DepositWithFeeInitiated.hash()
-        );
-        assert_eq!(
-            DEPOSIT_WITH_FEE_INITIATED_TOPIC,
-            keccak_of_signature(EventTopic::DepositWithFeeInitiated)
-        );
     }
 
     /// `EventTopic::from_hash` round-trips through `hash` for every
@@ -1180,95 +1119,40 @@ mod tests {
         }
     }
 
-    /// `decode_event` on a `DepositWithFeeInitiated` payload (GP.5.1).
-    /// Note THREE indexed topics (sender, resourceId, token) and the
-    /// 160-byte data tail (userAmount, poolAmount, budgetGrant, nonce,
-    /// receiptHash).
+    /// `decode_event` on a `DepositWithFeeInitiated` payload.
     #[test]
     fn decode_event_deposit_with_fee_initiated() {
         let sender = [0x11u8; 20];
         let mut sender_topic = [0u8; 32];
         sender_topic[12..32].copy_from_slice(&sender);
-        let mut resource_topic = [0u8; 32];
-        resource_topic[31] = 7; // resourceId = 7 (BE)
-        let token = [0x22u8; 20];
-        let mut token_topic = [0u8; 32];
-        token_topic[12..32].copy_from_slice(&token);
-        // Data (GP.11.2): userAmount(0) + poolAmount(32) + ammSeedAmount(64)
-        // + budgetGrant(96) + depositorNonce(128) + receiptHash(160) = 192
-        // bytes.
-        let mut data = vec![0u8; 192];
-        // userAmount = 1000 (0x03e8) at 0..32.
-        data[30] = 0x03;
-        data[31] = 0xe8;
-        // poolAmount = 500 (0x01f4) at 32..64.
-        data[62] = 0x01;
-        data[63] = 0xf4;
-        // ammSeedAmount = 300 (0x012c) at 64..96.
-        data[94] = 0x01;
-        data[95] = 0x2c;
-        // budgetGrant = 500 (0x01f4) at 96..128 (low bytes 126..128).
-        data[126] = 0x01;
-        data[127] = 0xf4;
-        // depositorNonce = 42 at 128..160.
-        data[159] = 42;
-        // receiptHash = 0xee... at 160..192.
-        for slot in data.iter_mut().skip(160).take(32) {
-            *slot = 0xee;
-        }
+        let word = |v: u64| {
+            let mut w = [0u8; 32];
+            w[24..].copy_from_slice(&v.to_be_bytes());
+            w
+        };
+        let receipt = [0xee; 32];
         let log = RawLog {
             address: EthAddress::ZERO,
-            topics: vec![
-                EventTopic::DepositWithFeeInitiated.hash(),
-                sender_topic,
-                resource_topic,
-                token_topic,
-            ],
-            data,
+            topics: vec![EventTopic::DepositWithFeeInitiated.hash(), sender_topic],
+            data: [word(1000), word(500), word(300), word(42), receipt].concat(),
             block_number: 600,
             tx_hash: [0x5e; 32],
             log_index: 2,
         };
-        let decoded = decode_event(&log).unwrap().unwrap();
-        match decoded {
+        assert_eq!(
+            decode_event(&log).unwrap().unwrap(),
             IngestedEvent::DepositWithFeeInitiated {
-                sender: s,
-                resource_id,
-                token: t,
-                user_amount,
-                pool_amount,
-                amm_seed_amount,
-                budget_grant,
-                depositor_nonce,
-                receipt_hash,
-                block_number,
-                tx_hash,
-                log_index,
-            } => {
-                assert_eq!(s.as_bytes(), &sender);
-                assert_eq!(resource_id, 7);
-                assert_eq!(t.as_bytes(), &token);
-                let mut expected_user = [0u8; 32];
-                expected_user[30] = 0x03;
-                expected_user[31] = 0xe8;
-                assert_eq!(user_amount, expected_user);
-                let mut expected_pool = [0u8; 32];
-                expected_pool[30] = 0x01;
-                expected_pool[31] = 0xf4;
-                assert_eq!(pool_amount, expected_pool);
-                let mut expected_seed = [0u8; 32];
-                expected_seed[30] = 0x01;
-                expected_seed[31] = 0x2c;
-                assert_eq!(amm_seed_amount, expected_seed);
-                assert_eq!(budget_grant, 500);
-                assert_eq!(depositor_nonce, 42);
-                assert_eq!(receipt_hash, [0xee; 32]);
-                assert_eq!(block_number, 600);
-                assert_eq!(tx_hash, [0x5e; 32]);
-                assert_eq!(log_index, 2);
+                sender: EthAddress(sender),
+                user_amount: word(1000),
+                pool_amount: word(500),
+                amm_seed_amount: word(300),
+                depositor_nonce: 42,
+                receipt_hash: receipt,
+                block_number: 600,
+                tx_hash: [0x5e; 32],
+                log_index: 2,
             }
-            _ => panic!("expected DepositWithFeeInitiated"),
-        }
+        );
     }
 
     /// GP.11.10: `AmmDisabled` decodes its single uint256 timestamp
@@ -1345,13 +1229,11 @@ mod tests {
     }
 
     /// `decode_event` rejects a `DepositWithFeeInitiated` log with the
-    /// wrong topic count (it requires exactly 4: signature + three
-    /// indexed params).
+    /// wrong topic count.
     #[test]
     fn decode_event_deposit_with_fee_wrong_topic_count() {
         let log = RawLog {
             address: EthAddress::ZERO,
-            // Only 3 topics (missing the indexed `token`).
             topics: vec![
                 EventTopic::DepositWithFeeInitiated.hash(),
                 [0u8; 32],
@@ -1366,82 +1248,10 @@ mod tests {
             decode_event(&log),
             Err(DecodeError::TopicCountMismatch {
                 event: "DepositWithFeeInitiated",
-                expected: 4,
+                expected: 2,
                 actual: 3
             })
         ));
-    }
-
-    /// A BOLD fee-split deposit (Workstream GP.5.4) is the same event
-    /// shape as the ETH one with `resourceId = 1` (RESOURCE_ID_BOLD) and
-    /// the BOLD token address.  The decoder reads `resourceId` generically
-    /// from topic[2], so a BOLD log decodes byte-for-byte like an ETH /
-    /// ERC-20 one — no resource-specific branch.  This pins that the L1
-    /// ingestor already covers BOLD without a code change.
-    #[test]
-    fn decode_event_deposit_with_fee_bold_resource_id_1() {
-        let sender = [0x33u8; 20];
-        let mut sender_topic = [0u8; 32];
-        sender_topic[12..32].copy_from_slice(&sender);
-        // resourceId = 1 (RESOURCE_ID_BOLD), big-endian in the topic.
-        let mut resource_topic = [0u8; 32];
-        resource_topic[31] = 1;
-        // The canonical Liquity V2 BOLD token address.
-        let bold: [u8; 20] = [
-            0x64, 0x40, 0xf1, 0x44, 0xb7, 0xe5, 0x0d, 0x6a, 0x84, 0x39, 0x33, 0x65, 0x10, 0x31,
-            0x2d, 0x2f, 0x54, 0xbe, 0xb0, 0x1d,
-        ];
-        let mut token_topic = [0u8; 32];
-        token_topic[12..32].copy_from_slice(&bold);
-        // Data tail (GP.11.2): userAmount(900) + poolAmount(100) +
-        // ammSeedAmount(40) + budgetGrant(33) + depositorNonce(7) +
-        // receiptHash, 192 bytes.
-        let mut data = vec![0u8; 192];
-        data[30] = 0x03;
-        data[31] = 0x84; // userAmount = 900
-        data[63] = 0x64; // poolAmount = 100
-        data[95] = 0x28; // ammSeedAmount = 40
-        data[127] = 0x21; // budgetGrant = 33
-        data[159] = 7; // depositorNonce = 7
-        for slot in data.iter_mut().skip(160).take(32) {
-            *slot = 0xbd;
-        }
-        let log = RawLog {
-            address: EthAddress::ZERO,
-            topics: vec![
-                EventTopic::DepositWithFeeInitiated.hash(),
-                sender_topic,
-                resource_topic,
-                token_topic,
-            ],
-            data,
-            block_number: 700,
-            tx_hash: [0xb0; 32],
-            log_index: 3,
-        };
-        let decoded = decode_event(&log).unwrap().unwrap();
-        match decoded {
-            IngestedEvent::DepositWithFeeInitiated {
-                resource_id,
-                token: t,
-                amm_seed_amount,
-                budget_grant,
-                depositor_nonce,
-                ..
-            } => {
-                assert_eq!(resource_id, 1, "BOLD resourceId decoded");
-                assert_eq!(t.as_bytes(), &bold, "BOLD token address decoded");
-                let mut expected_seed = [0u8; 32];
-                expected_seed[31] = 0x28;
-                assert_eq!(
-                    amm_seed_amount, expected_seed,
-                    "ammSeedAmount decoded (GP.11.2)"
-                );
-                assert_eq!(budget_grant, 33);
-                assert_eq!(depositor_nonce, 7);
-            }
-            _ => panic!("expected DepositWithFeeInitiated"),
-        }
     }
 
     /// The two deposit-event signatures are distinct (and so are their

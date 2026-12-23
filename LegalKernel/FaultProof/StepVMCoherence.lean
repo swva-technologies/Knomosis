@@ -179,7 +179,7 @@ theorem uint256BE_size (n : Nat) : (uint256BE n).size = 32 := by
 /-- The constructor-index dispatcher byte for an `Action`.  Mirrors
     the Solidity `ActionKind` enum and `Encoding.Action.encode`'s
     leading-tag emission.  Frozen, append-only: a new variant takes
-    the next index (currently `0..25`; `25` = `reserveSwap`). -/
+    the next index, and the unlisted ones below it are permanent holes. -/
 def actionKindByte : Action → UInt8
   | .transfer _ _ _ _              => 0
   | .mint _ _ _                    => 1
@@ -194,13 +194,8 @@ def actionKindByte : Action → UInt8
   | .withdraw _ _ _ _              => 14
   | .declareLocalPolicy _          => 15
   | .revokeLocalPolicy             => 16
-  -- Workstream GP (v1.0): depositWithFee + topUpActionBudget.
-  | .depositWithFee _ _ _ _ _ _ _ _  => 19
-  | .topUpActionBudget _ _ _ _     => 20
-  | .topUpActionBudgetFor _ _ _ _ _ => 21
-  | .claimBudgetRefund _ _ _ _      => 22
-  -- Index 23 (`ammSwap`) is RETIRED with the excised L1 embedded AMM;
-  -- the dispatcher slot stays reserved and no kind may reuse it.
+  | .depositWithFee _ _ _ _ _  => 19
+  | .topUpActionBudget _ _     => 20
   | .reclaimAmmReserves _ _ _ _     => 24
   -- Workstream SB: the user-facing L2 swap.  Dispatcher index 25.
   -- The verifier-side derivation (`VerifierWrites`) and the Solidity
@@ -277,53 +272,16 @@ def actionFieldsForL1 : Action → ByteArray
       ByteArray.mk (Encodable.encode (T := LocalPolicy) policy).toArray
   | .revokeLocalPolicy =>
       ByteArray.empty
-  -- Workstream GP (v1.0): depositWithFee is a structured variant:
-  -- `uint64BE resource || uint64BE recipient || uint64BE poolActor ||
-  -- uint256BE userAmount || uint256BE poolAmount || uint64BE budgetGrant
-  -- || uint64BE depositId || uint256BE seedAmount`.  Mirrors the
-  -- Solidity `_step19` decoder's byte-for-byte field reads.
-  -- `budgetGrant` is a budget UNIT count and `depositId` an
-  -- identifier, so both stay 8 bytes.  Workstream SB APPENDS the
-  -- wei-denominated `seedAmount` (104 → 136 bytes), so every
-  -- pre-existing field offset survives.
-  | .depositWithFee r recipient poolActor userAmount poolAmount budgetGrant depositId
-                     seedAmount =>
-      uint64BE r.toNat ++ uint64BE recipient.toNat ++ uint64BE poolActor.toNat ++
-      uint256BE userAmount ++ uint256BE poolAmount ++ uint64BE budgetGrant ++
+  -- `uint64BE recipient || uint256BE userAmount || uint256BE poolAmount
+  -- || uint64BE depositId || uint256BE seedAmount` (112 bytes).  The
+  -- resource and the pool actor are constants of the law, not fields.
+  | .depositWithFee recipient userAmount poolAmount depositId seedAmount =>
+      uint64BE recipient.toNat ++ uint256BE userAmount ++ uint256BE poolAmount ++
       uint64BE depositId ++ uint256BE seedAmount
-  -- topUpActionBudget is a structured variant:
-  -- `uint64BE gasResource || uint256BE gasAmount || uint64BE budgetIncrement ||
-  -- uint64BE poolActor`.  `gasAmount` is wei-denominated and so rides the
-  -- wide field; `budgetIncrement` is a UNIT count and stays 8 bytes.  The
-  -- signer is provided separately to the L1 step VM via the SignedAction
-  -- payload, not encoded in the action fields.
-  | .topUpActionBudget gasResource gasAmount budgetIncrement poolActor =>
-      uint64BE gasResource.toNat ++ uint256BE gasAmount ++
-      uint64BE budgetIncrement ++ uint64BE poolActor.toNat
-  -- Workstream GP (GP.3.4 / GP.5.3): delegated top-up is a structured
-  -- variant: `uint64BE recipient || uint64BE gasResource ||
-  -- uint256BE gasAmount || uint64BE budgetIncrement || uint64BE
-  -- poolActor`.  The kernel-state effect mirrors `topUpActionBudget`
-  -- (debit signer at gasResource, credit poolActor); `recipient` and
-  -- `budgetIncrement` are admission-layer fields (recipient consent +
-  -- budget grant).
-  | .topUpActionBudgetFor recipient gasResource gasAmount budgetIncrement poolActor =>
-      uint64BE recipient.toNat ++ uint64BE gasResource.toNat ++
-      uint256BE gasAmount ++ uint64BE budgetIncrement ++ uint64BE poolActor.toNat
-  -- Workstream GP (GP.9.1): claimBudgetRefund is a structured variant:
-  -- `uint64BE gasResource || uint64BE budgetUnits ||
-  -- uint256BE weiPerBudgetUnit || uint64BE poolActor`.  The kernel-state
-  -- effect (debit poolActor at gasResource by `budgetUnits ×
-  -- weiPerBudgetUnit`, credit the signer/claimant) is the MIRROR of
-  -- `topUpActionBudget`; `weiPerBudgetUnit` is decoded for layout
-  -- symmetry (it determines the refund amount) while the signer
-  -- (claimant) is provided to the L1 step VM via the SignedAction
-  -- payload, not encoded in the action fields.
-  -- `budgetUnits * weiPerBudgetUnit` can reach about 2^192, so the L1
-  -- computes it in `uint256`.
-  | .claimBudgetRefund gasResource budgetUnits weiPerBudgetUnit poolActor =>
-      uint64BE gasResource.toNat ++ uint64BE budgetUnits ++
-      uint256BE weiPerBudgetUnit ++ uint64BE poolActor.toNat
+  -- `uint64BE recipient || uint64BE units` (16 bytes).  The payer is the
+  -- signer, which the L1 step VM reads from the signed action.
+  | .topUpActionBudget recipient units =>
+      uint64BE recipient.toNat ++ uint64BE units
   -- Workstream GP (GP.11.10): reclaimAmmReserves is a structured
   -- variant: `uint64BE r || uint256BE amount || uint64BE reserveActor
   -- || uint64BE poolActor`.  The kernel-state effect (debit

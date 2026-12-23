@@ -1,24 +1,24 @@
 {
   "identifier": "knomosis/batch-chain/v1",
   "isKeccak256Linked": true,
-  "genesisStateCommitHex": "0xd70790c83f16b986e2f6fbf73a00984d470a702d8d8b65843dc5107156577d01",
-  "genesisSeedHex": "0xb48db0799a7308a5988d81c06919e66a71e7569cbf441e18eb88908926745d56",
+  "genesisStateCommitHex": "0x6dc8e99acf4635ad6b31c353d69276ff47f164fc3663be51b687ff8179faee01",
+  "genesisSeedHex": "0xdaa41d519cc5f44d2fedcfb765e72e09684bbf0f4d0678638568c37512bbcdea",
   "count": 3,
   "steps": [
     {
-      "stateCommitHex": "0xad707fcfc9c354d995877b65ea6630e84433c6f28621552ca6c5709c9f935902",
+      "stateCommitHex": "0x64919381408d91b69fc17ca3cf0c1c9fd242e800b3f0878ee0cb9c461a24d302",
       "actionsRootHex": "0xd80f98a1cef4dd3ecf9840468d6e7527495a25fc6ac047c3593c5f29cbaaad01",
-      "expectedNextEntryHashHex": "0x98ce0b0d08c78186a129935224164002b1b5e1925f18ba58683674947ce31c07"
+      "expectedNextEntryHashHex": "0x6a5a9689fe63f61fdb5a07243adfef2f17a13adb89d226ff5c6ed90835c550a3"
     },
     {
-      "stateCommitHex": "0x9cba2d4349a6d3177a25ad40ebf1dc7a2feaaa571ec7b2f936c60f77262e1402",
-      "actionsRootHex": "0x9ec997aab5e658e4934f852652129c1f42695d1bbae5d005f8dfdcb524369c02",
-      "expectedNextEntryHashHex": "0xec35acbf40f91f8a84ca613ac60622d3b361c79c0c407bf790b3f8c83626e6b7"
+      "stateCommitHex": "0xbf644c7b6bf84d05caf971cd9eb715a0e91745e198c2c59f6ce84766d0c1ae02",
+      "actionsRootHex": "0x1d9cc57ddc6943c3773dbe2b639f80466df809e918950fc6c3bad014a1a1f902",
+      "expectedNextEntryHashHex": "0xf5a1983d328122094c7e049a351f69ba988b2569f381ae11c0769c9c6f6dab3d"
     },
     {
-      "stateCommitHex": "0xad707fcfc9c354d995877b65ea6630e84433c6f28621552ca6c5709c9f935902",
-      "actionsRootHex": "0xcb025adb7f5c75b76b7fa10ecfea1c4bbb0f4ee36b724f96d19b507dd9ec7002",
-      "expectedNextEntryHashHex": "0x46dd4caebdf788cc5142a82ff49909fd4b5ce2458988d147d4fe2b0a3ea269d6"
+      "stateCommitHex": "0x64919381408d91b69fc17ca3cf0c1c9fd242e800b3f0878ee0cb9c461a24d302",
+      "actionsRootHex": "0xa9ea6031e551db37461e27bc5c9976337d1dc4032dc7b6f41ad5e3a06dd97302",
+      "expectedNextEntryHashHex": "0xcda8187cb3d275982cfc1dd6537f31df2256b5698616dbd32fae815ca29a6827"
     }
   ]
 }

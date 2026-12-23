@@ -313,7 +313,7 @@ pub fn encode_respond_calldata(game_id: u128, agree: bool) -> Vec<u8> {
 #[derive(Clone, Debug, Eq, PartialEq, serde::Deserialize, serde::Serialize)]
 pub struct OpenedCell {
     /// The cell kind (uint8 in Solidity; 0=Balance, 1=Nonce,
-    /// 2=Registry, …, 14=BudgetPolicy).
+    /// 2=Registry, …, 14=ActionCost).
     pub cell_kind: u8,
     /// The first key (resource id / actor id / deposit id /
     /// withdrawal id, depending on `cell_kind`).  Encoded as uint256.
@@ -463,101 +463,6 @@ where
         )));
     }
     Ok(bytes)
-}
-
-/// `ActionKind` values supported by `KnomosisStepVM` (mirror of
-/// the Lean `Authority.Action` constructor tags).  See
-/// `LegalKernel/Encoding/Action.lean` and `KnomosisStepVM.sol`
-/// for the canonical table.  This enum just gives names to
-/// the byte values; encoding is via `as u8`.
-#[derive(Clone, Copy, Debug, Eq, PartialEq, Hash)]
-#[repr(u8)]
-pub enum ActionKind {
-    /// `Transfer(r, sender, receiver, amount)`.
-    Transfer = 0,
-    /// `Mint(r, to, amount)`.
-    Mint = 1,
-    /// `Burn(r, from_actor, amount)`.
-    Burn = 2,
-    /// `FreezeResource(r)`.
-    FreezeResource = 3,
-    /// `ReplaceKey(actor, new_key)`.
-    ReplaceKey = 4,
-    /// `Reward(r, to, amount)`.
-    Reward = 5,
-    /// `DistributeOthers(r, excluded, amount)`.
-    DistributeOthers = 6,
-    /// `ProportionalDilute(r, excluded, total_reward)`.
-    ProportionalDilute = 7,
-    /// `Dispute(...)`.
-    Dispute = 8,
-    /// `DisputeWithdraw(idx)`.
-    DisputeWithdraw = 9,
-    /// `Verdict(...)`.
-    Verdict = 10,
-    /// `Rollback(target_idx)`.
-    Rollback = 11,
-    /// `RegisterIdentity(actor, pk)`.
-    RegisterIdentity = 12,
-    /// `Deposit(r, recipient, amount, deposit_id)`.
-    Deposit = 13,
-    /// `Withdraw(r, sender, amount, recipient_l1)`.
-    Withdraw = 14,
-    /// `DeclareLocalPolicy(...)`.
-    DeclareLocalPolicy = 15,
-    /// `RevokeLocalPolicy`.
-    RevokeLocalPolicy = 16,
-    /// `FaultProofChallenge(...)`.
-    FaultProofChallenge = 17,
-    /// `FaultProofResolution(...)`.
-    FaultProofResolution = 18,
-    /// `DepositWithFee(resource, recipient, pool_actor, user_amount,
-    /// pool_amount, budget_grant, deposit_id)` — Workstream GP
-    /// action-index 19.  Bridge-signed deposit that splits the
-    /// incoming amount between the recipient (user-facing balance)
-    /// and the gas pool actor (action-budget pool), with an
-    /// admission-layer budget grant credited to the recipient.
-    DepositWithFee = 19,
-    /// `TopUpActionBudget(gas_resource, gas_amount,
-    /// budget_increment, pool_actor)` — Workstream GP
-    /// action-index 20.  User-initiated debit of `gas_amount`
-    /// from the signer's gas balance to the pool actor, in
-    /// exchange for an admission-layer `budget_increment` grant
-    /// on the signer's epoch-budget slot.
-    TopUpActionBudget = 20,
-    /// `TopUpActionBudgetFor(recipient, gas_resource, gas_amount,
-    /// budget_increment, pool_actor)` — Workstream GP action-index
-    /// 21 (GP.3.4 delegated top-up).  Same gas-transfer as
-    /// `TopUpActionBudget` (debit the delegate-signer, credit the
-    /// pool actor), but the admission-layer `budget_increment` is
-    /// credited to a *different* `recipient`'s epoch-budget slot,
-    /// gated by that recipient's prior `allowTopUpFrom` consent.
-    /// The L1 step-VM execution arm landed in GP.5.3.
-    TopUpActionBudgetFor = 21,
-    /// `claimBudgetRefund(gasResource, budgetUnits, weiPerBudgetUnit,
-    /// poolActor)` — Workstream GP action-index 22 (GP.9.1
-    /// refund-on-exit).  The claimant (signer) is credited
-    /// `budgetUnits × weiPerBudgetUnit` out of the gas pool (the
-    /// debit/credit mirror of `TopUpActionBudget`).  The L1 step-VM
-    /// execution arm landed in GP.9.1.  Consistency only — the
-    /// production terminate-calldata path uses the raw `u8`, so kind 22
-    /// already flowed through.
-    ClaimBudgetRefund = 22,
-    // Action-index 23 (the retired L1-AMM `ammSwap` mirror) is a
-    // permanent hole: the L2 decoder refuses the tag, the L1 step VM
-    // adjudicates nothing on it, and no variant may ever sit here.
-    /// `ReclaimAmmReserves(r, amount, reserve_actor, pool_actor)` —
-    /// the GP.11.10 post-disable exact sweep of the frozen AMM
-    /// reserve into the gas pool.
-    ReclaimAmmReserves = 24,
-    /// `reserveSwap(fromResource, toResource, user, amountIn,
-    /// minAmountOut, reserveActor)` — Workstream SB action-index 25.
-    /// The user-signed L2 swap against the reserve actor's live
-    /// balances, priced in-kernel; the L1 step-VM execution arm is
-    /// `StepPlan.planBalances4`'s kind-25 quad.  Consistency only —
-    /// the production terminate-calldata path uses the raw `u8`, so
-    /// kind 25 already flowed through.
-    ReserveSwap = 25,
 }
 
 /// Encode a `terminateOnSingleStep` call from a bundle and the two
@@ -1284,27 +1189,6 @@ mod tests {
         let mut p1 = [0u8; 32];
         p1[30] = 1;
         assert_eq!(&bytes[64..96], &p1);
-    }
-
-    /// `ActionKind` byte values match the documented
-    /// constructor tags (mirror of Lean's `Authority.Action`).
-    /// GP.3.3 closure: pins the two new Workstream-GP variants
-    /// at indices 19 / 20 so cross-stack drift is caught at
-    /// build time.
-    #[test]
-    fn action_kind_byte_values() {
-        use super::ActionKind;
-        assert_eq!(ActionKind::Transfer as u8, 0);
-        assert_eq!(ActionKind::Mint as u8, 1);
-        assert_eq!(ActionKind::Burn as u8, 2);
-        assert_eq!(ActionKind::FaultProofResolution as u8, 18);
-        assert_eq!(ActionKind::DepositWithFee as u8, 19);
-        assert_eq!(ActionKind::TopUpActionBudget as u8, 20);
-        assert_eq!(ActionKind::TopUpActionBudgetFor as u8, 21);
-        assert_eq!(ActionKind::ClaimBudgetRefund as u8, 22);
-        // 23 is the retired ammSwap's permanent hole — no variant.
-        assert_eq!(ActionKind::ReclaimAmmReserves as u8, 24);
-        assert_eq!(ActionKind::ReserveSwap as u8, 25);
     }
 
     /// Game id is encoded as 32-byte big-endian.
