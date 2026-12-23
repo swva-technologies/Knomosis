@@ -453,6 +453,9 @@ def writeSetGoldens : List Test.Bridge.CrossCheck.Json :=
   let es := fixtureBase
   let signer : ActorId := 7
   let hx := Test.Bridge.CrossCheck.hexFromBytes
+  let charterHash : ByteArray := ⟨Array.replicate 32 0xC4⟩
+  let rule : Governance.VoteRule :=
+    { quorumBps := 5000, thresholdBps := 5000, window := 3, delay := 1, grace := 2 }
   let probes : List Action :=
     [ .transfer 1 signer 8 30, .mint 1 8 5, .burn 1 8 5, .freezeResource 1
     , .replaceKey 8 (ByteArray.mk #[1, 2, 3]), .reward 1 8 5
@@ -467,7 +470,13 @@ def writeSetGoldens : List Test.Bridge.CrossCheck.Json :=
     , .withdraw 1 signer 5 LegalKernel.Bridge.EthAddress.zero
     , .declareLocalPolicy Authority.LocalPolicy.empty, .revokeLocalPolicy
     , .depositWithFee 8 5 1 4 1, .topUpActionBudget 8 2
-    , .reclaimAmmReserves 1 25 9 8, .reserveSwap 1 2 signer 5 4 3 ]
+    , .reclaimAmmReserves 1 25 9 8, .reserveSwap 1 2 signer 5 4 3
+    , .room (.openRoom 5 signer 8 charterHash .zero rule rule), .room (.setRole 5 8 true)
+    , .room (.propose 5 6 (.officers 8 signer)), .room (.castVote 5 6 .approve)
+    , .room (.cancelProposal 5 6)
+      -- What an enactment writes depends on the effect it names.
+    , .room (.enact 5 6 (.charter charterHash .zero rule rule))
+    , .room (.enact 5 6 (.officers 8 signer)), .room (.enact 5 6 (.payout 1 8 30)) ]
   probes.map (fun action =>
     let cells := Authority.Action.writeCellsAt es action signer
     .obj [ ("actionKindByte", .num (actionKindByte action).toNat)
@@ -551,13 +560,13 @@ def tests : List Test.TestCase :=
               s!"{v}: the fold must move the root unless the width gate refuses the action"
           | _, _, _, _ => throw <| IO.userError "malformed multiproof golden"
     }
-  , { name := "every action kind the L1 settles has a write-set golden"
+  , { name := "every action kind has a write-set golden"
     , body := do
         let kinds := writeSetGoldens.filterMap fun
           | .obj (("actionKindByte", .num k) :: _) => some k
           | _ => none
-        Test.assertEq (expected := Test.l1ActionTags)
-          (actual := kinds) "each live kind once, in order"
+        Test.assertEq (expected := Test.liveActionTags)
+          (actual := kinds.eraseDups) "each live kind, in order"
     }
   , { name := "write step_vm.json fixture file"
     , body := do

@@ -61,16 +61,6 @@ contract SigningInputCrossCheck is CrossCheckFramework {
         return vm.parseBytes(vm.parseJsonString(json, string.concat(base, key)));
     }
 
-    /// @dev The last kind the L1 settles.  The room actions after it join
-    ///      the step verifier with plan unit GL.5a; until then the library
-    ///      refuses them.
-    uint8 internal constant LAST_SETTLED_KIND = 25;
-
-    function _refused(Row memory r) private {
-        vm.expectRevert(abi.encodeWithSelector(SignInput.UnknownActionKind.selector, r.kind));
-        this.signingDigest(r.kind, r.fields, r.signer, r.nonce, r.deploymentId);
-    }
-
     /// Lean, this library and Foundry agree on every row.
     function test_digest_matches_lean_and_foundry() public {
         string memory json = vm.readFile(FIXTURE);
@@ -82,10 +72,6 @@ contract SigningInputCrossCheck is CrossCheckFramework {
             string memory base = string.concat(".entries[", vm.toString(i), "]");
             beginEntry(base);
             Row memory r = _row(json, base);
-            if (r.kind > LAST_SETTLED_KIND) {
-                _refused(r);
-                continue;
-            }
             bytes32 digest =
                 this.signingDigest(r.kind, r.fields, r.signer, r.nonce, r.deploymentId);
             assertEq(digest, keccak256(r.message), string.concat("Lean differs at ", base));
@@ -99,7 +85,7 @@ contract SigningInputCrossCheck is CrossCheckFramework {
 
     /// Retired kinds and the first unassigned one revert.
     function test_unknown_and_retired_kinds_revert() public {
-        uint8[10] memory refused = [8, 9, 10, 11, 17, 18, 21, 22, 23, 26];
+        uint8[10] memory refused = [8, 9, 10, 11, 17, 18, 21, 22, 23, 32];
         for (uint256 i = 0; i < refused.length; i++) {
             vm.expectRevert(
                 abi.encodeWithSelector(SignInput.UnknownActionKind.selector, refused[i])
@@ -142,7 +128,7 @@ contract SigningInputCrossCheck is CrossCheckFramework {
 
     /// @dev The `eth_signTypedData_v4` document of a row.  Its members
     ///      are read off the type string, `Name(type name,...)`, and
-    ///      their values cut from the packed fields by the type's width.
+    ///      their values cut from the fields by the type.
     function _document(Row memory r) internal pure returns (string memory) {
         string[] memory head = vm.split(r.typeString, "(");
         string[] memory members = vm.split(vm.replace(head[1], ")", ""), ",");
@@ -156,6 +142,10 @@ contract SigningInputCrossCheck is CrossCheckFramework {
                 value = vm.toString(uint256(r.signer));
             } else if (i == members.length - 1) {
                 value = vm.toString(uint256(r.nonce));
+            } else if (r.kind >= 26) {
+                // An effect's tag names no member: the type does.
+                if (i == 2 && (r.kind == 28 || r.kind == 31)) offset += 9;
+                (value, offset) = _roomField(r.fields, offset, m[0]);
             } else {
                 (value, offset) = _field(r.fields, offset, m[0]);
             }
@@ -186,6 +176,27 @@ contract SigningInputCrossCheck is CrossCheckFramework {
         bytes memory cut = _slice(fields, offset, width);
         value = _isUint(t) ? vm.toString(vm.parseUint(vm.toString(cut))) : vm.toString(cut);
         next = offset + width;
+    }
+
+    /// @dev The same for a room action, whose fields are the ledger's own
+    ///      encoding: a tag byte, then a number least significant byte
+    ///      first, or a length in that form and the bytes.
+    function _roomField(bytes memory fields, uint256 offset, string memory t)
+        internal
+        pure
+        returns (string memory value, uint256 next)
+    {
+        next = offset + (_same(t, "uint256") ? 33 : 9);
+        uint256 number;
+        for (uint256 i = next - 1; i > offset; i--) {
+            number = number << 8 | uint8(fields[i]);
+        }
+        if (_isUint(t)) return (vm.toString(number), next);
+        if (_same(t, "bool")) return (number == 1 ? "true" : "false", next);
+        if (_same(t, "string")) {
+            return (number == 0 ? "approve" : number == 1 ? "reject" : "abstain", next);
+        }
+        return (vm.toString(_slice(fields, next, number)), next + number);
     }
 
     function _isUint(string memory t) internal pure returns (bool) {

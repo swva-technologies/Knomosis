@@ -31,6 +31,8 @@ STEP = "src/contracts/KnomosisStepVMRoot.sol"
 WALK = "src/lib/SmtMultiVerifier.sol"
 PLAN = "src/lib/StepPlan.sol"
 WRITES = "src/lib/StepWrites.sol"
+ROOM_FIELDS = "src/lib/RoomFields.sol"
+ROOMS = "src/lib/RoomSteps.sol"
 
 DEPLOY = "deploy-time check, not part of a step"
 FRONTIER = "`_requireFrontier` has checked that the cell is opened"
@@ -109,7 +111,7 @@ def main() -> int:
             current.append(record)
 
     failures: list[str] = []
-    for name in (STEP, WALK, PLAN, WRITES):
+    for name in (STEP, WALK, PLAN, WRITES, ROOM_FIELDS, ROOMS):
         records = reports.get(name, [])
         if not any(re.fullmatch(r"DA:\d+,0*[1-9]\d*", r) for r in records):
             failures.append(f"{name}: the report has no reached line")

@@ -87,8 +87,8 @@ which the sequencer that published it can then successfully defend.
 The two laws remain available to deployments using the
 adjudicator-quorum backstop.  `FaultProof.FaultProofAdjudicable` is the
 predicate; it is false on exactly those two, mirrored by
-`StepWrites.isAdjudicable` and pinned per kind across all twenty-five
-variants by the corpus's `adjudicable` column.  The contract refuses
+`StepWrites.isAdjudicable` and pinned per kind across every live
+variant by the corpus's `adjudicable` column.  The contract refuses
 them before verifying any opening.
 
 **The old recipe is gone.**  `KnomosisStepVM.sol`,

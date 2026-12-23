@@ -156,8 +156,7 @@ treasury or write its key, so a treasury's safety rests on no policy.
 `enact` with a payout is a transfer out of the treasury, so the balance
 check, the supply class and every conservation theorem are the existing
 ones.  The laws check the signer themselves, so the policy table needs no
-rule for these kinds; the binary's table refuses them until the L1 can
-settle one (GL.5a).  `Action.fieldsBounded` gains their widths.
+rule for these kinds.  `Action.fieldsBounded` gains their widths.
 
 The dispute verifier needs no second copy of any of this:
 `derivedCellValue` runs `nextGovernance` on the opened cells.

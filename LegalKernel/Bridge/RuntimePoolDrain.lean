@@ -106,7 +106,7 @@ theorem pool_drain_bounded_on_runtime_trace (cfg : RuntimeConfig)
     (amm : Option AmmReserveConfig) (rLeg : ResourceId) :
     PoolGuardedPolicy (binaryTable gas amm).toPolicy rLeg := by
   intro signer act hne hauth
-  obtain ⟨_, hu, _, hrsv, hbind⟩ := (binaryTable_agrees gas amm signer act).1 hauth
+  obtain ⟨_, hu, hrsv, hbind⟩ := (binaryTable_agrees gas amm signer act).1 hauth
   have hne := hne.symm
   have hres : gasPoolActor ≠ ammReserveActor := by decide
   have hroom (a : Governance.RoomAction) (x : ActorId) (v : Amount) :

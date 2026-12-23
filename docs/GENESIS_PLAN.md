@@ -5690,8 +5690,7 @@ See `docs/abi.md` §13.3 for the frozen claim-variant indices and
 ### 15D.7 EIP-712 signing surface
 
 What a user signs to act on the ledger is the typed data of §8.8.5.
-`SignInput.sol` rebuilds its digest from the packed fields a batch
-commits, and the fault proof's last step recovers the signer from it.
+`SignInput.sol` rebuilds its digest from the fields a batch commits, and the fault proof's last step recovers the signer from it.
 
 `LegalKernel/Bridge/Eip712.lean` holds the domain of the messages that
 live on L1: state-root attestations, dispute verdicts and migration
@@ -5796,6 +5795,8 @@ this document; cross-reference for completeness):
   * `SmtMultiVerifier.sol` — state-tree multiproof verifier.
   * `CREATE3.sol` — proxy-factory deploy for cyclic references.
   * `StepWrites.sol` — cell keys, leaves and write sets.
+  * `RoomFields.sol`, `RoomSteps.sol` — the room records' encodings and
+    the six room laws (§8.11).
 
 #### 15D.8.1 Cross-contract reference shape
 

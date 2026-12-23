@@ -4,7 +4,9 @@ pragma solidity 0.8.36;
 import {KnomosisStepVMRoot} from "src/contracts/KnomosisStepVMRoot.sol";
 import {SmtMultiVerifier} from "src/lib/SmtMultiVerifier.sol";
 import {AmmMath} from "src/lib/AmmMath.sol";
+import {CBEDecode} from "src/lib/CBEDecode.sol";
 import {CBEEncode} from "src/lib/CBEEncode.sol";
+import {RoomFields} from "src/lib/RoomFields.sol";
 import {StepWrites} from "src/lib/StepWrites.sol";
 import {StepVMRootProbeHarness} from "test/utils/StepVMRootProbeHarness.sol";
 
@@ -385,7 +387,7 @@ contract StepVMRootMultiCrossCheck is StepVMRootProbeHarness {
     function test_bulk_variants_are_refused() public {
         KnomosisStepVMRoot.OpenedCell[] memory none_ =
             new KnomosisStepVMRoot.OpenedCell[](0);
-        uint8[3] memory kinds = [uint8(6), uint8(7), uint8(26)];
+        uint8[3] memory kinds = [uint8(6), uint8(7), uint8(32)];
         for (uint256 i = 0; i < kinds.length; i++) {
             vm.expectRevert(
                 abi.encodeWithSelector(
@@ -408,12 +410,12 @@ contract StepVMRootMultiCrossCheck is StepVMRootProbeHarness {
     ///         scheme, so it outlives the entry point that first
     ///         asserted it.
     function test_isAdjudicable_excludes_exactly_the_bulk_pair_and_the_holes() public {
-        for (uint8 k = 0; k <= 30; k++) {
+        for (uint8 k = 0; k <= 40; k++) {
             beginEntry(string.concat("#", vm.toString(k)));
             // The bulk pair (6, 7) by the write-set decision, the rest as
             // retired kinds: permanent holes refused like never-assigned
             // ones.
-            bool expected = k <= 25 && !(k >= 6 && k <= 11)
+            bool expected = k <= 31 && !(k >= 6 && k <= 11)
                 && k != 17 && k != 18 && !(k >= 21 && k <= 23);
             checkEq(
                 StepWrites.isAdjudicable(k), expected,
@@ -540,6 +542,22 @@ contract StepVMRootMultiCrossCheck is StepVMRootProbeHarness {
         }
         if (s == StepWrites.ActionFieldsTooShort.selector) {
             return _withArgs("ActionFieldsTooShort", err);
+        }
+        // A room action's fields and the room cells go through these.
+        if (s == CBEDecode.CBEUnexpectedEof.selector) {
+            return _withArgs("CBEUnexpectedEof", err);
+        }
+        if (s == CBEDecode.CBEInvalidMajorType.selector) {
+            return _withArgs("CBEInvalidMajorType", err);
+        }
+        if (s == CBEDecode.CBEInvalidLength.selector) {
+            return _withArgs("CBEInvalidLength", err);
+        }
+        if (s == CBEDecode.CBESizeMismatch.selector) {
+            return _withArgs("CBESizeMismatch", err);
+        }
+        if (s == RoomFields.RoomFieldOutOfRange.selector) {
+            return _withArgs("RoomFieldOutOfRange", err);
         }
         // The kind-25 quote reaches `AmmMath` through `StepWrites`'
         // reserve-swap derivation (Workstream SB).  Its guards are

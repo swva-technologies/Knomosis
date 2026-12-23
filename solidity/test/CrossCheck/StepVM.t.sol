@@ -681,13 +681,12 @@ contract StepVMCrossCheck is CrossCheckFramework {
         }
         // An unknown kind is refused too — a new `Action` constructor
         // must be considered rather than defaulting into the
-        // kernel-identity family.  26 is the first unassigned index
-        // (Workstream SB seated `reserveSwap` at 25).
+        // kernel-identity family.  32 is the first unassigned index.
         vm.expectRevert(
-            abi.encodeWithSelector(StepWrites.ActionNotAdjudicable.selector, uint8(26)));
-        proxy.deriveWriteSet(26, fields, 7, 0);
+            abi.encodeWithSelector(StepWrites.ActionNotAdjudicable.selector, uint8(32)));
+        proxy.deriveWriteSet(32, fields, 7, 0);
         // ...and every adjudicable kind still derives.
-        for (uint8 k = 0; k <= 25; k++) {
+        for (uint8 k = 0; k <= StepWrites.MAX_ACTION_KIND; k++) {
             beginEntry(string.concat("#", vm.toString(k)));
             if (!StepWrites.isAdjudicable(k)) continue;
             checkGe(proxy.deriveWriteSet(k, fields, 7, 0).length, 2,

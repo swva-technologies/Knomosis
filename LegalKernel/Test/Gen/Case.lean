@@ -150,7 +150,7 @@ def rooms : List Governance.RoomId := [1, 2, 3]
     sometimes no turn to vote in, which no law writes. -/
 def genRule : Gen Governance.VoteRule := do
   pure { quorumBps := ← pick 0 [0, 2500, 6000, 10000], thresholdBps := ← pick 0 [0, 5000, 9000]
-         window := UInt64.ofNat (← weighted (range 1 4) [(12, range 1 4), (1, pure 0)])
+         window := UInt64.ofNat (← weighted (range 1 4) [(5, range 1 4), (1, pure 0)])
          delay := UInt64.ofNat (← range 0 2), grace := UInt64.ofNat (← range 1 6) }
 
 /-- A hash of the one admitted length. -/
@@ -353,10 +353,18 @@ def genRoomStep (es : ExtendedState) (now : Governance.Turn) (kind : Nat) :
     | _  => pure (proposals.flatMap fun (key, p) =>
         [.enact key.1 key.2 p.effect, .enact key.1 key.2 effect])
   let steps := (actors.drop 4).flatMap fun signer => candidates.map fun a => (signer, Action.room a)
-  let accepted := steps.filter fun (signer, a) => (nextGovernance now a signer g).isSome
+  -- A member's proposal counts as accepted whatever its rules, so that
+  -- the rules alone sometimes refuse one.
+  let accepted := steps.filter fun (signer, a) =>
+    let a := match a with
+      | .room (.propose room n _) => .room (.propose room n (.officers 4 4))
+      | a => a
+    (nextGovernance now a signer g).isSome
   let other : ActorId × Action := (← genActor, .room (.cancelProposal 1 2))
   let any ← pick other steps
-  weighted (pure any) [(4, pick any accepted), (1, pure any)]
+  -- One the signer has the standing for, though perhaps not here or now.
+  let near ← pick any (steps.filter fun (signer, _) => accepted.any (·.1 = signer))
+  weighted (pure any) [(6, pick any accepted), (1, pure any), (2, pure near)]
 
 /-! ## Cases -/
 
@@ -381,11 +389,19 @@ def preferredSigner (kind : Nat) : Gen ActorId :=
   else if kind ∈ [20, 25] then pick 4 (actors.drop 4)
   else genActor
 
-/-- One case, of a kind in `kinds`.  -/
-def genCase (kinds : List Nat := liveActionTags) : Gen GenCase := do
+/-- One case. -/
+def genCase : Gen GenCase := do
   let es ← genState
-  let kind ← pick 0 kinds
-  let turn ← range 0 9
+  let kind ← pick 0 liveActionTags
+  -- An enactment usually comes in the turns a proposal that passed has.
+  let passed := es.governance.proposals.toList.filter fun (_, p) =>
+    p.outcome = .pending && p.passes
+  let turn ← match kind, passed with
+    | 31, (_, first) :: _ => do
+        let (_, p) ← pick (⟨0, 0⟩, first) passed
+        weighted (range 0 9)
+          [(1, range 0 9), (4, do pure (p.closes + p.rule.delay.toNat + (← below p.rule.grace.toNat)))]
+    | _, _ => range 0 9
   let idx := turn * Governance.slotsPerTurn + (← range 0 12)
   let signer ← weighted genActor [(7, preferredSigner kind), (3, genActor)]
   -- A delegated top-up needs a recipient that names the signer, which a

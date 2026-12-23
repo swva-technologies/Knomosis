@@ -380,9 +380,8 @@ effect  →  CBE-uint(0) ++ CBE-bstr(charterHash) ++ CBE-bstr(exitAddress) ++
 
 A charter hash is exactly 32 bytes and an exit address 20; anything else
 is refused.  The bytes after the tag are also the form a room action
-takes in a blob slot and in its fault-proof leaf.  The `knomosis` binary
-refuses kinds 26 to 31 until the L1 step verifier can settle one
-(`Bridge.binaryRule`).
+takes in a blob slot and in its fault-proof leaf, where `RoomFields.sol`
+reads them.
 
 `Action.depositWithFee` is ETH (resource 0) only.  `poolAmount` includes
 `seedAmount`, the bridge-attested slice the L2 law credits to the AMM
@@ -2721,10 +2720,10 @@ should pick deployment-specific salts (e.g.
     contracts (the Workstream-E five, E.1 – E.5; the
     Workstream-H/SB fault-proof five, §15.1; and the GP.11.10
     `KnomosisAmmDisasterRecoveryMultisig`).
-  * `solidity/src/lib/*.sol` — the 15 cross-cutting libraries:
+  * `solidity/src/lib/*.sol` — the cross-cutting libraries:
     `ActionsRoot`, `AmmMath`, `CBEDecode`, `CBEEncode`, `CREATE3`,
     `KnomosisEip712`, `LogChain`,
-    `PolicyTableDecode`, `Secp256k1`, `SignInput`, `SmtMultiVerifier`, `SmtVerifier`, `StepPlan`,
+    `PolicyTableDecode`, `RoomFields`, `RoomSteps`, `Secp256k1`, `SignInput`, `SmtMultiVerifier`, `SmtVerifier`, `StepPlan`,
     `StepWrites`.
   * Genesis Plan §8.7 (Persistence and Logging)
   * Genesis Plan §8.8 (Canonical Encoding)
@@ -2907,7 +2906,7 @@ All contracts immutable per Workstream-E §20 discipline.
 
 `KnomosisStepVMRoot`:
 
-  * `executeStepToRootMulti(bytes32 preStateRoot, uint8 actionKind, bytes actionFields, uint64 signer, uint256 l2LogIndex, OpenedCell[] opened, Proof proof) pure returns (bytes32 postStateRoot)` — `actionKind` is the frozen `Action` dispatcher index (`0..25`; `StepWrites.isAdjudicable` refuses the retired 23 like a never-assigned kind AND the two bulk variants 6 / 7 — `distributeOthers` / `proportionalDilute` are non-adjudicable on L1, their write set being a resource's actor set, which a pre-root holder cannot enumerate; the byte mirrors `actionKindByte` / the frozen kind-byte mapping — production Solidity carries no `ActionKind` enum); `actionFields` is the per-variant `actionFieldsForL1` byte layout; `signer` is the action signer's `ActorId`; `l2LogIndex` is the index the step produces, which `withdraw`'s pending-withdrawal record carries.
+  * `executeStepToRootMulti(bytes32 preStateRoot, uint8 actionKind, bytes actionFields, uint64 signer, uint256 l2LogIndex, OpenedCell[] opened, Proof proof) pure returns (bytes32 postStateRoot)` — `actionKind` is the frozen `Action` dispatcher index (`0..31`; `StepWrites.isAdjudicable` refuses the retired kinds like a never-assigned one AND the two bulk variants 6 / 7 — `distributeOthers` / `proportionalDilute` are non-adjudicable on L1, their write set being a resource's actor set, which a pre-root holder cannot enumerate; the byte mirrors `actionKindByte` / the frozen kind-byte mapping — production Solidity carries no `ActionKind` enum); `actionFields` is the per-variant `actionFieldsForL1` byte layout; `signer` is the action signer's `ActorId`; `l2LogIndex` is the index the step produces, which `withdraw`'s pending-withdrawal record carries and which gives a room action its turn.
   * `widestFrontier(bytes probeFields) pure returns (uint256)` — the
     largest frontier any adjudicable action produces, derived from
     `StepWrites.deriveWriteSet` and `deriveReadSet` rather than
@@ -3345,7 +3344,7 @@ load-bearing entries:
     L1 contracts).
   * `LegalKernel/Bridge/*.lean` (Lean-side surfaces).
   * `solidity/src/contracts/*.sol` (L1 contracts).
-  * `solidity/src/lib/*.sol` (the 15 shared libraries — the
+  * `solidity/src/lib/*.sol` (the shared libraries — the
     load-bearing ones being `KnomosisEip712`, `CBEDecode`,
     `CBEEncode`, `SmtVerifier`, `SmtMultiVerifier`, `CREATE3`,
     `StepWrites`,

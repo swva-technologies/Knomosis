@@ -4,6 +4,8 @@
 //  Copyright (C) 2026  Adam Hall
 pragma solidity 0.8.36;
 
+import {CBEDecode} from "./CBEDecode.sol";
+import {RoomFields} from "./RoomFields.sol";
 import {StepWrites} from "./StepWrites.sol";
 
 /// @title StepPlan
@@ -57,6 +59,9 @@ library StepPlan {
         uint64 creditRecipient;
         /// @dev The units it buys; zero where it buys none.
         uint256 creditUnits;
+        /// @dev The room cells after a room action, in the order of
+        ///      their kinds; empty for every other action.
+        bytes[4] rooms;
     }
 
     /// @notice The actor and the units an action buys budget for.
@@ -167,6 +172,13 @@ library StepPlan {
                 uint64(StepWrites.readFieldUint(fields, 48, 8)),
                 StepWrites.readFieldUint(fields, 8, 32)
             );
+        }
+        if (StepWrites.isPayout(actionKind, fields)) {
+            // enact, of a payout: a transfer out of the room's treasury.
+            (, uint64 recipient, uint256 amount) = StepWrites.payout(fields);
+            (uint64 room,) = CBEDecode.readUint(fields, 0);
+            return StepWrites.deriveTransferBalances(
+                pre0, pre1, RoomFields.treasuryOf(room), recipient, amount);
         }
         // The variants that write no balance cell at all.
         return (pre0, pre1);

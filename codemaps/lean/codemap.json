@@ -15,11 +15,11 @@
       "**/*.lean"
     ],
     "digest_algorithm": "sha256",
-    "source_digest": "654a3c076ed8083615c880f82f29e2685eef2c332cc80fd30139c5e8a6bbe67a"
+    "source_digest": "2be763a257641c33e2263d9a0c3eb94cc05193eab93aec294fa6ad4d17d82ac7"
   },
   "summary": {
     "module_count": 368,
-    "declaration_count": 5750
+    "declaration_count": 5747
   },
   "modules": [
     {
@@ -7509,7 +7509,7 @@
     {
       "module": "LegalKernel.Bridge.PolicyTables",
       "path": "LegalKernel/Bridge/PolicyTables.lean",
-      "declaration_count": 27,
+      "declaration_count": 25,
       "declarations": [
         {
           "kind": "namespace",
@@ -7780,25 +7780,10 @@
         },
         {
           "kind": "def",
-          "name": "roomTags",
-          "line": 298,
-          "called": []
-        },
-        {
-          "kind": "def",
-          "name": "refuseGrant",
+          "name": "binaryRule",
           "line": 301,
           "called": [
-            "KindGrant"
-          ]
-        },
-        {
-          "kind": "def",
-          "name": "binaryRule",
-          "line": 309,
-          "called": [
             "PolicyRule",
-            "refuseGrant",
             "refuseKindGrant",
             "reserveSwapBindingGrant",
             "selfBoundGrant"
@@ -7807,7 +7792,7 @@
         {
           "kind": "theorem",
           "name": "binaryRule_allows",
-          "line": 318,
+          "line": 310,
           "called": [
             "Action",
             "Action.amount?",
@@ -7820,12 +7805,9 @@
             "PolicyRule.allows",
             "PolicyRule.grantFor",
             "binaryRule",
-            "refuseGrant",
             "refuseKindGrant",
             "reserveSwapBindingGrant",
             "reserveSwapUserBinding",
-            "room",
-            "roomTags",
             "selfBoundGrant",
             "signerBinding",
             "unbackedMoverTags"
@@ -7834,7 +7816,7 @@
         {
           "kind": "theorem",
           "name": "deploymentTable_row_binds",
-          "line": 339,
+          "line": 324,
           "called": [
             "Action",
             "Action.amount?",
@@ -7854,7 +7836,6 @@
             "gasPoolGrant",
             "gasPoolRow",
             "reserveSwapUserBinding",
-            "roomTags",
             "signerBinding",
             "unbackedMoverTags"
           ]
@@ -7862,7 +7843,7 @@
         {
           "kind": "def",
           "name": "binaryTable",
-          "line": 361,
+          "line": 346,
           "called": [
             "AmmReserveConfig",
             "GasPoolConfig",
@@ -7874,7 +7855,7 @@
         {
           "kind": "theorem",
           "name": "binaryTable_agrees",
-          "line": 373,
+          "line": 358,
           "called": [
             "Action",
             "ActorId",
@@ -7893,7 +7874,6 @@
             "deploymentTable_row_binds",
             "permits",
             "reserveSwapBindingRule_allows",
-            "roomTags",
             "signerBinding",
             "unbackedMoverTags"
           ]
@@ -7901,7 +7881,7 @@
         {
           "kind": "theorem",
           "name": "binaryTable_bridgeBacked",
-          "line": 417,
+          "line": 402,
           "called": [
             "AmmReserveConfig",
             "BridgeBackedPolicy",
@@ -7925,7 +7905,7 @@
         {
           "kind": "theorem",
           "name": "binaryTable_faultProofOnly",
-          "line": 428,
+          "line": 413,
           "called": [
             "AmmReserveConfig",
             "GasPoolConfig",
@@ -17988,19 +17968,21 @@
         {
           "kind": "def",
           "name": "openedState",
-          "line": 557,
+          "line": 558,
           "called": [
             "CellTag",
             "CellValueReader",
             "ExtendedState",
             "applyCellWrites",
-            "empty"
+            "cells",
+            "empty",
+            "getCellValue"
           ]
         },
         {
           "kind": "theorem",
           "name": "cellDatum_applyCellWrites",
-          "line": 562,
+          "line": 565,
           "called": [
             "CellTag",
             "ExtendedState",
@@ -18018,7 +18000,7 @@
         {
           "kind": "theorem",
           "name": "openedState_of_reads",
-          "line": 586,
+          "line": 589,
           "called": [
             "CellDatum.value",
             "CellTag",
@@ -18029,6 +18011,7 @@
             "FaultProof",
             "KeyRegistry.empty",
             "LegalKernel",
+            "applyCellWrites",
             "canonicalAbsentValue",
             "cellDatum",
             "cellDatum_applyCellWrites",
@@ -40202,7 +40185,6 @@
             "proportionalDilute",
             "reserveSwap",
             "resources",
-            "roomTags",
             "rule",
             "runtimeFoldLogged_adjudicable",
             "runtimeStep_ok_adjudicable",
@@ -45124,17 +45106,21 @@
             "actionKindByte",
             "burn",
             "cells",
+            "charterHash",
             "deposit",
             "depositWithFee",
             "distributeOthers",
             "fixtureBase",
             "freezeResource",
             "mint",
+            "payout",
             "probes",
             "proportionalDilute",
             "reclaimAmmReserves",
             "reserveSwap",
             "reward",
+            "room",
+            "rule",
             "transfer",
             "withdraw"
           ]
@@ -45142,7 +45128,7 @@
         {
           "kind": "def",
           "name": "absentValueProbeTags",
-          "line": 503,
+          "line": 512,
           "called": [
             "CellTag",
             "balance",
@@ -45153,7 +45139,7 @@
         {
           "kind": "def",
           "name": "absentValueGoldens",
-          "line": 512,
+          "line": 521,
           "called": [
             "canonicalAbsentValue"
           ]
@@ -45161,7 +45147,7 @@
         {
           "kind": "def",
           "name": "tests",
-          "line": 521,
+          "line": 530,
           "called": [
             "LegalKernel.Test.Bridge.CrossCheck.StepVM",
             "absentValueGoldens",
@@ -54464,7 +54450,7 @@
         {
           "kind": "structure",
           "name": "GenCase",
-          "line": 363,
+          "line": 371,
           "called": [
             "ExtendedState",
             "SignedAction"
@@ -54473,7 +54459,7 @@
         {
           "kind": "def",
           "name": "genConfig",
-          "line": 372,
+          "line": 380,
           "called": [
             "RuntimeConfig",
             "deploymentId",
@@ -54486,7 +54472,7 @@
         {
           "kind": "def",
           "name": "preferredSigner",
-          "line": 378,
+          "line": 386,
           "called": [
             "ActorId",
             "Gen",
@@ -54498,7 +54484,7 @@
         {
           "kind": "def",
           "name": "genCase",
-          "line": 384,
+          "line": 392,
           "called": [
             "Gen",
             "GenCase",
@@ -54514,6 +54500,7 @@
             "genState",
             "liveActionTags",
             "mockSign",
+            "passed",
             "pick",
             "preferredSigner",
             "range",
@@ -54524,7 +54511,7 @@
         {
           "kind": "def",
           "name": "genCases",
-          "line": 408,
+          "line": 424,
           "called": [
             "GenCase",
             "genCase",
@@ -54535,7 +54522,7 @@
         {
           "kind": "inductive",
           "name": "StepVerdict",
-          "line": 418,
+          "line": 434,
           "called": [
             "accepted"
           ]
@@ -54543,7 +54530,7 @@
         {
           "kind": "def",
           "name": "GenCase.verdict",
-          "line": 428,
+          "line": 444,
           "called": [
             "GenCase",
             "StepVerdict",
@@ -54555,7 +54542,7 @@
         {
           "kind": "def",
           "name": "GenCase.preHolds",
-          "line": 436,
+          "line": 452,
           "called": [
             "GenCase"
           ]
@@ -54563,7 +54550,7 @@
         {
           "kind": "def",
           "name": "GenCase.crossing",
-          "line": 441,
+          "line": 457,
           "called": [
             "GenCase",
             "widthGate"
@@ -54572,7 +54559,7 @@
         {
           "kind": "def",
           "name": "GenCase.frontier",
-          "line": 445,
+          "line": 461,
           "called": [
             "CellTag",
             "GenCase",
@@ -54583,7 +54570,7 @@
         {
           "kind": "def",
           "name": "GenCase.presentAbsent",
-          "line": 449,
+          "line": 465,
           "called": [
             "GenCase",
             "hashBytes",
@@ -54594,7 +54581,7 @@
         {
           "kind": "def",
           "name": "GenCase.duplicateCells",
-          "line": 455,
+          "line": 471,
           "called": [
             "GenCase",
             "LegalKernel.Test.Gen",
@@ -54893,7 +54880,7 @@
         {
           "kind": "def",
           "name": "mutations",
-          "line": 134,
+          "line": 137,
           "called": [
             "Mutation"
           ]
@@ -54901,7 +54888,7 @@
         {
           "kind": "def",
           "name": "forgeBytes",
-          "line": 141,
+          "line": 144,
           "called": [
             "Gen",
             "below",
@@ -54911,7 +54898,7 @@
         {
           "kind": "def",
           "name": "damageBytes",
-          "line": 150,
+          "line": 153,
           "called": [
             "Gen",
             "below",
@@ -54923,7 +54910,7 @@
         {
           "kind": "def",
           "name": "openCells",
-          "line": 162,
+          "line": 165,
           "called": [
             "CellTag",
             "ExtendedState",
@@ -54937,7 +54924,7 @@
         {
           "kind": "def",
           "name": "genOtherCell",
-          "line": 166,
+          "line": 169,
           "called": [
             "CellTag",
             "Gen",
@@ -54948,7 +54935,7 @@
         {
           "kind": "def",
           "name": "Mutation.apply",
-          "line": 171,
+          "line": 174,
           "called": [
             "CellTag",
             "ExtendedState",
@@ -54966,14 +54953,16 @@
             "hashBytes",
             "openCells",
             "pick",
+            "range",
             "smtCellKey",
-            "uint256BE"
+            "uint256BE",
+            "weighted"
           ]
         },
         {
           "kind": "structure",
           "name": "Attempt",
-          "line": 240,
+          "line": 247,
           "called": [
             "MultiBundle",
             "Mutation",
@@ -54984,13 +54973,13 @@
         {
           "kind": "def",
           "name": "fieldKinds",
-          "line": 254,
+          "line": 261,
           "called": []
         },
         {
           "kind": "def",
           "name": "attempts",
-          "line": 259,
+          "line": 267,
           "called": [
             "Attempt",
             "Gen",
@@ -55001,6 +54990,7 @@
             "fieldKinds",
             "hashBytes",
             "openedAt",
+            "range",
             "shape",
             "stepMultiBundle",
             "verifierPostRootMulti"
@@ -55009,7 +54999,7 @@
         {
           "kind": "def",
           "name": "proofAbi",
-          "line": 279,
+          "line": 292,
           "called": [
             "Abi",
             "SmtMultiProof",
@@ -55020,7 +55010,7 @@
         {
           "kind": "def",
           "name": "attemptAbi",
-          "line": 284,
+          "line": 297,
           "called": [
             "Abi",
             "Attempt",
@@ -55035,7 +55025,7 @@
         {
           "kind": "def",
           "name": "caseLine",
-          "line": 297,
+          "line": 310,
           "called": [
             "Attempt",
             "GenCase",
@@ -55049,7 +55039,7 @@
         {
           "kind": "def",
           "name": "write",
-          "line": 307,
+          "line": 320,
           "called": [
             "Gen",
             "Rng.ofSeed",
@@ -55057,7 +55047,6 @@
             "caseLine",
             "genCase",
             "isKeccak256Linked",
-            "l1ActionTags",
             "run",
             "seed"
           ]
@@ -55065,7 +55054,7 @@
         {
           "kind": "def",
           "name": "tests",
-          "line": 322,
+          "line": 335,
           "called": [
             "FaultProofAdjudicable",
             "LegalKernel.Test.Gen.StepCorpus",
@@ -58422,7 +58411,7 @@
     {
       "module": "LegalKernel.Test.RetiredTags",
       "path": "LegalKernel/Test/RetiredTags.lean",
-      "declaration_count": 6,
+      "declaration_count": 5,
       "declarations": [
         {
           "kind": "namespace",
@@ -58450,14 +58439,8 @@
         },
         {
           "kind": "def",
-          "name": "l1ActionTags",
-          "line": 35,
-          "called": []
-        },
-        {
-          "kind": "def",
           "name": "liveEventTags",
-          "line": 38,
+          "line": 33,
           "called": [
             "LegalKernel.Test"
           ]

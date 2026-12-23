@@ -554,9 +554,12 @@ theorem writeSetComplete_of_field_footprints
 /-! ## A state from opened cells -/
 
 /-- The empty state with the cells `ts` written as `read` gives them;
-    `none` when `read` lacks one. -/
-def openedState (read : CellValueReader) (ts : List CellTag) : Option ExtendedState :=
-  (ts.mapM fun t => (read t).map (t, ·)).map (applyCellWrites .empty)
+    `none` when `read` lacks one, or gives a room cell bytes that are not a
+    value's encoding.  Any other cell's own derivation refuses such bytes. -/
+def openedState (read : CellValueReader) (ts : List CellTag) : Option ExtendedState := do
+  let cells ← ts.mapM fun t => (read t).map (t, ·)
+  let es := applyCellWrites .empty cells
+  if cells.all fun (t, v) => !t.isRoom || getCellValue es t == v then some es else none
 
 /-- Writing a state's own values into another makes the two hold the same
     wherever a value was written or they already agreed. -/
@@ -597,8 +600,16 @@ theorem openedState_of_reads (es : ExtendedState) (h_bounds : ExtendedState.Cano
       rw [List.mapM_cons, h_read t List.mem_cons_self,
         ih fun u hu => h_read u (List.mem_cons_of_mem _ hu)]
       rfl
-  refine ⟨_, by unfold openedState; rw [h_ws]; rfl, fun t ht =>
-    cellDatum_applyCellWrites es h_bounds ts .empty (fun t h_kind _ => ?_) t (.inl ht)⟩
+  have h_datum : ∀ t ∈ ts, cellDatum (applyCellWrites .empty
+      (ts.map fun u => (u, getCellValue es u))) t = cellDatum es t := fun t ht =>
+    cellDatum_applyCellWrites es h_bounds ts .empty (fun t h_kind _ => ?_) t (.inl ht)
+  · refine ⟨_, ?_, h_datum⟩
+    unfold openedState
+    rw [h_ws]
+    refine if_pos (List.all_eq_true.mpr fun c hc => ?_)
+    obtain ⟨t, ht, rfl⟩ := List.mem_map.mp hc
+    rw [Bool.or_eq_true, beq_iff_eq, getCellValue_eq_value, h_datum t ht, ← getCellValue_eq_value]
+    exact .inr rfl
   rw [getCellValue_eq_value]
   cases t <;> first
     | exact Bool.noConfusion h_kind
