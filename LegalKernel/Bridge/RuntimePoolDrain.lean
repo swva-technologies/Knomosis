@@ -101,15 +101,19 @@ theorem pool_drain_bounded_on_runtime_trace (cfg : RuntimeConfig)
 /-- **The binary's table lets no one but the pool debit it.**  Every
     signer but the pool is bound to its own principal
     (`binaryTable_agrees`), the reserve's swap binds the reserve, and
-    burns are refused.  Strategy: by action, from `signerBinding`. -/
+    burns are refused; a room pays from its treasury.  Strategy: by action, from `signerBinding`. -/
 @[api] theorem binaryTable_poolGuarded (gas : Option GasPoolConfig)
     (amm : Option AmmReserveConfig) (rLeg : ResourceId) :
     PoolGuardedPolicy (binaryTable gas amm).toPolicy rLeg := by
   intro signer act hne hauth
   obtain ⟨_, hu, _, hrsv, hbind⟩ := (binaryTable_agrees gas amm signer act).1 hauth
-  have hres : ammReserveActor ≠ gasPoolActor := by decide
+  have hne := hne.symm
+  have hres : gasPoolActor ≠ ammReserveActor := by decide
+  have hroom (a : Governance.RoomAction) (x : ActorId) (v : Amount) :
+      a.payment? ≠ some (rLeg, gasPoolActor, x, v) :=
+    fun h => a.payment?_ne h (by decide : gasPoolActor < _) rfl
   cases act <;>
-    simp_all [Action.doesNotDebitPoolAt, Action.principal?,
+    simp_all [Action.doesNotDebitPoolAt, Action.debits, Action.principal?,
       Option.all, reserveSwapUserBinding, unbackedMoverTags, Action.tag]
 
 /-- **The binary's pool row is the gas-pool authority.**  With a gas

@@ -182,7 +182,7 @@ def tests : List TestCase :=
           let _nd : getBalance es0.base 0 gasPoolActor ≤
               getBalance post.base 0 gasPoolActor :=
             pool_nondecreasing_of_does_not_debit mockVerify pol testDeploymentId es0 st 0 hb
-              (Or.inr (by decide))
+              (by decide)
         else
           throw <| IO.userError "pol rejected an external self-sender transfer"
     }

@@ -52,7 +52,7 @@ section Maps
 variable {κ V : Type} {cmp : κ → κ → Ordering} [TransCmp cmp] [LawfulEqCmp cmp]
 
 /-- An entry of a written map is the written one or an old one. -/
-private theorem get_insert_cases (m : TreeMap κ V cmp) (k k' : κ) (v v' : V)
+theorem get_insert_cases (m : TreeMap κ V cmp) (k k' : κ) (v v' : V)
     (h : (m.insert k v)[k']? = some v') : (k' = k ∧ v' = v) ∨ m[k']? = some v' := by
   rw [TreeMap.getElem?_insert] at h
   split at h
@@ -75,7 +75,7 @@ end Maps
 /-- Every field a successful step leaves, except the budget table: the
     budget leg writes `budgets` only, so the rest are the
     unbudgeted bridge step's, which are read off by definition. -/
-private theorem runtimeStep_fields (cfg : RuntimeConfig) (es es' : ExtendedState)
+theorem runtimeStep_fields (cfg : RuntimeConfig) (es es' : ExtendedState)
     (idx : Nat) (st : SignedAction) (hok : runtimeStep cfg es idx st = .ok es') :
     es'.base = step_impl es.base (Action.toTransition st.action st.signer) ∧
     (∀ a, expectsNonce es' a ≤ expectsNonce es a + 1) ∧

@@ -566,6 +566,77 @@ status: approved
         x1.state.bridge.consumed.contains x3 = Bool.false
 ```
 
+## LegalKernel.Runtime.vote_counted_once
+status: proposed
+```lean
+∀ (x0 : LegalKernel.Runtime.RuntimeConfig) (x1 : LegalKernel.Runtime.ReplayPoint)
+  (x2 : List LegalKernel.Authority.SignedAction),
+  (List.filterMap LegalKernel.Runtime.ballotKey
+      (LegalKernel.Runtime.runtimeFoldLogged x0 x1 x2)).Nodup
+```
+
+## LegalKernel.Runtime.tally_eq_votes_cast
+status: approved
+```lean
+∀ (x0 : LegalKernel.Runtime.RuntimeConfig) (x1 : LegalKernel.Runtime.ReplayPoint)
+  (x2 : List LegalKernel.Authority.SignedAction),
+  x1.state.governance = LegalKernel.Governance.GovernanceState.empty →
+    ∀ {x4 : LegalKernel.Governance.RoomId} {x5 : LegalKernel.Governance.ProposalId}
+      {x6 : LegalKernel.Governance.Proposal},
+      (LegalKernel.Runtime.runtimeFold x0 x1 x2).state.governance.proposal? x4 x5 = Option.some x6 →
+        ∀ (x8 : LegalKernel.Governance.Choice),
+          x6.count x8 =
+            (List.filter (LegalKernel.Runtime.isBallot x4 x5 x8)
+                (LegalKernel.Runtime.runtimeFoldLogged x0 x1 x2)).length
+```
+
+## LegalKernel.Runtime.enacted_requires_quorum
+status: approved
+```lean
+∀ (x0 : LegalKernel.Runtime.RuntimeConfig) (x1 : LegalKernel.Runtime.ReplayPoint)
+  (x2 : List LegalKernel.Authority.SignedAction),
+  x1.state.governance = LegalKernel.Governance.GovernanceState.empty →
+    ∀ {x4 : LegalKernel.Governance.RoomId} {x5 : LegalKernel.Governance.ProposalId}
+      {x6 : LegalKernel.Governance.Proposal},
+      (LegalKernel.Runtime.runtimeFold x0 x1 x2).state.governance.proposal? x4 x5 = Option.some x6 →
+        x6.outcome = LegalKernel.Governance.Outcome.enacted →
+          x6.rule.quorumBps.toNat * x6.electorate.toNat ≤
+              10000 *
+                (x6.count LegalKernel.Governance.Choice.approve +
+                    x6.count LegalKernel.Governance.Choice.reject +
+                  x6.count LegalKernel.Governance.Choice.abstain) ∧
+            x6.rule.thresholdBps.toNat *
+                (x6.count LegalKernel.Governance.Choice.approve +
+                  x6.count LegalKernel.Governance.Choice.reject) <
+              10000 * x6.count LegalKernel.Governance.Choice.approve
+```
+
+## LegalKernel.Runtime.treasury_outflow_requires_enactment
+status: proposed
+```lean
+∀ (x0 : LegalKernel.Runtime.RuntimeConfig) (x1 : LegalKernel.Runtime.ReplayPoint)
+  (x2 : List LegalKernel.Authority.SignedAction),
+  x1.state.governance = LegalKernel.Governance.GovernanceState.empty →
+    ∀ (x4 : LegalKernel.Governance.RoomId),
+      x4 < LegalKernel.Governance.firstTreasury →
+        ∀ (x6 : LegalKernel.ResourceId),
+          have x7 :=
+            List.filterMap (LegalKernel.Runtime.payoutFrom x4 x6)
+              (LegalKernel.Runtime.runtimeFoldLogged x0 x1 x2);
+          LegalKernel.getBalance x1.state.base x6 (LegalKernel.Governance.treasuryOf x4) ≤
+              LegalKernel.getBalance (LegalKernel.Runtime.runtimeFold x0 x1 x2).state.base x6
+                  (LegalKernel.Governance.treasuryOf x4) +
+                (List.map Prod.snd x7).sum ∧
+            (List.map Prod.fst x7).Nodup ∧
+              ∀ (x8 : LegalKernel.Governance.ProposalId × LegalKernel.Amount),
+                x8 ∈ x7 →
+                  ∃ x10,
+                    (LegalKernel.Runtime.runtimeFold x0 x1 x2).state.governance.proposal? x4
+                          x8.fst =
+                        Option.some x10 ∧
+                      x10.outcome = LegalKernel.Governance.Outcome.enacted
+```
+
 ## LegalKernel.FaultProof.adjacent_divBelow_ne
 status: approved
 ```lean

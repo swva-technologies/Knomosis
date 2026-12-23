@@ -81,6 +81,13 @@ def RoomAction.payment? : RoomAction → Option (ResourceId × ActorId × ActorI
     some (resource, treasuryOf room, recipient, amount)
   | _ => none
 
+/-- A payment comes out of a treasury. -/
+theorem RoomAction.payment?_ne {a : RoomAction} {r : ResourceId} {treasury recipient : ActorId}
+    {amount : Amount} (h : a.payment? = some (r, treasury, recipient, amount)) {other : ActorId}
+    (hother : other < firstTreasury) : treasury ≠ other := by
+  rcases a with _ | _ | _ | _ | _ | ⟨room, _, _ | _ | _⟩ <;> cases h
+  exact treasuryOf_ne hother room
+
 /-! ## Rules and tallies -/
 
 /-- Slots in a turn (`docs/planning/blob_da_design.md` §5). -/

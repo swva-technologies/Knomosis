@@ -15,11 +15,11 @@
       "**/*.lean"
     ],
     "digest_algorithm": "sha256",
-    "source_digest": "c73b5ffa788f01f498c52f9f0ce85cbadf1d6831b31099815f28ab8dbbd117ba"
+    "source_digest": "c2bb53a1b7585a12b5779bd729e063fb4748871b0136d7451d421d37dd29b7d0"
   },
   "summary": {
-    "module_count": 364,
-    "declaration_count": 5658
+    "module_count": 367,
+    "declaration_count": 5742
   },
   "modules": [
     {
@@ -714,13 +714,13 @@
         {
           "kind": "namespace",
           "name": "LegalKernel",
-          "line": 316,
+          "line": 318,
           "called": []
         },
         {
           "kind": "def",
           "name": "kernelVersion",
-          "line": 332,
+          "line": 334,
           "called": [
             "LegalKernel"
           ]
@@ -1262,7 +1262,7 @@
     {
       "module": "LegalKernel.Authority.GovernanceGate",
       "path": "LegalKernel/Authority/GovernanceGate.lean",
-      "declaration_count": 4,
+      "declaration_count": 5,
       "declarations": [
         {
           "kind": "namespace",
@@ -1278,11 +1278,12 @@
         },
         {
           "kind": "def",
-          "name": "Action.controls",
-          "line": 33,
+          "name": "Action.debits",
+          "line": 32,
           "called": [
             "Action",
             "ActorId",
+            "ResourceId",
             "burn",
             "deposit",
             "depositWithFee",
@@ -1300,8 +1301,17 @@
         },
         {
           "kind": "def",
+          "name": "Action.controls",
+          "line": 45,
+          "called": [
+            "Action",
+            "ActorId"
+          ]
+        },
+        {
+          "kind": "def",
           "name": "nextGovernance",
-          "line": 48,
+          "line": 53,
           "called": [
             "Action",
             "ActorId",
@@ -7928,18 +7938,18 @@
     {
       "module": "LegalKernel.Bridge.PoolDrainBound",
       "path": "LegalKernel/Bridge/PoolDrainBound.lean",
-      "declaration_count": 27,
+      "declaration_count": 30,
       "declarations": [
         {
           "kind": "namespace",
           "name": "LegalKernel",
-          "line": 59,
+          "line": 60,
           "called": []
         },
         {
           "kind": "namespace",
           "name": "Bridge",
-          "line": 60,
+          "line": 61,
           "called": [
             "LegalKernel.Authority"
           ]
@@ -7947,13 +7957,13 @@
         {
           "kind": "theorem",
           "name": "drain_eth_step_arith",
-          "line": 74,
+          "line": 75,
           "called": []
         },
         {
           "kind": "def",
           "name": "legCap",
-          "line": 84,
+          "line": 85,
           "called": [
             "Amount",
             "ResourceId",
@@ -7964,7 +7974,7 @@
         {
           "kind": "theorem",
           "name": "legCap_zero",
-          "line": 88,
+          "line": 89,
           "called": [
             "Amount",
             "legCap",
@@ -7975,7 +7985,7 @@
         {
           "kind": "theorem",
           "name": "legCap_one",
-          "line": 91,
+          "line": 92,
           "called": [
             "Amount",
             "legCap",
@@ -7986,7 +7996,7 @@
         {
           "kind": "theorem",
           "name": "step_impl_nondecreasing_of_apply_nondecreasing",
-          "line": 102,
+          "line": 103,
           "called": [
             "ActorId",
             "ResourceId",
@@ -7999,7 +8009,7 @@
         {
           "kind": "theorem",
           "name": "getBalance_credit_nondecreasing",
-          "line": 114,
+          "line": 115,
           "called": [
             "ActorId",
             "Amount",
@@ -8014,7 +8024,7 @@
         {
           "kind": "theorem",
           "name": "getBalance_foldl_credit_nondecreasing",
-          "line": 133,
+          "line": 134,
           "called": [
             "ActorId",
             "Amount",
@@ -8029,7 +8039,7 @@
         {
           "kind": "theorem",
           "name": "gasPoolActorAuthorized_gasPool_imp_transfer",
-          "line": 160,
+          "line": 161,
           "called": [
             "Action",
             "Amount",
@@ -8044,7 +8054,7 @@
         {
           "kind": "theorem",
           "name": "getBalance_pool_transfer_self_leg",
-          "line": 182,
+          "line": 183,
           "called": [
             "Amount",
             "ResourceId",
@@ -8060,7 +8070,7 @@
         {
           "kind": "theorem",
           "name": "getBalance_pool_transfer_other_leg",
-          "line": 194,
+          "line": 195,
           "called": [
             "Amount",
             "ResourceId",
@@ -8074,7 +8084,7 @@
         {
           "kind": "theorem",
           "name": "pool_signed_step_drain_le",
-          "line": 213,
+          "line": 214,
           "called": [
             "Action.toTransition",
             "AdmissibleWith",
@@ -8105,7 +8115,7 @@
         {
           "kind": "theorem",
           "name": "pool_signed_step_drain_le_eth",
-          "line": 254,
+          "line": 255,
           "called": [
             "AdmissibleWith",
             "Amount",
@@ -8127,7 +8137,7 @@
         {
           "kind": "theorem",
           "name": "pool_signed_step_drain_le_bold",
-          "line": 268,
+          "line": 269,
           "called": [
             "AdmissibleWith",
             "Amount",
@@ -8149,7 +8159,7 @@
         {
           "kind": "theorem",
           "name": "pool_balance_eth_leg_independent_of_bold_actions",
-          "line": 289,
+          "line": 290,
           "called": [
             "AdmissibleWith",
             "Amount",
@@ -8172,7 +8182,7 @@
         {
           "kind": "theorem",
           "name": "pool_balance_bold_leg_independent_of_eth_actions",
-          "line": 309,
+          "line": 310,
           "called": [
             "AdmissibleWith",
             "Amount",
@@ -8195,7 +8205,7 @@
         {
           "kind": "theorem",
           "name": "per_resource_pool_independence",
-          "line": 331,
+          "line": 332,
           "called": [
             "Amount",
             "ResourceId",
@@ -8207,24 +8217,81 @@
           ]
         },
         {
-          "kind": "def",
-          "name": "Action.doesNotDebitPoolAt",
-          "line": 357,
+          "kind": "theorem",
+          "name": "ne_of_not_mem_debits",
+          "line": 345,
+          "called": [
+            "ActorId",
+            "ResourceId"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "debit_credit_nondecreasing",
+          "line": 353,
+          "called": [
+            "ActorId",
+            "Amount",
+            "ResourceId",
+            "State",
+            "getBalance",
+            "getBalance_credit_nondecreasing",
+            "getBalance_setBalance_other",
+            "setBalance"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "balance_nondecreasing_of_not_debited",
+          "line": 364,
           "called": [
             "Action",
+            "Action.debits",
+            "Action.toTransition",
             "ActorId",
             "ResourceId",
+            "State",
+            "ammReserveActor",
             "burn",
+            "debit_credit_nondecreasing",
+            "deposit",
+            "depositWithFee",
+            "distributeOthers",
+            "freezeResource",
             "gasPoolActor",
+            "getBalance",
+            "getBalance_credit_nondecreasing",
+            "getBalance_foldl_credit_nondecreasing",
+            "getBalance_setBalance_other",
+            "mint",
+            "ne_of_not_mem_debits",
+            "proportionalDilute",
+            "reclaimAmmReserves",
             "reserveSwap",
+            "reward",
+            "room",
+            "step_impl",
+            "step_impl_nondecreasing_of_apply_nondecreasing",
             "transfer",
             "withdraw"
           ]
         },
         {
+          "kind": "def",
+          "name": "Action.doesNotDebitPoolAt",
+          "line": 416,
+          "called": [
+            "Action",
+            "ActorId",
+            "ResourceId",
+            "gasPoolActor",
+            "reclaimAmmReserves"
+          ]
+        },
+        {
           "kind": "instance",
           "name": "Action.doesNotDebitPoolAt_decidable",
-          "line": 376,
+          "line": 422,
           "called": [
             "Action",
             "Action.doesNotDebitPoolAt",
@@ -8235,12 +8302,10 @@
         {
           "kind": "theorem",
           "name": "pool_nondecreasing_of_does_not_debit",
-          "line": 394,
+          "line": 431,
           "called": [
+            "Action.debits",
             "Action.doesNotDebitPoolAt",
-            "Action.toTransition",
-            "ActorId",
-            "Amount",
             "AuthorityPolicy",
             "BridgeAdmissibleWith",
             "ExtendedState",
@@ -8248,37 +8313,20 @@
             "ResourceId",
             "Signature",
             "SignedAction",
+            "ammReserveActor",
             "apply_admissible_with",
             "apply_admissible_with_base",
+            "balance_nondecreasing_of_not_debited",
             "base",
-            "burn",
-            "deposit",
-            "depositWithFee",
-            "distributeOthers",
-            "freezeResource",
             "gasPoolActor",
             "getBalance",
-            "getBalance_credit_nondecreasing",
-            "getBalance_foldl_credit_nondecreasing",
-            "getBalance_setBalance_other",
-            "key",
-            "mint",
-            "proportionalDilute",
-            "reclaimAmmReserves",
-            "reserveSwap",
-            "reward",
-            "room",
-            "setBalance",
-            "step_impl_nondecreasing_of_apply_nondecreasing",
-            "transfer",
-            "weiPerBudgetUnit",
-            "withdraw"
+            "reclaimAmmReserves"
           ]
         },
         {
           "kind": "theorem",
           "name": "apply_bridge_admissible_with_budget_base_eq_apply",
-          "line": 583,
+          "line": 457,
           "called": [
             "AuthorityPolicy",
             "BridgeAdmissibleWith",
@@ -8295,7 +8343,7 @@
         {
           "kind": "theorem",
           "name": "pool_signed_step_drain_le_budget",
-          "line": 596,
+          "line": 470,
           "called": [
             "Amount",
             "AuthorityPolicy",
@@ -8319,7 +8367,7 @@
         {
           "kind": "theorem",
           "name": "pool_nondecreasing_of_does_not_debit_budget",
-          "line": 613,
+          "line": 487,
           "called": [
             "Action.doesNotDebitPoolAt",
             "AuthorityPolicy",
@@ -8339,7 +8387,7 @@
         {
           "kind": "theorem",
           "name": "pool_paid_for_credit",
-          "line": 633,
+          "line": 507,
           "called": [
             "Action.toTransition",
             "AdmissibleWith",
@@ -8368,13 +8416,13 @@
         {
           "kind": "theorem",
           "name": "covers_arith",
-          "line": 672,
+          "line": 546,
           "called": []
         },
         {
           "kind": "theorem",
           "name": "pool_covers_budget_step",
-          "line": 682,
+          "line": 556,
           "called": [
             "Action.doesNotDebitPoolAt",
             "AuthorityPolicy",
@@ -9366,10 +9414,13 @@
           "name": "binaryTable_poolGuarded",
           "line": 104,
           "called": [
+            "Action.debits",
             "Action.doesNotDebitPoolAt",
             "Action.principal?",
             "Action.tag",
+            "ActorId",
             "AmmReserveConfig",
+            "Amount",
             "GasPoolConfig",
             "PoolGuardedPolicy",
             "ResourceId",
@@ -9384,7 +9435,7 @@
         {
           "kind": "theorem",
           "name": "binaryTable_pool_authorized",
-          "line": 117,
+          "line": 121,
           "called": [
             "Action",
             "AmmReserveConfig",
@@ -13407,6 +13458,7 @@
             "Encodable",
             "Outcome",
             "decode",
+            "enacted",
             "encode"
           ]
         },
@@ -28111,7 +28163,7 @@
     {
       "module": "LegalKernel.Governance.Action",
       "path": "LegalKernel/Governance/Action.lean",
-      "declaration_count": 21,
+      "declaration_count": 22,
       "declarations": [
         {
           "kind": "namespace",
@@ -28211,15 +28263,29 @@
           ]
         },
         {
+          "kind": "theorem",
+          "name": "RoomAction.payment?_ne",
+          "line": 84,
+          "called": [
+            "ActorId",
+            "Amount",
+            "ResourceId",
+            "RoomAction",
+            "firstTreasury",
+            "room",
+            "treasuryOf_ne"
+          ]
+        },
+        {
           "kind": "def",
           "name": "slotsPerTurn",
-          "line": 86,
+          "line": 93,
           "called": []
         },
         {
           "kind": "def",
           "name": "turnOf",
-          "line": 89,
+          "line": 96,
           "called": [
             "Turn",
             "slotsPerTurn"
@@ -28228,7 +28294,7 @@
         {
           "kind": "def",
           "name": "VoteRule.valid",
-          "line": 93,
+          "line": 100,
           "called": [
             "VoteRule"
           ]
@@ -28236,7 +28302,7 @@
         {
           "kind": "def",
           "name": "Effect.valid",
-          "line": 97,
+          "line": 104,
           "called": [
             "Effect",
             "payout"
@@ -28245,7 +28311,7 @@
         {
           "kind": "def",
           "name": "Effect.cancellable",
-          "line": 103,
+          "line": 110,
           "called": [
             "Effect",
             "payout"
@@ -28254,7 +28320,7 @@
         {
           "kind": "def",
           "name": "Room.ruleFor",
-          "line": 108,
+          "line": 115,
           "called": [
             "Effect",
             "Room",
@@ -28265,7 +28331,7 @@
         {
           "kind": "def",
           "name": "Room.enact",
-          "line": 113,
+          "line": 120,
           "called": [
             "Effect",
             "Room",
@@ -28279,14 +28345,6 @@
         {
           "kind": "def",
           "name": "Proposal.passes",
-          "line": 120,
-          "called": [
-            "Proposal"
-          ]
-        },
-        {
-          "kind": "def",
-          "name": "Proposal.closes",
           "line": 127,
           "called": [
             "Proposal"
@@ -28294,8 +28352,16 @@
         },
         {
           "kind": "def",
+          "name": "Proposal.closes",
+          "line": 134,
+          "called": [
+            "Proposal"
+          ]
+        },
+        {
+          "kind": "def",
           "name": "Proposal.enactable",
-          "line": 130,
+          "line": 137,
           "called": [
             "Proposal",
             "Turn"
@@ -28304,7 +28370,7 @@
         {
           "kind": "def",
           "name": "Proposal.addVote",
-          "line": 135,
+          "line": 142,
           "called": [
             "Choice",
             "Proposal"
@@ -28313,7 +28379,7 @@
         {
           "kind": "def",
           "name": "RoomAction.apply",
-          "line": 145,
+          "line": 152,
           "called": [
             "ActorId",
             "Governance",
@@ -28322,6 +28388,7 @@
             "RoomAction",
             "Turn",
             "charterHash",
+            "enacted",
             "exitAddress",
             "firstTreasury",
             "opened",
@@ -28415,7 +28482,9 @@
           "kind": "inductive",
           "name": "Outcome",
           "line": 92,
-          "called": []
+          "called": [
+            "enacted"
+          ]
         },
         {
           "kind": "inductive",
@@ -31598,9 +31667,331 @@
       ]
     },
     {
+      "module": "LegalKernel.Meta.GovernanceWitnesses",
+      "path": "LegalKernel/Meta/GovernanceWitnesses.lean",
+      "declaration_count": 25,
+      "declarations": [
+        {
+          "kind": "namespace",
+          "name": "LegalKernel",
+          "line": 28,
+          "called": []
+        },
+        {
+          "kind": "namespace",
+          "name": "Meta",
+          "line": 29,
+          "called": [
+            "LegalKernel.Authority",
+            "LegalKernel.Bridge",
+            "LegalKernel.Runtime"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "roomCfg",
+          "line": 39,
+          "called": [
+            "RuntimeConfig",
+            "deploymentId",
+            "empty",
+            "policy"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "roomGenesis",
+          "line": 44,
+          "called": [
+            "ExtendedState",
+            "ExtendedState.empty",
+            "base",
+            "empty",
+            "setBalance",
+            "treasuryOf"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "roomRule",
+          "line": 53,
+          "called": [
+            "VoteRule"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "roomPayout",
+          "line": 57,
+          "called": [
+            "Effect",
+            "payout"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "signed",
+          "line": 60,
+          "called": [
+            "ActorId",
+            "RoomAction",
+            "SignedAction",
+            "room"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "roomVotes",
+          "line": 64,
+          "called": [
+            "SignedAction",
+            "roomPayout",
+            "roomRule",
+            "signed"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "filler",
+          "line": 77,
+          "called": [
+            "SignedAction",
+            "freezeResource"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "roomEnactment",
+          "line": 82,
+          "called": [
+            "SignedAction",
+            "roomPayout",
+            "signed"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "roomStart",
+          "line": 88,
+          "called": [
+            "ReplayPoint",
+            "roomGenesis"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "roomLog",
+          "line": 91,
+          "called": [
+            "SignedAction",
+            "filler",
+            "roomEnactment",
+            "roomVotes"
+          ]
+        },
+        {
+          "kind": "structure",
+          "name": "Quiet",
+          "line": 97,
+          "called": [
+            "ActorId",
+            "ExtendedState",
+            "GovernanceState",
+            "State",
+            "base",
+            "empty",
+            "expectsNonce",
+            "governance",
+            "key",
+            "policy"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "quiet_step",
+          "line": 108,
+          "called": [
+            "Action",
+            "BridgeAdmissibleWith",
+            "ExtendedState",
+            "GovernanceState",
+            "LocalPolicies.lookup",
+            "LocalPolicy.empty",
+            "Quiet",
+            "State",
+            "freezeResource",
+            "nextBudgets",
+            "nextGovernance",
+            "room",
+            "roomCfg",
+            "roomPayout",
+            "runtimeStep",
+            "runtimeStep_ok_iff",
+            "turnOf"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "refused",
+          "line": 128,
+          "called": [
+            "ExtendedState",
+            "SignedAction",
+            "nextGovernance",
+            "roomCfg",
+            "runtimeFold",
+            "runtimeStep",
+            "runtimeStep_fields",
+            "turnOf"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "quiet_fill",
+          "line": 140,
+          "called": [
+            "ExtendedState",
+            "GovernanceState",
+            "Quiet",
+            "State",
+            "base",
+            "expectsNonce",
+            "filler",
+            "freezeResource",
+            "governance",
+            "key",
+            "policy",
+            "quiet_step",
+            "roomCfg",
+            "runtimeFold",
+            "runtimeStep_fields"
+          ]
+        },
+        {
+          "kind": "abbrev",
+          "name": "voted",
+          "line": 165,
+          "called": [
+            "ReplayPoint",
+            "roomCfg",
+            "roomStart",
+            "roomVotes",
+            "runtimeFold"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "voted_idx",
+          "line": 168,
+          "called": []
+        },
+        {
+          "kind": "theorem",
+          "name": "voted_quiet",
+          "line": 171,
+          "called": [
+            "Quiet",
+            "base",
+            "governance",
+            "key",
+            "policy"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "enacted",
+          "line": 180,
+          "called": [
+            "GovernanceState",
+            "empty",
+            "roomPayout"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "roomLog_enacts",
+          "line": 185,
+          "called": [
+            "enacted",
+            "enacted_requires_quorum",
+            "nextGovernance",
+            "outcome",
+            "quiet_fill",
+            "quiet_step",
+            "refused",
+            "room",
+            "roomCfg",
+            "roomEnactment",
+            "roomLog",
+            "roomPayout",
+            "roomStart",
+            "roomVotes",
+            "runtimeFold",
+            "runtimeFold_append",
+            "runtimeStep_fields",
+            "signed",
+            "turnOf",
+            "voted_idx",
+            "voted_quiet"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "enacted_requires_quorum_witness",
+          "line": 216,
+          "called": [
+            "enacted_requires_quorum",
+            "roomCfg",
+            "roomLog",
+            "roomLog_enacts",
+            "roomStart",
+            "tally_eq_votes_cast"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "tally_eq_votes_cast_witness",
+          "line": 222,
+          "called": [
+            "roomCfg",
+            "roomLog",
+            "roomLog_enacts",
+            "roomStart",
+            "tally_eq_votes_cast",
+            "vote_counted_once"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "vote_counted_once_witness",
+          "line": 228,
+          "called": [
+            "roomCfg",
+            "roomLog",
+            "roomStart",
+            "treasury_outflow_requires_enactment",
+            "vote_counted_once"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "treasury_outflow_requires_enactment_witness",
+          "line": 233,
+          "called": [
+            "LegalKernel",
+            "Meta",
+            "roomCfg",
+            "roomLog",
+            "roomStart",
+            "treasury_outflow_requires_enactment"
+          ]
+        }
+      ]
+    },
+    {
       "module": "LegalKernel.Meta.HashWitnesses",
       "path": "LegalKernel/Meta/HashWitnesses.lean",
-      "declaration_count": 66,
+      "declaration_count": 87,
       "declarations": [
         {
           "kind": "namespace",
@@ -31994,29 +32385,13 @@
             "collisionFreeOn_of_cutHash",
             "oneHolder",
             "oneTransfer",
-            "stepCells",
-            "verifierPostRootMulti_complete"
-          ]
-        },
-        {
-          "kind": "theorem",
-          "name": "verifierPostRootMulti_complete_witness",
-          "line": 273,
-          "called": [
-            "checksumHash",
-            "checksumHash_size",
-            "oneHolder",
-            "oneHolder_canonical",
-            "oneHolder_wellFormed",
-            "oneTransfer",
-            "oneTransfer_keys",
-            "verifierPostRootMulti_complete"
+            "stepCells"
           ]
         },
         {
           "kind": "abbrev",
           "name": "oneTransferCells",
-          "line": 278,
+          "line": 272,
           "called": [
             "CellTag",
             "checksumHash",
@@ -32024,21 +32399,9 @@
           ]
         },
         {
-          "kind": "abbrev",
-          "name": "oneTransferBundle",
-          "line": 282,
-          "called": [
-            "MultiBundle",
-            "checksumHash",
-            "oneHolder",
-            "oneTransfer",
-            "stepMultiBundleWith"
-          ]
-        },
-        {
           "kind": "theorem",
           "name": "oneTransfer_keyInjective",
-          "line": 286,
+          "line": 277,
           "called": [
             "KeyInjectiveOn",
             "checksumHash",
@@ -32054,7 +32417,7 @@
         {
           "kind": "theorem",
           "name": "incrementalRoot_eq_commitExtendedState_witness",
-          "line": 292,
+          "line": 283,
           "called": [
             "checksumHash",
             "checksumHash_size",
@@ -32068,7 +32431,7 @@
         {
           "kind": "theorem",
           "name": "multiFold_eq_commit_pre_witness",
-          "line": 302,
+          "line": 293,
           "called": [
             "checksumHash",
             "checksumHash_size",
@@ -32087,7 +32450,7 @@
         {
           "kind": "theorem",
           "name": "multiFold_eq_commit_post_witness",
-          "line": 312,
+          "line": 303,
           "called": [
             "checksumHash",
             "checksumHash_size",
@@ -32110,7 +32473,7 @@
         {
           "kind": "theorem",
           "name": "honestTerminate_collisionFree",
-          "line": 330,
+          "line": 321,
           "called": [
             "CellTag",
             "CollisionFreeOn",
@@ -32158,83 +32521,116 @@
         },
         {
           "kind": "theorem",
-          "name": "oneTransfer_collisionFree",
-          "line": 380,
+          "name": "oneTransfer_admissible",
+          "line": 372,
           "called": [
+            "oneHolder",
+            "oneTransfer"
+          ]
+        },
+        {
+          "kind": "structure",
+          "name": "HonestStep",
+          "line": 384,
+          "called": [
+            "Action.fieldsBounded",
             "CollisionFreeOn",
+            "ExtendedState",
+            "ExtendedState.CanonicalBounds",
+            "FaultProofAdjudicable",
+            "SignedAction",
+            "StateCellsWellFormed",
+            "cellKeyPreimage",
             "checksumHash",
             "cutHash",
-            "honestTerminate_collisionFree",
-            "oneHolder",
-            "oneTransfer",
-            "oneTransferBundle",
-            "oneTransfer_keyInjective",
-            "verifierPostRootMulti_sound",
-            "verifierPreimages"
+            "stepCells",
+            "stepMultiBundleWith",
+            "verifierPreimages",
+            "wellFormed"
+          ]
+        },
+        {
+          "kind": "namespace",
+          "name": "HonestStep",
+          "line": 400,
+          "called": [
+            "ExtendedState",
+            "SignedAction"
           ]
         },
         {
           "kind": "theorem",
-          "name": "verifierPostRootMulti_sound_witness",
-          "line": 389,
+          "name": "of_checks",
+          "line": 405,
+          "called": [
+            "Action.fieldsBounded",
+            "CollisionFreeOn",
+            "ExtendedState.CanonicalBounds",
+            "FaultProofAdjudicable",
+            "HonestStep",
+            "PublicKey",
+            "StateCellsWellFormed",
+            "bundleNextWdId",
+            "cellKeyPreimage",
+            "checksumHash",
+            "checksumsSeparate",
+            "floatPairs",
+            "getCellValue",
+            "honestTerminate_collisionFree",
+            "multiFrontierOf",
+            "smtDepth",
+            "smtPreimages",
+            "stateCellEntries",
+            "stepCells",
+            "stepCells_keyInjective",
+            "stepMultiBundleWith",
+            "wellFormed"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "complete",
+          "line": 431,
           "called": [
             "checksumHash",
             "checksumHash_size",
-            "oneHolder",
-            "oneHolder_canonical",
-            "oneHolder_wellFormed",
-            "oneTransfer",
-            "oneTransferBundle",
-            "oneTransfer_collisionFree",
-            "oneTransfer_keys",
+            "verifierPostRootMulti_complete"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "sound",
+          "line": 436,
+          "called": [
+            "checksumHash",
+            "checksumHash_size",
+            "stepMultiBundleWith",
             "verifierPostRootMulti_complete",
-            "verifierPostRootMulti_eq_none_iff",
             "verifierPostRootMulti_sound"
           ]
         },
         {
           "kind": "theorem",
-          "name": "verifierPostRootMulti_eq_none_iff_witness",
-          "line": 397,
+          "name": "not_refused",
+          "line": 443,
           "called": [
             "checksumHash",
             "checksumHash_size",
-            "oneHolder",
-            "oneHolder_canonical",
-            "oneHolder_wellFormed",
-            "oneTransfer",
-            "oneTransferBundle",
-            "oneTransfer_collisionFree",
+            "stepMultiBundleWith",
             "verifierPostRootMulti_eq_none_iff"
           ]
         },
         {
           "kind": "theorem",
-          "name": "oneTransfer_admissible",
-          "line": 404,
+          "name": "admits",
+          "line": 448,
           "called": [
-            "oneHolder",
-            "oneTransfer",
-            "verifierAdmissible_iff"
-          ]
-        },
-        {
-          "kind": "theorem",
-          "name": "verifierAdmissible_iff_witness",
-          "line": 411,
-          "called": [
-            "apply_bridge_admissible_with_budget_eq",
+            "HonestStep",
             "bundleShapeOk",
             "checksumHash",
             "checksumHash_size",
             "commitExtendedStateWith",
-            "oneHolder",
-            "oneHolder_canonical",
-            "oneHolder_wellFormed",
-            "oneTransfer",
-            "oneTransferBundle",
-            "oneTransfer_collisionFree",
-            "oneTransfer_keys",
+            "stepMultiBundleWith",
             "unrestrictedTable",
             "verifierAdmissible_iff",
             "verifierPostRootMulti_complete",
@@ -32243,8 +32639,211 @@
         },
         {
           "kind": "theorem",
+          "name": "oneTransfer_honest",
+          "line": 464,
+          "called": [
+            "HonestStep",
+            "of_checks",
+            "oneHolder",
+            "oneHolder_canonical",
+            "oneHolder_wellFormed",
+            "oneTransfer",
+            "oneTransfer_keys"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "oneRoom",
+          "line": 471,
+          "called": [
+            "EthAddress.zero",
+            "ExtendedState",
+            "base",
+            "charterHash",
+            "exitAddress",
+            "governance",
+            "oneHolder",
+            "opened",
+            "outcome",
+            "payout",
+            "registrar",
+            "rooms",
+            "rule",
+            "setBalance",
+            "steward"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "oneVote",
+          "line": 488,
+          "called": [
+            "SignedAction",
+            "room"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "onePayout",
+          "line": 492,
+          "called": [
+            "SignedAction",
+            "payout",
+            "room"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "oneRoom_canonical",
+          "line": 496,
+          "called": [
+            "ExtendedState.CanonicalBounds",
+            "oneRoom"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "oneRoom_wellFormed",
+          "line": 515,
+          "called": [
+            "CellTag.KeyBounded",
+            "StateCellsWellFormed",
+            "oneRoom"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "oneVote_honest",
+          "line": 521,
+          "called": [
+            "HonestStep",
+            "collisionFreeOn_of_cutHash",
+            "of_checks",
+            "oneRoom",
+            "oneRoom_canonical",
+            "oneRoom_wellFormed",
+            "oneVote"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "onePayout_honest",
+          "line": 527,
+          "called": [
+            "HonestStep",
+            "collisionFreeOn_of_cutHash",
+            "of_checks",
+            "onePayout",
+            "oneRoom",
+            "oneRoom_canonical",
+            "oneRoom_wellFormed",
+            "verifierPostRootMulti_complete"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "verifierPostRootMulti_complete_witness",
+          "line": 534,
+          "called": [
+            "verifierPostRootMulti_complete"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "verifierPostRootMulti_complete_vote_witness",
+          "line": 539,
+          "called": [
+            "verifierPostRootMulti_complete"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "verifierPostRootMulti_complete_payout_witness",
+          "line": 544,
+          "called": [
+            "verifierPostRootMulti_complete",
+            "verifierPostRootMulti_sound"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "verifierPostRootMulti_sound_witness",
+          "line": 549,
+          "called": [
+            "verifierPostRootMulti_sound"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "verifierPostRootMulti_sound_vote_witness",
+          "line": 554,
+          "called": [
+            "verifierPostRootMulti_sound"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "verifierPostRootMulti_sound_payout_witness",
+          "line": 559,
+          "called": [
+            "verifierPostRootMulti_eq_none_iff",
+            "verifierPostRootMulti_sound"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "verifierPostRootMulti_eq_none_iff_witness",
+          "line": 564,
+          "called": [
+            "verifierPostRootMulti_eq_none_iff"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "verifierPostRootMulti_eq_none_iff_vote_witness",
+          "line": 569,
+          "called": [
+            "verifierPostRootMulti_eq_none_iff"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "verifierPostRootMulti_eq_none_iff_payout_witness",
+          "line": 574,
+          "called": [
+            "verifierAdmissible_iff",
+            "verifierPostRootMulti_eq_none_iff"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "verifierAdmissible_iff_witness",
+          "line": 579,
+          "called": [
+            "verifierAdmissible_iff"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "verifierAdmissible_iff_vote_witness",
+          "line": 584,
+          "called": [
+            "verifierAdmissible_iff"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "verifierAdmissible_iff_payout_witness",
+          "line": 589,
+          "called": [
+            "apply_bridge_admissible_with_budget_eq",
+            "verifierAdmissible_iff"
+          ]
+        },
+        {
+          "kind": "theorem",
           "name": "apply_bridge_admissible_with_budget_eq_witness",
-          "line": 427,
+          "line": 594,
           "called": [
             "apply_bridge_admissible_with_budget_eq",
             "oneHolder",
@@ -32255,7 +32854,7 @@
         {
           "kind": "def",
           "name": "disputeCfg",
-          "line": 440,
+          "line": 607,
           "called": [
             "AuthorityPolicy.unrestricted",
             "RuntimeConfig",
@@ -32266,7 +32865,7 @@
         {
           "kind": "def",
           "name": "transferAt",
-          "line": 445,
+          "line": 612,
           "called": [
             "SignedAction",
             "oneTransfer"
@@ -32275,7 +32874,7 @@
         {
           "kind": "def",
           "name": "disputeLog",
-          "line": 449,
+          "line": 616,
           "called": [
             "SignedAction",
             "transferAt"
@@ -32284,7 +32883,7 @@
         {
           "kind": "def",
           "name": "disputeBatch",
-          "line": 452,
+          "line": 619,
           "called": [
             "LogEntry"
           ]
@@ -32292,7 +32891,7 @@
         {
           "kind": "abbrev",
           "name": "disputeState",
-          "line": 456,
+          "line": 623,
           "called": [
             "ExtendedState",
             "disputeCfg",
@@ -32304,7 +32903,7 @@
         {
           "kind": "def",
           "name": "disputeGame",
-          "line": 460,
+          "line": 627,
           "called": [
             "GameState",
             "actionsRoot",
@@ -32321,7 +32920,7 @@
         {
           "kind": "abbrev",
           "name": "disputeActionProof",
-          "line": 470,
+          "line": 637,
           "called": [
             "SmtMultiProof",
             "buildActionProof",
@@ -32332,7 +32931,7 @@
         {
           "kind": "theorem",
           "name": "dispute_admitted",
-          "line": 473,
+          "line": 640,
           "called": [
             "disputeCfg",
             "disputeState",
@@ -32343,7 +32942,7 @@
         {
           "kind": "theorem",
           "name": "disputeState_wellFormed",
-          "line": 480,
+          "line": 647,
           "called": [
             "CellTag.KeyBounded",
             "StateCellsWellFormed",
@@ -32353,7 +32952,7 @@
         {
           "kind": "theorem",
           "name": "dispute_committed",
-          "line": 485,
+          "line": 652,
           "called": [
             "actionLeafValue",
             "actionsRoot",
@@ -32370,7 +32969,7 @@
         {
           "kind": "theorem",
           "name": "disputeState_canonical",
-          "line": 493,
+          "line": 660,
           "called": [
             "ExtendedState.CanonicalBounds",
             "disputeState"
@@ -32379,7 +32978,7 @@
         {
           "kind": "theorem",
           "name": "dispute_keys",
-          "line": 511,
+          "line": 678,
           "called": [
             "CollisionFreeOn",
             "cellKeyPreimage",
@@ -32393,7 +32992,7 @@
         {
           "kind": "theorem",
           "name": "dispute_keyInjective",
-          "line": 517,
+          "line": 684,
           "called": [
             "KeyInjectiveOn",
             "checksumHash",
@@ -32408,7 +33007,7 @@
         {
           "kind": "theorem",
           "name": "dispute_collisionFree",
-          "line": 522,
+          "line": 689,
           "called": [
             "CollisionFreeOn",
             "checksumHash",
@@ -32426,7 +33025,7 @@
         {
           "kind": "abbrev",
           "name": "disputeStep",
-          "line": 531,
+          "line": 698,
           "called": [
             "KernelStep",
             "buildKernelStep",
@@ -32440,7 +33039,7 @@
         {
           "kind": "theorem",
           "name": "dispute_settles",
-          "line": 537,
+          "line": 704,
           "called": [
             "applyTransitionWith",
             "checksumHash",
@@ -32468,7 +33067,7 @@
         {
           "kind": "theorem",
           "name": "dispute_disagree",
-          "line": 552,
+          "line": 719,
           "called": [
             "checksumHash",
             "disputeCfg",
@@ -32483,7 +33082,7 @@
         {
           "kind": "theorem",
           "name": "terminate_ok_requires_authentication_witness",
-          "line": 559,
+          "line": 726,
           "called": [
             "checksumHash",
             "disputeActionProof",
@@ -32497,7 +33096,7 @@
         {
           "kind": "theorem",
           "name": "honest_challenger_wins_against_invalid_state_root_witness",
-          "line": 566,
+          "line": 733,
           "called": [
             "checksumHash",
             "checksumHash_size",
@@ -32519,7 +33118,7 @@
         {
           "kind": "theorem",
           "name": "dispute_action_collisionFree",
-          "line": 575,
+          "line": 742,
           "called": [
             "CollisionFreeOn",
             "actionBindingPreimages",
@@ -32553,7 +33152,7 @@
         {
           "kind": "theorem",
           "name": "anchored_challenger_wins_witness",
-          "line": 606,
+          "line": 773,
           "called": [
             "anchored_challenger_wins",
             "checksumHash",
@@ -32579,7 +33178,7 @@
         {
           "kind": "theorem",
           "name": "honest_sequencer_wins_witness",
-          "line": 615,
+          "line": 782,
           "called": [
             "LegalKernel.Meta.Witnesses",
             "checksumHash",
@@ -32785,7 +33384,9 @@
           "kind": "namespace",
           "name": "LegalKernel.Meta",
           "line": 32,
-          "called": []
+          "called": [
+            "Meta"
+          ]
         },
         {
           "kind": "def",
@@ -35299,6 +35900,480 @@
       ]
     },
     {
+      "module": "LegalKernel.Runtime.GovernanceReachable",
+      "path": "LegalKernel/Runtime/GovernanceReachable.lean",
+      "declaration_count": 27,
+      "declarations": [
+        {
+          "kind": "namespace",
+          "name": "LegalKernel",
+          "line": 37,
+          "called": []
+        },
+        {
+          "kind": "namespace",
+          "name": "Runtime",
+          "line": 38,
+          "called": [
+            "LegalKernel.Authority",
+            "LegalKernel.Bridge"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "ballotKey",
+          "line": 48,
+          "called": [
+            "ActorId",
+            "ProposalId",
+            "RoomId",
+            "SignedAction",
+            "room"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "isBallot",
+          "line": 54,
+          "called": [
+            "Choice",
+            "ProposalId",
+            "RoomId",
+            "SignedAction",
+            "room"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "payoutFrom",
+          "line": 61,
+          "called": [
+            "Amount",
+            "ProposalId",
+            "ResourceId",
+            "RoomId",
+            "SignedAction",
+            "payout",
+            "room"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "nextGovernance_other",
+          "line": 72,
+          "called": [
+            "Action",
+            "ActorId",
+            "GovernanceState",
+            "Turn",
+            "firstTreasury",
+            "nextGovernance",
+            "room"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "guard_eq_some",
+          "line": 88,
+          "called": []
+        },
+        {
+          "kind": "theorem",
+          "name": "proposal?_insert",
+          "line": 93,
+          "called": [
+            "ActorId",
+            "Choice",
+            "GovernanceState",
+            "GovernanceState.proposal?",
+            "Proposal",
+            "ProposalId",
+            "Room",
+            "RoomId",
+            "Turn",
+            "compare",
+            "pairCmp",
+            "room",
+            "rooms"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "tally",
+          "line": 105,
+          "called": [
+            "Choice",
+            "GovernanceState",
+            "ProposalId",
+            "RoomId",
+            "room"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "count_addVote",
+          "line": 109,
+          "called": [
+            "Choice",
+            "Proposal",
+            "Proposal.addVote",
+            "Proposal.count"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "apply_proposal",
+          "line": 117,
+          "called": [
+            "ActorId",
+            "GovernanceState",
+            "Proposal.addVote",
+            "ProposalId",
+            "RoomAction",
+            "RoomAction.apply",
+            "RoomId",
+            "Signature",
+            "Turn",
+            "count_addVote",
+            "enacted",
+            "guard_eq_some",
+            "isBallot",
+            "proposal?_insert",
+            "room",
+            "tally"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "runtimeStep_proposal",
+          "line": 179,
+          "called": [
+            "ExtendedState",
+            "ProposalId",
+            "RoomId",
+            "RuntimeConfig",
+            "SignedAction",
+            "apply_proposal",
+            "cfg",
+            "enacted",
+            "isBallot",
+            "nextGovernance_other",
+            "room",
+            "runtimeStep",
+            "runtimeStep_fields",
+            "tally"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "runtimeStep_vote",
+          "line": 198,
+          "called": [
+            "ActorId",
+            "ExtendedState",
+            "GovernanceState.vote?",
+            "ProposalId",
+            "RoomAction.apply",
+            "RoomId",
+            "RuntimeConfig",
+            "SignedAction",
+            "ballotKey",
+            "cfg",
+            "guard_eq_some",
+            "nextGovernance_other",
+            "room",
+            "runtimeStep",
+            "runtimeStep_fields"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "vote_counted_once",
+          "line": 241,
+          "called": [
+            "ReplayPoint",
+            "RuntimeConfig",
+            "SignedAction",
+            "ballotKey",
+            "cfg",
+            "logged_once",
+            "runtimeFoldLogged",
+            "runtimeStep_vote"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "tally_fold",
+          "line": 248,
+          "called": [
+            "Choice",
+            "ProposalId",
+            "ReplayPoint",
+            "RoomId",
+            "RuntimeConfig",
+            "SignedAction",
+            "cfg",
+            "isBallot",
+            "room",
+            "runtimeFold",
+            "runtimeFoldLogged",
+            "runtimeStep_proposal",
+            "tally"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "tally_eq_votes_cast",
+          "line": 265,
+          "called": [
+            "Choice",
+            "GovernanceState.empty",
+            "GovernanceState.proposal?",
+            "Proposal",
+            "ProposalId",
+            "ReplayPoint",
+            "RoomId",
+            "RuntimeConfig",
+            "SignedAction",
+            "cfg",
+            "empty",
+            "isBallot",
+            "room",
+            "runtimeFold",
+            "runtimeFoldLogged",
+            "tally",
+            "tally_fold"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "enacted_fold",
+          "line": 275,
+          "called": [
+            "ProposalId",
+            "ReplayPoint",
+            "RoomId",
+            "RuntimeConfig",
+            "SignedAction",
+            "cfg",
+            "enacted",
+            "room",
+            "runtimeFold",
+            "runtimeStep_proposal"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "enacted_requires_quorum",
+          "line": 296,
+          "called": [
+            "GovernanceState.empty",
+            "GovernanceState.proposal?",
+            "Proposal",
+            "Proposal.passes",
+            "ProposalId",
+            "ReplayPoint",
+            "RoomId",
+            "RuntimeConfig",
+            "SignedAction",
+            "cfg",
+            "empty",
+            "enacted",
+            "enacted_fold",
+            "room",
+            "runtimeFold"
+          ]
+        },
+        {
+          "kind": "structure",
+          "name": "RoomsNumbered",
+          "line": 311,
+          "called": [
+            "GovernanceState",
+            "Proposal",
+            "ProposalId",
+            "Room",
+            "RoomId",
+            "firstTreasury",
+            "rooms"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "runtimeStep_numbered",
+          "line": 319,
+          "called": [
+            "ExtendedState",
+            "Proposal",
+            "ProposalId",
+            "Room",
+            "RoomAction.apply",
+            "RoomId",
+            "RoomsNumbered",
+            "RuntimeConfig",
+            "SignedAction",
+            "cfg",
+            "firstTreasury",
+            "get_insert_cases",
+            "guard_eq_some",
+            "nextGovernance_other",
+            "room",
+            "runtimeStep",
+            "runtimeStep_fields"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "runtimeStep_payout",
+          "line": 359,
+          "called": [
+            "ActorId",
+            "Effect",
+            "ExtendedState",
+            "ProposalId",
+            "RoomAction.apply",
+            "RoomId",
+            "RuntimeConfig",
+            "Signature",
+            "cfg",
+            "enacted",
+            "guard_eq_some",
+            "outcome",
+            "payout",
+            "proposal?_insert",
+            "room",
+            "runtimeStep",
+            "runtimeStep_fields"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "transfer_source_le",
+          "line": 379,
+          "called": [
+            "ActorId",
+            "Amount",
+            "ResourceId",
+            "State",
+            "getBalance",
+            "getBalance_credit_nondecreasing",
+            "getBalance_setBalance_same",
+            "setBalance",
+            "step_impl"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "treasuryOf_injective",
+          "line": 392,
+          "called": [
+            "RoomId",
+            "firstTreasury",
+            "treasuryOf"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "runtimeStep_treasury",
+          "line": 405,
+          "called": [
+            "ExtendedState",
+            "ResourceId",
+            "RoomId",
+            "RoomsNumbered",
+            "RuntimeConfig",
+            "SignedAction",
+            "balance_nondecreasing_of_not_debited",
+            "cfg",
+            "firstTreasury",
+            "getBalance",
+            "nextGovernance_other",
+            "payout",
+            "payoutFrom",
+            "room",
+            "runtimeStep",
+            "runtimeStep_fields",
+            "runtimeStep_payout",
+            "transfer_source_le",
+            "treasuryOf",
+            "treasuryOf_injective",
+            "treasuryOf_ne"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "treasury_fold",
+          "line": 438,
+          "called": [
+            "ReplayPoint",
+            "ResourceId",
+            "RoomId",
+            "RoomsNumbered",
+            "RuntimeConfig",
+            "SignedAction",
+            "cfg",
+            "firstTreasury",
+            "getBalance",
+            "payoutFrom",
+            "room",
+            "runtimeFold",
+            "runtimeFoldLogged",
+            "runtimeStep_numbered",
+            "runtimeStep_treasury",
+            "treasuryOf"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "treasury_outflow_requires_enactment",
+          "line": 468,
+          "called": [
+            "GovernanceState.empty",
+            "ReplayPoint",
+            "ResourceId",
+            "RoomId",
+            "RoomsNumbered",
+            "RuntimeConfig",
+            "SignedAction",
+            "cfg",
+            "empty",
+            "enacted",
+            "firstTreasury",
+            "getBalance",
+            "logged_once",
+            "payoutFrom",
+            "room",
+            "runtimeFold",
+            "runtimeFoldLogged",
+            "runtimeStep_payout",
+            "runtimeStep_proposal",
+            "treasuryOf",
+            "treasury_fold"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "treasury_keyless",
+          "line": 509,
+          "called": [
+            "LegalKernel",
+            "ReplayPoint",
+            "RoomId",
+            "Runtime",
+            "RuntimeConfig",
+            "SignedAction",
+            "cfg",
+            "nextGovernance_other",
+            "room",
+            "runtimeFold",
+            "runtimeStep_fields",
+            "treasuryOf",
+            "treasuryOf_ne"
+          ]
+        }
+      ]
+    },
+    {
       "module": "LegalKernel.Runtime.Hash",
       "path": "LegalKernel/Runtime/Hash.lean",
       "declaration_count": 27,
@@ -37461,22 +38536,24 @@
         },
         {
           "kind": "theorem",
-          "name": "logged_deposit_unconsumed",
-          "line": 197,
+          "name": "logged_once",
+          "line": 199,
           "called": [
+            "ExtendedState",
             "ReplayPoint",
             "RuntimeConfig",
             "SignedAction",
-            "SignedAction.depositId?",
             "cfg",
+            "key",
+            "runtimeFold",
             "runtimeFoldLogged",
-            "runtimeStep_consumed"
+            "runtimeStep"
           ]
         },
         {
           "kind": "theorem",
           "name": "deposit_never_reapplied",
-          "line": 233,
+          "line": 235,
           "called": [
             "LegalKernel",
             "ReplayPoint",
@@ -37485,7 +38562,7 @@
             "SignedAction",
             "SignedAction.depositId?",
             "cfg",
-            "logged_deposit_unconsumed",
+            "logged_once",
             "runtimeFoldLogged",
             "runtimeStep_consumed"
           ]
@@ -37547,7 +38624,8 @@
           "name": "Status",
           "line": 77,
           "called": [
-            "malformed"
+            "malformed",
+            "refused"
           ]
         },
         {
@@ -37556,7 +38634,8 @@
           "line": 87,
           "called": [
             "Status",
-            "malformed"
+            "malformed",
+            "refused"
           ]
         },
         {
@@ -37722,6 +38801,7 @@
             "SignedAction",
             "malformed",
             "processSignedActionWith",
+            "refused",
             "saveKept",
             "writer"
           ]
@@ -37748,6 +38828,7 @@
             "Server",
             "catchUp",
             "malformed",
+            "refused",
             "submit"
           ]
         },
@@ -51107,6 +52188,7 @@
             "canonicalAbsentValue",
             "commitExtendedState",
             "compare",
+            "complete",
             "deposit",
             "freezeResource",
             "getCellValue",
@@ -53145,6 +54227,7 @@
             "Gen",
             "chance",
             "charterHash",
+            "enacted",
             "exitAddress",
             "genEffect",
             "genEthAddress",
@@ -54253,6 +55336,7 @@
             "burn",
             "charterHash",
             "empty",
+            "enacted",
             "exitAddress",
             "firstTreasury",
             "nextGovernance",
@@ -54270,6 +55354,7 @@
             "steward",
             "transfer",
             "treasuryOf",
+            "voted",
             "withdraw"
           ]
         }
@@ -54357,6 +55442,7 @@
             "GovernanceState",
             "RoomId",
             "address",
+            "enacted",
             "hash",
             "payout",
             "proposal",
@@ -54408,6 +55494,7 @@
             "commitExtendedState",
             "effects",
             "empty",
+            "enacted",
             "encodeSortedPairs",
             "getCellValue",
             "governance",
@@ -58574,6 +59661,125 @@
       ]
     },
     {
+      "module": "LegalKernel.Test.Runtime.GovernanceReachable",
+      "path": "LegalKernel/Test/Runtime/GovernanceReachable.lean",
+      "declaration_count": 6,
+      "declarations": [
+        {
+          "kind": "namespace",
+          "name": "LegalKernel.Test.Runtime.GovernanceReachable",
+          "line": 23,
+          "called": [
+            "LegalKernel.Authority",
+            "LegalKernel.Meta",
+            "LegalKernel.Runtime",
+            "LegalKernel.Test"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "run",
+          "line": 32,
+          "called": [
+            "TestCase",
+            "assert",
+            "assertEq",
+            "ballotKey",
+            "enacted",
+            "getBalance",
+            "isBallot",
+            "payoutFrom",
+            "roomCfg",
+            "roomLog",
+            "roomStart",
+            "runtimeFold",
+            "runtimeFoldLogged",
+            "treasuryOf"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "treasuryClosed",
+          "line": 52,
+          "called": [
+            "SignedAction",
+            "TestCase",
+            "assertEq",
+            "base",
+            "burn",
+            "empty",
+            "genesis",
+            "reserveSwap",
+            "roomCfg",
+            "roomGenesis",
+            "runtimeFoldLogged",
+            "setBalance",
+            "transfer",
+            "treasuryOf",
+            "withdraw"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "witnessSteps",
+          "line": 68,
+          "called": [
+            "TestCase",
+            "assertEq",
+            "getBalance",
+            "slotsPerTurn",
+            "voted"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "apiPins",
+          "line": 78,
+          "called": [
+            "Choice",
+            "Proposal",
+            "ProposalId",
+            "ReplayPoint",
+            "ResourceId",
+            "RoomId",
+            "RuntimeConfig",
+            "SignedAction",
+            "TestCase",
+            "ballotKey",
+            "cfg",
+            "empty",
+            "enacted",
+            "enacted_requires_quorum",
+            "firstTreasury",
+            "getBalance",
+            "isBallot",
+            "payoutFrom",
+            "room",
+            "runtimeFold",
+            "runtimeFoldLogged",
+            "tally_eq_votes_cast",
+            "treasuryOf",
+            "treasury_keyless",
+            "treasury_outflow_requires_enactment",
+            "vote_counted_once"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "tests",
+          "line": 113,
+          "called": [
+            "LegalKernel.Test.Runtime.GovernanceReachable",
+            "TestCase",
+            "apiPins",
+            "run",
+            "treasuryClosed",
+            "witnessSteps"
+          ]
+        }
+      ]
+    },
+    {
       "module": "LegalKernel.Test.Runtime.Hash",
       "path": "LegalKernel/Test/Runtime/Hash.lean",
       "declaration_count": 16,
@@ -59202,7 +60408,8 @@
             "encodeFrame",
             "entries",
             "load",
-            "loadAndTruncate"
+            "loadAndTruncate",
+            "refused"
           ]
         },
         {
@@ -60627,6 +61834,7 @@
             "entries",
             "entriesOf",
             "question",
+            "refused",
             "request",
             "talk",
             "transfers",
@@ -60734,6 +61942,7 @@
             "interval",
             "openFollower",
             "question",
+            "refused",
             "request",
             "rootAt",
             "withLog",
@@ -60761,6 +61970,7 @@
             "natToBytesLE",
             "openFollower",
             "question",
+            "refused",
             "rootAt",
             "withLog",
             "writeLog"
@@ -67576,7 +68786,7 @@
         {
           "kind": "def",
           "name": "runSuites",
-          "line": 223,
+          "line": 224,
           "called": [
             "failed",
             "runAll"
@@ -67585,7 +68795,7 @@
         {
           "kind": "def",
           "name": "main",
-          "line": 506,
+          "line": 508,
           "called": [
             "runSuites",
             "seed"
@@ -68751,7 +69961,8 @@
           "line": 44,
           "called": [
             "LegalKernel.Meta",
-            "LegalKernel.Tools.DeclRegistry"
+            "LegalKernel.Tools.DeclRegistry",
+            "Meta"
           ]
         },
         {
@@ -69123,7 +70334,8 @@
           "line": 43,
           "called": [
             "LegalKernel.Meta",
-            "LegalKernel.Tools.DeclRegistry"
+            "LegalKernel.Tools.DeclRegistry",
+            "Meta"
           ]
         },
         {

@@ -221,6 +221,7 @@ import LegalKernel.Runtime.ExtTransition
 import LegalKernel.Runtime.WidthGate
 import LegalKernel.Runtime.CanonicalReachable
 import LegalKernel.Runtime.ReplayProtection
+import LegalKernel.Runtime.GovernanceReachable
 import LegalKernel.Runtime.Replay
 import LegalKernel.Runtime.EventStream
 import LegalKernel.Runtime.History
@@ -312,6 +313,7 @@ import LegalKernel.FaultProof.ProductionApply
 import LegalKernel.Encoding.GameState
 import LegalKernel.Meta.Headlines
 import LegalKernel.Meta.HashWitnesses
+import LegalKernel.Meta.GovernanceWitnesses
 import LegalKernel.Meta.Witnesses
 
 namespace LegalKernel

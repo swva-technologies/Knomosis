@@ -2327,7 +2327,15 @@ runs the law beside the budget charge, in the runtime and in the dispute
 verifier alike, and refuses any other action that would take money from a
 treasury or write its key.  Each entry is a cell of the
 state root (kinds 15 to 18), and an empty component has none, so a
-deployment without rooms has the root it had before.  The full design is
+deployment without rooms has the root it had before.
+
+Four theorems hold along every run of the runtime
+(`LegalKernel/Runtime/GovernanceReachable.lean`): no vote is logged
+twice, a tally is the votes logged, an enacted proposal met its quorum
+and threshold, and a treasury falls only by payouts that were enacted,
+each once.  A fifth, `treasury_keyless`, says no run writes a treasury's
+key.  Who belongs on the member list is the registrar's word
+(`docs/TRUST_MODEL.md`).  The full design is
 `docs/planning/governance_laws_design.md`.
 
 ---

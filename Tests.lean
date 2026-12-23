@@ -114,6 +114,7 @@ import LegalKernel.Test.Runtime.LoopHappyPath
 import LegalKernel.Test.Runtime.Step
 import LegalKernel.Test.Runtime.Reachable
 import LegalKernel.Test.Runtime.ReplayProtection
+import LegalKernel.Test.Runtime.GovernanceReachable
 import LegalKernel.Test.Runtime.ExtTransition
 import LegalKernel.Test.Runtime.WidthGate
 import LegalKernel.Test.Runtime.CanonicalReachable
@@ -314,6 +315,7 @@ def runSuites : IO UInt32 := do
   failed := failed + (← runAll "runtime-step"      Runtime.StepTests.tests)
   failed := failed + (← runAll "runtime-reachable" Runtime.ReachableTests.tests)
   failed := failed + (← runAll "runtime-replay-protection" Runtime.ReplayProtectionTests.tests)
+  failed := failed + (← runAll "runtime-governance-reachable" Runtime.GovernanceReachable.tests)
   failed := failed + (← runAll "runtime-ext-transition" Runtime.ExtTransitionTests.tests)
   failed := failed + (← runAll "runtime-width-gate" Runtime.WidthGateTests.tests)
   failed := failed + (← runAll "runtime-canonical-reachable" Runtime.CanonicalReachableTests.tests)

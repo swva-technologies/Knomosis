@@ -29,19 +29,24 @@ namespace Authority
 
 open LegalKernel.Governance
 
-/-- The accounts an action takes money from, or writes the key of.  A
-    room's own payment is not listed: `RoomAction.apply` decides that. -/
-def Action.controls (action : Action) (signer : ActorId) : List ActorId :=
+/-- The accounts an action takes money from, each with the resource. -/
+def Action.debits (action : Action) (signer : ActorId) : List (ResourceId × ActorId) :=
   match action with
-  | .transfer _ sender _ _ | .withdraw _ sender _ _ | .burn _ sender _ => [sender]
-  | .replaceKey actor _ | .registerIdentity actor _ => [actor]
-  | .topUpActionBudget _ _ => [signer]
-  | .reclaimAmmReserves _ _ reserveActor _ => [reserveActor]
-  | .reserveSwap _ _ user _ _ reserveActor => [user, reserveActor]
+  | .transfer r sender _ _ | .withdraw r sender _ _ | .burn r sender _ => [(r, sender)]
+  | .topUpActionBudget _ _ => [(0, signer)]
+  | .reclaimAmmReserves r _ reserveActor _ => [(r, reserveActor)]
+  | .reserveSwap r toR user _ _ reserveActor => [(r, user), (toR, reserveActor)]
+  | .room a => (a.payment?.map fun (r, treasury, _, _) => (r, treasury)).toList
   -- Every other constructor, by name: a new `Action` must decide.
   | .mint .. | .reward .. | .distributeOthers .. | .proportionalDilute .. | .deposit ..
-  | .depositWithFee .. | .freezeResource .. | .declareLocalPolicy .. | .revokeLocalPolicy
-  | .room .. => []
+  | .depositWithFee .. | .freezeResource .. | .replaceKey .. | .registerIdentity ..
+  | .declareLocalPolicy .. | .revokeLocalPolicy => []
+
+/-- The accounts an action takes money from, or writes the key of. -/
+def Action.controls (action : Action) (signer : ActorId) : List ActorId :=
+  match action with
+  | .replaceKey actor _ | .registerIdentity actor _ => [actor]
+  | _ => (action.debits signer).map Prod.snd
 
 /-- **The rooms after one action**, taken in turn `now`; `none` where a
     room action does not apply, or where another action would reach into

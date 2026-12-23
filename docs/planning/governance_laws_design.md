@@ -192,7 +192,7 @@ the turn (GL.4b).
   accounts of its own and win a later vote.  It cannot do so for a vote
   that is already open, every role it writes is public, the steward can
   cancel a payout such a vote passes, and the members can replace it.
-  `TRUST_MODEL.md` gains this line with GL.3.
+  `TRUST_MODEL.md` says so too.
 - **Votes are public.**  The ledger is data on L1, so how an account
   voted can be read by anyone, for good.  Licio must say so before a
   member signs a vote.  Hiding the choice would need a different tally

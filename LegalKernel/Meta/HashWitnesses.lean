@@ -269,18 +269,9 @@ theorem oneTransfer_keys :
       cellKeyPreimage) checksumHash :=
   collisionFreeOn_of_cutHash separate
 
-/-- The honest bundle for the step. -/
-@[witness_for verifierPostRootMulti_complete]
-theorem verifierPostRootMulti_complete_witness : witness_type% verifierPostRootMulti_complete :=
-  ⟨checksumHash, checksumHash_size, oneHolder, oneTransfer, 0, rfl, oneHolder_wellFormed.1,
-   oneHolder_canonical, by decide, oneTransfer_keys, trivial⟩
-
 /-- The step's cells, in path order. -/
 abbrev oneTransferCells : List CellTag :=
   multiFrontierOf checksumHash oneTransfer.action oneTransfer.signer oneHolder.bridge.nextWdId
-
-/-- The honest bundle for the step. -/
-abbrev oneTransferBundle : MultiBundle := stepMultiBundleWith checksumHash oneHolder oneTransfer
 
 /-- The step's cells, the pre-state's and so the post-state's have distinct
     keys. -/
@@ -377,29 +368,6 @@ theorem honestTerminate_collisionFree {es : ExtendedState} {st : SignedAction} {
   · exact .inr (.inl hx)
   · exact .inl (.inl (List.mem_append.mp (h_registry x hx)))
 
-/-- No two strings the verifier's run depends on collide. -/
-theorem oneTransfer_collisionFree :
-    CollisionFreeOn (verifierPreimages checksumHash oneHolder oneTransfer oneTransferBundle)
-      (cutHash checksumHash) :=
-  (honestTerminate_collisionFree (pk := ByteArray.empty) oneTransfer_keyInjective
-    (by decide +kernel) (by decide +kernel) (by decide +kernel)).mono
-    fun _ => List.mem_append_left _
-
-/-- The honest bundle for the step, accepted. -/
-@[witness_for verifierPostRootMulti_sound]
-theorem verifierPostRootMulti_sound_witness : witness_type% verifierPostRootMulti_sound :=
-  ⟨checksumHash, checksumHash_size, oneHolder, oneTransfer, 0, oneTransferBundle, _,
-   oneHolder_wellFormed.1, oneHolder_canonical, oneTransfer_collisionFree,
-   verifierPostRootMulti_complete checksumHash_size oneHolder oneTransfer 0 rfl
-     oneHolder_wellFormed.1 oneHolder_canonical (by decide) oneTransfer_keys, trivial⟩
-
-/-- The same bundle. -/
-@[witness_for verifierPostRootMulti_eq_none_iff]
-theorem verifierPostRootMulti_eq_none_iff_witness :
-    witness_type% verifierPostRootMulti_eq_none_iff :=
-  ⟨checksumHash, checksumHash_size, oneHolder, oneTransfer, 0, oneTransferBundle,
-   oneHolder_wellFormed.1, oneHolder_canonical, by decide, oneTransfer_collisionFree, trivial⟩
-
 /-- The transfer is admissible where every signature verifies and the
     table restricts nobody. -/
 theorem oneTransfer_admissible :
@@ -407,21 +375,220 @@ theorem oneTransfer_admissible :
       oneHolder oneTransfer := by
   decide +kernel
 
-/-- The honest bundle, on a step both sides admit. -/
-@[witness_for verifierAdmissible_iff]
-theorem verifierAdmissible_iff_witness : witness_type% verifierAdmissible_iff :=
-  have h_ok : bundleShapeOk checksumHash (commitExtendedStateWith checksumHash oneHolder)
-      oneTransfer.action oneTransfer.signer oneTransferBundle = true := by
-    refine (Bool.eq_false_or_eq_true _).resolve_right fun h => ?_
-    have := (verifierPostRootMulti_eq_none_iff checksumHash_size oneHolder oneTransfer 0
-      oneTransferBundle oneHolder_wellFormed.1 oneHolder_canonical (by decide)
-      oneTransfer_collisionFree).mpr (.inr h)
-    rw [verifierPostRootMulti_complete checksumHash_size oneHolder oneTransfer 0 rfl
-      oneHolder_wellFormed.1 oneHolder_canonical (by decide) oneTransfer_keys] at this
+/-! ## What the verifier says of an honest step
+
+A transfer, a vote and a payout, each with the bundle an honest poster
+builds. -/
+
+/-- A step the verifier theorems apply to: its state fits its heads, and
+    no two strings a verdict on the honest bundle depends on collide. -/
+structure HonestStep (es : ExtendedState) (st : SignedAction) : Prop where
+  /-- The game can settle it. -/
+  adjudicable : FaultProofAdjudicable st.action = true
+  /-- Every cell key fits its word. -/
+  wellFormed : StateCellsWellFormed es
+  /-- Every field of the state fits its head. -/
+  canonical : ExtendedState.CanonicalBounds es
+  /-- So does every field of the action. -/
+  action : Action.fieldsBounded st.action
+  /-- The step's cell keys do not collide. -/
+  keys : CollisionFreeOn ((stepCells es st es.bridge.nextWdId).map cellKeyPreimage) checksumHash
+  /-- Nor does anything else the verifier hashes. -/
+  collisionFree : CollisionFreeOn
+    (verifierPreimages checksumHash es st (stepMultiBundleWith checksumHash es st))
+    (cutHash checksumHash)
+
+namespace HonestStep
+
+variable {es : ExtendedState} {st : SignedAction}
+
+/-- An honest step, from what the kernel can check of it. -/
+theorem of_checks {pk : PublicKey} (adjudicable : FaultProofAdjudicable st.action = true)
+    (wellFormed : StateCellsWellFormed es) (canonical : ExtendedState.CanonicalBounds es)
+    (action : Action.fieldsBounded st.action)
+    (keys : CollisionFreeOn ((stepCells es st es.bridge.nextWdId).map cellKeyPreimage) checksumHash)
+    (h_n : bundleNextWdId (stepMultiBundleWith checksumHash es st) = es.bridge.nextWdId)
+    (h_pk : es.registry[st.signer]? = some pk)
+    (h : checksumsSeparate
+      ((smtPreimages checksumHash smtDepth (stateCellEntries checksumHash es) ++
+        floatPairs checksumHash (stateCellEntries checksumHash es)) ++
+        (stepCells es st es.bridge.nextWdId).map cellKeyPreimage ++
+        getCellValue es (.registry st.signer) ::
+          (multiFrontierOf checksumHash st.action st.signer es.bridge.nextWdId).map
+            (getCellValue es)) = true) : HonestStep es st where
+  adjudicable := adjudicable
+  wellFormed := wellFormed
+  canonical := canonical
+  action := action
+  keys := keys
+  collisionFree := (honestTerminate_collisionFree (pk := pk)
+    (stepCells_keyInjective _ _ _ wellFormed action canonical.bs_nxt keys) h_n h_pk h).mono
+    fun _ => List.mem_append_left _
+
+variable (idx : Nat) (h : HonestStep es st)
+include idx h
+
+/-- The honest bundle, and the root it proves. -/
+theorem complete : witness_type% verifierPostRootMulti_complete :=
+  ⟨checksumHash, checksumHash_size, es, st, idx, h.adjudicable, h.wellFormed, h.canonical, h.action,
+   h.keys, trivial⟩
+
+/-- The honest bundle, accepted. -/
+theorem sound : witness_type% verifierPostRootMulti_sound :=
+  ⟨checksumHash, checksumHash_size, es, st, idx, stepMultiBundleWith checksumHash es st, _,
+   h.wellFormed, h.canonical, h.collisionFree,
+   verifierPostRootMulti_complete checksumHash_size es st idx h.adjudicable h.wellFormed h.canonical
+     h.action h.keys, trivial⟩
+
+/-- The honest bundle, not refused. -/
+theorem not_refused : witness_type% verifierPostRootMulti_eq_none_iff :=
+  ⟨checksumHash, checksumHash_size, es, st, idx, stepMultiBundleWith checksumHash es st,
+   h.wellFormed, h.canonical, h.action, h.collisionFree, trivial⟩
+
+/-- The honest bundle, on which the verifier and the runtime agree. -/
+theorem admits : witness_type% verifierAdmissible_iff :=
+  have h_ok : bundleShapeOk checksumHash (commitExtendedStateWith checksumHash es) st.action
+      st.signer (stepMultiBundleWith checksumHash es st) = true := by
+    refine (Bool.eq_false_or_eq_true _).resolve_right fun h_shape => ?_
+    have := (verifierPostRootMulti_eq_none_iff checksumHash_size es st idx _ h.wellFormed h.canonical
+      h.action h.collisionFree).mpr (.inr h_shape)
+    rw [verifierPostRootMulti_complete checksumHash_size es st idx h.adjudicable h.wellFormed
+      h.canonical h.action h.keys] at this
     cases this
-  ⟨checksumHash, checksumHash_size, (fun _ _ _ => true), unrestrictedTable, ByteArray.empty, oneHolder,
-   oneTransfer, 0, oneTransferBundle, oneHolder_wellFormed.1, oneHolder_canonical,
-   oneTransfer_collisionFree, rfl, h_ok, trivial⟩
+  ⟨checksumHash, checksumHash_size, (fun _ _ _ => true), unrestrictedTable, ByteArray.empty, es, st,
+   idx, stepMultiBundleWith checksumHash es st, h.wellFormed, h.canonical, h.collisionFree,
+   h.adjudicable, h_ok, trivial⟩
+
+end HonestStep
+
+/-- The transfer. -/
+theorem oneTransfer_honest : HonestStep oneHolder oneTransfer :=
+  .of_checks (pk := ByteArray.empty) rfl oneHolder_wellFormed.1 oneHolder_canonical (by decide)
+    oneTransfer_keys (by decide +kernel) (by decide +kernel) (by decide +kernel)
+
+/-- Room 1 has one member, account 7, who opened proposal 0 a turn after
+    joining: pay account 8 thirty of the treasury's hundred units.  The
+    proposal has `approve` votes. -/
+def oneRoom (approve : UInt64) : ExtendedState :=
+  let rule : Governance.VoteRule :=
+    { quorumBps := 5000, thresholdBps := 5000, window := 1, delay := 0, grace := 1 }
+  let governance : Governance.GovernanceState :=
+    { Governance.GovernanceState.empty with
+      rooms := (∅ : Std.TreeMap _ _ _).insert 1
+        { registrar := 7, steward := 8, charterHash := ⟨Array.replicate 32 0⟩,
+          exitAddress := EthAddress.zero, members := 1, charterRule := rule, payoutRule := rule }
+      roles := (∅ : Std.TreeMap _ _ _).insert (1, 7) 0
+      proposals := (∅ : Std.TreeMap _ _ _).insert (1, 0)
+        { effect := .payout 1 8 30, rule, opened := 1, electorate := 1, approve, reject := 0,
+          abstain := 0, outcome := .pending } }
+  { oneHolder with
+    base := setBalance oneHolder.base 1 (Governance.treasuryOf 1) 100
+    governance }
+
+/-- Account 7 approves. -/
+def oneVote : SignedAction :=
+  { action := .room (.castVote 1 0 .approve), signer := 7, nonce := 0, sig := ByteArray.empty }
+
+/-- Account 7 enacts the payout. -/
+def onePayout : SignedAction :=
+  { action := .room (.enact 1 0 (.payout 1 8 30)), signer := 7, nonce := 0, sig := ByteArray.empty }
+
+/-- Every field of the room's state fits its head. -/
+theorem oneRoom_canonical {approve : UInt64} (h : approve = 0 ∨ approve = 1) :
+    ExtendedState.CanonicalBounds (oneRoom approve) where
+  base_amt := by rcases h with rfl | rfl <;> decide +kernel
+  nonces_val := oneHolder_canonical.nonces_val
+  registry_size := oneHolder_canonical.registry_size
+  lp_pol := oneHolder_canonical.lp_pol
+  bs_cons_id := oneHolder_canonical.bs_cons_id
+  bs_cons_rec := oneHolder_canonical.bs_cons_rec
+  bs_pend_id := oneHolder_canonical.bs_pend_id
+  bs_pend_wd := oneHolder_canonical.bs_pend_wd
+  bs_nxt := oneHolder_canonical.bs_nxt
+  bs_tvlCap := oneHolder_canonical.bs_tvlCap
+  bs_totalLocked := oneHolder_canonical.bs_totalLocked
+  budget_val := oneHolder_canonical.budget_val
+  cost_val := oneHolder_canonical.cost_val
+  gov_room := by rcases h with rfl | rfl <;> decide +kernel
+  gov_effect := by rcases h with rfl | rfl <;> decide +kernel
+
+/-- So does every cell key. -/
+theorem oneRoom_wellFormed {approve : UInt64} (h : approve = 0 ∨ approve = 1) :
+    StateCellsWellFormed (oneRoom approve) := by
+  unfold StateCellsWellFormed CellTag.KeyBounded
+  rcases h with rfl | rfl <;> decide +kernel
+
+/-- The vote. -/
+theorem oneVote_honest : HonestStep (oneRoom 0) oneVote :=
+  .of_checks (pk := ByteArray.empty) rfl (oneRoom_wellFormed (.inl rfl))
+    (oneRoom_canonical (.inl rfl)) (by decide) (collisionFreeOn_of_cutHash separate)
+    (by decide +kernel) (by decide +kernel) (by decide +kernel)
+
+/-- The payout. -/
+theorem onePayout_honest : HonestStep (oneRoom 1) onePayout :=
+  .of_checks (pk := ByteArray.empty) rfl (oneRoom_wellFormed (.inr rfl))
+    (oneRoom_canonical (.inr rfl)) (by decide) (collisionFreeOn_of_cutHash separate)
+    (by decide +kernel) (by decide +kernel) (by decide +kernel)
+
+/-- The transfer, accepted at its true root. -/
+@[witness_for verifierPostRootMulti_complete]
+theorem verifierPostRootMulti_complete_witness :
+    witness_type% verifierPostRootMulti_complete := oneTransfer_honest.complete 0
+
+/-- The vote, accepted at its true root. -/
+@[witness_for verifierPostRootMulti_complete]
+theorem verifierPostRootMulti_complete_vote_witness :
+    witness_type% verifierPostRootMulti_complete := oneVote_honest.complete Governance.slotsPerTurn
+
+/-- The payout, accepted at its true root. -/
+@[witness_for verifierPostRootMulti_complete]
+theorem verifierPostRootMulti_complete_payout_witness :
+    witness_type% verifierPostRootMulti_complete := onePayout_honest.complete (2 * Governance.slotsPerTurn)
+
+/-- The transfer, whose accepted root is the true one. -/
+@[witness_for verifierPostRootMulti_sound]
+theorem verifierPostRootMulti_sound_witness :
+    witness_type% verifierPostRootMulti_sound := oneTransfer_honest.sound 0
+
+/-- The vote, whose accepted root is the true one. -/
+@[witness_for verifierPostRootMulti_sound]
+theorem verifierPostRootMulti_sound_vote_witness :
+    witness_type% verifierPostRootMulti_sound := oneVote_honest.sound Governance.slotsPerTurn
+
+/-- The payout, whose accepted root is the true one. -/
+@[witness_for verifierPostRootMulti_sound]
+theorem verifierPostRootMulti_sound_payout_witness :
+    witness_type% verifierPostRootMulti_sound := onePayout_honest.sound (2 * Governance.slotsPerTurn)
+
+/-- The transfer, not refused. -/
+@[witness_for verifierPostRootMulti_eq_none_iff]
+theorem verifierPostRootMulti_eq_none_iff_witness :
+    witness_type% verifierPostRootMulti_eq_none_iff := oneTransfer_honest.not_refused 0
+
+/-- The vote, not refused. -/
+@[witness_for verifierPostRootMulti_eq_none_iff]
+theorem verifierPostRootMulti_eq_none_iff_vote_witness :
+    witness_type% verifierPostRootMulti_eq_none_iff := oneVote_honest.not_refused Governance.slotsPerTurn
+
+/-- The payout, not refused. -/
+@[witness_for verifierPostRootMulti_eq_none_iff]
+theorem verifierPostRootMulti_eq_none_iff_payout_witness :
+    witness_type% verifierPostRootMulti_eq_none_iff := onePayout_honest.not_refused (2 * Governance.slotsPerTurn)
+
+/-- The transfer, admitted by both sides or neither. -/
+@[witness_for verifierAdmissible_iff]
+theorem verifierAdmissible_iff_witness :
+    witness_type% verifierAdmissible_iff := oneTransfer_honest.admits 0
+
+/-- The vote, admitted by both sides or neither. -/
+@[witness_for verifierAdmissible_iff]
+theorem verifierAdmissible_iff_vote_witness :
+    witness_type% verifierAdmissible_iff := oneVote_honest.admits Governance.slotsPerTurn
+
+/-- The payout, admitted by both sides or neither. -/
+@[witness_for verifierAdmissible_iff]
+theorem verifierAdmissible_iff_payout_witness :
+    witness_type% verifierAdmissible_iff := onePayout_honest.admits (2 * Governance.slotsPerTurn)
 
 /-- The same transfer, which the guarded entry point admits. -/
 @[witness_for apply_bridge_admissible_with_budget_eq]
