@@ -16,6 +16,7 @@ kernel, which has no dependencies.  Nothing in the kernel imports it.
 | Contract | Function | Theorem |
 |---|---|---|
 | `KnomosisStepVMRoot` | `SmtMultiVerifier._join` | `join_enter`: it returns `join`, for all inputs; `joinHash_wordBytes`: `join` is the specification's `joinHash` over keccak-256 |
+| `KnomosisStepVMRoot` | `SmtMultiVerifier.roots`, once the opened cells are hashed | `roots_enter`: where the proof's arrays are in the call data, at least one cell is opened, there are at most 32 cells with the witnesses, and `SmtMultiProof.root` over keccak-256 gives the claimed root before, it returns the root after; everywhere else it reverts |
 
 The theorems are about runs that do not halt exceptionally.  A run that is
 out of gas or stack is a revert to its caller.

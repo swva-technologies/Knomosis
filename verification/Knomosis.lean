@@ -9,7 +9,7 @@
 
 import Knomosis.Axioms
 import Knomosis.StepVMRoot.Bytes
-import Knomosis.StepVMRoot.Join
+import Knomosis.StepVMRoot.Roots
 
 /-!
 Knomosis: what is proved about the bytes of the L1 contracts (remediation

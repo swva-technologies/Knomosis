@@ -298,7 +298,8 @@ stack_rules 16
 
 /-- A pushed constant, as the word of a numeral. -/
 simproc ↓ [evm_step] pushedWord (Bytes.toU256 _) := fun e => do
-  let some xs := (← Lean.Meta.getListLit? (e.getArg! 0)) | return .continue
+  let .app _ list := e | return .continue
+  let some xs := (← Lean.Meta.getListLit? list) | return .continue
   let mut n := 0
   for x in xs do
     let some b ← Lean.Meta.getUInt8Value? x | return .continue
@@ -312,7 +313,8 @@ theorem toNat_word {n : Nat} (h : n < 2 ^ 256) : (Nat.toU256 n).toNat = n :=
 
 /-- The value of a constant. -/
 simproc ↓ [evm_step] toNatWord (U256.toNat (Nat.toU256 _)) := fun e => do
-  let some n ← Lean.Meta.getNatValue? ((e.getArg! 0).getArg! 0) | return .continue
+  let .app _ (.app _ arg) := e | return .continue
+  let some n ← Lean.Meta.getNatValue? arg | return .continue
   unless n < 2 ^ 256 do return .continue
   let bound ← Lean.Meta.mkDecideProof (← Lean.Meta.mkAppM ``LT.lt
     #[Lean.mkNatLit n, ← Lean.Meta.mkAppM ``HPow.hPow #[Lean.mkNatLit 2, Lean.mkNatLit 256]])
@@ -320,6 +322,7 @@ simproc ↓ [evm_step] toNatWord (U256.toNat (Nat.toU256 _)) := fun e => do
 
 /-- The code that a name of the lifted program, or a place in it, stands for. -/
 simproc ↓ [evm_step] endsUnfold (Ends _ _ _ _ _) := fun e => do
+  unless e.getAppNumArgs == 5 do return .continue
   let code := e.getArg! 2
   if code.getAppFn.constName?.any (`Blanc.Lift.SFunc).isPrefixOf then return .continue
   let code' ← Lean.Meta.whnfD code
