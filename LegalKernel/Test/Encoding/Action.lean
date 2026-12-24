@@ -552,7 +552,6 @@ def sampleActions : List Action :=
   , .topUpActionBudget 1 2
   -- The retired tags have no sample; `retiredTagsRefused` below pins
   -- the decoder's refusal instead.
-  , .reclaimAmmReserves 0 5000 77 88
   , .reserveSwap 0 1 9 1000 990 3 ]
   ++ Governance.Laws.sampleRoomActions.map .room ++ [.sellBudget 3]
 
@@ -574,7 +573,6 @@ def requiredActionTag : Action → Nat
   | .revokeLocalPolicy       => 16
   | .depositWithFee       .. => 19
   | .topUpActionBudget    .. => 20
-  | .reclaimAmmReserves   .. => 24
   | .reserveSwap          .. => 25
   | .room (.openRoom ..)       => 26
   | .room (.setRole ..)        => 27

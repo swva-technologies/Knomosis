@@ -394,8 +394,6 @@ theorem witnessGenesisCanonical : ExtendedState.CanonicalBounds witnessGenesis w
   bs_pend_id := by decide
   bs_pend_wd := by decide
   bs_nxt := by decide
-  bs_tvlCap := by decide
-  bs_totalLocked := by decide
   budget_val := BudgetState.balance_lt (by decide) (by decide)
   gov_room := by decide
   gov_effect := by decide

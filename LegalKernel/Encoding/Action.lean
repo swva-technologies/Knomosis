@@ -53,7 +53,7 @@ The constructor-tag map (frozen):
   | 21  | RETIRED (`topUpActionBudgetFor`) | the decoder refuses the tag; never reuse |
   | 22  | RETIRED (`claimBudgetRefund`) | the decoder refuses the tag; never reuse |
   | 23  | RETIRED (`ammSwap`)  | the excised L1-AMM mirror — the decoder refuses tag 23; never reuse |
-  | 24  | `reclaimAmmReserves` | `r`, `amount`, `reserveActor`, `poolActor`              |
+  | 24  | RETIRED (`reclaimAmmReserves`) | the decoder refuses the tag; never reuse  |
   | 25  | `reserveSwap`        | `fromResource`, `toResource`, `user`, `amountIn`, `minAmountOut`, `reserveActor` |
   | 26 to 31 | `room`          | the `RoomAction`'s own (`Encoding.Governance`)          |
   | 32  | `sellBudget`         | `units`                                                 |
@@ -134,10 +134,6 @@ def Action.fieldsBounded : Action → Prop
   | .topUpActionBudget recipient units =>
       recipient.toNat < 256 ^ 8 ∧ units < 256 ^ 8
   | .sellBudget units => units < 256 ^ 8
-  -- Workstream GP (GP.11.10): reclaimAmmReserves.
-  | .reclaimAmmReserves r amount reserveActor poolActor =>
-      r.toNat < 256 ^ 8 ∧ amount < 256 ^ 32 ∧
-      reserveActor.toNat < 256 ^ 8 ∧ poolActor.toNat < 256 ^ 8
   -- Workstream SB: reserveSwap.
   | .reserveSwap fromResource toResource user amountIn minAmountOut reserveActor =>
       fromResource.toNat < 256 ^ 8 ∧ toResource.toNat < 256 ^ 8 ∧
@@ -241,15 +237,6 @@ def Action.encode : Action → Stream
       Encodable.encode (T := Nat) units
   | .sellBudget units =>
       Encodable.encode (T := Nat) 32 ++ Encodable.encode (T := Nat) units
-  -- Tags 21 to 23 are RETIRED: no encode arm, and the decoder refuses
-  -- them below.
-  -- Workstream GP (GP.11.10): reclaimAmmReserves.
-  | .reclaimAmmReserves r amount reserveActor poolActor =>
-      Encodable.encode (T := Nat) 24 ++
-      Encodable.encode (T := Nat) r.toNat ++
-      encodeAmount amount ++
-      Encodable.encode (T := Nat) reserveActor.toNat ++
-      Encodable.encode (T := Nat) poolActor.toNat
   -- Workstream SB: reserveSwap.
   | .reserveSwap fromResource toResource user amountIn minAmountOut reserveActor =>
       Encodable.encode (T := Nat) 25 ++
@@ -467,23 +454,8 @@ def Action.decode (s : Stream) : Except DecodeError (Action × Stream) :=
     match Action.readNatField s₁ with
     | .ok (units, s₂) => .ok (.sellBudget units, s₂)
     | .error e => .error e
-  -- Tags 21 to 23 are RETIRED: they fall through to the unknown-tag
+  -- Tags 21 to 24 are RETIRED: they fall through to the unknown-tag
   -- refusal below, exactly like a never-assigned tag.
-  | .ok (24, s₁) =>
-    -- reclaimAmmReserves (r, amount, reserveActor, poolActor)
-    match Action.readUInt64Field s₁ with
-    | .ok (r, s₂) =>
-      match Action.readAmountField s₂ with
-      | .ok (amount, s₃) =>
-        match Action.readUInt64Field s₃ with
-        | .ok (reserveActor, s₄) =>
-          match Action.readUInt64Field s₄ with
-          | .ok (poolActor, s₅) =>
-            .ok (.reclaimAmmReserves r amount reserveActor poolActor, s₅)
-          | .error e => .error e
-        | .error e => .error e
-      | .error e => .error e
-    | .error e => .error e
   | .ok (25, s₁) =>
     -- reserveSwap (fromResource, toResource, user, amountIn,
     --              minAmountOut, reserveActor)
@@ -832,31 +804,6 @@ theorem action_roundtrip (a : Action) (rest : Stream) (h : Action.fieldsBounded 
     rw [readUInt64Field_roundtrip recipient _]
     dsimp only
     rw [readNatField_roundtrip units rest h2]
-  | reclaimAmmReserves r amount reserveActor poolActor =>
-    obtain ⟨_, h2, _, _⟩ := h
-    show Action.decode (Action.encode
-            (.reclaimAmmReserves r amount reserveActor poolActor) ++ rest)
-        = .ok (_, rest)
-    unfold Action.encode Action.decode
-    rw [show
-      Encodable.encode (T := Nat) 24 ++ Encodable.encode (T := Nat) r.toNat ++
-        encodeAmount amount ++
-        Encodable.encode (T := Nat) reserveActor.toNat ++
-        Encodable.encode (T := Nat) poolActor.toNat ++ rest =
-      Encodable.encode (T := Nat) 24 ++ (Encodable.encode (T := Nat) r.toNat ++
-        (encodeAmount amount ++
-        (Encodable.encode (T := Nat) reserveActor.toNat ++
-        (Encodable.encode (T := Nat) poolActor.toNat ++ rest))))
-        from by simp [List.append_assoc]]
-    rw [nat_roundtrip 24 _ (by decide)]
-    dsimp only
-    rw [readUInt64Field_roundtrip r _]
-    dsimp only
-    rw [readAmountField_roundtrip amount _ h2]
-    dsimp only
-    rw [readUInt64Field_roundtrip reserveActor _]
-    dsimp only
-    rw [readUInt64Field_roundtrip poolActor rest]
   | reserveSwap fromResource toResource user amountIn minAmountOut reserveActor =>
     obtain ⟨_, _, _, h4, h5, _⟩ := h
     show Action.decode (Action.encode
@@ -963,7 +910,6 @@ theorem Action.tag_matches_encode_tag (a : Action) :
     rfl
   | depositWithFee _ _ _ _ _  => exact ⟨_, rfl⟩
   | topUpActionBudget _ _     => exact ⟨_, rfl⟩
-  | reclaimAmmReserves _ _ _ _    => exact ⟨_, rfl⟩
   | reserveSwap _ _ _ _ _ _       => exact ⟨_, rfl⟩
   | room _                        => exact ⟨_, rfl⟩
   | sellBudget _                  => exact ⟨_, rfl⟩

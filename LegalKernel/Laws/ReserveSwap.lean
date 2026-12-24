@@ -50,8 +50,7 @@ intermediate state would be one it cannot re-derive.
     someone else as `user`.
   * The RESERVE actor never signs this action (`Bridge.binaryTable`
     denies it everything); its
-    balances move here the way `reclaimAmmReserves` moves them —
-    as a counterparty under a law whose shape is proven safe
+    balances move here as a counterparty under a law whose shape is proven safe
     (no-drain + k-monotone + conservation).
   * `user ≠ reserveActor` is a precondition: the reserve trading
     against itself is not a swap, and excluding it keeps every

@@ -45,7 +45,6 @@ def populated : ExtendedState :=
   , bridge        :=
       { LegalKernel.Bridge.BridgeState.empty with
           nextWdId    := 5
-        , ammDisabled := true
         , consumed    :=
             (∅ : Std.TreeMap LegalKernel.Bridge.DepositId
                    LegalKernel.Bridge.DepositRecord compare).insert 11
@@ -236,7 +235,7 @@ def tests : List TestCase :=
         -- balance to zero removes the key from the canonicalised
         -- entry list, so the new leaf is the empty one.  A step VM
         -- that always wrote `leafHash` would compute a root no state
-        -- has — and `reclaimAmmReserves` does exactly this sweep.
+        -- has — and a transfer of a whole balance leaves this zero.
         let t : CellTag := .balance 2 7
         let post : ExtendedState :=
           { populated with base := LegalKernel.setBalance populated.base 2 7 0 }

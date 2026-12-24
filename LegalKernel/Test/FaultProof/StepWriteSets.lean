@@ -72,8 +72,6 @@ def probes : List CellTag :=
   [ .balance 5 20, .balance 5 7, .balance 1 21
   , .nonce 20, .nonce 21, .registry 20, .localPolicy 20
   , .bridgeConsumed 77, .bridgePending 99
-  , .bridgeBoldCircuitClosed, .bridgeBoldTvlCap
-  , .bridgeBoldTotalLockedValue, .bridgeAmmDisabled
   , .budget 20
   , .room 1, .role 1 20, .proposal 1 0, .vote 1 0 20 ]
 
@@ -111,8 +109,7 @@ def tests : List TestCase :=
                  , .revokeLocalPolicy
                  , .depositWithFee 8 4 1 3 1
                  , .topUpActionBudget 7 2
-                 , .topUpActionBudget 8 2
-                 , .reclaimAmmReserves 1 5 8 9 ] do
+                 , .topUpActionBudget 8 2 ] do
           checkComplete a
     }
   , { name := "the advance really moves the cells it declares"
@@ -418,7 +415,6 @@ def tests : List TestCase :=
           (deriveTransferBalances read 0 7 Bridge.gasPoolActor (2 * weiPerBudgetUnit))
         check (.sellBudget 2)
           (deriveTransferBalances read 0 Bridge.gasPoolActor 7 (2 * weiPerBudgetUnit))
-        check (.reclaimAmmReserves 1 25 9 8) (deriveReclaimBalances read 1 9 8 25)
     }
   , { name := "a partial reader derives nothing"
     , body := do
@@ -497,8 +493,7 @@ def tests : List TestCase :=
         -- so both directions are exercised on real actions.
         for a in [Authority.Action.transfer 1 7 8 30, .mint 1 8 5,
                   .withdraw 1 7 5 LegalKernel.Bridge.EthAddress.zero,
-                  .deposit 1 8 5 3,
-                  .reclaimAmmReserves 1 25 9 8] do
+                  .deposit 1 8 5 3] do
           assert (FaultProofAdjudicable a)
             s!"{repr a} must be adjudicable"
         for a in [Authority.Action.distributeOthers 1 7 30,

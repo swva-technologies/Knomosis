@@ -12,11 +12,7 @@ import {WithdrawalFlowHarness} from "test/utils/WithdrawalFlowHarness.sol";
 
 /// @title AmmKillSwitchTest
 /// @notice Workstream GP.11.10 — the one-way `emergencyDisableAmm`
-///         kill switch, re-pointed at the LIVE L2 pool under the
-///         one-AMM topology (the excised L1 `ammSwap` and its brake
-///         interplay are gone; the switch's L2 effects — swap
-///         inadmissibility + reclaim admissibility — are proven and
-///         tested on the Lean side).
+///         switch, which ends the seeding of the L2 pool.
 ///
 /// @dev    Pins as tests: `ammDisabled_is_monotonic`; the access
 ///         control on the disaster-recovery role; the

@@ -239,8 +239,6 @@ theorem balancesBounded_apply_impl (a : Action) (signer : ActorId) (s : State)
       exact balancesBounded_setBalance (balancesBounded_setBalance_sub hs) hpre.2.2
   | topUpActionBudget recipient units =>
       exact balancesBounded_setBalance (balancesBounded_setBalance_sub hs) hpre.2.2
-  | reclaimAmmReserves r amount reserveActor poolActor =>
-      exact balancesBounded_setBalance (balancesBounded_setBalance_sub hs) hpre.2.2.2
   -- Three chained credits (Workstream SB added the seed leg), each
   -- bounded by its own precondition conjunct.
   | depositWithFee recipient ua pa d sa =>

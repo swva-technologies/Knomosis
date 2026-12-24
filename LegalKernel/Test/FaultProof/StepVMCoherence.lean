@@ -131,14 +131,7 @@ def tests : List TestCase :=
             (.topUpActionBudget 0 0))
           "topUpActionBudget"
     }
-  -- Kinds 21, 22 and 23 are retired; the neighbouring pins guard the hole.
-  , { name := "actionKindByte: reclaimAmmReserves is 24"
-    , body := do
-        assertEq (expected := (24 : UInt8))
-          (actual := actionKindByte
-            (.reclaimAmmReserves 0 0 3 1))
-          "reclaimAmmReserves"
-    }
+  -- Kinds 21 to 24 are retired; the neighbouring pins guard the hole.
     -- ## actionFieldsForL1: byte-shape pinning
   , { name := "actionFieldsForL1: transfer produces 56 bytes"
     , body := do
@@ -292,8 +285,7 @@ def tests : List TestCase :=
           , .registerIdentity 7 (ByteArray.mk #[1])
           , .deposit 1 8 5 3, .withdraw 1 7 5 LegalKernel.Bridge.EthAddress.zero
           , .declareLocalPolicy Authority.LocalPolicy.empty, .revokeLocalPolicy
-          , .depositWithFee 8 5 1 3 1, .topUpActionBudget 8 1
-          , .reclaimAmmReserves 1 5 9 8 ]
+          , .depositWithFee 8 5 1 3 1, .topUpActionBudget 8 1 ]
         for a in actions do
           if !((Action.writeCells a signer).contains (.nonce signer)) then
             throw <| IO.userError
@@ -314,8 +306,7 @@ def tests : List TestCase :=
           , .registerIdentity 7 (ByteArray.mk #[1])
           , .deposit 1 8 5 3, .withdraw 1 7 5 LegalKernel.Bridge.EthAddress.zero
           , .declareLocalPolicy Authority.LocalPolicy.empty, .revokeLocalPolicy
-          , .depositWithFee 8 5 1 3 1, .topUpActionBudget 8 1
-          , .reclaimAmmReserves 1 5 9 8 ]
+          , .depositWithFee 8 5 1 3 1, .topUpActionBudget 8 1 ]
         for a in actions do
           if !((Action.writeCells a signer).contains (.budget signer)) then
             throw <| IO.userError

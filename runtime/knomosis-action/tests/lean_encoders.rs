@@ -158,12 +158,6 @@ fn action(kind: u8, fields: &[u8]) -> Option<Action> {
             recipient: f.id(),
             units: f.id(),
         },
-        24 => Action::ReclaimAmmReserves {
-            r: f.id(),
-            amount: f.amount(),
-            reserve_actor: f.id(),
-            pool_actor: f.id(),
-        },
         _ => return None,
     };
     assert!(f.rest().is_empty(), "kind {kind}: packed fields too long");

@@ -294,8 +294,8 @@ Action.revokeLocalPolicy   := 16  -- Workstream LP (actor-scoped policies)
 Action.depositWithFee       := 19 -- Workstream GP (fee-split ETH deposit)
 Action.topUpActionBudget    := 20 -- Workstream GP (buy action budget with L2 ETH)
 -- 21 and 22 are RETIRED (a second top-up kind, budget refunds).
--- 23 is RETIRED (the excised L1-AMM ammSwap mirror).
-Action.reclaimAmmReserves   := 24 -- Workstream GP (post-disable sweep; GP.11.10)
+-- 23 is RETIRED (the excised L1-AMM ammSwap mirror), and so is 24 (a
+-- sweep of the swap reserves).
 Action.reserveSwap          := 25 -- Workstream SB (user-signed L2 AMM swap)
 -- 26 to 31 act on a governed room (Genesis Plan §8.11).  Lean holds them
 -- in one constructor, `Action.room`; on the wire each is a kind of its own.
@@ -353,10 +353,6 @@ Action.depositWithFee recipient userAmount poolAmount depositId seedAmount  →
 
 Action.topUpActionBudget recipient units  →
   CBE-uint(20) ++ CBE-uint(recipient) ++ CBE-uint(units)
-
-Action.reclaimAmmReserves r amount reserveActor poolActor  →
-  CBE-uint(24) ++ CBE-uint(r) ++ CBE-amount(amount) ++
-  CBE-uint(reserveActor) ++ CBE-uint(poolActor)
 
 Action.reserveSwap fromResource toResource user amountIn minAmountOut reserveActor  →
   CBE-uint(25) ++ CBE-uint(fromResource) ++ CBE-uint(toResource) ++
@@ -469,9 +465,9 @@ Event.actionBudgetTopUp          := 17 -- GP §15E v1.0 (budget top-up)
 -- 18 is RETIRED (a claim on the gas pool), and so is 19 (the second top-up
 -- kind).
 Event.budgetConsumed             := 20 -- GP.6.4 (per-action charge)
--- 21 is RETIRED (the excised L1-AMM mirror's ammSwapExecuted) — a
--- permanent hole the decoder refuses like a never-assigned tag.
-Event.ammReservesReclaimed       := 22 -- GP.11.10 (post-disable sweep)
+-- 21 (the excised L1-AMM mirror's ammSwapExecuted) and 22 (a sweep of the
+-- swap reserves) are RETIRED: permanent holes the decoder refuses like a
+-- never-assigned tag.
 Event.reserveSwapExecuted        := 23 -- Workstream SB (user L2 swap)
 Event.reserveSeeded              := 24 -- Workstream SB (deposit seed leg)
 -- 25 to 30 record a governed room's actions (one Lean constructor, `room`).
@@ -496,7 +492,7 @@ ride a CBE amount head, every other field a CBE uint head):
 | 19  | RETIRED (`delegatedActionBudgetTopUp`) | a permanent hole; never reuse                                      |
 | 20  | `budgetConsumed`             | `actor, amount`                                                              |
 | 21  | RETIRED (`ammSwapExecuted`)  | the excised L1-AMM mirror's event — a permanent hole; never reuse            |
-| 22  | `ammReservesReclaimed`       | `resource, amount, reserveActor, poolActor`                                  |
+| 22  | RETIRED (`ammReservesReclaimed`) | a permanent hole; never reuse                                            |
 | 23  | `reserveSwapExecuted`        | `fromResource, toResource, user, amountIn, amountOut, reserveActor`          |
 | 24  | `reserveSeeded`              | `resource, amount, reserveActor, depositId`                                  |
 | 25 to 30 | the room events         | `signer`, then the fields of the action with tag + 1 (§5.1)                  |
@@ -523,16 +519,7 @@ applies them holds the kernel's budget exactly (§11A.4).
 Tag 21 belonged to the bridge-attested L1-AMM swap mirror and was
 RETIRED with the embedded L1 AMM: the decoders on every stack refuse
 it like a never-assigned tag, and it must never be reused.  AMM-volume
-views ride `reserveSwapExecuted` (23).  `ammReservesReclaimed`
-(22, GP.11.10) is emitted on every admitted
-`Action.reclaimAmmReserves` — the post-kill-switch sweep of the
-frozen L2 AMM reserve into the gas pool.  Under the law's
-exact-sweep precondition (`amount` = the reserve actor's ENTIRE
-balance at `resource`), the event's `amount` is definitionally the
-swept reserve, so an indexer closes out its AMM reserve view for
-that leg by zeroing it; replays are structurally impossible (a
-second sweep of an already-zero reserve fails the `amount > 0`
-precondition).
+views ride `reserveSwapExecuted` (23).
 
 These tags change nothing in the frames of §11: every event starts with
 the same 9-byte CBE tag head.
@@ -708,7 +695,6 @@ defines.
 | 16 | `RevokeLocalPolicy(` (its members are the ending alone) |
 | 19 | `DepositWithFee(uint64 recipient,uint256 userAmount,uint256 poolAmount,uint64 depositId,uint256 seedAmount` |
 | 20 | `TopUpActionBudget(uint64 recipient,uint64 units` |
-| 24 | `ReclaimAmmReserves(uint64 resource,uint256 amount,uint64 reserveActor,uint64 poolActor` |
 | 25 | `ReserveSwap(uint64 fromResource,uint64 toResource,uint64 actor,uint256 amountIn,uint256 minAmountOut,uint64 reserveActor` |
 | 26 | `OpenRoom(uint64 room,uint64 registrar,uint64 steward,bytes charterHash,address exitAddress,` *rules* |
 | 27 | `SetRole(uint64 room,uint64 actor,bool member` |
@@ -2544,14 +2530,13 @@ the calldata of a claim, which the stored hash commits to:
 
   Some cells are read and not written: the cells that decide whether the action is
   admissible, namely the signer's key `(2, signer, 0)` and policy
-  `(3, signer, 0)`, the recipient's policy for `topUpActionBudget`, and
-  the AMM kill switch `(12, 0, 0)` for `reclaimAmmReserves` and
-  `reserveSwap` (Lean `Action.readCells`).  They keep the value they were
+  `(3, signer, 0)`, and the recipient's policy for `topUpActionBudget`
+  (Lean `Action.readCells`).  They keep the value they were
   opened with, unless the action writes them too.  A frontier without one
   fails the shape check.  An actor's budget is the cell `(13, actor, 0)`, one
   CBE uint.  Every step writes the poster's, which is account 0's for a
-  queued action, and a signed one writes its signer's.  Cell kind 14 is a
-  permanent hole.
+  queued action, and a signed one writes its signer's.  Cell kinds 7 to 12 and
+  14 are permanent holes.
 
   **Order carries no information.**  Every cell is opened against the
   same root, so the verifier SORTS the frontier by path index
@@ -2653,12 +2638,12 @@ silently re-grouping these indices.
 > holes there; a retired law's line stays as a live tombstone),
 > NOT the frozen kernel `Action` tag space of §5: `ammSwap` sits
 > at Lex index 20 as a tombstone while the `Action` tag hole is
-> 23, and `topUpActionBudget` / `reclaimAmmReserves` / `reserveSwap` are
-> Lex indices 18 / 21 / 22 against `Action` tags 20 / 24 / 25.
+> 23, `reclaimAmmReserves` at 21 while the hole is 24, and
+> `topUpActionBudget` / `reserveSwap` are Lex indices 18 / 22 against
+> `Action` tags 20 / 25.
 
 Workstream GP appends `Action` indices 19..24 (`depositWithFee`,
-`topUpActionBudget`, `reclaimAmmReserves`; 21, 22 and 23 are
-permanent holes)
+`topUpActionBudget`; 21 to 24 are permanent holes)
 and Workstream SB appends 25 (`reserveSwap`); their field layouts
 live in §5 / §5.1 and the L1-side `actionFieldsForL1` byte layouts
 in §15.2.
@@ -2677,32 +2662,20 @@ event stream (§11).  Event indices are pinned
 by AR.6 regression tests and the `Event.tag` projection
 (`LegalKernel/Events/Types.lean`).
 
-Workstream GP appends `Event` indices 16..22 (through
-`ammReservesReclaimed` at 22; 21 is the retired `ammSwapExecuted`'s
-permanent hole) and Workstream SB appends 23/24; their field
+Workstream GP appends `Event` indices 16..20 (21 and 22 are permanent
+holes) and Workstream SB appends 23/24; their field
 layouts live in the §5.4 Workstream-GP subsection.
 
 ### 16.3 BridgeState CBE encoding
 
 `Bridge.BridgeState.encode` (defined in
-`LegalKernel/Encoding/State.lean`) concatenates seven segments — the
-v1.2 ledger triple, the three GP.11.8 BOLD L1-mirror fields, and the
-GP.11.10 `ammDisabled` kill-switch mirror.  (The two GP.11.8
-`ammReserve*` book segments were EXCISED with the embedded L1 AMM —
-under the one-AMM L2-primary topology the pool's reserves are the
-reserve actor's ordinary balances, already committed through the
-balances segment of the extended state, so mirroring L1 books here
-would commit a venue that no longer exists.)
+`LegalKernel/Encoding/State.lean`) concatenates three segments:
 
 ```
 BridgeState.encode bs =
   encodeConsumed bs ++       -- consumed: TreeMap DepositId DepositRecord
   encodePending  bs ++       -- pending:  TreeMap WithdrawalId PendingWithdrawal
-  CBE-uint(bs.nextWdId) ++
-  CBE-uint(bs.boldCircuitClosed ? 1 : 0) ++  -- GP.11.8 (canonical 0/1)
-  CBE-amount(bs.boldTvlCap) ++               -- GP.11.8
-  CBE-amount(bs.boldTotalLockedValue) ++     -- GP.11.8
-  CBE-uint(bs.ammDisabled ? 1 : 0)           -- GP.11.10 (canonical 0/1)
+  CBE-uint(bs.nextWdId)
 ```
 
 Where:
@@ -2718,25 +2691,18 @@ Where:
   * Each `PendingWithdrawal` encodes as
     `CBE-uint(resource.toNat) ++ CBE-bstr(EthAddress.toBytes recipient) ++
      CBE-amount(amount) ++ CBE-uint(l2LogIndex) ++ CBE-uint(wdId)`.
-  * The two Bool mirrors (`boldCircuitClosed`, `ammDisabled`) encode
-    as canonical `0`/`1` CBE uints; the decoder rejects any other
-    value (`nonCanonical`).
 
 `BridgeState.decode` is the strict inverse (rejects malformed inputs,
-out-of-bound resource ids, sub-20-byte EthAddress strings,
-non-canonical Bool segments, etc.).  The injectivity theorems
+out-of-bound resource ids, sub-20-byte EthAddress strings, etc.).  The injectivity theorems
 `Bridge.BridgeState.encodeConsumed_injective`,
 `encodePending_injective`, and `encode_injective` (Workstream EI.6 /
-EI.7 extended by GP.11.8 / GP.11.10, in
+EI.7, in
 `LegalKernel/Encoding/BridgeInjective.lean`) ship under
 `#print axioms` ⊆ `[propext, Classical.choice, Quot.sound]`.
 
-**Wire-format note.**  The `ammReserve*` excision
-is a BREAKING wire change riding the pre-deployment 0.14.0 — no
-persisted deployment existed to migrate.  Snapshots and state
-commitments produced under a different segment set are not
-byte-compatible with this encoder; re-snapshot from genesis (or
-replay the log).
+**Wire-format note.**  Snapshots and state commitments produced under a
+different segment set are not byte-compatible with this encoder;
+re-snapshot from genesis (or replay the log).
 
 ### 16.4 WithdrawalProof CBE encoding (on-wire)
 

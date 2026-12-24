@@ -428,7 +428,7 @@ modifying any non-TCB property needs one reviewer.
 | E, LP, LX | Ethereum integration A–G; actor-scoped policies; Lex M1–M3 | Complete (Lean side) |
 | H, SC, SVC | One-step verifier over an SMT multiproof, which the L1 refuter runs | Complete; proved sound and complete; the two-party game is deleted (DG.1c) |
 | RH, GW | Rust host runtime; HTTP/JSON + SSE gateway | Complete; G2.1c submit pipelining frozen until M4 |
-| SB, AX | L2 AMM; L1-AMM excision (the L2 pool is the one venue; `Action` 8–11, 17, 18, 23 and `Event` 5–7, 13–15, 21 are permanent holes) | Complete |
+| SB, AX | L2 AMM; L1-AMM excision (the L2 pool is the one venue; `Action` 8–11, 17, 18, 21–24 and `Event` 5–7, 13–15, 18, 19, 21, 22 are permanent holes) | Complete |
 | CA, EI | Chain-level bridge accounting; encoder injectivity | Complete; accounting over runtime traces is plan workstream CB |
 | GP, FQ | Gas pool, budgets, AMM; fair queuing | GP.10 ratification open |
 | AR | Audit remediation | In progress: 126 findings (audits 19 to 22): 104 closed, 5 superseded, 8 accepted, 9 open (1 critical, high or major), each open one owned by a plan unit; generated from `docs/audits/register.yaml` |
@@ -462,7 +462,7 @@ every match.  Commit messages are out of scope.
 ## Current development status
 
 The version (`kernelVersion` in `LegalKernel.lean`, mirrored from
-`lakefile.lean`, currently `0.14.46`) is the single build identifier,
+`lakefile.lean`, currently `0.14.47`) is the single build identifier,
 surfaced by `knomosis info`.  Approximate test counts (only monotonic
 growth is expected; nothing pins them):
 

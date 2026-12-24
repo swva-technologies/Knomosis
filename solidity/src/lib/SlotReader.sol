@@ -178,7 +178,6 @@ library SlotReader {
         if (kind == 16) return "";
         if (kind == 19) return "ummum";
         if (kind == 20) return "uu";
-        if (kind == 24) return "umuu";
         if (kind == 25) return "uuummu";
         if (kind == 32) return "u";
         c.bad = true;

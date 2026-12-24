@@ -41,10 +41,7 @@ def sampleAddr : Bridge.EthAddress :=
                       11, 12, 13, 14, 15, 16, 17, 18, 19, 20])).getD
     Bridge.EthAddress.zero
 
-/-- The 23 representative events, one per frozen constructor
-    (tags 0..22).  The tag-20 `budgetConsumed` entry was added
-    by GP.6.4; the tag-21 `ammSwapExecuted` and tag-22
-    `ammReservesReclaimed` entries by GP.11.4 / GP.11.10.
+/-- One representative event per constructor.
 
     Every sweep below iterates this list, so an entry missing here
     silently removes a constructor from the round-trip, leading-head,
@@ -68,7 +65,6 @@ def sampleEvents : List Event :=
   , .budgetConsumed 42 1
   -- The retired tags have no sample; the negative control below pins
   -- the decoder's refusal.
-  , .ammReservesReclaimed 0 5000 77 88
   , .reserveSwapExecuted 0 1 9 1000 993 3
   , .reserveSeeded 0 2500 3 12 ]
   ++ Governance.Laws.sampleRoomActions.map (.room 9)
@@ -101,8 +97,6 @@ def requiredTag : Event → Nat
   | .actionBudgetTopUp          .. => 17
   -- 18 and 19 are retired: reserved, never reused.
   | .budgetConsumed             .. => 20
-  -- 21 is the RETIRED `ammSwapExecuted` index — reserved, never reused.
-  | .ammReservesReclaimed       .. => 22
   | .reserveSwapExecuted        .. => 23
   | .reserveSeeded              .. => 24
   | .room _ (.openRoom ..)         => 25

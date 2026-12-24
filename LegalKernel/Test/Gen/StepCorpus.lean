@@ -128,7 +128,7 @@ def openCells (es : ExtendedState) (ts : List CellTag) : MultiBundle :=
 
 /-- A cell outside `ts`: a user's nonce or balance. -/
 def genOtherCell (ts : List CellTag) : Gen CellTag :=
-  pick .bridgeBoldTvlCap ((actors.flatMap fun a => [.nonce a, .balance 1 a]).filter (· ∉ ts))
+  pick .bridgeNextWdId ((actors.flatMap fun a => [.nonce a, .balance 1 a]).filter (· ∉ ts))
 
 /-- Mutate the honest bundle `b` of `es`; `none` where the mutation
     needs a part that `b` does not have. -/
@@ -220,7 +220,7 @@ structure Attempt where
 /-- The kinds the step verifier reads fields of, all of a fixed length
     but for the key at the end of 4 and 12. -/
 def fieldKinds : List Nat :=
-  [0, 1, 2, 4, 5, 12, 13, 14, 19, 20, 24, 25, 26, 27, 28, 29, 30, 31, 32]
+  [0, 1, 2, 4, 5, 12, 13, 14, 19, 20, 25, 26, 27, 28, 29, 30, 31, 32]
 
 /-- The case's action as the ledger runs it: signed, or from the inbox. -/
 def ledgerAction (c : GenCase) (queued : Bool) : LedgerAction :=

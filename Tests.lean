@@ -53,7 +53,6 @@ import LegalKernel.Test.Laws.ProportionalDilute
 import LegalKernel.Test.Laws.Deposit
 import LegalKernel.Test.Laws.Withdraw
 import LegalKernel.Test.Laws.DepositWithFee
-import LegalKernel.Test.Laws.ReclaimAmmReserves
 import LegalKernel.Test.Laws.ReserveSwap
 import LegalKernel.Test.Authority.Action
 import LegalKernel.Test.Authority.Identity
@@ -270,7 +269,6 @@ def runSuites : IO UInt32 := do
   failed := failed + (← runAll "proportionalDilute"  Laws.ProportionalDiluteTests.tests)
   failed := failed + (← runAll "deposit"             Laws.DepositTests.tests)
   failed := failed + (← runAll "withdraw"            Laws.WithdrawTests.tests)
-  failed := failed + (← runAll "reclaim-amm-reserves" Laws.ReclaimAmmReservesTests.tests)
   failed := failed + (← runAll "laws-reserve-swap"    Laws.ReserveSwapTests.tests)
   failed := failed + (← runAll "authority-action"   Authority.ActionTests.tests)
   failed := failed + (← runAll "authority-identity" Authority.IdentityTests.tests)

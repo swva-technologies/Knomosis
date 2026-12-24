@@ -538,10 +538,10 @@ contract StepVMCrossCheck is CrossCheckFramework {
                 string.concat(".absentValueGoldens[", vm.toString(i), "]");
             uint8 cellKind =
                 uint8(vm.parseJsonUint(raw, string.concat(base, ".cellKind")));
-            // Cell kinds 7 and 8 (the excised bridgeAmmReserve* books) and
+            // Cell kinds 7 to 12 (what the bridge once mirrored of L1) and
             // 14 (a stored action cost) are permanent holes — a corpus carrying one has drifted.
             checkTrue(
-                cellKind != 7 && cellKind != 8 && cellKind != 14,
+                (cellKind < 7 || cellKind > 12) && cellKind != 14,
                 string.concat("retired cell kind in the corpus at ", base)
             );
             bytes memory expected =
@@ -559,8 +559,8 @@ contract StepVMCrossCheck is CrossCheckFramework {
                     string.concat("canonicalAbsentValue reverted ", describeRevert(err)));
             }
         }
-        // 19 assigned cell kinds (0..18) less those three.
-        assertEq(n, 16, "every live cell kind must be covered");
+        // 19 assigned cell kinds (0..18) less those seven.
+        assertEq(n, 12, "every live cell kind must be covered");
     }
 
     /// @notice A NON-marker value is not classified as absent.
@@ -673,7 +673,7 @@ contract StepVMCrossCheck is CrossCheckFramework {
         // Long enough for EVERY adjudicable kind's `_need` floor: the
         // widest is `depositWithFee` at 112 bytes.
         bytes memory fields = new bytes(112);
-        uint8[11] memory refused = [6, 7, 8, 9, 10, 11, 17, 18, 21, 22, 23];
+        uint8[12] memory refused = [6, 7, 8, 9, 10, 11, 17, 18, 21, 22, 23, 24];
         for (uint256 i = 0; i < refused.length; i++) {
             vm.expectRevert(abi.encodeWithSelector(
                 StepWrites.ActionNotAdjudicable.selector, refused[i]));

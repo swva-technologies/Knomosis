@@ -1057,7 +1057,7 @@
   status: closed
   owner: AR
   evidence:
-    - test: "LegalKernel/Test/FaultProof/Cell.lean::CellTag.kindIndex pins every tag index in [0, 14]"
+    - test: "LegalKernel/Test/FaultProof/Cell.lean::CellTag.kindIndex pins every tag index"
     - note: "Refuted by the audit's verifier: CellTag.decode covers all fifteen tags (fixed in the pass that produced audit 22). The codec had no production reader and RX.8a deleted it"
 
 - id: A22-39
@@ -1340,7 +1340,7 @@
   status: closed
   owner: AR
   evidence:
-    - test: "LegalKernel/Test/FaultProof/Cell.lean::CellTag.kindIndex pins every tag index in [0, 14]"
+    - test: "LegalKernel/Test/FaultProof/Cell.lean::CellTag.kindIndex pins every tag index"
     - note: "Refuted by the audit's second pass; same subject as the first refuted entry, and the codec is deleted"
 
 - id: A22-66

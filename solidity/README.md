@@ -280,7 +280,7 @@ The L1 escrow for deposits and withdrawals.
 | GP.5.5 | `closeBoldCircuit()` / `openBoldCircuit()` / `closeBoldCircuitIfAnyLiquityBranchShutdown()` / `setBoldTvlCap(uint256)` — BOLD circuit breaker + per-BOLD TVL cap |
 | GP.11.1 | `ammSeedRatioBps()` — the immutable deposit-seed ratio + its cap (the embedded-AMM reserve books this WU scaffolded were EXCISED under the one-AMM L2-primary topology) |
 | GP.11.2 | deposit-side AMM seed split — `_registerDepositWithFee` computes `floor(poolAmount * ammSeedRatioBps / 10000)` per fee-split deposit; the split is carried in `DepositWithFeeInitiated.ammSeedAmount`, bound in the `receiptHash`, and credited to the L2 reserve actor by the kernel (the backing wei stays in general escrow) |
-| GP.11.3 | `emergencyDisableAmm()` — one-way kill switch for the L2 AMM (`ammDisasterRecovery` role); flips the state-root-committed `ammDisabled` flag (the L1 `ammSwap` entry point this WU shipped was excised with the L1 venue) |
+| GP.11.3 | `emergencyDisableAmm()` — one-way switch that ends the seeding of the L2 AMM (`ammDisasterRecovery` role); sets `ammDisabled` (the L1 `ammSwap` entry point this WU shipped was excised with the L1 venue) |
 | GP.11.9 | gas-cost benchmarks — `test/BenchmarkGasV1_3.t.sol` (per-call gas + exact calldata cost) + committed `test/BenchmarkGasV1_3.gas-baseline.json` + `make snapshot-gas{,-check,-selftest}` + one-sided >5%-increase CI gate + generated runbook table |
 
 **Deposits go through the inbox.**  Each is recorded in `KnomosisInbox`

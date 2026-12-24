@@ -36,7 +36,7 @@ def roomDatum (g : GovernanceState) : CellTag → CellDatum
   | .role r a       => .role g.roles[(r, a)]?
   | .proposal r n   => .proposal g.proposals[(r, n)]?
   | .vote r n a     => .vote g.votes[((r, n), a)]?
-  | _               => .flag false
+  | _               => .counter 0
 
 /-- The cells the rooms fill. -/
 def _root_.LegalKernel.FaultProof.CellTag.isRoom : CellTag → Bool

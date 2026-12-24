@@ -506,7 +506,7 @@ contract StepVMRootMultiCrossCheck is StepVMRootProbeHarness {
             // retired kinds: permanent holes refused like never-assigned
             // ones.
             bool expected = k <= 32 && !(k >= 6 && k <= 11)
-                && k != 17 && k != 18 && !(k >= 21 && k <= 23);
+                && k != 17 && k != 18 && !(k >= 21 && k <= 24);
             checkEq(
                 StepWrites.isAdjudicable(k), expected,
                 string.concat("adjudicability at kind ", vm.toString(k))

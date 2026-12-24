@@ -319,23 +319,6 @@ pub fn encode_action(action: &Action) -> Result<Vec<u8>, EncodeError> {
             out.extend_from_slice(&encode_u64(*recipient));
             out.extend_from_slice(&encode_u64(*units));
         }
-        Action::ReclaimAmmReserves {
-            r,
-            amount,
-            reserve_actor,
-            pool_actor,
-        } => {
-            // Field order matches `Encoding/Action.lean::Action.encode`'s
-            // `.reclaimAmmReserves` arm:
-            //   r ‖ amount ‖ reserveActor ‖ poolActor.
-            // All four are CBE uints (9-byte heads).  `amount` is a
-            // `Nat` on the Lean side, bounded < 2^64 at the encoding
-            // level via `Action.fieldsBounded`.
-            out.extend_from_slice(&encode_u64(*r));
-            out.extend_from_slice(&encode_amount(*amount));
-            out.extend_from_slice(&encode_u64(*reserve_actor));
-            out.extend_from_slice(&encode_u64(*pool_actor));
-        }
         Action::ReserveSwap {
             from_resource,
             to_resource,
@@ -744,32 +727,6 @@ mod tests {
         assert_eq!(actual, expected);
     }
 
-    /// Known-vector test for `ReclaimAmmReserves` — pinned against
-    /// `LegalKernel.Encoding.Action.encode
-    /// (.reclaimAmmReserves 0 5000 3 1)`.
-    #[test]
-    fn encode_reclaim_amm_reserves_known_vector() {
-        let action = Action::ReclaimAmmReserves {
-            r: 0,
-            amount: Amount::from_u64(5000),
-            reserve_actor: 3,
-            pool_actor: 1,
-        };
-        let actual = encode_action(&action).unwrap();
-        let expected: Vec<u8> = vec![
-            // uint 24
-            0x00, 0x18, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, // uint 0
-            0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
-            // amount 5000 — 33-byte head: tag + 32 LE
-            0x06, 0x88, 0x13, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
-            0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
-            0x00, 0x00, 0x00, 0x00, 0x00, // uint 3
-            0x00, 0x03, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, // uint 1
-            0x00, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
-        ];
-        assert_eq!(actual, expected);
-    }
-
     /// Every value-carrying field encodes at full `u128` width.
     ///
     /// These fields used to be REJECTED above `2^64` — the
@@ -804,16 +761,6 @@ mod tests {
 
         let big = 1u128 << 64; // the old rejection boundary
         let huge = u128::MAX;
-
-        // reclaimAmmReserves: tag, r, amount.
-        let bytes = encode_action(&Action::ReclaimAmmReserves {
-            r: 0,
-            amount: Amount::from(big),
-            reserve_actor: 3,
-            pool_actor: 1,
-        })
-        .expect("2^64 amount must encode");
-        assert_amount_at(&bytes, HEAD_LEN * 2, big, "reclaimAmmReserves.amount");
 
         // depositWithFee: tag, recipient, userAmount, poolAmount,
         // depositId, seedAmount.

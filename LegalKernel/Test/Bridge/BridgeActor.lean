@@ -425,9 +425,7 @@ def tests : List TestCase :=
                     (Action.replaceKey 1 samplePk) = .deposit r recipient amount d) ∨
                  (∃ recipient userAmount poolAmount d seedAmount,
                     (Action.replaceKey 1 samplePk) =
-                      .depositWithFee recipient userAmount poolAmount d seedAmount) ∨
-                   (∃ r amount reserveActor poolActor,
-                    (Action.replaceKey 1 samplePk) = .reclaimAmmReserves r amount reserveActor poolActor) :=
+                      .depositWithFee recipient userAmount poolAmount d seedAmount) :=
           (bridgeAuthorizedAction_eq_true_iff (.replaceKey 1 samplePk)).mp (by decide)
         pure ()
     }
@@ -444,7 +442,7 @@ def tests : List TestCase :=
     , body := do
         let _h : bridgeAuthorizedAction (.depositWithFee 10 90 10 42 7) = true :=
           (bridgeAuthorizedAction_eq_true_iff (.depositWithFee 10 90 10 42 7)).mpr
-            (Or.inr (Or.inr (Or.inr (Or.inl ⟨10, 90, 10, 42, 7, rfl⟩))))
+            (Or.inr (Or.inr (Or.inr ⟨10, 90, 10, 42, 7, rfl⟩)))
         pure ()
     }
   , { name := "GP.7.0: bridgeAuthorizedAction_eq_true_iff forward at depositWithFee"
@@ -462,9 +460,7 @@ def tests : List TestCase :=
                     (Action.depositWithFee 10 90 10 42 7) = .deposit r recipient amount d) ∨
                  (∃ recipient userAmount poolAmount d seedAmount,
                     (Action.depositWithFee 10 90 10 42 7) =
-                      .depositWithFee recipient userAmount poolAmount d seedAmount) ∨
-                   (∃ r amount reserveActor poolActor,
-                    (Action.depositWithFee 10 90 10 42 7) = .reclaimAmmReserves r amount reserveActor poolActor) :=
+                      .depositWithFee recipient userAmount poolAmount d seedAmount) :=
           (bridgeAuthorizedAction_eq_true_iff (.depositWithFee 10 90 10 42 7)).mp
             (by decide)
         pure ()
@@ -477,9 +473,7 @@ def tests : List TestCase :=
                    (∃ actor pk, action = .registerIdentity actor pk) ∨
                    (∃ r recipient amount d, action = .deposit r recipient amount d) ∨
                    (∃ recipient userAmount poolAmount d seedAmount,
-                     action = .depositWithFee recipient userAmount poolAmount d seedAmount) ∨
-                   (∃ r amount reserveActor poolActor,
-                     action = .reclaimAmmReserves r amount reserveActor poolActor)) :=
+                     action = .depositWithFee recipient userAmount poolAmount d seedAmount)) :=
           bridgeAuthorizedAction_eq_true_iff
         pure ()
     }
@@ -509,10 +503,7 @@ def tests : List TestCase :=
                     bridgePolicy.authorized bridgeActor (.deposit r recipient amount d)) ∧
                  (∀ recipient userAmount poolAmount d seedAmount,
                     bridgePolicy.authorized bridgeActor
-                      (.depositWithFee recipient userAmount poolAmount d seedAmount)) ∧
-                 (∀ r amount reserveActor poolActor,
-                    bridgePolicy.authorized bridgeActor
-                      (.reclaimAmmReserves r amount reserveActor poolActor)) :=
+                      (.depositWithFee recipient userAmount poolAmount d seedAmount)) :=
           bridgePolicy_authorizes_all_bridge_actions
         pure ()
     }
@@ -520,7 +511,7 @@ def tests : List TestCase :=
     , body := do
         let _h : ¬ bridgePolicy.authorized bridgeActor (.transfer 1 2 3 4) :=
           bridgePolicy_rejects_non_bridgeable (.transfer 1 2 3 4)
-            (by simp) (by simp) (by simp) (by simp) (by simp)
+            (by simp) (by simp) (by simp) (by simp)
         if (decide (bridgePolicy.authorized bridgeActor (.transfer 1 2 3 4))) then
           throw <| IO.userError "transfer must be rejected for bridge actor"
     }
@@ -528,7 +519,7 @@ def tests : List TestCase :=
     , body := do
         let _h : ¬ bridgePolicy.authorized bridgeActor (.mint 1 2 3) :=
           bridgePolicy_rejects_non_bridgeable (.mint 1 2 3)
-            (by simp) (by simp) (by simp) (by simp) (by simp)
+            (by simp) (by simp) (by simp) (by simp)
         if (decide (bridgePolicy.authorized bridgeActor (.mint 1 2 3))) then
           throw <| IO.userError "mint must be rejected for bridge actor"
     }
@@ -536,7 +527,7 @@ def tests : List TestCase :=
     , body := do
         let _h : ¬ bridgePolicy.authorized bridgeActor (.proportionalDilute 1 2 3) :=
           bridgePolicy_rejects_non_bridgeable (.proportionalDilute 1 2 3)
-            (by simp) (by simp) (by simp) (by simp) (by simp)
+            (by simp) (by simp) (by simp) (by simp)
         if (decide (bridgePolicy.authorized bridgeActor (.proportionalDilute 1 2 3))) then
           throw <| IO.userError "proportionalDilute must be rejected for bridge actor"
     }
@@ -544,7 +535,7 @@ def tests : List TestCase :=
     , body := do
         let _h : ¬ bridgePolicy.authorized bridgeActor (.topUpActionBudget 10 5) :=
           bridgePolicy_rejects_non_bridgeable (.topUpActionBudget 10 5)
-            (by simp) (by simp) (by simp) (by simp) (by simp)
+            (by simp) (by simp) (by simp) (by simp)
         if (decide (bridgePolicy.authorized bridgeActor (.topUpActionBudget 10 5))) then
           throw <| IO.userError "topUpActionBudget must be rejected for bridge actor"
     }
@@ -556,8 +547,6 @@ def tests : List TestCase :=
                  (∀ r recipient amount d, action ≠ .deposit r recipient amount d) →
                  (∀ recipient userAmount poolAmount d seedAmount,
                     action ≠ .depositWithFee recipient userAmount poolAmount d seedAmount) →
-                 (∀ r amount reserveActor poolActor,
-                    action ≠ .reclaimAmmReserves r amount reserveActor poolActor) →
                  ¬ bridgePolicy.authorized bridgeActor action :=
           bridgePolicy_rejects_non_bridgeable
         pure ()

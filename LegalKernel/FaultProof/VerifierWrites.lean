@@ -39,7 +39,7 @@ it is the largest remaining piece of the state-root swap.
 
   * **The balances**, for every variant that writes one — transfer,
     mint, reward, burn, deposit, withdraw, depositWithFee,
-    topUpActionBudget, sellBudget, reclaimAmmReserves, reserveSwap.  This is the per-variant part, and
+    topUpActionBudget, sellBudget, reserveSwap.  This is the per-variant part, and
     the only part the L1 handlers already compute; what they do NOT do
     is either of the two things every derivation here does:
 
@@ -572,92 +572,6 @@ signer who IS the pool actor.  Reading the second cell from the
 pre-state instead would over- or under-count by the first write.
 -/
 
-/-- Both cells of a chained same-resource pair, after the chain. -/
-theorem getBalance_chain_pair (s : State) (r : ResourceId) (x y : ActorId)
-    (fx fy : Nat → Nat) :
-    LegalKernel.getBalance
-        (setBalance (setBalance s r x (fx (LegalKernel.getBalance s r x))) r y
-          (fy (LegalKernel.getBalance
-            (setBalance s r x (fx (LegalKernel.getBalance s r x))) r y))) r y
-      = fy (if x = y then fx (LegalKernel.getBalance s r x)
-            else LegalKernel.getBalance s r y) := by
-  rw [getBalance_setBalance_same]
-  by_cases h : x = y
-  · subst h
-    rw [getBalance_setBalance_same, if_pos rfl]
-  · rw [getBalance_setBalance_other _ r r x y _ (Or.inr h), if_neg h]
-
-/-- ...and the first cell, which the second write moves only when the
-    two coincide. -/
-theorem getBalance_chain_pair_first (s : State) (r : ResourceId) (x y : ActorId)
-    (fx fy : Nat → Nat) :
-    LegalKernel.getBalance
-        (setBalance (setBalance s r x (fx (LegalKernel.getBalance s r x))) r y
-          (fy (LegalKernel.getBalance
-            (setBalance s r x (fx (LegalKernel.getBalance s r x))) r y))) r x
-      = (if x = y then fy (fx (LegalKernel.getBalance s r x))
-         else fx (LegalKernel.getBalance s r x)) := by
-  by_cases h : x = y
-  · subst h
-    rw [getBalance_setBalance_same, getBalance_setBalance_same, if_pos rfl]
-  · rw [getBalance_setBalance_other _ r r y x _ (Or.inr (fun he => h he.symm)),
-      getBalance_setBalance_same, if_neg h]
-
-/-- **What the credit leg reads, in the form the derivation holds it.**
-
-    Every chained law states its ceiling conjunct over the POST-DEBIT
-    state, because that is the state its credit reads.  A verifier
-    holds pre-values rather than a state, so it must branch on
-    `x = y` instead.  This is the bridge between the two spellings,
-    and it is shared by every chained variant. -/
-theorem getBalance_chain_second_read (s : State) (r : ResourceId) (x y : ActorId)
-    (fx : Nat → Nat) :
-    LegalKernel.getBalance (setBalance s r x (fx (LegalKernel.getBalance s r x))) r y
-      = (if x = y then fx (LegalKernel.getBalance s r x)
-         else LegalKernel.getBalance s r y) := by
-  by_cases h : x = y
-  · subst h; rw [getBalance_setBalance_same, if_pos rfl]
-  · rw [getBalance_setBalance_other _ r r x y _ (Or.inr h), if_neg h]
-
-/-- **The chained pair's derivation.**  `fx` and `fy` are the law's own
-    per-cell arithmetic; the branch on `x = y` is the chain's, not the
-    law's, so every caller gets it right by construction. -/
-def deriveChainPair (read : BalanceReader) (r : ResourceId) (x y : ActorId)
-    (fx fy : Nat → Nat) : Option (List ((ResourceId × ActorId) × Nat)) :=
-  match read r x, read r y with
-  | some bx, some by' =>
-    let nx := fx bx
-    let ny := fy (if x = y then nx else by')
-    some [((r, x), if x = y then ny else nx), ((r, y), ny)]
-  | _, _ => none
-
-/-- The chained pair's derivation is the chain. -/
-theorem deriveChainPair_correct (es : ExtendedState) (r : ResourceId)
-    (x y : ActorId) (fx fy : Nat → Nat) :
-    deriveChainPair (stateBalanceReader es) r x y fx fy
-      = some [ ((r, x), LegalKernel.getBalance
-                  (setBalance (setBalance es.base r x
-                    (fx (LegalKernel.getBalance es.base r x))) r y
-                    (fy (LegalKernel.getBalance (setBalance es.base r x
-                      (fx (LegalKernel.getBalance es.base r x))) r y))) r x)
-             , ((r, y), LegalKernel.getBalance
-                  (setBalance (setBalance es.base r x
-                    (fx (LegalKernel.getBalance es.base r x))) r y
-                    (fy (LegalKernel.getBalance (setBalance es.base r x
-                      (fx (LegalKernel.getBalance es.base r x))) r y))) r y) ] := by
-  rw [getBalance_chain_pair, getBalance_chain_pair_first]
-  -- The derivation's own `if x = y then ny else nx` is the same
-  -- branch, so both sides reduce to the identical pair.
-  show some [((r, x), if x = y then
-                fy (if x = y then fx (LegalKernel.getBalance es.base r x)
-                    else LegalKernel.getBalance es.base r y)
-              else fx (LegalKernel.getBalance es.base r x)),
-             ((r, y), fy (if x = y then fx (LegalKernel.getBalance es.base r x)
-                          else LegalKernel.getBalance es.base r y))] = _
-  by_cases h : x = y
-  · simp only [if_pos h]
-  · simp only [if_neg h]
-
 /-! ### The three-cell chain
 
 `depositWithFee` (Workstream SB) writes THREE chained same-resource
@@ -861,63 +775,6 @@ theorem deriveDepositWithFeeBalances_correct
   · rw [if_pos h, if_pos (h_iff.mp h)]
     exact deriveChainTriple_correct es 0 recipient Bridge.gasPoolActor
       Bridge.ammReserveActor _ _ _
-  · rw [if_neg h, if_neg (fun hc => h (h_iff.mpr hc))]
-
-/-- **`reclaimAmmReserves`' balance writes** — the post-disable sweep:
-    debit the reserve actor its ENTIRE balance, credit the pool.
-
-    The precondition is an EQUALITY (`balance = amount`), not a
-    sufficiency: an exact sweep, so a partial reclaim is a no-op. -/
-def deriveReclaimBalances (read : BalanceReader)
-    (r : ResourceId) (reserveActor poolActor : ActorId) (amount : Amount) :
-    Option (List ((ResourceId × ActorId) × Nat)) :=
-  match read r reserveActor, read r poolActor with
-  | some reserveBal, some poolBal =>
-    if reserveBal = amount ∧ reserveActor ≠ poolActor ∧ amount > 0 ∧
-       (if reserveActor = poolActor then reserveBal - amount else poolBal) + amount
-         < Laws.maxAmount then
-      deriveChainPair read r reserveActor poolActor
-        (fun b => b - amount) (fun b => b + amount)
-    else
-      some [((r, reserveActor), reserveBal), ((r, poolActor), poolBal)]
-  | _, _ => none
-
-/-- The verifier's `reclaimAmmReserves` balances are the sequencer's. -/
-theorem deriveReclaimBalances_correct
-    (es : ExtendedState) (st : LedgerAction) (idx : Nat)
-    (r : ResourceId) (amount : Amount) (reserveActor poolActor : ActorId)
-    (h_act : st.action = .reclaimAmmReserves r amount reserveActor poolActor) :
-    deriveReclaimBalances (stateBalanceReader es) r reserveActor poolActor amount
-      = some [ ((r, reserveActor), LegalKernel.getBalance
-                  (productionApplyBudget es st idx).base r reserveActor)
-             , ((r, poolActor), LegalKernel.getBalance
-                  (productionApplyBudget es st idx).base r poolActor) ] := by
-  rw [productionApplyBudget_base, h_act]
-  unfold deriveReclaimBalances stateBalanceReader step_impl
-  simp only []
-  have h_read := getBalance_chain_second_read es.base r reserveActor poolActor
-    (fun b => b - amount)
-  have h_iff : (LegalKernel.getBalance es.base r reserveActor = amount ∧
-      reserveActor ≠ poolActor ∧ amount > 0 ∧
-      (if reserveActor = poolActor then
-         LegalKernel.getBalance es.base r reserveActor - amount
-       else LegalKernel.getBalance es.base r poolActor) + amount < Laws.maxAmount)
-      ↔ (Action.toTransition (.reclaimAmmReserves r amount reserveActor poolActor)
-          st.signer).pre es.base := by
-    show _ ↔ (LegalKernel.getBalance es.base r reserveActor = amount ∧
-              reserveActor ≠ poolActor ∧ amount > 0 ∧
-              Laws.AmountBounded (setBalance es.base r reserveActor
-                (LegalKernel.getBalance es.base r reserveActor - amount))
-                r poolActor amount)
-    unfold Laws.AmountBounded
-    rw [h_read]
-  by_cases h : LegalKernel.getBalance es.base r reserveActor = amount ∧
-      reserveActor ≠ poolActor ∧ amount > 0 ∧
-      (if reserveActor = poolActor then
-         LegalKernel.getBalance es.base r reserveActor - amount
-       else LegalKernel.getBalance es.base r poolActor) + amount < Laws.maxAmount
-  · rw [if_pos h, if_pos (h_iff.mp h)]
-    exact deriveChainPair_correct es r reserveActor poolActor _ _
   · rw [if_neg h, if_neg (fun hc => h (h_iff.mpr hc))]
 
 /-- **`reserveSwap`'s balance writes** (Workstream SB) — the four-cell
@@ -1563,30 +1420,6 @@ theorem aliasConsistent_nil :
     aliasConsistent ([] : List ((ResourceId × ActorId) × Nat)) = true := by
   simp [aliasConsistent]
 
-/-- **The chained pair is alias-consistent.**  Its `x = y` branch
-    already exists — it is what makes the chain's second read see the
-    first write — and it lands the SAME value in both slots, which is
-    the property the frontier needs.  Four of the aliasable variants
-    route through here, so they are covered at once. -/
-theorem deriveChainPair_alias_consistent (read : BalanceReader) (r : ResourceId)
-    (x y : ActorId) (fx fy : Nat → Nat)
-    (plan : List ((ResourceId × ActorId) × Nat))
-    (h : deriveChainPair read r x y fx fy = some plan) :
-    aliasConsistent plan = true := by
-  unfold deriveChainPair at h
-  cases hx : read r x with
-  | none => rw [hx] at h; cases read r y <;> simp at h
-  | some bx =>
-    cases hy : read r y with
-    | none => rw [hx, hy] at h; simp at h
-    | some by' =>
-      rw [hx, hy] at h
-      simp only [Option.some.injEq] at h
-      subst h
-      refine aliasConsistent_pair _ _ _ _ (fun hk => ?_)
-      have hxy : x = y := (Prod.mk.injEq .. ▸ hk).2
-      simp [hxy]
-
 /-- A pair of PRE-VALUES read at two keys is alias-consistent: when the
     keys coincide the two values come from the same reader call, and a
     reader is a function.  This is the shape every refusal branch
@@ -1638,34 +1471,6 @@ theorem deriveTransferBalances_alias_consistent (read : BalanceReader)
         simp only [Option.some.injEq] at h
         subst h
         exact aliasConsistent_read_pair read r r sender receiver sBal rBal hs hr
-
-/-- `deriveReclaimBalances` is alias-consistent: `reserveActor ≠
-    poolActor` guards the admitted branch, and the refusal branch is a
-    pair of pre-values. -/
-theorem deriveReclaimBalances_alias_consistent (read : BalanceReader)
-    (r : ResourceId) (reserveActor poolActor : ActorId) (amount : Amount)
-    (plan : List ((ResourceId × ActorId) × Nat))
-    (h : deriveReclaimBalances read r reserveActor poolActor amount = some plan) :
-    aliasConsistent plan = true := by
-  unfold deriveReclaimBalances at h
-  cases hs : read r reserveActor with
-  | none => rw [hs] at h; cases read r poolActor <;> simp at h
-  | some reserveBal =>
-    cases hq : read r poolActor with
-    | none => rw [hs, hq] at h; simp at h
-    | some poolBal =>
-      rw [hs, hq] at h
-      simp only [] at h
-      by_cases hpre : reserveBal = amount ∧ reserveActor ≠ poolActor ∧ amount > 0 ∧
-          (if reserveActor = poolActor then reserveBal - amount else poolBal) + amount
-            < Laws.maxAmount
-      · rw [if_pos hpre] at h
-        exact deriveChainPair_alias_consistent read r reserveActor poolActor _ _ plan h
-      · rw [if_neg hpre] at h
-        simp only [Option.some.injEq] at h
-        subst h
-        exact aliasConsistent_read_pair read r r reserveActor poolActor
-          reserveBal poolBal hs hq
 
 /-- One `aliasConsistent` atom: an entry pair is consistent exactly
     when key agreement forces value agreement.  The per-pair core
@@ -2006,13 +1811,6 @@ call site.  Each proof is the same two moves: rewrite the reads,
 recurse into the chained pair where there is one.
 -/
 
-/-- `deriveChainPair` reads its two cells and nothing else. -/
-theorem deriveChainPair_congr (read₁ read₂ : BalanceReader) (r : ResourceId)
-    (x y : ActorId) (fx fy : Nat → Nat)
-    (hx : read₁ r x = read₂ r x) (hy : read₁ r y = read₂ r y) :
-    deriveChainPair read₁ r x y fx fy = deriveChainPair read₂ r x y fx fy := by
-  unfold deriveChainPair; rw [hx, hy]
-
 /-- `transfer` reads the sender's and the receiver's cells. -/
 theorem deriveTransferBalances_congr (read₁ read₂ : BalanceReader)
     (r : ResourceId) (sender receiver : ActorId) (amount : Amount)
@@ -2079,18 +1877,6 @@ theorem deriveDepositWithFeeBalances_congr (read₁ read₂ : BalanceReader)
         reserveActor (fun b => b + userAmount)
         (fun b => b + (poolAmount - seedAmount)) (fun b => b + seedAmount)
         hr hp hs]
-
-/-- `reclaimAmmReserves` reads the reserve actor's and the pool's
-    cells. -/
-theorem deriveReclaimBalances_congr (read₁ read₂ : BalanceReader)
-    (r : ResourceId) (reserveActor poolActor : ActorId) (amount : Amount)
-    (hres : read₁ r reserveActor = read₂ r reserveActor)
-    (hpool : read₁ r poolActor = read₂ r poolActor) :
-    deriveReclaimBalances read₁ r reserveActor poolActor amount
-      = deriveReclaimBalances read₂ r reserveActor poolActor amount := by
-  unfold deriveReclaimBalances
-  rw [hres, hpool, deriveChainPair_congr read₁ read₂ r reserveActor poolActor
-        (fun b => b - amount) (fun b => b + amount) hres hpool]
 
 /-- `reserveSwap` reads the user's and the reserve actor's cells at
     both swap resources — four reads, all of which the plan (and the

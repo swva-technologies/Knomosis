@@ -133,7 +133,6 @@ def handWritten : List Json :=
   , mkEntry "revokeLocalPolicy:canonical" .revokeLocalPolicy 7 14
   , mkEntry "depositWithFee:canonical" (.depositWithFee 1 1000 500 42 25) 1 17
   , mkEntry "topUpActionBudget:canonical" (.topUpActionBudget 7 5) 7 18
-  , mkEntry "reclaimAmmReserves:canonical" (.reclaimAmmReserves 0 777 3 2) 1 22
   , mkEntry "reserveSwap:canonical" (.reserveSwap 0 1 7 1000 900 3) 7 23
     -- Boundary rows.
   , mkEntry "transfer:max-u64-ids-wide-amount"

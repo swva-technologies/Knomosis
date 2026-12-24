@@ -133,8 +133,6 @@ def typeHead : Action → String
   | .depositWithFee .. => "DepositWithFee(uint64 recipient,uint256 userAmount,\
       uint256 poolAmount,uint64 depositId,uint256 seedAmount,"
   | .topUpActionBudget .. => "TopUpActionBudget(uint64 recipient,uint64 units,"
-  | .reclaimAmmReserves .. => "ReclaimAmmReserves(uint64 resource,uint256 amount,\
-      uint64 reserveActor,uint64 poolActor,"
   | .reserveSwap .. => "ReserveSwap(uint64 fromResource,uint64 toResource,uint64 actor,\
       uint256 amountIn,uint256 minAmountOut,uint64 reserveActor,"
   | .room a => roomTypeHead a
@@ -192,8 +190,6 @@ def typedFields : Action → List TypedField
   | .depositWithFee to u p d seed =>
       [.word to.toNat, .word u, .word p, .word d, .word seed]
   | .topUpActionBudget to units => [.word to.toNat, .word units]
-  | .reclaimAmmReserves r a reserve pool =>
-      [.word r.toNat, .word a, .word reserve.toNat, .word pool.toNat]
   | .reserveSwap f t user i m reserve =>
       [.word f.toNat, .word t.toNat, .word user.toNat, .word i, .word m, .word reserve.toNat]
   | .room a => roomTypedFields a

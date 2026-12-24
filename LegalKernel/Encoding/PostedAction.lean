@@ -171,8 +171,6 @@ def encodeShortAction : Action → Stream
       (encodeShort ua ++ (encodeShort pa ++ (encodeShort d ++ encodeShort seed))))
   | .topUpActionBudget recipient units =>
       20 :: (encodeShort recipient.toNat ++ encodeShort units)
-  | .reclaimAmmReserves r a ra pa => 24 :: (encodeShort r.toNat ++ (encodeShort a ++
-      (encodeShort ra.toNat ++ encodeShort pa.toNat)))
   | .reserveSwap fr tr user ai mao ra => 25 :: (encodeShort fr.toNat ++ (encodeShort tr.toNat ++
       (encodeShort user.toNat ++ (encodeShort ai ++ (encodeShort mao ++ encodeShort ra.toNat)))))
   | .room a => UInt8.ofNat a.tag :: RoomAction.encodeFields a
@@ -241,12 +239,6 @@ def readShortAction : Stream → Option (Action × Stream)
       let (x, s) ← readId s
       let (units, s) ← readShort 8 s
       return (.topUpActionBudget x units, s)
-    | 24 => do
-      let (r, s) ← readId s
-      let (a, s) ← readAmount s
-      let (ra, s) ← readId s
-      let (pa, s) ← readId s
-      return (.reclaimAmmReserves r a ra pa, s)
     | 25 => do
       let (fr, s) ← readId s
       let (tr, s) ← readId s
@@ -366,12 +358,6 @@ theorem encodeShortAction_length_le (a : Action) (hb : Action.fieldsBounded a)
   | deposit r x a d =>
     have := hid r; have := hid x
     have := encodeShort_length_le a 32 hb.2.2.1; have := encodeShort_length_le d 8 hb.2.2.2
-    simp only [encodeShortAction, List.length_cons, List.length_append,
-      LocalPolicy.MAX_POLICY_ENCODE_BYTES]
-    omega
-  | reclaimAmmReserves r a ra pa =>
-    have := hid r; have := hid ra; have := hid pa
-    have := encodeShort_length_le a 32 hb.2.1
     simp only [encodeShortAction, List.length_cons, List.length_append,
       LocalPolicy.MAX_POLICY_ENCODE_BYTES]
     omega

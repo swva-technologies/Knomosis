@@ -79,8 +79,7 @@ private theorem pre_congr {es es' : ExtendedState} {a : Action} {signer : ActorI
     first
       | exact Iff.rfl
       | simp only [Action.toTransition, Laws.transfer, Laws.mint, Laws.burn, Laws.reward,
-          Laws.deposit, Laws.withdraw, Laws.depositWithFee, Laws.reclaimAmmReserves,
-          Laws.reserveSwap, Laws.reserveQuote,
+          Laws.deposit, Laws.withdraw, Laws.depositWithFee, Laws.reserveSwap, Laws.reserveQuote,
           Laws.reserveQuoteDomainBounded, Laws.AmountBounded, getBalance_setBalance, h]
 
 /-- Every action writes its signer's nonce and budget. -/
@@ -119,15 +118,12 @@ theorem admission_congr {verify : PublicKey → ByteArray → Signature → Bool
       es.bridge.consumed.contains i = es'.bridge.consumed.contains i := by
     rw [Std.TreeMap.contains_eq_isSome_getElem?, Std.TreeMap.contains_eq_isSome_getElem?,
       CellDatum.deposit.inj (written hi)]
-  have disabled (hm : CellTag.bridgeAmmDisabled ∈ st.action.readCells st.signer) :
-      es.bridge.ammDisabled = es'.bridge.ammDisabled := CellDatum.flag.inj (read hm)
   refine ⟨?_, ?_⟩
   · have h_auth : Authentic verify d es st ↔ Authentic verify d es' st := by
       unfold Authentic; rw [h_nonce, h_key]
     unfold BridgeAdmissibleWith AdmissibleWith localPolicyPermits
     rw [h_auth, h_policy, pre_congr h_adj fun r x hx => CellDatum.amount.inj (written hx)]
-    refine and_congr Iff.rfl (and_congr ?_ (and_congr ?_ (and_congr ?_ (and_congr Iff.rfl
-      (and_congr ?_ (and_congr ?_ Iff.rfl))))))
+    refine and_congr Iff.rfl (and_congr ?_ (and_congr ?_ (and_congr ?_ Iff.rfl)))
     · exact forall_congr' fun _ => forall_congr' fun _ => forall_congr' fun _ => forall_congr'
         fun _ => forall_congr' fun h_act => by rw [consumed (by simp [h_act, Action.writeCells])]
     · exact forall_congr' fun _ => forall_congr' fun _ => forall_congr' fun _ => forall_congr'
@@ -135,12 +131,6 @@ theorem admission_congr {verify : PublicKey → ByteArray → Signature → Bool
           rw [consumed (by simp [h_act, Action.writeCells])]
     · exact forall_congr' fun _ => forall_congr' fun _ => forall_congr' fun h_act => by
         rw [CellDatum.key.inj (written (t := .registry _) (by simp [h_act, Action.writeCells]))]
-    · exact forall_congr' fun _ => forall_congr' fun _ => forall_congr' fun _ => forall_congr'
-        fun _ => forall_congr' fun h_act => by
-          rw [disabled (by simp [h_act, Action.readCells])]
-    · exact forall_congr' fun _ => forall_congr' fun _ => forall_congr' fun _ => forall_congr'
-        fun _ => forall_congr' fun _ => forall_congr' fun _ => forall_congr' fun h_act => by
-          rw [disabled (by simp [h_act, Action.readCells])]
   · have h_width : widthGate st es = widthGate st es' := by
       have h_id : withdrawalIdFits st.action es.bridge.nextWdId
           = withdrawalIdFits st.action es'.bridge.nextWdId := by

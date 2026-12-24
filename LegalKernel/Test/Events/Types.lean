@@ -296,13 +296,9 @@ example (a : ActorId) (amount : Nat) :
     Event.tag (.budgetConsumed a amount) = 20 := rfl
 
 -- Index 21 (`ammSwapExecuted`) is RETIRED with the excised L1
--- embedded AMM; the pins that its NEIGHBOURS keep 20 and 22
--- (above/below) guard the hole from silent reuse.
-
-/-- AR.6 regression pin: `ammReservesReclaimed` holds frozen index 22
-    (Workstream GP.11.10). -/
-example (r : ResourceId) (amt : Amount) (ra pa : ActorId) :
-    Event.tag (.ammReservesReclaimed r amt ra pa) = 22 := rfl
+-- embedded AMM, and 22 (`ammReservesReclaimed`) with the sweep of its
+-- reserves; the pins that their NEIGHBOURS keep 20 and 23
+-- (above/below) guard the holes from silent reuse.
 
 /-- AR.6 regression pin: `reserveSwapExecuted` holds frozen index 23
     (Workstream SB). -/

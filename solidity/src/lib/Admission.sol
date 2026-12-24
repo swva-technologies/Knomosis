@@ -250,7 +250,7 @@ library Admission {
     /* The ledger's own rules                                     */
     /* ---------------------------------------------------------- */
 
-    /// @dev What the bridge, the swap pool and a purchase of budget ask for
+    /// @dev What the bridge and a purchase of budget ask for
     ///      beside their laws.  Mirrors `Bridge.BridgeAdmissibleWith` and
     ///      `Authority.topUpGate`.
     function _bridgeRules(
@@ -259,7 +259,6 @@ library Admission {
         uint64 signer,
         StepWrites.OpenedCell[] calldata opened
     ) private pure returns (bool) {
-        if (kind == 25) return !_poolDisabled(opened);
         if (kind == 20) {
             if (signer == StepWrites.GAS_POOL_ACTOR) return false;
             uint64 recipient = _uint64(fields, 0);
@@ -270,12 +269,8 @@ library Admission {
                 kind, signer, none);
             return consents;
         }
-        if (kind != 12 && kind != 13 && kind != 19 && kind != 24) return true;
+        if (kind != 12 && kind != 13 && kind != 19) return true;
         if (signer != StepWrites.BRIDGE_ACTOR) return false;
-        if (kind == 24) {
-            return _uint64(fields, 40) == StepWrites.AMM_RESERVE_ACTOR
-                && _uint64(fields, 48) == StepWrites.GAS_POOL_ACTOR && _poolDisabled(opened);
-        }
         // An account's first key, or a deposit nobody was credited for.
         return (
             kind == 12
@@ -286,15 +281,9 @@ library Admission {
         ).length == 0;
     }
 
-    function _poolDisabled(StepWrites.OpenedCell[] calldata opened) private pure returns (bool) {
-        return StepWrites.decodeCounter(
-            StepWrites.openedValue(opened, StepWrites.CELL_AMM_DISABLED, 0, 0)) != 0;
-    }
-
     /// @dev Whether the action leaves every room's treasury alone: only an
     ///      enacted payout takes money from one, and nothing gives it a
-    ///      key.  Mirrors `Authority.Action.controls`; a sweep of the swap
-    ///      pool names a fixed account, which `_bridgeRules` has checked.
+    ///      key.  Mirrors `Authority.Action.controls`.
     function _treasuriesSafe(uint8 kind, uint64 signer, Facts memory facts)
         private
         pure

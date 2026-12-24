@@ -1017,8 +1017,6 @@ Selected; `LegalKernel/Test/` holds the full catalogue.
   write is rejected.
 - `crosscheck-step-vm` — the step VM's cross-stack corpus: encoders,
   derived writes, write sets and whole steps with their proofs.
-- `reclaim-amm-reserves` — GP.11.10 exact-sweep law + AMM-mirror
-  trace-constancy theorems.
 - `faultproof-smt` — the compressed tree: hash kinds, floating leaves,
   order independence.
 - `encoding-injectivity` — EI.2–EI.8 injectivity ladder.

@@ -142,7 +142,6 @@ import LegalKernel.Laws.ProportionalDilute
 import LegalKernel.Laws.Deposit
 import LegalKernel.Laws.Withdraw
 import LegalKernel.Laws.DepositWithFee
-import LegalKernel.Laws.ReclaimAmmReserves
 import LegalKernel.Laws.ReserveSwap
 import LegalKernel.Authority.Crypto
 import LegalKernel.Authority.Action
@@ -317,6 +316,6 @@ namespace LegalKernel
     Lives outside `LegalKernel.Kernel` so that the trusted-core file
     contains only the §4.12 listing — the TCB audit tool can therefore
     enumerate `Kernel.lean` without seeing convenience constants. -/
-def kernelVersion : String := "0.14.46"
+def kernelVersion : String := "0.14.47"
 
 end LegalKernel

@@ -133,9 +133,6 @@ theorem balance_nondecreasing_of_not_debited (s : State) (action : Action) (sign
   | sellBudget units =>
       exact debit_credit_nondecreasing s
         (ne_of_not_mem_debits h (List.mem_singleton_self _)) signer _ _
-  | reclaimAmmReserves r amount reserveActor poolActor =>
-      exact debit_credit_nondecreasing s
-        (ne_of_not_mem_debits h (List.mem_singleton_self _)) poolActor _ amount
   | mint r to amount | reward r to amount | deposit r to amount _ =>
       exact getBalance_credit_nondecreasing s r r₀ to a₀ amount
   | depositWithFee recipient userAmount poolAmount depositId seedAmount =>
@@ -171,12 +168,10 @@ theorem balance_nondecreasing_of_not_debited (s : State) (action : Action) (sign
 
 /-! ## The pool -/
 
-/-- The action takes no ETH from the pool, unless by selling budget.  A
-    sweep of the swap reserves qualifies: bridge admission pins the account
-    it debits to the reserve. -/
+/-- The action takes no ETH from the pool, unless by selling budget. -/
 def Action.sparesPool (signer : ActorId) (action : Action) : Prop :=
   match action with
-  | .reclaimAmmReserves .. | .sellBudget _ => True
+  | .sellBudget _ => True
   | _ => (0, gasPoolActor) ∉ action.debits signer
 
 /-- `Action.sparesPool` is decidable. -/
@@ -201,12 +196,11 @@ theorem pool_pays_only_for_sales
       getBalance (apply_admissible_with verify P d es st h.toAdmissibleWith).base 0 gasPoolActor
         + weiPerBudgetUnit * budgetSold st.action := by
   rw [apply_admissible_with_base]
-  have hreclaim := h.reclaimGate
   have hpre := h.toAdmissibleWith.2.2.1
-  revert hsafe hreclaim hpre
+  revert hsafe hpre
   cases st.action with
   | sellBudget units =>
-      intro _ _ hpre
+      intro _ hpre
       unfold step_impl
       rw [if_pos hpre]
       show _ ≤ getBalance ((Laws.transfer 0 gasPoolActor st.signer
@@ -218,14 +212,8 @@ theorem pool_pays_only_for_sales
         0 0 st.signer gasPoolActor (weiPerBudgetUnit * units)
       rw [getBalance_setBalance_same] at hself
       exact Nat.le_trans (Nat.sub_le_iff_le_add.mp (Nat.le_refl _)) (Nat.add_le_add_right hself _)
-  | reclaimAmmReserves r amount reserveActor poolActor =>
-      intro _ hreclaim _
-      refine Nat.le_trans (balance_nondecreasing_of_not_debited _ _ st.signer 0 gasPoolActor ?_)
-        (Nat.le_add_right _ _)
-      rw [Action.debits, (hreclaim r amount reserveActor poolActor rfl).1]
-      simp [ammReserveActor, gasPoolActor]
   | _ =>
-      exact fun hsafe _ _ => Nat.le_trans
+      exact fun hsafe _ => Nat.le_trans
         (balance_nondecreasing_of_not_debited _ _ _ _ _ hsafe) (Nat.le_add_right _ _)
 
 /-- An accepted step's kernel state is the kernel step's. -/

@@ -145,12 +145,6 @@ def Event.encode : Event → Stream
       Encodable.encode (T := Nat) 20 ++
       Encodable.encode (T := Nat) actor.toNat ++
       Encodable.encode (T := Nat) amount
-  | .ammReservesReclaimed resource amount reserveActor poolActor =>
-      Encodable.encode (T := Nat) 22 ++
-      Encodable.encode (T := Nat) resource.toNat ++
-      encodeAmount amount ++
-      Encodable.encode (T := Nat) reserveActor.toNat ++
-      Encodable.encode (T := Nat) poolActor.toNat
   | .reserveSwapExecuted fromResource toResource user amountIn amountOut reserveActor =>
       Encodable.encode (T := Nat) 23 ++
       Encodable.encode (T := Nat) fromResource.toNat ++
@@ -336,20 +330,6 @@ def Event.decode (s : Stream) : Except DecodeError (Event × Stream) :=
       | .ok (amount, s₃) => .ok (.budgetConsumed actor amount, s₃)
       | .error e => .error e
     | .error e => .error e
-  | .ok (22, s₁) =>
-    match Action.readUInt64Field s₁ with
-    | .ok (resource, s₂) =>
-      match Action.readAmountField s₂ with
-      | .ok (amount, s₃) =>
-        match Action.readUInt64Field s₃ with
-        | .ok (reserveActor, s₄) =>
-          match Action.readUInt64Field s₄ with
-          | .ok (poolActor, s₅) =>
-            .ok (.ammReservesReclaimed resource amount reserveActor poolActor, s₅)
-          | .error e => .error e
-        | .error e => .error e
-      | .error e => .error e
-    | .error e => .error e
   | .ok (23, s₁) =>
     match Action.readUInt64Field s₁ with
     | .ok (fromResource, s₂) =>
@@ -437,7 +417,6 @@ theorem Event.tag_matches_encode_tag (e : Event) :
   | depositWithFeeCredited _ _ _ _ _    => exact ⟨_, rfl⟩
   | actionBudgetTopUp _ _ _ _           => exact ⟨_, rfl⟩
   | budgetConsumed _ _                  => exact ⟨_, rfl⟩
-  | ammReservesReclaimed _ _ _ _        => exact ⟨_, rfl⟩
   | reserveSwapExecuted _ _ _ _ _ _     => exact ⟨_, rfl⟩
   | reserveSeeded _ _ _ _               => exact ⟨_, rfl⟩
   | room _ _                            => exact ⟨_, rfl⟩

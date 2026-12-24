@@ -239,22 +239,6 @@ fn render_event(event: &Event) -> Rendered {
             resource: None,
             payload: json!({ "actor": actor.to_string(), "amount": amount.to_string() }),
         },
-        Event::AmmReservesReclaimed {
-            resource,
-            amount,
-            reserve_actor,
-            pool_actor,
-        } => Rendered {
-            name: "ammReservesReclaimed",
-            actor: Some(pool_actor.to_string()),
-            resource: Some(resource.to_string()),
-            payload: json!({
-                "resource": resource.to_string(),
-                "amount": amount.to_string(),
-                "reserveActor": reserve_actor.to_string(),
-                "poolActor": pool_actor.to_string(),
-            }),
-        },
         // Workstream SB tag 23: the subject actor is the swapping
         // USER (per Lean's `Event.actor` — trade history is keyed on
         // the user); no single subject resource (two are touched).
@@ -589,11 +573,6 @@ mod tests {
             ),
             (Some("1"), None, json!({"actor":"1","amount":"5"})),
             (
-                Some("3"),
-                Some("0"),
-                json!({"resource":"0","amount":"5","reserveActor":"2","poolActor":"3"}),
-            ),
-            (
                 Some("7"),
                 None,
                 json!({"fromResource":"0","toResource":"1","user":"7","amountIn":"5","amountOut":"4","reserveActor":"3"}),
@@ -702,12 +681,6 @@ mod tests {
             Event::BudgetConsumed {
                 actor: 1,
                 amount: 5,
-            },
-            Event::AmmReservesReclaimed {
-                resource: 0,
-                amount: Amount::from_u64(5),
-                reserve_actor: 2,
-                pool_actor: 3,
             },
             Event::ReserveSwapExecuted {
                 from_resource: 0,

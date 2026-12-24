@@ -62,19 +62,6 @@ Coverage map:
     `DepositRecord`, `PendingWithdrawal`, `BridgeState`,
     `BridgeState.empty`, the four `empty_*_*` smoke-test
     theorems.
-  * GP.11.8 — `BridgeState` extended with the BOLD deposit-guard
-    mirrors (`boldCircuitClosed`, `boldTvlCap`,
-    `boldTotalLockedValue`) so the fault-proof game can adjudicate
-    disputes that turn on the L1 deposit-guard state.  (The two
-    L1-AMM book mirrors this workstream also added were excised
-    with the L1 embedded AMM — see the field-site note below.)
-  * GP.11.10 — `BridgeState` extended with the `ammDisabled`
-    kill-switch mirror so the state-root preimage reflects the
-    L1 `emergencyDisableAmm()` disaster-recovery state.  Per the
-    GP.11.10 design decision there is NO `Action.disableAmm`
-    variant: the flag is a passive L1 mirror (like the GP.11.8
-    fields), populated by the deployment
-    and committed by `commitExtendedState`.
 -/
 
 import LegalKernel.Kernel
@@ -220,42 +207,16 @@ structure BridgeState where
   /-- The next withdrawal id to assign on the next `withdraw`
       action.  Monotonically increases; never reused. -/
   nextWdId : WithdrawalId
-  -- The two GP.11.8 L1-AMM book mirrors (`ammReserveEth`,
-  -- `ammReserveBold`) that sat here were EXCISED with the L1 embedded
-  -- AMM under the one-AMM L2-primary topology: the live pool is the
-  -- L2 reserve actor's ordinary balances, which the state root
-  -- already commits, so a second commitment of L1 books that no
-  -- longer exist would be dead weight.  Their SMT cell kinds (7, 8)
-  -- retire as permanent holes.
-  /-- GP.11.8: Whether the BOLD circuit breaker is closed on L1. -/
-  boldCircuitClosed : Bool := false
-  /-- GP.11.8: L1 per-BOLD TVL cap. -/
-  boldTvlCap : Amount := 0
-  /-- GP.11.8: L1 per-BOLD total locked value. -/
-  boldTotalLockedValue : Amount := 0
-  /-- GP.11.10: Whether the L1 AMM kill switch has fired
-      (`emergencyDisableAmm()` sets the one-way `ammDisabled` flag on
-      L1).  Committed to the state root so the fault-proof game can
-      adjudicate disputes that turn on the AMM's disabled state and
-      a node learns the disable from the commitment alone
-      (the GP.11.10 design decision: no `Action.disableAmm`).
-      One-way on L1; the L2 mirror simply reflects the L1 value. -/
-  ammDisabled : Bool := false
   deriving Repr
 
 namespace BridgeState
 
 /-- The genesis bridge state: empty consumed set, empty pending set,
-    next withdrawal id 0, BOLD circuit open, AMM enabled (kill switch
-    not fired). -/
+    next withdrawal id 0. -/
 def empty : BridgeState where
-  consumed             := ∅
-  pending              := ∅
-  nextWdId             := 0
-  boldCircuitClosed    := false
-  boldTvlCap           := 0
-  boldTotalLockedValue := 0
-  ammDisabled          := false
+  consumed := ∅
+  pending  := ∅
+  nextWdId := 0
 
 /-- §7.1.1 smoke-test: `BridgeState.empty.consumed` is the empty
     `TreeMap`. -/
@@ -271,23 +232,6 @@ theorem empty_pending_empty :
 theorem empty_nextWdId_zero :
     empty.nextWdId = 0 := rfl
 
-/-- GP.11.8 smoke-test: `BridgeState.empty.boldCircuitClosed = false`. -/
-theorem empty_boldCircuitClosed_false :
-    empty.boldCircuitClosed = false := rfl
-
-/-- GP.11.8 smoke-test: `BridgeState.empty.boldTvlCap = 0`. -/
-theorem empty_boldTvlCap_zero :
-    empty.boldTvlCap = 0 := rfl
-
-/-- GP.11.8 smoke-test: `BridgeState.empty.boldTotalLockedValue = 0`. -/
-theorem empty_boldTotalLockedValue_zero :
-    empty.boldTotalLockedValue = 0 := rfl
-
-/-- GP.11.10 smoke-test: `BridgeState.empty.ammDisabled = false` —
-    the genesis AMM is enabled (the kill switch has not fired). -/
-theorem empty_ammDisabled_false :
-    empty.ammDisabled = false := rfl
-
 /-! ## Convenience accessors / mutators -/
 
 /-- Mark a deposit-id as consumed with the given metadata.  Inserts
@@ -298,7 +242,7 @@ theorem empty_ammDisabled_false :
   { bs with consumed := bs.consumed.insert depositId rec }
 
 /-- Insert a pending withdrawal at `bs.nextWdId` and bump the
-    counter.  Leaves `consumed` and AMM state unchanged.
+    counter.  Leaves `consumed` unchanged.
 
     The inserted record's `wdId` is OVERWRITTEN with the key rather
     than taken from the caller.  That is what makes "the leaf's claimed

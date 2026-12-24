@@ -172,27 +172,6 @@ theorem productionApplyBudget_localPolicies_of_ne
     simp [h_ne]
   | _ => rfl
 
-/-! ### The bridge scalars
-
-`applyActionToBridgeState` writes `consumed`, `pending` and `nextWdId`.
-It writes nothing else, and the four scalars below are the "nothing
-else" made checkable — a future bridge action that touched one would
-break these rather than silently escaping the write set. -/
-
-/-- Every bridge field the step VM does not write survives one
-    `applyActionToBridgeState`, packaged as the four equations
-    `writeSetComplete_of_field_footprints` asks for. -/
-theorem applyActionToBridgeState_scalars
-    (bs : BridgeState) (action : Action) (idx : Nat) :
-    (applyActionToBridgeState bs action idx).boldCircuitClosed = bs.boldCircuitClosed ∧
-    (applyActionToBridgeState bs action idx).boldTvlCap = bs.boldTvlCap ∧
-    (applyActionToBridgeState bs action idx).boldTotalLockedValue
-      = bs.boldTotalLockedValue ∧
-    (applyActionToBridgeState bs action idx).ammDisabled = bs.ammDisabled := by
-  unfold applyActionToBridgeState
-  cases action <;> exact ⟨rfl, rfl, rfl, rfl⟩
-
-
 /-! ## The bridge maps
 
 `applyActionToBridgeState` writes `consumed` at a deposit's id,
@@ -469,17 +448,6 @@ theorem productionApplyBudget_getBalance_of_not_written
     simp only [Laws.transfer]
     rw [getBalance_setBalance_of_ne _ 0 st.signer _ r a (balance_pair_ne h.2.1)]
     exact getBalance_setBalance_of_ne _ 0 Bridge.gasPoolActor _ r a (balance_pair_ne h.1)
-  | reclaimAmmReserves r' amount ra pa =>
-    rw [hact] at h
-    simp only [Action.writeCells, Action.stateWriteCells, List.append_nil,
-      List.mem_append, List.mem_cons, List.not_mem_nil, or_false, not_or] at h
-    show LegalKernel.getBalance
-      ((Laws.reclaimAmmReserves r' amount ra pa).apply_impl es.base) r a = _
-    simp only [Laws.reclaimAmmReserves]
-    rw [getBalance_setBalance_of_ne _ r' pa _ r a
-      (balance_pair_ne h.2.1)]
-    exact getBalance_setBalance_of_ne _ r' ra _ r a
-      (balance_pair_ne h.1)
   | reserveSwap fr tr user amountIn minAmountOut ra =>
     -- Workstream SB: four declared balance cells, stripped
     -- outermost-first (user credit at `tr`, reserve debit at `tr`,
@@ -618,14 +586,6 @@ theorem writeSetComplete_stepFunction
     (fun h => productionApplyBudget_bridgeNextWdId_of_ne es st idx
       (by intro r sender amount rcp hact
           exact h (mem_writeCellsAt (by simp [hact, Action.writeCells]))))
-    ((productionApplyBudget_bridge es st idx) ▸
-      (applyActionToBridgeState_scalars es.bridge st.action idx).1)
-    ((productionApplyBudget_bridge es st idx) ▸
-      (applyActionToBridgeState_scalars es.bridge st.action idx).2.1)
-    ((productionApplyBudget_bridge es st idx) ▸
-      (applyActionToBridgeState_scalars es.bridge st.action idx).2.2.1)
-    ((productionApplyBudget_bridge es st idx) ▸
-      (applyActionToBridgeState_scalars es.bridge st.action idx).2.2.2)
     (fun a h => productionApplyBudget_budget_of_ne es st idx a
       (by intro he; subst he
           exact h (mem_writeCellsAt (budget_signer_mem _ _)))

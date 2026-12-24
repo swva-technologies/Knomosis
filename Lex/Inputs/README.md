@@ -94,4 +94,4 @@ frozen kernel `Action` tag space documented in `docs/abi.md` §5.
 The two coincide on the kernel built-ins (0..16) but diverge
 above: `ammSwap` is Lex index 20 (a live tombstone) while its
 kernel tag 23 is a permanent hole; `reclaimAmmReserves` is Lex 21
-vs kernel tag 24; `reserveSwap` is Lex 22 vs kernel tag 25.
+(a live tombstone too) and its kernel tag 24 a hole; `reserveSwap` is Lex 22 vs kernel tag 25.

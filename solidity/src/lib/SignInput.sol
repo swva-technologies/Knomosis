@@ -160,14 +160,6 @@ library SignInput {
                 hex"0808"
             );
         }
-        if (kind == 24) {
-            return (
-                keccak256(
-                    "ReclaimAmmReserves(uint64 resource,uint256 amount,uint64 reserveActor,uint64 poolActor,uint64 signer,uint64 nonce,uint64 maxCharge,uint64 lastTurn,bool relayOnly)"
-                ),
-                hex"08200808"
-            );
-        }
         if (kind == 25) {
             return (
                 keccak256(

@@ -525,12 +525,6 @@ pub fn decode_event(payload: &[u8]) -> Result<Event, DecodeError> {
             actor: cursor.read_uint()?,
             amount: cursor.read_uint()?,
         },
-        22 => Event::AmmReservesReclaimed {
-            resource: cursor.read_uint()?,
-            amount: cursor.read_amount()?,
-            reserve_actor: cursor.read_uint()?,
-            pool_actor: cursor.read_uint()?,
-        },
         23 => Event::ReserveSwapExecuted {
             from_resource: cursor.read_uint()?,
             to_resource: cursor.read_uint()?,
@@ -822,17 +816,6 @@ pub fn encode_event(event: &Event) -> Vec<u8> {
         Event::BudgetConsumed { actor, amount } => {
             write_uint(&mut out, *actor);
             write_uint(&mut out, *amount);
-        }
-        Event::AmmReservesReclaimed {
-            resource,
-            amount,
-            reserve_actor,
-            pool_actor,
-        } => {
-            write_uint(&mut out, *resource);
-            write_amount(&mut out, *amount);
-            write_uint(&mut out, *reserve_actor);
-            write_uint(&mut out, *pool_actor);
         }
         Event::ReserveSwapExecuted {
             from_resource,
@@ -1206,7 +1189,7 @@ mod tests {
     /// A retired tag is refused like a never-assigned one.
     #[test]
     fn retired_tags_rejected() {
-        for tag in [5u64, 6, 7, 13, 14, 15, 19, 21] {
+        for tag in [5u64, 6, 7, 13, 14, 15, 18, 19, 21, 22] {
             let mut bytes = vec![CBE_TAG_UINT];
             bytes.extend_from_slice(&tag.to_le_bytes());
             bytes.extend_from_slice(&[0u8; 128]);

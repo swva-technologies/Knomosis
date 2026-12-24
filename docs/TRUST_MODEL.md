@@ -34,7 +34,7 @@ means a migration (`KnomosisMigration`, with its 30-day grace window).
 |---|---|---|---|---|
 | `boldCircuitBreaker` | `KnomosisBridge` | `closeBoldCircuit` / `openBoldCircuit`: pause and resume BOLD deposits | move funds, change roots or immutables, touch the ETH leg or withdrawals | an M-of-N `KnomosisRoleMultisig` (floor 2) confined to those two functions |
 | `boldAdmin` | `KnomosisBridge` | `setBoldTvlCap` within `[0, tvlCap]` | everything else | its own M-of-N `KnomosisRoleMultisig` confined to `setBoldTvlCap` |
-| `ammDisasterRecovery` | `KnomosisBridge` | `emergencyDisableAmm`, one way | anything else | `KnomosisAmmDisasterRecoveryMultisig`, 3-of-N floor |
+| `ammDisasterRecovery` | `KnomosisBridge` | `emergencyDisableAmm`, one way: deposits stop funding the swap pool | stop or touch the pool on L2, or anything else | `KnomosisAmmDisasterRecoveryMultisig`, 3-of-N floor |
 | `approvedAdjudicators` | `KnomosisDisputeVerifier` | sign dispute verdicts | act below the quorum | a committee with an explicit quorum |
 | `sequencer` | `KnomosisSequencerStake` | take its stake back when no dispute is open | post in a turn, which needs a seat like anybody's | the stake backs the first dispute verifier, and both go with BF.6a |
 | `attestor` | `KnomosisBridge`, and through `predecessor.attestor()` the `KnomosisMigration` record | sign the roots `withdrawWithProof` pays against; sign a migration | activate a migration before its 30-day grace window | one key (above) |

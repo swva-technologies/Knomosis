@@ -253,11 +253,7 @@ def genState : Gen ExtendedState := do
       pending := pending.insert w
         { resource := ← genResource, recipient := ← genEthAddress,
           amount := ← range 1 40, l2LogIndex := ← range 0 20, wdId := w }
-  let bridge : BridgeState :=
-    { consumed, pending, nextWdId,
-      boldCircuitClosed := ← chance 1 8,
-      ammDisabled := ← chance 1 4 }
-  pure { base, nonces, registry, bridge, localPolicies := policies, budgets,
+  pure { base, nonces, registry, bridge := { consumed, pending, nextWdId }, localPolicies := policies, budgets,
          governance := ← genGovernance }
 
 /-- What the runtime keeps true of every state and the commitment
@@ -334,12 +330,6 @@ def genActionOfKind (es : ExtendedState) (signer : ActorId) (kind : Nat) : Gen A
       let held := es.budgets.balance signer
       pure (.sellBudget (← weighted genSmall
         [(3, range 0 (min held 50)), (1, pure (min (held + 1) (256 ^ 8 - 1)))]))
-  | 24 => do
-      let reserve ← weighted genActor [(3, pure ammReserveActor), (1, genActor)]
-      let pool ← weighted genActor [(3, pure gasPoolActor), (1, genActor)]
-      let amount ← weighted (genAmountFor (bal r reserve))
-        [(3, pure (bal r reserve)), (1, genAmountFor (bal r reserve))]
-      pure (.reclaimAmmReserves r amount reserve pool)
   | _  => do
       let reserve ← weighted genActor
         [(6, pure ammReserveActor), (1, genActor), (2, pure (Governance.treasuryOf 1))]
@@ -489,21 +479,16 @@ def genCase : Gen GenCase := do
     else if kind = 19 && (← chance 1 4) then
       let full ← pick gasPoolActor [gasPoolActor, ammReserveActor]
       pure { es with base := setBalance es.base 0 full (Laws.maxAmount - 1 - (← below 3)) }
-    -- A pool that is off, as a sweep of it needs.
-    else if kind = 24 && (← chance 1 2) then
-      pure { es with bridge := { es.bridge with ammDisabled := true } }
     else pure es
   let (signer, action) ← if kind ∈ [26, 27, 28, 29, 30, 31] then genRoomStep es (Governance.turnOf idx) kind
     else do pure (signer, ← genActionOfKind es signer kind)
-  -- Most swaps meet a pool that is on, with liquidity on both sides, and
-  -- a user who holds the input.
+  -- Most swaps meet a pool with liquidity on both sides, and a user who holds the input.
   let es ← match action with
     | .reserveSwap r toR user amountIn _ reserve => do
         if ← chance 3 4 then
           let base := setBalance es.base r reserve (← range AmmMath.minimumLiquidity 3000)
           let base := setBalance base toR reserve (← range AmmMath.minimumLiquidity 3000)
-          pure { es with base := setBalance base r user (max amountIn (getBalance es.base r user))
-                         bridge := { es.bridge with ammDisabled := false } }
+          pure { es with base := setBalance base r user (max amountIn (getBalance es.base r user)) }
         else pure es
     -- A budget with hardly any room left for the units.
     | .topUpActionBudget recipient units => do

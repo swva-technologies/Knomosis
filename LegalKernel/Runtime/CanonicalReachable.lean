@@ -300,13 +300,6 @@ structure HeadRoom (p : ReplayPoint) (k : Nat) : Prop where
 
 /-! ## The canonical bounds, along a trace -/
 
-/-- A bridge write leaves the two value caps alone. -/
-private theorem bridge_caps (bs : BridgeState) (action : Action) (idx : Nat) :
-    (applyActionToBridgeState bs action idx).boldTvlCap = bs.boldTvlCap ∧
-    (applyActionToBridgeState bs action idx).boldTotalLockedValue
-      = bs.boldTotalLockedValue := by
-  cases action <;> exact ⟨rfl, rfl⟩
-
 /-- A step uses up one unit of head room, and one for each position it
     leaves out. -/
 private theorem headRoom_step (cfg : RuntimeConfig) (p : ReplayPoint) (pos : Nat)
@@ -334,7 +327,6 @@ private theorem canonicalBounds_step (cfg : RuntimeConfig) (p : ReplayPoint) (po
   have hroom' := headRoom_step cfg p pos es' st k hpos hroom hok
   obtain ⟨hb, hk, hw⟩ := runtimeStep_gate cfg _ es' _ st hok
   obtain ⟨_, _, _, hr, hl, hbr, hgov⟩ := runtimeStep_fields cfg _ es' _ st hok
-  obtain ⟨htvl, hlock⟩ := bridge_caps p.state.bridge st.action pos
   have hbal : BalancesBounded es' :=
     balancesBounded_of_runtimeReachable cfg p ⟨pos + 1, es'⟩
       (fun r a => getBalance_lt_of_canonicalBounds p.state r a hc)
@@ -390,8 +382,6 @@ private theorem canonicalBounds_step (cfg : RuntimeConfig) (p : ReplayPoint) (po
     bs_pend_id := fun q hq => (hpend q hq).1
     bs_pend_wd := fun q hq => ⟨q.2.resource.toNat_lt, (hpend q hq).2⟩
     bs_nxt := runtimeStep_nextWdId_fits cfg _ es' _ st hc.bs_nxt hok
-    bs_tvlCap := by rw [hbr, htvl]; exact hc.bs_tvlCap
-    bs_totalLocked := by rw [hbr, hlock]; exact hc.bs_totalLocked
     budget_val := runtimeStep_budgetsFit cfg _ es' _ st hc.budget_val hok
     gov_room := fun q hq => hrooms q.1 q.2 (TreeMap.mem_toList_iff_getElem?_eq_some.mp hq)
     gov_effect := fun q hq => heffects q.1 q.2 (TreeMap.mem_toList_iff_getElem?_eq_some.mp hq) }

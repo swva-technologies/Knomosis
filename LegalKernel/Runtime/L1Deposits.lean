@@ -547,7 +547,7 @@ theorem deposit_always_applies {cfg : RuntimeConfig} {T : PolicyTable}
     · simp [LocalPolicies.lookup, L1Deposit.ledgerAction, h.noPolicy, LocalPolicy.empty,
         LocalPolicy.permits]
     · simp only [L1Deposit.ledgerAction, L1Deposit.action]
-      split <;> refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_⟩ <;>
+      split <;> refine ⟨?_, ?_, ?_, ?_, ?_⟩ <;>
         first | (intros; simp_all; done) | simp [Action.tag, bulkTags]
   have h_id : id < 256 ^ 8 :=
     Nat.lt_of_lt_of_le (List.getElem?_eq_some_iff.mp h_taken).1 h_record.ids

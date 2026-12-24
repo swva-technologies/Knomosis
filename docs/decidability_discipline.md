@@ -165,7 +165,6 @@ layer.
 | `revokeLocalPolicy`  | `LegalKernel/Laws/LocalPolicy.lean`         | `True` (kernel-identity)                                               |
 | `depositWithFee`       | `LegalKernel/Laws/DepositWithFee.lean`      | `AmountBounded` on each of the three credit legs (user / pool / seed) `∧ seedAmount ≤ poolAmount` (the budget credit is `Authority.creditBudgets`) |
 | `topUpActionBudget`    | `LegalKernel/Laws/Transfer.lean`            | `transfer` of `weiPerBudgetUnit * units` ETH from the signer to the gas pool (consent enforced by `Authority.topUpGate`) |
-| `reclaimAmmReserves`   | `LegalKernel/Laws/ReclaimAmmReserves.lean`  | `getBalance s r reserveActor = amount ∧ reserveActor ≠ poolActor ∧ amount > 0 ∧ AmountBounded (setBalance …) r poolActor amount` |
 | `reserveSwap`          | `LegalKernel/Laws/ReserveSwap.lean`         | `amountIn > 0 ∧ fromResource ≠ toResource ∧ user ≠ reserveActor ∧ getBalance s fromResource user ≥ amountIn` (+ the quote/floor, `AmountBounded`, and quote-domain conjuncts) |
 
 The `AmountBounded` / `AmountBoundedAll` conjuncts are the shared

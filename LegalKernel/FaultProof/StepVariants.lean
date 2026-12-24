@@ -129,11 +129,6 @@ def Action.writeCells : Action → ActorId → List CellTag
   -- `sellBudget` moves ETH the other way.
   | .sellBudget _, signer =>
       [.balance 0 Bridge.gasPoolActor, .balance 0 signer, .nonce signer, .budget signer]
-  -- GP.11.10: post-disable reserve sweep writes BOTH actors' balances
-  -- at the single swept resource (debit the reserve actor to zero,
-  -- credit the pool actor) plus the signer's nonce.
-  | .reclaimAmmReserves r _ ra pa, signer =>
-      [.balance r ra, .balance r pa, .nonce signer, .budget signer]
   -- Workstream SB: the user swap writes FOUR balance cells — the user
   -- and the reserve each at both resources, listed in the law's write
   -- order (user debit at `fr`, reserve credit at `fr`, reserve debit
@@ -147,14 +142,11 @@ def Action.writeCells : Action → ActorId → List CellTag
 
 /-- The cells admission reads besides those the action writes: the
     signer's key and policy, the policy of an actor whose budget somebody
-    else tops up, the AMM kill switch for the two actions it governs,
-    and what a room's rules look at. -/
+    else tops up, and what a room's rules look at. -/
 def Action.readCells (a : Action) (signer : ActorId) : List CellTag :=
   .registry signer :: .localPolicy signer ::
     (match a with
      | .topUpActionBudget recipient _   => [.localPolicy recipient]
-     | .reclaimAmmReserves _ _ _ _      => [.bridgeAmmDisabled]
-     | .reserveSwap _ _ _ _ _ _         => [.bridgeAmmDisabled]
      | .room a                          => RoomAction.readCells signer a
      | _                                => [])
 

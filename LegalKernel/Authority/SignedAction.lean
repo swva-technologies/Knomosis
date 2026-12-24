@@ -471,7 +471,7 @@ def applyActionToRegistry (kr : KeyRegistry) : Action → KeyRegistry
   -- Every other constructor, by name: a new `Action` must decide.
   | .transfer .. | .mint .. | .burn .. | .freezeResource .. | .reward ..
   | .distributeOthers .. | .proportionalDilute .. | .deposit .. | .withdraw ..
-  | .depositWithFee .. | .topUpActionBudget .. | .sellBudget .. | .reclaimAmmReserves ..
+  | .depositWithFee .. | .topUpActionBudget .. | .sellBudget ..
   | .reserveSwap .. | .room .. | .declareLocalPolicy .. | .revokeLocalPolicy => kr
 
 /-! ## Authority-layer local-policy update (Workstream LP / LP.5)
@@ -508,7 +508,7 @@ def applyActionToLocalPolicies
   -- Every other constructor, by name: a new `Action` must decide.
   | .transfer .. | .mint .. | .burn .. | .freezeResource .. | .reward ..
   | .distributeOthers .. | .proportionalDilute .. | .deposit .. | .withdraw ..
-  | .depositWithFee .. | .topUpActionBudget .. | .sellBudget .. | .reclaimAmmReserves ..
+  | .depositWithFee .. | .topUpActionBudget .. | .sellBudget ..
   | .reserveSwap .. | .room .. | .replaceKey .. | .registerIdentity .. => lp
 
 /-! ## apply_admissible (§8.2 / WU 3.7)
@@ -725,7 +725,6 @@ theorem non_registry_mutating_preserves_registry
   | depositWithFee _ _ _ _ _  => rfl
   | topUpActionBudget _ _     => rfl
   | sellBudget _              => rfl
-  | reclaimAmmReserves _ _ _ _    => rfl
   | reserveSwap _ _ _ _ _ _       => rfl
   | room _                        => rfl
   -- Workstream-LX (LX.19): codegen-managed Lex
@@ -941,7 +940,6 @@ theorem non_meta_preserves_localPolicies
   | depositWithFee _ _ _ _ _  => rfl
   | topUpActionBudget _ _     => rfl
   | sellBudget _              => rfl
-  | reclaimAmmReserves _ _ _ _    => rfl
   | reserveSwap _ _ _ _ _ _       => rfl
   | room _                        => rfl
 
@@ -982,7 +980,6 @@ theorem localPolicies_other_actor_untouched
   | depositWithFee _ _ _ _ _  => rfl
   | topUpActionBudget _ _     => rfl
   | sellBudget _              => rfl
-  | reclaimAmmReserves _ _ _ _    => rfl
   | reserveSwap _ _ _ _ _ _       => rfl
   | room _                        => rfl
 
@@ -1131,13 +1128,6 @@ instance topUpActionBudget_registryPreserving (recipient : ActorId) (units : Nat
 /-- `sellBudget` preserves the registry. -/
 @[api] instance sellBudget_registryPreserving (units : Nat) :
     RegistryPreserving (.sellBudget units) where
-  preserves := fun _ => rfl
-
-/-- Workstream GP (GP.11.10): `reclaimAmmReserves` preserves the
-    registry.  The reserve sweep moves balances only. -/
-instance reclaimAmmReserves_registryPreserving
-    (r : ResourceId) (amount : Amount) (reserveActor poolActor : ActorId) :
-    RegistryPreserving (.reclaimAmmReserves r amount reserveActor poolActor) where
   preserves := fun _ => rfl
 
 /-- Workstream SB: `reserveSwap` preserves the registry.  All four

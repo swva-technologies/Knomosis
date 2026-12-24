@@ -76,7 +76,6 @@ def Action.tag : Action → Nat
   | .revokeLocalPolicy           => 16
   | .depositWithFee      _ _ _ _ _ => 19
   | .topUpActionBudget   _ _     => 20
-  | .reclaimAmmReserves  _ _ _ _ => 24
   | .reserveSwap         _ _ _ _ _ _ => 25
   | .room                a       => a.tag
   | .sellBudget          _       => 32

@@ -48,8 +48,7 @@ Frozen indices: 0 — `transfer`, 1 — `mint`, 2 — `burn`, 3 —
 `distributeOthers`, 7 — `proportionalDilute`, 8 to 11 — retired, 12 —
 `registerIdentity`, 13 — `deposit`, 14 — `withdraw`, 15 —
 `declareLocalPolicy`, 16 — `revokeLocalPolicy`, 17 and 18 — retired, 19 —
-`depositWithFee`, 20 — `topUpActionBudget`, 21 to 23 — retired, 24 —
-`reclaimAmmReserves`, 25 — `reserveSwap`.
+`depositWithFee`, 20 — `topUpActionBudget`, 21 to 24 — retired, 25 — `reserveSwap`.
 -/
 
 -- 0
@@ -98,12 +97,7 @@ example (recipient : ActorId) (ua pa : Amount) (d : Bridge.DepositId) (sa : Amou
 example (recipient : ActorId) (units : Nat) :
     Action.tag (.topUpActionBudget recipient units) = 20 := rfl
 
--- 21 to 23 are retired: the neighbours' pins guard the hole.
-
-/-- AR.5 regression pin: `reclaimAmmReserves` holds frozen index 24
-    (Workstream GP.11.10). -/
-example (r : ResourceId) (amt : Amount) (ra pa : ActorId) :
-    Action.tag (.reclaimAmmReserves r amt ra pa) = 24 := rfl
+-- 21 to 24 are retired: the neighbours' pins guard the hole.
 
 /-- Tests for the `Action` inductive and `Action.toTransition`. -/
 def tests : List TestCase :=

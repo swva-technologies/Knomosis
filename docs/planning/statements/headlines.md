@@ -74,15 +74,14 @@ status: approved
 ```
 
 ## LegalKernel.Bridge.bridgeAuthorizedAction_eq_true_iff
-status: approved
+status: proposed
 ```lean
 ∀ (x0 : LegalKernel.Authority.Action),
   LegalKernel.Bridge.bridgeAuthorizedAction x0 = Bool.true ↔
     (∃ x1 x2, x0 = LegalKernel.Authority.Action.replaceKey x1 x2) ∨
       (∃ x1 x2, x0 = LegalKernel.Authority.Action.registerIdentity x1 x2) ∨
         (∃ x1 x2 x3 x4, x0 = LegalKernel.Authority.Action.deposit x1 x2 x3 x4) ∨
-          (∃ x1 x2 x3 x4 x5, x0 = LegalKernel.Authority.Action.depositWithFee x1 x2 x3 x4 x5) ∨
-            ∃ x1 x2 x3 x4, x0 = LegalKernel.Authority.Action.reclaimAmmReserves x1 x2 x3 x4
+          ∃ x1 x2 x3 x4 x5, x0 = LegalKernel.Authority.Action.depositWithFee x1 x2 x3 x4 x5
 ```
 
 ## LegalKernel.Authority.localPolicy_meta_action_independent
@@ -205,7 +204,7 @@ status: baseline
 ```
 
 ## LegalKernel.Encoding.Bridge.BridgeState.encode_injective
-status: approved
+status: proposed
 ```lean
 ∀ (x0 x1 : LegalKernel.Bridge.BridgeState),
   x0.consumed.toList.length < 256 ^ 8 →
@@ -271,21 +270,10 @@ status: approved
                                           x17.snd.l2LogIndex < 256 ^ 8 ∧ x17.snd.wdId < 256 ^ 8) →
                                   x0.nextWdId < 256 ^ 8 →
                                     x1.nextWdId < 256 ^ 8 →
-                                      x0.boldTvlCap < 256 ^ 32 →
-                                        x1.boldTvlCap < 256 ^ 32 →
-                                          x0.boldTotalLockedValue < 256 ^ 32 →
-                                            x1.boldTotalLockedValue < 256 ^ 32 →
-                                              LegalKernel.Encoding.Bridge.BridgeState.encode x0 =
-                                                  LegalKernel.Encoding.Bridge.BridgeState.encode
-                                                    x1 →
-                                                x0.consumed.Equiv x1.consumed ∧
-                                                  x0.pending.Equiv x1.pending ∧
-                                                    x0.nextWdId = x1.nextWdId ∧
-                                                      x0.boldCircuitClosed = x1.boldCircuitClosed ∧
-                                                        x0.boldTvlCap = x1.boldTvlCap ∧
-                                                          x0.boldTotalLockedValue =
-                                                              x1.boldTotalLockedValue ∧
-                                                            x0.ammDisabled = x1.ammDisabled
+                                      LegalKernel.Encoding.Bridge.BridgeState.encode x0 =
+                                          LegalKernel.Encoding.Bridge.BridgeState.encode x1 →
+                                        x0.consumed.Equiv x1.consumed ∧
+                                          x0.pending.Equiv x1.pending ∧ x0.nextWdId = x1.nextWdId
 ```
 
 ## LegalKernel.FaultProof.balancesBounded_apply_impl

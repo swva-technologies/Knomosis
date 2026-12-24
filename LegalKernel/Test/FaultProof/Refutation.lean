@@ -41,7 +41,7 @@ def tests : List TestCase :=
         let mut moved := 0
         let mut queued := 0
         let mut deposited := 0
-        for g in genSegments 11 100 do
+        for g in genSegments 11 120 do
           assert (g.verdict g.after = .upheld) "the true root"
           -- One wrong byte, a byte on top, and no blob for the place.
           for false_ in [spoil g.after 1, spoil g.after 31, spoil g.after 0, .empty] do

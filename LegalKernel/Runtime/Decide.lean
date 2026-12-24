@@ -123,59 +123,6 @@ instance BridgeAdmissibleWith.dec_registrationFresh
       exact hcon (h actor pk rfl)
   | _ => apply isTrue; intro _ _ heq; cases heq
 
-/-- RB.1.d — Decidable instance for the GP.11.10 reclamation
-    obligation (`BridgeAdmissibleWith` conjunct 9).  Reduces to the
-    decidable conjunction "threaded actors are the canonical reserved
-    slots ∧ the L2 `ammDisabled` mirror is set" when the action is a
-    `.reclaimAmmReserves`, and to `Decidable True` for every other
-    constructor.  Same `generalize` rationale as conjunct 6. -/
-instance BridgeAdmissibleWith.dec_reclaimGate
-    (es : ExtendedState) (st : LedgerAction) :
-    Decidable
-      (∀ r amount reserveActor poolActor,
-         st.action = .reclaimAmmReserves r amount reserveActor poolActor →
-         reserveActor = ammReserveActor ∧ poolActor = gasPoolActor ∧
-         es.bridge.ammDisabled = true) := by
-  generalize _h_eq : st.action = a
-  cases a with
-  | reclaimAmmReserves r amount reserveActor poolActor =>
-    by_cases hcon : reserveActor = ammReserveActor ∧ poolActor = gasPoolActor ∧
-        es.bridge.ammDisabled = true
-    · apply isTrue
-      intro _ _ _ _ heq
-      injection heq with _ _ hra hpa
-      subst hra
-      subst hpa
-      exact hcon
-    · apply isFalse
-      intro h
-      exact hcon (h r amount reserveActor poolActor rfl)
-  | _ => apply isTrue; intro _ _ _ _ heq; cases heq
-
-/-- Decidable instance for the Workstream-AX kill-switch halt
-    (`BridgeAdmissibleWith` conjunct 10).  Reduces to the decidable
-    Bool equality "the L2 `ammDisabled` mirror is unset" when the
-    action is a `.reserveSwap`, and to `Decidable True` for every
-    other constructor.  Same `generalize` rationale as conjunct 6. -/
-instance BridgeAdmissibleWith.dec_reserveSwapGate
-    (es : ExtendedState) (st : LedgerAction) :
-    Decidable
-      (∀ fromResource toResource user amountIn minAmountOut reserveActor,
-         st.action = .reserveSwap fromResource toResource user amountIn
-                       minAmountOut reserveActor →
-         es.bridge.ammDisabled = false) := by
-  generalize _h_eq : st.action = a
-  cases a with
-  | reserveSwap fr tr user amountIn minAmountOut reserveActor =>
-    by_cases hcon : es.bridge.ammDisabled = false
-    · apply isTrue
-      intro _ _ _ _ _ _ _
-      exact hcon
-    · apply isFalse
-      intro h
-      exact hcon (h fr tr user amountIn minAmountOut reserveActor rfl)
-  | _ => apply isTrue; intro _ _ _ _ _ _ heq; cases heq
-
 /-- RB.1.c — Umbrella `Decidable` instance for `BridgeAdmissibleWith`.
     Composes the instance of `AdmissibleWith` with the
     two bridge-specific helpers above plus the bridge-only-signer

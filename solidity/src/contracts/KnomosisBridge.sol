@@ -550,16 +550,11 @@ contract KnomosisBridge is IKnomosisBridge, ReentrancyGuard {
     ///         withdrawal when BOLD is enabled.
     uint256 public boldTotalLockedValue;
 
-    /// @notice The AMM disaster kill switch (GP.11.10), re-pointed at
-    ///         the LIVE L2 pool under the one-AMM topology.  Once
-    ///         `true`, `_ammSeedSplit` reports a zero seed (deposits
-    ///         stop feeding the L2 reserve actor), the L2 admission
-    ///         gate refuses every user `reserveSwap` (the committed
-    ///         `ammDisabled` state-root mirror is `BridgeAdmissibleWith`
-    ///         conjunct 10), and the bridge-signed `reclaimAmmReserves`
-    ///         sweep becomes admissible.  ONE-WAY: there is no path to
-    ///         reset it (`ammDisabled_is_monotonic`); reviving the pool
-    ///         requires a fresh deployment.  Default `false`.
+    /// @notice Whether deposits have stopped funding the L2 pool.  Once
+    ///         `true`, `_ammSeedSplit` reports a zero seed.  The pool
+    ///         itself runs on: the ledger knows nothing of this flag.
+    ///         ONE-WAY: there is no path to reset it
+    ///         (`ammDisabled_is_monotonic`).  Default `false`.
     bool public ammDisabled;
 
     // ------------------------------------------------------------------
@@ -1390,16 +1385,12 @@ contract KnomosisBridge is IKnomosisBridge, ReentrancyGuard {
     ///         watches through the state root.)
     event AmmDisabled(uint256 timestamp);
 
-    /// @notice Operator-triggered emergency pause of the LIVE L2 pool
-    ///         (the GP.11.10 disaster-recovery kill switch).  After this
-    ///         call `_ammSeedSplit` reports a zero seed (deposits stop
-    ///         feeding the L2 reserve actor), the committed `ammDisabled`
-    ///         state-root mirror makes every user `reserveSwap`
-    ///         inadmissible on L2, and the bridge-signed
-    ///         `reclaimAmmReserves` sweep becomes admissible.  A graceful
-    ///         shutdown of the pool, not a value drain.
+    /// @notice End the funding of the L2 pool: from this call on
+    ///         `_ammSeedSplit` reports a zero seed, so a deposit adds
+    ///         nothing to the L2 reserve actor.  The pool trades on with
+    ///         the reserves it has.
     /// @dev    ONE-WAY: `ammDisabled` cannot be reset (`ammDisabled_is_monotonic`);
-    ///         re-enabling the AMM requires a fresh bridge deployment.
+    ///         funding it again requires a fresh bridge deployment.
     ///         Deliberately stricter than the BOLD circuit breaker (which
     ///         toggles) — a disaster is rare and rolling one back is itself a
     ///         complex operation.  Gated by the immutable `ammDisasterRecovery`
@@ -1414,11 +1405,8 @@ contract KnomosisBridge is IKnomosisBridge, ReentrancyGuard {
     // GP.11.3) that lived here was EXCISED under the one-AMM
     // L2-primary topology: the user-facing swap is the L2
     // `Laws.reserveSwap` (kernel action 25) over the reserve actor's
-    // live balances, funded by the deposit fee-split's seed leg.  The
-    // disaster-recovery kill switch (`emergencyDisableAmm`,
-    // `ammDisabled`) survives, re-pointed at the L2 pool: firing it
-    // halts L2 swap admission and unlocks the bridge-signed
-    // `reclaimAmmReserves` sweep.
+    // live balances, funded by the deposit fee-split's seed leg, which
+    // `emergencyDisableAmm` ends.
 
     // ------------------------------------------------------------------
     // E.1.2 State-root submission

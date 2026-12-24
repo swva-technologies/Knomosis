@@ -227,9 +227,6 @@ contract KnomosisAmmDisasterRecoveryMultisigTest is DisasterRecoveryTestBase {
 
         assertTrue(multisig.executed(), "executed at threshold");
         assertTrue(bridge.ammDisabled(), "bridge kill switch fired");
-        // The L2 halt is the committed `ammDisabled` mirror: swap
-        // inadmissibility is proven and tested on the Lean side
-        // (`reserveSwap_inadmissible_while_amm_disabled`).
     }
 
     /// @notice Once executed, further confirmations and revocations revert

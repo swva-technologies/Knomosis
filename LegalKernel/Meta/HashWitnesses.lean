@@ -259,8 +259,6 @@ theorem oneHolder_canonical : ExtendedState.CanonicalBounds oneHolder where
   bs_pend_id := by decide
   bs_pend_wd := by decide
   bs_nxt := by decide
-  bs_tvlCap := by decide
-  bs_totalLocked := by decide
   budget_val := BudgetState.balance_lt (by decide) (by decide)
   gov_room := by decide
   gov_effect := by decide
@@ -496,8 +494,6 @@ theorem oneRoom_canonical {approve : UInt64} (h : approve = 0 ∨ approve = 1) :
   bs_pend_id := oneHolder_canonical.bs_pend_id
   bs_pend_wd := oneHolder_canonical.bs_pend_wd
   bs_nxt := oneHolder_canonical.bs_nxt
-  bs_tvlCap := oneHolder_canonical.bs_tvlCap
-  bs_totalLocked := oneHolder_canonical.bs_totalLocked
   budget_val := oneHolder_canonical.budget_val
   gov_room := by rcases h with rfl | rfl <;> decide +kernel
   gov_effect := by rcases h with rfl | rfl <;> decide +kernel

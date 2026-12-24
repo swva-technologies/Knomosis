@@ -72,7 +72,6 @@ import LegalKernel.Laws.ProportionalDilute
 import LegalKernel.Laws.Deposit
 import LegalKernel.Laws.Withdraw
 import LegalKernel.Laws.DepositWithFee
-import LegalKernel.Laws.ReclaimAmmReserves
 import LegalKernel.Laws.ReserveSwap
 import LegalKernel.Authority.Budget
 import LegalKernel.Authority.Crypto
@@ -247,19 +246,6 @@ inductive Action
   -- swap is `reserveSwap`, index 25), so the mirror vocabulary has
   -- nothing left to mirror.  The index stays reserved — the decoder
   -- refuses tag 23 and nothing may ever reuse it.
-  /-- Workstream GP (GP.11.10): post-disable AMM reserve reclamation.
-      A bridge-attested EXACT SWEEP of the disabled AMM's frozen L2
-      reserve balance at one resource into the gas-pool actor: the
-      kernel-level effect debits `reserveActor` at `r` by `amount`
-      (its entire balance, by the law's exact-sweep precondition) and
-      credits `poolActor` the same `amount`.  Admissible only after
-      the L1 `emergencyDisableAmm()` kill switch is mirrored on L2
-      (`BridgeAdmissibleWith` conjunct 9 requires
-      `es.bridge.ammDisabled = true` and pins the threaded actors to
-      the canonical `ammReserveActor` / `gasPoolActor`).  Frozen
-      action index 24. -/
-  | reclaimAmmReserves (r : ResourceId) (amount : Amount)
-                       (reserveActor poolActor : ActorId)
   /-- Workstream SB: the USER-facing L2 constant-product swap.  A user
       exchanges `amountIn` of `fromResource` for `toResource` against
       the AMM-reserve actor's live balances, priced IN THE KERNEL by
@@ -277,8 +263,7 @@ inductive Action
         * `minAmountOut` — the user's slippage floor; the law refuses
                             a quote below `max 1 minAmountOut`.
         * `reserveActor` — the counterparty reserve.  Carried as a
-                            field (the `reclaimAmmReserves` pattern)
-                            and pinned to the canonical
+                            field and pinned to the canonical
                             `Bridge.ammReserveActor` by the same
                             `signerBinding` — an
                             unpinned field would let a signer name an
@@ -314,7 +299,7 @@ inductive Action
 
     * `transfer`, `mint`, `burn`, `reward`, `distributeOthers`,
       `proportionalDilute`, `deposit`, `withdraw`, `depositWithFee`,
-      `reclaimAmmReserves`, `reserveSwap` → the law of that name;
+      `reserveSwap` → the law of that name;
     * `topUpActionBudget` → a `Laws.transfer` of ETH from `signer` to
       the gas pool, and `sellBudget` → one back;
     * `freezeResource r` → `Laws.freezeResource r`;
@@ -359,11 +344,6 @@ def Action.toTransition (a : Action) (signer : ActorId) : Transition :=
       -- `units` is the second factor: `Nat.mul` recurses on it, and the
       -- Lean kernel would unfold a literal 10^9 there.
       Laws.transfer 0 signer Bridge.gasPoolActor (weiPerBudgetUnit * units)
-  -- Workstream GP (GP.11.10): post-disable reserve reclamation.  The
-  -- sweep is NOT signer-aware (the amount and both actors are
-  -- bridge-attested action fields), so it compiles directly to the
-  -- kernel law.
-  | .reclaimAmmReserves r amt ra pa => Laws.reclaimAmmReserves r amt ra pa
   -- Workstream SB: the user-facing L2 swap.  The kernel-level effect
   -- (four chained balance writes, priced in-kernel off the pre-state)
   -- is fully determined by the action's fields — the signer enters
