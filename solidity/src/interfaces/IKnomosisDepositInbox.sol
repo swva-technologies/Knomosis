@@ -14,6 +14,9 @@ interface IKnomosisDepositInbox {
     ///         pays withdrawals.
     function CHAIN() external view returns (IKnomosisClaimChain);
 
+    /// @notice The block from which L1 counts the turns.
+    function START() external view returns (uint256);
+
     /// @notice The fee of a deposit now.  Reverts if there is no place for one.
     function depositFee() external view returns (uint256 fee);
 

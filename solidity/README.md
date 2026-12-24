@@ -226,7 +226,8 @@ Specifically:
 * `CBEDecode` decodes byte-for-byte the same way as
   `LegalKernel.Encoding.cborHeadDecode`.
 * `KnomosisBridge.withdrawWithProof` opens exactly what
-  `LegalKernel.FaultProof.withdrawalOpens` opens.
+  `LegalKernel.FaultProof.withdrawalOpens` opens, and `buyWithdrawal` sells
+  what `PayoutBook.act` sells.
 * `KnomosisEip712`'s domain separator matches
   `LegalKernel.Bridge.eip712DomainSeparator`.
 * `SignInput`'s digest is the hash of `Authority.signingInput`, and
@@ -271,6 +272,7 @@ The L1 escrow for deposits and withdrawals.
 | E.1.1  | `depositETH(uint256)` / `depositERC20(...)` — deposit entry |
 | E.1.2  | `submitStateRoot(...)` — attestor-signed state root  |
 | E.1.3  | `withdrawWithProof(...)` — pay a withdrawal of a settled period |
+| WD.3   | `buyWithdrawal(...)` — buy one whose period has not settled |
 | E.1.4  | `circuitOpen` modifier — automatic state-driven halt |
 | E.1.5  | `revertToPriorRoot(...)` — dispute-triggered rollback |
 | GP.5.1 | `depositETHWithFee(uint256 amount, uint16 chosenFeeBps)` — user-chosen fee-split deposit |
@@ -499,7 +501,8 @@ deployment that pre-wires a `KnomosisMigration` successor pays an
 external `activated()` read per `circuitOpen` operation — measured
 at ~3.1k gas), the BOLD circuit-breaker surface, the Liquity
 auto-trigger's fast / worst / no-shutdown paths, `emergencyDisableAmm`,
-`withdrawWithProof` on both legs (with 24 siblings), and
+`buyWithdrawal` and `withdrawWithProof` on both legs (the latter with 24
+siblings), and
 a plain-`depositETH` v1.0 reference row.  (The `ammSwap_*` rows left
 with the excised L1 venue; the user swap is an L2 action whose L1
 cost is the amortised per-action share, runbook §9.5.)  The suite runs under forge's

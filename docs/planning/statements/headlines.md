@@ -1451,6 +1451,45 @@ status: proposed
                 Bool.true
 ```
 
+## LegalKernel.FaultProof.PayoutBook.withdrawal_paid_once
+status: proposed
+```lean
+∀ {x0 : ByteArray → ByteArray} {x1 : LegalKernel.Authority.ExtendedState}
+  (x2 : List LegalKernel.FaultProof.PayoutBook.Call),
+  (∀ (x3 : LegalKernel.FaultProof.PayoutBook.Call),
+      x3 ∈ x2 → LegalKernel.FaultProof.PayoutBook.Call.OfLedger x0 x1 x3) →
+    (List.map (fun x4 => x4.wd.wdId) (LegalKernel.FaultProof.PayoutBook.run x0 { } x2).paid).Nodup ∧
+      ∀ (x4 : LegalKernel.FaultProof.Payout),
+        x4 ∈ (LegalKernel.FaultProof.PayoutBook.run x0 { } x2).paid →
+          x1.bridge.pending[x4.wd.wdId]? = Option.some x4.wd ∧
+            x4.to = (LegalKernel.FaultProof.PayoutBook.run x0 { } x2).ownerOf x4.wd
+```
+
+## LegalKernel.FaultProof.PayoutBook.sale_price_fair
+status: proposed
+```lean
+∀ (x0 : ByteArray → ByteArray) (x1 : List LegalKernel.FaultProof.PayoutBook.Call)
+  (x2 : LegalKernel.FaultProof.Sale),
+  x2 ∈ (LegalKernel.FaultProof.PayoutBook.run x0 { } x1).sold →
+    x2.wd.amount ≤ x2.price + x2.wd.maxFee
+```
+
+## LegalKernel.FaultProof.PayoutBook.sale_leaves_escrow
+status: proposed
+```lean
+∀ {x0 : ByteArray → ByteArray} {x1 : LegalKernel.Authority.ExtendedState}
+  (x2 : List LegalKernel.FaultProof.PayoutBook.Call),
+  (∀ (x3 : LegalKernel.FaultProof.PayoutBook.Call),
+      x3 ∈ x2 → LegalKernel.FaultProof.PayoutBook.Call.OfLedger x0 x1 x3) →
+    List.map (fun x4 => x4.wd) (LegalKernel.FaultProof.PayoutBook.run x0 { } x2).paid =
+        List.map (fun x4 => x4.wd)
+          (LegalKernel.FaultProof.PayoutBook.run x0 { }
+              (List.filter (fun x4 => !x4.isBuy) x2)).paid ∧
+      ∀ (x4 : LegalKernel.ResourceId),
+        (LegalKernel.FaultProof.PayoutBook.run x0 { } x2).paidOut x4 ≤
+          LegalKernel.Bridge.totalWithdrawn x1 x4
+```
+
 ## LegalKernel.FaultProof.ClaimChain.settled_root_true
 status: approved
 ```lean

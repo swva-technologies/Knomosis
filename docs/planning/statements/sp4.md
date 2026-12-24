@@ -765,3 +765,106 @@ theorem withdrawal_claim_complete (hH : Hash32 H) (es : ExtendedState) (wd : Pen
 - **In words.**  A pending withdrawal passes, by a proof that anybody can build
   from the state.
 - **Witness.**  The same state.
+
+## WD.1: a withdrawal can be sold
+
+The bridge pays a withdrawal about a week after it was made.  Until then
+anybody may buy it on L1 (`KnomosisBridge.buyWithdrawal`): the buyer pays the
+recipient the amount less a fee, and the bridge later pays the buyer.
+`PayoutBook` (`LegalKernel/FaultProof/WithdrawalSale.lean`) is what the bridge
+keeps of that.
+
+```lean
+inductive Call where
+  | buy (wd : PendingWithdrawal) (buyer : EthAddress) (fee block seen : Nat) (onChain : Bool)
+  | collect (root : StateCommit) (wd : PendingWithdrawal) (proof : SmtMultiProof)
+
+def act (H : ByteArray → ByteArray) (b : PayoutBook) : Call → Option PayoutBook
+  | .buy wd buyer fee block seen onChain =>
+    if wd.recipient ≠ EthAddress.zero ∧ b.buyerOf wd = none ∧ ¬ b.isPaid wd.wdId ∧
+        onChain ∧ saleOpens wd ≤ seen + 1 ∧ (saleFee wd block).any (fee ≤ ·) then
+      some { b with sold := ⟨wd, buyer, wd.amount - fee⟩ :: b.sold }
+    else none
+  | .collect root wd proof =>
+    if wd.recipient ≠ EthAddress.zero ∧ ¬ b.isPaid wd.wdId ∧ withdrawalOpens H root wd proof then
+      some { b with paid := ⟨wd, b.ownerOf wd⟩ :: b.paid }
+    else none
+```
+
+`ownerOf wd` is the buyer of exactly this record, or its recipient if it has
+none.  `run H {} calls` is a run of calls from the start; a refused one changes
+nothing.  The one hypothesis is about payments, not about sales:
+
+```lean
+def Call.OfLedger (H : ByteArray → ByteArray) (es : ExtendedState) : Call → Prop
+  | .buy .. => True
+  | .collect root wd proof => withdrawalOpens H root wd proof = true →
+      es.bridge.pending[wd.wdId]? = some wd
+```
+
+It says that what the bridge accepts under a settled root is a withdrawal of
+the ledger.  `settled_root_true` and `withdrawal_claim_sound` give that, because
+no action removes a withdrawal.
+
+### What the reviewer is asked
+
+1. A buyer may buy a withdrawal that the ledger does not have.  The bridge
+   cannot tell yet, so that costs its buyer the price and changes nothing for
+   the true one: a sale is recorded under the whole record.
+2. The most a buyer may keep (`saleFee`) rises for 300 blocks from the closing
+   of the withdrawal's turn, to the smaller of `maxFee` and the amount, and
+   falls to nothing at the first block in which the period could settle.
+   From then on nothing is sold.
+3. The buyer names a block after which nothing could change the turn, and the
+   sale fails if this chain has another in its place.
+
+### `withdrawal_paid_once`
+status: proposed · unit: WD.1 · headline
+
+```lean
+theorem withdrawal_paid_once (calls : List Call) (h : ∀ c ∈ calls, c.OfLedger H es) :
+    ((run H {} calls).paid.map (·.wd.wdId)).Nodup ∧
+      ∀ p ∈ (run H {} calls).paid,
+        es.bridge.pending[p.wd.wdId]? = some p.wd ∧ p.to = (run H {} calls).ownerOf p.wd
+```
+
+- **In words.**  Whatever is bought and collected, in whatever order, no number
+  is paid twice.  Every payment is for a withdrawal of the ledger, with its
+  amount, and went to its buyer, or to its recipient if nobody bought it.
+- **Witness.**  A withdrawal that is bought and then paid.
+- **Consumer.**  `KnomosisBridge`, compared with `act` on
+  `withdrawal_sale.json`; MV.3.
+
+### `sale_leaves_escrow`
+status: proposed · unit: WD.1 · headline
+
+```lean
+theorem sale_leaves_escrow (calls : List Call) (h : ∀ c ∈ calls, c.OfLedger H es) :
+    (run H {} calls).paid.map (·.wd) =
+        (run H {} (calls.filter fun c => !c.isBuy)).paid.map (·.wd) ∧
+      ∀ r, (run H {} calls).paidOut r ≤ totalWithdrawn es r
+```
+
+- **In words.**  The bridge pays the same withdrawals as if nobody had bought
+  any, and no more of a resource than the ledger let go of.  With
+  `chain_solvent`, that is no more than was deposited.
+- **Witness.**  The same two calls.
+
+### `sale_price_fair`
+status: proposed · unit: WD.1 · headline
+
+```lean
+theorem sale_price_fair (H : ByteArray → ByteArray) (calls : List Call) :
+    ∀ s ∈ (run H {} calls).sold, s.wd.amount ≤ s.price + s.wd.maxFee
+```
+
+- **In words.**  Every buyer paid the recipient at least the amount less the
+  highest fee that the withdrawal names.
+- **Witness.**  38 units paid for a withdrawal of 40 that names a fee of 2.
+
+### Headlines whose statement changed
+
+`PendingWithdrawal.encode_injective` and `BridgeState.encode_injective` say the
+same of the record with its new field: both gain the bound `maxFee < 256 ^ 32`
+for each withdrawal, beside the one on the amount.  `l2LogIndex` is now called
+`position`.

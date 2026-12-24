@@ -404,6 +404,9 @@ The Genesis Plan promises a small set of type-level guarantees
 | RF | Every false root can be refuted | `FaultProof.refute_complete` | `FaultProof/Refutation.lean` |
 | BF | L1 pays only withdrawals of the ledger | `FaultProof.withdrawal_claim_sound` | `FaultProof/WithdrawalClaim.lean` |
 | BF | Every pending withdrawal can be paid | `FaultProof.withdrawal_claim_complete` | `FaultProof/WithdrawalClaim.lean` |
+| WD | Each withdrawal is paid once, to its owner | `FaultProof.PayoutBook.withdrawal_paid_once` | `FaultProof/WithdrawalSale.lean` |
+| WD | A seller gives up no more than it agreed to | `FaultProof.PayoutBook.sale_price_fair` | `FaultProof/WithdrawalSale.lean` |
+| WD | A sale moves nothing of the bridge's | `FaultProof.PayoutBook.sale_leaves_escrow` | `FaultProof/WithdrawalSale.lean` |
 | RF | Every settled root is true | `FaultProof.ClaimChain.settled_root_true` | `FaultProof/ClaimChainProofs.lean` |
 | RF | An honest claimant loses nothing | `FaultProof.ClaimChain.honest_bond_safe` | `FaultProof/ClaimChainProofs.lean` |
 | RF | A true claim settles | `FaultProof.ClaimChain.true_claim_settles` | `FaultProof/ClaimChainProofs.lean` |
@@ -462,7 +465,7 @@ every match.  Commit messages are out of scope.
 ## Current development status
 
 The version (`kernelVersion` in `LegalKernel.lean`, mirrored from
-`lakefile.lean`, currently `0.14.51`) is the single build identifier,
+`lakefile.lean`, currently `0.14.52`) is the single build identifier,
 surfaced by `knomosis info`.  Approximate test counts (only monotonic
 growth is expected; nothing pins them):
 

@@ -14,7 +14,7 @@ import LegalKernel.FaultProof.HonestPreimages
 import LegalKernel.FaultProof.Refutation
 import LegalKernel.FaultProof.StateTree
 import LegalKernel.FaultProof.VerifierAdmission
-import LegalKernel.FaultProof.WithdrawalClaim
+import LegalKernel.FaultProof.WithdrawalSale
 
 /-!
 # Non-vacuity witnesses for the hash headlines
@@ -303,6 +303,37 @@ theorem withdrawal_claim_sound_witness : witness_type% withdrawal_claim_sound :=
    oneWithdrawn_preimages,
    withdrawal_claim_complete checksumHash_size _ _ oneWithdrawn_wellFormed (by decide)
      oneWithdrawn_keys oneWithdrawn_pending, trivial⟩
+
+/-- Actor 9 buys the withdrawal for the highest fee, and then the bridge pays
+    it. -/
+def oneSale : List PayoutBook.Call :=
+  [ .buy oneWithdrawal ⟨9, by decide⟩ 2 (saleOpens oneWithdrawal + saleRiseBlocks)
+      (saleOpens oneWithdrawal) true
+  , .collect (commitExtendedStateWith checksumHash oneWithdrawn) oneWithdrawal
+      (proveStateCells checksumHash oneWithdrawn [.bridgePending oneWithdrawal.wdId]) ]
+
+/-- The ledger has it. -/
+theorem oneSale_ofLedger : ∀ c ∈ oneSale, c.OfLedger checksumHash oneWithdrawn := by
+  intro c hc
+  simp only [oneSale, List.mem_cons, List.not_mem_nil, or_false] at hc
+  rcases hc with rfl | rfl
+  · trivial
+  · exact fun _ => oneWithdrawn_pending
+
+/-- The sale and the payment. -/
+@[witness_for PayoutBook.withdrawal_paid_once]
+theorem withdrawal_paid_once_witness : witness_type% PayoutBook.withdrawal_paid_once :=
+  ⟨checksumHash, oneWithdrawn, oneSale, oneSale_ofLedger, trivial⟩
+
+/-- The same two calls. -/
+@[witness_for PayoutBook.sale_leaves_escrow]
+theorem sale_leaves_escrow_witness : witness_type% PayoutBook.sale_leaves_escrow :=
+  ⟨checksumHash, oneWithdrawn, oneSale, oneSale_ofLedger, trivial⟩
+
+/-- The purchase alone: 38 units for a withdrawal of 40. -/
+@[witness_for PayoutBook.sale_price_fair]
+theorem sale_price_fair_witness : witness_type% PayoutBook.sale_price_fair :=
+  ⟨checksumHash, oneSale.take 1, ⟨oneWithdrawal, ⟨9, by decide⟩, 38⟩, by decide +kernel, trivial⟩
 
 /-! ## A step
 

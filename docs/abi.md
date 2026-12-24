@@ -2035,7 +2035,7 @@ contract's frozen surface.  Each catalogue below is COMPLETE —
 every `error` declaration in the contract source — with its
 count stated:
 
-  * `KnomosisBridge` (52), by family:
+  * `KnomosisBridge` (56), by family:
     - *Base bridge + constructor guards* (22): `NotAttestor`,
       `NotDisputeVerifier`, `AttestationStale`, `DisputeCooldown`,
       `TvlCapReached`, `MigrationActivated`, `NonMonotonic`,
@@ -2055,6 +2055,8 @@ count stated:
       `InvalidRecipient` (added by audit-3; rejects withdrawals
       to address(0)), `ZeroDisputeWindow`,
       `ZeroMaxAttestationStaleBlocks`, `ZeroInbox`, `TvlCapTooHigh`.
+    - *Sales, WD.3* (4): `NotOnSale`, `AlreadySold`,
+      `FeeTooHigh(uint256 highest)`, `WrongBlock`.
     - *Fee-split deposits, GP.5.1/GP.9.1* (6): `ZeroDeposit`,
       `ValueTooLow(uint256 needed)`,
       `FeeBpsBelowMin(uint16 chosenFeeBps)`,
@@ -2146,8 +2148,8 @@ Dispute statuses (frozen):
 ### 13.4 Withdrawals
 
 `KnomosisBridge.withdrawWithProof(uint256 period, PendingWithdrawal wd,
-SmtMultiVerifier.Proof proof)` pays a withdrawal to its recipient.  Anybody
-may call it.
+SmtMultiVerifier.Proof proof)` pays a withdrawal to its buyer, or to its
+recipient if nobody bought it.  Anybody may call it.
 
   * `period` — a settled period whose root `KnomosisClaimChain` still has
     (`confirmedStateRoot`): one of the last 128.  A withdrawal stays in the
@@ -2171,6 +2173,33 @@ The contract makes the check `FaultProof.withdrawalOpens`, and
 `withdrawal_claim.json` holds the two to each other.  Each `wdId` is paid
 once (`isRedeemed`).  A node makes the whole call (§8.2), and the gateway
 answers `GET /v1/withdrawals/{withdrawal}` with it.
+
+`KnomosisBridge.buyWithdrawal(PendingWithdrawal wd, uint256 fee, uint256
+number, bytes32 named)` buys a withdrawal while the bridge cannot pay it yet.
+The recipient gets `amount - fee` in the same transaction, in ether that comes
+with it or in a token that the caller has approved.
+
+  * A withdrawal is on sale from the closing of its turn until the first block
+    in which its period could settle.  `highestFee(wd)` is the most a buyer may
+    keep in the current block.  With `limit = min(maxFee, amount)`, and blocks
+    counted from the inbox's `START`:
+
+      opens = turnCloses(position / 3272)
+      ends  = periodCloses(turn / 60) + 50,400
+      limit * (block - opens) / 300                     before opens + 300
+      limit * (ends - block) / (ends - opens - 300)     after
+
+  * `number` and `named` are a block of the last 256, no older than the one
+    before `opens`, and its hash.  The call fails on a chain that has another.
+  * The sale is recorded under `recordOf(wd)`, the hash of what the cell holds,
+    and `buyerOf(record)` is the buyer.  **The bridge does not know whether the
+    ledger has the withdrawal**: a buyer has to replay the ledger from L1's
+    blobs first, and pays for nothing if the record is not the ledger's.
+  * `WithdrawalSold(uint64 wdId, address buyer, bytes32 record, uint256 price)`,
+    the first three indexed.
+
+Lean's model is `FaultProof.PayoutBook`, and `withdrawal_sale.json` holds the
+contract to it.
 
 ### 13.5 Verdict signature shape (post-audit-1)
 

@@ -5305,14 +5305,30 @@ against `KnomosisClaimChain.confirmedStateRoot`, and pays each `wdId` once.
     the proof.
   * `withdrawal_claim_complete` — every withdrawal of a state passes, with
     the proof anybody can build from the state.
+  * `ClaimChain.settled_root_true` — a settled root is the ledger's.
 
 A node keeps the state after the last period that its L1 has settled, and
 makes the whole call for whoever asks
 (`LegalKernel/Runtime/Withdrawal.lean`; `docs/abi.md` §8.2).
-  * `ClaimChain.settled_root_true` — a settled root is the ledger's.
 
 `withdrawal_claim.json` holds the contract to `withdrawalOpens`, on honest
 claims and on changed records, proofs and roots.
+
+**Sales.**  The bridge pays about a week after a withdrawal was made.  Until
+then anybody may buy it (`KnomosisBridge.buyWithdrawal`): the buyer pays the
+recipient the amount less a fee, and the bridge pays the buyer.  The bridge
+itself pays nothing early.  The most a buyer may keep rises for an hour after
+the withdrawal's turn has closed, up to the `maxFee` its owner signed, and
+falls to nothing at the first block in which the period could settle.  The
+model is `PayoutBook` (`LegalKernel/FaultProof/WithdrawalSale.lean`):
+
+  * `withdrawal_paid_once` — each withdrawal is paid at most once, with the
+    ledger's amount, to its buyer or else to its recipient.
+  * `sale_leaves_escrow` — the bridge pays the same withdrawals as without any
+    sale, and no more than the ledger let go of.
+  * `sale_price_fair` — no recipient gets less than the amount less `maxFee`.
+
+`withdrawal_sale.json` holds the contract to the model on a random run.
 
 ### 15D.6 Dispute-pipeline integration
 
@@ -6199,6 +6215,7 @@ one-line summary, and a link to the amending discussion.
 | 1.63     | 2026-12-24 | **L1 pays withdrawals against settled roots** (unit BF.1 of the remediation plan).  `withdrawWithProof` opens the withdrawal's own cell of the state tree under a root that `KnomosisClaimChain` has settled, by the same tree proof as a dispute, and the attestor's roots pay nothing any more.  `withdrawal_claim_sound` and `withdrawal_claim_complete` prove that exactly the ledger's withdrawals pass.  The separate withdrawal tree of height 64, its proofs and `knomosis withdrawal-proof` are deleted on every stack (§15D.5). |
 | 1.64     | 2026-12-24 | **A node makes the call that pays a withdrawal** (unit BF.1b of the remediation plan).  The kernel process keeps the state after the last period that L1 has settled, and answers for a withdrawal with the call of `withdrawWithProof`; the host's event listener and the gateway's `GET /v1/withdrawals/{withdrawal}` pass it on (§15D.5, `docs/abi.md` §8.2 and §11.2). |
 | 1.65     | 2026-12-24 | **A withdrawal names the highest fee its owner gives up to be paid early** (units WD.1 and WD.2 of the remediation plan).  `Action.withdraw` and its EIP-712 type gain `maxFee`, and the ledger's record of a withdrawal holds it beside the position of the slot that made it, so that a sale on L1 can take both from the record (§15D.3, §15D.4, `docs/abi.md` §5.1, §10 and §13.4). |
+| 1.66     | 2026-12-24 | **A withdrawal can be sold on L1 while the bridge cannot pay it yet** (units WD.1 and WD.3 of the remediation plan).  `KnomosisBridge.buyWithdrawal` has the buyer pay the recipient at once and records who the bridge will pay; the model is `PayoutBook`, with `withdrawal_paid_once`, `sale_leaves_escrow` and `sale_price_fair` (§15D.5, `docs/abi.md` §13.4). |
 
 ---
 

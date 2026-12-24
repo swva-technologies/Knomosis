@@ -227,7 +227,7 @@ contract KnomosisInbox is IKnomosisInbox, IKnomosisDepositInbox {
     uint256 private constant TAG_BITS = 24;
 
     /// @inheritdoc IKnomosisInbox
-    uint256 public immutable START;
+    uint256 public immutable override(IKnomosisInbox, IKnomosisDepositInbox) START;
 
     IKnomosisClaimChain public immutable CHAIN;
     ISequencerSeats public immutable SEATS;

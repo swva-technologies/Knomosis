@@ -465,27 +465,29 @@ in their bridging UX; the `withdrawWithProof` exit leg is a measured
 
 | Operation (scenario) | User tx (gas, measured) | of which calldata (gas) | $ @ 30 gwei, $3k/ETH |
 |---|---:|---:|---:|
-| `depositETH` (v1.0 reference, first deposit) | 142 691 | 264 | ~$12.8 |
-| `depositETHWithFee` (first deposit) | 148 950 | 404 | ~$13.4 |
-| `depositETHWithFee` (repeat deposit) | 109 693 | 404 | ~$9.9 |
-| `depositETHWithFee` (repeat, migration-wired bridge) | 112 797 | 404 | ~$10.2 |
-| `depositERC20` of BOLD (first deposit) | 177 009 | 912 | ~$15.9 |
-| `depositERC20` of BOLD (repeat deposit) | 137 752 | 912 | ~$12.4 |
-| `depositERC20` of BOLD with ETH for budget (repeat deposit) | 194 742 | 984 | ~$17.5 |
+| `depositETH` (v1.0 reference, first deposit) | 142 757 | 264 | ~$12.8 |
+| `depositETHWithFee` (first deposit) | 149 038 | 404 | ~$13.4 |
+| `depositETHWithFee` (repeat deposit) | 109 781 | 404 | ~$9.9 |
+| `depositETHWithFee` (repeat, migration-wired bridge) | 112 885 | 404 | ~$10.2 |
+| `depositERC20` of BOLD (first deposit) | 177 177 | 912 | ~$15.9 |
+| `depositERC20` of BOLD (repeat deposit) | 137 920 | 912 | ~$12.4 |
+| `depositERC20` of BOLD with ETH for budget (repeat deposit) | 194 910 | 984 | ~$17.5 |
 | BOLD `approve` (prerequisite, fresh allowance) | 45 961 | 644 | ~$4.1 |
-| `withdrawWithProof` ETH (24 siblings) | 102 780 | 14 396 | ~$9.3 |
-| `withdrawWithProof` BOLD (24 siblings) | 119 181 | 14 408 | ~$10.7 |
-| `closeBoldCircuit` | 44 742 | 64 | ~$4.0 |
-| `openBoldCircuit` | 22 946 | 64 | ~$2.1 |
-| `setBoldTvlCap` | 28 029 | 276 | ~$2.5 |
-| `emergencyDisableAmm` | 44 811 | 64 | ~$4.0 |
+| `buyWithdrawal` ETH | 72 032 | 1 756 | ~$6.5 |
+| `buyWithdrawal` BOLD | 86 337 | 1 768 | ~$7.8 |
+| `withdrawWithProof` ETH (24 siblings) | 105 777 | 14 536 | ~$9.5 |
+| `withdrawWithProof` BOLD (24 siblings) | 122 196 | 14 548 | ~$11.0 |
+| `closeBoldCircuit` | 44 808 | 64 | ~$4.0 |
+| `openBoldCircuit` | 23 012 | 64 | ~$2.1 |
+| `setBoldTvlCap` | 28 095 | 276 | ~$2.5 |
+| `emergencyDisableAmm` | 44 877 | 64 | ~$4.0 |
 | `confirmDisable` (3-of-N multisig, non-final confirmation) | 59 615 | 64 | ~$5.4 |
-| `confirmDisable` (3-of-N multisig, threshold-th — executes disable) | 107 800 | 64 | ~$9.7 |
-| Auto-trigger close (first branch, ETH, in shutdown) | 53 640 | 64 | ~$4.8 |
-| Auto-trigger close (last branch, rETH, in shutdown) | 68 896 | 64 | ~$6.2 |
-| Auto-trigger probe (no shutdown — reverts) | 47 100 | 64 | ~$4.2 |
-| `executeStepToRootMulti` (one action, 7 distinct cells) | 186 197 | 14 228 | ~$16.8 |
-| `executeStepToRootMulti` (one action, one cell deduped, 6 cells) | 169 854 | 13 516 | ~$15.3 |
+| `confirmDisable` (3-of-N multisig, threshold-th — executes disable) | 107 866 | 64 | ~$9.7 |
+| Auto-trigger close (first branch, ETH, in shutdown) | 53 706 | 64 | ~$4.8 |
+| Auto-trigger close (last branch, rETH, in shutdown) | 68 962 | 64 | ~$6.2 |
+| Auto-trigger probe (no shutdown — reverts) | 47 166 | 64 | ~$4.2 |
+| `executeStepToRootMulti` (one action, 7 distinct cells) | 186 250 | 14 228 | ~$16.8 |
+| `executeStepToRootMulti` (one action, one cell deduped, 6 cells) | 169 900 | 13 516 | ~$15.3 |
 | `KnomosisInbox.post` (one full blob, after the first lap) | 54 485 | 356 | ~$4.9 |
 | `KnomosisInbox.enqueue` (a transfer, after the first lap) | 64 481 | 780 | ~$5.8 |
 | `KnomosisInbox.relay` (one full blob, after the first lap) | 64 259 | 356 | ~$5.8 |

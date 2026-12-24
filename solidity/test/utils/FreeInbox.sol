@@ -15,6 +15,8 @@ import {OpenChain} from "./OpenChain.sol";
 ///         chain, for the tests of the bridge alone.
 ///         `KnomosisInboxDeposits.t.sol` has it with the real inbox.
 contract FreeInbox is OpenChain, IKnomosisDepositInbox {
+    uint256 public constant START = 0;
+
     function CHAIN() external view returns (IKnomosisClaimChain) {
         return this;
     }

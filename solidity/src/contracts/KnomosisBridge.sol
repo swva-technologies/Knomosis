@@ -10,9 +10,11 @@ import {ReentrancyGuard} from "@openzeppelin/contracts/utils/ReentrancyGuard.sol
 import {SafeERC20} from "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
 import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import {IERC20Metadata} from "@openzeppelin/contracts/token/ERC20/extensions/IERC20Metadata.sol";
+import {Math} from "@openzeppelin/contracts/utils/math/Math.sol";
 import {Address} from "@openzeppelin/contracts/utils/Address.sol";
 import {ECDSA} from "@openzeppelin/contracts/utils/cryptography/ECDSA.sol";
 
+import {ClaimClock} from "src/lib/ClaimClock.sol";
 import {KnomosisEip712} from "src/lib/KnomosisEip712.sol";
 import {SmtMultiVerifier} from "src/lib/SmtMultiVerifier.sol";
 import {StepWrites} from "src/lib/StepWrites.sol";
@@ -1457,7 +1459,7 @@ contract KnomosisBridge is IKnomosisBridge, ReentrancyGuard {
     // E.1.3 Withdrawal redemption
     // ------------------------------------------------------------------
 
-    /// @notice A withdrawal was paid.
+    /// @notice A withdrawal was paid, to its recipient or to its buyer.
     event WithdrawalRedeemed(
         uint64 indexed wdId,
         address indexed recipient,
@@ -1465,6 +1467,23 @@ contract KnomosisBridge is IKnomosisBridge, ReentrancyGuard {
         uint256 amount,
         uint256 period
     );
+
+    /// @notice Somebody bought what `record` stands for.  Whether the ledger
+    ///         has such a withdrawal shows only once its period has settled.
+    event WithdrawalSold(
+        uint64 indexed wdId, address indexed buyer, bytes32 indexed record, uint256 price
+    );
+
+    error NotOnSale();
+    error AlreadySold();
+    /// @dev The highest fee now is `highest`.
+    error FeeTooHigh(uint256 highest);
+    /// @dev This chain does not have the block that the buyer saw, or nothing
+    ///      kept the withdrawal's turn from changing after it.
+    error WrongBlock();
+
+    /// @notice Blocks in which the fee of a sale rises: an hour.
+    uint256 public constant SALE_RISE_BLOCKS = 300;
 
     /// @notice A withdrawal as the ledger records it, under its number:
     ///         Lean's `PendingWithdrawal`.
@@ -1477,7 +1496,94 @@ contract KnomosisBridge is IKnomosisBridge, ReentrancyGuard {
         uint64 wdId;
     }
 
-    /// @notice Pay a withdrawal to its recipient.  Anybody may call this.
+    /// @notice Who bought a withdrawal, by its record.
+    mapping(bytes32 record => address) public buyerOf;
+
+    /// @notice Buy a withdrawal: its recipient gets the amount less `fee` now,
+    ///         from the caller, and the bridge will pay the caller.
+    /// @dev    Lean's `PayoutBook.act`.  The bridge cannot say yet whether the
+    ///         ledger has the withdrawal.  The caller has to know that from the
+    ///         blobs of all turns up to the withdrawal's, and pays for nothing
+    ///         if it is wrong.
+    /// @param  wd     the withdrawal.
+    /// @param  fee    what the caller keeps, at most `highestFee(wd)`.
+    /// @param  number a block of L1, one of the last 256, that comes after
+    ///         everything that could still change the withdrawal's turn.
+    /// @param  named  its hash: the sale fails on a chain that has another.
+    function buyWithdrawal(
+        PendingWithdrawal calldata wd,
+        uint256 fee,
+        uint256 number,
+        bytes32 named
+    ) external payable nonReentrant {
+        if (wd.recipientL1 == address(0)) revert InvalidRecipient();
+        if (isRedeemed(wd.wdId)) revert AlreadyRedeemed();
+        bytes32 record = recordOf(wd);
+        if (buyerOf[record] != address(0)) revert AlreadySold();
+        if (
+            number + 1 < inbox.START() + ClaimClock.turnCloses(_turnOf(wd)) || named == 0
+                || blockhash(number) != named
+        ) revert WrongBlock();
+        uint256 highest = highestFee(wd);
+        if (fee > highest) revert FeeTooHigh(highest);
+
+        buyerOf[record] = msg.sender;
+        uint256 price = wd.amount - fee;
+        emit WithdrawalSold(wd.wdId, msg.sender, record, price);
+        if (wd.resourceId == RESOURCE_ID_NATIVE_ETH) {
+            if (msg.value != price) revert EthValueMismatch(price, msg.value);
+            Address.sendValue(payable(wd.recipientL1), price);
+        } else {
+            if (msg.value != 0) revert EthValueMismatch(0, msg.value);
+            _tokenOf(wd.resourceId).safeTransferFrom(msg.sender, wd.recipientL1, price);
+        }
+    }
+
+    /// @notice The highest fee that a buyer of a withdrawal may keep in this
+    ///         block: Lean's `saleFee`.
+    function highestFee(PendingWithdrawal calldata wd) public view returns (uint256) {
+        uint256 turn = _turnOf(wd);
+        uint256 opens = ClaimClock.turnCloses(turn);
+        // The first block in which the period could settle.
+        uint256 ends =
+            ClaimClock.periodCloses(turn / ClaimClock.PERIOD_TURNS) + ClaimClock.STAND_BLOCKS;
+        uint256 now_ = block.number - inbox.START();
+        if (now_ < opens || ends <= now_) revert NotOnSale();
+        uint256 limit = Math.min(wd.maxFee, wd.amount);
+        uint256 top = opens + SALE_RISE_BLOCKS;
+        return now_ < top
+            ? Math.mulDiv(limit, now_ - opens, SALE_RISE_BLOCKS)
+            : Math.mulDiv(limit, ends - now_, ends - top);
+    }
+
+    /// @notice What stands for a withdrawal: the hash of what its cell holds.
+    function recordOf(PendingWithdrawal calldata wd) public pure returns (bytes32) {
+        return keccak256(
+            StepWrites.derivePendingCellValue(
+                wd.resourceId,
+                abi.encodePacked(wd.recipientL1),
+                wd.amount,
+                wd.maxFee,
+                wd.position,
+                wd.wdId
+            )
+        );
+    }
+
+    /// @dev The turn a withdrawal was made in.
+    function _turnOf(PendingWithdrawal calldata wd) private pure returns (uint256) {
+        return wd.position / ClaimClock.TURN_SLOTS;
+    }
+
+    /// @dev The token of a resource that is not ETH.
+    function _tokenOf(uint64 resourceId) private view returns (IERC20) {
+        address token = _resourceTokens[resourceId];
+        if (token == address(0)) revert UnsupportedResource();
+        return IERC20(token);
+    }
+
+    /// @notice Pay a withdrawal to its buyer, and to its recipient if it has
+    ///         none.  Anybody may call this.
     /// @dev    The check is Lean's `withdrawalOpens`: what passes is exactly
     ///         what the ledger recorded (`withdrawal_claim_sound`), and every
     ///         withdrawal in the ledger passes (`withdrawal_claim_complete`).
@@ -1493,25 +1599,17 @@ contract KnomosisBridge is IKnomosisBridge, ReentrancyGuard {
     ) external nonReentrant {
         // Some tokens let a transfer to the zero address pass.
         if (wd.recipientL1 == address(0)) revert InvalidRecipient();
-        (uint256 word, uint256 bit) = (wd.wdId >> 8, uint256(1) << (wd.wdId & 0xff));
-        if (_redeemed[word] & bit != 0) revert AlreadyRedeemed();
+        if (isRedeemed(wd.wdId)) revert AlreadyRedeemed();
 
         // The record names its own cell.
         bytes32 key = StepWrites.cellKey(StepWrites.CELL_BRIDGE_PENDING, wd.wdId, 0);
-        bytes memory value = StepWrites.derivePendingCellValue(
-            wd.resourceId,
-            abi.encodePacked(wd.recipientL1),
-            wd.amount,
-            wd.maxFee,
-            wd.position,
-            wd.wdId
-        );
-        bytes32 leaf = SmtMultiVerifier.leafHash(key, keccak256(value));
+        bytes32 record = recordOf(wd);
+        bytes32 leaf = SmtMultiVerifier.leafHash(key, record);
         if (SmtMultiVerifier.rootOf(key, leaf, proof) != inbox.CHAIN().confirmedStateRoot(period)) {
             revert InvalidProof();
         }
 
-        _redeemed[word] |= bit;
+        _redeemed[wd.wdId >> 8] |= uint256(1) << (wd.wdId & 0xff);
         // The ledger owes no more than the bridge holds, so neither of these
         // two can fail while the settled roots are true.
         if (totalLockedValue < wd.amount) {
@@ -1530,18 +1628,18 @@ contract KnomosisBridge is IKnomosisBridge, ReentrancyGuard {
             }
         }
 
+        address owner = buyerOf[record];
+        if (owner == address(0)) owner = wd.recipientL1;
         if (wd.resourceId == RESOURCE_ID_NATIVE_ETH) {
-            Address.sendValue(payable(wd.recipientL1), wd.amount);
+            Address.sendValue(payable(owner), wd.amount);
         } else {
-            address tok = _resourceTokens[wd.resourceId];
-            if (tok == address(0)) revert UnsupportedResource();
-            IERC20(tok).safeTransfer(wd.recipientL1, wd.amount);
+            _tokenOf(wd.resourceId).safeTransfer(owner, wd.amount);
         }
-        emit WithdrawalRedeemed(wd.wdId, wd.recipientL1, wd.resourceId, wd.amount, period);
+        emit WithdrawalRedeemed(wd.wdId, owner, wd.resourceId, wd.amount, period);
     }
 
     /// @notice Whether a withdrawal has been paid.
-    function isRedeemed(uint64 wdId) external view returns (bool) {
+    function isRedeemed(uint64 wdId) public view returns (bool) {
         return (_redeemed[wdId >> 8] >> (wdId & 0xff)) & 1 != 0;
     }
 

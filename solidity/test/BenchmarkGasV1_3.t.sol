@@ -793,13 +793,14 @@ contract BenchmarkGasV1_3AutoTriggerNoShutdownTest is BenchmarkGasV1_3Base {
 }
 
 /// @title BenchmarkGasV1_3WithdrawalsTest
-/// @notice What `withdrawWithProof` costs whoever has a withdrawal paid, in ETH
-///         and in BOLD.  The proof is one from a state of about sixteen
-///         million cells: a cell there shares its way to the root with others
-///         for 24 levels.  The recipient holds some of each already, and
-///         earlier withdrawals of the same 256 are paid.
+/// @notice What `buyWithdrawal` costs a buyer, and `withdrawWithProof` whoever
+///         has a withdrawal paid, in ETH and in BOLD.  The proof is one from a
+///         state of about sixteen million cells: a cell there shares its way to
+///         the root with others for 24 levels.  The recipient holds some of each
+///         already, and earlier withdrawals of the same 256 are paid.
 contract BenchmarkGasV1_3WithdrawalsTest is BenchmarkGasV1_3Base, SettledWithdrawal {
     address internal alice = address(0xA11);
+    address internal constant BUYER = address(0xB1);
 
     uint256 internal constant ETH_AMOUNT = 0.5 ether;
     uint256 internal constant BOLD_AMOUNT = 5 ether;
@@ -836,6 +837,24 @@ contract BenchmarkGasV1_3WithdrawalsTest is BenchmarkGasV1_3Base, SettledWithdra
 
     function test_gas_withdrawWithProof_bold() public {
         _bench("withdrawWithProof_bold", alice, address(bridge), 0, _boldCall(), true);
+    }
+
+    function test_gas_buyWithdrawal_eth() public {
+        bytes memory call_ = _buyCall(ethWithdrawal);
+        _bench("buyWithdrawal_eth", BUYER, address(bridge), ETH_AMOUNT, call_, true);
+    }
+
+    function test_gas_buyWithdrawal_bold() public {
+        _mintApprove(bridge, BUYER, 2 * BOLD_AMOUNT);
+        bytes memory call_ = _buyCall(boldWithdrawal);
+        _bench("buyWithdrawal_bold", BUYER, address(bridge), 0, call_, true);
+    }
+
+    /// @dev Buy for nothing, an hour after the turn closed.
+    function _buyCall(KnomosisBridge.PendingWithdrawal memory wd) internal returns (bytes memory) {
+        vm.deal(BUYER, 1 ether);
+        vm.roll(355);
+        return abi.encodeCall(bridge.buyWithdrawal, (wd, 0, 354, blockhash(354)));
     }
 
     function _ethCall() internal view returns (bytes memory) {

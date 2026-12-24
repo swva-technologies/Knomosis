@@ -15,11 +15,11 @@
       "**/*.lean"
     ],
     "digest_algorithm": "sha256",
-    "source_digest": "945d033747471cc8ee20d7c10d0a21482453c188e8c28e2c65e9b72b76daa83b"
+    "source_digest": "ab737153607f66d3d6a6fbd035981a235f5992d8f81112012246299e0dbdc387"
   },
   "summary": {
-    "module_count": 353,
-    "declaration_count": 5714
+    "module_count": 355,
+    "declaration_count": 5769
   },
   "modules": [
     {
@@ -332,13 +332,13 @@
         {
           "kind": "namespace",
           "name": "LegalKernel",
-          "line": 292,
+          "line": 293,
           "called": []
         },
         {
           "kind": "def",
           "name": "kernelVersion",
-          "line": 308,
+          "line": 309,
           "called": [
             "LegalKernel"
           ]
@@ -25191,6 +25191,371 @@
       ]
     },
     {
+      "module": "LegalKernel.FaultProof.WithdrawalSale",
+      "path": "LegalKernel/FaultProof/WithdrawalSale.lean",
+      "declaration_count": 34,
+      "declarations": [
+        {
+          "kind": "namespace",
+          "name": "LegalKernel",
+          "line": 35,
+          "called": []
+        },
+        {
+          "kind": "namespace",
+          "name": "FaultProof",
+          "line": 36,
+          "called": [
+            "ClaimChain",
+            "LegalKernel.Authority",
+            "LegalKernel.Bridge",
+            "periodCloses",
+            "standBlocks",
+            "turnSlots"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "saleRiseBlocks",
+          "line": 44,
+          "called": []
+        },
+        {
+          "kind": "def",
+          "name": "withdrawalTurn",
+          "line": 47,
+          "called": [
+            "PendingWithdrawal",
+            "turnSlots"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "saleOpens",
+          "line": 51,
+          "called": [
+            "PendingWithdrawal",
+            "turnCloses",
+            "withdrawalTurn"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "saleEnds",
+          "line": 55,
+          "called": [
+            "PendingWithdrawal",
+            "periodCloses",
+            "periodTurns",
+            "standBlocks",
+            "withdrawalTurn"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "saleLimit",
+          "line": 60,
+          "called": [
+            "PendingWithdrawal"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "saleFee",
+          "line": 64,
+          "called": [
+            "PendingWithdrawal",
+            "saleEnds",
+            "saleLimit",
+            "saleOpens",
+            "saleRiseBlocks"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "saleTop_lt_saleEnds",
+          "line": 71,
+          "called": [
+            "PendingWithdrawal",
+            "periodCloses",
+            "periodTurns",
+            "saleEnds",
+            "saleOpens",
+            "saleRiseBlocks",
+            "standBlocks",
+            "turnBlocks",
+            "turnCloses",
+            "turnOpens",
+            "withdrawalTurn"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "saleFee_le",
+          "line": 83,
+          "called": [
+            "PendingWithdrawal",
+            "saleFee",
+            "saleLimit",
+            "saleTop_lt_saleEnds"
+          ]
+        },
+        {
+          "kind": "structure",
+          "name": "Sale",
+          "line": 99,
+          "called": [
+            "EthAddress",
+            "PendingWithdrawal",
+            "price"
+          ]
+        },
+        {
+          "kind": "structure",
+          "name": "Payout",
+          "line": 109,
+          "called": [
+            "EthAddress",
+            "PendingWithdrawal"
+          ]
+        },
+        {
+          "kind": "structure",
+          "name": "PayoutBook",
+          "line": 117,
+          "called": [
+            "Payout",
+            "Sale"
+          ]
+        },
+        {
+          "kind": "namespace",
+          "name": "PayoutBook",
+          "line": 124,
+          "called": []
+        },
+        {
+          "kind": "def",
+          "name": "buyerOf",
+          "line": 127,
+          "called": [
+            "EthAddress",
+            "PayoutBook",
+            "PendingWithdrawal"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "ownerOf",
+          "line": 132,
+          "called": [
+            "EthAddress",
+            "PayoutBook",
+            "PendingWithdrawal"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "isPaid",
+          "line": 136,
+          "called": [
+            "PayoutBook",
+            "WithdrawalId"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "paidOut",
+          "line": 139,
+          "called": [
+            "PayoutBook",
+            "ResourceId"
+          ]
+        },
+        {
+          "kind": "inductive",
+          "name": "Call",
+          "line": 142,
+          "called": [
+            "EthAddress",
+            "PendingWithdrawal",
+            "SmtMultiProof",
+            "StateCommit"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "act",
+          "line": 152,
+          "called": [
+            "Call",
+            "EthAddress.zero",
+            "PayoutBook",
+            "saleFee",
+            "saleOpens",
+            "withdrawalOpens"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "run",
+          "line": 164,
+          "called": [
+            "Call",
+            "PayoutBook",
+            "calls"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "Call.OfLedger",
+          "line": 169,
+          "called": [
+            "Call",
+            "ExtendedState",
+            "withdrawalOpens"
+          ]
+        },
+        {
+          "kind": "structure",
+          "name": "Good",
+          "line": 179,
+          "called": [
+            "ExtendedState",
+            "PayoutBook",
+            "real"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "Good.act",
+          "line": 183,
+          "called": [
+            "Call",
+            "Good",
+            "PayoutBook",
+            "buyerOf",
+            "isPaid",
+            "ownerOf"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "Good.run",
+          "line": 208,
+          "called": [
+            "Call",
+            "Good",
+            "PayoutBook",
+            "calls"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "good_run",
+          "line": 218,
+          "called": [
+            "Call",
+            "Good",
+            "Good.run",
+            "calls",
+            "run"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "withdrawal_paid_once",
+          "line": 227,
+          "called": [
+            "Call",
+            "calls",
+            "good_run",
+            "ownerOf",
+            "run"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "run_fair",
+          "line": 237,
+          "called": [
+            "Call",
+            "PayoutBook",
+            "calls",
+            "saleFee_le"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "sale_price_fair",
+          "line": 266,
+          "called": [
+            "Call",
+            "calls",
+            "run",
+            "run_fair"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "Call.isBuy",
+          "line": 273,
+          "called": [
+            "Call"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "isPaid_eq",
+          "line": 278,
+          "called": [
+            "PayoutBook",
+            "WithdrawalId",
+            "isPaid"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "run_paid",
+          "line": 283,
+          "called": [
+            "Call",
+            "PayoutBook",
+            "calls",
+            "isPaid_eq"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "sum_le_of_subset",
+          "line": 303,
+          "called": []
+        },
+        {
+          "kind": "theorem",
+          "name": "sale_leaves_escrow",
+          "line": 318,
+          "called": [
+            "Call",
+            "FaultProof",
+            "LegalKernel",
+            "PayoutBook",
+            "PendingWithdrawal",
+            "PendingWithdrawal.amountAt",
+            "WithdrawalId",
+            "calls",
+            "ledgerSum_eq_listSum",
+            "paidOut",
+            "run",
+            "run_paid",
+            "sum_le_of_subset",
+            "totalWithdrawn",
+            "withdrawal_paid_once"
+          ]
+        }
+      ]
+    },
+    {
       "module": "LegalKernel.FaultProof.WitnessAbi",
       "path": "LegalKernel/FaultProof/WitnessAbi.lean",
       "declaration_count": 11,
@@ -28982,7 +29347,7 @@
     {
       "module": "LegalKernel.Meta.HashWitnesses",
       "path": "LegalKernel/Meta/HashWitnesses.lean",
-      "declaration_count": 85,
+      "declaration_count": 90,
       "declarations": [
         {
           "kind": "namespace",
@@ -29453,8 +29818,64 @@
         },
         {
           "kind": "def",
+          "name": "oneSale",
+          "line": 308,
+          "called": [
+            "checksumHash",
+            "commitExtendedStateWith",
+            "oneWithdrawal",
+            "oneWithdrawn",
+            "proveStateCells",
+            "saleOpens",
+            "saleRiseBlocks"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "oneSale_ofLedger",
+          "line": 315,
+          "called": [
+            "checksumHash",
+            "oneSale",
+            "oneWithdrawn",
+            "oneWithdrawn_pending"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "withdrawal_paid_once_witness",
+          "line": 324,
+          "called": [
+            "checksumHash",
+            "oneSale",
+            "oneSale_ofLedger",
+            "oneWithdrawn"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "sale_leaves_escrow_witness",
+          "line": 329,
+          "called": [
+            "checksumHash",
+            "oneSale",
+            "oneSale_ofLedger",
+            "oneWithdrawn"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "sale_price_fair_witness",
+          "line": 334,
+          "called": [
+            "checksumHash",
+            "oneWithdrawal"
+          ]
+        },
+        {
+          "kind": "def",
           "name": "oneTransfer",
-          "line": 312,
+          "line": 343,
           "called": [
             "SignedAction",
             "action",
@@ -29465,7 +29886,7 @@
         {
           "kind": "theorem",
           "name": "oneTransfer_keys",
-          "line": 316,
+          "line": 347,
           "called": [
             "CollisionFreeOn",
             "cellKeyPreimage",
@@ -29479,7 +29900,7 @@
         {
           "kind": "abbrev",
           "name": "oneTransferCells",
-          "line": 322,
+          "line": 353,
           "called": [
             "CellTag",
             "checksumHash",
@@ -29490,7 +29911,7 @@
         {
           "kind": "theorem",
           "name": "oneTransfer_keyInjective",
-          "line": 327,
+          "line": 358,
           "called": [
             "KeyInjectiveOn",
             "checksumHash",
@@ -29506,7 +29927,7 @@
         {
           "kind": "theorem",
           "name": "incrementalRoot_eq_commitExtendedState_witness",
-          "line": 333,
+          "line": 364,
           "called": [
             "checksumHash",
             "checksumHash_size",
@@ -29520,7 +29941,7 @@
         {
           "kind": "theorem",
           "name": "multiFold_eq_commit_pre_witness",
-          "line": 343,
+          "line": 374,
           "called": [
             "checksumHash",
             "checksumHash_size",
@@ -29539,7 +29960,7 @@
         {
           "kind": "theorem",
           "name": "multiFold_eq_commit_post_witness",
-          "line": 353,
+          "line": 384,
           "called": [
             "checksumHash",
             "checksumHash_size",
@@ -29562,7 +29983,7 @@
         {
           "kind": "theorem",
           "name": "honestTerminate_collisionFree",
-          "line": 371,
+          "line": 402,
           "called": [
             "CellTag",
             "CollisionFreeOn",
@@ -29606,7 +30027,7 @@
         {
           "kind": "theorem",
           "name": "oneTransfer_admissible",
-          "line": 414,
+          "line": 445,
           "called": [
             "oneHolder",
             "oneTransfer"
@@ -29615,7 +30036,7 @@
         {
           "kind": "structure",
           "name": "HonestStep",
-          "line": 426,
+          "line": 457,
           "called": [
             "Action.fieldsBounded",
             "CollisionFreeOn",
@@ -29637,7 +30058,7 @@
         {
           "kind": "namespace",
           "name": "HonestStep",
-          "line": 442,
+          "line": 473,
           "called": [
             "ExtendedState",
             "SignedAction"
@@ -29646,7 +30067,7 @@
         {
           "kind": "theorem",
           "name": "of_checks",
-          "line": 447,
+          "line": 478,
           "called": [
             "Action.fieldsBounded",
             "CollisionFreeOn",
@@ -29675,7 +30096,7 @@
         {
           "kind": "theorem",
           "name": "complete",
-          "line": 470,
+          "line": 501,
           "called": [
             "checksumHash",
             "checksumHash_size",
@@ -29685,7 +30106,7 @@
         {
           "kind": "theorem",
           "name": "sound",
-          "line": 475,
+          "line": 506,
           "called": [
             "checksumHash",
             "checksumHash_size",
@@ -29697,7 +30118,7 @@
         {
           "kind": "theorem",
           "name": "not_refused",
-          "line": 482,
+          "line": 513,
           "called": [
             "checksumHash",
             "checksumHash_size",
@@ -29708,7 +30129,7 @@
         {
           "kind": "theorem",
           "name": "admits",
-          "line": 487,
+          "line": 518,
           "called": [
             "HonestStep",
             "bundleShapeOk",
@@ -29725,7 +30146,7 @@
         {
           "kind": "theorem",
           "name": "oneTransfer_honest",
-          "line": 503,
+          "line": 534,
           "called": [
             "HonestStep",
             "of_checks",
@@ -29739,7 +30160,7 @@
         {
           "kind": "def",
           "name": "oneRoom",
-          "line": 510,
+          "line": 541,
           "called": [
             "EthAddress.zero",
             "ExtendedState",
@@ -29760,7 +30181,7 @@
         {
           "kind": "def",
           "name": "oneVote",
-          "line": 527,
+          "line": 558,
           "called": [
             "SignedAction",
             "action",
@@ -29771,7 +30192,7 @@
         {
           "kind": "def",
           "name": "onePayout",
-          "line": 531,
+          "line": 562,
           "called": [
             "SignedAction",
             "action",
@@ -29783,7 +30204,7 @@
         {
           "kind": "theorem",
           "name": "oneRoom_canonical",
-          "line": 535,
+          "line": 566,
           "called": [
             "ExtendedState.CanonicalBounds",
             "oneRoom"
@@ -29792,7 +30213,7 @@
         {
           "kind": "theorem",
           "name": "oneRoom_wellFormed",
-          "line": 551,
+          "line": 582,
           "called": [
             "CellTag.KeyBounded",
             "StateCellsWellFormed",
@@ -29802,7 +30223,7 @@
         {
           "kind": "theorem",
           "name": "oneVote_honest",
-          "line": 557,
+          "line": 588,
           "called": [
             "HonestStep",
             "collisionFreeOn_of_cutHash",
@@ -29816,7 +30237,7 @@
         {
           "kind": "theorem",
           "name": "onePayout_honest",
-          "line": 563,
+          "line": 594,
           "called": [
             "HonestStep",
             "collisionFreeOn_of_cutHash",
@@ -29831,7 +30252,7 @@
         {
           "kind": "theorem",
           "name": "verifierPostRootMulti_complete_witness",
-          "line": 570,
+          "line": 601,
           "called": [
             "verifierPostRootMulti_complete"
           ]
@@ -29839,7 +30260,7 @@
         {
           "kind": "theorem",
           "name": "verifierPostRootMulti_complete_vote_witness",
-          "line": 575,
+          "line": 606,
           "called": [
             "verifierPostRootMulti_complete"
           ]
@@ -29847,7 +30268,7 @@
         {
           "kind": "theorem",
           "name": "verifierPostRootMulti_complete_payout_witness",
-          "line": 580,
+          "line": 611,
           "called": [
             "verifierPostRootMulti_complete",
             "verifierPostRootMulti_sound"
@@ -29856,7 +30277,7 @@
         {
           "kind": "theorem",
           "name": "verifierPostRootMulti_sound_witness",
-          "line": 585,
+          "line": 616,
           "called": [
             "verifierPostRootMulti_sound"
           ]
@@ -29864,7 +30285,7 @@
         {
           "kind": "theorem",
           "name": "verifierPostRootMulti_sound_vote_witness",
-          "line": 590,
+          "line": 621,
           "called": [
             "verifierPostRootMulti_sound"
           ]
@@ -29872,7 +30293,7 @@
         {
           "kind": "theorem",
           "name": "verifierPostRootMulti_sound_payout_witness",
-          "line": 595,
+          "line": 626,
           "called": [
             "verifierPostRootMulti_eq_none_iff",
             "verifierPostRootMulti_sound"
@@ -29881,7 +30302,7 @@
         {
           "kind": "theorem",
           "name": "verifierPostRootMulti_eq_none_iff_witness",
-          "line": 600,
+          "line": 631,
           "called": [
             "verifierPostRootMulti_eq_none_iff"
           ]
@@ -29889,7 +30310,7 @@
         {
           "kind": "theorem",
           "name": "verifierPostRootMulti_eq_none_iff_vote_witness",
-          "line": 605,
+          "line": 636,
           "called": [
             "verifierPostRootMulti_eq_none_iff"
           ]
@@ -29897,7 +30318,7 @@
         {
           "kind": "theorem",
           "name": "verifierPostRootMulti_eq_none_iff_payout_witness",
-          "line": 610,
+          "line": 641,
           "called": [
             "verifierAdmissible_iff",
             "verifierPostRootMulti_eq_none_iff"
@@ -29906,7 +30327,7 @@
         {
           "kind": "theorem",
           "name": "verifierAdmissible_iff_witness",
-          "line": 615,
+          "line": 646,
           "called": [
             "verifierAdmissible_iff"
           ]
@@ -29914,7 +30335,7 @@
         {
           "kind": "theorem",
           "name": "verifierAdmissible_iff_vote_witness",
-          "line": 620,
+          "line": 651,
           "called": [
             "verifierAdmissible_iff"
           ]
@@ -29922,7 +30343,7 @@
         {
           "kind": "theorem",
           "name": "verifierAdmissible_iff_payout_witness",
-          "line": 625,
+          "line": 656,
           "called": [
             "apply_bridge_admissible_with_budget_eq",
             "verifierAdmissible_iff"
@@ -29931,7 +30352,7 @@
         {
           "kind": "theorem",
           "name": "apply_bridge_admissible_with_budget_eq_witness",
-          "line": 630,
+          "line": 661,
           "called": [
             "apply_bridge_admissible_with_budget_eq",
             "oneHolder",
@@ -29942,7 +30363,7 @@
         {
           "kind": "def",
           "name": "transferSlots",
-          "line": 638,
+          "line": 669,
           "called": [
             "Stream",
             "encode",
@@ -29955,7 +30376,7 @@
         {
           "kind": "theorem",
           "name": "transferSlots_read",
-          "line": 642,
+          "line": 673,
           "called": [
             "headResult",
             "headResult_toSlots",
@@ -29970,7 +30391,7 @@
         {
           "kind": "def",
           "name": "provableTable",
-          "line": 650,
+          "line": 681,
           "called": [
             "PolicyTable",
             "unrestrictedTable"
@@ -29979,7 +30400,7 @@
         {
           "kind": "def",
           "name": "provableConfig",
-          "line": 653,
+          "line": 684,
           "called": [
             "RuntimeConfig",
             "policy",
@@ -29990,7 +30411,7 @@
         {
           "kind": "theorem",
           "name": "slot_step_total_witness",
-          "line": 658,
+          "line": 689,
           "called": [
             "checksumHash",
             "checksumHash_size",
@@ -30007,7 +30428,7 @@
         {
           "kind": "theorem",
           "name": "osp_adjudicates_runtimeStep_witness",
-          "line": 666,
+          "line": 697,
           "called": [
             "checksumHash",
             "checksumHash_size",
@@ -30026,7 +30447,7 @@
         {
           "kind": "def",
           "name": "transferSegment",
-          "line": 680,
+          "line": 711,
           "called": [
             "ListEntry",
             "posted",
@@ -30036,7 +30457,7 @@
         {
           "kind": "theorem",
           "name": "transferSegment_ready",
-          "line": 683,
+          "line": 714,
           "called": [
             "ExtendedState.empty",
             "SegmentReady",
@@ -30049,7 +30470,7 @@
         {
           "kind": "theorem",
           "name": "transferSegment_keys",
-          "line": 695,
+          "line": 726,
           "called": [
             "CollisionFreeOn",
             "ListEntry.action?",
@@ -30065,7 +30486,7 @@
         {
           "kind": "theorem",
           "name": "refute_complete_witness",
-          "line": 703,
+          "line": 734,
           "called": [
             "checksumHash",
             "checksumHash_size",
@@ -30082,7 +30503,7 @@
         {
           "kind": "theorem",
           "name": "transferSegment_collisionFree",
-          "line": 709,
+          "line": 740,
           "called": [
             "CollisionFreeOn",
             "ListEntry.action?",
@@ -30101,7 +30522,7 @@
         {
           "kind": "theorem",
           "name": "refute_sound_witness",
-          "line": 720,
+          "line": 751,
           "called": [
             "LegalKernel.Meta.Witnesses",
             "checksumHash",
@@ -45134,6 +45555,220 @@
             "withdrawalPreimages",
             "withdrawal_claim_complete",
             "withdrawal_claim_sound"
+          ]
+        }
+      ]
+    },
+    {
+      "module": "LegalKernel.Test.Bridge.CrossCheck.WithdrawalSale",
+      "path": "LegalKernel/Test/Bridge/CrossCheck/WithdrawalSale.lean",
+      "declaration_count": 16,
+      "declarations": [
+        {
+          "kind": "namespace",
+          "name": "LegalKernel.Test.Bridge.CrossCheck",
+          "line": 23,
+          "called": []
+        },
+        {
+          "kind": "namespace",
+          "name": "WithdrawalSale",
+          "line": 24,
+          "called": [
+            "LegalKernel.Authority",
+            "LegalKernel.Bridge",
+            "LegalKernel.FaultProof",
+            "LegalKernel.Runtime",
+            "LegalKernel.Test",
+            "LegalKernel.Test.Gen",
+            "turnSlots",
+            "uint256BE"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "address",
+          "line": 36,
+          "called": [
+            "EthAddress",
+            "ethAddressBound"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "genWithdrawal",
+          "line": 41,
+          "called": [
+            "Gen",
+            "PendingWithdrawal",
+            "WithdrawalId",
+            "address",
+            "below",
+            "range",
+            "turnSlots",
+            "weighted"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "genLedger",
+          "line": 54,
+          "called": [
+            "ExtendedState",
+            "Gen",
+            "PendingWithdrawal",
+            "WithdrawalId",
+            "bridge",
+            "compare",
+            "genState",
+            "genWithdrawal"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "genBlock",
+          "line": 62,
+          "called": [
+            "Gen",
+            "PendingWithdrawal",
+            "below",
+            "opens",
+            "saleEnds",
+            "saleOpens",
+            "saleRiseBlocks",
+            "weighted"
+          ]
+        },
+        {
+          "kind": "structure",
+          "name": "Case",
+          "line": 72,
+          "called": [
+            "EthAddress",
+            "call"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "hashOf",
+          "line": 89,
+          "called": []
+        },
+        {
+          "kind": "def",
+          "name": "genCase",
+          "line": 93,
+          "called": [
+            "Case",
+            "CommittedState",
+            "Gen",
+            "PayoutBook",
+            "address",
+            "below",
+            "call",
+            "chance",
+            "genBlock",
+            "hashBytes",
+            "next",
+            "opened",
+            "openedOf",
+            "pick",
+            "range",
+            "saleFee",
+            "weighted"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "story",
+          "line": 113,
+          "called": [
+            "Case",
+            "CommittedState",
+            "CommittedState.of",
+            "Gen.run'",
+            "PayoutBook",
+            "genCase",
+            "genLedger",
+            "next",
+            "seed"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "Case.wd",
+          "line": 124,
+          "called": [
+            "Case",
+            "PendingWithdrawal"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "Case.value",
+          "line": 131,
+          "called": [
+            "Case"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "Case.data",
+          "line": 137,
+          "called": [
+            "Case",
+            "encode",
+            "hashOf",
+            "withdrawalAbi",
+            "withdrawalCall"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "Case.abi",
+          "line": 147,
+          "called": [
+            "Abi",
+            "Case",
+            "bytes",
+            "hashOf"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "buildFixture",
+          "line": 153,
+          "called": [
+            "Json",
+            "encode",
+            "hexFromBytes",
+            "story",
+            "uint256BE"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "tests",
+          "line": 161,
+          "called": [
+            "Case",
+            "ExtendedState",
+            "LegalKernel.Test.Bridge.CrossCheck",
+            "PendingWithdrawal",
+            "TestCase",
+            "WithdrawalSale",
+            "address",
+            "assert",
+            "assertEq",
+            "calls",
+            "kinds",
+            "ownerOf",
+            "paidOut",
+            "saleEnds",
+            "saleFee",
+            "saleOpens",
+            "story",
+            "totalWithdrawn"
           ]
         }
       ]
@@ -69409,7 +70044,7 @@
         {
           "kind": "def",
           "name": "runHashSuites",
-          "line": 209,
+          "line": 210,
           "called": [
             "failed",
             "runAll"
@@ -69418,7 +70053,7 @@
         {
           "kind": "def",
           "name": "report",
-          "line": 243,
+          "line": 246,
           "called": [
             "failed"
           ]
@@ -69426,7 +70061,7 @@
         {
           "kind": "def",
           "name": "runSuites",
-          "line": 253,
+          "line": 256,
           "called": [
             "failed",
             "report",
@@ -69437,7 +70072,7 @@
         {
           "kind": "def",
           "name": "main",
-          "line": 454,
+          "line": 457,
           "called": [
             "corpus",
             "report",
