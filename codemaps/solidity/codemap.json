@@ -15,11 +15,11 @@
       "**/*.sol"
     ],
     "digest_algorithm": "sha256",
-    "source_digest": "6ed377ad636fd3214551d396db6c57df78aa2517311f825183cbabd61966de6e"
+    "source_digest": "cf15b453383bd91827a2a48428706eff30ee8e944dfced69efa6748ff9bb95fa"
   },
   "summary": {
-    "module_count": 129,
-    "declaration_count": 2260
+    "module_count": 130,
+    "declaration_count": 2289
   },
   "modules": [
     {
@@ -2503,12 +2503,12 @@
     {
       "module": "KnomosisInbox",
       "path": "solidity/src/contracts/KnomosisInbox.sol",
-      "declaration_count": 65,
+      "declaration_count": 73,
       "declarations": [
         {
           "kind": "contract",
           "name": "KnomosisInbox",
-          "line": 39,
+          "line": 41,
           "called": [
             "IKnomosisDepositInbox",
             "IKnomosisInbox"
@@ -2517,35 +2517,53 @@
         {
           "kind": "struct",
           "name": "Posting",
-          "line": 51,
+          "line": 53,
           "called": [
+            "blobBaseFee",
             "slots"
           ]
         },
         {
           "kind": "struct",
           "name": "Entry",
-          "line": 69,
+          "line": 71,
           "called": [
             "slots"
           ]
         },
         {
           "kind": "struct",
+          "name": "Relay",
+          "line": 91,
+          "called": [
+            "blobBaseFee",
+            "slots"
+          ]
+        },
+        {
+          "kind": "enum",
+          "name": "Lane",
+          "line": 103,
+          "called": [
+            "Relayed"
+          ]
+        },
+        {
+          "kind": "struct",
           "name": "Taken",
-          "line": 78,
+          "line": 110,
           "called": []
         },
         {
           "kind": "struct",
           "name": "Counts",
-          "line": 86,
+          "line": 119,
           "called": []
         },
         {
           "kind": "struct",
           "name": "Period",
-          "line": 98,
+          "line": 132,
           "called": [
             "draw",
             "hasBatch",
@@ -2555,13 +2573,13 @@
         {
           "kind": "struct",
           "name": "Round",
-          "line": 109,
+          "line": 145,
           "called": []
         },
         {
           "kind": "event",
           "name": "Posted",
-          "line": 116,
+          "line": 152,
           "called": [
             "Posting"
           ]
@@ -2569,7 +2587,7 @@
         {
           "kind": "event",
           "name": "Queued",
-          "line": 117,
+          "line": 153,
           "called": [
             "Entry"
           ]
@@ -2577,21 +2595,30 @@
         {
           "kind": "event",
           "name": "Deposited",
-          "line": 119,
+          "line": 155,
           "called": [
             "Entry"
           ]
         },
         {
           "kind": "event",
+          "name": "Relayed",
+          "line": 156,
+          "called": [
+            "Relay",
+            "batch"
+          ]
+        },
+        {
+          "kind": "event",
           "name": "AccountGiven",
-          "line": 121,
+          "line": 158,
           "called": []
         },
         {
           "kind": "event",
           "name": "Drawn",
-          "line": 122,
+          "line": 159,
           "called": [
             "draw"
           ]
@@ -2599,109 +2626,109 @@
         {
           "kind": "event",
           "name": "Reposted",
-          "line": 125,
+          "line": 162,
           "called": []
         },
         {
           "kind": "error",
           "name": "NotOpen",
-          "line": 128,
+          "line": 165,
           "called": []
         },
         {
           "kind": "error",
           "name": "Paused",
-          "line": 130,
+          "line": 167,
           "called": []
         },
         {
           "kind": "error",
           "name": "NotHolder",
-          "line": 131,
+          "line": 168,
           "called": []
         },
         {
           "kind": "error",
           "name": "AlreadyPosted",
-          "line": 132,
+          "line": 169,
           "called": []
         },
         {
           "kind": "error",
           "name": "WrongBlobs",
-          "line": 134,
+          "line": 171,
           "called": []
         },
         {
           "kind": "error",
           "name": "Gone",
-          "line": 136,
+          "line": 173,
           "called": []
         },
         {
           "kind": "error",
           "name": "NotClosed",
-          "line": 137,
+          "line": 174,
           "called": []
         },
         {
           "kind": "error",
           "name": "NoSuchSlot",
-          "line": 138,
+          "line": 175,
           "called": []
         },
         {
           "kind": "error",
           "name": "WrongRecord",
-          "line": 140,
+          "line": 177,
           "called": []
         },
         {
           "kind": "error",
           "name": "NotNeeded",
-          "line": 142,
+          "line": 179,
           "called": []
         },
         {
           "kind": "error",
           "name": "NothingToDraw",
-          "line": 144,
+          "line": 181,
           "called": []
         },
         {
           "kind": "error",
           "name": "WrongSize",
-          "line": 147,
+          "line": 184,
           "called": []
         },
         {
           "kind": "error",
           "name": "NoPlace",
-          "line": 150,
+          "line": 187,
           "called": []
         },
         {
           "kind": "error",
           "name": "FeeTooLow",
-          "line": 152,
+          "line": 189,
           "called": []
         },
         {
           "kind": "error",
           "name": "TransferFailed",
-          "line": 153,
+          "line": 190,
           "called": []
         },
         {
           "kind": "error",
           "name": "NotBridge",
-          "line": 154,
+          "line": 191,
           "called": []
         },
         {
           "kind": "error",
           "name": "ChainIsClosed",
-          "line": 156,
+          "line": 193,
           "called": [
             "Counts",
             "IKnomosisClaimChain",
@@ -2715,7 +2742,7 @@
         {
           "kind": "constructor",
           "name": "constructor",
-          "line": 208,
+          "line": 249,
           "called": [
             "IKnomosisClaimChain",
             "ISequencerSeats",
@@ -2726,7 +2753,7 @@
         {
           "kind": "function",
           "name": "post",
-          "line": 222,
+          "line": 263,
           "called": [
             "AlreadyPosted",
             "NotHolder",
@@ -2751,23 +2778,41 @@
         {
           "kind": "function",
           "name": "enqueue",
-          "line": 269,
+          "line": 310,
           "called": [
             "Entry",
             "FeeTooLow",
             "NoPlace",
             "Queued",
-            "TransferFailed",
             "WrongSize",
             "_accountFor",
+            "_giveBack",
             "_placeFor",
             "_record"
           ]
         },
         {
           "kind": "function",
+          "name": "relay",
+          "line": 333,
+          "called": [
+            "FeeTooLow",
+            "NoPlace",
+            "Paused",
+            "Relay",
+            "Relayed",
+            "WrongBlobs",
+            "_giveBack",
+            "_placeFor",
+            "_record",
+            "_roundUp",
+            "whole"
+          ]
+        },
+        {
+          "kind": "function",
           "name": "deposit",
-          "line": 287,
+          "line": 352,
           "called": [
             "Deposited",
             "Entry",
@@ -2782,15 +2827,24 @@
         {
           "kind": "function",
           "name": "quote",
-          "line": 319,
+          "line": 384,
           "called": [
             "_placeFor"
           ]
         },
         {
           "kind": "function",
+          "name": "relayQuote",
+          "line": 393,
+          "called": [
+            "_placeFor",
+            "_roundUp"
+          ]
+        },
+        {
+          "kind": "function",
           "name": "depositFee",
-          "line": 328,
+          "line": 402,
           "called": [
             "_placeFor"
           ]
@@ -2798,13 +2852,13 @@
         {
           "kind": "function",
           "name": "accountOf",
-          "line": 333,
+          "line": 407,
           "called": []
         },
         {
           "kind": "function",
           "name": "draw",
-          "line": 338,
+          "line": 412,
           "called": [
             "NothingToDraw",
             "_draw",
@@ -2814,27 +2868,31 @@
         {
           "kind": "function",
           "name": "repost",
-          "line": 354,
+          "line": 430,
           "called": [
             "NotNeeded",
             "Period",
             "Posting",
+            "Relay",
             "Reposted",
             "Round",
             "WrongBlobs",
             "WrongRecord",
             "_hash",
             "_hashOf",
+            "_isRelay",
             "_keep",
             "_now",
             "_period",
+            "_roundUp",
+            "_takenIn",
             "_word"
           ]
         },
         {
           "kind": "function",
           "name": "batch",
-          "line": 399,
+          "line": 493,
           "called": [
             "Batch",
             "NoSuchSlot",
@@ -2847,6 +2905,7 @@
             "_hashOf",
             "_noBlob",
             "_now",
+            "_relay",
             "_roundUp",
             "_slotsOf",
             "_takenIn",
@@ -2857,7 +2916,7 @@
         {
           "kind": "function",
           "name": "slots",
-          "line": 434,
+          "line": 532,
           "called": [
             "_entriesEnd",
             "_slotsOf",
@@ -2867,7 +2926,7 @@
         {
           "kind": "function",
           "name": "hasBatch",
-          "line": 439,
+          "line": 537,
           "called": [
             "_period"
           ]
@@ -2875,7 +2934,7 @@
         {
           "kind": "function",
           "name": "reposted",
-          "line": 444,
+          "line": 542,
           "called": [
             "_period"
           ]
@@ -2883,7 +2942,7 @@
         {
           "kind": "function",
           "name": "drawOf",
-          "line": 450,
+          "line": 548,
           "called": [
             "_period",
             "draw"
@@ -2892,7 +2951,7 @@
         {
           "kind": "function",
           "name": "_now",
-          "line": 456,
+          "line": 554,
           "called": [
             "START"
           ]
@@ -2900,21 +2959,22 @@
         {
           "kind": "function",
           "name": "_lap",
-          "line": 460,
+          "line": 558,
           "called": []
         },
         {
           "kind": "function",
           "name": "_place",
-          "line": 465,
+          "line": 563,
           "called": []
         },
         {
           "kind": "function",
           "name": "_placeFor",
-          "line": 472,
+          "line": 570,
           "called": [
             "ChainIsClosed",
+            "Lane",
             "NoPlace",
             "Taken",
             "_now",
@@ -2924,30 +2984,40 @@
         {
           "kind": "function",
           "name": "_record",
-          "line": 500,
+          "line": 606,
           "called": [
-            "Entry",
+            "Lane",
             "Taken",
             "_draw",
             "_entryPlace",
             "_mark",
             "_period",
             "_place",
-            "_takenIn"
+            "_takenIn",
+            "hash"
           ]
         },
         {
           "kind": "function",
           "name": "_entryPlace",
-          "line": 522,
+          "line": 632,
           "called": [
+            "Lane",
             "_place"
           ]
         },
         {
           "kind": "function",
+          "name": "_giveBack",
+          "line": 640,
+          "called": [
+            "TransferFailed"
+          ]
+        },
+        {
+          "kind": "function",
           "name": "_accountFor",
-          "line": 531,
+          "line": 648,
           "called": [
             "AccountGiven"
           ]
@@ -2955,13 +3025,13 @@
         {
           "kind": "function",
           "name": "_short",
-          "line": 542,
+          "line": 659,
           "called": []
         },
         {
           "kind": "function",
           "name": "_takenIn",
-          "line": 557,
+          "line": 674,
           "called": [
             "Gone",
             "Taken",
@@ -2971,13 +3041,13 @@
         {
           "kind": "function",
           "name": "_roundUp",
-          "line": 564,
+          "line": 681,
           "called": []
         },
         {
           "kind": "function",
           "name": "_entriesEnd",
-          "line": 569,
+          "line": 686,
           "called": [
             "Taken",
             "_roundUp",
@@ -2987,7 +3057,7 @@
         {
           "kind": "function",
           "name": "_entry",
-          "line": 576,
+          "line": 693,
           "called": [
             "Batch",
             "Entry",
@@ -3001,8 +3071,31 @@
         },
         {
           "kind": "function",
+          "name": "_relay",
+          "line": 715,
+          "called": [
+            "Batch",
+            "Relay",
+            "WrongRecord",
+            "_isRelay",
+            "_noBlob",
+            "_roundUp",
+            "record"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "_isRelay",
+          "line": 734,
+          "called": [
+            "Relay",
+            "_entryPlace"
+          ]
+        },
+        {
+          "kind": "function",
           "name": "_noBlob",
-          "line": 595,
+          "line": 740,
           "called": [
             "Batch"
           ]
@@ -3010,7 +3103,7 @@
         {
           "kind": "function",
           "name": "_mark",
-          "line": 604,
+          "line": 749,
           "called": [
             "Period",
             "_keep"
@@ -3019,7 +3112,7 @@
         {
           "kind": "function",
           "name": "_hash",
-          "line": 611,
+          "line": 756,
           "called": [
             "Posting",
             "_hashOf"
@@ -3028,19 +3121,19 @@
         {
           "kind": "function",
           "name": "_hashOf",
-          "line": 615,
+          "line": 760,
           "called": []
         },
         {
           "kind": "function",
           "name": "_slotsOf",
-          "line": 619,
+          "line": 764,
           "called": []
         },
         {
           "kind": "function",
           "name": "_word",
-          "line": 624,
+          "line": 769,
           "called": [
             "Gone",
             "_hashOf",
@@ -3051,7 +3144,7 @@
         {
           "kind": "function",
           "name": "_period",
-          "line": 633,
+          "line": 778,
           "called": [
             "Gone",
             "Period"
@@ -3060,7 +3153,7 @@
         {
           "kind": "function",
           "name": "_keep",
-          "line": 640,
+          "line": 785,
           "called": [
             "Period"
           ]
@@ -3068,7 +3161,7 @@
         {
           "kind": "function",
           "name": "_draw",
-          "line": 646,
+          "line": 791,
           "called": [
             "Drawn",
             "Period",
@@ -4567,19 +4660,21 @@
         {
           "kind": "struct",
           "name": "Batch",
-          "line": 26,
-          "called": []
+          "line": 31,
+          "called": [
+            "blobBaseFee"
+          ]
         },
         {
           "kind": "function",
           "name": "START",
-          "line": 39,
+          "line": 46,
           "called": []
         },
         {
           "kind": "function",
           "name": "batch",
-          "line": 46,
+          "line": 53,
           "called": [
             "Batch",
             "record"
@@ -4588,19 +4683,19 @@
         {
           "kind": "function",
           "name": "slots",
-          "line": 52,
+          "line": 59,
           "called": []
         },
         {
           "kind": "function",
           "name": "hasBatch",
-          "line": 55,
+          "line": 62,
           "called": []
         },
         {
           "kind": "function",
           "name": "reposted",
-          "line": 59,
+          "line": 66,
           "called": []
         }
       ]
@@ -4863,13 +4958,14 @@
           "name": "_withinLimits",
           "line": 96,
           "called": [
+            "LedgerAction",
             "Limits"
           ]
         },
         {
           "kind": "function",
           "name": "_applies",
-          "line": 107,
+          "line": 108,
           "called": [
             "LedgerAction"
           ]
@@ -4877,7 +4973,7 @@
         {
           "kind": "function",
           "name": "_tablePermits",
-          "line": 128,
+          "line": 129,
           "called": [
             "Facts",
             "_grantAllows"
@@ -4886,7 +4982,7 @@
         {
           "kind": "function",
           "name": "_grantAllows",
-          "line": 145,
+          "line": 146,
           "called": [
             "Facts",
             "_has"
@@ -4895,13 +4991,13 @@
         {
           "kind": "function",
           "name": "_has",
-          "line": 166,
+          "line": 167,
           "called": []
         },
         {
           "kind": "function",
           "name": "_ownPolicyPermits",
-          "line": 177,
+          "line": 178,
           "called": [
             "Facts",
             "_readPolicy"
@@ -4910,7 +5006,7 @@
         {
           "kind": "function",
           "name": "_readPolicy",
-          "line": 194,
+          "line": 195,
           "called": [
             "Facts",
             "_listed"
@@ -4919,7 +5015,7 @@
         {
           "kind": "function",
           "name": "_listed",
-          "line": 233,
+          "line": 234,
           "called": [
             "next"
           ]
@@ -4927,7 +5023,7 @@
         {
           "kind": "function",
           "name": "_bridgeRules",
-          "line": 254,
+          "line": 255,
           "called": [
             "Facts",
             "_poolDisabled",
@@ -4938,13 +5034,13 @@
         {
           "kind": "function",
           "name": "_poolDisabled",
-          "line": 287,
+          "line": 288,
           "called": []
         },
         {
           "kind": "function",
           "name": "_treasuriesSafe",
-          "line": 296,
+          "line": 297,
           "called": [
             "Facts"
           ]
@@ -4952,7 +5048,7 @@
         {
           "kind": "function",
           "name": "_facts",
-          "line": 313,
+          "line": 314,
           "called": [
             "Facts",
             "_uint64"
@@ -4961,7 +5057,7 @@
         {
           "kind": "function",
           "name": "_uint64",
-          "line": 344,
+          "line": 345,
           "called": []
         }
       ]
@@ -5550,19 +5646,19 @@
         {
           "kind": "struct",
           "name": "LedgerAction",
-          "line": 17,
+          "line": 18,
           "called": []
         },
         {
           "kind": "struct",
           "name": "Limits",
-          "line": 32,
+          "line": 34,
           "called": []
         },
         {
           "kind": "struct",
           "name": "Approval",
-          "line": 41,
+          "line": 43,
           "called": [
             "Limits"
           ]
@@ -6134,8 +6230,9 @@
         {
           "kind": "function",
           "name": "rates",
-          "line": 26,
+          "line": 28,
           "called": [
+            "blobBaseFee",
             "slots"
           ]
         }
@@ -7773,7 +7870,7 @@
     {
       "module": "BenchmarkGasV1_3.t",
       "path": "solidity/test/BenchmarkGasV1_3.t.sol",
-      "declaration_count": 76,
+      "declaration_count": 77,
       "declarations": [
         {
           "kind": "contract",
@@ -8418,31 +8515,31 @@
         {
           "kind": "function",
           "name": "paused",
-          "line": 1227,
+          "line": 1228,
           "called": []
         },
         {
           "kind": "function",
           "name": "holder",
-          "line": 1231,
+          "line": 1232,
           "called": []
         },
         {
           "kind": "function",
           "name": "_reach",
-          "line": 1236,
+          "line": 1237,
           "called": []
         },
         {
           "kind": "function",
           "name": "_withBlob",
-          "line": 1243,
+          "line": 1244,
           "called": []
         },
         {
           "kind": "function",
           "name": "test_gas_inboxPost_fullBlob",
-          "line": 1252,
+          "line": 1253,
           "called": [
             "_calldataGas",
             "_withBlob"
@@ -8451,13 +8548,13 @@
         {
           "kind": "function",
           "name": "_transfer",
-          "line": 1267,
+          "line": 1268,
           "called": []
         },
         {
           "kind": "function",
           "name": "test_gas_inboxEnqueue_transfer",
-          "line": 1273,
+          "line": 1274,
           "called": [
             "_calldataGas",
             "_transfer"
@@ -8465,8 +8562,17 @@
         },
         {
           "kind": "function",
+          "name": "test_gas_inboxRelay_fullBlob",
+          "line": 1289,
+          "called": [
+            "_calldataGas",
+            "_withBlob"
+          ]
+        },
+        {
+          "kind": "function",
           "name": "test_sanity_inboxScenarioAssumptions",
-          "line": 1286,
+          "line": 1303,
           "called": [
             "_withBlob"
           ]
@@ -12092,7 +12198,7 @@
     {
       "module": "InboxLog.t",
       "path": "solidity/test/CrossCheck/InboxLog.t.sol",
-      "declaration_count": 4,
+      "declaration_count": 7,
       "declarations": [
         {
           "kind": "contract",
@@ -12103,27 +12209,50 @@
           ]
         },
         {
+          "kind": "enum",
+          "name": "Kind",
+          "line": 24,
+          "called": [
+            "Relay"
+          ]
+        },
+        {
           "kind": "struct",
           "name": "Call",
-          "line": 24,
-          "called": []
+          "line": 31,
+          "called": [
+            "Kind"
+          ]
         },
         {
           "kind": "function",
           "name": "test_every_entry_is_logged_as_lean_reads_it",
-          "line": 34,
+          "line": 44,
           "called": [
             "Call",
             "IKnomosisClaimChain",
             "ISequencerSeats",
             "KnomosisInbox",
-            "_assertLogged"
+            "_assertLogged",
+            "_setBlobBaseFee"
           ]
         },
         {
           "kind": "function",
+          "name": "blobBaseFee",
+          "line": 86,
+          "called": []
+        },
+        {
+          "kind": "function",
+          "name": "_setBlobBaseFee",
+          "line": 91,
+          "called": []
+        },
+        {
+          "kind": "function",
           "name": "_assertLogged",
-          "line": 66,
+          "line": 102,
           "called": []
         }
       ]
@@ -13182,7 +13311,7 @@
         {
           "kind": "function",
           "name": "test_generated_corpus_matches_lean",
-          "line": 166,
+          "line": 167,
           "called": [
             "_skipWithReason",
             "beginEntry",
@@ -13192,7 +13321,7 @@
         {
           "kind": "function",
           "name": "checkNextCase",
-          "line": 185,
+          "line": 186,
           "called": [
             "StepCase",
             "_admits",
@@ -13202,7 +13331,7 @@
         {
           "kind": "function",
           "name": "_admits",
-          "line": 211,
+          "line": 212,
           "called": [
             "Approval",
             "KnomosisAdmission",
@@ -13214,7 +13343,7 @@
         {
           "kind": "function",
           "name": "_action",
-          "line": 236,
+          "line": 237,
           "called": [
             "LedgerAction",
             "StepAttempt",
@@ -13224,13 +13353,13 @@
         {
           "kind": "function",
           "name": "hashOfTable",
-          "line": 245,
+          "line": 246,
           "called": []
         },
         {
           "kind": "function",
           "name": "ourSignature",
-          "line": 249,
+          "line": 250,
           "called": [
             "Limits"
           ]
@@ -13238,7 +13367,7 @@
         {
           "kind": "function",
           "name": "_disagreement",
-          "line": 270,
+          "line": 271,
           "called": [
             "StepAttempt",
             "StepCase",
@@ -13251,7 +13380,7 @@
         {
           "kind": "function",
           "name": "_isOwnError",
-          "line": 292,
+          "line": 293,
           "called": [
             "describeRevert",
             "revertSelector"
@@ -13260,7 +13389,7 @@
         {
           "kind": "function",
           "name": "test_a_permuted_frontier_reaches_the_same_root",
-          "line": 316,
+          "line": 317,
           "called": [
             "ProbeInput",
             "_probeLabel",
@@ -13280,7 +13409,7 @@
         {
           "kind": "function",
           "name": "test_the_same_cell_twice_reverts",
-          "line": 363,
+          "line": 364,
           "called": [
             "ProbeInput",
             "_probeWithAtLeast",
@@ -13294,7 +13423,7 @@
         {
           "kind": "function",
           "name": "test_omitting_a_cell_reverts",
-          "line": 391,
+          "line": 392,
           "called": [
             "ProbeInput",
             "_probeWithAtLeast",
@@ -13308,7 +13437,7 @@
         {
           "kind": "function",
           "name": "test_a_forged_pre_value_reverts",
-          "line": 420,
+          "line": 421,
           "called": [
             "ProbeInput",
             "_amountValue",
@@ -13324,7 +13453,7 @@
         {
           "kind": "function",
           "name": "test_a_truncated_wire_reverts",
-          "line": 448,
+          "line": 449,
           "called": [
             "ProbeInput",
             "_probeWithSiblings",
@@ -13337,7 +13466,7 @@
         {
           "kind": "function",
           "name": "test_bulk_variants_are_refused",
-          "line": 474,
+          "line": 475,
           "called": [
             "LedgerAction"
           ]
@@ -13345,7 +13474,7 @@
         {
           "kind": "function",
           "name": "test_isAdjudicable_excludes_exactly_the_bulk_pair_and_the_holes",
-          "line": 500,
+          "line": 501,
           "called": [
             "beginEntry",
             "checkEq"
@@ -13354,7 +13483,7 @@
         {
           "kind": "function",
           "name": "test_the_opening_cap_is_derived_from_the_write_set",
-          "line": 530,
+          "line": 531,
           "called": [
             "_probeLabel",
             "beginEntry",
@@ -13367,7 +13496,7 @@
         {
           "kind": "function",
           "name": "probe",
-          "line": 575,
+          "line": 576,
           "called": [
             "ProbeInput"
           ]
@@ -13375,7 +13504,7 @@
         {
           "kind": "function",
           "name": "describeRevert",
-          "line": 598,
+          "line": 599,
           "called": [
             "_withArgs",
             "revertSelector"
@@ -13384,7 +13513,7 @@
         {
           "kind": "function",
           "name": "_withArgs",
-          "line": 690,
+          "line": 691,
           "called": [
             "_body",
             "name"
@@ -13393,7 +13522,7 @@
         {
           "kind": "function",
           "name": "test_every_declared_error_is_described",
-          "line": 708,
+          "line": 709,
           "called": [
             "assertEveryDeclaredErrorIsDescribed"
           ]
@@ -13401,13 +13530,13 @@
         {
           "kind": "function",
           "name": "_probeLabel",
-          "line": 724,
+          "line": 725,
           "called": []
         },
         {
           "kind": "function",
           "name": "_probeWithAtLeast",
-          "line": 734,
+          "line": 735,
           "called": [
             "multiProbeBase"
           ]
@@ -13415,7 +13544,7 @@
         {
           "kind": "function",
           "name": "_probeWithSiblings",
-          "line": 750,
+          "line": 751,
           "called": [
             "loadTreeProof",
             "multiProbeBase"
@@ -13424,7 +13553,7 @@
         {
           "kind": "function",
           "name": "_amountValue",
-          "line": 774,
+          "line": 775,
           "called": []
         }
       ]
@@ -15742,7 +15871,7 @@
         {
           "kind": "function",
           "name": "test_the_record_names_the_posters_account",
-          "line": 58,
+          "line": 60,
           "called": [
             "_drawFor",
             "_goto",
@@ -15753,7 +15882,7 @@
         {
           "kind": "function",
           "name": "test_only_the_true_record_opens_a_batch",
-          "line": 70,
+          "line": 72,
           "called": [
             "_drawFor",
             "_goto",
@@ -15764,7 +15893,7 @@
         {
           "kind": "function",
           "name": "test_when_a_turn_is_open",
-          "line": 85,
+          "line": 87,
           "called": [
             "_blobs",
             "_drawFor",
@@ -15776,7 +15905,7 @@
         {
           "kind": "function",
           "name": "test_only_the_holder_posts_and_once",
-          "line": 105,
+          "line": 107,
           "called": [
             "_blobs",
             "_drawFor",
@@ -15786,7 +15915,7 @@
         {
           "kind": "function",
           "name": "test_a_period_without_a_draw_has_no_holders",
-          "line": 118,
+          "line": 120,
           "called": [
             "_blobs",
             "_goto"
@@ -15795,7 +15924,7 @@
         {
           "kind": "function",
           "name": "test_blobs_and_slots_agree",
-          "line": 126,
+          "line": 128,
           "called": [
             "_blobs",
             "_drawFor",
@@ -15806,7 +15935,7 @@
         {
           "kind": "function",
           "name": "test_the_first_transaction_of_a_period_draws_the_next",
-          "line": 143,
+          "line": 145,
           "called": [
             "_goto",
             "_post",
@@ -15816,7 +15945,7 @@
         {
           "kind": "function",
           "name": "test_no_draw_into_an_unsettled_periods_place",
-          "line": 166,
+          "line": 168,
           "called": [
             "_goto",
             "_settleEmpty"
@@ -15825,7 +15954,7 @@
         {
           "kind": "function",
           "name": "test_an_old_posting_never_passes_for_a_new_one",
-          "line": 182,
+          "line": 184,
           "called": [
             "_assertBatch",
             "_claimAndSettle",
@@ -15839,7 +15968,7 @@
         {
           "kind": "function",
           "name": "test_the_second_lap_takes_no_new_storage",
-          "line": 207,
+          "line": 209,
           "called": [
             "_blobs",
             "_claimAndSettle",
@@ -15852,7 +15981,7 @@
         {
           "kind": "function",
           "name": "test_the_poster_claims_like_anybody",
-          "line": 233,
+          "line": 235,
           "called": [
             "_blobs",
             "_claimAndSettle",
@@ -15864,7 +15993,7 @@
         {
           "kind": "function",
           "name": "test_no_blobs_while_the_oldest_period_is_too_old",
-          "line": 246,
+          "line": 248,
           "called": [
             "_blobs",
             "_drawFor",
@@ -15876,7 +16005,7 @@
         {
           "kind": "function",
           "name": "_threePostings",
-          "line": 265,
+          "line": 267,
           "called": [
             "_drawFor",
             "_post"
@@ -15885,19 +16014,19 @@
         {
           "kind": "function",
           "name": "_some",
-          "line": 278,
+          "line": 280,
           "called": []
         },
         {
           "kind": "function",
           "name": "_shown",
-          "line": 289,
+          "line": 291,
           "called": []
         },
         {
           "kind": "function",
           "name": "test_posting_a_period_again_at_once",
-          "line": 302,
+          "line": 304,
           "called": [
             "_goto",
             "_shown",
@@ -15907,7 +16036,7 @@
         {
           "kind": "function",
           "name": "test_posting_a_period_again_in_pieces",
-          "line": 315,
+          "line": 317,
           "called": [
             "_goto",
             "_shown",
@@ -15918,7 +16047,7 @@
         {
           "kind": "function",
           "name": "test_posting_again_takes_the_same_blobs_in_order",
-          "line": 343,
+          "line": 345,
           "called": [
             "_goto",
             "_shown",
@@ -15929,7 +16058,7 @@
         {
           "kind": "function",
           "name": "test_a_settled_period_needs_no_blobs",
-          "line": 365,
+          "line": 367,
           "called": [
             "_claimAndSettle",
             "_shown",
@@ -16340,6 +16469,171 @@
             "_goto",
             "_post",
             "_settleAndDraw"
+          ]
+        }
+      ]
+    },
+    {
+      "module": "KnomosisInboxRelay.t",
+      "path": "solidity/test/KnomosisInboxRelay.t.sol",
+      "declaration_count": 17,
+      "declarations": [
+        {
+          "kind": "contract",
+          "name": "KnomosisInboxRelayTest",
+          "line": 16,
+          "called": [
+            "InboxTestBase"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "setUp",
+          "line": 19,
+          "called": []
+        },
+        {
+          "kind": "function",
+          "name": "_relay",
+          "line": 26,
+          "called": [
+            "_blobs",
+            "slots"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "_assertPlace",
+          "line": 41,
+          "called": []
+        },
+        {
+          "kind": "function",
+          "name": "_relays",
+          "line": 46,
+          "called": []
+        },
+        {
+          "kind": "function",
+          "name": "test_batches_take_whole_segments_in_line",
+          "line": 57,
+          "called": [
+            "_assertPlace",
+            "_goto",
+            "_relay"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "test_a_place_costs_an_eighth_more_for_every_turn_of_waiting",
+          "line": 68,
+          "called": [
+            "_goto",
+            "_relay"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "test_what_the_call_brings_above_the_fee_goes_back",
+          "line": 78,
+          "called": [
+            "_blobs"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "test_the_record_has_the_blocks_fees_and_the_relayers_account",
+          "line": 86,
+          "called": [
+            "_blobs",
+            "_relay"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "test_one_blob_with_at_most_its_slots",
+          "line": 102,
+          "called": [
+            "_blobs",
+            "slots"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "test_a_caller_names_its_last_turn_and_pays",
+          "line": 113,
+          "called": [
+            "_blobs",
+            "_goto"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "test_no_place_more_than_sixty_turns_ahead",
+          "line": 126,
+          "called": [
+            "_blobs",
+            "_relay"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "test_no_blobs_while_the_oldest_period_is_too_old",
+          "line": 137,
+          "called": [
+            "_assertPlace",
+            "_blobs",
+            "_drawFor",
+            "_goto",
+            "_post",
+            "_relay",
+            "_settleEmpty"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "test_relayed_batches_run_behind_the_entries_whoever_posts",
+          "line": 154,
+          "called": [
+            "_assertBatch",
+            "_blobs",
+            "_goto",
+            "_postNow",
+            "_record",
+            "_relay",
+            "record"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "test_only_the_true_record_opens_a_batch",
+          "line": 198,
+          "called": [
+            "_goto",
+            "_relay"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "test_a_periods_relayed_blobs_are_posted_again_too",
+          "line": 215,
+          "called": [
+            "_blobs",
+            "_drawFor",
+            "_goto",
+            "_post",
+            "_relay",
+            "_relays"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "test_gas_of_a_batch",
+          "line": 250,
+          "called": [
+            "_blobs",
+            "_drawFor",
+            "_relay"
           ]
         }
       ]
@@ -17703,19 +17997,21 @@
         {
           "kind": "struct",
           "name": "Piece",
-          "line": 29,
-          "called": []
+          "line": 30,
+          "called": [
+            "blobBaseFee"
+          ]
         },
         {
           "kind": "struct",
           "name": "Mark",
-          "line": 41,
+          "line": 43,
           "called": []
         },
         {
           "kind": "struct",
           "name": "SegmentCase",
-          "line": 47,
+          "line": 49,
           "called": [
             "CalldataActionSource",
             "KnomosisStepVMRoot",
@@ -17728,7 +18024,7 @@
         {
           "kind": "function",
           "name": "setUp",
-          "line": 70,
+          "line": 72,
           "called": [
             "CalldataActionSource",
             "KnomosisStepVMRoot"
@@ -17737,7 +18033,7 @@
         {
           "kind": "function",
           "name": "test_generated_segments_match_lean",
-          "line": 84,
+          "line": 86,
           "called": [
             "_skipWithReason"
           ]
@@ -17745,7 +18041,7 @@
         {
           "kind": "function",
           "name": "next",
-          "line": 99,
+          "line": 101,
           "called": [
             "SegmentCase",
             "_check",
@@ -17756,7 +18052,7 @@
         {
           "kind": "function",
           "name": "_check",
-          "line": 109,
+          "line": 111,
           "called": [
             "KnomosisAdmission",
             "KnomosisRefuter",
@@ -17771,7 +18067,7 @@
         {
           "kind": "function",
           "name": "_refuted",
-          "line": 158,
+          "line": 160,
           "called": [
             "KnomosisRefuter",
             "SegmentCase",
@@ -17781,7 +18077,7 @@
         {
           "kind": "function",
           "name": "_from",
-          "line": 168,
+          "line": 170,
           "called": [
             "SegmentCase"
           ]
@@ -17789,13 +18085,13 @@
         {
           "kind": "function",
           "name": "hashOfTable",
-          "line": 179,
+          "line": 181,
           "called": []
         },
         {
           "kind": "function",
           "name": "_sign",
-          "line": 186,
+          "line": 188,
           "called": [
             "Piece",
             "SegmentCase",
@@ -17806,19 +18102,19 @@
         {
           "kind": "function",
           "name": "readAction",
-          "line": 209,
+          "line": 211,
           "called": []
         },
         {
           "kind": "function",
           "name": "_word",
-          "line": 213,
+          "line": 215,
           "called": []
         },
         {
           "kind": "function",
           "name": "_signSlot",
-          "line": 220,
+          "line": 222,
           "called": [
             "Piece",
             "SegmentCase",
@@ -17828,13 +18124,13 @@
         {
           "kind": "function",
           "name": "digest",
-          "line": 250,
+          "line": 252,
           "called": []
         },
         {
           "kind": "function",
           "name": "_place",
-          "line": 261,
+          "line": 263,
           "called": []
         }
       ]
@@ -18232,13 +18528,14 @@
           "name": "testFuzz_prices_cover_the_cost",
           "line": 37,
           "called": [
+            "blobBaseFee",
             "slots"
           ]
         },
         {
           "kind": "function",
           "name": "testFuzz_l1_loses_nothing_of_a_root",
-          "line": 53,
+          "line": 57,
           "called": []
         }
       ]
@@ -20000,7 +20297,7 @@
         {
           "kind": "function",
           "name": "encodeMultiProbeCall",
-          "line": 132,
+          "line": 133,
           "called": [
             "ProbeInput"
           ]
@@ -20008,13 +20305,13 @@
         {
           "kind": "function",
           "name": "probePreRoot",
-          "line": 150,
+          "line": 151,
           "called": []
         },
         {
           "kind": "function",
           "name": "probePostRoot",
-          "line": 160,
+          "line": 161,
           "called": []
         }
       ]

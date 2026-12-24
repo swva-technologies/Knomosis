@@ -1221,6 +1221,7 @@ contract BenchmarkGasV1_3InboxTest is BenchmarkGasV1_3Base, IKnomosisClaimChain,
         vm.prank(SEQUENCER);
         inbox.post(60, SLOTS);
         inbox.enqueue(_transfer(), 100);
+        inbox.relay(SLOTS, 100);
         marker = 3;
         _reach(60 + LAP);
     }
@@ -1282,6 +1283,22 @@ contract BenchmarkGasV1_3InboxTest is BenchmarkGasV1_3Base, IKnomosisClaimChain,
             SNAP_GROUP, "inboxEnqueue_transfer", 21_000 + _calldataGas(data) + gas.gasTotalUsed
         );
         vm.snapshotValue(SNAP_GROUP, "inboxEnqueue_transfer.calldata_gas", _calldataGas(data));
+    }
+
+    /// @notice One relayed blob, over a batch of an earlier lap.  The fee for
+    ///         its place comes on top.
+    function test_gas_inboxRelay_fullBlob() public {
+        vm.roll(inbox.START() + (60 + LAP) * 30 + 1);
+        bytes memory data = abi.encodeCall(KnomosisInbox.relay, (SLOTS, 100 + LAP));
+        _withBlob();
+        (bool ok,) = address(inbox).call(data);
+        Vm.Gas memory gas = vm.lastCallGas();
+        assertTrue(ok);
+        assertEq(gas.gasRefunded, 0, "no refund");
+        vm.snapshotValue(
+            SNAP_GROUP, "inboxRelay_fullBlob", 21_000 + _calldataGas(data) + gas.gasTotalUsed
+        );
+        vm.snapshotValue(SNAP_GROUP, "inboxRelay_fullBlob.calldata_gas", _calldataGas(data));
     }
 
     function test_sanity_inboxScenarioAssumptions() public {

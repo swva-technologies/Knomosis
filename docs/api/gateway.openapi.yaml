@@ -14,7 +14,7 @@ info:
   # release version, served as `contractVersion` on /v1/info and pinned
   # by consumers (Licio's `gateway_contract_version`).  The gateway test
   # `contract_version_matches_openapi_document` keeps the two equal.
-  version: 0.14.40
+  version: 0.14.41
   summary: >-
     HTTP/JSON + SSE gateway fronting the Knomosis binary host, its event stream,
     and indexer surfaces for browser-facing consumers (first consumer: Licio BFF).
@@ -1097,7 +1097,7 @@ components:
             document's info.version, which is the Knomosis release version).
             A consumer compares it with its pin and refuses to run on a
             mismatch.
-          examples: ["0.14.40"]
+          examples: ["0.14.41"]
         deploymentId: { type: string }
         submitProtocolVersion: { type: integer, minimum: 1 }
         indexerSeq:
@@ -1147,7 +1147,12 @@ components:
         instance: { type: [string, "null"] }
         knomosisReason:
           type: [string, "null"]
-          description: Verdict reason string passed through when applicable.
+          description: >-
+            Verdict reason string passed through when applicable. With Busy,
+            `RelayOnly` says that the signer wants the action relayed: a node
+            that relays has it now, and every other one needs it sent again
+            elsewhere. `NoTurnOpen` and `HolderUnreachable` say that no
+            sequencer took it.
         retryAfterMs:
           type: [integer, "null"]
           minimum: 0

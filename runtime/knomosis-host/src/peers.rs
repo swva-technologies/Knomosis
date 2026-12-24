@@ -16,7 +16,7 @@
 //! An action that came from another node is never sent on: two nodes that
 //! disagree about the turn would pass it back and forth.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, VecDeque};
 use std::io::{BufWriter, Write};
 use std::net::{SocketAddr, TcpListener, TcpStream};
 use std::sync::atomic::{AtomicU64, AtomicUsize};
@@ -24,7 +24,7 @@ use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 
 use knomosis_kernel_process::peers::{
-    HolderRequest, Promise, PromisesRequest, PublishRequest, MAX_PROMISED_SLOTS,
+    HolderRequest, Promise, PromisesRequest, PublishRequest, WaitingRequest, MAX_PROMISED_SLOTS,
 };
 use knomosis_kernel_process::wire::{read_reply, read_request, write_reply, Reply, Status, SUBMIT};
 
@@ -49,6 +49,13 @@ const CONNECT_TIMEOUT: Duration = Duration::from_secs(3);
 /// The longest reason that a kernel gives.
 const MAX_REASON_BYTES: usize = 64;
 
+/// How long actions are kept for a relayer after it has asked for them.
+const RELAYER_LEASE: Duration = Duration::from_mins(1);
+
+/// The most bytes of actions that wait for the relayer's next question.  In
+/// hex they fit one answer.
+const MAX_WAITING_BYTES: usize = 256 * 1024;
+
 /// What `knomosis-l1` says about the sequencers' turns.
 #[derive(Debug, Default)]
 pub struct Peers {
@@ -65,6 +72,10 @@ struct State {
     open: Option<(u64, u64)>,
     /// What this node promised in the newest two turns that it held.
     promises: BTreeMap<u64, Vec<Promise>>,
+    /// Actions that this node's kernel did not run, the oldest first.
+    waiting: VecDeque<Vec<u8>>,
+    /// Until when they are kept, if there is a relayer.
+    relayer: Option<Instant>,
 }
 
 impl Peers {
@@ -75,7 +86,15 @@ impl Peers {
     /// Take a request of `knomosis-l1`'s that is not for the kernel.
     #[must_use]
     pub fn tell(&self, payload: &[u8]) -> Option<Reply> {
+        let mut text = String::new();
         let status = match payload.first() {
+            Some(&WaitingRequest::KIND) => {
+                let mut state = self.state();
+                state.relayer = Some(Instant::now() + RELAYER_LEASE);
+                text = WaitingRequest::answer(state.waiting.make_contiguous());
+                state.waiting.clear();
+                Status::Ok
+            }
             Some(&HolderRequest::KIND) => match HolderRequest::read(payload) {
                 Some(HolderRequest {
                     lease,
@@ -100,8 +119,22 @@ impl Peers {
             },
             _ => return None,
         };
-        let text = String::new();
         Some(Reply { status, text })
+    }
+
+    /// Keep an action that this node's kernel does not run, if there is a
+    /// relayer.  It finds out itself which of them another node has run.
+    pub fn keep(&self, action: &[u8]) {
+        let mut state = self.state();
+        if state.relayer.is_none_or(|until| until < Instant::now()) {
+            state.waiting.clear();
+            return;
+        }
+        state.waiting.push_back(action.to_vec());
+        let mut size: usize = state.waiting.iter().map(|a| a.len() + 4).sum();
+        while MAX_WAITING_BYTES < size {
+            size -= state.waiting.pop_front().map_or(size, |a| a.len() + 4);
+        }
     }
 
     /// Have promises for other nodes, in place of those from their first slot
@@ -302,7 +335,7 @@ impl Peer {
 #[cfg(test)]
 mod tests {
     use super::{Peers, PromisesRequest};
-    use knomosis_kernel_process::peers::{HolderRequest, Promise, PublishRequest};
+    use knomosis_kernel_process::peers::{HolderRequest, Promise, PublishRequest, WaitingRequest};
     use knomosis_kernel_process::wire::{Status, SLOT_BYTES};
     use std::time::Duration;
 
@@ -359,6 +392,29 @@ mod tests {
             publish(peers, 1, vec![promise(0, 1)]);
             assert!(!waiting.join().unwrap().is_empty());
         });
+    }
+
+    /// Actions are kept once a relayer has asked, the newest if there are too
+    /// many, and each is handed over once.
+    #[test]
+    fn actions_wait_for_a_relayer() {
+        let peers = Peers::default();
+        let asked = || {
+            let reply = peers.tell(&[WaitingRequest::KIND]).unwrap();
+            assert_eq!(reply.status, Status::Ok);
+            WaitingRequest::read_answer(&reply.text).unwrap()
+        };
+        peers.keep(&[1]);
+        assert!(asked().is_empty());
+        peers.keep(&[1]);
+        peers.keep(&[2, 2]);
+        assert_eq!(asked(), [vec![1], vec![2, 2]]);
+        assert!(asked().is_empty());
+        for i in 0..200 {
+            peers.keep(&[i; 2044]);
+        }
+        let kept = asked();
+        assert_eq!((kept.len(), kept[127][0]), (128, 199));
     }
 
     /// The holder is known for as long as the lease says.

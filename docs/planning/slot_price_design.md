@@ -46,6 +46,10 @@ the watchers (DG.8).
 Queued actions and deposits are not in a posting.  Their caller has paid on
 L1, so they are charged nothing and pay nobody.
 
+A relayed batch is priced in the same way, from its own record and for its
+own relayer.  Its cost has the fee for its place on top
+(`open_sequencing_design.md` §9).
+
 **From budget to ETH.**  A new action, `sellBudget units`, takes the units
 from its signer's budget and moves as many gwei from the gas pool to its
 signer.  It is the reverse of `topUpActionBudget`.  The pool can always pay,

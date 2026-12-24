@@ -463,7 +463,7 @@ def genLimits (charge turn : Nat) : Gen Limits := do
            [(8, range charge (charge + 3)), (1, pure (charge - 1))])
          lastTurn := UInt64.ofNat (← weighted (pure turn)
            [(8, range turn (turn + 3)), (1, pure (turn - 1))])
-         relayOnly := ← chance 1 15 }
+         relayOnly := ← chance 1 8 }
 
 /-- One case. -/
 def genCase : Gen GenCase := do
@@ -526,7 +526,8 @@ def genCase : Gen GenCase := do
     [(19, pure (mockSign ByteArray.empty ByteArray.empty)), (1, pure ByteArray.empty)]
   -- Often the poster gets less than the charge, sometimes nothing.
   let charge ← range 0 4
-  let terms := { charge, poster := ← genActor, pay := ← range 0 charge }
+  let terms :=
+    { charge, poster := ← genActor, pay := ← range 0 charge, relayed := ← chance 1 3 }
   pure { es, st := { action, signer, origin := .signed nonce sig terms (← genLimits charge turn) }, idx
          table := ← genCaseTable signer action }
 

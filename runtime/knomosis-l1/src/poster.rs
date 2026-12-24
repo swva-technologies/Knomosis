@@ -27,12 +27,13 @@ use serde_json::{json, Value};
 
 use crate::inbox::{call_data, word, Address, Inbox, CLOSING_BLOCKS, PERIOD_TURNS, TURN_BLOCKS};
 use crate::promises::Kept;
+use crate::relayer::Relayer;
 use crate::rpc::{quantity, shown, L1Error, Rpc};
 use crate::transaction::{Fees, Transaction};
 
 /// How many blocks a transaction gets before the same is sent with twice the
 /// fees.  A node takes a replacement with blobs only at twice every fee.
-const PATIENCE_BLOCKS: u64 = 3;
+pub(crate) const PATIENCE_BLOCKS: u64 = 3;
 
 /// How many blocks a draw gets before it is sent again with twice the fees,
 /// in case the node has dropped it: half an hour.  It has three hours to land,
@@ -55,11 +56,22 @@ pub enum PostError {
 
 /// What a transaction is for.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
-enum Due {
+pub(crate) enum Due {
     /// The randomness of a period.
     Draw(u64),
     /// The actions of a turn.
     Posting(u64),
+    /// The batch with this number that is relayed.
+    Relay(u64),
+}
+
+/// A call of the inbox.
+pub(crate) struct Call<'a> {
+    pub(crate) due: Due,
+    pub(crate) data: Vec<u8>,
+    /// The ether it brings, in wei.
+    pub(crate) value: u128,
+    pub(crate) blobs: &'a [BlobProver],
 }
 
 /// A transaction that was sent.
@@ -67,7 +79,9 @@ enum Due {
 struct Sent {
     due: Due,
     nonce: u64,
-    /// How often its fees were doubled.
+    /// How often its fees were to be doubled.
+    asked: u32,
+    /// How often they were, which is more if it took another one's place.
     doublings: u32,
 }
 
@@ -78,6 +92,8 @@ pub struct Poster {
     address: Address,
     /// What was sent last.
     sent: Option<Sent>,
+    /// What it relays for others, if it does.
+    pub(crate) relayer: Option<Relayer>,
 }
 
 /// What to offer now, with the fees doubled `doublings` times: room for the
@@ -103,7 +119,15 @@ impl Poster {
             address: key.address(),
             key,
             sent: None,
+            relayer: None,
         }
+    }
+
+    /// Relay other people's actions with the same key too.
+    #[must_use]
+    pub fn relaying(mut self) -> Self {
+        self.relayer = Some(Relayer::default());
+        self
     }
 
     /// The address that has the seat.
@@ -151,7 +175,7 @@ impl Poster {
 
     /// Do what is due at the block `head`: post what was promised in the turn
     /// before the open one, if that is not on L1, or draw for the next
-    /// period.
+    /// period.  Returns whether nothing is left to do.
     ///
     /// # Errors
     ///
@@ -161,7 +185,7 @@ impl Poster {
         inbox: &Inbox,
         promised: Option<&Kept>,
         head: u64,
-    ) -> Result<(), PostError> {
+    ) -> Result<bool, PostError> {
         let since = head % TURN_BLOCKS;
         // The earliest block it can land in has to be before the closing.
         let due = (head / TURN_BLOCKS)
@@ -170,7 +194,8 @@ impl Poster {
         if let (Some(turn), Some(promised)) = (due, promised) {
             let elements = promised.elements();
             if !elements.is_empty() && inbox.slots(turn)? == u64::from(promised.first) {
-                return self.post(inbox, turn, elements, since / PATIENCE_BLOCKS);
+                self.post(inbox, turn, elements, since / PATIENCE_BLOCKS)?;
+                return Ok(false);
             }
         }
         let period_blocks = PERIOD_TURNS * TURN_BLOCKS;
@@ -178,11 +203,16 @@ impl Poster {
         let late = head % period_blocks;
         if late >= period_blocks / 2 && inbox.draw(next)? == [0; 32] {
             let doublings = (late - period_blocks / 2) / DRAW_PATIENCE_BLOCKS;
-            let doublings = doublings.try_into().unwrap_or(0);
-            let call = call_data("draw()", &[]);
-            self.send(inbox, Due::Draw(next), call, &[], doublings)?;
+            let call = Call {
+                due: Due::Draw(next),
+                data: call_data("draw()", &[]),
+                value: 0,
+                blobs: &[],
+            };
+            self.send(inbox, call, doublings.try_into().unwrap_or(0))?;
+            return Ok(false);
         }
-        Ok(())
+        Ok(true)
     }
 
     /// Post the blobs that hold `elements` as a turn's actions.
@@ -193,44 +223,53 @@ impl Poster {
         elements: &[u8],
         doublings: u64,
     ) -> Result<(), PostError> {
-        let blobs: Vec<BlobProver> = elements
-            .chunks(BLOB_BYTES)
-            .map(|chunk| {
-                let mut blob = chunk.to_vec();
-                blob.resize(BLOB_BYTES, 0);
-                BlobProver::new(&blob)
-            })
-            .collect::<Result<_, _>>()?;
+        let blobs = blobs_of(elements)?;
         let slots = elements.len() / SLOT_BYTES;
-        let call = call_data(
-            "post(uint256,uint256)",
-            &[word(turn), word(slots.try_into().unwrap_or(u64::MAX))],
-        );
-        let doublings = doublings.try_into().unwrap_or(0);
-        self.send(inbox, Due::Posting(turn), call, &blobs, doublings)
+        let call = Call {
+            due: Due::Posting(turn),
+            data: call_data(
+                "post(uint256,uint256)",
+                &[word(turn), word(slots.try_into().unwrap_or(u64::MAX))],
+            ),
+            value: 0,
+            blobs: &blobs,
+        };
+        self.send(inbox, call, doublings.try_into().unwrap_or(0))
+            .map(|_| ())
     }
 
-    /// Send a call of the inbox, unless it was sent with these fees or has
-    /// landed.  It takes the place of whatever the key has sent that did not
-    /// land.
-    fn send(
+    /// Send a call of the inbox with its fees doubled as often as `asked`,
+    /// unless it was sent with these or has landed, and return whether it has.  It takes the place of whatever the
+    /// key has sent that did not land, for which it offers twice as much.
+    pub(crate) fn send(
         &mut self,
         inbox: &Inbox,
-        due: Due,
-        data: Vec<u8>,
-        blobs: &[BlobProver],
-        doublings: u32,
-    ) -> Result<(), PostError> {
+        call: Call<'_>,
+        asked: u32,
+    ) -> Result<bool, PostError> {
+        let Call {
+            due,
+            data,
+            value,
+            blobs,
+        } = call;
         let rpc = &inbox.rpc;
         let nonce = rpc.call(
             "eth_getTransactionCount",
             &json!([shown(&self.address), "latest"]),
         )?;
         let nonce = quantity(&nonce).ok_or(L1Error::Answer("a nonce"))?;
-        if self.sent.as_ref().is_some_and(|sent| {
-            sent.due == due && (sent.doublings == doublings || sent.nonce < nonce)
-        }) {
-            return Ok(());
+        let mut doublings = asked;
+        if let Some(sent) = &self.sent {
+            let landed = sent.nonce < nonce;
+            if sent.due == due && (landed || sent.asked == asked) {
+                return Ok(landed);
+            }
+            if sent.due != due && !landed {
+                doublings = asked.max(sent.doublings + 1);
+            } else if !landed && sent.asked < asked {
+                doublings = sent.doublings + (asked - sent.asked);
+            }
         }
         let transaction = Transaction {
             chain_id: inbox.chain_id,
@@ -238,6 +277,7 @@ impl Poster {
             fees: fees(rpc, doublings)?,
             gas_limit: GAS_LIMIT,
             to: inbox.address,
+            value,
             data,
         };
         let raw = shown(&transaction.signed(&self.key, blobs)?);
@@ -246,8 +286,19 @@ impl Poster {
         self.sent = Some(Sent {
             due,
             nonce,
+            asked,
             doublings,
         });
-        Ok(())
+        Ok(false)
     }
+}
+
+/// The blobs that hold some field elements.
+pub(crate) fn blobs_of(elements: &[u8]) -> Result<Vec<BlobProver>, ProofError> {
+    let blob = |chunk: &[u8]| {
+        let mut blob = chunk.to_vec();
+        blob.resize(BLOB_BYTES, 0);
+        BlobProver::new(&blob)
+    };
+    elements.chunks(BLOB_BYTES).map(blob).collect()
 }

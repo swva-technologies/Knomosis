@@ -232,7 +232,8 @@ Encoded as the concatenation of:
   3. **action**: its origin (CBE uint), then for origin `0` the
      `SignedAction` of §4 below and what it pays for its slots: the budget
      units taken from the signer, the account of whoever posted it and the
-     units that account gets (three CBE uints; §10.2.3).  For origin `1`, an
+     units that account gets (three CBE uints; §10.2.3).  Origin `2` is the
+     same for an action from a relayed batch.  For origin `1`, an
      action from the L1 inbox, the action (§5) and the account it runs under
      (CBE uint); it pays nothing.
   4. **postStateHash** (CBE bytestring): the 32-byte state root of
@@ -943,12 +944,13 @@ the client must drain.
 | `3` posting | a turn (u64), the first slot its holder posts in (u32) and how many slots from there to leave out (u32) | what the holder's blobs hold behind those: 4 field elements of 32 bytes for each slot, in hex, to the end of the last action |
 | `4` settle | a turn (u64) | the same as `follow` |
 | `5` events | a position (u64); or a number of entries (u64) and the hash of the last of them (32 bytes) | the events of the next entries, at most 64 of them |
+| `9` relay | a turn, how many turns the batch waits for its place, the relayer's account, base fee and blob base fee (u64 each), then signed actions, each a length (u32) and CBE | the numbers of the actions to relay, counted from 0 in the order of the request, then the field elements of their slots in hex, with spaces between |
 
 A reply is one status byte, then UTF-8 text: `0` success, `1` refused,
 `2` malformed request, `3` not now: no action can be placed, or the events
 asked for are still being worked out.  A refused submission's text is
 `NonceSpent`, `InsufficientBudget`, `PastLimits` (§10.2.2) or `NotAdmissible`, or, with
-status `3`, `NoTurnOpen` or `TurnFull`.  A request frame longer
+status `3`, `NoTurnOpen`, `TurnFull` or `RelayOnly`.  A request frame longer
 than 512 KiB ends the process with exit 1.
 
 **Following L1.**  `follow` gives the process everything L1 has of a turn
@@ -962,6 +964,7 @@ whole turn.  The list is a sequence of parts, in the order of their slots:
 |---|---|
 | posted slots | `0`, the first slot (u64), their number (u32), 4 field elements of 32 bytes each |
 | an inbox entry | `1`, its slot (u64), its account (u64), a length (u32), the action in its short form |
+| a relayed batch | `2`, its first slot (u64), the number of slots that its actions fill (u32), its relayer's account, base fee and blob base fee (u64 each), the fee for its place in wei (u128), 4 field elements of 32 bytes for each slot |
 
 The first slot of a run of posted slots is the first of a blob, and the
 blobs follow each other from there.  An element that is not in the range of
@@ -995,10 +998,16 @@ a file that does not fit the log is reported and ignored.
 turn followed.  An action goes behind the turn's entries, so none is
 taken before they are known: the lease is the number of seconds for which
 actions may still go into that turn, and past it the process answers
-`NoTurnOpen` until the client follows a turn again.
+`NoTurnOpen` until the client follows a turn again.  An action whose signer
+wants it relayed is not taken at all, and the answer is `RelayOnly`.
 
 An action takes slots of one blob.  Where it does not fit into what is left
 of a blob, it starts the next one.
+
+**Relaying.**  `relay` says which of some signed actions can share a batch
+(`LegalKernel/Runtime/Relay.lean`).  All those it picks run, one behind the
+other, on the state after the newest entry, at the price that they have
+together, and they fit one blob.  Bytes that are no action are never picked.
 
 **Posting.**  `posting` gives what the holder of a turn posts, as far as it
 is known (`LegalKernel/Runtime/Posting.lean`).  When the next turn has been
@@ -1276,6 +1285,10 @@ An action that runs and fills `k` slots takes `k * price` units from its
 signer's budget and gives `k * pay` of them to the poster's.  `k * price` is
 what the signer's `maxCharge` limits.  An action that does not run pays
 nothing.  Queued actions and deposits were paid for on L1.
+
+The slots of a relayed batch are priced in the same way, by the batch's own
+record: `b` is 1, the poster is whoever relayed it, and the fee that the
+inbox took for its place is added to `cost`.
 
 A budget unit is 1 gwei of ETH in the gas pool, which holds one for every
 unit there is (`pool_covers_unspent_budget`).  `topUpActionBudget` buys
@@ -1950,8 +1963,17 @@ on L1.
 | `7` publish | a turn (u64), promises | give these to whoever asks, in place of those from their first slot on |
 | `8` holder | a number of seconds (u32), a turn (u64), what an action alone in its posting costs (u64), an address as text or nothing | send clients' actions there for so long; without an address, take them here.  The turn and the cost go to the live streams (§11.2) |
 
+| `10` waiting | nothing | which actions have come since the last such question that this node's own ledger did not run?  The answer has each behind its length (u32), in hex |
+
 A client whose action cannot reach the holder gets `Busy` with the reason
 `HolderUnreachable`.  It can send the action again, or queue it on L1.
+
+**Relaying.**  With `--relay`, `knomosis-l1` asks for the waiting actions with
+every block, and the host keeps them only while somebody asks at least once a
+minute, the newest 256 KiB of them.  They are those the host sent to a
+holder, and those it answered with `Busy`.  What has not run when the next
+turn opens goes to L1 in a relayed batch
+(`docs/planning/open_sequencing_design.md` §9).
 
 **Kept promises.**  `knomosis-l1 --promises <DIR>` writes each promise to a
 file for the turn before any other node sees it, and posts what is in the
@@ -2351,18 +2373,21 @@ the name says otherwise.
 | `SEGMENT_SLOTS` | 8 | slots one refutation runs |
 | `TURN_SLOTS` | 3,272 | slots of a turn |
 
-`KnomosisInbox` has those of its queue and its deposits.  The first four
-are Lean's (`LegalKernel/Bridge/Inbox.lean`), held by the
-`inbox_queue.json` corpus.
+`KnomosisInbox` has those of its queue, its deposits and its relayed
+batches.  They are Lean's (`LegalKernel/Bridge/Inbox.lean`,
+`LegalKernel/Runtime/ActionList.lean`), held by the `inbox_queue.json` and
+`inbox_log.json` corpora, but for `SLOT_GAS`.
 
 | Constant | Value | Meaning |
 |----------|------:|---------|
 | `QUEUE_SLOTS` | 104 | slots a turn has for queued actions |
 | `DEPOSIT_SLOTS` | 96 | slots a turn has for deposits, one each |
+| `RELAY_SLOTS` | 1,024 | slots a turn has for relayed batches |
 | `DELAY_BLOCKS` | 64 | an entry waits at least this long for its turn to open |
 | first account | 4 | the first number an address gets |
 | `HORIZON_TURNS` | 60 | how many turns ahead an entry may be placed |
 | `SLOT_GAS` | 20,000 | L1 gas a slot costs, times `(9/8)` for every turn the entry waits because of those before it |
+| `RELAY_SLOT_GAS` | 2,000 | the same for a slot of a relayed batch |
 
 `KnomosisSequencerBond` has those of its seats.  The last two are Lean's
 (`LegalKernel/Bridge/Seats.lean`), held by the `sequencer_seats.json`
@@ -2392,23 +2417,32 @@ corpus.
     that turn is after `latest` or more than 60 turns ahead, and with
     `FeeTooLow(fee)`; what the call brings above the fee goes back.  The
     action needs no signature, nonce or budget.
+  * `relay(uint256 slots, uint256 latest) payable` — puts the one blob of the
+    transaction in line: `slots` slots of anybody's signed actions, which
+    take whole segments.  They run in the first turn that opens 64 blocks
+    later and has room for them, and pay the caller's account for the
+    transaction and the fee (§10.2.3).  Reverts like `enqueue`, with
+    `WrongBlobs` if there is not exactly one blob or it is too small, and
+    with `Paused` if that turn takes no blobs.
   * `deposit(address owner, uint64 resource, uint256 forOwner, uint256 forPool, uint256 seed) payable`
     — records a deposit.  Only the bridge, whose deposit functions call it.
   * `quote(uint256 slots) view returns (uint256 turn, uint256 first, uint256 fee)`,
+    `relayQuote(uint256 slots)` with the same results,
     `depositFee() view returns (uint256)`,
     `accountOf(address) view returns (uint64)`
   * `draw()` — draws the holders of the next period from L1's randomness,
     if no posting has.
-  * `repost(uint256 period, bool restart, Posting[] postings)` — proves the
+  * `repost(uint256 period, bool restart, Relay[] relays, Posting[] postings)` — proves the
     blobs of the transaction are the ones a period posted, so that it can
     be claimed again after its blobs expired.
   * `batch(uint256 turn, uint256 slot, bytes record) view`,
     `slots(uint256 turn) view`, `hasBatch(uint256 period) view`,
     `reposted(uint256 period) view`, `drawOf(uint256 period) view` — what
     the claim chain, the refuter and the seats read.  `record` is the ABI
-    encoding of the `Entry` or `Posting` that holds the slot; what is stored
+    encoding of the `Entry`, `Relay` or `Posting` that holds the slot; what is stored
     commits to it.  A turn has the queue's slots first, then the deposits',
-    each rounded up to a whole segment, then the posting's.
+    then the relayed batches', each rounded up to a whole segment, then the
+    posting's.
 
 `KnomosisSequencerBond` (one per deployment; it has no owner):
 
@@ -2547,6 +2581,7 @@ the calldata of a claim, which the stored hash commits to:
   * `Deposited(uint256 indexed turn, uint64 indexed id, Entry entry, bytes action)`
     — `id` is the deposit's number on the ledger, and `action` the
     `deposit` or `depositWithFee` that credits it.
+  * `Relayed(uint256 indexed turn, Relay batch)`
   * `AccountGiven(address indexed owner, uint64 indexed account)`
   * `Drawn(uint256 indexed period, uint256 draw)`
   * `Reposted(uint256 indexed period, uint256 since)`
@@ -2759,14 +2794,27 @@ struct Entry { uint256 turn; uint256 first; uint256 slots; uint64 account; bytes
 `action` is in its short form (`docs/planning/blob_da_design.md`).  `first`
 counts from the start of the queue's part of the turn, or of the
 deposits', which begins where the queue ends, rounded up to a segment of 8
-slots.  The first slot a holder can post in is the deposits' end, rounded
-up in the same way.  A deposit's action is `deposit` or `depositWithFee`,
+slots.  The relayed batches' part begins where the deposits end, rounded up
+in the same way, and the holder's where that part ends.  A deposit's action is `deposit` or `depositWithFee`,
 and its `id` is the deposit's number on the ledger.
 
 An entry is fixed at least 64 blocks before its turn opens.  `knomosis-l1`
 reads a turn's logs when it opens, checks that the entries follow each
 other without a gap, and gives them to the ledger (§8.2).  `inbox_log.json`
 holds Lean, the contract and `knomosis-l1` to the same logs.
+
+A relayed batch has its slots in a blob, and L1 logs its record:
+
+```solidity
+event Relayed(uint256 indexed turn, Relay batch);
+struct Relay {
+    uint256 turn; uint256 first; uint256 slots; uint64 relayer; bytes32 blob;
+    uint256 baseFee; uint256 blobBaseFee; uint256 placeFee;
+}
+```
+
+`slots` is how many slots the actions fill.  The next batch begins at the
+next segment.
 
 The holder of turn `t` calls `post(t, slots)` in a transaction with the
 turn's blobs, in the 25 blocks after turn `t + 1` opens.  `knomosis-l1` does
@@ -2784,10 +2832,11 @@ struct Posting {
 
 `poster` is an account of the ledger, or 0 for an address without one.
 
-`knomosis-l1` reads the blobs of every posting from a beacon node, with
+`knomosis-l1` reads the blobs of every posting and of every relayed batch from
+a beacon node, with
 `GET /eth/v1/beacon/blobs/{root}?versioned_hashes={hash}`, and takes one only
 if its commitment hashes to what L1 recorded.  `root` is the
-`parentBeaconBlockRoot` of the L1 block after the posting's.  It gives the
+`parentBeaconBlockRoot` of the L1 block after the one that has the blob.  It gives the
 ledger the turn as soon as it is posted, or without a posting when it closes.
 Until L1's finalised block is past a turn's closing it reads the turn again
 with every new block, so a reorganisation of L1 is followed too.

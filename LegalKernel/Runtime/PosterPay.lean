@@ -10,15 +10,15 @@
 import LegalKernel.Runtime.ActionList
 
 /-!
-LegalKernel.Runtime.PosterPay: what a turn pays whoever posted it (Genesis
-Plan §15B.5; `docs/planning/slot_price_design.md`).
+LegalKernel.Runtime.PosterPay: what a turn pays whoever posted its batches
+(Genesis Plan §15B.5; `docs/planning/slot_price_design.md`).
 
 `Runtime.SlotPrice` prices one slot.  Here is what follows for the list of a
 turn, whatever its holder put into the slots:
 
 * `poster_pay_le_charges`: no entry pays more than it charges;
-* `poster_pay_le_cost_plus_margin`: all entries together pay at most 1.1
-  times what the posting cost on L1.
+* `poster_pay_le_cost_plus_margin`: all entries of a batch together, posted
+  or relayed, pay at most 1.1 times what the batch cost on L1.
 
 The second one needs that no two actions of a posting share a slot
 (`slots_claimed_le`), or a holder could have the same slots paid twice.
@@ -135,104 +135,131 @@ private theorem sum_map_mul (f : Nat → Nat) (k : Nat) (list : List Nat) :
   | nil => simp
   | cons _ _ ih => simp [ih, Nat.add_mul]
 
+/-- What the slots of a batch pay whoever posted it is at most 1.1 times what
+    the batch cost.  Strategy: the slots that the actions claim are at most
+    the batch's (`slots_claimed_le`), and each pays the same. -/
+private theorem batch_pay_le (fees : PostingFees) (slots : List Stream) :
+    10 * (10 ^ 9 * ((List.range slots.length).map fun i =>
+        (ListEntry.posted (fees.rates slots.length) (blobRest slots i)).terms.pay).sum) ≤
+      11 * (fees.cost slots.length).wei := by
+  have h_sum : ((List.range slots.length).map fun i =>
+      (ListEntry.posted (fees.rates slots.length) (blobRest slots i)).terms.pay).sum ≤
+        slots.length * (fees.cost slots.length).pay := by
+    simp only [ListEntry.terms, SlotRates.terms, sum_map_mul]
+    exact Nat.mul_le_mul_right _ (slots_claimed_le slots)
+  rw [Nat.mul_comm (10 ^ 9)]
+  exact Nat.le_trans (Nat.mul_le_mul_left _ (Nat.mul_le_mul_right _ h_sum))
+    (PostingCost.pay_le_cost_plus_margin (fees.cost slots.length))
+
 namespace L1Inbox
 
-/-- The rates of a turn come from a call that posted in it, or nothing was
-    posted. -/
-private theorem postedIn_cases (R : InboxRules) (calls : List L1Call) (turn : Nat) :
-    (ofCalls R calls).postedIn turn = { turn } ∨
-      ∃ s c slots, (ofCalls R calls).postedIn turn = postingOf s c turn slots := by
-  unfold postedIn
-  cases h : (ofCalls R calls).postings.find? (·.turn = turn) with
-  | none => exact .inl rfl
-  | some p =>
-    obtain ⟨before, c, _, _, _, h_p, _⟩ := (posted_by_holder R calls).1 p
-      (List.mem_of_find?_eq_some h)
-    have h_turn : p.turn = turn := by simpa using List.find?_some h
-    exact .inr ⟨_, c, p.slots, h_turn ▸ h_p⟩
+/-- What the `count` entries of a turn from slot `first` on pay whoever posted
+    them. -/
+def paidIn (s : L1Inbox) (turn first count : Nat) : Nat :=
+  ((((s.turnList turn).drop first).take count).map (·.2.terms.pay)).sum
 
-/-- What an entry of a turn costs and pays is what its claimed slots do at the
-    posting's rates. -/
-private theorem entryAt_terms (s : L1Inbox) (turn slot : Nat) :
-    (s.entryAt turn slot).terms.charge =
-        (if slot < s.entriesEnd turn then 0 else
-          claimedSlots (blobRest (s.postedIn turn).slots (slot - s.entriesEnd turn))) *
-          (s.postedIn turn).rates.price ∧
-      (s.entryAt turn slot).terms.pay =
-        (if slot < s.entriesEnd turn then 0 else
-          claimedSlots (blobRest (s.postedIn turn).slots (slot - s.entriesEnd turn))) *
-          (s.postedIn turn).rates.pay := by
-  have h_nothing : claimedSlots [] = 0 := rfl
-  have h_le : s.queueEnd turn ≤ s.entriesEnd turn := Nat.le_add_right _ _
-  unfold entryAt
-  split
-  · next h =>
-    rw [if_pos (Nat.lt_of_lt_of_le h h_le)]
-    split <;> simp [ListEntry.terms, SlotRates.terms, h_nothing]
-  · split
-    · split <;> simp [ListEntry.terms, SlotRates.terms, h_nothing]
-    · exact ⟨rfl, rfl⟩
+/-- If those entries are a batch's, they pay what its slots pay. -/
+private theorem paidIn_eq {s : L1Inbox} {turn first : Nat} {rates : SlotRates}
+    {slots : List Stream} (h_room : first + slots.length ≤ s.slotsOf turn)
+    (h : ∀ i < slots.length, s.entryAt turn (first + i) = .posted rates (blobRest slots i)) :
+    s.paidIn turn first slots.length = ((List.range slots.length).map fun i =>
+      (ListEntry.posted rates (blobRest slots i)).terms.pay).sum := by
+  have h_list : ((s.turnList turn).drop first).take slots.length =
+      (List.range slots.length).map fun i =>
+        (turn * Governance.slotsPerTurn + (first + i), s.entryAt turn (first + i)) := by
+    refine List.ext_getElem (by simp [turnList]; omega) fun i h₁ h₂ => ?_
+    simp [turnList]
+  rw [paidIn, h_list, List.map_map]
+  congr 1
+  refine List.map_congr_left fun i h_i => ?_
+  show (s.entryAt turn (first + i)).terms.pay = _
+  rw [h i (List.mem_range.mp h_i)]
 
-/-- **A turn pays its poster at most what it charges**, entry by entry. -/
+/-- No batch pays more than it charges. -/
+private theorem rates_pay_le (R : InboxRules) (calls : List L1Call) :
+    (∀ turn, ((ofCalls R calls).postedIn turn).rates.pay ≤
+        ((ofCalls R calls).postedIn turn).rates.price) ∧
+      ∀ r ∈ (ofCalls R calls).relays, r.rates.pay ≤ r.rates.price := by
+  constructor
+  · intro turn
+    unfold postedIn
+    cases h : (ofCalls R calls).postings.find? (·.turn = turn) with
+    | none => exact Nat.le_refl 0
+    | some p =>
+      obtain ⟨before, c, _, _, _, h_p, _⟩ := (posted_by_holder R calls).1 p
+        (List.mem_of_find?_eq_some h)
+      rw [Option.getD_some, h_p]
+      exact PostingCost.pay_le_price _
+  · intro r h_r
+    obtain ⟨before, c, _, latest, _, _, _, h_eq⟩ := relayed_by_call R calls r h_r
+    rw [h_eq]
+    exact PostingCost.pay_le_price _
+
+/-- **A turn pays its posters at most what it charges**, entry by entry. -/
 @[headline "SQ" "A poster gets no more than was charged"]
 theorem poster_pay_le_charges (R : InboxRules) (calls : List L1Call) (turn : Nat) :
     ∀ e ∈ (ofCalls R calls).turnList turn, e.2.terms.pay ≤ e.2.terms.charge := by
   intro e h_e
   obtain ⟨slot, _, rfl⟩ := List.mem_map.mp h_e
-  obtain ⟨h_charge, h_pay⟩ := entryAt_terms (ofCalls R calls) turn slot
-  rw [h_charge, h_pay]
-  refine Nat.mul_le_mul_left _ ?_
-  rcases postedIn_cases R calls turn with h | ⟨s, c, slots, h⟩ <;> rw [h]
-  · exact Nat.le_refl 0
-  · exact PostingCost.pay_le_price _
+  obtain ⟨h_posted, h_relayed⟩ := rates_pay_le R calls
+  show ((ofCalls R calls).entryAt turn slot).terms.pay ≤ _
+  have h_none : (ListEntry.posted {} []).terms.pay ≤ (ListEntry.posted {} []).terms.charge :=
+    Nat.le_refl _
+  unfold entryAt
+  split
+  · split
+    · exact Nat.le_refl 0
+    · exact h_none
+  · split
+    · split
+      · exact Nat.le_refl 0
+      · exact h_none
+    · split
+      · unfold relayedAt
+        split
+        · next h => exact Nat.mul_le_mul_left _ (h_relayed _ (List.mem_of_find?_eq_some h))
+        · exact h_none
+      · exact Nat.mul_le_mul_left _ (h_posted turn)
 
-/-- **A turn pays its poster at most 1.1 times what posting it cost on L1**, at
-    the fees of the block that the posting is in.  One unit of budget is
-    `10 ^ 9` wei.  Strategy: the slots that the actions claim are at most the
-    posting's (`slots_claimed_le`), and each pays the same. -/
+/-- **A batch pays whoever posted it at most 1.1 times what it cost on L1**,
+    at the fees of the block it is in and with what the inbox took for the
+    place of a relayed one.  One unit of budget is `10 ^ 9` wei. -/
 @[headline "SQ" "A poster gets its cost and a tenth, no more"]
 theorem poster_pay_le_cost_plus_margin (R : InboxRules) (calls : List L1Call) :
-    ∀ p ∈ (ofCalls R calls).postings, ∃ c ∈ calls, c.msg = .post p.turn p.slots ∧
-      10 * (10 ^ 9 * (((ofCalls R calls).turnList p.turn).map (·.2.terms.pay)).sum) ≤
-        11 * (postingCost p.slots.length c.baseFee c.blobBaseFee).wei := by
-  intro p h_mem
-  obtain ⟨h_calls, h_once⟩ := posted_by_holder R calls
-  obtain ⟨before, c, after, h_eq, h_msg, h_p, _⟩ := h_calls p h_mem
-  refine ⟨c, by rw [h_eq]; exact List.mem_append_right _ List.mem_cons_self, h_msg, ?_⟩
-  have h_in : (ofCalls R calls).postedIn p.turn = p := postedIn_of_mem h_once h_mem
-  have h_rates : p.rates.pay = (postingCost p.slots.length c.baseFee c.blobBaseFee).pay := by
-    have h : p.rates = PostingFees.rates
-        ⟨_, c.baseFee, c.blobBaseFee⟩ p.slots.length := congrArg Posting.rates h_p
-    rw [h]
-    simp only [PostingFees.rates]
-  let s := ofCalls R calls
-  have h_sum : ((s.turnList p.turn).map (·.2.terms.pay)).sum ≤ p.slots.length * p.rates.pay := by
-    have h_terms : (s.turnList p.turn).map (·.2.terms.pay) =
-        (List.range (s.entriesEnd p.turn + p.slots.length)).map fun slot =>
-          (if slot < s.entriesEnd p.turn then 0 else
-            claimedSlots (blobRest p.slots (slot - s.entriesEnd p.turn))) * p.rates.pay := by
-      rw [turnList, List.map_map, slotsOf, h_in]
-      refine List.map_congr_left fun slot _ => ?_
-      have := (entryAt_terms s p.turn slot).2
-      rwa [h_in] at this
-    rw [h_terms, sum_map_mul, List.range_add, List.map_append, List.sum_append,
-      List.map_map]
-    refine Nat.mul_le_mul_right _ ?_
-    have h_low : ((List.range (s.entriesEnd p.turn)).map fun slot =>
-        if slot < s.entriesEnd p.turn then 0 else
-          claimedSlots (blobRest p.slots (slot - s.entriesEnd p.turn))) =
-        (List.range (s.entriesEnd p.turn)).map fun _ => 0 :=
-      List.map_congr_left fun slot h => if_pos (List.mem_range.mp h)
-    rw [h_low]
-    simp only [List.map_const', List.sum_replicate_nat, Nat.mul_zero, Nat.zero_add,
-      Function.comp_def, Nat.not_lt.mpr (Nat.le_add_right _ _), if_false, Nat.add_sub_cancel_left]
-    exact slots_claimed_le p.slots
-  have h_cost :=
-    PostingCost.pay_le_cost_plus_margin (postingCost p.slots.length c.baseFee c.blobBaseFee)
-  rw [← h_rates, show (postingCost p.slots.length c.baseFee c.blobBaseFee).slots =
-    p.slots.length from rfl] at h_cost
-  rw [Nat.mul_comm (10 ^ 9)]
-  exact Nat.le_trans (Nat.mul_le_mul_left _ (Nat.mul_le_mul_right _ h_sum)) h_cost
+    let s := ofCalls R calls
+    (∀ p ∈ s.postings, ∃ before c after, calls = before ++ c :: after ∧
+      c.msg = .post p.turn p.slots ∧
+      10 * (10 ^ 9 * s.paidIn p.turn (s.entriesEnd p.turn) p.slots.length) ≤
+        11 * (((ofCalls R before).feesOf c).cost p.slots.length).wei) ∧
+    ∀ r ∈ s.relays, ∃ before c after latest, calls = before ++ c :: after ∧
+      c.msg = .relay r.slots latest ∧
+      10 * (10 ^ 9 * s.paidIn r.place.turn (s.depositsEnd r.place.turn + r.place.first)
+          r.slots.length) ≤
+        11 * (((ofCalls R before).relayFees c r.slots latest).cost r.slots.length).wei := by
+  intro s
+  constructor
+  · intro p h_mem
+    obtain ⟨h_calls, h_once⟩ := posted_by_holder R calls
+    obtain ⟨before, c, after, h_eq, h_msg, h_p, _⟩ := h_calls p h_mem
+    refine ⟨before, c, after, h_eq, h_msg, ?_⟩
+    have h_in : s.postedIn p.turn = p := postedIn_of_mem h_once h_mem
+    have h_rates : p.rates = ((ofCalls R before).feesOf c).rates p.slots.length :=
+      congrArg Posting.rates h_p
+    rw [paidIn_eq (rates := p.rates) (by rw [slotsOf, h_in]; exact Nat.le_refl _) fun i _ => ?_,
+      h_rates]
+    · exact batch_pay_le _ _
+    · have : s.queueEnd p.turn ≤ s.depositsEnd p.turn := Nat.le_add_right _ _
+      have : s.depositsEnd p.turn ≤ s.entriesEnd p.turn := Nat.le_add_right _ _
+      rw [entryAt, if_neg (by omega), if_neg (by omega), if_neg (by omega), h_in,
+        Nat.add_sub_cancel_left]
+  · intro r h_r
+    obtain ⟨before, c, after, latest, h_eq, h_msg, _, h_batch⟩ := relayed_by_call R calls r h_r
+    refine ⟨before, c, after, latest, h_eq, h_msg, ?_⟩
+    obtain ⟨h_end, h_at⟩ := relayed_entries R calls r h_r
+    have h_rates : r.rates = ((ofCalls R before).relayFees c r.slots latest).rates
+        r.slots.length := congrArg RelayEntry.rates h_batch
+    rw [paidIn_eq (rates := r.rates) (Nat.le_trans h_end (Nat.le_add_right _ _)) h_at, h_rates]
+    exact batch_pay_le _ _
 
 end L1Inbox
 

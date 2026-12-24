@@ -63,15 +63,16 @@ pub(crate) struct Node {
 
 /// Start the host on a new log in `dir`, with its L1 socket at `socket`.
 pub(crate) fn start(binary: &Path, dir: &Path, socket: &Path) -> Node {
+    let handler = HandlerConfig::default();
+    let told = Arc::clone(&handler.peers);
     let kernel = PersistentKernel::start(
         KernelCommand::new(binary, dir.join("log")),
         &KernelSettings::default(),
+        Arc::clone(&told),
     )
     .expect("kernel starts");
     let process = kernel.process();
     let l1 = L1Socket::bind(socket).unwrap();
-    let handler = HandlerConfig::default();
-    let told = Arc::clone(&handler.peers);
     let serving = (Arc::clone(&process), Arc::clone(&told));
     std::thread::spawn(move || l1.serve(&serving.0, &serving.1));
     let any = "127.0.0.1:0".parse().unwrap();

@@ -194,7 +194,7 @@ contract KnomosisRefuter is IKnomosisRefuter {
             b.content, r.slot - b.first, (most < b.end ? most : b.end) - r.slot, opening
         );
         (uint256 price, uint256 pay) =
-            SlotPrice.rates(b.posting, b.baseFee, b.blobBaseFee);
+            SlotPrice.rates(b.sharing, b.baseFee, b.blobBaseFee, b.placeFee);
         for (uint256 from = 0; r.slot < end; from += ELEMENTS) {
             SlotReader.Posted memory p = SlotReader.read(elements, from);
             if (p.found) {
@@ -202,7 +202,7 @@ contract KnomosisRefuter is IKnomosisRefuter {
                     r,
                     LedgerAction(
                         p.kind, p.fields, p.signer, false,
-                        p.slots * price, b.account, p.slots * pay
+                        p.slots * price, b.account, p.slots * pay, b.relayed
                     ),
                     p.approval,
                     w
@@ -222,7 +222,7 @@ contract KnomosisRefuter is IKnomosisRefuter {
         if (keccak256(short) != b.content) revert WrongAction();
         (bool found, uint8 kind, bytes memory fields) = SlotReader.readAction(short);
         Approval memory none;
-        if (found) _step(r, LedgerAction(kind, fields, b.account, true, 0, 0, 0), none, w);
+        if (found) _step(r, LedgerAction(kind, fields, b.account, true, 0, 0, 0, false), none, w);
     }
 
     /// @dev Lean's `actionPostRoot`.

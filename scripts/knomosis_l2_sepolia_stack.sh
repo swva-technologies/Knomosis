@@ -86,6 +86,10 @@ SEQUENCER_KEY_FILE="${SEQUENCER_KEY_FILE:-}"
 # address on L1 (see the runbook).
 PEER_ADDR="${PEER_ADDR:-}"
 
+# Anything here makes the node relay as well: with the key above it brings
+# signed actions to L1 that no sequencer has run within a turn.
+RELAY="${RELAY:-}"
+
 # ---------------------------------------------------------------------------
 log()  { echo "[l2-stack] $*"; }
 die()  { echo "[l2-stack] ERROR: $*" >&2; exit "${2:-1}"; }
@@ -231,6 +235,9 @@ L1_ARGS=(--l1-rpc "${L1_RPC_URL}" --l1-beacon "${L1_BEACON_URL}" --inbox "${INBO
          --promises "${RUNDIR}/promises")
 if [ -n "${SEQUENCER_KEY_FILE}" ]; then
     L1_ARGS+=(--key-file "${SEQUENCER_KEY_FILE}")
+    if [ -n "${RELAY}" ]; then
+        L1_ARGS+=(--relay)
+    fi
 else
     log "no SEQUENCER_KEY_FILE: signed actions go to the nodes of other seats"
 fi

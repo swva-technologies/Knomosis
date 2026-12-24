@@ -194,7 +194,8 @@ def rejectionKinds : TestCase := {
 
 /-- A signer's limits hold exactly: the action runs at its limits and not
     one unit or one turn past them.  Its nonce stays free, so the same action
-    under other limits runs then; and no posting runs a relay-only one. -/
+    under other limits runs then; and a relay-only one runs
+    in a relayed batch and in no posting. -/
 def signedLimits : TestCase := {
   name := "a signer's limits hold to the unit and to the turn"
   body := do
@@ -212,6 +213,9 @@ def signedLimits : TestCase := {
     let submitted := [(lastSlot, { limits with maxCharge := charge - 1 }), (lastSlot, limits)]
       |>.map fun (idx, l) => (idx, priced (at_ l))
     assertEq 1 (runtimeFoldLogged cfg ⟨0, es0⟩ submitted).length "signed again, it runs"
+    let relayed := (at_ { limits with relayOnly := true }).toLedger
+      { (priced (at_ {})).terms with relayed := true }
+    assert (runtimeStep cfg es0 lastSlot relayed).isOk "relayed"
 }
 
 /-- AD.5: a fault-proof-only deployment refuses a bulk action at

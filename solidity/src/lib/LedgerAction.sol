@@ -13,8 +13,9 @@ pragma solidity 0.8.36;
 /// @param  queued whether L1 recorded it for that account.  Such an action
 ///         has no signature and uses no nonce, and its charge and pay are 0.
 /// @param  charge what its slots cost the signer, in budget units.
-/// @param  poster the account of whoever posted its turn.
+/// @param  poster the account of whoever posted or relayed it.
 /// @param  pay    what the poster gets for its slots, in budget units.
+/// @param  relayed whether it stands in a relayed batch.
 struct LedgerAction {
     uint8 kind;
     bytes fields;
@@ -23,6 +24,7 @@ struct LedgerAction {
     uint256 charge;
     uint64 poster;
     uint256 pay;
+    bool relayed;
 }
 
 /// @notice What a signer agrees to beside the action itself.  Lean's

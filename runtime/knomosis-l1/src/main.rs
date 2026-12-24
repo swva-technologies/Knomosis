@@ -18,7 +18,7 @@ knomosis-l1: tells the ledger what L1 has of each turn
 Usage:
   knomosis-l1 --l1-rpc <URL> --l1-beacon <URL> --inbox <ADDRESS>
               --host-socket <PATH> --promises <DIR>
-              [--key-file <PATH>] [--allow-local-nodes]
+              [--key-file <PATH> [--relay]] [--allow-local-nodes]
 
   --l1-rpc <URL>         the Ethereum node's JSON-RPC, http://host[:port][/path]
   --l1-beacon <URL>      a beacon node's API, http://host[:port][/path], for the
@@ -31,6 +31,10 @@ Usage:
                          seat.  The ledger then takes signed actions in the
                          turns of that seat, and they are posted to L1.
                          Nobody but the owner may read the file.
+  --relay                bring signed actions to L1 that no sequencer has run
+                         within a turn, and those that ask for it.  The key
+                         pays for that and its account is paid back with a
+                         tenth more by the actions that run.  It needs no seat
   --allow-local-nodes    let another sequencer's node be at an address that is
                          not public, for tests on one machine
   --help / -h            print this text
@@ -54,6 +58,7 @@ struct Options {
     host_socket: PathBuf,
     promises: PathBuf,
     key_file: Option<PathBuf>,
+    relay: bool,
     local_nodes: bool,
 }
 
@@ -61,7 +66,7 @@ struct Options {
 fn parse(mut args: impl Iterator<Item = String>) -> Result<Command, String> {
     let (mut l1_rpc, mut l1_beacon, mut inbox) = (None, None, None);
     let (mut host_socket, mut promises, mut key_file) = (None, None, None);
-    let mut local_nodes = false;
+    let (mut relay, mut local_nodes) = (false, false);
     while let Some(flag) = args.next() {
         let slot = match flag.as_str() {
             "--help" | "-h" => return Ok(Command::Help),
@@ -72,6 +77,10 @@ fn parse(mut args: impl Iterator<Item = String>) -> Result<Command, String> {
             "--host-socket" => &mut host_socket,
             "--promises" => &mut promises,
             "--key-file" => &mut key_file,
+            "--relay" => {
+                relay = true;
+                continue;
+            }
             "--allow-local-nodes" => {
                 local_nodes = true;
                 continue;
@@ -83,8 +92,11 @@ fn parse(mut args: impl Iterator<Item = String>) -> Result<Command, String> {
     let (Some(l1_rpc), Some(l1_beacon), Some(inbox), Some(host_socket), Some(promises)) =
         (l1_rpc, l1_beacon, inbox, host_socket, promises)
     else {
-        return Err("only --key-file and --allow-local-nodes can be left out".to_owned());
+        return Err("only --key-file, --relay and --allow-local-nodes can be left out".to_owned());
     };
+    if relay && key_file.is_none() {
+        return Err("--relay needs --key-file".to_owned());
+    }
     Ok(Command::Follow(Options {
         l1_rpc,
         l1_beacon,
@@ -92,6 +104,7 @@ fn parse(mut args: impl Iterator<Item = String>) -> Result<Command, String> {
         host_socket: host_socket.into(),
         promises: promises.into(),
         key_file: key_file.map(PathBuf::from),
+        relay,
         local_nodes,
     }))
 }
@@ -204,7 +217,14 @@ fn run(options: Options) -> OperatorExitCode {
                 promises,
                 local_nodes: options.local_nodes,
             };
-            follow(&source, &options.host_socket, POLL, key.map(Poster::new))
+            let poster = key.map(Poster::new).map(|poster| {
+                if options.relay {
+                    poster.relaying()
+                } else {
+                    poster
+                }
+            });
+            follow(&source, &options.host_socket, POLL, poster)
         }
         Err(e) => refused(&e),
     }
@@ -225,18 +245,25 @@ mod tests {
         parse(line.split_whitespace().map(str::to_owned))
     }
 
-    /// Only the key and local nodes are optional, and the address has 20
+    /// Only the key, relaying with it and local nodes are optional, and the address has 20
     /// bytes.
     #[test]
     fn command_lines() {
         let address = "0x".to_owned() + &"ab".repeat(20);
         let rest = format!("--inbox {address} --host-socket /s --promises /p");
         let all = format!("--l1-rpc http://a --l1-beacon http://b {rest}");
-        for (line, key_file, local_nodes) in [
-            (all.clone(), None, false),
+        for (line, key_file, relay, local_nodes) in [
+            (all.clone(), None, false, false),
+            (
+                format!("{all} --relay --key-file /k"),
+                Some("/k".into()),
+                true,
+                false,
+            ),
             (
                 format!("{all} --allow-local-nodes --key-file /k"),
                 Some("/k".into()),
+                false,
                 true,
             ),
         ] {
@@ -249,6 +276,7 @@ mod tests {
                     host_socket: "/s".into(),
                     promises: "/p".into(),
                     key_file,
+                    relay,
                     local_nodes,
                 })
             );
@@ -261,6 +289,7 @@ mod tests {
             &all.replace("--l1-beacon http://b", ""),
             &all.replace("--promises /p", ""),
             &format!("{all} --host-socket"),
+            &format!("{all} --relay"),
             &format!("{all} --state-file /x"),
         ] {
             assert!(parsed(bad).is_err(), "{bad}");

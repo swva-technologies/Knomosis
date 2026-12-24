@@ -12,8 +12,8 @@ It fixes who may post a turn, how that is drawn, when a turn closes, what
 a slot costs, what a poster earns and what a sequencer's promise is
 worth.
 
-**Status: approved by the owner on 2026-12-23, the points of section 9
-included.**
+**Status: approved by the owner on 2026-12-23, the points of section 10
+included.  Section 9 was written with DA.6d, on 2026-12-24.**
 
 ## 1. In one paragraph
 
@@ -127,7 +127,8 @@ price that pays for a quiet turn overcharges a busy one:
 `slots` is the number of slots the batch recorded.  48,000 gas is the
 posting (36,314 measured, 7,200 more after Glamsterdam) and one sixtieth
 of the claims of a period, rounded up.  DG.7 replaces it by the measured
-figure.  Of the 1.2, 1 pays the poster's cost, 0.1 is the poster's
+figures of the finished inbox, now 54,485 for a posting and 64,237 for a
+relayed batch.  Of the 1.2, 1 pays the poster's cost, 0.1 is the poster's
 margin, and 0.1 goes to the pool that pays watchers (DG.8).
 
 | Slots in the batch | Gas per slot | At 1 gwei |
@@ -154,7 +155,7 @@ blob.
   and not what it earns.
 - **It is paid what was charged, up to 1.1 times the cost.**  The poster
   is the sender in the batch's record.  A relayed batch pays its relayer
-  in the same way.
+  in the same way (section 9).
 - **Waiting for a dear block** raises the cost and the margin in the same
   proportion, by a tenth of the cost at most, and users with a lower
   limit drop out.
@@ -229,12 +230,82 @@ sequencers do.
 | `slotPrice_from_l1` | Two runs over the same L1 data charge the same price |
 | `poster_pay_le_charges` | A poster gets at most what its slots paid |
 | `poster_pay_le_cost_plus_margin` | and at most 1.1 times the formula's cost |
+| `relayed_included` | Every relayed batch runs in its turn, whoever has it |
+| `relayChoice_runs` | The actions a relayer picks all run at the price they have together |
 | `pool_covers_unspent_budget` | The pool always holds what unspent budget was bought for |
 
 The bonds, the draw's recording and the promises are Solidity.  SQ.2 is
 tested against runs of the Lean model.
 
-## 9. Points for the reviewer
+## 9. Relayed batches
+
+The queue takes one action at a time, from its owner's address on L1.  A
+user who has only a key on L2 needs another way past sequencers that leave
+its action out.  Anybody can be that way: `KnomosisInbox.relay` takes one
+blob of users' signed actions, from any address and without a bond.
+
+**Its place.**  A batch gets the first turn that opens 64 blocks later and
+has room for it behind the batches before it, in the range between the
+deposits and the holder's posting.  It takes whole segments.  No holder can
+refuse it, and an action in it that has already run does nothing.  A batch
+for a turn in which postings are paused is refused, because its blob would
+not outlive a claim.
+
+**What it costs.**  The caller pays 2,000 gas a slot at the block's base
+fee, times 9/8 for every turn the batch has to wait.  A full blob costs as
+much as a full queue, 2 million gas, so nobody fills the range for less.
+Without that fee, whoever keeps batches of worthless slots coming would shut
+everybody else out for the price of a blob a turn.
+
+The fee is locked in the inbox.  It is also part of the batch's cost, so the
+actions that run share it like the rest:
+
+    cost  = 48,000 gas · base fee + 131,072 · blob base fee + fee for the place
+    price = ⌈cost · 1.2 / slots⌉,  and the relayer gets ⌊cost · 1.1 / slots⌋
+
+A relayer gets no more for slots that do nothing, so it pays for its own
+padding.
+
+| Transfers in the batch | Fee for the place, gas | Each pays at 1 gwei |
+|---|---|---|
+| 1 | 16,000 | 0.000077 ETH |
+| 8 | 16,000 | 0.0000096 ETH |
+| 100 | 208,000 | 0.0000031 ETH |
+| 1,024 | 2,048,000 | 0.0000025 ETH |
+
+So a busy relayed batch is dearer than a holder's posting, and users have a
+reason to go through the holder first.  A transfer in the queue pays 20,000
+gas for its slot and 64,000 for its transaction.
+
+**Relay only.**  A signer can say that an action may run in a relayed batch
+and nowhere else.  A holder that copies it into its own posting then gets
+nothing for it, and the relayer keeps its pay.  Other actions a holder may
+run first, and the relayer carries that risk.
+
+**Who does it.**  `knomosis-l1 --relay`, on any node, with a key that has
+some ether and an account and needs no seat:
+
+1. The node's host keeps every action that its own ledger did not run: those
+   it sent to a turn's holder, those that came when nobody held the turn,
+   and those marked "relay only".
+2. When the next turn opens, what is left goes to the ledger, which knows
+   what has run since.  It picks the actions that all run, one behind the
+   other, at the price they have together (`relayChoice_runs`).  What the
+   holder ran and never posts comes back when its turn closes.
+3. The relayer sends them in one blob.  If it does not land in three blocks,
+   it goes out again at twice the fees, twice at most.
+
+A user of an honest node so waits for one missed turn, and then for the
+batch's place: 6 minutes and 13 to 19 more.  A node offers an action for
+eight turns, and its signer's last turn ends it sooner.
+
+**The relayer's risk.**  Its ether is out until the batch runs.  An action
+that its signer has spent or can no longer pay by then pays nothing.  A
+relayer that wants to be safe takes few actions of the same signer, or
+charges for the service elsewhere.  The inbox takes a batch from anybody, so
+users do not depend on any one of them.
+
+## 10. Points for the reviewer
 
 1. **The shared price of section 5** replaces a fixed gas per slot.
 2. **A bond of 4 ETH.**

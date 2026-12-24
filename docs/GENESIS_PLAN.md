@@ -4702,8 +4702,8 @@ false, and a claim that did not is safe.
 what one refutation decides.  `Runtime/ActionList.lean` is the model of
 what a turn runs, and `Bridge/Seats.lean` of whose turn it is: a closed
 turn is fixed by the L1 calls made before it closed (`order_from_l1`), and
-its queue and deposits run whatever its holder does (`queued_runs`,
-`deposit_runs`).
+its queue, deposits and relayed batches run whatever its holder does
+(`queued_runs`, `deposit_runs`, `relayed_included`).
 
 A period is 6 hours, 60 turns.  After it closes, anyone with a bond claims
 the root at the end of every segment of 8 slots in it.  Anyone may show in
@@ -4738,7 +4738,8 @@ L1 verifier; its soundness and completeness are theorems (§15B.2).
 
   * `KnomosisInbox`: what a turn runs.  First the queue, in which anybody
     puts an action for its own account without a signature, then the
-    bridge's deposits, then the blobs the holder posted.  It gives every
+    bridge's deposits, then blobs of users' signed actions that anybody
+    relayed for a fee, then the blobs the holder posted.  It gives every
     address its account number, and keeps L1's randomness, from which the
     holders of the turns are drawn.
   * `KnomosisSequencerBond`: the seats they are drawn from.  Anybody takes
@@ -5787,7 +5788,11 @@ may run in.  No signer pays more than that (`charge_le_signed_max`,
 `LegalKernel/Runtime/SignedLimits.lean`), and an action past its limits
 changes nothing, so its nonce is free for another (`past_limits_is_noop`).
 A third mark keeps an action out of a holder's posting; it is for actions
-that a relayer brings to L1 (plan unit DA.6d).
+that a relayer brings to L1.
+
+A relayed batch (`docs/planning/open_sequencing_design.md` §9) is priced and
+paid for in the same way, from its own record.  What the inbox took for its
+place is part of its cost, and both bounds above hold for its relayer.
 
 ### 15E.7 Opaques and axioms
 
@@ -6223,6 +6228,7 @@ one-line summary, and a link to the amending discussion.
 | 1.55     | 2026-12-24 | **A node needs nobody but L1** (unit DA.5 of the remediation plan).  `knomosis-l1` reads posted turns back from a beacon node, holds every blob to the hash L1 recorded, and the kernel process corrects its log to them.  A node that starts from nothing reaches the state roots of the node that posted, on the deployed contracts.  What L1 has finalised of a turn is settled: the kernel process never cuts its log there again. |
 | 1.56     | 2026-12-24 | **Several nodes, one ledger** (unit SQ.4 of the remediation plan).  Whoever holds a turn signs a promise for each action it runs and keeps it on disk until L1 has it.  The other nodes ask for the promises and run the actions at once, and a client's action goes on to the holder from whichever node it reached.  Two nodes on the deployed contracts take turns, show each action before it is on L1, and agree on every root after L1 has dropped blocks. |
 | 1.57     | 2026-12-24 | **L1's fees set the price of a slot, and posters are paid by rule** (units SQ.6, SQ.7a and SQ.7b of the remediation plan; design in `docs/planning/slot_price_design.md`).  A signed action pays for the slots it fills, at a price fixed by L1's record of its posting, and eleven twelfths of it go to whoever posted, in the same step.  `sellBudget` turns budget back into ETH, and `pool_covers_unspent_budget` proves that the gas pool can always pay.  The fixed action cost with its state cell, the gas pool's key, policy, caps and claims, the one sequencer's account and the swap reserve's switch are deleted, so every deployment runs one genesis and one policy table (§15E). |
+| 1.58     | 2026-12-24 | **Signed actions reach L1 without a sequencer** (unit DA.6d of the remediation plan; design in `docs/planning/open_sequencing_design.md` §9).  Anybody relays a blob of users' signed actions with `KnomosisInbox.relay`, for a fee and without a bond.  It gets a place between the deposits and the holder's posting, no holder can refuse it (`relayed_included`), and the actions that run pay its cost, the fee included, to whoever relayed it.  A node with `knomosis-l1 --relay` does that for actions that no holder has run within a turn. |
 
 ---
 
@@ -6318,8 +6324,10 @@ section reference.
 | `chain_accounting_equation`         | 15D     | deposited = withdrawn + escrow at every bridged resource after any log | proved (CB.4) |
 | `pool_covers_unspent_budget`        | 15E.5   | the gas pool holds one gwei for every unspent budget unit, over every runtime trace | proved (SQ.6) |
 | `posted_by_holder`                  | 15E.6   | a posting's price and its poster's account come from the call that posted it | proved (SQ.7a) |
+| `relayed_included`                  | 15B.3   | every slot of a relayed batch is in its turn's list, whoever has the turn | proved (DA.6d) |
+| `relayChoice_runs`                  | 15E.6   | the actions a relayer picks all run at the price they have together | proved (DA.6d) |
 | `poster_pay_le_charges`             | 15E.6   | an entry pays its poster at most what it charges | proved (SQ.6) |
-| `poster_pay_le_cost_plus_margin`    | 15E.6   | a turn pays its poster at most 1.1 times what its posting cost on L1 | proved (SQ.6) |
+| `poster_pay_le_cost_plus_margin`    | 15E.6   | a turn pays a poster or relayer at most 1.1 times what its batch cost on L1 | proved (SQ.6) |
 | `budget_changes_only_by_grant_or_charge` | 15E.4 | a budget moves only by a credit or by its owner's charge | proved (RX.9) |
 | `binaryTable_agrees`                | 8.5.3   | the binary's table admits a transfer, withdrawal, key replacement or swap only from its principal | proved (CB.5) |
 | `decode_encode_roundtrip`           | 8.8.6   | `decode (encode v) = .ok v`                               | WU 4.6                |

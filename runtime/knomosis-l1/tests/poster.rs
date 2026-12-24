@@ -40,6 +40,7 @@ fn expected(nonce: u64, data: Vec<u8>, blobs: &[BlobProver], doublings: u32) -> 
         },
         gas_limit: 250_000,
         to: ADDRESS,
+        value: 0,
         data,
     };
     format!(
@@ -97,8 +98,10 @@ fn a_turn_is_posted_until_it_lands() {
     chain.lock().unwrap().slots = 16;
     assert!(sent_at(6).is_empty());
     chain.lock().unwrap().slots = 0;
-    assert!(poster.tend(inbox, None, opening + 9).is_ok());
+    // The seat has nothing left to do only when nothing is due.
+    assert!(poster.tend(inbox, None, opening + 9).unwrap());
     assert!(chain.lock().unwrap().sent.is_empty());
+    assert!(!poster.tend(inbox, Some(&kept), opening + 9).unwrap());
 }
 
 /// A promise is signed as `KnomosisSequencerBond` reads it.

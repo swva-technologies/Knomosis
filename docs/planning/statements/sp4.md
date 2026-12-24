@@ -554,3 +554,75 @@ theorem signingInputWith_injective (hH : Hash32 H) (a₁ a₂ : Action) (s₁ s�
 ```
 
 New: `l₁` and `l₂`, and `l₁ = l₂` at the end.
+
+## DA.6d: signed actions that anybody brings to L1
+
+The design is `docs/planning/open_sequencing_design.md` §9.  Anybody may put
+one blob of users' signed actions in line, for a fee.  It runs in its own part
+of a turn, behind the queue and the deposits and before what the turn's holder
+posts.
+
+### What the reviewer is asked
+
+1. **No holder can keep a batch out.**  `relayed_included` says that every
+   slot of every batch the inbox took is in the list of its turn, at the
+   batch's own price.  The turn is fixed when L1 takes the batch.
+2. **No sequencer changes any of it.**  `entries_ignore_sequencers` now covers
+   the relayed batches too: without the calls of any sequencer they would be
+   the same, their prices included.
+3. **A relayer is paid by the same rule as a poster**, at most 1.1 times what
+   its batch cost.  The cost has the fee for the batch's place in it.  The
+   plan said that this fee is burned and left open who bears it.  It does
+   stay locked on L1, and the users of the batch share it.  If the relayer
+   bore it, nobody would relay.
+
+`poster_pay_le_charges` keeps its text.  The entries of relayed batches are
+among those it speaks of.
+
+### `relayed_included`
+status: proposed · unit: DA.6d
+
+```lean
+theorem relayed_included (R : InboxRules) (calls : List L1Call) :
+    ∀ r ∈ (ofCalls R calls).relays, ∀ i < r.slots.length,
+      (r.place.turn * Governance.slotsPerTurn + (ofCalls R calls).depositsEnd r.place.turn +
+          r.place.first + i,
+        .posted r.rates (blobRest r.slots i)) ∈ (ofCalls R calls).turnList r.place.turn
+```
+
+- **Witness.**  A batch in front of a posting; the `runtime-action-list` suite
+  adds two in a turn whose holder is silent.
+- **Consumer.**  `docs/TRUST_MODEL.md`; SQ.5 and OP.3 show it on a network.
+
+### `entries_ignore_sequencers`
+status: proposed · unit: DA.6d
+
+```lean
+theorem entries_ignore_sequencers (R : InboxRules) (calls : List L1Call) :
+    let quiet := calls.filter (!L1Call.ofSequencer ·)
+    (ofCalls R calls).queue = (ofCalls R quiet).queue ∧
+      (ofCalls R calls).deposits = (ofCalls R quiet).deposits ∧
+      (ofCalls R calls).relays = (ofCalls R quiet).relays
+```
+
+New: the last line.
+
+### `poster_pay_le_cost_plus_margin`
+status: proposed · unit: DA.6d
+
+```lean
+theorem poster_pay_le_cost_plus_margin (R : InboxRules) (calls : List L1Call) :
+    let s := ofCalls R calls
+    (∀ p ∈ s.postings, ∃ before c after, calls = before ++ c :: after ∧
+      c.msg = .post p.turn p.slots ∧
+      10 * (10 ^ 9 * s.paidIn p.turn (s.entriesEnd p.turn) p.slots.length) ≤
+        11 * (((ofCalls R before).feesOf c).cost p.slots.length).wei) ∧
+    ∀ r ∈ s.relays, ∃ before c after latest, calls = before ++ c :: after ∧
+      c.msg = .relay r.slots latest ∧
+      10 * (10 ^ 9 * s.paidIn r.place.turn (s.depositsEnd r.place.turn + r.place.first)
+          r.slots.length) ≤
+        11 * (((ofCalls R before).relayFees c r.slots latest).cost r.slots.length).wei
+```
+
+New: the half about relayed batches.  Each half now sums the slots of one
+batch (`paidIn`), because a turn can have several.

@@ -153,6 +153,7 @@ fn open_turn(
         lease: 24 * 3600,
         fees: PostingFees::default(),
         entries,
+        relayed: Vec::new(),
         posted: None,
     };
     accepted(&kernel.follow(&request.payload())?)?;

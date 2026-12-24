@@ -15,9 +15,10 @@ import LegalKernel.Meta.Attributes
 LegalKernel.Runtime.SlotPrice: what a slot of a posting costs, and what
 its poster gets (Genesis Plan §15B.5; `docs/planning/slot_price_design.md`).
 
-The slots of a posting share its cost.  Every input is in L1's record of
-the posting, so no cell of the state holds a price and no sequencer sets
-one.  A budget unit is one gwei of prepaid ETH.
+The slots of a posting share its cost, and those of a relayed batch share
+its cost and the fee for its place.  Every input is in L1's record of the
+batch, so no cell of the state holds a price and no sequencer sets one.  A
+budget unit is one gwei of prepaid ETH.
 
 This module is **not** part of the trusted computing base.
 -/
@@ -37,6 +38,8 @@ structure PostingCost where
   baseFee : Nat
   /-- The blob base fee of its block, in wei. -/
   blobBaseFee : Nat
+  /-- What the inbox took for the place of a relayed batch, in wei. -/
+  placeFee : Nat := 0
   deriving Repr, DecidableEq
 
 namespace PostingCost
@@ -49,7 +52,7 @@ def gasOfBlob : Nat := 131072
 
 /-- What the posting costs its poster on L1, in wei. -/
 def wei (c : PostingCost) : Nat :=
-  gasOfPosting * c.baseFee + c.blobs * gasOfBlob * c.blobBaseFee
+  gasOfPosting * c.baseFee + c.blobs * gasOfBlob * c.blobBaseFee + c.placeFee
 
 /-- Ten slots' worth of wei in a budget unit, for each slot: what the cost
     is divided by. -/
@@ -94,7 +97,7 @@ def pay (c : PostingCost) : Nat := 11 * c.wei / c.tenths
 
 end PostingCost
 
-/-- What L1 says of a turn's price but for the number of slots: who posts,
+/-- What L1 says of a batch's price but for the number of slots: who posts,
     and the fees. -/
 structure PostingFees where
   /-- The account of whoever posts. -/
@@ -103,17 +106,19 @@ structure PostingFees where
   baseFee : Nat
   /-- The blob base fee, in wei. -/
   blobBaseFee : Nat
+  /-- What the inbox took for its place, in wei, if it is a relayed batch. -/
+  relay? : Option Nat := none
   deriving Repr, DecidableEq
 
-/-- The cost of a posting of `slots` slots, which fill their blobs one after
+/-- The cost of a batch of `slots` slots, which fill their blobs one after
     the other. -/
-def postingCost (slots baseFee blobBaseFee : Nat) : PostingCost :=
-  ⟨slots, (slots + (slotsPerBlob - 1)) / slotsPerBlob, baseFee, blobBaseFee⟩
+def PostingFees.cost (fees : PostingFees) (slots : Nat) : PostingCost :=
+  ⟨slots, (slots + (slotsPerBlob - 1)) / slotsPerBlob, fees.baseFee, fees.blobBaseFee,
+    fees.relay?.getD 0⟩
 
-/-- What a slot costs and pays in a posting of `slots` slots. -/
+/-- What a slot costs and pays in a batch of `slots` slots. -/
 def PostingFees.rates (fees : PostingFees) (slots : Nat) : SlotRates :=
-  let cost := postingCost slots fees.baseFee fees.blobBaseFee
-  ⟨cost.price, cost.pay, fees.poster⟩
+  ⟨(fees.cost slots).price, (fees.cost slots).pay, fees.poster, fees.relay?.isSome⟩
 
 end Runtime
 end LegalKernel

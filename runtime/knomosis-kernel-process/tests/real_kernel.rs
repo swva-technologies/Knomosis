@@ -17,8 +17,8 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 use knomosis_kernel_process::wire::{
-    FollowRequest, Followed, InboxEntry, PostedSlots, PostingFees, SettleRequest, Status,
-    SLOT_BYTES,
+    FollowRequest, Followed, InboxEntry, PostedSlots, PostingFees, RelayRequest, Relayable,
+    RelayedSlots, SettleRequest, Status, SLOT_BYTES,
 };
 use knomosis_kernel_process::{KernelCommand, KernelProcess, KernelProcessError, Query};
 
@@ -89,8 +89,16 @@ fn a_turn_is_followed() {
             // Resource 0, account 9, amount 7, deposit 0.
             action: vec![13, 0, 1, 9, 1, 7, 0],
         }],
+        relayed: vec![RelayedSlots {
+            posted: PostedSlots {
+                first: 8,
+                elements: vec![0; SLOT_BYTES],
+            },
+            fees: PostingFees::default(),
+            place_fee: 1 << 70,
+        }],
         posted: Some(PostedSlots {
-            first: 8,
+            first: 16,
             elements: vec![0; 8 * SLOT_BYTES],
         }),
     };
@@ -105,6 +113,18 @@ fn a_turn_is_followed() {
     turn.entries.clear();
     assert_eq!(stands(&SettleRequest { turn: 1 }.payload()), (1, 1, 1));
     assert_eq!(stands(&turn.payload()), (1, 1, 1));
+
+    // What is no action is not relayed.
+    let request = RelayRequest {
+        turn: 4,
+        waits: 0,
+        fees: PostingFees::default(),
+        actions: vec![&[1, 2, 3], &[]],
+    };
+    let reply = kernel.follow(&request.payload()).unwrap();
+    assert_eq!(reply.status, Status::Ok);
+    let batch = Relayable::parse(&reply.text).unwrap();
+    assert_eq!((batch.chosen, batch.elements), (vec![], vec![]));
 }
 
 /// Two writers never share a log; when the first is gone the second may

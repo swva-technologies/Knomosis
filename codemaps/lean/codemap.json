@@ -15,11 +15,11 @@
       "**/*.lean"
     ],
     "digest_algorithm": "sha256",
-    "source_digest": "0bbd9f05f1654bfd26cc251e35d31aa205951d4722d086a716ee0fad8af37885"
+    "source_digest": "89ee49036ad941e26e88a0534d4e9dc26ad5ec872e2319e8186981cd3bc917a3"
   },
   "summary": {
-    "module_count": 351,
-    "declaration_count": 5732
+    "module_count": 352,
+    "declaration_count": 5774
   },
   "modules": [
     {
@@ -332,13 +332,13 @@
         {
           "kind": "namespace",
           "name": "LegalKernel",
-          "line": 298,
+          "line": 299,
           "called": []
         },
         {
           "kind": "def",
           "name": "kernelVersion",
-          "line": 314,
+          "line": 315,
           "called": [
             "LegalKernel"
           ]
@@ -2266,13 +2266,14 @@
           "called": [
             "ActorId",
             "charge",
-            "pay"
+            "pay",
+            "relayed"
           ]
         },
         {
           "kind": "def",
           "name": "Terms.payTo",
-          "line": 105,
+          "line": 108,
           "called": [
             "ActorId",
             "Terms"
@@ -2281,29 +2282,31 @@
         {
           "kind": "structure",
           "name": "SlotRates",
-          "line": 109,
+          "line": 112,
           "called": [
             "ActorId",
             "pay",
-            "price"
+            "price",
+            "relayed"
           ]
         },
         {
           "kind": "def",
           "name": "SlotRates.terms",
-          "line": 119,
+          "line": 124,
           "called": [
             "SlotRates",
             "Terms",
             "charge",
             "pay",
-            "rates"
+            "rates",
+            "relayed"
           ]
         },
         {
           "kind": "inductive",
           "name": "Origin",
-          "line": 123,
+          "line": 129,
           "called": [
             "Limits",
             "Nonce",
@@ -2316,7 +2319,7 @@
         {
           "kind": "structure",
           "name": "LedgerAction",
-          "line": 138,
+          "line": 144,
           "called": [
             "Action",
             "ActorId",
@@ -2327,7 +2330,7 @@
         {
           "kind": "def",
           "name": "SignedAction.toLedger",
-          "line": 148,
+          "line": 154,
           "called": [
             "LedgerAction",
             "SignedAction",
@@ -2338,7 +2341,7 @@
         {
           "kind": "def",
           "name": "LedgerAction.terms",
-          "line": 154,
+          "line": 160,
           "called": [
             "LedgerAction",
             "Terms",
@@ -2348,7 +2351,7 @@
         {
           "kind": "def",
           "name": "LedgerAction.useNonce",
-          "line": 160,
+          "line": 166,
           "called": [
             "ExtendedState",
             "LedgerAction",
@@ -2359,7 +2362,7 @@
         {
           "kind": "theorem",
           "name": "LedgerAction.expectsNonce_useNonce",
-          "line": 166,
+          "line": 172,
           "called": [
             "ActorId",
             "ExtendedState",
@@ -2374,7 +2377,7 @@
         {
           "kind": "def",
           "name": "isMetaPolicyAction",
-          "line": 232,
+          "line": 238,
           "called": [
             "Action"
           ]
@@ -2382,7 +2385,7 @@
         {
           "kind": "def",
           "name": "localPolicyPermits",
-          "line": 253,
+          "line": 259,
           "called": [
             "Action",
             "ActorId",
@@ -2395,7 +2398,7 @@
         {
           "kind": "instance",
           "name": "instDecidableLocalPolicyPermits",
-          "line": 265,
+          "line": 271,
           "called": [
             "Action",
             "ActorId",
@@ -2407,7 +2410,7 @@
         {
           "kind": "def",
           "name": "Authentic",
-          "line": 277,
+          "line": 283,
           "called": [
             "ExtendedState",
             "LedgerAction",
@@ -2423,7 +2426,7 @@
         {
           "kind": "instance",
           "name": "instDecidableAuthentic",
-          "line": 287,
+          "line": 293,
           "called": [
             "Authentic",
             "ExtendedState",
@@ -2439,7 +2442,7 @@
         {
           "kind": "def",
           "name": "AdmissibleWith",
-          "line": 315,
+          "line": 321,
           "called": [
             "Action.toTransition",
             "Authentic",
@@ -2455,7 +2458,7 @@
         {
           "kind": "instance",
           "name": "instDecidableAdmissibleWith",
-          "line": 346,
+          "line": 352,
           "called": [
             "AdmissibleWith",
             "AuthorityPolicy",
@@ -2469,7 +2472,7 @@
         {
           "kind": "def",
           "name": "Admissible",
-          "line": 365,
+          "line": 371,
           "called": [
             "AdmissibleWith",
             "AuthorityPolicy",
@@ -2481,7 +2484,7 @@
         {
           "kind": "theorem",
           "name": "admissible_authorized",
-          "line": 383,
+          "line": 389,
           "called": [
             "Admissible",
             "AuthorityPolicy",
@@ -2492,7 +2495,7 @@
         {
           "kind": "theorem",
           "name": "admissible_pre",
-          "line": 394,
+          "line": 400,
           "called": [
             "Action.toTransition",
             "Admissible",
@@ -2504,7 +2507,7 @@
         {
           "kind": "theorem",
           "name": "admissible_localPolicy",
-          "line": 405,
+          "line": 411,
           "called": [
             "Admissible",
             "AuthorityPolicy",
@@ -2516,7 +2519,7 @@
         {
           "kind": "theorem",
           "name": "admissibleWith_localPolicy",
-          "line": 414,
+          "line": 420,
           "called": [
             "AdmissibleWith",
             "AuthorityPolicy",
@@ -2531,7 +2534,7 @@
         {
           "kind": "def",
           "name": "applyActionToRegistry",
-          "line": 454,
+          "line": 460,
           "called": [
             "Action",
             "KeyRegistry",
@@ -2553,7 +2556,7 @@
         {
           "kind": "def",
           "name": "applyActionToLocalPolicies",
-          "line": 497,
+          "line": 503,
           "called": [
             "Action",
             "ActorId",
@@ -2577,7 +2580,7 @@
         {
           "kind": "def",
           "name": "apply_admissible_with",
-          "line": 539,
+          "line": 545,
           "called": [
             "Action.toTransition",
             "AdmissibleWith",
@@ -2596,7 +2599,7 @@
         {
           "kind": "theorem",
           "name": "apply_admissible_with_base",
-          "line": 574,
+          "line": 580,
           "called": [
             "Action.toTransition",
             "AdmissibleWith",
@@ -2614,7 +2617,7 @@
         {
           "kind": "def",
           "name": "apply_admissible",
-          "line": 592,
+          "line": 598,
           "called": [
             "Admissible",
             "AuthorityPolicy",
@@ -2627,7 +2630,7 @@
         {
           "kind": "theorem",
           "name": "apply_admissible_base",
-          "line": 608,
+          "line": 614,
           "called": [
             "Action.toTransition",
             "Admissible",
@@ -2642,7 +2645,7 @@
         {
           "kind": "theorem",
           "name": "apply_admissible_registry",
-          "line": 623,
+          "line": 629,
           "called": [
             "Admissible",
             "AuthorityPolicy",
@@ -2655,7 +2658,7 @@
         {
           "kind": "theorem",
           "name": "expectsNonce_after_apply_admissible_other",
-          "line": 635,
+          "line": 641,
           "called": [
             "ActorId",
             "Admissible",
@@ -2671,7 +2674,7 @@
         {
           "kind": "theorem",
           "name": "nonce_isolation",
-          "line": 658,
+          "line": 664,
           "called": [
             "ActorId",
             "ExtendedState",
@@ -2683,7 +2686,7 @@
         {
           "kind": "theorem",
           "name": "replaceKey_updates_registry",
-          "line": 669,
+          "line": 675,
           "called": [
             "ActorId",
             "Admissible",
@@ -2701,7 +2704,7 @@
         {
           "kind": "theorem",
           "name": "non_registry_mutating_preserves_registry",
-          "line": 693,
+          "line": 699,
           "called": [
             "Admissible",
             "AuthorityPolicy",
@@ -2728,7 +2731,7 @@
         {
           "kind": "theorem",
           "name": "non_replaceKey_preserves_registry",
-          "line": 738,
+          "line": 744,
           "called": [
             "Admissible",
             "AuthorityPolicy",
@@ -2741,7 +2744,7 @@
         {
           "kind": "theorem",
           "name": "replaceKey_other_actor_untouched",
-          "line": 749,
+          "line": 755,
           "called": [
             "ActorId",
             "Admissible",
@@ -2759,7 +2762,7 @@
         {
           "kind": "theorem",
           "name": "registerIdentity_updates_registry",
-          "line": 770,
+          "line": 776,
           "called": [
             "ActorId",
             "Admissible",
@@ -2777,7 +2780,7 @@
         {
           "kind": "theorem",
           "name": "registerIdentity_other_actor_untouched",
-          "line": 787,
+          "line": 793,
           "called": [
             "ActorId",
             "Admissible",
@@ -2795,7 +2798,7 @@
         {
           "kind": "theorem",
           "name": "localPolicy_meta_action_independent",
-          "line": 836,
+          "line": 842,
           "called": [
             "Action",
             "ActorId",
@@ -2809,7 +2812,7 @@
         {
           "kind": "theorem",
           "name": "localPolicyPermits_no_policy",
-          "line": 853,
+          "line": 859,
           "called": [
             "Action",
             "ActorId",
@@ -2822,7 +2825,7 @@
         {
           "kind": "theorem",
           "name": "declareLocalPolicy_updates_localPolicies",
-          "line": 877,
+          "line": 883,
           "called": [
             "ActorId",
             "Admissible",
@@ -2841,7 +2844,7 @@
         {
           "kind": "theorem",
           "name": "revokeLocalPolicy_clears_localPolicies",
-          "line": 895,
+          "line": 901,
           "called": [
             "ActorId",
             "Admissible",
@@ -2859,7 +2862,7 @@
         {
           "kind": "theorem",
           "name": "non_meta_preserves_localPolicies",
-          "line": 911,
+          "line": 917,
           "called": [
             "Admissible",
             "AuthorityPolicy",
@@ -2886,7 +2889,7 @@
         {
           "kind": "theorem",
           "name": "localPolicies_other_actor_untouched",
-          "line": 944,
+          "line": 950,
           "called": [
             "ActorId",
             "Admissible",
@@ -2916,7 +2919,7 @@
         {
           "kind": "theorem",
           "name": "apply_admissible_localPolicies",
-          "line": 986,
+          "line": 992,
           "called": [
             "Admissible",
             "AuthorityPolicy",
@@ -2929,7 +2932,7 @@
         {
           "kind": "class",
           "name": "RegistryPreserving",
-          "line": 1028,
+          "line": 1034,
           "called": [
             "Action",
             "KeyRegistry",
@@ -2939,7 +2942,7 @@
         {
           "kind": "instance",
           "name": "transfer_registryPreserving",
-          "line": 1046,
+          "line": 1052,
           "called": [
             "ActorId",
             "Amount",
@@ -2951,7 +2954,7 @@
         {
           "kind": "instance",
           "name": "mint_registryPreserving",
-          "line": 1052,
+          "line": 1058,
           "called": [
             "ActorId",
             "Amount",
@@ -2963,7 +2966,7 @@
         {
           "kind": "instance",
           "name": "burn_registryPreserving",
-          "line": 1058,
+          "line": 1064,
           "called": [
             "ActorId",
             "Amount",
@@ -2975,7 +2978,7 @@
         {
           "kind": "instance",
           "name": "freezeResource_registryPreserving",
-          "line": 1064,
+          "line": 1070,
           "called": [
             "RegistryPreserving",
             "ResourceId",
@@ -2985,7 +2988,7 @@
         {
           "kind": "instance",
           "name": "reward_registryPreserving",
-          "line": 1069,
+          "line": 1075,
           "called": [
             "ActorId",
             "Amount",
@@ -2997,7 +3000,7 @@
         {
           "kind": "instance",
           "name": "distributeOthers_registryPreserving",
-          "line": 1075,
+          "line": 1081,
           "called": [
             "ActorId",
             "Amount",
@@ -3009,7 +3012,7 @@
         {
           "kind": "instance",
           "name": "proportionalDilute_registryPreserving",
-          "line": 1081,
+          "line": 1087,
           "called": [
             "ActorId",
             "Amount",
@@ -3021,7 +3024,7 @@
         {
           "kind": "instance",
           "name": "deposit_registryPreserving",
-          "line": 1087,
+          "line": 1093,
           "called": [
             "ActorId",
             "Amount",
@@ -3033,7 +3036,7 @@
         {
           "kind": "instance",
           "name": "withdraw_registryPreserving",
-          "line": 1094,
+          "line": 1100,
           "called": [
             "ActorId",
             "Amount",
@@ -3045,7 +3048,7 @@
         {
           "kind": "instance",
           "name": "declareLocalPolicy_registryPreserving",
-          "line": 1102,
+          "line": 1108,
           "called": [
             "LocalPolicy",
             "RegistryPreserving",
@@ -3055,7 +3058,7 @@
         {
           "kind": "instance",
           "name": "revokeLocalPolicy_registryPreserving",
-          "line": 1107,
+          "line": 1113,
           "called": [
             "RegistryPreserving"
           ]
@@ -3063,7 +3066,7 @@
         {
           "kind": "instance",
           "name": "depositWithFee_registryPreserving",
-          "line": 1112,
+          "line": 1118,
           "called": [
             "ActorId",
             "Amount",
@@ -3074,7 +3077,7 @@
         {
           "kind": "instance",
           "name": "topUpActionBudget_registryPreserving",
-          "line": 1120,
+          "line": 1126,
           "called": [
             "ActorId",
             "RegistryPreserving",
@@ -3084,7 +3087,7 @@
         {
           "kind": "instance",
           "name": "sellBudget_registryPreserving",
-          "line": 1125,
+          "line": 1131,
           "called": [
             "RegistryPreserving",
             "units"
@@ -3093,7 +3096,7 @@
         {
           "kind": "instance",
           "name": "reclaimAmmReserves_registryPreserving",
-          "line": 1131,
+          "line": 1137,
           "called": [
             "ActorId",
             "Amount",
@@ -3105,7 +3108,7 @@
         {
           "kind": "instance",
           "name": "reserveSwap_registryPreserving",
-          "line": 1138,
+          "line": 1144,
           "called": [
             "ActorId",
             "Amount",
@@ -31988,7 +31991,7 @@
     {
       "module": "LegalKernel.Meta.Witnesses",
       "path": "LegalKernel/Meta/Witnesses.lean",
-      "declaration_count": 112,
+      "declaration_count": 113,
       "declarations": [
         {
           "kind": "namespace",
@@ -32714,7 +32717,7 @@
         {
           "kind": "theorem",
           "name": "order_from_l1_witness",
-          "line": 498,
+          "line": 499,
           "called": [
             "listWitnessCalls",
             "listWitnessRules"
@@ -32723,7 +32726,7 @@
         {
           "kind": "theorem",
           "name": "entries_ignore_sequencers_witness",
-          "line": 504,
+          "line": 505,
           "called": [
             "listWitnessCalls",
             "listWitnessRules"
@@ -32732,7 +32735,7 @@
         {
           "kind": "theorem",
           "name": "queued_runs_witness",
-          "line": 510,
+          "line": 511,
           "called": [
             "listWitnessCalls",
             "listWitnessRules"
@@ -32741,7 +32744,16 @@
         {
           "kind": "theorem",
           "name": "deposit_runs_witness",
-          "line": 518,
+          "line": 519,
+          "called": [
+            "listWitnessCalls",
+            "listWitnessRules"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "relayed_included_witness",
+          "line": 524,
           "called": [
             "listWitnessCalls",
             "listWitnessRules"
@@ -32750,7 +32762,7 @@
         {
           "kind": "theorem",
           "name": "posted_by_holder_witness",
-          "line": 523,
+          "line": 531,
           "called": [
             "listWitnessCalls",
             "listWitnessRules"
@@ -32759,7 +32771,7 @@
         {
           "kind": "theorem",
           "name": "poster_pay_le_charges_witness",
-          "line": 528,
+          "line": 536,
           "called": [
             "listWitnessCalls",
             "listWitnessRules",
@@ -32769,7 +32781,7 @@
         {
           "kind": "theorem",
           "name": "poster_pay_le_cost_plus_margin_witness",
-          "line": 537,
+          "line": 545,
           "called": [
             "holder_fixed",
             "listWitnessCalls",
@@ -32779,7 +32791,7 @@
         {
           "kind": "theorem",
           "name": "holder_fixed_witness",
-          "line": 547,
+          "line": 552,
           "called": [
             "holder_fixed"
           ]
@@ -32787,7 +32799,7 @@
         {
           "kind": "theorem",
           "name": "queuedWitness_runs",
-          "line": 553,
+          "line": 558,
           "called": [
             "binaryCfg",
             "witnessGenesis"
@@ -32796,7 +32808,7 @@
         {
           "kind": "theorem",
           "name": "queued_ignores_nonce_witness",
-          "line": 559,
+          "line": 564,
           "called": [
             "advanceNonce",
             "binaryCfg",
@@ -32806,7 +32818,7 @@
         {
           "kind": "theorem",
           "name": "queued_needs_no_budget_witness",
-          "line": 565,
+          "line": 570,
           "called": [
             "binaryCfg",
             "queuedWitness_runs"
@@ -32815,7 +32827,7 @@
         {
           "kind": "theorem",
           "name": "disabled_key_never_signs_witness",
-          "line": 571,
+          "line": 576,
           "called": [
             "action",
             "binaryCfg",
@@ -32828,7 +32840,7 @@
         {
           "kind": "def",
           "name": "limitedSend",
-          "line": 579,
+          "line": 584,
           "called": [
             "SignedAction",
             "action",
@@ -32840,7 +32852,7 @@
         {
           "kind": "theorem",
           "name": "limitedSend_runs",
-          "line": 584,
+          "line": 589,
           "called": [
             "binaryCfg",
             "witnessGenesis",
@@ -32850,7 +32862,7 @@
         {
           "kind": "theorem",
           "name": "charge_le_signed_max_witness",
-          "line": 589,
+          "line": 594,
           "called": [
             "binaryCfg",
             "limitedSend",
@@ -32862,7 +32874,7 @@
         {
           "kind": "theorem",
           "name": "past_limits_is_noop_witness",
-          "line": 595,
+          "line": 600,
           "called": [
             "binaryCfg",
             "charge",
@@ -32873,7 +32885,7 @@
         {
           "kind": "abbrev",
           "name": "acceptAll",
-          "line": 601,
+          "line": 606,
           "called": [
             "PublicKey",
             "Signature"
@@ -32882,7 +32894,7 @@
         {
           "kind": "def",
           "name": "nonceWitnessGenesis",
-          "line": 605,
+          "line": 610,
           "called": [
             "ExtendedState",
             "ExtendedState.empty",
@@ -32892,13 +32904,13 @@
         {
           "kind": "def",
           "name": "l1WitnessRecord",
-          "line": 616,
+          "line": 621,
           "called": []
         },
         {
           "kind": "theorem",
           "name": "l1WitnessRecord_accepted",
-          "line": 620,
+          "line": 625,
           "called": [
             "DepositRecord.amountAt",
             "bridgedResources",
@@ -32909,7 +32921,7 @@
         {
           "kind": "theorem",
           "name": "l1Witness_deployment",
-          "line": 631,
+          "line": 636,
           "called": [
             "ExtendedState.empty",
             "binaryCfg",
@@ -32921,7 +32933,7 @@
         {
           "kind": "def",
           "name": "l1WitnessList",
-          "line": 638,
+          "line": 643,
           "called": [
             "deposit"
           ]
@@ -32929,7 +32941,7 @@
         {
           "kind": "theorem",
           "name": "l1WitnessList_callers",
-          "line": 642,
+          "line": 647,
           "called": [
             "action",
             "l1WitnessList"
@@ -32938,7 +32950,7 @@
         {
           "kind": "theorem",
           "name": "only_recorded_deposits_credited_witness",
-          "line": 651,
+          "line": 656,
           "called": [
             "binaryCfg",
             "l1WitnessList",
@@ -32951,7 +32963,7 @@
         {
           "kind": "theorem",
           "name": "deposit_always_applies_witness",
-          "line": 658,
+          "line": 663,
           "called": [
             "binaryCfg",
             "l1WitnessList",
@@ -32964,7 +32976,7 @@
         {
           "kind": "def",
           "name": "freezeAt",
-          "line": 665,
+          "line": 670,
           "called": [
             "LedgerAction",
             "action",
@@ -32975,7 +32987,7 @@
         {
           "kind": "theorem",
           "name": "nonceWitness_adm0",
-          "line": 669,
+          "line": 674,
           "called": [
             "AuthorityPolicy.unrestricted",
             "BridgeAdmissibleWith",
@@ -32987,7 +32999,7 @@
         {
           "kind": "abbrev",
           "name": "nonceWitness1",
-          "line": 674,
+          "line": 679,
           "called": [
             "AuthorityPolicy.unrestricted",
             "ExtendedState",
@@ -33001,7 +33013,7 @@
         {
           "kind": "theorem",
           "name": "nonceWitness_adm1",
-          "line": 679,
+          "line": 684,
           "called": [
             "AuthorityPolicy.unrestricted",
             "BridgeAdmissibleWith",
@@ -33013,7 +33025,7 @@
         {
           "kind": "abbrev",
           "name": "nonceWitness2",
-          "line": 684,
+          "line": 689,
           "called": [
             "AuthorityPolicy.unrestricted",
             "ExtendedState",
@@ -33027,7 +33039,7 @@
         {
           "kind": "theorem",
           "name": "nonceWitness_adm2",
-          "line": 689,
+          "line": 694,
           "called": [
             "AuthorityPolicy.unrestricted",
             "BridgeAdmissibleWith",
@@ -33040,7 +33052,7 @@
         {
           "kind": "theorem",
           "name": "expectsNonce_le_of_reachableIn_witness",
-          "line": 695,
+          "line": 700,
           "called": [
             "AuthorityPolicy.unrestricted",
             "acceptAll",
@@ -33057,19 +33069,19 @@
         {
           "kind": "def",
           "name": "refusedExt",
-          "line": 705,
+          "line": 710,
           "called": []
         },
         {
           "kind": "def",
           "name": "acceptedExt",
-          "line": 708,
+          "line": 713,
           "called": []
         },
         {
           "kind": "theorem",
           "name": "ext_impl_noop_if_not_pre_witness",
-          "line": 712,
+          "line": 717,
           "called": [
             "ExtendedState.empty",
             "refusedExt"
@@ -33078,7 +33090,7 @@
         {
           "kind": "theorem",
           "name": "ext_impl_refines_spec_witness",
-          "line": 718,
+          "line": 723,
           "called": [
             "ExtendedState.empty",
             "acceptedExt"
@@ -33087,7 +33099,7 @@
         {
           "kind": "def",
           "name": "acceptAllCfg",
-          "line": 723,
+          "line": 728,
           "called": [
             "AuthorityPolicy.unrestricted",
             "acceptAll",
@@ -33098,7 +33110,7 @@
         {
           "kind": "theorem",
           "name": "firstFreezeAdmitted",
-          "line": 727,
+          "line": 732,
           "called": [
             "acceptAllCfg",
             "freezeAt",
@@ -33109,7 +33121,7 @@
         {
           "kind": "theorem",
           "name": "ext_invariant_preservation_witness",
-          "line": 734,
+          "line": 739,
           "called": [
             "BalancesBounded",
             "acceptAllCfg",
@@ -33124,7 +33136,7 @@
         {
           "kind": "theorem",
           "name": "firstFreezeBudgeted",
-          "line": 743,
+          "line": 748,
           "called": [
             "AuthorityPolicy.unrestricted",
             "acceptAll",
@@ -33137,7 +33149,7 @@
         {
           "kind": "theorem",
           "name": "runtimeStep_ext_witness",
-          "line": 749,
+          "line": 754,
           "called": [
             "LegalKernel.Meta.Witnesses",
             "acceptAllCfg",
@@ -33266,7 +33278,7 @@
     {
       "module": "LegalKernel.Runtime.ActionList",
       "path": "LegalKernel/Runtime/ActionList.lean",
-      "declaration_count": 54,
+      "declaration_count": 72,
       "declarations": [
         {
           "kind": "namespace",
@@ -33286,9 +33298,32 @@
           ]
         },
         {
+          "kind": "def",
+          "name": "relayLane",
+          "line": 44,
+          "called": [
+            "Lane",
+            "slotsPerBlob"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "relaySlotGas",
+          "line": 48,
+          "called": []
+        },
+        {
+          "kind": "def",
+          "name": "relayFee",
+          "line": 52,
+          "called": [
+            "relaySlotGas"
+          ]
+        },
+        {
           "kind": "inductive",
           "name": "L1Msg",
-          "line": 43,
+          "line": 56,
           "called": [
             "Action",
             "Amount",
@@ -33304,7 +33339,7 @@
         {
           "kind": "structure",
           "name": "L1Call",
-          "line": 57,
+          "line": 72,
           "called": [
             "EthAddress",
             "L1Msg"
@@ -33313,7 +33348,7 @@
         {
           "kind": "structure",
           "name": "DepositEntry",
-          "line": 72,
+          "line": 87,
           "called": [
             "L1Deposit",
             "Placement",
@@ -33323,8 +33358,20 @@
         },
         {
           "kind": "structure",
+          "name": "RelayEntry",
+          "line": 94,
+          "called": [
+            "Placement",
+            "SlotRates",
+            "Stream",
+            "place",
+            "rates"
+          ]
+        },
+        {
+          "kind": "structure",
           "name": "Posting",
-          "line": 79,
+          "line": 103,
           "called": [
             "SlotRates",
             "Stream",
@@ -33334,7 +33381,7 @@
         {
           "kind": "structure",
           "name": "InboxRules",
-          "line": 88,
+          "line": 112,
           "called": [
             "EthAddress",
             "bridge",
@@ -33345,11 +33392,12 @@
         {
           "kind": "structure",
           "name": "L1Inbox",
-          "line": 98,
+          "line": 122,
           "called": [
             "DepositEntry",
             "Inbox",
             "Posting",
+            "RelayEntry",
             "Seat",
             "seats"
           ]
@@ -33357,13 +33405,22 @@
         {
           "kind": "namespace",
           "name": "L1Inbox",
-          "line": 110,
+          "line": 136,
           "called": []
         },
         {
           "kind": "def",
           "name": "depositPlaces",
-          "line": 115,
+          "line": 141,
+          "called": [
+            "L1Inbox",
+            "Placement"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "relayPlaces",
+          "line": 144,
           "called": [
             "L1Inbox",
             "Placement"
@@ -33372,7 +33429,7 @@
         {
           "kind": "def",
           "name": "record",
-          "line": 118,
+          "line": 147,
           "called": [
             "L1Deposit",
             "L1Inbox"
@@ -33381,13 +33438,23 @@
         {
           "kind": "def",
           "name": "wholeSegments",
-          "line": 121,
+          "line": 150,
           "called": []
         },
         {
           "kind": "def",
           "name": "queueEnd",
-          "line": 124,
+          "line": 153,
+          "called": [
+            "L1Inbox",
+            "usedIn",
+            "wholeSegments"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "depositsEnd",
+          "line": 156,
           "called": [
             "L1Inbox",
             "usedIn",
@@ -33397,17 +33464,16 @@
         {
           "kind": "def",
           "name": "entriesEnd",
-          "line": 127,
+          "line": 161,
           "called": [
             "L1Inbox",
-            "usedIn",
-            "wholeSegments"
+            "usedIn"
           ]
         },
         {
           "kind": "def",
           "name": "postedIn",
-          "line": 131,
+          "line": 165,
           "called": [
             "L1Inbox",
             "Posting"
@@ -33415,22 +33481,80 @@
         },
         {
           "kind": "def",
+          "name": "feesOf",
+          "line": 171,
+          "called": [
+            "L1Call",
+            "L1Inbox",
+            "PostingFees",
+            "bridgeActor"
+          ]
+        },
+        {
+          "kind": "def",
           "name": "postingOf",
-          "line": 137,
+          "line": 175,
           "called": [
             "L1Call",
             "L1Inbox",
             "Posting",
-            "PostingFees.rates",
             "Stream",
-            "bridgeActor",
             "rates"
           ]
         },
         {
           "kind": "def",
+          "name": "relayEntry",
+          "line": 179,
+          "called": [
+            "InboxEntry",
+            "L1Call",
+            "Stream",
+            "wholeSegments"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "relayFees",
+          "line": 183,
+          "called": [
+            "L1Call",
+            "L1Inbox",
+            "PostingFees",
+            "Stream",
+            "relayEntry",
+            "relayFee"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "relayOf",
+          "line": 188,
+          "called": [
+            "L1Call",
+            "L1Inbox",
+            "RelayEntry",
+            "Stream",
+            "rates",
+            "relayEntry"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "takesRelay",
+          "line": 194,
+          "called": [
+            "InboxRules",
+            "L1Call",
+            "L1Inbox",
+            "Stream",
+            "relayEntry"
+          ]
+        },
+        {
+          "kind": "def",
           "name": "holderOf",
-          "line": 142,
+          "line": 203,
           "called": [
             "EthAddress",
             "InboxRules",
@@ -33442,7 +33566,7 @@
         {
           "kind": "def",
           "name": "takesPosting",
-          "line": 146,
+          "line": 207,
           "called": [
             "InboxRules",
             "L1Call",
@@ -33455,7 +33579,7 @@
         {
           "kind": "def",
           "name": "drawn",
-          "line": 157,
+          "line": 218,
           "called": [
             "L1Call",
             "L1Inbox",
@@ -33465,7 +33589,7 @@
         {
           "kind": "def",
           "name": "queueCall",
-          "line": 162,
+          "line": 223,
           "called": [
             "Action",
             "InboxCall",
@@ -33476,7 +33600,7 @@
         {
           "kind": "def",
           "name": "depositEntry",
-          "line": 166,
+          "line": 227,
           "called": [
             "InboxEntry",
             "L1Call",
@@ -33487,7 +33611,7 @@
         {
           "kind": "def",
           "name": "step",
-          "line": 169,
+          "line": 230,
           "called": [
             "InboxRules",
             "L1Call",
@@ -33508,7 +33632,7 @@
         {
           "kind": "def",
           "name": "ofCalls",
-          "line": 191,
+          "line": 256,
           "called": [
             "InboxRules",
             "L1Call",
@@ -33520,7 +33644,7 @@
         {
           "kind": "def",
           "name": "depositAt",
-          "line": 196,
+          "line": 261,
           "called": [
             "DepositEntry",
             "DepositId"
@@ -33528,21 +33652,33 @@
         },
         {
           "kind": "def",
+          "name": "relayedAt",
+          "line": 267,
+          "called": [
+            "ListEntry",
+            "RelayEntry",
+            "blobRest",
+            "posted"
+          ]
+        },
+        {
+          "kind": "def",
           "name": "entryAt",
-          "line": 203,
+          "line": 275,
           "called": [
             "L1Inbox",
             "ListEntry",
             "blobRest",
             "deposit",
             "depositAt",
-            "posted"
+            "posted",
+            "relayedAt"
           ]
         },
         {
           "kind": "def",
           "name": "slotsOf",
-          "line": 217,
+          "line": 291,
           "called": [
             "L1Inbox"
           ]
@@ -33550,7 +33686,7 @@
         {
           "kind": "def",
           "name": "turnList",
-          "line": 220,
+          "line": 294,
           "called": [
             "L1Inbox",
             "ListEntry"
@@ -33559,7 +33695,7 @@
         {
           "kind": "theorem",
           "name": "ofCalls_induction",
-          "line": 227,
+          "line": 301,
           "called": [
             "InboxRules",
             "L1Call",
@@ -33572,7 +33708,7 @@
         {
           "kind": "theorem",
           "name": "drawn_fields",
-          "line": 236,
+          "line": 310,
           "called": [
             "L1Call",
             "L1Inbox",
@@ -33583,7 +33719,7 @@
         {
           "kind": "theorem",
           "name": "depositPlaces_step",
-          "line": 242,
+          "line": 317,
           "called": [
             "InboxRules",
             "L1Call",
@@ -33598,7 +33734,7 @@
         {
           "kind": "theorem",
           "name": "queuePlaces_step",
-          "line": 263,
+          "line": 339,
           "called": [
             "InboxRules",
             "L1Call",
@@ -33612,25 +33748,42 @@
           ]
         },
         {
+          "kind": "theorem",
+          "name": "relays_step",
+          "line": 362,
+          "called": [
+            "InboxRules",
+            "L1Call",
+            "L1Inbox",
+            "drawn_fields",
+            "next",
+            "step"
+          ]
+        },
+        {
           "kind": "structure",
           "name": "SameTurn",
-          "line": 287,
+          "line": 385,
           "called": [
             "L1Inbox",
             "actions",
+            "batches",
             "depositAt",
             "ids",
             "posted",
+            "relayed",
+            "relayedAt",
             "usedIn"
           ]
         },
         {
           "kind": "theorem",
           "name": "SameTurn.turnList",
-          "line": 294,
+          "line": 394,
           "called": [
             "L1Inbox",
             "SameTurn",
+            "depositsEnd",
             "entriesEnd",
             "entryAt",
             "queueEnd",
@@ -33640,7 +33793,7 @@
         {
           "kind": "theorem",
           "name": "late_place",
-          "line": 302,
+          "line": 405,
           "called": [
             "InboxEntry",
             "InboxEntry.due",
@@ -33656,7 +33809,7 @@
         {
           "kind": "theorem",
           "name": "sameTurn_step",
-          "line": 312,
+          "line": 415,
           "called": [
             "InboxRules",
             "L1Call",
@@ -33673,6 +33826,9 @@
             "postedIn",
             "queueCall",
             "queueLane",
+            "relayEntry",
+            "relayLane",
+            "relayedAt",
             "same",
             "step",
             "turnCloses",
@@ -33682,7 +33838,7 @@
         {
           "kind": "theorem",
           "name": "order_from_l1",
-          "line": 367,
+          "line": 481,
           "called": [
             "InboxRules",
             "L1Call",
@@ -33696,7 +33852,7 @@
         {
           "kind": "def",
           "name": "L1Call.ofSequencer",
-          "line": 382,
+          "line": 496,
           "called": [
             "L1Call",
             "deposit",
@@ -33706,7 +33862,7 @@
         {
           "kind": "theorem",
           "name": "entries_ignore_sequencers",
-          "line": 391,
+          "line": 506,
           "called": [
             "InboxRules",
             "L1Call",
@@ -33717,23 +33873,29 @@
             "deposit",
             "depositPlaces",
             "drawn_fields",
+            "feesOf",
             "ofCalls",
             "post",
-            "step"
+            "relayFees",
+            "relayOf",
+            "relayPlaces",
+            "step",
+            "takesRelay"
           ]
         },
         {
           "kind": "structure",
           "name": "Laid",
-          "line": 436,
+          "line": 564,
           "called": [
-            "L1Inbox"
+            "L1Inbox",
+            "relaySlots"
           ]
         },
         {
           "kind": "theorem",
           "name": "slots_pos_record",
-          "line": 443,
+          "line": 573,
           "called": [
             "InboxEntry",
             "Lane",
@@ -33743,8 +33905,16 @@
         },
         {
           "kind": "theorem",
+          "name": "le_wholeSegments",
+          "line": 584,
+          "called": [
+            "wholeSegments"
+          ]
+        },
+        {
+          "kind": "theorem",
           "name": "laid_ofCalls",
-          "line": 454,
+          "line": 587,
           "called": [
             "InboxRules",
             "L1Call",
@@ -33752,25 +33922,21 @@
             "calls",
             "depositPlaces",
             "depositPlaces_step",
+            "le_wholeSegments",
             "ofCalls",
             "ofCalls_induction",
             "queuePlaces_step",
+            "relayEntry",
+            "relayPlaces",
+            "relays_step",
             "slots_pos_record",
             "step"
           ]
         },
         {
           "kind": "theorem",
-          "name": "le_wholeSegments",
-          "line": 469,
-          "called": [
-            "wholeSegments"
-          ]
-        },
-        {
-          "kind": "theorem",
           "name": "mem_turnList",
-          "line": 473,
+          "line": 618,
           "called": [
             "L1Inbox"
           ]
@@ -33778,11 +33944,12 @@
         {
           "kind": "theorem",
           "name": "queued_runs",
-          "line": 481,
+          "line": 626,
           "called": [
             "InboxRules",
             "L1Call",
             "calls",
+            "depositsEnd",
             "entriesEnd",
             "entryAt",
             "laid_ofCalls",
@@ -33798,7 +33965,7 @@
         {
           "kind": "theorem",
           "name": "depositAt_place",
-          "line": 503,
+          "line": 648,
           "called": [
             "DepositEntry",
             "depositAt",
@@ -33808,7 +33975,7 @@
         {
           "kind": "theorem",
           "name": "deposit_runs",
-          "line": 528,
+          "line": 673,
           "called": [
             "DepositId",
             "InboxRules",
@@ -33817,6 +33984,7 @@
             "deposit",
             "depositAt_place",
             "depositPlaces",
+            "depositsEnd",
             "entriesEnd",
             "entryAt",
             "laid_ofCalls",
@@ -33834,8 +34002,73 @@
         },
         {
           "kind": "theorem",
+          "name": "relayedAt_place",
+          "line": 702,
+          "called": [
+            "RelayEntry",
+            "blobRest",
+            "posted",
+            "relayedAt"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "relayed_entries",
+          "line": 726,
+          "called": [
+            "InboxRules",
+            "L1Call",
+            "Laid",
+            "blobRest",
+            "calls",
+            "entriesEnd",
+            "entryAt",
+            "laid_ofCalls",
+            "ofCalls",
+            "posted",
+            "relayedAt_place"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "relayed_by_call",
+          "line": 745,
+          "called": [
+            "InboxRules",
+            "L1Call",
+            "after",
+            "before",
+            "calls",
+            "ofCalls",
+            "post",
+            "relayOf",
+            "relays_step",
+            "step",
+            "takesRelay"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "relayed_included",
+          "line": 787,
+          "called": [
+            "InboxRules",
+            "L1Call",
+            "blobRest",
+            "calls",
+            "depositsEnd",
+            "mem_turnList",
+            "ofCalls",
+            "posted",
+            "relayed_entries",
+            "slotsOf",
+            "turnList"
+          ]
+        },
+        {
+          "kind": "theorem",
           "name": "posted_by_holder",
-          "line": 563,
+          "line": 804,
           "called": [
             "InboxRules",
             "L1Call",
@@ -33856,7 +34089,7 @@
         {
           "kind": "theorem",
           "name": "postedIn_of_mem",
-          "line": 625,
+          "line": 864,
           "called": [
             "L1Inbox",
             "Posting",
@@ -33866,7 +34099,7 @@
         {
           "kind": "def",
           "name": "actionList",
-          "line": 644,
+          "line": 883,
           "called": [
             "L1Inbox",
             "ListEntry",
@@ -33876,7 +34109,7 @@
         {
           "kind": "theorem",
           "name": "mem_actionList",
-          "line": 648,
+          "line": 887,
           "called": [
             "L1Inbox",
             "ListEntry",
@@ -33886,7 +34119,7 @@
         {
           "kind": "theorem",
           "name": "queue_given",
-          "line": 655,
+          "line": 894,
           "called": [
             "EthAddress",
             "InboxRules",
@@ -33902,7 +34135,7 @@
         {
           "kind": "theorem",
           "name": "depositAt_sound",
-          "line": 690,
+          "line": 929,
           "called": [
             "DepositEntry",
             "DepositId",
@@ -33912,21 +34145,33 @@
         },
         {
           "kind": "theorem",
+          "name": "relayedAt_posted",
+          "line": 946,
+          "called": [
+            "RelayEntry",
+            "posted",
+            "rates",
+            "relayedAt"
+          ]
+        },
+        {
+          "kind": "theorem",
           "name": "entryAt_deposit",
-          "line": 707,
+          "line": 951,
           "called": [
             "DepositId",
             "L1Inbox",
             "deposit",
             "depositAt_sound",
             "entryAt",
-            "next"
+            "next",
+            "relayedAt_posted"
           ]
         },
         {
           "kind": "theorem",
           "name": "actionList_from_inbox",
-          "line": 726,
+          "line": 974,
           "called": [
             "DepositId",
             "InboxRules",
@@ -33940,12 +34185,14 @@
             "calls",
             "deposit",
             "depositIds",
+            "depositsEnd",
             "entryAt",
             "entryAt_deposit",
             "mem_actionList",
             "next",
             "ofCalls",
             "queue_given",
+            "relayedAt_posted",
             "turns"
           ]
         }
@@ -36426,7 +36673,7 @@
     {
       "module": "LegalKernel.Runtime.L1Deposits",
       "path": "LegalKernel/Runtime/L1Deposits.lean",
-      "declaration_count": 34,
+      "declaration_count": 35,
       "declarations": [
         {
           "kind": "namespace",
@@ -36546,8 +36793,18 @@
         },
         {
           "kind": "def",
+          "name": "ListEntry.byHolder",
+          "line": 96,
+          "called": [
+            "ListEntry",
+            "posted",
+            "rates"
+          ]
+        },
+        {
+          "kind": "def",
           "name": "ListEntry.run",
-          "line": 97,
+          "line": 102,
           "called": [
             "ExtendedState",
             "L1Deposit",
@@ -36566,7 +36823,7 @@
         {
           "kind": "def",
           "name": "ListEntry.action?",
-          "line": 106,
+          "line": 111,
           "called": [
             "ExtendedState",
             "L1Deposit",
@@ -36585,7 +36842,7 @@
         {
           "kind": "theorem",
           "name": "ListEntry.run_eq_action",
-          "line": 113,
+          "line": 118,
           "called": [
             "ExtendedState",
             "L1Deposit",
@@ -36607,7 +36864,7 @@
         {
           "kind": "def",
           "name": "runList",
-          "line": 126,
+          "line": 131,
           "called": [
             "ExtendedState",
             "L1Deposit",
@@ -36622,7 +36879,7 @@
         {
           "kind": "structure",
           "name": "DepositsFromL1",
-          "line": 131,
+          "line": 136,
           "called": [
             "BridgeBackedPolicy",
             "BridgeGenesisOk",
@@ -36640,7 +36897,7 @@
         {
           "kind": "theorem",
           "name": "depositsFromL1_binaryTable",
-          "line": 154,
+          "line": 159,
           "called": [
             "Action.principal?",
             "BridgeGenesisOk",
@@ -36660,7 +36917,7 @@
         {
           "kind": "theorem",
           "name": "runtimeStep_fields",
-          "line": 182,
+          "line": 187,
           "called": [
             "ExtendedState",
             "LedgerAction",
@@ -36678,7 +36935,7 @@
         {
           "kind": "def",
           "name": "creditAt",
-          "line": 195,
+          "line": 200,
           "called": [
             "DepositId",
             "L1Deposit",
@@ -36689,7 +36946,7 @@
         {
           "kind": "structure",
           "name": "Credited",
-          "line": 201,
+          "line": 206,
           "called": [
             "BridgeGenesisOk",
             "DepositId",
@@ -36706,7 +36963,7 @@
         {
           "kind": "theorem",
           "name": "books_step",
-          "line": 211,
+          "line": 216,
           "called": [
             "BridgeBackedPolicy",
             "BridgeGenesisOk",
@@ -36725,7 +36982,7 @@
         {
           "kind": "theorem",
           "name": "credited_other",
-          "line": 221,
+          "line": 226,
           "called": [
             "Action.isBridgeOnly",
             "Credited",
@@ -36756,7 +37013,7 @@
         {
           "kind": "theorem",
           "name": "credited_signed",
-          "line": 262,
+          "line": 267,
           "called": [
             "Credited",
             "DepositId",
@@ -36780,7 +37037,7 @@
         {
           "kind": "theorem",
           "name": "deposit_bridge",
-          "line": 280,
+          "line": 285,
           "called": [
             "BridgeState",
             "DepositId",
@@ -36792,7 +37049,7 @@
         {
           "kind": "theorem",
           "name": "credited_deposit",
-          "line": 289,
+          "line": 294,
           "called": [
             "BridgeAccepts",
             "Credited",
@@ -36822,7 +37079,7 @@
         {
           "kind": "def",
           "name": "depositIds",
-          "line": 341,
+          "line": 346,
           "called": [
             "DepositId",
             "ListEntry"
@@ -36831,7 +37088,7 @@
         {
           "kind": "def",
           "name": "QueuedByCallers",
-          "line": 346,
+          "line": 351,
           "called": [
             "ListEntry",
             "action",
@@ -36841,7 +37098,7 @@
         {
           "kind": "theorem",
           "name": "credited_runList",
-          "line": 350,
+          "line": 355,
           "called": [
             "BridgeAccepts",
             "Credited",
@@ -36876,7 +37133,7 @@
         {
           "kind": "theorem",
           "name": "credited_genesis",
-          "line": 390,
+          "line": 395,
           "called": [
             "Credited",
             "DepositsFromL1",
@@ -36894,7 +37151,7 @@
         {
           "kind": "theorem",
           "name": "credits_le_record",
-          "line": 400,
+          "line": 405,
           "called": [
             "L1Deposit",
             "ResourceId",
@@ -36907,7 +37164,7 @@
         {
           "kind": "theorem",
           "name": "only_recorded_deposits_credited",
-          "line": 444,
+          "line": 449,
           "called": [
             "BridgeAccepts",
             "DepositsFromL1",
@@ -36931,7 +37188,7 @@
         {
           "kind": "theorem",
           "name": "amountBounded_of_supply",
-          "line": 457,
+          "line": 462,
           "called": [
             "ActorId",
             "Amount",
@@ -36946,7 +37203,7 @@
         {
           "kind": "theorem",
           "name": "deposit_pre",
-          "line": 462,
+          "line": 467,
           "called": [
             "Action.toTransition",
             "AmountBounded",
@@ -36971,7 +37228,7 @@
         {
           "kind": "theorem",
           "name": "deposit_always_applies",
-          "line": 497,
+          "line": 502,
           "called": [
             "Action.fieldsBounded",
             "Action.tag",
@@ -37210,7 +37467,8 @@
             "action",
             "charge",
             "decodeAccount",
-            "pay"
+            "pay",
+            "relayed"
           ]
         },
         {
@@ -37885,7 +38143,7 @@
     {
       "module": "LegalKernel.Runtime.PosterPay",
       "path": "LegalKernel/Runtime/PosterPay.lean",
-      "declaration_count": 12,
+      "declaration_count": 14,
       "declarations": [
         {
           "kind": "namespace",
@@ -37981,15 +38239,55 @@
           "called": []
         },
         {
+          "kind": "theorem",
+          "name": "batch_pay_le",
+          "line": 140,
+          "called": [
+            "ListEntry.terms",
+            "PostingFees",
+            "SlotRates.terms",
+            "Stream",
+            "blobRest",
+            "fees",
+            "pay",
+            "slots_claimed_le",
+            "sum_map_mul",
+            "wei"
+          ]
+        },
+        {
           "kind": "namespace",
           "name": "L1Inbox",
-          "line": 137,
+          "line": 153,
           "called": []
         },
         {
+          "kind": "def",
+          "name": "paidIn",
+          "line": 157,
+          "called": [
+            "L1Inbox"
+          ]
+        },
+        {
           "kind": "theorem",
-          "name": "postedIn_cases",
-          "line": 141,
+          "name": "paidIn_eq",
+          "line": 161,
+          "called": [
+            "L1Inbox",
+            "SlotRates",
+            "Stream",
+            "blobRest",
+            "paidIn",
+            "posted",
+            "rates",
+            "turnList"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "rates_pay_le",
+          "line": 178,
           "called": [
             "InboxRules",
             "L1Call",
@@ -37998,64 +38296,50 @@
             "ofCalls",
             "postedIn",
             "posted_by_holder",
-            "postingOf"
-          ]
-        },
-        {
-          "kind": "theorem",
-          "name": "entryAt_terms",
-          "line": 155,
-          "called": [
-            "L1Inbox",
-            "ListEntry.terms",
-            "SlotRates.terms",
-            "blobRest",
-            "claimedSlots",
-            "entryAt",
-            "next"
+            "relayed_by_call"
           ]
         },
         {
           "kind": "theorem",
           "name": "poster_pay_le_charges",
-          "line": 177,
+          "line": 199,
           "called": [
             "InboxRules",
             "L1Call",
             "calls",
-            "entryAt_terms",
+            "entryAt",
+            "next",
             "ofCalls",
-            "postedIn_cases",
+            "rates_pay_le",
+            "relayedAt",
             "turnList"
           ]
         },
         {
           "kind": "theorem",
           "name": "poster_pay_le_cost_plus_margin",
-          "line": 193,
+          "line": 227,
           "called": [
             "InboxRules",
             "L1Call",
             "L1Inbox",
             "LegalKernel.Runtime",
-            "PostingFees.rates",
             "after",
+            "batch_pay_le",
             "before",
-            "blobRest",
             "calls",
-            "claimedSlots",
-            "entryAt_terms",
+            "entryAt",
+            "feesOf",
             "ofCalls",
-            "pay",
+            "paidIn_eq",
             "post",
-            "postedIn",
             "postedIn_of_mem",
             "posted_by_holder",
-            "postingCost",
+            "rates",
+            "relayFees",
+            "relayed_by_call",
+            "relayed_entries",
             "slotsOf",
-            "slots_claimed_le",
-            "sum_map_mul",
-            "turnList",
             "wei"
           ]
         }
@@ -38622,6 +38906,142 @@
       ]
     },
     {
+      "module": "LegalKernel.Runtime.Relay",
+      "path": "LegalKernel/Runtime/Relay.lean",
+      "declaration_count": 10,
+      "declarations": [
+        {
+          "kind": "namespace",
+          "name": "LegalKernel.Runtime",
+          "line": 24,
+          "called": [
+            "LegalKernel.Authority"
+          ]
+        },
+        {
+          "kind": "abbrev",
+          "name": "Relayable",
+          "line": 29,
+          "called": [
+            "SignedAction"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "Relayable.slots",
+          "line": 32,
+          "called": [
+            "Relayable",
+            "projectSigned"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "relayedSlots",
+          "line": 35,
+          "called": [
+            "Relayable",
+            "Relayable.slots"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "relayRun",
+          "line": 39,
+          "called": [
+            "ExtendedState",
+            "Relayable",
+            "RuntimeConfig",
+            "SlotRates",
+            "cfg",
+            "rates",
+            "runtimeStep",
+            "slotsPerBlob"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "relayChoice",
+          "line": 53,
+          "called": [
+            "ExtendedState",
+            "Relayable",
+            "RuntimeConfig",
+            "SlotRates",
+            "cfg",
+            "rates",
+            "relayRun",
+            "relayedSlots",
+            "slotsPerBlob"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "relayRun_sublist",
+          "line": 60,
+          "called": [
+            "ExtendedState",
+            "Relayable",
+            "RuntimeConfig",
+            "SlotRates",
+            "cfg",
+            "rates",
+            "relayRun"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "relayRun_fits",
+          "line": 74,
+          "called": [
+            "ExtendedState",
+            "Relayable",
+            "RuntimeConfig",
+            "SlotRates",
+            "cfg",
+            "next",
+            "rates",
+            "relayRun",
+            "relayedSlots",
+            "slotsPerBlob"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "relayChoice_runs",
+          "line": 93,
+          "called": [
+            "ExtendedState",
+            "Relayable",
+            "RuntimeConfig",
+            "SlotRates",
+            "cfg",
+            "rates",
+            "relayChoice",
+            "relayRun",
+            "relayRun_fits",
+            "relayRun_sublist",
+            "relayedSlots",
+            "slotsPerBlob",
+            "trans"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "relaySlots",
+          "line": 115,
+          "called": [
+            "LegalKernel.Runtime",
+            "Relayable",
+            "Stream",
+            "encode",
+            "projectSigned",
+            "toSlots"
+          ]
+        }
+      ]
+    },
+    {
       "module": "LegalKernel.Runtime.Replay",
       "path": "LegalKernel/Runtime/Replay.lean",
       "declaration_count": 18,
@@ -39167,42 +39587,42 @@
     {
       "module": "LegalKernel.Runtime.Serve",
       "path": "LegalKernel/Runtime/Serve.lean",
-      "declaration_count": 40,
+      "declaration_count": 41,
       "declarations": [
         {
           "kind": "namespace",
           "name": "LegalKernel",
-          "line": 45,
+          "line": 46,
           "called": []
         },
         {
           "kind": "namespace",
           "name": "Runtime",
-          "line": 46,
+          "line": 47,
           "called": []
         },
         {
           "kind": "def",
           "name": "beU64",
-          "line": 49,
+          "line": 50,
           "called": []
         },
         {
           "kind": "def",
           "name": "beU32",
-          "line": 53,
+          "line": 54,
           "called": []
         },
         {
           "kind": "def",
           "name": "beToNat",
-          "line": 58,
+          "line": 59,
           "called": []
         },
         {
           "kind": "namespace",
           "name": "Serve",
-          "line": 61,
+          "line": 62,
           "called": [
             "LegalKernel.Authority"
           ]
@@ -39210,18 +39630,19 @@
         {
           "kind": "def",
           "name": "maxRequestBytes",
-          "line": 75,
+          "line": 76,
           "called": []
         },
         {
           "kind": "inductive",
           "name": "Request",
-          "line": 78,
+          "line": 79,
           "called": [
             "EventCursor",
             "ListEntry",
             "LogQuery",
             "PostingFees",
+            "Relayable",
             "action",
             "fees",
             "follow",
@@ -39233,13 +39654,13 @@
         {
           "kind": "def",
           "name": "slotLength",
-          "line": 99,
+          "line": 104,
           "called": []
         },
         {
           "kind": "def",
           "name": "readSlot",
-          "line": 102,
+          "line": 107,
           "called": [
             "Stream",
             "slotOfElements"
@@ -39248,13 +39669,15 @@
         {
           "kind": "def",
           "name": "readList",
-          "line": 113,
+          "line": 126,
           "called": [
             "ListEntry",
+            "PostingFees",
             "Stream",
             "action",
             "beToNat",
             "bytes",
+            "fees",
             "postedFrom",
             "readShortAction",
             "readSlot",
@@ -39263,21 +39686,32 @@
         },
         {
           "kind": "def",
+          "name": "readActions",
+          "line": 177,
+          "called": [
+            "Relayable",
+            "SignedAction",
+            "beToNat"
+          ]
+        },
+        {
+          "kind": "def",
           "name": "priced",
-          "line": 150,
+          "line": 194,
           "called": [
             "ListEntry",
             "SlotRates",
             "entry",
             "filled",
             "posted",
-            "rates"
+            "rates",
+            "relayed"
           ]
         },
         {
           "kind": "def",
           "name": "Request.decode",
-          "line": 161,
+          "line": 205,
           "called": [
             "PostingFees",
             "Request",
@@ -39285,6 +39719,7 @@
             "fees",
             "follow",
             "priced",
+            "readActions",
             "readList",
             "settle",
             "start",
@@ -39294,7 +39729,7 @@
         {
           "kind": "inductive",
           "name": "Status",
-          "line": 182,
+          "line": 232,
           "called": [
             "malformed"
           ]
@@ -39302,7 +39737,7 @@
         {
           "kind": "def",
           "name": "Status.byte",
-          "line": 196,
+          "line": 247,
           "called": [
             "Status",
             "malformed"
@@ -39311,7 +39746,7 @@
         {
           "kind": "structure",
           "name": "Reply",
-          "line": 203,
+          "line": 254,
           "called": [
             "Status"
           ]
@@ -39319,7 +39754,7 @@
         {
           "kind": "def",
           "name": "Reply.text",
-          "line": 210,
+          "line": 261,
           "called": [
             "Reply",
             "Status"
@@ -39328,7 +39763,7 @@
         {
           "kind": "def",
           "name": "Reply.frame",
-          "line": 213,
+          "line": 264,
           "called": [
             "Reply",
             "beU32"
@@ -39337,7 +39772,7 @@
         {
           "kind": "def",
           "name": "readExactOrEof",
-          "line": 219,
+          "line": 270,
           "called": [
             "empty"
           ]
@@ -39345,19 +39780,19 @@
         {
           "kind": "def",
           "name": "keptInterval",
-          "line": 233,
+          "line": 284,
           "called": []
         },
         {
           "kind": "def",
           "name": "snapshotPath",
-          "line": 236,
+          "line": 287,
           "called": []
         },
         {
           "kind": "def",
           "name": "replaceSnapshot",
-          "line": 241,
+          "line": 292,
           "called": [
             "CommittedState",
             "ContentHash",
@@ -39369,7 +39804,7 @@
         {
           "kind": "def",
           "name": "usableSnapshot",
-          "line": 251,
+          "line": 302,
           "called": [
             "CommittedState",
             "LogEntry",
@@ -39384,7 +39819,7 @@
         {
           "kind": "def",
           "name": "loadHistory",
-          "line": 270,
+          "line": 321,
           "called": [
             "ExtendedState",
             "History",
@@ -39400,13 +39835,13 @@
         {
           "kind": "def",
           "name": "settledPath",
-          "line": 285,
+          "line": 336,
           "called": []
         },
         {
           "kind": "def",
           "name": "settledText",
-          "line": 290,
+          "line": 341,
           "called": [
             "History",
             "RuntimeConfig",
@@ -39416,7 +39851,7 @@
         {
           "kind": "def",
           "name": "loadSettled",
-          "line": 296,
+          "line": 347,
           "called": [
             "History",
             "RuntimeConfig",
@@ -39428,7 +39863,7 @@
         {
           "kind": "structure",
           "name": "Server",
-          "line": 308,
+          "line": 359,
           "called": [
             "EventReader",
             "History",
@@ -39441,7 +39876,7 @@
         {
           "kind": "def",
           "name": "openLog",
-          "line": 338,
+          "line": 389,
           "called": [
             "ExtendedState",
             "RuntimeConfig",
@@ -39463,7 +39898,7 @@
         {
           "kind": "def",
           "name": "saveKept",
-          "line": 364,
+          "line": 415,
           "called": [
             "Server",
             "replaceSnapshot"
@@ -39472,7 +39907,7 @@
         {
           "kind": "def",
           "name": "lastSeq",
-          "line": 379,
+          "line": 430,
           "called": [
             "Server"
           ]
@@ -39480,7 +39915,7 @@
         {
           "kind": "def",
           "name": "submit",
-          "line": 385,
+          "line": 437,
           "called": [
             "Reply",
             "Server",
@@ -39495,7 +39930,7 @@
         {
           "kind": "def",
           "name": "agree",
-          "line": 407,
+          "line": 460,
           "called": [
             "LogEntry",
             "LogEntry.hash"
@@ -39504,7 +39939,7 @@
         {
           "kind": "def",
           "name": "standing",
-          "line": 416,
+          "line": 469,
           "called": [
             "Reply",
             "Server"
@@ -39513,7 +39948,7 @@
         {
           "kind": "def",
           "name": "settle",
-          "line": 420,
+          "line": 473,
           "called": [
             "Reply",
             "Server",
@@ -39525,7 +39960,7 @@
         {
           "kind": "def",
           "name": "renew",
-          "line": 431,
+          "line": 484,
           "called": [
             "Server",
             "lease"
@@ -39534,7 +39969,7 @@
         {
           "kind": "def",
           "name": "follow",
-          "line": 444,
+          "line": 497,
           "called": [
             "ListEntry",
             "PostingFees",
@@ -39547,7 +39982,6 @@
             "lease",
             "next",
             "nextSlot",
-            "posted",
             "rates",
             "renew",
             "saveKept",
@@ -39558,17 +39992,22 @@
         {
           "kind": "def",
           "name": "handle",
-          "line": 474,
+          "line": 527,
           "called": [
             "Reply",
             "Request.decode",
             "Server",
+            "SlotRates",
             "action",
             "beToNat",
             "fees",
             "follow",
             "lease",
             "malformed",
+            "rates",
+            "relayChoice",
+            "relayFee",
+            "relaySlots",
             "renew",
             "settle",
             "slotToElements",
@@ -39579,7 +40018,7 @@
         {
           "kind": "def",
           "name": "loop",
-          "line": 504,
+          "line": 564,
           "called": [
             "Server",
             "beToNat",
@@ -39591,7 +40030,7 @@
         {
           "kind": "def",
           "name": "run",
-          "line": 525,
+          "line": 585,
           "called": [
             "LegalKernel",
             "Reply.frame",
@@ -39670,13 +40109,13 @@
         {
           "kind": "namespace",
           "name": "LegalKernel",
-          "line": 24,
+          "line": 25,
           "called": []
         },
         {
           "kind": "namespace",
           "name": "Runtime",
-          "line": 25,
+          "line": 26,
           "called": [
             "LegalKernel.Authority"
           ]
@@ -39684,31 +40123,31 @@
         {
           "kind": "structure",
           "name": "PostingCost",
-          "line": 30,
+          "line": 31,
           "called": []
         },
         {
           "kind": "namespace",
           "name": "PostingCost",
-          "line": 41,
-          "called": []
-        },
-        {
-          "kind": "def",
-          "name": "gasOfPosting",
           "line": 44,
           "called": []
         },
         {
           "kind": "def",
-          "name": "gasOfBlob",
+          "name": "gasOfPosting",
           "line": 47,
           "called": []
         },
         {
           "kind": "def",
-          "name": "wei",
+          "name": "gasOfBlob",
           "line": 50,
+          "called": []
+        },
+        {
+          "kind": "def",
+          "name": "wei",
+          "line": 53,
           "called": [
             "PostingCost",
             "gasOfBlob",
@@ -39718,7 +40157,7 @@
         {
           "kind": "def",
           "name": "tenths",
-          "line": 55,
+          "line": 58,
           "called": [
             "PostingCost"
           ]
@@ -39726,7 +40165,7 @@
         {
           "kind": "def",
           "name": "price",
-          "line": 59,
+          "line": 62,
           "called": [
             "PostingCost"
           ]
@@ -39734,14 +40173,6 @@
         {
           "kind": "def",
           "name": "pay",
-          "line": 64,
-          "called": [
-            "PostingCost"
-          ]
-        },
-        {
-          "kind": "theorem",
-          "name": "pay_le_price",
           "line": 67,
           "called": [
             "PostingCost"
@@ -39749,8 +40180,16 @@
         },
         {
           "kind": "theorem",
+          "name": "pay_le_price",
+          "line": 70,
+          "called": [
+            "PostingCost"
+          ]
+        },
+        {
+          "kind": "theorem",
           "name": "pay_le_cost_plus_margin",
-          "line": 72,
+          "line": 75,
           "called": [
             "PostingCost",
             "tenths"
@@ -39759,7 +40198,7 @@
         {
           "kind": "theorem",
           "name": "cost_le_price",
-          "line": 80,
+          "line": 83,
           "called": [
             "PostingCost",
             "tenths"
@@ -39768,7 +40207,7 @@
         {
           "kind": "theorem",
           "name": "price_pos",
-          "line": 92,
+          "line": 95,
           "called": [
             "PostingCost"
           ]
@@ -39776,31 +40215,34 @@
         {
           "kind": "structure",
           "name": "PostingFees",
-          "line": 98,
+          "line": 101,
           "called": [
             "ActorId"
           ]
         },
         {
           "kind": "def",
-          "name": "postingCost",
-          "line": 109,
+          "name": "PostingFees.cost",
+          "line": 114,
           "called": [
             "PostingCost",
+            "PostingFees",
+            "fees",
             "slotsPerBlob"
           ]
         },
         {
           "kind": "def",
           "name": "PostingFees.rates",
-          "line": 113,
+          "line": 119,
           "called": [
             "LegalKernel",
             "PostingFees",
             "Runtime",
             "SlotRates",
             "fees",
-            "postingCost"
+            "pay",
+            "price"
           ]
         }
       ]
@@ -43724,7 +44166,7 @@
     {
       "module": "LegalKernel.Test.Bridge.CrossCheck.InboxLog",
       "path": "LegalKernel/Test/Bridge/CrossCheck/InboxLog.lean",
-      "declaration_count": 22,
+      "declaration_count": 27,
       "declarations": [
         {
           "kind": "namespace",
@@ -43775,13 +44217,15 @@
             "below",
             "bridge",
             "deposit",
+            "range",
+            "slotContentBytes",
             "weighted"
           ]
         },
         {
           "kind": "def",
           "name": "genCalls",
-          "line": 54,
+          "line": 60,
           "called": [
             "Gen",
             "L1Call",
@@ -43791,7 +44235,7 @@
         {
           "kind": "def",
           "name": "calls",
-          "line": 61,
+          "line": 67,
           "called": [
             "Gen.run'",
             "L1Call",
@@ -43801,7 +44245,7 @@
         {
           "kind": "def",
           "name": "inbox",
-          "line": 64,
+          "line": 70,
           "called": [
             "L1Inbox",
             "calls",
@@ -43811,15 +44255,59 @@
         {
           "kind": "def",
           "name": "word",
-          "line": 69,
+          "line": 75,
           "called": [
             "Stream"
           ]
         },
         {
+          "kind": "structure",
+          "name": "Batch",
+          "line": 79,
+          "called": [
+            "Placement",
+            "PostingFees",
+            "Stream",
+            "fees",
+            "place"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "Batch.elements",
+          "line": 89,
+          "called": [
+            "Batch",
+            "Stream",
+            "slotToElements"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "relayedBy",
+          "line": 92,
+          "called": [
+            "Batch",
+            "L1Call",
+            "before",
+            "calls",
+            "place",
+            "rules"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "batches",
+          "line": 99,
+          "called": [
+            "Batch",
+            "relayedBy"
+          ]
+        },
+        {
           "kind": "def",
           "name": "signature",
-          "line": 73,
+          "line": 103,
           "called": [
             "Stream",
             "hashBytes"
@@ -43828,13 +44316,13 @@
         {
           "kind": "def",
           "name": "entryType",
-          "line": 76,
+          "line": 106,
           "called": []
         },
         {
           "kind": "def",
           "name": "entryLog",
-          "line": 80,
+          "line": 110,
           "called": [
             "Action",
             "Placement",
@@ -43849,18 +44337,37 @@
         },
         {
           "kind": "def",
-          "name": "newestLog",
-          "line": 90,
+          "name": "batchLog",
+          "line": 120,
           "called": [
-            "L1Inbox",
+            "Batch",
             "Stream",
-            "entryLog"
+            "hashBytes",
+            "signature",
+            "word"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "lastLog",
+          "line": 128,
+          "called": [
+            "L1Call",
+            "Stream",
+            "action",
+            "batchLog",
+            "calls",
+            "deposit",
+            "encodeShortAction",
+            "entryLog",
+            "relayedBy",
+            "rules"
           ]
         },
         {
           "kind": "def",
           "name": "callWords",
-          "line": 101,
+          "line": 147,
           "called": [
             "EthAddress",
             "L1Call",
@@ -43873,25 +44380,20 @@
         {
           "kind": "def",
           "name": "rows",
-          "line": 108,
+          "line": 155,
           "called": [
             "L1Call",
             "Stream",
-            "action",
             "calls",
-            "encodeShortAction",
-            "newestLog",
-            "rules"
+            "lastLog"
           ]
         },
         {
           "kind": "def",
           "name": "entriesOf",
-          "line": 120,
+          "line": 163,
           "called": [
-            "Action",
-            "ActorId",
-            "action",
+            "ListEntry",
             "bridgeActor",
             "deposit",
             "posted"
@@ -43900,13 +44402,13 @@
         {
           "kind": "def",
           "name": "lease",
-          "line": 128,
+          "line": 170,
           "called": []
         },
         {
           "kind": "def",
           "name": "fees",
-          "line": 131,
+          "line": 173,
           "called": [
             "PostingFees"
           ]
@@ -43914,21 +44416,24 @@
         {
           "kind": "def",
           "name": "request",
-          "line": 134,
+          "line": 176,
           "called": [
             "Stream",
             "action",
             "beU32",
             "beU64",
             "encodeShortAction",
+            "entries",
             "entriesOf",
-            "lease"
+            "lease",
+            "relayed",
+            "word"
           ]
         },
         {
           "kind": "def",
           "name": "turns",
-          "line": 143,
+          "line": 193,
           "called": [
             "lastTurn"
           ]
@@ -43936,7 +44441,7 @@
         {
           "kind": "def",
           "name": "buildFixture",
-          "line": 146,
+          "line": 197,
           "called": [
             "Json",
             "Stream",
@@ -43949,12 +44454,11 @@
         {
           "kind": "def",
           "name": "tests",
-          "line": 157,
+          "line": 208,
           "called": [
             "InboxLog",
             "LegalKernel.Test.Bridge.CrossCheck",
             "TestCase",
-            "action",
             "assert",
             "assertEq",
             "entriesOf",
@@ -54786,6 +55290,7 @@
             "pick",
             "preferredSigner",
             "range",
+            "relayed",
             "reserveSwap",
             "setBalance",
             "signed",
@@ -54797,7 +55302,7 @@
         {
           "kind": "def",
           "name": "genCases",
-          "line": 533,
+          "line": 534,
           "called": [
             "GenCase",
             "genCase",
@@ -54808,7 +55313,7 @@
         {
           "kind": "inductive",
           "name": "StepVerdict",
-          "line": 543,
+          "line": 544,
           "called": [
             "accepted"
           ]
@@ -54816,7 +55321,7 @@
         {
           "kind": "def",
           "name": "GenCase.verdict",
-          "line": 555,
+          "line": 556,
           "called": [
             "GenCase",
             "StepVerdict",
@@ -54827,7 +55332,7 @@
         {
           "kind": "def",
           "name": "GenCase.preHolds",
-          "line": 564,
+          "line": 565,
           "called": [
             "GenCase"
           ]
@@ -54835,7 +55340,7 @@
         {
           "kind": "def",
           "name": "GenCase.crossing",
-          "line": 569,
+          "line": 570,
           "called": [
             "GenCase",
             "widthGate"
@@ -54844,7 +55349,7 @@
         {
           "kind": "def",
           "name": "GenCase.actionCrosses",
-          "line": 573,
+          "line": 574,
           "called": [
             "GenCase",
             "widthGate"
@@ -54853,7 +55358,7 @@
         {
           "kind": "def",
           "name": "GenCase.frontier",
-          "line": 577,
+          "line": 578,
           "called": [
             "CellTag",
             "GenCase",
@@ -54864,7 +55369,7 @@
         {
           "kind": "def",
           "name": "GenCase.presentAbsent",
-          "line": 581,
+          "line": 582,
           "called": [
             "GenCase",
             "hashBytes",
@@ -54875,7 +55380,7 @@
         {
           "kind": "def",
           "name": "GenCase.duplicateCells",
-          "line": 588,
+          "line": 589,
           "called": [
             "GenCase",
             "LegalKernel.Test.Gen",
@@ -55605,6 +56110,7 @@
           "called": [
             "Batch",
             "ListEntry",
+            "batches",
             "fees",
             "listed",
             "posted"
@@ -55618,6 +56124,7 @@
             "Batch",
             "ExtendedState",
             "L1Deposit",
+            "batches",
             "record"
           ]
         },
@@ -55801,10 +56308,11 @@
         {
           "kind": "def",
           "name": "genSegment",
-          "line": 231,
+          "line": 234,
           "called": [
             "Gen",
             "GenSegment",
+            "batches",
             "chance",
             "config",
             "entryAt",
@@ -55823,7 +56331,7 @@
         {
           "kind": "def",
           "name": "genSegments",
-          "line": 255,
+          "line": 258,
           "called": [
             "GenSegment",
             "genSegment",
@@ -55834,7 +56342,7 @@
         {
           "kind": "def",
           "name": "batchAbi",
-          "line": 261,
+          "line": 264,
           "called": [
             "Abi",
             "Batch",
@@ -55850,7 +56358,7 @@
         {
           "kind": "def",
           "name": "steps?",
-          "line": 273,
+          "line": 277,
           "called": [
             "Action",
             "Action.fieldsBounded",
@@ -55861,7 +56369,7 @@
         {
           "kind": "def",
           "name": "segmentLine",
-          "line": 279,
+          "line": 283,
           "called": [
             "Abi",
             "GenSegment",
@@ -55885,7 +56393,7 @@
         {
           "kind": "def",
           "name": "write",
-          "line": 302,
+          "line": 306,
           "called": [
             "Rng.ofSeed",
             "isKeccak256Linked",
@@ -55896,7 +56404,7 @@
         {
           "kind": "def",
           "name": "tests",
-          "line": 315,
+          "line": 319,
           "called": [
             "LegalKernel.Test.Gen.Segments",
             "PostedAction.encode",
@@ -58954,7 +59462,7 @@
     {
       "module": "LegalKernel.Test.Runtime.ActionList",
       "path": "LegalKernel/Test/Runtime/ActionList.lean",
-      "declaration_count": 17,
+      "declaration_count": 19,
       "declarations": [
         {
           "kind": "namespace",
@@ -59070,8 +59578,50 @@
         },
         {
           "kind": "def",
+          "name": "relayed",
+          "line": 92,
+          "called": [
+            "L1Call",
+            "TestCase",
+            "assert",
+            "assertEq",
+            "base",
+            "batches",
+            "blank",
+            "call",
+            "calls",
+            "entries",
+            "full",
+            "place",
+            "post",
+            "rules",
+            "shown"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "relayPricing",
+          "line": 119,
+          "called": [
+            "L1Call",
+            "PostingFees",
+            "SlotRates",
+            "TestCase",
+            "assertEq",
+            "blank",
+            "call",
+            "calls",
+            "fees",
+            "rates",
+            "relayed",
+            "rules",
+            "seated"
+          ]
+        },
+        {
+          "kind": "def",
           "name": "refusals",
-          "line": 91,
+          "line": 134,
           "called": [
             "L1Call",
             "TestCase",
@@ -59092,7 +59642,7 @@
         {
           "kind": "def",
           "name": "pricing",
-          "line": 119,
+          "line": 162,
           "called": [
             "ActorId",
             "L1Call",
@@ -59119,7 +59669,7 @@
         {
           "kind": "def",
           "name": "posterPay",
-          "line": 136,
+          "line": 179,
           "called": [
             "Action",
             "PostedAction.encode",
@@ -59144,7 +59694,7 @@
         {
           "kind": "def",
           "name": "holderAfter",
-          "line": 156,
+          "line": 199,
           "called": [
             "L1Call",
             "calls",
@@ -59156,7 +59706,7 @@
         {
           "kind": "def",
           "name": "seats",
-          "line": 160,
+          "line": 203,
           "called": [
             "L1Call",
             "TestCase",
@@ -59173,17 +59723,23 @@
         {
           "kind": "def",
           "name": "apiPins",
-          "line": 186,
+          "line": 229,
           "called": [
             "InboxRules",
             "L1Call",
             "QueuedByCallers",
             "TestCase",
             "actionList",
+            "after",
+            "before",
+            "blobRest",
             "calls",
             "depositIds",
+            "depositsEnd",
+            "feesOf",
             "post",
-            "postingCost",
+            "posted",
+            "relayFees",
             "turnList",
             "turns",
             "wei"
@@ -59192,7 +59748,7 @@
         {
           "kind": "def",
           "name": "tests",
-          "line": 207,
+          "line": 263,
           "called": [
             "ActionListTests",
             "LegalKernel.Test.Runtime",
@@ -59202,6 +59758,8 @@
             "pricing",
             "ranges",
             "refusals",
+            "relayPricing",
+            "relayed",
             "seats"
           ]
         }
@@ -62237,7 +62795,7 @@
     {
       "module": "LegalKernel.Test.Runtime.Serve",
       "path": "LegalKernel/Test/Runtime/Serve.lean",
-      "declaration_count": 45,
+      "declaration_count": 47,
       "declarations": [
         {
           "kind": "namespace",
@@ -62338,8 +62896,21 @@
         },
         {
           "kind": "def",
+          "name": "relayBytes",
+          "line": 67,
+          "called": [
+            "PostingFees",
+            "Stream",
+            "beU32",
+            "beU64",
+            "fees",
+            "slotToElements"
+          ]
+        },
+        {
+          "kind": "def",
           "name": "noFees",
-          "line": 66,
+          "line": 74,
           "called": [
             "PostingFees"
           ]
@@ -62347,7 +62918,7 @@
         {
           "kind": "def",
           "name": "least",
-          "line": 69,
+          "line": 77,
           "called": [
             "SlotRates",
             "price"
@@ -62356,7 +62927,7 @@
         {
           "kind": "def",
           "name": "turnHead",
-          "line": 73,
+          "line": 81,
           "called": [
             "beU32",
             "beU64",
@@ -62370,13 +62941,14 @@
         {
           "kind": "def",
           "name": "turnFrame",
-          "line": 79,
+          "line": 87,
           "called": [
             "Action",
             "Stream",
             "action",
             "beU32",
             "beU64",
+            "empty",
             "encodeShortAction",
             "entryBytes",
             "fees",
@@ -62391,7 +62963,7 @@
         {
           "kind": "def",
           "name": "talk",
-          "line": 89,
+          "line": 97,
           "called": [
             "Server",
             "assertEq",
@@ -62405,13 +62977,13 @@
         {
           "kind": "def",
           "name": "withLog",
-          "line": 107,
+          "line": 115,
           "called": []
         },
         {
           "kind": "def",
           "name": "opened",
-          "line": 111,
+          "line": 119,
           "called": [
             "lease",
             "turnFrame"
@@ -62420,7 +62992,7 @@
         {
           "kind": "def",
           "name": "serverOn",
-          "line": 115,
+          "line": 123,
           "called": [
             "Server",
             "cfg",
@@ -62434,7 +63006,7 @@
         {
           "kind": "def",
           "name": "entriesOf",
-          "line": 125,
+          "line": 133,
           "called": [
             "LogEntry",
             "entries",
@@ -62444,7 +63016,7 @@
         {
           "kind": "def",
           "name": "accepted",
-          "line": 131,
+          "line": 139,
           "called": [
             "LogEntry",
             "entries"
@@ -62453,7 +63025,7 @@
         {
           "kind": "def",
           "name": "writeLog",
-          "line": 135,
+          "line": 143,
           "called": [
             "accepted",
             "assertEq",
@@ -62468,7 +63040,7 @@
         {
           "kind": "def",
           "name": "rootAt",
-          "line": 141,
+          "line": 149,
           "called": [
             "LogEntry",
             "entries"
@@ -62477,7 +63049,7 @@
         {
           "kind": "def",
           "name": "coldAnswer",
-          "line": 146,
+          "line": 154,
           "called": [
             "LogEntry",
             "answer",
@@ -62491,8 +63063,9 @@
         {
           "kind": "def",
           "name": "requestsDecode",
-          "line": 152,
+          "line": 160,
           "called": [
+            "PostingFees",
             "Request",
             "Request.decode",
             "Stream",
@@ -62510,6 +63083,7 @@
             "noFees",
             "posted",
             "question",
+            "relayBytes",
             "request",
             "settle",
             "start",
@@ -62522,7 +63096,7 @@
         {
           "kind": "def",
           "name": "sessionMatchesColdReplay",
-          "line": 193,
+          "line": 209,
           "called": [
             "TestCase",
             "accepted",
@@ -62544,7 +63118,7 @@
         {
           "kind": "def",
           "name": "keptStates",
-          "line": 218,
+          "line": 234,
           "called": [
             "History",
             "TestCase",
@@ -62564,7 +63138,7 @@
         {
           "kind": "def",
           "name": "restartFromSnapshot",
-          "line": 236,
+          "line": 252,
           "called": [
             "ExtendedState",
             "TestCase",
@@ -62594,7 +63168,7 @@
         {
           "kind": "def",
           "name": "snapshotIsChecked",
-          "line": 267,
+          "line": 283,
           "called": [
             "TestCase",
             "assert",
@@ -62612,7 +63186,7 @@
         {
           "kind": "def",
           "name": "oneWriter",
-          "line": 279,
+          "line": 295,
           "called": [
             "TestCase",
             "assert",
@@ -62628,7 +63202,7 @@
         {
           "kind": "def",
           "name": "posted",
-          "line": 288,
+          "line": 304,
           "called": [
             "Action",
             "ActorId",
@@ -62645,7 +63219,7 @@
         {
           "kind": "def",
           "name": "followsL1",
-          "line": 295,
+          "line": 311,
           "called": [
             "Action",
             "CommittedState.of",
@@ -62677,7 +63251,7 @@
         {
           "kind": "def",
           "name": "followsPrices",
-          "line": 336,
+          "line": 352,
           "called": [
             "PostingFees",
             "TestCase",
@@ -62698,7 +63272,7 @@
         {
           "kind": "def",
           "name": "refusesPastLimits",
-          "line": 359,
+          "line": 375,
           "called": [
             "TestCase",
             "assertEq",
@@ -62715,8 +63289,33 @@
         },
         {
           "kind": "def",
+          "name": "choosesForRelayers",
+          "line": 387,
+          "called": [
+            "PostingFees",
+            "SignedAction",
+            "TestCase",
+            "answer",
+            "assertEq",
+            "beU32",
+            "bytesOf",
+            "fees",
+            "init",
+            "noFees",
+            "question",
+            "relaySlots",
+            "request",
+            "serverOn",
+            "slotToElements",
+            "talk",
+            "transfers",
+            "withLog"
+          ]
+        },
+        {
+          "kind": "def",
           "name": "laterTurnsRunAgain",
-          "line": 371,
+          "line": 417,
           "called": [
             "Action",
             "SignedAction",
@@ -62743,7 +63342,7 @@
         {
           "kind": "def",
           "name": "settledTurnsStay",
-          "line": 402,
+          "line": 448,
           "called": [
             "TestCase",
             "assertEq",
@@ -62759,7 +63358,7 @@
         {
           "kind": "def",
           "name": "eventsFrom",
-          "line": 420,
+          "line": 466,
           "called": [
             "ExtendedState",
             "ExtendedState.empty",
@@ -62777,7 +63376,7 @@
         {
           "kind": "def",
           "name": "readersGetEvents",
-          "line": 436,
+          "line": 482,
           "called": [
             "TestCase",
             "assertEq",
@@ -62802,7 +63401,7 @@
         {
           "kind": "def",
           "name": "readersGoBack",
-          "line": 456,
+          "line": 502,
           "called": [
             "TestCase",
             "after",
@@ -62823,7 +63422,7 @@
         {
           "kind": "def",
           "name": "farReadersWait",
-          "line": 476,
+          "line": 522,
           "called": [
             "TestCase",
             "assertEq",
@@ -62840,7 +63439,7 @@
         {
           "kind": "def",
           "name": "submissionsNeedAnOpenTurn",
-          "line": 492,
+          "line": 538,
           "called": [
             "Action",
             "LedgerAction",
@@ -62873,7 +63472,7 @@
         {
           "kind": "def",
           "name": "postedBy",
-          "line": 533,
+          "line": 579,
           "called": [
             "Server",
             "Stream",
@@ -62888,7 +63487,7 @@
         {
           "kind": "def",
           "name": "postsWhatItRan",
-          "line": 545,
+          "line": 591,
           "called": [
             "Action",
             "LedgerAction",
@@ -62924,7 +63523,7 @@
         {
           "kind": "def",
           "name": "badFrames",
-          "line": 585,
+          "line": 631,
           "called": [
             "TestCase",
             "assert",
@@ -62940,7 +63539,7 @@
         {
           "kind": "def",
           "name": "apiStable",
-          "line": 597,
+          "line": 643,
           "called": [
             "CommittedState",
             "ContentHash",
@@ -62978,13 +63577,14 @@
         {
           "kind": "def",
           "name": "tests",
-          "line": 635,
+          "line": 681,
           "called": [
             "LegalKernel.Test.Runtime",
             "Serve",
             "TestCase",
             "apiStable",
             "badFrames",
+            "choosesForRelayers",
             "farReadersWait",
             "followsL1",
             "followsPrices",
@@ -63325,10 +63925,11 @@
         {
           "kind": "def",
           "name": "signedLimits",
-          "line": 197,
+          "line": 198,
           "called": [
             "Limits",
             "TestCase",
+            "assert",
             "assertEq",
             "cfg",
             "charge",
@@ -63337,6 +63938,7 @@
             "limits",
             "mkSignedAction",
             "priced",
+            "relayed",
             "runtimeFoldLogged",
             "runtimeStep",
             "transfer"
@@ -63345,7 +63947,7 @@
         {
           "kind": "def",
           "name": "faultProofOnlyExcludesBulk",
-          "line": 218,
+          "line": 222,
           "called": [
             "LedgerAction",
             "RuntimeConfig",
@@ -63365,7 +63967,7 @@
         {
           "kind": "def",
           "name": "apiPins",
-          "line": 254,
+          "line": 258,
           "called": [
             "CommittedState",
             "ExtendedState",
@@ -63398,7 +64000,7 @@
         {
           "kind": "def",
           "name": "tests",
-          "line": 312,
+          "line": 316,
           "called": [
             "LegalKernel.Test.Runtime",
             "StepTests",

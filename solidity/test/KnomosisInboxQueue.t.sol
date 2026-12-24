@@ -337,9 +337,9 @@ contract KnomosisInboxQueueTest is InboxTestBase {
         _goto(12 * DAY);
         vm.blobhashes(_blobs(1, 1));
         vm.expectRevert(KnomosisInbox.WrongBlobs.selector);
-        inbox.repost(0, false, new KnomosisInbox.Posting[](0));
+        inbox.repost(0, false, new KnomosisInbox.Relay[](0), new KnomosisInbox.Posting[](0));
         vm.blobhashes(new bytes32[](0));
-        inbox.repost(0, false, new KnomosisInbox.Posting[](0));
+        inbox.repost(0, false, new KnomosisInbox.Relay[](0), new KnomosisInbox.Posting[](0));
         assertEq(inbox.reposted(0), 12 * DAY);
     }
 

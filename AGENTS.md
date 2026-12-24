@@ -384,9 +384,10 @@ The Genesis Plan promises a small set of type-level guarantees
 | DA | A queued action acts for its caller alone | `Bridge.Inbox.queued_acts_only_as_caller` | `Bridge/Inbox.lean` |
 | SQ | Nobody who knows the draw can change it | `Bridge.holder_fixed` | `Bridge/Seats.lean` |
 | SQ | A closed turn is fixed | `Runtime.L1Inbox.order_from_l1` | `Runtime/ActionList.lean` |
-| SQ | No sequencer has a say in the queue or the deposits | `Runtime.L1Inbox.entries_ignore_sequencers` | `Runtime/ActionList.lean` |
+| SQ | No sequencer has a say in what the inbox takes | `Runtime.L1Inbox.entries_ignore_sequencers` | `Runtime/ActionList.lean` |
 | SQ | Every queued action runs, whoever has the turn | `Runtime.L1Inbox.queued_runs` | `Runtime/ActionList.lean` |
 | SQ | Every deposit runs, whoever has the turn | `Runtime.L1Inbox.deposit_runs` | `Runtime/ActionList.lean` |
+| DA | Every relayed batch runs, whoever has the turn | `Runtime.L1Inbox.relayed_included` | `Runtime/ActionList.lean` |
 | SQ | Only a turn's holder posts in it, once and in time | `Runtime.L1Inbox.posted_by_holder` | `Runtime/ActionList.lean` |
 | SQ | A poster gets no more than was charged | `Runtime.L1Inbox.poster_pay_le_charges` | `Runtime/PosterPay.lean` |
 | SQ | A poster gets its cost and a tenth, no more | `Runtime.L1Inbox.poster_pay_le_cost_plus_margin` | `Runtime/PosterPay.lean` |
@@ -461,7 +462,7 @@ every match.  Commit messages are out of scope.
 ## Current development status
 
 The version (`kernelVersion` in `LegalKernel.lean`, mirrored from
-`lakefile.lean`, currently `0.14.40`) is the single build identifier,
+`lakefile.lean`, currently `0.14.41`) is the single build identifier,
 surfaced by `knomosis info`.  Approximate test counts (only monotonic
 growth is expected; nothing pins them):
 

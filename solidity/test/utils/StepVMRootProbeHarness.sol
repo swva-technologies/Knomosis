@@ -124,7 +124,8 @@ abstract contract StepVMRootProbeHarness is CrossCheckFramework {
             queued: false,
             charge: vm.parseJsonUint(raw, string.concat(base, ".charge")),
             poster: uint64(vm.parseJsonUint(raw, string.concat(base, ".posterNat"))),
-            pay: vm.parseJsonUint(raw, string.concat(base, ".pay"))
+            pay: vm.parseJsonUint(raw, string.concat(base, ".pay")),
+            relayed: false
         });
     }
 

@@ -467,13 +467,13 @@ round trip (see §9.3).
 
 | Operation (scenario) | User tx (gas, measured) | of which calldata (gas) | $ @ 30 gwei, $3k/ETH |
 |---|---:|---:|---:|
-| `depositETH` (v1.0 reference, first deposit) | 142 008 | 264 | ~$12.8 |
-| `depositETHWithFee` (first deposit) | 148 270 | 404 | ~$13.3 |
-| `depositETHWithFee` (repeat deposit) | 109 013 | 404 | ~$9.8 |
-| `depositETHWithFee` (repeat, migration-wired bridge) | 112 117 | 404 | ~$10.1 |
-| `depositERC20` of BOLD (first deposit) | 176 325 | 912 | ~$15.9 |
-| `depositERC20` of BOLD (repeat deposit) | 137 068 | 912 | ~$12.3 |
-| `depositERC20` of BOLD with ETH for budget (repeat deposit) | 193 369 | 984 | ~$17.4 |
+| `depositETH` (v1.0 reference, first deposit) | 142 657 | 264 | ~$12.8 |
+| `depositETHWithFee` (first deposit) | 148 918 | 404 | ~$13.4 |
+| `depositETHWithFee` (repeat deposit) | 109 661 | 404 | ~$9.9 |
+| `depositETHWithFee` (repeat, migration-wired bridge) | 112 765 | 404 | ~$10.1 |
+| `depositERC20` of BOLD (first deposit) | 176 974 | 912 | ~$15.9 |
+| `depositERC20` of BOLD (repeat deposit) | 137 717 | 912 | ~$12.4 |
+| `depositERC20` of BOLD with ETH for budget (repeat deposit) | 194 666 | 984 | ~$17.5 |
 | BOLD `approve` (prerequisite, fresh allowance) | 45 961 | 644 | ~$4.1 |
 | `withdrawWithProof` ETH (canonical 64-sibling proof) | 247 369 | 38 148 | ~$22.3 |
 | `withdrawWithProof` BOLD (canonical 64-sibling proof) | 263 663 | 38 172 | ~$23.7 |
@@ -486,10 +486,11 @@ round trip (see §9.3).
 | Auto-trigger close (first branch, ETH, in shutdown) | 53 646 | 64 | ~$4.8 |
 | Auto-trigger close (last branch, rETH, in shutdown) | 68 902 | 64 | ~$6.2 |
 | Auto-trigger probe (no shutdown — reverts) | 47 103 | 64 | ~$4.2 |
-| `executeStepToRootMulti` (one action, 7 distinct cells) | 187 971 | 14 112 | ~$16.9 |
-| `executeStepToRootMulti` (one action, one cell deduped, 6 cells) | 171 548 | 13 400 | ~$15.4 |
-| `KnomosisInbox.post` (one full blob, after the first lap) | 54 253 | 356 | ~$4.9 |
-| `KnomosisInbox.enqueue` (a transfer, after the first lap) | 64 369 | 780 | ~$5.8 |
+| `executeStepToRootMulti` (one action, 7 distinct cells) | 188 148 | 14 228 | ~$16.9 |
+| `executeStepToRootMulti` (one action, one cell deduped, 6 cells) | 171 725 | 13 516 | ~$15.5 |
+| `KnomosisInbox.post` (one full blob, after the first lap) | 54 485 | 356 | ~$4.9 |
+| `KnomosisInbox.enqueue` (a transfer, after the first lap) | 64 459 | 780 | ~$5.8 |
+| `KnomosisInbox.relay` (one full blob, after the first lap) | 64 237 | 356 | ~$5.8 |
 <!-- END GP.11.9 GENERATED BASELINE TABLE -->
 
 ### 9.3 Cost-structure observations

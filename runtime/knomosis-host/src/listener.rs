@@ -475,7 +475,11 @@ fn dispatch(
     payload: Vec<u8>,
 ) -> PendingResponse {
     match config.peers.holder() {
-        Some(node) => PendingResponse::Elsewhere(node, payload),
+        Some(node) => {
+            // The holder may be silent, or never post it.
+            config.peers.keep(&payload);
+            PendingResponse::Elsewhere(node, payload)
+        }
         None => handle.submit(conn_id, signer_hint, payload).into(),
     }
 }

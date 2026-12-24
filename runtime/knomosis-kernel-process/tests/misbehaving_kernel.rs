@@ -150,6 +150,7 @@ fn an_action_after_a_followed_turn_is_counted_from_there() {
         lease: 60,
         fees: PostingFees::default(),
         entries: Vec::new(),
+        relayed: Vec::new(),
         posted: None,
     };
     assert_eq!(kernel.follow(&nothing.payload()).unwrap().text, "1 0 2");

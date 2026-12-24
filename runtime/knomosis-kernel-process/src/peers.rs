@@ -15,7 +15,7 @@
 
 use std::net::SocketAddr;
 
-use crate::wire::SLOT_BYTES;
+use crate::wire::{write_action, SLOT_BYTES};
 
 /// The most slots one action takes (`SlotReader.MAX_ACTION_SLOTS`).
 pub const MAX_ACTION_SLOTS: u32 = 10;
@@ -232,9 +232,49 @@ impl HolderRequest {
     }
 }
 
+/// The question which actions have come since the last time that this node's
+/// kernel did not run: another node was to, or nobody could.  They wait for a
+/// relayer, and the host keeps them only if this is asked every minute.  The
+/// answer's text is the actions in hex, each behind its 4-byte length.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct WaitingRequest;
+
+impl WaitingRequest {
+    /// The one byte of the payload.
+    pub const KIND: u8 = 10;
+
+    /// What a host that has these actions answers.
+    #[must_use]
+    pub fn answer(actions: &[Vec<u8>]) -> String {
+        let mut out = Vec::new();
+        for action in actions {
+            write_action(&mut out, action);
+        }
+        hex::encode(out)
+    }
+
+    /// Read the answer.
+    #[must_use]
+    pub fn read_answer(text: &str) -> Option<Vec<Vec<u8>>> {
+        let bytes = hex::decode(text).ok()?;
+        let mut rest = &bytes[..];
+        let mut actions = Vec::new();
+        while !rest.is_empty() {
+            let (length, behind) = rest.split_first_chunk()?;
+            let length = usize::try_from(u32::from_be_bytes(*length)).ok()?;
+            let (action, behind) = behind.split_at_checked(length)?;
+            actions.push(action.to_vec());
+            rest = behind;
+        }
+        Some(actions)
+    }
+}
+
 #[cfg(test)]
 mod tests {
-    use super::{HolderRequest, Promise, PromisesRequest, PublishRequest, SLOT_BYTES};
+    use super::{
+        HolderRequest, Promise, PromisesRequest, PublishRequest, WaitingRequest, SLOT_BYTES,
+    };
 
     fn promise(first: u32, slots: usize) -> Promise {
         Promise {
@@ -282,6 +322,19 @@ mod tests {
             HolderRequest::read(&[&[8], &[0; 20][..], &b"localhost:80"[..]].concat()),
             None
         );
+    }
+
+    /// Waiting actions are read back, and an answer that is cut short is not.
+    #[test]
+    fn waiting_actions_read_back() {
+        for actions in [vec![], vec![vec![1; 300], vec![], vec![2]]] {
+            let text = WaitingRequest::answer(&actions);
+            assert_eq!(WaitingRequest::read_answer(&text), Some(actions));
+        }
+        let text = WaitingRequest::answer(&[vec![1; 3]]);
+        for cut in ["0", &text[..6], &text[..12]] {
+            assert_eq!(WaitingRequest::read_answer(cut), None, "{cut}");
+        }
     }
 
     /// Promises are read up to the first that is cut short, or is of no slots

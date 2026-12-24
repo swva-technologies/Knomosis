@@ -16,34 +16,38 @@ contract SlotPriceTest is Test {
 
     function test_a_quiet_day_and_a_busy_one() public pure {
         // One blob and one slot: 48,000 gas and 131,072 of blob gas.
-        (uint256 price, uint256 pay) = SlotPrice.rates(1, 1 gwei, 1 gwei);
+        (uint256 price, uint256 pay) = SlotPrice.rates(1, 1 gwei, 1 gwei, 0);
         assertEq(price, 214_887, "1.2 times 179,072, rounded up");
         assertEq(pay, 196_979, "1.1 times, rounded down");
         // The 1,025th slot takes a second blob.
-        (price, pay) = SlotPrice.rates(1024, 0, 1 gwei);
+        (price, pay) = SlotPrice.rates(1024, 0, 1 gwei, 0);
         assertEq(price, 154);
         assertEq(pay, 140);
-        (price, pay) = SlotPrice.rates(1025, 0, 1 gwei);
+        (price, pay) = SlotPrice.rates(1025, 0, 1 gwei, 0);
         assertEq(price, 307);
         assertEq(pay, 281);
     }
 
     function test_a_slot_always_costs_something() public pure {
-        (uint256 price, uint256 pay) = SlotPrice.rates(SLOTS, 0, 0);
+        (uint256 price, uint256 pay) = SlotPrice.rates(SLOTS, 0, 0, 0);
         assertEq(price, 1);
         assertEq(pay, 0);
     }
 
     /// `pay_le_price`, `pay_le_cost_plus_margin` and `cost_le_price`.
-    function testFuzz_prices_cover_the_cost(uint256 slots, uint256 baseFee, uint256 blobBaseFee)
-        public
-        pure
-    {
+    function testFuzz_prices_cover_the_cost(
+        uint256 slots,
+        uint256 baseFee,
+        uint256 blobBaseFee,
+        uint256 placeFee
+    ) public pure {
         slots = bound(slots, 1, SLOTS);
         baseFee = bound(baseFee, 0, type(uint64).max);
         blobBaseFee = bound(blobBaseFee, 0, type(uint64).max);
-        (uint256 price, uint256 pay) = SlotPrice.rates(slots, baseFee, blobBaseFee);
-        uint256 cost = 48_000 * baseFee + (slots + 1023) / 1024 * 131_072 * blobBaseFee;
+        placeFee = bound(placeFee, 0, type(uint128).max);
+        (uint256 price, uint256 pay) = SlotPrice.rates(slots, baseFee, blobBaseFee, placeFee);
+        uint256 cost = 48_000 * baseFee + (slots + 1023) / 1024 * 131_072 * blobBaseFee
+            + placeFee;
         assertGt(price, 0);
         assertLe(pay, price);
         assertLe(10 * slots * pay * 1 gwei, 11 * cost);

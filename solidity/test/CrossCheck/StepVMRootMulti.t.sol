@@ -146,6 +146,7 @@ contract StepVMRootMultiCrossCheck is StepVMRootProbeHarness {
         uint256 charge;
         uint64 poster;
         uint256 pay;
+        bool relayed;
         Limits limits;
         uint256 logIndex;
         bytes policyTable;
@@ -240,7 +241,7 @@ contract StepVMRootMultiCrossCheck is StepVMRootProbeHarness {
         returns (LedgerAction memory)
     {
         return LedgerAction(
-            c.actionKind, a.actionFields, c.signer, c.queued, c.charge, c.poster, c.pay);
+            c.actionKind, a.actionFields, c.signer, c.queued, c.charge, c.poster, c.pay, c.relayed);
     }
 
     function hashOfTable(bytes calldata table) external pure returns (bytes32) {
@@ -483,7 +484,7 @@ contract StepVMRootMultiCrossCheck is StepVMRootProbeHarness {
                     StepWrites.ActionNotAdjudicable.selector, kinds[i])
             );
             vmRoot.executeStepToRootMulti(
-                bytes32(0), LedgerAction(kinds[i], "", 7, false, 0, 0, 0), 0, none_, unread);
+                bytes32(0), LedgerAction(kinds[i], "", 7, false, 0, 0, 0, false), 0, none_, unread);
         }
     }
 

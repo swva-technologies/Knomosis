@@ -86,13 +86,13 @@ structure SignedAction where
   sig    : Signature
   /-- What the signer agrees to at most. -/
   limits : Limits
-  deriving Repr
+  deriving Repr, DecidableEq
 
 /-! ## LedgerAction: a signed action or a queued one -/
 
-/-- What an action from a posting costs its signer, and what of that goes to
+/-- What an action from a batch costs its signer, and what of that goes to
     whoever posted it (`docs/planning/slot_price_design.md`).  L1's record of
-    the posting fixes both. -/
+    the batch fixes both. -/
 structure Terms where
   /-- The budget units that the signer is charged. -/
   charge : Nat := 0
@@ -100,13 +100,16 @@ structure Terms where
   poster : ActorId := 0
   /-- The budget units that the poster gets. -/
   pay    : Nat := 0
+  /-- Whether it stands in a relayed batch, and not in what the turn's
+      holder posted. -/
+  relayed : Bool := false
   deriving Repr, DecidableEq
 
 /-- What the terms pay one actor. -/
 def Terms.payTo (terms : Terms) (a : ActorId) : Nat :=
   if terms.poster = a then terms.pay else 0
 
-/-- What a slot of a posting costs and pays, and whom it pays. -/
+/-- What a slot of a batch costs and pays, and whom it pays. -/
 structure SlotRates where
   /-- The budget units that a signer is charged for a slot. -/
   price  : Nat := 0
@@ -114,11 +117,14 @@ structure SlotRates where
   pay    : Nat := 0
   /-- The account of whoever posted. -/
   poster : ActorId := 0
+  /-- Whether the batch was relayed. -/
+  relayed : Bool := false
   deriving Repr, DecidableEq
 
 /-- The terms of an action of `slots` slots. -/
 def SlotRates.terms (rates : SlotRates) (slots : Nat) : Terms :=
-  { charge := slots * rates.price, poster := rates.poster, pay := slots * rates.pay }
+  { charge := slots * rates.price, poster := rates.poster, pay := slots * rates.pay,
+    relayed := rates.relayed }
 
 /-- What stands for the consent of an action's signer. -/
 inductive Origin where

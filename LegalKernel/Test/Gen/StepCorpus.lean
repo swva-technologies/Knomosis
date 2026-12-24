@@ -335,7 +335,7 @@ def caseLine (c : GenCase) (queued : Bool) (as : List Attempt) : String :=
     [ .nat (actionKindByte c.st.action).toNat
     , .nat c.st.signer.toNat
     , .nat queued.toNat
-    , .nat terms.charge, .nat terms.poster.toNat, .nat terms.pay
+    , .nat terms.charge, .nat terms.poster.toNat, .nat terms.pay, .nat terms.relayed.toNat
     , .nat limits.maxCharge.toNat, .nat limits.lastTurn.toNat, .nat limits.relayOnly.toNat
     , .nat c.idx
     , .bytes (Encoding.PolicyTable.encodeAsBytes c.table)

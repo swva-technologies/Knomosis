@@ -228,6 +228,9 @@ over three slots would cost about 10,000 gas more per posting now and
 24,000 more after Glamsterdam.  This is an estimate from the write
 prices.
 
+A relayed batch has a record of its own, with one blob, its relayer's
+account and the fee that its place cost.
+
 ## 7. What it costs
 
 ### 7.1 Opening a segment
@@ -299,7 +302,9 @@ above the floor is burned.  With a floor of 20,000 gas at a base fee of
 A user behind a two-hour flood pays 0.0002 ETH for the slot.  Without a
 flood it pays the floor.  Deposits and relayed batches use the same curve
 on their own ranges, and nothing is accepted for a turn more than 60
-turns ahead.
+turns ahead.  The floor of a relayed slot is 2,000 gas, a tenth of the
+queue's, because that range has ten times the slots: to fill either costs
+the same (`open_sequencing_design.md` §9).
 
 ## 8. Data has to outlive the dispute
 

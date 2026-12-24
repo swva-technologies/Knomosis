@@ -80,7 +80,7 @@ structure BridgeAccepts (bridged : List ResourceId) (record : List L1Deposit) : 
 
 /-- One entry of the action list. -/
 inductive ListEntry where
-  /-- Slots of a posting, and its rates. -/
+  /-- Slots of a posting or of a relayed batch, and its rates. -/
   | posted (rates : SlotRates) (slots : List Stream)
   /-- An action from the queue, under its caller's account. -/
   | queued (account : ActorId) (action : Action)
@@ -92,6 +92,11 @@ inductive ListEntry where
 def ListEntry.depositId? : ListEntry → Option DepositId
   | .deposit id => some id
   | _ => none
+
+/-- Is it a slot of the turn's holder? -/
+def ListEntry.byHolder : ListEntry → Bool
+  | .posted rates _ => !rates.relayed
+  | _ => false
 
 /-- What an entry does to the ledger.  A deposit the bridge has no record
     of does nothing. -/

@@ -18,18 +18,20 @@ use std::os::unix::net::UnixStream;
 use std::path::Path;
 use std::time::{Duration, Instant};
 
-use knomosis_kernel_process::peers::{HolderRequest, Promise, PublishRequest};
+use knomosis_kernel_process::peers::{HolderRequest, Promise, PublishRequest, WaitingRequest};
 use knomosis_kernel_process::wire::{
     read_reply, write_request, FollowRequest, Followed, PostedSlots, PostingFees, PostingRequest,
-    SettleRequest, Status, WireError, SLOT_BYTES,
+    RelayRequest, Relayable, SettleRequest, Status, WireError, SLOT_BYTES,
 };
 
 use crate::feed::{node_of, Feed};
 use crate::inbox::{
-    follow_request, Address, Entry, Inbox, Posting, Word, CLOSING_BLOCKS, TURN_BLOCKS, TURN_SLOTS,
+    follow_request, Address, Entry, Inbox, Posting, Relay, Word, CLOSING_BLOCKS, TURN_BLOCKS,
+    TURN_SLOTS,
 };
 use crate::poster::Poster;
 use crate::promises::{Kept, Store};
+use crate::relayer::RelayError;
 use crate::rpc::{Beacon, L1Error};
 
 /// How long to wait before asking L1 for a new block again.
@@ -98,6 +100,8 @@ struct Holder {
 #[derive(Debug, Eq, PartialEq)]
 struct Seen {
     entries: Vec<Entry>,
+    /// The relayed batches, each with the block it is in.
+    relays: Vec<(u64, Relay)>,
     /// The posting, and the block it is in.
     posting: Option<(u64, Posting)>,
     /// Whether it is too late for a posting.
@@ -120,47 +124,55 @@ impl Source {
                 Some(Holder {
                     address,
                     opening: self.inbox.opening(turn)?,
-                    fees: self.inbox.opening_fees(turn, &address)?,
+                    fees: self.inbox.fees_at(turn * TURN_BLOCKS, &address)?,
                 })
             }
         };
         Ok(Seen {
             entries: self.inbox.entries(turn)?,
+            relays: self.inbox.relays(turn)?,
             posting,
             closed,
             holder,
         })
     }
 
-    /// The request that has the ledger follow a turn.  It speaks of the
-    /// whole turn once nothing can be added to it, and before that only of
-    /// its entries and of what its holder promised.
+    /// The field elements of the first `slots` slots of some blobs that came
+    /// in a block.
+    fn elements(&self, block: u64, hashes: &[Word], slots: u32) -> Result<Vec<u8>, L1Error> {
+        let root = self.inbox.beacon_root(block)?;
+        let mut elements = Vec::new();
+        for hash in hashes {
+            elements.extend_from_slice(self.beacon.blob(&root, hash)?.blob());
+        }
+        // The rest of the last blob is no part of the turn.
+        elements.truncate((slots as usize).saturating_mul(SLOT_BYTES));
+        Ok(elements)
+    }
+
+    /// The request that has the ledger follow a turn, whose relayed batches
+    /// are these.  It speaks of the whole turn once nothing can be added to
+    /// it, and before that only of its entries and of what its holder
+    /// promised.
     fn request(
         &self,
         turn: u64,
         lease: u32,
         seen: &Seen,
+        relays: Vec<(Relay, Vec<u8>)>,
         kept: Option<&Kept>,
     ) -> Result<FollowRequest, L1Error> {
         let posted = seen.posting.as_ref().map(|(_, posting)| posting.fees);
         let fees = posted.or(seen.holder.map(|holder| holder.fees));
         let fees = fees.unwrap_or_default();
-        let mut request = follow_request(turn, lease, fees, seen.entries.clone())?;
+        let mut request = follow_request(turn, lease, fees, seen.entries.clone(), relays)?;
         if let Some((block, posting)) = &seen.posting {
             if posting.first != request.stop {
                 return Err(L1Error::Answer("every entry before a posting"));
             }
-            let root = self.inbox.beacon_root(*block)?;
-            let mut elements = Vec::new();
-            for hash in &posting.blobs {
-                elements.extend_from_slice(self.beacon.blob(&root, hash)?.blob());
-            }
-            let slots = posting.fees.slots as usize;
-            // The rest of the last blob is no part of the turn.
-            elements.truncate(slots.saturating_mul(SLOT_BYTES));
             request.posted = Some(PostedSlots {
                 first: posting.first,
-                elements,
+                elements: self.elements(*block, &posting.blobs, posting.fees.slots)?,
             });
         } else if let Some(kept) = kept.filter(|kept| kept.first < kept.next()) {
             request.posted = Some(PostedSlots {
@@ -211,6 +223,7 @@ fn session(
         log,
         told: BTreeMap::new(),
         open: BTreeMap::new(),
+        relayed: BTreeMap::new(),
     };
     loop {
         // What is read after this is no older than what is final here.
@@ -232,7 +245,7 @@ fn session(
 }
 
 /// The host, over its L1 socket.
-struct Host(UnixStream);
+pub(crate) struct Host(UnixStream);
 
 impl Host {
     /// Ask something about a turn, and return the answer's text.
@@ -266,6 +279,21 @@ impl Host {
         Ok(())
     }
 
+    /// The actions that somebody has to relay, if no other node has run them.
+    pub(crate) fn waiting(&mut self) -> Result<Vec<Vec<u8>>, FollowError> {
+        let text = self.ask(0, &[WaitingRequest::KIND])?;
+        Ok(WaitingRequest::read_answer(&text).ok_or(WireError::Protocol("not actions"))?)
+    }
+
+    /// Which of some actions would run in a relayed batch.
+    pub(crate) fn relayable(
+        &mut self,
+        request: &RelayRequest<'_>,
+    ) -> Result<Relayable, FollowError> {
+        let text = self.ask(request.turn, &request.payload())?;
+        Ok(Relayable::parse(&text)?)
+    }
+
     /// Tell the kernel something about a turn, and hear where its log stands.
     fn follow(&mut self, turn: u64, payload: &[u8]) -> Result<Followed, FollowError> {
         Ok(Followed::parse(&self.ask(turn, payload)?)?)
@@ -297,6 +325,9 @@ struct Session<'a> {
     log: Followed,
     told: BTreeMap<u64, Told>,
     open: BTreeMap<u64, Open>,
+    /// What the blobs of the relayed batches hold, by turn, hash and number
+    /// of slots.
+    relayed: BTreeMap<(u64, Word, u32), Vec<u8>>,
 }
 
 impl Session<'_> {
@@ -333,6 +364,7 @@ impl Session<'_> {
                 let settle = SettleRequest { turn: turn + 1 };
                 self.log = self.host.follow(turn, &settle.payload())?;
                 self.told.remove(&turn);
+                self.relayed = self.relayed.split_off(&(turn + 1, [0; 32], 0));
                 let forgotten = self.source.promises.forget(newest);
                 forgotten.map_err(FollowError::Store)?;
             }
@@ -344,8 +376,19 @@ impl Session<'_> {
         if let Some(poster) = &mut self.poster {
             let before = newest.checked_sub(1).and_then(|turn| self.open.get(&turn));
             let promised = before.filter(|open| open.ours).map(|open| &open.kept);
-            if let Err(error) = poster.tend(&self.source.inbox, promised, head) {
-                tracing::warn!(%error, "nothing sent to L1; trying again");
+            let inbox = &self.source.inbox;
+            let tended = poster.tend(inbox, promised, head);
+            // The seat's own duties come first.
+            let relayed = match tended {
+                Ok(true) => poster.relay(inbox, &mut self.host, head),
+                tended => tended.map(|_| ()).map_err(RelayError::from),
+            };
+            match relayed {
+                Err(RelayError::Host(error)) => return Err(error),
+                Err(RelayError::Post(error)) => {
+                    tracing::warn!(%error, "nothing sent to L1; trying again");
+                }
+                Ok(()) => {}
             }
         }
         Ok(())
@@ -372,7 +415,9 @@ impl Session<'_> {
         let ours = self.poster.as_ref().is_some_and(|p| p.address() == address);
         let same = |open: &Open| open.kept.opening == opening && open.ours == ours;
         if !self.open.get(&turn).is_some_and(same) {
-            let first = follow_request(turn, 0, PostingFees::default(), seen.entries.clone())?.stop;
+            let relays = seen.relays.iter().map(|(_, r)| (r.clone(), Vec::new()));
+            let (entries, relays) = (seen.entries.clone(), relays.collect());
+            let first = follow_request(turn, 0, PostingFees::default(), entries, relays)?.stop;
             let kept = promises.turn(turn, opening, first);
             let kept = kept.map_err(FollowError::Store)?;
             if ours {
@@ -421,7 +466,21 @@ impl Session<'_> {
     /// Tell the kernel what there is of a turn.
     fn tell(&mut self, turn: u64, lease: u32, seen: Seen) -> Result<(), FollowError> {
         let kept = self.open.get(&turn).map(|open| &open.kept);
-        let request = self.source.request(turn, lease, &seen, kept)?;
+        let mut relays = Vec::new();
+        for (block, relay) in &seen.relays {
+            let of = (turn, relay.blob, relay.fees.slots);
+            let elements = if let Some(elements) = self.relayed.get(&of) {
+                elements.clone()
+            } else {
+                let elements = self
+                    .source
+                    .elements(*block, &[relay.blob], relay.fees.slots)?;
+                self.relayed.insert(of, elements.clone());
+                elements
+            };
+            relays.push((relay.clone(), elements));
+        }
+        let request = self.source.request(turn, lease, &seen, relays, kept)?;
         self.log = self.host.follow(turn, &request.payload())?;
         // A kernel that has started again may want an earlier turn.
         self.told.split_off(&self.log.next);

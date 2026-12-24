@@ -118,7 +118,7 @@ contract KnomosisRefuterTest is Test {
         bytes memory long = _slots(bytes.concat(_head(), bytes1(POLICY), _policy()));
         assertEq(long.length, 128 * 9);
         bytes memory data = bytes.concat(_nothing(7), long);
-        LedgerAction memory action = LedgerAction(POLICY, _policy(), SIGNER, false, 9 * PRICE, POSTER, 9 * PAY);
+        LedgerAction memory action = LedgerAction(POLICY, _policy(), SIGNER, false, 9 * PRICE, POSTER, 9 * PAY, false);
         _assertReaches(_after(_start(), action, START + 7), _posted(START, data), 1);
     }
 
@@ -276,11 +276,11 @@ contract KnomosisRefuterTest is Test {
     }
 
     function _frozen(uint8 resource) private pure returns (LedgerAction memory) {
-        return LedgerAction(FREEZE, abi.encodePacked(uint64(resource)), SIGNER, false, PRICE, POSTER, PAY);
+        return LedgerAction(FREEZE, abi.encodePacked(uint64(resource)), SIGNER, false, PRICE, POSTER, PAY, false);
     }
 
     function _queuedFreeze(uint8 resource) private pure returns (LedgerAction memory) {
-        return LedgerAction(FREEZE, abi.encodePacked(uint64(resource)), SIGNER, true, 0, 0, 0);
+        return LedgerAction(FREEZE, abi.encodePacked(uint64(resource)), SIGNER, true, 0, 0, 0, false);
     }
 
     /// The signer, the signature and the limits: 255 units, and turn 255.
@@ -340,9 +340,9 @@ contract KnomosisRefuterTest is Test {
                 TURN,
                 posted
                     ? IKnomosisInbox.Batch(
-                        true, content, POSTER, first, end, POSTING, BASE_FEE, BLOB_BASE_FEE
+                        true, content, POSTER, first, end, POSTING, BASE_FEE, BLOB_BASE_FEE, 0, false
                     )
-                    : IKnomosisInbox.Batch(false, content, SIGNER, first, end, 0, 0, 0)
+                    : IKnomosisInbox.Batch(false, content, SIGNER, first, end, 0, 0, 0, 0, false)
             ),
             data
         );

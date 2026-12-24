@@ -21,7 +21,7 @@ are properties of the code, not of a running system.
 
 | You trust | Why, today | Removed by |
 |---|---|---|
-| **The holder of a turn** | For the six minutes of a turn one node orders the signed actions, and it can leave some out or take none.  Anybody can have a seat with a bond (`KnomosisSequencerBond`), and the turns are drawn, so the next one goes to somebody else.  An action it has promised costs it the bond if it is not posted.  The L1 queue reaches the ledger past every holder. | SQ.5 (three sequencers, one silent, one censoring, one that breaks a promise); DA.6d (relayed batches, which carry the chain when every holder is silent) |
+| **The holder of a turn** | For the six minutes of a turn one node orders the signed actions, and it can leave some out or take none.  Anybody can have a seat with a bond (`KnomosisSequencerBond`), and the turns are drawn, so the next one goes to somebody else.  An action it has promised costs it the bond if it is not posted.  The L1 queue reaches the ledger past every holder, and so do batches of signed actions that anybody relays (`relayed_included`). | SQ.5 (three sequencers, one silent, one censoring, one that breaks a promise, then none at all) |
 | **One attestor key on the withdrawal path** | `KnomosisBridge` pays `withdrawWithProof` against roots signed by the immutable `attestor` (`KnomosisBridge.sol`), not against the roots `KnomosisClaimChain` has settled.  The claims are not on the funds path. | BF.1 (withdrawals read the settled root), BF.2 (attestor, `submitStateRoot` and `revertToPriorRoot` removed) |
 
 ### Privileged roles (inventory)
@@ -55,7 +55,7 @@ same discipline.
 | You trust | Why, today | Removed by |
 |---|---|---|
 | **Somebody to keep the blobs** | A node reaches every state root from L1 and a beacon node alone, with no word from a sequencer, but beacon nodes drop a blob after about 18 days.  A node that comes later needs the blobs from somebody who kept them, and nothing keeps them yet. | DA.8 (two archives), DA.9 (this line rewritten to blob retention, at least one archive that keeps the data of an unsettled period (DA.8), and the KZG assumptions) |
-| **The sequencer to include your transaction** | L1 has a queue that asks no sequencer: `KnomosisInbox.enqueue` gives an action its turn, and the refuter holds every claimed root to it.  Nothing runs it on L2 yet.  Until a node reads the queue, a contract wallet, which has no key to sign with, cannot act, and nobody can disable a stolen key without signing with it. | DA.6c (nodes run the queue: a costly flood can delay an entry but nobody can refuse it, and its L1 caller authorises it), DA.6d (anyone may relay a batch of other users' signed actions); with SQ.2, the queue is processed even when every sequencer has stopped |
+| **Someone to bring your transaction to L1** | Not the sequencer.  L1 has a queue that asks none: `KnomosisInbox.enqueue` gives an action its turn, its L1 caller authorises it, and every node runs it there (`queued_runs`).  A user with only an L2 key needs one node that relays, `knomosis-l1 --relay`: it brings an action to L1 that no sequencer has run within a turn, and needs no seat for it (`relayed_included`).  A costly flood can delay both, and nobody can refuse them. | SQ.5 shows it with every sequencer stopped |
 
 ## Disputes
 

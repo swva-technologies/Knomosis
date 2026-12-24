@@ -31,7 +31,8 @@ pub enum Status {
     /// The request, or the action in it, does not decode.
     Malformed,
     /// Not now, but later.  No action can be placed, whatever it says,
-    /// because no turn is open or the open one is full.  Or the events asked
+    /// because no turn is open or the open one is full, or it has to be
+    /// relayed.  Or the events asked
     /// for are being worked out.
     Busy,
 }
@@ -72,7 +73,7 @@ pub struct InboxEntry {
     pub action: Vec<u8>,
 }
 
-/// What the holder of a turn posted in it.
+/// What a blob or more has for a turn.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct PostedSlots {
     /// The first slot.
@@ -80,6 +81,16 @@ pub struct PostedSlots {
     /// The slots' field elements, as the blobs have them, from the start of
     /// the first blob on: [`SLOT_BYTES`] for each slot.
     pub elements: Vec<u8>,
+}
+
+impl PostedSlots {
+    /// Append the first slot and the number of slots.
+    fn write_head(&self, out: &mut Vec<u8>) {
+        // A turn has 3,272 slots.
+        let slots = u32::try_from(self.elements.len() / SLOT_BYTES).unwrap_or(u32::MAX);
+        out.extend_from_slice(&u64::from(self.first).to_be_bytes());
+        out.extend_from_slice(&slots.to_be_bytes());
+    }
 }
 
 /// What fixes the price of a turn's posted slots, and who is paid for them.
@@ -113,6 +124,17 @@ impl PostingFees {
 /// The bytes of a slot's four field elements.
 pub const SLOT_BYTES: usize = 4 * 32;
 
+/// Users' signed actions that somebody relayed.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct RelayedSlots {
+    /// The slots they fill, and what those hold.
+    pub posted: PostedSlots,
+    /// What fixes their price, but for the fee, and who is paid for them.
+    pub fees: PostingFees,
+    /// What the inbox took for their place, in wei.
+    pub place_fee: u128,
+}
+
 /// What L1 has of a turn, for the log to follow.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct FollowRequest {
@@ -124,8 +146,10 @@ pub struct FollowRequest {
     pub lease: u32,
     /// What the posted slots cost.
     pub fees: PostingFees,
-    /// The entries before `stop`, in the order of their slots.
+    /// The queue's entries and the deposits, in the order of their slots.
     pub entries: Vec<InboxEntry>,
+    /// The batches relayed behind them, in the same order.
+    pub relayed: Vec<RelayedSlots>,
     /// What was posted behind them.
     pub posted: Option<PostedSlots>,
 }
@@ -158,12 +182,23 @@ impl FollowRequest {
             out.extend_from_slice(&length.to_be_bytes());
             out.extend_from_slice(&entry.action);
         }
+        for RelayedSlots {
+            posted,
+            fees,
+            place_fee,
+        } in &self.relayed
+        {
+            out.push(2);
+            posted.write_head(&mut out);
+            for number in [fees.poster, fees.base_fee, fees.blob_base_fee] {
+                out.extend_from_slice(&number.to_be_bytes());
+            }
+            out.extend_from_slice(&place_fee.to_be_bytes());
+            out.extend_from_slice(&posted.elements);
+        }
         if let Some(posted) = &self.posted {
-            // A turn has 3,272 slots.
-            let slots = u32::try_from(posted.elements.len() / SLOT_BYTES).unwrap_or(u32::MAX);
             out.push(0);
-            out.extend_from_slice(&u64::from(posted.first).to_be_bytes());
-            out.extend_from_slice(&slots.to_be_bytes());
+            posted.write_head(&mut out);
             out.extend_from_slice(&posted.elements);
         }
         out
@@ -217,6 +252,81 @@ impl PostingRequest {
         out.extend_from_slice(&self.used.to_be_bytes());
         out
     }
+}
+
+/// The question which of some signed actions would run in a batch relayed
+/// now, at the price they would have together.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct RelayRequest<'a> {
+    /// The turn that the batch would run in.
+    pub turn: u64,
+    /// How many turns it waits for room.
+    pub waits: u64,
+    /// What fixes its price but for the place, and who is paid.
+    pub fees: PostingFees,
+    /// The actions, CBE-encoded.
+    pub actions: Vec<&'a [u8]>,
+}
+
+impl RelayRequest<'_> {
+    /// The kind of request that a payload begins with.
+    pub const KIND: u8 = 9;
+
+    /// The request frame's payload.
+    #[must_use]
+    pub fn payload(&self) -> Vec<u8> {
+        let mut out = vec![Self::KIND];
+        for number in [
+            self.turn,
+            self.waits,
+            self.fees.poster,
+            self.fees.base_fee,
+            self.fees.blob_base_fee,
+        ] {
+            out.extend_from_slice(&number.to_be_bytes());
+        }
+        for action in &self.actions {
+            write_action(&mut out, action);
+        }
+        out
+    }
+}
+
+/// The kernel's answer to a [`RelayRequest`].
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct Relayable {
+    /// Which of the actions, in ascending order.
+    pub chosen: Vec<usize>,
+    /// The batch: their slots' field elements.
+    pub elements: Vec<u8>,
+}
+
+impl Relayable {
+    /// Read the text of an [`Status::Ok`] reply.
+    ///
+    /// # Errors
+    ///
+    /// The text is something else.
+    pub fn parse(text: &str) -> Result<Self, WireError> {
+        let read = || {
+            let mut words: Vec<&str> = text.split(' ').collect();
+            let elements = hex::decode(words.pop()?).ok()?;
+            let chosen = words.iter().map(|n| n.parse().ok());
+            Some(Self {
+                chosen: chosen.collect::<Option<_>>()?,
+                elements,
+            })
+        };
+        read().ok_or(WireError::Protocol("not a batch"))
+    }
+}
+
+/// Append an action behind its length.
+pub(crate) fn write_action(out: &mut Vec<u8>, action: &[u8]) {
+    // At most as long as a request.
+    let length = u32::try_from(action.len()).unwrap_or(u32::MAX);
+    out.extend_from_slice(&length.to_be_bytes());
+    out.extend_from_slice(action);
 }
 
 /// A point of the log: how many entries come before it, and the hash of the

@@ -25,16 +25,18 @@ import {TestInbox} from "./utils/TestInbox.sol";
 /// @dev    Lean writes a mark for a signature that counts, and this test
 ///         signs in its place, with the nonce and the key of the cells.
 contract RefutedSegmentsTest is CrossCheckFramework {
-    /// @notice A batch: nothing (0), slots of a blob (1) or an action from
-    ///         the queue or a deposit (2).
+    /// @notice A batch: nothing (0), slots of a blob that a turn's holder
+    ///         posted (1) or somebody relayed (3), or an action from the queue
+    ///         or a deposit (2).
     struct Piece {
         uint256 kind;
         uint256 account;
         uint256 first;
         uint256 end;
-        uint256 posting;
+        uint256 sharing;
         uint256 baseFee;
         uint256 blobBaseFee;
+        uint256 placeFee;
         bytes data;
     }
 
@@ -122,8 +124,8 @@ contract RefutedSegmentsTest is CrossCheckFramework {
             bytes memory number_ = inbox.addBatch(
                 c.turn,
                 IKnomosisInbox.Batch(
-                    p.kind == 1, content, uint64(p.account), p.first, p.end,
-                    p.posting, p.baseFee, p.blobBaseFee
+                    p.kind % 2 == 1, content, uint64(p.account), p.first, p.end,
+                    p.sharing, p.baseFee, p.blobBaseFee, p.placeFee, p.kind == 3
                 )
             );
             shown[i] = KnomosisRefuter.Shown(number_, p.data);
@@ -192,7 +194,7 @@ contract RefutedSegmentsTest is CrossCheckFramework {
                 (bool found, uint8 kind,) = this.readAction(p.data);
                 if (found && StepWrites.isAdjudicable(kind)) ++steps;
             }
-            if (p.kind != 1) {
+            if (p.kind % 2 == 0) {
                 slot = p.end;
                 continue;
             }

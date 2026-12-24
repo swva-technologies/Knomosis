@@ -63,8 +63,16 @@ def entryBytes (slot account : Nat) (action : Stream) : ByteArray :=
   ByteArray.mk #[1] ++ beU64 slot ++ beU64 account ++ beU32 action.length ++
     ByteArray.mk action.toArray
 
+/-- A relayed batch: its first slot, what L1 says of its price, and its
+    slots. -/
+def relayBytes (slot : Nat) (fees : PostingFees) (slots : List Stream) : ByteArray :=
+  ByteArray.mk #[2] ++ beU64 slot ++ beU32 slots.length ++ beU64 fees.poster.toNat ++
+    beU64 fees.baseFee ++ beU64 fees.blobBaseFee ++
+    beU64 (fees.relay?.getD 0 / 2 ^ 64) ++ beU64 (fees.relay?.getD 0 % 2 ^ 64) ++
+    ByteArray.mk (slots.flatMap slotToElements).flatten.toArray
+
 /-- L1 charges nothing. -/
-def noFees : PostingFees := ⟨0, 0, 0⟩
+def noFees : PostingFees := ⟨0, 0, 0, none⟩
 
 /-- What a slot then costs: the least there is. -/
 def least : SlotRates := { price := 1 }
@@ -76,11 +84,11 @@ def turnHead (turn stop lease : Nat) (posted : Nat := 0) (fees := noFees) : Byte
     beU64 fees.poster.toNat ++ beU64 fees.baseFee ++ beU64 fees.blobBaseFee
 
 /-- The request to follow `turn` up to `stop`, whose list is runs of posted
-    slots and inbox entries, each at its slot. -/
+    slots and inbox entries, each at its slot, behind what `list` holds. -/
 def turnFrame (turn : Nat) (parts : List (Nat × (List Stream ⊕ Nat × Action)))
-    (stop : Nat := 3272) (lease : Nat := 0) (fees := noFees) : ByteArray :=
+    (stop : Nat := 3272) (lease : Nat := 0) (fees := noFees) (list : ByteArray := .empty) : ByteArray :=
   let posted := (parts.map fun (_, part) => part.elim List.length fun _ => 0).sum
-  parts.foldl (init := turnHead turn stop lease posted fees) fun acc (slot, part) => acc ++ match part with
+  parts.foldl (init := turnHead turn stop lease posted fees ++ list) fun acc (slot, part) => acc ++ match part with
     | .inl slots => ByteArray.mk #[0] ++ beU64 slot ++ beU32 slots.length ++
         ByteArray.mk (slots.flatMap slotToElements).flatten.toArray
     | .inr (account, action) => entryBytes slot account (encodeShortAction action)
@@ -166,6 +174,13 @@ def requestsDecode : TestCase := {
     ok (question 4 [7]) (.settle 7) "a settled turn"
     ok (question 5 [7]) (.events (.start 7)) "the events from a position on"
     ok (question 5 [7] ++ zeroHash) (.events (.behind 7 zeroHash)) "the events behind an entry"
+    let relay : PostingFees := ⟨9, 7, 3, some (2 ^ 70)⟩
+    let batch := relayBytes 1 relay [slot]
+    ok (turnHead 2 3272 0 ++ batch) (.follow 2 3272 0 noFees [(6545, .posted (relay.rates 1) [slot])])
+      "a relayed batch keeps its own price"
+    ok (turnFrame 2 [(8, .inl [slot])] (list := batch))
+      (.follow 2 3272 0 noFees [(6545, .posted (relay.rates 1) [slot]), (6552, .posted least [slot])])
+      "and the holder's slots have theirs"
     -- An element that no slot has makes its slot nothing, as in the contract.
     let raw := ByteArray.mk #[0] ++ beU64 3 ++ beU32 1 ++ ByteArray.mk (Array.replicate 128 1)
     ok (turnHead 2 3272 0 ++ raw) (.follow 2 3272 0 noFees [(6547, .posted least [[]])]) "a slot with other bytes"
@@ -177,7 +192,8 @@ def requestsDecode : TestCase := {
         (.follow 2 16 60 noFees [(6556, .queued 7 .revokeLocalPolicy)]) s!"{junk}: no action"
     for (frame, what) in [(.empty, "empty"), (question 1 [], "no position"),
         (question 1 [1, 2], "two"), (question 3 [1], "no first slot"),
-        (question 4 [], "no settled turn"), (question 6 [1], "unknown kind"), (question 5 [1, 2], "a short hash"), (question 2 [], "no turn"),
+        (question 4 [], "no settled turn"), (question 6 [1], "unknown kind"), (question 5 [1, 2], "a short hash"), (question 2 [], "no turn"), (turnHead 2 1 0 ++ batch, "a relayed batch past the last slot"),
+        ((turnHead 2 9 0 ++ batch).extract 0 (45 + 53), "a relayed batch cut short"),
         (turnFrame 2 [(9, .inl [slot]), (9, .inl [slot])], "a slot twice"),
         (turnFrame 2 [(3271, .inl [slot, slot])], "slots past the turn"),
         (turnFrame 2 [(3272, .inr (7, .revokeLocalPolicy))], "an entry past the turn"),
@@ -341,7 +357,7 @@ def followsPrices : TestCase := {
     let slots := posted (.transfer 1 10 20 1) 10 0
     let n := slots.length
     -- 1.2 units a slot: 2 is what 1.2 times that rounds up to.
-    let fees : PostingFees := ⟨20, 25000 * n, 0⟩
+    let fees : PostingFees := ⟨20, 25000 * n, 0, none⟩
     assertEq (2, 1) ((fees.rates n).price, (fees.rates n).pay) "rates"
     let sv ← serverOn log
     assertEq 9 (sv.rs.state.budgets.balance 10) "submitted at the least price"
@@ -365,6 +381,36 @@ def refusesPastLimits : TestCase := {
       (transfers 1 { maxCharge := UInt64.ofNat maxCharge }).map (request 0 ∘ bytesOf)
     let (_, _, replies) ← talk (← serverOn log) (submit (slots - 1) ++ submit slots)
     assertEq [((1 : UInt8), "PastLimits"), (0, "1")] replies "replies"
+}
+
+/-- A relayer learns which actions pay for a batch together, and a "relay only"
+    action waits for one. -/
+def choosesForRelayers : TestCase := {
+  name := "a relayer's batch holds the actions that run at its price"
+  body := withLog fun log => do
+    let relayOnly := transfers 1 { relayOnly := true }
+    let ask (fees : PostingFees) (wanted : List SignedAction) : ByteArray :=
+      wanted.foldl (init := question 9 [1, 0, fees.poster.toNat, fees.baseFee, fees.blobBaseFee])
+        fun frame st => frame ++ beU32 (bytesOf st).size ++ bytesOf st
+    let answer (sts : List (Nat × SignedAction)) : UInt8 × String :=
+      let slots := relaySlots sts
+      (0, " ".intercalate (sts.map (toString ·.1) ++
+        [HexFormat.bytesHex ⟨(slots.flatMap slotToElements).flatten.toArray⟩]))
+    let [first, second, third] := (transfers 3).zipIdx.map (·.swap) | throw <| IO.userError "three"
+    let some one := relayOnly[0]? | throw <| IO.userError "one"
+    -- A slot costs a unit or more, and an action has two.
+    let dear : PostingFees := ⟨20, 10 ^ 5, 0, none⟩
+    let all := [first.2, second.2, third.2]
+    let limited (n : Nat) := transfers 1 { maxCharge := UInt64.ofNat n }
+    let replies ← talk (← serverOn log)
+      -- The third action's nonce is not the ledger's before the second has run.
+      [ask noFees all, ask noFees [first.2, third.2, second.2], ask noFees relayOnly,
+        ask dear (limited 1), ask noFees [], request 0 (bytesOf one),
+        question 9 [1, 61, 0, 0, 0], ask noFees all ++ ByteArray.mk #[0]]
+    assertEq [answer [first, second, third], answer [first, (2, second.2)], answer [(0, one)],
+        answer [], answer [], ((3 : UInt8), "RelayOnly"), (2, "unknown request"),
+        (2, "unknown request")]
+      replies.2.2 "replies"
 }
 
 /-- What a node ran in later turns runs again behind a corrected one, and
@@ -635,7 +681,7 @@ def apiStable : TestCase := {
 /-- All tests. -/
 def tests : List TestCase :=
   [requestsDecode, sessionMatchesColdReplay, keptStates, restartFromSnapshot, snapshotIsChecked,
-   oneWriter, followsL1, followsPrices, refusesPastLimits, laterTurnsRunAgain, settledTurnsStay, readersGetEvents, readersGoBack, farReadersWait,
+   oneWriter, followsL1, followsPrices, refusesPastLimits, choosesForRelayers, laterTurnsRunAgain, settledTurnsStay, readersGetEvents, readersGoBack, farReadersWait,
    submissionsNeedAnOpenTurn, postsWhatItRan, badFrames, apiStable]
 
 end Serve

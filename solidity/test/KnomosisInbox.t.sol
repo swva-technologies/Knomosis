@@ -45,10 +45,12 @@ contract KnomosisInboxTest is InboxTestBase {
         _assertBatch(inbox.batch(61, 1024, record), p.blobs[1], 1024, 1037);
         _assertBatch(inbox.batch(61, 1037, ""), 0, 1037, 3272);
         IKnomosisInbox.Batch memory b = inbox.batch(61, 1024, record);
-        assertEq(b.posting, 1037, "of both blobs");
+        assertEq(b.sharing, 1037, "of both blobs");
+        assertEq(b.placeFee, 0);
+        assertFalse(b.relayed);
         assertEq(b.baseFee, p.baseFee);
         assertEq(b.blobBaseFee, p.blobBaseFee);
-        assertEq(inbox.batch(61, 1037, "").posting, 0);
+        assertEq(inbox.batch(61, 1037, "").sharing, 0);
         // The turn beside it is empty, and that needs no record.
         _assertBatch(inbox.batch(60, 0, ""), 0, 0, 3272);
         vm.expectRevert(KnomosisInbox.NoSuchSlot.selector);
@@ -305,9 +307,9 @@ contract KnomosisInboxTest is InboxTestBase {
         vm.blobhashes(all);
         _goto(2 * PERIOD + 24);
         vm.expectRevert(KnomosisInbox.NotNeeded.selector);
-        inbox.repost(1, false, _shown(60, 70, 119));
+        inbox.repost(1, false, new KnomosisInbox.Relay[](0), _shown(60, 70, 119));
         _goto(11 * DAY);
-        inbox.repost(1, false, _shown(60, 70, 119));
+        inbox.repost(1, false, new KnomosisInbox.Relay[](0), _shown(60, 70, 119));
         assertEq(inbox.reposted(1), 11 * DAY);
     }
 
@@ -318,17 +320,17 @@ contract KnomosisInboxTest is InboxTestBase {
         _goto(11 * DAY);
         vm.startPrank(even);
         vm.blobhashes(_some(all, 0, 2));
-        inbox.repost(1, false, _shown(60, 0, 0));
+        inbox.repost(1, false, new KnomosisInbox.Relay[](0), _shown(60, 0, 0));
         vm.stopPrank();
         vm.prank(odd);
-        inbox.repost(1, false, _shown(60, 0, 0));
+        inbox.repost(1, false, new KnomosisInbox.Relay[](0), _shown(60, 0, 0));
         _goto(11 * DAY + 5);
         vm.startPrank(even);
         vm.blobhashes(_some(all, 2, 5));
-        inbox.repost(1, false, _shown(60, 70, 119));
+        inbox.repost(1, false, new KnomosisInbox.Relay[](0), _shown(60, 70, 119));
         assertEq(inbox.reposted(1), 0, "one is missing");
         vm.blobhashes(_some(all, 5, 6));
-        inbox.repost(1, false, _shown(119, 0, 0));
+        inbox.repost(1, false, new KnomosisInbox.Relay[](0), _shown(119, 0, 0));
         assertEq(inbox.reposted(1), 11 * DAY);
         vm.stopPrank();
 
@@ -337,7 +339,7 @@ contract KnomosisInboxTest is InboxTestBase {
         _goto(12 * DAY);
         vm.blobhashes(all);
         vm.prank(odd);
-        inbox.repost(1, true, _shown(60, 70, 119));
+        inbox.repost(1, true, new KnomosisInbox.Relay[](0), _shown(60, 70, 119));
         assertEq(inbox.reposted(1), 12 * DAY);
     }
 
@@ -346,13 +348,13 @@ contract KnomosisInboxTest is InboxTestBase {
         _goto(11 * DAY);
         vm.blobhashes(_some(all, 1, 3));
         vm.expectRevert(KnomosisInbox.WrongBlobs.selector);
-        inbox.repost(1, false, _shown(60, 0, 0));
+        inbox.repost(1, false, new KnomosisInbox.Relay[](0), _shown(60, 0, 0));
         vm.blobhashes(all);
         vm.expectRevert(KnomosisInbox.WrongRecord.selector);
-        inbox.repost(1, false, _shown(60, 119, 70));
+        inbox.repost(1, false, new KnomosisInbox.Relay[](0), _shown(60, 119, 70));
         vm.blobhashes(new bytes32[](0));
         vm.expectRevert(KnomosisInbox.WrongBlobs.selector);
-        inbox.repost(1, false, _shown(60, 70, 119));
+        inbox.repost(1, false, new KnomosisInbox.Relay[](0), _shown(60, 70, 119));
         // A blob too many is one L1 did not record.
         bytes32[] memory more = new bytes32[](7);
         for (uint256 i = 0; i < 7; ++i) {
@@ -360,13 +362,13 @@ contract KnomosisInboxTest is InboxTestBase {
         }
         vm.blobhashes(more);
         vm.expectRevert(KnomosisInbox.WrongBlobs.selector);
-        inbox.repost(1, false, _shown(60, 70, 119));
+        inbox.repost(1, false, new KnomosisInbox.Relay[](0), _shown(60, 70, 119));
     }
 
     function test_a_settled_period_needs_no_blobs() public {
         _threePostings();
         _claimAndSettle(1, 256);
         vm.expectRevert(KnomosisInbox.NotNeeded.selector);
-        inbox.repost(1, false, _shown(60, 70, 119));
+        inbox.repost(1, false, new KnomosisInbox.Relay[](0), _shown(60, 70, 119));
     }
 }

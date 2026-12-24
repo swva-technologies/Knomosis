@@ -88,6 +88,49 @@ def ranges : TestCase := {
     assertEq [(124 * 3272, "q4"), (124 * 3272 + 8, "d1")] (shown later 124) "they run in turn 124"
 }
 
+/-- Relayed batches stand between the deposits and the posting, in whole
+    segments. -/
+def relayed : TestCase := {
+  name := "relayed batches run behind the deposits, whoever posts"
+  body := do
+    let base := 120 * 3272
+    let relays := [call 31 3532 (.relay (blank 9) 200), call 32 3533 (.relay (blank 1) 200)]
+    let quiet := filled.dropLast ++ relays
+    let batches := (List.range 9).map (fun i => (base + 16 + i, s!"p{9 - i}")) ++ [(base + 32, "p1")]
+    let entries := [(base, "q4"), (base + 8, "d0")] ++ batches
+    assertEq entries (shown quiet 120) "nobody posts"
+    assertEq (entries ++ [(base + 40, "p2"), (base + 41, "p1")])
+      (shown (quiet ++ [call 21 3601 (.post 120 (blank 2))]) 120) "the holder comes last"
+    let turnsOf (calls : List L1Call) : List (Nat × Nat × Nat) :=
+      ((L1Inbox.ofCalls rules calls).relays.reverse.map (·.place)).map fun p =>
+        (p.turn, p.first, p.slots)
+    assertEq [(120, 0, 16), (120, 16, 8)] (turnsOf quiet) "their places"
+    let full := quiet ++ [call 31 3534 (.relay (blank 1000) 200), call 31 3535 (.relay (blank 1) 200)]
+    assertEq [(120, 0, 16), (120, 16, 8), (120, 24, 1000), (121, 0, 8)] (turnsOf full) "a full range"
+    -- What the inbox does not take.
+    let refused (c : L1Call) : Bool := turnsOf (quiet ++ [c]) == turnsOf quiet
+    assert (refused (call 31 3535 (.relay [] 200))) "nothing"
+    assert (refused (call 31 3535 (.relay (blank 1025) 200))) "more than a blob"
+    assert (refused (call 31 3535 (.relay (blank 1008) 120))) "later than its caller accepts"
+    assert (refused (call 31 3680 (.relay (blank 1) 200))) "a paused turn"
+}
+
+/-- A relayed batch costs what L1 took for its place too, more when it had to
+    wait. -/
+def relayPricing : TestCase := {
+  name := "a relayed batch is priced with the fee for its place"
+  body := do
+    let known := seated ++ [call 31 3500 (.queue .revokeLocalPolicy 200)]
+    let ratesOf (calls : List L1Call) : Option SlotRates :=
+      (L1Inbox.ofCalls rules (known ++ calls)).relays[0]?.map (·.rates)
+    let fees (fee : Nat) : PostingFees := ⟨4, 10 ^ 9, 1, some fee⟩
+    let small := call 31 3532 (.relay (blank 9) 200)
+    assertEq (some ((fees (16 * 2000 * 10 ^ 9)).rates 9)) (ratesOf [small]) "two segments"
+    assertEq (some ((fees (16 * 2250 * 10 ^ 9)).rates 9))
+      (ratesOf [call 31 3531 (.relay (blank 1024) 200), small]) "an eighth more, a turn later"
+    assertEq (some true) ((ratesOf [small]).map (·.relayed)) "marked as relayed"
+}
+
 /-- What the inbox does not take. -/
 def refusals : TestCase := {
   name := "only a turn's holder posts, once, in time and into the room that is left"
@@ -122,7 +165,7 @@ def pricing : TestCase := {
   body := do
     let ratesOf (before : List L1Call) (slots : Nat) : SlotRates :=
       ((L1Inbox.ofCalls rules (before ++ [call 21 3601 (.post 120 (blank slots))])).postedIn 120).rates
-    let fees (poster : ActorId) : PostingFees := ⟨poster, 10 ^ 9, 1⟩
+    let fees (poster : ActorId) : PostingFees := ⟨poster, 10 ^ 9, 1, none⟩
     assertEq ((fees bridgeActor).rates 100) (ratesOf seated 100) "a caller without an account"
     let known := seated ++ [call 21 3500 (.queue .revokeLocalPolicy 200)]
     assertEq ((fees 4).rates 100) (ratesOf known 100) "one with an account"
@@ -196,16 +239,29 @@ def apiPins : TestCase := {
         ∀ e ∈ (L1Inbox.ofCalls R calls).turnList turn, e.2.terms.pay ≤ e.2.terms.charge :=
       @L1Inbox.poster_pay_le_charges
     let _ : ∀ (R : InboxRules) (calls : List L1Call),
-        ∀ p ∈ (L1Inbox.ofCalls R calls).postings, ∃ c ∈ calls, c.msg = .post p.turn p.slots ∧
-          10 * (10 ^ 9 *
-              (((L1Inbox.ofCalls R calls).turnList p.turn).map (·.2.terms.pay)).sum) ≤
-            11 * (postingCost p.slots.length c.baseFee c.blobBaseFee).wei :=
+        let s := L1Inbox.ofCalls R calls
+        (∀ p ∈ s.postings, ∃ before c after, calls = before ++ c :: after ∧
+          c.msg = .post p.turn p.slots ∧
+          10 * (10 ^ 9 * s.paidIn p.turn (s.entriesEnd p.turn) p.slots.length) ≤
+            11 * (((L1Inbox.ofCalls R before).feesOf c).cost p.slots.length).wei) ∧
+        ∀ r ∈ s.relays, ∃ before c after latest, calls = before ++ c :: after ∧
+          c.msg = .relay r.slots latest ∧
+          10 * (10 ^ 9 * s.paidIn r.place.turn (s.depositsEnd r.place.turn + r.place.first)
+              r.slots.length) ≤
+            11 * (((L1Inbox.ofCalls R before).relayFees c r.slots latest).cost
+              r.slots.length).wei :=
       @L1Inbox.poster_pay_le_cost_plus_margin
+    let _ : ∀ (R : InboxRules) (calls : List L1Call),
+        ∀ r ∈ (L1Inbox.ofCalls R calls).relays, ∀ i < r.slots.length,
+          (r.place.turn * Governance.slotsPerTurn + (L1Inbox.ofCalls R calls).depositsEnd r.place.turn +
+              r.place.first + i,
+            .posted r.rates (blobRest r.slots i)) ∈ (L1Inbox.ofCalls R calls).turnList r.place.turn :=
+      @L1Inbox.relayed_included
     pure ()
 }
 
 /-- The suite. -/
-def tests : List TestCase := [ranges, refusals, pricing, posterPay, seats, apiPins]
+def tests : List TestCase := [ranges, relayed, relayPricing, refusals, pricing, posterPay, seats, apiPins]
 
 end ActionListTests
 end LegalKernel.Test.Runtime

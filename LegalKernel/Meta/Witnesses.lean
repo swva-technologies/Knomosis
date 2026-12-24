@@ -486,12 +486,13 @@ theorem queued_acts_only_as_caller_witness : witness_type% Inbox.queued_acts_onl
 def listWitnessRules : Runtime.InboxRules := ⟨⟨1, by decide⟩, fun _ _ _ => 0, fun _ => false⟩
 
 /-- Address 20 takes a seat, somebody draws for period 2, and turn 120 gets
-    an action, a deposit and a posting. -/
+    an action, a deposit, a relayed batch and a posting. -/
 def listWitnessCalls : List Runtime.L1Call :=
   [⟨⟨20, by decide⟩, 10, 0, 10 ^ 9, 1, .seat (.enter 0)⟩,
     ⟨⟨9, by decide⟩, 1900, 5, 10 ^ 9, 1, .draw⟩,
     ⟨⟨11, by decide⟩, 3530, 0, 10 ^ 9, 1, .queue .revokeLocalPolicy 200⟩,
     ⟨⟨1, by decide⟩, 3531, 0, 10 ^ 9, 1, .deposit ⟨12, by decide⟩ 0 7 0 0⟩,
+    ⟨⟨13, by decide⟩, 3532, 0, 10 ^ 9, 1, .relay [[0]] 200⟩,
     ⟨⟨20, by decide⟩, 3601, 0, 10 ^ 9, 1, .post 120 (List.replicate 8 [0])⟩]
 
 /-- A call after turn 120 has closed. -/
@@ -519,6 +520,13 @@ theorem queued_runs_witness : witness_type% Runtime.L1Inbox.queued_runs :=
 theorem deposit_runs_witness : witness_type% Runtime.L1Inbox.deposit_runs :=
   ⟨listWitnessRules, listWitnessCalls, 0, Nat.lt_of_lt_of_eq Nat.one_pos (Eq.symm rfl), trivial⟩
 
+/-- The relayed batch, which has one slot. -/
+@[witness_for Runtime.L1Inbox.relayed_included]
+theorem relayed_included_witness : witness_type% Runtime.L1Inbox.relayed_included :=
+  ⟨listWitnessRules, listWitnessCalls, _,
+    List.mem_of_getElem? (show (Runtime.L1Inbox.ofCalls listWitnessRules
+      listWitnessCalls).relays[0]? = some _ from rfl), 0, Nat.one_pos, trivial⟩
+
 /-- The posting. -/
 @[witness_for Runtime.L1Inbox.posted_by_holder]
 theorem posted_by_holder_witness : witness_type% Runtime.L1Inbox.posted_by_holder :=
@@ -530,17 +538,14 @@ theorem poster_pay_le_charges_witness :
     witness_type% Runtime.L1Inbox.poster_pay_le_charges :=
   let ⟨e, he⟩ := List.exists_mem_of_ne_nil
     ((Runtime.L1Inbox.ofCalls listWitnessRules listWitnessCalls).turnList 120)
-    (List.ne_nil_of_length_eq_add_one (show _ = 23 + 1 from rfl))
+    (List.ne_nil_of_length_eq_add_one (show _ = 31 + 1 from rfl))
   ⟨listWitnessRules, listWitnessCalls, 120, e, he, trivial⟩
 
-/-- The posting. -/
+/-- The posting and the relayed batch. -/
 @[witness_for Runtime.L1Inbox.poster_pay_le_cost_plus_margin]
 theorem poster_pay_le_cost_plus_margin_witness :
     witness_type% Runtime.L1Inbox.poster_pay_le_cost_plus_margin :=
-  let ⟨p, hp⟩ := List.exists_mem_of_ne_nil
-    (Runtime.L1Inbox.ofCalls listWitnessRules listWitnessCalls).postings
-    (List.ne_nil_of_length_eq_add_one (show _ = 1 from rfl))
-  ⟨listWitnessRules, listWitnessCalls, p, hp, trivial⟩
+  ⟨listWitnessRules, listWitnessCalls, trivial⟩
 
 /-- A seat taken, one given up and one slashed, all in the period of the
     draw. -/

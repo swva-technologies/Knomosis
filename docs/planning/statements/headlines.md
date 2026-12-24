@@ -1125,14 +1125,16 @@ status: approved
 ```
 
 ## LegalKernel.Runtime.L1Inbox.entries_ignore_sequencers
-status: approved
+status: proposed
 ```lean
 ∀ (x0 : LegalKernel.Runtime.InboxRules) (x1 : List LegalKernel.Runtime.L1Call),
   have x2 := List.filter (fun x2 => !LegalKernel.Runtime.L1Inbox.L1Call.ofSequencer x2) x1;
   (LegalKernel.Runtime.L1Inbox.ofCalls x0 x1).queue =
       (LegalKernel.Runtime.L1Inbox.ofCalls x0 x2).queue ∧
     (LegalKernel.Runtime.L1Inbox.ofCalls x0 x1).deposits =
-      (LegalKernel.Runtime.L1Inbox.ofCalls x0 x2).deposits
+        (LegalKernel.Runtime.L1Inbox.ofCalls x0 x2).deposits ∧
+      (LegalKernel.Runtime.L1Inbox.ofCalls x0 x1).relays =
+        (LegalKernel.Runtime.L1Inbox.ofCalls x0 x2).relays
 ```
 
 ## LegalKernel.Runtime.L1Inbox.queued_runs
@@ -1159,6 +1161,23 @@ status: approved
               x4.first,
             LegalKernel.Runtime.ListEntry.deposit x2) ∈
           (LegalKernel.Runtime.L1Inbox.ofCalls x0 x1).turnList x4.turn
+```
+
+## LegalKernel.Runtime.L1Inbox.relayed_included
+status: proposed
+```lean
+∀ (x0 : LegalKernel.Runtime.InboxRules) (x1 : List LegalKernel.Runtime.L1Call)
+  (x2 : LegalKernel.Runtime.RelayEntry),
+  x2 ∈ (LegalKernel.Runtime.L1Inbox.ofCalls x0 x1).relays →
+    ∀ (x4 : Nat),
+      x4 < x2.slots.length →
+        (x2.place.turn * LegalKernel.Governance.slotsPerTurn +
+                  (LegalKernel.Runtime.L1Inbox.ofCalls x0 x1).depositsEnd x2.place.turn +
+                x2.place.first +
+              x4,
+            LegalKernel.Runtime.ListEntry.posted x2.rates
+              (LegalKernel.Encoding.blobRest x2.slots x4)) ∈
+          (LegalKernel.Runtime.L1Inbox.ofCalls x0 x1).turnList x2.place.turn
 ```
 
 ## LegalKernel.Runtime.L1Inbox.posted_by_holder
@@ -1192,17 +1211,29 @@ status: proposed
 ## LegalKernel.Runtime.L1Inbox.poster_pay_le_cost_plus_margin
 status: proposed
 ```lean
-∀ (x0 : LegalKernel.Runtime.InboxRules) (x1 : List LegalKernel.Runtime.L1Call)
-  (x2 : LegalKernel.Runtime.Posting),
-  x2 ∈ (LegalKernel.Runtime.L1Inbox.ofCalls x0 x1).postings →
-    ∃ x4,
-      x4 ∈ x1 ∧
-        x4.msg = LegalKernel.Runtime.L1Msg.post x2.turn x2.slots ∧
-          10 *
-              (10 ^ 9 *
-                (List.map (fun x5 => x5.snd.terms.pay)
-                    ((LegalKernel.Runtime.L1Inbox.ofCalls x0 x1).turnList x2.turn)).sum) ≤
-            11 * (LegalKernel.Runtime.postingCost x2.slots.length x4.baseFee x4.blobBaseFee).wei
+∀ (x0 : LegalKernel.Runtime.InboxRules) (x1 : List LegalKernel.Runtime.L1Call),
+  have x2 := LegalKernel.Runtime.L1Inbox.ofCalls x0 x1;
+  (∀ (x3 : LegalKernel.Runtime.Posting),
+      x3 ∈ x2.postings →
+        ∃ x5 x6 x7,
+          x1 = x5 ++ x6 :: x7 ∧
+            x6.msg = LegalKernel.Runtime.L1Msg.post x3.turn x3.slots ∧
+              10 * (10 ^ 9 * x2.paidIn x3.turn (x2.entriesEnd x3.turn) x3.slots.length) ≤
+                11 *
+                  (((LegalKernel.Runtime.L1Inbox.ofCalls x0 x5).feesOf x6).cost
+                      x3.slots.length).wei) ∧
+    ∀ (x3 : LegalKernel.Runtime.RelayEntry),
+      x3 ∈ x2.relays →
+        ∃ x5 x6 x7 x8,
+          x1 = x5 ++ x6 :: x7 ∧
+            x6.msg = LegalKernel.Runtime.L1Msg.relay x3.slots x8 ∧
+              10 *
+                  (10 ^ 9 *
+                    x2.paidIn x3.place.turn (x2.depositsEnd x3.place.turn + x3.place.first)
+                      x3.slots.length) ≤
+                11 *
+                  (((LegalKernel.Runtime.L1Inbox.ofCalls x0 x5).relayFees x6 x3.slots x8).cost
+                      x3.slots.length).wei
 ```
 
 ## LegalKernel.Runtime.charge_le_signed_max

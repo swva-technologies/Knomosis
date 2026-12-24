@@ -80,7 +80,7 @@ def config : RuntimeConfig :=
 inductive Content where
   /-- Nothing: slots nobody used. -/
   | nothing
-  /-- A blob's slots.  They are of a posting of `count`, at those fees. -/
+  /-- A blob's slots.  They are of a batch of `count`, at those fees. -/
   | posted (count : Nat) (fees : PostingFees) (slots : List Stream)
   /-- An action from the queue or a deposit: the entry, whom it acts for and
       its short form. -/
@@ -213,9 +213,12 @@ def genBatch (es : ExtendedState) (record : List L1Deposit) (turn first room : N
         let wanted ← weighted (pure room) [(3, pure room), (1, range 1 room)]
         -- Fees at which a slot costs a few units.
         let count ← range 1 Governance.slotsPerTurn
+        let isRelay ← chance 1 3
+        let placeFee ← range 0 (10 ^ 9 * count)
         let fees : PostingFees :=
           { poster := ← genActor, baseFee := ← range 0 (40000 * count),
-            blobBaseFee := ← range 0 15000000 }
+            blobBaseFee := ← range 0 15000000
+            relay? := if isRelay then some placeFee else none }
         let rates := fees.rates count
         let mut now := es
         let mut slots := []
@@ -262,12 +265,13 @@ def genSegments (seed n : Nat) : List GenSegment := (replicateGen n genSegment).
 def batchAbi (b : Batch) : Abi :=
   let (kind, account, count, fees, data) : Nat × Nat × Nat × PostingFees × Stream :=
     match b.content with
-    | .nothing => (0, 0, 0, ⟨0, 0, 0⟩, [])
+    | .nothing => (0, 0, 0, ⟨0, 0, 0, none⟩, [])
     | .posted count fees slots =>
-        (1, fees.poster.toNat, count, fees, (slots.flatMap slotToElements).flatten)
-    | .listed _ account short => (2, account.toNat, 0, ⟨0, 0, 0⟩, short)
+        (if fees.relay?.isSome then 3 else 1, fees.poster.toNat, count, fees, (slots.flatMap slotToElements).flatten)
+    | .listed _ account short => (2, account.toNat, 0, ⟨0, 0, 0, none⟩, short)
   .struct [.nat kind, .nat account, .nat b.first, .nat b.stop,
-    .nat count, .nat fees.baseFee, .nat fees.blobBaseFee, .bytes ⟨data.toArray⟩]
+    .nat count, .nat fees.baseFee, .nat fees.blobBaseFee, .nat (fees.relay?.getD 0),
+    .bytes ⟨data.toArray⟩]
 
 /-- Whether the refuter asks for the cells of an action: a dispute can settle
     it, and its fields are ones an action can have. -/

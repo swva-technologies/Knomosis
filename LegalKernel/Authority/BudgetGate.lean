@@ -177,13 +177,13 @@ def topUpGate (action : Action) (signer : ActorId) (es : ExtendedState) : Bool :
 /-! ## The signer's limits -/
 
 /-- **The limits gate**: the action costs no more than its signer agreed to,
-    runs in time, and is not in a posting if the signer ruled that out.  A
+    runs in time, and is in a relayed batch if the signer asked for one.  A
     queued action has no limits: its caller has paid on L1. -/
 def limitsGate (st : LedgerAction) (turn : Governance.Turn) : Bool :=
   match st.origin with
   | .signed _ _ terms limits =>
     decide (terms.charge ≤ limits.maxCharge.toNat) && decide (turn ≤ limits.lastTurn) &&
-      !limits.relayOnly
+      (terms.relayed || !limits.relayOnly)
   | .queued => true
 
 /-! ## The width gate

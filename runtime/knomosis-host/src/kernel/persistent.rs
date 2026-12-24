@@ -15,6 +15,7 @@ use knomosis_cli_common::genesis::GenesisKey;
 use knomosis_kernel_process::{KernelCommand, KernelProcess, KernelProcessError};
 
 use super::{Kernel, KernelResponse};
+use crate::peers::Peers;
 use crate::verdict::Verdict;
 
 /// The deployment's settings, each a flag of the `knomosis` binary.  The
@@ -77,6 +78,8 @@ pub enum PersistentKernelError {
 #[derive(Debug)]
 pub struct PersistentKernel {
     process: Arc<KernelProcess>,
+    /// Keeps the actions that have to wait.
+    peers: Arc<Peers>,
 }
 
 impl PersistentKernel {
@@ -89,6 +92,7 @@ impl PersistentKernel {
     pub fn start(
         mut command: KernelCommand,
         settings: &KernelSettings,
+        peers: Arc<Peers>,
     ) -> Result<Self, PersistentKernelError> {
         if !settings.allow_fallback_crypto {
             check_production_crypto(&command)?;
@@ -96,7 +100,7 @@ impl PersistentKernel {
         command.flag(settings.flags());
         let process = Arc::new(KernelProcess::new(command));
         process.start()?;
-        Ok(Self { process })
+        Ok(Self { process, peers })
     }
 
     /// The process, which has to be told what L1 has before it takes an
@@ -129,7 +133,7 @@ fn check_production_crypto(command: &KernelCommand) -> Result<(), PersistentKern
 
 impl Kernel for PersistentKernel {
     fn submit(&self, signed_action_bytes: &[u8]) -> KernelResponse {
-        match self.process.submit(signed_action_bytes) {
+        let response = match self.process.submit(signed_action_bytes) {
             Ok(reply) => reply.into(),
             // Nothing is known about the action, so the client is told to
             // try again: an action is accepted once.
@@ -137,7 +141,11 @@ impl Kernel for PersistentKernel {
                 tracing::error!(error = %e, "the kernel gave no verdict");
                 KernelResponse::with_reason(Verdict::Busy, "KernelUnavailable")
             }
+        };
+        if response.verdict == Verdict::Busy {
+            self.peers.keep(signed_action_bytes);
         }
+        response
     }
 
     fn identifier(&self) -> &'static str {
@@ -149,9 +157,11 @@ impl Kernel for PersistentKernel {
 mod tests {
     use super::{KernelSettings, PersistentKernel};
     use crate::kernel::Kernel;
+    use crate::peers::Peers;
     use crate::verdict::Verdict;
     use std::sync::Arc;
 
+    use knomosis_kernel_process::peers::WaitingRequest;
     use knomosis_kernel_process::{KernelCommand, KernelProcess};
 
     /// Every setting reaches the binary under its own flag, and one that is
@@ -199,9 +209,13 @@ request
         .unwrap();
         let mut command = KernelCommand::new("/bin/sh", dir.path().join("log"));
         command.flag([script]);
+        let peers = Arc::new(Peers::default());
         let kernel = PersistentKernel {
             process: Arc::new(KernelProcess::new(command)),
+            peers: Arc::clone(&peers),
         };
+        // A relayer asks, and later gets the two that were to come back.
+        assert!(peers.tell(&[WaitingRequest::KIND]).is_some());
         for (verdict, reason) in [
             (Verdict::Ok, "7"),
             (Verdict::NotAdmissible, "why"),
@@ -215,5 +229,7 @@ request
                 (verdict, reason)
             );
         }
+        let waiting = peers.tell(&[WaitingRequest::KIND]).unwrap().text;
+        assert_eq!(WaitingRequest::read_answer(&waiting).unwrap(), [b"x", b"x"]);
     }
 }

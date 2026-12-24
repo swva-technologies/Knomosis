@@ -85,22 +85,23 @@ library Admission {
             && _ownPolicyPermits(kind, signer, facts, opened)
             && _bridgeRules(kind, action.fields, signer, opened)
             && _treasuriesSafe(kind, signer, facts) && _applies(action, logIndex, opened)
-            && (action.queued || _withinLimits(action.charge, logIndex, approval.limits)
+            && (action.queued || _withinLimits(action, logIndex, approval.limits)
                 && ActionSignature.valid(
                 deploymentId, kind, action.fields, signer, approval,
                 StepWrites.openedValue(opened, StepWrites.CELL_REGISTRY, signer, 0),
                 StepWrites.openedValue(opened, StepWrites.CELL_NONCE, signer, 0)));
     }
 
-    /// @dev Whether an action that costs `charge` is still what its signer
-    ///      agreed to.  Mirrors `Authority.limitsGate`.
-    function _withinLimits(uint256 charge, uint256 logIndex, Limits calldata limits)
+    /// @dev Whether an action is still what its signer agreed to.  Mirrors
+    ///      `Authority.limitsGate`.
+    function _withinLimits(LedgerAction calldata action, uint256 logIndex, Limits calldata limits)
         private
         pure
         returns (bool)
     {
-        return charge <= limits.maxCharge && logIndex / ClaimClock.TURN_SLOTS <= limits.lastTurn
-            && !limits.relayOnly;
+        return action.charge <= limits.maxCharge
+            && logIndex / ClaimClock.TURN_SLOTS <= limits.lastTurn
+            && (action.relayed || !limits.relayOnly);
     }
 
     /// @dev Whether the action's law applies, every field it writes fits,

@@ -82,7 +82,7 @@ contract KnomosisAdmissionTest is Test {
     function test_a_signer_who_cannot_pay_is_refused() public view {
         bytes memory signature = _signature(SECRET, NONCE, DEPLOYMENT);
         assertFalse(admission.admits(
-            table, LedgerAction(FREEZE, fields, SIGNER, false, 2, SIGNER, 1), _approval(signature), 0,
+            table, LedgerAction(FREEZE, fields, SIGNER, false, 2, SIGNER, 1, false), _approval(signature), 0,
             _cells(_keyCell())));
     }
 
@@ -113,12 +113,12 @@ contract KnomosisAdmissionTest is Test {
         StepWrites.OpenedCell[] memory cells = _cells(_keyCell());
         cells[1].preValue = CBEEncode.uintValue(2);
         return admission.admits(
-            table, LedgerAction(FREEZE, fields, SIGNER, false, charge, SIGNER, 1), approval, index, cells);
+            table, LedgerAction(FREEZE, fields, SIGNER, false, charge, SIGNER, 1, false), approval, index, cells);
     }
 
     function test_a_bulk_action_is_refused() public view {
         assertFalse(admission.admits(
-            table, LedgerAction(6, new bytes(48), SIGNER, false, 1, SIGNER, 1),
+            table, LedgerAction(6, new bytes(48), SIGNER, false, 1, SIGNER, 1, false),
             _approval(_signature(SECRET, NONCE, DEPLOYMENT)), 0,
             _cells(_keyCell())));
     }
@@ -129,13 +129,13 @@ contract KnomosisAdmissionTest is Test {
         vm.expectRevert(abi.encodeWithSelector(
             KnomosisAdmission.PolicyTableMismatch.selector, _hash(table), _hash(other)));
         admission.admits(
-            other, LedgerAction(FREEZE, fields, SIGNER, false, 1, SIGNER, 1),
+            other, LedgerAction(FREEZE, fields, SIGNER, false, 1, SIGNER, 1, false),
             _approval(new bytes(65)), 0, _cells(_keyCell()));
     }
 
     function _admits(bytes memory signature, bytes memory keyCell) private view returns (bool) {
         return admission.admits(
-            table, LedgerAction(FREEZE, fields, SIGNER, false, 1, SIGNER, 1), _approval(signature), 0, _cells(keyCell));
+            table, LedgerAction(FREEZE, fields, SIGNER, false, 1, SIGNER, 1, false), _approval(signature), 0, _cells(keyCell));
     }
 
     /// @dev An approval that costs no more than 1 and runs in the first turn.

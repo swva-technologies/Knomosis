@@ -336,6 +336,12 @@ the turn, and pays twice as much every 3 blocks until the transaction lands.
 Keep test-ETH on the address, and do not send other transactions from it.
 `cast send "$BOND" 'giveUp(uint256)' 0` ends the seat.
 
+**Relaying.**  With `RELAY=1` your node also brings actions to L1 that no
+sequencer has run within a turn, those of other people's silent turns
+included.  The key pays for the transaction and for the batch's place, 2,000
+gas a slot, and the actions that run pay it back.  An action that its signer
+has spent meanwhile pays nothing.  It needs no seat, but an account.
+
 **Your node's address.**  The other nodes ask yours what it has run, and send
 it their users' actions in your turns.  Set `PEER_ADDR` to the address the host
 listens on for that, and announce how others reach it, as an IP address and a

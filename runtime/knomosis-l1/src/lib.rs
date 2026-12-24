@@ -23,6 +23,10 @@
 //! and `knomosis-host` hands it to whoever asks.  In a turn that another seat
 //! holds, this program asks that seat's node (`feed`).
 //!
+//! If asked to, it also relays: signed actions that no holder has run within a
+//! turn go to L1 in a batch of their own, for which the key needs no seat
+//! (`relayer`).
+//!
 //! The promises are all it keeps: the kernel says which turn it wants next,
 //! and L1 what is posted.  What it trusts is the L1 node it asks, which should
 //! be the operator's own.
@@ -39,3 +43,5 @@ pub mod follower;
 pub mod poster;
 #[cfg(unix)]
 pub mod promises;
+#[cfg(unix)]
+mod relayer;

@@ -86,7 +86,8 @@ fn main() -> ExitCode {
     );
 
     // 4. Construct kernel.
-    let (kernel, process) = match build_kernel(&cfg) {
+    let peers = Arc::new(Peers::default());
+    let (kernel, process) = match build_kernel(&cfg, &peers) {
         Ok(built) => built,
         Err(e) => {
             error!(error = ?e, "kernel construction failed");
@@ -96,7 +97,6 @@ fn main() -> ExitCode {
 
     // 5. Construct listeners.  Plumb the FQ Rung-0 scheduler choice +
     //    DRR caps (no-ops on the default FIFO path).
-    let peers = Arc::new(Peers::default());
     let mut builder = ServerConfigBuilder::new()
         .max_queue_depth(cfg.max_queue_depth)
         .scheduler(cfg.scheduler)
@@ -220,7 +220,7 @@ type BuiltKernel = (Box<dyn Kernel>, Option<Arc<KernelProcess>>);
 /// (MockKernel) or `knomosis_binary` + `knomosis_log` are both set
 /// (PersistentKernel).  The validation step has already gated out
 /// the inconsistent cases.
-fn build_kernel(cfg: &Config) -> Result<BuiltKernel, KernelBuildError> {
+fn build_kernel(cfg: &Config, peers: &Arc<Peers>) -> Result<BuiltKernel, KernelBuildError> {
     if cfg.use_mock_kernel {
         info!("constructing MockKernel (test / dev mode)");
         Ok((Box::new(MockKernel::new()), None))
@@ -245,7 +245,11 @@ fn build_kernel(cfg: &Config) -> Result<BuiltKernel, KernelBuildError> {
             allow_fallback_crypto: cfg.allow_fallback_crypto,
         };
         info!(?binary, ?log, ?settings, "starting the kernel");
-        let kernel = PersistentKernel::start(KernelCommand::new(binary, log), &settings)?;
+        let kernel = PersistentKernel::start(
+            KernelCommand::new(binary, log),
+            &settings,
+            Arc::clone(peers),
+        )?;
         let process = kernel.process();
         Ok((Box::new(kernel), Some(process)))
     }
@@ -268,11 +272,16 @@ fn _silence(_: ConfigError) {}
 
 #[cfg(test)]
 mod tests {
-    use super::build_kernel;
     use knomosis_host::config::Config;
+    use knomosis_host::peers::Peers;
     use knomosis_host::verdict::Verdict;
     #[cfg(unix)]
     use std::path::PathBuf;
+
+    /// The kernel of a host that has heard from no other node.
+    fn build_kernel(cfg: &Config) -> Result<super::BuiltKernel, super::KernelBuildError> {
+        super::build_kernel(cfg, &Peers::default().into())
+    }
 
     /// A CBE uint head (`[0x00] ++ LE`).
     fn cbe_uint(n: u64) -> Vec<u8> {

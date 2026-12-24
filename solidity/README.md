@@ -583,8 +583,9 @@ claim with one transaction.  How to operate the contracts is in
 [`docs/fault_proof_runbook.md`](../docs/fault_proof_runbook.md).
 
 * **`KnomosisInbox`** says what each turn runs: the actions anybody queued
-  for itself, the bridge's deposits, and the blobs the turn's holder posted,
-  with the fees that price their slots.
+  for itself, the bridge's deposits, blobs of signed actions that anybody
+  relayed, and the blobs the turn's holder posted, with the fees that price
+  their slots.
   It gives addresses their account numbers
   (`LegalKernel/Bridge/Inbox.lean`, `InboxSchedule.lean`), and records
   L1's randomness, from which `ISequencerSeats` draws the holders of the

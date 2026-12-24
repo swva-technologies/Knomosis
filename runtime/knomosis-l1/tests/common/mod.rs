@@ -66,6 +66,8 @@ pub(crate) struct Chain {
     pub(crate) drawn: bool,
     /// The slot after the last one taken, in every turn.
     pub(crate) slots: u64,
+    /// The turn that a relayed batch gets, and what a segment there costs.
+    pub(crate) place: (u64, u64),
     /// How many transactions of any address have landed.
     pub(crate) nonce: u64,
     /// Every transaction sent to the node.
@@ -123,18 +125,25 @@ impl Chain {
                 json!(hex(&[0; 32]))
             }
             "eth_call" => {
-                let (selector, _) = params[0]["data"].as_str().unwrap().split_at(10);
-                let word = |bytes: &[u8]| json!(format!("0x{:0>64}", hex::encode(bytes)));
+                let (selector, argument) = params[0]["data"].as_str().unwrap().split_at(10);
+                let one = |bytes: &[u8]| json!(format!("0x{:0>64}", hex::encode(bytes)));
+                let place = || {
+                    let slots = u64::from_str_radix(&argument[48..], 16).unwrap();
+                    let (turn, fee) = self.place;
+                    let words = [turn, 0, fee * slots.div_ceil(8)].map(word);
+                    json!(hex(&words.concat()))
+                };
                 // The selectors are `cast sig`'s.
                 let (to, answer) = match selector {
-                    "0xba9a061a" => (ADDRESS, word(&START.to_be_bytes())),
-                    "0x94736694" => (ADDRESS, word(&SEATS)),
-                    "0x43ee8213" => (ADDRESS, word(&CLAIMS)),
-                    "0x00dde10e" => (CLAIMS, word(&[0])),
-                    "0x82f4eab1" => (ADDRESS, word(&[self.drawn.into()])),
-                    "0x387dd9e9" => (ADDRESS, word(&self.slots.to_be_bytes())),
-                    "0x8086b8ba" => (ADDRESS, word(&ACCOUNT.to_be_bytes())),
-                    "0x039ac391" => (SEATS, word(&self.holder)),
+                    "0xba9a061a" => (ADDRESS, one(&START.to_be_bytes())),
+                    "0x94736694" => (ADDRESS, one(&SEATS)),
+                    "0x43ee8213" => (ADDRESS, one(&CLAIMS)),
+                    "0x00dde10e" => (CLAIMS, one(&[0])),
+                    "0x82f4eab1" => (ADDRESS, one(&[self.drawn.into()])),
+                    "0x387dd9e9" => (ADDRESS, one(&self.slots.to_be_bytes())),
+                    "0x83a02ab0" => (ADDRESS, place()),
+                    "0x8086b8ba" => (ADDRESS, one(&ACCOUNT.to_be_bytes())),
+                    "0x039ac391" => (SEATS, one(&self.holder)),
                     other => panic!("the follower called {other}"),
                 };
                 assert_eq!(params[0]["to"], hex(&to));

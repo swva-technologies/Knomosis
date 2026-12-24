@@ -20,19 +20,26 @@ interface IKnomosisInbox {
     /// @param  first   the first of the slots.  That is where a queued action
     ///         runs; its other slots do nothing.
     /// @param  end     the slot after the last.
-    /// @param  posting how many slots were posted in the turn, in all its
-    ///         blobs; 0 if the batch is not a blob's.
+    /// @param  sharing how many slots share the cost: those of all blobs of
+    ///         the turn's posting, or those of the relayed batch; 0 if the
+    ///         slots are not a blob's.
     /// @param  baseFee     L1's prices in the block that recorded them.
     /// @param  blobBaseFee the same, for blobs.
+    /// @param  placeFee    what the inbox took for the place of a relayed
+    ///         batch.
+    /// @param  relayed whether the blob was relayed, and not posted by the
+    ///         turn's holder.
     struct Batch {
         bool posted;
         bytes32 content;
         uint64 account;
         uint256 first;
         uint256 end;
-        uint256 posting;
+        uint256 sharing;
         uint256 baseFee;
         uint256 blobBaseFee;
+        uint256 placeFee;
+        bool relayed;
     }
 
     /// @notice The block from which the clock of the inbox and of settlement
