@@ -418,11 +418,18 @@ impl Index {
         self.set_open_turn(None);
         // Out of sight until it has every entry there is.
         let mut next = Some(Live::new(Some(from)));
+        // The open turn before the wait.
+        let mut held = None;
         while !shutdown.load(Ordering::Relaxed) {
             if !self.has_room(next.as_mut())? {
                 tracing::warn!("the indexer is far behind the host; waiting for it");
+                // Nobody hears here of a turn that opens now.
+                held = self.set_open_turn(None).or(held);
                 std::thread::sleep(RETRY);
                 continue;
+            }
+            if let Some(open) = held.take() {
+                self.set_open_turn(Some(open));
             }
             match stream.next_frame()? {
                 Frame::Entry { seq, events } => {
@@ -449,7 +456,9 @@ impl Index {
                     live.prune(cursor_of(&*base)?);
                     self.changed.notify_all();
                 }
-                Frame::Turn { turn, charge } => self.set_open_turn(Some((turn, charge))),
+                Frame::Turn { turn, charge } => {
+                    self.set_open_turn(Some((turn, charge)));
+                }
                 // The host is behind the database, and has nothing here to
                 // take back.
                 Frame::Back { .. } if next.as_ref().is_some_and(|next| next.cells.is_empty()) => {}
@@ -460,11 +469,13 @@ impl Index {
         Ok(())
     }
 
-    fn set_open_turn(&self, open: Option<(u64, u64)>) {
-        *self
+    /// Set the open turn, and return what it was.
+    fn set_open_turn(&self, open: Option<(u64, u64)>) -> Option<(u64, u64)> {
+        let mut current = self
             .open_turn
             .lock()
-            .unwrap_or_else(PoisonError::into_inner) = open;
+            .unwrap_or_else(PoisonError::into_inner);
+        std::mem::replace(&mut *current, open)
     }
 
     /// Whether the layer being filled may take another entry.
@@ -632,7 +643,7 @@ mod tests {
     use knomosis_storage::storage::{KeyValuePairs, Storage, StorageSnapshot};
 
     use super::testing::{balance, follow, host, until, Fixture};
-    use super::{Index, Marks};
+    use super::{Index, Marks, MAX_LIVE_CELLS};
 
     fn cells(index: &Index) -> KeyValuePairs {
         let mut cells = index.view().unwrap().scan(b"").unwrap();
@@ -647,6 +658,29 @@ mod tests {
 
     fn seq(index: &Index) -> u64 {
         index.view().unwrap().marks().seq
+    }
+
+    /// While the indexer is so far behind that nothing more is read from the
+    /// host, no turn is open.
+    #[test]
+    fn a_full_index_has_no_open_turn() {
+        const ENTRIES: u64 = 64;
+        let size = u64::try_from(MAX_LIVE_CELLS).unwrap() / ENTRIES;
+        let index = Fixture::new();
+        let host = host(&index, |host| host.settle(0));
+        host.open(7, 100);
+        until(|| index.open_turn() == Some((7, 100)));
+        for seq in 1..=ENTRIES {
+            let actors = seq * size..(seq + 1) * size;
+            let events: Vec<_> = actors.map(|actor| balance(actor, 0, 1)).collect();
+            host.entry(seq, &events);
+        }
+        until(|| index.open_turn().is_none());
+        assert_eq!((seq(&index), index.connected()), (ENTRIES, true));
+        index.commit(ENTRIES, &[]);
+        until(|| index.open_turn() == Some((7, 100)));
+        host.open(8, 0);
+        until(|| index.open_turn() == Some((8, 0)));
     }
 
     /// What is live reads as if the indexer had it, by key, by prefix and by

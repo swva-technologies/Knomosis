@@ -15,11 +15,11 @@
       "**/*.rs"
     ],
     "digest_algorithm": "sha256",
-    "source_digest": "63f8f4e193ec7ac2c59c9680186153a928af3a2c16f7badba94fefacfeb41f46"
+    "source_digest": "dd18c15c27db8f3e267eeedcc32ac1d1c250dfe56cb637b264526a4e1d7a7773"
   },
   "summary": {
     "module_count": 174,
-    "declaration_count": 3845
+    "declaration_count": 3847
   },
   "modules": [
     {
@@ -13215,7 +13215,7 @@
     {
       "module": "runtime::knomosis-gateway::src::index",
       "path": "runtime/knomosis-gateway/src/index.rs",
-      "declaration_count": 75,
+      "declaration_count": 77,
       "declarations": [
         {
           "kind": "const",
@@ -13738,6 +13738,7 @@
             "marks",
             "next",
             "next_frame",
+            "open",
             "prune",
             "seq",
             "set_open_turn",
@@ -13752,7 +13753,7 @@
         {
           "kind": "fn",
           "name": "set_open_turn",
-          "line": 462,
+          "line": 472,
           "called": [
             "lock",
             "open",
@@ -13762,7 +13763,7 @@
         {
           "kind": "fn",
           "name": "has_room",
-          "line": 470,
+          "line": 481,
           "called": [
             "FollowError",
             "Live",
@@ -13784,7 +13785,7 @@
         {
           "kind": "fn",
           "name": "lock",
-          "line": 490,
+          "line": 501,
           "called": [
             "Live",
             "_",
@@ -13794,7 +13795,7 @@
         {
           "kind": "fn",
           "name": "cursor_of",
-          "line": 496,
+          "line": 507,
           "called": [
             "CURSOR_KEY",
             "CursorError",
@@ -13806,7 +13807,7 @@
         {
           "kind": "fn",
           "name": "stage",
-          "line": 501,
+          "line": 512,
           "called": [
             "IndexerError",
             "Live",
@@ -13829,7 +13830,7 @@
         {
           "kind": "mod",
           "name": "testing",
-          "line": 528,
+          "line": 539,
           "called": [
             "ReadOnlyOpenOptions",
             "SqliteStorage"
@@ -13838,7 +13839,7 @@
         {
           "kind": "struct",
           "name": "Fixture",
-          "line": 542,
+          "line": 553,
           "called": [
             "Index",
             "SqliteStorage",
@@ -13848,7 +13849,7 @@
         {
           "kind": "impl",
           "name": "std::ops::Deref for Fixture",
-          "line": 549,
+          "line": 560,
           "called": [
             "Fixture"
           ]
@@ -13856,7 +13857,7 @@
         {
           "kind": "type",
           "name": "Target",
-          "line": 550,
+          "line": 561,
           "called": [
             "Index"
           ]
@@ -13864,7 +13865,7 @@
         {
           "kind": "fn",
           "name": "deref",
-          "line": 551,
+          "line": 562,
           "called": [
             "Index",
             "index"
@@ -13873,7 +13874,7 @@
         {
           "kind": "impl",
           "name": "Drop for Fixture",
-          "line": 556,
+          "line": 567,
           "called": [
             "Fixture"
           ]
@@ -13881,19 +13882,19 @@
         {
           "kind": "fn",
           "name": "drop",
-          "line": 557,
+          "line": 568,
           "called": []
         },
         {
           "kind": "impl",
           "name": "Fixture",
-          "line": 562,
+          "line": 573,
           "called": []
         },
         {
           "kind": "fn",
           "name": "new",
-          "line": 563,
+          "line": 574,
           "called": [
             "index",
             "join",
@@ -13904,7 +13905,7 @@
         {
           "kind": "fn",
           "name": "commit",
-          "line": 579,
+          "line": 590,
           "called": [
             "Event",
             "apply_batch",
@@ -13916,7 +13917,7 @@
         {
           "kind": "fn",
           "name": "host",
-          "line": 587,
+          "line": 598,
           "called": [
             "Fixture",
             "MockEvents",
@@ -13927,7 +13928,7 @@
         {
           "kind": "fn",
           "name": "follow",
-          "line": 598,
+          "line": 609,
           "called": [
             "Fixture",
             "MockEvents",
@@ -13942,7 +13943,7 @@
         {
           "kind": "fn",
           "name": "until",
-          "line": 606,
+          "line": 617,
           "called": [
             "_"
           ]
@@ -13950,7 +13951,7 @@
         {
           "kind": "fn",
           "name": "balance",
-          "line": 616,
+          "line": 627,
           "called": [
             "Event",
             "actor",
@@ -13961,11 +13962,12 @@
         {
           "kind": "mod",
           "name": "tests",
-          "line": 627,
+          "line": 638,
           "called": [
             "Fixture",
             "Index",
             "KeyValuePairs",
+            "MAX_LIVE_CELLS",
             "Marks",
             "Storage",
             "StorageSnapshot",
@@ -13978,7 +13980,7 @@
         {
           "kind": "fn",
           "name": "cells",
-          "line": 636,
+          "line": 647,
           "called": [
             "Index",
             "KeyValuePairs",
@@ -13992,7 +13994,7 @@
         {
           "kind": "fn",
           "name": "stored",
-          "line": 643,
+          "line": 654,
           "called": [
             "Index",
             "KeyValuePairs",
@@ -14005,7 +14007,7 @@
         {
           "kind": "fn",
           "name": "seq",
-          "line": 647,
+          "line": 658,
           "called": [
             "Index",
             "index",
@@ -14015,8 +14017,36 @@
         },
         {
           "kind": "fn",
+          "name": "a_full_index_has_no_open_turn",
+          "line": 665,
+          "called": []
+        },
+        {
+          "kind": "const",
+          "name": "ENTRIES",
+          "line": 666,
+          "called": [
+            "MAX_LIVE_CELLS",
+            "_",
+            "actor",
+            "balance",
+            "commit",
+            "connected",
+            "entry",
+            "events",
+            "host",
+            "index",
+            "open",
+            "open_turn",
+            "seq",
+            "settle",
+            "until"
+          ]
+        },
+        {
+          "kind": "fn",
           "name": "a_view_is_what_the_indexer_would_have",
-          "line": 654,
+          "line": 688,
           "called": [
             "actor",
             "balance",
@@ -14048,7 +14078,7 @@
         {
           "kind": "fn",
           "name": "a_changed_list_leaves_what_is_stored",
-          "line": 713,
+          "line": 747,
           "called": [
             "balance",
             "cells",
@@ -14069,7 +14099,7 @@
         {
           "kind": "fn",
           "name": "a_host_behind_the_database_catches_up",
-          "line": 741,
+          "line": 775,
           "called": [
             "Marks",
             "balance",
@@ -14086,7 +14116,7 @@
         {
           "kind": "fn",
           "name": "a_broken_stream_keeps_its_readers",
-          "line": 755,
+          "line": 789,
           "called": [
             "Marks",
             "balance",
