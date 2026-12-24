@@ -15,11 +15,11 @@
       "**/*.lean"
     ],
     "digest_algorithm": "sha256",
-    "source_digest": "34eabe5df843639aca2a359b72861f88e31b46c6b34b11f17f891b4e7faac2cb"
+    "source_digest": "2bfbc4d2cc73d7f0089748b84c117d383f8ac48b007f73a4d9354c282cd054bb"
   },
   "summary": {
-    "module_count": 355,
-    "declaration_count": 5772
+    "module_count": 354,
+    "declaration_count": 5721
   },
   "modules": [
     {
@@ -4817,12 +4817,12 @@
     {
       "module": "LegalKernel.Bridge.Eip712",
       "path": "LegalKernel/Bridge/Eip712.lean",
-      "declaration_count": 26,
+      "declaration_count": 16,
       "declarations": [
         {
           "kind": "namespace",
           "name": "LegalKernel.Bridge",
-          "line": 32,
+          "line": 28,
           "called": [
             "LegalKernel.Runtime"
           ]
@@ -4830,19 +4830,19 @@
         {
           "kind": "def",
           "name": "Hash32",
-          "line": 64,
+          "line": 60,
           "called": []
         },
         {
           "kind": "def",
           "name": "CollisionFreeOn",
-          "line": 72,
+          "line": 68,
           "called": []
         },
         {
           "kind": "theorem",
           "name": "CollisionFreeOn.apply",
-          "line": 76,
+          "line": 72,
           "called": [
             "CollisionFreeOn"
           ]
@@ -4850,7 +4850,7 @@
         {
           "kind": "theorem",
           "name": "CollisionFreeOn.mono",
-          "line": 84,
+          "line": 80,
           "called": [
             "CollisionFreeOn"
           ]
@@ -4858,7 +4858,7 @@
         {
           "kind": "theorem",
           "name": "CollisionFreeOn.append_left",
-          "line": 91,
+          "line": 87,
           "called": [
             "CollisionFreeOn"
           ]
@@ -4866,7 +4866,7 @@
         {
           "kind": "theorem",
           "name": "CollisionFreeOn.append_right",
-          "line": 97,
+          "line": 93,
           "called": [
             "CollisionFreeOn"
           ]
@@ -4874,13 +4874,13 @@
         {
           "kind": "theorem",
           "name": "byteArray_eq_of_data_toList_eq",
-          "line": 109,
+          "line": 105,
           "called": []
         },
         {
           "kind": "theorem",
           "name": "byteArray_append_inj_of_size_left",
-          "line": 122,
+          "line": 118,
           "called": [
             "byteArray_eq_of_data_toList_eq"
           ]
@@ -4888,40 +4888,19 @@
         {
           "kind": "def",
           "name": "eip712Prefix",
-          "line": 140,
+          "line": 136,
           "called": []
         },
         {
           "kind": "theorem",
           "name": "eip712Prefix_size",
-          "line": 144,
+          "line": 140,
           "called": []
-        },
-        {
-          "kind": "def",
-          "name": "eip712DomainTypeString",
-          "line": 156,
-          "called": []
-        },
-        {
-          "kind": "def",
-          "name": "eip712DomainTypeHash",
-          "line": 165,
-          "called": []
-        },
-        {
-          "kind": "theorem",
-          "name": "eip712DomainTypeHash_size",
-          "line": 170,
-          "called": [
-            "Hash32",
-            "eip712DomainTypeHash"
-          ]
         },
         {
           "kind": "def",
           "name": "encodeUint256BE",
-          "line": 182,
+          "line": 151,
           "called": [
             "natToBytesLE"
           ]
@@ -4929,7 +4908,7 @@
         {
           "kind": "theorem",
           "name": "encodeUint256BE_size",
-          "line": 186,
+          "line": 155,
           "called": [
             "encodeUint256BE",
             "natToBytesLE",
@@ -4939,7 +4918,7 @@
         {
           "kind": "theorem",
           "name": "encodeUint256BE_injective",
-          "line": 194,
+          "line": 163,
           "called": [
             "DecodeError",
             "Stream",
@@ -4951,93 +4930,18 @@
         {
           "kind": "theorem",
           "name": "pow_2_64_le_pow_256_32",
-          "line": 224,
+          "line": 193,
           "called": []
         },
         {
           "kind": "theorem",
           "name": "encodeUint256BE_injective_uint64",
-          "line": 234,
+          "line": 202,
           "called": [
+            "LegalKernel.Bridge",
             "encodeUint256BE",
             "encodeUint256BE_injective",
             "pow_2_64_le_pow_256_32"
-          ]
-        },
-        {
-          "kind": "structure",
-          "name": "DomainParams",
-          "line": 246,
-          "called": []
-        },
-        {
-          "kind": "def",
-          "name": "domainPreHash",
-          "line": 265,
-          "called": [
-            "DomainParams",
-            "eip712DomainTypeHash",
-            "encodeUint256BE"
-          ]
-        },
-        {
-          "kind": "def",
-          "name": "eip712DomainSeparator",
-          "line": 275,
-          "called": [
-            "DomainParams",
-            "domainPreHash"
-          ]
-        },
-        {
-          "kind": "theorem",
-          "name": "eip712DomainSeparator_size",
-          "line": 279,
-          "called": [
-            "DomainParams",
-            "Hash32",
-            "eip712DomainSeparator"
-          ]
-        },
-        {
-          "kind": "def",
-          "name": "domainPreHashPreimages",
-          "line": 308,
-          "called": [
-            "DomainParams"
-          ]
-        },
-        {
-          "kind": "theorem",
-          "name": "domainPreHash_injective",
-          "line": 321,
-          "called": [
-            "CollisionFreeOn",
-            "DomainParams",
-            "Hash32",
-            "byteArray_append_inj_of_size_left",
-            "domainPreHash",
-            "domainPreHashPreimages",
-            "eip712DomainTypeHash",
-            "eip712DomainTypeHash_size",
-            "encodeUint256BE",
-            "encodeUint256BE_injective",
-            "encodeUint256BE_size"
-          ]
-        },
-        {
-          "kind": "theorem",
-          "name": "eip712DomainSeparator_distinguishes",
-          "line": 400,
-          "called": [
-            "CollisionFreeOn",
-            "DomainParams",
-            "Hash32",
-            "LegalKernel.Bridge",
-            "domainPreHash",
-            "domainPreHashPreimages",
-            "domainPreHash_injective",
-            "eip712DomainSeparator"
           ]
         }
       ]
@@ -42727,7 +42631,7 @@
         {
           "kind": "def",
           "name": "realVectors",
-          "line": 127,
+          "line": 126,
           "called": [
             "Outcome",
             "malformed"
@@ -42736,7 +42640,7 @@
         {
           "kind": "def",
           "name": "mkRealEntry",
-          "line": 153,
+          "line": 152,
           "called": [
             "Entry",
             "Outcome",
@@ -42746,7 +42650,7 @@
         {
           "kind": "def",
           "name": "allEntries",
-          "line": 164,
+          "line": 163,
           "called": [
             "Entry",
             "mkRealEntry"
@@ -42755,7 +42659,7 @@
         {
           "kind": "def",
           "name": "Entry.toJson",
-          "line": 169,
+          "line": 168,
           "called": [
             "Entry",
             "Json",
@@ -42765,7 +42669,7 @@
         {
           "kind": "def",
           "name": "entriesToJson",
-          "line": 179,
+          "line": 178,
           "called": [
             "Entry",
             "Entry.toJson",
@@ -42775,7 +42679,7 @@
         {
           "kind": "def",
           "name": "buildFixture",
-          "line": 185,
+          "line": 184,
           "called": [
             "Json",
             "allEntries",
@@ -42787,13 +42691,13 @@
         {
           "kind": "def",
           "name": "fixtureName",
-          "line": 202,
+          "line": 201,
           "called": []
         },
         {
           "kind": "def",
           "name": "tests",
-          "line": 208,
+          "line": 207,
           "called": [
             "EcdsaVerify",
             "LegalKernel.Test.Bridge.CrossCheck",
@@ -44007,311 +43911,6 @@
             "genEntriesInRange",
             "isKeccak256Linked",
             "katEntries",
-            "readSeed",
-            "seed",
-            "skipWithReason",
-            "writeHashDependentFixture"
-          ]
-        }
-      ]
-    },
-    {
-      "module": "LegalKernel.Test.Bridge.CrossCheck.MigrationAttestation",
-      "path": "LegalKernel/Test/Bridge/CrossCheck/MigrationAttestation.lean",
-      "declaration_count": 29,
-      "declarations": [
-        {
-          "kind": "namespace",
-          "name": "LegalKernel.Test.Bridge.CrossCheck",
-          "line": 53,
-          "called": [
-            "LegalKernel",
-            "LegalKernel.Bridge",
-            "LegalKernel.Runtime",
-            "LegalKernel.Test"
-          ]
-        },
-        {
-          "kind": "namespace",
-          "name": "MigrationAttestation",
-          "line": 61,
-          "called": []
-        },
-        {
-          "kind": "def",
-          "name": "minGraceWindowBlocks",
-          "line": 66,
-          "called": []
-        },
-        {
-          "kind": "def",
-          "name": "migrationDomainName",
-          "line": 72,
-          "called": []
-        },
-        {
-          "kind": "def",
-          "name": "migrationDomainVersion",
-          "line": 75,
-          "called": []
-        },
-        {
-          "kind": "def",
-          "name": "knomosisMigrationTypeString",
-          "line": 88,
-          "called": []
-        },
-        {
-          "kind": "inductive",
-          "name": "Direction",
-          "line": 95,
-          "called": []
-        },
-        {
-          "kind": "inductive",
-          "name": "ExpectedOutcome",
-          "line": 104,
-          "called": [
-            "accepted"
-          ]
-        },
-        {
-          "kind": "def",
-          "name": "ExpectedOutcome.toString",
-          "line": 114,
-          "called": [
-            "ExpectedOutcome",
-            "accepted"
-          ]
-        },
-        {
-          "kind": "structure",
-          "name": "Entry",
-          "line": 120,
-          "called": [
-            "Direction",
-            "ExpectedOutcome"
-          ]
-        },
-        {
-          "kind": "def",
-          "name": "migrationTypeHash",
-          "line": 173,
-          "called": [
-            "hashBytes"
-          ]
-        },
-        {
-          "kind": "def",
-          "name": "encodeUint256BE",
-          "line": 180,
-          "called": []
-        },
-        {
-          "kind": "def",
-          "name": "concatBytes",
-          "line": 184,
-          "called": []
-        },
-        {
-          "kind": "def",
-          "name": "migrationStructHash",
-          "line": 189,
-          "called": [
-            "concatBytes",
-            "encodeUint256BE",
-            "hashBytes",
-            "migrationTypeHash"
-          ]
-        },
-        {
-          "kind": "def",
-          "name": "eip712Prefix",
-          "line": 202,
-          "called": []
-        },
-        {
-          "kind": "def",
-          "name": "computeDigest",
-          "line": 208,
-          "called": [
-            "concatBytes",
-            "eip712Prefix",
-            "hashBytes"
-          ]
-        },
-        {
-          "kind": "def",
-          "name": "migrationDomainSeparator",
-          "line": 217,
-          "called": [
-            "hashBytes"
-          ]
-        },
-        {
-          "kind": "def",
-          "name": "genBytes",
-          "line": 230,
-          "called": [
-            "Gen",
-            "GenState",
-            "genUInt8"
-          ]
-        },
-        {
-          "kind": "def",
-          "name": "mkEntry",
-          "line": 244,
-          "called": [
-            "Direction",
-            "Entry",
-            "ExpectedOutcome",
-            "computeDigest",
-            "migrationDomainSeparator",
-            "migrationStructHash"
-          ]
-        },
-        {
-          "kind": "def",
-          "name": "genHappyEntry",
-          "line": 271,
-          "called": [
-            "Entry",
-            "Gen",
-            "accepted",
-            "genBytes",
-            "genNat",
-            "genUInt64Wide",
-            "minGraceWindowBlocks",
-            "mkEntry"
-          ]
-        },
-        {
-          "kind": "def",
-          "name": "genHappyEntries",
-          "line": 296,
-          "called": [
-            "Entry",
-            "Gen",
-            "GenState",
-            "entries",
-            "genHappyEntry"
-          ]
-        },
-        {
-          "kind": "def",
-          "name": "boundaryEntries",
-          "line": 308,
-          "called": [
-            "Entry",
-            "ExpectedOutcome",
-            "Gen",
-            "GenState",
-            "accepted",
-            "entries",
-            "genBytes",
-            "minGraceWindowBlocks",
-            "mkEntry"
-          ]
-        },
-        {
-          "kind": "def",
-          "name": "crossReplayEntries",
-          "line": 345,
-          "called": [
-            "Entry",
-            "Gen",
-            "GenState",
-            "accepted",
-            "entries",
-            "genBytes",
-            "minGraceWindowBlocks",
-            "mkEntry"
-          ]
-        },
-        {
-          "kind": "def",
-          "name": "auditDirectionEntries",
-          "line": 369,
-          "called": [
-            "Direction",
-            "Entry",
-            "ExpectedOutcome",
-            "Gen",
-            "GenState",
-            "accepted",
-            "entries",
-            "genBytes",
-            "minGraceWindowBlocks",
-            "mkEntry"
-          ]
-        },
-        {
-          "kind": "def",
-          "name": "Direction.toString",
-          "line": 401,
-          "called": [
-            "Direction"
-          ]
-        },
-        {
-          "kind": "def",
-          "name": "Entry.toJson",
-          "line": 406,
-          "called": [
-            "Entry",
-            "Json",
-            "hexFromBytes"
-          ]
-        },
-        {
-          "kind": "def",
-          "name": "buildFixture",
-          "line": 427,
-          "called": [
-            "Entry.toJson",
-            "Json",
-            "allEntries",
-            "auditDirectionEntries",
-            "boundaryEntries",
-            "crossReplayEntries",
-            "genHappyEntries",
-            "hashImplementationIdentifier",
-            "isKeccak256Linked",
-            "knomosisMigrationTypeString",
-            "migrationDomainName",
-            "migrationDomainVersion",
-            "minGraceWindowBlocks",
-            "seed"
-          ]
-        },
-        {
-          "kind": "def",
-          "name": "fixtureName",
-          "line": 456,
-          "called": []
-        },
-        {
-          "kind": "def",
-          "name": "tests",
-          "line": 463,
-          "called": [
-            "LegalKernel.Test.Bridge.CrossCheck",
-            "MigrationAttestation",
-            "TestCase",
-            "accepted",
-            "auditDirectionEntries",
-            "boundaryEntries",
-            "buildFixture",
-            "computeDigest",
-            "crossReplayEntries",
-            "encode",
-            "fixtureName",
-            "genHappyEntries",
-            "isKeccak256Linked",
-            "knomosisMigrationTypeString",
-            "migrationDomainSeparator",
-            "migrationStructHash",
             "readSeed",
             "seed",
             "skipWithReason",
@@ -45803,7 +45402,7 @@
     {
       "module": "LegalKernel.Test.Bridge.Eip712",
       "path": "LegalKernel/Test/Bridge/Eip712.lean",
-      "declaration_count": 25,
+      "declaration_count": 13,
       "declarations": [
         {
           "kind": "namespace",
@@ -45824,25 +45423,8 @@
         },
         {
           "kind": "def",
-          "name": "testDomain",
-          "line": 31,
-          "called": [
-            "DomainParams"
-          ]
-        },
-        {
-          "kind": "def",
-          "name": "altDomain",
-          "line": 44,
-          "called": [
-            "DomainParams",
-            "testDomain"
-          ]
-        },
-        {
-          "kind": "def",
           "name": "prefixIsTwoBytes",
-          "line": 50,
+          "line": 31,
           "called": [
             "TestCase",
             "assertEq"
@@ -45851,7 +45433,7 @@
         {
           "kind": "def",
           "name": "prefixFirstByte",
-          "line": 56,
+          "line": 37,
           "called": [
             "TestCase",
             "assertEq"
@@ -45860,7 +45442,7 @@
         {
           "kind": "def",
           "name": "prefixSecondByte",
-          "line": 65,
+          "line": 46,
           "called": [
             "TestCase",
             "assertEq"
@@ -45868,86 +45450,8 @@
         },
         {
           "kind": "def",
-          "name": "domainTypeStringExact",
-          "line": 85,
-          "called": [
-            "TestCase",
-            "assertEq",
-            "eip712DomainTypeString"
-          ]
-        },
-        {
-          "kind": "def",
-          "name": "domainTypeStringContractIsBytes",
-          "line": 94,
-          "called": [
-            "TestCase",
-            "assertEq",
-            "eip712DomainTypeString"
-          ]
-        },
-        {
-          "kind": "def",
-          "name": "domainSeparatorSize",
-          "line": 106,
-          "called": [
-            "TestCase",
-            "assertEq",
-            "eip712DomainSeparator",
-            "hashBytes",
-            "testDomain"
-          ]
-        },
-        {
-          "kind": "def",
-          "name": "domainPreHashSize",
-          "line": 113,
-          "called": [
-            "TestCase",
-            "assertEq",
-            "domainPreHash",
-            "hashBytes",
-            "testDomain"
-          ]
-        },
-        {
-          "kind": "def",
-          "name": "domainTypeHashSize",
-          "line": 120,
-          "called": [
-            "TestCase",
-            "assertEq",
-            "eip712DomainTypeHash",
-            "hashBytes"
-          ]
-        },
-        {
-          "kind": "def",
-          "name": "dsDeterministic",
-          "line": 128,
-          "called": [
-            "TestCase",
-            "eip712DomainSeparator",
-            "hashBytes",
-            "testDomain"
-          ]
-        },
-        {
-          "kind": "def",
-          "name": "crossDomainsDistinguishable",
-          "line": 143,
-          "called": [
-            "TestCase",
-            "altDomain",
-            "eip712DomainSeparator",
-            "hashBytes",
-            "testDomain"
-          ]
-        },
-        {
-          "kind": "def",
           "name": "encodeUintSize",
-          "line": 157,
+          "line": 57,
           "called": [
             "TestCase",
             "assertEq",
@@ -45957,7 +45461,7 @@
         {
           "kind": "def",
           "name": "encodeUintZero",
-          "line": 166,
+          "line": 66,
           "called": [
             "TestCase",
             "encodeUint256BE"
@@ -45966,7 +45470,7 @@
         {
           "kind": "def",
           "name": "encodeUintOne",
-          "line": 181,
+          "line": 81,
           "called": [
             "TestCase",
             "assertEq",
@@ -45976,7 +45480,7 @@
         {
           "kind": "def",
           "name": "encodeUintInjectiveValueLevel",
-          "line": 199,
+          "line": 99,
           "called": [
             "TestCase",
             "encodeUint256BE"
@@ -45984,37 +45488,8 @@
         },
         {
           "kind": "def",
-          "name": "dsDistinguishesAPI",
-          "line": 209,
-          "called": [
-            "CollisionFreeOn",
-            "DomainParams",
-            "Hash32",
-            "TestCase",
-            "domainPreHash",
-            "domainPreHashPreimages",
-            "eip712DomainSeparator",
-            "eip712DomainSeparator_distinguishes"
-          ]
-        },
-        {
-          "kind": "def",
-          "name": "domainPreHashInjectiveAPI",
-          "line": 227,
-          "called": [
-            "CollisionFreeOn",
-            "DomainParams",
-            "Hash32",
-            "TestCase",
-            "domainPreHash",
-            "domainPreHashPreimages",
-            "domainPreHash_injective"
-          ]
-        },
-        {
-          "kind": "def",
           "name": "encodeUintInjectiveAPI",
-          "line": 242,
+          "line": 109,
           "called": [
             "TestCase",
             "encodeUint256BE",
@@ -46024,7 +45499,7 @@
         {
           "kind": "def",
           "name": "encodeUintSizeAPI",
-          "line": 253,
+          "line": 120,
           "called": [
             "TestCase",
             "encodeUint256BE",
@@ -46034,7 +45509,7 @@
         {
           "kind": "def",
           "name": "prefixSizeAPI",
-          "line": 262,
+          "line": 129,
           "called": [
             "TestCase",
             "eip712Prefix_size"
@@ -46042,34 +45517,12 @@
         },
         {
           "kind": "def",
-          "name": "dsSizeAPI",
-          "line": 270,
-          "called": [
-            "DomainParams",
-            "Hash32",
-            "TestCase",
-            "eip712DomainSeparator",
-            "eip712DomainSeparator_size"
-          ]
-        },
-        {
-          "kind": "def",
           "name": "tests",
-          "line": 279,
+          "line": 137,
           "called": [
             "Eip712Tests",
             "LegalKernel.Test.Bridge",
             "TestCase",
-            "crossDomainsDistinguishable",
-            "domainPreHashInjectiveAPI",
-            "domainPreHashSize",
-            "domainSeparatorSize",
-            "domainTypeHashSize",
-            "domainTypeStringContractIsBytes",
-            "domainTypeStringExact",
-            "dsDeterministic",
-            "dsDistinguishesAPI",
-            "dsSizeAPI",
             "encodeUintInjectiveAPI",
             "encodeUintInjectiveValueLevel",
             "encodeUintOne",
@@ -70075,7 +69528,7 @@
         {
           "kind": "def",
           "name": "runHashSuites",
-          "line": 210,
+          "line": 209,
           "called": [
             "failed",
             "runAll"
@@ -70084,7 +69537,7 @@
         {
           "kind": "def",
           "name": "report",
-          "line": 246,
+          "line": 243,
           "called": [
             "failed"
           ]
@@ -70092,7 +69545,7 @@
         {
           "kind": "def",
           "name": "runSuites",
-          "line": 256,
+          "line": 253,
           "called": [
             "failed",
             "report",
@@ -70103,7 +69556,7 @@
         {
           "kind": "def",
           "name": "main",
-          "line": 457,
+          "line": 454,
           "called": [
             "corpus",
             "report",

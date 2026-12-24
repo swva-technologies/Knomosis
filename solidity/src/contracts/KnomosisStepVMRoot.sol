@@ -12,7 +12,7 @@ import {StepWrites} from "../lib/StepWrites.sol";
 
 /// @title KnomosisStepVMRoot
 /// @notice **The step VM that returns a state ROOT** — the fault
-///         proof's terminal adjudicator.
+///         proof's last word.
 ///
 /// @dev    This replaced `KnomosisStepVM`, whose `executeStep`
 ///         returned a bespoke per-variant hash — its own header said

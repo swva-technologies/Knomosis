@@ -7,14 +7,15 @@ pragma solidity 0.8.36;
 import {KnomosisBridge} from "src/contracts/KnomosisBridge.sol";
 import {SmtMultiVerifier} from "src/lib/SmtMultiVerifier.sol";
 
-import {AmmTestBase} from "./utils/AmmTestBase.sol";
+import {BoldTestSupport} from "./utils/BoldTestSupport.sol";
+import {boldArgs} from "./utils/BridgeArgs.sol";
 import {FreeInbox} from "./utils/FreeInbox.sol";
 import {SettledWithdrawal} from "./utils/SettledWithdrawal.sol";
 
 /// @title BridgeWithdrawalsTest
 /// @notice What `withdrawWithProof` pays, and what it refuses.
 /// @dev    `test/CrossCheck/WithdrawalClaim.t.sol` holds its check to Lean's.
-contract BridgeWithdrawalsTest is AmmTestBase, SettledWithdrawal {
+contract BridgeWithdrawalsTest is BoldTestSupport, SettledWithdrawal {
     address private constant RECIPIENT = address(0xE7B1);
 
     KnomosisBridge private bridge;
@@ -22,18 +23,18 @@ contract BridgeWithdrawalsTest is AmmTestBase, SettledWithdrawal {
     KnomosisBridge.PendingWithdrawal private wd;
     SmtMultiVerifier.Proof private proof;
 
-    function setUp() public override {
+    function setUp() public {
         _etchBold();
-        bridge = new KnomosisBridge(_boldEnabledArgs());
+        bridge = new KnomosisBridge(boldArgs(BOLD));
         vm.deal(address(this), 10 ether);
         bridge.depositETH{value: 10 ether}(10 ether);
-        (period, wd, proof) = _settleWithdrawal(bridge, NATIVE_ETH, RECIPIENT, 1 ether, 5);
+        (period, wd, proof) = _settleWithdrawal(bridge, 0, RECIPIENT, 1 ether, 5);
     }
 
     function test_paysTheRecipientOnce() public {
         assertFalse(bridge.isRedeemed(wd.wdId));
         vm.expectEmit(address(bridge));
-        emit KnomosisBridge.WithdrawalRedeemed(wd.wdId, RECIPIENT, NATIVE_ETH, 1 ether, period);
+        emit KnomosisBridge.WithdrawalRedeemed(wd.wdId, RECIPIENT, 0, 1 ether, period);
         // Whoever sends it, the recipient is paid.
         vm.prank(address(0xCA11));
         bridge.withdrawWithProof(period, wd, proof);
@@ -86,7 +87,7 @@ contract BridgeWithdrawalsTest is AmmTestBase, SettledWithdrawal {
             uint256 settled,
             KnomosisBridge.PendingWithdrawal memory most,
             SmtMultiVerifier.Proof memory p
-        ) = _settleWithdrawal(bridge, NATIVE_ETH, RECIPIENT, 10 ether + 1, 0);
+        ) = _settleWithdrawal(bridge, 0, RECIPIENT, 10 ether + 1, 0);
         vm.expectRevert(
             abi.encodeWithSelector(
                 KnomosisBridge.BridgeAccountingMismatch.selector, 10 ether, 10 ether + 1
@@ -101,7 +102,7 @@ contract BridgeWithdrawalsTest is AmmTestBase, SettledWithdrawal {
             uint256 settled,
             KnomosisBridge.PendingWithdrawal memory lost,
             SmtMultiVerifier.Proof memory p
-        ) = _settleWithdrawal(bridge, NATIVE_ETH, address(0), 1, 0);
+        ) = _settleWithdrawal(bridge, 0, address(0), 1, 0);
         vm.expectRevert(KnomosisBridge.InvalidRecipient.selector);
         bridge.withdrawWithProof(settled, lost, p);
     }

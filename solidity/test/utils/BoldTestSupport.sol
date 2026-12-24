@@ -16,13 +16,6 @@ import {MockBold} from "test/utils/MockBold.sol";
 ///         `_mintApprove` — the same shape as the proxy and encoder
 ///         wrappers: boilerplate whose only job is to exist,
 ///         re-derived per file because there was nowhere to put it.
-///
-///         Deliberately SMALL.  `AmmTestBase` already offered both, and
-///         the five files did not inherit it because it also brings a
-///         `setUp` and a family of deployers they do not want.  A base
-///         nobody can afford to inherit is not a shared home, so the
-///         two universally-needed helpers live here and `AmmTestBase`
-///         inherits this rather than the other way round.
 abstract contract BoldTestSupport is Test {
     /// @notice The BOLD token's pinned address — the test tree's ONLY
     ///         copy of this literal.

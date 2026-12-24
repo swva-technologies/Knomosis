@@ -6,7 +6,7 @@ import {Test} from "forge-std/Test.sol";
 import {KnomosisBridge} from "src/contracts/KnomosisBridge.sol";
 import {DepositEventDecoder} from "test/utils/DepositEventDecoder.sol";
 import {FeeSplitMath} from "test/utils/FeeSplitMath.sol";
-import {freeInbox} from "./utils/FreeInbox.sol";
+import {bridgeArgs} from "./utils/BridgeArgs.sol";
 
 /// @title BridgeFeeSplitTest
 /// @notice The user-chosen fee deposit, `depositETHWithFee`: the one
@@ -25,47 +25,15 @@ contract BridgeFeeSplitTest is Test, DepositEventDecoder {
         vm.deal(bob, type(uint128).max);
     }
 
-    /// @notice A standalone bridge, BOLD disabled, with no successor.
     function _deploy(uint16 minFeeBps, uint16 maxFeeBps, uint256 tvlCap)
         internal
         returns (KnomosisBridge)
     {
-        return _deployWithMigration(minFeeBps, maxFeeBps, tvlCap, address(0));
-    }
-
-    /// @notice `_deploy` with a chosen successor contract.
-    function _deployWithMigration(
-        uint16 minFeeBps,
-        uint16 maxFeeBps,
-        uint256 tvlCap,
-        address migration
-    ) internal returns (KnomosisBridge) {
-        return new KnomosisBridge(
-            KnomosisBridge.ConstructorArgs({
-                knomosisVersionTag: keccak256("knomosis-fee-split-test"),
-                attestor: address(0xA11CE),
-                disputeVerifier: address(0xDEAD),
-                sequencerStake: address(0xBEEF),
-                migration: migration,
-                disputeWindowBlocks: 100,
-                maxRedemptionWindowBlocks: 50,
-                maxAttestationStaleBlocks: 200,
-                cooldownBlocks: 50,
-                tvlCap: tvlCap,
-                inbox: freeInbox(),
-                minFeeBps: minFeeBps,
-                maxFeeBps: maxFeeBps,
-                boldTokenAddress: address(0),
-                boldTvlCap: 0,
-                boldCircuitBreaker: address(0),
-                boldAdmin: address(0),
-                enableLiquityAutoCircuitTrigger: false,
-                ammSeedRatioBps: 0,
-                ammDisasterRecovery: address(0),
-                erc20ResourceIds: new uint64[](0),
-                erc20TokenAddrs: new address[](0)
-            })
-        );
+        KnomosisBridge.ConstructorArgs memory args = bridgeArgs();
+        args.minFeeBps = minFeeBps;
+        args.maxFeeBps = maxFeeBps;
+        args.tvlCap = tvlCap;
+        return new KnomosisBridge(args);
     }
 
     /// @notice The full `[0, 5000]` fee range and no TVL ceiling.
@@ -485,17 +453,6 @@ contract BridgeFeeSplitTest is Test, DepositEventDecoder {
         assertEq(bridge.depositNonce(alice), 2, "depositETHWithFee consumes nonce 1");
     }
 
-    function test_revert_circuitBroken_byActivatedMigration() public {
-        // depositETHWithFee carries the `circuitOpen` modifier, so an
-        // activated migration halts it exactly as it halts depositETH.
-        KnomosisBridge bridge = _deployWithMigration(
-            0, 5000, 2 ** 192, address(new MockActivatedMigration())
-        );
-        vm.expectRevert(KnomosisBridge.MigrationActivated.selector);
-        vm.prank(alice);
-        bridge.depositETHWithFee{value: 1 ether}(1 ether, 100);
-    }
-
     // ------------------------------------------------------------------
     // GP.5.1.h — fuzz: conservation + differential against reference
     // ------------------------------------------------------------------
@@ -523,14 +480,5 @@ contract BridgeFeeSplitTest is Test, DepositEventDecoder {
         vm.expectRevert(abi.encodeWithSelector(KnomosisBridge.FeeBpsAboveMax.selector, feeBps));
         vm.prank(alice);
         bridge.depositETHWithFee{value: v}(v, feeBps);
-    }
-}
-
-/// @notice Minimal migration mock whose `activated()` returns true.
-///         Used to confirm `depositETHWithFee` respects the
-///         `circuitOpen` breaker (`MigrationActivated`).
-contract MockActivatedMigration {
-    function activated() external pure returns (bool) {
-        return true;
     }
 }

@@ -619,32 +619,30 @@
   status: closed
   owner: BF.3
   evidence:
-    - file: solidity/src/contracts/KnomosisRoleMultisig.sol
-    - file: solidity/script/DeploySepolia.s.sol
-    - file: docs/TRUST_MODEL.md
-    - test: solidity/test/KnomosisRoleMultisig.t.sol::test_quorumHaltsAndResumes
-    - test: solidity/test/BoldCircuitBreaker.t.sol::test_boldRoles_heldByRoleMultisigs
-    - note: "The BOLD breaker and BOLD admin are M-of-N role multisigs confined to their functions; a real broadcast refuses derived signers; TRUST_MODEL inventories every privileged role"
+    - file: solidity/scripts/check_no_roles.py
+    - commit: 4ea3ffa1
+    - note: "BF.3 gave the roles to multisigs, which are in the named commit; BF.6a deletes roles and multisigs both"
 
 - id: A21-2.1
   source: docs/audits/21-solidity-deep-security-review.md#21-first-slash-zeroes-the-entire-sequencer-stake
   title: "First slash zeroes the entire sequencer stake"
   severity: low
-  status: open
+  status: closed
   owner: BF.6a
   evidence:
-    - file: solidity/src/contracts/KnomosisSequencerStake.sol
-    - note: "Posting no longer depends on this stake (KnomosisSequencerBond, SQ.2), and claims have bonds of their own; the stake backs the first dispute verifier alone and is deleted with it"
+    - file: solidity/src/contracts/KnomosisSequencerBond.sol
+    - commit: 4ea3ffa1
+    - note: "The stake is deleted with the dispute verifier it backed; it is in the named commit. A sequencer's seat and a claimant have bonds of their own, each burned whole"
 
 - id: A21-3.1
   source: docs/audits/21-solidity-deep-security-review.md#31-multisig-stale-round-confirmations
   title: "Multisig stale-round confirmations read live until rolled"
   severity: informational
-  status: accepted
-  owner: A21
+  status: closed
+  owner: BF.6a
   evidence:
-    - test: solidity/src/contracts/KnomosisAmmDisasterRecoveryMultisig.sol::roundExpired
-    - note: "Observability caveat only; an expired quorum can never execute"
+    - commit: 4ea3ffa1
+    - note: "BF.6a deletes the multisig, which is in the named commit"
 
 # ---------------------------------------------------------------- audit 22
 #
@@ -715,8 +713,8 @@
   status: closed
   owner: EG
   evidence:
-    - test: solidity/test/KnomosisBridge.t.sol::test_breaker_AttestationStale_is_self_clearing
-    - note: "submitStateRoot is gated by circuitOpenExceptStaleness, so the staleness breaker is self-clearing"
+    - commit: 4ea3ffa1
+    - note: "submitStateRoot was gated by circuitOpenExceptStaleness, so the breaker cleared itself; that code is in the named commit, and BF.2 deletes attested roots"
 
 - id: A22-07
   source: docs/audits/22-full-codebase-sweep.md#verified-findings-verifier-severity-critical-first
@@ -1046,9 +1044,8 @@
   status: closed
   owner: BF.5
   evidence:
-    - file: solidity/src/contracts/KnomosisDisputeVerifier.sol
-    - test: solidity/test/KnomosisDisputeVerifier.t.sol::test_finalize_skips_high_s_signature_beside_met_quorum
-    - test: solidity/test/KnomosisDisputeVerifier.t.sol::test_finalize_does_not_count_high_s_signature
+    - commit: 4ea3ffa1
+    - note: "BF.6a deletes that verifier; its fix and its tests are in the named commit"
 
 - id: A22-38
   source: docs/audits/22-full-codebase-sweep.md#refuted

@@ -255,68 +255,6 @@ else
     fi
 fi
 
-# ------------------------------------------------------------------
-# GP.11.10 disaster-recovery multisig governance constants
-# (`KnomosisAmmDisasterRecoveryMultisig.sol`).  The 3-of-N floor is the
-# constitutional value: weakening MIN_DISABLE_THRESHOLD below 3 would
-# let a deployment ship a sub-quorum kill switch, defeating the
-# GP.11.10 custody rule.  MAX_SIGNERS bounds the signer set;
-# CONFIRMATION_WINDOW is the stale-approval group-expiry horizon.
-# Audited with the same strict-literal + comment-stripped discipline
-# as the bridge caps.
-# ------------------------------------------------------------------
-
-# Parameterised (like the bridge's `$1`) so the behavioural self-test
-# can inject tampered copies; defaults to the canonical source.
-MULTISIG="${2:-${SCRIPT_DIR}/../src/contracts/KnomosisAmmDisasterRecoveryMultisig.sol}"
-if [[ ! -f "${MULTISIG}" ]]; then
-    fail "multisig contract file not found: ${MULTISIG}"
-else
-    MSTRIPPED="$(mktemp)"
-    strip_solidity_comments "${MULTISIG}" \
-        | sed -E ':a;N;$!ba;s/=\n[[:space:]]+/= /g' \
-        >"${MSTRIPPED}"
-
-    MULTISIG_CAPS=(
-        "MIN_DISABLE_THRESHOLD|3"
-        "MAX_SIGNERS|32"
-    )
-    for spec in "${MULTISIG_CAPS[@]}"; do
-        IFS='|' read -r name want_value <<<"${spec}"
-        decl_re="uint256[[:space:]]+public[[:space:]]+constant[[:space:]]+${name}[[:space:]]*=[[:space:]]*[0-9][0-9_]*[[:space:]]*;"
-        hits="$(grep -nE "${decl_re}" "${MSTRIPPED}" || true)"
-        if [[ -z "${hits}" ]]; then
-            fail "${name}: no canonical \\`uint256 public constant ${name} = …;\\` declaration found in the multisig"
-            continue
-        fi
-        count="$(printf '%s\n' "${hits}" | wc -l | tr -d '[:space:]')"
-        if [[ "${count}" != "1" ]]; then
-            fail "${name}: expected exactly 1 declaration, found ${count}"
-            continue
-        fi
-        got_value="$(printf '%s\n' "${hits}" | sed -E "s/.*constant[[:space:]]+${name}[[:space:]]*=[[:space:]]*([0-9][0-9_]*)[[:space:]]*;.*/\1/")"
-        got_value="${got_value//_/}"
-        if [[ "${got_value}" != "${want_value}" ]]; then
-            fail "${name}: value is ${got_value}, expected ${want_value}"
-        else
-            echo "audit_compile_time_caps: ok: ${name} = ${want_value} (uint256, multisig)"
-        fi
-    done
-
-    # CONFIRMATION_WINDOW carries a time-unit literal (\\`7 days\\`), so it
-    # gets its own kind-specific exact pattern.
-    window_re="uint256[[:space:]]+public[[:space:]]+constant[[:space:]]+CONFIRMATION_WINDOW[[:space:]]*=[[:space:]]*7[[:space:]]+days[[:space:]]*;"
-    hits="$(grep -nE "${window_re}" "${MSTRIPPED}" || true)"
-    if [[ -z "${hits}" ]]; then
-        fail "CONFIRMATION_WINDOW: no canonical \\`uint256 public constant CONFIRMATION_WINDOW = 7 days;\\` declaration found"
-    elif [[ "$(printf '%s\n' "${hits}" | wc -l | tr -d '[:space:]')" != "1" ]]; then
-        fail "CONFIRMATION_WINDOW: expected exactly 1 declaration"
-    else
-        echo "audit_compile_time_caps: ok: CONFIRMATION_WINDOW = 7 days (uint256, multisig)"
-    fi
-    rm -f "${MSTRIPPED}"
-fi
-
 if (( failures > 0 )); then
     {
         echo "audit_compile_time_caps: ${failures} cap check(s) FAILED — see above."
@@ -332,15 +270,4 @@ fi
 # gate grew a seventh without it moving — a gate whose own report drifts
 # from what it actually checked is the shape of problem it exists to
 # catch.
-#
-# `CONFIRMATION_WINDOW` is verified by its own block rather than from
-# `MULTISIG_CAPS`, because it carries a time-unit literal (`7 days`)
-# that the numeric pattern cannot match — hence the `+ 1`.  The multisig
-# section is conditional, so the array may be unset; `${#ARR[@]}` is 0
-# then and the whole term collapses to 0 rather than mis-reporting.
-if [[ -n "${MULTISIG_CAPS+x}" ]]; then
-    MULTISIG_VERIFIED=$(( ${#MULTISIG_CAPS[@]} + 1 ))
-else
-    MULTISIG_VERIFIED=0
-fi
-echo "audit_compile_time_caps: ${#CAPS[@]} compile-time caps + ${#ADDRESS_PINS[@]} address pins + 1 symbol pin + ${MULTISIG_VERIFIED} multisig governance constants verified."
+echo "audit_compile_time_caps: ${#CAPS[@]} compile-time caps + ${#ADDRESS_PINS[@]} address pins + 1 symbol pin verified."

@@ -1,9 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 pragma solidity ^0.8.36;
 
-import {IKnomosisBridge} from "src/interfaces/IKnomosisBridge.sol";
 import {IKnomosisDepositInbox} from "src/interfaces/IKnomosisDepositInbox.sol";
-import {IKnomosisMigration} from "src/interfaces/IKnomosisMigration.sol";
 import {ILiquityV2TroveManager} from "src/interfaces/ILiquityV2TroveManager.sol";
 
 import {ReentrancyGuard} from "@openzeppelin/contracts/utils/ReentrancyGuard.sol";
@@ -12,43 +10,31 @@ import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import {IERC20Metadata} from "@openzeppelin/contracts/token/ERC20/extensions/IERC20Metadata.sol";
 import {Math} from "@openzeppelin/contracts/utils/math/Math.sol";
 import {Address} from "@openzeppelin/contracts/utils/Address.sol";
-import {ECDSA} from "@openzeppelin/contracts/utils/cryptography/ECDSA.sol";
 
 import {ClaimClock} from "src/lib/ClaimClock.sol";
-import {KnomosisEip712} from "src/lib/KnomosisEip712.sol";
 import {SmtMultiVerifier} from "src/lib/SmtMultiVerifier.sol";
 import {StepWrites} from "src/lib/StepWrites.sol";
 
 /// @title KnomosisBridge
-/// @notice The L1 bridge contract.  Hosts deposits, withdrawals,
-///         state-root submissions, and the rollback hook.  Per
-///         workstream E.1 of the Ethereum integration plan, this
-///         contract is deployed immutably: no proxy, no
-///         `initialize`, no admin role, no upgrade hook.
+/// @notice Holds what the ledger's users deposited, and pays what the settled
+///         state roots of the claim chain say was withdrawn.
 ///
-/// @dev    All five sub-WUs (E.1.1 deposit, E.1.2 state-root
-///         submission, E.1.3 withdrawal, E.1.4 circuit breakers,
-///         E.1.5 rollback hook) are implemented in this single
-///         contract per the plan's organisational discipline.
-contract KnomosisBridge is IKnomosisBridge, ReentrancyGuard {
+/// @dev    Nobody has a role here: no function asks who calls it, beyond
+///         whose deposit or purchase it is.  What may change is fixed at
+///         deployment, except that deposits of BOLD stop for good once
+///         Liquity has shut a branch down, which anybody may report.
+contract KnomosisBridge is ReentrancyGuard {
     using SafeERC20 for IERC20;
 
     // ------------------------------------------------------------------
     // Custom errors
     // ------------------------------------------------------------------
 
-    error NotAttestor();
-    error NotDisputeVerifier();
-    error AttestationStale();
-    error DisputeCooldown();
     error TvlCapReached();
-    error MigrationActivated();
-    error NonMonotonic();
     error AlreadyRedeemed();
     error InvalidProof();
     error UnsupportedResource();
     error EthValueMismatch(uint256 expected, uint256 actual);
-    error InvariantViolation_DisputeWindowVsRedemption();
     /// @notice A withdrawal to the zero address is not paid.
     error InvalidRecipient();
     /// @notice Reverts when the bridge's internal `totalLockedValue`
@@ -57,7 +43,6 @@ contract KnomosisBridge is IKnomosisBridge, ReentrancyGuard {
     ///         withdrawal accounting matches the L2 ledger; firing
     ///         it indicates a cross-stack drift bug.
     error BridgeAccountingMismatch(uint256 totalLockedValue, uint256 amountRequested);
-    error InvalidSignatureLength();
     /// @notice Reverts when the constructor's resource map maps two
     ///         distinct resourceIds to the same ERC-20 token address
     ///         (audit-2: closes a misconfiguration where the same
@@ -108,19 +93,7 @@ contract KnomosisBridge is IKnomosisBridge, ReentrancyGuard {
     ///         AMM liquidity, which buys the depositor no action budget.
     error AmmSeedRatioExceedsMax(uint16 ammSeedRatioBps);
 
-    /// @notice Constructor guard (GP.11.3): the `ammDisasterRecovery` kill-
-    ///         switch role must not be the bridge itself.  Mirrors the GP.5.5
-    ///         `BoldRoleIsBridge` guard — closes the footgun where a future
-    ///         `address(this).call(...)` would inadvertently satisfy the role
-    ///         check.  `address(0)` (opt out) passes.
-    error AmmRoleIsBridge();
 
-    /// @notice Constructor guard (GP.11.3): a FUNCTIONAL AMM (BOLD-enabled
-    ///         with `ammSeedRatioBps > 0`) was deployed with no
-    ///         `ammDisasterRecovery` kill-switch role (`address(0)`).  Mirrors
-    ///         the GP.5.5 rule that a BOLD-enabled deployment must ship operable
-    ///         safety roles — an active AMM must have an emergency pause.
-    error AmmDisasterRecoveryRequired();
 
     // ---- Workstream GP.5.4: BOLD deposits ----
 
@@ -149,84 +122,22 @@ contract KnomosisBridge is IKnomosisBridge, ReentrancyGuard {
     error BoldResourceReserved();
     // ---- Workstream GP.5.5: BOLD-specific safety hardening ----
 
-    /// @notice Reverts when BOLD is deposited while the
-    ///         per-currency BOLD circuit breaker (`boldCircuitClosed`) is
-    ///         closed.  Independent of the four automatic `circuitOpen`
-    ///         breakers and of the ETH leg — a closed BOLD circuit halts
-    ///         only BOLD deposits.
+    /// @notice BOLD is deposited after `boldCircuitClosed`.
     error BoldDepositPaused();
     /// @notice Reverts when a BOLD deposit would push the per-currency
-    ///         `boldTotalLockedValue` past `boldTvlCap`.  Tighter than
-    ///         (and independent of) the global `TvlCapReached` breaker.
+    ///         `boldTotalLockedValue` past `boldTvlCap`.  The
+    ///         deployment's own cap is checked besides.
     error BoldTvlCapReached();
-    /// @notice Reverts when a `boldTvlCap` assignment (constructor initial
-    ///         value or `setBoldTvlCap`) exceeds the global `tvlCap`: the
-    ///         per-BOLD cap must stay no looser than the deployment's
-    ///         overall reserve commitment.
+    /// @notice Constructor guard: `boldTvlCap` is above `tvlCap`.
     error BoldTvlCapExceedsGlobal(uint256 boldTvlCap, uint256 tvlCap);
-    /// @notice Reverts when a BOLD circuit-breaker toggle is called by an
-    ///         address other than the immutable `boldCircuitBreaker` role.
-    error NotBoldCircuitBreaker();
-    /// @notice Reverts when `setBoldTvlCap` is called by an address other
-    ///         than the immutable `boldAdmin` role.
-    error NotBoldAdmin();
-    /// @notice Constructor guard: a BOLD-enabled deployment passed a zero
-    ///         `boldCircuitBreaker`.  The emergency-pause role must be
-    ///         operable, so the BOLD safety mechanism cannot be deployed
-    ///         as an unreachable no-op.
-    error ZeroBoldCircuitBreaker();
-    /// @notice Constructor guard: a BOLD-enabled deployment passed a zero
-    ///         `boldAdmin`.  The TVL-cap role must be operable.
-    error ZeroBoldAdmin();
-    /// @notice Constructor guard: a BOLD-enabled deployment passed the
-    ///         same address for `boldCircuitBreaker` and `boldAdmin`,
-    ///         collapsing the two roles and undermining the
-    ///         least-privilege separation (emergency-pause hot key vs.
-    ///         cap-tuning cold key).  Roles must be distinct addresses.
-    error BoldRolesNotDistinct();
-    /// @notice Constructor guard: a BOLD-enabled deployment named the
-    ///         bridge itself as a safety role.  Disallowed: the bridge
-    ///         must not be able to trigger its own circuit (closes a
-    ///         self-call footgun).
-    error BoldRoleIsBridge();
-    /// @notice Reverts when the permissionless Liquity-V2 depeg
-    ///         auto-trigger is called on a deployment that did not opt in
-    ///         (`enableLiquityAutoCircuitTrigger == false`).
-    error AutoCircuitTriggerDisabled();
-    /// @notice Reverts when the Liquity-V2 `TroveManager.shutdownTime()`
-    ///         read inside `closeBoldCircuitIfAnyLiquityBranchShutdown`
-    ///         reverts, returns the wrong number of bytes, or targets an
-    ///         address with no code.  Distinguishes a TroveManager fault
-    ///         from a genuine no-shutdown reading so the operator can
-    ///         switch to the manual `closeBoldCircuit()` path cleanly.
+    /// @notice No branch of Liquity V2 is known to be shut down, and one
+    ///         could not be read.
     error LiquityV2ReadFailed();
-    /// @notice Reverts when the auto-trigger reads `shutdownTime == 0` on
-    ///         every Liquity V2 branch — no depeg signal, so the circuit
-    ///         is left open.
+    /// @notice No branch of Liquity V2 is shut down.
     error NoLiquityBranchShutdown();
-    /// @notice Constructor guard: `enableLiquityAutoCircuitTrigger` was set
-    ///         on a BOLD-disabled deployment (there is no BOLD deposit path
-    ///         for the auto-trigger to defend).
-    error AutoTriggerRequiresBold();
-    /// @notice Constructor guard: `enableLiquityAutoCircuitTrigger` was set
-    ///         but one of the pinned Liquity V2 TroveManager constants has
-    ///         no contract code on the deployment chain.  Fails loudly at
-    ///         deploy time if Liquity V2 is not deployed on this chain at
-    ///         the constitutional pins — operators on non-Liquity chains
-    ///         must leave the auto-trigger disabled.  Mirrors the
-    ///         BOLD-token code-presence check.  Carries the first missing
-    ///         branch's address so the operator can diagnose without
-    ///         bisecting.
+    /// @notice Constructor guard: a mainnet deployment accepts BOLD, but one
+    ///         of the pinned Liquity V2 TroveManagers has no code.
     error LiquityOracleHasNoCode(address troveManager);
-    /// @notice Constructor guard: `enableLiquityAutoCircuitTrigger` was set
-    ///         but two of the three `LIQUITY_V2_TROVE_MANAGER_*` constants
-    ///         resolve to the same address — defence in depth against a
-    ///         source-level drift (the exact bug class where a
-    ///         copy-paste duplicate among the three branch pins would
-    ///         make the auto-trigger silently miss one branch).  The
-    ///         GP.5.2 cap-audit gate also catches this; this runtime
-    ///         check fires even if the gate were bypassed.
-    error BoldTroveManagersNotDistinct();
 
     // ------------------------------------------------------------------
     // Constitutional / immutable parameters
@@ -235,15 +146,7 @@ contract KnomosisBridge is IKnomosisBridge, ReentrancyGuard {
     bytes32 public immutable knomosisVersionTag;
     bytes32 public immutable deploymentId;
 
-    address public immutable attestor;
-    address public immutable disputeVerifier;
-    address public immutable sequencerStake;
-    address public immutable migration;
 
-    uint64 public immutable disputeWindowBlocks;
-    uint64 public immutable maxRedemptionWindowBlocks;
-    uint64 public immutable maxAttestationStaleBlocks;
-    uint64 public immutable cooldownBlocks;
     uint256 public immutable tvlCap;
 
     /// @notice Where deposits are recorded for the ledger to credit.
@@ -297,9 +200,6 @@ contract KnomosisBridge is IKnomosisBridge, ReentrancyGuard {
     ///         exactly.  Workstream GP.11.1.
     uint16 public immutable ammSeedRatioBps;
 
-    /// @notice EIP-712 domain components for state-root attestations.
-    string public constant DOMAIN_NAME = "KnomosisBridge";
-    string public constant DOMAIN_VERSION = "1";
 
     /// @notice The resource id 0 is reserved for native ETH; all
     ///         other resource ids are looked up via the immutable
@@ -375,7 +275,7 @@ contract KnomosisBridge is IKnomosisBridge, ReentrancyGuard {
     ///         `BoldDeposit.t.sol::test_boldConstants_pinned`.  The
     ///         chain-conditional relaxation (mainnet-pinned, testnet
     ///         operator-supplied) is itself a §13.6 amendment; see
-    ///         `docs/deployment_parameters.md` §5.
+    ///         `docs/deployment_parameters.md` §4.
     address public constant BOLD_TOKEN_ADDRESS = 0x6440f144b7e50D6a8439336510312d2F54beB01D;
 
     /// @notice Compile-time pin on the expected BOLD token symbol.  A
@@ -388,7 +288,7 @@ contract KnomosisBridge is IKnomosisBridge, ReentrancyGuard {
     ///         `BoldDeposit.t.sol::test_boldConstants_pinned`.
     string public constant EXPECTED_BOLD_SYMBOL = "BOLD";
 
-    // ---- BOLD safety-hardening constants + roles (Workstream GP.5.5) ----
+    // ---- BOLD safety-hardening constants (Workstream GP.5.5) ----
 
     /// @notice Compile-time pin on the canonical Liquity V2 ETH-branch
     ///         `TroveManager` contract address.  Source of the
@@ -418,98 +318,13 @@ contract KnomosisBridge is IKnomosisBridge, ReentrancyGuard {
     // forgefmt: disable-next-line
     address public constant LIQUITY_V2_TROVE_MANAGER_RETH = 0xb2B2ABEb5C357a234363FF5D180912D319e3e19e;
 
-    /// @notice Address authorised to toggle the per-currency BOLD circuit
-    ///         breaker (`closeBoldCircuit` / `openBoldCircuit`).  Set in
-    ///         the constructor; immutable.  Required non-zero, distinct
-    ///         from `boldAdmin`, and distinct from this contract on a
-    ///         BOLD-enabled deployment so the emergency-pause path is
-    ///         operable and least-privilege-separated; `address(0)`
-    ///         (unreachable) when BOLD is disabled.  This role can ONLY
-    ///         pause/resume BOLD deposits — it cannot move funds, alter
-    ///         state roots, change any immutable, or touch the ETH leg.
-    address public immutable boldCircuitBreaker;
-    /// @notice Address authorised to adjust the per-currency BOLD TVL cap
-    ///         (`setBoldTvlCap`).  Set in the constructor; immutable.
-    ///         Required non-zero, distinct from `boldCircuitBreaker`, and
-    ///         distinct from this contract on a BOLD-enabled deployment.
-    ///         This role can ONLY set `boldTvlCap` within `[0, tvlCap]` —
-    ///         strictly tightening (never loosening past the global cap)
-    ///         the deployment's overall reserve commitment.
-    address public immutable boldAdmin;
-    /// @notice Workstream GP.11.3 — the embedded-AMM disaster-recovery role
-    ///         (the GP.11.10 kill switch, pulled forward).  The SOLE address
-    ///         allowed to call `emergencyDisableAmm()`.  Set in the
-    ///         constructor; immutable.  REQUIRED non-zero on a FUNCTIONAL AMM
-    ///         (BOLD-enabled with `ammSeedRatioBps > 0`) —
-    ///         `AmmDisasterRecoveryRequired` otherwise — mirroring the GP.5.5
-    ///         rule that an enabled feature ships its safety roles; intended to
-    ///         be a multisig, distinct from the bridge (`AmmRoleIsBridge`
-    ///         otherwise).  May be `address(0)` only on an AMM-disabled (ratio
-    ///         0) or BOLD-disabled deployment, where the AMM cannot function.
-    ///         This role can ONLY one-way-pause the AMM — it cannot move funds,
-    ///         alter state roots, or change any immutable.
-    address public immutable ammDisasterRecovery;
-    /// @notice Whether the permissionless Liquity-V2 depeg auto-trigger is
-    ///         enabled for this deployment.  Set in the constructor;
-    ///         immutable.  When `true`, the three `LIQUITY_V2_TROVE_MANAGER_*`
-    ///         constants must hold code at construction (`LiquityOracleHasNoCode`
-    ///         otherwise) AND `boldEnabled` must be true
-    ///         (`AutoTriggerRequiresBold` otherwise).  When `false`,
-    ///         `closeBoldCircuitIfAnyLiquityBranchShutdown` reverts
-    ///         `AutoCircuitTriggerDisabled` and the operator drives the
-    ///         circuit manually via `closeBoldCircuit`.
-    bool public immutable enableLiquityAutoCircuitTrigger;
-
     // ------------------------------------------------------------------
-    // Mutable state — only written by proof-gated entry points
+    // Mutable state
     // ------------------------------------------------------------------
 
     /// @notice Per-depositor counter; ensures `receiptHash`
     ///         determinism within a block.
     mapping(address => uint64) public depositNonce;
-
-    /// @notice State-root ledger keyed by the post-state log index
-    ///         of the highest-indexed log entry covered.  The
-    ///         `reverted` status is NOT stored here; it is computed
-    ///         on-the-fly as `logIndexHigh >= lowestRevertedLogIndexHigh`
-    ///         per the O(1) `revertToPriorRoot` discipline.
-    struct StateRootRecord {
-        bytes32 root;
-        uint64 logIndexHigh;
-        uint64 submittedAtBlock;
-        bool exists;
-    }
-
-    mapping(uint64 => StateRootRecord) private _stateRoots;
-    uint64 public latestSubmittedLogIndexHigh;
-    uint64 public latestStateRootSubmittedAtBlock;
-    uint64 public lastUpheldDisputeBlock;
-
-    /// @notice The reverted **range** is `[lowestRevertedLogIndexHigh,
-    ///         revertedThroughLogIndexHigh]` (inclusive).  A state
-    ///         root at index X is reverted iff
-    ///         `lowestRevertedLogIndexHigh <= X <=
-    ///         revertedThroughLogIndexHigh`.  Initial state:
-    ///         floor = `type(uint64).max`, ceiling = 0 (empty range).
-    ///
-    ///         `revertToPriorRoot(N)` LOWERS the floor if `N <
-    ///         floor` and RAISES the ceiling to
-    ///         `latestSubmittedLogIndexHigh` (the highest existing
-    ///         state root at the time of the revert).  Future
-    ///         submissions land at indices > ceiling and are
-    ///         therefore NOT reverted (they post-date the dispute).
-    ///
-    ///         Audit-2 fix: the previous "floor only" design
-    ///         silently broke post-revert submissions because
-    ///         `idx >= floor` would auto-mark every future
-    ///         submission as reverted.  The (floor, ceiling) pair
-    ///         correctly bounds the reverted range to historical
-    ///         state.
-    uint64 public lowestRevertedLogIndexHigh = type(uint64).max;
-
-    /// @notice The highest index in the currently-reverted range.
-    ///         See `lowestRevertedLogIndexHigh`.
-    uint64 public revertedThroughLogIndexHigh; // default 0
 
     /// @notice One bit per withdrawal that was paid.
     mapping(uint256 word => uint256 bits) private _redeemed;
@@ -519,20 +334,14 @@ contract KnomosisBridge is IKnomosisBridge, ReentrancyGuard {
 
     // ---- BOLD safety-hardening mutable state (Workstream GP.5.5) ----
 
-    /// @notice Per-currency circuit breaker for the BOLD leg.  When
-    ///         `true`, `depositERC20` of BOLD reverts `BoldDepositPaused`
-    ///         while every other entry point (including BOLD withdrawals
-    ///         and the entire ETH leg) is unaffected.  Toggled by the
-    ///         `boldCircuitBreaker` role and the permissionless
-    ///         depeg auto-trigger.  Defaults to `false` (open).
+    /// @notice Whether deposits of BOLD have stopped, for good.  Nothing
+    ///         else stops with them: BOLD is still paid out, and ETH goes in
+    ///         and out.  Anybody closes it once Liquity V2 has shut a
+    ///         branch down (`closeBoldCircuitIfAnyLiquityBranchShutdown`).
     bool public boldCircuitClosed;
 
-    /// @notice Per-currency TVL cap for BOLD, independent of (and held
-    ///         no looser than) the global `tvlCap`.  Set initially in the
-    ///         constructor and adjustable by the `boldAdmin` role via
-    ///         `setBoldTvlCap`.  A deployment that leaves it at 0 rejects
-    ///         every BOLD deposit (fails closed) until the admin raises it.
-    uint256 public boldTvlCap;
+    /// @notice The most BOLD that may be locked, at most `tvlCap`.
+    uint256 public immutable boldTvlCap;
 
     /// @notice Per-currency current BOLD locked value (BOLD deposits −
     ///         BOLD withdrawals), tracked separately from the global
@@ -540,13 +349,6 @@ contract KnomosisBridge is IKnomosisBridge, ReentrancyGuard {
     ///         global cap.  Only mutated on BOLD-resource deposit /
     ///         withdrawal when BOLD is enabled.
     uint256 public boldTotalLockedValue;
-
-    /// @notice Whether deposits have stopped funding the L2 pool.  Once
-    ///         `true`, `_ammSeedSplit` reports a zero seed.  The pool
-    ///         itself runs on: the ledger knows nothing of this flag.
-    ///         ONE-WAY: there is no path to reset it
-    ///         (`ammDisabled_is_monotonic`).  Default `false`.
-    bool public ammDisabled;
 
     // ------------------------------------------------------------------
     // Resource map (immutable; resource id → ERC-20 token address)
@@ -575,43 +377,11 @@ contract KnomosisBridge is IKnomosisBridge, ReentrancyGuard {
     }
 
     // ------------------------------------------------------------------
-    // Open-dispute tracking (consulted by `KnomosisSequencerStake`)
-    // ------------------------------------------------------------------
-
-    /// @notice The block of the most-recently-submitted state root
-    ///         that has an active (`.open`) dispute against it.
-    ///         Updated by the dispute verifier through a side
-    ///         channel; for now we compute the predicate `lastUpheldDisputeBlock != 0
-    ///         && block.number < lastUpheldDisputeBlock + disputeWindowBlocks`
-    ///         as the conservative approximation.  The full
-    ///         per-state-root open-dispute index lives in the
-    ///         dispute verifier and is queried via that contract.
-    function hasOpenDisputeOlderThan(uint64 thresholdBlock) external view returns (bool) {
-        // Conservative: any unfinalised state root past
-        // `thresholdBlock` is treated as "potentially under
-        // dispute".  The dispute verifier maintains the
-        // authoritative open-dispute set; this getter is the
-        // surface that `KnomosisSequencerStake` consults to lock
-        // sequencer stake during the post-submission window.
-        if (latestStateRootSubmittedAtBlock == 0) return false;
-        if (latestStateRootSubmittedAtBlock <= thresholdBlock) return false;
-        return block.number < latestStateRootSubmittedAtBlock + disputeWindowBlocks;
-    }
-
-    // ------------------------------------------------------------------
     // Constructor
     // ------------------------------------------------------------------
 
     struct ConstructorArgs {
         bytes32 knomosisVersionTag;
-        address attestor;
-        address disputeVerifier;
-        address sequencerStake;
-        address migration;
-        uint64 disputeWindowBlocks;
-        uint64 maxRedemptionWindowBlocks;
-        uint64 maxAttestationStaleBlocks;
-        uint64 cooldownBlocks;
         uint256 tvlCap;
         IKnomosisDepositInbox inbox;
         // Workstream GP.5.1 fee-split parameters.
@@ -624,68 +394,19 @@ contract KnomosisBridge is IKnomosisBridge, ReentrancyGuard {
         // `BOLD_TOKEN_ADDRESS` pin, off-mainnet it is an operator-supplied
         // `symbol()`-validated token (see `boldToken`).
         address boldTokenAddress;
-        // Workstream GP.5.5 BOLD safety-hardening parameters.  The first
-        // three are validated only when BOLD is enabled; the
-        // auto-trigger flag is validated whenever set (it BOLD-gates
-        // itself).  On a BOLD-disabled deployment the role fields are
-        // stored verbatim and inert (the BOLD safety functions are
-        // unreachable).  The Liquity V2 TroveManager addresses live in
-        // source as constitutional `LIQUITY_V2_TROVE_MANAGER_*` constants
-        // (constructor + GP.5.2 cap-audit gate enforce); the auto-trigger
-        // reads `shutdownTime()` from each.
-        //   * `boldTvlCap`        — initial per-BOLD TVL cap (≤ `tvlCap`).
-        //   * `boldCircuitBreaker`— role for the manual circuit toggle.
-        //   * `boldAdmin`         — role for `setBoldTvlCap`.
-        //   * `enableLiquityAutoCircuitTrigger` — opt into the auto-trigger.
+        // The most BOLD that may be locked, at most `tvlCap`.
         uint256 boldTvlCap;
-        address boldCircuitBreaker;
-        address boldAdmin;
-        bool enableLiquityAutoCircuitTrigger;
         // Workstream GP.11.1 embedded-AMM parameter.  Fraction (bps) of
         // each pool-fee deposit routed to AMM liquidity; validated
         // `<= MAX_AMM_SEED_RATIO_BPS`.  0 disables the AMM (preserving the
         // pre-v1.3 behaviour), so pre-GP.11.1 deployment shapes pass 0.
         uint16 ammSeedRatioBps;
-        // Workstream GP.11.3 embedded-AMM disaster-recovery role (the
-        // GP.11.10 kill switch, pulled forward).  The sole address allowed
-        // to call `emergencyDisableAmm()` (a one-way AMM pause).  REQUIRED
-        // non-zero on a FUNCTIONAL AMM (BOLD-enabled with `ammSeedRatioBps >
-        // 0`) — `AmmDisasterRecoveryRequired` otherwise; may be `address(0)`
-        // only when the AMM cannot function (ratio 0 or BOLD-disabled).
-        // Intended to be a multisig; validated `!= address(this)`.
-        address ammDisasterRecovery;
         uint64[] erc20ResourceIds;
         address[] erc20TokenAddrs;
     }
 
-    /// @notice Reverts when the `sequencerStake` constructor
-    ///         argument is the zero address.  Audit-2: closes the
-    ///         pre-audit gap where missing-zero-check on
-    ///         `sequencerStake` allowed misconfigured deployments
-    ///         that the test suite would not catch until a slash
-    ///         was attempted.
-    error ZeroSequencerStake();
-    /// @notice Constructor guard: `disputeWindowBlocks` is zero.  A zero
-    ///         window finalises every state root in its submission block and
-    ///         neuters the open-dispute stake lock, removing the fault-proof
-    ///         challenge window entirely.
-    error ZeroDisputeWindow();
-    /// @notice Constructor guard: `maxAttestationStaleBlocks` is zero.  A
-    ///         zero staleness window trips the `AttestationStale` automatic
-    ///         circuit breaker on the block after the first state-root
-    ///         submission, bricking every state-shaping entry point.
-    error ZeroMaxAttestationStaleBlocks();
 
     constructor(ConstructorArgs memory args) {
-        // ---- Sanity: dispute window must dominate redemption window
-        if (args.disputeWindowBlocks < args.maxRedemptionWindowBlocks) {
-            revert InvariantViolation_DisputeWindowVsRedemption();
-        }
-        if (args.disputeWindowBlocks == 0) revert ZeroDisputeWindow();
-        if (args.attestor == address(0)) revert NotAttestor();
-        if (args.disputeVerifier == address(0)) revert NotDisputeVerifier();
-        if (args.sequencerStake == address(0)) revert ZeroSequencerStake();
-        if (args.maxAttestationStaleBlocks == 0) revert ZeroMaxAttestationStaleBlocks();
         if (address(args.inbox) == address(0)) revert ZeroInbox();
         if (args.tvlCap > MAX_TVL_CAP) revert TvlCapTooHigh();
 
@@ -706,11 +427,6 @@ contract KnomosisBridge is IKnomosisBridge, ReentrancyGuard {
         if (args.ammSeedRatioBps > MAX_AMM_SEED_RATIO_BPS) {
             revert AmmSeedRatioExceedsMax(args.ammSeedRatioBps);
         }
-        // GP.11.3 — the optional AMM kill-switch role MUST NOT be the bridge
-        // itself (defence-in-depth, mirroring the GP.5.5 BOLD-role guard).
-        // `address(0)` (opt out) passes since the bridge is never address(0).
-        if (args.ammDisasterRecovery == address(this)) revert AmmRoleIsBridge();
-
         // ---- BOLD opt-in validation (Workstream GP.5.4) ----
         // A deployment opts into BOLD by passing a non-zero
         // BOLD token (on mainnet the canonical BOLD_TOKEN_ADDRESS, off-mainnet
@@ -737,7 +453,7 @@ contract KnomosisBridge is IKnomosisBridge, ReentrancyGuard {
             // supplies a chain-native BOLD token, authenticated by the
             // retained code-presence + `symbol() == "BOLD"` cross-check
             // below.  This keeps the contract chain-portable without weakening
-            // the mainnet pin.  See docs/deployment_parameters.md §5.
+            // the mainnet pin.  See docs/deployment_parameters.md §4.
             if (block.chainid == 1 && args.boldTokenAddress != BOLD_TOKEN_ADDRESS) {
                 revert BoldTokenAddressMismatch(args.boldTokenAddress);
             }
@@ -763,87 +479,20 @@ contract KnomosisBridge is IKnomosisBridge, ReentrancyGuard {
             }
         }
 
-        // ---- BOLD safety-hardening validation (Workstream GP.5.5) ----
-        // A BOLD-enabled deployment must ship operable safety roles and a
-        // per-BOLD cap no looser than the global cap, so the depeg defences
-        // are real rather than unreachable no-ops.  When BOLD is disabled
-        // these are stored verbatim and never consulted, so they are left
-        // unvalidated.
         if (boldEnabled_) {
-            if (args.boldCircuitBreaker == address(0)) revert ZeroBoldCircuitBreaker();
-            if (args.boldAdmin == address(0)) revert ZeroBoldAdmin();
-            // Least-privilege: the breaker (hot pause key) MUST NOT be the
-            // same address as the admin (cold cap-tuning key).  A single
-            // shared key collapses the two-role separation the design
-            // depends on.
-            if (args.boldCircuitBreaker == args.boldAdmin) revert BoldRolesNotDistinct();
-            // The bridge MUST NOT be a safety role for itself.  Without
-            // this guard a future `address(this).call(...)` from any new
-            // bridge entry point would inadvertently satisfy the role
-            // check.  Closes the footgun by construction.
-            if (args.boldCircuitBreaker == address(this) || args.boldAdmin == address(this)) {
-                revert BoldRoleIsBridge();
-            }
             if (args.boldTvlCap > args.tvlCap) {
                 revert BoldTvlCapExceedsGlobal(args.boldTvlCap, args.tvlCap);
             }
-            // GP.11.3 — a FUNCTIONAL AMM (BOLD-enabled with a non-zero seed
-            // ratio) MUST ship a disaster-recovery kill-switch role, mirroring
-            // the GP.5.5 requirement that a BOLD-enabled deployment ships
-            // operable safety roles.  The role pauses the AMM (one-way) for an
-            // emergency the automatic BOLD circuit breaker does NOT cover (e.g.
-            // an operational fault or a swap-math defect).  `address(0)` (opt
-            // out) is rejected here; only an AMM-disabled (ratio 0) or
-            // BOLD-disabled deployment may leave the role unset.
-            if (args.ammSeedRatioBps > 0 && args.ammDisasterRecovery == address(0)) {
-                revert AmmDisasterRecoveryRequired();
-            }
-        }
-        // The Liquity-V2 auto-trigger is opt-in.  Validating the
-        // `LIQUITY_V2_TROVE_MANAGER_*` pins is gated on the opt-in flag
-        // (not on `boldEnabled_`) so a deployment cannot enable the
-        // auto-trigger without (a) a BOLD leg for it to defend and (b)
-        // a real Liquity V2 deployment on this chain.  The code-presence
-        // check fires loudly at deploy time if any branch's TroveManager
-        // is absent — operators on non-Liquity chains must leave the
-        // auto-trigger disabled.  Mirrors the BOLD-token code check.
-        if (args.enableLiquityAutoCircuitTrigger) {
-            if (!boldEnabled_) revert AutoTriggerRequiresBold();
-            // Defence-in-depth pairwise-distinctness check.  The GP.5.2
-            // audit gate already catches a duplicated TM address pin at
-            // source-edit time; this runtime check fires even if the
-            // gate were bypassed.  Gated on the auto-trigger opt-in
-            // because non-Liquity deployments don't consult these pins.
-            if (
-                LIQUITY_V2_TROVE_MANAGER_ETH == LIQUITY_V2_TROVE_MANAGER_WSTETH
-                    || LIQUITY_V2_TROVE_MANAGER_WSTETH == LIQUITY_V2_TROVE_MANAGER_RETH
-                    || LIQUITY_V2_TROVE_MANAGER_ETH == LIQUITY_V2_TROVE_MANAGER_RETH
-            ) {
-                revert BoldTroveManagersNotDistinct();
-            }
-            // Code-presence check per branch.  Reporting which branch is
-            // missing helps operators diagnose without bisecting.
-            if (LIQUITY_V2_TROVE_MANAGER_ETH.code.length == 0) {
-                revert LiquityOracleHasNoCode(LIQUITY_V2_TROVE_MANAGER_ETH);
-            }
-            if (LIQUITY_V2_TROVE_MANAGER_WSTETH.code.length == 0) {
-                revert LiquityOracleHasNoCode(LIQUITY_V2_TROVE_MANAGER_WSTETH);
-            }
-            if (LIQUITY_V2_TROVE_MANAGER_RETH.code.length == 0) {
-                revert LiquityOracleHasNoCode(LIQUITY_V2_TROVE_MANAGER_RETH);
+            // Where BOLD is the real one, so is what tells that it has failed.
+            if (block.chainid == 1) {
+                _requireCode(LIQUITY_V2_TROVE_MANAGER_ETH);
+                _requireCode(LIQUITY_V2_TROVE_MANAGER_WSTETH);
+                _requireCode(LIQUITY_V2_TROVE_MANAGER_RETH);
             }
         }
 
         // ---- Pin every immutable
         knomosisVersionTag = args.knomosisVersionTag;
-        attestor = args.attestor;
-        disputeVerifier = args.disputeVerifier;
-        sequencerStake = args.sequencerStake;
-        migration = args.migration;
-        disputeWindowBlocks = args.disputeWindowBlocks;
-        maxRedemptionWindowBlocks = args.maxRedemptionWindowBlocks;
-        maxAttestationStaleBlocks = args.maxAttestationStaleBlocks;
-        cooldownBlocks = args.cooldownBlocks;
         tvlCap = args.tvlCap;
         inbox = args.inbox;
         minFeeBps = args.minFeeBps;
@@ -856,20 +505,6 @@ contract KnomosisBridge is IKnomosisBridge, ReentrancyGuard {
         boldToken = args.boldTokenAddress;
         // Workstream GP.11.1 — validated `<= MAX_AMM_SEED_RATIO_BPS` above.
         ammSeedRatioBps = args.ammSeedRatioBps;
-        // Workstream GP.11.3 — the AMM kill-switch role (validated `!=
-        // address(this)` above).  Stored verbatim; `address(0)` leaves the
-        // manual disable unreachable (the GP.5.5 breaker still gates swaps).
-        ammDisasterRecovery = args.ammDisasterRecovery;
-
-        // ---- GP.5.5 safety-hardening roles + initial cap.
-        // Roles and opt-in flag are immutable; `boldTvlCap` is the
-        // initial value of the mutable cap (the `boldAdmin` adjusts it
-        // later via `setBoldTvlCap`).  The Liquity V2 TroveManager
-        // addresses live in source as constants (no immutable to pin
-        // here).  All validated above when relevant.
-        boldCircuitBreaker = args.boldCircuitBreaker;
-        boldAdmin = args.boldAdmin;
-        enableLiquityAutoCircuitTrigger = args.enableLiquityAutoCircuitTrigger;
         boldTvlCap = args.boldTvlCap;
 
         deploymentId = keccak256(abi.encode(block.chainid, address(this), args.knomosisVersionTag));
@@ -902,7 +537,7 @@ contract KnomosisBridge is IKnomosisBridge, ReentrancyGuard {
             // auto-bound below, so the deployer's map is for OTHER tokens
             // only: registering resourceId 1 (any token) or BOLD at any id
             // is rejected.  This forecloses two divergence classes —
-            // resourceId 1 -> non-BOLD (the BOLD breaker and cap would guard
+            // resourceId 1 -> non-BOLD (the BOLD circuit and cap would guard
             // the wrong token) and BOLD -> id != 1 (two ids mapping to BOLD).  (When
             // BOLD is disabled, resourceId 1 is an ordinary ERC-20 slot and
             // this guard is inert.)
@@ -926,110 +561,9 @@ contract KnomosisBridge is IKnomosisBridge, ReentrancyGuard {
         }
     }
 
-    // ------------------------------------------------------------------
-    // Modifiers
-    // ------------------------------------------------------------------
-
-    /// @dev The `AttestationStale` breaker, as its own predicate so
-    ///      `submitStateRoot` can be exempted from THIS arm while still
-    ///      carrying the other three.
-    function _requireAttestationFresh() internal view {
-        if (
-            latestStateRootSubmittedAtBlock != 0
-                && block.number
-                    > uint256(latestStateRootSubmittedAtBlock) + uint256(maxAttestationStaleBlocks)
-        ) revert AttestationStale();
-    }
-
-    /// @dev Breaker arms (b), (c) and (d) — the three that apply to EVERY
-    ///      guarded entry point, `submitStateRoot` included.  Factored out
-    ///      so `circuitOpen` and `circuitOpenExceptStaleness` share one
-    ///      body and cannot drift apart: the exemption below is a single
-    ///      arm, and that has to stay true as arms are added.
-    function _requireOperationalBreakersOpen() internal view {
-        // (b) DisputeCooldown
-        if (
-            lastUpheldDisputeBlock != 0
-                && block.number < uint256(lastUpheldDisputeBlock) + uint256(cooldownBlocks)
-        ) revert DisputeCooldown();
-        // (c) TvlCapReached — tested at deposit-entry below; for
-        //     symmetry with the spec we also re-check here so
-        //     submitStateRoot rejects when the bridge is over cap.
-        if (totalLockedValue > tvlCap) revert TvlCapReached();
-        // (d) MigrationActivated
-        if (migration != address(0) && IKnomosisMigration(migration).activated()) {
-            revert MigrationActivated();
-        }
-    }
-
-    /// @notice The `circuitOpen` breakers MINUS the attestation-staleness
-    ///         arm — for `submitStateRoot`, the one call that can clear it.
-    ///
-    /// @dev    The breaker is SELF-CLEARING, and this is what makes that
-    ///         possible.  `latestStateRootSubmittedAtBlock` is written by
-    ///         `submitStateRoot` and nowhere else, so gating that call on
-    ///         attestation freshness made the breaker absorbing: one
-    ///         missed window and no fresh root could ever be submitted,
-    ///         no later call could refresh the timestamp, and the bridge
-    ///         was bricked permanently with no recovery path short of
-    ///         redeploying.
-    ///
-    ///         Submitting a fresh, attestor-signed state root IS the
-    ///         recovery action, so it is the one thing staleness must not
-    ///         block.  Everything else the breaker guards — deposits,
-    ///         withdrawals, the fee-split paths — stays blocked while the
-    ///         attestation is stale, and unblocks automatically the moment
-    ///         a fresh root lands.  No governance action, no human in the
-    ///         loop.
-    ///
-    ///         The other three arms still apply here: an upheld dispute's
-    ///         cooldown, the TVL cap and an activated migration are all
-    ///         reasons a new root should NOT be accepted, and none of them
-    ///         is cleared by accepting one.
-    modifier circuitOpenExceptStaleness() {
-        _requireOperationalBreakersOpen();
-        _;
-    }
-
-    /// @notice The four §9.1.4 automatic circuit breakers.  Applied
-    ///         to every state-shaping entry point.  Pure-state
-    ///         predicates; no privileged caller required to
-    ///         "trip" them.
-    modifier circuitOpen() {
-        // (a) AttestationStale
-        _requireAttestationFresh();
-        _requireOperationalBreakersOpen();
-        _;
-    }
-
-    // ---- BOLD safety-hardening modifiers (Workstream GP.5.5) ----
-
-    /// @notice Restricts a BOLD circuit toggle to the immutable
-    ///         `boldCircuitBreaker` role.  On a BOLD-disabled deployment
-    ///         the role is `address(0)`, so the guarded functions are
-    ///         unreachable.
-    modifier onlyBoldCircuitBreaker() {
-        if (msg.sender != boldCircuitBreaker) revert NotBoldCircuitBreaker();
-        _;
-    }
-
-    /// @notice Restricts `setBoldTvlCap` to the immutable `boldAdmin`
-    ///         role.  On a BOLD-disabled deployment the role is
-    ///         `address(0)`, so the guarded function is unreachable.
-    modifier onlyBoldAdmin() {
-        if (msg.sender != boldAdmin) revert NotBoldAdmin();
-        _;
-    }
-
-    // ---- AMM disaster-recovery modifiers (Workstream GP.11.3 / GP.11.10) ----
-
-    /// @notice Restricts `emergencyDisableAmm` to the immutable
-    ///         `ammDisasterRecovery` role.  When that role is `address(0)`
-    ///         (opt out) the guarded function is unreachable (`msg.sender`
-    ///         can never be `address(0)`).
-    modifier onlyAmmDisasterRecovery() {
-        if (msg.sender != ammDisasterRecovery) revert NotAmmDisasterRecovery();
-        _;
+    /// @dev A constructor has to know that what it relies on is there.
+    function _requireCode(address troveManager) private view {
+        if (troveManager.code.length == 0) revert LiquityOracleHasNoCode(troveManager);
     }
 
     // ------------------------------------------------------------------
@@ -1050,7 +584,7 @@ contract KnomosisBridge is IKnomosisBridge, ReentrancyGuard {
     );
 
     /// @notice Deposit `amount` of native ETH for the caller's account.
-    function depositETH(uint256 amount) external payable nonReentrant circuitOpen {
+    function depositETH(uint256 amount) external payable nonReentrant {
         uint256 left = _pay(amount);
         _refund(_registerDeposit(RESOURCE_ID_NATIVE_ETH, address(0), amount, left));
     }
@@ -1062,7 +596,7 @@ contract KnomosisBridge is IKnomosisBridge, ReentrancyGuard {
     ///         `amount` — fee-on-transfer / rebasing / deflationary
     ///         tokens are NOT supported because the L2 credit
     ///         would desync from the L1-locked value.
-    /// @dev    BOLD also passes its own circuit breaker and its own
+    /// @dev    BOLD also passes its own circuit and its own
     ///         locked-value cap (GP.5.5).
     /// @param  forBudget how much ETH buys action budget, as a fee deposit
     ///         that credits the caller nothing else and pays the inbox a
@@ -1072,7 +606,6 @@ contract KnomosisBridge is IKnomosisBridge, ReentrancyGuard {
         external
         payable
         nonReentrant
-        circuitOpen
     {
         uint256 left = _pay(forBudget);
         if (boldEnabled && resourceId == RESOURCE_ID_BOLD) {
@@ -1205,7 +738,6 @@ contract KnomosisBridge is IKnomosisBridge, ReentrancyGuard {
         external
         payable
         nonReentrant
-        circuitOpen
     {
         if (amount == 0) revert ZeroDeposit();
         if (chosenFeeBps < minFeeBps) revert FeeBpsBelowMin(chosenFeeBps);
@@ -1238,7 +770,7 @@ contract KnomosisBridge is IKnomosisBridge, ReentrancyGuard {
     /// @dev    The receipt binds `ammSeedAmount` as an INDEPENDENT
     ///         field because it is not a function of `poolAmount` and
     ///         `ammSeedRatioBps` alone: `_ammSeedSplit` also returns
-    ///         zero without BOLD and once the kill switch has fired.
+    ///         zero without BOLD.
     ///         An ingestor reads it from the event.
     /// @param  left what the call brought besides the deposit.
     /// @return what is left of it.
@@ -1304,13 +836,6 @@ contract KnomosisBridge is IKnomosisBridge, ReentrancyGuard {
     ///         unreachable to overflow (`poolAmount` is bounded by the
     ///         deployment's `tvlCap`, `ratio <= 8000`), and a hypothetical
     ///         overflow reverts rather than wrapping.
-    /// @dev    GP.11.3 — once the AMM kill switch is triggered
-    ///         (`emergencyDisableAmm` ⇒ `ammDisabled`), this returns 0
-    ///         before computing the seed, so a disabled AMM's deposits
-    ///         stop feeding the L2 reserve actor.  The split stays
-    ///         observable + bound because the actual `ammSeedAmount` (0
-    ///         once disabled) is emitted in the canonical
-    ///         `DepositWithFeeInitiated` event regardless.
     /// @dev    `view` is the structural enforcement of the non-accrual:
     ///         the compiler refuses any storage write here, so the
     ///         L2-primary topology cannot silently regress.  `internal`
@@ -1326,133 +851,11 @@ contract KnomosisBridge is IKnomosisBridge, ReentrancyGuard {
         // swap, so a seed split would only divert ETH fees toward a
         // reserve actor that can never trade them back.  A BOLD-disabled
         // deployment therefore splits NOTHING regardless of the
-        // configured ratio — the whole poolAmount goes
-        // to the gas pool.  This is load-bearing, not mere
-        // defence in depth: the constructor's
-        // `AmmDisasterRecoveryRequired` guard is nested under
-        // `boldEnabled`, so a `ratio > 0 && !boldEnabled` deployment is
-        // reachable.
+        // configured ratio — the whole poolAmount goes to the gas pool.
         if (!boldEnabled) {
             return 0;
         }
-        // GP.11.3 kill switch: once the AMM is emergency-disabled the
-        // split is zero; the whole poolAmount stays as free pool.
-        if (ammDisabled) {
-            return 0;
-        }
-
         ammSeedAmount = (poolAmount * uint256(ratio)) / 10_000;
-    }
-
-    // ------------------------------------------------------------------
-    // GP.11.10 — AMM disaster recovery (the L2 pool's kill switch)
-    // ------------------------------------------------------------------
-
-    /// @notice `emergencyDisableAmm` was called by an address other than the
-    ///         immutable `ammDisasterRecovery` role.
-    error NotAmmDisasterRecovery();
-    /// @notice `emergencyDisableAmm` was called when the AMM is already
-    ///         disabled (the kill switch is one-way and idempotent-by-revert).
-    error AmmAlreadyDisabled();
-
-    /// @notice Emitted on `emergencyDisableAmm`, carrying the block
-    ///         timestamp of the one-way pause.  (The excised L1 books'
-    ///         two reserve arguments are gone with the books; the LIVE
-    ///         pool's balances are L2 state the ingest layer already
-    ///         watches through the state root.)
-    event AmmDisabled(uint256 timestamp);
-
-    /// @notice End the funding of the L2 pool: from this call on
-    ///         `_ammSeedSplit` reports a zero seed, so a deposit adds
-    ///         nothing to the L2 reserve actor.  The pool trades on with
-    ///         the reserves it has.
-    /// @dev    ONE-WAY: `ammDisabled` cannot be reset (`ammDisabled_is_monotonic`);
-    ///         funding it again requires a fresh bridge deployment.
-    ///         Deliberately stricter than the BOLD circuit breaker (which
-    ///         toggles) — a disaster is rare and rolling one back is itself a
-    ///         complex operation.  Gated by the immutable `ammDisasterRecovery`
-    ///         role; unreachable when that role is `address(0)` (opt out).
-    function emergencyDisableAmm() external onlyAmmDisasterRecovery {
-        if (ammDisabled) revert AmmAlreadyDisabled();
-        ammDisabled = true;
-        emit AmmDisabled(block.timestamp);
-    }
-
-    // The embedded ETH<->BOLD constant-product AMM (`ammSwap`,
-    // GP.11.3) that lived here was EXCISED under the one-AMM
-    // L2-primary topology: the user-facing swap is the L2
-    // `Laws.reserveSwap` (kernel action 25) over the reserve actor's
-    // live balances, funded by the deposit fee-split's seed leg, which
-    // `emergencyDisableAmm` ends.
-
-    // ------------------------------------------------------------------
-    // E.1.2 State-root submission
-    // ------------------------------------------------------------------
-
-    event StateRootSubmitted(
-        bytes32 indexed root,
-        uint64 indexed logIndexHigh,
-        address indexed signer,
-        uint64 submittedAtBlock
-    );
-
-    function submitStateRoot(bytes32 root, uint64 logIndexHigh, bytes calldata attestorSig)
-        external
-        circuitOpenExceptStaleness
-    {
-        if (logIndexHigh <= latestSubmittedLogIndexHigh) revert NonMonotonic();
-        if (attestorSig.length != 65) revert InvalidSignatureLength();
-
-        // Recover the signer from the EIP-712 wrap of (root, logIndexHigh, deploymentId).
-        bytes32 ds = KnomosisEip712.domainSeparator(
-            DOMAIN_NAME, DOMAIN_VERSION, block.chainid, uint256(0), address(this)
-        );
-        bytes32 sh = keccak256(
-            abi.encode(
-                keccak256("StateRoot(bytes32 root,uint64 logIndexHigh,bytes32 deploymentId)"),
-                root,
-                uint256(logIndexHigh),
-                deploymentId
-            )
-        );
-        bytes32 digest = KnomosisEip712.digest(ds, sh);
-        address recovered = ECDSA.recover(digest, attestorSig);
-        if (recovered != attestor) revert NotAttestor();
-
-        latestSubmittedLogIndexHigh = logIndexHigh;
-        latestStateRootSubmittedAtBlock = uint64(block.number);
-        _stateRoots[logIndexHigh] = StateRootRecord({
-            root: root,
-            logIndexHigh: logIndexHigh,
-            submittedAtBlock: uint64(block.number),
-            exists: true
-        });
-
-        emit StateRootSubmitted(root, logIndexHigh, recovered, uint64(block.number));
-    }
-
-    /// @notice Whether `logIndexHigh` falls in the reverted range
-    ///         `[lowestRevertedLogIndexHigh, revertedThroughLogIndexHigh]`.
-    ///         Computed in O(1) from the (floor, ceiling) pair —
-    ///         no per-record state.
-    function isStateRootReverted(uint64 logIndexHigh) public view returns (bool) {
-        return
-            logIndexHigh >= lowestRevertedLogIndexHigh
-                && logIndexHigh <= revertedThroughLogIndexHigh;
-    }
-
-    /// @inheritdoc IKnomosisBridge
-    function stateRootAt(uint64 logIndexHigh) external view returns (bytes32, uint64, bool) {
-        StateRootRecord storage rec = _stateRoots[logIndexHigh];
-        return (rec.root, rec.submittedAtBlock, isStateRootReverted(logIndexHigh));
-    }
-
-    /// @inheritdoc IKnomosisBridge
-    function isStateRootFinalised(uint64 logIndexHigh) public view returns (bool) {
-        StateRootRecord storage rec = _stateRoots[logIndexHigh];
-        if (!rec.exists) return false;
-        if (isStateRootReverted(logIndexHigh)) return false;
-        return block.number >= uint256(rec.submittedAtBlock) + uint256(disputeWindowBlocks);
     }
 
     // ------------------------------------------------------------------
@@ -1644,178 +1047,56 @@ contract KnomosisBridge is IKnomosisBridge, ReentrancyGuard {
     }
 
     // ------------------------------------------------------------------
-    // E.1.5 Rollback hook
+    // The end of BOLD deposits
     // ------------------------------------------------------------------
 
-    /// @notice Emitted on every `revertToPriorRoot` call, carrying
-    ///         the (floor, ceiling) bounds of the reverted range.
-    ///         Audit-2: replaces the floor-only event;
-    ///         post-revert submissions at indices > ceiling are
-    ///         NOT auto-reverted.
-    event StateRootRangeReverted(
-        uint64 indexed disputedLogIndexHigh, uint64 newRevertedFloor, uint64 newRevertedCeiling
-    );
-
-    function revertToPriorRoot(uint64 disputedLogIndexHigh) external {
-        if (msg.sender != disputeVerifier) {
-            revert NotDisputeVerifier();
-        }
-
-        // O(1) reversion: track the (floor, ceiling) pair.
-        //   - floor lowers monotonically (only decreases).
-        //   - ceiling rises to the current `latestSubmittedLogIndexHigh`
-        //     so all already-submitted state roots at idx ≥ floor
-        //     are marked reverted.
-        // Future submissions land at idx > current latest, hence
-        // > ceiling, hence NOT reverted.  This closes the audit-2
-        // gap where the floor-only design silently auto-reverted
-        // every post-revert submission.
-        bool changed = false;
-        if (disputedLogIndexHigh < lowestRevertedLogIndexHigh) {
-            lowestRevertedLogIndexHigh = disputedLogIndexHigh;
-            changed = true;
-        }
-        if (latestSubmittedLogIndexHigh > revertedThroughLogIndexHigh) {
-            revertedThroughLogIndexHigh = latestSubmittedLogIndexHigh;
-            changed = true;
-        }
-        // Idempotent in the (floor, ceiling) sense: if neither the
-        // floor nor the ceiling moves, no event is emitted but the
-        // cooldown still trips.
-        if (changed) {
-            emit StateRootRangeReverted(
-                disputedLogIndexHigh, lowestRevertedLogIndexHigh, revertedThroughLogIndexHigh
-            );
-        }
-
-        // Trip the DisputeCooldown breaker for the next
-        // `cooldownBlocks` blocks (called every time, not just on
-        // a fresh-floor revert, so multiple disputes within the
-        // window each refresh the cooldown).
-        lastUpheldDisputeBlock = uint64(block.number);
-    }
-
-    // ------------------------------------------------------------------
-    // GP.5.5 BOLD-specific safety hardening — circuit breaker + TVL cap
-    // ------------------------------------------------------------------
-
-    /// @notice Emitted when the BOLD circuit is closed by the operator's
-    ///         `boldCircuitBreaker` role.
-    event BoldCircuitClosed(uint256 timestamp);
-    /// @notice Emitted when the BOLD circuit is reopened by the operator's
-    ///         `boldCircuitBreaker` role.
-    event BoldCircuitOpened(uint256 timestamp);
-    /// @notice Emitted when the permissionless Liquity-V2 depeg
-    ///         auto-trigger closes the BOLD circuit, carrying the first
-    ///         Liquity branch detected in shutdown and that branch's
-    ///         `shutdownTime`.  `shutdownBranch` is `indexed` so monitors
-    ///         can filter by branch.
-    event BoldCircuitClosedByAutoTrigger(
+    /// @notice Deposits of BOLD have ended.  `shutdownBranch` is a Liquity V2
+    ///         branch that was shut down, at `branchShutdownTime`.
+    event BoldCircuitClosed(
         uint256 timestamp, address indexed shutdownBranch, uint256 branchShutdownTime
     );
-    /// @notice Emitted when the `boldAdmin` role updates the per-BOLD TVL
-    ///         cap via `setBoldTvlCap`.
-    event BoldTvlCapUpdated(uint256 newCap);
 
-    /// @notice Operator-triggered: close the BOLD circuit when a depeg or
-    ///         other BOLD-specific incident is detected.  Halts only
-    ///         deposits of BOLD; BOLD (and ETH) withdrawals and the
-    ///         ETH deposit leg keep working — the standard "deposits
-    ///         halted, withdrawals continue" posture during an incident.
-    function closeBoldCircuit() external onlyBoldCircuitBreaker {
-        boldCircuitClosed = true;
-        emit BoldCircuitClosed(block.timestamp);
-    }
-
-    /// @notice Operator-triggered: reopen the BOLD circuit once the
-    ///         incident resolves and BOLD is confirmed back in its peg
-    ///         band (see the reopening procedure in
-    ///         `docs/gas_pool_runbook.md`).
-    function openBoldCircuit() external onlyBoldCircuitBreaker {
-        boldCircuitClosed = false;
-        emit BoldCircuitOpened(block.timestamp);
-    }
-
-    /// @notice Permissionless depeg auto-trigger: close the BOLD circuit
-    ///         if ANY Liquity V2 collateral-branch `TroveManager` reports
-    ///         a non-zero `shutdownTime` (the canonical on-chain signal
-    ///         that a branch has been wound down — oracle failure,
-    ///         governance vote, etc.).  Opt-in per deployment
-    ///         (`enableLiquityAutoCircuitTrigger`); anyone may call it.
-    /// @dev    Idempotent — returns without state change if the circuit
-    ///         is already closed, so it is safe to call repeatedly.  The
-    ///         only state mutation is the monotonic `boldCircuitClosed =
-    ///         true`.  The three branch reads short-circuit on the first
-    ///         non-zero `shutdownTime` (saves gas on the close path and
-    ///         records the FIRST-detected branch in the event); only the
-    ///         no-shutdown path reads all three.  Each read goes through
-    ///         a low-level `staticcall` with explicit `success` /
-    ///         `returndata.length` checks (rather than a typed
-    ///         `try`/`catch`), so EVERY TroveManager fault degrades
-    ///         uniformly to `LiquityV2ReadFailed`: a revert, a no-code
-    ///         target, AND a hypothetical Liquity-V2 ABI change that
-    ///         returns the wrong number of bytes.  The staticcall
-    ///         context additionally forbids any SSTORE in the inner
-    ///         frame, so a (practically impossible) re-entrant
-    ///         TroveManager cannot corrupt bridge state by EVM
-    ///         construction.  The operator gets one clean signal to
-    ///         fall back to the manual `closeBoldCircuit` path.
+    /// @notice Anybody stops deposits of BOLD, for good, once a Liquity V2
+    ///         collateral branch says it was shut down: its oracle failed,
+    ///         say, or its collateral is worth too little.
+    /// @dev    A branch that can't be read hides none of the others.  The
+    ///         reads are static calls, so a branch changes nothing here.
+    ///         Where Liquity V2 is not, this always reverts.
     function closeBoldCircuitIfAnyLiquityBranchShutdown() external {
-        if (!enableLiquityAutoCircuitTrigger) revert AutoCircuitTriggerDisabled();
-        if (boldCircuitClosed) return; // idempotent — no-op when already closed
-
-        // Order: ETH first (most common collateral), then wstETH, then
-        // rETH.  Early-return on the first non-zero `shutdownTime` so
-        // the close path costs one staticcall when the first-checked
-        // branch is in shutdown; the no-shutdown (revert) path reads
-        // all three.  Flat early-return chain so each branch is a
-        // standalone block — easier to audit and to extend if Liquity
-        // V2 ever adds another collateral branch.
-        uint256 t = _readLiquityShutdownTime(LIQUITY_V2_TROVE_MANAGER_ETH);
-        if (t != 0) {
-            boldCircuitClosed = true;
-            emit BoldCircuitClosedByAutoTrigger(block.timestamp, LIQUITY_V2_TROVE_MANAGER_ETH, t);
-            return;
+        if (boldCircuitClosed) return;
+        address[3] memory branches = [
+            LIQUITY_V2_TROVE_MANAGER_ETH,
+            LIQUITY_V2_TROVE_MANAGER_WSTETH,
+            LIQUITY_V2_TROVE_MANAGER_RETH
+        ];
+        bool unread = false;
+        for (uint256 i = 0; i < 3; ++i) {
+            (bool ok, uint256 t) = _readLiquityShutdownTime(branches[i]);
+            if (!ok) {
+                unread = true;
+            } else if (t != 0) {
+                boldCircuitClosed = true;
+                emit BoldCircuitClosed(block.timestamp, branches[i], t);
+                return;
+            }
         }
-        t = _readLiquityShutdownTime(LIQUITY_V2_TROVE_MANAGER_WSTETH);
-        if (t != 0) {
-            boldCircuitClosed = true;
-            emit BoldCircuitClosedByAutoTrigger(block.timestamp, LIQUITY_V2_TROVE_MANAGER_WSTETH, t);
-            return;
-        }
-        t = _readLiquityShutdownTime(LIQUITY_V2_TROVE_MANAGER_RETH);
-        if (t != 0) {
-            boldCircuitClosed = true;
-            emit BoldCircuitClosedByAutoTrigger(block.timestamp, LIQUITY_V2_TROVE_MANAGER_RETH, t);
-            return;
-        }
+        if (unread) revert LiquityV2ReadFailed();
         revert NoLiquityBranchShutdown();
     }
 
-    /// @notice Read `shutdownTime()` from a Liquity V2 `TroveManager` via
-    ///         low-level `staticcall`.  Reverts `LiquityV2ReadFailed` on
-    ///         every fault class (revert, no code, wrong-shape return)
-    ///         AND prevents any state mutation by the callee since
-    ///         staticcall forbids SSTORE.  Returns the raw `shutdownTime`
-    ///         value; the caller compares to zero.
-    /// @dev    The staticcall is gas-bounded by `LIQUITY_ORACLE_READ_GAS`
-    ///         (100 000) — a hardened limit that comfortably fits a
-    ///         normal public-storage getter (`shutdownTime` is a `uint256
-    ///         public` field on Liquity V2's TroveManager, costing ~3-5k
-    ///         gas in practice) while bounding the worst-case griefing
-    ///         vector: an adversarial TroveManager (e.g. a hypothetical
-    ///         buggy Liquity-V2 upgrade) that consumes all forwarded gas
-    ///         in a failed SSTORE under the staticcall context.  Without
-    ///         this cap the EVM's 63/64-rule forwards ~all-but-1/64 of
-    ///         the caller's gas, so a malicious TM could burn ~30M gas
-    ///         per call on a normal transaction.  With the cap, the
-    ///         worst case is ~300k total across all three branches.
-    function _readLiquityShutdownTime(address troveManager) private view returns (uint256) {
-        (bool ok, bytes memory data) = troveManager.staticcall{gas: LIQUITY_ORACLE_READ_GAS}(
-            abi.encodeWithSelector(ILiquityV2TroveManager.shutdownTime.selector)
+    /// @dev When a branch was shut down, and 0 if it was not.  A call that
+    ///      reverts, or gives anything but one word, reads nothing.
+    function _readLiquityShutdownTime(address troveManager)
+        private
+        view
+        returns (bool ok, uint256 time)
+    {
+        bytes memory data;
+        (ok, data) = troveManager.staticcall{gas: LIQUITY_ORACLE_READ_GAS}(
+            abi.encodeCall(ILiquityV2TroveManager.shutdownTime, ())
         );
-        if (!ok || data.length != 32) revert LiquityV2ReadFailed();
-        return abi.decode(data, (uint256));
+        ok = ok && data.length == 32;
+        if (ok) time = abi.decode(data, (uint256));
     }
 
     /// @notice Gas forwarded to each Liquity-V2 TroveManager `shutdownTime`
@@ -1828,16 +1109,6 @@ contract KnomosisBridge is IKnomosisBridge, ReentrancyGuard {
     ///         `public` so off-chain monitors / keeper bots can query it
     ///         programmatically without having to read the source.
     uint256 public constant LIQUITY_ORACLE_READ_GAS = 100_000;
-
-    /// @notice Operator-set: adjust the per-BOLD TVL cap.  Bounded above
-    ///         by the global `tvlCap` so the per-currency cap can only
-    ///         tighten — never loosen past — the deployment's overall
-    ///         reserve commitment.
-    function setBoldTvlCap(uint256 newCap) external onlyBoldAdmin {
-        if (newCap > tvlCap) revert BoldTvlCapExceedsGlobal(newCap, tvlCap);
-        boldTvlCap = newCap;
-        emit BoldTvlCapUpdated(newCap);
-    }
 
     // ------------------------------------------------------------------
     // ETH receive — only via depositETH; reject bare transfers

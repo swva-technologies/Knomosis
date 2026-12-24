@@ -159,7 +159,6 @@ import LegalKernel.Test.Bridge.CrossCheck.AmmMath
 import LegalKernel.Test.Bridge.CrossCheck.ClaimWatch
 import LegalKernel.Test.Bridge.CrossCheck.EventCbe
 import LegalKernel.Test.Bridge.CrossCheck.RoomRecords
-import LegalKernel.Test.Bridge.CrossCheck.MigrationAttestation
 import LegalKernel.Test.Bridge.CrossCheck.Goldens
 -- Workstream H — fault-proof migration test suites.
 import LegalKernel.Test.FaultProof.Cell
@@ -233,8 +232,6 @@ def runHashSuites : IO Nat := do
     Bridge.CrossCheck.WithdrawalClaim.tests)
   failed := failed + (← runAll "crosscheck-withdrawal-sale"
     Bridge.CrossCheck.WithdrawalSale.tests)
-  failed := failed + (← runAll "crosscheck-migration-attestation"
-    Bridge.CrossCheck.MigrationAttestation.tests)
   failed := failed + (← runAll "crosscheck-goldens" Bridge.CrossCheck.Goldens.tests)
   failed := failed + (← runAll "crosscheck-smt-multi-proof"
     LegalKernel.Test.Bridge.CrossCheck.MultiProof.tests)

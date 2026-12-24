@@ -8,7 +8,7 @@ import {Vm} from "forge-std/Vm.sol";
 
 import {KnomosisBridge} from "src/contracts/KnomosisBridge.sol";
 import {FeeSplitMath} from "test/utils/FeeSplitMath.sol";
-import {freeInbox} from "./utils/FreeInbox.sol";
+import {boldArgs} from "./utils/BridgeArgs.sol";
 
 /// @title AmmDepositSeedingTest
 /// @notice Workstream GP.11.2 as re-cut by Workstream SB: a fee
@@ -25,10 +25,6 @@ import {freeInbox} from "./utils/FreeInbox.sol";
 contract AmmDepositSeedingTest is Test, BoldTestSupport, DepositEventDecoder {
     address private alice = address(0xA1);
 
-    address private constant BOLD_BREAKER = address(0xB12E6B6E);
-    address private constant BOLD_ADMIN = address(0xAD814);
-    /// @dev The GP.11.3 AMM disaster-recovery (kill-switch) role.
-    address private constant AMM_DR = address(0xA33D6);
 
     function setUp() public {
         vm.deal(alice, type(uint128).max);
@@ -59,34 +55,11 @@ contract AmmDepositSeedingTest is Test, BoldTestSupport, DepositEventDecoder {
         internal
         returns (KnomosisBridge)
     {
-        uint64[] memory rids = new uint64[](0);
-        address[] memory toks = new address[](0);
-        return new KnomosisBridge(
-            KnomosisBridge.ConstructorArgs({
-                knomosisVersionTag: keccak256("knomosis-amm-seeding-test"),
-                attestor: address(0xA11CE),
-                disputeVerifier: address(0xDEAD),
-                sequencerStake: address(0xBEEF),
-                migration: address(0),
-                disputeWindowBlocks: 100,
-                maxRedemptionWindowBlocks: 50,
-                maxAttestationStaleBlocks: 200,
-                cooldownBlocks: 50,
-                tvlCap: tvlCap,
-                inbox: freeInbox(),
-                minFeeBps: 0,
-                maxFeeBps: 5000,
-                boldTokenAddress: BOLD,
-                boldTvlCap: tvlCap,
-                boldCircuitBreaker: BOLD_BREAKER,
-                boldAdmin: BOLD_ADMIN,
-                enableLiquityAutoCircuitTrigger: false,
-                ammSeedRatioBps: ammSeedRatioBps,
-                ammDisasterRecovery: AMM_DR,
-                erc20ResourceIds: rids,
-                erc20TokenAddrs: toks
-            })
-        );
+        KnomosisBridge.ConstructorArgs memory args = boldArgs(BOLD);
+        args.tvlCap = tvlCap;
+        args.boldTvlCap = tvlCap;
+        args.ammSeedRatioBps = ammSeedRatioBps;
+        return new KnomosisBridge(args);
     }
 
     /// @notice Deposit `value` as alice at `feeBps` and check that the

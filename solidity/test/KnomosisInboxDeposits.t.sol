@@ -33,11 +33,6 @@ contract KnomosisInboxDepositsTest is InboxTestBase {
         super.setUp();
         KnomosisBridge.ConstructorArgs memory a;
         a.knomosisVersionTag = "deposits";
-        a.attestor = address(1);
-        a.disputeVerifier = address(2);
-        a.sequencerStake = address(3);
-        a.disputeWindowBlocks = 100;
-        a.maxAttestationStaleBlocks = 100;
         a.tvlCap = CAP;
         a.inbox = inbox;
         a.maxFeeBps = 5000;
@@ -290,11 +285,6 @@ contract KnomosisInboxDepositsTest is InboxTestBase {
 
     function test_the_constructor_wants_an_inbox_and_a_cap_the_ledger_can_hold() public {
         KnomosisBridge.ConstructorArgs memory a;
-        a.attestor = address(1);
-        a.disputeVerifier = address(2);
-        a.sequencerStake = address(3);
-        a.disputeWindowBlocks = 100;
-        a.maxAttestationStaleBlocks = 100;
         vm.expectRevert(KnomosisBridge.ZeroInbox.selector);
         new KnomosisBridge(a);
         a.inbox = IKnomosisDepositInbox(address(4));

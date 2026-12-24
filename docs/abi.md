@@ -895,8 +895,8 @@ the client must drain.
 | `11` roots | a turn (u64) that has been followed | the state root before the turn and the ones after each of its 409 segments, in hex as a claim has them (§15), with spaces between |
 | `12` steps | as `follow`, for a whole turn that has been followed, with a segment's number in the place of the lease | the deployment's policy table in hex, then a line for each action of the segment whose cells L1 asks for: its slot in the turn, a space, and its ABI-encoded `KnomosisRefuter.Step` (§15) in hex |
 | `13` confirmed | how many periods L1 has settled (u64) | the same as `follow` |
-| `14` withdrawal | a withdrawal's number (u64) | the call of `withdrawWithProof` (§13.4) that has L1 pay it, in hex |
-| `15` made | a withdrawal's number (u64) | the withdrawals from that one on whose turns are settled, at most 256: each the six words of the bridge's `PendingWithdrawal` (§13.4), in hex |
+| `14` withdrawal | a withdrawal's number (u64) | the call of `withdrawWithProof` (§13.3) that has L1 pay it, in hex |
+| `15` made | a withdrawal's number (u64) | the withdrawals from that one on whose turns are settled, at most 256: each the six words of the bridge's `PendingWithdrawal` (§13.3), in hex |
 
 A reply is one status byte, then UTF-8 text: `0` success, `1` refused,
 `2` malformed request, `3` not now: no action can be placed, or the events
@@ -965,7 +965,7 @@ still answered, by running the log again from its start.
 settled period does not have the withdrawal.  Otherwise the answer is the
 whole call, with the period, the record and the proof
 (`LegalKernel/Runtime/Withdrawal.lean`), and anybody may send it.  `made`
-tells whoever buys withdrawals (§13.4) which ones L1 cannot take back.
+tells whoever buys withdrawals (§13.3) which ones L1 cannot take back.
 
 **Submitted actions** take the slots after the last one, in the newest
 turn followed.  An action goes behind the turn's entries, so none is
@@ -1601,7 +1601,7 @@ offset  size  field
 | `1` | `FINAL` | the final mark: everything up to it has been sent and is final | empty |
 | `2` | `BACK` | forget everything after it; what replaces it follows | empty |
 | `3` | `TURN` | the number of the open turn, in place of an entry | what an action costs that is alone in the turn's posting, in budget units (8 bytes), 0 if nobody can post in it.  Live streams alone have it: at their start and whenever it changes |
-| `4` | `WITHDRAWAL` | the withdrawal's number, in place of an entry | the call that has L1 pay it (§13.4); empty while no settled period has it |
+| `4` | `WITHDRAWAL` | the withdrawal's number, in place of an entry | the call that has L1 pay it (§13.3); empty while no settled period has it |
 
 An event is a CBE uint head with its constructor tag, then its fields in
 declaration order (`LegalKernel/Encoding/Event.lean`; tags in §5.3).  Tag 11
@@ -1998,157 +1998,48 @@ the fallback warning or fail-fast.
 
 ## 13. Solidity-side ABI surface (Workstream E)
 
-Workstream E ships the L1 Solidity mirror of the kernel as the
-immutable contracts of `solidity/src/contracts/`: the Workstream-E
-five documented here, the contracts for actions, claims and
-refutations (§15), and the GP.11.10 `KnomosisAmmDisasterRecoveryMultisig` (the single-purpose
-3-of-N reference multisig behind `emergencyDisableAmm`).  Each
-contract's external ABI is its public Solidity interface
-(`solidity/src/interfaces/IKnomosis*.sol`); the integration plan
-§9 lists the per-contract critical correctness obligations.  This
-section documents the ABI invariants that downstream consumers
-(deployment scripts, indexers, off-chain watchers) can rely on.
+The L1 contracts are those of `solidity/src/contracts/`.  This section is
+the bridge's surface; §15 is that of the contracts for actions, claims and
+refutations.
 
-### 13.1 Cross-contract reference shape
+### 13.1 The deployment's identifier
 
-Every Knomosis Solidity contract exposes:
+`KnomosisBridge.deploymentId()` is `keccak256(abi.encode(block.chainid,
+address(this), knomosisVersionTag))`, the `deploymentId` of §8.8.5 of the
+Genesis Plan.  It is computed in the constructor and immutable.
 
-  * `function deploymentId() external view returns (bytes32)` —
-    `keccak256(abi.encode(block.chainid, address(this),
-    knomosisVersionTag))`.  Computed in the constructor; immutable.
-    Mirror of the Lean §8.8.5 `deploymentId`.
+### 13.2 Custom errors
 
-`KnomosisBridge`, `KnomosisDisputeVerifier`, `KnomosisSequencerStake`
-each additionally expose:
+Every revert path uses a typed custom error (no string reverts), and its
+name and parameter types are part of the frozen surface.  Those of
+`KnomosisBridge`, all of them:
 
-  * `attestor() / disputeVerifier() / sequencerStake() /
-    bridge() / migration()` getters returning the immutable
-    addresses set in the constructor.  No setter exists.
-  * `assertConsistent() external view returns (bool)` — checks
-    the symmetric cross-contract reference (e.g.
-    verifier.bridge().disputeVerifier() == address(this)).  This
-    is the post-deploy auditor surface; it cannot revert.
+  * *Deposits*: `UnsupportedResource`, `ZeroDeposit`,
+    `EthValueMismatch(uint256 expected, uint256 actual)`,
+    `ValueTooLow(uint256 needed)`, `FeeBpsBelowMin(uint16 chosenFeeBps)`,
+    `FeeBpsAboveMax(uint16 chosenFeeBps)`,
+    `TransferAmountMismatch(uint256 declared, uint256 received)` (a token
+    that takes a fee or rebases), `TvlCapReached`, `BoldTvlCapReached`,
+    `BoldDepositPaused`.
+  * *Withdrawals and their sale*: `InvalidRecipient`, `AlreadyRedeemed`,
+    `InvalidProof`, `NotOnSale`, `AlreadySold`,
+    `FeeTooHigh(uint256 highest)`, `WrongBlock`, and
+    `BridgeAccountingMismatch(uint256 totalLockedValue, uint256
+    amountRequested)`, which only a bug can raise.
+  * *The end of BOLD deposits*: `NoLiquityBranchShutdown`,
+    `LiquityV2ReadFailed`.
+  * *The constructor*: `ZeroInbox`, `TvlCapTooHigh`,
+    `DuplicateResourceToken(address token)`,
+    `MinFeeBpsExceedsMax(uint16 minFeeBps, uint16 maxFeeBps)`,
+    `MaxFeeBpsExceedsCap(uint16 maxFeeBps)`,
+    `AmmSeedRatioExceedsMax(uint16 ammSeedRatioBps)`,
+    `BoldTokenAddressMismatch(address provided)`,
+    `BoldTokenSymbolMismatch(string actualSymbol)`,
+    `BoldTokenSymbolUnavailable`, `BoldResourceReserved`,
+    `BoldTvlCapExceedsGlobal(uint256 boldTvlCap, uint256 tvlCap)`,
+    `LiquityOracleHasNoCode(address troveManager)`.
 
-### 13.2 Custom-error catalogue
-
-Every revert path uses a typed custom error (no string
-reverts).  Selectors are stable across deployments because the
-error names (and their parameter types) are part of the
-contract's frozen surface.  Each catalogue below is COMPLETE —
-every `error` declaration in the contract source — with its
-count stated:
-
-  * `KnomosisBridge` (56), by family:
-    - *Base bridge + constructor guards* (22): `NotAttestor`,
-      `NotDisputeVerifier`, `AttestationStale`, `DisputeCooldown`,
-      `TvlCapReached`, `MigrationActivated`, `NonMonotonic`,
-      `AlreadyRedeemed`, `InvalidProof`, `UnsupportedResource`,
-      `EthValueMismatch(uint256 expected, uint256 actual)`,
-      `InvariantViolation_DisputeWindowVsRedemption`,
-      `BridgeAccountingMismatch(uint256 totalLockedValue, uint256 amountRequested)`
-      (added by audit-1; reserved specifically for the TVL
-      underflow check at withdrawal time, distinct from the
-      constructor-time invariant check),
-      `InvalidSignatureLength`,
-      `ZeroSequencerStake` (added by audit-2),
-      `DuplicateResourceToken(address token)` (added by audit-2),
-      `TransferAmountMismatch(uint256 declared, uint256 received)`
-      (added by audit-2; rejects fee-on-transfer / rebasing
-      ERC-20s),
-      `InvalidRecipient` (added by audit-3; rejects withdrawals
-      to address(0)), `ZeroDisputeWindow`,
-      `ZeroMaxAttestationStaleBlocks`, `ZeroInbox`, `TvlCapTooHigh`.
-    - *Sales, WD.3* (4): `NotOnSale`, `AlreadySold`,
-      `FeeTooHigh(uint256 highest)`, `WrongBlock`.
-    - *Fee-split deposits, GP.5.1/GP.9.1* (6): `ZeroDeposit`,
-      `ValueTooLow(uint256 needed)`,
-      `FeeBpsBelowMin(uint16 chosenFeeBps)`,
-      `FeeBpsAboveMax(uint16 chosenFeeBps)`,
-      `MinFeeBpsExceedsMax(uint16 minFeeBps, uint16 maxFeeBps)`,
-      `MaxFeeBpsExceedsCap(uint16 maxFeeBps)`.
-    - *BOLD deposits + roles, GP.5.4/GP.5.5* (13):
-      `BoldTokenAddressMismatch(address provided)`,
-      `BoldTokenSymbolMismatch(string actualSymbol)`,
-      `BoldTokenSymbolUnavailable`,
-      `BoldResourceReserved`, `BoldDepositPaused`,
-      `BoldTvlCapReached`,
-      `BoldTvlCapExceedsGlobal(uint256 boldTvlCap, uint256 tvlCap)`,
-      `NotBoldCircuitBreaker`, `NotBoldAdmin`,
-      `ZeroBoldCircuitBreaker`, `ZeroBoldAdmin`,
-      `BoldRolesNotDistinct`, `BoldRoleIsBridge`.
-    - *Liquity auto-trigger, GP.5.5* (6):
-      `AutoCircuitTriggerDisabled`, `LiquityV2ReadFailed`,
-      `NoLiquityBranchShutdown`, `AutoTriggerRequiresBold`,
-      `LiquityOracleHasNoCode(address troveManager)`,
-      `BoldTroveManagersNotDistinct`.
-    - *AMM kill switch, GP.11.3/GP.11.10* (5):
-      `AmmSeedRatioExceedsMax(uint16 ammSeedRatioBps)`,
-      `AmmRoleIsBridge`, `AmmDisasterRecoveryRequired`,
-      `NotAmmDisasterRecovery`, `AmmAlreadyDisabled`.
-  * `KnomosisDisputeVerifier` (25): `NotApprovedAdjudicator`,
-    `UnknownDispute`, `AlreadyDecided`, `NotOpen`,
-    `QuorumNotMet(uint256 verified, uint8 required)`,
-    `EvidenceNotUpheld`, `EvidenceNotRejected`,
-    `SelfClaimInvalid`, `InvalidClaimVariant`,
-    `MaxPrefixLenExceeded`, `PrefixSignerMissing`,
-    `InvalidSignatureLength`, `VerifierBridgeMismatch`,
-    `ZeroAddress`, `QuorumThresholdOutOfRange`, `VerdictReplay`,
-    `BridgeNotContract`, `IdentityRegistryNotContract`,
-    `IncorrectChallengerBond(uint256 sent, uint256 required)`,
-    `NoBondToClaim`, `BondTransferFailed`,
-    `EvidenceBlobTooLarge(uint256 actual, uint256 maxBytes)`
-    (added by audit-1), `TooManySigners(uint256 supplied,
-    uint256 maxAllowed)` (added by audit-1),
-    `MissingSignerHint` (added by audit-1),
-    `DoubleApplyConcatBadCount(uint64 declared, uint64 expected)`
-    (added by audit-3; rejects malformed
-    `_runDoubleApplyFromConcat` blobs).
-  * `KnomosisSequencerStake` (10): `NotSequencer`,
-    `NotDisputeVerifier`, `InsufficientStake`,
-    `WithdrawDuringOpenDispute`,
-    `AlreadySlashed(uint64 disputeId)`, `SlashRatioOutOfRange`,
-    `ZeroAddress`, `EthSendFailed`, `NothingToClaim`,
-    `NotAContract`.
-  * `KnomosisMigration` (9): `ZeroAddress`, `SelfMigration`,
-    `GraceTooShort`, `SameDeploymentId`,
-    `PredecessorDoesNotReferenceThisMigration` (renamed from
-    `SuccessorDoesNotReferenceThisMigration` in audit-3 to
-    reflect the corrected semantics — the migration freezes the
-    PREDECESSOR's state-shaping calls, so the predecessor must
-    pre-commit to be retired by THIS migration via its own
-    `migration` immutable),
-    `AttestationInvalid`, `AlreadyActivated`, `GraceNotElapsed`,
-    `InvalidSignatureLength`.
-
-### 13.3 Frozen claim-variant indices (KnomosisDisputeVerifier)
-
-Per the integration plan §9.2.1 / §9.2.4, dispute claim variants
-have frozen `uint8` indices.  Adding a
-new variant requires a new dispute-verifier deployment plus a
-`KnomosisMigration` handoff (no in-place extension path).
-
-  * `0` — `CLAIM_PRECONDITION_FALSE` (deferred to v2)
-  * `1` — `CLAIM_SIGNATURE_INVALID` (refused: the fault proof
-    checks signatures)
-  * `2` — `CLAIM_NONCE_MISMATCH` (E.2.3; MVP)
-  * `3` — `CLAIM_ORACLE_MISREPORTED` (deferred to v2)
-  * `4` — `CLAIM_DOUBLE_APPLY` (E.2.4; MVP)
-
-Verdict outcomes (frozen):
-
-  * `0` — `VERDICT_UPHELD`
-  * `1` — `VERDICT_REJECTED`
-  * `2` — `VERDICT_INCONCLUSIVE`
-
-Dispute statuses (frozen):
-
-  * `0` — `STATUS_OPEN`
-  * `1` — `STATUS_UPHELD`
-  * `2` — `STATUS_REJECTED`
-  * `3` — `STATUS_INCONCLUSIVE`
-  * `4` — `STATUS_WITHDRAWN`
-
-### 13.4 Withdrawals
+### 13.3 Withdrawals
 
 `KnomosisBridge.withdrawWithProof(uint256 period, PendingWithdrawal wd,
 SmtMultiVerifier.Proof proof)` pays a withdrawal to its buyer, or to its
@@ -2204,85 +2095,6 @@ with it or in a token that the caller has approved.
 Lean's model is `FaultProof.PayoutBook`, and `withdrawal_sale.json` holds the
 contract to it.
 
-### 13.5 Verdict signature shape (post-audit-1)
-
-`KnomosisDisputeVerifier.finalizeUpheld` /
-`finalizeRejected` expect adjudicator signatures over the
-on-chain-derived verdict digest:
-
-  digest = `verdictDigest(disputeId, outcome)` =
-    keccak256(0x1901 ‖ domainSeparator ‖ structHash) where
-    domainSeparator = keccak256(EIP712Domain(
-        "KnomosisDisputeVerifier", "1", chainId, 0,
-        knomosisDisputeVerifierAddress
-    ))
-    structHash = keccak256(Verdict(
-        disputeId,            // uint64 → uint256
-        outcome,              // uint8  → uint256
-        deploymentId          // bytes32 verbatim
-    ))
-
-The `verdictDigest(uint64, uint8)` view is exposed publicly so
-off-chain tooling can reproduce the digest before signing.
-
-The previous design accepted a `bytes32 verdictHash`
-parameter from the caller and trusted it; this allowed
-adjudicator signatures to be replayed across disputes (sign
-once, replay for ANY dispute).  The audit-1 fix removes the
-parameter and derives the digest from `(disputeId, outcome,
-deploymentId)`.
-
-### 13.7 Migration attestation shape
-
-The `KnomosisMigration` constructor's
-`_attestorSig` argument is a 65-byte ECDSA signature over the
-EIP-712 wrap:
-
-  domainSeparator = keccak256(EIP712Domain(
-      "Knomosis", "1", chainId, 0, migrationContractAddress
-  ))
-  structHash = keccak256(KnomosisMigration(
-      predecessorDeploymentId,
-      successorDeploymentId,
-      migrationStateRoot,
-      migrationStateRootLogIdx,
-      graceWindowBlocks
-  ))
-  digest = keccak256(0x1901 ‖ domainSeparator ‖ structHash)
-
-The attestor signs the digest off-chain; the Solidity
-constructor recovers the signer via OpenZeppelin's `ECDSA.recover`
-(low-s canonicalisation enforced by OZ).
-
-### 13.8 EIP-712 sign-input shape (state root attestations)
-
-`KnomosisBridge.submitStateRoot(bytes32 root, uint64 logIndexHigh,
-bytes attestorSig)` expects a 65-byte ECDSA signature over:
-
-  domainSeparator = keccak256(EIP712Domain(
-      "KnomosisBridge", "1", chainId, 0, bridgeAddress
-  ))
-  structHash = keccak256(StateRoot(
-      root,
-      logIndexHigh,
-      deploymentId
-  ))
-  digest = keccak256(0x1901 ‖ domainSeparator ‖ structHash)
-
-### 13.9 Deployment-time contract addresses
-
-Per workstream E (and the integration plan §9), production
-deployments use `CREATE3` with deterministic salts so the bridge
-↔ verifier ↔ stake reference cycle can be resolved before
-deployment (each contract's predicted address depends only on
-`(deployer, salt)`, independent of init-code).  The
-`solidity/test/utils/Deployer.sol` reference implementation uses
-salts `keccak256("knomosis-bridge-salt")`,
-`keccak256("knomosis-dispute-verifier-salt")`, and
-`keccak256("knomosis-sequencer-stake-salt")`.  Mainnet deployments
-should pick deployment-specific salts (e.g.
-`keccak256(abi.encode(deploymentId, "bridge"))`).
-
 ## 14. References
 
   * `LegalKernel/Encoding/CBOR.lean` — CBE primitive layer.
@@ -2297,11 +2109,10 @@ should pick deployment-specific salts (e.g.
     crash-consistency.
   * `LegalKernel/Runtime/Snapshot.lean` — snapshot format.
   * `solidity/README.md` — Workstream E developer guide.
-  * `solidity/src/contracts/*.sol` — the immutable Solidity
-    contracts: the Workstream-E five (E.1 – E.5),
-    `KnomosisAmmDisasterRecoveryMultisig` (GP.11.10),
-    `KnomosisRoleMultisig`, `BlobActionSource`, which reads slots out
+  * `solidity/src/contracts/*.sol` — `KnomosisBridge`,
+    `BlobActionSource`, which reads slots out
     of blobs, `KnomosisAdmission`, which judges an action,
+    `KnomosisStepVMRoot`, which works out the state root after one,
     `KnomosisInbox`, which records what was posted,
     `KnomosisSequencerBond`, which says who may post,
     `KnomosisClaimChain`, which settles state roots, and
@@ -2309,9 +2120,9 @@ should pick deployment-specific salts (e.g.
     (`docs/planning/refutation_protocol_design.md`).
   * `solidity/src/lib/*.sol` — the cross-cutting libraries:
     `ActionSignature`, `Admission`, `AmmMath`, `BlobDomain`, `CBEDecode`, `CBEEncode`, `CellOpening`,
-    `ClaimClock`, `CREATE3`, `ElementOpening`, `KnomosisEip712`, `KzgSetup`, `LedgerAction`,
+    `ClaimClock`, `ElementOpening`, `KzgSetup`, `L1Root`, `LedgerAction`,
     `PolicyTableDecode`, `RoomFields`, `RoomSteps`, `Secp256k1`, `SignInput`,
-    `SlotReader`, `SmtMultiVerifier`, `StepPlan`, `StepWrites`.
+    `SlotPrice`, `SlotReader`, `SmtMultiVerifier`, `StepPlan`, `StepWrites`.
   * Genesis Plan §8.7 (Persistence and Logging)
   * Genesis Plan §8.8 (Canonical Encoding)
   * Genesis Plan §13.2 (Repository Layout — for the file paths above)
@@ -2812,25 +2623,7 @@ The gate is co-located with the hash adaptor identifier (§16.6) so
 operators flip both bits atomically by switching the linked C-ABI
 library.
 
-### 16.9 Solidity-side ABI surface (back-reference)
-
-The Solidity-side ABI surface (function selectors, custom errors,
-cross-contract reference shape, event ABIs) lives in §13.  The
-load-bearing entries:
-
-  * §13.1 Cross-contract reference shape (`deploymentId()`,
-    `attestor()` / `disputeVerifier()` / `bridge()`,
-    `assertConsistent()`).
-  * §13.2 Custom-error catalogue (every revert path is a typed
-    custom error; selectors are stable).
-  * §13.3 Frozen claim-variant indices.
-  * §13.4 Withdrawals.
-  * §13.5 Verdict signature shape (post-audit-1).
-  * §13.7 Migration attestation shape.
-  * §13.8 EIP-712 sign-input shape (state root attestations).
-  * §13.9 Deployment-time contract addresses (CREATE3 salts).
-
-### 16.10 Cross-reference
+### 16.9 Cross-reference
 
   * Genesis Plan §15D (Workstream E Amendment: Ethereum Integration).
   * `docs/dev_history/ethereum_integration_plan.md` (Workstreams E-A
@@ -2842,9 +2635,4 @@ load-bearing entries:
   * `solidity/README.md` (operator-facing developer guide for the
     L1 contracts).
   * `LegalKernel/Bridge/*.lean` (Lean-side surfaces).
-  * `solidity/src/contracts/*.sol` (L1 contracts).
-  * `solidity/src/lib/*.sol` (the shared libraries — the
-    load-bearing ones being `KnomosisEip712`, `CBEDecode`,
-    `CBEEncode`, `SmtMultiVerifier`, `CREATE3`,
-    and `StepWrites`; the full set is the §14
-    references entry).
+  * `solidity/src/contracts/*.sol` (the L1 contracts; the libraries are in §14).

@@ -16,7 +16,7 @@ import {
 } from "test/utils/MockBold.sol";
 import {SmtMultiVerifier} from "src/lib/SmtMultiVerifier.sol";
 import {SettledWithdrawal} from "test/utils/SettledWithdrawal.sol";
-import {freeInbox} from "./utils/FreeInbox.sol";
+import {boldArgs} from "./utils/BridgeArgs.sol";
 
 /// @title BoldDepositTest
 /// @notice BOLD through the bridge: the constructor's authenticity
@@ -34,11 +34,6 @@ contract BoldDepositTest is Test, DepositEventDecoder, SettledWithdrawal, BoldTe
     /// @dev Mirror of `KnomosisBridge.RESOURCE_ID_BOLD`.
     uint64 private constant RESOURCE_BOLD = 1;
 
-    /// @dev The roles a BOLD-enabled deployment requires.  The circuit
-    ///      breaker's own suite is `BoldCircuitBreaker.t.sol`.
-    address private constant BOLD_BREAKER = address(0xB12E6B6E);
-    address private constant BOLD_ADMIN = address(0xAD814);
-    address private constant AMM_DR = address(0xA33D6);
 
     function setUp() public {
         _etchBold();
@@ -53,32 +48,13 @@ contract BoldDepositTest is Test, DepositEventDecoder, SettledWithdrawal, BoldTe
         uint64[] memory rids,
         address[] memory toks
     ) internal returns (KnomosisBridge) {
-        return new KnomosisBridge(
-            KnomosisBridge.ConstructorArgs({
-                knomosisVersionTag: keccak256("knomosis-bold-deposit-test"),
-                attestor: address(0xA77E57),
-                disputeVerifier: address(0xDEAD),
-                sequencerStake: address(0xBEEF),
-                migration: address(0),
-                disputeWindowBlocks: 100,
-                maxRedemptionWindowBlocks: 50,
-                maxAttestationStaleBlocks: 200,
-                cooldownBlocks: 50,
-                tvlCap: tvlCap,
-                inbox: freeInbox(),
-                minFeeBps: 0,
-                maxFeeBps: 5000,
-                boldTokenAddress: boldAddr,
-                boldTvlCap: tvlCap,
-                boldCircuitBreaker: BOLD_BREAKER,
-                boldAdmin: BOLD_ADMIN,
-                enableLiquityAutoCircuitTrigger: false,
-                ammSeedRatioBps: 5000,
-                ammDisasterRecovery: AMM_DR,
-                erc20ResourceIds: rids,
-                erc20TokenAddrs: toks
-            })
-        );
+        KnomosisBridge.ConstructorArgs memory args = boldArgs(boldAddr);
+        args.tvlCap = tvlCap;
+        args.boldTvlCap = tvlCap;
+        args.ammSeedRatioBps = 5000;
+        args.erc20ResourceIds = rids;
+        args.erc20TokenAddrs = toks;
+        return new KnomosisBridge(args);
     }
 
     /// @notice No other ERC-20 and no TVL ceiling.
@@ -263,20 +239,6 @@ contract BoldDepositTest is Test, DepositEventDecoder, SettledWithdrawal, BoldTe
         assertTrue(b.boldEnabled(), "BOLD enabled off-mainnet with an operator token");
         assertEq(b.boldToken(), tok, "effective boldToken is the operator-supplied token");
         assertEq(b.resourceToken(RESOURCE_BOLD), tok, "BOLD resource bound to the operator token");
-    }
-
-    /// @notice The mainnet ACCEPT branch: at chainid 1 the canonical
-    ///         BOLD_TOKEN_ADDRESS pin is REQUIRED, and a construction WITH the
-    ///         pinned token succeeds.  The effective `boldToken` IS the pin, so
-    ///         every runtime BOLD path on mainnet is byte-identical to the
-    ///         pre-amendment contract.  (`setUp()` already etched a conformant
-    ///         MockBold at the pinned address.)
-    function test_constructor_boldAcceptsPinnedTokenOnMainnet() public {
-        vm.chainId(1);
-        KnomosisBridge b = _deployToken(BOLD);
-        assertTrue(b.boldEnabled(), "BOLD enabled at chainid 1 with the canonical pin");
-        assertEq(b.boldToken(), BOLD, "effective boldToken is the canonical pin on mainnet");
-        assertEq(b.resourceToken(RESOURCE_BOLD), BOLD, "BOLD resource bound to the pin on mainnet");
     }
 
     function test_revert_constructor_boldSymbolMismatch() public {

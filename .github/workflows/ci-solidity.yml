@@ -32,7 +32,7 @@
 #      baseline (`solidity/test/BenchmarkGasV1_3.gas-baseline.json`;
 #      one-sided per the GP.11.9 plan rule — improvements only warn),
 #      (b) benchmark-set drift (a benchmark added / removed / renamed
-#      without a regenerated baseline), or (c) a runbook §9.2 table
+#      without a regenerated baseline), or (c) a runbook §4.2 table
 #      out of sync with the baseline.  The gate's own behavioural
 #      self-tests run in the fast `caps-audit` job
 #      (`make snapshot-gas-selftest`; pure python3, no toolchain).
@@ -58,7 +58,7 @@ on:
     paths:
       - 'solidity/**'
       - '.github/workflows/ci-solidity.yml'
-      # The GP.11.9 runbook §9.2 gas table is a GENERATED artifact of
+      # The GP.11.9 runbook §4.2 gas table is a GENERATED artifact of
       # `solidity/test/BenchmarkGasV1_3.gas-baseline.json`; a docs-only
       # PR that hand-edits it must still trip the table-sync check
       # (run in the fast `caps-audit` job below), so the runbook is a
@@ -117,7 +117,7 @@ jobs:
         run: make snapshot-gas-selftest
 
       - name: Runbook gas-table sync (GP.11.9)
-        # The runbook §9.2 table is generated from the committed gas
+        # The runbook §4.2 table is generated from the committed gas
         # baseline; verify they match WITHOUT running forge, so the
         # check also covers docs-only PRs that hand-edit the runbook
         # (this workflow triggers on `docs/gas_pool_runbook.md` for
@@ -180,6 +180,9 @@ jobs:
       - name: Vendor dependencies (OpenZeppelin v5.0.2 + forge-std v1.9.4)
         # lib/* is gitignored; restore the pinned snapshots for CI.
         run: make vendor-deps
+
+      - name: No contract has a privileged role
+        run: make check-no-roles
 
       - name: forge build
         run: forge build

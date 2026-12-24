@@ -8,7 +8,7 @@
 """Workstream GP.11.9 — generate the runbook gas-economics table.
 
 Derives the operator-facing baseline table in
-``docs/gas_pool_runbook.md`` §9.2 mechanically from the committed gas
+``docs/gas_pool_runbook.md`` §4.2 mechanically from the committed gas
 baseline (``solidity/test/BenchmarkGasV1_3.gas-baseline.json``), and
 rewrites the region between the BEGIN/END markers in place.  This is the
 same derived-artifact discipline as ``scripts/regenerate_codemaps.py``:
@@ -76,17 +76,12 @@ END_MARKER = "<!-- END GP.11.9 GENERATED BASELINE TABLE -->"
 REF_GAS_PRICE_GWEI = 30
 REF_ETH_USD = 3_000
 
-# Ordered (baseline entry, operator-facing label) rows.  Wired/unwired and
-# exact/infinite variants sit adjacent so their deltas read directly off
-# the table.
+# Ordered (baseline entry, operator-facing label) rows.  Variants of
+# one operation sit side by side, so their deltas read off the table.
 ROWS: list[tuple[str, str]] = [
     ("depositETH_reference", "`depositETH` (v1.0 reference, first deposit)"),
     ("depositETHWithFee_firstDeposit", "`depositETHWithFee` (first deposit)"),
     ("depositETHWithFee_repeatDeposit", "`depositETHWithFee` (repeat deposit)"),
-    (
-        "depositETHWithFee_repeat_migrationWired",
-        "`depositETHWithFee` (repeat, migration-wired bridge)",
-    ),
     ("depositBold_firstDeposit", "`depositERC20` of BOLD (first deposit)"),
     ("depositBold_repeatDeposit", "`depositERC20` of BOLD (repeat deposit)"),
     ("depositBold_withBudget", "`depositERC20` of BOLD with ETH for budget (repeat deposit)"),
@@ -97,18 +92,6 @@ ROWS: list[tuple[str, str]] = [
     ("buyWithdrawal_bold", "`buyWithdrawal` BOLD"),
     ("withdrawWithProof_eth", "`withdrawWithProof` ETH (24 siblings)"),
     ("withdrawWithProof_bold", "`withdrawWithProof` BOLD (24 siblings)"),
-    ("closeBoldCircuit", "`closeBoldCircuit`"),
-    ("openBoldCircuit", "`openBoldCircuit`"),
-    ("setBoldTvlCap", "`setBoldTvlCap`"),
-    ("emergencyDisableAmm", "`emergencyDisableAmm`"),
-    (
-        "confirmDisable_nonFinal",
-        "`confirmDisable` (3-of-N multisig, non-final confirmation)",
-    ),
-    (
-        "confirmDisable_executes",
-        "`confirmDisable` (3-of-N multisig, threshold-th — executes disable)",
-    ),
     ("autoTriggerClose_firstBranch", "Auto-trigger close (first branch, ETH, in shutdown)"),
     ("autoTriggerClose_lastBranch", "Auto-trigger close (last branch, rETH, in shutdown)"),
     ("autoTriggerProbe_noShutdown", "Auto-trigger probe (no shutdown — reverts)"),

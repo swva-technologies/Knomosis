@@ -23,11 +23,11 @@ and `docs/economic_incentive_analysis.md`.
 | **Event stream** | `knomosis-host --events-listen` | every entry's events within about a second, with marks for what is final and what L1 took back |
 | **Indexer** | `knomosis-indexer` | the final events in SQLite; balance / budget / pool views |
 | **Gateway** | `knomosis-gateway` | HTTP/JSON + SSE BFF fronting host+indexer for the Licio client (reads / submit / event stream); fail-closed bearer auth |
-| **L1 contracts** | `solidity/src/contracts/` | bridge custody, inbox, claim chain, refuter, admission and step contracts, sequencer stake, identity registry, disaster-recovery multisig, migration |
+| **L1 contracts** | `solidity/src/contracts/` | bridge custody, inbox, sequencers' bond, claim chain, refuter, admission and step contracts |
 | **Runtime CLI** | `knomosis` / `knomosis-replay` | bootstrap, replay, event extraction |
 
-**Acceptance & runbooks (shipped):** `make testnet-acceptance` /
-`testnet-acceptance-dryrun` (Workstream F.3; `solidity/Makefile`),
+**Acceptance & runbooks (shipped):** `scripts/verify_posting.sh` (the ledger
+on a live L1), `make devnet`,
 `docs/fault_proof_runbook.md`, `docs/gas_pool_runbook.md`,
 `docs/fault_proof_design.md`, the F.1.x cross-stack equivalence suite,
 and the SVC step-VM + SC SMT cross-stack corpora.
@@ -40,8 +40,7 @@ and the SVC step-VM + SC SMT cross-stack corpora.
   │ KnomosisBridge (custody)      │◄─────┤ knomosis-host (sequencer)│
   │ KnomosisInbox                 │      │   admit → commit         │
   │ KnomosisClaimChain + Refuter  │◄────►│ knomosis-l1              │
-  │ KnomosisSequencerStake        │      │ knomosis-indexer (views) │
-  │ AmmDisasterRecoveryMultisig   │      │                          │
+  │ KnomosisSequencerBond         │      │ knomosis-indexer (views) │
   └──────────────────────────────┘      └──────────────────────────┘
             ▲   watch + refute                    │ replay/audit
             └──────── `knomosis-l1 --watch` (≥1 independent) ───────┘
@@ -50,18 +49,14 @@ and the SVC step-VM + SC SMT cross-stack corpora.
 ## 3. Go / no-go readiness checklist
 
 ### 3.1 Contracts & parameters
-- [ ] The genesis suite deployed to the testnet and
-      **source-verified** on the explorer.  (`KnomosisMigration` is not a
-      genesis contract; it deploys at migration time.)
-- [ ] Constructor parameters (the claim bond,
-      `slashRatioBps`, `MIN_FEE_BPS` / `MAX_FEE_BPS`, TVL cap)
+- [ ] The contracts deployed to the testnet and
+      **source-verified** on the explorer.
+- [ ] Constructor parameters (the claim bond, `MIN_FEE_BPS` / `MAX_FEE_BPS`, TVL cap)
       **sized per `docs/deployment_parameters.md`** (the per-parameter
       sizing guide mapping every immutable constructor value to its
       incentive condition) for
       testnet gas/value assumptions, calibrated with
       `scripts/economic_simulation.py`.
-- [ ] `KnomosisAmmDisasterRecoveryMultisig` signer set chosen; `N`
-      such that 3-of-N collusion exceeds reserve value (E-2/§5).
 
 ### 3.2 Trust-binding hardening (from the security review)
 - [ ] **F-1:** run `knomosis hash-check` in the deploy pipeline — the
@@ -86,40 +81,16 @@ and the SVC step-VM + SC SMT cross-stack corpora.
       (on a local L1: `runtime/knomosis-l1/tests/live_chaos.rs`).
 
 ### 3.4 Acceptance
-- [x] **Local devnet end-to-end** — `make devnet`
-      (`solidity/scripts/local_devnet.sh`) spins up a LIVE anvil node,
-      BROADCAST-deploys the full suite, and verifies against the
-      *deployed* contracts (on-chain bytecode + a live `deploymentId()`
-      read).  Green locally; the live-node counterpart to the in-memory
-      `testnet-acceptance-dryrun`.  **Surfaced finding:** the F.3
-      `Deployer` is a CREATE3 *bundler* test-harness (39 611 B runtime /
-      39 637 B initcode) that exceeds the EIP-170 limit, so
-      `make testnet-acceptance` against a real RPC needs
-      `--disable-code-size-limit` (or a non-bundling deploy path) — but
-      **every PRODUCTION contract is under the limit** (`forge build
-      --sizes`, runtime: the largest, `KnomosisStepVMRoot`; all others under), so the production contracts
-      are genuinely deployable; only the test bundler needs the
-      accommodation.
-- [ ] `make deploy-sepolia` (the unified non-bundling `DeploySepolia.s.sol`)
-      deploys the full suite, source-verifies on Etherscan, and
-      emits `deployments/sepolia.json` against a real Sepolia RPC.  This is the
-      recommended path: unlike the F.3 `TestnetAcceptance` `Deployer` bundler it
-      needs **no** `--disable-code-size-limit` (every production contract is
-      under EIP-170).  See `docs/sepolia_deployment_runbook.md`.  The one-command
+- [x] **Local devnet** — `make devnet`
+      (`solidity/scripts/local_devnet.sh`) starts an anvil node, deploys
+      every contract to it by `DeploySepolia.s.sol` and checks that each
+      is there.
+- [ ] `make deploy-sepolia` deploys the same to a real Sepolia RPC,
+      source-verifies on Etherscan, and emits `deployments/sepolia.json`
+      (`docs/sepolia_deployment_runbook.md`).  The one-command
       wrapper `scripts/deploy_sepolia_launch.sh` chains the F-1/F-2 gate → forked
       dry-run → confirm → broadcast+verify → manifest; `docs/launch_execution_checklist.md`
-      is the execution checklist.  **Toolchain caveat (deploy-tooling, not the
-      deploy logic):** use a **stable** `foundry` release — some dev builds (the
-      `1.6.0-v1.7.0` build this repo previously pinned; now v1.7.1, unverified on
-      this path in the sandbox) regress on assembling the
-      `--broadcast` for `KnomosisDisputeVerifier`'s `constructor(tuple)`
-      (`type check failed for "offset (usize)"`, *before any tx is sent*); the
-      deploy logic is proven (dry-run + F.3 acceptance pass), so preflight the
-      operator's foundry with `make deploy-local` against `anvil` (see
-      `DEVELOPMENT.md` §10.5).
-- [ ] `make testnet-acceptance` (the F.3 acceptance-assertion script) passes
-      against the deployed contracts (needs `--disable-code-size-limit` for the
-      CREATE3 bundler harness — see the `Deployer` note above).
+      is the execution checklist.
 - [ ] The F.1.x cross-stack equivalence + SVC step-VM + SC SMT corpora
       pass against the deployed step-VM / verifiers.
 - [ ] `knomosis-kernel-bench` on the target hardware, with the production
@@ -129,8 +100,7 @@ and the SVC step-VM + SC SMT cross-stack corpora.
 ### 3.5 Operations
 - [ ] `docs/fault_proof_runbook.md` + `docs/gas_pool_runbook.md`
       dry-run by the on-call operator end-to-end.
-- [ ] Key custody: the keys of sequencers' seats (`Zeroizing`), multisig
-      signers; rotation + incident procedures.
+- [ ] Key custody: the keys of sequencers' seats (`Zeroizing`); rotation + incident procedures.
 - [ ] Monitoring/alerting: posting cadence, claims and refutations,
        bridge TVL vs cap, indexer lag.
 

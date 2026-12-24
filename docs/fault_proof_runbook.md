@@ -160,7 +160,7 @@ is honest and can get one transaction into L1 within seven days.
 
 The bridge pays a withdrawal about a week after it was made.  Whoever has the
 money can pay its owner at once, for a fee, and take the bridge's payment
-(`docs/abi.md` §13.4).  Run this beside a node of your own, whose `knomosis-l1`
+(`docs/abi.md` §13.3).  Run this beside a node of your own, whose `knomosis-l1`
 follows L1:
 
 ```bash

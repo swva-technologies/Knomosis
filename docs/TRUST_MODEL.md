@@ -25,29 +25,14 @@ are properties of the code, not of a running system.
 
 ### Privileged roles (inventory)
 
-Every address with a power the public does not have, as `main`
-constructs it.  No role is upgradable or rotatable: replacing a holder
-means a migration (`KnomosisMigration`, with its 30-day grace window).
-
-| Role | Contract | Can do | Cannot do | Held by |
-|---|---|---|---|---|
-| `boldCircuitBreaker` | `KnomosisBridge` | `closeBoldCircuit` / `openBoldCircuit`: pause and resume BOLD deposits | move funds, change roots or immutables, touch the ETH leg or withdrawals | an M-of-N `KnomosisRoleMultisig` (floor 2) confined to those two functions |
-| `boldAdmin` | `KnomosisBridge` | `setBoldTvlCap` within `[0, tvlCap]` | everything else | its own M-of-N `KnomosisRoleMultisig` confined to `setBoldTvlCap` |
-| `ammDisasterRecovery` | `KnomosisBridge` | `emergencyDisableAmm`, one way: deposits stop funding the swap pool | stop or touch the pool on L2, or anything else | `KnomosisAmmDisasterRecoveryMultisig`, 3-of-N floor |
-| `approvedAdjudicators` | `KnomosisDisputeVerifier` | sign dispute verdicts | act below the quorum | a committee with an explicit quorum |
-| `sequencer` | `KnomosisSequencerStake` | take its stake back when no dispute is open | post in a turn, which needs a seat like anybody's | the stake backs the first dispute verifier, and both go with BF.6a |
-| `attestor` | `KnomosisBridge`, and through `predecessor.attestor()` the `KnomosisMigration` record | sign a migration; sign roots that nothing is paid against, whose age stops deposits when the key falls silent (BF.2 removes both) | activate a migration before its 30-day grace window, or pay a withdrawal | one key |
-
-`DeploySepolia` deploys the role multisigs and checks that each
-target pins its multisig; a real broadcast refuses
-derived placeholder signers and the retired single-address variables.
-The contracts themselves accept any address for these roles (as for the
-AMM multisig), so a deployment made with another script must keep the
-same discipline.
+None.  No L1 contract compares its caller with an address, beyond whose
+money or claim it is and the contracts' calls of one another, and
+`solidity/scripts/check_no_roles.py` fails if one starts to.  Limits are
+fixed at deployment, and what else may happen is open to everybody.
 
 | You trust | Why, today | Removed by |
 |---|---|---|
-| **A quorum of each emergency role** | The two reversible emergency roles are M-of-N multisigs, so one stolen key can no longer pause BOLD deposits or move the BOLD cap; a colluding quorum can, and no role can be rotated without a migration. | BF.6a (every role in the inventory is deleted, the multisigs and signed migrations included; fixed limits and public triggers replace them), BF.6b (the L2 paths they fed).  What replaces this trust is stated by those units: with no role left, nobody can pause or rescue the contracts, so a bug that pays out wrongly is unrecoverable, and no deployment holds real money before MV.2 proves the refutation path and MV.3 the other contracts that hold or release funds.  A chain that only stops settling is covered by a fixed rule: after 30 days anyone may close the bridge, and users are paid from the last settled state (BF.8a, BF.8b) |
+| **The contracts, for good** | With no role left, nobody can pause, repair or rescue a contract: a bug that pays out wrongly cannot be undone. | MV.2 (the refutation path) and MV.3 (the other contracts that hold or release funds) prove them, and no deployment holds real money before that.  A chain that only stops settling gets a fixed rule: after 30 days anyone may close the bridge, and users are paid from the last settled state (BF.8a, BF.8b) |
 
 ## Data availability and censorship
 

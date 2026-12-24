@@ -23,8 +23,7 @@ overview that points here.
 
 > **Launch kit (the fast path).**  For a value-bearing BOLD+AMM launch the
 > only manual inputs are: fund the deployer EOA, fill
-> `solidity/deploy.sepolia.env.example` with your custodied addresses /
-> signer, and provide `SEPOLIA_RPC_URL` + `ETHERSCAN_API_KEY`.  Then
+> `solidity/deploy.sepolia.env.example` with your parameters and signer, and provide `SEPOLIA_RPC_URL` + `ETHERSCAN_API_KEY`.  Then
 > `./scripts/deploy_sepolia_launch.sh` runs the whole flow (F-1/F-2 gate →
 > dry-run → confirm → broadcast + verify → manifest → optional L2 stack).
 > The execution-ordered checklist — including the post-deploy verification,
@@ -42,16 +41,16 @@ overview that points here.
  │ KnomosisBridge (custody)      │◄─────┤ knomosis-host (sequencer)  │   │  Licio   │
  │ KnomosisClaimChain + Refuter  │      │   admit → append event log │   │  Hono    │
  │ KnomosisInbox + SequencerBond │◄────►│ knomosis-l1                │   │  BFF     │
- │ KnomosisDisputeVerifier       │      │ knomosis-indexer (SQLite)  │   │ (:3001)  │
- │ KnomosisSequencerStake        │      │   what is final            │   └────┬─────┘
- │ AmmDisasterRecoveryMultisig*  │      │ knomosis-gateway (HTTP+SSE)│◄───────┘ bearer
+ │ KnomosisAdmission + StepVM    │      │ knomosis-indexer (SQLite)  │   │ (:3001)  │
+ │ BlobActionSource              │      │   what is final            │   └────┬─────┘
+ │                               │      │ knomosis-gateway (HTTP+SSE)│◄───────┘ bearer
  └──────────────────────────────┘      └────────────────────────────┘   server-to-server
                                                                         ┌──────────┐
                                                                         │  Licio   │
                                                                         │  PWA     │
                                                                         │ (:5173)  │
-                                          * only on a functional-AMM     └──────────┘
-                                            (BOLD-enabled) deployment       (via BFF)
+                                                                         └──────────┘
+                                                                         (via BFF)
 ```
 
 **Licio is not a blockchain client.** Its integration surface is the
@@ -67,10 +66,9 @@ stack against that manifest, (3) expose the gateway to Licio's BFF.
 | Need | How |
 |------|-----|
 | Toolchains | `./scripts/setup.sh --build` (Lean + Foundry + solc 0.8.36); `cd runtime && cargo build --release` (the Rust daemons) |
-| A funded **Sepolia deployer EOA** | An ETH-only suite is 10 contracts and ≈23M gas (22 983 446 measured on the dry-run); ~0.7 test-ETH covers that at 30 gwei. Get test-ETH from a Sepolia faucet. |
+| A funded **Sepolia deployer EOA** | Eight contracts, ≈23M gas; ~0.7 test-ETH covers that at 30 gwei. Get test-ETH from a Sepolia faucet. |
 | A **Sepolia RPC endpoint** | Alchemy / Infura / a public endpoint → `SEPOLIA_RPC_URL` |
 | An **Etherscan API key** (Sepolia) | For `--verify` source-verification → `ETHERSCAN_API_KEY` (one Etherscan v2 key verifies on every chain) |
-| Production **actor addresses** | attestor, sequencer, adjudicator set, and — if BOLD-enabled — the BOLD circuit-breaker/admin and the AMM disaster-recovery multisig signer set. See §4. |
 | An **L1 node of your own** | `knomosis-l1` reads the inbox through it over plain HTTP, and the ledger believes it → `L1_RPC_URL` (§6).  Its beacon part serves the blobs of posted turns, which are checked → `L1_BEACON_URL` |
 | A **sequencer's key** with ≥ 4.1 test-ETH | It buys the seat (a bond of 4 ETH) and pays for posting → `SEQUENCER_KEY_FILE` (§6) |
 
@@ -114,22 +112,21 @@ python3 scripts/economic_simulation.py       # IC-6, IC-7
 ```
 
 Then set the environment for the deploy per `docs/deployment_parameters.md`
-(claim bond, sequencer stake, TVL cap, fee band).
-The deploy script's env vars are enumerated in §4; every one has a
-testnet-sane default, so a bare dry-run runs with zero env, but a real
-deployment should set the actor addresses and the sized economics explicitly.
+(claim bond, TVL cap, fee band).
+The deploy script's env vars are enumerated in §4.4.  All but the genesis
+root and the policy table have a testnet-sane default; a real deployment
+should set the sized economics explicitly.
 
 ---
 
 ## 4. Deploy the L1 contracts (`make deploy-sepolia`)
 
-`solidity/script/DeploySepolia.s.sol` deploys the **full genesis
-suite** as individual transactions via plain-nonce CREATE prediction (no
-CREATE3 bundler → **no `--disable-code-size-limit`** needed; every production
-contract is under EIP-170, the largest being `KnomosisAdmission` at 23 531 B),
-verifies the post-deploy invariants (`assertConsistent()`, the predicted addresses,
-`bridge.migration() == address(0)`, and `deploymentId` self-consistency), and
-writes the manifest to `solidity/deployments/sepolia.json`.
+`solidity/script/DeploySepolia.s.sol` deploys **every contract**, each in a
+transaction of its own.  Contracts that name each other are given addresses
+computed from the deployer's nonce, and the script checks them once they are
+there.  It writes the manifest to `solidity/deployments/sepolia.json`.  Forge
+runs all of it before it sends the first transaction, so a value that a
+constructor refuses costs nothing.
 
 ### 4.1 Dry-run first (in-memory, no broadcast)
 
@@ -146,14 +143,6 @@ export SEPOLIA_RPC_URL=https://sepolia.infura.io/v3/<KEY>
 export ETHERSCAN_API_KEY=<KEY>
 export KNOMOSIS_DEPLOYER_ACCOUNT=my-sepolia-deployer  # forge keystore (recommended; key off argv)
 # export PRIVATE_KEY=0x<funded-key>                   # raw-key fallback (ps-visible; shadow testnet only)
-# Production actors (examples — use YOUR addresses):
-export KNOMOSIS_ATTESTOR=0x...        # bridge off-chain signer EOA
-export KNOMOSIS_SEQUENCER=0x...       # the L2 sequencer EOA
-export KNOMOSIS_ADJUDICATORS=0x...,0x...,0x...  # explicit, DISTINCT, custodied set
-                                      # (quorum defaults to the set size). The
-                                      # KNOMOSIS_ADJUDICATOR base+_COUNT derivation
-                                      # is placeholder-only (no known keys) — dry-run
-                                      # / test use ONLY, never value-bearing.
 export KNOMOSIS_GENESIS_STATE_COMMIT=0x...  # REQUIRED, no default (the script
                                       # hard-reverts without it): what `knomosis
                                       # genesis-root` prints (release binary, the
@@ -167,72 +156,43 @@ export KNOMOSIS_POLICY_TABLE=0x...    # REQUIRED: the L2 authority policy,
 make deploy-sepolia                   # broadcasts + verifies on Etherscan
 ```
 
-> **Foundry version.** Use a **stable** `foundry` release for the broadcast.
-> Some dev builds (the `1.6.0-v1.7.0` build this repo previously pinned; now
-> bumped to v1.7.1, unverified on this path in the sandbox)
-> regress on decoding `KnomosisDisputeVerifier`'s `constructor(tuple)` when
-> assembling the `--broadcast` (`type check failed for "offset (usize)"`,
-> **before any tx is sent**); the deploy logic itself is proven (the dry-run +
-> the F.3 acceptance suite pass). Preflight with `make deploy-local` against a
-> local `anvil`; if it reproduces, `foundryup` to a stable release. See
-> `DEVELOPMENT.md` §10.5.
+> **Foundry version.** Use a **stable** `foundry` release for the broadcast,
+> and try it with `make deploy-local` against a local `anvil` first.
 
 ### 4.3 BOLD + AMM on Sepolia (optional)
 
 BOLD is **chain-conditional** (Genesis-Plan §13.6 amendment; see
-`docs/deployment_parameters.md` §5): on **mainnet** the bridge requires the
+`docs/deployment_parameters.md` §4): on **mainnet** the bridge requires the
 canonical `BOLD_TOKEN_ADDRESS` pin; on **Sepolia** (or any non-mainnet chain)
 it accepts an **operator-supplied** BOLD token that has code and whose
-`symbol()` is `"BOLD"`. To enable the BOLD + AMM legs, deploy or point at a
+`symbol()` is `"BOLD"`. To take BOLD, deploy or point at a
 Sepolia BOLD test token and set:
 
 ```bash
 export KNOMOSIS_BOLD_TOKEN=0x...            # a Sepolia ERC-20 with symbol() == "BOLD"
-export KNOMOSIS_BOLD_BREAKER_SIGNERS=0x...,0x...,0x...  # pause-role multisig signers
-export KNOMOSIS_BOLD_ADMIN_SIGNERS=0x...,0x...,0x...    # cap-tuning multisig signers
 export KNOMOSIS_AMM_SEED_RATIO_BPS=1000     # >0 makes the AMM functional (10%)
-export KNOMOSIS_AMM_MULTISIG_SIGNERS=0x...,0x...,0x...  # explicit, DISTINCT,
-                                      # custodied 3-of-N recovery signer set.
-                                      # The KNOMOSIS_AMM_MULTISIG_SIGNER
-                                      # base+_COUNT derivation is keyless
-                                      # placeholder-only — dry-run / test use
-                                      # ONLY; a real broadcast rejects it.
-export KNOMOSIS_AMM_MULTISIG_THRESHOLD=3    # >= 3 (MIN_DISABLE_THRESHOLD)
 make deploy-sepolia
 ```
 
-When `KNOMOSIS_BOLD_TOKEN` is unset the deployment is **ETH-only** (the BOLD
-entry point and the AMM are disabled) — a fully valid first-testnet shape. The
-Liquity auto-trigger stays off off-mainnet automatically (its TroveManager
-oracles are mainnet-only). To rehearse the full BOLD + AMM deploy path with no
+When `KNOMOSIS_BOLD_TOKEN` is unset the deployment is **ETH-only** — a
+fully valid first-testnet shape. To rehearse the full BOLD + AMM deploy path with no
 real BOLD token, use `make deploy-local` (a live anvil node) or
 `forge script script/DeploySepoliaLocal.s.sol` (in-memory), which stands up a
-`MockBold` and deploys the full BOLD + AMM suite against it.
+`MockBold` and deploys everything against it.
 
 ### 4.4 Full env-var reference
 
 | Variable | Default | Meaning |
 |----------|---------|---------|
-| `KNOMOSIS_VERSION_TAG` | `keccak256("knomosis-sepolia-v1")` | deployment-namespacing tag (must match the L2 kernel's tag) |
-| `KNOMOSIS_ATTESTOR` / `_SEQUENCER` | placeholders | core actors (set for a real deploy) |
-| `KNOMOSIS_ADJUDICATORS` | unset | explicit comma-separated adjudicator list — takes precedence over the base+`_COUNT` derivation; REQUIRED on a real broadcast (and by `scripts/deploy_sepolia_launch.sh`) |
-| `KNOMOSIS_ADJUDICATOR` / `_ADJUDICATOR_COUNT` / `_ADJUDICATOR_QUORUM` | base / 3 / 3 | dispute-verifier adjudicator set (the keyless base+count derivation — dry-run / test only; `_QUORUM` applies to either form) |
-| `KNOMOSIS_DISPUTE_WINDOW` / `_MAX_REDEMPTION` / `_ATTEST_STALE` / `_COOLDOWN` | 50 400 / 36 000 / 7 200 / 7 200 | bridge block windows (`disputeWindow ≥ maxRedemption`, both `> 0`) |
-| `KNOMOSIS_TVL_CAP` / `_MIN_FEE_BPS` / `_MAX_FEE_BPS` / `_WEI_PER_BUDGET_UNIT_ETH` | 100 000e / 0 / 5000 / 1e9 | bridge economics |
-| `KNOMOSIS_BOLD_TOKEN` / `_WEI_PER_BUDGET_UNIT_BOLD` / `_BOLD_TVL_CAP` | 0 / 1e9 / =tvlCap | BOLD leg (0 ⇒ ETH-only) |
-| `KNOMOSIS_BOLD_BREAKER_SIGNERS` / `_THRESHOLD`, `KNOMOSIS_BOLD_ADMIN_SIGNERS` / `_THRESHOLD` | derived placeholders / 2 | the signers of the two BOLD role multisigs (`KnomosisRoleMultisig`, BF.3): the breaker may only `closeBoldCircuit` / `openBoldCircuit`, the admin only `setBoldTvlCap`.  Required explicit on a real BOLD broadcast; threshold floor 2 |
-| `KNOMOSIS_ENABLE_LIQUITY_AUTOTRIGGER` | `false` | Liquity auto-circuit-trigger (mainnet-only TroveManager oracles; forced OFF on any non-mainnet chain) |
-| `KNOMOSIS_AMM_SEED_RATIO_BPS` | 0 | AMM seed fraction (`>0` ⇒ functional AMM ⇒ multisig deployed) |
-| `KNOMOSIS_AMM_MULTISIG_SIGNERS` | unset | explicit comma-separated signer list — takes precedence over the base+`_COUNT` derivation; REQUIRED on a real functional-AMM broadcast (and by `scripts/deploy_sepolia_launch.sh`) |
-| `KNOMOSIS_AMM_MULTISIG_SIGNER` / `_COUNT` / `_THRESHOLD` | base / 5 / 3 | AMM disaster-recovery 3-of-N multisig (the keyless base+count derivation — dry-run / test only) |
-| `KNOMOSIS_SLASH_BPS` | 5000 | sequencer-stake slash ratio |
+| `KNOMOSIS_VERSION_TAG` | `keccak256("knomosis-sepolia-v1")` | deployment-namespacing tag |
+| `KNOMOSIS_TVL_CAP` / `_MIN_FEE_BPS` / `_MAX_FEE_BPS` | 100 000e / 0 / 5000 | bridge economics |
+| `KNOMOSIS_BOLD_TOKEN` / `_BOLD_TVL_CAP` | 0 / =tvlCap | BOLD leg (0 ⇒ ETH-only) |
+| `KNOMOSIS_AMM_SEED_RATIO_BPS` | 0 | the part of each fee that goes to the L2 swap pool, at most 8000 |
 | `KNOMOSIS_CLAIM_BOND` | 17e | wei a claimant of state roots locks, burned whole when one of its roots is false |
 | `KNOMOSIS_GENESIS_STATE_COMMIT` | **required** | the state root before the first action, the root before period 0 on the claim chain: `knomosis genesis-root` under the host's genesis flags prints it.  It is 0 for a ledger that starts empty, with no `--genesis-key`.  The script refuses what cannot be a state root |
 | `KNOMOSIS_POLICY_TABLE` | **required** | the L2 authority policy as its canonical `PolicyTable` encoding (PT.2): `knomosis policy-table` under the host's genesis flags prints it; the script decodes it (refusing a non-canonical table) and writes `policyTable` and `policyTableHash` to the manifest, which `knomosis_l2_sepolia_stack.sh` checks before starting the host |
-| `KNOMOSIS_VERIFIER_CHALLENGER_BOND` | 0.05e | wei a challenger posts to `KnomosisDisputeVerifier.fileDispute` — refunded on UPHELD, forfeited to the sequencer on REJECTED |
 | `KNOMOSIS_MANIFEST_OUT` | `deployments/<network>.json` | manifest output path |
 | `KNOMOSIS_DEPLOYER_ACCOUNT` | unset | forge keystore account name for the broadcast signer (read by `solidity/Makefile`; preferred over a raw `PRIVATE_KEY` — §4.2) |
-| `KNOMOSIS_DEPLOYER_ADDRESS` | unset | the deployer's public address — lets `scripts/deploy_sepolia_launch.sh` pin the forked dry-run's `--sender` without a keystore unlock |
 
 ---
 
@@ -250,14 +210,11 @@ in the repo consumed contract addresses from a file before):
   "deploymentId": "0x…",
   "knomosisVersionTag": "0x…",
   "deployedAtBlock": 1234567,
-  "deployer": "0x…",
-  "boldEnabled": true,
   "boldToken": "0x…",
+  "policyTable": "0x…",
+  "policyTableHash": "0x…",
   "contracts": {
     "KnomosisBridge": "0x…",
-    "KnomosisDisputeVerifier": "0x…",
-    "KnomosisSequencerStake": "0x…",
-    "KnomosisAmmDisasterRecoveryMultisig": "0x…",
     "KnomosisStepVMRoot": "0x…",
     "KnomosisAdmission": "0x…",
     "BlobActionSource": "0x…",
@@ -265,9 +222,7 @@ in the repo consumed contract addresses from a file before):
     "KnomosisSequencerBond": "0x…",
     "KnomosisRefuter": "0x…",
     "KnomosisClaimChain": "0x…"
-  },
-  "actors": { "attestor": "0x…", "sequencer": "0x…",
-              "boldCircuitBreaker": "0x…", "boldAdmin": "0x…" }
+  }
 }
 ```
 

@@ -82,17 +82,16 @@ budget.  Nobody signs for the pool.
   most it may cost and its last turn, and does nothing past either
   (`charge_le_signed_max`, `past_limits_is_noop`).
 
-## 5. The AMM & disaster recovery
+## 5. The AMM
 
 - **No extraction beyond fees.**  The L2 AMM is constant-product; the
   reserve actor's balances move *only* as the user-signed
   `reserveSwap`'s counterparty while live (the policy table lets
   the reserve sign nothing, `binaryTable_authorized_iff`) — there is no
   path for an operator to withdraw reserves.
-- **Nobody can switch the pool off.**  L1's `emergencyDisableAmm` ends
-  the seeding of new deposits and nothing else; plan unit BF.6a deletes
-  it.
-- **BOLD circuit breaker + TVL cap** bound the protocol's exposure to a
+- **Nobody can switch the pool off.**
+- **BOLD's own cap**, and the end of its deposits once Liquity V2 has shut a
+  branch down, bound the protocol's exposure to a
   single bridged asset; the **user picks the fee** (`MIN_FEE_BPS ≤ fee ≤
   MAX_FEE_BPS`), so the *deployer* cannot extract via a high default and
   a malicious *user* paying a high fee only buys budget.
