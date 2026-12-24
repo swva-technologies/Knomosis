@@ -15,11 +15,11 @@
       "**/*.rs"
     ],
     "digest_algorithm": "sha256",
-    "source_digest": "527aba960a3b5cfb2941d8ff79f5c3e06b544de8dfbfed2597602f652185b9e0"
+    "source_digest": "63f8f4e193ec7ac2c59c9680186153a928af3a2c16f7badba94fefacfeb41f46"
   },
   "summary": {
     "module_count": 174,
-    "declaration_count": 3843
+    "declaration_count": 3845
   },
   "modules": [
     {
@@ -37244,7 +37244,7 @@
     {
       "module": "runtime::knomosis-l1::src::relayer",
       "path": "runtime/knomosis-l1/src/relayer.rs",
-      "declaration_count": 27,
+      "declaration_count": 29,
       "declarations": [
         {
           "kind": "const",
@@ -37422,6 +37422,7 @@
             "relayable",
             "relayer",
             "request",
+            "run_in_both",
             "slots",
             "turn"
           ]
@@ -37429,13 +37430,27 @@
         {
           "kind": "type",
           "name": "Place",
-          "line": 206,
+          "line": 207,
           "called": []
         },
         {
           "kind": "fn",
+          "name": "run_in_both",
+          "line": 213,
+          "called": [
+            "Relayable",
+            "answer",
+            "asked",
+            "elements",
+            "index",
+            "is_empty",
+            "len"
+          ]
+        },
+        {
+          "kind": "fn",
           "name": "place_batch",
-          "line": 211,
+          "line": 236,
           "called": [
             "MAX_PLACES",
             "Place",
@@ -37456,13 +37471,13 @@
         {
           "kind": "impl",
           "name": "Poster",
-          "line": 240,
+          "line": 265,
           "called": []
         },
         {
           "kind": "fn",
           "name": "relay",
-          "line": 242,
+          "line": 267,
           "called": [
             "Batch",
             "Call",
@@ -37508,19 +37523,20 @@
         {
           "kind": "mod",
           "name": "tests",
-          "line": 313,
+          "line": 338,
           "called": [
             "KEPT_TURNS",
             "Relayable",
             "Relayer",
             "SLOT_BYTES",
-            "place_batch"
+            "place_batch",
+            "run_in_both"
           ]
         },
         {
           "kind": "fn",
           "name": "actions_are_offered_after_their_turn",
-          "line": 318,
+          "line": 343,
           "called": [
             "KEPT_TURNS",
             "is_empty",
@@ -37533,7 +37549,7 @@
         {
           "kind": "fn",
           "name": "fewer_actions_go_in_the_turn_before",
-          "line": 333,
+          "line": 358,
           "called": [
             "Relayable",
             "SLOT_BYTES",
@@ -37552,8 +37568,24 @@
         },
         {
           "kind": "fn",
+          "name": "actions_run_in_either_turn",
+          "line": 382,
+          "called": [
+            "Relayable",
+            "_",
+            "asked",
+            "elements",
+            "index",
+            "len",
+            "push",
+            "run_in_both",
+            "runs"
+          ]
+        },
+        {
+          "kind": "fn",
           "name": "actions_left_out_get_in_line_again",
-          "line": 357,
+          "line": 409,
           "called": [
             "Relayer",
             "answered",
@@ -37567,7 +37599,7 @@
         {
           "kind": "fn",
           "name": "a_batch_keeps_its_actions",
-          "line": 379,
+          "line": 431,
           "called": [
             "KEPT_TURNS",
             "answered",
@@ -39742,7 +39774,7 @@
         {
           "kind": "fn",
           "name": "expected",
-          "line": 80,
+          "line": 81,
           "called": [
             "ADDRESS",
             "BLOB_BYTES",
@@ -39766,7 +39798,7 @@
         {
           "kind": "struct",
           "name": "Relaying",
-          "line": 105,
+          "line": 106,
           "called": [
             "Chain",
             "asked"
@@ -39775,13 +39807,13 @@
         {
           "kind": "impl",
           "name": "Relaying",
-          "line": 112,
+          "line": 113,
           "called": []
         },
         {
           "kind": "fn",
           "name": "start",
-          "line": 114,
+          "line": 115,
           "called": [
             "Chain",
             "PLACE_FEE",
@@ -39808,7 +39840,7 @@
         {
           "kind": "fn",
           "name": "sent",
-          "line": 142,
+          "line": 143,
           "called": [
             "WAIT",
             "lock"
@@ -39817,7 +39849,7 @@
         {
           "kind": "fn",
           "name": "mine",
-          "line": 153,
+          "line": 154,
           "called": [
             "head",
             "lock"
@@ -39826,13 +39858,13 @@
         {
           "kind": "const",
           "name": "WAIT",
-          "line": 159,
+          "line": 160,
           "called": []
         },
         {
           "kind": "fn",
           "name": "a_relayer_brings_what_waited_a_turn",
-          "line": 165,
+          "line": 166,
           "called": [
             "ACCOUNT",
             "PostingFees",
@@ -39860,7 +39892,7 @@
         {
           "kind": "fn",
           "name": "a_batch_goes_out_once",
-          "line": 207,
+          "line": 217,
           "called": [
             "TURN",
             "TURN_BLOCKS",

@@ -42,8 +42,8 @@ fn key() -> ActionKey {
     ActionKey::from_private_bytes(&[0x42; 32]).unwrap()
 }
 
-/// Play the host: hand over what waits, once, and pick every other action
-/// that is offered, one slot for each.  `asked` hears what the kernel is
+/// Play the host: hand over what waits, once, and pick the first action that is
+/// offered and the odd ones, one slot for each.  `asked` hears what the kernel is
 /// asked.
 fn play_host(host: &UnixListener, waiting: &Mutex<Vec<Vec<u8>>>, asked: &Sender<Vec<u8>>) {
     for client in host.incoming() {
@@ -57,7 +57,8 @@ fn play_host(host: &UnixListener, waiting: &Mutex<Vec<Vec<u8>>>, asked: &Sender<
                     asked.send(request.clone()).unwrap();
                     let offered = hex::encode(&request[41..]);
                     let offered = WaitingRequest::read_answer(&offered).unwrap();
-                    let chosen: Vec<usize> = (0..offered.len()).step_by(2).collect();
+                    let picked = |i: &usize| *i == 0 || offered[*i][0] % 2 == 1;
+                    let chosen: Vec<usize> = (0..offered.len()).filter(picked).collect();
                     let slots = chosen.iter().flat_map(|i| [offered[*i][0]; SLOT_BYTES]);
                     let slots = hex::encode(slots.collect::<Vec<u8>>());
                     let mut words: Vec<String> = chosen.iter().map(usize::to_string).collect();
@@ -172,8 +173,8 @@ fn a_relayer_brings_what_waited_a_turn() {
     // next one.
     let room = |fee: u64| fee + fee.div_ceil(4);
     let request = RelayRequest {
-        turn: TURN + 5,
-        waits: 1,
+        turn: TURN + 4,
+        waits: 0,
         fees: PostingFees {
             slots: 0,
             poster: ACCOUNT,
@@ -181,6 +182,13 @@ fn a_relayer_brings_what_waited_a_turn() {
             blob_base_fee: room(7),
         },
         actions: vec![&[1; 90], &[2; 80], &[3; 70]],
+    };
+    assert_eq!(relayer.asked.recv_timeout(WAIT).unwrap(), request.payload());
+    let request = RelayRequest {
+        turn: TURN + 5,
+        waits: 1,
+        actions: vec![&[1; 90], &[3; 70]],
+        ..request
     };
     assert_eq!(relayer.asked.recv_timeout(WAIT).unwrap(), request.payload());
     assert_eq!(relayer.sent(), expected(0, &[1, 3], TURN + 5, 1, 0));
@@ -198,6 +206,8 @@ fn a_relayer_brings_what_waited_a_turn() {
         }
     };
     assert_eq!(request[41..], [&[0, 0, 0, 80], &[2; 80][..]].concat());
+    let again = relayer.asked.recv_timeout(WAIT).unwrap();
+    assert_eq!((&again[41..], again[8]), (&request[41..], request[8] + 1));
     assert_eq!(relayer.sent(), expected(1, &[2], TURN + 5, 1, 0));
     assert!(relayer.asked.try_recv().is_err(), "a batch is on its way");
 }

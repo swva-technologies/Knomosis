@@ -176,15 +176,16 @@ impl Batch {
             offered.len(),
             |slots| Ok::<_, RelayError>(inbox.relay_place(slots, head)?),
             |(turn, waits, _), kept| {
-                let actions = kept.iter().map(|index| offered[*index]).collect();
-                // It may land a turn later, where its actions have to run too.
-                let request = RelayRequest {
-                    turn: turn + 1,
-                    waits: waits + 1,
-                    fees,
-                    actions,
-                };
-                Ok(host.relayable(&request)?)
+                run_in_both(kept, |later, kept| {
+                    let actions = kept.iter().map(|index| offered[*index]).collect();
+                    let request = RelayRequest {
+                        turn: turn + later,
+                        waits: waits + later,
+                        fees,
+                        actions,
+                    };
+                    Ok(host.relayable(&request)?)
+                })
             },
         )?;
         Ok(
@@ -205,6 +206,30 @@ impl Batch {
 
 /// A turn, how many turns after the first one that is, and what a batch pays.
 type Place = (u64, u64, u128);
+
+/// Choose among the actions `kept` those that run in a turn and also in the
+/// next one, where the batch may land: some are too late there, and others too
+/// early here.  `choose` says which of some actions run together, 0 or 1 turns
+/// later.
+fn run_in_both<E>(
+    kept: &[usize],
+    mut choose: impl FnMut(u64, &[usize]) -> Result<Relayable, E>,
+) -> Result<Relayable, E> {
+    let mut chosen: Vec<usize> = (0..kept.len()).collect();
+    let (mut later, mut asked) = (0, false);
+    loop {
+        let actions: Vec<usize> = chosen.iter().map(|index| kept[*index]).collect();
+        let answer = choose(later, &actions)?;
+        let all = answer.chosen.len() == chosen.len();
+        chosen = answer.chosen.iter().map(|index| chosen[*index]).collect();
+        // What was picked for one turn runs there, so only the other is asked.
+        if all && asked || chosen.is_empty() {
+            let elements = answer.elements;
+            return Ok(Relayable { chosen, elements });
+        }
+        (later, asked) = (1 - later, true);
+    }
+}
 
 /// Choose among `count` actions those that run in the turn that a batch of them
 /// gets, and return that place too.  `place` says where a number of slots goes,
@@ -312,7 +337,7 @@ impl Poster {
 
 #[cfg(test)]
 mod tests {
-    use super::{place_batch, Relayable, Relayer, KEPT_TURNS, SLOT_BYTES};
+    use super::{place_batch, run_in_both, Relayable, Relayer, KEPT_TURNS, SLOT_BYTES};
 
     /// An action is offered once its turn is over, once, and not for ever.
     #[test]
@@ -350,6 +375,33 @@ mod tests {
             })
         };
         assert!(place_batch(16, place, nobody).unwrap().is_none());
+    }
+
+    /// In the first turn action 0 is too early and in the second action 1 too
+    /// late, and action 3 runs only behind action 1.
+    #[test]
+    fn actions_run_in_either_turn() {
+        let mut asked = Vec::new();
+        let choose = |later, kept: &[usize]| {
+            asked.push((later, kept.to_vec()));
+            let runs = |index: &usize| match kept[*index] {
+                10 => later == 1,
+                11 => later == 0,
+                13 => kept.contains(&11),
+                _ => true,
+            };
+            let chosen: Vec<usize> = (0..kept.len()).filter(runs).collect();
+            let elements = vec![0; chosen.len()];
+            Ok::<_, ()>(Relayable { chosen, elements })
+        };
+        let batch = run_in_both(&[10, 11, 12, 13, 14], choose).unwrap();
+        assert_eq!((batch.chosen, batch.elements.len()), (vec![2, 4], 2));
+        let some = [vec![10, 11, 12, 13, 14], vec![11, 12, 13, 14]];
+        let less = [vec![12, 13, 14], vec![12, 14]];
+        let [all, first] = some;
+        let [second, both] = less;
+        assert_eq!(asked[..2], [(0, all), (1, first)]);
+        assert_eq!(asked[2..], [(0, second), (1, both)]);
     }
 
     /// Actions that never run do not keep the ones behind them from being
