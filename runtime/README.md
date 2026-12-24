@@ -274,6 +274,7 @@ runtime/
 │       ├── live_claims.rs           — three false claims there, and a true one
 │       ├── live_l1.rs               — two sequencers on real contracts, on `anvil`
 │       ├── live_sequencers.rs       — three dishonest ones there, then none
+│       ├── live_stack.rs            — every program, from a deposit to a withdrawal
 │       ├── poster.rs                — what is sent, and when
 │       ├── relayer.rs               — which actions a relayer sends
 │       └── production_kernel.rs     — a user who arrives through L1 alone

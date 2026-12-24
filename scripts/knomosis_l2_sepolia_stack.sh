@@ -20,6 +20,9 @@
 #                           opens each turn with them; reads back what was
 #                           posted; posts the turns of your sequencer's seat,
 #                           and gets those of others from their nodes)
+#   knomosis-l1 --watch    (compares every claim about the ledger's roots with
+#                           what this node has; with a key it has L1 delete the
+#                           false ones, and claims too if you ask for it)
 #   knomosis-indexer       (stores what is final in a SQLite read model)
 #   knomosis-gateway       (fronts host+indexer for Licio; auth on)
 #
@@ -44,7 +47,7 @@ MANIFEST="${MANIFEST:-${ROOT}/solidity/deployments/sepolia.json}"
 RUNDIR="${RUNDIR:-${ROOT}/.knomosis-l2-run}"
 
 # Binaries.  The host runs the Lean `knomosis` binary; the Rust daemons come from the runtime workspace release build.
-KNOMOSIS_BIN="${KNOMOSIS_BIN:-${ROOT}/.lake/build/bin/knomosis}"
+KNOMOSIS_BIN="${KNOMOSIS_BIN:-${ROOT}/runtime/target/knomosis-production}"
 RUST_BIN_DIR="${RUST_BIN_DIR:-${ROOT}/runtime/target/release}"
 
 # Listen addresses (loopback by default — front the gateway with a reverse
@@ -60,8 +63,9 @@ GW_CORS_ORIGIN="${GW_CORS_ORIGIN:-}"   # e.g. http://localhost:5173 for browser-
 
 # Fallback crypto.  knomosis-host refuses a KNOMOSIS_BIN whose `hash-check` or
 # `verify-check` fails (a plain `lake build` binary: FNV hash, reject-all
-# verifier).  Build the release binary with scripts/verify_release_crypto.sh, or
-# set ALLOW_FALLBACK_CRYPTO=1 for a local smoke run (never for a deployment).
+# verifier).  scripts/verify_release_crypto.sh builds the release binary that is
+# the default above; set ALLOW_FALLBACK_CRYPTO=1 to run another one locally
+# (never for a deployment).
 ALLOW_FALLBACK_CRYPTO="${ALLOW_FALLBACK_CRYPTO:-0}"
 # Keys registered at genesis, as space-separated ACTOR:PUBKEYHEX entries
 # (33-byte SEC1-compressed secp256k1 keys).  Everyone else registers a key
@@ -90,13 +94,20 @@ PEER_ADDR="${PEER_ADDR:-}"
 # signed actions to L1 that no sequencer has run within a turn.
 RELAY="${RELAY:-}"
 
+# The L1 key, in hex, that pays for refutations; only its owner may read the
+# file, and no other program may use it.  Without one a false claim is only
+# logged.  With anything in CLAIM it claims every period too, under the bond of
+# its address (docs/fault_proof_runbook.md §5).
+WATCHER_KEY_FILE="${WATCHER_KEY_FILE:-}"
+CLAIM="${CLAIM:-}"
+
 # ---------------------------------------------------------------------------
 log()  { echo "[l2-stack] $*"; }
 die()  { echo "[l2-stack] ERROR: $*" >&2; exit "${2:-1}"; }
 need() { command -v "$1" >/dev/null 2>&1 || die "missing required tool: $1" 2; }
 
 usage() {
-    sed -n '9,35p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
+    sed -n '9,38p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
     exit 0
 }
 if [ "${1:-}" = "--help" ] || [ "${1:-}" = "-h" ]; then usage; fi
@@ -108,7 +119,7 @@ need jq
 [ -n "${L1_RPC_URL}" ] || die "set L1_RPC_URL to an L1 node: the ledger opens no turn without it" 2
 [ -n "${L1_BEACON_URL}" ] || die "set L1_BEACON_URL to a beacon node: posted turns are read from it" 2
 [ -f "${MANIFEST}" ] || die "manifest not found: ${MANIFEST} (run 'make deploy-sepolia' first)" 2
-[ -x "${KNOMOSIS_BIN}" ] || die "knomosis binary not found/executable: ${KNOMOSIS_BIN} (run 'lake build')" 2
+[ -x "${KNOMOSIS_BIN}" ] || die "knomosis binary not found/executable: ${KNOMOSIS_BIN} (run 'scripts/verify_release_crypto.sh')" 2
 for b in knomosis-host knomosis-l1 knomosis-indexer knomosis-gateway; do
     [ -x "${RUST_BIN_DIR}/${b}" ] || die "daemon not found: ${RUST_BIN_DIR}/${b} (run 'cd runtime && cargo build --release')" 2
 done
@@ -175,7 +186,9 @@ cleanup() {
     wait 2>/dev/null || true
     log "stopped."
 }
-trap cleanup EXIT INT TERM
+trap cleanup EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
 
 spawn() {
     local name="$1"; shift
@@ -242,6 +255,18 @@ else
     log "no SEQUENCER_KEY_FILE: signed actions go to the nodes of other seats"
 fi
 spawn l1 "${RUST_BIN_DIR}/knomosis-l1" "${L1_ARGS[@]}"
+
+WATCH_ARGS=(--watch --l1-rpc "${L1_RPC_URL}" --l1-beacon "${L1_BEACON_URL}" --inbox "${INBOX_ADDR}"
+            --host-socket "${L1_SOCKET}")
+if [ -n "${WATCHER_KEY_FILE}" ]; then
+    WATCH_ARGS+=(--key-file "${WATCHER_KEY_FILE}")
+    if [ -n "${CLAIM}" ]; then
+        WATCH_ARGS+=(--claim)
+    fi
+else
+    log "no WATCHER_KEY_FILE: a false claim is only logged"
+fi
+spawn watcher "${RUST_BIN_DIR}/knomosis-l1" "${WATCH_ARGS[@]}"
 
 INDEXER_ARGS=(--subscribe "${EVENTS_ADDR}" --storage "${INDEXER_DB}" "${GENESIS_KEY_ARGS[@]}")
 spawn indexer "${RUST_BIN_DIR}/knomosis-indexer" "${INDEXER_ARGS[@]}"

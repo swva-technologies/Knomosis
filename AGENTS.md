@@ -94,6 +94,7 @@ cd solidity && make audit-caps            # fee-split cap gate (+ audit-caps-sel
 cd solidity && make check-no-roles        # no contract compares its caller with an address, outside a short list
 cd solidity && make snapshot-gas-check    # gas-benchmark gate (snapshot-gas regenerates)
 cd solidity && make devnet                # live anvil deploy + verify
+cd solidity && make e2e                   # the whole system on a local L1 (~10 min)
 cd solidity && make deploy-sepolia-dryrun # in-memory full-suite deploy + manifest
 cd solidity && make deploy-sepolia        # REAL broadcast: see docs/sepolia_deployment_runbook.md
 ./scripts/knomosis_l2_sepolia_stack.sh    # L2 daemon stack + gateway for the Licio BFF
@@ -466,7 +467,7 @@ every match.  Commit messages are out of scope.
 ## Current development status
 
 The version (`kernelVersion` in `LegalKernel.lean`, mirrored from
-`lakefile.lean`, currently `0.14.55`) is the single build identifier,
+`lakefile.lean`, currently `0.14.56`) is the single build identifier,
 surfaced by `knomosis info`.  Approximate test counts (only monotonic
 growth is expected; nothing pins them):
 

@@ -1241,7 +1241,7 @@ of the gate: the in-memory `MockKernel` enforces no budget.  The
 end-to-end test of this path drives a secp256k1-linked `knomosis`
 binary with a key and a budget that came from L1's inbox
 (`runtime/knomosis-l1/tests/production_kernel.rs`, run by
-`scripts/verify_secp256k1_link.sh`).
+`scripts/e2e.sh`).
 
 ### 10.2.3 What an action pays
 

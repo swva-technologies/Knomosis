@@ -18,7 +18,7 @@
 //! Somebody also buys the withdrawal that one of the people made.  Its
 //! recipient has the money before anything settles, and the buyer after.
 //!
-//! `scripts/verify_posting.sh` starts the node and runs this test.  Without
+//! `scripts/e2e.sh` starts the node and runs this test.  Without
 //! `KNOMOSIS_L1_MANIFEST`, the deployment's manifest, it reports SKIPPED.
 
 #![cfg(unix)]

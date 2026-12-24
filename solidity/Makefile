@@ -139,6 +139,13 @@ vendor-deps:
 devnet:
 	./scripts/local_devnet.sh
 
+# The whole system against a local anvil: the ledger with its production
+# cryptography, the daemons, and users, sequencers and claimants, honest and
+# not.  About ten minutes.
+.PHONY: e2e
+e2e:
+	../scripts/e2e.sh
+
 # ---------------------------------------------------------------------------
 # Deployment to Sepolia (docs/sepolia_deployment_runbook.md).
 #

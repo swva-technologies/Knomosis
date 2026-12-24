@@ -26,8 +26,8 @@ and `docs/economic_incentive_analysis.md`.
 | **L1 contracts** | `solidity/src/contracts/` | bridge custody, inbox, sequencers' bond, claim chain, refuter, admission and step contracts |
 | **Runtime CLI** | `knomosis` / `knomosis-replay` | bootstrap, replay, event extraction |
 
-**Acceptance & runbooks (shipped):** `scripts/verify_posting.sh` (the ledger
-on a live L1), `make devnet`,
+**Acceptance & runbooks (shipped):** `make e2e` (the whole
+system on a local L1), `make devnet`,
 `docs/fault_proof_runbook.md`, `docs/gas_pool_runbook.md`,
 `docs/fault_proof_design.md`, the F.1.x cross-stack equivalence suite,
 and the SVC step-VM + SC SMT cross-stack corpora.

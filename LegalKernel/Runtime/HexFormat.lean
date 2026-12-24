@@ -47,4 +47,11 @@ def decodeDigits (acc : ByteArray) : List Char → Option ByteArray
     string: a blob's elements are a quarter of a megabyte of it. -/
 def decodeHex (s : String) : Option ByteArray := decodeDigits ByteArray.empty s.toList
 
+/-- The bytes of a hex command-line value, with or without a `0x` prefix: a
+    deployment manifest writes one and a key file does not. -/
+def decodeHexArg (s : String) : Option ByteArray :=
+  match s.toList with
+  | '0' :: 'x' :: digits => decodeDigits ByteArray.empty digits
+  | digits => decodeDigits ByteArray.empty digits
+
 end LegalKernel.Runtime.HexFormat

@@ -111,15 +111,22 @@ impl L1 {
         self.ask(CHAIN, "bonds(uint256)", &[word(bond)])[..32] != [0; 32]
     }
 
-    /// The hashes of the blobs of a bond's claim, if it has made one.
-    pub(crate) fn claimed(&self, bond: u64) -> Option<Vec<u8>> {
+    /// What the chain logged when a bond made its claims.  The third topic is
+    /// the period.
+    pub(crate) fn claim_logs(&self, bond: u64) -> Vec<Value> {
         let topic = "Claimed(uint256,uint256,(uint256,uint256,bytes32,bytes32[],uint256,uint256))";
         let topics = [hex(&Keccak256::digest(topic)), hex(&word(bond))];
         let filter = json!([{
             "address": self.contract(CHAIN), "fromBlock": "0x0", "topics": topics,
         }]);
         let logs = self.node.call("eth_getLogs", &filter).unwrap();
-        let data = logs[0]["data"].as_str()?;
+        logs.as_array().unwrap().clone()
+    }
+
+    /// The hashes of the blobs of a bond's claim, if it has made one.
+    pub(crate) fn claimed(&self, bond: u64) -> Option<Vec<u8>> {
+        let logs = self.claim_logs(bond);
+        let data = logs.first()?["data"].as_str()?;
         Some(hex::decode(&data[2..]).unwrap().split_off(7 * 32))
     }
 

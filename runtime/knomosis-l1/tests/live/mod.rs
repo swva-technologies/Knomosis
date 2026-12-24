@@ -6,7 +6,7 @@
 // under certain conditions. See: https://github.com/swva-technologies/Knomosis/blob/main/LICENSE
 
 //! The whole suite on a local L1 node, deployed as on Sepolia, and what tests
-//! do with it.  `scripts/verify_posting.sh` starts the node.
+//! do with it.  `scripts/e2e.sh` starts the node.
 
 use std::io::{BufRead, BufReader, Write};
 use std::net::TcpListener;
@@ -136,7 +136,7 @@ impl L1 {
     /// a SKIPPED line) without the variable.
     pub(crate) fn open() -> Option<Self> {
         let Some(path) = std::env::var_os("KNOMOSIS_L1_MANIFEST") else {
-            eprintln!("SKIPPED: scripts/verify_posting.sh runs this test");
+            eprintln!("SKIPPED: scripts/e2e.sh runs this test");
             return None;
         };
         let manifest: Value = serde_json::from_slice(&std::fs::read(path).unwrap()).unwrap();

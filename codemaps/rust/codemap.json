@@ -15,11 +15,11 @@
       "**/*.rs"
     ],
     "digest_algorithm": "sha256",
-    "source_digest": "98a6f6c986d639698fea8427d2eca22f0a844b224e09b0ce87e3c53eb0b8f63d"
+    "source_digest": "88b5ba486ace66d9b8f84dd7599f1bd6bd309ad79503d0b40ac6d12921dc6847"
   },
   "summary": {
-    "module_count": 186,
-    "declaration_count": 4155
+    "module_count": 187,
+    "declaration_count": 4175
   },
   "modules": [
     {
@@ -17106,7 +17106,7 @@
         {
           "kind": "fn",
           "name": "map_error",
-          "line": 87,
+          "line": 92,
           "called": [
             "RouteOutcome",
             "SubmitError",
@@ -17120,7 +17120,7 @@
         {
           "kind": "fn",
           "name": "upstream_unavailable",
-          "line": 113,
+          "line": 118,
           "called": [
             "RouteOutcome",
             "into_outcome",
@@ -17130,7 +17130,7 @@
         {
           "kind": "fn",
           "name": "verdict_body",
-          "line": 121,
+          "line": 126,
           "called": [
             "RouteOutcome",
             "VerdictDto",
@@ -17141,7 +17141,7 @@
         {
           "kind": "mod",
           "name": "tests",
-          "line": 127,
+          "line": 132,
           "called": [
             "Verdict",
             "VerdictResponse"
@@ -17150,7 +17150,7 @@
         {
           "kind": "fn",
           "name": "ok",
-          "line": 132,
+          "line": 137,
           "called": [
             "SubmitError",
             "VerdictResponse",
@@ -17162,7 +17162,7 @@
         {
           "kind": "fn",
           "name": "ok_verdict_is_200_accepted",
-          "line": 146,
+          "line": 151,
           "called": [
             "_",
             "ok"
@@ -17171,7 +17171,7 @@
         {
           "kind": "fn",
           "name": "not_admissible_is_200_declined_with_reason",
-          "line": 160,
+          "line": 165,
           "called": [
             "_",
             "ok"
@@ -17180,7 +17180,7 @@
         {
           "kind": "fn",
           "name": "not_admissible_empty_reason_is_null",
-          "line": 173,
+          "line": 178,
           "called": [
             "_",
             "ok"
@@ -17189,23 +17189,24 @@
         {
           "kind": "fn",
           "name": "parse_error_is_400",
-          "line": 180,
+          "line": 185,
           "called": []
         },
         {
           "kind": "fn",
           "name": "busy_and_saturated_are_503_with_retry_after",
-          "line": 187,
+          "line": 192,
           "called": [
             "Err",
             "_",
+            "body",
             "ok"
           ]
         },
         {
           "kind": "fn",
           "name": "payload_too_large_is_413",
-          "line": 201,
+          "line": 210,
           "called": [
             "Err",
             "_",
@@ -17215,7 +17216,7 @@
         {
           "kind": "fn",
           "name": "connect_and_io_failures_are_502",
-          "line": 207,
+          "line": 216,
           "called": [
             "Err",
             "_",
@@ -17225,7 +17226,7 @@
         {
           "kind": "fn",
           "name": "timeout_is_504",
-          "line": 218,
+          "line": 227,
           "called": [
             "Err"
           ]
@@ -41610,7 +41611,7 @@
     {
       "module": "runtime::knomosis-l1::tests::claims::mod",
       "path": "runtime/knomosis-l1/tests/claims/mod.rs",
-      "declaration_count": 22,
+      "declaration_count": 23,
       "declarations": [
         {
           "kind": "const",
@@ -41735,11 +41736,11 @@
         },
         {
           "kind": "fn",
-          "name": "claimed",
-          "line": 114,
+          "name": "claim_logs",
+          "line": 115,
           "called": [
             "CHAIN",
-            "as_str",
+            "Value",
             "bond",
             "call",
             "contract",
@@ -41752,8 +41753,19 @@
         },
         {
           "kind": "fn",
-          "name": "claim",
+          "name": "claimed",
           "line": 126,
+          "called": [
+            "as_str",
+            "bond",
+            "claim_logs",
+            "logs"
+          ]
+        },
+        {
+          "kind": "fn",
+          "name": "claim",
+          "line": 133,
           "called": [
             "ActionKey",
             "BLOB_BYTES",
@@ -41789,7 +41801,7 @@
         {
           "kind": "struct",
           "name": "Story",
-          "line": 173,
+          "line": 180,
           "called": [
             "L1",
             "Node",
@@ -41801,7 +41813,7 @@
         {
           "kind": "fn",
           "name": "key",
-          "line": 183,
+          "line": 190,
           "called": [
             "ActionKey"
           ]
@@ -41809,13 +41821,13 @@
         {
           "kind": "impl",
           "name": "Story",
-          "line": 187,
+          "line": 194,
           "called": []
         },
         {
           "kind": "fn",
           "name": "begin",
-          "line": 190,
+          "line": 197,
           "called": [
             "ACCOUNT",
             "PERIOD_TURNS",
@@ -41843,7 +41855,7 @@
         {
           "kind": "fn",
           "name": "withdraw",
-          "line": 213,
+          "line": 220,
           "called": [
             "ACCOUNT",
             "PAID",
@@ -41862,7 +41874,7 @@
         {
           "kind": "fn",
           "name": "paid",
-          "line": 226,
+          "line": 233,
           "called": [
             "PAID",
             "Value",
@@ -41890,7 +41902,7 @@
         {
           "kind": "fn",
           "name": "truth",
-          "line": 246,
+          "line": 253,
           "called": [
             "PERIOD_TURNS",
             "RootsRequest",
@@ -41914,7 +41926,7 @@
         {
           "kind": "fn",
           "name": "cheat",
-          "line": 263,
+          "line": 270,
           "called": [
             "Truth",
             "address",
@@ -41935,7 +41947,7 @@
         {
           "kind": "fn",
           "name": "settled",
-          "line": 289,
+          "line": 296,
           "called": [
             "CHAIN",
             "PERIOD_TURNS",
@@ -43810,6 +43822,271 @@
             "turns",
             "wait_for",
             "waiting"
+          ]
+        }
+      ]
+    },
+    {
+      "module": "runtime::knomosis-l1::tests::live_stack",
+      "path": "runtime/knomosis-l1/tests/live_stack.rs",
+      "declaration_count": 19,
+      "declarations": [
+        {
+          "kind": "mod",
+          "name": "claims",
+          "line": 24,
+          "called": []
+        },
+        {
+          "kind": "mod",
+          "name": "host",
+          "line": 26,
+          "called": []
+        },
+        {
+          "kind": "mod",
+          "name": "live",
+          "line": 28,
+          "called": [
+            "ACCOUNT",
+            "Action",
+            "Address",
+            "Command",
+            "ETHER",
+            "EthAddress",
+            "FINAL",
+            "L1",
+            "Limits",
+            "NODE",
+            "PERIOD_TURNS",
+            "STAND_BLOCKS",
+            "TURN_BLOCKS",
+            "TcpListener",
+            "Value",
+            "claims",
+            "hex",
+            "host",
+            "json",
+            "key",
+            "period_closes",
+            "production_binary",
+            "start_of",
+            "word"
+          ]
+        },
+        {
+          "kind": "const",
+          "name": "TOKEN",
+          "line": 51,
+          "called": []
+        },
+        {
+          "kind": "const",
+          "name": "USER",
+          "line": 54,
+          "called": [
+            "ACCOUNT"
+          ]
+        },
+        {
+          "kind": "const",
+          "name": "PAID",
+          "line": 57,
+          "called": [
+            "Address",
+            "ETHER"
+          ]
+        },
+        {
+          "kind": "struct",
+          "name": "Stack",
+          "line": 60,
+          "called": []
+        },
+        {
+          "kind": "fn",
+          "name": "free_port",
+          "line": 67,
+          "called": [
+            "listener",
+            "local_addr"
+          ]
+        },
+        {
+          "kind": "impl",
+          "name": "Stack",
+          "line": 72,
+          "called": []
+        },
+        {
+          "kind": "fn",
+          "name": "start",
+          "line": 74,
+          "called": [
+            "L1",
+            "NODE",
+            "TOKEN",
+            "beacon",
+            "binary",
+            "free_port",
+            "get",
+            "join",
+            "name",
+            "path",
+            "root",
+            "until",
+            "watcher"
+          ]
+        },
+        {
+          "kind": "fn",
+          "name": "ask",
+          "line": 116,
+          "called": [
+            "Value",
+            "answer",
+            "as_bytes",
+            "body",
+            "head",
+            "len",
+            "parse",
+            "path",
+            "stream"
+          ]
+        },
+        {
+          "kind": "fn",
+          "name": "get",
+          "line": 132,
+          "called": [
+            "Value",
+            "ask",
+            "path"
+          ]
+        },
+        {
+          "kind": "fn",
+          "name": "balance",
+          "line": 137,
+          "called": [
+            "amount",
+            "as_str",
+            "get",
+            "parse",
+            "view"
+          ]
+        },
+        {
+          "kind": "impl",
+          "name": "Drop for Stack",
+          "line": 145,
+          "called": [
+            "Stack"
+          ]
+        },
+        {
+          "kind": "fn",
+          "name": "drop",
+          "line": 146,
+          "called": [
+            "_",
+            "collect",
+            "id",
+            "join",
+            "last",
+            "path",
+            "take",
+            "wait"
+          ]
+        },
+        {
+          "kind": "fn",
+          "name": "until",
+          "line": 165,
+          "called": []
+        },
+        {
+          "kind": "fn",
+          "name": "until_mined",
+          "line": 174,
+          "called": [
+            "L1",
+            "json",
+            "tell",
+            "until"
+          ]
+        },
+        {
+          "kind": "fn",
+          "name": "withdrawal",
+          "line": 183,
+          "called": [
+            "ActionKey",
+            "EthAddress",
+            "PAID",
+            "USER",
+            "action",
+            "amount",
+            "encode_signed_action",
+            "r",
+            "sender",
+            "sign_keccak256",
+            "signing_input"
+          ]
+        },
+        {
+          "kind": "fn",
+          "name": "a_deposit_comes_back_out",
+          "line": 197,
+          "called": [
+            "ACCOUNT",
+            "ETHER",
+            "FINAL",
+            "PAID",
+            "PERIOD_TURNS",
+            "STAND_BLOCKS",
+            "TURN_BLOCKS",
+            "USER",
+            "address",
+            "as_str",
+            "ask",
+            "balance",
+            "binary",
+            "bond",
+            "call",
+            "claim",
+            "claim_logs",
+            "claims",
+            "deposit",
+            "draw",
+            "enrich",
+            "enter",
+            "get",
+            "head",
+            "hex",
+            "inbox",
+            "join",
+            "json",
+            "jump_to",
+            "key",
+            "lock",
+            "marker",
+            "mine_to",
+            "path",
+            "period",
+            "period_closes",
+            "production_binary",
+            "send",
+            "signed",
+            "slots",
+            "start_of",
+            "submit",
+            "until",
+            "until_mined",
+            "verdict",
+            "watcher",
+            "withdrawal",
+            "word"
           ]
         }
       ]

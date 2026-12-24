@@ -261,7 +261,7 @@ def parseGlobalFlags (args : List String) : GlobalFlags :=
       { go rest with allowFallbackHash := true }
     | "--deployment-id" :: hex :: rest =>
       let f := go rest
-      match decodeHex hex with
+      match decodeHexArg hex with
       | some bs => { f with deploymentId := some bs }
       | none    =>
         f.withError s!"--deployment-id expects an even-length hex string, got {repr hex}"
@@ -269,7 +269,7 @@ def parseGlobalFlags (args : List String) : GlobalFlags :=
       GlobalFlags.withError {} "--deployment-id requires a value"
     | "--require-attestation" :: hex :: rest =>
       let f := go rest
-      match decodeHex hex with
+      match decodeHexArg hex with
       | some bs => { f with requiredAttestor := some bs }
       | none    =>
         f.withError

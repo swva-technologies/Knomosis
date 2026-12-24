@@ -83,6 +83,19 @@ def rejectsMalformedValues : TestCase := {
       throw <| IO.userError "BUG: --require-attestation with no value was accepted"
 }
 
+/-- A deployment manifest writes the id with a `0x` prefix, and it names the
+    same deployment as the id without one. -/
+def acceptsPrefixedHex : TestCase := {
+  name := "replay flags: a 0x-prefixed id is the id without the prefix"
+  body := do
+    let bare := parseGlobalFlags ["--deployment-id", "00ff", "log.bin"]
+    let prefixed := parseGlobalFlags ["--deployment-id", "0x00ff", "log.bin"]
+    if prefixed.flagError.isSome then
+      throw <| IO.userError "BUG: a 0x-prefixed --deployment-id was refused"
+    assertEq (expected := some ⟨#[0x00, 0xff]⟩) (actual := bare.deploymentId) "bare id"
+    assertEq (expected := bare.deploymentId) (actual := prefixed.deploymentId) "prefixed id"
+}
+
 /-- Well-formed flags parse, in any order, and leave exactly the
     positional arguments behind. -/
 def parsesWellFormedFlags : TestCase := {

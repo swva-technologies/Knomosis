@@ -243,11 +243,11 @@ publish it to your ops store) so the whole team wires to the same addresses.
 daemons in dependency order. Build the daemons first:
 
 ```bash
-./scripts/setup.sh --build                 # builds .lake/build/bin/knomosis
+./scripts/verify_release_crypto.sh         # leaves runtime/target/knomosis-production
 cd runtime && cargo build --release && cd ..
 ```
 
-Then start the stack (host → l1 → indexer → gateway) with
+Then start the stack (host → l1 → watcher → indexer → gateway) with
 an L1 node, `http://host[:port][/path]` for each of its two parts:
 
 ```bash
@@ -297,6 +297,13 @@ sequencer has run within a turn, those of other people's silent turns
 included.  The key pays for the transaction and for the batch's place, 2,000
 gas a slot, and the actions that run pay it back.  An action that its signer
 has spent meanwhile pays nothing.  It needs no seat, but an account.
+
+**Watching.**  The stack also compares every claim about the ledger's roots
+with what your node has.  With `WATCHER_KEY_FILE`, another key like the
+sequencer's that no other program uses, it has L1 delete the false ones; with
+`CLAIM=1` it claims every period too, under a bond that you lock by hand
+(`docs/fault_proof_runbook.md` §5 and §6).  The ledger needs at least one
+watcher that is not a sequencer's own.
 
 **Your node's address.**  The other nodes ask yours what it has run, and send
 it their users' actions in your turns.  Set `PEER_ADDR` to the address the host

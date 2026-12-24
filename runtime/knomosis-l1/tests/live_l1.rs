@@ -17,7 +17,7 @@
 //! At last both sequencers fail, and that node brings a client's action to L1
 //! itself, for which it is paid.
 //!
-//! `scripts/verify_posting.sh` starts the node and runs this test.  Without
+//! `scripts/e2e.sh` starts the node and runs this test.  Without
 //! `KNOMOSIS_L1_MANIFEST`, the deployment's manifest, it reports SKIPPED.
 
 #![cfg(unix)]

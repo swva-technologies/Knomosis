@@ -8,7 +8,7 @@
 //! `knomosis-host` over the production binary, and a client's side of it.
 //!
 //! The binary's path comes from `KNOMOSIS_PRODUCTION_BINARY`;
-//! `scripts/verify_secp256k1_link.sh` builds it and runs this test.  Without
+//! `scripts/e2e.sh` builds it and runs this test.  Without
 //! the variable the test reports SKIPPED, unless
 //! `KNOMOSIS_REQUIRE_PRODUCTION_BINARY=1`, which makes a missing binary a
 //! failure (the CI lane sets it).
