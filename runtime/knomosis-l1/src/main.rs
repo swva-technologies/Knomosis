@@ -7,7 +7,7 @@
 
 //! The `knomosis-l1` program; the library has the rest.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use knomosis_cli_common::exit::OperatorExitCode;
 
@@ -16,10 +16,15 @@ knomosis-l1: tells the ledger what L1's inbox has of each turn
 
 Usage:
   knomosis-l1 --l1-rpc <URL> --inbox <ADDRESS> --host-socket <PATH>
+              [--key-file <PATH>]
 
   --l1-rpc <URL>         the Ethereum node's JSON-RPC, http://host[:port][/path]
   --inbox <ADDRESS>      the KnomosisInbox contract
   --host-socket <PATH>   knomosis-host's --l1-socket
+  --key-file <PATH>      the L1 key, in hex, of an address with a sequencer's
+                         seat.  The ledger then takes signed actions in the
+                         turns of that seat, and they are posted to L1.
+                         Nobody but the owner may read the file.
   --help / -h            print this text
   --version / -v         print the version
 ";
@@ -33,12 +38,13 @@ enum Command {
         l1_rpc: String,
         inbox: [u8; 20],
         host_socket: PathBuf,
+        key_file: Option<PathBuf>,
     },
 }
 
 /// Read the command line, without the program's name.
 fn parse(mut args: impl Iterator<Item = String>) -> Result<Command, String> {
-    let (mut l1_rpc, mut inbox, mut host_socket) = (None, None, None);
+    let (mut l1_rpc, mut inbox, mut host_socket, mut key_file) = (None, None, None, None);
     while let Some(flag) = args.next() {
         let slot = match flag.as_str() {
             "--help" | "-h" => return Ok(Command::Help),
@@ -46,6 +52,7 @@ fn parse(mut args: impl Iterator<Item = String>) -> Result<Command, String> {
             "--l1-rpc" => &mut l1_rpc,
             "--inbox" => &mut inbox,
             "--host-socket" => &mut host_socket,
+            "--key-file" => &mut key_file,
             _ => return Err(format!("unknown flag {flag}")),
         };
         *slot = Some(args.next().ok_or(format!("{flag} needs a value"))?);
@@ -61,18 +68,47 @@ fn parse(mut args: impl Iterator<Item = String>) -> Result<Command, String> {
             .and_then(|bytes| bytes.try_into().ok())
             .ok_or(format!("not an address: {inbox}"))?,
         host_socket: host_socket.into(),
+        key_file: key_file.map(PathBuf::from),
     })
 }
 
+/// The key in a file that only its owner can read.
+#[cfg(unix)]
+fn read_key(path: &Path) -> Result<knomosis_action::key::ActionKey, String> {
+    use std::io::Read;
+    use std::os::unix::fs::PermissionsExt;
+
+    let shown = path.display();
+    let mut file = std::fs::File::open(path).map_err(|e| format!("{shown}: {e}"))?;
+    let mode = file
+        .metadata()
+        .map_err(|e| format!("{shown}: {e}"))?
+        .permissions()
+        .mode();
+    if mode & 0o077 != 0 {
+        return Err(format!("{shown} can be read by others: chmod 600 it"));
+    }
+    let mut text = String::new();
+    file.read_to_string(&mut text)
+        .map_err(|e| format!("{shown}: {e}"))?;
+    let text = text.trim();
+    hex::decode(text.strip_prefix("0x").unwrap_or(text))
+        .ok()
+        .and_then(|bytes| bytes.try_into().ok())
+        .and_then(|bytes| knomosis_action::key::ActionKey::from_private_bytes(&bytes).ok())
+        .ok_or(format!("{shown} does not hold a private key in hex"))
+}
+
 fn main() {
-    let (l1_rpc, address, host_socket) = match parse(std::env::args().skip(1)) {
+    let (l1_rpc, address, host_socket, key_file) = match parse(std::env::args().skip(1)) {
         Ok(Command::Help) => return print!("{USAGE}"),
         Ok(Command::Version) => return println!("knomosis-l1 v{}", env!("CARGO_PKG_VERSION")),
         Ok(Command::Follow {
             l1_rpc,
             inbox,
             host_socket,
-        }) => (l1_rpc, inbox, host_socket),
+            key_file,
+        }) => (l1_rpc, inbox, host_socket, key_file),
         Err(e) => {
             eprintln!("knomosis-l1: {e}\n\n{USAGE}");
             OperatorExitCode::GeneralFailure.terminate()
@@ -82,18 +118,37 @@ fn main() {
         eprintln!("knomosis-l1: no logging: {e}");
         OperatorExitCode::GeneralFailure.terminate()
     }
-    run(&l1_rpc, address, &host_socket).terminate()
+    run(&l1_rpc, address, &host_socket, key_file.as_deref()).terminate()
 }
 
 /// Follow the inbox; return only if it cannot be opened.
 #[cfg(unix)]
-fn run(l1_rpc: &str, address: [u8; 20], host_socket: &std::path::Path) -> OperatorExitCode {
+fn run(
+    l1_rpc: &str,
+    address: [u8; 20],
+    host_socket: &Path,
+    key_file: Option<&Path>,
+) -> OperatorExitCode {
     use knomosis_l1::follower::{follow, POLL};
     use knomosis_l1::inbox::Inbox;
+    use knomosis_l1::poster::Poster;
     use knomosis_l1::rpc::{L1Error, Rpc};
 
-    match Rpc::new(l1_rpc).and_then(|rpc| Inbox::open(rpc, address)) {
-        Ok(inbox) => follow(&inbox, host_socket, POLL),
+    let key = match key_file.map(read_key).transpose() {
+        Ok(key) => key,
+        Err(e) => {
+            tracing::error!(error = %e, "cannot read the key");
+            return OperatorExitCode::OperatorAction;
+        }
+    };
+    let opened = Rpc::new(l1_rpc)
+        .and_then(|rpc| Inbox::open(rpc, address))
+        .and_then(|inbox| {
+            let poster = key.map(|key| Poster::new(&inbox, key)).transpose()?;
+            Ok((inbox, poster))
+        });
+    match opened {
+        Ok((inbox, poster)) => follow(&inbox, host_socket, POLL, poster),
         Err(e) => {
             tracing::error!(error = %e, "cannot open the inbox");
             match e {
@@ -106,7 +161,7 @@ fn run(l1_rpc: &str, address: [u8; 20], host_socket: &std::path::Path) -> Operat
 
 /// The host's socket is a Unix one.
 #[cfg(not(unix))]
-fn run(_: &str, _: [u8; 20], _: &std::path::Path) -> OperatorExitCode {
+fn run(_: &str, _: [u8; 20], _: &Path, _: Option<&Path>) -> OperatorExitCode {
     eprintln!("knomosis-l1 needs a Unix system");
     OperatorExitCode::GeneralFailure
 }
@@ -119,19 +174,25 @@ mod tests {
         parse(line.split_whitespace().map(str::to_owned))
     }
 
-    /// All three flags are needed, with an address of 20 bytes.
+    /// Only the key is optional, and the address has 20 bytes.
     #[test]
     fn command_lines() {
         let address = "0x".to_owned() + &"ab".repeat(20);
         let all = format!("--l1-rpc http://a --inbox {address} --host-socket /s");
-        assert_eq!(
-            parsed(&all).unwrap(),
-            Command::Follow {
-                l1_rpc: "http://a".to_owned(),
-                inbox: [0xab; 20],
-                host_socket: "/s".into(),
-            }
-        );
+        for (line, key_file) in [
+            (all.clone(), None),
+            (format!("{all} --key-file /k"), Some("/k".into())),
+        ] {
+            assert_eq!(
+                parsed(&line).unwrap(),
+                Command::Follow {
+                    l1_rpc: "http://a".to_owned(),
+                    inbox: [0xab; 20],
+                    host_socket: "/s".into(),
+                    key_file,
+                }
+            );
+        }
         assert_eq!(parsed("-h"), Ok(Command::Help));
         assert_eq!(parsed("--version"), Ok(Command::Version));
         for bad in [
@@ -142,6 +203,27 @@ mod tests {
             &format!("{all} --state-file /x"),
         ] {
             assert!(parsed(bad).is_err(), "{bad}");
+        }
+    }
+
+    /// A key file is refused if others can read it or it holds no key.
+    #[cfg(unix)]
+    #[test]
+    fn key_files() {
+        use std::os::unix::fs::PermissionsExt;
+
+        let file = tempfile::NamedTempFile::new().unwrap();
+        let read = |text: &str, mode| {
+            std::fs::write(file.path(), text).unwrap();
+            std::fs::set_permissions(file.path(), std::fs::Permissions::from_mode(mode)).unwrap();
+            super::read_key(file.path()).map(|key| key.address())
+        };
+        let key = "42".repeat(32);
+        assert_eq!(read(&key, 0o600), read(&format!("0x{key}\n"), 0o400));
+        assert!(read(&key, 0o600).is_ok());
+        assert!(read(&key, 0o640).is_err());
+        for text in ["", "42", &"00".repeat(32), &"zz".repeat(32)] {
+            assert!(read(text, 0o600).is_err(), "{text}");
         }
     }
 }

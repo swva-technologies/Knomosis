@@ -147,6 +147,16 @@ pub(crate) fn bytes(value: &Value) -> Option<Vec<u8>> {
     hex::decode(value.as_str()?.strip_prefix("0x")?).ok()
 }
 
+/// A number as the node writes it.
+pub(crate) fn quantity(value: &Value) -> Option<u64> {
+    u64::from_str_radix(value.as_str()?.strip_prefix("0x")?, 16).ok()
+}
+
+/// Bytes as the node reads them.
+pub(crate) fn shown(bytes: &[u8]) -> String {
+    format!("0x{}", hex::encode(bytes))
+}
+
 #[cfg(test)]
 mod tests {
     use super::{L1Error, Rpc};

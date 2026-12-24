@@ -72,6 +72,7 @@ stack against that manifest, (3) expose the gateway to Licio's BFF.
 | An **Etherscan API key** (Sepolia) | For `--verify` source-verification → `ETHERSCAN_API_KEY` (one Etherscan v2 key verifies on every chain) |
 | Production **actor addresses** | attestor, sequencer, adjudicator set, and — if BOLD-enabled — the BOLD circuit-breaker/admin and the AMM disaster-recovery multisig signer set. See §4. |
 | An **L1 node of your own** | `knomosis-l1` reads the inbox through it over plain HTTP, and the ledger believes it → `L1_RPC_URL` (§6) |
+| A **sequencer's key** with ≥ 4.1 test-ETH | It buys the seat (a bond of 4 ETH) and pays for posting → `SEQUENCER_KEY_FILE` (§6) |
 
 Never put a funded private key in a committed file or in shell history for a
 value-bearing deployment.  `make deploy-sepolia` therefore prefers a Foundry
@@ -306,9 +307,26 @@ holds the stack up until Ctrl-C.
 **The ledger follows L1.**  `knomosis-l1` tells the ledger what the inbox
 holds for each turn: queued actions and deposits.  The ledger runs those
 first and takes signed actions behind them, so while `knomosis-l1` or its
-node is down for more than a minute, the host answers `Busy`.  A user
+node is down for more than a minute, the host answers `Busy`.  It answers
+the same in every turn that your seat does not hold.  A user
 appears on L2 through L1 alone: a deposit gives an address an account and a
 budget, and a queued `replaceKey` sets its key.
+
+**The seat.**  Whoever holds a turn takes its signed actions and posts them
+to L1.  Buy a seat with the key in `SEQUENCER_KEY_FILE`, a file with the key
+in hex that only you can read:
+
+```bash
+BOND=$(jq -r .contracts.KnomosisSequencerBond solidity/deployments/sepolia.json)
+cast send "$BOND" 'enter(uint256)' 0 --value 4ether \
+  --private-key "$(cat "$SEQUENCER_KEY_FILE")" --rpc-url "$SEPOLIA_RPC_URL"
+```
+
+It has turns from the second period after that, 6 to 12 hours later.
+`knomosis-l1` posts every turn that took an action, in the 5 minutes after
+the turn, and pays twice as much every 3 blocks until the transaction lands.
+Keep test-ETH on the address, and do not send other transactions from it.
+`cast send "$BOND" 'giveUp(uint256)' 0` ends the seat.
 
 **Genesis keys.**  `GENESIS_KEYS="ACTOR:PUBKEYHEX ..."` registers keys from
 the start (33-byte SEC1-compressed secp256k1 keys), such as the sequencer's.

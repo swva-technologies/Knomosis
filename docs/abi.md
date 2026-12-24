@@ -944,6 +944,7 @@ the client must drain.
 | `0` submit | CBE `SignedAction` | empty; the entry is on disk |
 | `1` state root | `POSITION` | the output of `replay-up-to` |
 | `2` follow | a turn (u64), a slot and a lease (u32 each), then the turn's list before that slot | the turn to send next and the number of log entries, in decimal |
+| `3` posting | a turn (u64) and the first slot its holder posts in (u32) | what the holder's blobs hold: 4 field elements of 32 bytes for each slot, in hex, without the empty slots after the last action |
 
 A reply is one status byte, then UTF-8 text: `0` success, `1` refused,
 `2` malformed request, `3` no action can be placed now.  A refused submission's text is
@@ -962,6 +963,9 @@ the order of their slots:
 | posted slots | `0`, the first slot (u64), their number (u32), 124 bytes each |
 | an inbox entry | `1`, its slot (u64), its account (u64), a length (u32), the action in its short form |
 
+The first slot of a run of posted slots is the first of a blob, and the
+blobs follow each other from there.
+
 A deposit is an entry of account 0.  An entry whose bytes are not one
 action does nothing.  Where the log says something else than the list, it
 is cut there, the rest of the list runs, and what the log held after that
@@ -978,6 +982,15 @@ turn followed.  An action goes behind the turn's entries, so none is
 taken before they are known: the lease is the number of seconds for which
 actions may still go into that turn, and past it the process answers
 `NoTurnOpen` until the client follows a turn again.
+
+An action takes slots of one blob.  Where it does not fit into what is left
+of a blob, it starts the next one.
+
+**Posting.**  When the next turn has been followed, nothing more goes into
+the one before, and `posting` gives what its holder posts
+(`LegalKernel/Runtime/Posting.lean`).  Whoever reads those blobs runs what
+the log ran (`postedSlots_run`).  A blob is 1,024 slots, and a posting takes
+whole segments of 8.
 
 **The log.**  The process holds an exclusive lock on the log; a second one
 refuses to start.  Every 256 entries it keeps
@@ -1345,8 +1358,8 @@ signs, or one it allows another actor to sign) and register its
     a client at the same UID needs no network listener.
 
 `knomosis-host` has one more socket, `--l1-socket <PATH>`, also of mode
-`0600`.  It carries `follow` requests of §8.2 and their replies from
-`knomosis-l1` to the kernel process, past the submission queue.
+`0600`.  It carries `follow` and `posting` requests of §8.2 and their
+replies between `knomosis-l1` and the kernel process, past the submission queue.
 
 Multiple transports may be configured simultaneously; the daemon
 runs one acceptor thread per transport and shares a single
@@ -3076,6 +3089,12 @@ An entry is fixed at least 64 blocks before its turn opens.  `knomosis-l1`
 reads a turn's logs when it opens, checks that the entries follow each
 other without a gap, and gives them to the ledger (§8.2).  `inbox_log.json`
 holds Lean, the contract and `knomosis-l1` to the same logs.
+
+The holder of turn `t` calls `post(t, segments)` in a transaction with the
+turn's blobs, in the 25 blocks after turn `t + 1` opens.  `knomosis-l1` does
+that with the key of a seat (`--key-file`).  If no inbox call has drawn for
+the next period by the middle of one, it calls `draw()`, because turns of a
+period without a draw have no holder.
 
 An account's number is handed out by the inbox to an L1 address.  The
 account sets, replaces or disables its key by queueing a `replaceKey` from

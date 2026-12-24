@@ -228,13 +228,21 @@ deploy-sepolia:
 
 # Local live-anvil deploy of the FULL BOLD+AMM suite against an in-script
 # MockBold (non-mainnet only).  Requires a running `anvil` on 127.0.0.1:8545.
+# Every role goes to accounts that anvil has the keys of.
+ANVIL_1 := 0x70997970C51812dc3A010C7d01b50e0d17dc79C8
+ANVIL_2 := 0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC
+ANVIL_3 := 0x90F79bf6EB2c4f870365E785982E1f101E93b906
+ANVIL_SET := $(ANVIL_1),$(ANVIL_2),$(ANVIL_3)
 .PHONY: deploy-local
 deploy-local:
 	mkdir -p deployments
 	KNOMOSIS_GENESIS_STATE_COMMIT=$$(cast keccak "knomosis.local.genesis" | sed "s/..$$/02/") \
 	KNOMOSIS_POLICY_TABLE=0x040000000000000000040000000000000000000100000000000000000100000000000000 \
+	KNOMOSIS_ATTESTOR=$(ANVIL_1) KNOMOSIS_SEQUENCER=$(ANVIL_2) \
+	KNOMOSIS_ADJUDICATORS=$(ANVIL_SET) KNOMOSIS_AMM_MULTISIG_SIGNERS=$(ANVIL_SET) \
+	KNOMOSIS_BOLD_BREAKER_SIGNERS=$(ANVIL_SET) KNOMOSIS_BOLD_ADMIN_SIGNERS=$(ANVIL_SET) \
 	forge script script/DeploySepoliaLocal.s.sol \
-		--rpc-url anvil --broadcast \
+		--rpc-url anvil --broadcast --slow \
 		--private-key 0xac0974bec39a17e36ba4a6b4d238ff944bacb478cbed5efcae784d7bf4f2ff80
 
 .PHONY: clean

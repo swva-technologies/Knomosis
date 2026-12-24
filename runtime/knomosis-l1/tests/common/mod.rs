@@ -18,6 +18,9 @@ use serde_json::{json, Value};
 /// The contract's address.
 pub(crate) const ADDRESS: [u8; 20] = [0xA1; 20];
 
+/// Its seats' contract.
+const SEATS: [u8; 20] = [0xC3; 20];
+
 /// The block that turn 0 opens in.
 const START: u64 = 1000;
 
@@ -39,6 +42,16 @@ pub(crate) struct Log {
 pub(crate) struct Chain {
     /// The newest block, counted from [`START`].
     pub(crate) head: u64,
+    /// Who holds every turn.
+    pub(crate) holder: [u8; 20],
+    /// Whether every period has its randomness.
+    pub(crate) drawn: bool,
+    /// The slot after the last one taken, in every turn.
+    pub(crate) slots: u64,
+    /// How many transactions of any address have landed.
+    pub(crate) nonce: u64,
+    /// Every transaction sent to the node.
+    pub(crate) sent: Vec<String>,
     /// Every log.
     pub(crate) logs: Vec<Log>,
 }
@@ -49,14 +62,32 @@ fn hex(bytes: &[u8]) -> String {
 
 impl Chain {
     /// What a node answers to a call.
-    fn answer(&self, method: &str, params: &Value) -> Value {
+    fn answer(&mut self, method: &str, params: &Value) -> Value {
         match method {
             "eth_blockNumber" => json!(format!("{:#x}", START + self.head)),
+            "eth_chainId" => json!("0x1"),
+            "eth_getBlockByNumber" => json!({"baseFeePerGas": "0x64"}),
+            "eth_maxPriorityFeePerGas" => json!("0x3"),
+            "eth_blobBaseFee" => json!("0x7"),
+            "eth_getTransactionCount" => json!(format!("{:#x}", self.nonce)),
+            "eth_sendRawTransaction" => {
+                self.sent.push(params[0].as_str().unwrap().to_owned());
+                json!(hex(&[0; 32]))
+            }
             "eth_call" => {
-                assert_eq!(params[0]["to"], hex(&ADDRESS));
-                // The selector of `START()`, as `cast sig` gives it.
-                assert_eq!(params[0]["data"], "0xba9a061a");
-                json!(format!("{START:#066x}"))
+                let (selector, _) = params[0]["data"].as_str().unwrap().split_at(10);
+                let word = |bytes: &[u8]| json!(format!("0x{:0>64}", hex::encode(bytes)));
+                // The selectors are `cast sig`'s.
+                let (to, answer) = match selector {
+                    "0xba9a061a" => (ADDRESS, word(&START.to_be_bytes())),
+                    "0x94736694" => (ADDRESS, word(&SEATS)),
+                    "0x82f4eab1" => (ADDRESS, word(&[self.drawn.into()])),
+                    "0x387dd9e9" => (ADDRESS, word(&self.slots.to_be_bytes())),
+                    "0x039ac391" => (SEATS, word(&self.holder)),
+                    other => panic!("the follower called {other}"),
+                };
+                assert_eq!(params[0]["to"], hex(&to));
+                answer
             }
             "eth_getLogs" => {
                 let filter = &params[0];

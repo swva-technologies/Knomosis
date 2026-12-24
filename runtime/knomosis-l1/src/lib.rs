@@ -11,14 +11,22 @@
 //! so once a turn has opened its entries are known and stay.  This program
 //! reads them from the logs of `KnomosisInbox` ([`inbox`]) over an Ethereum
 //! node's JSON-RPC ([`rpc`]) and has the kernel follow them, turn by turn
-//! ([`follower`]).  The kernel takes signed actions into the newest turn
-//! behind them.
+//! ([`follower`]).
 //!
-//! It keeps nothing: the kernel says which turn it wants next.  What it
-//! trusts is the node it asks, which should be the operator's own.
+//! With the key of a sequencer's seat it has the kernel take signed actions
+//! into the turns that the seat holds, behind their entries, and posts them
+//! to L1 when a turn is over ([`poster`]).  Without one the node only
+//! follows, because an action that it took could not reach L1.
+//!
+//! It keeps nothing that a restart would need: the kernel says which turn it
+//! wants next, and L1 what is posted.  What it trusts is the node it asks,
+//! which should be the operator's own.
 
 pub mod inbox;
 pub mod rpc;
+pub mod transaction;
 
 #[cfg(unix)]
 pub mod follower;
+#[cfg(unix)]
+pub mod poster;

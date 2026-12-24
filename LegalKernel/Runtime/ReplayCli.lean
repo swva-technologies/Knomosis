@@ -217,30 +217,6 @@ def checkHashGrade (allowFallback : Bool) : IO Bool := do
                    opt in for explicit test runs."
     pure false
 
-/-- AR.2.6: shared hex-decoding helpers (copy of `Main.lean`'s
-    versions; duplicated so each binary remains independent). -/
-def hexCharToNibble (c : Char) : Option Nat :=
-  if c ≥ '0' && c ≤ '9' then some (c.toNat - '0'.toNat)
-  else if c ≥ 'a' && c ≤ 'f' then some (10 + c.toNat - 'a'.toNat)
-  else if c ≥ 'A' && c ≤ 'F' then some (10 + c.toNat - 'A'.toNat)
-  else none
-
-/-- AR.2.6: hex → ByteArray.  Even length, lower/upper case. -/
-def decodeHexString (s : String) : Option ByteArray := Id.run do
-  let cs := s.toList
-  if cs.length % 2 ≠ 0 then return none
-  let mut bytes : List UInt8 := []
-  let mut idx : Nat := 0
-  let csA := cs.toArray
-  while idx < cs.length do
-    let hi := hexCharToNibble (csA[idx]!)
-    let lo := hexCharToNibble (csA[idx + 1]!)
-    match hi, lo with
-    | some h, some l => bytes := bytes ++ [(h * 16 + l).toUInt8]
-    | _, _ => return none
-    idx := idx + 2
-  return some (ByteArray.mk bytes.toArray)
-
 /-- The parsed global-flag state.
 
     `flagError` is the fail-closed channel: a malformed flag value or
@@ -285,7 +261,7 @@ def parseGlobalFlags (args : List String) : GlobalFlags :=
       { go rest with allowFallbackHash := true }
     | "--deployment-id" :: hex :: rest =>
       let f := go rest
-      match decodeHexString hex with
+      match decodeHex hex with
       | some bs => { f with deploymentId := some bs }
       | none    =>
         f.withError s!"--deployment-id expects an even-length hex string, got {repr hex}"
@@ -293,7 +269,7 @@ def parseGlobalFlags (args : List String) : GlobalFlags :=
       GlobalFlags.withError {} "--deployment-id requires a value"
     | "--require-attestation" :: hex :: rest =>
       let f := go rest
-      match decodeHexString hex with
+      match decodeHex hex with
       | some bs => { f with requiredAttestor := some bs }
       | none    =>
         f.withError

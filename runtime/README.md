@@ -55,12 +55,13 @@ it needs.  Current state:
     write them.  Library.  The `Action` mirror, its CBE encoder, the
     message a signature covers, a signing key, and the policy table's
     decoder, each held to a Lean-authored corpus (`tests/`).
-  * **`knomosis-l1`** — the ledger's eyes on L1
+  * **`knomosis-l1`** — the ledger's connection to L1
     (`docs/planning/node_design.md`).  Library + binary.  When a turn
     opens it reads the turn's queue and deposits from the logs of
     `KnomosisInbox`, over a node's JSON-RPC, and gives them to the
-    ledger through `knomosis-host --l1-socket`.  It keeps no state and
-    signs nothing.
+    ledger through `knomosis-host --l1-socket`.  With `--key-file`, the
+    key of a sequencer's seat, it lets the ledger take signed actions in
+    that seat's turns and posts them to L1 in blobs.  It keeps no state.
   * **`knomosis-host`** — RH-C network adaptor.  Library + binary.
     Listens on TCP / TLS-on-TCP (via `rustls` + `aws-lc-rs`) /
     Unix-socket and accepts length-prefixed CBE-encoded
@@ -75,10 +76,10 @@ it needs.  Current state:
     its own thread and replaces a process that fails.  Used by
     `knomosis-host`.
   * **`knomosis-blob`** — action data in EIP-4844 blobs
-    (`docs/planning/blob_da_design.md`).  Library.  Writes signed
-    actions in their short form, lays them out in slots and blobs, and
-    makes the commitments and proofs L1 checks, with `c-kzg`.  For the
-    batch poster and the watcher; the host does not link it.
+    (`docs/planning/blob_da_design.md`).  Library.  Makes the
+    commitments and proofs L1 checks, with `c-kzg`; what a blob holds is
+    written by Lean.  For `knomosis-l1` and the watcher; the host does
+    not link it.
   * **`knomosis-event-subscribe`** — RH-D event-subscription
     server.  Library + binary.  Tails Knomosis's transition log,
     extracts deployment-facing events via the Lean `knomosis`
@@ -220,11 +221,8 @@ runtime/
 │
 ├── knomosis-blob/                      — action data in blobs (library)
 │   ├── src/
-│   │   ├── posted.rs                — CBE signed action → short form
-│   │   ├── slots.rs                 — slots and blobs
 │   │   └── proofs.rs                — commitments, cell and element proofs
 │   └── tests/
-│       ├── lean_slots.rs            — held to `blob_slots.json`
 │       └── proofs.rs                — compared with `rust_eth_kzg`
 │
 ├── knomosis-action/                   — the ledger's actions (library)
@@ -238,14 +236,18 @@ runtime/
 │       ├── cross_stack_policy_table.rs — held to `policy_table.json`
 │       ├── lean_encoders.rs         — held to `signing_input.json`
 │       └── property.rs              — proptest invariants
-├── knomosis-l1/                       — the ledger's follower of L1
+├── knomosis-l1/                       — the ledger's connection to L1
 │   ├── src/
 │   │   ├── rpc.rs                   — Ethereum JSON-RPC over HTTP
 │   │   ├── inbox.rs                 — the inbox's logs → a turn's list
 │   │   ├── follower.rs              — turn after turn, to the host's socket
+│   │   ├── poster.rs                — posts a seat's turns, and draws
+│   │   ├── transaction.rs           — L1 transactions, with blobs or without
 │   │   └── main.rs                  — the command line
 │   └── tests/
 │       ├── inbox_log.rs             — held to `inbox_log.json`
+│       ├── live_l1.rs               — a seat on real contracts, on `anvil`
+│       ├── poster.rs                — what is sent, and when
 │       └── production_kernel.rs     — a user who arrives through L1 alone
 ├── knomosis-event-subscribe/           — RH-D event subscription server
 │   ├── Cargo.toml

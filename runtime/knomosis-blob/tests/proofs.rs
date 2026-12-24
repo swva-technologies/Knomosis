@@ -8,25 +8,23 @@
 //! Commitments and openings against `rust_eth_kzg`, a second prover and
 //! verifier with its own copy of the trusted setup.
 
-use knomosis_blob::{pack, BlobProver, ProofError, BLOB_BYTES};
+use knomosis_blob::{BlobProver, ProofError, BLOB_BYTES};
 use rust_eth_kzg::DASContext;
 
 /// A blob with content in every element.
 fn full_blob() -> Vec<u8> {
     let mut state = 1_u64;
-    let actions: Vec<Vec<u8>> = (0..1024)
-        .map(|_| {
-            (0..123)
-                .map(|_| {
-                    state = state.wrapping_mul(0x5851_f42d_4c95_7f2d).wrapping_add(1);
-                    state.to_be_bytes()[0]
-                })
-                .collect()
+    (0..BLOB_BYTES)
+        .map(|i| {
+            state = state.wrapping_mul(0x5851_f42d_4c95_7f2d).wrapping_add(1);
+            // An element is below the order of the field if its top byte is 0.
+            if i % 32 == 0 {
+                0
+            } else {
+                state.to_be_bytes()[0]
+            }
         })
-        .collect();
-    let blobs = pack(&actions).unwrap();
-    assert_eq!(blobs.len(), 1);
-    blobs[0].bytes.clone()
+        .collect()
 }
 
 /// Whether an `EIP-2537` point is the point `compressed` names, sign included.
@@ -57,6 +55,7 @@ fn two_libraries_agree_on_a_full_blob() {
     let (cells, proofs) = other.compute_cells_and_kzg_proofs(as_blob(&blob)).unwrap();
     let opening = prover.open_cells(0, 64).unwrap();
     assert!(same_point(&opening.commitment, &prover.commitment()));
+    assert_eq!(prover.cell_proofs().unwrap(), proofs);
     assert_eq!(opening.elements.concat(), blob);
     for cell in 0..64 {
         assert_eq!(cells[cell][..], blob[2048 * cell..2048 * (cell + 1)]);

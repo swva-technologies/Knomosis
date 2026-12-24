@@ -93,23 +93,10 @@ structure Entry where
 
 /-! ## Hex → bytes -/
 
-/-- Parse one lowercase hex nibble to its 0–15 value (0 on a
-    non-hex char; the embedded vectors below are well-formed). -/
-def hexNibble (c : Char) : UInt8 :=
-  let n := c.toNat
-  if n ≥ '0'.toNat ∧ n ≤ '9'.toNat then UInt8.ofNat (n - '0'.toNat)
-  else if n ≥ 'a'.toNat ∧ n ≤ 'f'.toNat then UInt8.ofNat (n - 'a'.toNat + 10)
-  else 0
-
-/-- Fold a char list (pairs of hex nibbles) into bytes, accumulator
-    reversed at the base case. -/
-partial def bytesOfHexAux : List Char → List UInt8 → List UInt8
-  | a :: b :: rest, acc => bytesOfHexAux rest (((hexNibble a) * 16 + hexNibble b) :: acc)
-  | _,              acc => acc.reverse
-
-/-- Parse a `0x`-less lowercase hex string into a `ByteArray`. -/
-def bytesOfHex (s : String) : ByteArray :=
-  ByteArray.mk (bytesOfHexAux s.toList []).toArray
+/-- An embedded vector's bytes.  One that is not hex becomes empty, which the
+    corpus comparison catches. -/
+def vectorBytes (s : String) : ByteArray :=
+  (LegalKernel.Runtime.HexFormat.decodeHex s).getD ByteArray.empty
 
 /-! ## Real secp256k1 test vectors
 
@@ -166,11 +153,11 @@ def realVectors : List (String × String × String × Outcome) :=
     `digest ‖ digest` (64 bytes); see the corpus docstring. -/
 def mkRealEntry : (String × String × String × Outcome) → Entry
   | (signerHex, digestHex, sigHex, out) =>
-    let digest := bytesOfHex digestHex
-    { expectedSigner     := bytesOfHex signerHex
+    let digest := vectorBytes digestHex
+    { expectedSigner     := vectorBytes signerHex
     , uncompressedPubkey := digest.append digest
     , digest             := digest
-    , sig                := bytesOfHex sigHex
+    , sig                := vectorBytes sigHex
     , outcome            := out
     }
 
@@ -260,12 +247,12 @@ def tests : List TestCase :=
         let content := json.encode
         writeHashDependentFixture fixtureName content
     }
-  , { name := "F.1.2: bytesOfHex parses a known vector (anchors the corpus parser)"
+  , { name := "F.1.2: vectorBytes parses a known vector (anchors the corpus parser)"
     , body := do
         -- The corpus is embedded as hex; anchor the parser to ground truth
         -- so a parser regression cannot silently corrupt the real vectors.
-        if bytesOfHex "00ff10ab" ≠ ByteArray.mk #[0x00, 0xff, 0x10, 0xab] then
-          throw <| IO.userError "bytesOfHex parse mismatch"
+        if vectorBytes "00ff10ab" ≠ ByteArray.mk #[0x00, 0xff, 0x10, 0xab] then
+          throw <| IO.userError "vectorBytes parse mismatch"
         -- The recovery cross-check is hash-INDEPENDENT (real precomputed
         -- secp256k1 vectors), so — unlike the FNV-era design — the Solidity
         -- consumer runs it unconditionally rather than gating on

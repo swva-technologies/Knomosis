@@ -14,7 +14,8 @@ use std::time::Duration;
 
 use knomosis_kernel_process::wire::{read_reply, write_request, Followed, Status, WireError};
 
-use crate::inbox::{follow_request, Inbox};
+use crate::inbox::{follow_request, Inbox, TURN_BLOCKS};
+use crate::poster::Poster;
 use crate::rpc::L1Error;
 
 /// How long to wait before asking L1 again: one of its slots.
@@ -53,25 +54,38 @@ impl From<std::io::Error> for FollowError {
 }
 
 /// Have the kernel behind the host's `--l1-socket` follow the inbox, for
-/// ever.  Whatever fails is tried again after [`POLL`].
-pub fn follow(inbox: &Inbox, socket: &Path, poll: Duration) -> ! {
+/// ever, and post what it takes for the `poster`'s seat.  Whatever fails is
+/// tried again after `poll`.
+pub fn follow(inbox: &Inbox, socket: &Path, poll: Duration, mut poster: Option<Poster>) -> ! {
     loop {
-        let Err(error) = session(inbox, socket, poll);
+        let Err(error) = session(inbox, socket, poll, poster.as_mut());
         tracing::warn!(%error, "not following L1; trying again");
         std::thread::sleep(poll);
     }
 }
 
 /// Follow the inbox over one connection until something fails.
-fn session(inbox: &Inbox, socket: &Path, poll: Duration) -> Result<Infallible, FollowError> {
+fn session(
+    inbox: &Inbox,
+    socket: &Path,
+    poll: Duration,
+    mut poster: Option<&mut Poster>,
+) -> Result<Infallible, FollowError> {
     let mut host = UnixStream::connect(socket)?;
     // The kernel does nothing with a turn past the one it wants, and says
     // which that is.
     let mut wanted = u64::MAX;
     loop {
-        let open = inbox.open_turn()?;
+        let head = inbox.head()?;
+        let open = head / TURN_BLOCKS;
         let turn = wanted.min(open);
-        let request = follow_request(turn, LEASE, inbox.entries(turn)?)?;
+        // Only the holder of a turn can bring an action into it.
+        let ours = match &poster {
+            Some(poster) => poster.holds(inbox, turn)?,
+            None => false,
+        };
+        let lease = if ours { LEASE } else { 0 };
+        let request = follow_request(turn, lease, inbox.entries(turn)?)?;
         write_request(&mut host, &request.payload())?;
         let reply = read_reply(&mut host)?;
         if reply.status != Status::Ok {
@@ -93,6 +107,11 @@ fn session(inbox: &Inbox, socket: &Path, poll: Duration) -> Result<Infallible, F
             );
         }
         if wanted > open {
+            if let Some(poster) = &mut poster {
+                if let Err(error) = poster.tend(inbox, &mut host, head) {
+                    tracing::warn!(%error, "nothing sent to L1; trying again");
+                }
+            }
             std::thread::sleep(poll);
         }
     }

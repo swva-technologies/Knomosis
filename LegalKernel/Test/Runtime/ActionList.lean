@@ -74,6 +74,9 @@ def ranges : TestCase := {
     assertEq (entries ++ (List.range 8).map fun i => (base + 16 + i, s!"p{8 - i}"))
       (shown filled 120) "all three"
     assertEq entries (shown (filled.dropLast) 120) "nobody posts"
+    let twoBlobs := shown (seated ++ [call 21 3601 (.post 120 (blank 1032))]) 120
+    assertEq [(base + 1023, "p1"), (base + 1024, "p8")] ((twoBlobs.drop 1023).take 2)
+      "an action does not run on into the next blob"
     assertEq [] (shown filled 121) "the next turn is empty"
     let inbox := L1Inbox.ofCalls rules filled
     assertEq 24 (inbox.slotsOf 120) "its slots"

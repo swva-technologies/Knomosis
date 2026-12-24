@@ -6,7 +6,7 @@
 
 [package]
 name = "knomosis-l1"
-description = "Tells the ledger what L1's inbox has of each turn."
+description = "Tells the ledger what L1's inbox has of each turn, and posts the turns of a sequencer's seat."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -15,6 +15,8 @@ repository.workspace = true
 publish.workspace = true
 
 [dependencies]
+knomosis-action = { path = "../knomosis-action" }
+knomosis-blob = { path = "../knomosis-blob" }
 knomosis-cli-common = { workspace = true }
 knomosis-kernel-process = { path = "../knomosis-kernel-process" }
 hex = { workspace = true }
@@ -24,7 +26,6 @@ thiserror = { workspace = true }
 tracing = { workspace = true }
 
 [dev-dependencies]
-knomosis-action = { path = "../knomosis-action" }
 knomosis-host = { path = "../knomosis-host" }
 proptest = { workspace = true }
 tempfile = { workspace = true }

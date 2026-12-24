@@ -15,11 +15,11 @@
       "**/*.rs"
     ],
     "digest_algorithm": "sha256",
-    "source_digest": "b7f4d2b4394200ec0504aa16d9b5f822b5a814b2d525aa3ce8f61eefaeb25fe4"
+    "source_digest": "ae6ca4b8cfc931fc7a31acdbba04ef7343634a25ff0eb97e92726ba8fe459b76"
   },
   "summary": {
-    "module_count": 181,
-    "declaration_count": 4241
+    "module_count": 183,
+    "declaration_count": 4254
   },
   "modules": [
     {
@@ -591,7 +591,8 @@
           "line": 624,
           "called": [
             "actor",
-            "encode_action"
+            "encode_action",
+            "expected"
           ]
         },
         {
@@ -622,6 +623,7 @@
             "deposit_with_fee",
             "encode_action",
             "encode_u64",
+            "expected",
             "len",
             "push",
             "to_le_bytes"
@@ -650,7 +652,8 @@
           "line": 705,
           "called": [
             "action",
-            "encode_action"
+            "encode_action",
+            "expected"
           ]
         },
         {
@@ -661,6 +664,7 @@
             "action",
             "amount",
             "encode_action",
+            "expected",
             "r"
           ]
         },
@@ -702,7 +706,7 @@
     {
       "module": "runtime::knomosis-action::src::key",
       "path": "runtime/knomosis-action/src/key.rs",
-      "declaration_count": 17,
+      "declaration_count": 18,
       "declarations": [
         {
           "kind": "const",
@@ -778,8 +782,17 @@
         },
         {
           "kind": "fn",
+          "name": "address",
+          "line": 64,
+          "called": [
+            "as_bytes",
+            "hash"
+          ]
+        },
+        {
+          "kind": "fn",
           "name": "sign_keccak256",
-          "line": 65,
+          "line": 76,
           "called": [
             "SIGNATURE_LEN",
             "_",
@@ -789,7 +802,7 @@
         {
           "kind": "mod",
           "name": "tests",
-          "line": 84,
+          "line": 95,
           "called": [
             "ActionKey",
             "InvalidKey",
@@ -799,7 +812,7 @@
         {
           "kind": "fn",
           "name": "key",
-          "line": 89,
+          "line": 100,
           "called": [
             "ActionKey"
           ]
@@ -807,7 +820,7 @@
         {
           "kind": "fn",
           "name": "keys_out_of_range_are_refused",
-          "line": 97,
+          "line": 108,
           "called": [
             "InvalidKey",
             "bytes"
@@ -816,8 +829,9 @@
         {
           "kind": "fn",
           "name": "public_key_of_one_is_the_generator",
-          "line": 108,
+          "line": 120,
           "called": [
+            "address",
             "key",
             "public_key_compressed"
           ]
@@ -825,7 +839,7 @@
         {
           "kind": "fn",
           "name": "signatures_verify_on_the_ledger",
-          "line": 118,
+          "line": 134,
           "called": [
             "SIGNATURE_LEN",
             "key",
@@ -837,7 +851,7 @@
         {
           "kind": "fn",
           "name": "debug_shows_nothing",
-          "line": 133,
+          "line": 149,
           "called": [
             "key"
           ]
@@ -943,7 +957,9 @@
           "kind": "enum",
           "name": "PolicyTableError",
           "line": 95,
-          "called": []
+          "called": [
+            "expected"
+          ]
         },
         {
           "kind": "struct",
@@ -978,6 +994,7 @@
             "Err",
             "HEAD_LEN",
             "PolicyTableError",
+            "expected",
             "tag",
             "take"
           ]
@@ -1002,6 +1019,7 @@
             "CBE_TAG_AMOUNT",
             "Err",
             "PolicyTableError",
+            "expected",
             "take"
           ]
         },
@@ -1453,6 +1471,7 @@
             "Word",
             "action",
             "actor",
+            "address",
             "amount",
             "as_bytes",
             "id",
@@ -1472,7 +1491,6 @@
             "_",
             "action",
             "as_bytes",
-            "fields",
             "id",
             "keccak",
             "typed_fields"
@@ -1784,7 +1802,6 @@
             "_",
             "actor",
             "amount",
-            "fields",
             "id",
             "is_empty",
             "r",
@@ -2528,6 +2545,7 @@
           "line": 48,
           "called": [
             "checked_add",
+            "expected",
             "max",
             "to_u128"
           ]
@@ -4624,6 +4642,7 @@
           "name": "ReportError",
           "line": 202,
           "called": [
+            "expected",
             "from",
             "path"
           ]
@@ -4655,6 +4674,7 @@
             "Err",
             "ReportError",
             "bytes",
+            "expected",
             "path",
             "report",
             "validate_loaded"
@@ -6153,276 +6173,18 @@
     {
       "module": "runtime::knomosis-blob::src::lib",
       "path": "runtime/knomosis-blob/src/lib.rs",
-      "declaration_count": 3,
+      "declaration_count": 1,
       "declarations": [
         {
           "kind": "mod",
-          "name": "posted",
-          "line": 19,
-          "called": []
-        },
-        {
-          "kind": "mod",
           "name": "proofs",
-          "line": 20,
-          "called": []
-        },
-        {
-          "kind": "mod",
-          "name": "slots",
-          "line": 21,
+          "line": 13,
           "called": [
             "BLOB_BYTES",
             "BlobProver",
             "CellOpening",
-            "ELEMENTS_PER_SLOT",
             "ElementOpening",
-            "MAX_ACTION_SLOTS",
-            "PackedBlob",
-            "PostError",
-            "ProofError",
-            "SLOTS_PER_BLOB",
-            "SLOT_BYTES",
-            "Slot",
-            "SlotError",
-            "pack",
-            "post_signed_action",
-            "posted",
-            "proofs",
-            "to_slots"
-          ]
-        }
-      ]
-    },
-    {
-      "module": "runtime::knomosis-blob::src::posted",
-      "path": "runtime/knomosis-blob/src/posted.rs",
-      "declaration_count": 23,
-      "declarations": [
-        {
-          "kind": "const",
-          "name": "SIGNATURE_BYTES",
-          "line": 15,
-          "called": []
-        },
-        {
-          "kind": "const",
-          "name": "KEY_BYTES",
-          "line": 17,
-          "called": []
-        },
-        {
-          "kind": "const",
-          "name": "ADDRESS_BYTES",
-          "line": 19,
-          "called": []
-        },
-        {
-          "kind": "const",
-          "name": "HASH_BYTES",
-          "line": 21,
-          "called": []
-        },
-        {
-          "kind": "const",
-          "name": "TRAILER_BYTES",
-          "line": 23,
-          "called": [
-            "SIGNATURE_BYTES"
-          ]
-        },
-        {
-          "kind": "const",
-          "name": "TAG_UINT",
-          "line": 25,
-          "called": []
-        },
-        {
-          "kind": "const",
-          "name": "TAG_BYTES",
-          "line": 26,
-          "called": []
-        },
-        {
-          "kind": "const",
-          "name": "TAG_AMOUNT",
-          "line": 27,
-          "called": []
-        },
-        {
-          "kind": "enum",
-          "name": "PostError",
-          "line": 31,
-          "called": []
-        },
-        {
-          "kind": "enum",
-          "name": "Field",
-          "line": 42,
-          "called": [
-            "Amount"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "fields",
-          "line": 56,
-          "called": [
-            "Amount",
-            "Field",
-            "KEY_BYTES",
-            "_"
-          ]
-        },
-        {
-          "kind": "const",
-          "name": "ROOM_KINDS",
-          "line": 78,
-          "called": []
-        },
-        {
-          "kind": "fn",
-          "name": "room_fields",
-          "line": 81,
-          "called": [
-            "ADDRESS_BYTES",
-            "Err",
-            "HASH_BYTES",
-            "PostError",
-            "Reader",
-            "TAG_AMOUNT",
-            "_",
-            "action",
-            "bytes",
-            "charter",
-            "len",
-            "number",
-            "uint",
-            "uints"
-          ]
-        },
-        {
-          "kind": "struct",
-          "name": "Reader",
-          "line": 110,
-          "called": []
-        },
-        {
-          "kind": "impl",
-          "name": "Reader<'a>",
-          "line": 112,
-          "called": [
-            "Reader"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "take",
-          "line": 113,
-          "called": [
-            "PostError",
-            "head",
-            "tail"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "number",
-          "line": 120,
-          "called": [
-            "Err",
-            "PostError",
-            "tag",
-            "take"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "uint",
-          "line": 127,
-          "called": [
-            "PostError",
-            "TAG_UINT",
-            "_",
-            "number",
-            "payload"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "uints",
-          "line": 135,
-          "called": [
-            "PostError",
-            "_",
-            "count",
-            "drop",
-            "uint"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "any_bytes",
-          "line": 140,
-          "called": [
-            "PostError",
-            "TAG_BYTES",
-            "_",
-            "number",
-            "payload",
-            "take"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "bytes",
-          "line": 147,
-          "called": [
-            "Err",
-            "PostError",
-            "any_bytes",
-            "len"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "push_short",
-          "line": 159,
-          "called": [
-            "payload",
-            "push"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "post_signed_action",
-          "line": 173,
-          "called": [
-            "ADDRESS_BYTES",
-            "Err",
-            "PostError",
-            "ROOM_KINDS",
-            "Reader",
-            "SIGNATURE_BYTES",
-            "TAG_AMOUNT",
-            "TAG_UINT",
-            "TRAILER_BYTES",
-            "_",
-            "action",
-            "any_bytes",
-            "bytes",
-            "checked_sub",
-            "contains",
-            "fields",
-            "is_empty",
-            "key",
-            "len",
-            "number",
-            "push",
-            "push_short",
-            "room_fields",
-            "take",
-            "uint"
+            "ProofError"
           ]
         }
       ]
@@ -6430,26 +6192,32 @@
     {
       "module": "runtime::knomosis-blob::src::proofs",
       "path": "runtime/knomosis-blob/src/proofs.rs",
-      "declaration_count": 23,
+      "declaration_count": 26,
       "declarations": [
         {
           "kind": "const",
-          "name": "ELEMENTS",
-          "line": 20,
+          "name": "BLOB_BYTES",
+          "line": 18,
           "called": [
-            "BLOB_BYTES"
+            "ELEMENTS"
           ]
         },
         {
           "kind": "const",
+          "name": "ELEMENTS",
+          "line": 21,
+          "called": []
+        },
+        {
+          "kind": "const",
           "name": "CELL_ELEMENTS",
-          "line": 22,
+          "line": 23,
           "called": []
         },
         {
           "kind": "const",
           "name": "DATA_CELLS",
-          "line": 24,
+          "line": 25,
           "called": [
             "CELL_ELEMENTS",
             "ELEMENTS"
@@ -6458,19 +6226,19 @@
         {
           "kind": "const",
           "name": "SCALAR_ORDER",
-          "line": 27,
+          "line": 28,
           "called": []
         },
         {
           "kind": "const",
           "name": "ROOT_OF_UNITY",
-          "line": 29,
+          "line": 30,
           "called": []
         },
         {
           "kind": "enum",
           "name": "ProofError",
-          "line": 33,
+          "line": 34,
           "called": [
             "count",
             "from"
@@ -6479,7 +6247,7 @@
         {
           "kind": "struct",
           "name": "CellOpening",
-          "line": 57,
+          "line": 58,
           "called": [
             "commitment",
             "elements",
@@ -6489,13 +6257,13 @@
         {
           "kind": "impl",
           "name": "CellOpening",
-          "line": 68,
+          "line": 69,
           "called": []
         },
         {
           "kind": "fn",
           "name": "to_bytes",
-          "line": 72,
+          "line": 73,
           "called": [
             "commitment",
             "elements",
@@ -6505,7 +6273,7 @@
         {
           "kind": "struct",
           "name": "ElementOpening",
-          "line": 83,
+          "line": 84,
           "called": [
             "commitment",
             "versioned_hash"
@@ -6514,13 +6282,13 @@
         {
           "kind": "impl",
           "name": "ElementOpening",
-          "line": 96,
+          "line": 97,
           "called": []
         },
         {
           "kind": "fn",
           "name": "precompile_input",
-          "line": 99,
+          "line": 100,
           "called": [
             "commitment",
             "versioned_hash"
@@ -6529,8 +6297,9 @@
         {
           "kind": "struct",
           "name": "BlobProver",
-          "line": 111,
+          "line": 112,
           "called": [
+            "blob",
             "commitment",
             "settings"
           ]
@@ -6538,17 +6307,18 @@
         {
           "kind": "impl",
           "name": "BlobProver",
-          "line": 117,
+          "line": 118,
           "called": []
         },
         {
           "kind": "fn",
           "name": "new",
-          "line": 124,
+          "line": 125,
           "called": [
             "BLOB_BYTES",
             "Err",
             "ProofError",
+            "blob",
             "commitment",
             "len",
             "settings",
@@ -6558,13 +6328,13 @@
         {
           "kind": "fn",
           "name": "commitment",
-          "line": 143,
+          "line": 144,
           "called": []
         },
         {
           "kind": "fn",
           "name": "versioned_hash",
-          "line": 149,
+          "line": 150,
           "called": [
             "commitment",
             "hash"
@@ -6573,21 +6343,42 @@
         {
           "kind": "fn",
           "name": "element",
-          "line": 156,
+          "line": 157,
           "called": [
+            "blob",
             "index"
           ]
         },
         {
           "kind": "fn",
+          "name": "blob",
+          "line": 165,
+          "called": []
+        },
+        {
+          "kind": "fn",
+          "name": "cell_proofs",
+          "line": 175,
+          "called": [
+            "ProofError",
+            "_",
+            "blob",
+            "proofs",
+            "settings",
+            "to_bytes"
+          ]
+        },
+        {
+          "kind": "fn",
           "name": "open_cells",
-          "line": 168,
+          "line": 186,
           "called": [
             "CELL_ELEMENTS",
             "CellOpening",
             "DATA_CELLS",
             "ProofError",
             "_",
+            "cell_proofs",
             "checked_range",
             "commitment",
             "count",
@@ -6596,20 +6387,19 @@
             "end",
             "proofs",
             "range",
-            "settings",
             "start",
-            "to_bytes",
             "uncompress"
           ]
         },
         {
           "kind": "fn",
           "name": "open_element",
-          "line": 190,
+          "line": 208,
           "called": [
             "ELEMENTS",
             "ElementOpening",
             "ProofError",
+            "blob",
             "checked_range",
             "commitment",
             "evaluation_point",
@@ -6622,7 +6412,7 @@
         {
           "kind": "fn",
           "name": "checked_range",
-          "line": 207,
+          "line": 225,
           "called": [
             "Err",
             "ProofError",
@@ -6635,7 +6425,7 @@
         {
           "kind": "fn",
           "name": "evaluation_point",
-          "line": 220,
+          "line": 238,
           "called": [
             "ELEMENTS",
             "ROOT_OF_UNITY",
@@ -6647,193 +6437,11 @@
         {
           "kind": "fn",
           "name": "uncompress",
-          "line": 237,
+          "line": 255,
           "called": [
             "ProofError",
             "_",
             "serialize"
-          ]
-        }
-      ]
-    },
-    {
-      "module": "runtime::knomosis-blob::src::slots",
-      "path": "runtime/knomosis-blob/src/slots.rs",
-      "declaration_count": 19,
-      "declarations": [
-        {
-          "kind": "const",
-          "name": "SLOT_BYTES",
-          "line": 10,
-          "called": []
-        },
-        {
-          "kind": "const",
-          "name": "MAX_ACTION_SLOTS",
-          "line": 12,
-          "called": []
-        },
-        {
-          "kind": "const",
-          "name": "ELEMENTS_PER_SLOT",
-          "line": 14,
-          "called": []
-        },
-        {
-          "kind": "const",
-          "name": "SLOTS_PER_BLOB",
-          "line": 16,
-          "called": []
-        },
-        {
-          "kind": "const",
-          "name": "BLOB_BYTES",
-          "line": 18,
-          "called": [
-            "ELEMENTS_PER_SLOT",
-            "SLOTS_PER_BLOB"
-          ]
-        },
-        {
-          "kind": "const",
-          "name": "CONTENT_BYTES",
-          "line": 21,
-          "called": [
-            "SLOT_BYTES"
-          ]
-        },
-        {
-          "kind": "const",
-          "name": "ELEMENT_CONTENT_BYTES",
-          "line": 23,
-          "called": [
-            "ELEMENTS_PER_SLOT",
-            "SLOT_BYTES"
-          ]
-        },
-        {
-          "kind": "type",
-          "name": "Slot",
-          "line": 26,
-          "called": [
-            "SLOT_BYTES"
-          ]
-        },
-        {
-          "kind": "enum",
-          "name": "SlotError",
-          "line": 30,
-          "called": []
-        },
-        {
-          "kind": "fn",
-          "name": "to_slots",
-          "line": 46,
-          "called": [
-            "CONTENT_BYTES",
-            "Err",
-            "MAX_ACTION_SLOTS",
-            "SLOT_BYTES",
-            "Slot",
-            "SlotError",
-            "_",
-            "action",
-            "count",
-            "is_empty",
-            "len",
-            "ok",
-            "slots"
-          ]
-        },
-        {
-          "kind": "struct",
-          "name": "PackedBlob",
-          "line": 69,
-          "called": [
-            "bytes"
-          ]
-        },
-        {
-          "kind": "impl",
-          "name": "PackedBlob",
-          "line": 78,
-          "called": []
-        },
-        {
-          "kind": "fn",
-          "name": "new",
-          "line": 79,
-          "called": [
-            "BLOB_BYTES",
-            "bytes"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "push",
-          "line": 87,
-          "called": [
-            "ELEMENTS_PER_SLOT",
-            "ELEMENT_CONTENT_BYTES",
-            "Slot",
-            "at",
-            "bytes",
-            "element",
-            "slots"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "pack",
-          "line": 107,
-          "called": [
-            "PackedBlob",
-            "SLOTS_PER_BLOB",
-            "SlotError",
-            "_",
-            "action",
-            "len",
-            "push",
-            "slots",
-            "to_slots"
-          ]
-        },
-        {
-          "kind": "mod",
-          "name": "tests",
-          "line": 124,
-          "called": []
-        },
-        {
-          "kind": "fn",
-          "name": "an_action_takes_as_many_slots_as_it_needs",
-          "line": 128,
-          "called": [
-            "Err",
-            "count",
-            "len",
-            "slots",
-            "to_slots"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "an_action_never_crosses_a_blob",
-          "line": 145,
-          "called": [
-            "SLOTS_PER_BLOB",
-            "bytes",
-            "len",
-            "pack",
-            "push"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "nothing_makes_no_blob",
-          "line": 162,
-          "called": [
-            "pack"
           ]
         }
       ]
@@ -6912,6 +6520,7 @@
           "called": [
             "Element",
             "Value",
+            "blob",
             "count",
             "hex_of",
             "json",
@@ -6928,6 +6537,7 @@
           "called": [
             "Element",
             "Value",
+            "blob",
             "hex_of",
             "index",
             "json",
@@ -6969,95 +6579,6 @@
       ]
     },
     {
-      "module": "runtime::knomosis-blob::tests::lean_slots",
-      "path": "runtime/knomosis-blob/tests/lean_slots.rs",
-      "declaration_count": 8,
-      "declarations": [
-        {
-          "kind": "const",
-          "name": "CORPUS",
-          "line": 17,
-          "called": []
-        },
-        {
-          "kind": "struct",
-          "name": "Corpus",
-          "line": 21,
-          "called": [
-            "Row",
-            "identifier"
-          ]
-        },
-        {
-          "kind": "struct",
-          "name": "Row",
-          "line": 29,
-          "called": []
-        },
-        {
-          "kind": "fn",
-          "name": "bytes",
-          "line": 35,
-          "called": []
-        },
-        {
-          "kind": "fn",
-          "name": "corpus",
-          "line": 39,
-          "called": [
-            "CORPUS",
-            "Corpus",
-            "identifier"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "every_short_form_is_leans",
-          "line": 46,
-          "called": [
-            "bytes",
-            "corpus",
-            "post_signed_action",
-            "posted",
-            "r"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "the_packed_row_is_leans",
-          "line": 61,
-          "called": [
-            "ELEMENTS_PER_SLOT",
-            "SLOT_BYTES",
-            "action",
-            "bytes",
-            "corpus",
-            "empty",
-            "len",
-            "next",
-            "pack",
-            "r",
-            "slots",
-            "start",
-            "to_slots"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "anything_but_the_kernels_encoding_is_refused",
-          "line": 86,
-          "called": [
-            "Err",
-            "bytes",
-            "corpus",
-            "len",
-            "post_signed_action",
-            "short"
-          ]
-        }
-      ]
-    },
-    {
       "module": "runtime::knomosis-blob::tests::proofs",
       "path": "runtime/knomosis-blob/tests/proofs.rs",
       "declaration_count": 7,
@@ -7067,10 +6588,7 @@
           "name": "full_blob",
           "line": 14,
           "called": [
-            "_",
-            "bytes",
-            "len",
-            "pack",
+            "BLOB_BYTES",
             "state",
             "to_be_bytes"
           ]
@@ -7078,13 +6596,13 @@
         {
           "kind": "fn",
           "name": "same_point",
-          "line": 32,
+          "line": 30,
           "called": []
         },
         {
           "kind": "fn",
           "name": "as_blob",
-          "line": 42,
+          "line": 40,
           "called": [
             "BLOB_BYTES",
             "bytes"
@@ -7093,10 +6611,12 @@
         {
           "kind": "fn",
           "name": "two_libraries_agree_on_a_full_blob",
-          "line": 47,
+          "line": 45,
           "called": [
             "as_blob",
+            "blob",
             "cell",
+            "cell_proofs",
             "commitment",
             "elements",
             "full_blob",
@@ -7108,8 +6628,9 @@
         {
           "kind": "fn",
           "name": "an_element_opens_at_its_own_place",
-          "line": 76,
+          "line": 75,
           "called": [
+            "blob",
             "commitment",
             "full_blob",
             "index",
@@ -7122,7 +6643,7 @@
         {
           "kind": "fn",
           "name": "an_empty_blob_opens_like_any_other",
-          "line": 99,
+          "line": 98,
           "called": [
             "BLOB_BYTES",
             "commitment",
@@ -7135,11 +6656,12 @@
         {
           "kind": "fn",
           "name": "what_is_not_data_is_refused",
-          "line": 110,
+          "line": 109,
           "called": [
             "BLOB_BYTES",
             "Err",
             "_",
+            "blob",
             "count",
             "open_cells",
             "open_element"
@@ -8614,6 +8136,7 @@
           "name": "EventTagError",
           "line": 294,
           "called": [
+            "expected",
             "len"
           ]
         },
@@ -8626,6 +8149,7 @@
             "EVENT_TAG_HEAD_LEN",
             "Err",
             "EventTagError",
+            "expected",
             "len",
             "payload"
           ]
@@ -8844,6 +8368,7 @@
             "KNOWN_EVENT_TAG_COUNT",
             "RETIRED_EVENT_TAGS",
             "contains",
+            "expected",
             "tag"
           ]
         },
@@ -8926,6 +8451,7 @@
           "line": 664,
           "called": [
             "Err",
+            "expected",
             "head",
             "payload",
             "peek_event_tag"
@@ -8988,6 +8514,7 @@
           "name": "error_message_format",
           "line": 785,
           "called": [
+            "expected",
             "len"
           ]
         },
@@ -9717,6 +9244,7 @@
           "name": "FrameError",
           "line": 98,
           "called": [
+            "expected",
             "from",
             "max"
           ]
@@ -9762,6 +9290,7 @@
           "called": [
             "Err",
             "FrameError",
+            "expected",
             "len",
             "read"
           ]
@@ -9965,6 +9494,7 @@
             "Err",
             "KIND_SUBSCRIBE",
             "cursor",
+            "expected",
             "read_inbound"
           ]
         },
@@ -9976,6 +9506,7 @@
             "Err",
             "KIND_SUBSCRIBE",
             "cursor",
+            "expected",
             "read_inbound"
           ]
         },
@@ -10267,6 +9798,7 @@
             "KIND_EVENT",
             "bytes",
             "cursor",
+            "expected",
             "push",
             "read_outbound",
             "to_be_bytes"
@@ -11865,6 +11397,7 @@
           "line": 113,
           "called": [
             "cursor",
+            "expected",
             "max",
             "offset"
           ]
@@ -11950,6 +11483,7 @@
             "TailError",
             "_",
             "cursor",
+            "expected",
             "file_len",
             "fnv1a64",
             "header",
@@ -12183,6 +11717,7 @@
           "called": [
             "Err",
             "bytes",
+            "expected",
             "flush",
             "fnv1a64",
             "len",
@@ -12433,6 +11968,7 @@
             "RETIRED_EVENT_TAGS",
             "contains",
             "entries",
+            "expected",
             "load_fixture",
             "tag"
           ]
@@ -12905,7 +12441,6 @@
           "line": 1122,
           "called": [
             "cbe_uint",
-            "fields",
             "tag"
           ]
         },
@@ -12920,6 +12455,7 @@
             "cbe_event",
             "connect_subscribe",
             "deposit_with_fee",
+            "expected",
             "frame",
             "handle",
             "len",
@@ -15188,7 +14724,8 @@
             "is_empty",
             "is_valid_origin",
             "ok",
-            "push"
+            "push",
+            "trimmed"
           ]
         },
         {
@@ -15198,6 +14735,7 @@
           "called": [
             "close",
             "contains",
+            "host",
             "is_empty",
             "len",
             "parse"
@@ -15762,7 +15300,9 @@
           "kind": "fn",
           "name": "allow_origin_value",
           "line": 93,
-          "called": []
+          "called": [
+            "list"
+          ]
         },
         {
           "kind": "fn",
@@ -15978,6 +15518,7 @@
             "config",
             "dev_salt",
             "events",
+            "host",
             "seed_indexer_db",
             "spawn_mock_event_subscribe",
             "spawn_mock_host",
@@ -16168,6 +15709,7 @@
             "Route",
             "RouteOutcome",
             "actor",
+            "address",
             "events_backfill",
             "into_outcome",
             "path",
@@ -16594,6 +16136,7 @@
             "local_addr",
             "next",
             "read_exact",
+            "send",
             "serve",
             "stop",
             "stream"
@@ -17054,6 +16597,7 @@
             "actor",
             "event",
             "event_type",
+            "expected",
             "expected_envelopes",
             "json",
             "len",
@@ -17835,6 +17379,7 @@
             "local_addr",
             "next",
             "read_exact",
+            "send",
             "serve",
             "stop",
             "stream"
@@ -19265,6 +18810,7 @@
             "next",
             "read_exact",
             "resume_from",
+            "send",
             "stop",
             "stream"
           ]
@@ -19894,7 +19440,8 @@
             "reject",
             "saturating_add",
             "strip_eol",
-            "trim_ows"
+            "trim_ows",
+            "trimmed"
           ]
         },
         {
@@ -20695,6 +20242,7 @@
             "Proposal",
             "Room",
             "actor",
+            "address",
             "path",
             "pool",
             "resource",
@@ -20817,7 +20365,8 @@
             "VALIDATED_CACHE_CONTROL",
             "_",
             "body",
-            "name"
+            "name",
+            "trimmed"
           ]
         },
         {
@@ -20845,6 +20394,7 @@
             "Route",
             "_",
             "actor",
+            "address",
             "id",
             "is_empty",
             "parse_address",
@@ -20869,6 +20419,7 @@
           "name": "parse_address",
           "line": 366,
           "called": [
+            "address",
             "as_bytes",
             "len",
             "ok"
@@ -20992,6 +20543,7 @@
           "line": 542,
           "called": [
             "actor",
+            "address",
             "parsed",
             "path",
             "r",
@@ -22217,6 +21769,7 @@
             "_",
             "absent",
             "account",
+            "address",
             "address_key",
             "cell",
             "hex",
@@ -24020,7 +23573,8 @@
           "line": 377,
           "called": [
             "HostPool",
-            "MockHost"
+            "MockHost",
+            "host"
           ]
         },
         {
@@ -24030,6 +23584,7 @@
           "called": [
             "_",
             "accepted",
+            "host",
             "idle_count",
             "in_flight",
             "load",
@@ -24044,6 +23599,7 @@
           "name": "reason_round_trips",
           "line": 397,
           "called": [
+            "host",
             "pool",
             "pool_for",
             "submit",
@@ -24056,6 +23612,7 @@
           "line": 406,
           "called": [
             "Err",
+            "host",
             "in_flight",
             "pool",
             "r",
@@ -24082,6 +23639,7 @@
           "line": 432,
           "called": [
             "Err",
+            "host",
             "in_flight",
             "pool",
             "pool_for",
@@ -24094,6 +23652,7 @@
           "line": 450,
           "called": [
             "accepted",
+            "host",
             "idle_count",
             "load",
             "ok",
@@ -24348,6 +23907,7 @@
           "name": "CachedReadiness",
           "line": 168,
           "called": [
+            "host",
             "indexer",
             "subscribe"
           ]
@@ -24398,6 +23958,7 @@
           "name": "ReadinessDto",
           "line": 272,
           "called": [
+            "host",
             "indexer",
             "subscribe"
           ]
@@ -24414,6 +23975,7 @@
             "_",
             "body",
             "config",
+            "host",
             "indexer",
             "probe_indexer",
             "probe_tcp",
@@ -24557,10 +24119,12 @@
             "READINESS_CACHE_TTL",
             "_",
             "checked_sub",
+            "host",
             "indexer",
             "read",
             "recv",
             "sample",
+            "send",
             "subscribe",
             "write"
           ]
@@ -24719,6 +24283,7 @@
             "decode_hex",
             "entries",
             "event_type",
+            "expected",
             "get",
             "index",
             "load_fixture",
@@ -25918,6 +25483,7 @@
           "name": "empty_input_canonical",
           "line": 418,
           "called": [
+            "expected",
             "keccak256"
           ]
         },
@@ -25926,6 +25492,7 @@
           "name": "abc_canonical",
           "line": 430,
           "called": [
+            "expected",
             "keccak256"
           ]
         },
@@ -26205,6 +25772,7 @@
           "line": 19,
           "called": [
             "_",
+            "expected",
             "keccak256"
           ]
         },
@@ -29936,6 +29504,7 @@
           "name": "recording_is_off_by_default_but_the_count_is_not",
           "line": 545,
           "called": [
+            "expected",
             "is_empty",
             "len",
             "submit"
@@ -30315,7 +29884,8 @@
             "Err",
             "Subscription",
             "drop",
-            "events"
+            "events",
+            "send"
           ]
         },
         {
@@ -30327,7 +29897,8 @@
             "Err",
             "Subscription",
             "drop",
-            "events"
+            "events",
+            "send"
           ]
         },
         {
@@ -30365,7 +29936,8 @@
           "called": [
             "AdmissionStage",
             "lock",
-            "next"
+            "next",
+            "send"
           ]
         },
         {
@@ -30477,7 +30049,8 @@
             "AdmissionStage",
             "_",
             "lock",
-            "next"
+            "next",
+            "send"
           ]
         },
         {
@@ -30677,6 +30250,7 @@
           "called": [
             "KernelSettings",
             "_",
+            "expected",
             "flags",
             "is_empty",
             "parse",
@@ -31149,6 +30723,7 @@
             "read_deadline_from",
             "read_next_with_deadline",
             "saturating_add",
+            "send",
             "spawn",
             "stop",
             "submit"
@@ -32439,6 +32014,7 @@
           "called": [
             "LEGACY_SIGNER_HINT",
             "_",
+            "expected",
             "fair",
             "load",
             "lock",
@@ -35306,6 +34882,7 @@
           "line": 49,
           "called": [
             "EthAddress",
+            "address",
             "key"
           ]
         },
@@ -35340,6 +34917,7 @@
             "StorageTransaction",
             "_",
             "actor",
+            "address",
             "address_key",
             "address_of",
             "cell",
@@ -35474,6 +35052,7 @@
             "Storage",
             "StorageError",
             "actor",
+            "expected",
             "from",
             "resource"
           ]
@@ -35734,6 +35313,7 @@
             "amount_from_be_bytes",
             "bytes",
             "cell",
+            "expected",
             "len",
             "resource"
           ]
@@ -35932,6 +35512,7 @@
             "Err",
             "actor",
             "balance_key",
+            "expected",
             "get",
             "put",
             "resource",
@@ -36201,6 +35782,7 @@
           "name": "ClientError",
           "line": 109,
           "called": [
+            "expected",
             "from",
             "max",
             "read"
@@ -36298,6 +35880,7 @@
           "called": [
             "ClientError",
             "Err",
+            "expected",
             "len",
             "read"
           ]
@@ -36374,6 +35957,7 @@
           "line": 412,
           "called": [
             "contains",
+            "expected",
             "max",
             "read"
           ]
@@ -36831,6 +36415,7 @@
           "called": [
             "Storage",
             "StorageError",
+            "expected",
             "from"
           ]
         },
@@ -36907,6 +36492,7 @@
             "Err",
             "bytes",
             "cell",
+            "expected",
             "len"
           ]
         },
@@ -36923,6 +36509,7 @@
             "as_bytes",
             "bytes",
             "cell",
+            "expected",
             "get",
             "hex_preview",
             "len",
@@ -36941,6 +36528,7 @@
             "Storage",
             "_",
             "bytes",
+            "expected",
             "get",
             "hex_preview",
             "len",
@@ -37031,6 +36619,7 @@
           "called": [
             "CURSOR_KEY",
             "Err",
+            "expected",
             "put",
             "read_cursor"
           ]
@@ -37064,6 +36653,7 @@
             "Err",
             "IDENTIFIER_KEY",
             "ensure_identifier",
+            "expected",
             "put"
           ]
         },
@@ -37201,6 +36791,7 @@
           "name": "DecodeError",
           "line": 73,
           "called": [
+            "expected",
             "len",
             "offset",
             "tag"
@@ -37253,6 +36844,7 @@
             "bytes",
             "checked_add",
             "end",
+            "expected",
             "offset",
             "remaining"
           ]
@@ -37276,6 +36868,7 @@
             "CBE_TAG_UINT",
             "DecodeError",
             "Err",
+            "expected",
             "offset",
             "read_head_raw",
             "tag"
@@ -37292,6 +36885,7 @@
             "CBE_TAG_AMOUNT",
             "DecodeError",
             "Err",
+            "expected",
             "offset",
             "read_bytes",
             "tag"
@@ -37307,6 +36901,7 @@
             "Err",
             "HARD_MAX_BYTE_STRING_LEN",
             "_",
+            "expected",
             "len",
             "offset",
             "payload",
@@ -37323,6 +36918,7 @@
             "CBE_TAG_BYTES",
             "DecodeError",
             "Err",
+            "expected",
             "len",
             "offset",
             "payload",
@@ -37983,6 +37579,7 @@
             "Err",
             "bytes",
             "decode_event",
+            "expected",
             "offset",
             "push",
             "to_le_bytes"
@@ -38025,6 +37622,7 @@
             "Err",
             "bytes",
             "decode_event",
+            "expected",
             "push",
             "to_le_bytes"
           ]
@@ -38078,6 +37676,7 @@
             "bytes",
             "decode_event",
             "encode_event",
+            "expected",
             "push",
             "resource",
             "to_le_bytes"
@@ -39241,6 +38840,7 @@
             "put",
             "read_budget",
             "recv",
+            "send",
             "storage",
             "to_be_bytes",
             "transaction"
@@ -40048,6 +39648,7 @@
             "amount",
             "apply_batch",
             "cursor",
+            "expected",
             "get",
             "indexer",
             "push",
@@ -40239,6 +39840,7 @@
             "decode_proposal",
             "decode_room",
             "event",
+            "expected",
             "fixture",
             "get",
             "identifier",
@@ -40764,6 +40366,7 @@
             "FollowRequest",
             "Followed",
             "MAX_REQUEST_BYTES",
+            "PostingRequest",
             "Reply",
             "Status",
             "WireError"
@@ -40891,6 +40494,7 @@
             "log",
             "receive",
             "running",
+            "send",
             "spawn",
             "take",
             "try_from"
@@ -41058,7 +40662,7 @@
         {
           "kind": "fn",
           "name": "follow",
-          "line": 330,
+          "line": 331,
           "called": [
             "KernelProcessError",
             "Reply",
@@ -41073,7 +40677,7 @@
         {
           "kind": "fn",
           "name": "query",
-          "line": 351,
+          "line": 353,
           "called": [
             "KernelProcessError",
             "Query",
@@ -41087,7 +40691,7 @@
         {
           "kind": "fn",
           "name": "with_state",
-          "line": 356,
+          "line": 358,
           "called": [
             "State",
             "lock",
@@ -41097,7 +40701,7 @@
         {
           "kind": "fn",
           "name": "running",
-          "line": 361,
+          "line": 363,
           "called": [
             "KernelProcessError",
             "Running",
@@ -41112,7 +40716,7 @@
         {
           "kind": "fn",
           "name": "exchange",
-          "line": 374,
+          "line": 376,
           "called": [
             "KernelProcessError",
             "Reply",
@@ -41125,13 +40729,13 @@
         {
           "kind": "mod",
           "name": "tests",
-          "line": 386,
+          "line": 388,
           "called": []
         },
         {
           "kind": "fn",
           "name": "query_payload",
-          "line": 391,
+          "line": 393,
           "called": [
             "payload",
             "position"
@@ -41142,7 +40746,7 @@
     {
       "module": "runtime::knomosis-kernel-process::src::wire",
       "path": "runtime/knomosis-kernel-process/src/wire.rs",
-      "declaration_count": 26,
+      "declaration_count": 30,
       "declarations": [
         {
           "kind": "const",
@@ -41153,31 +40757,31 @@
         {
           "kind": "const",
           "name": "MAX_REPLY_BYTES",
-          "line": 19,
+          "line": 18,
           "called": []
         },
         {
           "kind": "enum",
           "name": "Status",
-          "line": 23,
+          "line": 22,
           "called": []
         },
         {
           "kind": "impl",
           "name": "Status",
-          "line": 35,
+          "line": 34,
           "called": []
         },
         {
           "kind": "const",
           "name": "ALL",
-          "line": 37,
+          "line": 36,
           "called": []
         },
         {
           "kind": "struct",
           "name": "Reply",
-          "line": 42,
+          "line": 41,
           "called": [
             "Status",
             "text"
@@ -41186,7 +40790,7 @@
         {
           "kind": "enum",
           "name": "WireError",
-          "line": 51,
+          "line": 50,
           "called": [
             "from"
           ]
@@ -41194,7 +40798,7 @@
         {
           "kind": "struct",
           "name": "InboxEntry",
-          "line": 62,
+          "line": 61,
           "called": [
             "account",
             "action"
@@ -41203,7 +40807,7 @@
         {
           "kind": "struct",
           "name": "FollowRequest",
-          "line": 73,
+          "line": 72,
           "called": [
             "InboxEntry",
             "entries",
@@ -41213,19 +40817,19 @@
         {
           "kind": "impl",
           "name": "FollowRequest",
-          "line": 84,
+          "line": 83,
           "called": []
         },
         {
           "kind": "const",
           "name": "KIND",
-          "line": 86,
+          "line": 85,
           "called": []
         },
         {
           "kind": "fn",
           "name": "payload",
-          "line": 90,
+          "line": 89,
           "called": [
             "account",
             "action",
@@ -41238,8 +40842,34 @@
         },
         {
           "kind": "struct",
+          "name": "PostingRequest",
+          "line": 111,
+          "called": []
+        },
+        {
+          "kind": "impl",
+          "name": "PostingRequest",
+          "line": 118,
+          "called": []
+        },
+        {
+          "kind": "const",
+          "name": "KIND",
+          "line": 120,
+          "called": []
+        },
+        {
+          "kind": "fn",
+          "name": "payload",
+          "line": 124,
+          "called": [
+            "to_be_bytes"
+          ]
+        },
+        {
+          "kind": "struct",
           "name": "Followed",
-          "line": 110,
+          "line": 134,
           "called": [
             "entries",
             "next"
@@ -41248,13 +40878,13 @@
         {
           "kind": "impl",
           "name": "Followed",
-          "line": 118,
+          "line": 142,
           "called": []
         },
         {
           "kind": "fn",
           "name": "parse",
-          "line": 124,
+          "line": 148,
           "called": [
             "WireError",
             "entries",
@@ -41266,7 +40896,7 @@
         {
           "kind": "fn",
           "name": "write_frame",
-          "line": 137,
+          "line": 161,
           "called": [
             "_",
             "flush",
@@ -41278,7 +40908,7 @@
         {
           "kind": "fn",
           "name": "write_request",
-          "line": 154,
+          "line": 178,
           "called": [
             "payload",
             "write_frame"
@@ -41287,7 +40917,7 @@
         {
           "kind": "fn",
           "name": "write_reply",
-          "line": 163,
+          "line": 187,
           "called": [
             "Reply",
             "as_bytes",
@@ -41298,7 +40928,7 @@
         {
           "kind": "fn",
           "name": "read_length",
-          "line": 169,
+          "line": 193,
           "called": [
             "from",
             "read_exact"
@@ -41307,7 +40937,7 @@
         {
           "kind": "fn",
           "name": "read_request",
-          "line": 181,
+          "line": 205,
           "called": [
             "Err",
             "MAX_REQUEST_BYTES",
@@ -41320,7 +40950,7 @@
         {
           "kind": "fn",
           "name": "read_reply_bytes",
-          "line": 195,
+          "line": 219,
           "called": [
             "Err",
             "MAX_REPLY_BYTES",
@@ -41336,7 +40966,7 @@
         {
           "kind": "fn",
           "name": "read_reply",
-          "line": 213,
+          "line": 237,
           "called": [
             "Reply",
             "WireError",
@@ -41350,7 +40980,7 @@
         {
           "kind": "mod",
           "name": "tests",
-          "line": 220,
+          "line": 244,
           "called": [
             "Followed",
             "MAX_REQUEST_BYTES",
@@ -41366,7 +40996,7 @@
         {
           "kind": "fn",
           "name": "frames_read_back",
-          "line": 229,
+          "line": 253,
           "called": [
             "Reply",
             "frame",
@@ -41380,7 +41010,7 @@
         {
           "kind": "fn",
           "name": "impossible_frames_are_refused",
-          "line": 248,
+          "line": 272,
           "called": [
             "Err",
             "MAX_REQUEST_BYTES",
@@ -41394,7 +41024,7 @@
         {
           "kind": "fn",
           "name": "followed_reads_two_numbers",
-          "line": 261,
+          "line": 285,
           "called": [
             "entries",
             "next",
@@ -41643,19 +41273,19 @@
         {
           "kind": "const",
           "name": "POLL",
-          "line": 20,
+          "line": 21,
           "called": []
         },
         {
           "kind": "const",
           "name": "LEASE",
-          "line": 25,
+          "line": 26,
           "called": []
         },
         {
           "kind": "enum",
           "name": "FollowError",
-          "line": 29,
+          "line": 30,
           "called": [
             "L1Error",
             "Status",
@@ -41667,7 +41297,7 @@
         {
           "kind": "impl",
           "name": "From<std::io::Error> for FollowError",
-          "line": 48,
+          "line": 49,
           "called": [
             "FollowError"
           ]
@@ -41675,41 +41305,49 @@
         {
           "kind": "fn",
           "name": "from",
-          "line": 49,
+          "line": 50,
           "called": []
         },
         {
           "kind": "fn",
           "name": "follow",
-          "line": 56,
+          "line": 58,
           "called": [
             "Err",
             "Inbox",
+            "Poster",
             "inbox",
             "poll",
+            "poster",
             "session"
           ]
         },
         {
           "kind": "fn",
           "name": "session",
-          "line": 65,
+          "line": 67,
           "called": [
             "Err",
             "FollowError",
             "Inbox",
             "LEASE",
+            "Poster",
+            "TURN_BLOCKS",
             "entries",
             "follow_request",
+            "head",
+            "holds",
+            "host",
             "inbox",
             "min",
             "next",
             "open",
-            "open_turn",
             "payload",
             "poll",
+            "poster",
             "read_reply",
             "request",
+            "tend",
             "text",
             "write_request"
           ]
@@ -41719,7 +41357,7 @@
     {
       "module": "runtime::knomosis-l1::src::inbox",
       "path": "runtime/knomosis-l1/src/inbox.rs",
-      "declaration_count": 19,
+      "declaration_count": 27,
       "declarations": [
         {
           "kind": "const",
@@ -41746,15 +41384,27 @@
           "called": []
         },
         {
+          "kind": "const",
+          "name": "PERIOD_TURNS",
+          "line": 37,
+          "called": []
+        },
+        {
           "kind": "type",
           "name": "Word",
-          "line": 36,
+          "line": 40,
+          "called": []
+        },
+        {
+          "kind": "type",
+          "name": "Address",
+          "line": 43,
           "called": []
         },
         {
           "kind": "fn",
           "name": "keccak",
-          "line": 38,
+          "line": 45,
           "called": [
             "Word",
             "as_bytes",
@@ -41762,9 +41412,27 @@
           ]
         },
         {
+          "kind": "fn",
+          "name": "word",
+          "line": 51,
+          "called": [
+            "Word",
+            "to_be_bytes"
+          ]
+        },
+        {
+          "kind": "fn",
+          "name": "call_data",
+          "line": 59,
+          "called": [
+            "Word",
+            "keccak"
+          ]
+        },
+        {
           "kind": "static",
           "name": "TOPICS",
-          "line": 44,
+          "line": 67,
           "called": [
             "Word",
             "event",
@@ -41774,7 +41442,7 @@
         {
           "kind": "struct",
           "name": "Entry",
-          "line": 54,
+          "line": 77,
           "called": [
             "account",
             "action",
@@ -41784,7 +41452,7 @@
         {
           "kind": "fn",
           "name": "number",
-          "line": 71,
+          "line": 94,
           "called": [
             "ok",
             "word"
@@ -41793,13 +41461,13 @@
         {
           "kind": "impl",
           "name": "Entry",
-          "line": 79,
+          "line": 102,
           "called": []
         },
         {
           "kind": "fn",
           "name": "decode",
-          "line": 82,
+          "line": 105,
           "called": [
             "TOPICS",
             "Word",
@@ -41818,7 +41486,7 @@
         {
           "kind": "fn",
           "name": "place",
-          "line": 106,
+          "line": 129,
           "called": [
             "Entry",
             "Err",
@@ -41838,7 +41506,7 @@
         {
           "kind": "fn",
           "name": "follow_request",
-          "line": 135,
+          "line": 158,
           "called": [
             "Entry",
             "Err",
@@ -41855,56 +41523,74 @@
         {
           "kind": "struct",
           "name": "Inbox",
-          "line": 158,
+          "line": 181,
           "called": [
+            "Address",
             "Rpc",
+            "address",
             "rpc",
             "start"
           ]
         },
         {
           "kind": "fn",
-          "name": "quantity",
-          "line": 166,
+          "name": "view",
+          "line": 191,
           "called": [
-            "Value",
-            "as_str",
-            "ok"
+            "Address",
+            "L1Error",
+            "Rpc",
+            "Word",
+            "answer",
+            "bytes",
+            "call",
+            "call_data",
+            "json",
+            "ok",
+            "rpc",
+            "shown"
+          ]
+        },
+        {
+          "kind": "fn",
+          "name": "address",
+          "line": 199,
+          "called": [
+            "Address",
+            "Word",
+            "ok",
+            "word"
           ]
         },
         {
           "kind": "impl",
           "name": "Inbox",
-          "line": 170,
+          "line": 206,
           "called": []
         },
         {
           "kind": "fn",
           "name": "open",
-          "line": 176,
+          "line": 212,
           "called": [
+            "Address",
             "L1Error",
             "Rpc",
-            "answer",
-            "bytes",
-            "call",
-            "json",
-            "keccak",
-            "len",
+            "address",
+            "inbox",
             "number",
             "rpc",
-            "start"
+            "start",
+            "view"
           ]
         },
         {
           "kind": "fn",
-          "name": "open_turn",
-          "line": 196,
+          "name": "head",
+          "line": 230,
           "called": [
             "L1Error",
-            "TURN_BLOCKS",
             "call",
-            "head",
             "json",
             "quantity",
             "rpc",
@@ -41914,8 +41600,49 @@
         },
         {
           "kind": "fn",
+          "name": "draw",
+          "line": 242,
+          "called": [
+            "L1Error",
+            "Word",
+            "address",
+            "rpc",
+            "view",
+            "word"
+          ]
+        },
+        {
+          "kind": "fn",
+          "name": "holder",
+          "line": 251,
+          "called": [
+            "Address",
+            "L1Error",
+            "PERIOD_TURNS",
+            "address",
+            "draw",
+            "rpc",
+            "view",
+            "word"
+          ]
+        },
+        {
+          "kind": "fn",
+          "name": "slots",
+          "line": 268,
+          "called": [
+            "L1Error",
+            "address",
+            "number",
+            "rpc",
+            "view",
+            "word"
+          ]
+        },
+        {
+          "kind": "fn",
           "name": "entries",
-          "line": 207,
+          "line": 283,
           "called": [
             "DELAY_BLOCKS",
             "Entry",
@@ -41925,17 +41652,19 @@
             "TURN_BLOCKS",
             "Word",
             "_",
+            "address",
             "as_str",
             "bytes",
             "call",
             "checked_sub",
+            "events",
             "json",
             "log",
             "ok",
             "rpc",
             "saturating_sub",
+            "shown",
             "start",
-            "to_be_bytes",
             "word"
           ]
         }
@@ -41944,18 +41673,24 @@
     {
       "module": "runtime::knomosis-l1::src::lib",
       "path": "runtime/knomosis-l1/src/lib.rs",
-      "declaration_count": 3,
+      "declaration_count": 5,
       "declarations": [
         {
           "kind": "mod",
           "name": "inbox",
-          "line": 19,
+          "line": 24,
           "called": []
         },
         {
           "kind": "mod",
           "name": "rpc",
-          "line": 20,
+          "line": 25,
+          "called": []
+        },
+        {
+          "kind": "mod",
+          "name": "transaction",
+          "line": 26,
           "called": [
             "unix"
           ]
@@ -41963,7 +41698,15 @@
         {
           "kind": "mod",
           "name": "follower",
-          "line": 23,
+          "line": 29,
+          "called": [
+            "unix"
+          ]
+        },
+        {
+          "kind": "mod",
+          "name": "poster",
+          "line": 31,
           "called": []
         }
       ]
@@ -41971,7 +41714,7 @@
     {
       "module": "runtime::knomosis-l1::src::main",
       "path": "runtime/knomosis-l1/src/main.rs",
-      "declaration_count": 9,
+      "declaration_count": 11,
       "declarations": [
         {
           "kind": "const",
@@ -41982,7 +41725,7 @@
         {
           "kind": "enum",
           "name": "Command",
-          "line": 28,
+          "line": 33,
           "called": [
             "Version",
             "inbox"
@@ -41991,26 +41734,42 @@
         {
           "kind": "fn",
           "name": "parse",
-          "line": 39,
+          "line": 45,
           "called": [
             "Command",
             "Err",
             "_",
+            "address",
             "args",
             "as_str",
             "bytes",
             "flag",
             "inbox",
             "next",
-            "ok"
+            "ok",
+            "unix"
+          ]
+        },
+        {
+          "kind": "fn",
+          "name": "read_key",
+          "line": 76,
+          "called": [
+            "Err",
+            "bytes",
+            "ok",
+            "path",
+            "shown",
+            "text"
           ]
         },
         {
           "kind": "fn",
           "name": "main",
-          "line": 66,
+          "line": 101,
           "called": [
             "Err",
+            "address",
             "inbox",
             "parse",
             "run",
@@ -42021,7 +41780,7 @@
         {
           "kind": "fn",
           "name": "run",
-          "line": 89,
+          "line": 125,
           "called": [
             "Err",
             "L1Error",
@@ -42029,8 +41788,12 @@
             "POLL",
             "Rpc",
             "_",
+            "address",
             "follow",
             "inbox",
+            "key",
+            "poster",
+            "read_key",
             "rpc",
             "unix"
           ]
@@ -42038,7 +41801,7 @@
         {
           "kind": "fn",
           "name": "run",
-          "line": 108,
+          "line": 163,
           "called": [
             "OperatorExitCode",
             "_"
@@ -42047,7 +41810,7 @@
         {
           "kind": "mod",
           "name": "tests",
-          "line": 114,
+          "line": 169,
           "called": [
             "Command",
             "parse"
@@ -42056,7 +41819,7 @@
         {
           "kind": "fn",
           "name": "parsed",
-          "line": 117,
+          "line": 172,
           "called": [
             "Command",
             "parse"
@@ -42065,10 +41828,250 @@
         {
           "kind": "fn",
           "name": "command_lines",
-          "line": 123,
+          "line": 178,
           "called": [
+            "address",
             "inbox",
-            "parsed"
+            "parsed",
+            "unix"
+          ]
+        },
+        {
+          "kind": "fn",
+          "name": "key_files",
+          "line": 211,
+          "called": [
+            "address",
+            "key",
+            "path",
+            "read",
+            "text"
+          ]
+        }
+      ]
+    },
+    {
+      "module": "runtime::knomosis-l1::src::poster",
+      "path": "runtime/knomosis-l1/src/poster.rs",
+      "declaration_count": 17,
+      "declarations": [
+        {
+          "kind": "const",
+          "name": "CLOSING_BLOCKS",
+          "line": 34,
+          "called": []
+        },
+        {
+          "kind": "const",
+          "name": "PATIENCE_BLOCKS",
+          "line": 38,
+          "called": []
+        },
+        {
+          "kind": "const",
+          "name": "SEGMENT_BYTES",
+          "line": 41,
+          "called": []
+        },
+        {
+          "kind": "const",
+          "name": "GAS_LIMIT",
+          "line": 44,
+          "called": []
+        },
+        {
+          "kind": "enum",
+          "name": "PostError",
+          "line": 48,
+          "called": [
+            "L1Error",
+            "ProofError",
+            "WireError",
+            "from",
+            "text"
+          ]
+        },
+        {
+          "kind": "enum",
+          "name": "Due",
+          "line": 70,
+          "called": []
+        },
+        {
+          "kind": "struct",
+          "name": "Sent",
+          "line": 79,
+          "called": [
+            "Due"
+          ]
+        },
+        {
+          "kind": "struct",
+          "name": "Poster",
+          "line": 88,
+          "called": [
+            "ActionKey",
+            "Address",
+            "Sent",
+            "address",
+            "key"
+          ]
+        },
+        {
+          "kind": "fn",
+          "name": "asked",
+          "line": 97,
+          "called": [
+            "L1Error",
+            "Rpc",
+            "call",
+            "json",
+            "quantity",
+            "rpc"
+          ]
+        },
+        {
+          "kind": "fn",
+          "name": "fees",
+          "line": 103,
+          "called": [
+            "Fees",
+            "L1Error",
+            "Rpc",
+            "asked",
+            "call",
+            "json",
+            "quantity",
+            "rpc"
+          ]
+        },
+        {
+          "kind": "impl",
+          "name": "Poster",
+          "line": 116,
+          "called": []
+        },
+        {
+          "kind": "fn",
+          "name": "new",
+          "line": 122,
+          "called": [
+            "ActionKey",
+            "Inbox",
+            "L1Error",
+            "address",
+            "asked",
+            "inbox",
+            "key",
+            "rpc"
+          ]
+        },
+        {
+          "kind": "fn",
+          "name": "holds",
+          "line": 136,
+          "called": [
+            "Inbox",
+            "L1Error",
+            "address",
+            "holder",
+            "inbox"
+          ]
+        },
+        {
+          "kind": "fn",
+          "name": "tend",
+          "line": 147,
+          "called": [
+            "CLOSING_BLOCKS",
+            "Inbox",
+            "PATIENCE_BLOCKS",
+            "PERIOD_TURNS",
+            "PostError",
+            "TURN_BLOCKS",
+            "_",
+            "call_data",
+            "checked_sub",
+            "draw",
+            "elements",
+            "entries",
+            "follow_request",
+            "head",
+            "holds",
+            "host",
+            "inbox",
+            "is_empty",
+            "next",
+            "post",
+            "posting",
+            "send",
+            "slots",
+            "stop"
+          ]
+        },
+        {
+          "kind": "fn",
+          "name": "post",
+          "line": 179,
+          "called": [
+            "BLOB_BYTES",
+            "BlobProver",
+            "Inbox",
+            "PostError",
+            "SEGMENT_BYTES",
+            "_",
+            "blob",
+            "call",
+            "call_data",
+            "elements",
+            "inbox",
+            "len",
+            "send",
+            "word"
+          ]
+        },
+        {
+          "kind": "fn",
+          "name": "send",
+          "line": 206,
+          "called": [
+            "BlobProver",
+            "Due",
+            "GAS_LIMIT",
+            "Inbox",
+            "PostError",
+            "Sent",
+            "Transaction",
+            "Value",
+            "address",
+            "call",
+            "fees",
+            "hash",
+            "inbox",
+            "json",
+            "key",
+            "len",
+            "quantity",
+            "rpc",
+            "shown",
+            "signed",
+            "transaction"
+          ]
+        },
+        {
+          "kind": "fn",
+          "name": "posting",
+          "line": 246,
+          "called": [
+            "Err",
+            "PostError",
+            "PostingRequest",
+            "_",
+            "host",
+            "payload",
+            "read_reply",
+            "text",
+            "write_request"
           ]
         }
       ]
@@ -42076,7 +42079,7 @@
     {
       "module": "runtime::knomosis-l1::src::rpc",
       "path": "runtime/knomosis-l1/src/rpc.rs",
-      "declaration_count": 14,
+      "declaration_count": 16,
       "declarations": [
         {
           "kind": "const",
@@ -42104,6 +42107,7 @@
           "name": "Rpc",
           "line": 53,
           "called": [
+            "address",
             "path"
           ]
         },
@@ -42121,7 +42125,9 @@
             "Err",
             "L1Error",
             "_",
+            "address",
             "contains",
+            "host",
             "is_empty",
             "len",
             "parse",
@@ -42154,6 +42160,7 @@
             "L1Error",
             "MAX_RESPONSE_BYTES",
             "TIMEOUT",
+            "address",
             "answer",
             "body",
             "connect",
@@ -42175,6 +42182,7 @@
           "called": [
             "Err",
             "TIMEOUT",
+            "address",
             "stream"
           ]
         },
@@ -42189,9 +42197,27 @@
           ]
         },
         {
+          "kind": "fn",
+          "name": "quantity",
+          "line": 150,
+          "called": [
+            "Value",
+            "as_str",
+            "ok"
+          ]
+        },
+        {
+          "kind": "fn",
+          "name": "shown",
+          "line": 155,
+          "called": [
+            "bytes"
+          ]
+        },
+        {
           "kind": "mod",
           "name": "tests",
-          "line": 150,
+          "line": 160,
           "called": [
             "L1Error",
             "Rpc"
@@ -42200,10 +42226,11 @@
         {
           "kind": "fn",
           "name": "urls",
-          "line": 158,
+          "line": 168,
           "called": [
             "Err",
             "_",
+            "address",
             "as_str",
             "path",
             "rpc"
@@ -42212,7 +42239,7 @@
         {
           "kind": "fn",
           "name": "answered",
-          "line": 182,
+          "line": 192,
           "called": [
             "L1Error",
             "_",
@@ -42233,7 +42260,7 @@
         {
           "kind": "fn",
           "name": "answers",
-          "line": 206,
+          "line": 216,
           "called": [
             "Err",
             "_",
@@ -42246,9 +42273,149 @@
       ]
     },
     {
+      "module": "runtime::knomosis-l1::src::transaction",
+      "path": "runtime/knomosis-l1/src/transaction.rs",
+      "declaration_count": 11,
+      "declarations": [
+        {
+          "kind": "struct",
+          "name": "Fees",
+          "line": 17,
+          "called": []
+        },
+        {
+          "kind": "struct",
+          "name": "Transaction",
+          "line": 28,
+          "called": [
+            "Address",
+            "Fees",
+            "fees"
+          ]
+        },
+        {
+          "kind": "fn",
+          "name": "rlp_head",
+          "line": 44,
+          "called": [
+            "_",
+            "bytes",
+            "count",
+            "len",
+            "short",
+            "to_be_bytes",
+            "trimmed"
+          ]
+        },
+        {
+          "kind": "fn",
+          "name": "trimmed",
+          "line": 59,
+          "called": [
+            "bytes",
+            "count"
+          ]
+        },
+        {
+          "kind": "fn",
+          "name": "string",
+          "line": 65,
+          "called": [
+            "_",
+            "bytes",
+            "len",
+            "rlp_head"
+          ]
+        },
+        {
+          "kind": "fn",
+          "name": "number",
+          "line": 73,
+          "called": [
+            "string",
+            "to_be_bytes",
+            "trimmed"
+          ]
+        },
+        {
+          "kind": "fn",
+          "name": "list",
+          "line": 78,
+          "called": [
+            "body",
+            "len",
+            "rlp_head"
+          ]
+        },
+        {
+          "kind": "impl",
+          "name": "Transaction",
+          "line": 83,
+          "called": []
+        },
+        {
+          "kind": "fn",
+          "name": "signed",
+          "line": 89,
+          "called": [
+            "ActionKey",
+            "BlobProver",
+            "ProofError",
+            "_",
+            "blob",
+            "cell_proofs",
+            "commitment",
+            "fees",
+            "is_empty",
+            "key",
+            "list",
+            "number",
+            "proofs",
+            "r",
+            "rest",
+            "sign_keccak256",
+            "string",
+            "trimmed",
+            "versioned_hash"
+          ]
+        },
+        {
+          "kind": "mod",
+          "name": "tests",
+          "line": 140,
+          "called": [
+            "BLOB_BYTES",
+            "BlobProver",
+            "Fees",
+            "Transaction",
+            "call_data",
+            "word"
+          ]
+        },
+        {
+          "kind": "fn",
+          "name": "transactions_are_casts",
+          "line": 150,
+          "called": [
+            "BLOB_BYTES",
+            "Fees",
+            "Transaction",
+            "blob",
+            "call_data",
+            "fees",
+            "key",
+            "len",
+            "signed",
+            "transaction",
+            "word"
+          ]
+        }
+      ]
+    },
+    {
       "module": "runtime::knomosis-l1::tests::common::mod",
       "path": "runtime/knomosis-l1/tests/common/mod.rs",
-      "declaration_count": 8,
+      "declaration_count": 9,
       "declarations": [
         {
           "kind": "const",
@@ -42258,14 +42425,20 @@
         },
         {
           "kind": "const",
-          "name": "START",
+          "name": "SEATS",
           "line": 21,
+          "called": []
+        },
+        {
+          "kind": "const",
+          "name": "START",
+          "line": 24,
           "called": []
         },
         {
           "kind": "struct",
           "name": "Log",
-          "line": 25,
+          "line": 28,
           "called": [
             "Word"
           ]
@@ -42273,16 +42446,18 @@
         {
           "kind": "struct",
           "name": "Chain",
-          "line": 38,
+          "line": 41,
           "called": [
             "Log",
-            "head"
+            "head",
+            "holder",
+            "slots"
           ]
         },
         {
           "kind": "fn",
           "name": "hex",
-          "line": 45,
+          "line": 58,
           "called": [
             "bytes"
           ]
@@ -42290,33 +42465,43 @@
         {
           "kind": "impl",
           "name": "Chain",
-          "line": 49,
+          "line": 62,
           "called": []
         },
         {
           "kind": "fn",
           "name": "answer",
-          "line": 51,
+          "line": 64,
           "called": [
             "ADDRESS",
             "Log",
+            "SEATS",
             "START",
             "Value",
+            "_",
             "as_str",
+            "asked",
+            "bytes",
             "contains",
             "head",
             "hex",
+            "holder",
             "json",
             "log",
             "min",
             "name",
-            "text"
+            "push",
+            "shown",
+            "slots",
+            "text",
+            "to_be_bytes",
+            "word"
           ]
         },
         {
           "kind": "fn",
           "name": "serve",
-          "line": 86,
+          "line": 117,
           "called": [
             "ADDRESS",
             "Chain",
@@ -42335,6 +42520,93 @@
             "request",
             "server",
             "write"
+          ]
+        }
+      ]
+    },
+    {
+      "module": "runtime::knomosis-l1::tests::host::mod",
+      "path": "runtime/knomosis-l1/tests/host/mod.rs",
+      "declaration_count": 7,
+      "declarations": [
+        {
+          "kind": "const",
+          "name": "ACCOUNT",
+          "line": 34,
+          "called": []
+        },
+        {
+          "kind": "fn",
+          "name": "production_binary",
+          "line": 37,
+          "called": [
+            "path"
+          ]
+        },
+        {
+          "kind": "fn",
+          "name": "start",
+          "line": 51,
+          "called": [
+            "KernelProcess",
+            "binary",
+            "build",
+            "config",
+            "kernel",
+            "listener",
+            "local_addr",
+            "parse",
+            "process",
+            "run",
+            "serve",
+            "tcp"
+          ]
+        },
+        {
+          "kind": "fn",
+          "name": "replace_key",
+          "line": 72,
+          "called": [
+            "key",
+            "len"
+          ]
+        },
+        {
+          "kind": "fn",
+          "name": "freeze",
+          "line": 79,
+          "called": [
+            "ACCOUNT",
+            "ActionKey",
+            "action",
+            "encode_signed_action",
+            "key",
+            "r",
+            "sign_keccak256",
+            "signing_input"
+          ]
+        },
+        {
+          "kind": "fn",
+          "name": "submit",
+          "line": 86,
+          "called": [
+            "body",
+            "encode_frame",
+            "head",
+            "len",
+            "read_exact",
+            "stream"
+          ]
+        },
+        {
+          "kind": "fn",
+          "name": "submit_when_open",
+          "line": 103,
+          "called": [
+            "answer",
+            "body",
+            "submit"
           ]
         }
       ]
@@ -42365,7 +42637,7 @@
         {
           "kind": "struct",
           "name": "Corpus",
-          "line": 30,
+          "line": 32,
           "called": [
             "Log"
           ]
@@ -42373,7 +42645,7 @@
         {
           "kind": "fn",
           "name": "corpus",
-          "line": 35,
+          "line": 37,
           "called": [
             "ADDRESS",
             "Corpus",
@@ -42389,13 +42661,13 @@
         {
           "kind": "const",
           "name": "LEASE",
-          "line": 66,
+          "line": 68,
           "called": []
         },
         {
           "kind": "fn",
           "name": "logs_make_leans_requests",
-          "line": 70,
+          "line": 72,
           "called": [
             "Corpus",
             "Entry",
@@ -42413,17 +42685,22 @@
         {
           "kind": "fn",
           "name": "the_follower_sends_every_turn_in_order",
-          "line": 114,
+          "line": 117,
           "called": [
             "Chain",
             "Corpus",
+            "LEASE",
             "Reply",
             "TURN_BLOCKS",
             "_",
+            "address",
             "client",
             "corpus",
+            "expected",
             "follow",
             "head",
+            "holder",
+            "host",
             "inbox",
             "len",
             "lock",
@@ -42431,8 +42708,12 @@
             "next",
             "open",
             "path",
+            "poster",
             "read_request",
             "request",
+            "seat",
+            "send",
+            "slots",
             "text",
             "write_reply"
           ]
@@ -42440,7 +42721,7 @@
         {
           "kind": "fn",
           "name": "logs_of_another_contract_are_refused",
-          "line": 171,
+          "line": 189,
           "called": [
             "Chain",
             "Corpus",
@@ -42456,7 +42737,7 @@
         {
           "kind": "fn",
           "name": "any_log_is_read_or_refused",
-          "line": 189,
+          "line": 210,
           "called": [
             "LEASE",
             "Word",
@@ -42473,7 +42754,7 @@
         {
           "kind": "fn",
           "name": "word",
-          "line": 217,
+          "line": 238,
           "called": [
             "Word"
           ]
@@ -42481,62 +42762,293 @@
       ]
     },
     {
-      "module": "runtime::knomosis-l1::tests::production_kernel",
-      "path": "runtime/knomosis-l1/tests/production_kernel.rs",
-      "declaration_count": 11,
+      "module": "runtime::knomosis-l1::tests::live_l1",
+      "path": "runtime/knomosis-l1/tests/live_l1.rs",
+      "declaration_count": 8,
+      "declarations": [
+        {
+          "kind": "mod",
+          "name": "host",
+          "line": 19,
+          "called": [
+            "ACCOUNT",
+            "Address",
+            "Inbox",
+            "L1Error",
+            "PERIOD_TURNS",
+            "Rpc",
+            "TURN_BLOCKS",
+            "Value",
+            "call_data",
+            "freeze",
+            "json",
+            "production_binary",
+            "replace_key",
+            "start",
+            "submit_when_open",
+            "word"
+          ]
+        },
+        {
+          "kind": "const",
+          "name": "NODE",
+          "line": 32,
+          "called": []
+        },
+        {
+          "kind": "const",
+          "name": "ETHER",
+          "line": 35,
+          "called": []
+        },
+        {
+          "kind": "fn",
+          "name": "hex",
+          "line": 37,
+          "called": [
+            "bytes"
+          ]
+        },
+        {
+          "kind": "fn",
+          "name": "tell",
+          "line": 43,
+          "called": [
+            "Err",
+            "Rpc",
+            "Value",
+            "answer",
+            "call"
+          ]
+        },
+        {
+          "kind": "fn",
+          "name": "send",
+          "line": 52,
+          "called": [
+            "Address",
+            "ETHER",
+            "Rpc",
+            "Value",
+            "balance",
+            "call",
+            "from",
+            "hash",
+            "hex",
+            "json",
+            "tell",
+            "wait_for"
+          ]
+        },
+        {
+          "kind": "fn",
+          "name": "wait_for",
+          "line": 68,
+          "called": [
+            "holds"
+          ]
+        },
+        {
+          "kind": "fn",
+          "name": "a_seat_posts_its_turns",
+          "line": 77,
+          "called": [
+            "ACCOUNT",
+            "Address",
+            "ETHER",
+            "NODE",
+            "PERIOD_TURNS",
+            "TURN_BLOCKS",
+            "Value",
+            "accepted",
+            "account",
+            "action",
+            "address",
+            "answer",
+            "as_str",
+            "at",
+            "binary",
+            "call",
+            "call_data",
+            "draw",
+            "enqueue",
+            "follow",
+            "freeze",
+            "head",
+            "hex",
+            "inbox",
+            "json",
+            "key",
+            "len",
+            "min",
+            "name",
+            "open",
+            "path",
+            "poster",
+            "production_binary",
+            "public_key_compressed",
+            "replace_key",
+            "saturating_sub",
+            "seat",
+            "send",
+            "slots",
+            "start",
+            "submit_when_open",
+            "tell",
+            "wait_for",
+            "word"
+          ]
+        }
+      ]
+    },
+    {
+      "module": "runtime::knomosis-l1::tests::poster",
+      "path": "runtime/knomosis-l1/tests/poster.rs",
+      "declaration_count": 5,
       "declarations": [
         {
           "kind": "mod",
           "name": "common",
-          "line": 24,
+          "line": 11,
           "called": [
             "ADDRESS",
+            "BLOB_BYTES",
+            "BlobProver",
             "Chain",
-            "KernelCommand",
-            "KernelSettings",
-            "Log",
-            "PersistentKernel",
-            "Query",
-            "Server",
-            "ServerConfigBuilder",
-            "TOPICS",
+            "Fees",
+            "PERIOD_TURNS",
+            "PostingRequest",
+            "Reply",
+            "Status",
             "TURN_BLOCKS",
-            "Word"
+            "Transaction",
+            "call_data",
+            "read_request",
+            "word",
+            "write_reply"
           ]
         },
         {
-          "kind": "const",
-          "name": "ACCOUNT",
-          "line": 48,
+          "kind": "fn",
+          "name": "seat",
+          "line": 25,
+          "called": [
+            "ActionKey"
+          ]
+        },
+        {
+          "kind": "fn",
+          "name": "expected",
+          "line": 31,
+          "called": [
+            "ADDRESS",
+            "BlobProver",
+            "Fees",
+            "Transaction",
+            "fees",
+            "seat",
+            "signed",
+            "transaction"
+          ]
+        },
+        {
+          "kind": "fn",
+          "name": "a_turn_is_posted_until_it_lands",
+          "line": 54,
+          "called": [
+            "BLOB_BYTES",
+            "Chain",
+            "PostingRequest",
+            "Reply",
+            "TURN_BLOCKS",
+            "address",
+            "blob",
+            "call",
+            "call_data",
+            "elements",
+            "expected",
+            "holder",
+            "host",
+            "inbox",
+            "is_empty",
+            "kernel",
+            "lock",
+            "payload",
+            "poster",
+            "read_request",
+            "request",
+            "seat",
+            "slots",
+            "tend",
+            "text",
+            "word",
+            "write_reply"
+          ]
+        },
+        {
+          "kind": "fn",
+          "name": "a_poster_draws_for_the_next_period",
+          "line": 106,
+          "called": [
+            "PERIOD_TURNS",
+            "TURN_BLOCKS",
+            "call_data",
+            "draw",
+            "expected",
+            "head",
+            "host",
+            "inbox",
+            "is_empty",
+            "lock",
+            "poster",
+            "seat",
+            "tend"
+          ]
+        }
+      ]
+    },
+    {
+      "module": "runtime::knomosis-l1::tests::production_kernel",
+      "path": "runtime/knomosis-l1/tests/production_kernel.rs",
+      "declaration_count": 5,
+      "declarations": [
+        {
+          "kind": "mod",
+          "name": "common",
+          "line": 18,
           "called": []
+        },
+        {
+          "kind": "mod",
+          "name": "host",
+          "line": 19,
+          "called": [
+            "ACCOUNT",
+            "ADDRESS",
+            "Chain",
+            "Log",
+            "TOPICS",
+            "TURN_BLOCKS",
+            "common",
+            "freeze",
+            "production_binary",
+            "replace_key",
+            "start",
+            "submit",
+            "submit_when_open",
+            "word"
+          ]
         },
         {
           "kind": "const",
           "name": "TURN_SLOTS",
-          "line": 51,
+          "line": 33,
           "called": []
         },
         {
           "kind": "fn",
-          "name": "production_binary",
-          "line": 54,
-          "called": [
-            "path"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "word",
-          "line": 67,
-          "called": [
-            "Word",
-            "to_be_bytes"
-          ]
-        },
-        {
-          "kind": "fn",
           "name": "log",
-          "line": 74,
+          "line": 36,
           "called": [
             "ADDRESS",
             "Log",
@@ -42550,89 +43062,38 @@
         },
         {
           "kind": "fn",
-          "name": "replace_key",
-          "line": 97,
-          "called": [
-            "key",
-            "len"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "freeze",
-          "line": 104,
-          "called": [
-            "ACCOUNT",
-            "ActionKey",
-            "action",
-            "encode_signed_action",
-            "key",
-            "r",
-            "sign_keccak256",
-            "signing_input"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "submit",
-          "line": 111,
-          "called": [
-            "body",
-            "encode_frame",
-            "head",
-            "len",
-            "read_exact",
-            "stream"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "submit_when_open",
-          "line": 128,
-          "called": [
-            "answer",
-            "body",
-            "submit"
-          ]
-        },
-        {
-          "kind": "fn",
           "name": "keys_and_budget_come_from_l1",
-          "line": 140,
+          "line": 59,
           "called": [
             "ACCOUNT",
             "Chain",
             "TURN_BLOCKS",
             "TURN_SLOTS",
             "accepted",
+            "address",
             "binary",
-            "build",
-            "config",
             "follow",
             "freeze",
             "head",
+            "holder",
             "inbox",
-            "kernel",
             "key",
-            "listener",
-            "local_addr",
             "lock",
             "log",
             "open",
-            "parse",
             "path",
             "position",
+            "poster",
             "process",
             "production_binary",
             "public_key_compressed",
             "query",
             "replace_key",
-            "run",
-            "serve",
-            "stop",
+            "seat",
+            "slots",
+            "start",
             "submit",
             "submit_when_open",
-            "tcp",
             "text"
           ]
         }
@@ -42814,6 +43275,7 @@
             "commit",
             "conn",
             "current_schema_version",
+            "expected",
             "from",
             "index",
             "migration",
@@ -42996,6 +43458,7 @@
             "Err",
             "apply_migrations",
             "conn",
+            "expected",
             "target_schema_version"
           ]
         },
@@ -43215,6 +43678,7 @@
           "name": "with_required_cell",
           "line": 256,
           "called": [
+            "expected",
             "key"
           ]
         },
@@ -43321,6 +43785,7 @@
             "StorageError",
             "conn",
             "contains",
+            "expected",
             "flags",
             "get",
             "key",
@@ -43835,6 +44300,7 @@
           "line": 1329,
           "called": [
             "_",
+            "expected",
             "len",
             "put",
             "scan"
@@ -44106,6 +44572,7 @@
             "Err",
             "absent",
             "drop",
+            "expected",
             "key",
             "ok",
             "path",
@@ -44148,6 +44615,7 @@
           "name": "StorageError",
           "line": 66,
           "called": [
+            "expected",
             "from",
             "index",
             "key",
@@ -44365,6 +44833,7 @@
           "line": 362,
           "called": [
             "contains",
+            "expected",
             "index"
           ]
         },
@@ -44383,6 +44852,7 @@
           "line": 404,
           "called": [
             "contains",
+            "expected",
             "key",
             "path"
           ]
@@ -44513,6 +44983,7 @@
             "Err",
             "_",
             "conn",
+            "expected",
             "path"
           ]
         }
@@ -44562,6 +45033,7 @@
           "called": [
             "_",
             "delete",
+            "expected",
             "key",
             "op_strategy",
             "put",
@@ -44584,6 +45056,7 @@
           "name": "transaction_rollback_discards_all",
           "line": 152,
           "called": [
+            "expected",
             "get",
             "put",
             "rollback",
@@ -44627,6 +45100,7 @@
           "called": [
             "_",
             "delete",
+            "expected",
             "key",
             "op_strategy",
             "put",

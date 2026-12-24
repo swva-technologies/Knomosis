@@ -15,11 +15,11 @@
       "**/*.lean"
     ],
     "digest_algorithm": "sha256",
-    "source_digest": "a11d863618dbd236d7c16a2fd21c0cf1d3f14d7bc0ec0e1eabe1c18325924201"
+    "source_digest": "960bde0c9843064a37f2eb52f2be8ddbc62d685c53201439840a08275419469a"
   },
   "summary": {
-    "module_count": 362,
-    "declaration_count": 5927
+    "module_count": 363,
+    "declaration_count": 5925
   },
   "modules": [
     {
@@ -11676,7 +11676,7 @@
     {
       "module": "LegalKernel.Encoding.BlobSlots",
       "path": "LegalKernel/Encoding/BlobSlots.lean",
-      "declaration_count": 36,
+      "declaration_count": 38,
       "declarations": [
         {
           "kind": "namespace",
@@ -11772,8 +11772,17 @@
         },
         {
           "kind": "def",
-          "name": "toSlots",
+          "name": "emptySlot",
           "line": 105,
+          "called": [
+            "Stream",
+            "slotContentBytes"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "toSlots",
+          "line": 108,
           "called": [
             "Stream",
             "continuationSlots",
@@ -11784,7 +11793,7 @@
         {
           "kind": "theorem",
           "name": "continuationSlots_length",
-          "line": 111,
+          "line": 114,
           "called": [
             "Stream",
             "continuationSlots"
@@ -11793,7 +11802,7 @@
         {
           "kind": "theorem",
           "name": "continuationSlots_slot_length",
-          "line": 118,
+          "line": 121,
           "called": [
             "Stream",
             "continuationSlots",
@@ -11803,7 +11812,7 @@
         {
           "kind": "theorem",
           "name": "toSlots_slot_length",
-          "line": 129,
+          "line": 132,
           "called": [
             "Stream",
             "continuationSlots_slot_length",
@@ -11814,7 +11823,7 @@
         {
           "kind": "theorem",
           "name": "toSlots_length",
-          "line": 137,
+          "line": 140,
           "called": [
             "Stream",
             "continuationSlots_length",
@@ -11826,7 +11835,7 @@
         {
           "kind": "theorem",
           "name": "continuationSlots_content",
-          "line": 145,
+          "line": 148,
           "called": [
             "Stream",
             "continuationSlots",
@@ -11836,7 +11845,7 @@
         {
           "kind": "theorem",
           "name": "toSlots_content",
-          "line": 168,
+          "line": 171,
           "called": [
             "Stream",
             "continuationSlots_content",
@@ -11848,7 +11857,7 @@
         {
           "kind": "structure",
           "name": "SlotCodec",
-          "line": 185,
+          "line": 188,
           "called": [
             "Stream",
             "decode",
@@ -11858,7 +11867,7 @@
         {
           "kind": "def",
           "name": "headResult",
-          "line": 194,
+          "line": 197,
           "called": [
             "SlotCodec",
             "Stream",
@@ -11868,8 +11877,17 @@
         },
         {
           "kind": "def",
+          "name": "blobRest",
+          "line": 211,
+          "called": [
+            "Stream",
+            "slotsPerBlob"
+          ]
+        },
+        {
+          "kind": "def",
           "name": "slotResult",
-          "line": 206,
+          "line": 215,
           "called": [
             "SlotCodec",
             "Stream",
@@ -11879,7 +11897,7 @@
         {
           "kind": "def",
           "name": "slotResults",
-          "line": 211,
+          "line": 220,
           "called": [
             "SlotCodec",
             "Stream",
@@ -11889,7 +11907,7 @@
         {
           "kind": "def",
           "name": "blobDecode",
-          "line": 216,
+          "line": 225,
           "called": [
             "SlotCodec",
             "Stream",
@@ -11899,19 +11917,19 @@
         {
           "kind": "def",
           "name": "blobEncode",
-          "line": 221,
+          "line": 230,
           "called": [
             "SlotCodec",
             "Stream",
             "empty",
-            "slotContentBytes",
+            "emptySlot",
             "toSlots"
           ]
         },
         {
           "kind": "theorem",
           "name": "slot_result_local",
-          "line": 227,
+          "line": 236,
           "called": [
             "SlotCodec",
             "Stream",
@@ -11923,7 +11941,7 @@
         {
           "kind": "theorem",
           "name": "slotResults_length",
-          "line": 234,
+          "line": 243,
           "called": [
             "SlotCodec",
             "Stream",
@@ -11933,7 +11951,7 @@
         {
           "kind": "theorem",
           "name": "slotResults_getElem?",
-          "line": 241,
+          "line": 250,
           "called": [
             "SlotCodec",
             "Stream",
@@ -11944,7 +11962,7 @@
         {
           "kind": "def",
           "name": "SlotCodec.Writes",
-          "line": 255,
+          "line": 264,
           "called": [
             "SlotCodec",
             "maxActionSlots",
@@ -11954,7 +11972,7 @@
         {
           "kind": "theorem",
           "name": "headResult_toSlots",
-          "line": 260,
+          "line": 269,
           "called": [
             "SlotCodec",
             "Stream",
@@ -11970,7 +11988,7 @@
         {
           "kind": "theorem",
           "name": "blobDecode_continuationSlots",
-          "line": 285,
+          "line": 294,
           "called": [
             "SlotCodec",
             "Stream",
@@ -11981,7 +11999,7 @@
         {
           "kind": "theorem",
           "name": "blobDecode_toSlots",
-          "line": 293,
+          "line": 302,
           "called": [
             "SlotCodec",
             "Stream",
@@ -11995,18 +12013,18 @@
         {
           "kind": "theorem",
           "name": "blobDecode_empty",
-          "line": 302,
+          "line": 311,
           "called": [
             "SlotCodec",
             "blobDecode",
             "empty",
-            "slotContentBytes"
+            "emptySlot"
           ]
         },
         {
           "kind": "theorem",
           "name": "blobDecode_blobEncode",
-          "line": 309,
+          "line": 318,
           "called": [
             "SlotCodec",
             "blobDecode",
@@ -12019,7 +12037,7 @@
         {
           "kind": "theorem",
           "name": "blobEncode_injective",
-          "line": 320,
+          "line": 329,
           "called": [
             "SlotCodec",
             "blobDecode_blobEncode",
@@ -12030,7 +12048,7 @@
         {
           "kind": "theorem",
           "name": "headResult_eq_some",
-          "line": 328,
+          "line": 337,
           "called": [
             "Encoding",
             "LegalKernel",
@@ -35906,6 +35924,7 @@
           "called": [
             "L1Inbox",
             "ListEntry",
+            "blobRest",
             "deposit",
             "depositAt",
             "posted"
@@ -37665,21 +37684,22 @@
     {
       "module": "LegalKernel.Runtime.GenesisKeySidecar",
       "path": "LegalKernel/Runtime/GenesisKeySidecar.lean",
-      "declaration_count": 19,
+      "declaration_count": 14,
       "declarations": [
         {
           "kind": "namespace",
           "name": "LegalKernel.Runtime.GenesisKeySidecar",
-          "line": 47,
+          "line": 48,
           "called": [
             "LegalKernel",
-            "LegalKernel.Authority"
+            "LegalKernel.Authority",
+            "LegalKernel.Runtime.HexFormat"
           ]
         },
         {
           "kind": "abbrev",
           "name": "GenesisKey",
-          "line": 53,
+          "line": 55,
           "called": [
             "ActorId",
             "PublicKey"
@@ -37688,55 +37708,19 @@
         {
           "kind": "def",
           "name": "magic",
-          "line": 56,
+          "line": 58,
           "called": []
         },
         {
           "kind": "def",
           "name": "sidecarPath",
-          "line": 60,
+          "line": 62,
           "called": []
-        },
-        {
-          "kind": "def",
-          "name": "nibbleOf",
-          "line": 64,
-          "called": []
-        },
-        {
-          "kind": "def",
-          "name": "decodeHexChars",
-          "line": 72,
-          "called": [
-            "nibbleOf"
-          ]
-        },
-        {
-          "kind": "def",
-          "name": "decodeHex",
-          "line": 81,
-          "called": [
-            "decodeHexChars"
-          ]
-        },
-        {
-          "kind": "def",
-          "name": "hexDigit",
-          "line": 85,
-          "called": []
-        },
-        {
-          "kind": "def",
-          "name": "encodeHex",
-          "line": 89,
-          "called": [
-            "hexDigit"
-          ]
         },
         {
           "kind": "def",
           "name": "isCompressedKey",
-          "line": 96,
+          "line": 69,
           "called": [
             "PublicKey",
             "compressedKeySize"
@@ -37745,7 +37729,7 @@
         {
           "kind": "def",
           "name": "parseEntry",
-          "line": 100,
+          "line": 73,
           "called": [
             "GenesisKey",
             "decodeHex",
@@ -37755,7 +37739,7 @@
         {
           "kind": "def",
           "name": "parseEntries",
-          "line": 120,
+          "line": 93,
           "called": [
             "GenesisKey",
             "actors",
@@ -37765,7 +37749,7 @@
         {
           "kind": "def",
           "name": "registryOf",
-          "line": 127,
+          "line": 100,
           "called": [
             "GenesisKey",
             "KeyRegistry",
@@ -37775,7 +37759,7 @@
         {
           "kind": "def",
           "name": "withGenesisKeys",
-          "line": 133,
+          "line": 106,
           "called": [
             "ExtendedState",
             "GenesisKey",
@@ -37785,7 +37769,7 @@
         {
           "kind": "def",
           "name": "encode",
-          "line": 139,
+          "line": 112,
           "called": [
             "GenesisKey",
             "entries",
@@ -37795,7 +37779,7 @@
         {
           "kind": "def",
           "name": "decode",
-          "line": 145,
+          "line": 118,
           "called": [
             "GenesisKey",
             "entries",
@@ -37806,7 +37790,7 @@
         {
           "kind": "def",
           "name": "describeFlags",
-          "line": 156,
+          "line": 129,
           "called": [
             "GenesisKey",
             "registryOf"
@@ -37815,7 +37799,7 @@
         {
           "kind": "def",
           "name": "load",
-          "line": 164,
+          "line": 137,
           "called": [
             "GenesisKey",
             "decode",
@@ -37825,7 +37809,7 @@
         {
           "kind": "def",
           "name": "writeSidecarIfAbsent",
-          "line": 175,
+          "line": 148,
           "called": [
             "GenesisKey",
             "LegalKernel.Runtime.GenesisKeySidecar",
@@ -38555,7 +38539,7 @@
     {
       "module": "LegalKernel.Runtime.HexFormat",
       "path": "LegalKernel/Runtime/HexFormat.lean",
-      "declaration_count": 2,
+      "declaration_count": 5,
       "declarations": [
         {
           "kind": "namespace",
@@ -38567,8 +38551,29 @@
           "kind": "def",
           "name": "bytesHex",
           "line": 21,
+          "called": []
+        },
+        {
+          "kind": "def",
+          "name": "nibble?",
+          "line": 29,
+          "called": []
+        },
+        {
+          "kind": "def",
+          "name": "decodeDigits",
+          "line": 36,
           "called": [
-            "LegalKernel.Runtime.HexFormat"
+            "nibble?"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "decodeHex",
+          "line": 47,
+          "called": [
+            "LegalKernel.Runtime.HexFormat",
+            "decodeDigits"
           ]
         }
       ]
@@ -40172,7 +40177,7 @@
         {
           "kind": "def",
           "name": "RuntimeState.config",
-          "line": 107,
+          "line": 110,
           "called": [
             "PublicKey",
             "RuntimeConfig",
@@ -40186,7 +40191,7 @@
         {
           "kind": "def",
           "name": "_root_.LegalKernel.Authority.LedgerAction.slots",
-          "line": 113,
+          "line": 116,
           "called": [
             "LedgerAction",
             "PostedAction.encode",
@@ -40196,17 +40201,19 @@
         },
         {
           "kind": "def",
-          "name": "_root_.LegalKernel.Authority.LedgerAction.placeFrom",
-          "line": 120,
+          "name": "RuntimeState.placeOf",
+          "line": 124,
           "called": [
             "LedgerAction",
-            "next"
+            "RuntimeState",
+            "place",
+            "slotsPerBlob"
           ]
         },
         {
           "kind": "def",
           "name": "RuntimeState.advance",
-          "line": 126,
+          "line": 136,
           "called": [
             "CommittedState",
             "LogEntry",
@@ -40219,7 +40226,7 @@
         {
           "kind": "def",
           "name": "nextSlot",
-          "line": 132,
+          "line": 142,
           "called": [
             "LogEntry",
             "entries"
@@ -40228,7 +40235,7 @@
         {
           "kind": "structure",
           "name": "ProcessResult",
-          "line": 158,
+          "line": 168,
           "called": [
             "Event",
             "LogEntry",
@@ -40239,9 +40246,8 @@
         {
           "kind": "def",
           "name": "processPureWith",
-          "line": 171,
+          "line": 181,
           "called": [
-            "LedgerAction",
             "ProcessError",
             "ProcessResult",
             "PublicKey",
@@ -40260,7 +40266,7 @@
         {
           "kind": "def",
           "name": "processSignedActionWith",
-          "line": 183,
+          "line": 193,
           "called": [
             "ProcessError",
             "ProcessResult",
@@ -40276,7 +40282,7 @@
         {
           "kind": "def",
           "name": "processSignedAction",
-          "line": 206,
+          "line": 216,
           "called": [
             "ProcessError",
             "ProcessResult",
@@ -40289,7 +40295,7 @@
         {
           "kind": "inductive",
           "name": "BootstrapError",
-          "line": 224,
+          "line": 234,
           "called": [
             "LogCorruption",
             "ReplayError",
@@ -40300,7 +40306,7 @@
         {
           "kind": "def",
           "name": "bootstrapWith",
-          "line": 274,
+          "line": 284,
           "called": [
             "AuthorityPolicy",
             "BootstrapError",
@@ -40326,7 +40332,7 @@
         {
           "kind": "def",
           "name": "bootstrap",
-          "line": 304,
+          "line": 314,
           "called": [
             "AuthorityPolicy",
             "BootstrapError",
@@ -40343,7 +40349,7 @@
         {
           "kind": "def",
           "name": "bootstrapFromSnapshotWith",
-          "line": 338,
+          "line": 348,
           "called": [
             "AuthorityPolicy",
             "BootstrapError",
@@ -40370,7 +40376,7 @@
         {
           "kind": "def",
           "name": "bootstrapFromSnapshot",
-          "line": 397,
+          "line": 407,
           "called": [
             "AuthorityPolicy",
             "BootstrapError",
@@ -40386,7 +40392,7 @@
         {
           "kind": "def",
           "name": "processPure",
-          "line": 416,
+          "line": 426,
           "called": [
             "LegalKernel",
             "ProcessError",
@@ -40396,6 +40402,171 @@
             "SignedAction",
             "Verify",
             "processPureWith"
+          ]
+        }
+      ]
+    },
+    {
+      "module": "LegalKernel.Runtime.Posting",
+      "path": "LegalKernel/Runtime/Posting.lean",
+      "declaration_count": 10,
+      "declarations": [
+        {
+          "kind": "namespace",
+          "name": "LegalKernel.Runtime",
+          "line": 25,
+          "called": [
+            "LegalKernel.Authority",
+            "LegalKernel.Bridge",
+            "LegalKernel.FaultProof"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "postedFrom",
+          "line": 31,
+          "called": [
+            "ListEntry",
+            "Stream",
+            "posted",
+            "slotsPerBlob"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "postedSlots",
+          "line": 41,
+          "called": [
+            "LogEntry",
+            "PostedAction.encode",
+            "Stream",
+            "emptySlot",
+            "signed",
+            "slotCount",
+            "slotsPerBlob",
+            "toSlots",
+            "wireSignatureSize"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "History.posting",
+          "line": 56,
+          "called": [
+            "History",
+            "Stream",
+            "postedSlots",
+            "start"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "headResult_zero",
+          "line": 62,
+          "called": [
+            "Stream",
+            "headResult",
+            "postedCodec"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "runList_zeros",
+          "line": 67,
+          "called": [
+            "ExtendedState",
+            "L1Deposit",
+            "RuntimeConfig",
+            "Stream",
+            "cfg",
+            "headResult_zero",
+            "postedFrom",
+            "record",
+            "runList",
+            "slotStep_of_none"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "continuationSlots_zero",
+          "line": 81,
+          "called": [
+            "Stream",
+            "continuationSlots"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "emptySlots_zero",
+          "line": 92,
+          "called": [
+            "emptySlot",
+            "trans"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "runList_action",
+          "line": 97,
+          "called": [
+            "ExtendedState",
+            "L1Deposit",
+            "PostedAction",
+            "RuntimeConfig",
+            "Stream",
+            "cfg",
+            "continuationSlots_zero",
+            "expandProjection",
+            "headResult",
+            "headResult_toSlots",
+            "postedCodec",
+            "postedFrom",
+            "posted_fits_slots",
+            "record",
+            "runList",
+            "runList_zeros",
+            "runOrSkip",
+            "slotCount",
+            "slotStep",
+            "slotsPerBlob",
+            "toSlots",
+            "toSlots_length"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "postedSlots_run",
+          "line": 119,
+          "called": [
+            "CommittedState",
+            "ContentHash",
+            "L1Deposit",
+            "LedgerAction",
+            "LegalKernel.Runtime",
+            "LogEntry",
+            "PostedAction.fits",
+            "RuntimeConfig",
+            "Stream",
+            "action",
+            "cfg",
+            "emptySlots_zero",
+            "expandProjection",
+            "expectsNonce",
+            "next",
+            "post",
+            "postedFrom",
+            "postedSlots",
+            "projectSigned_fits",
+            "record",
+            "replayLoopWith",
+            "replayStepWith_ok",
+            "runList",
+            "runList_action",
+            "runList_zeros",
+            "runOrSkip",
+            "runtimeStep_ok_iff",
+            "signed",
+            "widthGate_of_runtimeStep_ok"
           ]
         }
       ]
@@ -41105,7 +41276,7 @@
     {
       "module": "LegalKernel.Runtime.ReplayCli",
       "path": "LegalKernel/Runtime/ReplayCli.lean",
-      "declaration_count": 9,
+      "declaration_count": 7,
       "declarations": [
         {
           "kind": "namespace",
@@ -41160,24 +41331,9 @@
           ]
         },
         {
-          "kind": "def",
-          "name": "hexCharToNibble",
-          "line": 221,
-          "called": []
-        },
-        {
-          "kind": "def",
-          "name": "decodeHexString",
-          "line": 228,
-          "called": [
-            "bytes",
-            "hexCharToNibble"
-          ]
-        },
-        {
           "kind": "structure",
           "name": "GlobalFlags",
-          "line": 252,
+          "line": 228,
           "called": [
             "PublicKey",
             "deploymentId"
@@ -41186,7 +41342,7 @@
         {
           "kind": "def",
           "name": "GlobalFlags.withError",
-          "line": 268,
+          "line": 244,
           "called": [
             "GlobalFlags"
           ]
@@ -41194,12 +41350,12 @@
         {
           "kind": "def",
           "name": "parseGlobalFlags",
-          "line": 279,
+          "line": 255,
           "called": [
             "GlobalFlags",
             "GlobalFlags.withError",
             "LegalKernel.Runtime.ReplayCli",
-            "decodeHexString",
+            "decodeHex",
             "deploymentId"
           ]
         }
@@ -41367,24 +41523,24 @@
     {
       "module": "LegalKernel.Runtime.Serve",
       "path": "LegalKernel/Runtime/Serve.lean",
-      "declaration_count": 29,
+      "declaration_count": 28,
       "declarations": [
         {
           "kind": "namespace",
           "name": "LegalKernel",
-          "line": 38,
-          "called": []
-        },
-        {
-          "kind": "namespace",
-          "name": "Runtime",
           "line": 39,
           "called": []
         },
         {
           "kind": "namespace",
-          "name": "Serve",
+          "name": "Runtime",
           "line": 40,
+          "called": []
+        },
+        {
+          "kind": "namespace",
+          "name": "Serve",
+          "line": 41,
           "called": [
             "LegalKernel.Authority"
           ]
@@ -41392,13 +41548,13 @@
         {
           "kind": "def",
           "name": "maxRequestBytes",
-          "line": 54,
+          "line": 55,
           "called": []
         },
         {
           "kind": "inductive",
           "name": "Request",
-          "line": 57,
+          "line": 58,
           "called": [
             "ListEntry",
             "LogQuery",
@@ -41411,18 +41567,8 @@
         {
           "kind": "def",
           "name": "slotLength",
-          "line": 68,
+          "line": 73,
           "called": []
-        },
-        {
-          "kind": "def",
-          "name": "postedEntries",
-          "line": 72,
-          "called": [
-            "ListEntry",
-            "Stream",
-            "posted"
-          ]
         },
         {
           "kind": "def",
@@ -41434,7 +41580,7 @@
             "action",
             "beToNat",
             "bytes",
-            "postedEntries",
+            "postedFrom",
             "readShortAction",
             "slotLength"
           ]
@@ -41454,7 +41600,7 @@
         {
           "kind": "inductive",
           "name": "Status",
-          "line": 133,
+          "line": 134,
           "called": [
             "malformed"
           ]
@@ -41462,7 +41608,7 @@
         {
           "kind": "def",
           "name": "Status.byte",
-          "line": 146,
+          "line": 147,
           "called": [
             "Status",
             "malformed"
@@ -41471,7 +41617,7 @@
         {
           "kind": "structure",
           "name": "Reply",
-          "line": 153,
+          "line": 154,
           "called": [
             "Status"
           ]
@@ -41479,7 +41625,7 @@
         {
           "kind": "def",
           "name": "Reply.text",
-          "line": 160,
+          "line": 161,
           "called": [
             "Reply",
             "Status"
@@ -41488,7 +41634,7 @@
         {
           "kind": "def",
           "name": "Reply.frame",
-          "line": 163,
+          "line": 164,
           "called": [
             "Reply",
             "beU32"
@@ -41497,7 +41643,7 @@
         {
           "kind": "def",
           "name": "readExactOrEof",
-          "line": 169,
+          "line": 170,
           "called": [
             "empty"
           ]
@@ -41505,19 +41651,19 @@
         {
           "kind": "def",
           "name": "keptInterval",
-          "line": 183,
+          "line": 184,
           "called": []
         },
         {
           "kind": "def",
           "name": "snapshotPath",
-          "line": 186,
+          "line": 187,
           "called": []
         },
         {
           "kind": "def",
           "name": "replaceSnapshot",
-          "line": 191,
+          "line": 192,
           "called": [
             "CommittedState",
             "ContentHash",
@@ -41529,7 +41675,7 @@
         {
           "kind": "def",
           "name": "usableSnapshot",
-          "line": 201,
+          "line": 202,
           "called": [
             "CommittedState",
             "LogEntry",
@@ -41544,7 +41690,7 @@
         {
           "kind": "def",
           "name": "loadHistory",
-          "line": 220,
+          "line": 221,
           "called": [
             "ExtendedState",
             "History",
@@ -41560,7 +41706,7 @@
         {
           "kind": "structure",
           "name": "Server",
-          "line": 235,
+          "line": 236,
           "called": [
             "History",
             "ListEntry",
@@ -41572,7 +41718,7 @@
         {
           "kind": "def",
           "name": "openLog",
-          "line": 262,
+          "line": 263,
           "called": [
             "ExtendedState",
             "RuntimeConfig",
@@ -41594,7 +41740,7 @@
         {
           "kind": "def",
           "name": "saveKept",
-          "line": 287,
+          "line": 288,
           "called": [
             "Server",
             "replaceSnapshot"
@@ -41603,9 +41749,8 @@
         {
           "kind": "def",
           "name": "submit",
-          "line": 302,
+          "line": 303,
           "called": [
-            "LedgerAction",
             "Reply",
             "Server",
             "SignedAction",
@@ -41618,7 +41763,7 @@
         {
           "kind": "def",
           "name": "agree",
-          "line": 319,
+          "line": 320,
           "called": [
             "LogEntry",
             "LogEntry.hash"
@@ -41627,7 +41772,7 @@
         {
           "kind": "def",
           "name": "follow",
-          "line": 335,
+          "line": 336,
           "called": [
             "ListEntry",
             "Reply",
@@ -41646,7 +41791,7 @@
         {
           "kind": "def",
           "name": "handle",
-          "line": 364,
+          "line": 366,
           "called": [
             "Reply",
             "Request.decode",
@@ -41655,13 +41800,14 @@
             "follow",
             "lease",
             "malformed",
+            "slotToElements",
             "submit"
           ]
         },
         {
           "kind": "def",
           "name": "loop",
-          "line": 375,
+          "line": 383,
           "called": [
             "Server",
             "beToNat",
@@ -41673,7 +41819,7 @@
         {
           "kind": "def",
           "name": "run",
-          "line": 396,
+          "line": 404,
           "called": [
             "LegalKernel",
             "Reply.frame",
@@ -44302,18 +44448,18 @@
     {
       "module": "LegalKernel.Test.Bridge.CrossCheck.BlobSlots",
       "path": "LegalKernel/Test/Bridge/CrossCheck/BlobSlots.lean",
-      "declaration_count": 15,
+      "declaration_count": 14,
       "declarations": [
         {
           "kind": "namespace",
           "name": "LegalKernel.Test.Bridge.CrossCheck",
-          "line": 33,
+          "line": 28,
           "called": []
         },
         {
           "kind": "namespace",
           "name": "BlobSlots",
-          "line": 34,
+          "line": 29,
           "called": [
             "LegalKernel.Authority",
             "LegalKernel.Test"
@@ -44322,13 +44468,13 @@
         {
           "kind": "def",
           "name": "rowsPerKind",
-          "line": 42,
+          "line": 37,
           "called": []
         },
         {
           "kind": "def",
           "name": "generated",
-          "line": 45,
+          "line": 40,
           "called": [
             "Action.fieldsBounded",
             "SignedAction",
@@ -44339,7 +44485,7 @@
         {
           "kind": "def",
           "name": "largest",
-          "line": 51,
+          "line": 46,
           "called": [
             "SignedAction",
             "action",
@@ -44349,7 +44495,7 @@
         {
           "kind": "def",
           "name": "actions",
-          "line": 57,
+          "line": 52,
           "called": [
             "SignedAction",
             "after",
@@ -44360,13 +44506,13 @@
         {
           "kind": "def",
           "name": "readsPerKind",
-          "line": 62,
+          "line": 57,
           "called": []
         },
         {
           "kind": "def",
           "name": "windows",
-          "line": 65,
+          "line": 60,
           "called": [
             "Stream",
             "readsPerKind"
@@ -44375,7 +44521,7 @@
         {
           "kind": "def",
           "name": "readWindow",
-          "line": 69,
+          "line": 64,
           "called": [
             "PostedAction",
             "Stream",
@@ -44387,7 +44533,7 @@
         {
           "kind": "def",
           "name": "lengthPrefixed",
-          "line": 73,
+          "line": 68,
           "called": [
             "Stream"
           ]
@@ -44395,7 +44541,7 @@
         {
           "kind": "def",
           "name": "reading",
-          "line": 79,
+          "line": 74,
           "called": [
             "Stream",
             "actionFieldsForL1",
@@ -44407,7 +44553,7 @@
         {
           "kind": "def",
           "name": "hexStream",
-          "line": 86,
+          "line": 81,
           "called": [
             "Json",
             "Stream",
@@ -44416,22 +44562,8 @@
         },
         {
           "kind": "def",
-          "name": "buildFixture",
-          "line": 89,
-          "called": [
-            "Json",
-            "SignedAction",
-            "blobEncode",
-            "encode",
-            "hexStream",
-            "postedCodec",
-            "projectSigned"
-          ]
-        },
-        {
-          "kind": "def",
           "name": "buildReadsFixture",
-          "line": 99,
+          "line": 84,
           "called": [
             "Json",
             "hexStream",
@@ -44441,7 +44573,7 @@
         {
           "kind": "def",
           "name": "tests",
-          "line": 105,
+          "line": 90,
           "called": [
             "BlobSlots",
             "LegalKernel.Test.Bridge.CrossCheck",
@@ -45002,7 +45134,7 @@
     {
       "module": "LegalKernel.Test.Bridge.CrossCheck.EcdsaVerify",
       "path": "LegalKernel/Test/Bridge/CrossCheck/EcdsaVerify.lean",
-      "declaration_count": 16,
+      "declaration_count": 14,
       "declarations": [
         {
           "kind": "namespace",
@@ -45047,30 +45179,14 @@
         },
         {
           "kind": "def",
-          "name": "hexNibble",
+          "name": "vectorBytes",
           "line": 97,
           "called": []
         },
         {
           "kind": "def",
-          "name": "bytesOfHexAux",
-          "line": 105,
-          "called": [
-            "hexNibble"
-          ]
-        },
-        {
-          "kind": "def",
-          "name": "bytesOfHex",
-          "line": 110,
-          "called": [
-            "bytesOfHexAux"
-          ]
-        },
-        {
-          "kind": "def",
           "name": "realVectors",
-          "line": 140,
+          "line": 127,
           "called": [
             "Outcome",
             "malformed"
@@ -45079,17 +45195,17 @@
         {
           "kind": "def",
           "name": "mkRealEntry",
-          "line": 166,
+          "line": 153,
           "called": [
             "Entry",
             "Outcome",
-            "bytesOfHex"
+            "vectorBytes"
           ]
         },
         {
           "kind": "def",
           "name": "allEntries",
-          "line": 177,
+          "line": 164,
           "called": [
             "Entry",
             "mkRealEntry"
@@ -45098,7 +45214,7 @@
         {
           "kind": "def",
           "name": "Entry.toJson",
-          "line": 182,
+          "line": 169,
           "called": [
             "Entry",
             "Json",
@@ -45108,7 +45224,7 @@
         {
           "kind": "def",
           "name": "entriesToJson",
-          "line": 192,
+          "line": 179,
           "called": [
             "Entry",
             "Entry.toJson",
@@ -45118,7 +45234,7 @@
         {
           "kind": "def",
           "name": "buildFixture",
-          "line": 198,
+          "line": 185,
           "called": [
             "Json",
             "allEntries",
@@ -45130,13 +45246,13 @@
         {
           "kind": "def",
           "name": "fixtureName",
-          "line": 215,
+          "line": 202,
           "called": []
         },
         {
           "kind": "def",
           "name": "tests",
-          "line": 221,
+          "line": 208,
           "called": [
             "EcdsaVerify",
             "LegalKernel.Test.Bridge.CrossCheck",
@@ -45144,12 +45260,12 @@
             "TestCase",
             "allEntries",
             "buildFixture",
-            "bytesOfHex",
             "encode",
             "fixtureName",
             "malformed",
             "readSeed",
             "seed",
+            "vectorBytes",
             "writeHashDependentFixture"
           ]
         }
@@ -45320,32 +45436,33 @@
     {
       "module": "LegalKernel.Test.Bridge.CrossCheck.Framework",
       "path": "LegalKernel/Test/Bridge/CrossCheck/Framework.lean",
-      "declaration_count": 26,
+      "declaration_count": 23,
       "declarations": [
         {
           "kind": "namespace",
           "name": "LegalKernel.Test.Bridge.CrossCheck",
-          "line": 50,
+          "line": 51,
           "called": [
+            "LegalKernel.Runtime.HexFormat",
             "LegalKernel.Test"
           ]
         },
         {
           "kind": "inductive",
           "name": "Json",
-          "line": 64,
+          "line": 66,
           "called": []
         },
         {
           "kind": "def",
           "name": "escapeChar",
-          "line": 83,
+          "line": 85,
           "called": []
         },
         {
           "kind": "def",
           "name": "escapeStr",
-          "line": 101,
+          "line": 103,
           "called": [
             "escapeChar"
           ]
@@ -45353,7 +45470,7 @@
         {
           "kind": "def",
           "name": "Json.encode",
-          "line": 105,
+          "line": 107,
           "called": [
             "Json",
             "escapeStr"
@@ -45362,7 +45479,7 @@
         {
           "kind": "def",
           "name": "Json.encodeIndentedAux",
-          "line": 128,
+          "line": 130,
           "called": [
             "Json",
             "escapeStr"
@@ -45371,7 +45488,7 @@
         {
           "kind": "def",
           "name": "Json.encodeIndented",
-          "line": 158,
+          "line": 160,
           "called": [
             "Json",
             "Json.encodeIndentedAux"
@@ -45379,30 +45496,16 @@
         },
         {
           "kind": "def",
-          "name": "nibbleToHex",
-          "line": 164,
-          "called": []
-        },
-        {
-          "kind": "def",
-          "name": "hexFromUInt8",
-          "line": 169,
-          "called": [
-            "nibbleToHex"
-          ]
-        },
-        {
-          "kind": "def",
           "name": "hexFromBytes",
-          "line": 175,
+          "line": 167,
           "called": [
-            "hexFromUInt8"
+            "bytesHex"
           ]
         },
         {
           "kind": "def",
           "name": "proofJson",
-          "line": 181,
+          "line": 171,
           "called": [
             "Json",
             "hexFromBytes"
@@ -45410,48 +45513,38 @@
         },
         {
           "kind": "def",
-          "name": "nibbleFromHex",
-          "line": 189,
-          "called": []
-        },
-        {
-          "kind": "def",
-          "name": "bytesFromHex",
-          "line": 207,
+          "name": "hexFromNatBE",
+          "line": 179,
           "called": [
-            "digits",
-            "loop",
-            "nibbleFromHex"
+            "hexFromBytes"
           ]
         },
         {
           "kind": "def",
           "name": "hexFromUint256BE",
-          "line": 223,
+          "line": 185,
           "called": [
-            "hexFromUInt8",
-            "loop"
+            "hexFromNatBE"
           ]
         },
         {
           "kind": "def",
           "name": "hexFromUInt64BE",
-          "line": 232,
+          "line": 188,
           "called": [
-            "hexFromUInt8",
-            "loop"
+            "hexFromNatBE"
           ]
         },
         {
           "kind": "def",
           "name": "fixturesDir",
-          "line": 245,
+          "line": 195,
           "called": []
         },
         {
           "kind": "def",
           "name": "fixturePath",
-          "line": 248,
+          "line": 198,
           "called": [
             "fixturesDir"
           ]
@@ -45459,7 +45552,7 @@
         {
           "kind": "inductive",
           "name": "WriteFixtureMode",
-          "line": 255,
+          "line": 205,
           "called": [
             "verify"
           ]
@@ -45467,7 +45560,7 @@
         {
           "kind": "def",
           "name": "writeFixtureWith",
-          "line": 276,
+          "line": 226,
           "called": [
             "WriteFixtureMode",
             "fixturePath",
@@ -45477,7 +45570,7 @@
         {
           "kind": "def",
           "name": "readWriteMode",
-          "line": 293,
+          "line": 243,
           "called": [
             "WriteFixtureMode",
             "verify"
@@ -45486,7 +45579,7 @@
         {
           "kind": "def",
           "name": "writeFixture",
-          "line": 303,
+          "line": 253,
           "called": [
             "readWriteMode",
             "writeFixtureWith"
@@ -45495,7 +45588,7 @@
         {
           "kind": "def",
           "name": "writeHashDependentFixture",
-          "line": 328,
+          "line": 278,
           "called": [
             "fixturePath",
             "readWriteMode",
@@ -45506,13 +45599,13 @@
         {
           "kind": "def",
           "name": "skipWithReason",
-          "line": 359,
+          "line": 309,
           "called": []
         },
         {
           "kind": "def",
           "name": "smokeFixture",
-          "line": 370,
+          "line": 320,
           "called": [
             "Json"
           ]
@@ -45520,13 +45613,13 @@
         {
           "kind": "def",
           "name": "smokeFixtureExpected",
-          "line": 377,
+          "line": 327,
           "called": []
         },
         {
           "kind": "def",
           "name": "tests",
-          "line": 384,
+          "line": 334,
           "called": [
             "LegalKernel.Test.Bridge.CrossCheck",
             "TestCase",
@@ -61553,19 +61646,22 @@
             "address",
             "assertEq",
             "base",
+            "blank",
             "call",
             "deposit",
             "entries",
             "filled",
             "inbox",
+            "post",
             "rules",
+            "seated",
             "shown"
           ]
         },
         {
           "kind": "def",
           "name": "refusals",
-          "line": 88,
+          "line": 91,
           "called": [
             "L1Call",
             "TestCase",
@@ -61586,7 +61682,7 @@
         {
           "kind": "def",
           "name": "holderAfter",
-          "line": 115,
+          "line": 118,
           "called": [
             "L1Call",
             "calls",
@@ -61598,7 +61694,7 @@
         {
           "kind": "def",
           "name": "seats",
-          "line": 119,
+          "line": 122,
           "called": [
             "L1Call",
             "TestCase",
@@ -61615,7 +61711,7 @@
         {
           "kind": "def",
           "name": "apiPins",
-          "line": 145,
+          "line": 148,
           "called": [
             "InboxRules",
             "L1Call",
@@ -61630,7 +61726,7 @@
         {
           "kind": "def",
           "name": "tests",
-          "line": 157,
+          "line": 160,
           "called": [
             "ActionListTests",
             "LegalKernel.Test.Runtime",
@@ -62844,34 +62940,34 @@
         {
           "kind": "namespace",
           "name": "LegalKernel.Test.Runtime.GenesisKeySidecarTests",
-          "line": 25,
+          "line": 26,
           "called": []
         },
         {
           "kind": "def",
           "name": "keyA",
-          "line": 28,
+          "line": 29,
           "called": []
         },
         {
           "kind": "def",
           "name": "keyB",
-          "line": 31,
+          "line": 32,
           "called": []
         },
         {
           "kind": "def",
           "name": "shown",
-          "line": 34,
+          "line": 35,
           "called": [
             "GenesisKey",
-            "encodeHex"
+            "bytesHex"
           ]
         },
         {
           "kind": "def",
           "name": "failed",
-          "line": 38,
+          "line": 39,
           "called": [
             "GenesisKey"
           ]
@@ -62879,22 +62975,22 @@
         {
           "kind": "def",
           "name": "scratchLog",
-          "line": 44,
+          "line": 45,
           "called": []
         },
         {
           "kind": "def",
           "name": "tests",
-          "line": 48,
+          "line": 49,
           "called": [
             "ExtendedState.empty",
             "LegalKernel.Test.Runtime.GenesisKeySidecarTests",
             "TestCase",
             "assert",
             "assertEq",
+            "bytesHex",
             "decode",
             "encode",
-            "encodeHex",
             "failed",
             "keyA",
             "keyB",
@@ -65125,18 +65221,18 @@
     {
       "module": "LegalKernel.Test.Runtime.Serve",
       "path": "LegalKernel/Test/Runtime/Serve.lean",
-      "declaration_count": 33,
+      "declaration_count": 34,
       "declarations": [
         {
           "kind": "namespace",
           "name": "LegalKernel.Test.Runtime",
-          "line": 19,
+          "line": 20,
           "called": []
         },
         {
           "kind": "namespace",
           "name": "Serve",
-          "line": 20,
+          "line": 21,
           "called": [
             "LegalKernel",
             "LegalKernel.Authority",
@@ -65149,7 +65245,7 @@
         {
           "kind": "def",
           "name": "sign",
-          "line": 32,
+          "line": 33,
           "called": [
             "Signature",
             "hashBytes"
@@ -65158,7 +65254,7 @@
         {
           "kind": "def",
           "name": "cfg",
-          "line": 35,
+          "line": 36,
           "called": [
             "RuntimeConfig",
             "deploymentId",
@@ -65171,13 +65267,13 @@
         {
           "kind": "def",
           "name": "interval",
-          "line": 39,
+          "line": 40,
           "called": []
         },
         {
           "kind": "def",
           "name": "transfers",
-          "line": 43,
+          "line": 44,
           "called": [
             "Action",
             "SignedAction",
@@ -65191,7 +65287,7 @@
         {
           "kind": "def",
           "name": "bytesOf",
-          "line": 49,
+          "line": 50,
           "called": [
             "SignedAction"
           ]
@@ -65199,13 +65295,13 @@
         {
           "kind": "def",
           "name": "request",
-          "line": 52,
+          "line": 53,
           "called": []
         },
         {
           "kind": "def",
           "name": "question",
-          "line": 55,
+          "line": 56,
           "called": [
             "beU64",
             "empty",
@@ -65215,7 +65311,7 @@
         {
           "kind": "def",
           "name": "entryBytes",
-          "line": 60,
+          "line": 61,
           "called": [
             "Stream",
             "action",
@@ -65226,7 +65322,7 @@
         {
           "kind": "def",
           "name": "turnHead",
-          "line": 65,
+          "line": 66,
           "called": [
             "beU32",
             "lease",
@@ -65236,7 +65332,7 @@
         {
           "kind": "def",
           "name": "turnFrame",
-          "line": 70,
+          "line": 71,
           "called": [
             "Action",
             "Stream",
@@ -65253,7 +65349,7 @@
         {
           "kind": "def",
           "name": "talk",
-          "line": 79,
+          "line": 80,
           "called": [
             "Server",
             "beToNat",
@@ -65266,13 +65362,13 @@
         {
           "kind": "def",
           "name": "withLog",
-          "line": 96,
+          "line": 97,
           "called": []
         },
         {
           "kind": "def",
           "name": "opened",
-          "line": 100,
+          "line": 101,
           "called": [
             "lease",
             "turnFrame"
@@ -65281,7 +65377,7 @@
         {
           "kind": "def",
           "name": "serverOn",
-          "line": 104,
+          "line": 105,
           "called": [
             "Server",
             "cfg",
@@ -65295,7 +65391,7 @@
         {
           "kind": "def",
           "name": "writeLog",
-          "line": 114,
+          "line": 115,
           "called": [
             "assertEq",
             "bytesOf",
@@ -65308,7 +65404,7 @@
         {
           "kind": "def",
           "name": "entriesOf",
-          "line": 120,
+          "line": 121,
           "called": [
             "LogEntry",
             "entries",
@@ -65318,7 +65414,7 @@
         {
           "kind": "def",
           "name": "rootAt",
-          "line": 126,
+          "line": 127,
           "called": [
             "LogEntry",
             "entries"
@@ -65327,7 +65423,7 @@
         {
           "kind": "def",
           "name": "coldAnswer",
-          "line": 131,
+          "line": 132,
           "called": [
             "LogEntry",
             "answer",
@@ -65341,7 +65437,7 @@
         {
           "kind": "def",
           "name": "requestsDecode",
-          "line": 137,
+          "line": 138,
           "called": [
             "Request",
             "Request.decode",
@@ -65349,6 +65445,8 @@
             "TestCase",
             "after",
             "assert",
+            "beU32",
+            "beU64",
             "empty",
             "encodeShortAction",
             "entry",
@@ -65366,7 +65464,7 @@
         {
           "kind": "def",
           "name": "sessionMatchesColdReplay",
-          "line": 170,
+          "line": 172,
           "called": [
             "TestCase",
             "assertEq",
@@ -65387,7 +65485,7 @@
         {
           "kind": "def",
           "name": "keptStates",
-          "line": 195,
+          "line": 197,
           "called": [
             "History",
             "TestCase",
@@ -65407,7 +65505,7 @@
         {
           "kind": "def",
           "name": "restartFromSnapshot",
-          "line": 213,
+          "line": 215,
           "called": [
             "ExtendedState",
             "TestCase",
@@ -65436,7 +65534,7 @@
         {
           "kind": "def",
           "name": "snapshotIsChecked",
-          "line": 244,
+          "line": 246,
           "called": [
             "TestCase",
             "assert",
@@ -65455,7 +65553,7 @@
         {
           "kind": "def",
           "name": "oneWriter",
-          "line": 256,
+          "line": 258,
           "called": [
             "TestCase",
             "assert",
@@ -65471,7 +65569,7 @@
         {
           "kind": "def",
           "name": "posted",
-          "line": 265,
+          "line": 267,
           "called": [
             "Action",
             "ActorId",
@@ -65487,7 +65585,7 @@
         {
           "kind": "def",
           "name": "followsL1",
-          "line": 272,
+          "line": 274,
           "called": [
             "Action",
             "CommittedState.of",
@@ -65518,7 +65616,7 @@
         {
           "kind": "def",
           "name": "laterTurnsRunAgain",
-          "line": 313,
+          "line": 315,
           "called": [
             "Action",
             "SignedAction",
@@ -65544,7 +65642,7 @@
         {
           "kind": "def",
           "name": "submissionsNeedAnOpenTurn",
-          "line": 344,
+          "line": 346,
           "called": [
             "Action",
             "LedgerAction",
@@ -65576,8 +65674,44 @@
         },
         {
           "kind": "def",
+          "name": "postsWhatItRan",
+          "line": 387,
+          "called": [
+            "Action",
+            "LedgerAction",
+            "Server",
+            "SignedAction",
+            "TestCase",
+            "assert",
+            "assertEq",
+            "beU32",
+            "beU64",
+            "before",
+            "bytesOf",
+            "cfg",
+            "entries",
+            "es0",
+            "handle",
+            "interval",
+            "next",
+            "openLog",
+            "places",
+            "request",
+            "sign",
+            "signingInput",
+            "slotOfElements",
+            "step",
+            "testDeploymentId",
+            "transfer",
+            "transfers",
+            "turnFrame",
+            "withLog"
+          ]
+        },
+        {
+          "kind": "def",
           "name": "badFrames",
-          "line": 385,
+          "line": 428,
           "called": [
             "TestCase",
             "assert",
@@ -65593,9 +65727,10 @@
         {
           "kind": "def",
           "name": "apiStable",
-          "line": 397,
+          "line": 440,
           "called": [
             "CommittedState",
+            "ContentHash",
             "ExtendedState",
             "History",
             "L1Deposit",
@@ -65604,6 +65739,7 @@
             "Live",
             "LogEntry",
             "RuntimeConfig",
+            "Stream",
             "TestCase",
             "acceptedEntry",
             "before",
@@ -65612,7 +65748,11 @@
             "genesis",
             "interval",
             "next",
+            "postedFrom",
+            "postedSlots",
+            "postedSlots_run",
             "record",
+            "replayLoopWith",
             "replayPrefix",
             "runList",
             "runList_is_run",
@@ -65623,7 +65763,7 @@
         {
           "kind": "def",
           "name": "tests",
-          "line": 429,
+          "line": 477,
           "called": [
             "LegalKernel.Test.Runtime",
             "Serve",
@@ -65634,6 +65774,7 @@
             "keptStates",
             "laterTurnsRunAgain",
             "oneWriter",
+            "postsWhatItRan",
             "requestsDecode",
             "restartFromSnapshot",
             "sessionMatchesColdReplay",
@@ -66426,42 +66567,45 @@
     {
       "module": "Lex.DSL.Deployment",
       "path": "Lex/DSL/Deployment.lean",
-      "declaration_count": 34,
+      "declaration_count": 32,
       "declarations": [
         {
           "kind": "namespace",
           "name": "LegalKernel.DSL",
-          "line": 146,
-          "called": []
+          "line": 147,
+          "called": [
+            "LegalKernel.Runtime.HexFormat",
+            "decodeHex"
+          ]
         },
         {
           "kind": "structure",
           "name": "LawBinding",
-          "line": 158,
+          "line": 160,
           "called": []
         },
         {
           "kind": "structure",
           "name": "AuthorityBinding",
-          "line": 181,
+          "line": 183,
           "called": []
         },
         {
           "kind": "inductive",
           "name": "InvariantClaimKind",
-          "line": 193,
+          "line": 195,
           "called": []
         },
         {
           "kind": "inductive",
           "name": "InvariantClaimScope",
-          "line": 208,
+          "line": 210,
           "called": []
         },
         {
           "kind": "structure",
           "name": "InvariantClaim",
-          "line": 218,
+          "line": 220,
           "called": [
             "InvariantClaimKind",
             "InvariantClaimScope"
@@ -66470,7 +66614,7 @@
         {
           "kind": "def",
           "name": "InvariantClaim.lawNames",
-          "line": 228,
+          "line": 230,
           "called": [
             "InvariantClaim"
           ]
@@ -66478,7 +66622,7 @@
         {
           "kind": "structure",
           "name": "Deployment",
-          "line": 239,
+          "line": 241,
           "called": [
             "AuthorityBinding",
             "InvariantClaim",
@@ -66490,7 +66634,7 @@
         {
           "kind": "structure",
           "name": "DeploymentDecl",
-          "line": 270,
+          "line": 272,
           "called": [
             "AuthorityBinding",
             "InvariantClaim",
@@ -66502,7 +66646,7 @@
         {
           "kind": "def",
           "name": "encodeManifestHashInput",
-          "line": 325,
+          "line": 327,
           "called": [
             "bytes",
             "deploymentId",
@@ -66512,7 +66656,7 @@
         {
           "kind": "def",
           "name": "invariantClaimKindTag",
-          "line": 407,
+          "line": 409,
           "called": [
             "InvariantClaimKind"
           ]
@@ -66520,7 +66664,7 @@
         {
           "kind": "def",
           "name": "invariantClaimScopeTag",
-          "line": 414,
+          "line": 416,
           "called": [
             "InvariantClaimScope"
           ]
@@ -66528,7 +66672,7 @@
         {
           "kind": "def",
           "name": "computeManifestHash",
-          "line": 441,
+          "line": 443,
           "called": [
             "deploymentId",
             "encodeManifestHashInput",
@@ -66537,53 +66681,38 @@
         },
         {
           "kind": "def",
-          "name": "hexCharToNibble",
-          "line": 458,
-          "called": []
-        },
-        {
-          "kind": "def",
-          "name": "decodeHexString",
-          "line": 467,
-          "called": [
-            "bytes",
-            "hexCharToNibble"
-          ]
-        },
-        {
-          "kind": "def",
           "name": "deploymentDefName",
-          "line": 486,
+          "line": 459,
           "called": []
         },
         {
           "kind": "def",
           "name": "deploymentIdDefName",
-          "line": 491,
+          "line": 464,
           "called": []
         },
         {
           "kind": "def",
           "name": "deploymentManifestHashDefName",
-          "line": 496,
+          "line": 469,
           "called": []
         },
         {
           "kind": "def",
           "name": "deploymentAuthorityPolicyDefName",
-          "line": 502,
+          "line": 475,
           "called": []
         },
         {
           "kind": "def",
           "name": "deploymentAdmissibleDefName",
-          "line": 508,
+          "line": 481,
           "called": []
         },
         {
           "kind": "def",
           "name": "deploymentClaimDefName",
-          "line": 513,
+          "line": 486,
           "called": [
             "InvariantClaimKind",
             "group"
@@ -66592,7 +66721,7 @@
         {
           "kind": "structure",
           "name": "ParsedDeployment",
-          "line": 594,
+          "line": 567,
           "called": [
             "InvariantClaim"
           ]
@@ -66600,7 +66729,7 @@
         {
           "kind": "def",
           "name": "resolveLawName",
-          "line": 632,
+          "line": 605,
           "called": [
             "seg"
           ]
@@ -66608,7 +66737,7 @@
         {
           "kind": "def",
           "name": "parseLawBindingEntry",
-          "line": 663,
+          "line": 636,
           "called": [
             "entry",
             "resolveLawName",
@@ -66618,13 +66747,13 @@
         {
           "kind": "def",
           "name": "syntaxToSourceText",
-          "line": 689,
+          "line": 662,
           "called": []
         },
         {
           "kind": "def",
           "name": "parseAuthorityBindings",
-          "line": 697,
+          "line": 670,
           "called": [
             "entries",
             "entry"
@@ -66633,7 +66762,7 @@
         {
           "kind": "def",
           "name": "parseDeployClause",
-          "line": 710,
+          "line": 683,
           "called": [
             "InvariantClaim",
             "InvariantClaimScope",
@@ -66649,22 +66778,22 @@
         {
           "kind": "def",
           "name": "validateRequiredDeployClauses",
-          "line": 781,
+          "line": 754,
           "called": [
             "ParsedDeployment",
-            "decodeHexString"
+            "decodeHex"
           ]
         },
         {
           "kind": "def",
           "name": "parseDeployment",
-          "line": 814,
+          "line": 787,
           "called": [
             "AuthorityBinding",
             "DeploymentDecl",
             "LawBinding",
             "ParsedDeployment",
-            "decodeHexString",
+            "decodeHex",
             "deploymentId",
             "encodeManifestHashInput",
             "invariantClaimKindTag",
@@ -66678,19 +66807,19 @@
         {
           "kind": "def",
           "name": "byteArrayToTermSyntax",
-          "line": 890,
+          "line": 863,
           "called": []
         },
         {
           "kind": "def",
           "name": "buildLawSetConsChain",
-          "line": 900,
+          "line": 873,
           "called": []
         },
         {
           "kind": "def",
           "name": "synth_monotonic_law_set",
-          "line": 920,
+          "line": 893,
           "called": [
             "buildLawSetConsChain"
           ]
@@ -66698,7 +66827,7 @@
         {
           "kind": "def",
           "name": "synth_conservative_law_set",
-          "line": 931,
+          "line": 904,
           "called": [
             "buildLawSetConsChain"
           ]
@@ -66706,7 +66835,7 @@
         {
           "kind": "def",
           "name": "synth_freeze_preserving_law_set",
-          "line": 943,
+          "line": 916,
           "called": [
             "LegalKernel.DSL",
             "ParsedDeployment",
@@ -67906,19 +68035,21 @@
             "LegalKernel",
             "LegalKernel.Authority",
             "LegalKernel.DSL",
-            "LegalKernel.Test"
+            "LegalKernel.Runtime.HexFormat",
+            "LegalKernel.Test",
+            "decodeHex"
           ]
         },
         {
           "kind": "def",
           "name": "fixtureDeploymentId",
-          "line": 45,
+          "line": 46,
           "called": []
         },
         {
           "kind": "def",
           "name": "deploymentRecordShape",
-          "line": 52,
+          "line": 53,
           "called": [
             "Deployment",
             "TestCase",
@@ -67931,7 +68062,7 @@
         {
           "kind": "def",
           "name": "manifestHashDeterminism",
-          "line": 83,
+          "line": 84,
           "called": [
             "TestCase",
             "assertEq",
@@ -67942,7 +68073,7 @@
         {
           "kind": "def",
           "name": "manifestHashDistinguishesIdentifier",
-          "line": 101,
+          "line": 102,
           "called": [
             "TestCase",
             "assert",
@@ -67953,7 +68084,7 @@
         {
           "kind": "def",
           "name": "manifestHashDistinguishesDeploymentId",
-          "line": 118,
+          "line": 119,
           "called": [
             "TestCase",
             "assert",
@@ -67963,7 +68094,7 @@
         {
           "kind": "def",
           "name": "manifestHashSize",
-          "line": 131,
+          "line": 132,
           "called": [
             "TestCase",
             "assertEq",
@@ -67974,7 +68105,7 @@
         {
           "kind": "def",
           "name": "manifestHashDistinguishesVersion",
-          "line": 141,
+          "line": 142,
           "called": [
             "TestCase",
             "assert",
@@ -67985,46 +68116,46 @@
         {
           "kind": "def",
           "name": "hexDecodeAllZeros",
-          "line": 153,
+          "line": 154,
           "called": [
             "TestCase",
             "assert",
             "assertEq",
-            "decodeHexString"
+            "decodeHex"
           ]
         },
         {
           "kind": "def",
           "name": "hexDecodeMixedCase",
-          "line": 168,
+          "line": 169,
           "called": [
             "TestCase",
             "assertEq",
-            "decodeHexString"
+            "decodeHex"
           ]
         },
         {
           "kind": "def",
           "name": "hexDecodeRejectsOddLength",
-          "line": 185,
+          "line": 186,
           "called": [
             "TestCase",
-            "decodeHexString"
+            "decodeHex"
           ]
         },
         {
           "kind": "def",
           "name": "hexDecodeRejectsNonHex",
-          "line": 195,
+          "line": 196,
           "called": [
             "TestCase",
-            "decodeHexString"
+            "decodeHex"
           ]
         },
         {
           "kind": "def",
           "name": "invariantClaimKindTagDistinct",
-          "line": 207,
+          "line": 208,
           "called": [
             "AuthorityPolicy.unrestricted",
             "TestCase",
@@ -68035,7 +68166,7 @@
         {
           "kind": "def",
           "name": "deploymentMacroEmitsRecord",
-          "line": 239,
+          "line": 240,
           "called": [
             "Deployment",
             "TestCase",
@@ -68045,7 +68176,7 @@
         {
           "kind": "def",
           "name": "deploymentMacroEmitsIdConstant",
-          "line": 255,
+          "line": 256,
           "called": [
             "TestCase",
             "assert",
@@ -68055,7 +68186,7 @@
         {
           "kind": "def",
           "name": "deploymentMacroIdMatchesRecord",
-          "line": 266,
+          "line": 267,
           "called": [
             "TestCase",
             "assertEq"
@@ -68064,7 +68195,7 @@
         {
           "kind": "def",
           "name": "deploymentMacroManifestHashStable",
-          "line": 276,
+          "line": 277,
           "called": [
             "TestCase",
             "assertEq"
@@ -68073,7 +68204,7 @@
         {
           "kind": "def",
           "name": "deploymentMacroManifestHashMatchesRecord",
-          "line": 288,
+          "line": 289,
           "called": [
             "TestCase",
             "assertEq"
@@ -68082,7 +68213,7 @@
         {
           "kind": "def",
           "name": "deploymentMacroEmitsAdmissible",
-          "line": 299,
+          "line": 300,
           "called": [
             "ExtendedState",
             "SignedAction",
@@ -68092,7 +68223,7 @@
         {
           "kind": "def",
           "name": "fixtureFreezeLaw",
-          "line": 332,
+          "line": 333,
           "called": [
             "Transition"
           ]
@@ -68100,7 +68231,7 @@
         {
           "kind": "instance",
           "name": "fixtureFreezeLaw_isMonotonic",
-          "line": 336,
+          "line": 337,
           "called": [
             "IsMonotonic",
             "fixtureFreezeLaw",
@@ -68110,7 +68241,7 @@
         {
           "kind": "instance",
           "name": "fixtureFreezeLaw_isConservative",
-          "line": 341,
+          "line": 342,
           "called": [
             "IsConservative",
             "fixtureFreezeLaw",
@@ -68120,7 +68251,7 @@
         {
           "kind": "def",
           "name": "monotonicLawSetConsTest",
-          "line": 347,
+          "line": 348,
           "called": [
             "MonotonicLawSet",
             "MonotonicLawSet.cons",
@@ -68133,7 +68264,7 @@
         {
           "kind": "def",
           "name": "conservativeLawSetConsTest",
-          "line": 358,
+          "line": 359,
           "called": [
             "ConservativeLawSet",
             "ConservativeLawSet.cons",
@@ -68146,17 +68277,17 @@
         {
           "kind": "def",
           "name": "hexDecodeBoundary30Bytes",
-          "line": 375,
+          "line": 376,
           "called": [
             "TestCase",
             "assertEq",
-            "decodeHexString"
+            "decodeHex"
           ]
         },
         {
           "kind": "def",
           "name": "deploymentMacroEmitsAuthorityPolicy",
-          "line": 390,
+          "line": 391,
           "called": [
             "AuthorityPolicy",
             "AuthorityPolicy.unrestricted",
@@ -68167,7 +68298,7 @@
         {
           "kind": "def",
           "name": "wildcardExpansionTest",
-          "line": 413,
+          "line": 414,
           "called": [
             "AuthorityPolicy.unrestricted",
             "TestCase",
@@ -68178,7 +68309,7 @@
         {
           "kind": "def",
           "name": "attestorPlaceholderTest",
-          "line": 436,
+          "line": 437,
           "called": [
             "AuthorityPolicy.unrestricted",
             "Deployment",
@@ -68189,7 +68320,7 @@
         {
           "kind": "def",
           "name": "versionPinTest",
-          "line": 462,
+          "line": 463,
           "called": [
             "TestCase",
             "assertEq"
@@ -68198,7 +68329,7 @@
         {
           "kind": "def",
           "name": "synthMonotonicNamedAPITest",
-          "line": 476,
+          "line": 477,
           "called": [
             "TestCase",
             "synth_monotonic_law_set"
@@ -68207,7 +68338,7 @@
         {
           "kind": "def",
           "name": "synthConservativeNamedAPITest",
-          "line": 490,
+          "line": 491,
           "called": [
             "TestCase",
             "synth_conservative_law_set"
@@ -68216,7 +68347,7 @@
         {
           "kind": "def",
           "name": "synthFreezePreservingNamedAPITest",
-          "line": 499,
+          "line": 500,
           "called": [
             "TestCase",
             "synth_freeze_preserving_law_set"
@@ -68225,7 +68356,7 @@
         {
           "kind": "def",
           "name": "parseDeploymentNamedAPITest",
-          "line": 511,
+          "line": 512,
           "called": [
             "DeploymentDecl",
             "TestCase",
@@ -68235,7 +68366,7 @@
         {
           "kind": "def",
           "name": "manifestHashClaimListInjective",
-          "line": 531,
+          "line": 532,
           "called": [
             "TestCase",
             "assert",
@@ -68246,7 +68377,7 @@
         {
           "kind": "def",
           "name": "manifestHashAllEmpty",
-          "line": 554,
+          "line": 555,
           "called": [
             "TestCase",
             "assertEq",
@@ -68257,7 +68388,7 @@
         {
           "kind": "def",
           "name": "tests",
-          "line": 564,
+          "line": 565,
           "called": [
             "Lex.Test.DSL.DeploymentTests",
             "TestCase",
@@ -72072,7 +72203,7 @@
     {
       "module": "Main",
       "path": "Main.lean",
-      "declaration_count": 35,
+      "declaration_count": 33,
       "declarations": [
         {
           "kind": "def",
@@ -72140,13 +72271,13 @@
         {
           "kind": "def",
           "name": "verifySelfTestSig",
-          "line": 165,
+          "line": 164,
           "called": []
         },
         {
           "kind": "def",
           "name": "cmdVerifyCheck",
-          "line": 189,
+          "line": 188,
           "called": [
             "Verify",
             "verifySelfTestMsg",
@@ -72158,7 +72289,7 @@
         {
           "kind": "def",
           "name": "warnIfFallbackHash",
-          "line": 218,
+          "line": 217,
           "called": [
             "isProductionHash"
           ]
@@ -72166,7 +72297,7 @@
         {
           "kind": "def",
           "name": "withLogEntries",
-          "line": 226,
+          "line": 225,
           "called": [
             "LogEntry",
             "entries",
@@ -72176,7 +72307,7 @@
         {
           "kind": "def",
           "name": "cmdReplay",
-          "line": 241,
+          "line": 240,
           "called": [
             "LogConfig",
             "cfg",
@@ -72190,7 +72321,7 @@
         {
           "kind": "def",
           "name": "cmdBootstrap",
-          "line": 258,
+          "line": 257,
           "called": [
             "LogConfig",
             "bootstrap",
@@ -72202,7 +72333,7 @@
         {
           "kind": "def",
           "name": "cmdSnapshot",
-          "line": 278,
+          "line": 277,
           "called": [
             "LogConfig",
             "bootstrap",
@@ -72217,7 +72348,7 @@
         {
           "kind": "def",
           "name": "parseLogQuery",
-          "line": 297,
+          "line": 296,
           "called": [
             "LogQuery",
             "question"
@@ -72226,7 +72357,7 @@
         {
           "kind": "def",
           "name": "cmdLogQuery",
-          "line": 314,
+          "line": 313,
           "called": [
             "History",
             "LogConfig",
@@ -72242,7 +72373,7 @@
         {
           "kind": "def",
           "name": "cmdServe",
-          "line": 330,
+          "line": 329,
           "called": [
             "LogConfig",
             "cfg",
@@ -72253,7 +72384,7 @@
         {
           "kind": "def",
           "name": "formatWithdrawalProof",
-          "line": 345,
+          "line": 344,
           "called": [
             "bytesHex"
           ]
@@ -72261,7 +72392,7 @@
         {
           "kind": "def",
           "name": "cmdWithdrawalProof",
-          "line": 360,
+          "line": 359,
           "called": [
             "formatWithdrawalProof",
             "loadSnapshot",
@@ -72271,34 +72402,19 @@
         {
           "kind": "def",
           "name": "cmdHelp",
-          "line": 384,
+          "line": 383,
           "called": []
-        },
-        {
-          "kind": "def",
-          "name": "hexCharToNibble",
-          "line": 476,
-          "called": []
-        },
-        {
-          "kind": "def",
-          "name": "decodeHexString",
-          "line": 485,
-          "called": [
-            "bytes",
-            "hexCharToNibble"
-          ]
         },
         {
           "kind": "def",
           "name": "maxExtractFrameBytes",
-          "line": 524,
+          "line": 496,
           "called": []
         },
         {
           "kind": "def",
           "name": "extractEventsLoop",
-          "line": 533,
+          "line": 505,
           "called": [
             "AuthorityPolicy",
             "CommittedState",
@@ -72320,7 +72436,7 @@
         {
           "kind": "def",
           "name": "cmdExtractEvents",
-          "line": 589,
+          "line": 561,
           "called": [
             "LogConfig",
             "cfg",
@@ -72333,7 +72449,7 @@
         {
           "kind": "structure",
           "name": "GlobalFlags",
-          "line": 599,
+          "line": 571,
           "called": [
             "deploymentId"
           ]
@@ -72341,13 +72457,13 @@
         {
           "kind": "namespace",
           "name": "GlobalFlags",
-          "line": 635,
+          "line": 607,
           "called": []
         },
         {
           "kind": "def",
           "name": "gasPoolConfig?",
-          "line": 642,
+          "line": 614,
           "called": [
             "GlobalFlags",
             "maxDrainPerActionBold",
@@ -72357,7 +72473,7 @@
         {
           "kind": "def",
           "name": "logConfig",
-          "line": 653,
+          "line": 625,
           "called": [
             "GlobalFlags",
             "LogConfig"
@@ -72366,7 +72482,7 @@
         {
           "kind": "def",
           "name": "recordNatFlag",
-          "line": 665,
+          "line": 637,
           "called": [
             "GlobalFlags"
           ]
@@ -72374,10 +72490,10 @@
         {
           "kind": "def",
           "name": "parseGlobalFlags",
-          "line": 681,
+          "line": 653,
           "called": [
             "GlobalFlags",
-            "decodeHexString",
+            "decodeHex",
             "deploymentId",
             "recordNatFlag"
           ]
@@ -72385,19 +72501,19 @@
         {
           "kind": "def",
           "name": "warnIfNoDeploymentId",
-          "line": 703,
+          "line": 675,
           "called": []
         },
         {
           "kind": "def",
           "name": "logPathOf?",
-          "line": 712,
+          "line": 684,
           "called": []
         },
         {
           "kind": "def",
           "name": "main",
-          "line": 723,
+          "line": 695,
           "called": [
             "cfg",
             "cmdBootstrap",

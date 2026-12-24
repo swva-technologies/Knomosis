@@ -83,6 +83,9 @@ structure RuntimeState extends CommittedState where
   /-- Where the next submitted action goes in the ledger's list: the first
       slot nothing has used. -/
   next     : Nat
+  /-- Where the first blob of the turn's holder begins, if that is not the
+      turn's first slot: behind what L1's inbox has of the turn. -/
+  blobs    : Nat := 0
   /-- Filesystem path of the log file.  `processSignedAction`
       appends to this path; `bootstrap` reads from it on startup. -/
   logPath  : System.FilePath
@@ -116,11 +119,18 @@ def _root_.LegalKernel.Authority.LedgerAction.slots (st : LedgerAction) : Nat :=
   | .signed _ sig => slotCount (PostedAction.encode ⟨st.action, st.signer, sig⟩)
   | .queued => 1
 
-/-- Where an action goes that may start at `next`: there, or at the start
-    of the next turn if the rest of this one is too short. -/
-def _root_.LegalKernel.Authority.LedgerAction.placeFrom (st : LedgerAction) (next : Nat) : Nat :=
-  if next % Governance.slotsPerTurn + st.slots ≤ Governance.slotsPerTurn then next
-  else (next / Governance.slotsPerTurn + 1) * Governance.slotsPerTurn
+/-- Where a submitted action goes: at the first slot nothing has used, or at
+    the start of the next blob if the rest of this one is too short, or of the
+    next turn. -/
+def RuntimeState.placeOf (rs : RuntimeState) (st : LedgerAction) : Nat :=
+  let turn := rs.next / Governance.slotsPerTurn * Governance.slotsPerTurn
+  let first := max rs.blobs turn
+  let used := rs.next - first
+  let place :=
+    if used % slotsPerBlob + st.slots ≤ slotsPerBlob then rs.next
+    else first + (used / slotsPerBlob + 1) * slotsPerBlob
+  if place + st.slots ≤ turn + Governance.slotsPerTurn then place
+  else turn + Governance.slotsPerTurn
 
 /-- The runtime state after an action was accepted into `next` and logged
     as `entry`. -/
@@ -172,7 +182,7 @@ structure ProcessResult where
 def processPureWith (verify : PublicKey → ByteArray → Signature → Bool)
     (d : ByteArray) (rs : RuntimeState) (st : SignedAction) :
     Except ProcessError ProcessResult :=
-  let position := (st : LedgerAction).placeFrom rs.next
+  let position := rs.placeOf st
   match runtimeStep { rs.config verify with deploymentId := d } rs.state position st with
   | .ok newState =>
     let next := rs.toCommittedState.advance newState st

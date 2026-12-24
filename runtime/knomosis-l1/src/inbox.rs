@@ -13,10 +13,10 @@
 use std::sync::LazyLock;
 
 use knomosis_kernel_process::wire::{FollowRequest, InboxEntry};
-use serde_json::{json, Value};
+use serde_json::json;
 use sha3::{Digest, Keccak256};
 
-use crate::rpc::{bytes, L1Error, Rpc};
+use crate::rpc::{bytes, quantity, shown, L1Error, Rpc};
 
 /// L1 blocks in a turn (`ClaimClock.TURN_BLOCKS`).
 pub const TURN_BLOCKS: u64 = 30;
@@ -33,11 +33,34 @@ pub const HORIZON_TURNS: u64 = 60;
 /// each end at a multiple of it (`ClaimClock.SEGMENT_SLOTS`).
 const SEGMENT_SLOTS: u32 = 8;
 
+/// Turns in a period, which L1's randomness is drawn for
+/// (`ClaimClock.PERIOD_TURNS`).
+pub const PERIOD_TURNS: u64 = 60;
+
 /// A 32-byte word of a log.
 pub type Word = [u8; 32];
 
+/// An address on L1.
+pub type Address = [u8; 20];
+
 fn keccak(text: &str) -> Word {
     Keccak256::digest(text.as_bytes()).into()
+}
+
+/// A number as a word.
+#[must_use]
+pub fn word(n: u64) -> Word {
+    let mut word = [0; 32];
+    word[24..].copy_from_slice(&n.to_be_bytes());
+    word
+}
+
+/// The data that calls a function: `signature` names it with its types.
+#[must_use]
+pub fn call_data(signature: &str, arguments: &[Word]) -> Vec<u8> {
+    let mut data = keccak(signature)[..4].to_vec();
+    data.extend(arguments.concat());
+    data
 }
 
 /// The first topics of the logs that carry an entry: the queue's and the
@@ -157,15 +180,28 @@ pub fn follow_request(
 /// The contract, as a node shows it.
 #[derive(Clone, Debug)]
 pub struct Inbox {
-    rpc: Rpc,
-    address: String,
+    pub(crate) rpc: Rpc,
+    pub(crate) address: Address,
+    /// The contract that says who holds a turn.
+    seats: Address,
     /// The block that turn 0 opens in.
     start: u64,
 }
 
-/// A block number as the node writes it.
-fn quantity(value: &Value) -> Option<u64> {
-    u64::from_str_radix(value.as_str()?.strip_prefix("0x")?, 16).ok()
+/// What a view of a contract answers.
+fn view(rpc: &Rpc, to: &Address, signature: &str, arguments: &[Word]) -> Result<Word, L1Error> {
+    let call = json!({"to": shown(to), "data": shown(&call_data(signature, arguments))});
+    bytes(&rpc.call("eth_call", &json!([call, "latest"]))?)
+        .and_then(|answer| answer.try_into().ok())
+        .ok_or(L1Error::Answer("a contract's"))
+}
+
+/// The address in a word.
+fn address(word: Word) -> Option<Address> {
+    let (high, low) = word.split_at(12);
+    high.iter()
+        .all(|byte| *byte == 0)
+        .then(|| low.try_into().ok())?
 }
 
 impl Inbox {
@@ -174,30 +210,70 @@ impl Inbox {
     /// # Errors
     ///
     /// The node does not answer, or there is no inbox there.
-    pub fn open(rpc: Rpc, address: [u8; 20]) -> Result<Self, L1Error> {
-        let address = format!("0x{}", hex::encode(address));
-        let call =
-            json!({"to": address, "data": format!("0x{}", hex::encode(&keccak("START()")[..4]))});
-        let start = bytes(&rpc.call("eth_call", &json!([call, "latest"]))?)
-            .filter(|answer| answer.len() == 32)
-            .and_then(|answer| number(&answer))
+    pub fn open(rpc: Rpc, inbox: Address) -> Result<Self, L1Error> {
+        let start = number(&view(&rpc, &inbox, "START()", &[])?)
             .ok_or(L1Error::Answer("an inbox's first block"))?;
+        let seats = address(view(&rpc, &inbox, "SEATS()", &[])?)
+            .ok_or(L1Error::Answer("an inbox's seats"))?;
         Ok(Self {
             rpc,
-            address,
+            address: inbox,
+            seats,
             start,
         })
     }
 
-    /// The turn that is open at the node's newest block.
+    /// The node's newest block, counted from the opening of turn 0.
     ///
     /// # Errors
     ///
     /// The node does not answer.
-    pub fn open_turn(&self) -> Result<u64, L1Error> {
+    pub fn head(&self) -> Result<u64, L1Error> {
         let head = quantity(&self.rpc.call("eth_blockNumber", &json!([]))?)
             .ok_or(L1Error::Answer("a block number"))?;
-        Ok(head.saturating_sub(self.start) / TURN_BLOCKS)
+        Ok(head.saturating_sub(self.start))
+    }
+
+    /// The randomness of a period, which is zero as long as nobody has drawn
+    /// it.
+    ///
+    /// # Errors
+    ///
+    /// The node does not answer.
+    pub fn draw(&self, period: u64) -> Result<Word, L1Error> {
+        view(&self.rpc, &self.address, "drawOf(uint256)", &[word(period)])
+    }
+
+    /// Who may post in a turn, or the address 0.
+    ///
+    /// # Errors
+    ///
+    /// The node does not answer.
+    pub fn holder(&self, turn: u64) -> Result<Address, L1Error> {
+        let draw = self.draw(turn / PERIOD_TURNS)?;
+        let holder = view(
+            &self.rpc,
+            &self.seats,
+            "holder(uint256,uint256)",
+            &[word(turn), draw],
+        )?;
+        address(holder).ok_or(L1Error::Answer("a turn's holder"))
+    }
+
+    /// How many slots a turn has: its entries', and its holder's once those
+    /// are posted.
+    ///
+    /// # Errors
+    ///
+    /// The node does not answer.
+    pub fn slots(&self, turn: u64) -> Result<u64, L1Error> {
+        number(&view(
+            &self.rpc,
+            &self.address,
+            "slots(uint256)",
+            &[word(turn)],
+        )?)
+        .ok_or(L1Error::Answer("a turn's slots"))
     }
 
     /// The entries of `turn`, which has opened.
@@ -211,14 +287,13 @@ impl Inbox {
             return Ok(Vec::new());
         };
         let first = turn.saturating_sub(HORIZON_TURNS) * TURN_BLOCKS;
-        let topic = |word: &Word| format!("0x{}", hex::encode(word));
-        let mut turn_topic = [0; 32];
-        turn_topic[24..].copy_from_slice(&turn.to_be_bytes());
+        let address = shown(&self.address);
+        let events: Vec<_> = TOPICS.iter().map(|topic| shown(topic)).collect();
         let filter = json!([{
-            "address": self.address,
+            "address": address,
             "fromBlock": format!("{:#x}", self.start + first),
             "toBlock": format!("{:#x}", self.start + last),
-            "topics": [TOPICS.iter().map(topic).collect::<Vec<_>>(), topic(&turn_topic)],
+            "topics": [events, shown(&word(turn))],
         }]);
         self.rpc
             .call("eth_getLogs", &filter)?
@@ -227,7 +302,7 @@ impl Inbox {
                 logs.iter()
                     .map(|log| {
                         // A node that ignores the filter is not one to follow.
-                        if !log["address"].as_str()?.eq_ignore_ascii_case(&self.address) {
+                        if !log["address"].as_str()?.eq_ignore_ascii_case(&address) {
                             return None;
                         }
                         let topics: Option<Vec<Word>> = log["topics"]

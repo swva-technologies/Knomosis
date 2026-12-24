@@ -140,6 +140,7 @@ import LegalKernel.Authority.SignedAction
 import LegalKernel.Encoding.Encodable
 import LegalKernel.Encoding.SignedAction
 import LegalKernel.Runtime.Hash
+import LegalKernel.Runtime.HexFormat
 import Lex.Tools.Common
 import Lean.Elab.Command
 import Lean.Elab.Term
@@ -147,6 +148,7 @@ import Lean.Elab.Term
 namespace LegalKernel.DSL
 
 open Lean Lean.Elab Lean.Elab.Command
+open LegalKernel.Runtime.HexFormat (decodeHex)
 
 /-! ## Public data types -/
 
@@ -451,35 +453,6 @@ def computeManifestHash
   let stream := encodeManifestHashInput
     identifier deploymentId version resources laws authority claims
   LegalKernel.Runtime.hashStreamFallback stream
-
-/-! ## Hex-decoding utilities for `deploy_deployment_id` -/
-
-/-- Convert a hex character (`'0'..'9'` / `'a'..'f'` / `'A'..'F'`)
-    to its 0..15 nibble value, or `none` if non-hex. -/
-private def hexCharToNibble (c : Char) : Option Nat :=
-  if c ≥ '0' && c ≤ '9' then some (c.toNat - '0'.toNat)
-  else if c ≥ 'a' && c ≤ 'f' then some (10 + c.toNat - 'a'.toNat)
-  else if c ≥ 'A' && c ≤ 'F' then some (10 + c.toNat - 'A'.toNat)
-  else none
-
-/-- Decode a hex string (no `0x` prefix; even-length; lowercase
-    or uppercase) into a `ByteArray`.  Returns `none` on any
-    non-hex character or odd length. -/
-def decodeHexString (s : String) : Option ByteArray := Id.run do
-  let cs := s.toList
-  if cs.length % 2 != 0 then return none
-  let mut bytes : List UInt8 := []
-  let mut idx : Nat := 0
-  let csA := cs.toArray
-  while idx < cs.length do
-    let hi := hexCharToNibble (csA[idx]!)
-    let lo := hexCharToNibble (csA[idx + 1]!)
-    match hi, lo with
-    | some h, some l =>
-      bytes := bytes ++ [(h * 16 + l).toUInt8]
-      idx := idx + 2
-    | _, _ => return none
-  return some (ByteArray.mk bytes.toArray)
 
 /-! ## Helpers for naming -/
 
@@ -794,7 +767,7 @@ private def validateRequiredDeployClauses (parsed : ParsedDeployment)
   if parsed.authorityClause.isNone then
     throwErrorAt ref s!"L009: deployment `{parsed.deployName}` is missing the `deploy_authority` clause"
   if let some (didStx, hex) := parsed.deploymentIdClause then
-    match decodeHexString hex with
+    match decodeHex hex with
     | none =>
       throwErrorAt didStx
         s!"L018: deployment `{parsed.deployName}`'s `deploy_deployment_id` is not a valid hex string (got `{hex}`); supply a hex-encoded ByteArray of exactly 32 bytes (64 hex characters)"
@@ -841,7 +814,7 @@ def parseDeployment (env : Lean.Environment) (currentNs : Lean.Name)
       throwErrorAt anchor
         s!"deployment `{acc.deployName}`: internal error: validation passed but deploymentIdClause is none"
     | some (didStx, hex) =>
-      match decodeHexString hex with
+      match decodeHex hex with
       | none =>
         throwErrorAt didStx
           s!"deployment `{acc.deployName}`: internal error: validation passed but hex `{hex}` failed to decode"

@@ -37,6 +37,7 @@ open LegalKernel
 open LegalKernel.Authority
 open LegalKernel.DSL
 open LegalKernel.Laws
+open LegalKernel.Runtime.HexFormat (decodeHex)
 open LegalKernel.Test
 
 /-! ## Fixtures: minimal manifests for testing -/
@@ -155,7 +156,7 @@ def hexDecodeAllZeros : TestCase := {
   name := "LX.32: hex decoding of 64-char all-zero string"
   body := do
     let hex := String.ofList (List.replicate 64 '0')
-    match decodeHexString hex with
+    match decodeHex hex with
     | some bs =>
       assertEq (expected := 32) (actual := bs.size)
         "decoded size = 32 bytes"
@@ -171,7 +172,7 @@ def hexDecodeMixedCase : TestCase := {
   body := do
     -- "DEAD" + "beef" + ... padded to 64 chars.
     let hex := "DEADbeef" ++ String.ofList (List.replicate 56 '0')
-    match decodeHexString hex with
+    match decodeHex hex with
     | some bs =>
       assertEq (expected := 32) (actual := bs.size) "size = 32"
       assertEq (expected := 0xDE) (actual := bs.get! 0) "byte 0 = 0xDE"
@@ -187,7 +188,7 @@ def hexDecodeRejectsOddLength : TestCase := {
   name := "LX.32: hex decoding rejects odd-length string"
   body := do
     let hex := "abc"  -- 3 chars (odd)
-    match decodeHexString hex with
+    match decodeHex hex with
     | some _ => throw (IO.userError "expected none, got some for odd-length input")
     | none => pure ()
 }
@@ -197,7 +198,7 @@ def hexDecodeRejectsNonHex : TestCase := {
   name := "LX.32: hex decoding rejects non-hex characters"
   body := do
     let hex := "zzzz"
-    match decodeHexString hex with
+    match decodeHex hex with
     | some _ => throw (IO.userError "expected none, got some for non-hex input")
     | none => pure ()
 }
@@ -369,7 +370,7 @@ def conservativeLawSetConsTest : TestCase := {
 
 /-- L018 must fire when the deployment_id is not 32 bytes — but
     we can't trigger this from a successful test because L018
-    aborts elaboration.  We test the `decodeHexString` boundary
+    aborts elaboration.  We test the `decodeHex` boundary
     behaviour directly: a 30-byte hex (60 chars) decodes to a
     30-byte `ByteArray`, which the macro would then reject with
     L018 at use site. -/
@@ -377,7 +378,7 @@ def hexDecodeBoundary30Bytes : TestCase := {
   name := "LX.32: hex decoding 60-char string yields 30-byte ByteArray"
   body := do
     let hex := String.ofList (List.replicate 60 '0')
-    match decodeHexString hex with
+    match decodeHex hex with
     | some bs =>
       assertEq (expected := 30) (actual := bs.size) "30 bytes"
     | none =>

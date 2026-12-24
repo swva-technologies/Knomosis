@@ -34,7 +34,7 @@ use std::sync::mpsc::{sync_channel, Receiver, RecvTimeoutError};
 use std::sync::{Mutex, PoisonError};
 use std::time::Duration;
 
-use wire::{FollowRequest, Followed, Reply, Status, WireError, MAX_REQUEST_BYTES};
+use wire::{FollowRequest, Followed, PostingRequest, Reply, Status, WireError, MAX_REQUEST_BYTES};
 
 /// How long the child may take over one request.
 pub const DEFAULT_REQUEST_TIMEOUT: Duration = Duration::from_mins(1);
@@ -321,23 +321,25 @@ impl KernelProcess {
         })
     }
 
-    /// Make the log follow what L1 has of a turn.  `payload` is a
-    /// [`FollowRequest`]'s, and the reply's text a [`Followed`].
+    /// Answer the program that follows L1.  `payload` is a
+    /// [`FollowRequest`]'s, and the reply's text a [`Followed`], or it is a
+    /// [`PostingRequest`]'s.
     ///
     /// # Errors
     ///
     /// The child failed; the next request starts another.  Sending this one
     /// again is safe.
     pub fn follow(&self, payload: &[u8]) -> Result<Reply, KernelProcessError> {
-        if payload.first() != Some(&FollowRequest::KIND) {
+        let follows = payload.first() == Some(&FollowRequest::KIND);
+        if !follows && payload.first() != Some(&PostingRequest::KIND) {
             return Ok(Reply {
                 status: Status::Malformed,
-                text: "not a turn to follow".to_owned(),
+                text: "neither a turn to follow nor one to post".to_owned(),
             });
         }
         self.with_state(|state| {
             let reply = self.exchange(state, payload)?;
-            if reply.status == Status::Ok {
+            if follows && reply.status == Status::Ok {
                 state.entries = Followed::parse(&reply.text)?.entries;
             }
             Ok(reply)

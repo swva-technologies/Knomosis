@@ -60,6 +60,17 @@ impl ActionKey {
         out
     }
 
+    /// The key's address on L1.
+    #[must_use]
+    pub fn address(&self) -> [u8; 20] {
+        let point = VerifyingKey::from(&self.0).to_sec1_point(false);
+        // The first byte only says that the point is not compressed.
+        let hash = Keccak256::digest(&point.as_bytes()[1..]);
+        let mut out = [0; 20];
+        out.copy_from_slice(&hash[12..]);
+        out
+    }
+
     /// Sign the Keccak-256 of `message`, which is usually a
     /// [`crate::typed_action::signing_input`].
     #[must_use]
@@ -104,9 +115,14 @@ mod tests {
         }
     }
 
-    /// The key 1 has the curve's generator as its public key.
+    /// The key 1 has the curve's generator as its public key, and the address
+    /// that every wallet gives it.
     #[test]
     fn public_key_of_one_is_the_generator() {
+        assert_eq!(
+            hex::encode(key(1).address()),
+            "7e5f4552091a69125d5dfcb7b8c2659029395bdf"
+        );
         assert_eq!(
             hex::encode(key(1).public_key_compressed()),
             "0279be667ef9dcbbac55a06295ce870b07029bfcdb2dce28d959f2815b16f81798"

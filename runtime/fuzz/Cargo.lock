@@ -79,6 +79,33 @@ dependencies = [
 ]
 
 [[package]]
+name = "blst"
+version = "0.3.17"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "c20659f9bbee16cbbd2f7393e40ab6309f5a98f76a2eb57a995ec508b72387fe"
+dependencies = [
+ "cc",
+ "glob",
+ "threadpool",
+ "zeroize",
+]
+
+[[package]]
+name = "c-kzg"
+version = "2.1.8"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "38d04308254695569fdb9bfe3bacc1c91837a670d0806605eb82d63748fbd3a6"
+dependencies = [
+ "blst",
+ "cc",
+ "glob",
+ "hex",
+ "libc",
+ "once_cell",
+ "serde",
+]
+
+[[package]]
 name = "cc"
 version = "1.2.66"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -345,6 +372,12 @@ dependencies = [
 ]
 
 [[package]]
+name = "glob"
+version = "0.3.4"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "e4eba85ea1d0a966a983acd07deee566e67395d2d96b6fb39e62b5a833f1eb0b"
+
+[[package]]
 name = "group"
 version = "0.14.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -372,6 +405,12 @@ checksum = "8fe4badf6aa94b0c8888a01da97c6c5b5757556ca683880f3bc77ff3ca3d2aae"
 dependencies = [
  "hashbrown",
 ]
+
+[[package]]
+name = "hermit-abi"
+version = "0.5.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "e17592d60ebacc7d5e169f4663c5f84f9161cc90328abcfe8456f41e4dfcb284"
 
 [[package]]
 name = "hex"
@@ -439,8 +478,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "knomosis-action"
+version = "0.14.35"
+dependencies = [
+ "k256",
+ "knomosis-amount",
+ "sha3",
+ "thiserror",
+]
+
+[[package]]
 name = "knomosis-amount"
-version = "0.14.34"
+version = "0.14.35"
 dependencies = [
  "crypto-bigint",
  "serde",
@@ -448,8 +497,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "knomosis-blob"
+version = "0.14.35"
+dependencies = [
+ "blst",
+ "c-kzg",
+ "crypto-bigint",
+ "sha2",
+ "thiserror",
+]
+
+[[package]]
 name = "knomosis-cli-common"
-version = "0.14.34"
+version = "0.14.35"
 dependencies = [
  "thiserror",
  "tracing",
@@ -458,7 +518,7 @@ dependencies = [
 
 [[package]]
 name = "knomosis-event-subscribe"
-version = "0.14.34"
+version = "0.14.35"
 dependencies = [
  "knomosis-cli-common",
  "thiserror",
@@ -480,7 +540,7 @@ dependencies = [
 
 [[package]]
 name = "knomosis-gateway"
-version = "0.14.34"
+version = "0.14.35"
 dependencies = [
  "aws-lc-rs",
  "knomosis-amount",
@@ -501,7 +561,7 @@ dependencies = [
 
 [[package]]
 name = "knomosis-host"
-version = "0.14.34"
+version = "0.14.35"
 dependencies = [
  "knomosis-amount",
  "knomosis-cli-common",
@@ -515,7 +575,7 @@ dependencies = [
 
 [[package]]
 name = "knomosis-indexer"
-version = "0.14.34"
+version = "0.14.35"
 dependencies = [
  "k256",
  "knomosis-amount",
@@ -529,7 +589,7 @@ dependencies = [
 
 [[package]]
 name = "knomosis-kernel-process"
-version = "0.14.34"
+version = "0.14.35"
 dependencies = [
  "thiserror",
  "tracing",
@@ -537,9 +597,11 @@ dependencies = [
 
 [[package]]
 name = "knomosis-l1"
-version = "0.14.34"
+version = "0.14.35"
 dependencies = [
  "hex",
+ "knomosis-action",
+ "knomosis-blob",
  "knomosis-cli-common",
  "knomosis-kernel-process",
  "serde_json",
@@ -550,7 +612,7 @@ dependencies = [
 
 [[package]]
 name = "knomosis-storage"
-version = "0.14.34"
+version = "0.14.35"
 dependencies = [
  "knomosis-amount",
  "rusqlite",
@@ -613,6 +675,16 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "071dfc062690e90b734c0b2273ce72ad0ffa95f0c74596bc250dcfd960262841"
 dependencies = [
  "autocfg",
+]
+
+[[package]]
+name = "num_cpus"
+version = "1.17.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "91df4bbde75afed763b708b7eee1e8e7651e02d97f6d5dd763e89367e957b23b"
+dependencies = [
+ "hermit-abi",
+ "libc",
 ]
 
 [[package]]
@@ -954,6 +1026,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "threadpool"
+version = "1.8.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "d050e60b33d41c19108b32cea32164033a9013fe3b46cbd4457559bfbf77afaa"
+dependencies = [
+ "num_cpus",
+]
+
+[[package]]
 name = "tracing"
 version = "0.1.44"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1145,6 +1226,20 @@ name = "zeroize"
 version = "1.9.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "e13c156562582aa81c60cb29407084cdb54c4164760106ab78e6c5b0858cf64e"
+dependencies = [
+ "zeroize_derive",
+]
+
+[[package]]
+name = "zeroize_derive"
+version = "1.5.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "3c50655cbb0fe3fc43170059e702f1ce5e19b84cec58dc87b037a09935c2f328"
+dependencies = [
+ "proc-macro2",
+ "quote",
+ "syn",
+]
 
 [[package]]
 name = "zmij"

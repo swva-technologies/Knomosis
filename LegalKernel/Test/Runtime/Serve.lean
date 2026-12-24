@@ -14,6 +14,7 @@ LegalKernel.Test.Runtime.Serve: the long-lived kernel process
 -/
 
 import LegalKernel
+import LegalKernel.Runtime.ReplayCli
 import LegalKernel.Test.Framework
 import LegalKernel.Test.Runtime.LoopHappyPath
 
@@ -147,6 +148,7 @@ def requestsDecode : TestCase := {
       (.follow 2 3272 0 [(6547, .posted [slot, slot]), (6548, .posted [slot]),
         (6553, .queued 7 .revokeLocalPolicy)]) "a turn"
     ok (turnFrame 2 [] 8 60) (.follow 2 8 60 []) "an empty start of a turn"
+    ok (request 3 (beU64 2 ++ beU32 8)) (.posting 2 8) "a posting"
     let entry := encodeShortAction .revokeLocalPolicy
     -- Anybody can queue any bytes, and they must not stop the list.
     let after := entryBytes 12 7 entry
@@ -154,7 +156,7 @@ def requestsDecode : TestCase := {
       ok (turnHead 2 16 60 ++ entryBytes 9 7 junk ++ after)
         (.follow 2 16 60 [(6556, .queued 7 .revokeLocalPolicy)]) s!"{junk}: no action"
     for (frame, what) in [(.empty, "empty"), (question 1 [], "no position"),
-        (question 1 [1, 2], "two"), (question 3 [1], "unknown kind"), (question 2 [], "no turn"),
+        (question 1 [1, 2], "two"), (question 3 [1], "no first slot"), (question 4 [1], "unknown kind"), (question 2 [], "no turn"),
         (turnFrame 2 [(9, .inl [slot]), (9, .inl [slot])], "a slot twice"),
         (turnFrame 2 [(3271, .inl [slot, slot])], "slots past the turn"),
         (turnFrame 2 [(3272, .inr (7, .revokeLocalPolicy))], "an entry past the turn"),
@@ -381,6 +383,47 @@ def submissionsNeedAnOpenTurn : TestCase := {
     assertEq (some 6544) ((← entriesOf log).back?.map (·.position)) "in the next turn"
 }
 
+/-- What a server gives its poster is what L1 will have: followed, it changes
+    nothing.  An action that would run on into the next blob starts there. -/
+def postsWhatItRan : TestCase := {
+  name := "a posting read from L1 is the turn as the poster ran it"
+  body := withLog fun log => do
+    let long : Action :=
+      .declareLocalPolicy { clauses := [.requireRecipientIn 2 ((List.range 20).map (2 ^ 63 + ·.toUInt64))] }
+    let wide : SignedAction := ⟨long, 10, 1, sign (signingInput long 10 1 testDeploymentId)⟩
+    let [first, _, last] := transfers 3 | throw <| IO.userError "three transfers"
+    let step (sv : Server) (r : ByteArray) : IO Server := do
+      let (sv, reply) ← handle sv r
+      assertEq (0 : UInt8) reply.status.byte (String.fromUTF8! reply.body)
+      return sv
+    let entries := [(0, .inr (20, .transfer 1 20 10 2))]
+    let .ok sv ← openLog cfg es0 log interval | throw <| IO.userError "log refused"
+    let sv ← step sv (turnFrame 0 entries 8 60)
+    let sv ← step sv (request 0 (bytesOf first))
+    -- One slot is left in the first blob, and the action takes two.
+    let sv ← step { sv with rs := { sv.rs with next := 8 + 1023 } } (request 0 (bytesOf wide))
+    let sv ← step sv (request 0 (bytesOf last))
+    let places := sv.history.entries.toList.map (·.position)
+    assertEq [0, 8, 8 + 1024, 8 + 1024 + (wide : LedgerAction).slots] places "places"
+    let (sv, reply) ← handle sv (request 3 (beU64 0 ++ beU32 8))
+    assertEq (0 : UInt8) reply.status.byte "a posting"
+    let some elements := HexFormat.decodeHex (String.fromUTF8! reply.body)
+      | throw <| IO.userError "not hex"
+    assertEq ((1024 + 8) * 4 * 32) elements.size "whole segments"
+    let slots := (List.range (1024 + 8)).map fun i => slotOfElements <|
+      (List.range 4).map fun k =>
+        (elements.extract (32 * (4 * i + k)) (32 * (4 * i + k + 1))).toList
+    let before ← IO.FS.readBinFile log
+    let sv ← step sv (turnFrame 0 (entries ++ [(8, .inl slots)]))
+    assertEq places (sv.history.entries.toList.map (·.position)) "nothing moved"
+    assert ((← IO.FS.readBinFile log) == before) "the log is as it was"
+    -- An empty turn needs no blob, and an entry of the inbox is not posted.
+    let (sv, reply) ← handle sv (request 3 (beU64 1 ++ beU32 0))
+    assertEq ((0 : UInt8), 0) (reply.status.byte, reply.body.size) "nothing to post"
+    let (_, reply) ← handle sv (request 3 (beU64 0 ++ beU32 0))
+    assertEq (1 : UInt8) reply.status.byte "the queue's entry"
+}
+
 /-- A frame longer than any request ends the process, and so does an end
     of input inside one. -/
 def badFrames : TestCase := {
@@ -424,12 +467,17 @@ def apiStable : TestCase := {
         h.followTurn cfg record first stop list = .ok (stays, h', cs') →
         h'.Live cfg cs' ∧ cs'.state = runList cfg record before.state list :=
       @History.followTurn_runs_list
+    let _ : ∀ (cfg : RuntimeConfig) (record : List L1Deposit) (first used : Nat)
+        (log : List LogEntry) (slots : List Stream) (next : Nat) (prevHash : ContentHash)
+        (cs mid : CommittedState), postedSlots first used log = some slots →
+        replayLoopWith cfg.verify cfg.deploymentId cfg.policy next prevHash cs log = .ok mid →
+        runList cfg record cs.state (postedFrom first used slots) = mid.state := @postedSlots_run
 }
 
 /-- All tests. -/
 def tests : List TestCase :=
   [requestsDecode, sessionMatchesColdReplay, keptStates, restartFromSnapshot, snapshotIsChecked,
-   oneWriter, followsL1, laterTurnsRunAgain, submissionsNeedAnOpenTurn, badFrames, apiStable]
+   oneWriter, followsL1, laterTurnsRunAgain, submissionsNeedAnOpenTurn, postsWhatItRan, badFrames, apiStable]
 
 end Serve
 end LegalKernel.Test.Runtime

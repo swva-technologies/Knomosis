@@ -34,7 +34,7 @@
 #   deployment can pin the exact verifier artefact it links and detect
 #   any drift (a swapped / tampered adaptor) before deploy.
 #
-# Requires: elan (lean / lake), cargo (rust 1.83), nm, sha256sum.  Pure
+# Requires: elan (lean / lake), cargo, foundry, nm, sha256sum.  Pure
 # orchestration; no source edits.
 #
 # Usage:
@@ -185,5 +185,8 @@ log "running the over-the-wire Lean budget test against ${PRODUCTION_BIN} ..."
 ( cd runtime && KNOMOSIS_PRODUCTION_BINARY="${PRODUCTION_BIN}" KNOMOSIS_REQUIRE_PRODUCTION_BINARY=1 \
     cargo test -p knomosis-l1 --test production_kernel )
 log "InsufficientBudget is exercised over the wire, by Lean."
+
+# The same binary behind a sequencer's seat, on deployed contracts.
+KNOMOSIS_PRODUCTION_BINARY="${PRODUCTION_BIN}" ./scripts/verify_posting.sh
 
 log "PASSED — secp256k1 verifier links; verify-check flips fallback(1) -> production(0)."

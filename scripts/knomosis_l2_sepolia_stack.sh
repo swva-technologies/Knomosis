@@ -17,7 +17,8 @@
 #   knomosis-host          (L2 sequencer front-end; writes the event log)
 #   knomosis-l1            (follows the inbox contract; the ledger takes its
 #                           keys, deposits and queued actions from it, and
-#                           opens each turn with them)
+#                           opens each turn with them; posts the turns of
+#                           your sequencer's seat)
 #   knomosis-event-subscribe (tails the log; serves the SUBSCRIBE stream)
 #   knomosis-indexer       (subscribes; builds the SQLite read model)
 #   knomosis-gateway       (fronts host+subscribe+indexer for Licio; auth on)
@@ -77,13 +78,17 @@ GENESIS_KEYS="${GENESIS_KEYS:-}"
 # The ledger believes it, so run your own.
 L1_RPC_URL="${L1_RPC_URL:-}"
 
+# The L1 key, in hex, that holds a sequencer's seat; only its owner may read
+# the file.  Without one the stack follows L1 and takes no signed action.
+SEQUENCER_KEY_FILE="${SEQUENCER_KEY_FILE:-}"
+
 # ---------------------------------------------------------------------------
 log()  { echo "[l2-stack] $*"; }
 die()  { echo "[l2-stack] ERROR: $*" >&2; exit "${2:-1}"; }
 need() { command -v "$1" >/dev/null 2>&1 || die "missing required tool: $1" 2; }
 
 usage() {
-    sed -n '9,36p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
+    sed -n '9,35p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
     exit 0
 }
 if [ "${1:-}" = "--help" ] || [ "${1:-}" = "-h" ]; then usage; fi
@@ -221,8 +226,13 @@ HOST_ARGS+=("${GENESIS_KEY_ARGS[@]}")
 spawn host "${RUST_BIN_DIR}/knomosis-host" "${HOST_ARGS[@]}"
 wait_tcp "${HOST_ADDR}" || die "host did not open ${HOST_ADDR}"
 
-spawn l1 "${RUST_BIN_DIR}/knomosis-l1" \
-    --l1-rpc "${L1_RPC_URL}" --inbox "${INBOX_ADDR}" --host-socket "${L1_SOCKET}"
+L1_ARGS=(--l1-rpc "${L1_RPC_URL}" --inbox "${INBOX_ADDR}" --host-socket "${L1_SOCKET}")
+if [ -n "${SEQUENCER_KEY_FILE}" ]; then
+    L1_ARGS+=(--key-file "${SEQUENCER_KEY_FILE}")
+else
+    log "no SEQUENCER_KEY_FILE: the ledger takes no signed action"
+fi
+spawn l1 "${RUST_BIN_DIR}/knomosis-l1" "${L1_ARGS[@]}"
 
 SUB_ARGS=(
     --listen "${SUBSCRIBE_ADDR}"

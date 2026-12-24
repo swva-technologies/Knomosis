@@ -52,7 +52,7 @@ def full : LogConfig where
 def shown (c : LogConfig) : String :=
   s!"{repr c.actionCost} {repr c.gasPool} {c.ammReserve.isSome} \
      {(GenesisKeySidecar.registryOf c.genesisKeys).toList.map
-        (fun (a, k) => (a, GenesisKeySidecar.encodeHex k))}"
+        (fun (a, k) => (a, HexFormat.bytesHex k))}"
 
 /-- Remove every sidecar of `log`. -/
 def cleanup (log : System.FilePath) : IO Unit := do
@@ -89,7 +89,7 @@ def submitRange (rs0 : RuntimeState) (lo hi : Nat) : IO RuntimeState := do
   let mut rs := rs0
   for i in [lo:hi] do
     let action := submission i rs.state
-    let position := action.placeFrom rs.next
+    let position := rs.placeOf action
     if let .ok state := runtimeStep (rs.config mockVerify) rs.state position action then
       let next := rs.toCommittedState.advance state action
       let entry := acceptedEntry rs.prevHash position action next

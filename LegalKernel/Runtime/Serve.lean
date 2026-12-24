@@ -35,6 +35,7 @@ import LegalKernel.Runtime.EventStream
 import LegalKernel.Runtime.Follow
 import LegalKernel.Runtime.LogQuery
 import LegalKernel.Runtime.Loop
+import LegalKernel.Runtime.Posting
 
 namespace LegalKernel
 namespace Runtime
@@ -63,19 +64,18 @@ inductive Request where
   /-- Kind 2: `list` is what L1 has of turn `turn` before its slot `stop`.
       Actions may be submitted behind it for `lease` seconds more. -/
   | follow (turn stop lease : Nat) (list : List (Nat × ListEntry))
+  /-- Kind 3: what does the holder of `turn` post from its slot `first` on?
+      The answer is the field elements of its blobs, in hex, without the
+      zeros at the end of the last one. -/
+  | posting (turn first : Nat)
   deriving DecidableEq
 
 /-- The bytes of a posted slot. -/
 def slotLength : Nat := Encoding.slotContentBytes + 1
 
-/-- Posted slots as entries from `position` on: each slot with those after
-    it, for an action may go on in them. -/
-def postedEntries (position : Nat) : List Stream → List (Nat × ListEntry)
-  | [] => []
-  | slot :: rest => (position, .posted (slot :: rest)) :: postedEntries (position + 1) rest
-
 /-- Read what a turn has before slot `last` from `off` on: runs of posted
-    slots (0, the first slot, a 4-byte count and the slots) and entries of
+    slots (0, the first slot, a 4-byte count and the slots, the first of them
+    the first of a blob) and entries of
     the inbox (1, the slot, the account, a 4-byte length and the action in
     its short form), in the order of their slots.  A deposit is an action of
     the bridge's account, as the inbox records it.  Each uses up a unit of
@@ -98,7 +98,7 @@ def readList (frame : ByteArray) (turn last : Nat) :
         if last < first + count ∨ frame.size < stop then none
         else
           let slots := (List.range count).map fun i => bytes (off + 13 + slotLength * i) slotLength
-          (postedEntries position slots ++ ·) <$> readList frame turn last fuel (first + count) stop
+          (postedFrom position 0 slots ++ ·) <$> readList frame turn last fuel (first + count) stop
       else if kind = 1 then
         let account := beToNat frame (off + 9) 8
         let len := beToNat frame (off + 17) 4
@@ -127,6 +127,7 @@ def Request.decode (frame : ByteArray) : Option Request :=
       if frame.size < 17 ∨ Governance.slotsPerTurn < stop then none
       else .follow (arg 0) stop (beToNat frame 13 4) <$>
         readList frame (arg 0) stop (stop + 1) 0 17
+    | 3, 12 => some (.posting (arg 0) (beToNat frame 9 4))
     | _, _ => none
 
 /-- What a request came to.  The status bytes of a submission are the
@@ -305,7 +306,7 @@ def submit (sv : Server) (action : ByteArray) : IO (Server × Reply) := do
   | .error e => return (sv, .text .malformed s!"{repr e}")
   | .ok st =>
     if sv.openTo ≤ (← IO.monoMsNow) then return (sv, .text .busy "NoTurnOpen")
-    if sv.turn ≤ (st : LedgerAction).placeFrom sv.rs.next / Governance.slotsPerTurn then
+    if sv.turn ≤ sv.rs.placeOf st / Governance.slotsPerTurn then
       return (sv, .text .busy "TurnFull")
     match ← processSignedActionWith sv.cfg.verify sv.cfg.deploymentId sv.rs st with
     | .ok r =>
@@ -355,7 +356,8 @@ def follow (sv : Server) (turn stop lease : Nat) (list : List (Nat × ListEntry)
     appendEntries rs.logPath (history.entries.extract stays size).toList
     let rs := { rs with
       toCommittedState := cs, prevHash := history.prevHashAt size, logIndex := size
-      next := max rs.next (max (first + stop) (nextSlot history.entries.toList)) }
+      next := max rs.next (max (first + stop) (nextSlot history.entries.toList))
+      blobs := if sv.turn ≤ turn + 1 then first + stop else rs.blobs }
     let sv ← saveKept { sv with
       history, rs, openTo, turn := max sv.turn (turn + 1), told := some (turn, stop, list)
       saved := if stays < sv.saved then 0 else sv.saved }
@@ -367,6 +369,12 @@ def handle (sv : Server) (frame : ByteArray) : IO (Server × Reply) := do
   | none => return (sv, .text .malformed "unknown request")
   | some (.submit action) => submit sv action
   | some (.follow turn stop lease list) => follow sv turn stop lease list
+  | some (.posting turn first) =>
+    match sv.history.posting turn first with
+    | some slots =>
+      let elements := (slots.flatMap slotToElements).flatten
+      return (sv, .text .ok (HexFormat.bytesHex ⟨elements.toArray⟩))
+    | none => return (sv, .text .refused "the turn's actions do not fit its blobs")
   | some (.query q) =>
     match q.answer sv.cfg sv.history with
     | .ok (text, history) => return ({ sv with history }, .text .ok text)

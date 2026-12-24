@@ -9,6 +9,7 @@
 
 import LegalKernel.Authority.Nonce
 import LegalKernel.Bridge.AddressBook
+import LegalKernel.Runtime.HexFormat
 
 /-!
 # LegalKernel.Runtime.GenesisKeySidecar — the genesis key registry
@@ -49,6 +50,7 @@ namespace LegalKernel.Runtime.GenesisKeySidecar
 
 open LegalKernel
 open LegalKernel.Authority
+open LegalKernel.Runtime.HexFormat
 
 /-- A genesis registry entry: an actor and its public key. -/
 abbrev GenesisKey : Type := ActorId × PublicKey
@@ -60,35 +62,6 @@ def magic : String := "knomosis-genesiskeys/v1"
     `<logPath>.genesiskeys`. -/
 def sidecarPath (logPath : System.FilePath) : System.FilePath :=
   System.FilePath.mk (logPath.toString ++ ".genesiskeys")
-
-/-- One hex digit's value, or `none` for a non-hex character. -/
-def nibbleOf (c : Char) : Option Nat :=
-  if '0' ≤ c ∧ c ≤ '9' then some (c.toNat - '0'.toNat)
-  else if 'a' ≤ c ∧ c ≤ 'f' then some (10 + c.toNat - 'a'.toNat)
-  else if 'A' ≤ c ∧ c ≤ 'F' then some (10 + c.toNat - 'A'.toNat)
-  else none
-
-/-- Decode a list of hex digits, two per byte; `none` on an odd count
-    or a non-hex character. -/
-def decodeHexChars : List Char → Option (List UInt8)
-  | [] => some []
-  | [_] => none
-  | hi :: lo :: rest =>
-    match nibbleOf hi, nibbleOf lo, decodeHexChars rest with
-    | some h, some l, some bs => some ((h * 16 + l).toUInt8 :: bs)
-    | _, _, _ => none
-
-/-- Decode a hex string (no `0x` prefix) into bytes. -/
-def decodeHex (s : String) : Option ByteArray :=
-  (decodeHexChars s.toList).map (fun bs => ByteArray.mk bs.toArray)
-
-/-- The lowercase hex digit for a value below 16. -/
-def hexDigit (n : Nat) : Char :=
-  if n < 10 then Char.ofNat ('0'.toNat + n) else Char.ofNat ('a'.toNat + n - 10)
-
-/-- Encode bytes as lowercase hex. -/
-def encodeHex (b : ByteArray) : String :=
-  String.ofList (b.toList.flatMap (fun x => [hexDigit (x.toNat / 16), hexDigit (x.toNat % 16)]))
 
 /-- `true` iff `pk` is shaped like a SEC1-compressed secp256k1 point:
     33 bytes with a `0x02` or `0x03` prefix.  The production verifier
@@ -138,7 +111,7 @@ def withGenesisKeys (genesis : ExtendedState) (keys : List GenesisKey) : Extende
 /-- The canonical one-line sidecar form (newline-terminated): the
     entries in ascending actor order. -/
 def encode (keys : List GenesisKey) : String :=
-  let entries := (registryOf keys).toList.map (fun (a, pk) => s!"{a.toNat}:{encodeHex pk}")
+  let entries := (registryOf keys).toList.map (fun (a, pk) => s!"{a.toNat}:{bytesHex pk}")
   s!"{" ".intercalate (magic :: entries)}\n"
 
 /-- Decode a sidecar line.  `none` on a wrong magic prefix or any
@@ -157,7 +130,7 @@ def decode (s : String) : Option (List GenesisKey) :=
 def describeFlags (keys : List GenesisKey) : String :=
   if keys.isEmpty then "no --genesis-key flag"
   else " ".intercalate
-    ((registryOf keys).toList.map (fun (a, pk) => s!"--genesis-key {a.toNat}:{encodeHex pk}"))
+    ((registryOf keys).toList.map (fun (a, pk) => s!"--genesis-key {a.toNat}:{bytesHex pk}"))
 
 /-- IO: load the persisted genesis keys (for the `knomosis-replay`
     auditor, which has no flags).  `ok []` when no sidecar exists;

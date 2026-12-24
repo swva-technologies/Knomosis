@@ -158,8 +158,7 @@ def verifySelfTestMsgTampered : ByteArray := ⟨(Array.replicate 31 (0 : UInt8))
     (RFC 6979, low-s, `v = 27 + recovery id`).  The production
     `knomosis_verify_ecdsa` adaptor (v2 wire semantics —
     `verify_signed_message`) ACCEPTS `(pk, msg, sig)`; the fail-closed
-    fallback REJECTS it.  Hardcoded (not hex-decoded) because
-    `decodeHexString` is defined later in this module; the Rust side
+    fallback REJECTS it.  Hardcoded; the Rust side
     re-derives and pins these exact bytes
     (`knomosis-verify-secp256k1`'s `lean_vector_bytes_pinned`), so a
     drift on either side breaks that build. -/
@@ -471,33 +470,6 @@ def cmdHelp : IO UInt32 := do
   IO.println "See docs/abi.md for the on-disk and on-wire byte layouts."
   pure 0
 
-/-- AR.2.6 / M-1.  Convert a hex character to its 0..15 nibble
-    value, or `none` if non-hex.  Shared hex-decoding helper for
-    the `--deployment-id` flag parsers in `Main` and `Replay`. -/
-def hexCharToNibble (c : Char) : Option Nat :=
-  if c ≥ '0' && c ≤ '9' then some (c.toNat - '0'.toNat)
-  else if c ≥ 'a' && c ≤ 'f' then some (10 + c.toNat - 'a'.toNat)
-  else if c ≥ 'A' && c ≤ 'F' then some (10 + c.toNat - 'A'.toNat)
-  else none
-
-/-- AR.2.6 / M-1.  Decode a hex string (no `0x` prefix; even-length;
-    lowercase or uppercase) into a `ByteArray`.  Returns `none` on
-    odd length or any non-hex character. -/
-def decodeHexString (s : String) : Option ByteArray := Id.run do
-  let cs := s.toList
-  if cs.length % 2 ≠ 0 then return none
-  let mut bytes : List UInt8 := []
-  let mut idx : Nat := 0
-  let csA := cs.toArray
-  while idx < cs.length do
-    let hi := hexCharToNibble (csA[idx]!)
-    let lo := hexCharToNibble (csA[idx + 1]!)
-    match hi, lo with
-    | some h, some l => bytes := bytes ++ [(h * 16 + l).toUInt8]
-    | _, _ => return none
-    idx := idx + 2
-  return some (ByteArray.mk bytes.toArray)
-
 /-! ## `extract-events` subcommand (RH-D / WU GP.6.3)
 
 The stdin/stdout streaming driver the off-chain
@@ -684,7 +656,7 @@ def parseGlobalFlags (args : List String) : GlobalFlags :=
     match xs with
     | [] => {}
     | "--allow-fallback-hash" :: rest => { go rest with allowFallbackHash := true }
-    | "--deployment-id" :: hex :: rest => { go rest with deploymentId := decodeHexString hex }
+    | "--deployment-id" :: hex :: rest => { go rest with deploymentId := decodeHex hex }
     | "--action-cost" :: n :: rest => recordNatFlag (go rest) "--action-cost" n (fun g v => { g with actionCost := some v })
     | "--gas-pool-eth-cap" :: n :: rest => recordNatFlag (go rest) "--gas-pool-eth-cap" n (fun g v => { g with gasPoolEthCap := some v })
     | "--gas-pool-bold-cap" :: n :: rest => recordNatFlag (go rest) "--gas-pool-bold-cap" n (fun g v => { g with gasPoolBoldCap := some v })

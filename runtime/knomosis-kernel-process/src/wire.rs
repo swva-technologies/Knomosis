@@ -15,9 +15,8 @@ use std::io::{Read, Write};
 /// The longest request frame the kernel reads (Lean `maxRequestBytes`).
 pub const MAX_REQUEST_BYTES: usize = 512 * 1024;
 
-/// The longest reply a client accepts.  A reply is a state root or a
-/// message.
-pub const MAX_REPLY_BYTES: usize = 64 * 1024;
+/// The longest reply a client accepts: more than a full turn's blobs in hex.
+pub const MAX_REPLY_BYTES: usize = 1024 * 1024;
 
 /// What a request came to.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -102,6 +101,31 @@ impl FollowRequest {
             out.extend_from_slice(&length.to_be_bytes());
             out.extend_from_slice(&entry.action);
         }
+        out
+    }
+}
+
+/// The question what the holder of a turn posts.  The answer's text is the
+/// field elements of its blobs, in hex, without the zeros at the end of the
+/// last one.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct PostingRequest {
+    /// The turn, which takes no more actions.
+    pub turn: u64,
+    /// The holder's first slot: the one after the entries of the inbox.
+    pub first: u32,
+}
+
+impl PostingRequest {
+    /// The kind of request that a payload begins with.
+    pub const KIND: u8 = 3;
+
+    /// The request frame's payload.
+    #[must_use]
+    pub fn payload(&self) -> Vec<u8> {
+        let mut out = vec![Self::KIND];
+        out.extend_from_slice(&self.turn.to_be_bytes());
+        out.extend_from_slice(&self.first.to_be_bytes());
         out
     }
 }

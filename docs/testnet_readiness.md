@@ -19,7 +19,7 @@ and `docs/economic_incentive_analysis.md`.
 | Component | Crate / artefact | Role |
 |-----------|------------------|------|
 | **Sequencer / network adaptor** | `knomosis-host` | TCP/TLS/Unix listener; admission + bounded queue + two-tier DRR fair scheduler (`--scheduler drr`); `PersistentKernel` over one `knomosis serve` process |
-| **L1 follower** | `knomosis-l1` | Reads each turn's queue and deposits from the inbox's logs and gives them to the ledger |
+| **L1 follower** | `knomosis-l1` | Reads each turn's queue and deposits from the inbox's logs and gives them to the ledger; posts the turns of the operator's seat in blobs |
 | **Event subscription** | `knomosis-event-subscribe` | log-tail reader → `extract-events`; bounded-lag eviction |
 | **Indexer** | `knomosis-indexer` | SQLite event indexer; balance / budget / pool views |
 | **Gateway** | `knomosis-gateway` | HTTP/JSON + SSE BFF fronting host+subscribe+indexer for the Licio client (reads / submit / event stream); fail-closed bearer auth |

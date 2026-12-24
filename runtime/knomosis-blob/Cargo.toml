@@ -4,13 +4,13 @@
 # This is free software, and you are welcome to redistribute it
 # under certain conditions. See: https://github.com/swva-technologies/Knomosis/blob/main/LICENSE
 
-# `knomosis-blob`: actions into EIP-4844 blobs, and the proofs that open
-# them (`docs/planning/blob_da_design.md`).  Linked by the batch poster
-# and the watcher only; the host and the kernel never see it.
+# `knomosis-blob`: commitments to EIP-4844 blobs, and the proofs that open
+# them (`docs/planning/blob_da_design.md`).  Linked by `knomosis-l1` and the
+# watcher only; the host and the kernel never see it.
 
 [package]
 name = "knomosis-blob"
-description = "Blob slots, commitments and cell proofs for Knomosis action data."
+description = "Commitments and cell proofs for blobs of Knomosis action data."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -34,7 +34,6 @@ thiserror = { workspace = true }
 # A second implementation of the prover and the verifier to check against.
 rust_eth_kzg = { workspace = true }
 hex = { workspace = true }
-serde = { workspace = true }
 serde_json = { workspace = true }
 
 [lints.clippy]

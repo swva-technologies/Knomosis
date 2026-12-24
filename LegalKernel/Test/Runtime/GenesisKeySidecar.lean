@@ -20,6 +20,7 @@ range, repeated actors), the sidecar round-trip, the genesis stamping
 
 open LegalKernel
 open LegalKernel.Authority
+open LegalKernel.Runtime.HexFormat
 open LegalKernel.Runtime.GenesisKeySidecar
 open LegalKernel.Test
 
@@ -33,7 +34,7 @@ def keyB : String := "03" ++ String.ofList ((List.replicate 64 'a'))
 
 /-- Render a parse result for comparison: `(actor, hex)` pairs. -/
 def shown (keys : List GenesisKey) : List (Nat × String) :=
-  keys.map (fun (a, pk) => (a.toNat, encodeHex pk))
+  keys.map (fun (a, pk) => (a.toNat, bytesHex pk))
 
 /-- `true` iff the parse failed. -/
 def failed (r : Except String (List GenesisKey)) : Bool :=
@@ -83,7 +84,7 @@ def tests : List TestCase :=
         match parseEntries [s!"10:{keyA}"] with
         | .ok keys =>
           let es := withGenesisKeys ExtendedState.empty keys
-          assertEq (some keyA) ((es.registry.lookup 10).map encodeHex) "actor 10 registered"
+          assertEq (some keyA) ((es.registry.lookup 10).map bytesHex) "actor 10 registered"
           assert ((es.registry.lookup 11).isNone) "actor 11 not registered"
           assert ((withGenesisKeys ExtendedState.empty []).registry.isEmpty) "no keys, empty registry"
         | .error e => throw <| IO.userError e
