@@ -356,6 +356,7 @@ pub(crate) fn vote_rule(rule: &VoteRule) -> Value {
     json!({
         "quorumBps": rule.quorum_bps.to_string(),
         "thresholdBps": rule.threshold_bps.to_string(),
+        "minApprovals": rule.min_approvals.to_string(),
         "window": rule.window.to_string(),
         "delay": rule.delay.to_string(),
         "grace": rule.grace.to_string(),
@@ -633,7 +634,7 @@ mod tests {
             (
                 Some("7"),
                 None,
-                json!({"signer":"7","room":"1","registrar":"5","steward":"6","charter":{"charterHash":"0x0707070707070707070707070707070707070707070707070707070707070707","exitAddress":"0x0101010101010101010101010101010101010101","charterRule":{"quorumBps":"2500","thresholdBps":"5000","window":"9","delay":"3","grace":"6"},"payoutRule":{"quorumBps":"2500","thresholdBps":"5000","window":"9","delay":"3","grace":"6"}}}),
+                json!({"signer":"7","room":"1","registrar":"5","steward":"6","charter":{"charterHash":"0x0707070707070707070707070707070707070707070707070707070707070707","exitAddress":"0x0101010101010101010101010101010101010101","charterRule":{"quorumBps":"2500","thresholdBps":"5000","minApprovals":"4","window":"9","delay":"3","grace":"6"},"payoutRule":{"quorumBps":"2500","thresholdBps":"5000","minApprovals":"4","window":"9","delay":"3","grace":"6"}}}),
             ),
             (
                 Some("7"),
@@ -643,7 +644,7 @@ mod tests {
             (
                 Some("7"),
                 None,
-                json!({"signer":"7","room":"1","proposal":"0","effect":{"kind":"charter","charter":{"charterHash":"0x0707070707070707070707070707070707070707070707070707070707070707","exitAddress":"0x0101010101010101010101010101010101010101","charterRule":{"quorumBps":"2500","thresholdBps":"5000","window":"9","delay":"3","grace":"6"},"payoutRule":{"quorumBps":"2500","thresholdBps":"5000","window":"9","delay":"3","grace":"6"}}}}),
+                json!({"signer":"7","room":"1","proposal":"0","effect":{"kind":"charter","charter":{"charterHash":"0x0707070707070707070707070707070707070707070707070707070707070707","exitAddress":"0x0101010101010101010101010101010101010101","charterRule":{"quorumBps":"2500","thresholdBps":"5000","minApprovals":"4","window":"9","delay":"3","grace":"6"},"payoutRule":{"quorumBps":"2500","thresholdBps":"5000","minApprovals":"4","window":"9","delay":"3","grace":"6"}}}}),
             ),
             (
                 Some("7"),
@@ -797,6 +798,7 @@ mod tests {
         let rule = VoteRule {
             quorum_bps: 2500,
             threshold_bps: 5000,
+            min_approvals: 4,
             window: 9,
             delay: 3,
             grace: 6,

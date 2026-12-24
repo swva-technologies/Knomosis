@@ -30,7 +30,7 @@ open LegalKernel.Test
 /-- Two thirds of the members, a simple majority; voting takes 3 turns,
     then 2 turns' wait, then 4 turns to enact in. -/
 def rule : VoteRule :=
-  { quorumBps := 6000, thresholdBps := 5000, window := 3, delay := 2, grace := 4 }
+  { quorumBps := 6000, thresholdBps := 5000, minApprovals := 1, window := 3, delay := 2, grace := 4 }
 
 /-- A 32-byte charter hash. -/
 def charterHash : ByteArray := ByteArray.mk (Array.replicate 32 7)
@@ -148,6 +148,18 @@ def tests : List TestCase :=
         refuses "a tie" (one ++ [(1, 8, .castVote 1 0 .reject)]) (act 6 payout)
         discard <| accepts "an abstention makes the quorum"
           (one ++ [(1, 8, .castVote 1 0 .abstain), act 6 payout])
+    }
+  , { name := "a room where 2 of 3 must approve counts approvals, not votes"
+    , body := do
+        let two := { rule with minApprovals := 2 }
+        let act : Turn × ActorId × RoomAction := (6, 42, .enact 1 0 payout)
+        let one := [(0, 42, .openRoom 1 registrar steward charterHash exitAddress rule two),
+            (0, registrar, .setRole 1 7 true), (0, registrar, .setRole 1 8 true),
+            (0, registrar, .setRole 1 9 true),
+            (1, 7, .propose 1 0 payout), (1, 7, .castVote 1 0 .approve)]
+        refuses "one approval and two abstentions"
+          (one ++ [(1, 8, .castVote 1 0 .abstain), (1, 9, .castVote 1 0 .abstain)]) act
+        discard <| accepts "two approvals" (one ++ [(1, 8, .castVote 1 0 .approve), act])
     }
   , { name := "an enacted effect changes the room, and only it"
     , body := do

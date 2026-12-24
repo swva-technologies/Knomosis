@@ -14,7 +14,7 @@ info:
   # release version, served as `contractVersion` on /v1/info and pinned
   # by consumers (Licio's `gateway_contract_version`).  The gateway test
   # `contract_version_matches_openapi_document` keeps the two equal.
-  version: 0.14.27
+  version: 0.14.28
   summary: >-
     HTTP/JSON + SSE gateway fronting the Knomosis binary host, event-subscribe,
     and indexer surfaces for browser-facing consumers (first consumer: Licio BFF).
@@ -340,8 +340,9 @@ paths:
         A vote is accepted in turns `opened` to `opened + rule.window - 1` from an
         account that became a member before turn `opened`. The effect may be
         enacted from turn `opened + rule.window + rule.delay`, for `rule.grace`
-        turns, if at least `rule.quorumBps` of the electorate voted and approvals
-        are more than `rule.thresholdBps` of approvals and rejections.
+        turns, if at least `rule.quorumBps` of the electorate voted, approvals
+        are more than `rule.thresholdBps` of approvals and rejections, and there
+        are at least `rule.minApprovals` approvals.
       parameters:
         - $ref: '#/components/parameters/RoomId'
         - $ref: '#/components/parameters/ProposalId'
@@ -879,10 +880,11 @@ components:
 
     VoteRule:
       type: object
-      required: [quorumBps, thresholdBps, window, delay, grace]
+      required: [quorumBps, thresholdBps, minApprovals, window, delay, grace]
       properties:
         quorumBps: { $ref: '#/components/schemas/BigInt' }
         thresholdBps: { $ref: '#/components/schemas/BigInt' }
+        minApprovals: { $ref: '#/components/schemas/BigInt' }
         window: { $ref: '#/components/schemas/BigInt' }
         delay: { $ref: '#/components/schemas/BigInt' }
         grace: { $ref: '#/components/schemas/BigInt' }
@@ -1065,7 +1067,7 @@ components:
             document's info.version, which is the Knomosis release version).
             A consumer compares it with its pin and refuses to run on a
             mismatch.
-          examples: ["0.14.27"]
+          examples: ["0.14.28"]
         deploymentId: { type: string }
         okAdmissionStage:
           type: string

@@ -34,7 +34,7 @@ open LegalKernel.Test
 
 /-- One turn to vote in, and the next five to enact in. -/
 private def rule : VoteRule :=
-  { quorumBps := 5000, thresholdBps := 5000, window := 1, delay := 0, grace := 5 }
+  { quorumBps := 5000, thresholdBps := 5000, minApprovals := 1, window := 1, delay := 0, grace := 5 }
 
 /-- The charter that room 1 votes itself, with rules of its own. -/
 private def amended : Effect :=

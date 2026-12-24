@@ -84,7 +84,7 @@ fn room_fields<'a>(kind: u64, action: &mut Reader<'a>) -> Result<&'a [u8], PostE
     let charter = |action: &mut Reader<'a>| {
         action.bytes(HASH_BYTES)?;
         action.bytes(ADDRESS_BYTES)?;
-        action.uints(10) // two voting rules
+        action.uints(12) // two voting rules
     };
     action.uints(2)?;
     match kind {

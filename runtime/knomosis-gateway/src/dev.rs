@@ -261,6 +261,7 @@ fn demo_log() -> Vec<Vec<Event>> {
     let rule = VoteRule {
         quorum_bps: 5000,
         threshold_bps: 5000,
+        min_approvals: 1,
         window: 10,
         delay: 5,
         grace: 20,

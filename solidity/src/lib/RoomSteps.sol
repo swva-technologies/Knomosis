@@ -40,23 +40,24 @@ library RoomSteps {
     uint256 private constant ROOM_CHARTER_HASH = 18;
     uint256 private constant ROOM_MEMBERS = 88;
     uint256 private constant ROOM_CHARTER_RULE = 97;
-    uint256 private constant ROOM_PAYOUT_RULE = 142;
+    uint256 private constant ROOM_PAYOUT_RULE = 151;
 
     /* Where a rule holds each field: the quorum is first. */
     uint256 private constant RULE_THRESHOLD = 9;
-    uint256 private constant RULE_WINDOW = 18;
-    uint256 private constant RULE_DELAY = 27;
-    uint256 private constant RULE_GRACE = 36;
-    uint256 private constant RULE_LEN = 45;
+    uint256 private constant RULE_MIN_APPROVALS = 18;
+    uint256 private constant RULE_WINDOW = 27;
+    uint256 private constant RULE_DELAY = 36;
+    uint256 private constant RULE_GRACE = 45;
+    uint256 private constant RULE_LEN = 54;
 
     /* Where a proposal holds each field, from the end of its effect. */
-    uint256 private constant OPENED = 45;
-    uint256 private constant ELECTORATE = 54;
-    uint256 private constant APPROVE = 63;
-    uint256 private constant REJECT = 72;
-    uint256 private constant ABSTAIN = 81;
-    uint256 private constant OUTCOME = 90;
-    uint256 private constant TALLY_LEN = 99;
+    uint256 private constant OPENED = 54;
+    uint256 private constant ELECTORATE = 63;
+    uint256 private constant APPROVE = 72;
+    uint256 private constant REJECT = 81;
+    uint256 private constant ABSTAIN = 90;
+    uint256 private constant OUTCOME = 99;
+    uint256 private constant TALLY_LEN = 108;
 
     /* A proposal's outcomes; pending is zero. */
     uint64 private constant ENACTED = 1;
@@ -235,7 +236,8 @@ library RoomSteps {
         uint256 decided = approve + _num(proposal, tally + REJECT);
         return uint256(_num(proposal, tally)) * _num(proposal, tally + ELECTORATE)
                 <= 10000 * (decided + _num(proposal, tally + ABSTAIN))
-            && _num(proposal, tally + RULE_THRESHOLD) * decided < 10000 * approve;
+            && _num(proposal, tally + RULE_THRESHOLD) * decided < 10000 * approve
+            && _num(proposal, tally + RULE_MIN_APPROVALS) <= approve;
     }
 
     /// @dev Mirrors `Governance.Proposal.enactable`.

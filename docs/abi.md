@@ -369,7 +369,7 @@ cancelProposal room proposal        →  CBE-uint(30) ++ CBE-uint(room) ++
 enact room proposal effect          →  CBE-uint(31) ++ CBE-uint(room) ++
                                        CBE-uint(proposal) ++ effect
 
-rule    →  CBE-uint of quorumBps, thresholdBps, window, delay, grace
+rule    →  CBE-uint of quorumBps, thresholdBps, minApprovals, window, delay, grace
 choice  →  0 approve, 1 reject, 2 abstain
 effect  →  CBE-uint(0) ++ CBE-bstr(charterHash) ++ CBE-bstr(exitAddress) ++
              rule(charterRule) ++ rule(payoutRule)
@@ -707,7 +707,8 @@ defines.
 | 31 | `EnactCharter(`, `EnactOfficers(` or `EnactPayout(`, then as for 28 |
 
 *rules* is `uint64 charterQuorumBps,uint64 charterThresholdBps,uint64
-charterWindow,uint64 charterDelay,uint64 charterGrace` and the same five
+charterMinApprovals,uint64 charterWindow,uint64 charterDelay,uint64
+charterGrace` and the same six
 with `payout` for `charter`.  *effect* is `bytes charterHash,address
 exitAddress,` *rules* for a charter, `uint64 registrar,uint64 steward` for
 officers, and `uint64 resource,uint64 recipient,uint256 amount` for a

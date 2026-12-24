@@ -55,7 +55,7 @@ def roomGenesis : ExtendedState :=
 /-- Three of five must vote and most approve; one turn to vote in, and the
     next to enact in. -/
 def roomRule : VoteRule :=
-  { quorumBps := 6000, thresholdBps := 5000, window := 1, delay := 0, grace := 1 }
+  { quorumBps := 6000, thresholdBps := 5000, minApprovals := 1, window := 1, delay := 0, grace := 1 }
 
 /-- Forty units of resource 0 for account 9. -/
 def roomPayout : Effect := .payout 0 9 40

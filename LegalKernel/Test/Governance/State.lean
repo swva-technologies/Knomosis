@@ -25,7 +25,7 @@ open LegalKernel.Governance
 open LegalKernel.Test
 
 private def rule : VoteRule :=
-  { quorumBps := 2000, thresholdBps := 5000, window := 240, delay := 80, grace := 560 }
+  { quorumBps := 2000, thresholdBps := 5000, minApprovals := 1, window := 240, delay := 80, grace := 560 }
 
 private def hash : ByteArray := ByteArray.mk (Array.replicate 32 7)
 

@@ -38,12 +38,12 @@ library RoomFields {
     bytes1 private constant TAG = "t";
 
     /// @dev A room: registrar, steward, charter hash, exit address,
-    ///      members, and the five numbers of each rule.
-    bytes private constant ROOM = "uuhauuuuuuuuuuu";
+    ///      members, and the six numbers of each rule.
+    bytes private constant ROOM = "uuhauuuuuuuuuuuuu";
 
     /// @dev What a proposal holds after its effect: its rule, the turn it
     ///      opened in, the electorate, the three counts, the outcome.
-    bytes private constant TALLY = "uuuuuuuuuuc";
+    bytes private constant TALLY = "uuuuuuuuuuuc";
 
     /// @notice What an effect does, in the order of its tag.
     uint64 internal constant CHARTER = 0;
@@ -77,7 +77,7 @@ library RoomFields {
     /// @param  tag the effect's tag.
     /// @return one byte for each field; none where no effect has this tag.
     function effectFields(uint64 tag) internal pure returns (bytes memory) {
-        if (tag == CHARTER) return "thauuuuuuuuuu";
+        if (tag == CHARTER) return "thauuuuuuuuuuuu";
         if (tag == OFFICERS) return "tuu";
         if (tag == PAYOUT) return "tuum";
         return "";
@@ -88,7 +88,7 @@ library RoomFields {
     /// @param  kind the action's kind, 26 to 31.
     /// @return one byte for each field.
     function actionFields(uint8 kind) internal pure returns (bytes memory) {
-        if (kind == 26) return "uuuhauuuuuuuuuu";
+        if (kind == 26) return "uuuhauuuuuuuuuuuu";
         if (kind == 27) return "uub";
         if (kind == 29) return "uuc";
         return "uu";

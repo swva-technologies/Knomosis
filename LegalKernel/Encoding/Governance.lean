@@ -67,14 +67,16 @@ def decodeHash (s : Stream) : Except DecodeError (ByteArray × Stream) := do
 
 instance instEncodableVoteRule : Encodable VoteRule where
   encode r := Encodable.encode r.quorumBps ++ (Encodable.encode r.thresholdBps ++
-    (Encodable.encode r.window ++ (Encodable.encode r.delay ++ Encodable.encode r.grace)))
+    (Encodable.encode r.minApprovals ++ (Encodable.encode r.window ++
+      (Encodable.encode r.delay ++ Encodable.encode r.grace))))
   decode s := do
     let (quorumBps, s) ← Encodable.decode s
     let (thresholdBps, s) ← Encodable.decode s
+    let (minApprovals, s) ← Encodable.decode s
     let (window, s) ← Encodable.decode s
     let (delay, s) ← Encodable.decode s
     let (grace, s) ← Encodable.decode s
-    .ok ({ quorumBps, thresholdBps, window, delay, grace }, s)
+    .ok ({ quorumBps, thresholdBps, minApprovals, window, delay, grace }, s)
 
 instance instEncodableRoom : Encodable Room where
   encode r := Encodable.encode r.registrar ++ (Encodable.encode r.steward ++
@@ -316,7 +318,7 @@ theorem roomAction_roundtrip (a : RoomAction) (rest : Stream) (h : RoomAction.fi
 
 /-- The longest room action opens a room or proposes a charter. -/
 theorem roomAction_length_le (a : RoomAction) (h : RoomAction.fieldsBounded a) :
-    (RoomAction.encodeFields a).length ≤ 187 := by
+    (RoomAction.encodeFields a).length ≤ 205 := by
   have nat (n : Nat) : (Encodable.encode n).length = 9 := cborHeadEncode_length _ n
   have id (n : UInt64) : (Encodable.encode n).length = 9 := cborHeadEncode_length _ _
   have bool (b : Bool) : (Encodable.encode b).length = 9 := cborHeadEncode_length _ _
@@ -327,9 +329,9 @@ theorem roomAction_length_le (a : RoomAction) (h : RoomAction.fieldsBounded a) :
   have address (x : EthAddress) : (Encodable.encode x).length = 29 := by
     show (Encodable.encode x.toBytes).length = 29
     rw [bytes, EthAddress.toBytes_size]
-  have rule (r : VoteRule) : (Encodable.encode r).length = 45 := by
+  have rule (r : VoteRule) : (Encodable.encode r).length = 54 := by
     rw [Encodable.encode]; simp [instEncodableVoteRule, id]
-  have effect (e : Effect) (he : Effect.fieldsBounded e) : (Encodable.encode e).length ≤ 169 := by
+  have effect (e : Effect) (he : Effect.fieldsBounded e) : (Encodable.encode e).length ≤ 187 := by
     rw [Encodable.encode]
     cases e <;> simp only [Effect.fieldsBounded] at he <;>
       simp [instEncodableEffect, nat, id, amount, bytes, address, rule, he]

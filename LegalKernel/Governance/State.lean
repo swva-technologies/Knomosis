@@ -52,6 +52,9 @@ structure VoteRule where
   /-- The share of approvals among approvals and rejections that has to
       be exceeded, in basis points. -/
   thresholdBps : UInt64
+  /-- The least number of approvals: N, in a room where N of its members
+      must approve. -/
+  minApprovals : UInt64
   /-- Turns the vote stays open. -/
   window : UInt64
   /-- Turns between the end of the vote and the first enactment. -/
