@@ -1276,7 +1276,7 @@ A posting has one price a slot, which L1's record of it fixes
 blobs, in a block with these fees in wei:
 
 ```text
-cost  = 48000 * baseFee + b * 131072 * blobBaseFee
+cost  = 57000 * baseFee + b * 131072 * blobBaseFee
 price = max(1, ceil(12 * cost / (10 * n * 10^9)))    budget units
 pay   = floor(11 * cost / (10 * n * 10^9))           budget units
 ```
@@ -1287,8 +1287,9 @@ what the signer's `maxCharge` limits.  An action that does not run pays
 nothing.  Queued actions and deposits were paid for on L1.
 
 The slots of a relayed batch are priced in the same way, by the batch's own
-record: `b` is 1, the poster is whoever relayed it, and the fee that the
-inbox took for its place is added to `cost`.
+record: `b` is 1, the poster is whoever relayed it, the gas is 72000 in
+place of 57000, and the fee that the inbox took for its place is added to
+`cost`.
 
 A budget unit is 1 gwei of ETH in the gas pool, which holds one for every
 unit there is (`pool_covers_unspent_budget`).  `topUpActionBudget` buys

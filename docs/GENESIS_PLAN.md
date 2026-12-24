@@ -5759,10 +5759,13 @@ These fix what the posting cost and the price of a slot in it
 (`LegalKernel/Runtime/SlotPrice.lean`):
 
 ```
-cost  = 48,000 · base fee + blobs · 131,072 · blob base fee
+cost  = 57,000 · base fee + blobs · 131,072 · blob base fee
 price = max(1, ⌈12 · cost / (10 · n)⌉)     in gwei, which are budget units
 pay   = ⌊11 · cost / (10 · n)⌋
 ```
+
+A relayed batch takes 72,000 gas in place of 57,000, and the fee for its
+place is on top.
 
 An action that runs and fills `k` slots takes `k · price` units from its
 signer and gives `k · pay` of them to the poster in the same step.  One that

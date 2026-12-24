@@ -118,7 +118,7 @@ impl PostingFees {
     #[must_use]
     pub fn alone(&self) -> u64 {
         // The gas of a posting with its share of the claims, and of a blob.
-        let cost = 48_000 * u128::from(self.base_fee) + 131_072 * u128::from(self.blob_base_fee);
+        let cost = 57_000 * u128::from(self.base_fee) + 131_072 * u128::from(self.blob_base_fee);
         u64::try_from((12 * cost).div_ceil(10_000_000_000).max(1)).unwrap_or(u64::MAX)
     }
 }
@@ -628,7 +628,7 @@ mod tests {
             }
             .alone()
         };
-        assert_eq!(alone(1_000_000_000, 0), 57_600);
+        assert_eq!(alone(1_000_000_000, 0), 68_400);
         assert_eq!(alone(0, 1_000_000_000), 157_287);
         assert_eq!(alone(0, 0), 1);
     }

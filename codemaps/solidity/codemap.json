@@ -15,7 +15,7 @@
       "**/*.sol"
     ],
     "digest_algorithm": "sha256",
-    "source_digest": "41449cbd4d3e1dde443c4a314f12063985a190ab92b4db9c183b27cc351205d8"
+    "source_digest": "b1249cc7d71370955b8c5897c948982c14bd88bcc0935920d888ba600f29129d"
   },
   "summary": {
     "module_count": 130,
@@ -6230,7 +6230,7 @@
         {
           "kind": "function",
           "name": "rates",
-          "line": 28,
+          "line": 33,
           "called": [
             "blobBaseFee",
             "slots"
@@ -18520,13 +18520,13 @@
         {
           "kind": "function",
           "name": "test_a_slot_always_costs_something",
-          "line": 30,
+          "line": 34,
           "called": []
         },
         {
           "kind": "function",
           "name": "testFuzz_prices_cover_the_cost",
-          "line": 37,
+          "line": 41,
           "called": [
             "blobBaseFee",
             "slots"
@@ -18535,7 +18535,7 @@
         {
           "kind": "function",
           "name": "testFuzz_l1_loses_nothing_of_a_root",
-          "line": 57,
+          "line": 63,
           "called": []
         }
       ]

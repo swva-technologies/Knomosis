@@ -38,21 +38,25 @@ structure PostingCost where
   baseFee : Nat
   /-- The blob base fee of its block, in wei. -/
   blobBaseFee : Nat
-  /-- What the inbox took for the place of a relayed batch, in wei. -/
-  placeFee : Nat := 0
+  /-- What the inbox took for its place, in wei, if it is a relayed batch. -/
+  relay? : Option Nat := none
   deriving Repr, DecidableEq
 
 namespace PostingCost
 
 /-- The gas of a posting, and one sixtieth of the claims of its period. -/
-def gasOfPosting : Nat := 48000
+def gasOfPosting : Nat := 57000
+
+/-- The gas of relaying a batch, with the return of what it paid too much. -/
+def gasOfRelay : Nat := 72000
 
 /-- The blob gas of one blob (EIP-4844). -/
 def gasOfBlob : Nat := 131072
 
 /-- What the posting costs its poster on L1, in wei. -/
 def wei (c : PostingCost) : Nat :=
-  gasOfPosting * c.baseFee + c.blobs * gasOfBlob * c.blobBaseFee + c.placeFee
+  (if c.relay?.isSome then gasOfRelay else gasOfPosting) * c.baseFee
+    + c.blobs * gasOfBlob * c.blobBaseFee + c.relay?.getD 0
 
 /-- Ten slots' worth of wei in a budget unit, for each slot: what the cost
     is divided by. -/
@@ -114,7 +118,7 @@ structure PostingFees where
     the other. -/
 def PostingFees.cost (fees : PostingFees) (slots : Nat) : PostingCost :=
   ⟨slots, (slots + (slotsPerBlob - 1)) / slotsPerBlob, fees.baseFee, fees.blobBaseFee,
-    fees.relay?.getD 0⟩
+    fees.relay?⟩
 
 /-- What a slot costs and pays in a batch of `slots` slots. -/
 def PostingFees.rates (fees : PostingFees) (slots : Nat) : SlotRates :=

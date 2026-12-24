@@ -828,7 +828,7 @@ actions it posted (Genesis Plan §15E.6, `abi.md` §10.2.3).  Nobody claims
 anything, and no key guards the gas pool.
 
   * **How much.**  At most 1.1 times what the posting cost on L1, by a
-    formula: 48,000 gas at the block's base fee, and the blobs at its blob
+    formula: 57,000 gas at the block's base fee, and the blobs at its blob
     base fee.  The formula has a margin for one sixtieth of a period's
     claims.  A tip to the block's builder is not in it.
   * **What lowers it.**  An action that does not run pays nothing, and its

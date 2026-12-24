@@ -15,11 +15,11 @@
       "**/*.rs"
     ],
     "digest_algorithm": "sha256",
-    "source_digest": "dd18c15c27db8f3e267eeedcc32ac1d1c250dfe56cb637b264526a4e1d7a7773"
+    "source_digest": "66a39f0256c4d9a6d1f14637e539edb14a559d4bf1d316c3f0d8fb80cf0ab576"
   },
   "summary": {
     "module_count": 174,
-    "declaration_count": 3847
+    "declaration_count": 3850
   },
   "modules": [
     {
@@ -61,6 +61,7 @@
             "TOPICS",
             "Word",
             "action",
+            "collect",
             "deposit",
             "entry",
             "event",
@@ -1112,6 +1113,7 @@
           "called": [
             "PolicyTableError",
             "_",
+            "collect",
             "count",
             "uint"
           ]
@@ -1228,7 +1230,9 @@
           "kind": "fn",
           "name": "ascending",
           "line": 298,
-          "called": []
+          "called": [
+            "collect"
+          ]
         },
         {
           "kind": "fn",
@@ -1439,6 +1443,7 @@
           "called": [
             "Err",
             "bytes",
+            "collect",
             "decode",
             "encode",
             "is_canonical",
@@ -1704,6 +1709,7 @@
           "name": "ids",
           "line": 120,
           "called": [
+            "collect",
             "id"
           ]
         },
@@ -1715,6 +1721,7 @@
             "KindGrant",
             "PolicyRule",
             "RuleEntry",
+            "collect",
             "id",
             "ids",
             "resource"
@@ -1728,6 +1735,7 @@
             "PolicyRow",
             "PolicyTable",
             "TableEntry",
+            "collect",
             "default",
             "id",
             "r",
@@ -2839,6 +2847,7 @@
             "args",
             "ascending",
             "binary",
+            "collect",
             "parse",
             "run",
             "saturating_add"
@@ -2946,6 +2955,7 @@
             "SENDERS",
             "_",
             "actor_private_scalar",
+            "collect",
             "index",
             "key"
           ]
@@ -2961,6 +2971,7 @@
             "GenesisKey",
             "KernelSettings",
             "actor",
+            "collect",
             "entry",
             "key",
             "public_key_compressed"
@@ -2985,6 +2996,7 @@
             "_",
             "account",
             "action",
+            "collect",
             "extend",
             "short"
           ]
@@ -3248,7 +3260,8 @@
           "name": "argv",
           "line": 574,
           "called": [
-            "args"
+            "args",
+            "collect"
           ]
         },
         {
@@ -4467,6 +4480,7 @@
             "PROTOCOL_VERSION",
             "args",
             "as_i32",
+            "collect",
             "exit",
             "exit_code_for",
             "help_text",
@@ -4952,6 +4966,7 @@
           "line": 806,
           "called": [
             "_",
+            "collect",
             "compare_against_baseline",
             "make_report"
           ]
@@ -4994,6 +5009,7 @@
           "line": 860,
           "called": [
             "_",
+            "collect",
             "entries",
             "join",
             "len",
@@ -5481,6 +5497,7 @@
             "SharedRunState",
             "WorkerOutcome",
             "_",
+            "collect",
             "config",
             "cursor",
             "drop",
@@ -6481,6 +6498,7 @@
             "ProofError",
             "_",
             "blob",
+            "collect",
             "proofs",
             "settings",
             "to_bytes"
@@ -6498,6 +6516,7 @@
             "_",
             "cell_proofs",
             "checked_range",
+            "collect",
             "commitment",
             "count",
             "element",
@@ -6609,6 +6628,7 @@
             "ELEMENTS",
             "Element",
             "_",
+            "collect",
             "state",
             "to_be_bytes"
           ]
@@ -6621,6 +6641,7 @@
             "BLOB_BYTES",
             "ELEMENTS",
             "Element",
+            "collect",
             "open_element",
             "point",
             "push",
@@ -6643,6 +6664,7 @@
             "Element",
             "Value",
             "blob",
+            "collect",
             "count",
             "hex_of",
             "json",
@@ -6661,6 +6683,7 @@
             "Element",
             "Value",
             "blob",
+            "collect",
             "hex_of",
             "index",
             "json",
@@ -6715,6 +6738,7 @@
           "line": 14,
           "called": [
             "BLOB_BYTES",
+            "collect",
             "state",
             "to_be_bytes"
           ]
@@ -7836,6 +7860,7 @@
             "OperatorExitCode",
             "RunParams",
             "args",
+            "collect",
             "compare_baseline",
             "config",
             "fixture",
@@ -8040,6 +8065,7 @@
           "line": 338,
           "called": [
             "as_str",
+            "collect",
             "compare_against_baseline",
             "report"
           ]
@@ -8342,6 +8368,7 @@
             "AuthLoadError",
             "as_bytes",
             "check_token_file_permissions",
+            "collect",
             "is_empty",
             "path"
           ]
@@ -9720,7 +9747,9 @@
           "kind": "fn",
           "name": "parse",
           "line": 72,
-          "called": []
+          "called": [
+            "collect"
+          ]
         },
         {
           "kind": "fn",
@@ -10290,6 +10319,7 @@
             "EventJson",
             "_",
             "actor",
+            "collect",
             "decode_event",
             "event",
             "events",
@@ -10495,6 +10525,7 @@
           "called": [
             "DecodeError",
             "_",
+            "collect",
             "encode_event",
             "entry",
             "events",
@@ -10521,6 +10552,7 @@
             "Event",
             "actor",
             "amount",
+            "collect",
             "key",
             "poster",
             "resource",
@@ -10654,6 +10686,7 @@
             "as_str",
             "balance",
             "body",
+            "collect",
             "commit",
             "entry",
             "events",
@@ -12331,6 +12364,7 @@
             "_",
             "actor",
             "address",
+            "collect",
             "id",
             "is_empty",
             "parse_address",
@@ -12418,6 +12452,7 @@
           "name": "query_param_all",
           "line": 491,
           "called": [
+            "collect",
             "is_empty",
             "key",
             "query"
@@ -13471,6 +13506,7 @@
             "KeyValuePairs",
             "LiveRows",
             "_",
+            "collect",
             "cursor",
             "key",
             "live",
@@ -13517,6 +13553,7 @@
             "StorageError",
             "_",
             "cells",
+            "collect",
             "key",
             "live",
             "over",
@@ -13533,6 +13570,7 @@
             "StorageError",
             "_",
             "cells",
+            "collect",
             "from",
             "len",
             "live",
@@ -13815,6 +13853,7 @@
             "StorageSnapshot",
             "_",
             "cells",
+            "collect",
             "commit",
             "cursor",
             "cursor_of",
@@ -14030,6 +14069,7 @@
             "_",
             "actor",
             "balance",
+            "collect",
             "commit",
             "connected",
             "entry",
@@ -14316,6 +14356,7 @@
           "called": [
             "Err",
             "args",
+            "collect",
             "config",
             "exit"
           ]
@@ -14452,6 +14493,7 @@
           "called": [
             "Event",
             "change",
+            "collect",
             "encode_event",
             "entries",
             "events",
@@ -14488,6 +14530,7 @@
             "Event",
             "_",
             "change",
+            "collect",
             "encode_event",
             "entries",
             "events",
@@ -15060,6 +15103,7 @@
             "actor",
             "balance",
             "balances",
+            "collect",
             "index",
             "json",
             "key",
@@ -15760,6 +15804,7 @@
           "line": 145,
           "called": [
             "bytes",
+            "collect",
             "decode",
             "encode",
             "len"
@@ -16965,6 +17010,7 @@
             "SubmitError",
             "VerdictResponse",
             "body",
+            "collect",
             "map_submit_result"
           ]
         },
@@ -17505,6 +17551,7 @@
           "name": "decode_hex",
           "line": 96,
           "called": [
+            "collect",
             "len"
           ]
         },
@@ -17800,6 +17847,7 @@
             "Resp",
             "_",
             "body",
+            "collect",
             "find",
             "head",
             "len",
@@ -17829,6 +17877,7 @@
             "addr",
             "as_str",
             "balances",
+            "collect",
             "get",
             "header",
             "json",
@@ -18228,6 +18277,7 @@
             "_",
             "active_streams",
             "addr",
+            "collect",
             "drop",
             "host",
             "open_sse_stream",
@@ -18735,6 +18785,7 @@
           "name": "deterministic",
           "line": 581,
           "called": [
+            "collect",
             "keccak256"
           ]
         },
@@ -20073,6 +20124,7 @@
           "line": 82,
           "called": [
             "Batch",
+            "collect",
             "entries",
             "seen"
           ]
@@ -20149,6 +20201,7 @@
           "called": [
             "Events",
             "MAX_EVENT_ENTRIES",
+            "collect",
             "entries",
             "events",
             "len"
@@ -20198,6 +20251,7 @@
             "KernelProcessError",
             "MAX_EVENT_ENTRIES",
             "changes",
+            "collect",
             "drop",
             "end",
             "entries",
@@ -20408,6 +20462,7 @@
             "LoggedEvents",
             "MAX_EVENT_ENTRIES",
             "asked",
+            "collect",
             "count",
             "entries",
             "entry",
@@ -20471,6 +20526,7 @@
             "Source",
             "_",
             "changes",
+            "collect",
             "entries",
             "log",
             "peers"
@@ -20522,6 +20578,7 @@
           "line": 551,
           "called": [
             "_",
+            "collect",
             "len",
             "seq",
             "source",
@@ -20536,6 +20593,7 @@
             "HolderRequest",
             "STATES",
             "_",
+            "collect",
             "node",
             "payload",
             "peers",
@@ -20567,6 +20625,7 @@
             "_",
             "ask",
             "asked",
+            "collect",
             "count",
             "entries",
             "from",
@@ -21141,6 +21200,7 @@
           "line": 950,
           "called": [
             "LeafTier",
+            "collect",
             "depth",
             "get",
             "key",
@@ -21199,6 +21259,7 @@
           "called": [
             "assert_leaf_invariants",
             "caps",
+            "collect",
             "leaf_enqueue",
             "open_caps",
             "pick",
@@ -21214,6 +21275,7 @@
           "called": [
             "_",
             "caps",
+            "collect",
             "count",
             "leaf_enqueue",
             "open_caps",
@@ -21230,6 +21292,7 @@
           "called": [
             "_",
             "caps",
+            "collect",
             "key",
             "leaf_enqueue",
             "len",
@@ -21297,6 +21360,7 @@
           "called": [
             "assert_leaf_invariants",
             "caps",
+            "collect",
             "leaf_enqueue",
             "pick",
             "r",
@@ -21377,6 +21441,7 @@
           "called": [
             "_",
             "caps",
+            "collect",
             "depth",
             "get",
             "key",
@@ -21396,6 +21461,7 @@
           "called": [
             "_",
             "caps",
+            "collect",
             "count",
             "entry",
             "get",
@@ -21443,6 +21509,7 @@
           "called": [
             "DrrState",
             "active_signers",
+            "collect",
             "conn",
             "depth",
             "get",
@@ -21459,6 +21526,7 @@
             "active_len",
             "active_signers",
             "assert_two_tier_invariants",
+            "collect",
             "enqueue",
             "is_empty",
             "len",
@@ -21475,6 +21543,7 @@
           "line": 1473,
           "called": [
             "_",
+            "collect",
             "count",
             "enqueue",
             "len",
@@ -21491,6 +21560,7 @@
           "line": 1506,
           "called": [
             "_",
+            "collect",
             "enqueue",
             "len",
             "max",
@@ -21593,6 +21663,7 @@
           "line": 1702,
           "called": [
             "_",
+            "collect",
             "enqueue",
             "open_caps",
             "pick",
@@ -23099,6 +23170,7 @@
           "called": [
             "KernelSettings",
             "_",
+            "collect",
             "expected",
             "flags",
             "is_empty",
@@ -24085,6 +24157,7 @@
             "build",
             "build_kernel",
             "caps",
+            "collect",
             "drop",
             "events",
             "fair_caps",
@@ -24664,6 +24737,7 @@
           "line": 365,
           "called": [
             "asked",
+            "collect",
             "is_empty",
             "len",
             "peers",
@@ -25383,6 +25457,7 @@
           "called": [
             "LEGACY_SIGNER_HINT",
             "_",
+            "collect",
             "expected",
             "fair",
             "join",
@@ -25485,6 +25560,7 @@
           "called": [
             "_",
             "assign_conn_id",
+            "collect",
             "join",
             "len",
             "push",
@@ -26433,6 +26509,7 @@
           "line": 328,
           "called": [
             "bytes",
+            "collect",
             "len",
             "to_byte"
           ]
@@ -26518,6 +26595,7 @@
           "called": [
             "LEGACY_SIGNER_HINT",
             "_",
+            "collect",
             "drain_all_through",
             "fair",
             "kernel",
@@ -26652,6 +26730,7 @@
           "called": [
             "Scheduler",
             "addr",
+            "collect",
             "drr",
             "handle",
             "join_server",
@@ -26759,6 +26838,7 @@
           "called": [
             "LEGACY_SIGNER_HINT",
             "_",
+            "collect",
             "drain_one",
             "fair",
             "payload",
@@ -26888,6 +26968,7 @@
           "line": 850,
           "called": [
             "_",
+            "collect",
             "count",
             "drain_all_through",
             "fair",
@@ -27088,6 +27169,7 @@
             "_",
             "addr",
             "build",
+            "collect",
             "handle",
             "handler",
             "join",
@@ -27265,6 +27347,7 @@
             "_",
             "addr",
             "build",
+            "collect",
             "count",
             "handle",
             "handler",
@@ -27293,6 +27376,7 @@
             "_",
             "addr",
             "build",
+            "collect",
             "join",
             "kernel",
             "len",
@@ -27368,6 +27452,7 @@
             "Verdict",
             "_",
             "addr",
+            "collect",
             "handle",
             "join_server",
             "kernel",
@@ -27521,6 +27606,7 @@
           "line": 202,
           "called": [
             "build",
+            "collect",
             "handle",
             "join",
             "join_server",
@@ -27825,6 +27911,7 @@
           "line": 232,
           "called": [
             "addr",
+            "collect",
             "join_server",
             "len",
             "open_caps",
@@ -27843,6 +27930,7 @@
           "line": 250,
           "called": [
             "addr",
+            "collect",
             "join_server",
             "len",
             "open_caps",
@@ -27879,6 +27967,7 @@
           "called": [
             "Scheduler",
             "addr",
+            "collect",
             "join_server",
             "kernel",
             "len",
@@ -29309,6 +29398,7 @@
             "Subcommand",
             "_",
             "args",
+            "collect",
             "next",
             "parse_daemon",
             "parse_query",
@@ -29417,7 +29507,9 @@
           "kind": "fn",
           "name": "args",
           "line": 412,
-          "called": []
+          "called": [
+            "collect"
+          ]
         },
         {
           "kind": "fn",
@@ -29963,6 +30055,7 @@
             "SqliteStorage",
             "_",
             "apply_batch",
+            "collect",
             "cursor",
             "decode_event",
             "event",
@@ -31162,6 +31255,7 @@
             "StorageError",
             "StorageTransaction",
             "_",
+            "collect",
             "encode_event",
             "events",
             "events_key",
@@ -31186,6 +31280,7 @@
             "StorageError",
             "StorageSnapshot",
             "checked_add",
+            "collect",
             "events_key",
             "get",
             "index",
@@ -31313,6 +31408,7 @@
             "_",
             "actor",
             "apply_account_event",
+            "collect",
             "commit",
             "cursor",
             "entry",
@@ -31385,6 +31481,7 @@
             "apply_budget_event",
             "apply_room_event",
             "balances",
+            "collect",
             "event",
             "events",
             "put_events",
@@ -31734,6 +31831,7 @@
             "Err",
             "args",
             "as_i32",
+            "collect",
             "parse_args",
             "run_daemon",
             "run_query",
@@ -32250,6 +32348,7 @@
             "Event",
             "actor",
             "apply_batch",
+            "collect",
             "event",
             "events",
             "get",
@@ -32876,6 +32975,7 @@
           "called": [
             "as_str",
             "bytes",
+            "collect",
             "entries",
             "entry",
             "fixture"
@@ -34378,6 +34478,7 @@
           "called": [
             "WireError",
             "_",
+            "collect",
             "elements",
             "ok",
             "read",
@@ -34494,6 +34595,7 @@
             "LogPoint",
             "LoggedEvents",
             "_",
+            "collect",
             "count",
             "entries",
             "entry",
@@ -34528,6 +34630,7 @@
           "called": [
             "Err",
             "WireError",
+            "collect",
             "entries",
             "next",
             "ok",
@@ -35640,6 +35743,7 @@
             "_",
             "announce",
             "checked_sub",
+            "collect",
             "entries",
             "follow",
             "forget",
@@ -35670,7 +35774,7 @@
         {
           "kind": "fn",
           "name": "promised",
-          "line": 397,
+          "line": 399,
           "called": [
             "get",
             "next",
@@ -35681,7 +35785,7 @@
         {
           "kind": "fn",
           "name": "keep",
-          "line": 403,
+          "line": 405,
           "called": [
             "FollowError",
             "Holder",
@@ -35690,6 +35794,7 @@
             "Source",
             "_",
             "address",
+            "collect",
             "entries",
             "feed",
             "follow_request",
@@ -35717,7 +35822,7 @@
         {
           "kind": "fn",
           "name": "announce",
-          "line": 442,
+          "line": 444,
           "called": [
             "FollowError",
             "Holder",
@@ -35743,7 +35848,7 @@
         {
           "kind": "fn",
           "name": "tell",
-          "line": 466,
+          "line": 468,
           "called": [
             "FollowError",
             "Seen",
@@ -35774,12 +35879,13 @@
         {
           "kind": "fn",
           "name": "pass_on",
-          "line": 495,
+          "line": 497,
           "called": [
             "FollowError",
             "PostingRequest",
             "_",
             "append",
+            "collect",
             "elements",
             "feed",
             "host",
@@ -35988,6 +36094,7 @@
             "_",
             "base_fee",
             "blobs",
+            "collect",
             "count",
             "event",
             "fees",
@@ -36430,6 +36537,7 @@
             "as_str",
             "bytes",
             "call",
+            "collect",
             "events",
             "json",
             "log",
@@ -37064,6 +37172,7 @@
             "BlobProver",
             "ProofError",
             "blob",
+            "collect",
             "elements"
           ]
         }
@@ -37274,7 +37383,7 @@
     {
       "module": "runtime::knomosis-l1::src::relayer",
       "path": "runtime/knomosis-l1/src/relayer.rs",
-      "declaration_count": 29,
+      "declaration_count": 30,
       "declarations": [
         {
           "kind": "const",
@@ -37390,6 +37499,7 @@
             "MAX_OFFERED_BYTES",
             "_",
             "action",
+            "collect",
             "len",
             "turn"
           ]
@@ -37401,6 +37511,7 @@
           "called": [
             "Came",
             "_",
+            "collect",
             "count",
             "index",
             "len",
@@ -37437,6 +37548,7 @@
             "_",
             "answer",
             "base_fee",
+            "collect",
             "elements",
             "fees",
             "fees_at",
@@ -37471,6 +37583,7 @@
             "Relayable",
             "answer",
             "asked",
+            "collect",
             "elements",
             "index",
             "is_empty",
@@ -37488,6 +37601,7 @@
             "SLOT_BYTES",
             "_",
             "at",
+            "collect",
             "count",
             "elements",
             "index",
@@ -37506,8 +37620,23 @@
         },
         {
           "kind": "fn",
+          "name": "collect",
+          "line": 268,
+          "called": [
+            "FollowError",
+            "Host",
+            "TURN_BLOCKS",
+            "head",
+            "host",
+            "relayer",
+            "take",
+            "waiting"
+          ]
+        },
+        {
+          "kind": "fn",
           "name": "relay",
-          "line": 267,
+          "line": 276,
           "called": [
             "Batch",
             "Call",
@@ -37546,14 +37675,13 @@
             "slots",
             "take",
             "turn",
-            "waiting",
             "word"
           ]
         },
         {
           "kind": "mod",
           "name": "tests",
-          "line": 338,
+          "line": 346,
           "called": [
             "KEPT_TURNS",
             "Relayable",
@@ -37566,7 +37694,7 @@
         {
           "kind": "fn",
           "name": "actions_are_offered_after_their_turn",
-          "line": 343,
+          "line": 351,
           "called": [
             "KEPT_TURNS",
             "is_empty",
@@ -37579,12 +37707,13 @@
         {
           "kind": "fn",
           "name": "fewer_actions_go_in_the_turn_before",
-          "line": 358,
+          "line": 366,
           "called": [
             "Relayable",
             "SLOT_BYTES",
             "_",
             "at",
+            "collect",
             "elements",
             "index",
             "len",
@@ -37599,11 +37728,12 @@
         {
           "kind": "fn",
           "name": "actions_run_in_either_turn",
-          "line": 382,
+          "line": 390,
           "called": [
             "Relayable",
             "_",
             "asked",
+            "collect",
             "elements",
             "index",
             "len",
@@ -37615,10 +37745,11 @@
         {
           "kind": "fn",
           "name": "actions_left_out_get_in_line_again",
-          "line": 409,
+          "line": 417,
           "called": [
             "Relayer",
             "answered",
+            "collect",
             "marks",
             "offered",
             "relayer",
@@ -37629,7 +37760,7 @@
         {
           "kind": "fn",
           "name": "a_batch_keeps_its_actions",
-          "line": 431,
+          "line": 439,
           "called": [
             "KEPT_TURNS",
             "answered",
@@ -38009,6 +38140,7 @@
             "blob",
             "blobs",
             "cell_proofs",
+            "collect",
             "commitment",
             "extend",
             "fees",
@@ -38153,6 +38285,7 @@
             "asked",
             "base_fee",
             "bytes",
+            "collect",
             "fees",
             "finalised",
             "find",
@@ -38185,6 +38318,7 @@
             "Value",
             "_",
             "blob",
+            "collect",
             "hex",
             "json",
             "path",
@@ -38385,6 +38519,7 @@
             "Value",
             "as_str",
             "call",
+            "collect",
             "join",
             "json",
             "logs",
@@ -38597,6 +38732,7 @@
             "address",
             "blob",
             "blobs",
+            "collect",
             "corpus",
             "expected",
             "extend",
@@ -38691,6 +38827,7 @@
             "_",
             "action",
             "blobs",
+            "collect",
             "entry",
             "event",
             "follow_request",
@@ -39367,6 +39504,7 @@
             "address",
             "announce",
             "binary",
+            "collect",
             "deposit",
             "draw",
             "enter",
@@ -39496,6 +39634,7 @@
             "blobs",
             "call",
             "call_data",
+            "collect",
             "elements",
             "expected",
             "head",
@@ -39720,7 +39859,7 @@
     {
       "module": "runtime::knomosis-l1::tests::relayer",
       "path": "runtime/knomosis-l1/tests/relayer.rs",
-      "declaration_count": 14,
+      "declaration_count": 16,
       "declarations": [
         {
           "kind": "mod",
@@ -39785,6 +39924,7 @@
             "_",
             "asked",
             "client",
+            "collect",
             "host",
             "join",
             "len",
@@ -39815,6 +39955,7 @@
             "blob",
             "blobs",
             "call_data",
+            "collect",
             "fees",
             "key",
             "len",
@@ -39831,32 +39972,32 @@
           "line": 106,
           "called": [
             "Chain",
-            "asked"
+            "asked",
+            "waiting"
           ]
         },
         {
           "kind": "impl",
           "name": "Relaying",
-          "line": 113,
+          "line": 115,
           "called": []
         },
         {
           "kind": "fn",
           "name": "start",
-          "line": 115,
+          "line": 117,
           "called": [
             "Chain",
             "PLACE_FEE",
             "TURN",
             "TURN_BLOCKS",
             "asked",
+            "collected",
             "follow",
             "head",
             "host",
-            "is_empty",
             "join",
             "key",
-            "lock",
             "path",
             "place",
             "play_host",
@@ -39869,8 +40010,19 @@
         },
         {
           "kind": "fn",
+          "name": "collected",
+          "line": 145,
+          "called": [
+            "WAIT",
+            "is_empty",
+            "lock",
+            "waiting"
+          ]
+        },
+        {
+          "kind": "fn",
           "name": "sent",
-          "line": 143,
+          "line": 154,
           "called": [
             "WAIT",
             "lock"
@@ -39879,7 +40031,7 @@
         {
           "kind": "fn",
           "name": "mine",
-          "line": 154,
+          "line": 165,
           "called": [
             "head",
             "lock"
@@ -39888,13 +40040,13 @@
         {
           "kind": "const",
           "name": "WAIT",
-          "line": 160,
+          "line": 171,
           "called": []
         },
         {
           "kind": "fn",
           "name": "a_relayer_brings_what_waited_a_turn",
-          "line": 166,
+          "line": 177,
           "called": [
             "ACCOUNT",
             "PostingFees",
@@ -39922,7 +40074,7 @@
         {
           "kind": "fn",
           "name": "a_batch_goes_out_once",
-          "line": 217,
+          "line": 228,
           "called": [
             "TURN",
             "TURN_BLOCKS",
@@ -39932,6 +40084,24 @@
             "mine",
             "relayer",
             "sent"
+          ]
+        },
+        {
+          "kind": "fn",
+          "name": "actions_are_taken_while_a_draw_waits",
+          "line": 251,
+          "called": [
+            "TURN",
+            "TURN_BLOCKS",
+            "asked",
+            "collected",
+            "head",
+            "lock",
+            "mine",
+            "push",
+            "relayer",
+            "sent",
+            "waiting"
           ]
         }
       ]
@@ -40173,6 +40343,7 @@
             "Connection",
             "RETIRED_AMOUNT_VALUE_LEN",
             "_",
+            "collect",
             "conn",
             "get",
             "key",
@@ -40220,6 +40391,7 @@
           "called": [
             "_",
             "apply_migrations",
+            "collect",
             "conn",
             "get"
           ]
@@ -41168,6 +41340,7 @@
           "line": 1326,
           "called": [
             "_",
+            "collect",
             "expected",
             "len",
             "put",
@@ -41202,6 +41375,7 @@
           "line": 1382,
           "called": [
             "_",
+            "collect",
             "expected",
             "from",
             "key",
@@ -41916,6 +42090,7 @@
           "line": 55,
           "called": [
             "_",
+            "collect",
             "delete",
             "get",
             "key",
@@ -41930,6 +42105,7 @@
           "line": 87,
           "called": [
             "_",
+            "collect",
             "delete",
             "expected",
             "key",
@@ -41999,6 +42175,7 @@
           "line": 217,
           "called": [
             "_",
+            "collect",
             "delete",
             "expected",
             "key",

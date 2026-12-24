@@ -71,9 +71,9 @@ contract KnomosisRefuterTest is Test {
     uint256 private constant POSTING = 1100;
     uint256 private constant BASE_FEE = 100 gwei;
     uint256 private constant BLOB_BASE_FEE = 5 gwei;
-    /// 6,110,720 gwei of cost: 5,555.2 a slot, with a fifth and a tenth more.
-    uint256 private constant PRICE = 6667;
-    uint256 private constant PAY = 6110;
+    /// 7,010,720 gwei of cost: 6,373.4 a slot, with a fifth and a tenth more.
+    uint256 private constant PRICE = 7649;
+    uint256 private constant PAY = 7010;
 
     TestInbox private inbox;
     KnomosisRefuter private refuter;
