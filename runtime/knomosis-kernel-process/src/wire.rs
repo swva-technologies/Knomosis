@@ -11,6 +11,8 @@
 //! follows L1 through `knomosis-host` to it.
 
 use std::io::{Read, Write};
+use std::net::TcpStream;
+use std::time::{Duration, Instant};
 
 /// The longest request frame the kernel reads (Lean `maxRequestBytes`).
 pub const MAX_REQUEST_BYTES: usize = 512 * 1024;
@@ -515,6 +517,52 @@ fn read_length(from: &mut impl Read) -> std::io::Result<usize> {
     Ok(u32::from_be_bytes(length) as usize)
 }
 
+/// A connection to another machine for one message, which has to be over by a
+/// deadline.  A socket's own timeouts begin anew with every byte, so whoever
+/// sends or takes one at a time could go on for ever.
+#[derive(Debug)]
+pub struct Until<'a> {
+    stream: &'a TcpStream,
+    deadline: Instant,
+}
+
+impl<'a> Until<'a> {
+    /// The connection, for as long as `time`.
+    #[must_use]
+    pub fn new(stream: &'a TcpStream, time: Duration) -> Self {
+        Self {
+            stream,
+            deadline: Instant::now() + time,
+        }
+    }
+
+    fn left(&self) -> std::io::Result<Option<Duration>> {
+        let left = self.deadline.saturating_duration_since(Instant::now());
+        if left.is_zero() {
+            return Err(std::io::ErrorKind::TimedOut.into());
+        }
+        Ok(Some(left))
+    }
+}
+
+impl Read for Until<'_> {
+    fn read(&mut self, bytes: &mut [u8]) -> std::io::Result<usize> {
+        self.stream.set_read_timeout(self.left()?)?;
+        self.stream.read(bytes)
+    }
+}
+
+impl Write for Until<'_> {
+    fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
+        self.stream.set_write_timeout(self.left()?)?;
+        self.stream.write(bytes)
+    }
+
+    fn flush(&mut self) -> std::io::Result<()> {
+        self.stream.flush()
+    }
+}
+
 /// Read a request's payload.
 ///
 /// # Errors
@@ -560,6 +608,14 @@ pub fn read_reply(from: &mut impl Read) -> Result<Reply, WireError> {
 
 #[cfg(test)]
 mod tests {
+    use super::{
+        read_reply, read_request, write_reply, write_request, Events, Followed, LogPoint,
+        LoggedEvents, Reply, Status, Until, WireError, MAX_REQUEST_BYTES,
+    };
+    use std::io::{Read, Write};
+    use std::net::TcpStream;
+    use std::time::{Duration, Instant};
+
     /// The example of `docs/planning/slot_price_design.md` §3, a blob at a
     /// gwei, a fraction of a unit, and the least there is.
     #[test]
@@ -576,11 +632,6 @@ mod tests {
         assert_eq!(alone(0, 1_000_000_000), 157_287);
         assert_eq!(alone(0, 0), 1);
     }
-
-    use super::{
-        read_reply, read_request, write_reply, write_request, Events, Followed, LogPoint,
-        LoggedEvents, Reply, Status, WireError, MAX_REQUEST_BYTES,
-    };
 
     /// What is written is read back, and each status has the byte of
     /// `docs/abi.md` §8.2.
@@ -665,5 +716,27 @@ mod tests {
         ] {
             assert!(Events::parse(&text).is_err(), "{text}");
         }
+    }
+
+    /// A deadline is for the whole message, however slowly its bytes come.
+    #[test]
+    fn a_trickle_ends_at_the_deadline() {
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let address = listener.local_addr().unwrap();
+        let slow = std::thread::spawn(move || {
+            let (mut stream, _) = listener.accept().unwrap();
+            while stream.write_all(&[0]).is_ok() {
+                std::thread::sleep(Duration::from_millis(10));
+            }
+        });
+        let stream = TcpStream::connect(address).unwrap();
+        let begun = Instant::now();
+        let mut message = [0; 4096];
+        let mut until = Until::new(&stream, Duration::from_millis(200));
+        assert!(until.read_exact(&mut message).is_err());
+        assert!(until.write(&[0]).is_err());
+        assert!(begun.elapsed() < Duration::from_secs(5));
+        drop(stream);
+        slow.join().unwrap();
     }
 }

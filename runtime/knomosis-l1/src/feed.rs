@@ -17,7 +17,7 @@ use std::time::Duration;
 
 use knomosis_action::key::signer;
 use knomosis_kernel_process::peers::{Promise, PromisesRequest};
-use knomosis_kernel_process::wire::{read_reply, write_request, Status, WireError};
+use knomosis_kernel_process::wire::{read_reply, write_request, Status, Until, WireError};
 
 use crate::inbox::{Address, Inbox, Word, TURN_SLOTS};
 
@@ -154,10 +154,9 @@ struct Reader {
 impl Reader {
     /// Hand on what the node sends for as long as somebody takes it.
     fn read(mut self, node: SocketAddr, to: &Sender<Vec<Promise>>) -> Result<(), FeedError> {
-        let mut stream = TcpStream::connect_timeout(&node, CONNECT)?;
-        stream.set_read_timeout(Some(ANSWER))?;
-        stream.set_write_timeout(Some(ANSWER))?;
+        let stream = TcpStream::connect_timeout(&node, CONNECT)?;
         loop {
+            let mut stream = Until::new(&stream, ANSWER);
             let ask = PromisesRequest {
                 turn: self.turn,
                 from: self.from,

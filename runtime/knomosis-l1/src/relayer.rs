@@ -16,7 +16,9 @@
 //! a spent nonce by then.
 //!
 //! The money is this key's until the batch runs, some 20 minutes later.  An
-//! action that its signer has replaced by then pays nothing.
+//! action that its signer has replaced by then pays nothing.  Until then no other
+//! batch has the same action.  If the batch did not run, its actions are offered
+//! again.
 
 use knomosis_kernel_process::wire::{PostingFees, RelayRequest, Relayable, SLOT_BYTES};
 
@@ -53,6 +55,9 @@ impl From<L1Error> for RelayError {
     }
 }
 
+/// A signed action and the turn it came in.
+type Came = (u64, Vec<u8>);
+
 /// A batch that has not landed.
 #[derive(Debug)]
 struct Batch {
@@ -64,6 +69,8 @@ struct Batch {
     fee: u128,
     /// Its slots' field elements.
     elements: Vec<u8>,
+    /// The actions in it.
+    actions: Vec<Came>,
 }
 
 /// What waits to be relayed.
@@ -72,8 +79,10 @@ pub(crate) struct Relayer {
     /// The actions, each with the turn it came in: first those that the kernel
     /// was not asked about yet, then those that it left out, then those that
     /// came in the newest turn.
-    actions: Vec<(u64, Vec<u8>)>,
+    actions: Vec<Came>,
     batch: Option<Batch>,
+    /// The last turns that the batches L1 has may run in, and their actions.
+    landed: Vec<(u64, Vec<Came>)>,
     /// How many batches there were.
     batches: u64,
 }
@@ -81,12 +90,27 @@ pub(crate) struct Relayer {
 impl Relayer {
     /// Take in actions that came in `turn`, and drop the old ones.
     fn take(&mut self, turn: u64, actions: Vec<Vec<u8>>) {
+        // What a batch did run is spent when its last turn is over, and the
+        // kernel leaves it out.
+        for (_, back) in self.landed.extract_if(.., |(latest, _)| *latest < turn) {
+            self.actions.splice(..0, back);
+        }
         self.actions.retain(|(since, _)| turn < since + KEPT_TURNS);
         for action in actions {
-            if !self.actions.iter().any(|(_, old)| *old == action) {
+            if !self.has(&action) {
                 self.actions.push((turn, action));
             }
         }
+    }
+
+    /// Whether an action waits here, or in a batch that has not run.
+    fn has(&self, action: &[u8]) -> bool {
+        let sent = self.batch.iter().map(|batch| &batch.actions);
+        let landed = self.landed.iter().map(|(_, actions)| actions);
+        sent.chain(landed)
+            .chain([&self.actions])
+            .flatten()
+            .any(|(_, old)| old == action)
     }
 
     /// The actions that came before `turn`, as many as the kernel is asked
@@ -103,19 +127,21 @@ impl Relayer {
     }
 
     /// The kernel was asked about the first `count` actions before `turn` and
-    /// chose some.  Those go, and the rest get in line behind the actions that
+    /// chose some.  Those are returned, and the rest get in line behind the actions that
     /// it was not asked about, which would never have their turn otherwise.
-    fn answered(&mut self, turn: u64, count: usize, chosen: &[usize]) {
+    fn answered(&mut self, turn: u64, count: usize, chosen: &[usize]) -> Vec<Came> {
         let came = self.actions.iter().take_while(|(since, _)| *since < turn);
         let waiting = came.count();
         let mut index = 0;
-        self.actions.retain(|_| {
-            index += 1;
-            // The kernel names only what it was offered.
-            count < index || !chosen.contains(&(index - 1))
-        });
-        let gone = index - self.actions.len();
-        self.actions[..waiting - gone].rotate_left(count - gone);
+        let gone: Vec<Came> = self
+            .actions
+            .extract_if(..count, |_| {
+                index += 1;
+                chosen.contains(&(index - 1))
+            })
+            .collect();
+        self.actions[..waiting - gone.len()].rotate_left(count - gone.len());
+        gone
     }
 }
 
@@ -163,6 +189,7 @@ impl Batch {
                     latest: turn + 1,
                     fee: place.2,
                     elements,
+                    actions: Vec::new(),
                 };
                 return Ok(Some((batch, chosen)));
             }
@@ -183,10 +210,12 @@ impl Poster {
         let Some(relayer) = &mut self.relayer else {
             return Ok(());
         };
-        relayer.take(turn, host.waiting()?);
         // One that has not landed is of no use once its turn is near.
         let too_late = |batch: &mut Batch| batch.latest * TURN_BLOCKS <= head + DELAY_BLOCKS;
-        relayer.batch.take_if(too_late);
+        if let Some(batch) = relayer.batch.take_if(too_late) {
+            relayer.actions.splice(..0, batch.actions);
+        }
+        relayer.take(turn, host.waiting()?);
         if relayer.batch.is_none() {
             let offered = relayer.offered(turn);
             if offered.is_empty() {
@@ -195,11 +224,11 @@ impl Poster {
             let count = offered.len();
             let built = Batch::build(inbox, host, head, &address, &offered)?;
             let chosen = built.as_ref().map_or(&[][..], |(_, chosen)| chosen);
-            relayer.answered(turn, count, chosen);
+            let actions = relayer.answered(turn, count, chosen);
             let Some((batch, _)) = built else {
                 return Ok(());
             };
-            relayer.batch = Some(batch);
+            relayer.batch = Some(Batch { actions, ..batch });
             relayer.batches += 1;
         }
         let (number, Some(batch)) = (relayer.batches, relayer.batch.take()) else {
@@ -220,8 +249,12 @@ impl Poster {
             blobs: &blobs,
         };
         let sent = self.send(inbox, call, u32::try_from(doublings).unwrap_or(0));
-        if let (Some(relayer), Ok(false) | Err(_)) = (&mut self.relayer, &sent) {
-            relayer.batch = Some(batch);
+        if let Some(relayer) = &mut self.relayer {
+            if matches!(sent, Ok(true)) {
+                relayer.landed.push((batch.latest, batch.actions));
+            } else {
+                relayer.batch = Some(batch);
+            }
         }
         Ok(sent.map(|_| ())?)
     }
@@ -259,8 +292,28 @@ mod tests {
         assert_eq!(marks(&relayer, 6), [1, 2]);
         relayer.answered(6, 2, &[]);
         assert_eq!(marks(&relayer, 6), [3, 4, 5, 1]);
-        relayer.answered(6, 4, &[1, 3, 4]);
+        assert_eq!(
+            relayer.answered(6, 4, &[1, 3, 4]),
+            [(5, vec![4]), (5, big(1))]
+        );
         assert_eq!(marks(&relayer, 6), [2, 3, 5]);
         assert_eq!(marks(&relayer, 7), [2, 3, 5, 6]);
+    }
+
+    /// An action is in one batch at a time, and is offered again once that
+    /// batch can no longer run.
+    #[test]
+    fn a_batch_keeps_its_actions() {
+        let mut relayer = Relayer::default();
+        relayer.take(5, vec![vec![1], vec![2]]);
+        let gone = relayer.answered(6, 2, &[0]);
+        relayer.landed.push((9, gone));
+        relayer.take(9, vec![vec![1], vec![2]]);
+        assert_eq!(relayer.offered(9), [[2]]);
+        relayer.take(10, vec![vec![1]]);
+        assert_eq!(relayer.offered(10), [[1], [2]]);
+        relayer.landed.push((12, relayer.actions.split_off(0)));
+        relayer.take(5 + KEPT_TURNS, Vec::new());
+        assert!(relayer.actions.is_empty());
     }
 }

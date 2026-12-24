@@ -26,7 +26,9 @@ use std::time::{Duration, Instant};
 use knomosis_kernel_process::peers::{
     HolderRequest, Promise, PromisesRequest, PublishRequest, WaitingRequest, MAX_PROMISED_SLOTS,
 };
-use knomosis_kernel_process::wire::{read_reply, read_request, write_reply, Reply, Status, SUBMIT};
+use knomosis_kernel_process::wire::{
+    read_reply, read_request, write_reply, Reply, Status, Until, SUBMIT,
+};
 
 use crate::frame::MAX_SIGNED_ACTION_BYTES;
 use crate::kernel::KernelResponse;
@@ -199,10 +201,9 @@ impl Peers {
 /// answer.
 pub(crate) fn forward(node: SocketAddr, action: &[u8], timeout: Duration) -> KernelResponse {
     let ask = || -> Result<Reply, Box<dyn std::error::Error>> {
-        let mut stream = TcpStream::connect_timeout(&node, CONNECT_TIMEOUT)?;
+        let stream = TcpStream::connect_timeout(&node, CONNECT_TIMEOUT)?;
         stream.set_nodelay(true)?;
-        stream.set_read_timeout(Some(timeout))?;
-        stream.set_write_timeout(Some(timeout))?;
+        let mut stream = Until::new(&stream, timeout);
         knomosis_kernel_process::wire::write_request(&mut stream, &[&[SUBMIT], action].concat())?;
         let reply = read_reply(&mut stream)?;
         if MAX_REASON_BYTES < reply.text.len() {
@@ -300,13 +301,13 @@ impl Peer {
     /// Answer its requests until it leaves.
     fn serve(&self) -> std::io::Result<()> {
         self.stream.set_nodelay(true)?;
-        self.stream.set_read_timeout(Some(PEER_TIMEOUT))?;
-        self.stream.set_write_timeout(Some(PEER_TIMEOUT))?;
-        let mut writer = BufWriter::new(&self.stream);
         loop {
             // An action and its kind.
-            let payload = read_request(&mut &self.stream, 1 + MAX_SIGNED_ACTION_BYTES)?;
-            write_reply(&mut writer, &self.answer(&payload))?;
+            let mut request = Until::new(&self.stream, PEER_TIMEOUT);
+            let payload = read_request(&mut request, 1 + MAX_SIGNED_ACTION_BYTES)?;
+            let answer = self.answer(&payload);
+            let mut writer = BufWriter::new(Until::new(&self.stream, PEER_TIMEOUT));
+            write_reply(&mut writer, &answer)?;
             writer.flush()?;
         }
     }
