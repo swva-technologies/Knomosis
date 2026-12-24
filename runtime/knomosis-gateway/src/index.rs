@@ -304,7 +304,8 @@ impl From<CursorError> for FollowError {
 pub struct Index {
     storage: SqliteStorage,
     live: Mutex<Live>,
-    /// The open turn, and what an action alone in its posting costs.
+    /// The open turn, and what an action alone in its posting costs, 0 if
+    /// nobody can post in it.
     open_turn: Mutex<Option<(u64, u64)>>,
     changed: Condvar,
 }
@@ -337,8 +338,8 @@ impl Index {
         self.lock().connected
     }
 
-    /// The open turn and what an action alone in its posting costs, as long as
-    /// the host's stream is up.
+    /// The open turn and what an action alone in its posting costs, 0 if nobody
+    /// can post in it, as long as the host's stream is up.
     #[must_use]
     pub fn open_turn(&self) -> Option<(u64, u64)> {
         let open = *self
@@ -413,6 +414,8 @@ impl Index {
             from,
         };
         let mut stream = EventStream::connect(host, subscribe)?;
+        // The host says it anew if it knows one.
+        self.set_open_turn(None);
         // Out of sight until it has every entry there is.
         let mut next = Some(Live::new(Some(from)));
         while !shutdown.load(Ordering::Relaxed) {
@@ -446,12 +449,7 @@ impl Index {
                     live.prune(cursor_of(&*base)?);
                     self.changed.notify_all();
                 }
-                Frame::Turn { turn, charge } => {
-                    *self
-                        .open_turn
-                        .lock()
-                        .unwrap_or_else(PoisonError::into_inner) = Some((turn, charge));
-                }
+                Frame::Turn { turn, charge } => self.set_open_turn(Some((turn, charge))),
                 // The host is behind the database, and has nothing here to
                 // take back.
                 Frame::Back { .. } if next.as_ref().is_some_and(|next| next.cells.is_empty()) => {}
@@ -460,6 +458,13 @@ impl Index {
             }
         }
         Ok(())
+    }
+
+    fn set_open_turn(&self, open: Option<(u64, u64)>) {
+        *self
+            .open_turn
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner) = open;
     }
 
     /// Whether the layer being filled may take another entry.

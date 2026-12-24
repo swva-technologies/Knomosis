@@ -113,7 +113,7 @@ pub enum Frame {
         /// The turn.
         turn: u64,
         /// What an action costs its signer if its posting holds nothing else,
-        /// in budget units.
+        /// in budget units; 0 if nobody can post in the turn.
         charge: u64,
     },
 }

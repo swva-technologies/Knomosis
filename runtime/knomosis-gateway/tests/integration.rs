@@ -801,6 +801,12 @@ fn limits_follow_the_open_turn() {
     assert_eq!(limits["turn"], "120");
     assert_eq!(limits["maxCharge"], "115220");
     assert_eq!(limits["lastTurn"], "130");
+    // Nobody can post in the next turn.
+    host.open(121, 0);
+    while get(h.addr, "/v1/limits").status == 200 {
+        assert!(Instant::now() < deadline, "the old price is still there");
+        std::thread::sleep(Duration::from_millis(20));
+    }
 }
 
 /// The final entries come in pages, and what is live is on the stream and in

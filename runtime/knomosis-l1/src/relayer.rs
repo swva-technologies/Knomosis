@@ -69,7 +69,9 @@ struct Batch {
 /// What waits to be relayed.
 #[derive(Debug, Default)]
 pub(crate) struct Relayer {
-    /// The actions, each with the turn it came in, the oldest first.
+    /// The actions, each with the turn it came in: first those that the kernel
+    /// was not asked about yet, then those that it left out, then those that
+    /// came in the newest turn.
     actions: Vec<(u64, Vec<u8>)>,
     batch: Option<Batch>,
     /// How many batches there were.
@@ -98,6 +100,22 @@ impl Relayer {
                 size <= MAX_OFFERED_BYTES
             })
             .collect()
+    }
+
+    /// The kernel was asked about the first `count` actions before `turn` and
+    /// chose some.  Those go, and the rest get in line behind the actions that
+    /// it was not asked about, which would never have their turn otherwise.
+    fn answered(&mut self, turn: u64, count: usize, chosen: &[usize]) {
+        let came = self.actions.iter().take_while(|(since, _)| *since < turn);
+        let waiting = came.count();
+        let mut index = 0;
+        self.actions.retain(|_| {
+            index += 1;
+            // The kernel names only what it was offered.
+            count < index || !chosen.contains(&(index - 1))
+        });
+        let gone = index - self.actions.len();
+        self.actions[..waiting - gone].rotate_left(count - gone);
     }
 }
 
@@ -174,15 +192,13 @@ impl Poster {
             if offered.is_empty() {
                 return Ok(());
             }
-            let Some((batch, chosen)) = Batch::build(inbox, host, head, &address, &offered)? else {
+            let count = offered.len();
+            let built = Batch::build(inbox, host, head, &address, &offered)?;
+            let chosen = built.as_ref().map_or(&[][..], |(_, chosen)| chosen);
+            relayer.answered(turn, count, chosen);
+            let Some((batch, _)) = built else {
                 return Ok(());
             };
-            for index in chosen.iter().rev() {
-                // The kernel names only what it was offered.
-                if *index < relayer.actions.len() {
-                    relayer.actions.remove(*index);
-                }
-            }
             relayer.batch = Some(batch);
             relayer.batches += 1;
         }
@@ -227,5 +243,24 @@ mod tests {
         relayer.take(5 + KEPT_TURNS, vec![vec![0; 200_000], vec![1; 100_000]]);
         assert_eq!(relayer.offered(5 + KEPT_TURNS), [[3]]);
         assert_eq!(relayer.offered(6 + KEPT_TURNS).len(), 2);
+    }
+
+    /// Actions that never run do not keep the ones behind them from being
+    /// offered, and what one signer sent stays in order.
+    #[test]
+    fn actions_left_out_get_in_line_again() {
+        let mut relayer = Relayer::default();
+        let big = |mark| vec![mark; 100_000];
+        relayer.take(5, vec![big(1), big(2), big(3), vec![4], vec![5]]);
+        relayer.take(6, vec![vec![6]]);
+        let marks = |relayer: &Relayer, turn| -> Vec<u8> {
+            relayer.offered(turn).iter().map(|a| a[0]).collect()
+        };
+        assert_eq!(marks(&relayer, 6), [1, 2]);
+        relayer.answered(6, 2, &[]);
+        assert_eq!(marks(&relayer, 6), [3, 4, 5, 1]);
+        relayer.answered(6, 4, &[1, 3, 4]);
+        assert_eq!(marks(&relayer, 6), [2, 3, 5]);
+        assert_eq!(marks(&relayer, 7), [2, 3, 5, 6]);
     }
 }

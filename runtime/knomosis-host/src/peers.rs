@@ -68,7 +68,8 @@ pub struct Peers {
 struct State {
     /// Who holds the open turn, and until when that is so.
     holder: Option<(SocketAddr, Instant)>,
-    /// The open turn, and what an action alone in its posting costs.
+    /// The open turn, and what an action alone in its posting costs, 0 if
+    /// nobody can post in it.
     open: Option<(u64, u64)>,
     /// What this node promised in the newest two turns that it held.
     promises: BTreeMap<u64, Vec<Promise>>,
@@ -105,7 +106,7 @@ impl Peers {
                     let until = Instant::now() + Duration::from_secs(lease.into());
                     let mut state = self.state();
                     state.holder = node.map(|node| (node, until));
-                    state.open = (charge != 0).then_some((turn, charge));
+                    state.open = Some((turn, charge));
                     Status::Ok
                 }
                 None => Status::Malformed,
@@ -138,12 +139,13 @@ impl Peers {
     }
 
     /// Have promises for other nodes, in place of those from their first slot
-    /// on.
+    /// on and of those under another opening block: L1 went back behind it, and
+    /// no node believes them any more.
     fn publish(&self, turn: u64, promises: Vec<Promise>) {
         let mut state = self.state();
         let held = state.promises.entry(turn).or_default();
         if let Some(first) = promises.first() {
-            held.retain(|old| old.first < first.first);
+            held.retain(|old| old.first < first.first && old.opening == first.opening);
         }
         held.extend(promises);
         while state.promises.len() > 2 {
@@ -159,8 +161,8 @@ impl Peers {
         (Instant::now() < until).then_some(node)
     }
 
-    /// The open turn, if somebody can post in it, and what an action costs
-    /// that is alone in its posting.
+    /// The open turn, once `knomosis-l1` has said it, and what an action costs
+    /// that is alone in its posting, 0 if nobody can post in it.
     #[must_use]
     pub fn open_turn(&self) -> Option<(u64, u64)> {
         self.state().open
@@ -360,7 +362,8 @@ mod tests {
     }
 
     /// Promises are there from any slot on.  New ones take the place of those
-    /// they overlap, as after a reorganisation of L1, and old turns go.
+    /// they overlap and of those under a block that L1 took back, and old turns
+    /// go.
     #[test]
     fn promises_are_passed_on() {
         let peers = Peers::default();
@@ -370,6 +373,8 @@ mod tests {
         assert!(asked(&peers, 5, 3).is_empty());
         publish(&peers, 5, vec![promise(0, 2)]);
         assert_eq!(asked(&peers, 5, 0), [promise(0, 2)]);
+        publish(&peers, 5, vec![promise(3, 3)]);
+        assert_eq!(asked(&peers, 5, 0), [promise(3, 3)]);
         publish(&peers, 6, vec![promise(0, 1)]);
         assert_eq!(asked(&peers, 5, 0).len(), 1);
         publish(&peers, 7, vec![promise(0, 1)]);

@@ -1621,7 +1621,7 @@ offset  size  field
 | `0` | `ENTRY` | the entry's number | its events, each behind its 4-byte length; empty if it has none |
 | `1` | `FINAL` | the final mark: everything up to it has been sent and is final | empty |
 | `2` | `BACK` | forget everything after it; what replaces it follows | empty |
-| `3` | `TURN` | the number of the open turn, in place of an entry | what an action costs that is alone in the turn's posting, in budget units (8 bytes).  Live streams alone have it: at their start and whenever it changes |
+| `3` | `TURN` | the number of the open turn, in place of an entry | what an action costs that is alone in the turn's posting, in budget units (8 bytes), 0 if nobody can post in it.  Live streams alone have it: at their start and whenever it changes |
 
 An event is a CBE uint head with its constructor tag, then its fields in
 declaration order (`LegalKernel/Encoding/Event.lean`; tags in §5.3).  Tag 11

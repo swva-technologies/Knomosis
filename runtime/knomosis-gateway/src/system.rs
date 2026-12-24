@@ -158,7 +158,8 @@ impl LimitsDto {
 /// `GET /v1/limits` — limits to propose to whoever signs an action now.
 #[must_use]
 pub fn limits_view(state: &AppState) -> RouteOutcome {
-    let Some((turn, charge)) = state.index.as_ref().and_then(|index| index.open_turn()) else {
+    let open = state.index.as_ref().and_then(|index| index.open_turn());
+    let Some((turn, charge)) = open.filter(|(_, charge)| *charge != 0) else {
         return Problem::new("limits-unavailable", "Limits Unavailable", 503)
             .with_detail("no turn is open that this gateway knows the price of")
             .into_outcome();
