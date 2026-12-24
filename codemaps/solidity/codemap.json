@@ -15,7 +15,7 @@
       "**/*.sol"
     ],
     "digest_algorithm": "sha256",
-    "source_digest": "5b1de6d6cc049f53ffc826d780cb06c90e758a5105dbe8b2ba13e9188d3f4290"
+    "source_digest": "b959961f876e4f19db830a0cbcc57d1fc2a8ca240f798cf4fbd604e1fff9b870"
   },
   "summary": {
     "module_count": 122,
@@ -18143,13 +18143,13 @@
           "called": [
             "DeployParams",
             "Deployment",
+            "FreeInbox",
             "KnomosisBridge",
             "KnomosisDisputeVerifier",
             "KnomosisIdentityRegistry",
             "KnomosisSequencerStake",
             "bridge",
             "challengerBond",
-            "freeInbox",
             "migration",
             "quorumThreshold",
             "sequencerStake"
