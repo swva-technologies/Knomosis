@@ -28,6 +28,9 @@ AD.2a's admission check is written once over the final budget rule.
   SQ.8a and the three of DA.6d, as written.
 - **2026-12-24.**  The owner approved the two headline statements that BF.6b
   shortened (`headlines.md`), and AD.8's three, one of them new, as written.
+- **2026-12-24.**  The owner approved the two theorems of BF.1, the three of
+  WD.1, and the two headline statements that WD.1 changed (`headlines.md`), as
+  written.
 
 ## RX.9 and RX.10: prepaid budgets
 
@@ -730,7 +733,7 @@ Retired with the second tree that only withdrawals had: `verifyProof_complete`,
 `verifyProof_sound`.
 
 ### `withdrawal_claim_sound`
-status: proposed · unit: BF.1 · headline
+status: approved · unit: BF.1 · headline
 
 ```lean
 theorem withdrawal_claim_sound (hH : Hash32 H) (es : ExtendedState) (wd : PendingWithdrawal)
@@ -751,7 +754,7 @@ theorem withdrawal_claim_sound (hH : Hash32 H) (es : ExtendedState) (wd : Pendin
   `withdrawalOpens` on `withdrawal_claim.json`.
 
 ### `withdrawal_claim_complete`
-status: proposed · unit: BF.1 · headline
+status: approved · unit: BF.1 · headline
 
 ```lean
 theorem withdrawal_claim_complete (hH : Hash32 H) (es : ExtendedState) (wd : PendingWithdrawal)
@@ -819,7 +822,7 @@ no action removes a withdrawal.
    sale fails if this chain has another in its place.
 
 ### `withdrawal_paid_once`
-status: proposed · unit: WD.1 · headline
+status: approved · unit: WD.1 · headline
 
 ```lean
 theorem withdrawal_paid_once (calls : List Call) (h : ∀ c ∈ calls, c.OfLedger H es) :
@@ -836,7 +839,7 @@ theorem withdrawal_paid_once (calls : List Call) (h : ∀ c ∈ calls, c.OfLedge
   `withdrawal_sale.json`; MV.3.
 
 ### `sale_leaves_escrow`
-status: proposed · unit: WD.1 · headline
+status: approved · unit: WD.1 · headline
 
 ```lean
 theorem sale_leaves_escrow (calls : List Call) (h : ∀ c ∈ calls, c.OfLedger H es) :
@@ -851,7 +854,7 @@ theorem sale_leaves_escrow (calls : List Call) (h : ∀ c ∈ calls, c.OfLedger 
 - **Witness.**  The same two calls.
 
 ### `sale_price_fair`
-status: proposed · unit: WD.1 · headline
+status: approved · unit: WD.1 · headline
 
 ```lean
 theorem sale_price_fair (H : ByteArray → ByteArray) (calls : List Call) :

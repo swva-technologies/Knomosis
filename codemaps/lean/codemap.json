@@ -15,11 +15,11 @@
       "**/*.lean"
     ],
     "digest_algorithm": "sha256",
-    "source_digest": "ab737153607f66d3d6a6fbd035981a235f5992d8f81112012246299e0dbdc387"
+    "source_digest": "5824d0c0b743493e8e3f44cf0af402b2bf5dd47a306640f3ee5561e1b3eb1a6a"
   },
   "summary": {
     "module_count": 355,
-    "declaration_count": 5769
+    "declaration_count": 5771
   },
   "modules": [
     {
@@ -38701,13 +38701,13 @@
         {
           "kind": "def",
           "name": "slotLength",
-          "line": 124,
+          "line": 127,
           "called": []
         },
         {
           "kind": "def",
           "name": "readSlot",
-          "line": 127,
+          "line": 130,
           "called": [
             "Stream",
             "slotOfElements"
@@ -38716,7 +38716,7 @@
         {
           "kind": "def",
           "name": "readList",
-          "line": 146,
+          "line": 149,
           "called": [
             "PostingFees",
             "ReadEntry",
@@ -38736,7 +38736,7 @@
         {
           "kind": "def",
           "name": "readActions",
-          "line": 199,
+          "line": 202,
           "called": [
             "Relayable",
             "SignedAction",
@@ -38746,7 +38746,7 @@
         {
           "kind": "def",
           "name": "priced",
-          "line": 216,
+          "line": 219,
           "called": [
             "ReadEntry",
             "SlotRates",
@@ -38760,7 +38760,7 @@
         {
           "kind": "def",
           "name": "Request.decode",
-          "line": 227,
+          "line": 230,
           "called": [
             "PostingFees",
             "Request",
@@ -38779,7 +38779,7 @@
         {
           "kind": "inductive",
           "name": "Status",
-          "line": 259,
+          "line": 263,
           "called": [
             "busy",
             "malformed"
@@ -38788,7 +38788,7 @@
         {
           "kind": "def",
           "name": "Status.byte",
-          "line": 274,
+          "line": 278,
           "called": [
             "Status",
             "busy",
@@ -38798,7 +38798,7 @@
         {
           "kind": "structure",
           "name": "Reply",
-          "line": 281,
+          "line": 285,
           "called": [
             "Status"
           ]
@@ -38806,7 +38806,7 @@
         {
           "kind": "def",
           "name": "Reply.text",
-          "line": 288,
+          "line": 292,
           "called": [
             "Reply",
             "Status"
@@ -38815,7 +38815,7 @@
         {
           "kind": "def",
           "name": "Reply.frame",
-          "line": 291,
+          "line": 295,
           "called": [
             "Reply",
             "beU32"
@@ -38824,7 +38824,7 @@
         {
           "kind": "def",
           "name": "readExactOrEof",
-          "line": 297,
+          "line": 301,
           "called": [
             "empty"
           ]
@@ -38832,25 +38832,25 @@
         {
           "kind": "def",
           "name": "keptInterval",
-          "line": 311,
+          "line": 315,
           "called": []
         },
         {
           "kind": "def",
           "name": "snapshotPath",
-          "line": 314,
-          "called": []
-        },
-        {
-          "kind": "def",
-          "name": "confirmedPath",
           "line": 318,
           "called": []
         },
         {
           "kind": "def",
+          "name": "confirmedPath",
+          "line": 322,
+          "called": []
+        },
+        {
+          "kind": "def",
           "name": "replaceSnapshot",
-          "line": 323,
+          "line": 327,
           "called": [
             "CommittedState",
             "ContentHash",
@@ -38861,7 +38861,7 @@
         {
           "kind": "def",
           "name": "usableSnapshot",
-          "line": 332,
+          "line": 336,
           "called": [
             "CommittedState",
             "LogEntry",
@@ -38876,7 +38876,7 @@
         {
           "kind": "def",
           "name": "loadHistory",
-          "line": 351,
+          "line": 355,
           "called": [
             "ExtendedState",
             "History",
@@ -38893,13 +38893,13 @@
         {
           "kind": "def",
           "name": "settledPath",
-          "line": 365,
+          "line": 369,
           "called": []
         },
         {
           "kind": "def",
           "name": "settledText",
-          "line": 370,
+          "line": 374,
           "called": [
             "History",
             "RuntimeConfig",
@@ -38909,7 +38909,7 @@
         {
           "kind": "def",
           "name": "loadSettled",
-          "line": 376,
+          "line": 380,
           "called": [
             "History",
             "RuntimeConfig",
@@ -38921,7 +38921,7 @@
         {
           "kind": "structure",
           "name": "Server",
-          "line": 388,
+          "line": 392,
           "called": [
             "CommittedState",
             "EventReader",
@@ -38935,7 +38935,7 @@
         {
           "kind": "def",
           "name": "openLog",
-          "line": 421,
+          "line": 425,
           "called": [
             "ExtendedState",
             "RuntimeConfig",
@@ -38957,7 +38957,7 @@
         {
           "kind": "def",
           "name": "startSave",
-          "line": 446,
+          "line": 450,
           "called": [
             "CommittedState",
             "Server",
@@ -38968,7 +38968,7 @@
         {
           "kind": "def",
           "name": "saveKept",
-          "line": 460,
+          "line": 464,
           "called": [
             "Server",
             "snapshotPath",
@@ -38978,7 +38978,7 @@
         {
           "kind": "def",
           "name": "lastSeq",
-          "line": 469,
+          "line": 473,
           "called": [
             "Server"
           ]
@@ -38986,7 +38986,7 @@
         {
           "kind": "def",
           "name": "submit",
-          "line": 476,
+          "line": 480,
           "called": [
             "Reply",
             "Server",
@@ -39002,7 +39002,7 @@
         {
           "kind": "def",
           "name": "agree",
-          "line": 499,
+          "line": 503,
           "called": [
             "LogEntry",
             "LogEntry.hash"
@@ -39011,7 +39011,7 @@
         {
           "kind": "def",
           "name": "standing",
-          "line": 508,
+          "line": 512,
           "called": [
             "Reply",
             "Server"
@@ -39020,7 +39020,7 @@
         {
           "kind": "def",
           "name": "settle",
-          "line": 512,
+          "line": 516,
           "called": [
             "Reply",
             "Server",
@@ -39032,7 +39032,7 @@
         {
           "kind": "def",
           "name": "confirm",
-          "line": 525,
+          "line": 529,
           "called": [
             "Reply",
             "Server",
@@ -39044,7 +39044,7 @@
         {
           "kind": "def",
           "name": "renew",
-          "line": 541,
+          "line": 545,
           "called": [
             "Server",
             "lease"
@@ -39053,7 +39053,7 @@
         {
           "kind": "def",
           "name": "follow",
-          "line": 554,
+          "line": 558,
           "called": [
             "PostingFees",
             "ReadEntry",
@@ -39076,7 +39076,7 @@
         {
           "kind": "def",
           "name": "handle",
-          "line": 584,
+          "line": 588,
           "called": [
             "Reply",
             "Request.decode",
@@ -39087,6 +39087,7 @@
             "busy",
             "call",
             "confirm",
+            "encode",
             "fees",
             "follow",
             "lease",
@@ -39103,13 +39104,15 @@
             "steps",
             "submit",
             "table",
-            "withdrawalCall"
+            "withdrawalAbi",
+            "withdrawalCall",
+            "withdrawalsMade"
           ]
         },
         {
           "kind": "def",
           "name": "loop",
-          "line": 644,
+          "line": 651,
           "called": [
             "Server",
             "beToNat",
@@ -39121,7 +39124,7 @@
         {
           "kind": "def",
           "name": "run",
-          "line": 665,
+          "line": 672,
           "called": [
             "LegalKernel",
             "Reply.frame",
@@ -39821,7 +39824,7 @@
     {
       "module": "LegalKernel.Runtime.Withdrawal",
       "path": "LegalKernel/Runtime/Withdrawal.lean",
-      "declaration_count": 6,
+      "declaration_count": 8,
       "declarations": [
         {
           "kind": "namespace",
@@ -39890,13 +39893,30 @@
           "name": "withdrawalCall",
           "line": 63,
           "called": [
-            "LegalKernel",
             "PendingWithdrawal",
-            "Runtime",
             "SmtMultiProof",
             "encode",
             "proofAbi",
             "withdrawalAbi"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "recordsAtOnce",
+          "line": 67,
+          "called": []
+        },
+        {
+          "kind": "def",
+          "name": "withdrawalsMade",
+          "line": 72,
+          "called": [
+            "BridgeState",
+            "LegalKernel",
+            "PendingWithdrawal",
+            "Runtime",
+            "bridge",
+            "recordsAtOnce"
           ]
         }
       ]
@@ -62678,7 +62698,7 @@
         {
           "kind": "def",
           "name": "sessionMatchesColdReplay",
-          "line": 217,
+          "line": 219,
           "called": [
             "TestCase",
             "accepted",
@@ -62700,7 +62720,7 @@
         {
           "kind": "def",
           "name": "keptStates",
-          "line": 242,
+          "line": 244,
           "called": [
             "History",
             "TestCase",
@@ -62720,7 +62740,7 @@
         {
           "kind": "def",
           "name": "restartFromSnapshot",
-          "line": 266,
+          "line": 268,
           "called": [
             "ExtendedState",
             "TestCase",
@@ -62750,7 +62770,7 @@
         {
           "kind": "def",
           "name": "snapshotIsChecked",
-          "line": 297,
+          "line": 299,
           "called": [
             "TestCase",
             "assert",
@@ -62768,7 +62788,7 @@
         {
           "kind": "def",
           "name": "oneWriter",
-          "line": 309,
+          "line": 311,
           "called": [
             "TestCase",
             "assert",
@@ -62784,7 +62804,7 @@
         {
           "kind": "def",
           "name": "posted",
-          "line": 318,
+          "line": 320,
           "called": [
             "Action",
             "ActorId",
@@ -62801,7 +62821,7 @@
         {
           "kind": "def",
           "name": "followsL1",
-          "line": 325,
+          "line": 327,
           "called": [
             "Action",
             "CommittedState.of",
@@ -62833,7 +62853,7 @@
         {
           "kind": "def",
           "name": "followsPrices",
-          "line": 366,
+          "line": 368,
           "called": [
             "PostingFees",
             "TestCase",
@@ -62854,7 +62874,7 @@
         {
           "kind": "def",
           "name": "refusesPastLimits",
-          "line": 389,
+          "line": 391,
           "called": [
             "TestCase",
             "assertEq",
@@ -62872,7 +62892,7 @@
         {
           "kind": "def",
           "name": "choosesForRelayers",
-          "line": 401,
+          "line": 403,
           "called": [
             "PostingFees",
             "SignedAction",
@@ -62897,7 +62917,7 @@
         {
           "kind": "def",
           "name": "answersWatchers",
-          "line": 432,
+          "line": 434,
           "called": [
             "ExtendedState",
             "ListEntry",
@@ -62934,7 +62954,7 @@
         {
           "kind": "def",
           "name": "laterTurnsRunAgain",
-          "line": 465,
+          "line": 467,
           "called": [
             "Action",
             "SignedAction",
@@ -62961,7 +62981,7 @@
         {
           "kind": "def",
           "name": "settledTurnsStay",
-          "line": 496,
+          "line": 498,
           "called": [
             "TestCase",
             "assertEq",
@@ -62977,7 +62997,7 @@
         {
           "kind": "def",
           "name": "provesWithdrawals",
-          "line": 514,
+          "line": 516,
           "called": [
             "Action",
             "TestCase",
@@ -62987,16 +63007,19 @@
             "bytesOf",
             "cfg",
             "commitExtendedState",
+            "encode",
             "entries",
             "entriesOf",
             "es0",
             "hashBytes",
+            "next",
             "opened",
             "proveStateCells",
             "question",
             "replayPrefix",
             "request",
             "serverOn",
+            "shown",
             "sign",
             "signingInput",
             "snapshotPath",
@@ -63005,6 +63028,7 @@
             "transfers",
             "withLog",
             "withdraw",
+            "withdrawalAbi",
             "withdrawalCall",
             "withdrawalOpens"
           ]
@@ -63012,7 +63036,7 @@
         {
           "kind": "def",
           "name": "eventsFrom",
-          "line": 547,
+          "line": 558,
           "called": [
             "ExtendedState",
             "ExtendedState.empty",
@@ -63030,7 +63054,7 @@
         {
           "kind": "def",
           "name": "readersGetEvents",
-          "line": 563,
+          "line": 574,
           "called": [
             "TestCase",
             "assertEq",
@@ -63055,7 +63079,7 @@
         {
           "kind": "def",
           "name": "readersGoBack",
-          "line": 583,
+          "line": 594,
           "called": [
             "TestCase",
             "after",
@@ -63076,7 +63100,7 @@
         {
           "kind": "def",
           "name": "farReadersWait",
-          "line": 603,
+          "line": 614,
           "called": [
             "TestCase",
             "assertEq",
@@ -63093,7 +63117,7 @@
         {
           "kind": "def",
           "name": "submissionsNeedAnOpenTurn",
-          "line": 619,
+          "line": 630,
           "called": [
             "Action",
             "LedgerAction",
@@ -63126,7 +63150,7 @@
         {
           "kind": "def",
           "name": "postedBy",
-          "line": 660,
+          "line": 671,
           "called": [
             "Server",
             "Stream",
@@ -63141,7 +63165,7 @@
         {
           "kind": "def",
           "name": "postsWhatItRan",
-          "line": 672,
+          "line": 683,
           "called": [
             "Action",
             "LedgerAction",
@@ -63177,7 +63201,7 @@
         {
           "kind": "def",
           "name": "badFrames",
-          "line": 712,
+          "line": 723,
           "called": [
             "TestCase",
             "assert",
@@ -63193,7 +63217,7 @@
         {
           "kind": "def",
           "name": "apiStable",
-          "line": 724,
+          "line": 735,
           "called": [
             "CommittedState",
             "CommittedState.of",
@@ -63242,7 +63266,7 @@
         {
           "kind": "def",
           "name": "tests",
-          "line": 772,
+          "line": 783,
           "called": [
             "LegalKernel.Test.Runtime",
             "Serve",

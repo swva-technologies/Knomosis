@@ -176,7 +176,7 @@ status: approved
 ```
 
 ## LegalKernel.Encoding.Bridge.PendingWithdrawal.encode_injective
-status: proposed
+status: approved
 ```lean
 ∀ (x0 x1 : LegalKernel.Bridge.PendingWithdrawal),
   UInt64.toNat x0.resource < 256 ^ 8 →
@@ -1413,7 +1413,7 @@ status: approved
 ```
 
 ## LegalKernel.FaultProof.withdrawal_claim_sound
-status: proposed
+status: approved
 ```lean
 ∀ {x0 : ByteArray → ByteArray},
   LegalKernel.Bridge.Hash32 x0 →
@@ -1432,7 +1432,7 @@ status: proposed
 ```
 
 ## LegalKernel.FaultProof.withdrawal_claim_complete
-status: proposed
+status: approved
 ```lean
 ∀ {x0 : ByteArray → ByteArray},
   LegalKernel.Bridge.Hash32 x0 →
@@ -1452,7 +1452,7 @@ status: proposed
 ```
 
 ## LegalKernel.FaultProof.PayoutBook.withdrawal_paid_once
-status: proposed
+status: approved
 ```lean
 ∀ {x0 : ByteArray → ByteArray} {x1 : LegalKernel.Authority.ExtendedState}
   (x2 : List LegalKernel.FaultProof.PayoutBook.Call),
@@ -1466,7 +1466,7 @@ status: proposed
 ```
 
 ## LegalKernel.FaultProof.PayoutBook.sale_price_fair
-status: proposed
+status: approved
 ```lean
 ∀ (x0 : ByteArray → ByteArray) (x1 : List LegalKernel.FaultProof.PayoutBook.Call)
   (x2 : LegalKernel.FaultProof.Sale),
@@ -1475,7 +1475,7 @@ status: proposed
 ```
 
 ## LegalKernel.FaultProof.PayoutBook.sale_leaves_escrow
-status: proposed
+status: approved
 ```lean
 ∀ {x0 : ByteArray → ByteArray} {x1 : LegalKernel.Authority.ExtendedState}
   (x2 : List LegalKernel.FaultProof.PayoutBook.Call),
