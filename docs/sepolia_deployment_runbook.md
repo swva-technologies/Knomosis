@@ -272,9 +272,22 @@ budget, and a queued `replaceKey` sets its key.
 
 **What was posted.**  `knomosis-l1` reads every posted turn back from the
 beacon node, and the ledger corrects its log to it.  So a node without a seat
-follows the ledger from L1 alone.  A beacon node drops a blob after about 18
-days: a node that starts later than that after a posting needs one that keeps
-them longer.
+follows the ledger from L1 alone.
+
+**The archive.**  A beacon node drops a blob after about 18 days, and whoever
+starts a node later needs it from somebody who kept it.  The stack keeps every
+blob it reads in `BLOBS_DIR`, some 120 MB a day if every turn is full, and never
+deletes one.  With `BLOBS_ADDR=0.0.0.0:7657` it gives them to others, who add
+the address to theirs:
+
+```bash
+L1_BEACON_URL="http://localhost:5052 http://archive.example:7657"
+```
+
+Nobody has to trust an archive, since every blob is held to the hash that L1
+has.  But one has to exist: **run at least two, by different operators and on
+different machines.**  A period whose blobs nobody kept can be claimed by nobody
+who starts anew.
 
 **The seat.**  Whoever holds a turn takes its signed actions and posts them
 to L1.  Buy a seat with the key in `SEQUENCER_KEY_FILE`, a file with the key

@@ -34,10 +34,10 @@ use std::path::Path;
 
 use claims::{key, Story, FINAL, PAID};
 use knomosis_action::key::ActionKey;
+use knomosis_l1::blobs::Blobs;
 use knomosis_l1::buyer::Buyer;
 use knomosis_l1::claims::{period_closes, STAND_BLOCKS};
 use knomosis_l1::inbox::word;
-use knomosis_l1::rpc::Beacon;
 use knomosis_l1::terms::Terms;
 use knomosis_l1::watcher::Watcher;
 use live::{wait_for, L1, POLL};
@@ -51,7 +51,7 @@ const LITTLE_GAS: u64 = 1_500_000;
 /// some ether, and claim too.
 fn watch(l1: &L1, dir: &Path, key: ActionKey, max_gas: u64) {
     l1.enrich(&key.address());
-    let watcher = Watcher::new(l1.inbox.clone(), Beacon::new(&l1.beacon).unwrap()).unwrap();
+    let watcher = Watcher::new(l1.inbox.clone(), Blobs::new(&[&l1.beacon], None).unwrap()).unwrap();
     let watcher = watcher.acting(key, None, true).with_max_gas(max_gas);
     let socket = dir.join("l1.sock");
     std::thread::spawn(move || watcher.watch(&socket, POLL));

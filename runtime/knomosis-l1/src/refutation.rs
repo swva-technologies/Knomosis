@@ -22,11 +22,12 @@ use knomosis_kernel_process::wire::{
 };
 
 use crate::abi;
+use crate::blobs::Blobs;
 use crate::inbox::{
     follow_request, word, Entry, Inbox, Layout, Relay, Word, CLOSING_BLOCKS, SEGMENT_SLOTS,
     TURN_BLOCKS, TURN_SLOTS,
 };
-use crate::rpc::{Beacon, L1Error};
+use crate::rpc::L1Error;
 
 /// Slots in a blob (`SlotReader.BLOB_SLOTS`).
 const BLOB_SLOTS: u32 = 1024;
@@ -76,12 +77,12 @@ impl ClosedTurn {
     /// # Errors
     ///
     /// The turn is open, or a node does not answer or no longer has a blob.
-    pub fn read(inbox: &Inbox, beacon: &Beacon, turn: u64) -> Result<Self, L1Error> {
+    pub fn read(inbox: &Inbox, blobs: &Blobs, turn: u64) -> Result<Self, L1Error> {
         let head = inbox.head()?;
         if head < turn * TURN_BLOCKS + CLOSING_BLOCKS {
             return Err(L1Error::Answer("a closed turn"));
         }
-        let blob = |block: u64, hash: &Word| beacon.blob(&inbox.beacon_root(block)?, hash);
+        let blob = |block: u64, hash: &Word| blobs.blob(&inbox.beacon_root(block)?, hash);
         let relays = inbox.relays(turn)?.into_iter().map(|(block, relay)| {
             let blob = blob(block, &relay.blob)?;
             Ok((relay, blob))

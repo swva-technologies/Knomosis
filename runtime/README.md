@@ -68,7 +68,9 @@ it needs.  Current state:
     it brings signed actions that no holder has run within a turn to L1 in
     a batch of its own, for which its key needs no seat
     (`docs/planning/open_sequencing_design.md` §9).  It keeps the
-    promises on disk (`--promises`), and nothing else.  With `--watch`, in a
+    promises on disk (`--promises`), and with `--blobs` every blob that it
+    reads, which `--blobs-listen` gives to nodes that come after beacon
+    nodes have dropped them.  With `--watch`, in a
     process of its own, it holds the claims about the ledger's roots to
     what the ledger has, and has L1 burn the bonds of false ones; with
     `--claim` it claims and settles every period

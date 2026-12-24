@@ -15,7 +15,7 @@
       "**/*.lean"
     ],
     "digest_algorithm": "sha256",
-    "source_digest": "2f1f396829a3185246198fb8a4211e28cda5f7ee23cdfab65cd314e12bf1b485"
+    "source_digest": "1f6ae489fb1f1e5bcf3c2fc0788ab5f2b120b5309d1467d79c6eb486e08f4060"
   },
   "summary": {
     "module_count": 354,

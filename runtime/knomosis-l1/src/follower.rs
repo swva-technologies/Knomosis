@@ -25,6 +25,7 @@ use knomosis_kernel_process::wire::{
     PostingRequest, RelayRequest, Relayable, SettleRequest, Status, WireError, SLOT_BYTES,
 };
 
+use crate::blobs::Blobs;
 use crate::feed::{node_of, Feed};
 use crate::inbox::{
     follow_request, Address, Entry, Inbox, Posting, Relay, Word, CLOSING_BLOCKS, TURN_BLOCKS,
@@ -32,7 +33,7 @@ use crate::inbox::{
 };
 use crate::poster::Poster;
 use crate::promises::{Kept, Store};
-use crate::rpc::{Beacon, L1Error};
+use crate::rpc::L1Error;
 use crate::sender::SendError;
 
 /// How long to wait before asking L1 for a new block again.
@@ -103,7 +104,7 @@ pub struct Source {
     /// The inbox, over an L1 node's JSON-RPC.
     pub inbox: Inbox,
     /// Where blobs come from.
-    pub beacon: Beacon,
+    pub blobs: Blobs,
     /// Where promises are kept.
     pub promises: Store,
     /// Whether another node may be at an address that is not public.
@@ -167,7 +168,7 @@ impl Source {
         let root = self.inbox.beacon_root(block)?;
         let mut elements = Vec::new();
         for hash in hashes {
-            elements.extend_from_slice(self.beacon.blob(&root, hash)?.blob());
+            elements.extend_from_slice(self.blobs.blob(&root, hash)?.blob());
         }
         // The rest of the last blob is no part of the turn.
         elements.truncate((slots as usize).saturating_mul(SLOT_BYTES));

@@ -38,7 +38,7 @@ fixed at deployment, and what else may happen is open to everybody.
 
 | You trust | Why, today | Removed by |
 |---|---|---|
-| **Somebody to keep the blobs** | A node reaches every state root from L1 and a beacon node alone, with no word from a sequencer, but beacon nodes drop a blob after about 18 days.  A node that comes later needs the blobs from somebody who kept them, and nothing keeps them yet. | DA.8 (two archives), DA.9 (this line rewritten to blob retention, at least one archive that keeps the data of an unsettled period (DA.8), and the KZG assumptions) |
+| **Somebody to keep the blobs** | A node reaches every state root from L1 and a beacon node alone, with no word from a sequencer, but beacon nodes drop a blob after about 18 days.  A node that comes later needs them from an archive: `knomosis-l1 --blobs` keeps every blob it reads and gives them to others, and one honest archive is enough, because L1 has each blob's hash. The deployment has to run them (`docs/sepolia_deployment_runbook.md` §6). | DA.9 (this line rewritten to blob retention, at least one archive that keeps the data of an unsettled period (DA.8), and the KZG assumptions) |
 | **Someone to bring your transaction to L1** | Not the sequencer.  L1 has a queue that asks none: `KnomosisInbox.enqueue` gives an action its turn, its L1 caller authorises it, and every node runs it there (`queued_runs`).  A user with only an L2 key needs one node that relays, `knomosis-l1 --relay`: it brings an action to L1 that no sequencer has run within a turn, and needs no seat for it (`relayed_included`).  A costly flood can delay both, and nobody can refuse them. | Tested on the real contracts with every sequencer stopped (`live_sequencers.rs`) |
 
 ## Disputes

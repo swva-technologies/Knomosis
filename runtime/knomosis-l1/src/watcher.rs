@@ -31,11 +31,12 @@ use knomosis_action::key::ActionKey;
 use knomosis_blob::{BlobProver, ProofError, BLOB_BYTES};
 use knomosis_kernel_process::wire::{RootsRequest, SegmentSteps, StepsRequest, WireError};
 
+use crate::blobs::Blobs;
 use crate::claims::{self, Claim, ClaimChain, Segment, PERIOD_BLOCKS, RING_PERIODS, STAND_BLOCKS};
 use crate::follower::{ActError, FollowError, Host};
 use crate::inbox::{Address, Inbox, Word, PERIOD_TURNS, SEGMENT_SLOTS};
 use crate::refutation::ClosedTurn;
-use crate::rpc::{Beacon, L1Error, Rpc};
+use crate::rpc::{L1Error, Rpc};
 use crate::sender::{blobs_of, Call, SendError, Sender, PATIENCE_BLOCKS};
 
 /// Field elements in a blob.
@@ -204,7 +205,7 @@ struct Party {
 #[derive(Debug)]
 pub struct Watcher {
     chain: ClaimChain,
-    beacon: Beacon,
+    blobs: Blobs,
     party: Option<Party>,
 }
 
@@ -215,10 +216,10 @@ impl Watcher {
     /// # Errors
     ///
     /// The node does not answer, or there is no claim chain.
-    pub fn new(inbox: Inbox, beacon: Beacon) -> Result<Self, L1Error> {
+    pub fn new(inbox: Inbox, blobs: Blobs) -> Result<Self, L1Error> {
         Ok(Self {
             chain: ClaimChain::open(inbox)?,
-            beacon,
+            blobs,
             party: None,
         })
     }
@@ -428,7 +429,7 @@ impl Session<'_> {
         let block = self.blobs.get(hash);
         let block = block.ok_or(L1Error::Answer("the claim that a blob came with"))?;
         let root = self.watcher.chain.inbox.beacon_root(*block)?;
-        self.watcher.beacon.blob(&root, hash)
+        self.watcher.blobs.blob(&root, hash)
     }
 
     /// The opening of the root that a claim has after a segment, or `None` if
@@ -500,7 +501,7 @@ impl Session<'_> {
             None => Vec::new(),
         };
         let turn = period * PERIOD_TURNS + u64::from(at.turn);
-        let closed = ClosedTurn::read(&chain.inbox, &self.watcher.beacon, turn)?;
+        let closed = ClosedTurn::read(&chain.inbox, &self.watcher.blobs, turn)?;
         let steps = StepsRequest {
             segment: at.index,
             turn: closed.request(),

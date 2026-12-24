@@ -75,6 +75,8 @@ and the SVC step-VM + SC SMT cross-stack corpora.
       required step.
 
 ### 3.3 Liveness / watchtower (the IC-3 assumption)
+- [ ] ≥2 **independent** archives of blobs (`BLOBS_ADDR`, runbook §6), and a node
+      that starts from one of them reaches the same roots.
 - [ ] ≥1 **independent** watcher running and funded
       (`knomosis-l1 --watch`, `fault_proof_runbook.md` §6); alerting when settlement falls behind.
 - [ ] Re-org tolerance + persistence of the watcher verified against the testnet

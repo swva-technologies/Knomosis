@@ -14,10 +14,11 @@ use std::net::TcpListener;
 use std::path::Path;
 use std::sync::{Arc, Mutex};
 
+use knomosis_l1::blobs::Blobs;
 use knomosis_l1::follower::Source;
 use knomosis_l1::inbox::{word, Inbox, Word};
 use knomosis_l1::promises::Store;
-use knomosis_l1::rpc::{Beacon, Rpc};
+use knomosis_l1::rpc::Rpc;
 use serde_json::{json, Value};
 
 /// The contract's address.
@@ -233,7 +234,7 @@ pub(crate) fn serve(chain: &Arc<Mutex<Chain>>, dir: &Path) -> Source {
     });
     Source {
         inbox: Inbox::open(Rpc::new(&url).unwrap(), ADDRESS).unwrap(),
-        beacon: Beacon::new(&url).unwrap(),
+        blobs: Blobs::new(&[&url], None).unwrap(),
         promises: Store::open(dir.join("promises")).unwrap(),
         local_nodes: true,
     }

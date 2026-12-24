@@ -35,11 +35,14 @@
 //! Another process of its own can buy withdrawals, whose owners then need not
 //! wait until L1 has settled the claims ([`buyer`]).
 //!
-//! The promises are all it keeps: the kernel says which turn it wants next,
-//! and L1 what is posted.  What it trusts is the L1 node it asks, which should
+//! The promises are all it has to keep: the kernel says which turn it wants
+//! next, and L1 what is posted.  It can also keep the blobs that it reads and
+//! give them to nodes that come after beacon nodes have dropped them
+//! ([`blobs`]).  What it trusts is the L1 node it asks, which should
 //! be the operator's own.
 
 mod abi;
+pub mod blobs;
 #[cfg(unix)]
 pub mod buyer;
 pub mod claims;

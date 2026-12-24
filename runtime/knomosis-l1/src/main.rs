@@ -7,6 +7,7 @@
 
 //! The `knomosis-l1` program; the library has the rest.
 
+use std::net::SocketAddr;
 use std::path::{Path, PathBuf};
 
 #[cfg(unix)]
@@ -19,11 +20,12 @@ const USAGE: &str = "\
 knomosis-l1: tells the ledger what L1 has of each turn
 
 Usage:
-  knomosis-l1 --l1-rpc <URL> --l1-beacon <URL> --inbox <ADDRESS>
+  knomosis-l1 --l1-rpc <URL> --l1-beacon <URL>... --inbox <ADDRESS>
               --host-socket <PATH> --promises <DIR>
+              [--blobs <DIR> [--blobs-listen <ADDR>]]
               [--key-file <PATH> [--relay]] [--allow-local-nodes]
-  knomosis-l1 --watch --l1-rpc <URL> --l1-beacon <URL> --inbox <ADDRESS>
-              --host-socket <PATH>
+  knomosis-l1 --watch --l1-rpc <URL> --l1-beacon <URL>... --inbox <ADDRESS>
+              --host-socket <PATH> [--blobs <DIR> [--blobs-listen <ADDR>]]
               [--key-file <PATH> [--claim] [--private-rpc <URL>]]
   knomosis-l1 --buy <TERMS> [--buy <TERMS>]... --max-base-fee <WEI>
               --l1-rpc <URL> --inbox <ADDRESS> --host-socket <PATH>
@@ -31,7 +33,13 @@ Usage:
 
   --l1-rpc <URL>         the Ethereum node's JSON-RPC, http://host[:port][/path]
   --l1-beacon <URL>      a beacon node's API, http://host[:port][/path], for the
-                         blobs of posted turns
+                         blobs of posted turns.  With several, one that lacks
+                         a blob is followed by the next.  A beacon node drops
+                         blobs after some 18 days; a node with --blobs-listen
+                         can stand in for one
+  --blobs <DIR>          keep every blob that is read, for good.  Turns that are
+                         all full take some 120 MB a day
+  --blobs-listen <ADDR>  give the kept blobs to whoever asks here
   --inbox <ADDRESS>      the KnomosisInbox contract
   --host-socket <PATH>   knomosis-host's --l1-socket
   --promises <DIR>       where to keep what the holders of turns promise.  A
@@ -76,7 +84,7 @@ Usage:
 enum Command {
     Help,
     Version,
-    Run(Options),
+    Run(Box<Options>),
 }
 
 /// What to follow, and how.
@@ -84,7 +92,9 @@ enum Command {
 struct Options {
     l1_rpc: String,
     /// Empty for a buyer, which reads no blobs.
-    l1_beacon: String,
+    l1_beacons: Vec<String>,
+    blobs: Option<PathBuf>,
+    blobs_listen: Option<SocketAddr>,
     inbox: [u8; 20],
     host_socket: PathBuf,
     key_file: Option<PathBuf>,
@@ -112,9 +122,20 @@ enum Task {
     },
 }
 
+/// Read what `--buy` says.
+fn add_terms(buy: &mut Vec<Terms>, text: &str) -> Result<(), String> {
+    let terms = Terms::parse(text).ok_or(format!("no terms: {text:?}"))?;
+    if buy.iter().any(|other| other.resource == terms.resource) {
+        return Err(format!("two terms for resource {}", terms.resource));
+    }
+    buy.push(terms);
+    Ok(())
+}
+
 /// Read the command line, without the program's name.
 fn parse(mut args: impl Iterator<Item = String>) -> Result<Command, String> {
-    let (mut l1_rpc, mut l1_beacon, mut inbox) = (None, None, None);
+    let (mut l1_rpc, mut l1_beacons, mut inbox) = (None, Vec::new(), None);
+    let (mut blobs, mut blobs_listen) = (None, None);
     let (mut host_socket, mut promises, mut key_file) = (None, None, None);
     let mut private_rpc = None;
     let (mut buy, mut max_base_fee) = (Vec::new(), None);
@@ -135,7 +156,12 @@ fn parse(mut args: impl Iterator<Item = String>) -> Result<Command, String> {
             "--help" | "-h" => return Ok(Command::Help),
             "--version" | "-v" => return Ok(Command::Version),
             "--l1-rpc" => &mut l1_rpc,
-            "--l1-beacon" => &mut l1_beacon,
+            "--l1-beacon" => {
+                l1_beacons.push(args.next().ok_or("--l1-beacon needs a value")?);
+                continue;
+            }
+            "--blobs" => &mut blobs,
+            "--blobs-listen" => &mut blobs_listen,
             "--inbox" => &mut inbox,
             "--host-socket" => &mut host_socket,
             "--promises" => &mut promises,
@@ -143,15 +169,7 @@ fn parse(mut args: impl Iterator<Item = String>) -> Result<Command, String> {
             "--private-rpc" => &mut private_rpc,
             "--max-base-fee" => &mut max_base_fee,
             "--buy" => {
-                let text = args.next().unwrap_or_default();
-                let terms = Terms::parse(&text).ok_or(format!("no terms: {text:?}"))?;
-                if buy
-                    .iter()
-                    .any(|other: &Terms| other.resource == terms.resource)
-                {
-                    return Err(format!("two terms for resource {}", terms.resource));
-                }
-                buy.push(terms);
+                add_terms(&mut buy, &args.next().unwrap_or_default())?;
                 continue;
             }
             _ => return Err(format!("unknown flag {flag}")),
@@ -161,9 +179,11 @@ fn parse(mut args: impl Iterator<Item = String>) -> Result<Command, String> {
     let (Some(l1_rpc), Some(inbox), Some(host_socket)) = (l1_rpc, inbox, host_socket) else {
         return Err("--l1-rpc, --inbox and --host-socket are always needed".to_owned());
     };
-    let l1_beacon = l1_beacon.unwrap_or_default();
-    if l1_beacon.is_empty() == buy.is_empty() {
+    if l1_beacons.is_empty() == buy.is_empty() {
         return Err("--l1-beacon is needed, except for --buy".to_owned());
+    }
+    if blobs.is_none() && blobs_listen.is_some() || blobs.is_some() && !buy.is_empty() {
+        return Err("--blobs-listen needs --blobs, which is not for --buy".to_owned());
     }
     if key_file.is_none() && (relay || claim || private_rpc.is_some()) {
         return Err("--relay, --claim and --private-rpc need --key-file".to_owned());
@@ -199,14 +219,18 @@ fn parse(mut args: impl Iterator<Item = String>) -> Result<Command, String> {
         (false, Some(_)) => return Err("--claim and --private-rpc need --watch".to_owned()),
         (false, None) => return Err("without --watch, --promises is needed".to_owned()),
     };
-    Ok(Command::Run(Options {
+    Ok(Command::Run(Box::new(Options {
         l1_rpc,
-        l1_beacon,
+        l1_beacons,
+        blobs: blobs.map(PathBuf::from),
+        blobs_listen: blobs_listen
+            .map(|at| at.parse().map_err(|_| format!("not an address: {at}")))
+            .transpose()?,
         inbox: read_address(&inbox).ok_or(format!("not an address: {inbox}"))?,
         host_socket: host_socket.into(),
         key_file: key_file.map(PathBuf::from),
         task,
-    }))
+    })))
 }
 
 /// The key in a file that only its owner can read.
@@ -252,7 +276,7 @@ fn main() {
                 eprintln!("knomosis-l1: no logging: {e}");
                 OperatorExitCode::GeneralFailure.terminate()
             }
-            run(options).terminate()
+            run(*options).terminate()
         }
     }
 }
@@ -278,15 +302,18 @@ fn run(options: Options) -> OperatorExitCode {
         Err(e) => return refused(&e),
     };
     let socket = &options.host_socket;
-    let beacon = &options.l1_beacon;
+    let blobs = match open_blobs(&options) {
+        Ok(blobs) => blobs,
+        Err(code) => return code,
+    };
     match options.task {
         Task::Follow {
             promises,
             relay,
             local_nodes,
-        } => run_follower(inbox, beacon, socket, key, promises, relay, local_nodes),
+        } => run_follower(inbox, blobs, socket, key, promises, relay, local_nodes),
         Task::Watch { claim, private_rpc } => {
-            run_watcher(inbox, beacon, socket, key, claim, private_rpc.as_deref())
+            run_watcher(inbox, blobs, socket, key, claim, private_rpc.as_deref())
         }
         Task::Buy {
             terms,
@@ -311,11 +338,30 @@ fn refused(e: &knomosis_l1::rpc::L1Error) -> OperatorExitCode {
     }
 }
 
+/// Where blobs are read, kept and given away.
+#[cfg(unix)]
+fn open_blobs(options: &Options) -> Result<knomosis_l1::blobs::Blobs, OperatorExitCode> {
+    use knomosis_l1::blobs::{Archive, Blobs};
+
+    let failed = |e: std::io::Error| {
+        tracing::error!(error = %e, "cannot keep or serve blobs");
+        OperatorExitCode::OperatorAction
+    };
+    let archive = options.blobs.clone().map(Archive::open);
+    let archive = archive.transpose().map_err(failed)?;
+    if let (Some(archive), Some(at)) = (&archive, options.blobs_listen) {
+        archive
+            .clone()
+            .serve(std::net::TcpListener::bind(at).map_err(failed)?);
+    }
+    Blobs::new(&options.l1_beacons, archive).map_err(|e| refused(&e))
+}
+
 /// Follow L1.
 #[cfg(unix)]
 fn run_follower(
     inbox: knomosis_l1::inbox::Inbox,
-    beacon: &str,
+    blobs: knomosis_l1::blobs::Blobs,
     socket: &Path,
     key: Option<ActionKey>,
     promises: PathBuf,
@@ -325,12 +371,7 @@ fn run_follower(
     use knomosis_l1::follower::{follow, Source, POLL};
     use knomosis_l1::poster::Poster;
     use knomosis_l1::promises::Store;
-    use knomosis_l1::rpc::Beacon;
 
-    let beacon = match Beacon::new(beacon) {
-        Ok(beacon) => beacon,
-        Err(e) => return refused(&e),
-    };
     let promises = match Store::open(promises) {
         Ok(promises) => promises,
         Err(e) => {
@@ -354,7 +395,7 @@ fn run_follower(
     }
     let source = Source {
         inbox,
-        beacon,
+        blobs,
         promises,
         local_nodes,
     };
@@ -367,25 +408,21 @@ fn run_follower(
 #[cfg(unix)]
 fn run_watcher(
     inbox: knomosis_l1::inbox::Inbox,
-    beacon: &str,
+    blobs: knomosis_l1::blobs::Blobs,
     socket: &Path,
     key: Option<ActionKey>,
     claim: bool,
     private_rpc: Option<&str>,
 ) -> OperatorExitCode {
     use knomosis_l1::follower::POLL;
-    use knomosis_l1::rpc::{Beacon, Rpc};
+    use knomosis_l1::rpc::Rpc;
     use knomosis_l1::watcher::Watcher;
 
-    let beacon = match Beacon::new(beacon) {
-        Ok(beacon) => beacon,
-        Err(e) => return refused(&e),
-    };
     let private = match private_rpc.map(Rpc::new).transpose() {
         Ok(private) => private,
         Err(e) => return refused(&e),
     };
-    let mut watcher = match Watcher::new(inbox, beacon) {
+    let mut watcher = match Watcher::new(inbox, blobs) {
         Ok(watcher) => watcher,
         Err(e) => return refused(&e),
     };
@@ -410,9 +447,8 @@ mod tests {
         parse(line.split_whitespace().map(str::to_owned))
     }
 
-    /// Each task has its own flags, and the address has 20 bytes.
-    #[test]
-    fn command_lines() {
+    /// What all tasks share, and a line for each task.
+    fn lines() -> [String; 4] {
         let address = "0x".to_owned() + &"ab".repeat(20);
         let shared =
             format!("--l1-rpc http://a --l1-beacon http://b --inbox {address} --host-socket /s");
@@ -423,6 +459,13 @@ mod tests {
             shared.replace(" --l1-beacon http://b", ""),
             1_u128 << 70
         );
+        [shared, follow, watch, buy]
+    }
+
+    /// Each task has its own flags, and the address has 20 bytes.
+    #[test]
+    fn command_lines() {
+        let [_, follow, watch, buy] = lines();
         let following = |relay, local_nodes| Task::Follow {
             promises: "/p".into(),
             relay,
@@ -469,23 +512,35 @@ mod tests {
         ] {
             assert_eq!(
                 parsed(&format!("{line} {more}")).unwrap(),
-                Command::Run(Options {
+                Command::Run(Box::new(Options {
                     l1_rpc: "http://a".to_owned(),
-                    l1_beacon: if *line == buy { "" } else { "http://b" }.to_owned(),
+                    l1_beacons: if *line == buy {
+                        Vec::new()
+                    } else {
+                        vec!["http://b".to_owned()]
+                    },
+                    blobs: None,
+                    blobs_listen: None,
                     inbox: [0xab; 20],
                     host_socket: "/s".into(),
                     key_file: key_file.map(Into::into),
                     task,
-                }),
+                })),
                 "{more}"
             );
         }
         assert_eq!(parsed("-h"), Ok(Command::Help));
         assert_eq!(parsed("--version"), Ok(Command::Version));
+    }
+
+    /// Flags that do not go together, lack a value or have a bad one.
+    #[test]
+    fn bad_command_lines() {
+        let [shared, follow, watch, buy] = lines();
         for bad in [
             "",
             &shared,
-            &follow.replace(&address, "0xab"),
+            &follow.replace(&"ab".repeat(20), "ab"),
             &follow.replace("--l1-beacon http://b", ""),
             &format!("{follow} --host-socket"),
             &format!("{follow} --relay"),
@@ -504,12 +559,44 @@ mod tests {
             &buy.replace("1:9:0:0", "1:9:0:0:0"),
             &buy.replace("1:9:0:0", "1:9:0:-1"),
             &format!("{buy} --l1-beacon http://b"),
+            &format!("{buy} --blobs /b"),
+            &format!("{follow} --l1-beacon"),
+            &format!("{follow} --blobs-listen 127.0.0.1:9"),
+            &format!("{follow} --blobs /b --blobs-listen here"),
             &format!("{buy} --watch"),
             &format!("{buy} --claim"),
             &format!("{buy} --promises /p"),
             &format!("{buy} --buy"),
         ] {
             assert!(parsed(bad).is_err(), "{bad}");
+        }
+    }
+
+    /// Blobs come from one server or more, and are kept and served if asked.
+    #[test]
+    fn where_blobs_come_from() {
+        let [_, _, watch, _] = lines();
+        let archive = Some("/b".into());
+        for (more, servers, blobs, blobs_listen) in [
+            (
+                "--l1-beacon http://d",
+                &["http://b", "http://d"][..],
+                None,
+                None,
+            ),
+            ("--blobs /b", &["http://b"], archive.clone(), None),
+            (
+                "--blobs /b --blobs-listen 127.0.0.1:9",
+                &["http://b"],
+                archive,
+                Some("127.0.0.1:9".parse().unwrap()),
+            ),
+        ] {
+            let Command::Run(options) = parsed(&format!("{watch} {more}")).unwrap() else {
+                panic!("{more}");
+            };
+            assert_eq!(options.l1_beacons, servers);
+            assert_eq!((options.blobs, options.blobs_listen), (blobs, blobs_listen));
         }
     }
 

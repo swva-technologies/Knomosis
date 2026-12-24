@@ -77,8 +77,15 @@ GENESIS_KEYS="${GENESIS_KEYS:-}"
 L1_RPC_URL="${L1_RPC_URL:-}"
 
 # A beacon node's API, in the same form, for the blobs of posted turns.  They
-# are checked against L1's record, so it can be anybody's.
+# are checked against L1's record, so it can be anybody's.  A beacon node drops
+# them after some 18 days: a node that comes later adds the archive of another
+# one (BLOBS_ADDR there), separated by a space.
 L1_BEACON_URL="${L1_BEACON_URL:-}"
+
+# Where the stack keeps the blobs, for good, and where it gives them to others,
+# such as 0.0.0.0:7657.
+BLOBS_DIR="${BLOBS_DIR:-${RUNDIR}/blobs}"
+BLOBS_ADDR="${BLOBS_ADDR:-}"
 
 # The L1 key, in hex, that holds a sequencer's seat; only its owner may read
 # the file.  Without one the stack follows L1, and sends signed actions to the
@@ -244,8 +251,11 @@ HOST_ARGS+=("${GENESIS_KEY_ARGS[@]}")
 spawn host "${RUST_BIN_DIR}/knomosis-host" "${HOST_ARGS[@]}"
 wait_tcp "${HOST_ADDR}" || die "host did not open ${HOST_ADDR}"
 
-L1_ARGS=(--l1-rpc "${L1_RPC_URL}" --l1-beacon "${L1_BEACON_URL}" --inbox "${INBOX_ADDR}" --host-socket "${L1_SOCKET}"
-         --promises "${RUNDIR}/promises")
+# What both processes of knomosis-l1 read.
+L1_COMMON=(--l1-rpc "${L1_RPC_URL}" --inbox "${INBOX_ADDR}" --host-socket "${L1_SOCKET}" --blobs "${BLOBS_DIR}")
+for url in ${L1_BEACON_URL}; do L1_COMMON+=(--l1-beacon "${url}"); done
+L1_ARGS=("${L1_COMMON[@]}" --promises "${RUNDIR}/promises")
+[ -z "${BLOBS_ADDR}" ] || L1_ARGS+=(--blobs-listen "${BLOBS_ADDR}")
 if [ -n "${SEQUENCER_KEY_FILE}" ]; then
     L1_ARGS+=(--key-file "${SEQUENCER_KEY_FILE}")
     if [ -n "${RELAY}" ]; then
@@ -256,8 +266,7 @@ else
 fi
 spawn l1 "${RUST_BIN_DIR}/knomosis-l1" "${L1_ARGS[@]}"
 
-WATCH_ARGS=(--watch --l1-rpc "${L1_RPC_URL}" --l1-beacon "${L1_BEACON_URL}" --inbox "${INBOX_ADDR}"
-            --host-socket "${L1_SOCKET}")
+WATCH_ARGS=(--watch "${L1_COMMON[@]}")
 if [ -n "${WATCHER_KEY_FILE}" ]; then
     WATCH_ARGS+=(--key-file "${WATCHER_KEY_FILE}")
     if [ -n "${CLAIM}" ]; then

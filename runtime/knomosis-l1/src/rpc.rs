@@ -5,8 +5,8 @@
 // This is free software, and you are welcome to redistribute it
 // under certain conditions. See: https://github.com/swva-technologies/Knomosis/blob/main/LICENSE
 
-//! A client for an Ethereum node over plain HTTP: the JSON-RPC of its
-//! execution part ([`Rpc`]) and the blobs of its beacon part ([`Beacon`]).
+//! A client for an Ethereum node's JSON-RPC over plain HTTP.  The blobs of its
+//! beacon part are read with it too ([`crate::blobs`]).
 //!
 //! A request is one HTTP/1.0 exchange: the server then sends its answer in
 //! one piece and closes.  There is no TLS; a node that is not on this
@@ -17,7 +17,6 @@ use std::net::{TcpStream, ToSocketAddrs};
 use std::ops::RangeInclusive;
 use std::time::Duration;
 
-use knomosis_blob::BlobProver;
 use serde_json::{json, Value};
 
 /// The longest answer read, head included.  A turn's inbox has at most 200
@@ -62,7 +61,7 @@ pub enum L1Error {
 
 /// Where a server is.
 #[derive(Clone, Debug, Eq, PartialEq)]
-struct Endpoint {
+pub(crate) struct Endpoint {
     /// Host and port.
     address: String,
     path: String,
@@ -70,7 +69,7 @@ struct Endpoint {
 
 impl Endpoint {
     /// The endpoint at `http://host[:port][/path]`.
-    fn new(url: &str) -> Result<Self, L1Error> {
+    pub(crate) fn new(url: &str) -> Result<Self, L1Error> {
         let bad = || L1Error::Url(url.to_owned());
         // The URL goes into the request's head.
         if url.contains(|c: char| c.is_whitespace() || c.is_control()) {
@@ -96,7 +95,7 @@ impl Endpoint {
 
     /// Send a request to the endpoint's path with `rest` behind it, and
     /// return the answer's body.
-    fn send(&self, method: &str, rest: &str, body: &str) -> Result<Vec<u8>, L1Error> {
+    pub(crate) fn send(&self, method: &str, rest: &str, body: &str) -> Result<Vec<u8>, L1Error> {
         let mut stream = self.connect()?;
         stream.set_read_timeout(Some(TIMEOUT))?;
         stream.set_write_timeout(Some(TIMEOUT))?;
@@ -260,42 +259,6 @@ impl Rpc {
     /// See [`L1Error`].
     pub fn number(&self, method: &'static str) -> Result<u64, L1Error> {
         quantity(&self.call(method, &json!([]))?).ok_or(L1Error::Answer("a number"))
-    }
-}
-
-/// A beacon node, which keeps blobs for some 18 days.
-#[derive(Clone, Debug, Eq, PartialEq)]
-pub struct Beacon(Endpoint);
-
-impl Beacon {
-    /// The beacon API below `http://host[:port][/path]`.
-    ///
-    /// # Errors
-    ///
-    /// [`L1Error::Url`].
-    pub fn new(url: &str) -> Result<Self, L1Error> {
-        Endpoint::new(url.trim_end_matches('/')).map(Self)
-    }
-
-    /// The blob of the beacon block `root` that has this versioned hash.  The
-    /// hash is computed from what the node sends, so any node will do.
-    ///
-    /// # Errors
-    ///
-    /// The node does not answer, or does not have the blob.
-    pub fn blob(&self, root: &[u8; 32], hash: &[u8; 32]) -> Result<BlobProver, L1Error> {
-        let path = format!(
-            "/eth/v1/beacon/blobs/{}?versioned_hashes={}",
-            shown(root),
-            shown(hash)
-        );
-        let answer: Value = serde_json::from_slice(&self.0.send("GET", &path, "")?)
-            .map_err(|_| L1Error::Answer("JSON"))?;
-        let blobs = answer["data"].as_array().into_iter().flatten();
-        blobs
-            .filter_map(|blob| BlobProver::new(&bytes(blob)?).ok())
-            .find(|blob| blob.versioned_hash() == *hash)
-            .ok_or(L1Error::Answer("the blob asked for"))
     }
 }
 

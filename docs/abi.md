@@ -2586,7 +2586,9 @@ struct Posting {
 `knomosis-l1` reads the blobs of every posting and of every relayed batch from
 a beacon node, with
 `GET /eth/v1/beacon/blobs/{root}?versioned_hashes={hash}`, and takes one only
-if its commitment hashes to what L1 recorded.  `root` is the
+if its commitment hashes to what L1 recorded.  A node that keeps the blobs it
+read (`--blobs-listen`) answers the same request for one hash, whatever the
+`root`, with `{"data": ["0x…"]}`, or 404 if it does not have it.  `root` is the
 `parentBeaconBlockRoot` of the L1 block after the one that has the blob.  It gives the
 ledger the turn as soon as it is posted, or without a posting when it closes.
 Until L1's finalised block is past a turn's closing it reads the turn again
