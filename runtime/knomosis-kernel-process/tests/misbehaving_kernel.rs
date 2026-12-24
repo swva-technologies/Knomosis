@@ -13,9 +13,8 @@
 use std::path::Path;
 use std::time::Duration;
 
-use knomosis_kernel_process::{
-    KernelCommand, KernelProcess, KernelProcessError, Query, Reply, Status, MAX_REQUEST_BYTES,
-};
+use knomosis_kernel_process::wire::{FollowRequest, Reply, Status, MAX_REQUEST_BYTES};
+use knomosis_kernel_process::{KernelCommand, KernelProcess, KernelProcessError, Query};
 
 /// What every script starts with: its frames, and how often it has run.
 const PRELUDE: &str = r#"
@@ -130,6 +129,30 @@ fn an_action_that_keeps_killing_the_kernel_is_given_up() {
         Err(KernelProcessError::Ended)
     ));
     assert_eq!(runs(dir.path()), "2");
+}
+
+/// Following L1 can shorten the log.  The count a later death is judged by
+/// is the one the kernel gave with it.
+#[test]
+fn an_action_after_a_followed_turn_is_counted_from_there() {
+    let dir = tempfile::tempdir().unwrap();
+    let kernel = kernel(
+        dir.path(),
+        "ready $((5 - 2 * runs)); [ $runs = 0 ] && { request 21; \
+         printf '\\000\\000\\000\\004\\0001 2'; request FRAME; exit 1; }; request 1",
+    );
+    let nothing = FollowRequest {
+        turn: 0,
+        stop: 0,
+        lease: 60,
+        entries: Vec::new(),
+    };
+    assert_eq!(kernel.follow(&nothing.payload()).unwrap().text, "1 2");
+    // The next child has three entries: two and this action.
+    assert_eq!(kernel.submit(b"abc").unwrap(), accepted());
+    assert_eq!(runs(dir.path()), "2");
+    let not_a_turn = kernel.follow(b"abc").unwrap();
+    assert_eq!(not_a_turn.status, Status::Malformed);
 }
 
 /// Anything but frames is refused, at the start and later.

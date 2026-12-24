@@ -290,17 +290,18 @@ def followTurn (cfg : RuntimeConfig) (record : List L1Deposit) (h : History) (fi
   let (cs, h) ← h.stateAt cfg stays
   return (stays, (h.cut stays).run cfg cs (listed record rest))
 
-/-- The log made to follow a turn's `list`.  What it held after the turn is
-    run again behind the turn, and stays as far as the runtime still accepts
-    it.  A log that agrees with the list stays as it is. -/
-def follow (cfg : RuntimeConfig) (record : List L1Deposit) (h : History) (first stop : Nat)
-    (list : List (Nat × ListEntry)) : Except ReplayError (Nat × History × CommittedState) := do
+/-- The log, in state `now`, made to follow what a turn's `list` has at the
+    positions `[first, stop)`.  What it held after them is run again behind
+    the list, and stays as far as the runtime still accepts it.  A log that
+    agrees with the list stays as it is. -/
+def follow (cfg : RuntimeConfig) (record : List L1Deposit) (h : History) (now : CommittedState)
+    (first stop : Nat) (list : List (Nat × ListEntry)) :
+    Except ReplayError (Nat × History × CommittedState) := do
   let before := h.countBefore first
   let turn := (h.entries.extract before (h.countBefore stop)).toList
   let (common, rest) := inCommon record list turn
   if rest.isEmpty ∧ common.length = turn.length then
-    let (cs, h) ← h.stateAt cfg h.entries.size
-    return (h.entries.size, h, cs)
+    return (h.entries.size, h, now)
   let later := (h.entries.extract (h.countBefore stop) h.entries.size).toList
   let (stays, h, cs) ← h.followTurn cfg record first stop list
   return (stays, h.run cfg cs (later.map fun e => (e.position, fun _ => some e.action)))

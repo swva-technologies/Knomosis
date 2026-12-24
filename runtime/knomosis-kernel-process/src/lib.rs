@@ -24,20 +24,17 @@
 //! than before means the action was accepted, and the same number means it
 //! is still to be sent.
 
+pub mod wire;
+
 use std::ffi::OsString;
-use std::io::{BufRead, BufReader, Read, Write};
+use std::io::{BufRead, BufReader, Read};
 use std::path::{Path, PathBuf};
-use std::process::{Child, ChildStderr, ChildStdin, ChildStdout, Command, Stdio};
+use std::process::{Child, ChildStderr, ChildStdin, Command, Stdio};
 use std::sync::mpsc::{sync_channel, Receiver, RecvTimeoutError};
 use std::sync::{Mutex, PoisonError};
 use std::time::Duration;
 
-/// The longest request frame the kernel reads (Lean `maxRequestBytes`).
-pub const MAX_REQUEST_BYTES: usize = 512 * 1024;
-
-/// The longest reply this client accepts.  A reply is a state root or a
-/// message.
-pub const MAX_REPLY_BYTES: usize = 64 * 1024;
+use wire::{FollowRequest, Followed, Reply, Status, WireError, MAX_REQUEST_BYTES};
 
 /// How long the child may take over one request.
 pub const DEFAULT_REQUEST_TIMEOUT: Duration = Duration::from_mins(1);
@@ -48,26 +45,6 @@ pub const DEFAULT_START_TIMEOUT: Duration = Duration::from_mins(10);
 
 /// The most of one stderr line that reaches the log.
 const MAX_LOG_LINE_BYTES: u64 = 4 * 1024;
-
-/// What a request came to.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub enum Status {
-    /// The action is accepted and logged, or the question answered.
-    Ok,
-    /// The action is not admissible, or the question has no answer.
-    Refused,
-    /// The request, or the action in it, does not decode.
-    Malformed,
-}
-
-/// The kernel's reply: a status, and the answer or the reason.
-#[derive(Clone, Debug, Eq, PartialEq)]
-pub struct Reply {
-    /// What the request came to.
-    pub status: Status,
-    /// The answer, or the reason there is none.
-    pub text: String,
-}
 
 /// A question about the log.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -110,6 +87,15 @@ pub enum KernelProcessError {
     /// The child sent bytes that are not a reply.
     #[error("the kernel process broke the protocol: {0}")]
     Protocol(&'static str),
+}
+
+impl From<WireError> for KernelProcessError {
+    fn from(e: WireError) -> Self {
+        match e {
+            WireError::Io(_) => Self::Ended,
+            WireError::Protocol(what) => Self::Protocol(what),
+        }
+    }
 }
 
 /// How to run the kernel.
@@ -172,7 +158,7 @@ impl KernelCommand {
         let (send, replies) = sync_channel(1);
         std::thread::spawn(move || {
             let mut stdout = stdout;
-            while send.send(read_reply(&mut stdout)).is_ok() {}
+            while send.send(wire::read_reply_bytes(&mut stdout)).is_ok() {}
         });
         let running = Running {
             child,
@@ -191,14 +177,14 @@ impl KernelCommand {
 struct Running {
     child: Child,
     stdin: ChildStdin,
-    replies: Receiver<Result<(Status, Vec<u8>), KernelProcessError>>,
+    replies: Receiver<Result<(Status, Vec<u8>), WireError>>,
 }
 
 impl Running {
     /// Wait for the next frame.
     fn receive(&self, timeout: Duration) -> Result<(Status, Vec<u8>), KernelProcessError> {
         match self.replies.recv_timeout(timeout) {
-            Ok(reply) => reply,
+            Ok(reply) => Ok(reply?),
             Err(RecvTimeoutError::Timeout) => Err(KernelProcessError::TimedOut(timeout)),
             Err(RecvTimeoutError::Disconnected) => Err(KernelProcessError::Ended),
         }
@@ -206,14 +192,7 @@ impl Running {
 
     /// Send a payload and wait for its reply.
     fn exchange(&mut self, payload: &[u8], timeout: Duration) -> Result<Reply, KernelProcessError> {
-        let length = u32::try_from(payload.len())
-            .map_err(|_| KernelProcessError::Protocol("request too long"))?;
-        let mut frame = length.to_be_bytes().to_vec();
-        frame.extend_from_slice(payload);
-        self.stdin
-            .write_all(&frame)
-            .and_then(|()| self.stdin.flush())
-            .map_err(|_| KernelProcessError::Ended)?;
+        wire::write_request(&mut self.stdin, payload).map_err(|_| KernelProcessError::Ended)?;
         let (status, body) = self.receive(timeout)?;
         let text =
             String::from_utf8(body).map_err(|_| KernelProcessError::Protocol("not UTF-8"))?;
@@ -228,31 +207,6 @@ impl Drop for Running {
         let _ = self.child.kill();
         let _ = self.child.wait();
     }
-}
-
-/// Read one reply frame.
-fn read_reply(stdout: &mut ChildStdout) -> Result<(Status, Vec<u8>), KernelProcessError> {
-    let mut read = |buffer: &mut [u8]| {
-        stdout
-            .read_exact(buffer)
-            .map_err(|_| KernelProcessError::Ended)
-    };
-    let mut head = [0; 5];
-    read(&mut head)?;
-    let [l0, l1, l2, l3, status] = head;
-    let length = u32::from_be_bytes([l0, l1, l2, l3]) as usize;
-    if length == 0 || length > MAX_REPLY_BYTES {
-        return Err(KernelProcessError::Protocol("a reply of impossible length"));
-    }
-    let status = match status {
-        0 => Status::Ok,
-        1 => Status::Refused,
-        2 => Status::Malformed,
-        _ => return Err(KernelProcessError::Protocol("an unknown status")),
-    };
-    let mut body = vec![0; length - 1];
-    read(&mut body)?;
-    Ok((status, body))
 }
 
 /// Copy the child's stderr into the log, line by line, until it closes.
@@ -362,6 +316,29 @@ impl KernelProcess {
             let reply = reply?;
             if reply.status == Status::Ok {
                 state.entries += 1;
+            }
+            Ok(reply)
+        })
+    }
+
+    /// Make the log follow what L1 has of a turn.  `payload` is a
+    /// [`FollowRequest`]'s, and the reply's text a [`Followed`].
+    ///
+    /// # Errors
+    ///
+    /// The child failed; the next request starts another.  Sending this one
+    /// again is safe.
+    pub fn follow(&self, payload: &[u8]) -> Result<Reply, KernelProcessError> {
+        if payload.first() != Some(&FollowRequest::KIND) {
+            return Ok(Reply {
+                status: Status::Malformed,
+                text: "not a turn to follow".to_owned(),
+            });
+        }
+        self.with_state(|state| {
+            let reply = self.exchange(state, payload)?;
+            if reply.status == Status::Ok {
+                state.entries = Followed::parse(&reply.text)?.entries;
             }
             Ok(reply)
         })

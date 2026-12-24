@@ -38,7 +38,7 @@
   <a href="https://github.com/swva-technologies/Knomosis/actions/workflows/ci-solidity.yml">
     <img alt="Solidity CI" src="https://img.shields.io/github/actions/workflow/status/swva-technologies/Knomosis/ci-solidity.yml?branch=main&label=Solidity%20CI" />
   </a>
-  <img alt="Version" src="https://img.shields.io/badge/version-v0.14.33-blue" />
+  <img alt="Version" src="https://img.shields.io/badge/version-v0.14.34-blue" />
   <img alt="Lean" src="https://img.shields.io/badge/Lean-4.29.1-10b981" />
   <img alt="License" src="https://img.shields.io/badge/license-GPL--3.0--or--later-informational" />
 </p>
@@ -81,7 +81,7 @@ The canonical design specification is [`docs/GENESIS_PLAN.md`](docs/GENESIS_PLAN
 
 | Attribute | Value |
 |---|---|
-| Version | `v0.14.33` |
+| Version | `v0.14.34` |
 | Lean toolchain | `v4.29.1` (pinned in `lean-toolchain`) |
 | TCB core | `LegalKernel/Kernel.lean`, `LegalKernel/RBMapLemmas.lean` |
 | Lean ecosystem dependency policy | Lean core + Std core only in kernel TCB |
@@ -100,7 +100,7 @@ Lean 4 kernel (source of truth)
   └─ Lex language + governance tooling
        ↓ byte-equivalent commitments + fixture-verified behavior
 Solidity mirror (L1 contracts)         Rust mirror (host runtime)
-  ├─ bridge/fault-proof contracts         ├─ network host, ingest, indexer
+  ├─ bridge/fault-proof contracts         ├─ network host, L1 follower, indexer
   └─ cross-stack test suites              └─ cross-stack verification crates
 ```
 

@@ -18,7 +18,7 @@
 //!     (0..30).  See `docs/abi.md` §5.3 and
 //!     `LegalKernel/Events/Types.lean`.
 //!   * [`decoder`] — CBE decoder for `Event` payload bytes.
-//!     Mirrors the CBE conventions in `knomosis-l1-ingest/src/encoding.rs`
+//!     Mirrors the CBE conventions in `knomosis-action/src/encoding.rs`
 //!     and the Lean `Encoding/Event.lean` authority.
 //!   * [`balance`] — balance-view abstraction over the `Storage`
 //!     trait.  Per-(actor, resource) cells keyed by fixed-length

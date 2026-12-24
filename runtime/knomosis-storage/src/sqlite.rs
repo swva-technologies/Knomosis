@@ -75,7 +75,7 @@
 //! ## Why std::sync::Mutex rather than tokio::sync::Mutex
 //!
 //! The workspace consistently avoids an async runtime (matches
-//! knomosis-host / knomosis-l1-ingest / knomosis-event-subscribe).  The
+//! knomosis-host / knomosis-event-subscribe).  The
 //! storage layer runs inside a synchronous worker thread; a
 //! `std::sync::Mutex` is the right primitive.
 

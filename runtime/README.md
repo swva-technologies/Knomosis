@@ -8,7 +8,7 @@
 
 # Knomosis Rust host-runtime workspace
 
-This directory houses the **14 workspace crates** that materialise
+This directory houses the **15 workspace crates** that materialise
 Knomosis's deployment-supplied substrates (cryptographic adaptors, L1
 event watcher), the host-level
 services Phase 5 deferred (network adaptor, event subscription,
@@ -23,7 +23,7 @@ read it first.  This README is the day-to-day developer guide.
 
 ## Status
 
-Every Rust workstream RH-H, RH-A.1, RH-A.2, RH-B, RH-C, RH-D, RH-E.0,
+Every Rust workstream RH-H, RH-A.1, RH-A.2, RH-C, RH-D, RH-E.0,
 RH-E.1 and RH-F is **Complete**.  The Lean `knomosis
 extract-events` subcommand (needed by RH-D's `SubprocessExtractor`)
 has shipped; one integration follow-up remains:
@@ -51,20 +51,16 @@ it needs.  Current state:
     Production cdylib exposing the `knomosis_hash_bytes` /
     `knomosis_hash_stream` / `knomosis_hash_identifier` C ABI symbols.
     sha3 v0.10 backend (Ethereum-flavoured keccak, NOT FIPS-202).
-  * **`knomosis-l1-ingest`** — RH-B Ethereum L1 event watcher
-    daemon.  Library + binary.  Watches `KnomosisBridge` /
-    `KnomosisIdentityRegistry` event logs via Ethereum JSON-RPC,
-    translates events to Knomosis `Action`s via the Rust mirror of
-    `Bridge.Ingest.ingest` — plus, with the opt-in
-    `--materialise-deposits` flag (Workstream SB.9), the two
-    deposit events into bridge-signed `Deposit` / `DepositWithFee`
-    actions (content-derived deposit ids, range-checked amounts,
-    fresh-id assignment for unregistered depositors) — signs with
-    a zeroize-protected bridge-actor key, and forwards CBE-encoded
-    `SignedAction`s to `knomosis-host` via length-prefixed HTTP.
-    Idempotent re-org-tolerant up to a configurable window depth.
-    Its encoders and its translation answer to Lean-authored
-    corpora (`tests/lean_encoders.rs`, `tests/lean_ingest.rs`).
+  * **`knomosis-action`** — the ledger's actions as Rust programs
+    write them.  Library.  The `Action` mirror, its CBE encoder, the
+    message a signature covers, a signing key, and the policy table's
+    decoder, each held to a Lean-authored corpus (`tests/`).
+  * **`knomosis-l1`** — the ledger's eyes on L1
+    (`docs/planning/node_design.md`).  Library + binary.  When a turn
+    opens it reads the turn's queue and deposits from the logs of
+    `KnomosisInbox`, over a node's JSON-RPC, and gives them to the
+    ledger through `knomosis-host --l1-socket`.  It keeps no state and
+    signs nothing.
   * **`knomosis-host`** — RH-C network adaptor.  Library + binary.
     Listens on TCP / TLS-on-TCP (via `rustls` + `aws-lc-rs`) /
     Unix-socket and accepts length-prefixed CBE-encoded
@@ -141,7 +137,7 @@ Work-unit status (per `docs/dev_history/rust_host_runtime_plan.md`):
 | RH-H      | (workspace + CI)                    | **Complete**     |
 | RH-A.1    | `knomosis-verify-secp256k1`            | **Complete**     |
 | RH-A.2    | `knomosis-hash-keccak256`              | **Complete**     |
-| RH-B      | `knomosis-l1-ingest`                   | **Complete**     |
+| RH-B      | `knomosis-l1`, which replaced its watcher (plan unit DA.6c) | **Complete** |
 | RH-C      | `knomosis-host`                        | **Complete**     |
 | RH-D      | `knomosis-event-subscribe`             | **Complete**     |
 | RH-E.0    | `knomosis-storage`                     | **Complete**     |
@@ -231,28 +227,26 @@ runtime/
 │       ├── lean_slots.rs            — held to `blob_slots.json`
 │       └── proofs.rs                — compared with `rust_eth_kzg`
 │
-├── knomosis-l1-ingest/                 — RH-B L1 event watcher daemon
-│   ├── Cargo.toml
+├── knomosis-action/                   — the ledger's actions (library)
 │   ├── src/
-│   │   ├── lib.rs                   — crate root
-│   │   ├── main.rs                  — daemon entry point + CLI parser
-│   │   ├── action.rs                — Rust mirror of Lean Action
-│   │   ├── address_book.rs          — EthAddress → ActorId map
+│   │   ├── action.rs                — Rust mirror of Lean's Action
 │   │   ├── encoding.rs              — CBE encoder for Action / SignedAction
-│   │   ├── events.rs                — L1 log decoder
-│   │   ├── fixture.rs               — cross-stack fixture format
-│   │   ├── key.rs                   — bridge-actor keystore (zeroize)
-│   │   ├── reorg.rs                 — sliding-window re-org tracker
-│   │   ├── source.rs                — L1Source trait + JSON-RPC impl
-│   │   ├── state.rs                 — JSONL persistent watcher state
-│   │   ├── submitter.rs             — Submitter trait + HTTP impl
-│   │   ├── translation.rs           — ingest(event) → Action
-│   │   └── watcher.rs               — orchestrator loop
+│   │   ├── key.rs                   — a signing key
+│   │   ├── policy_table.rs          — decoder of Lean's policy table
+│   │   └── typed_action.rs          — the message a signature covers
 │   └── tests/
-│       ├── lean_encoders.rs         — encoders against Lean's bytes
-│       ├── lean_ingest.rs           — translation against `Bridge.ingest`
-│       ├── integration.rs           — end-to-end watcher flows
+│       ├── cross_stack_policy_table.rs — held to `policy_table.json`
+│       ├── lean_encoders.rs         — held to `signing_input.json`
 │       └── property.rs              — proptest invariants
+├── knomosis-l1/                       — the ledger's follower of L1
+│   ├── src/
+│   │   ├── rpc.rs                   — Ethereum JSON-RPC over HTTP
+│   │   ├── inbox.rs                 — the inbox's logs → a turn's list
+│   │   ├── follower.rs              — turn after turn, to the host's socket
+│   │   └── main.rs                  — the command line
+│   └── tests/
+│       ├── inbox_log.rs             — held to `inbox_log.json`
+│       └── production_kernel.rs     — a user who arrives through L1 alone
 ├── knomosis-event-subscribe/           — RH-D event subscription server
 │   ├── Cargo.toml
 │   ├── src/
@@ -347,7 +341,7 @@ cd runtime/
 # downloads the pinned 1.97 stable channel via rustup.
 cargo build --workspace --all-targets
 
-# Run every member crate's tests (~2 000 across the 14 crates).
+# Run every member crate's tests (~2 000 across the 15 crates).
 # `cargo test --workspace` is the canonical query; per-crate
 # breakdowns are recorded in CLAUDE.md's "Current development
 # status" section.
@@ -452,8 +446,8 @@ Several Knomosis primitives are implemented in both Lean and Rust:
     opaque plus the Rust adaptor (`knomosis-verify-secp256k1`,
     RH-A.1).
   * **CBE encoding of `Action`** — Lean's
-    `LegalKernel/Encoding/*.lean` plus the Rust host's CBE consumer
-    (`knomosis-host`, RH-C; `knomosis-l1-ingest`, RH-B).
+    `LegalKernel/Encoding/*.lean` plus the Rust encoder
+    (`knomosis-action`).
   * **Event encoding** — Lean's `Encodable Event`
     (`LegalKernel/Encoding/Event.lean`) is the byte authority,
     pinned byte-for-byte by `knomosis-indexer`'s decoder and lifted

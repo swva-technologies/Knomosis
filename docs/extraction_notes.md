@@ -188,17 +188,12 @@ name the precise swap-points and consuming theorems.
   * **Lean swap-point.**  Not a Lean opaque; surfaces as the
     confirmation-depth parameter consumed by
     `Bridge.Finalisation.isFinalised`
-    (`LegalKernel/Bridge/Finalisation.lean`) and the L1
-    ingestor's `--confirmation-depth` operator knob.
+    (`LegalKernel/Bridge/Finalisation.lean`).
   * **Production runtime adaptor.**
-    `runtime/knomosis-l1-ingest::reorg::ReorgWindow` (Workstream
-    RH-B) implements a sliding-window re-org tracker; logs are
-    fetched by **block hash** (EIP-234's
-    `eth_getLogs.blockHash` parameter), not by number, so an
-    L1 re-org racing the header→logs sequence resolves to a
-    typed error rather than wrong-fork logs being processed.
-    Deep re-orgs (depth > window) surface as
-    `WatcherError::Reorg` and halt the daemon loudly.
+    `runtime/knomosis-l1` reads a turn's entries when the turn opens,
+    at least 64 blocks after L1 fixed them.  If L1 dropped one of
+    them after that, following the turn again cuts the log there
+    (`Runtime.History.follow`).
   * **L1 contract surface.**
     `KnomosisBridge.submitStateRoot(...)` accepts only
     sequencer-attested state roots; `withdrawWithProof(...)`
@@ -209,7 +204,7 @@ name the precise swap-points and consuming theorems.
     (E-D.3 monotonicity) and the cross-stack finalisation
     invariant in `solidity/test/KnomosisBridge.t.sol`.
   * **Originating workstream.**  Workstream D.3 (finalisation
-    policy); operational mitigation in Workstream RH-B.
+    policy); operational mitigation in plan unit DA.6c.
   * **Failure mode.**  A finality violation (re-org deeper
     than `N`) cannot retroactively undo a redeemed withdrawal
     because L1 redemption is itself an L1 transaction subject

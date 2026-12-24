@@ -43,22 +43,6 @@
 //! | 24  | `ReclaimAmmReserves`      | `r, amount, reserve_actor, pool_actor` |
 //! | 25  | `ReserveSwap`             | `from_resource, to_resource, user, amount_in, min_amount_out, reserve_actor` |
 //!
-//! ## What this crate models
-//!
-//! The L1 ingestor emits `RegisterIdentity` (first-time identity
-//! registrations), `ReplaceKey` (key rotations), and — with the
-//! opt-in `--materialise-deposits` flag (Workstream SB.9) —
-//! `Deposit` / `DepositWithFee` (the materialised L1 deposit
-//! credits; see `translation::preview_ingest_materialising`).
-//! Every other constructor's tag definition is included so the
-//! byte-level encoder covers the full tag table and future work units extend this enum without
-//! breaking ABI.
-//!
-//! `Withdraw` (tag 14) is sketched here for forward-compatibility;
-//! the ingestor never emits it (withdrawals originate on the L2).
-//! `TopUpActionBudget` (tag 20) is likewise there for encoder
-//! completeness: users sign it on the L2.
-//!
 //! ## Mathematical contract
 //!
 //! For every `Action` constructed via this enum, the byte output of
@@ -93,10 +77,6 @@ pub type Nonce = u128;
 /// `Bridge.DepositId`.
 pub type DepositId = u64;
 
-/// 64-bit withdrawal-id — abbreviation for Lean's
-/// `Bridge.WithdrawalId`.
-pub type WithdrawalId = u64;
-
 /// A 20-byte big-endian Ethereum address.  Mirrors Lean's
 /// `Bridge.EthAddress` (`Fin (2^160)`).  Stored as a `[u8; 20]` so
 /// the byte layout is unambiguous at the encoding boundary; the
@@ -107,9 +87,6 @@ pub type WithdrawalId = u64;
 pub struct EthAddress(pub [u8; 20]);
 
 impl EthAddress {
-    /// The zero EthAddress (`0x000...`).
-    pub const ZERO: Self = Self([0u8; 20]);
-
     /// Construct from a 20-byte slice; returns `None` if `bytes`
     /// is not exactly 20 bytes.
     #[must_use]
@@ -127,26 +104,12 @@ impl EthAddress {
     pub fn as_bytes(&self) -> &[u8; 20] {
         &self.0
     }
-
-    /// Hex representation (no `0x` prefix, lowercase) — used by
-    /// diagnostic logging.
-    #[must_use]
-    pub fn to_hex(&self) -> String {
-        let mut s = String::with_capacity(40);
-        for b in self.0 {
-            // `format!` would allocate; manual is exact-length.
-            s.push(hex_nibble(b >> 4));
-            s.push(hex_nibble(b & 0x0f));
-        }
-        s
-    }
 }
 
 /// A 33-byte SEC1-compressed secp256k1 public key.  Lean's
-/// `PublicKey` is `ByteArray`-typed (unbounded); the bridge-actor
-/// flow always uses 33-byte compressed keys, but the type stays
-/// open-ended in this crate to mirror the Lean unbounded form
-/// and let test fixtures cover sub-/over-length keys.
+/// `PublicKey` is a `ByteArray` of any length, and so is this: the empty
+/// key switches an account's signature off, and the ledger refuses the
+/// other lengths.
 #[derive(Clone, Debug, Eq, PartialEq, Hash)]
 pub struct PublicKey(pub Vec<u8>);
 
@@ -167,11 +130,6 @@ impl PublicKey {
 /// Knomosis Action — Rust mirror of Lean's `Authority.Action`
 /// inductive.  Tag-equivalent: the encoder writes the constructor
 /// tag as a CBE uint matching the table above.
-///
-/// The L1 ingestor only constructs `RegisterIdentity` /
-/// `ReplaceKey` variants today; the remaining variants are
-/// included so the encoder's match is exhaustive and the type
-/// surface mirrors the Lean side exactly.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum Action {
     /// `transfer(r, sender, receiver, amount)`.  Tag 0.
@@ -242,8 +200,7 @@ pub enum Action {
         /// The total reward to distribute proportionally.
         total_reward: Amount,
     },
-    /// `registerIdentity(actor, pk)`.  Tag 12.  Emitted by the
-    /// ingestor on first-time `RegisteredECDSA` events.
+    /// `registerIdentity(actor, pk)`.  Tag 12.
     RegisterIdentity {
         /// The newly-assigned actor id.
         actor: ActorId,
@@ -251,9 +208,7 @@ pub enum Action {
         pk: PublicKey,
     },
     /// `deposit(r, recipient, amount, depositId)`.  Tag 13.
-    /// Emitted by the ingestor for `DepositInitiated` events when
-    /// deposit materialisation is enabled (`--materialise-deposits`,
-    /// Workstream SB.9); `NoAction` otherwise.
+    /// L1's inbox records it for the bridge's account; nobody signs it.
     Deposit {
         /// The resource id being credited.
         r: ResourceId,
@@ -264,9 +219,7 @@ pub enum Action {
         /// The L1 deposit id.
         deposit_id: DepositId,
     },
-    /// `withdraw(r, sender, amount, recipientL1)`.  Tag 14.  The
-    /// L1 ingestor does *not* emit this; included for encoder
-    /// completeness.
+    /// `withdraw(r, sender, amount, recipientL1)`.  Tag 14.
     Withdraw {
         /// The resource id being debited.
         r: ResourceId,
@@ -283,9 +236,8 @@ pub enum Action {
     /// seedAmount)`.  Tag 19.  An ETH deposit that buys action budget:
     /// `user_amount` credits the recipient, `pool_amount` pays the gas
     /// pool, and the recipient receives one budget unit per gwei of
-    /// `pool_amount - seed_amount`.  Emitted for
-    /// `DepositWithFeeInitiated` events when deposit materialisation
-    /// is enabled (`--materialise-deposits`); `NoAction` otherwise.
+    /// `pool_amount - seed_amount`.  L1's inbox records it for the
+    /// bridge's account; nobody signs it.
     DepositWithFee {
         /// The L2 actor receiving the credit and the budget.
         recipient: ActorId,
@@ -302,8 +254,7 @@ pub enum Action {
     },
     /// `topUpActionBudget(recipient, units)`.  Tag 20.  The signer
     /// pays the gas pool one gwei of L2 ETH per unit, and the recipient
-    /// (the signer or anyone else) receives the units.  Not emitted by
-    /// the ingestor; included for encoder completeness.
+    /// (the signer or anyone else) receives the units.
     TopUpActionBudget {
         /// The L2 actor whose budget is credited.
         recipient: ActorId,
@@ -315,10 +266,6 @@ pub enum Action {
     /// the disabled AMM's frozen L2 reserve balance at one resource
     /// into the gas-pool actor (admissible only once the L1
     /// `emergencyDisableAmm()` kill switch is mirrored on L2).
-    /// Never an L1-ingested event (the sequencer materialises it
-    /// after observing the L1 `AmmDisabled` event); included for
-    /// `Action`-mirror completeness + cross-stack CBE
-    /// byte-equivalence.
     ReclaimAmmReserves {
         /// The swept resource.
         r: ResourceId,
@@ -334,9 +281,7 @@ pub enum Action {
     /// minAmountOut, reserveActor)`.  Tag 25 (Workstream SB).  The
     /// USER-SIGNED L2 swap against the reserve actor's live balances,
     /// priced in-kernel by `AmmMath.getAmountOut` — the one-AMM
-    /// L2-primary topology's user swap.  Never an L1-ingested event;
-    /// included for `Action`-mirror completeness + cross-stack CBE
-    /// byte-equivalence (the Lean->Rust differential pins it).
+    /// L2-primary topology's user swap.
     ReserveSwap {
         /// The resource being swapped in.
         from_resource: ResourceId,
@@ -380,17 +325,6 @@ impl Action {
             Self::ReclaimAmmReserves { .. } => 24,
             Self::ReserveSwap { .. } => 25,
         }
-    }
-}
-
-/// Hex nibble (0..=15 → '0'..='9' | 'a'..='f').  Standalone helper
-/// so neither `format!` nor `to_string` is on the hot path of
-/// the `to_hex` printer.
-fn hex_nibble(n: u8) -> char {
-    match n {
-        0..=9 => (b'0' + n) as char,
-        10..=15 => (b'a' + (n - 10)) as char,
-        _ => '?', // unreachable: `n` is constructed as `byte & 0x0f` or `byte >> 4`
     }
 }
 
@@ -490,7 +424,7 @@ mod tests {
                 r: 0,
                 sender: 0,
                 amount: Amount::from_u64(0),
-                recipient_l1: EthAddress::ZERO
+                recipient_l1: EthAddress([0; 20])
             }
             .tag(),
             14
@@ -558,29 +492,6 @@ mod tests {
         ];
         let addr = EthAddress::from_bytes(&bs).unwrap();
         assert_eq!(addr.as_bytes(), &bs);
-    }
-
-    /// `EthAddress::to_hex` produces 40-character lowercase hex.
-    #[test]
-    fn eth_address_hex_format() {
-        let addr = EthAddress::from_bytes(&[
-            0x00, 0xff, 0xab, 0xcd, 0x01, 0x23, 0x45, 0x67, 0x89, 0xab, 0xcd, 0xef, 0xde, 0xad,
-            0xbe, 0xef, 0xca, 0xfe, 0xba, 0xbe,
-        ])
-        .unwrap();
-        let hex = addr.to_hex();
-        assert_eq!(hex.len(), 40);
-        assert_eq!(hex, "00ffabcd0123456789abcdefdeadbeefcafebabe");
-        assert!(hex
-            .chars()
-            .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit()));
-    }
-
-    /// `EthAddress::ZERO` is all zero bytes.
-    #[test]
-    fn eth_address_zero() {
-        assert_eq!(EthAddress::ZERO.as_bytes(), &[0u8; 20]);
-        assert_eq!(EthAddress::ZERO.to_hex(), "0".repeat(40));
     }
 
     /// `PublicKey::from_bytes` round-trips through `as_bytes`.

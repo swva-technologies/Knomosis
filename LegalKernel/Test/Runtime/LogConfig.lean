@@ -66,34 +66,35 @@ def resolved (log : System.FilePath) (given : LogConfig) : IO LogConfig := do
   | .ok c => pure c
   | .error e => throw <| IO.userError s!"resolve refused: {e}"
 
-/-- The bridge actor and two users, with mock keys. -/
+/-- Two users, with mock keys. -/
 def users : LogConfig :=
-  { full with
-      genesisKeys := [(Bridge.bridgeActor, mockPubKey 0), (10, mockPubKey 10),
-                      (11, mockPubKey 11)] }
+  { full with genesisKeys := [(10, mockPubKey 10), (11, mockPubKey 11)] }
 
-/-- Submission `i`: deposits to fund the users, then transfers back and
-    forth, with a withdrawal every tenth, and an overdraft (refused,
-    so it takes no log index) every seventh. -/
-def submission (i : Nat) (es : ExtendedState) : SignedAction :=
-  let (action, signer) : Action × ActorId :=
-    if i < 2 then
-      (.depositWithFee (if i = 0 then 10 else 11) 100000 (2000 * weiPerBudgetUnit) i 0,
-        Bridge.bridgeActor)
-    else
-      let (a, b) : ActorId × ActorId := if i % 2 = 0 then (10, 11) else (11, 10)
-      if i % 10 = 0 then (.withdraw 0 a 3 Bridge.EthAddress.zero, a)
-      else (.transfer 0 a b (if i % 7 = 0 then 10000000 else 5), a)
-  { action, signer, nonce := expectsNonce es signer
-  , sig := mockSign (mockPubKey signer.toNat) ByteArray.empty }
+/-- Entry `i` of the list: L1 deposits to fund the users, then signed
+    transfers back and forth, with a withdrawal every tenth, and an overdraft
+    (refused, so it takes no log index) every seventh. -/
+def submission (i : Nat) (es : ExtendedState) : LedgerAction :=
+  if i < 2 then
+    ⟨.depositWithFee (if i = 0 then 10 else 11) 100000 (2000 * weiPerBudgetUnit) i 0,
+      Bridge.bridgeActor, .queued⟩
+  else
+    let (a, b) : ActorId × ActorId := if i % 2 = 0 then (10, 11) else (11, 10)
+    let action : Action := if i % 10 = 0 then .withdraw 0 a 3 Bridge.EthAddress.zero
+      else .transfer 0 a b (if i % 7 = 0 then 10000000 else 5)
+    ({ action, signer := a, nonce := expectsNonce es a
+       sig := mockSign (mockPubKey a.toNat) ByteArray.empty } : SignedAction)
 
-/-- Submit `submission i` for `i` in `[lo, hi)`. -/
+/-- Run `submission i` for `i` in `[lo, hi)`, writing the log. -/
 def submitRange (rs0 : RuntimeState) (lo hi : Nat) : IO RuntimeState := do
   let mut rs := rs0
   for i in [lo:hi] do
-    match ← processSignedActionWith mockVerify rs.deploymentId rs (submission i rs.state) with
-    | .ok pr => rs := pr.state
-    | .error _ => pure ()
+    let action := submission i rs.state
+    let position := action.placeFrom rs.next
+    if let .ok state := runtimeStep (rs.config mockVerify) rs.state position action then
+      let next := rs.toCommittedState.advance state action
+      let entry := acceptedEntry rs.prevHash position action next
+      appendEntry rs.logPath entry
+      rs := rs.advance next entry
   return rs
 
 /-- Bootstrap from the log at `log` with the settings `given`. -/

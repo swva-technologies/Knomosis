@@ -21,10 +21,10 @@
 use std::path::PathBuf;
 use std::str::FromStr;
 
-use knomosis_amount::Amount;
-use knomosis_l1_ingest::policy_table::{
+use knomosis_action::policy_table::{
     decode, hash_encoding, KindGrant, PolicyRow, PolicyRule, PolicyTable, POLICY_TABLE_DOMAIN,
 };
+use knomosis_amount::Amount;
 use serde::Deserialize;
 
 const EXPECTED_IDENTIFIER: &str = "knomosis/policy-table/v1";

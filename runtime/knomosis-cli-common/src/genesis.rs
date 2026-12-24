@@ -35,6 +35,9 @@ impl FromStr for GenesisKey {
         let actor = actor
             .parse()
             .map_err(|e| format!("actor '{actor}' is not a u64: {e}"))?;
+        if actor == 0 {
+            return Err("actor 0 is the bridge, which has no key".into());
+        }
         if hex.len() != 66 || !hex.bytes().all(|b| b.is_ascii_hexdigit()) {
             return Err("the key must be 66 hex digits (33 bytes)".into());
         }
@@ -80,7 +83,7 @@ mod tests {
     fn entries_parse_in_one_form() {
         let mut keys = Vec::new();
         let hex = format!("02{}", "AB".repeat(32));
-        add_genesis_key(&mut keys, &format!("0:{hex}")).unwrap();
+        add_genesis_key(&mut keys, &format!("7:{hex}")).unwrap();
         add_genesis_key(&mut keys, &format!("10:{hex}")).unwrap();
         assert_eq!(keys[0].key[..2], [0x02, 0xab]);
         assert_eq!(
@@ -93,6 +96,7 @@ mod tests {
         for bad in [
             "11".to_string(),
             format!("x:{hex}"),
+            format!("0:{hex}"),
             "11:02ab".to_string(),
             format!("11:04{}", "11".repeat(32)),
             format!("11:02{}", "zz".repeat(32)),

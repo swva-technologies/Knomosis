@@ -55,7 +55,7 @@ k256 = { workspace = true }
 sha3 = { workspace = true }
 # `thiserror` derives our typed errors with `Display` /
 # `std::error::Error` impls and `#[from]` conversions.  Same
-# discipline as knomosis-host and knomosis-l1-ingest.
+# discipline as knomosis-host.
 thiserror = { workspace = true }
 # `tracing` is the structured-logging API.
 tracing = { workspace = true }

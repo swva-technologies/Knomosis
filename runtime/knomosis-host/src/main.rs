@@ -24,9 +24,11 @@ use knomosis_host::listener::HandlerConfig;
 use knomosis_host::server::{Server, ServerConfigBuilder};
 use knomosis_host::tls::TlsConfigBuilder;
 use knomosis_host::{HOST_IDENTIFIER, PROTOCOL_VERSION};
-use knomosis_kernel_process::KernelCommand;
+use knomosis_kernel_process::{KernelCommand, KernelProcess};
 use tracing::{error, info, warn, Level};
 
+#[cfg(unix)]
+use knomosis_host::l1_socket::L1Socket;
 #[cfg(unix)]
 use knomosis_host::listener::unix::UnixListener;
 
@@ -82,8 +84,8 @@ fn main() -> ExitCode {
     );
 
     // 4. Construct kernel.
-    let kernel: Box<dyn Kernel> = match build_kernel(&cfg) {
-        Ok(k) => k,
+    let (kernel, process) = match build_kernel(&cfg) {
+        Ok(built) => built,
         Err(e) => {
             error!(error = ?e, "kernel construction failed");
             return ExitCode::from(OperatorExitCode::OperatorAction.as_i32() as u8);
@@ -148,6 +150,18 @@ fn main() -> ExitCode {
         }
     }
 
+    #[cfg(unix)]
+    if let (Some(path), Some(process)) = (&cfg.l1_socket, process) {
+        match L1Socket::bind(path) {
+            // It serves until the process ends, like the server.
+            Ok(socket) => drop(std::thread::spawn(move || socket.serve(&process))),
+            Err(e) => {
+                error!(path = ?path, error = ?e, "L1 socket bind failed");
+                return ExitCode::from(OperatorExitCode::OperatorAction.as_i32() as u8);
+            }
+        }
+    }
+
     let server_config = match builder.build(kernel) {
         Ok(c) => c,
         Err(e) => {
@@ -158,7 +172,7 @@ fn main() -> ExitCode {
 
     // 6. Run.  No custom signal handlers — Ctrl-C delivers the
     //    default libc behaviour (immediate process termination).
-    //    Like `knomosis-l1-ingest`, the canonical operator pattern
+    //    The canonical operator pattern
     //    is to wrap with a supervisor (systemd / runit / etc.)
     //    that handles signals and restart policy.  The internal
     //    `stop` flag is plumbed throughout so a future
@@ -170,19 +184,22 @@ fn main() -> ExitCode {
     ExitCode::from(OperatorExitCode::Success.as_i32() as u8)
 }
 
+/// The kernel, and the Lean one's process for `--l1-socket`.
+type BuiltKernel = (Box<dyn Kernel>, Option<Arc<KernelProcess>>);
+
 /// Build the kernel implementation from the validated config.
 ///
 /// Per the validation rules: either `use_mock_kernel = true`
 /// (MockKernel) or `knomosis_binary` + `knomosis_log` are both set
 /// (PersistentKernel).  The validation step has already gated out
 /// the inconsistent cases.
-fn build_kernel(cfg: &Config) -> Result<Box<dyn Kernel>, KernelBuildError> {
+fn build_kernel(cfg: &Config) -> Result<BuiltKernel, KernelBuildError> {
     if cfg.use_mock_kernel {
         info!("constructing MockKernel (test / dev mode)");
         if cfg.action_cost.is_some() {
             warn!("the MockKernel keeps no budgets; --action-cost has no effect on it");
         }
-        Ok(Box::new(MockKernel::new()))
+        Ok((Box::new(MockKernel::new()), None))
     } else {
         let binary = cfg
             .knomosis_binary
@@ -206,10 +223,9 @@ fn build_kernel(cfg: &Config) -> Result<Box<dyn Kernel>, KernelBuildError> {
             allow_fallback_crypto: cfg.allow_fallback_crypto,
         };
         info!(?binary, ?log, ?settings, "starting the kernel");
-        Ok(Box::new(PersistentKernel::start(
-            KernelCommand::new(binary, log),
-            &settings,
-        )?))
+        let kernel = PersistentKernel::start(KernelCommand::new(binary, log), &settings)?;
+        let process = kernel.process();
+        Ok((Box::new(kernel), Some(process)))
     }
 }
 
@@ -283,7 +299,7 @@ mod tests {
         cfg.use_mock_kernel = true;
         cfg.action_cost = Some(1);
         cfg.validate().unwrap();
-        let kernel = build_kernel(&cfg).unwrap();
+        let kernel = build_kernel(&cfg).unwrap().0;
         let sa = transfer_signed_action(10);
         for _ in 0..3 {
             assert_eq!(kernel.submit(&sa).verdict, Verdict::Ok);
@@ -323,6 +339,7 @@ mod tests {
         cfg.tcp_listen = Some("127.0.0.1:0".parse().unwrap());
         cfg.knomosis_binary = Some(binary);
         cfg.knomosis_log = Some(dir.join("k.log"));
+        cfg.l1_socket = Some(dir.join("l1.sock"));
         cfg
     }
 

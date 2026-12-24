@@ -128,9 +128,7 @@ pub enum AdmissionStage {
     /// reachable without waiting for L1 finalization.
     Sequenced = 2,
     /// L1 has finalized the block containing this action up to
-    /// L1 finalization assumptions (~12 blocks for Ethereum
-    /// mainnet, per `knomosis-cli-common::paths::
-    /// DEFAULT_L1_CONFIRMATION_DEPTH`).  Strongest stage: the
+    /// L1's finality.  Strongest stage: the
     /// action is irreversible under L1's safety model.
     Finalized = 3,
 }

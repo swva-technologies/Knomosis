@@ -8,8 +8,6 @@
 //! Verdict enum mirroring the wire-format byte discriminator.
 //!
 //! See `docs/abi.md` §10 for the canonical wire-format table.
-//! Mirrors `knomosis-l1-ingest/src/submitter.rs::Verdict` byte-for-byte
-//! so the two crates form a closed contract.
 //!
 //! ## `Verdict::Ok` and the admission-stage ladder
 //!
@@ -93,7 +91,7 @@ impl Verdict {
     /// Decode from the wire-format byte.  Returns `None` for
     /// unrecognised values.
     ///
-    /// Used by clients (e.g. `knomosis-l1-ingest`'s submitter) when
+    /// Used by clients when
     /// reading the host's response byte; recognised values map to
     /// the corresponding variant.
     #[must_use]

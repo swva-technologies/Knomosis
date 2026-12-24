@@ -15,14 +15,12 @@
 # the CORE read/submit/event stack:
 #
 #   knomosis-host          (L2 sequencer front-end; writes the event log)
+#   knomosis-l1            (follows the inbox contract; the ledger takes its
+#                           keys, deposits and queued actions from it, and
+#                           opens each turn with them)
 #   knomosis-event-subscribe (tails the log; serves the SUBSCRIBE stream)
 #   knomosis-indexer       (subscribes; builds the SQLite read model)
 #   knomosis-gateway       (fronts host+subscribe+indexer for Licio; auth on)
-#
-# and — only when a Sepolia RPC + a funded bridge-actor keystore are provided
-# via env — the L1-anchoring daemon:
-#
-#   knomosis-l1-ingest       (watches the L1 bridge/registry; feeds the host)
 #
 # The gateway is served PLAINTEXT for a server-to-server Licio Hono BFF by
 # default (the bearer token stays server-side).  For a browser-direct client,
@@ -70,18 +68,14 @@ ACTION_COST="${ACTION_COST:-1}"
 # verifier).  Build the release binary with scripts/verify_release_crypto.sh, or
 # set ALLOW_FALLBACK_CRYPTO=1 for a local smoke run (never for a deployment).
 ALLOW_FALLBACK_CRYPTO="${ALLOW_FALLBACK_CRYPTO:-0}"
-# Genesis key registry.  Admission requires a registered signer, so a
-# deployment whose genesis registers no key admits nothing.  The bridge
-# actor's key (derived from BRIDGE_ACTOR_KEYSTORE when set) is registered
-# automatically; GENESIS_KEYS adds more, space-separated ACTOR:PUBKEYHEX
-# entries (33-byte SEC1-compressed secp256k1 keys).
+# Keys registered at genesis, as space-separated ACTOR:PUBKEYHEX entries
+# (33-byte SEC1-compressed secp256k1 keys).  Everyone else registers a key
+# through the L1 inbox.
 GENESIS_KEYS="${GENESIS_KEYS:-}"
 
-# L1 anchoring (optional).  Set SEPOLIA_RPC_URL + BRIDGE_ACTOR_KEYSTORE to run
-# knomosis-l1-ingest.
-SEPOLIA_RPC_URL="${SEPOLIA_RPC_URL:-}"
-BRIDGE_ACTOR_KEYSTORE="${BRIDGE_ACTOR_KEYSTORE:-}"
-CONFIRMATION_DEPTH="${CONFIRMATION_DEPTH:-12}"
+# The node knomosis-l1 follows the inbox through, http://host[:port][/path].
+# The ledger believes it, so run your own.
+L1_RPC_URL="${L1_RPC_URL:-}"
 
 # ---------------------------------------------------------------------------
 log()  { echo "[l2-stack] $*"; }
@@ -98,9 +92,10 @@ if [ "${1:-}" = "--help" ] || [ "${1:-}" = "-h" ]; then usage; fi
 # Prerequisites
 # ---------------------------------------------------------------------------
 need jq
+[ -n "${L1_RPC_URL}" ] || die "set L1_RPC_URL to an L1 node: the ledger opens no turn without it" 2
 [ -f "${MANIFEST}" ] || die "manifest not found: ${MANIFEST} (run 'make deploy-sepolia' first)" 2
 [ -x "${KNOMOSIS_BIN}" ] || die "knomosis binary not found/executable: ${KNOMOSIS_BIN} (run 'lake build')" 2
-for b in knomosis-host knomosis-event-subscribe knomosis-indexer knomosis-gateway; do
+for b in knomosis-host knomosis-l1 knomosis-event-subscribe knomosis-indexer knomosis-gateway; do
     [ -x "${RUST_BIN_DIR}/${b}" ] || die "daemon not found: ${RUST_BIN_DIR}/${b} (run 'cd runtime && cargo build --release')" 2
 done
 
@@ -111,7 +106,7 @@ mf() { jq -er "$1" "${MANIFEST}"; }
 DEPLOYMENT_ID="$(mf '.deploymentId')" || die "manifest missing .deploymentId"
 CHAIN_ID="$(mf '.chainId')"           || die "manifest missing .chainId"
 BRIDGE_ADDR="$(mf '.contracts.KnomosisBridge')"
-REGISTRY_ADDR="$(mf '.contracts.KnomosisIdentityRegistry')"
+INBOX_ADDR="$(mf '.contracts.KnomosisInbox')" || die "manifest missing .contracts.KnomosisInbox"
 
 log "manifest:      ${MANIFEST}"
 log "network:       $(mf '.network') (chainId ${CHAIN_ID})"
@@ -144,7 +139,7 @@ mkdir -p "${RUNDIR}"
 EVENT_LOG="${RUNDIR}/knomosis-l2.log"
 INDEXER_DB="${RUNDIR}/indexer.sqlite"
 TOKEN_FILE="${RUNDIR}/gateway-token"
-INGEST_STATE="${RUNDIR}/l1-ingest.state"
+L1_SOCKET="${RUNDIR}/l1.sock"
 
 if [ -z "${GW_TOKEN}" ]; then
     GW_TOKEN="$(head -c 24 /dev/urandom | od -An -tx1 | tr -d ' \n')"
@@ -213,27 +208,21 @@ HOST_ARGS=(
     --knomosis-binary "${KNOMOSIS_BIN}"
     --deployment-id "${DEPLOYMENT_ID}"
     --action-cost "${ACTION_COST}"
+    --l1-socket "${L1_SOCKET}"
     --persistent-connections
 )
 if [ "${ALLOW_FALLBACK_CRYPTO}" = "1" ]; then
     log "WARNING: ALLOW_FALLBACK_CRYPTO=1, the host will drive a fallback-crypto kernel"
     HOST_ARGS+=(--insecure-allow-fallback-crypto)
 fi
-ALL_GENESIS_KEYS=()
-if [ -n "${BRIDGE_ACTOR_KEYSTORE}" ]; then
-    BRIDGE_GENESIS_KEY="$("${RUST_BIN_DIR}/knomosis-l1-ingest" --print-genesis-key "${BRIDGE_ACTOR_KEYSTORE}")" \
-        || die "could not derive the bridge actor's genesis key from ${BRIDGE_ACTOR_KEYSTORE}"
-    ALL_GENESIS_KEYS+=("${BRIDGE_GENESIS_KEY}")
-fi
-for k in ${GENESIS_KEYS}; do ALL_GENESIS_KEYS+=("${k}"); done
-if [ ${#ALL_GENESIS_KEYS[@]} -eq 0 ]; then
-    log "WARNING: no genesis keys (set BRIDGE_ACTOR_KEYSTORE or GENESIS_KEYS); no signed action will be admitted."
-fi
 GENESIS_KEY_ARGS=()
-for k in "${ALL_GENESIS_KEYS[@]}"; do GENESIS_KEY_ARGS+=(--genesis-key "${k}"); done
+for k in ${GENESIS_KEYS}; do GENESIS_KEY_ARGS+=(--genesis-key "${k}"); done
 HOST_ARGS+=("${GENESIS_KEY_ARGS[@]}")
 spawn host "${RUST_BIN_DIR}/knomosis-host" "${HOST_ARGS[@]}"
 wait_tcp "${HOST_ADDR}" || die "host did not open ${HOST_ADDR}"
+
+spawn l1 "${RUST_BIN_DIR}/knomosis-l1" \
+    --l1-rpc "${L1_RPC_URL}" --inbox "${INBOX_ADDR}" --host-socket "${L1_SOCKET}"
 
 SUB_ARGS=(
     --listen "${SUBSCRIBE_ADDR}"
@@ -263,24 +252,6 @@ GW_ARGS=(
 [ -n "${GW_CORS_ORIGIN}" ] && GW_ARGS+=(--cors-origin "${GW_CORS_ORIGIN}")
 spawn gateway "${RUST_BIN_DIR}/knomosis-gateway" "${GW_ARGS[@]}"
 wait_tcp "${GW_LISTEN}" || die "gateway did not open ${GW_LISTEN}"
-
-# ---------------------------------------------------------------------------
-# Optional L1-anchoring daemon
-# ---------------------------------------------------------------------------
-if [ -n "${SEPOLIA_RPC_URL}" ] && [ -n "${BRIDGE_ACTOR_KEYSTORE}" ]; then
-    spawn l1-ingest "${RUST_BIN_DIR}/knomosis-l1-ingest" \
-        --l1-rpc "${SEPOLIA_RPC_URL}" \
-        --bridge-contract "${BRIDGE_ADDR}" \
-        --identity-registry "${REGISTRY_ADDR}" \
-        --bridge-actor-keystore "${BRIDGE_ACTOR_KEYSTORE}" \
-        --state-file "${INGEST_STATE}" \
-        --knomosis-host-tcp "${HOST_ADDR}" \
-        --deployment-id "${DEPLOYMENT_ID}" \
-        --confirmation-depth "${CONFIRMATION_DEPTH}" \
-        --emit-signer-hints
-else
-    log "L1-ingest NOT started (set SEPOLIA_RPC_URL + BRIDGE_ACTOR_KEYSTORE to bridge L1 deposits)."
-fi
 
 # ---------------------------------------------------------------------------
 # Ready — print the Licio connection info

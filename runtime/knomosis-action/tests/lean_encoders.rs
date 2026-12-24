@@ -15,10 +15,10 @@
 
 use std::path::Path;
 
+use knomosis_action::action::{Action, EthAddress, PublicKey};
+use knomosis_action::encoding::{encode_action, encode_signed_action};
+use knomosis_action::typed_action::signing_input;
 use knomosis_amount::Amount;
-use knomosis_l1_ingest::action::{Action, EthAddress, PublicKey};
-use knomosis_l1_ingest::encoding::{encode_action, encode_signed_action};
-use knomosis_l1_ingest::typed_action::signing_input;
 use serde::Deserialize;
 
 const CORPUS: &str = "../../solidity/test/CrossCheck/fixtures/signing_input.json";

@@ -26,7 +26,7 @@
 //!     Ok).  `knomosis-kernel-bench`, which drives the real kernel,
 //!     funds its accounts with deposits instead.
 //!   * **Pre-signed transfers.**  `transfer_count` valid
-//!     [`knomosis_l1_ingest::action::Action::Transfer`] payloads,
+//!     [`knomosis_action::action::Action::Transfer`] payloads,
 //!     each signed with the sender's actor key.  Senders /
 //!     receivers / amounts cycle deterministically so the workload
 //!     is uniform over the actor set.  Each transfer's nonce is
@@ -49,16 +49,16 @@
 //!     average; we cap at 256 attempts before returning an error.
 //!   * The signing-input bytes for each generated transfer match
 //!     Lean's `Authority.signingInput` byte-for-byte
-//!     (via `knomosis-l1-ingest::typed_action::signing_input`).  The
+//!     (via `knomosis-action::typed_action::signing_input`).  The
 //!     emitted `SignedAction` bytes are therefore wire-compatible
 //!     with a real Lean-side kernel.
 
 use std::sync::Arc;
 
-use knomosis_l1_ingest::action::{Action, ActorId, Amount, Nonce, ResourceId};
-use knomosis_l1_ingest::encoding::{encode_signed_action, EncodeError};
-use knomosis_l1_ingest::key::{BridgeActorKey, KeyError};
-use knomosis_l1_ingest::typed_action::signing_input;
+use knomosis_action::action::{Action, ActorId, Amount, Nonce, ResourceId};
+use knomosis_action::encoding::{encode_signed_action, EncodeError};
+use knomosis_action::key::{ActionKey, InvalidKey};
+use knomosis_action::typed_action::signing_input;
 use sha3::{Digest, Keccak256};
 
 /// Default per-actor genesis balance.  Each transfer moves `1` unit;
@@ -77,9 +77,7 @@ pub const ACTOR_SCALAR_DOMAIN: &[u8] = b"knomosis-bench/v1/actor-scalar";
 
 /// secp256k1 group order (`n`) in big-endian bytes.  Used by the
 /// rejection-sampling loop in [`actor_private_scalar`] to reject
-/// candidate scalars `>= n` (which `k256` rejects as
-/// `KeyError::InvalidScalar` anyway, but checking upfront avoids
-/// the wasted k256 round-trip).
+/// candidate scalars `>= n`, which are no [`ActionKey`].
 const SECP256K1_ORDER_BE: [u8; 32] = [
     0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFE,
     0xBA, 0xAE, 0xDC, 0xE6, 0xAF, 0x48, 0xA0, 0x3B, 0xBF, 0xD2, 0x5E, 0x8C, 0xD0, 0x36, 0x41, 0x41,
@@ -130,10 +128,10 @@ pub enum FixtureError {
     /// bound.  Unreachable on 64-bit hosts.
     #[error("deployment_id length {0} exceeds canonical-encoding bound")]
     DeploymentIdTooLarge(usize),
-    /// Wraps a `KeyError` from `knomosis-l1-ingest::key`.
+    /// Wraps an [`InvalidKey`].
     #[error("key construction failed: {0}")]
-    Key(#[from] KeyError),
-    /// Wraps an `EncodeError` from `knomosis-l1-ingest::encoding`.
+    Key(#[from] InvalidKey),
+    /// Wraps an `EncodeError` from `knomosis-action::encoding`.
     #[error("encoding failed: {0}")]
     Encode(#[from] EncodeError),
 }
@@ -351,11 +349,11 @@ pub fn generate(config: &FixtureConfig) -> Result<Fixture, FixtureError> {
 
     // 1. Build the actor keys.  Stored on the stack (small;
     //    33 bytes × actor_count) so we can iterate fast.
-    let mut actor_keys: Vec<BridgeActorKey> = Vec::with_capacity(config.actor_count);
+    let mut actor_keys: Vec<ActionKey> = Vec::with_capacity(config.actor_count);
     let mut actor_pubkeys: Vec<[u8; 33]> = Vec::with_capacity(config.actor_count);
     for actor_index in 0..config.actor_count {
         let scalar = actor_private_scalar(config.seed, actor_index)?;
-        let key = BridgeActorKey::from_private_bytes(&scalar)?;
+        let key = ActionKey::from_private_bytes(&scalar)?;
         actor_pubkeys.push(key.public_key_compressed());
         actor_keys.push(key);
     }
@@ -399,7 +397,7 @@ pub fn generate(config: &FixtureConfig) -> Result<Fixture, FixtureError> {
         let input_bytes = signing_input(&action, sender, nonce, &config.deployment_id)?;
 
         // Sign keccak256(signing_input).
-        let sig = actor_keys[sender_index].sign_keccak256(&input_bytes)?;
+        let sig = actor_keys[sender_index].sign_keccak256(&input_bytes);
 
         // Emit the SignedAction CBE bytes.
         let wire = encode_signed_action(&action, sender, nonce, &sig)?;
@@ -420,7 +418,7 @@ mod tests {
         DEFAULT_PER_ACTOR_BALANCE, MAX_SCALAR_ATTEMPTS, MAX_SCALAR_ATTEMPT_INDEX,
         SECP256K1_ORDER_BE,
     };
-    use knomosis_l1_ingest::action::Amount;
+    use knomosis_action::action::Amount;
 
     /// Default config has the documented per-actor balance.
     #[test]
@@ -634,7 +632,7 @@ mod tests {
         // sender's nonces are 0, 1, 2 in arrival order.
         let mut seen_per_actor: Vec<Vec<u128>> = vec![Vec::new(); cfg.actor_count];
         for payload in fixture.payloads.iter() {
-            // We use a known layout from knomosis-l1-ingest's encoder
+            // We use a known layout from knomosis-action's encoder
             // to extract the sender + nonce: this is brittle to
             // encoder changes, but the test enforces a contract
             // we want to know about if it drifts.  See encoding.rs

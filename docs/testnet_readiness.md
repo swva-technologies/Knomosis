@@ -19,7 +19,7 @@ and `docs/economic_incentive_analysis.md`.
 | Component | Crate / artefact | Role |
 |-----------|------------------|------|
 | **Sequencer / network adaptor** | `knomosis-host` | TCP/TLS/Unix listener; admission + bounded queue + two-tier DRR fair scheduler (`--scheduler drr`); `PersistentKernel` over one `knomosis serve` process |
-| **L1 ingest** | `knomosis-l1-ingest` | L1 event watcher; ABI decoder; re-org tolerance; raw-TCP submitter |
+| **L1 follower** | `knomosis-l1` | Reads each turn's queue and deposits from the inbox's logs and gives them to the ledger |
 | **Event subscription** | `knomosis-event-subscribe` | log-tail reader → `extract-events`; bounded-lag eviction |
 | **Indexer** | `knomosis-indexer` | SQLite event indexer; balance / budget / pool views |
 | **Gateway** | `knomosis-gateway` | HTTP/JSON + SSE BFF fronting host+subscribe+indexer for the Licio client (reads / submit / event stream); fail-closed bearer auth |
@@ -39,7 +39,7 @@ and the SVC step-VM + SC SMT cross-stack corpora.
   ┌──────────────────────────────┐      ┌──────────────────────────┐
   │ KnomosisBridge (custody)      │◄─────┤ knomosis-host (sequencer)│
   │ KnomosisInbox                 │      │   admit → commit         │
-  │ KnomosisClaimChain + Refuter  │◄────►│ knomosis-l1-ingest       │
+  │ KnomosisClaimChain + Refuter  │◄────►│ knomosis-l1              │
   │ KnomosisSequencerStake        │      │ knomosis-indexer (views) │
   │ AmmDisasterRecoveryMultisig   │      │ knomosis-event-subscribe │
   └──────────────────────────────┘      └──────────────────────────┘
@@ -159,19 +159,14 @@ and the SVC step-VM + SC SMT cross-stack corpora.
 - [x] Adversarial fuzzing of the untrusted-input boundaries (security
       review §4.3).  **Two layers, both CI-wired:**
       (1) *stable proptest* (`ci-rust.yml`) — never-panics property fuzz
-      over the l1-ingest ABI decoder (both the arbitrary-log path AND a
-      targeted arm that seeds every real event-signature `topic0` so the
-      deeper per-event ABI decode — fixed-word reads, dynamic-`bytes`
-      length prefixes, indexed-topic arity — is driven with truncated /
-      over-long / wrong-arity payloads, i.e. the deposit paths that
-      credit L2 balances), the host frame reader (the v1 body path AND
+      over the reader of the inbox's logs, the host frame reader (the v1 body path AND
       the full Rung-1 negotiated + hinted `read_request` state machine
       `handle_connection` actually calls), and the indexer decoder +
       two-pass dispatch (all-tag + overflow amounts); the SMT verifier
       has adversarial size-discipline tests.
       (2) *coverage-guided libFuzzer* — the `knomosis-fuzz` crate
       (`runtime/fuzz/`) drives `cargo-fuzz` at the host frame reader, the
-      l1-ingest ABI decoder, and the indexer decoder, on the dedicated
+      reader of the inbox's logs, and the indexer decoder, on the dedicated
       nightly `ci-fuzz.yml` lane (`fuzz-build` API-drift guard on every
       PR + a bounded per-target `fuzz-smoke`, longer on a weekly
       schedule; crash/OOM/hang reproducers uploaded as artifacts).  The
@@ -214,8 +209,8 @@ testnet today.
 4. ~~**Adversarial fuzzing** of the untrusted-input boundaries.~~
    **Shipped** (§3.6): stable never-panics proptest (`ci-rust.yml`) +
    coverage-guided cargo-fuzz/libFuzzer (`runtime/fuzz/`, the nightly
-   `ci-fuzz.yml` lane) over the host frame reader, l1-ingest ABI
-   decoder, and indexer decoder; SMT size-discipline adversarial tests.
+   `ci-fuzz.yml` lane) over the host frame reader, the
+   reader of the inbox's logs, and the indexer decoder; SMT size-discipline adversarial tests.
 5. The **independent external audit** (the §20 scope) — the gate to
    *mainnet*, strongly advisable before a value-bearing testnet.  The
    internal deep review (§21) has remediated 5 contract defects ahead of

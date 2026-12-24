@@ -73,7 +73,7 @@ the cited Lean / Solidity / Rust code; this document tracks it.
 > appears — it would not be representable.
 >
 > **Rust decoders narrow deliberately.**  `knomosis-indexer`,
-> `knomosis-host` and `knomosis-l1-ingest` represent an `Amount` as
+> `knomosis-host` and `knomosis-action` represent an `Amount` as
 > `u128`, so they REJECT a wire value whose high 16 bytes are
 > non-zero (`AmountTooWide`) rather than truncating.  Truncation is
 > the defect being removed; a read view that says it cannot read a
@@ -414,17 +414,9 @@ round-trip lemma.
 Workstream B (Ethereum integration §6) adds `Action.registerIdentity`
 at frozen index 12.  The constructor enables the bridge actor to
 register a new `(actor, pk)` mapping in the `KeyRegistry` for
-addresses that have just been assigned an `ActorId` by the
-`AddressBook`.
-
-The action's authority-layer effect (registry insertion) is
-distinct from `replaceKey` (which is signed by the *old* key);
-the bridge runtime distinguishes the two by checking the
-`AddressBook` lookup before generating the action.  Deployments
-that grant the bridge actor `registerIdentity` authority
-(via `AuthorityPolicy.union` with `bridgePolicy`) thereby permit
-first-time identity registration without granting general
-key-rotation permission.
+an address without one.  The bridge has no key, so nobody signs it: an
+account sets its first key by queueing a `replaceKey` in `KnomosisInbox`,
+and plan unit AD.8 deletes this constructor.
 
 ### 5.3 The `Event` constructors
 
@@ -751,8 +743,8 @@ sig    := (r ‖ s ‖ v)          -- 65 bytes: 32 + 32 + 1
     33-byte SEC1-compressed key — so a signature whose `v` names
     the wrong candidate point is refused off-chain exactly as L1
     `ecrecover` would refuse it when the slot is run.  A signer whose low-s normalisation negates `s` flips the
-    recovery parity in lockstep (`knomosis-l1-ingest`'s
-    `BridgeActorKey::sign_prehash`).
+    recovery parity in lockstep (`knomosis-action`'s
+    `ActionKey::sign_keccak256`).
   * The adaptor hashes the message's bytes ITSELF (no
     length-based raw-vs-prehash branching), so the Lean conjunct
     composes with the signer with no convention seam.  (The v1
@@ -847,13 +839,11 @@ sidecar, so a reader needs none of the producer's flags.
         `<LOG>.ammreservecfg` sidecar (PT.2).
   * `--genesis-key <ACTOR:PUBKEYHEX>` (repeatable) — register ACTOR's
         33-byte SEC1-compressed secp256k1 key in the genesis key
-        registry.  Admission requires a registered signer, so without
-        one nothing signed is admissible.  A malformed entry or a
-        repeated actor exits 2.  Persisted to the `<LOG>.genesiskeys`
+        registry.  Every other account sets its key through
+        `KnomosisInbox`.  A malformed entry, a repeated actor or actor 0,
+        the bridge, which has no key, exits 2.  Persisted to the `<LOG>.genesiskeys`
         sidecar.
-        `knomosis-host --genesis-key` forwards the entries, and
-        `knomosis-l1-ingest --print-genesis-key <KEYSTORE>` prints the
-        bridge actor's entry.
+        `knomosis-host --genesis-key` forwards the entries.
 
 Argument semantics:
 
@@ -953,31 +943,41 @@ the client must drain.
 |---|---|---|
 | `0` submit | CBE `SignedAction` | empty; the entry is on disk |
 | `1` state root | `POSITION` | the output of `replay-up-to` |
-| `2` follow | a turn, then its list | the number of log entries, in decimal |
+| `2` follow | a turn (u64), a slot and a lease (u32 each), then the turn's list before that slot | the turn to send next and the number of log entries, in decimal |
 
 A reply is one status byte, then UTF-8 text: `0` success, `1` refused,
-`2` malformed request.  A refused submission's text is
-`InsufficientBudget` (§10.2.2) or `NotAdmissible`.  A request frame longer
+`2` malformed request, `3` no action can be placed now.  A refused submission's text is
+`InsufficientBudget` (§10.2.2) or `NotAdmissible`, or, with status `3`,
+`NoTurnOpen` or `TurnFull`.  A request frame longer
 than 512 KiB ends the process with exit 1.
 
-**Following L1.**  `follow` gives the process what L1 has of a turn that
-has closed (`LegalKernel/Runtime/Follow.lean`).  The turn's list is a
-sequence of parts, in the order of their slots:
+**Following L1.**  `follow` gives the process everything L1 has of a turn
+before a slot (`LegalKernel/Runtime/Follow.lean`).  When a turn opens that
+is the inbox's entries, and the slot is the first one a holder can post in;
+when it has closed, the whole turn.  The list is a sequence of parts, in
+the order of their slots:
 
 | Part | Bytes |
 |---|---|
 | posted slots | `0`, the first slot (u64), their number (u32), 124 bytes each |
 | an inbox entry | `1`, its slot (u64), its account (u64), a length (u32), the action in its short form |
 
-A deposit is an entry of account 0.  Where the log says something else
-than the list, it is cut there, the rest of the list runs, and what the log
-held after the turn runs again behind it, as far as the ledger still
-accepts it.  The next submitted action goes after the turn.  Giving a turn
-twice changes nothing, and the client gives the last closed turn again
-after a restart.
+A deposit is an entry of account 0.  An entry whose bytes are not one
+action does nothing.  Where the log says something else than the list, it
+is cut there, the rest of the list runs, and what the log held after that
+slot runs again behind it, as far as the ledger still accepts it.  Saying
+the same again changes nothing.
 
-**Submitted actions** take the slots after the last one, or the start of
-the next turn if the rest of this one is too short.
+Turns are followed in order.  The answer names the turn the process wants
+next, and a turn past that one does nothing, so a client starts with any
+turn and goes where the answers send it.  After a restart the process wants
+the turn of its last entry again.
+
+**Submitted actions** take the slots after the last one, in the newest
+turn followed.  An action goes behind the turn's entries, so none is
+taken before they are known: the lease is the number of seconds for which
+actions may still go into that turn, and past it the process answers
+`NoTurnOpen` until the client follows a turn again.
 
 **The log.**  The process holds an exclusive lock on the log; a second one
 refuses to start.  Every 256 entries it keeps
@@ -1105,7 +1105,7 @@ TCP / Unix-socket service that accepts CBE-framed `SignedAction`
 requests and forwards them to a configured `Kernel` implementation.
 The wire format below is the canonical contract between
 `knomosis-host` and any client that submits actions to it
-(`knomosis-l1-ingest`, deployment-supplied sequencers, etc.).
+(the gateway, `knomosis-bench`, deployment-supplied sequencers, etc.).
 
 ### 10.1 Wire-frame layout
 
@@ -1158,11 +1158,7 @@ unaffected and keep working) specified in §10.4.2.
 | `0`  | `Ok`            | Kernel admitted the action; L2 state advanced.                  |
 | `1`  | `NotAdmissible` | Kernel rejected the action (precondition false, policy denied). |
 | `2`  | `ParseError`    | Host or kernel could not decode the CBE bytes.                  |
-| `3`  | `Busy`          | Host's worker queue full; client should retry with backoff.     |
-
-The `Busy = 3` verdict is RH-C.4's wire-format extension.  Clients
-predating RH-C must be updated to recognise the new byte; the
-`knomosis-l1-ingest` submitter (RH-B) already does so.
+| `3`  | `Busy`          | Host's worker queue full, or no turn open (§8.2); client should retry with backoff. |
 
 ### 10.2.1 `Verdict::Ok` and the admission-stage ladder
 
@@ -1252,8 +1248,8 @@ the host passes on unchanged.  Base-admissibility failures
 The host keeps no budget ledger of its own and re-implements no part
 of the gate: the in-memory `MockKernel` enforces no budget.  The
 end-to-end test of this path drives a secp256k1-linked `knomosis`
-binary with a registered genesis key over raw TCP
-(`runtime/knomosis-l1-ingest/tests/lean_budget_over_wire.rs`, run by
+binary with a key and a budget that came from L1's inbox
+(`runtime/knomosis-l1/tests/production_kernel.rs`, run by
 `scripts/verify_secp256k1_link.sh`).
 
 ### 10.2.3 Action cost + sidecar
@@ -1320,14 +1316,6 @@ genesis-ratified `gasPoolPolicy` (which — proven in Lean — denies every
 non-`transfer`, requires `recipient = sequencerActor`, and caps
 `amount ≤ maxDrainPerAction` for the leg).
 
-**Constructor.**  `knomosis-l1-ingest::sequencer_claim::SequencerClaim`
-builds and signs the claim, returning the CBE `SignedAction` wire bytes
-(§10.1 frame).  Two invariants hold *by construction* (so an ill-shaped
-claim is unconstructible, independent of the kernel's own rejection):
-the recipient is hard-wired to `sequencerActor`, and the amount is
-clamped to the supplied per-action cap.  The pool key is held behind
-`BridgeActorKey` (`Zeroizing`); no key material is logged.
-
 **Honour system.**  `amount` is the operator's *estimate* of
 L1 gas spent on the leg since the last claim — it is **not** proven to
 equal real spend.  A malicious operator can claim up to the cap on
@@ -1354,8 +1342,11 @@ signs, or one it allows another actor to sign) and register its
   * **Unix domain socket.**  `--unix-socket <PATH>`.  Socket
     file created with mode `0600` (owner read/write only).
     Filesystem permissions are the only authentication boundary;
-    operators co-locate knomosis-host with the L1 ingestor at the
-    same UID for a localhost-only deployment.
+    a client at the same UID needs no network listener.
+
+`knomosis-host` has one more socket, `--l1-socket <PATH>`, also of mode
+`0600`.  It carries `follow` requests of §8.2 and their replies from
+`knomosis-l1` to the kernel process, past the submission queue.
 
 Multiple transports may be configured simultaneously; the daemon
 runs one acceptor thread per transport and shares a single
@@ -1541,17 +1532,12 @@ affects admissibility — only ordering and `Busy`-drop.
 instance, on BOTH the FIFO and DRR schedulers — the negotiation is a wire
 concern, not a scheduler one, so a v2 client works against a FIFO host
 (de-framed correctly, gaining no fairness).  This is exercised
-end-to-end by `runtime/knomosis-host/tests/wire_compat.rs` and by the
-real `knomosis-l1-ingest` raw-TCP submitter
-(`submitter::raw_tcp::RawTcpSubmitter`, opt-in `--emit-signer-hints`),
-whose framing is byte-pinned against the canonical `encode_frame` /
-`encode_hinted_frame` encoders.
+end-to-end by `runtime/knomosis-host/tests/wire_compat.rs`.
 
 **Client encoders.**  `knomosis_host::frame::encode_frame` (v1) and
 `encode_hinted_frame` (v2) are the canonical client-side encoders — the
 single source of truth for the wire layout.  `knomosis-bench
---emit-hints` calls them directly; the `knomosis-l1-ingest` raw-TCP
-submitter hand-rolls the framing but byte-pins it against them in a test.
+--emit-hints` calls them.
 
 ### 10.5 Connection lifecycle
 
@@ -1625,11 +1611,6 @@ handler can flip the flag for graceful drain.
     `knomosis serve` (§8.2) for deployments; future `ConsensusKernel` will declare `Sequenced` and
     implement `SubscribableKernel` to emit later stage
     transitions).
-  * Client mirror: `runtime/knomosis-l1-ingest/src/submitter.rs`
-    (`RawTcpSubmitter` is the shipped canonical client — it speaks
-    this section's raw-TCP wire format, byte-pinned against the
-    host's own frame encoders; `HttpSubmitter` survives as the
-    legacy/dev placeholder transport).
 
 ## 11. Event Subscription ABI (Workstream RH-D)
 
@@ -2942,8 +2923,8 @@ in §15.2.
 | 10    | `depositCredited`       | E-C        | §5.3         |
 
 Both events are emitted by `applyActionToBridgeState` (the L2-side
-event extractor); the L1 ingestor and the indexer
-(`knomosis-indexer`, RH-E.1) subscribe to them via the
+event extractor); the indexer
+(`knomosis-indexer`, RH-E.1) subscribes to them via the
 knomosis-event-subscribe protocol (§11).  Event indices are pinned
 by AR.6 regression tests and the `Event.tag` projection
 (`LegalKernel/Events/Types.lean`).
@@ -3025,9 +3006,8 @@ companion `leafBlob` is the CBE-encoded `PendingWithdrawal`.
 
 ### 16.5 Bridge-actor ActorId 0 reservation
 
-`ActorId 0` is **reserved** for the bridge actor — the deployment
-authority that signs every L1-derived Knomosis action.  Reservation is
-operational, not structural:
+`ActorId 0` is **reserved** for the bridge: the account that L1's records
+of deposits act for.  It has no key, and signs nothing:
 
   * `Bridge.AddressBook.empty.nextActorId = 4` (post-GP.11.5) —
     assigned ids start at 4, reserving `ActorId`s 0 / 1 / 2 / 3 for the
@@ -3037,9 +3017,7 @@ operational, not structural:
     the Workstream GP.7.1 reservation, the AMM-reserve slot is the
     Workstream GP.11.5 reservation).  A deployment bootstrapped on a
     pre-GP.11.5 build that allocated a user in slot 3 must remap it to an
-    id `>= 4` via the GP.10.4 migration before upgrading; the Rust
-    adaptor's state-file replay rejects a persisted reserved-range id
-    rather than silently violating the reservation.
+    id `>= 4` via the GP.10.4 migration before upgrading.
   * `bridgeActor : ActorId := 0` (`LegalKernel/Bridge/AddressBook.lean`,
     alongside `gasPoolActor` / `sequencerActor` / `ammReserveActor`).
   * `bridgePolicy : AuthorityPolicy` admits only
@@ -3050,9 +3028,8 @@ operational, not structural:
     their own authority policy.  See `bridgePolicy_rejects_withdraw`
     (§12.9 #33 in `Bridge/BridgeActor.lean`).
 
-The reserved-id-0 design lets `bridgePolicy` use a structural
-signer-equality check (`signer = bridgeActor`) without requiring the
-bridge to register a key in the on-chain `KnomosisIdentityRegistry`.
+A deposit runs with `bridgeActor` as its signer and no signature: what
+admits it is the inbox's record of it (§8.2).
 
 ### 16.6 keccak256 trailer format
 
@@ -3077,63 +3054,33 @@ gate the cross-stack test suites use to skip per-entry assertions
 under the fallback (see §16.8 for the cross-stack hash-binding
 gate).
 
-### 16.7 Contract event ABIs (L1 ↔ off-chain ingestor)
+### 16.7 What L1 logs for the ledger
 
-The off-chain L1 ingestor (`runtime/knomosis-l1-ingest`, RH-B) decodes
-the Knomosis event signatures from L1 logs and translates them to
-Knomosis `SignedAction`s:
+`KnomosisInbox` logs every entry of a turn's queue and every deposit, in
+one shape:
 
-**`KnomosisBridge`** (deposit translation is opt-in via
-`--materialise-deposits`, Workstream SB.9; absent the flag both
-deposit events translate to no action, per the Lean-mirror default):
+```solidity
+event Queued(uint256 indexed turn, uint64 indexed account, Entry entry, bytes action);
+event Deposited(uint256 indexed turn, uint64 indexed id, Entry entry, bytes action);
+struct Entry { uint256 turn; uint256 first; uint256 slots; uint64 account; bytes32 content; }
+```
 
-  * `DepositInitiated(address indexed depositor, uint64 indexed resourceId, address token, uint256 amount, uint64 depositorNonce, bytes32 receiptHash)`
-    → `Action.deposit r recipient amount depositId` where:
-      - `r` is the event's `resourceId` (carried directly; no
-        token-address derivation);
-      - `recipient` is the `AddressBook`-resolved `ActorId` for
-        `depositor` (a fresh id is assigned — committed only after
-        submission succeeds — when the depositor has no book entry,
-        so no deposit is dropped; the owner's later L1 registration
-        lands as `replaceKey`, whose authority-layer effect is the
-        same registry insert);
-      - `amount` is the deposit amount, range-checked into the
-        runtime's `Amount` representation (an over-range value is
-        refused with a typed error, never truncated);
-      - `depositId` is the first 8 bytes of `receiptHash`,
-        big-endian.  The 8-byte width is forced by the frozen
-        encoding bound (`Action.fieldsBounded` pins
-        `depositId < 2^64`; the step-VM L1 wire carries it as
-        `uint64BE`).  Content-derived, so a restart or re-org
-        re-delivery re-derives the same id and the kernel's
-        `consumed`-set conjunct refuses the replay; a prefix
-        collision (~`N²/2⁶⁵`) fails closed — the second deposit is
-        refused admission, never double-credited.
-  * `DepositWithFeeInitiated(address indexed sender, uint256 userAmount, uint256 poolAmount, uint256 ammSeedAmount, uint64 depositorNonce, bytes32 receiptHash)`
-    → `Action.depositWithFee recipient userAmount poolAmount depositId
-    seedAmount` with the same recipient, depositId and range-check
-    rules, and `seedAmount` taken from the event's `ammSeedAmount`.
-    ETH only; the L2 law credits `seedAmount` of the fee to the AMM
-    reserve and the rest to the gas pool.
+`action` is in its short form (`docs/planning/blob_da_design.md`).  `first`
+counts from the start of the queue's part of the turn, or of the
+deposits', which begins where the queue ends, rounded up to a segment of 8
+slots.  The first slot a holder can post in is the deposits' end, rounded
+up in the same way.  A deposit's action is `deposit` or `depositWithFee`,
+and its `id` is the deposit's number on the ledger.
 
-**`KnomosisIdentityRegistry`:**
+An entry is fixed at least 64 blocks before its turn opens.  `knomosis-l1`
+reads a turn's logs when it opens, checks that the entries follow each
+other without a gap, and gives them to the ledger (§8.2).  `inbox_log.json`
+holds Lean, the contract and `knomosis-l1` to the same logs.
 
-  * `RegisteredECDSA(address indexed actor, bytes pubkey)`
-    → `Action.registerIdentity actor pk`, or `Action.replaceKey actor pk`
-    for an address the `AddressBook` already knows, where:
-      - `actor` is the `AddressBook`-assigned `ActorId` for the
-        address (newly assigned if not present);
-      - `pk` is the 33-byte SEC1-compressed key.  The contract logs the
-        64-byte uncompressed point, because that is what hashes to the
-        registrant's address; the L1 decoder compresses it and refuses
-        any other length.
-
-An address registers once.  It replaces that key on L2 with a signed
-`replaceKey`, and disables or replaces it without a signature by queueing
-a `replaceKey` in `KnomosisInbox`; the empty key disables.
-
-The ABI selector + topic-hash pin lives in
-`runtime/knomosis-l1-ingest/src/events.rs`.
+An account's number is handed out by the inbox to an L1 address.  The
+account sets, replaces or disables its key by queueing a `replaceKey` from
+that address; the empty key disables.  `KnomosisIdentityRegistry` still
+logs registrations, which nothing reads; plan unit AD.8 deletes it.
 
 ### 16.8 Cross-stack hash-binding gate
 

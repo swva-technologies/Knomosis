@@ -8,6 +8,7 @@
 -/
 
 import LegalKernel.Authority.Nonce
+import LegalKernel.Bridge.AddressBook
 
 /-!
 # LegalKernel.Runtime.GenesisKeySidecar — the genesis key registry
@@ -16,9 +17,9 @@ Genesis Plan §8.2 (the `KeyRegistry` in `ExtendedState`) and §12 WU 5.1
 (the runtime CLI).
 
 Admission condition 1 (`AdmissibleWith`) requires the signer to be
-registered, so a deployment whose genesis registry is empty admits no
-signed action at all: not the bridge actor's ingress, not a user's
-transfer.  The `knomosis` binary therefore takes the genesis registry
+registered.  Keys arrive through the L1 inbox; a deployment that wants
+some from the start names them.  The bridge has no key: what it does, L1
+records.  The `knomosis` binary therefore takes the genesis registry
 as configuration, one `--genesis-key ACTOR:PUBKEYHEX` flag per actor,
 each key a 33-byte SEC1-compressed secp256k1 point (the only form the
 production verifier, `knomosis-verify-secp256k1`, accepts).
@@ -105,6 +106,8 @@ def parseEntry (s : String) : Except String GenesisKey :=
     | some a =>
       if a ≥ UInt64.size then
         .error s!"genesis key '{s}': actor {a} does not fit in 64 bits"
+      else if a.toUInt64 = Bridge.bridgeActor then
+        .error s!"genesis key '{s}': the bridge has no key"
       else
         match decodeHex hex with
         | none => .error s!"genesis key '{s}': '{hex}' is not even-length hex"

@@ -10,13 +10,14 @@
 //! Gated on `<repo>/.lake/build/bin/knomosis`: without it the tests skip,
 //! and under `KNOMOSIS_REQUIRE_BINARY=1` (CI) they fail.  The binary has
 //! the fallback verifier, so no action is accepted here;
-//! `knomosis-l1-ingest/tests/lean_budget_over_wire.rs` submits signed ones
+//! `knomosis-l1/tests/production_kernel.rs` submits signed ones
 //! to a binary with the production verifier.
 
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-use knomosis_kernel_process::{KernelCommand, KernelProcess, KernelProcessError, Query, Status};
+use knomosis_kernel_process::wire::{FollowRequest, Followed, InboxEntry, Status};
+use knomosis_kernel_process::{KernelCommand, KernelProcess, KernelProcessError, Query};
 
 /// The binary, if it is built.
 fn binary() -> Option<PathBuf> {
@@ -64,6 +65,38 @@ fn answers_match_the_subcommand() {
         );
     }
     assert_eq!(kernel.submit(b"junk").unwrap().status, Status::Malformed);
+}
+
+/// The kernel reads a turn as this crate writes it, and runs what L1's inbox
+/// has in it: a deposit to account 9.
+#[test]
+fn a_turn_is_followed() {
+    let Some(binary) = binary() else { return };
+    let dir = tempfile::tempdir().unwrap();
+    let kernel = kernel(&binary, &dir.path().join("log"));
+    let turn = FollowRequest {
+        turn: 0,
+        stop: 8,
+        lease: 60,
+        entries: vec![InboxEntry {
+            slot: 0,
+            account: 0,
+            // Resource 0, account 9, amount 7, deposit 0.
+            action: vec![13, 0, 1, 9, 1, 7, 0],
+        }],
+    };
+    for _ in 0..2 {
+        let reply = kernel.follow(&turn.payload()).unwrap();
+        assert_eq!(reply.status, Status::Ok);
+        let followed = Followed::parse(&reply.text).unwrap();
+        assert_eq!(
+            followed,
+            Followed {
+                next: 1,
+                entries: 1
+            }
+        );
+    }
 }
 
 /// Two writers never share a log; when the first is gone the second may

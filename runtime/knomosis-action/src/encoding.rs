@@ -34,9 +34,8 @@
 //!      configuration (and might still drift on a minor version
 //!      bump).  Hand-rolling makes the byte stream visible to
 //!      audit.
-//!   2. **Minimal dependency surface.**  The L1 ingestor pulls
-//!      in `k256` and `sha3`; adding a CBOR crate would
-//!      multiply the attack surface for negligible savings.
+//!   2. **Minimal dependency surface.**  A CBOR crate would add
+//!      attack surface for negligible savings.
 //!
 //! ## Type-tag table
 //!
@@ -63,7 +62,7 @@
 //!
 //! See `action.rs` for the frozen tag table.
 
-use crate::action::{Action, Amount, EthAddress};
+use crate::action::{Action, Amount};
 
 /// CBE type tag for unsigned integers.  Matches Lean's
 /// `Encoding.CBOR.cbeTagUint`.
@@ -404,20 +403,11 @@ pub fn encode_signed_action(
     Ok(out)
 }
 
-/// Encode an `EthAddress` as a 20-byte CBE byte string.  Mirrors
-/// Lean's `Bridge.EthAddress.toBytes` followed by
-/// `Encodable.encode (T := ByteArray)`.
-pub fn encode_eth_address(addr: &EthAddress) -> Vec<u8> {
-    // 20-byte payload always fits comfortably under 2^64.
-    encode_bytes_checked(addr.as_bytes()).expect("20-byte EthAddress always encodes")
-}
-
 #[cfg(test)]
 mod tests {
     use super::{
-        encode_action, encode_bytes_checked, encode_eth_address, encode_signed_action,
-        encode_u128_checked, encode_u64, write_u64_le, AMOUNT_HEAD_LEN, CBE_TAG_AMOUNT,
-        CBE_TAG_BYTES, CBE_TAG_UINT, HEAD_LEN,
+        encode_action, encode_bytes_checked, encode_signed_action, encode_u128_checked, encode_u64,
+        write_u64_le, AMOUNT_HEAD_LEN, CBE_TAG_AMOUNT, CBE_TAG_BYTES, CBE_TAG_UINT, HEAD_LEN,
     };
     use crate::action::Amount;
     use crate::action::{Action, EthAddress, PublicKey};
@@ -523,8 +513,7 @@ mod tests {
         assert_eq!(&encoded[37..53], &100u128.to_le_bytes());
     }
 
-    /// `encode_action` for `RegisterIdentity` — the primary
-    /// ingestor emission path.
+    /// `encode_action` for `RegisterIdentity`.
     #[test]
     fn encode_register_identity_layout() {
         let pk = PublicKey::from_bytes(&[0x02, 0xab, 0xcd, 0xef]);
@@ -606,17 +595,6 @@ mod tests {
         // nonce (7): 9
         // sig: 9 + 65 = 74
         assert_eq!(encoded.len(), 18 + 9 + 9 + 74);
-    }
-
-    /// `encode_eth_address` is a CBE byte string of length 20.
-    #[test]
-    fn encode_eth_address_layout() {
-        let addr = EthAddress::from_bytes(&[0xab; 20]).unwrap();
-        let encoded = encode_eth_address(&addr);
-        assert_eq!(encoded.len(), HEAD_LEN + 20);
-        assert_eq!(encoded[0], CBE_TAG_BYTES);
-        assert_eq!(&encoded[1..9], &20u64.to_le_bytes());
-        assert_eq!(&encoded[9..29], &[0xab; 20]);
     }
 
     /// Encoding identical inputs is deterministic (byte-equal).

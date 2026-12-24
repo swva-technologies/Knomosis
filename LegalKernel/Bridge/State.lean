@@ -73,7 +73,7 @@ Coverage map:
     L1 `emergencyDisableAmm()` disaster-recovery state.  Per the
     GP.11.10 design decision there is NO `Action.disableAmm`
     variant: the flag is a passive L1 mirror (like the GP.11.8
-    fields), populated by the deployment's ingest layer
+    fields), populated by the deployment
     and committed by `commitExtendedState`.
 -/
 
@@ -237,7 +237,7 @@ structure BridgeState where
       (`emergencyDisableAmm()` sets the one-way `ammDisabled` flag on
       L1).  Committed to the state root so the fault-proof game can
       adjudicate disputes that turn on the AMM's disabled state and
-      the L2 ingestor learns the disable from the commitment alone
+      a node learns the disable from the commitment alone
       (the GP.11.10 design decision: no `Action.disableAmm`).
       One-way on L1; the L2 mirror simply reflects the L1 value. -/
   ammDisabled : Bool := false

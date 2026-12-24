@@ -9,9 +9,11 @@
 //! process (`docs/abi.md` §8.2), which [`KernelProcess`] keeps running.
 
 use std::process::{Command, Stdio};
+use std::sync::Arc;
 
 use knomosis_cli_common::genesis::GenesisKey;
-use knomosis_kernel_process::{KernelCommand, KernelProcess, KernelProcessError, Status};
+use knomosis_kernel_process::wire::Status;
+use knomosis_kernel_process::{KernelCommand, KernelProcess, KernelProcessError};
 
 use super::{Kernel, KernelResponse};
 use crate::verdict::Verdict;
@@ -87,7 +89,7 @@ pub enum PersistentKernelError {
 /// The Lean kernel, as a process that lives as long as the host.
 #[derive(Debug)]
 pub struct PersistentKernel {
-    process: KernelProcess,
+    process: Arc<KernelProcess>,
 }
 
 impl PersistentKernel {
@@ -105,9 +107,16 @@ impl PersistentKernel {
             check_production_crypto(&command)?;
         }
         command.flag(settings.flags());
-        let process = KernelProcess::new(command);
+        let process = Arc::new(KernelProcess::new(command));
         process.start()?;
         Ok(Self { process })
+    }
+
+    /// The process, which has to be told what L1 has before it takes an
+    /// action ([`crate::l1_socket`]).
+    #[must_use]
+    pub fn process(&self) -> Arc<KernelProcess> {
+        Arc::clone(&self.process)
     }
 }
 
@@ -139,6 +148,8 @@ impl Kernel for PersistentKernel {
                     Status::Ok => Verdict::Ok,
                     Status::Refused => Verdict::NotAdmissible,
                     Status::Malformed => Verdict::ParseError,
+                    // No turn is open, or it is full; the next one may do.
+                    Status::Busy => Verdict::Busy,
                 };
                 KernelResponse::with_reason(verdict, reply.text)
             }
@@ -161,6 +172,8 @@ mod tests {
     use super::{KernelSettings, PersistentKernel};
     use crate::kernel::Kernel;
     use crate::verdict::Verdict;
+    use std::sync::Arc;
+
     use knomosis_kernel_process::{KernelCommand, KernelProcess};
 
     /// Every setting reaches the binary under its own flag, and one that is
@@ -174,7 +187,7 @@ mod tests {
             action_cost: Some(2),
             gas_pool: Some((1000, 3000)),
             genesis_keys: vec![
-                format!("0:{first}").parse().unwrap(),
+                format!("6:{first}").parse().unwrap(),
                 format!("7:{second}").parse().unwrap(),
             ],
             allow_fallback_crypto: true,
@@ -182,7 +195,7 @@ mod tests {
         let expected = format!(
             "--deployment-id ab12 --action-cost 2 \
              --gas-pool-eth-cap 1000 --gas-pool-bold-cap 3000 \
-             --genesis-key 0:{first} --genesis-key 7:{second} --allow-fallback-hash"
+             --genesis-key 6:{first} --genesis-key 7:{second} --allow-fallback-hash"
         );
         let expected: Vec<_> = expected.split_whitespace().collect();
         assert_eq!(settings.flags(), expected);
@@ -195,7 +208,7 @@ mod tests {
     fn replies_become_verdicts() {
         let dir = tempfile::tempdir().unwrap();
         let script = dir.path().join("kernel.sh");
-        // Four requests of a one-byte action, then the end; a restart finds
+        // Five requests of a one-byte action, then the end; a restart finds
         // the marker and gives up.
         std::fs::write(
             &script,
@@ -205,6 +218,7 @@ request() { dd bs=1 count=6 of=/dev/null 2>/dev/null; }
 request; printf '\000\000\000\001\000'
 request; printf '\000\000\000\004\001why'
 request; printf '\000\000\000\004\002how'
+request; printf '\000\000\000\004\003who'
 request
 "#,
         )
@@ -212,12 +226,13 @@ request
         let mut command = KernelCommand::new("/bin/sh", dir.path().join("log"));
         command.flag([script]);
         let kernel = PersistentKernel {
-            process: KernelProcess::new(command),
+            process: Arc::new(KernelProcess::new(command)),
         };
         for (verdict, reason) in [
             (Verdict::Ok, ""),
             (Verdict::NotAdmissible, "why"),
             (Verdict::ParseError, "how"),
+            (Verdict::Busy, "who"),
             (Verdict::Busy, "KernelUnavailable"),
         ] {
             let response = kernel.submit(b"x");

@@ -57,7 +57,7 @@ their own `policy` via a Lean-level configuration module.
 Genesis Plan §12 WU 5.1 acceptance criteria:
 
   * "single transfer round-trip" — exercised by `knomosis serve` in
-    `runtime/knomosis-l1-ingest/tests/lean_budget_over_wire.rs`.
+    `runtime/knomosis-l1/tests/production_kernel.rs`.
   * "log-replay produces matching post-state hashes" — exercised by
     `knomosis replay` on the same log file, comparing against the
     root `knomosis serve` answers.
@@ -455,8 +455,8 @@ def cmdHelp : IO UInt32 := do
   IO.println "        log without the flag reads the setting back."
   IO.println "  --genesis-key ACTOR:PUBKEYHEX"
   IO.println "        Register ACTOR's 33-byte SEC1-compressed secp256k1 key in"
-  IO.println "        the genesis key registry (repeat once per actor).  With"
-  IO.println "        none, no signer is registered and nothing is admissible."
+  IO.println "        the genesis key registry (repeat once per actor).  Other"
+  IO.println "        accounts register theirs through the L1 inbox."
   IO.println "        Persisted to <LOG>.genesiskeys; a later command on the log"
   IO.println "        must repeat the same keys or omit the flag, in which case"
   IO.println "        the registry is read back from the sidecar."

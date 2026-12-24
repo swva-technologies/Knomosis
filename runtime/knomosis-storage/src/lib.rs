@@ -80,7 +80,7 @@
 //!
 //! We use `std::sync` rather than `tokio::sync` because the
 //! workspace consistently avoids an async runtime (matches
-//! knomosis-host / knomosis-l1-ingest / knomosis-event-subscribe).
+//! knomosis-host / knomosis-event-subscribe).
 //!
 //! ## Snapshot consistency
 //!

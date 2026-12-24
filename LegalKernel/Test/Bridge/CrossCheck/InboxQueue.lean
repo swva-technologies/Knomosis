@@ -35,6 +35,9 @@ open LegalKernel.Test
 open LegalKernel.FaultProof.StepVMCoherence (uint64BE)
 open LegalKernel.Test.Gen (Gen below range weighted)
 
+/-- Address `n`. -/
+def address (n : Nat) : EthAddress := ⟨n % ethAddressBound, Nat.mod_lt _ (Nat.two_pow_pos 160)⟩
+
 /-- An action whose short form is longer the larger `size` is. -/
 def sized (size : Nat) : Action :=
   if size = 0 then .revokeLocalPolicy
@@ -49,9 +52,7 @@ def genCall (flood : Bool) (block : Nat) : Gen InboxCall := do
   let size ← if flood then range 80 109 else weighted (pure 0) [(1, pure 0), (2, below 110)]
   let block := block + gap
   let latest ← weighted (pure 0) [(9, pure 10000), (1, do pure (block / turnBlocks + (← below 8)))]
-  let caller ← below 8
-  pure ⟨⟨(caller + 1) % ethAddressBound, Nat.mod_lt _ (Nat.two_pow_pos 160)⟩,
-    sized size, block, latest⟩
+  pure ⟨address ((← below 8) + 1), sized size, block, latest⟩
 
 /-- `n` calls, each after the one before it. -/
 def genCalls (flood : Bool) (block : Nat) : Nat → Gen (List InboxCall)

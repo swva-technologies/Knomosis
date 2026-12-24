@@ -110,9 +110,7 @@ pub trait Kernel: Send + Sync {
     /// a Rust panic.
     fn submit(&self, signed_action_bytes: &[u8]) -> KernelResponse;
 
-    /// A diagnostic identifier the host emits at startup (the
-    /// equivalent of `knomosis-l1-ingest::INGEST_IDENTIFIER`).  Used
-    /// for operator visibility — e.g. `"mock/v1"` or
+    /// A diagnostic identifier the host emits at startup, for operator visibility — e.g. `"mock/v1"` or
     /// `"knomosis-host-persistent/v1"`.
     fn identifier(&self) -> &str;
 

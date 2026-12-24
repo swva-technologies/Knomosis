@@ -1033,12 +1033,10 @@ trigger an operator alert.
 **Recommendation.**  (a) as default; (b) as escape hatch.
 Both ship simultaneously.
 
-**Status.**  RESOLVED as recommended — RH is complete and both
-mechanisms shipped: the `ReorgWindow` sliding window
-(`knomosis-l1-ingest/src/reorg.rs`; shallow re-orgs absorbed,
-deeper ones surface an operator alert) and the
-`--confirmation-depth` CLI escape hatch (default 12) in
-`knomosis-l1-ingest`.
+**Status.**  RESOLVED otherwise (2026-12-24): no window is configured.
+The inbox fixes an entry 64 blocks before its turn opens, which is when
+`knomosis-l1` reads it, and after a deeper re-org the log is cut back to
+L1's list (`docs/planning/node_design.md`).
 
 ### OQ-WG-1 — GENESIS_PLAN §15 chapter numbering
 

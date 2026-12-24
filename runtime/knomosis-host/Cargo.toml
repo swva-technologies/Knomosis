@@ -121,8 +121,7 @@ cast_possible_truncation = "allow"
 cast_possible_wrap = "allow"
 # `cast_sign_loss` fires on legitimate `i32 -> u8` casts in the
 # `OperatorExitCode::as_i32() as u8` pattern (the codes are
-# always in `0..=255`).  Matches the workspace convention from
-# `knomosis-l1-ingest`.
+# always in `0..=255`).
 cast_sign_loss = "allow"
 # `needless_pass_by_value` fires on `_: Vec<u8>` parameters we
 # explicitly intend to consume.  The pedantic suggestion would

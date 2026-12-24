@@ -1661,7 +1661,7 @@ at most 2,048 bytes, because a dispute carries the table in its
 transaction, with every list strictly ascending by its key; the decoder accepts
 exactly the canonical tables, `PolicyTable.decode_encode` and
 `PolicyTable.encode_injective`).  The Rust
-(`knomosis-l1-ingest/src/policy_table.rs`) and Solidity
+(`knomosis-action/src/policy_table.rs`) and Solidity
 (`solidity/src/lib/PolicyTableDecode.sol`) decoders are pinned to it by
 the `policy_table.json` cross-stack corpus.
 
@@ -5004,11 +5004,11 @@ The integration adopts the **optimistic rollup** deployment shape:
     (§15B.5), and two multisigs that go with the roles they hold (plan
     units BF.6a and BF.7).
   * **L2 (Knomosis kernel + Bridge).**  The Lean kernel runs as the
-    sequencer's authoritative engine.  An "L1 ingestor" daemon
-    (Rust: `knomosis-l1-ingest`, RH-B) watches L1 logs, translates each
-    bridge / identity event to a `SignedAction` signed by the
-    reserved bridge actor, and submits it via the network adaptor
-    (`knomosis-host`, RH-C) into the sequencer's runtime.
+    sequencer's authoritative engine.  `knomosis-l1` reads what
+    `KnomosisInbox` logged for each turn, the queued actions and the
+    deposits, and the ledger runs them at the slots L1 gave them, before
+    anything a user submits in that turn (§15B.5).  Nothing of it is
+    signed on L2: the inbox's record is the authority.
 
 ```
 ┌────────────────────────────── Ethereum L1 ──────────────────────────────┐
@@ -5022,7 +5022,7 @@ The integration adopts the **optimistic rollup** deployment shape:
 ┌──────────┴─────────────────────────────────────────┴──────────────────────┐
 │                  Knomosis L2 (sequencer / replica)                          │
 │                                                                          │
-│   knomosis-l1-ingest (RH-B)  →  knomosis-host (RH-C)                            │
+│   knomosis-l1  →  knomosis-host (RH-C)                                          │
 │        │                                                                  │
 │        ▼                                                                  │
 │   Lean kernel + Laws + Authority + Bridge layer                           │
@@ -5035,9 +5035,8 @@ The integration adopts the **optimistic rollup** deployment shape:
 F.3 testnet-acceptance dry-runs):
 
   1. Alice deposits 1 ETH to `KnomosisBridge.sol` via `depositETH(1 ether)`.
-  2. The L1 ingestor observes the `Deposited` event and forwards a
-     bridge-signed `Action.deposit` to the L2 runtime; Alice's L2
-     balance shows 1 ETH.
+  2. The inbox gives the deposit a slot in a later turn, and the ledger
+     runs it there; Alice's L2 balance shows 1 ETH.
   3. Alice signs `Action.transfer 1_eth Bob 0.5_eth` via MetaMask
      using the EIP-712 envelope.
   4. The sequencer applies the transfer; Bob's L2 balance shows
@@ -5086,13 +5085,14 @@ to the relevant theorems.
     the EVM `KECCAK256` opcode.
   * **TA-2.3 L1 finality.**  *Statement:* L1 blocks at depth
     ≥ `N` do not reorder.  *Default:* `N = 12` (Ethereum mainnet
-    convention).  *Realised by:* the L1 ingestor's reorg window
-    (`knomosis-l1-ingest::reorg::ReorgWindow`, RH-B) and the
-    Workstream-H state-root finalisation policy
+    convention).  *Realised by:* the inbox's delay: an entry
+    is fixed 64 blocks before its turn opens, which is when a node
+    reads it; and by the Workstream-H state-root finalisation policy
     (`Bridge/Finalisation.lean`).  *Consumes:*
     `isFinalised_monotonic_in_currentBlock`.  *Failure
-    mode:* a deep re-org (depth > window) surfaces as
-    `WatcherError::Reorg` and halts the daemon loudly.  A claim of
+    mode:* after a deeper re-org the node's log may hold
+    entries that L1 dropped; following the turn again cuts the log there.
+    A claim of
     state roots names the L1 block it was made against, so a re-org
     that changes the data removes the claim with it.
   * **TA-2.4 Solidity-contract correctness.**  *Statement:* the
@@ -5188,15 +5188,14 @@ regression at CI time.
   * `Action.registerIdentity actor pk` (index 12, **E-B**) —
     Inserts `(actor, pk)` into the `KeyRegistry`.  Authority is
     the reserved bridge actor (`bridgeActor = ActorId 0`) under
-    `bridgePolicy`.  Used when the L1 ingestor sees a
-    `KnomosisIdentityRegistry.Registered` event for an actor not
-    yet in the `AddressBook`.  Distinct from `replaceKey`
-    (which is signed by the *old* key); the ingestor
-    distinguishes the two via the `AddressBook` lookup.
+    `bridgePolicy`.  The bridge has no key, so nobody
+    signs one: an account sets its first key with a queued
+    `replaceKey`, and plan unit AD.8 deletes this action.
   * `Action.deposit r recipient amount depositId` (index 13,
     **E-C**) — Credits `amount` of resource `r` to `recipient`'s
     L2 balance and records `depositId` in
-    `BridgeState.consumed`.  Authority is the bridge actor;
+    `BridgeState.consumed`.  Its authority is the
+    inbox's record of the deposit;
     replay protection is structural via the `consumed` map
     (re-applying the same `depositId` is rejected by
     `BridgeAdmissibleWith`).
@@ -5219,8 +5218,7 @@ regression at CI time.
     (after the finalisation window).
   * `Event.depositCredited r recipient amount depositId`
     (index 10) — emitted on a successful `Action.deposit`;
-    signals to the L1 ingestor's idempotency layer that the
-    deposit has been processed and the `consumed` map updated.
+    the deposit has been processed and the `consumed` map updated.
 
 ### 15D.4 Bridge state and accounting equation
 
@@ -5919,8 +5917,8 @@ reserve.  They are provably distinct (`gasPoolActor_ne_bridgeActor`,
 `ammReserveActor_ne_sequencerActor`).  The genesis
 `AddressBook.empty.nextActorId` is `4` (`addressBook_empty_nextActorId`),
 so no user is ever issued a reserved id
-(`empty_assign_id_avoids_reserved`), and `knomosis-l1-ingest` starts from
-the same number (`INITIAL_NEXT_ACTOR_ID = 4`).
+(`empty_assign_id_avoids_reserved`); `KnomosisInbox`, which hands the
+numbers out on L1, starts from the same one.
 
 ### 15E.12 Workstream SB: the user-facing L2 AMM
 
@@ -5949,10 +5947,8 @@ gained the appended `seedAmount` field (§15E.3), the L1
 `_ammSeedSplit` computes and event-binds the split (the backing wei
 stays in general escrow — there are no L1 reserve books to accrue;
 Workstream AX excised the embedded L1 AMM entirely, pre-deployment),
-and the `knomosis-l1-ingest` daemon materialises deposits opt-in
-(`--materialise-deposits`; content-derived deposit ids make the
-kernel's `consumed`-set conjuncts a sound replay backstop —
-`docs/abi.md` §16.7).  The L2 pool is the ONE venue
+and the deposit runs on L2 from the inbox's record, with the split in it
+(`docs/abi.md` §16.7).  The L2 pool is the ONE venue
 (`gas_pool_runbook.md` §9.6): one spot price, no protocol-internal
 arbitrage channel, and no swap-mirror pipeline to build.  The kill
 switch is admission-enforced — a committed `ammDisabled = true`
@@ -6280,6 +6276,7 @@ one-line summary, and a link to the amending discussion.
 | 1.50     | 2026-12-24 | **Whose turn it is and what a turn runs are functions of L1** (unit SQ.1 of the remediation plan; the Lean model, the contract's seats are SQ.2).  A seat counts from the second period after it was taken, and each period's draw is recorded in the period before, so nobody who knows the draw can change it (`holder_fixed`).  A turn runs its queue, then its deposits, then what its holder posted; no later call changes a closed turn (`order_from_l1`), and no sequencer changes the first two (`entries_ignore_sequencers`) (§15B.3). |
 | 1.51     | 2026-12-24 | **Anybody can sequence** (units SQ.2 and SQ.3 of the remediation plan, on L1).  `KnomosisSequencerBond` gives a seat to whoever locks 4 ETH, draws the holder of every turn from L1's randomness as `Bridge/Seats.lean` says, and burns the bond of a holder that promised slots it did not post.  A bond is free 28 periods after its seat's last one.  `KnomosisSequencerStake` no longer says who may post; it backs the first dispute verifier until that goes (BF.6a) (§15B.5). |
 | 1.52     | 2026-12-24 | **A log follows L1's list** (unit OP.0 of the remediation plan; design in `docs/planning/node_design.md`).  A log entry has its action's position in L1's list and where the action came from (log format version 3), so a node computes the roots the refuter computes, which counting entries did not.  Queued actions and deposits have entries too.  When a turn closes, the kernel process compares it with the log, cuts the log where they part and runs L1's version; `followTurn_runs_list` proves that the log then ends the turn where L1's list ends it, and `runList_is_run` that every theorem about runs holds of that list.  §8.7 no longer says that the log is append-only. |
+| 1.53     | 2026-12-24 | **The ledger follows L1 slot by slot** (unit DA.6c of the remediation plan).  When a turn opens, the kernel process runs the turn's queued actions and deposits from the inbox's logs, and takes signed actions only behind them, for as long as `knomosis-l1` renews a lease.  `knomosis-l1` replaces the watcher that turned L1 events into actions signed by the bridge; the bridge has no key on L2, and `Bridge.ingest` is deleted (§15D.1).  The gas-receipt checks of GP.8.5 are deleted, with their two `opaque` declarations (§15E.7): no key will claim from the gas pool once posters are paid by rule. |
 
 ---
 

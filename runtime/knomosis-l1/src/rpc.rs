@@ -1,0 +1,228 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Knomosis  - A Societal Kernel
+// Copyright (C) 2026  Adam Hall
+// This program comes with ABSOLUTELY NO WARRANTY.
+// This is free software, and you are welcome to redistribute it
+// under certain conditions. See: https://github.com/swva-technologies/Knomosis/blob/main/LICENSE
+
+//! A JSON-RPC client for an Ethereum node over plain HTTP.
+//!
+//! A request is one HTTP/1.0 exchange: the server then sends its answer in
+//! one piece and closes.  There is no TLS; a node that is not on this
+//! machine or a private network needs a tunnel.
+
+use std::io::{Read, Write};
+use std::net::{TcpStream, ToSocketAddrs};
+use std::time::Duration;
+
+use serde_json::{json, Value};
+
+/// The longest answer read, head included.  A turn's inbox has at most 200
+/// slots of 124 bytes, whatever the callers paid.
+pub const MAX_RESPONSE_BYTES: u64 = 10 * 1024 * 1024;
+
+/// How long a connection, or one read or write on it, may take.
+const TIMEOUT: Duration = Duration::from_secs(10);
+
+/// Why L1 gave no answer that can be used.
+#[derive(Debug, thiserror::Error)]
+pub enum L1Error {
+    /// The URL is not `http://host[:port][/path]`.
+    #[error("not an http:// URL: {0}")]
+    Url(String),
+    /// The node could not be reached, or stopped answering.
+    #[error("no answer from the L1 node: {0}")]
+    Io(#[from] std::io::Error),
+    /// The node answered with an HTTP error, or with no HTTP at all.
+    #[error("the L1 node answered {0:?}")]
+    Http(String),
+    /// The node refused the call.
+    #[error("the L1 node refused {method}: {error}")]
+    Refused {
+        /// The call.
+        method: &'static str,
+        /// The node's error object.
+        error: Value,
+    },
+    /// The answer is not what the call returns.
+    #[error("the L1 node's answer is not {0}")]
+    Answer(&'static str),
+}
+
+/// A node's JSON-RPC endpoint.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct Rpc {
+    /// Host and port.
+    address: String,
+    path: String,
+}
+
+impl Rpc {
+    /// The endpoint at `http://host[:port][/path]`.
+    ///
+    /// # Errors
+    ///
+    /// [`L1Error::Url`].
+    pub fn new(url: &str) -> Result<Self, L1Error> {
+        let bad = || L1Error::Url(url.to_owned());
+        // The URL goes into the request's head.
+        if url.contains(|c: char| c.is_whitespace() || c.is_control()) {
+            return Err(bad());
+        }
+        let rest = url.strip_prefix("http://").ok_or_else(bad)?;
+        let (host, path) = rest.split_at(rest.find('/').unwrap_or(rest.len()));
+        if host.is_empty() || host.starts_with(':') {
+            return Err(bad());
+        }
+        let has_port = host
+            .rsplit_once(':')
+            .is_some_and(|(_, port)| port.parse::<u16>().is_ok());
+        Ok(Self {
+            address: if has_port {
+                host.to_owned()
+            } else {
+                format!("{host}:80")
+            },
+            path: if path.is_empty() { "/" } else { path }.to_owned(),
+        })
+    }
+
+    /// Call `method`.
+    ///
+    /// # Errors
+    ///
+    /// See [`L1Error`].
+    pub fn call(&self, method: &'static str, params: &Value) -> Result<Value, L1Error> {
+        let request = json!({"jsonrpc": "2.0", "id": 1, "method": method, "params": params});
+        let mut answer: Value = serde_json::from_slice(&self.post(&request.to_string())?)
+            .map_err(|_| L1Error::Answer("JSON"))?;
+        match (answer["error"].take(), answer["result"].take()) {
+            (Value::Null, Value::Null) => Err(L1Error::Answer("a result")),
+            (Value::Null, result) => Ok(result),
+            (error, _) => Err(L1Error::Refused { method, error }),
+        }
+    }
+
+    /// Post `body` and return the answer's.
+    fn post(&self, body: &str) -> Result<Vec<u8>, L1Error> {
+        let mut stream = self.connect()?;
+        stream.set_read_timeout(Some(TIMEOUT))?;
+        stream.set_write_timeout(Some(TIMEOUT))?;
+        let Self { address, path } = self;
+        let length = body.len();
+        write!(
+            stream,
+            "POST {path} HTTP/1.0\r\nHost: {address}\r\nContent-Type: application/json\r\n\
+             Content-Length: {length}\r\n\r\n{body}"
+        )?;
+        let mut answer = Vec::new();
+        stream.take(MAX_RESPONSE_BYTES).read_to_end(&mut answer)?;
+        let head = answer
+            .windows(4)
+            .position(|end| end == b"\r\n\r\n")
+            .ok_or_else(|| L1Error::Http(String::from_utf8_lossy(&answer).into_owned()))?;
+        let status = String::from_utf8_lossy(&answer[..head]);
+        let status = status.lines().next().unwrap_or_default();
+        if status.split(' ').nth(1) != Some("200") {
+            return Err(L1Error::Http(status.to_owned()));
+        }
+        Ok(answer.split_off(head + 4))
+    }
+
+    /// Connect to the first of the host's addresses that takes it.
+    fn connect(&self) -> std::io::Result<TcpStream> {
+        let mut last = std::io::ErrorKind::AddrNotAvailable.into();
+        for address in self.address.to_socket_addrs()? {
+            match TcpStream::connect_timeout(&address, TIMEOUT) {
+                Ok(stream) => return Ok(stream),
+                Err(e) => last = e,
+            }
+        }
+        Err(last)
+    }
+}
+
+/// Read the hex string `"0x…"`.
+pub(crate) fn bytes(value: &Value) -> Option<Vec<u8>> {
+    hex::decode(value.as_str()?.strip_prefix("0x")?).ok()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{L1Error, Rpc};
+    use serde_json::json;
+    use std::io::{Read, Write};
+    use std::net::TcpListener;
+
+    /// A URL's host, port and path, and what is no such URL.
+    #[test]
+    fn urls() {
+        for (url, address, path) in [
+            ("http://node", "node:80", "/"),
+            ("http://node:8545", "node:8545", "/"),
+            ("http://node:8545/v3/key?a=b", "node:8545", "/v3/key?a=b"),
+            ("http://[::1]", "[::1]:80", "/"),
+            ("http://[::1]:8545/", "[::1]:8545", "/"),
+        ] {
+            let rpc = Rpc::new(url).unwrap();
+            assert_eq!((rpc.address.as_str(), rpc.path.as_str()), (address, path));
+        }
+        for url in [
+            "https://node",
+            "node:8545",
+            "http://",
+            "http://:80",
+            "http://a b",
+            "http://a/\r\nX: 1",
+        ] {
+            assert!(matches!(Rpc::new(url), Err(L1Error::Url(_))), "{url}");
+        }
+    }
+
+    /// Call a server that answers with these bytes.
+    fn answered(answer: &'static str) -> Result<serde_json::Value, L1Error> {
+        let server = TcpListener::bind("127.0.0.1:0").unwrap();
+        let rpc = Rpc::new(&format!("http://{}", server.local_addr().unwrap())).unwrap();
+        let serving = std::thread::spawn(move || {
+            let (mut client, _) = server.accept().unwrap();
+            let mut request = Vec::new();
+            while !request.ends_with(b"}") {
+                let mut byte = [0];
+                client.read_exact(&mut byte).unwrap();
+                request.push(byte[0]);
+            }
+            client.write_all(answer.as_bytes()).unwrap();
+            String::from_utf8(request).unwrap()
+        });
+        let result = rpc.call("eth_test", &json!([]));
+        let request = serving.join().unwrap();
+        assert!(request.starts_with("POST / HTTP/1.0\r\n"), "{request}");
+        assert!(request.contains(r#""method":"eth_test""#), "{request}");
+        result
+    }
+
+    /// The result comes through, and every other answer is an error that
+    /// says what it was.
+    #[test]
+    fn answers() {
+        let ok = answered("HTTP/1.1 200 OK\r\nA: b\r\n\r\n{\"result\":\"0x1\"}").unwrap();
+        assert_eq!(ok, json!("0x1"));
+        let refused = answered("HTTP/1.1 200 OK\r\n\r\n{\"error\":{\"code\":-32005}}");
+        assert!(matches!(
+            refused,
+            Err(L1Error::Refused {
+                method: "eth_test",
+                ..
+            })
+        ));
+        for answer in [
+            "HTTP/1.1 200 OK\r\n\r\n{\"id\":1}",
+            "HTTP/1.1 200 OK\r\n\r\n{\"result\":",
+        ] {
+            assert!(matches!(answered(answer), Err(L1Error::Answer(_))));
+        }
+        for answer in ["HTTP/1.1 429 Too Many Requests\r\n\r\n", "", "junk"] {
+            assert!(matches!(answered(answer), Err(L1Error::Http(_))));
+        }
+    }
+}

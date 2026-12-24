@@ -761,8 +761,9 @@ pre-wired `KnomosisMigration` successors):
    sequencer commits `BridgeState.ammDisabled = true` in the next
    state root (§10.5) and then materialises one bridge-signed
    `Action.reclaimAmmReserves` per funded leg (frozen Action
-   index 24; the `knomosis-l1-ingest` watcher surfaces the
-   `AmmDisabled` L1 event as the machine-readable trigger).  Each
+   index 24).  The bridge has no key on a running ledger, so nothing
+   signs this today; plan units BF.6a and BF.6b delete the switch and
+   the sweep.  Each
    sweep is EXACT — the action's `amount` must equal the reserve
    actor's entire balance at that resource, machine-checked by the
    law's precondition — and moves the frozen liquidity from
@@ -796,7 +797,7 @@ appended to the canonical CBE encoding after the three GP.11.8
 BOLD mirror fields, and committed as a cell of its own by
 `commitExtendedState`.  Consequences operators should know:
 
-* the L2 ingestor learns the disable from the state commitment —
+* a node learns the disable from the state commitment —
   there is deliberately NO `Action.disableAmm` L2 action to sign or
   sequence (the only new action is the §10.4 reclamation sweep,
   which the mirror GATES rather than sets);
@@ -810,11 +811,10 @@ BOLD mirror fields, and committed as a cell of its own by
   AMM-mirror fields are step-invariant under every admissible
   action (`amm_mirrors_constant_over_admitted_trace`,
   `LegalKernel/Bridge/Admissible.lean`).  The mirror changes only
-  at attested-snapshot boundaries, where the sequencer's ingest
-  tooling rebuilds `BridgeState` from observed L1 state — setting
-  it is an operational obligation of the sequencer (the
-  `knomosis-l1-ingest` watcher's decoded `AmmDisabled` event is the
-  trigger signal), and the commitment binding above is what keeps
+  at attested-snapshot boundaries, where the sequencer rebuilds
+  `BridgeState` from observed L1 state — setting it is an operational
+  obligation of the sequencer (L1's `AmmDisabled` event is the trigger
+  signal), and the commitment binding above is what keeps
   the published value honest.
 
 ### 10.6 Cost
@@ -846,8 +846,7 @@ other action and admitted under the GP.7.4 `gasPoolPolicy` (see `abi.md` §10.2.
 `gasPoolActor` is **not** budget-exempt (only `bridgeActor` is), and
 every budget starts at zero.  Before the first claim:
 
-  * **Register the `gasPoolActor` key** (e.g. a `bridgeActor`-signed
-    `registerIdentity`, or at genesis) and hold it behind a KMS.
+  * **Register the `gasPoolActor` key** (at genesis) and hold it behind a KMS.
   * **Fund the budgets.**  Register the `sequencerActor` key too, send it
     some L2 ETH from any account, and have it sign
     `topUpActionBudget 2 <units>` for itself and then

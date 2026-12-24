@@ -41,7 +41,7 @@ overview that points here.
  ┌──────────────────────────────┐      ┌────────────────────────────┐   ┌──────────┐
  │ KnomosisBridge (custody)      │◄─────┤ knomosis-host (sequencer)  │   │  Licio   │
  │ KnomosisIdentityRegistry      │      │   admit → append event log │   │  Hono    │
- │ KnomosisInbox + SequencerBond │◄────►│ knomosis-l1-ingest         │   │  BFF     │
+ │ KnomosisInbox + SequencerBond │◄────►│ knomosis-l1                │   │  BFF     │
  │ KnomosisClaimChain + Refuter  │      │ knomosis-event-subscribe   │   │ (:3001)  │
  │ KnomosisDisputeVerifier       │      │ knomosis-indexer (SQLite)  │   └────┬─────┘
  │ KnomosisSequencerStake        │      │ knomosis-gateway (HTTP+SSE)│◄───────┘ bearer
@@ -71,7 +71,7 @@ stack against that manifest, (3) expose the gateway to Licio's BFF.
 | A **Sepolia RPC endpoint** | Alchemy / Infura / a public endpoint → `SEPOLIA_RPC_URL` |
 | An **Etherscan API key** (Sepolia) | For `--verify` source-verification → `ETHERSCAN_API_KEY` (one Etherscan v2 key verifies on every chain) |
 | Production **actor addresses** | attestor, sequencer, adjudicator set, and — if BOLD-enabled — the BOLD circuit-breaker/admin and the AMM disaster-recovery multisig signer set. See §4. |
-| A **bridge-actor keystore** | A 32-byte secp256k1 key `knomosis-l1-ingest` signs L1→L2 ingress actions with (§6). |
+| An **L1 node of your own** | `knomosis-l1` reads the inbox through it over plain HTTP, and the ledger believes it → `L1_RPC_URL` (§6) |
 
 Never put a funded private key in a committed file or in shell history for a
 value-bearing deployment.  `make deploy-sepolia` therefore prefers a Foundry
@@ -274,9 +274,8 @@ in the repo consumed contract addresses from a file before):
 The `chainId` field is the **L1** settlement chain (Sepolia 11155111 /
 mainnet 1).
 
-Consumers: `knomosis-l1-ingest` reads `.contracts.KnomosisBridge` +
-`.contracts.KnomosisIdentityRegistry` + `.deploymentId`; every
-deploymentId-scoped daemon reads `.deploymentId`. Commit the manifest (or
+Consumers: the stack script reads `.contracts.KnomosisInbox` for
+`knomosis-l1`; every deploymentId-scoped daemon reads `.deploymentId`. Commit the manifest (or
 publish it to your ops store) so the whole team wires to the same addresses.
 
 ---
@@ -291,36 +290,31 @@ daemons in dependency order. Build the daemons first:
 cd runtime && cargo build --release && cd ..
 ```
 
-Then start the **core** stack (host → event-subscribe → indexer → gateway) —
-the surface Licio consumes:
+Then start the stack (host → l1 → event-subscribe → indexer → gateway) with
+an L1 node, `http://host[:port][/path]`:
 
 ```bash
+L1_RPC_URL=http://localhost:8545 \
 MANIFEST=solidity/deployments/sepolia.json \
   ./scripts/knomosis_l2_sepolia_stack.sh
 ```
 
 It prints the gateway URL + the path to a `chmod 600` bearer-token file (the
 raw token is **not** echoed to stdout — read it with `cat "$TOKEN_FILE"`) and
-holds the stack up until Ctrl-C. To also **anchor to Sepolia** (bridge L1
-deposits into L2), provide the RPC + keystore:
+holds the stack up until Ctrl-C.
 
-```bash
-SEPOLIA_RPC_URL=https://sepolia.infura.io/v3/<KEY> \
-BRIDGE_ACTOR_KEYSTORE=/secure/bridge-actor.key \
-MANIFEST=solidity/deployments/sepolia.json \
-  ./scripts/knomosis_l2_sepolia_stack.sh
-```
+**The ledger follows L1.**  `knomosis-l1` tells the ledger what the inbox
+holds for each turn: queued actions and deposits.  The ledger runs those
+first and takes signed actions behind them, so while `knomosis-l1` or its
+node is down for more than a minute, the host answers `Busy`.  A user
+appears on L2 through L1 alone: a deposit gives an address an account and a
+budget, and a queued `replaceKey` sets its key.
 
-**Genesis key registry.** Admission requires the signer to be registered, so
-the L2's genesis must register every key that signs before an on-ledger
-registration can happen: at least the bridge actor's.  When
-`BRIDGE_ACTOR_KEYSTORE` is set the launcher derives the bridge actor's entry
-(`knomosis-l1-ingest --print-genesis-key <keystore>` prints it) and passes it to
-`knomosis-host --genesis-key` and `knomosis-indexer --genesis-key`; `GENESIS_KEYS="ACTOR:PUBKEYHEX ..."` adds more
-(33-byte SEC1-compressed secp256k1 keys).  The registry is part of genesis: the
-`knomosis` binary records it in `<log>.genesiskeys` and refuses to continue a
-log under a different one, and `knomosis-replay` rebuilds it from that file.
-With no genesis key at all the launcher warns, and nothing signed is admitted.
+**Genesis keys.**  `GENESIS_KEYS="ACTOR:PUBKEYHEX ..."` registers keys from
+the start (33-byte SEC1-compressed secp256k1 keys), such as the sequencer's.
+The bridge has none.  The registry is part of genesis: the `knomosis` binary
+records it in `<log>.genesiskeys` and refuses to continue a log under a
+different one, and `knomosis-replay` rebuilds it from that file.
 
 Daemon roles + the exact per-daemon flags are in
 `docs/dev_history/rust_host_runtime_plan.md` and each crate's `--help`.
@@ -422,8 +416,8 @@ curl -sN -H "Authorization: Bearer $TOK" $GW/v1/events/stream   # live SSE (Ctrl
       opaque bytes (no key custody in Knomosis).
 - [ ] (browser-direct only) `--cors-origin http://localhost:5173` set + TLS
       terminated; else server-to-server via the Hono BFF.
-- [ ] (L1-anchored testing) `knomosis-l1-ingest` running so L1 deposits appear
-      as L2 balances.
+- [ ] An L1 deposit appears as an L2 balance (`knomosis-l1`), within half an
+      hour.
 
 ---
 

@@ -58,6 +58,8 @@ fn run_host(bin: &std::path::Path, extra: &[&str], wait: Duration) -> Option<i32
         .arg(bin)
         .arg("--knomosis-log")
         .arg(dir.path().join("k.log"))
+        .arg("--l1-socket")
+        .arg(dir.path().join("l1.sock"))
         .args(extra)
         .stdout(Stdio::null())
         .stderr(Stdio::null())

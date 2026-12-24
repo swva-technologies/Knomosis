@@ -9,7 +9,7 @@
 //!
 //! No `clap` dependency — the flag set is small, stable, and a
 //! hand-rolled parser keeps the dependency surface narrow (same
-//! discipline as `knomosis-host::config` and `knomosis-l1-ingest::main`).
+//! discipline as `knomosis-host::config` and `knomosis-action::main`).
 //!
 //! ## Flag matrix
 //!

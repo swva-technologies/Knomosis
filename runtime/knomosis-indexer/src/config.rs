@@ -17,8 +17,8 @@
 //!
 //! ## Why hand-rolled (no clap dependency)
 //!
-//! Matches the workspace convention (knomosis-host, knomosis-l1-ingest,
-//! knomosis-event-subscribe all hand-roll their parsers).  The
+//! Matches the workspace convention (knomosis-host and
+//! knomosis-event-subscribe also hand-roll their parsers).  The
 //! flag surface is small and stable; pulling clap in would add
 //! a sizeable transitive dependency tree for marginal benefit.
 
@@ -457,7 +457,7 @@ mod tests {
                 "--storage",
                 "/tmp/x",
                 "--genesis-key",
-                &entry(0),
+                &entry(7),
                 "--genesis-key",
                 second,
             ]))
@@ -467,10 +467,10 @@ mod tests {
         };
         assert_eq!(
             cfg.genesis_keys,
-            [entry(0).parse().unwrap(), entry(1).parse().unwrap()]
+            [entry(7).parse().unwrap(), entry(1).parse().unwrap()]
         );
         assert!(matches!(
-            parse(&entry(0)),
+            parse(&entry(7)),
             Err(ConfigError::InvalidValue { .. })
         ));
         assert!(HELP_TEXT.contains("--genesis-key"));

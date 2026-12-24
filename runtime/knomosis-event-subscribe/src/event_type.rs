@@ -55,7 +55,7 @@
 //! the (deferred) Lean `Encodable Event` field layout.  The 9-byte
 //! head is the stable convention shared with
 //! `knomosis-indexer::decoder` (`HEAD_LEN`) and
-//! `knomosis-l1-ingest::encoding`.
+//! `knomosis-action::encoding`.
 
 use std::sync::atomic::{AtomicU64, Ordering};
 

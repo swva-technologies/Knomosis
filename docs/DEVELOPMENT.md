@@ -110,7 +110,7 @@ Lean 4 kernel (source of truth)
         │  byte-equivalent commitments + fixture-verified behaviour
         ▼
 Solidity mirror (L1 contracts)          Rust mirror (host runtime)
-  solidity/ : bridge, fault-proof,        runtime/ : network host, L1 ingest,
+  solidity/ : bridge, fault-proof,        runtime/ : network host, L1 follower,
               dispute, AMM contracts                  indexer, crypto adaptors
 ```
 
@@ -445,7 +445,7 @@ Run these gates from `runtime/` before pushing any Rust change — they mirror
 cd runtime
 cargo fmt --all -- --check                              # style gate (run first)
 cargo build --workspace --all-targets --locked          # compile gate
-cargo test --workspace --locked                          # ~2 000 tests, 14 crates
+cargo test --workspace --locked                          # ~2 000 tests, 15 crates
 cargo clippy --workspace --all-targets --locked -- -D warnings   # every lint is an error
 ```
 
@@ -700,8 +700,8 @@ references a real on-chain token (the bridge constructor cross-checks its
 ### 10.6 L2 stack + Licio gateway bring-up
 
 `scripts/knomosis_l2_sepolia_stack.sh` reads the manifest and launches the L2
-daemons (`knomosis-host` → `knomosis-event-subscribe` → `knomosis-indexer` →
-`knomosis-gateway`, plus optional `knomosis-l1-ingest`), then prints the gateway URL + bearer token for
+daemons (`knomosis-host` → `knomosis-l1` → `knomosis-event-subscribe` →
+`knomosis-indexer` → `knomosis-gateway`), then prints the gateway URL + bearer token for
 the [Licio](https://github.com/hatter6822/Licio) BFF. Licio (a React PWA + Hono
 BFF, no chain of its own) integrates against the **gateway** HTTP/JSON + SSE API
 (`docs/api/gateway.openapi.yaml`) — reads, `POST /v1/actions` (opaque
@@ -1277,7 +1277,7 @@ knomosis/
 ├── Deployments/Examples/    worked example deployments
 ├── Tools/                   audit-binary libraries + Tools.Common
 ├── solidity/                Foundry L1 mirror (contracts, libs, interfaces, tests)
-├── runtime/                 Rust host-runtime Cargo workspace (14 crates
+├── runtime/                 Rust host-runtime Cargo workspace (15 crates
 │                            + the separate nightly-only fuzz/ workspace)
 ├── scripts/                 setup.sh, codemap regen, cross-stack scripts, econ sim
 ├── codemaps/                generated per-language navigation maps (CI gate)

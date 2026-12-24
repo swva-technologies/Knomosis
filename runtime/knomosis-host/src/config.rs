@@ -9,7 +9,7 @@
 //!
 //! No `clap` dependency — the flag set is small and stable; a
 //! hand-rolled parser keeps the dependency surface narrow (same
-//! choice as `knomosis-l1-ingest::main`).
+//! choice as `knomosis-l1`).
 //!
 //! ## Flag matrix
 //!
@@ -22,6 +22,7 @@
 //! | `--tls-listen <ADDR>`  | optional | TLS-on-TCP listen address (requires cert/key)        |
 //! | `--knomosis-binary <PATH>`| optional | Path to the knomosis binary (the Lean kernel)        |
 //! | `--knomosis-log <PATH>`   | optional | The log the kernel writes and serves                |
+//! | `--l1-socket <PATH>`   | with the kernel | Unix socket on which `knomosis-l1` says what L1 has |
 //! | `--deployment-id <H>`  | optional | Hex-encoded deployment id passed to knomosis binary     |
 //! | `--genesis-key <A:HEX>`| optional | Genesis key registry entry, repeatable (forwarded to knomosis) |
 //! | `--action-cost <C>`    | optional | Budget units one action costs (default 1)            |
@@ -129,6 +130,8 @@ pub struct Config {
     pub knomosis_binary: Option<PathBuf>,
     /// Path to the persistent log file.
     pub knomosis_log: Option<PathBuf>,
+    /// The socket on which `knomosis-l1` says what L1 has.
+    pub l1_socket: Option<PathBuf>,
     /// Hex-encoded deployment id (no `0x` prefix).
     pub deployment_id: Option<String>,
     /// Maximum queue depth.
@@ -230,6 +233,7 @@ impl Config {
             unix_socket: None,
             knomosis_binary: None,
             knomosis_log: None,
+            l1_socket: None,
             deployment_id: None,
             max_queue_depth: crate::queue::DEFAULT_MAX_QUEUE_DEPTH,
             max_concurrent_connections: crate::listener::DEFAULT_MAX_CONCURRENT_CONNECTIONS,
@@ -323,6 +327,9 @@ impl Config {
         // you actually running?).
         if self.use_mock_kernel && self.knomosis_binary.is_some() {
             return Err(ConfigError::ConflictingKernelChoice);
+        }
+        if self.use_mock_kernel == self.l1_socket.is_some() {
+            return Err(ConfigError::L1Socket);
         }
         // Bounds check on numeric flags.
         if self.max_queue_depth == 0 {
@@ -485,6 +492,12 @@ pub enum ConfigError {
     /// Both `--mock` and `--knomosis-binary` supplied.
     #[error("--mock and --knomosis-binary are mutually exclusive")]
     ConflictingKernelChoice,
+    /// The kernel has no `--l1-socket`, or the mock kernel has one.
+    #[error(
+        "the kernel takes no action before knomosis-l1 has opened a turn: \
+         --knomosis-binary needs --l1-socket <PATH>, and --mock has no use for one"
+    )]
+    L1Socket,
     /// `--max-queue-depth 0` rejected (would always return Busy).
     #[error("--max-queue-depth cannot be zero")]
     QueueDepthZero,
@@ -656,6 +669,12 @@ pub fn parse_args(args: &[String]) -> Result<Config, ParseError> {
                     .ok_or_else(|| ParseError::MissingValue("--knomosis-log".into()))?;
                 cfg.knomosis_log = Some(PathBuf::from(value));
             }
+            "--l1-socket" => {
+                let value = iter
+                    .next()
+                    .ok_or_else(|| ParseError::MissingValue("--l1-socket".into()))?;
+                cfg.l1_socket = Some(PathBuf::from(value));
+            }
             "--deployment-id" => {
                 let value = iter
                     .next()
@@ -819,7 +838,8 @@ pub fn help_text(program_name: &str) -> String {
          Usage:\n\
          \x20 {program_name} --listen 127.0.0.1:7654 --mock\n\
          \x20 {program_name} --unix-socket /var/run/knomosis.sock --knomosis-binary /path/to/knomosis \\\n\
-         \x20\x20\x20\x20\x20\x20 --knomosis-log /var/lib/knomosis/log.bin\n\
+         \x20\x20\x20\x20\x20\x20 --knomosis-log /var/lib/knomosis/log.bin \\\n\
+         \x20\x20\x20\x20\x20\x20 --l1-socket /var/run/knomosis-l1.sock\n\
          \n\
          Listener flags (at least one required):\n\
          \x20 --listen <ADDR>           TCP listen address (e.g. 127.0.0.1:7654)\n\
@@ -834,6 +854,8 @@ pub fn help_text(program_name: &str) -> String {
          \x20 --mock                    Use in-memory MockKernel (test / dev only)\n\
          \x20 --knomosis-binary <PATH>     Path to the `knomosis` binary\n\
          \x20 --knomosis-log <PATH>        The log the kernel writes and serves\n\
+         \x20 --l1-socket <PATH>        Socket (mode 0600) on which knomosis-l1 says what L1 has;\n\
+         \x20                           the kernel needs it and takes no action before\n\
          \x20 --deployment-id <HEX>     32-byte deployment id (hex) passed to knomosis\n\
          \x20 --genesis-key <A:HEX>     Register actor A's 33-byte compressed secp256k1 key\n\
          \x20                           in the genesis registry (repeatable)\n\
@@ -1000,6 +1022,8 @@ mod tests {
             "/bin/true",
             "--knomosis-log",
             "/tmp/log",
+            "--l1-socket",
+            "/tmp/l1.sock",
         ]))
         .unwrap();
         match cfg.validate() {
@@ -1101,9 +1125,29 @@ mod tests {
             "/bin/true",
             "--knomosis-log",
             "/tmp/log",
+            "--l1-socket",
+            "/tmp/l1.sock",
         ]))
         .unwrap();
         cfg.validate().unwrap();
+    }
+
+    /// The kernel needs its L1 socket, and the mock kernel has none.
+    #[test]
+    fn l1_socket_goes_with_the_kernel() {
+        for kernel in [
+            &[
+                "--knomosis-binary",
+                "/bin/true",
+                "--knomosis-log",
+                "/tmp/log",
+            ][..],
+            &["--mock", "--l1-socket", "/tmp/l1.sock"],
+        ] {
+            let flags = [&["--listen", "127.0.0.1:7654"], kernel].concat();
+            let cfg = parse_args(&args(&flags)).unwrap();
+            assert!(matches!(cfg.validate(), Err(ConfigError::L1Socket)));
+        }
     }
 
     /// Missing kernel choice fails.
@@ -1128,6 +1172,8 @@ mod tests {
             "/bin/true",
             "--knomosis-log",
             "/tmp/log",
+            "--l1-socket",
+            "/tmp/l1.sock",
         ]))
         .unwrap();
         assert_eq!(
@@ -1146,6 +1192,8 @@ mod tests {
             "/bin/true",
             "--knomosis-log",
             "/tmp/log",
+            "--l1-socket",
+            "/tmp/l1.sock",
             "--connection-timeout",
             "45",
         ]))
@@ -1165,6 +1213,8 @@ mod tests {
             "/bin/true",
             "--knomosis-log",
             "/tmp/log",
+            "--l1-socket",
+            "/tmp/l1.sock",
             "--connection-timeout",
             "0",
         ]))
@@ -1189,6 +1239,8 @@ mod tests {
             "/bin/true",
             "--knomosis-log",
             "/tmp/log",
+            "--l1-socket",
+            "/tmp/l1.sock",
             "--connection-timeout",
             &secs_str,
         ]))
@@ -1208,6 +1260,8 @@ mod tests {
             "/bin/true",
             "--knomosis-log",
             "/tmp/log",
+            "--l1-socket",
+            "/tmp/l1.sock",
             "--connection-timeout",
             &at_max,
         ]))
@@ -1282,7 +1336,7 @@ mod tests {
                 "--listen",
                 "127.0.0.1:7654",
                 "--genesis-key",
-                &entry(0),
+                &entry(7),
                 "--genesis-key",
                 second,
             ]))
@@ -1290,10 +1344,10 @@ mod tests {
         let keys = parse(&entry(10)).unwrap().genesis_keys;
         assert_eq!(
             keys,
-            [entry(0).parse().unwrap(), entry(10).parse().unwrap()]
+            [entry(7).parse().unwrap(), entry(10).parse().unwrap()]
         );
         assert!(super::help_text("knomosis-host").contains("--genesis-key"));
-        for bad in ["10:02ab", &entry(0)] {
+        for bad in ["10:02ab", &entry(7)] {
             match parse(bad) {
                 Err(ParseError::InvalidValue { flag, .. }) => assert_eq!(flag, "--genesis-key"),
                 other => panic!("{bad}: expected InvalidValue, got {other:?}"),

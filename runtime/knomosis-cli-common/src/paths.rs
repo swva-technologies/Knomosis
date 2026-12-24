@@ -26,10 +26,6 @@ pub const DEFAULT_UNIX_SOCKET_PATH: &str = "/var/run/knomosis.sock";
 /// internet.  Production operators override via `--listen`.
 pub const DEFAULT_LISTEN_ADDR: &str = "127.0.0.1:7654";
 
-/// The default L1 confirmation depth used by the ingest
-/// crate.  Documented in the engineering plan §4 RH-B.1.
-pub const DEFAULT_L1_CONFIRMATION_DEPTH: u32 = 12;
-
 /// Look up the workspace's `runtime/tests/cross-stack/` directory.
 ///
 /// The path is resolved by walking upward from `start` until a
@@ -61,10 +57,7 @@ pub fn locate_cross_stack_dir(start: &Path) -> Option<PathBuf> {
 
 #[cfg(test)]
 mod tests {
-    use super::{
-        locate_cross_stack_dir, DEFAULT_L1_CONFIRMATION_DEPTH, DEFAULT_LISTEN_ADDR,
-        DEFAULT_UNIX_SOCKET_PATH,
-    };
+    use super::{locate_cross_stack_dir, DEFAULT_LISTEN_ADDR, DEFAULT_UNIX_SOCKET_PATH};
     use std::fs;
 
     /// The published constants don't drift silently.  CI catches a
@@ -74,7 +67,6 @@ mod tests {
     fn constants_stable() {
         assert_eq!(DEFAULT_UNIX_SOCKET_PATH, "/var/run/knomosis.sock");
         assert_eq!(DEFAULT_LISTEN_ADDR, "127.0.0.1:7654");
-        assert_eq!(DEFAULT_L1_CONFIRMATION_DEPTH, 12);
     }
 
     /// `locate_cross_stack_dir` returns `Some` when the target

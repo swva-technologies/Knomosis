@@ -49,9 +49,9 @@ def scratchLog : IO System.FilePath := do
 def tests : List TestCase :=
   [ { name := "parseEntries accepts compressed keys"
     , body := do
-        match parseEntries [s!"10:{keyA}", s!"0:{keyB}"] with
+        match parseEntries [s!"10:{keyA}", s!"7:{keyB}"] with
         | .ok keys =>
-          assertEq [(10, keyA), (0, keyB)] (shown keys) "both entries, in order"
+          assertEq [(10, keyA), (7, keyB)] (shown keys) "both entries, in order"
         | .error e => throw <| IO.userError e
     }
   , { name := "parseEntries refuses malformed entries"
@@ -59,6 +59,7 @@ def tests : List TestCase :=
         assert (failed (parseEntries ["10"])) "no colon"
         assert (failed (parseEntries [s!"x:{keyA}"])) "non-numeric actor"
         assert (failed (parseEntries [s!"18446744073709551616:{keyA}"])) "actor past 64 bits"
+        assert (failed (parseEntries [s!"0:{keyA}"])) "the bridge"
         assert (failed (parseEntries ["10:02ab"])) "short key"
         assert (failed (parseEntries ["10:04" ++ String.ofList (List.replicate 64 '1')]))
           "uncompressed prefix"
@@ -68,10 +69,10 @@ def tests : List TestCase :=
     }
   , { name := "the sidecar round-trips, in ascending actor order"
     , body := do
-        match parseEntries [s!"10:{keyA}", s!"0:{keyB}"] with
+        match parseEntries [s!"10:{keyA}", s!"7:{keyB}"] with
         | .ok keys =>
           match decode (encode keys) with
-          | some keys' => assertEq [(0, keyB), (10, keyA)] (shown keys') "canonical order"
+          | some keys' => assertEq [(7, keyB), (10, keyA)] (shown keys') "canonical order"
           | none => throw <| IO.userError "decode failed"
           assert ((encode keys).startsWith magic) "magic prefix"
           assert ((decode "knomosis-genesiskeys/v0 0:00").isNone) "wrong magic"

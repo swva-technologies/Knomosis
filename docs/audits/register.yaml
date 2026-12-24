@@ -411,7 +411,7 @@
   status: closed
   owner: SB.9
   evidence:
-    - test: runtime/knomosis-l1-ingest/src/main.rs::materialise-deposits
+    - test: runtime/knomosis-l1/tests/production_kernel.rs::keys_and_budget_come_from_l1
 
 - id: A19-m-16
   source: docs/audits/19-findings-and-followups.md#m-16
@@ -993,8 +993,7 @@
   status: closed
   owner: RH-B
   evidence:
-    - test: runtime/knomosis-l1-ingest/src/source.rs::logs_in_block_by_hash_returns_empty_for_other_contract
-    - note: "The JSON-RPC log fetch drops a log whose emitting address is not the watched contract"
+    - test: runtime/knomosis-l1/tests/inbox_log.rs::logs_of_another_contract_are_refused
 
 - id: A22-33
   source: docs/audits/22-full-codebase-sweep.md#verified-findings-verifier-severity-critical-first
@@ -1386,8 +1385,8 @@
   status: closed
   owner: BD.2a
   evidence:
-    - file: runtime/knomosis-l1-ingest/src/events.rs
-    - note: "Found while adding the 33-byte key check. decode_event compresses the point (checked against k256 for both parities) and refuses any other length"
+    - test: runtime/knomosis-l1/tests/production_kernel.rs::keys_and_budget_come_from_l1
+    - note: "Found while adding the 33-byte key check. A user now queues a replaceKey with the compressed key in the L1 inbox, and the width gate refuses any other length"
 
 - id: REM-03
   source: docs/planning/remediation_plan.md

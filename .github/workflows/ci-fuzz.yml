@@ -8,7 +8,7 @@
 # Continuous fuzzing of the untrusted-input boundaries (security review
 # docs/audits/20-… §4.3): the `knomosis-fuzz` cargo-fuzz crate
 # (`runtime/fuzz/`) drives libFuzzer at the host wire-frame reader, the
-# l1-ingest L1-log ABI decoder, and the indexer event decoder.  These are
+# L1 inbox log decoder, and the indexer event decoder.  These are
 # the network / on-chain-feed decoders a hostile peer, RPC, or re-org can
 # hand arbitrary bytes; each target asserts "returns Ok/Err on ANY input,
 # never panics / over-allocates / hangs".
@@ -168,7 +168,7 @@ jobs:
           # `cd runtime && cargo +nightly fuzz run … -dict=fuzz/dictionaries/…`.
           - target: host_read_request
             dict: fuzz/dictionaries/host.dict
-          - target: l1_ingest_decode_event
+          - target: l1_inbox_decode
             dict: ''
           - target: indexer_decode_event
             dict: fuzz/dictionaries/indexer.dict

@@ -206,16 +206,6 @@
 //! *property* is therefore pinned at the queue API (where multi-request
 //! flows are constructable), not through the one-shot server.  See
 //! `docs/dev_history/GP.8_SEQUENCER_INTEGRATION_PLAN.md` §2.5.
-//!
-//! ## What this crate does NOT provide
-//!
-//!   * **An HTTP/1.1 compatibility shim.**  The canonical wire
-//!     format is the raw TCP length-prefixed protocol per the
-//!     plan §RH-C.1.  The existing
-//!     `knomosis-l1-ingest/src/submitter.rs::http::HttpSubmitter`
-//!     uses HTTP/1.1 against a placeholder endpoint; migrating
-//!     the submitter to the canonical raw-TCP protocol is a
-//!     future RH-B-adjacent PR.  Both protocols can coexist.
 
 #![doc(html_root_url = "https://docs.rs/knomosis-host/0.1.0")]
 
@@ -224,6 +214,8 @@ pub mod config;
 pub mod fair;
 pub mod frame;
 pub mod kernel;
+#[cfg(unix)]
+pub mod l1_socket;
 pub mod listener;
 pub mod queue;
 pub mod server;
@@ -239,9 +231,7 @@ pub const CRATE_NAME: &str = "knomosis-host";
 pub const HOST_IDENTIFIER: &str = "knomosis-host/v1";
 
 /// The network ABI's protocol version.  Bumped if the wire-format
-/// contract documented in `docs/abi.md` §10 changes.  Mirrors
-/// `knomosis-l1-ingest`'s `PROTOCOL_VERSION` and is part of the
-/// cross-stack version surface.
+/// contract documented in `docs/abi.md` §10 changes.
 ///
 /// `2` since the FQ Rung-1 amendment (FQ.9): a v2 client may opt into
 /// per-frame signer hints by opening the connection with the

@@ -62,10 +62,15 @@ def entryBytes (slot account : Nat) (action : Stream) : ByteArray :=
   ByteArray.mk #[1] ++ beU64 slot ++ beU64 account ++ beU32 action.length ++
     ByteArray.mk action.toArray
 
-/-- The request to follow `turn`, whose list is runs of posted slots and
-    inbox entries, each at its slot. -/
-def turnFrame (turn : Nat) (parts : List (Nat × (List Stream ⊕ Nat × Action))) : ByteArray :=
-  parts.foldl (init := question 2 [turn]) fun acc (slot, part) => acc ++ match part with
+/-- The start of a request to follow a turn up to slot `stop`. -/
+def turnHead (turn stop lease : Nat) : ByteArray :=
+  question 2 [turn] ++ beU32 stop ++ beU32 lease
+
+/-- The request to follow `turn` up to `stop`, whose list is runs of posted
+    slots and inbox entries, each at its slot. -/
+def turnFrame (turn : Nat) (parts : List (Nat × (List Stream ⊕ Nat × Action)))
+    (stop : Nat := 3272) (lease : Nat := 0) : ByteArray :=
+  parts.foldl (init := turnHead turn stop lease) fun acc (slot, part) => acc ++ match part with
     | .inl slots => ByteArray.mk #[0] ++ beU64 slot ++ beU32 slots.length ++
         ByteArray.mk slots.flatten.toArray
     | .inr (account, action) => entryBytes slot account (encodeShortAction action)
@@ -92,10 +97,18 @@ def talk (sv : Server) (requests : List ByteArray) : IO (UInt32 × Nat × List (
 def withLog (body : System.FilePath → IO Unit) : IO Unit :=
   IO.FS.withTempDir fun dir => body (dir / "log")
 
-/-- A server on `log`; an error fails the test. -/
+/-- Open turn `turn` for a minute, behind no entries. -/
+def opened (turn : Nat) : ByteArray := turnFrame turn [] (stop := 0) (lease := 60)
+
+/-- A server on `log`, with the log's last turn open; an error fails the
+    test. -/
 def serverOn (log : System.FilePath) : IO Server := do
   match ← openLog cfg es0 log interval with
-  | .ok sv => return sv
+  | .ok sv =>
+    let (sv, _) ← handle sv (opened sv.turn)
+    -- A snapshot still being written would keep the directory from going.
+    let _ ← IO.wait sv.saving
+    return sv
   | .error e => throw <| IO.userError s!"log refused: {e}"
 
 /-- Submit `n` transfers to a fresh log and end the session. -/
@@ -131,18 +144,24 @@ def requestsDecode : TestCase := {
     ok (question 1 [7]) (.query (.stateRoot 7)) "state root"
     let slot : Stream := List.replicate slotLength 5
     ok (turnFrame 2 [(3, .inl [slot, slot]), (9, .inr (7, .revokeLocalPolicy))])
-      (.follow 2 [(6547, .posted [slot, slot]), (6548, .posted [slot]),
+      (.follow 2 3272 0 [(6547, .posted [slot, slot]), (6548, .posted [slot]),
         (6553, .queued 7 .revokeLocalPolicy)]) "a turn"
-    ok (turnFrame 2 []) (.follow 2 []) "an empty turn"
+    ok (turnFrame 2 [] 8 60) (.follow 2 8 60 []) "an empty start of a turn"
     let entry := encodeShortAction .revokeLocalPolicy
+    -- Anybody can queue any bytes, and they must not stop the list.
+    let after := entryBytes 12 7 entry
+    for junk in [entry ++ [0], entry.dropLast, [], [255, 1, 2]] do
+      ok (turnHead 2 16 60 ++ entryBytes 9 7 junk ++ after)
+        (.follow 2 16 60 [(6556, .queued 7 .revokeLocalPolicy)]) s!"{junk}: no action"
     for (frame, what) in [(.empty, "empty"), (question 1 [], "no position"),
         (question 1 [1, 2], "two"), (question 3 [1], "unknown kind"), (question 2 [], "no turn"),
         (turnFrame 2 [(9, .inl [slot]), (9, .inl [slot])], "a slot twice"),
         (turnFrame 2 [(3271, .inl [slot, slot])], "slots past the turn"),
         (turnFrame 2 [(3272, .inr (7, .revokeLocalPolicy))], "an entry past the turn"),
+        (turnFrame 2 [(8, .inr (7, .revokeLocalPolicy))] 8, "an entry past the end given"),
+        (turnFrame 2 [] 3273, "an end past the turn"),
         ((turnFrame 2 [(9, .inl [slot])]).extract 0 100, "a cut slot"),
-        (question 2 [2] ++ entryBytes 9 7 (entry ++ [0]), "bytes after an action"),
-        (question 2 [2] ++ entryBytes 9 7 (entry.dropLast), "a cut action")] do
+        ((turnHead 2 16 0 ++ entryBytes 9 7 entry).extract 0 38, "a cut entry")] do
       assert (Request.decode frame).isNone what
 }
 
@@ -275,13 +294,13 @@ def followsL1 : TestCase := {
         let before ← entriesOf log
         assertEq (some (4 * width)) (before[4]?.map (·.position)) s!"{what}: the fifth position"
         let frame := turnFrame 0 parts
-        let some (.follow _ list) := Request.decode frame
+        let some (.follow _ _ _ list) := Request.decode frame
           | throw <| IO.userError s!"{what}: the request does not decode"
         let (code, _, replies) ← talk (← serverOn log) [frame, frame, question 1 [3272]]
         let entries ← entriesOf log
         assertEq (0 : UInt32) code s!"{what}: exit code"
         let root := HexFormat.bytesHex (CommittedState.of (runList cfg [] es0 list)).root
-        assertEq [((0 : UInt8), s!"{inTurn}"), (0, s!"{inTurn}"), (0, root)] replies
+        assertEq [((0 : UInt8), s!"1 {inTurn}"), (0, s!"1 {inTurn}"), (0, root)] replies
           s!"{what}: replies, the second time as the first"
         assertEq inTurn entries.size s!"{what}: entries"
         assertEq (before.toList.take stays |>.map LogEntry.hash |>.map (·.toList))
@@ -302,8 +321,8 @@ def laterTurnsRunAgain : TestCase := {
       [(0, .inl ((List.range n).map pay).flatten)]
     -- Two actions in turn 0, two in turn 1, one in turn 2.
     let (_, _, replies) ← talk (← serverOn log)
-      (submitted (sts.take 2) ++ [turnFrame 0 (list 2)] ++ submitted ((sts.drop 2).take 2) ++
-        [turnFrame 1 (list 4 |>.map fun (s, _) => (s, .inl (pay 2 ++ pay 3)))] ++
+      (submitted (sts.take 2) ++ [turnFrame 0 (list 2), opened 1] ++ submitted ((sts.drop 2).take 2) ++
+        [turnFrame 1 (list 4 |>.map fun (s, _) => (s, .inl (pay 2 ++ pay 3))), opened 2] ++
         submitted (sts.drop 4))
     assert (replies.all (·.1 == 0)) s!"accepted: {replies}"
     let before ← entriesOf log
@@ -311,23 +330,55 @@ def laterTurnsRunAgain : TestCase := {
     -- L1 has one action more in turn 0, account 20's: the others still run.
     let more := pay 0 ++ pay 1 ++ posted (.transfer 1 20 10 7) 20 0
     let (_, _, replies) ← talk (← serverOn log) [turnFrame 0 [(0, .inl more)]]
-    assertEq [((0 : UInt8), "6")] replies "one entry more"
+    assertEq [((0 : UInt8), "3 6")] replies "one entry more"
     let entries ← entriesOf log
     assertEq [0, 0, 0, 1, 1, 2] (entries.toList.map (·.position / 3272)) "turns after it"
     assertEq (before.toList.drop 2 |>.map (·.position)) (entries.toList.drop 3 |>.map (·.position))
       "at the same positions"
     -- L1 has only the first action: the later ones have other nonces.
     let (_, _, replies) ← talk (← serverOn log) [turnFrame 0 (list 1)]
-    assertEq [((0 : UInt8), "1")] replies "they do not run"
+    assertEq [((0 : UInt8), "3 1")] replies "they do not run"
+}
+
+/-- An action is taken while a turn is open and has room for it, and goes
+    behind the entries of L1's inbox. -/
+def submissionsNeedAnOpenTurn : TestCase := {
+  name := "an action goes into the open turn, behind its entries, or nowhere"
+  body := withLog fun log => do
+    let submitted (l : List SignedAction) := l.map (request 0 ∘ bytesOf)
+    let sts := transfers 4
+    let .ok closed ← openLog cfg es0 log interval | throw <| IO.userError "log refused"
+    let entries := [(0, .inr (20, .transfer 1 20 10 2)), (1, .inr (20, .transfer 1 20 10 99999999))]
+    let (_, _, replies) ← talk closed
+      (submitted (sts.take 1) ++ [turnFrame 1 [] 8 60] ++ submitted (sts.take 1) ++
+        [turnFrame 0 entries 8 60, turnFrame 0 entries 8 60] ++ submitted (sts.take 1) ++
+        [turnFrame 1 entries 8 0] ++ submitted ((sts.drop 1).take 1) ++
+        [turnFrame 1 entries 8 60, turnFrame 0 entries 8 60] ++ submitted ((sts.drop 1).take 1))
+    let ok (text : String) : UInt8 × String := (0, text)
+    assertEq
+      [ (3, "NoTurnOpen"), ok "0 0", (3, "NoTurnOpen")  -- turn 0 has to come first
+      , ok "1 1", ok "1 1", ok ""
+      , ok "2 3", (3, "NoTurnOpen")                       -- a lease of nothing
+      , ok "2 3", ok "2 3", ok "" ] replies "replies"
+    assertEq [0, 8, 3272, 3280] ((← entriesOf log).toList.map (·.position)) "places"
+    -- After a restart the last turn has to be told again; that writes nothing,
+    -- though the entry that was refused is refused again.
+    let before ← IO.FS.readBinFile log
+    let .ok sv ← openLog cfg es0 log interval | throw <| IO.userError "log refused"
+    let (_, _, replies) ← talk sv
+      (submitted ((sts.drop 2).take 1) ++ [turnFrame 2 [] 0 60, turnFrame 1 entries 8 60])
+    assertEq [(3, "NoTurnOpen"), ok "1 4", ok "2 4"] replies "after a restart"
+    assert ((← IO.FS.readBinFile log) == before) "the log is as it was"
     -- An action of two slots does not start in a turn's last one.
     let long : Action :=
       .declareLocalPolicy { clauses := [.requireRecipientIn 1 ((List.range 20).map (2 ^ 63 + ·.toUInt64))] }
-    let wide : SignedAction := ⟨long, 10, 1, sign (signingInput long 10 1 testDeploymentId)⟩
+    let wide : SignedAction := ⟨long, 10, 2, sign (signingInput long 10 2 testDeploymentId)⟩
     assert (1 < (wide : LedgerAction).slots) "it is that long"
     let sv ← serverOn log
-    let (_, _, replies) ← talk { sv with rs := { sv.rs with next := 3271 } } (submitted [wide])
-    assertEq [((0 : UInt8), "")] replies "accepted"
-    assertEq (some 3272) ((← entriesOf log).back?.map (·.position)) "in the next turn"
+    let (_, _, replies) ← talk { sv with rs := { sv.rs with next := 2 * 3272 - 1 } }
+      (submitted [wide] ++ [opened 2] ++ submitted [wide])
+    assertEq [(3, "TurnFull"), ok "3 4", ok ""] replies "a full turn"
+    assertEq (some 6544) ((← entriesOf log).back?.map (·.position)) "in the next turn"
 }
 
 /-- A frame longer than any request ends the process, and so does an end
@@ -378,7 +429,7 @@ def apiStable : TestCase := {
 /-- All tests. -/
 def tests : List TestCase :=
   [requestsDecode, sessionMatchesColdReplay, keptStates, restartFromSnapshot, snapshotIsChecked,
-   oneWriter, followsL1, laterTurnsRunAgain, badFrames, apiStable]
+   oneWriter, followsL1, laterTurnsRunAgain, submissionsNeedAnOpenTurn, badFrames, apiStable]
 
 end Serve
 end LegalKernel.Test.Runtime
