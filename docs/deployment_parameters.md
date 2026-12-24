@@ -130,7 +130,7 @@ None.  The price of a slot and what a poster earns follow L1's fees by rule
   watcher; alert when settlement falls behind
   ([`fault_proof_runbook.md`](fault_proof_runbook.md) §6 and §7).  No constructor
   value substitutes for this.
-- **Key custody** — the keys of sequencers' seats; see `docs/testnet_readiness.md` §3.5.
+- **Key custody** — the keys of sequencers' seats; see `docs/operations_runbook.md` §3.
 - **Trust-binding gates** — run `knomosis hash-check` + `knomosis
   verify-check` (and the `--check` artefact pins,
   `scripts/verify_{secp256k1,keccak}_link.sh`) in the deploy pipeline so a

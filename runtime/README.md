@@ -76,7 +76,9 @@ it needs.  Current state:
     `--claim` it claims and settles every period
     (`docs/fault_proof_runbook.md` §5 and §6).  With `--buy`, in another
     process, it buys withdrawals that the bridge cannot pay yet, inside
-    limits that its operator sets (the runbook's §8).
+    limits that its operator sets (the runbook's §8).  With `--check` it
+    looks at all of this once and names what a person has to see to
+    (`docs/operations_runbook.md`).
   * **`knomosis-host`** — RH-C network adaptor.  Library + binary.
     Listens on TCP / TLS-on-TCP (via `rustls` + `aws-lc-rs`) /
     Unix-socket and accepts length-prefixed CBE-encoded

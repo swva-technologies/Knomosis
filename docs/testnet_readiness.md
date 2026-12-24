@@ -102,9 +102,11 @@ and the SVC step-VM + SC SMT cross-stack corpora.
 ### 3.5 Operations
 - [ ] `docs/fault_proof_runbook.md` + `docs/gas_pool_runbook.md`
       dry-run by the on-call operator end-to-end.
-- [ ] Key custody: the keys of sequencers' seats (`Zeroizing`); rotation + incident procedures.
-- [ ] Monitoring/alerting: posting cadence, claims and refutations,
-       what the bridge holds against its limits, indexer lag.
+- [x] Key custody: how to make, keep and replace the keys of seats and
+      watchers, and what to do if one leaks (`docs/operations_runbook.md` §3).
+- [x] Monitoring: `knomosis-l1 --check` reports false claims, late settlement,
+      broken promises, a ledger or an L1 node that is behind, addresses short
+      of ether and the bridge's limits (`docs/operations_runbook.md` §1, §2).
 
 ### 3.6 Pre-mainnet (beyond testnet)
 - [ ] Independent external audit complete (scope:
@@ -177,8 +179,8 @@ testnet today.
    parameter and maps it to its IC condition / sizing guidance;
    `scripts/economic_simulation.py` is the calibration harness. *Remaining
    per deployment:* run them against the target gas/value assumptions.
-3. **Monitoring/alerting + key-custody** procedures (§3.5) — currently
-   the daemons exist but the *operational* wrapping does not.
+3. ~~**Monitoring/alerting + key-custody** procedures (§3.5).~~ **Shipped:**
+   `knomosis-l1 --check` and `docs/operations_runbook.md`.
 4. ~~**Adversarial fuzzing** of the untrusted-input boundaries.~~
    **Shipped** (§3.6): stable never-panics proptest (`ci-rust.yml`) +
    coverage-guided cargo-fuzz/libFuzzer (`runtime/fuzz/`, the nightly

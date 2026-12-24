@@ -51,14 +51,12 @@ undone.  The pinned addresses:
 
 ## 2. Monitoring checklist
 
-* Alert when `lockedOf(id)` approaches `limitOf(id)` for either asset (e.g.
-  > 90%).
+* `knomosis-l1 --check` (`docs/operations_runbook.md`) reports when more than
+  90% of `limitOf(id)` is locked, or the bridge has less than `lockedOf(id)`.
 * On mainnet, watch `shutdownTime()` of the three TroveManagers and have a bot
   make the call above at once.  Alert on `BoldCircuitClosed`, which names
   the branch.
 * Alert on `LiquityV2ReadFailed` from that bot.
-* Reconcile `BOLD.balanceOf(bridge)` against `lockedOf(1)` and the
-  L2 accounting equation (Genesis Plan §15D.4).
 * Watch the depth of the L2 swap pool: a thin side means a small swap moves
   the price far.
 

@@ -7,6 +7,7 @@
 
 //! The `knomosis-l1` program; the library has the rest.
 
+use std::collections::BTreeMap;
 use std::net::SocketAddr;
 use std::path::{Path, PathBuf};
 
@@ -14,7 +15,7 @@ use std::path::{Path, PathBuf};
 use knomosis_action::key::ActionKey;
 use knomosis_cli_common::exit::OperatorExitCode;
 use knomosis_l1::inbox::read_address;
-use knomosis_l1::terms::Terms;
+use knomosis_l1::terms::{Purse, Terms};
 
 const USAGE: &str = "\
 knomosis-l1: tells the ledger what L1 has of each turn
@@ -30,6 +31,8 @@ Usage:
   knomosis-l1 --buy <TERMS> [--buy <TERMS>]... --max-base-fee <WEI>
               --l1-rpc <URL> --inbox <ADDRESS> --host-socket <PATH>
               --key-file <PATH>
+  knomosis-l1 --check --l1-rpc <URL> --inbox <ADDRESS> --host-socket <PATH>
+              [--promises <DIR>] [--purse <ADDRESS:WEI>]...
 
   --l1-rpc <URL>         the Ethereum node's JSON-RPC, http://host[:port][/path]
   --l1-beacon <URL>      a beacon node's API, http://host[:port][/path], for the
@@ -75,6 +78,11 @@ Usage:
                          MOST.  No other program may use the key
   --max-base-fee <WEI>   buy and collect nothing while a block's base fee is
                          higher: LEAST should cover some 400,000 gas at it
+  --check                look once at L1, the ledger, the claims and the bridge,
+                         print a line for whatever somebody has to look at, and
+                         end with status 2 if there is any
+  --purse <ADDRESS:WEI>  report if the address has less, and, with --promises, if
+                         what it promised in a turn was not posted
   --help / -h            print this text
   --version / -v         print the version
 ";
@@ -91,7 +99,7 @@ enum Command {
 #[derive(Debug, Eq, PartialEq)]
 struct Options {
     l1_rpc: String,
-    /// Empty for a buyer, which reads no blobs.
+    /// Empty for a buyer and a check, which read no blobs.
     l1_beacons: Vec<String>,
     blobs: Option<PathBuf>,
     blobs_listen: Option<SocketAddr>,
@@ -120,117 +128,171 @@ enum Task {
         terms: Vec<Terms>,
         max_base_fee: u64,
     },
+    /// Say what somebody has to look at.
+    Check {
+        promises: Option<PathBuf>,
+        purses: Vec<Purse>,
+    },
 }
 
-/// Read what `--buy` says.
-fn add_terms(buy: &mut Vec<Terms>, text: &str) -> Result<(), String> {
-    let terms = Terms::parse(text).ok_or(format!("no terms: {text:?}"))?;
-    if buy.iter().any(|other| other.resource == terms.resource) {
-        return Err(format!("two terms for resource {}", terms.resource));
+/// The flags that have no value.
+const SWITCHES: [&str; 5] = [
+    "--allow-local-nodes",
+    "--check",
+    "--claim",
+    "--relay",
+    "--watch",
+];
+
+/// The flags that have one.
+const VALUES: [&str; 12] = [
+    "--blobs",
+    "--blobs-listen",
+    "--buy",
+    "--host-socket",
+    "--inbox",
+    "--key-file",
+    "--l1-beacon",
+    "--l1-rpc",
+    "--max-base-fee",
+    "--private-rpc",
+    "--promises",
+    "--purse",
+];
+
+/// The flags that were given and not read yet, each with its values.
+struct Flags(BTreeMap<String, Vec<String>>);
+
+impl Flags {
+    /// All values of a flag.
+    fn all(&mut self, flag: &str) -> Vec<String> {
+        self.0.remove(flag).unwrap_or_default()
     }
-    buy.push(terms);
-    Ok(())
+
+    /// The last value of a flag.
+    fn last(&mut self, flag: &str) -> Option<String> {
+        self.all(flag).pop()
+    }
+
+    /// The value of a flag that is needed.
+    fn need(&mut self, flag: &str) -> Result<String, String> {
+        self.last(flag).ok_or(format!("{flag} is needed"))
+    }
+
+    /// Whether a flag without a value was given.
+    fn switch(&mut self, flag: &str) -> bool {
+        self.0.remove(flag).is_some()
+    }
+}
+
+/// The terms of every `--buy`.
+fn read_terms(buy: &[String]) -> Result<Vec<Terms>, String> {
+    let mut terms: Vec<Terms> = Vec::new();
+    for text in buy {
+        let more = Terms::parse(text).ok_or(format!("no terms: {text:?}"))?;
+        if terms.iter().any(|other| other.resource == more.resource) {
+            return Err(format!("two terms for resource {}", more.resource));
+        }
+        terms.push(more);
+    }
+    Ok(terms)
+}
+
+/// Read the task and the flags that go with it alone.
+fn read_task(flags: &mut Flags) -> Result<Task, String> {
+    if flags.switch("--watch") {
+        return Ok(Task::Watch {
+            claim: flags.switch("--claim"),
+            private_rpc: flags.last("--private-rpc"),
+        });
+    }
+    if flags.switch("--check") {
+        let purse = |text: &String| Purse::parse(text).ok_or(format!("no purse: {text:?}"));
+        return Ok(Task::Check {
+            promises: flags.last("--promises").map(PathBuf::from),
+            purses: flags
+                .all("--purse")
+                .iter()
+                .map(purse)
+                .collect::<Result<_, _>>()?,
+        });
+    }
+    let terms = read_terms(&flags.all("--buy"))?;
+    if !terms.is_empty() {
+        let fee = flags.need("--max-base-fee")?;
+        return Ok(Task::Buy {
+            terms,
+            max_base_fee: fee.parse().map_err(|_| format!("no fee in wei: {fee}"))?,
+        });
+    }
+    Ok(Task::Follow {
+        promises: flags.need("--promises")?.into(),
+        relay: flags.switch("--relay"),
+        local_nodes: flags.switch("--allow-local-nodes"),
+    })
 }
 
 /// Read the command line, without the program's name.
 fn parse(mut args: impl Iterator<Item = String>) -> Result<Command, String> {
-    let (mut l1_rpc, mut l1_beacons, mut inbox) = (None, Vec::new(), None);
-    let (mut blobs, mut blobs_listen) = (None, None);
-    let (mut host_socket, mut promises, mut key_file) = (None, None, None);
-    let mut private_rpc = None;
-    let (mut buy, mut max_base_fee) = (Vec::new(), None);
-    let (mut relay, mut local_nodes, mut watch, mut claim) = (false, false, false, false);
+    let mut flags = Flags(BTreeMap::new());
     while let Some(flag) = args.next() {
-        let switch = match flag.as_str() {
-            "--relay" => Some(&mut relay),
-            "--allow-local-nodes" => Some(&mut local_nodes),
-            "--watch" => Some(&mut watch),
-            "--claim" => Some(&mut claim),
-            _ => None,
+        if ["--help", "-h"].contains(&&*flag) {
+            return Ok(Command::Help);
+        }
+        if ["--version", "-v"].contains(&&*flag) {
+            return Ok(Command::Version);
+        }
+        let value = if VALUES.contains(&&*flag) {
+            Some(args.next().ok_or(format!("{flag} needs a value"))?)
+        } else if SWITCHES.contains(&&*flag) {
+            None
+        } else {
+            return Err(format!("unknown flag {flag}"));
         };
-        if let Some(switch) = switch {
-            *switch = true;
-            continue;
-        }
-        let slot = match flag.as_str() {
-            "--help" | "-h" => return Ok(Command::Help),
-            "--version" | "-v" => return Ok(Command::Version),
-            "--l1-rpc" => &mut l1_rpc,
-            "--l1-beacon" => {
-                l1_beacons.push(args.next().ok_or("--l1-beacon needs a value")?);
-                continue;
-            }
-            "--blobs" => &mut blobs,
-            "--blobs-listen" => &mut blobs_listen,
-            "--inbox" => &mut inbox,
-            "--host-socket" => &mut host_socket,
-            "--promises" => &mut promises,
-            "--key-file" => &mut key_file,
-            "--private-rpc" => &mut private_rpc,
-            "--max-base-fee" => &mut max_base_fee,
-            "--buy" => {
-                add_terms(&mut buy, &args.next().unwrap_or_default())?;
-                continue;
-            }
-            _ => return Err(format!("unknown flag {flag}")),
-        };
-        *slot = Some(args.next().ok_or(format!("{flag} needs a value"))?);
+        flags.0.entry(flag).or_default().extend(value);
     }
-    let (Some(l1_rpc), Some(inbox), Some(host_socket)) = (l1_rpc, inbox, host_socket) else {
-        return Err("--l1-rpc, --inbox and --host-socket are always needed".to_owned());
+
+    let task = read_task(&mut flags)?;
+    let key_file = match &task {
+        Task::Check { .. } => None,
+        Task::Buy { .. }
+        | Task::Follow { relay: true, .. }
+        | Task::Watch { claim: true, .. }
+        | Task::Watch {
+            private_rpc: Some(_),
+            ..
+        } => Some(flags.need("--key-file")?),
+        _ => flags.last("--key-file"),
     };
-    if l1_beacons.is_empty() == buy.is_empty() {
-        return Err("--l1-beacon is needed, except for --buy".to_owned());
-    }
-    if blobs.is_none() && blobs_listen.is_some() || blobs.is_some() && !buy.is_empty() {
-        return Err("--blobs-listen needs --blobs, which is not for --buy".to_owned());
-    }
-    if key_file.is_none() && (relay || claim || private_rpc.is_some()) {
-        return Err("--relay, --claim and --private-rpc need --key-file".to_owned());
-    }
-    let max_base_fee = max_base_fee.map(|fee| fee.parse());
-    let task = match (watch, promises) {
-        (false, None) if !buy.is_empty() => {
-            let (Some(Ok(max_base_fee)), Some(_)) = (max_base_fee, &key_file) else {
-                return Err("--buy needs --max-base-fee, in wei, and --key-file".to_owned());
-            };
-            if relay || local_nodes || claim || private_rpc.is_some() {
-                return Err("only --max-base-fee and --key-file go with --buy".to_owned());
-            }
-            Task::Buy {
-                terms: buy,
-                max_base_fee,
-            }
+    let reads_blobs = matches!(task, Task::Follow { .. } | Task::Watch { .. });
+    let (mut l1_beacons, mut blobs, mut blobs_listen) = (Vec::new(), None, None);
+    if reads_blobs {
+        l1_beacons = flags.all("--l1-beacon");
+        if l1_beacons.is_empty() {
+            return Err("--l1-beacon is needed".to_owned());
         }
-        _ if !buy.is_empty() || max_base_fee.is_some() => {
-            return Err("--buy is a task of its own, and --max-base-fee is for it".to_owned())
+        blobs = flags.last("--blobs").map(PathBuf::from);
+        if blobs.is_some() {
+            blobs_listen = flags.last("--blobs-listen");
         }
-        (true, None) if !relay && !local_nodes => Task::Watch { claim, private_rpc },
-        (true, _) => {
-            return Err(
-                "--promises, --relay and --allow-local-nodes are not for --watch".to_owned(),
-            )
-        }
-        (false, Some(promises)) if !claim && private_rpc.is_none() => Task::Follow {
-            promises: promises.into(),
-            relay,
-            local_nodes,
-        },
-        (false, Some(_)) => return Err("--claim and --private-rpc need --watch".to_owned()),
-        (false, None) => return Err("without --watch, --promises is needed".to_owned()),
-    };
-    Ok(Command::Run(Box::new(Options {
-        l1_rpc,
+    }
+    let inbox = flags.need("--inbox")?;
+    let options = Options {
+        l1_rpc: flags.need("--l1-rpc")?,
         l1_beacons,
-        blobs: blobs.map(PathBuf::from),
+        blobs,
         blobs_listen: blobs_listen
             .map(|at| at.parse().map_err(|_| format!("not an address: {at}")))
             .transpose()?,
         inbox: read_address(&inbox).ok_or(format!("not an address: {inbox}"))?,
-        host_socket: host_socket.into(),
+        host_socket: flags.need("--host-socket")?.into(),
         key_file: key_file.map(PathBuf::from),
         task,
-    })))
+    };
+    match flags.0.keys().next() {
+        Some(other) => Err(format!("{other} does not go with the other flags")),
+        None => Ok(Command::Run(Box::new(options))),
+    }
 }
 
 /// The key in a file that only its owner can read.
@@ -307,6 +369,7 @@ fn run(options: Options) -> OperatorExitCode {
         Err(code) => return code,
     };
     match options.task {
+        Task::Check { promises, purses } => run_check(inbox, options.host_socket, promises, purses),
         Task::Follow {
             promises,
             relay,
@@ -355,6 +418,38 @@ fn open_blobs(options: &Options) -> Result<knomosis_l1::blobs::Blobs, OperatorEx
             .serve(std::net::TcpListener::bind(at).map_err(failed)?);
     }
     Blobs::new(&options.l1_beacons, archive).map_err(|e| refused(&e))
+}
+
+/// Print what somebody has to look at.
+#[cfg(unix)]
+fn run_check(
+    inbox: knomosis_l1::inbox::Inbox,
+    host_socket: PathBuf,
+    promises: Option<PathBuf>,
+    purses: Vec<Purse>,
+) -> OperatorExitCode {
+    use knomosis_l1::check::Check;
+    use knomosis_l1::promises::Store;
+
+    let promises = match promises.map(Store::open).transpose() {
+        Ok(promises) => promises,
+        Err(e) => {
+            tracing::error!(error = %e, "cannot read the promises");
+            return OperatorExitCode::OperatorAction;
+        }
+    };
+    let problems = match Check::new(inbox, host_socket, promises, purses) {
+        Ok(check) => check.problems(),
+        Err(e) => return refused(&e),
+    };
+    for problem in &problems {
+        println!("{problem}");
+    }
+    if problems.is_empty() {
+        OperatorExitCode::Success
+    } else {
+        OperatorExitCode::OperatorAction
+    }
 }
 
 /// Follow L1.
@@ -441,14 +536,14 @@ fn run(_: Options) -> OperatorExitCode {
 
 #[cfg(test)]
 mod tests {
-    use super::{parse, Command, Options, Task, Terms};
+    use super::{parse, Command, Options, Purse, Task, Terms};
 
     fn parsed(line: &str) -> Result<Command, String> {
         parse(line.split_whitespace().map(str::to_owned))
     }
 
     /// What all tasks share, and a line for each task.
-    fn lines() -> [String; 4] {
+    fn lines() -> [String; 5] {
         let address = "0x".to_owned() + &"ab".repeat(20);
         let shared =
             format!("--l1-rpc http://a --l1-beacon http://b --inbox {address} --host-socket /s");
@@ -459,13 +554,17 @@ mod tests {
             shared.replace(" --l1-beacon http://b", ""),
             1_u128 << 70
         );
-        [shared, follow, watch, buy]
+        let check = format!(
+            "{} --check --purse {address}:9",
+            shared.replace(" --l1-beacon http://b", "")
+        );
+        [shared, follow, watch, buy, check]
     }
 
     /// Each task has its own flags, and the address has 20 bytes.
     #[test]
     fn command_lines() {
-        let [_, follow, watch, buy] = lines();
+        let [_, follow, watch, buy, check] = lines();
         let following = |relay, local_nodes| Task::Follow {
             promises: "/p".into(),
             relay,
@@ -485,6 +584,13 @@ mod tests {
                 })
                 .to_vec(),
             max_base_fee: 7,
+        };
+        let checking = |promises: Option<&str>| Task::Check {
+            promises: promises.map(Into::into),
+            purses: vec![Purse {
+                owner: [0xab; 20],
+                least: 9,
+            }],
         };
         for (line, more, key_file, task) in [
             (&follow, "", None, following(false, false)),
@@ -509,12 +615,14 @@ mod tests {
                 watching(true, Some("http://c")),
             ),
             (&buy, "", Some("/k"), buying),
+            (&check, "", None, checking(None)),
+            (&check, "--promises /p", None, checking(Some("/p"))),
         ] {
             assert_eq!(
                 parsed(&format!("{line} {more}")).unwrap(),
                 Command::Run(Box::new(Options {
                     l1_rpc: "http://a".to_owned(),
-                    l1_beacons: if *line == buy {
+                    l1_beacons: if [&buy, &check].contains(&line) {
                         Vec::new()
                     } else {
                         vec!["http://b".to_owned()]
@@ -536,7 +644,7 @@ mod tests {
     /// Flags that do not go together, lack a value or have a bad one.
     #[test]
     fn bad_command_lines() {
-        let [shared, follow, watch, buy] = lines();
+        let [shared, follow, watch, buy, check] = lines();
         for bad in [
             "",
             &shared,
@@ -567,6 +675,12 @@ mod tests {
             &format!("{buy} --claim"),
             &format!("{buy} --promises /p"),
             &format!("{buy} --buy"),
+            &format!("{buy} --check"),
+            &format!("{check} --watch"),
+            &format!("{check} --key-file /k"),
+            &format!("{check} --purse 9"),
+            &format!("{check} --l1-beacon http://b"),
+            &check.replace(" --check", ""),
         ] {
             assert!(parsed(bad).is_err(), "{bad}");
         }
@@ -575,7 +689,7 @@ mod tests {
     /// Blobs come from one server or more, and are kept and served if asked.
     #[test]
     fn where_blobs_come_from() {
-        let [_, _, watch, _] = lines();
+        let [_, _, watch, _, _] = lines();
         let archive = Some("/b".into());
         for (more, servers, blobs, blobs_listen) in [
             (

@@ -79,6 +79,29 @@ impl Store {
         Ok(kept)
     }
 
+    /// The turns that something is kept of, each with the hash of the block that
+    /// opened it.
+    ///
+    /// # Errors
+    ///
+    /// The directory cannot be read.
+    pub fn turns(&self) -> std::io::Result<Vec<(u64, Word)>> {
+        let mut turns = Vec::new();
+        for entry in std::fs::read_dir(&self.0)? {
+            let entry = entry?;
+            let of = |name: &str| {
+                let (turn, opening) = name.split_once('-')?;
+                let opening = hex::decode(opening).ok()?.try_into().ok()?;
+                Some((turn.parse().ok()?, opening))
+            };
+            // A holder that has run nothing has promised nothing.
+            if entry.metadata()?.len() != 0 {
+                turns.extend(entry.file_name().to_str().and_then(of));
+            }
+        }
+        Ok(turns)
+    }
+
     /// Delete what nobody can be held to any more when `turn` is open.
     ///
     /// # Errors

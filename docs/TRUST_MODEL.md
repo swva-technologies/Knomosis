@@ -38,7 +38,8 @@ fixed at deployment, and what else may happen is open to everybody.
 
 | You trust | Why, today | Removed by |
 |---|---|---|
-| **Somebody to keep the blobs** | A node reaches every state root from L1 and a beacon node alone, with no word from a sequencer, but beacon nodes drop a blob after about 18 days.  A node that comes later needs them from an archive: `knomosis-l1 --blobs` keeps every blob it reads and gives them to others, and one honest archive is enough, because L1 has each blob's hash. The deployment has to run them (`docs/sepolia_deployment_runbook.md` §6). | DA.9 (this line rewritten to blob retention, at least one archive that keeps the data of an unsettled period (DA.8), and the KZG assumptions) |
+| **Somebody to keep the blobs** | A node reaches every state root from L1 and a beacon node alone, with no word from a sequencer, but beacon nodes drop a blob after about 18 days.  A node that comes later needs them from an archive: `knomosis-l1 --blobs` keeps every blob it reads and gives them to others, and one honest archive is enough, because L1 has each blob's hash. The deployment has to run them (`docs/sepolia_deployment_runbook.md` §6). | Stays: Ethereum does not keep blobs.  One honest archive with the data since the beginning lets anybody rebuild the ledger; for a claim or a refutation, that of the unsettled periods is enough, and `repost` puts those on L1 again |
+| **Ethereum** | Everything an account can enforce goes through L1: the queue, claims, refutations and withdrawals.  L1 has to finalise blocks, and to include a transaction that pays enough within the time a rule gives: 7 days for a refutation, some 11 minutes for a posting.  A posting that comes too late can cost the poster its bond, and its users' actions reach the ledger by the next turns or by a relayer. | Stays: it is the assumption of a rollup.  The times are in `docs/fault_proof_runbook.md` §3 |
 | **Someone to bring your transaction to L1** | Not the sequencer.  L1 has a queue that asks none: `KnomosisInbox.enqueue` gives an action its turn, its L1 caller authorises it, and every node runs it there (`queued_runs`).  A user with only an L2 key needs one node that relays, `knomosis-l1 --relay`: it brings an action to L1 that no sequencer has run within a turn, and needs no seat for it (`relayed_included`).  A costly flood can delay both, and nobody can refuse them. | Tested on the real contracts with every sequencer stopped (`live_sequencers.rs`) |
 
 ## Disputes
@@ -86,9 +87,11 @@ These stay; they are not formalised (plan §15.1).
   route to the linked adaptor: keccak-256 in a release build
   (`scripts/verify_release_crypto.sh`), the FNV fallback otherwise,
   which `knomosis hash-check` and the host's start-up check refuse.
-- From DA onward: **KZG position binding**, the Ethereum trusted
-  setup, the point-evaluation and BLS12-381 precompiles, and the
-  soundness of batching cell proofs under a hash-derived challenge.
+- **KZG commitments are binding**: nobody can open a blob at a position to
+  something it does not hold.  That rests on Ethereum's trusted setup.  The
+  contracts read slots and claimed roots through the BLS12-381 precompiles
+  and the point-evaluation precompile, and check several openings at once
+  under a challenge that is a hash of them all.
 
 ## What the kernel itself defends
 

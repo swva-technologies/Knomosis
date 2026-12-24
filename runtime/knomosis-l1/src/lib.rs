@@ -35,6 +35,8 @@
 //! Another process of its own can buy withdrawals, whose owners then need not
 //! wait until L1 has settled the claims ([`buyer`]).
 //!
+//! [`check`] looks at all of this once and says what an operator should see to.
+//!
 //! The promises are all it has to keep: the kernel says which turn it wants
 //! next, and L1 what is posted.  It can also keep the blobs that it reads and
 //! give them to nodes that come after beacon nodes have dropped them
@@ -45,6 +47,8 @@ mod abi;
 pub mod blobs;
 #[cfg(unix)]
 pub mod buyer;
+#[cfg(unix)]
+pub mod check;
 pub mod claims;
 pub mod inbox;
 pub mod rpc;

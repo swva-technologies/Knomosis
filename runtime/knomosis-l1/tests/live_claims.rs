@@ -38,7 +38,7 @@ use knomosis_l1::blobs::Blobs;
 use knomosis_l1::buyer::Buyer;
 use knomosis_l1::claims::{period_closes, STAND_BLOCKS};
 use knomosis_l1::inbox::word;
-use knomosis_l1::terms::Terms;
+use knomosis_l1::terms::{Purse, Terms};
 use knomosis_l1::watcher::Watcher;
 use live::{wait_for, L1, POLL};
 use serde_json::json;
@@ -91,6 +91,7 @@ fn only_true_roots_settle() {
     let watchers = [key(0x31), key(0x32)];
     let bonds = [0, 1].map(|i: usize| l1.lock(&watchers[i]));
     let [first, second] = watchers;
+    let owner = first.address();
     watch(l1, dir, first, LITTLE_GAS);
     l1.mine_to(period_closes(0));
     assert!(l1.claimed(bonds[0]).is_none());
@@ -106,6 +107,13 @@ fn only_true_roots_settle() {
     assert!((amount - 9..=amount - 5).contains(&price), "{price}");
     let cheaters = story.cheat(&truth);
     let made = l1.inbox.head().unwrap();
+    let others = |of: &str| of.contains("other roots of period 0");
+    let found = l1.problems(dir, Vec::new());
+    assert_eq!(
+        found.iter().filter(|line| others(line)).count(),
+        3,
+        "{found:?}"
+    );
     l1.mine_to(made + FINAL);
     for bond in &cheaters {
         until("a cheater keeps its bond", &|| !l1.is_locked(*bond));
@@ -123,6 +131,15 @@ fn only_true_roots_settle() {
     watch(l1, dir, second, 1 << 24);
     until("nobody joins", &|| l1.claimed(bonds[1]).is_some());
     assert_eq!(l1.claimed(bonds[1]), l1.claimed(bonds[0]));
+
+    // Only the true claim is left, and the watcher has little ether.
+    let purse = |least| vec![Purse { owner, least }];
+    assert_eq!(l1.problems(dir, purse(1)), [""; 0]);
+    let poor = l1.problems(dir, purse(u128::MAX));
+    assert!(
+        poor.len() == 1 && poor[0].contains(" wei, and should have "),
+        "{poor:?}"
+    );
 
     // The week passes.
     let marker = || l1.inbox.marker().unwrap();

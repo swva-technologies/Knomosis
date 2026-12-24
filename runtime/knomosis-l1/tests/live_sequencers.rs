@@ -38,6 +38,7 @@ use knomosis_l1::inbox::{
     call_data, word, Address, CLOSING_BLOCKS, PERIOD_TURNS, TURN_BLOCKS, TURN_SLOTS,
 };
 use knomosis_l1::poster::Poster;
+use knomosis_l1::terms::Purse;
 use live::{hex, number, start_of, wait_for, L1};
 use serde_json::json;
 use sha3::{Digest, Keccak256};
@@ -346,6 +347,13 @@ fn no_sequencer_keeps_an_action_out() {
             relayed(&l1, turn + 1, opened + CLOSING_BLOCKS - TURN_BLOCKS);
             // It may have had the turn before that too, and lost its bond.
             if inbox.holder(turn - 1).unwrap() != [0; 20] {
+                let owner = owners[2];
+                let found = l1.problems(dirs[2].path(), vec![Purse { owner, least: 0 }]);
+                let of_turn = format!("in turn {}", turn - 1);
+                assert!(
+                    found.iter().any(|line| line.ends_with(&of_turn)),
+                    "{found:?}"
+                );
                 slash(&l1, breaker, turn - 1);
             }
         }

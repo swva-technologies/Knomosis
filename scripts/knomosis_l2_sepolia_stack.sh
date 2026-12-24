@@ -311,6 +311,7 @@ log "  OpenAPI contract:           docs/api/gateway.openapi.yaml"
 log "  Health:  curl http://${GW_LISTEN}/readyz"
 log "  Info:    curl -H \"Authorization: Bearer \$(cat ${TOKEN_FILE})\" http://${GW_LISTEN}/v1/info"
 log "Run dir (logs/sqlite/log):    ${RUNDIR}"
+log "What needs a person:          knomosis-l1 --check --l1-rpc ${L1_RPC_URL} --inbox ${INBOX_ADDR} --host-socket ${L1_SOCKET} --promises ${RUNDIR}/promises"
 log "Ctrl-C to tear the stack down."
 echo
 

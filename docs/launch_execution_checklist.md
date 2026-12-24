@@ -105,29 +105,21 @@ the manifest in the same run, or `--dry-run` to stop before broadcasting.
 - [ ] **≥ 1 independent, funded watcher** that replays the L2 and compares
       every claimed root (`knomosis-l1 --watch`, `docs/fault_proof_runbook.md`
       §6).
-- [ ] **Alert on late settlement:** page long before the oldest unsettled
-      period is nine days old, when posting stops.
 - [ ] Run a **second, independently-operated** watcher before the bridge
       holds material value (do not co-locate them).
 
 ### 4.2 Monitoring + alerting
-- [ ] **Limits:** alert as `lockedOf(id)` approaches `limitOf(id)`, which rises
-      with each block and which nobody can move.
-- [ ] **Dispute / challenge events:** surface every `Claimed`, `BondBurned`,
-      `RivalShown` and `ChainClosed` event; a false
-      claim nobody has refuted is an incident.
+- [ ] **`knomosis-l1 --check` runs every five minutes**, and a failure reaches a
+      person (`docs/operations_runbook.md` §1 and §2).  Something outside the
+      machine notices when it stops.
 - [ ] **Liquity V2 (mainnet):** alert on `BoldCircuitClosed`, which ends
       deposits of BOLD for good. See `docs/gas_pool_runbook.md` §1.
-- [ ] **Gateway + indexer health:** `/readyz`, request-error rate, indexer
-      cursor lag behind the L1 tip, SSE stream count vs `--sse-max-streams`.
+- [ ] **Gateway:** `/readyz`, request-error rate, SSE stream count vs
+      `--sse-max-streams`.
 
 ### 4.3 Key custody + rotation
-- [ ] **Inventory** (each held separately; NOT the deployer EOA): the
-      keys of sequencers' seats, of claimants and of watchers, and the
-      gateway's bearer tokens.
-- [ ] **Rotation:** a seat or a bond belongs to the key that bought it, so a
-      new key buys a new one. Bearer tokens rotate freely; schedule a cadence
-      and rotate on any suspected exposure.
+- [ ] The keys of seats, watchers and buyers and the gateway's tokens are kept,
+      copied and replaced as `docs/operations_runbook.md` §3 says.
 
 ### 4.4 Incident response
 - [ ] **A false claim:** refute it (`docs/fault_proof_runbook.md` §6). It is

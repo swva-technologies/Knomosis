@@ -90,6 +90,19 @@ impl Truth {
         Some(truth)
     }
 
+    /// The roots of a period that is final, from the kernel behind `host`.
+    pub(crate) fn read(host: &mut Host, inbox: &Inbox, period: u64) -> Result<Self, ActError> {
+        let mut turns = Vec::new();
+        for turn in period * PERIOD_TURNS..(period + 1) * PERIOD_TURNS {
+            let text = host.ask(turn, &RootsRequest { turn }.payload())?;
+            let roots = RootsRequest::read_answer(&text).map_err(FollowError::from)?;
+            let segments = inbox.slots(turn)?.div_ceil(SEGMENT_SLOTS.into()).max(1);
+            turns.push((segments.try_into().unwrap_or(u32::MAX), roots));
+        }
+        let truth = Self::new(&turns).ok_or(WireError::Protocol("not a period's roots"));
+        Ok(truth.map_err(FollowError::from)?)
+    }
+
     /// The period's segments, in the order the ledger runs them.
     fn places(&self) -> Vec<Segment> {
         let turns = (0..).zip(&self.segments);
@@ -374,17 +387,7 @@ impl Session<'_> {
     /// The roots of a period that is final.
     fn truth(&mut self, period: u64) -> Result<&Truth, ActError> {
         if !self.truths.contains_key(&period) {
-            let mut turns = Vec::new();
-            for turn in period * PERIOD_TURNS..(period + 1) * PERIOD_TURNS {
-                let text = self.host.ask(turn, &RootsRequest { turn }.payload())?;
-                let roots = RootsRequest::read_answer(&text).map_err(FollowError::from)?;
-                let slots = self.watcher.chain.inbox.slots(turn)?;
-                let segments = slots.div_ceil(SEGMENT_SLOTS.into()).max(1);
-                turns.push((segments.try_into().unwrap_or(u32::MAX), roots));
-            }
-            let truth = Truth::new(&turns)
-                .ok_or(WireError::Protocol("not a period's roots"))
-                .map_err(FollowError::from)?;
+            let truth = Truth::read(&mut self.host, &self.watcher.chain.inbox, period)?;
             self.truths.insert(period, truth);
         }
         Ok(&self.truths[&period])

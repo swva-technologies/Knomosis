@@ -17,12 +17,14 @@ use knomosis_action::key::ActionKey;
 use knomosis_kernel_process::wire::{RootsRequest, SegmentSteps, Status, StepsRequest};
 use knomosis_kernel_process::KernelProcess;
 use knomosis_l1::blobs::{Archive, Blobs};
+use knomosis_l1::check::Check;
 use knomosis_l1::follower::{follow, Source};
 use knomosis_l1::inbox::{call_data, word, Address, Inbox, TURN_BLOCKS, TURN_SLOTS};
 use knomosis_l1::poster::Poster;
 use knomosis_l1::promises::Store;
 use knomosis_l1::refutation::ClosedTurn;
 use knomosis_l1::rpc::{L1Error, Rpc};
+use knomosis_l1::terms::Purse;
 use serde_json::{json, Value};
 
 use crate::host::replace_key;
@@ -183,6 +185,14 @@ impl L1 {
     /// Call a contract with ether, as `from`.
     pub(crate) fn send(&self, from: Address, to: &str, data: &[u8], ether: u128) {
         send(&self.node, from, self.contract(to), data, ether);
+    }
+
+    /// What an operator of the host whose files are in `dir` has to look at.
+    pub(crate) fn problems(&self, dir: &Path, purses: Vec<Purse>) -> Vec<String> {
+        let promises = Store::open(dir.join("promises")).unwrap();
+        let socket = dir.join("l1.sock");
+        let check = Check::new(self.inbox.clone(), socket, Some(promises), purses);
+        check.unwrap().problems()
     }
 
     /// Take from an address what it could pay L1 with.

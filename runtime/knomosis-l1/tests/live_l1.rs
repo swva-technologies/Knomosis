@@ -23,6 +23,7 @@
 #![cfg(unix)]
 
 mod host;
+#[allow(dead_code)] // the other tests need the rest
 mod live;
 
 use host::{freeze, production_binary, start, submit_when_open, Node, ACCOUNT};
