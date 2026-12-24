@@ -36,8 +36,8 @@ use std::sync::{Condvar, Mutex, PoisonError};
 use std::time::Duration;
 
 use wire::{
-    Events, EventsRequest, FollowRequest, Followed, PostingRequest, RelayRequest, Reply,
-    RootsRequest, SettleRequest, Status, StepsRequest, WireError, MAX_REQUEST_BYTES, SUBMIT,
+    Events, EventsRequest, FollowRequest, Followed, ForgetRequest, PostingRequest, RelayRequest,
+    Reply, RootsRequest, SettleRequest, Status, StepsRequest, WireError, MAX_REQUEST_BYTES, SUBMIT,
 };
 
 /// How long the child may take over one request.
@@ -349,7 +349,8 @@ impl KernelProcess {
     }
 
     /// Answer the program that follows L1.  `payload` is a
-    /// [`FollowRequest`]'s, and the reply's text a [`Followed`], or it is a
+    /// [`FollowRequest`]'s, a [`SettleRequest`]'s or a [`ForgetRequest`]'s, and
+    /// the reply's text a [`Followed`], or it is a
     /// [`PostingRequest`]'s, a [`RelayRequest`]'s, a [`RootsRequest`]'s or a
     /// [`StepsRequest`]'s.
     ///
@@ -359,7 +360,10 @@ impl KernelProcess {
     /// again is safe.
     pub fn follow(&self, payload: &[u8]) -> Result<Reply, KernelProcessError> {
         let kind = payload.first().copied();
-        let follows = matches!(kind, Some(FollowRequest::KIND | SettleRequest::KIND));
+        let follows = matches!(
+            kind,
+            Some(FollowRequest::KIND | SettleRequest::KIND | ForgetRequest::KIND)
+        );
         let asks = matches!(
             kind,
             Some(

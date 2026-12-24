@@ -157,6 +157,7 @@ import LegalKernel.Test.Bridge.CrossCheck.InboxLog
 import LegalKernel.Test.Bridge.CrossCheck.InboxQueue
 import LegalKernel.Test.Bridge.CrossCheck.SequencerSeats
 import LegalKernel.Test.Bridge.CrossCheck.AmmMath
+import LegalKernel.Test.Bridge.CrossCheck.ClaimWatch
 import LegalKernel.Test.Bridge.CrossCheck.EventCbe
 import LegalKernel.Test.Bridge.CrossCheck.RoomRecords
 import LegalKernel.Test.Bridge.CrossCheck.WithdrawalProof
@@ -228,6 +229,7 @@ def runHashSuites : IO Nat := do
   failed := failed + (← runAll "crosscheck-amm-getamountout"
     Bridge.CrossCheck.AmmMathCrossCheck.tests)
   failed := failed + (← runAll "crosscheck-event-cbe" Bridge.CrossCheck.EventCbe.tests)
+  failed := failed + (← runAll "crosscheck-claim-watch" Bridge.CrossCheck.ClaimWatch.tests)
   failed := failed + (← runAll "crosscheck-room-records" Bridge.CrossCheck.RoomRecords.tests)
   failed := failed + (← runAll "crosscheck-withdrawal-proof"
     Bridge.CrossCheck.WithdrawalProof.tests)

@@ -8,8 +8,9 @@
 
 # Sequencers' seats on real contracts: deploy the suite to a local L1 node and
 # run a test of `runtime/knomosis-l1/tests` against it.  Without arguments that
-# is `live_l1`, where two sequencers do what they should, and then
-# `live_sequencers`, where three do not.  Each has its own L1.
+# is `live_l1`, where two sequencers do what they should, then
+# `live_sequencers`, where three do not, and `live_claims`, where some people
+# claim false roots.  Each has its own L1.
 #
 # KNOMOSIS_PRODUCTION_BINARY is a `knomosis` with both production adaptors;
 # scripts/verify_secp256k1_link.sh builds one and runs this script.
@@ -22,16 +23,18 @@ export PATH="/usr/local/foundry/bin:${PATH}"
 export KNOMOSIS_L1_MANIFEST="${ROOT}/solidity/deployments/anvil.json"
 : "${KNOMOSIS_PRODUCTION_BINARY:?a knomosis binary with both production adaptors}"
 export KNOMOSIS_PRODUCTION_BINARY
-# The contracts judge actions by the ledger's own policy.
+# The contracts judge claims by the ledger's own policy, from its own start.
 KNOMOSIS_POLICY_TABLE="$("${KNOMOSIS_PRODUCTION_BINARY}" policy-table | sed -n 's/^encoding //p')"
 export KNOMOSIS_POLICY_TABLE
+KNOMOSIS_GENESIS_STATE_COMMIT="$("${KNOMOSIS_PRODUCTION_BINARY}" genesis-root)"
+export KNOMOSIS_GENESIS_STATE_COMMIT
 # Nothing is looked up on public servers.
 export FOUNDRY_OFFLINE=true
 
 NODE=
 trap '[ -z "${NODE}" ] || kill "${NODE}" 2>/dev/null || true' EXIT
 
-[ $# -gt 0 ] || set -- live_l1 live_sequencers
+[ $# -gt 0 ] || set -- live_l1 live_sequencers live_claims
 for test in "$@"; do
     # The node keeps 2 GB of old states on disk otherwise, and leaves them
     # there.  The tests take back fewer blocks than it keeps in memory.

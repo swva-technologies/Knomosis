@@ -20,7 +20,7 @@ use knomosis_kernel_process::wire::{
 use serde_json::{json, Value};
 use sha3::{Digest, Keccak256};
 
-use crate::rpc::{bytes, quantity, shown, L1Error, Rpc};
+use crate::rpc::{bytes, quantity, L1Error, Rpc};
 
 /// L1 blocks in a turn (`ClaimClock.TURN_BLOCKS`).
 pub const TURN_BLOCKS: u64 = 30;
@@ -54,7 +54,7 @@ pub type Word = [u8; 32];
 /// An address on L1.
 pub type Address = [u8; 20];
 
-fn keccak(text: &str) -> Word {
+pub(crate) fn keccak(text: &str) -> Word {
     Keccak256::digest(text.as_bytes()).into()
 }
 
@@ -208,7 +208,7 @@ pub struct Entry {
 }
 
 /// A number that has to fit.
-fn number<T: TryFrom<u64>>(word: &[u8]) -> Option<T> {
+pub(crate) fn number<T: TryFrom<u64>>(word: &[u8]) -> Option<T> {
     let (high, low) = word.split_at_checked(24)?;
     if high.iter().any(|byte| *byte != 0) {
         return None;
@@ -361,34 +361,38 @@ pub struct Inbox {
     pub(crate) address: Address,
     /// The contract that says who holds a turn.
     seats: Address,
-    /// The contract that says whether postings are paused.
-    claims: Address,
+    /// The contract that settles claims, and says whether postings are paused.
+    pub(crate) claims: Address,
     /// The block that turn 0 opens in.
-    start: u64,
+    pub(crate) start: u64,
     /// The chain's id.
     pub(crate) chain_id: u64,
 }
 
 /// What a view of a contract answers.
-fn view_bytes(
+pub(crate) fn view_bytes(
     rpc: &Rpc,
     to: &Address,
     signature: &str,
     arguments: &[Word],
 ) -> Result<Vec<u8>, L1Error> {
-    let call = json!({"to": shown(to), "data": shown(&call_data(signature, arguments))});
-    bytes(&rpc.call("eth_call", &json!([call, "latest"]))?).ok_or(L1Error::Answer("a contract's"))
+    rpc.eth_call(to, &call_data(signature, arguments))
 }
 
 /// What a view that returns one word answers.
-fn view(rpc: &Rpc, to: &Address, signature: &str, arguments: &[Word]) -> Result<Word, L1Error> {
+pub(crate) fn view(
+    rpc: &Rpc,
+    to: &Address,
+    signature: &str,
+    arguments: &[Word],
+) -> Result<Word, L1Error> {
     view_bytes(rpc, to, signature, arguments)?
         .try_into()
         .map_err(|_| L1Error::Answer("a contract's"))
 }
 
 /// An address as a word.
-fn address_word(address: &Address) -> Word {
+pub(crate) fn address_word(address: &Address) -> Word {
     let mut word = [0; 32];
     word[12..].copy_from_slice(address);
     word
@@ -420,7 +424,7 @@ pub fn promise_message(chain_id: u64, bond: &Address, turn: u64, promise: &Promi
 }
 
 /// The address in a word.
-fn address(word: Word) -> Option<Address> {
+pub(crate) fn address(word: Word) -> Option<Address> {
     let (high, low) = word.split_at(12);
     high.iter()
         .all(|byte| *byte == 0)
@@ -509,6 +513,15 @@ impl Inbox {
         Ok(number.saturating_sub(self.start))
     }
 
+    /// The first period whose claims have not settled.
+    ///
+    /// # Errors
+    ///
+    /// The node does not answer.
+    pub fn marker(&self) -> Result<u64, L1Error> {
+        number(&view(&self.rpc, &self.claims, "marker()", &[])?).ok_or(L1Error::Answer("a period"))
+    }
+
     /// The randomness of a period, which is zero as long as nobody has drawn
     /// it.
     ///
@@ -568,7 +581,12 @@ impl Inbox {
     ///
     /// The node does not answer, or does not have the block.
     pub fn opening(&self, turn: u64) -> Result<Word, L1Error> {
-        let number = format!("{:#x}", self.start + turn * TURN_BLOCKS);
+        self.block_hash(turn * TURN_BLOCKS)
+    }
+
+    /// The hash of a block, counted from the opening of turn 0.
+    pub(crate) fn block_hash(&self, number: u64) -> Result<Word, L1Error> {
+        let number = format!("{:#x}", self.start + number);
         let block = self
             .rpc
             .call("eth_getBlockByNumber", &json!([number, false]))?;
@@ -640,31 +658,9 @@ impl Inbox {
         events: &[Word],
         read: impl Fn(&Value, &[Word], &[u8]) -> Option<T>,
     ) -> Result<Vec<T>, L1Error> {
-        let address = shown(&self.address);
-        let events: Vec<_> = events.iter().map(|topic| shown(topic)).collect();
-        let filter = json!([{
-            "address": address,
-            "fromBlock": format!("{:#x}", self.start + first),
-            "toBlock": format!("{:#x}", self.start + last),
-            "topics": [events, shown(&word(turn))],
-        }]);
-        let one = |log: &Value| {
-            // A node that ignores the filter is not one to follow.
-            if !log["address"].as_str()?.eq_ignore_ascii_case(&address) {
-                return None;
-            }
-            let topics: Option<Vec<Word>> = log["topics"]
-                .as_array()?
-                .iter()
-                .map(|topic| bytes(topic)?.try_into().ok())
-                .collect();
-            read(log, &topics?, &bytes(&log["data"])?)
-        };
-        self.rpc
-            .call("eth_getLogs", &filter)?
-            .as_array()
-            .and_then(|logs| logs.iter().map(one).collect())
-            .ok_or(L1Error::Answer("an inbox's logs"))
+        let topics = [events, &[word(turn)]];
+        let blocks = self.start + first..=self.start + last;
+        self.rpc.logs(&self.address, &topics, blocks, read)
     }
 
     /// The entries of `turn`, which has opened.
@@ -705,7 +701,7 @@ impl Inbox {
     }
 
     /// The block a log is in, counted from the opening of turn 0.
-    fn block_of(&self, log: &Value) -> Option<u64> {
+    pub(crate) fn block_of(&self, log: &Value) -> Option<u64> {
         quantity(&log["blockNumber"])?.checked_sub(self.start)
     }
 

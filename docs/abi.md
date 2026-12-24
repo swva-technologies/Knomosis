@@ -947,6 +947,7 @@ the client must drain.
 | `9` relay | a turn, how many turns the batch waits for its place, the relayer's account, base fee and blob base fee (u64 each), then signed actions, each a length (u32) and CBE | the numbers of the actions to relay, counted from 0 in the order of the request, then the field elements of their slots in hex, with spaces between |
 | `11` roots | a turn (u64) that has been followed | the state root before the turn and the ones after each of its 409 segments, in hex as a claim has them (§15), with spaces between |
 | `12` steps | as `follow`, for a whole turn that has been followed, with a segment's number in the place of the lease | the deployment's policy table in hex, then a line for each action of the segment whose cells L1 asks for: its slot in the turn, a space, and its ABI-encoded `KnomosisRefuter.Step` (§15) in hex |
+| `13` forget | a turn (u64) | the same as `follow` |
 
 A reply is one status byte, then UTF-8 text: `0` success, `1` refused,
 `2` malformed request, `3` not now: no action can be placed, or the events
@@ -1002,7 +1003,13 @@ run a segment (`LegalKernel/Runtime/Disputed.lean`).  The log does not hold
 the actions that the ledger refused, which L1 runs all the same, so the
 request brings the turn's list.  Both are refused for a turn that has not
 been followed.  Neither changes the log.  `knomosis-l1`'s `refutation.rs`
-puts the rest of the witness together, from what L1 has.
+puts the rest of the witness together, from what L1 has, and its
+`watcher.rs` sends it.
+
+For `steps` the process keeps the state after every 256 entries.  `forget`
+says that L1 has settled the claims of every turn before this one, so it
+drops the states that only those turns needed.  A question about one of
+them is still answered, by running the log again from its start.
 
 **Submitted actions** take the slots after the last one, in the newest
 turn followed.  An action goes behind the turn's entries, so none is

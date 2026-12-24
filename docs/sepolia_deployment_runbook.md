@@ -487,7 +487,7 @@ This runbook drives §3.1 (all contracts deployed + verified),
 `Deployer` bundler carried), and adds the client-integration row (gateway
 auth-token file perms, optional `--tls-listen` / `--cors-origin`, read-only
 `--indexer-db`, `/readyz` probes). §3.2 (F-1/F-2) is §2 above; §3.3
-(watching) waits for plan unit DG.4b; §3.5 (key custody + monitoring)
+(watching) is `knomosis-l1 --watch`, `docs/fault_proof_runbook.md` §6; §3.5 (key custody + monitoring)
 remains an operator responsibility.
 
 ---

@@ -13,10 +13,9 @@ settle its state roots.  The rules and the reasons for them are in
 [`planning/refutation_protocol_design.md`](planning/refutation_protocol_design.md),
 the byte formats in [`abi.md`](abi.md).
 
-**What is missing.**  The programs that post, claim and watch are units DG.4
-and SQ.4 of the plan, and the bridge pays withdrawals from attested roots
-until BF.6.  So these contracts can be deployed and exercised, but nothing of
-value rests on them yet.
+`knomosis-l1` posts, claims and watches.  **What is missing:** the bridge pays
+withdrawals from attested roots until BF.6 of the plan.  So these contracts
+can be deployed and exercised, but nothing of value rests on them yet.
 
 ## 1. The contracts
 
@@ -36,8 +35,6 @@ checked.
 
 ## 2. Before deploying
 
-- [ ] The genesis state has a price for an action and one account with a key.
-      Without both the claim chain refuses its root.
 - [ ] `KNOMOSIS_GENESIS_STATE_COMMIT` is what `knomosis genesis-root` prints
       under the genesis flags of the L2 host, from a release binary.
 - [ ] `KNOMOSIS_POLICY_TABLE` is what `knomosis policy-table` prints under the
@@ -88,7 +85,16 @@ several transactions if needed; the ten days then count from the first of them.
 ## 5. Claiming a period
 
 Claim only what you have replayed: one false root burns the whole bond and
-removes every claim under it.
+removes every claim under it.  `knomosis-l1 --watch --claim` (§6) does steps 2
+to 4 for every period.  The bond is locked and taken back by hand:
+
+```bash
+bond=$(cast call "$CLAIM_CHAIN" 'BOND()(uint256)' --rpc-url "$RPC" | cut -d' ' -f1)
+cast send "$CLAIM_CHAIN" 'lockBond()' --value "$bond" --rpc-url "$RPC" --interactive
+# The second topic of `BondLocked` in its receipt is the bond's number.
+# At the end, a day after the last claim has settled:
+cast send "$CLAIM_CHAIN" 'release(uint256)' "$number" --rpc-url "$RPC" --interactive
+```
 
 1. `lockBond()` with exactly `BOND`.
 2. Once the last turn of the period has closed, send the roots in one to six
@@ -103,7 +109,30 @@ removes every claim under it.
 
 ## 6. Watching
 
-Watch these events and compare every claimed root with your own replay.
+Run this beside a node of your own, whose `knomosis-l1` follows L1:
+
+```bash
+knomosis-l1 --watch --l1-rpc "$RPC" --l1-beacon "$BEACON" --inbox "$INBOX" \
+    --host-socket /run/knomosis/l1.sock --key-file watcher.key \
+    --claim --private-rpc "$PRIVATE_RPC"
+```
+
+It compares every claimed root with the node's own once L1 has finalised it,
+and refutes, claims and settles.  Each transaction is tried on the L1 node
+before it is sent, and gets a higher fee while it is not included.  Without
+`--key-file` it only logs a warning, `a false claim`.
+
+- **The key** belongs to this program alone, or their transactions take each
+  other's place.  It needs ether for gas: a refutation takes up to 16.8
+  million.  L1 does not pay the gas back yet (plan unit DG.6).
+- **`--claim`** needs a bond (§5).  Without it the watcher refutes, and leaves
+  claiming to others.
+- **`--private-rpc`** is a block builder's private endpoint.  A refutation
+  that loses the race there costs nothing.
+- **The node** should not be a sequencer's.  To refute something from before
+  its last restart it runs its log again, and answers nothing else until then.
+
+The rules it follows, for whoever acts by hand:
 
 | Event | What to do |
 |---|---|

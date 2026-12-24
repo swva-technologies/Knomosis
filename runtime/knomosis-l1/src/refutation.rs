@@ -21,12 +21,12 @@ use knomosis_kernel_process::wire::{
     FollowRequest, PostedSlots, PostingFees, SegmentSteps, SLOT_BYTES,
 };
 
-use crate::follower::Source;
+use crate::abi;
 use crate::inbox::{
-    follow_request, word, Entry, Layout, Relay, Word, CLOSING_BLOCKS, SEGMENT_SLOTS, TURN_BLOCKS,
-    TURN_SLOTS,
+    follow_request, word, Entry, Inbox, Layout, Relay, Word, CLOSING_BLOCKS, SEGMENT_SLOTS,
+    TURN_BLOCKS, TURN_SLOTS,
 };
-use crate::rpc::L1Error;
+use crate::rpc::{Beacon, L1Error};
 
 /// Slots in a blob (`SlotReader.BLOB_SLOTS`).
 const BLOB_SLOTS: u32 = 1024;
@@ -60,35 +60,6 @@ pub struct ClosedTurn {
     batches: Vec<Batch>,
 }
 
-impl Source {
-    /// Read a turn that has closed.
-    ///
-    /// # Errors
-    ///
-    /// The turn is open, or a node does not answer or no longer has a blob.
-    pub fn closed_turn(&self, turn: u64) -> Result<ClosedTurn, L1Error> {
-        let head = self.inbox.head()?;
-        if head < turn * TURN_BLOCKS + CLOSING_BLOCKS {
-            return Err(L1Error::Answer("a closed turn"));
-        }
-        let blob =
-            |block: u64, hash: &Word| self.beacon.blob(&self.inbox.beacon_root(block)?, hash);
-        let relays = self.inbox.relays(turn)?.into_iter().map(|(block, relay)| {
-            let blob = blob(block, &relay.blob)?;
-            Ok((relay, blob))
-        });
-        let relays = relays.collect::<Result<_, L1Error>>()?;
-        let posting = self.inbox.posting(turn, head)?;
-        let blobs = posting.iter().flat_map(|(block, posting)| {
-            let blobs = posting.blobs.iter();
-            blobs.map(|hash| blob(*block, hash))
-        });
-        let blobs = blobs.collect::<Result<_, _>>()?;
-        let posting = posting.map(|(_, posting)| (posting.first, posting.fees, posting.record));
-        ClosedTurn::new(turn, self.inbox.entries(turn)?, relays, posting, blobs)
-    }
-}
-
 /// The field elements of the first slots of some blobs.
 fn elements<'a>(blobs: impl IntoIterator<Item = &'a BlobProver>, slots: u32) -> Vec<u8> {
     let mut elements = Vec::new();
@@ -100,6 +71,32 @@ fn elements<'a>(blobs: impl IntoIterator<Item = &'a BlobProver>, slots: u32) -> 
 }
 
 impl ClosedTurn {
+    /// Read a turn that has closed.
+    ///
+    /// # Errors
+    ///
+    /// The turn is open, or a node does not answer or no longer has a blob.
+    pub fn read(inbox: &Inbox, beacon: &Beacon, turn: u64) -> Result<Self, L1Error> {
+        let head = inbox.head()?;
+        if head < turn * TURN_BLOCKS + CLOSING_BLOCKS {
+            return Err(L1Error::Answer("a closed turn"));
+        }
+        let blob = |block: u64, hash: &Word| beacon.blob(&inbox.beacon_root(block)?, hash);
+        let relays = inbox.relays(turn)?.into_iter().map(|(block, relay)| {
+            let blob = blob(block, &relay.blob)?;
+            Ok((relay, blob))
+        });
+        let relays = relays.collect::<Result<_, L1Error>>()?;
+        let posting = inbox.posting(turn, head)?;
+        let blobs = posting.iter().flat_map(|(block, posting)| {
+            let blobs = posting.blobs.iter();
+            blobs.map(|hash| blob(*block, hash))
+        });
+        let blobs = blobs.collect::<Result<_, _>>()?;
+        let posting = posting.map(|(_, posting)| (posting.first, posting.fees, posting.record));
+        Self::new(turn, inbox.entries(turn)?, relays, posting, blobs)
+    }
+
     /// Put together what L1 has of a turn: its entries, the relayed batches
     /// with their blobs, and the first slot, the fees and the record of what
     /// its holder posted, with those blobs.
@@ -222,100 +219,5 @@ impl Batch {
         let cell = |slot: u32| ((slot - self.slots.start) / CELL_SLOTS) as usize;
         let first = cell(slot);
         Ok(blob.open_cells(first, cell(last) - first + 1)?.to_bytes())
-    }
-}
-
-/// As much of Solidity's ABI as a witness needs.
-mod abi {
-    use crate::inbox::{word, Word};
-
-    /// A member of a tuple.
-    pub(super) enum Part {
-        /// A word, in its place.
-        Word(Word),
-        /// Something of any length, behind the tuple, with its offset in its
-        /// place.
-        Tail(Vec<u8>),
-    }
-
-    fn length(n: usize) -> Word {
-        word(n as u64)
-    }
-
-    /// A tuple.
-    pub(super) fn tuple(parts: &[Part]) -> Vec<u8> {
-        let (mut heads, mut tails) = (Vec::new(), Vec::new());
-        for part in parts {
-            match part {
-                Part::Word(word) => heads.extend_from_slice(word),
-                Part::Tail(tail) => {
-                    heads.extend_from_slice(&length(32 * parts.len() + tails.len()));
-                    tails.extend_from_slice(tail);
-                }
-            }
-        }
-        heads.append(&mut tails);
-        heads
-    }
-
-    /// A `bytes`.
-    pub(super) fn bytes(bytes: &[u8]) -> Part {
-        let mut out = length(bytes.len()).to_vec();
-        out.extend_from_slice(bytes);
-        out.resize(out.len().next_multiple_of(32), 0);
-        Part::Tail(out)
-    }
-
-    /// An array of tuples that have a member of any length.
-    pub(super) fn array(items: Vec<Vec<u8>>) -> Part {
-        let mut out = length(items.len()).to_vec();
-        let items: Vec<Part> = items.into_iter().map(Part::Tail).collect();
-        out.extend(tuple(&items));
-        Part::Tail(out)
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::abi::{array, bytes, tuple, Part};
-    use crate::inbox::word;
-
-    /// What `cast abi-encode` gives for
-    /// `((uint256,bytes,(bytes,bytes)[]))` and
-    /// `(7, 0x0102, [(0x03, 0x), (0x, 0x0405)])`.
-    #[test]
-    fn tuples_are_abi_encoded() {
-        let items = [(&[3][..], &[][..]), (&[], &[4, 5])];
-        let items = items.map(|(a, b)| tuple(&[bytes(a), bytes(b)]));
-        let inner = tuple(&[Part::Word(word(7)), bytes(&[1, 2]), array(items.to_vec())]);
-        let left = |bytes: &[u8]| {
-            let mut word = [0; 32];
-            word[..bytes.len()].copy_from_slice(bytes);
-            word
-        };
-        let expected = [
-            word(0x20),
-            word(7),
-            word(0x60),
-            word(0xa0),
-            word(2),
-            left(&[1, 2]),
-            word(2),
-            word(0x40),
-            word(0xe0),
-            // The first item.
-            word(0x40),
-            word(0x80),
-            word(1),
-            left(&[3]),
-            word(0),
-            // The second.
-            word(0x40),
-            word(0x60),
-            word(0),
-            word(2),
-            left(&[4, 5]),
-        ];
-        assert_eq!(tuple(&[Part::Tail(inner)]), expected.concat());
     }
 }

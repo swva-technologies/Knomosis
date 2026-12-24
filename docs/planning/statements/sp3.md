@@ -566,3 +566,58 @@ theorem incrementalRoot_eq_commitExtendedState (hH : Hash32 H) (es : ExtendedSta
     (stepTree H es (stepFunction es st idx) st (stateTree H es)).hash H =
       commitExtendedStateWith H (stepFunction es st idx)
 ```
+
+## DG.4b: the watcher's rule
+
+`knomosis-l1 --watch` compares a claim with the ledger's roots and sends what
+is due.  `ClaimChain.watch` is that rule: `burnStart` for a claim that starts
+from another root than the settled one, and otherwise `refute` for the first
+segment with a false root.  The Rust follows it, held to it by
+`claim_watch.json`: 60 random runs of the claim chain with every claim in them.
+
+### What the reviewer is asked
+
+1. **What the watcher sends burns the bond** (`watch_burns`), if the refuter
+   decides segments as `refuter_decides` says.
+2. **What it leaves alone is true** (`isTrue_of_watch_none`), for a claim that
+   could settle next.  The third hypothesis leaves out a claim that starts from
+   a false root of a period that has not settled: nobody can burn that yet,
+   and it cannot settle before that period does.  The fourth says that the last
+   settled root is true, which is `settled_root_true`.
+3. **Forgetting is safe** (`sound_forget`): a process that drops the states of
+   settled periods still answers with the ledger's own states.
+
+### `watch_burns`
+status: proposed · unit: DG.4b
+
+```lean
+theorem watch_burns {R : Refuter Root} {L : Ledger Root} {c : ClaimChain Root}
+    (h_R : R.Decides L c) {k : Claim Root} (h_k : c.claimOf k.bond k.period = some k)
+    {t : Transaction Root} (h : watch L c k = some t) : c.act R t = some (c.burn k.bond)
+```
+
+- **Consumer.**  `runtime/knomosis-l1/src/watcher.rs`.
+
+### `isTrue_of_watch_none`
+status: proposed · unit: DG.4b
+
+```lean
+theorem isTrue_of_watch_none {L : Ledger Root} {c : ClaimChain Root} {k : Claim Root}
+    (h_since : k.since.isSome) (h_m : c.marker ≤ k.period)
+    (h_start : k.start = L.rootAt c k.period)
+    (h_settled : ∀ r, c.rootBefore k.period = some r → r = L.rootAt c k.period)
+    (h : watch L c k = none) : k.IsTrue L c
+```
+
+- **Consumer.**  `runtime/knomosis-l1/src/watcher.rs`, which joins and settles
+  only such claims.
+
+### `sound_forget`
+status: proposed · unit: DG.4b
+
+```lean
+theorem sound_forget (cfg : RuntimeConfig) (h : History) (count : Nat)
+    (hs : h.Sound cfg) : (h.forget count).Sound cfg
+```
+
+- **Consumer.**  The kernel process's `forget` request (`docs/abi.md` §8.2).

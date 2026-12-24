@@ -124,6 +124,11 @@ def cut (h : History) (count : Nat) : History :=
     entries := h.entries.extract 0 count
     kept := h.kept.filter fun j _ => j * h.interval ≤ count }
 
+/-- Drop the kept states that no index from `count` on is reached from.  They
+    are most of what a history takes in memory. -/
+def forget (h : History) (count : Nat) : History :=
+  { h with kept := h.kept.filter fun j _ => count / h.interval ≤ j }
+
 /-! ## A history hands out replayed states -/
 
 /-- Every kept state is the one the replay from genesis reaches there. -/
@@ -366,6 +371,14 @@ theorem sound_cut (cfg : RuntimeConfig) (h : History) (count : Nat) (hs : h.Soun
   rw [← (hs.kept_eq j cs hj).2]
   simp only [replayPrefix, cut, Array.toList_extract, List.extract_eq_take_drop, List.drop_zero,
     Nat.sub_zero, List.take_take, Nat.min_eq_left h_le]
+
+/-- Forgetting states of a sound history leaves a sound one, which
+    `stateAt_eq_replayWith` is about. -/
+@[api] theorem sound_forget (cfg : RuntimeConfig) (h : History) (count : Nat)
+    (hs : h.Sound cfg) : (h.forget count).Sound cfg := by
+  refine ⟨hs.origin_eq, fun j cs hj => hs.kept_eq j cs ?_⟩
+  simp only [forget, Std.TreeMap.getElem?_filter', Option.filter_eq_some_iff] at hj
+  exact hj.1
 
 end History
 end Runtime

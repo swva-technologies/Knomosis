@@ -61,7 +61,7 @@ same discipline.
 
 | You trust | Why, today | Removed by |
 |---|---|---|
-| **That one honest party watches** | A claim that nobody refutes for seven days settles.  If one honest party refutes every false claim in time, every settled root is the true one (`settled_root_true`). | Stays: it is the assumption of an optimistic rollup.  DG.4b ships the watcher, DG.8 pays for it from fees |
+| **That one honest party watches** | A claim that nobody refutes for seven days settles.  If one honest party refutes every false claim in time, every settled root is the true one (`settled_root_true`). | Stays: it is the assumption of an optimistic rollup.  `knomosis-l1 --watch` is the watcher, DG.8 pays for it from fees |
 | **The hand-written refuter** | `KnomosisRefuter` reads the slots and decides admission as Lean does on every random segment tried, but nothing proves the contracts equal to the model. | MV.1 and MV.2 (a verdict on every input, proved) |
 
 ## Governed rooms

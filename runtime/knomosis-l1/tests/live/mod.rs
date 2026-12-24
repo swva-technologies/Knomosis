@@ -20,6 +20,7 @@ use knomosis_l1::follower::{follow, Source};
 use knomosis_l1::inbox::{call_data, word, Address, Inbox, TURN_BLOCKS, TURN_SLOTS};
 use knomosis_l1::poster::Poster;
 use knomosis_l1::promises::Store;
+use knomosis_l1::refutation::ClosedTurn;
 use knomosis_l1::rpc::{Beacon, L1Error, Rpc};
 use serde_json::{json, Value};
 
@@ -35,10 +36,10 @@ const REFUTED: &str = "refuted(uint256,uint256,bytes32,bytes32,bytes)";
 const ADVANCE: &str = "advance(uint256,uint256,bytes32,uint256,(uint256,bytes,(bytes,bytes)[],((uint8,uint256,uint256,bytes)[],(bytes,bytes32[],(bytes32,bytes32)[]))[]))";
 
 /// One ether, in wei.
-const ETHER: u128 = 1_000_000_000_000_000_000;
+pub(crate) const ETHER: u128 = 1_000_000_000_000_000_000;
 
 /// How often a follower looks at L1.
-const POLL: Duration = Duration::from_millis(50);
+pub(crate) const POLL: Duration = Duration::from_millis(50);
 
 pub(crate) fn hex(bytes: &[u8]) -> String {
     format!("0x{}", hex::encode(bytes))
@@ -125,7 +126,7 @@ pub(crate) struct L1 {
     pub(crate) deployment: Vec<u8>,
     address: Address,
     manifest: Value,
-    beacon: Beacon,
+    pub(crate) beacon: Beacon,
 }
 
 impl L1 {
@@ -255,8 +256,7 @@ impl L1 {
             assert_eq!(reply.status, Status::Ok, "{}", reply.text);
             reply.text
         };
-        let dir = tempfile::tempdir().unwrap();
-        let closed = self.source(dir.path()).closed_turn(turn).unwrap();
+        let closed = ClosedTurn::read(&self.inbox, &self.beacon, turn).unwrap();
         let roots = RootsRequest::read_answer(&ask(&RootsRequest { turn }.payload())).unwrap();
         assert_eq!(roots.len(), 1 + TURN_SLOTS as usize / 8);
         let used = u32::try_from(self.inbox.slots(turn).unwrap()).unwrap();

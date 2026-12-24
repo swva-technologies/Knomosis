@@ -279,6 +279,7 @@ import LegalKernel.FaultProof.VerifierWrites
 import LegalKernel.FaultProof.VerifierAdmission
 import LegalKernel.FaultProof.SlotVerifier
 import LegalKernel.FaultProof.ClaimChainRefuter
+import LegalKernel.FaultProof.ClaimWatch
 import LegalKernel.FaultProof.Refutation
 import LegalKernel.FaultProof.PolicyTableAdjudicable
 import LegalKernel.FaultProof.Coherence
@@ -316,6 +317,6 @@ namespace LegalKernel
     Lives outside `LegalKernel.Kernel` so that the trusted-core file
     contains only the §4.12 listing — the TCB audit tool can therefore
     enumerate `Kernel.lean` without seeing convenience constants. -/
-def kernelVersion : String := "0.14.43"
+def kernelVersion : String := "0.14.44"
 
 end LegalKernel

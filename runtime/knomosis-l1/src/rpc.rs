@@ -164,6 +164,66 @@ impl Rpc {
         }
     }
 
+    /// What the logs of a contract in some blocks say.  A log has one of the
+    /// `topics` in each place, or any where there are none.
+    pub(crate) fn logs<T>(
+        &self,
+        address: &[u8; 20],
+        topics: &[&[[u8; 32]]],
+        blocks: std::ops::RangeInclusive<u64>,
+        read: impl Fn(&Value, &[[u8; 32]], &[u8]) -> Option<T>,
+    ) -> Result<Vec<T>, L1Error> {
+        let address = shown(address);
+        let topic = |any: &&[[u8; 32]]| match any {
+            [] => Value::Null,
+            any => any.iter().map(|topic| shown(topic)).collect(),
+        };
+        let filter = json!([{
+            "address": address,
+            "fromBlock": format!("{:#x}", blocks.start()),
+            "toBlock": format!("{:#x}", blocks.end()),
+            "topics": topics.iter().map(topic).collect::<Value>(),
+        }]);
+        let one = |log: &Value| {
+            // A node that ignores the filter is not one to follow.
+            if !log["address"].as_str()?.eq_ignore_ascii_case(&address) {
+                return None;
+            }
+            let topics: Option<Vec<[u8; 32]>> = log["topics"]
+                .as_array()?
+                .iter()
+                .map(|topic| bytes(topic)?.try_into().ok())
+                .collect();
+            read(log, &topics?, &bytes(&log["data"])?)
+        };
+        self.call("eth_getLogs", &filter)?
+            .as_array()
+            .and_then(|logs| logs.iter().map(one).collect())
+            .ok_or(L1Error::Answer("a contract's logs"))
+    }
+
+    /// What a contract answers to a call.
+    pub(crate) fn eth_call(&self, to: &[u8; 20], data: &[u8]) -> Result<Vec<u8>, L1Error> {
+        let call = json!({"to": shown(to), "data": shown(data)});
+        bytes(&self.call("eth_call", &json!([call, "latest"]))?)
+            .ok_or(L1Error::Answer("a contract's"))
+    }
+
+    /// How much gas a call by `from` takes, or nothing if it would fail.
+    pub(crate) fn gas_of(
+        &self,
+        from: &[u8; 20],
+        to: &[u8; 20],
+        data: &[u8],
+    ) -> Result<Option<u64>, L1Error> {
+        let call = json!({"from": shown(from), "to": shown(to), "data": shown(data)});
+        match self.call("eth_estimateGas", &json!([call])) {
+            Ok(gas) => quantity(&gas).map(Some).ok_or(L1Error::Answer("a number")),
+            Err(L1Error::Refused { .. }) => Ok(None),
+            Err(error) => Err(error),
+        }
+    }
+
     /// Call a `method` without parameters that returns a number.
     ///
     /// # Errors

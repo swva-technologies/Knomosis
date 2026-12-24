@@ -8,9 +8,10 @@
 //! The socket through which `knomosis-l1` tells this node what L1 has.
 //!
 //! The frames are those of `docs/abi.md` §8.2.  Requests about turns go to the
-//! kernel, and what is about other nodes to [`Peers`].  The socket file has mode `0600`, for whoever can write
-//! to it says what the ledger's list is; nothing on the public listeners can.
-//! There is one client at a time, and the next waits.
+//! kernel, and what is about other nodes to [`Peers`].  The socket file has
+//! mode `0600`, for whoever can write to it says what the ledger's list is;
+//! nothing on the public listeners can.  Whoever watches the claims asks here
+//! too, beside the one who follows L1.
 
 use std::os::unix::net::{UnixListener, UnixStream};
 use std::path::Path;
@@ -39,15 +40,19 @@ impl L1Socket {
     /// Pass requests on to `kernel` and `peers` for as long as the process
     /// lives.
     pub fn serve(&self, kernel: &KernelProcess, peers: &Peers) {
-        for client in self.0.incoming() {
-            match client {
-                Ok(client) => serve_client(client, kernel, peers),
-                Err(e) => {
-                    tracing::warn!(error = %e, "accept on the L1 socket failed");
-                    std::thread::sleep(Duration::from_secs(1));
+        std::thread::scope(|scope| {
+            for client in self.0.incoming() {
+                match client {
+                    Ok(client) => {
+                        scope.spawn(move || serve_client(client, kernel, peers));
+                    }
+                    Err(e) => {
+                        tracing::warn!(error = %e, "accept on the L1 socket failed");
+                        std::thread::sleep(Duration::from_secs(1));
+                    }
                 }
             }
-        }
+        });
     }
 }
 

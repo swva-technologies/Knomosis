@@ -906,10 +906,12 @@
   source: docs/audits/22-full-codebase-sweep.md#verified-findings-verifier-severity-critical-first
   title: "Observer is deadline-blind: it never claims an opponent's timeout, never checks tx inclusion, and never escalates fees"
   severity: major
-  status: open
+  status: closed
   owner: DG.4b
   evidence:
-    - note: "The game had deadlines to miss; it is deleted by DG.1c and a refutation has none. Still open: nothing yet watches the claim chain, checks that its transaction was included or re-prices a stuck one; DG.4b owns it. The deleted observer's transaction sender, runtime/knomosis-faultproof-observer at commit ff6b6a2a, is its starting point"
+    - test: runtime/knomosis-l1/tests/live_claims.rs::only_true_roots_settle
+    - test: runtime/knomosis-l1/tests/poster.rs::a_turn_is_posted_until_it_lands
+    - note: "The game had deadlines to miss; it is deleted by DG.1c and a refutation has none. knomosis-l1 --watch refutes, claims and settles, and its sender looks for every transaction until it is included and sends a stuck one again with higher fees"
 
 - id: A22-25
   source: docs/audits/22-full-codebase-sweep.md#verified-findings-verifier-severity-critical-first

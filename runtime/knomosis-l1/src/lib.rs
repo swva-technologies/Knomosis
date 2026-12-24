@@ -27,13 +27,17 @@
 //! turn go to L1 in a batch of their own, for which the key needs no seat
 //! (`relayer`).
 //!
-//! For a turn that has closed, [`refutation`] puts together what L1 has to be
-//! shown to run any segment of it.
+//! As a process of its own it judges what others claim of the ledger's roots
+//! ([`claims`]) by what the kernel has, and burns the bond of whoever claims a
+//! false one ([`watcher`]).  [`refutation`] puts together what L1 has to be
+//! shown for that.
 //!
 //! The promises are all it keeps: the kernel says which turn it wants next,
 //! and L1 what is posted.  What it trusts is the L1 node it asks, which should
 //! be the operator's own.
 
+mod abi;
+pub mod claims;
 pub mod inbox;
 pub mod rpc;
 pub mod transaction;
@@ -49,3 +53,6 @@ pub mod promises;
 pub mod refutation;
 #[cfg(unix)]
 mod relayer;
+pub mod sender;
+#[cfg(unix)]
+pub mod watcher;

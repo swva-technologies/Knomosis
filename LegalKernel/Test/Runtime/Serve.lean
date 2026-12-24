@@ -186,6 +186,7 @@ def requestsDecode : TestCase := {
     let raw := ByteArray.mk #[0] ++ beU64 3 ++ beU32 1 ++ ByteArray.mk (Array.replicate 128 1)
     ok (turnHead 2 3272 0 ++ raw) (.follow 2 3272 0 noFees [(6547, .posted least [[]])]) "a slot with other bytes"
     ok (question 11 [7]) (.roots 7) "a turn's roots"
+    ok (question 13 [7]) (.forget 7) "states not asked for again"
     ok (request 12 ((turnFrame 2 [(9, .inl [slot])] (lease := 5)).extract 1 (45 + 13 + 128)))
       (.steps 2 5 [(6553, .posted least [slot])]) "a segment's steps"
     let entry := encodeShortAction .revokeLocalPolicy
@@ -197,6 +198,7 @@ def requestsDecode : TestCase := {
     for (frame, what) in [(.empty, "empty"), (question 1 [], "no position"),
         (question 1 [1, 2], "two"), (question 3 [1], "no first slot"),
         (question 4 [], "no settled turn"), (question 6 [1], "unknown kind"), (question 11 [], "no turn's roots"),
+        (question 13 [], "no turn to forget before"),
         (question 12 [2], "no list"), (question 5 [1, 2], "a short hash"), (question 2 [], "no turn"), (turnHead 2 1 0 ++ batch, "a relayed batch past the last slot"),
         ((turnHead 2 9 0 ++ batch).extract 0 (45 + 53), "a relayed batch cut short"),
         (turnFrame 2 [(9, .inl [slot]), (9, .inl [slot])], "a slot twice"),
@@ -251,6 +253,12 @@ def keptStates : TestCase := {
       assert (h.stateAt refusing 8 matches .ok _) "a kept state needs no replay"
       assert (h.stateAt refusing 9 matches .error (.notAdmissible _)) "replay starts at 8"
       assert (h.stateAt refusing 3 matches .error (.notAdmissible 0)) "replay starts at 0"
+      -- What is forgotten is reached from the start again.
+      assertEq [1, 2] (h.forget 7).kept.keys "4 is before 7"
+      let late := h.forget 8
+      assertEq [2] late.kept.keys "4 is not needed from 8 on"
+      assert (late.stateAt refusing 8 matches .ok _) "8 is still kept"
+      assert (late.stateAt refusing 7 matches .error (.notAdmissible 0)) "7 is not"
 }
 
 /-- A restart replays from the snapshot a session left, to the same

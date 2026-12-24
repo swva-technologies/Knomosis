@@ -8,7 +8,7 @@
 -/
 
 
-import LegalKernel.FaultProof.ClaimChainProofs
+import LegalKernel.FaultProof.ClaimWatch
 import LegalKernel.Test.Framework
 import LegalKernel.Test.Gen.Rng
 import LegalKernel.Test.Gen.StepCorpus
@@ -53,11 +53,6 @@ def ledger (c : Chain) : Ledger Nat :=
 def refuter (c : Chain) : Refuter Nat :=
   ⟨fun s start post => post.all fun r => start.any fun r' => r != (ledger c).after s r'⟩
 
-/-- Every segment of a period. -/
-def segmentsOf (c : Chain) (period : Nat) : List SegmentId :=
-  (List.range periodTurns).flatMap fun turn =>
-    (List.range (c.segments period turn)).map fun j => ⟨period, turn, j⟩
-
 /-- What a blob holds where nobody wrote a root: a number too, but no state's. -/
 def blank : Nat := 2 ^ 248
 
@@ -66,7 +61,7 @@ def blank : Nat := 2 ^ 248
 def elementsFrom (c : Chain) (period start : Nat) : List Nat := Id.run do
   let mut root := start
   let mut out : Array Nat := #[]
-  for s in segmentsOf c period do
+  for s in c.segmentsOf period do
     root := (ledger c).after s root
     if out.size ≤ s.place then out := out ++ Array.replicate (s.place + 1 - out.size) blank
     out := out.set! s.place root
@@ -82,12 +77,12 @@ def trueRoot (c : Chain) (period : Nat) : Nat := (ledger c).rootAt c period
 
 /-- A segment L1 can be shown to refute the claim at. -/
 def falseAt (c : Chain) (k : Claim Nat) : Option SegmentId :=
-  (segmentsOf c k.period).find? fun s =>
+  (c.segmentsOf k.period).find? fun s =>
     (refuter c).refuted s (c.before k s) (k.element s.place)
 
 /-- A segment two claims have different roots after. -/
 def differAt (c : Chain) (k k' : Claim Nat) : Option SegmentId :=
-  (segmentsOf c k.period).find? fun s => k.element s.place ≠ k'.element s.place
+  (c.segmentsOf k.period).find? fun s => k.element s.place ≠ k'.element s.place
 
 /-- Any segment of a period, or one just past it. -/
 def genSegment (c : Chain) (period : Nat) : Gen SegmentId := do
@@ -164,7 +159,7 @@ def genTransaction (watched : Bool) (c : Chain) : Gen (Transaction Nat) := do
         | none => genRecord c),
       (3, ofClaim (fun k => k.period < c.marker) fun k => do
         let settled := c.settled[k.period]?
-        let differs := (segmentsOf c k.period).find? fun s =>
+        let differs := (c.segmentsOf k.period).find? fun s =>
           some (k.element s.place) ≠ settled.map (·.elements[s.place]?.join)
         pure (.burnSettled k.bond (differs.getD (← genSegment c k.period)))),
       (8, do
@@ -347,7 +342,7 @@ def tests : List TestCase :=
           let c := (init 0).run (refuter r.final) r.ts
           assert (c.marker = r.final.marker ∧ c.bonds = r.final.bonds) "the last chain judges alike"
           let wrong := c.settled.zipIdx.any fun (x, p) => x.root ≠ trueRoot r.final (p + 1) ||
-            (x.elements ≠ [] && (segmentsOf c p).any fun s => x.elements[s.place]?.join ≠
+            (x.elements ≠ [] && (c.segmentsOf p).any fun s => x.elements[s.place]?.join ≠
               (elementsFrom r.final p (trueRoot r.final p))[s.place]?)
           if r.watched then
             assert (!wrong) "a false root settled"

@@ -109,6 +109,9 @@ inductive Request where
   /-- Kind 12: what a refutation of a segment of `turn` shows of the state,
       whose list is `list`. -/
   | steps (turn segment : Nat) (list : List (Nat × ListEntry))
+  /-- Kind 13: L1 has settled the claims of every turn before `turn`, so
+      nobody will ask for `steps` of them. -/
+  | forget (turn : Nat)
   deriving DecidableEq
 
 /-- The bytes of a posted slot's field elements. -/
@@ -239,6 +242,7 @@ def Request.decode (frame : ByteArray) : Option Request :=
       if frame.size < 41 ∨ Bridge.horizonTurns < arg 1 then none
       else .relay (arg 0) (arg 1) fees <$> readActions frame frame.size 0 41
     | 11, 8 => some (.roots (arg 0))
+    | 13, 8 => some (.forget (arg 0))
     | _, _ => none
 
 /-- What a request came to.  The status bytes of a submission are the
@@ -582,6 +586,10 @@ def handle (sv : Server) (frame : ByteArray) : IO (Server × Reply) := do
       return ({ sv with history }, .text .ok <|
         "\n".intercalate (HexFormat.bytesHex table :: lines))
     | .error e => return (sv, .text .refused s!"replay failed: {repr e}")
+  | some (.forget turn) =>
+    let count := sv.history.countBefore (turn * Governance.slotsPerTurn)
+    let sv := { sv with history := sv.history.forget count }
+    return (sv, standing sv)
   | some (.query q) =>
     match q.answer sv.cfg sv.history with
     | .ok (text, history) => return ({ sv with history }, .text .ok text)

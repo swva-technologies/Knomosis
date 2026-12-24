@@ -290,7 +290,7 @@ bond.  An `advance` that no refutation uses is not refunded.
 **Losing the race.**  Two watchers may send the same refutation.  The
 second one's transaction fails early, but still pays for its data.  A
 watcher therefore sends to block builders in private first, and in public
-after a few blocks (DG.4b).
+after a few blocks.
 
 **What an attacker can buy.**  With N bonds it forces N refutations, in N
 transactions that nobody has to answer in order.  Its loss is N bonds;
