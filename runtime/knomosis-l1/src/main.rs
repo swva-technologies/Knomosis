@@ -230,8 +230,8 @@ mod tests {
     fn key_files() {
         use std::os::unix::fs::PermissionsExt;
 
-        let file = tempfile::NamedTempFile::new().unwrap();
         let read = |text: &str, mode| {
+            let file = tempfile::NamedTempFile::new().unwrap();
             std::fs::write(file.path(), text).unwrap();
             std::fs::set_permissions(file.path(), std::fs::Permissions::from_mode(mode)).unwrap();
             super::read_key(file.path()).map(|key| key.address())
