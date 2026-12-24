@@ -4751,6 +4751,10 @@ L1 verifier; its soundness and completeness are theorems (§15B.2).
     bridge's deposits, then the blobs the holder posted.  It gives every
     address its account number, and keeps L1's randomness, from which the
     holders of the turns are drawn.
+  * `KnomosisSequencerBond`: the seats they are drawn from.  Anybody takes
+    one for a bond of 4 ETH.  A holder may promise what some slots of its
+    turn will hold; if the turn closes with anything else there, whoever
+    shows the signed promise burns the bond.
   * `KnomosisClaimChain`: bonds, claims, rivals and settled roots.
   * `KnomosisRefuter`: runs the eight slots of a segment.
   * `BlobActionSource`: proves what the slots of a blob hold.
@@ -4758,8 +4762,8 @@ L1 verifier; its soundness and completeness are theorems (§15B.2).
     opened cells and the deployment's policy table.
   * `KnomosisStepVMRoot`: the state root after one action.
 
-None has an owner, and only the inbox and the claim chain hold state
-beyond a refutation in progress.  All are immutable per Workstream-E §20
+None has an owner, and only the inbox, the sequencers' bond and the claim
+chain hold state beyond a refutation in progress.  All are immutable per Workstream-E §20
 discipline.
 
 ### 15B.6 Nothing on L2
@@ -6362,6 +6366,7 @@ one-line summary, and a link to the amending discussion.
 | 1.48     | 2026-12-23 | **The two-party dispute game is deleted, and actions have an inbox on L1** (units DG.1c and DG.2 of the remediation plan).  The bisection game, state-root submission, the second dispute verifier and its migration leave all three stacks, with the per-batch action root, the Rust observer that played the game and the submission breaker.  `KnomosisInbox` records what each turn posted, `KnomosisClaimChain` settles claims about it, and `KnomosisRefuter` deletes false ones.  §15B is rewritten to that protocol; the game's headlines give way to `settled_root_true`, `honest_bond_safe`, `true_claim_settles`, `refute_sound` and `refute_complete`. |
 | 1.49     | 2026-12-23 | **L1 has a queue no sequencer can refuse, and records the deposits** (unit DA.6b of the remediation plan, and the contract side of AD.3).  `KnomosisInbox.enqueue` gives an action the first turn that opens 64 blocks later with room for it, and the address that calls gets an account number and needs no signature.  The bridge records every deposit in the same contract, behind the queue.  A slot costs 20,000 L1 gas, and an eighth more for every turn of backlog.  Deposit functions take the amount as an argument, and the fee comes on top.  `KnomosisIdentityRegistry.revoke()`, which never reached L2, is deleted: a queued `replaceKey` disables a key (§15B.5). |
 | 1.50     | 2026-12-24 | **Whose turn it is and what a turn runs are functions of L1** (unit SQ.1 of the remediation plan; the Lean model, the contract's seats are SQ.2).  A seat counts from the second period after it was taken, and each period's draw is recorded in the period before, so nobody who knows the draw can change it (`holder_fixed`).  A turn runs its queue, then its deposits, then what its holder posted; no later call changes a closed turn (`order_from_l1`), and no sequencer changes the first two (`entries_ignore_sequencers`) (§15B.3). |
+| 1.51     | 2026-12-24 | **Anybody can sequence** (units SQ.2 and SQ.3 of the remediation plan, on L1).  `KnomosisSequencerBond` gives a seat to whoever locks 4 ETH, draws the holder of every turn from L1's randomness as `Bridge/Seats.lean` says, and burns the bond of a holder that promised slots it did not post.  A bond is free 28 periods after its seat's last one.  `KnomosisSequencerStake` no longer says who may post; it backs the first dispute verifier until that goes (BF.6a) (§15B.5). |
 
 ---
 

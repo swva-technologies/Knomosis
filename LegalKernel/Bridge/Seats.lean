@@ -28,6 +28,11 @@ namespace LegalKernel.Bridge
 /-- How often a draw tries to find a seat that is taken. -/
 def drawTries : Nat := 32
 
+/-- Periods after a seat's last one until its bond is given back and its
+    place is free: a week.  Whoever has a promise it broke has a day to
+    show it. -/
+def exitPeriods : Nat := 28
+
 /-- A place in the list of seats, with the last seat that had it. -/
 structure Seat where
   /-- The first period in whose draw the place counts. -/
@@ -58,14 +63,13 @@ inductive SeatCall where
 /-- The seat a caller gets in period `now`. -/
 def Seat.new (owner : EthAddress) (listed now : Nat) : Seat := ⟨listed, owner, now + 2, none, false⟩
 
-/-- The list after a call in period `now`.  A place is free once every turn
-    of its last seat has closed.  A call that does not fit changes
-    nothing. -/
+/-- The list after a call in period `now`.  A place is free once the bond
+    of its last seat is.  A call that does not fit changes nothing. -/
 def changeSeats (seats : List Seat) (caller : EthAddress) (now : Nat) : SeatCall → List Seat
   | .enter place =>
     match seats[place]? with
     | some s =>
-      if s.leaves.any (· < now) then seats.set place (Seat.new caller s.listed now) else seats
+      if s.leaves.any (· + exitPeriods ≤ now) then seats.set place (Seat.new caller s.listed now) else seats
     | none => if place = seats.length then seats ++ [Seat.new caller (now + 2) now] else seats
   | .leave place => seats.modify place fun s =>
       if s.owner = caller ∧ s.leaves = none then { s with leaves := some (now + 2) } else s
@@ -132,8 +136,8 @@ private theorem changeSeats_keeps (seats : List Seat) (caller : EthAddress) {now
             cases h_l : s.leaves with
             | none => rw [h_l] at h_free; cases h_free
             | some l =>
-              have h_lt : l < now := by simpa [h_l] using h_free
-              simp [Seat.holds, h_l]; omega
+              have h_lt : l + exitPeriods ≤ now := by simpa [h_l] using h_free
+              simp [Seat.holds, h_l]; unfold exitPeriods at h_lt; omega
           exact ⟨rfl, by rw [new_holds (by omega), h_old], fun h => by rw [h_old] at h; cases h⟩
         · exact .refl _ _
       · exact same

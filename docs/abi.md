@@ -2713,6 +2713,7 @@ should pick deployment-specific salts (e.g.
     `KnomosisRoleMultisig`, `BlobActionSource`, which reads slots out
     of blobs, `KnomosisAdmission`, which judges an action,
     `KnomosisInbox`, which records what was posted,
+    `KnomosisSequencerBond`, which says who may post,
     `KnomosisClaimChain`, which settles state roots, and
     `KnomosisRefuter`, which re-runs a disputed segment
     (`docs/planning/refutation_protocol_design.md`).
@@ -2737,10 +2738,10 @@ should pick deployment-specific salts (e.g.
 
 ## 15. Actions, claims and refutations on L1
 
-The contracts are `KnomosisInbox`, `KnomosisClaimChain`,
-`KnomosisRefuter`, `BlobActionSource`, `KnomosisAdmission` and
+The contracts are `KnomosisInbox`, `KnomosisSequencerBond`,
+`KnomosisClaimChain`, `KnomosisRefuter`, `BlobActionSource`, `KnomosisAdmission` and
 `KnomosisStepVMRoot`.  `docs/planning/refutation_protocol_design.md` is
-their specification and `docs/fault_proof_runbook.md` says how to operate
+their specification, with `docs/planning/open_sequencing_design.md`, and `docs/fault_proof_runbook.md` says how to operate
 them.
 
 ### 15.1 Constants
@@ -2777,6 +2778,16 @@ are Lean's (`LegalKernel/Bridge/Inbox.lean`), held by the
 | `HORIZON_TURNS` | 60 | how many turns ahead an entry may be placed |
 | `SLOT_GAS` | 20,000 | L1 gas a slot costs, times `(9/8)` for every turn the entry waits because of those before it |
 
+`KnomosisSequencerBond` has those of its seats.  The last two are Lean's
+(`LegalKernel/Bridge/Seats.lean`), held by the `sequencer_seats.json`
+corpus.
+
+| Constant | Value | Meaning |
+|----------|------:|---------|
+| `BOND` | 4 ETH | what a seat locks |
+| `DRAW_TRIES` | 32 | places a draw looks at before a turn has no holder |
+| `EXIT_PERIODS` | 28 | periods after a seat's last one until its bond is free, 7 days |
+
 `MAX_RECIPIENTS_PER_BULK_ACTION` is 256 (`LegalKernel/Laws/BulkBound.lean`).
 
 ### 15.2 Entry points
@@ -2810,6 +2821,31 @@ are Lean's (`LegalKernel/Bridge/Inbox.lean`), held by the
     encoding of the `Entry` or `Posting` that holds the slot; what is stored
     commits to it.  A turn has the queue's slots first, then the deposits',
     each rounded up to a whole segment, then the posting's.
+
+`KnomosisSequencerBond` (one per deployment; it has no owner):
+
+  * `enter(uint256 place) payable returns (uint256)` — takes a seat for the
+    bond, in a free place, or in a new one if `place` is past the end.  It
+    is in the draw of the second period from now.
+  * `giveUp(uint256 place)` — ends the caller's seat after the next period.
+    `release(uint256 place)` frees the place 28 periods after that and pays
+    the bond back, unless it was lost.  Anyone may call it.
+  * `holder(uint256 turn, uint256 draw) view returns (address)` — whose turn
+    it is.  Try `i` of 32 looks at place `keccak256(abi.encode(draw, turn, i))`
+    modulo the length of the list; the first seat found that counts in the
+    period has the turn, or nobody has it if that one was slashed.
+  * `slash(Promise p, bytes signature, bytes record, bytes opening)` — burns
+    the bond of the seat that held a turn, if the turn has closed without
+    what its holder promised.  A
+    `Promise(uint256 turn, bytes32 opening, uint32 first, uint32 slots, bytes32 content)`
+    names the hash of the L1 block that opened the turn, and
+    `keccak256` of the field elements of the slots, 32 bytes each.  The
+    holder signs it with EIP-712 under the name `Knomosis sequencer`,
+    version 1, the L1's chain id and this contract; `promiseHash(Promise)
+    view returns (bytes32)` is the digest.  `record` is as for `batch`, and
+    `opening` as for `BlobActionSource`.  It works for 8,191 blocks after
+    the turn opened, because L1 forgets the block's hash then.
+  * `seats(uint256 place) view`, `places() view returns (uint256)`
 
 `KnomosisClaimChain` (one per deployment; it has no owner).  A `Claim` is
 the calldata of a claim, which the stored hash commits to:

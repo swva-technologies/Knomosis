@@ -115,7 +115,7 @@ theorems now read as the merged source does, without those terms.
    runs, which is what a claim is about.
 2. A seat counts for a period if it was taken at least two periods before,
    and its draw is recorded in the period before.  A place is free again
-   once the last turn of its seat has closed.
+   a week after the last period of its seat, when the bond is.
 3. `order_from_l1` replaces the plan's words "determined by L1 data for
    every behaviour of every sequencer" by what can go wrong: no later call
    changes a closed turn.  The two others of the plan's exit line are

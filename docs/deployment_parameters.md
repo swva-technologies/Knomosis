@@ -72,7 +72,11 @@ Both must be the L2's own: the hash of the table that `knomosis policy-table`
 prints, and the bridge's `deploymentId`.  `DeploySepolia.s.sol` computes the
 first from the table and reads the second off the bridge.
 
-## 4. KnomosisSequencerStake — sequencer slashing
+## 4. KnomosisSequencerStake — the stake behind the first dispute verifier
+
+It says nothing about who may post.  That is `KnomosisSequencerBond`, whose
+bond of 4 ETH, draws and delays are constants.
+
 
 `constructor(bytes32 knomosisVersionTag, address sequencer,
 address disputeVerifier, address bridge, uint256 slashRatioBps,

@@ -31,6 +31,7 @@ solidity/
 │   │   ├── KnomosisIdentityRegistry.sol   (E.3)  — KeyRegistry mirror
 │   │   ├── KnomosisInbox.sol                     — what each turn runs, and who may post
 │   │   ├── KnomosisRefuter.sol                   — re-runs a disputed segment (DG.1b)
+│   │   ├── KnomosisSequencerBond.sol             — whose turn it is, and their bonds (SQ.2)
 │   │   ├── KnomosisSequencerStake.sol     (E.4)  — sequencer slash escrow
 │   │   ├── KnomosisMigration.sol          (E.5)  — attested handoff
 │   │   ├── KnomosisStepVMRoot.sol         (H)    — the state root after one action (pure)
@@ -584,8 +585,10 @@ claim with one transaction.  How to operate the contracts is in
   It gives addresses their account numbers
   (`LegalKernel/Bridge/Inbox.lean`, `InboxSchedule.lean`), and records
   L1's randomness, from which `ISequencerSeats` draws the holders of the
-  turns.  Anyone may post a period's blobs again.  `KnomosisSequencerStake`
-  is the one seat until SQ.2 replaces it.
+  turns.  Anyone may post a period's blobs again.
+* **`KnomosisSequencerBond`** is those seats.  Whoever locks 4 ETH has one,
+  and loses it when it breaks a promise about a turn it held.  The
+  `sequencer_seats.json` corpus holds it to `LegalKernel/Bridge/Seats.lean`.
 * **`KnomosisClaimChain`** holds bonds, claims, rivals and settled roots
   (`LegalKernel/FaultProof/ClaimChain.lean`).
 * **`KnomosisRefuter`** opens the slots of a disputed segment and re-runs

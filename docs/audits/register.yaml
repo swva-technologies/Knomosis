@@ -631,10 +631,10 @@
   title: "First slash zeroes the entire sequencer stake"
   severity: low
   status: open
-  owner: SQ.2
+  owner: BF.6a
   evidence:
     - file: solidity/src/contracts/KnomosisSequencerStake.sol
-    - note: "Open sequencing replaces this stake with a sequencer bond (SQ.2) and RF with a bond per claim; both retire the per-dispute stake"
+    - note: "Posting no longer depends on this stake (KnomosisSequencerBond, SQ.2), and claims have bonds of their own; the stake backs the first dispute verifier alone and is deleted with it"
 
 - id: A21-3.1
   source: docs/audits/21-solidity-deep-security-review.md#31-multisig-stale-round-confirmations

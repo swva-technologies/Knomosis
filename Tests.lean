@@ -165,6 +165,7 @@ import LegalKernel.Test.Bridge.CrossCheck.Ingest
 import LegalKernel.Test.Bridge.CrossCheck.SigningInput
 import LegalKernel.Test.Bridge.CrossCheck.BlobSlots
 import LegalKernel.Test.Bridge.CrossCheck.InboxQueue
+import LegalKernel.Test.Bridge.CrossCheck.SequencerSeats
 import LegalKernel.Test.Bridge.CrossCheck.AmmMath
 import LegalKernel.Test.Bridge.CrossCheck.EventCbe
 import LegalKernel.Test.Bridge.CrossCheck.RoomRecords
@@ -233,6 +234,7 @@ def runHashSuites : IO Nat := do
   failed := failed + (← runAll "crosscheck-signing-input" Bridge.CrossCheck.SigningInput.tests)
   failed := failed + (← runAll "crosscheck-blob-slots" Bridge.CrossCheck.BlobSlots.tests)
   failed := failed + (← runAll "crosscheck-inbox-queue" Bridge.CrossCheck.InboxQueue.tests)
+  failed := failed + (← runAll "crosscheck-sequencer-seats" Bridge.CrossCheck.SequencerSeats.tests)
   failed := failed + (← runAll "crosscheck-amm-getamountout"
     Bridge.CrossCheck.AmmMathCrossCheck.tests)
   failed := failed + (← runAll "crosscheck-event-cbe" Bridge.CrossCheck.EventCbe.tests)

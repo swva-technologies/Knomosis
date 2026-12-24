@@ -21,7 +21,7 @@ are properties of the code, not of a running system.
 
 | You trust | Why, today | Removed by |
 |---|---|---|
-| **One sequencer** | A single key orders and submits every batch (`KnomosisSequencerStake.sequencer`, immutable; the inbox takes postings from nobody else).  It can censor and it can halt. | SQ.2–SQ.5 (anyone with a bond takes turns drawn from L1 randomness); DA.6a–d bound what the holder of a turn can censor and carry the chain, alone or in relayed batches, when every holder is silent |
+| **One sequencer** | One node orders and writes the L2 log.  It can censor and it can halt.  L1 is open already: `KnomosisSequencerBond` gives a seat to anybody with a bond, and only the seat drawn for a turn may post in it, but no node follows the turns yet. | SQ.4, SQ.5 (nodes that follow the turns); DA.6a–d bound what the holder of a turn can censor and carry the chain, alone or in relayed batches, when every holder is silent |
 | **One attestor key on the withdrawal path** | `KnomosisBridge` pays `withdrawWithProof` against roots signed by the immutable `attestor` (`KnomosisBridge.sol`), not against the roots `KnomosisClaimChain` has settled.  The claims are not on the funds path. | BF.1 (withdrawals read the settled root), BF.2 (attestor, `submitStateRoot` and `revertToPriorRoot` removed) |
 
 ### Privileged roles (inventory)
@@ -36,7 +36,7 @@ means a migration (`KnomosisMigration`, with its 30-day grace window).
 | `boldAdmin` | `KnomosisBridge` | `setBoldTvlCap` within `[0, tvlCap]` | everything else | its own M-of-N `KnomosisRoleMultisig` confined to `setBoldTvlCap` |
 | `ammDisasterRecovery` | `KnomosisBridge` | `emergencyDisableAmm`, one way | anything else | `KnomosisAmmDisasterRecoveryMultisig`, 3-of-N floor |
 | `approvedAdjudicators` | `KnomosisDisputeVerifier` | sign dispute verdicts | act below the quorum | a committee with an explicit quorum |
-| `sequencer` | `KnomosisSequencerStake` | post every turn; censor and halt (see above) | settle a false root while one honest party watches | one key (above) |
+| `sequencer` | `KnomosisSequencerStake` | take its stake back when no dispute is open | post in a turn, which needs a seat like anybody's | the stake backs the first dispute verifier, and both go with BF.6a |
 | `attestor` | `KnomosisBridge`, and through `predecessor.attestor()` the `KnomosisMigration` record | sign the roots `withdrawWithProof` pays against; sign a migration | activate a migration before its 30-day grace window | one key (above) |
 
 `DeploySepolia` deploys the role multisigs and checks that each

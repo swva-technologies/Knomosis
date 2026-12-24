@@ -15,11 +15,11 @@
       "**/*.sol"
     ],
     "digest_algorithm": "sha256",
-    "source_digest": "b959961f876e4f19db830a0cbcc57d1fc2a8ca240f798cf4fbd604e1fff9b870"
+    "source_digest": "eeae08ce82c35251eaf800bfa1d79f4be77f66752cf47fe6103b28c093b743b7"
   },
   "summary": {
-    "module_count": 122,
-    "declaration_count": 2152
+    "module_count": 125,
+    "declaration_count": 2221
   },
   "modules": [
     {
@@ -30,13 +30,13 @@
         {
           "kind": "contract",
           "name": "DeploySepolia",
-          "line": 76,
+          "line": 79,
           "called": []
         },
         {
           "kind": "struct",
           "name": "DeployConfig",
-          "line": 93,
+          "line": 96,
           "called": [
             "RoleQuorum",
             "attestor",
@@ -49,7 +49,7 @@
         {
           "kind": "struct",
           "name": "RoleQuorum",
-          "line": 140,
+          "line": 143,
           "called": [
             "signers"
           ]
@@ -57,7 +57,7 @@
         {
           "kind": "struct",
           "name": "Deployed",
-          "line": 149,
+          "line": 152,
           "called": [
             "bridge",
             "deploymentId",
@@ -68,7 +68,7 @@
         {
           "kind": "function",
           "name": "run",
-          "line": 168,
+          "line": 172,
           "called": [
             "_deployAll",
             "_readConfig"
@@ -77,7 +77,7 @@
         {
           "kind": "function",
           "name": "_readConfig",
-          "line": 180,
+          "line": 184,
           "called": [
             "DeployConfig",
             "_deriveSet",
@@ -92,31 +92,31 @@
         {
           "kind": "function",
           "name": "_requireManifestUnderDeployments",
-          "line": 482,
+          "line": 486,
           "called": []
         },
         {
           "kind": "function",
           "name": "_requireEnvFits",
-          "line": 510,
+          "line": 514,
           "called": []
         },
         {
           "kind": "function",
           "name": "_deriveSet",
-          "line": 525,
+          "line": 529,
           "called": []
         },
         {
           "kind": "function",
           "name": "_requireDistinctNonZero",
-          "line": 548,
+          "line": 552,
           "called": []
         },
         {
           "kind": "function",
           "name": "_readRoleQuorum",
-          "line": 565,
+          "line": 569,
           "called": [
             "RoleQuorum",
             "_deriveSet",
@@ -126,7 +126,7 @@
         {
           "kind": "function",
           "name": "_requireRoleQuorumForBroadcast",
-          "line": 582,
+          "line": 586,
           "called": [
             "RoleQuorum"
           ]
@@ -134,7 +134,7 @@
         {
           "kind": "function",
           "name": "_deployRoleMultisig",
-          "line": 591,
+          "line": 595,
           "called": [
             "KnomosisRoleMultisig",
             "RoleQuorum",
@@ -144,18 +144,19 @@
         {
           "kind": "function",
           "name": "_networkName",
-          "line": 603,
+          "line": 607,
           "called": []
         },
         {
           "kind": "function",
           "name": "_deployAll",
-          "line": 618,
+          "line": 622,
           "called": [
             "BlobActionSource",
             "DeployConfig",
             "Deployed",
             "IKnomosisClaimChain",
+            "ISequencerSeats",
             "KnomosisAdmission",
             "KnomosisAmmDisasterRecoveryMultisig",
             "KnomosisBridge",
@@ -164,6 +165,7 @@
             "KnomosisIdentityRegistry",
             "KnomosisInbox",
             "KnomosisRefuter",
+            "KnomosisSequencerBond",
             "KnomosisSequencerStake",
             "KnomosisStepVMRoot",
             "PolicyTableChecker",
@@ -185,7 +187,7 @@
         {
           "kind": "function",
           "name": "_logSummary",
-          "line": 797,
+          "line": 808,
           "called": [
             "Deployed"
           ]
@@ -193,7 +195,7 @@
         {
           "kind": "function",
           "name": "_writeManifest",
-          "line": 819,
+          "line": 831,
           "called": [
             "DeployConfig",
             "Deployed",
@@ -3640,77 +3642,328 @@
       ]
     },
     {
+      "module": "KnomosisSequencerBond",
+      "path": "solidity/src/contracts/KnomosisSequencerBond.sol",
+      "declaration_count": 30,
+      "declarations": [
+        {
+          "kind": "contract",
+          "name": "KnomosisSequencerBond",
+          "line": 29,
+          "called": [
+            "ISequencerSeats"
+          ]
+        },
+        {
+          "kind": "struct",
+          "name": "Seat",
+          "line": 37,
+          "called": []
+        },
+        {
+          "kind": "struct",
+          "name": "Promise",
+          "line": 51,
+          "called": [
+            "slots"
+          ]
+        },
+        {
+          "kind": "event",
+          "name": "Entered",
+          "line": 59,
+          "called": []
+        },
+        {
+          "kind": "event",
+          "name": "Left",
+          "line": 60,
+          "called": []
+        },
+        {
+          "kind": "event",
+          "name": "Slashed",
+          "line": 62,
+          "called": []
+        },
+        {
+          "kind": "event",
+          "name": "Released",
+          "line": 64,
+          "called": []
+        },
+        {
+          "kind": "error",
+          "name": "WrongBond",
+          "line": 66,
+          "called": []
+        },
+        {
+          "kind": "error",
+          "name": "PlaceTaken",
+          "line": 67,
+          "called": []
+        },
+        {
+          "kind": "error",
+          "name": "NotYourSeat",
+          "line": 68,
+          "called": []
+        },
+        {
+          "kind": "error",
+          "name": "BondNotFree",
+          "line": 69,
+          "called": []
+        },
+        {
+          "kind": "error",
+          "name": "TransferFailed",
+          "line": 70,
+          "called": []
+        },
+        {
+          "kind": "error",
+          "name": "NotClosed",
+          "line": 72,
+          "called": []
+        },
+        {
+          "kind": "error",
+          "name": "WrongBlock",
+          "line": 75,
+          "called": []
+        },
+        {
+          "kind": "error",
+          "name": "NotHolder",
+          "line": 77,
+          "called": []
+        },
+        {
+          "kind": "error",
+          "name": "PromiseKept",
+          "line": 79,
+          "called": [
+            "IActionSource",
+            "KnomosisInbox",
+            "START",
+            "Seat"
+          ]
+        },
+        {
+          "kind": "constructor",
+          "name": "constructor",
+          "line": 109,
+          "called": [
+            "IActionSource",
+            "KnomosisInbox",
+            "START"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "enter",
+          "line": 120,
+          "called": [
+            "Entered",
+            "PlaceTaken",
+            "Seat",
+            "WrongBond",
+            "_period"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "giveUp",
+          "line": 139,
+          "called": [
+            "NotYourSeat",
+            "Seat",
+            "_end"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "release",
+          "line": 147,
+          "called": [
+            "BondNotFree",
+            "Released",
+            "Seat",
+            "TransferFailed",
+            "_period"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "slash",
+          "line": 169,
+          "called": [
+            "NotClosed",
+            "NotHolder",
+            "Promise",
+            "PromiseKept",
+            "START",
+            "WrongBlock",
+            "_blockHash",
+            "_drawn",
+            "_kept",
+            "_slash",
+            "promiseHash",
+            "record"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "promiseHash",
+          "line": 187,
+          "called": [
+            "Promise"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "holder",
+          "line": 196,
+          "called": [
+            "_drawn",
+            "draw"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "places",
+          "line": 202,
+          "called": []
+        },
+        {
+          "kind": "function",
+          "name": "_period",
+          "line": 208,
+          "called": [
+            "START"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "_drawn",
+          "line": 213,
+          "called": [
+            "Seat",
+            "draw"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "_end",
+          "line": 229,
+          "called": [
+            "Left",
+            "Seat",
+            "_period"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "_slash",
+          "line": 236,
+          "called": [
+            "Seat",
+            "Slashed",
+            "_end"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "_kept",
+          "line": 244,
+          "called": [
+            "Promise",
+            "record"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "_blockHash",
+          "line": 261,
+          "called": [
+            "WrongBlock"
+          ]
+        }
+      ]
+    },
+    {
       "module": "KnomosisSequencerStake",
       "path": "solidity/src/contracts/KnomosisSequencerStake.sol",
-      "declaration_count": 26,
+      "declaration_count": 25,
       "declarations": [
         {
           "kind": "contract",
           "name": "KnomosisSequencerStake",
-          "line": 25,
+          "line": 24,
           "called": [
-            "IKnomosisSequencerStake",
-            "ISequencerSeats"
+            "IKnomosisSequencerStake"
           ]
         },
         {
           "kind": "error",
           "name": "NotSequencer",
-          "line": 30,
+          "line": 29,
           "called": []
         },
         {
           "kind": "error",
           "name": "NotDisputeVerifier",
-          "line": 31,
+          "line": 30,
           "called": []
         },
         {
           "kind": "error",
           "name": "InsufficientStake",
-          "line": 32,
+          "line": 31,
           "called": []
         },
         {
           "kind": "error",
           "name": "WithdrawDuringOpenDispute",
-          "line": 33,
+          "line": 32,
           "called": []
         },
         {
           "kind": "error",
           "name": "AlreadySlashed",
-          "line": 34,
+          "line": 33,
           "called": []
         },
         {
           "kind": "error",
           "name": "SlashRatioOutOfRange",
-          "line": 35,
+          "line": 34,
           "called": []
         },
         {
           "kind": "error",
           "name": "ZeroAddress",
-          "line": 36,
+          "line": 35,
           "called": []
         },
         {
           "kind": "error",
           "name": "EthSendFailed",
-          "line": 37,
+          "line": 36,
           "called": []
         },
         {
           "kind": "error",
           "name": "NothingToClaim",
-          "line": 39,
+          "line": 38,
           "called": []
         },
         {
           "kind": "error",
           "name": "NotAContract",
-          "line": 45,
+          "line": 44,
           "called": [
             "bridge",
             "deploymentId",
@@ -3725,7 +3978,7 @@
         {
           "kind": "event",
           "name": "Deposited",
-          "line": 97,
+          "line": 96,
           "called": [
             "sequencer"
           ]
@@ -3733,7 +3986,7 @@
         {
           "kind": "event",
           "name": "Withdrawn",
-          "line": 98,
+          "line": 97,
           "called": [
             "sequencer"
           ]
@@ -3741,19 +3994,19 @@
         {
           "kind": "event",
           "name": "Slashed",
-          "line": 99,
+          "line": 98,
           "called": []
         },
         {
           "kind": "event",
           "name": "SlashRewardClaimed",
-          "line": 108,
+          "line": 107,
           "called": []
         },
         {
           "kind": "constructor",
           "name": "constructor",
-          "line": 114,
+          "line": 113,
           "called": [
             "NotAContract",
             "SlashRatioOutOfRange",
@@ -3769,7 +4022,7 @@
         {
           "kind": "function",
           "name": "deposit",
-          "line": 158,
+          "line": 157,
           "called": [
             "Deposited",
             "NotSequencer",
@@ -3780,7 +4033,7 @@
         {
           "kind": "function",
           "name": "withdraw",
-          "line": 169,
+          "line": 168,
           "called": [
             "IKnomosisBridge",
             "IKnomosisDisputeVerifier",
@@ -3800,7 +4053,7 @@
         {
           "kind": "function",
           "name": "slash",
-          "line": 220,
+          "line": 219,
           "called": [
             "AlreadySlashed",
             "NotDisputeVerifier",
@@ -3815,7 +4068,7 @@
         {
           "kind": "function",
           "name": "claimSlashReward",
-          "line": 254,
+          "line": 253,
           "called": [
             "NothingToClaim",
             "SlashRewardClaimed",
@@ -3824,23 +4077,14 @@
         },
         {
           "kind": "function",
-          "name": "holder",
-          "line": 269,
-          "called": [
-            "sequencer",
-            "totalStaked"
-          ]
-        },
-        {
-          "kind": "function",
           "name": "isSlashed",
-          "line": 273,
+          "line": 266,
           "called": []
         },
         {
           "kind": "function",
           "name": "assertConsistent",
-          "line": 281,
+          "line": 274,
           "called": [
             "IKnomosisSequencerStakePeer",
             "disputeVerifier",
@@ -3850,19 +4094,19 @@
         {
           "kind": "receive",
           "name": "receive",
-          "line": 289,
+          "line": 282,
           "called": []
         },
         {
           "kind": "interface",
           "name": "IKnomosisSequencerStakePeer",
-          "line": 297,
+          "line": 290,
           "called": []
         },
         {
           "kind": "function",
           "name": "sequencerStake",
-          "line": 298,
+          "line": 291,
           "called": []
         }
       ]
@@ -12138,6 +12382,77 @@
       ]
     },
     {
+      "module": "SequencerSeats.t",
+      "path": "solidity/test/CrossCheck/SequencerSeats.t.sol",
+      "declaration_count": 7,
+      "declarations": [
+        {
+          "kind": "contract",
+          "name": "SlashableSeats",
+          "line": 14,
+          "called": [
+            "KnomosisSequencerBond"
+          ]
+        },
+        {
+          "kind": "constructor",
+          "name": "constructor",
+          "line": 15,
+          "called": [
+            "IActionSource",
+            "KnomosisInbox",
+            "KnomosisSequencerBond"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "slashAt",
+          "line": 17,
+          "called": [
+            "_slash"
+          ]
+        },
+        {
+          "kind": "contract",
+          "name": "SequencerSeatsCrossCheck",
+          "line": 27,
+          "called": [
+            "CrossCheckFramework",
+            "SlashableSeats"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "_read",
+          "line": 38,
+          "called": []
+        },
+        {
+          "kind": "function",
+          "name": "test_the_seats_are_leans",
+          "line": 48,
+          "called": [
+            "IKnomosisClaimChain",
+            "ISequencerSeats",
+            "KnomosisInbox",
+            "START",
+            "SlashableSeats",
+            "_call",
+            "_read",
+            "holder"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "_call",
+          "line": 73,
+          "called": [
+            "_read"
+          ]
+        }
+      ]
+    },
+    {
       "module": "SigningInput.t",
       "path": "solidity/test/CrossCheck/SigningInput.t.sol",
       "declaration_count": 18,
@@ -16498,6 +16813,335 @@
           "name": "test_views",
           "line": 267,
           "called": []
+        }
+      ]
+    },
+    {
+      "module": "KnomosisSequencerBond.t",
+      "path": "solidity/test/KnomosisSequencerBond.t.sol",
+      "declaration_count": 33,
+      "declarations": [
+        {
+          "kind": "contract",
+          "name": "KnomosisSequencerBondTest",
+          "line": 18,
+          "called": [
+            "KnomosisInbox",
+            "KnomosisSequencerBond",
+            "record"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "setUp",
+          "line": 44,
+          "called": [
+            "CalldataActionSource",
+            "ISequencerSeats",
+            "KnomosisInbox",
+            "KnomosisSequencerBond",
+            "OpenChain"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "_goto",
+          "line": 60,
+          "called": []
+        },
+        {
+          "kind": "function",
+          "name": "_enter",
+          "line": 64,
+          "called": []
+        },
+        {
+          "kind": "function",
+          "name": "_aliceAlone",
+          "line": 70,
+          "called": [
+            "_enter",
+            "_goto"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "_opened",
+          "line": 78,
+          "called": [
+            "hash"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "_post",
+          "line": 84,
+          "called": [
+            "_goto",
+            "record"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "_promise",
+          "line": 101,
+          "called": [
+            "slots"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "_signed",
+          "line": 113,
+          "called": []
+        },
+        {
+          "kind": "function",
+          "name": "_closed",
+          "line": 122,
+          "called": [
+            "_goto",
+            "_opened"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "_slash",
+          "line": 127,
+          "called": [
+            "_signed",
+            "record"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "_assertBroken",
+          "line": 131,
+          "called": [
+            "_signed",
+            "record"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "test_anybody_takes_a_seat_for_four_ether",
+          "line": 143,
+          "called": [
+            "_enter"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "test_a_seat_bought_after_the_draw_is_not_in_it",
+          "line": 157,
+          "called": [
+            "_aliceAlone",
+            "_enter",
+            "draw"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "test_only_the_holder_posts",
+          "line": 171,
+          "called": [
+            "_aliceAlone",
+            "_enter",
+            "_goto",
+            "_post"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "test_without_seats_the_queue_still_runs",
+          "line": 182,
+          "called": [
+            "_goto"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "test_nobody_holds_the_turns_of_a_period_without_a_draw",
+          "line": 192,
+          "called": [
+            "_aliceAlone"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "test_a_seat_keeps_the_turns_already_drawn_when_it_leaves",
+          "line": 197,
+          "called": [
+            "_aliceAlone",
+            "draw"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "test_a_bond_goes_back_a_week_after_its_last_period",
+          "line": 212,
+          "called": [
+            "_aliceAlone",
+            "_enter",
+            "_goto"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "test_an_owner_that_takes_no_money_keeps_its_place",
+          "line": 231,
+          "called": [
+            "_goto"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "test_a_kept_promise_costs_nothing",
+          "line": 242,
+          "called": [
+            "_aliceAlone",
+            "_closed",
+            "_post",
+            "_promise",
+            "_signed",
+            "record"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "test_other_content_breaks_a_promise",
+          "line": 252,
+          "called": [
+            "_aliceAlone",
+            "_assertBroken",
+            "_closed",
+            "_enter",
+            "_goto",
+            "_post",
+            "_promise"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "slashAgain",
+          "line": 269,
+          "called": [
+            "_slash"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "test_a_posting_that_ends_before_it_breaks_a_promise",
+          "line": 273,
+          "called": [
+            "_aliceAlone",
+            "_assertBroken",
+            "_closed",
+            "_post",
+            "_promise"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "test_silence_breaks_a_promise",
+          "line": 280,
+          "called": [
+            "_aliceAlone",
+            "_assertBroken",
+            "_closed",
+            "_promise"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "test_the_slot_of_an_entry_breaks_a_promise",
+          "line": 286,
+          "called": [
+            "_aliceAlone",
+            "_assertBroken",
+            "_closed",
+            "_goto",
+            "_promise",
+            "record"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "test_what_no_turn_can_hold_breaks_a_promise",
+          "line": 300,
+          "called": [
+            "_aliceAlone",
+            "_assertBroken",
+            "_closed",
+            "_post",
+            "_promise"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "test_a_turn_can_still_keep_its_promise_until_it_closes",
+          "line": 315,
+          "called": [
+            "_aliceAlone",
+            "_closed",
+            "_goto",
+            "_promise"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "test_a_reorganised_opening_block_ends_a_promise",
+          "line": 324,
+          "called": [
+            "_aliceAlone",
+            "_closed",
+            "_opened",
+            "_promise"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "test_a_broken_promise_can_be_shown_for_8191_blocks",
+          "line": 332,
+          "called": [
+            "_aliceAlone",
+            "_assertBroken",
+            "_closed",
+            "_goto",
+            "_promise"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "test_only_the_holder_can_break_a_promise",
+          "line": 342,
+          "called": [
+            "_aliceAlone",
+            "_closed",
+            "_enter",
+            "_promise",
+            "_signed"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "test_a_seat_that_left_still_answers",
+          "line": 353,
+          "called": [
+            "_aliceAlone",
+            "_assertBroken",
+            "_closed",
+            "_goto",
+            "_promise"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "test_the_signed_form",
+          "line": 364,
+          "called": [
+            "_promise"
+          ]
         }
       ]
     },

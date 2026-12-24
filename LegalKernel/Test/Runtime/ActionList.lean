@@ -19,7 +19,7 @@ import LegalKernel.Test.Framework
   long is refused, and so is a deposit that does not come from the bridge.
 * A seat counts from the second period after it was taken, keeps its draw
   after it was given up, loses it when it is slashed, and its place is free
-  once its last turn has closed.
+  a week after its last period.
 -/
 
 namespace LegalKernel.Test.Runtime
@@ -132,13 +132,14 @@ def seats : TestCase := {
     let left := [call 21 1950 (.seat (.leave 1)), call 9 3700 .draw]
     assertEq (List.replicate 3 (some 20))
       ([180, 181, 182].map (holderAfter (seated ++ left))) "a vacant place is passed over"
-    -- Its place is free in period 4, for the draw of period 6.
-    let taken (block : Nat) := left ++ [call 22 block (.seat (.enter 1)), call 9 9100 .draw]
+    -- Its place is free a week after period 2, its last, for the draw of
+    -- period 33.
+    let taken (block : Nat) := left ++ [call 22 block (.seat (.enter 1)), call 9 57600 .draw]
     let place (block : Nat) : Option Nat :=
       (L1Inbox.ofCalls rules (seated ++ taken block)).seats[1]?.map (·.owner.val)
-    assertEq (some 21, some 22) (place 7199, place 7200) "whose place it is"
+    assertEq (some 21, some 22) (place 55799, place 55800) "whose place it is"
     assertEq [some 22, some 20]
-      ([360, 361].map (holderAfter (seated ++ taken 7200))) "it is drawn again"
+      ([1980, 1981].map (holderAfter (seated ++ taken 55800))) "it is drawn again"
 }
 
 /-- The statements downstream units rely on. -/
