@@ -402,11 +402,11 @@ The Genesis Plan promises a small set of type-level guarantees
 | GL.2 | Enacted means quorum and threshold met | `Runtime.enacted_requires_quorum` | `Runtime/GovernanceReachable.lean` |
 | GL.2 | Only an enacted payout takes money from a treasury | `Runtime.treasury_outflow_requires_enactment` | `Runtime/GovernanceReachable.lean` |
 | CK.5 | The incremental root is the published root | `FaultProof.incrementalRoot_eq_commitExtendedState` | `FaultProof/StateTree.lean` |
+| RF | An answer about a claimed root is right | `FaultProof.refute_sound` | `FaultProof/Refutation.lean` |
+| RF | Every false root can be refuted | `FaultProof.refute_complete` | `FaultProof/Refutation.lean` |
 | RF | Every settled root is true | `FaultProof.ClaimChain.settled_root_true` | `FaultProof/ClaimChainProofs.lean` |
 | RF | An honest claimant loses nothing | `FaultProof.ClaimChain.honest_bond_safe` | `FaultProof/ClaimChainProofs.lean` |
 | RF | A true claim settles | `FaultProof.ClaimChain.true_claim_settles` | `FaultProof/ClaimChainProofs.lean` |
-| RF | An answer about a claimed root is right | `FaultProof.refute_sound` | `FaultProof/Refutation.lean` |
-| RF | Every false root can be refuted | `FaultProof.refute_complete` | `FaultProof/Refutation.lean` |
 | RF | The ledger's own refuter decides every segment | `FaultProof.ClaimChain.Setting.refuter_decides` | `FaultProof/ClaimChainRefuter.lean` |
 
 <!-- headline-table:end -->
@@ -462,7 +462,7 @@ every match.  Commit messages are out of scope.
 ## Current development status
 
 The version (`kernelVersion` in `LegalKernel.lean`, mirrored from
-`lakefile.lean`, currently `0.14.42`) is the single build identifier,
+`lakefile.lean`, currently `0.14.43`) is the single build identifier,
 surfaced by `knomosis info`.  Approximate test counts (only monotonic
 growth is expected; nothing pins them):
 

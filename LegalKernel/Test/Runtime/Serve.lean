@@ -26,6 +26,7 @@ open LegalKernel.Authority
 open LegalKernel.Encoding
 open LegalKernel.Runtime
 open LegalKernel.Runtime.Serve
+open LegalKernel.FaultProof
 open LegalKernel.Test
 open LegalKernel.Test.Runtime.LoopHappyPath (es0 testDeploymentId)
 
@@ -184,6 +185,9 @@ def requestsDecode : TestCase := {
     -- An element that no slot has makes its slot nothing, as in the contract.
     let raw := ByteArray.mk #[0] ++ beU64 3 ++ beU32 1 ++ ByteArray.mk (Array.replicate 128 1)
     ok (turnHead 2 3272 0 ++ raw) (.follow 2 3272 0 noFees [(6547, .posted least [[]])]) "a slot with other bytes"
+    ok (question 11 [7]) (.roots 7) "a turn's roots"
+    ok (request 12 ((turnFrame 2 [(9, .inl [slot])] (lease := 5)).extract 1 (45 + 13 + 128)))
+      (.steps 2 5 [(6553, .posted least [slot])]) "a segment's steps"
     let entry := encodeShortAction .revokeLocalPolicy
     -- Anybody can queue any bytes, and they must not stop the list.
     let after := entryBytes 12 7 entry
@@ -192,7 +196,8 @@ def requestsDecode : TestCase := {
         (.follow 2 16 60 noFees [(6556, .queued 7 .revokeLocalPolicy)]) s!"{junk}: no action"
     for (frame, what) in [(.empty, "empty"), (question 1 [], "no position"),
         (question 1 [1, 2], "two"), (question 3 [1], "no first slot"),
-        (question 4 [], "no settled turn"), (question 6 [1], "unknown kind"), (question 5 [1, 2], "a short hash"), (question 2 [], "no turn"), (turnHead 2 1 0 ++ batch, "a relayed batch past the last slot"),
+        (question 4 [], "no settled turn"), (question 6 [1], "unknown kind"), (question 11 [], "no turn's roots"),
+        (question 12 [2], "no list"), (question 5 [1, 2], "a short hash"), (question 2 [], "no turn"), (turnHead 2 1 0 ++ batch, "a relayed batch past the last slot"),
         ((turnHead 2 9 0 ++ batch).extract 0 (45 + 53), "a relayed batch cut short"),
         (turnFrame 2 [(9, .inl [slot]), (9, .inl [slot])], "a slot twice"),
         (turnFrame 2 [(3271, .inl [slot, slot])], "slots past the turn"),
@@ -411,6 +416,40 @@ def choosesForRelayers : TestCase := {
         answer [], answer [], ((3 : UInt8), "RelayOnly"), (2, "unknown request"),
         (2, "unknown request")]
       replies.2.2 "replies"
+}
+
+/-- A watcher gets the roots of a true claim, and for each segment the cells
+    of every action in it: also of those that the ledger refuses, which the
+    log does not have. -/
+def answersWatchers : TestCase := {
+  name := "a watcher gets a turn's roots and what refutes a segment"
+  body := withLog fun log => do
+    let pay (k : Nat) := posted (.transfer 1 10 20 1) 10 k
+    -- One is signed for another nonce, and the bulk kind is never asked for.
+    let slots := pay 0 ++ pay 5 ++ posted (.distributeOthers 1 10 3) 10 1 ++
+      (List.range' 1 7).flatMap pay
+    let parts := [(0, .inr (20, .transfer 1 20 10 2)), (8, .inl slots)]
+    let list : List (Nat × ListEntry) := (0, .queued 20 (.transfer 1 20 10 2)) ::
+      postedFrom least 8 0 slots
+    let state (stop : Nat) : ExtendedState := runList cfg [] es0 (list.filter (·.1 < stop))
+    let root (es : ExtendedState) : String := HexFormat.bytesHex (l1Root (commitExtendedState es))
+    let roots (n : Nat) := (List.range 410).map fun k => root (if k < n then state (8 * k) else state 3272)
+    let steps (segment : Nat) : String :=
+      let entries := list.filter fun e => 8 * segment ≤ e.1 ∧ e.1 < 8 * segment + 8
+      let shown := (entries.zip (segmentBundles hashBytes cfg [] (state (8 * segment)) entries)).filter
+        fun ((_, e), _) => (e.action? [] (state 0)).any (isAsked ·.action)
+      "\n".intercalate (HexFormat.bytesHex (Encoding.PolicyTable.encodeAsBytes Bridge.binaryTable) ::
+        shown.map fun ((slot, _), b) => s!"{slot} {HexFormat.bytesHex (stepAbi b).encode}")
+    let ask (turn segment : Nat) := request 12 ((turnFrame turn parts (lease := segment)).extract 1 (10 ^ 6))
+    let (_, _, replies) ← talk (← serverOn log)
+      [turnFrame 0 parts, question 11 [0], ask 0 0, ask 0 1, ask 0 2, ask 0 300, opened 1, question 11 [1],
+        question 11 [2], ask 2 0]
+    let unknown := ((1 : UInt8), "the log has not followed that turn")
+    assertEq [((0 : UInt8), "1 0 9"), (0, " ".intercalate (roots 4)), (0, steps 0), (0, steps 1),
+        (0, steps 2), (0, steps 300), (0, "2 0 9"),
+        (0, " ".intercalate (List.replicate 410 (root (state 3272)))), unknown, unknown]
+      replies "answers"
+    assertEq [2, 8, 3, 1] ([0, 1, 2, 300].map fun n => ((steps n).splitOn "\n").length) "actions asked for"
 }
 
 /-- What a node ran in later turns runs again behind a corrected one, and
@@ -681,7 +720,7 @@ def apiStable : TestCase := {
 /-- All tests. -/
 def tests : List TestCase :=
   [requestsDecode, sessionMatchesColdReplay, keptStates, restartFromSnapshot, snapshotIsChecked,
-   oneWriter, followsL1, followsPrices, refusesPastLimits, choosesForRelayers, laterTurnsRunAgain, settledTurnsStay, readersGetEvents, readersGoBack, farReadersWait,
+   oneWriter, followsL1, followsPrices, refusesPastLimits, choosesForRelayers, answersWatchers, laterTurnsRunAgain, settledTurnsStay, readersGetEvents, readersGoBack, farReadersWait,
    submissionsNeedAnOpenTurn, postsWhatItRan, badFrames, apiStable]
 
 end Serve

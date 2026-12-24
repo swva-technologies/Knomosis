@@ -513,3 +513,56 @@ theorem refuter_decides {shown : SegmentId → List (List MultiBundle)} (h : S.S
 
 - **Witness.**  A chain whose first turn holds the transfer of RF.2b's witness.
 - **Consumer.**  The three theorems above, which it brings down to the ledger.
+
+## DG.4a: what a watcher shows L1
+
+The refuter's completeness (`refute_complete`) is about the bundles that
+`stepMultiBundle` builds, and it builds each proof from every entry of the
+state.  The kernel process keeps the state's tree, so it walks down to the
+opened cells instead, and these theorems say that the two are equal.  For that
+the tree keeps, in a leaf, the hash of the entry's value instead of the leaf's
+own hash: a proof has to show it when a neighbour is opened as well.
+
+### What the reviewer is asked
+
+1. **The proof from the tree is the honest one.**  `stepBundle_stateTree`, for
+   any hash, and `CommittedState.bundle_of`, for the binary's.  The hypothesis
+   is the one `incrementalRoot_eq_commitExtendedState` has: the hash tells the
+   state's cell keys apart.
+2. **A tree's hash now names the hash function.**
+   `incrementalRoot_eq_commitExtendedState` says `.hash H` where it said
+   `.hash`.  Nothing else in it changed.
+
+### `stepBundle_stateTree`
+status: proposed · unit: DG.4a
+
+```lean
+theorem stepBundle_stateTree (hH : Hash32 H) (es : ExtendedState) (st : LedgerAction)
+    (h_inj : KeyInjectiveOn H (stateCellTags es)) :
+    stepBundle H es (stateTree H es) st = stepMultiBundleWith H es st
+```
+
+- **Consumer.**  `CommittedState.bundle_of`.
+
+### `CommittedState.bundle_of`
+status: proposed · unit: DG.4a
+
+```lean
+theorem CommittedState.bundle_of (es : ExtendedState) (st : LedgerAction)
+    (h_keys : KeyInjectiveOn hashBytes (stateCellTags es)) :
+    (CommittedState.of es).bundle st = stepMultiBundle es st
+```
+
+- **Consumer.**  The kernel process's `steps` request (`docs/abi.md` §8.2),
+  which DG.4b's watcher refutes with.
+
+### `incrementalRoot_eq_commitExtendedState`
+status: proposed · unit: DG.4a (first approved with CK.5) · headline
+
+```lean
+theorem incrementalRoot_eq_commitExtendedState (hH : Hash32 H) (es : ExtendedState)
+    (st : LedgerAction) (idx : Nat)
+    (h_inj : KeyInjectiveOn H (st.writeCellsAt es ++ stateCellTags es)) :
+    (stepTree H es (stepFunction es st idx) st (stateTree H es)).hash H =
+      commitExtendedStateWith H (stepFunction es st idx)
+```

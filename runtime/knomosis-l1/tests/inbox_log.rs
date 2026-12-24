@@ -349,6 +349,7 @@ fn the_follower_keeps_the_log_a_copy() {
             ..FEES
         },
         blobs: blobs.iter().map(|blob| versioned_hash(blob)).collect(),
+        record: Vec::new(),
     };
     let block = open * TURN_BLOCKS + 2;
     {

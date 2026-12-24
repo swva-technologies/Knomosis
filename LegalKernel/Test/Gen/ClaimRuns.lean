@@ -38,7 +38,6 @@ open LegalKernel.FaultProof.StepVMCoherence (uint256BE)
 open LegalKernel.FaultProof
 open LegalKernel.FaultProof.ClaimChain
 open LegalKernel.Test
-open LegalKernel.Test.Gen.StepCorpus (Abi)
 
 /-- A chain whose roots are numbers. -/
 abbrev Chain := ClaimChain Nat

@@ -37,7 +37,7 @@ use std::time::Duration;
 
 use wire::{
     Events, EventsRequest, FollowRequest, Followed, PostingRequest, RelayRequest, Reply,
-    SettleRequest, Status, WireError, MAX_REQUEST_BYTES, SUBMIT,
+    RootsRequest, SettleRequest, Status, StepsRequest, WireError, MAX_REQUEST_BYTES, SUBMIT,
 };
 
 /// How long the child may take over one request.
@@ -350,7 +350,8 @@ impl KernelProcess {
 
     /// Answer the program that follows L1.  `payload` is a
     /// [`FollowRequest`]'s, and the reply's text a [`Followed`], or it is a
-    /// [`PostingRequest`]'s or a [`RelayRequest`]'s.
+    /// [`PostingRequest`]'s, a [`RelayRequest`]'s, a [`RootsRequest`]'s or a
+    /// [`StepsRequest`]'s.
     ///
     /// # Errors
     ///
@@ -359,7 +360,13 @@ impl KernelProcess {
     pub fn follow(&self, payload: &[u8]) -> Result<Reply, KernelProcessError> {
         let kind = payload.first().copied();
         let follows = matches!(kind, Some(FollowRequest::KIND | SettleRequest::KIND));
-        if !follows && !matches!(kind, Some(PostingRequest::KIND | RelayRequest::KIND)) {
+        let asks = matches!(
+            kind,
+            Some(
+                PostingRequest::KIND | RelayRequest::KIND | RootsRequest::KIND | StepsRequest::KIND
+            )
+        );
+        if !follows && !asks {
             return Ok(Reply {
                 status: Status::Malformed,
                 text: "neither about L1's turns nor about what to send there".to_owned(),

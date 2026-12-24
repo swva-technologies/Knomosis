@@ -945,6 +945,8 @@ the client must drain.
 | `4` settle | a turn (u64) | the same as `follow` |
 | `5` events | a position (u64); or a number of entries (u64) and the hash of the last of them (32 bytes) | the events of the next entries, at most 64 of them |
 | `9` relay | a turn, how many turns the batch waits for its place, the relayer's account, base fee and blob base fee (u64 each), then signed actions, each a length (u32) and CBE | the numbers of the actions to relay, counted from 0 in the order of the request, then the field elements of their slots in hex, with spaces between |
+| `11` roots | a turn (u64) that has been followed | the state root before the turn and the ones after each of its 409 segments, in hex as a claim has them (§15), with spaces between |
+| `12` steps | as `follow`, for a whole turn that has been followed, with a segment's number in the place of the lease | the deployment's policy table in hex, then a line for each action of the segment whose cells L1 asks for: its slot in the turn, a space, and its ABI-encoded `KnomosisRefuter.Step` (§15) in hex |
 
 A reply is one status byte, then UTF-8 text: `0` success, `1` refused,
 `2` malformed request, `3` not now: no action can be placed, or the events
@@ -993,6 +995,14 @@ following one of them does nothing.  It settles no turn that it has not
 followed, and `settle 0` only asks where the log stands.  `<LOG>.settled`
 keeps the turn, with the deployment and the hash of the last entry before it;
 a file that does not fit the log is reported and ignored.
+
+**Judging claims.**  `roots` is what a true claim says of a turn, straight
+from the log.  `steps` is what the refuter on L1 has to see of the state to
+run a segment (`LegalKernel/Runtime/Disputed.lean`).  The log does not hold
+the actions that the ledger refused, which L1 runs all the same, so the
+request brings the turn's list.  Both are refused for a turn that has not
+been followed.  Neither changes the log.  `knomosis-l1`'s `refutation.rs`
+puts the rest of the witness together, from what L1 has.
 
 **Submitted actions** take the slots after the last one, in the newest
 turn followed.  An action goes behind the turn's entries, so none is

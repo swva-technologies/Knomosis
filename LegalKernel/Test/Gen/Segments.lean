@@ -8,6 +8,7 @@
 -/
 
 import LegalKernel.FaultProof.Refutation
+import LegalKernel.Runtime.Disputed
 import LegalKernel.Test.Gen.StepCorpus
 import LegalKernel.Test.FaultProof.SlotVerifier
 
@@ -43,7 +44,6 @@ open LegalKernel.Runtime
 open LegalKernel.Test
 open LegalKernel.Test.Bridge.CrossCheck (hexFromBytes)
 open LegalKernel.Test.FaultProof.SlotVerifier (table)
-open LegalKernel.Test.Gen.StepCorpus (Abi cellsAbi proofAbi)
 open LegalKernel.Test.MockCrypto
 
 /-! ## The deployment -/
@@ -273,24 +273,24 @@ def batchAbi (b : Batch) : Abi :=
     .nat count, .nat fees.baseFee, .nat fees.blobBaseFee, .nat (fees.relay?.getD 0),
     .bytes ⟨data.toArray⟩]
 
-/-- Whether the refuter asks for the cells of an action: a dispute can settle
-    it, and its fields are ones an action can have. -/
-def steps? (a : Action) : Bool :=
-  FaultProofAdjudicable a && decide (Action.fieldsBounded a) && registeredKeyFits a
+/-- The segment's entries, each with the state before it. -/
+def states (g : GenSegment) : List ((Nat × ListEntry) × ExtendedState) :=
+  (g.seg.foldl (init := (g.es, [])) fun (es, acc) (idx, e) =>
+    (e.run config g.record es idx, acc ++ [((idx, e), es)])).2
 
-/-- The segment as the consumer's `SegmentCase`, in hex.  A step is written
-    for each action whose cells the refuter asks for.  A mark says how many
+/-- The bundles of the actions whose cells the refuter asks for, each with
+    its position. -/
+def askedSteps (g : GenSegment) : List (Nat × MultiBundle) :=
+  ((states g).zip g.bundles).filterMap fun (((idx, e), es), b) =>
+    if (e.action? g.record es).any (isAsked ·.action) then some (idx, b) else none
+
+/-- The segment as the consumer's `SegmentCase`, in hex.  A mark says how many
     steps come before a slot and what the root is there. -/
-def segmentLine (g : GenSegment) : String := Id.run do
-  let mut es := g.es
-  let mut steps : Array Abi := #[]
-  let mut marks : Array Abi := #[]
-  for ((idx, e), b) in g.seg.zip g.bundles do
-    marks := marks.push (.struct [.nat steps.size, .word (commitExtendedState es)])
-    if (e.action? g.record es).any (steps? ·.action) then
-      steps := steps.push (.struct [cellsAbi b, proofAbi b.proof])
-    es := e.run config g.record es idx
-  return hexFromBytes <| uint256BE 32 ++ (Abi.struct
+def segmentLine (g : GenSegment) : String :=
+  let steps := askedSteps g
+  let marks := (states g).map fun ((idx, _), es) =>
+    Abi.struct [.nat (steps.countP (·.1 < idx)), .word (commitExtendedState es)]
+  hexFromBytes <| uint256BE 32 ++ (Abi.struct
     [ .bytes (Encoding.PolicyTable.encodeAsBytes table)
     , .word genDeploymentId
     , .nat g.turn
@@ -298,8 +298,8 @@ def segmentLine (g : GenSegment) : String := Id.run do
     , .word g.before
     , .word g.after
     , .array (g.batches.map batchAbi)
-    , .array steps.toList
-    , .array marks.toList ]).encode
+    , .array (steps.map (stepAbi ·.2))
+    , .array marks ]).encode
 
 /-- Write the first `n` segments of the stream `seed` names to `path`, one
     per line.  Refused on a fallback-hash build, whose roots the EVM cannot
@@ -339,6 +339,20 @@ def tests : List TestCase :=
           assert (kinds.contains k) s!"kind {k} is never read"
         assert (early ≥ 10 && late ≥ 3 && cut ≥ 3)
           s!"{early} begin early, {late} actions run on, {cut} are cut off"
+    }
+  , { name := "the kernel process shows the bundles that the corpus has"
+    , body := do
+        for g in genSegments 43 60 do
+          -- The process gets a deposit as an action of the bridge's account.
+          let list := g.seg.filterMap fun (position, e) => match e with
+            | .deposit id => g.record[id]?.map fun d => (position, .queued bridgeActor (d.action id))
+            | e => some (position, e)
+          let shown := bundlesFrom config (.of g.es) list
+          let asked := (askedSteps g).map fun (position, b) => (position, (stepAbi b).encode)
+          assert (shown.map (fun (position, b) => (position, (stepAbi b).encode)) == asked)
+            s!"segment {g.segment} of turn {g.turn}"
+        let _ : ∀ (es : ExtendedState) (st : LedgerAction), KeyInjectiveOn hashBytes (stateCellTags es) →
+            (CommittedState.of es).bundle st = stepMultiBundle es st := @CommittedState.bundle_of
     }
   ]
 

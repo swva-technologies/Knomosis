@@ -8,6 +8,7 @@
 -/
 
 import LegalKernel.FaultProof.StepVMCoherence
+import LegalKernel.FaultProof.WitnessAbi
 import LegalKernel.Test.Bridge.CrossCheck.Framework
 import LegalKernel.Encoding.PolicyTable
 import LegalKernel.Test.Gen.Case
@@ -46,49 +47,6 @@ open LegalKernel.FaultProof.StepVMCoherence
 open LegalKernel.Runtime (hashBytes)
 open LegalKernel.Test
 open LegalKernel.Test.Bridge.CrossCheck (hexFromBytes)
-
-/-! ## ABI encoding -/
-
-/-- A value in Solidity's ABI, as far as `StepCase` needs it. -/
-inductive Abi where
-  /-- A static 32-byte word. -/
-  | word (b : ByteArray)
-  /-- A `bytes`. -/
-  | bytes (b : ByteArray)
-  /-- A dynamic array. -/
-  | array (xs : List Abi)
-  /-- A struct. -/
-  | struct (xs : List Abi)
-
-/-- A number as a word. -/
-def Abi.nat (n : Nat) : Abi := .word (uint256BE n)
-
-/-- Whether a value is stored behind an offset. -/
-partial def Abi.isDynamic : Abi → Bool
-  | .word _    => false
-  | .struct xs => xs.any Abi.isDynamic
-  | _          => true
-
-mutual
-
-/-- The ABI encoding of a value, without its own offset. -/
-partial def Abi.encode : Abi → ByteArray
-  | .word b    => b
-  | .bytes b   => uint256BE b.size ++ b ++ ⟨Array.replicate ((32 - b.size % 32) % 32) 0⟩
-  | .array xs  => uint256BE xs.length ++ encodeSeq xs
-  | .struct xs => encodeSeq xs
-
-/-- Heads, then tails: a dynamic member's head is its tail's offset. -/
-partial def encodeSeq (xs : List Abi) : ByteArray :=
-  let parts := xs.map fun x => (x.isDynamic, x.encode)
-  let headSize := parts.foldl (fun n p => n + if p.1 then 32 else p.2.size) 0
-  let (heads, tails) := parts.foldl (init := (ByteArray.empty, ByteArray.empty))
-    fun (heads, tails) (dyn, bs) =>
-      if dyn then (heads ++ uint256BE (headSize + tails.size), tails ++ bs)
-      else (heads ++ bs, tails)
-  heads ++ tails
-
-end
 
 /-! ## Mutations -/
 
@@ -295,17 +253,6 @@ def attempts (c : GenCase) (queued : Bool) : Gen (List Attempt) := do
       else root
     pure (some { shape := m, preRoot := root', fields, bundle := b'
                  verdict := verifierPostRootMulti root' (ledgerAction c queued) c.idx b' })
-
-/-- A proof as the consumer's `SmtMultiVerifier.Proof`. -/
-def proofAbi (p : SmtMultiProof) : Abi :=
-  .struct [ .bytes p.gapMask, .array (p.siblings.toList.map .word),
-            .array (p.witnesses.map fun w => .struct [.word w.1, .word w.2]) ]
-
-/-- A bundle's cells as the consumer's `StepWrites.OpenedCell[]`. -/
-def cellsAbi (b : MultiBundle) : Abi :=
-  .array (b.cells.map fun (t, v) =>
-    let (kind, keyA, keyB) := t.flatKey
-    .struct [.nat kind, .nat keyA, .nat keyB, .bytes v])
 
 /-- An attempt as the consumer's `StepAttempt`. -/
 def attemptAbi (a : Attempt) : Abi :=

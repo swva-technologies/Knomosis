@@ -163,10 +163,15 @@ impl FollowRequest {
     /// The request frame's payload.
     #[must_use]
     pub fn payload(&self) -> Vec<u8> {
-        let mut out = vec![Self::KIND];
+        self.frame(Self::KIND, self.lease)
+    }
+
+    /// The turn behind a kind, with a number where the lease goes.
+    fn frame(&self, kind: u8, number: u32) -> Vec<u8> {
+        let mut out = vec![kind];
         out.extend_from_slice(&self.turn.to_be_bytes());
         out.extend_from_slice(&self.stop.to_be_bytes());
-        out.extend_from_slice(&self.lease.to_be_bytes());
+        out.extend_from_slice(&number.to_be_bytes());
         out.extend_from_slice(&self.fees.slots.to_be_bytes());
         for number in [
             self.fees.poster,
@@ -320,6 +325,96 @@ impl Relayable {
             })
         };
         read().ok_or(WireError::Protocol("not a batch"))
+    }
+}
+
+/// A state root as a claim on L1 has it.
+pub type ClaimedRoot = [u8; 32];
+
+/// The question which roots a true claim has for a turn that the log has
+/// followed.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct RootsRequest {
+    /// The turn.
+    pub turn: u64,
+}
+
+impl RootsRequest {
+    /// The kind of request that a payload begins with.
+    pub const KIND: u8 = 11;
+
+    /// The request frame's payload.
+    #[must_use]
+    pub fn payload(&self) -> Vec<u8> {
+        let mut out = vec![Self::KIND];
+        out.extend_from_slice(&self.turn.to_be_bytes());
+        out
+    }
+
+    /// Read the text of an [`Status::Ok`] reply: the root before the turn and
+    /// the ones after each of its segments.
+    ///
+    /// # Errors
+    ///
+    /// The text is something else.
+    pub fn read_answer(text: &str) -> Result<Vec<ClaimedRoot>, WireError> {
+        text.split(' ')
+            .map(|root| hex::decode(root).ok()?.try_into().ok())
+            .collect::<Option<_>>()
+            .ok_or(WireError::Protocol("not a turn's roots"))
+    }
+}
+
+/// The question what the refuter on L1 asks to see of the state for a segment
+/// of a turn that the log has followed.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct StepsRequest<'a> {
+    /// The segment's number in the turn.
+    pub segment: u32,
+    /// The whole turn.  Its lease says nothing here.
+    pub turn: &'a FollowRequest,
+}
+
+impl StepsRequest<'_> {
+    /// The kind of request that a payload begins with.
+    pub const KIND: u8 = 12;
+
+    /// The request frame's payload.
+    #[must_use]
+    pub fn payload(&self) -> Vec<u8> {
+        self.turn.frame(Self::KIND, self.segment)
+    }
+}
+
+/// The kernel's answer to a [`StepsRequest`].
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct SegmentSteps {
+    /// The deployment's policy table, encoded.
+    pub policy_table: Vec<u8>,
+    /// For each action that a dispute can settle its slot of the turn, and
+    /// its cells with their proof as an ABI-encoded `KnomosisRefuter.Step`.
+    pub steps: Vec<(u32, Vec<u8>)>,
+}
+
+impl SegmentSteps {
+    /// Read the text of an [`Status::Ok`] reply.
+    ///
+    /// # Errors
+    ///
+    /// The text is something else.
+    pub fn parse(text: &str) -> Result<Self, WireError> {
+        let step = |line: &str| {
+            let (slot, step) = line.split_once(' ')?;
+            Some((slot.parse().ok()?, hex::decode(step).ok()?))
+        };
+        let read = || {
+            let mut lines = text.split('\n');
+            Some(Self {
+                policy_table: hex::decode(lines.next()?).ok()?,
+                steps: lines.map(step).collect::<Option<_>>()?,
+            })
+        };
+        read().ok_or(WireError::Protocol("not a segment's steps"))
     }
 }
 
@@ -609,9 +704,12 @@ pub fn read_reply(from: &mut impl Read) -> Result<Reply, WireError> {
 #[cfg(test)]
 mod tests {
     use super::{
-        read_reply, read_request, write_reply, write_request, Events, Followed, LogPoint,
-        LoggedEvents, Reply, Status, Until, WireError, MAX_REQUEST_BYTES,
+        read_reply, read_request, write_reply, write_request, Events, EventsRequest, FollowRequest,
+        Followed, LogPoint, LoggedEvents, PostingRequest, RelayRequest, Reply, RootsRequest,
+        SegmentSteps, SettleRequest, Status, StepsRequest, Until, WireError, MAX_REQUEST_BYTES,
+        SUBMIT,
     };
+    use crate::peers::{HolderRequest, PromisesRequest, PublishRequest, WaitingRequest};
     use std::io::{Read, Write};
     use std::net::TcpStream;
     use std::time::{Duration, Instant};
@@ -738,5 +836,72 @@ mod tests {
         assert!(begun.elapsed() < Duration::from_secs(5));
         drop(stream);
         slow.join().unwrap();
+    }
+
+    /// The host's `--l1-socket` takes the kernel's requests and its own.
+    #[test]
+    fn every_request_has_its_own_number() {
+        let kinds = [
+            SUBMIT,
+            FollowRequest::KIND,
+            PostingRequest::KIND,
+            SettleRequest::KIND,
+            EventsRequest::KIND,
+            PromisesRequest::KIND,
+            PublishRequest::KIND,
+            HolderRequest::KIND,
+            RelayRequest::KIND,
+            WaitingRequest::KIND,
+            RootsRequest::KIND,
+            StepsRequest::KIND,
+        ];
+        assert_eq!(kinds, [0, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
+    }
+
+    /// A question about a segment is the turn's list under another kind, with
+    /// the segment where the lease was.
+    #[test]
+    fn a_segment_goes_with_its_turn() {
+        let mut turn = FollowRequest {
+            turn: 7,
+            stop: 3272,
+            lease: 60,
+            fees: super::PostingFees::default(),
+            entries: Vec::new(),
+            relayed: Vec::new(),
+            posted: None,
+        };
+        let asked = StepsRequest {
+            segment: 3,
+            turn: &turn,
+        };
+        let asked = asked.payload();
+        turn.lease = 3;
+        let same = turn.payload();
+        assert_eq!((asked[0], same[0]), (12, 2));
+        assert_eq!(asked[1..], same[1..]);
+    }
+
+    /// The answers about a turn read back whole or not at all.
+    #[test]
+    fn a_turn_is_judged_by_line() {
+        assert_eq!(
+            RootsRequest { turn: 258 }.payload(),
+            [11, 0, 0, 0, 0, 0, 0, 1, 2]
+        );
+        let (zero, one) = ("00".repeat(32), "01".repeat(32));
+        let roots = RootsRequest::read_answer(&format!("{zero} {one}"));
+        assert_eq!(roots.unwrap(), [[0; 32], [1; 32]]);
+        for text in ["", "00", &format!("{zero} "), &format!("{zero}\n{one}")] {
+            assert!(RootsRequest::read_answer(text).is_err(), "{text}");
+        }
+
+        let none = SegmentSteps::parse("0102").unwrap();
+        assert_eq!((none.policy_table, none.steps), (vec![1, 2], vec![]));
+        let two = SegmentSteps::parse("0102\n8 0a\n11 0b0c").unwrap();
+        assert_eq!(two.steps, [(8, vec![10]), (11, vec![11, 12])]);
+        for text in ["0", "0102\n", "0102\n8", "0102\n8 0", "0102\nx 0a"] {
+            assert!(SegmentSteps::parse(text).is_err(), "{text}");
+        }
     }
 }

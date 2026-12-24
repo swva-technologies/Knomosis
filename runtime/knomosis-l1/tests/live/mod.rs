@@ -14,6 +14,8 @@ use std::path::Path;
 use std::time::{Duration, Instant};
 
 use knomosis_action::key::ActionKey;
+use knomosis_kernel_process::wire::{RootsRequest, SegmentSteps, Status, StepsRequest};
+use knomosis_kernel_process::KernelProcess;
 use knomosis_l1::follower::{follow, Source};
 use knomosis_l1::inbox::{call_data, word, Address, Inbox, TURN_BLOCKS, TURN_SLOTS};
 use knomosis_l1::poster::Poster;
@@ -25,6 +27,12 @@ use crate::host::replace_key;
 
 /// The local node.
 const NODE: &str = "http://127.0.0.1:8545";
+
+/// What says whether a segment ends in another root than the one given.
+const REFUTED: &str = "refuted(uint256,uint256,bytes32,bytes32,bytes)";
+
+/// What runs the first slots of a segment.
+const ADVANCE: &str = "advance(uint256,uint256,bytes32,uint256,(uint256,bytes,(bytes,bytes)[],((uint8,uint256,uint256,bytes)[],(bytes,bytes32[],(bytes32,bytes32)[]))[]))";
 
 /// One ether, in wei.
 const ETHER: u128 = 1_000_000_000_000_000_000;
@@ -54,7 +62,7 @@ fn send(node: &Rpc, from: Address, to: &Value, data: &[u8], ether: u128) {
         "from": who, "to": to, "data": hex(data), "value": format!("{:#x}", ether * ETHER),
         // The node's own guess is for the block before, and the first entry of
         // a turn needs more.
-        "gas": "0x100000",
+        "gas": "0xf00000",
     });
     tell(node, "anvil_setBalance", &json!([who, balance]));
     tell(node, "anvil_impersonateAccount", &json!([who]));
@@ -113,6 +121,8 @@ pub(crate) fn start_of(turn: u64) -> u64 {
 pub(crate) struct L1 {
     pub(crate) node: Rpc,
     pub(crate) inbox: Inbox,
+    /// The deployment's id.
+    pub(crate) deployment: Vec<u8>,
     address: Address,
     manifest: Value,
     beacon: Beacon,
@@ -127,11 +137,13 @@ impl L1 {
             return None;
         };
         let manifest: Value = serde_json::from_slice(&std::fs::read(path).unwrap()).unwrap();
-        let at = manifest["contracts"]["KnomosisInbox"].as_str().unwrap();
-        let address: Address = hex::decode(&at[2..]).unwrap().try_into().unwrap();
+        let bytes = |value: &Value| hex::decode(&value.as_str().unwrap()[2..]).unwrap();
+        let at = &manifest["contracts"]["KnomosisInbox"];
+        let address: Address = bytes(at).try_into().unwrap();
         Some(Self {
             node: Rpc::new(NODE).unwrap(),
             inbox: Inbox::open(Rpc::new(NODE).unwrap(), address).unwrap(),
+            deployment: bytes(&manifest["deploymentId"]),
             address,
             manifest,
             beacon: beacon(),
@@ -169,14 +181,19 @@ impl L1 {
         self.tell("anvil_setBalance", &json!([hex(who), "0x0"]));
     }
 
-    /// Run `knomosis-l1` for the host whose files are in `dir`.
-    pub(crate) fn follow(&self, dir: &Path, poster: Option<Poster>) {
-        let source = Source {
+    /// What `knomosis-l1` reads for the host whose files are in `dir`.
+    fn source(&self, dir: &Path) -> Source {
+        Source {
             inbox: Inbox::open(Rpc::new(NODE).unwrap(), self.address).unwrap(),
             beacon: self.beacon.clone(),
             promises: Store::open(dir.join("promises")).unwrap(),
             local_nodes: true,
-        };
+        }
+    }
+
+    /// Run `knomosis-l1` for the host whose files are in `dir`.
+    pub(crate) fn follow(&self, dir: &Path, poster: Option<Poster>) {
+        let source = self.source(dir);
         let socket = dir.join("l1.sock");
         std::thread::spawn(move || follow(&source, &socket, POLL, poster));
     }
@@ -227,5 +244,58 @@ impl L1 {
     pub(crate) fn next_base_fee(&self, gwei: u64) {
         let fee = format!("{:#x}", gwei * 1_000_000_000);
         self.tell("anvil_setNextBlockBaseFeePerGas", &json!([fee]));
+    }
+
+    /// Have the refuter run every segment that a closed turn uses, and one more,
+    /// from the roots that the kernel has, and count the actions whose cells it
+    /// asks for.  It upholds each of those roots, and no other.
+    pub(crate) fn judge(&self, kernel: &KernelProcess, turn: u64) -> usize {
+        let ask = |payload: &[u8]| {
+            let reply = kernel.follow(payload).unwrap();
+            assert_eq!(reply.status, Status::Ok, "{}", reply.text);
+            reply.text
+        };
+        let dir = tempfile::tempdir().unwrap();
+        let closed = self.source(dir.path()).closed_turn(turn).unwrap();
+        let roots = RootsRequest::read_answer(&ask(&RootsRequest { turn }.payload())).unwrap();
+        assert_eq!(roots.len(), 1 + TURN_SLOTS as usize / 8);
+        let used = u32::try_from(self.inbox.slots(turn).unwrap()).unwrap();
+        let mut actions = 0;
+        for segment in 0..=used.div_ceil(8) {
+            let steps = StepsRequest {
+                segment,
+                turn: closed.request(),
+            };
+            let steps = SegmentSteps::parse(&ask(&steps.payload())).unwrap();
+            actions += steps.steps.len();
+            let [pre, post] = [0, 1].map(|n| roots[segment as usize + n]);
+            let mut other = post;
+            other[31] ^= 1;
+            let start = |signature, third, witness: &[u8]| {
+                let [turn, segment] = [turn, segment.into()].map(word);
+                let head = [turn, segment, pre, third, word(5 * 32)];
+                [&call_data(signature, &head)[..], witness].concat()
+            };
+            let refuted = |post, witness: &[u8]| {
+                let length = word(witness.len().try_into().unwrap());
+                let witness = [&length[..], witness].concat();
+                let data = start(REFUTED, post, &witness);
+                let call = json!({"to": self.contract("KnomosisRefuter"), "data": hex(&data)});
+                let answer = self.node.call("eth_call", &json!([call, "latest"]));
+                answer.unwrap() == hex(&word(1))
+            };
+            let whole = closed.witness(segment, 0..8, &steps).unwrap();
+            assert!(!refuted(post, &whole), "segment {segment} of turn {turn}");
+            assert!(refuted(other, &whole), "segment {segment} of turn {turn}");
+            // The same in two transactions.
+            let half = closed.witness(segment, 0..3, &steps).unwrap();
+            // The struct itself, without its offset.
+            let advance = start(ADVANCE, word(3), &half[32..]);
+            self.send([0xB8; 20], "KnomosisRefuter", &advance, 0);
+            let rest = closed.witness(segment, 3..8, &steps).unwrap();
+            assert!(!refuted(post, &rest), "segment {segment} of turn {turn}");
+            assert!(refuted(other, &rest), "segment {segment} of turn {turn}");
+        }
+        actions
     }
 }

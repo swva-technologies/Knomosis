@@ -42,7 +42,7 @@ def CommittedState.of (es : ExtendedState) : CommittedState :=
   ⟨es, stateTree hashBytes es⟩
 
 /-- The state root. -/
-def CommittedState.root (cs : CommittedState) : ContentHash := cs.tree.hash
+def CommittedState.root (cs : CommittedState) : ContentHash := cs.tree.hash hashBytes
 
 /-- The post-state `es'` of `st`, its tree updated in the cells `st`
     writes. -/

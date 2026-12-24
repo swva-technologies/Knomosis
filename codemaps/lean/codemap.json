@@ -15,11 +15,11 @@
       "**/*.lean"
     ],
     "digest_algorithm": "sha256",
-    "source_digest": "04da9632ad04dac3ee1c5b341d1d20e97eeb56ae9f2a6ad5f1d0e3630c43e25d"
+    "source_digest": "4c0213b015c69a64df88fc8c14330f9e889102fbfb9537593a6d9e5fdd106272"
   },
   "summary": {
-    "module_count": 352,
-    "declaration_count": 5775
+    "module_count": 355,
+    "declaration_count": 5803
   },
   "modules": [
     {
@@ -332,13 +332,13 @@
         {
           "kind": "namespace",
           "name": "LegalKernel",
-          "line": 299,
+          "line": 302,
           "called": []
         },
         {
           "kind": "def",
           "name": "kernelVersion",
-          "line": 315,
+          "line": 318,
           "called": [
             "LegalKernel"
           ]
@@ -8063,6 +8063,7 @@
           "line": 273,
           "called": [
             "WithdrawalId",
+            "siblings",
             "smtHeight"
           ]
         },
@@ -8074,7 +8075,8 @@
             "H",
             "WithdrawalId",
             "hashUp",
-            "pathBitAtLevel"
+            "pathBitAtLevel",
+            "siblings"
           ]
         },
         {
@@ -8192,6 +8194,7 @@
             "WithdrawalProof",
             "constructProofAux",
             "constructProofAux_siblings_length",
+            "siblings",
             "smtHeight"
           ]
         },
@@ -8454,6 +8457,7 @@
             "constructProof_leaf",
             "constructProof_siblings_toList",
             "rangeRoot",
+            "siblings",
             "siblingsHaveMatchingSizes",
             "smtHeight",
             "verifyProof",
@@ -8477,6 +8481,7 @@
             "LegalKernel",
             "WithdrawalProof",
             "constructProof",
+            "siblings",
             "siblingsHaveMatchingSizes_of_all_32",
             "smtHeight",
             "verifyProof",
@@ -20742,7 +20747,9 @@
           "kind": "structure",
           "name": "SmtMultiProof",
           "line": 63,
-          "called": []
+          "called": [
+            "siblings"
+          ]
         },
         {
           "kind": "namespace",
@@ -20799,7 +20806,8 @@
           "called": [
             "SmtMultiProof",
             "keptOf",
-            "setBitmaskBit"
+            "setBitmaskBit",
+            "siblings"
           ]
         },
         {
@@ -20949,6 +20957,7 @@
             "gapBit",
             "gapBit_buildMultiProof",
             "keptOf",
+            "siblings",
             "trans"
           ]
         },
@@ -21326,9 +21335,11 @@
           "name": "hash",
           "line": 45,
           "called": [
+            "H",
             "SmtTree",
             "empty",
-            "emptyHash"
+            "emptyHash",
+            "leafHash"
           ]
         },
         {
@@ -21339,8 +21350,7 @@
             "H",
             "SmtTree",
             "empty",
-            "key",
-            "leafHash"
+            "key"
           ]
         },
         {
@@ -21444,7 +21454,6 @@
           "line": 114,
           "called": [
             "SmtTree",
-            "empty",
             "emptyHash",
             "floats"
           ]
@@ -21452,7 +21461,7 @@
         {
           "kind": "theorem",
           "name": "nodeHash_tagged",
-          "line": 120,
+          "line": 119,
           "called": [
             "H",
             "Hash32",
@@ -21466,16 +21475,14 @@
         {
           "kind": "theorem",
           "name": "tagged_ofEntries",
-          "line": 128,
+          "line": 127,
           "called": [
             "H",
             "Hash32",
             "SmtEntries",
             "Tagged",
             "entries",
-            "floats_leafHash",
             "highHalf",
-            "leafHash_ne_emptyHash",
             "lowHalf",
             "nodeHash_tagged",
             "ofEntries",
@@ -21485,21 +21492,24 @@
         {
           "kind": "theorem",
           "name": "hash_join",
-          "line": 145,
+          "line": 144,
           "called": [
             "H",
+            "Hash32",
             "SmtTree",
             "Tagged",
             "floats_emptyHash",
+            "floats_leafHash",
             "hash",
             "join",
-            "joinHash"
+            "joinHash",
+            "leafHash_ne_emptyHash"
           ]
         },
         {
           "kind": "theorem",
           "name": "hash_ofEntries",
-          "line": 150,
+          "line": 151,
           "called": [
             "H",
             "Hash32",
@@ -21517,7 +21527,7 @@
         {
           "kind": "theorem",
           "name": "ofEntries_perm",
-          "line": 160,
+          "line": 161,
           "called": [
             "BitsDistinctBelow",
             "H",
@@ -21532,7 +21542,7 @@
         {
           "kind": "theorem",
           "name": "leaf_of_join",
-          "line": 175,
+          "line": 176,
           "called": [
             "H",
             "SmtTree",
@@ -21542,7 +21552,7 @@
         {
           "kind": "theorem",
           "name": "key_of_ofEntries_leaf",
-          "line": 180,
+          "line": 181,
           "called": [
             "H",
             "SmtEntries",
@@ -21555,7 +21565,7 @@
         {
           "kind": "theorem",
           "name": "halves_ofEntries",
-          "line": 195,
+          "line": 196,
           "called": [
             "H",
             "SmtEntries",
@@ -21573,7 +21583,7 @@
         {
           "kind": "theorem",
           "name": "set_of_onlyKey",
-          "line": 214,
+          "line": 215,
           "called": [
             "H",
             "SmtTree",
@@ -21585,7 +21595,7 @@
         {
           "kind": "theorem",
           "name": "set_succ",
-          "line": 219,
+          "line": 220,
           "called": [
             "H",
             "SmtTree",
@@ -21604,7 +21614,7 @@
         {
           "kind": "def",
           "name": "setEntry",
-          "line": 238,
+          "line": 239,
           "called": [
             "SmtEntries",
             "entries",
@@ -21614,7 +21624,7 @@
         {
           "kind": "theorem",
           "name": "mem_setEntry",
-          "line": 242,
+          "line": 243,
           "called": [
             "SmtEntries",
             "entries",
@@ -21625,7 +21635,7 @@
         {
           "kind": "theorem",
           "name": "bitsDistinctBelow_setEntry",
-          "line": 253,
+          "line": 254,
           "called": [
             "BitsDistinctBelow",
             "SeparatedBelow",
@@ -21638,7 +21648,7 @@
         {
           "kind": "theorem",
           "name": "setEntry_none",
-          "line": 269,
+          "line": 270,
           "called": [
             "SmtEntries",
             "entries",
@@ -21649,7 +21659,7 @@
         {
           "kind": "theorem",
           "name": "lowHalf_setEntry",
-          "line": 274,
+          "line": 275,
           "called": [
             "SmtEntries",
             "entries",
@@ -21662,7 +21672,7 @@
         {
           "kind": "theorem",
           "name": "highHalf_setEntry",
-          "line": 285,
+          "line": 286,
           "called": [
             "SmtEntries",
             "entries",
@@ -21675,7 +21685,7 @@
         {
           "kind": "theorem",
           "name": "set_ofEntries",
-          "line": 298,
+          "line": 299,
           "called": [
             "FaultProof",
             "H",
@@ -25353,6 +25363,215 @@
       ]
     },
     {
+      "module": "LegalKernel.FaultProof.TreeProof",
+      "path": "LegalKernel/FaultProof/TreeProof.lean",
+      "declaration_count": 14,
+      "declarations": [
+        {
+          "kind": "namespace",
+          "name": "LegalKernel",
+          "line": 24,
+          "called": []
+        },
+        {
+          "kind": "namespace",
+          "name": "FaultProof",
+          "line": 25,
+          "called": [
+            "H",
+            "LegalKernel.Authority",
+            "LegalKernel.Bridge"
+          ]
+        },
+        {
+          "kind": "namespace",
+          "name": "SmtTree",
+          "line": 32,
+          "called": []
+        },
+        {
+          "kind": "def",
+          "name": "siblings",
+          "line": 35,
+          "called": [
+            "H",
+            "SmtTree",
+            "highHalf",
+            "lowHalf"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "lone",
+          "line": 47,
+          "called": [
+            "OpenedCell",
+            "SmtTree",
+            "empty"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "neighbours",
+          "line": 52,
+          "called": [
+            "OpenedCell",
+            "SmtTree",
+            "highHalf",
+            "lone",
+            "lowHalf"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "prove",
+          "line": 62,
+          "called": [
+            "H",
+            "OpenedCell",
+            "SmtMultiProof",
+            "SmtTree",
+            "buildMultiProof",
+            "neighbours",
+            "opened",
+            "siblings",
+            "smtDepth"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "siblings_ofEntries",
+          "line": 67,
+          "called": [
+            "H",
+            "Hash32",
+            "SmtEntries",
+            "entries",
+            "halves_ofEntries",
+            "hash_ofEntries",
+            "multiSiblings",
+            "ofEntries",
+            "opened",
+            "siblings"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "shape_ofEntries",
+          "line": 77,
+          "called": [
+            "BitsDistinctBelow",
+            "H",
+            "Hash32",
+            "SmtEntries",
+            "empty",
+            "entries",
+            "floats",
+            "floats_emptyHash",
+            "floats_leafHash",
+            "hash_ofEntries",
+            "ofEntries",
+            "ofEntries_nil",
+            "ofEntries_singleton",
+            "smtRoot",
+            "smtRoot_floats"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "lone_ofEntries",
+          "line": 98,
+          "called": [
+            "BitsDistinctBelow",
+            "H",
+            "Hash32",
+            "SmtEntries",
+            "lone",
+            "loneLeaf",
+            "ofEntries",
+            "shape_ofEntries"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "neighbours_ofEntries",
+          "line": 111,
+          "called": [
+            "BitsDistinctBelow",
+            "H",
+            "Hash32",
+            "SmtEntries",
+            "entries",
+            "gapWitnesses",
+            "halves_ofEntries",
+            "lone_ofEntries",
+            "neighbours",
+            "ofEntries",
+            "opened"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "prove_ofEntries",
+          "line": 123,
+          "called": [
+            "BitsDistinctBelow",
+            "H",
+            "Hash32",
+            "OpenedCell",
+            "SmtEntries",
+            "SmtTree",
+            "entries",
+            "neighbours_ofEntries",
+            "ofEntries",
+            "opened",
+            "prove",
+            "proveCells",
+            "siblings_ofEntries",
+            "smtDepth"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "stepBundle",
+          "line": 134,
+          "called": [
+            "ExtendedState",
+            "H",
+            "LedgerAction",
+            "MultiBundle",
+            "SmtTree",
+            "cells",
+            "getCellValue",
+            "multiFrontierOf",
+            "openedOf",
+            "tree"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "stepBundle_stateTree",
+          "line": 141,
+          "called": [
+            "ExtendedState",
+            "FaultProof",
+            "H",
+            "Hash32",
+            "KeyInjectiveOn",
+            "LedgerAction",
+            "LegalKernel",
+            "mem_stateCellTags_of_live",
+            "proveStateCells",
+            "stateCellEntries_bitsDistinct_of_live",
+            "stateCellTags",
+            "stateTree",
+            "stepBundle",
+            "stepMultiBundleWith"
+          ]
+        }
+      ]
+    },
+    {
       "module": "LegalKernel.FaultProof.VerifierAdmission",
       "path": "LegalKernel/FaultProof/VerifierAdmission.lean",
       "declaration_count": 10,
@@ -26653,6 +26872,124 @@
             "LegalKernel",
             "ResourceId",
             "deriveReserveSwapBalances"
+          ]
+        }
+      ]
+    },
+    {
+      "module": "LegalKernel.FaultProof.WitnessAbi",
+      "path": "LegalKernel/FaultProof/WitnessAbi.lean",
+      "declaration_count": 11,
+      "declarations": [
+        {
+          "kind": "namespace",
+          "name": "LegalKernel",
+          "line": 23,
+          "called": []
+        },
+        {
+          "kind": "namespace",
+          "name": "FaultProof",
+          "line": 24,
+          "called": [
+            "LegalKernel.Authority"
+          ]
+        },
+        {
+          "kind": "inductive",
+          "name": "Abi",
+          "line": 33,
+          "called": [
+            "bytes",
+            "word"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "Abi.nat",
+          "line": 44,
+          "called": [
+            "Abi",
+            "uint256BE",
+            "word"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "Abi.isDynamic",
+          "line": 47,
+          "called": [
+            "Abi",
+            "word"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "Abi.encode",
+          "line": 55,
+          "called": [
+            "Abi",
+            "bytes",
+            "encodeSeq",
+            "uint256BE",
+            "word"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "encodeSeq",
+          "line": 62,
+          "called": [
+            "Abi",
+            "init",
+            "uint256BE"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "proofAbi",
+          "line": 76,
+          "called": [
+            "Abi",
+            "SmtMultiProof",
+            "bytes",
+            "word"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "cellsAbi",
+          "line": 81,
+          "called": [
+            "Abi",
+            "MultiBundle",
+            "bytes",
+            "keyA",
+            "keyB"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "stepAbi",
+          "line": 87,
+          "called": [
+            "Abi",
+            "MultiBundle",
+            "cellsAbi",
+            "proofAbi"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "isAsked",
+          "line": 91,
+          "called": [
+            "Action",
+            "Action.fieldsBounded",
+            "FaultProof",
+            "FaultProofAdjudicable",
+            "LegalKernel",
+            "registeredKeyFits"
           ]
         }
       ]
@@ -30325,6 +30662,7 @@
             "oneHolder",
             "provableConfig",
             "runList",
+            "states",
             "transferChain",
             "transferSegment"
           ]
@@ -34727,7 +35065,8 @@
           "line": 44,
           "called": [
             "CommittedState",
-            "ContentHash"
+            "ContentHash",
+            "hashBytes"
           ]
         },
         {
@@ -34870,6 +35209,117 @@
             "Runtime",
             "Signature",
             "verify"
+          ]
+        }
+      ]
+    },
+    {
+      "module": "LegalKernel.Runtime.Disputed",
+      "path": "LegalKernel/Runtime/Disputed.lean",
+      "declaration_count": 9,
+      "declarations": [
+        {
+          "kind": "namespace",
+          "name": "LegalKernel",
+          "line": 28,
+          "called": []
+        },
+        {
+          "kind": "namespace",
+          "name": "Runtime",
+          "line": 29,
+          "called": [
+            "LegalKernel.Authority",
+            "LegalKernel.FaultProof"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "segmentSlots",
+          "line": 35,
+          "called": []
+        },
+        {
+          "kind": "def",
+          "name": "CommittedState.bundle",
+          "line": 38,
+          "called": [
+            "CommittedState",
+            "LedgerAction",
+            "MultiBundle",
+            "hashBytes",
+            "stepBundle"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "CommittedState.bundle_of",
+          "line": 42,
+          "called": [
+            "CommittedState.of",
+            "ExtendedState",
+            "KeyInjectiveOn",
+            "LedgerAction",
+            "hashBytes",
+            "hashBytes_size",
+            "stateCellTags",
+            "stepBundle_stateTree",
+            "stepMultiBundle"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "bundlesFrom",
+          "line": 49,
+          "called": [
+            "CommittedState",
+            "ListEntry",
+            "MultiBundle",
+            "RuntimeConfig",
+            "cfg",
+            "isAsked",
+            "next",
+            "runtimeStep",
+            "shown"
+          ]
+        },
+        {
+          "kind": "namespace",
+          "name": "History",
+          "line": 62,
+          "called": []
+        },
+        {
+          "kind": "def",
+          "name": "turnRoots",
+          "line": 66,
+          "called": [
+            "ContentHash",
+            "History",
+            "before",
+            "entries",
+            "l1Root",
+            "segmentSlots",
+            "start",
+            "zeroHash"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "segmentSteps",
+          "line": 79,
+          "called": [
+            "History",
+            "LegalKernel",
+            "ListEntry",
+            "MultiBundle",
+            "ReplayError",
+            "Runtime",
+            "RuntimeConfig",
+            "bundlesFrom",
+            "cfg",
+            "entries",
+            "segmentSlots"
           ]
         }
       ]
@@ -39592,51 +40042,53 @@
         {
           "kind": "namespace",
           "name": "LegalKernel",
-          "line": 46,
+          "line": 49,
           "called": []
         },
         {
           "kind": "namespace",
           "name": "Runtime",
-          "line": 47,
-          "called": []
-        },
-        {
-          "kind": "def",
-          "name": "beU64",
           "line": 50,
           "called": []
         },
         {
           "kind": "def",
+          "name": "beU64",
+          "line": 53,
+          "called": []
+        },
+        {
+          "kind": "def",
           "name": "beU32",
-          "line": 54,
+          "line": 57,
           "called": []
         },
         {
           "kind": "def",
           "name": "beToNat",
-          "line": 59,
+          "line": 62,
           "called": []
         },
         {
           "kind": "namespace",
           "name": "Serve",
-          "line": 62,
+          "line": 65,
           "called": [
-            "LegalKernel.Authority"
+            "LegalKernel.Authority",
+            "LegalKernel.FaultProof",
+            "stepAbi"
           ]
         },
         {
           "kind": "def",
           "name": "maxRequestBytes",
-          "line": 76,
+          "line": 80,
           "called": []
         },
         {
           "kind": "inductive",
           "name": "Request",
-          "line": 79,
+          "line": 83,
           "called": [
             "EventCursor",
             "ListEntry",
@@ -39648,19 +40100,20 @@
             "follow",
             "lease",
             "settle",
+            "steps",
             "submit"
           ]
         },
         {
           "kind": "def",
           "name": "slotLength",
-          "line": 104,
+          "line": 114,
           "called": []
         },
         {
           "kind": "def",
           "name": "readSlot",
-          "line": 107,
+          "line": 117,
           "called": [
             "Stream",
             "slotOfElements"
@@ -39669,7 +40122,7 @@
         {
           "kind": "def",
           "name": "readList",
-          "line": 126,
+          "line": 136,
           "called": [
             "ListEntry",
             "PostingFees",
@@ -39687,7 +40140,7 @@
         {
           "kind": "def",
           "name": "readActions",
-          "line": 177,
+          "line": 187,
           "called": [
             "Relayable",
             "SignedAction",
@@ -39697,7 +40150,7 @@
         {
           "kind": "def",
           "name": "priced",
-          "line": 194,
+          "line": 204,
           "called": [
             "ListEntry",
             "SlotRates",
@@ -39711,7 +40164,7 @@
         {
           "kind": "def",
           "name": "Request.decode",
-          "line": 205,
+          "line": 215,
           "called": [
             "PostingFees",
             "Request",
@@ -39723,13 +40176,14 @@
             "readList",
             "settle",
             "start",
+            "steps",
             "submit"
           ]
         },
         {
           "kind": "inductive",
           "name": "Status",
-          "line": 232,
+          "line": 245,
           "called": [
             "malformed"
           ]
@@ -39737,7 +40191,7 @@
         {
           "kind": "def",
           "name": "Status.byte",
-          "line": 247,
+          "line": 260,
           "called": [
             "Status",
             "malformed"
@@ -39746,7 +40200,7 @@
         {
           "kind": "structure",
           "name": "Reply",
-          "line": 254,
+          "line": 267,
           "called": [
             "Status"
           ]
@@ -39754,7 +40208,7 @@
         {
           "kind": "def",
           "name": "Reply.text",
-          "line": 261,
+          "line": 274,
           "called": [
             "Reply",
             "Status"
@@ -39763,7 +40217,7 @@
         {
           "kind": "def",
           "name": "Reply.frame",
-          "line": 264,
+          "line": 277,
           "called": [
             "Reply",
             "beU32"
@@ -39772,7 +40226,7 @@
         {
           "kind": "def",
           "name": "readExactOrEof",
-          "line": 270,
+          "line": 283,
           "called": [
             "empty"
           ]
@@ -39780,19 +40234,19 @@
         {
           "kind": "def",
           "name": "keptInterval",
-          "line": 284,
+          "line": 297,
           "called": []
         },
         {
           "kind": "def",
           "name": "snapshotPath",
-          "line": 287,
+          "line": 300,
           "called": []
         },
         {
           "kind": "def",
           "name": "replaceSnapshot",
-          "line": 292,
+          "line": 305,
           "called": [
             "CommittedState",
             "ContentHash",
@@ -39804,7 +40258,7 @@
         {
           "kind": "def",
           "name": "usableSnapshot",
-          "line": 302,
+          "line": 315,
           "called": [
             "CommittedState",
             "LogEntry",
@@ -39819,7 +40273,7 @@
         {
           "kind": "def",
           "name": "loadHistory",
-          "line": 321,
+          "line": 334,
           "called": [
             "ExtendedState",
             "History",
@@ -39835,13 +40289,13 @@
         {
           "kind": "def",
           "name": "settledPath",
-          "line": 336,
+          "line": 349,
           "called": []
         },
         {
           "kind": "def",
           "name": "settledText",
-          "line": 341,
+          "line": 354,
           "called": [
             "History",
             "RuntimeConfig",
@@ -39851,7 +40305,7 @@
         {
           "kind": "def",
           "name": "loadSettled",
-          "line": 347,
+          "line": 360,
           "called": [
             "History",
             "RuntimeConfig",
@@ -39863,7 +40317,7 @@
         {
           "kind": "structure",
           "name": "Server",
-          "line": 359,
+          "line": 372,
           "called": [
             "EventReader",
             "History",
@@ -39876,7 +40330,7 @@
         {
           "kind": "def",
           "name": "openLog",
-          "line": 389,
+          "line": 402,
           "called": [
             "ExtendedState",
             "RuntimeConfig",
@@ -39898,7 +40352,7 @@
         {
           "kind": "def",
           "name": "saveKept",
-          "line": 415,
+          "line": 428,
           "called": [
             "Server",
             "replaceSnapshot"
@@ -39907,7 +40361,7 @@
         {
           "kind": "def",
           "name": "lastSeq",
-          "line": 430,
+          "line": 443,
           "called": [
             "Server"
           ]
@@ -39915,7 +40369,7 @@
         {
           "kind": "def",
           "name": "submit",
-          "line": 437,
+          "line": 450,
           "called": [
             "Reply",
             "Server",
@@ -39930,7 +40384,7 @@
         {
           "kind": "def",
           "name": "agree",
-          "line": 460,
+          "line": 473,
           "called": [
             "LogEntry",
             "LogEntry.hash"
@@ -39939,7 +40393,7 @@
         {
           "kind": "def",
           "name": "standing",
-          "line": 469,
+          "line": 482,
           "called": [
             "Reply",
             "Server"
@@ -39948,7 +40402,7 @@
         {
           "kind": "def",
           "name": "settle",
-          "line": 473,
+          "line": 486,
           "called": [
             "Reply",
             "Server",
@@ -39960,7 +40414,7 @@
         {
           "kind": "def",
           "name": "renew",
-          "line": 484,
+          "line": 497,
           "called": [
             "Server",
             "lease"
@@ -39969,7 +40423,7 @@
         {
           "kind": "def",
           "name": "follow",
-          "line": 497,
+          "line": 510,
           "called": [
             "ListEntry",
             "PostingFees",
@@ -39992,7 +40446,7 @@
         {
           "kind": "def",
           "name": "handle",
-          "line": 527,
+          "line": 540,
           "called": [
             "Reply",
             "Request.decode",
@@ -40012,13 +40466,15 @@
             "settle",
             "slotToElements",
             "standing",
-            "submit"
+            "steps",
+            "submit",
+            "table"
           ]
         },
         {
           "kind": "def",
           "name": "loop",
-          "line": 564,
+          "line": 593,
           "called": [
             "Server",
             "beToNat",
@@ -40030,7 +40486,7 @@
         {
           "kind": "def",
           "name": "run",
-          "line": 585,
+          "line": 614,
           "called": [
             "LegalKernel",
             "Reply.frame",
@@ -40104,7 +40560,7 @@
     {
       "module": "LegalKernel.Runtime.SlotPrice",
       "path": "LegalKernel/Runtime/SlotPrice.lean",
-      "declaration_count": 18,
+      "declaration_count": 17,
       "declarations": [
         {
           "kind": "namespace",
@@ -40140,31 +40596,24 @@
         },
         {
           "kind": "def",
-          "name": "gasOfRelay",
+          "name": "gasOfBlob",
           "line": 50,
           "called": []
         },
         {
           "kind": "def",
-          "name": "gasOfBlob",
-          "line": 53,
-          "called": []
-        },
-        {
-          "kind": "def",
           "name": "wei",
-          "line": 56,
+          "line": 53,
           "called": [
             "PostingCost",
             "gasOfBlob",
-            "gasOfPosting",
-            "gasOfRelay"
+            "gasOfPosting"
           ]
         },
         {
           "kind": "def",
           "name": "tenths",
-          "line": 62,
+          "line": 58,
           "called": [
             "PostingCost"
           ]
@@ -40172,7 +40621,7 @@
         {
           "kind": "def",
           "name": "price",
-          "line": 66,
+          "line": 62,
           "called": [
             "PostingCost"
           ]
@@ -40180,7 +40629,7 @@
         {
           "kind": "def",
           "name": "pay",
-          "line": 71,
+          "line": 67,
           "called": [
             "PostingCost"
           ]
@@ -40188,7 +40637,7 @@
         {
           "kind": "theorem",
           "name": "pay_le_price",
-          "line": 74,
+          "line": 70,
           "called": [
             "PostingCost"
           ]
@@ -40196,7 +40645,7 @@
         {
           "kind": "theorem",
           "name": "pay_le_cost_plus_margin",
-          "line": 79,
+          "line": 75,
           "called": [
             "PostingCost",
             "tenths"
@@ -40205,7 +40654,7 @@
         {
           "kind": "theorem",
           "name": "cost_le_price",
-          "line": 87,
+          "line": 83,
           "called": [
             "PostingCost",
             "tenths"
@@ -40214,7 +40663,7 @@
         {
           "kind": "theorem",
           "name": "price_pos",
-          "line": 99,
+          "line": 95,
           "called": [
             "PostingCost"
           ]
@@ -40222,7 +40671,7 @@
         {
           "kind": "structure",
           "name": "PostingFees",
-          "line": 105,
+          "line": 101,
           "called": [
             "ActorId"
           ]
@@ -40230,7 +40679,7 @@
         {
           "kind": "def",
           "name": "PostingFees.cost",
-          "line": 118,
+          "line": 114,
           "called": [
             "PostingCost",
             "PostingFees",
@@ -40241,7 +40690,7 @@
         {
           "kind": "def",
           "name": "PostingFees.rates",
-          "line": 123,
+          "line": 119,
           "called": [
             "LegalKernel",
             "PostingFees",
@@ -45332,6 +45781,7 @@
             "postOf",
             "probes",
             "refusals",
+            "siblings",
             "smtDepth",
             "wireOf",
             "writeHashDependentFixture"
@@ -46307,6 +46757,7 @@
             "Tamper",
             "bitFlipFirst",
             "set",
+            "siblings",
             "smtHeight"
           ]
         },
@@ -48105,6 +48556,7 @@
             "fixtureEight",
             "fixtureOne",
             "fixtureTwo",
+            "siblings",
             "siblingsHaveMatchingSizes",
             "siblingsHaveMatchingSizes_of_all_32",
             "smtHeight",
@@ -53559,6 +54011,7 @@
             "set",
             "setBitmaskBit",
             "setCell",
+            "siblings",
             "smtCellKey",
             "smtDepth",
             "smtPreimages",
@@ -54108,13 +54561,13 @@
         {
           "kind": "namespace",
           "name": "LegalKernel.Test.FaultProof.StateTree",
-          "line": 24,
+          "line": 27,
           "called": []
         },
         {
           "kind": "def",
           "name": "shape",
-          "line": 27,
+          "line": 30,
           "called": [
             "SmtTree",
             "empty"
@@ -54123,19 +54576,32 @@
         {
           "kind": "def",
           "name": "tests",
-          "line": 33,
+          "line": 36,
           "called": [
+            "ExtendedState",
+            "H",
+            "Hash32",
+            "KeyInjectiveOn",
+            "LedgerAction",
             "LegalKernel.Test.FaultProof.StateTree",
             "TestCase",
             "assert",
             "commitExtendedState",
+            "encode",
             "genCases",
             "hashBytes",
             "post",
             "shape",
+            "shown",
             "smtDepth",
+            "stateCellTags",
             "stateTree",
+            "stepAbi",
+            "stepBundle",
+            "stepBundle_stateTree",
             "stepFunction",
+            "stepMultiBundle",
+            "stepMultiBundleWith",
             "stepTree",
             "tree"
           ]
@@ -54524,6 +54990,7 @@
             "probes",
             "proportionalDilute",
             "setMaskBit",
+            "siblings",
             "sign",
             "smtCellKey",
             "stepMultiBundle",
@@ -55406,11 +55873,9 @@
           "name": "LegalKernel.Test.Gen.ClaimRuns",
           "line": 33,
           "called": [
-            "Abi",
             "LegalKernel.FaultProof",
             "LegalKernel.Test",
             "LegalKernel.Test.Bridge.CrossCheck",
-            "LegalKernel.Test.Gen.StepCorpus",
             "hexFromBytes",
             "uint256BE"
           ]
@@ -55418,7 +55883,7 @@
         {
           "kind": "abbrev",
           "name": "Chain",
-          "line": 43,
+          "line": 42,
           "called": [
             "ClaimChain"
           ]
@@ -55426,7 +55891,7 @@
         {
           "kind": "def",
           "name": "ledger",
-          "line": 46,
+          "line": 45,
           "called": [
             "Chain",
             "Ledger",
@@ -55436,7 +55901,7 @@
         {
           "kind": "def",
           "name": "refuter",
-          "line": 53,
+          "line": 52,
           "called": [
             "Chain",
             "Refuter",
@@ -55449,7 +55914,7 @@
         {
           "kind": "def",
           "name": "segmentsOf",
-          "line": 57,
+          "line": 56,
           "called": [
             "Chain",
             "SegmentId",
@@ -55459,13 +55924,13 @@
         {
           "kind": "def",
           "name": "blank",
-          "line": 62,
+          "line": 61,
           "called": []
         },
         {
           "kind": "def",
           "name": "elementsFrom",
-          "line": 66,
+          "line": 65,
           "called": [
             "Chain",
             "after",
@@ -55478,7 +55943,7 @@
         {
           "kind": "def",
           "name": "inBlobs",
-          "line": 76,
+          "line": 75,
           "called": [
             "blank"
           ]
@@ -55486,7 +55951,7 @@
         {
           "kind": "def",
           "name": "trueRoot",
-          "line": 81,
+          "line": 80,
           "called": [
             "Chain",
             "ledger",
@@ -55496,7 +55961,7 @@
         {
           "kind": "def",
           "name": "falseAt",
-          "line": 84,
+          "line": 83,
           "called": [
             "Chain",
             "Claim",
@@ -55508,7 +55973,7 @@
         {
           "kind": "def",
           "name": "differAt",
-          "line": 89,
+          "line": 88,
           "called": [
             "Chain",
             "Claim",
@@ -55519,7 +55984,7 @@
         {
           "kind": "def",
           "name": "genSegment",
-          "line": 93,
+          "line": 92,
           "called": [
             "Chain",
             "Gen",
@@ -55531,7 +55996,7 @@
         {
           "kind": "def",
           "name": "pickClaim",
-          "line": 98,
+          "line": 97,
           "called": [
             "Chain",
             "Claim",
@@ -55542,7 +56007,7 @@
         {
           "kind": "def",
           "name": "genClaim",
-          "line": 104,
+          "line": 103,
           "called": [
             "Chain",
             "Gen",
@@ -55560,7 +56025,7 @@
         {
           "kind": "def",
           "name": "genRecord",
-          "line": 128,
+          "line": 127,
           "called": [
             "Chain",
             "Gen",
@@ -55577,7 +56042,7 @@
         {
           "kind": "def",
           "name": "genTransaction",
-          "line": 135,
+          "line": 134,
           "called": [
             "Chain",
             "Claim",
@@ -55601,7 +56066,7 @@
         {
           "kind": "def",
           "name": "genBlock",
-          "line": 180,
+          "line": 179,
           "called": [
             "Chain",
             "Gen",
@@ -55620,7 +56085,7 @@
         {
           "kind": "structure",
           "name": "GenRun",
-          "line": 195,
+          "line": 194,
           "called": [
             "Chain",
             "Transaction",
@@ -55630,7 +56095,7 @@
         {
           "kind": "def",
           "name": "extend",
-          "line": 204,
+          "line": 203,
           "called": [
             "Chain",
             "Transaction",
@@ -55640,7 +56105,7 @@
         {
           "kind": "def",
           "name": "genRun",
-          "line": 210,
+          "line": 209,
           "called": [
             "Gen",
             "GenRun",
@@ -55666,7 +56131,7 @@
         {
           "kind": "def",
           "name": "genRuns",
-          "line": 243,
+          "line": 242,
           "called": [
             "GenRun",
             "genRun",
@@ -55677,7 +56142,7 @@
         {
           "kind": "def",
           "name": "nats",
-          "line": 248,
+          "line": 247,
           "called": [
             "Abi"
           ]
@@ -55685,13 +56150,13 @@
         {
           "kind": "def",
           "name": "optional",
-          "line": 251,
+          "line": 250,
           "called": []
         },
         {
           "kind": "def",
           "name": "blobAbi",
-          "line": 254,
+          "line": 253,
           "called": [
             "Abi",
             "blank",
@@ -55702,7 +56167,7 @@
         {
           "kind": "def",
           "name": "transactionAbi",
-          "line": 261,
+          "line": 260,
           "called": [
             "Abi",
             "Transaction",
@@ -55717,7 +56182,7 @@
         {
           "kind": "def",
           "name": "chainAbi",
-          "line": 279,
+          "line": 278,
           "called": [
             "Abi",
             "Chain",
@@ -55729,7 +56194,7 @@
         {
           "kind": "def",
           "name": "runLine",
-          "line": 292,
+          "line": 291,
           "called": [
             "Abi",
             "GenRun",
@@ -55747,7 +56212,7 @@
         {
           "kind": "def",
           "name": "write",
-          "line": 304,
+          "line": 303,
           "called": [
             "Rng.ofSeed",
             "genRun",
@@ -55759,13 +56224,13 @@
         {
           "kind": "def",
           "name": "kinds",
-          "line": 316,
+          "line": 315,
           "called": []
         },
         {
           "kind": "def",
           "name": "kindOf",
-          "line": 321,
+          "line": 320,
           "called": [
             "Transaction",
             "join",
@@ -55776,7 +56241,7 @@
         {
           "kind": "def",
           "name": "tests",
-          "line": 327,
+          "line": 326,
           "called": [
             "LegalKernel.Test.Gen.ClaimRuns",
             "TestCase",
@@ -56013,14 +56478,13 @@
     {
       "module": "LegalKernel.Test.Gen.Segments",
       "path": "LegalKernel/Test/Gen/Segments.lean",
-      "declaration_count": 28,
+      "declaration_count": 29,
       "declarations": [
         {
           "kind": "namespace",
           "name": "LegalKernel.Test.Gen.Segments",
-          "line": 33,
+          "line": 34,
           "called": [
-            "Abi",
             "LegalKernel",
             "LegalKernel.Authority",
             "LegalKernel.Bridge",
@@ -56029,10 +56493,7 @@
             "LegalKernel.Test",
             "LegalKernel.Test.Bridge.CrossCheck",
             "LegalKernel.Test.FaultProof.SlotVerifier",
-            "LegalKernel.Test.Gen.StepCorpus",
-            "cellsAbi",
             "hexFromBytes",
-            "proofAbi",
             "table"
           ]
         },
@@ -56364,34 +56825,44 @@
         },
         {
           "kind": "def",
-          "name": "steps?",
-          "line": 277,
+          "name": "states",
+          "line": 276,
           "called": [
-            "Action",
-            "Action.fieldsBounded",
-            "FaultProofAdjudicable",
-            "registeredKeyFits"
+            "ExtendedState",
+            "GenSegment",
+            "ListEntry",
+            "config",
+            "init"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "askedSteps",
+          "line": 282,
+          "called": [
+            "GenSegment",
+            "MultiBundle",
+            "action",
+            "isAsked",
+            "states"
           ]
         },
         {
           "kind": "def",
           "name": "segmentLine",
-          "line": 283,
+          "line": 288,
           "called": [
-            "Abi",
             "GenSegment",
-            "action",
+            "askedSteps",
             "batchAbi",
             "bytes",
-            "cellsAbi",
             "commitExtendedState",
-            "config",
             "encode",
             "genDeploymentId",
             "hexFromBytes",
-            "proofAbi",
+            "states",
+            "stepAbi",
             "steps",
-            "steps?",
             "table",
             "uint256BE",
             "word"
@@ -56413,20 +56884,36 @@
           "name": "tests",
           "line": 319,
           "called": [
+            "CommittedState.bundle_of",
+            "CommittedState.of",
+            "ExtendedState",
+            "KeyInjectiveOn",
+            "LedgerAction",
             "LegalKernel.Test.Gen.Segments",
             "PostedAction.encode",
             "TestCase",
             "action",
+            "askedSteps",
             "assert",
+            "bridgeActor",
+            "bundlesFrom",
+            "config",
             "cut",
+            "deposit",
+            "encode",
             "genSegments",
+            "hashBytes",
             "kinds",
             "limits",
             "limitsOf",
             "liveActionTags",
             "mark",
             "posted",
-            "slotCount"
+            "shown",
+            "slotCount",
+            "stateCellTags",
+            "stepAbi",
+            "stepMultiBundle"
           ]
         }
       ]
@@ -56434,12 +56921,12 @@
     {
       "module": "LegalKernel.Test.Gen.StepCorpus",
       "path": "LegalKernel/Test/Gen/StepCorpus.lean",
-      "declaration_count": 25,
+      "declaration_count": 18,
       "declarations": [
         {
           "kind": "namespace",
           "name": "LegalKernel.Test.Gen.StepCorpus",
-          "line": 38,
+          "line": 39,
           "called": [
             "LegalKernel",
             "LegalKernel.Authority",
@@ -56454,64 +56941,14 @@
         },
         {
           "kind": "inductive",
-          "name": "Abi",
-          "line": 52,
-          "called": [
-            "bytes",
-            "word"
-          ]
-        },
-        {
-          "kind": "def",
-          "name": "Abi.nat",
-          "line": 63,
-          "called": [
-            "Abi",
-            "uint256BE",
-            "word"
-          ]
-        },
-        {
-          "kind": "def",
-          "name": "Abi.isDynamic",
-          "line": 66,
-          "called": [
-            "Abi",
-            "word"
-          ]
-        },
-        {
-          "kind": "def",
-          "name": "Abi.encode",
-          "line": 74,
-          "called": [
-            "Abi",
-            "bytes",
-            "encodeSeq",
-            "uint256BE",
-            "word"
-          ]
-        },
-        {
-          "kind": "def",
-          "name": "encodeSeq",
-          "line": 81,
-          "called": [
-            "Abi",
-            "init",
-            "uint256BE"
-          ]
-        },
-        {
-          "kind": "inductive",
           "name": "Mutation",
-          "line": 96,
+          "line": 54,
           "called": []
         },
         {
           "kind": "def",
           "name": "mutations",
-          "line": 139,
+          "line": 97,
           "called": [
             "Mutation"
           ]
@@ -56519,7 +56956,7 @@
         {
           "kind": "def",
           "name": "forgeBytes",
-          "line": 146,
+          "line": 104,
           "called": [
             "Gen",
             "below",
@@ -56529,7 +56966,7 @@
         {
           "kind": "def",
           "name": "damageBytes",
-          "line": 155,
+          "line": 113,
           "called": [
             "Gen",
             "below",
@@ -56541,7 +56978,7 @@
         {
           "kind": "def",
           "name": "openCells",
-          "line": 167,
+          "line": 125,
           "called": [
             "CellTag",
             "ExtendedState",
@@ -56555,7 +56992,7 @@
         {
           "kind": "def",
           "name": "genOtherCell",
-          "line": 171,
+          "line": 129,
           "called": [
             "CellTag",
             "Gen",
@@ -56566,7 +57003,7 @@
         {
           "kind": "def",
           "name": "Mutation.apply",
-          "line": 176,
+          "line": 134,
           "called": [
             "CellTag",
             "ExtendedState",
@@ -56585,6 +57022,7 @@
             "openCells",
             "pick",
             "range",
+            "siblings",
             "smtCellKey",
             "uint256BE",
             "weighted"
@@ -56593,7 +57031,7 @@
         {
           "kind": "structure",
           "name": "Attempt",
-          "line": 249,
+          "line": 207,
           "called": [
             "MultiBundle",
             "Mutation",
@@ -56605,13 +57043,13 @@
         {
           "kind": "def",
           "name": "fieldKinds",
-          "line": 263,
+          "line": 221,
           "called": []
         },
         {
           "kind": "def",
           "name": "ledgerAction",
-          "line": 267,
+          "line": 225,
           "called": [
             "GenCase",
             "LedgerAction",
@@ -56623,7 +57061,7 @@
         {
           "kind": "def",
           "name": "attempts",
-          "line": 274,
+          "line": 232,
           "called": [
             "Attempt",
             "Gen",
@@ -56644,31 +57082,8 @@
         },
         {
           "kind": "def",
-          "name": "proofAbi",
-          "line": 299,
-          "called": [
-            "Abi",
-            "SmtMultiProof",
-            "bytes",
-            "word"
-          ]
-        },
-        {
-          "kind": "def",
-          "name": "cellsAbi",
-          "line": 304,
-          "called": [
-            "Abi",
-            "MultiBundle",
-            "bytes",
-            "keyA",
-            "keyB"
-          ]
-        },
-        {
-          "kind": "def",
           "name": "attemptAbi",
-          "line": 310,
+          "line": 257,
           "called": [
             "Abi",
             "Attempt",
@@ -56682,7 +57097,7 @@
         {
           "kind": "def",
           "name": "admitted",
-          "line": 324,
+          "line": 271,
           "called": [
             "GenCase",
             "bundleValueAt",
@@ -56695,7 +57110,7 @@
         {
           "kind": "def",
           "name": "caseLine",
-          "line": 330,
+          "line": 277,
           "called": [
             "Attempt",
             "GenCase",
@@ -56714,7 +57129,7 @@
         {
           "kind": "def",
           "name": "drawCase",
-          "line": 345,
+          "line": 292,
           "called": [
             "Attempt",
             "Gen",
@@ -56727,7 +57142,7 @@
         {
           "kind": "def",
           "name": "write",
-          "line": 353,
+          "line": 300,
           "called": [
             "Rng.ofSeed",
             "caseLine",
@@ -56738,7 +57153,7 @@
         {
           "kind": "def",
           "name": "tests",
-          "line": 368,
+          "line": 315,
           "called": [
             "FaultProofAdjudicable",
             "LegalKernel.Test.Gen.StepCorpus",
@@ -62802,7 +63217,7 @@
     {
       "module": "LegalKernel.Test.Runtime.Serve",
       "path": "LegalKernel/Test/Runtime/Serve.lean",
-      "declaration_count": 47,
+      "declaration_count": 48,
       "declarations": [
         {
           "kind": "namespace",
@@ -62817,6 +63232,7 @@
           "called": [
             "LegalKernel",
             "LegalKernel.Authority",
+            "LegalKernel.FaultProof",
             "LegalKernel.Runtime",
             "LegalKernel.Test",
             "es0",
@@ -62826,7 +63242,7 @@
         {
           "kind": "def",
           "name": "sign",
-          "line": 33,
+          "line": 34,
           "called": [
             "Signature",
             "hashBytes"
@@ -62835,7 +63251,7 @@
         {
           "kind": "def",
           "name": "cfg",
-          "line": 36,
+          "line": 37,
           "called": [
             "RuntimeConfig",
             "policy",
@@ -62847,13 +63263,13 @@
         {
           "kind": "def",
           "name": "interval",
-          "line": 40,
+          "line": 41,
           "called": []
         },
         {
           "kind": "def",
           "name": "transfers",
-          "line": 44,
+          "line": 45,
           "called": [
             "Action",
             "Limits",
@@ -62869,7 +63285,7 @@
         {
           "kind": "def",
           "name": "bytesOf",
-          "line": 50,
+          "line": 51,
           "called": [
             "SignedAction"
           ]
@@ -62877,13 +63293,13 @@
         {
           "kind": "def",
           "name": "request",
-          "line": 53,
+          "line": 54,
           "called": []
         },
         {
           "kind": "def",
           "name": "question",
-          "line": 56,
+          "line": 57,
           "called": [
             "beU64",
             "empty",
@@ -62893,7 +63309,7 @@
         {
           "kind": "def",
           "name": "entryBytes",
-          "line": 61,
+          "line": 62,
           "called": [
             "Stream",
             "action",
@@ -62904,7 +63320,7 @@
         {
           "kind": "def",
           "name": "relayBytes",
-          "line": 67,
+          "line": 68,
           "called": [
             "PostingFees",
             "Stream",
@@ -62917,7 +63333,7 @@
         {
           "kind": "def",
           "name": "noFees",
-          "line": 74,
+          "line": 75,
           "called": [
             "PostingFees"
           ]
@@ -62925,7 +63341,7 @@
         {
           "kind": "def",
           "name": "least",
-          "line": 77,
+          "line": 78,
           "called": [
             "SlotRates",
             "price"
@@ -62934,7 +63350,7 @@
         {
           "kind": "def",
           "name": "turnHead",
-          "line": 81,
+          "line": 82,
           "called": [
             "beU32",
             "beU64",
@@ -62948,7 +63364,7 @@
         {
           "kind": "def",
           "name": "turnFrame",
-          "line": 87,
+          "line": 88,
           "called": [
             "Action",
             "Stream",
@@ -62970,7 +63386,7 @@
         {
           "kind": "def",
           "name": "talk",
-          "line": 97,
+          "line": 98,
           "called": [
             "Server",
             "assertEq",
@@ -62984,13 +63400,13 @@
         {
           "kind": "def",
           "name": "withLog",
-          "line": 115,
+          "line": 116,
           "called": []
         },
         {
           "kind": "def",
           "name": "opened",
-          "line": 119,
+          "line": 120,
           "called": [
             "lease",
             "turnFrame"
@@ -62999,7 +63415,7 @@
         {
           "kind": "def",
           "name": "serverOn",
-          "line": 123,
+          "line": 124,
           "called": [
             "Server",
             "cfg",
@@ -63013,7 +63429,7 @@
         {
           "kind": "def",
           "name": "entriesOf",
-          "line": 133,
+          "line": 134,
           "called": [
             "LogEntry",
             "entries",
@@ -63023,7 +63439,7 @@
         {
           "kind": "def",
           "name": "accepted",
-          "line": 139,
+          "line": 140,
           "called": [
             "LogEntry",
             "entries"
@@ -63032,7 +63448,7 @@
         {
           "kind": "def",
           "name": "writeLog",
-          "line": 143,
+          "line": 144,
           "called": [
             "accepted",
             "assertEq",
@@ -63047,7 +63463,7 @@
         {
           "kind": "def",
           "name": "rootAt",
-          "line": 149,
+          "line": 150,
           "called": [
             "LogEntry",
             "entries"
@@ -63056,7 +63472,7 @@
         {
           "kind": "def",
           "name": "coldAnswer",
-          "line": 154,
+          "line": 155,
           "called": [
             "LogEntry",
             "answer",
@@ -63070,7 +63486,7 @@
         {
           "kind": "def",
           "name": "requestsDecode",
-          "line": 160,
+          "line": 161,
           "called": [
             "PostingFees",
             "Request",
@@ -63086,6 +63502,7 @@
             "entry",
             "entryBytes",
             "follow",
+            "lease",
             "least",
             "noFees",
             "posted",
@@ -63094,6 +63511,7 @@
             "request",
             "settle",
             "start",
+            "steps",
             "submit",
             "turnFrame",
             "turnHead",
@@ -63103,7 +63521,7 @@
         {
           "kind": "def",
           "name": "sessionMatchesColdReplay",
-          "line": 209,
+          "line": 214,
           "called": [
             "TestCase",
             "accepted",
@@ -63125,7 +63543,7 @@
         {
           "kind": "def",
           "name": "keptStates",
-          "line": 234,
+          "line": 239,
           "called": [
             "History",
             "TestCase",
@@ -63145,7 +63563,7 @@
         {
           "kind": "def",
           "name": "restartFromSnapshot",
-          "line": 252,
+          "line": 257,
           "called": [
             "ExtendedState",
             "TestCase",
@@ -63175,7 +63593,7 @@
         {
           "kind": "def",
           "name": "snapshotIsChecked",
-          "line": 283,
+          "line": 288,
           "called": [
             "TestCase",
             "assert",
@@ -63193,7 +63611,7 @@
         {
           "kind": "def",
           "name": "oneWriter",
-          "line": 295,
+          "line": 300,
           "called": [
             "TestCase",
             "assert",
@@ -63209,7 +63627,7 @@
         {
           "kind": "def",
           "name": "posted",
-          "line": 304,
+          "line": 309,
           "called": [
             "Action",
             "ActorId",
@@ -63226,7 +63644,7 @@
         {
           "kind": "def",
           "name": "followsL1",
-          "line": 311,
+          "line": 316,
           "called": [
             "Action",
             "CommittedState.of",
@@ -63258,7 +63676,7 @@
         {
           "kind": "def",
           "name": "followsPrices",
-          "line": 352,
+          "line": 357,
           "called": [
             "PostingFees",
             "TestCase",
@@ -63279,7 +63697,7 @@
         {
           "kind": "def",
           "name": "refusesPastLimits",
-          "line": 375,
+          "line": 380,
           "called": [
             "TestCase",
             "assertEq",
@@ -63297,7 +63715,7 @@
         {
           "kind": "def",
           "name": "choosesForRelayers",
-          "line": 387,
+          "line": 392,
           "called": [
             "PostingFees",
             "SignedAction",
@@ -63321,8 +63739,45 @@
         },
         {
           "kind": "def",
+          "name": "answersWatchers",
+          "line": 423,
+          "called": [
+            "ExtendedState",
+            "ListEntry",
+            "TestCase",
+            "action",
+            "assertEq",
+            "cfg",
+            "commitExtendedState",
+            "distributeOthers",
+            "entries",
+            "es0",
+            "hashBytes",
+            "isAsked",
+            "l1Root",
+            "lease",
+            "least",
+            "opened",
+            "pay",
+            "posted",
+            "postedFrom",
+            "question",
+            "request",
+            "runList",
+            "segmentBundles",
+            "serverOn",
+            "shown",
+            "steps",
+            "talk",
+            "transfer",
+            "turnFrame",
+            "withLog"
+          ]
+        },
+        {
+          "kind": "def",
           "name": "laterTurnsRunAgain",
-          "line": 417,
+          "line": 456,
           "called": [
             "Action",
             "SignedAction",
@@ -63349,7 +63804,7 @@
         {
           "kind": "def",
           "name": "settledTurnsStay",
-          "line": 448,
+          "line": 487,
           "called": [
             "TestCase",
             "assertEq",
@@ -63365,7 +63820,7 @@
         {
           "kind": "def",
           "name": "eventsFrom",
-          "line": 466,
+          "line": 505,
           "called": [
             "ExtendedState",
             "ExtendedState.empty",
@@ -63383,7 +63838,7 @@
         {
           "kind": "def",
           "name": "readersGetEvents",
-          "line": 482,
+          "line": 521,
           "called": [
             "TestCase",
             "assertEq",
@@ -63408,7 +63863,7 @@
         {
           "kind": "def",
           "name": "readersGoBack",
-          "line": 502,
+          "line": 541,
           "called": [
             "TestCase",
             "after",
@@ -63429,7 +63884,7 @@
         {
           "kind": "def",
           "name": "farReadersWait",
-          "line": 522,
+          "line": 561,
           "called": [
             "TestCase",
             "assertEq",
@@ -63446,7 +63901,7 @@
         {
           "kind": "def",
           "name": "submissionsNeedAnOpenTurn",
-          "line": 538,
+          "line": 577,
           "called": [
             "Action",
             "LedgerAction",
@@ -63479,7 +63934,7 @@
         {
           "kind": "def",
           "name": "postedBy",
-          "line": 579,
+          "line": 618,
           "called": [
             "Server",
             "Stream",
@@ -63494,7 +63949,7 @@
         {
           "kind": "def",
           "name": "postsWhatItRan",
-          "line": 591,
+          "line": 630,
           "called": [
             "Action",
             "LedgerAction",
@@ -63530,7 +63985,7 @@
         {
           "kind": "def",
           "name": "badFrames",
-          "line": 631,
+          "line": 670,
           "called": [
             "TestCase",
             "assert",
@@ -63546,7 +64001,7 @@
         {
           "kind": "def",
           "name": "apiStable",
-          "line": 643,
+          "line": 682,
           "called": [
             "CommittedState",
             "ContentHash",
@@ -63584,11 +64039,12 @@
         {
           "kind": "def",
           "name": "tests",
-          "line": 681,
+          "line": 720,
           "called": [
             "LegalKernel.Test.Runtime",
             "Serve",
             "TestCase",
+            "answersWatchers",
             "apiStable",
             "badFrames",
             "choosesForRelayers",

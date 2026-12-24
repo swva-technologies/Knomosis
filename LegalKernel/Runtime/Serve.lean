@@ -15,7 +15,8 @@ One process holds the runtime state, the log and the states kept along it
 (`Runtime.History`), and answers framed requests: submit an action, make
 the log follow what L1 has of a turn (`Runtime.Follow`), or one of the log
 questions of `Runtime.LogQuery`, or give a reader the events of the next entries
-(`Runtime.EventStream`).  An action can be submitted once the
+(`Runtime.EventStream`), or a watcher what it needs to judge a claim
+(`Runtime.Disputed`).  An action can be submitted once the
 turn's entries from L1's inbox are in the log, because it goes behind
 them.  An action takes the time its written cells take,
 whatever the length of the log.
@@ -37,6 +38,8 @@ This module is non-TCB.
 
 import LegalKernel.Runtime.SlotPrice
 import LegalKernel.Bridge.InboxSchedule
+import LegalKernel.Encoding.PolicyTable
+import LegalKernel.Runtime.Disputed
 import LegalKernel.Runtime.EventStream
 import LegalKernel.Runtime.Follow
 import LegalKernel.Runtime.LogQuery
@@ -64,6 +67,7 @@ namespace Serve
 
 open LegalKernel.Authority
 open LegalKernel.Encoding
+open LegalKernel.FaultProof (stepAbi)
 
 /-! ## The wire format
 
@@ -99,6 +103,12 @@ inductive Request where
       place costs `waits` steps more, at `fees`?  The answer is their numbers
       in the request and the batch's field elements, in hex. -/
   | relay (turn waits : Nat) (fees : PostingFees) (wanted : List Relayable)
+  /-- Kind 11: the roots of `turn` that a true claim has, the one before it
+      first. -/
+  | roots (turn : Nat)
+  /-- Kind 12: what a refutation of a segment of `turn` shows of the state,
+      whose list is `list`. -/
+  | steps (turn segment : Nat) (list : List (Nat × ListEntry))
   deriving DecidableEq
 
 /-- The bytes of a posted slot's field elements. -/
@@ -209,14 +219,16 @@ def Request.decode (frame : ByteArray) : Option Request :=
   else match frame.get! 0, frame.size - 1 with
     | 0, _ => some (.submit (frame.extract 1 frame.size))
     | 1, 8 => some (.query (.stateRoot (arg 0)))
-    | 2, _ =>
+    | 2, _ | 12, _ =>
       let stop := beToNat frame 9 4
       let fees : PostingFees :=
         { poster := UInt64.ofNat (beToNat frame 21 8), baseFee := beToNat frame 29 8
           blobBaseFee := beToNat frame 37 8 }
       if frame.size < 45 ∨ Governance.slotsPerTurn < stop then none
-      else (.follow (arg 0) stop (beToNat frame 13 4) fees <|
-        priced fees.rates (beToNat frame 17 4) ·) <$> readList frame (arg 0) stop (stop + 1) 0 45
+      else (readList frame (arg 0) stop (stop + 1) 0 45).map fun list =>
+        let list := priced fees.rates (beToNat frame 17 4) list
+        if frame.get! 0 = 2 then .follow (arg 0) stop (beToNat frame 13 4) fees list
+        else .steps (arg 0) (beToNat frame 13 4) list
     | 3, 16 => some (.posting (arg 0) (beToNat frame 9 4) (beToNat frame 13 4))
     | 4, 8 => some (.settle (arg 0))
     | 5, 8 => some (.events (.start (arg 0)))
@@ -226,6 +238,7 @@ def Request.decode (frame : ByteArray) : Option Request :=
         { poster := UInt64.ofNat (arg 2), baseFee := arg 3, blobBaseFee := arg 4 }
       if frame.size < 41 ∨ Bridge.horizonTurns < arg 1 then none
       else .relay (arg 0) (arg 1) fees <$> readActions frame frame.size 0 41
+    | 11, 8 => some (.roots (arg 0))
     | _, _ => none
 
 /-- What a request came to.  The status bytes of a submission are the
@@ -556,10 +569,26 @@ def handle (sv : Server) (frame : ByteArray) : IO (Server × Reply) := do
         | some text => .text .ok text
         | none => .text .busy "replaying")
     | .error e => return (sv, .text .refused s!"replay failed: {repr e}")
+  | some (.roots turn) =>
+    if sv.turn ≤ turn then return (sv, notFollowed)
+    return (sv, .text .ok (" ".intercalate ((sv.history.turnRoots turn).map HexFormat.bytesHex)))
+  | some (.steps turn segment list) =>
+    if sv.turn ≤ turn then return (sv, notFollowed)
+    match sv.history.segmentSteps sv.cfg turn segment list with
+    | .ok (steps, history) =>
+      let table := Encoding.PolicyTable.encodeAsBytes Bridge.binaryTable
+      let lines := steps.map fun (position, b) =>
+        s!"{position % Governance.slotsPerTurn} {HexFormat.bytesHex (stepAbi b).encode}"
+      return ({ sv with history }, .text .ok <|
+        "\n".intercalate (HexFormat.bytesHex table :: lines))
+    | .error e => return (sv, .text .refused s!"replay failed: {repr e}")
   | some (.query q) =>
     match q.answer sv.cfg sv.history with
     | .ok (text, history) => return ({ sv with history }, .text .ok text)
     | .error e => return (sv, .text .refused s!"replay failed: {repr e}")
+where
+  /-- The log has not come so far. -/
+  notFollowed : Reply := .text .refused "the log has not followed that turn"
 
 /-- Answer requests until the input ends. -/
 partial def loop (input output : IO.FS.Stream) (sv : Server) : IO UInt32 := do

@@ -38,7 +38,7 @@ includes that, once.
 **Memory.**  At a million entries the process held 5.3 GB, and 1.9 GB
 right after its restart.  The difference is the states it keeps every 256
 entries to answer questions about old ones, about 4 KB per log entry; the
-rest is the log and the state.  DG.4a drops what the settled periods no
+rest is the log and the state.  DG.4b drops what the settled periods no
 longer need.
 
 To repeat it, build a binary with both production adaptors (step 4 of

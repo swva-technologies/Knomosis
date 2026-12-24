@@ -22,6 +22,9 @@ export PATH="/usr/local/foundry/bin:${PATH}"
 export KNOMOSIS_L1_MANIFEST="${ROOT}/solidity/deployments/anvil.json"
 : "${KNOMOSIS_PRODUCTION_BINARY:?a knomosis binary with both production adaptors}"
 export KNOMOSIS_PRODUCTION_BINARY
+# The contracts judge actions by the ledger's own policy.
+KNOMOSIS_POLICY_TABLE="$("${KNOMOSIS_PRODUCTION_BINARY}" policy-table | sed -n 's/^encoding //p')"
+export KNOMOSIS_POLICY_TABLE
 # Nothing is looked up on public servers.
 export FOUNDRY_OFFLINE=true
 

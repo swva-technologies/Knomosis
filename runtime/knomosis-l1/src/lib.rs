@@ -27,6 +27,9 @@
 //! turn go to L1 in a batch of their own, for which the key needs no seat
 //! (`relayer`).
 //!
+//! For a turn that has closed, [`refutation`] puts together what L1 has to be
+//! shown to run any segment of it.
+//!
 //! The promises are all it keeps: the kernel says which turn it wants next,
 //! and L1 what is posted.  What it trusts is the L1 node it asks, which should
 //! be the operator's own.
@@ -43,5 +46,6 @@ pub mod follower;
 pub mod poster;
 #[cfg(unix)]
 pub mod promises;
+pub mod refutation;
 #[cfg(unix)]
 mod relayer;

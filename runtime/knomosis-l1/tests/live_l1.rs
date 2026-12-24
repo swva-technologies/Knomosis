@@ -52,7 +52,7 @@ fn sequencers_take_turns() {
     let nodes = [0, 1].map(|i: usize| {
         let dir = dirs[i].path();
         l1.enter(owners[i], i.try_into().unwrap());
-        let started = start(&binary, dir);
+        let started = start(&binary, dir, &l1.deployment);
         l1.announce(owners[i], &started.peers.to_string());
         l1.follow(dir, Some(Poster::new(seat(i))));
         started
@@ -102,7 +102,10 @@ fn sequencers_take_turns() {
     };
     let act = |nonce: u128, turn: u64| {
         let first = start_of(turn);
-        let answer = submit_when_open(nodes[0].clients, &freeze(&key, ACCOUNT, nonce));
+        let answer = submit_when_open(
+            nodes[0].clients,
+            &freeze(&key, ACCOUNT, nonce, &l1.deployment),
+        );
         assert_eq!(answer, (0, (first + 1).to_string()), "turn {turn}");
         assert_eq!(inbox.slots(turn).unwrap(), 0, "turn {turn} is not posted");
         for node in &nodes {
@@ -162,7 +165,7 @@ fn sequencers_take_turns() {
     // the same ledger once the turns are closed.  It relays.
     l1.mine_to((turn + 2) * TURN_BLOCKS + 25);
     let dir = tempfile::tempdir().unwrap();
-    let reader = start(&binary, dir.path());
+    let reader = start(&binary, dir.path(), &l1.deployment);
     l1.follow(dir.path(), Some(Poster::new(stranger).relaying()));
     for turn in first_turn..=turn {
         let after = root(&nodes[0], start_of(turn + 1));
@@ -188,7 +191,10 @@ fn sequencers_take_turns() {
                 .is_some_and(|(open, _)| open == silent)
         });
     }
-    let answer = submit_when_open(reader.clients, &freeze(&key, ACCOUNT, nonce));
+    let answer = submit_when_open(
+        reader.clients,
+        &freeze(&key, ACCOUNT, nonce, &l1.deployment),
+    );
     assert_eq!(answer, (0, (start_of(silent) + 1).to_string()));
     l1.mine_to((silent + 1) * TURN_BLOCKS + 24);
     l1.next_base_fee(20);
@@ -220,4 +226,14 @@ fn sequencers_take_turns() {
         assert!(entry.events.iter().any(paid), "{entry:?}");
     }
     assert_eq!(entries.len(), posters.len());
+
+    // Whoever watches can show L1 all that ran.  Its contract reaches the
+    // ledger's roots, and refutes any other.
+    let turns = first_turn - PERIOD_TURNS / 2..=relayed;
+    let filled = turns.filter(|turn| inbox.slots(*turn).unwrap() != 0);
+    let judged = filled.map(|turn| l1.judge(&reader.process, turn));
+    let judged: usize = judged.sum();
+    // Four keys and a deposit, an action in each turn, and the relayed one.
+    let acted = usize::try_from(turn + 1 - first_turn).unwrap();
+    assert_eq!(judged, 4 + 1 + acted + 1);
 }

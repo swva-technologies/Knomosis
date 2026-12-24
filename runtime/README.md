@@ -88,8 +88,7 @@ it needs.  Current state:
   * **`knomosis-blob`** — action data in EIP-4844 blobs
     (`docs/planning/blob_da_design.md`).  Library.  Makes the
     commitments and proofs L1 checks, with `c-kzg`; what a blob holds is
-    written by Lean.  For `knomosis-l1` and the watcher; the host does
-    not link it.
+    written by Lean.  For `knomosis-l1`; the host does not link it.
   * **`knomosis-event-stream`** — RH-D, the host's event stream
     (`docs/abi.md` §11).  Library.  Its frames and a client.  Every
     entry comes at once; marks say what is final and what L1 took back.
@@ -253,6 +252,7 @@ runtime/
 │   │   ├── promises.rs              — what was promised, on disk
 │   │   ├── poster.rs                — posts a seat's turns, and draws
 │   │   ├── relayer.rs               — brings what no holder ran to L1
+│   │   ├── refutation.rs            — what L1 is shown to run a segment
 │   │   ├── transaction.rs           — L1 transactions, with blobs or without
 │   │   └── main.rs                  — the command line
 │   └── tests/
