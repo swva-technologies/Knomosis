@@ -54,7 +54,7 @@ library SlotReader {
 
     /// @dev Field elements in a slot, and the bytes of an action they carry.
     uint256 private constant ELEMENTS = 4;
-    uint256 private constant CONTENT = 123;
+    uint256 internal constant CONTENT = 123;
 
     uint256 private constant SIGNATURE = 65;
     uint256 private constant KEY = 33;

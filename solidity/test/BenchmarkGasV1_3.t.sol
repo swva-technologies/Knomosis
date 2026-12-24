@@ -19,6 +19,7 @@ import {StepVMRootProbeHarness} from "test/utils/StepVMRootProbeHarness.sol";
 import {WithdrawalFlowHarness} from "test/utils/WithdrawalFlowHarness.sol";
 import {MockBoldOz} from "test/utils/MockBoldOz.sol";
 import {MockLiquityV2TroveManager} from "test/utils/MockLiquityV2.sol";
+import {OpenChain} from "./utils/OpenChain.sol";
 
 /// @title InactiveMigration
 /// @notice Minimal stand-in for a deployed-but-not-yet-activated
@@ -241,6 +242,11 @@ abstract contract BenchmarkGasV1_3Base is Test, BoldTestSupport {
     {
         uint64[] memory rids = new uint64[](0);
         address[] memory toks = new address[](0);
+        // The bridge comes right after the inbox.
+        OpenChain chain = new OpenChain();
+        KnomosisInbox recorder = new KnomosisInbox(
+            chain, chain, vm.computeCreateAddress(address(this), vm.getNonce(address(this)) + 1)
+        );
         return new KnomosisBridge(
             KnomosisBridge.ConstructorArgs({
                 knomosisVersionTag: keccak256("knomosis-gas-benchmark-v1_3"),
@@ -252,11 +258,12 @@ abstract contract BenchmarkGasV1_3Base is Test, BoldTestSupport {
                 maxRedemptionWindowBlocks: 50,
                 maxAttestationStaleBlocks: 200,
                 cooldownBlocks: 50,
-                tvlCap: type(uint256).max,
+                tvlCap: 2 ** 192,
+                inbox: recorder,
                 minFeeBps: 0,
                 maxFeeBps: 5000,
                 boldTokenAddress: BOLD,
-                boldTvlCap: type(uint256).max,
+                boldTvlCap: 2 ** 192,
                 boldCircuitBreaker: BREAKER,
                 boldAdmin: BOLD_ADMIN,
                 enableLiquityAutoCircuitTrigger: true,
@@ -289,10 +296,10 @@ abstract contract BenchmarkGasV1_3Base is Test, BoldTestSupport {
     function _seedPool(KnomosisBridge b) internal {
         vm.deal(lp, LP_ETH_DEPOSIT);
         vm.prank(lp);
-        b.depositETHWithFee{value: LP_ETH_DEPOSIT}(LP_FEE_BPS);
+        b.depositETHWithFee{value: LP_ETH_DEPOSIT}(LP_ETH_DEPOSIT, LP_FEE_BPS);
         _mintApprove(b, lp, LP_BOLD_DEPOSIT);
         vm.prank(lp);
-        b.depositERC20(BOLD_RID, IERC20(BOLD), LP_BOLD_DEPOSIT);
+        b.depositERC20(BOLD_RID, IERC20(BOLD), LP_BOLD_DEPOSIT, 0);
     }
 }
 
@@ -332,9 +339,9 @@ contract BenchmarkGasV1_3DepositsTest is BenchmarkGasV1_3Base {
         vm.prank(bob);
         MockBoldOz(BOLD).approve(address(bridge), BENCH_BOLD_AMOUNT);
         vm.prank(bob);
-        bridge.depositETHWithFee{value: BENCH_ETH_AMOUNT}(BENCH_FEE_BPS);
+        bridge.depositETHWithFee{value: BENCH_ETH_AMOUNT}(BENCH_ETH_AMOUNT, BENCH_FEE_BPS);
         vm.prank(bob);
-        bridge.depositERC20(BOLD_RID, IERC20(BOLD), BENCH_BOLD_AMOUNT);
+        bridge.depositERC20(BOLD_RID, IERC20(BOLD), BENCH_BOLD_AMOUNT, 0);
         vm.prank(bob);
         MockBoldOz(BOLD).approve(address(bridge), BENCH_BOLD_AMOUNT);
 
@@ -361,7 +368,7 @@ contract BenchmarkGasV1_3DepositsTest is BenchmarkGasV1_3Base {
             alice,
             address(bridge),
             BENCH_ETH_AMOUNT,
-            abi.encodeCall(bridge.depositETH, ()),
+            abi.encodeCall(bridge.depositETH, (BENCH_ETH_AMOUNT)),
             true
         );
     }
@@ -373,7 +380,7 @@ contract BenchmarkGasV1_3DepositsTest is BenchmarkGasV1_3Base {
             alice,
             address(bridge),
             BENCH_ETH_AMOUNT,
-            abi.encodeCall(bridge.depositETHWithFee, (BENCH_FEE_BPS)),
+            abi.encodeCall(bridge.depositETHWithFee, (BENCH_ETH_AMOUNT, BENCH_FEE_BPS)),
             true
         );
     }
@@ -385,7 +392,7 @@ contract BenchmarkGasV1_3DepositsTest is BenchmarkGasV1_3Base {
             bob,
             address(bridge),
             BENCH_ETH_AMOUNT,
-            abi.encodeCall(bridge.depositETHWithFee, (BENCH_FEE_BPS)),
+            abi.encodeCall(bridge.depositETHWithFee, (BENCH_ETH_AMOUNT, BENCH_FEE_BPS)),
             true
         );
     }
@@ -399,7 +406,7 @@ contract BenchmarkGasV1_3DepositsTest is BenchmarkGasV1_3Base {
             address(bridge),
             0,
             abi.encodeCall(
-                bridge.depositERC20, (BOLD_RID, IERC20(BOLD), BENCH_BOLD_AMOUNT)
+                bridge.depositERC20, (BOLD_RID, IERC20(BOLD), BENCH_BOLD_AMOUNT, 0)
             ),
             true
         );
@@ -413,7 +420,7 @@ contract BenchmarkGasV1_3DepositsTest is BenchmarkGasV1_3Base {
             address(bridge),
             0,
             abi.encodeCall(
-                bridge.depositERC20, (BOLD_RID, IERC20(BOLD), BENCH_BOLD_AMOUNT)
+                bridge.depositERC20, (BOLD_RID, IERC20(BOLD), BENCH_BOLD_AMOUNT, 0)
             ),
             true
         );
@@ -428,7 +435,7 @@ contract BenchmarkGasV1_3DepositsTest is BenchmarkGasV1_3Base {
             address(bridge),
             0.001 ether,
             abi.encodeCall(
-                bridge.depositERC20, (BOLD_RID, IERC20(BOLD), BENCH_BOLD_AMOUNT)
+                bridge.depositERC20, (BOLD_RID, IERC20(BOLD), BENCH_BOLD_AMOUNT, 0.0005 ether)
             ),
             true
         );
@@ -486,7 +493,7 @@ contract BenchmarkGasV1_3DepositsTest is BenchmarkGasV1_3Base {
         uint256 tvlBefore = bridge.totalLockedValue();
         uint256 aliceEthBefore = alice.balance;
         vm.prank(alice);
-        bridge.depositETHWithFee{value: BENCH_ETH_AMOUNT}(BENCH_FEE_BPS);
+        bridge.depositETHWithFee{value: BENCH_ETH_AMOUNT}(BENCH_ETH_AMOUNT, BENCH_FEE_BPS);
         assertEq(bridge.depositNonce(alice), 1, "nonce bumped");
         assertEq(bridge.totalLockedValue(), tvlBefore + BENCH_ETH_AMOUNT, "TVL grew by deposit");
         assertEq(
@@ -495,7 +502,7 @@ contract BenchmarkGasV1_3DepositsTest is BenchmarkGasV1_3Base {
 
         uint256 boldTvlBefore = bridge.boldTotalLockedValue();
         vm.prank(bob);
-        bridge.depositERC20(BOLD_RID, IERC20(BOLD), BENCH_BOLD_AMOUNT);
+        bridge.depositERC20(BOLD_RID, IERC20(BOLD), BENCH_BOLD_AMOUNT, 0);
         assertEq(
             bridge.boldTotalLockedValue(),
             boldTvlBefore + BENCH_BOLD_AMOUNT,
@@ -544,7 +551,7 @@ contract BenchmarkGasV1_3MigrationWiredTest is BenchmarkGasV1_3Base {
         // mirroring the unwired repeat-shape scenario so the
         // wired-vs-unwired delta is the ONLY difference.
         vm.prank(bob);
-        bridge.depositETHWithFee{value: BENCH_ETH_AMOUNT}(BENCH_FEE_BPS);
+        bridge.depositETHWithFee{value: BENCH_ETH_AMOUNT}(BENCH_ETH_AMOUNT, BENCH_FEE_BPS);
     }
 
     /// @notice `depositETHWithFee`, repeat shape, on a migration-wired
@@ -556,7 +563,7 @@ contract BenchmarkGasV1_3MigrationWiredTest is BenchmarkGasV1_3Base {
             bob,
             address(bridge),
             BENCH_ETH_AMOUNT,
-            abi.encodeCall(bridge.depositETHWithFee, (BENCH_FEE_BPS)),
+            abi.encodeCall(bridge.depositETHWithFee, (BENCH_ETH_AMOUNT, BENCH_FEE_BPS)),
             true
         );
     }
@@ -573,7 +580,7 @@ contract BenchmarkGasV1_3MigrationWiredTest is BenchmarkGasV1_3Base {
     ///         only fires once the successor ACTIVATES).
     function test_sanity_migrationWiredEffects() public {
         vm.prank(bob);
-        bridge.depositETHWithFee{value: BENCH_ETH_AMOUNT}(BENCH_FEE_BPS);
+        bridge.depositETHWithFee{value: BENCH_ETH_AMOUNT}(BENCH_ETH_AMOUNT, BENCH_FEE_BPS);
         assertEq(bridge.depositNonce(bob), 2, "wired deposit succeeded");
     }
 }
@@ -630,7 +637,7 @@ contract BenchmarkGasV1_3BreakerTest is BenchmarkGasV1_3Base {
     function test_sanity_breakerEffects() public {
         assertFalse(bridge.boldCircuitClosed(), "circuit starts open");
         assertFalse(bridge.ammDisabled(), "AMM starts enabled");
-        assertEq(bridge.boldTvlCap(), type(uint256).max, "cap starts at max");
+        assertEq(bridge.boldTvlCap(), 2 ** 192, "cap starts at max");
 
         vm.prank(BREAKER);
         bridge.closeBoldCircuit();
@@ -839,10 +846,10 @@ contract BenchmarkGasV1_3WithdrawalsTest is BenchmarkGasV1_3Base, WithdrawalFlow
         // non-zero shape.
         vm.deal(alice, 1000 ether);
         vm.prank(alice);
-        bridge.depositETHWithFee{value: 2 ether}(BENCH_FEE_BPS);
+        bridge.depositETHWithFee{value: 2 ether}(2 ether, BENCH_FEE_BPS);
         _mintApprove(bridge, alice, 100 ether);
         vm.prank(alice);
-        bridge.depositERC20(BOLD_RID, IERC20(BOLD), 100 ether);
+        bridge.depositERC20(BOLD_RID, IERC20(BOLD), 100 ether, 0);
         // Residual BOLD so the recipient's balance write on redemption is
         // the typical non-zero -> non-zero shape.
         MockBoldOz(BOLD).mint(alice, 50 ether);
@@ -991,10 +998,11 @@ contract BenchmarkGasV1_3DisasterRecoveryTest is BenchmarkGasV1_3Base {
         signers[4] = DR_BACKUP;
         // Production predicted-address wiring, cycle broken BRIDGE-FIRST so
         // the multisig sees a code-bearing bridge (it now rejects a codeless
-        // bridge): the multisig lands at nonce + 1 and the bridge binds that
+        // bridge): the multisig lands at nonce + 3, after the bridge and the
+        // two contracts it records deposits in, and the bridge binds that
         // predicted multisig address as `ammDisasterRecovery`.
         address predictedMultisig =
-            vm.computeCreateAddress(address(this), vm.getNonce(address(this)) + 1);
+            vm.computeCreateAddress(address(this), vm.getNonce(address(this)) + 3);
         bridge = _deployBridgeWithRecovery(address(0), predictedMultisig);
         multisig = new KnomosisAmmDisasterRecoveryMultisig(address(bridge), signers, 3);
         _seedPool(bridge);
@@ -1203,15 +1211,17 @@ contract BenchmarkGasV1_3InboxTest is BenchmarkGasV1_3Base, IKnomosisClaimChain,
 
     KnomosisInbox internal inbox;
     uint256 public marker;
+    uint256 public constant closed = 0;
 
     function setUp() public {
         vm.prevrandao(uint256(2));
-        inbox = new KnomosisInbox(this, this);
+        inbox = new KnomosisInbox(this, this, address(0));
         _reach(60);
         _withBlob();
         vm.prank(SEQUENCER);
         inbox.post(60, SEGMENTS);
-        marker = 2;
+        inbox.enqueue(_transfer(), 100);
+        marker = 3;
         _reach(60 + LAP);
     }
 
@@ -1252,6 +1262,26 @@ contract BenchmarkGasV1_3InboxTest is BenchmarkGasV1_3Base, IKnomosisClaimChain,
             SNAP_GROUP, "inboxPost_fullBlob", 21_000 + _calldataGas(data) + gas.gasTotalUsed
         );
         vm.snapshotValue(SNAP_GROUP, "inboxPost_fullBlob.calldata_gas", _calldataGas(data));
+    }
+
+    /// @dev A transfer in its short form.
+    function _transfer() internal pure returns (bytes memory) {
+        return hex"0000021027021127080000b2d3595bf006";
+    }
+
+    /// @notice One queued transfer by somebody who has an account, over an
+    ///         entry of an earlier lap.  The fee comes on top.
+    function test_gas_inboxEnqueue_transfer() public {
+        vm.roll(inbox.START() + (60 + LAP) * 30 + 1);
+        bytes memory data = abi.encodeCall(KnomosisInbox.enqueue, (_transfer(), 100 + LAP));
+        (bool ok,) = address(inbox).call(data);
+        Vm.Gas memory gas = vm.lastCallGas();
+        assertTrue(ok);
+        assertEq(gas.gasRefunded, 0, "no refund");
+        vm.snapshotValue(
+            SNAP_GROUP, "inboxEnqueue_transfer", 21_000 + _calldataGas(data) + gas.gasTotalUsed
+        );
+        vm.snapshotValue(SNAP_GROUP, "inboxEnqueue_transfer.calldata_gas", _calldataGas(data));
     }
 
     function test_sanity_inboxScenarioAssumptions() public {

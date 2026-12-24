@@ -2514,11 +2514,10 @@ count stated:
     `DoubleApplyConcatBadCount(uint64 declared, uint64 expected)`
     (added by audit-3; rejects malformed
     `_runDoubleApplyFromConcat` blobs).
-  * `KnomosisIdentityRegistry` (5):
+  * `KnomosisIdentityRegistry` (4):
     `PubkeyAddressMismatch(address expected, address derived)`,
     `WrongPubkeyLength(uint256 actual)`,
-    `AlreadyRegistered(address actor)`,
-    `NotRegistered(address actor)`, `ZeroVersionTag`.
+    `AlreadyRegistered(address actor)`, `ZeroVersionTag`.
   * `KnomosisSequencerStake` (10): `NotSequencer`,
     `NotDisputeVerifier`, `InsufficientStake`,
     `WithdrawDuringOpenDispute`,
@@ -2765,6 +2764,19 @@ the name says otherwise.
 | `SEGMENT_SLOTS` | 8 | slots one refutation runs |
 | `TURN_SLOTS` | 3,272 | slots of a turn |
 
+`KnomosisInbox` has those of its queue and its deposits.  The first four
+are Lean's (`LegalKernel/Bridge/Inbox.lean`), held by the
+`inbox_queue.json` corpus.
+
+| Constant | Value | Meaning |
+|----------|------:|---------|
+| `QUEUE_SLOTS` | 104 | slots a turn has for queued actions |
+| `DEPOSIT_SLOTS` | 96 | slots a turn has for deposits, one each |
+| `DELAY_BLOCKS` | 64 | an entry waits at least this long for its turn to open |
+| first account | 4 | the first number an address gets |
+| `HORIZON_TURNS` | 60 | how many turns ahead an entry may be placed |
+| `SLOT_GAS` | 20,000 | L1 gas a slot costs, times `(9/8)` for every turn the entry waits because of those before it |
+
 `MAX_RECIPIENTS_PER_BULK_ACTION` is 256 (`LegalKernel/Laws/BulkBound.lean`).
 
 ### 15.2 Entry points
@@ -2774,6 +2786,18 @@ the name says otherwise.
   * `post(uint256 turn, uint256 segments)` — records the blobs of the
     transaction as the turn's batch of `segments` segments.  Only the
     turn's holder, only in the turn, once.
+  * `enqueue(bytes action, uint256 latest) payable` — queues an action, in
+    the short form of `docs/planning/blob_da_design.md` §4 and at most ten
+    slots long (1,230 bytes), for the caller's own account.  It runs in the
+    first turn that opens 64 blocks later and has room for it.  Reverts with `NoPlace` if
+    that turn is after `latest` or more than 60 turns ahead, and with
+    `FeeTooLow(fee)`; what the call brings above the fee goes back.  The
+    action needs no signature, nonce or budget.
+  * `deposit(address owner, uint64 resource, uint256 forOwner, uint256 forPool, uint256 seed) payable`
+    — records a deposit.  Only the bridge, whose deposit functions call it.
+  * `quote(uint256 slots) view returns (uint256 turn, uint256 first, uint256 fee)`,
+    `depositFee() view returns (uint256)`,
+    `accountOf(address) view returns (uint64)`
   * `draw()` — draws the holders of the next period from L1's randomness,
     if no posting has.
   * `repost(uint256 period, bool restart, Posting[] postings)` — proves the
@@ -2783,7 +2807,9 @@ the name says otherwise.
     `slots(uint256 turn) view`, `hasBatch(uint256 period) view`,
     `reposted(uint256 period) view`, `drawOf(uint256 period) view` — what
     the claim chain, the refuter and the seats read.  `record` is the ABI
-    encoding of the turn's `Posting`, which the stored word commits to.
+    encoding of the `Entry` or `Posting` that holds the slot; what is stored
+    commits to it.  A turn has the queue's slots first, then the deposits',
+    each rounded up to a whole segment, then the posting's.
 
 `KnomosisClaimChain` (one per deployment; it has no owner).  A `Claim` is
 the calldata of a claim, which the stored hash commits to:
@@ -2892,6 +2918,11 @@ the calldata of a claim, which the stored hash commits to:
 
 `KnomosisInbox`:
   * `Posted(uint256 indexed turn, Posting posting)`
+  * `Queued(uint256 indexed turn, uint64 indexed account, Entry entry, bytes action)`
+  * `Deposited(uint256 indexed turn, uint64 indexed id, Entry entry, bytes action)`
+    — `id` is the deposit's number on the ledger, and `action` the
+    `deposit` or `depositWithFee` that credits it.
+  * `AccountGiven(address indexed owner, uint64 indexed account)`
   * `Drawn(uint256 indexed period, uint256 draw)`
   * `Reposted(uint256 indexed period, uint256 since)`
 
@@ -3147,8 +3178,10 @@ deposit events translate to no action, per the Lean-mirror default):
         64-byte uncompressed point, because that is what hashes to the
         registrant's address; the L1 decoder compresses it and refuses
         any other length.
-  * `Revoked(address indexed actor)` → no L2 action today.  Key
-    revocation moves to the L1 queue (plan units DA.6a to DA.6c).
+
+An address registers once.  It replaces that key on L2 with a signed
+`replaceKey`, and disables or replaces it without a signature by queueing
+a `replaceKey` in `KnomosisInbox`; the empty key disables.
 
 The ABI selector + topic-hash pin lives in
 `runtime/knomosis-l1-ingest/src/events.rs`.

@@ -6,6 +6,7 @@ import {BoldTestSupport} from "test/utils/BoldTestSupport.sol";
 import {DepositEventDecoder} from "test/utils/DepositEventDecoder.sol";
 import {FeeSplitMath} from "test/utils/FeeSplitMath.sol";
 import {CrossCheckFramework} from "./Framework.t.sol";
+import {freeInbox} from "../utils/FreeInbox.sol";
 
 /// @title DepositFeeSplitCrossCheck
 /// @notice Solidity-side consumer of `deposit_fee_split.json`, which the
@@ -122,7 +123,7 @@ contract DepositFeeSplitCrossCheck is CrossCheckFramework, DepositEventDecoder, 
             // casting to 'uint16' is safe because the test above bounds
             // both corpus columns below 2^16.
             // forge-lint: disable-next-line(unsafe-typecast)
-            try bridge.depositETHWithFee{value: e.msgValue}(uint16(e.feeBps)) {}
+            try bridge.depositETHWithFee{value: e.msgValue}(e.msgValue, uint16(e.feeBps)) {}
             catch (bytes memory err) {
                 recordFailure(string.concat("depositETHWithFee reverted ", describeRevert(err)));
                 continue;
@@ -148,11 +149,12 @@ contract DepositFeeSplitCrossCheck is CrossCheckFramework, DepositEventDecoder, 
                 maxRedemptionWindowBlocks: 50,
                 maxAttestationStaleBlocks: 200,
                 cooldownBlocks: 50,
-                tvlCap: type(uint256).max,
+                tvlCap: 2 ** 192,
+                inbox: freeInbox(),
                 minFeeBps: 0,
                 maxFeeBps: 5000,
                 boldTokenAddress: BOLD,
-                boldTvlCap: type(uint256).max,
+                boldTvlCap: 2 ** 192,
                 boldCircuitBreaker: address(0xB12E6B6E),
                 boldAdmin: address(0xAD814),
                 enableLiquityAutoCircuitTrigger: false,

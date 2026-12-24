@@ -453,10 +453,6 @@ theorem deposit_never_reapplied_witness : witness_type% Runtime.deposit_never_re
 
 /-! ## DA.6a: the L1 inbox -/
 
-/-- The queue's range in a turn: 104 slots, and an entry takes ten at the
-    most. -/
-def queueLane : Lane := ⟨104, 10, by decide⟩
-
 /-- Three calls: address 11 twice, with one from address 12 between them. -/
 def inboxWitnessCalls : List InboxCall :=
   [⟨⟨11, by decide⟩, .replaceKey 4 .empty, 0, 60⟩,

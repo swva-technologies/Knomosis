@@ -31,7 +31,6 @@
 //! time via `EventTopic::compute`):
 //!
 //!   * `RegisteredECDSA(address indexed actor, bytes pubkey)`
-//!   * `Revoked(address indexed actor)`
 //!   * `DepositInitiated(address indexed depositor, uint64 indexed resourceId, address token, uint256 amount, uint64 depositorNonce, bytes32 receiptHash)`
 //!
 //! ## ABI decoding
@@ -67,12 +66,6 @@ pub type TopicHash = [u8; 32];
 pub const REGISTERED_ECDSA_TOPIC: TopicHash = [
     0xce, 0x31, 0xc5, 0x0c, 0x89, 0x2e, 0x89, 0x43, 0x2f, 0x74, 0x80, 0x0e, 0x82, 0x6e, 0x0b, 0xb0,
     0x76, 0xfe, 0x2a, 0x8b, 0x7d, 0xc9, 0x4c, 0xdc, 0xb4, 0x00, 0x48, 0x03, 0xab, 0x13, 0x71, 0x91,
-];
-
-/// Compile-time-pinned `keccak256` topic-0 hash for `Revoked(address)`.
-pub const REVOKED_TOPIC: TopicHash = [
-    0xb6, 0xfa, 0x8b, 0x8b, 0xd5, 0xea, 0xb6, 0x0f, 0x29, 0x2e, 0xca, 0x87, 0x6e, 0x3e, 0xf9, 0x07,
-    0x22, 0x27, 0x5b, 0x78, 0x53, 0x09, 0xd8, 0x4b, 0x1d, 0xe1, 0x13, 0xce, 0x0b, 0x8c, 0x4e, 0x74,
 ];
 
 /// Compile-time-pinned `keccak256` topic-0 hash for
@@ -142,8 +135,6 @@ pub struct RawLog {
 pub enum EventTopic {
     /// `RegisteredECDSA(address indexed actor, bytes pubkey)`.
     RegisteredEcdsa,
-    /// `Revoked(address indexed actor)`.
-    Revoked,
     /// `DepositInitiated(address indexed depositor, uint64 indexed
     /// resourceId, address token, uint256 amount, uint64
     /// depositorNonce, bytes32 receiptHash)`.
@@ -170,7 +161,6 @@ impl EventTopic {
     pub const fn signature(self) -> &'static str {
         match self {
             Self::RegisteredEcdsa => "RegisteredECDSA(address,bytes)",
-            Self::Revoked => "Revoked(address)",
             Self::DepositInitiated => {
                 // Note: this matches the canonical encoding of the
                 // event in KnomosisBridge.sol.
@@ -205,7 +195,6 @@ impl EventTopic {
     pub const fn hash(self) -> TopicHash {
         match self {
             Self::RegisteredEcdsa => REGISTERED_ECDSA_TOPIC,
-            Self::Revoked => REVOKED_TOPIC,
             Self::DepositInitiated => DEPOSIT_INITIATED_TOPIC,
             Self::DepositWithFeeInitiated => DEPOSIT_WITH_FEE_INITIATED_TOPIC,
             Self::AmmDisabled => AMM_DISABLED_TOPIC,
@@ -216,12 +205,11 @@ impl EventTopic {
     /// recognised.  Used by the decoder to dispatch on `topics[0]`.
     #[must_use]
     pub fn from_hash(hash: &TopicHash) -> Option<Self> {
-        // Iterate; the five variants make this O(5) hashes per
+        // Iterate; the four variants make this O(4) hashes per
         // log decode — at L1 block rates (`< 100` logs/block in
         // practice) this is negligible.
         for variant in [
             Self::RegisteredEcdsa,
-            Self::Revoked,
             Self::DepositInitiated,
             Self::DepositWithFeeInitiated,
             Self::AmmDisabled,
@@ -253,20 +241,6 @@ pub enum IngestedEvent {
         /// contract logs the 64-byte uncompressed point;
         /// [`decode_event`] compresses it.
         pubkey: Vec<u8>,
-        /// L1 block number.
-        block_number: u64,
-        /// L1 transaction hash.
-        tx_hash: TopicHash,
-        /// Log index within the transaction.
-        log_index: u64,
-    },
-    /// `Revoked` — an actor revoked their registration.
-    /// `Bridge.Ingest.ingest` returns `none` for this variant;
-    /// the translator emits no `Action` and the event is
-    /// recorded only in the watcher's audit log.
-    Revoked {
-        /// The Ethereum address that was revoked.
-        actor: EthAddress,
         /// L1 block number.
         block_number: u64,
         /// L1 transaction hash.
@@ -364,12 +338,6 @@ impl IngestedEvent {
                 log_index,
                 ..
             }
-            | Self::Revoked {
-                block_number,
-                tx_hash,
-                log_index,
-                ..
-            }
             | Self::DepositInitiated {
                 block_number,
                 tx_hash,
@@ -396,7 +364,6 @@ impl IngestedEvent {
     pub fn variant_name(&self) -> &'static str {
         match self {
             Self::RegisteredEcdsa { .. } => "RegisteredECDSA",
-            Self::Revoked { .. } => "Revoked",
             Self::DepositInitiated { .. } => "DepositInitiated",
             Self::DepositWithFeeInitiated { .. } => "DepositWithFeeInitiated",
             Self::AmmDisabled { .. } => "AmmDisabled",
@@ -646,23 +613,6 @@ pub fn decode_event(log: &RawLog) -> Result<Option<IngestedEvent>, DecodeError> 
                 log_index: log.log_index,
             }))
         }
-        EventTopic::Revoked => {
-            // Topics: [signature_hash, actor].  Data: empty.
-            if log.topics.len() != 2 {
-                return Err(DecodeError::TopicCountMismatch {
-                    event: "Revoked",
-                    expected: 2,
-                    actual: log.topics.len(),
-                });
-            }
-            let actor = decode_abi_address(&log.topics[1], "topic 1")?;
-            Ok(Some(IngestedEvent::Revoked {
-                actor,
-                block_number: log.block_number,
-                tx_hash: log.tx_hash,
-                log_index: log.log_index,
-            }))
-        }
         EventTopic::DepositInitiated => {
             // Topics: [signature_hash, depositor, resourceId].
             // Data: address token + uint256 amount + uint64
@@ -769,11 +719,10 @@ mod tests {
         out
     }
 
-    /// The five enumerated event topics.  Single source of truth for
+    /// The four enumerated event topics.  Single source of truth for
     /// the topic-iterating tests below.
-    const ALL_TOPICS: [EventTopic; 5] = [
+    const ALL_TOPICS: [EventTopic; 4] = [
         EventTopic::RegisteredEcdsa,
-        EventTopic::Revoked,
         EventTopic::DepositInitiated,
         EventTopic::DepositWithFeeInitiated,
         EventTopic::AmmDisabled,
@@ -1033,31 +982,6 @@ mod tests {
         ));
     }
 
-    /// `decode_event` rejects a `Revoked` event with non-empty
-    /// data that doesn't change decoding (Revoked has no data
-    /// fields, so extra data is ignored).
-    #[test]
-    fn decode_event_revoked() {
-        let actor_bytes = [0x12u8; 20];
-        let mut actor_topic = [0u8; 32];
-        actor_topic[12..32].copy_from_slice(&actor_bytes);
-        let log = RawLog {
-            address: EthAddress::ZERO,
-            topics: vec![EventTopic::Revoked.hash(), actor_topic],
-            data: vec![],
-            block_number: 200,
-            tx_hash: [0xbb; 32],
-            log_index: 1,
-        };
-        let decoded = decode_event(&log).unwrap().unwrap();
-        match decoded {
-            IngestedEvent::Revoked { actor, .. } => {
-                assert_eq!(actor.as_bytes(), &actor_bytes);
-            }
-            _ => panic!("expected Revoked"),
-        }
-    }
-
     /// `decode_event` on a `DepositInitiated` payload.
     #[test]
     fn decode_event_deposit_initiated() {
@@ -1292,12 +1216,12 @@ mod tests {
     /// `variant_name` returns the human-readable label.
     #[test]
     fn variant_name() {
-        let e = IngestedEvent::Revoked {
-            actor: EthAddress::ZERO,
+        let e = IngestedEvent::AmmDisabled {
+            timestamp: [0; 32],
             block_number: 0,
             tx_hash: [0; 32],
             log_index: 0,
         };
-        assert_eq!(e.variant_name(), "Revoked");
+        assert_eq!(e.variant_name(), "AmmDisabled");
     }
 }

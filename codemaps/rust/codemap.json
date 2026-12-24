@@ -15,11 +15,11 @@
       "**/*.rs"
     ],
     "digest_algorithm": "sha256",
-    "source_digest": "1fa85573ddd29b8d02d5b2ec314d2ae20299b7de3546a6e0726cffa633296b05"
+    "source_digest": "7e21205f42b86146f72dca014c16cdf37918fdc48443bef18be394efc8cc8b0f"
   },
   "summary": {
     "module_count": 187,
-    "declaration_count": 4781
+    "declaration_count": 4777
   },
   "modules": [
     {
@@ -40844,26 +40844,18 @@
     {
       "module": "runtime::knomosis-l1-ingest::src::events",
       "path": "runtime/knomosis-l1-ingest/src/events.rs",
-      "declaration_count": 55,
+      "declaration_count": 53,
       "declarations": [
         {
           "kind": "type",
           "name": "TopicHash",
-          "line": 60,
+          "line": 59,
           "called": []
         },
         {
           "kind": "const",
           "name": "REGISTERED_ECDSA_TOPIC",
-          "line": 66,
-          "called": [
-            "TopicHash"
-          ]
-        },
-        {
-          "kind": "const",
-          "name": "REVOKED_TOPIC",
-          "line": 72,
+          "line": 65,
           "called": [
             "TopicHash"
           ]
@@ -40871,7 +40863,7 @@
         {
           "kind": "const",
           "name": "DEPOSIT_INITIATED_TOPIC",
-          "line": 79,
+          "line": 72,
           "called": [
             "TopicHash"
           ]
@@ -40879,7 +40871,7 @@
         {
           "kind": "const",
           "name": "DEPOSIT_WITH_FEE_INITIATED_TOPIC",
-          "line": 86,
+          "line": 79,
           "called": [
             "TopicHash"
           ]
@@ -40887,7 +40879,7 @@
         {
           "kind": "const",
           "name": "AMM_DISABLED_TOPIC",
-          "line": 107,
+          "line": 100,
           "called": [
             "TopicHash"
           ]
@@ -40895,7 +40887,7 @@
         {
           "kind": "struct",
           "name": "RawLog",
-          "line": 118,
+          "line": 111,
           "called": [
             "EthAddress",
             "TopicHash",
@@ -40905,38 +40897,37 @@
         {
           "kind": "enum",
           "name": "EventTopic",
-          "line": 141,
+          "line": 134,
           "called": []
         },
         {
           "kind": "impl",
           "name": "EventTopic",
-          "line": 163,
+          "line": 154,
           "called": []
         },
         {
           "kind": "fn",
           "name": "signature",
-          "line": 169,
+          "line": 160,
           "called": []
         },
         {
           "kind": "fn",
           "name": "hash",
-          "line": 204,
+          "line": 194,
           "called": [
             "AMM_DISABLED_TOPIC",
             "DEPOSIT_INITIATED_TOPIC",
             "DEPOSIT_WITH_FEE_INITIATED_TOPIC",
             "REGISTERED_ECDSA_TOPIC",
-            "REVOKED_TOPIC",
             "TopicHash"
           ]
         },
         {
           "kind": "fn",
           "name": "from_hash",
-          "line": 217,
+          "line": 206,
           "called": [
             "TopicHash",
             "hash"
@@ -40945,7 +40936,7 @@
         {
           "kind": "enum",
           "name": "IngestedEvent",
-          "line": 242,
+          "line": 230,
           "called": [
             "EthAddress",
             "TopicHash",
@@ -40956,13 +40947,13 @@
         {
           "kind": "impl",
           "name": "IngestedEvent",
-          "line": 354,
+          "line": 328,
           "called": []
         },
         {
           "kind": "fn",
           "name": "origin_key",
-          "line": 358,
+          "line": 332,
           "called": [
             "TopicHash"
           ]
@@ -40970,13 +40961,13 @@
         {
           "kind": "fn",
           "name": "variant_name",
-          "line": 395,
+          "line": 363,
           "called": []
         },
         {
           "kind": "enum",
           "name": "DecodeError",
-          "line": 408,
+          "line": 375,
           "called": [
             "event",
             "len",
@@ -40986,7 +40977,7 @@
         {
           "kind": "fn",
           "name": "decode_abi_u64",
-          "line": 477,
+          "line": 444,
           "called": [
             "DecodeError",
             "Err",
@@ -40996,7 +40987,7 @@
         {
           "kind": "fn",
           "name": "decode_abi_address",
-          "line": 493,
+          "line": 460,
           "called": [
             "DecodeError",
             "Err",
@@ -41006,7 +40997,7 @@
         {
           "kind": "fn",
           "name": "read_slot",
-          "line": 509,
+          "line": 476,
           "called": [
             "DecodeError",
             "Err",
@@ -41019,7 +41010,7 @@
         {
           "kind": "fn",
           "name": "slot_to_u64",
-          "line": 526,
+          "line": 493,
           "called": [
             "DecodeError",
             "decode_abi_u64",
@@ -41029,7 +41020,7 @@
         {
           "kind": "fn",
           "name": "decode_abi_bytes",
-          "line": 538,
+          "line": 505,
           "called": [
             "DecodeError",
             "Err",
@@ -41043,13 +41034,13 @@
         {
           "kind": "const",
           "name": "UNCOMPRESSED_PUBKEY_LEN",
-          "line": 591,
+          "line": 558,
           "called": []
         },
         {
           "kind": "fn",
           "name": "compress_public_key",
-          "line": 598,
+          "line": 565,
           "called": [
             "COMPRESSED_PUBKEY_LEN",
             "DecodeError",
@@ -41062,7 +41053,7 @@
         {
           "kind": "fn",
           "name": "decode_event",
-          "line": 622,
+          "line": 589,
           "called": [
             "DecodeError",
             "Err",
@@ -41084,7 +41075,7 @@
         {
           "kind": "mod",
           "name": "tests",
-          "line": 750,
+          "line": 700,
           "called": [
             "DecodeError",
             "EventTopic",
@@ -41100,7 +41091,7 @@
         {
           "kind": "fn",
           "name": "keccak_of_signature",
-          "line": 761,
+          "line": 711,
           "called": [
             "EventTopic",
             "TopicHash",
@@ -41112,7 +41103,7 @@
         {
           "kind": "const",
           "name": "ALL_TOPICS",
-          "line": 773,
+          "line": 723,
           "called": [
             "EventTopic"
           ]
@@ -41120,7 +41111,7 @@
         {
           "kind": "fn",
           "name": "topic_constants_match_keccak_of_signature",
-          "line": 788,
+          "line": 737,
           "called": [
             "ALL_TOPICS",
             "hash",
@@ -41130,7 +41121,7 @@
         {
           "kind": "fn",
           "name": "topic_round_trip",
-          "line": 802,
+          "line": 751,
           "called": [
             "ALL_TOPICS",
             "hash"
@@ -41139,7 +41130,7 @@
         {
           "kind": "fn",
           "name": "topic_unknown_returns_none",
-          "line": 811,
+          "line": 760,
           "called": [
             "TopicHash"
           ]
@@ -41147,7 +41138,7 @@
         {
           "kind": "fn",
           "name": "topics_pairwise_distinct",
-          "line": 818,
+          "line": 767,
           "called": [
             "ALL_TOPICS",
             "len"
@@ -41156,7 +41147,7 @@
         {
           "kind": "fn",
           "name": "decode_address_low_20",
-          "line": 829,
+          "line": 778,
           "called": [
             "addr",
             "decode_abi_address"
@@ -41165,7 +41156,7 @@
         {
           "kind": "fn",
           "name": "decode_address_rejects_high_bits",
-          "line": 845,
+          "line": 794,
           "called": [
             "Err",
             "decode_abi_address"
@@ -41174,7 +41165,7 @@
         {
           "kind": "fn",
           "name": "decode_u64_low_8",
-          "line": 858,
+          "line": 807,
           "called": [
             "decode_abi_u64"
           ]
@@ -41182,7 +41173,7 @@
         {
           "kind": "fn",
           "name": "decode_u64_rejects_overflow",
-          "line": 874,
+          "line": 823,
           "called": [
             "Err",
             "decode_abi_u64",
@@ -41192,7 +41183,7 @@
         {
           "kind": "fn",
           "name": "decode_dynamic_bytes_empty",
-          "line": 885,
+          "line": 834,
           "called": [
             "bytes",
             "decode_abi_bytes",
@@ -41202,7 +41193,7 @@
         {
           "kind": "fn",
           "name": "decode_dynamic_bytes_short",
-          "line": 899,
+          "line": 848,
           "called": [
             "bytes",
             "decode_abi_bytes"
@@ -41211,7 +41202,7 @@
         {
           "kind": "fn",
           "name": "decode_event_no_topics",
-          "line": 915,
+          "line": 864,
           "called": [
             "Err",
             "RawLog",
@@ -41223,7 +41214,7 @@
         {
           "kind": "fn",
           "name": "decode_event_unknown_topic",
-          "line": 929,
+          "line": 878,
           "called": [
             "RawLog",
             "address",
@@ -41234,7 +41225,7 @@
         {
           "kind": "fn",
           "name": "decode_event_registered_ecdsa",
-          "line": 945,
+          "line": 894,
           "called": [
             "as_bytes",
             "assert_registration",
@@ -41246,7 +41237,7 @@
         {
           "kind": "fn",
           "name": "decode_event_registered_ecdsa_key_length",
-          "line": 962,
+          "line": 911,
           "called": [
             "Err",
             "decode_event",
@@ -41258,7 +41249,7 @@
         {
           "kind": "fn",
           "name": "registration_log",
-          "line": 973,
+          "line": 922,
           "called": [
             "RawLog",
             "actor",
@@ -41271,7 +41262,7 @@
         {
           "kind": "fn",
           "name": "assert_registration",
-          "line": 993,
+          "line": 942,
           "called": [
             "RawLog",
             "_",
@@ -41284,7 +41275,7 @@
         {
           "kind": "fn",
           "name": "decode_event_registered_ecdsa_topic_count",
-          "line": 1016,
+          "line": 965,
           "called": [
             "Err",
             "RawLog",
@@ -41297,23 +41288,8 @@
         },
         {
           "kind": "fn",
-          "name": "decode_event_revoked",
-          "line": 1039,
-          "called": [
-            "RawLog",
-            "_",
-            "actor",
-            "address",
-            "as_bytes",
-            "decode_event",
-            "hash",
-            "log"
-          ]
-        },
-        {
-          "kind": "fn",
           "name": "decode_event_deposit_initiated",
-          "line": 1062,
+          "line": 986,
           "called": [
             "RawLog",
             "_",
@@ -41329,7 +41305,7 @@
         {
           "kind": "fn",
           "name": "decode_event_deposit_with_fee_initiated",
-          "line": 1122,
+          "line": 1046,
           "called": [
             "EthAddress",
             "RawLog",
@@ -41343,7 +41319,7 @@
         {
           "kind": "fn",
           "name": "decode_event_amm_disabled",
-          "line": 1161,
+          "line": 1085,
           "called": [
             "RawLog",
             "address",
@@ -41355,7 +41331,7 @@
         {
           "kind": "fn",
           "name": "decode_event_amm_disabled_topic_count",
-          "line": 1191,
+          "line": 1115,
           "called": [
             "Err",
             "RawLog",
@@ -41369,7 +41345,7 @@
         {
           "kind": "fn",
           "name": "decode_event_amm_disabled_short_data",
-          "line": 1217,
+          "line": 1141,
           "called": [
             "RawLog",
             "address",
@@ -41381,7 +41357,7 @@
         {
           "kind": "fn",
           "name": "decode_event_deposit_with_fee_wrong_topic_count",
-          "line": 1232,
+          "line": 1156,
           "called": [
             "Err",
             "RawLog",
@@ -41395,7 +41371,7 @@
         {
           "kind": "fn",
           "name": "deposit_event_topics_are_distinct",
-          "line": 1259,
+          "line": 1183,
           "called": [
             "hash",
             "signature"
@@ -41404,7 +41380,7 @@
         {
           "kind": "fn",
           "name": "origin_key_extracts_triple",
-          "line": 1277,
+          "line": 1201,
           "called": [
             "actor",
             "event",
@@ -41414,10 +41390,8 @@
         {
           "kind": "fn",
           "name": "variant_name",
-          "line": 1293,
-          "called": [
-            "actor"
-          ]
+          "line": 1217,
+          "called": []
         }
       ]
     },
@@ -46494,7 +46468,7 @@
     {
       "module": "runtime::knomosis-l1-ingest::src::translation",
       "path": "runtime/knomosis-l1-ingest/src/translation.rs",
-      "declaration_count": 38,
+      "declaration_count": 36,
       "declarations": [
         {
           "kind": "struct",
@@ -46553,7 +46527,7 @@
         {
           "kind": "fn",
           "name": "deposit_id_from_receipt",
-          "line": 212,
+          "line": 207,
           "called": [
             "DepositId"
           ]
@@ -46561,7 +46535,7 @@
         {
           "kind": "fn",
           "name": "preview_ingest_materialising",
-          "line": 232,
+          "line": 227,
           "called": [
             "AddressBook",
             "IngestedEvent",
@@ -46578,7 +46552,7 @@
         {
           "kind": "fn",
           "name": "materialise_deposit_for",
-          "line": 277,
+          "line": 272,
           "called": [
             "Action",
             "ActorId",
@@ -46599,7 +46573,7 @@
         {
           "kind": "enum",
           "name": "CommitError",
-          "line": 306,
+          "line": 301,
           "called": [
             "ActorId"
           ]
@@ -46607,7 +46581,7 @@
         {
           "kind": "impl",
           "name": "From<crate::address_book::AssignError> for CommitError",
-          "line": 331,
+          "line": 326,
           "called": [
             "CommitError"
           ]
@@ -46615,13 +46589,13 @@
         {
           "kind": "fn",
           "name": "from",
-          "line": 332,
+          "line": 327,
           "called": []
         },
         {
           "kind": "fn",
           "name": "commit_assignment",
-          "line": 356,
+          "line": 351,
           "called": [
             "ActorId",
             "AddressBook",
@@ -46635,7 +46609,7 @@
         {
           "kind": "fn",
           "name": "preview_registration",
-          "line": 374,
+          "line": 369,
           "called": [
             "AddressBook",
             "EthAddress",
@@ -46655,7 +46629,7 @@
         {
           "kind": "mod",
           "name": "tests",
-          "line": 414,
+          "line": 409,
           "called": [
             "Action",
             "AddressBook",
@@ -46672,7 +46646,7 @@
         {
           "kind": "fn",
           "name": "ingest",
-          "line": 422,
+          "line": 417,
           "called": [
             "AddressBook",
             "IngestedEvent",
@@ -46689,7 +46663,7 @@
         {
           "kind": "fn",
           "name": "first_time_registration_emits_register_identity",
-          "line": 444,
+          "line": 439,
           "called": [
             "BRIDGE_ACTOR_ID",
             "_",
@@ -46708,7 +46682,7 @@
         {
           "kind": "fn",
           "name": "rotation_emits_replace_key",
-          "line": 473,
+          "line": 468,
           "called": [
             "_",
             "action",
@@ -46723,19 +46697,8 @@
         },
         {
           "kind": "fn",
-          "name": "revoked_emits_no_action",
-          "line": 512,
-          "called": [
-            "actor",
-            "event",
-            "ingest",
-            "is_empty"
-          ]
-        },
-        {
-          "kind": "fn",
           "name": "deposit_emits_no_action",
-          "line": 530,
+          "line": 509,
           "called": [
             "amount",
             "event",
@@ -46746,7 +46709,7 @@
         {
           "kind": "fn",
           "name": "deposit_with_fee_emits_no_action",
-          "line": 553,
+          "line": 532,
           "called": [
             "event",
             "ingest",
@@ -46756,7 +46719,7 @@
         {
           "kind": "fn",
           "name": "signer_is_always_bridge_actor",
-          "line": 575,
+          "line": 554,
           "called": [
             "BRIDGE_ACTOR_ID",
             "actor",
@@ -46768,7 +46731,7 @@
         {
           "kind": "fn",
           "name": "other_address_lookup_preserved",
-          "line": 612,
+          "line": 591,
           "called": [
             "_",
             "actor",
@@ -46779,7 +46742,7 @@
         {
           "kind": "fn",
           "name": "distinct_registrations_distinct_ids",
-          "line": 640,
+          "line": 619,
           "called": [
             "_",
             "actor",
@@ -46790,7 +46753,7 @@
         {
           "kind": "fn",
           "name": "nonce_passes_through",
-          "line": 674,
+          "line": 653,
           "called": [
             "actor",
             "addr",
@@ -46802,7 +46765,7 @@
         {
           "kind": "fn",
           "name": "preview_ingest_does_not_mutate_book",
-          "line": 693,
+          "line": 672,
           "called": [
             "Translated",
             "_",
@@ -46819,7 +46782,7 @@
         {
           "kind": "fn",
           "name": "preview_then_commit_materialises_assignment",
-          "line": 728,
+          "line": 707,
           "called": [
             "Translated",
             "actor",
@@ -46833,7 +46796,7 @@
         {
           "kind": "fn",
           "name": "preview_without_commit_allows_register_retry",
-          "line": 758,
+          "line": 737,
           "called": [
             "Translated",
             "action",
@@ -46847,25 +46810,14 @@
         {
           "kind": "fn",
           "name": "preview_rotation_does_not_emit_assignment",
-          "line": 816,
+          "line": 795,
           "called": [
             "Translated",
             "action",
             "actor",
             "address",
             "commit_assignment",
-            "preview_ingest"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "preview_revoked_returns_no_action",
-          "line": 855,
-          "called": [
-            "Translated",
-            "actor",
             "deposit_id_from_receipt",
-            "event",
             "preview_ingest",
             "preview_ingest_materialising"
           ]
@@ -46873,7 +46825,7 @@
         {
           "kind": "fn",
           "name": "be_amount",
-          "line": 873,
+          "line": 837,
           "called": [
             "to_be_bytes"
           ]
@@ -46881,7 +46833,7 @@
         {
           "kind": "fn",
           "name": "deposit_event",
-          "line": 881,
+          "line": 845,
           "called": [
             "EthAddress",
             "IngestedEvent",
@@ -46891,7 +46843,7 @@
         {
           "kind": "fn",
           "name": "deposit_id_is_receipt_prefix_big_endian",
-          "line": 905,
+          "line": 869,
           "called": [
             "deposit_id_from_receipt"
           ]
@@ -46899,7 +46851,7 @@
         {
           "kind": "fn",
           "name": "materialised_eth_deposit_round_trip",
-          "line": 916,
+          "line": 880,
           "called": [
             "BRIDGE_ACTOR_ID",
             "_",
@@ -46919,7 +46871,7 @@
         {
           "kind": "fn",
           "name": "materialised_fee_split_deposit_round_trip",
-          "line": 944,
+          "line": 908,
           "called": [
             "BRIDGE_ACTOR_ID",
             "_",
@@ -46936,7 +46888,7 @@
         {
           "kind": "fn",
           "name": "materialised_deposit_unregistered_depositor_assigns_fresh_id",
-          "line": 985,
+          "line": 949,
           "called": [
             "action",
             "address",
@@ -46951,7 +46903,7 @@
         {
           "kind": "fn",
           "name": "materialised_deposit_id_is_reorg_stable",
-          "line": 1018,
+          "line": 982,
           "called": [
             "be_amount",
             "deposit_event",
@@ -46962,7 +46914,7 @@
         {
           "kind": "fn",
           "name": "materialised_amount_above_u128_is_carried_exactly",
-          "line": 1032,
+          "line": 996,
           "called": [
             "UnsignedAction",
             "action",
@@ -46978,7 +46930,7 @@
         {
           "kind": "fn",
           "name": "materialising_preview_delegates_non_deposit_events",
-          "line": 1053,
+          "line": 1017,
           "called": [
             "actor",
             "preview_ingest",
@@ -47601,7 +47553,7 @@
         },
         {
           "kind": "fn",
-          "name": "revoked_records_forwarded_no_submission",
+          "name": "amm_disabled_records_forwarded_no_submission",
           "line": 1065,
           "called": [
             "BlockHeader",
@@ -47626,8 +47578,8 @@
         },
         {
           "kind": "fn",
-          "name": "revoked_event_does_not_bump_nonce",
-          "line": 1112,
+          "name": "amm_disabled_event_does_not_bump_nonce",
+          "line": 1113,
           "called": [
             "BlockHeader",
             "RawLog",
@@ -47652,7 +47604,7 @@
         {
           "kind": "fn",
           "name": "failed_submit_does_not_corrupt_address_book",
-          "line": 1162,
+          "line": 1161,
           "called": [
             "BlockHeader",
             "action",
@@ -47682,7 +47634,7 @@
         {
           "kind": "fn",
           "name": "state_records_use_atomic_submitted_record",
-          "line": 1239,
+          "line": 1238,
           "called": [
             "BlockHeader",
             "bridge_addr",
@@ -47708,7 +47660,7 @@
         {
           "kind": "fn",
           "name": "blocks_per_iteration_zero_does_not_underflow",
-          "line": 1308,
+          "line": 1307,
           "called": [
             "BlockHeader",
             "bridge_addr",
@@ -47728,7 +47680,7 @@
         {
           "kind": "fn",
           "name": "last_confirmed_block_at_u64_max_does_not_wrap",
-          "line": 1339,
+          "line": 1338,
           "called": [
             "_",
             "bridge_addr",
@@ -47746,19 +47698,19 @@
         {
           "kind": "fn",
           "name": "ok_not_admissible_verdict_maps_to_submit_error",
-          "line": 1380,
+          "line": 1379,
           "called": []
         },
         {
           "kind": "struct",
           "name": "OkNotAdmissibleSubmitter",
-          "line": 1381,
+          "line": 1380,
           "called": []
         },
         {
           "kind": "impl",
           "name": "crate::submitter::Submitter for OkNotAdmissibleSubmitter",
-          "line": 1382,
+          "line": 1381,
           "called": [
             "OkNotAdmissibleSubmitter"
           ]
@@ -47766,7 +47718,7 @@
         {
           "kind": "fn",
           "name": "submit",
-          "line": 1383,
+          "line": 1382,
           "called": [
             "BlockHeader",
             "Err",
@@ -47790,7 +47742,7 @@
         {
           "kind": "fn",
           "name": "build_deposit_initiated_log",
-          "line": 1433,
+          "line": 1432,
           "called": [
             "RawLog",
             "address",
@@ -47802,7 +47754,7 @@
         {
           "kind": "fn",
           "name": "deposit_log_without_flag_stays_no_action",
-          "line": 1468,
+          "line": 1467,
           "called": [
             "BlockHeader",
             "address_book",
@@ -47829,7 +47781,7 @@
         {
           "kind": "fn",
           "name": "deposit_log_with_flag_submits_materialised_deposit",
-          "line": 1508,
+          "line": 1507,
           "called": [
             "BlockHeader",
             "action",
@@ -47862,7 +47814,7 @@
         {
           "kind": "fn",
           "name": "reorged_deposit_redelivery_reuses_content_derived_id",
-          "line": 1568,
+          "line": 1567,
           "called": [
             "BlockHeader",
             "action",
@@ -47887,7 +47839,7 @@
         {
           "kind": "fn",
           "name": "deposit_amount_above_u128_is_submitted",
-          "line": 1621,
+          "line": 1620,
           "called": [
             "BlockHeader",
             "bridge_addr",
@@ -48594,7 +48546,7 @@
         {
           "kind": "struct",
           "name": "Emitted",
-          "line": 73,
+          "line": 70,
           "called": [
             "nonce",
             "signer"
@@ -48603,13 +48555,13 @@
         {
           "kind": "fn",
           "name": "bytes",
-          "line": 79,
+          "line": 76,
           "called": []
         },
         {
           "kind": "fn",
           "name": "address",
-          "line": 83,
+          "line": 80,
           "called": [
             "EthAddress",
             "bytes"
@@ -48618,7 +48570,7 @@
         {
           "kind": "fn",
           "name": "event",
-          "line": 89,
+          "line": 86,
           "called": [
             "EthAddress",
             "Event",
@@ -48635,7 +48587,7 @@
         {
           "kind": "fn",
           "name": "every_run_translates_as_lean_does",
-          "line": 141,
+          "line": 128,
           "called": [
             "CORPUS",
             "Corpus",

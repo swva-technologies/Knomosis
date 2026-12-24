@@ -101,7 +101,7 @@
 //!      reconstructs `next_nonce` at startup from the maximum
 //!      `Submitted::next_nonce` value across the state file —
 //!      NOT from `forwarded.len()`, which over-counts by the
-//!      number of `None`-translating events (`Revoked`,
+//!      number of `None`-translating events (`AmmDisabled`,
 //!      `DepositInitiated`).
 //!   6. **Key zeroization.**  The bridge-actor private key is
 //!      wrapped in `Zeroizing<[u8; 32]>` and scrubs on drop.

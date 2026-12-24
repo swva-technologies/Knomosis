@@ -157,7 +157,7 @@ contract AmmKillSwitchTest is AmmTestBase, WithdrawalFlowHarness, DepositEventDe
         uint256 tvlBefore = bridge.totalLockedValue();
         vm.recordLogs();
         vm.prank(lp);
-        bridge.depositETHWithFee{value: 10 ether}(5000); // would normally seed
+        bridge.depositETHWithFee{value: 10 ether}(10 ether, 5000); // would normally seed
 
         // The canonical deposit event's ammSeedAmount slot is ZERO.
         DepositReceipt memory r = _findDepositReceipt(vm.getRecordedLogs());
@@ -180,10 +180,10 @@ contract AmmKillSwitchTest is AmmTestBase, WithdrawalFlowHarness, DepositEventDe
         KnomosisBridge bridge = new KnomosisBridge(args);
         // Fund the escrow on both legs with ordinary deposits.
         vm.prank(lp);
-        bridge.depositETH{value: 40 ether}();
+        bridge.depositETH{value: 40 ether}(40 ether);
         _mintApprove(bridge, lp, 120_000 ether);
         vm.prank(lp);
-        bridge.depositERC20(1, MockBold(BOLD), 120_000 ether);
+        bridge.depositERC20(1, MockBold(BOLD), 120_000 ether, 0);
 
         vm.prank(AMM_DR);
         bridge.emergencyDisableAmm();

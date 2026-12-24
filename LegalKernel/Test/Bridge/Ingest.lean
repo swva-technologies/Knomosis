@@ -18,7 +18,6 @@ Coverage:
   * **`ingest` per-variant behaviour.**
       - `identityRegistered` (fresh): emits `registerIdentity`.
       - `identityRegistered` (rotation): emits `replaceKey`.
-      - `identityRevoked`: returns `(b, none)`.
       - `depositInitiated`: returns `(b, none)`.
   * **AddressBook update.**  Fresh registrations update the book;
     rotations leave it unchanged; non-identity events are no-ops.
@@ -70,12 +69,6 @@ def tests : List TestCase :=
           (actual := (L1Event.identityRegistered addr1 pk1 0 0).address)
           "address"
     }
-  , { name := "L1Event.address: identityRevoked"
-    , body := do
-        assertEq (expected := addr2)
-          (actual := (L1Event.identityRevoked addr2 0 0).address)
-          "address"
-    }
   , { name := "L1Event.address: depositInitiated"
     , body := do
         assertEq (expected := addr1)
@@ -116,15 +109,6 @@ def tests : List TestCase :=
             assertEq (expected := b1.lookup addr1) (actual := b2.lookup addr1)
               "lookup unchanged"
     }
-  , { name := "ingest revocation: emits none"
-    , body := do
-        let (b', maybeUb) := ingest empty 0 (.identityRevoked addr1 0 0)
-        assertEq (expected := empty.nextActorId) (actual := b'.nextActorId)
-          "book unchanged"
-        match maybeUb with
-        | none      => pure ()
-        | some _    => throw <| IO.userError "revocation should emit none"
-    }
   , { name := "ingest deposit: emits none"
     , body := do
         let (b', maybeUb) := ingest empty 0 (.depositInitiated addr1 5 100 ⟨#[]⟩ 0 0)
@@ -154,12 +138,6 @@ def tests : List TestCase :=
     { name := "ingest_preserves_lookup_for_other_addresses: addr2 unchanged after addr1 register"
     , body := do
         let b' := (ingest empty 0 (.identityRegistered addr1 pk1 0 0)).fst
-        assertEq (expected := empty.lookup addr2) (actual := b'.lookup addr2)
-          "addr2 lookup unchanged"
-    }
-  , { name := "ingest_preserves_lookup_for_other_addresses: revocation no-op"
-    , body := do
-        let b' := (ingest empty 0 (.identityRevoked addr1 0 0)).fst
         assertEq (expected := empty.lookup addr2) (actual := b'.lookup addr2)
           "addr2 lookup unchanged"
     }

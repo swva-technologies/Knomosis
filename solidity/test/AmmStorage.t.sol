@@ -7,6 +7,7 @@ import {Test} from "forge-std/Test.sol";
 import {KnomosisBridge} from "src/contracts/KnomosisBridge.sol";
 import {FeeSplitMath} from "test/utils/FeeSplitMath.sol";
 import {DepositEventDecoder} from "test/utils/DepositEventDecoder.sol";
+import {freeInbox} from "./utils/FreeInbox.sol";
 
 /// @title AmmStorageTest
 /// @notice Workstream GP.11.1 — the AMM seed configuration surface: the
@@ -86,7 +87,8 @@ contract AmmStorageTest is Test, BoldTestSupport, DepositEventDecoder {
                 maxRedemptionWindowBlocks: 50,
                 maxAttestationStaleBlocks: 200,
                 cooldownBlocks: 50,
-                tvlCap: type(uint256).max,
+                tvlCap: 2 ** 192,
+                inbox: freeInbox(),
                 minFeeBps: 0,
                 maxFeeBps: maxFeeBps,
                 boldTokenAddress: address(0),
@@ -124,11 +126,12 @@ contract AmmStorageTest is Test, BoldTestSupport, DepositEventDecoder {
                 maxRedemptionWindowBlocks: 50,
                 maxAttestationStaleBlocks: 200,
                 cooldownBlocks: 50,
-                tvlCap: type(uint256).max,
+                tvlCap: 2 ** 192,
+                inbox: freeInbox(),
                 minFeeBps: 0,
                 maxFeeBps: 5000,
                 boldTokenAddress: BOLD,
-                boldTvlCap: type(uint256).max,
+                boldTvlCap: 2 ** 192,
                 boldCircuitBreaker: BOLD_BREAKER,
                 boldAdmin: BOLD_ADMIN,
                 enableLiquityAutoCircuitTrigger: false,
@@ -152,7 +155,7 @@ contract AmmStorageTest is Test, BoldTestSupport, DepositEventDecoder {
         uint64 nonce = bridge.depositNonce(alice);
         vm.recordLogs();
         vm.prank(alice);
-        bridge.depositETHWithFee{value: value}(feeBps);
+        bridge.depositETHWithFee{value: value}(value, feeBps);
         DepositReceipt memory r = _findDepositReceipt(vm.getRecordedLogs());
 
         (uint256 userAmount, uint256 poolAmount) = FeeSplitMath.split(value, feeBps);
@@ -311,7 +314,7 @@ contract AmmStorageTest is Test, BoldTestSupport, DepositEventDecoder {
 
         for (uint256 i = 0; i < 3; ++i) {
             vm.prank(alice);
-            bridge.depositETHWithFee{value: 1 ether}(500);
+            bridge.depositETHWithFee{value: 1 ether}(1 ether, 500);
         }
 
         assertEq(bridge.ammSeedRatioBps(), 5000, "seed ratio immutable across deposits");

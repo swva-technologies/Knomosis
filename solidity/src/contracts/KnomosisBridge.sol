@@ -2,6 +2,7 @@
 pragma solidity ^0.8.36;
 
 import {IKnomosisBridge} from "src/interfaces/IKnomosisBridge.sol";
+import {IKnomosisDepositInbox} from "src/interfaces/IKnomosisDepositInbox.sol";
 import {IKnomosisMigration} from "src/interfaces/IKnomosisMigration.sol";
 import {ILiquityV2TroveManager} from "src/interfaces/ILiquityV2TroveManager.sol";
 
@@ -83,6 +84,13 @@ contract KnomosisBridge is IKnomosisBridge, ReentrancyGuard {
     ///         would otherwise consume the per-depositor `depositNonce`
     ///         indefinitely at zero cost.
     error ZeroDeposit();
+    /// @notice The call has to bring at least this much: what is deposited
+    ///         in ETH, and the inbox's fee.
+    error ValueTooLow(uint256 needed);
+    /// @notice Constructor guard: the inbox is the zero address.
+    error ZeroInbox();
+    /// @notice Constructor guard: `tvlCap` is above `MAX_TVL_CAP`.
+    error TvlCapTooHigh();
     /// @notice Reverts when the user-chosen fee is below the
     ///         deployment's immutable `minFeeBps` floor.
     error FeeBpsBelowMin(uint16 chosenFeeBps);
@@ -245,6 +253,14 @@ contract KnomosisBridge is IKnomosisBridge, ReentrancyGuard {
     uint64 public immutable maxAttestationStaleBlocks;
     uint64 public immutable cooldownBlocks;
     uint256 public immutable tvlCap;
+
+    /// @notice Where deposits are recorded for the ledger to credit.
+    IKnomosisDepositInbox public immutable inbox;
+
+    /// @notice The highest `tvlCap`.  No deposit is above the cap and the
+    ///         inbox numbers them in 64 bits, so that all deposits there will
+    ///         ever be come to less than 2^256: the ledger can credit each.
+    uint256 public constant MAX_TVL_CAP = 2 ** 192;
 
     /// @notice Immutable deployment lower bound on the user-chosen fee
     ///         (basis points).  Typically 0 (allow purely-balance
@@ -615,6 +631,7 @@ contract KnomosisBridge is IKnomosisBridge, ReentrancyGuard {
         uint64 maxAttestationStaleBlocks;
         uint64 cooldownBlocks;
         uint256 tvlCap;
+        IKnomosisDepositInbox inbox;
         // Workstream GP.5.1 fee-split parameters.
         uint16 minFeeBps;
         uint16 maxFeeBps;
@@ -687,6 +704,8 @@ contract KnomosisBridge is IKnomosisBridge, ReentrancyGuard {
         if (args.disputeVerifier == address(0)) revert NotDisputeVerifier();
         if (args.sequencerStake == address(0)) revert ZeroSequencerStake();
         if (args.maxAttestationStaleBlocks == 0) revert ZeroMaxAttestationStaleBlocks();
+        if (address(args.inbox) == address(0)) revert ZeroInbox();
+        if (args.tvlCap > MAX_TVL_CAP) revert TvlCapTooHigh();
 
         // ---- Fee-split parameter validation (Workstream GP.5.1) ----
         if (args.minFeeBps > args.maxFeeBps) {
@@ -844,6 +863,7 @@ contract KnomosisBridge is IKnomosisBridge, ReentrancyGuard {
         maxAttestationStaleBlocks = args.maxAttestationStaleBlocks;
         cooldownBlocks = args.cooldownBlocks;
         tvlCap = args.tvlCap;
+        inbox = args.inbox;
         minFeeBps = args.minFeeBps;
         maxFeeBps = args.maxFeeBps;
         boldEnabled = boldEnabled_;
@@ -1042,6 +1062,10 @@ contract KnomosisBridge is IKnomosisBridge, ReentrancyGuard {
 
     // ------------------------------------------------------------------
     // E.1.1 Deposit entry points
+    //
+    // The inbox gives every deposit its place in the ledger's action list,
+    // for a fee in ETH on top of the deposit.  `inbox.depositFee()` tells it.
+    // What a call brings above both goes back.
     // ------------------------------------------------------------------
 
     event DepositInitiated(
@@ -1053,10 +1077,10 @@ contract KnomosisBridge is IKnomosisBridge, ReentrancyGuard {
         bytes32 receiptHash
     );
 
-    /// @notice Deposit native ETH.  `msg.value` is the deposit
-    ///         amount; the receipt is registered for L2 credit.
-    function depositETH() external payable nonReentrant circuitOpen {
-        _registerDeposit(RESOURCE_ID_NATIVE_ETH, address(0), msg.value);
+    /// @notice Deposit `amount` of native ETH for the caller's account.
+    function depositETH(uint256 amount) external payable nonReentrant circuitOpen {
+        uint256 left = _pay(amount);
+        _refund(_registerDeposit(RESOURCE_ID_NATIVE_ETH, address(0), amount, left));
     }
 
     /// @notice Deposit an ERC-20 token.  `amount` is debited from
@@ -1067,16 +1091,18 @@ contract KnomosisBridge is IKnomosisBridge, ReentrancyGuard {
     ///         tokens are NOT supported because the L2 credit
     ///         would desync from the L1-locked value.
     /// @dev    BOLD also passes its own circuit breaker and its own
-    ///         locked-value cap (GP.5.5).  Any ETH sent along buys
-    ///         action budget, as a fee deposit that credits the caller
-    ///         nothing else: budget is priced in ETH, so a depositor of
+    ///         locked-value cap (GP.5.5).
+    /// @param  forBudget how much ETH buys action budget, as a fee deposit
+    ///         that credits the caller nothing else and pays the inbox a
+    ///         second fee: budget is priced in ETH, so a depositor of
     ///         another asset would otherwise arrive unable to act.
-    function depositERC20(uint64 resourceId, IERC20 token, uint256 amount)
+    function depositERC20(uint64 resourceId, IERC20 token, uint256 amount, uint256 forBudget)
         external
         payable
         nonReentrant
         circuitOpen
     {
+        uint256 left = _pay(forBudget);
         if (boldEnabled && resourceId == RESOURCE_ID_BOLD) {
             if (boldCircuitClosed) revert BoldDepositPaused();
             uint256 newBoldTvl = boldTotalLockedValue + amount;
@@ -1106,14 +1132,53 @@ contract KnomosisBridge is IKnomosisBridge, ReentrancyGuard {
         if (received != amount) {
             revert TransferAmountMismatch(amount, received);
         }
-        _registerDeposit(resourceId, address(token), amount);
-        if (msg.value > 0) _registerDepositWithFee(0, msg.value);
+        left = _registerDeposit(resourceId, address(token), amount, left);
+        if (forBudget > 0) left = _registerDepositWithFee(0, forBudget, left);
+        _refund(left);
+    }
+
+    /// @dev What the call brings above `amount`.
+    function _pay(uint256 amount) private view returns (uint256 left) {
+        if (msg.value < amount) revert ValueTooLow(amount);
+        unchecked {
+            left = msg.value - amount;
+        }
+    }
+
+    /// @dev Give back what nothing was paid with.  The last thing a call does.
+    function _refund(uint256 left) private {
+        if (left > 0) Address.sendValue(payable(msg.sender), left);
+    }
+
+    /// @dev Record the caller's deposit in the inbox and pay its fee out of
+    ///      `left`, never out of what is locked here.
+    /// @return what is left after it.
+    function _recordInInbox(
+        uint64 resourceId,
+        uint256 userAmount,
+        uint256 poolAmount,
+        uint256 seedAmount,
+        uint256 left
+    ) private returns (uint256) {
+        uint256 fee = inbox.depositFee();
+        if (left < fee) revert ValueTooLow(msg.value - left + fee);
+        inbox.deposit{value: fee}(msg.sender, resourceId, userAmount, poolAmount, seedAmount);
+        unchecked {
+            return left - fee;
+        }
     }
 
     /// @notice Common deposit bookkeeping.  Computes the canonical
     ///         `receiptHash` (matching Lean `DepositId`), bumps the
-    ///         per-depositor counter, increments TVL, and emits.
-    function _registerDeposit(uint64 resourceId, address token, uint256 amount) internal {
+    ///         per-depositor counter, increments TVL, emits, and records
+    ///         the deposit in the inbox.
+    /// @param  left what the call brought besides the deposit.
+    /// @return what is left of it.
+    function _registerDeposit(uint64 resourceId, address token, uint256 amount, uint256 left)
+        internal
+        returns (uint256)
+    {
+        if (amount == 0) revert ZeroDeposit();
         // Reject deposits that would push us past the TVL cap.
         // Checked-arithmetic prevents wraparound.
         uint256 newTvl = totalLockedValue + amount;
@@ -1127,6 +1192,7 @@ contract KnomosisBridge is IKnomosisBridge, ReentrancyGuard {
             depositNonce[msg.sender] = nonce + 1;
         }
         emit DepositInitiated(msg.sender, resourceId, token, amount, nonce, receiptHash);
+        return _recordInInbox(resourceId, amount, 0, 0, left);
     }
 
     // ------------------------------------------------------------------
@@ -1160,43 +1226,54 @@ contract KnomosisBridge is IKnomosisBridge, ReentrancyGuard {
     ///         (`poolAmount`) accrues to the gas pool and the remainder
     ///         (`userAmount`) is credited to the caller on L2, with the
     ///         action budget the fee buys.
+    /// @param  amount       What is split, in wei.
     /// @param  chosenFeeBps The fee in basis points (1/10000).  Must
     ///         lie in `[minFeeBps, maxFeeBps]`.
-    function depositETHWithFee(uint16 chosenFeeBps) external payable nonReentrant circuitOpen {
-        if (msg.value == 0) revert ZeroDeposit();
+    function depositETHWithFee(uint256 amount, uint16 chosenFeeBps)
+        external
+        payable
+        nonReentrant
+        circuitOpen
+    {
+        if (amount == 0) revert ZeroDeposit();
         if (chosenFeeBps < minFeeBps) revert FeeBpsBelowMin(chosenFeeBps);
         if (chosenFeeBps > maxFeeBps) revert FeeBpsAboveMax(chosenFeeBps);
 
-        uint256 v = msg.value;
+        uint256 left = _pay(amount);
 
-        // Floor division.  poolAmount = floor(v * chosenFeeBps / 10000)
-        // <= floor(v * maxFeeBps / 10000) <= floor(v * 5000 / 10000)
-        // = floor(v / 2) <= v, because maxFeeBps <= MAX_FEE_BPS_CAP =
+        // Floor division.  poolAmount = floor(amount * chosenFeeBps / 10000)
+        // <= floor(amount * maxFeeBps / 10000) <= floor(amount * 5000 / 10000)
+        // = floor(amount / 2) <= amount, because maxFeeBps <= MAX_FEE_BPS_CAP =
         // 5000 (constructor-enforced) and chosenFeeBps <= maxFeeBps
-        // (checked above).  Hence userAmount = v - poolAmount >= 0, so
+        // (checked above).  Hence userAmount = amount - poolAmount >= 0, so
         // the subtraction is safe under `unchecked`.  The checked
-        // multiply v * chosenFeeBps cannot overflow for any realistic
-        // msg.value (ETH supply ~ 2^87 wei); a hypothetical overflow
+        // multiply amount * chosenFeeBps cannot overflow for any realistic
+        // value (ETH supply ~ 2^87 wei); a hypothetical overflow
         // reverts rather than wrapping silently.
-        uint256 poolAmount = (v * uint256(chosenFeeBps)) / 10_000;
+        uint256 poolAmount = (amount * uint256(chosenFeeBps)) / 10_000;
         uint256 userAmount;
         unchecked {
-            userAmount = v - poolAmount;
+            userAmount = amount - poolAmount;
         }
 
-        _registerDepositWithFee(userAmount, poolAmount);
+        _refund(_registerDepositWithFee(userAmount, poolAmount, left));
     }
 
     /// @notice Fee deposit bookkeeping: enforces the TVL cap on the FULL
     ///         deposit, computes the swap pool's seed, bumps the
-    ///         per-depositor nonce and emits the receipt.  Makes no
-    ///         external calls.
+    ///         per-depositor nonce, emits the receipt and records the
+    ///         deposit in the inbox.
     /// @dev    The receipt binds `ammSeedAmount` as an INDEPENDENT
     ///         field because it is not a function of `poolAmount` and
     ///         `ammSeedRatioBps` alone: `_ammSeedSplit` also returns
     ///         zero without BOLD and once the kill switch has fired.
     ///         An ingestor reads it from the event.
-    function _registerDepositWithFee(uint256 userAmount, uint256 poolAmount) internal {
+    /// @param  left what the call brought besides the deposit.
+    /// @return what is left of it.
+    function _registerDepositWithFee(uint256 userAmount, uint256 poolAmount, uint256 left)
+        internal
+        returns (uint256)
+    {
         // The TVL cap fires on the FULL deposit value
         // (userAmount + poolAmount), independent of the fee split, so
         // fee manipulation cannot bypass it.  Checked arithmetic
@@ -1228,6 +1305,7 @@ contract KnomosisBridge is IKnomosisBridge, ReentrancyGuard {
         emit DepositWithFeeInitiated(
             msg.sender, userAmount, poolAmount, ammSeedAmount, nonce, receiptHash
         );
+        return _recordInInbox(RESOURCE_ID_NATIVE_ETH, userAmount, poolAmount, ammSeedAmount, left);
     }
 
     /// @notice Workstream GP.11.2 as re-cut by Workstream SB (the

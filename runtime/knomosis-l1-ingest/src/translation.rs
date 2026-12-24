@@ -38,7 +38,7 @@
 //!      - Look up existing `ActorId`.
 //!      - Emit `Action::ReplaceKey { actor: existing_id, new_key: pk }`.
 //!      - Do NOT bump the address book counter.
-//!   3. **No-op** (event is Revoked or DepositInitiated):
+//!   3. **No-op** (event is DepositInitiated):
 //!      - Return `None`.
 //!      - Address book unchanged.
 //!
@@ -162,11 +162,6 @@ pub fn preview_ingest(
         IngestedEvent::RegisteredEcdsa { actor, pubkey, .. } => {
             let pk = PublicKey::from_bytes(pubkey);
             preview_registration(book, actor, pk, current_nonce)
-        }
-        IngestedEvent::Revoked { .. } => {
-            // `Bridge.Ingest.ingest` returns `none` for revocations
-            // in MVP scope.
-            Translated::NoAction
         }
         IngestedEvent::DepositInitiated { .. } => {
             // `Bridge.Ingest.ingest` returns `none` for deposits;
@@ -508,22 +503,6 @@ mod tests {
         assert_eq!(book.next_actor_id(), next_id_before);
     }
 
-    /// `Revoked` emits no Action and does not mutate the book.
-    #[test]
-    fn revoked_emits_no_action() {
-        let mut book = AddressBook::new();
-        let actor = EthAddress::from_bytes(&[2u8; 20]).unwrap();
-        let event = IngestedEvent::Revoked {
-            actor,
-            block_number: 1,
-            tx_hash: [0; 32],
-            log_index: 0,
-        };
-        let result = ingest(&mut book, &event, 0);
-        assert!(result.is_none());
-        assert!(book.is_empty());
-    }
-
     /// `DepositInitiated` emits no Action and does not mutate the
     /// book in the DEFAULT (Lean-mirror) mode — the opt-in
     /// materialising mode is tested separately below.
@@ -851,21 +830,6 @@ mod tests {
         }
     }
 
-    /// `preview_ingest` on a `Revoked` event returns `NoAction`.
-    #[test]
-    fn preview_revoked_returns_no_action() {
-        use super::{preview_ingest, Translated};
-        let book = AddressBook::new();
-        let actor = EthAddress::from_bytes(&[7u8; 20]).unwrap();
-        let event = IngestedEvent::Revoked {
-            actor,
-            block_number: 1,
-            tx_hash: [0; 32],
-            log_index: 0,
-        };
-        assert_eq!(preview_ingest(&book, &event, 0), Translated::NoAction);
-    }
-
     // ---- SB.9 deposit materialisation ----
 
     use super::{deposit_id_from_receipt, preview_ingest_materialising};
@@ -1066,14 +1030,14 @@ mod tests {
             preview_ingest_materialising(&book, &registration, 5),
             preview_ingest(&book, &registration, 5)
         );
-        let revoked = IngestedEvent::Revoked {
-            actor,
+        let disabled = IngestedEvent::AmmDisabled {
+            timestamp: [0; 32],
             block_number: 1,
             tx_hash: [0; 32],
             log_index: 1,
         };
         assert_eq!(
-            preview_ingest_materialising(&book, &revoked, 5),
+            preview_ingest_materialising(&book, &disabled, 5),
             Translated::NoAction
         );
     }

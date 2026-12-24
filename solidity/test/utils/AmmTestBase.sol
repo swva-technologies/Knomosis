@@ -5,6 +5,7 @@ import {BoldTestSupport} from "test/utils/BoldTestSupport.sol";
 import {Test} from "forge-std/Test.sol";
 
 import {KnomosisBridge} from "src/contracts/KnomosisBridge.sol";
+import {freeInbox} from "./FreeInbox.sol";
 
 /// @title AmmTestBase
 /// @notice Shared scaffolding for the surviving AMM-adjacent suites
@@ -43,7 +44,7 @@ abstract contract AmmTestBase is Test, BoldTestSupport {
     ///         (Place a conformant `MockBold` at the pinned BOLD address
     ///         with `_etchBold()` BEFORE deploying — the constructor
     ///         cross-checks `BOLD_TOKEN.symbol()`.)
-    function _boldEnabledArgs() internal pure returns (KnomosisBridge.ConstructorArgs memory) {
+    function _boldEnabledArgs() internal returns (KnomosisBridge.ConstructorArgs memory) {
         uint64[] memory rids = new uint64[](0);
         address[] memory toks = new address[](0);
         return KnomosisBridge.ConstructorArgs({
@@ -56,11 +57,12 @@ abstract contract AmmTestBase is Test, BoldTestSupport {
             maxRedemptionWindowBlocks: 50,
             maxAttestationStaleBlocks: 200,
             cooldownBlocks: 50,
-            tvlCap: type(uint256).max,
+            tvlCap: 2 ** 192,
+            inbox: freeInbox(),
             minFeeBps: 0,
             maxFeeBps: 5000,
             boldTokenAddress: BOLD,
-            boldTvlCap: type(uint256).max,
+            boldTvlCap: 2 ** 192,
             boldCircuitBreaker: BOLD_BREAKER,
             boldAdmin: BOLD_ADMIN,
             enableLiquityAutoCircuitTrigger: false,
@@ -98,7 +100,8 @@ abstract contract AmmTestBase is Test, BoldTestSupport {
                 maxRedemptionWindowBlocks: 50,
                 maxAttestationStaleBlocks: 200,
                 cooldownBlocks: 50,
-                tvlCap: type(uint256).max,
+                tvlCap: 2 ** 192,
+                inbox: freeInbox(),
                 minFeeBps: 0,
                 maxFeeBps: 5000,
                 boldTokenAddress: address(0),

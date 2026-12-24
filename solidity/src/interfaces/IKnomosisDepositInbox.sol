@@ -1,0 +1,29 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//
+//  Knomosis  - A Societal Kernel
+//  Copyright (C) 2026  Adam Hall
+pragma solidity 0.8.36;
+
+/// @title IKnomosisDepositInbox
+/// @notice Where the bridge records the deposits it takes, so that the ledger
+///         credits them at a place nobody chooses.
+interface IKnomosisDepositInbox {
+    /// @notice The fee of a deposit now.  Reverts if there is no place for one.
+    function depositFee() external view returns (uint256 fee);
+
+    /// @notice Record a deposit that the bridge took.  The bridge has checked
+    ///         that the ledger will accept it (Lean's `BridgeAccepts`), and it
+    ///         brings the fee.
+    /// @param  owner    whose account gets it.
+    /// @param  resource what was deposited.
+    /// @param  forOwner what the account is credited.
+    /// @param  forPool  what buys action budget, in ETH; 0 if nothing does.
+    /// @param  seed     the part of `forPool` that goes to the swap pool.
+    function deposit(
+        address owner,
+        uint64 resource,
+        uint256 forOwner,
+        uint256 forPool,
+        uint256 seed
+    ) external payable;
+}

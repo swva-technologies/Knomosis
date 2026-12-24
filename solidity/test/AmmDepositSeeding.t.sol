@@ -8,6 +8,7 @@ import {Vm} from "forge-std/Vm.sol";
 
 import {KnomosisBridge} from "src/contracts/KnomosisBridge.sol";
 import {FeeSplitMath} from "test/utils/FeeSplitMath.sol";
+import {freeInbox} from "./utils/FreeInbox.sol";
 
 /// @title AmmDepositSeedingTest
 /// @notice Workstream GP.11.2 as re-cut by Workstream SB: a fee
@@ -48,7 +49,7 @@ contract AmmDepositSeedingTest is Test, BoldTestSupport, DepositEventDecoder {
     ///         AMM (a BOLD-disabled deployment seeds nothing — see
     ///         `AmmStorage.t.sol::test_boldDisabled_seedsNothing_despitePositiveRatio`).
     function _deploy(uint16 ammSeedRatioBps) internal returns (KnomosisBridge) {
-        return _deployWithCap(ammSeedRatioBps, type(uint256).max);
+        return _deployWithCap(ammSeedRatioBps, 2 ** 192);
     }
 
     /// @notice As `_deploy`, but with a caller-chosen global `tvlCap` so
@@ -72,6 +73,7 @@ contract AmmDepositSeedingTest is Test, BoldTestSupport, DepositEventDecoder {
                 maxAttestationStaleBlocks: 200,
                 cooldownBlocks: 50,
                 tvlCap: tvlCap,
+                inbox: freeInbox(),
                 minFeeBps: 0,
                 maxFeeBps: 5000,
                 boldTokenAddress: BOLD,
@@ -101,7 +103,7 @@ contract AmmDepositSeedingTest is Test, BoldTestSupport, DepositEventDecoder {
 
         vm.recordLogs();
         vm.prank(alice);
-        bridge.depositETHWithFee{value: value}(feeBps);
+        bridge.depositETHWithFee{value: value}(value, feeBps);
         r = _findDepositReceipt(vm.getRecordedLogs());
 
         assertEq(r.userAmount, userAmount, "userAmount");
@@ -201,7 +203,7 @@ contract AmmDepositSeedingTest is Test, BoldTestSupport, DepositEventDecoder {
 
         vm.expectRevert(KnomosisBridge.TvlCapReached.selector);
         vm.prank(alice);
-        bridge.depositETHWithFee{value: 1 wei}(5000);
+        bridge.depositETHWithFee{value: 1 wei}(1 wei, 5000);
     }
 
     /// @notice `depositETH` pays no fee, so it emits no fee receipt and
@@ -210,7 +212,7 @@ contract AmmDepositSeedingTest is Test, BoldTestSupport, DepositEventDecoder {
         KnomosisBridge bridge = _deploy(8000);
         vm.recordLogs();
         vm.prank(alice);
-        bridge.depositETH{value: 5 ether}();
+        bridge.depositETH{value: 5 ether}(5 ether);
         assertEq(vm.getRecordedLogs().length, 1, "only the plain deposit's event");
         assertEq(bridge.totalLockedValue(), 5 ether, "plain deposit credited to TVL");
     }
@@ -243,10 +245,10 @@ contract AmmDepositSeedingTest is Test, BoldTestSupport, DepositEventDecoder {
     ///         state, not the one-time cold SSTORE).
     function _warmDepositGas(KnomosisBridge bridge) internal returns (uint256) {
         vm.prank(alice);
-        bridge.depositETHWithFee{value: 1 ether}(1000);
+        bridge.depositETHWithFee{value: 1 ether}(1 ether, 1000);
         vm.prank(alice);
         uint256 gasBefore = gasleft();
-        bridge.depositETHWithFee{value: 1 ether}(1000);
+        bridge.depositETHWithFee{value: 1 ether}(1 ether, 1000);
         return gasBefore - gasleft();
     }
 

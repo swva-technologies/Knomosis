@@ -42,7 +42,7 @@
 //!     assignment in a single line write.  Replaces the
 //!     pre-audit-pass three-record sequence
 //!     (`address_assigned` + `nonce_progressed` + `forwarded`).
-//!   * `forwarded` — used ONLY for `NoAction` events (`Revoked`,
+//!   * `forwarded` — used ONLY for `NoAction` events (`AmmDisabled`,
 //!     `DepositInitiated`) that don't bump the nonce.  Just
 //!     records the dedup-key.
 //!   * `confirmed` — block-number progress marker, appended
@@ -151,7 +151,7 @@ pub enum StateRecord {
     /// `NonceProgressed` records is used to seed the watcher's
     /// nonce counter — preventing the over-counting bug where
     /// `Forwarded` records (which include non-submitting events
-    /// like `Revoked` / `DepositInitiated`) were used as the
+    /// like `AmmDisabled` / `DepositInitiated`) were used as the
     /// nonce proxy.
     ///
     /// The nonce is serialised as a decimal string because
@@ -1042,7 +1042,7 @@ mod tests {
         let path = temp.path().join("state.jsonl");
         {
             let (mut store, _) = StateStore::open(&path).unwrap();
-            // Two Forwarded records (one is "None"-event, simulating Revoked).
+            // Two Forwarded records (one is "None"-event, simulating AmmDisabled).
             store
                 .append(&StateRecord::Forwarded {
                     block_hash: HexBytes(vec![1u8; 32]),
@@ -1061,7 +1061,7 @@ mod tests {
                     log_index: 1,
                 })
                 .unwrap();
-            // No nonce-progressed for this one (simulating a Revoked event).
+            // No nonce-progressed for this one (simulating an AmmDisabled event).
             store
                 .append(&StateRecord::Forwarded {
                     block_hash: HexBytes(vec![5u8; 32]),

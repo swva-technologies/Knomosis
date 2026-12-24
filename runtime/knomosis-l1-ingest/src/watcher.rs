@@ -50,7 +50,7 @@
 //!     `preview_ingest` + `commit_assignment`.
 //!   * **Nonce desync**: reconstructing `next_nonce` from
 //!     `forwarded.len()` over-counted by the number of
-//!     `None`-translating events (`Revoked`, `DepositInitiated`).
+//!     `None`-translating events (`AmmDisabled`, `DepositInitiated`).
 //!     Fixed by writing an explicit nonce record (now folded
 //!     into `Submitted`).
 //!   * **Multi-record write tearing**: writing
@@ -130,7 +130,7 @@ pub struct WatcherConfig {
     /// `DepositInitiated`.
     pub bridge_contract: EthAddress,
     /// The identity-registry contract address whose logs we
-    /// filter for `RegisteredECDSA` / `Revoked`.
+    /// filter for `RegisteredECDSA`.
     pub identity_registry_contract: EthAddress,
     /// L1 confirmation depth.  Events are only processed after
     /// reaching this many blocks of confirmation.  Default 12
@@ -227,7 +227,7 @@ impl<S: L1Source, B: Submitter> WatcherLoop<S, B> {
         // Reconstruct nonce from the persisted
         // `NonceProgressed` records.  This is intentionally NOT
         // `state.forwarded.len()`: forwarded includes `None`-
-        // returning events (`Revoked`, `DepositInitiated`) that
+        // returning events (`AmmDisabled`, `DepositInitiated`) that
         // never produce a signed action, so using the forwarded
         // count would over-count and cause `NotAdmissible` on
         // the next submission.
@@ -1060,20 +1060,18 @@ mod tests {
         assert_eq!(result, 0);
     }
 
-    /// Revoked events do not produce a submission but ARE
+    /// `AmmDisabled` events do not produce a submission but ARE
     /// recorded in `forwarded` for idempotency.
     #[test]
-    fn revoked_records_forwarded_no_submission() {
+    fn amm_disabled_records_forwarded_no_submission() {
         let temp = tempfile::tempdir().unwrap();
         let state_path = temp.path().join("state.jsonl");
         let mut source = InMemoryL1Source::new();
-        // Build a Revoked log at block 0.
-        let mut actor_topic = [0u8; 32];
-        actor_topic[12..32].copy_from_slice(&[0x42u8; 20]);
-        let revoke_log = RawLog {
-            address: identity_addr(),
-            topics: vec![EventTopic::Revoked.hash(), actor_topic],
-            data: vec![],
+        // Build an AmmDisabled log at block 0.
+        let disabled_log = RawLog {
+            address: bridge_addr(),
+            topics: vec![EventTopic::AmmDisabled.hash()],
+            data: vec![0; 32],
             block_number: 0,
             tx_hash: [0xee; 32],
             log_index: 0,
@@ -1081,7 +1079,7 @@ mod tests {
         for n in 0..=12 {
             let mut logs_map = HashMap::new();
             if n == 0 {
-                logs_map.insert(identity_addr(), vec![revoke_log.clone()]);
+                logs_map.insert(bridge_addr(), vec![disabled_log.clone()]);
             }
             source.push_block(
                 BlockHeader {
@@ -1098,29 +1096,30 @@ mod tests {
         let mut watcher =
             WatcherLoop::new(config, source, submitter, test_key(), &state_path).unwrap();
         watcher.run_iteration().unwrap();
-        assert!(watcher.submitter.is_empty(), "Revoked emits no submission");
+        assert!(
+            watcher.submitter.is_empty(),
+            "AmmDisabled emits no submission"
+        );
         // Forwarded set has the record.
         assert_eq!(watcher.forwarded_count(), 1);
     }
 
-    /// REGRESSION: a `Revoked` event recorded as `Forwarded`
+    /// REGRESSION: an `AmmDisabled` event recorded as `Forwarded`
     /// does NOT bump `next_nonce`.  This is the load-bearing
     /// fix for the nonce-desync bug where the watcher
     /// reconstructed `next_nonce` from `forwarded.len()` at
-    /// startup, over-counting by the number of `Revoked` /
+    /// startup, over-counting by the number of `AmmDisabled` /
     /// `DepositInitiated` events.
     #[test]
-    fn revoked_event_does_not_bump_nonce() {
+    fn amm_disabled_event_does_not_bump_nonce() {
         let temp = tempfile::tempdir().unwrap();
         let state_path = temp.path().join("state.jsonl");
         let mut source = InMemoryL1Source::new();
-        // Build a Revoked log at block 0.
-        let mut actor_topic = [0u8; 32];
-        actor_topic[12..32].copy_from_slice(&[0x42u8; 20]);
-        let revoke_log = RawLog {
-            address: identity_addr(),
-            topics: vec![EventTopic::Revoked.hash(), actor_topic],
-            data: vec![],
+        // Build an AmmDisabled log at block 0.
+        let disabled_log = RawLog {
+            address: bridge_addr(),
+            topics: vec![EventTopic::AmmDisabled.hash()],
+            data: vec![0; 32],
             block_number: 0,
             tx_hash: [0xee; 32],
             log_index: 0,
@@ -1128,7 +1127,7 @@ mod tests {
         for n in 0..=12u64 {
             let mut logs_map = HashMap::new();
             if n == 0 {
-                logs_map.insert(identity_addr(), vec![revoke_log.clone()]);
+                logs_map.insert(bridge_addr(), vec![disabled_log.clone()]);
             }
             source.push_block(
                 BlockHeader {
@@ -1145,12 +1144,12 @@ mod tests {
         let mut watcher =
             WatcherLoop::new(config, source, submitter, test_key(), &state_path).unwrap();
         watcher.run_iteration().unwrap();
-        // Revoked: forwarded recorded, but nonce NOT bumped.
+        // AmmDisabled: forwarded recorded, but nonce NOT bumped.
         assert_eq!(watcher.forwarded_count(), 1);
         assert_eq!(
             watcher.next_nonce(),
             0,
-            "Revoked event must NOT bump next_nonce"
+            "AmmDisabled event must NOT bump next_nonce"
         );
     }
 

@@ -11,6 +11,7 @@ import {KnomosisEip712} from "src/lib/KnomosisEip712.sol";
 import {CREATE3} from "src/lib/CREATE3.sol";
 
 import {Deployer} from "test/utils/Deployer.sol";
+import {freeInbox} from "./utils/FreeInbox.sol";
 
 /// @title KnomosisMigrationTest
 /// @notice Tests for the migration handoff mechanism.
@@ -259,13 +260,13 @@ contract KnomosisMigrationTest is Test {
         vm.deal(user, 10 ether);
         vm.expectRevert(KnomosisBridge.MigrationActivated.selector);
         vm.prank(user);
-        predecessor.depositETH{value: 1 ether}();
+        predecessor.depositETH{value: 1 ether}(1 ether);
 
         // Audit-3 check: SUCCESSOR remains operational
         // post-activation (its migration field is 0, so its
         // circuit breaker doesn't fire).
         vm.prank(user);
-        successor.depositETH{value: 1 ether}();
+        successor.depositETH{value: 1 ether}(1 ether);
         assertEq(successor.totalLockedValue(), 1 ether);
     }
 
@@ -313,6 +314,7 @@ contract KnomosisMigrationTest is Test {
                 maxAttestationStaleBlocks: uint64(200),
                 cooldownBlocks: uint64(50),
                 tvlCap: uint256(1000 ether),
+                inbox: freeInbox(),
                 minFeeBps: 0,
                 maxFeeBps: 1000,
                 boldTokenAddress: address(0),

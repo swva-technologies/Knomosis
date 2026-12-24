@@ -661,6 +661,10 @@ contract DeploySepolia is Script {
             boldEnabled ? vm.computeCreateAddress(deployer, nBoldRoles) : address(0);
         address predBoldAdmin =
             boldEnabled ? vm.computeCreateAddress(deployer, nBoldRoles + 1) : address(0);
+        // The step verifier, the admission check and the blob reader come
+        // between the last of these and the inbox.
+        address predInbox =
+            vm.computeCreateAddress(deployer, nBoldRoles + (boldEnabled ? 2 : 0) + 3);
         KnomosisBridge bridge = new KnomosisBridge(
             KnomosisBridge.ConstructorArgs({
                 knomosisVersionTag: cfg.versionTag,
@@ -673,6 +677,7 @@ contract DeploySepolia is Script {
                 maxAttestationStaleBlocks: cfg.maxAttestationStaleBlocks,
                 cooldownBlocks: cfg.cooldownBlocks,
                 tvlCap: cfg.tvlCap,
+                inbox: KnomosisInbox(predInbox),
                 minFeeBps: cfg.minFeeBps,
                 maxFeeBps: cfg.maxFeeBps,
                 boldTokenAddress: cfg.boldToken,
@@ -758,8 +763,10 @@ contract DeploySepolia is Script {
 
         // The inbox asks the claim chain whether posting is paused, and the
         // chain reads the inbox, so the inbox pins the chain's predicted address.
+        // The bridge records deposits in the inbox, and pinned its address.
         address predChain = vm.computeCreateAddress(deployer, vm.getNonce(deployer) + 2);
-        KnomosisInbox inbox = new KnomosisInbox(IKnomosisClaimChain(predChain), stake);
+        KnomosisInbox inbox = new KnomosisInbox(IKnomosisClaimChain(predChain), stake, address(bridge));
+        require(address(inbox) == predInbox, "inbox prediction mismatch");
         KnomosisRefuter refuter = new KnomosisRefuter(inbox, source, admission, stepVM);
         KnomosisClaimChain chain =
             new KnomosisClaimChain(inbox, refuter, cfg.claimBond, cfg.genesisStateCommit);

@@ -29,6 +29,9 @@ namespace LegalKernel.Bridge
 
 open LegalKernel.Authority LegalKernel.Encoding
 
+/-- The queue's range: the first 104 slots of every turn. -/
+def queueLane : Lane := ⟨104, maxActionSlots, by decide⟩
+
 /-- A call to the queue, as L1 sees it. -/
 structure InboxCall where
   /-- Who called: an ordinary address or a contract. -/
