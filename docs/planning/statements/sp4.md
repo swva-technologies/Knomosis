@@ -23,6 +23,9 @@ AD.2a's admission check is written once over the final budget rule.
 - **2026-12-24.**  The owner approved the two theorems of OP.0 and the eight
   headline statements it changed (`headlines.md`).
 - **2026-12-24.**  The owner approved OP.1's `postedSlots_run` as written.
+- **2026-12-24.**  The owner approved the ten theorems of SQ.6 and SQ.7a, the
+  headline statements that follow from them (`headlines.md`), the three of
+  SQ.8a and the three of DA.6d, as written.
 
 ## RX.9 and RX.10: prepaid budgets
 
@@ -330,7 +333,7 @@ posting's `poster`.  Both follow from L1's record of the posting.
    one collision assumption fewer.
 
 ### `posted_by_holder`
-status: proposed · unit: SQ.7a
+status: approved · unit: SQ.7a
 
 ```lean
 theorem posted_by_holder (R : InboxRules) (calls : List L1Call) :
@@ -345,7 +348,7 @@ theorem posted_by_holder (R : InboxRules) (calls : List L1Call) :
 - **Consumer.**  The two entries below.
 
 ### `poster_pay_le_charges`
-status: proposed · unit: SQ.6
+status: approved · unit: SQ.6
 
 ```lean
 theorem poster_pay_le_charges (R : InboxRules) (calls : List L1Call) (turn : Nat) :
@@ -357,7 +360,7 @@ theorem poster_pay_le_charges (R : InboxRules) (calls : List L1Call) (turn : Nat
 - **Consumer.**  `pool_covers_unspent_budget`, whose hypothesis it meets.
 
 ### `poster_pay_le_cost_plus_margin`
-status: proposed · unit: SQ.6
+status: approved · unit: SQ.6
 
 ```lean
 theorem poster_pay_le_cost_plus_margin (R : InboxRules) (calls : List L1Call) :
@@ -370,7 +373,7 @@ theorem poster_pay_le_cost_plus_margin (R : InboxRules) (calls : List L1Call) :
 - **Consumer.**  The economics note; DG.8, which gets what is left.
 
 ### `pool_covers_unspent_budget`
-status: proposed · unit: SQ.6
+status: approved · unit: SQ.6
 
 ```lean
 theorem pool_covers_unspent_budget (cfg : RuntimeConfig) (hguard : PoolGuardedPolicy cfg.policy)
@@ -386,7 +389,7 @@ theorem pool_covers_unspent_budget (cfg : RuntimeConfig) (hguard : PoolGuardedPo
 - **Consumer.**  BF.8a, the exit, which pays unspent budgets back.
 
 ### `budget_changes_only_by_grant_or_charge`
-status: proposed · unit: SQ.6
+status: approved · unit: SQ.6
 
 ```lean
 theorem budget_changes_only_by_grant_or_charge {terms : Terms} {action : Action}
@@ -400,7 +403,7 @@ theorem budget_changes_only_by_grant_or_charge {terms : Terms} {action : Action}
 - **Consumer.**  `pool_covers_budget_step`.
 
 ### `queued_needs_no_budget`
-status: proposed · unit: SQ.6
+status: approved · unit: SQ.6
 
 ```lean
 theorem queued_needs_no_budget (cfg : RuntimeConfig) (es es' : ExtendedState) (idx : Nat)
@@ -418,7 +421,7 @@ The new part is a queued sale: it takes the units that it sells, and nothing
 else.
 
 ### `binaryTable_authorized_iff`
-status: proposed · unit: SQ.6
+status: approved · unit: SQ.6
 
 ```lean
 theorem binaryTable_authorized_iff (a : ActorId) (act : Action) :
@@ -431,7 +434,7 @@ theorem binaryTable_authorized_iff (a : ActorId) (act : Action) :
   deploy manifest.
 
 ### `refute_sound`
-status: proposed · unit: SQ.6
+status: approved · unit: SQ.6
 
 ```lean
 theorem refute_sound (hH : Hash32 H) (cfg : RuntimeConfig) (T : PolicyTable)
@@ -447,7 +450,7 @@ theorem refute_sound (hH : Hash32 H) (cfg : RuntimeConfig) (T : PolicyTable)
 ```
 
 ### `refute_complete`
-status: proposed · unit: SQ.6
+status: approved · unit: SQ.6
 
 ```lean
 theorem refute_complete (hH : Hash32 H) (cfg : RuntimeConfig) (T : PolicyTable)
@@ -462,7 +465,7 @@ theorem refute_complete (hH : Hash32 H) (cfg : RuntimeConfig) (T : PolicyTable)
 ```
 
 ### `postedSlots_run`
-status: proposed · unit: SQ.7a
+status: approved · unit: SQ.7a
 
 ```lean
 theorem postedSlots_run (cfg : RuntimeConfig) (record : List L1Deposit)
@@ -512,7 +515,7 @@ run in (`lastTurn`), and whether it may not be in a turn holder's posting
    that one signed message names one set of limits.
 
 ### `charge_le_signed_max`
-status: proposed · unit: SQ.8a
+status: approved · unit: SQ.8a
 
 ```lean
 theorem charge_le_signed_max (cfg : RuntimeConfig) (es es' : ExtendedState) (idx : Nat)
@@ -527,7 +530,7 @@ theorem charge_le_signed_max (cfg : RuntimeConfig) (es es' : ExtendedState) (idx
   limit as the most an action may cost.
 
 ### `past_limits_is_noop`
-status: proposed · unit: SQ.8a
+status: approved · unit: SQ.8a
 
 ```lean
 theorem past_limits_is_noop (cfg : RuntimeConfig) (es : ExtendedState) (idx : Nat)
@@ -540,7 +543,7 @@ theorem past_limits_is_noop (cfg : RuntimeConfig) (es : ExtendedState) (idx : Na
 - **Consumer.**  DA.6d.
 
 ### `signingInputWith_injective`
-status: proposed · unit: SQ.8a
+status: approved · unit: SQ.8a
 
 ```lean
 theorem signingInputWith_injective (hH : Hash32 H) (a₁ a₂ : Action) (s₁ s₂ : ActorId)
@@ -580,7 +583,7 @@ posts.
 among those it speaks of.
 
 ### `relayed_included`
-status: proposed · unit: DA.6d
+status: approved · unit: DA.6d
 
 ```lean
 theorem relayed_included (R : InboxRules) (calls : List L1Call) :
@@ -595,7 +598,7 @@ theorem relayed_included (R : InboxRules) (calls : List L1Call) :
 - **Consumer.**  `docs/TRUST_MODEL.md`; SQ.5 and OP.3 show it on a network.
 
 ### `entries_ignore_sequencers`
-status: proposed · unit: DA.6d
+status: approved · unit: DA.6d
 
 ```lean
 theorem entries_ignore_sequencers (R : InboxRules) (calls : List L1Call) :
@@ -608,7 +611,7 @@ theorem entries_ignore_sequencers (R : InboxRules) (calls : List L1Call) :
 New: the last line.
 
 ### `poster_pay_le_cost_plus_margin`
-status: proposed · unit: DA.6d
+status: approved · unit: DA.6d
 
 ```lean
 theorem poster_pay_le_cost_plus_margin (R : InboxRules) (calls : List L1Call) :

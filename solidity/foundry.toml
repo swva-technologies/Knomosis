@@ -23,6 +23,7 @@ fs_permissions = [
     { access = "read", path = "./cache/step_corpus" },
     { access = "read", path = "./cache/claim_runs" },
     { access = "read", path = "./cache/segments" },
+    { access = "read", path = "./cache/l1_runs" },
     # `StepVMRootMulti.t.sol::test_every_declared_error_is_described` reads the
     # compiled ABI back to prove its revert-name table covers every error the
     # verifier path declares.  A table that fell behind would mislabel the

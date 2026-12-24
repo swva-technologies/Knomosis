@@ -327,4 +327,31 @@ for ((done_segments = 0; done_segments < SEGMENTS; done_segments += SEGMENT_BATC
 done
 rm -rf "${SEGMENT_DIR}"
 
+# ------------------------------------------------------------------
+# 9. Random runs of the inbox, the claim chain and the refuter together
+#    (DG.3), over the ledger's own states and roots.  Seeded and sized like
+#    step 5.
+# ------------------------------------------------------------------
+L1_RUNS="${KNOMOSIS_L1_RUNS:-500}"
+L1_SEED="${KNOMOSIS_L1_SEED:-1}"
+L1_BATCH=500
+L1_SHARDS=4
+L1_DIR="${ROOT}/solidity/cache/l1_runs"
+mkdir -p "${L1_DIR}"
+log "all three contracts: ${L1_RUNS} runs, seed ${L1_SEED} ..."
+for ((done_runs = 0; done_runs < L1_RUNS; done_runs += L1_BATCH)); do
+    pids=()
+    for ((shard = 0; shard < L1_SHARDS; shard++)); do
+        seed=$((L1_SEED * 1000000 + done_runs + shard))
+        .lake/build/bin/Tests l1-runs "${seed}" $((L1_BATCH / L1_SHARDS)) \
+            "${L1_DIR}/shard-${shard}" &
+        pids+=("$!")
+    done
+    for pid in "${pids[@]}"; do wait "${pid}"; done
+    cat "${L1_DIR}"/shard-* > "${L1_DIR}/runs"
+    KNOMOSIS_L1_RUN_FILE=cache/l1_runs/runs KNOMOSIS_L1_RUN_COUNT="${L1_BATCH}" \
+        consume test/L1Runs.t.sol test_generated_l1_runs_match_lean
+done
+rm -rf "${L1_DIR}"
+
 log "PASSED — Lean<->EVM keccak256 byte-equivalence verified across all corpora."

@@ -102,13 +102,14 @@ def ledger (H : ByteArray → ByteArray) : Ledger ByteArray where
     else r
 
 /-- The refuter: some of the bundles `shown` for the segment make
-    `refuteSegment` say so.  An element that is missing is the empty
-    string, which is no root. -/
+    `refuteSegment` say so.  A claim without a root after the segment needs
+    none, and where only the one before is missing, the segment before it is the
+    false one. -/
 def refuter (H : ByteArray → ByteArray) (shown : SegmentId → List (List MultiBundle)) :
     Refuter ByteArray where
-  refuted s pre post := (shown s).any fun bundles =>
+  refuted s pre post := post.all fun post => pre.any fun pre => (shown s).any fun bundles =>
     refuteSegment H S.cfg.verify S.table S.cfg.deploymentId S.record (S.entries s)
-      (pre.getD .empty) (post.getD .empty) bundles = .refuted
+      pre post bundles = .refuted
 
 /-- After the ledger's own root before a segment comes its root after it. -/
 theorem ledger_after (s : SegmentId) :
@@ -122,14 +123,6 @@ theorem ledger_before (h_genesis : c.genesis = element H S.genesis) (s : Segment
     (S.ledger c H).before c s = element H (S.stateBefore c s) := by
   refine before_map (element H) (L := ⟨fun s es => runList S.cfg S.record es (S.entries s)⟩)
     (cs := { init S.genesis with slots := c.slots }) h_genesis rfl (S.ledger_after c) s
-
-/-- A state's root is not the empty string. -/
-theorem element_ne_empty (h : Hash32 H) (es : ExtendedState) : element H es ≠ .empty := by
-  intro h_eq
-  have h_root := isL1Root_l1Root (smtRoot_size h smtDepth (stateCellEntries H es))
-  have h_same : l1Root (smtRoot H smtDepth (stateCellEntries H es)) = ByteArray.empty := h_eq
-  rw [h_same] at h_root
-  exact absurd h_root (by decide)
 
 /-- A segment of an empty turn has no entries, so its root stays. -/
 @[api] theorem ledger_idle (h : ∀ s, c.slots (s.period * periodTurns + s.turn) = 0 → S.entries s = []) :
@@ -179,15 +172,10 @@ theorem refuter_decides {shown : SegmentId → List (List MultiBundle)} (h : S.S
       element H (runList S.cfg S.record (S.stateBefore c s) (S.entries s)) := by
     rw [S.ledger_before c h.genesis]; exact S.ledger_after c s
   rw [h_after, S.ledger_before c h.genesis]
-  -- An element that is missing is not a root either.
-  have h_post : post ≠ some (element H (runList S.cfg S.record (S.stateBefore c s) (S.entries s))) ↔
-      post.getD .empty ≠ element H (runList S.cfg S.record (S.stateBefore c s) (S.entries s)) := by
-    cases post with
-    | some e => simp
-    | none =>
-      exact iff_of_true (by simp) fun h_eq => element_ne_empty h.hash _ h_eq.symm
-  rw [h_post]
-  simp only [refuter, List.any_eq_true, decide_eq_true_iff]
+  obtain _ | post := post
+  · exact iff_of_true rfl nofun
+  simp only [refuter, Option.all_some, Option.any_some, List.any_eq_true, decide_eq_true_iff,
+    ne_eq, Option.some.injEq]
   constructor
   · rintro ⟨bundles, h_b, h_ref⟩
     exact (refute_sound h.hash S.cfg S.table h.policy h.provable S.record _ _ _ bundles

@@ -26,6 +26,14 @@ with AD.2b, which follows AD.2a directly.
 - **2026-12-23.**  The owner approved `refute_sound`, `refute_complete`,
   `settled_root_true`, `honest_bond_safe`, `true_claim_settles` and
   `refuter_decides` as written, with the five rules that sharpen RF.0's note.
+- **2026-12-24.**  The owner approved the three theorems of DG.4a and the
+  three of DG.4b as written.
+- **2026-12-24.**  The owner approved DG.3's changes to three definitions
+  behind the statements of RF.1 and RF.3. No statement changed:
+  `Setting.refuter` judges the root after a segment before the one in front
+  of it, `record` keeps the ring's place for the next period free, and
+  `postAgain` works on a closed chain (`../refutation_protocol_design.md`
+  §8).
 
 ## AD.2b: the verifier's admission check
 
@@ -534,7 +542,7 @@ own hash: a proof has to show it when a neighbour is opened as well.
    `.hash`.  Nothing else in it changed.
 
 ### `stepBundle_stateTree`
-status: proposed · unit: DG.4a
+status: approved · unit: DG.4a
 
 ```lean
 theorem stepBundle_stateTree (hH : Hash32 H) (es : ExtendedState) (st : LedgerAction)
@@ -545,7 +553,7 @@ theorem stepBundle_stateTree (hH : Hash32 H) (es : ExtendedState) (st : LedgerAc
 - **Consumer.**  `CommittedState.bundle_of`.
 
 ### `CommittedState.bundle_of`
-status: proposed · unit: DG.4a
+status: approved · unit: DG.4a
 
 ```lean
 theorem CommittedState.bundle_of (es : ExtendedState) (st : LedgerAction)
@@ -557,7 +565,7 @@ theorem CommittedState.bundle_of (es : ExtendedState) (st : LedgerAction)
   which DG.4b's watcher refutes with.
 
 ### `incrementalRoot_eq_commitExtendedState`
-status: proposed · unit: DG.4a (first approved with CK.5) · headline
+status: approved · unit: DG.4a (first approved with CK.5) · headline
 
 ```lean
 theorem incrementalRoot_eq_commitExtendedState (hH : Hash32 H) (es : ExtendedState)
@@ -588,7 +596,7 @@ segment with a false root.  The Rust follows it, held to it by
    settled periods still answers with the ledger's own states.
 
 ### `watch_burns`
-status: proposed · unit: DG.4b
+status: approved · unit: DG.4b
 
 ```lean
 theorem watch_burns {R : Refuter Root} {L : Ledger Root} {c : ClaimChain Root}
@@ -599,7 +607,7 @@ theorem watch_burns {R : Refuter Root} {L : Ledger Root} {c : ClaimChain Root}
 - **Consumer.**  `runtime/knomosis-l1/src/watcher.rs`.
 
 ### `isTrue_of_watch_none`
-status: proposed · unit: DG.4b
+status: approved · unit: DG.4b
 
 ```lean
 theorem isTrue_of_watch_none {L : Ledger Root} {c : ClaimChain Root} {k : Claim Root}
@@ -613,7 +621,7 @@ theorem isTrue_of_watch_none {L : Ledger Root} {c : ClaimChain Root} {k : Claim 
   only such claims.
 
 ### `sound_forget`
-status: proposed · unit: DG.4b
+status: approved · unit: DG.4b
 
 ```lean
 theorem sound_forget (cfg : RuntimeConfig) (h : History) (count : Nat)

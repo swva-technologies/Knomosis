@@ -15,11 +15,11 @@
       "**/*.sol"
     ],
     "digest_algorithm": "sha256",
-    "source_digest": "16c0001e64ded87b1b6dc9a0935add3189f2b06fec061775e56c093db9f2d332"
+    "source_digest": "e001d599fde44430cb439d87648b97ce000cbb05585754874138dbbe56d586df"
   },
   "summary": {
-    "module_count": 130,
-    "declaration_count": 2289
+    "module_count": 134,
+    "declaration_count": 2314
   },
   "modules": [
     {
@@ -11089,12 +11089,12 @@
     {
       "module": "ClaimRuns.t",
       "path": "solidity/test/ClaimRuns.t.sol",
-      "declaration_count": 26,
+      "declaration_count": 11,
       "declarations": [
         {
           "kind": "contract",
           "name": "RunInbox",
-          "line": 14,
+          "line": 12,
           "called": [
             "TestInbox"
           ]
@@ -11102,13 +11102,13 @@
         {
           "kind": "error",
           "name": "Overwritten",
-          "line": 15,
+          "line": 13,
           "called": []
         },
         {
           "kind": "function",
           "name": "slots",
-          "line": 17,
+          "line": 15,
           "called": [
             "Overwritten",
             "_slots"
@@ -11117,7 +11117,7 @@
         {
           "kind": "contract",
           "name": "RunRefuter",
-          "line": 24,
+          "line": 22,
           "called": [
             "IKnomosisRefuter",
             "RunInbox"
@@ -11126,7 +11126,7 @@
         {
           "kind": "constructor",
           "name": "constructor",
-          "line": 27,
+          "line": 25,
           "called": [
             "RunInbox"
           ]
@@ -11134,7 +11134,7 @@
         {
           "kind": "function",
           "name": "refuted",
-          "line": 31,
+          "line": 29,
           "called": [
             "post"
           ]
@@ -11142,169 +11142,45 @@
         {
           "kind": "contract",
           "name": "ClaimRunsTest",
-          "line": 48,
+          "line": 42,
           "called": [
-            "CrossCheckFramework"
+            "ClaimRunner"
           ]
-        },
-        {
-          "kind": "struct",
-          "name": "ClaimView",
-          "line": 49,
-          "called": []
-        },
-        {
-          "kind": "struct",
-          "name": "ChainView",
-          "line": 59,
-          "called": [
-            "ClaimView",
-            "closed",
-            "marker",
-            "reposted",
-            "slots"
-          ]
-        },
-        {
-          "kind": "struct",
-          "name": "ClaimStep",
-          "line": 71,
-          "called": [
-            "ChainView"
-          ]
-        },
-        {
-          "kind": "struct",
-          "name": "Known",
-          "line": 81,
-          "called": [
-            "KnomosisClaimChain",
-            "RunInbox"
-          ]
-        },
-        {
-          "kind": "receive",
-          "name": "receive",
-          "line": 104,
-          "called": []
         },
         {
           "kind": "function",
           "name": "test_generated_runs_match_lean",
-          "line": 106,
+          "line": 43,
           "called": [
-            "_skipWithReason"
+            "_replay"
           ]
         },
         {
           "kind": "function",
-          "name": "next",
-          "line": 124,
+          "name": "_deploy",
+          "line": 47,
+          "called": [
+            "KnomosisClaimChain",
+            "RunInbox",
+            "RunRefuter"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "_toInbox",
+          "line": 54,
+          "called": [
+            "ClaimStep",
+            "RunInbox"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "_witness",
+          "line": 63,
           "called": [
             "ClaimStep"
           ]
-        },
-        {
-          "kind": "function",
-          "name": "run",
-          "line": 138,
-          "called": [
-            "ClaimStep",
-            "KnomosisClaimChain",
-            "RunInbox",
-            "RunRefuter",
-            "_compare",
-            "_send",
-            "_where"
-          ]
-        },
-        {
-          "kind": "function",
-          "name": "_where",
-          "line": 167,
-          "called": []
-        },
-        {
-          "kind": "function",
-          "name": "_send",
-          "line": 182,
-          "called": [
-            "ChainView",
-            "ClaimStep",
-            "_call",
-            "_claim",
-            "_keep",
-            "_open",
-            "_placeBefore",
-            "_tip"
-          ]
-        },
-        {
-          "kind": "function",
-          "name": "_call",
-          "line": 278,
-          "called": []
-        },
-        {
-          "kind": "function",
-          "name": "_tip",
-          "line": 282,
-          "called": []
-        },
-        {
-          "kind": "function",
-          "name": "_claim",
-          "line": 287,
-          "called": [
-            "_blobs",
-            "_call",
-            "_keep",
-            "_tip"
-          ]
-        },
-        {
-          "kind": "function",
-          "name": "_keep",
-          "line": 319,
-          "called": [
-            "Known"
-          ]
-        },
-        {
-          "kind": "function",
-          "name": "_blobs",
-          "line": 327,
-          "called": []
-        },
-        {
-          "kind": "function",
-          "name": "_open",
-          "line": 337,
-          "called": []
-        },
-        {
-          "kind": "function",
-          "name": "_placeBefore",
-          "line": 352,
-          "called": [
-            "slots"
-          ]
-        },
-        {
-          "kind": "function",
-          "name": "_compare",
-          "line": 368,
-          "called": [
-            "ChainView",
-            "ClaimView",
-            "_has"
-          ]
-        },
-        {
-          "kind": "function",
-          "name": "_has",
-          "line": 405,
-          "called": []
         }
       ]
     },
@@ -12198,20 +12074,21 @@
     {
       "module": "InboxLog.t",
       "path": "solidity/test/CrossCheck/InboxLog.t.sol",
-      "declaration_count": 7,
+      "declaration_count": 5,
       "declarations": [
         {
           "kind": "contract",
           "name": "InboxLogCrossCheck",
-          "line": 17,
+          "line": 18,
           "called": [
+            "BlobFee",
             "CrossCheckFramework"
           ]
         },
         {
           "kind": "enum",
           "name": "Kind",
-          "line": 24,
+          "line": 25,
           "called": [
             "Relay"
           ]
@@ -12219,7 +12096,7 @@
         {
           "kind": "struct",
           "name": "Call",
-          "line": 31,
+          "line": 32,
           "called": [
             "Kind"
           ]
@@ -12227,7 +12104,7 @@
         {
           "kind": "function",
           "name": "test_every_entry_is_logged_as_lean_reads_it",
-          "line": 44,
+          "line": 45,
           "called": [
             "Call",
             "IKnomosisClaimChain",
@@ -12239,20 +12116,8 @@
         },
         {
           "kind": "function",
-          "name": "blobBaseFee",
-          "line": 86,
-          "called": []
-        },
-        {
-          "kind": "function",
-          "name": "_setBlobBaseFee",
-          "line": 91,
-          "called": []
-        },
-        {
-          "kind": "function",
           "name": "_assertLogged",
-          "line": 102,
+          "line": 87,
           "called": []
         }
       ]
@@ -17982,16 +17847,142 @@
       ]
     },
     {
+      "module": "L1Runs.t",
+      "path": "solidity/test/L1Runs.t.sol",
+      "declaration_count": 13,
+      "declarations": [
+        {
+          "kind": "contract",
+          "name": "L1RunsTest",
+          "line": 30,
+          "called": [
+            "BlobFee",
+            "ClaimRunner",
+            "SlotSigner"
+          ]
+        },
+        {
+          "kind": "struct",
+          "name": "Deployment",
+          "line": 31,
+          "called": [
+            "deploymentId"
+          ]
+        },
+        {
+          "kind": "struct",
+          "name": "Signature",
+          "line": 37,
+          "called": []
+        },
+        {
+          "kind": "struct",
+          "name": "InboxCall",
+          "line": 44,
+          "called": [
+            "KnomosisInbox",
+            "KnomosisRefuter",
+            "Signature",
+            "blobBaseFee",
+            "deploymentId"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "test_generated_l1_runs_match_lean",
+          "line": 67,
+          "called": [
+            "_replay"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "_deploy",
+          "line": 71,
+          "called": [
+            "CalldataActionSource",
+            "Deployment",
+            "IKnomosisClaimChain",
+            "KnomosisAdmission",
+            "KnomosisClaimChain",
+            "KnomosisInbox",
+            "KnomosisRefuter",
+            "KnomosisStepVMRoot",
+            "TwoSeats",
+            "deploymentId"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "hashOfTable",
+          "line": 88,
+          "called": []
+        },
+        {
+          "kind": "function",
+          "name": "_toInbox",
+          "line": 94,
+          "called": [
+            "ClaimStep",
+            "InboxCall",
+            "Signature",
+            "_calldata",
+            "_keepLogs",
+            "_repost",
+            "_setBlobBaseFee",
+            "_signSlot",
+            "deploymentId"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "_calldata",
+          "line": 115,
+          "called": [
+            "InboxCall"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "_keepLogs",
+          "line": 128,
+          "called": []
+        },
+        {
+          "kind": "function",
+          "name": "_repost",
+          "line": 150,
+          "called": []
+        },
+        {
+          "kind": "function",
+          "name": "_witness",
+          "line": 178,
+          "called": [
+            "ClaimStep",
+            "_batches"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "_batches",
+          "line": 189,
+          "called": []
+        }
+      ]
+    },
+    {
       "module": "RefutedSegments.t",
       "path": "solidity/test/RefutedSegments.t.sol",
-      "declaration_count": 17,
+      "declaration_count": 14,
       "declarations": [
         {
           "kind": "contract",
           "name": "RefutedSegmentsTest",
           "line": 26,
           "called": [
-            "CrossCheckFramework"
+            "CrossCheckFramework",
+            "SlotSigner"
           ]
         },
         {
@@ -18095,43 +18086,25 @@
           "called": [
             "Piece",
             "SegmentCase",
-            "_signSlot",
-            "_word"
+            "_elements",
+            "_signFor"
           ]
         },
         {
           "kind": "function",
           "name": "readAction",
-          "line": 211,
+          "line": 210,
           "called": []
         },
         {
           "kind": "function",
-          "name": "_word",
+          "name": "_signFor",
           "line": 215,
-          "called": []
-        },
-        {
-          "kind": "function",
-          "name": "_signSlot",
-          "line": 222,
           "called": [
             "Piece",
             "SegmentCase",
-            "_place"
+            "_signSlot"
           ]
-        },
-        {
-          "kind": "function",
-          "name": "digest",
-          "line": 252,
-          "called": []
-        },
-        {
-          "kind": "function",
-          "name": "_place",
-          "line": 263,
-          "called": []
         }
       ]
     },
@@ -19266,6 +19239,31 @@
       ]
     },
     {
+      "module": "BlobFee",
+      "path": "solidity/test/utils/BlobFee.sol",
+      "declaration_count": 3,
+      "declarations": [
+        {
+          "kind": "abstract_contract",
+          "name": "BlobFee",
+          "line": 10,
+          "called": []
+        },
+        {
+          "kind": "function",
+          "name": "blobBaseFee",
+          "line": 12,
+          "called": []
+        },
+        {
+          "kind": "function",
+          "name": "_setBlobBaseFee",
+          "line": 17,
+          "called": []
+        }
+      ]
+    },
+    {
       "module": "BoldTestSupport",
       "path": "solidity/test/utils/BoldTestSupport.sol",
       "declaration_count": 3,
@@ -19380,6 +19378,212 @@
             "_cbeBytes",
             "_cbeUint"
           ]
+        }
+      ]
+    },
+    {
+      "module": "ClaimRunner",
+      "path": "solidity/test/utils/ClaimRunner.sol",
+      "declaration_count": 24,
+      "declarations": [
+        {
+          "kind": "abstract_contract",
+          "name": "ClaimRunner",
+          "line": 19,
+          "called": [
+            "CrossCheckFramework"
+          ]
+        },
+        {
+          "kind": "struct",
+          "name": "ClaimView",
+          "line": 20,
+          "called": []
+        },
+        {
+          "kind": "struct",
+          "name": "ChainView",
+          "line": 30,
+          "called": [
+            "ClaimView",
+            "closed",
+            "marker",
+            "reposted",
+            "slots"
+          ]
+        },
+        {
+          "kind": "struct",
+          "name": "ClaimStep",
+          "line": 42,
+          "called": [
+            "ChainView"
+          ]
+        },
+        {
+          "kind": "struct",
+          "name": "Run",
+          "line": 53,
+          "called": [
+            "ClaimStep"
+          ]
+        },
+        {
+          "kind": "struct",
+          "name": "Known",
+          "line": 59,
+          "called": [
+            "IKnomosisInbox",
+            "KnomosisClaimChain"
+          ]
+        },
+        {
+          "kind": "receive",
+          "name": "receive",
+          "line": 82,
+          "called": []
+        },
+        {
+          "kind": "function",
+          "name": "_deploy",
+          "line": 85,
+          "called": []
+        },
+        {
+          "kind": "function",
+          "name": "_toInbox",
+          "line": 88,
+          "called": [
+            "ClaimStep"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "_witness",
+          "line": 91,
+          "called": [
+            "ClaimStep"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "_replay",
+          "line": 94,
+          "called": [
+            "_skipWithReason",
+            "file"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "next",
+          "line": 112,
+          "called": [
+            "Run"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "run",
+          "line": 126,
+          "called": [
+            "ClaimStep",
+            "Run",
+            "_compare",
+            "_deploy",
+            "_send",
+            "_where"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "_where",
+          "line": 155,
+          "called": []
+        },
+        {
+          "kind": "function",
+          "name": "_send",
+          "line": 170,
+          "called": [
+            "ChainView",
+            "ClaimStep",
+            "_call",
+            "_claim",
+            "_keep",
+            "_open",
+            "_placeBefore",
+            "_tip",
+            "_toInbox",
+            "_witness"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "_call",
+          "line": 260,
+          "called": []
+        },
+        {
+          "kind": "function",
+          "name": "_tip",
+          "line": 264,
+          "called": []
+        },
+        {
+          "kind": "function",
+          "name": "_claim",
+          "line": 269,
+          "called": [
+            "_blobs",
+            "_call",
+            "_keep",
+            "_tip"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "_keep",
+          "line": 301,
+          "called": [
+            "Known"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "_blobs",
+          "line": 309,
+          "called": []
+        },
+        {
+          "kind": "function",
+          "name": "_open",
+          "line": 319,
+          "called": []
+        },
+        {
+          "kind": "function",
+          "name": "_placeBefore",
+          "line": 334,
+          "called": [
+            "slots"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "_compare",
+          "line": 351,
+          "called": [
+            "ChainView",
+            "ClaimView",
+            "_has"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "_has",
+          "line": 390,
+          "called": []
         }
       ]
     },
@@ -20234,6 +20438,46 @@
       ]
     },
     {
+      "module": "SlotSigner",
+      "path": "solidity/test/utils/SlotSigner.sol",
+      "declaration_count": 5,
+      "declarations": [
+        {
+          "kind": "abstract_contract",
+          "name": "SlotSigner",
+          "line": 13,
+          "called": []
+        },
+        {
+          "kind": "function",
+          "name": "_elements",
+          "line": 15,
+          "called": []
+        },
+        {
+          "kind": "function",
+          "name": "_signSlot",
+          "line": 26,
+          "called": [
+            "_elements",
+            "_place"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "digest",
+          "line": 38,
+          "called": []
+        },
+        {
+          "kind": "function",
+          "name": "_place",
+          "line": 50,
+          "called": []
+        }
+      ]
+    },
+    {
       "module": "StepVMRootProbeHarness",
       "path": "solidity/test/utils/StepVMRootProbeHarness.sol",
       "declaration_count": 10,
@@ -20329,6 +20573,7 @@
             "Batch",
             "IKnomosisInbox",
             "START",
+            "_batches",
             "_slots",
             "hasBatch",
             "reposted"
@@ -20362,7 +20607,8 @@
           "name": "addBatch",
           "line": 28,
           "called": [
-            "Batch"
+            "Batch",
+            "_batches"
           ]
         },
         {
@@ -20379,7 +20625,8 @@
           "line": 37,
           "called": [
             "Batch",
-            "WrongRecord"
+            "WrongRecord",
+            "_batches"
           ]
         }
       ]

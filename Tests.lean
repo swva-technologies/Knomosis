@@ -124,6 +124,7 @@ import LegalKernel.Test.Gen.Distribution
 import LegalKernel.Test.Gen.Rng
 import LegalKernel.Test.Gen.ClaimRuns
 import LegalKernel.Test.Gen.Segments
+import LegalKernel.Test.Gen.L1Runs
 import LegalKernel.Test.Gen.StepCorpus
 import LegalKernel.Test.Runtime.GenesisKeySidecar
 import LegalKernel.Test.Runtime.LogConfig
@@ -353,6 +354,7 @@ def runSuites : IO UInt32 := do
   failed := failed + (← runAll "gen-step-corpus"   Gen.StepCorpus.tests)
   failed := failed + (← runAll "gen-claim-runs"    Gen.ClaimRuns.tests)
   failed := failed + (← runAll "gen-segments"      Gen.Segments.tests)
+  failed := failed + (← runAll "gen-l1-runs"       Gen.L1Runs.tests)
   failed := failed + (← runAll "runtime-genesis-key-sidecar"
                                     Runtime.GenesisKeySidecarTests.tests)
   failed := failed + (← runAll "runtime-log-config"
@@ -458,9 +460,10 @@ def runSuites : IO UInt32 := do
 
 /-- Test-driver entry point: every suite, `hash-suites` for the ones that
     depend on the linked hash, or `step-corpus SEED COUNT PATH`,
-    `claim-runs SEED COUNT PATH` and `segments SEED COUNT PATH`, which write
-    the generated step-verifier corpus, the claim chain's runs and the
-    refuter's segments for the Solidity consumers. -/
+    `claim-runs`, `segments` and `l1-runs` with the same, which write
+    the generated step-verifier corpus, the claim chain's runs, the
+    refuter's segments and the runs of all three contracts for the Solidity
+    consumers. -/
 def main : List String → IO UInt32
   | ["hash-suites"] => do report (← runHashSuites)
   | [corpus, seed, count, path] =>
@@ -468,7 +471,8 @@ def main : List String → IO UInt32
     | "step-corpus", some s, some n => Gen.StepCorpus.write s n path
     | "claim-runs", some s, some n => Gen.ClaimRuns.write s n path
     | "segments", some s, some n => Gen.Segments.write s n path
+    | "l1-runs", some s, some n => Gen.L1Runs.write s n path
     | _, _, _ => do
-      IO.eprintln "usage: Tests (step-corpus | claim-runs | segments) SEED COUNT PATH"
+      IO.eprintln "usage: Tests (step-corpus | claim-runs | segments | l1-runs) SEED COUNT PATH"
       pure 1
   | _ => runSuites

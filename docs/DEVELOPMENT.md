@@ -938,6 +938,12 @@ Selected; `LegalKernel/Test/` holds the full catalogue.
   `verify_keccak_crossstack.sh` replays 1,000 (20,000 nightly, from a new
   seed) on `KnomosisRefuter`.  `KNOMOSIS_SEGMENTS` and
   `KNOMOSIS_SEGMENT_SEED` choose others.
+- `gen-l1-runs` — random runs of the inbox, the claims and the refuter
+  together (`Test/Gen/L1Runs.lean`), over the ledger's own states: the suite
+  checks that every call is taken and refused somewhere and that a watched
+  run settles nothing false.  `verify_keccak_crossstack.sh` replays 500
+  (10,000 nightly, from a new seed) on the three contracts.
+  `KNOMOSIS_L1_RUNS` and `KNOMOSIS_L1_SEED` choose others.
 - `faultproof-hash-generic` — the hash-generic SMT layer: a second 32-byte
   hash builds a different tree, whose honest proof reaches its own root
   and whose verifier accepts its own bundle, so nothing in the layer

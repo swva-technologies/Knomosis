@@ -55,7 +55,7 @@ def verdict : Option (Transaction Nat) → List Nat
 
 /-- A claim, what is known of it, and what `watch` says. -/
 def row (c : Chain) (k : ClaimChain.Claim Nat) : Json :=
-  let start := trueRoot c k.period
+  let start := trueRoot (ledger c) c k.period
   .obj
     [ ("period", .num k.period)
     , ("marker", .num c.marker)
@@ -66,7 +66,7 @@ def row (c : Chain) (k : ClaimChain.Claim Nat) : Json :=
     , ("settled", .arr ((c.rootBefore k.period).toList.map rootJson))
     , ("segments", nums ((List.range periodTurns).map (c.segments k.period)))
     , ("trueStart", rootJson start)
-    , ("trueElements", elementsJson (elementsFrom c k.period start))
+    , ("trueElements", elementsJson (elementsFrom (ledger c) c k.period start))
     , ("verdict", nums (verdict (watch (ledger c) c k))) ]
 
 /-- The claims of a run, each when something changed that a watcher looks
@@ -75,14 +75,14 @@ def rowsOf (r : GenRun) : List Json := Id.run do
   let mut c := init 0
   let mut rows : Array Json := #[]
   for (block, t) in r.ts do
-    if let some next := c.step (refuter r.final) block t then
+    if let some next := c.step (refuter (ledger r.final)) block t then
       let settled := c.marker ≠ next.marker
       for k in next.claims do
         let changed := settled || !c.claims.any fun k' =>
           k'.bond = k.bond ∧ k'.period = k.period ∧ k'.elements.length = k.elements.length ∧
             k'.since = k.since
         if changed ∧ next.marker ≤ k.period + 1 ∧ k.period ≤ 8 ∧
-            (elementsFrom next k.period 0).length ≤ 130 then
+            (elementsFrom (ledger next) next k.period 0).length ≤ 130 then
           rows := rows.push (row next k)
       c := next
   return rows.toList

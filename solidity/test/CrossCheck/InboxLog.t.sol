@@ -8,6 +8,7 @@ import {Vm} from "forge-std/Vm.sol";
 import {KnomosisInbox} from "src/contracts/KnomosisInbox.sol";
 import {IKnomosisClaimChain} from "src/interfaces/IKnomosisClaimChain.sol";
 import {ISequencerSeats} from "src/interfaces/ISequencerSeats.sol";
+import {BlobFee} from "../utils/BlobFee.sol";
 import {CrossCheckFramework} from "./Framework.t.sol";
 
 /// @title InboxLogCrossCheck
@@ -15,7 +16,7 @@ import {CrossCheckFramework} from "./Framework.t.sol";
 ///         `LegalKernel.Test.Bridge.CrossCheck.InboxLog` writes.  A node
 ///         reads its list from those logs, and `knomosis-l1` is held to the
 ///         same file.
-contract InboxLogCrossCheck is CrossCheckFramework {
+contract InboxLogCrossCheck is CrossCheckFramework, BlobFee {
     string internal constant FIXTURE = "test/CrossCheck/fixtures/inbox_log.json";
 
     /// The corpus schema this suite is written against.
@@ -81,22 +82,6 @@ contract InboxLogCrossCheck is CrossCheckFramework {
             }
             _assertLogged(vm.getRecordedLogs(), topics[i], data[i]);
         }
-    }
-
-    /// @dev Behind a call, so that nobody takes it for a constant.
-    function blobBaseFee() external view returns (uint256) {
-        return block.blobbasefee;
-    }
-
-    /// The cheatcode takes the excess blob gas that the fee follows from.
-    function _setBlobBaseFee(uint256 fee) internal {
-        uint256 excess = 0;
-        for (uint256 step = 1 << 27; step != 0; step >>= 1) {
-            vm.blobBaseFee(excess + step);
-            if (this.blobBaseFee() <= fee) excess += step;
-        }
-        vm.blobBaseFee(excess);
-        assertEq(this.blobBaseFee(), fee);
     }
 
     /// Exactly one of the logs is an entry's, and it is the one Lean has.

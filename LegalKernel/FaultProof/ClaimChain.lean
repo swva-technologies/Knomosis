@@ -274,7 +274,8 @@ def canSettle [DecidableEq Root] (c : ClaimChain Root) (block : Nat) (k : Claim 
 /-- What anybody may ask of the chain. -/
 inductive Transaction (Root : Type) where
   /-- Record a batch of `slots` slots in a turn, from a blob or from the
-      queue. -/
+      queue.  The ring keeps a place for the period after the turn's as well,
+      because whoever records may draw for it. -/
   | record (turn slots : Nat) (blob : Bool)
   /-- Post the blobs of a period again. -/
   | postAgain (period : Nat)
@@ -318,11 +319,11 @@ def act [DecidableEq Root] (R : Refuter Root) (c : ClaimChain Root) :
     Transaction Root → Option (ClaimChain Root)
   | .record turn slots blob => do
     guard (c.closed = none ∧ 0 < slots ∧ c.slots turn + slots ≤ turnSlots ∧
-      c.block < turnCloses turn ∧ turn / periodTurns < c.marker + ringPeriods ∧
+      c.block < turnCloses turn ∧ turn / periodTurns + 1 < c.marker + ringPeriods ∧
       (blob → turnOpens turn < c.block ∧ ¬ c.paused turn))
     pure { c with slots := fun t => if t = turn then c.slots t + slots else c.slots t }
   | .postAgain period => do
-    guard (c.closed = none ∧ c.marker ≤ period ∧ periodCloses period ≤ c.block)
+    guard (c.marker ≤ period ∧ periodCloses period ≤ c.block)
     pure { c with reposted := fun p => if p = period then c.block else c.reposted p }
   | .bond => do
     guard (c.closed = none)

@@ -11,7 +11,7 @@ Remediation-plan units SQ.6, SQ.7a, SQ.7b, SQ.8a and SQ.8b.  Section 5 of
 `open_sequencing_design.md`, which the owner approved, fixes the price and
 the poster's share.  This note says how the ledger charges and pays them.
 
-**Status: with the owner.**
+**Status: approved by the owner, 2026-12-24.**
 
 ## 1. In one paragraph
 

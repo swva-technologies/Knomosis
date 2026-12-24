@@ -472,6 +472,23 @@ queued actions, deposits and bytes that are no action.
 true root is never refuted and a false one always is, in one call and in
 two.
 
+**Runs for all three contracts.**  `Tests l1-runs SEED COUNT PATH` writes
+random runs of the inbox, the claims and the refuter together
+(`Test/Gen/L1Runs.lean`).  Users queue, deposit and relay, two sequencers
+post, and everybody claims, refutes and settles.  The roots are those of the
+ledger that runs the inbox's list, and the verdicts are
+`Setting.refuter`'s.  `solidity/test/L1Runs.t.sol` replays them on the
+contracts as they are deployed.  The first runs found three corners where
+the machine and the contracts differed.  None of them endangers a root, and
+the machine now follows the contracts:
+
+- With no root after a segment, a claim is refuted, whatever the root in
+  front of it is.  With no root in front, nothing can be shown.
+- The inbox keeps the ring's place for the next period free, because it
+  writes that period's draw there.  So it stops one period earlier.
+- A batch can be posted again after the chain has closed, since periods
+  still settle then.
+
 ## 9. What was not chosen, and what came before
 
 **Not chosen.**
