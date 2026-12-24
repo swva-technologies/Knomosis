@@ -21,7 +21,7 @@ claim is backed by a theorem or a test that would fail if the claim
 were false, then to a Sepolia testnet whose fault proof is the only
 thing that protects the bridge, and then to a production-ready, secure
 L2.  Publication comes after that and gates nothing.  It is organised
-as 26 workstreams in five phases, broken into 214 units of work.  No
+as 26 workstreams in five phases, broken into 217 units of work.  No
 unit is larger than one week of effort, every unit has an entry condition and an exit
 condition, and every dependency is stated between units rather than
 between whole workstreams.
@@ -221,6 +221,7 @@ as history; this section replaces them.
 | 213 to 214 units, half a week more (2026-12-24) | OP.1b: every user sees an action at once, marked until it is final (`node_design.md` §5) | none |
 | 214 to 213 units, the same effort (2026-12-24) | AD.7 (receipt gating) is dropped and its code deleted: SQ.6 pays posters by rule | none |
 | 213 to 214 units, half a week more (2026-12-24) | BF.1b: a node serves the proof that BF.1's withdrawal takes | none |
+| 214 to 217 units, the same effort (2026-12-24) | MV.1 is split into MV.1a to MV.1d, as MV.0 proposed | none |
 
 **Trial result.**  Total transaction gas for a segment of 8 slots, on a
 prototype contract with real KZG openings, signatures, policy checks
@@ -1804,8 +1805,11 @@ basis of a possible third paper.
 | Unit | Size | Entry | Deliverable | Exit |
 |---|---|---|---|---|
 | MV.0 | M | PB.1 | Done (2026-12-23): `docs/planning/evm_verification_design.md`, whose trial on our own bytecode passed; the owner decided to go, after the dispute work. Feasibility spike: the current state of EVM and Yul semantics in Lean 4 and of Rust-to-Lean extraction, tried on `SmtMultiVerifier.sol`'s walk and on the Rust CBE integer codec.  A second candidate target is compared with the per-kind derivations in `StepWrites.sol`: an L1 interpreter for the Lex IR, proved once, with each law compiled to IR, so a law GL adds needs no new mirror proof.  Start from the Lean EVM and Rust-extraction section of `docs/planning/prior_art.md` (PB.1) | Go or no-go note, citing `docs/planning/prior_art.md`, naming the target and the chosen route |
-| MV.1 | L+ | MV.0, VS.6, MX.2, RX.8b | Prove the chosen component equal to its Lean specification on all inputs within stated bounds (split into L units once MV.0 names the target) | The L1 verifier mirror is proved, the README names exactly which code, and the TR.3a register entry closes. A no-go from MV.0 defers the M4 release tag rather than weakening the claim |
-| MV.2 | L+ | MV.1, DG.7, RF.2b, GL.9e | The rest of the refutation path proved equal to `refuteSegment`: slot decoding, the batched cell opening (the BLS12-381 and hash precompiles stay assumptions), admission, the segment fold and the refuter's verdict. Two properties beyond equality: a verdict on every input, and an upper bound on gas for an honest witness (split into L units when MV.1 closes) | `refute_sound` and `refute_complete` hold of the deployed bytecode's model with no unproved step between; the gas bound is under 2^24 at the maximum sizes. Until it closes, no deployment holds real money |
+| MV.1a | L | MV.0, VS.6, MX.2, RX.8b | Done (2026-12-24): `verification/`, a package of its own on Lean v4.37.1 with Jaune and Blanc at pinned commits (`docs/planning/evm_verification_design.md` §7). The release build has no metadata hash. CI compiles `KnomosisStepVMRoot`, has Lean check a certificate for its bytes, and compares the bytes the proofs name with the compiled ones. The first function, `_join`, equals the specification's `joinHash` | A changed byte of the contract fails CI until its proofs hold again; only the three allowed axioms |
+| MV.1b | L | MV.1a | The walk: `SmtMultiVerifier.roots` of the deployed bytes equals `SmtMultiProof.root`, and reverts exactly where that refuses | The theorem is about every input within the lengths that a transaction can hold |
+| MV.1c | L | MV.1a | The derived cells: `StepWrites` equals `derivedCellValue`, kind by kind | A theorem for every action kind |
+| MV.1d | L | MV.1b, MV.1c | The entry point: calldata decoding, and the verdict on every input | The step contract's bytes are proved equal to their Lean specification, the README names exactly which code, and the TR.3a register entry closes. If this cannot be done, the M4 release tag waits; the claim is not weakened |
+| MV.2 | L+ | MV.1d, DG.7, RF.2b, GL.9e | The rest of the refutation path proved equal to `refuteSegment`: slot decoding, the batched cell opening (the BLS12-381 and hash precompiles stay assumptions), admission, the segment fold and the refuter's verdict. Two properties beyond equality: a verdict on every input, and an upper bound on gas for an honest witness (split into L units when MV.1 closes) | `refute_sound` and `refute_complete` hold of the deployed bytecode's model with no unproved step between; the gas bound is under 2^24 at the maximum sizes. Until it closes, no deployment holds real money |
 | MV.3 | L+ | MV.2, DG.5, WD.3, BF.8b, SQ.2 | The other L1 code that decides where funds go, proved equal to its Lean model: the claim chain (RF.1), the inbox's records, counts and rings (DA.6a), the bridge's payout with `SmtMultiVerifier`, the sale (WD.1) and the exit (BF.8a). The sequencer bond is left out, because it holds only sequencers' money and no root depends on it (split into L units when MV.2 closes) | `settled_root_true`, `withdrawal_paid_once` and `exit_paid_once` hold of the deployed bytecode's model. Until it closes, no deployment holds real money |
 
 ---
@@ -2112,7 +2116,7 @@ above uses the corrected fact.
 | SR | SR.0 (M), SR.1 (L), SR.2 (L), SR.3 (M) | 4 |
 | MX | MX.1 (L), MX.2 (L), MX.3 (M), MX.4 (L), MX.5 (S), MX.6 (S), MX.7 (M), MX.8 (M) | 8 |
 | CK | CK.1 (L), CK.2 (M), CK.3 (S), CK.4 (M), CK.5 (L), CK.6 (M), CK.7 (M) | 7 |
-| MV | MV.0 (M), MV.1 (L+), MV.2 (L+), MV.3 (L+) | 4 |
+| MV | MV.0 (M), MV.1a (L), MV.1b (L), MV.1c (L), MV.1d (L), MV.2 (L+), MV.3 (L+) | 7 |
 | LI | LI.0 (S), LI.1 (M), LI.2 (M), LI.3 (M), LI.4 (S), LI.5 (S), LI.6 (L) | 7 |
 | BA | BA.1 (L), BA.2 (M), BA.3 (M) | 3 |
-| Total | | 214 |
+| Total | | 217 |

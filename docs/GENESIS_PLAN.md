@@ -6179,6 +6179,7 @@ one-line summary, and a link to the amending discussion.
 | 1.71     | 2026-12-24 | **What an operator watches** (unit OP.5 of the remediation plan).  `knomosis-l1 --check` looks once at L1, the ledger, the claims, the postings, the addresses that pay and the bridge, and names what a person has to see to; `docs/operations_runbook.md` says what that is and how keys are kept. |
 | 1.72     | 2026-12-24 | **Swaps clear in rounds at one price** (units SR.1 to SR.3 of the remediation plan; design in `docs/planning/swap_rounds_design.md`).  Actions 33 (`order`) and 34 (`settle`) and cells 19 to 21 are new; `reserveSwap` (`Action` 25) and its event (23) are deleted on every stack and their indices are permanent holes.  The step laws of rooms and swaps move to `KnomosisStepLaws` for the limit on a contract's size.  The gateway serves the running round and an account's orders in place of the quote (§8.12). |
 | 1.73     | 2026-12-24 | **What the bridge pays once the chain is closed** (unit BF.8a of the remediation plan).  The Lean model of the exit, with its five theorems (§15D.6).  Its Solidity is unit BF.8b. |
+| 1.74     | 2026-12-24 | **Proofs about the deployed bytes** (unit MV.1a of the remediation plan).  `verification/` is a package of its own whose proofs start from the bytes of `KnomosisStepVMRoot`, and CI compares those with what `solidity/` compiles to.  The contracts are built without a metadata hash. |
 
 ---
 

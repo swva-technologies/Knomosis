@@ -82,10 +82,12 @@ Both have one author and change daily.  We pin a commit of each, and the
 axiom sweep covers our theorems and all they rest on, so a claim of
 theirs is checked here and not believed.
 
-**Tried on our side:** `LegalKernel` builds on Lean v4.37.1 without a
-change, an error or a warning (164 jobs, under two minutes).  One package
-can therefore import our specification and their semantics.  The
-kernel's own toolchain need not move.
+**Tried on our side:** what MV.1b compares the walk with, the state tree
+and its proofs (`LegalKernel.FaultProof.SmtProof` and all it imports),
+builds on Lean v4.37.1 as well as on ours.  One package can therefore
+import our specification and their semantics, and the kernel's own
+toolchain need not move.  The cells and the step functions need a few
+proofs written in a way that both versions accept, which MV.1c does.
 
 **The hash.**  Every fault-proof theorem holds for any `H` with 32-byte
 outputs (`Hash32 H`), so MV takes `H` to be Jaune's `keccak256`, a plain

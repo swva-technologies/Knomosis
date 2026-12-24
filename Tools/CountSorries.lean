@@ -72,6 +72,7 @@ def searchRoots : List String :=
   , "Lex"
   , "Deployments"
   , "Tools"
+  , "verification/Knomosis"
   ]
 
 /-- Recursively enumerate every `.lean` file under `root`. -/
