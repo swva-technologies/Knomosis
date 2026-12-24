@@ -511,10 +511,11 @@ mod tests {
         assert_eq!(sold.offer(&terms, 204), None);
         assert_eq!(sold.offer(&terms, 205), Some(1500));
         assert_eq!(sold.offer(&terms, 300), Some(2450));
-        let falling = sold.offer(&terms, 20_000).unwrap();
-        assert_eq!(Some(falling), sold.highest_fee(20_003));
-        assert!(falling < sold.highest_fee(20_000).unwrap());
         assert_eq!(sold.offer(&terms, 26_300), None);
+        let larger = record(1_000_000_000, 3_000_000);
+        let falling = larger.offer(&terms, 20_000).unwrap();
+        assert_eq!(Some(falling), larger.highest_fee(20_003));
+        assert!(falling < larger.highest_fee(20_000).unwrap());
         assert_eq!(record(1_000_000, 1499).offer(&terms, 355), None);
     }
 }
