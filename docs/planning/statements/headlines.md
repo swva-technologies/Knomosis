@@ -193,7 +193,7 @@ status: baseline
 ```
 
 ## LegalKernel.Encoding.Bridge.BridgeState.encode_injective
-status: proposed
+status: approved
 ```lean
 ∀ (x0 x1 : LegalKernel.Bridge.BridgeState),
   x0.consumed.toList.length < 256 ^ 8 →
@@ -420,7 +420,7 @@ status: approved
 ```
 
 ## LegalKernel.Runtime.key_changes_only_by_owner
-status: proposed
+status: approved
 ```lean
 ∀ {x0 : LegalKernel.Runtime.RuntimeConfig},
   LegalKernel.Runtime.KeysOwnerBound x0.policy →
@@ -1013,7 +1013,7 @@ status: approved
 ```
 
 ## LegalKernel.Runtime.only_recorded_deposits_credited
-status: proposed
+status: approved
 ```lean
 ∀ {x0 : LegalKernel.Runtime.RuntimeConfig} {x1 : LegalKernel.Authority.PolicyTable}
   {x2 : List LegalKernel.ResourceId} {x3 : LegalKernel.Authority.ExtendedState}
@@ -1027,7 +1027,7 @@ status: proposed
 ```
 
 ## LegalKernel.Runtime.deposit_always_applies
-status: proposed
+status: approved
 ```lean
 ∀ {x0 : LegalKernel.Runtime.RuntimeConfig} {x1 : LegalKernel.Authority.PolicyTable}
   {x2 : List LegalKernel.ResourceId} {x3 : LegalKernel.Authority.ExtendedState}

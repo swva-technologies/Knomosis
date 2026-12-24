@@ -28,6 +28,8 @@ with AD.2b, which follows AD.2a directly.
   `refuter_decides` as written, with the five rules that sharpen RF.0's note.
 - **2026-12-24.**  The owner approved the three theorems of DG.4a and the
   three of DG.4b as written.
+- **2026-12-24.**  The owner approved `only_recorded_deposits_credited` and
+  `deposit_always_applies` as AD.8 shortened them.
 - **2026-12-24.**  The owner approved DG.3's changes to three definitions
   behind the statements of RF.1 and RF.3. No statement changed:
   `Setting.refuter` judges the root after a segment before the one in front
@@ -312,7 +314,7 @@ where noted.
    that way: each batch takes the deposits after the last one taken (DG.2).
 
 ### `deposit_always_applies`
-status: proposed · unit: AD.3, shortened by AD.8 · headline
+status: approved · unit: AD.3, shortened by AD.8 · headline
 
 ```lean
 theorem deposit_always_applies {cfg : RuntimeConfig} {T : PolicyTable}
@@ -333,7 +335,7 @@ theorem deposit_always_applies {cfg : RuntimeConfig} {T : PolicyTable}
   account queued.
 
 ### `only_recorded_deposits_credited`
-status: proposed · unit: AD.3, shortened by AD.8 · headline
+status: approved · unit: AD.3, shortened by AD.8 · headline
 
 ```lean
 theorem only_recorded_deposits_credited {cfg : RuntimeConfig} {T : PolicyTable}

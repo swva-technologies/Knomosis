@@ -26,6 +26,8 @@ AD.2a's admission check is written once over the final budget rule.
 - **2026-12-24.**  The owner approved the ten theorems of SQ.6 and SQ.7a, the
   headline statements that follow from them (`headlines.md`), the three of
   SQ.8a and the three of DA.6d, as written.
+- **2026-12-24.**  The owner approved the two headline statements that BF.6b
+  shortened (`headlines.md`), and AD.8's three, one of them new, as written.
 
 ## RX.9 and RX.10: prepaid budgets
 
@@ -652,7 +654,7 @@ batch (`paidIn`), because a turn can have several.
 5. `bridgeAuthorizedAction_eq_true_iff` is deleted with the policy it speaks of.
 
 ### `key_changes_only_by_owner`
-status: proposed · unit: AD.8 · headline
+status: approved · unit: AD.8 · headline
 
 ```lean
 theorem key_changes_only_by_owner {cfg : RuntimeConfig} (h_policy : KeysOwnerBound cfg.policy)
@@ -672,7 +674,7 @@ theorem key_changes_only_by_owner {cfg : RuntimeConfig} (h_policy : KeysOwnerBou
 - **Consumer.**  `docs/TRUST_MODEL.md`; it closes REM-10.
 
 ### `deposit_always_applies`
-status: proposed · unit: AD.8 · headline
+status: approved · unit: AD.8 · headline
 
 ```lean
 theorem deposit_always_applies {cfg : RuntimeConfig} {T : PolicyTable}
@@ -693,7 +695,7 @@ Gone: the hypothesis `h_callers : QueuedByCallers list`, and four fields of
 `DepositsFromL1` (`credits`, `keyless`, `noKey`, `noPolicy`).
 
 ### `only_recorded_deposits_credited`
-status: proposed · unit: AD.8 · headline
+status: approved · unit: AD.8 · headline
 
 ```lean
 theorem only_recorded_deposits_credited {cfg : RuntimeConfig} {T : PolicyTable}

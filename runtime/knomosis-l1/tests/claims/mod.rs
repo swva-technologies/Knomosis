@@ -52,8 +52,11 @@ impl L1 {
     }
 
     /// Give the newest block this number.  The numbers between stay without a
-    /// block, because the local node needs half an hour to mine a week.
+    /// block, because the local node needs half an hour to mine a week.  The one
+    /// after the newest has to be there, for it names the slot of that one's
+    /// blobs.
     pub(crate) fn jump_to(&self, dir: &Path, block: u64) {
+        self.tell("anvil_mine", &json!(["0x1"]));
         let dump = self.node.call("anvil_dumpState", &json!([])).unwrap();
         let file = dir.join("dump");
         std::fs::write(&file, hex::decode(&dump.as_str().unwrap()[2..]).unwrap()).unwrap();
