@@ -381,6 +381,15 @@ The Genesis Plan promises a small set of type-level guarantees
 | AD | Every slot has a verdict | `FaultProof.slot_step_total` | `FaultProof/SlotVerifier.lean` |
 | AD | Only a deposit made on L1 is credited | `Runtime.only_recorded_deposits_credited` | `Runtime/L1Deposits.lean` |
 | AD | A deposit the bridge took is always credited | `Runtime.deposit_always_applies` | `Runtime/L1Deposits.lean` |
+| DA | An inbox slot has one entry | `Bridge.Lane.batch_slots_disjoint` | `Bridge/InboxSchedule.lean` |
+| DA | Nobody can keep an inbox entry out | `Bridge.Lane.forced_included` | `Bridge/InboxSchedule.lean` |
+| DA | A queued action acts for its caller alone | `Bridge.Inbox.queued_acts_only_as_caller` | `Bridge/Inbox.lean` |
+| SQ | Nobody who knows the draw can change it | `Bridge.holder_fixed` | `Bridge/Seats.lean` |
+| SQ | A closed turn is fixed | `Runtime.L1Inbox.order_from_l1` | `Runtime/ActionList.lean` |
+| SQ | No sequencer has a say in the queue or the deposits | `Runtime.L1Inbox.entries_ignore_sequencers` | `Runtime/ActionList.lean` |
+| SQ | Every queued action runs, whoever has the turn | `Runtime.L1Inbox.queued_runs` | `Runtime/ActionList.lean` |
+| SQ | Every deposit runs, whoever has the turn | `Runtime.L1Inbox.deposit_runs` | `Runtime/ActionList.lean` |
+| SQ | Only a turn's holder posts in it, once and in time | `Runtime.L1Inbox.posted_by_holder` | `Runtime/ActionList.lean` |
 | BD.3 | Reached states have well-formed cells | `Runtime.stateCellsWellFormed_of_runtimeReachable` | `Runtime/CanonicalReachable.lean` |
 | BD.3 | Reached states keep the canonical bounds | `Runtime.canonicalBounds_of_runtimeReachable` | `Runtime/CanonicalReachable.lean` |
 | Phase 3 | No signed action is logged twice | `Runtime.nonce_never_reused` | `Runtime/ReplayProtection.lean` |
@@ -390,9 +399,6 @@ The Genesis Plan promises a small set of type-level guarantees
 | GL.2 | Enacted means quorum and threshold met | `Runtime.enacted_requires_quorum` | `Runtime/GovernanceReachable.lean` |
 | GL.2 | Only an enacted payout takes money from a treasury | `Runtime.treasury_outflow_requires_enactment` | `Runtime/GovernanceReachable.lean` |
 | CK.5 | The incremental root is the published root | `FaultProof.incrementalRoot_eq_commitExtendedState` | `FaultProof/StateTree.lean` |
-| DA | An inbox slot has one entry | `Bridge.Lane.batch_slots_disjoint` | `Bridge/InboxSchedule.lean` |
-| DA | Nobody can keep an inbox entry out | `Bridge.Lane.forced_included` | `Bridge/InboxSchedule.lean` |
-| DA | A queued action acts for its caller alone | `Bridge.Inbox.queued_acts_only_as_caller` | `Bridge/Inbox.lean` |
 | GP.7.3 | Pool drain bounded along a runtime trace | `Bridge.pool_drain_bounded_on_runtime_trace` | `Bridge/RuntimePoolDrain.lean` |
 | RF | Every settled root is true | `FaultProof.ClaimChain.settled_root_true` | `FaultProof/ClaimChainProofs.lean` |
 | RF | An honest claimant loses nothing | `FaultProof.ClaimChain.honest_bond_safe` | `FaultProof/ClaimChainProofs.lean` |
@@ -454,7 +460,7 @@ every match.  Commit messages are out of scope.
 ## Current development status
 
 The version (`kernelVersion` in `LegalKernel.lean`, mirrored from
-`lakefile.lean`, currently `0.14.30`) is the single build identifier,
+`lakefile.lean`, currently `0.14.31`) is the single build identifier,
 surfaced by `knomosis info`.  Approximate test counts (only monotonic
 growth is expected; nothing pins them):
 

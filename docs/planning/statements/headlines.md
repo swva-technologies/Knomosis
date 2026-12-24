@@ -1058,6 +1058,134 @@ status: approved
                       Except.ok x18
 ```
 
+## LegalKernel.Bridge.Lane.batch_slots_disjoint
+status: approved
+```lean
+∀ (x0 : LegalKernel.Bridge.Lane) (x1 : List LegalKernel.Bridge.InboxEntry),
+  List.Pairwise (fun x2 x3 => x3.turn = x2.turn → x3.first + x3.slots ≤ x2.first) (x0.schedule x1) ∧
+    ∀ (x2 : Nat),
+      LegalKernel.Bridge.usedIn x2 (x0.schedule x1) ≤ x0.capacity ∧
+        ∀ (x3 : Nat),
+          x3 < LegalKernel.Bridge.usedIn x2 (x0.schedule x1) ↔
+            ∃ x4, x4 ∈ x0.schedule x1 ∧ x4.turn = x2 ∧ x4.first ≤ x3 ∧ x3 < x4.first + x4.slots
+```
+
+## LegalKernel.Bridge.Lane.forced_included
+status: approved
+```lean
+∀ (x0 : LegalKernel.Bridge.Lane) (x1 : List LegalKernel.Bridge.InboxEntry)
+  (x2 : LegalKernel.Bridge.InboxEntry),
+  List.Pairwise (fun x3 x4 => x3.block ≤ x4.block) (x1 ++ [x2]) →
+    x2.slots ≤ x0.largest →
+      have x5 := x0.place (x0.schedule x1) x2;
+      x2.block + LegalKernel.Bridge.delayBlocks ≤ x5.turn * LegalKernel.Bridge.turnBlocks ∧
+        x5.turn ≤
+            x2.due +
+              LegalKernel.Bridge.backlog x2.due (x0.schedule x1) / (x0.capacity - x0.largest + 1) ∧
+          (x0.accepts (x0.schedule x1) x2 →
+            ∀ (x7 : List LegalKernel.Bridge.InboxEntry), x5 ∈ x0.schedule (x1 ++ x2 :: x7))
+```
+
+## LegalKernel.Bridge.Inbox.queued_acts_only_as_caller
+status: approved
+```lean
+∀ (x0 : LegalKernel.Bridge.Lane) (x1 : List LegalKernel.Bridge.InboxCall),
+  4 + x1.length < 2 ^ 63 →
+    ∀ (x3 : LegalKernel.Bridge.QueuedEntry),
+      x3 ∈ (LegalKernel.Bridge.Inbox.ofCalls x0 x1).queue →
+        ∃ x5,
+          x5 ∈ x1 ∧
+            x3.action =
+                { action := x5.action, signer := x3.action.signer,
+                  origin := LegalKernel.Authority.Origin.queued } ∧
+              (∀ (x6 : LegalKernel.Bridge.EthAddress),
+                  (LegalKernel.Bridge.Inbox.ofCalls x0 x1).book.lookup x6 =
+                      Option.some x3.action.signer ↔
+                    x6 = x5.caller) ∧
+                4 ≤ UInt64.toNat x3.action.signer ∧ UInt64.toNat x3.action.signer < 2 ^ 63
+```
+
+## LegalKernel.Bridge.holder_fixed
+status: approved
+```lean
+∀ (x0 : Nat → Nat → Nat → Nat) (x1 x2 : Nat)
+  (x3 : List (LegalKernel.Bridge.EthAddress × Nat × LegalKernel.Bridge.SeatCall)),
+  (∀ (x4 : LegalKernel.Bridge.EthAddress × Nat × LegalKernel.Bridge.SeatCall),
+      x4 ∈ x3 →
+        x2 / LegalKernel.Bridge.periodTurns ≤ x4.snd.fst + 1 ∧
+          x4.snd.fst ≤ x2 / LegalKernel.Bridge.periodTurns + 1) →
+    ∀ (x5 : List LegalKernel.Bridge.Seat),
+      have x6 :=
+        List.foldl (fun x6 x7 => LegalKernel.Bridge.changeSeats x6 x7.fst x7.snd.fst x7.snd.snd) x5
+          x3;
+      LegalKernel.Bridge.holder x0 x6 x1 x2 = LegalKernel.Bridge.holder x0 x5 x1 x2 ∨
+        LegalKernel.Bridge.holder x0 x6 x1 x2 = Option.none
+```
+
+## LegalKernel.Runtime.L1Inbox.order_from_l1
+status: approved
+```lean
+∀ (x0 : LegalKernel.Runtime.InboxRules) (x1 x2 : List LegalKernel.Runtime.L1Call) (x3 : Nat),
+  (∀ (x4 : LegalKernel.Runtime.L1Call), x4 ∈ x2 → LegalKernel.Bridge.turnCloses x3 ≤ x4.block) →
+    (LegalKernel.Runtime.L1Inbox.ofCalls x0 (x1 ++ x2)).turnList x3 =
+      (LegalKernel.Runtime.L1Inbox.ofCalls x0 x1).turnList x3
+```
+
+## LegalKernel.Runtime.L1Inbox.entries_ignore_sequencers
+status: approved
+```lean
+∀ (x0 : LegalKernel.Runtime.InboxRules) (x1 : List LegalKernel.Runtime.L1Call),
+  have x2 := List.filter (fun x2 => !LegalKernel.Runtime.L1Inbox.L1Call.ofSequencer x2) x1;
+  (LegalKernel.Runtime.L1Inbox.ofCalls x0 x1).queue =
+      (LegalKernel.Runtime.L1Inbox.ofCalls x0 x2).queue ∧
+    (LegalKernel.Runtime.L1Inbox.ofCalls x0 x1).deposits =
+      (LegalKernel.Runtime.L1Inbox.ofCalls x0 x2).deposits
+```
+
+## LegalKernel.Runtime.L1Inbox.queued_runs
+status: approved
+```lean
+∀ (x0 : LegalKernel.Runtime.InboxRules) (x1 : List LegalKernel.Runtime.L1Call)
+  (x2 : LegalKernel.Bridge.QueuedEntry),
+  x2 ∈ (LegalKernel.Runtime.L1Inbox.ofCalls x0 x1).queue.queue →
+    (x2.place.turn * LegalKernel.Governance.slotsPerTurn + x2.place.first,
+        LegalKernel.Runtime.ListEntry.queued x2.action.signer x2.action.action) ∈
+      (LegalKernel.Runtime.L1Inbox.ofCalls x0 x1).turnList x2.place.turn
+```
+
+## LegalKernel.Runtime.L1Inbox.deposit_runs
+status: approved
+```lean
+∀ (x0 : LegalKernel.Runtime.InboxRules) (x1 : List LegalKernel.Runtime.L1Call)
+  (x2 : LegalKernel.Bridge.DepositId),
+  x2 < (LegalKernel.Runtime.L1Inbox.ofCalls x0 x1).record.length →
+    ∃ x4,
+      x4 ∈ (LegalKernel.Runtime.L1Inbox.ofCalls x0 x1).depositPlaces ∧
+        (x4.turn * LegalKernel.Governance.slotsPerTurn +
+                (LegalKernel.Runtime.L1Inbox.ofCalls x0 x1).queueEnd x4.turn +
+              x4.first,
+            LegalKernel.Runtime.ListEntry.deposit x2) ∈
+          (LegalKernel.Runtime.L1Inbox.ofCalls x0 x1).turnList x4.turn
+```
+
+## LegalKernel.Runtime.L1Inbox.posted_by_holder
+status: approved
+```lean
+∀ (x0 : LegalKernel.Runtime.InboxRules) (x1 : List LegalKernel.Runtime.L1Call),
+  (∀ (x2 : LegalKernel.Runtime.Posting),
+      x2 ∈ (LegalKernel.Runtime.L1Inbox.ofCalls x0 x1).postings →
+        ∃ x4 x5 x6,
+          x1 = x4 ++ x5 :: x6 ∧
+            x5.msg = LegalKernel.Runtime.L1Msg.post x2.turn x2.slots ∧
+              LegalKernel.Runtime.L1Inbox.holderOf x0 (LegalKernel.Runtime.L1Inbox.ofCalls x0 x4)
+                    x2.turn =
+                  Option.some x5.caller ∧
+                LegalKernel.Bridge.turnOpens x2.turn < x5.block ∧
+                  x5.block < LegalKernel.Bridge.turnCloses x2.turn) ∧
+    (List.map LegalKernel.Runtime.Posting.turn
+        (LegalKernel.Runtime.L1Inbox.ofCalls x0 x1).postings).Nodup
+```
+
 ## LegalKernel.Runtime.stateCellsWellFormed_of_runtimeReachable
 status: approved
 ```lean
@@ -1186,53 +1314,6 @@ status: approved
               (LegalKernel.FaultProof.stateTree x0 x2)).hash =
           LegalKernel.FaultProof.commitExtendedStateWith x0
             (LegalKernel.FaultProof.stepFunction x2 x3 x4)
-```
-
-## LegalKernel.Bridge.Lane.batch_slots_disjoint
-status: approved
-```lean
-∀ (x0 : LegalKernel.Bridge.Lane) (x1 : List LegalKernel.Bridge.InboxEntry),
-  List.Pairwise (fun x2 x3 => x3.turn = x2.turn → x3.first + x3.slots ≤ x2.first) (x0.schedule x1) ∧
-    ∀ (x2 : Nat),
-      LegalKernel.Bridge.usedIn x2 (x0.schedule x1) ≤ x0.capacity ∧
-        ∀ (x3 : Nat),
-          x3 < LegalKernel.Bridge.usedIn x2 (x0.schedule x1) ↔
-            ∃ x4, x4 ∈ x0.schedule x1 ∧ x4.turn = x2 ∧ x4.first ≤ x3 ∧ x3 < x4.first + x4.slots
-```
-
-## LegalKernel.Bridge.Lane.forced_included
-status: approved
-```lean
-∀ (x0 : LegalKernel.Bridge.Lane) (x1 : List LegalKernel.Bridge.InboxEntry)
-  (x2 : LegalKernel.Bridge.InboxEntry),
-  List.Pairwise (fun x3 x4 => x3.block ≤ x4.block) (x1 ++ [x2]) →
-    x2.slots ≤ x0.largest →
-      have x5 := x0.place (x0.schedule x1) x2;
-      x2.block + LegalKernel.Bridge.delayBlocks ≤ x5.turn * LegalKernel.Bridge.turnBlocks ∧
-        x5.turn ≤
-            x2.due +
-              LegalKernel.Bridge.backlog x2.due (x0.schedule x1) / (x0.capacity - x0.largest + 1) ∧
-          (x0.accepts (x0.schedule x1) x2 →
-            ∀ (x7 : List LegalKernel.Bridge.InboxEntry), x5 ∈ x0.schedule (x1 ++ x2 :: x7))
-```
-
-## LegalKernel.Bridge.Inbox.queued_acts_only_as_caller
-status: approved
-```lean
-∀ (x0 : LegalKernel.Bridge.Lane) (x1 : List LegalKernel.Bridge.InboxCall),
-  4 + x1.length < 2 ^ 63 →
-    ∀ (x3 : LegalKernel.Bridge.QueuedEntry),
-      x3 ∈ (LegalKernel.Bridge.Inbox.ofCalls x0 x1).queue →
-        ∃ x5,
-          x5 ∈ x1 ∧
-            x3.action =
-                { action := x5.action, signer := x3.action.signer,
-                  origin := LegalKernel.Authority.Origin.queued } ∧
-              (∀ (x6 : LegalKernel.Bridge.EthAddress),
-                  (LegalKernel.Bridge.Inbox.ofCalls x0 x1).book.lookup x6 =
-                      Option.some x3.action.signer ↔
-                    x6 = x5.caller) ∧
-                4 ≤ UInt64.toNat x3.action.signer ∧ UInt64.toNat x3.action.signer < 2 ^ 63
 ```
 
 ## LegalKernel.Bridge.pool_drain_bounded_on_runtime_trace

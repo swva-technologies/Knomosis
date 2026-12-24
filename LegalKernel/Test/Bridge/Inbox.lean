@@ -152,9 +152,6 @@ def apiPins : TestCase := {
     let _ : ∀ (lane : Lane) (calls : List InboxCall),
         (Inbox.ofCalls lane calls).places = lane.schedule (calls.map InboxCall.entry) :=
       @Inbox.places_ofCalls
-    let _ : ∀ (lane : Lane) (calls : List InboxCall), ∀ e ∈ (Inbox.ofCalls lane calls).queue,
-        (Inbox.ofCalls lane calls).actionAt e.place.turn e.place.first = some e.action :=
-      @Inbox.actionAt_place
     let _ : ∀ (cfg : RuntimeConfig) (es : ExtendedState) (idx : Nat) (action : Action)
         (signer : ActorId) (nonces : NonceState),
         runtimeStep cfg { es with nonces := nonces } idx ⟨action, signer, .queued⟩ =

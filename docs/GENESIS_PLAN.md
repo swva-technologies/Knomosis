@@ -4709,7 +4709,11 @@ false, and a claim that did not is safe.
 
 `docs/planning/refutation_protocol_design.md` is the specification;
 `FaultProof/ClaimChain.lean` is its model and `FaultProof/Refutation.lean`
-what one refutation decides.
+what one refutation decides.  `Runtime/ActionList.lean` is the model of
+what a turn runs, and `Bridge/Seats.lean` of whose turn it is: a closed
+turn is fixed by the L1 calls made before it closed (`order_from_l1`), and
+its queue and deposits run whatever its holder does (`queued_runs`,
+`deposit_runs`).
 
 A period is 6 hours, 60 turns.  After it closes, anyone with a bond claims
 the root at the end of every segment of 8 slots in it.  Anyone may show in
@@ -6357,6 +6361,7 @@ one-line summary, and a link to the amending discussion.
 | 1.47     | 2026-12-23 | **Deposits come from L1's record, not from a signature** (unit AD.3 of the remediation plan; the Lean model).  A deposit's id is its place in the bridge's record, and the action list names it by that id, so a poster cannot choose what is credited or to whom.  `deposit_always_applies`: a deposit the bridge took is credited at its place, because the bridge refuses beforehand what the ledger would.  `only_recorded_deposits_credited`: nothing else is ever credited.  The binary still takes the bridge's signature until the contract side is built (DG.2, DA.6c, AD.8). |
 | 1.48     | 2026-12-23 | **The two-party dispute game is deleted, and actions have an inbox on L1** (units DG.1c and DG.2 of the remediation plan).  The bisection game, state-root submission, the second dispute verifier and its migration leave all three stacks, with the per-batch action root, the Rust observer that played the game and the submission breaker.  `KnomosisInbox` records what each turn posted, `KnomosisClaimChain` settles claims about it, and `KnomosisRefuter` deletes false ones.  §15B is rewritten to that protocol; the game's headlines give way to `settled_root_true`, `honest_bond_safe`, `true_claim_settles`, `refute_sound` and `refute_complete`. |
 | 1.49     | 2026-12-23 | **L1 has a queue no sequencer can refuse, and records the deposits** (unit DA.6b of the remediation plan, and the contract side of AD.3).  `KnomosisInbox.enqueue` gives an action the first turn that opens 64 blocks later with room for it, and the address that calls gets an account number and needs no signature.  The bridge records every deposit in the same contract, behind the queue.  A slot costs 20,000 L1 gas, and an eighth more for every turn of backlog.  Deposit functions take the amount as an argument, and the fee comes on top.  `KnomosisIdentityRegistry.revoke()`, which never reached L2, is deleted: a queued `replaceKey` disables a key (§15B.5). |
+| 1.50     | 2026-12-24 | **Whose turn it is and what a turn runs are functions of L1** (unit SQ.1 of the remediation plan; the Lean model, the contract's seats are SQ.2).  A seat counts from the second period after it was taken, and each period's draw is recorded in the period before, so nobody who knows the draw can change it (`holder_fixed`).  A turn runs its queue, then its deposits, then what its holder posted; no later call changes a closed turn (`order_from_l1`), and no sequencer changes the first two (`entries_ignore_sequencers`) (§15B.3). |
 
 ---
 

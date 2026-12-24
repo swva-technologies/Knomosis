@@ -19,6 +19,7 @@ AD.2a's admission check is written once over the final budget rule.
 - **2026-12-23.**  The owner approved the packet's three entries as
   written, and the seven headline statements RX.9 and RX.10 changed
   (`headlines.md`).
+- **2026-12-24.**  The owner approved the six theorems of SQ.1 as written.
 
 ## RX.9 and RX.10: prepaid budgets
 
@@ -104,3 +105,106 @@ SP1 and SP2 entries that name the budget epoch (`withAdvancedEpoch`,
 `epochLengthOf`, `HeadRoom`'s epoch part), the `budgetPolicy` cell or
 `PoolPricedPolicy` were approved for the code of their date.  Their
 theorems now read as the merged source does, without those terms.
+
+## SQ.1: turns and the action list
+
+### What the reviewer is asked
+
+1. `L1Inbox.ofCalls` is the model of `KnomosisInbox` and of the seats
+   SQ.2 adds: a function of the calls L1 ran.  `turnList` is what a turn
+   runs, which is what a claim is about.
+2. A seat counts for a period if it was taken at least two periods before,
+   and its draw is recorded in the period before.  A place is free again
+   once the last turn of its seat has closed.
+3. `order_from_l1` replaces the plan's words "determined by L1 data for
+   every behaviour of every sequencer" by what can go wrong: no later call
+   changes a closed turn.  The two others of the plan's exit line are
+   `queued_runs` and `entries_ignore_sequencers`, which need no assumption
+   on who holds a turn.
+4. The model leaves out the calls the contract refuses because nobody
+   settled for a month.
+
+### `holder_fixed`
+status: approved · unit: SQ.1 · headline
+
+```lean
+theorem holder_fixed (pick : Nat → Nat → Nat → Nat) (random turn : Nat)
+    (calls : List (EthAddress × Nat × SeatCall))
+    (h : ∀ c ∈ calls, turn / periodTurns ≤ c.2.1 + 1 ∧ c.2.1 ≤ turn / periodTurns + 1)
+    (seats : List Seat) :
+    let after := calls.foldl (fun seats c => changeSeats seats c.1 c.2.1 c.2.2) seats
+    holder pick after random turn = holder pick seats random turn ∨
+      holder pick after random turn = none
+```
+
+The list may change while a period is drawn for and runs; a turn keeps its holder or loses it to a slash.
+
+- **Witness.**  A seat taken, one given up and one slashed in the period of the draw.
+- **Consumer.**  SQ.2 (the contract's list of seats).
+
+### `order_from_l1`
+status: approved · unit: SQ.1 · headline
+
+```lean
+theorem order_from_l1 (R : InboxRules) (calls later : List L1Call) (turn : Nat)
+    (h : ∀ c ∈ later, turnCloses turn ≤ c.block) :
+    (ofCalls R (calls ++ later)).turnList turn = (ofCalls R calls).turnList turn
+```
+
+- **Witness.**  A call after the turn has closed.
+- **Consumer.**  DG.4a (the watcher runs a closed turn once), SQ.4.
+
+### `entries_ignore_sequencers`
+status: approved · unit: SQ.1 · headline
+
+```lean
+theorem entries_ignore_sequencers (R : InboxRules) (calls : List L1Call) :
+    let quiet := calls.filter (!L1Call.ofSequencer ·)
+    (ofCalls R calls).queue = (ofCalls R quiet).queue ∧
+      (ofCalls R calls).deposits = (ofCalls R quiet).deposits
+```
+
+- **Witness.**  A history with a seat, a draw and a posting beside the entries.
+- **Consumer.**  SQ.5.
+
+### `queued_runs`
+status: approved · unit: SQ.1 · headline
+
+```lean
+theorem queued_runs (R : InboxRules) (calls : List L1Call) :
+    ∀ e ∈ (ofCalls R calls).queue.queue,
+      (e.place.turn * Governance.slotsPerTurn + e.place.first,
+        .queued e.action.signer e.action.action) ∈
+        (ofCalls R calls).turnList e.place.turn
+```
+
+- **Witness.**  A queued action in a turn with a deposit and a posting.
+- **Consumer.**  DA.6c, SQ.5.
+
+### `deposit_runs`
+status: approved · unit: SQ.1 · headline
+
+```lean
+theorem deposit_runs (R : InboxRules) (calls : List L1Call) (id : DepositId)
+    (h_id : id < (ofCalls R calls).record.length) :
+    ∃ place ∈ (ofCalls R calls).depositPlaces,
+      (place.turn * Governance.slotsPerTurn + (ofCalls R calls).queueEnd place.turn + place.first,
+        .deposit id) ∈ (ofCalls R calls).turnList place.turn
+```
+
+- **Witness.**  A deposit behind that action.
+- **Consumer.**  AD.3's `deposit_always_applies`, whose hypotheses on the list `actionList_from_inbox` discharges.
+
+### `posted_by_holder`
+status: approved · unit: SQ.1 · headline
+
+```lean
+theorem posted_by_holder (R : InboxRules) (calls : List L1Call) :
+    (∀ p ∈ (ofCalls R calls).postings, ∃ before c after, calls = before ++ c :: after ∧
+      c.msg = .post p.turn p.slots ∧ (ofCalls R before).holderOf R p.turn = some c.caller ∧
+      turnOpens p.turn < c.block ∧ c.block < turnCloses p.turn) ∧
+    ((ofCalls R calls).postings.map Posting.turn).Nodup
+```
+
+- **Witness.**  The posting of that turn.
+- **Consumer.**  SQ.2, SQ.6 (whom a posting pays).
