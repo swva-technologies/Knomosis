@@ -15,11 +15,11 @@
       "**/*.lean"
     ],
     "digest_algorithm": "sha256",
-    "source_digest": "28888599fd6eea76f8344ad8331f5e5de98e4e9badbb41aacb1da2e824e3aa46"
+    "source_digest": "ee6a3b15ac10df9f295bf3e8481cc6243670b1020e59619d33b54d4433d08d07"
   },
   "summary": {
-    "module_count": 363,
-    "declaration_count": 5932
+    "module_count": 362,
+    "declaration_count": 5921
   },
   "modules": [
     {
@@ -13389,13 +13389,13 @@
         {
           "kind": "namespace",
           "name": "LegalKernel",
-          "line": 61,
+          "line": 58,
           "called": []
         },
         {
           "kind": "namespace",
           "name": "Encoding",
-          "line": 62,
+          "line": 59,
           "called": [
             "LegalKernel.Authority"
           ]
@@ -13403,7 +13403,7 @@
         {
           "kind": "def",
           "name": "Event.encode",
-          "line": 78,
+          "line": 75,
           "called": [
             "Event",
             "LocalPolicy.encodeAsBytes",
@@ -13419,7 +13419,7 @@
         {
           "kind": "def",
           "name": "Event.decode",
-          "line": 195,
+          "line": 192,
           "called": [
             "Action.readAmountField",
             "Action.readNatField",
@@ -13438,7 +13438,7 @@
         {
           "kind": "instance",
           "name": "instEncodableEvent",
-          "line": 405,
+          "line": 402,
           "called": [
             "Encodable",
             "Event",
@@ -13451,7 +13451,7 @@
         {
           "kind": "theorem",
           "name": "Event.tag_matches_encode_tag",
-          "line": 421,
+          "line": 418,
           "called": [
             "Encoding",
             "Event",
@@ -37095,81 +37095,85 @@
         {
           "kind": "namespace",
           "name": "LegalKernel",
-          "line": 50,
+          "line": 32,
           "called": []
         },
         {
           "kind": "namespace",
           "name": "Runtime",
-          "line": 51,
+          "line": 33,
           "called": [
-            "LegalKernel.Authority"
+            "LegalKernel.Authority",
+            "LegalKernel.Runtime.HexFormat"
+          ]
+        },
+        {
+          "kind": "inductive",
+          "name": "EventCursor",
+          "line": 40,
+          "called": [
+            "ContentHash",
+            "hash",
+            "start"
+          ]
+        },
+        {
+          "kind": "structure",
+          "name": "EventReader",
+          "line": 50,
+          "called": [
+            "ContentHash",
+            "ExtendedState",
+            "hash"
           ]
         },
         {
           "kind": "def",
-          "name": "extractEventsStepWith",
-          "line": 71,
+          "name": "eventEntries",
+          "line": 59,
+          "called": []
+        },
+        {
+          "kind": "def",
+          "name": "eventReaders",
+          "line": 62,
+          "called": []
+        },
+        {
+          "kind": "def",
+          "name": "eventLines",
+          "line": 66,
           "called": [
-            "AuthorityPolicy",
-            "CommittedState",
-            "ContentHash",
-            "Event",
+            "ExtendedState",
             "LogEntry",
-            "PublicKey",
             "ReplayError",
-            "Signature",
-            "extractEvents",
+            "RuntimeConfig",
+            "bytesHex",
+            "cfg",
             "next",
-            "post",
-            "replayStepWith",
-            "verify"
+            "runtimeStep"
           ]
         },
         {
-          "kind": "theorem",
-          "name": "extractEventsStepWith_state_eq_replayStepWith",
+          "kind": "def",
+          "name": "History.events",
           "line": 85,
           "called": [
-            "AuthorityPolicy",
-            "CommittedState",
-            "ContentHash",
-            "LogEntry",
-            "PublicKey",
-            "Signature",
-            "extractEventsStepWith",
-            "next",
-            "replayStepWith",
-            "verify"
-          ]
-        },
-        {
-          "kind": "def",
-          "name": "beU64",
-          "line": 104,
-          "called": []
-        },
-        {
-          "kind": "def",
-          "name": "beU32",
-          "line": 109,
-          "called": []
-        },
-        {
-          "kind": "def",
-          "name": "beToNat",
-          "line": 115,
-          "called": []
-        },
-        {
-          "kind": "def",
-          "name": "encodeExtractResponse",
-          "line": 122,
-          "called": [
+            "EventCursor",
+            "EventReader",
+            "History",
             "LegalKernel",
+            "ReplayError",
             "Runtime",
-            "beU32",
-            "beU64"
+            "RuntimeConfig",
+            "cfg",
+            "entries",
+            "eventEntries",
+            "eventLines",
+            "eventReaders",
+            "final",
+            "hash",
+            "start"
           ]
         }
       ]
@@ -41530,24 +41534,42 @@
     {
       "module": "LegalKernel.Runtime.Serve",
       "path": "LegalKernel/Runtime/Serve.lean",
-      "declaration_count": 34,
+      "declaration_count": 38,
       "declarations": [
         {
           "kind": "namespace",
           "name": "LegalKernel",
-          "line": 43,
-          "called": []
-        },
-        {
-          "kind": "namespace",
-          "name": "Runtime",
           "line": 44,
           "called": []
         },
         {
           "kind": "namespace",
-          "name": "Serve",
+          "name": "Runtime",
           "line": 45,
+          "called": []
+        },
+        {
+          "kind": "def",
+          "name": "beU64",
+          "line": 48,
+          "called": []
+        },
+        {
+          "kind": "def",
+          "name": "beU32",
+          "line": 52,
+          "called": []
+        },
+        {
+          "kind": "def",
+          "name": "beToNat",
+          "line": 57,
+          "called": []
+        },
+        {
+          "kind": "namespace",
+          "name": "Serve",
+          "line": 60,
           "called": [
             "LegalKernel.Authority"
           ]
@@ -41555,14 +41577,15 @@
         {
           "kind": "def",
           "name": "maxRequestBytes",
-          "line": 59,
+          "line": 74,
           "called": []
         },
         {
           "kind": "inductive",
           "name": "Request",
-          "line": 62,
+          "line": 77,
           "called": [
+            "EventCursor",
             "ListEntry",
             "LogQuery",
             "action",
@@ -41575,13 +41598,13 @@
         {
           "kind": "def",
           "name": "slotLength",
-          "line": 80,
+          "line": 97,
           "called": []
         },
         {
           "kind": "def",
           "name": "readSlot",
-          "line": 83,
+          "line": 100,
           "called": [
             "Stream",
             "slotOfElements"
@@ -41590,7 +41613,7 @@
         {
           "kind": "def",
           "name": "readList",
-          "line": 94,
+          "line": 111,
           "called": [
             "ListEntry",
             "Stream",
@@ -41606,20 +41629,21 @@
         {
           "kind": "def",
           "name": "Request.decode",
-          "line": 130,
+          "line": 147,
           "called": [
             "Request",
             "beToNat",
             "follow",
             "readList",
             "settle",
+            "start",
             "submit"
           ]
         },
         {
           "kind": "inductive",
           "name": "Status",
-          "line": 147,
+          "line": 166,
           "called": [
             "malformed"
           ]
@@ -41627,7 +41651,7 @@
         {
           "kind": "def",
           "name": "Status.byte",
-          "line": 160,
+          "line": 180,
           "called": [
             "Status",
             "malformed"
@@ -41636,7 +41660,7 @@
         {
           "kind": "structure",
           "name": "Reply",
-          "line": 167,
+          "line": 187,
           "called": [
             "Status"
           ]
@@ -41644,7 +41668,7 @@
         {
           "kind": "def",
           "name": "Reply.text",
-          "line": 174,
+          "line": 194,
           "called": [
             "Reply",
             "Status"
@@ -41653,7 +41677,7 @@
         {
           "kind": "def",
           "name": "Reply.frame",
-          "line": 177,
+          "line": 197,
           "called": [
             "Reply",
             "beU32"
@@ -41662,7 +41686,7 @@
         {
           "kind": "def",
           "name": "readExactOrEof",
-          "line": 183,
+          "line": 203,
           "called": [
             "empty"
           ]
@@ -41670,19 +41694,19 @@
         {
           "kind": "def",
           "name": "keptInterval",
-          "line": 197,
+          "line": 217,
           "called": []
         },
         {
           "kind": "def",
           "name": "snapshotPath",
-          "line": 200,
+          "line": 220,
           "called": []
         },
         {
           "kind": "def",
           "name": "replaceSnapshot",
-          "line": 205,
+          "line": 225,
           "called": [
             "CommittedState",
             "ContentHash",
@@ -41694,7 +41718,7 @@
         {
           "kind": "def",
           "name": "usableSnapshot",
-          "line": 215,
+          "line": 235,
           "called": [
             "CommittedState",
             "LogEntry",
@@ -41709,7 +41733,7 @@
         {
           "kind": "def",
           "name": "loadHistory",
-          "line": 234,
+          "line": 254,
           "called": [
             "ExtendedState",
             "History",
@@ -41725,13 +41749,13 @@
         {
           "kind": "def",
           "name": "settledPath",
-          "line": 249,
+          "line": 269,
           "called": []
         },
         {
           "kind": "def",
           "name": "settledText",
-          "line": 254,
+          "line": 274,
           "called": [
             "History",
             "RuntimeConfig",
@@ -41741,7 +41765,7 @@
         {
           "kind": "def",
           "name": "loadSettled",
-          "line": 260,
+          "line": 280,
           "called": [
             "History",
             "RuntimeConfig",
@@ -41753,8 +41777,9 @@
         {
           "kind": "structure",
           "name": "Server",
-          "line": 272,
+          "line": 292,
           "called": [
+            "EventReader",
             "History",
             "ListEntry",
             "RuntimeConfig",
@@ -41765,7 +41790,7 @@
         {
           "kind": "def",
           "name": "openLog",
-          "line": 301,
+          "line": 323,
           "called": [
             "ExtendedState",
             "RuntimeConfig",
@@ -41788,7 +41813,7 @@
         {
           "kind": "def",
           "name": "saveKept",
-          "line": 327,
+          "line": 349,
           "called": [
             "Server",
             "replaceSnapshot"
@@ -41796,13 +41821,22 @@
         },
         {
           "kind": "def",
+          "name": "lastSeq",
+          "line": 364,
+          "called": [
+            "Server"
+          ]
+        },
+        {
+          "kind": "def",
           "name": "submit",
-          "line": 342,
+          "line": 370,
           "called": [
             "Reply",
             "Server",
             "SignedAction",
             "action",
+            "expectsNonce",
             "malformed",
             "processSignedActionWith",
             "saveKept"
@@ -41811,7 +41845,7 @@
         {
           "kind": "def",
           "name": "agree",
-          "line": 359,
+          "line": 391,
           "called": [
             "LogEntry",
             "LogEntry.hash"
@@ -41820,7 +41854,7 @@
         {
           "kind": "def",
           "name": "standing",
-          "line": 368,
+          "line": 400,
           "called": [
             "Reply",
             "Server"
@@ -41829,7 +41863,7 @@
         {
           "kind": "def",
           "name": "settle",
-          "line": 372,
+          "line": 404,
           "called": [
             "Reply",
             "Server",
@@ -41841,7 +41875,7 @@
         {
           "kind": "def",
           "name": "follow",
-          "line": 391,
+          "line": 423,
           "called": [
             "ListEntry",
             "Reply",
@@ -41861,7 +41895,7 @@
         {
           "kind": "def",
           "name": "handle",
-          "line": 420,
+          "line": 452,
           "called": [
             "Reply",
             "Request.decode",
@@ -41878,7 +41912,7 @@
         {
           "kind": "def",
           "name": "loop",
-          "line": 438,
+          "line": 478,
           "called": [
             "Server",
             "beToNat",
@@ -41890,7 +41924,7 @@
         {
           "kind": "def",
           "name": "run",
-          "line": 459,
+          "line": 499,
           "called": [
             "LegalKernel",
             "Reply.frame",
@@ -41898,6 +41932,7 @@
             "Serve",
             "Server",
             "beU64",
+            "lastSeq",
             "loop"
           ]
         }
@@ -45350,7 +45385,7 @@
         {
           "kind": "namespace",
           "name": "LegalKernel.Test.Bridge.CrossCheck",
-          "line": 51,
+          "line": 43,
           "called": [
             "LegalKernel",
             "LegalKernel.Authority",
@@ -45360,19 +45395,19 @@
         {
           "kind": "namespace",
           "name": "EventCbe",
-          "line": 59,
+          "line": 51,
           "called": []
         },
         {
           "kind": "def",
           "name": "knownTagCount",
-          "line": 63,
+          "line": 55,
           "called": []
         },
         {
           "kind": "def",
           "name": "encodeEventHex",
-          "line": 68,
+          "line": 60,
           "called": [
             "Event",
             "hexFromBytes"
@@ -45381,7 +45416,7 @@
         {
           "kind": "def",
           "name": "eventKind",
-          "line": 74,
+          "line": 66,
           "called": [
             "Event",
             "room"
@@ -45390,13 +45425,13 @@
         {
           "kind": "def",
           "name": "sampleAddr",
-          "line": 101,
+          "line": 93,
           "called": []
         },
         {
           "kind": "def",
           "name": "mkEntry",
-          "line": 108,
+          "line": 100,
           "called": [
             "Event",
             "Event.tag",
@@ -45408,7 +45443,7 @@
         {
           "kind": "def",
           "name": "canonicalEvents",
-          "line": 118,
+          "line": 110,
           "called": [
             "Event",
             "room",
@@ -45418,7 +45453,7 @@
         {
           "kind": "def",
           "name": "gasPoolEdgeEvents",
-          "line": 142,
+          "line": 134,
           "called": [
             "Event"
           ]
@@ -45426,7 +45461,7 @@
         {
           "kind": "def",
           "name": "entries",
-          "line": 151,
+          "line": 143,
           "called": [
             "Json",
             "mkEntry"
@@ -45435,7 +45470,7 @@
         {
           "kind": "def",
           "name": "buildFixture",
-          "line": 156,
+          "line": 148,
           "called": [
             "Json",
             "entries",
@@ -45445,13 +45480,13 @@
         {
           "kind": "def",
           "name": "fixtureName",
-          "line": 171,
+          "line": 163,
           "called": []
         },
         {
           "kind": "def",
           "name": "canonicalCoversAllTags",
-          "line": 176,
+          "line": 168,
           "called": [
             "Event.tag",
             "TestCase",
@@ -45462,7 +45497,7 @@
         {
           "kind": "def",
           "name": "jsonShapePreserving",
-          "line": 184,
+          "line": 176,
           "called": [
             "TestCase",
             "assertEq"
@@ -45471,7 +45506,7 @@
         {
           "kind": "def",
           "name": "gasPoolClaimGroundTruth",
-          "line": 195,
+          "line": 187,
           "called": [
             "TestCase",
             "assertEq",
@@ -45481,7 +45516,7 @@
         {
           "kind": "def",
           "name": "writeFixtureFile",
-          "line": 214,
+          "line": 206,
           "called": [
             "TestCase",
             "fixtureName",
@@ -45491,7 +45526,7 @@
         {
           "kind": "def",
           "name": "tests",
-          "line": 221,
+          "line": 213,
           "called": [
             "EventCbe",
             "LegalKernel.Test.Bridge.CrossCheck",
@@ -62582,266 +62617,6 @@
       ]
     },
     {
-      "module": "LegalKernel.Test.Runtime.ExtractEvents",
-      "path": "LegalKernel/Test/Runtime/ExtractEvents.lean",
-      "declaration_count": 17,
-      "declarations": [
-        {
-          "kind": "namespace",
-          "name": "LegalKernel.Test.Runtime",
-          "line": 31,
-          "called": []
-        },
-        {
-          "kind": "namespace",
-          "name": "ExtractEvents",
-          "line": 32,
-          "called": [
-            "LegalKernel",
-            "LegalKernel.Authority",
-            "LegalKernel.Bridge",
-            "LegalKernel.Runtime",
-            "LegalKernel.Test"
-          ]
-        },
-        {
-          "kind": "def",
-          "name": "testDeploymentId",
-          "line": 44,
-          "called": []
-        },
-        {
-          "kind": "def",
-          "name": "policy",
-          "line": 47,
-          "called": [
-            "AuthorityPolicy",
-            "AuthorityPolicy.unrestricted"
-          ]
-        },
-        {
-          "kind": "def",
-          "name": "es0",
-          "line": 51,
-          "called": [
-            "ExtendedState",
-            "LocalPolicies.empty",
-            "NonceState.empty",
-            "State",
-            "base",
-            "bridge",
-            "emptyState",
-            "mockPubKey",
-            "setBalance"
-          ]
-        },
-        {
-          "kind": "def",
-          "name": "mkRuntimeState",
-          "line": 62,
-          "called": [
-            "CommittedState.of",
-            "RuntimeState",
-            "deploymentId",
-            "es0",
-            "next",
-            "policy",
-            "testDeploymentId",
-            "zeroHash"
-          ]
-        },
-        {
-          "kind": "def",
-          "name": "mkSignedAction",
-          "line": 72,
-          "called": [
-            "Action",
-            "ActorId",
-            "ExtendedState",
-            "SignedAction",
-            "action",
-            "expectsNonce",
-            "mockPubKey",
-            "mockSign",
-            "signingInput",
-            "testDeploymentId"
-          ]
-        },
-        {
-          "kind": "def",
-          "name": "transferStepMatchesRuntime",
-          "line": 80,
-          "called": [
-            "ExtendedState",
-            "TestCase",
-            "assert",
-            "assertEq",
-            "es0",
-            "extractEventsStepWith",
-            "mkRuntimeState",
-            "mkSignedAction",
-            "mockVerify",
-            "policy",
-            "processSignedActionWith",
-            "testDeploymentId",
-            "transfer"
-          ]
-        },
-        {
-          "kind": "def",
-          "name": "depositEmitsBridgeEvent",
-          "line": 115,
-          "called": [
-            "TestCase",
-            "assert",
-            "assertEq",
-            "deposit",
-            "es0",
-            "extractEventsStepWith",
-            "mkRuntimeState",
-            "mkSignedAction",
-            "mockVerify",
-            "policy",
-            "processSignedActionWith",
-            "testDeploymentId"
-          ]
-        },
-        {
-          "kind": "def",
-          "name": "twoStepChainMatchesRuntime",
-          "line": 140,
-          "called": [
-            "LogEntry.hash",
-            "TestCase",
-            "assertEq",
-            "es0",
-            "extractEventsStepWith",
-            "mkRuntimeState",
-            "mkSignedAction",
-            "mockVerify",
-            "policy",
-            "processSignedActionWith",
-            "testDeploymentId",
-            "transfer"
-          ]
-        },
-        {
-          "kind": "def",
-          "name": "chainBrokenRejected",
-          "line": 173,
-          "called": [
-            "ContentHash",
-            "TestCase",
-            "assertEq",
-            "chainBroken",
-            "es0",
-            "extractEventsStepWith",
-            "hashStream",
-            "mkRuntimeState",
-            "mkSignedAction",
-            "mockVerify",
-            "policy",
-            "processSignedActionWith",
-            "testDeploymentId",
-            "transfer"
-          ]
-        },
-        {
-          "kind": "def",
-          "name": "extractStepApiStable",
-          "line": 198,
-          "called": [
-            "CommittedState",
-            "Event",
-            "LogEntry",
-            "ReplayError",
-            "TestCase",
-            "entry",
-            "es0",
-            "extractEventsStepWith",
-            "mkSignedAction",
-            "mockVerify",
-            "policy",
-            "transfer",
-            "zeroHash"
-          ]
-        },
-        {
-          "kind": "def",
-          "name": "stateAgreementApiStable",
-          "line": 209,
-          "called": [
-            "AuthorityPolicy",
-            "CommittedState",
-            "ContentHash",
-            "LogEntry",
-            "PublicKey",
-            "Signature",
-            "TestCase",
-            "extractEventsStepWith",
-            "extractEventsStepWith_state_eq_replayStepWith",
-            "replayStepWith",
-            "verify"
-          ]
-        },
-        {
-          "kind": "def",
-          "name": "beWidthsAndOrder",
-          "line": 231,
-          "called": [
-            "TestCase",
-            "assertEq",
-            "beU32",
-            "beU64"
-          ]
-        },
-        {
-          "kind": "def",
-          "name": "beRoundTrip",
-          "line": 249,
-          "called": [
-            "TestCase",
-            "assertEq",
-            "beToNat",
-            "beU32",
-            "beU64"
-          ]
-        },
-        {
-          "kind": "def",
-          "name": "encodeResponseLayout",
-          "line": 265,
-          "called": [
-            "Event",
-            "TestCase",
-            "assertEq",
-            "beToNat",
-            "empty",
-            "encodeExtractResponse"
-          ]
-        },
-        {
-          "kind": "def",
-          "name": "tests",
-          "line": 293,
-          "called": [
-            "ExtractEvents",
-            "LegalKernel.Test.Runtime",
-            "TestCase",
-            "beRoundTrip",
-            "beWidthsAndOrder",
-            "chainBrokenRejected",
-            "depositEmitsBridgeEvent",
-            "encodeResponseLayout",
-            "extractStepApiStable",
-            "stateAgreementApiStable",
-            "transferStepMatchesRuntime",
-            "twoStepChainMatchesRuntime"
-          ]
-        }
-      ]
-    },
-    {
       "module": "LegalKernel.Test.Runtime.GasPoolSidecar",
       "path": "LegalKernel/Test/Runtime/GasPoolSidecar.lean",
       "declaration_count": 12,
@@ -65302,7 +65077,7 @@
     {
       "module": "LegalKernel.Test.Runtime.Serve",
       "path": "LegalKernel/Test/Runtime/Serve.lean",
-      "declaration_count": 35,
+      "declaration_count": 40,
       "declarations": [
         {
           "kind": "namespace",
@@ -65434,6 +65209,7 @@
           "line": 80,
           "called": [
             "Server",
+            "assertEq",
             "beToNat",
             "beU32",
             "bytes",
@@ -65444,13 +65220,13 @@
         {
           "kind": "def",
           "name": "withLog",
-          "line": 97,
+          "line": 98,
           "called": []
         },
         {
           "kind": "def",
           "name": "opened",
-          "line": 101,
+          "line": 102,
           "called": [
             "lease",
             "turnFrame"
@@ -65459,7 +65235,7 @@
         {
           "kind": "def",
           "name": "serverOn",
-          "line": 105,
+          "line": 106,
           "called": [
             "Server",
             "cfg",
@@ -65472,21 +65248,8 @@
         },
         {
           "kind": "def",
-          "name": "writeLog",
-          "line": 115,
-          "called": [
-            "assertEq",
-            "bytesOf",
-            "request",
-            "serverOn",
-            "talk",
-            "transfers"
-          ]
-        },
-        {
-          "kind": "def",
           "name": "entriesOf",
-          "line": 121,
+          "line": 116,
           "called": [
             "LogEntry",
             "entries",
@@ -65495,8 +65258,32 @@
         },
         {
           "kind": "def",
+          "name": "accepted",
+          "line": 122,
+          "called": [
+            "LogEntry",
+            "entries"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "writeLog",
+          "line": 126,
+          "called": [
+            "accepted",
+            "assertEq",
+            "bytesOf",
+            "entriesOf",
+            "request",
+            "serverOn",
+            "talk",
+            "transfers"
+          ]
+        },
+        {
+          "kind": "def",
           "name": "rootAt",
-          "line": 127,
+          "line": 132,
           "called": [
             "LogEntry",
             "entries"
@@ -65505,7 +65292,7 @@
         {
           "kind": "def",
           "name": "coldAnswer",
-          "line": 132,
+          "line": 137,
           "called": [
             "LogEntry",
             "answer",
@@ -65519,7 +65306,7 @@
         {
           "kind": "def",
           "name": "requestsDecode",
-          "line": 138,
+          "line": 143,
           "called": [
             "Request",
             "Request.decode",
@@ -65538,17 +65325,20 @@
             "question",
             "request",
             "settle",
+            "start",
             "submit",
             "turnFrame",
-            "turnHead"
+            "turnHead",
+            "zeroHash"
           ]
         },
         {
           "kind": "def",
           "name": "sessionMatchesColdReplay",
-          "line": 177,
+          "line": 184,
           "called": [
             "TestCase",
+            "accepted",
             "assertEq",
             "bytesOf",
             "coldAnswer",
@@ -65567,7 +65357,7 @@
         {
           "kind": "def",
           "name": "keptStates",
-          "line": 202,
+          "line": 209,
           "called": [
             "History",
             "TestCase",
@@ -65587,10 +65377,11 @@
         {
           "kind": "def",
           "name": "restartFromSnapshot",
-          "line": 220,
+          "line": 227,
           "called": [
             "ExtendedState",
             "TestCase",
+            "accepted",
             "assert",
             "assertEq",
             "bytesOf",
@@ -65616,7 +65407,7 @@
         {
           "kind": "def",
           "name": "snapshotIsChecked",
-          "line": 251,
+          "line": 258,
           "called": [
             "TestCase",
             "assert",
@@ -65635,7 +65426,7 @@
         {
           "kind": "def",
           "name": "oneWriter",
-          "line": 263,
+          "line": 270,
           "called": [
             "TestCase",
             "assert",
@@ -65651,7 +65442,7 @@
         {
           "kind": "def",
           "name": "posted",
-          "line": 272,
+          "line": 279,
           "called": [
             "Action",
             "ActorId",
@@ -65667,7 +65458,7 @@
         {
           "kind": "def",
           "name": "followsL1",
-          "line": 279,
+          "line": 286,
           "called": [
             "Action",
             "CommittedState.of",
@@ -65698,7 +65489,7 @@
         {
           "kind": "def",
           "name": "laterTurnsRunAgain",
-          "line": 320,
+          "line": 327,
           "called": [
             "Action",
             "SignedAction",
@@ -65724,7 +65515,7 @@
         {
           "kind": "def",
           "name": "settledTurnsStay",
-          "line": 351,
+          "line": 358,
           "called": [
             "TestCase",
             "assertEq",
@@ -65739,8 +65530,88 @@
         },
         {
           "kind": "def",
+          "name": "eventsFrom",
+          "line": 376,
+          "called": [
+            "ExtendedState",
+            "ExtendedState.empty",
+            "History",
+            "LogEntry",
+            "cfg",
+            "entries",
+            "es0",
+            "eventEntries",
+            "final",
+            "genesis",
+            "interval"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "readersGetEvents",
+          "line": 392,
+          "called": [
+            "TestCase",
+            "assertEq",
+            "bytesOf",
+            "cfg",
+            "deposit",
+            "entries",
+            "es0",
+            "eventsFrom",
+            "handle",
+            "interval",
+            "openLog",
+            "question",
+            "request",
+            "talk",
+            "transfer",
+            "transfers",
+            "turnFrame",
+            "withLog"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "readersGoBack",
+          "line": 412,
+          "called": [
+            "TestCase",
+            "after",
+            "assertEq",
+            "before",
+            "eventsFrom",
+            "handle",
+            "posted",
+            "question",
+            "serverOn",
+            "talk",
+            "transfer",
+            "turnFrame",
+            "withLog"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "farReadersWait",
+          "line": 432,
+          "called": [
+            "TestCase",
+            "assertEq",
+            "entries",
+            "entriesOf",
+            "eventsFrom",
+            "question",
+            "serverOn",
+            "talk",
+            "withLog",
+            "writeLog"
+          ]
+        },
+        {
+          "kind": "def",
           "name": "submissionsNeedAnOpenTurn",
-          "line": 369,
+          "line": 448,
           "called": [
             "Action",
             "LedgerAction",
@@ -65773,7 +65644,7 @@
         {
           "kind": "def",
           "name": "postsWhatItRan",
-          "line": 410,
+          "line": 489,
           "called": [
             "Action",
             "LedgerAction",
@@ -65809,7 +65680,7 @@
         {
           "kind": "def",
           "name": "badFrames",
-          "line": 451,
+          "line": 530,
           "called": [
             "TestCase",
             "assert",
@@ -65825,7 +65696,7 @@
         {
           "kind": "def",
           "name": "apiStable",
-          "line": 463,
+          "line": 542,
           "called": [
             "CommittedState",
             "ContentHash",
@@ -65861,18 +65732,21 @@
         {
           "kind": "def",
           "name": "tests",
-          "line": 500,
+          "line": 579,
           "called": [
             "LegalKernel.Test.Runtime",
             "Serve",
             "TestCase",
             "apiStable",
             "badFrames",
+            "farReadersWait",
             "followsL1",
             "keptStates",
             "laterTurnsRunAgain",
             "oneWriter",
             "postsWhatItRan",
+            "readersGetEvents",
+            "readersGoBack",
             "requestsDecode",
             "restartFromSnapshot",
             "sessionMatchesColdReplay",
@@ -72302,7 +72176,7 @@
     {
       "module": "Main",
       "path": "Main.lean",
-      "declaration_count": 33,
+      "declaration_count": 30,
       "declarations": [
         {
           "kind": "def",
@@ -72505,50 +72379,9 @@
           "called": []
         },
         {
-          "kind": "def",
-          "name": "maxExtractFrameBytes",
-          "line": 496,
-          "called": []
-        },
-        {
-          "kind": "def",
-          "name": "extractEventsLoop",
-          "line": 505,
-          "called": [
-            "AuthorityPolicy",
-            "CommittedState",
-            "ContentHash",
-            "LogEntry.decode",
-            "LogEntry.hash",
-            "Verify",
-            "beToNat",
-            "deploymentId",
-            "encodeExtractResponse",
-            "entry",
-            "extractEventsStepWith",
-            "maxExtractFrameBytes",
-            "next",
-            "policy",
-            "post"
-          ]
-        },
-        {
-          "kind": "def",
-          "name": "cmdExtractEvents",
-          "line": 561,
-          "called": [
-            "LogConfig",
-            "cfg",
-            "deploymentId",
-            "extractEventsLoop",
-            "run",
-            "zeroHash"
-          ]
-        },
-        {
           "kind": "structure",
           "name": "GlobalFlags",
-          "line": 571,
+          "line": 474,
           "called": [
             "deploymentId"
           ]
@@ -72556,13 +72389,13 @@
         {
           "kind": "namespace",
           "name": "GlobalFlags",
-          "line": 607,
+          "line": 510,
           "called": []
         },
         {
           "kind": "def",
           "name": "gasPoolConfig?",
-          "line": 614,
+          "line": 517,
           "called": [
             "GlobalFlags",
             "maxDrainPerActionBold",
@@ -72572,7 +72405,7 @@
         {
           "kind": "def",
           "name": "logConfig",
-          "line": 625,
+          "line": 528,
           "called": [
             "GlobalFlags",
             "LogConfig"
@@ -72581,7 +72414,7 @@
         {
           "kind": "def",
           "name": "recordNatFlag",
-          "line": 637,
+          "line": 540,
           "called": [
             "GlobalFlags"
           ]
@@ -72589,7 +72422,7 @@
         {
           "kind": "def",
           "name": "parseGlobalFlags",
-          "line": 653,
+          "line": 556,
           "called": [
             "GlobalFlags",
             "decodeHex",
@@ -72600,23 +72433,22 @@
         {
           "kind": "def",
           "name": "warnIfNoDeploymentId",
-          "line": 675,
+          "line": 578,
           "called": []
         },
         {
           "kind": "def",
           "name": "logPathOf?",
-          "line": 684,
+          "line": 587,
           "called": []
         },
         {
           "kind": "def",
           "name": "main",
-          "line": 695,
+          "line": 597,
           "called": [
             "cfg",
             "cmdBootstrap",
-            "cmdExtractEvents",
             "cmdGenesisRoot",
             "cmdHashCheck",
             "cmdHelp",
@@ -72718,7 +72550,7 @@
         {
           "kind": "def",
           "name": "runHashSuites",
-          "line": 219,
+          "line": 218,
           "called": [
             "failed",
             "runAll"
@@ -72727,7 +72559,7 @@
         {
           "kind": "def",
           "name": "report",
-          "line": 252,
+          "line": 251,
           "called": [
             "failed"
           ]
@@ -72735,7 +72567,7 @@
         {
           "kind": "def",
           "name": "runSuites",
-          "line": 262,
+          "line": 261,
           "called": [
             "failed",
             "report",
@@ -72746,7 +72578,7 @@
         {
           "kind": "def",
           "name": "main",
-          "line": 485,
+          "line": 482,
           "called": [
             "corpus",
             "report",

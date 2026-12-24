@@ -25,7 +25,7 @@ use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
 use knomosis_bench::histogram::Histogram;
-use knomosis_gateway::config::{AdmissionStage, Config, LogFormat, SseConfig};
+use knomosis_gateway::config::{Config, LogFormat, SseConfig};
 use knomosis_gateway::http::spawn_plain_listener;
 use knomosis_gateway::state::AppState;
 
@@ -310,9 +310,8 @@ fn bench_config(fixture: &Fixture, max_connections: usize) -> Config {
         indexer_db: Some(fixture.db_path.clone()),
         action_cost: 1,
         deployment_id: "knx-gw-bench".to_string(),
-        ok_admission_stage: AdmissionStage::Finalized,
         host_addr: None,
-        event_subscribe_addr: None,
+        events_addr: None,
         auth_token_file: Some(fixture.token_path.clone()),
         rate_limit_rps: 0, // the bench would otherwise self-throttle on one credential
         host_pool_size: 8,
@@ -324,7 +323,6 @@ fn bench_config(fixture: &Fixture, max_connections: usize) -> Config {
         cors_origin: None,
         log_format: LogFormat::Json,
         dev: false,
-        upstream_subscriptions: 1,
     }
 }
 

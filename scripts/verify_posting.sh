@@ -23,7 +23,8 @@ export KNOMOSIS_PRODUCTION_BINARY
 # Nothing is looked up on public servers.
 export FOUNDRY_OFFLINE=true
 
-anvil --silent --hardfork osaka --port 8545 &
+# The node keeps 2 GB of old states on disk otherwise, and leaves them there.
+anvil --silent --hardfork osaka --prune-history --port 8545 &
 NODE=$!
 trap 'kill "${NODE}" 2>/dev/null || true' EXIT
 for _ in $(seq 60); do

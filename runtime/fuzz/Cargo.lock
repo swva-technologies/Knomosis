@@ -479,7 +479,7 @@ dependencies = [
 
 [[package]]
 name = "knomosis-action"
-version = "0.14.36"
+version = "0.14.37"
 dependencies = [
  "k256",
  "knomosis-amount",
@@ -489,7 +489,7 @@ dependencies = [
 
 [[package]]
 name = "knomosis-amount"
-version = "0.14.36"
+version = "0.14.37"
 dependencies = [
  "crypto-bigint",
  "serde",
@@ -498,7 +498,7 @@ dependencies = [
 
 [[package]]
 name = "knomosis-blob"
-version = "0.14.36"
+version = "0.14.37"
 dependencies = [
  "blst",
  "c-kzg",
@@ -509,7 +509,7 @@ dependencies = [
 
 [[package]]
 name = "knomosis-cli-common"
-version = "0.14.36"
+version = "0.14.37"
 dependencies = [
  "thiserror",
  "tracing",
@@ -517,13 +517,10 @@ dependencies = [
 ]
 
 [[package]]
-name = "knomosis-event-subscribe"
-version = "0.14.36"
+name = "knomosis-event-stream"
+version = "0.14.37"
 dependencies = [
- "knomosis-cli-common",
  "thiserror",
- "tracing",
- "tracing-subscriber",
 ]
 
 [[package]]
@@ -540,12 +537,12 @@ dependencies = [
 
 [[package]]
 name = "knomosis-gateway"
-version = "0.14.36"
+version = "0.14.37"
 dependencies = [
  "aws-lc-rs",
  "knomosis-amount",
  "knomosis-cli-common",
- "knomosis-event-subscribe",
+ "knomosis-event-stream",
  "knomosis-host",
  "knomosis-indexer",
  "knomosis-storage",
@@ -561,10 +558,11 @@ dependencies = [
 
 [[package]]
 name = "knomosis-host"
-version = "0.14.36"
+version = "0.14.37"
 dependencies = [
  "knomosis-amount",
  "knomosis-cli-common",
+ "knomosis-event-stream",
  "knomosis-kernel-process",
  "rustls",
  "rustls-pki-types",
@@ -575,11 +573,12 @@ dependencies = [
 
 [[package]]
 name = "knomosis-indexer"
-version = "0.14.36"
+version = "0.14.37"
 dependencies = [
  "k256",
  "knomosis-amount",
  "knomosis-cli-common",
+ "knomosis-event-stream",
  "knomosis-storage",
  "sha3",
  "thiserror",
@@ -589,15 +588,16 @@ dependencies = [
 
 [[package]]
 name = "knomosis-kernel-process"
-version = "0.14.36"
+version = "0.14.37"
 dependencies = [
+ "hex",
  "thiserror",
  "tracing",
 ]
 
 [[package]]
 name = "knomosis-l1"
-version = "0.14.36"
+version = "0.14.37"
 dependencies = [
  "hex",
  "knomosis-action",
@@ -612,7 +612,7 @@ dependencies = [
 
 [[package]]
 name = "knomosis-storage"
-version = "0.14.36"
+version = "0.14.37"
 dependencies = [
  "knomosis-amount",
  "rusqlite",

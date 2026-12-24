@@ -392,7 +392,6 @@ LegalKernel.LocalPolicy.revokeLocalPolicy_compiled_isConservative
 LegalKernel.LocalPolicy.revokeLocalPolicy_compiled_isMonotonic
 LegalKernel.LocalTo.local_to
 LegalKernel.Runtime.encodeFrame_length
-LegalKernel.Runtime.extractEventsStepWith_state_eq_replayStepWith
 LegalKernel.Runtime.frameTrailer_length
 LegalKernel.Runtime.hashStream_size
 LegalKernel.freeze_preservation_via_law_set

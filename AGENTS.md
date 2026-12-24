@@ -29,7 +29,7 @@ contribution is the proved chain from a published state root to a
 dispute's verdict.  Around it: an Ethereum L2 (Solidity
 bridge, an inbox for actions, bonded claims about state roots and a
 refuter that deletes a false one in one transaction), a Rust host runtime
-(host, L1 ingest, event subscription, indexer, gateway) and the Lex law
+(host with its event stream, L1 follower, indexer, gateway) and the Lex law
 language.
 
 The active work is `docs/planning/remediation_plan.md`: post-audit
@@ -459,7 +459,7 @@ every match.  Commit messages are out of scope.
 ## Current development status
 
 The version (`kernelVersion` in `LegalKernel.lean`, mirrored from
-`lakefile.lean`, currently `0.14.36`) is the single build identifier,
+`lakefile.lean`, currently `0.14.37`) is the single build identifier,
 surfaced by `knomosis info`.  Approximate test counts (only monotonic
 growth is expected; nothing pins them):
 

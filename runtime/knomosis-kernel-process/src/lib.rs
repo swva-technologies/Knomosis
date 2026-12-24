@@ -31,12 +31,12 @@ use std::io::{BufRead, BufReader, Read};
 use std::path::{Path, PathBuf};
 use std::process::{Child, ChildStderr, ChildStdin, Command, Stdio};
 use std::sync::mpsc::{sync_channel, Receiver, RecvTimeoutError};
-use std::sync::{Mutex, PoisonError};
+use std::sync::{Condvar, Mutex, PoisonError};
 use std::time::Duration;
 
 use wire::{
-    FollowRequest, Followed, PostingRequest, Reply, SettleRequest, Status, WireError,
-    MAX_REQUEST_BYTES,
+    Events, EventsRequest, FollowRequest, Followed, PostingRequest, Reply, SettleRequest, Status,
+    WireError, MAX_REQUEST_BYTES,
 };
 
 /// How long the child may take over one request.
@@ -45,6 +45,10 @@ pub const DEFAULT_REQUEST_TIMEOUT: Duration = Duration::from_mins(1);
 /// How long the child may take to read the log and replay it from its
 /// last snapshot.
 pub const DEFAULT_START_TIMEOUT: Duration = Duration::from_mins(10);
+
+/// How long to leave the child to others while it works out the state that
+/// events are asked from.
+const REPLAY_PAUSE: Duration = Duration::from_millis(1);
 
 /// The most of one stderr line that reaches the log.
 const MAX_LOG_LINE_BYTES: u64 = 4 * 1024;
@@ -136,8 +140,8 @@ impl KernelCommand {
     }
 
     /// Start the child and wait until it is ready.  Also gives the number
-    /// of entries in the log.
-    fn start(&self) -> Result<(Running, u64), KernelProcessError> {
+    /// of entries in the log, and that of the last of them.
+    fn start(&self) -> Result<(Running, u64, u64), KernelProcessError> {
         let mut child = Command::new(&self.binary)
             .args(&self.flags)
             .arg("serve")
@@ -169,8 +173,12 @@ impl KernelCommand {
             replies,
         };
         let (status, body) = running.receive(self.start_timeout)?;
-        match (status, <[u8; 8]>::try_from(body)) {
-            (Status::Ok, Ok(entries)) => Ok((running, u64::from_be_bytes(entries))),
+        match (status, body.as_chunks()) {
+            (Status::Ok, (&[entries, last], [])) => Ok((
+                running,
+                u64::from_be_bytes(entries),
+                u64::from_be_bytes(last),
+            )),
             _ => Err(KernelProcessError::Protocol("not a ready frame")),
         }
     }
@@ -238,12 +246,18 @@ fn drain(stderr: ChildStderr) {
 struct State {
     running: Option<Running>,
     entries: u64,
+    /// The number of the last entry when the child started.
+    last: u64,
 }
 
 /// A kernel process that is there whenever a request needs it.
 pub struct KernelProcess {
     command: KernelCommand,
     state: Mutex<State>,
+    /// How often the log may have changed.
+    changes: Mutex<u64>,
+    /// Told of each of them.
+    changed: Condvar,
 }
 
 impl std::fmt::Debug for KernelProcess {
@@ -263,7 +277,10 @@ impl KernelProcess {
             state: Mutex::new(State {
                 running: None,
                 entries: 0,
+                last: 0,
             }),
+            changes: Mutex::new(0),
+            changed: Condvar::new(),
         }
     }
 
@@ -283,8 +300,9 @@ impl KernelProcess {
         self.with_state(|state| self.running(state).map(|_| ()))
     }
 
-    /// Submit a CBE-encoded signed action.  If the child fails, another
-    /// finds out whether the action was logged, and is sent it if not.
+    /// Submit a CBE-encoded signed action; the text of an [`Status::Ok`] is
+    /// the number of its entry.  If the child fails, another finds out
+    /// whether the action was logged, and is sent it if not.
     ///
     /// # Errors
     ///
@@ -311,7 +329,7 @@ impl KernelProcess {
                 if state.entries > before {
                     return Ok(Reply {
                         status: Status::Ok,
-                        text: String::new(),
+                        text: state.last.to_string(),
                     });
                 }
                 reply = self.exchange(state, &payload);
@@ -321,6 +339,11 @@ impl KernelProcess {
                 state.entries += 1;
             }
             Ok(reply)
+        })
+        .inspect(|reply| {
+            if reply.status == Status::Ok {
+                self.note_change();
+            }
         })
     }
 
@@ -348,6 +371,55 @@ impl KernelProcess {
             }
             Ok(reply)
         })
+        .inspect(|_| {
+            if follows {
+                self.note_change();
+            }
+        })
+    }
+
+    /// The events of the log's next entries.
+    ///
+    /// # Errors
+    ///
+    /// The child failed, or refused to say; the next question starts another.
+    pub fn events(&self, from: EventsRequest) -> Result<Events, KernelProcessError> {
+        let payload = from.payload();
+        loop {
+            let reply = self.with_state(|state| self.exchange(state, &payload))?;
+            match reply.status {
+                Status::Ok => return Ok(Events::parse(&reply.text)?),
+                Status::Busy => std::thread::sleep(REPLAY_PAUSE),
+                Status::Refused | Status::Malformed => {
+                    tracing::error!(reason = reply.text, "the kernel gives no events");
+                    return Err(KernelProcessError::Protocol("no events"));
+                }
+            }
+        }
+    }
+
+    /// A number that changes whenever the log or what is final of it may
+    /// have.
+    #[must_use]
+    pub fn changes(&self) -> u64 {
+        *self.changes.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// Wait until [`Self::changes`] is another number than `seen`, but no
+    /// longer than `timeout`.  Says whether it is.
+    pub fn wait_change(&self, seen: u64, timeout: Duration) -> bool {
+        let changes = self.changes.lock().unwrap_or_else(PoisonError::into_inner);
+        let (changes, _) = self
+            .changed
+            .wait_timeout_while(changes, timeout, |changes| *changes == seen)
+            .unwrap_or_else(PoisonError::into_inner);
+        *changes != seen
+    }
+
+    /// Tell whoever waits for a change.
+    fn note_change(&self) {
+        *self.changes.lock().unwrap_or_else(PoisonError::into_inner) += 1;
+        self.changed.notify_all();
     }
 
     /// Ask a question about the log.
@@ -369,8 +441,8 @@ impl KernelProcess {
         let running = if let Some(running) = state.running.take() {
             running
         } else {
-            let (running, entries) = self.command.start()?;
-            state.entries = entries;
+            let (running, entries, last) = self.command.start()?;
+            (state.entries, state.last) = (entries, last);
             tracing::info!(log = %self.command.log.display(), entries, "kernel process ready");
             running
         };

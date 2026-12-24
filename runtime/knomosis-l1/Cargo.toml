@@ -26,6 +26,7 @@ thiserror = { workspace = true }
 tracing = { workspace = true }
 
 [dev-dependencies]
+knomosis-event-stream = { path = "../knomosis-event-stream" }
 knomosis-host = { path = "../knomosis-host" }
 proptest = { workspace = true }
 tempfile = { workspace = true }

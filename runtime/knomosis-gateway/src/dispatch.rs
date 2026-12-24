@@ -13,26 +13,15 @@
 //!
 //! Only `/healthz` (liveness) is state-free; `/readyz` and `/v1/info`
 //! read [`AppState`] (the readiness probes + the indexer cursor /
-//! config echo, G1.8), as do the reads over the read-only indexer
-//! handle (G1.6b / G1.7) and `POST /v1/actions` over the host pool
+//! config echo, G1.8), as do the reads and the events page over the
+//! index (G1.6b / G1.7 / G3.3) and `POST /v1/actions` over the host pool
 //! (G2.2, which also consumes the [`RequestPayload`] body).  The auth +
 //! rate-limit gates run in the IO shell *before* dispatch (G1.4 / G1.3).
 
-use std::time::Duration;
-
-use knomosis_indexer::cursor::read_cursor;
-
-use crate::events::backfill::{self, BackfillError, BackfillRequest};
 use crate::http::{Route, RouteOutcome};
+use crate::index::Index;
 use crate::problem::Problem;
 use crate::state::AppState;
-
-/// The per-read staleness timeout the backfill drain uses to detect
-/// "caught up to the live tail" (the event-subscribe server goes silent
-/// at its tail rather than sending a frame, §11.3).  Generous relative to
-/// an in-memory cache replay (frames arrive back-to-back) yet bounded so a
-/// fully-caught-up request returns promptly.
-const BACKFILL_IDLE_TIMEOUT: Duration = Duration::from_millis(500);
 
 /// The request payload a dispatched route may consume: the body bytes and
 /// their declared `Content-Type`.  Empty for body-less methods (every
@@ -75,35 +64,37 @@ pub fn dispatch(route: &Route, state: &AppState, payload: &RequestPayload) -> Ro
         Route::Ready => crate::system::readyz(state),
         Route::Info => crate::system::info_view(state),
         Route::SubmitAction => crate::submit::handler::handle(state, payload),
-        Route::ActorBalances { actor } => with_reads(state, |reads| {
-            crate::reads::balances::actor_balances(reads, *actor)
+        Route::ActorBalances { actor } => with_index(state, |index| {
+            crate::reads::balances::actor_balances(index, *actor)
         }),
-        Route::ActorBalance { actor, resource } => with_reads(state, |reads| {
-            crate::reads::balances::actor_balance(reads, *actor, *resource)
+        Route::ActorBalance { actor, resource } => with_index(state, |index| {
+            crate::reads::balances::actor_balance(index, *actor, *resource)
         }),
-        Route::ActorBudget { actor } => with_reads(state, |reads| {
-            crate::reads::budget::actor_budget(reads, *actor)
+        Route::ActorBudget { actor } => with_index(state, |index| {
+            crate::reads::budget::actor_budget(index, *actor)
         }),
-        Route::ActorAccount { actor } => with_reads(state, |reads| {
-            crate::reads::accounts::actor_account(reads, *actor)
+        Route::ActorAccount { actor } => with_index(state, |index| {
+            crate::reads::accounts::actor_account(index, *actor)
         }),
-        Route::AddressAccount { address } => with_reads(state, |reads| {
-            crate::reads::accounts::address_account(reads, address)
+        Route::AddressAccount { address } => with_index(state, |index| {
+            crate::reads::accounts::address_account(index, address)
         }),
         Route::Room { room } => {
-            with_reads(state, |reads| crate::reads::rooms::room_view(reads, *room))
+            with_index(state, |index| crate::reads::rooms::room_view(index, *room))
         }
-        Route::Proposal { room, proposal } => with_reads(state, |reads| {
-            crate::reads::rooms::proposal_view(reads, *room, *proposal)
+        Route::Proposal { room, proposal } => with_index(state, |index| {
+            crate::reads::rooms::proposal_view(index, *room, *proposal)
         }),
-        Route::Pool { pool, resource } => with_reads(state, |reads| {
-            crate::reads::pools::pool_view(reads, *pool, *resource)
+        Route::Pool { pool, resource } => with_index(state, |index| {
+            crate::reads::pools::pool_view(index, *pool, *resource)
         }),
         Route::Events {
             since,
             limit,
             types,
-        } => events_backfill(state, *since, *limit, types),
+        } => with_index(state, |index| {
+            crate::events::page::events_page(index, *since, *limit, types)
+        }),
         // The live SSE stream is hijacked in the connection handler
         // (`crate::http::conn` takes over the connection via the
         // `Handled::Stream` directive), so it never reaches dispatch; this
@@ -121,70 +112,11 @@ pub fn dispatch(route: &Route, state: &AppState, payload: &RequestPayload) -> Ro
     }
 }
 
-/// `GET /v1/events` — drain a bounded backfill page from the
-/// event-subscribe upstream (G3.3).  Requires `--event-subscribe-addr`
-/// (else `503`); the scan is bounded by the indexer cursor (the "tip")
-/// when an indexer is configured + readable, else it drains to the live
-/// tail.  There is no wire query for the event-subscribe ring's newest
-/// seq, so the indexer cursor is the tip source (plan §G3.3); a cursor
-/// read failure degrades to a live-tail-bounded drain rather than failing
-/// the page.
-fn events_backfill(state: &AppState, since: u64, limit: usize, types: &[String]) -> RouteOutcome {
-    let Some(addr) = state.config.event_subscribe_addr else {
-        return Problem::new("events-unavailable", "Events Unavailable", 503)
-            .with_detail(
-                "event backfill is disabled: the gateway was started without \
-                 --event-subscribe-addr",
-            )
-            .into_outcome();
-    };
-    let tip = state
-        .reads
-        .as_ref()
-        .and_then(|reads| read_cursor(&reads.storage).ok());
-    let request = BackfillRequest {
-        since,
-        limit,
-        types: types.to_vec(),
-    };
-    match backfill::backfill(
-        addr,
-        tip,
-        knomosis_event_subscribe::frame::DEFAULT_MAX_FRAME_SIZE,
-        BACKFILL_IDLE_TIMEOUT,
-        &request,
-    ) {
-        Ok(page) => RouteOutcome::json(200, page.to_json()),
-        Err(BackfillError::Truncated { oldest_seq }) => {
-            Problem::new("truncated-cursor", "Cursor older than history window", 409)
-                .with_oldest_seq(oldest_seq)
-                .with_detail(format!(
-                    "the requested cursor predates the retained history; \
-                     resume from {oldest_seq}"
-                ))
-                .into_outcome()
-        }
-        Err(BackfillError::Render { detail }) => {
-            Problem::new("event-decode-failed", "Event Decode Failed", 503)
-                .with_detail(detail)
-                .into_outcome()
-        }
-        Err(BackfillError::Upstream { reason }) => {
-            Problem::new("upstream-unavailable", "Upstream Unavailable", 503)
-                .with_detail(reason)
-                .into_outcome()
-        }
-    }
-}
-
-/// Run `f` against the read backend, or answer `503` if reads are
-/// disabled (the gateway was started without `--indexer-db`).
-fn with_reads(
-    state: &AppState,
-    f: impl FnOnce(&crate::state::ReadState) -> RouteOutcome,
-) -> RouteOutcome {
-    match &state.reads {
-        Some(reads) => f(reads),
+/// Run `f` against the index, or answer `503` if there is none (the
+/// gateway was started without `--indexer-db`).
+fn with_index(state: &AppState, f: impl FnOnce(&Index) -> RouteOutcome) -> RouteOutcome {
+    match &state.index {
+        Some(index) => f(index),
         None => Problem::new("reads-unavailable", "Reads Unavailable", 503)
             .with_detail("reads are disabled: the gateway was started without --indexer-db")
             .into_outcome(),
@@ -206,29 +138,7 @@ mod tests {
     }
 
     fn state() -> AppState {
-        AppState::new(Config {
-            listen: "127.0.0.1:0".parse().expect("loopback addr"),
-            max_connections: 1,
-            indexer_db: None,
-            action_cost: 1,
-            deployment_id: String::new(),
-            ok_admission_stage: crate::config::AdmissionStage::Finalized,
-            host_addr: None,
-            event_subscribe_addr: None,
-            auth_token_file: None,
-            rate_limit_rps: 0,
-            host_pool_size: 8,
-            host_max_inflight: 8,
-            request_deadline_ms: 5000,
-            idempotency_ttl_secs: 0,
-            sse: crate::config::SseConfig::default(),
-            tls: None,
-            cors_origin: None,
-            log_format: crate::config::LogFormat::Json,
-            dev: false,
-            upstream_subscriptions: 1,
-        })
-        .expect("no DB to open")
+        AppState::new(Config::test_default()).expect("no DB to open")
     }
 
     #[test]
@@ -248,7 +158,6 @@ mod tests {
         assert_eq!(o.status, 200);
         assert_eq!(o.content_type, "application/json");
         let v: serde_json::Value = serde_json::from_str(&o.body).expect("json");
-        assert_eq!(v["okAdmissionStage"], "Finalized");
         assert_eq!(v["submitProtocolVersion"], knomosis_host::PROTOCOL_VERSION);
     }
 
@@ -307,13 +216,6 @@ mod tests {
             &state(),
         );
         assert_eq!(o.status, 503);
-    }
-
-    #[test]
-    fn events_route_without_upstream_is_503() {
-        // `state()` configures no --event-subscribe-addr, so backfill is
-        // disabled and answers a 503 events-unavailable problem (without
-        // ever opening a socket).
         let o = dispatch(
             &Route::Events {
                 since: 0,
@@ -323,9 +225,6 @@ mod tests {
             &state(),
         );
         assert_eq!(o.status, 503);
-        assert_eq!(o.content_type, "application/problem+json");
-        let v: serde_json::Value = serde_json::from_str(&o.body).expect("json");
-        assert_eq!(v["type"], "https://knomosis/errors/events-unavailable");
     }
 
     #[test]

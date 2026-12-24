@@ -34,10 +34,8 @@
 #                                  adaptor with bounded mpsc queue,
 #                                  Busy backpressure, Kernel trait
 #                                  + MockKernel/PersistentKernel impls).
-#   * `knomosis-event-subscribe`    — fully implemented (RH-D: log-tail
-#                                  + extractor + subscriber registry
-#                                  + bounded-lag eviction + wire-
-#                                  format spec at docs/abi.md §11).
+#   * `knomosis-event-stream`       — frames and client of the host's
+#                                  event stream (docs/abi.md §11).
 #   * `knomosis-storage`            — fully implemented (RH-E.0:
 #                                  Storage / StorageSnapshot /
 #                                  StorageTransaction traits plus
@@ -45,8 +43,8 @@
 #                                  deferred-read snapshots, append-
 #                                  only migrations).
 #   * `knomosis-indexer`            — fully implemented (RH-E.1: daemon
-#                                  that consumes events via knomosis-
-#                                  event-subscribe and maintains the
+#                                  that consumes the host's event
+#                                  stream and maintains the
 #                                  per-(actor, resource) balance
 #                                  view in a knomosis-storage DB).
 #   * `knomosis-bench`              — fully implemented (RH-F: transfer-
@@ -69,7 +67,7 @@ members = [
     "knomosis-host",
     "knomosis-action",
     "knomosis-l1",
-    "knomosis-event-subscribe",
+    "knomosis-event-stream",
     "knomosis-storage",
     "knomosis-indexer",
     "knomosis-bench",
@@ -99,7 +97,7 @@ exclude = [
 # version here propagates to every member crate via
 # `version.workspace = true`.
 [workspace.package]
-version = "0.14.36"
+version = "0.14.37"
 edition = "2021"
 # `rust-version` documents the workspace's minimum-supported-Rust-
 # version (MSRV).  `rust-toolchain.toml` pins the build channel; this

@@ -714,7 +714,7 @@ pub fn encode_proposal(proposal: &Proposal) -> Vec<u8> {
 /// Lean-side `Encoding.Event.encode` authority (the `instEncodableEvent`
 /// instance in `LegalKernel/Encoding/Event.lean`): the
 /// `tests/cross_stack_lean_event.rs` pin decodes every entry of the
-/// Lean-generated `event_subscribe_cbe.json` fixture and asserts
+/// Lean-generated `event_cbe.json` fixture and asserts
 /// `encode_event` reproduces the exact Lean bytes — the same mechanism by
 /// which `knomosis-action` cross-checks its `encode_action` against
 /// `Encoding.Action.encode`.  (The gateway lifts this pin to its §6.2 JSON

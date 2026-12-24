@@ -14,7 +14,8 @@ LegalKernel.Runtime.Serve: the long-lived kernel process behind
 One process holds the runtime state, the log and the states kept along it
 (`Runtime.History`), and answers framed requests: submit an action, make
 the log follow what L1 has of a turn (`Runtime.Follow`), or one of the log
-questions of `Runtime.LogQuery`.  An action can be submitted once the
+questions of `Runtime.LogQuery`, or give a reader the events of the next entries
+(`Runtime.EventStream`).  An action can be submitted once the
 turn's entries from L1's inbox are in the log, because it goes behind
 them.  An action costs the cells it writes,
 whatever the length of the log.
@@ -43,6 +44,20 @@ import LegalKernel.Runtime.Posting
 
 namespace LegalKernel
 namespace Runtime
+
+/-- A number as 8 big-endian bytes. -/
+def beU64 (n : Nat) : ByteArray :=
+  ⟨.ofFn (n := 8) fun i => UInt8.ofNat (n >>> (8 * (7 - i.val)))⟩
+
+/-- A number as 4 big-endian bytes. -/
+def beU32 (n : Nat) : ByteArray :=
+  ⟨.ofFn (n := 4) fun i => UInt8.ofNat (n >>> (8 * (3 - i.val)))⟩
+
+/-- The big-endian number in the `len` bytes of `bs` from `off` on.  Bytes
+    past the end read as zero. -/
+def beToNat (bs : ByteArray) (off len : Nat) : Nat :=
+  (List.range len).foldl (fun acc i => acc * 256 + (bs.get! (off + i)).toNat) 0
+
 namespace Serve
 
 open LegalKernel.Authority
@@ -75,6 +90,8 @@ inductive Request where
   /-- Kind 4: L1 has finalised what it has of every turn before `turn`, so
       the log keeps its entries of them for good. -/
   | settle (turn : Nat)
+  /-- Kind 5: the events of the entries from `cursor` on. -/
+  | events (cursor : EventCursor)
   deriving DecidableEq
 
 /-- The bytes of a posted slot's field elements. -/
@@ -141,6 +158,8 @@ def Request.decode (frame : ByteArray) : Option Request :=
         readList frame (arg 0) stop (stop + 1) 0 17
     | 3, 12 => some (.posting (arg 0) (beToNat frame 9 4))
     | 4, 8 => some (.settle (arg 0))
+    | 5, 8 => some (.events (.start (arg 0)))
+    | 5, 40 => some (.events (.behind (arg 0) (frame.extract 9 41)))
     | _, _ => none
 
 /-- What a request came to.  The status bytes of a submission are the
@@ -152,8 +171,9 @@ inductive Status where
   | refused
   /-- The request or the action in it does not decode. -/
   | malformed
-  /-- No action can be placed now: no turn is open, or the open one is
-      full.  Nothing is said of the action. -/
+  /-- Not now, but later.  No action can be placed, because no turn is open
+      or the open one is full, and nothing is said of the action.  Or the
+      events asked for are being worked out. -/
   | busy
   deriving DecidableEq, Repr
 
@@ -293,6 +313,8 @@ structure Server where
   /-- What the last request to follow a turn said: the turn, the slot and the
       list. -/
   told    : Option (Nat × Nat × List (Nat × ListEntry)) := none
+  /-- Where the readers of the events are. -/
+  readers : List EventReader := []
   /-- The log, locked for as long as this holds it. -/
   lock    : IO.FS.Handle
 
@@ -338,8 +360,14 @@ def saveKept (sv : Server) : IO Server := do
   let saving ← IO.asTask (replaceSnapshot sv.rs.logPath cs (sv.history.prevHashAt count) count)
   return { sv with saving, saved := count }
 
+/-- The sequence number of the log's last entry (docs/abi.md §11.1), 0 while
+    it has none. -/
+def lastSeq (sv : Server) : Nat := sv.history.entries.back?.elim 0 (·.position + 1)
+
 /-- Process one submitted action.  It goes into the turn that is open, and
-    into no other: the entries of a later one are not known yet. -/
+    into no other: the entries of a later one are not known yet.  The answer
+    is the number of its entry.  A refusal says whether the nonce is spent,
+    since the action may then be in the log already. -/
 def submit (sv : Server) (action : ByteArray) : IO (Server × Reply) := do
   match Encodable.decodeAllBytes (T := SignedAction) action with
   | .error e => return (sv, .text .malformed s!"{repr e}")
@@ -351,9 +379,13 @@ def submit (sv : Server) (action : ByteArray) : IO (Server × Reply) := do
     | .ok r =>
       let sv ← saveKept { sv with
         history := sv.history.push r.entry r.state.toCommittedState, rs := r.state }
-      return (sv, .text .ok "")
-    | .error .budgetRejected => return (sv, .text .refused "InsufficientBudget")
-    | .error .notAdmissible => return (sv, .text .refused "NotAdmissible")
+      return (sv, .text .ok s!"{lastSeq sv}")
+    | .error e =>
+      if st.nonce < expectsNonce sv.rs.state st.signer then
+        return (sv, .text .refused "NonceSpent")
+      return (sv, .text .refused <| match e with
+        | .budgetRejected => "InsufficientBudget"
+        | .notAdmissible => "NotAdmissible")
 
 /-- How many entries two logs that share the first `count` have in common.
     An entry names the one before it, so equal hashes are equal logs. -/
@@ -430,6 +462,14 @@ def handle (sv : Server) (frame : ByteArray) : IO (Server × Reply) := do
       let elements := (slots.flatMap slotToElements).flatten
       return (sv, .text .ok (HexFormat.bytesHex ⟨elements.toArray⟩))
     | none => return (sv, .text .refused "the turn's actions do not fit its blobs")
+  | some (.events cursor) =>
+    match sv.history.events sv.cfg sv.readers (sv.settled * Governance.slotsPerTurn) cursor with
+    | .ok (text?, readers, history) =>
+      let sv := { sv with readers, history }
+      return (sv, match text? with
+        | some text => .text .ok text
+        | none => .text .busy "replaying")
+    | .error e => return (sv, .text .refused s!"replay failed: {repr e}")
   | some (.query q) =>
     match q.answer sv.cfg sv.history with
     | .ok (text, history) => return ({ sv with history }, .text .ok text)
@@ -455,10 +495,10 @@ where
       IO.eprintln s!"warning: snapshot not saved: {e}"
     return 0
 
-/-- Say the server is ready, with the number of entries it holds, then
-    answer requests. -/
+/-- Say the server is ready, with the number of entries it holds and that of
+    the last of them, then answer requests. -/
 def run (input output : IO.FS.Stream) (sv : Server) : IO UInt32 := do
-  output.write (Reply.frame ⟨.ok, beU64 sv.history.entries.size⟩)
+  output.write (Reply.frame ⟨.ok, beU64 sv.history.entries.size ++ beU64 (lastSeq sv)⟩)
   output.flush
   loop input output sv
 

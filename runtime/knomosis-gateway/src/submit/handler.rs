@@ -92,7 +92,7 @@ pub fn handle(state: &AppState, request: &RequestPayload) -> RouteOutcome {
             .into_outcome();
     }
     let result = pool.submit(&action);
-    let outcome = verdict_map::map_submit_result(result, state.config.ok_admission_stage.as_str());
+    let outcome = verdict_map::map_submit_result(result);
 
     // Cache a *definitive* outcome under the idempotency key (a no-op when
     // the cache is disabled, the key is absent, or the outcome is a

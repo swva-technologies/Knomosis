@@ -514,11 +514,8 @@ that leg by zeroing it; replays are structurally impossible (a
 second sweep of an already-zero reserve fails the `amount > 0`
 precondition).
 
-These tags carry no change to the §11 EVENT-frame layout — they
-emit at the existing 9-byte CBE tag head (§11.1) and stream
-additively.  The Rust-side streamer's tag registry
-(`runtime/knomosis-event-subscribe/src/event_type.rs`) mirrors the
-full 0..30 tag space (`KNOWN_EVENT_TAG_COUNT = 31`).
+These tags change nothing in the frames of §11: every event starts with
+the same 9-byte CBE tag head.
 
 ### 5.6 Workstream-LP `LocalPolicy` CBE Encoding
 
@@ -775,7 +772,6 @@ knomosis [GLOBAL_FLAGS] bootstrap               LOG
 knomosis [GLOBAL_FLAGS] snapshot                LOG SNAP_PATH
 knomosis [GLOBAL_FLAGS] withdrawal-proof        SNAP_PATH ID
 knomosis [GLOBAL_FLAGS] replay-up-to            LOG POSITION
-knomosis [GLOBAL_FLAGS] extract-events          --log LOG
 knomosis [GLOBAL_FLAGS] genesis-root
 knomosis gas-pool-demo
 knomosis help
@@ -876,11 +872,6 @@ Output format (stdout):
     under the given genesis flags, as `0x` and 64 hex chars: the claim
     chain's `KNOMOSIS_GENESIS_STATE_COMMIT`.  Exit 1 on the fallback
     hash unless `--allow-fallback-hash` is given.
-  * `knomosis extract-events` (RH-D / GP.6.3) — reads `LogEntry`
-    frames from **stdin** (the `--log` path is used only for sidecar
-    consistency checks, not as the event source) and writes the
-    extracted `Event` stream to stdout.  See §11.10 for the
-    stdin/stdout frame protocol.
   * `knomosis gas-pool-demo` (GP.7.4) — runs the worked unified
     gas-pool deployment end-to-end and prints its trace.
   * `knomosis serve` — the framed protocol of §8.2.
@@ -935,22 +926,25 @@ client is `runtime/knomosis-kernel-process`).
 
 **Frames.**  Both directions carry frames: a 4-byte big-endian length,
 then that many bytes.  The process first sends one **ready** frame:
-status `0` followed by the number of log entries (u64 BE).  Each request
+status `0`, the number of log entries and the sequence number of the last
+of them (§11.1; 0 if there is none; both u64 BE).  Each request
 then gets exactly one reply, in order.  Diagnostics go to stderr, which
 the client must drain.
 
 | Request byte | Body (integers are u64 BE) | Answer on success |
 |---|---|---|
-| `0` submit | CBE `SignedAction` | empty; the entry is on disk |
+| `0` submit | CBE `SignedAction` | the sequence number of the action's entry, in decimal; it is on disk |
 | `1` state root | `POSITION` | the output of `replay-up-to` |
 | `2` follow | a turn (u64), a slot and a lease (u32 each), then the turn's list before that slot | the turn to send next, the first turn that is not settled and the number of log entries, in decimal |
 | `3` posting | a turn (u64) and the first slot its holder posts in (u32) | what the holder's blobs hold: 4 field elements of 32 bytes for each slot, in hex, without the empty slots after the last action |
 | `4` settle | a turn (u64) | the same as `follow` |
+| `5` events | a position (u64); or a number of entries (u64) and the hash of the last of them (32 bytes) | the events of the next entries, at most 64 of them |
 
 A reply is one status byte, then UTF-8 text: `0` success, `1` refused,
-`2` malformed request, `3` no action can be placed now.  A refused submission's text is
-`InsufficientBudget` (§10.2.2) or `NotAdmissible`, or, with status `3`,
-`NoTurnOpen` or `TurnFull`.  A request frame longer
+`2` malformed request, `3` not now: no action can be placed, or the events
+asked for are still being worked out.  A refused submission's text is
+`NonceSpent`, `InsufficientBudget` (§10.2.2) or `NotAdmissible`, or, with
+status `3`, `NoTurnOpen` or `TurnFull`.  A request frame longer
 than 512 KiB ends the process with exit 1.
 
 **Following L1.**  `follow` gives the process everything L1 has of a turn
@@ -1000,6 +994,24 @@ the one before, and `posting` gives what its holder posts
 (`LegalKernel/Runtime/Posting.lean`).  Whoever reads those blobs runs what
 the log ran (`postedSlots_run`).  A blob is 1,024 slots, and a posting takes
 whole segments of 8.
+
+**Events.**  A log entry records an action and not what came of it, so the
+events are read off the states before and after it
+(`LegalKernel/Runtime/EventStream.lean`).  A reader either names a position,
+and gets the entries from there on, or from the first one that is not final
+if that comes before; or it says how many entries it has read and the hash of
+the last, and gets what follows.  If the log has another entry there, because
+it now follows another list of L1's, the answer starts at the first entry
+that is not final.  Its first line is
+
+```text
+<entries before the answer> <first position that is not final> <hash of the last entry before the answer>
+```
+
+and each entry adds a line: its position, its hash, and its events, each the
+hex of its CBE bytes, with commas between them.  The process keeps the states
+of its last 4 readers.  One that starts far from any state gets status `3`
+until the process has replayed the log up to there, a piece with each request.
 
 **The log.**  The process holds an exclusive lock on the log; a second one
 refuses to start.  Every 256 entries it keeps
@@ -1147,7 +1159,8 @@ offset  size  field
 ------  ----  -------------------------------------------------
     0    1    verdict byte (see §10.2)
     1    4    reason length M (big-endian u32; 0 ≤ M)
-    5    M    UTF-8 reason payload (may be empty)
+    5    M    UTF-8 reason payload (may be empty); for `Ok`, the sequence
+              number of the action's entry (§11.1), in decimal
 ```
 
 Two length-prefix conventions: the request uses a 4-byte BE u32
@@ -1182,63 +1195,23 @@ unaffected and keep working) specified in §10.4.2.
 | `2`  | `ParseError`    | Host or kernel could not decode the CBE bytes.                  |
 | `3`  | `Busy`          | Host's worker queue full, or no turn open (§8.2); client should retry with backoff. |
 
-### 10.2.1 `Verdict::Ok` and the admission-stage ladder
+### 10.2.1 What `Verdict::Ok` says
 
-In a centralized single-sequencer deployment `Verdict::Ok` means
-"action admitted and L2 state advanced," because synchronous
-admission collapses every later stage: the kernel that returns
-`Ok` IS the canonical kernel, and the log file it advances IS the
-canonical log.
+This node has run the action and has given it a place in its log.  L1 may
+still have something else for that turn: an earlier inbox entry, or a turn
+that was never posted.  The action then moves behind what L1 has, if it still
+applies there.  It is final when L1 has its turn for good, 13 to 25 minutes
+later (`docs/planning/node_design.md` §5).  The event stream shows an action
+at once and says when it is final (§11).
 
-In a future decentralized-sequencing deployment (Phase 7+) the
-same byte can mean different things depending on how far the
-kernel waits before responding.  Rather than overloading the
-single byte, knomosis-host introduces a typed `AdmissionStage`
-ladder (defined in `runtime/knomosis-host/src/admission.rs`) and
-lets each kernel declare which stage its `Verdict::Ok` byte
-commits to.  The stage ladder is a strict total order:
+The answer names the entry's sequence number.  Once the final mark has passed
+it, the action is among the final entries up to there, or it has moved behind
+them, or the ledger does not have it any more.
 
-```text
-    Received < LocallyAdmitted < Sequenced < Finalized
-```
-
-| Stage             | Discriminant | Meaning                                                                                                |
-|-------------------|--------------|--------------------------------------------------------------------------------------------------------|
-| `Received`        | `0`          | Host parsed the frame; signature not yet verified.  Diagnostic only; never reported to clients.       |
-| `LocallyAdmitted` | `1`          | Local kernel's §8.2 admissibility predicate returned `True`.  In a decentralized setting, may reorder. |
-| `Sequenced`       | `2`          | Sequencer set has committed canonical ordering for the containing block.                              |
-| `Finalized`       | `3`          | L1 has finalized the block (~12 confirmations on Ethereum).  Irreversible under L1 safety.            |
-
-**Per-kernel commitment.**  Each kernel implementation declares
-`ok_admission_stage` — the stage at which it emits `Verdict::Ok`:
-
-  * `MockKernel`, `PersistentKernel`: declare `Finalized`.
-    Synchronous admission is canonical; the wire `Ok` is the
-    final word.
-  * A future `ConsensusKernel` that waits for consensus before
-    responding: declares `Sequenced`.
-  * An eager kernel that returns `Ok` after local admission but
-    before consensus: declares `LocallyAdmitted`.
-
-The wire byte (`0`) is unchanged across these models.  Operators
-read the kernel's declared stage in knomosis-host's startup log
-(`kernel=X, ok_stage=Y`); programmatic clients query the stage
-via the future RH-D `getInfo` event-subscription preamble.
-
-**Monotonicity invariant.**  For any action, the sequence of
-stages observed over time must be monotonically non-decreasing.
-An action can transition `LocallyAdmitted → Sequenced →
-Finalized` but never the other way.  The only way to "lose" a
-stage is for the action to be invalidated wholesale by an L1
-fault-proof challenge, at which point the kernel reports
-`NotAdmissible` rather than regressing.
-
-**No wire-format change.**  This subsection clarifies the
-semantics of an existing byte; it does NOT add fields, change
-byte positions, or bump `PROTOCOL_VERSION`.  Existing clients
-that read a single verdict byte and disconnect continue to
-work; clients wanting finer-grained stage updates will
-subscribe via RH-D when it ships.
+A client that lost an answer sends the same bytes again.  If the ledger has
+the action, the answer is `NotAdmissible` with the reason `NonceSpent`, which
+says only that some action spent the nonce: the final entry with that nonce
+says which.  With any other reason the action is not in the log.
 
 ### 10.2.2 Budget-exhaustion reason (Workstream GP.6.2 / OQ-GP-3)
 
@@ -1306,8 +1279,7 @@ life of a log:
     `0`, i.e. that leg cannot drain).  The `knomosis` binary, the
     and the `knomosis-host` daemon both accept the flags;
     the binary threads them through every log-touching subcommand
-    (`serve` / `replay` / `bootstrap` / `snapshot` / `replay-up-to` /
-    `extract-events`).
+    (`serve` / `replay` / `bootstrap` / `snapshot` / `replay-up-to`).
   * **`<LOG>.gaspoolcfg` sidecar.**  When the gas pool is enabled, the
     `knomosis` binary writes a one-line sidecar next to the log on
     first successful bootstrap:
@@ -1622,423 +1594,100 @@ handler can flip the flag for graceful drain.
 
   * Frame parser: `runtime/knomosis-host/src/frame.rs`.
   * Wire-format verdict / response: `runtime/knomosis-host/src/verdict.rs`.
-  * Admission-stage ladder + receipts:
-    `runtime/knomosis-host/src/admission.rs`.
   * Engineering plan: `docs/dev_history/rust_host_runtime_plan.md`
     §RH-C.
   * Kernel abstraction: `runtime/knomosis-host/src/kernel.rs`
-    (`Kernel` trait with `ok_admission_stage` method;
-    `SubscribableKernel` extension trait for streaming kernels;
-    `MockKernel` for tests, `PersistentKernel` over
-    `knomosis serve` (§8.2) for deployments; future `ConsensusKernel` will declare `Sequenced` and
-    implement `SubscribableKernel` to emit later stage
-    transitions).
+    (`Kernel` trait; `MockKernel` for tests, `PersistentKernel` over
+    `knomosis serve` (§8.2) for deployments).
 
-## 11. Event Subscription ABI (Workstream RH-D)
+## 11. The event stream
 
-The Rust event-subscription server
-(`runtime/knomosis-event-subscribe/`, RH-D) exposes a TCP service
-that tails Knomosis's transition log, extracts deployment-facing
-events via the Lean `knomosis` subprocess, and streams those events
-to subscribers in strict order with bounded-lag eviction.  This
-section documents the wire format between
-`knomosis-event-subscribe` and a subscriber client.
+`knomosis-host --events-listen <ADDR>` serves the events of the log over TCP
+(`runtime/knomosis-host/src/events.rs`; the frames and a client are
+`runtime/knomosis-event-stream`).  It carries every entry within about a
+second of its action, and it says which of them are final.  It has no
+encryption and no password, so it belongs on the loopback interface or behind
+a tunnel; the public surface is the gateway.
 
-### 11.1 Wire-frame layout
+### 11.1 Sequence numbers
 
-The protocol is bidirectional but asymmetric: a single inbound
-`SUBSCRIBE` frame followed by a stream of outbound `EVENT` and
-control frames from the server.  After the SUBSCRIBE the client
-never sends another frame; the connection is effectively one-way
-(server → client) until either party closes it.
+An entry's **sequence number** is its position in L1's list (§2) plus one, so
+that 0 is "before the first entry".  All events of an entry have its number,
+in the order of `Events.extractEvents`.  Numbers rise along the log and have
+gaps, since most of a turn's 3,272 slots are empty.  The **final mark** is the
+number of settled turns times 3,272: every entry up to it is final.
 
-**Client → server (handshake):**
+An entry past the final mark can be taken back, together with everything
+after it, when L1's list of its turn turns out to be another one.
 
-```text
-offset  size  field
-------  ----  -------------------------------------------------
-    0    1    frame kind tag (0 = SUBSCRIBE; see §11.2)
-    1    8    resume_from sequence (big-endian u64; 0 = no resume)
-```
+### 11.2 Frames
 
-**Server → client (event frame):**
+A subscriber sends one message and nothing after it.  Integers are big-endian.
 
 ```text
 offset  size  field
 ------  ----  -------------------------------------------------
-    0    1    frame kind tag (1 = EVENT)
-    1    8    sequence number (big-endian u64)
-    9    4    event payload length N (big-endian u32; 0 ≤ N ≤ max_frame_size)
-   13    N    CBE-encoded `Event` bytes (cross-reference `Events/Types.lean`)
+    0    1    0: every entry at once (live); 1: final entries only
+    1    8    from: the sequence number it has read up to; 0 for nothing
 ```
 
-**Server → client (control / termination frames):**
+The host then sends frames:
 
 ```text
 offset  size  field
 ------  ----  -------------------------------------------------
-    0    1    frame kind tag (2 = LAG_EXCEEDED, 3 = TRUNCATED,
-                                4 = SERVER_SHUTDOWN, 5 = INVALID_REQUEST)
-    1    8    diagnostic sequence (BE u64; semantically meaningful per kind)
+    0    4    length N of the rest, at most 1 MiB
+    4    1    kind
+    5    8    seq
+   13   N-9   body
 ```
 
-Termination frames are followed by an immediate connection
-close from the server side.
+| Kind | Name | `seq` | Body |
+|---|---|---|---|
+| `0` | `ENTRY` | the entry's number | its events, each behind its 4-byte length; empty if it has none |
+| `1` | `FINAL` | the final mark: everything up to it has been sent and is final | empty |
+| `2` | `BACK` | forget everything after it; what replaces it follows | empty |
 
-**Event payload tags (additive extension).**  The `Event` payload
-(the `N` bytes of an EVENT frame) is a CBE-encoded `Event` whose
-leading 9 bytes are a CBE uint head carrying the constructor tag
-(`0x00` tag byte + 8-byte little-endian constructor index; the same
-head `knomosis-indexer::decoder` reads).  The set of tags is
-**append-only** (`LegalKernel/Events/Types.lean::Event.tag`): a new
-constructor — e.g. the Workstream-GP gas-pool family at tags 16/17/18
-(`depositWithFeeCredited`, `actionBudgetTopUp`, `gasPoolClaim`), the
-GP.6.4 `budgetConsumed` at 20, and the GP.11.10
-`ammReservesReclaimed` at 22 (19 and 21 are permanent holes) — emits
-at the SAME 9-byte
-head with no new fields in the *frame*.  The frame layout is
-therefore unchanged, and no `PROTOCOL_VERSION` bump is required.  The
-streamer (`knomosis-event-subscribe`) forwards every event payload
-verbatim, recognised or not, so a subscriber built against an older
-tag set keeps working against a newer server (forward
-compatibility).  The Rust-side tag catalogue lives in
-`runtime/knomosis-event-subscribe/src/event_type.rs`
-(`EventType` / `peek_event_tag` / `EventClass::classify`), which
-mirrors the frozen `Event.tag` indices `0..=24` (the
-Workstream-SB `reserveSwapExecuted` / `reserveSeeded` at tags
-23/24 included).
+An event is a CBE uint head with its constructor tag, then its fields in
+declaration order (`LegalKernel/Encoding/Event.lean`; tags in §5.3).  Tag 11
+(`localPolicyDeclared`) has its policy as one byte string.  A new
+constructor takes a new tag at the end, so a reader passes over tags it does
+not know.  `event_cbe.json` holds one vector of each constructor, against
+which the indexer and the gateway decode.
 
-### 11.2 Frame kind table
+### 11.3 What a subscriber can rely on
 
-| Byte | Variant            | Direction        | Semantics                                                                       |
-|------|--------------------|------------------|---------------------------------------------------------------------------------|
-| `0`  | `SUBSCRIBE`        | client → server  | Subscription handshake; carries `resume_from` (8-byte BE u64).                  |
-| `1`  | `EVENT`            | server → client  | Sequenced event payload; carries seq + length + CBE bytes.                      |
-| `2`  | `LAG_EXCEEDED`     | server → client  | Subscriber lag exceeded threshold; connection closing.  Carries last seq sent.  |
-| `3`  | `TRUNCATED`        | server → client  | Requested `resume_from` is older than the keep-history window.  Carries oldest. |
-| `4`  | `SERVER_SHUTDOWN`  | server → client  | Server is shutting down (operator stop).  Carries last seq sent.                |
-| `5`  | `INVALID_REQUEST`  | server → client  | Client's handshake was malformed.  8-byte payload is reserved (set to 0).       |
+  * It gets every entry after `from`, in order, each with all of its events.
+  * `BACK` never names a number before a `FINAL` it was sent.
+  * A stream of final entries never has a `BACK`.
+  * To go on after a break, a subscriber names the last `FINAL` it was sent.
+  * A live stream whose `from` is past the final mark starts with a `BACK` to
+    the mark, because the entries after it may have changed meanwhile.
+  * There is no history to fall out of: the stream reads from the log, back to
+    its first entry.  A slow reader delays only itself.
 
-### 11.3 `SUBSCRIBE` semantics
+The first `FINAL` comes when the stream has caught up, then with every change
+of the mark, and at least every 5 seconds.  A client that has heard nothing
+for 20 seconds gives the connection up and connects again.
 
-The `resume_from` field controls how the server replays events
-to a newly-connected client:
+### 11.4 Limits
 
-  * **`resume_from == 0`** — Live-tail subscription.  The client
-    receives every event whose seq is produced AFTER the
-    subscription is registered.  Pre-existing events in the
-    cache are NOT delivered.  This is the canonical "I want to
-    watch for new events" mode.
-  * **`resume_from == 0xFFFF_FFFF_FFFF_FFFF` (`u64::MAX`, the
-    *from-oldest* sentinel)** — From-oldest-retained subscription.
-    The client receives every event currently retained, from the
-    oldest **complete** batch **inclusive** (so the oldest retained
-    seq — including `seq = 1` — IS delivered), then live tail.  This
-    is the only handshake that delivers the oldest retained event:
-    the exclusive `> resume_from` rule below cannot express it
-    (`resume_from = 1` would skip `seq = 1`, and resuming from a
-    concrete oldest would skip that seq too).  If the oldest cached
-    batch is *incomplete* (its head events were already evicted),
-    that batch is skipped and delivery starts at the next complete
-    batch — a partial batch is never surfaced.  `u64::MAX` can never
-    be a real seq (seqs are 1-indexed and the cache is bounded), so
-    it is a safe sentinel; it is the gateway's `GET /v1/events?since=0`
-    handshake.
-  * **`0 < resume_from < u64::MAX`** — Resume subscription.  The
-    client receives every event whose seq is strictly greater than
-    `resume_from`, drawn first from the keep-history cache (in
-    seq order), then from live tail.
+A subscriber sends its message within 30 seconds, and a write to it that takes
+longer ends its stream.  The host serves 32 subscribers at a time and closes the connection
+of any further one.  It keeps the newest 4,096 entries in memory, so that the
+kernel process works each of them out once however many read them.
 
-The server emits a `TRUNCATED` frame and closes the connection
-if `resume_from + 1 < oldest_cached_seq` (i.e., the client wants
-events the server has discarded).  The carried sequence is the
-**oldest available** seq — the smallest value the client could
-successfully `resume_from` on a retry.  (The *from-oldest* sentinel
-never truncates: it is always answered in-window or, on an empty
-cache, as a live-tail subscription.)
+### 11.5 Recipients of a bulk action
 
-### 11.4 Sequence number invariants
-
-Sequence numbers are assigned by the tail reader in strictly
-monotonic order starting at `1` for the first log frame in the
-file.
-
-**Across log frames**, seqs are strictly increasing — events
-from frame N have a seq strictly less than events from frame
-N+1.
-
-**Within a single log frame**, the extractor may produce
-multiple events (e.g. a `transfer` action emits both a sender
-and receiver `balanceChanged` event).  All such events share
-the same seq number.  This is intentional: the seq number
-identifies the **causal step**, not the **logical event
-index**.  Clients that need event ordering within a seq
-inherit the push order from the Lean
-`Events.extractEvents` function (deterministic).
-
-So the wire stream's seq sequence is **non-decreasing** (equal
-seqs within a frame, strictly increasing across frames).
-Clients can rely on:
-
-  * No event is delivered twice.
-  * For any two events received in order `(a, b)`, `a.seq ≤
-    b.seq`.
-  * If `a.seq < b.seq`, all events at seq=a.seq have already
-    been delivered before any event at seq=b.seq.
-  * No gaps in seqs (other than what the keep-history window
-    discards on resume — see §11.3).
-
-### 11.5 Transport
-
-  * **Plain TCP only.**  `--listen <ADDR>` (e.g.
-    `127.0.0.1:7655`).  No TLS termination in v1; operators
-    needing TLS wrap with a separate terminator (`stunnel`,
-    `nginx`, etc.).  TLS support is a forward-extension; the
-    `rustls` config from `knomosis-host::tls` is reusable.
-  * **No Unix-socket support in v1.**  Unix sockets are a
-    forward-extension; the listener layer is identical to
-    `knomosis-host`'s and can be ported when needed.
-
-### 11.5.1 Transport timeouts
-
-The daemon enforces two TCP-level timeouts on every accepted
-connection to mitigate slowloris-style DoS:
-
-  * `--handshake-read-timeout-ms <N>` (default `10000` / 10 s):
-    maximum time the server waits for a complete `SUBSCRIBE`
-    handshake frame.  A client that opens the socket but never
-    sends the 9-byte handshake is dropped after this window.
-    Hard ceiling: 60 000 ms (60 s).
-  * `--write-timeout-ms <N>` (default `30000` / 30 s): maximum
-    time a single outbound frame write may take.  A client that
-    refuses to drain its TCP receive buffer (causing the
-    server's `write_all` to block on backpressure) is dropped
-    after this window.  Hard ceiling: 300 000 ms (5 min).
-
-When either timeout fires, the dispatch thread marks the
-subscriber disconnected and closes the TCP socket WITHOUT a
-final wire frame (no LagExceeded / ServerShutdown — the client
-is presumed unable to read it).
-
-A capacity-rejection write (when the server's connection-slot
-cap is reached) uses a separate, tighter deadline of 250 ms so
-a stalled rejected client cannot tie up the acceptor thread.
-
-### 11.5.2 DoS bounds
-
-The daemon enforces multiple bounds beyond the timeouts:
-
-  * `--max-subscribers <N>` (default 256, hard ceiling 65 536):
-    cap on registered subscribers.  The (N+1)-th SUBSCRIBE
-    handshake receives a `LagExceeded { last_delivered_seq: 0 }`
-    frame and is closed.
-  * `--max-concurrent-connections <N>` (default 1024, hard
-    ceiling 65 536): cap on simultaneously-spawned dispatch
-    threads.  Larger than `max_subscribers` to allow handshake-
-    in-progress + about-to-drain windows.  Validation rejects
-    `max_concurrent_connections < max_subscribers`.
-  * `--send-queue-depth <N>` (default 64, hard ceiling 65 536):
-    per-subscriber outbound queue depth.  Combined with
-    `max_subscribers`, bounds total queued event memory.
-  * `--max-subscriber-lag <N>` (default 256, hard ceiling
-    1 000 000): per-subscriber lag-counter threshold.  When
-    the queue fills and the counter exceeds this, the
-    subscriber is evicted with `LagExceeded`.
-  * `--max-frame-size <N>` (default 1 MiB, hard ceiling 16 MiB):
-    per-event payload cap.  An event whose CBE-encoded payload
-    exceeds this is dropped at extraction time (the wire
-    protocol cannot represent it).
-
-### 11.6 Backpressure: bounded-lag eviction
-
-Each subscriber holds a bounded outbound queue (default depth
-64, configurable via `--send-queue-depth <N>`).  When the queue
-is full at event-enqueue time, the server increments a
-per-subscriber **lag counter**.  Successful enqueues reset the
-counter to zero.  When the counter exceeds
-`--max-subscriber-lag` (default 256), the subscriber is
-**evicted**:
-
-  1. The subscriber's `disconnected` flag is set.
-  2. The dispatch thread reads the flag, emits a `LAG_EXCEEDED`
-     frame with `last_delivered_seq`, and closes the socket.
-
-The evicted client can reconnect with
-`resume_from = last_delivered_seq` to pick up where they left
-off (subject to the keep-history window).  The evicted
-subscriber's eviction does not affect other subscribers — each
-has its own queue, its own lag counter, and its own dispatch
-thread.
-
-### 11.6.1 Graceful shutdown semantics
-
-When the server initiates graceful shutdown (operator stop, or
-extractor halt), it broadcasts a Shutdown signal to every live
-subscriber.  Per subscriber, the dispatch thread will emit
-exactly one `SERVER_SHUTDOWN` frame and close the TCP
-connection.
-
-**Post-shutdown event loss.**  The extractor may have already
-queued additional `EVENT` frames in some subscribers' channels
-*before* the shutdown signal arrived (those events were
-broadcast during the extractor's final batch).  The dispatch
-thread processes the channel in FIFO order; once it observes
-the `Shutdown` sentinel OR the `shutdown_requested` atomic
-flag, it emits `SERVER_SHUTDOWN` and closes — *any remaining
-Live events in the channel are silently dropped server-side*.
-
-Clients MUST treat `SERVER_SHUTDOWN` as terminal: stop reading,
-close the socket, and reconnect later (with `resume_from =
-last_delivered_seq` carried in the frame) to recover any dropped
-events from the cache.  Subscribers that miss `SERVER_SHUTDOWN`
-because their TCP read times out first will see a clean TCP
-FIN; they can rely on the same recovery semantics.
-
-### 11.7 Subscriber capacity cap
-
-`--max-subscribers <N>` (default 256) bounds the number of
-simultaneous subscribers.  When the cap is reached, the
-(N+1)-th SUBSCRIBE handshake is responded to with a
-`LAG_EXCEEDED` frame (seq=0) and the connection closed.  The
-LAG_EXCEEDED byte is reused for "cannot register" because the
-operational meaning is the same: "server cannot serve this
-client right now; back off."
-
-### 11.8 Exit codes
-
-The `knomosis-event-subscribe` binary uses the workspace-shared
-`OperatorExitCode` discipline:
-
-  * `0` — clean exit (stop flag flipped, every thread joined).
-  * `1` — general failure (CLI parse error, tracing init failure).
-  * `2` — operator-actionable failure (invalid config, listener
-    bind error, log-path missing, extractor binary missing).
-
-The binary does NOT install custom SIGINT/SIGTERM handlers;
-Ctrl-C delivers the default libc behaviour.  Cooperative
-shutdown is plumbed internally via the `Arc<AtomicBool>` stop
-flag; a future `signal-hook`-backed handler can flip it for
-graceful drain.
-
-### 11.9 Cross-reference
-
-  * Frame parser: `runtime/knomosis-event-subscribe/src/frame.rs`.
-  * Log-tail reader: `runtime/knomosis-event-subscribe/src/tail.rs`.
-  * Extractor abstraction (Mock + Subprocess):
-    `runtime/knomosis-event-subscribe/src/extract.rs`.
-  * Event cache + backfill:
-    `runtime/knomosis-event-subscribe/src/event_cache.rs`.
-  * Subscriber state machine:
-    `runtime/knomosis-event-subscribe/src/subscription.rs`.
-  * Server orchestrator:
-    `runtime/knomosis-event-subscribe/src/server.rs`.
-  * Event-type tag registry (Rust-side catalogue of the frozen
-    `Event.tag` space; powers trace-level observability + the
-    additive-extension contract):
-    `runtime/knomosis-event-subscribe/src/event_type.rs`.
-  * Engineering plan:
-    `docs/dev_history/rust_host_runtime_plan.md` §RH-D; gas-pool
-    event variants: `docs/dev_history/unified_gas_pool_plan.md` §GP.6.3.
-  * Event constructor table (frozen indices 0..30):
-    `LegalKernel/Events/Types.lean` + §5.3.
-  * Event-extraction reference function:
-    `LegalKernel/Events/Extract.lean::extractEvents`.
-  * `Event` CBE wire codec (the encoder authority that produces the
-    bytes streamed in §11.1's EVENT frame):
-    `LegalKernel/Encoding/Event.lean` (`Event.encode` / `Event.decode`
-    / `Event.tag_matches_encode_tag`).
-  * Event-type tag registry (Rust mirror of `Event.tag`):
-    `runtime/knomosis-event-subscribe/src/event_type.rs`.
-
-### 11.10 `extract-events` subprocess protocol (RH-D backend)
-
-The event-subscription server obtains the per-log-frame `Event` list
-from a Lean `knomosis extract-events --log LOG` subprocess
-(`Main.lean::cmdExtractEvents`; the Rust driver is
-`knomosis-event-subscribe::extract::subprocess::SubprocessExtractor`).
-This is the *backend* protocol (server → `knomosis` subprocess),
-distinct from the *subscriber* protocol of §11.1–§11.9 (server →
-client).
-
-The subprocess is stateful: it threads a running `ExtendedState`
-across requests, reconstructing each frame's post-state via the full
-bridge-aware admission path (`replayStepWith` +
-`apply_bridge_admissible_with_budget`) so the emitted events are
-byte-identical to the runtime's `Loop.processPure` output.
-
-**Request (server → subprocess, one per log frame):**
-
-```text
-offset  size  field
-------  ----  -------------------------------------------------
-    0    8    sequence number (big-endian u64)
-    8    4    payload length N (big-endian u32; ≤ 16 MiB)
-   12    N    CBE-encoded `LogEntry` (the on-disk frame payload)
-```
-
-**Response (subprocess → server):**
-
-```text
-offset  size  field
-------  ----  -------------------------------------------------
-    0    8    sequence number (echoed, big-endian u64)
-    8    4    event count K (big-endian u32)
- 12+..  ...   K × (4-byte BE event length ‖ `Event.encode` bytes)
-```
-
-A clean EOF at a request boundary (stdin closed before the 12-byte
-header) terminates the subprocess with exit 0.  A truncated request,
-a malformed `LogEntry`, or a replay failure exits non-zero (the
-driver observes the resulting stdout EOF as an extractor error and
-halts the daemon — no silent gaps).  Replay re-verifies each signed
-action via the deployment's `Verify`; the dev binary's opaque
-returns `false`, so signed frames require a production-linked verifier
-(as for `replay-up-to`).
-
-**Deployment-config forwarding.**  Replay must run under the SAME
-deployment config the log was produced with: the `--deployment-id`
-(domain-separates signature verification), which the
-`knomosis-event-subscribe` daemon accepts and its `SubprocessExtractor`
-prepends as a global flag.  Every other setting is read back from the
-log's sidecars.
-
-**Response size.**  A single log frame's event list is bounded by
-`HARD_MAX_EVENT_COUNT` (2^20).  The multi-actor laws
-(`distributeOthers` / `proportionalDilute`) emit at most one
-`balanceChanged` per recipient, and `Laws.BulkBounded` — a conjunct of
-both preconditions — caps the recipients at
-`maxRecipientsPerBulkAction` (256), so a single bulk action contributes
-at most 256 balance events plus the nonce and budget events.
-`HARD_MAX_EVENT_COUNT` is therefore a DoS ceiling several orders above
-the real per-action bound; a count above it is a subprocess protocol
-violation.
-
-A **recipient** is an actor holding a *positive* balance of the
-resource other than the excluded one (`Laws.bulkRecipients`).  Actors
+A **recipient** is an actor holding a *positive* balance of the resource
+other than the excluded one (`Laws.bulkRecipients`).  Actors
 with no entry, and actors whose entry is present but zero, are not
 credited and so produce no event — the latter because a zero-valued
 balance cell is canonically absent from the state commitment, so
 crediting it would make a bulk step's post-root depend on something the
 pre-root does not observe (finding C-2 in
-`docs/audits/19-findings-and-followups.md`).
-
-**`Event` payload field layout.**  Each emitted event is
-`Event.encode` (`LegalKernel/Encoding/Event.lean`): the constructor
-tag head (§5.3) followed by its fields in declaration order, every
-field a CBE uint / byte string per the `Encoding.CBOR` convention.
-The layout is byte-for-byte the format `knomosis-indexer::decoder`
-decodes — notably tag 11 (`localPolicyDeclared`) encodes its `policy`
-as a CBE byte string (opaque bytes wrapping the structured policy),
-matching the indexer's `read_byte_string`.  The Lean↔indexer
-byte-equivalence is mechanically pinned for all 25 tags
-(0..=24) by `knomosis-indexer/tests/cross_stack_lean_event.rs`
-(a Lean→`decode_event`→`encode_event` round-trip against the
-real `event_subscribe_cbe.json` bytes).  GP.6.4 widened the
-indexer's `Event` mirror to cover the Workstream-GP gas-pool
-family (tags 16..=19); GP.11.10 widened it again for
-`ammReservesReclaimed` (22).  Tag 21 (the retired
-`ammSwapExecuted`) is a permanent hole decoding to the same typed
-`UnknownTag` as any unassigned tag.
+`docs/audits/19-findings-and-followups.md`).  `Laws.BulkBounded` caps them at
+`maxRecipientsPerBulkAction` (256).
 
 ## 11A. Indexer Storage Layout (Workstream RH-E)
 
@@ -2062,6 +1711,7 @@ The indexer's state is the `kv` table under these reserved key prefixes:
 | `a/`   | 22 bytes  | account registered for an L1 address   | 8-byte BE actor id    |
 | `r/`   | 10 bytes  | a governed room                        | the kernel's cell value |
 | `p/`   | 18 bytes  | a proposal of a room, `(room, number)` | the kernel's cell value |
+| `e/`   | 10 bytes  | the events of the entry `seq`          | each event behind its 4-byte BE length |
 | `c/`   | varies    | indexer control cells                  | UTF-8 or fixed-width  |
 
 ### 11A.2 Balance key layout
@@ -2089,14 +1739,13 @@ tuples in lex order.
 | Key             | Value type           | Content                                  |
 |-----------------|----------------------|------------------------------------------|
 | `c/cursor`      | 8-byte BE u64        | Last successfully-processed event seq   |
-| `c/identifier`  | UTF-8 text           | Indexer identifier (e.g. `knomosis-indexer/v3`) |
+| `c/identifier`  | UTF-8 text           | Indexer identifier (e.g. `knomosis-indexer/v4`) |
 | `c/genesis_keys` | 41 bytes a key: 8-byte BE account, 33-byte key, by account | The genesis key registry the index started from |
 
 The cursor advances atomically with each batch's balance
 updates inside a single `Storage::transaction`.  On restart,
-the indexer reads `c/cursor` and subscribes with
-`resume_from = cursor_value` per §11.3; the server replays
-every event with `seq > cursor_value`.
+the indexer reads `c/cursor` and subscribes to the final entries
+after it (§11.2).
 
 The identifier cell is initialised on first open.  Opening a
 database whose identifier disagrees with the binary's
@@ -2248,14 +1897,14 @@ The `knomosis-indexer` binary exposes one daemon and two
 one-shot query subcommands:
 
   * `knomosis-indexer daemon` — long-running daemon that
-    subscribes to knomosis-event-subscribe and maintains the
-    balance and budget views.  Required flag:
+    subscribes to the final entries of `knomosis-host
+    --events-listen` and maintains the views.  Required flag:
     `--storage <PATH>`.  Optional flags: `--subscribe <ADDR>`,
     `--genesis-key <ACTOR:PUBKEYHEX>` (repeatable, the same as
     `knomosis-host`'s: no event announces these keys, so without them
     the gateway does not know the accounts; an index built from other
     ones is refused with exit 2),
-    `--max-frame-size <BYTES>`, `--reconnect-backoff-ms <MS>`,
+    `--reconnect-backoff-ms <MS>`,
     `--max-reconnects <N>`, `--verify-against-knomosis <URL>`
     (reserved; setting it aborts the daemon at startup with
     `OperatorExitCode::NotImplemented`, exit 3),
@@ -2285,7 +1934,7 @@ one-shot query subcommands:
     `runtime/knomosis-indexer/src/budget_view.rs`.
   * Cursor: `runtime/knomosis-indexer/src/cursor.rs`.
   * Indexer orchestration: `runtime/knomosis-indexer/src/indexer.rs`.
-  * Wire-protocol client: `runtime/knomosis-indexer/src/client.rs`.
+  * Client of the event stream: `runtime/knomosis-event-stream/src/lib.rs`.
   * Engineering plan:
     `docs/dev_history/rust_host_runtime_plan.md` §RH-E and
     `docs/dev_history/unified_gas_pool_plan.md` §GP.6.4.
@@ -2946,8 +2595,8 @@ in §15.2.
 
 Both events are emitted by `applyActionToBridgeState` (the L2-side
 event extractor); the indexer
-(`knomosis-indexer`, RH-E.1) subscribes to them via the
-knomosis-event-subscribe protocol (§11).  Event indices are pinned
+(`knomosis-indexer`, RH-E.1) reads them from the
+event stream (§11).  Event indices are pinned
 by AR.6 regression tests and the `Event.tag` projection
 (`LegalKernel/Events/Types.lean`).
 

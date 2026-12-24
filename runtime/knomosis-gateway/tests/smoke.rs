@@ -86,9 +86,8 @@ fn test_state() -> Arc<AppState> {
             indexer_db: None,
             action_cost: 1,
             deployment_id: String::new(),
-            ok_admission_stage: knomosis_gateway::config::AdmissionStage::Finalized,
             host_addr: None,
-            event_subscribe_addr: None,
+            events_addr: None,
             auth_token_file: Some(token_path),
             rate_limit_rps: 0,
             host_pool_size: 8,
@@ -100,7 +99,6 @@ fn test_state() -> Arc<AppState> {
             cors_origin: None,
             log_format: knomosis_gateway::config::LogFormat::Json,
             dev: false,
-            upstream_subscriptions: 1,
         })
         .expect("load token file"),
     )
@@ -128,12 +126,7 @@ fn info_returns_json() {
         response.contains("application/json"),
         "expected a JSON content type, got: {response:?}"
     );
-    // The typed `Info` schema (G1.8): the default admission stage + the
-    // host wire protocol version are present end-to-end over the socket.
-    assert!(
-        response.contains("\"okAdmissionStage\":\"Finalized\""),
-        "expected the typed Info body, got: {response:?}"
-    );
+    // The typed `Info` schema (G1.8), end to end over the socket.
     assert!(
         response.contains("\"submitProtocolVersion\":2"),
         "expected the host protocol version, got: {response:?}"

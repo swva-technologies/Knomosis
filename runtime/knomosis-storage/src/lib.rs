@@ -79,8 +79,8 @@
 //!      file (each holds its own connection).
 //!
 //! We use `std::sync` rather than `tokio::sync` because the
-//! workspace consistently avoids an async runtime (matches
-//! knomosis-host / knomosis-event-subscribe).
+//! workspace consistently avoids an async runtime (like
+//! knomosis-host).
 //!
 //! ## Snapshot consistency
 //!

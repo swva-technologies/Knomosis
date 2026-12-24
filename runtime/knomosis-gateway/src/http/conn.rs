@@ -629,7 +629,7 @@ struct StreamArgs<'a> {
     cors_headers: &'a [(&'static str, String)],
 }
 
-/// Drive a live SSE stream over the hijacked writer, reusing the exact fan-out
+/// Drive a live SSE stream over the hijacked writer, reusing the exact stream
 /// core ([`run_one_stream`]) and capacity bound ([`StreamSlot`]).  Answers
 /// `503` (a raw HTTP response) when events streaming is disabled or the stream
 /// cap is reached — both carrying any browser-CORS headers so a cross-origin
@@ -643,13 +643,14 @@ fn serve_stream<W: Write>(
     args: StreamArgs,
     request_id: &str,
 ) {
-    let Some(fanout) = &state.fanout else {
+    let live = state.config.events_addr.and(state.index.as_deref());
+    let Some(index) = live else {
         let _ = write_raw_problem(
             writer,
             503,
             "events-unavailable",
             "Events Unavailable",
-            "event streaming is disabled: the gateway was started without --event-subscribe-addr",
+            "event streaming is disabled: the gateway was started without --events-addr",
             None,
             args.cors_headers,
             request_id,
@@ -679,17 +680,13 @@ fn serve_stream<W: Write>(
             state.config.sse.write_timeout_ms,
         )));
     }
-    // Bind deref'd references so the `StreamRequest` field types line up.
-    let fanout: &crate::events::fanout::FanoutState = fanout;
-    let sse: &crate::config::SseConfig = &state.config.sse;
-    let shutdown: &AtomicBool = &state.shutdown;
     let request = StreamRequest {
-        fanout,
+        index,
         since: args.since,
         types: args.types,
         last_event_id: args.last_event_id,
-        sse,
-        shutdown,
+        heartbeat: Duration::from_secs(state.config.sse.heartbeat_secs),
+        shutdown: &state.shutdown,
         request_id,
         cors_headers: args.cors_headers,
     };

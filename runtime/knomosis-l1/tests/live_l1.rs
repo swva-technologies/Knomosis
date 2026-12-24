@@ -183,11 +183,11 @@ fn a_seat_posts_its_turns() {
 
     // The user acts on the ledger in two turns of the seat, and both reach
     // L1: an action takes one slot, and a posting whole segments of 8.
-    let accepted = (0, String::new());
     for (nonce, turn) in (0..).zip(first_turn..first_turn + 2) {
         mine_to(turn * TURN_BLOCKS);
         let answer = submit_when_open(ledger, &freeze(&key, nonce));
-        assert_eq!(answer, accepted, "turn {turn}");
+        let first = turn * u64::from(TURN_SLOTS) + 1;
+        assert_eq!(answer, (0, first.to_string()), "turn {turn}");
         assert_eq!(inbox.slots(turn).unwrap(), 0, "turn {turn} has no entries");
         mine_to((turn + 1) * TURN_BLOCKS);
         wait_for("the turn is not posted", || inbox.slots(turn).unwrap() != 0);

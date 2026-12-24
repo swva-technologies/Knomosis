@@ -7,36 +7,20 @@
 
 //! Gateway ↔ Lean cross-stack pin for the §6.2 event envelope.
 //!
-//! The gateway's `events::decode::render_event` is the **browser-facing**
-//! consumer of the CBE event bytes the event-subscribe server streams: it
-//! classifies the tag (`knomosis_event_subscribe::event_type::EventClass`),
-//! decodes the fields (`knomosis_indexer::decoder::decode_event`), and renders
-//! the §6.2 JSON envelope.  The byte authority is the Lean
-//! `Encoding.Event.encode` instance, captured by the Lean-generated fixture
-//! `solidity/test/CrossCheck/fixtures/event_subscribe_cbe.json` (the same
-//! fixture the `knomosis-indexer` byte-round-trip pin and the
-//! `knomosis-event-subscribe` tag-head pin consume).
-//!
-//! This pin proves the gateway agrees with that authority **end to end**: for
-//! every frozen constructor (tags `0..=24`), the gateway
-//!
-//!   * renders the real Lean bytes to a well-formed §6.2 envelope (never a
-//!     `Corrupt` / `Unparseable` error), and
-//!   * names the event by its canonical type — **never** `"unknown"` for a
-//!     frozen tag (the gateway recognises every event the Lean kernel emits).
-//!
-//! A new Lean constructor that the gateway's classifier/decoder did not learn
-//! about would surface here as a `"unknown"`-typed envelope, failing the pin —
-//! exactly the cross-stack drift signal the indexer/event-subscribe pins give
-//! at the byte/tag layers, lifted to the gateway's JSON contract.
+//! The gateway's `events::decode::render_entry` decodes the CBE bytes of the
+//! kernel's events and renders the §6.2 JSON envelope.  The byte authority is
+//! the Lean `Encoding.Event.encode` instance, captured by the Lean-generated
+//! fixture `solidity/test/CrossCheck/fixtures/event_cbe.json` (the one the
+//! `knomosis-indexer` byte-round-trip pin consumes).  For every live
+//! constructor the gateway renders the real Lean bytes, under the event's
+//! canonical name.
 //!
 //! Gated on the Lean-generated fixture's presence (written by `lake test`);
 //! skips locally when absent, fails under CI.
 
 use std::path::PathBuf;
 
-use knomosis_event_subscribe::event_type::ALL_EVENT_TYPES;
-use knomosis_gateway::events::decode::render_event;
+use knomosis_gateway::events::decode::render_entry;
 use serde::Deserialize;
 
 /// The highest event tag the frozen Lean `Event` set defines
@@ -46,14 +30,13 @@ const MAX_KNOWN_TAG: u64 = 30;
 
 /// Pinned generator identifier (a Lean-side version bump forces an explicit
 /// update here, so the fixture can never silently change shape).
-const EXPECTED_FIXTURE_IDENTIFIER: &str = "knomosis-event-subscribe/event-cbe/v2";
+const EXPECTED_FIXTURE_IDENTIFIER: &str = "knomosis/event-cbe/v2";
 
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 struct Header {
     identifier: String,
     count: usize,
-    #[allow(dead_code)]
     known_tag_count: u64,
     #[allow(dead_code)]
     note: String,
@@ -80,7 +63,7 @@ struct Fixture {
     entries: Vec<Entry>,
 }
 
-/// `<repo>/solidity/test/CrossCheck/fixtures/event_subscribe_cbe.json`.
+/// `<repo>/solidity/test/CrossCheck/fixtures/event_cbe.json`.
 fn locate_fixture() -> Option<PathBuf> {
     let manifest = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
     // <repo>/runtime/knomosis-gateway -> <repo>
@@ -90,7 +73,7 @@ fn locate_fixture() -> Option<PathBuf> {
         .join("test")
         .join("CrossCheck")
         .join("fixtures")
-        .join("event_subscribe_cbe.json");
+        .join("event_cbe.json");
     fixture.exists().then_some(fixture)
 }
 
@@ -98,10 +81,10 @@ fn load_fixture() -> Option<Fixture> {
     let Some(path) = locate_fixture() else {
         assert!(
             std::env::var_os("CI").is_none(),
-            "event_subscribe_cbe.json is absent under CI — regenerate via \
+            "event_cbe.json is absent under CI — regenerate via \
              `KNOMOSIS_FIXTURES_OVERWRITE=1 lake test`."
         );
-        eprintln!("[SKIP] event_subscribe_cbe.json not found; run `lake test`.");
+        eprintln!("[SKIP] event_cbe.json not found; run `lake test`.");
         return None;
     };
     let bytes =
@@ -135,7 +118,7 @@ fn lean_event_fixture_header_ok() {
 
 /// The load-bearing pin: the gateway renders **every** frozen Lean event type
 /// from its real CBE bytes to a well-formed §6.2 envelope, naming it by its
-/// canonical type — never `"unknown"`, never a decode error.
+/// canonical type.
 #[test]
 fn gateway_renders_every_frozen_lean_event_type() {
     let Some(fx) = load_fixture() else { return };
@@ -150,31 +133,23 @@ fn gateway_renders_every_frozen_lean_event_type() {
             e.tag,
         );
         let bytes = decode_hex(&e.expected_cbe);
-        // A distinct (seq, index) per entry so the envelope's identity fields
-        // are exercised, not just the body.
-        let seq = 1_000 + u64::try_from(i).expect("entry index fits u64");
-        let index = u32::try_from(i % 4).expect("0..4 fits u32");
-        let rendered = render_event(&bytes, seq, index).unwrap_or_else(|err| {
+        let seq = 1_000 + i as u64;
+        let mut rendered = render_entry(seq, &[bytes], &[]).unwrap_or_else(|err| {
             panic!(
                 "gateway failed to render real Lean bytes for {} ({}): {err}",
                 e.kind, e.category
             )
         });
-        // The gateway names the event by its canonical Lean constructor — a
-        // frozen tag must NEVER fall through to `"unknown"`.
+        let rendered = rendered.remove(0);
+        // The gateway names the event by its canonical Lean constructor.
         assert_eq!(
             rendered.event_type, e.kind,
             "gateway rendered tag {} ({}) as type {:?}, expected the Lean name {:?}",
             e.tag, e.category, rendered.event_type, e.kind,
         );
-        assert_ne!(
-            rendered.event_type, "unknown",
-            "a frozen tag {} ({}) must not render as unknown",
-            e.tag, e.category,
-        );
         // The §6.2 identity fields round-trip the inputs.
         assert_eq!(rendered.seq, seq.to_string());
-        assert_eq!(rendered.index, index);
+        assert_eq!(rendered.index, 0);
         // The envelope serialises to the §6.2 object shape.
         let value = serde_json::to_value(&rendered).expect("envelope serialises");
         let obj = value.as_object().expect("envelope is a JSON object");
@@ -187,14 +162,11 @@ fn gateway_renders_every_frozen_lean_event_type() {
         assert!(obj.contains_key("payload"));
         tags_seen.insert(e.tag);
     }
-    // Every live frozen tag is exercised, and no retired one.
-    let expected: std::collections::BTreeSet<u64> =
-        ALL_EVENT_TYPES.iter().map(|ty| ty.tag()).collect();
+    // Every live frozen tag is exercised.
+    assert_eq!(tags_seen.len(), 23);
     assert_eq!(
-        tags_seen,
-        expected,
-        "the fixture must cover every live frozen tag; missing {:?}",
-        expected.difference(&tags_seen).collect::<Vec<_>>(),
+        tags_seen.iter().max().map(|tag| tag + 1),
+        Some(fx.header.known_tag_count)
     );
 }
 
@@ -210,7 +182,7 @@ fn gateway_event_envelope_value_rules() {
         .iter()
         .find(|e| e.tag == 0 && e.category == "canonical")
         .expect("a canonical balanceChanged entry");
-    let rendered = render_event(&decode_hex(&bc.expected_cbe), 42, 0).expect("renders");
+    let rendered = &render_entry(42, &[decode_hex(&bc.expected_cbe)], &[]).expect("renders")[0];
     assert_eq!(rendered.event_type, "balanceChanged");
     // The subject actor + resource are denormalised as decimal strings.
     assert_eq!(rendered.actor.as_deref(), Some("42"));

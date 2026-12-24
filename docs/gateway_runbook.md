@@ -10,40 +10,42 @@ under certain conditions. See: https://github.com/swva-technologies/Knomosis/blo
 
 The operator reference for `knomosis-gateway` (Workstream GW) — the
 synchronous HTTP/JSON + Server-Sent-Events service that fronts the Knomosis
-binary host (§10, submit), event-subscribe (§11, the live event stream), and
-indexer SQLite (§11A, reads) for a browser-facing BFF.
+binary host (§10, submit; §11, its event stream) and the indexer SQLite
+(§11A, what is final) for a browser-facing BFF.
 
 Design + rationale: `docs/dev_history/gateway_integration_plan.md`.
 Contract: `docs/api/gateway.openapi.yaml`.
 Supply-chain review: `docs/audits/gateway_dependency_audit.md`.
 
 This runbook describes the **currently-shipped** surface — including native
-in-process HTTPS / mTLS (G4.2, §3 / §4).  The remaining deferred items (the
-SSE-tuning flags, the throughput bench, cert hot-reload) are called out in
-§11.
+in-process HTTPS / mTLS (G4.2, §3 / §4).  What it does not do is in §11.
 
 ---
 
 ## 1. Roles and topology
 
 The gateway is one stateless process in a small fleet; it adds **no
-persistence of its own** (only a per-instance idempotency cache + SSE ring,
-both in-memory and bounded).
+persistence of its own** (only an idempotency cache and the entries that
+are not final yet, both in memory).
 
 ```
-  L1 ─► knomosis-l1 ─► knomosis-host (submit) ─► log
-                                      │ tails
-                                      ▼
-                          knomosis-event-subscribe (§11)
-                             │ subscribe        │ subscribe (O(1) shared)
-                             ▼                  ▼
-                       knomosis-indexer    knomosis-gateway ──HTTP/JSON+SSE──► Licio BFF
-                       (SQLite, RO read)   (fan-out → SSE)
+  L1 ◄─► knomosis-l1 ─► knomosis-host ◄──────── submit ───────┐
+                              │ --events-listen               │
+                 final entries│          every entry at once  │
+                              ├──────────────────────────► knomosis-gateway ──HTTP/JSON+SSE──► Licio BFF
+                              ▼                               ▲
+                       knomosis-indexer ── SQLite, read only ─┘
 ```
 
-Three upstreams: **host** (submit, loopback plaintext), **event-subscribe**
-(events, TCP), and the **indexer SQLite file** (reads, read-only, **same
-host** — WAL shared memory is host-local).
+Three upstreams: the **host** (submit, loopback plaintext), its **event
+stream** (TCP), and the **indexer SQLite file** (read-only, **same host** —
+WAL shared memory is host-local).
+
+The indexer stores what is final.  The gateway puts the entries after that
+over it, as the event stream brings them, and answers from both.  Every answer
+says up to which entry it goes (`seq`) and up to which it is final
+(`finalSeq`).  Without `--events-addr` it answers what is final alone, 13 to
+25 minutes behind.
 
   * **App / platform engineer** — deploys + configures the gateway, owns the
     config-consistency obligations (§10), watches the dashboards (§9).
@@ -66,8 +68,8 @@ host** — WAL shared memory is host-local).
 | `GET /v1/actors/{id}/budget` | The actor's prepaid action budget. | required |
 | `GET /v1/pools/{pool}?resource={0\|1}` | Gas-pool resource view. | required |
 | `POST /v1/actions` | Submit a client-signed `SignedAction` to the host. | required |
-| `GET /v1/events?since=&limit=&type=` | Cursor-paginated event backfill. | required |
-| `GET /v1/events/stream?since=&type=` | Live SSE event stream. | required |
+| `GET /v1/events?since=&limit=&type=` | The final events, page by page. | required |
+| `GET /v1/events/stream?since=&type=` | Every event at once (SSE), with `final` and `back` marks. | required |
 
 Every response carries an `X-Request-Id` correlation token (§6).  Errors are
 RFC 9457 `application/problem+json` with a stable `type` URI.
@@ -87,12 +89,11 @@ Secrets (the auth token file) are passed **by path, never argv/env value**.
 | `--max-connections` (`…_MAX_CONNECTIONS`) | `1024` | Cap on simultaneously-active **plaintext** connections; the gateway serves each on its own thread (the spawn-storm DoS bound + concurrency governor). |
 | `--indexer-db` (`…_INDEXER_DB`) | unset → reads `503` | Indexer SQLite path, opened **read-only**. |
 | `--action-cost` (`…_ACTION_COST`) | `1` | Echoed as `/v1/info.actionCost` (**must match the deployment's**, §10). |
-| `--deployment-id` / `--ok-admission-stage` | `""` / `Finalized` | `/v1/info` metadata echo. |
+| `--deployment-id` | `""` | `/v1/info` metadata echo. |
 | `--host-addr` (`…_HOST_ADDR`) | unset → submit `503` | Host upstream (loopback plaintext); probed by `/readyz`. |
 | `--host-pool-size` / `--host-max-inflight` | `8` / = pool | Persistent host connections / concurrent-checkout cap. |
 | `--request-deadline-ms` | `5000` | Per-operation host connect/read/write timeout on the submit path (each of the three operations gets the full value, so a worst-case submit can take up to ~3×). |
-| `--event-subscribe-addr` (`…_EVENT_SUBSCRIBE_ADDR`) | unset → events `503` | Event-subscribe upstream; probed by `/readyz`; feeds the SSE fan-out + the backfill. |
-| `--upstream-subscriptions` (`…_UPSTREAM_SUBSCRIPTIONS`) | `1` | Shared live-tail subscriptions feeding the single SSE ring; `>1` is a redundancy knob, deduped on `(seq,index)`. Range `1..=64`. |
+| `--events-addr` (`…_EVENTS_ADDR`) | unset → answers end at what is final, `/v1/events/stream` is `503` | The host's `--events-listen` address.  **Requires `--indexer-db`.** |
 | `--auth-token-file` (`…_AUTH_TOKEN_FILE`) | unset → **fail-closed** | Bearer token(s), one per line.  Must **not** be world-readable. |
 | `--rate-limit-rps` (`…_RATE_LIMIT_RPS`) | `100` (`0`=off) | Per-credential token-bucket cap → `429` + `Retry-After`. |
 | `--idempotency-ttl-secs` | `120` (`0`=off) | `Idempotency-Key` response-cache TTL.  Entries are scoped per credential AND bound to a SHA-256 of the request body: a genuine retry replays, a key reused for different bytes is `422` (§8). |
@@ -101,22 +102,12 @@ Secrets (the auth token file) are passed **by path, never argv/env value**.
 | `--mtls-client-ca` (`…_MTLS_CLIENT_CA`) | unset → no client auth | PEM CA bundle; presence **requires** a client cert chaining to it (mTLS). |
 | `--mtls-crl` (`…_MTLS_CRL`) | unset → no revocation check | PEM CRL bundle; with it the mTLS verifier rejects a revoked-but-unexpired client cert.  **Requires `--mtls-client-ca`.** |
 | `--tls-max-connections` (`…_TLS_MAX_CONNECTIONS`) | `1024` | Cap on concurrent TLS connections (each on its own thread); the spawn-storm bound. |
-| `--sse-ring-capacity` (`…_SSE_RING_CAPACITY`) | `4096` | SSE fan-out ring depth (records retained for replay / resume). Range `2..=1048576`. |
-| `--sse-ring-max-bytes` (`…_SSE_RING_MAX_BYTES`) | `67108864` (64 MiB) | SSE fan-out ring byte budget: older records are also evicted while the ring holds more than this (the newest is always kept). A client whose cursor falls below an evicted record is steered to backfill (`behind`). Range `1 MiB..=4 GiB - 1`. |
 | `--sse-max-streams` (`…_SSE_MAX_STREAMS`) | `256` | Max concurrent SSE streams; an over-cap connect is `503`. |
-| `--sse-max-client-lag` (`…_SSE_MAX_CLIENT_LAG`) | `2048` | Per-client lag bound (records) before a `lag_exceeded` eviction. **Must be `< --sse-ring-capacity`** (the default auto-fits a smaller ring). |
 | `--sse-heartbeat-secs` (`…_SSE_HEARTBEAT_SECS`) | `15` | SSE heartbeat-comment interval when a stream is idle. |
-| `--sse-stale-secs` (`…_SSE_STALE_SECS`) | `55` | Fan-out upstream-read staleness timeout (quiet live-tail reconnect cadence). |
 | `--sse-write-timeout-ms` (`…_SSE_WRITE_TIMEOUT_MS`) | `30000` | Per-record SSE write deadline; a record/heartbeat write that blocks longer (a stalled browser) drops the stream.  Honoured on **both** transports (each owns its socket). |
 | `--cors-origin` (`…_CORS_ORIGIN`) | unset → no CORS | Browser CORS allowlist: an exact origin, a comma-separated list, or `*`.  Enables the OPTIONS preflight + `Access-Control-*` decoration.  Leave unset for a server-side BFF caller. |
 | `--log-format` (`…_LOG_FORMAT`) | `json` | Structured-log format: `json` (machine-readable, the default the log-based metrics consume) or `text` (human-readable). |
-| `--dev` (`…_DEV`) | off | Run against **in-process mock upstreams** (a mock host + seeded read-only indexer DB + mock event-subscribe).  **Development only** — overrides `--host-addr` / `--event-subscribe-addr` / `--indexer-db`; never use in production. |
-
-The SSE knobs above are honoured **identically** on the plaintext and
-native-TLS stream paths (they share one `config::SseConfig` through the
-`AppState`).  `--sse-max-client-lag` is validated **below** `--sse-ring-capacity`
-so the proactive `lag_exceeded` eviction fires before the ring drops a client's
-unseen records.
+| `--dev` (`…_DEV`) | off | Run against **in-process mock upstreams** (a mock host with an event stream + a seeded read-only indexer DB).  **Development only** — overrides `--host-addr` / `--events-addr` / `--indexer-db`; never use in production. |
 
 ---
 
@@ -134,7 +125,7 @@ unseen records.
   * **Per-credential rate limiting.**  A token-bucket per credential →
     `429` + `Retry-After` + a `retryAfterMs` problem extension.
   * **Resource bounds.**  Concurrent streams, host connections, in-flight
-    submits, the fan-out ring, and the idempotency cache are all bounded;
+    submits and the idempotency cache are all bounded;
     an over-cap request is a `503`, never unbounded growth.
   * **TLS termination.**  Two supported models: **native in-process HTTPS**
     (`--tls-listen`, rustls 0.23, TLS 1.3 floor, the `aws-lc-rs` backend with post-quantum `X25519MLKEM768` preferred), which
@@ -153,13 +144,13 @@ unseen records.
 ## 5. Start / stop, health, and readiness
 
   * **Start:** `knomosis-gateway --listen … --indexer-db … --auth-token-file
-    … [--host-addr …] [--event-subscribe-addr …]`.  Startup logs the
+    … [--host-addr …] [--events-addr …]`.  Startup logs the
     identifier + version + listen addr, and **warns loudly** if no auth token
     file is configured (fail-closed).
   * **Liveness (`/healthz`):** a static `200` — the process is up.
   * **Readiness (`/readyz`):** probes each *configured* upstream — a fresh
-    indexer cursor read, and a TCP connect to the host / event-subscribe
-    addresses — and answers `200` iff all pass, else `503` with a
+    indexer cursor read, a TCP connect to the host, and whether the event
+    stream is connected — and answers `200` iff all pass, else `503` with a
     per-upstream boolean body.  **An unconfigured upstream is treated as
     satisfied** (not blocking).  Health-gate rollout on `/readyz` before
     sending traffic.
@@ -167,11 +158,9 @@ unseen records.
     The result is **cached for one second** (EG.4).  `/readyz` is exempt
     from both the auth gate and the rate limiter — it has to be, for an
     orchestrator to reach it — so without a cache each call would re-probe
-    every configured upstream (a TCP connect to the host and to
-    event-subscribe, plus a fresh indexer cursor read), letting an
-    unauthenticated caller amplify one cheap request into three upstream
-    probes and pin a connection thread for up to the two-second timeout
-    on each connect, worst exactly when an upstream is already down.  Caching makes the
+    every configured upstream, letting an unauthenticated caller pin a
+    connection thread for up to the two-second timeout, worst exactly when
+    the host is already down.  Caching makes the
     probe rate independent of the request rate, and callers arriving
     while a probe is in flight are served the previous sample
     immediately rather than queueing behind it — so a dead upstream
@@ -179,8 +168,8 @@ unseen records.
     is unaffected; a probe interval *below* one second will read a
     repeated value, which is the intended behaviour rather than a
     limitation.
-  * **`/v1/info`:** the deployment id, the `Verdict::Ok` admission stage, the
-    host + event-subscribe wire `PROTOCOL_VERSION`s, the live indexer cursor
+  * **`/v1/info`:** the deployment id, the host's wire `PROTOCOL_VERSION`,
+    the indexer's cursor
     + schema version, and the **budget/pool config echo** (so a §10 drift is
     observable).
   * **Graceful stop:** send **SIGTERM** or **SIGINT** (§7).
@@ -207,8 +196,8 @@ unseen records.
   * **Secret redaction (§8.1):** the request log records **only** the method
     / path / status / latency / id — never the `Authorization` header /
     token, an `Idempotency-Key`, or a body (a log-capture test guards this).
-  * **SSE stream lifecycle** is logged at open + close (with the close
-    reason: disconnected / evicted / fault / shutting-down).
+  * **SSE stream lifecycle** is logged at open + close (with the
+    reason).
 
 ---
 
@@ -222,9 +211,9 @@ SIGTERM / SIGINT set the shared shutdown flag; `serve` then drains:
      waits for the shared `active_connections` gauge to reach `0` (each
      connection thread observes the flag and exits within its per-read socket
      timeout); a stuck connection cannot hang shutdown past the deadline.
-  3. The SSE fan-out mux stops; every live SSE stream emits a clean
-     `event: error` `{"error":"server_shutdown"}` close (checked **between
-     whole records**, so a record is never truncated) and exits.
+  3. Every live SSE stream ends with `event: error`
+     `{"error":"server_shutdown"}`, behind a whole message.  A client comes
+     back with the last `id` it has and misses nothing.
 
 Process exit is clean (`OperatorExitCode::Success`, `0`).  A `SIGKILL` still
 stops the process (without the drain).
@@ -235,16 +224,16 @@ stops the process (without the drain).
 
 | Signature | Likely cause | Remediation |
 |---|---|---|
-| `503` `events-unavailable` on `/v1/events*` | No `--event-subscribe-addr`. | Configure the upstream; restart. |
+| `503` `events-unavailable` on `/v1/events/stream` | No `--events-addr`. | Configure it; restart. |
 | `503` `reads-unavailable` on read endpoints | No `--indexer-db`. | Configure the read DB; restart. |
-| `503` `upstream-unavailable` storms | Host / event-subscribe upstream down or rejecting; `/readyz` red. | Check the upstream; the gateway recovers automatically when it returns. |
+| `503` `upstream-unavailable` storms | Host down or rejecting; `/readyz` red. | Check the upstream; the gateway recovers automatically when it returns. |
 | `503` `Busy` storms on `POST /v1/actions` | Host worker queue saturated (`Verdict::Busy`) or the connection pool exhausted. | Honour `Retry-After`; raise host capacity / `--host-pool-size`; investigate the host. |
 | `422` `idempotency-key-reuse` on `POST /v1/actions` | The client sent an `Idempotency-Key` it had already used, within the TTL, for a DIFFERENT body — a retry wrapper keyed on something that is not the request, or a nonce counter that reset. | **A client bug the gateway is surfacing rather than absorbing.**  Replaying the earlier verdict would return `Ok` for an action that was never submitted, so the gateway refuses instead.  The client either retries with byte-identical content (which replays normally) or uses a fresh key.  A rising rate here means a client is losing actions somewhere — chase it, do not suppress it by lowering `--idempotency-ttl-secs`. |
-| `409` `truncated-cursor` on `/v1/events` | A backfill cursor predates the upstream history window. | Client re-requests from the returned `oldestSeq` (the gateway does the right thing; this is informational). |
-| SSE `event: error{behind}` | A live client fell behind the fan-out ring. | Client follows the steer to `GET /events` backfill, then reconnects with `Last-Event-ID`. |
-| SSE `event: error{lag_exceeded}` | A slow client exceeded `max_client_lag` or stalled its socket. | Client reconnects; if chronic, the consumer is too slow / the network is degraded. |
-| SSE `event: error{decode_error}` then close | A **known-tag** upstream event failed to decode (corruption). | **Fail-closed by design** (never a silent skip).  Investigate the upstream / extractor; this should not occur with a healthy stack. |
-| Stale / lagging reads | Read-only WAL goes stale when the **indexer writer dies** (OQ-GW-13). | `/readyz` enforces a live cursor read; restart the indexer writer.  Reads are §3.6 eventually-consistent — the kernel is authoritative. |
+| `finalSeq` moves, `seq` stays equal to it | The event stream is down: the gateway answers what is final alone.  `/readyz` shows `events: false`. | Check the host and `--events-listen`; the gateway reconnects by itself. |
+| `finalSeq` stands still, `seq` moves | Nothing becomes final: `knomosis-l1` does not reach L1, or the indexer has stopped. | Check both; no entry is lost. |
+| Many SSE `event: back` | L1 has other entries than this node ran first: normal at the end of a turn, not otherwise. | Check that `knomosis-l1` keeps up with L1. |
+| SSE `event: error{read_failed}` then close | The index could not be read, or an event in it cannot be decoded. | **Fail-closed by design**.  Look at the gateway's log; rebuild the index from the host if the file is damaged. |
+| Stale / lagging reads | Read-only WAL goes stale when the **indexer writer dies** (OQ-GW-13). | `/readyz` enforces a live cursor read; restart the indexer writer. |
 | New SSE connections refused at high fan-out | The configured `--sse-max-streams` cap is reached (a `503` + short `Retry-After`). | Raise `--sse-max-streams` (each live stream is one thread); the no-leak soak confirms slots are never *leaked*.  (The former `tiny_http` task-ceiling, OQ-GW-14, is closed — the own HTTP stack serves each connection on its own thread, so the ceiling is exactly `--sse-max-streams`.) |
 | Startup refuses with a permission error | The `--auth-token-file` is world-readable. | `chmod 600` the token file. |
 | Every request `401` despite a token | No `--auth-token-file` configured (fail-closed) — see the startup warning. | Configure the token file. |
@@ -254,14 +243,14 @@ stops the process (without the drain).
 
 ## 9. Monitoring checklist
 
-  * **`/readyz`** green (host + event-subscribe reachable; indexer openable +
-    cursor advancing).
+  * **`/readyz`** green (host reachable, event stream connected, indexer
+    readable).
   * **Request-log metrics** (per endpoint): rate, `status` distribution
     (watch `5xx` / `429`), `latency_us` p50/p99.
-  * **Indexer cursor** (`/v1/info.indexerSeq`) advancing — a flat cursor =
-    writer death / lag.
-  * **SSE**: live-stream count vs `max_streams`; `lag_exceeded` / `behind`
-    rates; the mux's `Reconnecting` log frequency (upstream churn).
+  * **Marks**: a read's `seq` advancing with the use of the chain, its
+    `finalSeq` with every turn (6 minutes).
+  * **SSE**: live-stream count vs `--sse-max-streams`; how often the event
+    stream of the host is reconnected.
   * **Submit**: `Busy` / `503` rate; the idempotency-cache hit rate.
 
 ---
@@ -329,7 +318,7 @@ knomosis-gateway --listen 127.0.0.1:8080 \
 knomosis-gateway --listen 127.0.0.1:8080 \
   --indexer-db /var/lib/knomosis/index.db \
   --host-addr 127.0.0.1:7654 \
-  --event-subscribe-addr 127.0.0.1:7655 \
+  --events-addr 127.0.0.1:7655 \
   --auth-token-file /etc/knomosis/gw.tokens \
   --action-cost 5
 

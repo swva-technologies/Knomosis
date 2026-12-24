@@ -11,8 +11,8 @@
 //! built from [`Problem`], with a stable `type` URI under
 //! [`ERROR_TYPE_BASE`] so consumers branch on the machine-readable id
 //! rather than the human `title`.  Per §7 of the plan, verdict reasons
-//! ride in the `knomosisReason` extension and backpressure / truncation
-//! ride in `retryAfterMs` / `oldestSeq`.
+//! ride in the `knomosisReason` extension and backpressure in
+//! `retryAfterMs`.
 //!
 //! **Surface (G1.2b / G1.5).**  The `not-found` and `method-not-allowed`
 //! problems the router needs, plus the generic [`Problem::new`] builder.
@@ -32,12 +32,9 @@ pub const ERROR_TYPE_BASE: &str = "https://knomosis/errors/";
 /// An RFC 9457 problem-details object, serialized to
 /// `application/problem+json`.
 ///
-/// The extension members (`knomosisReason`, `oldestSeq`,
-/// `retryAfterMs`) are omitted from the wire body when absent, so a
-/// minimal problem serializes to just `{type, title, status}`.  Big
-/// integers (`oldestSeq`) are decimal strings per the §2 bigint-as-
-/// string rule; `retryAfterMs` is a bounded small duration and stays a
-/// number.
+/// The extension members (`knomosisReason`, `retryAfterMs`) are omitted
+/// from the wire body when absent, so a minimal problem serializes to just
+/// `{type, title, status}`.
 #[derive(Clone, Debug, Serialize, Eq, PartialEq)]
 pub struct Problem {
     /// A stable URI identifying the problem type (machine-branchable).
@@ -58,10 +55,6 @@ pub struct Problem {
     /// …) passed through verbatim (§5).
     #[serde(rename = "knomosisReason", skip_serializing_if = "Option::is_none")]
     pub knomosis_reason: Option<String>,
-    /// Extension: the oldest retained seq for a `truncated` problem
-    /// (§6), a decimal string per the bigint-as-string rule.
-    #[serde(rename = "oldestSeq", skip_serializing_if = "Option::is_none")]
-    pub oldest_seq: Option<String>,
     /// Extension: the backpressure retry hint, in milliseconds (§7).
     #[serde(rename = "retryAfterMs", skip_serializing_if = "Option::is_none")]
     pub retry_after_ms: Option<u64>,
@@ -80,7 +73,6 @@ impl Problem {
             detail: None,
             instance: None,
             knomosis_reason: None,
-            oldest_seq: None,
             retry_after_ms: None,
         }
     }
@@ -106,16 +98,6 @@ impl Problem {
     #[must_use]
     pub fn with_retry_after_ms(mut self, retry_after_ms: u64) -> Self {
         self.retry_after_ms = Some(retry_after_ms);
-        self
-    }
-
-    /// Attach the `oldestSeq` extension (the oldest still-resumable
-    /// sequence number) — emitted on the `409` truncated-cursor response
-    /// (§6) so a behind-window backfill client knows where to re-resume.
-    /// A decimal string per the bigint-as-string rule.
-    #[must_use]
-    pub fn with_oldest_seq(mut self, oldest_seq: u64) -> Self {
-        self.oldest_seq = Some(oldest_seq.to_string());
         self
     }
 
@@ -185,14 +167,11 @@ mod tests {
     fn extension_members_serialize_with_camel_case_keys() {
         let mut p = Problem::new("busy", "Service Busy", 503);
         p.knomosis_reason = Some("Busy".to_string());
-        p.oldest_seq = Some("42".to_string());
         p.retry_after_ms = Some(250);
         p.instance = Some("req-123".to_string());
         let body = serde_json::to_string(&p).unwrap();
         let v: serde_json::Value = serde_json::from_str(&body).unwrap();
         assert_eq!(v["knomosisReason"], "Busy");
-        // The seq is a decimal STRING (bigint-as-string rule).
-        assert_eq!(v["oldestSeq"], "42");
         // retryAfterMs is a number.
         assert_eq!(v["retryAfterMs"], 250);
         assert_eq!(v["instance"], "req-123");

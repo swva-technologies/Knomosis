@@ -7,7 +7,7 @@
 
 //! The server orchestration shell: build the shared [`AppState`], start the
 //! plaintext ([`crate::http::plain`]) + native-TLS ([`crate::http::tls`])
-//! listeners + the SSE fan-out multiplexer, and run them under one graceful
+//! listeners + the follower of the host's events, and run them under one graceful
 //! shutdown.
 //!
 //! The gateway owns its **own** HTTP stack (the transport-neutral
@@ -52,8 +52,8 @@ pub enum ServeError {
         /// The OS diagnostic.
         reason: String,
     },
-    /// A listener accept thread could not be spawned.
-    #[error("failed to spawn a listener thread: {reason}")]
+    /// A thread of the server could not be spawned.
+    #[error("failed to spawn a server thread: {reason}")]
     Spawn {
         /// The OS thread-spawn diagnostic.
         reason: String,
@@ -78,7 +78,7 @@ pub enum ServeError {
 
 /// Run the gateway HTTP server, blocking the calling thread.
 ///
-/// Builds the shared [`AppState`], starts the SSE fan-out multiplexer (if
+/// Builds the shared [`AppState`], starts the follower of the host's events (if
 /// configured), the native-TLS listener (G4.2, if `--tls-listen` is set — fail-
 /// fast on a bad cert/key/CA), and the plaintext `--listen` listener; registers
 /// the SIGTERM/SIGINT shutdown trigger; then blocks until the shutdown flag is
@@ -125,26 +125,16 @@ pub fn serve(config: &Config) -> Result<(), ServeError> {
         );
     }
     let state = Arc::new(state);
-    // The SSE fan-out multiplexer(s) (G3.4b), iff an event-subscribe upstream
-    // is configured.  `--upstream-subscriptions` shared live-tail subscriptions
-    // feed the SINGLE ring; the ring dedups on `(seq, index)`, so `N > 1` is a
-    // redundancy / availability knob that loses + duplicates no record.
-    // Detached; each observes the shutdown flag.
-    if let (Some(fanout), Some(addr)) = (&state.fanout, config.event_subscribe_addr) {
-        for _ in 0..config.upstream_subscriptions {
-            let mux = crate::events::fanout::mux::Mux::new(
-                addr,
-                knomosis_event_subscribe::frame::DEFAULT_MAX_FRAME_SIZE,
-                std::time::Duration::from_secs(config.sse.stale_secs),
-                Arc::clone(fanout),
-            );
-            let _ = mux.spawn(Arc::clone(&state.shutdown));
-        }
-        tracing::info!(
-            %addr,
-            subscriptions = config.upstream_subscriptions,
-            "SSE fan-out multiplexer(s) started"
-        );
+    // The follower of the host's events.  Detached; it observes the shutdown
+    // flag.
+    if let (Some(index), Some(addr)) = (&state.index, config.events_addr) {
+        let (index, shutdown) = (Arc::clone(index), Arc::clone(&state.shutdown));
+        std::thread::Builder::new()
+            .name("knx-gw-events".to_string())
+            .spawn(move || index.follow(addr, &shutdown))
+            .map_err(|e| ServeError::Spawn {
+                reason: e.to_string(),
+            })?;
     }
     // The native HTTPS listener (G4.2), iff `--tls-listen` is set — built +
     // bound here so a bad cert/key/CA is fatal before the plaintext socket.

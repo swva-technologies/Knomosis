@@ -42,8 +42,8 @@ overview that points here.
  │ KnomosisBridge (custody)      │◄─────┤ knomosis-host (sequencer)  │   │  Licio   │
  │ KnomosisIdentityRegistry      │      │   admit → append event log │   │  Hono    │
  │ KnomosisInbox + SequencerBond │◄────►│ knomosis-l1                │   │  BFF     │
- │ KnomosisClaimChain + Refuter  │      │ knomosis-event-subscribe   │   │ (:3001)  │
- │ KnomosisDisputeVerifier       │      │ knomosis-indexer (SQLite)  │   └────┬─────┘
+ │ KnomosisClaimChain + Refuter  │      │ knomosis-indexer (SQLite)  │   │ (:3001)  │
+ │ KnomosisDisputeVerifier       │      │   what is final            │   └────┬─────┘
  │ KnomosisSequencerStake        │      │ knomosis-gateway (HTTP+SSE)│◄───────┘ bearer
  │ AmmDisasterRecoveryMultisig*  │      └────────────────────────────┘   server-to-server
  └──────────────────────────────┘                                       ┌──────────┐
@@ -291,7 +291,7 @@ daemons in dependency order. Build the daemons first:
 cd runtime && cargo build --release && cd ..
 ```
 
-Then start the stack (host → l1 → event-subscribe → indexer → gateway) with
+Then start the stack (host → l1 → indexer → gateway) with
 an L1 node, `http://host[:port][/path]` for each of its two parts:
 
 ```bash
@@ -398,8 +398,8 @@ server-to-server topology (§7.1) is preferred.
 | `GET /v1/actors/{id}/budget` | the actor's prepaid action budget |
 | `GET /v1/pools/{pool}?resource={0\|1}` | gas-pool ledger (0=ETH, 1=BOLD) |
 | `POST /v1/actions` | submit a client-signed `SignedAction` (octet-stream or json+base64) → §5 verdict; `Idempotency-Key` dedups |
-| `GET /v1/events?since&limit&type` | cursor-paginated event backfill |
-| `GET /v1/events/stream?since&type` | live Server-Sent-Events stream (`id: <seq>.<index>`, `Last-Event-ID` resume) |
+| `GET /v1/events?since&limit&type` | the final events, page by page |
+| `GET /v1/events/stream?since&type` | every event at once as Server-Sent Events, with `final` and `back` marks (`Last-Event-ID` resumes) |
 
 **Submit path (no key custody):** the client signs a `SignedAction` and Licio
 forwards the **opaque bytes** to `POST /v1/actions`; the gateway never holds a

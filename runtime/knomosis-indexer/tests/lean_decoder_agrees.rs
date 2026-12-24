@@ -20,8 +20,7 @@ use proptest::sample::Index;
 
 /// Every event of the corpus, encoded.
 fn corpus() -> Vec<Vec<u8>> {
-    let fixture =
-        include_str!("../../../solidity/test/CrossCheck/fixtures/event_subscribe_cbe.json");
+    let fixture = include_str!("../../../solidity/test/CrossCheck/fixtures/event_cbe.json");
     let fixture: serde_json::Value = serde_json::from_str(fixture).expect("the corpus is JSON");
     let entries = fixture["entries"].as_array().expect("it lists its entries");
     entries

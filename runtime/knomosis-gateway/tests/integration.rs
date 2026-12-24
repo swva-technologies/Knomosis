@@ -30,17 +30,17 @@ use std::sync::Arc;
 use std::thread::{self, JoinHandle};
 use std::time::Duration;
 
-use knomosis_gateway::config::{AdmissionStage, Config, LogFormat, SseConfig};
+use knomosis_gateway::config::{Config, LogFormat, SseConfig};
 use knomosis_gateway::http::spawn_plain_listener;
+use knomosis_gateway::mock_events::MockEvents;
 use knomosis_gateway::state::AppState;
 use knomosis_host::frame::read_frame;
 use knomosis_host::verdict::{Verdict, VerdictResponse};
 use knomosis_indexer::balance::balance_key;
 use knomosis_indexer::budget_view::budget_key;
-use knomosis_indexer::client::KIND_EVENT;
 use knomosis_indexer::cursor::{ensure_identifier, CURSOR_KEY};
-use knomosis_indexer::decoder::encode_event;
 use knomosis_indexer::event::Event;
+use knomosis_indexer::indexer::Indexer;
 use knomosis_indexer::INDEXER_IDENTIFIER;
 use knomosis_storage::sqlite::SqliteStorage;
 use knomosis_storage::storage::Storage;
@@ -86,22 +86,39 @@ fn start_harness_rps(rate_limit_rps: u32) -> Harness {
 /// per-credential rate cap (`0` = disabled), and an optional submit host
 /// upstream (`--host-addr`).
 fn start_harness_full(rate_limit_rps: u32, host_addr: Option<SocketAddr>) -> Harness {
-    start_harness_cfg(rate_limit_rps, host_addr, None)
+    start_harness_cfg(rate_limit_rps, host_addr, None, SseConfig::default())
 }
 
-/// Start the gateway with an event-subscribe upstream wired (`G3.3`
-/// backfill), no submit host, rate limiting disabled.  The seeded cursor
-/// (`42`) is the backfill tip.
-fn start_harness_events(event_subscribe_addr: SocketAddr) -> Harness {
-    start_harness_cfg(0, None, Some(event_subscribe_addr))
+/// Start the gateway over the event stream of `host`, and follow it.
+fn start_harness_events(host: &MockEvents, sse: SseConfig) -> Harness {
+    let h = start_harness_cfg(0, None, Some(host.addr()), sse);
+    let index = Arc::clone(h.state.index.as_ref().expect("index present"));
+    let follower = Arc::clone(&index);
+    let (addr, shutdown) = (host.addr(), Arc::clone(&h.state.shutdown));
+    thread::spawn(move || follower.follow(addr, &shutdown));
+    assert!(wait(|| index.connected()), "the index follows the host");
+    h
+}
+
+/// Poll `done` for some seconds.
+fn wait(done: impl Fn() -> bool) -> bool {
+    let end = std::time::Instant::now() + Duration::from_secs(5);
+    while std::time::Instant::now() < end {
+        if done() {
+            return true;
+        }
+        thread::sleep(Duration::from_millis(10));
+    }
+    done()
 }
 
 /// The full harness builder: a seeded read-only indexer + a 4-thread pool,
-/// with optional submit-host and event-subscribe upstreams.
+/// with optional submit-host and events upstreams.
 fn start_harness_cfg(
     rate_limit_rps: u32,
     host_addr: Option<SocketAddr>,
-    event_subscribe_addr: Option<SocketAddr>,
+    events_addr: Option<SocketAddr>,
+    sse: SseConfig,
 ) -> Harness {
     let dir = tempfile::tempdir().expect("tempdir");
     let db_path = dir.path().join("index.db");
@@ -144,21 +161,19 @@ fn start_harness_cfg(
         indexer_db: Some(db_path),
         action_cost: 5,
         deployment_id: "knx-integration".to_string(),
-        ok_admission_stage: AdmissionStage::Finalized,
         host_addr,
-        event_subscribe_addr,
+        events_addr,
         auth_token_file: Some(token_path),
         rate_limit_rps,
         host_pool_size: 8,
         host_max_inflight: 8,
         request_deadline_ms: 5000,
         idempotency_ttl_secs: 60,
-        sse: SseConfig::default(),
+        sse,
         tls: None,
         cors_origin: None,
         log_format: LogFormat::Json,
         dev: false,
-        upstream_subscriptions: 1,
     };
     let state = Arc::new(AppState::new(config).expect("open read-only state + load tokens"));
     let (addr, accept) =
@@ -377,7 +392,7 @@ fn etag_revalidation_returns_304() {
     let first = get(h.addr, "/v1/actors/7/balances");
     assert_eq!(first.status, 200);
     let etag = first.header("ETag").expect("ETag present").to_string();
-    assert_eq!(etag, "W/\"7-42\"");
+    assert!(etag.starts_with("W/\"7-42.42."), "{etag}");
 
     // Re-request with If-None-Match → 304 Not Modified, empty body, ETag
     // preserved.
@@ -550,7 +565,7 @@ impl Drop for MockHost {
 
 #[test]
 fn submit_octet_stream_round_trips_to_host() {
-    let mock = MockHost::start(Verdict::Ok, "");
+    let mock = MockHost::start(Verdict::Ok, "9");
     let h = start_harness_full(0, Some(mock.addr));
     // The canonical octet-stream path: the body is the opaque CBE bytes.
     let resp = http_post(
@@ -564,7 +579,7 @@ fn submit_octet_stream_round_trips_to_host() {
     let v = resp.json();
     assert_eq!(v["accepted"], true);
     assert_eq!(v["verdict"], "Ok");
-    assert_eq!(v["admissionStage"], "Finalized");
+    assert_eq!(v["seq"], "9");
 }
 
 #[test]
@@ -598,7 +613,7 @@ fn submit_without_host_is_503() {
 
 #[test]
 fn submit_unsupported_content_type_is_415() {
-    let mock = MockHost::start(Verdict::Ok, "");
+    let mock = MockHost::start(Verdict::Ok, "9");
     let h = start_harness_full(0, Some(mock.addr));
     let resp = http_post(h.addr, "/v1/actions", "text/plain", b"x", Some(TOKEN));
     assert_eq!(resp.status, 415);
@@ -606,7 +621,7 @@ fn submit_unsupported_content_type_is_415() {
 
 #[test]
 fn submit_oversize_body_is_413() {
-    let mock = MockHost::start(Verdict::Ok, "");
+    let mock = MockHost::start(Verdict::Ok, "9");
     let h = start_harness_full(0, Some(mock.addr));
     // One byte over the signed-action limit, and one over the HTTP body
     // limit: refused without contacting the host.
@@ -628,7 +643,7 @@ fn submit_oversize_body_is_413() {
 
 #[test]
 fn submit_requires_auth() {
-    let mock = MockHost::start(Verdict::Ok, "");
+    let mock = MockHost::start(Verdict::Ok, "9");
     let h = start_harness_full(0, Some(mock.addr));
     // No credential → 401 (the submit path is not auth-exempt).
     let resp = http_post(
@@ -643,7 +658,7 @@ fn submit_requires_auth() {
 
 #[test]
 fn idempotency_key_replays_cached_response_without_resubmit() {
-    let mock = MockHost::start(Verdict::Ok, "");
+    let mock = MockHost::start(Verdict::Ok, "9");
     let h = start_harness_full(0, Some(mock.addr)); // ttl=60 (enabled)
     let ct = "application/octet-stream";
 
@@ -684,7 +699,7 @@ fn idempotency_key_replays_cached_response_without_resubmit() {
 /// says exactly what happened and leaves the client able to fix it.
 #[test]
 fn a_reused_idempotency_key_with_a_different_body_is_refused() {
-    let mock = MockHost::start(Verdict::Ok, "");
+    let mock = MockHost::start(Verdict::Ok, "9");
     let h = start_harness_full(0, Some(mock.addr));
     let ct = "application/octet-stream";
 
@@ -755,294 +770,108 @@ fn rate_limit_returns_429_with_retry_after() {
     assert_eq!(ready.status, 200);
 }
 
-/// Encode one event-subscribe `EVENT` frame:
-/// `[KIND_EVENT, seq(8 BE), len(4 BE), payload]` carrying a real CBE
-/// `BalanceChanged`.
-fn event_frame(seq: u64, actor: u64) -> Vec<u8> {
-    let payload = encode_event(&Event::BalanceChanged {
+/// One balance change of `actor`.
+fn balance(actor: u64, amount: u64) -> [Event; 1] {
+    [Event::BalanceChanged {
         resource: 0,
         actor,
-        old_value: Amount::from_u64(1000),
-        new_value: Amount::from_u64(900),
-    });
-    let mut v = vec![KIND_EVENT];
-    v.extend_from_slice(&seq.to_be_bytes());
-    v.extend_from_slice(&u32::try_from(payload.len()).unwrap().to_be_bytes());
-    v.extend_from_slice(&payload);
-    v
+        old_value: Amount::from_u64(0),
+        new_value: Amount::from_u64(amount),
+    }]
 }
 
-/// A minimal event-subscribe stand-in: on each connection it reads the
-/// 9-byte handshake, writes the scripted frames, then **holds the
-/// connection open** (idle) until test stop.  Holding (rather than closing)
-/// suits both consumers: the backfill stops on the first `seq > tip` before
-/// reaching EOF, and the SSE fan-out mux keeps its single live-tail
-/// subscription open without reconnect churn.
-struct MockEventSubscribe {
-    addr: SocketAddr,
-    stop: Arc<AtomicBool>,
-    handle: Option<JoinHandle<()>>,
-}
+/// The final entries come in pages, and what is live is on the stream and in
+/// the reads alone.
+#[test]
+fn final_events_are_paged_and_live_ones_read() {
+    let host = MockEvents::start().unwrap();
+    host.settle(44).entry(45, &balance(7, 900));
+    let h = start_harness_events(&host, SseConfig::default());
+    let mut indexer = Indexer::open(&*h.writer).unwrap();
+    indexer.apply_batch(43, &balance(7, 1)).unwrap();
+    indexer.apply_batch(44, &balance(9, 2)).unwrap();
 
-impl MockEventSubscribe {
-    fn start(frames: Vec<Vec<u8>>) -> Self {
-        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
-        listener.set_nonblocking(true).unwrap();
-        let addr = listener.local_addr().unwrap();
-        let stop = Arc::new(AtomicBool::new(false));
-        let halt = Arc::clone(&stop);
-        let handle = thread::spawn(move || {
-            while !halt.load(Ordering::Relaxed) {
-                match listener.accept() {
-                    Ok((mut stream, _)) => {
-                        stream.set_nonblocking(false).unwrap();
-                        let mut handshake = [0u8; 9];
-                        if stream.read_exact(&mut handshake).is_err() {
-                            continue;
-                        }
-                        for frame in &frames {
-                            if stream.write_all(frame).is_err() {
-                                break;
-                            }
-                        }
-                        // Hold the connection open + idle until stop (no
-                        // reconnect churn for the live-tail mux).
-                        while !halt.load(Ordering::Relaxed) {
-                            thread::sleep(Duration::from_millis(5));
-                        }
-                    }
-                    Err(ref e) if e.kind() == std::io::ErrorKind::WouldBlock => {
-                        thread::sleep(Duration::from_millis(5));
-                    }
-                    Err(_) => break,
-                }
-            }
-        });
-        Self {
-            addr,
-            stop,
-            handle: Some(handle),
-        }
-    }
-}
+    let page = get(h.addr, "/v1/events?since=42&limit=1");
+    assert_eq!(page.status, 200);
+    assert_eq!(page.header("Content-Type"), Some("application/json"));
+    let page = page.json();
+    assert_eq!(page["events"][0]["seq"], "43");
+    assert_eq!(page["events"][0]["type"], "balanceChanged");
+    assert_eq!(page["events"][0]["actor"], "7");
+    assert_eq!(page["nextCursor"], "43");
+    assert_eq!(page["hasMore"], true);
+    let page = get(h.addr, "/v1/events?since=43").json();
+    assert_eq!(page["events"].as_array().unwrap().len(), 1);
+    assert_eq!(page["nextCursor"], "44");
+    assert_eq!(page["hasMore"], false);
 
-impl Drop for MockEventSubscribe {
-    fn drop(&mut self) {
-        self.stop.store(true, Ordering::Relaxed);
-        if let Some(h) = self.handle.take() {
-            let _ = h.join();
-        }
-    }
+    let read = get(h.addr, "/v1/actors/7/balances/0").json();
+    assert_eq!(read["amount"], "900");
+    assert_eq!(read["seq"], "45");
+    assert_eq!(read["finalSeq"], "44");
+    assert_eq!(read["confirming"], true);
+    let read = get(h.addr, "/v1/actors/9/balances/0").json();
+    assert_eq!(read["confirming"], false);
 }
 
 #[test]
-fn events_backfill_endpoint_serves_a_group_complete_page() {
-    // The seeded cursor (42) is the tip.  The upstream serves seq 41, 42,
-    // then 43 (> tip) — so the backfill stops at the tip with the page
-    // [41, 42], hasMore = false, nextCursor = 42, end-to-end through the
-    // full auth → route(query) → dispatch → drain → EventPage pipeline.
-    let mock = MockEventSubscribe::start(vec![
-        event_frame(41, 7),
-        event_frame(42, 9),
-        event_frame(43, 1), // beyond the tip → stop
-    ]);
-    let h = start_harness_events(mock.addr);
-
-    let r = get(h.addr, "/v1/events?since=40&limit=100");
-    assert_eq!(r.status, 200);
-    assert_eq!(r.header("Content-Type"), Some("application/json"));
-    let v = r.json();
-    assert_eq!(v["nextCursor"], "42");
-    assert_eq!(v["hasMore"], false);
-    let events = v["events"].as_array().unwrap();
-    assert_eq!(events.len(), 2, "seq 43 (> tip 42) is excluded");
-    assert_eq!(events[0]["seq"], "41");
-    assert_eq!(events[0]["type"], "balanceChanged");
-    assert_eq!(events[0]["actor"], "7");
-    assert_eq!(events[1]["seq"], "42");
-    assert_eq!(events[1]["actor"], "9");
-}
-
-#[test]
-fn events_backfill_requires_auth_and_validates_query() {
-    let mock = MockEventSubscribe::start(vec![event_frame(43, 1)]);
-    let h = start_harness_events(mock.addr);
-
-    // Unauthenticated → 401 (the auth gate covers /v1/events before
-    // routing); the upstream is never touched.
+fn events_require_auth_and_validate_the_query() {
+    let h = start_harness();
     let unauth = http_get(h.addr, "/v1/events", None, None);
     assert_eq!(unauth.status, 401);
-
-    // A malformed limit → 400 (validated in the pure router layer).
     let bad = get(h.addr, "/v1/events?limit=0");
     assert_eq!(bad.status, 400);
     assert_eq!(bad.header("Content-Type"), Some("application/problem+json"));
 }
 
-/// A running gateway with the SSE fan-out mux started (mirroring `serve`),
-/// fed by a mock event-subscribe upstream.  No indexer is needed: the SSE
-/// path reads only the fan-out ring.
-struct SseHarness {
-    _dir: tempfile::TempDir,
-    state: Arc<AppState>,
-    accept: Option<JoinHandle<()>>,
-    addr: SocketAddr,
-}
-
-impl Drop for SseHarness {
-    fn drop(&mut self) {
-        // Stop the mux + every live SSE stream + the accept loop, then join.
-        self.state.shutdown.store(true, Ordering::SeqCst);
-        if let Some(handle) = self.accept.take() {
-            let _ = handle.join();
-        }
-    }
-}
-
-/// Build a gateway wired to `event_subscribe_addr`, start the single fan-out
-/// mux (a long staleness timeout → one persistent subscription for the
-/// test), and spawn the handler pool.  The mux thread is detached; dropping
-/// the harness (then the mock) tears everything down.
-fn start_sse_harness(event_subscribe_addr: SocketAddr) -> SseHarness {
-    start_sse_harness_cfg(event_subscribe_addr, SseConfig::default())
-}
-
-fn start_sse_harness_cfg(event_subscribe_addr: SocketAddr, sse: SseConfig) -> SseHarness {
-    let dir = tempfile::tempdir().expect("tempdir");
-    let token_path = dir.path().join("tokens");
-    std::fs::write(&token_path, TOKEN).expect("write token file");
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::PermissionsExt;
-        std::fs::set_permissions(&token_path, std::fs::Permissions::from_mode(0o600))
-            .expect("chmod token file");
-    }
-    let config = Config {
-        listen: "127.0.0.1:0".parse().unwrap(),
-        max_connections: 4,
-        indexer_db: None,
-        action_cost: 1,
-        deployment_id: "knx-sse".to_string(),
-        ok_admission_stage: AdmissionStage::Finalized,
-        host_addr: None,
-        event_subscribe_addr: Some(event_subscribe_addr),
-        auth_token_file: Some(token_path),
-        rate_limit_rps: 0,
-        host_pool_size: 8,
-        host_max_inflight: 8,
-        request_deadline_ms: 5000,
-        idempotency_ttl_secs: 0,
-        sse,
-        tls: None,
-        cors_origin: None,
-        log_format: LogFormat::Json,
-        dev: false,
-        upstream_subscriptions: 1,
-    };
-    let state = Arc::new(AppState::new(config).expect("open SSE state"));
-    // Start the mux (mirrors `serve`), with a long staleness timeout so the
-    // single subscription persists for the whole test (no reconnect churn).
-    let mux = knomosis_gateway::events::fanout::mux::Mux::new(
-        event_subscribe_addr,
-        1024 * 1024,
-        Duration::from_secs(10),
-        Arc::clone(state.fanout.as_ref().expect("fanout present")),
-    );
-    let _mux = mux.spawn(Arc::clone(&state.shutdown)); // detached
-    let (addr, accept) =
-        spawn_plain_listener(&state.config, &state).expect("spawn plaintext listener");
-    SseHarness {
-        _dir: dir,
-        state,
-        accept: Some(accept),
-        addr,
-    }
-}
-
-/// The number of records currently retained in the harness's fan-out ring.
-fn ring_len(h: &SseHarness) -> usize {
-    use knomosis_gateway::events::fanout::ring::Cursor;
-    h.state
-        .fanout
-        .as_ref()
-        .unwrap()
-        .ring()
-        .records_after(Cursor::ORIGIN)
-        .len()
-}
-
+/// A client sees an entry as it runs, that it is final, and that others are
+/// taken back; and one that comes back is told what changed meanwhile.
 #[test]
-fn event_stream_serves_live_records_over_sse() {
-    // The mux ingests these live events into the ring; the SSE client then
-    // resumes from since=40 and streams 41.0 + 42.0 as composite-id records.
-    let mock = MockEventSubscribe::start(vec![event_frame(41, 7), event_frame(42, 9)]);
-    let h = start_sse_harness(mock.addr);
+fn event_stream_follows_the_log() {
+    let host = MockEvents::start().unwrap();
+    host.entry(43, &balance(7, 1)).settle(42);
+    let h = start_harness_events(&host, SseConfig::default());
 
-    // Wait for the mux to ingest both events.
-    let deadline = std::time::Instant::now() + Duration::from_secs(3);
-    while ring_len(&h) < 2 && std::time::Instant::now() < deadline {
-        thread::sleep(Duration::from_millis(10));
-    }
-    assert_eq!(ring_len(&h), 2, "the mux ingested the live events");
-
-    // Open the SSE stream (authenticated) resuming from since=40.
-    let mut stream = TcpStream::connect(h.addr).expect("connect");
-    stream
-        .set_read_timeout(Some(Duration::from_secs(3)))
-        .expect("read timeout");
-    stream
-        .write_all(
-            format!(
-                "GET /v1/events/stream?since=40 HTTP/1.1\r\nHost: localhost\r\n\
-                 Authorization: Bearer {TOKEN}\r\n\r\n"
-            )
-            .as_bytes(),
-        )
-        .expect("write request");
-
-    // Read until both records have arrived (or the deadline).
-    let mut buf = Vec::new();
-    let mut chunk = [0u8; 4096];
-    let deadline = std::time::Instant::now() + Duration::from_secs(3);
-    while std::time::Instant::now() < deadline {
-        match stream.read(&mut chunk) {
-            Ok(0) | Err(_) => break,
-            Ok(n) => {
-                buf.extend_from_slice(&chunk[..n]);
-                // Break only once the COMPLETE second record has arrived (its
-                // `data:` line may land in a later TCP segment than its `id:`
-                // line); breaking on the bare `id:` would race the record body.
-                if String::from_utf8_lossy(&buf)
-                    .contains("id: 42.0\nevent: balanceChanged\ndata: {")
-                {
-                    break;
-                }
-            }
-        }
-    }
-    let out = String::from_utf8_lossy(&buf);
-    // The SSE response head.
-    assert!(out.contains("HTTP/1.1 200 OK"));
+    let mut stream = open_sse_stream(h.addr, "?since=42", "");
+    let out = read_until(&mut stream, "event: final\ndata: {\"seq\":\"42\"}\n\n");
+    assert!(out.contains("HTTP/1.1 200 OK"), "{out}");
     assert!(out.contains("Content-Type: text/event-stream"));
     assert!(out.contains("Cache-Control: no-store"));
-    // The composite-id records (§6.1).
-    assert!(
-        out.contains("id: 41.0\nevent: balanceChanged\ndata: {"),
-        "first record; got:\n{out}"
-    );
-    assert!(out.contains("id: 42.0\nevent: balanceChanged\ndata: {"));
-    // The §6.2 envelope carries the actor.
-    assert!(out.contains("\"actor\":\"9\""));
+    assert!(out.contains("\nid: 43.42."), "{out}");
+    assert!(out.contains("event: entry\ndata: {\"events\":[{"), "{out}");
+    assert!(out.contains("\"actor\":\"7\""));
 
-    drop(stream);
-    drop(h);
-    drop(mock);
+    host.settle(43);
+    read_until(&mut stream, "event: final\ndata: {\"seq\":\"43\"}\n\n");
+    host.entry(44, &balance(8, 1)).entry(45, &balance(8, 2));
+    let out = read_until(&mut stream, "\"seq\":\"45\"}\n\n");
+    let id = out.lines().rev().find_map(|line| line.strip_prefix("id: "));
+    let id = id.expect("an id").to_owned();
+    assert!(id.starts_with("45.43."), "{id}");
+
+    host.replace(&[(44, &balance(9, 5))]);
+    let back = "event: back\ndata: {\"seq\":\"43\"}\n\n";
+    let out = read_until(&mut stream, "\"actor\":\"9\"");
+    assert!(out.contains(back), "{out}");
+
+    // Whoever left before the change, or does not say what it has.
+    for (query, header) in [
+        ("", format!("Last-Event-ID: {id}\r\n")),
+        ("?since=45", String::new()),
+    ] {
+        let mut stream = open_sse_stream(h.addr, query, &header);
+        let out = read_until(&mut stream, "\"actor\":\"9\"");
+        assert!(out.contains(back), "{out}");
+    }
+    // A type that nothing has: the marks alone.
+    let mut stream = open_sse_stream(h.addr, "?since=42&type=voteCast", "");
+    let out = read_until(&mut stream, "event: final");
+    assert!(!out.contains("event: entry"), "{out}");
 }
 
 #[test]
 fn event_stream_without_upstream_is_503() {
-    // The default harness configures no --event-subscribe-addr → no fan-out
-    // → the stream endpoint answers 503 (events disabled), not a hijack.
+    // The default harness configures no --events-addr → the stream endpoint answers 503 (events disabled), not a hijack.
     let h = start_harness();
     let r = get(h.addr, "/v1/events/stream");
     assert_eq!(r.status, 503);
@@ -1070,23 +899,16 @@ fn responses_carry_a_request_id_and_problem_instance() {
     assert_ne!(ok_id, nf_id);
 }
 
-// ---- G4.6 fan-out + soak (no-leak) --------------------------------------
-//
-// NOTE on concurrency scope: the gateway now owns its HTTP stack and serves
-// each connection on its **own** thread (no `tiny_http`), so a long-lived
-// (hijacked) SSE stream pins only its own thread and the effective
-// concurrent-SSE ceiling is the configured `--sse` `max_streams` (a real
-// `503` over cap), not a transport artefact — this closed OQ-GW-14.  These
-// tests exercise a handful of concurrent streams against that bound.
+// ---- G4.6 soak (no leak) -------------------------------------------------
 
 /// Open an authenticated SSE stream (send the request; do not read yet).
-fn open_sse_stream(addr: SocketAddr, since: u64) -> TcpStream {
+fn open_sse_stream(addr: SocketAddr, query: &str, header: &str) -> TcpStream {
     let mut s = TcpStream::connect(addr).expect("connect");
     s.set_read_timeout(Some(Duration::from_secs(3))).ok();
     s.write_all(
         format!(
-            "GET /v1/events/stream?since={since} HTTP/1.1\r\nHost: localhost\r\n\
-             Authorization: Bearer {TOKEN}\r\n\r\n"
+            "GET /v1/events/stream{query} HTTP/1.1\r\nHost: localhost\r\n\
+             Authorization: Bearer {TOKEN}\r\n{header}\r\n"
         )
         .as_bytes(),
     )
@@ -1094,11 +916,11 @@ fn open_sse_stream(addr: SocketAddr, since: u64) -> TcpStream {
     s
 }
 
-/// Read from `stream` until `needle` appears or `deadline` elapses.
-fn read_until(stream: &mut TcpStream, needle: &str, deadline: Duration) -> String {
+/// Read from `stream` until `needle` appears, or for some seconds.
+fn read_until(stream: &mut TcpStream, needle: &str) -> String {
     let mut buf = Vec::new();
     let mut chunk = [0u8; 4096];
-    let end = std::time::Instant::now() + deadline;
+    let end = std::time::Instant::now() + Duration::from_secs(5);
     while std::time::Instant::now() < end {
         match stream.read(&mut chunk) {
             Ok(0) | Err(_) => break,
@@ -1114,59 +936,8 @@ fn read_until(stream: &mut TcpStream, needle: &str, deadline: Duration) -> Strin
 }
 
 /// The harness's live SSE-stream count.
-fn active_streams(h: &SseHarness) -> usize {
+fn active_streams(h: &Harness) -> usize {
     h.state.active_streams.load(Ordering::SeqCst)
-}
-
-/// Poll the live-stream count until it reaches `target` or `deadline`.
-fn wait_active_streams(h: &SseHarness, target: usize, deadline: Duration) -> bool {
-    let end = std::time::Instant::now() + deadline;
-    while std::time::Instant::now() < end {
-        if active_streams(h) == target {
-            return true;
-        }
-        thread::sleep(Duration::from_millis(20));
-    }
-    active_streams(h) == target
-}
-
-/// Wait for the mux to ingest `n` records into the harness ring.
-fn wait_ring_len(h: &SseHarness, n: usize, deadline: Duration) -> bool {
-    let end = std::time::Instant::now() + deadline;
-    while std::time::Instant::now() < end {
-        if ring_len(h) >= n {
-            return true;
-        }
-        thread::sleep(Duration::from_millis(10));
-    }
-    ring_len(h) >= n
-}
-
-#[test]
-fn concurrent_sse_clients_all_receive_the_fan_out() {
-    // The fan-out: ONE shared upstream subscription feeds several concurrent
-    // SSE clients, and every client receives the same records.
-    let mock = MockEventSubscribe::start(vec![event_frame(41, 7), event_frame(42, 9)]);
-    let h = start_sse_harness(mock.addr);
-    assert!(
-        wait_ring_len(&h, 2, Duration::from_secs(3)),
-        "events ingested"
-    );
-
-    let n = 3;
-    let mut clients: Vec<TcpStream> = (0..n).map(|_| open_sse_stream(h.addr, 40)).collect();
-    for client in &mut clients {
-        let out = read_until(client, "id: 42.0", Duration::from_secs(3));
-        assert!(out.contains("HTTP/1.1 200 OK"), "client got the SSE head");
-        assert!(out.contains("id: 41.0"), "client got record 41");
-        assert!(out.contains("id: 42.0"), "client got record 42");
-    }
-    // All clients are live concurrently over the single shared upstream.
-    assert_eq!(active_streams(&h), n);
-
-    drop(clients);
-    drop(h);
-    drop(mock);
 }
 
 #[test]
@@ -1175,33 +946,28 @@ fn repeated_stream_open_close_releases_every_slot_no_leak() {
     // open→close cycles the live-stream count always returns to 0 — slots
     // are never leaked.  A short heartbeat makes a disconnected idle stream's
     // next write fail promptly, so the thread exits + decrements the counter.
-    let mock = MockEventSubscribe::start(vec![event_frame(41, 7)]);
+    let host = MockEvents::start().unwrap();
     let sse = SseConfig {
         heartbeat_secs: 1,
         ..SseConfig::default()
     };
-    let h = start_sse_harness_cfg(mock.addr, sse);
-    assert!(
-        wait_ring_len(&h, 1, Duration::from_secs(3)),
-        "event ingested"
-    );
+    let h = start_harness_events(&host, sse);
 
     for cycle in 0..8 {
         let per_cycle = 3;
-        let clients: Vec<TcpStream> = (0..per_cycle).map(|_| open_sse_stream(h.addr, 0)).collect();
+        let clients: Vec<TcpStream> = (0..per_cycle)
+            .map(|_| open_sse_stream(h.addr, "", ""))
+            .collect();
         assert!(
-            wait_active_streams(&h, per_cycle, Duration::from_secs(3)),
+            wait(|| active_streams(&h) == per_cycle),
             "cycle {cycle}: all {per_cycle} streams admitted"
         );
         // Disconnect every client; each stream's next heartbeat write fails,
         // so it releases its slot.
         drop(clients);
         assert!(
-            wait_active_streams(&h, 0, Duration::from_secs(5)),
+            wait(|| active_streams(&h) == 0),
             "cycle {cycle}: every slot released after disconnect (no leak)"
         );
     }
-
-    drop(h);
-    drop(mock);
 }

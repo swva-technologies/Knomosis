@@ -14,14 +14,13 @@
 # deploymentId + L1 contract addresses, then launches — in dependency order —
 # the CORE read/submit/event stack:
 #
-#   knomosis-host          (L2 sequencer front-end; writes the event log)
+#   knomosis-host          (runs the ledger; serves submissions and its events)
 #   knomosis-l1            (follows the inbox contract; the ledger takes its
 #                           keys, deposits and queued actions from it, and
 #                           opens each turn with them; reads back what was
 #                           posted; posts the turns of your sequencer's seat)
-#   knomosis-event-subscribe (tails the log; serves the SUBSCRIBE stream)
-#   knomosis-indexer       (subscribes; builds the SQLite read model)
-#   knomosis-gateway       (fronts host+subscribe+indexer for Licio; auth on)
+#   knomosis-indexer       (stores what is final in a SQLite read model)
+#   knomosis-gateway       (fronts host+indexer for Licio; auth on)
 #
 # The gateway is served PLAINTEXT for a server-to-server Licio Hono BFF by
 # default (the bearer token stays server-side).  For a browser-direct client,
@@ -43,15 +42,14 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 MANIFEST="${MANIFEST:-${ROOT}/solidity/deployments/sepolia.json}"
 RUNDIR="${RUNDIR:-${ROOT}/.knomosis-l2-run}"
 
-# Binaries.  The Lean `knomosis` binary is shelled to by host and
-# subscribe; the Rust daemons come from the runtime workspace release build.
+# Binaries.  The host runs the Lean `knomosis` binary; the Rust daemons come from the runtime workspace release build.
 KNOMOSIS_BIN="${KNOMOSIS_BIN:-${ROOT}/.lake/build/bin/knomosis}"
 RUST_BIN_DIR="${RUST_BIN_DIR:-${ROOT}/runtime/target/release}"
 
 # Listen addresses (loopback by default — front the gateway with a reverse
-# proxy / the Licio BFF, do not expose the host/subscribe sockets publicly).
+# proxy / the Licio BFF, do not expose the host's sockets publicly).
 HOST_ADDR="${HOST_ADDR:-127.0.0.1:9101}"
-SUBSCRIBE_ADDR="${SUBSCRIBE_ADDR:-127.0.0.1:9102}"
+EVENTS_ADDR="${EVENTS_ADDR:-127.0.0.1:9102}"
 GW_LISTEN="${GW_LISTEN:-127.0.0.1:8080}"
 
 # Gateway bearer token for the Licio BFF.  Auto-generated if unset; written to
@@ -105,7 +103,7 @@ need jq
 [ -n "${L1_BEACON_URL}" ] || die "set L1_BEACON_URL to a beacon node: posted turns are read from it" 2
 [ -f "${MANIFEST}" ] || die "manifest not found: ${MANIFEST} (run 'make deploy-sepolia' first)" 2
 [ -x "${KNOMOSIS_BIN}" ] || die "knomosis binary not found/executable: ${KNOMOSIS_BIN} (run 'lake build')" 2
-for b in knomosis-host knomosis-l1 knomosis-event-subscribe knomosis-indexer knomosis-gateway; do
+for b in knomosis-host knomosis-l1 knomosis-indexer knomosis-gateway; do
     [ -x "${RUST_BIN_DIR}/${b}" ] || die "daemon not found: ${RUST_BIN_DIR}/${b} (run 'cd runtime && cargo build --release')" 2
 done
 
@@ -214,6 +212,7 @@ log "action cost: ${ACTION_COST} budget unit(s)"
 
 HOST_ARGS=(
     --listen "${HOST_ADDR}"
+    --events-listen "${EVENTS_ADDR}"
     --knomosis-log "${EVENT_LOG}"
     --knomosis-binary "${KNOMOSIS_BIN}"
     --deployment-id "${DEPLOYMENT_ID}"
@@ -239,16 +238,7 @@ else
 fi
 spawn l1 "${RUST_BIN_DIR}/knomosis-l1" "${L1_ARGS[@]}"
 
-SUB_ARGS=(
-    --listen "${SUBSCRIBE_ADDR}"
-    --log-path "${EVENT_LOG}"
-    --knomosis-binary "${KNOMOSIS_BIN}"
-    --deployment-id "${DEPLOYMENT_ID}"
-)
-spawn event-subscribe "${RUST_BIN_DIR}/knomosis-event-subscribe" "${SUB_ARGS[@]}"
-wait_tcp "${SUBSCRIBE_ADDR}" || die "event-subscribe did not open ${SUBSCRIBE_ADDR}"
-
-INDEXER_ARGS=(--subscribe "${SUBSCRIBE_ADDR}" --storage "${INDEXER_DB}" "${GENESIS_KEY_ARGS[@]}")
+INDEXER_ARGS=(--subscribe "${EVENTS_ADDR}" --storage "${INDEXER_DB}" "${GENESIS_KEY_ARGS[@]}")
 spawn indexer "${RUST_BIN_DIR}/knomosis-indexer" "${INDEXER_ARGS[@]}"
 # The gateway opens the indexer SQLite in READ-ONLY mode, which fails if the
 # file does not exist yet — wait for the indexer to create it before starting
@@ -258,7 +248,7 @@ wait_file "${INDEXER_DB}" || die "indexer did not create ${INDEXER_DB}"
 GW_ARGS=(
     --listen "${GW_LISTEN}"
     --host-addr "${HOST_ADDR}"
-    --event-subscribe-addr "${SUBSCRIBE_ADDR}"
+    --events-addr "${EVENTS_ADDR}"
     --indexer-db "${INDEXER_DB}"
     --auth-token-file "${TOKEN_FILE}"
     --deployment-id "${DEPLOYMENT_ID}"

@@ -171,7 +171,6 @@ impl Server {
         let handler_config = self.config.handler.clone();
         let kernel = self.config.kernel;
         let kernel_identifier = kernel.identifier().to_string();
-        let kernel_ok_stage = kernel.ok_admission_stage();
         let connection_counter = Arc::new(AtomicUsize::new(0));
         // FQ.3: a process-wide monotonic connection-id source shared by
         // every listener.  Ignored on the FIFO path; the DRR routing key
@@ -181,7 +180,6 @@ impl Server {
 
         tracing::info!(
             kernel = %kernel_identifier,
-            ok_stage = kernel_ok_stage.name(),
             scheduler = scheduler.name(),
             queue_depth = self.config.max_queue_depth,
             max_concurrent_connections = self.config.handler.max_concurrent_connections,
@@ -728,7 +726,8 @@ mod tests {
         assert!(response.len() >= 5, "response too short: {response:?}");
         assert_eq!(response[0], Verdict::Ok.to_byte());
         let reason_len = u32::from_be_bytes([response[1], response[2], response[3], response[4]]);
-        assert_eq!(reason_len, 0); // empty reason for default Ok
+        assert_eq!(reason_len, 1);
+        assert_eq!(&response[5..], b"1"); // the entry it is
 
         // Shutdown.
         stop.store(true, Ordering::Relaxed);

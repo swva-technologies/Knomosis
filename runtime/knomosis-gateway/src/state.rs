@@ -10,15 +10,8 @@
 //! An `Arc<AppState>` is built once at startup ([`crate::http::serve`])
 //! and shared **immutably** across every worker thread in the handler
 //! pool.  It is the seam through which stateful handlers reach
-//! configuration, the read-only indexer storage handle (G1.6b), and the
-//! accepted bearer-token set (G1.4).
-//!
-//! Holding only `Send + Sync` data behind an `Arc` keeps the handler
-//! path lock-free at the gateway level: every worker reads the same
-//! state with no coordination.  (Concurrency *within* the read backend
-//! is bounded by the storage layer's single connection mutex — a
-//! connection-pool refactor is a future throughput optimisation,
-//! OQ-GW-9.)
+//! configuration, the index (G1.6b), and the accepted bearer-token set
+//! (G1.4).
 
 use std::sync::atomic::{AtomicBool, AtomicUsize};
 use std::sync::Arc;
@@ -29,7 +22,7 @@ use knomosis_storage::sqlite::{ReadOnlyOpenOptions, SqliteStorage};
 
 use crate::auth::Auth;
 use crate::config::{Config, IDEMPOTENCY_MAX_ENTRIES};
-use crate::events::fanout::FanoutState;
+use crate::index::Index;
 use crate::rate_limit::RateLimiter;
 use crate::submit::idempotency::IdempotencyCache;
 use crate::submit::pool::HostPool;
@@ -47,7 +40,7 @@ pub enum StateError {
         reason: String,
     },
     /// The `--indexer-db` opened, but its `c/identifier` cell does not match
-    /// `knomosis-indexer/v3` (or is absent) — the gateway is pointed at a
+    /// `knomosis-indexer/v4` (or is absent) — the gateway is pointed at a
     /// foreign / incompatible database whose balances/budgets it would
     /// otherwise misinterpret.  Fail fast at startup rather than serve wrong
     /// data.
@@ -66,20 +59,6 @@ pub enum StateError {
     },
 }
 
-/// The read-side backend: the read-only indexer storage handle that the
-/// balance / budget / pool endpoints query (G1.6b+).
-///
-/// Opened ONCE at startup via `SqliteStorage::open_read_only` (the
-/// G1.6a path — pure `SQLITE_OPEN_READ_ONLY`, so a gateway logic bug
-/// *cannot* mutate the indexer's database).  Shared immutably across
-/// handler threads; the storage layer's internal mutex serialises
-/// concurrent reads.
-#[derive(Debug)]
-pub struct ReadState {
-    /// The read-only handle on the indexer's SQLite database.
-    pub storage: SqliteStorage,
-}
-
 /// Process-wide state shared (immutably) across all handler threads.
 ///
 /// Construction is centralised in [`AppState::new`] so the fallible
@@ -92,9 +71,11 @@ pub struct AppState {
     /// parameters (the deployment id, the action cost, …) from
     /// here as the endpoints that need them land.
     pub config: Config,
-    /// The read backend, present iff `--indexer-db` was configured.
-    /// When `None`, the read endpoints answer `503` (reads disabled).
-    pub reads: Option<ReadState>,
+    /// What the reads and the events are answered from, present iff
+    /// `--indexer-db` was configured.  When `None`, they answer `503`.
+    /// Opened once, `SQLITE_OPEN_READ_ONLY`, so a gateway bug *cannot*
+    /// change the indexer's database.
+    pub index: Option<Arc<Index>>,
     /// The accepted bearer-token set (G1.4).  Empty when no
     /// `--auth-token-file` is configured — **fail-closed**: every
     /// non-exempt request is then denied.
@@ -121,12 +102,6 @@ pub struct AppState {
     /// preflight + decorates every response from it.  `None` emits no CORS
     /// headers (server-side BFF callers only).
     pub cors: Option<crate::cors::CorsPolicy>,
-    /// The shared SSE fan-out ring (G3.4), present iff
-    /// `--event-subscribe-addr` was configured.  `serve` spawns the
-    /// upstream multiplexer ([`crate::events::fanout::mux::Mux`]) feeding
-    /// it; the `GET /v1/events/stream` handlers read it.  `None` makes the
-    /// stream endpoint answer `503` (events disabled).
-    pub fanout: Option<Arc<FanoutState>>,
     /// The count of live SSE streams, bounded by `config.sse.max_streams`
     /// (an over-cap connect is `503`).  Each stream runs on its own thread
     /// and decrements this on exit (G3.5).
@@ -137,7 +112,7 @@ pub struct AppState {
     /// `0` (under a deadline) on graceful shutdown (G4.4).
     pub active_connections: Arc<AtomicUsize>,
     /// The process-wide shutdown flag shared by the listeners' accept loops,
-    /// every connection thread, the mux, and every live SSE stream; setting it
+    /// every connection thread, the event follower, and every live SSE stream; setting it
     /// stops them all (the graceful-shutdown trigger, G4.4).
     pub shutdown: Arc<AtomicBool>,
 }
@@ -155,10 +130,10 @@ impl AppState {
     ///
     /// Returns [`StateError::IndexerOpen`] if the configured indexer
     /// database cannot be opened read-only, [`StateError::IndexerIdentity`]
-    /// if its `c/identifier` cell does not match `knomosis-indexer/v3`, or
+    /// if its `c/identifier` cell does not match `knomosis-indexer/v4`, or
     /// [`StateError::AuthLoad`] if the configured token file cannot be read.
     pub fn new(config: Config) -> Result<Self, StateError> {
-        let reads = match &config.indexer_db {
+        let index = match &config.indexer_db {
             None => None,
             Some(path) => {
                 let storage = SqliteStorage::open_read_only(path, &ReadOnlyOpenOptions::new())
@@ -169,14 +144,14 @@ impl AppState {
                 // Fail fast on a foreign / incompatible database: the
                 // schema-compatible open above does NOT prove this is *the*
                 // indexer's database, so require its `c/identifier` cell to
-                // match `knomosis-indexer/v3` before serving any reads.
+                // match `knomosis-indexer/v4` before serving any reads.
                 verify_identifier(&storage, INDEXER_IDENTIFIER).map_err(|e| {
                     StateError::IndexerIdentity {
                         path: path.display().to_string(),
                         reason: e.to_string(),
                     }
                 })?;
-                Some(ReadState { storage })
+                Some(Arc::new(Index::new(storage)))
             }
         };
         let auth = match &config.auth_token_file {
@@ -197,23 +172,17 @@ impl AppState {
         });
         let idempotency =
             IdempotencyCache::new(config.idempotency_ttl_secs, IDEMPOTENCY_MAX_ENTRIES);
-        // The fan-out ring exists iff an event-subscribe upstream is
-        // configured; `serve` spawns the mux that feeds it.
-        let fanout = config.event_subscribe_addr.map(|_| {
-            FanoutState::with_byte_budget(config.sse.ring_capacity, config.sse.ring_max_bytes)
-        });
         // The browser-CORS policy is parsed once from the validated config.
         let cors = crate::cors::CorsPolicy::from_config(&config);
         Ok(Self {
             config,
-            reads,
+            index,
             auth,
             rate_limiter,
             readiness: crate::system::ReadinessCache::default(),
             host_pool,
             idempotency,
             cors,
-            fanout,
             active_streams: Arc::new(AtomicUsize::new(0)),
             active_connections: Arc::new(AtomicUsize::new(0)),
             shutdown: Arc::new(AtomicBool::new(false)),
@@ -228,35 +197,17 @@ mod tests {
 
     fn config(indexer_db: Option<std::path::PathBuf>) -> Config {
         Config {
-            listen: "127.0.0.1:0".parse().expect("loopback addr"),
-            max_connections: 1,
             indexer_db,
-            action_cost: 1,
-            deployment_id: String::new(),
-            ok_admission_stage: crate::config::AdmissionStage::Finalized,
-            host_addr: None,
-            event_subscribe_addr: None,
-            auth_token_file: None,
-            rate_limit_rps: 0,
-            host_pool_size: 8,
-            host_max_inflight: 8,
-            request_deadline_ms: 5000,
-            idempotency_ttl_secs: 0,
-            sse: crate::config::SseConfig::default(),
-            tls: None,
-            cors_origin: None,
-            log_format: crate::config::LogFormat::Json,
-            dev: false,
-            upstream_subscriptions: 1,
+            ..Config::test_default()
         }
     }
 
-    /// No `--indexer-db` → reads disabled (`reads` is `None`); the open
+    /// No `--indexer-db` → reads disabled (`index` is `None`); the open
     /// succeeds.
     #[test]
     fn no_indexer_db_disables_reads() {
         let state = AppState::new(config(None)).expect("no DB to open");
-        assert!(state.reads.is_none());
+        assert!(state.index.is_none());
     }
 
     /// A non-existent `--indexer-db` path fails fast at startup (the

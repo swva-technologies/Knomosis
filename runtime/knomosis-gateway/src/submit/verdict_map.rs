@@ -31,48 +31,44 @@ use crate::problem::Problem;
 use crate::submit::pool::SubmitError;
 
 /// The OpenAPI `VerdictResponse` body for an `Ok` / `NotAdmissible`
-/// outcome.  `reason` / `admissionStage` / `seq` are present-and-nullable
-/// (the §5 schema's `[string, "null"]`).
+/// outcome.  `reason` and `seq` are present and nullable (the §5 schema's
+/// `[string, "null"]`).
 #[derive(Serialize)]
 struct VerdictDto {
     accepted: bool,
     verdict: &'static str,
     reason: Option<String>,
-    #[serde(rename = "admissionStage")]
-    admission_stage: Option<String>,
+    /// The number of the action's entry in the log.
     seq: Option<String>,
 }
 
-/// Map a host submit result to its HTTP response (§5).  `admission_stage`
-/// is the gateway's configured `okAdmissionStage`, echoed on an `Ok`.
+/// Map a host submit result to its HTTP response (§5).
 #[must_use]
-pub fn map_submit_result(
-    result: Result<VerdictResponse, SubmitError>,
-    admission_stage: &str,
-) -> RouteOutcome {
+pub fn map_submit_result(result: Result<VerdictResponse, SubmitError>) -> RouteOutcome {
     match result {
-        Ok(response) => map_verdict(&response, admission_stage),
+        Ok(response) => map_verdict(&response),
         Err(err) => map_error(&err),
     }
 }
 
 /// Map a successfully-read verdict to its response.
-fn map_verdict(response: &VerdictResponse, admission_stage: &str) -> RouteOutcome {
+fn map_verdict(response: &VerdictResponse) -> RouteOutcome {
     match response.verdict {
-        Verdict::Ok => verdict_body(&VerdictDto {
-            accepted: true,
-            verdict: "Ok",
-            reason: None,
-            admission_stage: Some(admission_stage.to_string()),
-            // The host verdict frame carries no seq today (OQ-GW-6).
-            seq: None,
-        }),
+        Verdict::Ok => match response.reason.parse::<u64>() {
+            Ok(seq) => verdict_body(&VerdictDto {
+                accepted: true,
+                verdict: "Ok",
+                reason: None,
+                seq: Some(seq.to_string()),
+            })
+            .with_header("X-Knomosis-Seq", seq.to_string()),
+            Err(_) => upstream_unavailable("invalid host response: an Ok without a number"),
+        },
         Verdict::NotAdmissible => verdict_body(&VerdictDto {
             accepted: false,
             verdict: "NotAdmissible",
             // An empty reason serialises as null.
             reason: (!response.reason.is_empty()).then(|| response.reason.clone()),
-            admission_stage: None,
             seq: None,
         }),
         // The client's bytes failed to decode at the host — a client error.
@@ -137,7 +133,7 @@ mod tests {
     fn ok(
         result: Result<VerdictResponse, SubmitError>,
     ) -> (u16, serde_json::Value, Vec<(String, String)>) {
-        let o = map_submit_result(result, "Finalized");
+        let o = map_submit_result(result);
         let v = serde_json::from_str(&o.body).unwrap_or(serde_json::Value::Null);
         let headers = o
             .headers
@@ -148,14 +144,17 @@ mod tests {
     }
 
     #[test]
-    fn ok_verdict_is_200_accepted_with_stage() {
-        let (status, v, _) = ok(Ok(VerdictResponse::from_verdict(Verdict::Ok)));
+    fn ok_verdict_is_200_accepted() {
+        let (status, v, _) = ok(Ok(VerdictResponse::with_reason(Verdict::Ok, "13097")));
         assert_eq!(status, 200);
-        assert_eq!(v["accepted"], true);
-        assert_eq!(v["verdict"], "Ok");
-        assert_eq!(v["admissionStage"], "Finalized");
-        assert!(v["reason"].is_null());
-        assert!(v["seq"].is_null());
+        assert_eq!(
+            v,
+            serde_json::json!({
+                "accepted": true, "verdict": "Ok", "reason": null, "seq": "13097",
+            })
+        );
+        let (status, ..) = ok(Ok(VerdictResponse::from_verdict(Verdict::Ok)));
+        assert_eq!(status, 502);
     }
 
     #[test]
@@ -168,7 +167,7 @@ mod tests {
         assert_eq!(v["accepted"], false);
         assert_eq!(v["verdict"], "NotAdmissible");
         assert_eq!(v["reason"], "InsufficientBudget");
-        assert!(v["admissionStage"].is_null());
+        assert!(v["seq"].is_null());
     }
 
     #[test]
@@ -180,10 +179,7 @@ mod tests {
 
     #[test]
     fn parse_error_is_400() {
-        let o = super::map_submit_result(
-            Ok(VerdictResponse::from_verdict(Verdict::ParseError)),
-            "Finalized",
-        );
+        let o = super::map_submit_result(Ok(VerdictResponse::from_verdict(Verdict::ParseError)));
         assert_eq!(o.status, 400);
         assert_eq!(o.content_type, "application/problem+json");
     }
@@ -221,7 +217,7 @@ mod tests {
 
     #[test]
     fn timeout_is_504() {
-        let o = super::map_submit_result(Err(SubmitError::Timeout), "Finalized");
+        let o = super::map_submit_result(Err(SubmitError::Timeout));
         assert_eq!(o.status, 504);
         assert_eq!(o.content_type, "application/problem+json");
     }

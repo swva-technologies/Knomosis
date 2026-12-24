@@ -19,21 +19,21 @@ use serde_json::{json, Value};
 
 use crate::events::decode::hex;
 use crate::http::RouteOutcome;
+use crate::index::Index;
 use crate::reads::{absent, cell, u64_cell, view};
-use crate::state::ReadState;
 
 /// `GET /v1/actors/{actor}`.  An account without a key has no signer, and
 /// one that has not acted yet starts at nonce `"0"`.
 #[must_use]
-pub fn actor_account(reads: &ReadState, actor: u64) -> RouteOutcome {
-    view(reads, |snap, _| account(snap, actor))
+pub fn actor_account(index: &Index, actor: u64) -> RouteOutcome {
+    view(index, |snap, _| account(snap, actor))
 }
 
 /// `GET /v1/addresses/{address}` — the account registered for an L1
 /// address, or `404` while there is none.
 #[must_use]
-pub fn address_account(reads: &ReadState, address: &[u8; 20]) -> RouteOutcome {
-    view(reads, |snap, _| {
+pub fn address_account(index: &Index, address: &[u8; 20]) -> RouteOutcome {
+    view(index, |snap, _| {
         let owner = address_key(address);
         if cell(snap, &owner)?.is_none() {
             return Err(absent(format!(
@@ -80,13 +80,13 @@ mod tests {
             "actorId": "4",
             "signerAddress": "0x7e5f4552091a69125d5dfcb7b8c2659029395bdf",
             "nextNonce": "12",
-            "seq": "42",
+            "seq": "42", "finalSeq": "42", "confirming": false,
         });
         assert_eq!(body(&address_account(&reads, &[7; 20])), account);
         assert_eq!(body(&actor_account(&reads, 4)), account);
         assert_eq!(
             body(&actor_account(&reads, 5)),
-            json!({"actorId": "5", "signerAddress": null, "nextNonce": "0", "seq": "42"})
+            json!({"actorId": "5", "signerAddress": null, "nextNonce": "0", "seq": "42", "finalSeq": "42", "confirming": false})
         );
         let o = address_account(&reads, &[8; 20]);
         assert_eq!(o.status, 404);

@@ -68,7 +68,7 @@ The runtime's content-hash function (`Runtime.Hash.hashBytes` /
 `hashStream`) is built on the `opaque` digests `hashDigest` /
 `hashStreamDigest` (remediation unit HP.1), which carry documented C
 ABI symbol names: `knomosis_hash_bytes` and `knomosis_hash_stream`
-(plus `knomosis_hash_identifier`).  See `docs/abi.md §11`.  Their
+(plus `knomosis_hash_identifier`).  See `docs/abi.md §12`.  Their
 result type `Digest` pairs the bytes with a proof that there are 32
 of them; the proof is erased, so the ABI is a plain `ByteArray`.
 
@@ -421,7 +421,7 @@ lane (`ci-rust.yml`):
     `docs/abi.md` §10.  QUIC, named in the original WU sketch,
     was not pursued.
   * **Rust event subscription protocol (WU 5.7)** — shipped as
-    `knomosis-event-subscribe` (RH-D); wire format in
+    `knomosis-host --events-listen`; wire format in
     `docs/abi.md` §11.
   * **SQLite indexer (WU 5.8)** — shipped as `knomosis-indexer`
     (RH-E.1) over the `knomosis-storage` abstraction (RH-E.0).

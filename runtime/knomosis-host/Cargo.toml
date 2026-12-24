@@ -52,6 +52,8 @@ path = "src/main.rs"
 
 [dependencies]
 knomosis-cli-common = { workspace = true }
+# `knomosis-event-stream` has the frames of the event stream.
+knomosis-event-stream = { path = "../knomosis-event-stream" }
 # `knomosis-kernel-process` runs `knomosis serve`, the Lean kernel.
 knomosis-kernel-process = { path = "../knomosis-kernel-process" }
 # `knomosis-amount` supplies the 256-bit `Amount` this crate's

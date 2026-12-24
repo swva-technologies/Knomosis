@@ -18,9 +18,10 @@ use knomosis_kernel_process::{KernelCommand, KernelProcess, KernelProcessError, 
 
 /// What every script starts with: its frames, and how often it has run.
 const PRELUDE: &str = r#"
-ready() { printf '\000\000\000\011\000\000\000\000\000\000\000\000'; printf "\\00$1"; }
+zeros() { printf '\000\000\000\000\000\000\000'; }
+ready() { printf '\000\000\000\021\000'; zeros; printf "\\00$1"; zeros; printf '\007'; }
 request() { dd bs=1 count="$1" of=/dev/null 2>/dev/null; }
-accept() { printf '\000\000\000\001\000'; }
+accept() { printf '\000\000\000\002\0007'; }
 log=$2
 runs=$(cat "$log.runs" 2>/dev/null || echo 0)
 echo $((runs + 1)) > "$log.runs"
@@ -46,10 +47,12 @@ fn runs(dir: &Path) -> String {
     runs.trim().to_owned()
 }
 
+/// An action's entry is number 7, whether the kernel says so in its answer or
+/// when another one starts.
 fn accepted() -> Reply {
     Reply {
         status: Status::Ok,
-        text: String::new(),
+        text: "7".to_owned(),
     }
 }
 

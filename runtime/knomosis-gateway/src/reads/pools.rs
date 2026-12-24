@@ -18,13 +18,13 @@ use knomosis_indexer::balance::{balance_key, decode_cell};
 use serde_json::json;
 
 use crate::http::RouteOutcome;
+use crate::index::Index;
 use crate::problem::Problem;
 use crate::reads::{cell, read_failed, view};
-use crate::state::ReadState;
 
 /// `GET /v1/pools/{pool}?resource={0|1}`.  An absent cell reads as `"0"`.
 #[must_use]
-pub fn pool_view(reads: &ReadState, pool: u64, resource: u64) -> RouteOutcome {
+pub fn pool_view(index: &Index, pool: u64, resource: u64) -> RouteOutcome {
     if resource > 1 {
         return Problem::new("bad-request", "Bad Request", 400)
             .with_detail(format!(
@@ -32,7 +32,7 @@ pub fn pool_view(reads: &ReadState, pool: u64, resource: u64) -> RouteOutcome {
             ))
             .into_outcome();
     }
-    view(reads, |snap, _| {
+    view(index, |snap, _| {
         let balance = cell(snap, &balance_key(pool, resource))?;
         let balance = decode_cell(pool, resource, balance.as_deref())
             .map_err(|e| read_failed("corrupt pool balance cell", &e))?;
@@ -65,7 +65,7 @@ mod tests {
                     "poolId": pool.to_string(),
                     "resource": resource.to_string(),
                     "balance": balance,
-                    "seq": "42",
+                    "seq": "42", "finalSeq": "42", "confirming": false,
                 })
             );
         }

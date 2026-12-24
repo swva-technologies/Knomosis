@@ -13,8 +13,7 @@
 //! Gated on the Lean binary's presence at `<repo>/.lake/build/bin/
 //! knomosis` (built by `lake build`).  When absent — e.g. the
 //! Rust-only `ci-rust.yml` job, which never builds the Lean side —
-//! these tests SKIP rather than fail, mirroring the
-//! event-subscribe crate's `real_knomosis_*` tests.
+//! these tests SKIP rather than fail.
 //!
 //! These tests need NO signed actions (so the dev binary's `Verify`
 //! opaque returning `false` is irrelevant): the gas-pool genesis wiring

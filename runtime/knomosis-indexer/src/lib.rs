@@ -7,9 +7,11 @@
 
 //! `knomosis-indexer` — RH-E.1.
 //!
-//! Long-running daemon that consumes events from a running
-//! `knomosis-event-subscribe` (RH-D) and maintains a per-(actor,
-//! resource) balance view in a `knomosis-storage` (RH-E.0) database.
+//! Long-running daemon that follows the final entries of
+//! `knomosis-host`'s event stream and maintains views of the ledger in a
+//! `knomosis-storage` (RH-E.0) database.  Nothing in the index is ever
+//! taken back.  The gateway lays the entries that are not final yet over
+//! it, with the same code ([`indexer::stage_entry`]).
 //!
 //! ## What this crate provides
 //!
@@ -28,14 +30,11 @@
 //!   * [`cursor`] — last-processed-seq tracker for idempotent
 //!     restart.  Stored under a reserved meta-key in the same
 //!     `Storage` so the indexer + cursor commit atomically.
-//!   * [`indexer`] — orchestration: subscribe → decode → dispatch
-//!     event to balance view + budget view → checkpoint cursor.
-//!     Each event batch is applied inside a single storage
-//!     transaction so the balance updates, budget updates, and
-//!     cursor advance commit atomically.
-//!   * [`client`] — TCP client for the `knomosis-event-subscribe`
-//!     wire protocol (see `docs/abi.md` §11 and
-//!     `runtime/knomosis-event-subscribe/src/frame.rs`).
+//!   * [`event_log`] — the events themselves, by entry.
+//!   * [`indexer`] — applies an entry's events to every view, stores
+//!     them and advances the cursor, all in one storage transaction.
+//!   * [`daemon`] — follows the host's stream
+//!     (`knomosis-event-stream`, `docs/abi.md` §11).
 //!   * [`config`] — CLI flag parsing for the binary.
 //!
 //! ## Storage layout
@@ -45,6 +44,7 @@
 //! -----------------------------------+---------------------------------+----------------
 //! "b/" + actor(8BE) + resource(8BE)  | balance                         | 32-byte BE
 //! "u/" + actor(8BE)                  | remaining action budget         | 32-byte BE
+//! "e/" + seq(8BE)                    | the entry's events              | see [`event_log`]
 //! "c/cursor"                         | last successfully-processed seq | 8-byte BE u64
 //! "c/identifier"                     | indexer identifier string       | UTF-8 text
 //! ```
@@ -54,12 +54,8 @@
 //!
 //! ## Idempotent restart
 //!
-//! On startup the indexer reads the `c/cursor` key.  If present,
-//! the client subscribes with `resume_from = cursor_value`.  Per
-//! the §11 wire format, the server then sends every event with
-//! `seq > cursor_value`.  After processing each event batch, the
-//! indexer atomically writes the updated balance rows + new
-//! cursor value inside a single `Storage::transaction`.
+//! On startup the indexer reads the `c/cursor` key and subscribes from
+//! there, so the host sends every final entry after it.
 //!
 //! ## Event dispatch
 //!
@@ -111,12 +107,10 @@
 //!   * `unsafe_code = "forbid"`.  Pure-Rust orchestration.
 //!   * Every error path returns a typed enum; no `panic!` on
 //!     attacker-supplied bytes.
-//!   * Subscribe-client reads bounded-length frames; oversize
-//!     frames return a typed error.
+//!   * Frames of the event stream are bounded in length before they are
+//!     read.
 //!   * Database is opened read-write but the wire-format authority
-//!     (knomosis-host) is the only writer to the canonical log; the
-//!     indexer only reads from knomosis-event-subscribe (which itself
-//!     opens the log read-only).
+//!     (knomosis-host) is the only writer to the canonical log.
 //!   * Arithmetic is checked: an overflow or underflow rejects the
 //!     batch with a typed error and leaves every cell unchanged.
 
@@ -125,12 +119,12 @@
 pub mod account;
 pub mod balance;
 pub mod budget_view;
-pub mod client;
 pub mod config;
 pub mod cursor;
 pub mod daemon;
 pub mod decoder;
 pub mod event;
+pub mod event_log;
 pub mod indexer;
 pub mod room;
 pub mod room_view;
@@ -145,7 +139,7 @@ pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 /// The implementation identifier this indexer publishes through
 /// startup diagnostics and the storage's `c/identifier` cell.
 /// Bumped if the storage layout changes incompatibly.
-pub const INDEXER_IDENTIFIER: &str = "knomosis-indexer/v3";
+pub const INDEXER_IDENTIFIER: &str = "knomosis-indexer/v4";
 
 #[cfg(test)]
 mod tests {
@@ -160,7 +154,7 @@ mod tests {
     /// Identifier constant is the documented string.
     #[test]
     fn identifier_constant() {
-        assert_eq!(INDEXER_IDENTIFIER, "knomosis-indexer/v3");
+        assert_eq!(INDEXER_IDENTIFIER, "knomosis-indexer/v4");
     }
 
     /// Version constant non-empty (auto-populated by cargo).

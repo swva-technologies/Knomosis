@@ -266,6 +266,13 @@ pub trait StorageSnapshot {
     ///
     /// See [`StorageError`].
     fn scan(&self, prefix: &[u8]) -> Result<KeyValuePairs, StorageError>;
+
+    /// The first `limit` pairs, in key order, with `from <= key < to`.
+    ///
+    /// # Errors
+    ///
+    /// See [`StorageError`].
+    fn range(&self, from: &[u8], to: &[u8], limit: usize) -> Result<KeyValuePairs, StorageError>;
 }
 
 /// An atomic mutation batch on a [`Storage`].  Mutations are

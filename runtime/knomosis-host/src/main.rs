@@ -15,6 +15,7 @@ use std::sync::Arc;
 
 use knomosis_cli_common::exit::OperatorExitCode;
 use knomosis_host::config::{help_text, parse_args, Config, ConfigError, ParseError};
+use knomosis_host::events::EventListener;
 use knomosis_host::kernel::mock::MockKernel;
 use knomosis_host::kernel::persistent::{KernelSettings, PersistentKernel, PersistentKernelError};
 use knomosis_host::kernel::Kernel;
@@ -145,6 +146,19 @@ fn main() -> ExitCode {
             Ok(l) => builder = builder.unix(l),
             Err(e) => {
                 error!(path = ?path, error = ?e, "Unix bind failed");
+                return ExitCode::from(OperatorExitCode::OperatorAction.as_i32() as u8);
+            }
+        }
+    }
+
+    if let (Some(addr), Some(process)) = (cfg.events_listen, &process) {
+        match EventListener::bind(addr) {
+            Ok(events) => {
+                let process = Arc::clone(process);
+                drop(std::thread::spawn(move || events.serve(&process)));
+            }
+            Err(e) => {
+                error!(addr = %addr, error = ?e, "event listener bind failed");
                 return ExitCode::from(OperatorExitCode::OperatorAction.as_i32() as u8);
             }
         }
@@ -320,7 +334,7 @@ mod tests {
         let script = format!(
             "#!/bin/sh\ncase \"$1\" in\n  hash-check) exit {hash_status} ;;\n  \
              verify-check) exit {verify_status} ;;\nesac\n\
-             printf '\\000\\000\\000\\011\\000\\000\\000\\000\\000\\000\\000\\000\\000'\n\
+             printf '\\000\\000\\000\\021\\000\\000\\000\\000\\000\\000\\000\\000\\000\\000\\000\\000\\000\\000\\000\\000\\000'\n\
              cat > /dev/null\n"
         );
         let status = std::process::Command::new("/bin/sh")

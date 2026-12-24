@@ -3785,19 +3785,11 @@ via Workstream RH — the `runtime/` workspace (see §12's RH rows and
   `extractEvents : (preState, postState, signedAction) → List
   Event` function (per-action event-emission rules documented in
   the file's coverage map).  17 combined test cases.
-- WU 5.7: `runtime/knomosis-event-subscribe/` (Workstream RH-D)
-  materialises the Rust event subscription server.  Tails the
-  Lean transition log via the `tail.rs` reader, extracts events
-  via a Lean `knomosis` subprocess (the wire-format authority), and
-  streams them to TCP subscribers with bounded-lag eviction and
-  resume-from-sequence backfill.  Wire format documented in
-  `docs/abi.md` §11; engineering plan in
-  `docs/dev_history/rust_host_runtime_plan.md` §RH-D.  158 new tests
-  bring the Rust workspace total to 684 at that point.  The
-  `knomosis extract-events` Lean-side subcommand the
-  `SubprocessExtractor` delegates to has since shipped
-  (`Main.lean`, RH-D / GP.6.3); the `MockExtractor` remains for
-  tests + dev.
+- WU 5.7: `knomosis-host --events-listen` streams the events of the log.
+  The kernel process gives them (`Runtime/EventStream.lean`), since it holds
+  the states they are read off.  Every entry is sent at once, and the stream
+  says which are final and when L1 takes others back.  The wire format is
+  `docs/abi.md` §11.
 - WU 5.8: shipped since, as Workstream RH-E — the
   `knomosis-storage` DB layer (RH-E.0) plus the `knomosis-indexer`
   SQLite event indexer (RH-E.1) under `runtime/`.
@@ -5827,8 +5819,7 @@ an `Option` (`none` = the pre-GP.7.4 genesis, `some ⟨mEth, mBold⟩` =
 both halves wired), and the generic `knomosis` subcommands expose
 `--gas-pool-eth-cap` / `--gas-pool-bold-cap` flags that build the
 gas-pool genesis (state + policy) and thread it through `serve` /
-`replay` / `bootstrap` / `snapshot` / `replay-up-to` /
-`extract-events`.  Because the gas-pool genesis
+`replay` / `bootstrap` / `snapshot` / `replay-up-to`.  Because the gas-pool genesis
 `localPolicies` declaration participates in every log entry's
 post-state hash, the config is persisted to a `<log>.gaspoolcfg`
 sidecar (`Runtime/GasPoolSidecar.lean`, like the action-cost

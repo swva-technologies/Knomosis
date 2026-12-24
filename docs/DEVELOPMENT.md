@@ -624,7 +624,6 @@ fail-closed property. The two gates differ in strength:
 .lake/build/bin/knomosis bootstrap /tmp/test.log
 .lake/build/bin/knomosis-replay /tmp/test.log     # reproduces the final StateHash
 .lake/build/bin/knomosis gas-pool-demo            # end-to-end unified-gas-pool deployment
-.lake/build/bin/knomosis extract-events --log /tmp/test.log < /dev/null
 ```
 
 The on-disk frame formats and the full CLI ABI are specified in
@@ -700,8 +699,7 @@ references a real on-chain token (the bridge constructor cross-checks its
 ### 10.6 L2 stack + Licio gateway bring-up
 
 `scripts/knomosis_l2_sepolia_stack.sh` reads the manifest and launches the L2
-daemons (`knomosis-host` → `knomosis-l1` → `knomosis-event-subscribe` →
-`knomosis-indexer` → `knomosis-gateway`), then prints the gateway URL + bearer token for
+daemons (`knomosis-host` → `knomosis-l1` → `knomosis-indexer` → `knomosis-gateway`), then prints the gateway URL + bearer token for
 the [Licio](https://github.com/hatter6822/Licio) BFF. Licio (a React PWA + Hono
 BFF, no chain of its own) integrates against the **gateway** HTTP/JSON + SSE API
 (`docs/api/gateway.openapi.yaml`) — reads, `POST /v1/actions` (opaque

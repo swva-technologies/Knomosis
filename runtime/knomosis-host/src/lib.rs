@@ -27,12 +27,6 @@
 //!     - `persistent::PersistentKernel`, the Lean kernel: one
 //!       long-lived `knomosis serve` process, restarted when it
 //!       fails.
-//!   * [`admission`] — typed `AdmissionStage` ladder (`Received`
-//!     < `LocallyAdmitted` < `Sequenced` < `Finalized`) and
-//!     `AdmissionReceipt` struct.  Lets the kernel API carry
-//!     stage information internally without changing the wire-
-//!     format byte for `Verdict::Ok`; forward-compatible with
-//!     decentralized sequencing.
 //!   * [`queue`] — the worker queue(s).  `BoundedQueue` wraps a
 //!     `sync_channel` with a non-blocking `try_submit` API (the FIFO
 //!     default), returning the `Busy` verdict when full rather than
@@ -209,8 +203,8 @@
 
 #![doc(html_root_url = "https://docs.rs/knomosis-host/0.1.0")]
 
-pub mod admission;
 pub mod config;
+pub mod events;
 pub mod fair;
 pub mod frame;
 pub mod kernel;

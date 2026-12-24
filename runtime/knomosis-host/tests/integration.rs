@@ -122,7 +122,7 @@ fn default_mock_returns_ok() {
     let response = submit_one(addr, b"hello");
     let (verdict, reason) = parse_response(&response);
     assert_eq!(verdict, Verdict::Ok.to_byte());
-    assert!(reason.is_empty());
+    assert_eq!(reason, "1");
 
     join_server(stop, handle);
 }

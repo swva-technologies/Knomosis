@@ -5,21 +5,21 @@
 # under certain conditions. See: https://github.com/swva-technologies/Knomosis/blob/main/LICENSE
 
 # `knomosis-gateway` — Workstream GW.  HTTP/JSON + SSE gateway that
-# fronts the Knomosis binary host (§10), event-subscribe (§11), and
+# fronts the Knomosis binary host (§10), its event stream (§11), and
 # indexer SQLite (§11A) surfaces for browser-facing consumers.  See
 # `docs/dev_history/gateway_integration_plan.md` for the plan and
 # `docs/api/gateway.openapi.yaml` for the contract.
 #
 # The gateway owns its whole HTTP stack — the plaintext + native-TLS accept
 # loops, a strict hand-rolled HTTP/1.1 reader/writer, the routing table,
-# problem responder, governors, reads, submit, and the SSE fan-out — over
+# problem responder, governors, reads, submit, and the SSE streams — over
 # the workspace's rustls 0.23 (no `tiny_http`; see
 # `docs/audits/gateway_http_spike.md` for the original G1.0 decision and the
 # G4.2/G4.6 unification that retired it).
 
 [package]
 name = "knomosis-gateway"
-description = "HTTP/JSON + SSE gateway fronting the Knomosis host, event-subscribe, and indexer surfaces for browser-facing consumers (Workstream GW)."
+description = "HTTP/JSON + SSE gateway fronting the Knomosis host, its event stream, and indexer surfaces for browser-facing consumers (Workstream GW)."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -48,12 +48,10 @@ knomosis-amount = { path = "../knomosis-amount" }
 # The indexer's typed read views (BalanceView) + key/cursor codecs the
 # gateway renders to the JSON contract.
 knomosis-indexer = { path = "../knomosis-indexer" }
-# The host + event-subscribe crates supply the wire `PROTOCOL_VERSION`
-# constants `/v1/info` reports (a single source of truth — no hardcoded
-# version drift).  Both are featherweight (cli-common + thiserror only)
-# and become the submit (G2) / SSE (G3) clients.
+# The host crate supplies the wire `PROTOCOL_VERSION` `/v1/info` reports and
+# the submit client's frames; the stream crate the event client.
 knomosis-host = { path = "../knomosis-host" }
-knomosis-event-subscribe = { path = "../knomosis-event-subscribe" }
+knomosis-event-stream = { path = "../knomosis-event-stream" }
 # Native in-process TLS termination (G4.2) AND the gateway's own HTTP/1.1
 # stack: the workspace-pinned rustls 0.23 (TLS 1.3, the `ring` backend) — the
 # SAME audited stack `knomosis-host` uses.  The gateway owns its whole HTTP
@@ -106,10 +104,7 @@ serde_json = { workspace = true }
 # `tempfile` provides the isolated on-disk SQLite database the reads
 # unit tests seed and open read-only (and the TLS handshake tests' PKI dir).
 tempfile = { workspace = true }
-# `proptest` powers the property tests over the SSE fan-out ring (G3.4):
-# ordering, gap-freeness, seq-group integrity, and watermark correctness
-# against an oracle stream.  Dev-only; the same workspace-pinned crate the
-# host / indexer / event-subscribe property suites use.
+# `proptest` powers the property tests over the HTTP request parser.
 proptest = { workspace = true }
 
 [lints.clippy]

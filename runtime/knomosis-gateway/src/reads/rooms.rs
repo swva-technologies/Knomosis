@@ -21,13 +21,13 @@ use serde_json::json;
 
 use crate::events::decode::{charter, effect, vote_rule};
 use crate::http::RouteOutcome;
+use crate::index::Index;
 use crate::reads::{absent, cell, read_failed, view};
-use crate::state::ReadState;
 
 /// `GET /v1/rooms/{room}`, or `404` where no such room was opened.
 #[must_use]
-pub fn room_view(reads: &ReadState, room: u64) -> RouteOutcome {
-    view(reads, |snap, _| {
+pub fn room_view(index: &Index, room: u64) -> RouteOutcome {
+    view(index, |snap, _| {
         let bytes =
             cell(snap, &room_key(room))?.ok_or_else(|| absent(format!("no room {room}")))?;
         let r = decode_room(&bytes).map_err(|e| read_failed("corrupt room", &e))?;
@@ -45,8 +45,8 @@ pub fn room_view(reads: &ReadState, room: u64) -> RouteOutcome {
 /// `GET /v1/rooms/{room}/proposals/{proposal}`, or `404` where no such
 /// proposal was opened.
 #[must_use]
-pub fn proposal_view(reads: &ReadState, room: u64, proposal: u64) -> RouteOutcome {
-    view(reads, |snap, seq| {
+pub fn proposal_view(index: &Index, room: u64, proposal: u64) -> RouteOutcome {
+    view(index, |snap, marks| {
         let bytes = cell(snap, &proposal_key(room, proposal))?
             .ok_or_else(|| absent(format!("no proposal {proposal} in room {room}")))?;
         let p = decode_proposal(&bytes).map_err(|e| read_failed("corrupt proposal", &e))?;
@@ -56,7 +56,7 @@ pub fn proposal_view(reads: &ReadState, room: u64, proposal: u64) -> RouteOutcom
             "effect": effect(&p.effect),
             "rule": vote_rule(&p.rule),
             "opened": p.opened.to_string(),
-            "turn": turn_of(seq + 1).to_string(),
+            "turn": turn_of(marks.seq + 1).to_string(),
             "electorate": p.electorate.to_string(),
             "approve": p.approve.to_string(),
             "reject": p.reject.to_string(),
@@ -139,7 +139,7 @@ mod tests {
                     "charterRule": rule("1"),
                     "payoutRule": rule("9"),
                 },
-                "seq": "42",
+                "seq": "42", "finalSeq": "42", "confirming": false,
             })
         );
         assert_eq!(
@@ -156,7 +156,7 @@ mod tests {
                 "reject": "1",
                 "abstain": "0",
                 "outcome": "enacted",
-                "seq": "42",
+                "seq": "42", "finalSeq": "42", "confirming": false,
             })
         );
         assert_eq!(room_view(&reads, 9).status, 404);

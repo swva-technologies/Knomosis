@@ -23,6 +23,7 @@
 //! | `--knomosis-binary <PATH>`| optional | Path to the knomosis binary (the Lean kernel)        |
 //! | `--knomosis-log <PATH>`   | optional | The log the kernel writes and serves                |
 //! | `--l1-socket <PATH>`   | with the kernel | Unix socket on which `knomosis-l1` says what L1 has |
+//! | `--events-listen <ADDR>`| optional | TCP address of the event stream (`docs/abi.md` §11) |
 //! | `--deployment-id <H>`  | optional | Hex-encoded deployment id passed to knomosis binary     |
 //! | `--genesis-key <A:HEX>`| optional | Genesis key registry entry, repeatable (forwarded to knomosis) |
 //! | `--action-cost <C>`    | optional | Budget units one action costs (default 1)            |
@@ -132,6 +133,8 @@ pub struct Config {
     pub knomosis_log: Option<PathBuf>,
     /// The socket on which `knomosis-l1` says what L1 has.
     pub l1_socket: Option<PathBuf>,
+    /// Where to serve the event stream.
+    pub events_listen: Option<SocketAddr>,
     /// Hex-encoded deployment id (no `0x` prefix).
     pub deployment_id: Option<String>,
     /// Maximum queue depth.
@@ -234,6 +237,7 @@ impl Config {
             knomosis_binary: None,
             knomosis_log: None,
             l1_socket: None,
+            events_listen: None,
             deployment_id: None,
             max_queue_depth: crate::queue::DEFAULT_MAX_QUEUE_DEPTH,
             max_concurrent_connections: crate::listener::DEFAULT_MAX_CONCURRENT_CONNECTIONS,
@@ -330,6 +334,9 @@ impl Config {
         }
         if self.use_mock_kernel == self.l1_socket.is_some() {
             return Err(ConfigError::L1Socket);
+        }
+        if self.use_mock_kernel && self.events_listen.is_some() {
+            return Err(ConfigError::EventsOfMock);
         }
         // Bounds check on numeric flags.
         if self.max_queue_depth == 0 {
@@ -492,6 +499,9 @@ pub enum ConfigError {
     /// Both `--mock` and `--knomosis-binary` supplied.
     #[error("--mock and --knomosis-binary are mutually exclusive")]
     ConflictingKernelChoice,
+    /// `--events-listen` with the mock kernel.
+    #[error("--mock has no events for --events-listen")]
+    EventsOfMock,
     /// The kernel has no `--l1-socket`, or the mock kernel has one.
     #[error(
         "the kernel takes no action before knomosis-l1 has opened a turn: \
@@ -581,6 +591,23 @@ pub enum ConfigError {
     },
 }
 
+/// The value of a flag that takes an address.
+fn parse_addr<'a>(
+    args: &mut impl Iterator<Item = &'a String>,
+    flag: &str,
+) -> Result<SocketAddr, ParseError> {
+    let value = args
+        .next()
+        .ok_or_else(|| ParseError::MissingValue(flag.into()))?;
+    value
+        .parse()
+        .map_err(|e: std::net::AddrParseError| ParseError::InvalidValue {
+            flag: flag.into(),
+            value: value.clone(),
+            reason: e.to_string(),
+        })
+}
+
 /// Parse command-line arguments into a `Config`.
 ///
 /// `args` is the full argv including `argv[0]` (the binary name);
@@ -613,32 +640,8 @@ pub fn parse_args(args: &[String]) -> Result<Config, ParseError> {
                 })?;
             }
             "--persistent-connections" => cfg.persistent_connections = true,
-            "--listen" => {
-                let value = iter
-                    .next()
-                    .ok_or_else(|| ParseError::MissingValue("--listen".into()))?;
-                let addr = value
-                    .parse::<SocketAddr>()
-                    .map_err(|e| ParseError::InvalidValue {
-                        flag: "--listen".into(),
-                        value: value.clone(),
-                        reason: e.to_string(),
-                    })?;
-                cfg.tcp_listen = Some(addr);
-            }
-            "--tls-listen" => {
-                let value = iter
-                    .next()
-                    .ok_or_else(|| ParseError::MissingValue("--tls-listen".into()))?;
-                let addr = value
-                    .parse::<SocketAddr>()
-                    .map_err(|e| ParseError::InvalidValue {
-                        flag: "--tls-listen".into(),
-                        value: value.clone(),
-                        reason: e.to_string(),
-                    })?;
-                cfg.tls_listen = Some(addr);
-            }
+            "--listen" => cfg.tcp_listen = Some(parse_addr(&mut iter, "--listen")?),
+            "--tls-listen" => cfg.tls_listen = Some(parse_addr(&mut iter, "--tls-listen")?),
             "--tls-cert" => {
                 let value = iter
                     .next()
@@ -674,6 +677,9 @@ pub fn parse_args(args: &[String]) -> Result<Config, ParseError> {
                     .next()
                     .ok_or_else(|| ParseError::MissingValue("--l1-socket".into()))?;
                 cfg.l1_socket = Some(PathBuf::from(value));
+            }
+            "--events-listen" => {
+                cfg.events_listen = Some(parse_addr(&mut iter, "--events-listen")?);
             }
             "--deployment-id" => {
                 let value = iter
@@ -856,6 +862,8 @@ pub fn help_text(program_name: &str) -> String {
          \x20 --knomosis-log <PATH>        The log the kernel writes and serves\n\
          \x20 --l1-socket <PATH>        Socket (mode 0600) on which knomosis-l1 says what L1 has;\n\
          \x20                           the kernel needs it and takes no action before\n\
+         \x20 --events-listen <ADDR>    TCP address of the event stream, for the indexer and\n\
+         \x20                           the gateway (a loopback or private one)\n\
          \x20 --deployment-id <HEX>     32-byte deployment id (hex) passed to knomosis\n\
          \x20 --genesis-key <A:HEX>     Register actor A's 33-byte compressed secp256k1 key\n\
          \x20                           in the genesis registry (repeatable)\n\
@@ -1148,6 +1156,21 @@ mod tests {
             let cfg = parse_args(&args(&flags)).unwrap();
             assert!(matches!(cfg.validate(), Err(ConfigError::L1Socket)));
         }
+    }
+
+    /// The mock kernel has no events to serve.
+    #[test]
+    fn events_need_the_kernel() {
+        let flags = [
+            "--listen",
+            "127.0.0.1:7654",
+            "--mock",
+            "--events-listen",
+            "127.0.0.1:7655",
+        ];
+        let cfg = parse_args(&args(&flags)).unwrap();
+        assert_eq!(cfg.events_listen, Some("127.0.0.1:7655".parse().unwrap()));
+        assert!(matches!(cfg.validate(), Err(ConfigError::EventsOfMock)));
     }
 
     /// Missing kernel choice fails.

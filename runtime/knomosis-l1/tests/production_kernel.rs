@@ -12,19 +12,24 @@
 //! and hash, and [`follow`] tells it what a stand-in for an L1 node has.
 //! No key is there at the start.  An L1 account queues one for itself, pays
 //! for budget with a deposit, and signs actions; then it queues the empty
-//! key, which ends its signatures and not its queued actions.
+//! key, which ends its signatures and not its queued actions.  A subscriber of
+//! the host's events sees each of them at once.  The signed ones are never
+//! posted to L1, so it is told in the end to forget them.
 
 #![cfg(unix)]
 
 mod common;
 mod host;
 
+use std::net::SocketAddr;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use common::{Chain, Log, ADDRESS};
 use host::{freeze, production_binary, replace_key, start, submit, submit_when_open, ACCOUNT};
 use knomosis_action::key::ActionKey;
+use knomosis_event_stream::{EventStream, Frame, Scope, Subscribe};
+use knomosis_host::events::EventListener;
 use knomosis_kernel_process::Query;
 use knomosis_l1::follower::follow;
 use knomosis_l1::inbox::{word, TOPICS, TURN_BLOCKS};
@@ -56,6 +61,48 @@ fn log(is_deposit: bool, turn: u64, first: u64, account: u64, action: &[u8]) -> 
     }
 }
 
+/// What a subscriber of the host's events has.
+struct Reader {
+    stream: EventStream,
+    /// The numbers of the entries it has not been told to forget.
+    entries: Vec<u64>,
+    /// How often it was told to forget some.
+    backs: usize,
+}
+
+impl Reader {
+    fn new(host: SocketAddr, scope: Scope) -> Self {
+        Self {
+            stream: EventStream::connect(host, Subscribe { scope, from: 0 }).unwrap(),
+            entries: Vec::new(),
+            backs: 0,
+        }
+    }
+
+    /// Read until the last frame, or the entry it stands for, is `done`.
+    fn until(&mut self, done: impl Fn(&Frame, &[u64]) -> bool) {
+        let deadline = Instant::now() + Duration::from_mins(1);
+        loop {
+            assert!(Instant::now() < deadline, "the events do not get there");
+            let frame = self.stream.next_frame().unwrap();
+            match &frame {
+                Frame::Entry { seq, events } => {
+                    assert!(!events.is_empty());
+                    self.entries.push(*seq);
+                }
+                Frame::Back { seq } => {
+                    self.entries.retain(|entry| entry <= seq);
+                    self.backs += 1;
+                }
+                Frame::Final { .. } => {}
+            }
+            if done(&frame, &self.entries) {
+                return;
+            }
+        }
+    }
+}
+
 #[test]
 fn keys_and_budget_come_from_l1() {
     let Some(binary) = production_binary() else {
@@ -64,6 +111,11 @@ fn keys_and_budget_come_from_l1() {
     let dir = tempfile::tempdir().unwrap();
     let socket = dir.path().join("l1.sock");
     let (process, addr) = start(&binary, dir.path(), &socket);
+    let events = EventListener::bind("127.0.0.1:0".parse().unwrap()).unwrap();
+    let events_addr = events.local_addr().unwrap();
+    let kernel = Arc::clone(&process);
+    std::thread::spawn(move || events.serve(&kernel));
+    let mut live = Reader::new(events_addr, Scope::Live);
 
     let key = ActionKey::from_private_bytes(&[0x42; 32]).unwrap();
     // `depositWithFee` for the account: 9 units of ETH for it, three gwei for
@@ -99,7 +151,6 @@ fn keys_and_budget_come_from_l1() {
     std::thread::spawn(move || follow(&source, &socket, Duration::from_millis(50), Some(poster)));
     let refused = |reason: &str| (1, reason.to_owned());
     let (no_key, no_budget) = (refused("NotAdmissible"), refused("InsufficientBudget"));
-    let accepted = (0, String::new());
     let root = |position| process.query(Query::StateRoot { position }).unwrap().text;
     // Open a turn, and wait until its entries are in the log.
     let open = |turn: u64| {
@@ -116,9 +167,15 @@ fn keys_and_budget_come_from_l1() {
     open(3);
     assert_eq!(submit_when_open(addr, &freeze(&key, 0)), no_budget);
     open(4);
-    for nonce in 0..2 {
+    // They go behind the inbox's part of the turn, into its second eight slots.
+    for (nonce, seq) in [(0, 4 * TURN_SLOTS + 9), (1, 4 * TURN_SLOTS + 10)] {
+        let accepted = (0, seq.to_string());
         assert_eq!(submit_when_open(addr, &freeze(&key, nonce)), accepted);
     }
+    assert_eq!(
+        submit_when_open(addr, &freeze(&key, 0)),
+        refused("NonceSpent")
+    );
     let other = ActionKey::from_private_bytes(&[0x43; 32]).unwrap();
     assert_eq!(submit_when_open(addr, &freeze(&other, 2)), no_key);
     // The empty key ends the account's signatures, though it has budget
@@ -127,4 +184,28 @@ fn keys_and_budget_come_from_l1() {
     assert_eq!(submit_when_open(addr, &freeze(&key, 2)), no_key);
     let second = 5 * TURN_SLOTS + 1;
     assert_ne!(root(second), root(second + 1));
+
+    // The key, the deposit, two signed actions, the empty key, the transfer.
+    // None is final.
+    live.until(|_, entries| entries.last() == Some(&(second + 1)));
+    assert_eq!((live.entries.len(), live.backs), (6, 0));
+    // L1 has no posting of turn 4, and the key is gone when the ledger comes to
+    // run its actions again.
+    {
+        let mut chain = chain.lock().unwrap();
+        chain.head = 9 * TURN_BLOCKS;
+        chain.finalised = chain.head;
+    }
+    let stays = [3 * TURN_SLOTS, 4 * TURN_SLOTS, 5 * TURN_SLOTS, second].map(|slot| slot + 1);
+    let all_final =
+        |frame: &Frame, _: &[u64]| matches!(frame, Frame::Final { seq } if stays[3] <= *seq);
+    live.until(all_final);
+    assert_eq!((live.entries.as_slice(), live.backs), (stays.as_slice(), 1));
+    assert!(0 < live.backs);
+    let mut later = Reader::new(events_addr, Scope::Final);
+    later.until(all_final);
+    assert_eq!(
+        (later.entries.as_slice(), later.backs),
+        (stays.as_slice(), 0)
+    );
 }

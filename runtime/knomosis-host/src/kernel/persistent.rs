@@ -213,9 +213,9 @@ mod tests {
         std::fs::write(
             &script,
             r#"log=$2; [ -e "$log.done" ] && exit 1; : > "$log.done"
-printf '\000\000\000\011\000\000\000\000\000\000\000\000\000'
+printf '\000\000\000\021\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000'
 request() { dd bs=1 count=6 of=/dev/null 2>/dev/null; }
-request; printf '\000\000\000\001\000'
+request; printf '\000\000\000\002\0007'
 request; printf '\000\000\000\004\001why'
 request; printf '\000\000\000\004\002how'
 request; printf '\000\000\000\004\003who'
@@ -229,7 +229,7 @@ request
             process: Arc::new(KernelProcess::new(command)),
         };
         for (verdict, reason) in [
-            (Verdict::Ok, ""),
+            (Verdict::Ok, "7"),
             (Verdict::NotAdmissible, "why"),
             (Verdict::ParseError, "how"),
             (Verdict::Busy, "who"),

@@ -23,7 +23,7 @@ because the forge suites read most of them too.
 | `signing_input.json`: CBE actions, sign-inputs and signed actions of every live kind, hand-written and generated | `SigningInput.lean` | `knomosis-action/tests/lean_encoders.rs` |
 | `inbox_log.json`: turns of L1 inbox logs, and the ledger's request for each | `InboxLog.lean` | `knomosis-l1/tests/inbox_log.rs` |
 | `policy_table.json` | `PolicyTable.lean` | `knomosis-action/tests/cross_stack_policy_table.rs` |
-| `event_subscribe_cbe.json` | `EventCbe.lean` | `tests/cross_stack_lean_event.rs` in `knomosis-event-subscribe`, `knomosis-indexer` and `knomosis-gateway` |
+| `event_cbe.json` | `EventCbe.lean` | `tests/cross_stack_lean_event.rs` in `knomosis-indexer` and `knomosis-gateway` |
 | `room_records.json` | `RoomRecords.lean` | `tests/lean_rooms.rs` in `knomosis-indexer` |
 
 `lake test` fails when a committed corpus differs from what Lean writes

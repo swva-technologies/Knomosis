@@ -408,7 +408,6 @@ def cmdHelp : IO UInt32 := do
   IO.println "  knomosis [GLOBAL_FLAGS] snapshot         LOG SNAP_PATH"
   IO.println "  knomosis [GLOBAL_FLAGS] withdrawal-proof SNAP_PATH ID"
   IO.println "  knomosis [GLOBAL_FLAGS] replay-up-to      LOG POSITION"
-  IO.println "  knomosis [GLOBAL_FLAGS] extract-events    --log LOG"
   IO.println "  knomosis gas-pool-demo"
   IO.println "  knomosis help"
   IO.println ""
@@ -469,102 +468,6 @@ def cmdHelp : IO UInt32 := do
   IO.println ""
   IO.println "See docs/abi.md for the on-disk and on-wire byte layouts."
   pure 0
-
-/-! ## `extract-events` subcommand (RH-D / WU GP.6.3)
-
-The stdin/stdout streaming driver the off-chain
-`knomosis-event-subscribe::SubprocessExtractor` shells out to.  The
-wire protocol (per `docs/abi.md` §11 / the Rust extractor docstring):
-
-  * **Request** (one per log frame): `8-byte BE seq ‖ 4-byte BE
-    payload-length N ‖ N bytes` where the N bytes are a CBE-encoded
-    `LogEntry` (the on-disk frame payload).
-  * **Response**: `8-byte BE seq (echoed) ‖ 4-byte BE event-count K ‖
-    K × (4-byte BE event-length ‖ Event.encode bytes)`.
-
-The driver is *stateful*: it threads the running `ExtendedState` and
-predecessor hash across requests, reconstructing each frame's post-
-state via `extractEventsStepWith` (the production bridge-aware
-admission path) so the emitted events are byte-identical to the
-runtime's `Loop.processPure` output.  Clean stdin EOF at a frame
-boundary terminates with exit 0; a replay/decode failure exits 1 (no
-silent gaps — the Rust side treats the resulting EOF as an extractor
-error and halts the daemon). -/
-
-/-- Cap on a single request's payload length (16 MiB).  Defends the
-    subprocess against a malformed producer claiming an enormous frame
-    before any allocation. -/
-def maxExtractFrameBytes : Nat := 16 * 1024 * 1024
-
--- The pure wire-framing helpers (`beU64` / `beU32` / `beToNat` /
--- `encodeExtractResponse`) live in `LegalKernel.Runtime.EventStream`
--- (a library module) so they are unit-testable; they are in scope
--- here via `open LegalKernel.Runtime`.
-
-/-- The streaming request/response loop.  Threads `(cs, prevHash,
-    next)` across stdin frames; returns the process exit code. -/
-partial def extractEventsLoop
-    (stdin stdout : IO.FS.Stream) (deploymentId : ByteArray)
-    (policy : AuthorityPolicy)
-    (cs : CommittedState) (prevHash : ContentHash) (next : Nat) : IO UInt32 := do
-  match (← Serve.readExactOrEof stdin 12) with
-  | none => return 0   -- clean EOF at a frame boundary: done.
-  | some header =>
-    let seq := beToNat header 0 8
-    let len := beToNat header 8 4
-    if len > maxExtractFrameBytes then
-      IO.eprintln s!"extract-events: frame at seq {seq} claims {len} bytes (> {maxExtractFrameBytes} cap)"
-      return 1
-    match (← Serve.readExactOrEof stdin len) with
-    | none =>
-      IO.eprintln s!"extract-events: stdin EOF before payload at seq {seq} (expected {len} bytes)"
-      return 1
-    | some payload =>
-      match LogEntry.decode payload.toList with
-      | .error e =>
-        IO.eprintln s!"extract-events: LogEntry decode failed at seq {seq}: {repr e}"
-        return 1
-      | .ok (entry, residual) =>
-        if !residual.isEmpty then
-          IO.eprintln s!"extract-events: {residual.length} trailing byte(s) in frame at seq {seq}"
-          return 1
-        else
-          match extractEventsStepWith Verify deploymentId policy cs prevHash entry next with
-          | .error err =>
-            IO.eprintln s!"extract-events: replay failed at seq {seq}: {repr err}"
-            return 1
-          | .ok (post, events) =>
-            -- Pure, unit-tested wire encoding (see EventStream).
-            stdout.write (encodeExtractResponse seq events)
-            stdout.flush
-            extractEventsLoop stdin stdout deploymentId policy
-              post (LogEntry.hash entry) (entry.position + 1)
-
-/-- Subcommand: `knomosis extract-events --log LOG`.  Streams the
-    deployment-facing `Event`s for each `LogEntry` frame supplied on
-    stdin, in the wire format documented above.
-
-    **State seed.**  Replay starts from `genesis` (the demo genesis +
-    any configured action cost) at `zeroHash` — the fresh-deployment
-    case.  A snapshot-seeded deployment would need the seed threaded
-    in (a future extension; the off-chain extractor today feeds frames
-    from the start of the log).
-
-    **Configuration.**  The `<LOG>` path names the log whose settings
-    the replay runs under (`LogConfig.resolve`); the frames come from
-    stdin.
-
-    **Verification.**  Replay re-checks each signed action via the
-    production `Verify` (real verifier at link time; the Lean-level
-    opaque returns `false`, so the dev binary rejects signed frames —
-    `lake test` exercises the verify-parameterised core with
-    `mockVerify`). -/
-def cmdExtractEvents (cfg : LogConfig) (deploymentId : ByteArray) : IO UInt32 := do
-  let run := cfg.runtimeConfig deploymentId
-  let stdin ← IO.getStdin
-  let stdout ← IO.getStdout
-  extractEventsLoop stdin stdout deploymentId run.policy
-    (.of cfg.genesis) zeroHash 0
 
 /-- Parsed global-flag bundle.  Carries the boolean / optional flag
     values plus the residual argument list (with recognised global
@@ -686,7 +589,6 @@ def logPathOf? : List String → Option String
   | ["replay", log] | ["bootstrap", log] | ["snapshot", log, _] => some log
   | "replay-up-to" :: log :: _ => some log
   | ["serve", log] => some log
-  | ["extract-events", "--log", log] => some log
   | _ => none
 
 /-- The Phase-5 `knomosis` runtime CLI's entry point.  Dispatches on the
@@ -753,10 +655,6 @@ def main (args : List String) : IO UInt32 := do
     warnIfFallbackHash allowFallbackHash
     warnIfNoDeploymentId depId?
     cmdServe (System.FilePath.mk log) cfg depId
-  | ["extract-events", "--log", _] => do
-    warnIfFallbackHash allowFallbackHash
-    warnIfNoDeploymentId depId?
-    cmdExtractEvents cfg depId
   | args =>
     match parseLogQuery args with
     | some (.ok (cmd, log, q)) =>

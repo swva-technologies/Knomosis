@@ -20,9 +20,9 @@ and `docs/economic_incentive_analysis.md`.
 |-----------|------------------|------|
 | **Sequencer / network adaptor** | `knomosis-host` | TCP/TLS/Unix listener; admission + bounded queue + two-tier DRR fair scheduler (`--scheduler drr`); `PersistentKernel` over one `knomosis serve` process |
 | **L1 follower** | `knomosis-l1` | Reads each turn's queue and deposits from the inbox's logs and gives them to the ledger; posts the turns of the operator's seat in blobs |
-| **Event subscription** | `knomosis-event-subscribe` | log-tail reader → `extract-events`; bounded-lag eviction |
-| **Indexer** | `knomosis-indexer` | SQLite event indexer; balance / budget / pool views |
-| **Gateway** | `knomosis-gateway` | HTTP/JSON + SSE BFF fronting host+subscribe+indexer for the Licio client (reads / submit / event stream); fail-closed bearer auth |
+| **Event stream** | `knomosis-host --events-listen` | every entry's events within about a second, with marks for what is final and what L1 took back |
+| **Indexer** | `knomosis-indexer` | the final events in SQLite; balance / budget / pool views |
+| **Gateway** | `knomosis-gateway` | HTTP/JSON + SSE BFF fronting host+indexer for the Licio client (reads / submit / event stream); fail-closed bearer auth |
 | **L1 contracts** | `solidity/src/contracts/` | bridge custody, inbox, claim chain, refuter, admission and step contracts, sequencer stake, identity registry, disaster-recovery multisig, migration |
 | **Runtime CLI** | `knomosis` / `knomosis-replay` | bootstrap, replay, event extraction |
 
@@ -41,7 +41,7 @@ and the SVC step-VM + SC SMT cross-stack corpora.
   │ KnomosisInbox                 │      │   admit → commit         │
   │ KnomosisClaimChain + Refuter  │◄────►│ knomosis-l1              │
   │ KnomosisSequencerStake        │      │ knomosis-indexer (views) │
-  │ AmmDisasterRecoveryMultisig   │      │ knomosis-event-subscribe │
+  │ AmmDisasterRecoveryMultisig   │      │                          │
   └──────────────────────────────┘      └──────────────────────────┘
             ▲   watch + refute                    │ replay/audit
             └──────── watcher, plan unit DG.4b (≥1 independent) ────┘
@@ -176,14 +176,14 @@ and the SVC step-VM + SC SMT cross-stack corpora.
       with relayed batches carrying the chain (plan SQ.5; OQ-H-2 resolved 2026-12-22).
 
 ### 3.7 Client integration (Licio / gateway)
-- [ ] `knomosis-gateway` fronting host + event-subscribe + indexer for the
+- [ ] `knomosis-gateway` fronting host + indexer for the
       Licio BFF (`scripts/knomosis_l2_sepolia_stack.sh` brings up the stack
       from the deployment manifest).
 - [ ] Gateway auth-token file present + **not** world-readable (fail-closed
       deny-all without it); reads open the indexer SQLite `SQLITE_OPEN_READ_ONLY`.
 - [ ] Server-to-server via the Licio Hono BFF (bearer token held server-side),
       OR browser-direct with `--cors-origin http://localhost:5173` + `--tls-listen`.
-- [ ] `/readyz` green (host + event-subscribe + indexer probes) before Licio
+- [ ] `/readyz` green (host, event stream and indexer) before Licio
       points at it.  See `docs/sepolia_deployment_runbook.md` §7–§8 and
       `docs/gateway_runbook.md`.
 

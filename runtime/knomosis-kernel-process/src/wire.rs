@@ -27,8 +27,9 @@ pub enum Status {
     Refused,
     /// The request, or the action in it, does not decode.
     Malformed,
-    /// No action can be placed now, whatever it says: no turn is open, or
-    /// the open one is full.
+    /// Not now, but later.  No action can be placed, whatever it says,
+    /// because no turn is open or the open one is full.  Or the events asked
+    /// for are being worked out.
     Busy,
 }
 
@@ -175,6 +176,121 @@ impl PostingRequest {
     }
 }
 
+/// A point of the log: how many entries come before it, and the hash of the
+/// last of them, which stands for all of them.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct LogPoint {
+    /// How many entries come before it.
+    pub count: u64,
+    /// The hash of the last of them; zero if there is none.
+    pub hash: [u8; 32],
+}
+
+/// The question what events the next entries of the log have.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum EventsRequest {
+    /// From the first entry at this position or a later one on, or from the
+    /// first that is not final if that comes before.
+    Start(u64),
+    /// Behind this point, if the log still has it.  If not, from the first
+    /// entry that is not final.
+    Behind(LogPoint),
+}
+
+impl EventsRequest {
+    /// The kind of request that a payload begins with.
+    pub const KIND: u8 = 5;
+
+    /// The request frame's payload.
+    #[must_use]
+    pub fn payload(&self) -> Vec<u8> {
+        let mut out = vec![Self::KIND];
+        match self {
+            Self::Start(position) => out.extend_from_slice(&position.to_be_bytes()),
+            Self::Behind(point) => {
+                out.extend_from_slice(&point.count.to_be_bytes());
+                out.extend_from_slice(&point.hash);
+            }
+        }
+        out
+    }
+}
+
+/// A log entry's events.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct LoggedEvents {
+    /// The entry's position on L1's list.
+    pub position: u64,
+    /// The entry's hash.
+    pub hash: [u8; 32],
+    /// The CBE bytes of its events.
+    pub events: Vec<Vec<u8>>,
+}
+
+/// The kernel's answer to an [`EventsRequest`].
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct Events {
+    /// The point before the entries: the one asked for, unless the log has
+    /// other entries before it now.
+    pub behind: LogPoint,
+    /// Every entry before this position is final.
+    pub settled: u64,
+    /// The next entries, at most [`MAX_EVENT_ENTRIES`] of them.
+    pub entries: Vec<LoggedEvents>,
+}
+
+/// The most entries that one [`Events`] has (Lean `eventEntries`).  With
+/// fewer it has all there are.
+pub const MAX_EVENT_ENTRIES: usize = 64;
+
+impl Events {
+    /// The point behind the entries.
+    #[must_use]
+    pub fn end(&self) -> LogPoint {
+        self.entries.last().map_or(self.behind, |last| LogPoint {
+            count: self.behind.count + self.entries.len() as u64,
+            hash: last.hash,
+        })
+    }
+
+    /// Read the text of an [`Status::Ok`] reply.
+    ///
+    /// # Errors
+    ///
+    /// The text is something else.
+    pub fn parse(text: &str) -> Result<Self, WireError> {
+        Self::read(text).ok_or(WireError::Protocol("not a list of events"))
+    }
+
+    fn read(text: &str) -> Option<Self> {
+        let hash = |text: &str| hex::decode(text).ok()?.try_into().ok();
+        let mut lines = text.split('\n').map(|line| line.split(' '));
+        let mut words = lines.next()?;
+        let count = words.next()?.parse().ok()?;
+        let settled = words.next()?.parse().ok()?;
+        let behind = LogPoint {
+            count,
+            hash: hash(words.next()?)?,
+        };
+        let entry = |mut words: std::str::Split<'_, char>| {
+            Some(LoggedEvents {
+                position: words.next()?.parse().ok()?,
+                hash: hash(words.next()?)?,
+                events: words
+                    .next()?
+                    .split(',')
+                    .map(|event| hex::decode(event).ok())
+                    .collect::<Option<_>>()?,
+            })
+        };
+        Some(Self {
+            behind,
+            settled,
+            entries: lines.map(entry).collect::<Option<_>>()?,
+        })
+    }
+}
+
 /// The kernel's answer to a [`FollowRequest`] or a [`SettleRequest`].
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct Followed {
@@ -293,8 +409,8 @@ pub fn read_reply(from: &mut impl Read) -> Result<Reply, WireError> {
 #[cfg(test)]
 mod tests {
     use super::{
-        read_reply, read_request, write_reply, write_request, Followed, Reply, Status, WireError,
-        MAX_REQUEST_BYTES,
+        read_reply, read_request, write_reply, write_request, Events, Followed, LogPoint,
+        LoggedEvents, Reply, Status, WireError, MAX_REQUEST_BYTES,
     };
 
     /// What is written is read back, and each status has the byte of
@@ -340,6 +456,42 @@ mod tests {
         );
         for text in ["", "7", "7 4", "7 4 x", "7 4 1 2"] {
             assert!(Followed::parse(text).is_err(), "{text}");
+        }
+    }
+
+    /// A list of events reads back whole or not at all.
+    #[test]
+    fn events_read_by_line() {
+        let (zero, one) = ("00".repeat(32), "01".repeat(32));
+        let empty = Events::parse(&format!("3 3272 {zero}")).unwrap();
+        assert_eq!(
+            (empty.behind.count, empty.settled, empty.entries.len()),
+            (3, 3272, 0)
+        );
+        assert_eq!(empty.end(), empty.behind);
+        let two = Events::parse(&format!("3 0 {zero}\n7 {one} 0a,0b0c\n9 {zero} ff")).unwrap();
+        let first = LoggedEvents {
+            position: 7,
+            hash: [1; 32],
+            events: vec![vec![10], vec![11, 12]],
+        };
+        assert_eq!(two.entries[0], first);
+        assert_eq!(
+            two.end(),
+            LogPoint {
+                count: 5,
+                hash: [0; 32]
+            }
+        );
+        for text in [
+            String::new(),
+            "3 0".to_owned(),
+            "3 0 00".to_owned(),
+            format!("3 0 {zero}\n"),
+            format!("3 0 {zero}\n7 {one}"),
+            format!("3 0 {zero}\n7 {one} 0"),
+        ] {
+            assert!(Events::parse(&text).is_err(), "{text}");
         }
     }
 }

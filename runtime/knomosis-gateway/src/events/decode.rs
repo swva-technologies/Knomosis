@@ -8,15 +8,6 @@
 //! G3.2 event decode → JSON: render a CBE event payload to the §6.2 /
 //! §11A.5 `Event` contract shape.
 //!
-//! **Classification (additive-extension policy, §11.1).**
-//!   * A **known** tag (`0..=24`) is decoded (`knomosis_indexer::decoder`)
-//!     and rendered to typed JSON.  A decode *failure* on a known tag is a
-//!     corruption signal and **fails closed** ([`DecodeError::Corrupt`]) —
-//!     never silently skipped, never mislabelled (§2 principle 7).
-//!   * An **unknown** tag (a retired or future constructor) is forwarded
-//!     verbatim as `type:"unknown"` + base64 `raw` — never rejected.
-//!   * An **unparseable** head fails closed ([`DecodeError::Unparseable`]).
-//!
 //! **§6.2 value rules.**  Big integers (amounts, budget units, nonces) and
 //! ids render as **decimal strings**; byte fields (keys, policies,
 //! the L1 address) as **`0x`-hex**.  Payload keys are the lowerCamelCase of the event's fields;
@@ -26,12 +17,9 @@
 use serde::Serialize;
 use serde_json::{json, Value};
 
-use knomosis_event_subscribe::event_type::EventClass;
-use knomosis_indexer::decoder::decode_event;
+use knomosis_indexer::decoder::{decode_event, DecodeError};
 use knomosis_indexer::event::Event;
 use knomosis_indexer::room::{Charter, Choice, Effect, RoomAction, VoteRule};
-
-use crate::submit::base64;
 
 /// The §6.2 `Event` JSON envelope.
 #[derive(Clone, Debug, Serialize)]
@@ -40,7 +28,7 @@ pub struct EventJson {
     pub seq: String,
     /// 0-based position within the `seq` group.
     pub index: u32,
-    /// The event-type name (§11A.5 registry), or `"unknown"`.
+    /// The name of its kind, which is its Lean constructor.
     #[serde(rename = "type")]
     pub event_type: String,
     /// The subject actor, if the event has one (decimal string).
@@ -51,70 +39,41 @@ pub struct EventJson {
     pub payload: Value,
 }
 
-/// Errors rendering an event to JSON.  A decode failure on a **known** tag
-/// is corruption and fails closed; the consumer drops the SSE stream with
-/// a `decode_error` event / fails the REST page with a problem.
-#[derive(Debug, thiserror::Error)]
-pub enum DecodeError {
-    /// A known-tag payload could not be decoded (truncated / over-long /
-    /// malformed) — a corruption signal.
-    #[error("event decode failed (tag {tag}): {reason}")]
-    Corrupt {
-        /// The known tag whose payload failed to decode.
-        tag: u64,
-        /// The decoder's diagnostic.
-        reason: String,
-    },
-    /// The event head itself could not be parsed.
-    #[error("event head unparseable: {reason}")]
-    Unparseable {
-        /// The head-parse diagnostic.
-        reason: String,
-    },
-}
-
-/// Render an event `payload` to its §6.2 JSON envelope at `(seq, index)`.
+/// The events of entry `seq` in order, or those of the given `types` alone.
 ///
 /// # Errors
 ///
-/// [`DecodeError::Corrupt`] when a recognised tag's payload fails to
-/// decode (fail closed); [`DecodeError::Unparseable`] when the head itself
-/// cannot be parsed.  An unknown (future) tag is **not** an error — it is
-/// forwarded as `type:"unknown"`.
-pub fn render_event(payload: &[u8], seq: u64, index: u32) -> Result<EventJson, DecodeError> {
-    match EventClass::classify(payload) {
-        EventClass::Known(event_type) => {
-            let event = decode_event(payload).map_err(|e| DecodeError::Corrupt {
-                tag: event_type.tag(),
-                reason: e.to_string(),
-            })?;
-            let rendered = render_known(&event);
-            Ok(EventJson {
-                seq: seq.to_string(),
-                index,
-                event_type: event_type.name().to_string(),
-                actor: rendered.actor,
-                resource: rendered.resource,
-                payload: rendered.payload,
-            })
-        }
-        EventClass::Unknown { tag } => Ok(EventJson {
+/// An event that cannot be decoded: nothing of its entry is rendered.
+pub fn render_entry(
+    seq: u64,
+    events: &[Vec<u8>],
+    types: &[String],
+) -> Result<Vec<EventJson>, DecodeError> {
+    let rendered = (0..).zip(events).map(|(index, event)| {
+        let rendered = render_event(&decode_event(event)?);
+        Ok(EventJson {
             seq: seq.to_string(),
             index,
-            event_type: "unknown".to_string(),
-            actor: None,
-            resource: None,
-            payload: json!({ "tag": tag.to_string(), "raw": base64::encode(payload) }),
-        }),
-        EventClass::Unparseable(err) => Err(DecodeError::Unparseable {
-            reason: err.to_string(),
-        }),
-    }
+            event_type: rendered.name.to_string(),
+            actor: rendered.actor,
+            resource: rendered.resource,
+            payload: rendered.payload,
+        })
+    });
+    let wanted = |event: &Result<EventJson, _>| {
+        types.is_empty()
+            || event
+                .as_ref()
+                .is_ok_and(|event| types.contains(&event.event_type))
+            || event.is_err()
+    };
+    rendered.filter(wanted).collect()
 }
 
-/// A rendered known event: its subject `actor` / `resource` (for the
-/// top-level filter fields) and its typed `payload`.
+/// An event's kind, its subject `actor` / `resource` (for the top-level
+/// filter fields) and its typed `payload`.
 struct Rendered {
+    name: &'static str,
     actor: Option<String>,
     resource: Option<String>,
     payload: Value,
@@ -133,7 +92,7 @@ pub(crate) fn hex(bytes: &[u8]) -> String {
 
 /// Render a decoded [`Event`] to its §6.2 payload + subject fields.
 #[allow(clippy::too_many_lines)] // a flat render table; splitting hurts readability
-fn render_known(event: &Event) -> Rendered {
+fn render_event(event: &Event) -> Rendered {
     match *event {
         Event::BalanceChanged {
             resource,
@@ -141,6 +100,7 @@ fn render_known(event: &Event) -> Rendered {
             old_value,
             new_value,
         } => Rendered {
+            name: "balanceChanged",
             actor: Some(actor.to_string()),
             resource: Some(resource.to_string()),
             payload: json!({
@@ -155,6 +115,7 @@ fn render_known(event: &Event) -> Rendered {
             old_nonce,
             new_nonce,
         } => Rendered {
+            name: "nonceAdvanced",
             actor: Some(actor.to_string()),
             resource: None,
             payload: json!({
@@ -164,20 +125,22 @@ fn render_known(event: &Event) -> Rendered {
             }),
         },
         Event::IdentityRegistered { actor, ref key } => Rendered {
+            name: "identityRegistered",
             actor: Some(actor.to_string()),
             resource: None,
             payload: json!({ "actor": actor.to_string(), "key": hex(key) }),
         },
-        // Both revocations carry only their subject actor, so the §6.2
-        // payload shape is identical (the `type` discriminant — set by
-        // the caller from `event_type.name()` — keeps them distinct on
-        // the wire).
         Event::IdentityRevoked { actor } | Event::LocalPolicyRevoked { actor } => Rendered {
+            name: match event {
+                Event::IdentityRevoked { .. } => "identityRevoked",
+                _ => "localPolicyRevoked",
+            },
             actor: Some(actor.to_string()),
             resource: None,
             payload: json!({ "actor": actor.to_string() }),
         },
         Event::TimeRecorded { time } => Rendered {
+            name: "timeRecorded",
             actor: None,
             resource: None,
             payload: json!({ "time": time.to_string() }),
@@ -187,6 +150,7 @@ fn render_known(event: &Event) -> Rendered {
             recipient,
             amount,
         } => Rendered {
+            name: "rewardIssued",
             actor: Some(recipient.to_string()),
             resource: Some(resource.to_string()),
             payload: json!({
@@ -202,6 +166,7 @@ fn render_known(event: &Event) -> Rendered {
             ref recipient_l1,
             withdrawal_id,
         } => Rendered {
+            name: "withdrawalRequested",
             actor: Some(sender.to_string()),
             resource: Some(resource.to_string()),
             payload: json!({
@@ -218,6 +183,7 @@ fn render_known(event: &Event) -> Rendered {
             amount,
             deposit_id,
         } => Rendered {
+            name: "depositCredited",
             actor: Some(recipient.to_string()),
             resource: Some(resource.to_string()),
             payload: json!({
@@ -228,6 +194,7 @@ fn render_known(event: &Event) -> Rendered {
             }),
         },
         Event::LocalPolicyDeclared { actor, ref policy } => Rendered {
+            name: "localPolicyDeclared",
             actor: Some(actor.to_string()),
             resource: None,
             payload: json!({ "actor": actor.to_string(), "policy": hex(policy) }),
@@ -239,6 +206,7 @@ fn render_known(event: &Event) -> Rendered {
             units,
             deposit_id,
         } => Rendered {
+            name: "depositWithFeeCredited",
             actor: Some(recipient.to_string()),
             resource: Some("0".to_string()),
             payload: json!({
@@ -255,6 +223,7 @@ fn render_known(event: &Event) -> Rendered {
             units,
             amount,
         } => Rendered {
+            name: "actionBudgetTopUp",
             actor: Some(recipient.to_string()),
             resource: Some("0".to_string()),
             payload: json!({
@@ -269,6 +238,7 @@ fn render_known(event: &Event) -> Rendered {
             sequencer,
             amount,
         } => Rendered {
+            name: "gasPoolClaim",
             actor: Some(sequencer.to_string()),
             resource: Some(resource.to_string()),
             payload: json!({
@@ -278,6 +248,7 @@ fn render_known(event: &Event) -> Rendered {
             }),
         },
         Event::BudgetConsumed { actor, amount } => Rendered {
+            name: "budgetConsumed",
             actor: Some(actor.to_string()),
             resource: None,
             payload: json!({ "actor": actor.to_string(), "amount": amount.to_string() }),
@@ -288,6 +259,7 @@ fn render_known(event: &Event) -> Rendered {
             reserve_actor,
             pool_actor,
         } => Rendered {
+            name: "ammReservesReclaimed",
             actor: Some(pool_actor.to_string()),
             resource: Some(resource.to_string()),
             payload: json!({
@@ -308,6 +280,7 @@ fn render_known(event: &Event) -> Rendered {
             amount_out,
             reserve_actor,
         } => Rendered {
+            name: "reserveSwapExecuted",
             actor: Some(user.to_string()),
             resource: None,
             payload: json!({
@@ -326,6 +299,7 @@ fn render_known(event: &Event) -> Rendered {
             reserve_actor,
             deposit_id,
         } => Rendered {
+            name: "reserveSeeded",
             actor: Some(reserve_actor.to_string()),
             resource: Some(resource.to_string()),
             payload: json!({
@@ -344,6 +318,14 @@ fn render_known(event: &Event) -> Rendered {
             payload["signer"] = signer.to_string().into();
             payload["room"] = room.to_string().into();
             Rendered {
+                name: match action {
+                    RoomAction::Open { .. } => "roomOpened",
+                    RoomAction::SetRole { .. } => "roleSet",
+                    RoomAction::Propose { .. } => "proposalOpened",
+                    RoomAction::CastVote { .. } => "voteCast",
+                    RoomAction::CancelProposal { .. } => "proposalCancelled",
+                    RoomAction::Enact { .. } => "proposalEnacted",
+                },
                 actor: Some(signer.to_string()),
                 resource: None,
                 payload,
@@ -430,9 +412,8 @@ fn room_action(action: &RoomAction) -> Value {
 
 #[cfg(test)]
 mod tests {
-    use super::{render_event, DecodeError, EventJson};
+    use super::{render_entry, DecodeError, EventJson};
     use knomosis_amount::Amount;
-    use knomosis_event_subscribe::event_type::ALL_EVENT_TYPES;
     use knomosis_indexer::decoder::encode_event;
     use knomosis_indexer::event::Event;
     use knomosis_indexer::room::{Charter, Choice, Effect, RoomAction, VoteRule};
@@ -440,8 +421,8 @@ mod tests {
 
     /// Encode an `Event`, render the bytes, and return the JSON value.
     fn render(event: &Event) -> EventJson {
-        let bytes = encode_event(event);
-        render_event(&bytes, 104_233, 0).expect("renders")
+        let mut events = render_entry(104_233, &[encode_event(event)], &[]).expect("renders");
+        events.remove(0)
     }
 
     #[test]
@@ -509,20 +490,6 @@ mod tests {
         assert_eq!(json.payload["withdrawalId"], "4");
     }
 
-    #[test]
-    fn every_known_tag_renders_with_its_registry_name() {
-        // A representative value per tag, asserting each renders without
-        // error and carries the registry type name.  Constructed by
-        // round-tripping a default-ish event through the real encoder.
-        let samples: Vec<Event> = sample_events();
-        assert_eq!(samples.len(), ALL_EVENT_TYPES.len(), "one sample per tag");
-        for (event, ty) in samples.iter().zip(ALL_EVENT_TYPES) {
-            let json = render(event);
-            assert_eq!(json.event_type, ty.name(), "tag {}", ty.tag());
-            assert!(json.payload.is_object());
-        }
-    }
-
     /// Golden §6.2 pin: every event tag renders to its **exact** contract
     /// envelope — the denormalised `actor` / `resource` subject *and* the
     /// full typed `payload` (key names + value formats: bigints/ids as
@@ -540,26 +507,30 @@ mod tests {
     fn every_tag_pins_the_full_v62_envelope() {
         let samples = sample_events();
         let expected = expected_envelopes();
-        assert_eq!(
-            samples.len(),
-            expected.len(),
-            "one expected envelope per tag"
-        );
-        assert_eq!(samples.len(), ALL_EVENT_TYPES.len(), "one sample per tag");
-        for ((event, ty), (actor, resource, payload)) in
-            samples.iter().zip(ALL_EVENT_TYPES).zip(expected)
-        {
+        assert_eq!(samples.len(), expected.len(), "one envelope per tag");
+        for (event, (actor, resource, payload)) in samples.iter().zip(expected) {
             let json = render(event);
-            assert_eq!(json.event_type, ty.name(), "tag {} type", ty.tag());
-            assert_eq!(json.actor.as_deref(), actor, "tag {} actor", ty.tag());
-            assert_eq!(
-                json.resource.as_deref(),
-                resource,
-                "tag {} resource",
-                ty.tag()
-            );
-            assert_eq!(json.payload, payload, "tag {} payload", ty.tag());
+            assert_eq!(json.actor.as_deref(), actor, "{event:?} actor");
+            assert_eq!(json.resource.as_deref(), resource, "{event:?} resource");
+            assert_eq!(json.payload, payload, "{event:?} payload");
         }
+    }
+
+    /// A type filter leaves the numbering alone, and one broken event spoils
+    /// its entry whatever is asked for.
+    #[test]
+    fn an_entry_renders_whole_or_filtered() {
+        let mut entry: Vec<_> = sample_events().iter().take(3).map(encode_event).collect();
+        let indices = |types: &[&str]| {
+            let types: Vec<_> = types.iter().map(ToString::to_string).collect();
+            let events = render_entry(7, &entry, &types)?;
+            Ok::<_, DecodeError>(events.iter().map(|e| e.index).collect::<Vec<_>>())
+        };
+        assert_eq!(indices(&[]).unwrap(), [0, 1, 2]);
+        assert_eq!(indices(&["identityRegistered", "voteCast"]).unwrap(), [2]);
+        entry[1].pop();
+        let one = ["balanceChanged".to_owned()];
+        assert!(render_entry(7, &entry, &one).is_err());
     }
 
     /// The expected §6.2 `(actor, resource, payload)` for each tag, in tag
@@ -662,43 +633,6 @@ mod tests {
                 json!({"signer":"7","room":"1","proposal":"0","effect":{"kind":"payout","resource":"1","recipient":"9","amount":"40"}}),
             ),
         ]
-    }
-
-    #[test]
-    fn unknown_tag_is_forwarded_as_base64_raw() {
-        // A well-formed 9-byte CBE uint head (the 0x00 marker byte + an
-        // 8-byte little-endian tag) carrying a future tag
-        // classifies Unknown → forwarded verbatim, never rejected.
-        let mut payload = vec![0x00];
-        payload.extend_from_slice(&99u64.to_le_bytes());
-        let json = render_event(&payload, 7, 2).expect("forwards unknown");
-        assert_eq!(json.event_type, "unknown");
-        assert_eq!(json.payload["tag"], "99");
-        assert_eq!(json.payload["raw"], crate::submit::base64::encode(&payload));
-        assert!(json.actor.is_none());
-        assert!(json.resource.is_none());
-    }
-
-    #[test]
-    fn corrupt_known_tag_fails_closed() {
-        // A valid 9-byte head for tag 0 (balanceChanged) with NO field
-        // bytes following: a decode failure on a KNOWN tag is corruption,
-        // never silently skipped or mislabelled (§2 principle 7).
-        let payload = vec![0x00; 9]; // head tag 0, zero-length body
-        assert!(matches!(
-            render_event(&payload, 1, 0),
-            Err(DecodeError::Corrupt { tag: 0, .. })
-        ));
-    }
-
-    #[test]
-    fn empty_payload_is_unparseable() {
-        // Too short to even hold a 9-byte head → Unparseable, not Corrupt
-        // (we cannot attribute a tag to it).
-        assert!(matches!(
-            render_event(&[], 1, 0),
-            Err(DecodeError::Unparseable { .. })
-        ));
     }
 
     /// One sample event per tag, in tag order.

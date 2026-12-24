@@ -11,13 +11,10 @@
 LegalKernel.Encoding.Event — the §8.9.2 `Event` CBE codec.
 
 Defines the canonical wire encoding of the deployment-facing
-`Events.Event` inductive: the byte sequence the `knomosis
-extract-events` subcommand emits per event, and the off-chain
-event-subscription server (`knomosis-event-subscribe`) streams to
-subscribers.  Until this module, the `Event` wire format was
-*assumed* by the Rust consumers (`knomosis-indexer::decoder` decodes
-it; `knomosis-event-subscribe::event_type` peeks its leading tag)
-but had no Lean-side authority.  This module IS that authority.
+`Events.Event` inductive: the bytes of an event in the event stream of
+`knomosis-host` (docs/abi.md §11).  This module is the format's
+authority; the Rust decoder (`knomosis-indexer::decoder`) is held to it by
+the `event_cbe.json` corpus.
 
 **Layout.**  Each `Event` is encoded as a constructor-tag uint
 (matching `Event.tag`, frozen indices 0..22) followed by the

@@ -18,7 +18,7 @@
 
 use knomosis_amount::Amount;
 use knomosis_indexer::event::Event;
-use knomosis_indexer::indexer::{Indexer, IndexerError, INDEXER_MAX_BATCH_EVENTS};
+use knomosis_indexer::indexer::{Indexer, IndexerError};
 use knomosis_storage::sqlite::SqliteStorage;
 use knomosis_storage::storage::{
     KeyValuePairs, Storage, StorageError, StorageSnapshot, StorageTransaction,
@@ -245,52 +245,4 @@ fn cascading_failure_poisons_indexer() {
         }],
     );
     assert!(matches!(result, Err(IndexerError::Poisoned)));
-}
-
-/// **Audit-regression H-2 (BatchTooLarge)**: a batch exceeding
-/// `INDEXER_MAX_BATCH_EVENTS` is rejected with a typed error.
-#[test]
-fn batch_too_large_rejected() {
-    let storage = SqliteStorage::open_in_memory().unwrap();
-    let mut indexer = Indexer::open(&storage).unwrap();
-    let events: Vec<Event> = (0..=INDEXER_MAX_BATCH_EVENTS as u64)
-        .map(|i| Event::BalanceChanged {
-            resource: 0,
-            actor: i,
-            old_value: Amount::from_u64(0),
-            new_value: Amount::from(i),
-        })
-        .collect();
-    assert_eq!(events.len(), INDEXER_MAX_BATCH_EVENTS + 1);
-
-    match indexer.apply_batch(1, &events) {
-        Err(IndexerError::BatchTooLarge { size, max }) => {
-            assert_eq!(size, INDEXER_MAX_BATCH_EVENTS + 1);
-            assert_eq!(max, INDEXER_MAX_BATCH_EVENTS);
-        }
-        other => panic!("expected BatchTooLarge, got {other:?}"),
-    }
-
-    // Cursor unchanged.
-    assert_eq!(indexer.cursor(), 0);
-    // A batch at the limit is fine.
-    let events_at_limit: Vec<Event> = (0..INDEXER_MAX_BATCH_EVENTS as u64)
-        .map(|i| Event::BalanceChanged {
-            resource: 0,
-            actor: i,
-            old_value: Amount::from_u64(0),
-            new_value: Amount::from(i),
-        })
-        .collect();
-    assert_eq!(events_at_limit.len(), INDEXER_MAX_BATCH_EVENTS);
-    indexer.apply_batch(1, &events_at_limit).unwrap();
-    assert_eq!(indexer.cursor(), 1);
-}
-
-/// **Bound constant pinned**.  Regression: changing this without
-/// the wire-protocol upstream changing first would be a real
-/// problem.
-#[test]
-fn max_batch_constant_pinned() {
-    assert_eq!(INDEXER_MAX_BATCH_EVENTS, 1024);
 }

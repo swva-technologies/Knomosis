@@ -77,7 +77,7 @@ def turnFrame (turn : Nat) (parts : List (Nat × (List Stream ⊕ Nat × Action)
     | .inr (account, action) => entryBytes slot account (encodeShortAction action)
 
 /-- Run a server on these requests; its exit code and replies, the ready
-    frame's entry count first. -/
+    frame's entry count first.  That frame also names the last entry. -/
 def talk (sv : Server) (requests : List ByteArray) : IO (UInt32 × Nat × List (UInt8 × String)) := do
   let input ← IO.mkRef { data := requests.foldl (fun acc r => acc ++ beU32 r.size ++ r) .empty }
   let output ← IO.mkRef {}
@@ -90,8 +90,9 @@ def talk (sv : Server) (requests : List ByteArray) : IO (UInt32 × Nat × List (
     replies := (bytes.get! (at_ + 4), bytes.extract (at_ + 5) (at_ + 4 + len)) :: replies
     at_ := at_ + 4 + len
   match replies.reverse with
-  | (0, count) :: rest =>
-    return (code, beToNat count 0 8, rest.map fun (s, b) => (s, String.fromUTF8! b))
+  | (0, ready) :: rest =>
+    assertEq (sv.history.entries.back?.elim 0 (·.position + 1)) (beToNat ready 8 8) "last entry"
+    return (code, beToNat ready 0 8, rest.map fun (s, b) => (s, String.fromUTF8! b))
   | _ => throw <| IO.userError "no ready frame"
 
 /-- Run `body` with a log path in a directory of its own. -/
@@ -112,17 +113,21 @@ def serverOn (log : System.FilePath) : IO Server := do
     return sv
   | .error e => throw <| IO.userError s!"log refused: {e}"
 
-/-- Submit `n` transfers to a fresh log and end the session. -/
-def writeLog (log : System.FilePath) (n : Nat) : IO Unit := do
-  let (code, _, replies) ← talk (← serverOn log) ((transfers n).map (request 0 ∘ bytesOf))
-  assertEq (0 : UInt32) code "exit code"
-  assertEq (List.replicate n ((0 : UInt8), "")) replies "every transfer accepted"
-
 /-- The log's entries. -/
 def entriesOf (log : System.FilePath) : IO (Array LogEntry) := do
   match ← readAllEntries log with
   | .ok (entries, _, none) => return entries.toArray
   | _ => throw <| IO.userError "log does not read back whole"
+
+/-- The answers to the submissions that made these entries: their numbers. -/
+def accepted (entries : Array LogEntry) : List (UInt8 × String) :=
+  entries.toList.map fun e => (0, s!"{e.position + 1}")
+
+/-- Submit `n` transfers to a fresh log and end the session. -/
+def writeLog (log : System.FilePath) (n : Nat) : IO Unit := do
+  let (code, _, replies) ← talk (← serverOn log) ((transfers n).map (request 0 ∘ bytesOf))
+  assertEq (0 : UInt32) code "exit code"
+  assertEq (accepted (← entriesOf log)) replies "every transfer accepted"
 
 /-- The root entry `i` records, in hex. -/
 def rootAt (entries : Array LogEntry) (i : Nat) : String :=
@@ -150,6 +155,8 @@ def requestsDecode : TestCase := {
     ok (turnFrame 2 [] 8 60) (.follow 2 8 60 []) "an empty start of a turn"
     ok (request 3 (beU64 2 ++ beU32 8)) (.posting 2 8) "a posting"
     ok (question 4 [7]) (.settle 7) "a settled turn"
+    ok (question 5 [7]) (.events (.start 7)) "the events from a position on"
+    ok (question 5 [7] ++ zeroHash) (.events (.behind 7 zeroHash)) "the events behind an entry"
     -- An element that no slot has makes its slot nothing, as in the contract.
     let raw := ByteArray.mk #[0] ++ beU64 3 ++ beU32 1 ++ ByteArray.mk (Array.replicate 128 1)
     ok (turnHead 2 3272 0 ++ raw) (.follow 2 3272 0 [(6547, .posted [[]])]) "a slot with other bytes"
@@ -161,7 +168,7 @@ def requestsDecode : TestCase := {
         (.follow 2 16 60 [(6556, .queued 7 .revokeLocalPolicy)]) s!"{junk}: no action"
     for (frame, what) in [(.empty, "empty"), (question 1 [], "no position"),
         (question 1 [1, 2], "two"), (question 3 [1], "no first slot"),
-        (question 4 [], "no settled turn"), (question 5 [1], "unknown kind"), (question 2 [], "no turn"),
+        (question 4 [], "no settled turn"), (question 6 [1], "unknown kind"), (question 5 [1, 2], "a short hash"), (question 2 [], "no turn"),
         (turnFrame 2 [(9, .inl [slot]), (9, .inl [slot])], "a slot twice"),
         (turnFrame 2 [(3271, .inl [slot, slot])], "slots past the turn"),
         (turnFrame 2 [(3272, .inr (7, .revokeLocalPolicy))], "an entry past the turn"),
@@ -186,14 +193,14 @@ def sessionMatchesColdReplay : TestCase := {
       (sts.map (request 0 ∘ bytesOf) ++ refused ++ overBudget ++ positions.map (question 1 [·]))
     assertEq (0 : UInt32) code "exit code"
     assertEq 0 held "a new log holds nothing"
-    assertEq (List.replicate 10 ((0 : UInt8), "")) (replies.take 10) "accepted"
     let rest := replies.drop 10
-    assertEq (some ((1 : UInt8), "NotAdmissible")) rest[0]? "a replayed action"
+    assertEq (some ((1 : UInt8), "NonceSpent")) rest[0]? "a replayed action"
     assertEq (some (2 : UInt8)) (rest[1]?.map (·.1)) "bytes that are no action"
     assertEq (some ((2 : UInt8), "unknown request")) rest[2]? "an unknown kind"
     assertEq (some ((1 : UInt8), "InsufficientBudget")) rest[3]? "past the budget"
     let entries ← entriesOf log
     assertEq 10 entries.size "only the accepted actions are logged"
+    assertEq (accepted entries) (replies.take 10) "accepted"
     assertEq (positions.map fun p => ((0 : UInt8), coldAnswer entries p)) (rest.drop 4) "answers"
     assertEq (rootAt entries 9) (coldAnswer entries 1000) "after the log, its last state"
 }
@@ -243,7 +250,7 @@ def restartFromSnapshot : TestCase := {
     let (_, held, replies) ← talk sv (next ++ [question 1 [7]])
     assertEq 6 held "ready with the log's entries"
     let entries ← entriesOf log
-    assertEq [((0 : UInt8), ""), (0, rootAt entries 6)] replies
+    assertEq (accepted (entries.extract 6 7) ++ [(0, rootAt entries 6)]) replies
       "the next action is accepted on top"
 }
 
@@ -365,6 +372,78 @@ def settledTurnsStay : TestCase := {
     assertEq [((0 : UInt8), "1 0 0")] (← answers [nothing]) "a file of another log"
 }
 
+/-- What a reader gets of `entries` from the first `count` on, worked out from
+    genesis. -/
+def eventsFrom (entries : Array LogEntry) (count final : Nat) : String :=
+  let history : History := { genesis := es0, interval := 0, entries }
+  let stateBehind (k : Nat) : ExtendedState :=
+    match history.stateAt cfg k with
+    | .ok (cs, _) => cs.state
+    | .error _ => ExtendedState.empty
+  let line (k : Nat) (e : LogEntry) : String :=
+    let events := Events.extractEvents (stateBehind k) (stateBehind (k + 1)) e.action
+    let texts := events.map fun e => HexFormat.bytesHex ⟨(Encodable.encode e).toArray⟩
+    s!"\n{e.position} {HexFormat.bytesHex e.hash} {",".intercalate texts}"
+  let rest := (entries.extract count (count + eventEntries)).toList
+  let lines := (List.range rest.length).zipWith (fun i e => line (count + i) e) rest
+  s!"{count} {final} {HexFormat.bytesHex (history.prevHashAt count)}" ++ String.join lines
+
+/-- A reader gets every entry's events, deposits' too, and what it has read
+    is not worked out again for it. -/
+def readersGetEvents : TestCase := {
+  name := "a reader gets the events of every entry, in order"
+  body := withLog fun log => do
+    let entries := [(0, .inr (0, .deposit 1 20 9 0)), (8, .inr (20, .transfer 1 20 10 2))]
+    let .ok sv ← openLog cfg es0 log interval | throw <| IO.userError "log refused"
+    let requests := turnFrame 0 entries 16 60 :: (transfers 9).map (request 0 ∘ bytesOf)
+    let sv ← requests.foldlM (fun sv r => return (← handle sv r).1) sv
+    let all := sv.history.entries
+    let behind (k : Nat) := question 5 [k] ++ sv.history.prevHashAt k
+    let (_, _, replies) ← talk sv [question 5 [0], behind all.size, behind 3, question 5 [9]]
+    assertEq [((0 : UInt8), eventsFrom all 0 0), (0, eventsFrom all all.size 0),
+      (0, eventsFrom all 3 0), (0, eventsFrom all 0 0)] replies "replies"
+    -- A reader that goes on steps from the state kept for it, not from genesis.
+    let (sv, _) ← handle sv (question 5 [0])
+    let kept := sv.readers.map fun r => (r.count, r.hash.toList)
+    assertEq [(all.size, (sv.history.prevHashAt all.size).toList)] kept "the state behind the last"
+}
+
+/-- When the log parts from what a reader has read, the reader goes back to
+    what is final, and it starts nowhere past that. -/
+def readersGoBack : TestCase := {
+  name := "a reader goes back to what is final when the log changes"
+  body := withLog fun log => do
+    let pay (k : Nat) := posted (.transfer 1 10 20 1) 10 k
+    let turn (t : Nat) (ks : List Nat) := turnFrame t [(0, .inl (ks.map pay).flatten)]
+    let told := [turn 0 [0, 1], question 4 [1], turn 1 [2, 3]]
+    let sv ← told.foldlM (fun sv r => return (← handle sv r).1) (← serverOn log)
+    let before := sv.history.entries
+    let behindAll := question 5 [4] ++ sv.history.prevHashAt 4
+    let (sv, reply) ← handle sv behindAll
+    assertEq (eventsFrom before 4 3272) (String.fromUTF8! reply.body) "nothing new"
+    let (sv, _) ← handle sv (turn 1 [2])
+    let after := sv.history.entries
+    assertEq (3, 4) (after.size, before.size) "an entry less"
+    let (_, _, replies) ← talk sv [behindAll, question 5 [6000], question 5 [1]]
+    assertEq [((0 : UInt8), eventsFrom after 2 3272), (0, eventsFrom after 2 3272),
+      (0, eventsFrom after (after.toList.filter (·.position < 1)).length 3272)] replies "back"
+}
+
+/-- A state that is far from any kept one is reached in several requests. -/
+def farReadersWait : TestCase := {
+  name := "events far from a kept state come after several requests"
+  body := withLog fun log => do
+    writeLog log 10
+    let entries ← entriesOf log
+    let sv ← serverOn log
+    let sv := { sv with history := { sv.history with kept := {} } }
+    let ask := question 5 [entries[9]?.elim 0 (·.position)]
+    let sv := { sv with settled := 1, turn := 1 }
+    let (_, _, replies) ← talk sv [ask, ask, ask]
+    assertEq [((3 : UInt8), "replaying"), (3, "replaying"), (0, eventsFrom entries 9 3272)] replies
+      "replies"
+}
+
 /-- An action is taken while a turn is open and has room for it, and goes
     behind the entries of L1's inbox. -/
 def submissionsNeedAnOpenTurn : TestCase := {
@@ -382,9 +461,9 @@ def submissionsNeedAnOpenTurn : TestCase := {
     let ok (text : String) : UInt8 × String := (0, text)
     assertEq
       [ (3, "NoTurnOpen"), ok "0 0 0", (3, "NoTurnOpen")  -- turn 0 has to come first
-      , ok "1 0 1", ok "1 0 1", ok ""
+      , ok "1 0 1", ok "1 0 1", ok "9"
       , ok "2 0 3", (3, "NoTurnOpen")                       -- a lease of nothing
-      , ok "2 0 3", ok "2 0 3", ok "" ] replies "replies"
+      , ok "2 0 3", ok "2 0 3", ok "3281" ] replies "replies"
     assertEq [0, 8, 3272, 3280] ((← entriesOf log).toList.map (·.position)) "places"
     -- After a restart the last turn has to be told again; that writes nothing,
     -- though the entry that was refused is refused again.
@@ -402,7 +481,7 @@ def submissionsNeedAnOpenTurn : TestCase := {
     let sv ← serverOn log
     let (_, _, replies) ← talk { sv with rs := { sv.rs with next := 2 * 3272 - 1 } }
       (submitted [wide] ++ [opened 2] ++ submitted [wide])
-    assertEq [(3, "TurnFull"), ok "3 0 4", ok ""] replies "a full turn"
+    assertEq [(3, "TurnFull"), ok "3 0 4", ok "6545"] replies "a full turn"
     assertEq (some 6544) ((← entriesOf log).back?.map (·.position)) "in the next turn"
 }
 
@@ -500,7 +579,7 @@ def apiStable : TestCase := {
 /-- All tests. -/
 def tests : List TestCase :=
   [requestsDecode, sessionMatchesColdReplay, keptStates, restartFromSnapshot, snapshotIsChecked,
-   oneWriter, followsL1, laterTurnsRunAgain, settledTurnsStay,
+   oneWriter, followsL1, laterTurnsRunAgain, settledTurnsStay, readersGetEvents, readersGoBack, farReadersWait,
    submissionsNeedAnOpenTurn, postsWhatItRan, badFrames, apiStable]
 
 end Serve

@@ -8,15 +8,13 @@
 //! The system endpoints (G1.8): `GET /v1/info` (deployment + protocol
 //! metadata) and `GET /readyz` (the upstream readiness probe).
 //!
-//! `/v1/info` reports the operator-configured deployment id + `Verdict::Ok`
-//! admission stage, the live host / event-subscribe wire `PROTOCOL_VERSION`
-//! constants (a single source of truth — no hardcoded version), and the
-//! current indexer cursor.
+//! `/v1/info` reports the operator-configured deployment id, the host's wire `PROTOCOL_VERSION` constant (a single
+//! source of truth — no hardcoded version), and the current indexer cursor.
 //!
 //! `/readyz` probes each configured upstream — the indexer (a fresh
-//! cursor read over the read-only handle) and the host / event-subscribe
-//! addresses (a bare TCP connect within [`READINESS_PROBE_TIMEOUT`]) —
-//! and answers `200` iff every probe is satisfied, else `503`.  An
+//! cursor read over the read-only handle), the host (a bare TCP connect
+//! within [`READINESS_PROBE_TIMEOUT`]) and its live event stream — and
+//! answers `200` iff every probe is satisfied, else `503`.  An
 //! **unconfigured** upstream is treated as satisfied (not blocking): a
 //! read-only deployment configures only `--indexer-db`, so its readiness
 //! gates on the indexer alone; the submit (G2) / SSE (G3) upstreams
@@ -48,13 +46,10 @@ const READINESS_PROBE_TIMEOUT: Duration = Duration::from_secs(2);
 /// is exempt from BOTH the auth gate ([`crate::auth::is_exempt_path`])
 /// and the rate limiter (which returns early on the same exempt set),
 /// so it is reachable by anyone who can open a socket, without a
-/// credential and without a budget.  Each uncached call opens TWO TCP
-/// connections to internal upstreams and reads the indexer — so an
+/// credential and without a budget.  Each uncached call opens a TCP
+/// connection to an internal upstream and reads the indexer — so an
 /// unauthenticated caller could turn a cheap request stream into a
-/// connection flood pointed at `knomosis-host` and
-/// `knomosis-event-subscribe`, which is amplification in the plain
-/// sense: the attacker spends one connection and the gateway spends
-/// three.
+/// connection flood pointed at `knomosis-host`.
 ///
 /// It is worse than the connection count alone suggests, because
 /// [`probe_tcp`] BLOCKS for up to [`READINESS_PROBE_TIMEOUT`] and the
@@ -79,7 +74,7 @@ const READINESS_CACHE_TTL: Duration = Duration::from_secs(1);
 pub const CONTRACT_VERSION: &str = env!("CARGO_PKG_VERSION");
 
 /// The OpenAPI `Info` schema.  `submitProtocolVersion` /
-/// `eventsProtocolVersion` / `indexerSchemaVersion` are integers;
+/// `indexerSchemaVersion` are integers;
 /// `indexerSeq` is a decimal string (the §2 bigint-as-string
 /// discipline).  `indexerSchemaVersion` is `null` when reads are
 /// disabled (no indexer to report).  `contractVersion` is the version
@@ -91,12 +86,8 @@ struct InfoDto {
     contract_version: &'static str,
     #[serde(rename = "deploymentId")]
     deployment_id: String,
-    #[serde(rename = "okAdmissionStage")]
-    ok_admission_stage: &'static str,
     #[serde(rename = "submitProtocolVersion")]
     submit_protocol_version: u32,
-    #[serde(rename = "eventsProtocolVersion")]
-    events_protocol_version: u32,
     #[serde(rename = "indexerSeq")]
     indexer_seq: String,
     #[serde(rename = "indexerSchemaVersion")]
@@ -112,13 +103,13 @@ pub fn info_view(state: &AppState) -> RouteOutcome {
     // live reads when reads are enabled, else "0" / null (no --indexer-db;
     // a submit-only deployment has no indexer).  An absent cursor cell
     // reads as 0; only a genuine backend error surfaces as a 500.
-    let (indexer_seq, indexer_schema_version) = match &state.reads {
-        Some(reads) => {
-            let seq = match read_cursor(&reads.storage) {
+    let (indexer_seq, indexer_schema_version) = match &state.index {
+        Some(index) => {
+            let seq = match read_cursor(index.storage()) {
                 Ok(seq) => seq,
                 Err(e) => return read_failed("indexer cursor read failed", &e.to_string()),
             };
-            let schema = match reads.storage.schema_version() {
+            let schema = match index.storage().schema_version() {
                 Ok(v) => v,
                 Err(e) => return read_failed("indexer schema version read failed", &e.to_string()),
             };
@@ -129,9 +120,7 @@ pub fn info_view(state: &AppState) -> RouteOutcome {
     let dto = InfoDto {
         contract_version: CONTRACT_VERSION,
         deployment_id: state.config.deployment_id.clone(),
-        ok_admission_stage: state.config.ok_admission_stage.as_str(),
         submit_protocol_version: knomosis_host::PROTOCOL_VERSION,
-        events_protocol_version: knomosis_event_subscribe::PROTOCOL_VERSION,
         indexer_seq: indexer_seq.to_string(),
         indexer_schema_version,
         action_cost: state.config.action_cost.to_string(),
@@ -169,7 +158,7 @@ pub struct ReadinessCache {
 struct CachedReadiness {
     taken_at: Instant,
     host: bool,
-    subscribe: bool,
+    events: bool,
     indexer: bool,
 }
 
@@ -265,7 +254,7 @@ impl ReadinessCache {
 
 /// The OpenAPI `Readiness` schema: the overall `ready` flag plus the
 /// per-upstream booleans.  The four-boolean shape is fixed by the
-/// contract (`{ready, host, subscribe, indexer}`), so the
+/// contract (`{ready, host, events, indexer}`), so the
 /// `struct_excessive_bools` heuristic (which suggests a state machine)
 /// does not apply — this is a wire DTO, not control flow.
 #[allow(clippy::struct_excessive_bools)]
@@ -273,7 +262,7 @@ impl ReadinessCache {
 struct ReadinessDto {
     ready: bool,
     host: bool,
-    subscribe: bool,
+    events: bool,
     indexer: bool,
 }
 
@@ -286,14 +275,14 @@ pub fn readyz(state: &AppState) -> RouteOutcome {
         taken_at: Instant::now(),
         indexer: probe_indexer(state),
         host: probe_tcp(state.config.host_addr),
-        subscribe: probe_tcp(state.config.event_subscribe_addr),
+        events: probe_events(state),
     });
-    let (indexer, host, subscribe) = (sample.indexer, sample.host, sample.subscribe);
-    let ready = indexer && host && subscribe;
+    let (indexer, host, events) = (sample.indexer, sample.host, sample.events);
+    let ready = indexer && host && events;
     let dto = ReadinessDto {
         ready,
         host,
-        subscribe,
+        events,
         indexer,
     };
     let body = serde_json::to_string(&dto).unwrap_or_else(|_| "{}".to_string());
@@ -305,10 +294,17 @@ pub fn readyz(state: &AppState) -> RouteOutcome {
 /// handle confirms the database is still queryable.  An unconfigured
 /// indexer (no `--indexer-db`) is satisfied (not blocking).
 fn probe_indexer(state: &AppState) -> bool {
-    match &state.reads {
-        Some(reads) => read_cursor(&reads.storage).is_ok(),
+    match &state.index {
+        Some(index) => read_cursor(index.storage()).is_ok(),
         None => true,
     }
+}
+
+/// Whether the host's live event stream is up.  Without `--events-addr`
+/// there is none to wait for.
+fn probe_events(state: &AppState) -> bool {
+    let connected = || state.index.as_ref().is_some_and(|index| index.connected());
+    state.config.events_addr.is_none() || connected()
 }
 
 /// Probe an upstream by a bare TCP connect within
@@ -331,7 +327,7 @@ fn read_failed(title: &str, detail: &str) -> RouteOutcome {
 #[cfg(test)]
 mod tests {
     use super::{info_view, readyz, CONTRACT_VERSION, READINESS_CACHE_TTL};
-    use crate::config::{AdmissionStage, Config};
+    use crate::config::Config;
     use crate::state::AppState;
     use knomosis_indexer::cursor::{ensure_identifier, CURSOR_KEY};
     use knomosis_indexer::INDEXER_IDENTIFIER;
@@ -339,32 +335,6 @@ mod tests {
     use knomosis_storage::storage::Storage;
     use std::net::{SocketAddr, TcpListener};
     use std::time::{Duration, Instant};
-
-    /// A config with no indexer + no upstreams, overridable by the caller.
-    fn config() -> Config {
-        Config {
-            listen: "127.0.0.1:0".parse().expect("loopback addr"),
-            max_connections: 1,
-            indexer_db: None,
-            action_cost: 1,
-            deployment_id: String::new(),
-            ok_admission_stage: AdmissionStage::Finalized,
-            host_addr: None,
-            event_subscribe_addr: None,
-            auth_token_file: None,
-            rate_limit_rps: 0,
-            host_pool_size: 8,
-            host_max_inflight: 8,
-            request_deadline_ms: 5000,
-            idempotency_ttl_secs: 0,
-            sse: crate::config::SseConfig::default(),
-            tls: None,
-            cors_origin: None,
-            log_format: crate::config::LogFormat::Json,
-            dev: false,
-            upstream_subscriptions: 1,
-        }
-    }
 
     /// Seed an indexer DB with the given cursor; return the tempdir, the
     /// LIVE writer, and the on-disk path (opened read-only by `AppState`).
@@ -380,10 +350,9 @@ mod tests {
     #[test]
     fn info_reports_config_and_protocol_versions() {
         let (_dir, writer, path) = seeded_indexer(4242);
-        let mut cfg = config();
+        let mut cfg = Config::test_default();
         cfg.indexer_db = Some(path);
         cfg.deployment_id = "knx-devnet".to_string();
-        cfg.ok_admission_stage = AdmissionStage::Sequenced;
         cfg.action_cost = 5;
         let state = AppState::new(cfg).expect("open state");
 
@@ -393,13 +362,7 @@ mod tests {
         let v: serde_json::Value = serde_json::from_str(&o.body).unwrap();
         assert_eq!(v["contractVersion"], CONTRACT_VERSION);
         assert_eq!(v["deploymentId"], "knx-devnet");
-        assert_eq!(v["okAdmissionStage"], "Sequenced");
-        // The real wire constants (host = 2, event-subscribe = 1).
         assert_eq!(v["submitProtocolVersion"], knomosis_host::PROTOCOL_VERSION);
-        assert_eq!(
-            v["eventsProtocolVersion"],
-            knomosis_event_subscribe::PROTOCOL_VERSION
-        );
         assert_eq!(v["indexerSeq"], "4242");
         // The indexer schema version is reported when reads are enabled.
         assert_eq!(
@@ -412,11 +375,10 @@ mod tests {
 
     #[test]
     fn info_without_indexer_reports_zero_seq_and_finalized_default() {
-        let state = AppState::new(config()).expect("open state");
+        let state = AppState::new(Config::test_default()).expect("open state");
         let o = info_view(&state);
         let v: serde_json::Value = serde_json::from_str(&o.body).unwrap();
         assert_eq!(v["indexerSeq"], "0");
-        assert_eq!(v["okAdmissionStage"], "Finalized"); // the default
         assert_eq!(v["deploymentId"], "");
         // No indexer → null schema version.
         assert!(v["indexerSchemaVersion"].is_null());
@@ -426,15 +388,15 @@ mod tests {
 
     #[test]
     fn readyz_with_no_upstreams_is_ready() {
-        // No indexer, no host, no subscribe → every probe is "not
+        // No indexer, no host, no events → every probe is "not
         // blocking" → ready.
-        let state = AppState::new(config()).expect("open state");
+        let state = AppState::new(Config::test_default()).expect("open state");
         let o = readyz(&state);
         assert_eq!(o.status, 200);
         let v: serde_json::Value = serde_json::from_str(&o.body).unwrap();
         assert_eq!(v["ready"], true);
         assert_eq!(v["host"], true);
-        assert_eq!(v["subscribe"], true);
+        assert_eq!(v["events"], true);
         assert_eq!(v["indexer"], true);
         drop(state);
     }
@@ -442,7 +404,7 @@ mod tests {
     #[test]
     fn readyz_probes_configured_indexer() {
         let (_dir, writer, path) = seeded_indexer(7);
-        let mut cfg = config();
+        let mut cfg = Config::test_default();
         cfg.indexer_db = Some(path);
         let state = AppState::new(cfg).expect("open state");
         let o = readyz(&state);
@@ -480,7 +442,7 @@ mod tests {
                 .checked_sub(READINESS_CACHE_TTL * 2)
                 .expect("the monotonic clock has more than 2s of history"),
             host: true,
-            subscribe: true,
+            events: true,
             indexer: true,
         });
 
@@ -495,7 +457,7 @@ mod tests {
                     super::CachedReadiness {
                         taken_at: Instant::now(),
                         host: false,
-                        subscribe: true,
+                        events: true,
                         indexer: true,
                     }
                 })
@@ -550,7 +512,7 @@ mod tests {
         let live: SocketAddr = listener.local_addr().expect("addr");
         listener.set_nonblocking(true).expect("nonblocking");
 
-        let mut cfg = config();
+        let mut cfg = Config::test_default();
         cfg.host_addr = Some(live);
         let state = AppState::new(cfg).expect("open state");
 
@@ -581,7 +543,7 @@ mod tests {
         let live: SocketAddr = listener.local_addr().expect("addr");
         listener.set_nonblocking(true).expect("nonblocking");
 
-        let mut cfg = config();
+        let mut cfg = Config::test_default();
         cfg.host_addr = Some(live);
         let state = AppState::new(cfg).expect("open state");
 
@@ -601,7 +563,7 @@ mod tests {
         // A bound listener accepts the probe's connect → host = true.
         let listener = TcpListener::bind("127.0.0.1:0").expect("bind");
         let live: SocketAddr = listener.local_addr().expect("addr");
-        let mut cfg = config();
+        let mut cfg = Config::test_default();
         cfg.host_addr = Some(live);
         let state = AppState::new(cfg).expect("open state");
         let o = readyz(&state);
@@ -615,7 +577,7 @@ mod tests {
         let probe = TcpListener::bind("127.0.0.1:0").expect("bind");
         let dead: SocketAddr = probe.local_addr().expect("addr");
         drop(probe);
-        let mut cfg = config();
+        let mut cfg = Config::test_default();
         cfg.host_addr = Some(dead);
         let state = AppState::new(cfg).expect("open state");
         let o = readyz(&state);
@@ -624,7 +586,7 @@ mod tests {
         assert_eq!(v["host"], false);
         assert_eq!(v["ready"], false);
         // The other probes remain satisfied.
-        assert_eq!(v["subscribe"], true);
+        assert_eq!(v["events"], true);
         assert_eq!(v["indexer"], true);
         drop(state);
 

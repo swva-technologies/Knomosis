@@ -13,13 +13,13 @@ use knomosis_indexer::budget_view::{budget_key, decode_budget_cell};
 use serde_json::json;
 
 use crate::http::RouteOutcome;
+use crate::index::Index;
 use crate::reads::{cell, read_failed, view};
-use crate::state::ReadState;
 
 /// `GET /v1/actors/{actor}/budget`.  An actor never credited reads `"0"`.
 #[must_use]
-pub fn actor_budget(reads: &ReadState, actor: u64) -> RouteOutcome {
-    view(reads, |snap, _| {
+pub fn actor_budget(index: &Index, actor: u64) -> RouteOutcome {
+    view(index, |snap, _| {
         let remaining = decode_budget_cell(actor, cell(snap, &budget_key(actor))?.as_deref())
             .map_err(|e| read_failed("corrupt budget cell", &e))?;
         Ok(json!({ "actorId": actor.to_string(), "remaining": remaining.to_string() }))
@@ -41,7 +41,7 @@ mod tests {
         for (actor, remaining) in [(7, "70"), (999, "0")] {
             assert_eq!(
                 body(&actor_budget(&reads, actor)),
-                json!({"actorId": actor.to_string(), "remaining": remaining, "seq": "42"})
+                json!({"actorId": actor.to_string(), "remaining": remaining, "seq": "42", "finalSeq": "42", "confirming": false})
             );
         }
     }

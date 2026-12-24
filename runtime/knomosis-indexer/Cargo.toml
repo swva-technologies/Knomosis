@@ -4,27 +4,10 @@
 # This is free software, and you are welcome to redistribute it
 # under certain conditions. See: https://github.com/swva-technologies/Knomosis/blob/main/LICENSE
 
-# `knomosis-indexer` — RH-E.1.  Long-running daemon that consumes
-# events from a running `knomosis-event-subscribe` (RH-D) and maintains
-# a per-(actor, resource) balance view in a `knomosis-storage`
-# (RH-E.0) database.  See `docs/dev_history/rust_host_runtime_plan.md`
-# §RH-E.1 for the engineering plan.
-#
-# Build artefacts:
-#   * `rlib` (library) — exports the event decoder, balance store,
-#     cursor, and indexer orchestration types.  Consumed by the
-#     binary and integration tests.
-#   * Binary (`knomosis-indexer`) — long-running daemon entry point.
-#     Parses CLI flags, opens the storage, connects to
-#     `knomosis-event-subscribe`, and runs the consume loop until
-#     the stop flag flips.
-#
-# RH-E.1 decomposes into:
-#   1. Library skeleton + event-payload decoder.
-#   2. Balance view (storage layout) + idempotent cursor.
-#   3. Subscribe-client (reads knomosis-event-subscribe wire frames).
-#   4. Indexer orchestrator: dispatch events to the balance view.
-#   5. CLI: `daemon` and `query` subcommands.
+# `knomosis-indexer` — RH-E.1.  Follows the final entries of
+# `knomosis-host`'s event stream and maintains views of the ledger in a
+# `knomosis-storage` database, for its own `query` subcommands and for the
+# gateway.
 
 [package]
 name = "knomosis-indexer"
@@ -46,6 +29,7 @@ path = "src/main.rs"
 [dependencies]
 knomosis-cli-common = { workspace = true }
 knomosis-storage = { path = "../knomosis-storage" }
+knomosis-event-stream = { path = "../knomosis-event-stream" }
 # `knomosis-amount` supplies the 256-bit `Amount` this crate's balance
 # and pool views carry.  See that crate's docs for why the width is
 # exactly 256 bits.
@@ -69,7 +53,7 @@ proptest = { workspace = true }
 # `tempfile` provides isolated tempdirs for per-test database files.
 tempfile = { workspace = true }
 # `serde` / `serde_json` / `hex` are dev-only: they parse the
-# Lean-generated `event_subscribe_cbe.json` cross-stack fixture so
+# Lean-generated `event_cbe.json` cross-stack fixture so
 # `tests/cross_stack_lean_event.rs` can prove this crate's
 # `decode_event` / `encode_event` round-trips REAL Lean `Event.encode`
 # bytes byte-for-byte for tags 0..15 (GP.6.3).
