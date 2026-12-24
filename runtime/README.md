@@ -61,7 +61,10 @@ it needs.  Current state:
     it reads from a beacon node, holding each blob to the hash L1 has, so
     that the ledger's log follows L1 whoever posted.  With `--key-file`, the
     key of a sequencer's seat, it lets the ledger take signed actions in
-    that seat's turns and posts them to L1 in blobs.  It keeps no state.
+    that seat's turns, signs a promise for each, and posts them to L1 in
+    blobs.  It asks the holders of the other turns for their promises, so
+    the ledger runs those actions too before L1 has them.  It keeps the
+    promises on disk (`--promises`), and nothing else.
   * **`knomosis-host`** — RH-C network adaptor.  Library + binary.
     Listens on TCP / TLS-on-TCP (via `rustls` + `aws-lc-rs`) /
     Unix-socket and accepts length-prefixed CBE-encoded
@@ -69,8 +72,10 @@ it needs.  Current state:
     implementation (`MockKernel` for tests, `PersistentKernel` over
     one long-lived `knomosis serve` process) and returns a verdict byte + optional UTF-8 reason.  Bounded
     mpsc queue with `Busy` overflow strategy.  With `--events-listen`
-    it streams the events of the log.  See
-    `docs/abi.md` §10 and §11 for the wire formats.
+    it streams the events of the log.  In a turn that another sequencer
+    holds it sends actions to that one's node, and with `--peer-listen` it
+    takes them from other nodes.  See
+    `docs/abi.md` §10, §11 and §11B for the wire formats.
   * **`knomosis-kernel-process`** — the client of `knomosis serve`
     (`docs/abi.md` §8.2).  Library.  Starts the process, frames
     requests, bounds each answer in time and size, drains stderr on

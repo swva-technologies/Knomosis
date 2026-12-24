@@ -12,6 +12,8 @@
 //! `Ok` says that this node has run the action.  It is not final yet: L1 may
 //! have something else for the turn (`docs/abi.md` §10.2.1).
 
+use knomosis_kernel_process::wire::{Reply, Status};
+
 /// Verdict returned by the host's kernel.  Mirrors the planned
 /// wire-format byte discriminator:
 ///
@@ -101,6 +103,35 @@ pub struct VerdictResponse {
     /// The entry's number for `Ok`, in decimal.  Else a human-readable
     /// reason.  May be empty.  UTF-8.
     pub reason: String,
+}
+
+/// A submission's status byte is its verdict's (`docs/abi.md` §8.2).
+impl From<Reply> for VerdictResponse {
+    fn from(Reply { status, text }: Reply) -> Self {
+        let verdict = match status {
+            Status::Ok => Verdict::Ok,
+            Status::Refused => Verdict::NotAdmissible,
+            Status::Malformed => Verdict::ParseError,
+            // No turn is open, or it is full; the next one may do.
+            Status::Busy => Verdict::Busy,
+        };
+        Self::with_reason(verdict, text)
+    }
+}
+
+impl From<VerdictResponse> for Reply {
+    fn from(VerdictResponse { verdict, reason }: VerdictResponse) -> Self {
+        let status = match verdict {
+            Verdict::Ok => Status::Ok,
+            Verdict::NotAdmissible => Status::Refused,
+            Verdict::ParseError => Status::Malformed,
+            Verdict::Busy => Status::Busy,
+        };
+        Self {
+            status,
+            text: reason,
+        }
+    }
 }
 
 impl VerdictResponse {

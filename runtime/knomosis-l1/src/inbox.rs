@@ -10,8 +10,10 @@
 //! `tests/inbox_log.rs` holds [`Entry::decode`] and [`follow_request`] to
 //! the logs and requests Lean writes; the contract is held to the same logs.
 
+use std::net::SocketAddr;
 use std::sync::LazyLock;
 
+use knomosis_kernel_process::peers::Promise;
 use knomosis_kernel_process::wire::{FollowRequest, InboxEntry};
 use serde_json::{json, Value};
 use sha3::{Digest, Keccak256};
@@ -237,16 +239,62 @@ pub struct Inbox {
     pub(crate) address: Address,
     /// The contract that says who holds a turn.
     seats: Address,
+    /// The contract that says whether postings are paused.
+    claims: Address,
     /// The block that turn 0 opens in.
     start: u64,
+    /// The chain's id.
+    pub(crate) chain_id: u64,
 }
 
 /// What a view of a contract answers.
-fn view(rpc: &Rpc, to: &Address, signature: &str, arguments: &[Word]) -> Result<Word, L1Error> {
+fn view_bytes(
+    rpc: &Rpc,
+    to: &Address,
+    signature: &str,
+    arguments: &[Word],
+) -> Result<Vec<u8>, L1Error> {
     let call = json!({"to": shown(to), "data": shown(&call_data(signature, arguments))});
-    bytes(&rpc.call("eth_call", &json!([call, "latest"]))?)
-        .and_then(|answer| answer.try_into().ok())
-        .ok_or(L1Error::Answer("a contract's"))
+    bytes(&rpc.call("eth_call", &json!([call, "latest"]))?).ok_or(L1Error::Answer("a contract's"))
+}
+
+/// What a view that returns one word answers.
+fn view(rpc: &Rpc, to: &Address, signature: &str, arguments: &[Word]) -> Result<Word, L1Error> {
+    view_bytes(rpc, to, signature, arguments)?
+        .try_into()
+        .map_err(|_| L1Error::Answer("a contract's"))
+}
+
+/// An address as a word.
+fn address_word(address: &Address) -> Word {
+    let mut word = [0; 32];
+    word[12..].copy_from_slice(address);
+    word
+}
+
+/// What a holder signs to promise something in a turn
+/// (`KnomosisSequencerBond.promiseHash`), for the contract `bond`.
+#[must_use]
+pub fn promise_message(chain_id: u64, bond: &Address, turn: u64, promise: &Promise) -> Vec<u8> {
+    let hash = |words: &[Word]| Word::from(Keccak256::digest(words.concat()));
+    let domain = hash(&[
+        keccak(
+            "EIP712Domain(string name,string version,uint256 chainId,address verifyingContract)",
+        ),
+        keccak("Knomosis sequencer"),
+        keccak("1"),
+        word(chain_id),
+        address_word(bond),
+    ]);
+    let body = hash(&[
+        keccak("Promise(uint256 turn,bytes32 opening,uint32 first,uint32 slots,bytes32 content)"),
+        word(turn),
+        promise.opening,
+        word(promise.first.into()),
+        word(promise.slots().into()),
+        Keccak256::digest(&promise.elements).into(),
+    ]);
+    [&[0x19, 0x01], &domain[..], &body[..]].concat()
 }
 
 /// The address in a word.
@@ -300,13 +348,18 @@ impl Inbox {
     pub fn open(rpc: Rpc, inbox: Address) -> Result<Self, L1Error> {
         let start = number(&view(&rpc, &inbox, "START()", &[])?)
             .ok_or(L1Error::Answer("an inbox's first block"))?;
-        let seats = address(view(&rpc, &inbox, "SEATS()", &[])?)
-            .ok_or(L1Error::Answer("an inbox's seats"))?;
+        let contract = |name| {
+            address(view(&rpc, &inbox, name, &[])?).ok_or(L1Error::Answer("an inbox's contract"))
+        };
+        let (seats, claims) = (contract("SEATS()")?, contract("CHAIN()")?);
+        let chain_id = rpc.number("eth_chainId")?;
         Ok(Self {
             rpc,
             address: inbox,
             seats,
+            claims,
             start,
+            chain_id,
         })
     }
 
@@ -316,9 +369,10 @@ impl Inbox {
     ///
     /// The node does not answer.
     pub fn head(&self) -> Result<u64, L1Error> {
-        let head = quantity(&self.rpc.call("eth_blockNumber", &json!([]))?)
-            .ok_or(L1Error::Answer("a block number"))?;
-        Ok(head.saturating_sub(self.start))
+        Ok(self
+            .rpc
+            .number("eth_blockNumber")?
+            .saturating_sub(self.start))
     }
 
     /// The newest block that L1 has finalised, counted in the same way.
@@ -350,6 +404,10 @@ impl Inbox {
     ///
     /// The node does not answer.
     pub fn holder(&self, turn: u64) -> Result<Address, L1Error> {
+        // Nobody may while the claims are far behind.
+        if view(&self.rpc, &self.claims, "paused(uint256)", &[word(turn)])? != [0; 32] {
+            return Ok([0; 20]);
+        }
         let draw = self.draw(turn / PERIOD_TURNS)?;
         let holder = view(
             &self.rpc,
@@ -358,6 +416,44 @@ impl Inbox {
             &[word(turn), draw],
         )?;
         address(holder).ok_or(L1Error::Answer("a turn's holder"))
+    }
+
+    /// Where the owner of a seat says that its node is.
+    ///
+    /// # Errors
+    ///
+    /// The L1 node does not answer.
+    pub fn node(&self, owner: &Address) -> Result<Option<SocketAddr>, L1Error> {
+        let owner = [address_word(owner)];
+        let answer = view_bytes(&self.rpc, &self.seats, "nodes(address)", &owner)?;
+        // The offset of the text, its length and its bytes.
+        let text = || {
+            let length = usize::try_from(number::<u32>(answer.get(32..64)?)?).ok()?;
+            std::str::from_utf8(answer.get(64..)?.get(..length)?).ok()
+        };
+        // An owner may write anything there.
+        Ok(text().and_then(|text| text.parse().ok()))
+    }
+
+    /// What the holder of a turn signs to promise something in it.
+    #[must_use]
+    pub fn promise_message(&self, turn: u64, promise: &Promise) -> Vec<u8> {
+        promise_message(self.chain_id, &self.seats, turn, promise)
+    }
+
+    /// The hash of the block that opened a turn.
+    ///
+    /// # Errors
+    ///
+    /// The node does not answer, or does not have the block.
+    pub fn opening(&self, turn: u64) -> Result<Word, L1Error> {
+        let number = format!("{:#x}", self.start + turn * TURN_BLOCKS);
+        let block = self
+            .rpc
+            .call("eth_getBlockByNumber", &json!([number, false]))?;
+        bytes(&block["hash"])
+            .and_then(|hash| hash.try_into().ok())
+            .ok_or(L1Error::Answer("a block's hash"))
     }
 
     /// How many slots a turn has: its entries', and its holder's once those

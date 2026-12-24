@@ -15,11 +15,11 @@
       "**/*.sol"
     ],
     "digest_algorithm": "sha256",
-    "source_digest": "f1cb3fda8c051c988ee56aec09e1eefa00902e8a219ee5ac32934f2575313332"
+    "source_digest": "9114c2197461cdad8752126d7615d8ffc8dc9c3b8cd1bfc9225ce0d1c547161c"
   },
   "summary": {
     "module_count": 126,
-    "declaration_count": 2225
+    "declaration_count": 2227
   },
   "modules": [
     {
@@ -3644,7 +3644,7 @@
     {
       "module": "KnomosisSequencerBond",
       "path": "solidity/src/contracts/KnomosisSequencerBond.sol",
-      "declaration_count": 30,
+      "declaration_count": 31,
       "declarations": [
         {
           "kind": "contract",
@@ -3754,7 +3754,7 @@
         {
           "kind": "constructor",
           "name": "constructor",
-          "line": 109,
+          "line": 113,
           "called": [
             "IActionSource",
             "KnomosisInbox",
@@ -3764,7 +3764,7 @@
         {
           "kind": "function",
           "name": "enter",
-          "line": 120,
+          "line": 124,
           "called": [
             "Entered",
             "PlaceTaken",
@@ -3776,7 +3776,7 @@
         {
           "kind": "function",
           "name": "giveUp",
-          "line": 139,
+          "line": 143,
           "called": [
             "NotYourSeat",
             "Seat",
@@ -3786,7 +3786,7 @@
         {
           "kind": "function",
           "name": "release",
-          "line": 147,
+          "line": 151,
           "called": [
             "BondNotFree",
             "Released",
@@ -3797,8 +3797,14 @@
         },
         {
           "kind": "function",
+          "name": "announce",
+          "line": 163,
+          "called": []
+        },
+        {
+          "kind": "function",
           "name": "slash",
-          "line": 169,
+          "line": 179,
           "called": [
             "NotClosed",
             "NotHolder",
@@ -3817,7 +3823,7 @@
         {
           "kind": "function",
           "name": "promiseHash",
-          "line": 187,
+          "line": 197,
           "called": [
             "Promise"
           ]
@@ -3825,7 +3831,7 @@
         {
           "kind": "function",
           "name": "holder",
-          "line": 196,
+          "line": 206,
           "called": [
             "_drawn",
             "draw"
@@ -3834,13 +3840,13 @@
         {
           "kind": "function",
           "name": "places",
-          "line": 202,
+          "line": 212,
           "called": []
         },
         {
           "kind": "function",
           "name": "_period",
-          "line": 208,
+          "line": 218,
           "called": [
             "START"
           ]
@@ -3848,7 +3854,7 @@
         {
           "kind": "function",
           "name": "_drawn",
-          "line": 213,
+          "line": 223,
           "called": [
             "Seat",
             "draw"
@@ -3857,7 +3863,7 @@
         {
           "kind": "function",
           "name": "_end",
-          "line": 229,
+          "line": 239,
           "called": [
             "Left",
             "Seat",
@@ -3867,7 +3873,7 @@
         {
           "kind": "function",
           "name": "_slash",
-          "line": 236,
+          "line": 246,
           "called": [
             "Seat",
             "Slashed",
@@ -3877,7 +3883,7 @@
         {
           "kind": "function",
           "name": "_kept",
-          "line": 244,
+          "line": 254,
           "called": [
             "Promise",
             "record"
@@ -3886,7 +3892,7 @@
         {
           "kind": "function",
           "name": "_blockHash",
-          "line": 261,
+          "line": 271,
           "called": [
             "WrongBlock"
           ]
@@ -16858,7 +16864,7 @@
     {
       "module": "KnomosisSequencerBond.t",
       "path": "solidity/test/KnomosisSequencerBond.t.sol",
-      "declaration_count": 33,
+      "declaration_count": 34,
       "declarations": [
         {
           "kind": "contract",
@@ -16981,8 +16987,14 @@
         },
         {
           "kind": "function",
-          "name": "test_only_the_holder_posts",
+          "name": "test_an_owner_says_where_its_node_is",
           "line": 171,
+          "called": []
+        },
+        {
+          "kind": "function",
+          "name": "test_only_the_holder_posts",
+          "line": 181,
           "called": [
             "_aliceAlone",
             "_enter",
@@ -16993,7 +17005,7 @@
         {
           "kind": "function",
           "name": "test_without_seats_the_queue_still_runs",
-          "line": 182,
+          "line": 192,
           "called": [
             "_goto"
           ]
@@ -17001,7 +17013,7 @@
         {
           "kind": "function",
           "name": "test_nobody_holds_the_turns_of_a_period_without_a_draw",
-          "line": 192,
+          "line": 202,
           "called": [
             "_aliceAlone"
           ]
@@ -17009,7 +17021,7 @@
         {
           "kind": "function",
           "name": "test_a_seat_keeps_the_turns_already_drawn_when_it_leaves",
-          "line": 197,
+          "line": 207,
           "called": [
             "_aliceAlone",
             "draw"
@@ -17018,7 +17030,7 @@
         {
           "kind": "function",
           "name": "test_a_bond_goes_back_a_week_after_its_last_period",
-          "line": 212,
+          "line": 222,
           "called": [
             "_aliceAlone",
             "_enter",
@@ -17028,7 +17040,7 @@
         {
           "kind": "function",
           "name": "test_an_owner_that_takes_no_money_keeps_its_place",
-          "line": 231,
+          "line": 241,
           "called": [
             "_goto"
           ]
@@ -17036,7 +17048,7 @@
         {
           "kind": "function",
           "name": "test_a_kept_promise_costs_nothing",
-          "line": 242,
+          "line": 252,
           "called": [
             "_aliceAlone",
             "_closed",
@@ -17049,7 +17061,7 @@
         {
           "kind": "function",
           "name": "test_other_content_breaks_a_promise",
-          "line": 252,
+          "line": 262,
           "called": [
             "_aliceAlone",
             "_assertBroken",
@@ -17063,7 +17075,7 @@
         {
           "kind": "function",
           "name": "slashAgain",
-          "line": 269,
+          "line": 279,
           "called": [
             "_slash"
           ]
@@ -17071,7 +17083,7 @@
         {
           "kind": "function",
           "name": "test_a_posting_that_ends_before_it_breaks_a_promise",
-          "line": 273,
+          "line": 283,
           "called": [
             "_aliceAlone",
             "_assertBroken",
@@ -17083,7 +17095,7 @@
         {
           "kind": "function",
           "name": "test_silence_breaks_a_promise",
-          "line": 280,
+          "line": 290,
           "called": [
             "_aliceAlone",
             "_assertBroken",
@@ -17094,7 +17106,7 @@
         {
           "kind": "function",
           "name": "test_the_slot_of_an_entry_breaks_a_promise",
-          "line": 286,
+          "line": 296,
           "called": [
             "_aliceAlone",
             "_assertBroken",
@@ -17107,7 +17119,7 @@
         {
           "kind": "function",
           "name": "test_what_no_turn_can_hold_breaks_a_promise",
-          "line": 300,
+          "line": 310,
           "called": [
             "_aliceAlone",
             "_assertBroken",
@@ -17119,7 +17131,7 @@
         {
           "kind": "function",
           "name": "test_a_turn_can_still_keep_its_promise_until_it_closes",
-          "line": 315,
+          "line": 325,
           "called": [
             "_aliceAlone",
             "_closed",
@@ -17130,7 +17142,7 @@
         {
           "kind": "function",
           "name": "test_a_reorganised_opening_block_ends_a_promise",
-          "line": 324,
+          "line": 334,
           "called": [
             "_aliceAlone",
             "_closed",
@@ -17141,7 +17153,7 @@
         {
           "kind": "function",
           "name": "test_a_broken_promise_can_be_shown_for_8191_blocks",
-          "line": 332,
+          "line": 342,
           "called": [
             "_aliceAlone",
             "_assertBroken",
@@ -17153,7 +17165,7 @@
         {
           "kind": "function",
           "name": "test_only_the_holder_can_break_a_promise",
-          "line": 342,
+          "line": 352,
           "called": [
             "_aliceAlone",
             "_closed",
@@ -17165,7 +17177,7 @@
         {
           "kind": "function",
           "name": "test_a_seat_that_left_still_answers",
-          "line": 353,
+          "line": 363,
           "called": [
             "_aliceAlone",
             "_assertBroken",
@@ -17177,7 +17189,7 @@
         {
           "kind": "function",
           "name": "test_the_signed_form",
-          "line": 364,
+          "line": 374,
           "called": [
             "_promise"
           ]

@@ -24,6 +24,7 @@
 //! than before means the action was accepted, and the same number means it
 //! is still to be sent.
 
+pub mod peers;
 pub mod wire;
 
 use std::ffi::OsString;
@@ -36,7 +37,7 @@ use std::time::Duration;
 
 use wire::{
     Events, EventsRequest, FollowRequest, Followed, PostingRequest, Reply, SettleRequest, Status,
-    WireError, MAX_REQUEST_BYTES,
+    WireError, MAX_REQUEST_BYTES, SUBMIT,
 };
 
 /// How long the child may take over one request.
@@ -316,7 +317,7 @@ impl KernelProcess {
                 text: format!("{} bytes are no signed action", action.len()),
             });
         }
-        let payload = [&[0], action].concat();
+        let payload = [&[SUBMIT], action].concat();
         self.with_state(|state| {
             // A log this process has not read yet has no entry count to
             // compare with.

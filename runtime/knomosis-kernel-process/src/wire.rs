@@ -18,6 +18,9 @@ pub const MAX_REQUEST_BYTES: usize = 512 * 1024;
 /// The longest reply a client accepts: more than a full turn's blobs in hex.
 pub const MAX_REPLY_BYTES: usize = 1024 * 1024;
 
+/// The first byte of the request to run an action, whose bytes follow.
+pub const SUBMIT: u8 = 0;
+
 /// What a request came to.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum Status {
@@ -152,14 +155,16 @@ impl SettleRequest {
 }
 
 /// The question what the holder of a turn posts.  The answer's text is the
-/// field elements of its blobs, in hex, without the zeros at the end of the
-/// last one.
+/// slots' field elements, in hex, to the end of the segment that has the last
+/// action.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct PostingRequest {
-    /// The turn, which takes no more actions.
+    /// The turn.
     pub turn: u64,
     /// The holder's first slot: the one after the entries of the inbox.
     pub first: u32,
+    /// How many slots of the posting to leave out.
+    pub used: u32,
 }
 
 impl PostingRequest {
@@ -172,6 +177,7 @@ impl PostingRequest {
         let mut out = vec![Self::KIND];
         out.extend_from_slice(&self.turn.to_be_bytes());
         out.extend_from_slice(&self.first.to_be_bytes());
+        out.extend_from_slice(&self.used.to_be_bytes());
         out
     }
 }
@@ -366,11 +372,10 @@ fn read_length(from: &mut impl Read) -> std::io::Result<usize> {
 ///
 /// # Errors
 ///
-/// The other end is gone, or claims a frame longer than
-/// [`MAX_REQUEST_BYTES`].
-pub fn read_request(from: &mut impl Read) -> std::io::Result<Vec<u8>> {
+/// The other end is gone, or claims a frame longer than `limit`.
+pub fn read_request(from: &mut impl Read, limit: usize) -> std::io::Result<Vec<u8>> {
     let length = read_length(from)?;
-    if length > MAX_REQUEST_BYTES {
+    if length > limit {
         return Err(std::io::Error::new(
             std::io::ErrorKind::InvalidData,
             "request too long",
@@ -429,7 +434,10 @@ mod tests {
         }
         let mut frame = Vec::new();
         write_request(&mut frame, b"abc").unwrap();
-        assert_eq!(read_request(&mut &frame[..]).unwrap(), b"abc");
+        assert_eq!(
+            read_request(&mut &frame[..], MAX_REQUEST_BYTES).unwrap(),
+            b"abc"
+        );
     }
 
     /// A length no frame has, and a status there is not, are refused before
@@ -437,7 +445,7 @@ mod tests {
     #[test]
     fn impossible_frames_are_refused() {
         let too_long = u32::try_from(MAX_REQUEST_BYTES + 1).unwrap().to_be_bytes();
-        assert!(read_request(&mut &too_long[..]).is_err());
+        assert!(read_request(&mut &too_long[..], MAX_REQUEST_BYTES).is_err());
         for frame in [&[0, 0, 0, 0][..], &[1, 0, 0, 0], &[0, 0, 0, 1, 4]] {
             assert!(matches!(
                 read_reply(&mut &frame[..]),

@@ -54,6 +54,7 @@
 //! single-owner and cannot be split across reader/writer threads).
 
 use std::io::{Read, Write};
+use std::net::SocketAddr;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::Receiver;
 use std::sync::Arc;
@@ -61,7 +62,8 @@ use std::time::{Duration, Instant};
 
 use crate::frame::{read_request_with_deadline, ConnReader, FrameError};
 use crate::kernel::KernelResponse;
-use crate::queue::{ConnId, QueueHandle, SubmitOutcome};
+use crate::peers::{forward, Peers};
+use crate::queue::{ConnId, QueueHandle, SignerHint, SubmitOutcome};
 use crate::verdict::{Verdict, VerdictResponse};
 
 /// Default read / write timeout per connection — applied BOTH as the
@@ -220,6 +222,9 @@ pub struct HandlerConfig {
     /// is what makes two-tier DRR diverge from FIFO over the wire.  TLS
     /// connections are always one-shot regardless of this flag.
     pub persistent_connections: bool,
+    /// What is known of the other sequencers' nodes.  An action goes to the
+    /// node that holds the open turn, if that is another one.
+    pub peers: Arc<Peers>,
 }
 
 impl Default for HandlerConfig {
@@ -229,6 +234,7 @@ impl Default for HandlerConfig {
             kernel_reply_timeout: DEFAULT_KERNEL_REPLY_TIMEOUT,
             max_concurrent_connections: DEFAULT_MAX_CONCURRENT_CONNECTIONS,
             persistent_connections: false,
+            peers: Arc::default(),
         }
     }
 }
@@ -439,38 +445,12 @@ pub fn handle_connection<S: Read + Write>(
         }
     };
 
-    // 2. Try to submit through the scheduler-agnostic queue handle.
-    //    The (connection id, signer hint) pair is the two-tier DRR
-    //    routing key (both ignored by FIFO).
-    let reply_rx = match handle.submit(conn_id, signer_hint, payload) {
-        SubmitOutcome::Enqueued(rx) => rx,
-        SubmitOutcome::Busy => {
-            // Queue full → respond Busy.
-            tracing::debug!("queue full; responding busy");
-            let response = VerdictResponse::from_verdict(Verdict::Busy);
-            let _ = stream.write_all(&response.encode());
-            let _ = stream.flush();
-            return HandleOutcome::Responded(Verdict::Busy);
-        }
-    };
+    // 2. Hand it to the kernel, or to the turn's holder, and wait for the
+    //    answer.
+    let response =
+        dispatch(handle, config, conn_id, signer_hint, payload).wait(config.kernel_reply_timeout);
 
-    // 3. Block on the kernel reply (bounded by
-    //    `kernel_reply_timeout`).
-    let response = match reply_rx.recv_timeout(config.kernel_reply_timeout) {
-        Ok(r) => r,
-        Err(_) => {
-            // Timeout or disconnected.  Either way: tell the
-            // client the kernel didn't respond.  We use
-            // NotAdmissible rather than a new "kernel timeout"
-            // verdict because the wire-format is fixed at
-            // RH-C.1; adding a new verdict requires a protocol
-            // bump.
-            tracing::warn!("kernel did not reply within deadline");
-            VerdictResponse::with_reason(Verdict::NotAdmissible, "kernel timeout")
-        }
-    };
-
-    // 4. Write the response.  Errors are logged but otherwise
+    // 3. Write the response.  Errors are logged but otherwise
     //    swallowed — the client may have disconnected.
     let verdict = response.verdict;
     let bytes = response.encode();
@@ -484,16 +464,64 @@ pub fn handle_connection<S: Read + Write>(
     HandleOutcome::Responded(verdict)
 }
 
-/// A response awaiting delivery on a persistent connection, queued in
-/// strict submission order so the client reads one verdict per request
-/// in the order it sent them (the §10.1 response framing is unchanged).
-enum PendingResponse {
+/// Submit a request through the scheduler-agnostic queue handle, or have it
+/// sent to the node that holds the open turn.  The (connection id, signer
+/// hint) pair is the two-tier DRR routing key (both ignored by FIFO).
+fn dispatch(
+    handle: &QueueHandle,
+    config: &HandlerConfig,
+    conn_id: ConnId,
+    signer_hint: SignerHint,
+    payload: Vec<u8>,
+) -> PendingResponse {
+    match config.peers.holder() {
+        Some(node) => PendingResponse::Elsewhere(node, payload),
+        None => handle.submit(conn_id, signer_hint, payload).into(),
+    }
+}
+
+/// A response that somebody waits for.  Those of a persistent connection are
+/// queued in strict submission order, so the client reads one verdict per
+/// request in the order it sent them (the §10.1 response framing is
+/// unchanged).
+pub(crate) enum PendingResponse {
     /// The request was enqueued for the worker; await its verdict on this
     /// one-shot reply channel.
     Enqueued(Receiver<KernelResponse>),
     /// The request was rejected before the worker (queue `Busy`, or a
     /// fatal frame error); the verdict is already known.
     Immediate(VerdictResponse),
+    /// The action is for another node to run, which has not been asked yet.
+    Elsewhere(SocketAddr, Vec<u8>),
+}
+
+impl From<SubmitOutcome> for PendingResponse {
+    fn from(outcome: SubmitOutcome) -> Self {
+        match outcome {
+            SubmitOutcome::Enqueued(reply) => Self::Enqueued(reply),
+            SubmitOutcome::Busy => {
+                tracing::debug!("queue full; responding busy");
+                Self::Immediate(VerdictResponse::from_verdict(Verdict::Busy))
+            }
+        }
+    }
+}
+
+impl PendingResponse {
+    /// Wait for the response, up to `timeout`.
+    pub(crate) fn wait(self, timeout: Duration) -> VerdictResponse {
+        match self {
+            // Timeout or disconnected.  Either way: tell the client the
+            // kernel didn't respond, with `NotAdmissible`, because the
+            // wire-format has no byte for it.
+            Self::Enqueued(reply) => reply.recv_timeout(timeout).unwrap_or_else(|_| {
+                tracing::warn!("kernel did not reply within deadline");
+                VerdictResponse::with_reason(Verdict::NotAdmissible, "kernel timeout")
+            }),
+            Self::Immediate(response) => response,
+            Self::Elsewhere(node, action) => forward(node, &action, timeout),
+        }
+    }
 }
 
 /// Run the persistent, **pipelined** request/response cycle over the
@@ -624,12 +652,7 @@ where
         let read_deadline = read_deadline_from(Instant::now(), config.bounded_connection_timeout());
         match reader.read_next_with_deadline(&mut read_half, read_deadline) {
             Ok((signer_hint, payload)) => {
-                let pending = match handle.submit(conn_id, signer_hint, payload) {
-                    SubmitOutcome::Enqueued(rx) => PendingResponse::Enqueued(rx),
-                    SubmitOutcome::Busy => {
-                        PendingResponse::Immediate(VerdictResponse::from_verdict(Verdict::Busy))
-                    }
-                };
+                let pending = dispatch(handle, config, conn_id, signer_hint, payload);
                 if resp_tx.send(pending).is_err() {
                     break; // writer gone (it errored and returned)
                 }
@@ -671,7 +694,7 @@ where
 
 /// The writer half of [`run_persistent`]: drain `resp_rx` in order,
 /// resolving each pending verdict (blocking up to `kernel_reply_timeout`
-/// on an enqueued request's reply channel) and writing it to the client.
+/// for each) and writing it to the client.
 ///
 /// On any write error the client is gone: set the shared `dead` flag (so
 /// the reader stops) and return, abandoning the remaining responses.
@@ -682,19 +705,7 @@ fn persistent_writer_loop<W: Write>(
     dead: &AtomicBool,
 ) {
     while let Ok(pending) = resp_rx.recv() {
-        let response = match pending {
-            PendingResponse::Enqueued(rx) => match rx.recv_timeout(kernel_reply_timeout) {
-                Ok(r) => r,
-                Err(_) => {
-                    // Kernel didn't reply in time (or the worker dropped
-                    // the sender).  Mirror the one-shot handler's choice:
-                    // a `NotAdmissible` with a timeout reason (the wire
-                    // verdict set is fixed; no "kernel timeout" byte).
-                    VerdictResponse::with_reason(Verdict::NotAdmissible, "kernel timeout")
-                }
-            },
-            PendingResponse::Immediate(v) => v,
-        };
+        let response = pending.wait(kernel_reply_timeout);
         let bytes = response.encode();
         if write_half.write_all(&bytes).is_err() || write_half.flush().is_err() {
             // Client gone: stop the reader and abandon the rest.

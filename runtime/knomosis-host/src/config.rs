@@ -24,6 +24,7 @@
 //! | `--knomosis-log <PATH>`   | optional | The log the kernel writes and serves                |
 //! | `--l1-socket <PATH>`   | with the kernel | Unix socket on which `knomosis-l1` says what L1 has |
 //! | `--events-listen <ADDR>`| optional | TCP address of the event stream (`docs/abi.md` §11) |
+//! | `--peer-listen <ADDR>`  | optional | TCP address for the other sequencers' nodes (`docs/abi.md` §11B) |
 //! | `--deployment-id <H>`  | optional | Hex-encoded deployment id passed to knomosis binary     |
 //! | `--genesis-key <A:HEX>`| optional | Genesis key registry entry, repeatable (forwarded to knomosis) |
 //! | `--action-cost <C>`    | optional | Budget units one action costs (default 1)            |
@@ -135,6 +136,8 @@ pub struct Config {
     pub l1_socket: Option<PathBuf>,
     /// Where to serve the event stream.
     pub events_listen: Option<SocketAddr>,
+    /// Where the other sequencers' nodes reach this one.
+    pub peer_listen: Option<SocketAddr>,
     /// Hex-encoded deployment id (no `0x` prefix).
     pub deployment_id: Option<String>,
     /// Maximum queue depth.
@@ -238,6 +241,7 @@ impl Config {
             knomosis_log: None,
             l1_socket: None,
             events_listen: None,
+            peer_listen: None,
             deployment_id: None,
             max_queue_depth: crate::queue::DEFAULT_MAX_QUEUE_DEPTH,
             max_concurrent_connections: crate::listener::DEFAULT_MAX_CONCURRENT_CONNECTIONS,
@@ -337,6 +341,9 @@ impl Config {
         }
         if self.use_mock_kernel && self.events_listen.is_some() {
             return Err(ConfigError::EventsOfMock);
+        }
+        if self.use_mock_kernel && self.peer_listen.is_some() {
+            return Err(ConfigError::PeersOfMock);
         }
         // Bounds check on numeric flags.
         if self.max_queue_depth == 0 {
@@ -502,6 +509,9 @@ pub enum ConfigError {
     /// `--events-listen` with the mock kernel.
     #[error("--mock has no events for --events-listen")]
     EventsOfMock,
+    /// `--peer-listen` with the mock kernel.
+    #[error("--mock has no turns for --peer-listen")]
+    PeersOfMock,
     /// The kernel has no `--l1-socket`, or the mock kernel has one.
     #[error(
         "the kernel takes no action before knomosis-l1 has opened a turn: \
@@ -680,6 +690,9 @@ pub fn parse_args(args: &[String]) -> Result<Config, ParseError> {
             }
             "--events-listen" => {
                 cfg.events_listen = Some(parse_addr(&mut iter, "--events-listen")?);
+            }
+            "--peer-listen" => {
+                cfg.peer_listen = Some(parse_addr(&mut iter, "--peer-listen")?);
             }
             "--deployment-id" => {
                 let value = iter
@@ -864,6 +877,8 @@ pub fn help_text(program_name: &str) -> String {
          \x20                           the kernel needs it and takes no action before\n\
          \x20 --events-listen <ADDR>    TCP address of the event stream, for the indexer and\n\
          \x20                           the gateway (a loopback or private one)\n\
+         \x20 --peer-listen <ADDR>      TCP address for the other sequencers' nodes, which\n\
+         \x20                           a sequencer announces on L1 and others may reach\n\
          \x20 --deployment-id <HEX>     32-byte deployment id (hex) passed to knomosis\n\
          \x20 --genesis-key <A:HEX>     Register actor A's 33-byte compressed secp256k1 key\n\
          \x20                           in the genesis registry (repeatable)\n\
@@ -1158,19 +1173,26 @@ mod tests {
         }
     }
 
-    /// The mock kernel has no events to serve.
+    /// The mock kernel has no events to serve and no turns to share.
     #[test]
-    fn events_need_the_kernel() {
-        let flags = [
-            "--listen",
-            "127.0.0.1:7654",
-            "--mock",
-            "--events-listen",
-            "127.0.0.1:7655",
-        ];
-        let cfg = parse_args(&args(&flags)).unwrap();
-        assert_eq!(cfg.events_listen, Some("127.0.0.1:7655".parse().unwrap()));
+    fn events_and_peers_need_the_kernel() {
+        let mock = |flag| {
+            let flags = [
+                "--listen",
+                "127.0.0.1:7654",
+                "--mock",
+                flag,
+                "127.0.0.1:7655",
+            ];
+            parse_args(&args(&flags)).unwrap()
+        };
+        let addr = Some("127.0.0.1:7655".parse().unwrap());
+        let cfg = mock("--events-listen");
+        assert_eq!(cfg.events_listen, addr);
         assert!(matches!(cfg.validate(), Err(ConfigError::EventsOfMock)));
+        let cfg = mock("--peer-listen");
+        assert_eq!(cfg.peer_listen, addr);
+        assert!(matches!(cfg.validate(), Err(ConfigError::PeersOfMock)));
     }
 
     /// Missing kernel choice fails.

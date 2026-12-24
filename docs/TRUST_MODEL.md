@@ -21,7 +21,7 @@ are properties of the code, not of a running system.
 
 | You trust | Why, today | Removed by |
 |---|---|---|
-| **One sequencer** | One node orders and writes the L2 log.  It can censor and it can halt.  L1 is open already: `KnomosisSequencerBond` gives a seat to anybody with a bond, and only the seat drawn for a turn may post in it, but no node follows the turns yet. | SQ.4, SQ.5 (nodes that follow the turns); DA.6a–d bound what the holder of a turn can censor and carry the chain, alone or in relayed batches, when every holder is silent |
+| **The holder of a turn** | For the six minutes of a turn one node orders the signed actions, and it can leave some out or take none.  Anybody can have a seat with a bond (`KnomosisSequencerBond`), and the turns are drawn, so the next one goes to somebody else.  An action it has promised costs it the bond if it is not posted.  The L1 queue reaches the ledger past every holder. | SQ.5 (three sequencers, one silent, one censoring, one that breaks a promise); DA.6d (relayed batches, which carry the chain when every holder is silent) |
 | **One attestor key on the withdrawal path** | `KnomosisBridge` pays `withdrawWithProof` against roots signed by the immutable `attestor` (`KnomosisBridge.sol`), not against the roots `KnomosisClaimChain` has settled.  The claims are not on the funds path. | BF.1 (withdrawals read the settled root), BF.2 (attestor, `submitStateRoot` and `revertToPriorRoot` removed) |
 
 ### Privileged roles (inventory)

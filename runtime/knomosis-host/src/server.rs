@@ -65,6 +65,7 @@ use crate::config::Scheduler;
 use crate::fair::drr::{Caps, DrrStats};
 use crate::kernel::{Kernel, KernelResponse};
 use crate::listener::{tcp::TcpListener, HandlerConfig};
+use crate::peers::PeerListener;
 use crate::queue::{
     drain_one, try_drain_one, BoundedQueue, DrainOutcome, FairQueue, NextOutcome, QueueHandle,
     DEFAULT_MAX_QUEUE_DEPTH,
@@ -114,6 +115,8 @@ pub struct ServerConfig {
     /// Optional Unix-socket listener.
     #[cfg(unix)]
     pub unix_listener: Option<UnixListener>,
+    /// Optional listener for the other sequencers' nodes.
+    pub peer_listener: Option<PeerListener>,
     /// The kernel implementation to dispatch to.
     pub kernel: Box<dyn Kernel>,
 }
@@ -260,6 +263,23 @@ impl Server {
                 .spawn(move || unix.accept_loop(h, cfg, s, counter, seq))
                 .expect("spawn unix listener thread");
             listener_handles.push(lh);
+        }
+
+        // Nothing waits for other nodes' connections at the end, because they
+        // ask again.
+        if let Some(listener) = self.config.peer_listener {
+            let h = handle.clone();
+            let peers = Arc::clone(&handler_config.peers);
+            let seq = Arc::clone(&conn_seq);
+            let timeout = handler_config.kernel_reply_timeout;
+            let local = listener.local_addr().ok();
+            tracing::info!(addr = ?local, "peer listener up");
+            drop(
+                thread::Builder::new()
+                    .name("knomosis-host-peers".into())
+                    .spawn(move || listener.serve(&peers, &h, &seq, timeout))
+                    .expect("spawn peer listener thread"),
+            );
         }
 
         // 3. Wait for listeners (they exit when `stop` flips).
@@ -524,6 +544,7 @@ pub struct ServerConfigBuilder {
     tls_listener: Option<TlsListener>,
     #[cfg(unix)]
     unix_listener: Option<UnixListener>,
+    peer_listener: Option<PeerListener>,
 }
 
 impl ServerConfigBuilder {
@@ -587,6 +608,14 @@ impl ServerConfigBuilder {
         self
     }
 
+    /// Add a listener for the other sequencers' nodes.  Alone it does not make
+    /// a server.
+    #[must_use]
+    pub fn peers(mut self, listener: PeerListener) -> Self {
+        self.peer_listener = Some(listener);
+        self
+    }
+
     /// Build the final `ServerConfig`.  Consumes the builder.
     ///
     /// # Errors
@@ -622,6 +651,7 @@ impl ServerConfigBuilder {
             tls_listener: self.tls_listener,
             #[cfg(unix)]
             unix_listener: self.unix_listener,
+            peer_listener: self.peer_listener,
             kernel,
         })
     }

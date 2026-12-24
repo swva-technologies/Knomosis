@@ -15,11 +15,11 @@
       "**/*.lean"
     ],
     "digest_algorithm": "sha256",
-    "source_digest": "ee6a3b15ac10df9f295bf3e8481cc6243670b1020e59619d33b54d4433d08d07"
+    "source_digest": "7cd1fcc9a29174bb94d749db8d4eb1e93c66e5ec56851d4bf1662358c782cc60"
   },
   "summary": {
     "module_count": 362,
-    "declaration_count": 5921
+    "declaration_count": 5923
   },
   "modules": [
     {
@@ -40462,7 +40462,7 @@
         {
           "kind": "def",
           "name": "History.posting",
-          "line": 56,
+          "line": 57,
           "called": [
             "History",
             "Stream",
@@ -40473,7 +40473,7 @@
         {
           "kind": "theorem",
           "name": "headResult_zero",
-          "line": 62,
+          "line": 63,
           "called": [
             "Stream",
             "headResult",
@@ -40483,7 +40483,7 @@
         {
           "kind": "theorem",
           "name": "runList_zeros",
-          "line": 67,
+          "line": 68,
           "called": [
             "ExtendedState",
             "L1Deposit",
@@ -40500,7 +40500,7 @@
         {
           "kind": "theorem",
           "name": "continuationSlots_zero",
-          "line": 81,
+          "line": 82,
           "called": [
             "Stream",
             "continuationSlots"
@@ -40509,7 +40509,7 @@
         {
           "kind": "theorem",
           "name": "emptySlots_zero",
-          "line": 92,
+          "line": 93,
           "called": [
             "emptySlot",
             "trans"
@@ -40518,7 +40518,7 @@
         {
           "kind": "theorem",
           "name": "runList_action",
-          "line": 97,
+          "line": 98,
           "called": [
             "ExtendedState",
             "L1Deposit",
@@ -40547,7 +40547,7 @@
         {
           "kind": "theorem",
           "name": "postedSlots_run",
-          "line": 119,
+          "line": 120,
           "called": [
             "CommittedState",
             "ContentHash",
@@ -41534,7 +41534,7 @@
     {
       "module": "LegalKernel.Runtime.Serve",
       "path": "LegalKernel/Runtime/Serve.lean",
-      "declaration_count": 38,
+      "declaration_count": 39,
       "declarations": [
         {
           "kind": "namespace",
@@ -41781,16 +41781,16 @@
           "called": [
             "EventReader",
             "History",
-            "ListEntry",
             "RuntimeConfig",
             "RuntimeState",
-            "cfg"
+            "cfg",
+            "empty"
           ]
         },
         {
           "kind": "def",
           "name": "openLog",
-          "line": 323,
+          "line": 322,
           "called": [
             "ExtendedState",
             "RuntimeConfig",
@@ -41813,7 +41813,7 @@
         {
           "kind": "def",
           "name": "saveKept",
-          "line": 349,
+          "line": 348,
           "called": [
             "Server",
             "replaceSnapshot"
@@ -41822,7 +41822,7 @@
         {
           "kind": "def",
           "name": "lastSeq",
-          "line": 364,
+          "line": 363,
           "called": [
             "Server"
           ]
@@ -41830,7 +41830,7 @@
         {
           "kind": "def",
           "name": "submit",
-          "line": 370,
+          "line": 369,
           "called": [
             "Reply",
             "Server",
@@ -41845,7 +41845,7 @@
         {
           "kind": "def",
           "name": "agree",
-          "line": 391,
+          "line": 390,
           "called": [
             "LogEntry",
             "LogEntry.hash"
@@ -41854,7 +41854,7 @@
         {
           "kind": "def",
           "name": "standing",
-          "line": 400,
+          "line": 399,
           "called": [
             "Reply",
             "Server"
@@ -41863,7 +41863,7 @@
         {
           "kind": "def",
           "name": "settle",
-          "line": 404,
+          "line": 403,
           "called": [
             "Reply",
             "Server",
@@ -41874,19 +41874,29 @@
         },
         {
           "kind": "def",
+          "name": "renew",
+          "line": 414,
+          "called": [
+            "Server",
+            "lease"
+          ]
+        },
+        {
+          "kind": "def",
           "name": "follow",
-          "line": 423,
+          "line": 427,
           "called": [
             "ListEntry",
             "Reply",
             "Server",
             "agree",
-            "answer",
             "appendEntries",
             "encodeFrame",
             "lease",
             "next",
             "nextSlot",
+            "posted",
+            "renew",
             "saveKept",
             "standing",
             "truncateFile"
@@ -41895,24 +41905,27 @@
         {
           "kind": "def",
           "name": "handle",
-          "line": 452,
+          "line": 456,
           "called": [
             "Reply",
             "Request.decode",
             "Server",
             "action",
+            "beToNat",
             "follow",
             "lease",
             "malformed",
+            "renew",
             "settle",
             "slotToElements",
+            "standing",
             "submit"
           ]
         },
         {
           "kind": "def",
           "name": "loop",
-          "line": 478,
+          "line": 486,
           "called": [
             "Server",
             "beToNat",
@@ -41924,7 +41937,7 @@
         {
           "kind": "def",
           "name": "run",
-          "line": 499,
+          "line": 507,
           "called": [
             "LegalKernel",
             "Reply.frame",
@@ -65077,7 +65090,7 @@
     {
       "module": "LegalKernel.Test.Runtime.Serve",
       "path": "LegalKernel/Test/Runtime/Serve.lean",
-      "declaration_count": 40,
+      "declaration_count": 41,
       "declarations": [
         {
           "kind": "namespace",
@@ -65643,8 +65656,23 @@
         },
         {
           "kind": "def",
-          "name": "postsWhatItRan",
+          "name": "postedBy",
           "line": 489,
+          "called": [
+            "Server",
+            "Stream",
+            "assertEq",
+            "beU32",
+            "beU64",
+            "handle",
+            "request",
+            "slotOfElements"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "postsWhatItRan",
+          "line": 501,
           "called": [
             "Action",
             "LedgerAction",
@@ -65665,10 +65693,10 @@
             "next",
             "openLog",
             "places",
+            "postedBy",
             "request",
             "sign",
             "signingInput",
-            "slotOfElements",
             "step",
             "testDeploymentId",
             "transfer",
@@ -65680,7 +65708,7 @@
         {
           "kind": "def",
           "name": "badFrames",
-          "line": 530,
+          "line": 540,
           "called": [
             "TestCase",
             "assert",
@@ -65696,7 +65724,7 @@
         {
           "kind": "def",
           "name": "apiStable",
-          "line": 542,
+          "line": 552,
           "called": [
             "CommittedState",
             "ContentHash",
@@ -65732,7 +65760,7 @@
         {
           "kind": "def",
           "name": "tests",
-          "line": 579,
+          "line": 589,
           "called": [
             "LegalKernel.Test.Runtime",
             "Serve",

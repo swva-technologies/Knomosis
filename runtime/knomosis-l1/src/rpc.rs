@@ -160,6 +160,15 @@ impl Rpc {
             (error, _) => Err(L1Error::Refused { method, error }),
         }
     }
+
+    /// Call a `method` without parameters that returns a number.
+    ///
+    /// # Errors
+    ///
+    /// See [`L1Error`].
+    pub fn number(&self, method: &'static str) -> Result<u64, L1Error> {
+        quantity(&self.call(method, &json!([]))?).ok_or(L1Error::Answer("a number"))
+    }
 }
 
 /// A beacon node, which keeps blobs for some 18 days.

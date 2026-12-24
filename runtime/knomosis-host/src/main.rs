@@ -22,6 +22,7 @@ use knomosis_host::kernel::Kernel;
 use knomosis_host::listener::tcp::TcpListener;
 use knomosis_host::listener::tls::TlsListener;
 use knomosis_host::listener::HandlerConfig;
+use knomosis_host::peers::{PeerListener, Peers};
 use knomosis_host::server::{Server, ServerConfigBuilder};
 use knomosis_host::tls::TlsConfigBuilder;
 use knomosis_host::{HOST_IDENTIFIER, PROTOCOL_VERSION};
@@ -95,6 +96,7 @@ fn main() -> ExitCode {
 
     // 5. Construct listeners.  Plumb the FQ Rung-0 scheduler choice +
     //    DRR caps (no-ops on the default FIFO path).
+    let peers = Arc::new(Peers::default());
     let mut builder = ServerConfigBuilder::new()
         .max_queue_depth(cfg.max_queue_depth)
         .scheduler(cfg.scheduler)
@@ -103,6 +105,7 @@ fn main() -> ExitCode {
             max_concurrent_connections: cfg.max_concurrent_connections,
             connection_timeout: cfg.connection_timeout,
             persistent_connections: cfg.persistent_connections,
+            peers: Arc::clone(&peers),
             ..HandlerConfig::default()
         });
 
@@ -151,6 +154,16 @@ fn main() -> ExitCode {
         }
     }
 
+    if let Some(addr) = cfg.peer_listen {
+        match PeerListener::bind(addr) {
+            Ok(l) => builder = builder.peers(l),
+            Err(e) => {
+                error!(addr = %addr, error = ?e, "peer listener bind failed");
+                return ExitCode::from(OperatorExitCode::OperatorAction.as_i32() as u8);
+            }
+        }
+    }
+
     if let (Some(addr), Some(process)) = (cfg.events_listen, &process) {
         match EventListener::bind(addr) {
             Ok(events) => {
@@ -168,7 +181,7 @@ fn main() -> ExitCode {
     if let (Some(path), Some(process)) = (&cfg.l1_socket, process) {
         match L1Socket::bind(path) {
             // It serves until the process ends, like the server.
-            Ok(socket) => drop(std::thread::spawn(move || socket.serve(&process))),
+            Ok(socket) => drop(std::thread::spawn(move || socket.serve(&process, &peers))),
             Err(e) => {
                 error!(path = ?path, error = ?e, "L1 socket bind failed");
                 return ExitCode::from(OperatorExitCode::OperatorAction.as_i32() as u8);

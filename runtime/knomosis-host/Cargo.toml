@@ -85,6 +85,8 @@ rustls = { workspace = true }
 # wrapper (RUSTSEC-2025-0134) — same parsing code, one fewer
 # dependency.
 rustls-pki-types = { workspace = true }
+# Promises travel as hex text (`docs/abi.md` §11B).
+hex = { workspace = true }
 
 [dev-dependencies]
 tempfile = { workspace = true }

@@ -23,7 +23,10 @@ use std::time::Duration;
 use common::{Chain, Log, ADDRESS};
 use knomosis_action::key::ActionKey;
 use knomosis_blob::{BlobProver, BLOB_BYTES};
-use knomosis_kernel_process::wire::{read_request, write_reply, Reply, Status};
+use knomosis_kernel_process::peers::HolderRequest;
+use knomosis_kernel_process::wire::{
+    read_request, write_reply, PostingRequest, Reply, Status, MAX_REQUEST_BYTES,
+};
 use knomosis_l1::follower::follow;
 use knomosis_l1::inbox::{follow_request, word, Entry, Posting, Word, POSTED, TOPICS, TURN_BLOCKS};
 use knomosis_l1::poster::Poster;
@@ -151,8 +154,8 @@ enum Told {
     Settled(u64),
 }
 
-/// Play the host with a kernel that keeps no log: it answers as `Serve`
-/// does, from `standing`, the turn wanted next and the first not settled.
+/// Play the host with a kernel that keeps no log, so there is nothing to
+/// promise: it answers as `Serve` does, from `standing`, the turn wanted next and the first not settled.
 /// The connection breaks once, before the answer to `breaks_at`.
 fn play_host(
     host: &UnixListener,
@@ -164,7 +167,13 @@ fn play_host(
     let mut broken = false;
     for client in host.incoming() {
         let mut client = client.unwrap();
-        while let Ok(request) = read_request(&mut client) {
+        while let Ok(request) = read_request(&mut client, MAX_REQUEST_BYTES) {
+            if matches!(request[0], PostingRequest::KIND | HolderRequest::KIND) {
+                let text = String::new();
+                let status = Status::Ok;
+                write_reply(&mut client, &Reply { status, text }).unwrap();
+                continue;
+            }
             let turn = u64::from_be_bytes(request[1..9].try_into().unwrap());
             let mut standing = standing.lock().unwrap();
             if request[0] == 4 {
@@ -218,11 +227,11 @@ fn the_follower_keeps_the_log_a_copy() {
         slots: 3272,
         ..Chain::default()
     }));
-    let source = common::serve(&chain);
     let dir = tempfile::tempdir().unwrap();
+    let source = common::serve(&chain, dir.path());
     let socket = dir.path().join("l1.sock");
     let host = UnixListener::bind(&socket).unwrap();
-    let poster = Poster::new(&source.inbox, seat).unwrap();
+    let poster = Poster::new(seat);
     let standing = Arc::new(Mutex::new((2, 1)));
     let (send, seen) = channel();
     let (kernel, entries_of) = (Arc::clone(&standing), requests.clone());
@@ -244,6 +253,8 @@ fn the_follower_keeps_the_log_a_copy() {
     expected.extend([3, 4, 5, 6, 7].map(whole));
     expected.extend([guess(8), the_open(LEASE)]);
     assert_eq!(first, expected);
+    // Every new block renews the lease.
+    chain.lock().unwrap().head += 1;
     assert_eq!(next(), the_open(LEASE));
 
     // The posting of the turn before the open one lands: two blobs, of which
@@ -266,6 +277,7 @@ fn the_follower_keeps_the_log_a_copy() {
         // The block has them in its own order.
         chain.blobs = blobs.iter().rev().map(|b| (block, b.clone())).collect();
         chain.logs.push(posted(block, &posting));
+        chain.head += 1;
     }
     let slots = 129 * 8_u32;
     let mut behind = vec![0];
@@ -275,15 +287,24 @@ fn the_follower_keeps_the_log_a_copy() {
     behind.extend(&blobs[1][..1024]);
     assert_eq!(news(), Some(Told::Turn(8, true, 0, behind)));
     // L1 drops the block again.
-    chain.lock().unwrap().logs.pop();
+    {
+        let mut chain = chain.lock().unwrap();
+        chain.logs.pop();
+        chain.head += 1;
+    }
     assert_eq!(news(), Some(guess(8)));
     // A kernel that has started again wants an earlier turn.
     standing.lock().unwrap().0 = 7;
+    chain.lock().unwrap().head += 1;
     assert_eq!(news(), Some(whole(7)));
     assert_eq!(news(), Some(guess(8)));
 
     // The next turn opens, and the one before is not posted in time.
-    chain.lock().unwrap().finalised += TURN_BLOCKS;
+    {
+        let mut chain = chain.lock().unwrap();
+        chain.finalised += TURN_BLOCKS;
+        chain.head += 1;
+    }
     assert_eq!(news(), Some(Told::Settled(4)));
     chain.lock().unwrap().head += TURN_BLOCKS;
     let the_next = |lease| Told::Turn(10, false, lease, Vec::new());
@@ -293,7 +314,11 @@ fn the_follower_keeps_the_log_a_copy() {
         to_come.retain(|expected| *expected != told);
     }
     // L1 gives the seat to another.
-    chain.lock().unwrap().holder = [0; 20];
+    {
+        let mut chain = chain.lock().unwrap();
+        chain.holder = [0; 20];
+        chain.head += 1;
+    }
     while next() != the_next(0) {}
 }
 
@@ -307,7 +332,8 @@ fn a_blob_is_checked_against_l1() {
         blobs: vec![(4, blob.clone())],
         ..Chain::default()
     }));
-    let source = common::serve(&chain);
+    let dir = tempfile::tempdir().unwrap();
+    let source = common::serve(&chain, dir.path());
     let hash = versioned_hash(&blob);
     let root = source.inbox.beacon_root(4).unwrap();
     let found = source.beacon.blob(&root, &hash).unwrap();
@@ -328,7 +354,8 @@ fn logs_of_another_contract_are_refused() {
         logs,
         ..Chain::default()
     }));
-    let inbox = common::serve(&chain).inbox;
+    let dir = tempfile::tempdir().unwrap();
+    let inbox = common::serve(&chain, dir.path()).inbox;
     let turn = u64::from_be_bytes(
         chain.lock().unwrap().logs[0].topics[1][24..]
             .try_into()

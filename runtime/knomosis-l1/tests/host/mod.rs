@@ -28,6 +28,8 @@ use knomosis_host::frame::encode_frame;
 use knomosis_host::kernel::persistent::{KernelSettings, PersistentKernel};
 use knomosis_host::l1_socket::L1Socket;
 use knomosis_host::listener::tcp::TcpListener;
+use knomosis_host::listener::HandlerConfig;
+use knomosis_host::peers::PeerListener;
 use knomosis_host::server::{Server, ServerConfigBuilder};
 use knomosis_kernel_process::{KernelCommand, KernelProcess};
 
@@ -47,9 +49,18 @@ pub(crate) fn production_binary() -> Option<PathBuf> {
     path
 }
 
-/// Start the host on a new log in `dir`, with its L1 socket at `socket`.  It
-/// runs until the test ends.
-pub(crate) fn start(binary: &Path, dir: &Path, socket: &Path) -> (Arc<KernelProcess>, SocketAddr) {
+/// A host that runs until the test ends.
+pub(crate) struct Node {
+    /// Its kernel.
+    pub(crate) process: Arc<KernelProcess>,
+    /// Where it takes clients' actions.
+    pub(crate) clients: SocketAddr,
+    /// Where it takes other nodes' requests.
+    pub(crate) peers: SocketAddr,
+}
+
+/// Start the host on a new log in `dir`, with its L1 socket at `socket`.
+pub(crate) fn start(binary: &Path, dir: &Path, socket: &Path) -> Node {
     let kernel = PersistentKernel::start(
         KernelCommand::new(binary, dir.join("log")),
         &KernelSettings::default(),
@@ -57,16 +68,26 @@ pub(crate) fn start(binary: &Path, dir: &Path, socket: &Path) -> (Arc<KernelProc
     .expect("kernel starts");
     let process = kernel.process();
     let l1 = L1Socket::bind(socket).unwrap();
-    let serving = Arc::clone(&process);
-    std::thread::spawn(move || l1.serve(&serving));
-    let listener = TcpListener::bind("127.0.0.1:0".parse().unwrap()).unwrap();
-    let addr = listener.local_addr().unwrap();
+    let handler = HandlerConfig::default();
+    let (serving, told) = (Arc::clone(&process), Arc::clone(&handler.peers));
+    std::thread::spawn(move || l1.serve(&serving, &told));
+    let any = "127.0.0.1:0".parse().unwrap();
+    let listener = TcpListener::bind(any).unwrap();
+    let clients = listener.local_addr().unwrap();
+    let peer_listener = PeerListener::bind(any).unwrap();
+    let peers = peer_listener.local_addr().unwrap();
     let config = ServerConfigBuilder::new()
         .tcp(listener)
+        .peers(peer_listener)
+        .handler(handler)
         .build(Box::new(kernel))
         .unwrap();
     std::thread::spawn(move || Server::new(config).run(Arc::new(AtomicBool::new(false))));
-    (process, addr)
+    Node {
+        process,
+        clients,
+        peers,
+    }
 }
 
 /// `replaceKey` of [`ACCOUNT`] in its short form.

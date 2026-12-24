@@ -5,13 +5,15 @@
 // This is free software, and you are welcome to redistribute it
 // under certain conditions. See: https://github.com/swva-technologies/Knomosis/blob/main/LICENSE
 
-//! A sequencer's seat on real contracts.
+//! Sequencers' seats on real contracts.
 //!
-//! A local L1 node has the whole suite, deployed as on Sepolia.  An address
-//! buys a seat, and `knomosis-l1` does the rest: it draws for the period in
-//! which the seat has every turn, tells the ledger what L1 users queued and
-//! deposited, and posts what the ledger took from clients.  A second node
-//! then reaches the same ledger from L1 alone.
+//! A local L1 node has the whole suite, deployed as on Sepolia.  Two addresses
+//! buy a seat each, and `knomosis-l1` does the rest for both: it draws for the
+//! period in which they have every turn, tells the ledgers what L1 users
+//! queued and deposited, and posts what clients sent.  Clients send everything
+//! to one of the nodes, whoever holds the turn, and both nodes show it before
+//! it is on L1.  L1 then drops blocks, and another node, with no seat, reaches
+//! the same ledger from what is left.
 //!
 //! `scripts/verify_posting.sh` starts the node and runs this test.  Without
 //! `KNOMOSIS_L1_MANIFEST`, the deployment's manifest, it reports SKIPPED.
@@ -22,18 +24,23 @@ mod host;
 
 use std::io::{BufRead, BufReader, Write};
 use std::net::TcpListener;
+use std::path::Path;
 use std::time::{Duration, Instant};
 
-use host::{freeze, production_binary, replace_key, start, submit_when_open, ACCOUNT};
+use host::{freeze, production_binary, replace_key, start, submit_when_open, Node, ACCOUNT};
 use knomosis_action::key::ActionKey;
-use knomosis_kernel_process::{KernelProcess, Query};
+use knomosis_kernel_process::peers::Promise;
+use knomosis_kernel_process::wire::SLOT_BYTES;
+use knomosis_kernel_process::Query;
 use knomosis_l1::follower::{follow, Source};
 use knomosis_l1::inbox::{
     call_data, word, Accounts, Address, Inbox, PERIOD_TURNS, TURN_BLOCKS, TURN_SLOTS,
 };
 use knomosis_l1::poster::Poster;
+use knomosis_l1::promises::Store;
 use knomosis_l1::rpc::{Beacon, L1Error, Rpc};
 use serde_json::{json, Value};
+use sha3::{Digest, Keccak256};
 
 /// The local node.
 const NODE: &str = "http://127.0.0.1:8545";
@@ -106,7 +113,8 @@ fn wait_for(what: &str, holds: impl Fn() -> bool) {
 }
 
 #[test]
-fn a_seat_posts_its_turns() {
+#[allow(clippy::too_many_lines)] // one story, told in its order
+fn sequencers_take_turns() {
     let (Some(binary), Some(manifest)) = (
         production_binary(),
         std::env::var_os("KNOMOSIS_L1_MANIFEST"),
@@ -131,29 +139,41 @@ fn a_seat_posts_its_turns() {
         }
     };
 
-    // A seat has no turns before the second period after it was taken.
-    let seat = ActionKey::from_private_bytes(&[0x42; 32]).unwrap();
-    let enter = call_data("enter(uint256)", &[word(0)]);
-    send(
-        &node,
-        seat.address(),
-        contract("KnomosisSequencerBond"),
-        &enter,
-        4,
-    );
-    let first_turn = 2 * PERIOD_TURNS;
-
-    let dir = tempfile::tempdir().unwrap();
-    let socket = dir.path().join("l1.sock");
-    let (process, ledger) = start(&binary, dir.path(), &socket);
+    // Two seats.  They have no turns before the second period after they were
+    // taken.
+    let dirs = [(); 2].map(|()| tempfile::tempdir().unwrap());
+    let bond = contract("KnomosisSequencerBond");
+    let poll = Duration::from_millis(50);
     let beacon = beacon();
-    let source = || Source {
+    let source = |dir: &Path| Source {
         inbox: open(),
         beacon: beacon.clone(),
+        promises: Store::open(dir.join("promises")).unwrap(),
+        local_nodes: true,
     };
-    let poll = Duration::from_millis(50);
-    let (followed, poster) = (source(), Poster::new(&inbox, seat).unwrap());
-    std::thread::spawn(move || follow(&followed, &socket, poll, Some(poster)));
+    let seats = [0x42, 0x44].map(|byte| ActionKey::from_private_bytes(&[byte; 32]).unwrap());
+    let owners = seats.each_ref().map(ActionKey::address);
+    let mut seats = seats.into_iter();
+    let nodes = [0, 1].map(|i| {
+        let enter = call_data("enter(uint256)", &[word(i)]);
+        let i = usize::try_from(i).unwrap();
+        let (seat, dir) = (seats.next().unwrap(), dirs[i].path());
+        send(&node, owners[i], bond, &enter, 4);
+        let socket = dir.join("l1.sock");
+        let started = start(&binary, dir, &socket);
+        let at = started.peers.to_string();
+        let mut announce = call_data(
+            "announce(string)",
+            &[word(32), word(at.len().try_into().unwrap())],
+        );
+        announce.extend(at.as_bytes());
+        announce.resize(4 + 3 * 32, 0);
+        send(&node, owners[i], bond, &announce, 0);
+        let followed = source(dir);
+        std::thread::spawn(move || follow(&followed, &socket, poll, Some(Poster::new(seat))));
+        started
+    });
+    let first_turn = 2 * PERIOD_TURNS;
 
     // Half of the period before is over, and nobody has drawn.
     mine_to((first_turn - PERIOD_TURNS / 2) * TURN_BLOCKS);
@@ -184,34 +204,93 @@ fn a_seat_posts_its_turns() {
     );
     send(&node, user, contract("KnomosisBridge"), &deposit, 1);
 
-    // The user acts on the ledger in two turns of the seat, and both reach
-    // L1: an action takes one slot, and a posting whole segments of 8.
-    for (nonce, turn) in (0..).zip(first_turn..first_turn + 2) {
-        mine_to(turn * TURN_BLOCKS);
-        let answer = submit_when_open(ledger, &freeze(&key, nonce));
-        let first = turn * u64::from(TURN_SLOTS) + 1;
-        assert_eq!(answer, (0, first.to_string()), "turn {turn}");
-        assert_eq!(inbox.slots(turn).unwrap(), 0, "turn {turn} has no entries");
-        mine_to((turn + 1) * TURN_BLOCKS);
+    // What the holder signs is what the contract reads.
+    let promise = Promise {
+        opening: [5; 32],
+        first: 3,
+        signature: [0; 65],
+        elements: vec![7; SLOT_BYTES],
+    };
+    let hash = |bytes: &[u8]| <[u8; 32]>::from(Keccak256::digest(bytes));
+    let asked = call_data(
+        "promiseHash((uint256,bytes32,uint32,uint32,bytes32))",
+        &[word(9), [5; 32], word(3), word(1), hash(&promise.elements)],
+    );
+    let call = json!([{"to": bond, "data": hex(&asked)}, "latest"]);
+    let signed = hash(&inbox.promise_message(9, &promise));
+    assert_eq!(node.call("eth_call", &call).unwrap(), hex(&signed));
+
+    // The user acts on the ledger in one turn after the other, always through
+    // the first node.  Both nodes have run each action before it is on L1:
+    // an action takes one slot, and a posting whole segments of 8.
+    let root = |node: &Node, position: u64| {
+        let answer = node.process.query(Query::StateRoot { position });
+        answer.unwrap().text
+    };
+    let start_of = |turn: u64| turn * u64::from(TURN_SLOTS);
+    let act = |nonce: u128, turn: u64| {
+        let first = start_of(turn);
+        let answer = submit_when_open(nodes[0].clients, &freeze(&key, nonce));
+        assert_eq!(answer, (0, (first + 1).to_string()), "turn {turn}");
+        assert_eq!(inbox.slots(turn).unwrap(), 0, "turn {turn} is not posted");
+        for node in &nodes {
+            wait_for("a node does not show an action", || {
+                root(node, first + 1) != root(node, first)
+            });
+        }
+        assert_eq!(root(&nodes[0], first + 1), root(&nodes[1], first + 1));
+    };
+    let posted = |turn: u64, since: u64| {
+        mine_to((turn + 1) * TURN_BLOCKS + since);
         wait_for("the turn is not posted", || inbox.slots(turn).unwrap() != 0);
         assert_eq!(inbox.slots(turn).unwrap(), 8);
+    };
+    let mut held = [0; 2];
+    let mut turn = first_turn;
+    let mut nonce = 0;
+    while held.contains(&0) {
+        mine_to(turn * TURN_BLOCKS);
+        let holder = inbox.holder(turn).unwrap();
+        held[owners.iter().position(|owner| *owner == holder).unwrap()] += 1;
+        act(nonce, turn);
+        posted(turn, 0);
+        (turn, nonce) = (turn + 1, nonce + 1);
     }
 
-    // A node that starts now, with no seat and no word from the first, has
-    // the same ledger once both turns are closed.
-    mine_to((first_turn + 3) * TURN_BLOCKS);
-    let other = tempfile::tempdir().unwrap();
-    let socket = other.path().join("l1.sock");
-    let (reader, _) = start(&binary, other.path(), &socket);
-    let followed = source();
+    // L1 drops the block that a turn was posted in, and then the one that
+    // opened a turn, with all that was promised in it.
+    let dropped = |blocks: u64| tell(&node, "anvil_rollback", &json!([blocks]));
+    mine_to(turn * TURN_BLOCKS);
+    act(nonce, turn);
+    posted(turn, 0);
+    let after = inbox.head().unwrap() - (turn + 1) * TURN_BLOCKS;
+    dropped(after + 1);
+    assert_eq!(inbox.slots(turn).unwrap(), 0);
+    // The transaction went with the block, and goes out again after three.
+    posted(turn, 3);
+    (turn, nonce) = (turn + 1, nonce + 1);
+    mine_to(turn * TURN_BLOCKS);
+    act(nonce, turn);
+    dropped(inbox.head().unwrap() - turn * TURN_BLOCKS + 2);
+    // The turn before was posted after it.
+    posted(turn - 1, 0);
+    posted(turn, 0);
+
+    // A node that starts now, with no seat and no word from the others, has
+    // the same ledger once the turns are closed.
+    mine_to((turn + 2) * TURN_BLOCKS + 25);
+    let dir = tempfile::tempdir().unwrap();
+    let socket = dir.path().join("l1.sock");
+    let reader = start(&binary, dir.path(), &socket);
+    let followed = source(dir.path());
     std::thread::spawn(move || follow(&followed, &socket, poll, None));
-    let root = |node: &KernelProcess, turn: u64| {
-        let position = turn * u64::from(TURN_SLOTS);
-        node.query(Query::StateRoot { position }).unwrap().text
-    };
-    for turn in first_turn..first_turn + 2 {
-        let after = root(&process, turn + 1);
-        assert_ne!(after, root(&process, turn), "turn {turn} did something");
-        wait_for("the nodes differ", || root(&reader, turn + 1) == after);
+    for turn in first_turn..=turn {
+        let after = root(&nodes[0], start_of(turn + 1));
+        assert_ne!(after, root(&nodes[0], start_of(turn)), "turn {turn}");
+        for node in [&nodes[1], &reader] {
+            wait_for("the nodes differ", || {
+                root(node, start_of(turn + 1)) == after
+            });
+        }
     }
 }

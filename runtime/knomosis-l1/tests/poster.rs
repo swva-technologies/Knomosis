@@ -11,14 +11,14 @@
 
 mod common;
 
-use std::os::unix::net::UnixStream;
 use std::sync::{Arc, Mutex};
 
 use common::{Chain, ADDRESS};
+use knomosis_action::key::signer;
 use knomosis_action::key::ActionKey;
 use knomosis_blob::{BlobProver, BLOB_BYTES};
-use knomosis_kernel_process::wire::{read_request, write_reply, PostingRequest, Reply, Status};
-use knomosis_l1::inbox::{call_data, word, PERIOD_TURNS, TURN_BLOCKS};
+use knomosis_kernel_process::wire::SLOT_BYTES;
+use knomosis_l1::inbox::{call_data, promise_message, word, PERIOD_TURNS, TURN_BLOCKS};
 use knomosis_l1::poster::Poster;
 use knomosis_l1::transaction::{Fees, Transaction};
 
@@ -49,36 +49,36 @@ fn expected(nonce: u64, data: Vec<u8>, blobs: &[BlobProver], doublings: u32) -> 
 }
 
 /// The turn before the open one goes out once, again at twice the fees when
-/// it has not landed after three blocks, and not when it is in or refused, too late,
-/// or another's.
+/// it has not landed after three blocks, and not when it is in or refused, too
+/// late, or not this node's.
 #[test]
 fn a_turn_is_posted_until_it_lands() {
     let turn = 4;
     let chain = Arc::new(Mutex::new(Chain {
+        head: turn * TURN_BLOCKS,
         holder: seat().address(),
         drawn: true,
         ..Chain::default()
     }));
-    let inbox = common::serve(&chain).inbox;
-    let mut poster = Poster::new(&inbox, seat()).unwrap();
-    // The kernel has nine slots for the turn, which are two segments.
-    let mut elements = vec![0; 9 * 4 * 32];
-    elements[31] = 7;
-    let (mut host, mut kernel) = UnixStream::pair().unwrap();
-    let text = hex::encode(&elements);
-    std::thread::spawn(move || {
-        while let Ok(request) = read_request(&mut kernel) {
-            assert_eq!(request, PostingRequest { turn, first: 0 }.payload());
-            let reply = Reply {
-                status: Status::Ok,
-                text: text.clone(),
-            };
-            write_reply(&mut kernel, &reply).unwrap();
-        }
-    });
+    let dir = tempfile::tempdir().unwrap();
+    let source = common::serve(&chain, dir.path());
+    let inbox = &source.inbox;
+    let mut poster = Poster::new(seat());
+    // Nine slots were promised for the turn, which are two segments: an
+    // action in the first, and one in the last two.
+    let mut elements = vec![0; 9 * SLOT_BYTES];
+    elements[1] = 1;
+    elements[7 * SLOT_BYTES + 1] = 2;
+    let opened = inbox.opening(turn).unwrap();
+    let promises = poster.promises(inbox, turn, opened, 0, &elements);
+    let places: Vec<_> = promises.iter().map(|p| (p.first, p.slots())).collect();
+    assert_eq!(places, [(0, 1), (7, 2)]);
+    let mut kept = source.promises.turn(turn, opened, 0).unwrap();
+    assert_eq!(kept.append(promises.clone()).unwrap(), promises);
+    assert_eq!(kept.elements(), elements);
     let opening = (turn + 1) * TURN_BLOCKS;
     let mut sent_at = |since: u64| {
-        poster.tend(&inbox, &mut host, opening + since).unwrap();
+        poster.tend(inbox, Some(&kept), opening + since).unwrap();
         std::mem::take(&mut chain.lock().unwrap().sent)
     };
     let mut blob = elements;
@@ -97,8 +97,27 @@ fn a_turn_is_posted_until_it_lands() {
     chain.lock().unwrap().slots = 16;
     assert!(sent_at(6).is_empty());
     chain.lock().unwrap().slots = 0;
-    chain.lock().unwrap().holder = [0; 20];
-    assert!(sent_at(9).is_empty());
+    assert!(poster.tend(inbox, None, opening + 9).is_ok());
+    assert!(chain.lock().unwrap().sent.is_empty());
+}
+
+/// A promise is signed as `KnomosisSequencerBond` reads it.
+/// `tests/live_l1.rs` asks the contract for the same.
+#[test]
+fn the_signed_form() {
+    let bond = [0xC3; 20];
+    let chain = Arc::new(Mutex::new(Chain::default()));
+    let dir = tempfile::tempdir().unwrap();
+    let inbox = common::serve(&chain, dir.path()).inbox;
+    let mut slot = vec![0; SLOT_BYTES];
+    slot[1] = 1;
+    let promises = Poster::new(seat()).promises(&inbox, 7, [5; 32], 3, &slot);
+    let message = promise_message(1, &bond, 7, &promises[0]);
+    assert_eq!(message, inbox.promise_message(7, &promises[0]));
+    assert_eq!(
+        signer(&message, &promises[0].signature),
+        Some(seat().address())
+    );
 }
 
 /// Nobody drew in the first half of a period, so the poster does, and again
@@ -106,12 +125,12 @@ fn a_turn_is_posted_until_it_lands() {
 #[test]
 fn a_poster_draws_for_the_next_period() {
     let chain = Arc::new(Mutex::new(Chain::default()));
-    let inbox = common::serve(&chain).inbox;
-    let mut poster = Poster::new(&inbox, seat()).unwrap();
-    let (mut host, _kernel) = UnixStream::pair().unwrap();
+    let dir = tempfile::tempdir().unwrap();
+    let inbox = common::serve(&chain, dir.path()).inbox;
+    let mut poster = Poster::new(seat());
     let half = PERIOD_TURNS * TURN_BLOCKS / 2;
     let mut sent_at = |head: u64| {
-        poster.tend(&inbox, &mut host, head).unwrap();
+        poster.tend(&inbox, None, head).unwrap();
         std::mem::take(&mut chain.lock().unwrap().sent)
     };
     assert!(sent_at(half - 1).is_empty());

@@ -169,6 +169,16 @@ contract KnomosisSequencerBondTest is Test {
         assertGt(bobs, 40);
     }
 
+    function test_an_owner_says_where_its_node_is() public {
+        vm.prank(alice);
+        bond.announce("192.0.2.1:7656");
+        assertEq(bond.nodes(alice), "192.0.2.1:7656");
+        assertEq(bond.nodes(address(this)), "");
+        vm.prank(alice);
+        bond.announce("");
+        assertEq(bond.nodes(alice), "");
+    }
+
     function test_only_the_holder_posts() public {
         _aliceAlone();
         _enter(bob, 1);

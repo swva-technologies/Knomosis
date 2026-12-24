@@ -53,10 +53,11 @@ def postedSlots (first : Nat) : Nat → List LogEntry → Option (List Stream)
           List.replicate (s - used) emptySlot ++ (toSlots content ++ rest)
       else none
 
-/-- What the holder of `turn` posts, if its first slot is `first`. -/
-def History.posting (h : History) (turn first : Nat) : Option (List Stream) :=
+/-- What the holder of `turn` posts from the slot `used` of its posting on, if
+    its first slot is `first`. -/
+def History.posting (h : History) (turn first used : Nat) : Option (List Stream) :=
   let start := turn * Governance.slotsPerTurn
-  postedSlots (start + first) 0 (h.entries.extract (h.countBefore (start + first))
+  postedSlots (start + first) used (h.entries.extract (h.countBefore (start + first + used))
     (h.countBefore (start + Governance.slotsPerTurn))).toList
 
 /-- A slot whose first byte is 0 starts nothing. -/

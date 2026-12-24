@@ -11,10 +11,12 @@
 
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::TcpListener;
+use std::path::Path;
 use std::sync::{Arc, Mutex};
 
 use knomosis_l1::follower::Source;
 use knomosis_l1::inbox::{word, Inbox, Word};
+use knomosis_l1::promises::Store;
 use knomosis_l1::rpc::{Beacon, Rpc};
 use serde_json::{json, Value};
 
@@ -23,6 +25,9 @@ pub(crate) const ADDRESS: [u8; 20] = [0xA1; 20];
 
 /// Its seats' contract.
 const SEATS: [u8; 20] = [0xC3; 20];
+
+/// The contract of the claims.
+const CLAIMS: [u8; 20] = [0xC4; 20];
 
 /// The block that turn 0 opens in.
 const START: u64 = 1000;
@@ -84,6 +89,7 @@ impl Chain {
                 }
                 json!({
                     "number": format!("{number:#x}"),
+                    "hash": hex(&word(number)),
                     "baseFeePerGas": "0x64",
                     "parentBeaconBlockRoot": hex(&word(number - 1)),
                 })
@@ -102,6 +108,8 @@ impl Chain {
                 let (to, answer) = match selector {
                     "0xba9a061a" => (ADDRESS, word(&START.to_be_bytes())),
                     "0x94736694" => (ADDRESS, word(&SEATS)),
+                    "0x43ee8213" => (ADDRESS, word(&CLAIMS)),
+                    "0x00dde10e" => (CLAIMS, word(&[0])),
                     "0x82f4eab1" => (ADDRESS, word(&[self.drawn.into()])),
                     "0x387dd9e9" => (ADDRESS, word(&self.slots.to_be_bytes())),
                     "0x039ac391" => (SEATS, word(&self.holder)),
@@ -151,8 +159,8 @@ impl Chain {
     }
 }
 
-/// Serve `chain` as a node does, and open its inbox.
-pub(crate) fn serve(chain: &Arc<Mutex<Chain>>) -> Source {
+/// Serve `chain` as a node does, open its inbox, and keep promises in `dir`.
+pub(crate) fn serve(chain: &Arc<Mutex<Chain>>, dir: &Path) -> Source {
     let server = TcpListener::bind("127.0.0.1:0").unwrap();
     let url = format!("http://{}", server.local_addr().unwrap());
     let chain = Arc::clone(chain);
@@ -190,5 +198,7 @@ pub(crate) fn serve(chain: &Arc<Mutex<Chain>>) -> Source {
     Source {
         inbox: Inbox::open(Rpc::new(&url).unwrap(), ADDRESS).unwrap(),
         beacon: Beacon::new(&url).unwrap(),
+        promises: Store::open(dir.join("promises")).unwrap(),
+        local_nodes: true,
     }
 }

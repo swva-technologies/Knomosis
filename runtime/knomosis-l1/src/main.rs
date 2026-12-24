@@ -17,17 +17,22 @@ knomosis-l1: tells the ledger what L1 has of each turn
 
 Usage:
   knomosis-l1 --l1-rpc <URL> --l1-beacon <URL> --inbox <ADDRESS>
-              --host-socket <PATH> [--key-file <PATH>]
+              --host-socket <PATH> --promises <DIR>
+              [--key-file <PATH>] [--allow-local-nodes]
 
   --l1-rpc <URL>         the Ethereum node's JSON-RPC, http://host[:port][/path]
   --l1-beacon <URL>      a beacon node's API, http://host[:port][/path], for the
                          blobs of posted turns
   --inbox <ADDRESS>      the KnomosisInbox contract
   --host-socket <PATH>   knomosis-host's --l1-socket
+  --promises <DIR>       where to keep what the holders of turns promise.  A
+                         holder that loses its own promises can lose its bond
   --key-file <PATH>      the L1 key, in hex, of an address with a sequencer's
                          seat.  The ledger then takes signed actions in the
                          turns of that seat, and they are posted to L1.
                          Nobody but the owner may read the file.
+  --allow-local-nodes    let another sequencer's node be at an address that is
+                         not public, for tests on one machine
   --help / -h            print this text
   --version / -v         print the version
 ";
@@ -37,19 +42,26 @@ Usage:
 enum Command {
     Help,
     Version,
-    Follow {
-        l1_rpc: String,
-        l1_beacon: String,
-        inbox: [u8; 20],
-        host_socket: PathBuf,
-        key_file: Option<PathBuf>,
-    },
+    Follow(Options),
+}
+
+/// What to follow, and how.
+#[derive(Debug, Eq, PartialEq)]
+struct Options {
+    l1_rpc: String,
+    l1_beacon: String,
+    inbox: [u8; 20],
+    host_socket: PathBuf,
+    promises: PathBuf,
+    key_file: Option<PathBuf>,
+    local_nodes: bool,
 }
 
 /// Read the command line, without the program's name.
 fn parse(mut args: impl Iterator<Item = String>) -> Result<Command, String> {
     let (mut l1_rpc, mut l1_beacon, mut inbox) = (None, None, None);
-    let (mut host_socket, mut key_file) = (None, None);
+    let (mut host_socket, mut promises, mut key_file) = (None, None, None);
+    let mut local_nodes = false;
     while let Some(flag) = args.next() {
         let slot = match flag.as_str() {
             "--help" | "-h" => return Ok(Command::Help),
@@ -58,23 +70,30 @@ fn parse(mut args: impl Iterator<Item = String>) -> Result<Command, String> {
             "--l1-beacon" => &mut l1_beacon,
             "--inbox" => &mut inbox,
             "--host-socket" => &mut host_socket,
+            "--promises" => &mut promises,
             "--key-file" => &mut key_file,
+            "--allow-local-nodes" => {
+                local_nodes = true;
+                continue;
+            }
             _ => return Err(format!("unknown flag {flag}")),
         };
         *slot = Some(args.next().ok_or(format!("{flag} needs a value"))?);
     }
-    let (Some(l1_rpc), Some(l1_beacon), Some(inbox), Some(host_socket)) =
-        (l1_rpc, l1_beacon, inbox, host_socket)
+    let (Some(l1_rpc), Some(l1_beacon), Some(inbox), Some(host_socket), Some(promises)) =
+        (l1_rpc, l1_beacon, inbox, host_socket, promises)
     else {
-        return Err("only --key-file can be left out".to_owned());
+        return Err("only --key-file and --allow-local-nodes can be left out".to_owned());
     };
-    Ok(Command::Follow {
+    Ok(Command::Follow(Options {
         l1_rpc,
         l1_beacon,
         inbox: read_address(&inbox).ok_or(format!("not an address: {inbox}"))?,
         host_socket: host_socket.into(),
+        promises: promises.into(),
         key_file: key_file.map(PathBuf::from),
-    })
+        local_nodes,
+    }))
 }
 
 /// The key in a file that only its owner can read.
@@ -112,56 +131,59 @@ fn main() {
             OperatorExitCode::GeneralFailure.terminate()
         }
     };
-    let Command::Follow {
-        l1_rpc,
-        l1_beacon,
-        inbox,
-        host_socket,
-        key_file,
-    } = command
-    else {
-        return match command {
-            Command::Help => print!("{USAGE}"),
-            _ => println!("knomosis-l1 v{}", env!("CARGO_PKG_VERSION")),
-        };
-    };
-    if let Err(e) = knomosis_cli_common::logging::init(tracing::Level::INFO) {
-        eprintln!("knomosis-l1: no logging: {e}");
-        OperatorExitCode::GeneralFailure.terminate()
+    match command {
+        Command::Help => print!("{USAGE}"),
+        Command::Version => println!("knomosis-l1 v{}", env!("CARGO_PKG_VERSION")),
+        Command::Follow(options) => {
+            if let Err(e) = knomosis_cli_common::logging::init(tracing::Level::INFO) {
+                eprintln!("knomosis-l1: no logging: {e}");
+                OperatorExitCode::GeneralFailure.terminate()
+            }
+            run(options).terminate()
+        }
     }
-    let key_file = key_file.as_deref();
-    run(&l1_rpc, &l1_beacon, inbox, &host_socket, key_file).terminate()
 }
 
-/// Follow L1; return only if the inbox cannot be opened.
+/// Follow L1; return only if that cannot start.
 #[cfg(unix)]
-fn run(
-    l1_rpc: &str,
-    l1_beacon: &str,
-    address: [u8; 20],
-    host_socket: &Path,
-    key_file: Option<&Path>,
-) -> OperatorExitCode {
+fn run(options: Options) -> OperatorExitCode {
     use knomosis_l1::follower::{follow, Source, POLL};
     use knomosis_l1::inbox::Inbox;
     use knomosis_l1::poster::Poster;
+    use knomosis_l1::promises::Store;
     use knomosis_l1::rpc::{Beacon, L1Error, Rpc};
 
-    let key = match key_file.map(read_key).transpose() {
+    let key = match options.key_file.as_deref().map(read_key).transpose() {
         Ok(key) => key,
         Err(e) => {
             tracing::error!(error = %e, "cannot read the key");
             return OperatorExitCode::OperatorAction;
         }
     };
+    let promises = match Store::open(options.promises) {
+        Ok(promises) => promises,
+        Err(e) => {
+            tracing::error!(error = %e, "cannot keep promises");
+            return OperatorExitCode::OperatorAction;
+        }
+    };
     let open = || {
-        let beacon = Beacon::new(l1_beacon)?;
-        let inbox = Inbox::open(Rpc::new(l1_rpc)?, address)?;
-        let poster = key.map(|key| Poster::new(&inbox, key)).transpose()?;
-        Ok((Source { inbox, beacon }, poster))
+        let beacon = Beacon::new(&options.l1_beacon)?;
+        Ok((
+            Inbox::open(Rpc::new(&options.l1_rpc)?, options.inbox)?,
+            beacon,
+        ))
     };
     match open() {
-        Ok((source, poster)) => follow(&source, host_socket, POLL, poster),
+        Ok((inbox, beacon)) => {
+            let source = Source {
+                inbox,
+                beacon,
+                promises,
+                local_nodes: options.local_nodes,
+            };
+            follow(&source, &options.host_socket, POLL, key.map(Poster::new))
+        }
         Err(e) => {
             tracing::error!(error = %e, "cannot open the inbox");
             match e {
@@ -174,46 +196,54 @@ fn run(
 
 /// The host's socket is a Unix one.
 #[cfg(not(unix))]
-fn run(_: &str, _: &str, _: [u8; 20], _: &Path, _: Option<&Path>) -> OperatorExitCode {
+fn run(_: Options) -> OperatorExitCode {
     eprintln!("knomosis-l1 needs a Unix system");
     OperatorExitCode::GeneralFailure
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{parse, Command};
+    use super::{parse, Command, Options};
 
     fn parsed(line: &str) -> Result<Command, String> {
         parse(line.split_whitespace().map(str::to_owned))
     }
 
-    /// Only the key is optional, and the address has 20 bytes.
+    /// Only the key and local nodes are optional, and the address has 20
+    /// bytes.
     #[test]
     fn command_lines() {
         let address = "0x".to_owned() + &"ab".repeat(20);
-        let all =
-            format!("--l1-rpc http://a --l1-beacon http://b --inbox {address} --host-socket /s");
-        for (line, key_file) in [
-            (all.clone(), None),
-            (format!("{all} --key-file /k"), Some("/k".into())),
+        let rest = format!("--inbox {address} --host-socket /s --promises /p");
+        let all = format!("--l1-rpc http://a --l1-beacon http://b {rest}");
+        for (line, key_file, local_nodes) in [
+            (all.clone(), None, false),
+            (
+                format!("{all} --allow-local-nodes --key-file /k"),
+                Some("/k".into()),
+                true,
+            ),
         ] {
             assert_eq!(
                 parsed(&line).unwrap(),
-                Command::Follow {
+                Command::Follow(Options {
                     l1_rpc: "http://a".to_owned(),
                     l1_beacon: "http://b".to_owned(),
                     inbox: [0xab; 20],
                     host_socket: "/s".into(),
+                    promises: "/p".into(),
                     key_file,
-                }
+                    local_nodes,
+                })
             );
         }
         assert_eq!(parsed("-h"), Ok(Command::Help));
         assert_eq!(parsed("--version"), Ok(Command::Version));
         for bad in [
             "",
-            "--l1-rpc http://a --l1-beacon http://b --inbox 0xab --host-socket /s",
-            &format!("--l1-rpc http://a --inbox {address} --host-socket /s"),
+            &all.replace(&address, "0xab"),
+            &all.replace("--l1-beacon http://b", ""),
+            &all.replace("--promises /p", ""),
             &format!("{all} --host-socket"),
             &format!("{all} --state-file /x"),
         ] {

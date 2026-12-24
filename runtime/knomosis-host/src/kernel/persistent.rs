@@ -12,7 +12,6 @@ use std::process::{Command, Stdio};
 use std::sync::Arc;
 
 use knomosis_cli_common::genesis::GenesisKey;
-use knomosis_kernel_process::wire::Status;
 use knomosis_kernel_process::{KernelCommand, KernelProcess, KernelProcessError};
 
 use super::{Kernel, KernelResponse};
@@ -143,16 +142,7 @@ fn check_production_crypto(command: &KernelCommand) -> Result<(), PersistentKern
 impl Kernel for PersistentKernel {
     fn submit(&self, signed_action_bytes: &[u8]) -> KernelResponse {
         match self.process.submit(signed_action_bytes) {
-            Ok(reply) => {
-                let verdict = match reply.status {
-                    Status::Ok => Verdict::Ok,
-                    Status::Refused => Verdict::NotAdmissible,
-                    Status::Malformed => Verdict::ParseError,
-                    // No turn is open, or it is full; the next one may do.
-                    Status::Busy => Verdict::Busy,
-                };
-                KernelResponse::with_reason(verdict, reply.text)
-            }
+            Ok(reply) => reply.into(),
             // Nothing is known about the action, so the client is told to
             // try again: an action is accepted once.
             Err(e) => {

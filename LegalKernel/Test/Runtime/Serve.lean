@@ -153,7 +153,7 @@ def requestsDecode : TestCase := {
       (.follow 2 3272 0 [(6547, .posted [slot, slot]), (6548, .posted [slot]),
         (6553, .queued 7 .revokeLocalPolicy)]) "a turn"
     ok (turnFrame 2 [] 8 60) (.follow 2 8 60 []) "an empty start of a turn"
-    ok (request 3 (beU64 2 ++ beU32 8)) (.posting 2 8) "a posting"
+    ok (request 3 (beU64 2 ++ beU32 8 ++ beU32 5)) (.posting 2 8 5) "a posting"
     ok (question 4 [7]) (.settle 7) "a settled turn"
     ok (question 5 [7]) (.events (.start 7)) "the events from a position on"
     ok (question 5 [7] ++ zeroHash) (.events (.behind 7 zeroHash)) "the events behind an entry"
@@ -485,8 +485,20 @@ def submissionsNeedAnOpenTurn : TestCase := {
     assertEq (some 6544) ((← entriesOf log).back?.map (·.position)) "in the next turn"
 }
 
+/-- The slots a server has for the holder of `turn`, whose first slot is
+    `first`, from the slot `used` of its posting on. -/
+def postedBy (sv : Server) (turn first used : Nat) : IO (List Stream) := do
+  let (_, reply) ← handle sv (request 3 (beU64 turn ++ beU32 first ++ beU32 used))
+  assertEq (0 : UInt8) reply.status.byte "a posting"
+  let some elements := HexFormat.decodeHex (String.fromUTF8! reply.body)
+    | throw <| IO.userError "not hex"
+  return (List.range (elements.size / 128)).map fun i => slotOfElements <|
+    (List.range 4).map fun k =>
+      (elements.extract (32 * (4 * i + k)) (32 * (4 * i + k + 1))).toList
+
 /-- What a server gives its poster is what L1 will have: followed, it changes
-    nothing.  An action that would run on into the next blob starts there. -/
+    nothing, and neither does a part of it while the turn is open.  An action
+    that would run on into the next blob starts there. -/
 def postsWhatItRan : TestCase := {
   name := "a posting read from L1 is the turn as the poster ran it"
   body := withLog fun log => do
@@ -502,27 +514,25 @@ def postsWhatItRan : TestCase := {
     let .ok sv ← openLog cfg es0 log interval | throw <| IO.userError "log refused"
     let sv ← step sv (turnFrame 0 entries 8 60)
     let sv ← step sv (request 0 (bytesOf first))
+    let promised := (← postedBy sv 0 8 0).take 1
+    let sv ← step sv (turnFrame 0 (entries ++ [(8, .inl promised)]) 9 60)
+    assertEq [0, 8] (sv.history.entries.toList.map (·.position)) "a promised action stays"
     -- One slot is left in the first blob, and the action takes two.
     let sv ← step { sv with rs := { sv.rs with next := 8 + 1023 } } (request 0 (bytesOf wide))
     let sv ← step sv (request 0 (bytesOf last))
     let places := sv.history.entries.toList.map (·.position)
     assertEq [0, 8, 8 + 1024, 8 + 1024 + (wide : LedgerAction).slots] places "places"
-    let (sv, reply) ← handle sv (request 3 (beU64 0 ++ beU32 8))
-    assertEq (0 : UInt8) reply.status.byte "a posting"
-    let some elements := HexFormat.decodeHex (String.fromUTF8! reply.body)
-      | throw <| IO.userError "not hex"
-    assertEq ((1024 + 8) * 4 * 32) elements.size "whole segments"
-    let slots := (List.range (1024 + 8)).map fun i => slotOfElements <|
-      (List.range 4).map fun k =>
-        (elements.extract (32 * (4 * i + k)) (32 * (4 * i + k + 1))).toList
+    let slots ← postedBy sv 0 8 0
+    assertEq (1024 + 8) slots.length "whole segments"
+    for used in [1, 1024, 1024 + (wide : LedgerAction).slots] do
+      assertEq (slots.drop used) (← postedBy sv 0 8 used) s!"from slot {used} on"
     let before ← IO.FS.readBinFile log
     let sv ← step sv (turnFrame 0 (entries ++ [(8, .inl slots)]))
     assertEq places (sv.history.entries.toList.map (·.position)) "nothing moved"
     assert ((← IO.FS.readBinFile log) == before) "the log is as it was"
     -- An empty turn needs no blob, and an entry of the inbox is not posted.
-    let (sv, reply) ← handle sv (request 3 (beU64 1 ++ beU32 0))
-    assertEq ((0 : UInt8), 0) (reply.status.byte, reply.body.size) "nothing to post"
-    let (_, reply) ← handle sv (request 3 (beU64 0 ++ beU32 0))
+    assertEq [] (← postedBy sv 1 0 0) "nothing to post"
+    let (_, reply) ← handle sv (request 3 (beU64 0 ++ beU32 0 ++ beU32 0))
     assertEq (1 : UInt8) reply.status.byte "the queue's entry"
 }
 

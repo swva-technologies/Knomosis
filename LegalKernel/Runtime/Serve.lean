@@ -83,10 +83,10 @@ inductive Request where
   /-- Kind 2: `list` is what L1 has of turn `turn` before its slot `stop`.
       Actions may be submitted behind it for `lease` seconds more. -/
   | follow (turn stop lease : Nat) (list : List (Nat × ListEntry))
-  /-- Kind 3: what does the holder of `turn` post from its slot `first` on?
-      The answer is the field elements of its blobs, in hex, without the
-      zeros at the end of the last one. -/
-  | posting (turn first : Nat)
+  /-- Kind 3: what does the holder of `turn` post, whose first slot is
+      `first`, from the slot `used` of its posting on?  The answer is the
+      field elements, in hex, to the end of the segment of the last action. -/
+  | posting (turn first used : Nat)
   /-- Kind 4: L1 has finalised what it has of every turn before `turn`, so
       the log keeps its entries of them for good. -/
   | settle (turn : Nat)
@@ -156,7 +156,7 @@ def Request.decode (frame : ByteArray) : Option Request :=
       if frame.size < 17 ∨ Governance.slotsPerTurn < stop then none
       else .follow (arg 0) stop (beToNat frame 13 4) <$>
         readList frame (arg 0) stop (stop + 1) 0 17
-    | 3, 12 => some (.posting (arg 0) (beToNat frame 9 4))
+    | 3, 16 => some (.posting (arg 0) (beToNat frame 9 4) (beToNat frame 13 4))
     | 4, 8 => some (.settle (arg 0))
     | 5, 8 => some (.events (.start (arg 0)))
     | 5, 40 => some (.events (.behind (arg 0) (frame.extract 9 41)))
@@ -310,9 +310,8 @@ structure Server where
   /-- Until when actions may be submitted into the turn before that one, in
       milliseconds of the monotonic clock. -/
   openTo  : Nat := 0
-  /-- What the last request to follow a turn said: the turn, the slot and the
-      list. -/
-  told    : Option (Nat × Nat × List (Nat × ListEntry)) := none
+  /-- The last request to follow a turn that was done, without its lease. -/
+  told    : ByteArray := .empty
   /-- Where the readers of the events are. -/
   readers : List EventReader := []
   /-- The log, locked for as long as this holds it. -/
@@ -412,6 +411,11 @@ def settle (sv : Server) (turn : Nat) : IO (Server × Reply) := do
   let sv := { sv with settled := turn }
   return (sv, standing sv)
 
+/-- Take actions into `turn` for `lease` seconds more, if it is the newest. -/
+def renew (sv : Server) (turn lease : Nat) : IO Server := do
+  if turn + 1 < sv.turn then return sv
+  return { sv with openTo := (← IO.monoMsNow) + lease * 1000 }
+
 /-- Make the log follow what L1 has of `turn` before slot `stop`
     (`History.follow`): cut it where it parts from that, and append what the
     list and the later actions left.  If this is the newest turn, actions
@@ -419,17 +423,16 @@ def settle (sv : Server) (turn : Nat) : IO (Server × Reply) := do
 
     The answer is `standing`.  A turn past the one wanted does nothing, so a
     client that is told of an earlier turn goes on from there, after a
-    restart as well.  Neither does a settled one.  Saying the same again only
-    renews the lease. -/
-def follow (sv : Server) (turn stop lease : Nat) (list : List (Nat × ListEntry)) :
-    IO (Server × Reply) := do
-  let answer (sv : Server) : Server × Reply := (sv, standing sv)
-  if sv.turn < turn ∨ turn < sv.settled then return answer sv
-  let now ← IO.monoMsNow
-  let openTo := if sv.turn ≤ turn + 1 then now + lease * 1000 else sv.openTo
-  if sv.told = some (turn, stop, list) then return answer { sv with openTo }
+    restart as well.  Neither does a settled one.  `told` is the request
+    without its lease. -/
+def follow (sv : Server) (turn stop lease : Nat) (list : List (Nat × ListEntry))
+    (told : ByteArray) : IO (Server × Reply) := do
+  if sv.turn < turn ∨ turn < sv.settled then return (sv, standing sv)
+  let sv ← renew sv turn lease
   let rs := sv.rs
   let first := turn * Governance.slotsPerTurn
+  -- What is posted or promised begins where the holder's blobs do.
+  let blobs := (list.find? (·.2 matches .posted _)).elim (first + stop) (·.1)
   match sv.history.follow sv.cfg [] rs.toCommittedState first (first + stop) list with
   | .error e => return (sv, .text .refused s!"replay failed: {repr e}")
   | .ok (stays, history, cs) =>
@@ -443,21 +446,26 @@ def follow (sv : Server) (turn stop lease : Nat) (list : List (Nat × ListEntry)
     let rs := { rs with
       toCommittedState := cs, prevHash := history.prevHashAt size, logIndex := size
       next := max rs.next (max (first + stop) (nextSlot history.entries.toList))
-      blobs := if sv.turn ≤ turn + 1 then first + stop else rs.blobs }
+      blobs := if sv.turn ≤ turn + 1 then blobs else rs.blobs }
     let sv ← saveKept { sv with
-      history, rs, openTo, turn := max sv.turn (turn + 1), told := some (turn, stop, list)
+      history, rs, told, turn := max sv.turn (turn + 1)
       saved := if stays < sv.saved then 0 else sv.saved }
-    return answer sv
+    return (sv, standing sv)
 
-/-- Answer one request. -/
+/-- Answer one request.  To say again what was said last of the newest turn
+    only renews its lease. -/
 def handle (sv : Server) (frame : ByteArray) : IO (Server × Reply) := do
+  let said := frame.extract 0 13 ++ frame.extract 17 frame.size
+  if 17 ≤ frame.size && said == sv.told then
+    let sv ← renew sv (beToNat frame 1 8) (beToNat frame 13 4)
+    return (sv, standing sv)
   match Request.decode frame with
   | none => return (sv, .text .malformed "unknown request")
   | some (.submit action) => submit sv action
-  | some (.follow turn stop lease list) => follow sv turn stop lease list
+  | some (.follow turn stop lease list) => follow sv turn stop lease list said
   | some (.settle turn) => settle sv turn
-  | some (.posting turn first) =>
-    match sv.history.posting turn first with
+  | some (.posting turn first used) =>
+    match sv.history.posting turn first used with
     | some slots =>
       let elements := (slots.flatMap slotToElements).flatten
       return (sv, .text .ok (HexFormat.bytesHex ⟨elements.toArray⟩))

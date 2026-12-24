@@ -211,6 +211,7 @@ pub mod kernel;
 #[cfg(unix)]
 pub mod l1_socket;
 pub mod listener;
+pub mod peers;
 pub mod queue;
 pub mod server;
 pub mod tls;

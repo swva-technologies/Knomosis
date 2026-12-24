@@ -6,7 +6,7 @@
 # This is free software, and you are welcome to redistribute it
 # under certain conditions. See: https://github.com/swva-technologies/Knomosis/blob/main/LICENSE
 
-# A sequencer's seat on real contracts: deploy the suite to a local L1 node
+# Two sequencers' seats on real contracts: deploy the suite to a local L1 node
 # and run `runtime/knomosis-l1/tests/live_l1.rs` against it.
 #
 # KNOMOSIS_PRODUCTION_BINARY is a `knomosis` with both production adaptors;
@@ -24,7 +24,8 @@ export KNOMOSIS_PRODUCTION_BINARY
 export FOUNDRY_OFFLINE=true
 
 # The node keeps 2 GB of old states on disk otherwise, and leaves them there.
-anvil --silent --hardfork osaka --prune-history --port 8545 &
+# The test takes back fewer blocks than it keeps in memory.
+anvil --silent --hardfork osaka --prune-history 100 --port 8545 &
 NODE=$!
 trap 'kill "${NODE}" 2>/dev/null || true' EXIT
 for _ in $(seq 60); do

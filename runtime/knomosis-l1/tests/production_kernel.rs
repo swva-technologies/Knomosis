@@ -19,6 +19,7 @@
 #![cfg(unix)]
 
 mod common;
+#[allow(dead_code)] // `live_l1.rs` has the nodes that ask one another
 mod host;
 
 use std::net::SocketAddr;
@@ -110,7 +111,8 @@ fn keys_and_budget_come_from_l1() {
     };
     let dir = tempfile::tempdir().unwrap();
     let socket = dir.path().join("l1.sock");
-    let (process, addr) = start(&binary, dir.path(), &socket);
+    let node = start(&binary, dir.path(), &socket);
+    let (process, addr) = (node.process, node.clients);
     let events = EventListener::bind("127.0.0.1:0".parse().unwrap()).unwrap();
     let events_addr = events.local_addr().unwrap();
     let kernel = Arc::clone(&process);
@@ -146,8 +148,8 @@ fn keys_and_budget_come_from_l1() {
 
     // Nothing is open before L1 says so.
     assert_eq!(submit(addr, &freeze(&key, 0)), (3, "NoTurnOpen".to_owned()));
-    let source = common::serve(&chain);
-    let poster = Poster::new(&source.inbox, seat).unwrap();
+    let source = common::serve(&chain, dir.path());
+    let poster = Poster::new(seat);
     std::thread::spawn(move || follow(&source, &socket, Duration::from_millis(50), Some(poster)));
     let refused = |reason: &str| (1, reason.to_owned());
     let (no_key, no_budget) = (refused("NotAdmissible"), refused("InsufficientBudget"));

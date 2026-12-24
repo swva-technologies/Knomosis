@@ -587,7 +587,8 @@ claim with one transaction.  How to operate the contracts is in
   L1's randomness, from which `ISequencerSeats` draws the holders of the
   turns.  Anyone may post a period's blobs again.
 * **`KnomosisSequencerBond`** is those seats.  Whoever locks 4 ETH has one,
-  and loses it when it breaks a promise about a turn it held.  The
+  and loses it when it breaks a promise about a turn it held.  It also says
+  where its node takes actions (`announce`).  The
   `sequencer_seats.json` corpus holds it to `LegalKernel/Bridge/Seats.lean`.
 * **`KnomosisClaimChain`** holds bonds, claims, rivals and settled roots
   (`LegalKernel/FaultProof/ClaimChain.lean`).

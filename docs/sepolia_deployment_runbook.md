@@ -308,8 +308,9 @@ holds the stack up until Ctrl-C.
 **The ledger follows L1.**  `knomosis-l1` tells the ledger what the inbox
 holds for each turn: queued actions and deposits.  The ledger runs those
 first and takes signed actions behind them, so while `knomosis-l1` or its
-node is down for more than a minute, the host answers `Busy`.  It answers
-the same in every turn that your seat does not hold.  A user
+node is down for more than a minute, the host answers `Busy`.  In a turn that
+your seat does not hold, the host sends users' actions to the holder's node,
+and answers `Busy` if there is none.  A user
 appears on L2 through L1 alone: a deposit gives an address an account and a
 budget, and a queued `replaceKey` sets its key.
 
@@ -334,6 +335,28 @@ It has turns from the second period after that, 6 to 12 hours later.
 the turn, and pays twice as much every 3 blocks until the transaction lands.
 Keep test-ETH on the address, and do not send other transactions from it.
 `cast send "$BOND" 'giveUp(uint256)' 0` ends the seat.
+
+**Your node's address.**  The other nodes ask yours what it has run, and send
+it their users' actions in your turns.  Set `PEER_ADDR` to the address the host
+listens on for that, and announce how others reach it, as an IP address and a
+port:
+
+```bash
+cast send "$BOND" 'announce(string)' "192.0.2.1:7656" \
+  --private-key "$(cat "$SEQUENCER_KEY_FILE")" --rpc-url "$SEPOLIA_RPC_URL"
+```
+
+That port is for strangers: it takes at most 256 connections, and each request
+is an action or a question about promises.  Limit the connections of one
+address in your firewall.  Without an announced address the seat still works,
+but only your own users' actions get into its turns, and other nodes show them
+minutes later.
+
+**Your promises.**  Each action that the ledger takes in your turn is promised
+to it, signed, and kept in `$RUNDIR/promises` until L1 has it.  If your node
+loses that directory within a turn, it can post something else than it
+promised, and the bond is lost.  So keep it on a disk that survives a restart,
+and never run two nodes with one key.
 
 **Genesis keys.**  `GENESIS_KEYS="ACTOR:PUBKEYHEX ..."` registers keys from
 the start (33-byte SEC1-compressed secp256k1 keys), such as the sequencer's.

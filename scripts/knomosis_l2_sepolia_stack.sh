@@ -18,7 +18,8 @@
 #   knomosis-l1            (follows the inbox contract; the ledger takes its
 #                           keys, deposits and queued actions from it, and
 #                           opens each turn with them; reads back what was
-#                           posted; posts the turns of your sequencer's seat)
+#                           posted; posts the turns of your sequencer's seat,
+#                           and gets those of others from their nodes)
 #   knomosis-indexer       (stores what is final in a SQLite read model)
 #   knomosis-gateway       (fronts host+indexer for Licio; auth on)
 #
@@ -81,8 +82,14 @@ L1_RPC_URL="${L1_RPC_URL:-}"
 L1_BEACON_URL="${L1_BEACON_URL:-}"
 
 # The L1 key, in hex, that holds a sequencer's seat; only its owner may read
-# the file.  Without one the stack follows L1 and takes no signed action.
+# the file.  Without one the stack follows L1, and sends signed actions to the
+# node whose turn it is.
 SEQUENCER_KEY_FILE="${SEQUENCER_KEY_FILE:-}"
+
+# Where the other sequencers' nodes reach the host, such as 0.0.0.0:7656.  Only
+# a node with a seat needs it, and the seat's owner announces the public
+# address on L1 (see the runbook).
+PEER_ADDR="${PEER_ADDR:-}"
 
 # ---------------------------------------------------------------------------
 log()  { echo "[l2-stack] $*"; }
@@ -220,6 +227,7 @@ HOST_ARGS=(
     --l1-socket "${L1_SOCKET}"
     --persistent-connections
 )
+[ -z "${PEER_ADDR}" ] || HOST_ARGS+=(--peer-listen "${PEER_ADDR}")
 if [ "${ALLOW_FALLBACK_CRYPTO}" = "1" ]; then
     log "WARNING: ALLOW_FALLBACK_CRYPTO=1, the host will drive a fallback-crypto kernel"
     HOST_ARGS+=(--insecure-allow-fallback-crypto)
@@ -230,11 +238,12 @@ HOST_ARGS+=("${GENESIS_KEY_ARGS[@]}")
 spawn host "${RUST_BIN_DIR}/knomosis-host" "${HOST_ARGS[@]}"
 wait_tcp "${HOST_ADDR}" || die "host did not open ${HOST_ADDR}"
 
-L1_ARGS=(--l1-rpc "${L1_RPC_URL}" --l1-beacon "${L1_BEACON_URL}" --inbox "${INBOX_ADDR}" --host-socket "${L1_SOCKET}")
+L1_ARGS=(--l1-rpc "${L1_RPC_URL}" --l1-beacon "${L1_BEACON_URL}" --inbox "${INBOX_ADDR}" --host-socket "${L1_SOCKET}"
+         --promises "${RUNDIR}/promises")
 if [ -n "${SEQUENCER_KEY_FILE}" ]; then
     L1_ARGS+=(--key-file "${SEQUENCER_KEY_FILE}")
 else
-    log "no SEQUENCER_KEY_FILE: the ledger takes no signed action"
+    log "no SEQUENCER_KEY_FILE: signed actions go to the nodes of other seats"
 fi
 spawn l1 "${RUST_BIN_DIR}/knomosis-l1" "${L1_ARGS[@]}"
 

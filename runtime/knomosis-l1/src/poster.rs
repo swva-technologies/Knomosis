@@ -9,26 +9,26 @@
 //! (`docs/planning/open_sequencing_design.md` §3, §4).
 //!
 //! A turn is over when the next one opens, and L1 takes its posting for 25
-//! blocks more.  The kernel says what the blobs hold; this program commits
-//! to them and sends them.  If the transaction does not land, it is sent
-//! again with twice the fees.  One that lands and is refused is not sent
-//! again: it would cost its fees each time.
+//! blocks more.  What is posted is what was promised ([`crate::promises`]):
+//! this program commits to the blobs that hold it and sends them.  If the
+//! transaction does not land, it is sent again with twice the fees.  One that
+//! lands and is refused is not sent again: it would cost its fees each time.
 //!
 //! The next period's turns have holders only if an inbox transaction records
 //! L1's randomness in this one.  A posting does that.  If there was none in
 //! the first half of a period, the poster sends the call that does nothing
 //! else.
 
-use std::io::{Read, Write};
-
 use knomosis_action::key::ActionKey;
 use knomosis_blob::{BlobProver, ProofError, BLOB_BYTES};
-use knomosis_kernel_process::wire::{read_reply, write_request, PostingRequest, Status, WireError};
+use knomosis_kernel_process::peers::Promise;
+use knomosis_kernel_process::wire::SLOT_BYTES;
 use serde_json::{json, Value};
 
 use crate::inbox::{
-    call_data, follow_request, word, Address, Inbox, CLOSING_BLOCKS, PERIOD_TURNS, TURN_BLOCKS,
+    call_data, word, Address, Inbox, CLOSING_BLOCKS, PERIOD_TURNS, SEGMENT_SLOTS, TURN_BLOCKS,
 };
+use crate::promises::Kept;
 use crate::rpc::{quantity, shown, L1Error, Rpc};
 use crate::transaction::{Fees, Transaction};
 
@@ -41,8 +41,8 @@ const PATIENCE_BLOCKS: u64 = 3;
 /// so its fees grow by 32 at most.
 const DRAW_PATIENCE_BLOCKS: u64 = 5 * TURN_BLOCKS;
 
-/// Bytes of a segment's field elements: 8 slots of 4.
-const SEGMENT_BYTES: usize = 8 * 4 * 32;
+/// Bytes of a segment's field elements.
+const SEGMENT_BYTES: usize = SEGMENT_SLOTS as usize * SLOT_BYTES;
 
 /// More gas than either call uses.
 const GAS_LIMIT: u64 = 250_000;
@@ -53,17 +53,6 @@ pub enum PostError {
     /// L1 gave no usable answer, or refused the transaction.
     #[error(transparent)]
     L1(#[from] L1Error),
-    /// The host is not there, or stopped answering.
-    #[error("the host does not answer: {0}")]
-    Host(#[from] WireError),
-    /// The kernel gave no blobs for the turn.
-    #[error("the kernel does not post turn {turn}: {text}")]
-    Refused {
-        /// The turn.
-        turn: u64,
-        /// The reply's text.
-        text: String,
-    },
     /// The KZG library failed.
     #[error(transparent)]
     Kzg(#[from] ProofError),
@@ -92,14 +81,8 @@ struct Sent {
 pub struct Poster {
     key: ActionKey,
     address: Address,
-    chain_id: u64,
     /// What was sent last.
     sent: Option<Sent>,
-}
-
-/// A number the node gives.
-fn asked(rpc: &Rpc, method: &'static str) -> Result<u64, L1Error> {
-    quantity(&rpc.call(method, &json!([]))?).ok_or(L1Error::Answer("a number"))
 }
 
 /// What to offer now, with the fees doubled `doublings` times: room for the
@@ -107,8 +90,8 @@ fn asked(rpc: &Rpc, method: &'static str) -> Result<u64, L1Error> {
 fn fees(rpc: &Rpc, doublings: u32) -> Result<Fees, L1Error> {
     let block = rpc.call("eth_getBlockByNumber", &json!(["latest", false]))?;
     let base = quantity(&block["baseFeePerGas"]).ok_or(L1Error::Answer("a block's base fee"))?;
-    let tip = asked(rpc, "eth_maxPriorityFeePerGas")?;
-    let blob_base = asked(rpc, "eth_blobBaseFee")?;
+    let tip = rpc.number("eth_maxPriorityFeePerGas")?;
+    let blob_base = rpc.number("eth_blobBaseFee")?;
     let raised = |fee: u128| fee << doublings;
     Ok(Fees {
         tip: raised(tip.into()),
@@ -119,31 +102,61 @@ fn fees(rpc: &Rpc, doublings: u32) -> Result<Fees, L1Error> {
 
 impl Poster {
     /// Post with the key that holds a seat.
-    ///
-    /// # Errors
-    ///
-    /// The node does not answer.
-    pub fn new(inbox: &Inbox, key: ActionKey) -> Result<Self, L1Error> {
-        Ok(Self {
+    #[must_use]
+    pub fn new(key: ActionKey) -> Self {
+        Self {
             address: key.address(),
-            chain_id: asked(&inbox.rpc, "eth_chainId")?,
             key,
             sent: None,
-        })
+        }
     }
 
-    /// Whether the seat holds a turn.
-    ///
-    /// # Errors
-    ///
-    /// The node does not answer.
-    pub fn holds(&self, inbox: &Inbox, turn: u64) -> Result<bool, L1Error> {
-        Ok(inbox.holder(turn)? == self.address)
+    /// The address that has the seat.
+    #[must_use]
+    pub fn address(&self) -> Address {
+        self.address
     }
 
-    /// Do what is due at the block `head`: post the turn before the open one,
-    /// or draw for the next period.  The kernel has followed the open turn,
-    /// so it takes no more actions into the one before.
+    /// Promise the actions of a turn that `opening` opened, whose field
+    /// elements these are, from the slot `first` on.
+    #[must_use]
+    pub fn promises(
+        &self,
+        inbox: &Inbox,
+        turn: u64,
+        opening: [u8; 32],
+        first: u32,
+        elements: &[u8],
+    ) -> Vec<Promise> {
+        let mut promises = Vec::new();
+        let (mut first, mut rest) = (first, elements);
+        // The first byte that a slot's elements carry is how many slots an
+        // action has that starts there, or 0.
+        while let Some(&slots) = rest.get(1) {
+            let action = rest.split_at_checked(usize::from(slots) * SLOT_BYTES);
+            let Some((action, behind)) = action.filter(|_| 0 < slots) else {
+                first += 1;
+                rest = rest.get(SLOT_BYTES..).unwrap_or_default();
+                continue;
+            };
+            let mut promise = Promise {
+                opening,
+                first,
+                signature: [0; 65],
+                elements: action.to_vec(),
+            };
+            let message = inbox.promise_message(turn, &promise);
+            promise.signature = self.key.sign_keccak256(&message);
+            first = promise.end();
+            promises.push(promise);
+            rest = behind;
+        }
+        promises
+    }
+
+    /// Do what is due at the block `head`: post what was promised in the turn
+    /// before the open one, if that is not on L1, or draw for the next
+    /// period.
     ///
     /// # Errors
     ///
@@ -151,23 +164,18 @@ impl Poster {
     pub fn tend(
         &mut self,
         inbox: &Inbox,
-        host: &mut (impl Read + Write),
+        promised: Option<&Kept>,
         head: u64,
     ) -> Result<(), PostError> {
         let since = head % TURN_BLOCKS;
         // The earliest block it can land in has to be before the closing.
-        if let Some(turn) = (head / TURN_BLOCKS)
+        let due = (head / TURN_BLOCKS)
             .checked_sub(1)
-            .filter(|_| TURN_BLOCKS + since + 1 < CLOSING_BLOCKS)
-        {
-            if self.holds(inbox, turn)? {
-                let first = follow_request(turn, 0, inbox.entries(turn)?)?.stop;
-                if inbox.slots(turn)? == u64::from(first) {
-                    let elements = posting(host, turn, first)?;
-                    if !elements.is_empty() {
-                        return self.post(inbox, turn, &elements, since / PATIENCE_BLOCKS);
-                    }
-                }
+            .filter(|_| TURN_BLOCKS + since + 1 < CLOSING_BLOCKS);
+        if let (Some(turn), Some(promised)) = (due, promised) {
+            let elements = promised.elements();
+            if !elements.is_empty() && inbox.slots(turn)? == u64::from(promised.first) {
+                return self.post(inbox, turn, elements, since / PATIENCE_BLOCKS);
             }
         }
         let period_blocks = PERIOD_TURNS * TURN_BLOCKS;
@@ -230,7 +238,7 @@ impl Poster {
             return Ok(());
         }
         let transaction = Transaction {
-            chain_id: self.chain_id,
+            chain_id: inbox.chain_id,
             nonce,
             fees: fees(rpc, doublings)?,
             gas_limit: GAS_LIMIT,
@@ -247,17 +255,4 @@ impl Poster {
         });
         Ok(())
     }
-}
-
-/// The field elements that the kernel has for a turn.
-fn posting(host: &mut (impl Read + Write), turn: u64, first: u32) -> Result<Vec<u8>, PostError> {
-    write_request(host, &PostingRequest { turn, first }.payload()).map_err(WireError::from)?;
-    let reply = read_reply(host)?;
-    if reply.status != Status::Ok {
-        return Err(PostError::Refused {
-            turn,
-            text: reply.text,
-        });
-    }
-    Ok(hex::decode(reply.text).map_err(|_| WireError::Protocol("not hex"))?)
 }

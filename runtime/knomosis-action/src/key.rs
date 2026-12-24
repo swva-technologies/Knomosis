@@ -12,7 +12,7 @@
 //! `Verify`, takes, and what L1's `ecrecover` takes when a refutation
 //! re-runs the action.
 
-use k256::ecdsa::{RecoveryId, SigningKey, VerifyingKey};
+use k256::ecdsa::{RecoveryId, Signature, SigningKey, VerifyingKey};
 use k256::elliptic_curve::scalar::IsHigh;
 use sha3::{Digest, Keccak256};
 
@@ -63,12 +63,7 @@ impl ActionKey {
     /// The key's address on L1.
     #[must_use]
     pub fn address(&self) -> [u8; 20] {
-        let point = VerifyingKey::from(&self.0).to_sec1_point(false);
-        // The first byte only says that the point is not compressed.
-        let hash = Keccak256::digest(&point.as_bytes()[1..]);
-        let mut out = [0; 20];
-        out.copy_from_slice(&hash[12..]);
-        out
+        address_of(VerifyingKey::from(&self.0))
     }
 
     /// Sign the Keccak-256 of `message`, which is usually a
@@ -92,9 +87,37 @@ impl ActionKey {
     }
 }
 
+/// A public key's address on L1.
+fn address_of(key: VerifyingKey) -> [u8; 20] {
+    let point = key.to_sec1_point(false);
+    // The first byte only says that the point is not compressed.
+    let hash = Keccak256::digest(&point.as_bytes()[1..]);
+    let mut out = [0; 20];
+    out.copy_from_slice(&hash[12..]);
+    out
+}
+
+/// The address whose key signed the Keccak-256 of `message`, as L1's
+/// contracts recover it: with a low `s`, and `v` 27 or 28.
+#[must_use]
+pub fn signer(message: &[u8], signature: &[u8; SIGNATURE_LEN]) -> Option<[u8; 20]> {
+    let (sig, v) = signature.split_at(SIGNATURE_LEN - 1);
+    let sig = Signature::from_slice(sig).ok()?;
+    if bool::from(sig.s().is_high()) {
+        return None;
+    }
+    let recovery = RecoveryId::from_byte(v[0].checked_sub(27).filter(|v| *v < 2)?)?;
+    let hash = Keccak256::digest(message);
+    VerifyingKey::recover_from_prehash(&hash, &sig, recovery)
+        .ok()
+        .map(address_of)
+}
+
 #[cfg(test)]
 mod tests {
-    use super::{ActionKey, InvalidKey, SIGNATURE_LEN};
+    use k256::elliptic_curve::PrimeField;
+
+    use super::{signer, ActionKey, InvalidKey, SIGNATURE_LEN};
     use knomosis_verify_secp256k1::verify_signed_message;
 
     /// The key with the scalar `n`.
@@ -142,6 +165,29 @@ mod tests {
             assert!(matches!(signature[SIGNATURE_LEN - 1], 27 | 28));
             assert!(verify_signed_message(&public, &message, &signature));
             assert!(!verify_signed_message(&public, &[n + 1; 40], &signature));
+        }
+    }
+
+    /// A signature names its signer, for its own message only.  Its twin with
+    /// the high `s` names nobody, and neither does another `v`.
+    #[test]
+    fn signatures_name_their_signer() {
+        let key = key(21);
+        for n in 0..16 {
+            let message = [n; 40];
+            let signature = key.sign_keccak256(&message);
+            assert_eq!(signer(&message, &signature), Some(key.address()));
+            assert_ne!(signer(&[n + 1; 40], &signature), Some(key.address()));
+            let s = k256::Scalar::from_repr_vartime(signature[32..64].try_into().unwrap());
+            let mut twin = signature;
+            twin[32..64].copy_from_slice(&(-s.unwrap()).to_bytes());
+            twin[64] = 55 - twin[64];
+            assert_eq!(signer(&message, &twin), None);
+            for v in [0, 1, 26, 29, 55 - signature[64]] {
+                let mut other = signature;
+                other[64] = v;
+                assert_ne!(signer(&message, &other), Some(key.address()));
+            }
         }
     }
 

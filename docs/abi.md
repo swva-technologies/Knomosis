@@ -936,7 +936,7 @@ the client must drain.
 | `0` submit | CBE `SignedAction` | the sequence number of the action's entry, in decimal; it is on disk |
 | `1` state root | `POSITION` | the output of `replay-up-to` |
 | `2` follow | a turn (u64), a slot and a lease (u32 each), then the turn's list before that slot | the turn to send next, the first turn that is not settled and the number of log entries, in decimal |
-| `3` posting | a turn (u64) and the first slot its holder posts in (u32) | what the holder's blobs hold: 4 field elements of 32 bytes for each slot, in hex, without the empty slots after the last action |
+| `3` posting | a turn (u64), the first slot its holder posts in (u32) and how many slots from there to leave out (u32) | what the holder's blobs hold behind those: 4 field elements of 32 bytes for each slot, in hex, to the end of the segment that the last action ends in |
 | `4` settle | a turn (u64) | the same as `follow` |
 | `5` events | a position (u64); or a number of entries (u64) and the hash of the last of them (32 bytes) | the events of the next entries, at most 64 of them |
 
@@ -949,9 +949,10 @@ than 512 KiB ends the process with exit 1.
 
 **Following L1.**  `follow` gives the process everything L1 has of a turn
 before a slot (`LegalKernel/Runtime/Follow.lean`).  When a turn opens that
-is the inbox's entries, and the slot is the first one a holder can post in;
-when it has closed, the whole turn.  The list is a sequence of parts, in
-the order of their slots:
+is the inbox's entries, and the slot is the first one a holder can post in.
+Behind them comes what the turn's holder has promised (§11B), and the slot
+is the one after that.  When the turn is posted or has closed, it is the
+whole turn.  The list is a sequence of parts, in the order of their slots:
 
 | Part | Bytes |
 |---|---|
@@ -966,7 +967,7 @@ A deposit is an entry of account 0.  An entry whose bytes are not one
 action does nothing.  Where the log says something else than the list, it
 is cut there, the rest of the list runs, and what the log held after that
 slot runs again behind it, as far as the ledger still accepts it.  Saying
-the same again changes nothing.
+the same again only renews the lease.
 
 Turns are followed in order.  The answer names the turn the process wants
 next, and a turn past that one does nothing, so a client starts with any
@@ -989,9 +990,9 @@ actions may still go into that turn, and past it the process answers
 An action takes slots of one blob.  Where it does not fit into what is left
 of a blob, it starts the next one.
 
-**Posting.**  When the next turn has been followed, nothing more goes into
-the one before, and `posting` gives what its holder posts
-(`LegalKernel/Runtime/Posting.lean`).  Whoever reads those blobs runs what
+**Posting.**  `posting` gives what the holder of a turn posts, as far as it
+is known (`LegalKernel/Runtime/Posting.lean`).  When the next turn has been
+followed, nothing more goes into the one before.  Whoever reads those blobs runs what
 the log ran (`postedSlots_run`).  A blob is 1,024 slots, and a posting takes
 whole segments of 8.
 
@@ -1340,7 +1341,9 @@ signs, or one it allows another actor to sign) and register its
 
 `knomosis-host` has one more socket, `--l1-socket <PATH>`, also of mode
 `0600`.  It carries `follow`, `posting` and `settle` requests of §8.2 and their
-replies between `knomosis-l1` and the kernel process, past the submission queue.
+replies between `knomosis-l1` and the kernel process, past the submission queue, and
+what `knomosis-l1` tells the host itself (§11B).  `--peer-listen <ADDR>` opens a
+listener for the other sequencers' nodes (§11B).
 
 Multiple transports may be configured simultaneously; the daemon
 runs one acceptor thread per transport and shares a single
@@ -1937,6 +1940,64 @@ one-shot query subcommands:
   * Engineering plan:
     `docs/dev_history/rust_host_runtime_plan.md` §RH-E and
     `docs/dev_history/unified_gas_pool_plan.md` §GP.6.4.
+
+## 11B. Between the sequencers' nodes
+
+Whoever holds a turn runs its actions first, and the other nodes run them
+right after it.  An action that a client sends to another node goes on to the
+holder's.
+
+**The address.**  The owner of a seat calls
+`KnomosisSequencerBond.announce("192.0.2.1:7656")` with the address its host
+listens on with `--peer-listen`: an IP address and a port.  `nodes(address)`
+returns it.  A node does not connect to an address that is not public, unless
+`knomosis-l1` runs with `--allow-local-nodes`.
+
+**A promise** is the holder's signed word that some slots of its turn will
+hold one action.  Its bytes, with integers in big-endian order:
+
+| Field | Bytes |
+|---|---|
+| the hash of the L1 block that opened the turn | 32 |
+| the first slot, counted from the turn's | 4 |
+| the number of slots, 1 to 10 | 4 |
+| the signature `r ‖ s ‖ v` | 65 |
+| 4 field elements for each slot | 128 each |
+
+The signature is over the EIP-712 `Promise` of `KnomosisSequencerBond`, whose
+`content` is the keccak-256 of the elements, with the key of the seat.  A
+promise that the holder's posting breaks costs the seat its bond.
+
+**The listener** takes the frames of §8.2, any number of them on one
+connection:
+
+| Request byte | Body | Answer |
+|---|---|---|
+| `0` submit | CBE `SignedAction` | as the host answers a client (§10.2), in a reply frame of §8.2 |
+| `6` promises | a turn (u64), a slot (u32) | the promises of the turn from that slot on, at most 1,024 slots of them, in hex.  It waits up to 10 seconds for the first |
+
+An action that comes this way goes into the host's own queue and never to a
+third node.  A host has the promises of the newest two turns that it held.
+It serves 256 connections of other nodes at once, and closes one that is
+silent for a minute.  Nothing is encrypted, because all of it becomes public
+on L1.
+
+**What `knomosis-l1` tells its host**, over `--l1-socket`:
+
+| Request byte | Body | Meaning |
+|---|---|---|
+| `7` publish | a turn (u64), promises | give these to whoever asks, in place of those from their first slot on |
+| `8` holder | a number of seconds (u32), an address as text or nothing | send clients' actions there for so long; without an address, take them here |
+
+A client whose action cannot reach the holder gets `Busy` with the reason
+`HolderUnreachable`.  It can send the action again, or queue it on L1.
+
+**Kept promises.**  `knomosis-l1 --promises <DIR>` writes each promise to a
+file for the turn before any other node sees it, and posts what is in the
+file.  So a node that stops, or whose log is cut by a reorganisation of L1,
+still posts what it promised.  A promise names the block that opened the
+turn: when L1 replaces that block the promise is void, and the holder
+promises again.
 
 ## 12. Hash Swap-Point ABI (Audit-3.1)
 
@@ -2766,11 +2827,10 @@ if its commitment hashes to what L1 recorded.  `root` is the
 `parentBeaconBlockRoot` of the L1 block after the posting's.  It gives the
 ledger the turn as soon as it is posted, or without a posting when it closes.
 Until L1's finalised block is past a turn's closing it reads the turn again
-every 12 seconds, so a reorganisation of L1 is followed too.
+with every new block, so a reorganisation of L1 is followed too.
 
-  If no inbox call has drawn for
-the next period by the middle of one, it calls `draw()`, because turns of a
-period without a draw have no holder.
+If no inbox call has drawn for the next period by the middle of one, it calls
+`draw()`, because turns of a period without a draw have no holder.
 
 An account's number is handed out by the inbox to an L1 address.  The
 account sets, replaces or disables its key by queueing a `replaceKey` from
