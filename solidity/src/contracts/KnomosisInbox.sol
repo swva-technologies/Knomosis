@@ -27,8 +27,8 @@ import {SlotReader} from "../lib/SlotReader.sol";
 ///         it is, and what it queues acts for its own account.  A deposit
 ///         acts for the bridge, and only the bridge records one.
 /// @dev    A posting takes one storage word: the hash of its record without
-///         the last three bytes, which say how many segments it has and which
-///         lap round the ring it is from.  The record itself is in an event,
+///         the last three bytes, which say how many slots it has and which lap
+///         round the ring it is from.  The record itself is in an event,
 ///         and whoever needs it shows it.
 ///
 ///         The ring holds 128 periods.  A place is written again only for a
@@ -41,9 +41,10 @@ contract KnomosisInbox is IKnomosisInbox, IKnomosisDepositInbox {
     /// @notice What a turn's holder posted.
     /// @param  turn        the turn, counted from the first of all.
     /// @param  first       its first slot, the one after the entries.
-    /// @param  segments    how many segments of eight slots it has, from the
-    ///                     start of the first blob.
-    /// @param  poster      who posted.
+    /// @param  slots       how many it has, from the start of the first blob.
+    ///                     They share the posting's cost.
+    /// @param  poster      the account of whoever posted, or 0.  That is the
+    ///                     bridge's, which has no use for what it is paid.
     /// @param  blobs       the versioned hashes of its blobs.
     /// @param  baseFee     L1's prices in the block that recorded it.
     /// @param  blobBaseFee the same, for blobs.
@@ -51,8 +52,8 @@ contract KnomosisInbox is IKnomosisInbox, IKnomosisDepositInbox {
     struct Posting {
         uint256 turn;
         uint256 first;
-        uint256 segments;
-        address poster;
+        uint256 slots;
+        uint64 poster;
         bytes32[] blobs;
         uint256 baseFee;
         uint256 blobBaseFee;
@@ -179,13 +180,9 @@ contract KnomosisInbox is IKnomosisInbox, IKnomosisDepositInbox {
     uint8 private constant DEPOSIT = 13;
     uint8 private constant DEPOSIT_WITH_FEE = 19;
 
-    /// @dev Segments in a blob, and in a turn.
-    uint256 private constant BLOB_SEGMENTS = 128;
-    uint256 private constant TURN_SEGMENTS = ClaimClock.TURN_SLOTS / ClaimClock.SEGMENT_SLOTS;
-
-    /// @dev The last three bytes of a posting's word: nine bits of segments
-    ///      below fifteen of the lap, which last for 2,800 years.
-    uint256 private constant SEGMENT_BITS = 9;
+    /// @dev The last three bytes of a posting's word: twelve bits of slots
+    ///      below twelve of the lap, which last for 350 years.
+    uint256 private constant SLOT_BITS = 12;
     uint256 private constant TAG_BITS = 24;
 
     /// @inheritdoc IKnomosisInbox
@@ -221,9 +218,9 @@ contract KnomosisInbox is IKnomosisInbox, IKnomosisDepositInbox {
     /// @notice Post the blobs of this transaction as a turn's actions.  Only
     ///         its holder may, once, after the turn's opening block and before
     ///         the turn closes.
-    /// @param  segments how many segments of eight slots they hold.  Every blob
-    ///                  but the last is full.
-    function post(uint256 turn, uint256 segments) external {
+    /// @param  slots_ how many slots they hold.  Every blob but the last is
+    ///                full.
+    function post(uint256 turn, uint256 slots_) external {
         if (_now() <= ClaimClock.turnOpens(turn) || _now() >= ClaimClock.turnCloses(turn)) {
             revert NotOpen();
         }
@@ -235,11 +232,9 @@ contract KnomosisInbox is IKnomosisInbox, IKnomosisDepositInbox {
         if (period.draw == 0 || msg.sender != SEATS.holder(turn, period.draw)) revert NotHolder();
         if (_word(turn) != 0) revert AlreadyPosted();
         uint256 first = _entriesEnd(turn);
-        if (segments == 0 || segments > TURN_SEGMENTS - first / ClaimClock.SEGMENT_SLOTS) {
-            revert WrongBlobs();
-        }
+        if (slots_ == 0 || slots_ > ClaimClock.TURN_SLOTS - first) revert WrongBlobs();
 
-        bytes32[] memory blobs = new bytes32[]((segments + BLOB_SEGMENTS - 1) / BLOB_SEGMENTS);
+        bytes32[] memory blobs = new bytes32[]((slots_ + SlotReader.BLOB_SLOTS - 1) / SlotReader.BLOB_SLOTS);
         for (uint256 i = 0; i < blobs.length; ++i) {
             blobs[i] = blobhash(i);
         }
@@ -248,14 +243,14 @@ contract KnomosisInbox is IKnomosisInbox, IKnomosisDepositInbox {
         Posting memory posting = Posting(
             turn,
             first,
-            segments,
-            msg.sender,
+            slots_,
+            _accountOf[msg.sender],
             blobs,
             block.basefee,
             block.blobbasefee,
             blockhash(START + ClaimClock.turnOpens(turn))
         );
-        _postings[_place(turn)] = _hash(posting) | (_lap(number) << SEGMENT_BITS) | segments;
+        _postings[_place(turn)] = _hash(posting) | (_lap(number) << SLOT_BITS) | slots_;
         _mark(period);
         emit Posted(turn, posting);
         _draw();
@@ -417,14 +412,23 @@ contract KnomosisInbox is IKnomosisInbox, IKnomosisDepositInbox {
         uint256 word = _word(turn);
         uint256 used = _slotsOf(word);
         if (slot - first >= used) {
-            return Batch(false, 0, 0, first + used, ClaimClock.TURN_SLOTS);
+            return _noBlob(0, 0, first + used, ClaimClock.TURN_SLOTS);
         }
         Posting memory p = abi.decode(record, (Posting));
         if (_hash(p) != _hashOf(word)) revert WrongRecord();
-        uint256 size = BLOB_SEGMENTS * ClaimClock.SEGMENT_SLOTS;
+        uint256 size = SlotReader.BLOB_SLOTS;
         uint256 blob = (slot - first) / size;
         uint256 end = (blob + 1) * size;
-        return Batch(true, p.blobs[blob], 0, first + blob * size, first + (end < used ? end : used));
+        return Batch(
+            true,
+            p.blobs[blob],
+            p.poster,
+            first + blob * size,
+            first + (end < used ? end : used),
+            used,
+            p.baseFee,
+            p.blobBaseFee
+        );
     }
 
     /// @inheritdoc IKnomosisInbox
@@ -575,7 +579,7 @@ contract KnomosisInbox is IKnomosisInbox, IKnomosisDepositInbox {
         view
         returns (Batch memory)
     {
-        if (slot >= used) return Batch(false, 0, 0, used, end);
+        if (slot >= used) return _noBlob(0, 0, used, end);
         Entry memory e = abi.decode(record, (Entry));
         bool isDeposit = e.account == BRIDGE_ACCOUNT;
         // Deposits come after the queue, and an entry of an earlier lap names
@@ -585,7 +589,16 @@ contract KnomosisInbox is IKnomosisInbox, IKnomosisDepositInbox {
             e.turn != turn || slot < first || slot >= first + e.slots
                 || keccak256(abi.encode(e)) != _entries[_entryPlace(isDeposit, turn, e.first)]
         ) revert WrongRecord();
-        return Batch(false, e.content, e.account, first, first + e.slots);
+        return _noBlob(e.content, e.account, first, first + e.slots);
+    }
+
+    /// @dev An entry, or slots nobody used.
+    function _noBlob(bytes32 content, uint64 account, uint256 first, uint256 end)
+        private
+        pure
+        returns (Batch memory)
+    {
+        return Batch(false, content, account, first, end, 0, 0, 0);
     }
 
     /// @dev Something was recorded in the period.
@@ -605,13 +618,13 @@ contract KnomosisInbox is IKnomosisInbox, IKnomosisDepositInbox {
     }
 
     function _slotsOf(uint256 word) private pure returns (uint256) {
-        return (word - ((word >> SEGMENT_BITS) << SEGMENT_BITS)) * ClaimClock.SEGMENT_SLOTS;
+        return word - ((word >> SLOT_BITS) << SLOT_BITS);
     }
 
     /// @dev The word of a turn's posting, or 0 if it has none.
     function _word(uint256 turn) private view returns (uint256 word) {
         word = _postings[_place(turn)];
-        uint256 there = (word - _hashOf(word)) >> SEGMENT_BITS;
+        uint256 there = (word - _hashOf(word)) >> SLOT_BITS;
         uint256 lap = _lap(turn / ClaimClock.PERIOD_TURNS);
         if (there > lap) revert Gone();
         if (there < lap) return 0;

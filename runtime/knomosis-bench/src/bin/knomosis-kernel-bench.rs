@@ -36,7 +36,7 @@ use knomosis_bench::fixture::actor_private_scalar;
 use knomosis_bench::histogram::Histogram;
 use knomosis_cli_common::genesis::GenesisKey;
 use knomosis_host::kernel::persistent::KernelSettings;
-use knomosis_kernel_process::wire::{FollowRequest, InboxEntry, Reply, Status};
+use knomosis_kernel_process::wire::{FollowRequest, InboxEntry, PostingFees, Reply, Status};
 use knomosis_kernel_process::{KernelCommand, KernelProcess, Query};
 
 /// The accounts that sign transfers: actors 1000 to 1099.
@@ -151,6 +151,7 @@ fn open_turn(
         turn: *turn,
         stop: entries.len().next_multiple_of(8).try_into()?,
         lease: 24 * 3600,
+        fees: PostingFees::default(),
         entries,
         posted: None,
     };

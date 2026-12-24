@@ -25,7 +25,7 @@ use knomosis_action::key::ActionKey;
 use knomosis_blob::{BlobProver, BLOB_BYTES};
 use knomosis_kernel_process::peers::HolderRequest;
 use knomosis_kernel_process::wire::{
-    read_request, write_reply, PostingRequest, Reply, Status, MAX_REQUEST_BYTES,
+    read_request, write_reply, PostingFees, PostingRequest, Reply, Status, MAX_REQUEST_BYTES,
 };
 use knomosis_l1::follower::follow;
 use knomosis_l1::inbox::{follow_request, word, Entry, Posting, Word, POSTED, TOPICS, TURN_BLOCKS};
@@ -72,6 +72,14 @@ fn corpus() -> Corpus {
 /// How long the corpus leaves a turn open.
 const LEASE: u32 = 60;
 
+/// The fees that every request of the corpus names.
+const FEES: PostingFees = PostingFees {
+    slots: 7,
+    poster: 5,
+    base_fee: 3_000_000_000,
+    blob_base_fee: 2,
+};
+
 /// Every log reads as an entry, and a turn's entries make Lean's request.
 #[test]
 fn logs_make_leans_requests() {
@@ -86,7 +94,7 @@ fn logs_make_leans_requests() {
         of_turn.retain(|entry| entry.turn == turn);
         assert_eq!(
             hex::encode(
-                follow_request(turn, LEASE, of_turn.clone())
+                follow_request(turn, LEASE, FEES, of_turn.clone())
                     .unwrap()
                     .payload()
             ),
@@ -97,7 +105,7 @@ fn logs_make_leans_requests() {
         // if another comes after it in its part of the turn.
         of_turn.reverse();
         assert_eq!(
-            follow_request(turn, LEASE, of_turn.clone())
+            follow_request(turn, LEASE, FEES, of_turn.clone())
                 .unwrap()
                 .payload(),
             *request
@@ -108,11 +116,14 @@ fn logs_make_leans_requests() {
             if same.count() > 1 {
                 let mut cut = of_turn.clone();
                 cut.retain(|entry| !is_first(entry));
-                assert!(follow_request(turn, LEASE, cut).is_err(), "turn {turn}");
+                assert!(
+                    follow_request(turn, LEASE, FEES, cut).is_err(),
+                    "turn {turn}"
+                );
             }
         }
     }
-    assert!(follow_request(u64::MAX, LEASE, entries).is_err());
+    assert!(follow_request(u64::MAX, LEASE, FEES, entries).is_err());
 }
 
 /// The log of a posting in a block.
@@ -122,12 +133,12 @@ fn posted(block: u64, posting: &Posting) -> Log {
         word(32),
         word(posting.turn),
         word(posting.first.into()),
-        word(posting.segments.into()),
-        [0; 32], // the poster, the fees and the opening's hash say nothing here
+        word(posting.fees.slots.into()),
+        word(posting.fees.poster),
         word(8 * 32),
-        [0; 32],
-        [0; 32],
-        [0; 32],
+        word(posting.fees.base_fee),
+        word(posting.fees.blob_base_fee),
+        [0; 32], // the opening's hash says nothing here
         word(count),
     ];
     words.extend(&posting.blobs);
@@ -148,10 +159,30 @@ fn versioned_hash(blob: &[u8]) -> Word {
 #[derive(Clone, Debug, Eq, PartialEq)]
 enum Told {
     /// To follow a turn: its number, whether that speaks of the whole turn,
-    /// the lease, and what is posted.
-    Turn(u64, bool, u32, Vec<u8>),
+    /// the lease, the fees, and what is posted.
+    Turn(u64, bool, u32, Vec<u8>, Vec<u8>),
     /// That the turns before this one are settled.
     Settled(u64),
+}
+
+/// The part of a request that names the fees.
+fn header(fees: PostingFees) -> Vec<u8> {
+    let mut header = fees.slots.to_be_bytes().to_vec();
+    for number in [fees.poster, fees.base_fee, fees.blob_base_fee] {
+        header.extend(number.to_be_bytes());
+    }
+    header
+}
+
+/// The same while a turn's holder can still post: the fees of the block that
+/// opened the turn.
+fn opened(turn: u64) -> Vec<u8> {
+    header(PostingFees {
+        slots: 0,
+        poster: common::ACCOUNT,
+        base_fee: common::base_fee(turn * TURN_BLOCKS),
+        blob_base_fee: 7,
+    })
 }
 
 /// Play the host with a kernel that keeps no log, so there is nothing to
@@ -188,8 +219,9 @@ fn play_host(
                 let whole = request[9..13] == 3272u32.to_be_bytes();
                 assert!(whole || request[9..13] == expected[9..13]);
                 let lease = u32::from_be_bytes(request[13..17].try_into().unwrap());
-                let behind = request[17..].strip_prefix(&expected[17..]).unwrap();
-                told.send(Told::Turn(turn, whole, lease, behind.to_vec()))
+                let behind = request[45..].strip_prefix(&expected[45..]).unwrap();
+                let fees = request[17..45].to_vec();
+                told.send(Told::Turn(turn, whole, lease, fees, behind.to_vec()))
                     .unwrap();
                 if turn == breaks_at && !std::mem::replace(&mut broken, true) {
                     break;
@@ -239,13 +271,13 @@ fn the_follower_keeps_the_log_a_copy() {
     std::thread::spawn(move || follow(&source, &socket, Duration::from_millis(20), Some(poster)));
 
     let next = || seen.recv_timeout(Duration::from_secs(20)).unwrap();
-    let the_open = |lease| Told::Turn(open, false, lease, Vec::new());
+    let the_open = |lease| Told::Turn(open, false, lease, opened(open), Vec::new());
     // The next word that is not about the open turn.
     let news = || std::iter::repeat_with(next).find(|told| *told != the_open(LEASE));
     // Nothing can be posted any more in a turn before the one before the
     // open one.
-    let whole = |turn| Told::Turn(turn, true, 0, Vec::new());
-    let guess = |turn| Told::Turn(turn, false, 0, Vec::new());
+    let whole = |turn| Told::Turn(turn, true, 0, header(PostingFees::default()), Vec::new());
+    let guess = |turn| Told::Turn(turn, false, 0, opened(turn), Vec::new());
     let first: Vec<Told> = std::iter::repeat_with(next).take(13).collect();
     let mut expected = vec![whole(1), Told::Settled(2), whole(2), Told::Settled(3)];
     expected.extend([whole(3), whole(4)]);
@@ -258,7 +290,7 @@ fn the_follower_keeps_the_log_a_copy() {
     assert_eq!(next(), the_open(LEASE));
 
     // The posting of the turn before the open one lands: two blobs, of which
-    // one has a segment of the turn.
+    // one has eleven slots of the turn.
     let first = u32::from_be_bytes(requests[8][9..13].try_into().unwrap());
     let blobs = [7, 8].map(|byte| {
         let mut blob = vec![0; BLOB_BYTES];
@@ -268,7 +300,10 @@ fn the_follower_keeps_the_log_a_copy() {
     let posting = Posting {
         turn: 8,
         first,
-        segments: 129,
+        fees: PostingFees {
+            slots: 1024 + 11,
+            ..FEES
+        },
         blobs: blobs.iter().map(|blob| versioned_hash(blob)).collect(),
     };
     let block = open * TURN_BLOCKS + 2;
@@ -279,13 +314,16 @@ fn the_follower_keeps_the_log_a_copy() {
         chain.logs.push(posted(block, &posting));
         chain.head += 1;
     }
-    let slots = 129 * 8_u32;
+    let slots = posting.fees.slots;
     let mut behind = vec![0];
     behind.extend(u64::from(first).to_be_bytes());
     behind.extend(slots.to_be_bytes());
     behind.extend(&blobs[0]);
-    behind.extend(&blobs[1][..1024]);
-    assert_eq!(news(), Some(Told::Turn(8, true, 0, behind)));
+    behind.extend(&blobs[1][..11 * 128]);
+    assert_eq!(
+        news(),
+        Some(Told::Turn(8, true, 0, header(posting.fees), behind))
+    );
     // L1 drops the block again.
     {
         let mut chain = chain.lock().unwrap();
@@ -307,7 +345,7 @@ fn the_follower_keeps_the_log_a_copy() {
     }
     assert_eq!(news(), Some(Told::Settled(4)));
     chain.lock().unwrap().head += TURN_BLOCKS;
-    let the_next = |lease| Told::Turn(10, false, lease, Vec::new());
+    let the_next = |lease| Told::Turn(10, false, lease, opened(10), Vec::new());
     let mut to_come = vec![whole(8), the_next(LEASE)];
     while !to_come.is_empty() {
         let told = next();
@@ -319,7 +357,8 @@ fn the_follower_keeps_the_log_a_copy() {
         chain.holder = [0; 20];
         chain.head += 1;
     }
-    while next() != the_next(0) {}
+    let nobodys = Told::Turn(10, false, 0, header(PostingFees::default()), Vec::new());
+    while next() != nobodys {}
 }
 
 /// A blob counts only if its hash is the one L1 has, whatever else the node
@@ -395,7 +434,7 @@ proptest! {
         }
         if let Some(entry) = Entry::decode(&topics, &data) {
             prop_assert!(entry.action.len() <= data.len());
-            let _ = follow_request(1, LEASE, vec![entry]);
+            let _ = follow_request(1, LEASE, FEES, vec![entry]);
         }
     }
 }

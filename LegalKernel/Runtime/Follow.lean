@@ -59,16 +59,17 @@ open LegalKernel.Authority LegalKernel.Bridge LegalKernel.Encoding LegalKernel.F
 /-! ## What the log has of a list -/
 
 /-- What L1 says of an action: everything but the nonce, which the ledger
-    has. -/
+    has.  Its posting fixes what it costs, so an action that ran before that
+    was known runs again. -/
 def _root_.LegalKernel.Authority.LedgerAction.onL1 (st : LedgerAction) :
-    Action × ActorId × Option Signature :=
+    Action × ActorId × Option (Signature × Terms) :=
   (st.action, st.signer, match st.origin with
-    | .signed _ sig => some sig
+    | .signed _ sig terms => some (sig, terms)
     | .queued => none)
 
 /-- What L1 says of the action an entry holds, if any. -/
 def ListEntry.onL1? (record : List L1Deposit) (e : ListEntry) :
-    Option (Action × ActorId × Option Signature) :=
+    Option (Action × ActorId × Option (Signature × Terms)) :=
   (e.action? record .empty).map LedgerAction.onL1
 
 /-- It is the same in every state. -/
@@ -76,7 +77,7 @@ private theorem onL1?_eq (record : List L1Deposit) (es : ExtendedState) (e : Lis
     e.onL1? record = (e.action? record es).map LedgerAction.onL1 := by
   unfold ListEntry.onL1?
   cases e with
-  | posted slots => simp only [ListEntry.action?, Option.map_map]; rfl
+  | posted rates slots => simp only [ListEntry.action?, Option.map_map]; rfl
   | queued => rfl
   | deposit => rfl
 
@@ -102,22 +103,22 @@ private theorem action?_of_accepted {cfg : RuntimeConfig} {record : List L1Depos
     cases origin' with
     | queued => rfl
     | signed => cases congrArg (·.2.2) h_onL1
-  | signed nonce sig =>
+  | signed nonce sig terms =>
     cases origin' with
     | queued => cases congrArg (·.2.2) h_onL1
-    | signed nonce' sig' =>
-      have h_sig : sig' = sig := Option.some.inj (congrArg (·.2.2) h_onL1)
+    | signed nonce' sig' terms' =>
+      obtain ⟨h_sig, h_terms⟩ := Prod.mk.inj (Option.some.inj (congrArg (·.2.2) h_onL1))
       have h_nonce : nonce = expectsNonce es signer' := h_auth.1
       have h_nonce' : nonce' = expectsNonce es signer' := by
         cases e with
-        | posted slots =>
+        | posted rates slots =>
           obtain ⟨p, _, h_p⟩ := Option.map_eq_some_iff.mp h_action
           cases h_p; rfl
         | queued => cases h_action
         | deposit =>
           obtain ⟨d, _, h_d⟩ := Option.map_eq_some_iff.mp h_action
           cases h_d
-      rw [h_sig, h_nonce, h_nonce']
+      rw [h_sig, h_terms, h_nonce, h_nonce']
 
 /-- The entries at the start of `log` that are the list's actions, and what
     is left of the list after them. -/

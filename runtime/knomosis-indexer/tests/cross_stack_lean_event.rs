@@ -30,7 +30,7 @@ use serde::Deserialize;
 
 /// The highest event tag the indexer's `Event` mirror models.
 /// The retired tags are holes INSIDE the range.
-const INDEXER_MAX_KNOWN_TAG: u64 = 30;
+const INDEXER_MAX_KNOWN_TAG: u64 = 32;
 
 /// Pinned generator identifier (a Lean-side version bump forces an
 /// explicit update here).
@@ -157,7 +157,7 @@ fn lean_event_bytes_round_trip_through_indexer() {
         }
     }
     // Sanity: the corpus exercised both the pre-GP family
-    // (tags 0..=15) and the extended family (tags 16..=30).
+    // (tags 0..=15) and the extended family (tags 16..=32).
     assert!(
         known_seen >= 10,
         "expected the ten live tags of 0..=15, saw {known_seen}"
@@ -168,9 +168,9 @@ fn lean_event_bytes_round_trip_through_indexer() {
     );
 }
 
-/// The extended-family entries (tags 16..=30) keep their field
+/// The extended-family entries (tags 16..=32) keep their field
 /// semantics, not just their byte shape: each projects an actor, and
-/// each but the resource-free `BudgetConsumed` and room events and the
+/// each but the resource-free `BudgetConsumed`, `PosterPaid` and room events and the
 /// multi-resource `ReserveSwapExecuted` projects a resource.
 #[test]
 fn gp_family_field_projections_consistent() {
@@ -191,13 +191,13 @@ fn gp_family_field_projections_consistent() {
             e.kind,
             e.category
         );
-        // Most GP-family events have a `resource()`, EXCEPT tag
-        // 20 (`BudgetConsumed`) which is resource-independent
-        // (budget units, not a resource), tag 23
+        // Most GP-family events have a `resource()`, EXCEPT tags
+        // 20 and 31 (`BudgetConsumed`, `PosterPaid`) which are
+        // resource-independent (budget units, not a resource), tag 23
         // (`ReserveSwapExecuted`) which is multi-resource
         // (from/to; Lean's `Event.resource` returns `none`) and the
-        // room events from tag 25.
-        if e.tag != 20 && e.tag != 23 && e.tag < 25 {
+        // room events, 25 to 30.
+        if !matches!(e.tag, 20 | 23 | 25..=31) {
             assert!(
                 decoded.resource().is_some(),
                 "tag-{} event {} ({}) has no resource",

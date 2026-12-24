@@ -166,7 +166,7 @@ rule for these kinds.  `Action.fieldsBounded` gains their widths.
 The dispute verifier needs no second copy of any of this:
 `derivedCellValue` runs `nextGovernance` on the opened cells.
 
-| Action | Writes, besides nonce and budget | Reads, besides the action cost, key and policy |
+| Action | Writes, besides nonce and budget | Reads, besides key and policy |
 |---|---|---|
 | `openRoom` | room | |
 | `setRole` | room, role | |

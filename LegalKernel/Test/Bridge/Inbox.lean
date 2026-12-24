@@ -117,7 +117,7 @@ def refuses (es : ExtendedState) (st : LedgerAction) : Bool :=
 def stolenKey : TestCase := {
   name := "an owner replaces a stolen key through the inbox, whatever the thief did"
   body := do
-    let signed (nonce : Nat) : LedgerAction := ⟨.freezeResource 0, 7, .signed nonce default⟩
+    let signed (nonce : Nat) : LedgerAction := ⟨.freezeResource 0, 7, .signed nonce default { charge := 1 }⟩
     -- The thief signs until the budget of ten is spent.
     let es ← (List.range 10).foldlM (fun es nonce => step es (signed nonce)) nonceWitnessGenesis
     assertEq 0 (es.budgets.balance 7) "the budget is spent"
@@ -158,8 +158,8 @@ def apiPins : TestCase := {
           (runtimeStep cfg es idx ⟨action, signer, .queued⟩).map fun es' =>
             { es' with nonces := nonces } := @queued_ignores_nonce
     let _ : ∀ (cfg : RuntimeConfig) (es : ExtendedState) (idx : Nat) (st : SignedAction)
-        (key : PublicKey), es.registry[st.signer]? = some key → key.size = 0 →
-        runtimeStep cfg es idx st = .error .notAdmissible := @disabled_key_never_signs
+        (terms : Terms) (key : PublicKey), es.registry[st.signer]? = some key → key.size = 0 →
+        runtimeStep cfg es idx (st.toLedger terms) = .error .notAdmissible := @disabled_key_never_signs
     pure ()
 }
 

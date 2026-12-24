@@ -59,16 +59,24 @@ def segmentsOf (c : Chain) (period : Nat) : List SegmentId :=
   (List.range periodTurns).flatMap fun turn =>
     (List.range (c.segments period turn)).map fun j => ⟨period, turn, j⟩
 
+/-- What a blob holds where nobody wrote a root: a number too, but no state's. -/
+def blank : Nat := 2 ^ 248
+
 /-- What a true claim of a period has in its blobs when it starts at
-    `start`; a place that is no segment's holds no root. -/
-def elementsFrom (c : Chain) (period start : Nat) : List (Option Nat) := Id.run do
+    `start`, up to its last root. -/
+def elementsFrom (c : Chain) (period start : Nat) : List Nat := Id.run do
   let mut root := start
-  let mut out : Array (Option Nat) := #[]
+  let mut out : Array Nat := #[]
   for s in segmentsOf c period do
     root := (ledger c).after s root
-    if out.size ≤ s.place then out := out ++ Array.replicate (s.place + 1 - out.size) none
-    out := out.set! s.place (some root)
+    if out.size ≤ s.place then out := out ++ Array.replicate (s.place + 1 - out.size) blank
+    out := out.set! s.place root
   return out.toList
+
+/-- Whole blobs that begin with these elements, one at least. -/
+def inBlobs (elements : List Nat) : List (Option Nat) :=
+  let blobs := max 1 ((elements.length + 4095) / 4096)
+  (elements ++ List.replicate (4096 * blobs - elements.length) blank).map some
 
 /-- The true root before a period. -/
 def trueRoot (c : Chain) (period : Nat) : Nat := (ledger c).rootAt c period
@@ -100,22 +108,22 @@ def genClaim (c : Chain) (bond period : Nat) : Gen (Transaction Nat) := do
   -- What is missing of a claim that waits for blobs.
   if let some k := c.claimOf bond period then
     if k.since.isNone then
-      return .claim bond period k.start (full.drop k.elements.length) true
+      return .claim bond period k.start (inBlobs (full.drop k.elements.length)) true
   if bond = 0 || (← chance 1 3) then
     -- One blob, and another transaction for the rest.
     if ← chance 1 4 then
-      return .claim bond period start
-        (full.take 4096 ++ List.replicate (4096 - full.length) none) false
-    return .claim bond period start full true
-  weighted (pure (.claim bond period (start + 1) (elementsFrom c period (start + 1)) true))
-    [ (4, do pure (.claim bond period start (full.set (← below full.length) (some 1000)) true)),
+      return .claim bond period start (inBlobs (full.take 4096)) false
+    return .claim bond period start (inBlobs full) true
+  let shiftedStart := .claim bond period (start + 1) (inBlobs (elementsFrom c period (start + 1))) true
+  weighted (pure shiftedStart)
+    [ (4, do pure (.claim bond period start (inBlobs (full.set (← below full.length) 1000)) true)),
       -- From some place on, as if one more thing had happened.
       (4, do
         let from_ ← below full.length
-        let shifted := full.mapIdx fun i e => if i < from_ then e else e.map (· + 1)
-        pure (.claim bond period start shifted true)),
-      (2, do pure (.claim bond period start (full.take (← below full.length)) true)),
-      (1, pure (.claim bond period (start + 1) (elementsFrom c period (start + 1)) true)) ]
+        let shifted := full.mapIdx fun i e => if i < from_ then e else e + 1
+        pure (.claim bond period start (inBlobs shifted) true)),
+      (2, do pure (.claim bond period start (inBlobs (full.take (← below full.length))) true)),
+      (1, pure shiftedStart) ]
 
 /-- A batch, mostly in a turn that takes it. -/
 def genRecord (c : Chain) : Gen (Transaction Nat) := do
@@ -208,10 +216,10 @@ def genRun (n : Nat) : Gen GenRun := do
     st := extend st.1 st.2 (1, .record 0 9 false)
     let block := periodCloses 0
     let elements := elementsFrom st.1 0 0
-    st := extend st.1 st.2 (block, .claim 0 0 0 elements true)
+    st := extend st.1 st.2 (block, .claim 0 0 0 (inBlobs elements) true)
     let start ← range 0 1
-    let first ← pick (some 1) [some 1, some 2, none]
-    st := extend st.1 st.2 (block, .claim 1 0 start (elements.set 0 first) true)
+    let first ← pick 1 [1, 2, blank]
+    st := extend st.1 st.2 (block, .claim 1 0 start (inBlobs (elements.set 0 first)) true)
     st := extend st.1 st.2 (block + standBlocks, .settle (some 0))
     for p in List.range' 1 (ringPeriods - 1 + (← range 0 1)) do
       st := extend st.1 st.2 (max st.1.block (periodCloses p), .settle none)
@@ -240,12 +248,15 @@ def genRuns (seed n : Nat) : List GenRun := (replicateGen n (genRun 60)).run' se
 /-- A list of numbers. -/
 def nats (xs : List Nat) : Abi := .array (xs.map .nat)
 
-/-- An element: 0 is none, and a root is one more than its number. -/
-def element (e : Option Nat) : Nat := (e.map (· + 1)).getD 0
+/-- What may be missing: 0 if it is, and one more than its number if not. -/
+def optional (n : Option Nat) : Nat := (n.map (· + 1)).getD 0
 
-/-- The elements of blobs, but for the empty ones at the end. -/
+/-- The elements of blobs, but for the blank ones at the end of the last. -/
 def blobAbi (elements : List (Option Nat)) : Abi :=
-  nats ((elements.reverse.dropWhile Option.isNone).reverse.map element)
+  let elements := elements.filterMap id
+  let used := (elements.reverse.dropWhile (· = blank)).length
+  nats ((elements.take (max used (elements.length - 4095))).map fun e =>
+    optional (if e = blank then none else some e))
 
 /-- A transaction: its kind, its numbers and its elements. -/
 def transactionAbi : Transaction Nat → List Abi
@@ -273,8 +284,8 @@ def chainAbi (c : Chain) : Abi :=
       .nat c.nextBond, nats c.bonds,
       .array (c.claims.map fun k => .struct
         [ .nat k.bond, .nat k.period, .nat k.start, .nat k.elements.length, .nat k.oldest,
-          .nat (element k.since), nats k.rivals ]),
-      .nat (element c.closed),
+          .nat (optional k.since), nats k.rivals ]),
+      .nat (optional c.closed),
       .nat (c.slots (c.block / turnBlocks)), .nat (c.reposted c.marker) ]
 
 /-- A run as the consumer's `ClaimStep[]`, in hex: for each transaction its
@@ -338,7 +349,7 @@ def tests : List TestCase :=
           assert (c.marker = r.final.marker ∧ c.bonds = r.final.bonds) "the last chain judges alike"
           let wrong := c.settled.zipIdx.any fun (x, p) => x.root ≠ trueRoot r.final (p + 1) ||
             (x.elements ≠ [] && (segmentsOf c p).any fun s => x.elements[s.place]?.join ≠
-              (elementsFrom r.final p (trueRoot r.final p))[s.place]?.join)
+              (elementsFrom r.final p (trueRoot r.final p))[s.place]?)
           if r.watched then
             assert (!wrong) "a false root settled"
             assert (0 ∈ c.bonds ∨ r.ts.any (·.2 = .release 0)) "an honest bond burned"

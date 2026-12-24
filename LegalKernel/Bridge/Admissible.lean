@@ -254,7 +254,7 @@ def BridgeAdmissibleWith
   -- `emergencyDisableAmm()` has fired and the sequencer has committed
   -- the `ammDisabled` state-root mirror.  While the AMM is live the
   -- reclamation is inadmissible, so the GP.11.6 reserve isolation
-  -- (`ammReservePolicy` + this conjunct) keeps its pre-disaster
+  -- (`binaryTable`'s row for the reserve + this conjunct) keeps its pre-disaster
   -- strength: the ONLY action that can move the reserve actor's
   -- balances before a disaster remains the user-signed `reserveSwap`.
   (∀ r amount reserveActor poolActor,
@@ -481,8 +481,8 @@ def apply_bridge_admissible_with_budget
     (st : LedgerAction) (l2LogIndex : Nat)
     (h : BridgeAdmissibleWith verify P d es st) :
     Option ExtendedState :=
-  if widthGate st.action es && topUpGate st.action st.signer es then
-    (nextBudgets (st.cost es.actionCost) st.action st.signer es.budgets).bind fun budgets =>
+  if widthGate st es && topUpGate st.action st.signer es then
+    (nextBudgets st.terms st.action st.signer es.budgets).bind fun budgets =>
       (nextGovernance (turnOf l2LogIndex) st.action st.signer es.governance).map fun governance =>
         { apply_bridge_admissible_with verify P d es st l2LogIndex h with
             budgets := budgets, governance := governance }
@@ -497,8 +497,8 @@ theorem apply_bridge_admissible_with_budget_eq_some_iff
     {P : AuthorityPolicy} {d : ByteArray} {es es' : ExtendedState}
     {st : LedgerAction} {idx : Nat} {h : BridgeAdmissibleWith verify P d es st} :
     apply_bridge_admissible_with_budget verify P d es st idx h = some es' ↔
-      widthGate st.action es = true ∧ topUpGate st.action st.signer es = true ∧
-      ∃ budgets, nextBudgets (st.cost es.actionCost) st.action st.signer es.budgets = some budgets ∧
+      widthGate st es = true ∧ topUpGate st.action st.signer es = true ∧
+      ∃ budgets, nextBudgets st.terms st.action st.signer es.budgets = some budgets ∧
       ∃ governance,
         nextGovernance (turnOf idx) st.action st.signer es.governance = some governance ∧
         { apply_bridge_admissible_with verify P d es st idx h with

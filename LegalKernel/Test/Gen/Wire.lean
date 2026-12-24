@@ -98,6 +98,7 @@ def wireAction (kind : Nat) : Gen Action := do
   | 16 => pure .revokeLocalPolicy
   | 19 => pure (.depositWithFee (← wireId) (← wireAmount) (← wireAmount) (← wireNat 8) (← wireAmount))
   | 20 => pure (.topUpActionBudget (← wireId) (← wireNat 8))
+  | 32 => pure (.sellBudget (← wireNat 8))
   | 24 => pure (.reclaimAmmReserves (← wireId) (← wireAmount) (← wireId) (← wireId))
   | 25 => pure (.reserveSwap (← wireId) (← wireId) (← wireId) (← wireAmount) (← wireAmount)
                   (← wireId))

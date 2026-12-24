@@ -120,7 +120,7 @@ def runReplay (logPath : System.FilePath)
   let cfg ← match ← LogConfig.resolve logPath {} with
     | .error msg => IO.println s!"CONFIG_ERROR {msg}"; return 1
     | .ok c => pure c
-  let run := cfg.runtimeConfig deploymentId
+  let run := LogConfig.runtimeConfig deploymentId
   -- Step 1: optionally load the snapshot.  Fail fast on error.
   -- The seed triple is (seedHash, seed, snapLogIndex); snapLogIndex
   -- is 0 when no snapshot is provided, otherwise the snapshot's

@@ -25,9 +25,7 @@ use knomosis_kernel_process::peers::Promise;
 use knomosis_kernel_process::wire::SLOT_BYTES;
 use serde_json::{json, Value};
 
-use crate::inbox::{
-    call_data, word, Address, Inbox, CLOSING_BLOCKS, PERIOD_TURNS, SEGMENT_SLOTS, TURN_BLOCKS,
-};
+use crate::inbox::{call_data, word, Address, Inbox, CLOSING_BLOCKS, PERIOD_TURNS, TURN_BLOCKS};
 use crate::promises::Kept;
 use crate::rpc::{quantity, shown, L1Error, Rpc};
 use crate::transaction::{Fees, Transaction};
@@ -40,9 +38,6 @@ const PATIENCE_BLOCKS: u64 = 3;
 /// in case the node has dropped it: half an hour.  It has three hours to land,
 /// so its fees grow by 32 at most.
 const DRAW_PATIENCE_BLOCKS: u64 = 5 * TURN_BLOCKS;
-
-/// Bytes of a segment's field elements.
-const SEGMENT_BYTES: usize = SEGMENT_SLOTS as usize * SLOT_BYTES;
 
 /// More gas than either call uses.
 const GAS_LIMIT: u64 = 250_000;
@@ -206,10 +201,10 @@ impl Poster {
                 BlobProver::new(&blob)
             })
             .collect::<Result<_, _>>()?;
-        let segments = elements.len().div_ceil(SEGMENT_BYTES);
+        let slots = elements.len() / SLOT_BYTES;
         let call = call_data(
             "post(uint256,uint256)",
-            &[word(turn), word(segments.try_into().unwrap_or(u64::MAX))],
+            &[word(turn), word(slots.try_into().unwrap_or(u64::MAX))],
         );
         let doublings = doublings.try_into().unwrap_or(0);
         self.send(inbox, Due::Posting(turn), call, &blobs, doublings)

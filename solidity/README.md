@@ -51,12 +51,14 @@ solidity/
 │       ├── ElementOpening.sol   — proves one element of an EIP-4844 blob
 │       ├── KnomosisEip712.sol   — EIP-712 domain + struct-hash helpers
 │       ├── KzgSetup.sol         — the trusted setup's G1 points, as a contract's code
+│       ├── L1Root.sol           — a state root as a field element of a blob
 │       ├── LedgerAction.sol     — an action as the L1 checks take it
 │       ├── PolicyTableDecode.sol — policy-table decoder (deploy checks)
 │       ├── RoomFields.sol       — room action and cell encodings (mirrors Lean Encoding/Governance)
 │       ├── RoomSteps.sol        — the six room laws (mirrors Lean Governance/Action)
 │       ├── Secp256k1.sol        — SEC1 pubkey decompression → address (F-A)
 │       ├── SignInput.sol        — recomputes the L2 signing digest on L1 (F-A)
+│       ├── SlotPrice.sol        — what a slot costs and pays its poster (mirrors Lean Runtime/SlotPrice)
 │       ├── SlotReader.sol       — what a blob slot holds, for any bytes (mirrors Lean Encoding/BlobSlots, PostedAction)
 │       ├── SmtMultiVerifier.sol — state-tree multiproof verifier
 │       ├── SmtVerifier.sol      — withdrawal-tree SMT verifier (D.1, depth 64)
@@ -581,7 +583,8 @@ claim with one transaction.  How to operate the contracts is in
 [`docs/fault_proof_runbook.md`](../docs/fault_proof_runbook.md).
 
 * **`KnomosisInbox`** says what each turn runs: the actions anybody queued
-  for itself, the bridge's deposits, and the blobs the turn's holder posted.
+  for itself, the bridge's deposits, and the blobs the turn's holder posted,
+  with the fees that price their slots.
   It gives addresses their account numbers
   (`LegalKernel/Bridge/Inbox.lean`, `InboxSchedule.lean`), and records
   L1's randomness, from which `ISequencerSeats` draws the holders of the

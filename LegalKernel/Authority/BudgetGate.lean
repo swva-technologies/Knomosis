@@ -45,10 +45,14 @@ def budgetCreditTo (action : Action) (a : ActorId) : Nat :=
   | some (target, units) => if target = a then units else 0
   | none => 0
 
-/-- What an action charges one actor: `cost` to its signer.  The bridge
-    actor is exempt, because its actions are paid for on L1. -/
-def budgetChargeTo (cost : Nat) (signer a : ActorId) : Nat :=
-  if signer = a ∧ signer ≠ Bridge.bridgeActor then cost else 0
+/-- The units of its signer's budget that an action sells. -/
+def budgetSold : Action → Nat
+  | .sellBudget units => units
+  | _ => 0
+
+/-- What leaves one actor's budget: `charge` leaves the signer's. -/
+def budgetChargeTo (charge : Nat) (signer a : ActorId) : Nat :=
+  if signer = a then charge else 0
 
 /-- The budgets with the action's purchase credited. -/
 def creditBudgets (action : Action) (b : BudgetState) : BudgetState :=
@@ -56,12 +60,13 @@ def creditBudgets (action : Action) (b : BudgetState) : BudgetState :=
   | some (target, units) => b.credit target units
   | none => b
 
-/-- **The budgets after one action**: the purchase is credited, then the
-    signer is charged; `none` when the signer cannot pay. -/
-def nextBudgets (cost : Nat) (action : Action) (signer : ActorId) (b : BudgetState) :
+/-- **The budgets after one action**: the purchase is credited, the signer is
+    charged and loses what it sells, and whoever posted the action is paid;
+    `none` when the signer has less than that. -/
+def nextBudgets (terms : Terms) (action : Action) (signer : ActorId) (b : BudgetState) :
     Option BudgetState :=
-  if signer = Bridge.bridgeActor then some (creditBudgets action b)
-  else (creditBudgets action b).charge signer cost
+  ((creditBudgets action b).charge signer (terms.charge + budgetSold action)).map
+    (·.credit terms.poster terms.pay)
 
 /-- Crediting read at one actor. -/
 theorem balance_creditBudgets (action : Action) (b : BudgetState) (a : ActorId) :
@@ -71,63 +76,58 @@ theorem balance_creditBudgets (action : Action) (b : BudgetState) (a : ActorId) 
   | none => rfl
   | some p => exact BudgetState.balance_credit b p.1 a p.2
 
-/-- **A budget changes only when it is bought or spent**: over one
-    action every actor's budget moves by exactly what the action credits
-    it and what it charges it. -/
-@[api] theorem budget_changes_only_by_grant_or_charge {cost : Nat} {action : Action}
-    {signer : ActorId} {b b' : BudgetState} (h : nextBudgets cost action signer b = some b')
+/-- **A budget changes only when it is bought, spent, sold or earned**: over
+    one action every actor's budget moves by exactly what the action credits
+    it, what it charges it or sells of it and what it pays it for posting. -/
+@[api] theorem budget_changes_only_by_grant_or_charge {terms : Terms} {action : Action}
+    {signer : ActorId} {b b' : BudgetState} (h : nextBudgets terms action signer b = some b')
     (a : ActorId) :
-    b'.balance a + budgetChargeTo cost signer a = b.balance a + budgetCreditTo action a := by
-  unfold nextBudgets at h
-  unfold budgetChargeTo
-  split at h
-  · rename_i hs
-    cases h
-    simp [hs, balance_creditBudgets]
-  · rename_i hs
-    have hc := (BudgetState.balance_charge h a).2
-    rw [balance_creditBudgets] at hc
-    simp only [hs, ne_eq, not_false_eq_true, and_true]
-    exact hc
+    b'.balance a + budgetChargeTo (terms.charge + budgetSold action) signer a =
+      b.balance a + budgetCreditTo action a + terms.payTo a := by
+  obtain ⟨charged, h_charge, rfl⟩ := Option.map_eq_some_iff.mp h
+  have hc := (BudgetState.balance_charge h_charge a).2
+  rw [balance_creditBudgets] at hc
+  rw [BudgetState.balance_credit]
+  unfold budgetChargeTo Terms.payTo
+  omega
 
-/-- An action is refused for its cost exactly when a signer other than
-    the bridge holds less than the cost, its own purchase counted. -/
-theorem nextBudgets_eq_none_iff (cost : Nat) (action : Action) (signer : ActorId)
+/-- An action is refused for its budget exactly when its signer holds less
+    than it takes, its own purchase counted. -/
+theorem nextBudgets_eq_none_iff (terms : Terms) (action : Action) (signer : ActorId)
     (b : BudgetState) :
-    nextBudgets cost action signer b = none ↔
-      signer ≠ Bridge.bridgeActor ∧ b.balance signer + budgetCreditTo action signer < cost := by
+    nextBudgets terms action signer b = none ↔
+      b.balance signer + budgetCreditTo action signer < terms.charge + budgetSold action := by
   unfold nextBudgets BudgetState.charge
   rw [balance_creditBudgets]
-  split
-  · simp_all
-  · split <;> simp_all
+  split <;> simp_all
 
-/-- **A top-up is never stranded**: one that buys its own cost passes
+/-- **A top-up is never stranded**: one that buys its own charge passes
     from any budget, an empty one included. -/
-@[api] theorem topUp_never_stranded (cost units : Nat) (signer : ActorId) (b : BudgetState)
-    (h : cost ≤ units) :
-    (nextBudgets cost (.topUpActionBudget signer units) signer b).isSome := by
+@[api] theorem topUp_never_stranded (terms : Terms) (units : Nat) (signer : ActorId)
+    (b : BudgetState) (h : terms.charge ≤ units) :
+    (nextBudgets terms (.topUpActionBudget signer units) signer b).isSome := by
   rw [Option.isSome_iff_ne_none, ne_eq, nextBudgets_eq_none_iff]
-  simp only [budgetCreditTo, budgetCredit, if_true]
+  simp only [budgetCreditTo, budgetCredit, budgetSold, if_true]
   omega
 
 /-- What an action adds to the sum of all budgets. -/
 def budgetCreditTotal (action : Action) : Nat :=
   ((budgetCredit action).map Prod.snd).getD 0
 
-/-- The sum of all budgets grows by at most what the action bought. -/
-theorem total_nextBudgets_le {cost : Nat} {action : Action} {signer : ActorId}
-    {b b' : BudgetState} (h : nextBudgets cost action signer b = some b') :
-    b'.total ≤ b.total + budgetCreditTotal action := by
+/-- **The sum of all budgets** moves by what the action bought or sold, what
+    its signer paid and what its poster earned. -/
+theorem total_nextBudgets {terms : Terms} {action : Action} {signer : ActorId}
+    {b b' : BudgetState} (h : nextBudgets terms action signer b = some b') :
+    b'.total + (terms.charge + budgetSold action) = b.total + budgetCreditTotal action + terms.pay := by
   have hc : (creditBudgets action b).total = b.total + budgetCreditTotal action := by
     unfold creditBudgets budgetCreditTotal
     cases budgetCredit action with
     | none => rfl
     | some p => exact BudgetState.total_credit b p.1 p.2
-  unfold nextBudgets at h
-  split at h
-  · cases h; omega
-  · have := BudgetState.total_charge h; omega
+  obtain ⟨charged, h_charge, rfl⟩ := Option.map_eq_some_iff.mp h
+  have := BudgetState.total_charge h_charge
+  rw [BudgetState.total_credit]
+  omega
 
 /-! ## The top-up gate -/
 
@@ -184,12 +184,46 @@ evaluates this one too: `FaultProof.stepFunction` leaves the state alone
 where it refuses, so a sequencer that skips the check loses the
 dispute. -/
 
-/-- The credited budget still fits its 8-byte head.  Reads the credited
-    actor's budget alone. -/
-def budgetCreditFits (action : Action) (budgetOf : ActorId → Nat) : Bool :=
-  match budgetCredit action with
-  | some (actor, units) => decide (budgetOf actor + units < 256 ^ 8)
-  | none => true
+/-- The credited budgets still fit their 8-byte heads: the one the action
+    buys for, and the poster's.  Reads those two budgets alone. -/
+def budgetCreditFits (st : LedgerAction) (budgetOf : ActorId → Nat) : Bool :=
+  let fits (a : ActorId) : Bool :=
+    decide (budgetOf a + budgetCreditTo st.action a + st.terms.payTo a < 256 ^ 8)
+  (match budgetCredit st.action with
+    | some (target, _) => fits target
+    | none => true) && (st.terms.pay == 0 || fits st.terms.poster)
+
+/-- It reads the credited actor's budget and the poster's, and no other. -/
+theorem budgetCreditFits_congr {st : LedgerAction} {f g : ActorId → Nat}
+    (h_credited : ∀ target units, budgetCredit st.action = some (target, units) →
+      f target = g target)
+    (h_poster : f st.terms.poster = g st.terms.poster) :
+    budgetCreditFits st f = budgetCreditFits st g := by
+  unfold budgetCreditFits
+  cases h_c : budgetCredit st.action with
+  | none => simp only [h_poster]
+  | some p => simp only [h_poster, h_credited p.1 p.2 h_c]
+
+/-- Where it holds, no actor's credits push a budget past its head. -/
+theorem budget_lt_of_fits {st : LedgerAction} {budgetOf : ActorId → Nat}
+    (h : budgetCreditFits st budgetOf = true) (a : ActorId) (h_a : budgetOf a < 256 ^ 8) :
+    budgetOf a + budgetCreditTo st.action a + st.terms.payTo a < 256 ^ 8 := by
+  simp only [budgetCreditFits, Bool.and_eq_true, Bool.or_eq_true, beq_iff_eq] at h
+  obtain ⟨h_target, h_poster⟩ := h
+  by_cases h_paid : st.terms.payTo a = 0
+  · rw [h_paid]
+    cases h_c : budgetCredit st.action with
+    | none => simpa [budgetCreditTo, h_c] using h_a
+    | some p =>
+      by_cases h_eq : p.1 = a
+      · rw [h_c] at h_target
+        have := of_decide_eq_true h_target
+        rw [h_eq] at this; omega
+      · simpa [budgetCreditTo, h_c, h_eq] using h_a
+  · have h_eq : st.terms.poster = a := Decidable.byContradiction fun h => h_paid (if_neg h)
+    rcases h_poster with h_zero | h_fits
+    · exact absurd (by simp [Terms.payTo, h_zero]) h_paid
+    · rw [h_eq] at h_fits; exact of_decide_eq_true h_fits
 
 /-- A registered key has the one length the verifier accepts.  An actor may
     also replace its key with the empty one: no signature is good under it
@@ -207,18 +241,18 @@ def withdrawalIdFits (action : Action) (nextWdId : Nat) : Bool :=
   | _ => true
 
 /-- The width gate, from the values it reads: the withdrawal counter
-    and the credited actor's budget.  The terminal step evaluates it on
+    and the credited actors' budgets.  The terminal step evaluates it on
     the cells its bundle opens. -/
-def widthGateAt (action : Action) (nextWdId : Nat) (budgetOf : ActorId → Nat) : Bool :=
-  decide (Encoding.Action.fieldsBounded action) &&
-  registeredKeyFits action &&
-  withdrawalIdFits action nextWdId &&
-  budgetCreditFits action budgetOf
+def widthGateAt (st : LedgerAction) (nextWdId : Nat) (budgetOf : ActorId → Nat) : Bool :=
+  decide (Encoding.Action.fieldsBounded st.action) &&
+  registeredKeyFits st.action &&
+  withdrawalIdFits st.action nextWdId &&
+  budgetCreditFits st budgetOf
 
 /-- **The width gate**: every field the action writes stays under the
     head it is encoded with. -/
-def widthGate (action : Action) (es : ExtendedState) : Bool :=
-  widthGateAt action es.bridge.nextWdId es.budgets.balance
+def widthGate (st : LedgerAction) (es : ExtendedState) : Bool :=
+  widthGateAt st es.bridge.nextWdId es.budgets.balance
 
 end Authority
 end LegalKernel

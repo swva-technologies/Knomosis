@@ -487,7 +487,7 @@ theorem frontierOf_cons_ne_nil (t : CellTag) (ts : List CellTag) :
     opens anything at all.
 
     Load-bearing rather than incidental: the multiproof frontier always
-    leads with the action-cost cell, so this instantiates
+    opens the poster's budget cell, so this instantiates
     unconditionally and an empty bundle is refused before a byte of the
     wire is read.  -/
 @[headline "M" "An empty bundle is refused"]

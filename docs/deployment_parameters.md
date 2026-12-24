@@ -39,7 +39,7 @@ Do **not** invent numbers.  `scripts/economic_simulation.py` turns the
 incentive conditions into numbers:
 
 ```bash
-python3 scripts/economic_simulation.py        # prints the tables and asserts IC-7
+python3 scripts/economic_simulation.py        # prints the tables and asserts IC-6, IC-7
 ```
 
 It models the claims about state roots, and prints what
@@ -129,14 +129,8 @@ off-mainnet (its TroveManager oracles are mainnet-only).  See
 
 ## 7. Off-Solidity parameters
 
-One IC condition is governed outside the Solidity constructors:
-
-- **Gas-pool drain + claim budget (IC-6)** — `maxDrainPerAction{Eth,Bold}`
-  live in the `gasPoolActor` `LocalPolicy` (genesis manifest; GP.7.2/7.3),
-  and each claim is charged `--action-cost` budget units
-  (`docs/gas_pool_runbook.md` §8.1), which the sequencer buys for the pool.
-  The budget is not a limit on the operator, so size the caps for the
-  worst-case over-claim at the claim rate you would notice and stop.
+None.  The price of a slot and what a poster earns follow L1's fees by rule
+(IC-6; `docs/economic_incentive_analysis.md` §4).
 
 ## 8. Operational (non-parameter) prerequisites
 
@@ -144,8 +138,7 @@ One IC condition is governed outside the Solidity constructors:
   watcher (plan unit DG.4b); alert when settlement falls behind
   ([`fault_proof_runbook.md`](fault_proof_runbook.md) §7).  No constructor
   value substitutes for this.
-- **Key custody** — `gasPoolActor`, `sequencerActor`, the multisig signers,
-  and the L1 submitter; see `docs/testnet_readiness.md` §3.5.
+- **Key custody** — the keys of sequencers' seats and the multisig signers; see `docs/testnet_readiness.md` §3.5.
 - **Trust-binding gates** — run `knomosis hash-check` + `knomosis
   verify-check` (and the `--check` artefact pins,
   `scripts/verify_{secp256k1,keccak}_link.sh`) in the deploy pipeline so a

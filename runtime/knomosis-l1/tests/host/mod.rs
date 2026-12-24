@@ -90,10 +90,13 @@ pub(crate) fn start(binary: &Path, dir: &Path, socket: &Path) -> Node {
     }
 }
 
-/// `replaceKey` of [`ACCOUNT`] in its short form.
-pub(crate) fn replace_key(key: &[u8]) -> Vec<u8> {
-    let length = u8::try_from(key.len()).unwrap();
-    [&[4, 1, 4, length], key].concat()
+/// `replaceKey` of an account below 256 in its short form.
+pub(crate) fn replace_key(account: u64, key: &[u8]) -> Vec<u8> {
+    let [account, length] = [
+        u8::try_from(account).unwrap(),
+        u8::try_from(key.len()).unwrap(),
+    ];
+    [&[4, 1, account, length], key].concat()
 }
 
 /// `freezeResource 0`, which nothing but the signature and the budget can

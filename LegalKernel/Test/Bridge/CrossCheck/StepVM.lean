@@ -133,18 +133,20 @@ def uniformWriteGoldens : List Test.Bridge.CrossCheck.Json :=
       -- A pool leg under one unit credits nothing.
     , ("depositWithFeeDust", .depositWithFee 8 5 1 4 0)
     , ("topUpActionBudget", .topUpActionBudget signer 5)
-    , ("topUpActionBudgetForOther", .topUpActionBudget 8 5) ]
-  -- A signer who can pay, one who can pay only out of the action's own
-  -- credit, and one the action's cost is too high for.
-  let broke : ExtendedState := { fixtureBase with budgets := BudgetState.empty, actionCost := 5 }
-  let states : List ExtendedState := [fixtureBase, broke, { broke with actionCost := 6 }]
-  states.flatMap fun es => probes.flatMap fun (name, action) =>
-    let st : SignedAction :=
-      { action, signer, nonce := 0, sig := ByteArray.empty }
+    , ("topUpActionBudgetForOther", .topUpActionBudget 8 5)
+    , ("sellBudget",        .sellBudget 4) ]
+  -- A signer who can pay, posting for itself in one case; one who can pay
+  -- only out of the action's own credit; and one the charge is too high for.
+  let broke : ExtendedState := { fixtureBase with budgets := BudgetState.empty }
+  let cases : List (ExtendedState × Terms) :=
+    [ (fixtureBase, { charge := 3, poster := 8, pay := 2 })
+    , (fixtureBase, { charge := 3, poster := signer, pay := 2 })
+    , (broke, { charge := 5, poster := 8, pay := 4 }), (broke, { charge := 6, poster := 8, pay := 5 }) ]
+  cases.flatMap fun (es, terms) => probes.flatMap fun (name, action) =>
+    let st : LedgerAction := ⟨action, signer, .signed 0 .empty terms⟩
     let post := stepFunction es st 0
     let (recipient, units) := (budgetCredit action).getD (0, 0)
-    let targets : List ActorId := if recipient = 8 then [signer, 8] else [signer]
-    targets.map fun target =>
+    [signer, 8].map fun target =>
       .obj [ ("variant",        .str name)
            , ("signer",         .str (h256 signer.toNat))
            , ("target",         .str (h256 target.toNat))
@@ -152,7 +154,10 @@ def uniformWriteGoldens : List Test.Bridge.CrossCheck.Json :=
            , ("creditUnits",    .str (h256 units))
            , ("noncePreHex",    .str (hx (getCellValue es (.nonce signer))))
            , ("noncePostHex",   .str (hx (getCellValue post (.nonce signer))))
-           , ("actionCostHex",  .str (hx (getCellValue es .actionCost)))
+           , ("charge",         .str (h256 terms.charge))
+           , ("sold",           .str (h256 (budgetSold action)))
+           , ("poster",         .str (h256 terms.poster.toNat))
+           , ("pay",            .str (h256 terms.pay))
            , ("signerBudgetPreHex",
               .str (hx (getCellValue es (.budget signer))))
            , ("targetBudgetPreHex",
@@ -357,6 +362,8 @@ def multiProofGoldens : List Test.Bridge.CrossCheck.Json :=
       -- More units than the signer's ETH buys: admission refuses it, and
       -- the step the verifier recomputes is still total.
     , ("topUpActionBudgetUnpaid", .topUpActionBudget 8 1000)
+    , ("sellBudget", .sellBudget 4)
+    , ("sellBudgetUnpaid", .sellBudget 500)
     , ("registerIdentity", .registerIdentity 8 (ByteArray.mk (Array.replicate 33 2)))
     , ("replaceKey", .replaceKey 8 (ByteArray.mk (Array.replicate 33 3)))
     , ("replaceKeyDisabled", .replaceKey 8 ByteArray.empty)
@@ -371,10 +378,9 @@ def multiProofGoldens : List Test.Bridge.CrossCheck.Json :=
   -- treats it like any other probe (the signature gate lives in the
   -- game, not the step VM).
   let esUnregistered : ExtendedState := { es with registry := KeyRegistry.empty }
-  let mkGolden := fun (es : ExtendedState) (name : String) (action : Action) =>
+  let mkGolden := fun (es : ExtendedState) (terms : Terms) (name : String) (action : Action) =>
     let idx := 0
-    let st : SignedAction :=
-      { action, signer, nonce := 0, sig := ByteArray.empty }
+    let st : LedgerAction := ⟨action, signer, .signed 0 .empty terms⟩
     match stepMultiPostRoot es st idx with
     | none => none
     | some root =>
@@ -395,11 +401,14 @@ def multiProofGoldens : List Test.Bridge.CrossCheck.Json :=
         , ("actionKindByte", .num (actionKindByte action).toNat)
         , ("actionFieldsHex", .str (hx (actionFieldsForL1 action)))
         , ("signerNat", .num signer.toNat)
+        , ("charge", .num terms.charge)
+        , ("posterNat", .num terms.poster.toNat)
+        , ("pay", .num terms.pay)
         , ("l2LogIndex", .num idx)
         , ("proof", Test.Bridge.CrossCheck.proofJson b.proof)
         , ("cellCount", .num b.cells.length)
           -- The frontier, in path order: the cells the wire opens with
-          -- the pre-values it proves, the action cost cell among them.
+          -- the pre-values it proves, the poster's budget among them.
         , ("cells", .arr (b.cells.map (fun c =>
             let (t, v) := c
             let (kindNat, keyA, keyB) : Nat × Nat × Nat := t.flatKey
@@ -407,9 +416,11 @@ def multiProofGoldens : List Test.Bridge.CrossCheck.Json :=
                  , ("keyA", .num keyA), ("keyB", .num keyB)
                  , ("preValueHex", .str (hx v)) ])))
         ])
-  probes.filterMap (fun (name, action) => mkGolden es name action) ++
-    [ mkGolden esUnregistered "transferUnregistered" (.transfer 1 signer 8 30),
-      mkGolden { es with actionCost := 51 } "transferUnpaidCharge" (.transfer 1 signer 8 30)
+  let terms : Terms := { charge := 3, poster := 8, pay := 2 }
+  probes.filterMap (fun (name, action) => mkGolden es terms name action) ++
+    [ mkGolden esUnregistered terms "transferUnregistered" (.transfer 1 signer 8 30),
+      mkGolden es { terms with poster := signer } "transferOwnPosting" (.transfer 1 signer 8 30),
+      mkGolden es { terms with charge := 51 } "transferUnpaidCharge" (.transfer 1 signer 8 30)
     ].filterMap id
 
 /-! ### The write SET, per variant
@@ -457,12 +468,16 @@ def writeSetGoldens : List Test.Bridge.CrossCheck.Json :=
     , .room (.cancelProposal 5 6)
       -- What an enactment writes depends on the effect it names.
     , .room (.enact 5 6 (.charter charterHash .zero rule rule))
-    , .room (.enact 5 6 (.officers 8 signer)), .room (.enact 5 6 (.payout 1 8 30)) ]
+    , .room (.enact 5 6 (.officers 8 signer)), .room (.enact 5 6 (.payout 1 8 30))
+    , .sellBudget 2 ]
   probes.map (fun action =>
-    let cells := Authority.Action.writeCellsAt es action signer
+    let poster : ActorId := 6
+    let st : LedgerAction := ⟨action, signer, .signed 0 .empty { charge := 1, poster, pay := 1 }⟩
+    let cells := st.writeCellsAt es
     .obj [ ("actionKindByte", .num (actionKindByte action).toNat)
          , ("actionFieldsHex", .str (hx (actionFieldsForL1 action)))
          , ("signerNat", .num signer.toNat)
+         , ("posterNat", .num poster.toNat)
            -- The proven counter the `withdraw` arm keys its pending
            -- cell by; inert for every other variant, and emitted for
            -- all of them so the mirror takes the same input shape.
@@ -496,7 +511,7 @@ def absentValueProbeTags : List CellTag :=
   , .bridgeConsumed 3, .bridgePending 4, .bridgeNextWdId
   , .bridgeBoldCircuitClosed, .bridgeBoldTvlCap
   , .bridgeBoldTotalLockedValue, .bridgeAmmDisabled
-  , .budget 7, .actionCost
+  , .budget 7
   , .room 1, .role 1 7, .proposal 1 0, .vote 1 0 7 ]
 
 /-- The canonical absent bytes for every cell kind. -/

@@ -24,13 +24,13 @@ namespace LegalKernel.Test
 def retiredActionTags : List Nat := [8, 9, 10, 11, 17, 18, 21, 22, 23]
 
 /-- Retired `Event` tags: the dispute and fault-proof game events, the
-    separate delegated top-up and the L1-AMM mirror. -/
-def retiredEventTags : List Nat := [5, 6, 7, 13, 14, 15, 19, 21]
+    separate delegated top-up, the gas-pool claim and the L1-AMM mirror. -/
+def retiredEventTags : List Nat := [5, 6, 7, 13, 14, 15, 18, 19, 21]
 
 /-- The `Action` tags in use, ascending. -/
-def liveActionTags : List Nat := (List.range 32).filter (!retiredActionTags.contains ·)
+def liveActionTags : List Nat := (List.range 33).filter (!retiredActionTags.contains ·)
 
 /-- The `Event` tags in use, ascending. -/
-def liveEventTags : List Nat := (List.range 31).filter (!retiredEventTags.contains ·)
+def liveEventTags : List Nat := (List.range 33).filter (!retiredEventTags.contains ·)
 
 end LegalKernel.Test

@@ -25,9 +25,9 @@ const CORPUS: &str = "../../solidity/test/CrossCheck/fixtures/signing_input.json
 const EXPECTED_IDENTIFIER: &str = "knomosis-faultproof/signing-input/v3";
 
 /// The kinds no Rust component writes: `declareLocalPolicy`,
-/// `reserveSwap` and the six room actions are signed by users' own
-/// clients.
-const NOT_ENCODED_HERE: [u8; 8] = [15, 25, 26, 27, 28, 29, 30, 31];
+/// `reserveSwap`, the six room actions and `sellBudget` are signed by
+/// users' own clients.
+const NOT_ENCODED_HERE: [u8; 9] = [15, 25, 26, 27, 28, 29, 30, 31, 32];
 
 #[derive(Deserialize)]
 struct Corpus {

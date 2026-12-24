@@ -62,7 +62,8 @@ it needs.  Current state:
     that the ledger's log follows L1 whoever posted.  With `--key-file`, the
     key of a sequencer's seat, it lets the ledger take signed actions in
     that seat's turns, signs a promise for each, and posts them to L1 in
-    blobs.  It asks the holders of the other turns for their promises, so
+    blobs.  The key's address needs an account on the ledger, which is paid
+    for them.  It asks the holders of the other turns for their promises, so
     the ledger runs those actions too before L1 has them.  It keeps the
     promises on disk (`--promises`), and nothing else.
   * **`knomosis-host`** — RH-C network adaptor.  Library + binary.

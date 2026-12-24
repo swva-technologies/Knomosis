@@ -64,21 +64,14 @@ open LegalKernel.Test.MockCrypto
 
 /-! ## The universe -/
 
-/-- The actors a case draws from: the four reserved ones, then users. -/
-def actors : List ActorId := [bridgeActor, gasPoolActor, sequencerActor, ammReserveActor, 4, 5, 6, 7]
+/-- The actors a case draws from: the three reserved ones, then users. -/
+def actors : List ActorId := [bridgeActor, gasPoolActor, ammReserveActor, 4, 5, 6, 7]
 
 /-- The resources a case draws from: the ETH and BOLD legs and one more. -/
 def resources : List ResourceId := [0, 1, 2]
 
 /-- The deployment identifier every case signs under. -/
 def genDeploymentId : ByteArray := ByteArray.mk (Array.replicate 32 0x5A)
-
-/-- The gas-pool caps of the generated deployment. -/
-def genGasPoolConfig : GasPoolConfig := { maxDrainPerActionEth := 5, maxDrainPerActionBold := 5 }
-
-/-- The generated deployment's policy table: the binary's, with the gas
-    pool and the AMM reserve both enabled. -/
-def genTable : PolicyTable := deploymentTable (some genGasPoolConfig) (some {})
 
 /-! ## Primitive draws -/
 
@@ -178,14 +171,14 @@ def genEffect : Gen Governance.Effect := do
   | 0 => pure (.charter (← genHash) (← genEthAddress) (← genRule) (← genRule))
   | 1 => pure (.officers (← genActor) (← genActor))
   | _ => pure (.payout (← genResource)
-           (← pick 4 (Governance.treasuryOf 1 :: actors.drop 4)) (← range 0 12))
+           (← pick 4 (Governance.treasuryOf 1 :: actors.drop 3)) (← range 0 12))
 
 /-- Rooms part way through their votes: a member joined in one of the
     first turns, a proposal opened in one of the next, and a counter is
     sometimes full. -/
 def genGovernance : Gen Governance.GovernanceState := do
   let mut g := Governance.GovernanceState.empty
-  let user := pick 4 (actors.drop 4)
+  let user := pick 4 (actors.drop 3)
   let counter := weighted (range 0 4) [(15, range 0 4), (1, pure (2 ^ 64 - 1))]
   for room in rooms do
     if ← chance 2 3 then
@@ -194,7 +187,7 @@ def genGovernance : Gen Governance.GovernanceState := do
           exitAddress := ← genEthAddress, members := UInt64.ofNat (← counter)
           charterRule := ← genRule, payoutRule := ← genRule }
       g := { g with rooms := g.rooms.insert room r }
-      for a in actors.drop 4 do
+      for a in actors.drop 3 do
         if ← chance 2 3 then
           g := { g with roles := g.roles.insert (room, a) (UInt64.ofNat (← range 0 3)) }
       for number in ([0, 1] : List Governance.ProposalId) do
@@ -207,7 +200,7 @@ def genGovernance : Gen Governance.GovernanceState := do
               outcome := ← weighted (pure .pending)
                 [(6, pure .pending), (1, pure .enacted), (1, pure .cancelled)] }
           g := { g with proposals := g.proposals.insert (room, number) p }
-          for a in actors.drop 4 do
+          for a in actors.drop 3 do
             if ← chance 1 3 then
               let choice ← pick .approve [.approve, .reject, .abstain]
               g := { g with votes := g.votes.insert ((room, number), a) choice }
@@ -224,7 +217,7 @@ def genState : Gen ExtendedState := do
     for a in actors do
       if ← chance 1 2 then base := setBalance base r a (← genBalance)
   -- Some users, and the pool, hold enough ETH to buy budget units.
-  for a in gasPoolActor :: actors.drop 4 do
+  for a in gasPoolActor :: actors.drop 3 do
     if ← chance 1 2 then
       base := setBalance base 0 a (weiPerBudgetUnit * (← range 1 12) + (← below 3))
   -- The AMM reserve usually holds liquidity above the swap floor.
@@ -246,7 +239,7 @@ def genState : Gen ExtendedState := do
     if ← chance 1 2 then
       budgets := budgets.insert a (← genCounter 12)
   let mut policies : LocalPolicies := ∅
-  for a in actors.drop 4 do
+  for a in actors.drop 3 do
     if ← chance 1 3 then policies := policies.insert a (← genLocalPolicy)
   let mut consumed : Std.TreeMap DepositId DepositRecord compare := ∅
   for d in List.range 6 do
@@ -265,7 +258,7 @@ def genState : Gen ExtendedState := do
       boldCircuitClosed := ← chance 1 8,
       ammDisabled := ← chance 1 4 }
   pure { base, nonces, registry, bridge, localPolicies := policies, budgets,
-         actionCost := ← range 1 2, governance := ← genGovernance }
+         governance := ← genGovernance }
 
 /-- What the runtime keeps true of every state and the commitment
     relies on: balances and bridge amounts under `Laws.maxAmount`, room
@@ -313,16 +306,19 @@ def genActionOfKind (es : ExtendedState) (signer : ActorId) (kind : Nat) : Gen A
   | 15 => pure (.declareLocalPolicy (← genDeclaredPolicy))
   | 16 => pure .revokeLocalPolicy
   | 19 => do
+      let userAmount ← range 0 40
       -- Usually a pool leg worth whole budget units.
       let poolAmount ← weighted (range 0 10)
         [ (4, do pure (weiPerBudgetUnit * (← genSmall) + (← range 0 10))), (1, range 0 10),
           (1, do pure (Laws.maxAmount - 1 - (← below 3))),
+          -- The most that still fits beside the recipient's part.
+          (1, pure (Laws.maxAmount - 1 - userAmount)),
           -- More units than a budget cell holds, in a sum that still fits.
           (1, pure (Laws.maxAmount / 2)) ]
       let seed ← weighted (range 0 10)
         [ (3, range 0 (min 10 poolAmount)), (1, pure poolAmount),
           (1, pure (min (poolAmount + 1) (Laws.maxAmount - 1))) ]
-      pure (.depositWithFee a (← range 0 40) poolAmount (← range 0 7) seed)
+      pure (.depositWithFee a userAmount poolAmount (← range 0 7) seed)
   | 20 => do
       -- Usually units the signer can pay for, bought for itself or for a
       -- recipient that consented.
@@ -332,6 +328,12 @@ def genActionOfKind (es : ExtendedState) (signer : ActorId) (kind : Nat) : Gen A
       let recipient ← weighted (pure signer)
         [(3, pure signer), (3, pick b consenting), (1, pure b)]
       pure (.topUpActionBudget recipient units)
+  | 32 => do
+      -- Usually units the signer holds once it has paid the charge; never
+      -- more than the action's 8-byte field can carry.
+      let held := es.budgets.balance signer
+      pure (.sellBudget (← weighted genSmall
+        [(3, range 0 (min held 50)), (1, pure (min (held + 1) (256 ^ 8 - 1)))]))
   | 24 => do
       let reserve ← weighted genActor [(3, pure ammReserveActor), (1, genActor)]
       let pool ← weighted genActor [(3, pure gasPoolActor), (1, genActor)]
@@ -361,7 +363,7 @@ def genRoomStep (es : ExtendedState) (now : Governance.Turn) (kind : Nat) :
     | 26 => rooms.mapM fun room => do
         pure (.openRoom room (← genActor) (← genActor) (← genHash) (← genEthAddress)
           (← genRule) (← genRule))
-    | 27 => pure (rooms.flatMap fun room => (actors.drop 4).flatMap fun a =>
+    | 27 => pure (rooms.flatMap fun room => (actors.drop 3).flatMap fun a =>
         [.setRole room a true, .setRole room a false])
     | 28 => pure (rooms.flatMap fun room =>
         ([0, 1, 2] : List Governance.ProposalId).map fun n => .propose room n effect)
@@ -371,7 +373,7 @@ def genRoomStep (es : ExtendedState) (now : Governance.Turn) (kind : Nat) :
     | 30 => pure (proposals.map fun (key, _) => .cancelProposal key.1 key.2)
     | _  => pure (proposals.flatMap fun (key, p) =>
         [.enact key.1 key.2 p.effect, .enact key.1 key.2 effect])
-  let steps := (actors.drop 4).flatMap fun signer => candidates.map fun a => (signer, Action.room a)
+  let steps := (actors.drop 3).flatMap fun signer => candidates.map fun a => (signer, Action.room a)
   -- A member's proposal counts as accepted whatever its rules, so that
   -- the rules alone sometimes refuse one.
   let accepted := steps.filter fun (signer, a) =>
@@ -404,7 +406,7 @@ def genGrant (a : Action) (kind : Nat) : Gen KindGrant := do
     one that allows everything, which leaves the ledger's own rules. -/
 def genCaseTable (signer : ActorId) (a : Action) : Gen PolicyTable := do
   let kind := a.tag
-  let other ← range 0 31
+  let other ← range 0 32
   let rule (kinds : List Nat) : Gen PolicyRule := do
     pure { grants := ← kinds.mapM (genGrant a), otherKinds := ← chance 2 3 }
   let drawn : Gen PolicyTable := do
@@ -418,8 +420,8 @@ def genCaseTable (signer : ActorId) (a : Action) : Gen PolicyTable := do
   -- No binary's table has a room's treasury as the reserve of a swap.
   if let .reserveSwap (reserveActor := reserve) .. := a then
     if reserve = Governance.treasuryOf 1 then return allows
-  weighted (pure genTable)
-    [(3, pure genTable), (if kind = 13 then 6 else 2, drawn), (1, pure allows)]
+  weighted (pure binaryTable)
+    [(3, pure binaryTable), (if kind = 13 then 6 else 2, drawn), (1, pure allows)]
 
 /-! ## Cases -/
 
@@ -427,8 +429,8 @@ def genCaseTable (signer : ActorId) (a : Action) : Gen PolicyTable := do
 structure GenCase where
   /-- The committed pre-state. -/
   es          : ExtendedState
-  /-- The submitted action. -/
-  st          : SignedAction
+  /-- The posted action. -/
+  st          : LedgerAction
   /-- Its log index. -/
   idx         : Nat
   /-- The deployment's policy table. -/
@@ -440,12 +442,12 @@ def GenCase.config (c : GenCase) : RuntimeConfig :=
 
 /-- The signer a kind is usually submitted by: the bridge actor for the
     bridge-only kinds (`Action.isBridgeOnly`), a user for budget
-    purchases (now and then the pool, which they refuse) and for swaps, any actor otherwise. -/
+    purchases and sales (now and then the pool, which they refuse) and for swaps, any actor otherwise. -/
 def preferredSigner (kind : Nat) : Gen ActorId :=
   if kind ∈ [12, 13, 19, 24] then pure bridgeActor
-  else if kind = 20 then weighted (pick 4 (actors.drop 4))
-    [(5, pick 4 (actors.drop 4)), (1, pure gasPoolActor)]
-  else if kind = 25 then pick 4 (actors.drop 4)
+  else if kind ∈ [20, 32] then weighted (pick 4 (actors.drop 3))
+    [(5, pick 4 (actors.drop 3)), (1, pure gasPoolActor)]
+  else if kind = 25 then pick 4 (actors.drop 3)
   else genActor
 
 /-- One case. -/
@@ -467,15 +469,16 @@ def genCase : Gen GenCase := do
   -- drawn policy rarely does.
   let es ← if kind = 20 && (← chance 1 2) then do
       let consent : LocalPolicy := ⟨[.allowTopUpFrom [signer]]⟩
-      pure { es with localPolicies := es.localPolicies.insert (← pick 4 (actors.drop 4)) consent }
-    -- An AMM reserve with no room left for the seed.
-    else if kind = 19 && (← chance 1 5) then
-      pure { es with base := setBalance es.base 0 ammReserveActor (Laws.maxAmount - 1 - (← below 3)) }
+      pure { es with localPolicies := es.localPolicies.insert (← pick 4 (actors.drop 3)) consent }
+    -- A gas pool or an AMM reserve with no room left for its share.
+    else if kind = 19 && (← chance 1 4) then
+      let full ← pick gasPoolActor [gasPoolActor, ammReserveActor]
+      pure { es with base := setBalance es.base 0 full (Laws.maxAmount - 1 - (← below 3)) }
     -- A pool that is off, as a sweep of it needs.
     else if kind = 24 && (← chance 1 2) then
       pure { es with bridge := { es.bridge with ammDisabled := true } }
     else pure es
-  let (signer, action) ← if kind ≥ 26 then genRoomStep es (Governance.turnOf idx) kind
+  let (signer, action) ← if kind ∈ [26, 27, 28, 29, 30, 31] then genRoomStep es (Governance.turnOf idx) kind
     else do pure (signer, ← genActionOfKind es signer kind)
   -- Most swaps meet a pool that is on, with liquidity on both sides, and
   -- a user who holds the input.
@@ -501,7 +504,10 @@ def genCase : Gen GenCase := do
   let nonce ← weighted (pure expected) [(9, pure expected), (1, do pure (expected + (← range 1 2)))]
   let sig ← weighted (pure (mockSign ByteArray.empty ByteArray.empty))
     [(19, pure (mockSign ByteArray.empty ByteArray.empty)), (1, pure ByteArray.empty)]
-  pure { es, st := { action, signer, nonce, sig }, idx, table := ← genCaseTable signer action }
+  -- Often the poster gets less than the charge, sometimes nothing.
+  let charge ← range 0 4
+  let terms := { charge, poster := ← genActor, pay := ← range 0 charge }
+  pure { es, st := { action, signer, origin := .signed nonce sig terms }, idx, table := ← genCaseTable signer action }
 
 /-- The first `n` cases of the stream `seed` names. -/
 def genCases (seed n : Nat) : List GenCase := (replicateGen n genCase).run' seed
@@ -536,13 +542,17 @@ def GenCase.preHolds (c : GenCase) : Bool :=
   let t := c.st.action.toTransition c.st.signer
   @decide (t.pre c.es.base) (t.decPre c.es.base)
 
-/-- Whether the action writes past a fixed-width head. -/
+/-- Whether the step writes past a fixed-width head. -/
 def GenCase.crossing (c : GenCase) : Bool :=
-  !widthGate c.st.action c.es
+  !widthGate c.st c.es
+
+/-- Whether the action does so itself, whatever its poster is paid. -/
+def GenCase.actionCrosses (c : GenCase) : Bool :=
+  !widthGate ⟨c.st.action, c.st.signer, .queued⟩ c.es
 
 /-- The cells the step's multiproof opens. -/
 def GenCase.frontier (c : GenCase) : List CellTag :=
-  multiFrontierOf hashBytes c.st.action c.st.signer c.es.bridge.nextWdId
+  multiFrontierOf hashBytes c.st c.es.bridge.nextWdId
 
 /-- How many opened cells exist in the pre-state, and how many do not. -/
 def GenCase.presentAbsent (c : GenCase) : Nat × Nat :=
@@ -550,9 +560,10 @@ def GenCase.presentAbsent (c : GenCase) : Nat × Nat :=
   let present := c.frontier.filter fun t => keys.contains (smtCellKey hashBytes t)
   (present.length, c.frontier.length - present.length)
 
-/-- Whether two of the step's writes name the same cell. -/
+/-- Whether two of the action's writes name the same cell.  The first write
+    is the poster's, which any action's signer can be. -/
 def GenCase.duplicateCells (c : GenCase) : Bool :=
-  let ws := verifierWriteCells c.st.action c.st.signer c.es.bridge.nextWdId
+  let ws := (verifierWriteCells c.st c.es.bridge.nextWdId).tail
   ws.eraseDups.length != ws.length
 
 end LegalKernel.Test.Gen

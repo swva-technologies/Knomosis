@@ -9,7 +9,6 @@
 
 import LegalKernel
 import LegalKernel.Runtime.HexFormat
-import Deployments.Examples.GasPoolExample
 
 /-!
 Phase-5 `knomosis` runtime CLI.
@@ -40,19 +39,10 @@ its first argument (plus the `help` alias):
   * `knomosis policy-table` — print the deployment's policy table and hash.
   * `knomosis genesis-root` — print the state root before the first action,
                           under the genesis flags given.
-  * `knomosis gas-pool-demo`  (Workstream GP.7.4)
-                        — run the worked unified-gas-pool deployment
-                          end-to-end (genesis wiring → ETH and BOLD
-                          deposits → sequencer claim → log persist →
-                          replay round-trip).
-                          Self-contained; uses the example's demo crypto.
   * `knomosis help`         — show the per-subcommand usage text.
 
-The CLI uses the `unrestricted` `AuthorityPolicy` (every signer can
-issue every action) and an empty genesis state — sufficient for
-demoing the end-to-end flow without committing to a particular
-deployment's authority configuration.  Production deployments wire
-their own `policy` via a Lean-level configuration module.
+Every deployment runs the same policy, `Bridge.binaryTable`, from an empty
+state with the genesis keys registered (`Runtime.LogConfig`).
 
 Genesis Plan §12 WU 5.1 acceptance criteria:
 
@@ -103,8 +93,8 @@ def cmdGenesisRoot (genesis : ExtendedState) (allowFallbackHash : Bool) : IO UIn
   IO.println s!"0x{bytesHex (FaultProof.commitExtendedState genesis)}"
   return 0
 
-/-- `knomosis policy-table [genesis flags]`: print the deployment's
-    policy table (PT.2) as its canonical encoding and its
+/-- `knomosis policy-table`: print the policy table every deployment runs
+    (PT.2) as its canonical encoding and its
     `PolicyTable.hash`, the value a deployment manifest records.  The
     hash is keccak-256 only on a keccak-linked binary; on the FNV
     fallback the command refuses unless `--allow-fallback-hash` is given
@@ -240,7 +230,7 @@ def withLogEntries (cmd : String) (logPath : System.FilePath)
     signing input as the runtime that produced the log. -/
 def cmdReplay (logPath : System.FilePath)
     (cfg : LogConfig) (deploymentId : ByteArray) : IO UInt32 := do
-  let run := cfg.runtimeConfig deploymentId
+  let run := LogConfig.runtimeConfig deploymentId
   IO.println s!"replaying log {logPath}"
   withLogEntries "replay" logPath fun entries => do
   IO.println s!"  parsed {entries.length} entries"
@@ -257,7 +247,7 @@ def cmdReplay (logPath : System.FilePath)
     `deploymentId` is threaded into the `RuntimeState`. -/
 def cmdBootstrap (logPath : System.FilePath)
     (cfg : LogConfig) (deploymentId : ByteArray) : IO UInt32 := do
-  let run := cfg.runtimeConfig deploymentId
+  let run := LogConfig.runtimeConfig deploymentId
   IO.println s!"bootstrapping from log {logPath}"
   match (← bootstrap run.policy cfg.genesis logPath deploymentId) with
   | .error e =>
@@ -277,7 +267,7 @@ def cmdBootstrap (logPath : System.FilePath)
     threaded into the bootstrap step. -/
 def cmdSnapshot (logPath : System.FilePath) (snapPath : System.FilePath)
     (cfg : LogConfig) (deploymentId : ByteArray) : IO UInt32 := do
-  let run := cfg.runtimeConfig deploymentId
+  let run := LogConfig.runtimeConfig deploymentId
   IO.println s!"taking snapshot from log {logPath}"
   match (← bootstrap run.policy cfg.genesis logPath deploymentId) with
   | .error e =>
@@ -316,7 +306,7 @@ def cmdLogQuery (cmd : String) (logPath : System.FilePath) (q : LogQuery)
   withLogEntries cmd logPath fun entries => do
   -- One question, so nothing is kept for the next.
   let history : History := { genesis := cfg.genesis, interval := 0, entries := entries.toArray }
-  match q.answer (cfg.runtimeConfig deploymentId) history with
+  match q.answer (LogConfig.runtimeConfig deploymentId) history with
   | .ok (text, _) =>
     IO.println text
     return 0
@@ -328,7 +318,7 @@ def cmdLogQuery (cmd : String) (logPath : System.FilePath) (q : LogQuery)
     in memory and answer framed requests on stdin with frames on stdout,
     until stdin ends (`Runtime.Serve`; docs/abi.md §8.2). -/
 def cmdServe (logPath : System.FilePath) (cfg : LogConfig) (deploymentId : ByteArray) : IO UInt32 := do
-  let run := cfg.runtimeConfig deploymentId
+  let run := LogConfig.runtimeConfig deploymentId
   match ← Serve.openLog run cfg.genesis logPath with
   | .error e =>
     IO.eprintln s!"knomosis serve: {e}"
@@ -394,7 +384,7 @@ def cmdHelp : IO UInt32 := do
   IO.println "         signature verifier is linked; exit 1 on the"
   IO.println "         Lean-opaque fallback — F-2)"
   IO.println "  knomosis [GLOBAL_FLAGS] policy-table"
-  IO.println "        (print the deployment policy table the genesis flags select:"
+  IO.println "        (print the policy table every deployment runs:"
   IO.println "         its canonical encoding and PolicyTable.hash, the value a"
   IO.println "         deployment manifest records; keccak-linked binary only)"
   IO.println "  knomosis [GLOBAL_FLAGS] genesis-root"
@@ -408,7 +398,6 @@ def cmdHelp : IO UInt32 := do
   IO.println "  knomosis [GLOBAL_FLAGS] snapshot         LOG SNAP_PATH"
   IO.println "  knomosis [GLOBAL_FLAGS] withdrawal-proof SNAP_PATH ID"
   IO.println "  knomosis [GLOBAL_FLAGS] replay-up-to      LOG POSITION"
-  IO.println "  knomosis gas-pool-demo"
   IO.println "  knomosis help"
   IO.println ""
   IO.println "Global flags:"
@@ -418,39 +407,6 @@ def cmdHelp : IO UInt32 := do
   IO.println "        padded to 32 bytes).  Use only for explicit test runs."
   IO.println "  --deployment-id <hex>"
   IO.println "        Domain-separation tag threaded into every signing input."
-  IO.println "  --action-cost <N>"
-  IO.println "        Budget units every action costs its signer (default 1; 0 is"
-  IO.println "        refused).  One unit is one gwei of prepaid ETH.  Part of the"
-  IO.println "        genesis state: a cost other than 1 is persisted to the"
-  IO.println "        `<LOG>.actioncost` sidecar, a log-touching command with a"
-  IO.println "        different one is refused, and without the flag the cost is"
-  IO.println "        read back."
-  IO.println "  --gas-pool-eth-cap <N>"
-  IO.println "        Enable the GP.7.4 unified-gas-pool genesis wiring with an"
-  IO.println "        ETH-leg (resource 0) per-action drain cap of N.  Declares"
-  IO.println "        gasPoolPolicy for gasPoolActor at genesis AND intersects"
-  IO.println "        gasPoolAuthorityPolicy into the deployment policy, so a"
-  IO.println "        pool-control key may sign only a capped transfer to the"
-  IO.println "        sequencer (and no meta-action / off-leg / victim-sender)."
-  IO.println "  --gas-pool-bold-cap <N>"
-  IO.println "        The BOLD-leg (resource 1) per-action drain cap.  Supplying"
-  IO.println "        EITHER gas-pool flag enables the wiring; a missing cap"
-  IO.println "        defaults to 0 (that leg cannot drain).  The config is"
-  IO.println "        persisted to a `<LOG>.gaspoolcfg` sidecar and cross-checked"
-  IO.println "        on every log-touching command (it participates in the"
-  IO.println "        log's post-state hashes), like the budget config."
-  IO.println "  --amm-reserve"
-  IO.println "        Enable the Workstream-SB AMM-reserve genesis wiring:"
-  IO.println "        declares ammReservePolicy for ammReserveActor (ActorId 3)"
-  IO.println "        at genesis AND intersects ammReserveAuthorityPolicy plus"
-  IO.println "        reserveSwapBindingPolicy into the deployment policy, so"
-  IO.println "        the reserve key can sign NOTHING (it is a pure"
-  IO.println "        counterparty) and a user-signed reserveSwap (25) must"
-  IO.println "        name its own"
-  IO.println "        signer as `user` and the canonical reserve as its"
-  IO.println "        counterparty.  Off by default (genesis unchanged)."
-  IO.println "        Persisted to <LOG>.ammreservecfg; a later command on the"
-  IO.println "        log without the flag reads the setting back."
   IO.println "  --genesis-key ACTOR:PUBKEYHEX"
   IO.println "        Register ACTOR's 33-byte SEC1-compressed secp256k1 key in"
   IO.println "        the genesis key registry (repeat once per actor).  Other"
@@ -478,73 +434,22 @@ structure GlobalFlags where
   allowFallbackHash : Bool := false
   /-- `--deployment-id <hex>` decoded value, if supplied. -/
   deploymentId : Option ByteArray := none
-  /-- `--action-cost <n>` value, if supplied and a valid `Nat`. -/
-  actionCost : Option Nat := none
-  /-- `--gas-pool-eth-cap <n>` value (GP.7.4): the ETH-leg (resource 0)
-      per-action drain cap.  Supplying this OR `--gas-pool-bold-cap`
-      enables the gas-pool genesis wiring (`gasPoolPolicy` declared for
-      `gasPoolActor` + `gasPoolAuthorityPolicy` intersected into the
-      deployment policy); a missing cap defaults to `0` (that leg cannot
-      drain). -/
-  gasPoolEthCap : Option Nat := none
-  /-- `--gas-pool-bold-cap <n>` value (GP.7.4): the BOLD-leg (resource 1)
-      per-action drain cap.  See `gasPoolEthCap`. -/
-  gasPoolBoldCap : Option Nat := none
-  /-- `--amm-reserve` presence (Workstream SB / GP.11.6): opt the
-      deployment into the AMM-reserve genesis wiring — declare
-      `ammReservePolicy` for `ammReserveActor`, intersect
-      `ammReserveAuthorityPolicy` AND `reserveSwapBindingPolicy` into
-      the deployment policy.  Off by default (the genesis stays
-      byte-identical to the pre-SB one). -/
-  ammReserveEnabled : Bool := false
   /-- `--genesis-key ACTOR:PUBKEYHEX` values, in command-line order:
       the genesis key registry (`GenesisKeySidecar`).  Without one, no
       signer is registered and no signed action is admissible. -/
   genesisKeySpecs : List String := []
-  /-- The first malformed numeric flag, if any (`--action-cost ten`).
-      `main` refuses it: running under another configuration than the
-      operator meant would also persist it. -/
-  numericFlagError : Option String := none
   /-- Residual args with recognised global flags stripped. -/
   rest : List String := []
 
 namespace GlobalFlags
 
-/-- The deployment's opt-in gas-pool config implied by the flags
-    (GP.7.4).  `some ⟨ethCap, boldCap⟩` when EITHER `--gas-pool-eth-cap`
-    or `--gas-pool-bold-cap` is supplied (a missing cap defaults to `0`,
-    i.e. that leg cannot drain); `none` when neither is supplied (the gas
-    pool is disabled, preserving the pre-GP.7.4 genesis byte-for-byte). -/
-def gasPoolConfig? (g : GlobalFlags) : Option Bridge.GasPoolConfig :=
-  match g.gasPoolEthCap, g.gasPoolBoldCap with
-  | none, none => none
-  | _, _ =>
-    some { maxDrainPerActionEth := g.gasPoolEthCap.getD 0
-         , maxDrainPerActionBold := g.gasPoolBoldCap.getD 0 }
-
-/-- The log settings the flags give; a setting without a flag is absent,
-    for `LogConfig.resolve` to read back.  An error names a malformed or
-    repeated `--genesis-key`, or a zero action cost: running under another
-    configuration than the operator meant would also persist it. -/
-def logConfig (g : GlobalFlags) : Except String LogConfig := do
-  if g.actionCost = some 0 then
-    throw "--action-cost must be at least 1"
-  return { actionCost   := g.actionCost
-           gasPool      := g.gasPoolConfig?
-           ammReserve   := if g.ammReserveEnabled then some {} else none
-           genesisKeys  := ← GenesisKeySidecar.parseEntries g.genesisKeySpecs }
+/-- The log settings the flags give, for `LogConfig.resolve` to compare
+    with the log's.  An error names a malformed or repeated
+    `--genesis-key`. -/
+def logConfig (g : GlobalFlags) : Except String LogConfig :=
+  return { genesisKeys := ← GenesisKeySidecar.parseEntries g.genesisKeySpecs }
 
 end GlobalFlags
-
-/-- Record a numeric flag: `setter` stamps a valid value, and the first
-    malformed one is kept in `numericFlagError` for `main` to refuse. -/
-def recordNatFlag (g : GlobalFlags) (flag n : String)
-    (setter : GlobalFlags → Nat → GlobalFlags) : GlobalFlags :=
-  match n.toNat? with
-  | some v => setter g v
-  | none =>
-    let msg := s!"{flag} expects a non-negative integer, got '{n}'"
-    { g with numericFlagError := g.numericFlagError.orElse (fun _ => some msg) }
 
 /-- Pre-parse global flags from the argument list.  Returns the
     [`GlobalFlags`] bundle (flag values + residual args).
@@ -560,10 +465,6 @@ def parseGlobalFlags (args : List String) : GlobalFlags :=
     | [] => {}
     | "--allow-fallback-hash" :: rest => { go rest with allowFallbackHash := true }
     | "--deployment-id" :: hex :: rest => { go rest with deploymentId := decodeHex hex }
-    | "--action-cost" :: n :: rest => recordNatFlag (go rest) "--action-cost" n (fun g v => { g with actionCost := some v })
-    | "--gas-pool-eth-cap" :: n :: rest => recordNatFlag (go rest) "--gas-pool-eth-cap" n (fun g v => { g with gasPoolEthCap := some v })
-    | "--gas-pool-bold-cap" :: n :: rest => recordNatFlag (go rest) "--gas-pool-bold-cap" n (fun g v => { g with gasPoolBoldCap := some v })
-    | "--amm-reserve" :: rest => { go rest with ammReserveEnabled := true }
     | "--genesis-key" :: spec :: rest =>
       let g := go rest
       { g with genesisKeySpecs := spec :: g.genesisKeySpecs }
@@ -597,11 +498,6 @@ def logPathOf? : List String → Option String
     dispatcher (Audit-3.1 + AR.2.6). -/
 def main (args : List String) : IO UInt32 := do
   let flags := parseGlobalFlags args
-  match flags.numericFlagError with
-  | some msg =>
-    IO.eprintln s!"error: {msg}"
-    return 2
-  | none => pure ()
   let given ← match flags.logConfig with
     | .error msg =>
       IO.eprintln s!"error: {msg}"
@@ -623,19 +519,11 @@ def main (args : List String) : IO UInt32 := do
   match flags.rest with
   | [] => cmdHelp
   | ["info"] => cmdInfo
-  | ["policy-table"] => cmdPolicyTable cfg.policyTable allowFallbackHash
+  | ["policy-table"] => cmdPolicyTable Bridge.binaryTable allowFallbackHash
   | ["genesis-root"] => cmdGenesisRoot cfg.genesis allowFallbackHash
   | ["hash-check"] => cmdHashCheck
   | ["verify-check"] => cmdVerifyCheck
   | ["help"] => cmdHelp
-  | ["gas-pool-demo"] => do
-    -- GP.7.4 worked deployment: runs the unified-gas-pool example
-    -- end-to-end (genesis wiring → ETH and BOLD deposits → sequencer
-    -- claim → log persist → replay round-trip).  Self-contained: it
-    -- uses the example's own deterministic demo crypto + a fixed
-    -- deployment id, so the global crypto and cost flags don't apply.
-    warnIfFallbackHash allowFallbackHash
-    Deployments.Examples.GasPoolExample.runGasPoolExample
   | ["replay", log]   => do
     warnIfFallbackHash allowFallbackHash
     warnIfNoDeploymentId depId?

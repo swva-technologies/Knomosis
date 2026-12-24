@@ -30,11 +30,11 @@ the cited Lean / Solidity / Rust code; this document tracks it.
 > bootstrap fresh"; for research-stage software this is acceptable
 > and was the explicit choice in the audit-3 plan.
 
-> **Log format version 3 (remediation plan OP.0).**  The fourth byte of a
-> frame's magic is the log format version, and it is `0x03`.  An entry has
-> its position in L1's list, and its action says whether it was signed or
-> came from the L1 inbox.  Version 2 entries held a `SignedAction` and
-> were counted instead.  Every reader refuses the earlier formats without changing the file (Lean:
+> **Log format version 4 (remediation plan SQ.6).**  The fourth byte of a
+> frame's magic is the log format version, and it is `0x04`.  A signed
+> action has with it what it pays for its slots.  Version 3 entries did not
+> have that, and version 2 entries had no position in L1's list either.
+> Every reader refuses the earlier formats without changing the file (Lean:
 > `FrameError.version`; Rust: `TailError::BadMagic`).  Migration: no
 > deployment exists, so discard the old log and its sidecars and
 > bootstrap fresh; an old snapshot fails to restore
@@ -92,7 +92,7 @@ the cited Lean / Solidity / Rust code; this document tracks it.
 > **What did NOT move.**  Identifiers (`ActorId`, `ResourceId`,
 > `DepositId`, `WithdrawalId`), log indices, nonces, constructor tags,
 > length prefixes, and budget **unit counts** (an actor's budget, the
-> units a top-up buys, the action cost).
+> units a top-up buys, what an action pays for its slots).
 > These are counters or `UInt64`-typed at the source and cannot
 > exceed the narrow range.
 >
@@ -138,7 +138,7 @@ A Knomosis log file is a sequence of **frames**, each containing one
 Field details:
 
   * **MAGIC** (4 bytes): the ASCII string `"KNO"` and the log format
-    version, `3`.  Byte values: `0x4B 0x4E 0x4F 0x03`.  Exact match
+    version, `4`.  Byte values: `0x4B 0x4E 0x4F 0x04`.  Exact match
     required.
   * **LENGTH** (8 LE bytes): the byte count of the PAYLOAD, encoded
     as an unsigned little-endian 64-bit integer.
@@ -230,8 +230,11 @@ Encoded as the concatenation of:
      list, `3272 * turn + slot`.  Positions grow from entry to entry.  Only
      an action that ran has an entry, so some positions have none.
   3. **action**: its origin (CBE uint), then for origin `0` the
-     `SignedAction` of §4 below, and for origin `1`, an action from the L1
-     inbox, the action (§5) and the account it runs under (CBE uint).
+     `SignedAction` of §4 below and what it pays for its slots: the budget
+     units taken from the signer, the account of whoever posted it and the
+     units that account gets (three CBE uints; §10.2.3).  For origin `1`, an
+     action from the L1 inbox, the action (§5) and the account it runs under
+     (CBE uint); it pays nothing.
   4. **postStateHash** (CBE bytestring): the 32-byte state root of
      the post-application `ExtendedState` (`commitExtendedState`, the
      root submitted to L1).  A replay recomputes and checks it.  Same
@@ -261,13 +264,13 @@ Encoded as the concatenation of:
 
 ## 5. The `Action` CBE Encoding
 
-Actions have 23 kinds at frozen tags between 0 and 31.
+Actions have 24 kinds at frozen tags between 0 and 32.
 The wire tag is `Action.tag`
 (`LegalKernel/Authority/LocalPolicySemantics.lean`), mirrored
 constructor-for-constructor by the CBE encoder; it is not the inductive
 position.  Tags 8 to 11, 17, 18 and 21 to 23 belonged to deleted actions and
 are permanent holes: every decoder refuses them like a never-assigned
-tag, and they are never reused.  A new kind takes the next free tag, 32.
+tag, and they are never reused.  A new kind takes the next free tag, 33.
 
 ```
 Action.transfer            := 0
@@ -299,6 +302,7 @@ RoomAction.propose          := 28
 RoomAction.castVote         := 29
 RoomAction.cancelProposal   := 30
 RoomAction.enact            := 31
+Action.sellBudget           := 32 -- turn action budget back into L2 ETH
 ```
 
 Each Action is encoded as `<constructor uint> :: <fields>`.  For
@@ -356,6 +360,9 @@ Action.reserveSwap fromResource toResource user amountIn minAmountOut reserveAct
   CBE-uint(user) ++ CBE-amount(amountIn) ++ CBE-amount(minAmountOut) ++
   CBE-uint(reserveActor)
 
+Action.sellBudget units  →
+  CBE-uint(32) ++ CBE-uint(units)
+
 openRoom room registrar steward charterHash exitAddress charterRule payoutRule  →
   CBE-uint(26) ++ CBE-uint(room) ++ CBE-uint(registrar) ++ CBE-uint(steward) ++
   CBE-bstr(charterHash) ++ CBE-bstr(exitAddress) ++ rule(charterRule) ++
@@ -391,13 +398,16 @@ reserve actor; the gas pool keeps the rest, which buys the recipient one
 budget unit per whole gwei.  `Action.topUpActionBudget` moves
 `units × 10^9` wei of L2 ETH from the signer to the gas pool and credits
 `recipient`, who must either be the signer or have consented to it with
-an `allowTopUpFrom` policy clause.  `Action.reserveSwap` (25,
+an `allowTopUpFrom` policy clause.  `Action.sellBudget` is the reverse: it
+takes `units` from the signer's budget, which has to hold them on top of
+what the action's slots cost, and moves `units × 10^9` wei of L2 ETH from
+the gas pool to the signer.  `Action.reserveSwap` (25,
 Workstream SB) is the USER-signed L2 swap: the kernel law computes
 `amountOut = AmmMath.getAmountOut amountIn rFrom rTo swapFeeBps`
 over the reserve actor's live balances and requires
 `amountOut ≥ max 1 minAmountOut`; the deployment's `AuthorityPolicy`
-binds `user = signer` (`reserveSwapUserBinding`), and both deny
-lists keep the pool/reserve keys unable to SIGN tag 25.
+binds `user = signer` (`signerBinding`), and the pool and the reserve
+sign nothing at all.
 
 The `Action.withdraw` `recipientL1` field is encoded as a
 **lossless 20-byte CBE bytestring** (the big-endian byte form of
@@ -420,7 +430,7 @@ and plan unit AD.8 deletes this constructor.
 
 ### 5.3 The `Event` constructors
 
-Event tags run from 0 to 30.  Tags 5 to 7, 13 to 15, 19 and 21 belonged to
+Event tags run from 0 to 32.  Tags 5 to 7, 13 to 15, 18, 19 and 21 belonged to
 deleted events and are permanent holes, refused by every decoder and
 never reused.  Tags 16 and up are in §5.4:
 
@@ -453,8 +463,8 @@ The unified-gas-pool workstream (§15E) and Workstream SB add:
 ```
 Event.depositWithFeeCredited     := 16 -- GP §15E v1.0 (fee-split deposit)
 Event.actionBudgetTopUp          := 17 -- GP §15E v1.0 (budget top-up)
-Event.gasPoolClaim               := 18 -- GP §15E v1.0 (pool drain; GP.7)
--- 19 is RETIRED (the second top-up kind).
+-- 18 is RETIRED (a claim on the gas pool), and so is 19 (the second top-up
+-- kind).
 Event.budgetConsumed             := 20 -- GP.6.4 (per-action charge)
 -- 21 is RETIRED (the excised L1-AMM mirror's ammSwapExecuted) — a
 -- permanent hole the decoder refuses like a never-assigned tag.
@@ -468,6 +478,8 @@ proposalOpened                   := 27
 voteCast                         := 28
 proposalCancelled                := 29
 proposalEnacted                  := 30
+Event.posterPaid                 := 31 -- what an action paid whoever posted it
+Event.budgetSold                 := 32 -- budget turned back into L2 ETH
 ```
 
 Field layouts (mirrored from `LegalKernel/Events/Types.lean`; amounts
@@ -477,7 +489,7 @@ ride a CBE amount head, every other field a CBE uint head):
 |-----|------------------------------|------------------------------------------------------------------------------|
 | 16  | `depositWithFeeCredited`     | `recipient, userAmount, poolAmount, units, depositId`                         |
 | 17  | `actionBudgetTopUp`          | `recipient, signer, units, amount`                                           |
-| 18  | `gasPoolClaim`               | `resource, sequencer, amount`                                                |
+| 18  | RETIRED (`gasPoolClaim`)     | a permanent hole; never reuse                                                |
 | 19  | RETIRED (`delegatedActionBudgetTopUp`) | a permanent hole; never reuse                                      |
 | 20  | `budgetConsumed`             | `actor, amount`                                                              |
 | 21  | RETIRED (`ammSwapExecuted`)  | the excised L1-AMM mirror's event — a permanent hole; never reuse            |
@@ -485,6 +497,8 @@ ride a CBE amount head, every other field a CBE uint head):
 | 23  | `reserveSwapExecuted`        | `fromResource, toResource, user, amountIn, amountOut, reserveActor`          |
 | 24  | `reserveSeeded`              | `resource, amount, reserveActor, depositId`                                  |
 | 25 to 30 | the room events         | `signer`, then the fields of the action with tag + 1 (§5.1)                  |
+| 31  | `posterPaid`                 | `poster, units`                                                              |
+| 32  | `budgetSold`                 | `seller, units, amount`                                                      |
 
 `depositWithFeeCredited` (16) is emitted in addition to the
 `balanceChanged` (0) events of a fee-split deposit.  `poolAmount` is what
@@ -493,10 +507,13 @@ the gas pool kept, without the seed (`reserveSeeded` carries that), and
 reports `units` bought for `recipient` with `amount` wei of `signer`'s
 ETH.
 
-`budgetConsumed` (20) is emitted for every admitted action whose signer
-is not the bridge actor; `amount` is the deployment's action cost.  A
+`budgetConsumed` (20) says what a signed action paid for its slots, and
+`posterPaid` (31) how much of that went to whoever posted it (§10.2.3).  An
+action from the L1 inbox pays nothing and has neither.  `budgetSold` (32)
+reports `units` of `seller`'s budget turned into `amount` wei of L2 ETH.  A
 purchase is credited before the action is charged, and the events come in
-that order.  Tags 16, 17 and 20 are the only ways a budget moves
+that order; a sale's event comes before `budgetConsumed`.  Tags 16, 17, 20,
+31 and 32 are the only ways a budget moves
 (`Authority.budget_changes_only_by_grant_or_charge`), so an indexer that
 applies them holds the kernel's budget exactly (§11A.4).
 
@@ -696,6 +713,7 @@ defines.
 | 29 | `CastVote(uint64 room,uint64 proposal,string choice` (`approve`, `reject` or `abstain`) |
 | 30 | `CancelProposal(uint64 room,uint64 proposal` |
 | 31 | `EnactCharter(`, `EnactOfficers(` or `EnactPayout(`, then as for 28 |
+| 32 | `SellBudget(uint64 units` |
 
 *rules* is `uint64 charterQuorumBps,uint64 charterThresholdBps,uint64
 charterMinApprovals,uint64 charterWindow,uint64 charterDelay,uint64
@@ -753,7 +771,7 @@ sig    := (r ‖ s ‖ v)          -- 65 bytes: 32 + 32 + 1
 
 ## 8. The Runtime CLI (`knomosis`) ABI
 
-The `knomosis` binary multiplexes fifteen subcommands plus a `help`
+The `knomosis` binary multiplexes eleven subcommands plus a `help`
 alias.  The canonical list is the binary's own `knomosis help` output
 (`Main.lean`, `cmdHelp`); this section must stay in sync with it:
 
@@ -772,15 +790,10 @@ knomosis [GLOBAL_FLAGS] bootstrap               LOG
 knomosis [GLOBAL_FLAGS] snapshot                LOG SNAP_PATH
 knomosis [GLOBAL_FLAGS] withdrawal-proof        SNAP_PATH ID
 knomosis [GLOBAL_FLAGS] replay-up-to            LOG POSITION
+knomosis [GLOBAL_FLAGS] policy-table
 knomosis [GLOBAL_FLAGS] genesis-root
-knomosis gas-pool-demo
 knomosis help
 ```
-
-`gas-pool-demo` (GP.7.4) is self-contained — it runs the unified
-gas-pool worked deployment end-to-end with its own deterministic demo
-crypto and a fixed deployment id, so the global crypto, action-cost
-and gas-pool flags below do not apply to it.
 
 Global flags (recognised anywhere in the argument list and stripped
 before subcommand dispatch):
@@ -805,40 +818,17 @@ before subcommand dispatch):
                                `knomosis-replay` REFUSES to start
                                without this flag (see §9).
 
-The remaining global flags configure the action cost, the gas pool and
-the genesis keys.  Each non-default value is persisted to a
-sidecar next to the log (§10.2).  A log-touching command runs under the
-log's settings: a flag that differs from the sidecar exits 2 naming the
-original flags, and a setting given no flag is read back from the
-sidecar, so a reader needs none of the producer's flags.
+Every deployment runs one genesis and one policy table, but for the keys
+that exist from the start:
 
-  * `--action-cost <N>`      — the budget units each action costs its
-                               signer (at least 1; default 1).
-                               Persisted to the `<LOG>.actioncost`
-                               sidecar (§10.2.3).
-  * `--gas-pool-eth-cap <N>` (GP.7.4) — enable the unified-gas-pool
-        genesis wiring with an ETH-leg (resource 0) per-action drain
-        cap of N.
-  * `--gas-pool-bold-cap <N>` — the BOLD-leg (resource 1) per-action
-        drain cap.  Supplying either gas-pool flag enables the wiring;
-        a missing cap defaults to 0 (that leg cannot drain).  Persisted
-        to the `<LOG>.gaspoolcfg` sidecar.
-  * `--amm-reserve` (Workstream SB / GP.11.6) — enable the
-        AMM-reserve genesis wiring: declares `ammReservePolicy` for
-        `ammReserveActor` (ActorId 3) in the genesis `localPolicies`
-        AND intersects `ammReserveAuthorityPolicy` plus
-        `reserveSwapBindingPolicy` into the deployment policy, so the
-        reserve key can sign nothing (it is a pure counterparty) and a
-        user-signed `reserveSwap` (25) must name its own signer as
-        `user` and the canonical reserve as its counterparty.  Off by
-        default (the genesis is unchanged).  Persisted to the
-        `<LOG>.ammreservecfg` sidecar (PT.2).
   * `--genesis-key <ACTOR:PUBKEYHEX>` (repeatable) — register ACTOR's
         33-byte SEC1-compressed secp256k1 key in the genesis key
         registry.  Every other account sets its key through
         `KnomosisInbox`.  A malformed entry, a repeated actor or actor 0,
-        the bridge, which has no key, exits 2.  Persisted to the `<LOG>.genesiskeys`
-        sidecar.
+        the bridge, which has no key, exits 2.  Persisted to the
+        `<LOG>.genesiskeys` sidecar: a later command on the log repeats the
+        same keys or none, and then reads them back from there.  Other keys
+        than the sidecar's exit 2.
         `knomosis-host --genesis-key` forwards the entries.
 
 Argument semantics:
@@ -855,8 +845,7 @@ Exit codes:
   * `1` — runtime error (bootstrap failed, parse error, replay
           failed, snapshot load/decode error, etc.).
   * `2` — argument error: an unrecognised subcommand, a malformed
-          numeric global flag (e.g. `--action-cost ten`), a sidecar
-          config mismatch (action cost, gas pool), or a
+          global flag, genesis keys other than the log's, or a
           non-Nat positional argument (`ID`, `POSITION`).
 
 Output format (stdout):
@@ -872,8 +861,10 @@ Output format (stdout):
     under the given genesis flags, as `0x` and 64 hex chars: the claim
     chain's `KNOMOSIS_GENESIS_STATE_COMMIT`.  Exit 1 on the fallback
     hash unless `--allow-fallback-hash` is given.
-  * `knomosis gas-pool-demo` (GP.7.4) — runs the worked unified
-    gas-pool deployment end-to-end and prints its trace.
+  * `knomosis policy-table` — the policy table's canonical encoding
+    (`encoding 0x…`) and its hash (`hash 0x…`): the deployment's
+    `KNOMOSIS_POLICY_TABLE`.  Exit 1 on the fallback hash, as for
+    `genesis-root`.
   * `knomosis serve` — the framed protocol of §8.2.
   * `knomosis replay` — one line `parsed N entries`, then either
     `final state root: <hex>` on success or `replay failed:
@@ -935,8 +926,8 @@ the client must drain.
 |---|---|---|
 | `0` submit | CBE `SignedAction` | the sequence number of the action's entry, in decimal; it is on disk |
 | `1` state root | `POSITION` | the output of `replay-up-to` |
-| `2` follow | a turn (u64), a slot and a lease (u32 each), then the turn's list before that slot | the turn to send next, the first turn that is not settled and the number of log entries, in decimal |
-| `3` posting | a turn (u64), the first slot its holder posts in (u32) and how many slots from there to leave out (u32) | what the holder's blobs hold behind those: 4 field elements of 32 bytes for each slot, in hex, to the end of the segment that the last action ends in |
+| `2` follow | a turn (u64), a slot and a lease (u32 each), the posting's number of slots (u32), its poster's account, base fee and blob base fee (u64 each), then the turn's list before that slot | the turn to send next, the first turn that is not settled and the number of log entries, in decimal |
+| `3` posting | a turn (u64), the first slot its holder posts in (u32) and how many slots from there to leave out (u32) | what the holder's blobs hold behind those: 4 field elements of 32 bytes for each slot, in hex, to the end of the last action |
 | `4` settle | a turn (u64) | the same as `follow` |
 | `5` events | a position (u64); or a number of entries (u64) and the hash of the last of them (32 bytes) | the events of the next entries, at most 64 of them |
 
@@ -962,6 +953,12 @@ whole turn.  The list is a sequence of parts, in the order of their slots:
 The first slot of a run of posted slots is the first of a blob, and the
 blobs follow each other from there.  An element that is not in the range of
 a slot's elements makes its slot empty, as it does for the refuter on L1.
+
+The posting's slots, poster and fees fix what a slot costs in it
+(§10.2.3).  Before the turn is posted the number of slots is 0: the process
+then takes every action to be the last one of the posting, and the client
+gives the account of whoever has the turn and the fees of the block that
+opened it.  When L1 has the posting, the turn runs again at the real price.
 
 A deposit is an entry of account 0.  An entry whose bytes are not one
 action does nothing.  Where the log says something else than the list, it
@@ -993,8 +990,7 @@ of a blob, it starts the next one.
 **Posting.**  `posting` gives what the holder of a turn posts, as far as it
 is known (`LegalKernel/Runtime/Posting.lean`).  When the next turn has been
 followed, nothing more goes into the one before.  Whoever reads those blobs runs what
-the log ran (`postedSlots_run`).  A blob is 1,024 slots, and a posting takes
-whole segments of 8.
+the log ran (`postedSlots_run`).  A blob is 1,024 slots.
 
 **Events.**  A log entry records an action and not what came of it, so the
 events are read off the states before and after it
@@ -1075,13 +1071,11 @@ Output format (one or two lines):
     identifier — e.g. `blake3-256` (the Genesis Plan §8.8.4 target),
     or `keccak256/EVM-compatible/v1` under the keccak-linked
     cross-stack build (`KNOMOSIS_HASH_BACKEND=keccak256`).
-  * `CONFIG_ERROR <msg>` (exit 1) when an action-cost,
-    gas-pool or genesis-key sidecar fails to load or parse.  `knomosis-replay`
-    takes NO config flags — it RE-DERIVES the producer's config
-    from the persisted sidecars (`<LOG>.actioncost`,
-    `<LOG>.gaspoolcfg`, `<LOG>.ammreservecfg`, `<LOG>.genesiskeys`), so a corrupt
-    sidecar fails loudly rather than auditing under the wrong
-    config.
+  * `CONFIG_ERROR <msg>` (exit 1) when the genesis-key sidecar
+    `<LOG>.genesiskeys` fails to load or parse.  `knomosis-replay`
+    takes no config flags and reads the genesis keys from there, so a
+    corrupt sidecar fails loudly rather than auditing under the wrong
+    keys.
   * `FALLBACK_HASH_NOT_PERMITTED` (Audit-3.1) on the fallback hash
     without `--allow-fallback-hash`.
   * `DEPLOYMENT_ID_MISSING` (AR.2.6) when `--deployment-id <hex>`
@@ -1217,7 +1211,7 @@ says which.  With any other reason the action is not in the log.
 ### 10.2.2 Budget-exhaustion reason (Workstream GP.6.2 / OQ-GP-3)
 
 The per-actor budget admission gate (Workstream GP) rejects an
-action whose signer cannot pay the action cost.  Per the OQ-GP-3
+action whose signer cannot pay for its slots.  Per the OQ-GP-3
 wire-format-stability decision, this rejection does NOT add a new
 verdict byte: it FOLDS under the existing `NotAdmissible` (`1`)
 verdict, carrying the canonical reason string
@@ -1248,80 +1242,26 @@ binary with a key and a budget that came from L1's inbox
 (`runtime/knomosis-l1/tests/production_kernel.rs`, run by
 `scripts/verify_secp256k1_link.sh`).
 
-### 10.2.3 Action cost + sidecar
+### 10.2.3 What an action pays
 
-What an action costs its signer (`--action-cost N`, default 1, never 0)
-is part of the state every log entry's root commits to, so it is fixed
-for the life of a log.  With a cost other than 1 the `knomosis` binary
-writes a one-line sidecar, `<LOG>.actioncost`, on the first successful
-bootstrap:
-
-```text
-knomosis-action-cost/v1 <N>
-```
-
-Every log-touching subcommand runs under this cost: a differing flag
-exits 2 with an `action-cost mismatch` naming the original value, and no
-flag reads it back.
-
-### 10.2.4 Gas-pool genesis config + sidecar (GP.7.4)
-
-A deployment opts into the unified gas pool by supplying the two
-per-leg per-action drain caps; the `knomosis` binary then declares
-`gasPoolPolicy` for `gasPoolActor` in the genesis `localPolicies` AND
-intersects `gasPoolAuthorityPolicy` into the deployment policy (both
-halves of the GP.7.4 contract).  Because the genesis `localPolicies`
-declaration participates in every log entry's post-state hash, the
-gas-pool config — exactly like the action cost — is fixed for the
-life of a log:
-
-  * **Flags (`--gas-pool-eth-cap N` / `--gas-pool-bold-cap M`).**
-    Supplying EITHER enables the gas pool (a missing cap defaults to
-    `0`, i.e. that leg cannot drain).  The `knomosis` binary, the
-    and the `knomosis-host` daemon both accept the flags;
-    the binary threads them through every log-touching subcommand
-    (`serve` / `replay` / `bootstrap` / `snapshot` / `replay-up-to`).
-  * **`<LOG>.gaspoolcfg` sidecar.**  When the gas pool is enabled, the
-    `knomosis` binary writes a one-line sidecar next to the log on
-    first successful bootstrap:
-
-    ```text
-    knomosis-gaspool/v1 <ethCap> <boldCap>
-    ```
-
-    Every log-touching subcommand runs under these caps: a differing
-    cap exits 2 with a `gas-pool-config mismatch` naming the original
-    flags, and no gas-pool flag reads them back.  Gas-pool-disabled deployments write no
-    sidecar (the pre-GP.7.4 on-disk footprint is unchanged).
-
-### 10.2.5 Sequencer reimbursement claim (GP.8 Track B)
-
-The sequencer funds its L1 state-root submissions from the gas pool
-(`gasPoolActor`, `ActorId 1`).  A **reimbursement claim** is a single
-kernel action — a `transfer` of the claimed leg from `gasPoolActor` to
-`sequencerActor` (`ActorId 2`):
+A posting has one price a slot, which L1's record of it fixes
+(`LegalKernel/Runtime/SlotPrice.lean`, `solidity/src/lib/SlotPrice.sol`;
+`docs/planning/slot_price_design.md`).  For a posting of `n` slots in `b`
+blobs, in a block with these fees in wei:
 
 ```text
-Action.transfer resource gasPoolActor sequencerActor amount
-  signer = gasPoolActor          -- the pool's own registered key
+cost  = 48000 * baseFee + b * 131072 * blobBaseFee
+price = max(1, ceil(12 * cost / (10 * n * 10^9)))    budget units
+pay   = floor(11 * cost / (10 * n * 10^9))           budget units
 ```
 
-signed by the gas-pool actor's key and admitted under the GP.7.4
-genesis-ratified `gasPoolPolicy` (which — proven in Lean — denies every
-non-`transfer`, requires `recipient = sequencerActor`, and caps
-`amount ≤ maxDrainPerAction` for the leg).
+An action that runs and fills `k` slots takes `k * price` units from its
+signer's budget and gives `k * pay` of them to the poster's.  One that does
+not run pays nothing.  Queued actions and deposits were paid for on L1.
 
-**Honour system.**  `amount` is the operator's *estimate* of
-L1 gas spent on the leg since the last claim — it is **not** proven to
-equal real spend.  A malicious operator can claim up to the cap on
-every claim its budget pays for; this is bounded (per action by the cap, per trace by the GP.7.3
-`pool_drain_bounded_on_runtime_trace`), and adds no trust beyond the
-liveness trust already placed in the sequencer.
-
-**Provisioning.**  `gasPoolActor` is not budget-exempt (only
-`bridgeActor` is), so a claiming deployment must buy it budget (a top-up it
-signs, or one it allows another actor to sign) and register its
-`gasPoolActor` key, or claims fail closed (`InsufficientBudget` / nonce error); see `docs/gas_pool_runbook.md`.
+A budget unit is 1 gwei of ETH in the gas pool, which holds one for every
+unit there is (`pool_covers_unspent_budget`).  `topUpActionBudget` buys
+units and `sellBudget` turns them back.
 
 ### 10.3 Transport
 
@@ -1759,7 +1699,7 @@ the database.
 
 The key is `"u/"` followed by the actor id (8 bytes, big-endian); an
 absent cell is zero.  A cell holds the units of budget the actor has
-left, exactly as the kernel does: the three events of §11A.5 that move it
+left, exactly as the kernel does: the five events of §11A.5 that move it
 are the only ways the kernel moves it
 (`Authority.budget_changes_only_by_grant_or_charge`).
 
@@ -1793,6 +1733,8 @@ inside one transaction (§11A.6).
 | 16  | `depositWithFeeCredited` | `budget[recipient] += units` |
 | 17  | `actionBudgetTopUp`      | `budget[recipient] += units` |
 | 20  | `budgetConsumed`         | `budget[actor] -= amount`   |
+| 31  | `posterPaid`             | `budget[poster] += units`   |
+| 32  | `budgetSold`             | `budget[seller] -= units`   |
 
 **Accounts (`n/`, `k/` and `a/`):**
 
@@ -2419,8 +2361,10 @@ corpus.
 
 `KnomosisInbox` (one per deployment; it has no owner):
 
-  * `post(uint256 turn, uint256 segments)` — records the blobs of the
-    transaction as the turn's batch of `segments` segments.  Only the
+  * `post(uint256 turn, uint256 slots)` — records the blobs of the
+    transaction as the turn's posting of `slots` slots, with the fees of the
+    block and the account of the caller, who is paid from the actions'
+    budgets (§10.2.3).  A caller without an account is not paid.  Only the
     turn's holder, only in the turn, once.
   * `enqueue(bytes action, uint256 latest) payable` — queues an action, in
     the short form of `docs/planning/blob_da_design.md` §4 and at most ten
@@ -2498,16 +2442,16 @@ the calldata of a claim, which the stored hash commits to:
 `KnomosisAdmission` (one per deployment; it holds no state and has no owner):
 
   * `policyTableHash() view returns (bytes32)` and `deploymentId() view returns (bytes32)` — fixed at construction.
-  * `admits(bytes policyTable, LedgerAction action, bytes signature, uint256 logIndex, OpenedCell[] opened) view returns (bool)` — whether the ledger admits the action, a `LedgerAction(uint8 kind, bytes fields, uint64 signer, bool queued)`: Lean's `FaultProof.verifierAdmissible`.  A queued action came through the L1 inbox, whose caller is its signer: nobody reads its signature, and it pays nothing.  The caller has proved `opened` against the root before the action, as the cells the step opens, and `fields` are those `SlotReader` yields.  A table that is not the deployment's reverts (`PolicyTableMismatch`).
+  * `admits(bytes policyTable, LedgerAction action, bytes signature, uint256 logIndex, OpenedCell[] opened) view returns (bool)` — whether the ledger admits the action, a `LedgerAction(uint8 kind, bytes fields, uint64 signer, bool queued, uint256 charge, uint64 poster, uint256 pay)`, whose last three members are what it pays (§10.2.3): Lean's `FaultProof.verifierAdmissible`.  A queued action came through the L1 inbox, whose caller is its signer: nobody reads its signature, and it pays nothing.  The caller has proved `opened` against the root before the action, as the cells the step opens, and `fields` are those `SlotReader` yields.  A table that is not the deployment's reverts (`PolicyTableMismatch`).
 
 `KnomosisRefuter` (one per deployment; it has no owner):
 
-  * `refuted(uint256 turn, uint256 segment, bytes32 pre, bytes32 post, bytes witness) view returns (bool)` — whether the eight slots of a segment, run from `pre`, reach another root than `post`: Lean's `FaultProof.refuteSegment`.  A claimed root is the first 31 bytes of a state root below a zero byte.  `witness` is the ABI encoding of a `Witness(uint256 from, bytes policyTable, Shown[] batches, Step[] steps)`: the batches that hold the slots, each a `Shown(bytes record, bytes data)` with the opening of its blob slots, up to nine past the last one run, or the queued action in its short form; and for each action a `Step(OpenedCell[] opened, Proof proof)`, except one of the two bulk kinds.  Whatever does not open reverts, so it is never a verdict.
-  * `advance(uint256 turn, uint256 segment, bytes32 pre, uint256 to, Witness w)` — runs the first `to` slots, from `w.from` on, and keeps the root they reach; `reached(uint256 turn, uint256 segment, bytes32 pre, uint256 slots) view returns (bytes32)` reads it.  A `Witness` whose `from` is not 0 goes on from there.
+  * `refuted(uint256 turn, uint256 segment, bytes32 pre, bytes32 post, bytes witness) view returns (bool)` — whether the eight slots of a segment, run from `pre`, reach another root than `post`: Lean's `FaultProof.refuteSegment`.  A claimed root is a state root with its last byte moved to the front (`L1Root.sol`): that byte is 0, 1 or 2, so the word fits a field element of a blob.  `witness` is the ABI encoding of a `Witness(uint256 from, bytes policyTable, Shown[] batches, Step[] steps)`: the batches that hold the slots, each a `Shown(bytes record, bytes data)` with the opening of its blob slots, up to nine past the last one run, or the queued action in its short form; and for each action a `Step(OpenedCell[] opened, Proof proof)`, except one of the two bulk kinds.  Whatever does not open reverts, so it is never a verdict.
+  * `advance(uint256 turn, uint256 segment, bytes32 pre, uint256 to, Witness w)` — runs the first `to` slots, from `w.from` on, and keeps the root they reach; `reached(uint256 turn, uint256 segment, bytes32 pre, uint256 slots) view returns (bool found, bytes32 root)` reads it.  A `Witness` whose `from` is not 0 goes on from there.
 
 `KnomosisStepVMRoot`:
 
-  * `executeStepToRootMulti(bytes32 preStateRoot, LedgerAction action, uint256 l2LogIndex, OpenedCell[] opened, Proof proof) pure returns (bytes32 postStateRoot)` — a queued action leaves its signer's nonce and budget alone; `action.kind` is the frozen `Action` dispatcher index (`0..31`; `StepWrites.isAdjudicable` refuses the retired kinds like a never-assigned one AND the two bulk variants 6 / 7 — `distributeOthers` / `proportionalDilute` are non-adjudicable on L1, their write set being a resource's actor set, which a pre-root holder cannot enumerate; the byte mirrors `actionKindByte` / the frozen kind-byte mapping — production Solidity carries no `ActionKind` enum); `action.fields` is the per-variant `actionFieldsForL1` byte layout; `action.signer` is the action signer's `ActorId`; `l2LogIndex` is the index the step produces, which `withdraw`'s pending-withdrawal record carries and which gives a room action its turn.
+  * `executeStepToRootMulti(bytes32 preStateRoot, LedgerAction action, uint256 l2LogIndex, OpenedCell[] opened, Proof proof) pure returns (bytes32 postStateRoot)` — a queued action leaves its signer's nonce and budget alone, and a signed one moves `action.charge` and `action.pay` budget units; `action.kind` is the frozen `Action` dispatcher index (`0..32`; `StepWrites.isAdjudicable` refuses the retired kinds like a never-assigned one AND the two bulk variants 6 / 7 — `distributeOthers` / `proportionalDilute` are non-adjudicable on L1, their write set being a resource's actor set, which a pre-root holder cannot enumerate; the byte mirrors `actionKindByte` / the frozen kind-byte mapping — production Solidity carries no `ActionKind` enum); `action.fields` is the per-variant `actionFieldsForL1` byte layout; `action.signer` is the action signer's `ActorId`; `l2LogIndex` is the index the step produces, which `withdraw`'s pending-withdrawal record carries and which gives a room action its turn.
   * `widestFrontier(bytes probeFields) pure returns (uint256)` — the
     largest frontier any adjudicable action produces, derived from
     `StepWrites.deriveWriteSet` and `deriveReadSet` rather than
@@ -2527,15 +2471,16 @@ the calldata of a claim, which the stored hash commits to:
     There is no per-opening verdict to fail; that single aggregate
     check is the point.
 
-  Some cells are read and not written: the action cost `(14, 0, 0)` on
-  every step, and the cells that decide whether the action is
+  Some cells are read and not written: the cells that decide whether the action is
   admissible, namely the signer's key `(2, signer, 0)` and policy
   `(3, signer, 0)`, the recipient's policy for `topUpActionBudget`, and
   the AMM kill switch `(12, 0, 0)` for `reclaimAmmReserves` and
   `reserveSwap` (Lean `Action.readCells`).  They keep the value they were
   opened with, unless the action writes them too.  A frontier without one
-  fails the shape check.  The action cost's value is one CBE uint.
-  An actor's budget is the cell `(13, actor, 0)`, also one CBE uint.
+  fails the shape check.  An actor's budget is the cell `(13, actor, 0)`, one
+  CBE uint.  Every step writes the poster's, which is account 0's for a
+  queued action, and a signed one writes its signer's.  Cell kind 14 is a
+  permanent hole.
 
   **Order carries no information.**  Every cell is opened against the
   same root, so the verifier SORTS the frontier by path index
@@ -2742,15 +2687,11 @@ of deposits act for.  It has no key, and signs nothing:
 
   * `Bridge.AddressBook.empty.nextActorId = 4` (post-GP.11.5) —
     assigned ids start at 4, reserving `ActorId`s 0 / 1 / 2 / 3 for the
-    bridge actor, the `gasPoolActor`, the `sequencerActor`, and the
+    bridge actor, the `gasPoolActor`, a permanent hole, and the
     `ammReserveActor` respectively (pinned by
-    `addressBook_empty_nextActorId`; the gas-pool / sequencer slots are
-    the Workstream GP.7.1 reservation, the AMM-reserve slot is the
-    Workstream GP.11.5 reservation).  A deployment bootstrapped on a
-    pre-GP.11.5 build that allocated a user in slot 3 must remap it to an
-    id `>= 4` via the GP.10.4 migration before upgrading.
+    `addressBook_empty_nextActorId`).
   * `bridgeActor : ActorId := 0` (`LegalKernel/Bridge/AddressBook.lean`,
-    alongside `gasPoolActor` / `sequencerActor` / `ammReserveActor`).
+    alongside `gasPoolActor` / `ammReserveActor`).
   * `bridgePolicy : AuthorityPolicy` admits only
     `Action.replaceKey`, `Action.registerIdentity`, and
     `Action.deposit` when the signer is `bridgeActor`.  Crucially,
@@ -2808,18 +2749,21 @@ reads a turn's logs when it opens, checks that the entries follow each
 other without a gap, and gives them to the ledger (§8.2).  `inbox_log.json`
 holds Lean, the contract and `knomosis-l1` to the same logs.
 
-The holder of turn `t` calls `post(t, segments)` in a transaction with the
+The holder of turn `t` calls `post(t, slots)` in a transaction with the
 turn's blobs, in the 25 blocks after turn `t + 1` opens.  `knomosis-l1` does
-that with the key of a seat (`--key-file`).  The contract logs what it
+that with the key of a seat (`--key-file`), and does not start with a key
+whose address has no account to be paid into.  The contract logs what it
 recorded:
 
 ```solidity
 event Posted(uint256 indexed turn, Posting posting);
 struct Posting {
-    uint256 turn; uint256 first; uint256 segments; address poster;
+    uint256 turn; uint256 first; uint256 slots; uint64 poster;
     bytes32[] blobs; uint256 baseFee; uint256 blobBaseFee; bytes32 opening;
 }
 ```
+
+`poster` is an account of the ledger, or 0 for an address without one.
 
 `knomosis-l1` reads the blobs of every posting from a beacon node, with
 `GET /eth/v1/beacon/blobs/{root}?versioned_hashes={hash}`, and takes one only

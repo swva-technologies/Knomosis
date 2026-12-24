@@ -115,8 +115,8 @@ its own (`VerifierAdmission.lean`). -/
 /-- Whether the width gate and the top-up gate pass, the signer can pay
     and the rooms agree. -/
 def stepGatesAdmit (es : ExtendedState) (st : LedgerAction) (l2LogIndex : Nat) : Bool :=
-  widthGate st.action es && topUpGate st.action st.signer es &&
-    (nextBudgets (st.cost es.actionCost) st.action st.signer es.budgets).isSome &&
+  widthGate st es && topUpGate st.action st.signer es &&
+    (nextBudgets st.terms st.action st.signer es.budgets).isSome &&
     (nextGovernance (turnOf l2LogIndex) st.action st.signer es.governance).isSome
 
 /-- What the runtime's budget-aware entry point computes when it
@@ -126,7 +126,7 @@ def stepGatesAdmit (es : ExtendedState) (st : LedgerAction) (l2LogIndex : Nat) :
 def productionApplyBudget (es : ExtendedState) (st : LedgerAction)
     (l2LogIndex : Nat) : ExtendedState :=
   { productionApply es st l2LogIndex with
-      budgets := (nextBudgets (st.cost es.actionCost) st.action st.signer es.budgets).getD es.budgets
+      budgets := (nextBudgets st.terms st.action st.signer es.budgets).getD es.budgets
       governance := (nextGovernance (turnOf l2LogIndex) st.action st.signer es.governance).getD
         es.governance }
 
@@ -149,8 +149,8 @@ theorem apply_bridge_admissible_with_budget_eq
        else none) := by
   unfold apply_bridge_admissible_with_budget stepGatesAdmit productionApplyBudget
   rw [apply_bridge_admissible_with_eq_productionApply]
-  cases widthGate st.action es && topUpGate st.action st.signer es <;>
-    cases nextBudgets (st.cost es.actionCost) st.action st.signer es.budgets <;>
+  cases widthGate st es && topUpGate st.action st.signer es <;>
+    cases nextBudgets st.terms st.action st.signer es.budgets <;>
     cases nextGovernance (turnOf l2LogIndex) st.action st.signer es.governance <;> rfl
 
 /-- The bridge sub-state after one production advance: the bridge leg's
@@ -169,24 +169,24 @@ theorem productionApplyBudget_bridge
     the terminal step adjudicates. -/
 def stepFunction (es : ExtendedState) (st : LedgerAction) (l2LogIndex : Nat) :
     ExtendedState :=
-  if widthGate st.action es then productionApplyBudget es st l2LogIndex else es
+  if widthGate st es then productionApplyBudget es st l2LogIndex else es
 
 /-- Where the width gate passes, the step is the production advance. -/
 theorem stepFunction_of_width {es : ExtendedState} {st : LedgerAction} {idx : Nat}
-    (h : widthGate st.action es = true) :
+    (h : widthGate st es = true) :
     stepFunction es st idx = productionApplyBudget es st idx :=
   if_pos h
 
 /-- **Where it refuses, the step is a no-op.** -/
 @[api] theorem stepFunction_of_crossing {es : ExtendedState} {st : LedgerAction} {idx : Nat}
-    (h : widthGate st.action es = false) :
+    (h : widthGate st es = false) :
     stepFunction es st idx = es :=
   if_neg (by simp [h])
 
 /-- The step's gates open with the width gate. -/
 theorem widthGate_of_stepGatesAdmit {es : ExtendedState} {st : LedgerAction}
     {idx : Nat} (h : stepGatesAdmit es st idx = true) :
-    widthGate st.action es = true := by
+    widthGate st es = true := by
   simp only [stepGatesAdmit, Bool.and_eq_true] at h
   exact h.1.1.1
 

@@ -262,7 +262,6 @@ theorem oneHolder_canonical : ExtendedState.CanonicalBounds oneHolder where
   bs_tvlCap := by decide
   bs_totalLocked := by decide
   budget_val := BudgetState.balance_lt (by decide) (by decide)
-  cost_val := by decide
   gov_room := by decide
   gov_effect := by decide
 
@@ -274,7 +273,7 @@ theorem oneTransfer_keys :
 
 /-- The step's cells, in path order. -/
 abbrev oneTransferCells : List CellTag :=
-  multiFrontierOf checksumHash oneTransfer.action oneTransfer.signer oneHolder.bridge.nextWdId
+  multiFrontierOf checksumHash oneTransfer oneHolder.bridge.nextWdId
 
 /-- The step's cells, the pre-state's and so the post-state's have distinct
     keys. -/
@@ -287,7 +286,7 @@ theorem oneTransfer_keyInjective :
 theorem incrementalRoot_eq_commitExtendedState_witness :
     witness_type% incrementalRoot_eq_commitExtendedState :=
   ⟨checksumHash, checksumHash_size, oneHolder, oneTransfer, 0,
-   verifierWriteCells_eq_writeCellsAt oneHolder oneTransfer.action oneTransfer.signer rfl ▸
+   verifierWriteCells_eq_writeCellsAt oneHolder oneTransfer rfl ▸
      oneTransfer_keyInjective.mono fun _ h => (List.mem_append.mp h).elim
        (fun h => List.mem_append_left _ (List.mem_append_left _ h)) (List.mem_append_right _),
    trivial⟩
@@ -329,13 +328,13 @@ theorem honestTerminate_collisionFree {es : ExtendedState} {st : LedgerAction}
       ((smtPreimages checksumHash smtDepth (stateCellEntries checksumHash es) ++
         floatPairs checksumHash (stateCellEntries checksumHash es)) ++
         (stepCells es st es.bridge.nextWdId).map cellKeyPreimage ++
-          (multiFrontierOf checksumHash st.action st.signer es.bridge.nextWdId).map
+          (multiFrontierOf checksumHash st es.bridge.nextWdId).map
             (getCellValue es)) = true) :
     CollisionFreeOn (verifierPreimages checksumHash es st (stepMultiBundleWith checksumHash es st))
       (cutHash checksumHash) := by
   have h_reads := bundleReads_stepMultiBundle (H := checksumHash) es st
   have h_live {u : CellTag} (h : getCellValue es u ≠ canonicalAbsentValue u) :=
-    List.mem_append_right (verifierCells st.action st.signer es.bridge.nextWdId)
+    List.mem_append_right (verifierCells st es.bridge.nextWdId)
       (mem_stateCellTags_of_live es u h)
   have h_de := stateCellEntries_bitsDistinct_of_live checksumHash_size es fun t u ht hu =>
     h_inj t (h_live ht) u (h_live hu)
@@ -349,9 +348,9 @@ theorem honestTerminate_collisionFree {es : ExtendedState} {st : LedgerAction}
   have h_frontier := h_key (frontierOf_cons_ne_nil _ _) (frontierOf_keys_nodup checksumHash_size _)
     fun t ht u hu h => h_inj u (h_live hu) t (List.mem_append_left _ (mem_frontierOf _ t ht)) h
   have h_claims : claimedOpenings checksumHash (stepMultiBundleWith checksumHash es st)
-        (multiFrontierOf checksumHash st.action st.signer es.bridge.nextWdId)
+        (multiFrontierOf checksumHash st es.bridge.nextWdId)
       = openedOf checksumHash es
-        (multiFrontierOf checksumHash st.action st.signer es.bridge.nextWdId) :=
+        (multiFrontierOf checksumHash st es.bridge.nextWdId) :=
     List.map_congr_left fun t ht => by rw [h_reads t ht]; rfl
   refine (collisionFreeOn_checksumHash h).mono fun x hx => ?_
   unfold verifierPreimages at hx
@@ -407,7 +406,7 @@ theorem of_checks (adjudicable : FaultProofAdjudicable st.action = true)
       ((smtPreimages checksumHash smtDepth (stateCellEntries checksumHash es) ++
         floatPairs checksumHash (stateCellEntries checksumHash es)) ++
         (stepCells es st es.bridge.nextWdId).map cellKeyPreimage ++
-          (multiFrontierOf checksumHash st.action st.signer es.bridge.nextWdId).map
+          (multiFrontierOf checksumHash st es.bridge.nextWdId).map
             (getCellValue es)) = true) : HonestStep es st where
   adjudicable := adjudicable
   wellFormed := wellFormed
@@ -439,8 +438,8 @@ theorem not_refused : witness_type% verifierPostRootMulti_eq_none_iff :=
 
 /-- The honest bundle, on which the verifier and the runtime agree. -/
 theorem admits : witness_type% verifierAdmissible_iff :=
-  have h_ok : bundleShapeOk checksumHash (commitExtendedStateWith checksumHash es) st.action
-      st.signer (stepMultiBundleWith checksumHash es st) = true := by
+  have h_ok : bundleShapeOk checksumHash (commitExtendedStateWith checksumHash es) st
+      (stepMultiBundleWith checksumHash es st) = true := by
     refine (Bool.eq_false_or_eq_true _).resolve_right fun h_shape => ?_
     have := (verifierPostRootMulti_eq_none_iff checksumHash_size es st idx _ h.wellFormed h.canonical
       h.action h.collisionFree).mpr (.inr h_shape)
@@ -500,7 +499,6 @@ theorem oneRoom_canonical {approve : UInt64} (h : approve = 0 ∨ approve = 1) :
   bs_tvlCap := oneHolder_canonical.bs_tvlCap
   bs_totalLocked := oneHolder_canonical.bs_totalLocked
   budget_val := oneHolder_canonical.budget_val
-  cost_val := oneHolder_canonical.cost_val
   gov_room := by rcases h with rfl | rfl <;> decide +kernel
   gov_effect := by rcases h with rfl | rfl <;> decide +kernel
 
@@ -614,7 +612,7 @@ def provableConfig : RuntimeConfig :=
 @[witness_for slot_step_total]
 theorem slot_step_total_witness : witness_type% slot_step_total :=
   ⟨checksumHash, checksumHash_size, provableConfig, provableTable, rfl, rfl, oneHolder, 0,
-   transferSlots, oneTransfer_honest.wellFormed, oneTransfer_honest.canonical,
+   {}, transferSlots, oneTransfer_honest.wellFormed, oneTransfer_honest.canonical,
    by simp only [slotKeyPreimages, transferSlots_read]; exact oneTransfer_honest.keys, trivial⟩
 
 /-- The same slot and bundle, whose verdict is the root of the ledger that
@@ -622,25 +620,24 @@ theorem slot_step_total_witness : witness_type% slot_step_total :=
 @[witness_for osp_adjudicates_runtimeStep]
 theorem osp_adjudicates_runtimeStep_witness : witness_type% osp_adjudicates_runtimeStep :=
   ⟨checksumHash, checksumHash_size, provableConfig, provableTable, rfl, rfl, oneHolder, 0,
-   transferSlots, slotBundle checksumHash oneHolder transferSlots, _,
+   {}, transferSlots, slotBundle checksumHash oneHolder {} transferSlots, _,
    oneTransfer_honest.wellFormed, oneTransfer_honest.canonical,
    by simp only [slotPreimages, slotBundle, transferSlots_read]
       exact oneTransfer_honest.collisionFree,
    slot_step_total checksumHash_size provableConfig provableTable rfl rfl oneHolder 0
-     transferSlots oneTransfer_honest.wellFormed oneTransfer_honest.canonical
+     {} transferSlots oneTransfer_honest.wellFormed oneTransfer_honest.canonical
      (by simp only [slotKeyPreimages, transferSlots_read]; exact oneTransfer_honest.keys),
    trivial⟩
 
 /-! ## A segment -/
 
 /-- A segment with the transfer's slot in it. -/
-def transferSegment : List (Nat × ListEntry) := [(0, .posted transferSlots)]
+def transferSegment : List (Nat × ListEntry) := [(0, .posted {} transferSlots)]
 
 /-- The state before it is one L1 can judge it from. -/
 theorem transferSegment_ready : SegmentReady oneHolder transferSegment where
   cells := oneTransfer_honest.wellFormed
   bounds := oneTransfer_honest.canonical
-  anchored := ⟨by decide, 7, holderKey, by decide +kernel⟩
   index := by decide
   nonces a := by
     have h_none : (ExtendedState.empty.nonces.next)[a]? = none := Std.TreeMap.getElem?_emptyc
@@ -649,15 +646,12 @@ theorem transferSegment_ready : SegmentReady oneHolder transferSegment where
     rw [h_none]
     decide
 
-/-- The transfer's cell keys, the state's own among them, do not collide. -/
-theorem transferSegment_keys : CollisionFreeOn ((stateCellTags oneHolder).map cellKeyPreimage ++
-    segmentKeyPreimages provableConfig [] oneHolder transferSegment) checksumHash :=
+/-- The transfer's cell keys do not collide. -/
+theorem transferSegment_keys : CollisionFreeOn
+    (segmentKeyPreimages provableConfig [] oneHolder transferSegment) checksumHash :=
   oneTransfer_honest.keys.mono fun x hx => by
-    simp only [segmentKeyPreimages, transferSegment, ListEntry.action?, transferSlots_read,
-      Option.map_some, Option.getD_some, List.append_nil, List.mem_append] at hx
-    rcases hx with hx | hx
-    · rw [stepCells, List.map_append]; exact List.mem_append_right _ hx
-    · exact hx
+    simpa only [segmentKeyPreimages, transferSegment, ListEntry.action?, transferSlots_read,
+      Option.map_some, Option.getD_some, List.append_nil] using hx
 
 /-- The transfer runs; the empty string, which is no root, is refuted. -/
 @[witness_for refute_complete]
@@ -668,18 +662,13 @@ theorem refute_complete_witness : witness_type% refute_complete :=
 
 /-- No strings of the transfer's honest bundles collide. -/
 theorem transferSegment_collisionFree :
-    CollisionFreeOn ((stateCellTags oneHolder).map cellKeyPreimage ++
-      segmentPreimages checksumHash provableConfig [] oneHolder transferSegment
+    CollisionFreeOn (segmentPreimages checksumHash provableConfig [] oneHolder transferSegment
         (segmentBundles checksumHash provableConfig [] oneHolder transferSegment))
       (cutHash checksumHash) :=
   oneTransfer_honest.collisionFree.mono fun x hx => by
-    simp only [segmentPreimages, transferSegment, ListEntry.action?, transferSlots_read,
+    simpa only [segmentPreimages, transferSegment, ListEntry.action?, transferSlots_read,
       segmentBundles, entryBundle, List.headD_cons,
-      Option.map_some, Option.getD_some, List.append_nil, List.mem_append] at hx
-    rcases hx with hx | hx
-    · simp only [verifierPreimages, stepCells, List.map_append, List.mem_append]
-      exact .inl (.inr (.inr hx))
-    · exact hx
+      Option.map_some, Option.getD_some, List.append_nil] using hx
 
 /-- The honest bundles for the transfer, and the root it leaves. -/
 @[witness_for refute_sound]

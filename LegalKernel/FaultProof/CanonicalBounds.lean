@@ -70,8 +70,6 @@ structure ExtendedState.CanonicalBounds (es : ExtendedState) : Prop where
   bs_totalLocked : es.bridge.boldTotalLockedValue < 256 ^ 32
   /-- Every actor's budget fits. -/
   budget_val : ∀ a : ActorId, es.budgets.balance a < 256 ^ 8
-  /-- The action cost fits. -/
-  cost_val : es.actionCost < 256 ^ 8
   /-- Each room's charter hash is a hash. -/
   gov_room : ∀ q ∈ es.governance.rooms.toList, Room.fieldsBounded q.2
   /-- Each proposal's effect fits its encoding. -/

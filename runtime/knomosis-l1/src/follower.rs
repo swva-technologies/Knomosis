@@ -20,14 +20,13 @@ use std::time::{Duration, Instant};
 
 use knomosis_kernel_process::peers::{HolderRequest, Promise, PublishRequest};
 use knomosis_kernel_process::wire::{
-    read_reply, write_request, FollowRequest, Followed, PostedSlots, PostingRequest, SettleRequest,
-    Status, WireError, SLOT_BYTES,
+    read_reply, write_request, FollowRequest, Followed, PostedSlots, PostingFees, PostingRequest,
+    SettleRequest, Status, WireError, SLOT_BYTES,
 };
 
 use crate::feed::{node_of, Feed};
 use crate::inbox::{
-    follow_request, Address, Entry, Inbox, Posting, Word, CLOSING_BLOCKS, SEGMENT_SLOTS,
-    TURN_BLOCKS, TURN_SLOTS,
+    follow_request, Address, Entry, Inbox, Posting, Word, CLOSING_BLOCKS, TURN_BLOCKS, TURN_SLOTS,
 };
 use crate::poster::Poster;
 use crate::promises::{Kept, Store};
@@ -91,6 +90,8 @@ struct Holder {
     address: Address,
     /// The hash of the block that opened the turn.
     opening: Word,
+    /// What a posting would cost at that block's fees.
+    fees: PostingFees,
 }
 
 /// What L1 has of a turn, without what is in the blobs.
@@ -113,8 +114,15 @@ impl Source {
             None
         } else {
             let address = self.inbox.holder(turn)?;
-            let opening = self.inbox.opening(turn)?;
-            (address != [0; 20]).then_some(Holder { address, opening })
+            if address == [0; 20] {
+                None
+            } else {
+                Some(Holder {
+                    address,
+                    opening: self.inbox.opening(turn)?,
+                    fees: self.inbox.opening_fees(turn, &address)?,
+                })
+            }
         };
         Ok(Seen {
             entries: self.inbox.entries(turn)?,
@@ -134,7 +142,10 @@ impl Source {
         seen: &Seen,
         kept: Option<&Kept>,
     ) -> Result<FollowRequest, L1Error> {
-        let mut request = follow_request(turn, lease, seen.entries.clone())?;
+        let posted = seen.posting.as_ref().map(|(_, posting)| posting.fees);
+        let fees = posted.or(seen.holder.map(|holder| holder.fees));
+        let fees = fees.unwrap_or_default();
+        let mut request = follow_request(turn, lease, fees, seen.entries.clone())?;
         if let Some((block, posting)) = &seen.posting {
             if posting.first != request.stop {
                 return Err(L1Error::Answer("every entry before a posting"));
@@ -144,7 +155,7 @@ impl Source {
             for hash in &posting.blobs {
                 elements.extend_from_slice(self.beacon.blob(&root, hash)?.blob());
             }
-            let slots = posting.segments.saturating_mul(SEGMENT_SLOTS) as usize;
+            let slots = posting.fees.slots as usize;
             // The rest of the last blob is no part of the turn.
             elements.truncate(slots.saturating_mul(SLOT_BYTES));
             request.posted = Some(PostedSlots {
@@ -351,14 +362,17 @@ impl Session<'_> {
         let Source {
             inbox, promises, ..
         } = self.source;
-        let Some(Holder { address, opening }) = seen.holder else {
+        let Some(Holder {
+            address, opening, ..
+        }) = seen.holder
+        else {
             self.open.remove(&turn);
             return Ok(());
         };
         let ours = self.poster.as_ref().is_some_and(|p| p.address() == address);
         let same = |open: &Open| open.kept.opening == opening && open.ours == ours;
         if !self.open.get(&turn).is_some_and(same) {
-            let first = follow_request(turn, 0, seen.entries.clone())?.stop;
+            let first = follow_request(turn, 0, PostingFees::default(), seen.entries.clone())?.stop;
             let kept = promises.turn(turn, opening, first);
             let kept = kept.map_err(FollowError::Store)?;
             if ours {

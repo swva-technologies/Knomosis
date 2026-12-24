@@ -233,20 +233,6 @@ fn render_event(event: &Event) -> Rendered {
                 "amount": amount.to_string(),
             }),
         },
-        Event::GasPoolClaim {
-            resource,
-            sequencer,
-            amount,
-        } => Rendered {
-            name: "gasPoolClaim",
-            actor: Some(sequencer.to_string()),
-            resource: Some(resource.to_string()),
-            payload: json!({
-                "resource": resource.to_string(),
-                "sequencer": sequencer.to_string(),
-                "amount": amount.to_string(),
-            }),
-        },
         Event::BudgetConsumed { actor, amount } => Rendered {
             name: "budgetConsumed",
             actor: Some(actor.to_string()),
@@ -307,6 +293,26 @@ fn render_event(event: &Event) -> Rendered {
                 "amount": amount.to_string(),
                 "reserveActor": reserve_actor.to_string(),
                 "depositId": deposit_id.to_string(),
+            }),
+        },
+        Event::PosterPaid { poster, units } => Rendered {
+            name: "posterPaid",
+            actor: Some(poster.to_string()),
+            resource: None,
+            payload: json!({ "poster": poster.to_string(), "units": units.to_string() }),
+        },
+        Event::BudgetSold {
+            seller,
+            units,
+            amount,
+        } => Rendered {
+            name: "budgetSold",
+            actor: Some(seller.to_string()),
+            resource: Some("0".to_string()),
+            payload: json!({
+                "seller": seller.to_string(),
+                "units": units.to_string(),
+                "amount": amount.to_string(),
             }),
         },
         Event::Room {
@@ -581,11 +587,6 @@ mod tests {
                 Some("0"),
                 json!({"recipient":"1","signer":"2","units":"3","amount":"5"}),
             ),
-            (
-                Some("1"),
-                Some("0"),
-                json!({"resource":"0","sequencer":"1","amount":"5"}),
-            ),
             (Some("1"), None, json!({"actor":"1","amount":"5"})),
             (
                 Some("3"),
@@ -631,6 +632,12 @@ mod tests {
                 Some("7"),
                 None,
                 json!({"signer":"7","room":"1","proposal":"0","effect":{"kind":"payout","resource":"1","recipient":"9","amount":"40"}}),
+            ),
+            (Some("2"), None, json!({"poster":"2","units":"3"})),
+            (
+                Some("1"),
+                Some("0"),
+                json!({"seller":"1","units":"3","amount":"5"}),
             ),
         ]
     }
@@ -692,11 +699,6 @@ mod tests {
                 units: 3,
                 amount: Amount::from_u64(5),
             },
-            Event::GasPoolClaim {
-                resource: 0,
-                sequencer: 1,
-                amount: Amount::from_u64(5),
-            },
             Event::BudgetConsumed {
                 actor: 1,
                 amount: 5,
@@ -724,6 +726,17 @@ mod tests {
         ]
         .into_iter()
         .chain(sample_room_events())
+        .chain([
+            Event::PosterPaid {
+                poster: 2,
+                units: 3,
+            },
+            Event::BudgetSold {
+                seller: 1,
+                units: 3,
+                amount: Amount::from_u64(5),
+            },
+        ])
         .collect()
     }
 

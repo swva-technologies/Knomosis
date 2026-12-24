@@ -79,9 +79,16 @@ contract KnomosisAdmissionTest is Test {
         assertFalse(_admits(signature, cell), "off the curve");
     }
 
+    function test_a_signer_who_cannot_pay_is_refused() public view {
+        bytes memory signature = _signature(SECRET, NONCE, DEPLOYMENT);
+        assertFalse(admission.admits(
+            table, LedgerAction(FREEZE, fields, SIGNER, false, 2, SIGNER, 1), signature, 0,
+            _cells(_keyCell())));
+    }
+
     function test_a_bulk_action_is_refused() public view {
         assertFalse(admission.admits(
-            table, LedgerAction(6, new bytes(48), SIGNER, false), _signature(SECRET, NONCE, DEPLOYMENT), 0,
+            table, LedgerAction(6, new bytes(48), SIGNER, false, 1, SIGNER, 1), _signature(SECRET, NONCE, DEPLOYMENT), 0,
             _cells(_keyCell())));
     }
 
@@ -91,28 +98,27 @@ contract KnomosisAdmissionTest is Test {
         vm.expectRevert(abi.encodeWithSelector(
             KnomosisAdmission.PolicyTableMismatch.selector, _hash(table), _hash(other)));
         admission.admits(
-            other, LedgerAction(FREEZE, fields, SIGNER, false), new bytes(65), 0, _cells(_keyCell()));
+            other, LedgerAction(FREEZE, fields, SIGNER, false, 1, SIGNER, 1), new bytes(65), 0, _cells(_keyCell()));
     }
 
     function _admits(bytes memory signature, bytes memory keyCell) private view returns (bool) {
         return admission.admits(
-            table, LedgerAction(FREEZE, fields, SIGNER, false), signature, 0, _cells(keyCell));
+            table, LedgerAction(FREEZE, fields, SIGNER, false, 1, SIGNER, 1), signature, 0, _cells(keyCell));
     }
 
-    /// @dev The five cells a freeze opens: the signer's nonce, budget, key
-    ///      and policy, and what an action costs.
+    /// @dev The four cells a freeze opens where its signer posted it: the
+    ///      signer's nonce, budget, key and policy.
     function _cells(bytes memory keyCell)
         private
         pure
         returns (StepWrites.OpenedCell[] memory cells)
     {
-        cells = new StepWrites.OpenedCell[](5);
+        cells = new StepWrites.OpenedCell[](4);
         cells[0] = StepWrites.OpenedCell(
             StepWrites.CELL_NONCE, SIGNER, 0, CBEEncode.uintValue(NONCE));
         cells[1] = StepWrites.OpenedCell(StepWrites.CELL_BUDGET, SIGNER, 0, CBEEncode.uintValue(1));
         cells[2] = StepWrites.OpenedCell(StepWrites.CELL_REGISTRY, SIGNER, 0, keyCell);
         cells[3] = StepWrites.OpenedCell(StepWrites.CELL_LOCAL_POLICY, SIGNER, 0, "");
-        cells[4] = StepWrites.OpenedCell(StepWrites.CELL_ACTION_COST, 0, 0, CBEEncode.uintValue(1));
     }
 
     /// @dev The registry cell of the signer's own key.

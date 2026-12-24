@@ -14,7 +14,7 @@ use std::net::SocketAddr;
 use std::sync::LazyLock;
 
 use knomosis_kernel_process::peers::Promise;
-use knomosis_kernel_process::wire::{FollowRequest, InboxEntry};
+use knomosis_kernel_process::wire::{FollowRequest, InboxEntry, PostingFees};
 use serde_json::{json, Value};
 use sha3::{Digest, Keccak256};
 
@@ -84,7 +84,7 @@ pub static TOPICS: LazyLock<[Word; 2]> = LazyLock::new(|| {
 
 /// The first topic of the log of a posting.
 pub static POSTED: LazyLock<Word> = LazyLock::new(|| {
-    keccak("Posted(uint256,(uint256,uint256,uint256,address,bytes32[],uint256,uint256,bytes32))")
+    keccak("Posted(uint256,(uint256,uint256,uint256,uint64,bytes32[],uint256,uint256,bytes32))")
 });
 
 /// What the holder of a turn posted, as L1 logs it.
@@ -94,8 +94,8 @@ pub struct Posting {
     pub turn: u64,
     /// Its first slot: the one behind the turn's entries.
     pub first: u32,
-    /// How many segments it has.
-    pub segments: u32,
+    /// How many slots it has, whose posting costs so much.
+    pub fees: PostingFees,
     /// The versioned hashes of its blobs.
     pub blobs: Vec<Word>,
 }
@@ -114,7 +114,12 @@ impl Posting {
         let posting = Self {
             turn: number(word(1)?)?,
             first: number(word(2)?)?,
-            segments: number(word(3)?)?,
+            fees: PostingFees {
+                slots: number(word(3)?)?,
+                poster: number(word(4)?)?,
+                base_fee: number(word(6)?)?,
+                blob_base_fee: number(word(7)?)?,
+            },
             blobs: (10..10 + count)
                 .map(|i| word(i)?.try_into().ok())
                 .collect::<Option<_>>()?,
@@ -213,6 +218,7 @@ fn place(
 pub fn follow_request(
     turn: u64,
     lease: u32,
+    fees: PostingFees,
     entries: Vec<Entry>,
 ) -> Result<FollowRequest, L1Error> {
     if entries.iter().any(|entry| entry.turn != turn) {
@@ -227,6 +233,7 @@ pub fn follow_request(
         turn,
         stop,
         lease,
+        fees,
         entries: placed,
         posted: None,
     })
@@ -331,9 +338,8 @@ impl Accounts {
     ///
     /// The node does not answer.
     pub fn of(&self, owner: &Address) -> Result<Option<u64>, L1Error> {
-        let mut argument = [0; 32];
-        argument[12..].copy_from_slice(owner);
-        let account = view(&self.rpc, &self.inbox, "accountOf(address)", &[argument])?;
+        let owner = [address_word(owner)];
+        let account = view(&self.rpc, &self.inbox, "accountOf(address)", &owner)?;
         let account = number(&account).ok_or(L1Error::Answer("an account"))?;
         Ok(Some(account).filter(|account| *account != 0))
     }
@@ -454,6 +460,43 @@ impl Inbox {
         bytes(&block["hash"])
             .and_then(|hash| hash.try_into().ok())
             .ok_or(L1Error::Answer("a block's hash"))
+    }
+
+    /// The number of an address's account, or 0 if it has none.
+    ///
+    /// # Errors
+    ///
+    /// The node does not answer.
+    pub fn account(&self, owner: &Address) -> Result<u64, L1Error> {
+        let accounts = Accounts {
+            rpc: self.rpc.clone(),
+            inbox: self.address,
+        };
+        Ok(accounts.of(owner)?.unwrap_or(0))
+    }
+
+    /// What a posting by `holder` would cost at the fees of the block that
+    /// opened a turn.
+    ///
+    /// # Errors
+    ///
+    /// The node does not answer, or does not have the block.
+    pub fn opening_fees(&self, turn: u64, holder: &Address) -> Result<PostingFees, L1Error> {
+        let block = self.start + turn * TURN_BLOCKS;
+        let history = self
+            .rpc
+            .call("eth_feeHistory", &json!(["0x1", format!("{block:#x}"), []]))?;
+        let fee = |name| quantity(&history[name][0]).ok_or(L1Error::Answer("a block's fees"));
+        // A node may answer for the blocks that it has instead.
+        if quantity(&history["oldestBlock"]) != Some(block) {
+            return Err(L1Error::Answer("the block that opened a turn"));
+        }
+        Ok(PostingFees {
+            slots: 0,
+            poster: self.account(holder)?,
+            base_fee: fee("baseFeePerGas")?,
+            blob_base_fee: fee("baseFeePerBlobGas")?,
+        })
     }
 
     /// How many slots a turn has: its entries', and its holder's once those

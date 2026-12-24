@@ -46,10 +46,10 @@ def genCall (block : Nat) : Gen L1Call := do
   if (← below 3) = 0 then
     let resource ← below 2
     let pool ← if resource = 0 then weighted (pure 0) [(1, pure 0), (2, below (10 ^ 20))] else pure 0
-    pure ⟨bridge, block, 1, .deposit who resource.toUInt64 (← below (10 ^ 24)) pool (pool / 3)⟩
+    pure ⟨bridge, block, 1, 0, 0, .deposit who resource.toUInt64 (← below (10 ^ 24)) pool (pool / 3)⟩
   else
     let size ← weighted (pure 0) [(3, below 3), (1, below 109)]
-    pure ⟨who, block, 1, .queue (InboxQueue.sized size) 10000⟩
+    pure ⟨who, block, 1, 0, 0, .queue (InboxQueue.sized size) 10000⟩
 
 /-- `n` calls, each after the one before it. -/
 def genCalls (block : Nat) : Nat → Gen (List L1Call)
@@ -123,17 +123,22 @@ def entriesOf (turn : Nat) : List (Nat × ActorId × Action) :=
     | .queued account action => some (position % Governance.slotsPerTurn, account, action)
     | .deposit id => inbox.record[id]?.map fun d =>
         (position % Governance.slotsPerTurn, bridgeActor, d.action id)
-    | .posted _ => none
+    | .posted _ _ => none
 
 /-- How long a request here opens its turn, in seconds. -/
 def lease : Nat := 60
+
+/-- The fees every request here names, with 7 slots posted. -/
+def fees : PostingFees := ⟨5, 3 * 10 ^ 9, 2⟩
 
 /-- The request to follow a turn. -/
 def request (turn : Nat) : Stream :=
   let parts := (entriesOf turn).flatMap fun (slot, account, action) =>
     let short := encodeShortAction action
     [1] ++ (beU64 slot).toList ++ (beU64 account.toNat).toList ++ (beU32 short.length).toList ++ short
-  [2] ++ (beU64 turn).toList ++ (beU32 (inbox.entriesEnd turn)).toList ++ (beU32 lease).toList ++ parts
+  [2] ++ (beU64 turn).toList ++ (beU32 (inbox.entriesEnd turn)).toList ++ (beU32 lease).toList ++
+    (beU32 7).toList ++ (beU64 fees.poster.toNat).toList ++ (beU64 fees.baseFee).toList ++
+    (beU64 fees.blobBaseFee).toList ++ parts
 
 /-- The turns that have entries, and those around them. -/
 def turns : List Nat := List.range (max (lastTurn inbox.queue.places) (lastTurn inbox.depositPlaces) + 2)
@@ -164,7 +169,7 @@ def tests : List TestCase :=
         let list := (entriesOf turn).map fun (slot, account, action) =>
           (turn * Governance.slotsPerTurn + slot, ListEntry.queued account action)
         assert (Serve.Request.decode ⟨(request turn).toArray⟩ =
-          some (.follow turn (inbox.entriesEnd turn) lease list)) s!"turn {turn}" }
+          some (.follow turn (inbox.entriesEnd turn) lease fees list)) s!"turn {turn}" }
   , { name := "write inbox_log.json fixture file"
     , body := CrossCheck.writeHashDependentFixture "inbox_log.json" buildFixture.encodeIndented } ]
 

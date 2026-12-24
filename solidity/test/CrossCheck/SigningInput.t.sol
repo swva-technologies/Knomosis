@@ -5,6 +5,7 @@
 pragma solidity 0.8.36;
 
 import {SignInput} from "src/lib/SignInput.sol";
+import {StepWrites} from "src/lib/StepWrites.sol";
 import {CrossCheckFramework} from "./Framework.t.sol";
 
 /// @dev Foundry's own EIP-712, which the vendored `Vm` does not declare.
@@ -85,7 +86,7 @@ contract SigningInputCrossCheck is CrossCheckFramework {
 
     /// Retired kinds and the first unassigned one revert.
     function test_unknown_and_retired_kinds_revert() public {
-        uint8[10] memory refused = [8, 9, 10, 11, 17, 18, 21, 22, 23, 32];
+        uint8[10] memory refused = [8, 9, 10, 11, 17, 18, 21, 22, 23, 33];
         for (uint256 i = 0; i < refused.length; i++) {
             vm.expectRevert(
                 abi.encodeWithSelector(SignInput.UnknownActionKind.selector, refused[i])
@@ -142,7 +143,7 @@ contract SigningInputCrossCheck is CrossCheckFramework {
                 value = vm.toString(uint256(r.signer));
             } else if (i == members.length - 1) {
                 value = vm.toString(uint256(r.nonce));
-            } else if (r.kind >= 26) {
+            } else if (StepWrites.isRoomAction(r.kind)) {
                 // An effect's tag names no member: the type does.
                 if (i == 2 && (r.kind == 28 || r.kind == 31)) offset += 9;
                 (value, offset) = _roomField(r.fields, offset, m[0]);

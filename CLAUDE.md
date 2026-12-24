@@ -102,7 +102,7 @@ cd solidity && make deploy-sepolia        # REAL broadcast: see docs/sepolia_dep
 ./scripts/verify_secp256k1_link.sh [--check]  # verifier link proof + SHA-256 pin
 ./scripts/verify_keccak_link.sh [--check]     # hash-adaptor link proof + SHA-256 pin
 ./scripts/verify_release_crypto.sh        # both adaptors in one binary (release gate)
-python3 scripts/economic_simulation.py    # incentive envelope (IC-7)
+python3 scripts/economic_simulation.py    # incentive envelope (IC-6, IC-7)
 
 # Rust (runtime/README.md; toolchain pinned in runtime/rust-toolchain.toml).
 cd runtime && cargo build --workspace --all-targets
@@ -159,7 +159,7 @@ knomosis/
 │   │                                         headline tagging and witnesses
 │   └── Test/                              -- one suite per module
 ├── Lex/                                   -- the Lex language (IndexRegistry.txt is append-only)
-├── Deployments/Examples/                  -- UsdClearing, GasPool
+├── Deployments/Examples/                  -- UsdClearing
 ├── Tools/, tools/                         -- audit binaries; ratchet baseline / allowlists
 ├── codemaps/                              -- generated navigation maps (CI gate)
 ├── solidity/                              -- L1 contracts (solidity/README.md)
@@ -331,12 +331,11 @@ The Genesis Plan promises a small set of type-level guarantees
 | E-B | Bridge policy characterisation | `Bridge.bridgeAuthorizedAction_eq_true_iff` | `Bridge/BridgeActor.lean` |
 | LP | Meta-action independence | `Authority.localPolicy_meta_action_independent` | `Authority/SignedAction.lean` |
 | EI.2–7 | Encoder injectivity ladder | `Encoding.BalanceMap.encode_injective`, `Encoding.State.encode_injective`, `Encoding.NonceState.encode_injective`, `Encoding.Bridge.DepositRecord.encode_injective`, `Encoding.Bridge.PendingWithdrawal.encode_injective`, `Encoding.Bridge.BridgeState.encode_injective` | `Encoding/StateInjective.lean`, `Encoding/BridgeInjective.lean` |
-| GP.7.2 | Gas-pool outflow capped | `Bridge.gasPoolPolicy_permits_transfer_iff` | `Bridge/GasPoolPolicy.lean` |
-| GP.11.6 | AMM reserve outflow restricted | `Bridge.ammReservePolicy_permits_iff` | `Bridge/AmmReservePolicy.lean` |
 | C-3 | Credits stay under the head's modulus, inductively | `FaultProof.balancesBounded_apply_impl` | `FaultProof/BoundsReachable.lean` |
 | C-3 | Trace-length bound on the 8-byte heads | `FaultProof.expectsNonce_le_of_reachableIn` | `FaultProof/BoundsReachable.lean` |
 | C-3 | CanonicalBounds.base_amt is discharged, not assumed | `FaultProof.canonicalBounds_base_amt_of_reachable` | `FaultProof/BoundsReachable.lean` |
 | B-3 | Production-faithful semantic core | `FaultProof.apply_bridge_admissible_with_budget_eq` | `FaultProof/ProductionApply.lean` |
+| GP | The gas pool always covers the unspent budgets | `Bridge.pool_covers_unspent_budget` | `Bridge/GasPoolCover.lean` |
 | KR.6 | No silent illegality over the extended state | `Runtime.ext_impl_noop_if_not_pre` | `Runtime/ExtTransition.lean` |
 | KR.6 | Refinement over the extended state | `Runtime.ext_impl_refines_spec` | `Runtime/ExtTransition.lean` |
 | KR.6 | Invariant preservation over the extended state | `Runtime.ext_invariant_preservation` | `Runtime/ExtTransition.lean` |
@@ -389,6 +388,8 @@ The Genesis Plan promises a small set of type-level guarantees
 | SQ | Every queued action runs, whoever has the turn | `Runtime.L1Inbox.queued_runs` | `Runtime/ActionList.lean` |
 | SQ | Every deposit runs, whoever has the turn | `Runtime.L1Inbox.deposit_runs` | `Runtime/ActionList.lean` |
 | SQ | Only a turn's holder posts in it, once and in time | `Runtime.L1Inbox.posted_by_holder` | `Runtime/ActionList.lean` |
+| SQ | A poster gets no more than was charged | `Runtime.L1Inbox.poster_pay_le_charges` | `Runtime/PosterPay.lean` |
+| SQ | A poster gets its cost and a tenth, no more | `Runtime.L1Inbox.poster_pay_le_cost_plus_margin` | `Runtime/PosterPay.lean` |
 | BD.3 | Reached states have well-formed cells | `Runtime.stateCellsWellFormed_of_runtimeReachable` | `Runtime/CanonicalReachable.lean` |
 | BD.3 | Reached states keep the canonical bounds | `Runtime.canonicalBounds_of_runtimeReachable` | `Runtime/CanonicalReachable.lean` |
 | Phase 3 | No signed action is logged twice | `Runtime.nonce_never_reused` | `Runtime/ReplayProtection.lean` |
@@ -398,7 +399,6 @@ The Genesis Plan promises a small set of type-level guarantees
 | GL.2 | Enacted means quorum and threshold met | `Runtime.enacted_requires_quorum` | `Runtime/GovernanceReachable.lean` |
 | GL.2 | Only an enacted payout takes money from a treasury | `Runtime.treasury_outflow_requires_enactment` | `Runtime/GovernanceReachable.lean` |
 | CK.5 | The incremental root is the published root | `FaultProof.incrementalRoot_eq_commitExtendedState` | `FaultProof/StateTree.lean` |
-| GP.7.3 | Pool drain bounded along a runtime trace | `Bridge.pool_drain_bounded_on_runtime_trace` | `Bridge/RuntimePoolDrain.lean` |
 | RF | Every settled root is true | `FaultProof.ClaimChain.settled_root_true` | `FaultProof/ClaimChainProofs.lean` |
 | RF | An honest claimant loses nothing | `FaultProof.ClaimChain.honest_bond_safe` | `FaultProof/ClaimChainProofs.lean` |
 | RF | A true claim settles | `FaultProof.ClaimChain.true_claim_settles` | `FaultProof/ClaimChainProofs.lean` |
@@ -459,7 +459,7 @@ every match.  Commit messages are out of scope.
 ## Current development status
 
 The version (`kernelVersion` in `LegalKernel.lean`, mirrored from
-`lakefile.lean`, currently `0.14.38`) is the single build identifier,
+`lakefile.lean`, currently `0.14.39`) is the single build identifier,
 surfaced by `knomosis info`.  Approximate test counts (only monotonic
 growth is expected; nothing pins them):
 

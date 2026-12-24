@@ -15,13 +15,11 @@ import LegalKernel.Test.MockCrypto
 /-!
 # Tests for `LegalKernel.Runtime.LogConfig` (remediation plan RX.4)
 
-* A command given no settings runs under the ones the log was created
-  with; one given the same settings is accepted.
-* A setting that differs from the log's is refused, one test per
-  setting.
-* A log without sidecars imposes nothing, and a corrupt sidecar is
+* A command given no keys runs under the ones the log was created with;
+  one given the same keys is accepted, and different ones are refused.
+* A log without a sidecar imposes nothing, and a corrupt sidecar is
   refused with or without flags.
-* The genesis state carries every setting.
+* The genesis state carries the keys.
 * A thousand-action run interrupted by restarts, each of which knows
   only the log, reaches the uninterrupted run's state (RX.7).
 -/
@@ -41,24 +39,19 @@ def tmpLog : IO System.FilePath := do
 /-- A compressed key whose last byte is `b`. -/
 def key (b : UInt8) : PublicKey := ByteArray.mk (#[0x02] ++ Array.replicate 31 0 ++ #[b])
 
-/-- A configuration with every setting off its default. -/
+/-- A configuration with two genesis keys. -/
 def full : LogConfig where
-  actionCost   := some 2
-  gasPool      := some { maxDrainPerActionEth := 1000, maxDrainPerActionBold := 3000 }
-  ammReserve   := some {}
   genesisKeys  := [(10, key 1), (11, key 2)]
 
 /-- The settings, comparably. -/
 def shown (c : LogConfig) : String :=
-  s!"{repr c.actionCost} {repr c.gasPool} {c.ammReserve.isSome} \
-     {(GenesisKeySidecar.registryOf c.genesisKeys).toList.map
-        (fun (a, k) => (a, HexFormat.bytesHex k))}"
+  toString <| (GenesisKeySidecar.registryOf c.genesisKeys).toList.map
+    fun (a, k) => (a, HexFormat.bytesHex k)
 
-/-- Remove every sidecar of `log`. -/
+/-- Remove `log`'s sidecar. -/
 def cleanup (log : System.FilePath) : IO Unit := do
-  for p in [ActionCostSidecar.sidecarPath log, GasPoolSidecar.sidecarPath log,
-            AmmReserveSidecar.sidecarPath log, GenesisKeySidecar.sidecarPath log] do
-    if ← p.pathExists then IO.FS.removeFile p
+  let p := GenesisKeySidecar.sidecarPath log
+  if ← p.pathExists then IO.FS.removeFile p
 
 /-- `resolve`, as an IO failure on error. -/
 def resolved (log : System.FilePath) (given : LogConfig) : IO LogConfig := do
@@ -67,8 +60,8 @@ def resolved (log : System.FilePath) (given : LogConfig) : IO LogConfig := do
   | .error e => throw <| IO.userError s!"resolve refused: {e}"
 
 /-- Two users, with mock keys. -/
-def users : LogConfig :=
-  { full with genesisKeys := [(10, mockPubKey 10), (11, mockPubKey 11)] }
+def users : LogConfig where
+  genesisKeys := [(10, mockPubKey 10), (11, mockPubKey 11)]
 
 /-- Entry `i` of the list: L1 deposits to fund the users, then signed
     transfers back and forth, with a withdrawal every tenth, and an overdraft
@@ -100,7 +93,7 @@ def submitRange (rs0 : RuntimeState) (lo hi : Nat) : IO RuntimeState := do
 /-- Bootstrap from the log at `log` with the settings `given`. -/
 def start (log : System.FilePath) (given : LogConfig) : IO RuntimeState := do
   let c ← resolved log given
-  let run := c.runtimeConfig (ByteArray.mk #[7])
+  let run := LogConfig.runtimeConfig (ByteArray.mk #[7])
   match ← bootstrapWith mockVerify run.policy c.genesis log run.deploymentId with
   | .ok (rs, none) => c.writeSidecarsIfAbsent log; pure rs
   | .ok (_, some _) => throw <| IO.userError "the log has a torn tail"
@@ -108,7 +101,7 @@ def start (log : System.FilePath) (given : LogConfig) : IO RuntimeState := do
 
 /-- Tests. -/
 def tests : List TestCase :=
-  [ { name := "a log's settings are read back, and accepted when repeated"
+  [ { name := "a log's keys are read back, and accepted when repeated"
     , body := do
         let log ← tmpLog
         full.writeSidecarsIfAbsent log
@@ -118,15 +111,12 @@ def tests : List TestCase :=
         assertEq (shown full) (shown (← resolved log swapped)) "the key order does not matter"
         cleanup log
     }
-  , { name := "a setting that differs from the log's is refused"
+  , { name := "keys that differ from the log's is refused"
     , body := do
         let log ← tmpLog
         full.writeSidecarsIfAbsent log
         let differing : List (String × LogConfig) :=
-          [ ("action cost", { actionCost := some 3 })
-          , ("gas-pool cap", { gasPool := some { maxDrainPerActionEth := 999,
-                                                 maxDrainPerActionBold := 3000 } })
-          , ("genesis key", { genesisKeys := [(10, key 3), (11, key 2)] })
+          [ ("genesis key", { genesisKeys := [(10, key 3), (11, key 2)] })
           , ("missing genesis key", { genesisKeys := [(10, key 1)] }) ]
         for (what, given) in differing do
           match ← given.resolve log with
@@ -142,27 +132,18 @@ def tests : List TestCase :=
     }
   , { name := "a corrupt sidecar is refused, with flags or without"
     , body := do
-        for path in [ActionCostSidecar.sidecarPath, GasPoolSidecar.sidecarPath,
-                     AmmReserveSidecar.sidecarPath,
-                     GenesisKeySidecar.sidecarPath] do
-          let log ← tmpLog
-          IO.FS.writeFile (path log) "garbage\n"
-          for given in [({} : LogConfig), full] do
-            match ← given.resolve log with
-            | .ok _ => throw <| IO.userError s!"BUG: corrupt {path log} accepted"
-            | .error _ => pure ()
-          IO.FS.removeFile (path log)
+        let log ← tmpLog
+        IO.FS.writeFile (GenesisKeySidecar.sidecarPath log) "garbage\n"
+        for given in [({} : LogConfig), full] do
+          match ← given.resolve log with
+          | .ok _ => throw <| IO.userError "BUG: a corrupt sidecar was accepted"
+          | .error _ => pure ()
+        cleanup log
     }
-  , { name := "the genesis state carries every setting"
+  , { name := "the genesis state carries the keys"
     , body := do
-        let g := full.genesis
-        assertEq 2 g.actionCost "action cost"
-        assertEq 2 g.localPolicies.size "gas-pool and AMM-reserve declarations"
-        assertEq 2 g.registry.size "genesis keys"
-        let d := ({} : LogConfig).genesis
-        assertEq ExtendedState.empty.actionCost d.actionCost "default action cost"
-        assertEq 0 d.localPolicies.size "no declaration by default"
-        assertEq 0 d.registry.size "no key by default"
+        assertEq 2 full.genesis.registry.size "genesis keys"
+        assertEq 0 ({} : LogConfig).genesis.registry.size "no key by default"
     }
   , { name := "RX.7: restarts from log and sidecars are invisible over 1,000 actions"
     , body := do

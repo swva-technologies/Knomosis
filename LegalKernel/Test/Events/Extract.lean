@@ -45,77 +45,55 @@ def postTransfer : ExtendedState :=
   { base := s'', nonces := { next := (∅ : Std.TreeMap _ _ _).insert 1 1 },
     registry := KeyRegistry.empty }
 
-/-- A transfer of 30 from actor 1 to actor 2 emits two
-    balanceChanged events plus a nonceAdvanced plus (post-GP.6.4)
-    a `budgetConsumed` event for the non-bridge signer.  Actors 1 and
-    2 are `Bridge.gasPoolActor` and `Bridge.sequencerActor`, so this is
-    the sequencer's gas claim and also emits `gasPoolClaim` (tag 18),
-    the event the indexer's pool view drains on (A22-30). -/
+/-- `st`, charged one unit of which actor 9 gets it for posting. -/
+def posted (st : SignedAction) : LedgerAction :=
+  st.toLedger { charge := 2, poster := 9, pay := 1 }
+
+/-- `st`, charged one unit that nobody gets. -/
+def charged (st : SignedAction) : LedgerAction := st.toLedger { charge := 1 }
+
+/-- A transfer of 30 from actor 1 to actor 2 emits two `balanceChanged`
+    events, what the signer was charged, what the poster was paid, and the
+    nonce. -/
 def transferEmitsThreeEvents : TestCase := {
-  name := "gas-pool to sequencer transfer emits balances + gasPoolClaim + nonce + budgetConsumed"
+  name := "a transfer emits balances + budgetConsumed + posterPaid + nonce"
   body := do
     let st : SignedAction := ⟨.transfer 1 1 2 30, 1, 0, dummySig⟩
-    let evs := extractEvents preStateOneHundred postTransfer st
-    -- 5 = 2 balanceChanged + 1 gasPoolClaim + 1 budgetConsumed +
-    -- 1 nonceAdvanced (the genesis action cost is 1,
-    -- so non-bridge signer=1 emits `budgetConsumed 1 1`).
-    let expected : List Event :=
-      [.balanceChanged 1 1 100 70, .balanceChanged 1 2 0 30,
-       .gasPoolClaim 1 2 30, .budgetConsumed 1 1, .nonceAdvanced 1 0 1]
-    if evs == expected then pure ()
-    else throw <| IO.userError s!"unexpected events: {repr evs}"
+    assertEq (expected := [Event.balanceChanged 1 1 100 70, .balanceChanged 1 2 0 30,
+        .budgetConsumed 1 2, .posterPaid 9 1, .nonceAdvanced 1 0 1])
+      (actual := extractEvents preStateOneHundred postTransfer (posted st)) "events"
 }
 
-/-- Pre-state for an ordinary transfer: actor 5 holds 100 of resource 1. -/
-def preStateActorFive : ExtendedState :=
-  { base    := setBalance ({ balances := ∅ }) 1 5 100
-  , nonces  := { next := ∅ }
-  , registry := KeyRegistry.empty }
-
-/-- Post-state for "transfer 30 from 5 to 6". -/
-def postTransferFiveToSix : ExtendedState :=
-  let s' := setBalance preStateActorFive.base 1 5 70
-  let s'' := setBalance s' 1 6 30
-  { base := s'', nonces := { next := (∅ : Std.TreeMap _ _ _).insert 5 1 },
-    registry := KeyRegistry.empty }
-
-/-- A transfer between two ordinary actors emits no `gasPoolClaim`:
-    only the two balance events, the budget debit and the nonce. -/
-def ordinaryTransferEmitsNoPoolClaim : TestCase := {
-  name := "transfer between ordinary actors emits no gasPoolClaim"
+/-- A sale names its units and their price, beside the two balances it
+    moved. -/
+def sellBudgetEmitsSold : TestCase := {
+  name := "sellBudget emits balances + budgetSold + budgetConsumed + posterPaid + nonce"
   body := do
-    let st : SignedAction := ⟨.transfer 1 5 6 30, 5, 0, dummySig⟩
-    let evs := extractEvents preStateActorFive postTransferFiveToSix st
-    let expected : List Event :=
-      [.balanceChanged 1 5 100 70, .balanceChanged 1 6 0 30,
-       .budgetConsumed 5 1, .nonceAdvanced 5 0 1]
-    if evs == expected then pure ()
-    else throw <| IO.userError s!"unexpected events: {repr evs}"
+    let pre : ExtendedState := { ExtendedState.empty with
+      base := setBalance { balances := ∅ } 0 Bridge.gasPoolActor (5 * weiPerBudgetUnit) }
+    let action : Action := .sellBudget 3
+    let post := { pre with
+      base := step_impl pre.base (action.toTransition 5)
+      nonces := { next := (∅ : Std.TreeMap _ _ _).insert 5 1 } }
+    assertEq (expected :=
+        [ Event.balanceChanged 0 Bridge.gasPoolActor (5 * weiPerBudgetUnit) (2 * weiPerBudgetUnit)
+        , .balanceChanged 0 5 0 (3 * weiPerBudgetUnit)
+        , .budgetSold 5 3 (3 * weiPerBudgetUnit)
+        , .budgetConsumed 5 2, .posterPaid 9 1, .nonceAdvanced 5 0 1 ])
+      (actual := extractEvents pre post (posted ⟨action, 5, 0, dummySig⟩)) "events"
 }
 
-/-- A refused gas-pool transfer (a no-op step: the pre-state equals the
-    post-state) emits no `gasPoolClaim`, because nothing left the pool. -/
-def refusedPoolTransferEmitsNoClaim : TestCase := {
-  name := "a no-op gas-pool to sequencer transfer emits no gasPoolClaim"
-  body := do
-    let st : SignedAction := ⟨.transfer 1 1 2 30, 1, 0, dummySig⟩
-    let evs := extractEvents preStateOneHundred preStateOneHundred st
-    if evs.any (fun e => match e with | .gasPoolClaim .. => true | _ => false) then
-      throw <| IO.userError s!"unexpected gasPoolClaim: {repr evs}"
-}
-
-/-- `freezeResource` emits only the nonce event + (post-GP.6.4) a
-    budgetConsumed event for the non-bridge signer. -/
+/-- `freezeResource` emits only the nonce event + a
+    budgetConsumed event. -/
 def freezeOneEvent : TestCase := {
   name := "freezeResource emits nonce + budgetConsumed events"
   body := do
     let post : ExtendedState :=
       { preStateOneHundred with
         nonces := { next := (∅ : Std.TreeMap _ _ _).insert 1 1 } }
-    let st : SignedAction := ⟨.freezeResource 1, 1, 0, dummySig⟩
+    let st := charged ⟨.freezeResource 1, 1, 0, dummySig⟩
     let evs := extractEvents preStateOneHundred post st
-    -- 2 = 1 budgetConsumed + 1 nonceAdvanced (genesis policy
-    -- consumes actionCost=1 from non-bridge signer=1).
+    -- 2 = 1 budgetConsumed + 1 nonceAdvanced.
     assertEq (2 : Nat) evs.length "event count"
     let expected : List Event :=
       [.budgetConsumed 1 1, .nonceAdvanced 1 0 1]
@@ -123,53 +101,14 @@ def freezeOneEvent : TestCase := {
     else throw <| IO.userError s!"unexpected events: {repr evs}"
 }
 
-/-- **GP.6.4 bridgeActor exemption (security-relevant).**  A
-    bridgeActor-signed action (signer = `Bridge.bridgeActor` = 0)
-    must NOT emit a `budgetConsumed` event, EXACTLY mirroring the
-    exemption (`Authority.budgetChargeTo`): bridge-signed actions are L1-gas-gated upstream, so
-    they skip the L2 budget consume.  Emitting a spurious
-    `budgetConsumed` for the bridgeActor would corrupt an
-    indexer's consumption accounting. -/
-def bridgeActorEmitsNoBudgetConsumed : TestCase := {
-  name := "bridgeActor signer emits NO budgetConsumed event"
+/-- What the L1 inbox runs is paid for there: no charge, nobody paid, no
+    nonce used. -/
+def queuedEmitsNoCharge : TestCase := {
+  name := "a queued action emits no budgetConsumed, posterPaid or nonceAdvanced"
   body := do
-    let post : ExtendedState :=
-      { preStateOneHundred with
-        nonces := { next := (∅ : Std.TreeMap _ _ _).insert 0 1 } }
-    -- signer = 0 = Bridge.bridgeActor; genesis policy actionCost=1.
-    let st : SignedAction := ⟨.freezeResource 1, 0, 0, dummySig⟩
-    let evs := extractEvents preStateOneHundred post st
-    -- Only the nonce event — NO budgetConsumed (bridgeActor exempt).
-    assertEq (1 : Nat) evs.length "event count"
-    let hasBudgetConsumed := evs.any (fun e => match e with
-      | .budgetConsumed _ _ => true | _ => false)
-    if hasBudgetConsumed then
-      throw <| IO.userError "bridgeActor must not emit budgetConsumed"
-    else pure ()
-}
-
-/-- **GP.6.4 zero-actionCost.**  At an action cost of
-    zero, a non-bridge signer's admitted action
-    consumes 0 budget, so NO `budgetConsumed` event is emitted
-    (the kernel's consume of 0 is a balance no-op).  Pins the
-    `actionCost > 0` guard in the emission. -/
-def zeroActionCostEmitsNoBudgetConsumed : TestCase := {
-  name := "zero actionCost emits NO budgetConsumed event"
-  body := do
-    -- Pre-state with actionCost = 0.
-    let pre : ExtendedState :=
-      { preStateOneHundred with actionCost := 0 }
-    let post : ExtendedState :=
-      { pre with nonces := { next := (∅ : Std.TreeMap _ _ _).insert 1 1 } }
-    -- Non-bridge signer = 1, actionCost = 0.
-    let st : SignedAction := ⟨.freezeResource 1, 1, 0, dummySig⟩
-    let evs := extractEvents pre post st
-    assertEq (1 : Nat) evs.length "event count"
-    let hasBudgetConsumed := evs.any (fun e => match e with
-      | .budgetConsumed _ _ => true | _ => false)
-    if hasBudgetConsumed then
-      throw <| IO.userError "actionCost=0 must not emit budgetConsumed"
-    else pure ()
+    let st : LedgerAction := ⟨.freezeResource 1, 1, .queued⟩
+    assertEq (expected := ([] : List Event))
+      (actual := extractEvents preStateOneHundred preStateOneHundred st) "events"
 }
 
 /-- Term-level API pin of `extractEvents_emits_budgetConsumed`. -/
@@ -177,14 +116,21 @@ def emitsBudgetConsumedAPI : TestCase := {
   name := "extractEvents_emits_budgetConsumed API stable"
   body := do
     let _proof : ∀ (pre post : ExtendedState) (st : LedgerAction),
-        st.signer ≠ Bridge.bridgeActor → 0 < st.cost pre.actionCost →
-        Event.budgetConsumed st.signer (st.cost pre.actionCost) ∈ extractEvents pre post st :=
+        0 < st.terms.charge →
+        Event.budgetConsumed st.signer st.terms.charge ∈ extractEvents pre post st :=
       extractEvents_emits_budgetConsumed
+    let _paid : ∀ (pre post : ExtendedState) (st : LedgerAction), 0 < st.terms.pay →
+        Event.posterPaid st.terms.poster st.terms.pay ∈ extractEvents pre post st :=
+      extractEvents_emits_posterPaid
+    let _sold : ∀ (pre post : ExtendedState) (units : Nat) (signer : ActorId) (origin : Origin),
+        Event.budgetSold signer units (weiPerBudgetUnit * units) ∈
+          extractEvents pre post ⟨.sellBudget units, signer, origin⟩ :=
+      extractEvents_sellBudget_emits_sold
     pure ()
 }
 
 /-- `replaceKey` should emit identityRegistered + nonceAdvanced +
-    (post-GP.6.4) a budgetConsumed event for the non-bridge signer. -/
+    a budgetConsumed event for the non-bridge signer. -/
 def replaceKeyTwoEvents : TestCase := {
   name := "replaceKey emits registration + nonce + budgetConsumed events"
   body := do
@@ -193,14 +139,14 @@ def replaceKeyTwoEvents : TestCase := {
       { preStateOneHundred with
         nonces := { next := (∅ : Std.TreeMap _ _ _).insert 1 1 }
         registry := KeyRegistry.empty.register 5 pk }
-    let st : SignedAction := ⟨.replaceKey 5 pk, 1, 0, dummySig⟩
+    let st := charged ⟨.replaceKey 5 pk, 1, 0, dummySig⟩
     let evs := extractEvents preStateOneHundred post st
     -- 3 = identityRegistered + budgetConsumed + nonceAdvanced.
     assertEq (3 : Nat) evs.length "event count"
 }
 
 /-- `mint` of 50 to actor 1 emits balanceChanged + nonceAdvanced +
-    (post-GP.6.4) a budgetConsumed event for the non-bridge signer. -/
+    a budgetConsumed event for the non-bridge signer. -/
 def mintTwoEvents : TestCase := {
   name := "mint emits balance + nonce + budgetConsumed events"
   body := do
@@ -208,14 +154,14 @@ def mintTwoEvents : TestCase := {
       { base := setBalance preStateOneHundred.base 1 1 150
       , nonces := { next := (∅ : Std.TreeMap _ _ _).insert 1 1 }
       , registry := KeyRegistry.empty }
-    let st : SignedAction := ⟨.mint 1 1 50, 1, 0, dummySig⟩
+    let st := charged ⟨.mint 1 1 50, 1, 0, dummySig⟩
     let evs := extractEvents preStateOneHundred post st
     -- 3 = balanceChanged + budgetConsumed + nonceAdvanced.
     assertEq (3 : Nat) evs.length "event count"
 }
 
 /-- `burn` of 30 from actor 1 emits balanceChanged + nonceAdvanced +
-    (post-GP.6.4) a budgetConsumed event for the non-bridge signer. -/
+    a budgetConsumed event for the non-bridge signer. -/
 def burnTwoEvents : TestCase := {
   name := "burn emits balance + nonce + budgetConsumed events"
   body := do
@@ -223,7 +169,7 @@ def burnTwoEvents : TestCase := {
       { base := setBalance preStateOneHundred.base 1 1 70
       , nonces := { next := (∅ : Std.TreeMap _ _ _).insert 1 1 }
       , registry := KeyRegistry.empty }
-    let st : SignedAction := ⟨.burn 1 1 30, 1, 0, dummySig⟩
+    let st := charged ⟨.burn 1 1 30, 1, 0, dummySig⟩
     let evs := extractEvents preStateOneHundred post st
     -- 3 = balanceChanged + budgetConsumed + nonceAdvanced.
     assertEq (3 : Nat) evs.length "event count"
@@ -232,7 +178,7 @@ def burnTwoEvents : TestCase := {
 /-- `reward` of 10 to actor 1 emits balanceChanged + rewardIssued +
     nonceAdvanced (Phase-6 incentive-integration amendment: the
     `rewardIssued` semantic event is unconditionally emitted on
-    every reward action) + (post-GP.6.4) a budgetConsumed event. -/
+    every reward action) + a budgetConsumed event. -/
 def rewardThreeEvents : TestCase := {
   name := "reward emits balance + rewardIssued + nonce + budgetConsumed events"
   body := do
@@ -240,7 +186,7 @@ def rewardThreeEvents : TestCase := {
       { base := setBalance preStateOneHundred.base 1 1 110
       , nonces := { next := (∅ : Std.TreeMap _ _ _).insert 1 1 }
       , registry := KeyRegistry.empty }
-    let st : SignedAction := ⟨.reward 1 1 10, 1, 0, dummySig⟩
+    let st := charged ⟨.reward 1 1 10, 1, 0, dummySig⟩
     let evs := extractEvents preStateOneHundred post st
     -- 4 = balanceChanged + rewardIssued + budgetConsumed + nonceAdvanced.
     assertEq (4 : Nat) evs.length "event count"
@@ -248,7 +194,7 @@ def rewardThreeEvents : TestCase := {
 
 /-- `reward` of 0 (zero-amount courtesy reward) emits ONLY the
     `rewardIssued` semantic event + the always-present
-    `nonceAdvanced` + (post-GP.6.4) the budgetConsumed event.
+    `nonceAdvanced` + the budgetConsumed event.
     No `balanceChanged` because the delta is zero.  Documents that
     `rewardIssued` is NOT delta-filtered. -/
 def rewardZeroAmountEmitsRewardIssued : TestCase := {
@@ -258,7 +204,7 @@ def rewardZeroAmountEmitsRewardIssued : TestCase := {
       { base := preStateOneHundred.base
       , nonces := { next := (∅ : Std.TreeMap _ _ _).insert 1 1 }
       , registry := KeyRegistry.empty }
-    let st : SignedAction := ⟨.reward 1 1 0, 1, 0, dummySig⟩
+    let st := charged ⟨.reward 1 1 0, 1, 0, dummySig⟩
     let evs := extractEvents preStateOneHundred post st
     -- 3 = rewardIssued + budgetConsumed + nonceAdvanced.
     assertEq (3 : Nat) evs.length "event count"
@@ -282,7 +228,7 @@ def transferNoRewardIssued : TestCase := {
 
 /-- Self-transfer (sender = receiver, amount > 0) emits no balance
     events (zero delta) but still emits the nonce event +
-    (post-GP.6.4) the budgetConsumed event for the non-bridge
+    the budgetConsumed event for the non-bridge
     signer. -/
 def selfTransferOneEvent : TestCase := {
   name := "self-transfer emits only nonce + budgetConsumed events"
@@ -291,7 +237,7 @@ def selfTransferOneEvent : TestCase := {
     let post : ExtendedState :=
       { preStateOneHundred with
         nonces := { next := (∅ : Std.TreeMap _ _ _).insert 1 1 } }
-    let st : SignedAction := ⟨.transfer 1 1 1 30, 1, 0, dummySig⟩
+    let st := charged ⟨.transfer 1 1 1 30, 1, 0, dummySig⟩
     let evs := extractEvents preStateOneHundred post st
     -- Self-transfer at the same actor: oldV = newV, so no balanceChanged.
     -- 2 = budgetConsumed + nonceAdvanced.
@@ -406,7 +352,7 @@ def declareEmitsLocalPolicyDeclared : TestCase := {
     let post : ExtendedState :=
       { pre with nonces := { next := (∅ : Std.TreeMap _ _ _).insert 1 1 } }
     let p : LocalPolicy := { clauses := [.denyTags [0]] }
-    let st : SignedAction := ⟨.declareLocalPolicy p, 1, 0, dummySig⟩
+    let st := charged ⟨.declareLocalPolicy p, 1, 0, dummySig⟩
     let evs := extractEvents pre post st
     let lpEvs := evs.filter (· matches Event.localPolicyDeclared _ _)
     assertEq (1 : Nat) lpEvs.length "localPolicyDeclared count"
@@ -419,14 +365,14 @@ def revokeEmitsLocalPolicyRevoked : TestCase := {
     let pre : ExtendedState := preStateOneHundred
     let post : ExtendedState :=
       { pre with nonces := { next := (∅ : Std.TreeMap _ _ _).insert 1 1 } }
-    let st : SignedAction := ⟨.revokeLocalPolicy, 1, 0, dummySig⟩
+    let st := charged ⟨.revokeLocalPolicy, 1, 0, dummySig⟩
     let evs := extractEvents pre post st
     let lpEvs := evs.filter (· matches Event.localPolicyRevoked _)
     assertEq (1 : Nat) lpEvs.length "localPolicyRevoked count"
 }
 
 /-- A `declareLocalPolicy` emits exactly the LP semantic event +
-    (post-GP.6.4) budgetConsumed + nonce-advance.  No balance events. -/
+    budgetConsumed + nonce-advance.  No balance events. -/
 def declareTwoEvents : TestCase := {
   name := "declareLocalPolicy emits LP event + budgetConsumed + nonce event"
   body := do
@@ -434,21 +380,21 @@ def declareTwoEvents : TestCase := {
     let post : ExtendedState :=
       { pre with nonces := { next := (∅ : Std.TreeMap _ _ _).insert 1 1 } }
     let p : LocalPolicy := { clauses := [] }
-    let st : SignedAction := ⟨.declareLocalPolicy p, 1, 0, dummySig⟩
+    let st := charged ⟨.declareLocalPolicy p, 1, 0, dummySig⟩
     let evs := extractEvents pre post st
     -- 3 = LP + budgetConsumed + nonce.
     assertEq (3 : Nat) evs.length "event count: LP + budgetConsumed + nonce"
 }
 
 /-- A `revokeLocalPolicy` emits exactly the LP semantic event +
-    (post-GP.6.4) budgetConsumed + nonce-advance. -/
+    budgetConsumed + nonce-advance. -/
 def revokeTwoEvents : TestCase := {
   name := "revokeLocalPolicy emits LP event + budgetConsumed + nonce event"
   body := do
     let pre : ExtendedState := preStateOneHundred
     let post : ExtendedState :=
       { pre with nonces := { next := (∅ : Std.TreeMap _ _ _).insert 1 1 } }
-    let st : SignedAction := ⟨.revokeLocalPolicy, 1, 0, dummySig⟩
+    let st := charged ⟨.revokeLocalPolicy, 1, 0, dummySig⟩
     let evs := extractEvents pre post st
     -- 3 = LP + budgetConsumed + nonce.
     assertEq (3 : Nat) evs.length "event count: LP + budgetConsumed + nonce"
@@ -463,7 +409,7 @@ def lpEventCarriesSigner : TestCase := {
     let post : ExtendedState :=
       { pre with nonces := { next := (∅ : Std.TreeMap _ _ _).insert 7 1 } }
     let p : LocalPolicy := { clauses := [.denyTags [0]] }
-    let st : SignedAction := ⟨.declareLocalPolicy p, 7, 0, dummySig⟩
+    let st := charged ⟨.declareLocalPolicy p, 7, 0, dummySig⟩
     let evs := extractEvents pre post st
     -- The localPolicyDeclared event should carry actor=7 (the signer).
     if evs.any (fun e => match e with
@@ -480,7 +426,7 @@ def lpEventDeterministic : TestCase := {
     let post : ExtendedState :=
       { pre with nonces := { next := (∅ : Std.TreeMap _ _ _).insert 1 1 } }
     let p : LocalPolicy := { clauses := [.denyTags [0]] }
-    let st : SignedAction := ⟨.declareLocalPolicy p, 1, 0, dummySig⟩
+    let st := charged ⟨.declareLocalPolicy p, 1, 0, dummySig⟩
     let evs1 := extractEvents pre post st
     let evs2 := extractEvents pre post st
     if evs1 == evs2 then pure ()
@@ -708,8 +654,7 @@ def rejectedReserveSwapEmitsNoBalanceLegs : TestCase := {
 
 /-- All tests. -/
 def tests : List TestCase :=
-  [transferEmitsThreeEvents, ordinaryTransferEmitsNoPoolClaim,
-   refusedPoolTransferEmitsNoClaim, freezeOneEvent, replaceKeyTwoEvents,
+  [transferEmitsThreeEvents, sellBudgetEmitsSold, freezeOneEvent, replaceKeyTwoEvents,
    mintTwoEvents, burnTwoEvents, rewardThreeEvents,
    rewardZeroAmountEmitsRewardIssued, transferNoRewardIssued,
    selfTransferOneEvent,
@@ -723,7 +668,7 @@ def tests : List TestCase :=
    lpEventCarriesSigner, lpEventDeterministic,
    declareEmitsAPI, revokeEmitsAPI,
    -- GP.6.4:
-   bridgeActorEmitsNoBudgetConsumed, zeroActionCostEmitsNoBudgetConsumed,
+   queuedEmitsNoCharge,
    emitsBudgetConsumedAPI,
    -- The bulk-law event path (previously uncovered):
    distributeOthersEmitsPerRecipient, affectedActorsIsTheRecipientList,

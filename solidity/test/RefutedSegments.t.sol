@@ -32,6 +32,9 @@ contract RefutedSegmentsTest is CrossCheckFramework {
         uint256 account;
         uint256 first;
         uint256 end;
+        uint256 posting;
+        uint256 baseFee;
+        uint256 blobBaseFee;
         bytes data;
     }
 
@@ -118,7 +121,10 @@ contract RefutedSegmentsTest is CrossCheckFramework {
             bytes32 content = p.kind == 0 ? bytes32(0) : keccak256(p.data);
             bytes memory number_ = inbox.addBatch(
                 c.turn,
-                IKnomosisInbox.Batch(p.kind == 1, content, uint64(p.account), p.first, p.end)
+                IKnomosisInbox.Batch(
+                    p.kind == 1, content, uint64(p.account), p.first, p.end,
+                    p.posting, p.baseFee, p.blobBaseFee
+                )
             );
             shown[i] = KnomosisRefuter.Shown(number_, p.data);
         }
@@ -128,7 +134,7 @@ contract RefutedSegmentsTest is CrossCheckFramework {
         bytes memory witness = abi.encode(w);
         assertFalse(_refuted(refuter, c, c.post, witness), string.concat(name, "the true root"));
         assertTrue(_refuted(refuter, c, c.post ^ bytes32(uint256(1)), witness), name);
-        assertTrue(_refuted(refuter, c, c.post | bytes32(uint256(1) << 248), witness), name);
+        assertTrue(_refuted(refuter, c, c.post ^ bytes32(uint256(1) << 248), witness), name);
         assertTrue(_refuted(refuter, c, 0, witness), name);
         assertEq(_refuted(refuter, c, c.pre, witness), c.pre != c.post, name);
         if (c.pre != c.post) ++moved;
@@ -136,11 +142,9 @@ contract RefutedSegmentsTest is CrossCheckFramework {
         // Stop after some slots and go on from there.
         uint256 k = 1 + number % 7;
         refuter.advance(c.turn, c.segment, c.pre, k, w);
-        assertEq(
-            refuter.reached(c.turn, c.segment, c.pre, k),
-            c.marks[k].root,
-            string.concat(name, "the root on the way")
-        );
+        (bool found, bytes32 root) = refuter.reached(c.turn, c.segment, c.pre, k);
+        assertTrue(found, name);
+        assertEq(root, c.marks[k].root, string.concat(name, "the root on the way"));
         w.from = k;
         w.batches = _from(c, shown, 8 * c.segment + k);
         w.steps = new KnomosisRefuter.Step[](c.steps.length - c.marks[k].steps);

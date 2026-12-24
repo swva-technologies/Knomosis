@@ -17,7 +17,8 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 use knomosis_kernel_process::wire::{
-    FollowRequest, Followed, InboxEntry, PostedSlots, SettleRequest, Status, SLOT_BYTES,
+    FollowRequest, Followed, InboxEntry, PostedSlots, PostingFees, SettleRequest, Status,
+    SLOT_BYTES,
 };
 use knomosis_kernel_process::{KernelCommand, KernelProcess, KernelProcessError, Query};
 
@@ -81,6 +82,7 @@ fn a_turn_is_followed() {
         turn: 0,
         stop: 3272,
         lease: 60,
+        fees: PostingFees::default(),
         entries: vec![InboxEntry {
             slot: 0,
             account: 0,

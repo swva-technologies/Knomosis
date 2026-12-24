@@ -32,6 +32,14 @@ const CLAIMS: [u8; 20] = [0xC4; 20];
 /// The block that turn 0 opens in.
 const START: u64 = 1000;
 
+/// The account of every address.
+pub(crate) const ACCOUNT: u64 = 1025;
+
+/// The base fee of a block, counted from [`START`].
+pub(crate) fn base_fee(block: u64) -> u64 {
+    100 + block
+}
+
 /// A log, in a block counted from [`START`].
 #[derive(Clone, Debug)]
 pub(crate) struct Log {
@@ -94,6 +102,19 @@ impl Chain {
                     "parentBeaconBlockRoot": hex(&word(number - 1)),
                 })
             }
+            "eth_feeHistory" => {
+                assert_eq!((&params[0], &params[2]), (&json!("0x1"), &json!([])));
+                let number = params[1].as_str().unwrap().strip_prefix("0x").unwrap();
+                let block = u64::from_str_radix(number, 16).unwrap() - START;
+                // Each list has the next block's fee too.
+                let fees = [block, block + 1].map(|b| format!("{:#x}", base_fee(b)));
+                json!({
+                    "oldestBlock": params[1],
+                    "baseFeePerGas": fees,
+                    "baseFeePerBlobGas": ["0x7", "0x8"],
+                    "gasUsedRatio": [0.5],
+                })
+            }
             "eth_maxPriorityFeePerGas" => json!("0x3"),
             "eth_blobBaseFee" => json!("0x7"),
             "eth_getTransactionCount" => json!(format!("{:#x}", self.nonce)),
@@ -112,6 +133,7 @@ impl Chain {
                     "0x00dde10e" => (CLAIMS, word(&[0])),
                     "0x82f4eab1" => (ADDRESS, word(&[self.drawn.into()])),
                     "0x387dd9e9" => (ADDRESS, word(&self.slots.to_be_bytes())),
+                    "0x8086b8ba" => (ADDRESS, word(&ACCOUNT.to_be_bytes())),
                     "0x039ac391" => (SEATS, word(&self.holder)),
                     other => panic!("the follower called {other}"),
                 };

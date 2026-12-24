@@ -42,7 +42,7 @@ def tests : List TestCase :=
         let cases := (genCases 20261223 2000).filter (FaultProofAdjudicable ·.st.action)
         let mut verdicts : List StepVerdict := []
         for c in cases do
-          let cells := admissionCells c.st.action c.st.signer
+          let cells := admissionCells c.st
           assertEq (expected := c.verdict == .accepted) (actual := check c (opens c cells))
             s!"kind {c.st.action.tag}, signer {c.st.signer}"
           verdicts := c.verdict :: verdicts
@@ -52,7 +52,7 @@ def tests : List TestCase :=
   , { name := "a cell left out admits nothing"
     , body := do
         for c in (genCases 7 300).filter (FaultProofAdjudicable ·.st.action) do
-          let cells := (admissionCells c.st.action c.st.signer).eraseDups
+          let cells := (admissionCells c.st).eraseDups
           for t in cells do
             assert (!check c (opens c (cells.erase t))) s!"without {repr t}"
     }
@@ -70,7 +70,7 @@ def tests : List TestCase :=
             StateCellsWellFormed es → ExtendedState.CanonicalBounds es →
             CollisionFreeOn (verifierPreimages H es st b) (cutHash H) →
             FaultProofAdjudicable st.action = true →
-            bundleShapeOk H (commitExtendedStateWith H es) st.action st.signer b = true →
+            bundleShapeOk H (commitExtendedStateWith H es) st b = true →
             (verifierAdmissible verify T d (bundleValueAt b) st idx = true ↔
               BridgeAdmissibleWith verify T.toPolicy d es st ∧ stepGatesAdmit es st idx = true) :=
           verifierAdmissible_iff

@@ -32,16 +32,16 @@ open LegalKernel.Bridge
 open LegalKernel.Encoding
 open LegalKernel.Runtime
 open LegalKernel.Test
-open LegalKernel.Meta.Witnesses (binaryPoolCfg l1WitnessRecord l1WitnessList nonceWitnessGenesis)
+open LegalKernel.Meta.Witnesses (binaryCfg l1WitnessRecord l1WitnessList nonceWitnessGenesis)
 
 /-- The witness record's ledger after `list`. -/
 def after (list : List (Nat × ListEntry)) (genesis : ExtendedState := nonceWitnessGenesis) :
     ExtendedState :=
-  runList binaryPoolCfg l1WitnessRecord genesis list
+  runList binaryCfg l1WitnessRecord genesis list
 
 /-- Slots that hold `action`, signed by `signer`. -/
 def post (signer : ActorId) (action : Action) : ListEntry :=
-  .posted (toSlots (PostedAction.encode
+  .posted {} (toSlots (PostedAction.encode
     { action, signer, sig := ⟨Array.replicate wireSignatureSize 0⟩ }))
 
 /-- Every deposit, to the wei. -/
@@ -93,10 +93,10 @@ def limits : TestCase := {
   name := "without the bridge's checks a deposit could be refused"
   body := do
     let refuses (record : List L1Deposit) : Bool :=
-      let genesis := runList binaryPoolCfg record nonceWitnessGenesis
+      let genesis := runList binaryCfg record nonceWitnessGenesis
         ((List.range (record.length - 1)).map fun i => (i, .deposit i))
       match record.getLast? with
-      | some d => match runtimeStep binaryPoolCfg genesis 9 (d.ledgerAction (record.length - 1)) with
+      | some d => match runtimeStep binaryCfg genesis 9 (d.ledgerAction (record.length - 1)) with
         | .ok _ => false
         | .error _ => true
       | none => false

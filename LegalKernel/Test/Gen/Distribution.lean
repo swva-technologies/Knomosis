@@ -46,16 +46,16 @@ def corpus : List GenCase := genCases seed 3000
 
 /-- A case's inputs as text, for comparing two draws. -/
 def fingerprint (c : GenCase) : String :=
-  s!"{reprStr c.es}|{reprStr c.st.action}|{c.st.signer}|{c.st.nonce}|{c.st.sig.toList}|{c.idx}"
+  s!"{reprStr c.es}|{reprStr c.st.action}|{c.st.signer}|{reprStr c.st.origin}|{c.idx}"
 
 /-- The kinds whose transition has a real precondition: every kind
     whose `toTransition` is a law other than `freezeResource`. -/
-def kindsWithPrecondition : List Nat := [0, 1, 2, 5, 6, 7, 13, 14, 19, 20, 24, 25, 31]
+def kindsWithPrecondition : List Nat := [0, 1, 2, 5, 6, 7, 13, 14, 19, 20, 24, 25, 31, 32]
 
 /-- The kinds that can name one cell twice: a self-transfer, a deposit
     whose recipient is the pool, a budget purchase for oneself, a reclaim or
     swap whose parties coincide, a payout back into its treasury. -/
-def kindsWithDuplicates : List Nat := [0, 19, 20, 24, 25, 31]
+def kindsWithDuplicates : List Nat := [0, 19, 20, 24, 25, 31, 32]
 
 /-- The kinds the width gate can refuse: the two that register a key, a
     withdrawal, a declared policy, and the two that grant budget. -/
@@ -113,6 +113,8 @@ def tests : List TestCase :=
           assert ((ofKind k).any (·.duplicateCells)) s!"kind {k}: no duplicate-cell shape"
         assert (corpus.any (fun c => c.duplicateCells && c.verdict == .accepted))
           "no accepted step has a duplicate-cell shape"
+        assert (corpus.any (fun c => c.st.terms.poster == c.st.signer && c.verdict == .accepted))
+          "nobody posts an action of its own"
         assert (corpus.all (fun c => !c.duplicateCells || c.st.action.tag ∈ kindsWithDuplicates))
           "a kind outside the list produced a duplicate"
     }
@@ -120,9 +122,11 @@ def tests : List TestCase :=
     , body := do
         for k in liveActionTags do
           let ks := ofKind k
-          assert (ks.any (!·.crossing)) s!"kind {k}: every write crosses its width"
-          assert (ks.any (·.crossing) == kindsWithWidths.contains k)
+          assert (ks.any (!·.actionCrosses)) s!"kind {k}: every write crosses its width"
+          assert (ks.any (·.actionCrosses) == kindsWithWidths.contains k)
             s!"kind {k}: crossing writes {if k ∈ kindsWithWidths then "missing" else "unexpected"}"
+        assert (corpus.any (fun c => c.crossing && !c.actionCrosses))
+          "no poster's pay crosses its width"
         assert (corpus.all (fun c => !c.crossing || c.verdict != .accepted))
           "a crossing write was accepted"
     }

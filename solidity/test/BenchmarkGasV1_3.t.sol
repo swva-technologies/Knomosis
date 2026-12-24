@@ -1206,7 +1206,7 @@ contract BenchmarkGasV1_3StepVMRootTest is BenchmarkGasV1_3Base, StepVMRootProbe
 contract BenchmarkGasV1_3InboxTest is BenchmarkGasV1_3Base, IKnomosisClaimChain, ISequencerSeats {
     /// @dev Turns the inbox remembers before it writes over the first.
     uint256 internal constant LAP = 128 * 60;
-    uint256 internal constant SEGMENTS = 128;
+    uint256 internal constant SLOTS = 1024;
     address internal constant SEQUENCER = address(0xACE);
 
     KnomosisInbox internal inbox;
@@ -1219,7 +1219,7 @@ contract BenchmarkGasV1_3InboxTest is BenchmarkGasV1_3Base, IKnomosisClaimChain,
         _reach(60);
         _withBlob();
         vm.prank(SEQUENCER);
-        inbox.post(60, SEGMENTS);
+        inbox.post(60, SLOTS);
         inbox.enqueue(_transfer(), 100);
         marker = 3;
         _reach(60 + LAP);
@@ -1251,7 +1251,7 @@ contract BenchmarkGasV1_3InboxTest is BenchmarkGasV1_3Base, IKnomosisClaimChain,
     ///      pay with, so it cannot run one.  Add what a transaction costs by
     ///      itself; the call earns no refund.
     function test_gas_inboxPost_fullBlob() public {
-        bytes memory data = abi.encodeCall(KnomosisInbox.post, (60 + LAP, SEGMENTS));
+        bytes memory data = abi.encodeCall(KnomosisInbox.post, (60 + LAP, SLOTS));
         _withBlob();
         vm.prank(SEQUENCER);
         (bool ok,) = address(inbox).call(data);
@@ -1287,7 +1287,7 @@ contract BenchmarkGasV1_3InboxTest is BenchmarkGasV1_3Base, IKnomosisClaimChain,
     function test_sanity_inboxScenarioAssumptions() public {
         _withBlob();
         vm.prank(SEQUENCER);
-        inbox.post(60 + LAP, SEGMENTS);
-        assertEq(inbox.slots(60 + LAP), SEGMENTS * 8, "a full blob");
+        inbox.post(60 + LAP, SLOTS);
+        assertEq(inbox.slots(60 + LAP), SLOTS, "a full blob");
     }
 }

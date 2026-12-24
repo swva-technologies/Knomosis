@@ -38,8 +38,8 @@ contract TestRefuter is IKnomosisRefuter {
 ///         `ElementOpening.t.sol` opens real ones.
 contract KnomosisClaimChainTest is Test {
     uint256 internal constant BOND = 17 ether;
-    uint256 internal constant GENESIS = 1000;
-    uint256 internal constant NOT_A_ROOT = 1 << 248;
+    uint256 internal constant GENESIS = uint256(2) << 248 | 1000;
+    uint256 internal constant NOT_A_ROOT = 3 << 248;
 
     uint256 internal constant PERIOD = 1800;
     uint256 internal constant STAND = 50_400;
@@ -195,7 +195,7 @@ contract KnomosisClaimChainTest is Test {
     function test_genesis_has_to_be_a_node() public {
         TestRefuter refuter = new TestRefuter(inbox);
         _expect(KnomosisClaimChain.NotARoot.selector);
-        new KnomosisClaimChain(inbox, refuter, BOND, bytes32((GENESIS << 8) | 1));
+        new KnomosisClaimChain(inbox, refuter, BOND, bytes32((GENESIS << 8) | 3));
     }
 
     function test_a_claim_settles_after_seven_days_and_its_bond_is_free_a_day_later() public {
@@ -579,14 +579,11 @@ contract KnomosisClaimChainTest is Test {
         assertFalse(chain.isClaim(k));
     }
 
-    function test_a_missing_root_is_false_without_a_run() public {
+    function test_what_is_no_root_is_false() public {
         KnomosisClaimChain.Claim memory k = _false(30, NOT_A_ROOT);
-        bytes memory post = _open(k, 31);
-        bytes memory missing = _open(k, 30);
-        // Nothing is known of what comes after it.
-        _expect(KnomosisClaimChain.NothingShown.selector);
-        chain.refute(k, _seg(31, 0), missing, post, "");
-        chain.refute(k, _seg(30, 0), "", missing, "");
+        bytes memory pre = _open(k, 29);
+        bytes memory post = _open(k, 30);
+        chain.refute(k, _seg(30, 0), pre, post, "");
         assertFalse(chain.isClaim(k));
     }
 
@@ -600,6 +597,10 @@ contract KnomosisClaimChainTest is Test {
         chain.refute(k, _seg(3, 70), "", "", "");
         _expect(KnomosisClaimChain.NoSuchSegment.selector);
         chain.refute(k, _seg(60, 0), "", "", "");
+        // Nothing is known of what comes after it.
+        bytes memory next = _open(k, 4);
+        _expect(KnomosisClaimChain.NothingShown.selector);
+        chain.refute(k, _seg(4, 0), "", next, "");
         chain.refute(k, _seg(3, 69), "", "", "");
         assertFalse(chain.isClaim(k));
     }
@@ -714,19 +715,15 @@ contract KnomosisClaimChainTest is Test {
     }
 
     function test_two_missing_roots_do_not_differ() public {
-        _record(0);
+        // 70 segments in turn 3: the last one's place is in a second blob.
+        inbox.record(3, 560);
         uint256 a = _lock(alice);
         uint256 b = _lock(bob);
         _goto(_closes(0));
-        uint256[] memory roots = _truth(0, GENESIS);
-        roots[5] = NOT_A_ROOT;
-        KnomosisClaimChain.Claim memory k = _claim(alice, a, 0, GENESIS, roots);
-        roots[5] = NOT_A_ROOT + 1;
-        KnomosisClaimChain.Claim memory l = _claim(bob, b, 0, GENESIS, roots);
-        bytes memory opening = _open(k, 5);
-        bytes memory other = _open(l, 5);
+        KnomosisClaimChain.Claim memory k = _claim(alice, a, 0, GENESIS, _truth(0, GENESIS));
+        KnomosisClaimChain.Claim memory l = _claim(bob, b, 0, GENESIS, _truth(0, GENESIS + 1));
         _expect(KnomosisClaimChain.NothingShown.selector);
-        chain.showRival(k, l, _seg(5, 0), opening, other);
+        chain.showRival(k, l, _seg(3, 69), "", "");
     }
 
     function test_a_rival_shown_in_the_last_day_does_not_count() public {
@@ -822,11 +819,13 @@ contract KnomosisClaimChainTest is Test {
     }
 
     function test_a_claim_without_an_end_does_not_settle() public {
-        KnomosisClaimChain.Claim memory k = _false(59, NOT_A_ROOT);
-        bytes memory end = _endOpening(k);
+        inbox.record(59, 560);
+        uint256 bond = _lock(alice);
+        _goto(_closes(0));
+        KnomosisClaimChain.Claim memory k = _claim(alice, bond, 0, GENESIS, _truth(0, GENESIS));
         _goto(k.since + STAND);
         _expect(KnomosisClaimChain.CannotSettle.selector);
-        chain.settle(k, end, none);
+        chain.settle(k, "", none);
     }
 
     // -------------------------------------------------------------- The end

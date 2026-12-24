@@ -63,15 +63,24 @@ def entryBytes (slot account : Nat) (action : Stream) : ByteArray :=
   ByteArray.mk #[1] ++ beU64 slot ++ beU64 account ++ beU32 action.length ++
     ByteArray.mk action.toArray
 
-/-- The start of a request to follow a turn up to slot `stop`. -/
-def turnHead (turn stop lease : Nat) : ByteArray :=
-  question 2 [turn] ++ beU32 stop ++ beU32 lease
+/-- L1 charges nothing. -/
+def noFees : PostingFees := ⟨0, 0, 0⟩
+
+/-- What a slot then costs: the least there is. -/
+def least : SlotRates := { price := 1 }
+
+/-- The start of a request to follow a turn up to slot `stop`, in which
+    `posted` slots were posted at `fees`. -/
+def turnHead (turn stop lease : Nat) (posted : Nat := 0) (fees := noFees) : ByteArray :=
+  question 2 [turn] ++ beU32 stop ++ beU32 lease ++ beU32 posted ++
+    beU64 fees.poster.toNat ++ beU64 fees.baseFee ++ beU64 fees.blobBaseFee
 
 /-- The request to follow `turn` up to `stop`, whose list is runs of posted
     slots and inbox entries, each at its slot. -/
 def turnFrame (turn : Nat) (parts : List (Nat × (List Stream ⊕ Nat × Action)))
-    (stop : Nat := 3272) (lease : Nat := 0) : ByteArray :=
-  parts.foldl (init := turnHead turn stop lease) fun acc (slot, part) => acc ++ match part with
+    (stop : Nat := 3272) (lease : Nat := 0) (fees := noFees) : ByteArray :=
+  let posted := (parts.map fun (_, part) => part.elim List.length fun _ => 0).sum
+  parts.foldl (init := turnHead turn stop lease posted fees) fun acc (slot, part) => acc ++ match part with
     | .inl slots => ByteArray.mk #[0] ++ beU64 slot ++ beU32 slots.length ++
         ByteArray.mk (slots.flatMap slotToElements).flatten.toArray
     | .inr (account, action) => entryBytes slot account (encodeShortAction action)
@@ -150,22 +159,22 @@ def requestsDecode : TestCase := {
     ok (question 1 [7]) (.query (.stateRoot 7)) "state root"
     let slot : Stream := List.replicate 124 5
     ok (turnFrame 2 [(3, .inl [slot, slot]), (9, .inr (7, .revokeLocalPolicy))])
-      (.follow 2 3272 0 [(6547, .posted [slot, slot]), (6548, .posted [slot]),
+      (.follow 2 3272 0 noFees [(6547, .posted least [slot, slot]), (6548, .posted least [slot]),
         (6553, .queued 7 .revokeLocalPolicy)]) "a turn"
-    ok (turnFrame 2 [] 8 60) (.follow 2 8 60 []) "an empty start of a turn"
+    ok (turnFrame 2 [] 8 60) (.follow 2 8 60 noFees []) "an empty start of a turn"
     ok (request 3 (beU64 2 ++ beU32 8 ++ beU32 5)) (.posting 2 8 5) "a posting"
     ok (question 4 [7]) (.settle 7) "a settled turn"
     ok (question 5 [7]) (.events (.start 7)) "the events from a position on"
     ok (question 5 [7] ++ zeroHash) (.events (.behind 7 zeroHash)) "the events behind an entry"
     -- An element that no slot has makes its slot nothing, as in the contract.
     let raw := ByteArray.mk #[0] ++ beU64 3 ++ beU32 1 ++ ByteArray.mk (Array.replicate 128 1)
-    ok (turnHead 2 3272 0 ++ raw) (.follow 2 3272 0 [(6547, .posted [[]])]) "a slot with other bytes"
+    ok (turnHead 2 3272 0 ++ raw) (.follow 2 3272 0 noFees [(6547, .posted least [[]])]) "a slot with other bytes"
     let entry := encodeShortAction .revokeLocalPolicy
     -- Anybody can queue any bytes, and they must not stop the list.
     let after := entryBytes 12 7 entry
     for junk in [entry ++ [0], entry.dropLast, [], [255, 1, 2]] do
       ok (turnHead 2 16 60 ++ entryBytes 9 7 junk ++ after)
-        (.follow 2 16 60 [(6556, .queued 7 .revokeLocalPolicy)]) s!"{junk}: no action"
+        (.follow 2 16 60 noFees [(6556, .queued 7 .revokeLocalPolicy)]) s!"{junk}: no action"
     for (frame, what) in [(.empty, "empty"), (question 1 [], "no position"),
         (question 1 [1, 2], "two"), (question 3 [1], "no first slot"),
         (question 4 [], "no settled turn"), (question 6 [1], "unknown kind"), (question 5 [1, 2], "a short hash"), (question 2 [], "no turn"),
@@ -308,7 +317,7 @@ def followsL1 : TestCase := {
         let before ← entriesOf log
         assertEq (some (4 * width)) (before[4]?.map (·.position)) s!"{what}: the fifth position"
         let frame := turnFrame 0 parts
-        let some (.follow _ _ _ list) := Request.decode frame
+        let some (.follow _ _ _ _ list) := Request.decode frame
           | throw <| IO.userError s!"{what}: the request does not decode"
         let (code, _, replies) ← talk (← serverOn log) [frame, frame, question 1 [3272]]
         let entries ← entriesOf log
@@ -321,6 +330,29 @@ def followsL1 : TestCase := {
           (entries.toList.take stays |>.map LogEntry.hash |>.map (·.toList)) s!"{what}: what stays"
         assertEq root (coldAnswer entries 3272) s!"{what}: replayed from genesis"
         assertEq entries.size (← serverOn log).history.entries.size s!"{what}: after a restart"
+}
+
+/-- A turn runs at the price its posting had on L1: an action is charged for
+    its slots, the poster is paid for them, and the log keeps both. -/
+def followsPrices : TestCase := {
+  name := "a posted turn is charged at the fees of its posting"
+  body := withLog fun log => do
+    writeLog log 1
+    let slots := posted (.transfer 1 10 20 1) 10 0
+    let n := slots.length
+    -- 1.2 units a slot: 2 is what 1.2 times that rounds up to.
+    let fees : PostingFees := ⟨20, 25000 * n, 0⟩
+    assertEq (2, 1) ((fees.rates n).price, (fees.rates n).pay) "rates"
+    let sv ← serverOn log
+    assertEq 9 (sv.rs.state.budgets.balance 10) "submitted at the least price"
+    let frame := turnFrame 0 [(0, .inl slots)] (fees := fees)
+    let (_, _, replies) ← talk sv [frame, frame]
+    assertEq [((0 : UInt8), "1 0 1"), (0, "1 0 1")] replies "followed, twice"
+    let sv ← serverOn log
+    assertEq (10 - 2 * n) (sv.rs.state.budgets.balance 10) "the signer"
+    assertEq (es0.budgets.balance 20 + n) (sv.rs.state.budgets.balance 20) "the poster"
+    assertEq [some (fees.rates n |>.terms n)]
+      ((← entriesOf log).toList.map (some ·.action.terms)) "in the log"
 }
 
 /-- What a node ran in later turns runs again behind a corrected one, and
@@ -523,7 +555,8 @@ def postsWhatItRan : TestCase := {
     let places := sv.history.entries.toList.map (·.position)
     assertEq [0, 8, 8 + 1024, 8 + 1024 + (wide : LedgerAction).slots] places "places"
     let slots ← postedBy sv 0 8 0
-    assertEq (1024 + 8) slots.length "whole segments"
+    assertEq (1024 + (wide : LedgerAction).slots + (last : LedgerAction).slots) slots.length
+      "up to the last action"
     for used in [1, 1024, 1024 + (wide : LedgerAction).slots] do
       assertEq (slots.drop used) (← postedBy sv 0 8 used) s!"from slot {used} on"
     let before ← IO.FS.readBinFile log
@@ -579,17 +612,18 @@ def apiStable : TestCase := {
         h.followTurn cfg record first stop list = .ok (stays, h', cs') →
         h'.Live cfg cs' ∧ cs'.state = runList cfg record before.state list :=
       @History.followTurn_runs_list
-    let _ : ∀ (cfg : RuntimeConfig) (record : List L1Deposit) (first used : Nat)
+    let _ : ∀ (cfg : RuntimeConfig) (record : List L1Deposit) (rates : SlotRates) (first used : Nat)
         (log : List LogEntry) (slots : List Stream) (next : Nat) (prevHash : ContentHash)
         (cs mid : CommittedState), postedSlots first used log = some slots →
+        (∀ e ∈ log, e.action.terms = rates.terms e.action.slots) →
         replayLoopWith cfg.verify cfg.deploymentId cfg.policy next prevHash cs log = .ok mid →
-        runList cfg record cs.state (postedFrom first used slots) = mid.state := @postedSlots_run
+        runList cfg record cs.state (postedFrom rates first used slots) = mid.state := @postedSlots_run
 }
 
 /-- All tests. -/
 def tests : List TestCase :=
   [requestsDecode, sessionMatchesColdReplay, keptStates, restartFromSnapshot, snapshotIsChecked,
-   oneWriter, followsL1, laterTurnsRunAgain, settledTurnsStay, readersGetEvents, readersGoBack, farReadersWait,
+   oneWriter, followsL1, followsPrices, laterTurnsRunAgain, settledTurnsStay, readersGetEvents, readersGoBack, farReadersWait,
    submissionsNeedAnOpenTurn, postsWhatItRan, badFrames, apiStable]
 
 end Serve

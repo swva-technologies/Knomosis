@@ -60,7 +60,7 @@ entry for the cell key. -/
     * The bridge scalars and the flags: a CBE `0` on the head their present form uses (amount head for
       the value-carrying ones, uint head for counters and flags), so
       absent and present are read by one decoder path.
-    * `budget` and `actionCost`: a CBE `0` on the uint head.
+    * `budget`: a CBE `0` on the uint head.
     * `room`, `role`, `proposal`, `vote`: empty bytes. -/
 def canonicalAbsentValue : CellTag → ByteArray
   | .balance _ _                => ByteArray.mk (Encoding.encodeAmount 0).toArray
@@ -75,7 +75,6 @@ def canonicalAbsentValue : CellTag → ByteArray
   | .bridgeBoldTotalLockedValue => ByteArray.mk (Encoding.encodeAmount 0).toArray
   | .bridgeAmmDisabled          => ByteArray.mk (Encodable.encode (T := Nat) 0).toArray
   | .budget _                   => ByteArray.mk (Encodable.encode (T := Nat) 0).toArray
-  | .actionCost                 => ByteArray.mk (Encodable.encode (T := Nat) 0).toArray
   | .room _ | .role _ _ | .proposal _ _ | .vote _ _ _ => ByteArray.empty
 
 /-! ## Map entries
@@ -97,12 +96,6 @@ def writeEntry {κ α : Type} {cmp : κ → κ → Ordering} [Encodable α]
   else match Encodable.decode value.data.toList with
     | .ok (v, _) => m.insert k v
     | .error _   => m
-
-/-- A registered key's cell is never empty, the empty key's included. -/
-theorem encode_key_ne_nil (pk : ByteArray) : Encodable.encode (T := ByteArray) pk ≠ [] := by
-  intro h
-  have := congrArg List.length h
-  simp [Encodable.encode, encodeBytesList, cborHeadEncode_length] at this
 
 /-! ## `getCellValue` (§12.1.2 helper) -/
 
@@ -183,8 +176,6 @@ def getCellValue (es : ExtendedState) (tag : CellTag) : ByteArray :=
       (Encodable.encode (T := Nat) (if es.bridge.ammDisabled then 1 else 0)).toArray
   | .budget a =>
     ByteArray.mk (Encodable.encode (T := Nat) (es.budgets.balance a)).toArray
-  | .actionCost =>
-    ByteArray.mk (Encodable.encode (T := Nat) es.actionCost).toArray
   | .room r         => entryCellValue (es.governance.room? r)
   | .role r a       => entryCellValue (es.governance.role? r a)
   | .proposal r n   => entryCellValue (es.governance.proposal? r n)
@@ -194,8 +185,8 @@ def getCellValue (es : ExtendedState) (tag : CellTag) : ByteArray :=
 
 `commitExtendedState` binds all seven `ExtendedState` fields, but
 the cell space only ever covered part of them.  Concretely: the
-GP.11.8 AMM mirror, the GP.11.10 kill switch, the per-actor
-budgets and the action cost were all inside the published state
+GP.11.8 AMM mirror, the GP.11.10 kill switch and the per-actor
+budgets were all inside the published state
 root and had **no cell tag**, so a fault proof could not open them.
 A dispute that turned on "the sequencer forged `ammDisabled`" or
 "the sequencer inflated an actor's budget" had nothing to prove
@@ -386,10 +377,6 @@ def setCell (es : ExtendedState) (tag : CellTag) (value : ByteArray) :
   | .budget a =>
     match Encodable.decode (T := Nat) value.data.toList with
     | .ok (n, _) => { es with budgets := es.budgets.insert a n }
-    | .error _   => es
-  | .actionCost =>
-    match Encodable.decode (T := Nat) value.data.toList with
-    | .ok (n, _) => { es with actionCost := n }
     | .error _   => es
   | .room r =>
     { es with governance.rooms := writeEntry es.governance.rooms r value }

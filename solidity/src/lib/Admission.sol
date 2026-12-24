@@ -96,18 +96,15 @@ library Admission {
         LedgerAction calldata action,
         uint256 logIndex,
         StepWrites.OpenedCell[] calldata opened
-    ) private pure returns (bool pays) {
-        uint64 signer = action.signer;
+    ) private pure returns (bool) {
         StepPlan.Plan memory plan = StepPlan.planStep(
-            action.kind, action.fields, signer, logIndex,
+            action, logIndex,
             StepWrites.deriveWriteSet(
-                action.kind, action.fields, signer, StepWrites.openedNextWdId(opened)),
+                action.kind, action.fields, action.signer, action.poster,
+                StepWrites.openedNextWdId(opened)),
             opened);
-        if (!plan.fits || !plan.applies) return false;
-        (pays,) = StepWrites.charge(
-            StepWrites.openedValue(opened, StepWrites.CELL_ACTION_COST, 0, 0),
-            StepWrites.openedValue(opened, StepWrites.CELL_BUDGET, signer, 0),
-            signer, action.queued, plan.creditRecipient, plan.creditUnits);
+        return plan.fits && plan.applies && StepWrites.canPay(
+            StepWrites.openedValue(opened, StepWrites.CELL_BUDGET, action.signer, 0), plan.budget);
     }
 
     /* ---------------------------------------------------------- */

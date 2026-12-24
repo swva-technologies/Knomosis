@@ -217,7 +217,7 @@ def Mutation.apply (es : ExtendedState) (b : MultiBundle) :
         | []      => [(uint256BE 1, uint256BE 2)]
         | _ :: ws => ws } })
   | .repeatedCell => do
-      pure (some { b with cells := b.cells ++ [← pick (.actionCost, .empty) b.cells] })
+      pure (some { b with cells := b.cells ++ [← pick (.bridgeNextWdId, .empty) b.cells] })
   | .missingCell => do
       let ts := b.cells.map Prod.fst
       pure (some (openCells es (ts.eraseIdx (← below ts.length))))
@@ -232,7 +232,7 @@ def Mutation.apply (es : ExtendedState) (b : MultiBundle) :
       let ws := (List.range 33).map fun i => (uint256BE i, uint256BE 1)
       pure (some { b with proof := { b.proof with witnesses := ws } })
   | .witnessedCell => do
-      let (t, v) ← pick (.actionCost, .empty) b.cells
+      let (t, v) ← pick (.bridgeNextWdId, .empty) b.cells
       let ws := b.proof.witnesses ++ [(smtCellKey hashBytes t, hashBytes v)]
       pure (some { b with proof := { b.proof with witnesses := ws } })
   | .damagedCell => do
@@ -262,18 +262,18 @@ structure Attempt where
 /-- The kinds the step verifier reads fields of, all of a fixed length
     but for the key at the end of 4 and 12. -/
 def fieldKinds : List Nat :=
-  [0, 1, 2, 4, 5, 12, 13, 14, 19, 20, 24, 25, 26, 27, 28, 29, 30, 31]
+  [0, 1, 2, 4, 5, 12, 13, 14, 19, 20, 24, 25, 26, 27, 28, 29, 30, 31, 32]
 
 /-- The case's action as the ledger runs it: signed, or from the inbox. -/
 def ledgerAction (c : GenCase) (queued : Bool) : LedgerAction :=
   if queued then ⟨c.st.action, c.st.signer, .queued⟩
-  else SignedAction.toLedger { c.st with nonce := expectsNonce c.es c.st.signer }
+  else ⟨c.st.action, c.st.signer, .signed (expectsNonce c.es c.st.signer) default c.st.terms⟩
 
 /-- Every attempt at a case.  Field bytes cut short are no action's, so
     the verdict on them is a refusal, and a damaged cell is claimed
     against the root its own proof reaches. -/
 def attempts (c : GenCase) (queued : Bool) : Gen (List Attempt) := do
-  let b := stepMultiBundle c.es c.st
+  let b := stepMultiBundle c.es (ledgerAction c queued)
   let root := commitExtendedState c.es
   let fields := actionFieldsForL1 c.st.action
   let kind := c.st.action.tag
@@ -324,15 +324,17 @@ def attemptAbi (a : Attempt) : Abi :=
     of a registered key counts: the consumer signs with a key of its own. -/
 def admitted (c : GenCase) (queued : Bool) : Bool :=
   verifierAdmissible (fun _ _ _ => true) c.table genDeploymentId
-    (bundleValueAt (stepMultiBundle c.es c.st))
+    (bundleValueAt (stepMultiBundle c.es (ledgerAction c queued)))
     (ledgerAction c queued) c.idx
 
 /-- A case as the consumer's `StepCase`, in hex. -/
 def caseLine (c : GenCase) (queued : Bool) (as : List Attempt) : String :=
+  let terms := (ledgerAction c queued).terms
   hexFromBytes <| uint256BE 32 ++ (Abi.struct
     [ .nat (actionKindByte c.st.action).toNat
     , .nat c.st.signer.toNat
     , .nat queued.toNat
+    , .nat terms.charge, .nat terms.poster.toNat, .nat terms.pay
     , .nat c.idx
     , .bytes (Encoding.PolicyTable.encodeAsBytes c.table)
     , .nat (admitted c queued).toNat

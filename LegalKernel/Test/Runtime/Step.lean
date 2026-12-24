@@ -85,10 +85,10 @@ def loopFoldReplayAgree : TestCase := {
       let tmp := s!"/tmp/knomosis-rx-step-{(← IO.monoNanosNow)}.log"
       let rs0 : RuntimeState :=
         { CommittedState.of genesis with
-          policy := policy, prevHash := zeroHash, logIndex := 0, next := 0
+          policy := policy, rates := onePerSlot, prevHash := zeroHash, logIndex := 0, next := 0
         , logPath := System.FilePath.mk tmp, deploymentId := testDeploymentId }
       let (rs, sent) ← runLoop rs0 mks
-      let folded := runtimeFold cfg ⟨0, genesis⟩ (sent.zipIdx.map fun (st, k) => (k, st.toLedger))
+      let folded := runtimeFold cfg ⟨0, genesis⟩ (sent.zipIdx.map fun (st, k) => (k, priced st))
       assertEq (hashEncodable rs.state).toList (hashEncodable folded.state).toList
         s!"{label}: runtimeReplay = IO loop"
       let .ok (entries, _, err?) ← readAllEntries (System.FilePath.mk tmp)
@@ -114,17 +114,17 @@ def exportsMatchRuntime : TestCase := {
     for (label, genesis, mks) in fixtures do
       let mut rs : RuntimeState :=
         { CommittedState.of genesis with
-          policy := policy, prevHash := zeroHash, logIndex := 0, next := 0
+          policy := policy, rates := onePerSlot, prevHash := zeroHash, logIndex := 0, next := 0
         , logPath := System.FilePath.mk "/dev/null", deploymentId := testDeploymentId }
       let mut log : List LogEntry := []
       let mut roots : List FaultProof.StateCommit := [FaultProof.commitExtendedState genesis]
       for mk in mks do
-        match runtimeStep cfg rs.state rs.next (mk rs.state) with
+        match runtimeStep cfg rs.state rs.next (priced (mk rs.state)) with
         | .error _ => pure ()
         | .ok es' =>
-          let next := rs.toCommittedState.advance es' (mk rs.state)
+          let next := rs.toCommittedState.advance es' (priced (mk rs.state))
           let entry : LogEntry :=
-            { prevHash := rs.prevHash, position := rs.next, action := mk rs.state
+            { prevHash := rs.prevHash, position := rs.next, action := priced (mk rs.state)
             , postStateHash := next.root }
           rs := rs.advance next entry
           log := log ++ [entry]
@@ -154,13 +154,13 @@ def exportsMatchRuntime : TestCase := {
 def rejectionsAreSkipped : TestCase := {
   name := "RX.2: a rejected submission is skipped"
   body := do
-    let st1 := mkSignedAction (.transfer 1 10 20 1) 10 es0_oneShot
+    let st1 := mkSignedAction (.transfer 1 10 20 1) 10 es0_oneShot |> priced
     -- Actor 10 holds one unit, so its second action is budget-rejected; actor 20's is then accepted.
     match runtimeStep cfg es0_oneShot 0 st1 with
     | .error e => throw <| IO.userError s!"first action rejected: {repr e}"
     | .ok es1 =>
-      let st2 := mkSignedAction (.transfer 1 10 20 1) 10 es1
-      let st3 := mkSignedAction (.transfer 1 20 10 1) 20 es1
+      let st2 := mkSignedAction (.transfer 1 10 20 1) 10 es1 |> priced
+      let st3 := mkSignedAction (.transfer 1 20 10 1) 20 es1 |> priced
       let submitted : List (Nat × LedgerAction) := [(0, st1), (1, st2), (2, st3)]
       let p := runtimeFold cfg ⟨0, es0_oneShot⟩ submitted
       assertEq 2 (runtimeFoldLogged cfg ⟨0, es0_oneShot⟩ submitted).length "two of three accepted"
@@ -179,7 +179,7 @@ def rejectionKinds : TestCase := {
     -- Admissible, but the signer holds no budget.
     let esDeny : ExtendedState := { es0 with budgets := BudgetState.empty }
     let st := mkSignedAction (.transfer 1 10 20 1) 10 esDeny
-    match runtimeStep cfg esDeny 0 st with
+    match runtimeStep cfg esDeny 0 (priced st) with
     | .error .budgetRejected => pure ()
     | .error e => throw <| IO.userError s!"expected budgetRejected, got {repr e}"
     | .ok _ => throw <| IO.userError "BUG: an unpaid action was admitted"
@@ -219,7 +219,7 @@ def faultProofOnlyExcludesBulk : TestCase := {
       "without the flag the bulk action is the logged one"
     -- The binary's table: fault-proof-only and bridge-backed.
     let binCfg : RuntimeConfig :=
-      { cfg with policy := (Bridge.binaryTable none none).toPolicy }
+      { cfg with policy := Bridge.binaryTable.toPolicy }
     match runtimeStep binCfg es0 0 bulk with
     | .error .notAdmissible => pure ()
     | _ => throw <| IO.userError "BUG: the binary's table admitted distributeOthers"

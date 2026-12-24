@@ -269,9 +269,9 @@ inductive Action
 
       Fields:
         * `fromResource` / `toResource` — the swap pair.
-        * `user`         — the swapping actor.  The deployment
-                            `AuthorityPolicy` binds `user = signer`
-                            (`Bridge.reserveSwapUserBinding`), so a
+        * `user`         — the swapping actor.  The binary's
+                            policy table binds `user = signer`
+                            (`Bridge.signerBinding`), so a
                             third party cannot name someone else.
         * `amountIn`     — the user's input, debited at `fromResource`.
         * `minAmountOut` — the user's slippage floor; the law refuses
@@ -280,7 +280,7 @@ inductive Action
                             field (the `reclaimAmmReserves` pattern)
                             and pinned to the canonical
                             `Bridge.ammReserveActor` by the same
-                            `reserveSwapUserBinding` policy — an
+                            `signerBinding` — an
                             unpinned field would let a signer name an
                             arbitrary VICTIM as the swap counterparty.
 
@@ -291,6 +291,10 @@ inductive Action
       26 to 31 (`Governance.RoomAction.tag`).  Its effect on the rooms is
       `Governance.RoomAction.apply`, run by the admission layer. -/
   | room (a : Governance.RoomAction)
+  /-- Sell `units` of the signer's action budget (Genesis Plan §15E, frozen
+      index 32).  The gas pool pays the signer `weiPerBudgetUnit * units`
+      wei of L2 ETH, what buying them put in. -/
+  | sellBudget (units : Nat)
   -- Workstream-LX (LX.17): codegen-managed Lex constructors land
   -- between the fence markers below.  M1's example law (frozen
   -- index 17) deliberately does not extend `Action` — it lives
@@ -298,7 +302,7 @@ inductive Action
   -- M1.  M2 (LX.22 – LX.30) populates this fence as the kernel-
   -- built-in laws are re-expressed in Lex.
   -- Indices 8 to 11, 17, 18 and 21 to 23 are retired and never reused.
-  -- Future Lex-generated ctors (M2+) will append at index 32+.
+  -- Future Lex-generated ctors (M2+) will append at index 33+.
   -- BEGIN LEX-GENERATED (do not edit by hand)
   -- END LEX-GENERATED
   deriving Repr, DecidableEq
@@ -312,7 +316,7 @@ inductive Action
       `proportionalDilute`, `deposit`, `withdraw`, `depositWithFee`,
       `reclaimAmmReserves`, `reserveSwap` → the law of that name;
     * `topUpActionBudget` → a `Laws.transfer` of ETH from `signer` to
-      the gas pool;
+      the gas pool, and `sellBudget` → one back;
     * `freezeResource r` → `Laws.freezeResource r`;
     * the authority-level actions (`replaceKey`, `registerIdentity`,
       the local-policy actions, the room actions) → the kernel no-op
@@ -364,13 +368,15 @@ def Action.toTransition (a : Action) (signer : ActorId) : Transition :=
   -- (four chained balance writes, priced in-kernel off the pre-state)
   -- is fully determined by the action's fields — the signer enters
   -- only through the AuthorityPolicy's `user = signer` binding
-  -- (`Bridge.reserveSwapUserBinding`), never through the law's
+  -- (`Bridge.signerBinding`), never through the law's
   -- parameters — so it compiles directly to the kernel law.
   | .reserveSwap fr tr user ai mao ra => Laws.reserveSwap fr tr user ai mao ra
   | .room a =>
     match a.payment? with
     | some (r, treasury, recipient, amount) => Laws.transfer r treasury recipient amount
     | none => Laws.freezeResource 0
+  | .sellBudget units =>
+      Laws.transfer 0 Bridge.gasPoolActor signer (weiPerBudgetUnit * units)
   -- Workstream-LX (LX.17): codegen-managed Lex transition
   -- arms land between the fence markers below.  Empty in M1;
   -- populated in M2 once the kernel-built-in laws are re-expressed

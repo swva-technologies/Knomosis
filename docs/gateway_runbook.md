@@ -89,7 +89,6 @@ Secrets (the auth token file) are passed **by path, never argv/env value**.
 | `--listen` (`KNX_GW_LISTEN`) | `127.0.0.1:8080` | HTTP listen address (loopback-safe). |
 | `--max-connections` (`…_MAX_CONNECTIONS`) | `1024` | Cap on simultaneously-active **plaintext** connections; the gateway serves each on its own thread (the spawn-storm DoS bound + concurrency governor). |
 | `--indexer-db` (`…_INDEXER_DB`) | unset → reads `503` | Indexer SQLite path, opened **read-only**. |
-| `--action-cost` (`…_ACTION_COST`) | `1` | Echoed as `/v1/info.actionCost` (**must match the deployment's**, §10). |
 | `--deployment-id` | `""` | `/v1/info` metadata echo. |
 | `--host-addr` (`…_HOST_ADDR`) | unset → submit `503` | Host upstream (loopback plaintext); probed by `/readyz`. |
 | `--host-pool-size` / `--host-max-inflight` | `8` / = pool | Persistent host connections / concurrent-checkout cap. |
@@ -239,7 +238,6 @@ stops the process (without the drain).
 | New SSE connections refused at high fan-out | The configured `--sse-max-streams` cap is reached (a `503` + short `Retry-After`). | Raise `--sse-max-streams` (each live stream is one thread); the no-leak soak confirms slots are never *leaked*.  (The former `tiny_http` task-ceiling, OQ-GW-14, is closed — the own HTTP stack serves each connection on its own thread, so the ceiling is exactly `--sse-max-streams`.) |
 | Startup refuses with a permission error | The `--auth-token-file` is world-readable. | `chmod 600` the token file. |
 | Every request `401` despite a token | No `--auth-token-file` configured (fail-closed) — see the startup warning. | Configure the token file. |
-| `/v1/info.actionCost` differs from what actions are charged | `--action-cost` does not match the deployment (§10). | Set it to the host's value. |
 
 ---
 
@@ -263,7 +261,6 @@ The gateway **cannot** verify these against the live deployment; a mismatch
 silently renders the wrong numbers.  Keep them in lockstep and verify via
 `/v1/info`:
 
-  * `--action-cost` == the deployment's action cost.
   * `--indexer-db` points at the **same** indexer the host/upstreams feed,
     on the **same host** (WAL is host-local), with the **writer live**.
 
@@ -321,8 +318,7 @@ knomosis-gateway --listen 127.0.0.1:8080 \
   --indexer-db /var/lib/knomosis/index.db \
   --host-addr 127.0.0.1:7654 \
   --events-addr 127.0.0.1:7655 \
-  --auth-token-file /etc/knomosis/gw.tokens \
-  --action-cost 5
+  --auth-token-file /etc/knomosis/gw.tokens
 
 # Health / readiness / metadata:
 curl -fsS localhost:8080/healthz

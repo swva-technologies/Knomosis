@@ -46,8 +46,11 @@ def base : ExtendedState :=
   { base          := st
   , nonces        := { next := (∅ : Std.TreeMap ActorId Nonce compare).insert 7 3 }
   , registry      := (∅ : KeyRegistry).insert 7 (ByteArray.mk #[1, 2, 3])
-  , budgets  := (∅ : BudgetState).insert 7 50
-  , actionCost  := 3 }
+  , budgets  := (∅ : BudgetState).insert 7 50 }
+
+/-- `action`, signed by actor 7 and posted by actor 8. -/
+def step (action : Authority.Action) : LedgerAction :=
+  ⟨action, 7, .signed 3 .empty { charge := 1, poster := 8, pay := 1 }⟩
 
 /-- A transfer-shaped write list: debit 7, credit 8, bump the nonce. -/
 def transferWrites : List CellWrite :=
@@ -76,8 +79,7 @@ def tests : List TestCase :=
         let untouched : List CellTag :=
           [ .balance 1 9, .balance 2 7, .nonce 8, .registry 7, .localPolicy 7
           , .bridgeConsumed 3, .bridgePending 4, .bridgeNextWdId
-          , .bridgeBoldTvlCap, .bridgeAmmDisabled, .budget 7
-          , .actionCost ]
+          , .bridgeBoldTvlCap, .bridgeAmmDisabled, .budget 7 ]
         for t in untouched do
           assertEq (expected := (getCellValue base t).toList)
             (actual := (getCellValue es' t).toList)
@@ -129,9 +131,9 @@ def tests : List TestCase :=
     }
   , { name := "stepCellWrites names exactly the declared cells"
     , body := do
-        let action : Authority.Action := .transfer 1 7 8 30
-        let ws := stepCellWrites base base action 7
-        assertEq (expected := (Authority.Action.writeCellsAt base action 7).map (fun t => repr t |>.pretty))
+        let action := step (.transfer 1 7 8 30)
+        let ws := stepCellWrites base base action
+        assertEq (expected := (action.writeCellsAt base).map (fun t => repr t |>.pretty))
           (actual := ws.map (fun w => repr w.1 |>.pretty))
           "write list tags"
         -- Each write carries the POST value, so the list is a
@@ -147,16 +149,16 @@ def tests : List TestCase :=
         -- with the transfer's three cells moved.  Applying the write
         -- list to `base` must reproduce `post` cell-for-cell — and the
         -- root that follows must match.
-        let action : Authority.Action := .transfer 1 7 8 30
+        let action := step (.transfer 1 7 8 30)
         let post := applyCellWrites base
           [ (.balance 1 7, amountCellValue 70)
           , (.balance 1 8, amountCellValue 70)
           , (.nonce 7,     natCellValue 4) ]
-        let rebuilt := applyCellWrites base (stepCellWrites base post action 7)
+        let rebuilt := applyCellWrites base (stepCellWrites base post action)
         let probes : List CellTag :=
           [ .balance 1 7, .balance 1 8, .balance 1 9, .nonce 7, .nonce 8
           , .registry 7, .localPolicy 7, .budget 7, .bridgeNextWdId
-          , .actionCost, .bridgeAmmDisabled ]
+          , .bridgeAmmDisabled ]
         for t in probes do
           assertEq (expected := (getCellValue post t).toList)
             (actual := (getCellValue rebuilt t).toList)
@@ -173,9 +175,9 @@ def tests : List TestCase :=
         -- write list cannot express — the rebuild misses it and the
         -- roots differ.  Without this, "the write set is complete"
         -- would be a hypothesis nothing ever exercised.
-        let action : Authority.Action := .mint 1 7 5
+        let action := step (.mint 1 7 5)
         let post := applyCellWrites base [(.balance 1 8, amountCellValue 999)]
-        let rebuilt := applyCellWrites base (stepCellWrites base post action 7)
+        let rebuilt := applyCellWrites base (stepCellWrites base post action)
         assert ((getCellValue rebuilt (.balance 1 8)).toList
                   != (getCellValue post (.balance 1 8)).toList)
           "the undeclared cell is NOT reproduced"
@@ -193,19 +195,19 @@ def tests : List TestCase :=
         let seeded : ExtendedState :=
           { base with bridge := { base.bridge with nextWdId := 5 } }
         let static := Authority.Action.writeCells wd 7
-        let complete := Authority.Action.writeCellsAt seeded wd 7
+        let complete := (step wd).writeCellsAt seeded
         assert (!static.contains (.bridgePending 5))
           "the static declaration omits the allocated cell"
         assert (complete.contains (.bridgePending 5))
           "the complete set names it, keyed by the pre-state's counter"
         assertEq (expected := static.length + 2) (actual := complete.length)
-          "and adds it and the action cost"
-        -- Every OTHER variant adds the action cost alone.
+          "and adds it and the poster's budget"
+        -- Every OTHER variant adds the poster's budget alone.
         for a in [Authority.Action.transfer 1 7 8 5, .mint 1 7 5, .freezeResource 1,
                   .deposit 1 7 5 3, .reserveSwap 1 2 7 5 1 3] do
-          assertEq (expected := (CellTag.actionCost :: Authority.Action.writeCells a 7).map
+          assertEq (expected := (CellTag.budget 8 :: Authority.Action.writeCells a 7).map
               (fun t => repr t |>.pretty))
-            (actual := (Authority.Action.writeCellsAt seeded a 7).map (fun t => repr t |>.pretty))
+            (actual := ((step a).writeCellsAt seeded).map (fun t => repr t |>.pretty))
             s!"writeCellsAt widened a non-withdraw action: {repr a}"
     }
   , { name := "cell agreement is STRICTLY WEAKER than map agreement"

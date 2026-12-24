@@ -13,7 +13,7 @@
 use std::path::Path;
 use std::time::Duration;
 
-use knomosis_kernel_process::wire::{FollowRequest, Reply, Status, MAX_REQUEST_BYTES};
+use knomosis_kernel_process::wire::{FollowRequest, PostingFees, Reply, Status, MAX_REQUEST_BYTES};
 use knomosis_kernel_process::{KernelCommand, KernelProcess, KernelProcessError, Query};
 
 /// What every script starts with: its frames, and how often it has run.
@@ -141,13 +141,14 @@ fn an_action_after_a_followed_turn_is_counted_from_there() {
     let dir = tempfile::tempdir().unwrap();
     let kernel = kernel(
         dir.path(),
-        "ready $((5 - 2 * runs)); [ $runs = 0 ] && { request 21; \
+        "ready $((5 - 2 * runs)); [ $runs = 0 ] && { request 49; \
          printf '\\000\\000\\000\\006\\0001 0 2'; request FRAME; exit 1; }; request 1",
     );
     let nothing = FollowRequest {
         turn: 0,
         stop: 0,
         lease: 60,
+        fees: PostingFees::default(),
         entries: Vec::new(),
         posted: None,
     };

@@ -223,9 +223,6 @@ type BuiltKernel = (Box<dyn Kernel>, Option<Arc<KernelProcess>>);
 fn build_kernel(cfg: &Config) -> Result<BuiltKernel, KernelBuildError> {
     if cfg.use_mock_kernel {
         info!("constructing MockKernel (test / dev mode)");
-        if cfg.action_cost.is_some() {
-            warn!("the MockKernel keeps no budgets; --action-cost has no effect on it");
-        }
         Ok((Box::new(MockKernel::new()), None))
     } else {
         let binary = cfg
@@ -244,8 +241,6 @@ fn build_kernel(cfg: &Config) -> Result<BuiltKernel, KernelBuildError> {
         }
         let settings = KernelSettings {
             deployment_id: cfg.deployment_id.clone(),
-            action_cost: cfg.action_cost,
-            gas_pool: cfg.gas_pool_caps(),
             genesis_keys: cfg.genesis_keys.clone(),
             allow_fallback_crypto: cfg.allow_fallback_crypto,
         };
@@ -318,13 +313,12 @@ mod tests {
     }
 
     /// Budget admission is the Lean kernel's alone: the mock keeps no
-    /// budgets and admits every action, whatever `--action-cost` says.
+    /// budgets and admits every action.
     #[test]
     fn mock_kernel_charges_nothing() {
         let mut cfg = Config::defaults();
         cfg.tcp_listen = Some("127.0.0.1:0".parse().unwrap());
         cfg.use_mock_kernel = true;
-        cfg.action_cost = Some(1);
         cfg.validate().unwrap();
         let kernel = build_kernel(&cfg).unwrap().0;
         let sa = transfer_signed_action(10);

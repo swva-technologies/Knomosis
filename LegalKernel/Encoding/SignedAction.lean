@@ -203,7 +203,7 @@ theorem action_encode_length_le (a : Action) (hbounded : Action.fieldsBounded a)
     the width gate, with a wire signature, encodes to at most
     `MAX_SIGNED_ACTION_BYTES`. -/
 @[api] theorem signedAction_encode_length_le (st : SignedAction) (es : ExtendedState)
-    (hgate : widthGate st.action es = true)
+    (hgate : widthGate st es = true)
     (hsig : st.sig.size = wireSignatureSize) :
     (Encodable.encode (T := SignedAction) st).length ≤ MAX_SIGNED_ACTION_BYTES := by
   simp only [widthGate, widthGateAt, Bool.and_eq_true, decide_eq_true_eq] at hgate

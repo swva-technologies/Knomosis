@@ -141,11 +141,6 @@ def Event.encode : Event → Stream
       Encodable.encode (T := Nat) signer.toNat ++
       Encodable.encode (T := Nat) units ++
       encodeAmount amount
-  | .gasPoolClaim resource sequencer amount =>
-      Encodable.encode (T := Nat) 18 ++
-      Encodable.encode (T := Nat) resource.toNat ++
-      Encodable.encode (T := Nat) sequencer.toNat ++
-      encodeAmount amount
   | .budgetConsumed actor amount =>
       Encodable.encode (T := Nat) 20 ++
       Encodable.encode (T := Nat) actor.toNat ++
@@ -174,6 +169,15 @@ def Event.encode : Event → Stream
       Encodable.encode (T := Nat) (a.tag - 1) ++
       Encodable.encode (T := Nat) signer.toNat ++
       RoomAction.encodeFields a
+  | .posterPaid poster units =>
+      Encodable.encode (T := Nat) 31 ++
+      Encodable.encode (T := Nat) poster.toNat ++
+      Encodable.encode (T := Nat) units
+  | .budgetSold seller units amount =>
+      Encodable.encode (T := Nat) 32 ++
+      Encodable.encode (T := Nat) seller.toNat ++
+      Encodable.encode (T := Nat) units ++
+      encodeAmount amount
 
 /-! ## `Event.decode` (§8.9.2)
 
@@ -325,16 +329,6 @@ def Event.decode (s : Stream) : Except DecodeError (Event × Stream) :=
         | .error e => .error e
       | .error e => .error e
     | .error e => .error e
-  | .ok (18, s₁) =>
-    match Action.readUInt64Field s₁ with
-    | .ok (resource, s₂) =>
-      match Action.readUInt64Field s₂ with
-      | .ok (sequencer, s₃) =>
-        match Action.readAmountField s₃ with
-        | .ok (amount, s₄) => .ok (.gasPoolClaim resource sequencer amount, s₄)
-        | .error e => .error e
-      | .error e => .error e
-    | .error e => .error e
   | .ok (20, s₁) =>
     match Action.readUInt64Field s₁ with
     | .ok (actor, s₂) =>
@@ -391,6 +385,15 @@ def Event.decode (s : Stream) : Except DecodeError (Event × Stream) :=
         | .error e => .error e
       | .error e => .error e
     | .error e => .error e
+  | .ok (31, s₁) => do
+    let (poster, s₂) ← Action.readUInt64Field s₁
+    let (units, s₃) ← Action.readNatField s₂
+    return (.posterPaid poster units, s₃)
+  | .ok (32, s₁) => do
+    let (seller, s₂) ← Action.readUInt64Field s₁
+    let (units, s₃) ← Action.readNatField s₂
+    let (amount, s₄) ← Action.readAmountField s₃
+    return (.budgetSold seller units amount, s₄)
   | .ok (n, s₁) =>
     if 25 ≤ n ∧ n ≤ 30 then do
       let (signer, s₂) ← Action.readUInt64Field s₁
@@ -433,12 +436,13 @@ theorem Event.tag_matches_encode_tag (e : Event) :
   | localPolicyRevoked _                => exact ⟨_, rfl⟩
   | depositWithFeeCredited _ _ _ _ _    => exact ⟨_, rfl⟩
   | actionBudgetTopUp _ _ _ _           => exact ⟨_, rfl⟩
-  | gasPoolClaim _ _ _                  => exact ⟨_, rfl⟩
   | budgetConsumed _ _                  => exact ⟨_, rfl⟩
   | ammReservesReclaimed _ _ _ _        => exact ⟨_, rfl⟩
   | reserveSwapExecuted _ _ _ _ _ _     => exact ⟨_, rfl⟩
   | reserveSeeded _ _ _ _               => exact ⟨_, rfl⟩
   | room _ _                            => exact ⟨_, rfl⟩
+  | posterPaid _ _                      => exact ⟨_, rfl⟩
+  | budgetSold _ _ _                    => exact ⟨_, rfl⟩
 
 end Encoding
 end LegalKernel

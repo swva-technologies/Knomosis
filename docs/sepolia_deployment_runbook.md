@@ -110,11 +110,11 @@ Every fund-holding constructor value is **deployment-immutable**. Size them
 with the calibration harness before the broadcast:
 
 ```bash
-python3 scripts/economic_simulation.py       # IC-7
+python3 scripts/economic_simulation.py       # IC-6, IC-7
 ```
 
 Then set the environment for the deploy per `docs/deployment_parameters.md`
-(claim bond, sequencer stake, TVL cap, fee band, drain caps).
+(claim bond, sequencer stake, TVL cap, fee band).
 The deploy script's env vars are enumerated in §4; every one has a
 testnet-sane default, so a bare dry-run runs with zero env, but a real
 deployment should set the actor addresses and the sized economics explicitly.
@@ -367,12 +367,16 @@ different one, and `knomosis-replay` rebuilds it from that file.
 Daemon roles + the exact per-daemon flags are in
 `docs/dev_history/rust_host_runtime_plan.md` and each crate's `--help`.
 
-**Action budgets.**  Every actor but the bridge pays for its actions from
-a prepaid budget that starts at zero: `ACTION_COST` units an action
-(default 1), one unit per gwei of ETH.  A user gets units from the fee of
-an ETH deposit, from ETH sent along with a token deposit, or by signing
-`topUpActionBudget` with L2 ETH.  Set `ACTION_COST` before the first
-start: it seeds the genesis state, so it is fixed for the life of the log.
+**Action budgets.**  A signed action pays for its slots from its signer's
+prepaid budget, which starts at zero: one unit is 1 gwei of ETH, and L1's
+fees fix the price of a slot (`docs/abi.md` §10.2.3).  A user gets units from
+the fee of an ETH deposit, from ETH sent along with a token deposit, or by
+signing `topUpActionBudget` with L2 ETH.
+
+**The key that posts.**  The address of `SEQUENCER_KEY_FILE` is paid into its
+account on the ledger, so it needs one before the stack starts: make a deposit
+from it, or queue an action in `KnomosisInbox`.  `knomosis-l1` refuses to
+start otherwise.
 
 ---
 
@@ -414,7 +418,7 @@ server-to-server topology (§7.1) is preferred.
 | Method + path | Purpose |
 |---------------|---------|
 | `GET /readyz` | readiness (auth-exempt) — 200 once host+subscribe+indexer are reachable |
-| `GET /v1/info` | deploymentId, admission stage, wire-protocol versions, indexer cursor, action cost |
+| `GET /v1/info` | deploymentId, admission stage, wire-protocol versions, indexer cursor |
 | `GET /v1/addresses/{address}`, `GET /v1/actors/{id}` | an account: signer address and next nonce |
 | `GET /v1/rooms/{room}` · `…/proposals/{proposal}` | a governed room; a proposal and its tally |
 | `GET /v1/actors/{id}/balances` · `…/balances/{resource}` | per-actor balances (ETag/304 revalidation) |

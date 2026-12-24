@@ -352,43 +352,20 @@ def Consistent (b : AddressBook) : Prop :=
 
 /-! ## Constructors and accessors -/
 
-/-- The empty address book.  Both maps are empty; `nextActorId` is
-    `4` so that any assigned id is strictly greater than `3`, leaving
-    `ActorId`s `0` / `1` / `2` / `3` reserved for `Bridge.bridgeActor` /
-    `Bridge.gasPoolActor` / `Bridge.sequencerActor` /
-    `Bridge.ammReserveActor` respectively (§6.3 + Workstream GP.7.1 +
-    GP.11.5).  The first user-registered identity a fresh deployment
-    assigns is therefore `ActorId 4`.  None of the reserved actors is
-    registered here; deployments register the bridge's identity in
-    `KeyRegistry` directly at bootstrap time, and — when a deployment
-    needs them — the gas-pool / sequencer / AMM-reserve slots are
-    populated by its genesis configuration (Workstream GP.7.4), not by
-    `assign`. -/
+/-- The empty address book.  Both maps are empty; `nextActorId` is `4`,
+    so an assigned id is never one of the reserved actors' (`bridgeActor`
+    `0`, `gasPoolActor` `1`, `ammReserveActor` `3`) nor the hole `2`.  No
+    reserved actor is registered here: a deployment registers the bridge's
+    identity at bootstrap, and nobody signs for the other two. -/
 def empty : AddressBook where
   forward     := ∅
   reverse     := ∅
-  nextActorId := 4  -- reserve 0/1/2/3 for bridge / gasPool / sequencer /
-                    -- ammReserve actors (§6.3 + GP.7.1 + GP.11.5)
+  nextActorId := 4
 
-/-- GP.7.1 + GP.11.5 — the genesis `AddressBook.empty.nextActorId` is `4`,
-    reserving `ActorId`s `0` / `1` / `2` / `3` for `Bridge.bridgeActor` /
-    `Bridge.gasPoolActor` / `Bridge.sequencerActor` /
-    `Bridge.ammReserveActor` respectively.
-    Because a fresh `assign` returns exactly the current `nextActorId`
-    (`assign_eq_of_lookup_none`) and only ever bumps the counter upward
-    by one (`assign_fresh_actorId`), no user-registered identity built
-    up via an `empty` + `assign` chain can ever collide with a reserved
-    slot; the first user actor a fresh deployment registers is
-    `ActorId 4`.
-
-    This is the genesis half of the GP.7.1 + GP.11.5 reservation; the
-    pairwise-distinctness of the four reserved actors is pinned by
-    `Bridge.gasPoolActor_ne_bridgeActor`,
-    `Bridge.sequencerActor_ne_bridgeActor`,
-    `Bridge.sequencerActor_ne_gasPoolActor`,
-    `Bridge.ammReserveActor_ne_bridgeActor`,
-    `Bridge.ammReserveActor_ne_gasPoolActor`, and
-    `Bridge.ammReserveActor_ne_sequencerActor`. -/
+/-- The first number that a user gets is `4`.  A fresh `assign` returns
+    exactly the current `nextActorId` (`assign_eq_of_lookup_none`) and only
+    ever moves it up (`assign_fresh_actorId`), so no user can hold a
+    reserved actor's number. -/
 theorem addressBook_empty_nextActorId : empty.nextActorId = 4 := rfl
 
 /-- Look up the `ActorId` assigned to an Ethereum address. -/
@@ -701,94 +678,27 @@ end AddressBook
 authority that signs every L1-derived Knomosis action.
 
 The reservation is operational: `AddressBook.empty.nextActorId = 4`
-(post-GP.11.5), so addresses assigned via `assign` get `id ≥ 4`,
-leaving ids `0` / `1` / `2` / `3` exclusively for the bridge / gas-pool /
-sequencer / AMM-reserve actors.  No structural enforcement is needed; the
-convention plus the runtime adaptor's discipline suffice. -/
+so addresses assigned via `assign` get `id ≥ 4`.  No structural
+enforcement is needed. -/
 
-/-- The bridge actor's `ActorId`.  Fixed at `0` so that the
-    `AddressBook`'s assigned ids (starting from `4` post-GP.11.5)
-    never collide with the bridge actor's slot. -/
+/-- The bridge actor's `ActorId`. -/
 def bridgeActor : ActorId := 0
 
-/-! ## Reserved gas-pool actors (GP.7.1)
+/-! ## The two accounts that nobody signs for
 
-Workstream GP.7.1 reserves two `ActorId` slots immediately after the
-bridge actor:
+`Bridge.binaryTable` refuses every action that either of them would sign,
+and no L2 action registers a key for them.  `ActorId 2` is a permanent
+hole: it named a sequencer's account, and whoever posts a turn is now paid
+at their own. -/
 
-  * `gasPoolActor` (`ActorId 1`) accumulates the deposit fee-split
-    revenue and the per-actor budget top-up payments at both
-    `ResourceId 0` (ETH) and `ResourceId 1` (BOLD).  Its outflow is
-    bounded by the canonical `gasPoolPolicy` (GP.7.2): it may only
-    `transfer` to `sequencerActor`, capped per action; the drain
-    bound over a trace is the inductive GP.7.3 theorem.
-
-  * `sequencerActor` (`ActorId 2`) is the deployment's sequencer key:
-    the sole authorised recipient of `gasPoolActor` outflow, and the
-    actor that submits L2 state roots to L1.
-
-Like the bridge actor, the reservation is operational — the genesis
-`AddressBook.empty.nextActorId` advances to `4` (post-GP.11.5;
-`AddressBook.addressBook_empty_nextActorId`), so an `empty` + `assign`
-chain never issues a reserved slot to a user-registered identity.  The
-reserved actors are pairwise distinct (the disjointness theorems
-below), which the GP.7.2 `gasPoolPolicy` relies on: the pool's
-recipient restriction is only meaningful when `sequencerActor` is a
-*different* actor than `gasPoolActor`. -/
-
-/-- The reserved `ActorId` of the gas-pool actor (Workstream GP.7.1).
-    Holds the deposit fee-split skim and the per-actor budget top-up
-    payments; its outflow is bounded by the canonical `gasPoolPolicy`
-    (GP.7.2), which permits only capped `transfer`s to
-    `sequencerActor`.
-
-    Fixed at `1`, the first slot after the bridge actor.  The genesis
-    `AddressBook.empty.nextActorId` advances to `4` (post-GP.11.5;
-    `AddressBook.addressBook_empty_nextActorId`) so this slot is never
-    issued to a user-registered identity. -/
+/-- The gas pool.  It holds the ETH behind every unspent budget unit
+    (`pool_covers_unspent_budget`): deposits and top-ups pay it, and it pays
+    out only for units that `sellBudget` takes back. -/
 def gasPoolActor : ActorId := 1
 
-/-- The reserved `ActorId` of the sequencer actor (Workstream GP.7.1).
-    The only authorised recipient of `gasPoolActor` outflow under the
-    canonical `gasPoolPolicy` (GP.7.2): the sequencer claims accrued
-    gas-pool revenue (L1-gas reimbursement) and submits L2 state roots
-    to L1.
-
-    Fixed at `2`, the second reserved slot after the bridge actor. -/
-def sequencerActor : ActorId := 2
-
-/-! ## Reserved AMM-reserve actor (GP.11.5)
-
-Workstream GP.11.5 reserves a third deployment slot after the bridge
-actor — the L2-side counterpart of the L1 `KnomosisBridge`'s
-`ammReserveEth` / `ammReserveBold` storage slots (GP.11.1 / GP.11.2 /
-GP.11.3):
-
-  * `ammReserveActor` (`ActorId 3`) holds the L2 reflection of the L1
-    bridge's embedded ETH↔BOLD AMM liquidity at both `ResourceId 0`
-    (ETH) and `ResourceId 1` (BOLD).  Its balances are mutated only by
-    bridge-attested `ammSwap` actions (frozen `Action` index 23): an
-    `ammSwap` credits this actor at the swap's `fromResource` and debits
-    it at the `toResource`, mirroring the on-chain reserve update.
-
-Like the GP.7.1 slots, the reservation is operational: the genesis
-`AddressBook.empty.nextActorId` advances a further step (`3 → 4`;
-`AddressBook.addressBook_empty_nextActorId`), so an `empty` + `assign`
-chain never issues `ActorId 3` to a user-registered identity.  The slot
-is provably distinct from the three GP.7.1 reserved actors (the
-disjointness theorems below). -/
-
-/-- The reserved `ActorId` of the AMM-reserve actor (Workstream GP.11.5).
-    Holds the L2 reflection of the L1 bridge's embedded ETH↔BOLD AMM
-    liquidity (`ammReserveEth` / `ammReserveBold`) at both `ResourceId 0`
-    (ETH) and `ResourceId 1` (BOLD).  Its balances are mutated only by
-    bridge-attested `ammSwap` actions (frozen `Action` index 23); no
-    other action targets this actor.
-
-    Fixed at `3`, the third reserved slot after the bridge actor.  The
-    genesis `AddressBook.empty.nextActorId` advances to `4` (post-GP.11.5;
-    `AddressBook.addressBook_empty_nextActorId`) so this slot is never
-    issued to a user-registered identity. -/
+/-- The swap pool's reserves, in ETH (`ResourceId 0`) and BOLD
+    (`ResourceId 1`).  Deposits seed them and `reserveSwap` trades against
+    them. -/
 def ammReserveActor : ActorId := 3
 
 

@@ -23,18 +23,18 @@ contract KnomosisInboxTest is InboxTestBase {
         bytes32 opening = keccak256("the turn's opening block");
         _goto(61 * 30 + 7);
         vm.setBlockhash(start + 61 * 30, opening);
-        _postNow(61, 130);
+        _postNow(61, 1037);
 
         KnomosisInbox.Posting memory p = records[61];
         assertEq(p.turn, 61);
-        assertEq(p.segments, 130);
-        assertEq(p.poster, odd);
+        assertEq(p.slots, 1037);
+        assertEq(p.poster, 0, "an address without an account");
         assertEq(p.blobs.length, 2);
         assertEq(p.baseFee, 9 gwei);
         assertEq(p.blobBaseFee, block.blobbasefee);
         assertGt(p.blobBaseFee, 1 gwei);
         assertEq(p.opening, opening);
-        assertEq(inbox.slots(61), 1040);
+        assertEq(inbox.slots(61), 1037);
         assertTrue(inbox.hasBatch(1));
         assertFalse(inbox.hasBatch(0));
 
@@ -42,12 +42,30 @@ contract KnomosisInboxTest is InboxTestBase {
         bytes memory record = _record(61);
         _assertBatch(inbox.batch(61, 0, record), p.blobs[0], 0, 1024);
         _assertBatch(inbox.batch(61, 1023, record), p.blobs[0], 0, 1024);
-        _assertBatch(inbox.batch(61, 1024, record), p.blobs[1], 1024, 1040);
-        _assertBatch(inbox.batch(61, 1040, ""), 0, 1040, 3272);
+        _assertBatch(inbox.batch(61, 1024, record), p.blobs[1], 1024, 1037);
+        _assertBatch(inbox.batch(61, 1037, ""), 0, 1037, 3272);
+        IKnomosisInbox.Batch memory b = inbox.batch(61, 1024, record);
+        assertEq(b.posting, 1037, "of both blobs");
+        assertEq(b.baseFee, p.baseFee);
+        assertEq(b.blobBaseFee, p.blobBaseFee);
+        assertEq(inbox.batch(61, 1037, "").posting, 0);
         // The turn beside it is empty, and that needs no record.
         _assertBatch(inbox.batch(60, 0, ""), 0, 0, 3272);
         vm.expectRevert(KnomosisInbox.NoSuchSlot.selector);
         inbox.batch(61, 3272, "");
+    }
+
+    /// A poster that queued something once has an account, and is paid there.
+    function test_the_record_names_the_posters_account() public {
+        _drawFor(1);
+        vm.fee(0);
+        vm.prank(even);
+        inbox.enqueue(hex"0300", 1000);
+        assertEq(inbox.accountOf(even), 4);
+        _post(66, 3);
+        assertEq(records[66].poster, 4);
+        _goto(68 * 30);
+        assertEq(inbox.batch(66, 0, _record(66)).account, 4);
     }
 
     function test_only_the_true_record_opens_a_batch() public {
@@ -106,18 +124,18 @@ contract KnomosisInboxTest is InboxTestBase {
         inbox.post(0, 1);
     }
 
-    function test_blobs_and_segments_agree() public {
+    function test_blobs_and_slots_agree() public {
         _drawFor(1);
         _goto(60 * 30 + 1);
         vm.startPrank(even);
-        uint256[4] memory segments = [uint256(0), 128, 257, 410];
+        uint256[4] memory slots = [uint256(0), 1024, 2049, 3273];
         uint256[4] memory blobs = [uint256(1), 2, 2, 4];
         for (uint256 i = 0; i < 4; ++i) {
             vm.blobhashes(_blobs(1, blobs[i]));
             vm.expectRevert(KnomosisInbox.WrongBlobs.selector);
-            inbox.post(60, segments[i]);
+            inbox.post(60, slots[i]);
         }
-        inbox.post(60, 409);
+        inbox.post(60, 3272);
         assertEq(inbox.slots(60), 3272);
     }
 
@@ -164,7 +182,7 @@ contract KnomosisInboxTest is InboxTestBase {
 
     function test_an_old_posting_never_passes_for_a_new_one() public {
         _drawFor(1);
-        _post(60, 5);
+        _post(60, 37);
         _claimAndSettle(1, 1);
         _settleAndDraw(129);
         uint256 later = 129 * 60;
@@ -172,12 +190,12 @@ contract KnomosisInboxTest is InboxTestBase {
         // One lap on nothing was posted yet, and the old one is still there.
         assertEq(inbox.slots(later), 0);
         assertFalse(inbox.hasBatch(129));
-        assertEq(inbox.slots(60), 40);
+        assertEq(inbox.slots(60), 37);
         _goto((later + 1) * 30 + 25);
         _assertBatch(inbox.batch(later, 0, _record(60)), 0, 0, 3272);
 
         _post(later, 1);
-        assertEq(inbox.slots(later), 8);
+        assertEq(inbox.slots(later), 1);
         vm.expectRevert(KnomosisInbox.Gone.selector);
         inbox.slots(60);
         vm.expectRevert(KnomosisInbox.Gone.selector);
@@ -221,7 +239,7 @@ contract KnomosisInboxTest is InboxTestBase {
         bytes32 named = blockhash(block.number - 1);
         vm.prank(even);
         vm.expectRevert(KnomosisClaimChain.NotYourBond.selector);
-        chain.claim(0, 1, bytes32(uint256(77)), block.number - 1, named, true);
+        chain.claim(0, 1, bytes32(uint256(2) << 248 | 77), block.number - 1, named, true);
         _claimAndSettle(1, 1);
         assertEq(chain.marker(), 2);
     }
@@ -247,9 +265,9 @@ contract KnomosisInboxTest is InboxTestBase {
     /// A period with postings of 3, 1 and 2 blobs, in turns 60, 70 and 119.
     function _threePostings() internal returns (bytes32[] memory all) {
         _drawFor(1);
-        _post(60, 257);
-        _post(70, 9);
-        _post(119, 256);
+        _post(60, 2049);
+        _post(70, 70);
+        _post(119, 2048);
         all = new bytes32[](6);
         for (uint256 i = 0; i < 6; ++i) {
             all[i] = i < 3

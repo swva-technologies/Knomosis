@@ -22,22 +22,15 @@ Design notes:
     `UInt64`.  `AddressBook.empty.nextActorId = 4` (post-GP.11.5), so
     any address assigned via `assign` gets `id ≥ 4` — none of the
     bridge actor's slot (`0`) nor the reserved `gasPoolActor`
-    (`1`) / `sequencerActor` (`2`) / `ammReserveActor` (`3`) slots are
+    (`1`) and `ammReserveActor` (`3`) slots are
     ever overwritten by a user-registered identity.
 
-  * Workstream GP.7.1 reserves two deployment slots alongside the
-    bridge actor: `gasPoolActor` (`ActorId 1`) holds the gas-pool
-    reserves and `sequencerActor` (`ActorId 2`) is the sole authorised
-    recipient of pool drains under the canonical `gasPoolPolicy`
-    (GP.7.2).  Workstream GP.11.5 reserves a third: `ammReserveActor`
-    (`ActorId 3`) holds the L2 reflection of the L1 bridge's AMM
-    liquidity.  The four reserved actors occupy provably-distinct
-    slots — `gasPoolActor_ne_bridgeActor`,
-    `sequencerActor_ne_bridgeActor`, `sequencerActor_ne_gasPoolActor`,
-    `ammReserveActor_ne_bridgeActor`, `ammReserveActor_ne_gasPoolActor`,
-    `ammReserveActor_ne_sequencerActor` — and the genesis `nextActorId`
-    advance to `4` is pinned by
-    `AddressBook.addressBook_empty_nextActorId`.
+  * Two more slots are reserved: `gasPoolActor` (`ActorId 1`) holds the
+    ETH behind every unspent budget unit, and `ammReserveActor`
+    (`ActorId 3`) holds the swap pool's reserves.  Number `2` is a
+    permanent hole.  The reserved actors occupy provably distinct slots,
+    and `AddressBook.addressBook_empty_nextActorId` pins the first number
+    that a user gets, `4`.
 
   * `bridgePolicy` is the deployment's `AuthorityPolicy` for the
     bridge actor.  It admits exactly the L1-attested action variants:
@@ -116,69 +109,32 @@ open LegalKernel.Authority
 
 /-! ## The reserved actors
 
-The four reserved `ActorId` constants (`bridgeActor`, `gasPoolActor`,
-`sequencerActor`, `ammReserveActor`) are DEFINED in
-`Bridge/AddressBook.lean` — the module that owns the reservation
-narrative (`AddressBook.empty.nextActorId = 4` is what keeps the
-slots un-issuable) and that sits BELOW `Authority.Action` in the
-import graph, so the action compiler can name the canonical slots
-import LegalKernel.Meta.Attributes
-(the Workstream-SB seed leg pins its reserve target that way).  This
-module keeps the pairwise-disjointness theorems, which the policy
-layers consume. -/
-
-/-! ### Reserved-actor disjointness (GP.7.1 + GP.11.5)
-
-The four reserved actors occupy distinct `ActorId` slots: `0`
-(`bridgeActor`), `1` (`gasPoolActor`), `2` (`sequencerActor`), `3`
-(`ammReserveActor`).  The pairwise-distinctness theorems are the
-foundation the GP.7.2 `gasPoolPolicy` and the GP.7.3 drain bound rest on
-— a pool whose only permitted recipient coincided with itself could not
-be drained, and a bridge actor whose L1-attestation authority overlapped
-the pool slot would conflate two distinct trust domains.  The
-`ammReserveActor` disjointness additionally guarantees the AMM-reserve
-ledger is a distinct accounting domain: a `reserveSwap` trades against
-the `ammReserveActor` slot, never the gas-pool or sequencer balances. -/
+The three reserved `ActorId` constants (`bridgeActor`, `gasPoolActor`,
+`ammReserveActor`) are defined in `Bridge/AddressBook.lean`, which sits
+below `Authority.Action` in the import graph, so the action compiler can
+name them.  This module keeps the theorems that they are distinct: an
+actor that was both the gas pool and the swap reserve would count one
+balance twice. -/
 
 /-- GP.7.1 — the gas-pool actor and the bridge actor occupy distinct
     `ActorId` slots (`1 ≠ 0`). -/
 theorem gasPoolActor_ne_bridgeActor : gasPoolActor ≠ bridgeActor := by decide
 
-/-- GP.7.1 — the sequencer actor and the bridge actor occupy distinct
-    `ActorId` slots (`2 ≠ 0`). -/
-theorem sequencerActor_ne_bridgeActor : sequencerActor ≠ bridgeActor := by decide
-
-/-- GP.7.1 — the sequencer actor and the gas-pool actor occupy distinct
-    `ActorId` slots (`2 ≠ 1`).  Load-bearing for the GP.7.2
-    `gasPoolPolicy`: the pool may only drain to a recipient strictly
-    distinct from itself. -/
-theorem sequencerActor_ne_gasPoolActor : sequencerActor ≠ gasPoolActor := by decide
-
 /-- GP.11.5 — the AMM-reserve actor and the bridge actor occupy distinct
     `ActorId` slots (`3 ≠ 0`). -/
 theorem ammReserveActor_ne_bridgeActor : ammReserveActor ≠ bridgeActor := by decide
 
-/-- GP.11.5 — the AMM-reserve actor and the gas-pool actor occupy distinct
-    `ActorId` slots (`3 ≠ 1`).  Guarantees a `reserveSwap` mutates a ledger
-    domain disjoint from the gas pool: the swap never touches
-    `gasPoolActor`'s balances. -/
-theorem ammReserveActor_ne_gasPoolActor : ammReserveActor ≠ gasPoolActor := by decide
-
-/-- GP.11.5 — the AMM-reserve actor and the sequencer actor occupy distinct
-    `ActorId` slots (`3 ≠ 2`). -/
-theorem ammReserveActor_ne_sequencerActor : ammReserveActor ≠ sequencerActor := by decide
-
 /-! ### Reservation guarantee — `assign` never issues a reserved id (GP.7.1 + GP.11.5)
 
-The disjointness theorems above establish that the four reserved
+The disjointness theorems above establish that the three reserved
 `ActorId`s are *distinct*; the theorem below establishes the
 *operational* consequence the genesis advance buys.  Assigning a fresh
 Ethereum address into the genesis `AddressBook` issues
 `AddressBook.empty.nextActorId = 4`
 (`AddressBook.addressBook_empty_nextActorId`), which is none of the
-four reserved actors — so no user-registered identity built by an
+three reserved actors — so no user-registered identity built by an
 `empty` + `assign` chain can ever collide with `bridgeActor`,
-`gasPoolActor`, `sequencerActor`, or `ammReserveActor`.
+`gasPoolActor` or `ammReserveActor`.
 
 The single-step `empty_assign_id_avoids_reserved` below is the headline
 fact for a fresh deployment; the **chain-level promotion** to an arbitrary
@@ -190,23 +146,21 @@ preserved by each step, and implying the safety property — exactly mirroring
 the kernel's own `invariant_preservation`: the reservation lower bound
 `4 ≤ nextActorId.toNat` holds at `empty` and is preserved by every `assign`
 (within the no-overflow regime), so every fresh registration in any reachable
-book issues an id `≥ 4`, distinct from all four reserved slots. -/
+book issues an id `≥ 4`, distinct from all three reserved slots. -/
 
 /-- GP.7.1 + GP.11.5 — assigning a fresh Ethereum address into the genesis
     `AddressBook` issues an `ActorId` distinct from every reserved slot
-    (`bridgeActor` = 0, `gasPoolActor` = 1, `sequencerActor` = 2,
-    `ammReserveActor` = 3).  This is the operational reservation guarantee
+    (`bridgeActor` = 0, `gasPoolActor` = 1, `ammReserveActor` = 3).  This is the operational reservation guarantee
     the genesis `nextActorId` advance to `4` buys: the first user a fresh
     deployment registers is `ActorId 4`
     (`AddressBook.addressBook_empty_nextActorId`), never a reserved actor.
     Proven by reducing `empty.assign` through its fresh-address branch
     (`AddressBook.assign_eq_of_lookup_none`, since the empty book maps no
-    address) to `empty.nextActorId = 4` and deciding the four inequalities
-    `4 ≠ 0 / 1 / 2 / 3`. -/
+    address) to `empty.nextActorId = 4` and deciding the three inequalities
+    `4 ≠ 0 / 1 / 3`. -/
 theorem empty_assign_id_avoids_reserved (addr : EthAddress) :
     (AddressBook.empty.assign addr).snd ≠ bridgeActor ∧
     (AddressBook.empty.assign addr).snd ≠ gasPoolActor ∧
-    (AddressBook.empty.assign addr).snd ≠ sequencerActor ∧
     (AddressBook.empty.assign addr).snd ≠ ammReserveActor := by
   have hnone : AddressBook.empty.forward[addr]? = none :=
     Std.TreeMap.getElem?_emptyc
@@ -216,7 +170,7 @@ theorem empty_assign_id_avoids_reserved (addr : EthAddress) :
     rw [AddressBook.assign_eq_of_lookup_none AddressBook.empty addr hnone]
     rfl
   rw [hsnd]
-  refine ⟨?_, ?_, ?_, ?_⟩ <;> decide
+  refine ⟨?_, ?_, ?_⟩ <;> decide
 
 /-! ### Chain-level reservation guarantee (GP.7.1 + GP.11.5)
 
@@ -232,7 +186,7 @@ reservation lower bound `4 ≤ nextActorId.toNat`:
      `0`, a reserved slot, which the Rust adaptor's `try_assign` overflow
      guard rejects).
   3. `fresh_assign_avoids_reserved` — under the invariant, any fresh
-     registration issues an id distinct from all four reserved slots.
+     registration issues an id distinct from all three reserved slots.
 
 Composed by induction over a chain, (1) + (2) give `4 ≤ nextActorId.toNat`
 in every reachable book, and (3) then gives that no fresh registration in
@@ -241,8 +195,7 @@ guarantee, not just the single-step one. -/
 
 /-- GP.7.1 + GP.11.5 — the genesis book satisfies the reservation lower
     bound: `4 ≤ AddressBook.empty.nextActorId.toNat`.  Every reserved slot
-    (`bridgeActor` 0 / `gasPoolActor` 1 / `sequencerActor` 2 /
-    `ammReserveActor` 3) has `toNat < 4`, so the bound says the genesis
+    (`bridgeActor` 0 / `gasPoolActor` 1 / `ammReserveActor` 3) has `toNat < 4`, so the bound says the genesis
     counter sits strictly above all of them.  The base case of the
     chain-level reservation induction. -/
 theorem empty_nextActorId_ge_reserved :
@@ -270,7 +223,7 @@ theorem assign_preserves_reserved_invariant
     reservation invariant `4 ≤ b.nextActorId.toNat`, assigning a **fresh**
     address into *any* book `b` (not only `empty`) issues an `ActorId`
     distinct from every reserved slot (`bridgeActor` 0 / `gasPoolActor` 1 /
-    `sequencerActor` 2 / `ammReserveActor` 3).
+    `ammReserveActor` 3).
 
     This generalises `empty_assign_id_avoids_reserved` from the genesis book
     to any reachable book: a fresh `assign` issues exactly `b.nextActorId`
@@ -285,7 +238,6 @@ theorem fresh_assign_avoids_reserved
     (hInv : 4 ≤ b.nextActorId.toNat) (hFresh : b.lookup addr = none) :
     (b.assign addr).snd ≠ bridgeActor ∧
     (b.assign addr).snd ≠ gasPoolActor ∧
-    (b.assign addr).snd ≠ sequencerActor ∧
     (b.assign addr).snd ≠ ammReserveActor := by
   -- A fresh `assign` issues exactly `b.nextActorId`.
   have hsnd : (b.assign addr).snd = b.nextActorId :=
@@ -293,7 +245,7 @@ theorem fresh_assign_avoids_reserved
   -- The issued id therefore inherits the `≥ 4` lower bound.
   have hge : 4 ≤ (b.assign addr).snd.toNat := by rw [hsnd]; exact hInv
   -- Each reserved actor has `toNat < 4`, so the issued id differs from it.
-  refine ⟨?_, ?_, ?_, ?_⟩ <;>
+  refine ⟨?_, ?_, ?_⟩ <;>
     · intro h
       rw [h] at hge
       exact absurd hge (by decide)
@@ -364,6 +316,7 @@ def bridgeAuthorizedAction : Action → Bool
   | .revokeLocalPolicy            => false
   -- A top-up is the user's own purchase, never a bridge attestation.
   | .topUpActionBudget _ _        => false
+  | .sellBudget _                 => false
   -- Rooms are run by their members and officers.
   | .room _                       => false
   -- Index 23 (`ammSwap`) is RETIRED with the excised L1 embedded AMM;
@@ -378,8 +331,8 @@ def bridgeAuthorizedAction : Action → Bool
   | .reclaimAmmReserves _ _ _ _   => true
   -- Workstream SB: `reserveSwap` (index 25) is USER-initiated — a
   -- user trades their own balance against the AMM reserve, priced
-  -- in-kernel, under the deployment `AuthorityPolicy`'s
-  -- `user = signer` binding (`reserveSwapUserBinding`).  It is never
+  -- in-kernel, under the policy table's `user = signer` binding
+  -- (`signerBinding`).  It is never
   -- a bridge attestation: the bridge has no role in an L2-native
   -- swap, and authorising it here would let a compromised bridge
   -- key trade against the reserve in an arbitrary user's name.
@@ -719,8 +672,6 @@ theorem bridgePolicy_rejects_non_bridgeable
 example : bridgeActor = (0 : ActorId) := rfl
 
 example : gasPoolActor = (1 : ActorId) := rfl
-
-example : sequencerActor = (2 : ActorId) := rfl
 
 example : ammReserveActor = (3 : ActorId) := rfl
 

@@ -8,7 +8,7 @@
 -/
 
 
-import LegalKernel.Bridge.PoolDrainBound
+import LegalKernel.Bridge.GasPoolCover
 import LegalKernel.Runtime.CanonicalReachable
 import LegalKernel.Runtime.ReplayProtection
 
@@ -186,7 +186,7 @@ private theorem runtimeStep_proposal {cfg : RuntimeConfig} {es es' : ExtendedSta
       es'.governance.proposal? room n = some p) ∧
     (∀ p, es'.governance.proposal? room n = some p → p.outcome = .enacted →
       es.governance.proposal? room n = some p ∨ p.passes) := by
-  obtain ⟨_, _, _, _, _, _, _, hg⟩ := runtimeStep_fields cfg es es' idx st hok
+  obtain ⟨_, _, _, _, _, _, hg⟩ := runtimeStep_fields cfg es es' idx st hok
   obtain ⟨action, signer, origin⟩ := st
   cases action with
   | room a => exact apply_proposal hg room n origin
@@ -202,7 +202,7 @@ private theorem runtimeStep_vote {cfg : RuntimeConfig} {es es' : ExtendedState}
       (es'.governance.vote? k.1 k.2.1 k.2.2).isSome) ∧
     ∀ k : RoomId × ProposalId × ActorId, (es.governance.vote? k.1 k.2.1 k.2.2).isSome →
       (es'.governance.vote? k.1 k.2.1 k.2.2).isSome := by
-  obtain ⟨_, _, _, _, _, _, _, hg⟩ := runtimeStep_fields cfg es es' idx st hok
+  obtain ⟨_, _, _, _, _, _, hg⟩ := runtimeStep_fields cfg es es' idx st hok
   obtain ⟨action, signer, origin⟩ := st
   cases action with
   | room a =>
@@ -319,7 +319,7 @@ private structure RoomsNumbered (g : GovernanceState) : Prop where
 private theorem runtimeStep_numbered {cfg : RuntimeConfig} {es es' : ExtendedState}
     {idx : Nat} {st : LedgerAction} (hok : runtimeStep cfg es idx st = .ok es')
     (h : RoomsNumbered es.governance) : RoomsNumbered es'.governance := by
-  obtain ⟨_, _, _, _, _, _, _, hg⟩ := runtimeStep_fields cfg es es' idx st hok
+  obtain ⟨_, _, _, _, _, _, hg⟩ := runtimeStep_fields cfg es es' idx st hok
   obtain ⟨action, signer, origin⟩ := st
   cases action with
   | room a =>
@@ -362,7 +362,7 @@ private theorem runtimeStep_payout {cfg : RuntimeConfig} {es es' : ExtendedState
     (hok : runtimeStep cfg es idx ⟨.room (.enact room n effect), signer, origin⟩ = .ok es') :
     ∃ pr, es.governance.proposal? room n = some pr ∧ pr.outcome = .pending ∧
       es'.governance.proposal? room n = some { pr with outcome := .enacted } := by
-  obtain ⟨_, _, _, _, _, _, _, hg⟩ := runtimeStep_fields cfg es es' idx _ hok
+  obtain ⟨_, _, _, _, _, _, hg⟩ := runtimeStep_fields cfg es es' idx _ hok
   replace hg : (RoomAction.enact room n effect).apply _ signer _ = _ := hg
   cases effect
   all_goals
@@ -408,7 +408,7 @@ private theorem runtimeStep_treasury {cfg : RuntimeConfig} {es es' : ExtendedSta
     (r : ResourceId) :
     getBalance es.base r (treasuryOf room) ≤ getBalance es'.base r (treasuryOf room) +
       ((payoutFrom room r st).map Prod.snd).getD 0 := by
-  obtain ⟨hbase, _, _, _, _, _, _, hg⟩ := runtimeStep_fields cfg es es' idx st hok
+  obtain ⟨hbase, _, _, _, _, _, hg⟩ := runtimeStep_fields cfg es es' idx st hok
   rw [hbase]
   have hfree (h : (r, treasuryOf room) ∉ st.action.debits st.signer) :=
     Nat.le_trans (balance_nondecreasing_of_not_debited es.base st.action st.signer r _ h)
@@ -517,7 +517,7 @@ theorem treasury_outflow_requires_enactment (cfg : RuntimeConfig) (p : ReplayPoi
     · split
       · next es' hok =>
         refine ih _ ?_
-        obtain ⟨_, _, _, hreg, _, _, _, hg⟩ := runtimeStep_fields cfg _ _ _ _ hok
+        obtain ⟨_, _, _, hreg, _, _, hg⟩ := runtimeStep_fields cfg _ _ _ _ hok
         rw [hreg]
         obtain ⟨action, signer, origin⟩ := st
         cases action with

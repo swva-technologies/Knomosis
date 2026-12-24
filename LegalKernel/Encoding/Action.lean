@@ -55,6 +55,8 @@ The constructor-tag map (frozen):
   | 23  | RETIRED (`ammSwap`)  | the excised L1-AMM mirror — the decoder refuses tag 23; never reuse |
   | 24  | `reclaimAmmReserves` | `r`, `amount`, `reserveActor`, `poolActor`              |
   | 25  | `reserveSwap`        | `fromResource`, `toResource`, `user`, `amountIn`, `minAmountOut`, `reserveActor` |
+  | 26 to 31 | `room`          | the `RoomAction`'s own (`Encoding.Governance`)          |
+  | 32  | `sellBudget`         | `units`                                                 |
 
 The `Action.fieldsBounded` predicate captures the canonical-encoding
 bound on every numeric field: `< 2^256` for the wei-denominated amount
@@ -131,6 +133,7 @@ def Action.fieldsBounded : Action → Prop
       depositId < 256 ^ 8 ∧ seedAmount < 256 ^ 32
   | .topUpActionBudget recipient units =>
       recipient.toNat < 256 ^ 8 ∧ units < 256 ^ 8
+  | .sellBudget units => units < 256 ^ 8
   -- Workstream GP (GP.11.10): reclaimAmmReserves.
   | .reclaimAmmReserves r amount reserveActor poolActor =>
       r.toNat < 256 ^ 8 ∧ amount < 256 ^ 32 ∧
@@ -236,6 +239,8 @@ def Action.encode : Action → Stream
       Encodable.encode (T := Nat) 20 ++
       Encodable.encode (T := Nat) recipient.toNat ++
       Encodable.encode (T := Nat) units
+  | .sellBudget units =>
+      Encodable.encode (T := Nat) 32 ++ Encodable.encode (T := Nat) units
   -- Tags 21 to 23 are RETIRED: no encode arm, and the decoder refuses
   -- them below.
   -- Workstream GP (GP.11.10): reclaimAmmReserves.
@@ -457,6 +462,10 @@ def Action.decode (s : Stream) : Except DecodeError (Action × Stream) :=
       match Action.readNatField s₂ with
       | .ok (units, s₃) => .ok (.topUpActionBudget recipient units, s₃)
       | .error e => .error e
+    | .error e => .error e
+  | .ok (32, s₁) =>
+    match Action.readNatField s₁ with
+    | .ok (units, s₂) => .ok (.sellBudget units, s₂)
     | .error e => .error e
   -- Tags 21 to 23 are RETIRED: they fall through to the unknown-tag
   -- refusal below, exactly like a never-assigned tag.
@@ -805,6 +814,13 @@ theorem action_roundtrip (a : Action) (rest : Stream) (h : Action.fieldsBounded 
     rw [readNatField_roundtrip depositId _ h4]
     dsimp only
     rw [readAmountField_roundtrip seedAmount rest h5]
+  | sellBudget units =>
+    show Action.decode (Action.encode (.sellBudget units) ++ rest) = .ok (_, rest)
+    unfold Action.encode Action.decode
+    simp only [List.append_assoc]
+    rw [nat_roundtrip 32 _ (by decide)]
+    dsimp only
+    rw [readNatField_roundtrip units rest h]
   | topUpActionBudget recipient units =>
     obtain ⟨_, h2⟩ := h
     show Action.decode (Action.encode (.topUpActionBudget recipient units) ++ rest)
@@ -950,6 +966,7 @@ theorem Action.tag_matches_encode_tag (a : Action) :
   | reclaimAmmReserves _ _ _ _    => exact ⟨_, rfl⟩
   | reserveSwap _ _ _ _ _ _       => exact ⟨_, rfl⟩
   | room _                        => exact ⟨_, rfl⟩
+  | sellBudget _                  => exact ⟨_, rfl⟩
 
 /-! ## Spot-check `example`s (compile-time-only test vectors) -/
 

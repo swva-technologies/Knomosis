@@ -82,6 +82,21 @@ pub struct PostedSlots {
     pub elements: Vec<u8>,
 }
 
+/// What fixes the price of a turn's posted slots, and who is paid for them.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub struct PostingFees {
+    /// How many slots the posting has.  Zero if there is none yet: each
+    /// action then costs what it would if the posting ended with it.
+    pub slots: u32,
+    /// The account of whoever posts, or 0.
+    pub poster: u64,
+    /// The base fee of the posting's block, in wei.  As long as there is no
+    /// posting, that of the block that opened the turn stands in for it.
+    pub base_fee: u64,
+    /// The same for blob gas.
+    pub blob_base_fee: u64,
+}
+
 /// The bytes of a slot's four field elements.
 pub const SLOT_BYTES: usize = 4 * 32;
 
@@ -94,6 +109,8 @@ pub struct FollowRequest {
     pub stop: u32,
     /// How many seconds more actions may be submitted behind it.
     pub lease: u32,
+    /// What the posted slots cost.
+    pub fees: PostingFees,
     /// The entries before `stop`, in the order of their slots.
     pub entries: Vec<InboxEntry>,
     /// What was posted behind them.
@@ -111,6 +128,14 @@ impl FollowRequest {
         out.extend_from_slice(&self.turn.to_be_bytes());
         out.extend_from_slice(&self.stop.to_be_bytes());
         out.extend_from_slice(&self.lease.to_be_bytes());
+        out.extend_from_slice(&self.fees.slots.to_be_bytes());
+        for number in [
+            self.fees.poster,
+            self.fees.base_fee,
+            self.fees.blob_base_fee,
+        ] {
+            out.extend_from_slice(&number.to_be_bytes());
+        }
         for entry in &self.entries {
             // An action L1 takes is at most 17 slots long.
             let length = u32::try_from(entry.action.len()).unwrap_or(u32::MAX);
@@ -155,8 +180,7 @@ impl SettleRequest {
 }
 
 /// The question what the holder of a turn posts.  The answer's text is the
-/// slots' field elements, in hex, to the end of the segment that has the last
-/// action.
+/// slots' field elements, in hex, to the end of the last action.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct PostingRequest {
     /// The turn.

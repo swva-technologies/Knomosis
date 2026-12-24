@@ -80,8 +80,8 @@ structure BridgeAccepts (bridged : List ResourceId) (record : List L1Deposit) : 
 
 /-- One entry of the action list. -/
 inductive ListEntry where
-  /-- Slots of a posting. -/
-  | posted (slots : List Stream)
+  /-- Slots of a posting, and its rates. -/
+  | posted (rates : SlotRates) (slots : List Stream)
   /-- An action from the queue, under its caller's account. -/
   | queued (account : ActorId) (action : Action)
   /-- The deposit with this id. -/
@@ -97,7 +97,7 @@ def ListEntry.depositId? : ListEntry → Option DepositId
     of does nothing. -/
 def ListEntry.run (cfg : RuntimeConfig) (record : List L1Deposit) (es : ExtendedState)
     (idx : Nat) : ListEntry → ExtendedState
-  | .posted slots => slotStep cfg es idx slots
+  | .posted rates slots => slotStep cfg es idx rates slots
   | .queued account action => runOrSkip cfg es idx ⟨action, account, .queued⟩
   | .deposit id => match record[id]? with
     | some d => runOrSkip cfg es idx (d.ledgerAction id)
@@ -106,7 +106,7 @@ def ListEntry.run (cfg : RuntimeConfig) (record : List L1Deposit) (es : Extended
 /-- The action an entry holds, if any. -/
 def ListEntry.action? (record : List L1Deposit) (es : ExtendedState) :
     ListEntry → Option LedgerAction
-  | .posted slots => (headResult postedCodec slots).map fun p => expandProjection es p
+  | .posted rates slots => (headResult postedCodec slots).map (·.toLedger es rates)
   | .queued account action => some ⟨action, account, .queued⟩
   | .deposit id => record[id]?.map (·.ledgerAction id)
 
@@ -115,7 +115,7 @@ theorem ListEntry.run_eq_action (cfg : RuntimeConfig) (record : List L1Deposit) 
     (idx : Nat) (e : ListEntry) :
     e.run cfg record es idx = ((e.action? record es).map (runOrSkip cfg es idx)).getD es := by
   cases e with
-  | posted slots =>
+  | posted rates slots =>
     simp only [ListEntry.run, slotStep, ListEntry.action?]
     cases headResult postedCodec slots <;> rfl
   | queued => rfl
@@ -152,24 +152,23 @@ structure DepositsFromL1 (cfg : RuntimeConfig) (T : PolicyTable) (bridged : List
 
 /-- The binary's table is such a policy: it lets the bridge credit deposits,
     and an account's key is nobody else's to set. -/
-@[api] theorem depositsFromL1_binaryTable (gas : Option GasPoolConfig)
-    (amm : Option AmmReserveConfig) {cfg : RuntimeConfig} {genesis : ExtendedState}
-    (h_policy : cfg.policy = (binaryTable gas amm).toPolicy)
+@[api] theorem depositsFromL1_binaryTable {cfg : RuntimeConfig} {genesis : ExtendedState}
+    (h_policy : cfg.policy = binaryTable.toPolicy)
     (h_books : BridgeGenesisOk bridgedResources genesis)
     (h_fresh : genesis.bridge.consumed = ∅)
     (h_key : genesis.registry[bridgeActor]? = none)
     (h_local : genesis.localPolicies[bridgeActor]? = none) :
-    DepositsFromL1 cfg (binaryTable gas amm) bridgedResources genesis where
+    DepositsFromL1 cfg binaryTable bridgedResources genesis where
   policy := h_policy
-  backed := binaryTable_bridgeBacked gas amm
+  backed := binaryTable_bridgeBacked
   credits d _ id := by
     rw [h_policy]
-    show (binaryTable gas amm).permits bridgeActor (d.action id) = true
+    show binaryTable.permits bridgeActor (d.action id) = true
     unfold L1Deposit.action
-    split <;> cases gas <;> cases amm <;> rfl
+    split <;> rfl
   keyless signer pk h_other h := by
-    rw [h_policy, binaryTable_agrees] at h
-    have := h.2.2.2
+    rw [h_policy, binaryTable_authorized_iff] at h
+    have := h.2.2.2.1
     simp only [Action.principal?, Option.all_some, beq_iff_eq] at this
     exact h_other this.symm
   books := h_books
@@ -265,8 +264,8 @@ private theorem credited_signed {cfg : RuntimeConfig} {T : PolicyTable}
     {bridged : List ResourceId} {genesis : ExtendedState}
     (hd : DepositsFromL1 cfg T bridged genesis) {record : List L1Deposit}
     {done : List DepositId} {es : ExtendedState} (h : Credited bridged record done es)
-    (idx : Nat) (st : SignedAction) :
-    Credited bridged record done (runOrSkip cfg es idx st) := by
+    (idx : Nat) (st : SignedAction) (terms : Terms) :
+    Credited bridged record done (runOrSkip cfg es idx (st.toLedger terms)) := by
   by_cases h_signer : st.signer = bridgeActor
   · unfold runOrSkip
     split
@@ -274,9 +273,9 @@ private theorem credited_signed {cfg : RuntimeConfig} {T : PolicyTable}
     case h_1 es' hok =>
       obtain ⟨h_adm, _⟩ := (runtimeStep_ok_iff ..).mp hok
       obtain ⟨_, pk, h_pk, _⟩ := h_adm.1.2.1
-      rw [show (st : LedgerAction).signer = bridgeActor from h_signer, h.noKey] at h_pk
+      rw [show (st.toLedger terms).signer = bridgeActor from h_signer, h.noKey] at h_pk
       cases h_pk
-  · exact credited_other hd h idx st h_signer
+  · exact credited_other hd h idx _ h_signer
 
 /-- A deposit's action, seen by the bridge ledger. -/
 private theorem deposit_bridge (d : L1Deposit) (id : DepositId) (b : BridgeState) (idx : Nat)
@@ -366,12 +365,12 @@ private theorem credited_runList {cfg : RuntimeConfig} {T : PolicyTable}
     obtain ⟨idx, entry⟩ := e
     show Credited bridged record _ (runList cfg record (entry.run cfg record es idx) list)
     cases entry with
-    | posted slots =>
+    | posted rates slots =>
       refine ih h_tail done _ ?_
       simp only [ListEntry.run, slotStep]
       split
       · exact h
-      · exact credited_signed hd h idx _
+      · exact credited_signed hd h idx _ _
     | queued account action =>
       exact ih h_tail done _
         (credited_other hd h idx _ (h_who idx account action List.mem_cons_self))
@@ -547,8 +546,8 @@ theorem deposit_always_applies {cfg : RuntimeConfig} {T : PolicyTable}
         first | (intros; simp_all; done) | simp [Action.tag, bulkTags]
   have h_id : id < 256 ^ 8 :=
     Nat.lt_of_lt_of_le (List.getElem?_eq_some_iff.mp h_taken).1 h_record.ids
-  have h_width : widthGate (d.action id) es = true := by
-    unfold L1Deposit.action L1Deposit.units at *
+  have h_width : widthGate (d.ledgerAction id) es = true := by
+    unfold L1Deposit.ledgerAction L1Deposit.action L1Deposit.units at *
     unfold maxAmount at h_room
     have h_both : d.userAmount + d.poolAmount < 256 ^ 32 :=
       Nat.lt_of_le_of_lt (Nat.le_add_left _ _) h_room
@@ -558,18 +557,26 @@ theorem deposit_always_applies {cfg : RuntimeConfig} {T : PolicyTable}
     have h_a := d.recipient.toNat_lt
     split
     · simp only [widthGate, widthGateAt, registeredKeyFits, withdrawalIdFits, budgetCreditFits,
-        budgetCredit, Action.fieldsBounded, Bool.and_true, decide_eq_true_eq]
+        budgetCredit, budgetCreditTo, Terms.payTo, LedgerAction.terms, Action.fieldsBounded, Bool.and_true, Bool.true_or,
+        BEq.rfl, decide_eq_true_eq]
       exact ⟨h_r, h_a, h_user, h_id⟩
     · next h_pool =>
       simp only [widthGate, widthGateAt, registeredKeyFits, withdrawalIdFits, budgetCreditFits,
-        budgetCredit, Action.fieldsBounded, Bool.and_true, Bool.and_eq_true, decide_eq_true_eq]
+        budgetCredit, budgetCreditTo, Terms.payTo, LedgerAction.terms, Action.fieldsBounded, Bool.and_true, Bool.true_or,
+        BEq.rfl, if_true, ite_self, Nat.add_zero, Bool.and_eq_true, decide_eq_true_eq]
       exact ⟨⟨h_a, h_both, h_id, Nat.lt_of_le_of_lt (h_fee h_pool).2 h_pool'⟩, h_budget⟩
   have h_top : topUpGate (d.action id) bridgeActor es = true := by
     unfold L1Deposit.action; split <;> rfl
   have h_gov : nextGovernance (Governance.turnOf idx) (d.action id) bridgeActor es.governance =
       some es.governance := by
     unfold L1Deposit.action; split <;> rfl
+  have h_sold : budgetSold (d.action id) = 0 := by
+    unfold L1Deposit.action; split <;> rfl
+  obtain ⟨_, h_pays⟩ : ∃ b, nextBudgets (d.ledgerAction id).terms (d.action id) bridgeActor
+      es.budgets = some b := by
+    rw [← Option.ne_none_iff_exists', ne_eq, nextBudgets_eq_none_iff, h_sold]
+    exact Nat.not_lt_zero _
   exact ⟨_, (runtimeStep_ok_iff ..).mpr ⟨h_adm, apply_bridge_admissible_with_budget_eq_some_iff.mpr
-    ⟨h_width, h_top, _, if_pos rfl, _, h_gov, rfl⟩⟩⟩
+    ⟨h_width, h_top, _, h_pays, _, h_gov, rfl⟩⟩⟩
 
 end LegalKernel.Runtime

@@ -282,7 +282,7 @@ def tests : List TestCase :=
         -- Computing it on a real write set is the value-level check
         -- that the theorem is about the function the code runs.
         let cells : List CellTag :=
-          [.actionCost, .balance 1 7, .balance 1 8, .nonce 7, .budget 7]
+          [.registry 7, .balance 1 7, .balance 1 8, .nonce 7, .budget 7]
         for t in cells do
           for u in cells do
             if (smtCellKey hashBytes t == smtCellKey hashBytes u) == false then

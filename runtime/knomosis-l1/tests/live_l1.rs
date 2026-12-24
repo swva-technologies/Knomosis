@@ -12,7 +12,7 @@
 //! period in which they have every turn, tells the ledgers what L1 users
 //! queued and deposited, and posts what clients sent.  Clients send everything
 //! to one of the nodes, whoever holds the turn, and both nodes show it before
-//! it is on L1.  L1 then drops blocks, and another node, with no seat, reaches
+//! it is on L1.  Whoever posted a turn is paid for it.  L1 then drops blocks, and another node, with no seat, reaches
 //! the same ledger from what is left.
 //!
 //! `scripts/verify_posting.sh` starts the node and runs this test.  Without
@@ -30,12 +30,10 @@ use std::time::{Duration, Instant};
 use host::{freeze, production_binary, replace_key, start, submit_when_open, Node, ACCOUNT};
 use knomosis_action::key::ActionKey;
 use knomosis_kernel_process::peers::Promise;
-use knomosis_kernel_process::wire::SLOT_BYTES;
+use knomosis_kernel_process::wire::{EventsRequest, SLOT_BYTES};
 use knomosis_kernel_process::Query;
 use knomosis_l1::follower::{follow, Source};
-use knomosis_l1::inbox::{
-    call_data, word, Accounts, Address, Inbox, PERIOD_TURNS, TURN_BLOCKS, TURN_SLOTS,
-};
+use knomosis_l1::inbox::{call_data, word, Address, Inbox, PERIOD_TURNS, TURN_BLOCKS, TURN_SLOTS};
 use knomosis_l1::poster::Poster;
 use knomosis_l1::promises::Store;
 use knomosis_l1::rpc::{Beacon, L1Error, Rpc};
@@ -153,6 +151,7 @@ fn sequencers_take_turns() {
     };
     let seats = [0x42, 0x44].map(|byte| ActionKey::from_private_bytes(&[byte; 32]).unwrap());
     let owners = seats.each_ref().map(ActionKey::address);
+    let keys = seats.each_ref().map(ActionKey::public_key_compressed);
     let mut seats = seats.into_iter();
     let nodes = [0, 1].map(|i| {
         let enter = call_data("enter(uint256)", &[word(i)]);
@@ -179,24 +178,27 @@ fn sequencers_take_turns() {
     mine_to((first_turn - PERIOD_TURNS / 2) * TURN_BLOCKS);
     wait_for("nobody drew", || inbox.draw(2).unwrap() != [0; 32]);
 
-    // An L1 user queues a key and pays for budget.
+    // An L1 user queues a key and pays for budget.  The seats' owners queue
+    // theirs, which gives them the accounts to be paid into.
+    let queue = |caller: Address, account: u64, key: &[u8]| {
+        let mut action = replace_key(account, key);
+        let length = u64::try_from(action.len()).unwrap();
+        action.resize(action.len().next_multiple_of(32), 0);
+        let mut enqueue = call_data(
+            "enqueue(bytes,uint256)",
+            &[word(64), word(first_turn), word(length)],
+        );
+        enqueue.extend(action);
+        send(&node, caller, contract("KnomosisInbox"), &enqueue, 1);
+        assert_eq!(inbox.account(&caller).unwrap(), account);
+    };
     let user = [0xB7; 20];
     let key = ActionKey::from_private_bytes(&[0x43; 32]).unwrap();
-    let mut action = replace_key(&key.public_key_compressed());
-    let length = u64::try_from(action.len()).unwrap();
-    action.resize(action.len().next_multiple_of(32), 0);
-    let mut enqueue = call_data(
-        "enqueue(bytes,uint256)",
-        &[word(64), word(first_turn), word(length)],
-    );
-    enqueue.extend(action);
-    send(&node, user, contract("KnomosisInbox"), &enqueue, 1);
-    let accounts = Accounts {
-        rpc: node.clone(),
-        inbox: address,
-    };
-    assert_eq!(accounts.of(&user).unwrap(), Some(ACCOUNT));
-    assert_eq!(accounts.of(&[0xB8; 20]).unwrap(), None);
+    queue(user, ACCOUNT, &key.public_key_compressed());
+    let accounts = [ACCOUNT + 1, ACCOUNT + 2];
+    for (i, key) in keys.iter().enumerate() {
+        queue(owners[i], accounts[i], key);
+    }
     let half = u64::try_from(ETHER / 2).unwrap();
     let deposit = call_data(
         "depositETHWithFee(uint256,uint16)",
@@ -221,8 +223,8 @@ fn sequencers_take_turns() {
     assert_eq!(node.call("eth_call", &call).unwrap(), hex(&signed));
 
     // The user acts on the ledger in one turn after the other, always through
-    // the first node.  Both nodes have run each action before it is on L1:
-    // an action takes one slot, and a posting whole segments of 8.
+    // the first node.  Both nodes have run each action before it is on L1.
+    // An action takes one slot, and so does its posting.
     let root = |node: &Node, position: u64| {
         let answer = node.process.query(Query::StateRoot { position });
         answer.unwrap().text
@@ -243,16 +245,23 @@ fn sequencers_take_turns() {
     let posted = |turn: u64, since: u64| {
         mine_to((turn + 1) * TURN_BLOCKS + since);
         wait_for("the turn is not posted", || inbox.slots(turn).unwrap() != 0);
-        assert_eq!(inbox.slots(turn).unwrap(), 8);
+        assert_eq!(inbox.slots(turn).unwrap(), 1);
     };
     let mut held = [0; 2];
+    let mut posters = Vec::new();
     let mut turn = first_turn;
     let mut nonce = 0;
     while held.contains(&0) {
         mine_to(turn * TURN_BLOCKS);
         let holder = inbox.holder(turn).unwrap();
-        held[owners.iter().position(|owner| *owner == holder).unwrap()] += 1;
+        let seat = owners.iter().position(|owner| *owner == holder).unwrap();
+        held[seat] += 1;
+        posters.push(accounts[seat]);
         act(nonce, turn);
+        // Empty blocks have brought the base fee down to nothing.  From here
+        // it falls to some 20 gwei until the posting.
+        let fee = format!("{:#x}", 1000 * ETHER / 1_000_000_000);
+        tell(&node, "anvil_setNextBlockBaseFeePerGas", &json!([fee]));
         posted(turn, 0);
         (turn, nonce) = (turn + 1, nonce + 1);
     }
@@ -293,4 +302,15 @@ fn sequencers_take_turns() {
             });
         }
     }
+    // Each of those turns paid the account of whoever posted it: an event of
+    // tag 31, the account and the units.
+    let from = EventsRequest::Start(start_of(first_turn));
+    let entries = reader.process.events(from).unwrap().entries;
+    let number = |n: u64| [&[0], &n.to_le_bytes()[..]].concat();
+    for (entry, poster) in entries.iter().zip(&posters) {
+        let paid = [number(31), number(*poster)].concat();
+        let paid = |event: &Vec<u8>| event.starts_with(&paid) && event[19..] != [0; 8];
+        assert!(entry.events.iter().any(paid), "{entry:?}");
+    }
+    assert!(entries.len() >= posters.len());
 }

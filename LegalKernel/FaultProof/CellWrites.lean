@@ -21,8 +21,8 @@ does not move.  `CellTag.appendOnly` names the three kinds `setCell`
 declines to clear, because no `Action` un-consumes a deposit, retires
 a pending withdrawal or removes a registry entry inside one step.
 
-**The obligation.**  `WriteSetComplete pre post action signer` says
-the advance moves no cell `Action.writeCellsAt` omits.  That is the
+**The obligation.**  `WriteSetComplete pre post st` says
+the advance moves no cell `LedgerAction.writeCellsAt` omits.  That is the
 hypothesis `verifierPostRootMulti_complete` (`Terminate.lean`) takes —
 via `agreeOffOpened_openedOf` — so it is what makes the merged walk's
 "one wire, two roots" argument sound: a cell the frontier does not
@@ -323,8 +323,6 @@ theorem cellDatum_setCell_getCellValue
   | budget a =>
     simp only [setCell, getCellValue_budget, cellDatum, nat (h_bounds.budget_val a),
       BudgetState.balance_insert, if_true]
-  | actionCost =>
-    simp only [setCell, getCellValue_actionCost, nat h_bounds.cost_val, cellDatum]
   | room r =>
     exact congrArg CellDatum.room (getElem?_writeEntry_self _ _ _
       (fun v => by cases v <;> simp [Encodable.encode, cborHeadEncode]) fun v hv => by
@@ -391,9 +389,8 @@ when nothing else moved. -/
     it reads the post-state.  The L1 is handed these values in the
     bundle and checks them against the pre-root; reproducing them
     on-chain is the step VM's handler job. -/
-def stepCellWrites (pre post : ExtendedState) (action : Authority.Action)
-    (signer : ActorId) : List CellWrite :=
-  (action.writeCellsAt pre signer).map (fun t => (t, getCellValue post t))
+def stepCellWrites (pre post : ExtendedState) (st : LedgerAction) : List CellWrite :=
+  (st.writeCellsAt pre).map (fun t => (t, getCellValue post t))
 
 /-- **The declared write set is complete for a step.**
 
@@ -405,9 +402,8 @@ def stepCellWrites (pre post : ExtendedState) (action : Authority.Action)
     `productionApplyBudget` directly so the per-variant proofs can be
     written against whichever form of the advance is convenient and
     composed here. -/
-def WriteSetComplete (pre post : ExtendedState) (action : Authority.Action)
-    (signer : ActorId) : Prop :=
-  ∀ t : CellTag, t ∉ action.writeCellsAt pre signer → getCellValue post t = getCellValue pre t
+def WriteSetComplete (pre post : ExtendedState) (st : LedgerAction) : Prop :=
+  ∀ t : CellTag, t ∉ st.writeCellsAt pre → getCellValue post t = getCellValue pre t
 
 /-- **A complete write set reproduces the post-state's cells.**
 
@@ -419,21 +415,21 @@ def WriteSetComplete (pre post : ExtendedState) (action : Authority.Action)
     number the L1 folds.
 
     The `NoDuplicates` hypothesis is what lets the written cells be
-    read off one at a time; every `Action.writeCellsAt` arm satisfies it
+    read off one at a time; every `LedgerAction.writeCellsAt` arm satisfies it
     except at a self-transfer, where sender and receiver coincide — see
     `applyCellWrites`'s later-write-wins test. -/
 theorem getCellValue_applyCellWrites_stepCellWrites
-    (pre post : ExtendedState) (action : Authority.Action) (signer : ActorId)
-    (h_complete : WriteSetComplete pre post action signer)
-    (h_nodup : (action.writeCellsAt pre signer).Nodup)
+    (pre post : ExtendedState) (st : LedgerAction)
+    (h_complete : WriteSetComplete pre post st)
+    (h_nodup : (st.writeCellsAt pre).Nodup)
     (h_bounds : ExtendedState.CanonicalBounds post)
     (h_append : ∀ t : CellTag, t.appendOnly = true →
       getCellValue post t = canonicalAbsentValue t →
       getCellValue pre t = canonicalAbsentValue t)
     (t : CellTag) :
-    getCellValue (applyCellWrites pre (stepCellWrites pre post action signer)) t
+    getCellValue (applyCellWrites pre (stepCellWrites pre post st)) t
       = getCellValue post t := by
-  by_cases h_mem : t ∈ action.writeCellsAt pre signer
+  by_cases h_mem : t ∈ st.writeCellsAt pre
   · -- A declared cell: split the list at its (unique) occurrence and
     -- read the write back.
     obtain ⟨l₁, l₂, h_split⟩ := List.append_of_mem h_mem
@@ -441,7 +437,7 @@ theorem getCellValue_applyCellWrites_stepCellWrites
     obtain ⟨_, h_tail, h_cross⟩ := List.pairwise_append.mp h_nd
     have h_notin₁ : t ∉ l₁ := fun hc => h_cross t hc t List.mem_cons_self rfl
     have h_notin₂ : t ∉ l₂ := fun hc => (List.pairwise_cons.mp h_tail).1 t hc rfl
-    have h_ws : stepCellWrites pre post action signer
+    have h_ws : stepCellWrites pre post st
         = l₁.map (fun t' => (t', getCellValue post t'))
           ++ (t, getCellValue post t)
             :: l₂.map (fun t' => (t', getCellValue post t')) := by
@@ -491,34 +487,32 @@ rather than slipping through a `| _ =>` catch-all. -/
     because no `Action` constructor touches them —
     `applyActionToBridgeState` writes `consumed`, `pending` and
     `nextWdId` and nothing else — so making them conditional would
-    invite a caller to believe otherwise.  The action cost takes no
-    hypothesis: `Action.writeCellsAt` always names it, because every
-    step reads it. -/
+    invite a caller to believe otherwise. -/
 theorem writeSetComplete_of_field_footprints
-    (pre post : ExtendedState) (action : Authority.Action) (signer : ActorId)
-    (h_bal : ∀ r a, CellTag.balance r a ∉ action.writeCellsAt pre signer →
+    (pre post : ExtendedState) (st : LedgerAction)
+    (h_bal : ∀ r a, CellTag.balance r a ∉ st.writeCellsAt pre →
       LegalKernel.getBalance post.base r a = LegalKernel.getBalance pre.base r a)
-    (h_nonce : ∀ a, CellTag.nonce a ∉ action.writeCellsAt pre signer →
+    (h_nonce : ∀ a, CellTag.nonce a ∉ st.writeCellsAt pre →
       Authority.expectsNonce post a = Authority.expectsNonce pre a)
-    (h_reg : ∀ a, CellTag.registry a ∉ action.writeCellsAt pre signer →
+    (h_reg : ∀ a, CellTag.registry a ∉ st.writeCellsAt pre →
       post.registry[a]? = pre.registry[a]?)
-    (h_lp : ∀ a, CellTag.localPolicy a ∉ action.writeCellsAt pre signer →
+    (h_lp : ∀ a, CellTag.localPolicy a ∉ st.writeCellsAt pre →
       post.localPolicies[a]? = pre.localPolicies[a]?)
-    (h_cons : ∀ d, CellTag.bridgeConsumed d ∉ action.writeCellsAt pre signer →
+    (h_cons : ∀ d, CellTag.bridgeConsumed d ∉ st.writeCellsAt pre →
       post.bridge.consumed[d]? = pre.bridge.consumed[d]?)
-    (h_pend : ∀ w, CellTag.bridgePending w ∉ action.writeCellsAt pre signer →
+    (h_pend : ∀ w, CellTag.bridgePending w ∉ st.writeCellsAt pre →
       post.bridge.pending[w]? = pre.bridge.pending[w]?)
-    (h_nxt : CellTag.bridgeNextWdId ∉ action.writeCellsAt pre signer →
+    (h_nxt : CellTag.bridgeNextWdId ∉ st.writeCellsAt pre →
       post.bridge.nextWdId = pre.bridge.nextWdId)
     (h_circuit : post.bridge.boldCircuitClosed = pre.bridge.boldCircuitClosed)
     (h_tvlCap : post.bridge.boldTvlCap = pre.bridge.boldTvlCap)
     (h_tvl : post.bridge.boldTotalLockedValue = pre.bridge.boldTotalLockedValue)
     (h_ammDisabled : post.bridge.ammDisabled = pre.bridge.ammDisabled)
-    (h_eb : ∀ a, CellTag.budget a ∉ action.writeCellsAt pre signer →
+    (h_eb : ∀ a, CellTag.budget a ∉ st.writeCellsAt pre →
       post.budgets.balance a = pre.budgets.balance a)
-    (h_gov : ∀ t, t ∉ action.writeCellsAt pre signer →
+    (h_gov : ∀ t, t ∉ st.writeCellsAt pre →
       roomDatum post.governance t = roomDatum pre.governance t) :
-    WriteSetComplete pre post action signer := by
+    WriteSetComplete pre post st := by
   intro t h_notin
   cases t with
   | balance r a =>
@@ -546,7 +540,6 @@ theorem writeSetComplete_of_field_footprints
     unfold getCellValue; rw [h_ammDisabled]
   | budget a =>
     rw [getCellValue_budget, getCellValue_budget, h_eb a h_notin]
-  | actionCost => exact absurd (List.mem_append_left _ List.mem_cons_self) h_notin
   | room _ | role _ _ | proposal _ _ | vote _ _ _ =>
     rw [getCellValue_eq_value, getCellValue_eq_value, cellDatum_eq_roomDatum _ rfl,
       cellDatum_eq_roomDatum _ rfl, h_gov _ h_notin]

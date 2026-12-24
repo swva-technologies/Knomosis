@@ -219,6 +219,25 @@ theorem runtimeFold_induction {cfg : RuntimeConfig}
       · exact ⟨p.state, pos, es', hok⟩
       · exact ih st h) p l st hmem
 
+/-- Every logged action was in the list. -/
+theorem runtimeFoldLogged_mem {cfg : RuntimeConfig} {p : ReplayPoint}
+    {l : List (Nat × LedgerAction)} {st : LedgerAction} (h : st ∈ runtimeFoldLogged cfg p l) :
+    ∃ e ∈ l, e.2 = st := by
+  induction l generalizing p with
+  | nil => nomatch h
+  | cons e rest ih =>
+    have later {p : ReplayPoint} (h : st ∈ runtimeFoldLogged cfg p rest) :
+        ∃ e' ∈ e :: rest, e'.2 = st :=
+      (ih h).imp fun _ h => ⟨List.mem_cons_of_mem _ h.1, h.2⟩
+    simp only [runtimeFoldLogged] at h
+    split at h
+    · split at h
+      · rcases List.mem_cons.mp h with rfl | h
+        · exact ⟨e, List.mem_cons_self, rfl⟩
+        · exact later h
+      · exact later h
+    · exact later h
+
 /-- The state a runtime reaches from `genesis` over `log`. -/
 def runtimeReplay (cfg : RuntimeConfig) (genesis : ExtendedState)
     (log : List (Nat × LedgerAction)) : ExtendedState :=

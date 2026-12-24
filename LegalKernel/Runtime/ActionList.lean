@@ -10,6 +10,7 @@
 import LegalKernel.Bridge.Inbox
 import LegalKernel.Bridge.Seats
 import LegalKernel.Runtime.L1Deposits
+import LegalKernel.Runtime.SlotPrice
 
 /-!
 LegalKernel.Runtime.ActionList — the list of actions the ledger runs, from
@@ -26,7 +27,7 @@ holder posted.
 * `queued_runs`, `deposit_runs`: every entry the inbox took is in the list,
   at its place.
 * `posted_by_holder`: a turn's posted slots are its holder's, posted once
-  and in time.
+  and in time, and its call to L1 fixes what a slot costs and pays.
 
 A call the contract refuses because nobody settled for a month is not
 among the calls of this model.
@@ -61,6 +62,10 @@ structure L1Call where
   block : Nat
   /-- L1's randomness in that block. -/
   random : Nat
+  /-- The base fee of that block, in wei. -/
+  baseFee : Nat
+  /-- Its blob base fee, in wei. -/
+  blobBaseFee : Nat
   /-- What the caller asked for. -/
   msg : L1Msg
 
@@ -75,8 +80,10 @@ structure DepositEntry where
 structure Posting where
   /-- The turn. -/
   turn : Nat
-  /-- The slots, whole segments of them. -/
-  slots : List Stream
+  /-- The slots, up to the last that an action fills. -/
+  slots : List Stream := []
+  /-- What a slot costs its signer and pays the poster. -/
+  rates : SlotRates := {}
 
 /-- What a deployment fixes. -/
 structure InboxRules where
@@ -122,8 +129,15 @@ def entriesEnd (s : L1Inbox) (turn : Nat) : Nat :=
   s.queueEnd turn + wholeSegments (usedIn turn s.depositPlaces)
 
 /-- What was posted in a turn. -/
-def postedIn (s : L1Inbox) (turn : Nat) : List Stream :=
-  ((s.postings.find? (·.turn = turn)).map Posting.slots).getD []
+def postedIn (s : L1Inbox) (turn : Nat) : Posting :=
+  (s.postings.find? (·.turn = turn)).getD { turn }
+
+/-- The posting a call makes: its cost at the fees of its block, and its
+    caller's account, which is paid.  A caller without one gives its pay to
+    account 0, the bridge's, which spends nothing. -/
+def postingOf (s : L1Inbox) (c : L1Call) (turn : Nat) (slots : List Stream) : Posting :=
+  let poster := (s.queue.book.lookup c.caller).getD bridgeActor
+  { turn, slots, rates := PostingFees.rates ⟨poster, c.baseFee, c.blobBaseFee⟩ slots.length }
 
 /-- Who may post in a turn: nobody, if its period was not drawn for. -/
 def holderOf (R : InboxRules) (s : L1Inbox) (turn : Nat) : Option EthAddress :=
@@ -134,7 +148,7 @@ def takesPosting (R : InboxRules) (s : L1Inbox) (c : L1Call) (turn : Nat)
     (slots : List Stream) : Prop :=
   turnOpens turn < c.block ∧ c.block < turnCloses turn ∧ R.paused turn = false ∧
     s.holderOf R turn = some c.caller ∧ (∀ p ∈ s.postings, p.turn ≠ turn) ∧
-    slots ≠ [] ∧ slots.length % 8 = 0 ∧
+    slots ≠ [] ∧
     s.entriesEnd turn + slots.length ≤ Governance.slotsPerTurn
 
 instance (R : InboxRules) (s : L1Inbox) (c : L1Call) (turn : Nat) (slots : List Stream) :
@@ -169,7 +183,7 @@ def step (R : InboxRules) (s : L1Inbox) (c : L1Call) : L1Inbox :=
     else s
   | .post turn slots =>
     if s.takesPosting R c turn slots then
-      { s with postings := ⟨turn, slots⟩ :: s.postings }.drawn c
+      { s with postings := s.postingOf c turn slots :: s.postings }.drawn c
     else s
   | .draw => s.drawn c
   | .seat change => { s with seats := changeSeats s.seats c.caller (periodAt c.block) change }
@@ -191,15 +205,17 @@ def entryAt (s : L1Inbox) (turn slot : Nat) : ListEntry :=
   if slot < s.queueEnd turn then
     match s.queue.actionAt turn slot with
     | some st => .queued st.signer st.action
-    | none => .posted []
+    | none => .posted {} []
   else if slot < s.entriesEnd turn then
     match depositAt turn (slot - s.queueEnd turn) s.deposits with
     | some id => .deposit id
-    | none => .posted []
-  else .posted (blobRest (s.postedIn turn) (slot - s.entriesEnd turn))
+    | none => .posted {} []
+  else
+    let posting := s.postedIn turn
+    .posted posting.rates (blobRest posting.slots (slot - s.entriesEnd turn))
 
 /-- How many slots a turn has. -/
-def slotsOf (s : L1Inbox) (turn : Nat) : Nat := s.entriesEnd turn + (s.postedIn turn).length
+def slotsOf (s : L1Inbox) (turn : Nat) : Nat := s.entriesEnd turn + (s.postedIn turn).slots.length
 
 /-- **What a turn runs**, each entry with its place in the ledger's list. -/
 def turnList (s : L1Inbox) (turn : Nat) : List (Nat × ListEntry) :=
@@ -390,7 +406,7 @@ theorem entries_ignore_sequencers (R : InboxRules) (calls : List L1Call) :
   | cons c calls ih =>
     intro s t ⟨h_queue, h_deposits⟩
     rw [List.filter_cons]
-    obtain ⟨caller, block, random, msg⟩ := c
+    obtain ⟨caller, block, random, baseFee, blobBaseFee, msg⟩ := c
     cases msg with
     | queue action latest =>
       refine ih _ _ ?_
@@ -542,20 +558,24 @@ theorem deposit_runs (R : InboxRules) (calls : List L1Call) (id : DepositId)
 
 /-- **A turn holds what its holder posted, once and in time.**  Every
     posting came with a call of the turn's holder, after the turn opened and
-    before it closed, and no turn has two. -/
+    before it closed, and no turn has two.  That call fixes what a slot
+    costs, and who is paid. -/
 @[headline "SQ" "Only a turn's holder posts in it, once and in time"]
 theorem posted_by_holder (R : InboxRules) (calls : List L1Call) :
     (∀ p ∈ (ofCalls R calls).postings, ∃ before c after, calls = before ++ c :: after ∧
-      c.msg = .post p.turn p.slots ∧ (ofCalls R before).holderOf R p.turn = some c.caller ∧
+      c.msg = .post p.turn p.slots ∧ p = (ofCalls R before).postingOf c p.turn p.slots ∧
+      (ofCalls R before).holderOf R p.turn = some c.caller ∧
       turnOpens p.turn < c.block ∧ c.block < turnCloses p.turn) ∧
     ((ofCalls R calls).postings.map Posting.turn).Nodup := by
   suffices ∀ (later before : List L1Call),
       (∀ p ∈ (ofCalls R before).postings, ∃ pre c post, before = pre ++ c :: post ∧
-        c.msg = .post p.turn p.slots ∧ (ofCalls R pre).holderOf R p.turn = some c.caller ∧
+        c.msg = .post p.turn p.slots ∧ p = (ofCalls R pre).postingOf c p.turn p.slots ∧
+        (ofCalls R pre).holderOf R p.turn = some c.caller ∧
         turnOpens p.turn < c.block ∧ c.block < turnCloses p.turn) ∧
       ((ofCalls R before).postings.map Posting.turn).Nodup →
       (∀ p ∈ (ofCalls R (before ++ later)).postings, ∃ pre c post,
         before ++ later = pre ++ c :: post ∧ c.msg = .post p.turn p.slots ∧
+        p = (ofCalls R pre).postingOf c p.turn p.slots ∧
         (ofCalls R pre).holderOf R p.turn = some c.caller ∧
         turnOpens p.turn < c.block ∧ c.block < turnCloses p.turn) ∧
       ((ofCalls R (before ++ later)).postings.map Posting.turn).Nodup from
@@ -571,6 +591,7 @@ theorem posted_by_holder (R : InboxRules) (calls : List L1Call) :
       simp [ofCalls, List.foldl_append]
     have h_old : ∀ p ∈ (ofCalls R before).postings, ∃ pre c' post,
         before ++ [c] = pre ++ c' :: post ∧ c'.msg = .post p.turn p.slots ∧
+        p = (ofCalls R pre).postingOf c' p.turn p.slots ∧
         (ofCalls R pre).holderOf R p.turn = some c'.caller ∧
         turnOpens p.turn < c'.block ∧ c'.block < turnCloses p.turn := fun p hp =>
       let ⟨pre, c', post, h_eq, h'⟩ := h_calls p hp
@@ -591,7 +612,7 @@ theorem posted_by_holder (R : InboxRules) (calls : List L1Call) :
         obtain ⟨h_opens, h_closes, _, h_holder, h_new, _⟩ := h_takes
         refine ⟨fun p hp => ?_, ?_⟩
         · rcases List.mem_cons.mp hp with rfl | hp
-          · exact ⟨before, c, [], rfl, h_msg, h_holder, h_opens, h_closes⟩
+          · exact ⟨before, c, [], rfl, h_msg, rfl, h_holder, h_opens, h_closes⟩
           · exact h_old p hp
         · rw [List.map_cons, List.nodup_cons]
           refine ⟨fun h_mem => ?_, h_once⟩
@@ -600,6 +621,23 @@ theorem posted_by_holder (R : InboxRules) (calls : List L1Call) :
       · exact ⟨h_old, h_once⟩
     · simp only [drawn_fields]; exact ⟨h_old, h_once⟩
     · exact ⟨h_old, h_once⟩
+
+/-- The posting of a turn is the one made in it. -/
+theorem postedIn_of_mem {s : L1Inbox} {p : Posting}
+    (h_once : (s.postings.map Posting.turn).Nodup) (h : p ∈ s.postings) :
+    s.postedIn p.turn = p := by
+  unfold postedIn
+  generalize s.postings = postings at h_once h
+  induction postings with
+  | nil => cases h
+  | cons q postings ih =>
+    rw [List.map_cons, List.nodup_cons] at h_once
+    rcases List.mem_cons.mp h with rfl | h
+    · simp
+    · have h_ne : q.turn ≠ p.turn := fun h_eq =>
+        h_once.1 (h_eq ▸ List.mem_map_of_mem h)
+      rw [List.find?_cons_of_neg (by simpa using h_ne)]
+      exact ih h_once.2 h
 
 /-! ## The whole list -/
 

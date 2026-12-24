@@ -14,8 +14,8 @@ LegalKernel.FaultProof.StepVariants: the cells each action writes
   * `Action.writeCells a signer`: the cells named by the action alone.
   * `Action.stateWriteCells es a signer`: the cells whose keys are read
     from the state.
-  * `Action.writeCellsAt es a signer`: the complete write set of a step,
-    with the action cost every step reads.  This is what a fault proof opens.
+  * `LedgerAction.writeCellsAt es st`: the complete write set of a step,
+    with the poster's budget.  This is what a fault proof opens.
 
 This module is **not** part of the trusted computing base.  Bugs
 here would be caught by the cross-stack equivalence corpus (WU
@@ -23,7 +23,7 @@ H.10.1) since the Solidity step VM mirrors these declarations
 line-for-line.
 -/
 
-import LegalKernel.Authority.Action
+import LegalKernel.Authority.SignedAction
 import LegalKernel.FaultProof.Cell
 
 namespace LegalKernel
@@ -66,7 +66,7 @@ def RoomAction.readCells (signer : ActorId) : Governance.RoomAction → List Cel
     **This list is deliberately incomplete**, for three variants, and
     for one reason: their write sets are functions of the STATE, which
     `(action, signer)` cannot name.  `Action.stateWriteCells` names
-    them and `Action.writeCellsAt` is the union — that is what the
+    them and `LedgerAction.writeCellsAt` is the union — that is what the
     fault proof consumes, and what `WriteSetComplete` is stated
     against.
 
@@ -126,6 +126,9 @@ def Action.writeCells : Action → ActorId → List CellTag
   | .topUpActionBudget recipient _, signer =>
       [.balance 0 signer, .balance 0 Bridge.gasPoolActor,
        .nonce signer, .budget signer, .budget recipient]
+  -- `sellBudget` moves ETH the other way.
+  | .sellBudget _, signer =>
+      [.balance 0 Bridge.gasPoolActor, .balance 0 signer, .nonce signer, .budget signer]
   -- GP.11.10: post-disable reserve sweep writes BOTH actors' balances
   -- at the single swept resource (debit the reserve actor to zero,
   -- credit the pool actor) plus the signer's nonce.
@@ -166,7 +169,7 @@ def Action.readCells (a : Action) (signer : ActorId) : List CellTag :=
     Splitting it out rather than widening `Action.writeCells` keeps the
     static declaration a pure function of the action — which is what
     the Solidity mirror and the cross-stack corpus pin — while making
-    the COMPLETE set (`Action.writeCellsAt`) available to the fault
+    the COMPLETE set (`LedgerAction.writeCellsAt`) available to the fault
     proof, which is the consumer that needs completeness.  Before this
     existed, a withdrawal's declared write set omitted the cell the
     withdrawal creates, so a bundle carrying only the declared cells
@@ -185,13 +188,12 @@ def Action.stateWriteCells (es : ExtendedState) : Action → ActorId → List Ce
       (Laws.bulkRecipients es.base r excluded).map (fun p => .balance r p.1)
   | _,                 _ => []
 
-/-- **The complete cell set of a step**: the action cost, which every
-    step reads and none changes, then the action's static declaration,
-    then its state-keyed cells.  This is what a fault proof must open,
-    and what `WriteSetComplete` is stated against. -/
-def Action.writeCellsAt (es : ExtendedState) (a : Action) (signer : ActorId) :
-    List CellTag :=
-  .actionCost :: a.writeCells signer ++ a.stateWriteCells es signer
+/-- **The complete cell set of a step**: the budget of whoever posted the
+    action, then the action's static declaration, then its state-keyed
+    cells.  This is what a fault proof must open, and what
+    `WriteSetComplete` is stated against. -/
+def LedgerAction.writeCellsAt (es : ExtendedState) (st : LedgerAction) : List CellTag :=
+  .budget st.terms.poster :: st.action.writeCells st.signer ++ st.action.stateWriteCells es st.signer
 
 /-! ## Decidability -/
 

@@ -26,6 +26,8 @@ library SlotReader {
     struct Posted {
         /// Whether the slot holds one.  Where it does not, the rest is empty.
         bool found;
+        /// How many slots it takes, this one included.
+        uint256 slots;
         /// Its kind.
         uint8 kind;
         /// Who signed it.
@@ -51,6 +53,9 @@ library SlotReader {
     /// @notice The most bytes of a policy's encoding.  Mirrors
     ///         `Authority.LocalPolicy.MAX_POLICY_ENCODE_BYTES`.
     uint256 internal constant MAX_POLICY_BYTES = 1024;
+
+    /// @notice The slots a blob holds.
+    uint256 internal constant BLOB_SLOTS = 1024;
 
     /// @dev Field elements in a slot, and the bytes of an action they carry.
     uint256 private constant ELEMENTS = 4;
@@ -82,7 +87,7 @@ library SlotReader {
 
         // The action ends in its last slot, and zeros follow it.
         if (c.bad || c.pos - start <= CONTENT * (slots - 1) || !_zeros(c.pos, c.end)) return posted;
-        return Posted(true, kind, signer, signature, fields);
+        return Posted(true, slots, kind, signer, signature, fields);
     }
 
     /// @notice Read an action in its short form, as the queue records one.
@@ -164,6 +169,7 @@ library SlotReader {
         if (kind == 20) return "uu";
         if (kind == 24) return "umuu";
         if (kind == 25) return "uuummu";
+        if (kind == 32) return "u";
         c.bad = true;
         return "";
     }

@@ -92,8 +92,6 @@ struct InfoDto {
     indexer_seq: String,
     #[serde(rename = "indexerSchemaVersion")]
     indexer_schema_version: Option<u32>,
-    #[serde(rename = "actionCost")]
-    action_cost: String,
 }
 
 /// `GET /v1/info` — deployment + protocol metadata.
@@ -123,7 +121,6 @@ pub fn info_view(state: &AppState) -> RouteOutcome {
         submit_protocol_version: knomosis_host::PROTOCOL_VERSION,
         indexer_seq: indexer_seq.to_string(),
         indexer_schema_version,
-        action_cost: state.config.action_cost.to_string(),
     };
     let body = serde_json::to_string(&dto).unwrap_or_else(|_| "{}".to_string());
     RouteOutcome::json(200, body)
@@ -353,7 +350,6 @@ mod tests {
         let mut cfg = Config::test_default();
         cfg.indexer_db = Some(path);
         cfg.deployment_id = "knx-devnet".to_string();
-        cfg.action_cost = 5;
         let state = AppState::new(cfg).expect("open state");
 
         let o = info_view(&state);
@@ -369,7 +365,6 @@ mod tests {
             v["indexerSchemaVersion"],
             knomosis_storage::migration::target_schema_version()
         );
-        assert_eq!(v["actionCost"], "5");
         drop(writer);
     }
 
@@ -382,7 +377,6 @@ mod tests {
         assert_eq!(v["deploymentId"], "");
         // No indexer → null schema version.
         assert!(v["indexerSchemaVersion"].is_null());
-        assert_eq!(v["actionCost"], "1");
         drop(state);
     }
 

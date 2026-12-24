@@ -131,6 +131,7 @@ def typeString : Action → String
   | .reserveSwap .. => "ReserveSwap(uint64 fromResource,uint64 toResource,uint64 actor,\
       uint256 amountIn,uint256 minAmountOut,uint64 reserveActor,uint64 signer,uint64 nonce)"
   | .room a => roomTypeString a
+  | .sellBudget .. => "SellBudget(uint64 units,uint64 signer,uint64 nonce)"
 
 /-- A rule's members. -/
 def ruleFields (r : VoteRule) : List TypedField :=
@@ -180,6 +181,7 @@ def typedFields : Action → List TypedField
   | .reserveSwap f t user i m reserve =>
       [.word f.toNat, .word t.toNat, .word user.toNat, .word i, .word m, .word reserve.toNat]
   | .room a => roomTypedFields a
+  | .sellBudget units => [.word units]
 
 /-- Every member of the struct that is signed. -/
 def signedFields (action : Action) (signer : ActorId) (nonce : Nonce) : List TypedField :=

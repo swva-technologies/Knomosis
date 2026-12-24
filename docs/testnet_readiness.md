@@ -54,12 +54,10 @@ and the SVC step-VM + SC SMT cross-stack corpora.
       **source-verified** on the explorer.  (`KnomosisMigration` is not a
       genesis contract; it deploys at migration time.)
 - [ ] Constructor parameters (the claim bond,
-      `slashRatioBps`, `MIN_FEE_BPS` / `MAX_FEE_BPS`, TVL cap) — and the
-      off-Solidity L2 policy values `maxDrainPerAction{Eth,Bold}` (the
-      `gasPoolActor` `LocalPolicy`), set in the genesis manifest —
+      `slashRatioBps`, `MIN_FEE_BPS` / `MAX_FEE_BPS`, TVL cap)
       **sized per `docs/deployment_parameters.md`** (the per-parameter
       sizing guide mapping every immutable constructor value to its
-      incentive condition; its §7 covers the off-Solidity pair) for
+      incentive condition) for
       testnet gas/value assumptions, calibrated with
       `scripts/economic_simulation.py`.
 - [ ] `KnomosisAmmDisasterRecoveryMultisig` signer set chosen; `N`
@@ -130,10 +128,10 @@ and the SVC step-VM + SC SMT cross-stack corpora.
 ### 3.5 Operations
 - [ ] `docs/fault_proof_runbook.md` + `docs/gas_pool_runbook.md`
       dry-run by the on-call operator end-to-end.
-- [ ] Key custody: `gasPoolActor`, `sequencerActor`, multisig signers,
-      L1 submitter (`Zeroizing`); rotation + incident procedures.
+- [ ] Key custody: the keys of sequencers' seats (`Zeroizing`), multisig
+      signers; rotation + incident procedures.
 - [ ] Monitoring/alerting: posting cadence, claims and refutations,
-       pool drain vs cap, bridge TVL vs cap, indexer lag.
+       bridge TVL vs cap, indexer lag.
 
 ### 3.6 Pre-mainnet (beyond testnet)
 - [ ] Independent external audit complete (scope:

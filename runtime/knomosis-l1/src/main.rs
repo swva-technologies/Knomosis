@@ -147,6 +147,7 @@ fn main() {
 /// Follow L1; return only if that cannot start.
 #[cfg(unix)]
 fn run(options: Options) -> OperatorExitCode {
+    use knomosis_action::key::ActionKey;
     use knomosis_l1::follower::{follow, Source, POLL};
     use knomosis_l1::inbox::Inbox;
     use knomosis_l1::poster::Poster;
@@ -174,8 +175,29 @@ fn run(options: Options) -> OperatorExitCode {
             beacon,
         ))
     };
+    let refused = |e: &L1Error| {
+        tracing::error!(error = %e, "cannot open the inbox");
+        match e {
+            L1Error::Io(_) | L1Error::Http(_) => OperatorExitCode::Transient,
+            _ => OperatorExitCode::OperatorAction,
+        }
+    };
     match open() {
         Ok((inbox, beacon)) => {
+            if let Some(owner) = key.as_ref().map(ActionKey::address) {
+                match inbox.account(&owner) {
+                    Ok(0) => {
+                        tracing::error!(
+                            owner = %format!("0x{}", hex::encode(owner)),
+                            "the key's address has no account to be paid into: queue an action \
+                             or make a deposit with it first"
+                        );
+                        return OperatorExitCode::OperatorAction;
+                    }
+                    Ok(_) => {}
+                    Err(e) => return refused(&e),
+                }
+            }
             let source = Source {
                 inbox,
                 beacon,
@@ -184,13 +206,7 @@ fn run(options: Options) -> OperatorExitCode {
             };
             follow(&source, &options.host_socket, POLL, key.map(Poster::new))
         }
-        Err(e) => {
-            tracing::error!(error = %e, "cannot open the inbox");
-            match e {
-                L1Error::Io(_) | L1Error::Http(_) => OperatorExitCode::Transient,
-                _ => OperatorExitCode::OperatorAction,
-            }
-        }
+        Err(e) => refused(&e),
     }
 }
 

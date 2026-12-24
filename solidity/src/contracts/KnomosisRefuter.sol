@@ -8,7 +8,9 @@ import {IActionSource} from "../interfaces/IActionSource.sol";
 import {IKnomosisInbox} from "../interfaces/IKnomosisInbox.sol";
 import {IKnomosisRefuter} from "../interfaces/IKnomosisRefuter.sol";
 import {ClaimClock} from "../lib/ClaimClock.sol";
+import {L1Root} from "../lib/L1Root.sol";
 import {LedgerAction} from "../lib/LedgerAction.sol";
+import {SlotPrice} from "../lib/SlotPrice.sol";
 import {SlotReader} from "../lib/SlotReader.sol";
 import {SmtMultiVerifier} from "../lib/SmtMultiVerifier.sol";
 import {StepWrites} from "../lib/StepWrites.sol";
@@ -70,8 +72,9 @@ contract KnomosisRefuter is IKnomosisRefuter {
     /// @notice That is not the action L1 recorded.
     error WrongAction();
 
-    /// @dev The last byte of a state root whose tree has a node at the top.
-    uint256 private constant NODE = 2;
+    /// @dev Marks a kept root, which has a small number in its first byte.
+    ///      The root of an empty ledger is 0, and so is what was never kept.
+    bytes32 private constant KEPT = bytes32(uint256(1) << 255);
 
     /// @dev Field elements in a slot.
     uint256 private constant ELEMENTS = 4;
@@ -81,9 +84,10 @@ contract KnomosisRefuter is IKnomosisRefuter {
     KnomosisAdmission public immutable ADMISSION;
     KnomosisStepVMRoot public immutable STEP;
 
-    /// @dev State roots that `advance` reached.  Each is a fact about a closed
+    /// @dev State roots that `advance` reached, as claims have them and with
+    ///      the mark.  Each is a fact about a closed
     ///      turn, whoever claims what of it.
-    mapping(bytes32 where => bytes32 root) private _reached;
+    mapping(bytes32 where => bytes32 kept) private _reached;
 
     constructor(
         IKnomosisInbox inbox,
@@ -110,7 +114,7 @@ contract KnomosisRefuter is IKnomosisRefuter {
         assembly ("memory-safe") {
             w := add(witness.offset, calldataload(witness.offset))
         }
-        return _run(turn, segment, pre, ClaimClock.SEGMENT_SLOTS, w) >> 8 != post;
+        return L1Root.pack(_run(turn, segment, pre, ClaimClock.SEGMENT_SLOTS, w)) != post;
     }
 
     /// @notice Run the first slots of a segment and keep the root they reach.
@@ -121,17 +125,20 @@ contract KnomosisRefuter is IKnomosisRefuter {
         external
     {
         if (to >= ClaimClock.SEGMENT_SLOTS) revert NoSuchSlots();
-        _reached[_where(turn, segment, pre, to)] = _run(turn, segment, pre, to, w);
+        _reached[_where(turn, segment, pre, to)] =
+            L1Root.pack(_run(turn, segment, pre, to, w)) | KEPT;
     }
 
-    /// @notice The state root after the first slots of a segment, or 0 if
-    ///         `advance` has not run them from `pre`.
+    /// @notice Whether `advance` has run the first slots of a segment from
+    ///         `pre`, and the state root after them.
     function reached(uint256 turn, uint256 segment, bytes32 pre, uint256 slots)
         public
         view
-        returns (bytes32)
+        returns (bool found, bytes32 root)
     {
-        return _reached[_where(turn, segment, pre, slots)];
+        bytes32 kept = _reached[_where(turn, segment, pre, slots)];
+        found = kept != 0;
+        root = found ? L1Root.whole(kept ^ KEPT) : bytes32(0);
     }
 
     function _where(uint256 turn, uint256 segment, bytes32 pre, uint256 slots)
@@ -150,11 +157,13 @@ contract KnomosisRefuter is IKnomosisRefuter {
     {
         if (w.from >= to) revert NoSuchSlots();
         Run memory r;
-        // A claimed root leaves out its last byte, which is a node's.
-        r.root = w.from == 0
-            ? bytes32((uint256(pre) << 8) | NODE)
-            : reached(turn, segment, pre, w.from);
-        if (r.root == 0) revert NotReached();
+        if (w.from == 0) {
+            r.root = L1Root.whole(pre);
+        } else {
+            bool found;
+            (found, r.root) = reached(turn, segment, pre, w.from);
+            if (!found) revert NotReached();
+        }
         r.turn = turn;
         r.slot = segment * ClaimClock.SEGMENT_SLOTS + w.from;
         r.end = segment * ClaimClock.SEGMENT_SLOTS + to;
@@ -184,10 +193,20 @@ contract KnomosisRefuter is IKnomosisRefuter {
         bytes32[] memory elements = SOURCE.slots(
             b.content, r.slot - b.first, (most < b.end ? most : b.end) - r.slot, opening
         );
+        (uint256 price, uint256 pay) =
+            SlotPrice.rates(b.posting, b.baseFee, b.blobBaseFee);
         for (uint256 from = 0; r.slot < end; from += ELEMENTS) {
             SlotReader.Posted memory p = SlotReader.read(elements, from);
             if (p.found) {
-                _step(r, LedgerAction(p.kind, p.fields, p.signer, false), p.signature, w);
+                _step(
+                    r,
+                    LedgerAction(
+                        p.kind, p.fields, p.signer, false,
+                        p.slots * price, b.account, p.slots * pay
+                    ),
+                    p.signature,
+                    w
+                );
             }
             ++r.slot;
         }
@@ -202,7 +221,7 @@ contract KnomosisRefuter is IKnomosisRefuter {
     ) private view {
         if (keccak256(short) != b.content) revert WrongAction();
         (bool found, uint8 kind, bytes memory fields) = SlotReader.readAction(short);
-        if (found) _step(r, LedgerAction(kind, fields, b.account, true), "", w);
+        if (found) _step(r, LedgerAction(kind, fields, b.account, true, 0, 0, 0), "", w);
     }
 
     /// @dev Lean's `actionPostRoot`.

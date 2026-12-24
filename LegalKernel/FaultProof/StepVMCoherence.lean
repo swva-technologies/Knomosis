@@ -136,6 +136,7 @@ def actionKindByte : Action → UInt8
   | .revokeLocalPolicy             => 16
   | .depositWithFee _ _ _ _ _  => 19
   | .topUpActionBudget _ _     => 20
+  | .sellBudget _              => 32
   | .reclaimAmmReserves _ _ _ _     => 24
   -- Workstream SB: the user-facing L2 swap.  Dispatcher index 25.
   -- The verifier-side derivation (`VerifierWrites`) and the Solidity
@@ -223,6 +224,7 @@ def actionFieldsForL1 : Action → ByteArray
   -- signer, which the L1 step VM reads from the signed action.
   | .topUpActionBudget recipient units =>
       uint64BE recipient.toNat ++ uint64BE units
+  | .sellBudget units => uint64BE units
   -- Workstream GP (GP.11.10): reclaimAmmReserves is a structured
   -- variant: `uint64BE r || uint256BE amount || uint64BE reserveActor
   -- || uint64BE poolActor`.  The kernel-state effect (debit

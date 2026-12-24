@@ -44,9 +44,6 @@ pub const MAX_CONNECTIONS_ENV: &str = "KNX_GW_MAX_CONNECTIONS";
 /// precedence over the environment.
 pub const INDEXER_DB_ENV: &str = "KNX_GW_INDEXER_DB";
 
-/// Environment variable mirroring `--action-cost`.
-pub const ACTION_COST_ENV: &str = "KNX_GW_ACTION_COST";
-
 /// Environment variable mirroring `--deployment-id`.
 pub const DEPLOYMENT_ID_ENV: &str = "KNX_GW_DEPLOYMENT_ID";
 
@@ -195,9 +192,6 @@ OPTIONS:
                        Path to the knomosis-indexer SQLite database,
                        opened READ-ONLY for balance/budget/pool reads
                        (env KNX_GW_INDEXER_DB) [default: reads disabled]
-    --action-cost <N>  Budget units one action costs, echoed in /v1/info;
-                       MUST match the kernel's --action-cost
-                       (env KNX_GW_ACTION_COST) [default: 1]
     --deployment-id <ID>
                        Deployment identifier echoed in /v1/info
                        (env KNX_GW_DEPLOYMENT_ID) [default: empty]
@@ -420,11 +414,6 @@ pub struct Config {
     /// balance / budget / pool reads (G1.6b).  `None` disables the read
     /// endpoints (they answer `503`); set via `--indexer-db`.
     pub indexer_db: Option<PathBuf>,
-    /// Budget units one action costs, echoed in `/v1/info` so a client can
-    /// turn a remaining budget into a number of actions.  MUST match the
-    /// kernel's `--action-cost` (an operator obligation, §9.2).  At
-    /// least 1, and 1 by default, as in the kernel.
-    pub action_cost: u64,
     /// The deployment identifier echoed in `/v1/info` (`--deployment-id`).
     /// Operator-supplied metadata; defaults to the empty string.
     pub deployment_id: String,
@@ -530,8 +519,6 @@ impl Config {
             .or_else(|| std::env::var(INDEXER_DB_ENV).ok())
             .map(PathBuf::from);
 
-        let action_cost = resolve_action_cost(raw.action_cost)?;
-
         let deployment_id = raw
             .deployment_id
             .or_else(|| std::env::var(DEPLOYMENT_ID_ENV).ok())
@@ -585,7 +572,6 @@ impl Config {
             listen,
             max_connections,
             indexer_db,
-            action_cost,
             deployment_id,
             host_addr,
             events_addr,
@@ -617,7 +603,6 @@ impl Config {
             listen: "127.0.0.1:0".parse().expect("loopback addr"),
             max_connections: 1,
             indexer_db: None,
-            action_cost: 1,
             deployment_id: String::new(),
             host_addr: None,
             events_addr: None,
@@ -1095,7 +1080,6 @@ struct RawArgs {
     listen: Option<String>,
     max_connections: Option<String>,
     indexer_db: Option<String>,
-    action_cost: Option<String>,
     deployment_id: Option<String>,
     host_addr: Option<String>,
     events_addr: Option<String>,
@@ -1140,9 +1124,6 @@ impl RawArgs {
                     raw.max_connections = Some(take_value(args, &mut i, "--max-connections")?);
                 }
                 "--indexer-db" => raw.indexer_db = Some(take_value(args, &mut i, "--indexer-db")?),
-                "--action-cost" => {
-                    raw.action_cost = Some(take_value(args, &mut i, "--action-cost")?);
-                }
                 "--deployment-id" => {
                     raw.deployment_id = Some(take_value(args, &mut i, "--deployment-id")?);
                 }
@@ -1262,19 +1243,6 @@ fn parse_optional_u64_flag(
                 value: raw,
                 reason: e.to_string(),
             }),
-    }
-}
-
-/// Resolve `--action-cost`: CLI value > env var > `1`.  Zero is refused,
-/// as the kernel refuses it.
-fn resolve_action_cost(cli_raw: Option<String>) -> Result<u64, ConfigError> {
-    match parse_optional_u64_flag("--action-cost", cli_raw, ACTION_COST_ENV)? {
-        Some(0) => Err(ConfigError::InvalidValue {
-            flag: "--action-cost".to_string(),
-            value: "0".to_string(),
-            reason: "must be at least 1".to_string(),
-        }),
-        cost => Ok(cost.unwrap_or(1)),
     }
 }
 
@@ -1401,22 +1369,6 @@ mod tests {
             cfg.indexer_db,
             Some(std::path::PathBuf::from("/var/lib/knomosis/index.db"))
         );
-    }
-
-    /// `--action-cost` defaults to the kernel's 1, parses, and refuses
-    /// zero and non-numbers.
-    #[test]
-    fn action_cost_parses() {
-        std::env::remove_var(super::ACTION_COST_ENV);
-        assert_eq!(Config::parse(&argv(&[])).unwrap().action_cost, 1);
-        let cfg = Config::parse(&argv(&["--action-cost", "5"])).unwrap();
-        assert_eq!(cfg.action_cost, 5);
-        for bad in ["0", "lots"] {
-            assert!(matches!(
-                Config::parse(&argv(&["--action-cost", bad])),
-                Err(ConfigError::InvalidValue { .. })
-            ));
-        }
     }
 
     /// `--deployment-id` defaults to empty and is overridable.

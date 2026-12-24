@@ -8,16 +8,19 @@
 //! Per-actor action-budget view.
 //!
 //! The kernel holds one number per actor, the units of action budget
-//! left, and moves it in exactly two ways, each announced by an event:
+//! left, and moves it only by credits and charges, each announced by an
+//! event:
 //!
 //! | Tag | Event                    | Effect                          |
 //! |-----|--------------------------|---------------------------------|
 //! | 16  | `DepositWithFeeCredited` | `budget[recipient] += units`    |
 //! | 17  | `ActionBudgetTopUp`      | `budget[recipient] += units`    |
 //! | 20  | `BudgetConsumed`         | `budget[actor] -= amount`       |
+//! | 31  | `PosterPaid`             | `budget[poster] += units`       |
+//! | 32  | `BudgetSold`             | `budget[seller] -= units`       |
 //!
 //! Applying them in log order therefore reproduces the kernel's budget
-//! exactly, not an estimate of it.  Lean proves the "exactly two ways"
+//! exactly, not an estimate of it.  Lean proves the "only"
 //! half (`Authority.budget_changes_only_by_grant_or_charge`).
 //!
 //! Cells live in the `kv` table under `"u/" + actor(8BE)` as 32-byte
@@ -126,7 +129,9 @@ pub fn apply_budget_event(
         | Event::ActionBudgetTopUp {
             recipient, units, ..
         } => (recipient, units, true),
+        Event::PosterPaid { poster, units } => (poster, units, true),
         Event::BudgetConsumed { actor, amount } => (actor, amount, false),
+        Event::BudgetSold { seller, units, .. } => (seller, units, false),
         _ => return Ok(()),
     };
     let key = budget_key(actor);

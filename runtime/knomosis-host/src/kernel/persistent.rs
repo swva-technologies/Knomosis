@@ -24,11 +24,6 @@ use crate::verdict::Verdict;
 pub struct KernelSettings {
     /// The deployment id, in hex.
     pub deployment_id: Option<String>,
-    /// What one action costs, in budget units (one unit is a gwei).
-    pub action_cost: Option<u64>,
-    /// The gas pool's per-action drain caps in ETH and BOLD (GP.7.4);
-    /// `None` is a deployment without the pool.
-    pub gas_pool: Option<(u64, u64)>,
     /// The genesis key registry.
     pub genesis_keys: Vec<GenesisKey>,
     /// Run a binary built on the fallback hash or verifier.  For tests and
@@ -44,13 +39,6 @@ impl KernelSettings {
         let mut set = |flag: &str, value: String| flags.extend([flag.to_owned(), value]);
         if let Some(hex) = &self.deployment_id {
             set("--deployment-id", hex.clone());
-        }
-        if let Some(cost) = self.action_cost {
-            set("--action-cost", cost.to_string());
-        }
-        if let Some((eth, bold)) = self.gas_pool {
-            set("--gas-pool-eth-cap", eth.to_string());
-            set("--gas-pool-bold-cap", bold.to_string());
         }
         for key in &self.genesis_keys {
             set("--genesis-key", key.to_string());
@@ -174,8 +162,6 @@ mod tests {
         let (first, second) = ("02".repeat(33), "03".repeat(33));
         let settings = KernelSettings {
             deployment_id: Some("ab12".to_owned()),
-            action_cost: Some(2),
-            gas_pool: Some((1000, 3000)),
             genesis_keys: vec![
                 format!("6:{first}").parse().unwrap(),
                 format!("7:{second}").parse().unwrap(),
@@ -183,9 +169,7 @@ mod tests {
             allow_fallback_crypto: true,
         };
         let expected = format!(
-            "--deployment-id ab12 --action-cost 2 \
-             --gas-pool-eth-cap 1000 --gas-pool-bold-cap 3000 \
-             --genesis-key 6:{first} --genesis-key 7:{second} --allow-fallback-hash"
+            "--deployment-id ab12 --genesis-key 6:{first} --genesis-key 7:{second} --allow-fallback-hash"
         );
         let expected: Vec<_> = expected.split_whitespace().collect();
         assert_eq!(settings.flags(), expected);

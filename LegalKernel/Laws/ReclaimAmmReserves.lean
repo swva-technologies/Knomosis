@@ -18,12 +18,12 @@ AMM reserve reclamation).
 
 Once the L1 `emergencyDisableAmm()` kill switch fires (one-way; mirrored
 on L2 as `BridgeState.ammDisabled`), the embedded AMM's reserves are
-frozen capital: `ammSwap` reverts forever on L1, and the GP.11.6
-`ammReservePolicy` bars the reserve actor's L2 balances from moving
+frozen capital: `ammSwap` reverts forever on L1, and `Bridge.binaryTable`
+bars the reserve actor's L2 balances from moving
 through any other action.  This law is the sanctioned recovery path —
 a bridge-attested EXACT SWEEP of the reserve actor's balance at one
 resource into the gas-pool actor, re-tagging the frozen liquidity as
-ordinary sequencer-claimable free-pool funds.
+ordinary gas-pool funds.
 
 Kernel-state effect.  Two balance mutations at a single resource `r`:
 
@@ -312,7 +312,7 @@ lexlaw reserved_gp_reclaimAmmReserves where
   lex_id              reserved.gp.reclaimAmmReserves
   lex_version         "1.0.0"
   lex_action_index    21
-  lex_intent          "Sweep the disabled AMM's frozen L2 reserve balance at one resource into the gas-pool actor.  The bridge actor signs this action after the L1 `emergencyDisableAmm()` kill switch fires; admission additionally requires the L2 `ammDisabled` state-root mirror to be set.  The sweep is exact (the action's `amount` must equal the reserve actor's entire balance), so the reserve drains to zero and the reclaimed liquidity becomes ordinary sequencer-claimable free-pool funds."
+  lex_intent          "Sweep the disabled AMM's frozen L2 reserve balance at one resource into the gas-pool actor.  The bridge actor signs this action after the L1 `emergencyDisableAmm()` kill switch fires; admission additionally requires the L2 `ammDisabled` state-root mirror to be set.  The sweep is exact (the action's `amount` must equal the reserve actor's entire balance), so the reserve drains to zero and the reclaimed liquidity becomes ordinary gas-pool funds."
   lex_signed_by       bridge
   lex_authorized_by   (fun _ _ => True)
   lex_params          (r : ResourceId) (amount : Amount)

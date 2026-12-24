@@ -83,7 +83,6 @@ theorem runtimeStep_fields (cfg : RuntimeConfig) (es es' : ExtendedState)
     es'.registry = applyActionToRegistry es.registry st.action ∧
     es'.localPolicies = applyActionToLocalPolicies es.localPolicies st.signer st.action ∧
     es'.bridge = applyActionToBridgeState es.bridge st.action idx ∧
-    es'.actionCost = es.actionCost ∧
     nextGovernance (Governance.turnOf idx) st.action st.signer es.governance
       = some es'.governance := by
   obtain ⟨h, happ⟩ := (runtimeStep_ok_iff cfg es es' idx st).1 hok
@@ -91,9 +90,9 @@ theorem runtimeStep_fields (cfg : RuntimeConfig) (es es' : ExtendedState)
   obtain ⟨_, _, _, _, g, hg, heq⟩ := apply_bridge_admissible_with_budget_eq_some_iff.mp happ
   rw [show es'.governance = g from heq ▸ rfl]
   rw [apply_bridge_admissible_with_budget_eq_with_budgets happ]
-  exact ⟨rfl, hn, rfl, rfl, rfl, rfl, rfl, hg⟩
+  exact ⟨rfl, hn, rfl, rfl, rfl, rfl, hg⟩
 
-/-- The width gate's four checks, read off a successful step. -/
+/-- The width gate's checks, read off a successful step. -/
 private theorem runtimeStep_gate (cfg : RuntimeConfig) (es es' : ExtendedState)
     (idx : Nat) (st : LedgerAction) (hok : runtimeStep cfg es idx st = .ok es') :
     Action.fieldsBounded st.action ∧ registeredKeyFits st.action = true ∧
@@ -334,7 +333,7 @@ private theorem canonicalBounds_step (cfg : RuntimeConfig) (p : ReplayPoint) (po
     ExtendedState.CanonicalBounds es' := by
   have hroom' := headRoom_step cfg p pos es' st k hpos hroom hok
   obtain ⟨hb, hk, hw⟩ := runtimeStep_gate cfg _ es' _ st hok
-  obtain ⟨_, _, _, hr, hl, hbr, hbp, hgov⟩ := runtimeStep_fields cfg _ es' _ st hok
+  obtain ⟨_, _, _, hr, hl, hbr, hgov⟩ := runtimeStep_fields cfg _ es' _ st hok
   obtain ⟨htvl, hlock⟩ := bridge_caps p.state.bridge st.action pos
   have hbal : BalancesBounded es' :=
     balancesBounded_of_runtimeReachable cfg p ⟨pos + 1, es'⟩
@@ -394,7 +393,6 @@ private theorem canonicalBounds_step (cfg : RuntimeConfig) (p : ReplayPoint) (po
     bs_tvlCap := by rw [hbr, htvl]; exact hc.bs_tvlCap
     bs_totalLocked := by rw [hbr, hlock]; exact hc.bs_totalLocked
     budget_val := runtimeStep_budgetsFit cfg _ es' _ st hc.budget_val hok
-    cost_val := by rw [hbp]; exact hc.cost_val
     gov_room := fun q hq => hrooms q.1 q.2 (TreeMap.mem_toList_iff_getElem?_eq_some.mp hq)
     gov_effect := fun q hq => heffects q.1 q.2 (TreeMap.mem_toList_iff_getElem?_eq_some.mp hq) }
 

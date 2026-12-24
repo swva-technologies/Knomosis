@@ -542,7 +542,7 @@ Two first-party Python scripts; both run on stdlib only (no `pip install`):
 
 ```bash
 python3 scripts/regenerate_codemaps.py   # regenerate codemaps/*/codemap.json (CI gate)
-python3 scripts/economic_simulation.py   # economic-incentive simulation (IC-7)
+python3 scripts/economic_simulation.py   # economic-incentive simulation (IC-6, IC-7)
 ```
 
 - **`regenerate_codemaps.py`** is deterministic — it reads only tracked source
@@ -623,7 +623,6 @@ fail-closed property. The two gates differ in strength:
 .lake/build/bin/knomosis info
 .lake/build/bin/knomosis bootstrap /tmp/test.log
 .lake/build/bin/knomosis-replay /tmp/test.log     # reproduces the final StateHash
-.lake/build/bin/knomosis gas-pool-demo            # end-to-end unified-gas-pool deployment
 ```
 
 The on-disk frame formats and the full CLI ABI are specified in
@@ -1013,15 +1012,13 @@ Selected; `LegalKernel/Test/` holds the full catalogue.
 - `faultproof-smt` — the compressed tree: hash kinds, floating leaves,
   order independence.
 - `encoding-injectivity` — EI.2–EI.8 injectivity ladder.
-- `bridge-gas-pool-policy` — GP.7.2 gas-pool policy characterisation.
-- `bridge-pool-drain-bound` — GP.7.3 inductive pool-drain bound.
-- `bridge-amm-reserve-policy` — GP.11.6 AMM reserve policy.
+- `bridge-gas-pool-cover` — a run that sells budget and pays posters, after
+  which the gas pool still covers every budget.
 - `crosscheck-amm-getamountout` — GP.11.7 tri-stack `AmmMath.getAmountOut`
   fixture corpus (the swap-execution corpus went with the Workstream AX
   L1-AMM excision).
 - `faultproof-state-root` — the published root moves with every
   sub-state, and the bridge mirror fields round-trip.
-- `deployments-gas-pool-example` — GP.7.4 end-to-end genesis ratification.
 - `bridge-chain-accounting` — CA §7.6.4 / §7.6.5 chain conservation,
   solvency, and the unconditional escrow identity (closes m-16).
 

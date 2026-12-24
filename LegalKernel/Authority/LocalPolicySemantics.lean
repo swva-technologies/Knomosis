@@ -79,6 +79,7 @@ def Action.tag : Action → Nat
   | .reclaimAmmReserves  _ _ _ _ => 24
   | .reserveSwap         _ _ _ _ _ _ => 25
   | .room                a       => a.tag
+  | .sellBudget          _       => 32
 
 /-! ## §3.4 Per-clause semantic predicate
 
@@ -171,16 +172,6 @@ theorem denyTags_permits_iff
     (LocalPolicyClause.denyTags tags).permits signer action ↔
     Action.tag action ∉ tags := Iff.rfl
 
-/-- The `requireRecipientIn` clause permits a `transfer` iff either
-    the resource doesn't match or the recipient is allowed. -/
-theorem requireRecipientIn_permits_transfer
-    (signer : ActorId)
-    (r : ResourceId) (allowed : List ActorId)
-    (r' : ResourceId) (sender receiver : ActorId) (amount : Amount) :
-    (LocalPolicyClause.requireRecipientIn r allowed).permits
-        signer (.transfer r' sender receiver amount) ↔
-    (r' ≠ r ∨ receiver ∈ allowed) := Iff.rfl
-
 /-- The `requireRecipientIn` clause permits a `freezeResource`
     vacuously (no recipient field). -/
 theorem requireRecipientIn_permits_freezeResource
@@ -188,16 +179,6 @@ theorem requireRecipientIn_permits_freezeResource
     (r : ResourceId) (allowed : List ActorId) (r' : ResourceId) :
     (LocalPolicyClause.requireRecipientIn r allowed).permits
         signer (.freezeResource r') ↔ True := Iff.rfl
-
-/-- The `capAmount` clause permits a `transfer` iff either the
-    resource doesn't match or the amount is at most the cap. -/
-theorem capAmount_permits_transfer
-    (signer : ActorId)
-    (r : ResourceId) (max : Amount)
-    (r' : ResourceId) (sender receiver : ActorId) (amount : Amount) :
-    (LocalPolicyClause.capAmount r max).permits
-        signer (.transfer r' sender receiver amount) ↔
-    (r' ≠ r ∨ amount ≤ max) := Iff.rfl
 
 /-- The `capAmount` clause permits a `freezeResource` vacuously
     (no amount field). -/

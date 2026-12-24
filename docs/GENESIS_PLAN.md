@@ -937,7 +937,7 @@ inductive Action
 
 /-- The single transition function maps each `Action` constructor to
     the corresponding `Transition`.  It takes the signer, because some
-    laws (the budget top-up) debit the actor who signed.  Admission (`AdmissibleWith`, conjunct 5) and
+    laws (the budget top-up and sale) debit or credit the actor who signed.  Admission (`AdmissibleWith`, conjunct 5) and
     execution (`kernelCoreApply`) both call it, so the precondition
     admission checks is the one execution runs. -/
 def Action.toTransition (a : Action) (signer : ActorId) : Transition :=
@@ -1651,10 +1651,7 @@ bridge-backed for ETH (resource 0) and BOLD (resource 1): its default
 rule refuses every unbacked supply mover (mint, burn, reward and the bulk
 pair) on every resource, so no signer can create or destroy bridged
 supply off the ledger (`Bridge.binaryTable_bridgeBacked`), which is the
-hypothesis of the chain-accounting headlines.  The shipped
-gas-pool and AMM-reserve policies are re-expressed as tables in
-`Bridge/PolicyTables.lean`, each proved equal to the hand-written
-predicate it replaces.  A table is committed to by
+hypothesis of the chain-accounting headlines.  A table is committed to by
 `PolicyTable.hash = hashBytes ("knomosis/policy-table/v1" ++ bytes)`
 over its canonical encoding (`LegalKernel/Encoding/PolicyTable.lean`:
 at most 2,048 bytes, because a dispute carries the table in its
@@ -1665,24 +1662,20 @@ exactly the canonical tables, `PolicyTable.decode_encode` and
 (`solidity/src/lib/PolicyTableDecode.sol`) decoders are pinned to it by
 the `policy_table.json` cross-stack corpus.
 
-Every shipped deployment runs a table.  The `knomosis` binary and the
-`knomosis-replay` auditor admit against `Bridge.binaryTable gas amm`
-(rows for the gas-pool and AMM-reserve actors, and a default rule that
-refuses the unbacked supply movers and binds every other signer to the
-principal of its transfer, withdrawal, key replacement and reserve swap,
-`signerBinding`), which `binaryTable_agrees` proves equal to the
-hand-composed policy minus those movers and plus that binding.  No law
+Every deployment runs one table.  The `knomosis` binary and the
+`knomosis-replay` auditor admit against `Bridge.binaryTable`: the gas pool
+and the swap reserve sign nothing, and everybody else falls under a default
+rule that refuses the unbacked supply movers and binds a signer to the
+principal of its transfer, withdrawal, key replacement and reserve swap
+(`signerBinding`); `binaryTable_authorized_iff` says exactly that.  No law
 binds an action's principal to its signer, so without the binding any
-registered key could move another actor's balance; `knomosis policy-table`
-prints its encoding and hash.  The AMM-reserve setting is persisted next
-to the log (`<log>.ammreservecfg`) like the gas-pool config, so replay
-rebuilds the same genesis and table.  `DeploySepolia` takes the table as
+registered key could move another actor's balance.  `knomosis policy-table`
+prints its encoding and hash.  `DeploySepolia` takes the table as
 `KNOMOSIS_POLICY_TABLE`, decodes it (refusing a non-canonical one) and
 records the encoding and `policyTableHash` in the deployment manifest;
 `knomosis_l2_sepolia_stack.sh` refuses to start a host whose table hash
 differs.  From DG.1 the hash is also an L1 immutable.  The example
-deployments (`GasPoolExample`, `UsdClearing`) state their slots as
-tables too.
+deployment (`UsdClearing`) states its slots as tables too.
 
 **Roadmap.** Phase 3, decomposed into work units WU 3.1 – WU 3.10
 (Section 12).
@@ -4574,8 +4567,8 @@ commitExtendedState es = smtRoot over the state's CELLS
   -- LegalKernel.FaultProof.StateCells
 ```
 
-The cells cover every sub-state, the per-actor budgets and the
-action cost included, so nothing a step reads or writes is outside the
+The cells cover every sub-state, the per-actor budgets
+included, so nothing a step reads or writes is outside the
 root.
 
 **Why the collision-resistance hypothesis is scoped to a pre-image
@@ -4637,8 +4630,8 @@ The L1 step contract (`KnomosisStepVMRoot.executeStepToRootMulti`)
 takes a pre-state root, the action, the log index and one deduplicating
 multiproof (Lean's `MultiBundle`: the step's cells and one proof they
 share).  It re-derives the step's
-cell list (the cells the action writes, and those it only reads: the
-action cost and the cells admission depends on, `Action.readCells`), re-derives every cell's post-value from proven pre-values
+cell list (the cells the action writes, and those that only admission
+reads, `Action.readCells`), re-derives every cell's post-value from proven pre-values
 alone, and folds to the post-state root, which is what a claim holds.
 
 Four properties make its answer the runtime's, each pinned by a test:
@@ -5144,8 +5137,9 @@ Action.reclaimAmmReserves   := 24 -- Workstream GP (GP.11.10 reserve reclamation
 Action.reserveSwap          := 25 -- Workstream SB (user-signed L2 AMM swap)
 -- 26 to 31: openRoom, setRole, propose, castVote, cancelProposal, enact
 -- (§8.11; one Lean constructor, `Action.room`).
+Action.sellBudget           := 32 -- budget back into L2 ETH (§15E.5)
 
--- Event constructors (frozen indices 0..30)
+-- Event constructors (frozen indices 0..32)
 Event.balanceChanged       := 0
 Event.nonceAdvanced        := 1
 Event.identityRegistered   := 2
@@ -5160,8 +5154,8 @@ Event.localPolicyRevoked   := 12 -- Workstream LP
 -- 13 to 15 are RETIRED (§15B.6); never reuse.
 Event.depositWithFeeCredited     := 16 -- Workstream GP (GP.2.3)
 Event.actionBudgetTopUp          := 17 -- Workstream GP (GP.2.3)
-Event.gasPoolClaim               := 18 -- Workstream GP (GP.2.3)
--- 19 is RETIRED (a second top-up event); never reuse.
+-- 18 (a claim on the gas pool) and 19 (a second top-up event) are RETIRED;
+-- never reuse.
 Event.budgetConsumed             := 20 -- Workstream GP (GP.6.4 per-action debit)
 -- 21 is RETIRED (Workstream AX: the excised L1-AMM mirror's event)
 -- — a permanent hole the decoder refuses; never reuse.
@@ -5170,6 +5164,8 @@ Event.reserveSwapExecuted        := 23 -- Workstream SB (user L2 swap)
 Event.reserveSeeded              := 24 -- Workstream SB (deposit seed leg)
 -- 25 to 30: roomOpened, roleSet, proposalOpened, voteCast,
 -- proposalCancelled, proposalEnacted (§8.11; one Lean constructor, `room`).
+Event.posterPaid                 := 31 -- what an action paid its poster (§15E.6)
+Event.budgetSold                 := 32 -- budget turned back into ETH (§15E.5)
 ```
 
 Per-constructor field shapes are recorded in `docs/abi.md`
@@ -5684,16 +5680,15 @@ retire the old one.
 ### 15E.1 Motivation
 
 Workstream GP closes the DoS-funding circularity gap by pairing
-user-funded bridge fees with per-actor action budgets. Depositors can
-pay up front for capacity while the sequencer reimbursement path is
-restricted to an actor-scoped policy envelope.
+user-funded bridge fees with per-actor action budgets.  Users pay up
+front for the slots their actions fill, and whoever posts those slots to L1
+is paid from there by a rule of the step.
 
 ### 15E.2 Reserved actors
 
-This amendment reserves three deployment roles: a gas-pool actor
-(holds fee revenue by resource), a sequencer-reimbursement recipient
-set (policy-controlled), and an operator-maintained bridge actor for
-L1 reconciliation actions.
+This amendment reserves two accounts: a gas-pool actor, which holds the
+ETH of every unspent budget, and the bridge actor, which L1's records of
+deposits act for.  Neither has a key.
 
 ### 15E.3 Deposit fee and budget credit
 
@@ -5717,7 +5712,7 @@ costs are L1 gas.
 ### 15E.4 Per-actor action budget
 
 The budget is prepaid ETH, counted in gwei.  `ExtendedState.budgets`
-maps an actor to one number, and an absent actor has zero.  Three things
+maps an actor to one number, and an absent actor has zero.  Five things
 move it (`LegalKernel/Authority/Budget.lean`,
 `LegalKernel/Authority/BudgetGate.lean`):
 
@@ -5725,118 +5720,65 @@ move it (`LegalKernel/Authority/Budget.lean`,
 * `Action.topUpActionBudget recipient units` moves
   `weiPerBudgetUnit * units` wei of L2 ETH from the signer to the gas
   pool and credits `units` to the recipient (§15E.9);
-* every action charges its signer `ExtendedState.actionCost` units.  The
-  bridge actor is not charged, since users pay for deposits on L1.
+* a signed action charges its signer for the slots it fills (§15E.6).
+  Queued actions and deposits are charged nothing, since their caller paid
+  on L1;
+* the same action pays most of that to whoever posted it;
+* `Action.sellBudget units` takes `units` from the signer and moves
+  `weiPerBudgetUnit * units` wei of L2 ETH from the gas pool to the signer.
 
 An action's credit lands before its charge, so an actor with no budget
 can sign the top-up that pays for itself.  A signer who cannot pay is
 refused and every budget stays as it was.
 `budget_changes_only_by_grant_or_charge` states that nothing else moves
-a budget.  Budgets do not expire and cannot be cashed in.
+a budget.  Budgets do not expire.
 
-### 15E.5 The pool covers the budgets it sold
+### 15E.5 The pool covers every budget
 
-While the gas pool pays nothing out, its ETH is worth at least the sum
-of all unspent budgets: an action that sells budget pays the pool
-`weiPerBudgetUnit` for each unit (`pool_paid_for_credit`), and a charge
-only shrinks the sum.  `pool_covers_budget_step`
-(`LegalKernel/Bridge/PoolDrainBound.lean`) proves the step for every
-action that does not debit the pool.  The steps that do are the pool's
-own capped payouts to the sequencer, which §15E.6 bounds.
+The gas pool holds at least one gwei of ETH for every unspent budget unit,
+in every state a run reaches from one that has it
+(`pool_covers_unspent_budget`, `LegalKernel/Bridge/GasPoolCover.lean`).  So
+every sale can be paid.  An action that sells an actor budget pays the pool
+for it (`pool_paid_for_credit`), a sale takes one gwei out for each unit it
+destroys (`pool_pays_only_for_sales`), and a charge never makes units,
+because a slot pays its poster no more than it was charged.
 
-### 15E.6 Gas-pool policy template and drain bound
+The theorem takes two hypotheses.  The policy guards the pool
+(`PoolGuardedPolicy`): it authorises nobody to take the pool's ETH but by
+selling budget, which the binary's table meets by proof
+(`binaryTable_poolGuarded`).  And no action pays its poster more than it
+charges, which the price of a slot guarantees (`PostingCost.pay_le_price`).
 
-The canonical gas-pool `LocalPolicy` is default-deny with explicit
-allowlist clauses for sequencer reimbursement paths and per-resource
-limits. This yields a policy-level bound on drain rate.
+### 15E.6 What a slot costs and who gets it
 
-The *per-action* policy ships as `gasPoolPolicy maxDrainPerActionEth
-maxDrainPerActionBold` (GP.7.2, `LegalKernel/Bridge/GasPoolPolicy.lean`):
-five conjunctive clauses confine `gasPoolActor`'s outflow to a
-per-action-capped `transfer` to `sequencerActor` on `ResourceId 0`
-(ETH) or `ResourceId 1` (BOLD).  Because a `LocalPolicy` is sender-blind
-and subject to the LP.7 meta-action exemption, the discipline is
-completed by the complementary `gasPoolAuthorityPolicy` (intersected
-into the deployment policy at genesis), which additionally binds
-`sender = gasPoolActor`, forbids the off-leg / meta-action surface a
-`LocalPolicy` cannot, and keeps the policy in force across a trace.
-
-The *per-trace* drain bound is the inductive promotion of those
-per-action caps, proven along runtime traces in
-`LegalKernel/Bridge/RuntimePoolDrain.lean` (GP.7.3, restated by
-remediation CB.5).  The headline `pool_drain_bounded_on_runtime_trace`
-proves, for every `RuntimeReachable cfg p q`,
+L1's record of a posting has its number of slots `n`, its blobs, the base
+fee and the blob base fee of its block, and the account of whoever posted.
+These fix what the posting cost and the price of a slot in it
+(`LegalKernel/Runtime/SlotPrice.lean`):
 
 ```
-getBalance p.state.base rLeg gasPoolActor
-  ≤ getBalance q.state.base rLeg gasPoolActor
-      + (q.idx - p.idx) · legCap mEth mBold rLeg,
+cost  = 48,000 · base fee + blobs · 131,072 · blob base fee
+price = max(1, ⌈12 · cost / (10 · n)⌉)     in gwei, which are budget units
+pay   = ⌊11 · cost / (10 · n)⌋
 ```
 
-i.e. per resource leg, the pool loses at most the transfer cap per
-logged step.  It takes two policy hypotheses: every action the pool may
-sign is within the GP.7.2 discipline (`gasPoolActorAuthorized`), and no
-other signer is authorised an action that debits the pool
-(`PoolGuardedPolicy`).  The binary's table meets both by proof
-(`binaryTable_pool_authorized`, `binaryTable_poolGuarded`); a table that
-lets a non-pool signer move the pool's balance fails
-`PoolGuardedPolicy`, and the suite shows such a trace draining past the
-bound.  The per-step facts are in
-`PoolDrainBound.lean` (`pool_signed_step_drain_le_budget`), and the
-legs are independent accounting domains
-(`per_resource_pool_independence`).  All theorems depend only on
-`propext`, `Classical.choice`, `Quot.sound`; no new opaque, no new
-axiom, no kernel-TCB delta.
+An action that runs and fills `k` slots takes `k · price` units from its
+signer and gives `k · pay` of them to the poster in the same step.  One that
+does not run pays nothing.  Nobody claims anything, and no signature moves
+the pool's ETH.  The rest of the charge leaves its ETH in the pool, for the
+watchers (plan unit DG.8).
 
-**Genesis ratification (GP.7.4).**  A GP-enabled deployment wires both
-halves of the discipline at genesis via the `gasPoolGenesis` hook
-(`LegalKernel/Bridge/GasPoolPolicy.lean`): `gasPoolGenesisState`
-declares `gasPoolPolicy mEth mBold` for `gasPoolActor` in the genesis
-`localPolicies` table, and `gasPoolGenesisPolicy` intersects
-`gasPoolAuthorityPolicy mEth mBold` into the deployment's base
-`AuthorityPolicy`.  Bundling the two into one `GasPoolGenesis` value
-makes the "wire BOTH" contract atomic — a deployment that builds its
-genesis through `gasPoolGenesis` cannot declare the `LocalPolicy`
-without also intersecting the `AuthorityPolicy`, and the half-less
-wiring (which would leave the LP.7 meta-action hole open) is
-unreachable through the constructor.  The contract is ratified by
-`gasPoolGenesisState_declares_policy` (the pool policy is declared and
-nothing else in the state changes — `_preserves_kernel_substates`),
-`gasPoolGenesisPolicy_rejects_meta` (the headline: `gasPoolActor`
-meta-actions are barred under ANY base policy),
-`gasPoolGenesisPolicy_other_actors_unrestricted` (the intersection
-narrows only the pool actor), `gasPoolGenesisPolicy_rejects_non_pool_sender`
-(fund safety), and `gasPoolGenesisPolicy_authorizes_sequencer_eth` /
-`_bold` (the legitimate capped claim on either leg is still admitted).
-The worked deployment `Deployments/Examples/GasPoolExample.lean` runs
-the full lifecycle — a bridge-signed ETH `depositWithFee`, a BOLD
-deposit that carries ETH for its budget,
-and the two capped sequencer claims — end-to-end through the runtime
-admission gate, and is runnable via the `knomosis gas-pool-demo`
-subcommand (process → persisted log → replay round-trip).
+The price depends on L1 alone: `posted_by_holder` says that a posting's
+price and its poster's account come from the call that posted it, and
+`order_from_l1` that no later call changes them.  A turn pays its poster at
+most what it charges, entry by entry (`poster_pay_le_charges`), and at most
+1.1 times the formula's cost (`poster_pay_le_cost_plus_margin`).
 
-The wiring is also an opt-in *deployment config* rather than a fixed
-choice: `GasPoolConfig` + the `*OfConfig` builders gate the genesis on
-an `Option` (`none` = the pre-GP.7.4 genesis, `some ⟨mEth, mBold⟩` =
-both halves wired), and the generic `knomosis` subcommands expose
-`--gas-pool-eth-cap` / `--gas-pool-bold-cap` flags that build the
-gas-pool genesis (state + policy) and thread it through `serve` /
-`replay` / `bootstrap` / `snapshot` / `replay-up-to`.  Because the gas-pool genesis
-`localPolicies` declaration participates in every log entry's
-post-state hash, the config is persisted to a `<log>.gaspoolcfg`
-sidecar (`Runtime/GasPoolSidecar.lean`, like the action-cost
-sidecar) and every log-touching command runs under it
-(`Runtime/LogConfig.lean`): a differing cap is refused, a forgotten one
-is read back.  The Rust `knomosis-host` `PersistentKernel`
-forwards the two caps to its `knomosis` process, so a deployment
-run through the network host enforces the same discipline.  Two
-completeness theorems pin the residual surface:
-`gasPoolGenesisPolicy_rejects_over_cap_eth` / `_bold` (the
-authority-layer per-action cap rejection) and
-`gasPoolGenesisPolicy_bars_self_declaration` (the structural-genesis
-necessity — once `gasPoolAuthorityPolicy` is in force the pool cannot
-install or replace its own `LocalPolicy` via a signed
-`declareLocalPolicy`, so the genesis declaration MUST be structural).
+Before a turn is posted, nobody knows its number of slots or the fees of the
+block it lands in.  Until then every node charges each action as if the
+posting ended with it, at the fees of the block that opened the turn, and
+runs the turn again when L1 has the posting.  The design, with the
+alternatives that were rejected, is `docs/planning/slot_price_design.md`.
 
 ### 15E.7 Opaques and axioms
 
@@ -5846,7 +5788,7 @@ new axioms; it extends existing typed state and policy surfaces only.
 ### 15E.8 Trust-assumption update
 
 The trust table in §1.4 is amended with an operational assumption:
-deployment operators set sane fee bounds and a sane action cost.
+deployment operators set sane fee bounds.
 Cryptographic assumptions and TCB scope are unchanged.
 
 The GP.5.5 BOLD safety hardening (§15D.8) adds one further *operational*
@@ -5887,8 +5829,8 @@ another actor needs that actor's prior consent:
   the answer is no, which forecloses unsolicited credits and the state
   they would create.  That the signer can afford the payment is the
   precondition of the transfer the action runs.
-* **On the L1.**  Budgets and the action cost are cells of the state
-  root, so the terminal step derives the payment, the credit and the
+* **On the L1.**  Budgets are cells of the state root, and L1's record of
+  the posting has the price, so the terminal step derives the payment, the credit and the
   charge from proven cells: a sequencer that credits the wrong actor or
   the wrong amount loses the dispute.  Whether the action was admissible
   at all, the consent included, is not yet part of the terminal step;
@@ -5905,11 +5847,8 @@ the sum; the split is in the logged action.
 
 ### 15E.11 Reserved actor ids
 
-`ActorId` 0 to 3 are the bridge, the gas pool, the sequencer and the AMM
-reserve.  They are provably distinct (`gasPoolActor_ne_bridgeActor`,
-`sequencerActor_ne_bridgeActor`, `sequencerActor_ne_gasPoolActor`,
-`ammReserveActor_ne_bridgeActor`, `ammReserveActor_ne_gasPoolActor`,
-`ammReserveActor_ne_sequencerActor`).  The genesis
+`ActorId` 0, 1 and 3 are the bridge, the gas pool and the AMM reserve, and 2
+is a permanent hole.  The genesis
 `AddressBook.empty.nextActorId` is `4` (`addressBook_empty_nextActorId`),
 so no user is ever issued a reserved id
 (`empty_assign_id_avoids_reserved`); `KnomosisInbox`, which hands the
@@ -5931,9 +5870,8 @@ balances (`swapFeeBps = 30`, corpus-pinned against Solidity's
 constant); the precondition enforces funds, non-empty reserves and
 the `minAmountOut` floor; conservation, k-non-decrease and
 no-reserve-drain are theorems.  Fund safety binds at the
-`AuthorityPolicy` (`reserveSwapUserBinding`: `user = signer` for
-tag 25) and both deny lists keep the pool/reserve keys unable to
-SIGN it.  Events 23/24 (`reserveSwapExecuted` / `reserveSeeded`)
+`AuthorityPolicy` (`signerBinding`: `user = signer` for tag 25), and
+the pool and the reserve sign nothing.  Events 23/24 (`reserveSwapExecuted` / `reserveSeeded`)
 carry the trade and seed-attribution observables.
 
 **The funding loop (one-AMM L2-primary topology).**  The deposit
@@ -6275,6 +6213,7 @@ one-line summary, and a link to the amending discussion.
 | 1.54     | 2026-12-24 | **A node posts its turns** (unit OP.1 of the remediation plan).  The kernel process writes the blobs of a turn that is over, and `postedSlots_run` proves that whoever reads them runs what the log ran.  `knomosis-l1` posts them for the holder of a sequencer's seat, and the ledger takes signed actions only in that seat's turns.  An action never crosses from one blob into the next: the model of a turn's list (`entryAt`) allowed it, while the reader on L1 did not. |
 | 1.55     | 2026-12-24 | **A node needs nobody but L1** (unit DA.5 of the remediation plan).  `knomosis-l1` reads posted turns back from a beacon node, holds every blob to the hash L1 recorded, and the kernel process corrects its log to them.  A node that starts from nothing reaches the state roots of the node that posted, on the deployed contracts.  What L1 has finalised of a turn is settled: the kernel process never cuts its log there again. |
 | 1.56     | 2026-12-24 | **Several nodes, one ledger** (unit SQ.4 of the remediation plan).  Whoever holds a turn signs a promise for each action it runs and keeps it on disk until L1 has it.  The other nodes ask for the promises and run the actions at once, and a client's action goes on to the holder from whichever node it reached.  Two nodes on the deployed contracts take turns, show each action before it is on L1, and agree on every root after L1 has dropped blocks. |
+| 1.57     | 2026-12-24 | **L1's fees set the price of a slot, and posters are paid by rule** (units SQ.6, SQ.7a and SQ.7b of the remediation plan; design in `docs/planning/slot_price_design.md`).  A signed action pays for the slots it fills, at a price fixed by L1's record of its posting, and eleven twelfths of it go to whoever posted, in the same step.  `sellBudget` turns budget back into ETH, and `pool_covers_unspent_budget` proves that the gas pool can always pay.  The fixed action cost with its state cell, the gas pool's key, policy, caps and claims, the one sequencer's account and the swap reserve's switch are deleted, so every deployment runs one genesis and one policy table (§15E). |
 
 ---
 
@@ -6368,8 +6307,10 @@ section reference.
 | `chain_conserves`                   | 15D     | withdrawn + supply = deposited at every bridged resource, over every runtime trace under `BridgeBackedPolicy` | proved (CB.3) |
 | `chain_solvent`                     | 15D     | withdrawn ≤ deposited at every bridged resource after any log | proved (CB.4) |
 | `chain_accounting_equation`         | 15D     | deposited = withdrawn + escrow at every bridged resource after any log | proved (CB.4) |
-| `pool_drain_bounded_on_runtime_trace` | 15E   | the gas pool loses at most its transfer cap per logged step | proved (CB.5, RX.10) |
-| `pool_covers_budget_step`           | 15E.5   | the gas pool's ETH covers all unspent budgets across every step that does not debit it | proved (RX.10) |
+| `pool_covers_unspent_budget`        | 15E.5   | the gas pool holds one gwei for every unspent budget unit, over every runtime trace | proved (SQ.6) |
+| `posted_by_holder`                  | 15E.6   | a posting's price and its poster's account come from the call that posted it | proved (SQ.7a) |
+| `poster_pay_le_charges`             | 15E.6   | an entry pays its poster at most what it charges | proved (SQ.6) |
+| `poster_pay_le_cost_plus_margin`    | 15E.6   | a turn pays its poster at most 1.1 times what its posting cost on L1 | proved (SQ.6) |
 | `budget_changes_only_by_grant_or_charge` | 15E.4 | a budget moves only by a credit or by its owner's charge | proved (RX.9) |
 | `binaryTable_agrees`                | 8.5.3   | the binary's table admits a transfer, withdrawal, key replacement or swap only from its principal | proved (CB.5) |
 | `decode_encode_roundtrip`           | 8.8.6   | `decode (encode v) = .ok v`                               | WU 4.6                |

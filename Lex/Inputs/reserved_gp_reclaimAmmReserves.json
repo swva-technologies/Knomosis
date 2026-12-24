@@ -21,7 +21,7 @@
   {"type": "ActorId", "name": "reserveActor", "kind": "explicit"},
   {"type": "ActorId", "name": "poolActor", "kind": "explicit"}],
  "intent":
- "Sweep the disabled AMM's frozen L2 reserve balance at one resource into the gas-pool actor.  The bridge actor signs this action after the L1 `emergencyDisableAmm()` kill switch fires; admission additionally requires the L2 `ammDisabled` state-root mirror to be set.  The sweep is exact (the action's `amount` must equal the reserve actor's entire balance), so the reserve drains to zero and the reclaimed liquidity becomes ordinary sequencer-claimable free-pool funds.",
+ "Sweep the disabled AMM's frozen L2 reserve balance at one resource into the gas-pool actor.  The bridge actor signs this action after the L1 `emergencyDisableAmm()` kill switch fires; admission additionally requires the L2 `ammDisabled` state-root mirror to be set.  The sweep is exact (the action's `amount` must equal the reserve actor's entire balance), so the reserve drains to zero and the reclaimed liquidity becomes ordinary gas-pool funds.",
  "impl_block":
  "fun s =>\n      let s1 := setBalance s r reserveActor\n                  (getBalance s r reserveActor - amount)\n      let s2 := setBalance s1 r poolActor\n                  (getBalance s1 r poolActor + amount)\n      s2\n  ",
  "identifier": "reserved.gp.reclaimAmmReserves",

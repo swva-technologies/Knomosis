@@ -48,7 +48,7 @@ UNREACHED = {
     (WRITES, "if (i == type(uint256).max) revert FrontierMissingCell(i);"): FRONTIER,
     (STEP, "revert WriteSetMismatch(i);"): FRONTIER,
     (WALK, "if (opened.length == 0) revert MultiProofEmpty();"):
-        "a step opens the action cost at least",
+        "a step opens the poster's budget at least",
     (WALK, "function rootOf"):
         "one-cell openings of the action tree and the registry, not part of a step",
     (WRITES, "revert ActionNotAdjudicable(cellKind);"): FRONTIER,

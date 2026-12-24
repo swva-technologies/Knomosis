@@ -64,8 +64,8 @@ fn a_turn_is_posted_until_it_lands() {
     let source = common::serve(&chain, dir.path());
     let inbox = &source.inbox;
     let mut poster = Poster::new(seat());
-    // Nine slots were promised for the turn, which are two segments: an
-    // action in the first, and one in the last two.
+    // Nine slots were promised for the turn, an action in
+    // the first, and one in the last two.
     let mut elements = vec![0; 9 * SLOT_BYTES];
     elements[1] = 1;
     elements[7 * SLOT_BYTES + 1] = 2;
@@ -84,7 +84,7 @@ fn a_turn_is_posted_until_it_lands() {
     let mut blob = elements;
     blob.resize(BLOB_BYTES, 0);
     let blobs = [BlobProver::new(&blob).unwrap()];
-    let call = call_data("post(uint256,uint256)", &[word(turn), word(2)]);
+    let call = call_data("post(uint256,uint256)", &[word(turn), word(9)]);
     assert_eq!(sent_at(0), [expected(0, call.clone(), &blobs, 0)]);
     assert!(sent_at(2).is_empty());
     assert_eq!(sent_at(3), [expected(0, call, &blobs, 1)]);

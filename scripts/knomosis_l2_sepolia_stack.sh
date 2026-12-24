@@ -58,11 +58,6 @@ GW_LISTEN="${GW_LISTEN:-127.0.0.1:8080}"
 GW_TOKEN="${GW_TOKEN:-}"
 GW_CORS_ORIGIN="${GW_CORS_ORIGIN:-}"   # e.g. http://localhost:5173 for browser-direct
 
-# Budget units one action costs, part of the genesis of the log.  An actor
-# buys units with an ETH deposit fee or a top-up; one never credited can
-# submit nothing.
-ACTION_COST="${ACTION_COST:-1}"
-
 # Fallback crypto.  knomosis-host refuses a KNOMOSIS_BIN whose `hash-check` or
 # `verify-check` fails (a plain `lake build` binary: FNV hash, reject-all
 # verifier).  Build the release binary with scripts/verify_release_crypto.sh, or
@@ -129,11 +124,8 @@ log "deploymentId:  ${DEPLOYMENT_ID}"
 log "bridge:        ${BRIDGE_ADDR}"
 
 # PT.2: the host must admit against the policy table the deployment committed
-# to.  The host runs the kernel with no gas-pool or AMM-reserve genesis flags,
-# so its table is `knomosis policy-table` with none (fault-proof-only: the
-# stack settles by the fault proof, so no bulk action is admitted; AD.5);
-# a manifest naming another
-# table means this stack would admit a different policy than the one deployed.
+# to: a manifest naming another table than `knomosis policy-table` prints
+# means this stack would admit a different policy than the one deployed.
 # The hash is keccak-256, so a fallback-crypto smoke run cannot check it.
 if [ "${ALLOW_FALLBACK_CRYPTO}" = "1" ]; then
     log "WARNING: ALLOW_FALLBACK_CRYPTO=1, the policy table is not checked against the manifest"
@@ -215,15 +207,12 @@ wait_file() {  # path, timeout_s — wait for a file to exist (e.g. the indexer 
 # ---------------------------------------------------------------------------
 # Launch the core L2 stack (dependency order)
 # ---------------------------------------------------------------------------
-log "action cost: ${ACTION_COST} budget unit(s)"
-
 HOST_ARGS=(
     --listen "${HOST_ADDR}"
     --events-listen "${EVENTS_ADDR}"
     --knomosis-log "${EVENT_LOG}"
     --knomosis-binary "${KNOMOSIS_BIN}"
     --deployment-id "${DEPLOYMENT_ID}"
-    --action-cost "${ACTION_COST}"
     --l1-socket "${L1_SOCKET}"
     --persistent-connections
 )
@@ -263,7 +252,6 @@ GW_ARGS=(
     --inbox "${INBOX_ADDR}"
     --auth-token-file "${TOKEN_FILE}"
     --deployment-id "${DEPLOYMENT_ID}"
-    --action-cost "${ACTION_COST}"
 )
 [ -n "${GW_CORS_ORIGIN}" ] && GW_ARGS+=(--cors-origin "${GW_CORS_ORIGIN}")
 spawn gateway "${RUST_BIN_DIR}/knomosis-gateway" "${GW_ARGS[@]}"

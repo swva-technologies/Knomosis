@@ -42,7 +42,7 @@ namespace Authority
 /-- The nonce a signature uses, with its signer. -/
 def LedgerAction.usedNonce? (st : LedgerAction) : Option (ActorId × Nonce) :=
   match st.origin with
-  | .signed nonce _ => some (st.signer, nonce)
+  | .signed nonce _ _ => some (st.signer, nonce)
   | .queued         => none
 
 /-- The L1 deposit id an action consumes: that of a `deposit` or a

@@ -143,6 +143,9 @@ contract StepVMRootMultiCrossCheck is StepVMRootProbeHarness {
         uint64 signer;
         /// @dev Whether the action came through the L1 inbox.
         bool queued;
+        uint256 charge;
+        uint64 poster;
+        uint256 pay;
         uint256 logIndex;
         bytes policyTable;
         /// @dev Whether Lean admits the action, on the honest cells and any
@@ -220,11 +223,20 @@ contract StepVMRootMultiCrossCheck is StepVMRootProbeHarness {
         KnomosisAdmission admission =
             new KnomosisAdmission(this.hashOfTable(c.policyTable), OUR_DEPLOYMENT);
         return admission.admits(
-            c.policyTable, LedgerAction(c.actionKind, a.actionFields, c.signer, c.queued),
+            c.policyTable, _action(c, a),
             c.queued
                 ? bytes("")
                 : this.ourSignature(c.actionKind, a.actionFields, c.signer, nonce),
             c.logIndex, a.cells);
+    }
+
+    function _action(StepCase memory c, StepAttempt memory a)
+        private
+        pure
+        returns (LedgerAction memory)
+    {
+        return LedgerAction(
+            c.actionKind, a.actionFields, c.signer, c.queued, c.charge, c.poster, c.pay);
     }
 
     function hashOfTable(bytes calldata table) external pure returns (bytes32) {
@@ -252,7 +264,7 @@ contract StepVMRootMultiCrossCheck is StepVMRootProbeHarness {
         returns (string memory)
     {
         try vmRoot.executeStepToRootMulti(
-            a.preRoot, LedgerAction(c.actionKind, a.actionFields, c.signer, c.queued), c.logIndex,
+            a.preRoot, _action(c, a), c.logIndex,
             a.cells, a.proof
         ) returns (bytes32 got) {
             if (!a.accepted) return "accepted what Lean refuses";
@@ -454,14 +466,14 @@ contract StepVMRootMultiCrossCheck is StepVMRootProbeHarness {
         StepWrites.OpenedCell[] memory none_ =
             new StepWrites.OpenedCell[](0);
         SmtMultiVerifier.Proof memory unread;
-        uint8[3] memory kinds = [uint8(6), uint8(7), uint8(32)];
+        uint8[3] memory kinds = [uint8(6), uint8(7), uint8(33)];
         for (uint256 i = 0; i < kinds.length; i++) {
             vm.expectRevert(
                 abi.encodeWithSelector(
                     StepWrites.ActionNotAdjudicable.selector, kinds[i])
             );
             vmRoot.executeStepToRootMulti(
-                bytes32(0), LedgerAction(kinds[i], "", 7, false), 0, none_, unread);
+                bytes32(0), LedgerAction(kinds[i], "", 7, false, 0, 0, 0), 0, none_, unread);
         }
     }
 
@@ -482,7 +494,7 @@ contract StepVMRootMultiCrossCheck is StepVMRootProbeHarness {
             // The bulk pair (6, 7) by the write-set decision, the rest as
             // retired kinds: permanent holes refused like never-assigned
             // ones.
-            bool expected = k <= 31 && !(k >= 6 && k <= 11)
+            bool expected = k <= 32 && !(k >= 6 && k <= 11)
                 && k != 17 && k != 18 && !(k >= 21 && k <= 23);
             checkEq(
                 StepWrites.isAdjudicable(k), expected,
@@ -508,8 +520,8 @@ contract StepVMRootMultiCrossCheck is StepVMRootProbeHarness {
     ///         plan said it was, and no probe exceeds it.
     function test_the_opening_cap_is_derived_from_the_write_set() public {
         vmRoot.assertConsistent();
-        // `depositWithFee` writes seven cells and reads three more: the
-        // action cost, and the signer's key and policy.
+        // `depositWithFee` writes seven cells and the poster's budget, and
+        // reads the signer's key and policy.
         assertEq(vmRoot.widestFrontier(new bytes(160)), 10, "widest frontier");
         assertLe(
             vmRoot.widestFrontier(new bytes(160)),
@@ -554,7 +566,7 @@ contract StepVMRootMultiCrossCheck is StepVMRootProbeHarness {
     function probe(ProbeInput calldata input) external view returns (bytes32) {
         return vmRoot.executeStepToRootMulti(
             input.preRoot,
-            LedgerAction(input.actionKind, input.actionFields, input.signer, false),
+            input.action,
             input.logIndex,
             input.cells,
             input.proof

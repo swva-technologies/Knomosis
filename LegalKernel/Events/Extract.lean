@@ -26,7 +26,7 @@ preserving the actor's balance) emits no balance events, and a
 
 | Action constructor      | Events emitted (when balance changed)                                          |
 |-------------------------|--------------------------------------------------------------------------------|
-| `transfer r s r' a`     | `balanceChanged r s` (if s changed) + `balanceChanged r r'` (if r' changed); from `gasPoolActor` to `sequencerActor` also `gasPoolClaim r r' δ` (δ = what left the pool, if > 0) |
+| `transfer r s r' a`     | `balanceChanged r s` (if s changed) + `balanceChanged r r'` (if r' changed) |
 | `mint r to a`           | `balanceChanged r to` (if to's balance changed)                                |
 | `burn r fr a`           | `balanceChanged r fr` (if fr's balance changed)                                |
 | `freezeResource r`      | (no event — kernel-level no-op)                                                |
@@ -136,16 +136,7 @@ def actionEvents
     -- nonceAdvanced event.
     let evS := if s_old != s_new then [.balanceChanged r s s_old s_new] else []
     let evR := if r_old != r_new then [.balanceChanged r r' r_old r_new] else []
-    -- The gas-pool drain (GP.7): the sequencer claiming accrued gas from
-    -- the pool is an ordinary transfer that `gasPoolPolicy` permits, and
-    -- it is the event the indexer's pool view drains on (tag 18).
-    -- Emitted for exactly what left the pool, so a refused transfer (a
-    -- no-op step) emits nothing.
-    let evClaim :=
-      if s == Bridge.gasPoolActor && r' == Bridge.sequencerActor && s_new < s_old then
-        [.gasPoolClaim r r' (s_old - s_new)]
-      else []
-    evS ++ evR ++ evClaim
+    evS ++ evR
   | .mint r to _a =>
     let oldV := LegalKernel.getBalance preState  r to
     let newV := LegalKernel.getBalance postState r to
@@ -220,8 +211,8 @@ def actionEvents
     balanceChangeEvents preState postState 0 [recipient] ++
     balanceChangeEvents preState postState 0 [Bridge.gasPoolActor] ++
     balanceChangeEvents preState postState 0 [Bridge.ammReserveActor]
-  | .topUpActionBudget _recipient _units =>
-    -- The payer is the signer, which only `extractEvents` has in scope.
+  | .topUpActionBudget _ _ | .sellBudget _ =>
+    -- The payer or seller is the signer, which only `extractEvents` has in scope.
     balanceChangeEvents preState postState 0 [Bridge.gasPoolActor]
   | .reclaimAmmReserves resource _amount reserveActor poolActor =>
     -- Workstream GP (GP.11.10): post-disable reserve sweep.  The sweep
@@ -338,6 +329,8 @@ def extractEvents
        Event.reserveSeeded 0 seedAmount Bridge.ammReserveActor depositId]
     | .topUpActionBudget recipient units =>
       [Event.actionBudgetTopUp recipient st.signer units (weiPerBudgetUnit * units)]
+    | .sellBudget units =>
+      [Event.budgetSold st.signer units (weiPerBudgetUnit * units)]
     | .reclaimAmmReserves resource amount reserveActor poolActor =>
       -- GP.11.10: post-disable reserve sweep semantic event.  Emitted
       -- UNCONDITIONALLY like the other bridge-family events: indexers
@@ -357,22 +350,22 @@ def extractEvents
         reserveActor]
     | .room a => [Event.room st.signer a]
     | _                                     => []
-  -- A top-up also debits the signer.
-  let topUpSignerBalanceEvt : List Event :=
+  -- A top-up also debits its signer, and a sale pays it.
+  let signerBalanceEvts : List Event :=
     match st.action with
-    | .topUpActionBudget _ _ => balanceChangeEvents preState.base postState.base 0 [st.signer]
+    | .topUpActionBudget _ _ | .sellBudget _ => balanceChangeEvents preState.base postState.base 0 [st.signer]
     | _ => []
-  -- What the step charged the signer.  Not a pre/post difference: a
-  -- top-up both credits and charges.
-  let charged := budgetChargeTo (st.cost preState.actionCost) st.signer st.signer
+  -- What the step charged the signer and paid the poster.  Not pre/post
+  -- differences: one step may both credit and charge a budget.
   let budgetConsumedEvts : List Event :=
-    if charged > 0 then [Event.budgetConsumed st.signer charged] else []
+    (if st.terms.charge > 0 then [Event.budgetConsumed st.signer st.terms.charge] else []) ++
+      if st.terms.pay > 0 then [Event.posterPaid st.terms.poster st.terms.pay] else []
   let oldN     := expectsNonce preState  st.signer
   let newN     := expectsNonce postState st.signer
   let nonceEvt := match st.origin with
     | .signed .. => [Event.nonceAdvanced st.signer oldN newN]
     | .queued    => []
-  actEvts ++ topUpSignerBalanceEvt ++ bridgeEvts ++ lpEvts ++
+  actEvts ++ signerBalanceEvts ++ bridgeEvts ++ lpEvts ++
     semanticEvts ++ budgetConsumedEvts ++ nonceEvt
 
 /-! ## Determinism (the §8.9.1 headline property)
@@ -403,31 +396,25 @@ theorem extractEvents_nonempty
   have h_last := congrArg List.length h
   simp [List.length_append] at h_last
 
-/-- `freezeResource` emits exactly one event (the nonce advance) and
-    no action events, when the signer is exempt from budget consumption
-    (i.e., the bridgeActor).  Any other signer also emits
-    `budgetConsumed`; see `extractEvents_emits_budgetConsumed`. -/
+/-- `freezeResource` at no cost emits exactly one event, the nonce advance.
+    One that is charged also emits `budgetConsumed`; see
+    `extractEvents_emits_budgetConsumed`. -/
 theorem extractEvents_freeze_only_nonce
     (pre post : ExtendedState) (r : ResourceId)
-    (signer : ActorId) (nonce : Nonce) (sig : Signature)
-    (h_bridge : signer = Bridge.bridgeActor) :
+    (signer : ActorId) (nonce : Nonce) (sig : Signature) :
     extractEvents pre post ⟨.freezeResource r, signer, .signed nonce sig⟩ =
     [Event.nonceAdvanced signer (expectsNonce pre signer) (expectsNonce post signer)] := by
-  subst h_bridge
-  simp [extractEvents, actionEvents, budgetChargeTo]
+  simp [extractEvents, actionEvents, LedgerAction.terms]
 
 /-- `replaceKey` emits the registration event, then the nonce event,
-    when the signer is exempt from budget consumption (bridgeActor).
-    Any other signer also emits `budgetConsumed`. -/
+    at no cost. -/
 theorem extractEvents_replaceKey_emits_registration
     (pre post : ExtendedState) (actor : ActorId) (newKey : PublicKey)
-    (signer : ActorId) (nonce : Nonce) (sig : Signature)
-    (h_bridge : signer = Bridge.bridgeActor) :
+    (signer : ActorId) (nonce : Nonce) (sig : Signature) :
     extractEvents pre post ⟨.replaceKey actor newKey, signer, .signed nonce sig⟩ =
     [Event.identityRegistered actor newKey,
      Event.nonceAdvanced signer (expectsNonce pre signer) (expectsNonce post signer)] := by
-  subst h_bridge
-  simp [extractEvents, actionEvents, budgetChargeTo]
+  simp [extractEvents, actionEvents, LedgerAction.terms]
 
 /-! ## Workstream C.5 — bridge event extraction
 
@@ -441,9 +428,9 @@ incentive amendment). -/
 
 /-- `deposit` always emits a `depositCredited` event in its
     output list (Workstream C.5).  Post-GP the output shape is
-    `actEvts ++ topUpSignerBalanceEvt ++ bridgeEvts ++ lpEvts ++
+    `actEvts ++ signerBalanceEvts ++ bridgeEvts ++ lpEvts ++
     gasPoolEvts ++ nonceEvt`; for a `deposit`
-    action `topUpSignerBalanceEvt = []`, `lpEvts = []`,
+    action `signerBalanceEvts = []`, `lpEvts = []`,
     `gasPoolEvts = []`, so the
     `depositCredited` is in the `bridgeEvts` segment (position 3). -/
 theorem extractEvents_deposit_emits_credited
@@ -454,7 +441,7 @@ theorem extractEvents_deposit_emits_credited
     extractEvents pre post
       ⟨.deposit r recipient amount d, signer, origin⟩ := by
   unfold extractEvents
-  -- Full output (post-GP.6.4): actEvts ++ topUpSignerBalanceEvt ++ bridgeEvts
+  -- Full output (post-GP.6.4): actEvts ++ signerBalanceEvts ++ bridgeEvts
   --   ++ lpEvts ++ gasPoolEvts ++ budgetConsumedEvts ++ nonceEvt.
   show _ ∈ _ ++ _ ++ [Event.depositCredited r recipient amount d]
                 ++ _ ++ _ ++ _ ++ _
@@ -504,7 +491,7 @@ theorem extractEvents_declareLocalPolicy_emits_localPolicyDeclared
     extractEvents pre post
       ⟨.declareLocalPolicy p, signer, origin⟩ := by
   unfold extractEvents
-  -- Output shape (post-GP.6.4): actEvts ++ topUpSignerBalanceEvt ++ bridgeEvts
+  -- Output shape (post-GP.6.4): actEvts ++ signerBalanceEvts ++ bridgeEvts
   --   ++ lpEvts ++ gasPoolEvts ++ budgetConsumedEvts ++ nonceEvt.
   -- The localPolicyDeclared event is in the `lpEvts` segment (position 4).
   show _ ∈ _ ++ _ ++ _ ++ [Event.localPolicyDeclared signer p] ++ _ ++ _ ++ _
@@ -575,13 +562,26 @@ theorem extractEvents_topUpActionBudget_emits_topUp
 
 /-! ## Budget-consumption event extraction -/
 
-/-- An action signed by anyone but the bridge emits what it was charged,
-    unless it is free, as a queued action is. -/
+/-- An action emits what its signer was charged, unless it is free, as a
+    queued action is. -/
 @[api] theorem extractEvents_emits_budgetConsumed
     (pre post : ExtendedState) (st : LedgerAction)
-    (h_not_bridge : st.signer ≠ Bridge.bridgeActor) (h_cost : 0 < st.cost pre.actionCost) :
-    Event.budgetConsumed st.signer (st.cost pre.actionCost) ∈ extractEvents pre post st := by
-  simp [extractEvents, budgetChargeTo, h_not_bridge, h_cost]
+    (h_cost : 0 < st.terms.charge) :
+    Event.budgetConsumed st.signer st.terms.charge ∈ extractEvents pre post st := by
+  simp [extractEvents, h_cost]
+
+/-- An action emits what it paid whoever posted it. -/
+@[api] theorem extractEvents_emits_posterPaid
+    (pre post : ExtendedState) (st : LedgerAction) (h_pay : 0 < st.terms.pay) :
+    Event.posterPaid st.terms.poster st.terms.pay ∈ extractEvents pre post st := by
+  simp [extractEvents, h_pay]
+
+/-- `sellBudget` always emits a `budgetSold` event. -/
+@[api] theorem extractEvents_sellBudget_emits_sold
+    (pre post : ExtendedState) (units : Nat) (signer : ActorId) (origin : Origin) :
+    Event.budgetSold signer units (weiPerBudgetUnit * units) ∈
+    extractEvents pre post ⟨.sellBudget units, signer, origin⟩ := by
+  simp [extractEvents]
 
 end Events
 end LegalKernel

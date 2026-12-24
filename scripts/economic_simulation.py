@@ -9,17 +9,18 @@
 """
 Knomosis economic / incentive simulation (Workstream P2).
 
-Turns the *qualitative* incentive condition IC-7 of
-`docs/economic_incentive_analysis.md` into a *quantitative* harness:
-it models the claims about state roots numerically, sweeps the gas price,
-the tip and the number of bonds, and prints the incentive-compatible
-envelope as markdown tables.
+Turns the *qualitative* incentive conditions IC-6 and IC-7 of
+`docs/economic_incentive_analysis.md` into a *quantitative* harness.  For
+IC-7 it models the claims about state roots numerically and sweeps the gas
+price, the tip and the number of bonds.  For IC-6 it replays a day of
+postings through a gas spike.  It prints the incentive-compatible envelope
+as markdown tables.
 
 This is the calibration tool that E-1 and E-5 of the analysis name.
 
 It is ALSO a check: `--assert` (the default) verifies that the
-condition holds across the swept grid and exits non-zero if
-it does not --- so a green run is a quantitative confirmation that
+conditions hold across the swept grid and exits non-zero if
+they do not --- so a green run is a quantitative confirmation that
 the analysis's claims are internally consistent.  No numbers here are
 "the" deployment parameters (those are immutable per deployment); the
 output is the *envelope* a deployment must sit inside.
@@ -31,8 +32,8 @@ Usage:
   scripts/economic_simulation.py --no-assert  # report only (never fails)
 
 Exit codes:
-  0  report printed and (unless --no-assert) IC-7 held
-  1  IC-7 was violated in the swept grid
+  0  report printed and (unless --no-assert) IC-6 and IC-7 held
+  1  IC-6 or IC-7 was violated in the swept grid
 """
 
 from __future__ import annotations
@@ -104,6 +105,35 @@ def blocks_until_broke(base_fee_gwei: float, budget_eth: float) -> int:
 
 
 # --------------------------------------------------------------------------
+# What a posting costs, charges and pays (remediation plan SQ.7a).  These are
+# `LegalKernel/Runtime/SlotPrice.lean`'s numbers, in budget units (gwei).
+# --------------------------------------------------------------------------
+
+POSTING_GAS = 48_000
+BLOB_GAS = 131_072
+SLOTS_PER_BLOB = 1_024
+TURNS_PER_DAY = BLOCKS_PER_DAY // 30
+SPIKE = 20                     # how much dearer gas gets, for a day
+
+
+@dataclass
+class Posting:
+    slots: int
+    base_fee_wei: int
+    blob_base_fee_wei: int
+
+    def cost_wei(self) -> int:
+        blobs = -(-self.slots // SLOTS_PER_BLOB)
+        return POSTING_GAS * self.base_fee_wei + blobs * BLOB_GAS * self.blob_base_fee_wei
+
+    def price(self) -> int:
+        return max(1, -(-12 * self.cost_wei() // (10 * self.slots * 10**9)))
+
+    def pay(self) -> int:
+        return 11 * self.cost_wei() // (10 * self.slots * 10**9)
+
+
+# --------------------------------------------------------------------------
 # Report
 # --------------------------------------------------------------------------
 
@@ -167,6 +197,35 @@ def section_claims() -> bool:
     return ok
 
 
+def section_postings() -> bool:
+    ok = True
+    print("## Postings through a gas spike (IC-6)\n")
+    print(f"Two days of {TURNS_PER_DAY} turns each.  On the second, L1 gas and blob gas cost "
+          f"{SPIKE} times as much.  Every action runs.\n")
+    print("| slots a turn, before and in the spike | base fee | a slot costs | posters paid | "
+          "posters get |")
+    print("|---|---|---|---|---|")
+    for slots in [1, 36, 360, 3_272]:
+        for in_spike in sorted({slots, max(1, slots // 2)}, reverse=True):
+            for base_fee_wei in [10**8, 10**9, 10**10]:
+                before = Posting(slots, base_fee_wei, 10**6)
+                during = Posting(in_spike, SPIKE * base_fee_wei, SPIKE * 10**6)
+                cost = got = 0
+                for posting in [before, during]:
+                    cost += TURNS_PER_DAY * posting.cost_wei()
+                    got += TURNS_PER_DAY * posting.slots * posting.pay() * 10**9
+                    # Rounding takes less than a gwei a slot.
+                    short = posting.cost_wei() - posting.slots * posting.pay() * 10**9
+                    if short > posting.slots * 10**9 or posting.pay() > posting.price():
+                        print(f"  !! POSTING AT A LOSS: {posting}")
+                        ok = False
+                print(f"| {slots:,}, {in_spike:,} | {base_fee_wei / 1e9:g}, "
+                      f"{SPIKE * base_fee_wei / 1e9:g} gwei | {before.price():,}, "
+                      f"{during.price():,} gwei | {cost / 1e18:.4f} ETH | {got / 1e18:.4f} ETH |")
+    print(f"\n_IC-6: {'HELD' if ok else 'VIOLATED'}._\n")
+    return ok
+
+
 def main() -> int:
     do_assert = "--no-assert" not in sys.argv[1:]
     print("# Knomosis — Quantitative Economic Simulation\n")
@@ -174,14 +233,13 @@ def main() -> int:
           "`docs/economic_incentive_analysis.md` (turns its IC conditions into "
           "numbers + a swept envelope).  Figures are order-of-magnitude "
           "ENVELOPES, not a deployment's exact immutable parameters.\n")
-    all_ok = section_claims()
+    all_ok = all([section_claims(), section_postings()])
 
     if do_assert and not all_ok:
-        print("ECONOMIC SIMULATION: IC-7 was VIOLATED.",
-              file=sys.stderr)
+        print("ECONOMIC SIMULATION: IC-6 or IC-7 was VIOLATED.", file=sys.stderr)
         return 1
     print("Economic simulation complete"
-          + ("; IC-7 held." if all_ok else " (--no-assert)."))
+          + ("; IC-6 and IC-7 held." if all_ok else " (--no-assert)."))
     return 0
 
 

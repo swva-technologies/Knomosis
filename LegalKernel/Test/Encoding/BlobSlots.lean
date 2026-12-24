@@ -215,7 +215,8 @@ def pins : TestCase := {
         (∀ a ∈ as, c.Writes a) → blobDecode c (blobEncode c as empty) = as :=
       @blobDecode_blobEncode
     let _ : ∀ p : PostedAction, p.fits → postedCodec.Writes p := @posted_fits_slots
-    let _ : ∀ (st : SignedAction) (es : ExtendedState), widthGate st.action es = true →
+    let _ : ∀ (st : SignedAction) (terms : Terms) (es : ExtendedState),
+        widthGate (st.toLedger terms) es = true →
         st.sig.size = wireSignatureSize → (projectSigned st).fits := @projectSigned_fits
     let _ : ∀ (verify : PublicKey → ByteArray → Signature → Bool) (P : AuthorityPolicy)
         (deploymentId : ByteArray) (es : ExtendedState) (st : SignedAction),

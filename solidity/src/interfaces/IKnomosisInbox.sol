@@ -15,16 +15,24 @@ interface IKnomosisInbox {
     ///         hash.  Otherwise `content` is the hash of one action in its
     ///         short form, or 0 for slots nobody used.
     /// @param  account whom that action acts for: whoever queued it, or the
-    ///         bridge for a deposit.
+    ///         bridge for a deposit.  For a blob, whoever posted it; 0 if that
+    ///         address has no account.
     /// @param  first   the first of the slots.  That is where a queued action
     ///         runs; its other slots do nothing.
     /// @param  end     the slot after the last.
+    /// @param  posting how many slots were posted in the turn, in all its
+    ///         blobs; 0 if the batch is not a blob's.
+    /// @param  baseFee     L1's prices in the block that recorded them.
+    /// @param  blobBaseFee the same, for blobs.
     struct Batch {
         bool posted;
         bytes32 content;
         uint64 account;
         uint256 first;
         uint256 end;
+        uint256 posting;
+        uint256 baseFee;
+        uint256 blobBaseFee;
     }
 
     /// @notice The block from which the clock of the inbox and of settlement

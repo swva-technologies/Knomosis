@@ -39,10 +39,11 @@ def otherHash (b : ByteArray) : ByteArray := hashBytes (ByteArray.mk #[0x48, 0x3
 def base : ExtendedState :=
   let st : LegalKernel.State :=
     { balances := (∅ : Std.TreeMap ResourceId BalanceMap compare).insert 1
-                    (((∅ : BalanceMap).insert 7 100).insert 8 40) }
+                    ((((∅ : BalanceMap).insert 7 100).insert 8 40).insert 10 5) }
   { ExtendedState.empty with base := st }
 
-/-- Cells including an absent one (`balance 1 9`), in `H`'s path order. -/
+/-- Cells including an absent one (`balance 1 9`) and leaving one out
+    (`balance 1 10`), in `H`'s path order. -/
 def cellsWith (H : ByteArray → ByteArray) : List CellTag :=
   frontierOf H [.balance 1 7, .balance 1 8, .balance 1 9, .nonce 7]
 

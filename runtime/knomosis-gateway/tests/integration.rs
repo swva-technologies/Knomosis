@@ -159,7 +159,6 @@ fn start_harness_cfg(
         listen: "127.0.0.1:0".parse().unwrap(),
         max_connections: 4,
         indexer_db: Some(db_path),
-        action_cost: 5,
         deployment_id: "knx-integration".to_string(),
         host_addr,
         events_addr,

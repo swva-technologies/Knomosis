@@ -162,12 +162,11 @@ structure Sound (H : ByteArray → ByteArray) (shown : SegmentId → List (List 
     segmentBundles H S.cfg S.record (S.stateBefore c s) (S.entries s) ∈ shown s
   /-- Nobody showed a collision. -/
   collisionFree : ∀ s, c.isSegment s = true → ∀ bundles ∈ shown s,
-    CollisionFreeOn ((stateCellTags (S.stateBefore c s)).map cellKeyPreimage ++
-      segmentPreimages H S.cfg S.record (S.stateBefore c s) (S.entries s) bundles) (cutHash H)
+    CollisionFreeOn (segmentPreimages H S.cfg S.record (S.stateBefore c s) (S.entries s) bundles)
+      (cutHash H)
   /-- The cells of the ledger do not collide either. -/
   keys : ∀ s, c.isSegment s = true →
-    CollisionFreeOn ((stateCellTags (S.stateBefore c s)).map cellKeyPreimage ++
-      segmentKeyPreimages S.cfg S.record (S.stateBefore c s) (S.entries s)) H
+    CollisionFreeOn (segmentKeyPreimages S.cfg S.record (S.stateBefore c s) (S.entries s)) H
 
 /-- **The refuter of the ledger decides.**  After a true root it refutes
     exactly what is not the true root after the segment, which is all that

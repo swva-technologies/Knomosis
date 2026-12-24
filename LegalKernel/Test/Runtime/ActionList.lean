@@ -41,7 +41,7 @@ def rules : InboxRules := ⟨address 1, fun random turn i => random + turn + i, 
 
 /-- A call of address `n`. -/
 def call (n block : Nat) (msg : L1Msg) (random : Nat := 5) : L1Call :=
-  ⟨address n, block, random, msg⟩
+  ⟨address n, block, random, 10 ^ 9, 1, msg⟩
 
 /-- `n` slots that hold nothing. -/
 def blank (n : Nat) : List Stream := List.replicate n [0]
@@ -62,8 +62,8 @@ def shown (calls : List L1Call) (turn : Nat) : List (Nat × String) :=
   ((L1Inbox.ofCalls rules calls).turnList turn).filterMap fun (place, e) => match e with
     | .queued account _ => some (place, s!"q{account}")
     | .deposit id => some (place, s!"d{id}")
-    | .posted [] => none
-    | .posted slots => some (place, s!"p{slots.length}")
+    | .posted _ [] => none
+    | .posted _ slots => some (place, s!"p{slots.length}")
 
 /-- The three ranges of a turn. -/
 def ranges : TestCase := {
@@ -101,18 +101,56 @@ def refusals : TestCase := {
     assert (posts (call 21 3654 (.post 120 (blank 8)))) "its last block"
     assert (!posts (call 21 3655 (.post 120 (blank 8)))) "too late"
     assert (!posts (call 21 3601 (.post 120 []))) "nothing"
-    assert (!posts (call 21 3601 (.post 120 (blank 9)))) "part of a segment"
+    assert (posts (call 21 3601 (.post 120 (blank 9)))) "part of a segment"
     assert (posts (call 21 3601 (.post 120 (blank 3272)))) "a whole turn"
     assert (!posts (call 21 3602 (.post 120 (blank 8))) filled) "twice"
     let entries := filled.dropLast
     assert (posts (call 21 3601 (.post 120 (blank 3256))) entries) "what the entries leave"
-    assert (!posts (call 21 3601 (.post 120 (blank 3264))) entries) "more than that"
+    assert (!posts (call 21 3601 (.post 120 (blank 3257))) entries) "one more than that"
     assert (posts (call 20 3691 (.post 123 (blank 8)))) "a later turn"
     assert (!posts (call 20 3751 (.post 125 (blank 8)))) "a paused turn"
     assert (!posts (call 21 5401 (.post 180 (blank 8)))) "a period nobody drew for"
     let deposits (caller : Nat) : Nat := (L1Inbox.ofCalls rules
       [call caller 0 (.deposit (address 12) 0 7 0 0)]).deposits.length
     assertEq (1, 0) (deposits 1, deposits 2) "only the bridge records deposits"
+}
+
+/-- What a posting costs is fixed by its own block and its size, and goes to
+    its caller's account. -/
+def pricing : TestCase := {
+  name := "a posting is priced at its own block's fees and pays its caller's account"
+  body := do
+    let ratesOf (before : List L1Call) (slots : Nat) : SlotRates :=
+      ((L1Inbox.ofCalls rules (before ++ [call 21 3601 (.post 120 (blank slots))])).postedIn 120).rates
+    let fees (poster : ActorId) : PostingFees := ⟨poster, 10 ^ 9, 1⟩
+    assertEq ((fees bridgeActor).rates 100) (ratesOf seated 100) "a caller without an account"
+    let known := seated ++ [call 21 3500 (.queue .revokeLocalPolicy 200)]
+    assertEq ((fees 4).rates 100) (ratesOf known 100) "one with an account"
+    assert ((ratesOf known 1).price > (ratesOf known 100).price) "slots share the cost"
+    let inbox := L1Inbox.ofCalls rules
+      (known ++ [call 21 3601 (.post 120 (blank 100)), ⟨address 9, 3602, 5, 10 ^ 12, 10 ^ 12, .draw⟩])
+    assertEq ((fees 4).rates 100) (inbox.postedIn 120).rates "later fees do not touch it"
+}
+
+/-- What a holder's slots pay.  A long action's slots cannot be claimed a
+    second time by another action inside them. -/
+def posterPay : TestCase := {
+  name := "a turn pays for the slots that actions fill, each once"
+  body := do
+    let sig : Signature := ⟨Array.replicate wireSignatureSize 1⟩
+    let slotsFor (action : Action) : List Stream := toSlots (PostedAction.encode ⟨action, 7, sig⟩)
+    let long := slotsFor (.declareLocalPolicy
+      { clauses := [.requireRecipientIn 2 ((List.range 8).map (2 ^ 63 + ·.toUInt64))] })
+    let short := slotsFor (.transfer 0 7 8 1)
+    assertEq (2, 1) (long.length, short.length) "their slots"
+    let paid (slots : List Stream) : Nat × Nat :=
+      let inbox := L1Inbox.ofCalls rules (seated ++ [call 21 3601 (.post 120 slots)])
+      let terms := (inbox.turnList 120).map (·.2.terms)
+      ((terms.map (·.pay)).sum / (inbox.postedIn 120).rates.pay,
+        (terms.map (·.charge)).sum / (inbox.postedIn 120).rates.price)
+    assertEq (4, 4) (paid (short ++ blank 2 ++ long ++ short)) "all of them"
+    assertEq (1, 1) (paid (long.take 1 ++ short)) "a cut action pays nothing"
+    assertEq (0, 0) (paid (blank 3)) "nor does an empty slot"
 }
 
 /-- Who has a turn after some calls. -/
@@ -154,11 +192,20 @@ def apiPins : TestCase := {
         QueuedByCallers ((L1Inbox.ofCalls R calls).actionList turns) ∧
           (depositIds ((L1Inbox.ofCalls R calls).actionList turns)).Nodup :=
       @L1Inbox.actionList_from_inbox
+    let _ : ∀ (R : InboxRules) (calls : List L1Call) (turn : Nat),
+        ∀ e ∈ (L1Inbox.ofCalls R calls).turnList turn, e.2.terms.pay ≤ e.2.terms.charge :=
+      @L1Inbox.poster_pay_le_charges
+    let _ : ∀ (R : InboxRules) (calls : List L1Call),
+        ∀ p ∈ (L1Inbox.ofCalls R calls).postings, ∃ c ∈ calls, c.msg = .post p.turn p.slots ∧
+          10 * (10 ^ 9 *
+              (((L1Inbox.ofCalls R calls).turnList p.turn).map (·.2.terms.pay)).sum) ≤
+            11 * (postingCost p.slots.length c.baseFee c.blobBaseFee).wei :=
+      @L1Inbox.poster_pay_le_cost_plus_margin
     pure ()
 }
 
 /-- The suite. -/
-def tests : List TestCase := [ranges, refusals, seats, apiPins]
+def tests : List TestCase := [ranges, refusals, pricing, posterPay, seats, apiPins]
 
 end ActionListTests
 end LegalKernel.Test.Runtime

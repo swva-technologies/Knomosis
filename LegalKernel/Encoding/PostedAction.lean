@@ -176,6 +176,7 @@ def encodeShortAction : Action → Stream
   | .reserveSwap fr tr user ai mao ra => 25 :: (encodeShort fr.toNat ++ (encodeShort tr.toNat ++
       (encodeShort user.toNat ++ (encodeShort ai ++ (encodeShort mao ++ encodeShort ra.toNat)))))
   | .room a => UInt8.ofNat a.tag :: RoomAction.encodeFields a
+  | .sellBudget units => 32 :: encodeShort units
 
 /-- Read a resource, an account and an amount, the fields of six kinds. -/
 def readMove (mk : ResourceId → ActorId → Amount → Action) (s : Stream) :
@@ -254,6 +255,9 @@ def readShortAction : Stream → Option (Action × Stream)
       let (mao, s) ← readAmount s
       let (ra, s) ← readId s
       return (.reserveSwap fr tr user ai mao ra, s)
+    | 32 => do
+      let (units, s) ← readShort 8 s
+      return (.sellBudget units, s)
     | kind => do
       let (a, s) ← (RoomAction.decodeFields kind s).toOption
       return (.room a, s)
@@ -350,6 +354,10 @@ theorem encodeShortAction_length_le (a : Action) (hb : Action.fieldsBounded a)
     have := hid r
     simp only [encodeShortAction, List.length_cons, LocalPolicy.MAX_POLICY_ENCODE_BYTES]
     omega
+  | sellBudget units =>
+    have := encodeShort_length_le units 8 hb
+    simp only [encodeShortAction, List.length_cons, LocalPolicy.MAX_POLICY_ENCODE_BYTES]
+    omega
   | topUpActionBudget x units =>
     have := hid x; have := encodeShort_length_le units 8 hb.2
     simp only [encodeShortAction, List.length_cons, List.length_append,
@@ -434,14 +442,30 @@ def PostedAction.decode (s : Stream) : Option PostedAction := do
   let p : PostedAction := { action, signer, sig := ⟨sig.toArray⟩ }
   if p.fits then some p else none
 
+/-- How many slots a posted action takes. -/
+def PostedAction.slots (p : PostedAction) : Nat := slotCount p.encode
+
+/-- How many slots an action takes: a signed one as many as its posted
+    bytes fill, and a queued one is one entry. -/
+def _root_.LegalKernel.Authority.LedgerAction.slots (st : LedgerAction) : Nat :=
+  match st.origin with
+  | .signed _ sig _ => PostedAction.slots ⟨st.action, st.signer, sig⟩
+  | .queued => 1
+
+/-- A posted action as the ledger runs it in state `es`, at a posting's
+    rates. -/
+def PostedAction.toLedger (es : ExtendedState) (rates : SlotRates) (p : PostedAction) :
+    LedgerAction :=
+  (expandProjection es p).toLedger (rates.terms p.slots)
+
 /-- Posted actions as slot contents. -/
 def postedCodec : SlotCodec PostedAction :=
   { encode := PostedAction.encode, decode := PostedAction.decode }
 
 /-- An action the width gate lets through, with a signature of the right
     length, can be posted. -/
-@[api] theorem projectSigned_fits (st : SignedAction) (es : ExtendedState)
-    (hgate : widthGate st.action es = true) (hsig : st.sig.size = wireSignatureSize) :
+@[api] theorem projectSigned_fits (st : SignedAction) (terms : Terms) (es : ExtendedState)
+    (hgate : widthGate (st.toLedger terms) es = true) (hsig : st.sig.size = wireSignatureSize) :
     (projectSigned st).fits := by
   simp only [widthGate, widthGateAt, Bool.and_eq_true, decide_eq_true_eq] at hgate
   exact ⟨hgate.1.1.1, hgate.1.1.2, hsig⟩

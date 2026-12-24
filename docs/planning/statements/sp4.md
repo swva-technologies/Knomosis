@@ -109,6 +109,10 @@ SP1 and SP2 entries that name the budget epoch (`withAdvancedEpoch`,
 `PoolPricedPolicy` were approved for the code of their date.  Their
 theorems now read as the merged source does, without those terms.
 
+SQ.6 restates the first and the third entry of this section, and
+`topUp_never_stranded` for its `Terms`; the current text is under "SQ.6 and
+SQ.7a" below.  The drain bound is deleted there.
+
 ## SQ.1: turns and the action list
 
 ### What the reviewer is asked
@@ -292,3 +296,195 @@ theorem postedSlots_run (cfg : RuntimeConfig) (record : List L1Deposit)
 - **Witness.**  `runtime-serve`: the log's actions, one of them moved to the
   next blob, are posted, read back and run to the same root.
 - **Consumer.**  DA.5, which compares a closed turn's blobs with the log.
+
+## SQ.6 and SQ.7a: what a slot costs, and who gets it
+
+The design is `docs/planning/slot_price_design.md`.  An action from a
+posting runs under `Terms`: a `charge` for its signer and a `pay` for the
+posting's `poster`.  Both follow from L1's record of the posting.
+
+### What the reviewer is asked
+
+1. **The price has one source.**  `posted_by_holder` gains one equation:
+   a posting is what `postingOf` makes of the call that posted it.  That
+   function reads the caller's account, the two fees of the block and the
+   number of slots.  So two runs over the same L1 data charge the same.
+2. **A poster cannot gain.**  For a whole turn, whatever its holder wrote
+   into the slots, the pay is at most the charges and at most 1.1 times the
+   cost.  Both count every entry, also those that the ledger then refuses,
+   so they bound what is really paid from above.
+3. **The pool needs no cap.**  The gas pool signs nothing any more.  Its ETH
+   goes out only for budget that is sold back to it, one gwei a unit.
+   `pool_covers_unspent_budget` says that it can always pay every unit
+   there is.  It replaces the drain bound.
+4. **Three headlines go**, with the code they were about: the gas pool's
+   transfer caps (`gasPoolPolicy_permits_transfer_iff`), the drain bound
+   (`pool_drain_bounded_on_runtime_trace`) and the swap reserve's own
+   policy (`ammReservePolicy_permits_iff`).  Every deployment now runs one
+   table, in which neither account signs anything
+   (`binaryTable_authorized_iff`), so the reserve's guard is no longer a
+   setting that an operator can leave out.
+5. **No root loses a byte.**  A claim held a state root without its last
+   byte.  It now holds all 32, the last one first, so `refute_sound` and
+   `refute_complete` speak of the whole root, and `refute_complete` needs
+   one collision assumption fewer.
+
+### `posted_by_holder`
+status: proposed · unit: SQ.7a
+
+```lean
+theorem posted_by_holder (R : InboxRules) (calls : List L1Call) :
+    (∀ p ∈ (ofCalls R calls).postings, ∃ before c after, calls = before ++ c :: after ∧
+      c.msg = .post p.turn p.slots ∧ p = (ofCalls R before).postingOf c p.turn p.slots ∧
+      (ofCalls R before).holderOf R p.turn = some c.caller ∧
+      turnOpens p.turn < c.block ∧ c.block < turnCloses p.turn) ∧
+    ((ofCalls R calls).postings.map Posting.turn).Nodup
+```
+
+- **Witness.**  The posting of turn 120.
+- **Consumer.**  The two entries below.
+
+### `poster_pay_le_charges`
+status: proposed · unit: SQ.6
+
+```lean
+theorem poster_pay_le_charges (R : InboxRules) (calls : List L1Call) (turn : Nat) :
+    ∀ e ∈ (ofCalls R calls).turnList turn, e.2.terms.pay ≤ e.2.terms.charge
+```
+
+- **Witness.**  The same turn; the `runtime-action-list` suite adds one with
+  real actions, one of them cut.
+- **Consumer.**  `pool_covers_unspent_budget`, whose hypothesis it meets.
+
+### `poster_pay_le_cost_plus_margin`
+status: proposed · unit: SQ.6
+
+```lean
+theorem poster_pay_le_cost_plus_margin (R : InboxRules) (calls : List L1Call) :
+    ∀ p ∈ (ofCalls R calls).postings, ∃ c ∈ calls, c.msg = .post p.turn p.slots ∧
+      10 * (10 ^ 9 * (((ofCalls R calls).turnList p.turn).map (·.2.terms.pay)).sum) ≤
+        11 * (postingCost p.slots.length c.baseFee c.blobBaseFee).wei
+```
+
+- **Witness.**  The same.
+- **Consumer.**  The economics note; DG.8, which gets what is left.
+
+### `pool_covers_unspent_budget`
+status: proposed · unit: SQ.6
+
+```lean
+theorem pool_covers_unspent_budget (cfg : RuntimeConfig) (hguard : PoolGuardedPolicy cfg.policy)
+    (p : ReplayPoint) (log : List (Nat × LedgerAction))
+    (hpay : ∀ st ∈ runtimeFoldLogged cfg p log, st.terms.pay ≤ st.terms.charge)
+    (hcov : weiPerBudgetUnit * p.state.budgets.total ≤ getBalance p.state.base 0 gasPoolActor) :
+    let q := (runtimeFold cfg p log).state
+    weiPerBudgetUnit * q.budgets.total ≤ getBalance q.base 0 gasPoolActor
+```
+
+- **Witness.**  Two transfers, a sale and a refused theft under the binary's
+  table.
+- **Consumer.**  BF.8a, the exit, which pays unspent budgets back.
+
+### `budget_changes_only_by_grant_or_charge`
+status: proposed · unit: SQ.6
+
+```lean
+theorem budget_changes_only_by_grant_or_charge {terms : Terms} {action : Action}
+    {signer : ActorId} {b b' : BudgetState} (h : nextBudgets terms action signer b = some b')
+    (a : ActorId) :
+    b'.balance a + budgetChargeTo (terms.charge + budgetSold action) signer a =
+      b.balance a + budgetCreditTo action a + terms.payTo a
+```
+
+- **Witness.**  The `authority-budget` suite.
+- **Consumer.**  `pool_covers_budget_step`.
+
+### `queued_needs_no_budget`
+status: proposed · unit: SQ.6
+
+```lean
+theorem queued_needs_no_budget (cfg : RuntimeConfig) (es es' : ExtendedState) (idx : Nat)
+    (action : Action) (signer : ActorId)
+    (h : runtimeStep cfg es idx ⟨action, signer, .queued⟩ = .ok es') :
+    (∀ a, es'.budgets.balance a + budgetChargeTo (budgetSold action) signer a =
+        es.budgets.balance a + budgetCreditTo action a) ∧
+      ∀ budgets : BudgetState, (∀ a, budgets.balance a ≤ es.budgets.balance a) →
+        budgetSold action ≤ budgets.balance signer →
+        ∃ es'', runtimeStep cfg { es with budgets := budgets } idx ⟨action, signer, .queued⟩ =
+          .ok es''
+```
+
+The new part is a queued sale: it takes the units that it sells, and nothing
+else.
+
+### `binaryTable_authorized_iff`
+status: proposed · unit: SQ.6
+
+```lean
+theorem binaryTable_authorized_iff (a : ActorId) (act : Action) :
+    binaryTable.toPolicy.authorized a act ↔
+      a ≠ gasPoolActor ∧ a ≠ ammReserveActor ∧ act.tag ∉ unbackedMoverTags ∧
+        signerBinding a act
+```
+
+- **Consumer.**  `binaryTable_poolGuarded`, the policy table's hash in the
+  deploy manifest.
+
+### `refute_sound`
+status: proposed · unit: SQ.6
+
+```lean
+theorem refute_sound (hH : Hash32 H) (cfg : RuntimeConfig) (T : PolicyTable)
+    (h_policy : cfg.policy = T.toPolicy) (h_only : T.faultProofOnly = true)
+    (record : List L1Deposit) (es : ExtendedState) (seg : List (Nat × ListEntry))
+    (post : ByteArray) (bundles : List MultiBundle) (h_ready : SegmentReady es seg)
+    (h_cf : CollisionFreeOn (segmentPreimages H cfg record es seg bundles) (cutHash H))
+    (h : refuteSegment H cfg.verify T cfg.deploymentId record seg
+      (l1Root (commitExtendedStateWith H es)) post bundles ≠ .badWitness) :
+    refuteSegment H cfg.verify T cfg.deploymentId record seg
+        (l1Root (commitExtendedStateWith H es)) post bundles = .refuted ↔
+      post ≠ l1Root (commitExtendedStateWith H (runList cfg record es seg))
+```
+
+### `refute_complete`
+status: proposed · unit: SQ.6
+
+```lean
+theorem refute_complete (hH : Hash32 H) (cfg : RuntimeConfig) (T : PolicyTable)
+    (h_policy : cfg.policy = T.toPolicy) (h_only : T.faultProofOnly = true)
+    (record : List L1Deposit) (es : ExtendedState) (seg : List (Nat × ListEntry))
+    (post : ByteArray) (h_ready : SegmentReady es seg) (h_fits : ∀ e ∈ seg, e.2.Fits record)
+    (h_cf : CollisionFreeOn (segmentKeyPreimages cfg record es seg) H) :
+    refuteSegment H cfg.verify T cfg.deploymentId record seg
+        (l1Root (commitExtendedStateWith H es)) post (segmentBundles H cfg record es seg) =
+      if post = l1Root (commitExtendedStateWith H (runList cfg record es seg)) then .upheld
+      else .refuted
+```
+
+### `postedSlots_run`
+status: proposed · unit: SQ.7a
+
+```lean
+theorem postedSlots_run (cfg : RuntimeConfig) (record : List L1Deposit)
+    (rates : SlotRates) (first used : Nat) (log : List LogEntry) (slots : List Stream) (next : Nat)
+    (prevHash : ContentHash) (cs mid : CommittedState)
+    (h_slots : postedSlots first used log = some slots)
+    (h_rates : ∀ e ∈ log, e.action.terms = rates.terms e.action.slots)
+    (h_log : replayLoopWith cfg.verify cfg.deploymentId cfg.policy next prevHash cs log = .ok mid) :
+    runList cfg record cs.state (postedFrom rates first used slots) = mid.state
+```
+
+New: the log charged what L1's record says (`h_rates`).  A node whose log
+still has the estimates runs the turn again first.
+
+### Headlines that only take the terms along
+
+Their meaning is the same.  Their full text is in `headlines.md`.
+
+| Headline | Change |
+|---|---|
+| `Runtime.disabled_key_never_signs` | Holds under any terms |
+| `FaultProof.osp_adjudicates_runtimeStep`, `FaultProof.slot_step_total` | The slot runs at a posting's rates |
+| `FaultProof.writeSetComplete_stepFunction` | The write set is that of the whole ledger action, whose poster's budget is one of the cells |
+| `FaultProof.verifierPostRootMulti_eq_none_iff`, `FaultProof.verifierAdmissible_iff`, `FaultProof.incrementalRoot_eq_commitExtendedState` | The same |
+| `Runtime.queued_ignores_nonce`, `Authority.localPolicy_meta_action_independent` | The state has no `actionCost` field |

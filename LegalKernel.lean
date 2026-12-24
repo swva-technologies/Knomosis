@@ -205,9 +205,6 @@ import LegalKernel.Events.Types
 import LegalKernel.Events.Extract
 import LegalKernel.Runtime.Hash
 import LegalKernel.Runtime.LogFile
-import LegalKernel.Runtime.ActionCostSidecar
-import LegalKernel.Runtime.GasPoolSidecar
-import LegalKernel.Runtime.AmmReserveSidecar
 import LegalKernel.Runtime.GenesisKeySidecar
 import LegalKernel.Runtime.LogConfig
 import LegalKernel.Runtime.Decide
@@ -217,6 +214,7 @@ import LegalKernel.Runtime.ExtTransition
 import LegalKernel.Runtime.QueuedAction
 import LegalKernel.Runtime.L1Deposits
 import LegalKernel.Runtime.ActionList
+import LegalKernel.Runtime.PosterPay
 import LegalKernel.Runtime.WidthGate
 import LegalKernel.Runtime.CanonicalReachable
 import LegalKernel.Runtime.ReplayProtection
@@ -251,20 +249,11 @@ import LegalKernel.Bridge.Reachable
 import LegalKernel.Bridge.ChainAccounting
 import LegalKernel.Bridge.SupplyClass
 import LegalKernel.Bridge.RuntimeAccounting
--- Workstream GP.7.2 — the canonical `gasPoolPolicy` LocalPolicy
--- governing `gasPoolActor` outflow (capped `transfer`-to-sequencer
--- only).  Non-TCB; consumed by the GP.7.3 pool-drain bound.
-import LegalKernel.Bridge.GasPoolPolicy
--- Workstream GP.11.6 — the canonical `LocalPolicy` + `AuthorityPolicy`
--- governing `ammReserveActor` outflow (`ammSwap`-only).  Non-TCB.
-import LegalKernel.Bridge.AmmReservePolicy
+-- The policy every deployment of the binary runs, as data.
 import LegalKernel.Bridge.PolicyTables
--- Workstream GP.7.3 — the inductive pool-drain bound: across any
--- contiguous trace of `n` admitted SignedActions respecting the
--- GP.7.2 gas-pool authority discipline, `gasPoolActor`'s ETH-leg
--- balance cannot have decreased by more than `n × maxDrainPerActionEth`.
-import LegalKernel.Bridge.PoolDrainBound
-import LegalKernel.Bridge.RuntimePoolDrain
+-- The gas pool's ETH covers every unspent budget unit, along every
+-- runtime trace.
+import LegalKernel.Bridge.GasPoolCover
 import LegalKernel.Bridge.WithdrawalRoot
 import LegalKernel.Bridge.WithdrawalProof
 -- The fault proof: the state's cells and their tree, the per-action
@@ -322,6 +311,6 @@ namespace LegalKernel
     Lives outside `LegalKernel.Kernel` so that the trusted-core file
     contains only the §4.12 listing — the TCB audit tool can therefore
     enumerate `Kernel.lean` without seeing convenience constants. -/
-def kernelVersion : String := "0.14.38"
+def kernelVersion : String := "0.14.39"
 
 end LegalKernel

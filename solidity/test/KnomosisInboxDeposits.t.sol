@@ -185,7 +185,7 @@ contract KnomosisInboxDepositsTest is InboxTestBase {
         (KnomosisInbox.Entry[] memory e,) = _deposited();
         assertEq(e[1].turn, 64);
         assertEq(e[1].first, 1);
-        _post(64, 2);
+        _post(64, 16);
         _goto(65 * 30 + 25);
 
         assertEq(inbox.slots(64), 16 + 8 + 16);

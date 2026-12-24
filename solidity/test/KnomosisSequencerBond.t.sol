@@ -92,7 +92,7 @@ contract KnomosisSequencerBondTest is Test {
         vm.blobhashes(blobs);
         vm.recordLogs();
         vm.prank(alice);
-        inbox.post(TURN, 2);
+        inbox.post(TURN, 16);
         record = abi.encode(abi.decode(vm.getRecordedLogs()[0].data, (KnomosisInbox.Posting)));
         vm.blobhashes(new bytes32[](0));
     }

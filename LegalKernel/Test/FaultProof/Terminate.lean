@@ -50,12 +50,11 @@ def base : ExtendedState :=
   , nonces        := { next := (∅ : Std.TreeMap ActorId Nonce compare).insert 7 3 }
   , registry      := (∅ : KeyRegistry).insert 7 (ByteArray.mk #[1, 2, 3])
   , bridge        := { LegalKernel.Bridge.BridgeState.empty with nextWdId := 5 }
-  , budgets  := (∅ : BudgetState).insert 7 50
-  , actionCost  := 1 }
+  , budgets  := (∅ : BudgetState).insert 7 50 }
 
-/-- Sign an action as actor 7. -/
-def sign (a : Authority.Action) : SignedAction :=
-  { action := a, signer := 7, nonce := 3, sig := ByteArray.empty }
+/-- An action that actor 7 signed and actor 8 posted. -/
+def sign (a : Authority.Action) : LedgerAction :=
+  ⟨a, 7, .signed 3 .empty { charge := 3, poster := 8, pay := 2 }⟩
 
 /-- The probe set.  Every distinct SHAPE the verifier has to handle,
     not every variant: the two-cell chain and its coinciding case, the
@@ -81,6 +80,9 @@ def probes : List (String × Authority.Action) :=
     -- twice in the write set.
   , ("depositWithFeeSelf",  .depositWithFee 7 5 2 5 1)
   , ("topUpActionBudget",   .topUpActionBudget 7 10)
+    -- A sale, and one of more units than the signer has.
+  , ("sellBudget",          .sellBudget 4)
+  , ("sellBudgetUnpaid",    .sellBudget 500)
     -- A top-up for someone else, which writes two budget cells.
   , ("topUpActionBudgetForOther", .topUpActionBudget 8 10)
   , ("registerIdentity",    .registerIdentity 8 (ByteArray.mk (Array.replicate 33 2)))
@@ -143,8 +145,8 @@ def coreTests : List TestCase :=
         -- declaration.
         for (name, a) in probes do
           assertEq
-            (expected := (a.writeCellsAt base 7).map (fun t => t.kindIndex))
-            (actual := (verifierWriteCells a 7 base.bridge.nextWdId).map
+            (expected := ((sign a).writeCellsAt base).map (fun t => t.kindIndex))
+            (actual := (verifierWriteCells (sign a) base.bridge.nextWdId).map
                          (fun t => t.kindIndex))
             s!"{name}: the derived cell list must be the complete one"
     }
@@ -156,7 +158,7 @@ def coreTests : List TestCase :=
         for (name, a) in probes do
           let st := sign a
           let b := stepMultiBundle base st
-          for t in multiFrontierOf hashBytes a 7 base.bridge.nextWdId do
+          for t in multiFrontierOf hashBytes (sign a) base.bridge.nextWdId do
             assertEq (expected := some (getCellValue base t).toList)
               (actual := (bundleValueAt b t).map ByteArray.toList)
               s!"{name}: the bundle must read back the state at every frontier cell"
@@ -200,7 +202,7 @@ def coreTests : List TestCase :=
           match plannedBalances (stateBalanceReader base) a 7 with
           | none      => throw <| IO.userError s!"{name}: the plan aborted"
           | some plan =>
-            for t in multiFrontierOf hashBytes a 7 base.bridge.nextWdId do
+            for t in multiFrontierOf hashBytes (sign a) base.bridge.nextWdId do
               assertEq (expected := some (getCellValue post t).toList)
                 (actual := (postCellValue (bundleValueAt b)
                   (sign a) 0 base.bridge.nextWdId plan t).map ByteArray.toList)
@@ -215,7 +217,7 @@ def coreTests : List TestCase :=
         -- the same statement with its side conditions named.
         for (name, a) in probes do
           let st := sign a
-          let ts := multiFrontierOf hashBytes a 7 base.bridge.nextWdId
+          let ts := multiFrontierOf hashBytes (sign a) base.bridge.nextWdId
           let post := stepFunction base st 0
           assertEq (expected := some (commitExtendedState post).toList)
             (actual := ((proveStateCells hashBytes base ts).root hashBytes false
@@ -228,7 +230,7 @@ def coreTests : List TestCase :=
         -- satisfied by a wire built from the post-state, which is not a
         -- wire any verifier holds.
         for (name, a) in probes do
-          let ts := multiFrontierOf hashBytes a 7 base.bridge.nextWdId
+          let ts := multiFrontierOf hashBytes (sign a) base.bridge.nextWdId
           assertEq (expected := some (commitExtendedState base).toList)
             (actual := ((proveStateCells hashBytes base ts).root hashBytes true
               (openedOf hashBytes base ts)).map ByteArray.toList)
@@ -263,7 +265,7 @@ def coreTests : List TestCase :=
             (verifierPostRootMultiWith H (commitExtendedStateWith H es) st idx b
                 = none ↔
               FaultProofAdjudicable st.action = false ∨
-                bundleShapeOk H (commitExtendedStateWith H es) st.action st.signer b = false) :=
+                bundleShapeOk H (commitExtendedStateWith H es) st b = false) :=
           @verifierPostRootMulti_eq_none_iff
         pure ()
     }
@@ -292,7 +294,7 @@ def setMaskBit (m : ByteArray) (g : Nat) : ByteArray :=
 /-- The number of gaps an honest bundle's wire answers. -/
 def probeGaps (a : Authority.Action) (p : SmtMultiProof) : Nat :=
   gapCount smtDepth
-    (openedOf hashBytes base (multiFrontierOf hashBytes a 7 base.bridge.nextWdId) ++ p.witnessCells)
+    (openedOf hashBytes base (multiFrontierOf hashBytes (sign a) base.bridge.nextWdId) ++ p.witnessCells)
 
 /-- Tests for the multiproof path. -/
 def multiTests : List TestCase :=
@@ -368,13 +370,12 @@ def multiTests : List TestCase :=
                             tampered).isNone)
               s!"{name}: a set padding bit was accepted"
     }
-  , { name := "the frontier includes the action cost cell"
+  , { name := "the frontier includes the poster's budget cell"
     , body := do
-        -- Every step's charge reads it.
-        let f := multiFrontierOf hashBytes (.transfer 1 7 8 30) 7 0
+        let f := multiFrontierOf hashBytes (sign (.freezeResource 1)) 0
         assertEq (expected := true)
-          (actual := f.any (fun t => smtCellKey hashBytes t == smtCellKey hashBytes .actionCost))
-          "the action cost cell is in the frontier"
+          (actual := f.any (fun t => smtCellKey hashBytes t == smtCellKey hashBytes (.budget 8)))
+          "the poster's budget cell is in the frontier"
         assertEq (expected := true) (actual := pathSorted hashBytes f)
           "and the frontier is still strictly sorted"
     }
@@ -385,7 +386,7 @@ def multiTests : List TestCase :=
         -- one opening per cell there is nothing to disambiguate, and
         -- the lookup says so directly.
         let b : MultiBundle :=
-          { cells := [(.nonce 7, natCellValue 3), (.actionCost, ByteArray.empty)]
+          { cells := [(.nonce 7, natCellValue 3), (.budget 7, ByteArray.empty)]
           , proof := zeroGapWire }
         assertEq (expected := some (natCellValue 3).toList)
           (actual := (bundleValueAt b (.nonce 7)).map ByteArray.toList)

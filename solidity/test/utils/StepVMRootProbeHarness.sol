@@ -90,9 +90,7 @@ abstract contract StepVMRootProbeHarness is CrossCheckFramework {
     ///         field rather than re-passing five positional arguments.
     struct ProbeInput {
         bytes32 preRoot;
-        uint8 actionKind;
-        bytes actionFields;
-        uint64 signer;
+        LedgerAction action;
         uint256 logIndex;
         StepWrites.OpenedCell[] cells;
         SmtMultiVerifier.Proof proof;
@@ -106,13 +104,27 @@ abstract contract StepVMRootProbeHarness is CrossCheckFramework {
     {
         input = ProbeInput({
             preRoot: probePreRoot(raw, base),
-            actionKind: uint8(
-                vm.parseJsonUint(raw, string.concat(base, ".actionKindByte"))),
-            actionFields: vm.parseJsonBytes(raw, string.concat(base, ".actionFieldsHex")),
-            signer: uint64(vm.parseJsonUint(raw, string.concat(base, ".signerNat"))),
+            action: loadAction(raw, base),
             logIndex: vm.parseJsonUint(raw, string.concat(base, ".l2LogIndex")),
             cells: loadOpenedCells(raw, base),
             proof: loadTreeProof(raw, string.concat(base, ".proof"))
+        });
+    }
+
+    /// @notice A probe's action, which a posting carries.
+    function loadAction(string memory raw, string memory base)
+        internal
+        pure
+        returns (LedgerAction memory)
+    {
+        return LedgerAction({
+            kind: uint8(vm.parseJsonUint(raw, string.concat(base, ".actionKindByte"))),
+            fields: vm.parseJsonBytes(raw, string.concat(base, ".actionFieldsHex")),
+            signer: uint64(vm.parseJsonUint(raw, string.concat(base, ".signerNat"))),
+            queued: false,
+            charge: vm.parseJsonUint(raw, string.concat(base, ".charge")),
+            poster: uint64(vm.parseJsonUint(raw, string.concat(base, ".posterNat"))),
+            pay: vm.parseJsonUint(raw, string.concat(base, ".pay"))
         });
     }
 
@@ -127,7 +139,7 @@ abstract contract StepVMRootProbeHarness is CrossCheckFramework {
             KnomosisStepVMRoot.executeStepToRootMulti,
             (
                 input.preRoot,
-                LedgerAction(input.actionKind, input.actionFields, input.signer, false),
+                input.action,
                 input.logIndex,
                 input.cells,
                 input.proof

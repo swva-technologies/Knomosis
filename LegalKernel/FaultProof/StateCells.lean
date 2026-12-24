@@ -27,7 +27,7 @@ root binds less than the retired concatenation did and the swap
 would have been a regression.  The two halves:
 
   * **keyed cells** — one per live entry of each sub-state map.
-  * **singleton cells** — the bridge scalars and the action cost,
+  * **singleton cells** — the bridge scalars,
     which exist unconditionally.
 
 `stateCells_covers_every_kind` pins that every constructor of
@@ -55,7 +55,6 @@ def singletonCellTags : List CellTag :=
   , .bridgeBoldTvlCap
   , .bridgeBoldTotalLockedValue
   , .bridgeAmmDisabled
-  , .actionCost
   ]
 
 /-- The cells of a state's rooms, one per map entry. -/

@@ -175,6 +175,12 @@ library SignInput {
                 hex"080808202008"
             );
         }
+        if (kind == 32) {
+            return (
+                keccak256("SellBudget(uint64 units,uint64 signer,uint64 nonce)"),
+                hex"08"
+            );
+        }
         revert UnknownActionKind(kind);
     }
 

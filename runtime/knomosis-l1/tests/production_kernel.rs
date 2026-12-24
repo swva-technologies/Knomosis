@@ -137,10 +137,10 @@ fn keys_and_budget_come_from_l1() {
                 3,
                 0,
                 ACCOUNT,
-                &replace_key(&key.public_key_compressed()),
+                &replace_key(ACCOUNT, &key.public_key_compressed()),
             ),
             log(true, 4, 0, 0, &deposit),
-            log(false, 5, 0, ACCOUNT, &replace_key(&[])),
+            log(false, 5, 0, ACCOUNT, &replace_key(ACCOUNT, &[])),
             log(false, 5, 1, ACCOUNT, &transfer),
         ],
         ..Chain::default()
