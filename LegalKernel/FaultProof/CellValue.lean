@@ -117,10 +117,9 @@ def getCellValue (es : ExtendedState) (tag : CellTag) : ByteArray :=
       (Encodable.encode (T := Nat) (Authority.expectsNonce es a)).toArray
   | .registry a =>
     -- Routed through the CBE byte-string encoder, NOT emitted raw.
-    -- `PublicKey` is a bare `ByteArray` and `registerIdentity`
-    -- accepts any value, so a registration with the EMPTY key would
-    -- otherwise read exactly like an absent one — and registration
-    -- is an admissibility gate, so those are different states.  The
+    -- `PublicKey` is a bare `ByteArray` and `replaceKey` accepts the
+    -- EMPTY key, which disables signing and would otherwise read
+    -- exactly like an absent one.  The
     -- CBE head is 9 bytes even for a zero-length payload, so
     -- present-empty and absent are now distinguishable.
     match es.registry[a]? with

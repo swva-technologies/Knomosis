@@ -190,7 +190,6 @@ def tests : List TestCase :=
         let treasury := treasuryOf 1
         for a in [Action.transfer 1 treasury 9 5, .withdraw 1 treasury 5 exitAddress,
             .burn 1 treasury 5, .replaceKey treasury (ByteArray.mk #[1]),
-            .registerIdentity treasury (ByteArray.mk #[1]),
             .reserveSwap 0 1 treasury 5 5 3, .reserveSwap 0 1 9 5 5 treasury] do
           assert (nextGovernance 0 a 9 .empty).isNone s!"{repr a} was accepted"
         assert (nextGovernance 0 (.topUpActionBudget 9 1) treasury .empty).isNone "a top-up"

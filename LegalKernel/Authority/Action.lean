@@ -149,25 +149,6 @@ inductive Action
       actor `k`.  The strongest analogue of "burning `excluded`'s
       balance share" available without removing tokens. -/
   | proportionalDilute (r : ResourceId) (excluded : ActorId) (totalReward : Amount)
-  /-- Register a new identity (Workstream B §6.3 / Ethereum
-      integration).  Authoritative analogue of `replaceKey` for
-      *first-time* identity registrations: `replaceKey` is signed
-      by the *old* key (so requires an existing registration);
-      `registerIdentity` is signed by the deployment's bridge
-      actor and inserts the new `(actor, pk)` mapping into the
-      `KeyRegistry`.
-
-      The kernel-level effect is identity on `State` (compiled to
-      `Laws.freezeResource 0`); the authority-level effect is
-      registry insertion via `applyActionToRegistry`.  The "first-
-      time only" invariant (registry-empty-for-actor precondition)
-      is enforced by the bridge runtime (Workstream B.2: the
-      `AddressBook` only generates `registerIdentity` for fresh
-      Ethereum addresses) and by deployment-configured
-      `AuthorityPolicy` predicates that reject `registerIdentity`
-      for already-registered actors.  The full type-level
-      first-time-only theorem is reserved for Workstream C.4. -/
-  | registerIdentity (actor : ActorId) (pk : PublicKey)
   /-- Bridge deposit (Workstream C.4 / §7.4) at frozen index 13.
       Credits `amount` units of resource `r` to `recipient` on L2,
       marking the L1 `depositId` as consumed.
@@ -286,7 +267,7 @@ inductive Action
   -- in the JSON sidecar registry only — so the fence is empty in
   -- M1.  M2 (LX.22 – LX.30) populates this fence as the kernel-
   -- built-in laws are re-expressed in Lex.
-  -- Indices 8 to 11, 17, 18 and 21 to 23 are retired and never reused.
+  -- Indices 8 to 12, 17, 18 and 21 to 24 are retired and never reused.
   -- Future Lex-generated ctors (M2+) will append at index 33+.
   -- BEGIN LEX-GENERATED (do not edit by hand)
   -- END LEX-GENERATED
@@ -303,8 +284,7 @@ inductive Action
     * `topUpActionBudget` → a `Laws.transfer` of ETH from `signer` to
       the gas pool, and `sellBudget` → one back;
     * `freezeResource r` → `Laws.freezeResource r`;
-    * the authority-level actions (`replaceKey`, `registerIdentity`,
-      the local-policy actions, the room actions) → the kernel no-op
+    * the authority-level actions (`replaceKey`, the local-policy actions, the room actions) → the kernel no-op
       `Laws.freezeResource 0`; their effect is applied outside the kernel
       step by the admission layer;
     * a room action that pays → `Laws.transfer` out of the treasury. -/
@@ -318,10 +298,6 @@ def Action.toTransition (a : Action) (signer : ActorId) : Transition :=
   | .reward r to a                => Laws.reward r to a
   | .distributeOthers r e a       => Laws.distributeOthers r e a
   | .proportionalDilute r e tr    => Laws.proportionalDilute r e tr
-  -- Workstream B: identity registration.  Kernel-level no-op; the
-  -- registry mutation happens in `applyActionToRegistry` inside
-  -- `apply_admissible`.  Mirrors `replaceKey`'s compile semantics.
-  | .registerIdentity _ _         => Laws.freezeResource 0
   -- Workstream C: bridge actions.  Compile to the corresponding
   -- balance-mutating laws.  The bridge-level effects (`consumed`
   -- map insertion, `pending` map insertion + `nextWdId` bump) are

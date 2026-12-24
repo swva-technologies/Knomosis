@@ -411,16 +411,6 @@ def tests : List TestCase :=
             "replaceKey should NOT claim registry_preserving (mutates registry)"
         | .error e => throw (IO.userError s!"sidecar parse failed: {e}")
     }
-  , { name := "audit-5: registerIdentity sidecar OMITS registry_preserving"
-    , body := do
-        let path : System.FilePath := "Lex/Inputs/legalkernel_registerIdentity.json"
-        let content ← IO.FS.readFile path
-        match LawDecl.fromJson content with
-        | .ok decl =>
-          assert (decl.satisfies.find? (fun c => c.name == "registry_preserving") |>.isNone)
-            "registerIdentity should NOT claim registry_preserving (mutates registry)"
-        | .error e => throw (IO.userError s!"sidecar parse failed: {e}")
-    }
   , { name := "audit-5: transfer sidecar CLAIMS all six properties"
     , body := do
         let path : System.FilePath := "Lex/Inputs/legalkernel_transfer.json"
@@ -460,7 +450,6 @@ def tests : List TestCase :=
           [("transfer", 0), ("mint", 1), ("burn", 2),
            ("freezeResource", 3), ("replaceKey", 4), ("reward", 5),
            ("distributeOthers", 6), ("proportionalDilute", 7),
-           ("registerIdentity", 12),
            ("deposit", 13), ("withdraw", 14),
            ("declareLocalPolicy", 15), ("revokeLocalPolicy", 16)]
         for (name, expectedIdx) in pairs do
@@ -476,8 +465,8 @@ def tests : List TestCase :=
           | .error e => throw (IO.userError s!"{name} parse failed: {e}")
     }
   -- Audit-6: cross-check `registry_effect` field per law.  M2 has
-  -- exactly four laws with non-`none` registry effects (replaceKey,
-  -- registerIdentity, declareLocalPolicy, revokeLocalPolicy);
+  -- exactly three laws with non-`none` registry effects (replaceKey,
+  -- declareLocalPolicy, revokeLocalPolicy);
   -- every other law must have `registry_effect = none`.  A
   -- regression that drops a `lex_registry_effect` clause would
   -- silently default to `none`, breaking the synthesizer's M3
@@ -491,7 +480,6 @@ def tests : List TestCase :=
            ("replaceKey", .replaceKey),
            ("reward", .none_),
            ("distributeOthers", .none_), ("proportionalDilute", .none_),
-           ("registerIdentity", .registerIdentity),
            ("deposit", .none_), ("withdraw", .none_),
            ("declareLocalPolicy", .localPolicy),
            ("revokeLocalPolicy", .localPolicy)]
@@ -506,12 +494,10 @@ def tests : List TestCase :=
             let actualStr := match decl.registryEffect with
               | .none_            => "none"
               | .replaceKey       => "replaceKey"
-              | .registerIdentity => "registerIdentity"
               | .localPolicy      => "localPolicy"
             let expectedStr := match expectedKind with
               | .none_            => "none"
               | .replaceKey       => "replaceKey"
-              | .registerIdentity => "registerIdentity"
               | .localPolicy      => "localPolicy"
             assertEq (expected := expectedStr) (actual := actualStr)
               s!"{name} registry_effect mismatch (expected {expectedStr}, got {actualStr})"

@@ -177,8 +177,7 @@ theorem slot_step_total {H : ByteArray → ByteArray} (hH : Hash32 H)
    address its account number at its first accepted call.  A call names no
    account, so there is nothing for a caller to forge.
 4. The empty key means disabled.  `Authentic` refuses every signature under
-   it whatever the verifier answers, `replaceKey` may set it and
-   `registerIdentity` may not.
+   it whatever the verifier answers, and `replaceKey` may set it.
 
 ### `batch_slots_disjoint`
 status: approved · unit: DA.6a · headline
@@ -303,10 +302,9 @@ where noted.
 2. `BridgeAccepts` is what the bridge checks before it takes a deposit: a
    bridged asset, budget bought with ETH only, the swap pool's part no more
    than the whole fee, and the sum of all deposits of an asset below 2^256.
-3. `DepositsFromL1` is what the deployment fixes.  The main point is that
-   the bridge has no key at genesis and nobody else may set one, so an
-   action posted in its name is always refused.  The binary's policy table
-   meets it (`depositsFromL1_binaryTable`).
+3. `DepositsFromL1` is what the deployment fixes: its policy is a table in
+   which nothing but the bridge makes or destroys a bridged asset, and its
+   books start empty.  It says nothing of the bridge's key (AD.8, `sp4.md`).
 4. `h_budget` is a limit the bridge cannot see: the account's action budget
    and what the deposit adds stay below 2^64 units of 1 gwei, which is
    about 150 times all the ETH there is.
@@ -314,14 +312,14 @@ where noted.
    that way: each batch takes the deposits after the last one taken (DG.2).
 
 ### `deposit_always_applies`
-status: approved · unit: AD.3 · headline
+status: proposed · unit: AD.3, shortened by AD.8 · headline
 
 ```lean
 theorem deposit_always_applies {cfg : RuntimeConfig} {T : PolicyTable}
     {bridged : List ResourceId} {genesis : ExtendedState} {record : List L1Deposit}
     {list : List (Nat × ListEntry)}
     (h_deployment : DepositsFromL1 cfg T bridged genesis)
-    (h_record : BridgeAccepts bridged record) (h_callers : QueuedByCallers list)
+    (h_record : BridgeAccepts bridged record)
     (h_once : (depositIds list).Nodup)
     (before after : List (Nat × ListEntry)) (idx : Nat) (id : DepositId) (d : L1Deposit)
     (h_list : list = before ++ (idx, .deposit id) :: after) (h_taken : record[id]? = some d)
@@ -335,14 +333,14 @@ theorem deposit_always_applies {cfg : RuntimeConfig} {T : PolicyTable}
   account queued.
 
 ### `only_recorded_deposits_credited`
-status: approved · unit: AD.3 · headline
+status: proposed · unit: AD.3, shortened by AD.8 · headline
 
 ```lean
 theorem only_recorded_deposits_credited {cfg : RuntimeConfig} {T : PolicyTable}
     {bridged : List ResourceId} {genesis : ExtendedState} {record : List L1Deposit}
     {list : List (Nat × ListEntry)}
     (h_deployment : DepositsFromL1 cfg T bridged genesis)
-    (h_record : BridgeAccepts bridged record) (h_callers : QueuedByCallers list) :
+    (h_record : BridgeAccepts bridged record) :
     ∀ id entry, (runList cfg record genesis list).bridge.consumed[id]? = some entry →
       id ∈ depositIds list ∧ record[id]?.map L1Deposit.entry = some entry
 ```

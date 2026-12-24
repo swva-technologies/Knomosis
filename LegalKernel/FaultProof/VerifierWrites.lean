@@ -158,7 +158,7 @@ theorem productionApplyBudget_expectsNonce_signer
     Authority.expectsNonce (productionApplyBudget es st idx) st.signer =
       match st.origin with
       | .signed .. => Authority.expectsNonce es st.signer + 1
-      | .queued    => Authority.expectsNonce es st.signer := by
+      | .queued | .deposited => Authority.expectsNonce es st.signer := by
   have h_n : Authority.expectsNonce (productionApplyBudget es st idx) st.signer
       = Authority.expectsNonce (st.useNonce es) st.signer :=
     congrArg (fun n : NonceState => n.next[st.signer]?.getD 0) (kernelCoreApply_nonces es st)
@@ -169,7 +169,7 @@ theorem productionApplyBudget_expectsNonce_signer
 def deriveNonceCellValue (st : LedgerAction) (preValue : ByteArray) : Option ByteArray :=
   match st.origin with
   | .signed .. => deriveCounterCellValue preValue
-  | .queued    => some preValue
+  | .queued | .deposited => some preValue
 
 /-- **The verifier's nonce write is the sequencer's nonce write**, with
     no access to the post-state and no dependence on the action beyond
@@ -184,7 +184,7 @@ theorem deriveNonceCellValue_correct
   unfold deriveNonceCellValue deriveCounterCellValue
   split
   · rw [decodeNatCellValue_natCellValue _ h]; rfl
-  · rfl
+  all_goals rfl
 
 /-! ## The budget cell
 
@@ -1064,15 +1064,11 @@ declared writes would be most obviously wrong: the value is right
 there in the calldata.
 -/
 
-/-- **`replaceKey` / `registerIdentity`'s registry write.**
+/-- **`replaceKey`'s registry write.**
 
-    Both are `registry.insert actor key`, so both derive the same way.
     The value goes through the CBE byte-string encoder rather than
-    being emitted raw: `PublicKey` is a bare `ByteArray` and
-    `registerIdentity` accepts any value, so a registration with the
-    EMPTY key would otherwise read exactly like an absent one — and
-    registration is an admissibility gate, so those are different
-    states. -/
+    being emitted raw: an empty key is a disabled one, and would
+    otherwise read exactly like an absent one. -/
 def deriveRegistryCellValue (key : Authority.PublicKey) : ByteArray :=
   ByteArray.mk (Encodable.encode (T := ByteArray) key).toArray
 
@@ -1111,28 +1107,6 @@ theorem deriveRegistryCellValue_correct_replaceKey
             | some pk => ByteArray.mk (Encodable.encode (T := ByteArray) pk).toArray
             | none    => ByteArray.empty)
   rw [LegalKernel.RBMap.find?_insert_self _ actor newKey]
-  rfl
-
-/-- ...and the `registerIdentity` one likewise. -/
-theorem deriveRegistryCellValue_correct_registerIdentity
-    (es : ExtendedState) (st : LedgerAction) (idx : Nat)
-    (actor : ActorId) (pk : Authority.PublicKey)
-    (h_act : st.action = .registerIdentity actor pk) :
-    deriveRegistryCellValue pk
-      = getCellValue (productionApplyBudget es st idx) (.registry actor) := by
-  have h_reg : (productionApplyBudget es st idx).registry
-      = (kernelCoreApply es st).registry := rfl
-  show _ = (match (productionApplyBudget es st idx).registry[actor]? with
-            | some k => ByteArray.mk (Encodable.encode (T := ByteArray) k).toArray
-            | none    => ByteArray.empty)
-  rw [h_reg]
-  unfold kernelCoreApply
-  rw [h_act]
-  show _ = (match ((Authority.advanceNonce _ st.signer).registry.insert
-              actor pk)[actor]? with
-            | some k => ByteArray.mk (Encodable.encode (T := ByteArray) k).toArray
-            | none   => ByteArray.empty)
-  rw [LegalKernel.RBMap.find?_insert_self _ actor pk]
   rfl
 
 /-- The verifier's `declareLocalPolicy` write is the sequencer's. -/
@@ -1178,7 +1152,7 @@ theorem deriveDeclaredPolicyCellValue_eq_actionFields
     deriveDeclaredPolicyCellValue policy
       = FaultProof.StepVMCoherence.actionFieldsForL1 (.declareLocalPolicy policy) := rfl
 
-/-- ...and `replaceKey` / `registerIdentity`'s key is the action
+/-- ...and `replaceKey`'s key is the action
     fields' TAIL, after the 8-byte actor id.
 
     So the registry write needs only `CBEEncode.bytesValue` over a

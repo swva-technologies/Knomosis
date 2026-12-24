@@ -17,7 +17,7 @@ Exports:
 
   * `inductive ImplStmt` — the §8.1 calculus' statement sort
     (`flow`, `mint`, `burn`, `reward`, `freeze_resource`,
-    `register_key`, `register_identity`, `for`, `if`, `let`, the
+    `register_key`, `for`, `if`, `let`, the
     bare-term escape hatch).
   * `inductive EffectKind` — kernel-impl / authority / host
     classification per §8.2.
@@ -64,8 +64,7 @@ inductive EffectKind where
       `freeze_resource`, bare term).  Flows through
       `Transition.apply_impl`. -/
   | kernelImpl
-  /-- Authority-layer effect (`register_key`,
-      `register_identity`).  Flows through
+  /-- Authority-layer effect (`register_key`).  Flows through
       `applyActionToRegistry`. -/
   | authority
   /-- Host primitive (`for`, `if`, `let`).  The body's effect
@@ -91,8 +90,6 @@ inductive ImplStmt where
   | freezeResource (r : String) : ImplStmt
   /-- `register_key a as k`. -/
   | registerKey (actor : String) (key : String) : ImplStmt
-  /-- `register_identity a as k`. -/
-  | registerIdentity (actor : String) (key : String) : ImplStmt
   /-- `for x in <list>: <body>` — bounded iteration. -/
   | forLoop (binder : String) (iter : String) (body : List ImplStmt) : ImplStmt
   /-- `if <pre> then <s₁> else <s₂>` — conditional. -/
@@ -119,7 +116,6 @@ def ImplStmt.effectKind : ImplStmt → EffectKind
   | .reward _ _ _              => .kernelImpl
   | .freezeResource _          => .kernelImpl
   | .registerKey _ _           => .authority
-  | .registerIdentity _ _      => .authority
   | .forLoop _ _ _             => .host
   | .ifStmt _ _ _              => .host
   | .letBind _ _               => .host
@@ -194,7 +190,6 @@ The walker recognises:
   * `reward r amt to b`
   * `freeze_resource r`
   * `register_key a as k`
-  * `register_identity a as k`
   * `revoke_key a`        — forbidden; classified as `revokeKey`
   * `setBalance ...`      — forbidden; classified as `bareSetBalance`
   * `for x in <iter>: <body>`
@@ -284,8 +279,6 @@ def parseImplStmt (stmt : String) : ImplStmt :=
     .freezeResource s
   else if startsWithKeyword s "register_key" then
     .registerKey s ""
-  else if startsWithKeyword s "register_identity" then
-    .registerIdentity s ""
   else if startsWithKeyword s "revoke_key" then
     -- Audit-2 fix: extract the actor name from the statement
     -- text; the pre-fix code passed the full statement

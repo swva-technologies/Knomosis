@@ -267,11 +267,11 @@ Encoded as the concatenation of:
 
 ## 5. The `Action` CBE Encoding
 
-Actions have 24 kinds at frozen tags between 0 and 32.
+Actions have 22 kinds at frozen tags between 0 and 32.
 The wire tag is `Action.tag`
 (`LegalKernel/Authority/LocalPolicySemantics.lean`), mirrored
 constructor-for-constructor by the CBE encoder; it is not the inductive
-position.  Tags 8 to 11, 17, 18 and 21 to 23 belonged to deleted actions and
+position.  Tags 8 to 12, 17, 18 and 21 to 24 belonged to deleted actions and
 are permanent holes: every decoder refuses them like a never-assigned
 tag, and they are never reused.  A new kind takes the next free tag, 33.
 
@@ -284,8 +284,8 @@ Action.replaceKey          := 4
 Action.reward              := 5
 Action.distributeOthers    := 6
 Action.proportionalDilute  := 7
--- 8 to 11 are RETIRED (the adjudicated dispute pipeline).
-Action.registerIdentity    := 12  -- Workstream B (Ethereum integration)
+-- 8 to 11 are RETIRED (the adjudicated dispute pipeline), and so is 12
+-- (a key registration only the bridge could make).
 Action.deposit             := 13  -- Workstream C (bridge L1 → L2)
 Action.withdraw            := 14  -- Workstream C (bridge L2 → L1)
 Action.declareLocalPolicy  := 15  -- Workstream LP (actor-scoped policies)
@@ -330,9 +330,6 @@ The full per-constructor table is in
 The layouts of the constructors after tag 7:
 
 ```
-Action.registerIdentity actor pk  →
-  CBE-uint(12) ++ CBE-uint(actor) ++ CBE-bstr(pk)
-
 Action.deposit r recipient amount depositId  →
   CBE-uint(13) ++ CBE-uint(r) ++ CBE-uint(recipient) ++
   CBE-amount(amount) ++ CBE-uint(depositId)
@@ -418,14 +415,13 @@ full 160-bit address in the signed payload.  See
 big-endian conversion and the `EthAddress.ofBytes_toBytes`
 round-trip lemma.
 
-### 5.2 Workstream-B Identity Registration
+### 5.2 Keys
 
-Workstream B (Ethereum integration §6) adds `Action.registerIdentity`
-at frozen index 12.  The constructor enables the bridge actor to
-register a new `(actor, pk)` mapping in the `KeyRegistry` for
-an address without one.  The bridge has no key, so nobody signs it: an
-account sets its first key by queueing a `replaceKey` in `KnomosisInbox`,
-and plan unit AD.8 deletes this constructor.
+`Action.replaceKey` is the only action that writes a key.  An account's
+first one comes from the L1 address the account belongs to, which queues a
+`replaceKey` in `KnomosisInbox`; a later one is signed with the key it
+replaces, or queued too.  Nobody else can set, replace or disable it
+(`Runtime.key_changes_only_by_owner`).
 
 ### 5.3 The `Event` constructors
 
@@ -688,7 +684,6 @@ defines.
 | 5 | `Reward(uint64 resource,uint64 recipient,uint256 amount` |
 | 6 | `DistributeOthers(uint64 resource,uint64 excluded,uint256 amount` |
 | 7 | `ProportionalDilute(uint64 resource,uint64 excluded,uint256 amount` |
-| 12 | `RegisterIdentity(uint64 actor,bytes key` |
 | 13 | `Deposit(uint64 resource,uint64 recipient,uint256 amount,uint64 depositId` |
 | 14 | `Withdraw(uint64 resource,uint64 sender,uint256 amount,address recipientL1` |
 | 15 | `DeclareLocalPolicy(bytes policy` (the policy's CBE bytes) |
@@ -2126,10 +2121,6 @@ count stated:
     `DoubleApplyConcatBadCount(uint64 declared, uint64 expected)`
     (added by audit-3; rejects malformed
     `_runDoubleApplyFromConcat` blobs).
-  * `KnomosisIdentityRegistry` (4):
-    `PubkeyAddressMismatch(address expected, address derived)`,
-    `WrongPubkeyLength(uint256 actual)`,
-    `AlreadyRegistered(address actor)`, `ZeroVersionTag`.
   * `KnomosisSequencerStake` (10): `NotSequencer`,
     `NotDisputeVerifier`, `InsufficientStake`,
     `WithdrawDuringOpenDispute`,
@@ -2611,7 +2602,6 @@ this section.
 
 | Index | Constructor          | Workstream | Field layout |
 |-------|----------------------|------------|--------------|
-| 12    | `registerIdentity`   | E-B        | §5.1, §5.2   |
 | 13    | `deposit`            | E-C        | §5.1         |
 | 14    | `withdraw`           | E-C        | §5.1         |
 
@@ -2620,10 +2610,9 @@ this section.
     `EthAddress = Fin (2^160)`).  Audit-2 fixed an earlier
     truncating 8-byte uint encoding that let two distinct
     EthAddresses sharing low 64 bits collide on `signingInput`.
-  * `Action.registerIdentity actor pk` encodes `pk` as a CBE
+  * `Action.replaceKey actor newKey` encodes `newKey` as a CBE
     bytestring of exactly 33 bytes, the SEC1-compressed secp256k1
-    key.  `replaceKey` takes a key of that length or the empty one,
-    which switches the actor's signing off: no signature is good under
+    key, or of none.  The empty one switches the actor's signing off: no signature is good under
     it, and the actor then acts through the L1 inbox alone.  Admission
     refuses any other length (`Authority.widthGate`).
 
@@ -2721,7 +2710,8 @@ companion `leafBlob` is the CBE-encoded `PendingWithdrawal`.
 ### 16.5 Bridge-actor ActorId 0 reservation
 
 `ActorId 0` is **reserved** for the bridge: the account that L1's records
-of deposits act for.  It has no key, and signs nothing:
+of deposits act for.  It has no key and signs nothing, and no policy names
+it:
 
   * `Bridge.AddressBook.empty.nextActorId = 4` (post-GP.11.5) —
     assigned ids start at 4, reserving `ActorId`s 0 / 1 / 2 / 3 for the
@@ -2730,16 +2720,10 @@ of deposits act for.  It has no key, and signs nothing:
     `addressBook_empty_nextActorId`).
   * `bridgeActor : ActorId := 0` (`LegalKernel/Bridge/AddressBook.lean`,
     alongside `gasPoolActor` / `ammReserveActor`).
-  * `bridgePolicy : AuthorityPolicy` admits only
-    `Action.replaceKey`, `Action.registerIdentity`, and
-    `Action.deposit` when the signer is `bridgeActor`.  Crucially,
-    `Action.withdraw` is **not** admitted (Workstream-C audit-1):
-    withdrawals are user-initiated, signed by the L2 sender under
-    their own authority policy.  See `bridgePolicy_rejects_withdraw`
-    (§12.9 #33 in `Bridge/BridgeActor.lean`).
 
-A deposit runs with `bridgeActor` as its signer and no signature: what
-admits it is the inbox's record of it (§8.2).
+A deposit runs with `bridgeActor` as its signer, no signature and the
+origin `deposited`: what admits it is the inbox's record of it (§8.2).
+A deposit of any other origin, or anything else with that one, is refused.
 
 ### 16.6 keccak256 trailer format
 
@@ -2830,8 +2814,7 @@ If no inbox call has drawn for the next period by the middle of one, it calls
 
 An account's number is handed out by the inbox to an L1 address.  The
 account sets, replaces or disables its key by queueing a `replaceKey` from
-that address; the empty key disables.  `KnomosisIdentityRegistry` still
-logs registrations, which nothing reads; plan unit AD.8 deletes it.
+that address; the empty key disables.
 
 ### 16.8 Cross-stack hash-binding gate
 

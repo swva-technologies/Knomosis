@@ -629,3 +629,80 @@ theorem poster_pay_le_cost_plus_margin (R : InboxRules) (calls : List L1Call) :
 
 New: the half about relayed batches.  Each half now sums the slots of one
 batch (`paidIn`), because a turn can have several.
+
+## AD.8: the bridge signs nothing
+
+### What the reviewer is asked
+
+1. **A deposit has an origin of its own.**  An action of the ledger is
+   `signed`, `queued` or `deposited`, and only L1's record of a deposit makes
+   one of the third kind.  The ledger admits a deposit of that origin and no
+   other, so no policy, key or queue entry can make one.
+2. **`registerIdentity` is gone.**  `replaceKey` is the only action that writes
+   a key.  An account's first key is a `replaceKey` which its own L1 address
+   queues.
+3. **`KeysOwnerBound`** is what the new theorem asks of a deployment: its
+   policy lets nobody but the account itself replace the account's key.  The
+   binary's table does that (`keysOwnerBound_binaryTable`).
+4. **The two deposit theorems lose their assumptions about the bridge's key.**
+   They no longer ask who queued what (`QueuedByCallers`), and `DepositsFromL1`
+   no longer says that the bridge has no key and no policy of its own, that
+   nobody can give it a key, and that the table lets it credit deposits.
+   With the origin, none of that matters.
+5. `bridgeAuthorizedAction_eq_true_iff` is deleted with the policy it speaks of.
+
+### `key_changes_only_by_owner`
+status: proposed · unit: AD.8 · headline
+
+```lean
+theorem key_changes_only_by_owner {cfg : RuntimeConfig} (h_policy : KeysOwnerBound cfg.policy)
+    {es es' : ExtendedState} {idx : Nat} {st : LedgerAction}
+    (hok : runtimeStep cfg es idx st = .ok es') {a : ActorId}
+    (h_changed : es'.registry[a]? ≠ es.registry[a]?) :
+    st.signer = a ∧ (st.origin = .queued ∨
+      ∃ nonce sig terms limits key, st.origin = .signed nonce sig terms limits ∧
+        es.registry[a]? = some key ∧ key.size ≠ 0 ∧
+        cfg.verify key (signingInput st.action a nonce limits cfg.deploymentId) sig = true)
+```
+
+- **In words.**  If a step changes what account `a` has as its key, then `a`
+  itself did it.  Either its L1 address queued the action, or the action is
+  signed with the key `a` had before, which is not the empty one.
+- **Witness.**  An account without a key queues its first one.
+- **Consumer.**  `docs/TRUST_MODEL.md`; it closes REM-10.
+
+### `deposit_always_applies`
+status: proposed · unit: AD.8 · headline
+
+```lean
+theorem deposit_always_applies {cfg : RuntimeConfig} {T : PolicyTable}
+    {bridged : List ResourceId} {genesis : ExtendedState} {record : List L1Deposit}
+    {list : List (Nat × ListEntry)}
+    (h_deployment : DepositsFromL1 cfg T bridged genesis)
+    (h_record : BridgeAccepts bridged record)
+    (h_once : (depositIds list).Nodup)
+    (before after : List (Nat × ListEntry)) (idx : Nat) (id : DepositId) (d : L1Deposit)
+    (h_list : list = before ++ (idx, .deposit id) :: after) (h_taken : record[id]? = some d)
+    (h_budget : (runList cfg record genesis before).budgets.balance d.recipient + d.units
+      < 2 ^ 64) :
+    ∃ es', runtimeStep cfg (runList cfg record genesis before) idx (d.ledgerAction id) =
+      .ok es'
+```
+
+Gone: the hypothesis `h_callers : QueuedByCallers list`, and four fields of
+`DepositsFromL1` (`credits`, `keyless`, `noKey`, `noPolicy`).
+
+### `only_recorded_deposits_credited`
+status: proposed · unit: AD.8 · headline
+
+```lean
+theorem only_recorded_deposits_credited {cfg : RuntimeConfig} {T : PolicyTable}
+    {bridged : List ResourceId} {genesis : ExtendedState} {record : List L1Deposit}
+    {list : List (Nat × ListEntry)}
+    (h_deployment : DepositsFromL1 cfg T bridged genesis)
+    (h_record : BridgeAccepts bridged record) :
+    ∀ id entry, (runList cfg record genesis list).bridge.consumed[id]? = some entry →
+      id ∈ depositIds list ∧ record[id]?.map L1Deposit.entry = some entry
+```
+
+Gone: the same.

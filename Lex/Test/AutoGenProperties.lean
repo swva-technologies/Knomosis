@@ -102,7 +102,6 @@ def genTestState (nActors : Nat := 4) (balanceMax : Nat := 100)
 -- legalkernel.reward.registry_preserving: out-of-scope for v1 auto-generator
 -- legalkernel.distributeOthers: unsupported by auto-generator (deployment-private or unknown signature); coverage manifest only
 -- legalkernel.proportionalDilute: unsupported by auto-generator (deployment-private or unknown signature); coverage manifest only
--- legalkernel.registerIdentity: unsupported by auto-generator (deployment-private or unknown signature); coverage manifest only
 -- legalkernel.deposit: unsupported by auto-generator (deployment-private or unknown signature); coverage manifest only
 -- legalkernel.withdraw: unsupported by auto-generator (deployment-private or unknown signature); coverage manifest only
 -- legalkernel.declareLocalPolicy: unsupported by auto-generator (deployment-private or unknown signature); coverage manifest only

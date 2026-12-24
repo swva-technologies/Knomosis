@@ -17,8 +17,8 @@ import LegalKernel.Test.Runtime.LoopHappyPath
 
 * A transfer submitted twice is logged once, and the logged
   `(signer, nonce)` pairs are distinct.
-* A deposit re-signed at a later nonce with the same deposit id is
-  rejected; a fresh id is credited (the control).
+* A second deposit with the same id is rejected; a fresh id is credited
+  (the control).
 * `LedgerAction.depositId?` reads both deposit kinds and nothing else.
 * API pins with full type ascriptions.
 -/
@@ -38,10 +38,6 @@ open LegalKernel.Test.Runtime.LoopHappyPath
 def cfg : RuntimeConfig :=
   { verify := mockVerify, policy := policy, deploymentId := testDeploymentId }
 
-/-- `es0` with the bridge actor registered, so it can sign deposits. -/
-def esBridge : ExtendedState :=
-  { es0 with registry := es0.registry.register bridgeActor (mockPubKey bridgeActor.toNat) }
-
 /-- A signed action at an explicit nonce. -/
 def signedAt (action : Action) (signer : ActorId) (nonce : Nonce) : SignedAction :=
   ⟨action, signer, nonce,
@@ -60,19 +56,19 @@ def transferReplay : TestCase := {
     assertEq (2 : Nat) log'.length "control: the next nonce is logged"
 }
 
-/-- A deposit re-signed with the same id is rejected; a fresh id is
+/-- A deposit with an id already used is rejected; a fresh id is
     credited. -/
 def depositReplay : TestCase := {
   name := "CB.5: a deposit id is credited at most once"
   body := do
-    let d1 := signedAt (.deposit 1 10 5 7) bridgeActor 0
-    let d2 := signedAt (.deposit 1 20 5 7) bridgeActor 1
-    let d3 := signedAt (.deposit 1 20 5 8) bridgeActor 1
+    let d1 : LedgerAction := ⟨.deposit 1 10 5 7, bridgeActor, .deposited⟩
+    let d2 : LedgerAction := ⟨.deposit 1 20 5 7, bridgeActor, .deposited⟩
+    let d3 : LedgerAction := ⟨.deposit 1 20 5 8, bridgeActor, .deposited⟩
     let submitted : List (Nat × LedgerAction) := [(0, d1), (1, d2), (2, d3)]
-    let log := runtimeFoldLogged cfg ⟨0, esBridge⟩ submitted
-    assertEq (2 : Nat) log.length "the re-signed deposit is rejected, the fresh one logged"
+    let log := runtimeFoldLogged cfg ⟨0, es0⟩ submitted
+    assertEq (2 : Nat) log.length "the second is rejected, the fresh one logged"
     assertEq [7, 8] (log.filterMap LedgerAction.depositId?) "logged deposit ids"
-    let q := runtimeFold cfg ⟨0, esBridge⟩ submitted
+    let q := runtimeFold cfg ⟨0, es0⟩ submitted
     assertEq (55 : Amount) (getBalance q.state.base 1 20) "only the fresh deposit credited actor 20 (50 + 5)"
 }
 
@@ -80,7 +76,7 @@ def depositReplay : TestCase := {
 def depositIdReader : TestCase := {
   name := "CB.5: LedgerAction.depositId?"
   body := do
-    let read (action : Action) := LedgerAction.depositId? ⟨action, bridgeActor, .queued⟩
+    let read (action : Action) := LedgerAction.depositId? ⟨action, bridgeActor, .deposited⟩
     assertEq (some 7) (read (.deposit 1 10 5 7)) "deposit"
     assertEq (some 9) (read (.depositWithFee 1 5 1 9 0)) "depositWithFee"
     assertEq none (read (.transfer 1 10 20 5)) "transfer"
@@ -105,7 +101,7 @@ def apiPins : TestCase := {
         expectsNonce (Bridge.apply_bridge_admissible_with verify P d es st idx h) a =
           match st.origin with
           | .signed .. => if st.signer = a then expectsNonce es a + 1 else expectsNonce es a
-          | .queued => expectsNonce es a :=
+          | .queued | .deposited => expectsNonce es a :=
       @expectsNonce_apply_bridge
     pure ()
 }

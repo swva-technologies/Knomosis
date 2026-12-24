@@ -20,8 +20,9 @@ namespace LegalKernel.Test
 
 /-- Retired `Action` tags: the dispute and fault-proof record actions,
     the separate delegated top-up, the budget refund, the L1-AMM
-    mirror and the sweep of the swap reserves. -/
-def retiredActionTags : List Nat := [8, 9, 10, 11, 17, 18, 21, 22, 23, 24]
+    mirror, the sweep of the swap reserves and the bridge's registration of
+    a key. -/
+def retiredActionTags : List Nat := [8, 9, 10, 11, 12, 17, 18, 21, 22, 23, 24]
 
 /-- Retired `Event` tags: the dispute and fault-proof game events, the
     separate delegated top-up, the gas-pool claim, the L1-AMM mirror

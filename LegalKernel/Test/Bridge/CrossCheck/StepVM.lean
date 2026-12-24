@@ -364,7 +364,6 @@ def multiProofGoldens : List Test.Bridge.CrossCheck.Json :=
     , ("topUpActionBudgetUnpaid", .topUpActionBudget 8 1000)
     , ("sellBudget", .sellBudget 4)
     , ("sellBudgetUnpaid", .sellBudget 500)
-    , ("registerIdentity", .registerIdentity 8 (ByteArray.mk (Array.replicate 33 2)))
     , ("replaceKey", .replaceKey 8 (ByteArray.mk (Array.replicate 33 3)))
     , ("replaceKeyDisabled", .replaceKey 8 ByteArray.empty)
       -- A key of the wrong length: the width gate makes the step a no-op.
@@ -457,7 +456,6 @@ def writeSetGoldens : List Test.Bridge.CrossCheck.Json :=
       -- actor set at a resource, which a verifier holding only the
       -- pre-root cannot enumerate.
     , .distributeOthers 1 8 5, .proportionalDilute 1 8 5
-    , .registerIdentity 8 (ByteArray.mk #[9])
     , .deposit 1 8 5 3
     , .withdraw 1 signer 5 LegalKernel.Bridge.EthAddress.zero
     , .declareLocalPolicy Authority.LocalPolicy.empty, .revokeLocalPolicy

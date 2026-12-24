@@ -96,8 +96,6 @@ def Action.writeCells : Action → ActorId → List CellTag
       [.nonce signer, .budget signer]
   | .proportionalDilute _ _ _,     signer =>
       [.nonce signer, .budget signer]
-  | .registerIdentity actor _,     signer =>
-      [.registry actor, .nonce signer, .budget signer]
   | .deposit r recipient _ d,      signer =>
       [.balance r recipient, .nonce signer, .budget signer, .bridgeConsumed d]
   -- Withdraw: action-level writes are the signer's balance, the

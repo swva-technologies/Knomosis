@@ -505,7 +505,7 @@ contract StepVMRootMultiCrossCheck is StepVMRootProbeHarness {
             // The bulk pair (6, 7) by the write-set decision, the rest as
             // retired kinds: permanent holes refused like never-assigned
             // ones.
-            bool expected = k <= 32 && !(k >= 6 && k <= 11)
+            bool expected = k <= 32 && !(k >= 6 && k <= 12)
                 && k != 17 && k != 18 && !(k >= 21 && k <= 24);
             checkEq(
                 StepWrites.isAdjudicable(k), expected,

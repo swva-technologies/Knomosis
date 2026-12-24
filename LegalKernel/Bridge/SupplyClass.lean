@@ -57,7 +57,7 @@ inductive SupplyClass where
 
 /-- The supply class of each action. -/
 def _root_.LegalKernel.Authority.Action.supplyClass : Action → SupplyClass
-  | .transfer _ _ _ _ | .freezeResource _ | .replaceKey _ _ | .registerIdentity _ _
+  | .transfer _ _ _ _ | .freezeResource _ | .replaceKey _ _
   | .declareLocalPolicy _ | .revokeLocalPolicy | .topUpActionBudget _ _ | .sellBudget _
   | .reserveSwap _ _ _ _ _ _ | .room _ => .neutral
   | .deposit _ _ _ _ | .depositWithFee _ _ _ _ _ | .withdraw _ _ _ _ => .bridgeBacked
@@ -94,8 +94,6 @@ def _root_.LegalKernel.Authority.Action.supplyClass : Action → SupplyClass
   case freezeResource rr =>
     exact totalSupply_step_impl_of_conservative (Laws.freezeResource rr) s r
   case replaceKey => exact totalSupply_step_impl_of_conservative (Laws.freezeResource 0) s r
-  case registerIdentity =>
-    exact totalSupply_step_impl_of_conservative (Laws.freezeResource 0) s r
   case declareLocalPolicy =>
     exact totalSupply_step_impl_of_conservative (Laws.freezeResource 0) s r
   case revokeLocalPolicy =>

@@ -129,7 +129,10 @@ binary's table makes it for every signer without a row
 (`Bridge.binaryRule_allows`, `signerBinding`), and its rows bind their
 own signers, so a registered key moves only its own balance
 (`Bridge.binaryTable_agrees`).  A deployment that ratifies another
-table owes the same binding.  That the gas pool
+table owes the same binding.  For keys the result is a theorem: an
+account's key changes only by an action signed with the key it had or
+queued by its own L1 address (`Runtime.key_changes_only_by_owner`), and
+no key of the bridge's exists that could give it another.  That the gas pool
 always covers the unspent budgets (`Bridge.pool_covers_unspent_budget`)
 holds under a second obligation, `PoolGuardedPolicy`: nobody is authorised
 an action that takes the pool's ETH but by selling budget.  The binary's table

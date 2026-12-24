@@ -134,6 +134,7 @@ import LegalKernel.Test.Bridge.HashAdaptor
 import LegalKernel.Test.Bridge.Eip712
 import LegalKernel.Test.Bridge.AddressBook
 import LegalKernel.Test.Bridge.Inbox
+import LegalKernel.Test.Runtime.KeyOwner
 import LegalKernel.Test.Runtime.L1Deposits
 import LegalKernel.Test.Runtime.ActionList
 import LegalKernel.Test.Bridge.BridgeActor
@@ -378,6 +379,7 @@ def runSuites : IO UInt32 := do
                                     Bridge.AddressBookTests.tests)
   failed := failed + (← runAll "bridge-inbox"      Bridge.InboxTests.tests)
   failed := failed + (← runAll "runtime-action-list" Runtime.ActionListTests.tests)
+  failed := failed + (← runAll "runtime-key-owner" Runtime.KeyOwnerTests.tests)
   failed := failed + (← runAll "runtime-l1-deposits" Runtime.L1DepositsTests.tests)
   failed := failed + (← runAll "bridge-actor"
                                     Bridge.BridgeActorTests.tests)

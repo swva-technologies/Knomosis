@@ -5,7 +5,6 @@ import {Test} from "forge-std/Test.sol";
 import {KnomosisBridge} from "src/contracts/KnomosisBridge.sol";
 import {KnomosisDisputeVerifier} from "src/contracts/KnomosisDisputeVerifier.sol";
 import {KnomosisSequencerStake} from "src/contracts/KnomosisSequencerStake.sol";
-import {KnomosisIdentityRegistry} from "src/contracts/KnomosisIdentityRegistry.sol";
 import {KnomosisEip712} from "src/lib/KnomosisEip712.sol";
 import {SmtVerifier} from "src/lib/SmtVerifier.sol";
 import {CBEDecode} from "src/lib/CBEDecode.sol";
@@ -22,7 +21,6 @@ contract KnomosisBridgeTest is Test {
     KnomosisBridge private bridge;
     KnomosisDisputeVerifier private verifier;
     KnomosisSequencerStake private stake;
-    KnomosisIdentityRegistry private registry;
 
     Deployer private deployer;
     MockERC20 private token;
@@ -87,7 +85,6 @@ contract KnomosisBridgeTest is Test {
         bridge = d.bridge;
         verifier = d.verifier;
         stake = d.stake;
-        registry = d.registry;
 
         // Fund users so they can deposit.
         vm.deal(alice, 100 ether);

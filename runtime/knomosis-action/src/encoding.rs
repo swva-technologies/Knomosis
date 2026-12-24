@@ -270,10 +270,6 @@ pub fn encode_action(action: &Action) -> Result<Vec<u8>, EncodeError> {
             out.extend_from_slice(&encode_u64(*excluded));
             out.extend_from_slice(&encode_amount(*total_reward));
         }
-        Action::RegisterIdentity { actor, pk } => {
-            out.extend_from_slice(&encode_u64(*actor));
-            out.extend_from_slice(&encode_byte_string(pk.as_bytes())?);
-        }
         Action::Deposit {
             r,
             recipient,
@@ -504,27 +500,6 @@ mod tests {
         assert_eq!(&encoded[37..53], &100u128.to_le_bytes());
     }
 
-    /// `encode_action` for `RegisterIdentity`.
-    #[test]
-    fn encode_register_identity_layout() {
-        let pk = PublicKey::from_bytes(&[0x02, 0xab, 0xcd, 0xef]);
-        let action = Action::RegisterIdentity { actor: 7, pk };
-        let encoded = encode_action(&action).unwrap();
-        // tag(12) ++ actor(7) ++ pk(byte_string).
-        // Lengths: 9 + 9 + (9 + 4) = 31.
-        assert_eq!(encoded.len(), HEAD_LEN * 3 + 4);
-        // tag is 12.
-        assert_eq!(encoded[0], CBE_TAG_UINT);
-        assert_eq!(&encoded[1..9], &12u64.to_le_bytes());
-        // actor is 7.
-        assert_eq!(encoded[9], CBE_TAG_UINT);
-        assert_eq!(&encoded[10..18], &7u64.to_le_bytes());
-        // pk is a byte string of length 4.
-        assert_eq!(encoded[18], CBE_TAG_BYTES);
-        assert_eq!(&encoded[19..27], &4u64.to_le_bytes());
-        assert_eq!(&encoded[27..31], &[0x02, 0xab, 0xcd, 0xef]);
-    }
-
     /// `encode_action` for `ReplaceKey`.
     #[test]
     fn encode_replace_key_layout() {
@@ -593,41 +568,13 @@ mod tests {
     /// Encoding identical inputs is deterministic (byte-equal).
     #[test]
     fn encode_action_deterministic() {
-        let a = Action::RegisterIdentity {
+        let a = Action::ReplaceKey {
             actor: 1,
-            pk: PublicKey::from_bytes(&[0x02, 0xab]),
+            new_key: PublicKey::from_bytes(&[0x02, 0xab]),
         };
         let e1 = encode_action(&a).unwrap();
         let e2 = encode_action(&a).unwrap();
         assert_eq!(e1, e2);
-    }
-
-    /// Known-vector test for `RegisterIdentity` —
-    /// byte-equivalent to Lean's `Encoding.Action.encode
-    /// (.registerIdentity 1 (PublicKey.mk #[0x02, 0xab]))`.
-    ///
-    /// Hand-calculated expected bytes:
-    ///
-    ///   * Tag 12 (uint): `[0x00, 0x0c, 0, 0, 0, 0, 0, 0, 0]`
-    ///   * actor 1 (uint): `[0x00, 0x01, 0, 0, 0, 0, 0, 0, 0]`
-    ///   * pk (byte string of length 2): `[0x02, 0x02, 0, 0, 0,
-    ///     0, 0, 0, 0, 0x02, 0xab]`
-    ///
-    /// Total 29 bytes.
-    #[test]
-    fn encode_register_identity_known_vector() {
-        let a = Action::RegisterIdentity {
-            actor: 1,
-            pk: PublicKey::from_bytes(&[0x02, 0xab]),
-        };
-        let actual = encode_action(&a).unwrap();
-        let expected: Vec<u8> = vec![
-            // uint 12
-            0x00, 0x0c, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, // uint 1
-            0x00, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, // bytes
-            0x02, 0x02, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x02, 0xab,
-        ];
-        assert_eq!(actual, expected);
     }
 
     /// Known-vector test: empty CBE byte-string is `[0x02,

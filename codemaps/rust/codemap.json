@@ -15,11 +15,11 @@
       "**/*.rs"
     ],
     "digest_algorithm": "sha256",
-    "source_digest": "278cf36fd6c8930deeb8b902c828e454e28f5b9d150e285de08bf6c10b641cae"
+    "source_digest": "b427f80c5661a91789f57096e9e22dfcba9c34bc1f69a13bc44fdcbae520f00b"
   },
   "summary": {
     "module_count": 182,
-    "declaration_count": 4018
+    "declaration_count": 4016
   },
   "modules": [
     {
@@ -178,37 +178,37 @@
         {
           "kind": "impl",
           "name": "Action",
-          "line": 287,
+          "line": 280,
           "called": []
         },
         {
           "kind": "fn",
           "name": "tag",
-          "line": 291,
+          "line": 284,
           "called": []
         },
         {
           "kind": "struct",
           "name": "Limits",
-          "line": 316,
+          "line": 308,
           "called": []
         },
         {
           "kind": "impl",
           "name": "Limits",
-          "line": 325,
+          "line": 317,
           "called": []
         },
         {
           "kind": "const",
           "name": "NONE",
-          "line": 327,
+          "line": 319,
           "called": []
         },
         {
           "kind": "mod",
           "name": "tests",
-          "line": 335,
+          "line": 327,
           "called": [
             "Action",
             "EthAddress",
@@ -218,7 +218,7 @@
         {
           "kind": "fn",
           "name": "tags_match_lean_frozen_table",
-          "line": 341,
+          "line": 333,
           "called": [
             "EthAddress",
             "actor",
@@ -231,13 +231,13 @@
         {
           "kind": "fn",
           "name": "eth_address_from_bytes_rejects_wrong_length",
-          "line": 471,
+          "line": 455,
           "called": []
         },
         {
           "kind": "fn",
           "name": "eth_address_roundtrip",
-          "line": 481,
+          "line": 465,
           "called": [
             "addr",
             "as_bytes"
@@ -246,7 +246,7 @@
         {
           "kind": "fn",
           "name": "public_key_roundtrip",
-          "line": 492,
+          "line": 476,
           "called": [
             "as_bytes"
           ]
@@ -256,7 +256,7 @@
     {
       "module": "runtime::knomosis-action::src::encoding",
       "path": "runtime/knomosis-action/src/encoding.rs",
-      "declaration_count": 43,
+      "declaration_count": 41,
       "declarations": [
         {
           "kind": "const",
@@ -388,7 +388,7 @@
         {
           "kind": "fn",
           "name": "encode_nonce",
-          "line": 350,
+          "line": 346,
           "called": [
             "EncodeError",
             "encode_u128_checked"
@@ -397,7 +397,7 @@
         {
           "kind": "fn",
           "name": "encode_byte_string",
-          "line": 357,
+          "line": 353,
           "called": [
             "EncodeError",
             "bytes",
@@ -408,7 +408,7 @@
         {
           "kind": "fn",
           "name": "encode_signed_action",
-          "line": 374,
+          "line": 370,
           "called": [
             "Action",
             "EncodeError",
@@ -424,7 +424,7 @@
         {
           "kind": "mod",
           "name": "tests",
-          "line": 397,
+          "line": 393,
           "called": [
             "AMOUNT_HEAD_LEN",
             "Action",
@@ -446,7 +446,7 @@
         {
           "kind": "fn",
           "name": "u64_le_zero",
-          "line": 407,
+          "line": 403,
           "called": [
             "write_u64_le"
           ]
@@ -454,7 +454,7 @@
         {
           "kind": "fn",
           "name": "u64_le_one",
-          "line": 415,
+          "line": 411,
           "called": [
             "write_u64_le"
           ]
@@ -462,7 +462,7 @@
         {
           "kind": "fn",
           "name": "u64_le_max",
-          "line": 423,
+          "line": 419,
           "called": [
             "write_u64_le"
           ]
@@ -470,7 +470,7 @@
         {
           "kind": "fn",
           "name": "u64_le_pattern",
-          "line": 431,
+          "line": 427,
           "called": [
             "write_u64_le"
           ]
@@ -478,7 +478,7 @@
         {
           "kind": "fn",
           "name": "encode_u64_layout",
-          "line": 440,
+          "line": 436,
           "called": [
             "CBE_TAG_UINT",
             "HEAD_LEN",
@@ -489,7 +489,7 @@
         {
           "kind": "fn",
           "name": "encode_u128_rejects_overflow",
-          "line": 449,
+          "line": 445,
           "called": [
             "encode_u128_checked"
           ]
@@ -497,7 +497,7 @@
         {
           "kind": "fn",
           "name": "encode_bytes_empty",
-          "line": 457,
+          "line": 453,
           "called": [
             "CBE_TAG_BYTES",
             "HEAD_LEN",
@@ -508,7 +508,7 @@
         {
           "kind": "fn",
           "name": "encode_bytes_short",
-          "line": 466,
+          "line": 462,
           "called": [
             "CBE_TAG_BYTES",
             "HEAD_LEN",
@@ -519,7 +519,7 @@
         {
           "kind": "fn",
           "name": "encode_transfer_layout",
-          "line": 476,
+          "line": 472,
           "called": [
             "AMOUNT_HEAD_LEN",
             "CBE_TAG_AMOUNT",
@@ -536,23 +536,8 @@
         },
         {
           "kind": "fn",
-          "name": "encode_register_identity_layout",
-          "line": 508,
-          "called": [
-            "CBE_TAG_BYTES",
-            "CBE_TAG_UINT",
-            "HEAD_LEN",
-            "action",
-            "actor",
-            "encode_action",
-            "len",
-            "to_le_bytes"
-          ]
-        },
-        {
-          "kind": "fn",
           "name": "encode_replace_key_layout",
-          "line": 529,
+          "line": 504,
           "called": [
             "CBE_TAG_BYTES",
             "CBE_TAG_UINT",
@@ -567,7 +552,7 @@
         {
           "kind": "fn",
           "name": "encode_withdraw_layout",
-          "line": 550,
+          "line": 525,
           "called": [
             "AMOUNT_HEAD_LEN",
             "CBE_TAG_UINT",
@@ -584,7 +569,7 @@
         {
           "kind": "fn",
           "name": "encode_revoke_local_policy",
-          "line": 569,
+          "line": 544,
           "called": [
             "CBE_TAG_UINT",
             "HEAD_LEN",
@@ -597,7 +582,7 @@
         {
           "kind": "fn",
           "name": "encode_signed_action_layout",
-          "line": 580,
+          "line": 555,
           "called": [
             "action",
             "encode_signed_action",
@@ -608,7 +593,7 @@
         {
           "kind": "fn",
           "name": "encode_action_deterministic",
-          "line": 594,
+          "line": 569,
           "called": [
             "actor",
             "encode_action"
@@ -616,18 +601,8 @@
         },
         {
           "kind": "fn",
-          "name": "encode_register_identity_known_vector",
-          "line": 617,
-          "called": [
-            "actor",
-            "encode_action",
-            "expected"
-          ]
-        },
-        {
-          "kind": "fn",
           "name": "encode_bytes_checked_empty_known_vector",
-          "line": 635,
+          "line": 582,
           "called": [
             "encode_bytes_checked"
           ]
@@ -635,7 +610,7 @@
         {
           "kind": "fn",
           "name": "encode_u64_zero_known_vector",
-          "line": 643,
+          "line": 590,
           "called": [
             "encode_u64"
           ]
@@ -643,7 +618,7 @@
         {
           "kind": "fn",
           "name": "encode_deposit_with_fee_layout",
-          "line": 650,
+          "line": 597,
           "called": [
             "AMOUNT_HEAD_LEN",
             "CBE_TAG_AMOUNT",
@@ -661,7 +636,7 @@
         {
           "kind": "fn",
           "name": "encode_top_up_action_budget_layout",
-          "line": 671,
+          "line": 618,
           "called": [
             "encode_action",
             "encode_u64"
@@ -670,7 +645,7 @@
         {
           "kind": "fn",
           "name": "deposit_with_fee",
-          "line": 684,
+          "line": 631,
           "called": [
             "Action"
           ]
@@ -678,7 +653,7 @@
         {
           "kind": "fn",
           "name": "encode_reserve_swap_known_vector",
-          "line": 698,
+          "line": 645,
           "called": [
             "action",
             "encode_action",
@@ -688,13 +663,13 @@
         {
           "kind": "fn",
           "name": "value_fields_encode_at_full_width",
-          "line": 740,
+          "line": 687,
           "called": []
         },
         {
           "kind": "fn",
           "name": "assert_amount_at",
-          "line": 747,
+          "line": 694,
           "called": [
             "AMOUNT_HEAD_LEN",
             "CBE_TAG_AMOUNT",
@@ -707,7 +682,7 @@
         {
           "kind": "fn",
           "name": "narrow_fields_still_reject_out_of_range_values",
-          "line": 794,
+          "line": 741,
           "called": [
             "Err",
             "action",
@@ -1543,7 +1518,7 @@
         {
           "kind": "fn",
           "name": "signing_input",
-          "line": 173,
+          "line": 169,
           "called": [
             "Action",
             "DOMAIN_TYPE",
@@ -1565,7 +1540,7 @@
         {
           "kind": "mod",
           "name": "tests",
-          "line": 208,
+          "line": 204,
           "called": [
             "Action",
             "EncodeError",
@@ -1576,7 +1551,7 @@
         {
           "kind": "fn",
           "name": "every_argument_is_bound",
-          "line": 214,
+          "line": 210,
           "called": [
             "Limits",
             "r",
@@ -1586,7 +1561,7 @@
         {
           "kind": "fn",
           "name": "oversized_nonce_is_refused",
-          "line": 245,
+          "line": 241,
           "called": [
             "Err",
             "signing_input"
@@ -1886,7 +1861,7 @@
         {
           "kind": "fn",
           "name": "every_row_encodes_to_the_lean_bytes",
-          "line": 167,
+          "line": 163,
           "called": [
             "CORPUS",
             "Corpus",
@@ -1928,7 +1903,7 @@
         },
         {
           "kind": "fn",
-          "name": "encode_action_distinguishes_distinct_register_identities",
+          "name": "encode_action_distinguishes_distinct_key_changes",
           "line": 35,
           "called": [
             "actor",

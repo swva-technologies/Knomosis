@@ -674,14 +674,12 @@ example : empty.nextActorId = 4 := rfl
 end AddressBook
 /-! ## The bridge actor
 
-`ActorId 0` is reserved for the bridge actor — the deployment
-authority that signs every L1-derived Knomosis action.
-
-The reservation is operational: `AddressBook.empty.nextActorId = 4`
-so addresses assigned via `assign` get `id ≥ 4`.  No structural
+`ActorId 0` is the account that deposits run as.  L1 recorded them, so
+nobody signs for it, and no user can get its number:
+`AddressBook.empty.nextActorId = 4`, so addresses assigned via `assign` get `id ≥ 4`.  No structural
 enforcement is needed. -/
 
-/-- The bridge actor's `ActorId`. -/
+/-- The account that deposits run as. -/
 def bridgeActor : ActorId := 0
 
 /-! ## The two accounts that nobody signs for

@@ -163,7 +163,7 @@ theorem balance_nondecreasing_of_not_debited (s : State) (action : Action) (sign
         obtain ⟨r, treasury, recipient, amount⟩ := p
         exact debit_credit_nondecreasing s
           (ne_of_not_mem_debits h (by simp [Action.debits, hp])) recipient _ amount
-  | freezeResource _ | replaceKey _ _ | registerIdentity _ _ | declareLocalPolicy _
+  | freezeResource _ | replaceKey _ _ | declareLocalPolicy _
   | revokeLocalPolicy => exact Nat.le_refl _
 
 /-! ## The pool -/
@@ -184,6 +184,13 @@ instance Action.sparesPool_decidable (signer : ActorId) (action : Action) :
     ETH but by selling budget. -/
 def PoolGuardedPolicy (P : AuthorityPolicy) : Prop :=
   ∀ signer act, P.authorized signer act → Action.sparesPool signer act
+
+/-- A deposit takes nothing from anybody. -/
+theorem sparesPool_of_deposit {st : LedgerAction} (h : st.depositId?.isSome = true) :
+    Action.sparesPool st.signer st.action := by
+  unfold LedgerAction.depositId? at h
+  cases h_a : st.action <;> rw [h_a] at h <;>
+    first | (simp [Action.sparesPool, Action.debits]; done) | cases h
 
 /-- An admitted step that spares the pool lowers its ETH by no more than
     the budget it sells is worth. -/
@@ -327,7 +334,8 @@ theorem pool_covers_unspent_budget (cfg : RuntimeConfig) (hguard : PoolGuardedPo
   intro p pos st es' q logged _ hok ih hpay hcov
   obtain ⟨hadm, happ⟩ := (runtimeStep_ok_iff cfg p.state es' pos st).1 hok
   exact ih (fun st h => hpay st (List.mem_cons_of_mem _ h))
-    (pool_covers_budget_step _ _ _ _ st pos hadm happ (hguard _ _ hadm.1.1)
+    (pool_covers_budget_step _ _ _ _ st pos hadm happ
+      (hadm.authorized_or_deposit.elim (hguard _ _) sparesPool_of_deposit)
       (hpay st List.mem_cons_self) hcov)
 
 end Bridge

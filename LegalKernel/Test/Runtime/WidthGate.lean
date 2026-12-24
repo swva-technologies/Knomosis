@@ -50,18 +50,15 @@ def withNextId (n : Nat) : ExtendedState :=
   { nonceWitnessGenesis with
       bridge := { nonceWitnessGenesis.bridge with nextWdId := n } }
 
-/-- A registered key has exactly the verifier's length.  Only a key change
-    may name the empty key, which switches signing off. -/
+/-- A key has exactly the verifier's length, or is empty, which switches
+    signing off. -/
 def keyLength : TestCase := {
-  name := "BD.2a, DA.6a: a key has 33 bytes, or none in a key change"
+  name := "BD.2a, DA.6a: a key has 33 bytes, or none"
   body := do
-    for mk in [Action.registerIdentity 9, Action.replaceKey 9] do
-      assert (gateAdmits (mk (keyOf 33)) nonceWitnessGenesis) "33 bytes admitted"
-      for n in [20, 32, 34, 64, 65] do
-        assert (! gateAdmits (mk (keyOf n)) nonceWitnessGenesis) s!"{n} bytes refused"
+    assert (gateAdmits (.replaceKey 9 (keyOf 33)) nonceWitnessGenesis) "33 bytes admitted"
+    for n in [20, 32, 34, 64, 65] do
+      assert (! gateAdmits (.replaceKey 9 (keyOf n)) nonceWitnessGenesis) s!"{n} bytes refused"
     assert (gateAdmits (.replaceKey 9 .empty) nonceWitnessGenesis) "a key can be switched off"
-    assert (! gateAdmits (.registerIdentity 9 .empty) nonceWitnessGenesis)
-      "nobody starts with the empty key"
 }
 
 /-- The declared policy fits its encoding, and a wei cap above `2^64`

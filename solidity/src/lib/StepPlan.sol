@@ -303,11 +303,10 @@ library StepPlan {
         bytes calldata fields,
         StepWrites.OpenedCell[] calldata opened
     ) private pure returns (bool) {
-        // replaceKey, registerIdentity: an actor id, then the key.  An
-        // empty one in a replaceKey switches the actor's signing off.
-        if (actionKind == 4 || actionKind == 12) {
-            return fields.length == 8 + COMPRESSED_KEY_SIZE
-                || (actionKind == 4 && fields.length == 8);
+        // replaceKey: an actor id, then the key.  An empty one switches
+        // the actor's signing off.
+        if (actionKind == 4) {
+            return fields.length == 8 + COMPRESSED_KEY_SIZE || fields.length == 8;
         }
         // declareLocalPolicy: the fields are the encoded policy.
         if (actionKind == 15) {

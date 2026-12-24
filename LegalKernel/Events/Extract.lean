@@ -164,15 +164,6 @@ def actionEvents
     balanceChangeEvents preState postState r (affectedActors preState r excluded)
   | .proportionalDilute r excluded _tr =>
     balanceChangeEvents preState postState r (affectedActors preState r excluded)
-  | .registerIdentity actor pk =>
-    -- Workstream B (Ethereum integration §6.3): a first-time
-    -- identity registration.  Emit the same `identityRegistered`
-    -- event that `replaceKey` emits, since the on-the-wire effect
-    -- is identical (a new (actor, key) pair appears in the
-    -- registry); subscribers can distinguish first-time from
-    -- rotation by inspecting the prior registry state via the
-    -- snapshot machinery.
-    [.identityRegistered actor pk]
   | .deposit r recipient _amount _d =>
     -- Workstream C.5: bridge L1 → L2 deposit credit.  The
     -- `balanceChanged` event is delta-filtered; the
@@ -341,7 +332,7 @@ def extractEvents
   let newN     := expectsNonce postState st.signer
   let nonceEvt := match st.origin with
     | .signed .. => [Event.nonceAdvanced st.signer oldN newN]
-    | .queued    => []
+    | .queued | .deposited => []
   actEvts ++ signerBalanceEvts ++ bridgeEvts ++ lpEvts ++
     semanticEvts ++ budgetConsumedEvts ++ nonceEvt
 

@@ -57,9 +57,9 @@ def kindsWithPrecondition : List Nat := [0, 1, 2, 5, 6, 7, 13, 14, 19, 20, 25, 3
     parties coincide, a payout back into its treasury. -/
 def kindsWithDuplicates : List Nat := [0, 19, 20, 25, 31, 32]
 
-/-- The kinds the width gate can refuse: the two that register a key, a
+/-- The kinds the width gate can refuse: a key change, a
     withdrawal, a declared policy, and the two that grant budget. -/
-def kindsWithWidths : List Nat := [4, 12, 14, 15, 19, 20]
+def kindsWithWidths : List Nat := [4, 14, 15, 19, 20]
 
 /-- The cases of kind `k`. -/
 def ofKind (k : Nat) : List GenCase := corpus.filter (·.st.action.tag == k)

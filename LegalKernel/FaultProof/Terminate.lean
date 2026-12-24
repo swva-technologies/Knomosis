@@ -191,7 +191,6 @@ def derivedCellValue (read : CellValueReader)
   | .registry _ =>
     match st.action with
     | .replaceKey _ key       => some (deriveRegistryCellValue key)
-    | .registerIdentity _ pk  => some (deriveRegistryCellValue pk)
     | _                       => none
   | .localPolicy _ =>
     match st.action with
@@ -882,21 +881,13 @@ theorem derivedCellValue_of_reads (es : ExtendedState) (st : LedgerAction) (idx 
       exact deriveBudgetCellValue_correct es st idx target h_bounds.budget_val
   | registry x =>
       rcases writeCells_of_mem_verifierWriteCells _ _ _ h_w (by simp) with h | ⟨h_eq, _⟩
-      · rcases registry_cases _ _ _ h with ⟨k, h_act⟩ | ⟨pk, h_act⟩
-        · show (match st.action with
-                | .replaceKey _ key      => some (deriveRegistryCellValue key)
-                | .registerIdentity _ p  => some (deriveRegistryCellValue p)
-                | _                      => none) = _
-          rw [h_act]
-          exact congrArg some
-            (deriveRegistryCellValue_correct_replaceKey es st idx x k h_act)
-        · show (match st.action with
-                | .replaceKey _ key      => some (deriveRegistryCellValue key)
-                | .registerIdentity _ p  => some (deriveRegistryCellValue p)
-                | _                      => none) = _
-          rw [h_act]
-          exact congrArg some
-            (deriveRegistryCellValue_correct_registerIdentity es st idx x pk h_act)
+      · obtain ⟨k, h_act⟩ := registry_cases _ _ _ h
+        show (match st.action with
+              | .replaceKey _ key      => some (deriveRegistryCellValue key)
+              | _                      => none) = _
+        rw [h_act]
+        exact congrArg some
+          (deriveRegistryCellValue_correct_replaceKey es st idx x k h_act)
       · exact absurd h_eq (by simp)
   | localPolicy x =>
       rcases writeCells_of_mem_verifierWriteCells _ _ _ h_w (by simp) with h | ⟨h_eq, _⟩

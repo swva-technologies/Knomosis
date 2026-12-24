@@ -160,7 +160,6 @@ layer.
 | `deposit`            | `LegalKernel/Laws/Deposit.lean`             | `AmountBounded s r recipient amount` (deposit-id uniqueness lives at the bridge admissibility layer) |
 | `withdraw`           | `LegalKernel/Laws/Withdraw.lean`            | `0 < amount ∧ getBalance s r sender ≥ amount`                          |
 | `replaceKey`         | `LegalKernel/Laws/ReplaceKey.lean`          | `True` (kernel-identity; registry mutation in `applyActionToRegistry`) |
-| `registerIdentity`   | `LegalKernel/Laws/RegisterIdentity.lean`    | `True` (kernel-identity)                                               |
 | `declareLocalPolicy` | `LegalKernel/Laws/LocalPolicy.lean`         | `True` (kernel-identity; LP mutation in `applyActionToLocalPolicies`)  |
 | `revokeLocalPolicy`  | `LegalKernel/Laws/LocalPolicy.lean`         | `True` (kernel-identity)                                               |
 | `depositWithFee`       | `LegalKernel/Laws/DepositWithFee.lean`      | `AmountBounded` on each of the three credit legs (user / pool / seed) `∧ seedAmount ≤ poolAmount` (the budget credit is `Authority.creditBudgets`) |
@@ -176,8 +175,8 @@ stays `fun _ => inferInstance`.
 Every law module that defines its own `Transition` ships an
 `example : Decidable ((law …).pre s) := inferInstance` smoke-test
 that fails at compile time if the underlying `Decidable` instance
-is ever lost.  The remaining tabled laws (`registerIdentity`,
-`replaceKey`, the local-policy laws)
+is ever lost.  The remaining tabled laws (`replaceKey`
+and the local-policy laws)
 compile to the identity `Transition` (`Laws.freezeResource 0`), so
 they have no per-module `Transition` to probe — the identity's own
 smoke-test in `Laws/Freeze.lean` covers them.

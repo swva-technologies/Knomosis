@@ -123,14 +123,11 @@ theorem admission_congr {verify : PublicKey → ByteArray → Signature → Bool
       unfold Authentic; rw [h_nonce, h_key]
     unfold BridgeAdmissibleWith AdmissibleWith localPolicyPermits
     rw [h_auth, h_policy, pre_congr h_adj fun r x hx => CellDatum.amount.inj (written hx)]
-    refine and_congr Iff.rfl (and_congr ?_ (and_congr ?_ (and_congr ?_ Iff.rfl)))
-    · exact forall_congr' fun _ => forall_congr' fun _ => forall_congr' fun _ => forall_congr'
-        fun _ => forall_congr' fun h_act => by rw [consumed (by simp [h_act, Action.writeCells])]
-    · exact forall_congr' fun _ => forall_congr' fun _ => forall_congr' fun _ => forall_congr'
-        fun _ => forall_congr' fun _ => forall_congr' fun h_act => by
-          rw [consumed (by simp [h_act, Action.writeCells])]
-    · exact forall_congr' fun _ => forall_congr' fun _ => forall_congr' fun h_act => by
-        rw [CellDatum.key.inj (written (t := .registry _) (by simp [h_act, Action.writeCells]))]
+    refine and_congr Iff.rfl (and_congr Iff.rfl (and_congr ?_ Iff.rfl))
+    refine forall_congr' fun id => forall_congr' fun h_id => ?_
+    rw [consumed (i := id)]
+    unfold LedgerAction.depositId? at h_id
+    cases h_act : st.action <;> rw [h_act] at h_id <;> cases h_id <;> simp [Action.writeCells]
   · have h_width : widthGate st es = widthGate st es' := by
       have h_id : withdrawalIdFits st.action es.bridge.nextWdId
           = withdrawalIdFits st.action es'.bridge.nextWdId := by

@@ -69,7 +69,7 @@ def users : LogConfig where
 def submission (i : Nat) (es : ExtendedState) : LedgerAction :=
   if i < 2 then
     ⟨.depositWithFee (if i = 0 then 10 else 11) 100000 (2000 * weiPerBudgetUnit) i 0,
-      Bridge.bridgeActor, .queued⟩
+      Bridge.bridgeActor, .deposited⟩
   else
     let (a, b) : ActorId × ActorId := if i % 2 = 0 then (10, 11) else (11, 10)
     let action : Action := if i % 10 = 0 then .withdraw 0 a 3 Bridge.EthAddress.zero

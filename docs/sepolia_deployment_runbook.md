@@ -40,13 +40,13 @@ overview that points here.
       L1 (Ethereum Sepolia)                    L2 (Knomosis)                 Client
  ┌──────────────────────────────┐      ┌────────────────────────────┐   ┌──────────┐
  │ KnomosisBridge (custody)      │◄─────┤ knomosis-host (sequencer)  │   │  Licio   │
- │ KnomosisIdentityRegistry      │      │   admit → append event log │   │  Hono    │
+ │ KnomosisClaimChain + Refuter  │      │   admit → append event log │   │  Hono    │
  │ KnomosisInbox + SequencerBond │◄────►│ knomosis-l1                │   │  BFF     │
- │ KnomosisClaimChain + Refuter  │      │ knomosis-indexer (SQLite)  │   │ (:3001)  │
- │ KnomosisDisputeVerifier       │      │   what is final            │   └────┬─────┘
- │ KnomosisSequencerStake        │      │ knomosis-gateway (HTTP+SSE)│◄───────┘ bearer
- │ AmmDisasterRecoveryMultisig*  │      └────────────────────────────┘   server-to-server
- └──────────────────────────────┘                                       ┌──────────┐
+ │ KnomosisDisputeVerifier       │      │ knomosis-indexer (SQLite)  │   │ (:3001)  │
+ │ KnomosisSequencerStake        │      │   what is final            │   └────┬─────┘
+ │ AmmDisasterRecoveryMultisig*  │      │ knomosis-gateway (HTTP+SSE)│◄───────┘ bearer
+ └──────────────────────────────┘      └────────────────────────────┘   server-to-server
+                                                                        ┌──────────┐
                                                                         │  Licio   │
                                                                         │  PWA     │
                                                                         │ (:5173)  │
@@ -254,7 +254,6 @@ in the repo consumed contract addresses from a file before):
   "boldEnabled": true,
   "boldToken": "0x…",
   "contracts": {
-    "KnomosisIdentityRegistry": "0x…",
     "KnomosisBridge": "0x…",
     "KnomosisDisputeVerifier": "0x…",
     "KnomosisSequencerStake": "0x…",

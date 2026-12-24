@@ -7,7 +7,6 @@ import {console2 as console} from "forge-std/console2.sol";
 import {KnomosisBridge} from "src/contracts/KnomosisBridge.sol";
 import {KnomosisDisputeVerifier} from "src/contracts/KnomosisDisputeVerifier.sol";
 import {KnomosisSequencerStake} from "src/contracts/KnomosisSequencerStake.sol";
-import {KnomosisIdentityRegistry} from "src/contracts/KnomosisIdentityRegistry.sol";
 import {CREATE3} from "src/lib/CREATE3.sol";
 
 import {Deployer} from "test/utils/Deployer.sol";
@@ -16,9 +15,9 @@ import {Deployer} from "test/utils/Deployer.sol";
 /// @notice Workstream F.3 — end-to-end testnet deployment +
 ///         acceptance script.
 ///
-/// @dev    Per integration plan §10.3 + §21.8: deploys the four
+/// @dev    Per integration plan §10.3 + §21.8: deploys the three
 ///         core contracts (KnomosisBridge, KnomosisDisputeVerifier,
-///         KnomosisIdentityRegistry, KnomosisSequencerStake) via
+///         KnomosisSequencerStake) via
 ///         `CREATE3` with deterministic salts; verifies the
 ///         post-deploy `assertConsistent()` invariant on both
 ///         KnomosisDisputeVerifier and KnomosisSequencerStake; and
@@ -149,6 +148,5 @@ contract TestnetAcceptance is Script {
         console.log("KnomosisBridge:           ", address(d.bridge));
         console.log("KnomosisDisputeVerifier:  ", address(d.verifier));
         console.log("KnomosisSequencerStake:   ", address(d.stake));
-        console.log("KnomosisIdentityRegistry: ", address(d.registry));
     }
 }

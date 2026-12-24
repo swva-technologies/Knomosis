@@ -161,7 +161,7 @@ def mkAdmissible
     (hpre : (Action.toTransition st.action st.signer).pre es.base)
     (hlp : localPolicyPermits es st.signer st.action) :
     Admissible P es st :=
-  ⟨hauth, ⟨hnonce, hreg⟩, hpre, hlp⟩
+  ⟨fun _ => hauth, ⟨hnonce, hreg⟩, hpre, fun _ => hlp⟩
 
 /-- Sub-suite: term-level checks of `apply_admissible` and the
     helper functions it composes (`advanceNonce`, registry update). -/
@@ -271,7 +271,7 @@ def applyTests : List TestCase :=
   , { name := "admissible_authorized: term-level check"
     , body := do
         let _f : {P : AuthorityPolicy} → {es : ExtendedState} → {st : LedgerAction} →
-                 Admissible P es st →
+                 Admissible P es st → st.origin ≠ .deposited →
                  P.authorized st.signer st.action :=
           admissible_authorized
         pure ()
@@ -406,13 +406,9 @@ def keyRotationTests : List TestCase :=
     }
   , { name := "WU 3.10 / non_replaceKey_preserves_registry: term-level check"
     , body := do
-        -- Workstream B (registerIdentity) added a second registry-
-        -- mutating action ctor; the non-mutating-preserves-registry
-        -- lemma now requires both exclusion hypotheses.
         let _f : (P : AuthorityPolicy) → (es : ExtendedState) →
                  (st : LedgerAction) → (h : Admissible P es st) →
                  (∀ actor newKey, st.action ≠ .replaceKey actor newKey) →
-                 (∀ actor pk, st.action ≠ .registerIdentity actor pk) →
                  (apply_admissible P es st h).registry = es.registry :=
           non_replaceKey_preserves_registry
         pure ()

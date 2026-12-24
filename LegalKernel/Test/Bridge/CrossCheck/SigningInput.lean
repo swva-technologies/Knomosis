@@ -125,7 +125,6 @@ def handWritten : List Json :=
   , mkEntry "reward:canonical" (.reward 1 8 12) 4 5
   , mkEntry "distributeOthers:canonical" (.distributeOthers 1 7 9) 4 6
   , mkEntry "proportionalDilute:canonical" (.proportionalDilute 1 7 21) 4 7
-  , mkEntry "registerIdentity:canonical" (.registerIdentity 9 samplePk) 1 0
   , mkEntry "deposit:canonical" (.deposit 0 7 1000 42) 1 11
   , mkEntry "withdraw:canonical" (.withdraw 0 7 500 sampleRecipientL1) 7 12
   , mkEntry "declareLocalPolicy:canonical"
@@ -138,8 +137,7 @@ def handWritten : List Json :=
   , mkEntry "transfer:max-u64-ids-wide-amount"
       (.transfer (UInt64.ofNat maxU64) (UInt64.ofNat maxU64)
         (UInt64.ofNat maxU64) (2 ^ 128 - 1)) maxU64 maxU64
-  , mkEntry "registerIdentity:empty-key"
-      (.registerIdentity 3 ByteArray.empty) 3 0
+  , mkEntry "replaceKey:empty-key" (.replaceKey 3 ByteArray.empty) 3 0
   , mkEntry "reserveSwap:max-amounts"
       (.reserveSwap 1 0 (UInt64.ofNat maxU64) (2 ^ 200) (2 ^ 199) 3)
       maxU64 1

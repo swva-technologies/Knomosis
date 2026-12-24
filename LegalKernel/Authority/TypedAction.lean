@@ -123,7 +123,6 @@ def typeHead : Action → String
       uint256 amount,"
   | .proportionalDilute .. => "ProportionalDilute(uint64 resource,uint64 excluded,\
       uint256 amount,"
-  | .registerIdentity .. => "RegisterIdentity(uint64 actor,bytes key,"
   | .deposit .. => "Deposit(uint64 resource,uint64 recipient,uint256 amount,\
       uint64 depositId,"
   | .withdraw .. => "Withdraw(uint64 resource,uint64 sender,uint256 amount,\
@@ -182,7 +181,7 @@ def typedFields : Action → List TypedField
   | .distributeOthers r to a | .proportionalDilute r to a =>
       [.word r.toNat, .word to.toNat, .word a]
   | .freezeResource r => [.word r.toNat]
-  | .replaceKey actor pk | .registerIdentity actor pk => [.word actor.toNat, .blob pk]
+  | .replaceKey actor pk => [.word actor.toNat, .blob pk]
   | .deposit r to a d => [.word r.toNat, .word to.toNat, .word a, .word d]
   | .withdraw r s a l1 => [.word r.toNat, .word s.toNat, .word a, .word l1.val]
   | .declareLocalPolicy p => [.blob ⟨(Encodable.encode (T := LocalPolicy) p).toArray⟩]

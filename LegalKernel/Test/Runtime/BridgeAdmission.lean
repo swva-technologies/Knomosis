@@ -15,29 +15,25 @@ Closes the pre-RB gap where `processSignedActionWith` consumed an
 `AdmissibleWith` witness and applied via `apply_admissible_with_budget`,
 leaving the `ExtendedState.bridge` field unchanged for `deposit` /
 `withdraw` actions.  Post-RB.3, the runtime dispatches on
-`BridgeAdmissibleWith` (which adds three bridge-specific conjuncts:
-deposit-id freshness, registration freshness, bridge-only signer) and
+`BridgeAdmissibleWith` (which adds that deposits, and only deposits,
+come from L1's record, and that their ids are fresh) and
 applies via `apply_bridge_admissible_with_budget` (which atomically
 updates the kernel state, advances the budget, and writes the
 bridge-state mutation).
 
 Coverage:
 
-  * Happy-path deposit: `processSignedActionWith` admits a
-    properly-signed deposit, advances the kernel state (recipient
+  * Happy-path deposit: the runtime step admits a
+    recorded deposit, advances the kernel state (recipient
     credited), and marks the `depositId` as consumed in
     `bridge.consumed`.
   * Replay-rejection: a second deposit with the same `depositId` is
-    rejected at admission (`BridgeAdmissibleWith` conjunct 6 fires).
+    rejected at admission.
   * Happy-path withdrawal: a properly-signed user-initiated
     withdrawal appends a `PendingWithdrawal` entry at the runtime's
     `logIndex` to `bridge.pending` and bumps `bridge.nextWdId`.
-  * Non-bridge-signer impersonation: a `deposit` signed by a non-
-    bridge actor is rejected (`BridgeAdmissibleWith` conjunct 8
-    fires) even when the action is otherwise admissible.
-  * Identity-registration freshness: a second `registerIdentity`
-    for the same actor is rejected (`BridgeAdmissibleWith`
-    conjunct 7 fires).
+  * Impersonation: a `deposit` that anybody signs or queues, account 0
+    with a registered key included, is rejected.
   * Non-bridge action regression: `transfer` / `mint` continue to
     work through the bridge-aware runtime, with the bridge field
     unchanged (regression guard for the runtime-wiring change).
@@ -131,85 +127,44 @@ def mkSignedAction (action : Action) (signer : ActorId) (es : ExtendedState) :
   let sig := mockSign (mockPubKey signer.toNat) msg
   ⟨action, signer, nonce, sig, {}⟩
 
+/-- A deposit as L1's record holds it. -/
+def recorded (action : Action) : LedgerAction := ⟨action, bridgeActor, .deposited⟩
+
 /-! ## RB.3 — Happy-path bridge actions through `processSignedActionWith` -/
 
-/-- A properly-signed deposit by `bridgeActor` succeeds: the recipient's
-    balance increases by `amount`, AND the `depositId` is marked
-    consumed in `bridge.consumed` carrying the deposit's
-    `(resource, amount)` metadata.  Pre-RB.3 this test would have
-    passed at the kernel layer but the depositId would NOT have been
-    recorded — the assertions on `isConsumed` AND the
-    `DepositRecord` shape below are the regression guards for the
-    bridge-wiring fix. -/
+/-- `st` at place `position` of the log. -/
+def step (es : ExtendedState) (position : Nat) (st : LedgerAction) :
+    Except ProcessError ExtendedState :=
+  runtimeStep { verify := mockVerify, policy, deploymentId := testDeploymentId } es position st
+
+/-- `step`, expecting acceptance. -/
+def accepted (es : ExtendedState) (position : Nat) (st : LedgerAction) : IO ExtendedState := do
+  match step es position st with
+  | .ok es' => pure es'
+  | .error e => throw <| IO.userError s!"unexpectedly rejected: {repr e}"
+
+/-- A deposit from L1's record credits its recipient and marks its id as
+    consumed, with what it brought in. -/
 def depositMarksConsumed : TestCase := {
-  name := "RB.3: deposit through processSignedActionWith marks depositId consumed"
+  name := "RB.3: a deposit credits its recipient and marks its id consumed"
   body := do
-    let tmp := s!"/tmp/knomosis-rb3-deposit-{(← IO.monoNanosNow)}.log"
-    let rs := mkRuntimeState (System.FilePath.mk tmp)
-    -- Bridge actor (signer 0) deposits 50 of resource 1 to actor 10
-    -- with depositId 42.
-    let depositId : Bridge.DepositId := 42
-    let st := mkSignedAction (.deposit 1 10 50 depositId) 0 es0
-    match (← processSignedActionWith mockVerify testDeploymentId rs st) with
-    | .ok pr =>
-      -- Kernel-side effect: recipient's balance increased by 50.
-      assertEq (expected := 150) (actual := getBalance pr.state.state.base 1 10)
-        "recipient credited at kernel layer"
-      -- Bridge-side effect (RB.3): depositId now in bridge.consumed.
-      assertEq (expected := true)
-        (actual := pr.state.state.bridge.isConsumed depositId)
-        "depositId marked consumed in bridge.consumed"
-      -- Bridge-side effect (RB.3): the consumed DepositRecord carries
-      -- the deposit's (resource, amount).
-      match pr.state.state.bridge.consumed[depositId]? with
-      | some rec =>
-        assertEq (expected := (1 : Nat)) (actual := rec.resource.toNat)
-          "consumed DepositRecord.resource matches"
-        assertEq (expected := (50 : Nat)) (actual := rec.amount)
-          "consumed DepositRecord.amount matches"
-      | none =>
-        throw <| IO.userError "DepositRecord missing from bridge.consumed after deposit"
-      -- Bridge actor's nonce advanced.
-      assertEq (expected := 1) (actual := expectsNonce pr.state.state 0)
-        "bridge actor nonce advanced"
-    | .error e =>
-      throw <| IO.userError s!"deposit unexpectedly rejected: {repr e}"
-    safeRemoveFile (System.FilePath.mk tmp)
+    let es ← accepted es0 0 (recorded (.deposit 1 10 50 42))
+    assertEq (expected := 150) (actual := getBalance es.base 1 10) "recipient credited"
+    match es.bridge.consumed[(42 : DepositId)]? with
+    | some rec =>
+      assertEq (expected := (1 : Nat)) (actual := rec.resource.toNat) "its resource"
+      assertEq (expected := (50 : Nat)) (actual := rec.amount) "its amount"
+    | none => throw <| IO.userError "the id is not marked consumed"
+    assertEq (expected := 0) (actual := expectsNonce es bridgeActor) "a deposit uses no nonce"
 }
 
-/-- A second deposit with the SAME `depositId` is rejected by the
-    `BridgeAdmissibleWith` deposit-id-freshness conjunct.  Pre-RB.3
-    this would have been silently admitted (the kernel-level
-    `AdmissibleWith` did not enforce the freshness check), enabling
-    DEPOSIT REPLAY attacks. -/
+/-- A second deposit with the same id is rejected. -/
 def depositReplayRejected : TestCase := {
-  name := "RB.3: deposit replay (duplicate depositId) is rejected at admission"
+  name := "RB.3: a deposit with a consumed id is rejected"
   body := do
-    let tmp := s!"/tmp/knomosis-rb3-replay-{(← IO.monoNanosNow)}.log"
-    let rs0 := mkRuntimeState (System.FilePath.mk tmp)
-    let depositId : Bridge.DepositId := 99
-    -- First deposit succeeds.
-    let st1 := mkSignedAction (.deposit 1 10 25 depositId) 0 es0
-    match (← processSignedActionWith mockVerify testDeploymentId rs0 st1) with
-    | .ok pr1 =>
-      -- Verify the depositId is now consumed.
-      assert (pr1.state.state.bridge.isConsumed depositId)
-        "first deposit must mark consumed"
-      -- Second deposit with the SAME depositId.
-      let st2 := mkSignedAction (.deposit 1 10 25 depositId) 0 pr1.state.state
-      match (← processSignedActionWith mockVerify testDeploymentId pr1.state st2) with
-      | .ok _ =>
-        throw <| IO.userError "BUG: deposit replay was admitted (RB.3 freshness conjunct didn't fire)"
-      | .error .notAdmissible =>
-        -- Expected: BridgeAdmissibleWith conjunct 6 rejected.
-        -- Verify the log index did NOT advance.
-        assertEq (expected := 1) (actual := pr1.state.logIndex)
-          "logIndex unchanged by rejected replay"
-      | .error e =>
-        throw <| IO.userError s!"BUG: deposit-replay rejection was {repr e} (expected .notAdmissible)"
-    | .error e =>
-      throw <| IO.userError s!"first deposit unexpectedly rejected: {repr e}"
-    safeRemoveFile (System.FilePath.mk tmp)
+    let st := recorded (.deposit 1 10 25 99)
+    let es ← accepted es0 0 st
+    assert (step es 1 st matches .error .notAdmissible) "the same deposit again"
 }
 
 /-- A properly-signed user-initiated withdrawal appends a
@@ -260,50 +215,24 @@ def withdrawAppendsToPending : TestCase := {
 
 /-! ## RB.3 — Negative paths (admission rejections) -/
 
-/-- A `deposit` signed by a NON-bridge actor is rejected by the
-    `BridgeAdmissibleWith` bridge-only-signer conjunct (conjunct 8).
-    Pre-RB.3 this would have been silently admitted, enabling
-    BRIDGE-ACTOR IMPERSONATION attacks where a regular actor could
-    forge a deposit credit. -/
-def depositByNonBridgeSignerRejected : TestCase := {
-  name := "RB.3: deposit signed by non-bridge actor rejected (impersonation guard)"
+/-- A deposit that did not come from L1's record is rejected, whoever
+    signs or queues it: account 0 has a key in `es0` and may do anything
+    under `policy`. -/
+def forgedDepositRejected : TestCase := {
+  name := "RB.3: a deposit anybody signs or queues is rejected (impersonation guard)"
   body := do
-    let tmp := s!"/tmp/knomosis-rb3-imp-{(← IO.monoNanosNow)}.log"
-    let rs := mkRuntimeState (System.FilePath.mk tmp)
-    -- Actor 10 (NOT bridgeActor) attempts to sign a deposit.
-    let st := mkSignedAction (.deposit 1 10 50 42) 10 es0
-    match (← processSignedActionWith mockVerify testDeploymentId rs st) with
-    | .ok _ =>
-      throw <| IO.userError "BUG: deposit by non-bridge actor admitted (RB.3 conjunct 8 didn't fire)"
-    | .error .notAdmissible =>
-      pure ()  -- Expected.
-    | .error e =>
-      throw <| IO.userError s!"BUG: non-bridge deposit rejection was {repr e} (expected .notAdmissible)"
-    safeRemoveFile (System.FilePath.mk tmp)
+    for signer in [10, bridgeActor] do
+      for st in [(mkSignedAction (.deposit 1 10 50 42) signer es0 : LedgerAction),
+          ⟨.deposit 1 10 50 42, signer, .queued⟩] do
+        assert (step es0 0 st matches .error .notAdmissible) s!"a deposit by {signer}"
 }
 
-/-- A second `registerIdentity` for an already-registered actor is
-    rejected by the `BridgeAdmissibleWith` registration-freshness
-    conjunct (conjunct 7).  Pre-RB.3 this would have been silently
-    admitted, potentially allowing the bridge to overwrite an
-    existing actor's key. -/
-def reregistrationRejected : TestCase := {
-  name := "RB.3: re-registration of existing actor rejected (RB.3 conjunct 7)"
+/-- L1's record is a source of deposits and of nothing else. -/
+def onlyDepositsRecorded : TestCase := {
+  name := "RB.3: an action that is no deposit is rejected as one"
   body := do
-    let tmp := s!"/tmp/knomosis-rb3-rereg-{(← IO.monoNanosNow)}.log"
-    let rs := mkRuntimeState (System.FilePath.mk tmp)
-    -- Actor 10 is already registered in `es0`.  The bridge actor
-    -- tries to register actor 10 again with a new key.
-    let st := mkSignedAction
-      (.registerIdentity 10 (mockPubKey 999)) 0 es0
-    match (← processSignedActionWith mockVerify testDeploymentId rs st) with
-    | .ok _ =>
-      throw <| IO.userError "BUG: re-registration admitted (RB.3 conjunct 7 didn't fire)"
-    | .error .notAdmissible =>
-      pure ()  -- Expected.
-    | .error e =>
-      throw <| IO.userError s!"BUG: re-registration rejection was {repr e} (expected .notAdmissible)"
-    safeRemoveFile (System.FilePath.mk tmp)
+    for action in [Action.mint 1 10 5, .replaceKey 10 (mockPubKey 999)] do
+      assert (step es0 0 (recorded action) matches .error .notAdmissible) s!"kind {action.tag}"
 }
 
 /-! ## RB.3 — Non-bridge actions regression -/
@@ -354,66 +283,20 @@ def mintUnaffectedByBridgeWiring : TestCase := {
 
 /-! ## RB.3 — Multi-action bridge-state threading -/
 
-/-- Multi-step chain: bridge actor deposits two DIFFERENT depositIds,
-    then a user withdraws.  Verifies that:
-      * Two distinct deposits both succeed (no false positive on the
-        deposit-id-freshness conjunct).
-      * The withdraw's `PendingWithdrawal.l2LogIndex` equals
-        `rs.logIndex` at the time of the withdraw, NOT at the time
-        of any earlier action (i.e., l2LogIndex is properly threaded
-        across actions).
-      * `bridge.nextWdId` increments correctly.
-      * Bridge state changes from each action are observable by the
-        NEXT action's admissibility check (the second deposit can't
-        re-use the first deposit's depositId; this is regression-
-        guarded by `depositReplayRejected` above, but the multi-step
-        form also verifies independent depositIds don't interfere). -/
+/-- Two deposits with different ids, then a withdrawal, which records its
+    own place in the log. -/
 def multiStepBridgeChain : TestCase := {
   name := "RB.3: multi-step chain threads bridge state across actions"
   body := do
-    let tmp := s!"/tmp/knomosis-rb3-chain-{(← IO.monoNanosNow)}.log"
-    let rs0 := mkRuntimeState (System.FilePath.mk tmp)
-    -- Step 1: bridgeActor deposits depositId 100 amount 30 to actor 10.
-    let st1 := mkSignedAction (.deposit 1 10 30 100) 0 es0
-    let pr1 ← match (← processSignedActionWith mockVerify testDeploymentId rs0 st1) with
-      | .ok pr => pure pr
-      | .error e => throw <| IO.userError s!"step 1 failed: {repr e}"
-    -- After step 1: actor 10 has 130, bridge.consumed has 100.
-    assertEq (expected := 130) (actual := getBalance pr1.state.state.base 1 10)
-      "step 1: recipient at 130"
-    assert (pr1.state.state.bridge.isConsumed 100) "step 1: 100 consumed"
-    assertEq (expected := 1) (actual := pr1.state.logIndex) "step 1: logIndex"
-    -- Step 2: bridgeActor deposits depositId 200 amount 20 to actor 10.
-    let st2 := mkSignedAction (.deposit 1 10 20 200) 0 pr1.state.state
-    let pr2 ← match (← processSignedActionWith mockVerify testDeploymentId pr1.state st2) with
-      | .ok pr => pure pr
-      | .error e => throw <| IO.userError s!"step 2 failed: {repr e}"
-    -- After step 2: actor 10 has 150, bridge.consumed has 100 AND 200.
-    assertEq (expected := 150) (actual := getBalance pr2.state.state.base 1 10)
-      "step 2: recipient at 150"
-    assert (pr2.state.state.bridge.isConsumed 100) "step 2: 100 still consumed"
-    assert (pr2.state.state.bridge.isConsumed 200) "step 2: 200 also consumed"
-    assertEq (expected := 2) (actual := pr2.state.logIndex) "step 2: logIndex"
-    -- Step 3: actor 10 withdraws 50 of resource 1.
-    let rcp : Bridge.EthAddress := Bridge.EthAddress.zero
-    let st3 := mkSignedAction (.withdraw 1 10 50 rcp) 10 pr2.state.state
-    let pr3 ← match (← processSignedActionWith mockVerify testDeploymentId pr2.state st3) with
-      | .ok pr => pure pr
-      | .error e => throw <| IO.userError s!"step 3 failed: {repr e}"
-    -- After step 3: actor 10 has 100, bridge.pending has one entry
-    -- with l2LogIndex = 2 (the index of this withdraw in the log).
-    assertEq (expected := 100) (actual := getBalance pr3.state.state.base 1 10)
-      "step 3: sender debited to 100"
-    assertEq (expected := 1) (actual := pr3.state.state.bridge.nextWdId)
-      "step 3: nextWdId at 1"
-    match pr3.state.state.bridge.pending[(0 : Bridge.WithdrawalId)]? with
-    | some wd =>
-      assertEq (expected := (2 : Nat)) (actual := wd.l2LogIndex)
-        "step 3: pending entry's l2LogIndex = 2 (the withdraw's log index)"
-    | none =>
-      throw <| IO.userError "step 3: pending entry missing"
-    assertEq (expected := 3) (actual := pr3.state.logIndex) "step 3: logIndex"
-    safeRemoveFile (System.FilePath.mk tmp)
+    let es ← accepted es0 0 (recorded (.deposit 1 10 30 100))
+    let es ← accepted es 1 (recorded (.deposit 1 10 20 200))
+    assertEq (expected := 150) (actual := getBalance es.base 1 10) "both credited"
+    assert (es.bridge.isConsumed 100 && es.bridge.isConsumed 200) "both ids consumed"
+    let es ← accepted es 2 (mkSignedAction (.withdraw 1 10 50 EthAddress.zero) 10 es)
+    assertEq (expected := 100) (actual := getBalance es.base 1 10) "sender debited"
+    assertEq (expected := 1) (actual := es.bridge.nextWdId) "one withdrawal"
+    assertEq (expected := some 2)
+      (actual := es.bridge.pending[(0 : WithdrawalId)]?.map (·.l2LogIndex)) "its place in the log"
 }
 
 /-! ## RB.3 — Term-level API stability -/
@@ -454,8 +337,8 @@ def tests : List TestCase :=
   [ depositMarksConsumed
   , depositReplayRejected
   , withdrawAppendsToPending
-  , depositByNonBridgeSignerRejected
-  , reregistrationRejected
+  , forgedDepositRejected
+  , onlyDepositsRecorded
   , transferUnaffectedByBridgeWiring
   , mintUnaffectedByBridgeWiring
   , multiStepBridgeChain

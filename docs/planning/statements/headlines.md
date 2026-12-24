@@ -73,17 +73,6 @@ status: approved
                   x2 = x3 ∧ x4 = x5 ∧ x6 = x7 ∧ x8 = x9 ∧ x10 = x11
 ```
 
-## LegalKernel.Bridge.bridgeAuthorizedAction_eq_true_iff
-status: proposed
-```lean
-∀ (x0 : LegalKernel.Authority.Action),
-  LegalKernel.Bridge.bridgeAuthorizedAction x0 = Bool.true ↔
-    (∃ x1 x2, x0 = LegalKernel.Authority.Action.replaceKey x1 x2) ∨
-      (∃ x1 x2, x0 = LegalKernel.Authority.Action.registerIdentity x1 x2) ∨
-        (∃ x1 x2 x3 x4, x0 = LegalKernel.Authority.Action.deposit x1 x2 x3 x4) ∨
-          ∃ x1 x2 x3 x4 x5, x0 = LegalKernel.Authority.Action.depositWithFee x1 x2 x3 x4 x5
-```
-
 ## LegalKernel.Authority.localPolicy_meta_action_independent
 status: approved
 ```lean
@@ -428,6 +417,28 @@ status: approved
     ByteArray.size x5 = 0 →
       LegalKernel.Runtime.runtimeStep x0 x1 x2 (↑x3 x4) =
         Except.error LegalKernel.Runtime.ProcessError.notAdmissible
+```
+
+## LegalKernel.Runtime.key_changes_only_by_owner
+status: proposed
+```lean
+∀ {x0 : LegalKernel.Runtime.RuntimeConfig},
+  LegalKernel.Runtime.KeysOwnerBound x0.policy →
+    ∀ {x2 x3 : LegalKernel.Authority.ExtendedState} {x4 : Nat}
+      {x5 : LegalKernel.Authority.LedgerAction},
+      LegalKernel.Runtime.runtimeStep x0 x2 x4 x5 = Except.ok x3 →
+        ∀ {x7 : LegalKernel.ActorId},
+          x3.registry[x7]? ≠ x2.registry[x7]? →
+            x5.signer = x7 ∧
+              (x5.origin = LegalKernel.Authority.Origin.queued ∨
+                ∃ x9 x10 x11 x12 x13,
+                  x5.origin = LegalKernel.Authority.Origin.signed x9 x10 x11 x12 ∧
+                    x2.registry[x7]? = Option.some x13 ∧
+                      ByteArray.size x13 ≠ 0 ∧
+                        x0.verify x13
+                            (LegalKernel.Authority.signingInput x5.action x7 x9 x12 x0.deploymentId)
+                            x10 =
+                          Bool.true)
 ```
 
 ## LegalKernel.Bridge.chain_conserves
@@ -1002,41 +1013,38 @@ status: approved
 ```
 
 ## LegalKernel.Runtime.only_recorded_deposits_credited
-status: approved
+status: proposed
 ```lean
 ∀ {x0 : LegalKernel.Runtime.RuntimeConfig} {x1 : LegalKernel.Authority.PolicyTable}
   {x2 : List LegalKernel.ResourceId} {x3 : LegalKernel.Authority.ExtendedState}
   {x4 : List LegalKernel.Runtime.L1Deposit} {x5 : List (Nat × LegalKernel.Runtime.ListEntry)},
   LegalKernel.Runtime.DepositsFromL1 x0 x1 x2 x3 →
     LegalKernel.Runtime.BridgeAccepts x2 x4 →
-      LegalKernel.Runtime.QueuedByCallers x5 →
-        ∀ (x9 : LegalKernel.Bridge.DepositId) (x10 : LegalKernel.Bridge.DepositRecord),
-          (LegalKernel.Runtime.runList x0 x4 x3 x5).bridge.consumed[x9]? = Option.some x10 →
-            x9 ∈ LegalKernel.Runtime.depositIds x5 ∧
-              Option.map LegalKernel.Runtime.L1Deposit.entry x4[x9]? = Option.some x10
+      ∀ (x8 : LegalKernel.Bridge.DepositId) (x9 : LegalKernel.Bridge.DepositRecord),
+        (LegalKernel.Runtime.runList x0 x4 x3 x5).bridge.consumed[x8]? = Option.some x9 →
+          x8 ∈ LegalKernel.Runtime.depositIds x5 ∧
+            Option.map LegalKernel.Runtime.L1Deposit.entry x4[x8]? = Option.some x9
 ```
 
 ## LegalKernel.Runtime.deposit_always_applies
-status: approved
+status: proposed
 ```lean
 ∀ {x0 : LegalKernel.Runtime.RuntimeConfig} {x1 : LegalKernel.Authority.PolicyTable}
   {x2 : List LegalKernel.ResourceId} {x3 : LegalKernel.Authority.ExtendedState}
   {x4 : List LegalKernel.Runtime.L1Deposit} {x5 : List (Nat × LegalKernel.Runtime.ListEntry)},
   LegalKernel.Runtime.DepositsFromL1 x0 x1 x2 x3 →
     LegalKernel.Runtime.BridgeAccepts x2 x4 →
-      LegalKernel.Runtime.QueuedByCallers x5 →
-        (LegalKernel.Runtime.depositIds x5).Nodup →
-          ∀ (x10 x11 : List (Nat × LegalKernel.Runtime.ListEntry)) (x12 : Nat)
-            (x13 : LegalKernel.Bridge.DepositId) (x14 : LegalKernel.Runtime.L1Deposit),
-            x5 = x10 ++ (x12, LegalKernel.Runtime.ListEntry.deposit x13) :: x11 →
-              x4[x13]? = Option.some x14 →
-                (LegalKernel.Runtime.runList x0 x4 x3 x10).budgets.balance x14.recipient +
-                      x14.units <
-                    2 ^ 64 →
-                  ∃ x18,
-                    LegalKernel.Runtime.runtimeStep x0 (LegalKernel.Runtime.runList x0 x4 x3 x10)
-                        x12 (x14.ledgerAction x13) =
-                      Except.ok x18
+      (LegalKernel.Runtime.depositIds x5).Nodup →
+        ∀ (x9 x10 : List (Nat × LegalKernel.Runtime.ListEntry)) (x11 : Nat)
+          (x12 : LegalKernel.Bridge.DepositId) (x13 : LegalKernel.Runtime.L1Deposit),
+          x5 = x9 ++ (x11, LegalKernel.Runtime.ListEntry.deposit x12) :: x10 →
+            x4[x12]? = Option.some x13 →
+              (LegalKernel.Runtime.runList x0 x4 x3 x9).budgets.balance x13.recipient + x13.units <
+                  2 ^ 64 →
+                ∃ x17,
+                  LegalKernel.Runtime.runtimeStep x0 (LegalKernel.Runtime.runList x0 x4 x3 x9) x11
+                      (x13.ledgerAction x12) =
+                    Except.ok x17
 ```
 
 ## LegalKernel.Bridge.Lane.batch_slots_disjoint

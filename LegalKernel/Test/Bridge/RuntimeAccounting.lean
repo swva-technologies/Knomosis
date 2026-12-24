@@ -101,17 +101,19 @@ def runtimeTrace : TestCase := {
   name := "CB.3/CB.4: conservation and the escrow identity hold along a runtime trace"
   body := do
     let rcp := EthAddress.zero
-    let steps : List (Action × ActorId) :=
-      [ (.deposit 1 10 5000 7, 0), (.transfer 1 10 ammReserveActor 2000, 10)
-      , (.mint 3 ammReserveActor 3000, 10)
-      , (.reserveSwap 1 3 10 500 1 ammReserveActor, 10)
-      , (.withdraw 1 10 1000 rcp, 10) ]
+    let signed (a : Action) (es : ExtendedState) : LedgerAction :=
+      Runtime.BridgeAdmission.mkSignedAction a 10 es
+    let steps : List (ExtendedState → LedgerAction) :=
+      [ fun _ => Runtime.BridgeAdmission.recorded (.deposit 1 10 5000 7)
+      , signed (.transfer 1 10 ammReserveActor 2000)
+      , signed (.mint 3 ammReserveActor 3000)
+      , signed (.reserveSwap 1 3 10 500 1 ammReserveActor)
+      , signed (.withdraw 1 10 1000 rcp) ]
     assert (ledgerBalanced bridgedGenesis 1) "genesis is balanced"
     let mut es := bridgedGenesis
     let mut idx := 0
-    for (a, signer) in steps do
-      let st := Runtime.BridgeAdmission.mkSignedAction a signer es
-      match runtimeStep traceCfg es idx st with
+    for entry in steps do
+      match runtimeStep traceCfg es idx (entry es) with
       | .error e => throw <| IO.userError s!"step {idx} rejected: {repr e}"
       | .ok es' =>
         es := es'

@@ -69,7 +69,6 @@ def Action.tag : Action → Nat
   | .reward              _ _ _   =>  5
   | .distributeOthers    _ _ _   =>  6
   | .proportionalDilute  _ _ _   =>  7
-  | .registerIdentity    _ _     => 12
   | .deposit             _ _ _ _ => 13
   | .withdraw            _ _ _ _ => 14
   | .declareLocalPolicy  _       => 15

@@ -97,10 +97,6 @@ fn typed_fields(action: &Action) -> (&'static str, Vec<Word>) {
             "ProportionalDilute(uint64 resource,uint64 excluded,uint256 amount",
             vec![id(*r), id(*excluded), amount(*total_reward)],
         ),
-        Action::RegisterIdentity { actor, pk } => (
-            "RegisterIdentity(uint64 actor,bytes key",
-            vec![id(*actor), keccak(pk.as_bytes())],
-        ),
         Action::Deposit {
             r,
             recipient,

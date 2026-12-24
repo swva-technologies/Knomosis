@@ -5,7 +5,6 @@ import {Test} from "forge-std/Test.sol";
 import {KnomosisBridge} from "src/contracts/KnomosisBridge.sol";
 import {KnomosisDisputeVerifier} from "src/contracts/KnomosisDisputeVerifier.sol";
 import {KnomosisSequencerStake} from "src/contracts/KnomosisSequencerStake.sol";
-import {KnomosisIdentityRegistry} from "src/contracts/KnomosisIdentityRegistry.sol";
 import {KnomosisMigration} from "src/contracts/KnomosisMigration.sol";
 import {KnomosisEip712} from "src/lib/KnomosisEip712.sol";
 import {CREATE3} from "src/lib/CREATE3.sol";

@@ -351,7 +351,7 @@ def followsL1 : TestCase := {
         let (code, _, replies) ← talk (← serverOn log) [frame, frame, question 1 [3272]]
         let entries ← entriesOf log
         assertEq (0 : UInt32) code s!"{what}: exit code"
-        let root := HexFormat.bytesHex (CommittedState.of (runList cfg [] es0 list)).root
+        let root := HexFormat.bytesHex (CommittedState.of (runRead cfg es0 list)).root
         assertEq [((0 : UInt8), s!"1 0 {inTurn}"), (0, s!"1 0 {inTurn}"), (0, root)] replies
           s!"{what}: replies, the second time as the first"
         assertEq inTurn entries.size s!"{what}: entries"
@@ -709,14 +709,17 @@ def apiStable : TestCase := {
         list.Pairwise (·.1 < ·.1) →
         ∃ log, (runtimeFold cfg ⟨first, es⟩ log).state = runList cfg record es list :=
       @runList_is_run
-    let _ : ∀ {cfg : RuntimeConfig} {record : List L1Deposit} {h h' : History}
-        {first stop stays : Nat} {list : List (Nat × ListEntry)} {before cs' : CommittedState},
+    let _ : ∀ {cfg : RuntimeConfig} {h h' : History}
+        {first stop stays : Nat} {list : List (Nat × ReadEntry)} {before cs' : CommittedState},
         h.Sound cfg →
         replayPrefix cfg h.genesis h.entries (h.countBefore first) = .ok before →
         list.Pairwise (·.1 < ·.1) → (∀ e ∈ list, first ≤ e.1) →
-        h.followTurn cfg record first stop list = .ok (stays, h', cs') →
-        h'.Live cfg cs' ∧ cs'.state = runList cfg record before.state list :=
+        h.followTurn cfg first stop list = .ok (stays, h', cs') →
+        h'.Live cfg cs' ∧ cs'.state = runRead cfg before.state list :=
       @History.followTurn_runs_list
+    let _ : ∀ (cfg : RuntimeConfig) (record : List L1Deposit) (es : ExtendedState)
+        (list : List (Nat × ListEntry)),
+        runRead cfg es (readEntries record list) = runList cfg record es list := @runRead_readEntries
     let _ : ∀ (cfg : RuntimeConfig) (record : List L1Deposit) (rates : SlotRates) (first used : Nat)
         (log : List LogEntry) (slots : List Stream) (next : Nat) (prevHash : ContentHash)
         (cs mid : CommittedState), postedSlots first used log = some slots →

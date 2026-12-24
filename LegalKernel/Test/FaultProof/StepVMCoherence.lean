@@ -85,12 +85,6 @@ def tests : List TestCase :=
           (actual := actionKindByte (.proportionalDilute 0 0 0))
           "proportionalDilute"
     }
-  , { name := "actionKindByte: registerIdentity is 12"
-    , body := do
-        assertEq (expected := (12 : UInt8))
-          (actual := actionKindByte (.registerIdentity 0 ByteArray.empty))
-          "registerIdentity"
-    }
   , { name := "actionKindByte: deposit is 13"
     , body := do
         assertEq (expected := (13 : UInt8))
@@ -282,7 +276,6 @@ def tests : List TestCase :=
           [ .transfer 1 7 8 5, .mint 1 8 5, .burn 1 8 5, .freezeResource 1
           , .replaceKey 7 (ByteArray.mk #[1]), .reward 1 8 5
           , .distributeOthers 1 2 5, .proportionalDilute 1 2 5
-          , .registerIdentity 7 (ByteArray.mk #[1])
           , .deposit 1 8 5 3, .withdraw 1 7 5 LegalKernel.Bridge.EthAddress.zero
           , .declareLocalPolicy Authority.LocalPolicy.empty, .revokeLocalPolicy
           , .depositWithFee 8 5 1 3 1, .topUpActionBudget 8 1 ]
@@ -303,7 +296,6 @@ def tests : List TestCase :=
           [ .transfer 1 7 8 5, .mint 1 8 5, .burn 1 8 5, .freezeResource 1
           , .replaceKey 7 (ByteArray.mk #[1]), .reward 1 8 5
           , .distributeOthers 1 2 5, .proportionalDilute 1 2 5
-          , .registerIdentity 7 (ByteArray.mk #[1])
           , .deposit 1 8 5 3, .withdraw 1 7 5 LegalKernel.Bridge.EthAddress.zero
           , .declareLocalPolicy Authority.LocalPolicy.empty, .revokeLocalPolicy
           , .depositWithFee 8 5 1 3 1, .topUpActionBudget 8 1 ]

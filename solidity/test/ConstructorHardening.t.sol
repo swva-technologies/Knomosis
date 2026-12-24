@@ -6,7 +6,6 @@ pragma solidity 0.8.36;
 
 import {Test} from "forge-std/Test.sol";
 
-import {KnomosisIdentityRegistry} from "src/contracts/KnomosisIdentityRegistry.sol";
 import {KnomosisBridge} from "src/contracts/KnomosisBridge.sol";
 import {KnomosisDisputeVerifier} from "src/contracts/KnomosisDisputeVerifier.sol";
 import {KnomosisSequencerStake} from "src/contracts/KnomosisSequencerStake.sol";
@@ -28,13 +27,6 @@ contract ConstructorHardeningTest is Test {
     function _code(address a) internal returns (address) {
         vm.etch(a, hex"00");
         return a;
-    }
-
-    // ---- KnomosisIdentityRegistry: ZeroVersionTag -----------------------
-
-    function test_registry_rejects_zero_version_tag() public {
-        vm.expectRevert(KnomosisIdentityRegistry.ZeroVersionTag.selector);
-        new KnomosisIdentityRegistry(bytes32(0));
     }
 
     // ---- KnomosisBridge: ZeroDisputeWindow / ZeroMaxAttestationStaleBlocks

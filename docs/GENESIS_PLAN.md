@@ -4976,12 +4976,10 @@ new opaque (a hash, a verifier) ships as `opaque`, not `axiom`;
 
 The integration adopts the **optimistic rollup** deployment shape:
 
-  * **L1 (Ethereum).**  Five immutable contracts mirror the kernel's
+  * **L1 (Ethereum).**  Four immutable contracts mirror the kernel's
     deployment-facing surface:
       - `KnomosisBridge.sol` — L1 escrow for deposits + post-finalisation
         withdrawal redemption.
-      - `KnomosisIdentityRegistry.sol` — public mapping from L1 addresses
-        to Knomosis `ActorId`s.
       - `KnomosisDisputeVerifier.sol` (v1) — three-variant dispute pipeline.
       - `KnomosisSequencerStake.sol` — bondable escrow for the sequencer's
         L1 stake (slashable on upheld disputes).
@@ -5004,11 +5002,11 @@ The integration adopts the **optimistic rollup** deployment shape:
 ```
 ┌────────────────────────────── Ethereum L1 ──────────────────────────────┐
 │                                                                          │
-│  KnomosisBridge          KnomosisIdentityRegistry      KnomosisDisputeVerifier     │
+│  KnomosisBridge          KnomosisInbox            KnomosisDisputeVerifier │
 │  KnomosisSequencerStake  KnomosisMigration             [+ claims, §15B.5]       │
 │                                                                          │
 └──────────┬─────────────────────────────────────────┬──────────────────────┘
-           │  (events: Deposited / Registered / …)   │  (state roots, disputes)
+           │  (events: Deposited / Queued / …)       │  (state roots, disputes)
            │                                         │
 ┌──────────┴─────────────────────────────────────────┴──────────────────────┐
 │                  Knomosis L2 (sequencer / replica)                          │
@@ -5124,8 +5122,8 @@ Action.replaceKey          := 4
 Action.reward              := 5
 Action.distributeOthers    := 6
 Action.proportionalDilute  := 7
--- 8 to 11 are RETIRED (§8.4); never reuse.
-Action.registerIdentity    := 12  -- Workstream E-B
+-- 8 to 11 (§8.4) and 12 (the bridge's key registration) are RETIRED;
+-- never reuse.
 Action.deposit             := 13  -- Workstream E-C (bridge L1 → L2)
 Action.withdraw            := 14  -- Workstream E-C (bridge L2 → L1)
 Action.declareLocalPolicy  := 15  -- Workstream LP
@@ -5178,12 +5176,6 @@ regression at CI time.
 
 **Constructor descriptions (Workstream E only):**
 
-  * `Action.registerIdentity actor pk` (index 12, **E-B**) —
-    Inserts `(actor, pk)` into the `KeyRegistry`.  Authority is
-    the reserved bridge actor (`bridgeActor = ActorId 0`) under
-    `bridgePolicy`.  The bridge has no key, so nobody
-    signs one: an account sets its first key with a queued
-    `replaceKey`, and plan unit AD.8 deletes this action.
   * `Action.deposit r recipient amount depositId` (index 13,
     **E-C**) — Credits `amount` of resource `r` to `recipient`'s
     L2 balance and records `depositId` in
@@ -5436,12 +5428,10 @@ full per-contract inventory lives in `solidity/README.md` and
     dispute pipeline (`nonceMismatch`, `doubleApply`).  Upheld verdicts trigger
     `KnomosisBridge.revertToPriorRoot(...)` and
     `KnomosisSequencerStake.slash(...)`.
-  * `KnomosisIdentityRegistry.sol` (E.3) — Mirror of the Lean
-    `KeyRegistry`.  One register entry point, `registerECDSA`
-    (verifies `keccak256(pubkey)[12:] == msg.sender` to prevent
-    front-running).  Contract wallets need no registration: they
-    act through the queue of `KnomosisInbox`, which authorises an
-    entry by its caller's address.  A key is disabled there too.
+  * No contract holds keys.  An account's first key is a `replaceKey`
+    its own address queues in `KnomosisInbox`, which authorises an
+    entry by its caller; a key is replaced or disabled there too.
+    Contract wallets need no key at all: they act through the queue.
   * `KnomosisSequencerStake.sol` (E.4) — Sequencer's L1-bond
     escrow.  Slashable on upheld disputes:
     `slashRatioBps * stake / 10_000` goes to the challenger,
@@ -5545,8 +5535,7 @@ sides on every PR.
   * **F.1.1** — `cborHeadEncode` / `cborHeadDecode` round-trip.
   * **F.1.2** — `EthAddress.toBytes` / `EthAddress.ofBytes`
     round-trip on 20-byte inputs.
-  * **F.1.3** — `Action.deposit` / `Action.withdraw` /
-    `Action.registerIdentity` CBE encode/decode round-trip.
+  * **F.1.3** — `Action.deposit` / `Action.withdraw` CBE encode/decode round-trip.
   * **F.1.4** — `BridgeState.encode` / `BridgeState.decode`
     round-trip.
   * **F.1.5** — Withdrawal-proof SMT verification across 64
@@ -5689,7 +5678,8 @@ is paid from there by a rule of the step.
 
 This amendment reserves two accounts: a gas-pool actor, which holds the
 ETH of every unspent budget, and the bridge actor, which L1's records of
-deposits act for.  Neither has a key.
+deposits act for.  Neither has a key, and no policy names the second: a
+deposit runs because L1 recorded it.
 
 ### 15E.3 Deposit fee and budget credit
 
@@ -6231,6 +6221,7 @@ one-line summary, and a link to the amending discussion.
 | 1.59     | 2026-12-24 | **Anybody's node can put a refutation together** (unit DG.4a of the remediation plan).  The kernel process tells a closed turn's roots from its log, and shows the cells of any segment's actions with their proof from the tree it keeps, which `stepBundle_stateTree` proves equal to the honest bundle.  `knomosis-l1` adds the batches' records and the openings of their blobs.  The deployed refuter runs every segment of the network tests from that, and reaches the ledger's own roots. |
 | 1.60     | 2026-12-24 | **Anybody can watch the claims** (unit DG.4b of the remediation plan).  `knomosis-l1 --watch` compares every claim with the node's own log, has L1 burn the bond of a false one, and with `--claim` claims and settles every period.  Its rule is `ClaimChain.watch`: what it sends burns the bond (`watch_burns`), and a claim about which it sends nothing is true (`isTrue_of_watch_none`).  The kernel process drops the states of settled periods. |
 | 1.61     | 2026-12-24 | **The ledger keeps nothing for the bridge's emergency powers** (unit BF.6b of the remediation plan).  Its state had four mirrors of L1 fields (the BOLD circuit breaker, cap and total, and the swap pool's switch) that no action could set, and a sweep of the swap reserves that only a bridge signature could order, which nobody can give.  The mirrors, their cells (kinds 9 to 12), `reclaimAmmReserves` (action 24) and its event (22) are deleted from every stack; the numbers are never used again (§15E.12). |
+| 1.62     | 2026-12-24 | **The bridge authorises nothing on L2** (unit AD.8 of the remediation plan, which closes REM-10).  A deposit has an origin of its own, `deposited`, and is admitted because L1 recorded it, whatever the policy table says; the ledger refuses a deposit of any other origin.  `registerIdentity` (action 12), the bridge's policy and the contract `KnomosisIdentityRegistry` are deleted, and the number is never used again.  `replaceKey` is the only action that writes a key, and `key_changes_only_by_owner` proves that a key cell changes only by an action signed with the key it holds or queued by the account's own L1 address (§15D). |
 
 ---
 

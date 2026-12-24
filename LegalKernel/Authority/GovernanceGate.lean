@@ -39,13 +39,13 @@ def Action.debits (action : Action) (signer : ActorId) : List (ResourceId × Act
   | .room a => (a.payment?.map fun (r, treasury, _, _) => (r, treasury)).toList
   -- Every other constructor, by name: a new `Action` must decide.
   | .mint .. | .reward .. | .distributeOthers .. | .proportionalDilute .. | .deposit ..
-  | .depositWithFee .. | .freezeResource .. | .replaceKey .. | .registerIdentity ..
+  | .depositWithFee .. | .freezeResource .. | .replaceKey ..
   | .declareLocalPolicy .. | .revokeLocalPolicy => []
 
 /-- The accounts an action takes money from, or writes the key of. -/
 def Action.controls (action : Action) (signer : ActorId) : List ActorId :=
   match action with
-  | .replaceKey actor _ | .registerIdentity actor _ => [actor]
+  | .replaceKey actor _ => [actor]
   | _ => (action.debits signer).map Prod.snd
 
 /-- **The rooms after one action**, taken in turn `now`; `none` where a

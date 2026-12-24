@@ -45,8 +45,8 @@ is the failure mode.
 
 Frozen indices: 0 — `transfer`, 1 — `mint`, 2 — `burn`, 3 —
 `freezeResource`, 4 — `replaceKey`, 5 — `reward`, 6 —
-`distributeOthers`, 7 — `proportionalDilute`, 8 to 11 — retired, 12 —
-`registerIdentity`, 13 — `deposit`, 14 — `withdraw`, 15 —
+`distributeOthers`, 7 — `proportionalDilute`, 8 to 12 — retired,
+13 — `deposit`, 14 — `withdraw`, 15 —
 `declareLocalPolicy`, 16 — `revokeLocalPolicy`, 17 and 18 — retired, 19 —
 `depositWithFee`, 20 — `topUpActionBudget`, 21 to 24 — retired, 25 — `reserveSwap`.
 -/
@@ -75,9 +75,6 @@ example (r : ResourceId) (ex : ActorId) (am : Amount) :
 -- 7
 example (r : ResourceId) (ex : ActorId) (tr : Amount) :
     Action.tag (.proportionalDilute r ex tr) = 7 := rfl
--- 12
-example (a : ActorId) (pk : PublicKey) :
-    Action.tag (.registerIdentity a pk) = 12 := rfl
 -- 13
 example (r : ResourceId) (to : ActorId) (am : Amount) (did : LegalKernel.Bridge.DepositId) :
     Action.tag (.deposit r to am did) = 13 := rfl

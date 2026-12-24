@@ -100,7 +100,7 @@ theorem productionApplyBudget_expectsNonce_of_ne
   rw [h_n, LedgerAction.expectsNonce_useNonce]
   split
   · exact if_neg (Ne.symm h_ne)
-  · rfl
+  all_goals rfl
 
 
 /-- **The budgets move only at the signer, the credited actor and
@@ -127,15 +127,14 @@ theorem productionApplyBudget_budget_of_ne
 
 /-! ## Registry and local policies
 
-Four actions mutate one of these, each at a single key the write set
-declares.  The remaining twenty-one leave both alone. -/
+Three actions mutate one of these, each at a single key the write set
+declares.  The others leave both alone. -/
 
 /-- The registry after one production advance, at any actor the
     mutating actions do not name. -/
 theorem productionApplyBudget_registry_of_ne
     (es : ExtendedState) (st : LedgerAction) (idx : Nat) (a : ActorId)
-    (h_rk : ∀ actor newKey, st.action = .replaceKey actor newKey → a ≠ actor)
-    (h_ri : ∀ actor pk, st.action = .registerIdentity actor pk → a ≠ actor) :
+    (h_rk : ∀ actor newKey, st.action = .replaceKey actor newKey → a ≠ actor) :
     (productionApplyBudget es st idx).registry[a]? = es.registry[a]? := by
   show (kernelCoreApply es st).registry[a]? = _
   unfold kernelCoreApply
@@ -143,9 +142,6 @@ theorem productionApplyBudget_registry_of_ne
   | replaceKey actor newKey =>
     exact LegalKernel.RBMap.find?_insert_other _ actor a _
       (fun he => h_rk actor newKey hact (he ▸ rfl))
-  | registerIdentity actor pk =>
-    exact LegalKernel.RBMap.find?_insert_other _ actor a _
-      (fun he => h_ri actor pk hact (he ▸ rfl))
   | _ => rfl
 
 /-- The local policies after one production advance, at any actor other
@@ -496,7 +492,6 @@ theorem productionApplyBudget_getBalance_of_not_written
   -- footprint is empty and every balance cell survives.
   | freezeResource _ => rfl
   | replaceKey _ _ => rfl
-  | registerIdentity _ _ => rfl
   | declareLocalPolicy _ => rfl
   | revokeLocalPolicy => rfl
 
@@ -567,8 +562,6 @@ theorem writeSetComplete_stepFunction
       intro he; subst he; exact h (mem_writeCellsAt (nonce_signer_mem _ _))))
     (fun a h => productionApplyBudget_registry_of_ne es st idx a
       (by intro actor newKey hact he
-          subst he; exact h (mem_writeCellsAt (by simp [hact, Action.writeCells])))
-      (by intro actor pk hact he
           subst he; exact h (mem_writeCellsAt (by simp [hact, Action.writeCells]))))
     (fun a h => productionApplyBudget_localPolicies_of_ne es st idx a
       (by intro policy hact he
@@ -620,10 +613,10 @@ theorem nonce_eq_signer (a : Action) (signer x : ActorId)
   cases a <;> simp_all [Action.writeCells, not_mem_roomAction_writeCells, CellTag.isRoom]
 
 /-- A registry cell in the write set names the action's own actor, and
-    only the two identity actions write one. -/
+    only a key replacement writes one. -/
 theorem registry_cases (a : Action) (signer x : ActorId)
     (h : CellTag.registry x ∈ a.writeCells signer) :
-    (∃ k, a = .replaceKey x k) ∨ (∃ pk, a = .registerIdentity x pk) := by
+    ∃ k, a = .replaceKey x k := by
   cases a <;> simp_all [Action.writeCells, not_mem_roomAction_writeCells, CellTag.isRoom]
 
 /-- A local-policy cell in the write set is the SIGNER's — an actor

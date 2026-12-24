@@ -218,13 +218,13 @@ structure Attempt where
   verdict : Option StateCommit
 
 /-- The kinds the step verifier reads fields of, all of a fixed length
-    but for the key at the end of 4 and 12. -/
+    but for the key at the end of 4. -/
 def fieldKinds : List Nat :=
-  [0, 1, 2, 4, 5, 12, 13, 14, 19, 20, 25, 26, 27, 28, 29, 30, 31, 32]
+  [0, 1, 2, 4, 5, 13, 14, 19, 20, 25, 26, 27, 28, 29, 30, 31, 32]
 
 /-- The case's action as the ledger runs it: signed, or from the inbox. -/
 def ledgerAction (c : GenCase) (queued : Bool) : LedgerAction :=
-  if queued then ⟨c.st.action, c.st.signer, .queued⟩
+  if queued then ⟨c.st.action, c.st.signer, inboxOrigin c.st.signer⟩
   else ⟨c.st.action, c.st.signer, .signed (expectsNonce c.es c.st.signer) default c.st.terms (limitsOf c.st)⟩
 
 /-- Every attempt at a case.  Field bytes cut short are no action's, so
@@ -239,7 +239,7 @@ def attempts (c : GenCase) (queued : Bool) : Gen (List Attempt) := do
     let some b' ← m.apply c.es b | pure none
     if m = .shortFields then
       if kind ∉ fieldKinds then return none
-      let n ← below (if kind ∈ [4, 12] then 8 else fields.size)
+      let n ← below (if kind = 4 then 8 else fields.size)
       return some { shape := m, preRoot := root, fields := fields.extract 0 n, bundle := b'
                     verdict := none }
     if m = .unnamedField then
@@ -289,10 +289,11 @@ def caseLine (c : GenCase) (queued : Bool) (as : List Attempt) : String :=
     , .nat (admitted c queued).toNat
     , .array (as.map attemptAbi) ]).encode
 
-/-- A case, a third of them queued, and its attempts. -/
+/-- A case, a third of them and most deposits from the inbox, and its
+    attempts. -/
 def drawCase : Gen (GenCase × Bool × List Attempt) := do
   let c ← genCase
-  let queued ← chance 1 3
+  let queued ← if c.st.origin = .deposited then pure true else chance 1 3
   pure (c, queued, ← attempts c queued)
 
 /-- Write the first `n` cases of the stream `seed` names to `path`, one

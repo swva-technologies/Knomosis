@@ -54,16 +54,8 @@ namespace Laws
     `decPre` is inferred (the precondition is a conjunction of two
     decidable `Nat ≥`/`Nat <` checks).
 
-    **AR.21 / m-4 amendment.**  The precondition NOW includes
-    `0 < amount` in addition to the sufficient-balance check.
-    Pre-AR, zero-amount withdrawals were admissible at the kernel
-    level and produced no observable state change
-    (`getBalance s r sender - 0 = getBalance s r sender`); the
-    bridge actor's policy was the operational gate against
-    zero-amount L1 redemptions.  Post-AR, the kernel admissibility
-    layer rejects zero-amount withdrawals outright, so a
-    zero-amount `Action.withdraw` cannot enter the log even if the
-    bridge actor's policy is misconfigured to allow it. -/
+    The precondition includes `0 < amount`: a zero-amount withdrawal
+    would change no balance and still ask the bridge for a payout. -/
 def withdraw (r : ResourceId) (sender : ActorId) (amount : Amount)
     (_recipientL1 : Bridge.EthAddress) : Transition where
   pre        := fun s => 0 < amount ∧ getBalance s r sender ≥ amount

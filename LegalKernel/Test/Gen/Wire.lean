@@ -91,7 +91,6 @@ def wireAction (kind : Nat) : Gen Action := do
   | 5  => pure (.reward (← wireId) (← wireId) (← wireAmount))
   | 6  => pure (.distributeOthers (← wireId) (← wireId) (← wireAmount))
   | 7  => pure (.proportionalDilute (← wireId) (← wireId) (← wireAmount))
-  | 12 => pure (.registerIdentity (← wireId) (← wireBytes (← pick 33 [0, 1, 33, 64])))
   | 13 => pure (.deposit (← wireId) (← wireId) (← wireAmount) (← wireNat 8))
   | 14 => pure (.withdraw (← wireId) (← wireId) (← wireAmount) (← wireAddress))
   | 15 => pure (.declareLocalPolicy (← wirePolicy))

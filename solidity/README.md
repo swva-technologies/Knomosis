@@ -28,7 +28,6 @@ solidity/
 │   │   ├── KnomosisBridge.sol             (E.1)  — L1 escrow
 │   │   ├── KnomosisClaimChain.sol                — claims, bonds and settled roots (DG.1a)
 │   │   ├── KnomosisDisputeVerifier.sol    (E.2)  — three-variant dispute pipeline
-│   │   ├── KnomosisIdentityRegistry.sol   (E.3)  — KeyRegistry mirror
 │   │   ├── KnomosisInbox.sol                     — what each turn runs, and who may post
 │   │   ├── KnomosisRefuter.sol                   — re-runs a disputed segment (DG.1b)
 │   │   ├── KnomosisSequencerBond.sol             — whose turn it is, and their bonds (SQ.2)
@@ -539,14 +538,6 @@ The v1 L1 dispute pipeline. Two claim variants ship
 A bad signature is settled by the fault proof's last step, not here.
 `preconditionFalse` and `oracleMisreported` are deferred to v2;
 adding them requires a new dispute-verifier deployment + migration.
-
-### `KnomosisIdentityRegistry.sol` (E.3)
-
-Mirror of the Lean `KeyRegistry` (Authority/Identity.lean). One
-register entry point, `registerECDSA` (verifies
-`keccak256(pubkey)[12:] == msg.sender` for front-running
-protection).  An address registers once; it changes or disables the key on
-L2, by a signed `replaceKey` or by one it queues in `KnomosisInbox`.
 
 ### `KnomosisSequencerStake.sol` (E.4)
 

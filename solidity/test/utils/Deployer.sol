@@ -4,7 +4,6 @@ pragma solidity ^0.8.36;
 import {KnomosisBridge} from "src/contracts/KnomosisBridge.sol";
 import {KnomosisDisputeVerifier} from "src/contracts/KnomosisDisputeVerifier.sol";
 import {KnomosisSequencerStake} from "src/contracts/KnomosisSequencerStake.sol";
-import {KnomosisIdentityRegistry} from "src/contracts/KnomosisIdentityRegistry.sol";
 import {CREATE3} from "src/lib/CREATE3.sol";
 import {FreeInbox} from "./FreeInbox.sol";
 
@@ -36,7 +35,6 @@ contract Deployer {
         KnomosisBridge bridge;
         KnomosisDisputeVerifier verifier;
         KnomosisSequencerStake stake;
-        KnomosisIdentityRegistry registry;
     }
 
     /// @notice The `deployAll` parameters grouped into one struct.  Threading
@@ -114,13 +112,10 @@ contract Deployer {
         return _deployAll(p);
     }
 
-    /// @notice Deploys the four core contracts.  Every parameter is read from
+    /// @notice Deploys the three core contracts.  Every parameter is read from
     ///         the `p` memory struct (transient loads), so no loose parameter
     ///         is held live on the stack across the init-code assembly.
     function _deployAll(DeployParams memory p) internal returns (Deployment memory d) {
-        // Step 0: deploy the registry — no cross-references.
-        d.registry = new KnomosisIdentityRegistry(VERSION_TAG);
-
         // Step 1: predict CREATE3 addresses for the cycle.
         address bridgeAddr = CREATE3.addressOf(address(this), SALT_BRIDGE);
         address verifierAddr = CREATE3.addressOf(address(this), SALT_VERIFIER);

@@ -337,7 +337,7 @@ theorem deposit_step_deposited
     totalDeposited (apply_bridge_admissible_with verify P dep es st idx h) r
       = totalDeposited es r + (if r₀ = r then amt else 0) := by
   have hfresh : ¬ dpid ∈ es.bridge.consumed := by
-    have hc := h.depositIdFresh r₀ recip amt dpid haction
+    have hc := h.depositIdFresh (id := dpid) (by simp [LedgerAction.depositId?, haction])
     rw [TreeMap.mem_iff_contains, hc]; simp
   have hbridge : (apply_bridge_admissible_with verify P dep es st idx h).bridge
       = es.bridge.markConsumed dpid { resource := r₀, amount := amt } := by
@@ -363,7 +363,7 @@ theorem depositWithFee_step_deposited
     totalDeposited (apply_bridge_admissible_with verify P dep es st idx h) r
       = totalDeposited es r + (if 0 = r then ua + pa else 0) := by
   have hfresh : ¬ dpid ∈ es.bridge.consumed := by
-    have hc := h.depositWithFeeIdFresh recip ua pa dpid sa haction
+    have hc := h.depositIdFresh (id := dpid) (by simp [LedgerAction.depositId?, haction])
     rw [TreeMap.mem_iff_contains, hc]; simp
   have hbridge : (apply_bridge_admissible_with verify P dep es st idx h).bridge
       = es.bridge.markConsumed dpid { resource := 0, amount := ua + pa } := by

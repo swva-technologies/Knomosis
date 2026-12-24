@@ -17,7 +17,7 @@ Kernel-level definition: `setBalance` of `recipient` at `r` with the
 incremented amount.  The kernel `Transition.pre` is trivial (`True`) —
 *the deposit-id-uniqueness check lives at the bridge-admissibility
 level*, alongside the registry-mutation-only check that already
-governs `replaceKey` / `registerIdentity` (kernel-pre is `True`,
+governs `replaceKey` (kernel-pre is `True`,
 authority-level effect lives in `applyActionToRegistry` /
 `applyActionToBridgeState`).
 
@@ -49,25 +49,11 @@ namespace Laws
     `recipient`, marking `depositId` as consumed (the bridge-level
     effect happens in `applyActionToBridgeState`).
 
-    * Kernel precondition: `True`.  The bridge-level deposit-id
-      uniqueness check lives in `BridgeAdmissibleWith` (§7.0); the
-      kernel-level `pre` is trivial because `Transition.pre`
-      operates on `State`, not `BridgeState`.
+    * Kernel precondition: the credit fits (`AmountBounded`).  That the
+      deposit id is fresh is `BridgeAdmissibleWith`'s to check:
+      `Transition.pre` sees the kernel `State` only, not the bridge's.
     * Effect: increases `recipient`'s balance under `r` by `amount`,
-      leaving every other balance untouched.
-
-    `decPre` is inferred (the precondition is `True`).
-
-    **AR.13.5 / m-5 note.**  The precondition is unconditionally
-    `True` *by design*: the deposit-id uniqueness gate is enforced
-    entirely by `applyActionToBridgeState`'s `consumed`-membership
-    check (`BridgeAdmissibleWith` conjunct 6 in §7.0).  The Lean
-    `Transition.pre` operates on the kernel `State` only and has
-    no view into the bridge sub-state, so the kernel pre is
-    permissive; the *combined* admissibility predicate (kernel pre
-    AND bridge admissibility) is the operational gate.  See
-    `docs/dev_history/ethereum_integration_plan.md` §C.3 for the bridge-level
-    layering. -/
+      leaving every other balance untouched. -/
 def deposit (r : ResourceId) (recipient : ActorId) (amount : Amount)
     (_depositId : Bridge.DepositId) : Transition where
   pre        := fun s => AmountBounded s r recipient amount
@@ -99,11 +85,11 @@ lexlaw legalkernel_deposit where
   lex_impl            :=
     fun s => setBalance s r recipient (getBalance s r recipient + amount)
   -- Per plan §19.4 LX.26: `deposit` is `mint`-style: claims
-  -- `monotonic`, `local`, `freeze_preserving`, `nonce_advances`,
+  -- `monotonic`, `local`, `freeze_preserving`,
   -- `registry_preserving`.  NOT `conservative` (additive supply
   -- increase by `amount`).
   lex_satisfies       := [monotonic, «local», freeze_preserving,
-                          nonce_advances, registry_preserving]
+                          registry_preserving]
   lex_events          := []
 
 /-- LX-M2 LX.26 byte-equivalence regression for `deposit`. -/

@@ -114,18 +114,6 @@ private def registerKeyLowering : TestCase := {
     pure ()
 }
 
-/-- `register_identity a as k` lowers to the identity transition. -/
-private def registerIdentityLowering : TestCase := {
-  name := "register_identity lowers to kernel-level identity"
-  body := do
-    let a : ActorId := 10
-    let k : Authority.PublicKey := ByteArray.empty
-    let lex  : State → State := lex_do register_identity a as k
-    let s : State := emptyState
-    let _ : lex s = s := rfl
-    pure ()
-}
-
 /-- `nop` lowers to the identity transition. -/
 private def nopLowering : TestCase := {
   name := "nop lowers to kernel-level identity"
@@ -203,7 +191,7 @@ private def flowImplValueEquiv : TestCase := {
 /-- All tests. -/
 def tests : List TestCase :=
   [flowLowering, mintLowering, burnLowering, rewardLowering,
-   freezeResourceLowering, registerKeyLowering, registerIdentityLowering,
+   freezeResourceLowering, registerKeyLowering,
    nopLowering,
    mintImplValueEquiv, burnImplValueEquiv, flowImplValueEquiv]
 

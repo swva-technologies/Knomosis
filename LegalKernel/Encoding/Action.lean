@@ -41,7 +41,7 @@ The constructor-tag map (frozen):
   | 9   | RETIRED (`disputeWithdraw`) | the decoder refuses the tag; never reuse |
   | 10  | RETIRED (`verdict`) | the decoder refuses the tag; never reuse |
   | 11  | RETIRED (`rollback`) | the decoder refuses the tag; never reuse |
-  | 12  | `registerIdentity`   | `actor`, `pk` (CBE bstr)                                |
+  | 12  | RETIRED (`registerIdentity`) | the decoder refuses the tag; never reuse |
   | 13  | `deposit`            | `r`, `recipient`, `amount`, `depositId`                 |
   | 14  | `withdraw`           | `r`, `sender`, `amount`, `recipientL1` (CBE bstr 20B)   |
   | 15  | `declareLocalPolicy` | `policy` (encoded via `Encoding.LocalPolicy`)           |
@@ -113,7 +113,6 @@ def Action.fieldsBounded : Action → Prop
       r.toNat < 256 ^ 8 ∧ e.toNat < 256 ^ 8 ∧ a < 256 ^ 32
   | .proportionalDilute r e tr    =>
       r.toNat < 256 ^ 8 ∧ e.toNat < 256 ^ 8 ∧ tr < 256 ^ 32
-  | .registerIdentity actor pk    => actor.toNat < 256 ^ 8 ∧ pk.size < 256 ^ 8
   | .deposit r recipient amount d =>
       r.toNat < 256 ^ 8 ∧ recipient.toNat < 256 ^ 8 ∧
       amount < 256 ^ 32 ∧ d < 256 ^ 8
@@ -197,10 +196,6 @@ def Action.encode : Action → Stream
       Encodable.encode (T := Nat) r.toNat ++
       Encodable.encode (T := Nat) e.toNat ++
       encodeAmount tr
-  | .registerIdentity actor pk    =>
-      Encodable.encode (T := Nat) 12 ++
-      Encodable.encode (T := Nat) actor.toNat ++
-      Encodable.encode (T := ByteArray) pk
   | .deposit r recipient amount d =>
       Encodable.encode (T := Nat) 13 ++
       Encodable.encode (T := Nat) r.toNat ++
@@ -371,14 +366,6 @@ def Action.decode (s : Stream) : Except DecodeError (Action × Stream) :=
         | .error e' => .error e'
       | .error e' => .error e'
     | .error e' => .error e'
-  | .ok (12, s₁) =>
-    -- registerIdentity (actor, pk)
-    match Action.readUInt64Field s₁ with
-    | .ok (actor, s₂) =>
-      match Encodable.decode (T := ByteArray) s₂ with
-      | .ok (pk, s₃) => .ok (.registerIdentity actor pk, s₃)
-      | .error e => .error e
-    | .error e => .error e
   | .ok (13, s₁) =>
     -- deposit (r, recipient, amount, depositId)
     match Action.readUInt64Field s₁ with
@@ -681,21 +668,6 @@ theorem action_roundtrip (a : Action) (rest : Stream) (h : Action.fieldsBounded 
     rw [readUInt64Field_roundtrip e _]
     dsimp only
     rw [readAmountField_roundtrip tr rest h3]
-  | registerIdentity actor pk =>
-    obtain ⟨_, h2⟩ := h
-    show Action.decode (Action.encode (.registerIdentity actor pk) ++ rest) = .ok (_, rest)
-    unfold Action.encode Action.decode
-    rw [show
-      Encodable.encode (T := Nat) 12 ++ Encodable.encode (T := Nat) actor.toNat ++
-        Encodable.encode (T := ByteArray) pk ++ rest =
-      Encodable.encode (T := Nat) 12 ++ (Encodable.encode (T := Nat) actor.toNat ++
-        (Encodable.encode (T := ByteArray) pk ++ rest))
-        from by simp [List.append_assoc]]
-    rw [nat_roundtrip 12 _ (by decide)]
-    dsimp only
-    rw [readUInt64Field_roundtrip actor _]
-    dsimp only
-    rw [byteArray_roundtrip pk rest h2]
   | deposit r recipient amount d =>
     obtain ⟨_, _, h3, h4⟩ := h
     show Action.decode (Action.encode (.deposit r recipient amount d) ++ rest) = .ok (_, rest)
@@ -898,7 +870,6 @@ theorem Action.tag_matches_encode_tag (a : Action) :
   | reward r to am                => exact ⟨_, rfl⟩
   | distributeOthers r e am       => exact ⟨_, rfl⟩
   | proportionalDilute r e tr     => exact ⟨_, rfl⟩
-  | registerIdentity actor pk     => exact ⟨_, rfl⟩
   | deposit r recipient amount d  => exact ⟨_, rfl⟩
   | withdraw r sender amount rcp  => exact ⟨_, rfl⟩
   | declareLocalPolicy p          => exact ⟨_, rfl⟩

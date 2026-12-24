@@ -102,7 +102,6 @@ def tests : List TestCase :=
                  , .freezeResource 1
                  , .replaceKey 8 (ByteArray.mk (Array.replicate 33 9))
                  , .reward 1 8 5
-                 , .registerIdentity 8 (ByteArray.mk (Array.replicate 33 9))
                  , .deposit 1 8 5 3
                  , .withdraw 1 7 5 LegalKernel.Bridge.EthAddress.zero
                  , .declareLocalPolicy Authority.LocalPolicy.empty
@@ -447,7 +446,6 @@ def tests : List TestCase :=
             s!"derived {repr tag} ≠ the advance's for {repr action}"
         let k := ByteArray.mk (Array.replicate 33 9)
         check (.replaceKey 7 k) (CellTag.registry 7) (deriveRegistryCellValue k)
-        check (.registerIdentity 8 k) (CellTag.registry 8) (deriveRegistryCellValue k)
         check (.declareLocalPolicy Authority.LocalPolicy.empty)
           (CellTag.localPolicy 7)
           (deriveDeclaredPolicyCellValue Authority.LocalPolicy.empty)
@@ -524,7 +522,7 @@ def tests : List TestCase :=
             Authority.expectsNonce (productionApplyBudget es st idx) st.signer =
               match st.origin with
               | .signed .. => Authority.expectsNonce es st.signer + 1
-              | .queued => Authority.expectsNonce es st.signer :=
+              | .queued | .deposited => Authority.expectsNonce es st.signer :=
           productionApplyBudget_expectsNonce_signer
         -- The budget derivation is stated for EVERY actor, not
         -- just the signer or the grant recipient.  A regression that

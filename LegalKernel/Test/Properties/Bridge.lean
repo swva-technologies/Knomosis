@@ -56,9 +56,9 @@ open LegalKernel.Test.Property
 
       * `Laws.transfer 0 0 0 0`           — kernel transfer
       * `Laws.deposit 0 0 0 0`             — bridge L1 → L2 credit
-      * `Laws.freezeResource 0`            — covers `replaceKey` /
-                                             `registerIdentity` (both
-                                             compile to this Transition).
+      * `Laws.freezeResource 0`            — covers `replaceKey`,
+                                             which compiles to this
+                                             Transition.
 
     `Laws.withdraw` is NOT in the set: `withdraw_not_monotonic`
     explicitly rules out an `IsMonotonic` instance, so attempting

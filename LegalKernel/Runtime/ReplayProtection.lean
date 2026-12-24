@@ -30,7 +30,7 @@ construction.
   expected nonce by one and lowers no actor's.
 * `deposit_never_reapplied`: the logged deposit ids are distinct and
   none was consumed at the start.  Each logged deposit was unconsumed
-  when admitted (bridge conjuncts 6 and 6b), its step consumes it, and
+  when admitted (bridge conjunct 7), its step consumes it, and
   no step unconsumes an id.
 
 This module is not part of the trusted computing base.
@@ -43,15 +43,7 @@ namespace Authority
 def LedgerAction.usedNonce? (st : LedgerAction) : Option (ActorId × Nonce) :=
   match st.origin with
   | .signed nonce _ _ _ => some (st.signer, nonce)
-  | .queued             => none
-
-/-- The L1 deposit id an action consumes: that of a `deposit` or a
-    `depositWithFee`, `none` otherwise. -/
-def LedgerAction.depositId? (st : LedgerAction) : Option Bridge.DepositId :=
-  match st.action with
-  | .deposit _ _ _ d => some d
-  | .depositWithFee _ _ _ d _ => some d
-  | _ => none
+  | .queued | .deposited => none
 
 end Authority
 
@@ -74,7 +66,7 @@ open LegalKernel.Bridge
     expectsNonce (apply_bridge_admissible_with verify P d es st idx h) a =
       match st.origin with
       | .signed .. => if st.signer = a then expectsNonce es a + 1 else expectsNonce es a
-      | .queued    => expectsNonce es a :=
+      | .queued | .deposited => expectsNonce es a :=
   st.expectsNonce_useNonce { es with base := _ } a
 
 /-- An accepted signature carried a nonce its signer had not used, uses
@@ -96,7 +88,7 @@ private theorem runtimeStep_nonce (cfg : RuntimeConfig) (es es' : ExtendedState)
       (expectsNonce_apply_bridge (idx := idx) h a)
   have hauth := h.1.2.1
   simp only [hpost]
-  obtain ⟨action, signer, ⟨nonce, sig⟩ | _⟩ := st
+  obtain ⟨action, signer, ⟨nonce, sig⟩ | _ | _⟩ := st
   · have hnonce : nonce = expectsNonce es signer := hauth.1
     constructor
     · intro k hk
@@ -107,10 +99,7 @@ private theorem runtimeStep_nonce (cfg : RuntimeConfig) (es es' : ExtendedState)
       split
       · exact Nat.lt_succ_of_lt hk
       · exact hk
-  · constructor
-    · intro k hk
-      cases hk
-    · exact fun _ hk => hk
+  all_goals exact ⟨nofun, fun _ hk => hk⟩
 
 /-- An accepted step's deposit id was unconsumed, is consumed after it,
     and every id consumed before it stays consumed.  Strategy: as for
@@ -125,7 +114,7 @@ private theorem runtimeStep_consumed (cfg : RuntimeConfig) (es es' : ExtendedSta
   have hb : es'.bridge = applyActionToBridgeState es.bridge st.action idx := by
     have h0 := congrArg ExtendedState.bridge hagree
     exact h0
-  obtain ⟨_, h6, h6b, _⟩ := h
+  obtain ⟨_, _, h_new, _⟩ := h
   rw [hb]
   obtain ⟨action, signer, origin⟩ := st
   constructor
@@ -134,11 +123,11 @@ private theorem runtimeStep_consumed (cfg : RuntimeConfig) (es es' : ExtendedSta
     | deposit r recipient amount d' =>
       have hdd : d' = d := by simpa [LedgerAction.depositId?] using hd
       rw [← hdd]
-      exact ⟨h6 r recipient amount d' rfl, Std.TreeMap.contains_insert_self⟩
+      exact ⟨h_new d' rfl, Std.TreeMap.contains_insert_self⟩
     | depositWithFee recipient ua pa d' sa =>
       have hdd : d' = d := by simpa [LedgerAction.depositId?] using hd
       rw [← hdd]
-      exact ⟨h6b recipient ua pa d' sa rfl, Std.TreeMap.contains_insert_self⟩
+      exact ⟨h_new d' rfl, Std.TreeMap.contains_insert_self⟩
     | _ => simp [LedgerAction.depositId?] at hd
   · intro d hd
     cases action with

@@ -28,7 +28,7 @@
 //! | 9   | RETIRED | a permanent hole; never reuse |
 //! | 10  | RETIRED | a permanent hole; never reuse |
 //! | 11  | RETIRED | a permanent hole; never reuse |
-//! | 12  | `RegisterIdentity`        | `actor, pk`                                |
+//! | 12  | RETIRED | a permanent hole; never reuse |
 //! | 13  | `Deposit`                 | `r, recipient, amount, deposit_id`         |
 //! | 14  | `Withdraw`                | `r, sender, amount, recipient_l1`          |
 //! | 15  | `DeclareLocalPolicy`      | (encoded via `Encoding.LocalPolicy`)      |
@@ -200,13 +200,6 @@ pub enum Action {
         /// The total reward to distribute proportionally.
         total_reward: Amount,
     },
-    /// `registerIdentity(actor, pk)`.  Tag 12.
-    RegisterIdentity {
-        /// The newly-assigned actor id.
-        actor: ActorId,
-        /// The actor's initial public key.
-        pk: PublicKey,
-    },
     /// `deposit(r, recipient, amount, depositId)`.  Tag 13.
     /// L1's inbox records it for the bridge's account; nobody signs it.
     Deposit {
@@ -299,7 +292,6 @@ impl Action {
             Self::Reward { .. } => 5,
             Self::DistributeOthers { .. } => 6,
             Self::ProportionalDilute { .. } => 7,
-            Self::RegisterIdentity { .. } => 12,
             Self::Deposit { .. } => 13,
             Self::Withdraw { .. } => 14,
             Self::RevokeLocalPolicy => 16,
@@ -404,14 +396,6 @@ mod tests {
             }
             .tag(),
             7
-        );
-        assert_eq!(
-            Action::RegisterIdentity {
-                actor: 0,
-                pk: PublicKey::from_bytes(&[])
-            }
-            .tag(),
-            12
         );
         assert_eq!(
             Action::Deposit {

@@ -56,93 +56,144 @@ open LegalKernel.Authority LegalKernel.Bridge LegalKernel.Encoding LegalKernel.F
         exact ⟨(e.1, st) :: log, by simp only [runtimeFold, if_pos h_le, hok, h_log]⟩
       · exact ih es first (fun e' he => h_first e' (List.mem_cons_of_mem _ he)) h_tail
 
+/-! ## A list as a node has it
+
+A node keeps no record of all the deposits L1 ever took: it reads each with
+the entry that names it. -/
+
+/-- An entry of L1's list, with its deposit read from the record. -/
+inductive ReadEntry where
+  /-- Slots of a posting or of a relayed batch, and its rates. -/
+  | posted (rates : SlotRates) (slots : List Stream)
+  /-- An action from the queue, under its caller's account. -/
+  | queued (account : ActorId) (action : Action)
+  /-- The credit of a deposit. -/
+  | deposit (action : Action)
+  deriving DecidableEq
+
+/-- Is it a slot of the turn's holder? -/
+def ReadEntry.byHolder : ReadEntry → Bool
+  | .posted rates _ => !rates.relayed
+  | _ => false
+
+/-- The action it holds, if any. -/
+def ReadEntry.action? (es : ExtendedState) : ReadEntry → Option LedgerAction
+  | .posted rates slots => (headResult postedCodec slots).map (·.toLedger es rates)
+  | .queued account action => some ⟨action, account, .queued⟩
+  | .deposit action => some ⟨action, bridgeActor, .deposited⟩
+
+/-- What a read list makes of a state. -/
+def runRead (cfg : RuntimeConfig) (es : ExtendedState) (list : List (Nat × ReadEntry)) :
+    ExtendedState :=
+  list.foldl (fun es e => ((e.2.action? es).map (runOrSkip cfg es e.1)).getD es) es
+
+/-- The entries of a list, read with L1's record.  A deposit that is not in it
+    does nothing. -/
+def readEntries (record : List L1Deposit) (list : List (Nat × ListEntry)) :
+    List (Nat × ReadEntry) :=
+  list.filterMap fun (position, e) => match e with
+    | .posted rates slots => some (position, .posted rates slots)
+    | .queued account action => some (position, .queued account action)
+    | .deposit id => record[id]?.map fun d => (position, .deposit (d.action id))
+
+/-- **Reading a list does not change what it does.** -/
+@[api] theorem runRead_readEntries (cfg : RuntimeConfig) (record : List L1Deposit)
+    (es : ExtendedState) (list : List (Nat × ListEntry)) :
+    runRead cfg es (readEntries record list) = runList cfg record es list := by
+  induction list generalizing es with
+  | nil => rfl
+  | cons e list ih =>
+    obtain ⟨position, e⟩ := e
+    show _ = runList cfg record (e.run cfg record es position) list
+    rw [ListEntry.run_eq_action, ← ih]
+    cases e with
+    | posted => rfl
+    | queued => rfl
+    | deposit id =>
+      unfold readEntries
+      rw [List.filterMap_cons]
+      cases h : record[id]? <;> simp [ListEntry.action?, runRead, ReadEntry.action?, L1Deposit.ledgerAction, h]
+
 /-! ## What the log has of a list -/
 
 /-- What L1 says of an action: everything but the nonce, which the ledger
-    has.  Its posting fixes what it costs, so an action that ran before that
-    was known runs again. -/
-def _root_.LegalKernel.Authority.LedgerAction.onL1 (st : LedgerAction) :
-    Action × ActorId × Option (Signature × Terms × Limits) :=
-  (st.action, st.signer, match st.origin with
-    | .signed _ sig terms limits => some (sig, terms, limits)
-    | .queued => none)
+    has and which reads 0 here.  Its posting fixes what it costs, so an
+    action that ran before that was known runs again. -/
+def _root_.LegalKernel.Authority.LedgerAction.onL1 (st : LedgerAction) : LedgerAction :=
+  match st.origin with
+  | .signed _ sig terms limits => { st with origin := .signed 0 sig terms limits }
+  | .queued | .deposited => st
 
 /-- What L1 says of the action an entry holds, if any. -/
-def ListEntry.onL1? (record : List L1Deposit) (e : ListEntry) :
-    Option (Action × ActorId × Option (Signature × Terms × Limits)) :=
-  (e.action? record .empty).map LedgerAction.onL1
+def ReadEntry.onL1? (e : ReadEntry) : Option LedgerAction :=
+  (e.action? .empty).map LedgerAction.onL1
 
 /-- It is the same in every state. -/
-private theorem onL1?_eq (record : List L1Deposit) (es : ExtendedState) (e : ListEntry) :
-    e.onL1? record = (e.action? record es).map LedgerAction.onL1 := by
-  unfold ListEntry.onL1?
+private theorem onL1?_eq (es : ExtendedState) (e : ReadEntry) :
+    e.onL1? = (e.action? es).map LedgerAction.onL1 := by
+  unfold ReadEntry.onL1?
   cases e with
-  | posted rates slots => simp only [ListEntry.action?, Option.map_map]; rfl
+  | posted rates slots => simp only [ReadEntry.action?, Option.map_map]; rfl
   | queued => rfl
   | deposit => rfl
 
 /-- An action the runtime accepts is the one the entry holds, if L1 says the
     same of both: the ledger expects one nonce. -/
-private theorem action?_of_accepted {cfg : RuntimeConfig} {record : List L1Deposit}
-    {es es' : ExtendedState} {position : Nat} {e : ListEntry} {st : LedgerAction}
-    (h_same : e.onL1? record = some st.onL1)
-    (hok : runtimeStep cfg es position st = .ok es') : e.action? record es = some st := by
-  rw [onL1?_eq record es] at h_same
+private theorem action?_of_accepted {cfg : RuntimeConfig}
+    {es es' : ExtendedState} {position : Nat} {e : ReadEntry} {st : LedgerAction}
+    (h_same : e.onL1? = some st.onL1)
+    (hok : runtimeStep cfg es position st = .ok es') : e.action? es = some st := by
+  rw [onL1?_eq es] at h_same
   obtain ⟨st', h_action, h_onL1⟩ := Option.map_eq_some_iff.mp h_same
   rw [h_action]
   obtain ⟨h_adm, _⟩ := (runtimeStep_ok_iff ..).mp hok
   have h_auth := h_adm.1.2.1
   obtain ⟨action, signer, origin⟩ := st
   obtain ⟨action', signer', origin'⟩ := st'
-  have h_action' : action' = action := congrArg (·.1) h_onL1
-  have h_signer : signer' = signer := congrArg (·.2.1) h_onL1
-  subst h_action'
-  subst h_signer
   cases origin with
-  | queued =>
-    cases origin' with
-    | queued => rfl
-    | signed => cases congrArg (·.2.2) h_onL1
   | signed nonce sig terms limits =>
     cases origin' with
-    | queued => cases congrArg (·.2.2) h_onL1
     | signed nonce' sig' terms' limits' =>
-      cases (congrArg (·.2.2) h_onL1 : some (sig', terms', limits') = some (sig, terms, limits))
-      have h_nonce : nonce = expectsNonce es signer' := h_auth.1
-      have h_nonce' : nonce' = expectsNonce es signer' := by
+      cases (h_onL1 : (⟨action', signer', .signed 0 sig' terms' limits'⟩ : LedgerAction) =
+        ⟨action, signer, .signed 0 sig terms limits⟩)
+      have h_nonce : nonce = expectsNonce es signer := h_auth.1
+      have h_nonce' : nonce' = expectsNonce es signer := by
         cases e with
         | posted rates slots =>
           obtain ⟨p, _, h_p⟩ := Option.map_eq_some_iff.mp h_action
           cases h_p; rfl
         | queued => cases h_action
-        | deposit =>
-          obtain ⟨d, _, h_d⟩ := Option.map_eq_some_iff.mp h_action
-          cases h_d
+        | deposit => cases h_action
       rw [h_nonce, h_nonce']
+    | _ => simp [LedgerAction.onL1] at h_onL1
+  | _ =>
+    cases origin' with
+    | signed => simp [LedgerAction.onL1] at h_onL1
+    | _ => exact congrArg some h_onL1
 
 /-- The entries at the start of `log` that are the list's actions, and what
     is left of the list after them. -/
-def inCommon (record : List L1Deposit) :
-    List (Nat × ListEntry) → List LogEntry → List LogEntry × List (Nat × ListEntry)
+def inCommon :
+    List (Nat × ReadEntry) → List LogEntry → List LogEntry × List (Nat × ReadEntry)
   | [], _ => ([], [])
   | (position, e) :: list, log =>
-    match e.onL1? record with
-    | none => inCommon record list log
+    match e.onL1? with
+    | none => inCommon list log
     | some said => match log with
       | entry :: log =>
         if entry.position = position ∧ entry.action.onL1 = said then
-          let (kept, rest) := inCommon record list log
+          let (kept, rest) := inCommon list log
           (entry :: kept, rest)
         else ([], (position, e) :: list)
       | [] => ([], (position, e) :: list)
 
 /-- The common entries start the log, and what is left of the list comes
     after them and is part of it. -/
-private theorem inCommon_spec (record : List L1Deposit) (list : List (Nat × ListEntry))
+private theorem inCommon_spec (list : List (Nat × ReadEntry))
     (log : List LogEntry) (h_ordered : list.Pairwise (·.1 < ·.1)) :
-    (inCommon record list log).1 <+: log ∧ (inCommon record list log).2.Sublist list ∧
-      (∀ k ∈ (inCommon record list log).1, (∃ e ∈ list, k.position = e.1) ∧
-        ∀ e ∈ (inCommon record list log).2, k.position < e.1) := by
+    (inCommon list log).1 <+: log ∧ (inCommon list log).2.Sublist list ∧
+      (∀ k ∈ (inCommon list log).1, (∃ e ∈ list, k.position = e.1) ∧
+        ∀ e ∈ (inCommon list log).2, k.position < e.1) := by
   induction list generalizing log with
   | nil => exact ⟨List.nil_prefix, .slnil, fun _ h => nomatch h⟩
   | cons e list ih =>
@@ -169,24 +220,23 @@ private theorem inCommon_spec (record : List L1Deposit) (list : List (Nat × Lis
 
 /-- **What the log and the list have in common has been run**: from the
     state after it, the rest of the list leads where the list leads. -/
-private theorem runList_inCommon (cfg : RuntimeConfig) (record : List L1Deposit)
-    (list : List (Nat × ListEntry)) (log : List LogEntry) (next : Nat) (prevHash : ContentHash)
+private theorem runList_inCommon (cfg : RuntimeConfig)
+    (list : List (Nat × ReadEntry)) (log : List LogEntry) (next : Nat) (prevHash : ContentHash)
     (cs mid : CommittedState)
     (h_kept : replayLoopWith cfg.verify cfg.deploymentId cfg.policy next prevHash cs
-      (inCommon record list log).1 = .ok mid) :
-    runList cfg record mid.state (inCommon record list log).2 =
-      runList cfg record cs.state list := by
+      (inCommon list log).1 = .ok mid) :
+    runRead cfg mid.state (inCommon list log).2 =
+      runRead cfg cs.state list := by
   induction list generalizing log next prevHash cs with
   | nil => cases h_kept; rfl
   | cons e list ih =>
     obtain ⟨position, e⟩ := e
-    show _ = runList cfg record (e.run cfg record cs.state position) list
-    rw [ListEntry.run_eq_action]
+    show _ = runRead cfg (((e.action? cs.state).map (runOrSkip cfg cs.state position)).getD cs.state) list
     unfold inCommon at h_kept ⊢
-    cases h_said : e.onL1? record with
+    cases h_said : e.onL1? with
     | none =>
       rw [h_said] at h_kept
-      rw [onL1?_eq record cs.state, Option.map_eq_none_iff] at h_said
+      rw [onL1?_eq cs.state, Option.map_eq_none_iff] at h_said
       rw [h_said]
       exact ih log next prevHash cs h_kept
     | some said =>
@@ -194,7 +244,7 @@ private theorem runList_inCommon (cfg : RuntimeConfig) (record : List L1Deposit)
       cases log with
       | nil =>
         cases h_kept
-        rw [← ListEntry.run_eq_action]; rfl
+        rfl
       | cons entry log =>
         dsimp only at h_kept ⊢
         split at h_kept
@@ -211,7 +261,7 @@ private theorem runList_inCommon (cfg : RuntimeConfig) (record : List L1Deposit)
           · cases h_kept
         · next h_other =>
           cases h_kept
-          rw [if_neg h_other, ← ListEntry.run_eq_action]; rfl
+          rw [if_neg h_other]; rfl
 
 /-! ## Following a turn -/
 
@@ -243,22 +293,21 @@ theorem Live.run {cfg : RuntimeConfig} {h : History} {cs : CommittedState}
     · exact ih h_live
 
 /-- The entries of a list, as `run` takes them. -/
-def listed (record : List L1Deposit) (list : List (Nat × ListEntry)) :
+def listed (list : List (Nat × ReadEntry)) :
     List (Nat × (ExtendedState → Option LedgerAction)) :=
-  list.map fun e => (e.1, e.2.action? record)
+  list.map fun e => (e.1, fun es => e.2.action? es)
 
 /-- Running a list at the end of a log does what the list does. -/
-private theorem run_listed {cfg : RuntimeConfig} {record : List L1Deposit} {h : History}
-    {cs : CommittedState} (h_live : h.Live cfg cs) (list : List (Nat × ListEntry))
+private theorem run_listed {cfg : RuntimeConfig} {h : History}
+    {cs : CommittedState} (h_live : h.Live cfg cs) (list : List (Nat × ReadEntry))
     (h_ordered : list.Pairwise (·.1 < ·.1))
     (h_after : ∀ e ∈ list, h.nextAt h.entries.size ≤ e.1) :
-    (h.run cfg cs (listed record list)).2.state = runList cfg record cs.state list := by
+    (h.run cfg cs (listed list)).2.state = runRead cfg cs.state list := by
   induction list generalizing h cs with
   | nil => rfl
   | cons e list ih =>
     obtain ⟨h_head, h_tail⟩ := List.pairwise_cons.mp h_ordered
-    show _ = runList cfg record (e.2.run cfg record cs.state e.1) list
-    rw [ListEntry.run_eq_action]
+    show _ = runRead cfg (((e.2.action? cs.state).map (runOrSkip cfg cs.state e.1)).getD cs.state) list
     simp only [listed, List.map_cons, History.run]
     split
     · next h' cs' h_some =>
@@ -269,8 +318,8 @@ private theorem run_listed {cfg : RuntimeConfig} {record : List L1Deposit} {h : 
       exact ih h_live' h_tail fun e' he => h_next ▸ h_head e' he
     · next h_none =>
       have h_rest := ih h_live h_tail fun e' he => h_after e' (List.mem_cons_of_mem _ he)
-      refine h_rest.trans (congrArg (runList cfg record · list) ?_)
-      cases h_action : e.2.action? record cs.state with
+      refine h_rest.trans (congrArg (runRead cfg · list) ?_)
+      cases h_action : e.2.action? cs.state with
       | none => rfl
       | some st =>
         rw [h_action, Option.bind_some, History.place,
@@ -283,28 +332,28 @@ private theorem run_listed {cfg : RuntimeConfig} {record : List L1Deposit} {h : 
 /-- The log up to the end of the turn at positions `[first, stop)`, made to
     follow the turn's `list`: how many of its entries stayed, the history
     and the state after the turn. -/
-def followTurn (cfg : RuntimeConfig) (record : List L1Deposit) (h : History) (first stop : Nat)
-    (list : List (Nat × ListEntry)) : Except ReplayError (Nat × History × CommittedState) := do
+def followTurn (cfg : RuntimeConfig) (h : History) (first stop : Nat)
+    (list : List (Nat × ReadEntry)) : Except ReplayError (Nat × History × CommittedState) := do
   let before := h.countBefore first
-  let (common, rest) := inCommon record list (h.entries.extract before (h.countBefore stop)).toList
+  let (common, rest) := inCommon list (h.entries.extract before (h.countBefore stop)).toList
   let stays := before + common.length
   let (cs, h) ← h.stateAt cfg stays
-  return (stays, (h.cut stays).run cfg cs (listed record rest))
+  return (stays, (h.cut stays).run cfg cs (listed rest))
 
 /-- The log, in state `now`, made to follow what a turn's `list` has at the
     positions `[first, stop)`.  What it held after them is run again behind
     the list, and stays as far as the runtime still accepts it.  A log that
     agrees with the list stays as it is. -/
-def follow (cfg : RuntimeConfig) (record : List L1Deposit) (h : History) (now : CommittedState)
-    (first stop : Nat) (list : List (Nat × ListEntry)) :
+def follow (cfg : RuntimeConfig) (h : History) (now : CommittedState)
+    (first stop : Nat) (list : List (Nat × ReadEntry)) :
     Except ReplayError (Nat × History × CommittedState) := do
   let before := h.countBefore first
   let turn := (h.entries.extract before (h.countBefore stop)).toList
-  let (common, rest) := inCommon record list turn
+  let (common, rest) := inCommon list turn
   if rest.isEmpty ∧ common.length = turn.length then
     return (h.entries.size, h, now)
   let later := (h.entries.extract (h.countBefore stop) h.entries.size).toList
-  let (stays, h, cs) ← h.followTurn cfg record first stop list
+  let (stays, h, cs) ← h.followTurn cfg first stop list
   return (stays, h.run cfg cs (later.map fun e => (e.position, fun _ => some e.action)))
 
 /-- Entries counted before a position stand before it. -/
@@ -317,14 +366,14 @@ private theorem position_lt_of_lt_countBefore {h : History} {position k : Nat} {
 /-- **A log that followed a turn ends it where L1's list ends it**, whatever
     it held before, and stays a log that replays: `before` is the state the
     log has at the start of the turn. -/
-@[api] theorem followTurn_runs_list {cfg : RuntimeConfig} {record : List L1Deposit}
-    {h h' : History} {first stop stays : Nat} {list : List (Nat × ListEntry)}
+@[api] theorem followTurn_runs_list {cfg : RuntimeConfig}
+    {h h' : History} {first stop stays : Nat} {list : List (Nat × ReadEntry)}
     {before cs' : CommittedState} (h_sound : h.Sound cfg)
     (h_before : replayPrefix cfg h.genesis h.entries (h.countBefore first) = .ok before)
     (h_ordered : list.Pairwise (·.1 < ·.1))
     (h_first : ∀ e ∈ list, first ≤ e.1)
-    (hok : h.followTurn cfg record first stop list = .ok (stays, h', cs')) :
-    h'.Live cfg cs' ∧ cs'.state = runList cfg record before.state list := by
+    (hok : h.followTurn cfg first stop list = .ok (stays, h', cs')) :
+    h'.Live cfg cs' ∧ cs'.state = runRead cfg before.state list := by
   simp only [followTurn, bind, Except.bind, pure, Except.pure] at hok
   split at hok
   · cases hok
@@ -332,8 +381,8 @@ private theorem position_lt_of_lt_countBefore {h : History} {position k : Nat} {
     obtain ⟨mid, h₁⟩ := r
     obtain ⟨rfl, h_run⟩ := Prod.mk.inj (Except.ok.inj hok)
     let turn := (h.entries.extract (h.countBefore first) (h.countBefore stop)).toList
-    obtain ⟨h_prefix, h_sublist, h_after⟩ := inCommon_spec record list turn h_ordered
-    let kept := (inCommon record list turn).1
+    obtain ⟨h_prefix, h_sublist, h_after⟩ := inCommon_spec list turn h_ordered
+    let kept := (inCommon list turn).1
     -- What is kept lies in the log, right after what stands before the turn.
     have h_size : h.countBefore first ≤ h.entries.size := Array.findIdx_le_size
     have h_turn : turn <+: h.entries.toList.drop (h.countBefore first) := by
@@ -344,7 +393,7 @@ private theorem position_lt_of_lt_countBefore {h : History} {position k : Nat} {
     have h_stays : h.countBefore first + kept.length ≤ h.entries.size := by
       have := (h_prefix.trans h_turn).length_le
       simp only [List.length_drop, Array.length_toList] at this
-      show _ + (inCommon record list turn).1.length ≤ _
+      show _ + (inCommon list turn).1.length ≤ _
       omega
     obtain ⟨h_replay, h_sound₁, h_entries, h_genesis⟩ :=
       stateAt_eq_replayWith cfg h h₁ _ mid h_sound h_stays h_mid
@@ -357,7 +406,7 @@ private theorem position_lt_of_lt_countBefore {h : History} {position k : Nat} {
         List.extract_eq_take_drop, List.drop_zero, Nat.sub_zero, List.take_take, Nat.min_self]
       rfl
     -- The rest of the list comes after what stays.
-    have h_rest : ∀ e ∈ (inCommon record list turn).2,
+    have h_rest : ∀ e ∈ (inCommon list turn).2,
         (h₁.cut stays).nextAt (h₁.cut stays).entries.size ≤ e.1 := by
       intro e he
       rw [h_cut]
@@ -395,10 +444,10 @@ private theorem position_lt_of_lt_countBefore {h : History} {position k : Nat} {
       congr 1
       rw [Array.toList_extract, List.extract_eq_take_drop, Nat.add_sub_cancel_left]
       exact h_kept
-    have h_state := run_listed (record := record) h_live _ (h_ordered.sublist h_sublist) h_rest
-    rw [runList_inCommon cfg record list turn _ _ before mid h_segment] at h_state
-    have h_ran := h_live.run (listed record (inCommon record list turn).2)
-    rw [show (h₁.cut stays).run cfg mid (listed record (inCommon record list turn).2) = (h', cs')
+    have h_state := run_listed h_live _ (h_ordered.sublist h_sublist) h_rest
+    rw [runList_inCommon cfg list turn _ _ before mid h_segment] at h_state
+    have h_ran := h_live.run (listed (inCommon list turn).2)
+    rw [show (h₁.cut stays).run cfg mid (listed (inCommon list turn).2) = (h', cs')
       from h_run] at h_ran h_state
     exact ⟨h_ran, h_state⟩
 

@@ -163,7 +163,6 @@ def genAimedAction (es : ExtendedState) (turn : Nat) : Gen (ActorId × Action) :
       if key.size = 33 && (← chance 4 5) then pure (ourKey (← genActor)) else pure key
     let action ← match ← genActionOfKind es signer kind with
       | .replaceKey a k => pure (.replaceKey a (← key k))
-      | .registerIdentity a k => pure (.registerIdentity a (← key k))
       | action => pure action
     pure (signer, action)
 
@@ -215,7 +214,9 @@ def genBatch (es : ExtendedState) (record : List L1Deposit) (turn first room : N
   weighted (pure ⟨first, first + 1, .nothing⟩)
     [ (4, do
         let (signer, action) ← genAimedAction es turn
-        pure (listed (.queued signer action) signer action)),
+        -- No caller has the bridge's account.
+        let caller ← if signer = bridgeActor then pick 4 (actors.drop 3) else pure signer
+        pure (listed (.queued caller action) caller action)),
       (3, do
         let id ← below record.length
         pure (match record[id]? with
@@ -351,11 +352,7 @@ def tests : List TestCase :=
   , { name := "the kernel process shows the bundles that the corpus has"
     , body := do
         for g in genSegments 43 60 do
-          -- The process gets a deposit as an action of the bridge's account.
-          let list := g.seg.filterMap fun (position, e) => match e with
-            | .deposit id => g.record[id]?.map fun d => (position, .queued bridgeActor (d.action id))
-            | e => some (position, e)
-          let shown := bundlesFrom config (.of g.es) list
+          let shown := bundlesFrom config (.of g.es) (readEntries g.record g.seg)
           let asked := (askedSteps g.record g.es g.seg).map fun (position, b) => (position, (stepAbi b).encode)
           assert (shown.map (fun (position, b) => (position, (stepAbi b).encode)) == asked)
             s!"segment {g.segment} of turn {g.turn}"

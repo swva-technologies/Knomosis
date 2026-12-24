@@ -85,7 +85,6 @@ def probes : List (String × Authority.Action) :=
   , ("sellBudgetUnpaid",    .sellBudget 500)
     -- A top-up for someone else, which writes two budget cells.
   , ("topUpActionBudgetForOther", .topUpActionBudget 8 10)
-  , ("registerIdentity",    .registerIdentity 8 (ByteArray.mk (Array.replicate 33 2)))
   , ("replaceKey",          .replaceKey 8 (ByteArray.mk (Array.replicate 33 3)))
   , ("declareLocalPolicy",  .declareLocalPolicy Authority.LocalPolicy.empty)
   , ("revokeLocalPolicy",   .revokeLocalPolicy) ]

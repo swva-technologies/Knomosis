@@ -129,7 +129,6 @@ def actionKindByte : Action → UInt8
   | .reward _ _ _                  => 5
   | .distributeOthers _ _ _        => 6
   | .proportionalDilute _ _ _      => 7
-  | .registerIdentity _ _          => 12
   | .deposit _ _ _ _               => 13
   | .withdraw _ _ _ _              => 14
   | .declareLocalPolicy _          => 15
@@ -149,7 +148,7 @@ def actionKindByte : Action → UInt8
 
 For STRUCTURED variants (Transfer, Mint, Burn, FreezeResource,
 ReplaceKey, Reward, DistributeOthers, ProportionalDilute,
-RegisterIdentity, Deposit, Withdraw): the layout is a sequence of
+Deposit, Withdraw): the layout is a sequence of
 fixed-width big-endian fields followed by any variable-length
 trailing payload.  Field width is set by what the field *is*:
 identifiers, log indices, deposit ids and budget-unit counts are
@@ -199,8 +198,6 @@ def actionFieldsForL1 : Action → ByteArray
       uint64BE r.toNat ++ uint64BE excluded.toNat ++ uint256BE amount
   | .proportionalDilute r excluded totalReward =>
       uint64BE r.toNat ++ uint64BE excluded.toNat ++ uint256BE totalReward
-  | .registerIdentity actor pk =>
-      uint64BE actor.toNat ++ pk
   | .deposit r recipient amount depositId =>
       uint64BE r.toNat ++ uint64BE recipient.toNat ++
       uint256BE amount ++ uint64BE depositId

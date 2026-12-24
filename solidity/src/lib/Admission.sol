@@ -40,8 +40,7 @@ library Admission {
         /// @dev Whether it acts for an account that a grant can bind to the
         ///      signer.
         bool hasPrincipal;
-        /// @dev The account it debits or gives a key; that of a
-        ///      registration cannot be bound.
+        /// @dev The account it debits or gives a key.
         uint64 principal;
         /// @dev Whether a second party gives or takes, and which.
         bool hasCounterparty;
@@ -80,10 +79,20 @@ library Admission {
     ) internal view returns (bool) {
         (uint8 kind, uint64 signer) = (action.kind, action.signer);
         if (!StepWrites.isAdjudicable(kind)) return false;
+        // The inbox keeps deposits, and nothing else, under the bridge's
+        // account.  L1 took the money, so nobody has to agree to the credit.
+        bool isDeposit = kind == 13 || kind == 19;
+        if (isDeposit != (action.queued && signer == StepWrites.BRIDGE_ACTOR)) return false;
+        if (isDeposit) {
+            return StepWrites.openedValue(
+                opened, StepWrites.CELL_BRIDGE_CONSUMED,
+                _uint64(action.fields, kind == 13 ? 48 : 72), 0).length == 0
+                && _applies(action, logIndex, opened);
+        }
         Facts memory facts = _facts(kind, action.fields);
         return _tablePermits(table, kind, signer, facts)
             && _ownPolicyPermits(kind, signer, facts, opened)
-            && _bridgeRules(kind, action.fields, signer, opened)
+            && _topUpAgreed(kind, action.fields, signer, opened)
             && _treasuriesSafe(kind, signer, facts) && _applies(action, logIndex, opened)
             && (action.queued || _withinLimits(action, logIndex, approval.limits)
                 && ActionSignature.valid(
@@ -157,8 +166,7 @@ library Admission {
             && !(facts.hasCounterparty && _has(grant.counterparties, facts.counterparty))) {
             return false;
         }
-        // A deposit's amount is what L1 locked, so a cap says nothing of it.
-        if (!facts.hasAmount || grant.kind == 13) return true;
+        if (!facts.hasAmount) return true;
         for (uint256 i = 0; i < grant.caps.length; i++) {
             if (grant.capResources[i] == facts.resource) return facts.amount <= grant.caps[i];
         }
@@ -250,35 +258,24 @@ library Admission {
     /* The ledger's own rules                                     */
     /* ---------------------------------------------------------- */
 
-    /// @dev What the bridge and a purchase of budget ask for
-    ///      beside their laws.  Mirrors `Bridge.BridgeAdmissibleWith` and
-    ///      `Authority.topUpGate`.
-    function _bridgeRules(
+    /// @dev Whether a purchase of budget is not the gas pool's, and for
+    ///      another account only if that lets the signer buy for it.
+    ///      Mirrors `Authority.topUpGate`.
+    function _topUpAgreed(
         uint8 kind,
         bytes calldata fields,
         uint64 signer,
         StepWrites.OpenedCell[] calldata opened
     ) private pure returns (bool) {
-        if (kind == 20) {
-            if (signer == StepWrites.GAS_POOL_ACTOR) return false;
-            uint64 recipient = _uint64(fields, 0);
-            if (recipient == signer) return true;
-            Facts memory none;
-            (, bool consents) = _readPolicy(
-                StepWrites.openedValue(opened, StepWrites.CELL_LOCAL_POLICY, recipient, 0),
-                kind, signer, none);
-            return consents;
-        }
-        if (kind != 12 && kind != 13 && kind != 19) return true;
-        if (signer != StepWrites.BRIDGE_ACTOR) return false;
-        // An account's first key, or a deposit nobody was credited for.
-        return (
-            kind == 12
-                ? StepWrites.openedValue(opened, StepWrites.CELL_REGISTRY, _uint64(fields, 0), 0)
-                : StepWrites.openedValue(
-                    opened, StepWrites.CELL_BRIDGE_CONSUMED,
-                    _uint64(fields, kind == 13 ? 48 : 72), 0)
-        ).length == 0;
+        if (kind != 20) return true;
+        if (signer == StepWrites.GAS_POOL_ACTOR) return false;
+        uint64 recipient = _uint64(fields, 0);
+        if (recipient == signer) return true;
+        Facts memory none;
+        (, bool consents) = _readPolicy(
+            StepWrites.openedValue(opened, StepWrites.CELL_LOCAL_POLICY, recipient, 0),
+            kind, signer, none);
+        return consents;
     }
 
     /// @dev Whether the action leaves every room's treasury alone: only an
@@ -308,9 +305,9 @@ library Admission {
             (facts.hasCounterparty, facts.counterparty) = (true, _uint64(fields, 88));
             return facts;
         }
-        if (kind == 4 || kind == 12) {
-            // replaceKey and registerIdentity: actor @0.
-            (facts.hasPrincipal, facts.principal) = (kind == 4, _uint64(fields, 0));
+        if (kind == 4) {
+            // replaceKey: actor @0.
+            (facts.hasPrincipal, facts.principal) = (true, _uint64(fields, 0));
             return facts;
         }
         if (kind > 14) return facts;

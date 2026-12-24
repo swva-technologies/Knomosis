@@ -427,13 +427,11 @@ def tests : List TestCase :=
         let _ : Authority.applyActionToRegistry kr (.transfer 7 1 2 5) = kr := h
         pure ()
     }
-  -- Negative-witness checks: `replaceKey` and `registerIdentity`
-  -- are NOT `RegistryPreserving` instances (they mutate the
-  -- registry).  We can't easily test "instance synthesis fails"
-  -- at the value level, so we verify the underlying claim that
-  -- `applyActionToRegistry` returns a *different* registry on
-  -- those actions (the witness that breaks `RegistryPreserving`
-  -- by construction).
+  -- Negative-witness check: `replaceKey` is NOT a `RegistryPreserving`
+  -- instance (it mutates the registry).  We can't easily test "instance
+  -- synthesis fails" at the value level, so we verify the underlying
+  -- claim that `applyActionToRegistry` returns a *different* registry on
+  -- it.
   , { name := "RegistryPreserving negative witness: replaceKey mutates the registry"
     , body := do
         let kr : Authority.KeyRegistry := ∅
@@ -444,17 +442,6 @@ def tests : List TestCase :=
         -- This is the negative witness that `RegistryPreserving
         -- (.replaceKey actor pk)` is structurally false (no
         -- `inferInstance`-derivable witness exists).
-        let _ : kr[actorId]? = none := rfl
-        let _ : post[actorId]? = some pk := by
-          simp [Authority.applyActionToRegistry, post]
-        pure ()
-    }
-  , { name := "RegistryPreserving negative witness: registerIdentity mutates the registry"
-    , body := do
-        let kr : Authority.KeyRegistry := ∅
-        let actorId : LegalKernel.ActorId := 99
-        let pk : LegalKernel.Authority.PublicKey := ByteArray.empty
-        let post := Authority.applyActionToRegistry kr (.registerIdentity actorId pk)
         let _ : kr[actorId]? = none := rfl
         let _ : post[actorId]? = some pk := by
           simp [Authority.applyActionToRegistry, post]

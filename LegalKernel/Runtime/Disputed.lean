@@ -48,10 +48,10 @@ def CommittedState.bundle (cs : CommittedState) (st : LedgerAction) : MultiBundl
 /-- Run entries from a state, and give the bundle of each whose cells the
     refuter asks for, with the entry's position. -/
 def bundlesFrom (cfg : RuntimeConfig) :
-    CommittedState → List (Nat × ListEntry) → List (Nat × MultiBundle)
+    CommittedState → List (Nat × ReadEntry) → List (Nat × MultiBundle)
   | _, [] => []
   | cs, (position, e) :: rest =>
-    match e.action? [] cs.state with
+    match e.action? cs.state with
     | none => bundlesFrom cfg cs rest
     | some st =>
       let next := match runtimeStep cfg cs.state position st with
@@ -78,7 +78,7 @@ def turnRoots (h : History) (turn : Nat) : List ContentHash :=
     position.  `list` is the turn's.  Also the history with the states kept on
     the way. -/
 def segmentSteps (cfg : RuntimeConfig) (h : History) (turn segment : Nat)
-    (list : List (Nat × ListEntry)) :
+    (list : List (Nat × ReadEntry)) :
     Except ReplayError (List (Nat × MultiBundle) × History) := do
   let first := turn * Governance.slotsPerTurn + segmentSlots * segment
   let (cs, h) ← h.stateAt cfg (h.countBefore first)

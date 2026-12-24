@@ -560,15 +560,13 @@ library StepWrites {
         return actionFields;
     }
 
-    /// @notice `replaceKey` / `registerIdentity`'s registry write, from
-    ///         the action fields.
+    /// @notice `replaceKey`'s registry write, from the action fields.
     ///
     /// @dev    The key is the fields' TAIL, after the 8-byte actor id
     ///         (`registry_key_is_action_fields_tail`), so this is
     ///         `CBEEncode.bytesValue` over a calldata slice — no key
-    ///         encoder either.  The byte-string head keeps a
-    ///         registration with the empty key distinct from an absent
-    ///         one.
+    ///         encoder either.  The byte-string head keeps the empty
+    ///         key, which signs nothing, distinct from an absent one.
     function deriveRegistryFromFields(bytes calldata actionFields)
         internal
         pure
@@ -713,8 +711,8 @@ library StepWrites {
 
     /// @dev    One bit per kind up to `MAX_ACTION_KIND` that has no
     ///         derivable write set: the bulk pair 6 and 7, and the retired kinds
-    ///         8 to 11, 17, 18 and 21 to 24.
-    uint256 private constant RETIRED_OR_BULK_KINDS = 0x1E60FC0;
+    ///         8 to 12, 17, 18 and 21 to 24.
+    uint256 private constant RETIRED_OR_BULK_KINDS = 0x1E61FC0;
 
     /// @notice Whether the fault proof can adjudicate a step of this
     ///         kind.  Mirrors `FaultProof.FaultProofAdjudicable`.
@@ -727,7 +725,7 @@ library StepWrites {
     ///         False on exactly the two bulk variants — whose write set
     ///         is the actor set at a resource, which an L1 holding only
     ///         the pre-root cannot enumerate — on the retired kinds (8
-    ///         to 11, 17, 18 and 21 to 24, permanent holes the L2
+    ///         to 12, 17, 18 and 21 to 24, permanent holes the L2
     ///         decoder refuses), and on unknown kinds.
     function isAdjudicable(uint8 actionKind) internal pure returns (bool) {
         return actionKind <= MAX_ACTION_KIND && (RETIRED_OR_BULK_KINDS >> actionKind) & 1 == 0;
@@ -807,8 +805,8 @@ library StepWrites {
             out[1] = Cell({
                 kind: 0, keyA: _fieldUint64(fields, 0), keyB: _fieldUint64(fields, 8)});
             _appendUniform(out, 2, signer);
-        } else if (actionKind == 4 || actionKind == 12) {
-            // replaceKey / registerIdentity: `actor || key-bytes`.
+        } else if (actionKind == 4) {
+            // replaceKey: `actor || key-bytes`.
             _need(actionKind, fields, 8);
             out = new Cell[](4);
             out[1] = Cell({kind: 2, keyA: _fieldUint64(fields, 0), keyB: 0});

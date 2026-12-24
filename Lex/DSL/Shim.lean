@@ -118,8 +118,6 @@ def selfOnlyCheckStmt (signedBy : String) (stmt : ImplStmt) : Option String :=
       if stmtReferencesSignedBy signedBy text then none else some text
   | .registerKey text _ =>
       if stmtReferencesSignedBy signedBy text then none else some text
-  | .registerIdentity text _ =>
-      if stmtReferencesSignedBy signedBy text then none else some text
   | .revokeKey text =>
       if stmtReferencesSignedBy signedBy text then none else some text
   | .bareSetBalance text => some text  -- always rejected under self_only
