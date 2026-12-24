@@ -896,6 +896,7 @@ the client must drain.
 | `12` steps | as `follow`, for a whole turn that has been followed, with a segment's number in the place of the lease | the deployment's policy table in hex, then a line for each action of the segment whose cells L1 asks for: its slot in the turn, a space, and its ABI-encoded `KnomosisRefuter.Step` (§15) in hex |
 | `13` confirmed | how many periods L1 has settled (u64) | the same as `follow` |
 | `14` withdrawal | a withdrawal's number (u64) | the call of `withdrawWithProof` (§13.4) that has L1 pay it, in hex |
+| `15` made | a withdrawal's number (u64) | the withdrawals from that one on whose turns are settled, at most 256: each the six words of the bridge's `PendingWithdrawal` (§13.4), in hex |
 
 A reply is one status byte, then UTF-8 text: `0` success, `1` refused,
 `2` malformed request, `3` not now: no action can be placed, or the events
@@ -963,7 +964,8 @@ still answered, by running the log again from its start.
 **Withdrawals.**  `withdrawal` is refused while the state after the last
 settled period does not have the withdrawal.  Otherwise the answer is the
 whole call, with the period, the record and the proof
-(`LegalKernel/Runtime/Withdrawal.lean`), and anybody may send it.
+(`LegalKernel/Runtime/Withdrawal.lean`), and anybody may send it.  `made`
+tells whoever buys withdrawals (§13.4) which ones L1 cannot take back.
 
 **Submitted actions** take the slots after the last one, in the newest
 turn followed.  An action goes behind the turn's entries, so none is
@@ -1285,8 +1287,9 @@ units and `sellBudget` turns them back.
     a client at the same UID needs no network listener.
 
 `knomosis-host` has one more socket, `--l1-socket <PATH>`, also of mode
-`0600`.  It carries `follow`, `posting` and `settle` requests of §8.2 and their
-replies between `knomosis-l1` and the kernel process, past the submission queue, and
+`0600`.  It carries the requests of §8.2 and their replies between `knomosis-l1`
+and the kernel process, all but `submit`, `state root` and `events`, past the
+submission queue, and
 what `knomosis-l1` tells the host itself (§11B).  `--peer-listen <ADDR>` opens a
 listener for the other sequencers' nodes (§11B).
 

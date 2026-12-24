@@ -15,24 +15,30 @@
 //! segment has run in several transactions.  A week later the true roots
 //! settle, and the empty periods after them.
 //!
+//! Somebody also buys the withdrawal that one of the people made.  Its
+//! recipient has the money before anything settles, and the buyer after.
+//!
 //! `scripts/verify_posting.sh` starts the node and runs this test.  Without
 //! `KNOMOSIS_L1_MANIFEST`, the deployment's manifest, it reports SKIPPED.
 
 #![cfg(unix)]
 
-mod claims;
 #[allow(dead_code)] // the other tests need the rest
+mod claims;
+#[allow(dead_code)]
 mod host;
 #[allow(dead_code)]
 mod live;
 
 use std::path::Path;
 
-use claims::{key, Story, FINAL};
+use claims::{key, Story, FINAL, PAID};
 use knomosis_action::key::ActionKey;
+use knomosis_l1::buyer::Buyer;
 use knomosis_l1::claims::{period_closes, STAND_BLOCKS};
 use knomosis_l1::inbox::word;
 use knomosis_l1::rpc::Beacon;
+use knomosis_l1::terms::Terms;
 use knomosis_l1::watcher::Watcher;
 use live::{wait_for, L1, POLL};
 use serde_json::json;
@@ -49,6 +55,21 @@ fn watch(l1: &L1, dir: &Path, key: ActionKey, max_gas: u64) {
     let watcher = watcher.acting(key, None, true).with_max_gas(max_gas);
     let socket = dir.join("l1.sock");
     std::thread::spawn(move || watcher.watch(&socket, POLL));
+}
+
+/// Buy withdrawals of ether for the host whose files are in `dir`, for a fee of
+/// 5 wei.
+fn buy(l1: &L1, dir: &Path, key: ActionKey) {
+    l1.enrich(&key.address());
+    let terms = Terms {
+        resource: 0,
+        most: PAID.1,
+        least: 5,
+        millionths: 0,
+    };
+    let buyer = Buyer::new(l1.inbox.clone(), key, vec![terms], u64::MAX).unwrap();
+    let socket = dir.join("l1.sock");
+    std::thread::spawn(move || buyer.buy(&socket, POLL));
 }
 
 #[test]
@@ -77,6 +98,12 @@ fn only_true_roots_settle() {
     until("nobody claims", &|| l1.claimed(bonds[0]).is_some());
 
     let truth = story.truth();
+    let (recipient, amount) = PAID;
+    assert_eq!(l1.balance(&recipient), 0);
+    buy(l1, dir, key(0x33));
+    until("nobody buys", &|| l1.balance(&recipient) != 0);
+    let price = l1.balance(&recipient);
+    assert!((amount - 9..=amount - 5).contains(&price), "{price}");
     let cheaters = story.cheat(&truth);
     let made = l1.inbox.head().unwrap();
     l1.mine_to(made + FINAL);
@@ -105,6 +132,10 @@ fn only_true_roots_settle() {
     l1.mine_to(made + STAND_BLOCKS + FINAL);
     until("the period does not settle", &|| marker() != 0);
     story.settled(&truth);
+    until("the buyer does not collect", &|| {
+        l1.ask("KnomosisBridge", "isRedeemed(uint64)", &[word(0)]) == word(1)
+    });
+    assert_eq!(l1.balance(&recipient), price);
     until("empty periods do not settle", &|| 5 < marker());
     assert!(bonds.iter().all(|bond| l1.is_locked(*bond)));
 }

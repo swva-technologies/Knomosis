@@ -248,5 +248,6 @@ fn a_storm_changes_nothing() {
     let marker = || l1.inbox.marker().unwrap();
     survives(&weather, &story, &ways, &|| 5 < marker());
     story.settled(&truth);
+    story.paid();
     assert!(l1.is_locked(own));
 }

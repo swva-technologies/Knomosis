@@ -41,7 +41,7 @@ const USED: u32 = 7;
 
 /// Who gets the ether that leaves the ledger in the first period, and how much
 /// that is.
-const PAID: (Address, u128) = ([0x77; 20], 1 << 48);
+pub(crate) const PAID: (Address, u128) = ([0x77; 20], 1 << 48);
 
 impl L1 {
     /// A view of the claim chain or its refuter.
@@ -50,6 +50,13 @@ impl L1 {
         let call = json!([{"to": self.contract(contract), "data": data}, "latest"]);
         let answer = self.node.call("eth_call", &call).unwrap();
         hex::decode(&answer.as_str().unwrap()[2..]).unwrap()
+    }
+
+    /// How much ether somebody has, in wei.
+    pub(crate) fn balance(&self, who: &Address) -> u128 {
+        let of = json!([hex(who), "latest"]);
+        let balance = self.node.call("eth_getBalance", &of).unwrap();
+        u128::from_str_radix(&balance.as_str().unwrap()[2..], 16).unwrap()
     }
 
     /// Give an address ether.
@@ -217,7 +224,7 @@ impl Story {
 
     /// Once the first period has settled, L1 pays its withdrawal for the call
     /// that a gateway answers with, whoever sends that.
-    fn paid(&self) {
+    pub(crate) fn paid(&self) {
         let events = EventListener::bind("127.0.0.1:0".parse().unwrap()).unwrap();
         let host = events.local_addr().unwrap();
         let (kernel, told) = (Arc::clone(&self.node.process), Arc::clone(&self.node.told));
@@ -229,11 +236,7 @@ impl Story {
         let answer: Value = serde_json::from_str(&withdrawal(Some(host), 0).body).unwrap();
         let call = hex::decode(&answer["calldata"].as_str().unwrap()[2..]).unwrap();
         let (recipient, amount) = PAID;
-        let balance = || {
-            let of = json!([hex(&recipient), "latest"]);
-            let balance = self.l1.node.call("eth_getBalance", &of).unwrap();
-            u128::from_str_radix(&balance.as_str().unwrap()[2..], 16).unwrap()
-        };
+        let balance = || self.l1.balance(&recipient);
         assert_eq!(balance(), 0);
         let anybody = key(0x51).address();
         self.l1.send(anybody, "KnomosisBridge", &call, 0);
@@ -283,8 +286,7 @@ impl Story {
         bonds.collect()
     }
 
-    /// Check that the first period has settled with the ledger's own root, and
-    /// have L1 pay its withdrawal.
+    /// Check that the first period has settled with the ledger's own root.
     pub(crate) fn settled(&self, truth: &Truth) {
         let mut root = self
             .l1
@@ -295,6 +297,5 @@ impl Story {
         assert_eq!(hex::encode(&root), own.unwrap().text);
         root.rotate_right(1);
         assert_eq!(root, truth.elements[59]);
-        self.paid();
     }
 }

@@ -279,6 +279,45 @@ impl WithdrawalRequest {
     }
 }
 
+/// The question which withdrawals L1 cannot take back any more, from the one
+/// with the number `first` on.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct MadeRequest {
+    /// The first withdrawal's number.
+    pub first: u64,
+}
+
+/// A withdrawal as `KnomosisBridge` takes it: six words of its ABI.
+pub type WithdrawalWords = [u8; 192];
+
+impl MadeRequest {
+    /// The kind of request that a payload begins with.
+    pub const KIND: u8 = 15;
+
+    /// The request frame's payload.
+    #[must_use]
+    pub fn payload(&self) -> Vec<u8> {
+        let mut out = vec![Self::KIND];
+        out.extend_from_slice(&self.first.to_be_bytes());
+        out
+    }
+
+    /// Read the text of an [`Status::Ok`] reply: the next withdrawals, one
+    /// number after the other.  There may be more unless it has none.
+    ///
+    /// # Errors
+    ///
+    /// The text is something else.
+    pub fn read_answer(text: &str) -> Result<Vec<WithdrawalWords>, WireError> {
+        let bytes = hex::decode(text).map_err(|_| WireError::Protocol("not hex"))?;
+        bytes
+            .chunks(size_of::<WithdrawalWords>())
+            .map(TryInto::try_into)
+            .collect::<Result<_, _>>()
+            .map_err(|_| WireError::Protocol("not withdrawals"))
+    }
+}
+
 /// The question what the holder of a turn posts.  The answer's text is the
 /// slots' field elements, in hex, to the end of the last action.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]

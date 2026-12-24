@@ -36,9 +36,9 @@ use std::sync::{Condvar, Mutex, PoisonError};
 use std::time::Duration;
 
 use wire::{
-    ConfirmedRequest, Events, EventsRequest, FollowRequest, Followed, PostingRequest, RelayRequest,
-    Reply, RootsRequest, SettleRequest, Status, StepsRequest, WireError, WithdrawalRequest,
-    MAX_REQUEST_BYTES, SUBMIT,
+    ConfirmedRequest, Events, EventsRequest, FollowRequest, Followed, MadeRequest, PostingRequest,
+    RelayRequest, Reply, RootsRequest, SettleRequest, Status, StepsRequest, WireError,
+    WithdrawalRequest, MAX_REQUEST_BYTES, SUBMIT,
 };
 
 /// How long the child may take over one request.
@@ -352,8 +352,8 @@ impl KernelProcess {
     /// Answer the program that follows L1.  `payload` is a
     /// [`FollowRequest`]'s, a [`SettleRequest`]'s or a [`ConfirmedRequest`]'s, and
     /// the reply's text a [`Followed`], or it is a
-    /// [`PostingRequest`]'s, a [`RelayRequest`]'s, a [`RootsRequest`]'s or a
-    /// [`StepsRequest`]'s.
+    /// [`PostingRequest`]'s, a [`RelayRequest`]'s, a [`RootsRequest`]'s, a
+    /// [`StepsRequest`]'s, a [`WithdrawalRequest`]'s or a [`MadeRequest`]'s.
     ///
     /// # Errors
     ///
@@ -368,7 +368,12 @@ impl KernelProcess {
         let asks = matches!(
             kind,
             Some(
-                PostingRequest::KIND | RelayRequest::KIND | RootsRequest::KIND | StepsRequest::KIND
+                PostingRequest::KIND
+                    | RelayRequest::KIND
+                    | RootsRequest::KIND
+                    | StepsRequest::KIND
+                    | WithdrawalRequest::KIND
+                    | MadeRequest::KIND
             )
         );
         if !follows && !asks {

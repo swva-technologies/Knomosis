@@ -64,5 +64,15 @@ def withdrawalAbi (wd : PendingWithdrawal) : Abi :=
 def withdrawalCall (period : Nat) (wd : PendingWithdrawal) (proof : SmtMultiProof) : ByteArray :=
   ⟨#[0xc0, 0x86, 0x08, 0xdc]⟩ ++ (Abi.struct [.nat period, withdrawalAbi wd, proofAbi proof]).encode
 
+/-- How many withdrawals a node tells of at once. -/
+def recordsAtOnce : Nat := 256
+
+/-- The withdrawals from the number `first` on that were made before `position`,
+    at most `recordsAtOnce` of them: what a buyer can go by, once L1 cannot take
+    back what is before that. -/
+def withdrawalsMade (bridge : BridgeState) (first position : Nat) : List PendingWithdrawal :=
+  (List.range' first recordsAtOnce).map (bridge.pending[·]?)
+    |>.takeWhile (·.any (·.position < position)) |>.reduceOption
+
 end Runtime
 end LegalKernel

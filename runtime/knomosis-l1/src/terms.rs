@@ -1,0 +1,53 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Knomosis  - A Societal Kernel
+// Copyright (C) 2026  Adam Hall
+// This program comes with ABSOLUTELY NO WARRANTY.
+// This is free software, and you are welcome to redistribute it
+// under certain conditions. See: https://github.com/swva-technologies/Knomosis/blob/main/LICENSE
+
+//! The limits within which withdrawals are bought (`buyer`).
+
+/// On what terms to buy withdrawals of a resource.  Amounts are in its smallest
+/// unit.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct Terms {
+    /// The resource.
+    pub resource: u64,
+    /// The most to have paid for withdrawals that are not collected.
+    pub most: u128,
+    /// The least fee for any withdrawal: what the two transactions cost.
+    pub least: u128,
+    /// The fee to have besides, in millionths of the amount.
+    pub millionths: u32,
+}
+
+impl Terms {
+    /// Read `RESOURCE:MOST:LEAST:MILLIONTHS`.
+    #[must_use]
+    pub fn parse(text: &str) -> Option<Self> {
+        let mut parts = text.split(':');
+        let terms = Self {
+            resource: parts.next()?.parse().ok()?,
+            most: parts.next()?.parse().ok()?,
+            least: parts.next()?.parse().ok()?,
+            millionths: parts.next()?.parse().ok()?,
+        };
+        parts.next().is_none().then_some(terms)
+    }
+
+    /// The least fee to buy a withdrawal of `amount` for.
+    #[must_use]
+    pub fn fee(&self, amount: u128) -> u128 {
+        self.least
+            .saturating_add(share(amount, self.millionths.into(), 1_000_000))
+    }
+}
+
+/// `n / of` of an amount, rounded down.  `n` is at most `of`, or the amount is
+/// far from the highest.
+pub(crate) fn share(amount: u128, n: u64, of: u64) -> u128 {
+    let (n, of) = (u128::from(n), u128::from(of));
+    (amount / of)
+        .saturating_mul(n)
+        .saturating_add(amount % of * n / of)
+}

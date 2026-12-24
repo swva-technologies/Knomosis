@@ -5329,6 +5329,10 @@ model is `PayoutBook` (`LegalKernel/FaultProof/WithdrawalSale.lean`):
   * `sale_price_fair` — no recipient gets less than the amount less `maxFee`.
 
 `withdrawal_sale.json` holds the contract to the model on a random run.
+`knomosis-l1 --buy` is a buyer.  It buys what its own node has in turns that
+L1 has finalised, for the fee that its operator wants and with as much money as
+the operator lets it tie up, and collects a week later
+(`docs/fault_proof_runbook.md` §8).
 
 ### 15D.6 Dispute-pipeline integration
 
@@ -6216,6 +6220,7 @@ one-line summary, and a link to the amending discussion.
 | 1.64     | 2026-12-24 | **A node makes the call that pays a withdrawal** (unit BF.1b of the remediation plan).  The kernel process keeps the state after the last period that L1 has settled, and answers for a withdrawal with the call of `withdrawWithProof`; the host's event listener and the gateway's `GET /v1/withdrawals/{withdrawal}` pass it on (§15D.5, `docs/abi.md` §8.2 and §11.2). |
 | 1.65     | 2026-12-24 | **A withdrawal names the highest fee its owner gives up to be paid early** (units WD.1 and WD.2 of the remediation plan).  `Action.withdraw` and its EIP-712 type gain `maxFee`, and the ledger's record of a withdrawal holds it beside the position of the slot that made it, so that a sale on L1 can take both from the record (§15D.3, §15D.4, `docs/abi.md` §5.1, §10 and §13.4). |
 | 1.66     | 2026-12-24 | **A withdrawal can be sold on L1 while the bridge cannot pay it yet** (units WD.1 and WD.3 of the remediation plan).  `KnomosisBridge.buyWithdrawal` has the buyer pay the recipient at once and records who the bridge will pay; the model is `PayoutBook`, with `withdrawal_paid_once`, `sale_leaves_escrow` and `sale_price_fair` (§15D.5, `docs/abi.md` §13.4). |
+| 1.67     | 2026-12-24 | **A program that buys withdrawals** (unit WD.4 of the remediation plan).  `knomosis-l1 --buy` buys what its own node has in final turns, inside its operator's limits, and collects once the claims have settled (§15D.5). |
 
 ---
 

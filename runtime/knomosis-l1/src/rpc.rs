@@ -217,14 +217,21 @@ impl Rpc {
         bytes(&self.call("eth_call", &json!([call, block]))?).ok_or(L1Error::Answer("a contract's"))
     }
 
-    /// How much gas a call by `from` takes, or nothing if it would fail.
+    /// How much gas a call by `from` takes that brings `value` wei, or nothing
+    /// if it would fail.
     pub(crate) fn gas_of(
         &self,
         from: &[u8; 20],
         to: &[u8; 20],
+        value: u128,
         data: &[u8],
     ) -> Result<Option<u64>, L1Error> {
-        let call = json!({"from": shown(from), "to": shown(to), "data": shown(data)});
+        let call = json!({
+            "from": shown(from),
+            "to": shown(to),
+            "value": format!("{value:#x}"),
+            "data": shown(data),
+        });
         match self.call("eth_estimateGas", &json!([call])) {
             Ok(gas) => quantity(&gas).map(Some).ok_or(L1Error::Answer("a number")),
             Err(L1Error::Refused { .. }) => Ok(None),

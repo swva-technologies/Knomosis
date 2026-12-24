@@ -16,8 +16,8 @@ One process holds the runtime state, the log and the states kept along it
 the log follow what L1 has of a turn (`Runtime.Follow`), or one of the log
 questions of `Runtime.LogQuery`, or give a reader the events of the next entries
 (`Runtime.EventStream`), or a watcher what it needs to judge a claim
-(`Runtime.Disputed`), or the owner of a withdrawal what L1 pays it for
-(`Runtime.Withdrawal`).  An action can be submitted once the
+(`Runtime.Disputed`), or the owner of a withdrawal what L1 pays it for,
+or a buyer which ones there are (`Runtime.Withdrawal`).  An action can be submitted once the
 turn's entries from L1's inbox are in the log, because it goes behind
 them.  An action takes the time its written cells take,
 whatever the length of the log.
@@ -119,6 +119,9 @@ inductive Request where
   | confirmed (periods : Nat)
   /-- Kind 14: the call that has L1 pay the withdrawal `id`. -/
   | withdrawal (id : Bridge.WithdrawalId)
+  /-- Kind 15: the withdrawals from number `first` on that are in settled
+      turns, as L1 takes them and in hex, at most `recordsAtOnce`. -/
+  | made (first : Bridge.WithdrawalId)
   deriving DecidableEq
 
 /-- The bytes of a posted slot's field elements. -/
@@ -253,6 +256,7 @@ def Request.decode (frame : ByteArray) : Option Request :=
     | 11, 8 => some (.roots (arg 0))
     | 13, 8 => some (.confirmed (arg 0))
     | 14, 8 => some (.withdrawal (arg 0))
+    | 15, 8 => some (.made (arg 0))
     | _, _ => none
 
 /-- What a request came to.  The status bytes of a submission are the
@@ -633,6 +637,9 @@ def handle (sv : Server) (frame : ByteArray) : IO (Server × Reply) := do
     return (sv, match shown with
       | some call => .text .ok (HexFormat.bytesHex call)
       | none => .text .refused "not in a settled period")
+  | some (.made first) =>
+    let made := withdrawalsMade sv.rs.state.bridge first (sv.settled * Governance.slotsPerTurn)
+    return (sv, .text .ok (String.join (made.map (fun wd => HexFormat.bytesHex (withdrawalAbi wd).encode))))
   | some (.query q) =>
     match q.answer sv.cfg sv.history with
     | .ok (text, history) => return ({ sv with history }, .text .ok text)

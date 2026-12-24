@@ -188,6 +188,7 @@ def requestsDecode : TestCase := {
     ok (question 11 [7]) (.roots 7) "a turn's roots"
     ok (question 13 [7]) (.confirmed 7) "settled claims"
     ok (question 14 [7]) (.withdrawal 7) "a withdrawal's proof"
+    ok (question 15 [7]) (.made 7) "final withdrawals"
     ok (request 12 ((turnFrame 2 [(9, .inl [slot])] (lease := 5)).extract 1 (45 + 13 + 128)))
       (.steps 2 5 [(6553, .posted least [slot])]) "a segment's steps"
     let entry := encodeShortAction .revokeLocalPolicy
@@ -200,6 +201,7 @@ def requestsDecode : TestCase := {
         (question 1 [1, 2], "two"), (question 3 [1], "no first slot"),
         (question 4 [], "no settled turn"), (question 6 [1], "unknown kind"), (question 11 [], "no turn's roots"),
         (question 13 [], "no period"), (question 14 [], "no withdrawal"),
+        (question 15 [], "no first withdrawal"),
         (question 12 [2], "no list"), (question 5 [1, 2], "a short hash"), (question 2 [], "no turn"), (turnHead 2 1 0 ++ batch, "a relayed batch past the last slot"),
         ((turnHead 2 9 0 ++ batch).extract 0 (45 + 53), "a relayed batch cut short"),
         (turnFrame 2 [(9, .inl [slot]), (9, .inl [slot])], "a slot twice"),
@@ -541,6 +543,15 @@ def provesWithdrawals : TestCase := {
     assertEq [1] sv.history.kept.keys "kept"
     let (_, _, replies) ← talk sv [question 14 [0], question 13 [1], question 14 [0]]
     assertEq [refused, (0, "61 0 6"), claim] replies "after a restart"
+    -- Whoever buys withdrawals hears of those that are final.
+    let (_, _, replies) ← talk (← serverOn log)
+      [question 15 [0], question 4 [1], question 15 [0], question 4 [61], question 15 [0], question 15 [1],
+        question 15 [2]]
+    let some next := (← serverOn log).rs.state.bridge.pending[1]? | throw <| IO.userError "one withdrawal"
+    let shown (wd : Bridge.PendingWithdrawal) := HexFormat.bytesHex (withdrawalAbi wd).encode
+    assertEq [((0 : UInt8), ""), (0, "61 1 6"), (0, shown wd), (0, "61 61 6"), (0, shown wd ++ shown next)
+        , (0, shown next), (0, "")] replies "the final ones"
+    assertEq 384 (shown wd).length "six words"
 }
 
 /-- What a reader gets of `entries` from the first `count` on, worked out from

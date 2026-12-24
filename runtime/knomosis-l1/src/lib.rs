@@ -32,11 +32,16 @@
 //! false one ([`watcher`]).  [`refutation`] puts together what L1 has to be
 //! shown for that.
 //!
+//! Another process of its own can buy withdrawals, whose owners then need not
+//! wait until L1 has settled the claims ([`buyer`]).
+//!
 //! The promises are all it keeps: the kernel says which turn it wants next,
 //! and L1 what is posted.  What it trusts is the L1 node it asks, which should
 //! be the operator's own.
 
 mod abi;
+#[cfg(unix)]
+pub mod buyer;
 pub mod claims;
 pub mod inbox;
 pub mod rpc;
@@ -54,5 +59,6 @@ pub mod refutation;
 #[cfg(unix)]
 mod relayer;
 pub mod sender;
+pub mod terms;
 #[cfg(unix)]
 pub mod watcher;

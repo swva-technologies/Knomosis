@@ -23,10 +23,9 @@
 use knomosis_kernel_process::wire::{PostingFees, RelayRequest, Relayable, SLOT_BYTES};
 use serde_json::Value;
 
-use crate::follower::{FollowError, Host};
+use crate::follower::{ActError, FollowError, Host};
 use crate::inbox::{call_data, word, Address, Inbox, DELAY_BLOCKS, TURN_BLOCKS};
 use crate::poster::{Due, Poster};
-use crate::rpc::L1Error;
 use crate::sender::{blobs_of, SendError, PATIENCE_BLOCKS};
 
 /// For how many turns an action is offered: a batch that its signer's last
@@ -42,23 +41,6 @@ const MAX_DOUBLINGS: u64 = 2;
 
 /// How many places are tried for a batch.
 const MAX_PLACES: usize = 4;
-
-/// Why nothing was relayed.
-#[derive(Debug, thiserror::Error)]
-pub(crate) enum RelayError {
-    /// The host or its kernel.
-    #[error(transparent)]
-    Host(#[from] FollowError),
-    /// L1.
-    #[error(transparent)]
-    Post(#[from] SendError),
-}
-
-impl From<L1Error> for RelayError {
-    fn from(error: L1Error) -> Self {
-        Self::Post(error.into())
-    }
-}
 
 /// A signed action and the turn it came in.
 type Came = (u64, Vec<u8>);
@@ -166,7 +148,7 @@ impl Batch {
         head: u64,
         relayer: &Address,
         offered: &[&[u8]],
-    ) -> Result<Option<(Self, Vec<usize>)>, RelayError> {
+    ) -> Result<Option<(Self, Vec<usize>)>, ActError> {
         let now = inbox.fees_at(head, relayer)?;
         let fees = PostingFees {
             base_fee: raised(now.base_fee),
@@ -175,7 +157,7 @@ impl Batch {
         };
         let answer = place_batch(
             offered.len(),
-            |slots| Ok::<_, RelayError>(inbox.relay_place(slots, head)?),
+            |slots| Ok::<_, ActError>(inbox.relay_place(slots, head)?),
             |(turn, waits, _), kept| {
                 run_in_both(kept, |later, kept| {
                     let actions = kept.iter().map(|index| offered[*index]).collect();
@@ -280,7 +262,7 @@ impl Poster {
         inbox: &Inbox,
         host: &mut Host,
         head: u64,
-    ) -> Result<(), RelayError> {
+    ) -> Result<(), ActError> {
         let (turn, address) = (head / TURN_BLOCKS, self.address());
         let Some(relayer) = &mut self.relayer else {
             return Ok(());

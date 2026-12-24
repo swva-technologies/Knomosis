@@ -18,6 +18,7 @@ use std::os::unix::net::UnixStream;
 use std::path::Path;
 use std::time::{Duration, Instant};
 
+use knomosis_blob::ProofError;
 use knomosis_kernel_process::peers::{HolderRequest, Promise, PublishRequest, WaitingRequest};
 use knomosis_kernel_process::wire::{
     read_reply, write_request, ConfirmedRequest, FollowRequest, Followed, PostedSlots, PostingFees,
@@ -31,8 +32,8 @@ use crate::inbox::{
 };
 use crate::poster::Poster;
 use crate::promises::{Kept, Store};
-use crate::relayer::RelayError;
 use crate::rpc::{Beacon, L1Error};
+use crate::sender::SendError;
 
 /// How long to wait before asking L1 for a new block again.
 pub const POLL: Duration = Duration::from_secs(1);
@@ -71,6 +72,29 @@ pub enum FollowError {
     /// The promises could not be kept.
     #[error("the promises are not kept: {0}")]
     Store(std::io::Error),
+}
+
+/// Why somebody who acts on L1 by what the kernel says did not.
+#[derive(Debug, thiserror::Error)]
+pub(crate) enum ActError {
+    /// The host does not answer.
+    #[error(transparent)]
+    Host(#[from] FollowError),
+    /// L1 does not, or refused a transaction.
+    #[error(transparent)]
+    Send(#[from] SendError),
+}
+
+impl From<L1Error> for ActError {
+    fn from(error: L1Error) -> Self {
+        Self::Send(error.into())
+    }
+}
+
+impl From<ProofError> for ActError {
+    fn from(error: ProofError) -> Self {
+        Self::Send(error.into())
+    }
 }
 
 /// What this program follows.
@@ -397,11 +421,11 @@ impl Session<'_> {
             // The seat's own duties come first.
             let relayed = match tended {
                 Ok(true) => poster.relay(inbox, &mut self.host, head),
-                tended => tended.map(|_| ()).map_err(RelayError::from),
+                tended => tended.map(|_| ()).map_err(ActError::from),
             };
             match relayed {
-                Err(RelayError::Host(error)) => return Err(error),
-                Err(RelayError::Post(error)) => {
+                Err(ActError::Host(error)) => return Err(error),
+                Err(ActError::Send(error)) => {
                     tracing::warn!(%error, "nothing sent to L1; trying again");
                 }
                 Ok(()) => {}
