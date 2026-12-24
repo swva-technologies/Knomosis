@@ -377,6 +377,8 @@ impl Session<'_> {
             let before = newest.checked_sub(1).and_then(|turn| self.open.get(&turn));
             let promised = before.filter(|open| open.ours).map(|open| &open.kept);
             let inbox = &self.source.inbox;
+            // Also while the seat has something to do, which may take turns.
+            poster.collect(&mut self.host, head)?;
             let tended = poster.tend(inbox, promised, head);
             // The seat's own duties come first.
             let relayed = match tended {

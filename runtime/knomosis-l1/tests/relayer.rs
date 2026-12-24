@@ -108,6 +108,8 @@ struct Relaying {
     chain: Arc<Mutex<Chain>>,
     /// What the kernel is asked.
     asked: Receiver<Vec<u8>>,
+    /// What waits at the host.
+    waiting: Arc<Mutex<Vec<Vec<u8>>>>,
     _dir: tempfile::TempDir,
 }
 
@@ -130,13 +132,22 @@ impl Relaying {
         std::thread::spawn(move || play_host(&host, &handed, &tell));
         let poster = Some(Poster::new(key()).relaying());
         std::thread::spawn(move || follow(&source, &socket, Duration::from_millis(20), poster));
-        while !waiting.lock().unwrap().is_empty() {
-            std::thread::sleep(Duration::from_millis(5));
-        }
-        Self {
+        let relaying = Self {
             chain,
             asked,
+            waiting,
             _dir: dir,
+        };
+        relaying.collected();
+        relaying
+    }
+
+    /// Wait until the relayer has taken what waits.
+    fn collected(&self) {
+        let deadline = Instant::now() + WAIT;
+        while !self.waiting.lock().unwrap().is_empty() {
+            assert!(Instant::now() < deadline, "nothing is taken");
+            std::thread::sleep(Duration::from_millis(5));
         }
     }
 
@@ -233,4 +244,21 @@ fn a_batch_goes_out_once() {
         chain.drawn = true;
     }
     assert_eq!(relayer.sent(), expected(2, &[2], TURN + 6, 1, 0));
+}
+
+/// Actions are taken from the host also while the key has a draw to make: the
+/// host forgets them if nobody asks.
+#[test]
+fn actions_are_taken_while_a_draw_waits() {
+    let relayer = Relaying::start();
+    {
+        let mut chain = relayer.chain.lock().unwrap();
+        chain.drawn = false;
+        chain.head = (TURN + 2) * TURN_BLOCKS + 5;
+    }
+    relayer.sent();
+    relayer.waiting.lock().unwrap().push(vec![4; 60]);
+    relayer.mine(1);
+    relayer.collected();
+    assert!(relayer.asked.try_recv().is_err(), "the draw goes first");
 }

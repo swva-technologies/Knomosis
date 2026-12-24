@@ -264,6 +264,15 @@ fn place_batch<E>(
 }
 
 impl Poster {
+    /// Take in the actions that wait to be relayed, if this key relays.  The
+    /// host drops them once nobody has asked for a minute.
+    pub(crate) fn collect(&mut self, host: &mut Host, head: u64) -> Result<(), FollowError> {
+        if let Some(relayer) = &mut self.relayer {
+            relayer.take(head / TURN_BLOCKS, host.waiting()?);
+        }
+        Ok(())
+    }
+
     /// Relay what is due at the block `head`, if this key relays.
     pub(crate) fn relay(
         &mut self,
@@ -288,7 +297,6 @@ impl Poster {
         if let Some(batch) = relayer.batch.take_if(too_late) {
             relayer.actions.splice(..0, batch.actions);
         }
-        relayer.take(turn, host.waiting()?);
         if relayer.batch.is_none() {
             let offered = relayer.offered(turn);
             if offered.is_empty() {
