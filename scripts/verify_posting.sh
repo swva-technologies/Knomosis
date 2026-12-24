@@ -9,8 +9,9 @@
 # Sequencers' seats on real contracts: deploy the suite to a local L1 node and
 # run a test of `runtime/knomosis-l1/tests` against it.  Without arguments that
 # is `live_l1`, where two sequencers do what they should, then
-# `live_sequencers`, where three do not, and `live_claims`, where some people
-# claim false roots.  Each has its own L1.
+# `live_sequencers`, where three do not, `live_claims`, where some people claim
+# false roots, and `live_chaos`, where L1 is hard to reach besides and takes
+# blocks back.  Each has its own L1.
 #
 # KNOMOSIS_PRODUCTION_BINARY is a `knomosis` with both production adaptors;
 # scripts/verify_secp256k1_link.sh builds one and runs this script.
@@ -34,7 +35,7 @@ export FOUNDRY_OFFLINE=true
 NODE=
 trap '[ -z "${NODE}" ] || kill "${NODE}" 2>/dev/null || true' EXIT
 
-[ $# -gt 0 ] || set -- live_l1 live_sequencers live_claims
+[ $# -gt 0 ] || set -- live_l1 live_sequencers live_claims live_chaos
 for test in "$@"; do
     # The node keeps 2 GB of old states on disk otherwise, and leaves them
     # there.  The tests take back fewer blocks than it keeps in memory.

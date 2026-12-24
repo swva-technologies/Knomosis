@@ -266,6 +266,7 @@ runtime/
 │   └── tests/
 │       ├── claim_watch.rs           — the watcher's rule, held to `claim_watch.json`
 │       ├── inbox_log.rs             — held to `inbox_log.json`
+│       ├── live_chaos.rs            — the same while everything goes wrong that can
 │       ├── live_claims.rs           — three false claims there, and a true one
 │       ├── live_l1.rs               — two sequencers on real contracts, on `anvil`
 │       ├── live_sequencers.rs       — three dishonest ones there, then none

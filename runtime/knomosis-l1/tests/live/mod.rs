@@ -27,7 +27,7 @@ use serde_json::{json, Value};
 use crate::host::replace_key;
 
 /// The local node.
-const NODE: &str = "http://127.0.0.1:8545";
+pub(crate) const NODE: &str = "http://127.0.0.1:8545";
 
 /// What says whether a segment ends in another root than the one given.
 const REFUTED: &str = "refuted(uint256,uint256,bytes32,bytes32,bytes)";
@@ -76,7 +76,7 @@ fn send(node: &Rpc, from: Address, to: &Value, data: &[u8], ether: u128) {
 
 /// A beacon node for the local one, which keeps blobs but knows no beacon
 /// blocks: it goes by the hash alone.
-fn beacon() -> Beacon {
+fn beacon() -> String {
     let server = TcpListener::bind("127.0.0.1:0").unwrap();
     let url = format!("http://{}", server.local_addr().unwrap());
     std::thread::spawn(move || {
@@ -93,10 +93,11 @@ fn beacon() -> Beacon {
             let (_, hash) = target.split_once("?versioned_hashes=").unwrap();
             let blob = node.call("anvil_getBlobByHash", &json!([hash])).unwrap();
             let answer = json!({"data": [blob]});
-            write!(lines.get_mut(), "HTTP/1.1 200 OK\r\n\r\n{answer}").unwrap();
+            // A client may have been stopped in the meantime.
+            let _ = write!(lines.get_mut(), "HTTP/1.1 200 OK\r\n\r\n{answer}");
         }
     });
-    Beacon::new(&url).unwrap()
+    url
 }
 
 /// Wait until something holds.
@@ -124,9 +125,10 @@ pub(crate) struct L1 {
     pub(crate) inbox: Inbox,
     /// The deployment's id.
     pub(crate) deployment: Vec<u8>,
-    address: Address,
+    pub(crate) address: Address,
     manifest: Value,
-    pub(crate) beacon: Beacon,
+    /// The URL of a beacon node for it.
+    pub(crate) beacon: String,
 }
 
 impl L1 {
@@ -186,7 +188,7 @@ impl L1 {
     fn source(&self, dir: &Path) -> Source {
         Source {
             inbox: Inbox::open(Rpc::new(NODE).unwrap(), self.address).unwrap(),
-            beacon: self.beacon.clone(),
+            beacon: Beacon::new(&self.beacon).unwrap(),
             promises: Store::open(dir.join("promises")).unwrap(),
             local_nodes: true,
         }
@@ -256,7 +258,8 @@ impl L1 {
             assert_eq!(reply.status, Status::Ok, "{}", reply.text);
             reply.text
         };
-        let closed = ClosedTurn::read(&self.inbox, &self.beacon, turn).unwrap();
+        let beacon = Beacon::new(&self.beacon).unwrap();
+        let closed = ClosedTurn::read(&self.inbox, &beacon, turn).unwrap();
         let roots = RootsRequest::read_answer(&ask(&RootsRequest { turn }.payload())).unwrap();
         assert_eq!(roots.len(), 1 + TURN_SLOTS as usize / 8);
         let used = u32::try_from(self.inbox.slots(turn).unwrap()).unwrap();

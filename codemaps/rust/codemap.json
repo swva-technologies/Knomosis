@@ -15,11 +15,11 @@
       "**/*.rs"
     ],
     "digest_algorithm": "sha256",
-    "source_digest": "46ada691013a14b2469e472e58a8adf12e9b8fb0057e2d4389cad6eaaaff188a"
+    "source_digest": "2a2f30936b8d9c1c0406b476ed480f02182e660bc81b021f2cf2eba6f124ab3e"
   },
   "summary": {
-    "module_count": 180,
-    "declaration_count": 3989
+    "module_count": 182,
+    "declaration_count": 4019
   },
   "modules": [
     {
@@ -10742,6 +10742,7 @@
             "request",
             "resume_point",
             "seq",
+            "settled",
             "view",
             "wait",
             "write",
@@ -10770,7 +10771,8 @@
             "Marks",
             "id",
             "parse_id",
-            "seq"
+            "seq",
+            "settled"
           ]
         },
         {
@@ -10784,7 +10786,8 @@
             "next",
             "number",
             "ok",
-            "seq"
+            "seq",
+            "settled"
           ]
         },
         {
@@ -13202,7 +13205,8 @@
           "name": "Marks",
           "line": 45,
           "called": [
-            "seq"
+            "seq",
+            "settled"
           ]
         },
         {
@@ -13220,6 +13224,7 @@
           "called": [
             "_",
             "seq",
+            "settled",
             "write"
           ]
         },
@@ -13249,7 +13254,8 @@
             "cells",
             "connected",
             "marks",
-            "seq"
+            "seq",
+            "settled"
           ]
         },
         {
@@ -13416,7 +13422,8 @@
             "confirming",
             "marks",
             "seq",
-            "set"
+            "set",
+            "settled"
           ]
         },
         {
@@ -13428,7 +13435,8 @@
             "cursor",
             "live",
             "max",
-            "seq"
+            "seq",
+            "settled"
           ]
         },
         {
@@ -13709,6 +13717,7 @@
             "open_turn",
             "prune",
             "seq",
+            "settled",
             "snapshot",
             "stage",
             "storage",
@@ -13998,6 +14007,7 @@
             "scan",
             "seq",
             "settle",
+            "settled",
             "stored",
             "to_be_bytes",
             "until",
@@ -14039,6 +14049,7 @@
             "index",
             "marks",
             "seq",
+            "settled",
             "until",
             "view"
           ]
@@ -14057,6 +14068,7 @@
             "index",
             "marks",
             "seq",
+            "settled",
             "until",
             "view"
           ]
@@ -14271,6 +14283,7 @@
           "line": 24,
           "called": [
             "entries",
+            "settled",
             "turn"
           ]
         },
@@ -14331,6 +14344,7 @@
             "push",
             "seen",
             "seq",
+            "settled",
             "turn",
             "write"
           ]
@@ -14392,7 +14406,8 @@
           "called": [
             "change",
             "log",
-            "seq"
+            "seq",
+            "settled"
           ]
         },
         {
@@ -14418,7 +14433,8 @@
             "events",
             "log",
             "push",
-            "seq"
+            "seq",
+            "settled"
           ]
         },
         {
@@ -15107,6 +15123,7 @@
             "read",
             "read_failed",
             "seq",
+            "settled",
             "with_header"
           ]
         },
@@ -19856,7 +19873,8 @@
             "LogPoint",
             "LoggedEvents",
             "entries",
-            "seen"
+            "seen",
+            "settled"
           ]
         },
         {
@@ -19872,7 +19890,8 @@
           "called": [
             "Batch",
             "entries",
-            "seen"
+            "seen",
+            "settled"
           ]
         },
         {
@@ -19922,7 +19941,8 @@
             "entries",
             "len",
             "next",
-            "point"
+            "point",
+            "settled"
           ]
         },
         {
@@ -19932,7 +19952,8 @@
           "called": [
             "LogPoint",
             "LoggedEvents",
-            "entries"
+            "entries",
+            "settled"
           ]
         },
         {
@@ -19950,7 +19971,8 @@
             "MAX_EVENT_ENTRIES",
             "entries",
             "events",
-            "len"
+            "len",
+            "settled"
           ]
         },
         {
@@ -20012,6 +20034,7 @@
             "range",
             "rest",
             "seen",
+            "settled",
             "take"
           ]
         },
@@ -20042,6 +20065,7 @@
             "point",
             "seen",
             "seq",
+            "settled",
             "shown",
             "turn",
             "wait_change",
@@ -20219,6 +20243,7 @@
             "lock",
             "min",
             "over",
+            "settled",
             "take"
           ]
         },
@@ -34443,7 +34468,8 @@
           "called": [
             "LogPoint",
             "LoggedEvents",
-            "entries"
+            "entries",
+            "settled"
           ]
         },
         {
@@ -34497,6 +34523,7 @@
             "next",
             "ok",
             "parse",
+            "settled",
             "text",
             "words"
           ]
@@ -34507,7 +34534,8 @@
           "line": 566,
           "called": [
             "entries",
-            "next"
+            "next",
+            "settled"
           ]
         },
         {
@@ -34526,6 +34554,7 @@
             "entries",
             "next",
             "ok",
+            "settled",
             "text"
           ]
         },
@@ -34695,6 +34724,7 @@
           "called": [
             "entries",
             "next",
+            "settled",
             "text"
           ]
         },
@@ -34712,6 +34742,7 @@
             "events",
             "hash",
             "len",
+            "settled",
             "text"
           ]
         },
@@ -34989,6 +35020,7 @@
             "posted",
             "relayed",
             "request",
+            "settled",
             "stop",
             "text",
             "turn"
@@ -36102,6 +36134,7 @@
             "poster",
             "relayed",
             "round",
+            "settled",
             "settled_before",
             "source",
             "standing"
@@ -36312,6 +36345,7 @@
             "relayed",
             "seen",
             "settle",
+            "settled",
             "source",
             "tell",
             "tend",
@@ -39165,6 +39199,7 @@
             "first_false",
             "marker",
             "root",
+            "settled",
             "start"
           ]
         },
@@ -39336,6 +39371,7 @@
             "ready",
             "refute",
             "settle",
+            "settled",
             "standing",
             "unless_host",
             "watcher"
@@ -39411,6 +39447,7 @@
             "ok",
             "place",
             "seen",
+            "settled",
             "settled_before",
             "start",
             "truth",
@@ -39794,11 +39831,287 @@
             "push",
             "root",
             "roots",
+            "settled",
             "start",
             "truth",
             "turn",
             "turns",
             "verdict"
+          ]
+        }
+      ]
+    },
+    {
+      "module": "runtime::knomosis-l1::tests::claims::mod",
+      "path": "runtime/knomosis-l1/tests/claims/mod.rs",
+      "declaration_count": 18,
+      "declarations": [
+        {
+          "kind": "const",
+          "name": "CHAIN",
+          "line": 30,
+          "called": []
+        },
+        {
+          "kind": "const",
+          "name": "FINAL",
+          "line": 33,
+          "called": []
+        },
+        {
+          "kind": "const",
+          "name": "USED",
+          "line": 36,
+          "called": []
+        },
+        {
+          "kind": "impl",
+          "name": "L1",
+          "line": 38,
+          "called": []
+        },
+        {
+          "kind": "fn",
+          "name": "ask",
+          "line": 40,
+          "called": [
+            "Word",
+            "answer",
+            "as_str",
+            "call",
+            "call_data",
+            "contract",
+            "hex",
+            "json",
+            "node"
+          ]
+        },
+        {
+          "kind": "fn",
+          "name": "enrich",
+          "line": 48,
+          "called": [
+            "Address",
+            "ETHER",
+            "balance",
+            "hex",
+            "json",
+            "tell"
+          ]
+        },
+        {
+          "kind": "fn",
+          "name": "jump_to",
+          "line": 55,
+          "called": [
+            "Value",
+            "as_bytes",
+            "as_str",
+            "call",
+            "find",
+            "hex",
+            "join",
+            "json",
+            "node",
+            "number",
+            "read",
+            "state"
+          ]
+        },
+        {
+          "kind": "fn",
+          "name": "lock",
+          "line": 85,
+          "called": [
+            "ActionKey",
+            "CHAIN",
+            "address",
+            "ask",
+            "call_data",
+            "key",
+            "next",
+            "send"
+          ]
+        },
+        {
+          "kind": "fn",
+          "name": "is_locked",
+          "line": 92,
+          "called": [
+            "CHAIN",
+            "ask",
+            "bond",
+            "word"
+          ]
+        },
+        {
+          "kind": "fn",
+          "name": "claimed",
+          "line": 97,
+          "called": [
+            "CHAIN",
+            "as_str",
+            "bond",
+            "call",
+            "contract",
+            "hex",
+            "json",
+            "logs",
+            "node",
+            "word"
+          ]
+        },
+        {
+          "kind": "fn",
+          "name": "claim",
+          "line": 109,
+          "called": [
+            "ActionKey",
+            "BLOB_BYTES",
+            "CHAIN",
+            "Fees",
+            "Transaction",
+            "Value",
+            "Word",
+            "address",
+            "as_str",
+            "blob",
+            "bond",
+            "call",
+            "call_data",
+            "claimed",
+            "contract",
+            "count",
+            "elements",
+            "fees",
+            "hash",
+            "hex",
+            "json",
+            "key",
+            "node",
+            "number",
+            "signed",
+            "start",
+            "transaction",
+            "wait_for",
+            "word"
+          ]
+        },
+        {
+          "kind": "struct",
+          "name": "Story",
+          "line": 156,
+          "called": [
+            "L1",
+            "Node",
+            "Segment",
+            "at",
+            "node"
+          ]
+        },
+        {
+          "kind": "fn",
+          "name": "key",
+          "line": 166,
+          "called": [
+            "ActionKey"
+          ]
+        },
+        {
+          "kind": "impl",
+          "name": "Story",
+          "line": 170,
+          "called": []
+        },
+        {
+          "kind": "fn",
+          "name": "begin",
+          "line": 173,
+          "called": [
+            "ACCOUNT",
+            "PERIOD_TURNS",
+            "Segment",
+            "USED",
+            "account",
+            "at",
+            "binary",
+            "find",
+            "follow",
+            "inbox",
+            "index",
+            "join",
+            "key",
+            "node",
+            "path",
+            "production_binary",
+            "slots",
+            "start",
+            "take",
+            "turn"
+          ]
+        },
+        {
+          "kind": "fn",
+          "name": "truth",
+          "line": 194,
+          "called": [
+            "PERIOD_TURNS",
+            "RootsRequest",
+            "Truth",
+            "_",
+            "elements",
+            "follow",
+            "len",
+            "node",
+            "ok",
+            "payload",
+            "process",
+            "roots",
+            "text",
+            "turn",
+            "turns",
+            "wait_for"
+          ]
+        },
+        {
+          "kind": "fn",
+          "name": "cheat",
+          "line": 211,
+          "called": [
+            "Truth",
+            "address",
+            "at",
+            "bond",
+            "claim",
+            "element",
+            "elements",
+            "enrich",
+            "key",
+            "lock",
+            "place",
+            "start",
+            "truth"
+          ]
+        },
+        {
+          "kind": "fn",
+          "name": "settled",
+          "line": 237,
+          "called": [
+            "CHAIN",
+            "PERIOD_TURNS",
+            "Truth",
+            "ask",
+            "elements",
+            "len",
+            "node",
+            "process",
+            "query",
+            "root",
+            "start_of",
+            "text",
+            "truth",
+            "word"
           ]
         }
       ]
@@ -40536,7 +40849,6 @@
           "name": "beacon",
           "line": 78,
           "called": [
-            "Beacon",
             "NODE",
             "_",
             "answer",
@@ -40556,13 +40868,13 @@
         {
           "kind": "fn",
           "name": "wait_for",
-          "line": 102,
+          "line": 103,
           "called": []
         },
         {
           "kind": "fn",
           "name": "number",
-          "line": 111,
+          "line": 112,
           "called": [
             "to_le_bytes"
           ]
@@ -40570,7 +40882,7 @@
         {
           "kind": "fn",
           "name": "start_of",
-          "line": 116,
+          "line": 117,
           "called": [
             "TURN_SLOTS",
             "turn"
@@ -40579,10 +40891,9 @@
         {
           "kind": "struct",
           "name": "L1",
-          "line": 121,
+          "line": 122,
           "called": [
             "Address",
-            "Beacon",
             "Inbox",
             "Rpc",
             "Value",
@@ -40595,13 +40906,13 @@
         {
           "kind": "impl",
           "name": "L1",
-          "line": 131,
+          "line": 133,
           "called": []
         },
         {
           "kind": "fn",
           "name": "open",
-          "line": 134,
+          "line": 136,
           "called": [
             "Address",
             "NODE",
@@ -40619,7 +40930,7 @@
         {
           "kind": "fn",
           "name": "contract",
-          "line": 154,
+          "line": 156,
           "called": [
             "Value",
             "name"
@@ -40628,7 +40939,7 @@
         {
           "kind": "fn",
           "name": "tell",
-          "line": 159,
+          "line": 161,
           "called": [
             "Value",
             "node"
@@ -40637,7 +40948,7 @@
         {
           "kind": "fn",
           "name": "mine_to",
-          "line": 165,
+          "line": 167,
           "called": [
             "TURN_BLOCKS",
             "head",
@@ -40651,7 +40962,7 @@
         {
           "kind": "fn",
           "name": "send",
-          "line": 175,
+          "line": 177,
           "called": [
             "Address",
             "contract",
@@ -40662,7 +40973,7 @@
         {
           "kind": "fn",
           "name": "impoverish",
-          "line": 180,
+          "line": 182,
           "called": [
             "Address",
             "hex",
@@ -40673,7 +40984,7 @@
         {
           "kind": "fn",
           "name": "source",
-          "line": 185,
+          "line": 187,
           "called": [
             "NODE",
             "Source",
@@ -40687,7 +40998,7 @@
         {
           "kind": "fn",
           "name": "follow",
-          "line": 195,
+          "line": 197,
           "called": [
             "POLL",
             "Poster",
@@ -40699,7 +41010,7 @@
         {
           "kind": "fn",
           "name": "enter",
-          "line": 202,
+          "line": 204,
           "called": [
             "Address",
             "call_data",
@@ -40711,7 +41022,7 @@
         {
           "kind": "fn",
           "name": "announce",
-          "line": 208,
+          "line": 210,
           "called": [
             "Address",
             "as_bytes",
@@ -40727,7 +41038,7 @@
         {
           "kind": "fn",
           "name": "queue",
-          "line": 217,
+          "line": 219,
           "called": [
             "Address",
             "action",
@@ -40743,7 +41054,7 @@
         {
           "kind": "fn",
           "name": "join",
-          "line": 226,
+          "line": 228,
           "called": [
             "ActionKey",
             "Address",
@@ -40759,7 +41070,7 @@
         {
           "kind": "fn",
           "name": "deposit",
-          "line": 233,
+          "line": 235,
           "called": [
             "Address",
             "ETHER",
@@ -40771,7 +41082,7 @@
         {
           "kind": "fn",
           "name": "next_base_fee",
-          "line": 244,
+          "line": 246,
           "called": [
             "json",
             "tell"
@@ -40780,7 +41091,7 @@
         {
           "kind": "fn",
           "name": "judge",
-          "line": 252,
+          "line": 254,
           "called": [
             "ADVANCE",
             "KernelProcess",
@@ -40821,101 +41132,313 @@
       ]
     },
     {
-      "module": "runtime::knomosis-l1::tests::live_claims",
-      "path": "runtime/knomosis-l1/tests/live_claims.rs",
-      "declaration_count": 16,
+      "module": "runtime::knomosis-l1::tests::live_chaos",
+      "path": "runtime/knomosis-l1/tests/live_chaos.rs",
+      "declaration_count": 22,
       "declarations": [
         {
           "kind": "mod",
+          "name": "claims",
+          "line": 22,
+          "called": []
+        },
+        {
+          "kind": "mod",
           "name": "host",
-          "line": 23,
+          "line": 24,
           "called": []
         },
         {
           "kind": "mod",
           "name": "live",
-          "line": 25,
+          "line": 26,
           "called": [
-            "ACCOUNT",
-            "Address",
-            "BLOB_BYTES",
-            "BlobProver",
-            "ETHER",
-            "Fees",
+            "Command",
+            "FINAL",
             "L1",
-            "PERIOD_TURNS",
-            "POLL",
+            "NODE",
             "STAND_BLOCKS",
-            "Segment",
-            "Transaction",
-            "Truth",
-            "Value",
-            "Watcher",
-            "Word",
-            "call_data",
+            "Story",
+            "TcpListener",
+            "claims",
             "hex",
-            "host",
-            "json",
+            "key",
             "period_closes",
-            "production_binary",
-            "start",
-            "start_of",
-            "wait_for",
-            "word"
+            "wait_for"
           ]
         },
         {
           "kind": "const",
-          "name": "CHAIN",
+          "name": "WATCHER",
+          "line": 42,
+          "called": []
+        },
+        {
+          "kind": "const",
+          "name": "BLOCK",
           "line": 45,
           "called": []
         },
         {
-          "kind": "const",
-          "name": "FINAL",
+          "kind": "struct",
+          "name": "Weather",
           "line": 48,
-          "called": []
-        },
-        {
-          "kind": "const",
-          "name": "LITTLE_GAS",
-          "line": 52,
-          "called": []
-        },
-        {
-          "kind": "const",
-          "name": "USED",
-          "line": 55,
-          "called": []
+          "called": [
+            "over"
+          ]
         },
         {
           "kind": "impl",
-          "name": "L1",
-          "line": 57,
+          "name": "Weather",
+          "line": 59,
           "called": []
         },
         {
           "kind": "fn",
-          "name": "ask",
-          "line": 59,
+          "name": "roll",
+          "line": 61,
           "called": [
-            "Word",
+            "step"
+          ]
+        },
+        {
+          "kind": "fn",
+          "name": "strikes",
+          "line": 70,
+          "called": [
+            "load",
+            "roll"
+          ]
+        },
+        {
+          "kind": "fn",
+          "name": "is_over",
+          "line": 74,
+          "called": [
+            "load",
+            "over"
+          ]
+        },
+        {
+          "kind": "fn",
+          "name": "pass",
+          "line": 81,
+          "called": [
+            "BLOCK",
+            "Weather",
+            "_",
             "answer",
-            "as_str",
-            "call",
-            "call_data",
-            "contract",
-            "hex",
-            "json",
-            "node"
+            "as_bytes",
+            "body",
+            "client",
+            "extend",
+            "len",
+            "length",
+            "number",
+            "parse",
+            "read_exact",
+            "read_line",
+            "request",
+            "roll",
+            "server",
+            "strikes"
+          ]
+        },
+        {
+          "kind": "fn",
+          "name": "way",
+          "line": 117,
+          "called": [
+            "Weather",
+            "client",
+            "listener",
+            "local_addr",
+            "pass",
+            "server"
+          ]
+        },
+        {
+          "kind": "struct",
+          "name": "Watching",
+          "line": 133,
+          "called": []
+        },
+        {
+          "kind": "impl",
+          "name": "Drop for Watching",
+          "line": 135,
+          "called": [
+            "Watching"
+          ]
+        },
+        {
+          "kind": "fn",
+          "name": "drop",
+          "line": 136,
+          "called": [
+            "wait"
           ]
         },
         {
           "kind": "fn",
           "name": "watch",
-          "line": 68,
+          "line": 143,
+          "called": [
+            "Story",
+            "WATCHER",
+            "Watching",
+            "Weather",
+            "address",
+            "args",
+            "hex",
+            "is_over",
+            "join",
+            "load",
+            "open",
+            "path",
+            "roll",
+            "write"
+          ]
+        },
+        {
+          "kind": "fn",
+          "name": "mine",
+          "line": 177,
+          "called": [
+            "BLOCK",
+            "L1",
+            "Weather",
+            "is_over",
+            "json",
+            "lock",
+            "roll",
+            "strikes",
+            "tell"
+          ]
+        },
+        {
+          "kind": "fn",
+          "name": "survives",
+          "line": 190,
+          "called": [
+            "Story",
+            "Weather"
+          ]
+        },
+        {
+          "kind": "struct",
+          "name": "End",
+          "line": 192,
+          "called": [
+            "Weather"
+          ]
+        },
+        {
+          "kind": "impl",
+          "name": "Drop for End<'_>",
+          "line": 193,
+          "called": [
+            "End",
+            "_"
+          ]
+        },
+        {
+          "kind": "fn",
+          "name": "drop",
+          "line": 194,
+          "called": [
+            "End",
+            "lock",
+            "mine",
+            "over",
+            "wait_for",
+            "watch"
+          ]
+        },
+        {
+          "kind": "fn",
+          "name": "a_storm_changes_nothing",
+          "line": 215,
+          "called": [
+            "FINAL",
+            "NODE",
+            "STAND_BLOCKS",
+            "WATCHER",
+            "Weather",
+            "address",
+            "beacon",
+            "bond",
+            "cheat",
+            "claimed",
+            "enrich",
+            "head",
+            "inbox",
+            "is_locked",
+            "jump_to",
+            "key",
+            "lock",
+            "marker",
+            "mine_to",
+            "over",
+            "parse",
+            "path",
+            "period_closes",
+            "seed",
+            "settled",
+            "survives",
+            "truth",
+            "watcher",
+            "way"
+          ]
+        }
+      ]
+    },
+    {
+      "module": "runtime::knomosis-l1::tests::live_claims",
+      "path": "runtime/knomosis-l1/tests/live_claims.rs",
+      "declaration_count": 6,
+      "declarations": [
+        {
+          "kind": "mod",
+          "name": "claims",
+          "line": 22,
+          "called": []
+        },
+        {
+          "kind": "mod",
+          "name": "host",
+          "line": 24,
+          "called": []
+        },
+        {
+          "kind": "mod",
+          "name": "live",
+          "line": 26,
+          "called": [
+            "FINAL",
+            "L1",
+            "POLL",
+            "STAND_BLOCKS",
+            "Story",
+            "claims",
+            "key",
+            "period_closes",
+            "wait_for"
+          ]
+        },
+        {
+          "kind": "const",
+          "name": "LITTLE_GAS",
+          "line": 41,
+          "called": []
+        },
+        {
+          "kind": "fn",
+          "name": "watch",
+          "line": 45,
           "called": [
             "ActionKey",
+            "L1",
             "POLL",
             "acting",
             "address",
@@ -40930,175 +41453,34 @@
         },
         {
           "kind": "fn",
-          "name": "enrich",
-          "line": 77,
-          "called": [
-            "Address",
-            "ETHER",
-            "balance",
-            "hex",
-            "json",
-            "tell"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "jump_to",
-          "line": 84,
-          "called": [
-            "Value",
-            "as_bytes",
-            "as_str",
-            "call",
-            "find",
-            "hex",
-            "join",
-            "json",
-            "node",
-            "number",
-            "read",
-            "state"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "lock",
-          "line": 114,
-          "called": [
-            "ActionKey",
-            "CHAIN",
-            "address",
-            "ask",
-            "call_data",
-            "key",
-            "next",
-            "send"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "is_locked",
-          "line": 121,
-          "called": [
-            "CHAIN",
-            "ask",
-            "bond",
-            "word"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "claimed",
-          "line": 126,
-          "called": [
-            "CHAIN",
-            "as_str",
-            "bond",
-            "call",
-            "contract",
-            "hex",
-            "json",
-            "logs",
-            "node",
-            "word"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "claim",
-          "line": 138,
-          "called": [
-            "ActionKey",
-            "BLOB_BYTES",
-            "CHAIN",
-            "Fees",
-            "Transaction",
-            "Value",
-            "Word",
-            "address",
-            "as_str",
-            "blob",
-            "bond",
-            "call",
-            "call_data",
-            "claimed",
-            "contract",
-            "count",
-            "elements",
-            "fees",
-            "hash",
-            "hex",
-            "json",
-            "key",
-            "node",
-            "number",
-            "signed",
-            "start",
-            "transaction",
-            "wait_for",
-            "word"
-          ]
-        },
-        {
-          "kind": "fn",
           "name": "only_true_roots_settle",
-          "line": 186,
+          "line": 54,
           "called": [
-            "ACCOUNT",
-            "CHAIN",
             "FINAL",
             "LITTLE_GAS",
-            "PERIOD_TURNS",
-            "RootsRequest",
             "STAND_BLOCKS",
-            "Segment",
-            "USED",
-            "Word",
-            "account",
-            "address",
-            "answer",
             "ask",
             "at",
-            "binary",
             "bond",
-            "claim",
+            "cheat",
             "claimed",
-            "element",
-            "elements",
-            "enrich",
-            "find",
-            "follow",
             "head",
             "inbox",
-            "index",
             "is_locked",
-            "join",
             "json",
             "jump_to",
             "key",
-            "len",
             "lock",
             "marker",
             "mine_to",
-            "node",
             "path",
-            "payload",
             "period_closes",
-            "place",
-            "process",
-            "production_binary",
-            "push",
-            "query",
-            "root",
+            "settled",
             "slots",
             "start",
-            "start_of",
-            "take",
             "tell",
-            "text",
             "truth",
             "turn",
-            "turns",
             "until",
             "wait_for",
             "watch",
@@ -41960,6 +42342,7 @@
             "join",
             "key",
             "lock",
+            "mine",
             "path",
             "payload",
             "place",
