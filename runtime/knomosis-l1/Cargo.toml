@@ -1,0 +1,41 @@
+# Knomosis  - A Societal Kernel
+# Copyright (C) 2026  Adam Hall
+# This program comes with ABSOLUTELY NO WARRANTY.
+# This is free software, and you are welcome to redistribute it
+# under certain conditions. See: https://github.com/swva-technologies/Knomosis/blob/main/LICENSE
+
+[package]
+name = "knomosis-l1"
+description = "Tells the ledger what L1's inbox has of each turn, and posts the turns of a sequencer's seat."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+knomosis-action = { path = "../knomosis-action" }
+knomosis-blob = { path = "../knomosis-blob" }
+knomosis-cli-common = { workspace = true }
+knomosis-kernel-process = { path = "../knomosis-kernel-process" }
+hex = { workspace = true }
+serde_json = { workspace = true }
+sha3 = { workspace = true }
+thiserror = { workspace = true }
+tracing = { workspace = true }
+
+[dev-dependencies]
+knomosis-event-stream = { path = "../knomosis-event-stream" }
+knomosis-host = { path = "../knomosis-host" }
+proptest = { workspace = true }
+tempfile = { workspace = true }
+
+[lints.clippy]
+all = { level = "warn", priority = -1 }
+pedantic = { level = "warn", priority = -1 }
+
+[lints.rust]
+missing_docs = "warn"
+unreachable_pub = "warn"
+unsafe_code = "forbid"

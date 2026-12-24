@@ -196,7 +196,7 @@ def entryAt (s : L1Inbox) (turn slot : Nat) : ListEntry :=
     match depositAt turn (slot - s.queueEnd turn) s.deposits with
     | some id => .deposit id
     | none => .posted []
-  else .posted ((s.postedIn turn).drop (slot - s.entriesEnd turn))
+  else .posted (blobRest (s.postedIn turn) (slot - s.entriesEnd turn))
 
 /-- How many slots a turn has. -/
 def slotsOf (s : L1Inbox) (turn : Nat) : Nat := s.entriesEnd turn + (s.postedIn turn).length

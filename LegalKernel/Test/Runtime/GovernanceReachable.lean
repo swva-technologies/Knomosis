@@ -57,11 +57,11 @@ def treasuryClosed : TestCase := {
     for action in [Action.transfer 0 t 7 1, .withdraw 0 t 1 Bridge.EthAddress.zero, .burn 0 t 1,
         .reserveSwap 0 1 t 1 0 7, .replaceKey t .empty, .registerIdentity t .empty] do
       let st : SignedAction := ⟨action, 7, 0, default⟩
-      assertEq 0 (runtimeFoldLogged roomCfg ⟨0, roomGenesis⟩ [st]).length s!"kind {action.tag}"
+      assertEq 0 (runtimeFoldLogged roomCfg ⟨0, roomGenesis⟩ [(0, st)]).length s!"kind {action.tag}"
     -- The control: the same transfer into the treasury is accepted.
     let genesis := { roomGenesis with base := setBalance roomGenesis.base 0 7 5 }
-    assertEq 1 (runtimeFoldLogged roomCfg ⟨0, genesis⟩ [⟨.transfer 0 7 t 1, 7, .signed 0 default⟩]).length
-      "a payment into it"
+    let payment : LedgerAction := ⟨.transfer 0 7 t 1, 7, .signed 0 default⟩
+    assertEq 1 (runtimeFoldLogged roomCfg ⟨0, genesis⟩ [(0, payment)]).length "a payment into it"
 }
 
 /-- The steps the verifier's witnesses are about take effect: neither is
@@ -79,14 +79,14 @@ def witnessSteps : TestCase := {
 def apiPins : TestCase := {
   name := "GL.2, GL.3: API stability"
   body := do
-    let _ : ∀ (cfg : RuntimeConfig) (p : ReplayPoint) (log : List LedgerAction),
+    let _ : ∀ (cfg : RuntimeConfig) (p : ReplayPoint) (log : List (Nat × LedgerAction)),
         ((runtimeFoldLogged cfg p log).filterMap ballotKey).Nodup := @vote_counted_once
-    let _ : ∀ (cfg : RuntimeConfig) (p : ReplayPoint) (log : List LedgerAction),
+    let _ : ∀ (cfg : RuntimeConfig) (p : ReplayPoint) (log : List (Nat × LedgerAction)),
         p.state.governance = .empty → ∀ {room : RoomId} {n : ProposalId} {pr : Proposal},
         (runtimeFold cfg p log).state.governance.proposal? room n = some pr → ∀ c : Choice,
         pr.count c = ((runtimeFoldLogged cfg p log).filter (isBallot room n c)).length :=
       @tally_eq_votes_cast
-    let _ : ∀ (cfg : RuntimeConfig) (p : ReplayPoint) (log : List LedgerAction),
+    let _ : ∀ (cfg : RuntimeConfig) (p : ReplayPoint) (log : List (Nat × LedgerAction)),
         p.state.governance = .empty → ∀ {room : RoomId} {n : ProposalId} {pr : Proposal},
         (runtimeFold cfg p log).state.governance.proposal? room n = some pr →
         pr.outcome = .enacted →
@@ -95,7 +95,7 @@ def apiPins : TestCase := {
           pr.rule.thresholdBps.toNat * (pr.count .approve + pr.count .reject)
             < 10000 * pr.count .approve ∧
           pr.rule.minApprovals.toNat ≤ pr.count .approve := @enacted_requires_quorum
-    let _ : ∀ (cfg : RuntimeConfig) (p : ReplayPoint) (log : List LedgerAction),
+    let _ : ∀ (cfg : RuntimeConfig) (p : ReplayPoint) (log : List (Nat × LedgerAction)),
         p.state.governance = .empty → ∀ room : RoomId, room < firstTreasury → ∀ r : ResourceId,
         let paid := (runtimeFoldLogged cfg p log).filterMap (payoutFrom room r)
         getBalance p.state.base r (treasuryOf room)
@@ -105,7 +105,7 @@ def apiPins : TestCase := {
           ∀ x ∈ paid, ∃ pr,
             (runtimeFold cfg p log).state.governance.proposal? room x.1 = some pr ∧
             pr.outcome = .enacted := @treasury_outflow_requires_enactment
-    let _ : ∀ (cfg : RuntimeConfig) (p : ReplayPoint) (log : List LedgerAction) (room : RoomId),
+    let _ : ∀ (cfg : RuntimeConfig) (p : ReplayPoint) (log : List (Nat × LedgerAction)) (room : RoomId),
         p.state.registry[treasuryOf room]? = none →
         (runtimeFold cfg p log).state.registry[treasuryOf room]? = none := @treasury_keyless
     pure ()

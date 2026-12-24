@@ -5,46 +5,36 @@
 // This is free software, and you are welcome to redistribute it
 // under certain conditions. See: https://github.com/swva-technologies/Knomosis/blob/main/LICENSE
 
-//! G3.5 `GET /v1/events/stream` streaming core — the live Server-Sent-Events
-//! engine atop the G3.4 fan-out.
+//! `GET /v1/events/stream`: every entry with events as soon as the host has
+//! run it, as Server-Sent Events.  Three messages, each with an `id` to
+//! resume from:
 //!
-//! Unlike every other endpoint (which returns a `RouteOutcome` the IO shell
-//! writes), an SSE stream is open-ended, so the [`crate::http::conn`] handler
-//! **hijacks the connection** and hands the raw (timeout-armed) socket writer
-//! to [`run_one_stream`] on its own thread.  This module owns the
-//! transport-neutral streaming logic — the response head, resume
-//! classification, and the per-client dispatch — driven identically over a
-//! plaintext `TcpStream` and a `rustls` `StreamOwned`.
+//! - `entry`: a log entry and its events.
+//! - `final`: every entry up to `seq` is final.
+//! - `back`: forget the entries after `seq`; what replaces them follows.
 //!
-//! Resume precedence (§3.5): the `Last-Event-ID` header over the `since`
-//! query (decoded by [`parse_resume`]); the ring then classifies it
-//! ([`classify_resume`]) into a live stream, a `behind` steer-to-backfill,
-//! or a `truncated` error.  `Cache-Control: no-store`, any browser-CORS
-//! headers, and the auth gate (run before the hijack, in the shared core)
-//! round out the contract.
+//! A stream reads the whole log, so a client that comes back late or reads
+//! slowly loses nothing.  Each has a thread, and a write that times out ends
+//! it.
 
 use std::io::Write;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::Arc;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
-use crate::events::fanout::dispatch::{
-    run_stream, write_stream_error, StreamConfig, StreamEnd, StreamStart,
-};
-use crate::events::fanout::resume::{classify_resume, parse_resume, ResumeAction};
-use crate::events::fanout::FanoutState;
+use serde_json::json;
 
-/// The per-client ring poll cadence while a stream is caught up.
-const STREAM_POLL: Duration = Duration::from_millis(100);
+use crate::events::decode::render_entry;
+use crate::index::{Index, Marks};
+
+/// How many entries are read at a time.
+const CHUNK: usize = 256;
+
+/// How long a stream sleeps at most before it looks at the shutdown flag.
+const NAP: Duration = Duration::from_secs(1);
 
 /// An RAII reservation of one live-SSE-stream slot, bounded by the configured
-/// `--sse` `max_streams`.  [`StreamSlot::try_acquire`] increments the shared
-/// `active_streams` counter and returns the guard, or `None` when the cap is
-/// already reached (the caller answers `503`); the guard's `Drop` decrements
-/// the counter, so a slot is released on **every** exit path — a clean close,
-/// an eviction, a fault, *or* a failed thread spawn.  Acquired by
-/// [`crate::http::conn`]'s stream path (over either transport) so both honour
-/// the same single capacity bound.
+/// `--sse-max-streams`.  The guard's `Drop` releases it on every exit path.
 pub(crate) struct StreamSlot {
     active: Arc<AtomicUsize>,
 }
@@ -53,8 +43,6 @@ impl StreamSlot {
     /// Try to reserve a slot.  A `fetch_add` whose prior value is already at
     /// (or above) `max` is over budget, so it is immediately undone and `None`
     /// returned; otherwise the reservation stands and the guard is returned.
-    /// A transient overshoot during concurrent rejects is corrected by the
-    /// matching `fetch_sub` (lock-free admission via the atomic counter).
     pub(crate) fn try_acquire(active: &Arc<AtomicUsize>, max: usize) -> Option<Self> {
         let prev = active.fetch_add(1, Ordering::SeqCst);
         if prev >= max {
@@ -73,78 +61,152 @@ impl Drop for StreamSlot {
     }
 }
 
-/// The per-stream inputs (bundled to keep [`run_one_stream`] within the
-/// argument-count budget): the shared ring, the resume request, the SSE
-/// tunables, the shutdown flag, the correlation id, and any browser-CORS
-/// headers.  `pub(crate)` so [`crate::http::conn`] can drive the same
-/// streaming core over either transport's hijacked writer.
+/// What a stream is asked for.
 pub(crate) struct StreamRequest<'a> {
-    /// The shared fan-out ring + decode-fault flag.
-    pub(crate) fanout: &'a FanoutState,
-    /// The `since` cursor (absent ⇒ `Last-Event-ID` / live tail).
+    pub(crate) index: &'a Index,
+    /// The entry the client has read up to; the newest if it does not say.
     pub(crate) since: Option<u64>,
-    /// The repeatable event-type filter (empty = all).
+    /// The types of events to send, or none for all.
     pub(crate) types: &'a [String],
-    /// The `Last-Event-ID` header value, if present.
+    /// The `Last-Event-ID` header, which goes before `since`.
     pub(crate) last_event_id: Option<&'a str>,
-    /// The SSE fan-out tunables (lag bound, heartbeat, poll cadence).
-    pub(crate) sse: &'a crate::config::SseConfig,
-    /// The process-wide shutdown flag (a clean `server_shutdown` close).
+    /// The longest silence.
+    pub(crate) heartbeat: Duration,
     pub(crate) shutdown: &'a AtomicBool,
     /// The per-request correlation id (stamped on the SSE head).
     pub(crate) request_id: &'a str,
-    /// Browser-CORS response headers to stamp on the SSE head (empty when CORS
-    /// is disabled or the origin is not allowed).
+    /// Browser-CORS response headers to stamp on the SSE head.
     pub(crate) cors_headers: &'a [(&'static str, String)],
 }
 
-/// Write the SSE response head, classify the resume point, then either
-/// stream live records or emit the terminal `behind` / `truncated` error.
-/// `pub(crate)` so [`crate::http::conn`]'s stream path shares one streaming
-/// implementation across both transports.
-pub(crate) fn run_one_stream<W: Write>(writer: &mut W, request: &StreamRequest) -> StreamEnd {
-    if write_sse_head(writer, request.request_id, request.cors_headers).is_err() {
-        return StreamEnd::Disconnected; // the client hung up before we could respond
-    }
-    let point = parse_resume(request.last_event_id, request.since);
-    // `upstream_oldest = None`: the SSE path steers a behind-ring cursor to
-    // the backfill (`behind`), never an SSE `truncated` (finding #7).
-    let action = {
-        let ring = request.fanout.ring();
-        classify_resume(&ring, point, None)
+/// Why a stream ended.
+#[derive(Debug, thiserror::Error)]
+pub(crate) enum StreamEnd {
+    /// The client is gone or has stopped reading.
+    #[error("the client is gone: {0}")]
+    Disconnected(#[from] std::io::Error),
+    /// The gateway is stopping.
+    #[error("the gateway is stopping")]
+    Shutdown,
+    /// The index could not be read.
+    #[error("the index could not be read: {0}")]
+    Index(String),
+}
+
+/// Write the response head, then stream until the client leaves, the gateway
+/// stops, or the index fails.
+pub(crate) fn run_one_stream<W: Write>(writer: &mut W, request: &StreamRequest<'_>) -> StreamEnd {
+    let Err(end) = stream(writer, request);
+    let error = match &end {
+        StreamEnd::Disconnected(_) => return end,
+        StreamEnd::Shutdown => "server_shutdown",
+        StreamEnd::Index(_) => "read_failed",
     };
-    match action {
-        ResumeAction::Stream(_) | ResumeAction::LiveTail => {
-            let start = match action {
-                ResumeAction::Stream(cursor) => StreamStart::After(cursor),
-                // Left unresolved on purpose: `run_stream` re-reads the ring
-                // under its own lock and picks up the newest record once one
-                // exists.  See `ResumeAction::LiveTail`.
-                _ => StreamStart::LiveTail,
-            };
-            let config = StreamConfig {
-                max_client_lag: request.sse.max_client_lag,
-                heartbeat: Duration::from_secs(request.sse.heartbeat_secs),
-                poll: STREAM_POLL,
-            };
-            run_stream(
-                writer,
-                request.fanout,
-                start,
-                request.types,
-                &config,
-                request.shutdown,
-            )
+    let data = json!({ "error": error });
+    let _ = write!(writer, "event: error\ndata: {data}\n\n").and_then(|()| writer.flush());
+    end
+}
+
+fn stream<W: Write>(
+    writer: &mut W,
+    request: &StreamRequest<'_>,
+) -> Result<std::convert::Infallible, StreamEnd> {
+    write_sse_head(writer, request.request_id, request.cors_headers)?;
+    let events = |after| {
+        let read = request.index.events(after, CHUNK);
+        read.map_err(|e| StreamEnd::Index(e.to_string()))
+    };
+    // What the client has, and has been told is final.
+    let view = request.index.view();
+    let now = view.map_err(|e| StreamEnd::Index(e.to_string()))?.marks();
+    let mut at = resume_point(request.last_event_id, request.since, now);
+    let mut told_final = None;
+    let mut wrote = Instant::now();
+    loop {
+        if request.shutdown.load(Ordering::Relaxed) {
+            return Err(StreamEnd::Shutdown);
         }
-        ResumeAction::Behind { oldest_seq } => {
-            let _ = write_stream_error(writer, "behind", Some(oldest_seq));
-            StreamEnd::Evicted
+        let (entries, now, version) = events(at.seq)?;
+        if at.generation != now.generation {
+            at.generation = now.generation;
+            if at.settled < at.seq {
+                at.seq = at.settled;
+                write_mark(writer, "back", at, at.seq)?;
+                continue;
+            }
         }
-        ResumeAction::Truncated => {
-            let _ = write_stream_error(writer, "truncated", None);
-            StreamEnd::Evicted
+        let all = entries.len() < CHUNK;
+        let mut written = false;
+        for (seq, entry) in entries {
+            at.seq = seq;
+            at.settled = at.settled.max(seq.min(now.settled));
+            let events = render_entry(seq, &entry, request.types)
+                .map_err(|e| StreamEnd::Index(e.to_string()))?;
+            if !events.is_empty() {
+                let data = json!({ "seq": seq.to_string(), "events": events });
+                write!(writer, "id: {at}\nevent: entry\ndata: {data}\n\n")?;
+                written = true;
+            }
+        }
+        let settled = at.settled.max(now.settled);
+        if all && told_final != Some(settled) {
+            told_final = Some(settled);
+            at.settled = settled;
+            write_mark(writer, "final", at, settled)?;
+            written = true;
+        }
+        if !written && request.heartbeat <= wrote.elapsed() {
+            // A comment, which leaves the client's `id` alone.
+            write!(writer, ":\n\n")?;
+            written = true;
+        }
+        if written {
+            writer.flush()?;
+            wrote = Instant::now();
+        }
+        if all {
+            request.index.wait(version, NAP.min(request.heartbeat));
         }
     }
+}
+
+fn write_mark<W: Write>(writer: &mut W, event: &str, at: Marks, seq: u64) -> std::io::Result<()> {
+    let data = json!({ "seq": seq.to_string() });
+    write!(writer, "id: {at}\nevent: {event}\ndata: {data}\n\n")
+}
+
+/// Where a client goes on.
+fn resume_point(last_event_id: Option<&str>, since: Option<u64>, now: Marks) -> Marks {
+    if let Some(id) = last_event_id.and_then(parse_id) {
+        return id;
+    }
+    match since {
+        None => now,
+        Some(seq) if seq <= now.settled => Marks {
+            seq,
+            settled: seq,
+            ..now
+        },
+        // The client does not say whose entries it has past the final mark.
+        // No list has the number 0.
+        Some(seq) => Marks {
+            seq,
+            generation: 0,
+            ..now
+        },
+    }
+}
+
+/// Read an `id` of this stream.
+fn parse_id(id: &str) -> Option<Marks> {
+    let mut numbers = id.trim().split('.').map(str::parse);
+    let mut number = || numbers.next()?.ok();
+    let marks = Marks {
+        seq: number()?,
+        settled: number()?,
+        generation: number()?,
+    };
+    numbers.next().is_none().then_some(marks)
 }
 
 /// Write the raw HTTP/1.1 SSE response head over the hijacked socket: a

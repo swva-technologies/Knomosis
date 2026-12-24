@@ -132,7 +132,6 @@ import LegalKernel.Test.Gen.StepCorpus
 import LegalKernel.Test.Runtime.GenesisKeySidecar
 import LegalKernel.Test.Runtime.LogConfig
 import LegalKernel.Test.Runtime.BridgeAdmission
-import LegalKernel.Test.Runtime.ExtractEvents
 import LegalKernel.Test.Runtime.Serve
 import LegalKernel.Test.Bridge.VerifyAdaptor
 import LegalKernel.Test.Bridge.HashAdaptor
@@ -147,8 +146,6 @@ import LegalKernel.Test.Bridge.GasPoolPolicy
 import LegalKernel.Test.Bridge.AmmReservePolicy
 import LegalKernel.Test.Bridge.PoolDrainBound
 import LegalKernel.Test.Bridge.RuntimePoolDrain
-import LegalKernel.Test.Bridge.ReceiptVerifiedClaim
-import LegalKernel.Test.Bridge.Ingest
 import LegalKernel.Test.Bridge.State
 import LegalKernel.Test.Bridge.Admissible
 import LegalKernel.Test.Bridge.Accounting
@@ -161,9 +158,9 @@ import LegalKernel.Test.Bridge.CrossCheck.EcdsaVerify
 import LegalKernel.Test.Bridge.CrossCheck.Keccak256
 import LegalKernel.Test.Bridge.CrossCheck.DepositReceiptHash
 import LegalKernel.Test.Bridge.CrossCheck.DepositFeeSplit
-import LegalKernel.Test.Bridge.CrossCheck.Ingest
 import LegalKernel.Test.Bridge.CrossCheck.SigningInput
 import LegalKernel.Test.Bridge.CrossCheck.BlobSlots
+import LegalKernel.Test.Bridge.CrossCheck.InboxLog
 import LegalKernel.Test.Bridge.CrossCheck.InboxQueue
 import LegalKernel.Test.Bridge.CrossCheck.SequencerSeats
 import LegalKernel.Test.Bridge.CrossCheck.AmmMath
@@ -230,7 +227,7 @@ def runHashSuites : IO Nat := do
     Bridge.CrossCheck.DepositReceiptHash.tests)
   failed := failed + (← runAll "crosscheck-deposit-fee-split"
     Bridge.CrossCheck.DepositFeeSplit.tests)
-  failed := failed + (← runAll "crosscheck-ingest" Bridge.CrossCheck.Ingest.tests)
+  failed := failed + (← runAll "crosscheck-inbox-log" Bridge.CrossCheck.InboxLog.tests)
   failed := failed + (← runAll "crosscheck-signing-input" Bridge.CrossCheck.SigningInput.tests)
   failed := failed + (← runAll "crosscheck-blob-slots" Bridge.CrossCheck.BlobSlots.tests)
   failed := failed + (← runAll "crosscheck-inbox-queue" Bridge.CrossCheck.InboxQueue.tests)
@@ -375,8 +372,6 @@ def runSuites : IO UInt32 := do
                                     Runtime.LogConfigTests.tests)
   failed := failed + (← runAll "runtime-bridge-admission"
                                     Runtime.BridgeAdmission.tests)
-  failed := failed + (← runAll "runtime-extract-events"
-                                    Runtime.ExtractEvents.tests)
   failed := failed + (← runAll "runtime-serve"                 Runtime.Serve.tests)
   failed := failed + (← runAll "property-encoding"
                                     Properties.Encoding.tests)
@@ -408,10 +403,6 @@ def runSuites : IO UInt32 := do
   failed := failed + (← runAll "bridge-pool-drain-bound"
                                     Bridge.PoolDrainBoundTests.tests)
   failed := failed + (← runAll "bridge-runtime-pool-drain" Bridge.RuntimePoolDrainTests.tests)
-  failed := failed + (← runAll "bridge-receipt-verified-claim"
-                                    Bridge.ReceiptVerifiedClaimTests.tests)
-  failed := failed + (← runAll "bridge-ingest"
-                                    Bridge.IngestTests.tests)
   failed := failed + (← runAll "bridge-state"
                                     Bridge.StateTests.tests)
   failed := failed + (← runAll "bridge-admissible"

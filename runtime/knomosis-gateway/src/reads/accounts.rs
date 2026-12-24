@@ -9,40 +9,52 @@
 //! wallet needs before it can sign: its account, the address whose
 //! signatures that account accepts now, and the next nonce.
 //!
-//! The address asked for and the signer differ after a key replacement:
-//! the account registered for an address stays its account, but answers
-//! to the new key.
+//! L1's inbox gives an address its account, so L1 is asked for it.  The
+//! ledger's keys do not say whose an account is: its owner can have any key
+//! sign for it, a stranger's public one included.
 
-use knomosis_indexer::account::{address_key, address_of, nonce_key, public_key_key};
+use knomosis_indexer::account::{address_of, nonce_key, public_key_key};
+use knomosis_l1::inbox::Accounts;
 use knomosis_storage::storage::StorageSnapshot;
 use serde_json::{json, Value};
 
 use crate::events::decode::hex;
 use crate::http::RouteOutcome;
+use crate::index::Index;
+use crate::problem::Problem;
 use crate::reads::{absent, cell, u64_cell, view};
-use crate::state::ReadState;
 
 /// `GET /v1/actors/{actor}`.  An account without a key has no signer, and
 /// one that has not acted yet starts at nonce `"0"`.
 #[must_use]
-pub fn actor_account(reads: &ReadState, actor: u64) -> RouteOutcome {
-    view(reads, |snap, _| account(snap, actor))
+pub fn actor_account(index: &Index, actor: u64) -> RouteOutcome {
+    view(index, |snap, _| account(snap, actor))
 }
 
-/// `GET /v1/addresses/{address}` — the account registered for an L1
-/// address, or `404` while there is none.
+/// `GET /v1/addresses/{address}` — the account of an L1 address, `404`
+/// while L1's inbox has given it none, or `503` if L1 does not say.
 #[must_use]
-pub fn address_account(reads: &ReadState, address: &[u8; 20]) -> RouteOutcome {
-    view(reads, |snap, _| {
-        let owner = address_key(address);
-        if cell(snap, &owner)?.is_none() {
-            return Err(absent(format!(
-                "no account is registered for {}",
-                hex(address)
-            )));
+pub fn address_account(
+    index: &Index,
+    accounts: Option<&Accounts>,
+    address: &[u8; 20],
+) -> RouteOutcome {
+    let unavailable = |detail: String| {
+        Problem::new("accounts-unavailable", "Accounts Unavailable", 503)
+            .with_detail(detail)
+            .into_outcome()
+    };
+    let Some(accounts) = accounts else {
+        return unavailable("the gateway was started without --l1-rpc and --inbox".to_owned());
+    };
+    match accounts.of(address) {
+        Ok(Some(actor)) => actor_account(index, actor),
+        Ok(None) => absent(format!("{} has no account", hex(address))),
+        Err(e) => {
+            tracing::warn!(error = %e, "L1 does not say which account an address has");
+            unavailable("the L1 node does not answer".to_owned())
         }
-        account(snap, u64_cell(snap, &owner)?)
-    })
+    }
 }
 
 /// The OpenAPI `Account` schema.
@@ -58,8 +70,9 @@ fn account(snap: &dyn StorageSnapshot, actor: u64) -> Result<Value, RouteOutcome
 #[cfg(test)]
 mod tests {
     use super::{actor_account, address_account};
+    use crate::mock_l1::MockL1;
     use crate::reads::testing::{body, index};
-    use knomosis_indexer::account::{address_key, nonce_key, public_key_key};
+    use knomosis_indexer::account::{nonce_key, public_key_key};
     use serde_json::json;
 
     /// The generator, which is the public key of private key 1.
@@ -72,7 +85,6 @@ mod tests {
     #[test]
     fn an_address_finds_its_account_and_who_signs_for_it() {
         let (_dir, _writer, reads) = index(&[
-            (&address_key(&[7; 20]), &4u64.to_be_bytes()),
             (&public_key_key(4), &KEY),
             (&nonce_key(4), &12u64.to_be_bytes()),
         ]);
@@ -80,16 +92,23 @@ mod tests {
             "actorId": "4",
             "signerAddress": "0x7e5f4552091a69125d5dfcb7b8c2659029395bdf",
             "nextNonce": "12",
-            "seq": "42",
+            "seq": "42", "finalSeq": "42", "confirming": false,
         });
-        assert_eq!(body(&address_account(&reads, &[7; 20])), account);
+        let l1 = MockL1::start(&[([7; 20], 4)]).unwrap();
+        let ask = |address| address_account(&reads, Some(l1.accounts()), &address);
+        assert_eq!(body(&ask([7; 20])), account);
         assert_eq!(body(&actor_account(&reads, 4)), account);
         assert_eq!(
             body(&actor_account(&reads, 5)),
-            json!({"actorId": "5", "signerAddress": null, "nextNonce": "0", "seq": "42"})
+            json!({"actorId": "5", "signerAddress": null, "nextNonce": "0", "seq": "42", "finalSeq": "42", "confirming": false})
         );
-        let o = address_account(&reads, &[8; 20]);
+        let o = ask([8; 20]);
         assert_eq!(o.status, 404);
-        assert!(o.body.contains("no account is registered for 0x0808"));
+        assert!(o.body.contains("0808 has no account"));
+        // Without L1 there is no answer.
+        assert_eq!(address_account(&reads, None, &[7; 20]).status, 503);
+        let gone = l1.accounts().clone();
+        drop(l1);
+        assert_eq!(address_account(&reads, Some(&gone), &[7; 20]).status, 503);
     }
 }

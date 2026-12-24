@@ -45,8 +45,7 @@ Design notes:
       * `replaceKey`       — bridge-actor-signed key rotations on
                              behalf of registered identities.
       * `registerIdentity` — first-time identity registrations
-                             (Workstream B's L1 → Knomosis translator
-                             flow; see `Bridge.Ingest`).
+                             (to be deleted, REM-10).
       * `deposit`          — Workstream C L1 → L2 deposit credits.
       * `depositWithFee`   — Workstream GP user-chosen-fee deposit
                              credits (frozen index 19).

@@ -29,7 +29,7 @@ contribution is the proved chain from a published state root to a
 dispute's verdict.  Around it: an Ethereum L2 (Solidity
 bridge, an inbox for actions, bonded claims about state roots and a
 refuter that deletes a false one in one transaction), a Rust host runtime
-(host, L1 ingest, event subscription, indexer, gateway) and the Lex law
+(host with its event stream, L1 follower, indexer, gateway) and the Lex law
 language.
 
 The active work is `docs/planning/remediation_plan.md`: post-audit
@@ -102,7 +102,7 @@ cd solidity && make deploy-sepolia        # REAL broadcast: see docs/sepolia_dep
 ./scripts/verify_secp256k1_link.sh [--check]  # verifier link proof + SHA-256 pin
 ./scripts/verify_keccak_link.sh [--check]     # hash-adaptor link proof + SHA-256 pin
 ./scripts/verify_release_crypto.sh        # both adaptors in one binary (release gate)
-python3 scripts/economic_simulation.py    # incentive envelope (IC-6, IC-7)
+python3 scripts/economic_simulation.py    # incentive envelope (IC-7)
 
 # Rust (runtime/README.md; toolchain pinned in runtime/rust-toolchain.toml).
 cd runtime && cargo build --workspace --all-targets
@@ -198,7 +198,6 @@ so `#print axioms` stays within `propext`, `Classical.choice`,
    `CollisionFreeOn` is satisfiable: `Meta/HashWitnesses.lean` exhibits
    a 32-byte hash that meets it on each headline's own set.
 
-`l1GasReceiptVerifier` and `l1EthBoldRateOracle` are `opaque` too.
 
 ## Working with large files and agents
 
@@ -428,7 +427,7 @@ modifying any non-TCB property needs one reviewer.
 | RH, GW | Rust host runtime; HTTP/JSON + SSE gateway | Complete; G2.1c submit pipelining frozen until M4 |
 | SB, AX | L2 AMM; L1-AMM excision (the L2 pool is the one venue; `Action` 8–11, 17, 18, 23 and `Event` 5–7, 13–15, 21 are permanent holes) | Complete |
 | CA, EI | Chain-level bridge accounting; encoder injectivity | Complete; accounting over runtime traces is plan workstream CB |
-| GP, FQ | Gas pool, budgets, AMM; fair queuing | GP.10 ratification open; the GP.8.5 v2 receipt gate is built, not wired (AD.7) |
+| GP, FQ | Gas pool, budgets, AMM; fair queuing | GP.10 ratification open |
 | AR | Audit remediation | In progress: 126 findings (audits 19 to 22): 103 closed, 5 superseded, 8 accepted, 10 open (2 critical, high or major), each open one owned by a plan unit; generated from `docs/audits/register.yaml` |
 | — | Post-audit remediation (`docs/planning/remediation_plan.md`) | Phase 0 complete; Phase 1 in progress; M1 to M5 ahead |
 | 7 | Genesis Plan phase 7: advanced capabilities | Frozen until M4 |
@@ -460,14 +459,14 @@ every match.  Commit messages are out of scope.
 ## Current development status
 
 The version (`kernelVersion` in `LegalKernel.lean`, mirrored from
-`lakefile.lean`, currently `0.14.32`) is the single build identifier,
+`lakefile.lean`, currently `0.14.37`) is the single build identifier,
 surfaced by `knomosis info`.  Approximate test counts (only monotonic
 growth is expected; nothing pins them):
 
 | Surface | Tests | Canonical query |
 |---------|-------|-----------------|
 | Lean | ~2 320 in 154 suites | `lake test` |
-| Rust | ~2 130 across 14 crates | `cd runtime && cargo test --workspace` |
+| Rust | ~2 130 across 15 crates | `cd runtime && cargo test --workspace` |
 | Solidity | ~630 in 53 forge suites | `cd solidity && forge test` |
 
 A bare `lake test` runs on the FALLBACK hash, where the hash-dependent

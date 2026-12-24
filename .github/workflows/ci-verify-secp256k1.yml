@@ -15,7 +15,7 @@
 # genuinely distinguishes production from fallback, not vacuously).
 #
 # All orchestration lives in `scripts/verify_secp256k1_link.sh`; this
-# workflow just provisions lean + rust and runs it.
+# workflow just provisions lean + rust + foundry and runs it.
 
 name: CI (Verify secp256k1 Link)
 
@@ -27,7 +27,12 @@ on:
       - 'runtime/knomosis-verify-secp256k1/**'
       - 'runtime/knomosis-hash-keccak256/**'
       - 'runtime/knomosis-host/**'
-      - 'runtime/knomosis-l1-ingest/**'
+      - 'runtime/knomosis-action/**'
+      - 'runtime/knomosis-kernel-process/**'
+      - 'runtime/knomosis-l1/**'
+      - 'runtime/knomosis-blob/**'
+      - 'solidity/src/**'
+      - 'solidity/script/**'
       - 'runtime/knomosis-verify-fallback.c'
       - 'runtime/knomosis-hash-fallback.c'
       - 'runtime/Cargo.toml'
@@ -40,6 +45,7 @@ on:
       - 'lakefile.lean'
       - 'lean-toolchain'
       - 'scripts/verify_secp256k1_link.sh'
+      - 'scripts/verify_posting.sh'
       - '.github/workflows/ci-verify-secp256k1.yml'
   push:
     branches:
@@ -48,7 +54,12 @@ on:
       - 'runtime/knomosis-verify-secp256k1/**'
       - 'runtime/knomosis-hash-keccak256/**'
       - 'runtime/knomosis-host/**'
-      - 'runtime/knomosis-l1-ingest/**'
+      - 'runtime/knomosis-action/**'
+      - 'runtime/knomosis-kernel-process/**'
+      - 'runtime/knomosis-l1/**'
+      - 'runtime/knomosis-blob/**'
+      - 'solidity/src/**'
+      - 'solidity/script/**'
       - 'runtime/knomosis-verify-fallback.c'
       - 'runtime/knomosis-hash-fallback.c'
       - 'runtime/Cargo.toml'
@@ -61,6 +72,7 @@ on:
       - 'lakefile.lean'
       - 'lean-toolchain'
       - 'scripts/verify_secp256k1_link.sh'
+      - 'scripts/verify_posting.sh'
       - '.github/workflows/ci-verify-secp256k1.yml'
   schedule:
     # Nightly at 06:30 UTC — backstop for link / symbol drift originating
@@ -90,8 +102,9 @@ jobs:
     name: secp256k1 verifier production-link (F-2)
     runs-on: ubuntu-latest
     # Budget: one Rust staticlib build (--features lean-ffi) plus two
-    # Lean `knomosis` exe links (default + production-linked).
-    timeout-minutes: 40
+    # Lean `knomosis` exe links (default + production-linked), and the
+    # contracts' build.
+    timeout-minutes: 60
     steps:
       - name: Checkout
         # actions/checkout v4.3.1 (same SHA pinned across the CI suite).
@@ -119,11 +132,47 @@ jobs:
           workspaces: runtime
           shared-key: verify-secp256k1-link
 
+      - name: Install Foundry v1.7.1
+        # Version-pinned release tarball (matches ci-solidity.yml /
+        # solidity/README.md / scripts/setup.sh's FOUNDRY_SHA256_X86); avoids a
+        # third-party action that cannot be SHA-pinned here.  `--retry` guards
+        # transient release-CDN hiccups; the SHA-256 check pins the exact
+        # artifact, and the full-path `forge --version` verifies the binary
+        # runs before any PATH dependence.
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$HOME/.foundry/bin"
+          curl -sSfL --retry 5 --retry-delay 3 --retry-connrefused https://github.com/foundry-rs/foundry/releases/download/v1.7.1/foundry_v1.7.1_linux_amd64.tar.gz -o /tmp/foundry.tar.gz
+          echo "cf7e688ed0c4c48adffca788b496076e31060b67ac5afe1e43dbb5499c20c88b  /tmp/foundry.tar.gz" | sha256sum -c -
+          tar xzf /tmp/foundry.tar.gz -C "$HOME/.foundry/bin"
+          "$HOME/.foundry/bin/forge" --version
+          echo "$HOME/.foundry/bin" >> "$GITHUB_PATH"
+
+      - name: Install solc 0.8.36
+        # foundry.toml pins `solc = "/usr/local/bin/solc"`, so forge uses
+        # this exact binary.  Install it there to match the contract's
+        # pinned compiler (and the setup in solidity/README.md).
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl -sSfL --retry 5 --retry-delay 3 --retry-connrefused https://github.com/ethereum/solidity/releases/download/v0.8.36/solc-static-linux -o /tmp/solc
+          sudo install -m 0755 /tmp/solc /usr/local/bin/solc
+          solc --version
+
+      - name: Vendor Solidity dependencies (OpenZeppelin v5.0.2 + forge-std v1.9.4)
+        # solidity/lib/* is gitignored; the verify script runs `forge
+        # test`, which needs the pinned snapshots restored first.
+        working-directory: solidity
+        run: make vendor-deps
+
       - name: Verify the production secp256k1 link flips verify-check (F-2)
         # Builds the real secp256k1 adaptor staticlib, records its SHA-256
         # (F-2a), asserts the default build's verify-check exits 1
         # (fail-closed baseline), links the adaptor and asserts
         # verify-check exits 0 (F-2b).  A green run proves the gate
-        # distinguishes production from fallback.
+        # distinguishes production from fallback.  Then the production
+        # binary runs behind the host, once for a user who arrives through
+        # L1 alone and once for a sequencer's seat on deployed contracts.
         shell: bash
         run: ./scripts/verify_secp256k1_link.sh

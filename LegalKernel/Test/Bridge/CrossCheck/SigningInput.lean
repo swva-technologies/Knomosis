@@ -23,9 +23,9 @@ over the whole width of every field.
 Three encoders answer to it.  `solidity/src/lib/SignInput.sol` rebuilds
 the digest the signature covers from the packed fields the batch leaf
 binds, beside Foundry's own EIP-712
-(`solidity/test/CrossCheck/SigningInput.t.sol`).  `knomosis-l1-ingest`'s
+(`solidity/test/CrossCheck/SigningInput.t.sol`).  `knomosis-action`'s
 `encoding.rs` writes the CBE action, the message and the signed action
-(`runtime/knomosis-l1-ingest/tests/lean_encoders.rs`).  Licio builds the
+(`runtime/knomosis-action/tests/lean_encoders.rs`).  Licio builds the
 last two in TypeScript, beside viem's EIP-712.  Each rebuilds
 every row from `(kind, fieldsHex, signer, nonce, deploymentIdHex,
 sigHex)` alone.

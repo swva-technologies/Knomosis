@@ -8,125 +8,103 @@
 -/
 
 /-
-LegalKernel.Runtime.EventStream — the per-frame event-extraction
-step backing the `knomosis extract-events` subcommand (RH-D / WU
-GP.6.3).
+LegalKernel.Runtime.EventStream: the events of a log's entries, for the
+readers of `knomosis serve` (docs/abi.md §8.2; remediation plan OP.1b).
 
-`extract-events` is a *stateful* streaming subcommand: it threads a
-running `ExtendedState` across the log frames a subscriber feeds it
-(one `LogEntry` per frame) and emits the `Events.Event` list each
-frame produces.  This module provides the single-step core; the
-stdin/stdout driver lives in `Main.lean`.
+An entry records an action and not what came of it, so its events are read
+off the states before and after it (`Events.extractEvents`), as the runtime
+does when it logs the action.  A reader takes the entries in order.  The
+state behind the last one it took is kept for it, so that going on costs one
+step an entry, and the tree of the state's cells is not needed for that.
 
-**Why a dedicated step.**  A log frame carries only a `LogEntry`
-(prevHash + signedAction), NOT the pre/post states `extractEvents`
-needs.  So the events for frame `n` can only be computed by
-reconstructing the state after frames `0..n-1` (the pre-state),
-applying frame `n`'s action (the post-state), and running
-`extractEvents` on that triple.  This is exactly the production
-runtime's `Loop.processPure` computation —
-`extractEvents esEff newState signedAction` — so the events
-`extract-events` emits are byte-identical to those the runtime
-emitted when it wrote the log.
+A reader says which log it has read by the hash of its last entry, which
+stands for all of them.  If the log has another entry there, because it now
+follows another list of L1's, the reader goes back to what is final and
+reads on from there.
 
-**Why the full admission path.**  Bridge events are read from the
-post-state (a `withdrawalRequested`'s `withdrawalId` comes from
-`BridgeState.nextWdId`), so the kernel leg alone would yield wrong
-ones.  `extractEventsStepWith` therefore reuses `replayStepWith` — the bridge-aware
-`BridgeAdmissibleWith` + `apply_bridge_admissible_with_budget` path —
-so the reconstructed post-state matches production exactly.
-
-**Verification posture.**  Like the rest of the replay family, this
-re-checks the signed action via the supplied `verify`.  The
-production binary links a real verifier; `lake test` uses
-`mockVerify` (the Lean-level `Verify` opaque returns `false`).  Non-
-TCB: an extraction bug misleads an indexer but cannot violate a
-kernel invariant.
+This module is non-TCB.
 -/
 
-import LegalKernel.Runtime.Replay
-import LegalKernel.Events.Extract
 import LegalKernel.Encoding.Event
+import LegalKernel.Events.Extract
+import LegalKernel.Runtime.HexFormat
+import LegalKernel.Runtime.History
 
 namespace LegalKernel
 namespace Runtime
 
 open LegalKernel.Authority
 open LegalKernel.Encoding
-open LegalKernel.Events
+open LegalKernel.Runtime.HexFormat
 
-/-- One event-extraction step (parameterised by the verifier and
-    deploymentId).  Reconstructs the post-state for `entry` via
-    `replayStepWith` (the production bridge-aware admission path) and
-    returns the post-state paired with the events `extractEvents`
-    derives from the `(pre, post, signedAction)` triple — exactly the
-    list `Loop.processPure` returns for the same entry.
+/-- Where a reader wants to go on. -/
+inductive EventCursor where
+  /-- At the first entry from `position` on, or at the first that is not
+      final if that comes before. -/
+  | start (position : Nat)
+  /-- Behind the first `count` entries, the last of which hashes to
+      `hash`. -/
+  | behind (count : Nat) (hash : ContentHash)
+  deriving DecidableEq
 
-    On any replay failure (chain break, inadmissible entry, post-hash
-    mismatch) the `ReplayError` propagates unchanged.
+/-- The state a reader has come to. -/
+structure EventReader where
+  /-- How many entries it has read. -/
+  count : Nat
+  /-- The hash of the last of them. -/
+  hash  : ContentHash
+  /-- The state after them. -/
+  state : ExtendedState
 
-    # Errors
+/-- How many entries one answer has at most. -/
+def eventEntries : Nat := 64
 
-    Returns the `ReplayError` from `replayStepWith` (chain /
-    admissibility / post-hash). -/
-def extractEventsStepWith
-    (verify : PublicKey → ByteArray → Signature → Bool)
-    (d : ByteArray)
-    (P : AuthorityPolicy) (cs : CommittedState) (prevHash : ContentHash)
-    (e : LogEntry) (idx : Nat) :
-    Except ReplayError (CommittedState × List Event) :=
-  match replayStepWith verify d P cs prevHash e idx with
-  | .error err => .error err
-  | .ok next => .ok (next, extractEvents cs.state next.state e.signedAction)
+/-- How many readers keep their state: more than ever read at once. -/
+def eventReaders : Nat := 4
 
-/-- `extractEventsStepWith` agrees with `replayStepWith` on the
-    post-state: the state component it returns is exactly the state
-    `replayStepWith` produces (the event list is the only addition).
-    Pins the "extraction does not perturb replay" contract. -/
-theorem extractEventsStepWith_state_eq_replayStepWith
-    (verify : PublicKey → ByteArray → Signature → Bool)
-    (d : ByteArray) (P : AuthorityPolicy) (cs : CommittedState)
-    (prevHash : ContentHash) (e : LogEntry) (idx : Nat) :
-    (extractEventsStepWith verify d P cs prevHash e idx).map Prod.fst =
-    replayStepWith verify d P cs prevHash e idx := by
-  unfold extractEventsStepWith
-  cases replayStepWith verify d P cs prevHash e idx <;> rfl
+/-- The events of `entries`, one line for each entry: its position, its hash
+    and its events, in hex with commas between.  Also the state after them. -/
+def eventLines (cfg : RuntimeConfig) (es : ExtendedState) :
+    List LogEntry → Except ReplayError (String × ExtendedState)
+  | [] => .ok ("", es)
+  | e :: rest => do
+    let .ok next := runtimeStep cfg es e.position e.action | throw (.notAdmissible e.position)
+    let events := (Events.extractEvents es next e.action).map fun event =>
+      bytesHex ⟨(Encodable.encode event).toArray⟩
+    let line := s!"\n{e.position} {bytesHex e.hash} {",".intercalate events}"
+    let (lines, last) ← eventLines cfg next rest
+    return (line ++ lines, last)
 
-/-! ## `extract-events` wire framing (RH-D / GP.6.3)
+/-- What a reader at `cursor` gets, if every entry before position `final` is
+    final: how many entries come before the answer's, `final` and the hash of
+    the entry before the answer's, then `eventLines`.  The first number is
+    another than the reader's when it has to go back.
 
-The pure byte-format helpers backing the `knomosis extract-events`
-stdin/stdout protocol (`docs/abi.md` §11.10).  Kept in this library
-module (not `Main.lean`) so they are unit-testable; the stdin/stdout
-IO driver itself lives in `Main.lean::extractEventsLoop`.  The
-big-endian convention matches the Rust `SubprocessExtractor`
-(`seq` / lengths via `to_be_bytes` / `from_be_bytes`). -/
-
-/-- Encode a `Nat` as 8 big-endian bytes (the wire `seq` width). -/
-def beU64 (n : Nat) : ByteArray :=
-  ByteArray.mk <| Array.ofFn (n := 8) (fun i => (UInt8.ofNat ((n >>> (8 * (7 - i.val))) % 256)))
-
-/-- Encode a `Nat` as 4 big-endian bytes (the wire length / count
-    width). -/
-def beU32 (n : Nat) : ByteArray :=
-  ByteArray.mk <| Array.ofFn (n := 4) (fun i => (UInt8.ofNat ((n >>> (8 * (3 - i.val))) % 256)))
-
-/-- Read a big-endian `Nat` from `len` bytes of `bs` starting at
-    `off`.  Out-of-range indices read as `0` (via `ByteArray.get!`'s
-    default); callers pass a sufficiently long buffer. -/
-def beToNat (bs : ByteArray) (off len : Nat) : Nat :=
-  (List.range len).foldl (fun acc i => acc * 256 + (bs.get! (off + i)).toNat) 0
-
-/-- Encode one `extract-events` response frame: `8-byte BE seq ‖
-    4-byte BE event-count ‖ K × (4-byte BE event-length ‖
-    Event.encode bytes)`.  Pure, so the response wire format is
-    unit-testable independent of the stdin/stdout IO driver. -/
-def encodeExtractResponse (seq : Nat) (events : List Events.Event) : ByteArray :=
-  let header := beU64 seq ++ beU32 events.length
-  events.foldl
-    (fun acc ev =>
-      let evBytes := ByteArray.mk (Encodable.encode (T := Events.Event) ev).toArray
-      acc ++ beU32 evBytes.size ++ evBytes)
-    header
+    A state far from any that is kept is not reached at once, or an action
+    would wait for it: then there is no answer yet, and asking again goes on
+    from what this kept.  -/
+def History.events (cfg : RuntimeConfig) (h : History) (readers : List EventReader)
+    (final : Nat) (cursor : EventCursor) :
+    Except ReplayError (Option String × List EventReader × History) := do
+  let count := match cursor with
+    | .start position => h.countBefore (min position final)
+    | .behind count hash =>
+      if count ≤ h.entries.size ∧ h.prevHashAt count = hash then count else h.countBefore final
+  let hash := h.prevHashAt count
+  let mine (r : EventReader) : Bool := r.count = count ∧ r.hash = hash
+  let reach := ((h.nearest (count / h.interval)).1 + 1) * h.interval
+  let (state?, h) ← match readers.find? mine with
+    | some r => pure (some r.state, h)
+    | none => do
+      let (cs, h) ← h.stateAt cfg (min count reach)
+      pure (if count ≤ reach then some cs.state else none, h)
+  let some state := state? | return (none, readers, h)
+  let entries := h.entries.extract count (count + eventEntries)
+  let (lines, last) ← eventLines cfg state entries.toList
+  let count' := count + entries.size
+  let reader : EventReader := ⟨count', h.prevHashAt count', last⟩
+  return (some (s!"{count} {final} {bytesHex hash}" ++ lines),
+    (reader :: readers.filter (! mine ·)).take eventReaders, h)
 
 end Runtime
 end LegalKernel

@@ -110,7 +110,7 @@ Lean 4 kernel (source of truth)
         │  byte-equivalent commitments + fixture-verified behaviour
         ▼
 Solidity mirror (L1 contracts)          Rust mirror (host runtime)
-  solidity/ : bridge, fault-proof,        runtime/ : network host, L1 ingest,
+  solidity/ : bridge, fault-proof,        runtime/ : network host, L1 follower,
               dispute, AMM contracts                  indexer, crypto adaptors
 ```
 
@@ -445,7 +445,7 @@ Run these gates from `runtime/` before pushing any Rust change — they mirror
 cd runtime
 cargo fmt --all -- --check                              # style gate (run first)
 cargo build --workspace --all-targets --locked          # compile gate
-cargo test --workspace --locked                          # ~2 000 tests, 14 crates
+cargo test --workspace --locked                          # ~2 000 tests, 15 crates
 cargo clippy --workspace --all-targets --locked -- -D warnings   # every lint is an error
 ```
 
@@ -542,7 +542,7 @@ Two first-party Python scripts; both run on stdlib only (no `pip install`):
 
 ```bash
 python3 scripts/regenerate_codemaps.py   # regenerate codemaps/*/codemap.json (CI gate)
-python3 scripts/economic_simulation.py   # economic-incentive simulation (IC-6, IC-7)
+python3 scripts/economic_simulation.py   # economic-incentive simulation (IC-7)
 ```
 
 - **`regenerate_codemaps.py`** is deterministic — it reads only tracked source
@@ -624,7 +624,6 @@ fail-closed property. The two gates differ in strength:
 .lake/build/bin/knomosis bootstrap /tmp/test.log
 .lake/build/bin/knomosis-replay /tmp/test.log     # reproduces the final StateHash
 .lake/build/bin/knomosis gas-pool-demo            # end-to-end unified-gas-pool deployment
-.lake/build/bin/knomosis extract-events --log /tmp/test.log < /dev/null
 ```
 
 The on-disk frame formats and the full CLI ABI are specified in
@@ -700,8 +699,7 @@ references a real on-chain token (the bridge constructor cross-checks its
 ### 10.6 L2 stack + Licio gateway bring-up
 
 `scripts/knomosis_l2_sepolia_stack.sh` reads the manifest and launches the L2
-daemons (`knomosis-host` → `knomosis-event-subscribe` → `knomosis-indexer` →
-`knomosis-gateway`, plus optional `knomosis-l1-ingest`), then prints the gateway URL + bearer token for
+daemons (`knomosis-host` → `knomosis-l1` → `knomosis-indexer` → `knomosis-gateway`), then prints the gateway URL + bearer token for
 the [Licio](https://github.com/hatter6822/Licio) BFF. Licio (a React PWA + Hono
 BFF, no chain of its own) integrates against the **gateway** HTTP/JSON + SSE API
 (`docs/api/gateway.openapi.yaml`) — reads, `POST /v1/actions` (opaque
@@ -742,9 +740,7 @@ those two files.
 - **No custom `axiom` declarations.** The kernel may use only Lean's built-ins:
   `propext`, `Classical.choice`, `Quot.sound`. `#print axioms` on any kernel
   theorem must return a subset of those three. Non-Lean assumptions are exposed
-  as `opaque` declarations (`Verify`, `hashBytes`,
-  `l1GasReceiptVerifier`, `l1EthBoldRateOracle`), never as axioms, so the
-  axiom set stays pristine.
+  as `opaque` declarations (`Verify`, `hashBytes`), never as axioms, so the axiom set stays pristine.
   Adding an `axiom` is a Genesis-Plan amendment and triggers the two-reviewer
   gate.
 
@@ -1019,10 +1015,6 @@ Selected; `LegalKernel/Test/` holds the full catalogue.
 - `encoding-injectivity` — EI.2–EI.8 injectivity ladder.
 - `bridge-gas-pool-policy` — GP.7.2 gas-pool policy characterisation.
 - `bridge-pool-drain-bound` — GP.7.3 inductive pool-drain bound.
-- `bridge-receipt-verified-claim` — GP.8.5 v2 receipt-verified
-  sequencer-reimbursement gate, both legs (the `min(cap, cost)` bound;
-  ETH wei-exact + BOLD via the OQ-GP-8b ETH→BOLD oracle + the unified
-  composer).
 - `bridge-amm-reserve-policy` — GP.11.6 AMM reserve policy.
 - `crosscheck-amm-getamountout` — GP.11.7 tri-stack `AmmMath.getAmountOut`
   fixture corpus (the swap-execution corpus went with the Workstream AX
@@ -1234,12 +1226,8 @@ each isolated behind an `opaque` declaration (**not** an axiom), so
 2. **`Runtime.Hash.hashBytes`** — the production hash function (BLAKE3 via
    `@[extern]`; FNV-1a-64 fallback for tests) is collision-resistant.
 
-Two further deployment-supplied opaques follow the same pattern for the L1
-attestation surface: `l1GasReceiptVerifier` and `l1EthBoldRateOracle`
-(`LegalKernel/Bridge/ReceiptVerifiedClaim.lean`) back receipt-verified
-sequencer claims (the latter is the OQ-GP-8b ETH→BOLD conversion-rate
-oracle for the BOLD leg). `#print axioms` confirms each
-`opaque` is a definitional black box, not an axiom. Kernel theorems and replay
+`#print axioms` confirms each `opaque` is a definitional black box, not an
+axiom. Kernel theorems and replay
 guarantees are *conditional* on these assumptions — and on nothing else.
 
 **Reporting a kernel-soundness bug.** A logic bug in the kernel (e.g. a
@@ -1287,7 +1275,7 @@ knomosis/
 ├── Deployments/Examples/    worked example deployments
 ├── Tools/                   audit-binary libraries + Tools.Common
 ├── solidity/                Foundry L1 mirror (contracts, libs, interfaces, tests)
-├── runtime/                 Rust host-runtime Cargo workspace (14 crates
+├── runtime/                 Rust host-runtime Cargo workspace (15 crates
 │                            + the separate nightly-only fuzz/ workspace)
 ├── scripts/                 setup.sh, codemap regen, cross-stack scripts, econ sim
 ├── codemaps/                generated per-language navigation maps (CI gate)

@@ -76,10 +76,9 @@ def frameMagic1 : UInt8 := 0x4E
 def frameMagic2 : UInt8 := 0x4F
 
 /-- The version of the log format, the fourth byte of every frame.
-    Version 2 records the state root as `postStateHash`.  The format
-    before it had the letter `'M'` (0x4D) here and recorded a hash of the
-    state's encoding. -/
-def logFormatVersion : UInt8 := 2
+    Version 3 gives an entry its position and its action's origin; version 2
+    held signed actions at consecutive positions. -/
+def logFormatVersion : UInt8 := 3
 
 /-- The 4-byte frame magic header as a `Stream`.  Prefixes every
     encoded `LogEntry` frame on disk. -/
@@ -94,7 +93,9 @@ post_state)` triples.  At the runtime layer (Phase 5) we record:
   * `prevHash`      — the `LogEntryHash` of the predecessor (or
                        `zeroHash` for the first entry).  Chains the
                        log into a Merkle list (§8.8.4).
-  * `signedAction`  — the action the actor submitted.
+  * `position`      — its place in the ledger's list.
+  * `action`        — the action, signed by its actor or taken from the
+                       L1 inbox.
   * `postStateHash` — the `StateHash` of the post-application
                        extended state.  Lets the replay tool
                        cross-check on each step.
@@ -117,8 +118,6 @@ hash). -/
       `@[extern]` adaptor emits 32 bytes directly.  Production
       deployments swap the hash function via the runtime adaptor
       without changing this structure.
-    * `signedAction` is the same type the network layer parses; its
-      `Encodable` instance (Phase 4 WU 4.4) gives the canonical bytes.
     * No timestamp field: deployments that need timestamps emit
       `Event.timeRecorded` events through `extractEvents`; the
       transition log itself is timestamp-free for replay-stability
@@ -128,53 +127,86 @@ structure LogEntry where
   /-- The previous entry's `LogEntryHash`, or `zeroHash` for the
       first entry of a fresh log. -/
   prevHash      : ContentHash
+  /-- The action's place in the ledger's list: its turn times the slots of
+      a turn, plus its slot.  It grows from entry to entry. -/
+  position      : Nat
   /-- The action that was applied to produce this entry. -/
-  signedAction  : SignedAction
+  action        : LedgerAction
   /-- The `StateHash` of the post-application `ExtendedState`. -/
   postStateHash : ContentHash
   deriving Repr
 
 /-! ## LogEntry encoding (CBE)
 
-Field order: `[prevHash, signedAction, postStateHash]`.  Each
-`ContentHash` is encoded as a CBE byte string; the `SignedAction`
-goes through its existing `Encodable` instance (Phase 4 WU 4.4). -/
+Field order: `[prevHash, position, action, postStateHash]`.  Each
+`ContentHash` is encoded as a CBE byte string.  An action starts with
+its origin: 0 and a `SignedAction`, or 1, the action and its account.
+Only the log reads the second form. -/
+
+/-- Encode an action with its origin. -/
+def encodeLedgerAction (st : LedgerAction) : Stream :=
+  match st.origin with
+  | .signed nonce sig =>
+    Encodable.encode (T := Nat) 0 ++
+      Encodable.encode (T := SignedAction) ⟨st.action, st.signer, nonce, sig⟩
+  | .queued =>
+    Encodable.encode (T := Nat) 1 ++ Encodable.encode (T := Action) st.action ++
+      Encodable.encode (T := Nat) st.signer.toNat
+
+/-- Decode an action with its origin. -/
+def decodeLedgerAction (s : Stream) : Except DecodeError (LedgerAction × Stream) := do
+  let (origin, s) ← Encodable.decode (T := Nat) s
+  match origin with
+  | 0 =>
+    let (st, s) ← Encodable.decode (T := SignedAction) s
+    return (st.toLedger, s)
+  | 1 =>
+    let (action, s) ← Encodable.decode (T := Action) s
+    let (signer, s) ← Encodable.decode (T := Nat) s
+    if signer < 2 ^ 64 then return (⟨action, UInt64.ofNat signer, .queued⟩, s)
+    else throw (.invalidLength s!"account {signer} does not fit 8 bytes")
+  | other => throw (.invalidConstructorIndex other)
+
+instance instEncodableLedgerAction : Encodable LedgerAction where
+  encode := encodeLedgerAction
+  decode := decodeLedgerAction
 
 /-- Encode a `LogEntry` to its canonical byte stream. -/
 def LogEntry.encode (e : LogEntry) : Stream :=
   Encodable.encode (T := ByteArray)     e.prevHash ++
-  Encodable.encode (T := SignedAction)  e.signedAction ++
+  Encodable.encode (T := Nat)           e.position ++
+  Encodable.encode (T := LedgerAction)  e.action ++
   Encodable.encode (T := ByteArray)     e.postStateHash
 
 /-- Decode a `LogEntry` from the front of a byte stream. -/
 def LogEntry.decode (s : Stream) : Except DecodeError (LogEntry × Stream) :=
-  match Encodable.decode (T := ByteArray) s with
-  | .ok (prevHash, s₁) =>
-    match Encodable.decode (T := SignedAction) s₁ with
-    | .ok (signedAction, s₂) =>
-      match Encodable.decode (T := ByteArray) s₂ with
-      | .ok (postStateHash, s₃) =>
-        .ok ({ prevHash, signedAction, postStateHash }, s₃)
-      | .error e => .error e
-    | .error e => .error e
-  | .error e => .error e
+  do
+    let (prevHash, s) ← Encodable.decode (T := ByteArray) s
+    let (position, s) ← Encodable.decode (T := Nat) s
+    let (action, s) ← Encodable.decode (T := LedgerAction) s
+    let (postStateHash, s) ← Encodable.decode (T := ByteArray) s
+    return ({ prevHash, position, action, postStateHash }, s)
 
 instance instEncodableLogEntry : Encodable LogEntry where
   encode := LogEntry.encode
   decode := LogEntry.decode
 
-/-- Compute the `LogEntryHash` of a `LogEntry`: chain the predecessor
-    hash with the encoded signed action.  Genesis Plan §8.8.4:
+/-- The first position after a log's entries. -/
+def nextPosition (entries : List LogEntry) : Nat :=
+  (entries.getLast?.map (·.position + 1)).getD 0
 
-      `LogEntryHash := BLAKE3(encode signedAction || encode previousLogEntryHash)`
+/-- Compute the `LogEntryHash` of a `LogEntry`: chain the predecessor
+    hash with the action and its position.  Genesis Plan §8.8.4:
+
+      `LogEntryHash := H(encode position || encode action || encode previousLogEntryHash)`
 
     Both operands are CBE-encoded (so `previousLogEntryHash` carries
     its 9-byte bytestring header before its raw bytes — the same as
-    any other ByteArray-typed field in CBE).  Phase 5 substitutes
-    FNV-1a-64 for BLAKE3 (see `Runtime/Hash.lean` for the
-    production-replacement boundary); the byte layout is the same. -/
+    any other ByteArray-typed field in CBE).  `Runtime/Hash.lean` says
+    which hash `H` is. -/
 def LogEntry.hash (e : LogEntry) : ContentHash :=
-  hashStream (Encodable.encode (T := SignedAction) e.signedAction ++
+  hashStream (Encodable.encode (T := Nat) e.position ++
+                Encodable.encode (T := LedgerAction) e.action ++
                 Encodable.encode (T := ByteArray) e.prevHash)
 
 /-! ## Frame encoding
@@ -503,16 +535,18 @@ def decodeLog (bytes : ByteArray) :
     else .error ⟨consumed, err⟩
   | result => .ok result
 
-/-- Append one `LogEntry` (as a complete frame) to the file at
+/-- Append entries (as complete frames) to the file at
     `path`.  Creates the file if it does not exist.  Atomic at the
     Lean-runtime level (one `IO.FS.Handle.write` call); kernel-level
     atomicity depends on the filesystem.  Production deployments
     SHOULD `fsync` after append; the Lean fallback skips fsync (no
     standard-library API). -/
-def appendEntry (path : System.FilePath) (e : LogEntry) : IO Unit := do
-  let bytes := ByteArray.mk (encodeFrame e).toArray
+def appendEntries (path : System.FilePath) (entries : List LogEntry) : IO Unit := do
   let h ← IO.FS.Handle.mk path .append
-  h.write bytes
+  h.write (ByteArray.mk (encodeAllFrames entries).toArray)
+
+/-- Append one `LogEntry`. -/
+def appendEntry (path : System.FilePath) (e : LogEntry) : IO Unit := appendEntries path [e]
 
 /-- Read the entire log file at `path` and decode it (`decodeLog`).
 
@@ -531,12 +565,11 @@ def readAllEntries (path : System.FilePath) :
   else
     pure (.ok ([], 0, none))
 
-/-- Open the file at `path` with the cursor after its first `len` bytes,
+/-- Open the file at `path` for writing with the cursor after its first `len` bytes,
     or at its end if it is shorter.  Core exposes no seek, so the cursor
     gets there by reading. -/
-partial def openAt (path : System.FilePath) (mode : IO.FS.Mode) (len : Nat) :
-    IO IO.FS.Handle := do
-  let handle ← IO.FS.Handle.mk path mode
+partial def openAt (path : System.FilePath) (len : Nat) : IO IO.FS.Handle := do
+  let handle ← IO.FS.Handle.mk path .readWrite
   let rec skip (left : Nat) : IO Unit := do
     if left > 0 then
       let read ← handle.read (USize.ofNat (min left (1024 * 1024)))
@@ -550,7 +583,7 @@ partial def openAt (path : System.FilePath) (mode : IO.FS.Mode) (len : Nat) :
     Used by `loadAndTruncate` to discard the partial tail of a crashed
     write. -/
 def truncateFile (path : System.FilePath) (len : Nat) : IO Unit := do
-  (← openAt path .readWrite len).truncate
+  (← openAt path len).truncate
 
 /-- The runtime startup path: read the log and drop the torn append at
     its end, if there is one.  Returns the entries, and the torn frame's

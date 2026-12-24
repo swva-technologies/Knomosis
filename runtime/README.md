@@ -8,7 +8,7 @@
 
 # Knomosis Rust host-runtime workspace
 
-This directory houses the **14 workspace crates** that materialise
+This directory houses the **15 workspace crates** that materialise
 Knomosis's deployment-supplied substrates (cryptographic adaptors, L1
 event watcher), the host-level
 services Phase 5 deferred (network adaptor, event subscription,
@@ -23,10 +23,8 @@ read it first.  This README is the day-to-day developer guide.
 
 ## Status
 
-Every Rust workstream RH-H, RH-A.1, RH-A.2, RH-B, RH-C, RH-D, RH-E.0,
-RH-E.1 and RH-F is **Complete**.  The Lean `knomosis
-extract-events` subcommand (needed by RH-D's `SubprocessExtractor`)
-has shipped; one integration follow-up remains:
+Every Rust workstream RH-H, RH-A.1, RH-A.2, RH-C, RH-D, RH-E.0,
+RH-E.1 and RH-F is **Complete**.  One integration follow-up remains:
 `knomosis-indexer`'s `--verify-against-knomosis` wiring, which exits
 `NotImplemented` until knomosis-host grows the `getBalance` endpoint
 it needs.  Current state:
@@ -51,44 +49,41 @@ it needs.  Current state:
     Production cdylib exposing the `knomosis_hash_bytes` /
     `knomosis_hash_stream` / `knomosis_hash_identifier` C ABI symbols.
     sha3 v0.10 backend (Ethereum-flavoured keccak, NOT FIPS-202).
-  * **`knomosis-l1-ingest`** — RH-B Ethereum L1 event watcher
-    daemon.  Library + binary.  Watches `KnomosisBridge` /
-    `KnomosisIdentityRegistry` event logs via Ethereum JSON-RPC,
-    translates events to Knomosis `Action`s via the Rust mirror of
-    `Bridge.Ingest.ingest` — plus, with the opt-in
-    `--materialise-deposits` flag (Workstream SB.9), the two
-    deposit events into bridge-signed `Deposit` / `DepositWithFee`
-    actions (content-derived deposit ids, range-checked amounts,
-    fresh-id assignment for unregistered depositors) — signs with
-    a zeroize-protected bridge-actor key, and forwards CBE-encoded
-    `SignedAction`s to `knomosis-host` via length-prefixed HTTP.
-    Idempotent re-org-tolerant up to a configurable window depth.
-    Its encoders and its translation answer to Lean-authored
-    corpora (`tests/lean_encoders.rs`, `tests/lean_ingest.rs`).
+  * **`knomosis-action`** — the ledger's actions as Rust programs
+    write them.  Library.  The `Action` mirror, its CBE encoder, the
+    message a signature covers, a signing key, and the policy table's
+    decoder, each held to a Lean-authored corpus (`tests/`).
+  * **`knomosis-l1`** — the ledger's connection to L1
+    (`docs/planning/node_design.md`).  Library + binary.  When a turn
+    opens it reads the turn's queue and deposits from the logs of
+    `KnomosisInbox`, over a node's JSON-RPC, and gives them to the
+    ledger through `knomosis-host --l1-socket`.  What is posted in a turn
+    it reads from a beacon node, holding each blob to the hash L1 has, so
+    that the ledger's log follows L1 whoever posted.  With `--key-file`, the
+    key of a sequencer's seat, it lets the ledger take signed actions in
+    that seat's turns and posts them to L1 in blobs.  It keeps no state.
   * **`knomosis-host`** — RH-C network adaptor.  Library + binary.
     Listens on TCP / TLS-on-TCP (via `rustls` + `aws-lc-rs`) /
     Unix-socket and accepts length-prefixed CBE-encoded
     `SignedAction` frames; forwards each to a `Kernel`
     implementation (`MockKernel` for tests, `PersistentKernel` over
     one long-lived `knomosis serve` process) and returns a verdict byte + optional UTF-8 reason.  Bounded
-    mpsc queue with `Busy` overflow strategy.  See
-    `docs/abi.md` §10 for the full wire-format spec.
+    mpsc queue with `Busy` overflow strategy.  With `--events-listen`
+    it streams the events of the log.  See
+    `docs/abi.md` §10 and §11 for the wire formats.
   * **`knomosis-kernel-process`** — the client of `knomosis serve`
     (`docs/abi.md` §8.2).  Library.  Starts the process, frames
     requests, bounds each answer in time and size, drains stderr on
     its own thread and replaces a process that fails.  Used by
     `knomosis-host`.
   * **`knomosis-blob`** — action data in EIP-4844 blobs
-    (`docs/planning/blob_da_design.md`).  Library.  Writes signed
-    actions in their short form, lays them out in slots and blobs, and
-    makes the commitments and proofs L1 checks, with `c-kzg`.  For the
-    batch poster and the watcher; the host does not link it.
-  * **`knomosis-event-subscribe`** — RH-D event-subscription
-    server.  Library + binary.  Tails Knomosis's transition log,
-    extracts deployment-facing events via the Lean `knomosis`
-    subprocess (or a mock for tests), and streams them to
-    subscribers in strict order with bounded-lag eviction.
-    See `docs/abi.md` §11 for the wire format.
+    (`docs/planning/blob_da_design.md`).  Library.  Makes the
+    commitments and proofs L1 checks, with `c-kzg`; what a blob holds is
+    written by Lean.  For `knomosis-l1` and the watcher; the host does
+    not link it.
+  * **`knomosis-event-stream`** — RH-D, the host's event stream
+    (`docs/abi.md` §11).  Library.  Its frames and a client.  Every
+    entry comes at once; marks say what is final and what L1 took back.
   * **`knomosis-storage`** — RH-E.0 storage abstraction.
     Library.  Exposes the `Storage` / `StorageSnapshot` /
     `StorageTransaction` traits plus a SQLite-backed
@@ -96,9 +91,9 @@ it needs.  Current state:
     snapshots, append-only migrations).  Used by
     `knomosis-indexer`.
   * **`knomosis-indexer`** — RH-E.1 SQLite event indexer.
-    Library + binary.  Daemon mode subscribes to
-    `knomosis-event-subscribe` and maintains a per-(actor,
-    resource) balance view in a `knomosis-storage` database;
+    Library + binary.  Daemon mode reads the final entries of
+    the host's event stream and maintains a per-(actor,
+    resource) balance view, and the events themselves, in a `knomosis-storage` database;
     `knomosis-indexer query <actor> <resource>` provides ad-hoc
     lookups.  Idempotent restart via a stored cursor; each
     event-batch commits atomically with the cursor advance.
@@ -115,15 +110,15 @@ it needs.  Current state:
     `knomosis-kernel-bench`, measures the Lean kernel process.
   * **`knomosis-gateway`** — Workstream GW synchronous HTTP/JSON +
     Server-Sent-Events gateway.  Library + binary.  Fronts the
-    knomosis-host submit surface, the knomosis-event-subscribe
-    stream, and the knomosis-indexer SQLite read model for a
-    browser-facing BFF.  Owns its whole HTTP stack — the
+    knomosis-host submit surface and event stream, and the
+    knomosis-indexer SQLite read model, for a browser-facing BFF.
+    What is not final yet it holds in memory over that model.  Owns its whole HTTP stack — the
     transport-neutral connection handler over the workspace's
     rustls 0.23 (native TLS, optional mTLS + CRL revocation), one
     thread per connection on both the plaintext and TLS listeners,
     no `tiny_http` — and serves the read endpoints, the
     content-negotiated opaque `SignedAction` submit path, and the
-    SSE event fan-out with resume.  See
+    SSE event stream with resume.  See
     `docs/dev_history/gateway_integration_plan.md` and
     `docs/gateway_runbook.md`.
   * **`knomosis-gateway-bench`** — Workstream GW (G4.6) read-path
@@ -141,9 +136,9 @@ Work-unit status (per `docs/dev_history/rust_host_runtime_plan.md`):
 | RH-H      | (workspace + CI)                    | **Complete**     |
 | RH-A.1    | `knomosis-verify-secp256k1`            | **Complete**     |
 | RH-A.2    | `knomosis-hash-keccak256`              | **Complete**     |
-| RH-B      | `knomosis-l1-ingest`                   | **Complete**     |
+| RH-B      | `knomosis-l1`, which replaced its watcher (plan unit DA.6c) | **Complete** |
 | RH-C      | `knomosis-host`                        | **Complete**     |
-| RH-D      | `knomosis-event-subscribe`             | **Complete**     |
+| RH-D      | `knomosis-event-stream`, `knomosis-host` | **Complete**     |
 | RH-E.0    | `knomosis-storage`                     | **Complete**     |
 | RH-E.1    | `knomosis-indexer`                     | **Complete**     |
 | RH-F      | `knomosis-bench`                       | **Complete**     |
@@ -207,6 +202,7 @@ runtime/
 │   │   ├── main.rs                  — binary entry point + CLI parser
 │   │   ├── config.rs                — CLI flag parsing + validation
 │   │   ├── frame.rs                 — wire-frame parser (4-byte BE len)
+│   │   ├── events.rs                — the event stream
 │   │   ├── kernel.rs                — Kernel trait + MockKernel
 │   │   ├── kernel/persistent.rs     — PersistentKernel (`knomosis serve`)
 │   │   ├── listener.rs              — TCP / TLS / Unix listener impls
@@ -224,53 +220,36 @@ runtime/
 │
 ├── knomosis-blob/                      — action data in blobs (library)
 │   ├── src/
-│   │   ├── posted.rs                — CBE signed action → short form
-│   │   ├── slots.rs                 — slots and blobs
 │   │   └── proofs.rs                — commitments, cell and element proofs
 │   └── tests/
-│       ├── lean_slots.rs            — held to `blob_slots.json`
 │       └── proofs.rs                — compared with `rust_eth_kzg`
 │
-├── knomosis-l1-ingest/                 — RH-B L1 event watcher daemon
-│   ├── Cargo.toml
+├── knomosis-action/                   — the ledger's actions (library)
 │   ├── src/
-│   │   ├── lib.rs                   — crate root
-│   │   ├── main.rs                  — daemon entry point + CLI parser
-│   │   ├── action.rs                — Rust mirror of Lean Action
-│   │   ├── address_book.rs          — EthAddress → ActorId map
+│   │   ├── action.rs                — Rust mirror of Lean's Action
 │   │   ├── encoding.rs              — CBE encoder for Action / SignedAction
-│   │   ├── events.rs                — L1 log decoder
-│   │   ├── fixture.rs               — cross-stack fixture format
-│   │   ├── key.rs                   — bridge-actor keystore (zeroize)
-│   │   ├── reorg.rs                 — sliding-window re-org tracker
-│   │   ├── source.rs                — L1Source trait + JSON-RPC impl
-│   │   ├── state.rs                 — JSONL persistent watcher state
-│   │   ├── submitter.rs             — Submitter trait + HTTP impl
-│   │   ├── translation.rs           — ingest(event) → Action
-│   │   └── watcher.rs               — orchestrator loop
+│   │   ├── key.rs                   — a signing key
+│   │   ├── policy_table.rs          — decoder of Lean's policy table
+│   │   └── typed_action.rs          — the message a signature covers
 │   └── tests/
-│       ├── lean_encoders.rs         — encoders against Lean's bytes
-│       ├── lean_ingest.rs           — translation against `Bridge.ingest`
-│       ├── integration.rs           — end-to-end watcher flows
+│       ├── cross_stack_policy_table.rs — held to `policy_table.json`
+│       ├── lean_encoders.rs         — held to `signing_input.json`
 │       └── property.rs              — proptest invariants
-├── knomosis-event-subscribe/           — RH-D event subscription server
-│   ├── Cargo.toml
+├── knomosis-l1/                       — the ledger's connection to L1
 │   ├── src/
-│   │   ├── lib.rs                   — umbrella + identifier constants
-│   │   ├── config.rs                — CLI flag parsing
-│   │   ├── event_cache.rs           — bounded FIFO for backfill
-│   │   ├── event_type.rs            — Event.tag registry + additive-tag classify (GP.6.3)
-│   │   ├── extract.rs               — Extractor trait (Mock + Subprocess)
-│   │   ├── frame.rs                 — wire-frame parser/encoder
-│   │   ├── server.rs                — top-level orchestrator
-│   │   ├── subscription.rs          — subscriber state + bounded lag
-│   │   ├── tail.rs                  — log-tail reader (FNV-1a-64 verified)
-│   │   └── main.rs                  — daemon entry point
+│   │   ├── rpc.rs                   — an L1 node over HTTP: JSON-RPC, and blobs
+│   │   ├── inbox.rs                 — the inbox's logs → a turn's list
+│   │   ├── follower.rs              — turn after turn, to the host's socket
+│   │   ├── poster.rs                — posts a seat's turns, and draws
+│   │   ├── transaction.rs           — L1 transactions, with blobs or without
+│   │   └── main.rs                  — the command line
 │   └── tests/
-│       ├── integration.rs           — end-to-end pipeline scenarios
-│       ├── cross_stack_lean_event.rs — Lean→Rust Event.encode differential (GP.6.3)
-│       ├── real_knomosis_extract_events.rs — real `extract-events` binary smoke (GP.6.3)
-│       └── properties.rs            — proptest invariants
+│       ├── inbox_log.rs             — held to `inbox_log.json`
+│       ├── live_l1.rs               — a seat on real contracts, on `anvil`
+│       ├── poster.rs                — what is sent, and when
+│       └── production_kernel.rs     — a user who arrives through L1 alone
+├── knomosis-event-stream/              — RH-D the host's event stream: frames
+│                                       and a client (library)
 ├── knomosis-storage/                   — RH-E.0 storage abstraction
 │   ├── Cargo.toml
 │   ├── src/
@@ -293,17 +272,13 @@ runtime/
 │   │   ├── cursor.rs                — atomic seq tracker + identifier check
 │   │   ├── indexer.rs               — orchestration (atomic batch commit,
 │   │   │                              two-pass dispatch)
-│   │   ├── daemon.rs                — consume_stream / consume_batched loop
-│   │   │                              (partial-batch discard semantics)
-│   │   └── client.rs                — TCP client for knomosis-event-subscribe
+│   │   ├── daemon.rs                — follows the host's event stream
+│   │   └── event_log.rs             — the final events, by entry
 │   └── tests/
 │       ├── integration.rs           — end-to-end pipeline scenarios
 │       ├── property.rs              — decoder roundtrips + balance oracle
 │       │                              + decoder fuzz
-│       ├── wire_protocol.rs         — mock-server frame round-trips
-│       │                              + DoS-bound regressions
-│       ├── daemon_loop.rs           — partial-batch / two-pass regression
-│       │                              tests against a mock server
+│       ├── daemon_loop.rs           — the daemon against a mock host
 │       └── fault_injection.rs       — cursor-recovery / commit-failure /
 │                                      poisoning recovery via FaultyStorage
 ├── knomosis-bench/                     — RH-F (library + binary)
@@ -347,7 +322,7 @@ cd runtime/
 # downloads the pinned 1.97 stable channel via rustup.
 cargo build --workspace --all-targets
 
-# Run every member crate's tests (~2 000 across the 14 crates).
+# Run every member crate's tests (~2 000 across the 15 crates).
 # `cargo test --workspace` is the canonical query; per-crate
 # breakdowns are recorded in CLAUDE.md's "Current development
 # status" section.
@@ -452,8 +427,8 @@ Several Knomosis primitives are implemented in both Lean and Rust:
     opaque plus the Rust adaptor (`knomosis-verify-secp256k1`,
     RH-A.1).
   * **CBE encoding of `Action`** — Lean's
-    `LegalKernel/Encoding/*.lean` plus the Rust host's CBE consumer
-    (`knomosis-host`, RH-C; `knomosis-l1-ingest`, RH-B).
+    `LegalKernel/Encoding/*.lean` plus the Rust encoder
+    (`knomosis-action`).
   * **Event encoding** — Lean's `Encodable Event`
     (`LegalKernel/Encoding/Event.lean`) is the byte authority,
     pinned byte-for-byte by `knomosis-indexer`'s decoder and lifted

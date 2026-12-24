@@ -140,7 +140,6 @@ elab "#assert_canonical_axioms " id:ident : command => do
 #assert_canonical_axioms LegalKernel.Bridge.chain_conserves
 #assert_canonical_axioms LegalKernel.Bridge.chain_solvent
 #assert_canonical_axioms LegalKernel.Bridge.chain_accounting_equation
-#assert_canonical_axioms LegalKernel.Bridge.receiptVerifiedClaim_capped_and_backed
 
 /-! ## Every tagged headline -/
 

@@ -47,21 +47,13 @@ def PoolGuardedPolicy (P : AuthorityPolicy) (rLeg : ResourceId) : Prop :=
   ∀ signer act, signer ≠ gasPoolActor → P.authorized signer act →
     Action.doesNotDebitPoolAt rLeg signer act
 
-/-- A runtime trace never moves the log index backwards.  Strategy:
-    induction on the trace; each step adds one. -/
-@[api] theorem runtimeReachable_idx_le {cfg : RuntimeConfig} {p q : ReplayPoint}
-    (h : RuntimeReachable cfg p q) : p.idx ≤ q.idx := by
-  induction h with
-  | refl => exact Nat.le_refl _
-  | step _ _ _ _ ih => exact Nat.le_trans (Nat.le_succ _) ih
-
 /-- The induction step of the trace bound, over `Nat`. -/
 private theorem runtime_drain_arith (a b c C K : Nat)
     (h1 : a ≤ b + C) (h2 : b ≤ c + K) : a ≤ c + (K + C) := by omega
 
 /-- **The gas-pool drain bound along a runtime trace** (GP.7.3).  From
     replay point `p` to `q`, `gasPoolActor`'s leg-`rLeg` balance falls
-    by at most `legCap` per logged step, under a policy that
+    by at most `legCap` per position, under a policy that
     caps the pool's own actions (`hpool`) and lets no one else debit it
     (`hguard`).  Strategy: induction on the trace; each step is a
     budgeted bridge step, signed by the pool and capped, or not signed
@@ -78,23 +70,24 @@ theorem pool_drain_bounded_on_runtime_trace (cfg : RuntimeConfig)
         (q.idx - p.idx) * legCap mEth mBold rLeg := by
   induction h with
   | refl => simp
-  | @step p q st es' hok hnext ih =>
-    obtain ⟨hadm, happ⟩ := (runtimeStep_ok_iff cfg p.state es' p.idx st).1 hok
+  | @step p q pos st es' hpos hok hnext ih =>
+    obtain ⟨hadm, happ⟩ := (runtimeStep_ok_iff cfg p.state es' pos st).1 hok
     have hauth : cfg.policy.authorized st.signer st.action := hadm.1.1
     have hstep : getBalance p.state.base rLeg gasPoolActor ≤
         getBalance es'.base rLeg gasPoolActor + legCap mEth mBold rLeg := by
       by_cases hs : st.signer = gasPoolActor
-      · exact pool_signed_step_drain_le_budget _ _ _ _ st mEth mBold rLeg p.idx hadm happ hs
+      · exact pool_signed_step_drain_le_budget _ _ _ _ st mEth mBold rLeg pos hadm happ hs
           (hpool st.action (hs ▸ hauth))
       · exact Nat.le_trans
-          (pool_nondecreasing_of_does_not_debit_budget _ _ _ _ st rLeg p.idx hadm happ
+          (pool_nondecreasing_of_does_not_debit_budget _ _ _ _ st rLeg pos hadm happ
             (hguard st.signer st.action hs hauth))
           (Nat.le_add_right _ _)
     have hle := runtimeReachable_idx_le hnext
     simp only at hle ih
-    have hk : q.idx - p.idx = (q.idx - (p.idx + 1)) + 1 := by omega
-    rw [hk, Nat.succ_mul]
-    exact runtime_drain_arith _ _ _ _ _ hstep ih
+    have hk : (q.idx - (pos + 1)) + 1 ≤ q.idx - p.idx := by omega
+    refine Nat.le_trans (runtime_drain_arith _ _ _ _ _ hstep ih) (Nat.add_le_add_left ?_ _)
+    rw [← Nat.succ_mul]
+    exact Nat.mul_le_mul_right _ hk
 
 /-! ## The binary's table -/
 

@@ -319,22 +319,14 @@ def tests : List TestCase :=
         assert (decide (cCap.permits gasPoolActor act)) "ETH cap clause not vacuous on BOLD leg"
     }
   , -- ## Happy path
-    { name := "GP.7.2 happy path: ETH sequencer claim admitted (term + value)"
+    { name := "GP.7.2 happy path: ETH sequencer claim admitted"
     , body := do
-        let _f : (sender : ActorId) → (amount : Amount) → amount ≤ mEth →
-                 (gasPoolPolicy mEth mBold).permits gasPoolActor
-                     (.transfer 0 sender sequencerActor amount) :=
-          gasPoolPolicy_permits_sequencer_transfer_eth mEth mBold
         -- A mid-range claim is admitted.
         assert (decide (pol.permits gasPoolActor (.transfer 0 gasPoolActor sequencerActor 500)))
           "ETH mid-range sequencer claim denied"
     }
-  , { name := "GP.7.2 happy path: BOLD sequencer claim admitted (term + value)"
+  , { name := "GP.7.2 happy path: BOLD sequencer claim admitted"
     , body := do
-        let _f : (sender : ActorId) → (amount : Amount) → amount ≤ mBold →
-                 (gasPoolPolicy mEth mBold).permits gasPoolActor
-                     (.transfer 1 sender sequencerActor amount) :=
-          gasPoolPolicy_permits_sequencer_transfer_bold mEth mBold
         assert (decide (pol.permits gasPoolActor (.transfer 1 gasPoolActor sequencerActor 1_500_000)))
           "BOLD mid-range sequencer claim denied"
     }

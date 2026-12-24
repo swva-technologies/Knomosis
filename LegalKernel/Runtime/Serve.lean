@@ -12,9 +12,17 @@ LegalKernel.Runtime.Serve: the long-lived kernel process behind
 `knomosis serve` (docs/abi.md §8.2; remediation plan CK.1).
 
 One process holds the runtime state, the log and the states kept along it
-(`Runtime.History`), and answers framed requests: submit an action, or
-one of the log questions of `Runtime.LogQuery`.  An action costs the
-cells it writes, whatever the length of the log.
+(`Runtime.History`), and answers framed requests: submit an action, make
+the log follow what L1 has of a turn (`Runtime.Follow`), or one of the log
+questions of `Runtime.LogQuery`, or give a reader the events of the next entries
+(`Runtime.EventStream`).  An action can be submitted once the
+turn's entries from L1's inbox are in the log, because it goes behind
+them.  An action costs the cells it writes,
+whatever the length of the log.
+
+What L1 has finalised of a turn cannot change any more.  Once the server is
+told so it never cuts the log there again, whoever asks, and a file next to
+the log keeps that for a restart.
 
 At each multiple of `keptInterval` the server also saves a snapshot next
 to the log, on a thread of its own.  A restart replays from it, so the
@@ -24,18 +32,32 @@ only if its state has the root the log records at that point, and only if
 an entry follows it, whose replay then checks the deployment id and the
 policy.  Without a usable one it replays from genesis.
 
-A read-only server follows a log another process writes and answers
-questions about it.
-
 This module is non-TCB.
 -/
 
+import LegalKernel.Bridge.InboxSchedule
 import LegalKernel.Runtime.EventStream
+import LegalKernel.Runtime.Follow
 import LegalKernel.Runtime.LogQuery
 import LegalKernel.Runtime.Loop
+import LegalKernel.Runtime.Posting
 
 namespace LegalKernel
 namespace Runtime
+
+/-- A number as 8 big-endian bytes. -/
+def beU64 (n : Nat) : ByteArray :=
+  ⟨.ofFn (n := 8) fun i => UInt8.ofNat (n >>> (8 * (7 - i.val)))⟩
+
+/-- A number as 4 big-endian bytes. -/
+def beU32 (n : Nat) : ByteArray :=
+  ⟨.ofFn (n := 4) fun i => UInt8.ofNat (n >>> (8 * (3 - i.val)))⟩
+
+/-- The big-endian number in the `len` bytes of `bs` from `off` on.  Bytes
+    past the end read as zero. -/
+def beToNat (bs : ByteArray) (off len : Nat) : Nat :=
+  (List.range len).foldl (fun acc i => acc * 256 + (bs.get! (off + i)).toNat) 0
+
 namespace Serve
 
 open LegalKernel.Authority
@@ -44,12 +66,13 @@ open LegalKernel.Encoding
 /-! ## The wire format
 
 A frame is a 4-byte big-endian length and that many bytes.  A request is
-a kind byte and its body, a reply a status byte and its body; an index is
-8 bytes big-endian. -/
+a kind byte and its body, a reply a status byte and its body; a number is
+8 bytes big-endian unless it says otherwise. -/
 
-/-- The longest request a server reads.  An action is at most 2,048
-    bytes; a longer frame ends the process, for no client sends one. -/
-def maxRequestBytes : Nat := 64 * 1024
+/-- The longest request a server reads: more than the longest turn, which
+    has 3,272 slots of 128 bytes.  A longer frame ends the process, for no
+    client sends one. -/
+def maxRequestBytes : Nat := 512 * 1024
 
 /-- A request. -/
 inductive Request where
@@ -57,7 +80,68 @@ inductive Request where
   | submit (action : ByteArray)
   /-- Kind 1: answer a question about the log. -/
   | query (q : LogQuery)
+  /-- Kind 2: `list` is what L1 has of turn `turn` before its slot `stop`.
+      Actions may be submitted behind it for `lease` seconds more. -/
+  | follow (turn stop lease : Nat) (list : List (Nat × ListEntry))
+  /-- Kind 3: what does the holder of `turn` post from its slot `first` on?
+      The answer is the field elements of its blobs, in hex, without the
+      zeros at the end of the last one. -/
+  | posting (turn first : Nat)
+  /-- Kind 4: L1 has finalised what it has of every turn before `turn`, so
+      the log keeps its entries of them for good. -/
+  | settle (turn : Nat)
+  /-- Kind 5: the events of the entries from `cursor` on. -/
+  | events (cursor : EventCursor)
   deriving DecidableEq
+
+/-- The bytes of a posted slot's field elements. -/
+def slotLength : Nat := 32 * Encoding.elementsPerSlot
+
+/-- Read the slot whose elements begin at `off`. -/
+def readSlot (frame : ByteArray) (off : Nat) : Stream :=
+  slotOfElements <| (List.range Encoding.elementsPerSlot).map fun k =>
+    (frame.extract (off + 32 * k) (off + 32 * (k + 1))).data.toList
+
+/-- Read what a turn has before slot `last` from `off` on: runs of posted
+    slots (0, the first slot, a 4-byte count and the slots' field elements as
+    the blobs have them, the first slot being the first of a blob) and entries of
+    the inbox (1, the slot, the account, a 4-byte length and the action in
+    its short form), in the order of their slots.  A deposit is an action of
+    the bridge's account, as the inbox records it.  Each uses up a unit of
+    `fuel`. -/
+def readList (frame : ByteArray) (turn last : Nat) :
+    Nat → Nat → Nat → Option (List (Nat × ListEntry))
+  | 0, _, _ => none
+  | fuel + 1, slot, off =>
+    if off = frame.size then some []
+    else if frame.size < off + 13 then none
+    else
+      let kind := frame.get! off
+      let first := beToNat frame (off + 1) 8
+      let position := turn * Governance.slotsPerTurn + first
+      let bytes (at_ len : Nat) : Stream := (frame.extract at_ (at_ + len)).data.toList
+      if first < slot then none
+      else if kind = 0 then
+        let count := beToNat frame (off + 9) 4
+        let stop := off + 13 + slotLength * count
+        if last < first + count ∨ frame.size < stop then none
+        else
+          let slots := (List.range count).map fun i => readSlot frame (off + 13 + slotLength * i)
+          (postedFrom position 0 slots ++ ·) <$> readList frame turn last fuel (first + count) stop
+      else if kind = 1 then
+        let account := beToNat frame (off + 9) 8
+        let len := beToNat frame (off + 17) 4
+        let stop := off + 21 + len
+        if last ≤ first ∨ frame.size < stop then none
+        else
+          let rest := readList frame turn last fuel (first + 1) stop
+          -- L1 records whatever bytes a caller sends.  Those that are not
+          -- one action do nothing.
+          match readShortAction (bytes (off + 21) len) with
+          | some (action, []) =>
+            ((position, .queued (UInt64.ofNat account) action) :: ·) <$> rest
+          | _ => rest
+      else none
 
 /-- Read a request; `none` if the kind is unknown or the body is not the
     length its kind has. -/
@@ -67,6 +151,15 @@ def Request.decode (frame : ByteArray) : Option Request :=
   else match frame.get! 0, frame.size - 1 with
     | 0, _ => some (.submit (frame.extract 1 frame.size))
     | 1, 8 => some (.query (.stateRoot (arg 0)))
+    | 2, _ =>
+      let stop := beToNat frame 9 4
+      if frame.size < 17 ∨ Governance.slotsPerTurn < stop then none
+      else .follow (arg 0) stop (beToNat frame 13 4) <$>
+        readList frame (arg 0) stop (stop + 1) 0 17
+    | 3, 12 => some (.posting (arg 0) (beToNat frame 9 4))
+    | 4, 8 => some (.settle (arg 0))
+    | 5, 8 => some (.events (.start (arg 0)))
+    | 5, 40 => some (.events (.behind (arg 0) (frame.extract 9 41)))
     | _, _ => none
 
 /-- What a request came to.  The status bytes of a submission are the
@@ -78,6 +171,10 @@ inductive Status where
   | refused
   /-- The request or the action in it does not decode. -/
   | malformed
+  /-- Not now, but later.  No action can be placed, because no turn is open
+      or the open one is full, and nothing is said of the action.  Or the
+      events asked for are being worked out. -/
+  | busy
   deriving DecidableEq, Repr
 
 /-- The status byte. -/
@@ -85,6 +182,7 @@ def Status.byte : Status → UInt8
   | .ok => 0
   | .refused => 1
   | .malformed => 2
+  | .busy => 3
 
 /-- A reply: a status and a UTF-8 text, the answer or the reason. -/
 structure Reply where
@@ -123,11 +221,13 @@ def keptInterval : Nat := 256
 def snapshotPath (logPath : System.FilePath) : System.FilePath :=
   logPath.toString ++ ".snapshot"
 
-/-- Replace the snapshot file, whole or not at all. -/
-@[noinline] def replaceSnapshot (rs : RuntimeState) : IO Unit := do
-  let path := snapshotPath rs.logPath
+/-- Replace the snapshot file, whole or not at all, by the state `cs` after
+    the first `count` entries, the last of which hashes to `seedHash`. -/
+@[noinline] def replaceSnapshot (logPath : System.FilePath) (cs : CommittedState)
+    (seedHash : ContentHash) (count : Nat) : IO Unit := do
+  let path := snapshotPath logPath
   let partly : System.FilePath := path.toString ++ ".partial"
-  saveSnapshot partly (takeSnapshot rs.toCommittedState rs.prevHash rs.logIndex)
+  saveSnapshot partly (takeSnapshot cs seedHash count)
   IO.FS.rename partly path
 
 /-- The snapshot's state and the multiple of `interval` it stands at, if
@@ -164,18 +264,30 @@ def loadHistory (genesis : ExtendedState) (logPath : System.FilePath)
     IO.eprintln s!"warning: snapshot ignored, replaying from genesis: {why}"
     return fresh
 
-/-! ## The server -/
+/-! ## What is settled -/
 
-/-- Where the log's new entries come from. -/
-inductive Source where
-  /-- This process writes them: the state after the last one, the last
-      snapshot being saved, and the log, locked for as long as this
-      holds it. -/
-  | writer (rs : RuntimeState) (saving : Task (Except IO.Error Unit)) (lock : IO.FS.Handle)
-  /-- Another process does: the log's path, where the entries read so far
-      end, and the log open there, unless a part of an append was read
-      too. -/
-  | follower (logPath : System.FilePath) (offset : Nat) (log : Option IO.FS.Handle)
+/-- The file that says which turns are settled. -/
+def settledPath (logPath : System.FilePath) : System.FilePath :=
+  logPath.toString ++ ".settled"
+
+/-- Its text for the turns before `turn`: the turn, the deployment and the
+    hash of the last entry before it.  They tie it to the log. -/
+def settledText (cfg : RuntimeConfig) (h : History) (turn : Nat) : String :=
+  let count := h.countBefore (turn * Governance.slotsPerTurn)
+  s!"{turn} {HexFormat.bytesHex cfg.deploymentId} {HexFormat.bytesHex (h.prevHashAt count)}\n"
+
+/-- The first turn that is not settled.  A file that is not of this log says
+    nothing. -/
+def loadSettled (cfg : RuntimeConfig) (h : History) (logPath : System.FilePath) : IO Nat := do
+  let path := settledPath logPath
+  if ! (← path.pathExists) then return 0
+  let text ← IO.FS.readFile path
+  let turn := ((text.splitOn " ").head?.bind String.toNat?).getD 0
+  if text = settledText cfg h turn then return turn
+  IO.eprintln s!"warning: {path} ignored, it is not of this log"
+  return 0
+
+/-! ## The server -/
 
 /-- A server's state. -/
 structure Server where
@@ -183,13 +295,33 @@ structure Server where
   cfg     : RuntimeConfig
   /-- The log and the states kept along it. -/
   history : History
-  /-- Where new entries come from. -/
-  source  : Source
+  /-- The state after the last entry. -/
+  rs      : RuntimeState
+  /-- The last snapshot being saved. -/
+  saving  : Task (Except IO.Error Unit) := .pure (.ok ())
+  /-- How many entries that snapshot stands after. -/
+  saved   : Nat := 0
+  /-- The turn to follow next.  Every turn before it has its entries from
+      L1's inbox in the log.  At a start that is not known of the last turn
+      the log has, for its writing may have been cut short. -/
+  turn    : Nat
+  /-- The first turn that is not settled.  It is never after `turn`. -/
+  settled : Nat
+  /-- Until when actions may be submitted into the turn before that one, in
+      milliseconds of the monotonic clock. -/
+  openTo  : Nat := 0
+  /-- What the last request to follow a turn said: the turn, the slot and the
+      list. -/
+  told    : Option (Nat × Nat × List (Nat × ListEntry)) := none
+  /-- Where the readers of the events are. -/
+  readers : List EventReader := []
+  /-- The log, locked for as long as this holds it. -/
+  lock    : IO.FS.Handle
 
 /-- Serve and write the log at `logPath`: lock it against a second
     writer, drop a torn append, replay, and be ready for the next
     action. -/
-def openWriter (cfg : RuntimeConfig) (genesis : ExtendedState) (logPath : System.FilePath)
+def openLog (cfg : RuntimeConfig) (genesis : ExtendedState) (logPath : System.FilePath)
     (interval : Nat := keptInterval) : IO (Except String Server) := do
   let lock ← IO.FS.Handle.mk logPath .append
   if ! (← lock.tryLock) then
@@ -207,74 +339,141 @@ def openWriter (cfg : RuntimeConfig) (genesis : ExtendedState) (logPath : System
       let rs : RuntimeState :=
         { cs with
           policy := cfg.policy, prevHash := history.prevHashAt entries.size
-          logIndex := entries.size, logPath, deploymentId := cfg.deploymentId }
-      return .ok { cfg, history, source := .writer rs (.pure (.ok ())) lock }
+          logIndex := entries.size, next := nextSlot entries.toList, logPath
+          deploymentId := cfg.deploymentId }
+      let settled ← loadSettled cfg history logPath
+      let turn := max settled ((entries.back?.elim 0 (·.position)) / Governance.slotsPerTurn)
+      return .ok { cfg, history, rs, turn, settled, lock }
 
-/-- Serve questions about the log another process writes at `logPath`. -/
-def openFollower (cfg : RuntimeConfig) (genesis : ExtendedState) (logPath : System.FilePath)
-    (interval : Nat := keptInterval) : IO Server :=
-  return { cfg, history := { genesis, interval, entries := #[] }
-           source := .follower logPath 0 (← IO.FS.Handle.mk logPath .read) }
-
-/-- Save the state `rs`, one entry ago the newest, if it ends an interval
-    and the last save is done. -/
-def saveKept (interval : Nat) (rs : RuntimeState) (saving : Task (Except IO.Error Unit)) :
-    IO (Task (Except IO.Error Unit)) := do
-  if rs.logIndex = 0 ∨ rs.logIndex % interval ≠ 0 ∨ ! (← IO.hasFinished saving) then
-    return saving
-  if let .error e := saving.get then
+/-- Save the last kept state with an entry after it, unless it is saved or
+    a save is going on. -/
+def saveKept (sv : Server) : IO Server := do
+  let j := (sv.history.entries.size - 1) / sv.history.interval
+  let count := j * sv.history.interval
+  if count = 0 ∨ count = sv.saved ∨ ! (← IO.hasFinished sv.saving) then return sv
+  let some cs := sv.history.kept[j]? | return sv
+  if let .error e := sv.saving.get then
     IO.eprintln s!"warning: snapshot not saved: {e}"
   -- `replaceSnapshot` takes the state, not the snapshot, and is not
   -- inlined: the compiler would encode a snapshot named here before it
   -- starts the task, and the action would wait for it.
-  IO.asTask (replaceSnapshot rs)
+  let saving ← IO.asTask (replaceSnapshot sv.rs.logPath cs (sv.history.prevHashAt count) count)
+  return { sv with saving, saved := count }
 
-/-- Process one submitted action. -/
+/-- The sequence number of the log's last entry (docs/abi.md §11.1), 0 while
+    it has none. -/
+def lastSeq (sv : Server) : Nat := sv.history.entries.back?.elim 0 (·.position + 1)
+
+/-- Process one submitted action.  It goes into the turn that is open, and
+    into no other: the entries of a later one are not known yet.  The answer
+    is the number of its entry.  A refusal says whether the nonce is spent,
+    since the action may then be in the log already. -/
 def submit (sv : Server) (action : ByteArray) : IO (Server × Reply) := do
-  let .writer rs saving lock := sv.source
-    | return (sv, .text .refused "ReadOnly")
   match Encodable.decodeAllBytes (T := SignedAction) action with
   | .error e => return (sv, .text .malformed s!"{repr e}")
   | .ok st =>
-    match ← processSignedActionWith sv.cfg.verify sv.cfg.deploymentId rs st with
+    if sv.openTo ≤ (← IO.monoMsNow) then return (sv, .text .busy "NoTurnOpen")
+    if sv.turn ≤ sv.rs.placeOf st / Governance.slotsPerTurn then
+      return (sv, .text .busy "TurnFull")
+    match ← processSignedActionWith sv.cfg.verify sv.cfg.deploymentId sv.rs st with
     | .ok r =>
-      let saving ← saveKept sv.history.interval rs saving
-      return ({ sv with
-          history := sv.history.push r.entry r.state.toCommittedState
-          source := .writer r.state saving lock }, .text .ok "")
-    | .error .budgetRejected => return (sv, .text .refused "InsufficientBudget")
-    | .error .notAdmissible => return (sv, .text .refused "NotAdmissible")
+      let sv ← saveKept { sv with
+        history := sv.history.push r.entry r.state.toCommittedState, rs := r.state }
+      return (sv, .text .ok s!"{lastSeq sv}")
+    | .error e =>
+      if st.nonce < expectsNonce sv.rs.state st.signer then
+        return (sv, .text .refused "NonceSpent")
+      return (sv, .text .refused <| match e with
+        | .budgetRejected => "InsufficientBudget"
+        | .notAdmissible => "NotAdmissible")
 
-/-- Take in what the writer appended since the last look.  An append seen
-    in part is read again from its start at the next look: a writer that
-    restarts after a crash removes it and writes another in its place. -/
-def catchUp (sv : Server) : IO Server := do
-  let .follower logPath offset log := sv.source | return sv
-  let log ← match log with
-    | some log => pure log
-    | none => openAt logPath .read offset
-  let bytes ← log.readBinToEnd
-  match decodeLog bytes with
-  | .error c => throw <| IO.userError <|
-      s!"log refused after entry {sv.history.entries.size}: {repr c.error}"
-  | .ok (entries, consumed, _) =>
-    -- After a partial append the log is opened again at the next look, not
-    -- now: the handle would keep the bytes there today in its buffer.
-    let log := if consumed = bytes.size then some log else none
-    return { sv with
-      history := { sv.history with entries := sv.history.entries ++ entries.toArray }
-      source := .follower logPath (offset + consumed) log }
+/-- How many entries two logs that share the first `count` have in common.
+    An entry names the one before it, so equal hashes are equal logs. -/
+def agree (old new : Array LogEntry) (count : Nat) : Nat :=
+  if h : count < old.size ∧ count < new.size then
+    if LogEntry.hash old[count] = LogEntry.hash new[count] then agree old new (count + 1)
+    else count
+  else count
+termination_by old.size - count
+
+/-- Where the log stands: the turn to send next, the first turn that is not
+    settled and the number of entries. -/
+def standing (sv : Server) : Reply :=
+  .text .ok s!"{sv.turn} {sv.settled} {sv.history.entries.size}"
+
+/-- Settle the turns before `turn`, as far as the log has followed them. -/
+def settle (sv : Server) (turn : Nat) : IO (Server × Reply) := do
+  let turn := min turn sv.turn
+  if turn ≤ sv.settled then return (sv, standing sv)
+  let path := settledPath sv.rs.logPath
+  let partly : System.FilePath := path.toString ++ ".partial"
+  IO.FS.writeFile partly (settledText sv.cfg sv.history turn)
+  IO.FS.rename partly path
+  let sv := { sv with settled := turn }
+  return (sv, standing sv)
+
+/-- Make the log follow what L1 has of `turn` before slot `stop`
+    (`History.follow`): cut it where it parts from that, and append what the
+    list and the later actions left.  If this is the newest turn, actions
+    may be submitted behind `stop` for `lease` seconds more.
+
+    The answer is `standing`.  A turn past the one wanted does nothing, so a
+    client that is told of an earlier turn goes on from there, after a
+    restart as well.  Neither does a settled one.  Saying the same again only
+    renews the lease. -/
+def follow (sv : Server) (turn stop lease : Nat) (list : List (Nat × ListEntry)) :
+    IO (Server × Reply) := do
+  let answer (sv : Server) : Server × Reply := (sv, standing sv)
+  if sv.turn < turn ∨ turn < sv.settled then return answer sv
+  let now ← IO.monoMsNow
+  let openTo := if sv.turn ≤ turn + 1 then now + lease * 1000 else sv.openTo
+  if sv.told = some (turn, stop, list) then return answer { sv with openTo }
+  let rs := sv.rs
+  let first := turn * Governance.slotsPerTurn
+  match sv.history.follow sv.cfg [] rs.toCommittedState first (first + stop) list with
+  | .error e => return (sv, .text .refused s!"replay failed: {repr e}")
+  | .ok (stays, history, cs) =>
+    let old := sv.history.entries
+    let stays := agree old history.entries stays
+    if stays < old.size then
+      let dropped := (old.extract stays old.size).foldl (fun n e => n + (encodeFrame e).length) 0
+      truncateFile rs.logPath ((← rs.logPath.metadata).byteSize.toNat - dropped)
+    let size := history.entries.size
+    appendEntries rs.logPath (history.entries.extract stays size).toList
+    let rs := { rs with
+      toCommittedState := cs, prevHash := history.prevHashAt size, logIndex := size
+      next := max rs.next (max (first + stop) (nextSlot history.entries.toList))
+      blobs := if sv.turn ≤ turn + 1 then first + stop else rs.blobs }
+    let sv ← saveKept { sv with
+      history, rs, openTo, turn := max sv.turn (turn + 1), told := some (turn, stop, list)
+      saved := if stays < sv.saved then 0 else sv.saved }
+    return answer sv
 
 /-- Answer one request. -/
 def handle (sv : Server) (frame : ByteArray) : IO (Server × Reply) := do
   match Request.decode frame with
   | none => return (sv, .text .malformed "unknown request")
   | some (.submit action) => submit sv action
+  | some (.follow turn stop lease list) => follow sv turn stop lease list
+  | some (.settle turn) => settle sv turn
+  | some (.posting turn first) =>
+    match sv.history.posting turn first with
+    | some slots =>
+      let elements := (slots.flatMap slotToElements).flatten
+      return (sv, .text .ok (HexFormat.bytesHex ⟨elements.toArray⟩))
+    | none => return (sv, .text .refused "the turn's actions do not fit its blobs")
+  | some (.events cursor) =>
+    match sv.history.events sv.cfg sv.readers (sv.settled * Governance.slotsPerTurn) cursor with
+    | .ok (text?, readers, history) =>
+      let sv := { sv with readers, history }
+      return (sv, match text? with
+        | some text => .text .ok text
+        | none => .text .busy "replaying")
+    | .error e => return (sv, .text .refused s!"replay failed: {repr e}")
   | some (.query q) =>
-    let sv ← catchUp sv
     match q.answer sv.cfg sv.history with
     | .ok (text, history) => return ({ sv with history }, .text .ok text)
-    | .error e => return (sv, .text .refused e.message)
+    | .error e => return (sv, .text .refused s!"replay failed: {repr e}")
 
 /-- Answer requests until the input ends. -/
 partial def loop (input output : IO.FS.Stream) (sv : Server) : IO UInt32 := do
@@ -292,15 +491,14 @@ where
   /-- At the end of the input, let a snapshot in progress reach the
       disk. -/
   finish : IO UInt32 := do
-    if let .writer _ saving _ := sv.source then
-      if let .error e ← IO.wait saving then
-        IO.eprintln s!"warning: snapshot not saved: {e}"
+    if let .error e ← IO.wait sv.saving then
+      IO.eprintln s!"warning: snapshot not saved: {e}"
     return 0
 
-/-- Say the server is ready, with the number of entries it holds, then
-    answer requests. -/
+/-- Say the server is ready, with the number of entries it holds and that of
+    the last of them, then answer requests. -/
 def run (input output : IO.FS.Stream) (sv : Server) : IO UInt32 := do
-  output.write (Reply.frame ⟨.ok, beU64 sv.history.entries.size⟩)
+  output.write (Reply.frame ⟨.ok, beU64 sv.history.entries.size ++ beU64 (lastSeq sv)⟩)
   output.flush
   loop input output sv
 

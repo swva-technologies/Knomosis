@@ -125,7 +125,7 @@ fn restart_resumes_at_cursor() {
 
 /// Multi-event batch (multiple events sharing a seq) commits
 /// atomically.  Mirrors the production wire-protocol semantics
-/// from §11.4 (a single log frame can produce multiple events,
+/// from `docs/abi.md` §11.1 (a single log frame can produce multiple events,
 /// all sharing the same seq).
 #[test]
 fn multi_event_per_seq() {

@@ -37,10 +37,7 @@ computation, not the gate: admission is a verdict of its own
 (`VerifierAdmission.lean`).  `apply_bridge_admissible_with_budget_eq`
 composes the two back into the guarded entry point.
 
-`stepFunction` is the step a refutation re-runs, and `stepReplay`
-folds it along a log.  `Runtime.stepReplay_runtimeFoldLogged`
-(`Runtime/Reachable.lean`) proves that the fold over what the runtime
-logged is the runtime's state.
+`stepFunction` is the step a refutation re-runs.
 -/
 
 import LegalKernel.Bridge.Admissible
@@ -192,13 +189,6 @@ theorem widthGate_of_stepGatesAdmit {es : ExtendedState} {st : LedgerAction}
     widthGate st.action es = true := by
   simp only [stepGatesAdmit, Bool.and_eq_true] at h
   exact h.1.1.1
-
-/-- `stepFunction` along the log entries from index `idx`, checking
-    nothing: the fault proof judges logs whose admissibility is the
-    question. -/
-def stepReplay (es : ExtendedState) (idx : Nat) : List LedgerAction → ExtendedState
-  | []         => es
-  | st :: rest => stepReplay (stepFunction es st idx) (idx + 1) rest
 
 end FaultProof
 end LegalKernel

@@ -8,6 +8,8 @@
 -/
 
 import LegalKernel.Authority.Nonce
+import LegalKernel.Bridge.AddressBook
+import LegalKernel.Runtime.HexFormat
 
 /-!
 # LegalKernel.Runtime.GenesisKeySidecar — the genesis key registry
@@ -16,9 +18,9 @@ Genesis Plan §8.2 (the `KeyRegistry` in `ExtendedState`) and §12 WU 5.1
 (the runtime CLI).
 
 Admission condition 1 (`AdmissibleWith`) requires the signer to be
-registered, so a deployment whose genesis registry is empty admits no
-signed action at all: not the bridge actor's ingress, not a user's
-transfer.  The `knomosis` binary therefore takes the genesis registry
+registered.  Keys arrive through the L1 inbox; a deployment that wants
+some from the start names them.  The bridge has no key: what it does, L1
+records.  The `knomosis` binary therefore takes the genesis registry
 as configuration, one `--genesis-key ACTOR:PUBKEYHEX` flag per actor,
 each key a 33-byte SEC1-compressed secp256k1 point (the only form the
 production verifier, `knomosis-verify-secp256k1`, accepts).
@@ -48,6 +50,7 @@ namespace LegalKernel.Runtime.GenesisKeySidecar
 
 open LegalKernel
 open LegalKernel.Authority
+open LegalKernel.Runtime.HexFormat
 
 /-- A genesis registry entry: an actor and its public key. -/
 abbrev GenesisKey : Type := ActorId × PublicKey
@@ -59,35 +62,6 @@ def magic : String := "knomosis-genesiskeys/v1"
     `<logPath>.genesiskeys`. -/
 def sidecarPath (logPath : System.FilePath) : System.FilePath :=
   System.FilePath.mk (logPath.toString ++ ".genesiskeys")
-
-/-- One hex digit's value, or `none` for a non-hex character. -/
-def nibbleOf (c : Char) : Option Nat :=
-  if '0' ≤ c ∧ c ≤ '9' then some (c.toNat - '0'.toNat)
-  else if 'a' ≤ c ∧ c ≤ 'f' then some (10 + c.toNat - 'a'.toNat)
-  else if 'A' ≤ c ∧ c ≤ 'F' then some (10 + c.toNat - 'A'.toNat)
-  else none
-
-/-- Decode a list of hex digits, two per byte; `none` on an odd count
-    or a non-hex character. -/
-def decodeHexChars : List Char → Option (List UInt8)
-  | [] => some []
-  | [_] => none
-  | hi :: lo :: rest =>
-    match nibbleOf hi, nibbleOf lo, decodeHexChars rest with
-    | some h, some l, some bs => some ((h * 16 + l).toUInt8 :: bs)
-    | _, _, _ => none
-
-/-- Decode a hex string (no `0x` prefix) into bytes. -/
-def decodeHex (s : String) : Option ByteArray :=
-  (decodeHexChars s.toList).map (fun bs => ByteArray.mk bs.toArray)
-
-/-- The lowercase hex digit for a value below 16. -/
-def hexDigit (n : Nat) : Char :=
-  if n < 10 then Char.ofNat ('0'.toNat + n) else Char.ofNat ('a'.toNat + n - 10)
-
-/-- Encode bytes as lowercase hex. -/
-def encodeHex (b : ByteArray) : String :=
-  String.ofList (b.toList.flatMap (fun x => [hexDigit (x.toNat / 16), hexDigit (x.toNat % 16)]))
 
 /-- `true` iff `pk` is shaped like a SEC1-compressed secp256k1 point:
     33 bytes with a `0x02` or `0x03` prefix.  The production verifier
@@ -105,6 +79,8 @@ def parseEntry (s : String) : Except String GenesisKey :=
     | some a =>
       if a ≥ UInt64.size then
         .error s!"genesis key '{s}': actor {a} does not fit in 64 bits"
+      else if a.toUInt64 = Bridge.bridgeActor then
+        .error s!"genesis key '{s}': the bridge has no key"
       else
         match decodeHex hex with
         | none => .error s!"genesis key '{s}': '{hex}' is not even-length hex"
@@ -135,7 +111,7 @@ def withGenesisKeys (genesis : ExtendedState) (keys : List GenesisKey) : Extende
 /-- The canonical one-line sidecar form (newline-terminated): the
     entries in ascending actor order. -/
 def encode (keys : List GenesisKey) : String :=
-  let entries := (registryOf keys).toList.map (fun (a, pk) => s!"{a.toNat}:{encodeHex pk}")
+  let entries := (registryOf keys).toList.map (fun (a, pk) => s!"{a.toNat}:{bytesHex pk}")
   s!"{" ".intercalate (magic :: entries)}\n"
 
 /-- Decode a sidecar line.  `none` on a wrong magic prefix or any
@@ -154,7 +130,7 @@ def decode (s : String) : Option (List GenesisKey) :=
 def describeFlags (keys : List GenesisKey) : String :=
   if keys.isEmpty then "no --genesis-key flag"
   else " ".intercalate
-    ((registryOf keys).toList.map (fun (a, pk) => s!"--genesis-key {a.toNat}:{encodeHex pk}"))
+    ((registryOf keys).toList.map (fun (a, pk) => s!"--genesis-key {a.toNat}:{bytesHex pk}"))
 
 /-- IO: load the persisted genesis keys (for the `knomosis-replay`
     auditor, which has no flags).  `ok []` when no sidecar exists;

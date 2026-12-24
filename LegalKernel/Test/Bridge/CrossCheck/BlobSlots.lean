@@ -8,19 +8,14 @@
 -/
 
 /-
-LegalKernel.Test.Bridge.CrossCheck.BlobSlots: the corpora of the blob
-writer and of the slot reader.
-
-`blob_slots.json` holds signed actions of every live kind in CBE, the
-short form of each, and the row of slots they all make together.
-`runtime/knomosis-blob` rebuilds both from the CBE alone
-(`tests/lean_slots.rs`).
+LegalKernel.Test.Bridge.CrossCheck.BlobSlots: the corpus of the
+slot reader, and the round trip through a blob.
 
 `slot_reads.json` holds windows of field elements, some of them spoiled,
 and what the first slot of each holds.  `solidity/src/lib/SlotReader.sol`
 is held to those (`SlotReader.t.sol`).
 
-Both hold bytes and no digest, so they are the same under either hash.
+It holds bytes and no digest, so it is the same under either hash.
 -/
 
 import LegalKernel.Test.Framework
@@ -86,16 +81,6 @@ def reading (els : List Stream) : Stream :=
 /-- Bytes as a JSON string. -/
 def hexStream (s : Stream) : Json := .str (hexFromBytes ⟨s.toArray⟩)
 
-/-- The fixture. -/
-def buildFixture : Json :=
-  .obj
-    [ ("identifier", .str "knomosis-blob/slots/v1")
-    , ("rows", .arr (actions.map fun st => .obj
-        [ ("kind", .num st.action.tag)
-        , ("signedActionHex", hexStream (Encodable.encode (T := SignedAction) st))
-        , ("postedHex", hexStream (projectSigned st).encode) ]))
-    , ("slotsHex", hexStream (blobEncode postedCodec (actions.map projectSigned) 0).flatten) ]
-
 /-- The reader's fixture: every reading, one after the other. -/
 def buildReadsFixture : Json :=
   .obj
@@ -119,8 +104,6 @@ def tests : List TestCase :=
           assert (read.any fun r => r.any (·.action.tag == k)) s!"kind {k} is never read"
         let nothing := (read.filter Option.isNone).length
         assert (3 * nothing ≥ read.length) s!"{nothing} of {read.length} hold nothing" }
-  , { name := "write blob_slots.json fixture file"
-    , body := CrossCheck.writeFixture "blob_slots.json" buildFixture.encodeIndented }
   , { name := "write slot_reads.json fixture file"
     , body := CrossCheck.writeFixture "slot_reads.json" buildReadsFixture.encodeIndented } ]
 

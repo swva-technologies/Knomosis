@@ -8,8 +8,8 @@
 -/
 
 /-
-LegalKernel.Test.Gen.Wire — generated signed actions and L1 events for
-the encoder corpora (remediation plan MX.4).
+LegalKernel.Test.Gen.Wire — generated signed actions for the
+encoder corpora (remediation plan MX.4).
 
 `Gen.Case` draws actions a state can admit, so its identifiers are small
 and its amounts sit near balances.  An encoder corpus wants the
@@ -21,7 +21,6 @@ This module is non-TCB.
 -/
 
 import LegalKernel.Authority.SignedAction
-import LegalKernel.Bridge.Ingest
 import LegalKernel.Encoding.BlobOpening
 import LegalKernel.Encoding.PostedAction
 import LegalKernel.Laws.AmountBound
@@ -169,14 +168,5 @@ def wireDeploymentId : Gen ByteArray := do
   wireBytes (← weighted (pure 32) [(4, pure 32), (1, pure 0), (1, range 1 80)])
 
 /-! ## L1 events -/
-
-/-- An L1 event about one of `addrs`, usually a registration.  Drawing
-    from a short list makes rotations as common as first registrations. -/
-def wireEvent (addrs : List EthAddress) : Gen L1Event := do
-  let addr ← pick EthAddress.zero addrs
-  match ← below 6 with
-  | 0 => pure (.depositInitiated addr (← wireId) (← wireAmount) (← wireBytes 32)
-                 (← wireNat 8) (← wireNat 8))
-  | _ => pure (.identityRegistered addr (← wireBytes 33) (← wireNat 8) (← wireNat 8))
 
 end LegalKernel.Test.Gen

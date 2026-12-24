@@ -21,7 +21,7 @@
 //!     connect, identifier mismatch).
 //!   * `3` — NotImplemented (e.g. `--verify-against-knomosis` with
 //!     no knomosis-host endpoint).
-//!   * `75` — transient (subscribe server temporarily down beyond
+//!   * `75` — transient (the host was down beyond
 //!     `--max-reconnects`).
 
 use std::process::ExitCode;
@@ -29,14 +29,14 @@ use std::time::Duration;
 
 use knomosis_cli_common::exit::OperatorExitCode;
 use knomosis_cli_common::logging;
+use knomosis_event_stream::{EventStream, Scope, Subscribe};
 use knomosis_indexer::balance::BalanceView;
 use knomosis_indexer::budget_view::read_budget;
-use knomosis_indexer::client::SubscribeClient;
 use knomosis_indexer::config::{
     parse_args, ConfigError, DaemonConfig, QueryBudgetConfig, QueryConfig, Subcommand, HELP_TEXT,
 };
-use knomosis_indexer::daemon::{consume_stream, ConsumeOutcome};
-use knomosis_indexer::indexer::Indexer;
+use knomosis_indexer::daemon::{follow, FollowError};
+use knomosis_indexer::indexer::{Indexer, IndexerError};
 use knomosis_indexer::{INDEXER_IDENTIFIER, VERSION};
 use knomosis_storage::sqlite::SqliteStorage;
 use tracing::Level;
@@ -128,14 +128,14 @@ fn run_daemon(cfg: DaemonConfig) -> OperatorExitCode {
         tracing::info!(
             cursor = indexer.cursor(),
             endpoint = %cfg.subscribe_endpoint,
-            "connecting to knomosis-event-subscribe"
+            "connecting to the host's event stream"
         );
-        let mut client = match SubscribeClient::connect(
-            &cfg.subscribe_endpoint,
-            indexer.cursor(),
-            cfg.max_frame_size,
-        ) {
-            Ok(c) => c,
+        let subscribe = Subscribe {
+            scope: Scope::Final,
+            from: indexer.cursor(),
+        };
+        let mut stream = match EventStream::connect(cfg.subscribe_endpoint, subscribe) {
+            Ok(stream) => stream,
             Err(e) => {
                 tracing::warn!(error = %e, "connect failed; sleeping before retry");
                 std::thread::sleep(Duration::from_millis(cfg.reconnect_backoff_ms));
@@ -144,68 +144,19 @@ fn run_daemon(cfg: DaemonConfig) -> OperatorExitCode {
             }
         };
         reconnects = 0; // reset on successful connect
-        match consume_stream(&mut indexer, &mut client) {
-            ConsumeOutcome::CleanEof => {
-                tracing::info!("server closed connection cleanly; reconnecting");
-            }
-            ConsumeOutcome::ServerShutdown { last_seq } => {
-                tracing::info!(
-                    last_seq,
-                    "server reported shutdown; sleeping then reconnecting"
-                );
-            }
-            ConsumeOutcome::LagExceeded { last_seq } => {
-                tracing::warn!(
-                    last_seq,
-                    "server evicted us for lag; reconnecting to resume from cursor"
-                );
-            }
-            ConsumeOutcome::Truncated { oldest_seq } => {
-                tracing::error!(
-                    oldest_seq,
-                    cursor = indexer.cursor(),
-                    "subscribe server's keep-history is shorter than our gap; data loss"
-                );
-                return OperatorExitCode::OperatorAction;
-            }
-            ConsumeOutcome::InvalidRequest => {
-                tracing::error!("server rejected our handshake — protocol mismatch");
-                return OperatorExitCode::OperatorAction;
-            }
-            ConsumeOutcome::ClientError(e) => {
-                tracing::warn!(error = %e, "client error; sleeping then retry");
+        match follow(&mut indexer, &mut stream) {
+            FollowError::Stream(e) => {
+                tracing::warn!(error = %e, "the event stream ended; sleeping then retry");
                 reconnects = reconnects.saturating_add(1);
             }
-            ConsumeOutcome::IndexerError(e) => {
-                // Distinguish recoverable from terminal indexer errors:
-                //   * `CommitAmbiguous` → commit succeeded but report
-                //     was ambiguous; the in-memory cursor has been
-                //     resynced from disk.  Safe to retry: the next
-                //     subscribe will resume from the corrected cursor.
-                //     Log at WARN so operators see it without halting.
-                //   * `Poisoned` and `CursorRecoveryFailed` → unsafe to
-                //     continue; halt and require operator action.
-                //   * All other indexer errors (decode, balance,
-                //     protocol violation, etc.) → halt with operator
-                //     action.
-                match &e {
-                    knomosis_indexer::indexer::IndexerError::CommitAmbiguous {
-                        seq,
-                        disk_cursor,
-                    } => {
-                        tracing::warn!(
-                            seq,
-                            disk_cursor,
-                            "commit ambiguous; cursor resynced from disk, continuing"
-                        );
-                        // Treat like CleanEof: re-subscribe with the
-                        // (now-correct) cursor and continue.
-                    }
-                    _ => {
-                        tracing::error!(error = %e, "indexer error; surfacing operator action");
-                        return OperatorExitCode::OperatorAction;
-                    }
-                }
+            // The commit may have succeeded, and the cursor says so: the
+            // next stream goes on from there.
+            FollowError::Indexer(e @ IndexerError::CommitAmbiguous { .. }) => {
+                tracing::warn!(error = %e, "cursor read again from disk, continuing");
+            }
+            FollowError::Indexer(e) => {
+                tracing::error!(error = %e, "indexer error; surfacing operator action");
+                return OperatorExitCode::OperatorAction;
             }
         }
         std::thread::sleep(Duration::from_millis(cfg.reconnect_backoff_ms));

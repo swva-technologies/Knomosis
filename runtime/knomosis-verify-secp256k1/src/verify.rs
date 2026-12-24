@@ -859,7 +859,7 @@ mod wire_tests {
         let (sig, recid) = key.sign_prehash_recoverable(&digest);
         // Belt-and-suspenders low-s normalisation with the matching
         // recovery-id parity flip (the same discipline the
-        // production signer in `knomosis-l1-ingest` follows).
+        // signer in `knomosis-action` follows).
         let (sig, recid) = if bool::from(sig.s().is_high()) {
             (
                 sig.normalize_s(),

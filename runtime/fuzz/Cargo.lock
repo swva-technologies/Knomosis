@@ -55,12 +55,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "fd307490d624467aa6f74b0eabb77633d1f758a7b25f12bceb0b22e08d9726f6"
 
 [[package]]
-name = "base64ct"
-version = "1.8.3"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "2af50177e190e07a26ab74f8b1efbfe2ef87da2116221318cb1c2e82baf7de06"
-
-[[package]]
 name = "bitflags"
 version = "2.13.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -82,6 +76,33 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "b0f73270c90b44a606fe795a9343b4dcdde2ba004e100a2657480afc6c70dfd7"
 dependencies = [
  "hybrid-array",
+]
+
+[[package]]
+name = "blst"
+version = "0.3.17"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "c20659f9bbee16cbbd2f7393e40ab6309f5a98f76a2eb57a995ec508b72387fe"
+dependencies = [
+ "cc",
+ "glob",
+ "threadpool",
+ "zeroize",
+]
+
+[[package]]
+name = "c-kzg"
+version = "2.1.8"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "38d04308254695569fdb9bfe3bacc1c91837a670d0806605eb82d63748fbd3a6"
+dependencies = [
+ "blst",
+ "cc",
+ "glob",
+ "hex",
+ "libc",
+ "once_cell",
+ "serde",
 ]
 
 [[package]]
@@ -155,7 +176,6 @@ checksum = "c20ddcb723ddbfd26159cd407e040dcfd3b07b1021a0d9548a8a63d3bdd47ddd"
 dependencies = [
  "cpubits",
  "ctutils",
- "getrandom 0.4.3",
  "hybrid-array",
  "num-traits",
  "rand_core",
@@ -179,7 +199,6 @@ version = "0.2.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "ce6e4c961d6cd6c9a86db418387425e8bdeaf05b3c8bc1411e6dca4c252f1453"
 dependencies = [
- "getrandom 0.4.3",
  "hybrid-array",
  "rand_core",
 ]
@@ -254,7 +273,6 @@ dependencies = [
  "elliptic-curve",
  "rfc6979",
  "signature",
- "spki",
  "zeroize",
 ]
 
@@ -271,7 +289,6 @@ dependencies = [
  "ff",
  "group",
  "hybrid-array",
- "pkcs8",
  "rand_core",
  "sec1",
  "subtle",
@@ -352,8 +369,13 @@ dependencies = [
  "cfg-if",
  "libc",
  "r-efi",
- "rand_core",
 ]
+
+[[package]]
+name = "glob"
+version = "0.3.4"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "e4eba85ea1d0a966a983acd07deee566e67395d2d96b6fb39e62b5a833f1eb0b"
 
 [[package]]
 name = "group"
@@ -383,6 +405,18 @@ checksum = "8fe4badf6aa94b0c8888a01da97c6c5b5757556ca683880f3bc77ff3ca3d2aae"
 dependencies = [
  "hashbrown",
 ]
+
+[[package]]
+name = "hermit-abi"
+version = "0.5.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "e17592d60ebacc7d5e169f4663c5f84f9161cc90328abcfe8456f41e4dfcb284"
+
+[[package]]
+name = "hex"
+version = "0.4.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "7f24254aa9a54b5c858eaee2f5bccdb46aaf0e486a595ed5fd8f86ba55232a70"
 
 [[package]]
 name = "hmac"
@@ -444,8 +478,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "knomosis-action"
+version = "0.14.37"
+dependencies = [
+ "k256",
+ "knomosis-amount",
+ "sha3",
+ "thiserror",
+]
+
+[[package]]
 name = "knomosis-amount"
-version = "0.14.32"
+version = "0.14.37"
 dependencies = [
  "crypto-bigint",
  "serde",
@@ -453,8 +497,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "knomosis-blob"
+version = "0.14.37"
+dependencies = [
+ "blst",
+ "c-kzg",
+ "crypto-bigint",
+ "sha2",
+ "thiserror",
+]
+
+[[package]]
 name = "knomosis-cli-common"
-version = "0.14.32"
+version = "0.14.37"
 dependencies = [
  "thiserror",
  "tracing",
@@ -462,13 +517,10 @@ dependencies = [
 ]
 
 [[package]]
-name = "knomosis-event-subscribe"
-version = "0.14.32"
+name = "knomosis-event-stream"
+version = "0.14.37"
 dependencies = [
- "knomosis-cli-common",
  "thiserror",
- "tracing",
- "tracing-subscriber",
 ]
 
 [[package]]
@@ -479,20 +531,21 @@ dependencies = [
  "knomosis-gateway",
  "knomosis-host",
  "knomosis-indexer",
- "knomosis-l1-ingest",
+ "knomosis-l1",
  "libfuzzer-sys",
 ]
 
 [[package]]
 name = "knomosis-gateway"
-version = "0.14.32"
+version = "0.14.37"
 dependencies = [
  "aws-lc-rs",
  "knomosis-amount",
  "knomosis-cli-common",
- "knomosis-event-subscribe",
+ "knomosis-event-stream",
  "knomosis-host",
  "knomosis-indexer",
+ "knomosis-l1",
  "knomosis-storage",
  "rustls",
  "serde",
@@ -506,10 +559,11 @@ dependencies = [
 
 [[package]]
 name = "knomosis-host"
-version = "0.14.32"
+version = "0.14.37"
 dependencies = [
  "knomosis-amount",
  "knomosis-cli-common",
+ "knomosis-event-stream",
  "knomosis-kernel-process",
  "rustls",
  "rustls-pki-types",
@@ -520,11 +574,12 @@ dependencies = [
 
 [[package]]
 name = "knomosis-indexer"
-version = "0.14.32"
+version = "0.14.37"
 dependencies = [
  "k256",
  "knomosis-amount",
  "knomosis-cli-common",
+ "knomosis-event-stream",
  "knomosis-storage",
  "sha3",
  "thiserror",
@@ -534,31 +589,31 @@ dependencies = [
 
 [[package]]
 name = "knomosis-kernel-process"
-version = "0.14.32"
+version = "0.14.37"
 dependencies = [
+ "hex",
  "thiserror",
  "tracing",
 ]
 
 [[package]]
-name = "knomosis-l1-ingest"
-version = "0.14.32"
+name = "knomosis-l1"
+version = "0.14.37"
 dependencies = [
- "k256",
- "knomosis-amount",
+ "hex",
+ "knomosis-action",
+ "knomosis-blob",
  "knomosis-cli-common",
- "serde",
+ "knomosis-kernel-process",
  "serde_json",
  "sha3",
  "thiserror",
  "tracing",
- "tracing-subscriber",
- "zeroize",
 ]
 
 [[package]]
 name = "knomosis-storage"
-version = "0.14.32"
+version = "0.14.37"
 dependencies = [
  "knomosis-amount",
  "rusqlite",
@@ -624,6 +679,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "num_cpus"
+version = "1.17.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "91df4bbde75afed763b708b7eee1e8e7651e02d97f6d5dd763e89367e957b23b"
+dependencies = [
+ "hermit-abi",
+ "libc",
+]
+
+[[package]]
 name = "once_cell"
 version = "1.21.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -634,16 +699,6 @@ name = "pin-project-lite"
 version = "0.2.19"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "f120c8d5021b34abd2f2ffd7ee96687cbcd6c54a3e68d86b6169f4a5cd480ffe"
-
-[[package]]
-name = "pkcs8"
-version = "0.11.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "451913da69c775a56034ea8d9003d27ee8948e12443eae7c038ba100a4f21cb7"
-dependencies = [
- "der",
- "spki",
-]
 
 [[package]]
 name = "pkg-config"
@@ -672,9 +727,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "5c9f42978c78a00e3d68f69fc03e57a234debae69da4020a4fb588fcdcd07b06"
 dependencies = [
  "elliptic-curve",
- "once_cell",
  "primefield",
- "serdect",
  "wnaf",
 ]
 
@@ -856,16 +909,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "serdect"
-version = "0.4.3"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "66cf8fedced2fcf12406bcb34223dffb92eaf34908ede12fed414c82b7f00b3e"
-dependencies = [
- "base16ct",
- "serde",
-]
-
-[[package]]
 name = "sha2"
 version = "0.11.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -938,16 +981,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "8ed6a63f02c8539c91a8685a86f4099661ba3da017932f6ebbea6de3f0fa7c90"
 
 [[package]]
-name = "spki"
-version = "0.8.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "7ef958a98b9d5da290cfc78946e9f3e61e1e62a18db0d92cac0b83cc161491a9"
-dependencies = [
- "base64ct",
- "der",
-]
-
-[[package]]
 name = "subtle"
 version = "2.6.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -991,6 +1024,15 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "f60246a4944f24f6e018aa17cdeffb7818b76356965d03b07d6a9886e8962185"
 dependencies = [
  "cfg-if",
+]
+
+[[package]]
+name = "threadpool"
+version = "1.8.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "d050e60b33d41c19108b32cea32164033a9013fe3b46cbd4457559bfbf77afaa"
+dependencies = [
+ "num_cpus",
 ]
 
 [[package]]
@@ -1185,6 +1227,20 @@ name = "zeroize"
 version = "1.9.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "e13c156562582aa81c60cb29407084cdb54c4164760106ab78e6c5b0858cf64e"
+dependencies = [
+ "zeroize_derive",
+]
+
+[[package]]
+name = "zeroize_derive"
+version = "1.5.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "3c50655cbb0fe3fc43170059e702f1ce5e19b84cec58dc87b037a09935c2f328"
+dependencies = [
+ "proc-macro2",
+ "quote",
+ "syn",
+]
 
 [[package]]
 name = "zmij"

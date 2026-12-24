@@ -10,36 +10,33 @@
 //! ## Subcommands
 //!
 //!   * `daemon` (default if no subcommand given) — long-running
-//!     daemon that subscribes to knomosis-event-subscribe and
+//!     daemon that follows the event stream of knomosis-host and
 //!     maintains the views in the configured storage database.
 //!   * `query <actor> <resource>` — one balance.
 //!   * `query-budget <actor>` — one actor's remaining action budget.
 //!
 //! ## Why hand-rolled (no clap dependency)
 //!
-//! Matches the workspace convention (knomosis-host, knomosis-l1-ingest,
-//! knomosis-event-subscribe all hand-roll their parsers).  The
+//! Matches the workspace convention.  The
 //! flag surface is small and stable; pulling clap in would add
 //! a sizeable transitive dependency tree for marginal benefit.
 
+use std::net::{AddrParseError, IpAddr, Ipv4Addr, SocketAddr};
 use std::path::PathBuf;
 
 use knomosis_cli_common::genesis::{add_genesis_key, GenesisKey};
 
 /// Default subscribe endpoint.
-pub const DEFAULT_SUBSCRIBE_ENDPOINT: &str = "127.0.0.1:7655";
+pub const DEFAULT_SUBSCRIBE_ENDPOINT: SocketAddr =
+    SocketAddr::new(IpAddr::V4(Ipv4Addr::LOCALHOST), 7655);
 
-/// Default poll interval (ms) when the subscriber returns
-/// `ServerShutdown`/`LagExceeded` and we want to reconnect.
+/// Default wait (ms) before connecting again after a stream ended.
 pub const DEFAULT_RECONNECT_BACKOFF_MS: u64 = 1000;
 
 /// Default maximum number of reconnection attempts before
 /// surfacing a hard failure.  Operators tune via
 /// `--max-reconnects`.
 pub const DEFAULT_MAX_RECONNECTS: u32 = 1000;
-
-/// Default frame-size cap.
-pub const DEFAULT_MAX_FRAME_SIZE: usize = 1024 * 1024;
 
 /// Top-level subcommand.
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -57,13 +54,11 @@ pub enum Subcommand {
 pub struct DaemonConfig {
     /// Path to the SQLite storage database.  Created if absent.
     pub storage_path: PathBuf,
-    /// TCP endpoint of the knomosis-event-subscribe server.
-    pub subscribe_endpoint: String,
+    /// The event listener of knomosis-host.
+    pub subscribe_endpoint: SocketAddr,
     /// `--genesis-key <ACTOR:PUBKEYHEX>` values (repeatable): the keys
     /// the deployment registers at genesis, which no event announces.
     pub genesis_keys: Vec<GenesisKey>,
-    /// Maximum accepted event-payload size.
-    pub max_frame_size: usize,
     /// Reconnect backoff (ms).
     pub reconnect_backoff_ms: u64,
     /// Maximum reconnects before surfacing a hard failure.  `0`
@@ -185,9 +180,8 @@ pub fn parse_args(args: &[String]) -> Result<Subcommand, ConfigError> {
 
 fn parse_daemon(args: &[String]) -> Result<Subcommand, ConfigError> {
     let mut storage_path: Option<PathBuf> = None;
-    let mut subscribe_endpoint = DEFAULT_SUBSCRIBE_ENDPOINT.to_string();
+    let mut subscribe_endpoint = DEFAULT_SUBSCRIBE_ENDPOINT;
     let mut genesis_keys = Vec::new();
-    let mut max_frame_size = DEFAULT_MAX_FRAME_SIZE;
     let mut reconnect_backoff_ms = DEFAULT_RECONNECT_BACKOFF_MS;
     let mut max_reconnects = DEFAULT_MAX_RECONNECTS;
     let mut verify_against_knomosis: Option<String> = None;
@@ -205,7 +199,13 @@ fn parse_daemon(args: &[String]) -> Result<Subcommand, ConfigError> {
                 let v = iter
                     .next()
                     .ok_or_else(|| ConfigError::MissingFlag("subscribe".to_string()))?;
-                subscribe_endpoint.clone_from(v);
+                subscribe_endpoint =
+                    v.parse()
+                        .map_err(|e: AddrParseError| ConfigError::InvalidValue {
+                            flag: "subscribe".to_string(),
+                            value: v.clone(),
+                            reason: e.to_string(),
+                        })?;
             }
             "--genesis-key" => {
                 let v = iter
@@ -218,12 +218,6 @@ fn parse_daemon(args: &[String]) -> Result<Subcommand, ConfigError> {
                         reason,
                     }
                 })?;
-            }
-            "--max-frame-size" => {
-                let v = iter
-                    .next()
-                    .ok_or_else(|| ConfigError::MissingFlag("max-frame-size".to_string()))?;
-                max_frame_size = parse_usize(v, "max-frame-size")?;
             }
             "--reconnect-backoff-ms" => {
                 let v = iter
@@ -260,7 +254,6 @@ fn parse_daemon(args: &[String]) -> Result<Subcommand, ConfigError> {
         storage_path,
         subscribe_endpoint,
         genesis_keys,
-        max_frame_size,
         reconnect_backoff_ms,
         max_reconnects,
         verify_against_knomosis,
@@ -345,16 +338,6 @@ fn parse_query(args: &[String]) -> Result<Subcommand, ConfigError> {
     }))
 }
 
-fn parse_usize(value: &str, flag: &str) -> Result<usize, ConfigError> {
-    value
-        .parse::<usize>()
-        .map_err(|e| ConfigError::InvalidValue {
-            flag: flag.to_string(),
-            value: value.to_string(),
-            reason: e.to_string(),
-        })
-}
-
 fn parse_u64(value: &str, flag: &str) -> Result<u64, ConfigError> {
     value.parse::<u64>().map_err(|e| ConfigError::InvalidValue {
         flag: flag.to_string(),
@@ -380,7 +363,7 @@ USAGE:
     knomosis-indexer [SUBCOMMAND] [OPTIONS]
 
 SUBCOMMANDS:
-    daemon (default)   Long-running daemon: subscribe to knomosis-event-subscribe
+    daemon (default)   Long-running daemon: follow the event stream of knomosis-host
                        and maintain the balance and budget views.
     query <actor> <resource>
                        One-shot balance lookup.
@@ -389,12 +372,11 @@ SUBCOMMANDS:
 
 DAEMON OPTIONS:
     --storage <PATH>                       SQLite database path (required).
-    --subscribe <ADDR>                     knomosis-event-subscribe endpoint
+    --subscribe <ADDR>                     knomosis-host's --events-listen address
                                            (default: 127.0.0.1:7655).
     --genesis-key <A:HEX>                  Actor A's key in the deployment's genesis
                                            registry (repeatable; the same flags as
                                            knomosis-host).
-    --max-frame-size <BYTES>               Max event payload size (default: 1 MiB).
     --reconnect-backoff-ms <MS>            Backoff between reconnects (default: 1000).
     --max-reconnects <N>                   Max reconnects before giving up
                                            (default: 1000; 0 = infinite).
@@ -423,9 +405,8 @@ EXIT CODES:
 #[cfg(test)]
 mod tests {
     use super::{
-        parse_args, ConfigError, DaemonConfig, QueryConfig, Subcommand, DEFAULT_MAX_FRAME_SIZE,
-        DEFAULT_MAX_RECONNECTS, DEFAULT_RECONNECT_BACKOFF_MS, DEFAULT_SUBSCRIBE_ENDPOINT,
-        HELP_TEXT,
+        parse_args, ConfigError, DaemonConfig, QueryConfig, Subcommand, DEFAULT_MAX_RECONNECTS,
+        DEFAULT_RECONNECT_BACKOFF_MS, DEFAULT_SUBSCRIBE_ENDPOINT, HELP_TEXT,
     };
     use std::path::PathBuf;
 
@@ -436,10 +417,9 @@ mod tests {
     /// Defaults pinned.
     #[test]
     fn defaults_stable() {
-        assert_eq!(DEFAULT_SUBSCRIBE_ENDPOINT, "127.0.0.1:7655");
+        assert_eq!(DEFAULT_SUBSCRIBE_ENDPOINT.to_string(), "127.0.0.1:7655");
         assert_eq!(DEFAULT_RECONNECT_BACKOFF_MS, 1000);
         assert_eq!(DEFAULT_MAX_RECONNECTS, 1000);
-        assert_eq!(DEFAULT_MAX_FRAME_SIZE, 1024 * 1024);
     }
 
     /// Help text starts with the documented prefix.
@@ -457,7 +437,7 @@ mod tests {
                 "--storage",
                 "/tmp/x",
                 "--genesis-key",
-                &entry(0),
+                &entry(7),
                 "--genesis-key",
                 second,
             ]))
@@ -467,10 +447,10 @@ mod tests {
         };
         assert_eq!(
             cfg.genesis_keys,
-            [entry(0).parse().unwrap(), entry(1).parse().unwrap()]
+            [entry(7).parse().unwrap(), entry(1).parse().unwrap()]
         );
         assert!(matches!(
-            parse(&entry(0)),
+            parse(&entry(7)),
             Err(ConfigError::InvalidValue { .. })
         ));
         assert!(HELP_TEXT.contains("--genesis-key"));
@@ -499,7 +479,6 @@ mod tests {
             Subcommand::Daemon(cfg) => {
                 assert_eq!(cfg.storage_path, PathBuf::from("/tmp/i.db"));
                 assert_eq!(cfg.subscribe_endpoint, DEFAULT_SUBSCRIBE_ENDPOINT);
-                assert_eq!(cfg.max_frame_size, DEFAULT_MAX_FRAME_SIZE);
                 assert_eq!(cfg.reconnect_backoff_ms, DEFAULT_RECONNECT_BACKOFF_MS);
                 assert_eq!(cfg.max_reconnects, DEFAULT_MAX_RECONNECTS);
                 assert_eq!(cfg.verify_against_knomosis, None);
@@ -518,8 +497,6 @@ mod tests {
             "/tmp/i.db",
             "--subscribe",
             "10.0.0.1:1234",
-            "--max-frame-size",
-            "2097152",
             "--reconnect-backoff-ms",
             "500",
             "--max-reconnects",
@@ -531,8 +508,7 @@ mod tests {
         match parsed {
             Subcommand::Daemon(cfg) => {
                 assert_eq!(cfg.storage_path, PathBuf::from("/tmp/i.db"));
-                assert_eq!(cfg.subscribe_endpoint, "10.0.0.1:1234");
-                assert_eq!(cfg.max_frame_size, 2097152);
+                assert_eq!(cfg.subscribe_endpoint, "10.0.0.1:1234".parse().unwrap());
                 assert_eq!(cfg.reconnect_backoff_ms, 500);
                 assert_eq!(cfg.max_reconnects, 10);
                 assert_eq!(
@@ -606,11 +582,11 @@ mod tests {
             "daemon",
             "--storage",
             "/tmp/i.db",
-            "--max-frame-size",
+            "--max-reconnects",
             "not-a-number",
         ])) {
             Err(ConfigError::InvalidValue { flag, value, .. }) => {
-                assert_eq!(flag, "max-frame-size");
+                assert_eq!(flag, "max-reconnects");
                 assert_eq!(value, "not-a-number");
             }
             other => panic!("expected InvalidValue, got {other:?}"),
@@ -662,9 +638,8 @@ mod tests {
     fn config_traits() {
         let a = DaemonConfig {
             storage_path: PathBuf::from("/a"),
-            subscribe_endpoint: "127.0.0.1:7655".to_string(),
+            subscribe_endpoint: DEFAULT_SUBSCRIBE_ENDPOINT,
             genesis_keys: Vec::new(),
-            max_frame_size: 1024,
             reconnect_backoff_ms: 100,
             max_reconnects: 10,
             verify_against_knomosis: None,

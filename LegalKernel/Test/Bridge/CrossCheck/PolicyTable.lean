@@ -21,7 +21,7 @@ hash.  The corpus `policy_table.json` carries:
   * `rejects`: byte strings every decoder must refuse, one per way a
     table can fail to be canonical.
 
-Consumers: `runtime/knomosis-l1-ingest/tests/cross_stack_policy_table.rs`
+Consumers: `runtime/knomosis-action/tests/cross_stack_policy_table.rs`
 and `solidity/test/CrossCheck/PolicyTable.t.sol`.
 -/
 

@@ -62,11 +62,11 @@ knomosis-cli-common = { workspace = true }
 knomosis-host = { path = "../knomosis-host" }
 # `knomosis-kernel-bench` drives the Lean kernel process itself.
 knomosis-kernel-process = { path = "../knomosis-kernel-process" }
-# `knomosis-l1-ingest` ships the Action enum + CBE encoder + signing
-# input + BridgeActorKey.  Reusing these avoids duplicating
+# `knomosis-action` ships the Action enum + CBE encoder + signing
+# input + signing key.  Reusing these avoids duplicating
 # cross-stack-equivalent primitives.  The benchmark uses them to
 # build realistic SignedAction payloads.
-knomosis-l1-ingest = { path = "../knomosis-l1-ingest" }
+knomosis-action = { path = "../knomosis-action" }
 # `knomosis-amount` supplies the `Amount` the fixture's transfer knob
 # and the JSON report carry.
 knomosis-amount = { path = "../knomosis-amount" }
@@ -78,7 +78,7 @@ knomosis-amount = { path = "../knomosis-amount" }
 sha3 = { workspace = true }
 # `thiserror` derives the typed error variants used by the benchmark
 # runner / report / fixture modules.  Same discipline as knomosis-host
-# and knomosis-l1-ingest.
+# and knomosis-action.
 thiserror = { workspace = true }
 # `tracing` is the structured-logging API.  The benchmark emits
 # per-phase `tracing::info` events (setup, warmup, measurement,
@@ -150,7 +150,7 @@ useless_format = "allow"
 default_trait_access = "allow"
 # `similar_names` fires on `p99_ns` vs `p999_ns`, which are
 # domain-natural latency-percentile names.  Same allowance as
-# knomosis-l1-ingest for legitimate bindings that happen to share a
+# knomosis-action for legitimate bindings that happen to share a
 # common prefix.
 similar_names = "allow"
 # `match_wildcard_for_single_variants` fires on `_ => panic!(...)`

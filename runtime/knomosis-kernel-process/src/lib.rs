@@ -11,7 +11,7 @@
 //! [`KernelProcess`] owns the child: it starts it, sends one framed
 //! request at a time, and starts a new one when the child exits, breaks
 //! the protocol or misses its deadline.  The host submits actions through
-//! it; a watcher asks a read-only one for state roots.
+//! it.
 //!
 //! The child's stderr is drained on a thread of its own, into the log, so
 //! however much the child writes there it never blocks on a full pipe.
@@ -24,20 +24,20 @@
 //! than before means the action was accepted, and the same number means it
 //! is still to be sent.
 
+pub mod wire;
+
 use std::ffi::OsString;
-use std::io::{BufRead, BufReader, Read, Write};
+use std::io::{BufRead, BufReader, Read};
 use std::path::{Path, PathBuf};
-use std::process::{Child, ChildStderr, ChildStdin, ChildStdout, Command, Stdio};
+use std::process::{Child, ChildStderr, ChildStdin, Command, Stdio};
 use std::sync::mpsc::{sync_channel, Receiver, RecvTimeoutError};
-use std::sync::{Mutex, PoisonError};
+use std::sync::{Condvar, Mutex, PoisonError};
 use std::time::Duration;
 
-/// The longest request frame the kernel reads (Lean `maxRequestBytes`).
-pub const MAX_REQUEST_BYTES: usize = 64 * 1024;
-
-/// The longest reply this client accepts.  A reply is a state root or a
-/// message.
-pub const MAX_REPLY_BYTES: usize = 64 * 1024;
+use wire::{
+    Events, EventsRequest, FollowRequest, Followed, PostingRequest, Reply, SettleRequest, Status,
+    WireError, MAX_REQUEST_BYTES,
+};
 
 /// How long the child may take over one request.
 pub const DEFAULT_REQUEST_TIMEOUT: Duration = Duration::from_mins(1);
@@ -46,45 +46,29 @@ pub const DEFAULT_REQUEST_TIMEOUT: Duration = Duration::from_mins(1);
 /// last snapshot.
 pub const DEFAULT_START_TIMEOUT: Duration = Duration::from_mins(10);
 
+/// How long to leave the child to others while it works out the state that
+/// events are asked from.
+const REPLAY_PAUSE: Duration = Duration::from_millis(1);
+
 /// The most of one stderr line that reaches the log.
 const MAX_LOG_LINE_BYTES: u64 = 4 * 1024;
-
-/// What a request came to.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub enum Status {
-    /// The action is accepted and logged, or the question answered.
-    Ok,
-    /// The action is not admissible, or the question has no answer.
-    Refused,
-    /// The request, or the action in it, does not decode.
-    Malformed,
-}
-
-/// The kernel's reply: a status, and the answer or the reason.
-#[derive(Clone, Debug, Eq, PartialEq)]
-pub struct Reply {
-    /// What the request came to.
-    pub status: Status,
-    /// The answer, or the reason there is none.
-    pub text: String,
-}
 
 /// A question about the log.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum Query {
-    /// The state root after the first `idx` entries, in hex.
+    /// The state root before a position of L1's list, in hex.
     StateRoot {
-        /// The number of entries.
-        idx: u64,
+        /// The position.
+        position: u64,
     },
 }
 
 impl Query {
     /// The request frame's payload.
     fn payload(self) -> Vec<u8> {
-        let Self::StateRoot { idx } = self;
+        let Self::StateRoot { position } = self;
         let mut payload = vec![1];
-        payload.extend_from_slice(&idx.to_be_bytes());
+        payload.extend_from_slice(&position.to_be_bytes());
         payload
     }
 }
@@ -112,6 +96,15 @@ pub enum KernelProcessError {
     Protocol(&'static str),
 }
 
+impl From<WireError> for KernelProcessError {
+    fn from(e: WireError) -> Self {
+        match e {
+            WireError::Io(_) => Self::Ended,
+            WireError::Protocol(what) => Self::Protocol(what),
+        }
+    }
+}
+
 /// How to run the kernel.
 #[derive(Clone, Debug)]
 pub struct KernelCommand {
@@ -119,8 +112,6 @@ pub struct KernelCommand {
     pub binary: PathBuf,
     /// The log it serves.
     pub log: PathBuf,
-    /// Whether another process writes the log.
-    pub read_only: bool,
     /// The deployment's flags (`--deployment-id`, the genesis settings).
     pub flags: Vec<OsString>,
     /// See [`DEFAULT_START_TIMEOUT`].
@@ -130,14 +121,13 @@ pub struct KernelCommand {
 }
 
 impl KernelCommand {
-    /// Serve the log at `log` with the binary at `binary`, as its writer,
-    /// with no flags and the default timeouts.
+    /// Serve the log at `log` with the binary at `binary`, with no flags and
+    /// the default timeouts.
     #[must_use]
     pub fn new(binary: impl Into<PathBuf>, log: impl Into<PathBuf>) -> Self {
         Self {
             binary: binary.into(),
             log: log.into(),
-            read_only: false,
             flags: Vec::new(),
             start_timeout: DEFAULT_START_TIMEOUT,
             request_timeout: DEFAULT_REQUEST_TIMEOUT,
@@ -150,14 +140,11 @@ impl KernelCommand {
     }
 
     /// Start the child and wait until it is ready.  Also gives the number
-    /// of entries in the log.
-    fn start(&self) -> Result<(Running, u64), KernelProcessError> {
-        let mut command = Command::new(&self.binary);
-        command.args(&self.flags).arg("serve");
-        if self.read_only {
-            command.arg("--read-only");
-        }
-        let mut child = command
+    /// of entries in the log, and that of the last of them.
+    fn start(&self) -> Result<(Running, u64, u64), KernelProcessError> {
+        let mut child = Command::new(&self.binary)
+            .args(&self.flags)
+            .arg("serve")
             .arg(&self.log)
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
@@ -178,7 +165,7 @@ impl KernelCommand {
         let (send, replies) = sync_channel(1);
         std::thread::spawn(move || {
             let mut stdout = stdout;
-            while send.send(read_reply(&mut stdout)).is_ok() {}
+            while send.send(wire::read_reply_bytes(&mut stdout)).is_ok() {}
         });
         let running = Running {
             child,
@@ -186,8 +173,12 @@ impl KernelCommand {
             replies,
         };
         let (status, body) = running.receive(self.start_timeout)?;
-        match (status, <[u8; 8]>::try_from(body)) {
-            (Status::Ok, Ok(entries)) => Ok((running, u64::from_be_bytes(entries))),
+        match (status, body.as_chunks()) {
+            (Status::Ok, (&[entries, last], [])) => Ok((
+                running,
+                u64::from_be_bytes(entries),
+                u64::from_be_bytes(last),
+            )),
             _ => Err(KernelProcessError::Protocol("not a ready frame")),
         }
     }
@@ -197,14 +188,14 @@ impl KernelCommand {
 struct Running {
     child: Child,
     stdin: ChildStdin,
-    replies: Receiver<Result<(Status, Vec<u8>), KernelProcessError>>,
+    replies: Receiver<Result<(Status, Vec<u8>), WireError>>,
 }
 
 impl Running {
     /// Wait for the next frame.
     fn receive(&self, timeout: Duration) -> Result<(Status, Vec<u8>), KernelProcessError> {
         match self.replies.recv_timeout(timeout) {
-            Ok(reply) => reply,
+            Ok(reply) => Ok(reply?),
             Err(RecvTimeoutError::Timeout) => Err(KernelProcessError::TimedOut(timeout)),
             Err(RecvTimeoutError::Disconnected) => Err(KernelProcessError::Ended),
         }
@@ -212,14 +203,7 @@ impl Running {
 
     /// Send a payload and wait for its reply.
     fn exchange(&mut self, payload: &[u8], timeout: Duration) -> Result<Reply, KernelProcessError> {
-        let length = u32::try_from(payload.len())
-            .map_err(|_| KernelProcessError::Protocol("request too long"))?;
-        let mut frame = length.to_be_bytes().to_vec();
-        frame.extend_from_slice(payload);
-        self.stdin
-            .write_all(&frame)
-            .and_then(|()| self.stdin.flush())
-            .map_err(|_| KernelProcessError::Ended)?;
+        wire::write_request(&mut self.stdin, payload).map_err(|_| KernelProcessError::Ended)?;
         let (status, body) = self.receive(timeout)?;
         let text =
             String::from_utf8(body).map_err(|_| KernelProcessError::Protocol("not UTF-8"))?;
@@ -234,31 +218,6 @@ impl Drop for Running {
         let _ = self.child.kill();
         let _ = self.child.wait();
     }
-}
-
-/// Read one reply frame.
-fn read_reply(stdout: &mut ChildStdout) -> Result<(Status, Vec<u8>), KernelProcessError> {
-    let mut read = |buffer: &mut [u8]| {
-        stdout
-            .read_exact(buffer)
-            .map_err(|_| KernelProcessError::Ended)
-    };
-    let mut head = [0; 5];
-    read(&mut head)?;
-    let [l0, l1, l2, l3, status] = head;
-    let length = u32::from_be_bytes([l0, l1, l2, l3]) as usize;
-    if length == 0 || length > MAX_REPLY_BYTES {
-        return Err(KernelProcessError::Protocol("a reply of impossible length"));
-    }
-    let status = match status {
-        0 => Status::Ok,
-        1 => Status::Refused,
-        2 => Status::Malformed,
-        _ => return Err(KernelProcessError::Protocol("an unknown status")),
-    };
-    let mut body = vec![0; length - 1];
-    read(&mut body)?;
-    Ok((status, body))
 }
 
 /// Copy the child's stderr into the log, line by line, until it closes.
@@ -287,12 +246,18 @@ fn drain(stderr: ChildStderr) {
 struct State {
     running: Option<Running>,
     entries: u64,
+    /// The number of the last entry when the child started.
+    last: u64,
 }
 
 /// A kernel process that is there whenever a request needs it.
 pub struct KernelProcess {
     command: KernelCommand,
     state: Mutex<State>,
+    /// How often the log may have changed.
+    changes: Mutex<u64>,
+    /// Told of each of them.
+    changed: Condvar,
 }
 
 impl std::fmt::Debug for KernelProcess {
@@ -312,7 +277,10 @@ impl KernelProcess {
             state: Mutex::new(State {
                 running: None,
                 entries: 0,
+                last: 0,
             }),
+            changes: Mutex::new(0),
+            changed: Condvar::new(),
         }
     }
 
@@ -332,8 +300,9 @@ impl KernelProcess {
         self.with_state(|state| self.running(state).map(|_| ()))
     }
 
-    /// Submit a CBE-encoded signed action.  If the child fails, another
-    /// finds out whether the action was logged, and is sent it if not.
+    /// Submit a CBE-encoded signed action; the text of an [`Status::Ok`] is
+    /// the number of its entry.  If the child fails, another finds out
+    /// whether the action was logged, and is sent it if not.
     ///
     /// # Errors
     ///
@@ -360,7 +329,7 @@ impl KernelProcess {
                 if state.entries > before {
                     return Ok(Reply {
                         status: Status::Ok,
-                        text: String::new(),
+                        text: state.last.to_string(),
                     });
                 }
                 reply = self.exchange(state, &payload);
@@ -371,6 +340,86 @@ impl KernelProcess {
             }
             Ok(reply)
         })
+        .inspect(|reply| {
+            if reply.status == Status::Ok {
+                self.note_change();
+            }
+        })
+    }
+
+    /// Answer the program that follows L1.  `payload` is a
+    /// [`FollowRequest`]'s, and the reply's text a [`Followed`], or it is a
+    /// [`PostingRequest`]'s.
+    ///
+    /// # Errors
+    ///
+    /// The child failed; the next request starts another.  Sending this one
+    /// again is safe.
+    pub fn follow(&self, payload: &[u8]) -> Result<Reply, KernelProcessError> {
+        let kind = payload.first().copied();
+        let follows = matches!(kind, Some(FollowRequest::KIND | SettleRequest::KIND));
+        if !follows && kind != Some(PostingRequest::KIND) {
+            return Ok(Reply {
+                status: Status::Malformed,
+                text: "neither about L1's turns nor about one to post".to_owned(),
+            });
+        }
+        self.with_state(|state| {
+            let reply = self.exchange(state, payload)?;
+            if follows && reply.status == Status::Ok {
+                state.entries = Followed::parse(&reply.text)?.entries;
+            }
+            Ok(reply)
+        })
+        .inspect(|_| {
+            if follows {
+                self.note_change();
+            }
+        })
+    }
+
+    /// The events of the log's next entries.
+    ///
+    /// # Errors
+    ///
+    /// The child failed, or refused to say; the next question starts another.
+    pub fn events(&self, from: EventsRequest) -> Result<Events, KernelProcessError> {
+        let payload = from.payload();
+        loop {
+            let reply = self.with_state(|state| self.exchange(state, &payload))?;
+            match reply.status {
+                Status::Ok => return Ok(Events::parse(&reply.text)?),
+                Status::Busy => std::thread::sleep(REPLAY_PAUSE),
+                Status::Refused | Status::Malformed => {
+                    tracing::error!(reason = reply.text, "the kernel gives no events");
+                    return Err(KernelProcessError::Protocol("no events"));
+                }
+            }
+        }
+    }
+
+    /// A number that changes whenever the log or what is final of it may
+    /// have.
+    #[must_use]
+    pub fn changes(&self) -> u64 {
+        *self.changes.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// Wait until [`Self::changes`] is another number than `seen`, but no
+    /// longer than `timeout`.  Says whether it is.
+    pub fn wait_change(&self, seen: u64, timeout: Duration) -> bool {
+        let changes = self.changes.lock().unwrap_or_else(PoisonError::into_inner);
+        let (changes, _) = self
+            .changed
+            .wait_timeout_while(changes, timeout, |changes| *changes == seen)
+            .unwrap_or_else(PoisonError::into_inner);
+        *changes != seen
+    }
+
+    /// Tell whoever waits for a change.
+    fn note_change(&self) {
+        *self.changes.lock().unwrap_or_else(PoisonError::into_inner) += 1;
+        self.changed.notify_all();
     }
 
     /// Ask a question about the log.
@@ -392,8 +441,8 @@ impl KernelProcess {
         let running = if let Some(running) = state.running.take() {
             running
         } else {
-            let (running, entries) = self.command.start()?;
-            state.entries = entries;
+            let (running, entries, last) = self.command.start()?;
+            (state.entries, state.last) = (entries, last);
             tracing::info!(log = %self.command.log.display(), entries, "kernel process ready");
             running
         };
@@ -420,7 +469,7 @@ mod tests {
     #[test]
     fn query_payload() {
         assert_eq!(
-            Query::StateRoot { idx: 0x0102 }.payload(),
+            Query::StateRoot { position: 0x0102 }.payload(),
             [1, 0, 0, 0, 0, 0, 0, 1, 2]
         );
     }

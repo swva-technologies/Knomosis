@@ -102,6 +102,9 @@ def continuationSlots : Nat → Stream → List Stream
       List.replicate (slotContentBytes - bs.length) 0)) ::
         continuationSlots n (bs.drop slotContentBytes)
 
+/-- A slot that holds nothing. -/
+def emptySlot : Stream := List.replicate (slotContentBytes + 1) 0
+
 /-- The slots of one action: the first names how many there are. -/
 def toSlots (bs : Stream) : List Stream :=
   (UInt8.ofNat (slotCount bs) :: (bs.take slotContentBytes ++
@@ -203,6 +206,12 @@ def headResult {α : Type} (c : SlotCodec α) (slots : List Stream) : Option α 
     | none   => none
     | some a => if toSlots (c.encode a) = claimed then some a else none
 
+/-- The slots of a posting from its slot `s` to the end of the blob that
+    slot is in.  A posting fills its blobs one after the other, and an action
+    does not run on into the next. -/
+def blobRest (slots : List Stream) (s : Nat) : List Stream :=
+  (slots.drop s).take (slotsPerBlob - s % slotsPerBlob)
+
 /-- What slot `s` does. -/
 def slotResult {α : Type} (c : SlotCodec α) (slots : List Stream) (s : Nat) : Option α :=
   headResult c (slots.drop s)
@@ -221,7 +230,7 @@ def blobDecode {α : Type} (c : SlotCodec α) (slots : List Stream) : List α :=
     batch. -/
 def blobEncode {α : Type} (c : SlotCodec α) (as : List α) (empty : Nat) : List Stream :=
   as.flatMap (fun a => toSlots (c.encode a)) ++
-    List.replicate empty (List.replicate (slotContentBytes + 1) 0)
+    List.replicate empty emptySlot
 
 /-- **A slot's result is local.**  Two rows that agree on a slot and the
     nine after it agree on what it does, whatever else they hold. -/
@@ -301,7 +310,7 @@ theorem blobDecode_toSlots {α : Type} (c : SlotCodec α) (a : α) (h : c.Writes
 
 /-- Empty slots hold no action. -/
 theorem blobDecode_empty {α : Type} (c : SlotCodec α) (empty : Nat) :
-    blobDecode c (List.replicate empty (List.replicate (slotContentBytes + 1) 0)) = [] := by
+    blobDecode c (List.replicate empty emptySlot) = [] := by
   induction empty with
   | zero => rfl
   | succ n ih => exact ih

@@ -1254,6 +1254,37 @@ pub mod unix {
         path: PathBuf,
     }
 
+    /// Bind a socket that its owner alone may use, in place of a leftover one.
+    pub(crate) fn bind_socket(path: &Path) -> std::io::Result<StdUnixListener> {
+        // Remove any stale socket file.  If the file doesn't
+        // exist that's fine; surfaces a real error if it's a
+        // non-socket file (avoiding accidental deletion of an
+        // operator's data).
+        match std::fs::metadata(path) {
+            Ok(meta) => {
+                // Refuse to unlink a regular file at the socket
+                // path — could be an operator's data file by
+                // accident.  Only remove if the existing entry
+                // is a Unix-domain socket.
+                use std::os::unix::fs::FileTypeExt;
+                if !meta.file_type().is_socket() {
+                    return Err(std::io::Error::new(
+                        std::io::ErrorKind::AlreadyExists,
+                        format!("path {} exists and is not a Unix socket", path.display()),
+                    ));
+                }
+                std::fs::remove_file(path)?;
+            }
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+            Err(e) => return Err(e),
+        }
+        let inner = StdUnixListener::bind(path)?;
+        // Tighten permissions before anything is accepted (best-effort
+        // against the race documented on `UnixListener`).
+        std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o600))?;
+        Ok(inner)
+    }
+
     impl UnixListener {
         /// Bind to a filesystem path and prepare to accept
         /// connections.
@@ -1275,36 +1306,7 @@ pub mod unix {
         /// + bind.
         pub fn bind(path: impl AsRef<Path>) -> std::io::Result<Self> {
             let path = path.as_ref().to_path_buf();
-            // Remove any stale socket file.  If the file doesn't
-            // exist that's fine; surfaces a real error if it's a
-            // non-socket file (avoiding accidental deletion of an
-            // operator's data).
-            match std::fs::metadata(&path) {
-                Ok(meta) => {
-                    // Refuse to unlink a regular file at the socket
-                    // path — could be an operator's data file by
-                    // accident.  Only remove if the existing entry
-                    // is a Unix-domain socket.
-                    use std::os::unix::fs::FileTypeExt;
-                    if !meta.file_type().is_socket() {
-                        return Err(std::io::Error::new(
-                            std::io::ErrorKind::AlreadyExists,
-                            format!("path {} exists and is not a Unix socket", path.display()),
-                        ));
-                    }
-                    std::fs::remove_file(&path)?;
-                }
-                Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
-                Err(e) => return Err(e),
-            }
-            let inner = StdUnixListener::bind(&path)?;
-            // Tighten permissions FIRST (best-effort against the
-            // race documented on the struct).  Even though the
-            // kernel-created socket might briefly be 0644, narrowing
-            // before set_nonblocking + accept_loop start dequeueing
-            // connections gives the smallest possible exposure.
-            let perms = std::fs::Permissions::from_mode(0o600);
-            std::fs::set_permissions(&path, perms)?;
+            let inner = bind_socket(&path)?;
             // Now switch to non-blocking mode so the accept_loop
             // can poll cooperatively.
             inner.set_nonblocking(true)?;

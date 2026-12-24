@@ -52,11 +52,11 @@ def transferReplay : TestCase := {
   name := "CB.5: a transfer submitted twice is logged once"
   body := do
     let st := mkSignedAction (.transfer 1 10 20 5) 10 es0
-    let log := runtimeFoldLogged cfg ⟨0, es0⟩ [st, st]
+    let log := runtimeFoldLogged cfg ⟨0, es0⟩ [(0, st), (1, st)]
     assertEq (1 : Nat) log.length "one copy logged"
     assert (decide ((log.filterMap LedgerAction.usedNonce?).Nodup)) "logged pairs distinct"
     let st' := signedAt (.transfer 1 10 20 5) 10 1
-    let log' := runtimeFoldLogged cfg ⟨0, es0⟩ [st, st']
+    let log' := runtimeFoldLogged cfg ⟨0, es0⟩ [(0, st), (1, st')]
     assertEq (2 : Nat) log'.length "control: the next nonce is logged"
 }
 
@@ -68,11 +68,11 @@ def depositReplay : TestCase := {
     let d1 := signedAt (.deposit 1 10 5 7) bridgeActor 0
     let d2 := signedAt (.deposit 1 20 5 7) bridgeActor 1
     let d3 := signedAt (.deposit 1 20 5 8) bridgeActor 1
-    let log := runtimeFoldLogged cfg ⟨0, esBridge⟩ [d1, d2, d3]
+    let submitted : List (Nat × LedgerAction) := [(0, d1), (1, d2), (2, d3)]
+    let log := runtimeFoldLogged cfg ⟨0, esBridge⟩ submitted
     assertEq (2 : Nat) log.length "the re-signed deposit is rejected, the fresh one logged"
     assertEq [7, 8] (log.filterMap LedgerAction.depositId?) "logged deposit ids"
-    let q := runtimeFold cfg ⟨0, esBridge⟩ [d1, d2, d3]
-    assertEq (2 : Nat) q.idx "two log indices consumed"
+    let q := runtimeFold cfg ⟨0, esBridge⟩ submitted
     assertEq (55 : Amount) (getBalance q.state.base 1 20) "only the fresh deposit credited actor 20 (50 + 5)"
 }
 
@@ -91,10 +91,10 @@ def apiPins : TestCase := {
   name := "CB.5: API stability"
   body := do
     let _ : LedgerAction → Option DepositId := @LedgerAction.depositId?
-    let _ : ∀ (cfg : RuntimeConfig) (p : ReplayPoint) (log : List LedgerAction),
+    let _ : ∀ (cfg : RuntimeConfig) (p : ReplayPoint) (log : List (Nat × LedgerAction)),
         ((runtimeFoldLogged cfg p log).filterMap LedgerAction.usedNonce?).Nodup :=
       @nonce_never_reused
-    let _ : ∀ (cfg : RuntimeConfig) (p : ReplayPoint) (log : List LedgerAction),
+    let _ : ∀ (cfg : RuntimeConfig) (p : ReplayPoint) (log : List (Nat × LedgerAction)),
         ((runtimeFoldLogged cfg p log).filterMap LedgerAction.depositId?).Nodup ∧
           ∀ d ∈ (runtimeFoldLogged cfg p log).filterMap LedgerAction.depositId?,
             p.state.bridge.consumed.contains d = false :=

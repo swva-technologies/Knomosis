@@ -42,11 +42,8 @@ tests); they will not move under you.
 
 ## 3. Step 1 — Remap reserved-range user actors
 
-The safety net: the `knomosis-l1-ingest` state-file replay **rejects a
-persisted user `ActorId` in `{1,2,3}` loudly** rather than silently
-violating the reservation (`INITIAL_NEXT_ACTOR_ID = 4`,
-`AMM_RESERVE_ACTOR_ID = 3`).  So a forgotten remap fails closed at
-upgrade, not at a fund-moving action.
+Account numbers are handed out by `KnomosisInbox`, which starts at 4, so
+only a ledger older than the reservation can hold such an account.
 
 Procedure (per affected user actor `a ∈ {1,2,3}`):
 

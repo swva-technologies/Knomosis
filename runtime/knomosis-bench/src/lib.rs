@@ -17,7 +17,7 @@
 //!   * [`fixture`] — deterministic synthetic fixture generator.
 //!     Pre-funds a configurable number of actor accounts (default
 //!     1000) with secp256k1 keypairs and pre-generates a configurable
-//!     number of valid transfer [`knomosis_l1_ingest::action::Action`]s
+//!     number of valid transfer [`knomosis_action::action::Action`]s
 //!     (default 10000) signed with each sender's actor key.  Every
 //!     `(Action, signer, nonce, deploymentId)` quadruple is signed
 //!     via Lean's documented [`signing_input`] flow + keccak256 +

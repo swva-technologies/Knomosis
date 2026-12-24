@@ -40,7 +40,7 @@ cargo-fuzz = true
 # The libFuzzer bindings (`fuzz_target!` + the `#[no_main]` shim).
 libfuzzer-sys = "0.4"
 # Structured-input decoding for the targets that need a typed corpus
-# (the l1-ingest `RawLog`); `derive` for `#[derive(Arbitrary)]`.
+# (an L1 log); `derive` for `#[derive(Arbitrary)]`.
 arbitrary = { version = "1", features = ["derive"] }
 
 # The crates under test, by path.  Pinned to the workspace crates so a
@@ -48,7 +48,7 @@ arbitrary = { version = "1", features = ["derive"] }
 # API-drift guard).
 knomosis-gateway = { path = "../knomosis-gateway" }
 knomosis-host = { path = "../knomosis-host" }
-knomosis-l1-ingest = { path = "../knomosis-l1-ingest" }
+knomosis-l1 = { path = "../knomosis-l1" }
 knomosis-indexer = { path = "../knomosis-indexer" }
 
 # Release-profile debug symbols so a crash's stack trace is legible in
@@ -65,8 +65,8 @@ doc = false
 bench = false
 
 [[bin]]
-name = "l1_ingest_decode_event"
-path = "fuzz_targets/l1_ingest_decode_event.rs"
+name = "l1_inbox_decode"
+path = "fuzz_targets/l1_inbox_decode.rs"
 test = false
 doc = false
 bench = false

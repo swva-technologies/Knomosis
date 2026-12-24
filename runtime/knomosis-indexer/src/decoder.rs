@@ -17,7 +17,7 @@
 //! ```
 //!
 //! Field types use the same CBE primitives as
-//! `knomosis-l1-ingest/src/encoding.rs`:
+//! `knomosis-action/src/encoding.rs`:
 //!
 //!   * `u64` / `Nat` field → 9 bytes (`0x00` tag + 8-byte LE u64).
 //!   * `Amount` field → 33 bytes (`0x06` tag + 32-byte LE integer).
@@ -31,7 +31,7 @@
 //!
 //! ## CBE constants
 //!
-//! These constants mirror `knomosis-l1-ingest/src/encoding.rs`:
+//! These constants mirror `knomosis-action/src/encoding.rs`:
 
 use knomosis_amount::AMOUNT_BYTES;
 
@@ -714,9 +714,9 @@ pub fn encode_proposal(proposal: &Proposal) -> Vec<u8> {
 /// Lean-side `Encoding.Event.encode` authority (the `instEncodableEvent`
 /// instance in `LegalKernel/Encoding/Event.lean`): the
 /// `tests/cross_stack_lean_event.rs` pin decodes every entry of the
-/// Lean-generated `event_subscribe_cbe.json` fixture and asserts
+/// Lean-generated `event_cbe.json` fixture and asserts
 /// `encode_event` reproduces the exact Lean bytes — the same mechanism by
-/// which `knomosis-l1-ingest` cross-checks its `encode_action` against
+/// which `knomosis-action` cross-checks its `encode_action` against
 /// `Encoding.Action.encode`.  (The gateway lifts this pin to its §6.2 JSON
 /// envelope in `knomosis-gateway/tests/cross_stack_lean_event.rs`.)
 #[must_use]

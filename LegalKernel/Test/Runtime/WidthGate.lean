@@ -147,12 +147,12 @@ def crossingIsNoOp : TestCase := {
     match runtimeStep acceptAllCfg nonceWitnessGenesis 0 bad with
     | .error e => assert (e == .budgetRejected) "the gate chain refuses it"
     | .ok _ => assert false "a crossing write must not be applied"
-    let p := runtimeFold acceptAllCfg ⟨0, nonceWitnessGenesis⟩ [bad]
+    let p := runtimeFold acceptAllCfg ⟨0, nonceWitnessGenesis⟩ [(0, bad)]
     assertEq (0 : Nat) p.idx "nothing is logged"
     assertEq (0 : Nat) (expectsNonce p.state 7) "the nonce is not consumed"
     assert (p.state.localPolicies[(7 : ActorId)]?.isNone) "no policy is stored"
-    let q := runtimeFold acceptAllCfg ⟨0, nonceWitnessGenesis⟩ [bad, good]
-    assertEq (1 : Nat) q.idx "the in-range action still goes through"
+    let q := runtimeFold acceptAllCfg ⟨0, nonceWitnessGenesis⟩ [(0, bad), (1, good)]
+    assertEq (2 : Nat) q.idx "the in-range action still goes through"
     let es := nonceWitnessGenesis
     assert (! FaultProof.stepGatesAdmit es bad 0) "the fault-proof core refuses it"
     assert (FaultProof.stepGatesAdmit es good 0) "and admits the in-range action"
@@ -166,7 +166,7 @@ def oversizedIsNoOp : TestCase := {
     let bad : SignedAction := { declareCap 5 with action := .replaceKey 7 (keyOf 2048) }
     assert (decide (Encoding.MAX_SIGNED_ACTION_BYTES
       < (Encoding.Encodable.encode (T := SignedAction) bad).length)) "it is past the limit"
-    let p := runtimeFold acceptAllCfg ⟨0, nonceWitnessGenesis⟩ [bad]
+    let p := runtimeFold acceptAllCfg ⟨0, nonceWitnessGenesis⟩ [(0, bad)]
     assertEq (0 : Nat) p.idx "nothing is logged"
     assertEq (0 : Nat) (expectsNonce p.state 7) "the nonce is not consumed"
 }
@@ -182,19 +182,19 @@ def apiPins : TestCase := {
     let _ : ∀ (cfg : RuntimeConfig) (es : ExtendedState) (idx : Nat) (st : LedgerAction),
         widthGate st.action es = false →
         ∃ e, runtimeStep cfg es idx st = .error e := @runtimeStep_refused_of_width
-    let _ : ∀ (cfg : RuntimeConfig) (p : ReplayPoint) (st : LedgerAction)
-        (rest : List LedgerAction),
+    let _ : ∀ (cfg : RuntimeConfig) (p : ReplayPoint) (pos : Nat) (st : LedgerAction)
+        (rest : List (Nat × LedgerAction)),
         widthGate st.action p.state = false →
-        runtimeFold cfg p (st :: rest) = runtimeFold cfg p rest ∧
-          runtimeFoldLogged cfg p (st :: rest) = runtimeFoldLogged cfg p rest :=
+        runtimeFold cfg p ((pos, st) :: rest) = runtimeFold cfg p rest ∧
+          runtimeFoldLogged cfg p ((pos, st) :: rest) = runtimeFoldLogged cfg p rest :=
       @runtimeFold_skips_crossing
-    let _ : ∀ (cfg : RuntimeConfig) (p : ReplayPoint) (st : SignedAction)
-        (rest : List LedgerAction),
+    let _ : ∀ (cfg : RuntimeConfig) (p : ReplayPoint) (pos : Nat) (st : SignedAction)
+        (rest : List (Nat × LedgerAction)),
         st.sig.size = wireSignatureSize →
         Encoding.MAX_SIGNED_ACTION_BYTES
           < (Encoding.Encodable.encode (T := SignedAction) st).length →
-        runtimeFold cfg p (st :: rest) = runtimeFold cfg p rest ∧
-          runtimeFoldLogged cfg p (st :: rest) = runtimeFoldLogged cfg p rest :=
+        runtimeFold cfg p ((pos, st) :: rest) = runtimeFold cfg p rest ∧
+          runtimeFoldLogged cfg p ((pos, st) :: rest) = runtimeFoldLogged cfg p rest :=
       @runtimeFold_skips_oversized
     let _ : ∀ {es : ExtendedState} {st : LedgerAction} {idx : Nat},
         widthGate st.action es = false →

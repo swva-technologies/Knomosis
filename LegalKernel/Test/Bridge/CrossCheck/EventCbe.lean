@@ -8,27 +8,19 @@
 -/
 
 /-
-LegalKernel.Test.Bridge.CrossCheck.EventCbe — WU GP.6.3 / RH-D.
+LegalKernel.Test.Bridge.CrossCheck.EventCbe — WU GP.6.3.
 
-Generates the `event_subscribe_cbe.json` cross-stack fixture: one
+Generates the `event_cbe.json` cross-stack fixture: one
 reference vector per LIVE `Events.Event` constructor, each
 carrying the constructor's canonical CBE bytes computed by LEAN's
 `Encoding.Event.encode`.
 
-**Why this fixture exists.**  The Rust event-subscription server
-(`knomosis-event-subscribe`) reads the leading constructor tag from
-the CBE-encoded `Event` payloads it streams, via
-`event_type::peek_event_tag` / `EventClass::classify`.  Until the
-Lean `Encodable Event` instance landed (this workstream), the Rust
-side's wire assumption — "the leading 9 bytes are a `0x00`-tag +
-8-byte-LE constructor index" — was verified only against the CBE
-*convention* and the indexer's self-consistent decoder, NOT against
-real Lean output.  This fixture closes that gap: the `expectedCbe`
-field of every entry is the hex of Lean's `Event.encode`, and the
-Rust consumer
-(`runtime/knomosis-event-subscribe/tests/cross_stack_lean_event.rs`)
-asserts `peek_event_tag` reads exactly `tag` and `classify` resolves
-to the named `EventType` for every live constructor.
+**Why this fixture exists.**  The Rust side decodes the events that
+`knomosis serve` hands out, and only Lean says what their bytes are.  The
+indexer (`runtime/knomosis-indexer/tests/cross_stack_lean_event.rs`)
+decodes and re-encodes every vector, and the gateway
+(`runtime/knomosis-gateway/tests/cross_stack_lean_event.rs`) renders each
+under the constructor's name.
 
 **What it catches.**  A Lean encoder change (frozen-index bump,
 field-order edit) drifts the committed JSON — `lake test`'s
@@ -156,12 +148,12 @@ def entries : List Json :=
 /-- The fixture's JSON value: a header + the entries array. -/
 def buildFixture : Json :=
   let header : Json := .obj
-    [ ("identifier",     .str "knomosis-event-subscribe/event-cbe/v2")
+    [ ("identifier",     .str "knomosis/event-cbe/v2")
     , ("count",          .num entries.length)
     , ("knownTagCount",  .num knownTagCount)
     , ("note",
         .str ("expectedCbe is Lean Encoding.Event.encode of the constructor; " ++
-              "knomosis-event-subscribe peek_event_tag must read `tag` from its leading 9-byte head"))
+              "its leading 9-byte head holds `tag`"))
     ]
   .obj
     [ ("header",  header)
@@ -169,7 +161,7 @@ def buildFixture : Json :=
     ]
 
 /-- Fixture file name. -/
-def fixtureName : String := "event_subscribe_cbe.json"
+def fixtureName : String := "event_cbe.json"
 
 /-! ## Test cases -/
 
@@ -213,7 +205,7 @@ def gasPoolClaimGroundTruth : TestCase := {
 /-- Write (or verify) the fixture file under
     `solidity/test/CrossCheck/fixtures/`. -/
 def writeFixtureFile : TestCase := {
-  name := "GP.6.3: write event_subscribe_cbe.json fixture"
+  name := "GP.6.3: write event_cbe.json fixture"
   body := do
     writeFixture fixtureName (buildFixture.encode ++ "\n")
 }

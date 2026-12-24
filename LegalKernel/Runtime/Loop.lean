@@ -41,6 +41,7 @@ the §8.2 admissibility witness as a dependent argument.
 -/
 
 import LegalKernel.Authority.SignedAction
+import LegalKernel.Encoding.PostedAction
 import LegalKernel.Encoding.SignedAction
 import LegalKernel.Encoding.State
 import LegalKernel.Events.Extract
@@ -77,9 +78,14 @@ structure RuntimeState extends CommittedState where
   /-- The `LogEntry.hash` of the most recent log entry, or
       `zeroHash` for a fresh deployment. -/
   prevHash : ContentHash
-  /-- The number of log entries written so far.  Equals the next
-      log entry's index. -/
+  /-- The number of log entries written so far. -/
   logIndex : Nat
+  /-- Where the next submitted action goes in the ledger's list: the first
+      slot nothing has used. -/
+  next     : Nat
+  /-- Where the first blob of the turn's holder begins, if that is not the
+      turn's first slot: behind what L1's inbox has of the turn. -/
+  blobs    : Nat := 0
   /-- Filesystem path of the log file.  `processSignedAction`
       appends to this path; `bootstrap` reads from it on startup. -/
   logPath  : System.FilePath
@@ -106,12 +112,36 @@ def RuntimeState.config (rs : RuntimeState)
     (verify : PublicKey → ByteArray → Signature → Bool) : RuntimeConfig :=
   { verify, policy := rs.policy, deploymentId := rs.deploymentId }
 
-/-- The runtime state after a submission was accepted into `next` and
-    logged as `entry`. -/
+/-- How many slots an action takes: a signed one as many as its posted
+    bytes fill, and a queued one is one entry. -/
+def _root_.LegalKernel.Authority.LedgerAction.slots (st : LedgerAction) : Nat :=
+  match st.origin with
+  | .signed _ sig => slotCount (PostedAction.encode ⟨st.action, st.signer, sig⟩)
+  | .queued => 1
+
+/-- Where a submitted action goes: at the first slot nothing has used, or at
+    the start of the next blob if the rest of this one is too short, or of the
+    next turn. -/
+def RuntimeState.placeOf (rs : RuntimeState) (st : LedgerAction) : Nat :=
+  let turn := rs.next / Governance.slotsPerTurn * Governance.slotsPerTurn
+  let first := max rs.blobs turn
+  let used := rs.next - first
+  let place :=
+    if used % slotsPerBlob + st.slots ≤ slotsPerBlob then rs.next
+    else first + (used / slotsPerBlob + 1) * slotsPerBlob
+  if place + st.slots ≤ turn + Governance.slotsPerTurn then place
+  else turn + Governance.slotsPerTurn
+
+/-- The runtime state after an action was accepted into `next` and logged
+    as `entry`. -/
 def RuntimeState.advance (rs : RuntimeState) (next : CommittedState)
     (entry : LogEntry) : RuntimeState :=
   { rs with toCommittedState := next, prevHash := LogEntry.hash entry,
-            logIndex := rs.logIndex + 1 }
+            logIndex := rs.logIndex + 1, next := entry.position + entry.action.slots }
+
+/-- The first slot after a log's entries. -/
+def nextSlot (entries : List LogEntry) : Nat :=
+  (entries.getLast?.map fun e => e.position + e.action.slots).getD 0
 
 /-! ## processSignedAction
 
@@ -144,43 +174,32 @@ structure ProcessResult where
   /-- The list of events extracted from the application. -/
   events : List Event
 
-/-- Audit-3.3 + 3.4: parameterised step.  Same body as
-    `processSignedAction`, but takes the `verify` function and
-    `deploymentId` so that test code can exercise the happy path
-    using `mockVerify` from `LegalKernel/Test/MockCrypto.lean`.
+/-- Run a signed action at its place in the list, without writing the log.
+    The step is the pure `runtimeStep`; a refusal by the budget gate is
+    `.budgetRejected`, any other is `.notAdmissible`.  Takes the `verify`
+    function and the deployment id so that tests can run the happy path
+    under `mockVerify`. -/
+def processPureWith (verify : PublicKey → ByteArray → Signature → Bool)
+    (d : ByteArray) (rs : RuntimeState) (st : SignedAction) :
+    Except ProcessError ProcessResult :=
+  let position := rs.placeOf st
+  match runtimeStep { rs.config verify with deploymentId := d } rs.state position st with
+  | .ok newState =>
+    let next := rs.toCommittedState.advance newState st
+    let entry := acceptedEntry rs.prevHash position st next
+    .ok { state := rs.advance next entry, entry, events := extractEvents rs.state newState st }
+  | .error e => .error e
 
-    RB.3 (2026-05-22, bridge-aware runtime admission gate):
-    dispatches on `BridgeAdmissibleWith` (not the weaker
-    `AdmissibleWith`) and applies via
-    `apply_bridge_admissible_with_budget` so the bridge state
-    (`bridge.consumed`, `bridge.pending`, `bridge.nextWdId`) is
-    advanced atomically with the kernel state.  This closes the
-    pre-RB gap where `processSignedActionWith` accepted bridge
-    actions (`deposit`, `withdraw`, `registerIdentity`) at the
-    kernel admission layer but left the bridge state stale —
-    making depositId replay, identity re-registration, and bridge-
-    only impersonation runtime-undetected vulnerabilities.
-
-    The `l2LogIndex` threaded into the bridge-state advance is
-    `rs.logIndex`, the index THIS action will be appended at
-    (since `appendEntry` follows immediately and the
-    post-application `rs'.logIndex` is `rs.logIndex + 1`, the
-    bridge-state's `PendingWithdrawal.l2LogIndex` matches the
-    log-entry's index exactly). -/
+/-- `processPureWith`, and the entry appended to the log. -/
 def processSignedActionWith
     (verify : PublicKey → ByteArray → Signature → Bool)
     (d : ByteArray) (rs : RuntimeState) (st : SignedAction) :
     IO (Except ProcessError ProcessResult) := do
-  -- RX.1: the whole state transition is the pure `runtimeStep`; this
-  -- function adds only the log append and the event extraction.
-  match runtimeStep { rs.config verify with deploymentId := d } rs.state rs.logIndex st with
-  | .ok newState =>
-    let next := rs.toCommittedState.advance newState st
-    let entry := acceptedEntry rs.prevHash st next
-    appendEntry rs.logPath entry
-    let events := extractEvents rs.state newState st
-    pure (.ok { state := rs.advance next entry, entry := entry, events := events })
-  | .error e => pure (.error e)
+  match processPureWith verify d rs st with
+  | .ok result =>
+    appendEntry rs.logPath result.entry
+    return .ok result
+  | .error e => return .error e
 
 /-- Process one `SignedAction` against the runtime's current state.
     Returns the new state + log entry + events on success, or a
@@ -283,6 +302,7 @@ def bootstrapWith
         policy       := policy
       , prevHash     := prevHash
       , logIndex     := entries.length
+      , next         := nextSlot entries
       , logPath      := logPath
       , deploymentId := deploymentId }
     pure (.ok (rs, frameErr))
@@ -360,7 +380,7 @@ def bootstrapFromSnapshotWith
       else
         let tail := entries.drop baseIdx
         match replayFromSeedWith verify deploymentId policy seedHash seed tail
-                baseIdx with
+                (nextPosition (entries.take baseIdx)) with
         | .ok finalState =>
           let prevHash :=
             match tail.reverse with
@@ -371,6 +391,7 @@ def bootstrapFromSnapshotWith
               policy       := policy
             , prevHash     := prevHash
             , logIndex     := baseIdx + tail.length
+            , next         := nextSlot entries
             , logPath      := logPath
             , deploymentId := deploymentId }
           pure (.ok (rs, frameErr))
@@ -402,24 +423,10 @@ no shared state), two runtime instances given the same
 hashes.  This is the §8.7 acceptance criterion (replay reproduces
 the runtime's state root byte-for-byte). -/
 
-/-- Pure form of `processSignedAction` (no IO).  For testing the
-    state-transition logic without involving the file system.
-
-    Mirrors `processSignedActionWith` at `rs.deploymentId`: the same
-    admissibility check (`BridgeAdmissibleWith`), then the same
-    budget-gated step, so the bridge state advances with the kernel
-    state.  A refusal by the budget gate is `.budgetRejected`, any other
-    is `.notAdmissible`. -/
+/-- Pure form of `processSignedAction` (no IO). -/
 def processPure (rs : RuntimeState) (st : SignedAction) :
-    Except ProcessError (RuntimeState × LogEntry × List Event) :=
-  -- RX.1: the same `runtimeStep` as `processSignedActionWith`, without
-  -- the file append.
-  match runtimeStep (rs.config Verify) rs.state rs.logIndex st with
-  | .ok newState =>
-    let next := rs.toCommittedState.advance newState st
-    let entry := acceptedEntry rs.prevHash st next
-    .ok (rs.advance next entry, entry, extractEvents rs.state newState st)
-  | .error e => .error e
+    Except ProcessError ProcessResult :=
+  processPureWith Verify rs.deploymentId rs st
 
 end Runtime
 end LegalKernel

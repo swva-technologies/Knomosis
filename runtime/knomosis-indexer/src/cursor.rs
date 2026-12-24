@@ -175,7 +175,11 @@ pub fn advance_cursor_in_tx(
 }
 
 /// Decode a cursor cell value.  Returns 0 for an absent cell.
-fn decode_cursor(cell: Option<&[u8]>) -> Result<u64, CursorError> {
+///
+/// # Errors
+///
+/// [`CursorError::CorruptCell`] if it is not 8 bytes.
+pub fn decode_cursor(cell: Option<&[u8]>) -> Result<u64, CursorError> {
     match cell {
         None => Ok(0),
         Some(bytes) if bytes.len() == CURSOR_VALUE_LEN => {

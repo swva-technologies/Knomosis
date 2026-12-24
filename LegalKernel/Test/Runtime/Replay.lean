@@ -66,7 +66,8 @@ def transfer30 : SignedAction :=
     paths (chain check, post-hash check). -/
 def syntheticEntry : LogEntry :=
   { prevHash      := zeroHash
-  , signedAction  := transfer30
+  , position      := 0
+  , action        := transfer30
   , postStateHash := hashStream [0xAA, 0xBB] }    -- arbitrary
 
 /-- `replayWith` under the production verifier and no deployment id. -/
@@ -171,7 +172,8 @@ def multiEntryFailsAtFirst : TestCase := {
     let h1 := LogEntry.hash syntheticEntry
     let entry2 : LogEntry :=
       { prevHash := h1
-      , signedAction := { transfer30 with nonce := 1 }
+      , position     := 1
+      , action       := ({ transfer30 with nonce := 1 } : SignedAction)
       , postStateHash := hashStream [0xCC] }
     match replay genesis [syntheticEntry, entry2] with
     | .ok _ => throw <| IO.userError "BUG: accepted inadmissible chain"

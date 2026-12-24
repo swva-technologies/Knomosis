@@ -173,8 +173,8 @@ def gasPoolClaimByteLayout : TestCase := {
 
 /-- The leading 9-byte CBE head of every event's encoding equals
     `Encodable.encode (T := Nat) (Event.tag e)` — the value-level
-    companion to `Event.tag_matches_encode_tag`, and the exact
-    contract `knomosis-event-subscribe::peek_event_tag` relies on. -/
+    companion to `Event.tag_matches_encode_tag`, and what a
+    reader of events relies on to pass over a tag it does not know. -/
 def leadingTagHeadMatchesTag : TestCase := {
   name := "Event encoding leads with the tag head"
   body := do

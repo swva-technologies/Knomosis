@@ -25,8 +25,7 @@
 //! the RH-H skeleton.  Adding it requires turning on the
 //! `tracing-subscriber/json` feature plus a `serde_json` dependency
 //! and changing the formatter's type; that's an operator-grade
-//! follow-up scoped to whichever downstream WU first needs JSON
-//! output (typically `knomosis-l1-ingest`).
+//! follow-up scoped to whichever daemon first needs JSON output.
 
 use std::sync::OnceLock;
 

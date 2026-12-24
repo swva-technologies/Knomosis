@@ -267,7 +267,7 @@ def tests : List TestCase :=
             Runtime.runtimeStep cfg es idx st = .ok es' → FaultProofAdjudicable st.action = true :=
           @runtimeStep_ok_adjudicable
         let _ : ∀ (cfg : Runtime.RuntimeConfig), cfg.policy.faultProofOnly = true →
-            ∀ (p : Runtime.ReplayPoint) (log : List LedgerAction) (st : LedgerAction),
+            ∀ (p : Runtime.ReplayPoint) (log : List (Nat × LedgerAction)) (st : LedgerAction),
             st ∈ Runtime.runtimeFoldLogged cfg p log → FaultProofAdjudicable st.action = true :=
           @runtimeFoldLogged_adjudicable
         let _ : ∀ (gas : Option GasPoolConfig) (amm : Option AmmReserveConfig)

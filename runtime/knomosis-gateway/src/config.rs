@@ -7,25 +7,14 @@
 
 //! Gateway CLI / environment configuration.
 //!
-//! **Surface (the read-only slice, through G1.3):** the HTTP listen
-//! address (`--listen`) + the plaintext connection cap
-//! (`--max-connections`); the read backend (`--indexer-db`); the
-//! `/v1/info` + `/readyz` metadata (`--deployment-id`, `--action-cost`,
-//! `--ok-admission-stage`, `--host-addr`, `--event-subscribe-addr`); the fail-closed auth token file
-//! (`--auth-token-file`, G1.4); the per-credential rate cap
-//! (`--rate-limit-rps`, G1.3); the submit governors (`--host-addr`,
-//! `--host-pool-size`, `--host-max-inflight`, `--request-deadline-ms`,
-//! `--idempotency-ttl-secs`); and native HTTPS / mTLS
-//! (`--tls-listen` / `--tls-cert` / `--tls-key` / `--mtls-client-ca` /
-//! `--mtls-crl` / `--tls-max-connections`, G4.2; see [`TlsConfig`]); the SSE
-//! fan-out tuning (`--sse-*`, see [`SseConfig`]); the browser CORS allowlist
-//! (`--cors-origin`); the structured-log format (`--log-format`); the `--dev`
-//! mock-upstream profile; and the SSE upstream-subscription count
-//! (`--upstream-subscriptions`).  Every knob follows this module's fail-fast
-//! discipline (a typed [`ConfigError`] naming the offending flag).
+//! [`HELP_TEXT`] names every flag.  A value it cannot use stops the gateway at
+//! once, with a typed [`ConfigError`] naming the flag.
 
 use std::net::SocketAddr;
 use std::path::PathBuf;
+
+use knomosis_l1::inbox::{read_address, Accounts};
+use knomosis_l1::rpc::Rpc;
 
 /// Default HTTP listen address — loopback-safe per §9.2 (the gateway
 /// sits behind the BFF / an L7 edge; it is not bound to `0.0.0.0` by
@@ -61,14 +50,17 @@ pub const ACTION_COST_ENV: &str = "KNX_GW_ACTION_COST";
 /// Environment variable mirroring `--deployment-id`.
 pub const DEPLOYMENT_ID_ENV: &str = "KNX_GW_DEPLOYMENT_ID";
 
-/// Environment variable mirroring `--ok-admission-stage`.
-pub const OK_ADMISSION_STAGE_ENV: &str = "KNX_GW_OK_ADMISSION_STAGE";
-
 /// Environment variable mirroring `--host-addr`.
 pub const HOST_ADDR_ENV: &str = "KNX_GW_HOST_ADDR";
 
-/// Environment variable mirroring `--event-subscribe-addr`.
-pub const EVENT_SUBSCRIBE_ADDR_ENV: &str = "KNX_GW_EVENT_SUBSCRIBE_ADDR";
+/// Environment variable mirroring `--events-addr`.
+pub const EVENTS_ADDR_ENV: &str = "KNX_GW_EVENTS_ADDR";
+
+/// Environment variable mirroring `--l1-rpc`.
+pub const L1_RPC_ENV: &str = "KNX_GW_L1_RPC";
+
+/// Environment variable mirroring `--inbox`.
+pub const INBOX_ENV: &str = "KNX_GW_INBOX";
 
 /// Environment variable mirroring `--auth-token-file`.  Only the file
 /// *path* comes from the flag / env; the token *values* live in the file
@@ -148,28 +140,11 @@ pub const DEFAULT_TLS_MAX_CONNECTIONS: usize = 1024;
 /// exhaust the thread / fd table).
 pub const MAX_TLS_MAX_CONNECTIONS: usize = 65_536;
 
-/// Environment variable mirroring `--sse-ring-capacity`.
-pub const SSE_RING_CAPACITY_ENV: &str = "KNX_GW_SSE_RING_CAPACITY";
-/// Environment variable mirroring `--sse-ring-max-bytes`.
-pub const SSE_RING_MAX_BYTES_ENV: &str = "KNX_GW_SSE_RING_MAX_BYTES";
-/// Floor on `--sse-ring-max-bytes` (1 MiB): below it a handful of ordinary
-/// records would already exceed the budget.
-pub const MIN_SSE_RING_MAX_BYTES: usize = 1024 * 1024;
-/// Ceiling on `--sse-ring-max-bytes` (4 GiB - 1, representable on every
-/// target).
-pub const MAX_SSE_RING_MAX_BYTES: usize = u32::MAX as usize;
-
 /// Environment variable mirroring `--sse-max-streams`.
 pub const SSE_MAX_STREAMS_ENV: &str = "KNX_GW_SSE_MAX_STREAMS";
 
-/// Environment variable mirroring `--sse-max-client-lag`.
-pub const SSE_MAX_CLIENT_LAG_ENV: &str = "KNX_GW_SSE_MAX_CLIENT_LAG";
-
 /// Environment variable mirroring `--sse-heartbeat-secs`.
 pub const SSE_HEARTBEAT_SECS_ENV: &str = "KNX_GW_SSE_HEARTBEAT_SECS";
-
-/// Environment variable mirroring `--sse-stale-secs`.
-pub const SSE_STALE_SECS_ENV: &str = "KNX_GW_SSE_STALE_SECS";
 
 /// Environment variable mirroring `--sse-write-timeout-ms`.
 pub const SSE_WRITE_TIMEOUT_MS_ENV: &str = "KNX_GW_SSE_WRITE_TIMEOUT_MS";
@@ -181,16 +156,12 @@ pub const SSE_WRITE_TIMEOUT_MS_ENV: &str = "KNX_GW_SSE_WRITE_TIMEOUT_MS";
 /// socket, so the timeout is a real `SO_SNDTIMEO`).
 pub const DEFAULT_SSE_WRITE_TIMEOUT_MS: u64 = 30_000;
 
-/// Hard ceiling on `--sse-ring-capacity` (records retained in memory; at this
-/// cap a worst-case-sized record corpus is still bounded).
-pub const MAX_SSE_RING_CAPACITY: usize = 1_048_576;
-
 /// Hard ceiling on `--sse-max-streams` (each live stream is a thread; the peer
 /// of `MAX_TLS_MAX_CONNECTIONS`).
 pub const MAX_SSE_MAX_STREAMS: usize = 65_536;
 
-/// Hard ceiling (in seconds) on `--sse-heartbeat-secs` / `--sse-stale-secs`
-/// (one day — far above any sane keepalive / staleness interval).
+/// Hard ceiling (in seconds) on `--sse-heartbeat-secs` (one day — far above
+/// any sane keepalive interval).
 pub const MAX_SSE_SECS: u64 = 86_400;
 
 /// Hard ceiling (in milliseconds) on `--sse-write-timeout-ms` (one day).
@@ -205,19 +176,6 @@ pub const LOG_FORMAT_ENV: &str = "KNX_GW_LOG_FORMAT";
 /// Environment variable mirroring `--dev` (any non-empty value other than
 /// `0` / `false` enables it).
 pub const DEV_ENV: &str = "KNX_GW_DEV";
-
-/// Environment variable mirroring `--upstream-subscriptions`.
-pub const UPSTREAM_SUBSCRIPTIONS_ENV: &str = "KNX_GW_UPSTREAM_SUBSCRIPTIONS";
-
-/// Default number of shared live-tail subscriptions feeding the SSE fan-out
-/// ring.  `1` is correct for almost every deployment (a single subscription is
-/// `O(1)` in clients); `>1` is a redundancy / availability knob, de-duplicated
-/// by the ring's `(seq, index)` key (G3.4b).
-pub const DEFAULT_UPSTREAM_SUBSCRIPTIONS: usize = 1;
-
-/// Hard ceiling on `--upstream-subscriptions` (more than this many redundant
-/// subscriptions to one upstream is never useful and just multiplies ingest).
-pub const MAX_UPSTREAM_SUBSCRIPTIONS: usize = 64;
 
 /// `--help` text for the scaffold surface (expanded in G1.3).
 pub const HELP_TEXT: &str = "\
@@ -243,16 +201,19 @@ OPTIONS:
     --deployment-id <ID>
                        Deployment identifier echoed in /v1/info
                        (env KNX_GW_DEPLOYMENT_ID) [default: empty]
-    --ok-admission-stage <STAGE>
-                       Kernel Verdict::Ok admission stage echoed in
-                       /v1/info; one of Received|LocallyAdmitted|
-                       Sequenced|Finalized
-                       (env KNX_GW_OK_ADMISSION_STAGE) [default: Finalized]
     --host-addr <ADDR> Binary host upstream address, probed by /readyz
                        (env KNX_GW_HOST_ADDR) [default: unset]
-    --event-subscribe-addr <ADDR>
-                       Event-subscribe upstream address, probed by /readyz
-                       (env KNX_GW_EVENT_SUBSCRIBE_ADDR) [default: unset]
+    --events-addr <ADDR>
+                       The host's event listener (its --events-listen).
+                       With it the reads and the event stream show each
+                       entry as soon as it has run; without it they show
+                       only what is final.  Requires --indexer-db
+                       (env KNX_GW_EVENTS_ADDR) [default: unset]
+    --l1-rpc <URL>     An L1 node's JSON-RPC, http:// only.  It says which
+                       account an address has.  Requires --inbox
+                       (env KNX_GW_L1_RPC) [default: unset]
+    --inbox <ADDRESS>  The KnomosisInbox contract.  Requires --l1-rpc
+                       (env KNX_GW_INBOX) [default: unset]
     --auth-token-file <PATH>
                        File of bearer service tokens (one per line) for
                        the fail-closed auth gate; when unset, every
@@ -302,37 +263,16 @@ OPTIONS:
                        Cap on simultaneously-active TLS connections (each on
                        its own thread); over-cap connects are closed
                        (env KNX_GW_TLS_MAX_CONNECTIONS) [default: 1024]
-    --sse-ring-capacity <N>
-                       SSE fan-out ring depth (records retained for replay /
-                       resume) (env KNX_GW_SSE_RING_CAPACITY) [default: 4096]
-    --sse-ring-max-bytes <N>
-                       SSE fan-out ring byte budget: older records are also
-                       evicted while the ring holds more than N bytes
-                       (1 MiB..4 GiB) (env KNX_GW_SSE_RING_MAX_BYTES)
-                       [default: 67108864]
     --sse-max-streams <N>
                        Max concurrent SSE streams; an over-cap connect is 503
                        (env KNX_GW_SSE_MAX_STREAMS) [default: 256]
-    --sse-max-client-lag <N>
-                       Per-client lag bound (records) before a lag_exceeded
-                       eviction; MUST be < --sse-ring-capacity
-                       (env KNX_GW_SSE_MAX_CLIENT_LAG) [default: 2048]
     --sse-heartbeat-secs <N>
                        SSE heartbeat-comment interval when a stream is idle
                        (env KNX_GW_SSE_HEARTBEAT_SECS) [default: 15]
-    --sse-stale-secs <N>
-                       Upstream-read staleness timeout for the single fan-out
-                       subscription (quiet live-tail reconnect cadence)
-                       (env KNX_GW_SSE_STALE_SECS) [default: 55]
     --sse-write-timeout-ms <N>
                        Per-record SSE write deadline; a record/heartbeat write
                        that blocks longer (a stalled browser) drops the stream
                        (env KNX_GW_SSE_WRITE_TIMEOUT_MS) [default: 30000]
-    --upstream-subscriptions <N>
-                       Shared live-tail event-subscribe subscriptions feeding
-                       the SSE fan-out ring; >1 is a redundancy knob,
-                       de-duplicated by the ring's (seq,index) key
-                       (env KNX_GW_UPSTREAM_SUBSCRIPTIONS) [default: 1]
     --cors-origin <ORIGIN>
                        Allowed browser CORS origin(s): an exact origin, a
                        comma-separated allowlist, or '*' (any).  Enables the
@@ -341,10 +281,11 @@ OPTIONS:
                        (env KNX_GW_CORS_ORIGIN) [default: off]
     --log-format <FMT> Structured-log format: one of json|text
                        (env KNX_GW_LOG_FORMAT) [default: json]
-    --dev              Run against in-process MOCK upstreams (a mock host, an
-                       in-memory event generator, and a seeded temp indexer DB)
+    --dev              Run against in-process MOCK upstreams (a mock host with
+                       an event stream, a seeded temp indexer DB and an L1 node)
                        so the BFF can iterate with no full Knomosis stack.
-                       Overrides --host-addr/--event-subscribe-addr/--indexer-db
+                       Overrides --host-addr/--events-addr/--indexer-db/
+                       --l1-rpc/--inbox
                        (env KNX_GW_DEV) [default: off]
     -h, --help         Print this help and exit
     -V, --version      Print version and exit
@@ -386,53 +327,6 @@ pub enum ConfigError {
     UnknownArgument(String),
 }
 
-/// The kernel's declared `Verdict::Ok` admission stage (abi.md §10.2.1),
-/// echoed in `/v1/info`.  The gateway cannot introspect the host's
-/// configured stage over the wire (that is a G6-era host metadata
-/// operation), so it is an operator-supplied config echo defaulting to
-/// the strongest stage (`Finalized`).
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub enum AdmissionStage {
-    /// Received by the sequencer (weakest assurance).
-    Received,
-    /// Locally admitted — passed the kernel's admission gate.
-    LocallyAdmitted,
-    /// Sequenced into the L2 ordering.
-    Sequenced,
-    /// Finalized on L1 (strongest assurance).
-    Finalized,
-}
-
-impl AdmissionStage {
-    /// The contract wire token (the OpenAPI `Info.okAdmissionStage`
-    /// enum value).
-    #[must_use]
-    pub fn as_str(self) -> &'static str {
-        match self {
-            AdmissionStage::Received => "Received",
-            AdmissionStage::LocallyAdmitted => "LocallyAdmitted",
-            AdmissionStage::Sequenced => "Sequenced",
-            AdmissionStage::Finalized => "Finalized",
-        }
-    }
-}
-
-impl std::str::FromStr for AdmissionStage {
-    type Err = ();
-
-    /// Parse a contract wire token; any other string is rejected (the
-    /// caller maps the unit error to a typed [`ConfigError::InvalidValue`]).
-    fn from_str(s: &str) -> Result<Self, Self::Err> {
-        match s {
-            "Received" => Ok(AdmissionStage::Received),
-            "LocallyAdmitted" => Ok(AdmissionStage::LocallyAdmitted),
-            "Sequenced" => Ok(AdmissionStage::Sequenced),
-            "Finalized" => Ok(AdmissionStage::Finalized),
-            _ => Err(()),
-        }
-    }
-}
-
 /// Structured-log output format (`--log-format`).  Selects the
 /// `tracing-subscriber` formatter `main` installs at startup.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
@@ -458,33 +352,15 @@ impl std::str::FromStr for LogFormat {
     }
 }
 
-/// SSE fan-out tunables (Workstream G3.4 / G3.5).  Sensible defaults wire
-/// the live `GET /v1/events/stream` endpoint without operator action; each
-/// field is overridable via its `--sse-*` flag (§9.2), resolved + validated
-/// by [`resolve_sse`] (including the `max_client_lag < ring_capacity`
-/// invariant).  Honoured identically on both the plaintext and native-TLS
+/// SSE stream tunables (G3.5).  Each field is overridable via its `--sse-*`
+/// flag (§9.2).  Honoured identically on both the plaintext and native-TLS
 /// stream paths (they share this config through [`crate::state::AppState`]).
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct SseConfig {
-    /// Shared fan-out ring capacity (records retained for replay / resume).
-    pub ring_capacity: usize,
-    /// Shared fan-out ring byte budget: records are also evicted while the
-    /// retained ones hold more than this many resident bytes (the newest is
-    /// always kept).  A record's size is bounded only by the frame size, so
-    /// the record count alone does not bound the ring's memory (A22-50).
-    pub ring_max_bytes: usize,
     /// Maximum concurrent SSE streams; an over-cap connect is `503`.
     pub max_streams: usize,
-    /// Per-client lag bound in records before a `lag_exceeded` eviction
-    /// (kept below `ring_capacity` so the eviction fires before the ring
-    /// drops the client's unseen records).
-    pub max_client_lag: usize,
     /// SSE heartbeat-comment interval (seconds) when a stream is idle.
     pub heartbeat_secs: u64,
-    /// Upstream-read staleness timeout (seconds) for the single fan-out
-    /// subscription (a quiet live-tail reconnects from the watermark after
-    /// this; also bounds the mux's shutdown latency).
-    pub stale_secs: u64,
     /// Per-record SSE write deadline (milliseconds): a single record /
     /// heartbeat write that blocks longer than this drops the stream (a
     /// stalled browser).  Honoured on both transports (each owns its socket).
@@ -494,12 +370,8 @@ pub struct SseConfig {
 impl Default for SseConfig {
     fn default() -> Self {
         Self {
-            ring_capacity: 4096,
-            ring_max_bytes: 64 * 1024 * 1024,
             max_streams: 256,
-            max_client_lag: 2048,
             heartbeat_secs: 15,
-            stale_secs: 55,
             write_timeout_ms: 30_000,
         }
     }
@@ -556,20 +428,18 @@ pub struct Config {
     /// The deployment identifier echoed in `/v1/info` (`--deployment-id`).
     /// Operator-supplied metadata; defaults to the empty string.
     pub deployment_id: String,
-    /// The kernel's declared `Verdict::Ok` admission stage echoed in
-    /// `/v1/info` (`--ok-admission-stage`).  An operator config echo
-    /// (the gateway cannot introspect the host's stage), defaulting to
-    /// [`AdmissionStage::Finalized`].
-    pub ok_admission_stage: AdmissionStage,
     /// The binary host upstream address (`--host-addr`), probed by
     /// `/readyz` (a bare TCP connect) and used by the submit path (G2).
     /// `None` (the default) means "not configured": `/readyz` treats the
     /// host as not-blocking and the submit path is unavailable.
     pub host_addr: Option<SocketAddr>,
-    /// The event-subscribe upstream address (`--event-subscribe-addr`),
-    /// probed by `/readyz` and used by the SSE fan-out (G3).  `None`
-    /// (the default) means "not configured" (not-blocking in `/readyz`).
-    pub event_subscribe_addr: Option<SocketAddr>,
+    /// The host's event listener (`--events-addr`), which the live entries
+    /// over the indexer's database come from.  `None` (the default) serves
+    /// what is final alone.  Requires `indexer_db`.
+    pub events_addr: Option<SocketAddr>,
+    /// Where L1 says which account an address has (`--l1-rpc`, `--inbox`).
+    /// `None` (the default) answers `/v1/addresses/{address}` with `503`.
+    pub accounts: Option<Accounts>,
     /// Path to the bearer-token file (`--auth-token-file`), one service
     /// token per line.  `None` (the default) configures **no** tokens,
     /// which is **fail-closed**: every non-exempt request is then denied
@@ -599,7 +469,7 @@ pub struct Config {
     /// (`--idempotency-ttl-secs`, G2.4); `0` disables the cache.  Default
     /// [`DEFAULT_IDEMPOTENCY_TTL_SECS`].
     pub idempotency_ttl_secs: u64,
-    /// SSE fan-out tunables (G3.4 / G3.5); see [`SseConfig`].  Each field is
+    /// SSE stream tunables (G3.5); see [`SseConfig`].  Each field is
     /// overridable via its `--sse-*` flag.
     pub sse: SseConfig,
     /// Native in-process HTTPS configuration (G4.2), present iff
@@ -620,13 +490,8 @@ pub struct Config {
     /// an in-memory event generator, and a seeded temp indexer database, so the
     /// BFF can iterate with no full Knomosis stack.  When `true`,
     /// [`crate::dev`] stands the mocks up at startup and overrides
-    /// `host_addr` / `event_subscribe_addr` / `indexer_db`.  Default `false`.
+    /// `host_addr` / `events_addr` / `indexer_db`.  Default `false`.
     pub dev: bool,
-    /// Number of shared live-tail event-subscribe subscriptions feeding the SSE
-    /// fan-out ring (`--upstream-subscriptions`).  `1` (the default) is correct
-    /// almost always; `>1` is a redundancy knob, de-duplicated by the ring's
-    /// `(seq, index)` key (G3.4b).  Always in `1..=MAX_UPSTREAM_SUBSCRIPTIONS`.
-    pub upstream_subscriptions: usize,
 }
 
 impl Config {
@@ -671,14 +536,18 @@ impl Config {
             .deployment_id
             .or_else(|| std::env::var(DEPLOYMENT_ID_ENV).ok())
             .unwrap_or_default();
-        let ok_admission_stage = resolve_admission_stage(raw.ok_admission_stage)?;
         let host_addr =
             parse_optional_socket_addr_flag("--host-addr", raw.host_addr, HOST_ADDR_ENV)?;
-        let event_subscribe_addr = parse_optional_socket_addr_flag(
-            "--event-subscribe-addr",
-            raw.event_subscribe_addr,
-            EVENT_SUBSCRIBE_ADDR_ENV,
-        )?;
+        let events_addr =
+            parse_optional_socket_addr_flag("--events-addr", raw.events_addr, EVENTS_ADDR_ENV)?;
+        if let (Some(addr), None) = (events_addr, &indexer_db) {
+            return Err(ConfigError::InvalidValue {
+                flag: "--events-addr".to_string(),
+                value: addr.to_string(),
+                reason: "requires --indexer-db, which the live entries are shown over".to_string(),
+            });
+        }
+        let accounts = resolve_accounts(raw.l1_rpc, raw.inbox)?;
         let auth_token_file = raw
             .auth_token_file
             .or_else(|| std::env::var(AUTH_TOKEN_FILE_ENV).ok())
@@ -704,18 +573,13 @@ impl Config {
             raw.tls_max_connections,
         )?;
         let sse = resolve_sse(
-            raw.sse_ring_capacity,
-            raw.sse_ring_max_bytes,
             raw.sse_max_streams,
-            raw.sse_max_client_lag,
             raw.sse_heartbeat_secs,
-            raw.sse_stale_secs,
             raw.sse_write_timeout_ms,
         )?;
         let cors_origin = resolve_cors_origin(raw.cors_origin)?;
         let log_format = resolve_log_format(raw.log_format)?;
         let dev = resolve_dev(raw.dev);
-        let upstream_subscriptions = resolve_upstream_subscriptions(raw.upstream_subscriptions)?;
 
         Ok(Self {
             listen,
@@ -723,9 +587,9 @@ impl Config {
             indexer_db,
             action_cost,
             deployment_id,
-            ok_admission_stage,
             host_addr,
-            event_subscribe_addr,
+            events_addr,
+            accounts,
             auth_token_file,
             rate_limit_rps,
             host_pool_size,
@@ -737,7 +601,6 @@ impl Config {
             cors_origin,
             log_format,
             dev,
-            upstream_subscriptions,
         })
     }
 }
@@ -756,9 +619,9 @@ impl Config {
             indexer_db: None,
             action_cost: 1,
             deployment_id: String::new(),
-            ok_admission_stage: AdmissionStage::Finalized,
             host_addr: None,
-            event_subscribe_addr: None,
+            events_addr: None,
+            accounts: None,
             auth_token_file: None,
             rate_limit_rps: 0,
             host_pool_size: 8,
@@ -770,7 +633,6 @@ impl Config {
             cors_origin: None,
             log_format: LogFormat::Json,
             dev: false,
-            upstream_subscriptions: 1,
         }
     }
 }
@@ -893,96 +755,39 @@ fn resolve_request_deadline_ms(raw: Option<String>) -> Result<u64, ConfigError> 
     }
 }
 
-/// Resolve the SSE fan-out tunables (the `--sse-*` flags), each CLI > env >
-/// the [`SseConfig::default`] value, with range validation and the
-/// `max_client_lag < ring_capacity` invariant (so the proactive
-/// `lag_exceeded` eviction fires *before* the ring drops a client's unseen
-/// records).  An unset `--sse-max-client-lag` auto-adjusts down to fit a
-/// smaller-than-default ring; an explicit value at/above the ring is rejected.
+/// Resolve the SSE stream tunables (the `--sse-*` flags), each CLI > env >
+/// the [`SseConfig::default`] value, with range validation.
 fn resolve_sse(
-    ring_raw: Option<String>,
-    ring_bytes_raw: Option<String>,
     streams_raw: Option<String>,
-    lag_raw: Option<String>,
     heartbeat_raw: Option<String>,
-    stale_raw: Option<String>,
     write_timeout_raw: Option<String>,
 ) -> Result<SseConfig, ConfigError> {
     let d = SseConfig::default();
-    let ring_capacity = resolve_bounded_usize(
-        "--sse-ring-capacity",
-        ring_raw,
-        SSE_RING_CAPACITY_ENV,
-        d.ring_capacity,
-        2,
-        MAX_SSE_RING_CAPACITY,
-    )?;
-    let ring_max_bytes = resolve_bounded_usize(
-        "--sse-ring-max-bytes",
-        ring_bytes_raw,
-        SSE_RING_MAX_BYTES_ENV,
-        d.ring_max_bytes,
-        MIN_SSE_RING_MAX_BYTES,
-        MAX_SSE_RING_MAX_BYTES,
-    )?;
-    let max_streams = resolve_bounded_usize(
-        "--sse-max-streams",
-        streams_raw,
-        SSE_MAX_STREAMS_ENV,
-        d.max_streams,
-        1,
-        MAX_SSE_MAX_STREAMS,
-    )?;
-    // The default lag auto-fits a smaller ring (so setting only the ring is
-    // valid); an explicit value is range-checked then the invariant enforced.
-    let lag_default = d.max_client_lag.min(ring_capacity - 1).max(1);
-    let max_client_lag = resolve_bounded_usize(
-        "--sse-max-client-lag",
-        lag_raw,
-        SSE_MAX_CLIENT_LAG_ENV,
-        lag_default,
-        1,
-        MAX_SSE_RING_CAPACITY,
-    )?;
-    if max_client_lag >= ring_capacity {
-        return Err(ConfigError::InvalidValue {
-            flag: "--sse-max-client-lag".to_string(),
-            value: max_client_lag.to_string(),
-            reason: format!("must be < --sse-ring-capacity ({ring_capacity})"),
-        });
-    }
-    let heartbeat_secs = resolve_bounded_u64(
-        "--sse-heartbeat-secs",
-        heartbeat_raw,
-        SSE_HEARTBEAT_SECS_ENV,
-        d.heartbeat_secs,
-        1,
-        MAX_SSE_SECS,
-    )?;
-    let stale_secs = resolve_bounded_u64(
-        "--sse-stale-secs",
-        stale_raw,
-        SSE_STALE_SECS_ENV,
-        d.stale_secs,
-        1,
-        MAX_SSE_SECS,
-    )?;
-    let write_timeout_ms = resolve_bounded_u64(
-        "--sse-write-timeout-ms",
-        write_timeout_raw,
-        SSE_WRITE_TIMEOUT_MS_ENV,
-        d.write_timeout_ms,
-        1,
-        MAX_SSE_WRITE_TIMEOUT_MS,
-    )?;
     Ok(SseConfig {
-        ring_capacity,
-        ring_max_bytes,
-        max_streams,
-        max_client_lag,
-        heartbeat_secs,
-        stale_secs,
-        write_timeout_ms,
+        max_streams: resolve_bounded_usize(
+            "--sse-max-streams",
+            streams_raw,
+            SSE_MAX_STREAMS_ENV,
+            d.max_streams,
+            1,
+            MAX_SSE_MAX_STREAMS,
+        )?,
+        heartbeat_secs: resolve_bounded_u64(
+            "--sse-heartbeat-secs",
+            heartbeat_raw,
+            SSE_HEARTBEAT_SECS_ENV,
+            d.heartbeat_secs,
+            1,
+            MAX_SSE_SECS,
+        )?,
+        write_timeout_ms: resolve_bounded_u64(
+            "--sse-write-timeout-ms",
+            write_timeout_raw,
+            SSE_WRITE_TIMEOUT_MS_ENV,
+            d.write_timeout_ms,
+            1,
+            MAX_SSE_WRITE_TIMEOUT_MS,
+        )?,
     })
 }
 
@@ -1126,22 +931,6 @@ fn resolve_rate_limit_rps(cli_raw: Option<String>) -> Result<u32, ConfigError> {
     }
 }
 
-/// Resolve `--ok-admission-stage`: CLI value > env var > the default
-/// [`AdmissionStage::Finalized`].  An unrecognised stage is a typed
-/// [`ConfigError::InvalidValue`].
-fn resolve_admission_stage(cli_raw: Option<String>) -> Result<AdmissionStage, ConfigError> {
-    match cli_raw.or_else(|| std::env::var(OK_ADMISSION_STAGE_ENV).ok()) {
-        None => Ok(AdmissionStage::Finalized),
-        Some(raw) => raw
-            .parse::<AdmissionStage>()
-            .map_err(|()| ConfigError::InvalidValue {
-                flag: "--ok-admission-stage".to_string(),
-                value: raw,
-                reason: "expected one of Received|LocallyAdmitted|Sequenced|Finalized".to_string(),
-            }),
-    }
-}
-
 /// Resolve `--cors-origin`: CLI value > env var > `None` (no CORS).  Validates
 /// that the value is `*` (any origin), or a comma-separated allowlist in which
 /// every entry is a well-formed origin (`scheme://host[:port]`, no path).  The
@@ -1252,31 +1041,6 @@ fn resolve_dev(cli_flag: bool) -> bool {
     }
 }
 
-/// Resolve `--upstream-subscriptions`: CLI value > env var > the default,
-/// validating the `1..=MAX_UPSTREAM_SUBSCRIPTIONS` range.
-fn resolve_upstream_subscriptions(cli_raw: Option<String>) -> Result<usize, ConfigError> {
-    match cli_raw.or_else(|| std::env::var(UPSTREAM_SUBSCRIPTIONS_ENV).ok()) {
-        None => Ok(DEFAULT_UPSTREAM_SUBSCRIPTIONS),
-        Some(raw) => {
-            let n = raw
-                .parse::<usize>()
-                .map_err(|e| ConfigError::InvalidValue {
-                    flag: "--upstream-subscriptions".to_string(),
-                    value: raw.clone(),
-                    reason: e.to_string(),
-                })?;
-            if n == 0 || n > MAX_UPSTREAM_SUBSCRIPTIONS {
-                return Err(ConfigError::InvalidValue {
-                    flag: "--upstream-subscriptions".to_string(),
-                    value: raw,
-                    reason: format!("must be in 1..={MAX_UPSTREAM_SUBSCRIPTIONS}"),
-                });
-            }
-            Ok(n)
-        }
-    }
-}
-
 /// Resolve an OPTIONAL `SocketAddr` flag: CLI value > env var > `None`.
 /// A present-but-malformed address is a hard [`ConfigError::InvalidValue`].
 fn parse_optional_socket_addr_flag(
@@ -1297,6 +1061,30 @@ fn parse_optional_socket_addr_flag(
     }
 }
 
+/// Resolve `--l1-rpc` and `--inbox`, which go together: CLI value > env var.
+fn resolve_accounts(
+    l1_rpc: Option<String>,
+    inbox: Option<String>,
+) -> Result<Option<Accounts>, ConfigError> {
+    let invalid = |flag: &str, value: &str, reason: &str| ConfigError::InvalidValue {
+        flag: flag.to_string(),
+        value: value.to_string(),
+        reason: reason.to_string(),
+    };
+    let l1_rpc = l1_rpc.or_else(|| std::env::var(L1_RPC_ENV).ok());
+    let inbox = inbox.or_else(|| std::env::var(INBOX_ENV).ok());
+    match (l1_rpc, inbox) {
+        (None, None) => Ok(None),
+        (Some(url), None) => Err(invalid("--l1-rpc", &url, "requires --inbox")),
+        (None, Some(inbox)) => Err(invalid("--inbox", &inbox, "requires --l1-rpc")),
+        (Some(url), Some(address)) => Ok(Some(Accounts {
+            rpc: Rpc::new(&url).map_err(|e| invalid("--l1-rpc", &url, &e.to_string()))?,
+            inbox: read_address(&address)
+                .ok_or_else(|| invalid("--inbox", &address, "not an address"))?,
+        })),
+    }
+}
+
 /// The raw, unresolved CLI strings collected from argv, before the
 /// environment fallback + type validation that [`Config::parse`]
 /// applies.  Splitting the argv scan out of `parse` keeps each step a
@@ -1309,9 +1097,10 @@ struct RawArgs {
     indexer_db: Option<String>,
     action_cost: Option<String>,
     deployment_id: Option<String>,
-    ok_admission_stage: Option<String>,
     host_addr: Option<String>,
-    event_subscribe_addr: Option<String>,
+    events_addr: Option<String>,
+    l1_rpc: Option<String>,
+    inbox: Option<String>,
     auth_token_file: Option<String>,
     rate_limit_rps: Option<String>,
     host_pool_size: Option<String>,
@@ -1324,17 +1113,12 @@ struct RawArgs {
     mtls_client_ca: Option<String>,
     mtls_crl: Option<String>,
     tls_max_connections: Option<String>,
-    sse_ring_capacity: Option<String>,
-    sse_ring_max_bytes: Option<String>,
     sse_max_streams: Option<String>,
-    sse_max_client_lag: Option<String>,
     sse_heartbeat_secs: Option<String>,
-    sse_stale_secs: Option<String>,
     sse_write_timeout_ms: Option<String>,
     cors_origin: Option<String>,
     log_format: Option<String>,
     dev: bool,
-    upstream_subscriptions: Option<String>,
 }
 
 impl RawArgs {
@@ -1362,15 +1146,12 @@ impl RawArgs {
                 "--deployment-id" => {
                     raw.deployment_id = Some(take_value(args, &mut i, "--deployment-id")?);
                 }
-                "--ok-admission-stage" => {
-                    raw.ok_admission_stage =
-                        Some(take_value(args, &mut i, "--ok-admission-stage")?);
-                }
                 "--host-addr" => raw.host_addr = Some(take_value(args, &mut i, "--host-addr")?),
-                "--event-subscribe-addr" => {
-                    raw.event_subscribe_addr =
-                        Some(take_value(args, &mut i, "--event-subscribe-addr")?);
+                "--events-addr" => {
+                    raw.events_addr = Some(take_value(args, &mut i, "--events-addr")?);
                 }
+                "--l1-rpc" => raw.l1_rpc = Some(take_value(args, &mut i, "--l1-rpc")?),
+                "--inbox" => raw.inbox = Some(take_value(args, &mut i, "--inbox")?),
                 "--auth-token-file" => {
                     raw.auth_token_file = Some(take_value(args, &mut i, "--auth-token-file")?);
                 }
@@ -1402,34 +1183,16 @@ impl RawArgs {
                     raw.tls_max_connections =
                         Some(take_value(args, &mut i, "--tls-max-connections")?);
                 }
-                "--sse-ring-max-bytes" => {
-                    raw.sse_ring_max_bytes =
-                        Some(take_value(args, &mut i, "--sse-ring-max-bytes")?);
-                }
-                "--sse-ring-capacity" => {
-                    raw.sse_ring_capacity = Some(take_value(args, &mut i, "--sse-ring-capacity")?);
-                }
                 "--sse-max-streams" => {
                     raw.sse_max_streams = Some(take_value(args, &mut i, "--sse-max-streams")?);
-                }
-                "--sse-max-client-lag" => {
-                    raw.sse_max_client_lag =
-                        Some(take_value(args, &mut i, "--sse-max-client-lag")?);
                 }
                 "--sse-heartbeat-secs" => {
                     raw.sse_heartbeat_secs =
                         Some(take_value(args, &mut i, "--sse-heartbeat-secs")?);
                 }
-                "--sse-stale-secs" => {
-                    raw.sse_stale_secs = Some(take_value(args, &mut i, "--sse-stale-secs")?);
-                }
                 "--sse-write-timeout-ms" => {
                     raw.sse_write_timeout_ms =
                         Some(take_value(args, &mut i, "--sse-write-timeout-ms")?);
-                }
-                "--upstream-subscriptions" => {
-                    raw.upstream_subscriptions =
-                        Some(take_value(args, &mut i, "--upstream-subscriptions")?);
                 }
                 "--cors-origin" => {
                     raw.cors_origin = Some(take_value(args, &mut i, "--cors-origin")?);
@@ -1665,49 +1428,54 @@ mod tests {
         assert_eq!(cfg.deployment_id, "knx-devnet-1");
     }
 
-    /// `--ok-admission-stage` defaults to `Finalized`, parses every
-    /// contract token, and rejects an unknown stage.
-    #[test]
-    fn ok_admission_stage_default_parse_and_reject() {
-        use super::AdmissionStage;
-        std::env::remove_var(super::OK_ADMISSION_STAGE_ENV);
-        assert_eq!(
-            Config::parse(&argv(&[])).unwrap().ok_admission_stage,
-            AdmissionStage::Finalized
-        );
-        let cfg = Config::parse(&argv(&["--ok-admission-stage", "Sequenced"])).unwrap();
-        assert_eq!(cfg.ok_admission_stage, AdmissionStage::Sequenced);
-        assert!(matches!(
-            Config::parse(&argv(&["--ok-admission-stage", "Pending"])),
-            Err(ConfigError::InvalidValue { .. })
-        ));
-    }
-
-    /// `--host-addr` / `--event-subscribe-addr` are optional `SocketAddr`s;
-    /// a malformed address is rejected.
+    /// `--host-addr` / `--events-addr` are optional `SocketAddr`s; a
+    /// malformed address is rejected, and live entries need the index.
     #[test]
     fn upstream_addrs_optional_and_validated() {
         std::env::remove_var(super::HOST_ADDR_ENV);
-        std::env::remove_var(super::EVENT_SUBSCRIBE_ADDR_ENV);
+        std::env::remove_var(super::EVENTS_ADDR_ENV);
+        std::env::remove_var(super::INDEXER_DB_ENV);
         let cfg = Config::parse(&argv(&[])).unwrap();
         assert_eq!(cfg.host_addr, None);
-        assert_eq!(cfg.event_subscribe_addr, None);
-        let cfg = Config::parse(&argv(&[
+        assert_eq!(cfg.events_addr, None);
+        let addrs = [
             "--host-addr",
             "127.0.0.1:9101",
-            "--event-subscribe-addr",
+            "--events-addr",
             "127.0.0.1:9102",
-        ]))
-        .unwrap();
+        ];
+        let cfg = Config::parse(&argv(&[&addrs[..], &["--indexer-db", "index.db"]].concat()));
+        let cfg = cfg.unwrap();
         assert_eq!(cfg.host_addr.unwrap().to_string(), "127.0.0.1:9101");
-        assert_eq!(
-            cfg.event_subscribe_addr.unwrap().to_string(),
-            "127.0.0.1:9102"
-        );
-        assert!(matches!(
-            Config::parse(&argv(&["--host-addr", "not-an-addr"])),
-            Err(ConfigError::InvalidValue { .. })
-        ));
+        assert_eq!(cfg.events_addr.unwrap().to_string(), "127.0.0.1:9102");
+        for bad in [&addrs[..], &["--host-addr", "not-an-addr"]] {
+            assert!(matches!(
+                Config::parse(&argv(bad)),
+                Err(ConfigError::InvalidValue { .. })
+            ));
+        }
+    }
+
+    /// `--l1-rpc` and `--inbox` come together, and are a URL and an address.
+    #[test]
+    fn accounts_need_a_node_and_the_inbox() {
+        std::env::remove_var(super::L1_RPC_ENV);
+        std::env::remove_var(super::INBOX_ENV);
+        let parse = |args: &[&str]| Config::parse(&argv(args)).map(|config| config.accounts);
+        let (node, inbox) = ("http://127.0.0.1:8545", "ab".repeat(20));
+        assert_eq!(parse(&[]).unwrap(), None);
+        let accounts = parse(&["--l1-rpc", node, "--inbox", &inbox])
+            .unwrap()
+            .unwrap();
+        assert_eq!(accounts.inbox, [0xab; 20]);
+        for bad in [
+            &["--l1-rpc", node][..],
+            &["--inbox", &inbox],
+            &["--l1-rpc", "https://a", "--inbox", &inbox],
+            &["--l1-rpc", node, "--inbox", "0xab"],
+        ] {
+            assert!(matches!(parse(bad), Err(ConfigError::InvalidValue { .. })));
+        }
     }
 
     /// `--rate-limit-rps` defaults to [`super::DEFAULT_RATE_LIMIT_RPS`],
@@ -1808,16 +1576,6 @@ mod tests {
             cfg.auth_token_file,
             Some(std::path::PathBuf::from("/etc/knomosis/tokens"))
         );
-    }
-
-    /// `AdmissionStage::as_str` round-trips through `FromStr` for every
-    /// variant (the `/v1/info` wire tokens match the config tokens).
-    #[test]
-    fn admission_stage_str_roundtrip() {
-        use super::AdmissionStage::{Finalized, LocallyAdmitted, Received, Sequenced};
-        for stage in [Received, LocallyAdmitted, Sequenced, Finalized] {
-            assert_eq!(stage.as_str().parse::<super::AdmissionStage>(), Ok(stage));
-        }
     }
 
     /// Clear every TLS-related env var so the TLS-parsing tests are
@@ -1962,12 +1720,8 @@ mod tests {
     /// Clear every SSE-flag env var so the SSE-parsing tests are deterministic.
     fn clear_sse_env() {
         for var in [
-            super::SSE_RING_CAPACITY_ENV,
-            super::SSE_RING_MAX_BYTES_ENV,
             super::SSE_MAX_STREAMS_ENV,
-            super::SSE_MAX_CLIENT_LAG_ENV,
             super::SSE_HEARTBEAT_SECS_ENV,
-            super::SSE_STALE_SECS_ENV,
             super::SSE_WRITE_TIMEOUT_MS_ENV,
         ] {
             std::env::remove_var(var);
@@ -1989,66 +1743,24 @@ mod tests {
     fn sse_flags_override_each_field() {
         clear_sse_env();
         let cfg = Config::parse(&argv(&[
-            "--sse-ring-capacity",
-            "8192",
             "--sse-max-streams",
             "64",
-            "--sse-max-client-lag",
-            "1000",
             "--sse-heartbeat-secs",
             "30",
-            "--sse-stale-secs",
-            "20",
         ]))
         .unwrap();
-        assert_eq!(cfg.sse.ring_capacity, 8192);
         assert_eq!(cfg.sse.max_streams, 64);
-        assert_eq!(cfg.sse.max_client_lag, 1000);
         assert_eq!(cfg.sse.heartbeat_secs, 30);
-        assert_eq!(cfg.sse.stale_secs, 20);
     }
 
-    /// `--sse-max-client-lag` must stay below `--sse-ring-capacity`; an
-    /// explicit value at/above the ring is rejected, and the **default** lag
-    /// auto-adjusts down to fit a smaller-than-default ring.
-    #[test]
-    fn sse_lag_invariant_enforced_and_default_auto_adjusts() {
-        clear_sse_env();
-        // Explicit lag >= ring → rejected.
-        assert!(matches!(
-            Config::parse(&argv(&[
-                "--sse-ring-capacity",
-                "100",
-                "--sse-max-client-lag",
-                "100",
-            ])),
-            Err(ConfigError::InvalidValue { .. })
-        ));
-        // Only the ring set (below the default lag 2048) → the default lag
-        // auto-fits to ring-1, preserving the invariant.
-        let cfg = Config::parse(&argv(&["--sse-ring-capacity", "100"])).unwrap();
-        assert_eq!(cfg.sse.ring_capacity, 100);
-        assert_eq!(cfg.sse.max_client_lag, 99);
-        // The ring's byte budget (A22-50): 64 MiB by default, overridable.
-        assert_eq!(cfg.sse.ring_max_bytes, 64 * 1024 * 1024);
-        let cfg = Config::parse(&argv(&["--sse-ring-max-bytes", "2097152"])).unwrap();
-        assert_eq!(cfg.sse.ring_max_bytes, 2_097_152);
-    }
-
-    /// SSE-flag ranges are validated: ring `< 2`, an over-ceiling value, and a
-    /// zero heartbeat / staleness are all rejected.
+    /// SSE-flag ranges are validated.
     #[test]
     fn sse_ranges_validated() {
         clear_sse_env();
         for bad in [
-            vec!["--sse-ring-capacity", "1"],
-            vec!["--sse-ring-capacity", "2000000"],
             vec!["--sse-max-streams", "0"],
             vec!["--sse-heartbeat-secs", "0"],
-            vec!["--sse-stale-secs", "0"],
-            vec!["--sse-ring-capacity", "lots"],
-            vec!["--sse-ring-max-bytes", "1024"],
-            vec!["--sse-ring-max-bytes", "8589934592"],
+            vec!["--sse-max-streams", "lots"],
         ] {
             assert!(
                 matches!(
@@ -2223,28 +1935,5 @@ mod tests {
         std::env::remove_var(super::DEV_ENV);
         assert!(!Config::parse(&argv(&[])).unwrap().dev);
         assert!(Config::parse(&argv(&["--dev"])).unwrap().dev);
-    }
-
-    /// `--upstream-subscriptions` defaults to 1, overrides, and rejects
-    /// `0` / over-ceiling.
-    #[test]
-    fn upstream_subscriptions_parsing() {
-        std::env::remove_var(super::UPSTREAM_SUBSCRIPTIONS_ENV);
-        assert_eq!(
-            Config::parse(&argv(&[])).unwrap().upstream_subscriptions,
-            super::DEFAULT_UPSTREAM_SUBSCRIPTIONS
-        );
-        assert_eq!(
-            Config::parse(&argv(&["--upstream-subscriptions", "4"]))
-                .unwrap()
-                .upstream_subscriptions,
-            4
-        );
-        for bad in ["0", &(super::MAX_UPSTREAM_SUBSCRIPTIONS + 1).to_string()] {
-            assert!(matches!(
-                Config::parse(&argv(&["--upstream-subscriptions", bad])),
-                Err(ConfigError::InvalidValue { .. })
-            ));
-        }
     }
 }

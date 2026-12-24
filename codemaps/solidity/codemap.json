@@ -15,11 +15,11 @@
       "**/*.sol"
     ],
     "digest_algorithm": "sha256",
-    "source_digest": "eeae08ce82c35251eaf800bfa1d79f4be77f66752cf47fe6103b28c093b743b7"
+    "source_digest": "f1cb3fda8c051c988ee56aec09e1eefa00902e8a219ee5ac32934f2575313332"
   },
   "summary": {
-    "module_count": 125,
-    "declaration_count": 2221
+    "module_count": 126,
+    "declaration_count": 2225
   },
   "modules": [
     {
@@ -11945,6 +11945,45 @@
             "_loadTsv",
             "_skipWithReason"
           ]
+        }
+      ]
+    },
+    {
+      "module": "InboxLog.t",
+      "path": "solidity/test/CrossCheck/InboxLog.t.sol",
+      "declaration_count": 4,
+      "declarations": [
+        {
+          "kind": "contract",
+          "name": "InboxLogCrossCheck",
+          "line": 17,
+          "called": [
+            "CrossCheckFramework"
+          ]
+        },
+        {
+          "kind": "struct",
+          "name": "Call",
+          "line": 24,
+          "called": []
+        },
+        {
+          "kind": "function",
+          "name": "test_every_entry_is_logged_as_lean_reads_it",
+          "line": 34,
+          "called": [
+            "Call",
+            "IKnomosisClaimChain",
+            "ISequencerSeats",
+            "KnomosisInbox",
+            "_assertLogged"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "_assertLogged",
+          "line": 66,
+          "called": []
         }
       ]
     },

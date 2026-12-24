@@ -34,7 +34,7 @@ const INDEXER_MAX_KNOWN_TAG: u64 = 30;
 
 /// Pinned generator identifier (a Lean-side version bump forces an
 /// explicit update here).
-const EXPECTED_FIXTURE_IDENTIFIER: &str = "knomosis-event-subscribe/event-cbe/v2";
+const EXPECTED_FIXTURE_IDENTIFIER: &str = "knomosis/event-cbe/v2";
 
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -63,7 +63,7 @@ struct Fixture {
     entries: Vec<Entry>,
 }
 
-/// `<repo>/solidity/test/CrossCheck/fixtures/event_subscribe_cbe.json`.
+/// `<repo>/solidity/test/CrossCheck/fixtures/event_cbe.json`.
 fn locate_fixture() -> Option<PathBuf> {
     let manifest = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
     // <repo>/runtime/knomosis-indexer -> <repo>
@@ -73,7 +73,7 @@ fn locate_fixture() -> Option<PathBuf> {
         .join("test")
         .join("CrossCheck")
         .join("fixtures")
-        .join("event_subscribe_cbe.json");
+        .join("event_cbe.json");
     if fixture.exists() {
         Some(fixture)
     } else {
@@ -85,10 +85,10 @@ fn load_fixture() -> Option<Fixture> {
     let Some(path) = locate_fixture() else {
         assert!(
             std::env::var_os("CI").is_none(),
-            "event_subscribe_cbe.json is absent under CI — regenerate via \
+            "event_cbe.json is absent under CI — regenerate via \
              `KNOMOSIS_FIXTURES_OVERWRITE=1 lake test`."
         );
-        eprintln!("[SKIP] event_subscribe_cbe.json not found; run `lake test`.");
+        eprintln!("[SKIP] event_cbe.json not found; run `lake test`.");
         return None;
     };
     let bytes =

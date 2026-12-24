@@ -117,6 +117,7 @@ def mkRuntimeState (path : System.FilePath) : RuntimeState :=
     policy       := policy
   , prevHash     := zeroHash
   , logIndex     := 0
+  , next         := 0
   , logPath      := path
   , deploymentId := testDeploymentId }
 

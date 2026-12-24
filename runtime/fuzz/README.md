@@ -23,14 +23,14 @@ deposit-decode path, potentially a mis-credit).
 | Target | Boundary under test | Public entry point |
 |--------|---------------------|--------------------|
 | `host_read_request` | `knomosis-host` wire-frame reader — the Rung-1 negotiation + v1/v2-hinted request the sequencer reads on every accepted socket | `knomosis_host::frame::read_request` |
-| `l1_ingest_decode_event` | `knomosis-l1-ingest` L1-log ABI decoder — biases `topic0` to a real event-signature hash so the deep per-event decode arm (the deposit paths that credit L2 balances) is reached | `knomosis_l1_ingest::events::decode_event` |
+| `l1_inbox_decode` | `knomosis-l1` reader of the inbox contract's logs: deposits and queued actions, as a node hands them over. The first topic is mostly a real event's, so the reader gets past it | `knomosis_l1::inbox::Entry::decode` |
 | `indexer_decode_event` | `knomosis-indexer` event decoder — the CBE-frame → typed `Event` reconstruction the read model runs on the subscription stream | `knomosis_indexer::decoder::decode_event` |
 | `gateway_read_request` | `knomosis-gateway` HTTP/1.1 request reader, the public network boundary. It must also read the same requests however the bytes arrive, and accept no head that a proxy could frame another way | `knomosis_gateway::http::conn::check_request_reader` |
 | `event_decode_lean_differential` | The indexer's event decoder against Lean's: both read the same event, or both refuse. Lean's runs as a child process, so `lake build event_decode_oracle` first | `knomosis_indexer::decoder::decode_event` |
 
 These are the **nightly-only** counterpart to the stable-toolchain
 proptest fuzz that already rides `ci-rust.yml`
-(`read_request_never_panics_*`, `decode_event_with_valid_topic0_*`,
+(`read_request_never_panics_*`, `any_log_is_read_or_refused`,
 `decoder_fuzz_*`, `reader_keeps_its_promises_on_any_bytes`,
 `both_decoders_read_the_same_events`): the proptests give a bounded, deterministic,
 CI-on-every-PR smoke; libFuzzer gives coverage-guided depth.
@@ -61,7 +61,7 @@ cargo +nightly fuzz list                 # the five targets above
 # The committed dictionaries seed the branch-guarding magic bytes (the
 # KNH2 preamble / the CBE tag head) so the engine reaches the deep paths.
 cargo +nightly fuzz run host_read_request -- -dict=fuzz/dictionaries/host.dict
-cargo +nightly fuzz run l1_ingest_decode_event
+cargo +nightly fuzz run l1_inbox_decode
 cargo +nightly fuzz run indexer_decode_event -- -dict=fuzz/dictionaries/indexer.dict
 cargo +nightly fuzz run gateway_read_request -- -dict=fuzz/dictionaries/http.dict
 cargo +nightly fuzz run event_decode_lean_differential -- -dict=fuzz/dictionaries/indexer.dict

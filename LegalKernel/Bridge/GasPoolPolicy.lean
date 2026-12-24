@@ -361,63 +361,9 @@ theorem gasPoolPolicy_eth_bold_independent
   · rw [LocalPolicyClause.requireRecipientIn_permits_transfer]; exact Or.inl (by decide)
   · rw [LocalPolicyClause.capAmount_permits_transfer]; exact Or.inl (by decide)
 
-/-! ## Happy path: the sequencer claim is admitted
-
-The positive companion to the deny/cap theorems: a pool `transfer`
-to `sequencerActor` within the leg cap passes the whole policy.
-This is the legitimate sequencer-reimbursement drain, and the
-witness GP.7.4's example deployment and the GP.7.3 base case build
-on. -/
-
-/-- `0 ∉ gasPoolDeniedTags`: the `transfer` tag survives the
-    deny-list (the deny-list is every value in `[0, 23)` except
-    `0`).  Pinned as a named lemma so the happy-path proof's
-    `denyTags` branch is a one-liner. -/
+/-- `0 ∉ gasPoolDeniedTags`: the `transfer` tag survives the deny-list. -/
 theorem zero_not_mem_gasPoolDeniedTags : (0 : Nat) ∉ gasPoolDeniedTags := by
   simp [gasPoolDeniedTags]
-
-/-- **ETH-leg sequencer claim admitted.**  A `gasPoolActor`-signed
-    `transfer` over resource 0 to `sequencerActor` whose amount is
-    within `maxDrainPerActionEth` passes `gasPoolPolicy` — the
-    legitimate pool-drain path is admitted, not just the illegitimate
-    ones denied. -/
-theorem gasPoolPolicy_permits_sequencer_transfer_eth
-    (maxDrainPerActionEth maxDrainPerActionBold : Amount)
-    (sender : ActorId) (amount : Amount)
-    (h : amount ≤ maxDrainPerActionEth) :
-    (gasPoolPolicy maxDrainPerActionEth maxDrainPerActionBold).permits
-        gasPoolActor (.transfer 0 sender sequencerActor amount) := by
-  intro c hc
-  simp only [gasPoolPolicy, List.mem_cons, List.not_mem_nil, or_false] at hc
-  rcases hc with rfl | rfl | rfl | rfl | rfl | rfl
-  · exact zero_not_mem_gasPoolDeniedTags
-  · rw [LocalPolicyClause.requireRecipientIn_permits_transfer]
-    exact Or.inr List.mem_cons_self
-  · rw [LocalPolicyClause.capAmount_permits_transfer]; exact Or.inr h
-  · rw [LocalPolicyClause.requireRecipientIn_permits_transfer]; exact Or.inl (by decide)
-  · rw [LocalPolicyClause.capAmount_permits_transfer]; exact Or.inl (by decide)
-  · trivial
-
-/-- **BOLD-leg sequencer claim admitted.**  The resource-1 mirror of
-    `gasPoolPolicy_permits_sequencer_transfer_eth`: a pool `transfer`
-    over resource 1 to `sequencerActor` within `maxDrainPerActionBold`
-    passes `gasPoolPolicy`. -/
-theorem gasPoolPolicy_permits_sequencer_transfer_bold
-    (maxDrainPerActionEth maxDrainPerActionBold : Amount)
-    (sender : ActorId) (amount : Amount)
-    (h : amount ≤ maxDrainPerActionBold) :
-    (gasPoolPolicy maxDrainPerActionEth maxDrainPerActionBold).permits
-        gasPoolActor (.transfer 1 sender sequencerActor amount) := by
-  intro c hc
-  simp only [gasPoolPolicy, List.mem_cons, List.not_mem_nil, or_false] at hc
-  rcases hc with rfl | rfl | rfl | rfl | rfl | rfl
-  · exact zero_not_mem_gasPoolDeniedTags
-  · rw [LocalPolicyClause.requireRecipientIn_permits_transfer]; exact Or.inl (by decide)
-  · rw [LocalPolicyClause.capAmount_permits_transfer]; exact Or.inl (by decide)
-  · rw [LocalPolicyClause.requireRecipientIn_permits_transfer]
-    exact Or.inr List.mem_cons_self
-  · rw [LocalPolicyClause.capAmount_permits_transfer]; exact Or.inr h
-  · trivial
 
 /-! ## Complete characterisation of the permitted set (`permits_iff`)
 

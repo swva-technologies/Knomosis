@@ -122,7 +122,7 @@ fn default_mock_returns_ok() {
     let response = submit_one(addr, b"hello");
     let (verdict, reason) = parse_response(&response);
     assert_eq!(verdict, Verdict::Ok.to_byte());
-    assert!(reason.is_empty());
+    assert_eq!(reason, "1");
 
     join_server(stop, handle);
 }
@@ -625,5 +625,5 @@ fn fixture_replay_pattern() {
 
 // Budget admission over the wire is decided by the Lean kernel alone;
 // its end-to-end test drives the real `knomosis` binary through
-// `PersistentKernel` (`knomosis-l1-ingest/tests/lean_budget_over_wire.rs`,
+// `PersistentKernel` (`knomosis-l1/tests/production_kernel.rs`,
 // run by `scripts/verify_secp256k1_link.sh`).

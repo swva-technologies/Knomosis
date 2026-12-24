@@ -5,14 +5,14 @@
 // This is free software, and you are welcome to redistribute it
 // under certain conditions. See: https://github.com/swva-technologies/Knomosis/blob/main/LICENSE
 
-//! Read endpoints: the indexer's views, rendered from the read-only
-//! storage handle ([`crate::state::ReadState`]) to the OpenAPI JSON
-//! contract (`docs/api/gateway.openapi.yaml`).
+//! Read endpoints: the indexer's views, rendered from [`crate::index`] to
+//! the OpenAPI JSON contract (`docs/api/gateway.openapi.yaml`).
 //!
-//! Every answer is read under one snapshot together with the indexer's
-//! cursor, which it carries as `seq` and as `X-Knomosis-Seq`: what an
-//! answer says and the point of the log it says it about always belong
-//! together (§3.6).  Numbers are decimal strings.
+//! Every answer is read at one moment and says how far it goes: `seq`, also
+//! as `X-Knomosis-Seq`, is the last entry of the log it knows of, and
+//! `finalSeq` the last one that is final (§3.6).  `confirming` says whether
+//! an entry between the two wrote something it shows.  Numbers are decimal
+//! strings.
 
 pub mod accounts;
 pub mod balances;
@@ -20,32 +20,34 @@ pub mod budget;
 pub mod pools;
 pub mod rooms;
 
-use knomosis_indexer::cursor::CURSOR_KEY;
-use knomosis_storage::storage::{Storage, StorageSnapshot};
+use knomosis_storage::storage::StorageSnapshot;
 use serde_json::Value;
 
 use crate::http::RouteOutcome;
+use crate::index::{Index, Marks};
 use crate::problem::Problem;
-use crate::state::ReadState;
 
-/// Answer `200` with the object `read` builds from one snapshot and the
-/// cursor in it, or with the outcome `read` fails with.
+/// Answer `200` with the object `read` builds from one view and how far that
+/// goes, or with the outcome `read` fails with.
 pub(crate) fn view(
-    reads: &ReadState,
-    read: impl FnOnce(&dyn StorageSnapshot, u64) -> Result<Value, RouteOutcome>,
+    index: &Index,
+    read: impl FnOnce(&dyn StorageSnapshot, Marks) -> Result<Value, RouteOutcome>,
 ) -> RouteOutcome {
-    let answer = reads
-        .storage
-        .snapshot()
+    let answer = index
+        .view()
         .map_err(|e| read_failed("snapshot failed", &e))
-        .and_then(|snap| {
-            let seq = u64_cell(&*snap, CURSOR_KEY)?;
-            Ok((read(&*snap, seq)?, seq))
+        .and_then(|view| {
+            let marks = view.marks();
+            let mut body = read(&view, marks)?;
+            body["confirming"] = view.confirming().into();
+            Ok((body, marks))
         });
     match answer {
-        Ok((mut body, seq)) => {
-            body["seq"] = seq.to_string().into();
-            RouteOutcome::json(200, body.to_string()).with_header("X-Knomosis-Seq", seq.to_string())
+        Ok((mut body, marks)) => {
+            let seq = marks.seq.to_string();
+            body["seq"] = seq.clone().into();
+            body["finalSeq"] = marks.settled.to_string().into();
+            RouteOutcome::json(200, body.to_string()).with_header("X-Knomosis-Seq", seq)
         }
         Err(outcome) => outcome,
     }
@@ -88,15 +90,15 @@ pub(crate) fn absent(detail: String) -> RouteOutcome {
 #[cfg(test)]
 pub(crate) mod testing {
     use crate::http::RouteOutcome;
-    use crate::state::ReadState;
+    use crate::index::Index;
     use knomosis_indexer::cursor::CURSOR_KEY;
     use knomosis_storage::sqlite::{ReadOnlyOpenOptions, SqliteStorage};
     use knomosis_storage::storage::Storage;
 
-    /// An on-disk index with `cells` and the cursor at 42, and a
-    /// read-only `ReadState` over it.  The writer stays open so that the
+    /// A database with `cells` and the cursor at 42, and an [`Index`]
+    /// over it.  The writer stays open so that the
     /// reader can map the WAL sidecars.
-    pub(crate) fn index(cells: &[(&[u8], &[u8])]) -> (tempfile::TempDir, SqliteStorage, ReadState) {
+    pub(crate) fn index(cells: &[(&[u8], &[u8])]) -> (tempfile::TempDir, SqliteStorage, Index) {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("index.db");
         let writer = SqliteStorage::open(&path).unwrap();
@@ -105,7 +107,7 @@ pub(crate) mod testing {
         }
         writer.put(CURSOR_KEY, &42u64.to_be_bytes()).unwrap();
         let storage = SqliteStorage::open_read_only(&path, &ReadOnlyOpenOptions::new()).unwrap();
-        (dir, writer, ReadState { storage })
+        (dir, writer, Index::new(storage))
     }
 
     /// The JSON body of a `200` that names cursor 42 in its header.

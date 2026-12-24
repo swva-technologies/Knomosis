@@ -57,6 +57,15 @@ def prevHashAt (h : History) : Nat → ContentHash
   | 0 => zeroHash
   | k + 1 => (h.entries[k]?.map LogEntry.hash).getD zeroHash
 
+/-- The first position entry `idx` may have. -/
+def nextAt (h : History) : Nat → Nat
+  | 0 => 0
+  | k + 1 => (h.entries[k]?.map (·.position + 1)).getD 0
+
+/-- How many entries stand before `position`. -/
+def countBefore (h : History) (position : Nat) : Nat :=
+  h.entries.findIdx (position ≤ ·.position)
+
 /-- The last kept state at or before `j * interval`, as its multiple. -/
 def nearest (h : History) : Nat → Nat × CommittedState
   | 0 => (0, h.origin)
@@ -67,7 +76,7 @@ def nearest (h : History) : Nat → Nat × CommittedState
 /-- Replay entries `[start, stop)` from the state `cs` before them. -/
 def replaySegment (cfg : RuntimeConfig) (h : History) (start stop : Nat)
     (cs : CommittedState) : Except ReplayError CommittedState :=
-  replayLoopWith cfg.verify cfg.deploymentId cfg.policy start (h.prevHashAt start) cs
+  replayLoopWith cfg.verify cfg.deploymentId cfg.policy (h.nextAt start) (h.prevHashAt start) cs
     (h.entries.extract start stop).toList
 
 /-- Replay `n` intervals from the state at `j * interval`, keeping the
@@ -97,6 +106,24 @@ def push (h : History) (entry : LogEntry) (cs : CommittedState) : History :=
         h.kept.insert (entries.size / h.interval) cs
       else h.kept }
 
+/-- Log `st` at `position`, if the runtime accepts it there: the history
+    with it, and the state after it. -/
+def place (cfg : RuntimeConfig) (h : History) (cs : CommittedState) (position : Nat)
+    (st : LedgerAction) : Option (History × CommittedState) :=
+  if h.nextAt h.entries.size ≤ position then
+    match runtimeStep cfg cs.state position st with
+    | .ok es' =>
+      let next := cs.advance es' st
+      some (h.push (acceptedEntry (h.prevHashAt h.entries.size) position st next) next, next)
+    | .error _ => none
+  else none
+
+/-- The history of the log's first `count` entries. -/
+def cut (h : History) (count : Nat) : History :=
+  { h with
+    entries := h.entries.extract 0 count
+    kept := h.kept.filter fun j _ => j * h.interval ≤ count }
+
 /-! ## A history hands out replayed states -/
 
 /-- Every kept state is the one the replay from genesis reaches there. -/
@@ -108,6 +135,11 @@ structure Sound (cfg : RuntimeConfig) (h : History) : Prop where
     j * h.interval ≤ h.entries.size ∧
       replayPrefix cfg h.genesis h.entries (j * h.interval) = .ok cs
 
+/-- A sound history whose log replays to `cs`: a runtime's log and the
+    state it is in. -/
+def Live (cfg : RuntimeConfig) (h : History) (cs : CommittedState) : Prop :=
+  h.Sound cfg ∧ replayPrefix cfg h.genesis h.entries h.entries.size = .ok cs
+
 /-- A log just read, with nothing kept, is sound. -/
 @[api] theorem sound_ofEntries (cfg : RuntimeConfig) (genesis : ExtendedState) (interval : Nat)
     (entries : Array LogEntry) : Sound cfg { genesis, interval, entries } where
@@ -115,20 +147,21 @@ structure Sound (cfg : RuntimeConfig) (h : History) : Prop where
   kept_eq j cs h := by simp at h
 
 /-- A replay of `a ++ b` is the replay of `b` from where `a` ended. -/
-theorem replayLoopWith_append (cfg : RuntimeConfig) (idx : Nat) (prevHash : ContentHash)
+theorem replayLoopWith_append (cfg : RuntimeConfig) (next : Nat) (prevHash : ContentHash)
     (cs mid : CommittedState) (a b : List LogEntry)
-    (ha : replayLoopWith cfg.verify cfg.deploymentId cfg.policy idx prevHash cs a =
+    (ha : replayLoopWith cfg.verify cfg.deploymentId cfg.policy next prevHash cs a =
             .ok mid) :
-    replayLoopWith cfg.verify cfg.deploymentId cfg.policy idx prevHash cs (a ++ b) =
-      replayLoopWith cfg.verify cfg.deploymentId cfg.policy (idx + a.length)
+    replayLoopWith cfg.verify cfg.deploymentId cfg.policy next prevHash cs (a ++ b) =
+      replayLoopWith cfg.verify cfg.deploymentId cfg.policy
+        ((a.getLast?.map (·.position + 1)).getD next)
         ((a.getLast?.map LogEntry.hash).getD prevHash) mid b := by
-  induction a generalizing idx prevHash cs with
+  induction a generalizing next prevHash cs with
   | nil => cases ha; rfl
   | cons e rest ih =>
     simp only [replayLoopWith, List.cons_append] at ha ⊢
     split at ha
     · next cs' hstep =>
-      rw [ih _ _ _ ha, List.length_cons, Nat.add_assoc, Nat.add_comm 1]
+      rw [ih _ _ _ ha]
       cases rest <;> simp [List.getLast?_cons]
     · cases ha
 
@@ -149,9 +182,16 @@ theorem replaySegment_eq (cfg : RuntimeConfig) (h : History) (start stop : Nat)
     | succ k =>
       have : k < h.entries.size := h_in
       simp [prevHashAt, List.getLast?_eq_getElem?, Nat.min_eq_left h_in, this]
+  have h_next : ((h.entries.toList.take start).getLast?.map (·.position + 1)).getD 0 =
+      h.nextAt start := by
+    cases start with
+    | zero => rfl
+    | succ k =>
+      have : k < h.entries.size := h_in
+      simp [nextAt, List.getLast?_eq_getElem?, Nat.min_eq_left h_in, this]
   unfold replayPrefix replayWith at h_seed ⊢
-  rw [h_split, replayLoopWith_append cfg _ _ _ _ _ _ h_seed, h_prev, List.length_take]
-  simp [replaySegment, Nat.min_eq_left h_in]
+  rw [h_split, replayLoopWith_append cfg _ _ _ _ _ _ h_seed, h_prev, h_next]
+  rfl
 
 /-- The nearest kept state is a replayed one, at or before the target. -/
 theorem nearest_spec (cfg : RuntimeConfig) (h : History) (hs : h.Sound cfg) (j : Nat) :
@@ -205,7 +245,7 @@ theorem fill_spec (cfg : RuntimeConfig) (n : Nat) (h h' : History) (j : Nat)
     (cs : CommittedState) (hs : h.Sound cfg) (h_in : idx ≤ h.entries.size)
     (hok : h.stateAt cfg idx = .ok (cs, h')) :
     replayPrefix cfg h.genesis h.entries idx = .ok cs ∧ h'.Sound cfg ∧
-      h'.entries = h.entries := by
+      h'.entries = h.entries ∧ h'.genesis = h.genesis := by
   have h_floor : idx / h.interval * h.interval ≤ idx := Nat.div_mul_le_self _ _
   obtain ⟨h_le, _, h_near⟩ := nearest_spec cfg h hs (idx / h.interval)
   simp only [stateAt, bind, Except.bind, pure, Except.pure] at hok
@@ -226,7 +266,7 @@ theorem fill_spec (cfg : RuntimeConfig) (n : Nat) (h h' : History) (j : Nat)
       rw [replaySegment_eq cfg h₁ _ _ mid (by rw [hi]; exact h_floor)
         (by rw [hi, he]; exact Nat.le_trans h_floor h_in) (by rw [hg, hi, he]; exact h_mid),
         hg, he] at hlast
-      exact ⟨hlast, hs₁, he⟩
+      exact ⟨hlast, hs₁, he, hg⟩
 
 /-- Pushing an entry with the state it replays to keeps a history sound. -/
 theorem sound_push (cfg : RuntimeConfig) (h : History) (entry : LogEntry)
@@ -258,23 +298,29 @@ theorem sound_push (cfg : RuntimeConfig) (h : History) (entry : LogEntry)
 /-- **Logging an accepted action keeps a history sound**, and the state
     the runtime moved to is the replayed one, so the runtime and its
     history describe the same log after every action. -/
-@[api] theorem sound_push_accepted (cfg : RuntimeConfig) (h : History) (st : SignedAction)
-    (cs : CommittedState) (es' : ExtendedState) (hs : h.Sound cfg)
-    (h_live : replayPrefix cfg h.genesis h.entries h.entries.size = .ok cs)
-    (hrun : runtimeStep cfg cs.state h.entries.size st = .ok es') :
+@[api] theorem Live.push {cfg : RuntimeConfig} {h : History} {cs : CommittedState}
+    (h_live : h.Live cfg cs) {position : Nat} {st : LedgerAction} {es' : ExtendedState}
+    (h_pos : h.nextAt h.entries.size ≤ position)
+    (hrun : runtimeStep cfg cs.state position st = .ok es') :
     let next := cs.advance es' st
-    let h' := h.push (acceptedEntry (h.prevHashAt h.entries.size) st next) next
-    h'.Sound cfg ∧ replayPrefix cfg h'.genesis h'.entries h'.entries.size = .ok next := by
+    (h.push (acceptedEntry (h.prevHashAt h.entries.size) position st next) next).Live cfg
+      next := by
+  obtain ⟨hs, h_live⟩ := h_live
   intro next
-  have h_next : replayPrefix cfg h.genesis
-      (h.entries.push (acceptedEntry (h.prevHashAt h.entries.size) st next))
-      (h.entries.size + 1) = .ok next := by
-    let h₁ : History :=
-      { h with entries := h.entries.push (acceptedEntry (h.prevHashAt h.entries.size) st next) }
+  let entry := acceptedEntry (h.prevHashAt h.entries.size) position st next
+  have h_next : replayPrefix cfg h.genesis (h.entries.push entry) (h.entries.size + 1) =
+      .ok next := by
+    let h₁ : History := { h with entries := h.entries.push entry }
+    have h_old (k : Nat) (hk : h.entries.size = k + 1) : h₁.entries[k]? = h.entries[k]? := by
+      simp [h₁, Array.getElem?_push, show k ≠ h.entries.size by omega]
     have h_prev : h₁.prevHashAt h.entries.size = h.prevHashAt h.entries.size := by
       cases hk : h.entries.size with
       | zero => rfl
-      | succ k => simp [prevHashAt, h₁, Array.getElem?_push, show k ≠ h.entries.size by omega]
+      | succ k => simp only [prevHashAt, h_old k hk]
+    have h_first : h₁.nextAt h.entries.size = h.nextAt h.entries.size := by
+      cases hk : h.entries.size with
+      | zero => rfl
+      | succ k => simp only [nextAt, h_old k hk]
     have h_seed : replayPrefix cfg h₁.genesis h₁.entries h.entries.size = .ok cs := by
       rw [← h_live]
       simp only [replayPrefix, h₁, Array.toList_push]
@@ -282,15 +328,44 @@ theorem sound_push (cfg : RuntimeConfig) (h : History) (entry : LogEntry)
     have h_seg := replaySegment_eq cfg h₁ h.entries.size (h.entries.size + 1) cs
       (Nat.le_succ _) (by simp [h₁]) h_seed
     rw [← show h₁.replaySegment cfg h.entries.size (h.entries.size + 1) cs = _ from h_seg]
-    have h_last : (h₁.entries.extract h.entries.size (h.entries.size + 1)).toList =
-        [acceptedEntry (h.prevHashAt h.entries.size) st next] := by
+    have h_last : (h₁.entries.extract h.entries.size (h.entries.size + 1)).toList = [entry] := by
       simp [h₁, List.extract_eq_take_drop]
     unfold replaySegment
-    rw [h_last, h_prev]
-    simp only [replayLoopWith, replayStepWith, acceptedEntry, ne_eq, not_true_eq_false,
-      if_false, hrun]
+    rw [h_last, h_prev, h_first]
+    simp only [replayLoopWith, replayStepWith, entry, acceptedEntry, ne_eq, not_true_eq_false,
+      if_false, Nat.not_lt.mpr h_pos, hrun]
     rw [if_neg (Decidable.not_not.mpr rfl)]
-  exact ⟨sound_push cfg h _ next hs h_next, by simpa [push] using h_next⟩
+  exact ⟨sound_push cfg h _ next hs h_next, by simpa [History.push] using h_next⟩
+
+/-- An action placed in a live history leaves a live one, one entry longer,
+    and the state the runtime's step gives. -/
+theorem Live.place {cfg : RuntimeConfig} {h h' : History} {cs cs' : CommittedState}
+    (h_live : h.Live cfg cs) {position : Nat} {st : LedgerAction}
+    (hok : h.place cfg cs position st = some (h', cs')) :
+    h'.Live cfg cs' ∧ h'.nextAt h'.entries.size = position + 1 ∧
+      runtimeStep cfg cs.state position st = .ok cs'.state := by
+  unfold History.place at hok
+  split at hok
+  · next h_pos =>
+    split at hok
+    · next es' hrun =>
+      cases hok
+      refine ⟨h_live.push h_pos hrun, ?_, hrun⟩
+      simp [History.push, nextAt, acceptedEntry]
+    · cases hok
+  · cases hok
+
+/-- Cutting a sound history leaves a sound one. -/
+theorem sound_cut (cfg : RuntimeConfig) (h : History) (count : Nat) (hs : h.Sound cfg)
+    (h_in : count ≤ h.entries.size) : (h.cut count).Sound cfg := by
+  refine ⟨hs.origin_eq, fun j cs hj => ?_⟩
+  simp only [cut, Std.TreeMap.getElem?_filter', Option.filter_eq_some_iff, decide_eq_true_eq]
+    at hj
+  obtain ⟨hj, h_le⟩ := hj
+  refine ⟨by simp [cut]; omega, ?_⟩
+  rw [← (hs.kept_eq j cs hj).2]
+  simp only [replayPrefix, cut, Array.toList_extract, List.extract_eq_take_drop, List.drop_zero,
+    Nat.sub_zero, List.take_take, Nat.min_eq_left h_le]
 
 end History
 end Runtime

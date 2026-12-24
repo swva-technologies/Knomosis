@@ -19,9 +19,9 @@
 //! **Surface (G1.2b → G3.3).**  The operational endpoints plus the 405 +
 //! `Allow` discipline and the `/v1` prefix, the read routes (accounts,
 //! balances, budgets, pools, rooms and proposals), `POST /v1/actions` (G2), and the
-//! `GET /v1/events` backfill with its `since` / `limit` / repeatable
-//! `type` query parameters (G3.3).  The live SSE stream
-//! (`GET /v1/events/stream`) attaches as G3.5 lands.
+//! `GET /v1/events` page with its `since` / `limit` / repeatable
+//! `type` query parameters (G3.3) and the live SSE stream
+//! (`GET /v1/events/stream`, G3.5).
 //!
 //! [`route`] takes the request's `query` string (the part after `?`, or
 //! `""`) alongside the method + path, so query-parameter selectors —
@@ -104,12 +104,10 @@ pub enum Route {
         resource: u64,
     },
     /// `GET /v1/events?since={cursor}&limit={n}&type={t}...` — a
-    /// cursor-paginated backfill page over the event-subscribe history
-    /// (§11.3).  The query parameters are parsed + validated here (the
-    /// pure layer); the dispatcher drains the upstream.
+    /// cursor-paginated page of the final events.  The query parameters are
+    /// parsed + validated here (the pure layer).
     Events {
-        /// Return events with `seq` strictly greater than this; `0` =
-        /// "from the oldest retained".  Defaults to `0` when absent.
+        /// Return events with `seq` strictly greater than this.  Defaults to `0` when absent.
         since: u64,
         /// Soft lower bound on the page size, clamped to `1..=1000`;
         /// defaults to `100`.
@@ -118,12 +116,12 @@ pub enum Route {
         types: Vec<String>,
     },
     /// `GET /v1/events/stream?since={cursor}&type={t}...` — the live
-    /// Server-Sent-Events stream over the fan-out (§6.1).  `Last-Event-ID`
+    /// Server-Sent-Events stream (§6.1).  `Last-Event-ID`
     /// (a header) takes precedence over `since` and is read in the IO shell,
     /// not here.
     EventStream {
-        /// The `since` cursor, if present (absent ⇒ `Last-Event-ID` / live
-        /// tail); `Some(0)` is the live tail.
+        /// The `since` cursor, if present (absent ⇒ `Last-Event-ID`, or
+        /// what comes next).
         since: Option<u64>,
         /// Optional repeatable event-type-name filter (empty = all types).
         types: Vec<String>,
@@ -412,8 +410,7 @@ fn route_v1_pools(method: &str, path: &str, query: &str) -> Option<Route> {
 }
 
 /// Parse `GET /v1/events?since={cursor}&limit={n}&type={t}...` — the
-/// cursor-paginated backfill.  `since` defaults to `0` ("from the oldest
-/// retained"); `limit` defaults to `100` and is range-checked to the
+/// cursor-paginated page.  `since` defaults to `0`; `limit` defaults to `100` and is range-checked to the
 /// contract's `1..=1000`; `type` is repeatable (the event-type-name
 /// filter).  A malformed `since` / `limit` yields [`Route::BadRequest`];
 /// a non-`GET` method yields [`Route::MethodNotAllowed`].

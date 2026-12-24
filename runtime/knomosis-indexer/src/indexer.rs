@@ -22,25 +22,15 @@
 //!
 //! ## Atomicity
 //!
-//! Each event batch (one log frame's events, all sharing a seq) is
-//! applied inside a single storage transaction whose last operation is
-//! the cursor advance.  On any per-event error the whole batch is
-//! rolled back, the cursor does not move, and the next subscribe
-//! re-delivers it.
-//!
-//! ## Idempotency
-//!
-//! On startup, the indexer reads the cursor and subscribes with
-//! `resume_from = cursor`.  The wire protocol guarantees that the
-//! server then sends every event with `seq > cursor`.  If the
-//! indexer crashes mid-batch, the cursor reflects the last
-//! committed batch's seq; on restart, the server replays from
-//! that seq.
+//! An entry's events are applied inside a single storage transaction
+//! whose last operation is the cursor advance.  On any error the whole
+//! entry is rolled back, the cursor does not move, and the next
+//! subscription delivers it again.
 
 use std::collections::HashSet;
 
 use knomosis_cli_common::genesis::GenesisKey;
-use knomosis_storage::storage::Storage;
+use knomosis_storage::storage::{Storage, StorageTransaction};
 
 use crate::account::apply_account_event;
 use crate::balance::{BalanceError, BalanceTxView};
@@ -50,22 +40,9 @@ use crate::cursor::{
 };
 use crate::decoder::DecodeError;
 use crate::event::{ActorId, Event, ResourceId};
+use crate::event_log::put_events;
 use crate::room_view::{apply_room_event, RoomError};
 use crate::INDEXER_IDENTIFIER;
-
-/// Maximum number of events allowed in a single `apply_batch`
-/// call.  Defence-in-depth bound mirroring
-/// `knomosis-event-subscribe::extract::HARD_MAX_EVENT_COUNT`.
-pub const INDEXER_MAX_BATCH_EVENTS: usize = 1024;
-
-/// Maximum accumulated payload bytes for one in-flight batch.
-///
-/// The event-count cap alone does not bound memory: 1024 maximal
-/// payloads are far larger than 1024 small ones.  Sized generously
-/// against any legitimate single-seq batch (a seq's events are the
-/// effects of ONE action), so it fires only on a misbehaving or
-/// hostile peer.
-pub const INDEXER_MAX_BATCH_BYTES: usize = 8 * 1024 * 1024;
 
 /// Indexer-level errors.
 #[derive(Debug, thiserror::Error)]
@@ -102,17 +79,6 @@ pub enum IndexerError {
         #[source]
         source: DecodeError,
     },
-    /// The event batch is empty.
-    #[error("empty event batch")]
-    EmptyBatch,
-    /// The event batch exceeds [`INDEXER_MAX_BATCH_EVENTS`].
-    #[error("batch too large: {size} events > {max}")]
-    BatchTooLarge {
-        /// The offending batch size.
-        size: usize,
-        /// The configured maximum.
-        max: usize,
-    },
     /// The event's seq is at or before the cursor.
     #[error("stale event seq {seq} (cursor at {cursor})")]
     StaleEvent {
@@ -120,16 +86,6 @@ pub enum IndexerError {
         seq: u64,
         /// Current cursor value.
         cursor: u64,
-    },
-    /// Wire protocol delivered events out of order.
-    #[error(
-        "protocol violation: out-of-order seq (current {current_seq}, received {offending_seq})"
-    )]
-    ProtocolViolation {
-        /// The current seq the indexer was accumulating.
-        current_seq: u64,
-        /// The offending seq.
-        offending_seq: u64,
     },
     /// `tx.commit()` reported an error but the SQLite-level state
     /// may have partially succeeded; the in-memory cursor was
@@ -243,8 +199,7 @@ impl<'a, S: Storage + ?Sized> Indexer<'a, S> {
         self.cursor
     }
 
-    /// Apply a batch of events that share the same seq.  Atomic
-    /// commit: every view and the cursor advance go in one storage
+    /// Apply the events of entry `seq` ([`stage_entry`]) in one storage
     /// transaction.
     ///
     /// # Errors
@@ -254,15 +209,6 @@ impl<'a, S: Storage + ?Sized> Indexer<'a, S> {
         if self.poisoned {
             return Err(IndexerError::Poisoned);
         }
-        if events.is_empty() {
-            return Err(IndexerError::EmptyBatch);
-        }
-        if events.len() > INDEXER_MAX_BATCH_EVENTS {
-            return Err(IndexerError::BatchTooLarge {
-                size: events.len(),
-                max: INDEXER_MAX_BATCH_EVENTS,
-            });
-        }
         if seq <= self.cursor {
             return Err(IndexerError::StaleEvent {
                 seq,
@@ -270,48 +216,8 @@ impl<'a, S: Storage + ?Sized> Indexer<'a, S> {
             });
         }
 
-        // Pre-compute (actor, resource) pairs covered by
-        // BalanceChanged in this batch (semantic events for the
-        // same pair are skipped to avoid double-counting; see
-        // the "BalanceChanged-overrides-semantic" rule).
-        let bc_pairs: HashSet<(ActorId, ResourceId)> = events
-            .iter()
-            .filter_map(|e| match e {
-                Event::BalanceChanged {
-                    actor, resource, ..
-                } => Some((*actor, *resource)),
-                _ => None,
-            })
-            .collect();
-
         let mut tx = self.storage.transaction()?;
-
-        let mut balances = BalanceTxView::new(&mut *tx);
-        // Semantic events first, for the pairs no `BalanceChanged`
-        // covers, then the authoritative `set`s.
-        for event in events {
-            apply_balance_semantic_event(&mut balances, event, &bc_pairs)?;
-        }
-        for event in events {
-            if let Event::BalanceChanged {
-                resource,
-                actor,
-                new_value,
-                ..
-            } = event
-            {
-                balances.set(*actor, *resource, *new_value)?;
-            }
-        }
-        // The kernel emits an action's budget credit before its charge,
-        // so log order never underflows.
-        for event in events {
-            apply_budget_event(&mut *tx, event)?;
-            apply_account_event(&mut *tx, event)?;
-            apply_room_event(&mut *tx, seq, event)?;
-        }
-        // Last, so nothing is staged after the advance.
-        advance_cursor_in_tx(&mut *tx, seq)?;
+        stage_entry(&mut *tx, seq, events)?;
 
         // Commit.  On commit failure, re-sync the in-memory
         // cursor with disk (matching the v1 recovery discipline).
@@ -351,6 +257,57 @@ impl<'a, S: Storage + ?Sized> Indexer<'a, S> {
         self.cursor = read_cursor(self.storage)?;
         Ok(())
     }
+}
+
+/// Stage everything entry `seq` changes in the index: the views, its own
+/// events ([`crate::event_log`]) and the cursor.  The gateway stages the
+/// entries that are not final yet with this too, over the index.
+///
+/// # Errors
+///
+/// See [`IndexerError`].  What was staged is to be dropped.
+pub fn stage_entry(
+    tx: &mut dyn StorageTransaction,
+    seq: u64,
+    events: &[Event],
+) -> Result<(), IndexerError> {
+    // A `BalanceChanged` overrides the semantic events of its pair, which
+    // would count the same movement twice.
+    let bc_pairs: HashSet<(ActorId, ResourceId)> = events
+        .iter()
+        .filter_map(|e| match e {
+            Event::BalanceChanged {
+                actor, resource, ..
+            } => Some((*actor, *resource)),
+            _ => None,
+        })
+        .collect();
+    let mut balances = BalanceTxView::new(tx);
+    for event in events {
+        apply_balance_semantic_event(&mut balances, event, &bc_pairs)?;
+    }
+    for event in events {
+        if let Event::BalanceChanged {
+            resource,
+            actor,
+            new_value,
+            ..
+        } = event
+        {
+            balances.set(*actor, *resource, *new_value)?;
+        }
+    }
+    // The kernel emits an action's budget credit before its charge, so log
+    // order never underflows.
+    for event in events {
+        apply_budget_event(tx, event)?;
+        apply_account_event(tx, event)?;
+        apply_room_event(tx, seq, event)?;
+    }
+    put_events(tx, seq, events)?;
+    // Last, so nothing is staged after the advance.
+    advance_cursor_in_tx(tx, seq)?;
+    Ok(())
 }
 
 /// Apply a semantic event (`RewardIssued` / `WithdrawalRequested` /
@@ -506,15 +463,15 @@ mod tests {
         assert_eq!(bv.get(1, 1).unwrap(), Amount::from_u64(50));
     }
 
-    /// `apply_batch` rejects an empty batch.
+    /// An entry without events moves the cursor and nothing else.
     #[test]
-    fn empty_batch_rejected() {
+    fn an_entry_may_have_no_events() {
         let s = SqliteStorage::open_in_memory().unwrap();
         let mut ix = Indexer::open(&s).unwrap();
-        assert!(matches!(
-            ix.apply_batch(1, &[]),
-            Err(IndexerError::EmptyBatch)
-        ));
+        let before = s.scan(b"").unwrap().len();
+        ix.apply_batch(3, &[]).unwrap();
+        assert_eq!(ix.cursor(), 3);
+        assert_eq!(s.scan(b"").unwrap().len(), before + 1);
     }
 
     /// `apply_batch` rejects a stale seq.

@@ -15,10 +15,11 @@ use c_kzg::{ethereum_kzg_settings, Blob, Bytes32, KzgSettings};
 use crypto_bigint::{NonZero, U256};
 use sha2::{Digest, Sha256};
 
-use crate::slots::BLOB_BYTES;
+/// Bytes of a blob: 4,096 field elements.
+pub const BLOB_BYTES: usize = 32 * ELEMENTS;
 
 /// Elements in a blob.
-const ELEMENTS: usize = BLOB_BYTES / 32;
+const ELEMENTS: usize = 4096;
 /// Elements in a cell.
 const CELL_ELEMENTS: usize = 64;
 /// Cells that hold data; the rest are the extension `PeerDAS` samples.
@@ -160,6 +161,23 @@ impl BlobProver {
         out
     }
 
+    /// The blob's bytes.
+    #[must_use]
+    pub fn blob(&self) -> &[u8] {
+        &self.blob[..]
+    }
+
+    /// The proofs of all 128 cells, compressed: what a transaction with
+    /// blobs brings along for the nodes that sample them.
+    ///
+    /// # Errors
+    ///
+    /// The library fails.
+    pub fn cell_proofs(&self) -> Result<Vec<[u8; 48]>, ProofError> {
+        let (_, proofs) = self.settings.compute_cells_and_kzg_proofs(&self.blob)?;
+        Ok(proofs.iter().map(|p| p.to_bytes().into_inner()).collect())
+    }
+
     /// Open `count` cells from `first_cell` on.
     ///
     /// # Errors
@@ -168,7 +186,7 @@ impl BlobProver {
     /// the data, and [`ProofError::Kzg`] when the library fails.
     pub fn open_cells(&self, first_cell: usize, count: usize) -> Result<CellOpening, ProofError> {
         let range = checked_range(first_cell, count, DATA_CELLS)?;
-        let (_, proofs) = self.settings.compute_cells_and_kzg_proofs(&self.blob)?;
+        let proofs = self.cell_proofs()?;
         Ok(CellOpening {
             commitment: uncompress(&self.commitment)?,
             first_cell,
@@ -177,7 +195,7 @@ impl BlobProver {
                 .collect(),
             proofs: proofs[range]
                 .iter()
-                .map(|p| uncompress(&p.to_bytes().into_inner()))
+                .map(uncompress)
                 .collect::<Result<_, _>>()?,
         })
     }

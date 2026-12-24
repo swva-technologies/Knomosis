@@ -20,6 +20,9 @@ AD.2a's admission check is written once over the final budget rule.
   written, and the seven headline statements RX.9 and RX.10 changed
   (`headlines.md`).
 - **2026-12-24.**  The owner approved the six theorems of SQ.1 as written.
+- **2026-12-24.**  The owner approved the two theorems of OP.0 and the eight
+  headline statements it changed (`headlines.md`).
+- **2026-12-24.**  The owner approved OP.1's `postedSlots_run` as written.
 
 ## RX.9 and RX.10: prepaid budgets
 
@@ -208,3 +211,84 @@ theorem posted_by_holder (R : InboxRules) (calls : List L1Call) :
 
 - **Witness.**  The posting of that turn.
 - **Consumer.**  SQ.2, SQ.6 (whom a posting pays).
+
+## OP.0: a log that follows L1's list
+
+### What the reviewer is asked
+
+1. **Runs have positions.**  Until now a run was a list of actions, and an
+   action's place was its number in that list.  L1 gives every action a
+   position, `3272 * turn + slot`, and leaves gaps.  So a run is a list of
+   positions and actions, and one whose position is not past the last
+   accepted one is skipped.  Eight headline statements get the new type
+   for the log and nothing else: `chain_solvent`,
+   `chain_accounting_equation`, `nonce_never_reused`,
+   `deposit_never_reapplied`, `vote_counted_once`, `tally_eq_votes_cast`,
+   `enacted_requires_quorum` and `treasury_outflow_requires_enactment`.
+   They say what they said, and of more runs.
+2. **What L1 has is a run.**  `runList_is_run` ties the action list of L1
+   (`turnList`) to the runs that every theorem of the ledger is about.
+3. **A corrected log ends where L1 ends.**  `followTurn_runs_list` asks
+   nothing of what the log held in the turn: not that it was honest, nor
+   that it had anything in common with the list.
+
+### `runList_is_run`
+status: approved · unit: OP.0
+
+```lean
+theorem runList_is_run (cfg : RuntimeConfig) (record : List L1Deposit)
+    (es : ExtendedState) (list : List (Nat × ListEntry)) (first : Nat)
+    (h_first : ∀ e ∈ list, first ≤ e.1) (h_ordered : list.Pairwise (·.1 < ·.1)) :
+    ∃ log, (runtimeFold cfg ⟨first, es⟩ log).state = runList cfg record es list
+```
+
+- **Consumer.**  DA.5, whose blobs become such a list.
+
+### `followTurn_runs_list`
+status: approved · unit: OP.0
+
+```lean
+theorem followTurn_runs_list {cfg : RuntimeConfig} {record : List L1Deposit}
+    {h h' : History} {first stop stays : Nat} {list : List (Nat × ListEntry)}
+    {before cs' : CommittedState} (h_sound : h.Sound cfg)
+    (h_before : replayPrefix cfg h.genesis h.entries (h.countBefore first) = .ok before)
+    (h_ordered : list.Pairwise (·.1 < ·.1))
+    (h_first : ∀ e ∈ list, first ≤ e.1)
+    (hok : h.followTurn cfg record first stop list = .ok (stays, h', cs')) :
+    h'.Live cfg cs' ∧ cs'.state = runList cfg record before.state list
+```
+
+`before` is the state the log has at the start of the turn, `cs'` the state
+at its end, and `Live` says that the log replays from genesis to that state.
+
+- **Consumer.**  `Serve.follow`, the kernel process's answer to a closed
+  turn.
+
+## OP.1: what a holder posts
+
+### What the reviewer is asked
+
+1. **A posting is honest if the log is.**  A node's own log says what it
+   promised its users, and its claims rest on what L1 has.  `postedSlots_run`
+   says the two agree: whoever reads the posted blobs from the same state
+   ends in the same state.
+2. **It is about what is written, not about every log.**  `postedSlots` gives
+   nothing for a log it cannot write, for example one with an action that
+   would run on into the next blob.  The ledger never places one there, and
+   the node says so instead of posting something else.
+
+### `postedSlots_run`
+status: approved · unit: OP.1
+
+```lean
+theorem postedSlots_run (cfg : RuntimeConfig) (record : List L1Deposit)
+    (first used : Nat) (log : List LogEntry) (slots : List Stream) (next : Nat)
+    (prevHash : ContentHash) (cs mid : CommittedState)
+    (h_slots : postedSlots first used log = some slots)
+    (h_log : replayLoopWith cfg.verify cfg.deploymentId cfg.policy next prevHash cs log = .ok mid) :
+    runList cfg record cs.state (postedFrom first used slots) = mid.state
+```
+
+- **Witness.**  `runtime-serve`: the log's actions, one of them moved to the
+  next blob, are posted, read back and run to the same root.
+- **Consumer.**  DA.5, which compares a closed turn's blobs with the log.

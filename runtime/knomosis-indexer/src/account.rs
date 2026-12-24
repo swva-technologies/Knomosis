@@ -5,26 +5,20 @@
 // This is free software, and you are welcome to redistribute it
 // under certain conditions. See: https://github.com/swva-technologies/Knomosis/blob/main/LICENSE
 
-//! Who an account is: its key, its next nonce, and the L1 address it
-//! was registered for.
+//! What signs for an account: its key and its next nonce.
 //!
 //! | Tag | Event                | Effect                                        |
 //! |-----|----------------------|-----------------------------------------------|
 //! | 1   | `NonceAdvanced`      | `nonce[actor] = new_nonce`                    |
-//! | 2   | `IdentityRegistered` | `key[actor] = key`; the first key of an actor also sets `actor[address of key] = actor` |
+//! | 2   | `IdentityRegistered` | `key[actor] = key`                            |
 //! | 3   | `IdentityRevoked`    | `key[actor]` is removed                       |
 //!
 //! The keys a deployment registers at genesis have no event:
 //! [`crate::indexer::Indexer::register_genesis`] applies them as if they
 //! had, before the first.
 //!
-//! A wallet needs all three before it can sign: which account is mine,
-//! does it still answer to my key, and which nonce comes next.
-//!
-//! Only an account's FIRST key names its address.  A holder can replace
-//! its key by any other, including a stranger's public one, so following
-//! replacements would let it put its own account in the stranger's place.
-//! For the same reason the first account registered for an address keeps it.
+//! Whose an account is, the ledger does not know: L1's inbox gives an address
+//! its account, and its owner may have any key sign for it.
 
 use k256::ecdsa::VerifyingKey;
 use knomosis_storage::storage::{StorageError, StorageTransaction};
@@ -42,16 +36,6 @@ pub fn nonce_key(actor: ActorId) -> [u8; 10] {
 #[must_use]
 pub fn public_key_key(actor: ActorId) -> [u8; 10] {
     actor_cell(*b"k/", actor)
-}
-
-/// The storage key of the account registered for `address`, 8 bytes
-/// big-endian.
-#[must_use]
-pub fn address_key(address: &EthAddress) -> [u8; 22] {
-    let mut key = [0u8; 22];
-    key[..2].copy_from_slice(b"a/");
-    key[2..].copy_from_slice(address);
-    key
 }
 
 fn actor_cell(prefix: [u8; 2], actor: ActorId) -> [u8; 10] {
@@ -85,18 +69,7 @@ pub fn apply_account_event(
         Event::NonceAdvanced {
             actor, new_nonce, ..
         } => tx.put(&nonce_key(*actor), &new_nonce.to_be_bytes()),
-        Event::IdentityRegistered { actor, key } => {
-            let cell = public_key_key(*actor);
-            if tx.get(&cell)?.is_none() {
-                if let Some(address) = address_of(key) {
-                    let owner = address_key(&address);
-                    if tx.get(&owner)?.is_none() {
-                        tx.put(&owner, &actor.to_be_bytes())?;
-                    }
-                }
-            }
-            tx.put(&cell, key)
-        }
+        Event::IdentityRegistered { actor, key } => tx.put(&public_key_key(*actor), key),
         Event::IdentityRevoked { actor } => tx.delete(&public_key_key(*actor)),
         _ => Ok(()),
     }
@@ -104,7 +77,7 @@ pub fn apply_account_event(
 
 #[cfg(test)]
 mod tests {
-    use super::{address_key, address_of, nonce_key, public_key_key};
+    use super::{address_of, nonce_key, public_key_key};
     use crate::event::Event;
     use crate::indexer::{Indexer, IndexerError};
     use k256::ecdsa::SigningKey;
@@ -140,29 +113,12 @@ mod tests {
         let storage = SqliteStorage::open_in_memory().unwrap();
         let mut indexer = Indexer::open(&storage).unwrap();
         let registered = |actor, n| Event::IdentityRegistered { actor, key: key(n) };
-        let owner = |n| {
-            storage
-                .get(&address_key(&address_of(&key(n)).unwrap()))
-                .unwrap()
-        };
         let held = |actor| storage.get(&public_key_key(actor)).unwrap();
 
         indexer.apply_batch(1, &[registered(4, 1)]).unwrap();
-        indexer.apply_batch(2, &[registered(5, 2)]).unwrap();
-        assert_eq!(owner(1), Some(4u64.to_be_bytes().to_vec()));
-
-        // Account 5 takes the key of someone not yet registered.  That
-        // person's address still gets the account registered for it.
-        indexer.apply_batch(3, &[registered(5, 3)]).unwrap();
-        assert_eq!(held(5), Some(key(3)));
-        assert_eq!(owner(3), None);
-        assert_eq!(owner(2), Some(5u64.to_be_bytes().to_vec()));
-        indexer.apply_batch(4, &[registered(6, 3)]).unwrap();
-        assert_eq!(owner(3), Some(6u64.to_be_bytes().to_vec()));
-
-        // A second account for the same address does not take it over.
-        indexer.apply_batch(5, &[registered(7, 1)]).unwrap();
-        assert_eq!(owner(1), Some(4u64.to_be_bytes().to_vec()));
+        indexer.apply_batch(2, &[registered(5, 1)]).unwrap();
+        indexer.apply_batch(5, &[registered(5, 2)]).unwrap();
+        assert_eq!((held(4), held(5)), (Some(key(1)), Some(key(2))));
 
         let advanced = Event::NonceAdvanced {
             actor: 4,
@@ -187,28 +143,16 @@ mod tests {
             actor,
             key: key(n).try_into().unwrap(),
         };
-        let owner = |n| {
-            storage
-                .get(&address_key(&address_of(&key(n)).unwrap()))
-                .unwrap()
-        };
-        let actor = |n: u64| Some(n.to_be_bytes().to_vec());
-
-        // Two accounts of one key: the lower one has the address, in
-        // whichever order they are given.
         indexer
             .register_genesis(&[entry(9, 1), entry(4, 1), entry(5, 2)])
             .unwrap();
         assert_eq!(storage.get(&public_key_key(9)).unwrap(), Some(key(1)));
-        assert_eq!((owner(1), owner(2)), (actor(4), actor(5)));
 
-        // A genesis account's first rotation is a rotation.
         let rotated = Event::IdentityRegistered {
             actor: 5,
             key: key(3),
         };
         indexer.apply_batch(1, &[rotated]).unwrap();
-        assert_eq!(owner(3), None);
 
         // A restart changes nothing; another registry is refused.
         indexer

@@ -18,7 +18,7 @@ A policy table is committed to by its hash: in the genesis manifest
 (PT.2) and, from DG.1, as an L1 immutable that the one-step proof checks
 admissions against (AD.6).  All three stacks must therefore agree on the
 bytes.  This module fixes them; the Rust decoder
-(`runtime/knomosis-l1-ingest/src/policy_table.rs`) and the Solidity
+(`runtime/knomosis-action/src/policy_table.rs`) and the Solidity
 decoder (`solidity/src/lib/PolicyTableDecode.sol`) mirror it, and the
 `policy_table.json` cross-stack corpus pins both against Lean.
 

@@ -47,7 +47,8 @@ def dummyAction : SignedAction :=
     record fixture. -/
 def dummyEntry : LogEntry :=
   { prevHash      := zeroHash
-  , signedAction  := dummyAction
+  , position      := 0
+  , action        := dummyAction
   , postStateHash := hashStream [0xFF, 0xFE, 0xFD] }
 
 /-- Single-entry round-trip: encode then decode produces the
@@ -85,7 +86,8 @@ def twoFrameRoundtrip : TestCase := {
   body := do
     let entry2 : LogEntry :=
       { prevHash := LogEntry.hash dummyEntry
-      , signedAction := { dummyAction with nonce := 1 }
+      , position     := 1
+      , action       := ({ dummyAction with nonce := 1 } : SignedAction)
       , postStateHash := hashStream [0xAA] }
     let bytes := encodeAllFrames [dummyEntry, entry2]
     let (entries, consumed, err) := decodeAllFrames bytes
@@ -159,7 +161,8 @@ def partialTailRecovery : TestCase := {
   body := do
     let entry2 : LogEntry :=
       { prevHash := LogEntry.hash dummyEntry
-      , signedAction := { dummyAction with nonce := 1 }
+      , position     := 1
+      , action       := ({ dummyAction with nonce := 1 } : SignedAction)
       , postStateHash := hashStream [0xAA] }
     let goodBytes := encodeAllFrames [dummyEntry, entry2]
     let goodLen := goodBytes.length
@@ -183,7 +186,8 @@ def chainValid : TestCase := {
     let h1 := LogEntry.hash dummyEntry
     let entry2 : LogEntry :=
       { prevHash := h1
-      , signedAction := { dummyAction with nonce := 1 }
+      , position     := 1
+      , action       := ({ dummyAction with nonce := 1 } : SignedAction)
       , postStateHash := hashStream [0xAA] }
     if verifyChain zeroHash [dummyEntry, entry2] then pure ()
     else throw <| IO.userError "verifyChain rejected a valid chain"
@@ -196,7 +200,8 @@ def chainBroken : TestCase := {
   body := do
     let entry2 : LogEntry :=
       { prevHash := hashStream [0xCC, 0xCC]    -- wrong prev hash
-      , signedAction := { dummyAction with nonce := 1 }
+      , position     := 1
+      , action       := ({ dummyAction with nonce := 1 } : SignedAction)
       , postStateHash := hashStream [0xAA] }
     if verifyChain zeroHash [dummyEntry, entry2] then
       throw <| IO.userError "BUG: verifyChain accepted a broken chain"
@@ -242,7 +247,8 @@ def fileTwoEntries : TestCase := {
     appendEntry path dummyEntry
     let entry2 : LogEntry :=
       { prevHash := LogEntry.hash dummyEntry
-      , signedAction := { dummyAction with nonce := 1 }
+      , position     := 1
+      , action       := ({ dummyAction with nonce := 1 } : SignedAction)
       , postStateHash := hashStream [0xAA] }
     appendEntry path entry2
     let (entries, _, _) ← accepted (← readAllEntries path)
@@ -265,7 +271,8 @@ def crashConsistencyTruncation : TestCase := {
     -- Append the first 10 bytes of a second (incomplete) frame.
     let entry2 : LogEntry :=
       { prevHash := LogEntry.hash dummyEntry
-      , signedAction := { dummyAction with nonce := 1 }
+      , position     := 1
+      , action       := ({ dummyAction with nonce := 1 } : SignedAction)
       , postStateHash := hashStream [0xAA] }
     let partialBytes := (encodeFrame entry2).take 10
     let h ← IO.FS.Handle.mk path .append
@@ -294,7 +301,8 @@ def crashConsistencySweep : TestCase := {
     let path := System.FilePath.mk "/tmp/knomosis-test-log-sweep.bin"
     let entry2 : LogEntry :=
       { prevHash := LogEntry.hash dummyEntry
-      , signedAction := { dummyAction with nonce := 1 }
+      , position     := 1
+      , action       := ({ dummyAction with nonce := 1 } : SignedAction)
       , postStateHash := hashStream [0xAA] }
     let entry2Bytes := encodeFrame entry2
     -- Sweep over partial-tail lengths.  We sample a few cuts to
@@ -454,11 +462,13 @@ def offsetLoaderAgreesWithStreamLoader : TestCase := {
   body := do
     let entry2 : LogEntry :=
       { prevHash := LogEntry.hash dummyEntry
-      , signedAction := { dummyAction with nonce := 1 }
+      , position     := 1
+      , action       := ({ dummyAction with nonce := 1 } : SignedAction)
       , postStateHash := hashStream [0xAA] }
     let entry3 : LogEntry :=
       { prevHash := LogEntry.hash entry2
-      , signedAction := { dummyAction with nonce := 2 }
+      , position     := 2
+      , action       := ({ dummyAction with nonce := 2 } : SignedAction)
       , postStateHash := hashStream [0xBB] }
     let clean := encodeAllFrames [dummyEntry, entry2, entry3]
     -- Every corruption shape the Stream loader distinguishes.

@@ -19,10 +19,10 @@ and `docs/economic_incentive_analysis.md`.
 | Component | Crate / artefact | Role |
 |-----------|------------------|------|
 | **Sequencer / network adaptor** | `knomosis-host` | TCP/TLS/Unix listener; admission + bounded queue + two-tier DRR fair scheduler (`--scheduler drr`); `PersistentKernel` over one `knomosis serve` process |
-| **L1 ingest** | `knomosis-l1-ingest` | L1 event watcher; ABI decoder; re-org tolerance; raw-TCP submitter |
-| **Event subscription** | `knomosis-event-subscribe` | log-tail reader → `extract-events`; bounded-lag eviction |
-| **Indexer** | `knomosis-indexer` | SQLite event indexer; balance / budget / pool views |
-| **Gateway** | `knomosis-gateway` | HTTP/JSON + SSE BFF fronting host+subscribe+indexer for the Licio client (reads / submit / event stream); fail-closed bearer auth |
+| **L1 follower** | `knomosis-l1` | Reads each turn's queue and deposits from the inbox's logs and gives them to the ledger; posts the turns of the operator's seat in blobs |
+| **Event stream** | `knomosis-host --events-listen` | every entry's events within about a second, with marks for what is final and what L1 took back |
+| **Indexer** | `knomosis-indexer` | the final events in SQLite; balance / budget / pool views |
+| **Gateway** | `knomosis-gateway` | HTTP/JSON + SSE BFF fronting host+indexer for the Licio client (reads / submit / event stream); fail-closed bearer auth |
 | **L1 contracts** | `solidity/src/contracts/` | bridge custody, inbox, claim chain, refuter, admission and step contracts, sequencer stake, identity registry, disaster-recovery multisig, migration |
 | **Runtime CLI** | `knomosis` / `knomosis-replay` | bootstrap, replay, event extraction |
 
@@ -39,9 +39,9 @@ and the SVC step-VM + SC SMT cross-stack corpora.
   ┌──────────────────────────────┐      ┌──────────────────────────┐
   │ KnomosisBridge (custody)      │◄─────┤ knomosis-host (sequencer)│
   │ KnomosisInbox                 │      │   admit → commit         │
-  │ KnomosisClaimChain + Refuter  │◄────►│ knomosis-l1-ingest       │
+  │ KnomosisClaimChain + Refuter  │◄────►│ knomosis-l1              │
   │ KnomosisSequencerStake        │      │ knomosis-indexer (views) │
-  │ AmmDisasterRecoveryMultisig   │      │ knomosis-event-subscribe │
+  │ AmmDisasterRecoveryMultisig   │      │                          │
   └──────────────────────────────┘      └──────────────────────────┘
             ▲   watch + refute                    │ replay/audit
             └──────── watcher, plan unit DG.4b (≥1 independent) ────┘
@@ -159,40 +159,31 @@ and the SVC step-VM + SC SMT cross-stack corpora.
 - [x] Adversarial fuzzing of the untrusted-input boundaries (security
       review §4.3).  **Two layers, both CI-wired:**
       (1) *stable proptest* (`ci-rust.yml`) — never-panics property fuzz
-      over the l1-ingest ABI decoder (both the arbitrary-log path AND a
-      targeted arm that seeds every real event-signature `topic0` so the
-      deeper per-event ABI decode — fixed-word reads, dynamic-`bytes`
-      length prefixes, indexed-topic arity — is driven with truncated /
-      over-long / wrong-arity payloads, i.e. the deposit paths that
-      credit L2 balances), the host frame reader (the v1 body path AND
+      over the reader of the inbox's logs, the host frame reader (the v1 body path AND
       the full Rung-1 negotiated + hinted `read_request` state machine
       `handle_connection` actually calls), and the indexer decoder +
       two-pass dispatch (all-tag + overflow amounts); the SMT verifier
       has adversarial size-discipline tests.
       (2) *coverage-guided libFuzzer* — the `knomosis-fuzz` crate
       (`runtime/fuzz/`) drives `cargo-fuzz` at the host frame reader, the
-      l1-ingest ABI decoder, and the indexer decoder, on the dedicated
+      reader of the inbox's logs, and the indexer decoder, on the dedicated
       nightly `ci-fuzz.yml` lane (`fuzz-build` API-drift guard on every
       PR + a bounded per-target `fuzz-smoke`, longer on a weekly
       schedule; crash/OOM/hang reproducers uploaded as artifacts).  The
       libFuzzer crate is a separate workspace, `exclude`d from the pinned
       stable `1.97` workspace so `cargo …--workspace` stays green.
-- [x] v2 receipt-verified reimbursement (GP.8.5) — the gate is shipped
-      (`LegalKernel.Bridge.ReceiptVerifiedClaim` + the Rust mirror);
-      *enable* it before the pool holds material value (economic
-      analysis §4 / IC-6).
 - [ ] Open sequencing live: three independent sequencers, then none,
       with relayed batches carrying the chain (plan SQ.5; OQ-H-2 resolved 2026-12-22).
 
 ### 3.7 Client integration (Licio / gateway)
-- [ ] `knomosis-gateway` fronting host + event-subscribe + indexer for the
+- [ ] `knomosis-gateway` fronting host + indexer for the
       Licio BFF (`scripts/knomosis_l2_sepolia_stack.sh` brings up the stack
       from the deployment manifest).
 - [ ] Gateway auth-token file present + **not** world-readable (fail-closed
       deny-all without it); reads open the indexer SQLite `SQLITE_OPEN_READ_ONLY`.
 - [ ] Server-to-server via the Licio Hono BFF (bearer token held server-side),
       OR browser-direct with `--cors-origin http://localhost:5173` + `--tls-listen`.
-- [ ] `/readyz` green (host + event-subscribe + indexer probes) before Licio
+- [ ] `/readyz` green (host, event stream and indexer) before Licio
       points at it.  See `docs/sepolia_deployment_runbook.md` §7–§8 and
       `docs/gateway_runbook.md`.
 
@@ -218,8 +209,8 @@ testnet today.
 4. ~~**Adversarial fuzzing** of the untrusted-input boundaries.~~
    **Shipped** (§3.6): stable never-panics proptest (`ci-rust.yml`) +
    coverage-guided cargo-fuzz/libFuzzer (`runtime/fuzz/`, the nightly
-   `ci-fuzz.yml` lane) over the host frame reader, l1-ingest ABI
-   decoder, and indexer decoder; SMT size-discipline adversarial tests.
+   `ci-fuzz.yml` lane) over the host frame reader, the
+   reader of the inbox's logs, and the indexer decoder; SMT size-discipline adversarial tests.
 5. The **independent external audit** (the §20 scope) — the gate to
    *mainnet*, strongly advisable before a value-bearing testnet.  The
    internal deep review (§21) has remediated 5 contract defects ahead of

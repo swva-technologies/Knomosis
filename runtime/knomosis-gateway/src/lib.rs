@@ -25,19 +25,19 @@
 //!
 //!   * `GET /healthz` — liveness (always 200 while the process runs).
 //!   * `GET /readyz`  — readiness: probes the indexer (a fresh cursor
-//!     read) and the host / event-subscribe upstreams (a TCP connect),
+//!     read), the host (a TCP connect) and its live event stream,
 //!     `200` iff all configured probes pass else `503` (G1.8).
-//!   * `GET /v1/info` — deployment metadata: deployment id + admission
-//!     stage (config echo), the host / event-subscribe wire protocol
-//!     versions, and the live indexer cursor (G1.8).
+//!   * `GET /v1/info` — deployment metadata: deployment id (config
+//!     echo), the host's wire protocol version, and the live indexer cursor (G1.8).
 //!   * the read endpoints — `GET /v1/addresses/{address}`,
 //!     `GET /v1/actors/{id}`, `/balances[/{resource}]` and `/budget`,
 //!     `GET /v1/pools/{pool}?resource=`, and
 //!     `GET /v1/rooms/{room}[/proposals/{proposal}]`.
 //!   * the submit path — `POST /v1/actions` (G2), forwarding client-signed
 //!     `SignedAction` bytes opaquely to the host.
-//!   * the events track — `GET /v1/events` backfill + `GET /v1/events/stream`
-//!     SSE fan-out (G3).
+//!   * the events track — `GET /v1/events`, the final events in pages, and
+//!     `GET /v1/events/stream`, every event as soon as its entry has run
+//!     (G3).
 //!   * the G4 hardening — auth (G1.4), rate limiting (G1.3), observability
 //!     (G4.3), graceful shutdown (G4.4), native TLS + mTLS (+ CRL revocation)
 //!     (G4.2), browser CORS ([`cors`]), and the `--dev` mock-upstream profile
@@ -72,7 +72,10 @@ pub mod dev;
 pub mod dispatch;
 pub mod events;
 pub mod http;
+pub mod index;
 pub mod logging;
+pub mod mock_events;
+pub mod mock_l1;
 pub mod observability;
 pub mod problem;
 pub mod rate_limit;

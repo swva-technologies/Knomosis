@@ -10,13 +10,16 @@
 //! Gated on `<repo>/.lake/build/bin/knomosis`: without it the tests skip,
 //! and under `KNOMOSIS_REQUIRE_BINARY=1` (CI) they fail.  The binary has
 //! the fallback verifier, so no action is accepted here;
-//! `knomosis-l1-ingest/tests/lean_budget_over_wire.rs` submits signed ones
+//! `knomosis-l1/tests/production_kernel.rs` submits signed ones
 //! to a binary with the production verifier.
 
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-use knomosis_kernel_process::{KernelCommand, KernelProcess, KernelProcessError, Query, Status};
+use knomosis_kernel_process::wire::{
+    FollowRequest, Followed, InboxEntry, PostedSlots, SettleRequest, Status, SLOT_BYTES,
+};
+use knomosis_kernel_process::{KernelCommand, KernelProcess, KernelProcessError, Query};
 
 /// The binary, if it is built.
 fn binary() -> Option<PathBuf> {
@@ -34,46 +37,72 @@ fn binary() -> Option<PathBuf> {
 }
 
 /// A kernel serving `log`.
-fn kernel(binary: &Path, log: &Path, read_only: bool) -> KernelProcess {
+fn kernel(binary: &Path, log: &Path) -> KernelProcess {
     let mut command = KernelCommand::new(binary, log);
-    command.read_only = read_only;
     command.flag(["--allow-fallback-hash"]);
     KernelProcess::new(command)
 }
 
-/// A writer and a read-only kernel on one log answer like the one-question
-/// subcommands, and refuse alike.
+/// The kernel answers like the one-question subcommand.
 #[test]
-fn answers_match_the_subcommands() {
+fn answers_match_the_subcommand() {
     let Some(binary) = binary() else { return };
     let dir = tempfile::tempdir().unwrap();
     let log = dir.path().join("log");
-    let writer = kernel(&binary, &log, false);
-    writer.start().unwrap();
-    let reader = kernel(&binary, &log, true);
-
-    let output = Command::new(&binary)
-        .args(["--allow-fallback-hash", "replay-up-to"])
-        .arg(&log)
-        .arg("0")
-        .output()
-        .unwrap();
-    assert!(output.status.success());
-    let root = String::from_utf8(output.stdout).unwrap();
-    for kernel in [&writer, &reader] {
-        let reply = kernel.query(Query::StateRoot { idx: 0 }).unwrap();
+    let kernel = kernel(&binary, &log);
+    kernel.start().unwrap();
+    for position in [0, 7] {
+        let output = Command::new(&binary)
+            .args(["--allow-fallback-hash", "replay-up-to"])
+            .arg(&log)
+            .arg(position.to_string())
+            .output()
+            .unwrap();
+        assert!(output.status.success());
+        let root = String::from_utf8(output.stdout).unwrap();
+        let reply = kernel.query(Query::StateRoot { position }).unwrap();
         assert_eq!(
             (reply.status, reply.text.as_str()),
             (Status::Ok, root.trim())
         );
-        let reply = kernel.query(Query::StateRoot { idx: 1 }).unwrap();
-        assert_eq!(
-            (reply.status, reply.text.as_str()),
-            (Status::Refused, "idx 1 > log length 0")
-        );
     }
-    assert_eq!(writer.submit(b"junk").unwrap().status, Status::Malformed);
-    assert_eq!(reader.submit(b"junk").unwrap().text, "ReadOnly");
+    assert_eq!(kernel.submit(b"junk").unwrap().status, Status::Malformed);
+}
+
+/// The kernel reads a turn as this crate writes it, and runs what L1's inbox
+/// has in it: a deposit to account 9.  What was posted behind it holds no
+/// action.  Once the turn is settled it stays.
+#[test]
+fn a_turn_is_followed() {
+    let Some(binary) = binary() else { return };
+    let dir = tempfile::tempdir().unwrap();
+    let kernel = kernel(&binary, &dir.path().join("log"));
+    let mut turn = FollowRequest {
+        turn: 0,
+        stop: 3272,
+        lease: 60,
+        entries: vec![InboxEntry {
+            slot: 0,
+            account: 0,
+            // Resource 0, account 9, amount 7, deposit 0.
+            action: vec![13, 0, 1, 9, 1, 7, 0],
+        }],
+        posted: Some(PostedSlots {
+            first: 8,
+            elements: vec![0; 8 * SLOT_BYTES],
+        }),
+    };
+    let stands = |payload: &[u8]| {
+        let reply = kernel.follow(payload).unwrap();
+        assert_eq!(reply.status, Status::Ok);
+        let followed = Followed::parse(&reply.text).unwrap();
+        (followed.next, followed.settled, followed.entries)
+    };
+    assert_eq!(stands(&turn.payload()), (1, 0, 1));
+    assert_eq!(stands(&turn.payload()), (1, 0, 1));
+    turn.entries.clear();
+    assert_eq!(stands(&SettleRequest { turn: 1 }.payload()), (1, 1, 1));
+    assert_eq!(stands(&turn.payload()), (1, 1, 1));
 }
 
 /// Two writers never share a log; when the first is gone the second may
@@ -83,9 +112,9 @@ fn a_log_has_one_writer() {
     let Some(binary) = binary() else { return };
     let dir = tempfile::tempdir().unwrap();
     let log = dir.path().join("log");
-    let first = kernel(&binary, &log, false);
+    let first = kernel(&binary, &log);
     first.start().unwrap();
-    let second = kernel(&binary, &log, false);
+    let second = kernel(&binary, &log);
     assert!(matches!(second.start(), Err(KernelProcessError::Ended)));
     drop(first);
     second.start().unwrap();

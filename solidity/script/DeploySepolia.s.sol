@@ -39,7 +39,7 @@ import {PolicyTableChecker} from "./PolicyTableChecker.sol";
 ///
 ///         It emits a machine-readable JSON manifest
 ///         (`deployments/<network>.json`) that the L2 daemon stack
-///         (`knomosis-l1-ingest`), the gateway, and the Licio client consume — closing the
+///         (`knomosis-l1`), the gateway, and the Licio client consume — closing the
 ///         `docs/testnet_readiness.md` §3 "no addresses manifest" gap.
 ///
 ///         Run (dry-run / in-memory simulation, writes the manifest with the

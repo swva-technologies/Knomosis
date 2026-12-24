@@ -1033,12 +1033,10 @@ trigger an operator alert.
 **Recommendation.**  (a) as default; (b) as escape hatch.
 Both ship simultaneously.
 
-**Status.**  RESOLVED as recommended — RH is complete and both
-mechanisms shipped: the `ReorgWindow` sliding window
-(`knomosis-l1-ingest/src/reorg.rs`; shallow re-orgs absorbed,
-deeper ones surface an operator alert) and the
-`--confirmation-depth` CLI escape hatch (default 12) in
-`knomosis-l1-ingest`.
+**Status.**  RESOLVED otherwise (2026-12-24): no window is configured.
+The inbox fixes an entry 64 blocks before its turn opens, which is when
+`knomosis-l1` reads it, and after a deeper re-org the log is cut back to
+L1's list (`docs/planning/node_design.md`).
 
 ### OQ-WG-1 — GENESIS_PLAN §15 chapter numbering
 
@@ -1311,45 +1309,6 @@ ships this layout.
   * OQ-GP-6 — Per-resource gas-pool drain-cap defaults.
   * OQ-GP-7 — BOLD-circuit emergency closure operational policy.
   * OQ-GP-8 — Event-index compatibility and indexer rollout policy.
-  * OQ-GP-8b — Receipt-verified sequencer reimbursement (GP.8.5 v2):
-    **RESOLVED (2026-06-16): both follow-ons shipped.**  The core gate exists end-to-end —
-    Lean (`LegalKernel.Bridge.ReceiptVerifiedClaim`: the
-    `l1GasReceiptVerifier` opaque, the `gasReceiptReimbursement` wei
-    bound, the `SequencerReimbursementVerified` witness, the
-    `receiptVerifiedClaimAdmissible` gate, and the
-    `receiptVerifiedClaim_capped_and_backed` / `…_implies_gasPoolPolicy`
-    theorems) and Rust (`SequencerClaim::build_receipt_backed` +
-    `is_receipt_backed_by`).  An admitted v2 claim is bounded by
-    `min(cap, L1 wei cost)`, and v2 is a proven pure strengthening of v1
-    (see `abi.md` §10.2.5).  **Both follow-ons now shipped:** (a) the
-    **BOLD-leg price oracle** — `LegalKernel.Bridge` adds the second opaque
-    `l1EthBoldRateOracle` (ETH→BOLD rate as a floored rational,
-    fail-closed) + `boldReceiptReimbursement` + the
-    `SequencerReimbursementVerifiedBold` witness +
-    `receiptVerifiedBoldClaimAdmissible` gate, with the BOLD analogue of
-    every ETH theorem and a UNIFIED composer `receiptGatedAdmissibleUnified`
-    that requires the matching leg's gate for every gas-pool claim (closing
-    the "BOLD claims slip through ungated" gap the ETH-only composer left);
-    Rust mirror `SequencerClaim::build_receipt_backed_bold` /
-    `is_bold_receipt_backed_by`.  (b) the **independent-observer
-    receipt-fetch binding** — `knomosis-l1-ingest::receipt_verifier` defines
-    the canonical receipt binding hash (`keccak256(DOMAIN ‖ tx_hash ‖
-    batch_id ‖ gas_used ‖ gas_price)`), `derive_gas_receipt` (re-derives the
-    `GasReceipt` from a fetched L1 receipt, status-gated), a `ReceiptSource`
-    trait with a live `eth_getTransactionReceipt` impl over
-    `JsonRpcL1Source`, and `verify_{eth,bold}_claim_independently`, so a
-    third party (not the claim builder) attests the backing against L1
-    reality.  **No-reuse + enforcement** (PR
-    #126 review): `ConsumedReceipts` + `consumeReceipt` +
-    `SequencerReimbursementVerifiedFresh` + `consumeReceipt_blocks_reuse`
-    prove one receipt backs at most one claim (so the per-claim
-    `min(cap, cost)` bound lifts to a batch over distinct receipts), and
-    `receiptEnforcedClaimAdmissible` is the enforced gate (fresh receipt
-    REQUIRED) a v2 deployment composes into admission — with the Rust
-    `is_receipt_fresh_and_backed` mirror.  The remaining integration is
-    threading the receipt witness through a v2-enabled deployment's
-    runtime stepper (the enforced gate is the verified primitive; v2 is
-    deployment-optional, so it is composed, not forced globally).
   * OQ-GP-9 — Sequencer reimbursement cadence and batch sizing.
   * OQ-GP-10 — Bridge-actor automation failure-domain isolation.
   * OQ-GP-11 — RESOLVED: budgets and the action cost are cells of the

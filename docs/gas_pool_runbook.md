@@ -761,8 +761,9 @@ pre-wired `KnomosisMigration` successors):
    sequencer commits `BridgeState.ammDisabled = true` in the next
    state root (§10.5) and then materialises one bridge-signed
    `Action.reclaimAmmReserves` per funded leg (frozen Action
-   index 24; the `knomosis-l1-ingest` watcher surfaces the
-   `AmmDisabled` L1 event as the machine-readable trigger).  Each
+   index 24).  The bridge has no key on a running ledger, so nothing
+   signs this today; plan units BF.6a and BF.6b delete the switch and
+   the sweep.  Each
    sweep is EXACT — the action's `amount` must equal the reserve
    actor's entire balance at that resource, machine-checked by the
    law's precondition — and moves the frozen liquidity from
@@ -796,7 +797,7 @@ appended to the canonical CBE encoding after the three GP.11.8
 BOLD mirror fields, and committed as a cell of its own by
 `commitExtendedState`.  Consequences operators should know:
 
-* the L2 ingestor learns the disable from the state commitment —
+* a node learns the disable from the state commitment —
   there is deliberately NO `Action.disableAmm` L2 action to sign or
   sequence (the only new action is the §10.4 reclamation sweep,
   which the mirror GATES rather than sets);
@@ -810,11 +811,10 @@ BOLD mirror fields, and committed as a cell of its own by
   AMM-mirror fields are step-invariant under every admissible
   action (`amm_mirrors_constant_over_admitted_trace`,
   `LegalKernel/Bridge/Admissible.lean`).  The mirror changes only
-  at attested-snapshot boundaries, where the sequencer's ingest
-  tooling rebuilds `BridgeState` from observed L1 state — setting
-  it is an operational obligation of the sequencer (the
-  `knomosis-l1-ingest` watcher's decoded `AmmDisabled` event is the
-  trigger signal), and the commitment binding above is what keeps
+  at attested-snapshot boundaries, where the sequencer rebuilds
+  `BridgeState` from observed L1 state — setting it is an operational
+  obligation of the sequencer (L1's `AmmDisabled` event is the trigger
+  signal), and the commitment binding above is what keeps
   the published value honest.
 
 ### 10.6 Cost
@@ -838,19 +838,15 @@ The sequencer pays real L1 ETH/BOLD to submit state roots; it
 reimburses itself from the gas pool (`gasPoolActor`, `ActorId 1`) by
 submitting a **reimbursement claim** — a single `transfer` of the leg
 from `gasPoolActor` to `sequencerActor` (`ActorId 2`), signed by the
-pool key.  The claim is built by
-`knomosis-l1-ingest::sequencer_claim::SequencerClaim::build` (v1
-honour-system) or `::build_receipt_backed` (v2 receipt-verified, §11.3)
-and admitted under the GP.7.4 `gasPoolPolicy` (see `abi.md` §10.2.5).
+pool key.  It is signed like any
+other action and admitted under the GP.7.4 `gasPoolPolicy` (see `abi.md` §10.2.5).
 
 ### 11.1 Provisioning (or claims fail closed)
 
 `gasPoolActor` is **not** budget-exempt (only `bridgeActor` is), and
 every budget starts at zero.  Before the first claim:
 
-  * **Register the `gasPoolActor` key** (e.g. a `bridgeActor`-signed
-    `registerIdentity`, or at genesis) and hold it behind a KMS /
-    `Zeroizing` keystore — the constructor takes a `BridgeActorKey`.
+  * **Register the `gasPoolActor` key** (at genesis) and hold it behind a KMS.
   * **Fund the budgets.**  Register the `sequencerActor` key too, send it
     some L2 ETH from any account, and have it sign
     `topUpActionBudget 2 <units>` for itself and then
@@ -867,73 +863,12 @@ vulnerability, but a real prerequisite.
 
 ### 11.2 Cadence, cap, and the honour-system bound
 
-  * **Cap.** Each claim is clamped to the leg's `maxDrainPerAction`
-    (`--gas-pool-{eth,bold}-cap`); the constructor makes over-cap
-    *unconstructible*.  Across `n` admitted claims the leg balance falls
+  * **Cap.** A claim over the leg's `maxDrainPerAction`
+    (`--gas-pool-{eth,bold}-cap`) is refused.  Across `n` admitted claims the leg balance falls
     by at most `n × cap` (proven: GP.7.3 `pool_drain_bounded_on_runtime_trace`).
   * **Cadence.** Claims are periodic and infrequent.  A claim the pool's
     budget cannot pay for is refused; top it up first.
-  * **Honour system (v1).** `amount` is the operator's *estimate* of L1
+  * **Honour system.** `amount` is the operator's *estimate* of L1
     gas spent — not a proven receipt.  Size the cap so the worst-case
     over-claim is an acceptable loss.  Set the claimed `amount` from your
-    L1 submitter's actual gas accounting between claims.  For a
-    *cryptographically bounded* ETH-leg claim, use the v2 receipt-backed
-    path (§11.3) instead — it caps the amount at the real L1 wei cost.
-
-### 11.3 Receipt-verified claims (v2, GP.8.5)
-
-Once the pool holds material value, switch ETH-leg claims from the v1
-honour system to the **receipt-verified** path (economic analysis §4 /
-IC-6).  Instead of `SequencerClaim::build`, the operator calls
-`SequencerClaim::build_receipt_backed(key, &receipt, requested, cap,
-nonce, deployment_id)`, where `receipt` is the
-`GasReceipt { batch_id, gas_used, gas_price, receipt_binding_hash }`
-read from the operator's **own** L1 batch-publication transaction
-receipt.  The builder double-clamps the amount to
-`min(requested, cap, gas_used * gas_price)`, so the claim can never
-exceed the wei actually paid on L1 — an over-spend is *unconstructible*,
-mirroring the Lean gate `receiptVerifiedClaimAdmissible` (whose headline
-`receiptVerifiedClaim_capped_and_backed` proves the `min(cap, wei cost)`
-bound).  Operationally:
-
-  1. After your L1 submitter lands a batch-publication tx, capture its
-     receipt's `gasUsed` and `effectiveGasPrice` (and the receipt's
-     keccak binding hash).
-  2. Build the claim with that `GasReceipt`; submit the (identical-shape)
-     `SignedAction` exactly as a v1 claim.
-  3. Retain the batch-publication **tx hash** + **`batch_id`** so any
-     independent observer can re-derive the `GasReceipt` from L1 and
-     re-check the claim — see the independent-observer binding below.
-
-**Both legs + independent observer (OQ-GP-8b, closed).**  v2 now covers
-**both legs**.  For the **BOLD leg (resource 1)**, call
-`SequencerClaim::build_receipt_backed_bold(key, &receipt, &rate, …)` with
-an attested `EthBoldRate { rate_num, rate_den, rate_binding_hash }` (BOLD
-base units per ETH wei, from your price oracle): the builder clamps to
-`min(cap, ⌊gas_used * gas_price * rate_num / rate_den⌋)`, floored so it
-never over-reimburses.  This adds a **second** off-chain trust assumption
-(the rate oracle, GENESIS_PLAN §15E.7); size and cross-check it like the
-gas verifier — a stale/low rate can only *under*-reimburse.  For
-**independent verification**, run the
-`knomosis-l1-ingest::receipt_verifier` binding:
-`verify_eth_claim_independently(source, claim, tx_hash, batch_id, confirmed_head)`
-(or `verify_bold_claim_independently(source, oracle, …)`) fetches the
-receipt via `eth_getTransactionReceipt`, re-derives the `GasReceipt`
-(canonical binding hash), and confirms the backing **without trusting the
-operator's asserted receipt** — the production binding of
-`l1GasReceiptVerifier`.  Three operator obligations:
-
-  * **Confirmation depth.**  Pass `confirmed_head = head − confirmation_depth`
-    (the same depth your watcher uses); the verifier returns `Unconfirmed`
-    for a receipt whose block is shallower, so a claim is never attested
-    against a still-reorgable tx.
-  * **BOLD rate oracle.**  The BOLD verifiers take a `RateOracle`; implement
-    it over your price feed so the rate is attested **for the exact batch**
-    (`RateUnavailable` if none) — never trust a passed-in rate.
-  * **No-reuse.**  Thread your spent-receipt set through the `…_fresh`
-    variants (which return `Reused` when the receipt's canonical hash is
-    already consumed); **key that set on the canonical re-derived hash**
-    (`fetch_and_derive_gas_receipt` returns it), never on a sequencer-asserted
-    one — otherwise one L1 receipt could back several claims.
-
-Run ≥1 such observer alongside the watchtower.
+    L1 submitter's actual gas accounting between claims.

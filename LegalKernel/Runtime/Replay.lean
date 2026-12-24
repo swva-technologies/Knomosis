@@ -62,29 +62,26 @@ open LegalKernel.FaultProof
 
 /-! ## Replay errors
 
-Distinguish `chainBroken` (entry's `prevHash` doesn't match
-predecessor) from `notAdmissible` (action wasn't admissible at the
-recovered state) from `postHashMismatch` (the recorded
-`postStateHash` doesn't match the recomputed one).  All three
-indicate log corruption — none can occur on a log produced by an
-honest runtime — but they distinguish *which kind* of corruption,
-which is useful for diagnostics. -/
+None can occur on a log an honest runtime wrote.  They say which kind of
+corruption a log has; each names the position of the entry. -/
 
 /-- Errors that replay can produce. -/
 inductive ReplayError where
   /-- An entry's `prevHash` did not match its predecessor's
       `LogEntry.hash`.  Indicates either a corrupt log file or a
       reordering attack. -/
-  | chainBroken (atIndex : Nat)
-  /-- The signed action at index `atIndex` was not admissible at the
-      replayed state.  Indicates either a bug in the runtime (it
-      applied an inadmissible action) or a forged log. -/
-  | notAdmissible (atIndex : Nat)
+  | chainBroken (position : Nat)
+  /-- An entry's position is not after its predecessor's. -/
+  | outOfOrder (position : Nat)
+  /-- The action was not admissible at the replayed state.  Indicates
+      either a bug in the runtime (it applied an inadmissible action) or a
+      forged log. -/
+  | notAdmissible (position : Nat)
   /-- The recorded `postStateHash` did not match the recomputed
       root of the replay's intermediate state.  Indicates a
       non-deterministic computation between the runtime and the
       replay tool — i.e. a kernel bug. -/
-  | postHashMismatch (atIndex : Nat)
+  | postHashMismatch (position : Nat)
   deriving Repr
 
 /-! ## The replay function
@@ -95,54 +92,36 @@ final state or the first entry that fails and why.  The deployment id is
 always the caller's: a log signed under one deployment must not replay
 under another (AR.2.4). -/
 
-/-- Internal step (parameterised): apply one log entry to the
-    current replay state, producing the next state.  The chain check
-    comes first, so a chain-broken entry never reaches admission; the
-    post-state root is checked last, from the state's tree updated in the
-    cells the action writes (RX.5a).
+/-- Apply one log entry to the current replay state, where `next` is the
+    first position not used up.  The chain and the order come first, so a
+    chain-broken entry never reaches admission; the post-state root is
+    checked last, from the state's tree updated in the cells the action
+    writes (RX.5a).
 
-    RB.3 (2026-05-22, bridge-aware runtime admission gate):
-    dispatches on `BridgeAdmissibleWith` (not the weaker
-    `AdmissibleWith`) and applies via
-    `apply_bridge_admissible_with_budget` so the bridge state
-    (`bridge.consumed`, `bridge.pending`, `bridge.nextWdId`) is
-    advanced atomically with the kernel state.  Replays of old
-    logs that did NOT enforce the bridge conjuncts at production
-    time may now reject at the admission step (e.g. duplicate
-    `depositId`, re-registration of an existing actor,
-    bridge-only action signed by a non-bridge actor); this is the
-    intended security fix and is recorded in
-    `docs/dev_history/unified_gas_pool_plan.md` §RB.  The
-    `l2LogIndex` threaded into the bridge-state advance is the
-    log-entry's own `idx`.
-
-    RX.1: the state advance IS `runtimeStep`, the function the
-    runtime's IO loop runs, so the replay tool and the runtime cannot
-    disagree on the post-state; this function adds only the chain and
-    post-hash checks around it. -/
+    The state advance IS `runtimeStep`, the function the runtime's IO loop
+    runs, so the replay tool and the runtime cannot disagree on the
+    post-state. -/
 def replayStepWith
     (verify : PublicKey → ByteArray → Signature → Bool)
     (d : ByteArray)
     (P : AuthorityPolicy) (cs : CommittedState) (prevHash : ContentHash)
-    (e : LogEntry) (idx : Nat) :
+    (e : LogEntry) (next : Nat) :
     Except ReplayError CommittedState :=
-  -- 1. Chain check.
   if e.prevHash.toList ≠ prevHash.toList then
-    .error (.chainBroken idx)
+    .error (.chainBroken e.position)
+  else if e.position < next then
+    .error (.outOfOrder e.position)
   else
-    -- 2. The runtime's own step (RX.1): bridge-aware admission, budget gate and bridge-state advance,
-    --    exactly as the producing runtime ran it.
     match runtimeStep { verify, policy := P, deploymentId := d }
-            cs.state idx e.signedAction with
+            cs.state e.position e.action with
     | .ok nextState =>
-      -- 3. Post-state root check.
-      let next := cs.advance nextState e.signedAction
+      let next := cs.advance nextState e.action
       if next.root ≠ e.postStateHash then
-        .error (.postHashMismatch idx)
+        .error (.postHashMismatch e.position)
       else
         .ok next
     | .error _ =>
-      .error (.notAdmissible idx)
+      .error (.notAdmissible e.position)
 
 /-- Internal recursive replay (parameterised). -/
 def replayLoopWith
@@ -152,17 +131,17 @@ def replayLoopWith
     :
     Nat → ContentHash → CommittedState → List LogEntry →
     Except ReplayError CommittedState
-  | _idx, _prevHash, cs, []        => .ok cs
-  | idx,  prevHash,  cs, e :: rest =>
-    match replayStepWith verify d P cs prevHash e idx with
+  | _next, _prevHash, cs, []        => .ok cs
+  | next,  prevHash,  cs, e :: rest =>
+    match replayStepWith verify d P cs prevHash e next with
     | .ok cs'     =>
-      replayLoopWith verify d P (idx + 1) (LogEntry.hash e) cs' rest
+      replayLoopWith verify d P (e.position + 1) (LogEntry.hash e) cs' rest
     | .error err  => .error err
 
 /-- AR.2.4 — replay the log against the genesis state under policy
     `P` and deploymentId `d`.  Returns the final state with
-    its tree on success.  On error, the diagnostic carries the index where
-    replay failed and the failure type.  This is the
+    its tree on success.  On error, the diagnostic carries the position
+    where replay failed and the failure type.  This is the
     auditor-binary entry point: `knomosis-replay` calls it with the
     operator-supplied `--deployment-id` flag.
 
@@ -178,65 +157,68 @@ def replayWith
   replayLoopWith verify d P 0 zeroHash (.of genesis) entries
 
 /-- AR.2.4 — parameterised seed-replay.  Like `replayWith` but
-    starts from a non-genesis `(seedHash, seed)`.  Used by
+    starts from a non-genesis `(seedHash, seed)`, where `next` is the
+    first position after the entries `seed` includes.  Used by
     the snapshot-bootstrap path when an attestor-supplied snapshot
     is in play. -/
 def replayFromSeedWith
     (verify : PublicKey → ByteArray → Signature → Bool)
     (d : ByteArray)
     (P : AuthorityPolicy) (seedHash : ContentHash) (seed : CommittedState)
-    (entries : List LogEntry) (startIdx : Nat := 0) :
+    (entries : List LogEntry) (next : Nat := 0) :
     Except ReplayError CommittedState :=
-  -- `startIdx` is the ABSOLUTE log index of the first tail entry (the
-  -- snapshot's `baseIdx`): a withdrawal records it.
-  replayLoopWith verify d P startIdx seedHash seed entries
+  replayLoopWith verify d P next seedHash seed entries
 
 /-! ## The replay is the runtime's fold
 
 An accepted replay reached the state `runtimeReplay` reaches on the
-same submissions, so whatever is computed from it (the exporters' roots
+same actions, so whatever is computed from it (the exporters' roots
 and bundles, the auditor's root) is computed from the state the runtime
 committed to. -/
 
-/-- An accepted entry is an accepted runtime step whose post-state has
-    the recorded root. -/
+/-- An entry as the runtime's fold takes it. -/
+def LogEntry.placed (e : LogEntry) : Nat × LedgerAction := (e.position, e.action)
+
+/-- An accepted entry is an accepted runtime step, at a position not used
+    up, whose post-state has the recorded root. -/
 theorem replayStepWith_ok (cfg : RuntimeConfig) (cs cs' : CommittedState)
-    (prevHash : ContentHash) (e : LogEntry) (idx : Nat)
-    (hok : replayStepWith cfg.verify cfg.deploymentId cfg.policy cs prevHash e idx =
+    (prevHash : ContentHash) (e : LogEntry) (next : Nat)
+    (hok : replayStepWith cfg.verify cfg.deploymentId cfg.policy cs prevHash e next =
              .ok cs') :
-    ∃ es', runtimeStep cfg cs.state idx e.signedAction = .ok es' ∧
-      cs' = cs.advance es' e.signedAction ∧ cs'.root = e.postStateHash := by
+    ∃ es', next ≤ e.position ∧ runtimeStep cfg cs.state e.position e.action = .ok es' ∧
+      cs' = cs.advance es' e.action ∧ cs'.root = e.postStateHash := by
   simp only [replayStepWith] at hok
   split at hok
   · cases hok
   · split at hok
-    · next es' hrun =>
-      split at hok
-      · cases hok
-      · next h_root => cases hok; exact ⟨es', hrun, rfl, Decidable.not_not.mp h_root⟩
     · cases hok
+    · next h_next =>
+      split at hok
+      · next es' hrun =>
+        split at hok
+        · cases hok
+        · next h_root =>
+          cases hok
+          exact ⟨es', Nat.le_of_not_lt h_next, hrun, rfl, Decidable.not_not.mp h_root⟩
+      · cases hok
 
-/-- A replay that accepts every entry is `runtimeFold` over the logged
-    submissions, one index per entry.  Strategy: induction on the
-    entries; the accepting branch of `replayStepWith` is the accepting
-    branch of `runtimeStep`. -/
-theorem replayLoopWith_ok_eq_runtimeFold (cfg : RuntimeConfig) (idx : Nat)
+/-- A replay that accepts every entry is `runtimeFold` over the log.
+    Strategy: induction on the entries; the accepting branch of
+    `replayStepWith` is the accepting branch of `runtimeStep`. -/
+theorem replayLoopWith_ok_eq_runtimeFold (cfg : RuntimeConfig) (next : Nat)
     (prevHash : ContentHash) (cs cs' : CommittedState) (entries : List LogEntry)
-    (hok : replayLoopWith cfg.verify cfg.deploymentId cfg.policy idx prevHash cs
+    (hok : replayLoopWith cfg.verify cfg.deploymentId cfg.policy next prevHash cs
              entries = .ok cs') :
-    runtimeFold cfg ⟨idx, cs.state⟩ (entries.map (·.signedAction)) =
-      ⟨idx + entries.length, cs'.state⟩ := by
-  induction entries generalizing idx prevHash cs with
+    (runtimeFold cfg ⟨next, cs.state⟩ (entries.map LogEntry.placed)).state = cs'.state := by
+  induction entries generalizing next prevHash cs with
   | nil => cases hok; rfl
   | cons e rest ih =>
     simp only [replayLoopWith] at hok
     split at hok
     · next cs₁ hstep =>
-      obtain ⟨es₁, hrun, rfl, _⟩ := replayStepWith_ok cfg cs cs₁ prevHash e idx hstep
-      simp only [List.map_cons, runtimeFold, hrun, List.length_cons]
-      rw [show es₁ = (cs.advance es₁ e.signedAction).state from rfl, ih (idx + 1) _ _ hok]
-      simp only [ReplayPoint.mk.injEq, and_true]
-      omega
+      obtain ⟨es₁, h_next, hrun, rfl, _⟩ := replayStepWith_ok cfg cs cs₁ prevHash e next hstep
+      simp only [List.map_cons, LogEntry.placed, runtimeFold, if_pos h_next, hrun]
+      exact ih (e.position + 1) _ _ hok
     · cases hok
 
 /-- An accepted replay from genesis is `runtimeReplay`. -/
@@ -244,10 +226,8 @@ theorem replayLoopWith_ok_eq_runtimeFold (cfg : RuntimeConfig) (idx : Nat)
     (genesis : ExtendedState) (cs' : CommittedState) (entries : List LogEntry)
     (hok : replayWith cfg.verify cfg.deploymentId cfg.policy genesis entries =
              .ok cs') :
-    runtimeReplay cfg genesis (entries.map (·.signedAction)) = cs'.state := by
-  unfold runtimeReplay
-  rw [show genesis = (CommittedState.of genesis).state from rfl,
-    replayLoopWith_ok_eq_runtimeFold cfg 0 zeroHash _ cs' entries hok]
+    runtimeReplay cfg genesis (entries.map LogEntry.placed) = cs'.state :=
+  replayLoopWith_ok_eq_runtimeFold cfg 0 zeroHash _ cs' entries hok
 
 /-! ## The log records the published roots (RX.5a) -/
 
@@ -257,42 +237,47 @@ theorem replayLoopWith_ok_eq_runtimeFold (cfg : RuntimeConfig) (idx : Nat)
     entry writes and the cells the state before it holds.  Strategy:
     induction on the entries; `CommittedState.advance_of` carries the
     tree over one step. -/
-theorem replayLoopWith_ok_committed (cfg : RuntimeConfig) (idx : Nat)
+theorem replayLoopWith_ok_committed (cfg : RuntimeConfig) (next : Nat)
     (prevHash : ContentHash) (es : ExtendedState) (cs' : CommittedState)
     (entries : List LogEntry)
-    (hok : replayLoopWith cfg.verify cfg.deploymentId cfg.policy idx prevHash
+    (hok : replayLoopWith cfg.verify cfg.deploymentId cfg.policy next prevHash
              (.of es) entries = .ok cs')
     (h_keys : ∀ l₁ e l₂, entries = l₁ ++ e :: l₂ →
-      StepKeysDistinct (runtimeFold cfg ⟨idx, es⟩ (l₁.map (·.signedAction))).state
-        e.signedAction) :
+      StepKeysDistinct (runtimeFold cfg ⟨next, es⟩ (l₁.map LogEntry.placed)).state
+        e.action) :
     cs' = .of cs'.state ∧ ∀ l₁ e l₂, entries = l₁ ++ e :: l₂ →
       e.postStateHash = commitExtendedState
-        (runtimeFold cfg ⟨idx, es⟩ ((l₁ ++ [e]).map (·.signedAction))).state := by
-  induction entries generalizing idx prevHash es with
+        (runtimeFold cfg ⟨next, es⟩ ((l₁ ++ [e]).map LogEntry.placed)).state := by
+  induction entries generalizing next prevHash es with
   | nil => cases hok; exact ⟨rfl, fun l₁ e l₂ h => by simp at h⟩
   | cons e rest ih =>
     simp only [replayLoopWith] at hok
     split at hok
     · next cs₁ hstep =>
-      obtain ⟨es₁, hrun, h_cs, h_root⟩ := replayStepWith_ok cfg _ cs₁ prevHash e idx hstep
+      obtain ⟨es₁, h_next, hrun, h_cs, h_root⟩ :=
+        replayStepWith_ok cfg _ cs₁ prevHash e next hstep
       have h_own : cs₁ = .of es₁ := by
-        rw [h_cs, runtimeStep_ok_eq cfg _ es₁ idx _ hrun]
-        exact CommittedState.advance_of es e.signedAction idx (h_keys [] e rest rfl)
+        rw [h_cs, runtimeStep_ok_eq cfg _ es₁ _ _ hrun]
+        exact CommittedState.advance_of es e.action e.position (h_keys [] e rest rfl)
       subst h_own
-      have hrun : runtimeStep cfg es idx e.signedAction = .ok es₁ := hrun
-      obtain ⟨h_end, h_rest⟩ := ih (idx + 1) _ es₁ hok fun l₁ e' l₂ h => by
+      have hrun : runtimeStep cfg es e.position e.action = .ok es₁ := hrun
+      have h_fold (l : List LogEntry) :
+          runtimeFold cfg ⟨next, es⟩ ((e :: l).map LogEntry.placed) =
+            runtimeFold cfg ⟨e.position + 1, es₁⟩ (l.map LogEntry.placed) := by
+        simp only [List.map_cons, LogEntry.placed, runtimeFold, if_pos h_next, hrun]
+      obtain ⟨h_end, h_rest⟩ := ih (e.position + 1) _ es₁ hok fun l₁ e' l₂ h => by
         have := h_keys (e :: l₁) e' l₂ (by rw [h]; rfl)
-        simpa only [List.map_cons, runtimeFold, hrun] using this
+        rwa [h_fold] at this
       refine ⟨h_end, fun l₁ e' l₂ h => ?_⟩
       cases l₁ with
       | nil =>
         obtain ⟨rfl, _⟩ := List.cons.inj h
-        simp only [List.nil_append, List.map_cons, List.map_nil, runtimeFold, hrun]
-        rw [← h_root, CommittedState.root_of]
+        rw [List.nil_append, h_fold, ← h_root, CommittedState.root_of]
+        rfl
       | cons e₀ l₁ =>
         obtain ⟨rfl, h_tail⟩ := List.cons.inj h
-        simpa only [List.cons_append, List.map_cons, runtimeFold, hrun] using
-          h_rest l₁ e' l₂ h_tail
+        rw [List.cons_append, h_fold]
+        exact h_rest l₁ e' l₂ h_tail
     · cases hok
 
 /-- **Every entry of an accepted log records the published state root**
@@ -303,10 +288,10 @@ theorem replayLoopWith_ok_committed (cfg : RuntimeConfig) (idx : Nat)
     (hok : replayWith cfg.verify cfg.deploymentId cfg.policy genesis entries =
              .ok cs')
     (h_keys : ∀ l₁ e l₂, entries = l₁ ++ e :: l₂ →
-      StepKeysDistinct (runtimeReplay cfg genesis (l₁.map (·.signedAction))) e.signedAction) :
+      StepKeysDistinct (runtimeReplay cfg genesis (l₁.map LogEntry.placed)) e.action) :
     cs'.root = commitExtendedState cs'.state ∧ ∀ l₁ e l₂, entries = l₁ ++ e :: l₂ →
       e.postStateHash =
-        commitExtendedState (runtimeReplay cfg genesis ((l₁ ++ [e]).map (·.signedAction))) := by
+        commitExtendedState (runtimeReplay cfg genesis ((l₁ ++ [e]).map LogEntry.placed)) := by
   obtain ⟨h_own, h_roots⟩ := replayLoopWith_ok_committed cfg 0 zeroHash genesis cs' entries hok
     h_keys
   exact ⟨by rw [h_own, CommittedState.root_of]; rfl, h_roots⟩
@@ -315,78 +300,85 @@ theorem replayLoopWith_ok_committed (cfg : RuntimeConfig) (idx : Nat)
 
 The converse: the log the runtime writes replays without error, to the
 runtime's state.  A restart is `replayWith` on that log followed by more
-submissions, so it reaches the state an uninterrupted run reaches. -/
+actions, so it reaches the state an uninterrupted run reaches. -/
 
-/-- The entry for `st`, accepted into `cs'` after an entry that hashes
-    to `prevHash`. -/
-def acceptedEntry (prevHash : ContentHash) (st : SignedAction) (cs' : CommittedState) :
-    LogEntry :=
-  { prevHash, signedAction := st, postStateHash := cs'.root }
+/-- The entry for `st`, accepted at `position` into `cs'`, after an entry
+    that hashes to `prevHash`. -/
+def acceptedEntry (prevHash : ContentHash) (position : Nat) (st : LedgerAction)
+    (cs' : CommittedState) : LogEntry :=
+  { prevHash, position, action := st, postStateHash := cs'.root }
 
-/-- The log `processSignedActionWith` writes for a run of submissions
-    from `cs` at index `idx`, after an entry that hashes to `prevHash`. -/
+/-- The log the runtime writes for a list of actions and where it ends:
+    from `cs`, with `next` the first position not used up, after an entry
+    that hashes to `prevHash`. -/
 def runtimeLog (cfg : RuntimeConfig) :
-    Nat → ContentHash → CommittedState → List SignedAction → List LogEntry
-  | _, _, _, [] => []
-  | idx, prevHash, cs, st :: rest =>
-    match runtimeStep cfg cs.state idx st with
-    | .ok es' =>
-      let cs' := cs.advance es' st
-      let entry := acceptedEntry prevHash st cs'
-      entry :: runtimeLog cfg (idx + 1) (LogEntry.hash entry) cs' rest
-    | .error _ => runtimeLog cfg idx prevHash cs rest
+    Nat → ContentHash → CommittedState → List (Nat × LedgerAction) →
+      List LogEntry × CommittedState
+  | _, _, cs, [] => ([], cs)
+  | next, prevHash, cs, (pos, st) :: rest =>
+    if next ≤ pos then
+      match runtimeStep cfg cs.state pos st with
+      | .ok es' =>
+        let cs' := cs.advance es' st
+        let entry := acceptedEntry prevHash pos st cs'
+        let (entries, last) := runtimeLog cfg (pos + 1) (LogEntry.hash entry) cs' rest
+        (entry :: entries, last)
+      | .error _ => runtimeLog cfg next prevHash cs rest
+    else runtimeLog cfg next prevHash cs rest
 
-/-- The runtime's log replays to the runtime's state.  Strategy:
-    induction on the submissions; an accepted one passes the chain check
-    and the root check by construction of its entry. -/
-theorem replayLoopWith_runtimeLog (cfg : RuntimeConfig) (idx : Nat) (cs : CommittedState)
-    (prevHash : ContentHash) (l : List SignedAction) :
-    ∃ cs', replayLoopWith cfg.verify cfg.deploymentId cfg.policy idx prevHash cs
-        (runtimeLog cfg idx prevHash cs l) = .ok cs' ∧
-      cs'.state = (runtimeFold cfg ⟨idx, cs.state⟩ (l.map SignedAction.toLedger)).state := by
-  induction l generalizing idx cs prevHash with
-  | nil => exact ⟨cs, rfl, rfl⟩
-  | cons st rest ih =>
-    simp only [runtimeLog, List.map_cons, runtimeFold]
-    cases hstep : runtimeStep cfg cs.state idx st with
-    | error _ => exact ih idx cs prevHash
-    | ok es' =>
-      simp only [replayLoopWith, replayStepWith, acceptedEntry, ne_eq, not_true_eq_false,
-        if_false, hstep]
-      exact ih (idx + 1) (cs.advance es' st) _
+/-- What a list's last entry gives, one entry earlier. -/
+private theorem getLast?_cons_getD (e : LogEntry) (entries : List LogEntry) (next : Nat) :
+    ((e :: entries).getLast?.map (·.position + 1)).getD next =
+      (entries.getLast?.map (·.position + 1)).getD (e.position + 1) := by
+  cases entries <;> rfl
 
-/-- One entry per index the fold consumes. -/
-theorem runtimeLog_length (cfg : RuntimeConfig) (idx : Nat) (cs : CommittedState)
-    (prevHash : ContentHash) (l : List SignedAction) :
-    idx + (runtimeLog cfg idx prevHash cs l).length = (runtimeFold cfg ⟨idx, cs.state⟩ (l.map SignedAction.toLedger)).idx := by
-  induction l generalizing idx cs prevHash with
-  | nil => rfl
-  | cons st rest ih =>
-    simp only [runtimeLog, List.map_cons, runtimeFold]
-    cases runtimeStep cfg cs.state idx st with
-    | error _ => exact ih idx cs prevHash
-    | ok es' =>
-      have := ih (idx + 1) (cs.advance es' st)
-        (LogEntry.hash (acceptedEntry prevHash st (cs.advance es' st)))
-      simp only [List.length_cons]
-      exact (by omega : idx + (_ + 1) = idx + 1 + _).trans this
+/-- What the runtime logs replays to where the runtime ended, which is
+    where the fold ends.  Strategy: induction on the actions; an accepted
+    one passes every check by construction of its entry. -/
+theorem replayLoopWith_runtimeLog (cfg : RuntimeConfig) (next : Nat) (prevHash : ContentHash)
+    (cs : CommittedState) (l : List (Nat × LedgerAction)) :
+    let logged := runtimeLog cfg next prevHash cs l
+    replayLoopWith cfg.verify cfg.deploymentId cfg.policy next prevHash cs logged.1 =
+        .ok logged.2 ∧
+      runtimeFold cfg ⟨next, cs.state⟩ l =
+        ⟨(logged.1.getLast?.map (·.position + 1)).getD next, logged.2.state⟩ := by
+  induction l generalizing next cs prevHash with
+  | nil => exact ⟨rfl, rfl⟩
+  | cons e rest ih =>
+    obtain ⟨pos, st⟩ := e
+    simp only [runtimeLog, runtimeFold]
+    split
+    · next h_pos =>
+      cases hstep : runtimeStep cfg cs.state pos st with
+      | error _ => exact ih next prevHash cs
+      | ok es' =>
+        obtain ⟨h_replay, h_fold⟩ := ih (pos + 1)
+          (LogEntry.hash (acceptedEntry prevHash pos st (cs.advance es' st))) (cs.advance es' st)
+        constructor
+        · simp only [replayLoopWith, replayStepWith, acceptedEntry, ne_eq, not_true_eq_false,
+            if_false, Nat.not_lt.mpr h_pos, hstep]
+          exact h_replay
+        · refine Eq.trans h_fold ?_
+          rw [ReplayPoint.mk.injEq]
+          exact ⟨(getLast?_cons_getD (acceptedEntry prevHash pos st (cs.advance es' st)) _ next).symm,
+            rfl⟩
+    · exact ih next prevHash cs
 
-/-- **A restart from the log is invisible.**  Whatever was submitted
-    before the restart, the log replays without error, and continuing
-    from the replayed state at the log's length reaches the state of the
+/-- **A restart from the log is invisible.**  Whatever was run before the
+    restart, the log replays without error, and continuing from the
+    replayed state after the log's last position reaches the state of the
     uninterrupted run.  The configuration is the same on both sides:
     that is what the log's sidecars contribute (`Runtime.LogConfig`). -/
 @[api] theorem restart_resumes (cfg : RuntimeConfig) (genesis : ExtendedState)
-    (before after : List SignedAction) :
-    ∃ cs, replayWith cfg.verify cfg.deploymentId cfg.policy genesis
-              (runtimeLog cfg 0 zeroHash (.of genesis) before) = .ok cs ∧
-      (runtimeFold cfg ⟨(runtimeLog cfg 0 zeroHash (.of genesis) before).length, cs.state⟩
-          (after.map SignedAction.toLedger)).state = runtimeReplay cfg genesis ((before ++ after).map SignedAction.toLedger) := by
-  obtain ⟨cs, hok, h_state⟩ := replayLoopWith_runtimeLog cfg 0 (.of genesis) zeroHash before
-  refine ⟨cs, hok, ?_⟩
-  have hlen := runtimeLog_length cfg 0 (.of genesis) zeroHash before
-  simp only [Nat.zero_add] at hlen
-  rw [hlen, h_state, List.map_append, runtimeReplay_append]
+    (before after : List (Nat × LedgerAction)) :
+    let log := (runtimeLog cfg 0 zeroHash (.of genesis) before).1
+    ∃ cs, replayWith cfg.verify cfg.deploymentId cfg.policy genesis log = .ok cs ∧
+      (runtimeFold cfg ⟨nextPosition log, cs.state⟩ after).state =
+        runtimeReplay cfg genesis (before ++ after) := by
+  obtain ⟨hok, h_fold⟩ := replayLoopWith_runtimeLog cfg 0 zeroHash (.of genesis) before
+  refine ⟨_, hok, ?_⟩
+  rw [runtimeReplay_append,
+    show runtimeFold cfg ⟨0, genesis⟩ before = _ from h_fold]
   rfl
 
 end Runtime

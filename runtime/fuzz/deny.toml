@@ -50,7 +50,7 @@ version = 2
 #                                  (`(MIT OR Apache-2.0) AND Unicode-3.0`).
 #   * GPL-3.0-or-later           — the project's own workspace crates
 #                                  (`knomosis-fuzz` and the path crates it
-#                                  fuzzes: host / l1-ingest / indexer / …).
+#                                  fuzzes: host / l1 / indexer / …).
 #   * NCSA                       — `libfuzzer-sys` alone declares
 #                                  `(MIT OR Apache-2.0) AND NCSA`; the
 #                                  mandatory `AND NCSA` conjunct is the LLVM

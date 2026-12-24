@@ -157,38 +157,35 @@ private theorem runtimeStep_consumed (cfg : RuntimeConfig) (es es' : ExtendedSta
     one key.  If an accepted step's key was unused before it and is used
     after it, and no step makes a used key unused, then the logged keys
     are distinct, unused at the start and used at the end.  Strategy:
-    induction on the submissions, generalising the starting point. -/
+    `runtimeFold_induction`. -/
 theorem logged_once {κ : Type} (cfg : RuntimeConfig) (key : LedgerAction → Option κ)
     (used : ExtendedState → κ → Prop)
     (h_step : ∀ es es' idx st, runtimeStep cfg es idx st = .ok es' →
       (∀ k, key st = some k → ¬ used es k ∧ used es' k) ∧ ∀ k, used es k → used es' k)
-    (p : ReplayPoint) (log : List LedgerAction) :
+    (p : ReplayPoint) (log : List (Nat × LedgerAction)) :
     ((runtimeFoldLogged cfg p log).filterMap key).Nodup ∧
       (∀ k ∈ (runtimeFoldLogged cfg p log).filterMap key,
         ¬ used p.state k ∧ used (runtimeFold cfg p log).state k) ∧
       ∀ k, used p.state k → used (runtimeFold cfg p log).state k := by
-  induction log generalizing p with
-  | nil => simp [runtimeFoldLogged, runtimeFold]
-  | cons st rest ih =>
-    simp only [runtimeFoldLogged, runtimeFold]
-    split
-    · next es' hok =>
-      obtain ⟨hkey, hmono⟩ := h_step _ _ _ _ hok
-      obtain ⟨hnodup, hmem, hkeep⟩ := ih ⟨p.idx + 1, es'⟩
-      have hrest := fun k hk => (⟨fun hu => (hmem k hk).1 (hmono k hu), (hmem k hk).2⟩ :
-        ¬ used p.state k ∧ _)
-      rw [List.filterMap_cons]
-      cases hst : key st with
-      | none => exact ⟨hnodup, hrest, fun k hk => hkeep k (hmono k hk)⟩
-      | some k₀ =>
-        obtain ⟨hfree, hused⟩ := hkey k₀ hst
-        refine ⟨List.nodup_cons.mpr ⟨fun hk => (hmem k₀ hk).1 hused, hnodup⟩, ?_,
-          fun k hk => hkeep k (hmono k hk)⟩
-        intro k hk
-        rcases List.mem_cons.mp hk with rfl | hk
-        · exact ⟨hfree, hkeep _ hused⟩
-        · exact hrest k hk
-    · exact ih p
+  refine runtimeFold_induction (cfg := cfg)
+    (motive := fun p q logged => (logged.filterMap key).Nodup ∧
+      (∀ k ∈ logged.filterMap key, ¬ used p.state k ∧ used q.state k) ∧
+      ∀ k, used p.state k → used q.state k) (fun p => by simp) ?_ p log
+  intro p pos st es' q logged _ hok ⟨hnodup, hmem, hkeep⟩
+  obtain ⟨hkey, hmono⟩ := h_step _ _ _ _ hok
+  have hrest := fun k hk => (⟨fun hu => (hmem k hk).1 (hmono k hu), (hmem k hk).2⟩ :
+    ¬ used p.state k ∧ used q.state k)
+  rw [List.filterMap_cons]
+  cases hst : key st with
+  | none => exact ⟨hnodup, hrest, fun k hk => hkeep k (hmono k hk)⟩
+  | some k₀ =>
+    obtain ⟨hfree, hused⟩ := hkey k₀ hst
+    refine ⟨List.nodup_cons.mpr ⟨fun hk => (hmem k₀ hk).1 hused, hnodup⟩, ?_,
+      fun k hk => hkeep k (hmono k hk)⟩
+    intro k hk
+    rcases List.mem_cons.mp hk with rfl | hk
+    · exact ⟨hfree, hkeep _ hused⟩
+    · exact hrest k hk
 
 /-- **No signed action is logged twice.**  Along any fold of the
     runtime, the `(signer, nonce)` pairs of the logged signatures are
@@ -196,7 +193,7 @@ theorem logged_once {κ : Type} (cfg : RuntimeConfig) (key : LedgerAction → Op
     `logged_once`, a nonce below its signer's next being used. -/
 @[headline "Phase 3" "No signed action is logged twice"]
 theorem nonce_never_reused (cfg : RuntimeConfig) (p : ReplayPoint)
-    (log : List LedgerAction) :
+    (log : List (Nat × LedgerAction)) :
     ((runtimeFoldLogged cfg p log).filterMap LedgerAction.usedNonce?).Nodup :=
   (logged_once cfg LedgerAction.usedNonce? (fun es k => k.2 < expectsNonce es k.1)
     (fun _ _ _ _ hok => runtimeStep_nonce _ _ _ _ _ hok) p log).1
@@ -206,7 +203,7 @@ theorem nonce_never_reused (cfg : RuntimeConfig) (p : ReplayPoint)
     at the start.  Strategy: `logged_once`, a consumed id being used. -/
 @[headline "E-C" "No L1 deposit is credited twice"]
 theorem deposit_never_reapplied (cfg : RuntimeConfig) (p : ReplayPoint)
-    (log : List LedgerAction) :
+    (log : List (Nat × LedgerAction)) :
     ((runtimeFoldLogged cfg p log).filterMap LedgerAction.depositId?).Nodup ∧
       ∀ d ∈ (runtimeFoldLogged cfg p log).filterMap LedgerAction.depositId?,
         p.state.bridge.consumed.contains d = false := by

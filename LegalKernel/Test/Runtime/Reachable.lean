@@ -150,7 +150,7 @@ def apiPins : TestCase := {
           (apply_bridge_admissible_with verify P d es' st idx h') :=
       @apply_bridge_admissible_with_agreeOffBudget
     let _ : RuntimeConfig → ReplayPoint → ReplayPoint → Prop := @RuntimeReachable
-    let _ : ∀ (cfg : RuntimeConfig) (p : ReplayPoint) (log : List LedgerAction),
+    let _ : ∀ (cfg : RuntimeConfig) (p : ReplayPoint) (log : List (Nat × LedgerAction)),
         RuntimeReachable cfg p (runtimeFold cfg p log) := @runtime_trace_reachable
     let _ : ∀ (cfg : RuntimeConfig) (es es' : ExtendedState) (idx : Nat) (st : LedgerAction),
         runtimeStep cfg es idx st = .ok es' →

@@ -14,9 +14,9 @@ info:
   # release version, served as `contractVersion` on /v1/info and pinned
   # by consumers (Licio's `gateway_contract_version`).  The gateway test
   # `contract_version_matches_openapi_document` keeps the two equal.
-  version: 0.14.32
+  version: 0.14.37
   summary: >-
-    HTTP/JSON + SSE gateway fronting the Knomosis binary host, event-subscribe,
+    HTTP/JSON + SSE gateway fronting the Knomosis binary host, its event stream,
     and indexer surfaces for browser-facing consumers (first consumer: Licio BFF).
   description: |
     DRAFT contract sketch.  Defines the consumer-facing protocol for the
@@ -32,10 +32,13 @@ info:
         to the transport status. A well-formed action the kernel declines
         (e.g. `InsufficientBudget`) is HTTP 200 with `accepted: false`, NOT a
         4xx. Transport / availability faults use 4xx/5xx. See abi.md §10.2.
-      * Eventual consistency. State reads are served from the `knomosis-indexer`
-        view (abi.md §11A), which lags the canonical log. The `X-Knomosis-Seq`
-        response header carries the cursor the response reflects; clients
-        reconcile reads against the event stream using it.
+      * Live and final. Everybody sees an entry of the log as soon as the node
+        has run it, and it can be taken back until L1 has its turn for good.
+        Every read carries two marks: `seq` (also the `X-Knomosis-Seq` header),
+        the last entry the answer knows of, and `finalSeq`, the last one that
+        is final. `confirming` says whether an entry between the two wrote
+        something that the answer shows. A gateway without the host's event
+        stream answers what is final alone.
       * Opaque forwarding. `POST /actions` forwards the client-signed CBE bytes
         VERBATIM; the gateway never re-encodes them (the ECDSA signature is over
         the canonical CBE encoding).
@@ -66,7 +69,7 @@ tags:
   - name: state
     description: Read accounts, balances, budgets, pools, rooms and proposals from the indexer view (abi.md §11A).
   - name: events
-    description: Backfill and live-stream sequenced events (abi.md §11).
+    description: Page through the final events and follow the live ones (abi.md §11).
   - name: system
     description: Service metadata and health.
 
@@ -87,14 +90,14 @@ paths:
         The gateway MUST NOT re-encode the payload.
 
         Verdict → status (abi.md §10.2):
-          * Ok            → 200, `{ accepted: true,  verdict: "Ok" }`
+          * Ok            → 200, `{ accepted: true,  verdict: "Ok", seq }`
           * NotAdmissible → 200, `{ accepted: false, verdict: "NotAdmissible", reason }`
           * Busy          → 503 + `Retry-After`
           * ParseError    → 400
 
         Idempotency: re-submitting the same signed action is safe — the kernel's
         nonce-consumption (`nonce_never_reused`) makes a replay a deterministic
-        `NotAdmissible`. Supply `Idempotency-Key` so the gateway can dedup
+        `NotAdmissible` with the reason `NonceSpent`. Supply `Idempotency-Key` so the gateway can dedup
         in-flight retries.
       parameters:
         - $ref: '#/components/parameters/IdempotencyKey'
@@ -124,11 +127,11 @@ paths:
               schema: { $ref: '#/components/schemas/VerdictResponse' }
               examples:
                 ok:
-                  summary: Admitted; L2 state advanced.
-                  value: { accepted: true, verdict: Ok, admissionStage: Finalized, seq: "104233" }
+                  summary: The node has run it; it is final once `finalSeq` has reached `seq`.
+                  value: { accepted: true, verdict: Ok, reason: null, seq: "13097" }
                 budget:
                   summary: Well-formed but declined (GP budget gate).
-                  value: { accepted: false, verdict: NotAdmissible, reason: InsufficientBudget }
+                  value: { accepted: false, verdict: NotAdmissible, reason: InsufficientBudget, seq: null }
         '400': { $ref: '#/components/responses/ParseError' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
@@ -144,11 +147,12 @@ paths:
     get:
       tags: [state]
       operationId: getAccountByAddress
-      summary: Find the account registered for an L1 address.
+      summary: Find the account of an L1 address.
       description: |
         What a wallet asks first: which account is mine, whose signatures does it
-        accept now, and which nonce comes next. 404 until a registration for the
-        address has reached the ledger.
+        accept now, and which nonce comes next. L1's inbox gives an address its
+        account with its first deposit or queued action, so the gateway asks L1.
+        404 until then, and 503 while L1 does not answer.
       parameters:
         - $ref: '#/components/parameters/Address'
       responses:
@@ -242,7 +246,7 @@ paths:
             ETag: { schema: { type: string } }
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/Balance' }
+              schema: { $ref: '#/components/schemas/BalanceView' }
         '304': { description: Not modified. }
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
@@ -365,23 +369,18 @@ paths:
     get:
       tags: [events]
       operationId: listEvents
-      summary: Cursor-paginated event backfill.
+      summary: The final events, page by page.
       description: |
-        Returns events with `seq` strictly greater than `since`, drawn from the
-        event-subscribe keep-history cache (abi.md §11.3). The complement of
-        `GET /events/stream` for catch-up after a gap.
+        Returns the final events with `seq` strictly greater than `since`, all
+        the way back to the first entry of the log. Nothing on a page is ever
+        taken back, so this is what a consumer that keeps events reads; the
+        entries that are not final yet are on `GET /events/stream`.
 
-        Paging is GROUP-COMPLETE: because one `seq` may carry several records
-        (§11.4), a page never ends mid-group — the server rounds up to the next
-        seq boundary at/after `limit`, so `nextCursor` is always a completed
-        seq and resuming from it neither skips a group's tail nor redelivers
-        its head. `limit` is therefore a soft lower bound. The scan is bounded
-        by the tip captured when the request starts (it does not block for
-        future live events); `hasMore: false` means "caught up to that tip".
-
-        `since=0` means "from the oldest retained" (NOT live-tail — that is the
-        SSE meaning). If `since` predates the history window, responds 409 with
-        the oldest resumable seq (maps to the §11 `TRUNCATED` frame).
+        An entry's events are always on one page, so `limit` is the size at
+        which a page ends, not its greatest. `nextCursor` is the `since` of the
+        next page. `hasMore: false` means that the page reaches the last final
+        entry, whose `seq` is then `nextCursor`. A page of a rare type can be
+        short, or empty, and still have more.
       parameters:
         - $ref: '#/components/parameters/SinceCursor'
         - $ref: '#/components/parameters/Limit'
@@ -395,7 +394,6 @@ paths:
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
-        '409': { $ref: '#/components/responses/TruncatedCursor' }
         '429': { $ref: '#/components/responses/RateLimited' }
         '503': { $ref: '#/components/responses/UpstreamUnavailable' }
 
@@ -405,33 +403,40 @@ paths:
       operationId: streamEvents
       summary: Live event stream (Server-Sent Events).
       description: |
-        A `text/event-stream` that proxies an event-subscribe SUBSCRIBE session
-        (abi.md §11). Each event is emitted as an SSE record:
+        A `text/event-stream` of the whole log. Three messages:
 
-            id: <seq>.<index>
-            event: <eventType>
-            data: <JSON Event>
+            id: <seq>.<finalSeq>.<list>
+            event: entry
+            data: {"seq": "<seq>", "events": [<Event>, ...]}
 
-        The SSE `id` is the COMPOSITE `"<seq>.<index>"` (NOT a bare seq). A
-        single log frame can emit several events sharing one `seq` (abi.md
-        §11.4); per the WHATWG SSE spec the browser's last-event-ID buffer
-        advances only on an `id:` line, so a bare-seq id would lose a group's
-        tail on a mid-group reconnect. With the composite id, on reconnect the
-        browser's `Last-Event-ID` (e.g. `"104233.1"`) is honoured exactly:
-        the client receives every record after that `(seq, index)` in order,
-        with no loss and no duplication (records already delivered for that
-        seq are skipped). `Last-Event-ID` takes precedence over the `since`
-        query parameter; a bare seq or `since=S` resumes at `seq > S` (S's
-        whole group excluded). Heartbeat comment lines (`:\n`) carry no `id:`
-        (they must not move the resume cursor).
+        is an entry, as soon as the node has run it, with all of its events;
+        entries without events are passed over;
 
-        On cursor truncation (`TRUNCATED`) the server emits an `event: error`
-        record carrying `EventStreamError` (`truncated`, with the oldest
-        resumable seq) and closes. A client whose resume point predates the
-        gateway's in-memory fan-out ring (but is still within upstream
-        history) receives `event: error` (`behind`, with the oldest ring seq)
-        steering it to the `GET /events` backfill; it then reconnects into the
-        now-covering ring. `since`/`Last-Event-ID` == 0 means live-tail.
+            event: final
+            data: {"seq": "<seq>"}
+
+        says that every entry up to `seq` is final (it is sent once at the
+        start, when the stream has caught up, and whenever the mark moves);
+
+            event: back
+            data: {"seq": "<seq>"}
+
+        says that the entries after `seq` were taken back, because L1's list
+        of a turn is another one than the node had run. A client forgets what
+        it has after `seq`; what replaces it follows. Nothing final is ever
+        taken back.
+
+        The `id` says what the client has, how much of it is final, and on
+        which list the rest stands. On a reconnect the browser sends it as
+        `Last-Event-ID`: the client then gets what comes after it, behind a
+        `back` if its list is gone. `Last-Event-ID` goes before `since`. A
+        client that only knows a `seq` past the final mark starts with a
+        `back` to that mark. Without either, the stream starts with what
+        comes next. Nothing is lost by coming back late or reading slowly.
+
+        A quiet stream carries comment lines (`:`). If the gateway stops or
+        cannot read its index, the last message is an `event: error` with an
+        `EventStreamError`.
       parameters:
         - $ref: '#/components/parameters/SinceCursor'
         - $ref: '#/components/parameters/LastEventId'
@@ -455,13 +460,6 @@ paths:
         # Auth runs before routing, so a presented-but-wrong bearer token
         # is a `403` here exactly as on every other non-exempt path.
         '403': { $ref: '#/components/responses/Forbidden' }
-        # NOTE: no `409`.  Cursor truncation on a stream is delivered
-        # IN-BAND, as an `event: error` record carrying
-        # `EventStreamError` on an already-open `200` — see the operation
-        # description.  By the time the resume point is known to be
-        # unservable the response head has been written, so a status code
-        # is no longer available.  `409` is the REST `/events` behaviour
-        # only, where the whole response is still pending.
         '429': { $ref: '#/components/responses/RateLimited' }
         '503': { $ref: '#/components/responses/UpstreamUnavailable' }
 
@@ -471,8 +469,7 @@ paths:
       operationId: getInfo
       summary: Gateway + kernel metadata.
       description: |
-        Surfaces the deployment id, the kernel's declared `Verdict::Ok`
-        admission stage (abi.md §10.2.1), the submit/events protocol versions,
+        Surfaces the deployment id, the submit protocol version,
         the current indexer cursor + on-disk schema version, and the
         deployment's action cost.
       responses:
@@ -549,7 +546,7 @@ components:
       name: actorId
       in: path
       required: true
-      description: Account number. `/addresses/{address}` finds the one registered for an L1 address.
+      description: Account number. `/addresses/{address}` finds the one of an L1 address.
       schema: { $ref: '#/components/schemas/ActorId' }
     Address:
       name: address
@@ -602,7 +599,7 @@ components:
       name: limit
       in: query
       required: false
-      description: Maximum number of events to return.
+      description: The number of events at which a page ends, behind the last event of an entry.
       schema: { type: integer, minimum: 1, maximum: 1000, default: 100 }
     EventTypeFilter:
       name: type
@@ -636,20 +633,16 @@ components:
       in: header
       required: false
       description: >-
-        SSE reconnect cursor. The gateway emits COMPOSITE event ids
-        `"<seq>.<index>"` (the within-seq record position, §11.4), so a
-        browser auto-reconnect replays that exact value here; a bare
-        `"<seq>"` (or `0`) is also accepted (seq-granular / live-tail).
-        Takes precedence over the `since` query parameter.
+        The `id` of the last message of an earlier stream. Takes precedence
+        over the `since` query parameter; anything else is ignored.
       schema:
         type: string
-        pattern: '^[0-9]+(\.[0-9]+)?$'
-        description: A bare seq `"<seq>"` or a composite `"<seq>.<index>"`.
-        examples: ["0", "104233", "104233.1"]
+        pattern: '^[0-9]+\.[0-9]+\.[0-9]+$'
+        examples: ["104233.104100.1798085456471603"]
 
   headers:
     KnomosisSeq:
-      description: Indexer cursor (seq) the response reflects, as a decimal string.
+      description: The last entry (seq) the response knows of, as a decimal string.
       schema: { $ref: '#/components/schemas/Cursor' }
     RetryAfter:
       description: Seconds the client should wait before retrying.
@@ -689,18 +682,6 @@ components:
       content:
         application/problem+json:
           schema: { $ref: '#/components/schemas/Problem' }
-    TruncatedCursor:
-      description: Requested cursor predates the keep-history window (maps to §11 TRUNCATED).
-      content:
-        application/problem+json:
-          schema: { $ref: '#/components/schemas/Problem' }
-          examples:
-            truncated:
-              value:
-                type: "https://knomosis/errors/truncated-cursor"
-                title: "Cursor older than history window"
-                status: 409
-                oldestSeq: "98123"
     PayloadTooLarge:
       description: Submitted action exceeds the configured maximum frame size.
       content:
@@ -758,7 +739,7 @@ components:
             busy:
               value: { type: "https://knomosis/errors/busy", title: "Host busy", status: 503 }
     UpstreamUnavailable:
-      description: The gateway could not reach an upstream (host / event-subscribe / indexer).
+      description: The gateway could not reach an upstream (host / indexer).
       content:
         application/problem+json:
           schema: { $ref: '#/components/schemas/Problem' }
@@ -778,7 +759,18 @@ components:
       type: string
       pattern: '^[0-9]+$'
       default: "0"
-      description: A monotonic event sequence number (seq) as a decimal string; "0" = beginning / live-tail.
+      description: A monotonic event sequence number (seq) as a decimal string; "0" = before the first entry.
+    FinalSeq:
+      type: string
+      pattern: '^[0-9]+$'
+      description: >-
+        The last entry that is final (seq). What the answer says may still
+        change while this is less than its `seq`.
+    Confirming:
+      type: boolean
+      description: >-
+        Whether an entry that is not final yet has written something that this
+        answer shows. L1 can still take that back.
     ActorId:
       type: string
       pattern: '^[0-9]+$'
@@ -811,7 +803,7 @@ components:
 
     VerdictResponse:
       type: object
-      required: [accepted, verdict]
+      required: [accepted, verdict, reason, seq]
       properties:
         accepted:
           type: boolean
@@ -822,18 +814,20 @@ components:
           description: Kernel verdict (abi.md §10.2).
         reason:
           type: [string, "null"]
-          description: UTF-8 reason for NotAdmissible (e.g. InsufficientBudget); null otherwise.
-        admissionStage:
-          type: [string, "null"]
-          enum: [Received, LocallyAdmitted, Sequenced, Finalized, "null"]
-          description: Stage the kernel's Ok commits to (abi.md §10.2.1).
-        seq:
-          type: [string, "null"]
-          pattern: '^[0-9]+$'
           description: >-
-            Log seq the admitted action advanced to. NULL by default: the host
-            verdict frame (abi.md §10.1) does not return a seq today; populating
-            this needs a correlation mechanism or a host extension (OQ-GW-6).
+            UTF-8 reason for NotAdmissible; null otherwise. `NonceSpent` says
+            that an action with this nonce is in the log, which may be this
+            one: the event with that nonce says so. With any other reason the
+            action is not in the log.
+        seq:
+          description: >-
+            The entry that the action has in the log; null unless it is
+            accepted. L1 can still move the action behind it, or take it out,
+            until `finalSeq` has reached this number and `GET /events` shows
+            what is there.
+          oneOf:
+            - $ref: '#/components/schemas/Cursor'
+            - type: "null"
 
     Balance:
       type: object
@@ -842,15 +836,25 @@ components:
         resource: { $ref: '#/components/schemas/Resource' }
         amount: { $ref: '#/components/schemas/BigInt' }
         seq: { $ref: '#/components/schemas/Cursor' }
+    BalanceView:
+      allOf:
+        - $ref: '#/components/schemas/Balance'
+        - type: object
+          required: [finalSeq, confirming]
+          properties:
+            finalSeq: { $ref: '#/components/schemas/FinalSeq' }
+            confirming: { $ref: '#/components/schemas/Confirming' }
     BalanceList:
       type: object
-      required: [actorId, balances, seq]
+      required: [actorId, balances, seq, finalSeq, confirming]
       properties:
         actorId: { $ref: '#/components/schemas/ActorId' }
         balances:
           type: array
           items: { $ref: '#/components/schemas/Balance' }
         seq: { $ref: '#/components/schemas/Cursor' }
+        finalSeq: { $ref: '#/components/schemas/FinalSeq' }
+        confirming: { $ref: '#/components/schemas/Confirming' }
 
     Address:
       type: string
@@ -859,14 +863,14 @@ components:
       examples: ["0x7e5f4552091a69125d5dfcb7b8c2659029395bdf"]
     Account:
       type: object
-      required: [actorId, signerAddress, nextNonce, seq]
+      required: [actorId, signerAddress, nextNonce, seq, finalSeq, confirming]
       properties:
         actorId: { $ref: '#/components/schemas/ActorId' }
         signerAddress:
           description: >-
             The address whose signatures the account accepts now; null while
-            it has no key. It differs from the address the account was
-            registered for after a key replacement.
+            it has no key. It need not be the address the account belongs to,
+            whose owner can have any key sign for it.
           oneOf:
             - $ref: '#/components/schemas/Address'
             - type: "null"
@@ -877,6 +881,8 @@ components:
             The nonce the account's next action must carry, as of `seq`. An
             action accepted since then has moved it.
         seq: { $ref: '#/components/schemas/Cursor' }
+        finalSeq: { $ref: '#/components/schemas/FinalSeq' }
+        confirming: { $ref: '#/components/schemas/Confirming' }
 
     VoteRule:
       type: object
@@ -898,7 +904,7 @@ components:
         payoutRule: { $ref: '#/components/schemas/VoteRule' }
     Room:
       type: object
-      required: [room, treasury, registrar, steward, members, charter, seq]
+      required: [room, treasury, registrar, steward, members, charter, seq, finalSeq, confirming]
       properties:
         room: { $ref: '#/components/schemas/BigInt' }
         treasury:
@@ -909,6 +915,8 @@ components:
         members: { $ref: '#/components/schemas/BigInt' }
         charter: { $ref: '#/components/schemas/Charter' }
         seq: { $ref: '#/components/schemas/Cursor' }
+        finalSeq: { $ref: '#/components/schemas/FinalSeq' }
+        confirming: { $ref: '#/components/schemas/Confirming' }
     Effect:
       description: What a proposal does when it is enacted.
       oneOf:
@@ -933,7 +941,7 @@ components:
     Proposal:
       type: object
       required: [room, proposal, effect, rule, opened, turn, electorate,
-                 approve, reject, abstain, outcome, seq]
+                 approve, reject, abstain, outcome, seq, finalSeq, confirming]
       properties:
         room: { $ref: '#/components/schemas/BigInt' }
         proposal: { $ref: '#/components/schemas/BigInt' }
@@ -955,10 +963,12 @@ components:
         abstain: { $ref: '#/components/schemas/BigInt' }
         outcome: { type: string, enum: [pending, enacted, cancelled] }
         seq: { $ref: '#/components/schemas/Cursor' }
+        finalSeq: { $ref: '#/components/schemas/FinalSeq' }
+        confirming: { $ref: '#/components/schemas/Confirming' }
 
     BudgetView:
       type: object
-      required: [actorId, remaining, seq]
+      required: [actorId, remaining, seq, finalSeq, confirming]
       description: An actor's prepaid action budget (Workstream GP; abi.md §11A.4).
       properties:
         actorId: { $ref: '#/components/schemas/ActorId' }
@@ -971,10 +981,12 @@ components:
             kernel's value as of `seq`. One unit costs 1 gwei of ETH; an
             action costs the `actionCost` that `/v1/info` reports.
         seq: { $ref: '#/components/schemas/Cursor' }
+        finalSeq: { $ref: '#/components/schemas/FinalSeq' }
+        confirming: { $ref: '#/components/schemas/Confirming' }
 
     PoolView:
       type: object
-      required: [poolId, resource, balance, seq]
+      required: [poolId, resource, balance, seq, finalSeq, confirming]
       description: >-
         Per-(pool-actor, resource) gas-pool ledger (abi.md §11A.4). `resource`
         is "0" (ETH) or "1" (BOLD). `balance` is the pool actor's own ledger
@@ -987,6 +999,8 @@ components:
         resource: { $ref: '#/components/schemas/Resource' }
         balance: { $ref: '#/components/schemas/BigInt' }
         seq: { $ref: '#/components/schemas/Cursor' }
+        finalSeq: { $ref: '#/components/schemas/FinalSeq' }
+        confirming: { $ref: '#/components/schemas/Confirming' }
 
     Event:
       type: object
@@ -997,13 +1011,9 @@ components:
           type: integer
           minimum: 0
           description: >-
-            0-based position of this record within its `seq` group. A single
-            log frame (one `seq`) can emit several events (abi.md §11.4, e.g.
-            a transfer's sender + receiver `balanceChanged`); `index` orders
-            them within the seq in `extractEvents` order. On the SSE stream
-            the record id is the composite `"<seq>.<index>"`, which lets a
-            mid-group reconnect resume exactly (it is also surfaced here so a
-            consumer can dedup on `(seq, index)` independently of transport).
+            0-based position of this event among those of its entry, which
+            come in `extractEvents` order (e.g. a transfer's sender and
+            receiver `balanceChanged`).
         type:
           type: string
           description: Event-type name from the abi.md §11A.5 registry (frozen tags 0..30; the retired tags are never emitted).
@@ -1039,26 +1049,17 @@ components:
       properties:
         error:
           type: string
-          enum: [truncated, lag_exceeded, server_shutdown, behind, decode_error]
+          enum: [server_shutdown, read_failed]
           description: >-
-            `truncated` (resume predates upstream history), `lag_exceeded` /
-            `server_shutdown` (abi.md §11.2), `behind` (resume predates the
-            gateway's fan-out ring — catch up via `GET /events`, then
-            reconnect), or `decode_error` (a known-tag event payload failed to
-            decode — corruption; the gateway fails closed rather than skip or
-            mislabel it). All are followed by stream close.
-        oldestSeq:
-          type: [string, "null"]
-          pattern: '^[0-9]+$'
-          description: >-
-            For `truncated`, the oldest resumable upstream seq; for `behind`,
-            the oldest seq currently in the gateway ring.
+            `server_shutdown`: the gateway is stopping; come back with the last
+            `id`. `read_failed`: its index could not be read. The stream ends
+            behind either.
 
     Info:
       type: object
       required:
-        [contractVersion, deploymentId, okAdmissionStage, submitProtocolVersion,
-         eventsProtocolVersion, indexerSeq, indexerSchemaVersion, actionCost]
+        [contractVersion, deploymentId, submitProtocolVersion,
+         indexerSeq, indexerSchemaVersion, actionCost]
       properties:
         contractVersion:
           type: string
@@ -1067,14 +1068,12 @@ components:
             document's info.version, which is the Knomosis release version).
             A consumer compares it with its pin and refuses to run on a
             mismatch.
-          examples: ["0.14.32"]
+          examples: ["0.14.37"]
         deploymentId: { type: string }
-        okAdmissionStage:
-          type: string
-          enum: [Received, LocallyAdmitted, Sequenced, Finalized]
         submitProtocolVersion: { type: integer, minimum: 1 }
-        eventsProtocolVersion: { type: integer, minimum: 1 }
-        indexerSeq: { $ref: '#/components/schemas/Cursor' }
+        indexerSeq:
+          description: The last final entry the index has.
+          $ref: '#/components/schemas/Cursor'
         indexerSchemaVersion:
           type: [integer, "null"]
           minimum: 1
@@ -1092,11 +1091,13 @@ components:
           description: Kernel implementation behind the host (e.g. PersistentKernel).
     Readiness:
       type: object
-      required: [ready, host, subscribe, indexer]
+      required: [ready, host, events, indexer]
       properties:
         ready: { type: boolean }
         host: { type: boolean }
-        subscribe: { type: boolean }
+        events:
+          type: boolean
+          description: Whether the host's live event stream is up, or none is configured.
         indexer: { type: boolean }
     Problem:
       type: object
@@ -1111,10 +1112,6 @@ components:
         knomosisReason:
           type: [string, "null"]
           description: Verdict reason string passed through when applicable.
-        oldestSeq:
-          type: [string, "null"]
-          pattern: '^[0-9]+$'
-          description: For truncated-cursor errors, the oldest resumable seq.
         retryAfterMs:
           type: [integer, "null"]
           minimum: 0

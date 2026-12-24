@@ -702,7 +702,7 @@ mod tests {
     };
     use crate::fixture::FixtureConfig;
     use crate::histogram::LatencySummary;
-    use knomosis_l1_ingest::action::Amount;
+    use knomosis_action::action::Amount;
     use std::path::PathBuf;
 
     /// Construct a baseline report with fixed values.

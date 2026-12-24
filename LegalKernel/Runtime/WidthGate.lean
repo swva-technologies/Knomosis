@@ -66,28 +66,28 @@ open LegalKernel.Bridge
 
 /-- **A crossing write is a no-op.**  Submitting an action that would
     push a field past its head leaves the replay exactly where it was:
-    same state, same log index, and nothing logged. -/
+    same state, same position, and nothing logged. -/
 @[api] theorem runtimeFold_skips_crossing (cfg : RuntimeConfig) (p : ReplayPoint)
-    (st : LedgerAction) (rest : List LedgerAction)
+    (pos : Nat) (st : LedgerAction) (rest : List (Nat × LedgerAction))
     (hcross : widthGate st.action p.state = false) :
-    runtimeFold cfg p (st :: rest) = runtimeFold cfg p rest ∧
-      runtimeFoldLogged cfg p (st :: rest) = runtimeFoldLogged cfg p rest := by
-  obtain ⟨e, he⟩ := runtimeStep_refused_of_width cfg p.state p.idx st hcross
+    runtimeFold cfg p ((pos, st) :: rest) = runtimeFold cfg p rest ∧
+      runtimeFoldLogged cfg p ((pos, st) :: rest) = runtimeFoldLogged cfg p rest := by
+  obtain ⟨e, he⟩ := runtimeStep_refused_of_width cfg p.state pos st hcross
   constructor
-  · simp only [runtimeFold, he]
-  · simp only [runtimeFoldLogged, he]
+  · simp only [runtimeFold, he, ite_self]
+  · simp only [runtimeFoldLogged, he, ite_self]
 
 /-- **An oversized action is a no-op**: one that encodes past
     `MAX_SIGNED_ACTION_BYTES` cannot have passed the width gate, so a
     stream that holds it reaches the state it reaches without it. -/
 @[api] theorem runtimeFold_skips_oversized (cfg : RuntimeConfig) (p : ReplayPoint)
-    (st : SignedAction) (rest : List LedgerAction)
+    (pos : Nat) (st : SignedAction) (rest : List (Nat × LedgerAction))
     (hsig : st.sig.size = wireSignatureSize)
     (hsize : Encoding.MAX_SIGNED_ACTION_BYTES
       < (Encoding.Encodable.encode (T := SignedAction) st).length) :
-    runtimeFold cfg p (st :: rest) = runtimeFold cfg p rest ∧
-      runtimeFoldLogged cfg p (st :: rest) = runtimeFoldLogged cfg p rest := by
-  refine runtimeFold_skips_crossing cfg p st rest ?_
+    runtimeFold cfg p ((pos, st.toLedger) :: rest) = runtimeFold cfg p rest ∧
+      runtimeFoldLogged cfg p ((pos, st.toLedger) :: rest) = runtimeFoldLogged cfg p rest := by
+  refine runtimeFold_skips_crossing cfg p pos st rest ?_
   show widthGate st.action p.state = false
   cases hgate : widthGate st.action p.state with
   | false => rfl

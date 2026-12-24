@@ -13,15 +13,15 @@
 use std::path::Path;
 use std::time::Duration;
 
-use knomosis_kernel_process::{
-    KernelCommand, KernelProcess, KernelProcessError, Query, Reply, Status, MAX_REQUEST_BYTES,
-};
+use knomosis_kernel_process::wire::{FollowRequest, Reply, Status, MAX_REQUEST_BYTES};
+use knomosis_kernel_process::{KernelCommand, KernelProcess, KernelProcessError, Query};
 
 /// What every script starts with: its frames, and how often it has run.
 const PRELUDE: &str = r#"
-ready() { printf '\000\000\000\011\000\000\000\000\000\000\000\000'; printf "\\00$1"; }
+zeros() { printf '\000\000\000\000\000\000\000'; }
+ready() { printf '\000\000\000\021\000'; zeros; printf "\\00$1"; zeros; printf '\007'; }
 request() { dd bs=1 count="$1" of=/dev/null 2>/dev/null; }
-accept() { printf '\000\000\000\001\000'; }
+accept() { printf '\000\000\000\002\0007'; }
 log=$2
 runs=$(cat "$log.runs" 2>/dev/null || echo 0)
 echo $((runs + 1)) > "$log.runs"
@@ -47,10 +47,12 @@ fn runs(dir: &Path) -> String {
     runs.trim().to_owned()
 }
 
+/// An action's entry is number 7, whether the kernel says so in its answer or
+/// when another one starts.
 fn accepted() -> Reply {
     Reply {
         status: Status::Ok,
-        text: String::new(),
+        text: "7".to_owned(),
     }
 }
 
@@ -81,7 +83,7 @@ fn a_hung_kernel_is_replaced() {
     command.flag([path]);
     command.request_timeout = Duration::from_millis(300);
     let kernel = KernelProcess::new(command);
-    let question = Query::StateRoot { idx: 0 };
+    let question = Query::StateRoot { position: 0 };
     for _ in 0..2 {
         assert!(matches!(
             kernel.query(question),
@@ -132,6 +134,31 @@ fn an_action_that_keeps_killing_the_kernel_is_given_up() {
     assert_eq!(runs(dir.path()), "2");
 }
 
+/// Following L1 can shorten the log.  The count a later death is judged by
+/// is the one the kernel gave with it.
+#[test]
+fn an_action_after_a_followed_turn_is_counted_from_there() {
+    let dir = tempfile::tempdir().unwrap();
+    let kernel = kernel(
+        dir.path(),
+        "ready $((5 - 2 * runs)); [ $runs = 0 ] && { request 21; \
+         printf '\\000\\000\\000\\006\\0001 0 2'; request FRAME; exit 1; }; request 1",
+    );
+    let nothing = FollowRequest {
+        turn: 0,
+        stop: 0,
+        lease: 60,
+        entries: Vec::new(),
+        posted: None,
+    };
+    assert_eq!(kernel.follow(&nothing.payload()).unwrap().text, "1 0 2");
+    // The next child has three entries: two and this action.
+    assert_eq!(kernel.submit(b"abc").unwrap(), accepted());
+    assert_eq!(runs(dir.path()), "2");
+    let not_a_turn = kernel.follow(b"abc").unwrap();
+    assert_eq!(not_a_turn.status, Status::Malformed);
+}
+
 /// Anything but frames is refused, at the start and later.
 #[test]
 fn babble_is_a_protocol_error() {
@@ -144,7 +171,7 @@ fn babble_is_a_protocol_error() {
         "ready 0; request 13; printf '\\000\\000\\000\\002\\000\\377'; request 1",
     ] {
         let kernel = kernel(dir.path(), script);
-        let result = kernel.query(Query::StateRoot { idx: 0 });
+        let result = kernel.query(Query::StateRoot { position: 0 });
         assert!(
             matches!(result, Err(KernelProcessError::Protocol(_))),
             "{script}: {result:?}"

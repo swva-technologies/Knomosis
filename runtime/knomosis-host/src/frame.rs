@@ -68,9 +68,7 @@
 //!
 //! The plan §RH-C.1 mentions `tokio-util`'s `LengthDelimitedCodec`
 //! as a reference; we hand-roll the parser instead to keep the
-//! dependency tree small and the audit surface narrow (the
-//! ingestor crate `knomosis-l1-ingest` made the same choice for its
-//! CBE encoder and HTTP submitter).
+//! dependency tree small and the audit surface narrow.
 
 use std::io::{self, Read, Write};
 use std::time::Instant;
@@ -720,9 +718,7 @@ pub fn encode_frame(payload: &[u8]) -> Result<Vec<u8>, WriteFrameError> {
 ///
 /// This is the **single source of truth** for the Rung-1 frame layout
 /// that wire clients use to emit hinted frames — the `knomosis-bench`
-/// harness calls it directly, and the `knomosis-l1-ingest` raw-TCP
-/// submitter (FQ.13a) byte-pins its hand-rolled framing against it.  The
-/// caller sends [`KNH2_PREAMBLE`] ONCE on connection open, then one of
+/// harness calls it.  The caller sends [`KNH2_PREAMBLE`] ONCE on connection open, then one of
 /// these per request.  Keeping the layout in one tested place means a
 /// client can never drift from the host's `read_hinted_frame`.
 ///

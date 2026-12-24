@@ -45,11 +45,13 @@ side lives in `solidity/test/CrossCheck/Framework.t.sol`.
 
 import LegalKernel.Bridge.HashAdaptor
 import LegalKernel.FaultProof.SmtProof
+import LegalKernel.Runtime.HexFormat
 import LegalKernel.Test.Framework
 import LegalKernel.Test.Property
 
 namespace LegalKernel.Test.Bridge.CrossCheck
 
+open LegalKernel.Runtime.HexFormat
 open LegalKernel.Test
 open LegalKernel.Test.Property
 
@@ -161,21 +163,9 @@ def Json.encodeIndented (j : Json) : String :=
 
 /-! ## Hex byte encoding -/
 
-/-- Convert a single nibble (0..15) to its lowercase hex character. -/
-def nibbleToHex (n : Nat) : Char :=
-  if n < 10 then Char.ofNat (n + '0'.toNat)
-  else Char.ofNat (n - 10 + 'a'.toNat)
-
-/-- Encode a `UInt8` as a 2-character lowercase hex string. -/
-def hexFromUInt8 (b : UInt8) : String :=
-  let n := b.toNat
-  String.ofList [nibbleToHex (n / 16), nibbleToHex (n % 16)]
-
 /-- Encode a `ByteArray` as a `0x`-prefixed lowercase hex string.
     Empty input encodes to `"0x"`. -/
-def hexFromBytes (bs : ByteArray) : String :=
-  -- Iterate via foldl over data: concise, terminates trivially.
-  "0x" ++ bs.toList.foldl (fun acc b => acc ++ hexFromUInt8 b) ""
+def hexFromBytes (bs : ByteArray) : String := "0x" ++ bytesHex bs
 
 /-- A tree proof's columns, one per member of the L1's proof struct: the
     siblings are 32 bytes each, the witnesses 64 (key, value digest). -/
@@ -186,57 +176,17 @@ def proofJson (p : LegalKernel.FaultProof.SmtMultiProof) : Json :=
     , ("witnessesHex", .str (hexFromBytes
         (p.witnesses.foldl (fun acc w => acc ++ w.1 ++ w.2) ByteArray.empty))) ]
 
-/-- The nibble value of a hex character, or `none` if it is not one. -/
-def nibbleFromHex (c : Char) : Option Nat :=
-  if '0' ≤ c ∧ c ≤ '9' then some (c.toNat - '0'.toNat)
-  else if 'a' ≤ c ∧ c ≤ 'f' then some (c.toNat - 'a'.toNat + 10)
-  else if 'A' ≤ c ∧ c ≤ 'F' then some (c.toNat - 'A'.toNat + 10)
-  else none
-
-/-- Decode a `0x`-prefixed hex string back to bytes — the inverse of
-    `hexFromBytes`.
-
-    The framework had an encoder and no decoder, which forced anything
-    that wanted to re-derive a value from a published fixture field to
-    either re-spell the producing computation (and drift from it) or
-    carry the raw bytes alongside the hex.  Both are worse than the
-    inverse.
-
-    Returns `none` on a missing prefix, an odd digit count, or a
-    non-hex character — a corpus field that does not decode is a corpus
-    bug, so the failure is surfaced rather than absorbed. -/
-def bytesFromHex (s : String) : Option ByteArray :=
-  if !s.startsWith "0x" then none
-  else
-    let digits := s.toList.drop 2
-    let rec loop : List Char → List UInt8 → Option (List UInt8)
-      | [], acc => some acc.reverse
-      | [_], _ => none          -- odd digit count
-      | hi :: lo :: rest, acc =>
-        match nibbleFromHex hi, nibbleFromHex lo with
-        | some h, some l => loop rest (UInt8.ofNat (h * 16 + l) :: acc)
-        | _, _ => none
-    (loop digits []).map (fun bs => ByteArray.mk bs.toArray)
+/-- `n` as `width` big-endian bytes, `0x`-prefixed. -/
+def hexFromNatBE (width n : Nat) : String :=
+  hexFromBytes ⟨((List.range width).reverse.map fun i => (n >>> (8 * i)).toUInt8).toArray⟩
 
 /-- Encode a `Nat` as a 32-byte big-endian hex string (256-bit
     uint).  Required for fixture compatibility with EVM's `bytes32`
     and `uint256`. -/
-def hexFromUint256BE (n : Nat) : String :=
-  let rec loop (i : Nat) (acc : String) : String :=
-    if i = 0 then acc
-    else
-      let byte := (n / (256 ^ (i - 1))) % 256
-      loop (i - 1) (acc ++ hexFromUInt8 (UInt8.ofNat byte))
-  "0x" ++ loop 32 ""
+def hexFromUint256BE (n : Nat) : String := hexFromNatBE 32 n
 
 /-- Encode a `UInt64` as a 8-byte big-endian hex string. -/
-def hexFromUInt64BE (n : UInt64) : String :=
-  let rec loop (i : Nat) (acc : String) : String :=
-    if i = 0 then acc
-    else
-      let byte := (n.toNat / (256 ^ (i - 1))) % 256
-      loop (i - 1) (acc ++ hexFromUInt8 (UInt8.ofNat byte))
-  "0x" ++ loop 8 ""
+def hexFromUInt64BE (n : UInt64) : String := hexFromNatBE 8 n.toNat
 
 /-! ## Fixture-file path resolution -/
 

@@ -165,26 +165,6 @@ theorem advance_append (verify : PublicKey → ByteArray → Signature → Bool)
 
 /-! ## The ledger's side -/
 
-/-- The action an entry holds, if any. -/
-def _root_.LegalKernel.Runtime.ListEntry.action? (record : List L1Deposit) (es : ExtendedState) :
-    ListEntry → Option LedgerAction
-  | .posted slots => (headResult postedCodec slots).map fun p => expandProjection es p
-  | .queued account action => some ⟨action, account, .queued⟩
-  | .deposit id => record[id]?.map (·.ledgerAction id)
-
-/-- What an entry does is what its action does. -/
-theorem run_eq_action (cfg : RuntimeConfig) (record : List L1Deposit) (es : ExtendedState)
-    (idx : Nat) (e : ListEntry) :
-    e.run cfg record es idx = ((e.action? record es).map (runOrSkip cfg es idx)).getD es := by
-  cases e with
-  | posted slots =>
-    simp only [ListEntry.run, slotStep, ListEntry.action?]
-    cases headResult postedCodec slots <;> rfl
-  | queued => rfl
-  | deposit id =>
-    simp only [ListEntry.run, ListEntry.action?]
-    cases record[id]? <;> rfl
-
 /-- **An anchored ledger's tree always has a node at its top**: it has a
     price for an action and an account with a key, and neither ever goes
     away. -/
@@ -235,14 +215,14 @@ theorem SegmentReady.step (cfg : RuntimeConfig) (record : List L1Deposit) {es : 
   have h_len : ∀ a, expectsNonce es a + (seg.length + 1) < 256 ^ 8 := h.nonces
   have h_still : SegmentReady es seg :=
     ⟨h.cells, h.bounds, h.anchored, h_tail, fun a => Nat.lt_of_succ_lt (h_len a)⟩
-  rw [run_eq_action]
+  rw [ListEntry.run_eq_action]
   cases e.action? record es with
   | none => exact h_still
   | some st =>
     simp only [Option.map_some, Option.getD_some, runOrSkip]
     split
     · next es' hok =>
-      have h_reach : RuntimeReachable cfg ⟨idx, es⟩ ⟨idx + 1, es'⟩ := .step st es' hok (.refl _)
+      have h_reach : RuntimeReachable cfg ⟨idx, es⟩ ⟨idx + 1, es'⟩ := .step idx st es' (Nat.le_refl _) hok (.refl _)
       have h_index : idx < 256 ^ 8 := h.index (idx, e) List.mem_cons_self
       have h_room : HeadRoom ⟨idx, es⟩ (idx + 1 - idx) := by
         rw [Nat.add_sub_cancel_left]

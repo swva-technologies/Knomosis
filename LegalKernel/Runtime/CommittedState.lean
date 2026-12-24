@@ -46,7 +46,7 @@ def CommittedState.root (cs : CommittedState) : ContentHash := cs.tree.hash
 
 /-- The post-state `es'` of `st`, its tree updated in the cells `st`
     writes. -/
-def CommittedState.advance (cs : CommittedState) (es' : ExtendedState) (st : SignedAction) :
+def CommittedState.advance (cs : CommittedState) (es' : ExtendedState) (st : LedgerAction) :
     CommittedState :=
   ⟨es', stepTree hashBytes cs.state es' st cs.tree⟩
 
@@ -57,11 +57,11 @@ theorem CommittedState.root_of (es : ExtendedState) :
 
 /-- The cells `st` writes in `es` and the cells `es` holds have distinct
     keys: no hash collision among the keys one step touches. -/
-def StepKeysDistinct (es : ExtendedState) (st : SignedAction) : Prop :=
+def StepKeysDistinct (es : ExtendedState) (st : LedgerAction) : Prop :=
   KeyInjectiveOn hashBytes (st.action.writeCellsAt es st.signer ++ stateCellTags es)
 
 /-- Advancing a state's own tree gives the post-state's own tree. -/
-theorem CommittedState.advance_of (es : ExtendedState) (st : SignedAction) (idx : Nat)
+theorem CommittedState.advance_of (es : ExtendedState) (st : LedgerAction) (idx : Nat)
     (h_keys : StepKeysDistinct es st) :
     (CommittedState.of es).advance (stepFunction es st idx) st = .of (stepFunction es st idx) :=
   congrArg (CommittedState.mk _) (stepTree_stateTree hashBytes_size es st idx h_keys)

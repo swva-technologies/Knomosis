@@ -158,6 +158,7 @@ def bootstrapVerifiesNonEmptyLogUnderItsDeploymentId : TestCase := {
         policy       := AuthorityPolicy.unrestricted
       , prevHash     := zeroHash
       , logIndex     := 0
+      , next         := 0
       , logPath      := path
       , deploymentId := deploymentId1 }
     -- One transfer, signed under deployment 1's domain.

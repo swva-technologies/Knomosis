@@ -346,6 +346,7 @@ def runGasPoolExample : IO UInt32 := do
       policy       := examplePolicy
     , prevHash     := zeroHash
     , logIndex     := 0
+    , next         := 0
     , logPath      := logPath
     , deploymentId := exampleDeploymentId }
   match (← processExampleSteps rs0 exampleSteps 0) with

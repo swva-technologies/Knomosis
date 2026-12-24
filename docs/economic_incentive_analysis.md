@@ -80,9 +80,8 @@ real L1 gas spent (§2.9 of the GP.8 plan).
   trust beyond the liveness trust already placed in the sequencer.**
 - **(IC-6)** A deployment should size `maxDrainPerAction` so that the *honest*
   reimbursement clears but the *worst-case* over-claim, at the claim
-  rate its operators would notice and stop, is an acceptable loss.  The v2 path (GP.8.5, receipt-verified) removes
-  the honour-system gap and should be prioritised before the pool holds
-  significant value.
+  rate its operators would notice and stop, is an acceptable loss.
+  Paying posters by rule (plan unit SQ.6) removes the honour system.
 
 ## 5. The AMM & disaster recovery
 
@@ -141,31 +140,21 @@ embedded L1 AMM was excised before any deployment existed, which
 
 | # | Risk | Status / recommendation |
 |---|------|--------------------------|
-| E-1 | **Parameter sizing is a deployment responsibility, not a proof.** Bonds, stakes, caps, fees are immutable constructor values; incentive-compatibility depends entirely on choosing them correctly. | **`docs/deployment_parameters.md`** is the per-parameter sizing guide (every immutable constructor value → its IC condition + guard + guidance); the **calibration harness is shipped** — `scripts/economic_simulation.py` turns IC-6 and IC-7 into numbers (what an attack on the claims costs, v1-vs-v2 pool over-payment). |
-| E-2 | **Single-sequencer trust** for liveness + the honour-system reimbursement. | Inherent to the v1 design; one honest watcher bounds *safety* loss; open sequencing (plan workstream SQ, adopted 2026-12-22) and v2 receipt-verified claims (GP.8.5) are the de-trusting path. |
+| E-1 | **Parameter sizing is a deployment responsibility, not a proof.** Bonds, stakes, caps, fees are immutable constructor values; incentive-compatibility depends entirely on choosing them correctly. | **`docs/deployment_parameters.md`** is the per-parameter sizing guide (every immutable constructor value → its IC condition + guard + guidance); the **calibration harness is shipped** — `scripts/economic_simulation.py` turns IC-7 into numbers (what an attack on the claims costs). |
+| E-2 | **Single-sequencer trust** for liveness + the honour-system reimbursement. | Inherent to the v1 design; one honest watcher bounds *safety* loss; open sequencing (plan workstream SQ, adopted 2026-12-22) and posters paid by rule (SQ.6) are the de-trusting path. |
 | E-3 | **Watchtower liveness** (IC-3) — safety degrades to "honest party must watch in time". | Operationally guarantee ≥1 independent observer; monitor how far settlement is behind. |
 | E-4 | **MEV / ordering.**  The sequencer orders L2 actions; the fair-queuing scheduler (FQ/GP.8 Track A) bounds *burst-starvation*, not value-extractive reordering. | Out of scope for the safety proofs; analyse per-deployment; document the ordering policy. |
-| E-5 | **No formal mechanism-design proof.**  The conditions are argued, not mechanised. | **Quantified** by `scripts/economic_simulation.py`: a deterministic simulation of the claims and the gas pool with `--assert` invariant checks (a green run confirms that IC-6 and IC-7 hold).  Not a *mechanised* proof (it is a numeric model, not a Lean theorem), but it removes the "invented numbers" gap E-1 warned of and is CI-runnable. |
+| E-5 | **No formal mechanism-design proof.**  The conditions are argued, not mechanised. | **Quantified** by `scripts/economic_simulation.py`: a deterministic simulation of the claims with `--assert` invariant checks (a green run confirms that IC-7 holds).  Not a *mechanised* proof (it is a numeric model, not a Lean theorem), but it removes the "invented numbers" gap E-1 warned of and is CI-runnable. |
 
 **Bottom line.**  The *safety* economics are sound and proven-bounded
 (loss is capped regardless of adversary behaviour).  The *liveness*
 economics reduce to standard optimistic-rollup assumptions (a funded,
 watching honest party) plus correct deployment-time parameter sizing.
-The two concrete pre-value priorities are now both addressed: **(a)** the
-deployment parameter envelope is quantified by
-`scripts/economic_simulation.py` (run it against your target gas price
-to size the bond and caps), and **(b)** the v2
-receipt-verified reimbursement (GP.8.5, `LegalKernel.Bridge.ReceiptVerifiedClaim`)
-is shipped — prioritise *enabling* it before the gas pool holds material
-value.
+`scripts/economic_simulation.py` quantifies the bond: run it against your
+target gas price.
 
 ## 7. Quantitative companion
 
 `scripts/economic_simulation.py` is the numeric counterpart to this
-document.  It models the mechanisms above and prints markdown tables: what
-false claims cost an attacker and a watcher, and the
-v1-honour-system vs v2-receipt-verified pool over-payment.  Run with no
-arguments it also asserts IC-6 and IC-7 (non-zero exit on any violation).
-A representative result: the v2 gate removes up to ~90 % of the v1
-worst-case pool over-payment when the sequencer's real L1 spend is a small
-fraction of the per-action cap.
+document.  It prints what false claims cost an attacker and a watcher, and
+exits non-zero if IC-7 does not hold.

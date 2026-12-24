@@ -671,8 +671,23 @@ dependencies = [
 ]
 
 [[package]]
+name = "knomosis-action"
+version = "0.14.37"
+dependencies = [
+ "hex",
+ "k256",
+ "knomosis-amount",
+ "knomosis-verify-secp256k1",
+ "proptest",
+ "serde",
+ "serde_json",
+ "sha3",
+ "thiserror",
+]
+
+[[package]]
 name = "knomosis-amount"
-version = "0.14.32"
+version = "0.14.37"
 dependencies = [
  "crypto-bigint",
  "proptest",
@@ -683,13 +698,13 @@ dependencies = [
 
 [[package]]
 name = "knomosis-bench"
-version = "0.14.32"
+version = "0.14.37"
 dependencies = [
+ "knomosis-action",
  "knomosis-amount",
  "knomosis-cli-common",
  "knomosis-host",
  "knomosis-kernel-process",
- "knomosis-l1-ingest",
  "serde",
  "serde_json",
  "sha3",
@@ -701,14 +716,13 @@ dependencies = [
 
 [[package]]
 name = "knomosis-blob"
-version = "0.14.32"
+version = "0.14.37"
 dependencies = [
  "blst",
  "c-kzg",
  "crypto-bigint",
  "hex",
  "rust_eth_kzg",
- "serde",
  "serde_json",
  "sha2 0.11.3",
  "thiserror",
@@ -716,7 +730,7 @@ dependencies = [
 
 [[package]]
 name = "knomosis-cli-common"
-version = "0.14.32"
+version = "0.14.37"
 dependencies = [
  "tempfile",
  "thiserror",
@@ -725,30 +739,23 @@ dependencies = [
 ]
 
 [[package]]
-name = "knomosis-event-subscribe"
-version = "0.14.32"
+name = "knomosis-event-stream"
+version = "0.14.37"
 dependencies = [
- "hex",
- "knomosis-cli-common",
- "proptest",
- "serde",
- "serde_json",
- "tempfile",
  "thiserror",
- "tracing",
- "tracing-subscriber",
 ]
 
 [[package]]
 name = "knomosis-gateway"
-version = "0.14.32"
+version = "0.14.37"
 dependencies = [
  "aws-lc-rs",
  "knomosis-amount",
  "knomosis-cli-common",
- "knomosis-event-subscribe",
+ "knomosis-event-stream",
  "knomosis-host",
  "knomosis-indexer",
+ "knomosis-l1",
  "knomosis-storage",
  "proptest",
  "rustls",
@@ -764,7 +771,7 @@ dependencies = [
 
 [[package]]
 name = "knomosis-gateway-bench"
-version = "0.14.32"
+version = "0.14.37"
 dependencies = [
  "knomosis-amount",
  "knomosis-bench",
@@ -782,7 +789,7 @@ dependencies = [
 
 [[package]]
 name = "knomosis-hash-keccak256"
-version = "0.14.32"
+version = "0.14.37"
 dependencies = [
  "cc",
  "hex",
@@ -792,10 +799,11 @@ dependencies = [
 
 [[package]]
 name = "knomosis-host"
-version = "0.14.32"
+version = "0.14.37"
 dependencies = [
  "knomosis-amount",
  "knomosis-cli-common",
+ "knomosis-event-stream",
  "knomosis-kernel-process",
  "proptest",
  "rustls",
@@ -808,12 +816,13 @@ dependencies = [
 
 [[package]]
 name = "knomosis-indexer"
-version = "0.14.32"
+version = "0.14.37"
 dependencies = [
  "hex",
  "k256",
  "knomosis-amount",
  "knomosis-cli-common",
+ "knomosis-event-stream",
  "knomosis-storage",
  "proptest",
  "serde",
@@ -827,38 +836,36 @@ dependencies = [
 
 [[package]]
 name = "knomosis-kernel-process"
-version = "0.14.32"
+version = "0.14.37"
 dependencies = [
+ "hex",
  "tempfile",
  "thiserror",
  "tracing",
 ]
 
 [[package]]
-name = "knomosis-l1-ingest"
-version = "0.14.32"
+name = "knomosis-l1"
+version = "0.14.37"
 dependencies = [
  "hex",
- "k256",
- "knomosis-amount",
+ "knomosis-action",
+ "knomosis-blob",
  "knomosis-cli-common",
+ "knomosis-event-stream",
  "knomosis-host",
  "knomosis-kernel-process",
- "knomosis-verify-secp256k1",
  "proptest",
- "serde",
  "serde_json",
  "sha3",
  "tempfile",
  "thiserror",
  "tracing",
- "tracing-subscriber",
- "zeroize",
 ]
 
 [[package]]
 name = "knomosis-storage"
-version = "0.14.32"
+version = "0.14.37"
 dependencies = [
  "knomosis-amount",
  "proptest",
@@ -870,7 +877,7 @@ dependencies = [
 
 [[package]]
 name = "knomosis-verify-secp256k1"
-version = "0.14.32"
+version = "0.14.37"
 dependencies = [
  "cc",
  "hex",

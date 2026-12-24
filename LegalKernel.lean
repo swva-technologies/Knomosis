@@ -79,20 +79,16 @@ Phase status:
     EIP-712 typed-data wrap).  All three are non-TCB; the
     binding's correctness is a deployment-level trust assumption.
   * Ethereum Workstream B (identity and authority):
-    three new Lean-side modules (`Bridge/{AddressBook, BridgeActor,
-    Ingest}`) wiring Ethereum's address-based identity model into
+    two Lean-side modules (`Bridge/{AddressBook, BridgeActor}`) wiring Ethereum's address-based identity model into
     Knomosis's `KeyRegistry`.  Adds the `EthAddress = Fin (2^160)`
     type with BE-byte conversion; the `AddressBook` structure with
     forward / reverse maps and `Consistent` invariant; the
     `bridgeActor : ActorId := 0` reservation and `bridgePolicy`
-    `AuthorityPolicy`; the `L1Event` inductive and `ingest`
-    function translating L1 events into `UnsignedBridgeAction`
-    envelopes for the runtime adaptor to sign.  Adds the
+    `AuthorityPolicy`.  Adds the
     `Action.registerIdentity (actor : ActorId) (pk : PublicKey)`
     constructor at frozen index 12 — the bridge-authored first-
-    time-registration analogue of `replaceKey`.  Eight new
-    headline theorems (§12.7 + §12.8 + §12.9) span the address-
-    book invariant, the L1-translation locality, and the bridge-
+    time-registration analogue of `replaceKey`.  Its theorems
+    (§12.7 + §12.9) span the address-book invariant and the bridge-
     actor authorization predicate.  All Workstream-B modules are
     non-TCB.
   * Ethereum Workstream C (current; bridge laws): three new
@@ -228,6 +224,7 @@ import LegalKernel.Runtime.GovernanceReachable
 import LegalKernel.Runtime.Replay
 import LegalKernel.Runtime.EventStream
 import LegalKernel.Runtime.History
+import LegalKernel.Runtime.Follow
 import LegalKernel.Runtime.LogQuery
 import LegalKernel.Runtime.Serve
 import LegalKernel.Runtime.CommittedState
@@ -243,7 +240,6 @@ import LegalKernel.Bridge.InboxSchedule
 import LegalKernel.Bridge.Seats
 import LegalKernel.Bridge.Inbox
 import LegalKernel.Bridge.AmmMath
-import LegalKernel.Bridge.Ingest
 import LegalKernel.Bridge.State
 import LegalKernel.Bridge.Admissible
 import LegalKernel.Bridge.Accounting
@@ -269,12 +265,6 @@ import LegalKernel.Bridge.PolicyTables
 -- balance cannot have decreased by more than `n × maxDrainPerActionEth`.
 import LegalKernel.Bridge.PoolDrainBound
 import LegalKernel.Bridge.RuntimePoolDrain
--- Workstream GP.8.5 (Track B v2) — the receipt-verified sequencer-
--- reimbursement gate: an L1 gas-receipt witness binds the claimed
--- amount to a real, verified L1 expenditure, so an admitted claim is
--- bounded by `min(cap, L1 wei cost)` rather than the GP.7.2 cap alone.
--- Non-TCB; introduces the `l1GasReceiptVerifier` opaque (axiom-clean).
-import LegalKernel.Bridge.ReceiptVerifiedClaim
 import LegalKernel.Bridge.WithdrawalRoot
 import LegalKernel.Bridge.WithdrawalProof
 -- The fault proof: the state's cells and their tree, the per-action
@@ -332,6 +322,6 @@ namespace LegalKernel
     Lives outside `LegalKernel.Kernel` so that the trusted-core file
     contains only the §4.12 listing — the TCB audit tool can therefore
     enumerate `Kernel.lean` without seeing convenience constants. -/
-def kernelVersion : String := "0.14.32"
+def kernelVersion : String := "0.14.37"
 
 end LegalKernel

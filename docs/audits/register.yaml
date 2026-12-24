@@ -411,7 +411,7 @@
   status: closed
   owner: SB.9
   evidence:
-    - test: runtime/knomosis-l1-ingest/src/main.rs::materialise-deposits
+    - test: runtime/knomosis-l1/tests/production_kernel.rs::keys_and_budget_come_from_l1
 
 - id: A19-m-16
   source: docs/audits/19-findings-and-followups.md#m-16
@@ -918,8 +918,8 @@
   status: closed
   owner: G4
   evidence:
-    - test: runtime/knomosis-gateway/src/events/fanout/ring.rs::a_gap_makes_a_spanning_cursor_behind_not_in_window
-    - note: "The mux reports a TRUNCATED range to the ring (note_gap), so a cursor below the hole is Behind"
+    - test: runtime/knomosis-gateway/tests/integration.rs::final_events_are_paged_and_live_ones_read
+    - note: "The ring and its truncated histories are deleted (OP.1b): the final events are stored without end and paged from the database, so there is no gap to report"
 
 - id: A22-26
   source: docs/audits/22-full-codebase-sweep.md#verified-findings-verifier-severity-critical-first
@@ -928,8 +928,8 @@
   status: closed
   owner: G4
   evidence:
-    - test: runtime/knomosis-gateway/src/events/subscribe.rs::lag_and_shutdown_reconnect_from_last_delivered
-    - note: "LagExceeded/ServerShutdown only advance resume_from (max), never to the live-tail sentinel"
+    - test: runtime/knomosis-gateway/src/index.rs::a_broken_stream_keeps_its_readers
+    - note: "The subscriber and its live-tail sentinel are deleted (OP.1b): a page comes from the database, and the live stream starts from the last final entry it holds"
 
 - id: A22-27
   source: docs/audits/22-full-codebase-sweep.md#verified-findings-verifier-severity-critical-first
@@ -993,8 +993,7 @@
   status: closed
   owner: RH-B
   evidence:
-    - test: runtime/knomosis-l1-ingest/src/source.rs::logs_in_block_by_hash_returns_empty_for_other_contract
-    - note: "The JSON-RPC log fetch drops a log whose emitting address is not the watched contract"
+    - test: runtime/knomosis-l1/tests/inbox_log.rs::logs_of_another_contract_are_refused
 
 - id: A22-33
   source: docs/audits/22-full-codebase-sweep.md#verified-findings-verifier-severity-critical-first
@@ -1166,9 +1165,8 @@
   status: closed
   owner: CK.6
   evidence:
-    - file: runtime/knomosis-gateway/src/events/fanout/mux.rs
-    - test: runtime/knomosis-gateway/src/events/fanout/mux.rs::a_drop_inside_group_one_replays_from_the_oldest_not_the_live_tail
-    - test: runtime/knomosis-gateway/src/events/fanout/mux.rs::a_replay_that_no_longer_starts_at_group_one_is_reported_as_a_gap
+    - test: runtime/knomosis-gateway/src/index.rs::a_broken_stream_keeps_its_readers
+    - note: "The mux, the ring and the sentinel are deleted (OP.1b): 0 is before the first entry and nothing else"
 
 - id: A22-49
   source: docs/audits/22-full-codebase-sweep.md#second-verification-pass--the-remainder
@@ -1177,10 +1175,8 @@
   status: closed
   owner: CK.6
   evidence:
-    - file: runtime/knomosis-gateway/src/events/fanout/ring.rs
-    - test: runtime/knomosis-gateway/src/events/fanout/mux.rs::two_subscriptions_lose_no_record_when_one_joins_ahead
-    - test: runtime/knomosis-gateway/src/events/fanout/ring.rs::dedup_is_by_the_set_of_held_cursors
-    - test: runtime/knomosis-gateway/src/events/fanout/ring.rs::a_stream_that_has_not_seen_the_newest_record_cannot_extend_the_ring
+    - test: runtime/knomosis-gateway/src/index.rs::a_view_is_what_the_indexer_would_have
+    - note: "The gateway has one stream of the host, so nothing is merged (OP.1b)"
 
 - id: A22-50
   source: docs/audits/22-full-codebase-sweep.md#second-verification-pass--the-remainder
@@ -1189,8 +1185,8 @@
   status: closed
   owner: CK.6
   evidence:
-    - file: runtime/knomosis-gateway/src/events/fanout/ring.rs
-    - test: runtime/knomosis-gateway/src/events/fanout/ring.rs::the_byte_budget_evicts_beside_the_record_cap
+    - test: runtime/knomosis-gateway/src/index.rs::a_changed_list_leaves_what_is_stored
+    - note: "The ring is deleted (OP.1b): the live part holds only the entries that are not final"
 
 - id: A22-51
   source: docs/audits/22-full-codebase-sweep.md#second-verification-pass--the-remainder
@@ -1199,8 +1195,8 @@
   status: closed
   owner: CK.6
   evidence:
-    - file: runtime/knomosis-gateway/src/events/fanout/ring.rs
-    - test: runtime/knomosis-gateway/src/events/fanout/ring.rs::records_after_is_a_strict_suffix
+    - test: runtime/knomosis-gateway/src/index.rs::a_view_is_what_the_indexer_would_have
+    - note: "The ring is deleted (OP.1b): a client reads the live part from its own place on"
 
 - id: A22-52
   source: docs/audits/22-full-codebase-sweep.md#second-verification-pass--the-remainder
@@ -1386,8 +1382,8 @@
   status: closed
   owner: BD.2a
   evidence:
-    - file: runtime/knomosis-l1-ingest/src/events.rs
-    - note: "Found while adding the 33-byte key check. decode_event compresses the point (checked against k256 for both parities) and refuses any other length"
+    - test: runtime/knomosis-l1/tests/production_kernel.rs::keys_and_budget_come_from_l1
+    - note: "Found while adding the 33-byte key check. A user now queues a replaceKey with the compressed key in the L1 inbox, and the width gate refuses any other length"
 
 - id: REM-03
   source: docs/planning/remediation_plan.md

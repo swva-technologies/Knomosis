@@ -353,7 +353,7 @@ mod handshake_tests {
     use std::time::Duration;
 
     use super::{accept_loop, build_server_config, reload_server_config, SharedConfig};
-    use crate::config::{AdmissionStage, Config, SseConfig, TlsConfig};
+    use crate::config::{Config, TlsConfig};
     use crate::state::AppState;
 
     /// The bearer token the test `AppState` accepts.
@@ -503,26 +503,10 @@ mod handshake_tests {
             std::fs::set_permissions(&token_path, std::fs::Permissions::from_mode(0o600)).unwrap();
         }
         let config = Config {
-            listen: "127.0.0.1:0".parse().unwrap(),
             max_connections: 64,
-            indexer_db: None,
-            action_cost: 1,
             deployment_id: "knx-tls".to_string(),
-            ok_admission_stage: AdmissionStage::Finalized,
-            host_addr: None,
-            event_subscribe_addr: None,
             auth_token_file: Some(token_path),
-            rate_limit_rps: 0,
-            host_pool_size: 8,
-            host_max_inflight: 8,
-            request_deadline_ms: 5000,
-            idempotency_ttl_secs: 0,
-            cors_origin: None,
-            log_format: crate::config::LogFormat::Json,
-            dev: false,
-            upstream_subscriptions: 1,
-            sse: SseConfig::default(),
-            tls: None,
+            ..Config::test_default()
         };
         Arc::new(AppState::new(config).expect("build AppState"))
     }
@@ -807,7 +791,7 @@ mod handshake_tests {
             "100 Continue precedes the final response:\n{et}"
         );
 
-        // An SSE stream with no fan-out configured → 503 events-unavailable.
+        // An SSE stream with no events upstream configured → 503 events-unavailable.
         let stream = request(
             server.addr,
             &ca,

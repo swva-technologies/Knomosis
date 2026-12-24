@@ -74,8 +74,8 @@
 //!
 //! ## Why std::sync::Mutex rather than tokio::sync::Mutex
 //!
-//! The workspace consistently avoids an async runtime (matches
-//! knomosis-host / knomosis-l1-ingest / knomosis-event-subscribe).  The
+//! The workspace consistently avoids an async runtime (like
+//! knomosis-host).  The
 //! storage layer runs inside a synchronous worker thread; a
 //! `std::sync::Mutex` is the right primitive.
 
@@ -535,8 +535,7 @@ impl SqliteStorage {
     /// Lock poisoning: a previous holder panicked while holding
     /// the mutex.  We recover by extracting the inner guard —
     /// the connection itself is fine; only the panicking
-    /// operation is suspect.  Mirrors the knomosis-host /
-    /// knomosis-event-subscribe pattern.
+    /// operation is suspect.  knomosis-host does the same.
     fn lock(&self) -> std::sync::MutexGuard<'_, Connection> {
         self.conn.lock().unwrap_or_else(|p| p.into_inner())
     }
@@ -731,7 +730,7 @@ fn scan_with_conn(conn: &Connection, prefix: &[u8]) -> Result<KeyValuePairs, Sto
         return scan_all(conn);
     }
     match next_prefix(prefix) {
-        Some(upper) => scan_two_bound(conn, prefix, &upper),
+        Some(upper) => scan_two_bound(conn, prefix, &upper, None),
         None => scan_lower_bound_filtered(conn, prefix),
     }
 }
@@ -761,21 +760,24 @@ fn scan_all(conn: &Connection) -> Result<KeyValuePairs, StorageError> {
 }
 
 /// Path 2: prefix has a successor — use `WHERE key >= prefix AND
-/// key < upper` (the fast, index-friendly form).
+/// key < upper` (the fast, index-friendly form), up to `limit` rows.
 fn scan_two_bound(
     conn: &Connection,
     prefix: &[u8],
     upper: &[u8],
+    limit: Option<usize>,
 ) -> Result<KeyValuePairs, StorageError> {
+    // To SQLite a negative limit is none.
+    let limit = limit.map_or(-1, |limit| i64::try_from(limit).unwrap_or(i64::MAX));
     let mut stmt = conn
         .prepare_cached(
             "SELECT key, value FROM kv \
              WHERE key >= ?1 AND key < ?2 \
-             ORDER BY key ASC",
+             ORDER BY key ASC LIMIT ?3",
         )
         .map_err(|e| StorageError::Backend(format!("prepare scan: {e}")))?;
     let mut rows = stmt
-        .query(params![prefix, upper])
+        .query(params![prefix, upper, limit])
         .map_err(|e| StorageError::Backend(format!("execute scan: {e}")))?;
     let mut out = Vec::new();
     while let Some(row) = rows
@@ -917,20 +919,22 @@ impl SqliteSnapshot<'_> {
     }
 }
 
+impl SqliteSnapshot<'_> {
+    /// The connection, while the snapshot holds it.
+    fn conn(&self) -> Result<&Connection, StorageError> {
+        match &self.guard {
+            Some(guard) if !self.ended => Ok(guard),
+            _ => Err(StorageError::Invalidated {
+                reason: "snapshot has been released".to_string(),
+            }),
+        }
+    }
+}
+
 impl StorageSnapshot for SqliteSnapshot<'_> {
     fn get(&self, key: &[u8]) -> Result<Option<Vec<u8>>, StorageError> {
-        if self.ended {
-            return Err(StorageError::Invalidated {
-                reason: "snapshot has been released".to_string(),
-            });
-        }
-        let guard = self
-            .guard
-            .as_ref()
-            .ok_or_else(|| StorageError::Invalidated {
-                reason: "snapshot guard missing".to_string(),
-            })?;
-        let mut stmt = guard
+        let mut stmt = self
+            .conn()?
             .prepare_cached("SELECT value FROM kv WHERE key = ?1")
             .map_err(|e| StorageError::Backend(format!("prepare snapshot get: {e}")))?;
         let value: Option<Vec<u8>> = stmt
@@ -941,18 +945,11 @@ impl StorageSnapshot for SqliteSnapshot<'_> {
     }
 
     fn scan(&self, prefix: &[u8]) -> Result<KeyValuePairs, StorageError> {
-        if self.ended {
-            return Err(StorageError::Invalidated {
-                reason: "snapshot has been released".to_string(),
-            });
-        }
-        let guard = self
-            .guard
-            .as_ref()
-            .ok_or_else(|| StorageError::Invalidated {
-                reason: "snapshot guard missing".to_string(),
-            })?;
-        scan_with_conn(guard, prefix)
+        scan_with_conn(self.conn()?, prefix)
+    }
+
+    fn range(&self, from: &[u8], to: &[u8], limit: usize) -> Result<KeyValuePairs, StorageError> {
+        scan_two_bound(self.conn()?, from, to, Some(limit))
     }
 }
 
@@ -1379,6 +1376,26 @@ mod tests {
         // After dropping, writes resume.
         s.put(b"k", b"v2").unwrap();
         assert_eq!(s.get(b"k").unwrap(), Some(b"v2".to_vec()));
+    }
+
+    /// A range has both of its ends and its limit.
+    #[test]
+    fn snapshot_range() {
+        let s = SqliteStorage::open_in_memory().unwrap();
+        for key in [1u8, 2, 3, 4] {
+            s.put(&[key], &[key]).unwrap();
+        }
+        let snap = s.snapshot().unwrap();
+        for (from, to, limit, found) in [
+            (2, 4, 9, &[2, 3][..]),
+            (2, 4, 1, &[2]),
+            (4, 9, 9, &[4]),
+            (3, 3, 9, &[]),
+        ] {
+            let pairs = snap.range(&[from], &[to], limit).unwrap();
+            let expected: Vec<_> = found.iter().map(|k| (vec![*k], vec![*k])).collect();
+            assert_eq!(pairs, expected);
+        }
     }
 
     /// Snapshot `scan` returns the pinned view.

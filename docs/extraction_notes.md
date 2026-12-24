@@ -68,7 +68,7 @@ The runtime's content-hash function (`Runtime.Hash.hashBytes` /
 `hashStream`) is built on the `opaque` digests `hashDigest` /
 `hashStreamDigest` (remediation unit HP.1), which carry documented C
 ABI symbol names: `knomosis_hash_bytes` and `knomosis_hash_stream`
-(plus `knomosis_hash_identifier`).  See `docs/abi.md §11`.  Their
+(plus `knomosis_hash_identifier`).  See `docs/abi.md §12`.  Their
 result type `Digest` pairs the bytes with a proof that there are 32
 of them; the proof is erased, so the ABI is a plain `ByteArray`.
 
@@ -188,17 +188,12 @@ name the precise swap-points and consuming theorems.
   * **Lean swap-point.**  Not a Lean opaque; surfaces as the
     confirmation-depth parameter consumed by
     `Bridge.Finalisation.isFinalised`
-    (`LegalKernel/Bridge/Finalisation.lean`) and the L1
-    ingestor's `--confirmation-depth` operator knob.
+    (`LegalKernel/Bridge/Finalisation.lean`).
   * **Production runtime adaptor.**
-    `runtime/knomosis-l1-ingest::reorg::ReorgWindow` (Workstream
-    RH-B) implements a sliding-window re-org tracker; logs are
-    fetched by **block hash** (EIP-234's
-    `eth_getLogs.blockHash` parameter), not by number, so an
-    L1 re-org racing the header→logs sequence resolves to a
-    typed error rather than wrong-fork logs being processed.
-    Deep re-orgs (depth > window) surface as
-    `WatcherError::Reorg` and halt the daemon loudly.
+    `runtime/knomosis-l1` reads a turn's entries when the turn opens,
+    at least 64 blocks after L1 fixed them.  If L1 dropped one of
+    them after that, following the turn again cuts the log there
+    (`Runtime.History.follow`).
   * **L1 contract surface.**
     `KnomosisBridge.submitStateRoot(...)` accepts only
     sequencer-attested state roots; `withdrawWithProof(...)`
@@ -209,7 +204,7 @@ name the precise swap-points and consuming theorems.
     (E-D.3 monotonicity) and the cross-stack finalisation
     invariant in `solidity/test/KnomosisBridge.t.sol`.
   * **Originating workstream.**  Workstream D.3 (finalisation
-    policy); operational mitigation in Workstream RH-B.
+    policy); operational mitigation in plan unit DA.6c.
   * **Failure mode.**  A finality violation (re-org deeper
     than `N`) cannot retroactively undo a redeemed withdrawal
     because L1 redemption is itself an L1 transaction subject
@@ -426,7 +421,7 @@ lane (`ci-rust.yml`):
     `docs/abi.md` §10.  QUIC, named in the original WU sketch,
     was not pursued.
   * **Rust event subscription protocol (WU 5.7)** — shipped as
-    `knomosis-event-subscribe` (RH-D); wire format in
+    `knomosis-host --events-listen`; wire format in
     `docs/abi.md` §11.
   * **SQLite indexer (WU 5.8)** — shipped as `knomosis-indexer`
     (RH-E.1) over the `knomosis-storage` abstraction (RH-E.0).
@@ -438,18 +433,7 @@ lane (`ci-rust.yml`):
 These remain *interop* deliverables: the in-Lean kernel + runtime
 is fully functional and end-to-end-tested without them.
 
-## 9. Replaying a log without checking it
-
-`FaultProof.stepReplay` (`FaultProof/ProductionApply.lean`) applies
-`stepFunction` to each entry and skips the chain, admissibility and
-post-hash checks of `Runtime/Replay.lean`'s `replay`.  This is
-intentional: the fault proof judges logs whose admissibility is the
-question.  The step is a no-op where the runtime would have refused, so
-the result is always a well-defined state, and on a log the runtime
-wrote it is the runtime's own state
-(`Runtime.stepReplay_runtimeFoldLogged`).
-
-## 10. Ethereum Workstream notes
+## 9. Ethereum Workstream notes
 
 The Ethereum-integration Workstreams A – D add modules under
 `LegalKernel/Bridge/` and a new CLI subcommand
@@ -484,7 +468,7 @@ same Lean → LLVM pipeline as the base kernel:
     implementations.  CI runs both `lake test` and
     `forge test` on every PR.
 
-## 11. Workstream-LP and Lex notes
+## 10. Workstream-LP and Lex notes
 
 **Workstream LP (actor-scoped policies)** lands the
 `LocalPolicy` data layer (`Authority/LocalPolicy.lean`,
@@ -512,7 +496,7 @@ tooling is `opaque`-bearing or introduces new axioms.  The
 medium between the macro and the codegen binary; they are
 checked into the repository for deterministic CI behaviour.
 
-## 12. References
+## 11. References
 
   * Genesis Plan §11.3 (Extraction Targets)
   * Genesis Plan §12 WU 5.9 (Extraction Notes — this document)

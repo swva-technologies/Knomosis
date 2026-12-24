@@ -182,19 +182,19 @@ def apiPins : TestCase := {
     let _ : ∀ (cfg : RuntimeConfig) (bridged : List ResourceId) (t : PolicyTable),
         cfg.policy = t.toPolicy → BridgeBackedPolicy bridged t →
           ∀ (genesis : ExtendedState), BridgeGenesisOk bridged genesis →
-            ∀ (log : List LedgerAction), BridgeGenesisOk bridged (runtimeReplay cfg genesis log) :=
+            ∀ (log : List (Nat × LedgerAction)), BridgeGenesisOk bridged (runtimeReplay cfg genesis log) :=
       @bridgeGenesisOk_runtimeReplay
     let _ : ∀ (cfg : RuntimeConfig) (bridged : List ResourceId) (t : PolicyTable),
         cfg.policy = t.toPolicy → BridgeBackedPolicy bridged t →
           ∀ (genesis : ExtendedState), BridgeGenesisOk bridged genesis →
-            ∀ (log : List LedgerAction) (r : ResourceId), r ∈ bridged →
+            ∀ (log : List (Nat × LedgerAction)) (r : ResourceId), r ∈ bridged →
               totalWithdrawn (runtimeReplay cfg genesis log) r ≤
                 totalDeposited (runtimeReplay cfg genesis log) r :=
       @chain_solvent
     let _ : ∀ (cfg : RuntimeConfig) (bridged : List ResourceId) (t : PolicyTable),
         cfg.policy = t.toPolicy → BridgeBackedPolicy bridged t →
           ∀ (genesis : ExtendedState), BridgeGenesisOk bridged genesis →
-            ∀ (log : List LedgerAction) (r : ResourceId), r ∈ bridged →
+            ∀ (log : List (Nat × LedgerAction)) (r : ResourceId), r ∈ bridged →
               let es := runtimeReplay cfg genesis log
               totalDeposited es r = totalWithdrawn es r + bridgeEscrowBalance es r :=
       @chain_accounting_equation
