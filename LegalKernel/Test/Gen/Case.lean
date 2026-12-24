@@ -43,12 +43,13 @@ usually the expected one; the signature usually passes `mockVerify`.
 The policy table is the binary's own, for the gas pool and the AMM
 reserve, or one with a rule drawn against the action, so that every
 refusal of a table is exercised too.  A room
-action is usually drawn from those the rooms accept in the case's turn.
+or swap action is usually drawn from those the rooms or the swap rounds
+accept in the case's turn.
 
 **Well-formedness.**  `wellFormed` is what the runtime maintains and
 the commitment assumes: every balance and bridge amount is under
 `Laws.maxAmount`, every pending withdrawal sits at its own id below
-`nextWdId`, every room record fits its encoding.  The distribution test checks every generated state
+`nextWdId`, every room and swap record fits its encoding.  The distribution test checks every generated state
 against it.
 -/
 
@@ -206,6 +207,43 @@ def genGovernance : Gen Governance.GovernanceState := do
               g := { g with votes := g.votes.insert ((room, number), a) choice }
   pure g
 
+/-- What a round of small amounts has collected. -/
+def genRound : Gen Swaps.Round := do
+  pure ⟨← range 990 4000, ← range 990 4000, ← range 0 30, ← range 0 30⟩
+
+/-- Swaps part way through: a pool in one of the first rounds, whose
+    running round started from what the reserve of `base` does not owe, and
+    unpaid orders of it and of earlier rounds. -/
+def genSwaps (base : State) : Gen Swaps.SwapState := do
+  if ← chance 1 6 then return .empty
+  let last ← range 0 5
+  -- A debt: usually enough for its orders, sometimes none or within two of
+  -- the largest that fits.
+  let debt := weighted (range 0 60)
+    [(4, range 0 60), (2, pure 0), (2, do pure (Laws.maxAmount - 1 - (← below 3)))]
+  let owedX ← debt
+  let owedY ← debt
+  let own (r : ResourceId) (owed : Amount) : Amount :=
+    let part := getBalance base r ammReserveActor - owed
+    if part < Swaps.sizeLimit then part else 0
+  let running : Swaps.Round :=
+    { x := own 0 owedX, y := own 1 owedY
+      tx := ← range 0 12, ty := ← range 0 12 }
+  let round ← weighted (pure running) [(4, pure running), (1, pure .zero), (2, genRound)]
+  let mut s : Swaps.SwapState :=
+    { Swaps.SwapState.empty with pool := some { number := UInt64.ofNat last, round, owedX, owedY } }
+  for n in List.range (last + 1) do
+    if ← chance 2 3 then
+      let number := UInt64.ofNat n
+      let orders ← weighted (range 1 3) [(5, range 1 3), (1, pure (2 ^ 64 - 1))]
+      let collected ← if n = last then pure round else genRound
+      s := { s with rounds := s.rounds.insert number ⟨collected, UInt64.ofNat orders⟩ }
+      for r in ([0, 1] : List ResourceId) do
+        for a in actors do
+          if ← chance 1 3 then
+            s := { s with orders := s.orders.insert ((number, r), a) ⟨← range 0 30⟩ }
+  pure s
+
 /-! ## States -/
 
 /-- A pre-state.  Each sub-state map is filled sparsely over the
@@ -220,10 +258,10 @@ def genState : Gen ExtendedState := do
   for a in gasPoolActor :: actors.drop 3 do
     if ← chance 1 2 then
       base := setBalance base 0 a (weiPerBudgetUnit * (← range 1 12) + (← below 3))
-  -- The AMM reserve usually holds liquidity above the swap floor.
+  -- The reserve usually holds more than a round needs to start.
   if ← chance 3 4 then
     for r in resources do
-      base := setBalance base r ammReserveActor (← range AmmMath.minimumLiquidity 3000)
+      base := setBalance base r ammReserveActor (← range 1000 4000)
   for r in resources do
     for room in rooms do
       if ← chance 3 4 then
@@ -255,18 +293,22 @@ def genState : Gen ExtendedState := do
           amount := ← range 1 40, maxFee := ← range 0 40,
           position := ← range 0 20, wdId := w }
   pure { base, nonces, registry, bridge := { consumed, pending, nextWdId }, localPolicies := policies, budgets,
-         governance := ← genGovernance }
+         governance := ← genGovernance, swaps := ← genSwaps base }
 
 /-- What the runtime keeps true of every state and the commitment
     relies on: balances and bridge amounts under `Laws.maxAmount`, room
-    records that fit their encoding, and every pending withdrawal stored at its own id below `nextWdId`. -/
+    and swap records that fit their encoding, and every pending withdrawal
+    stored at its own id below `nextWdId`. -/
 def wellFormed (es : ExtendedState) : Bool :=
   es.base.balances.toList.all (fun p => p.2.toList.all (fun q => decide (q.2 < Laws.maxAmount))) &&
   es.bridge.consumed.toList.all (fun p => decide (p.2.amount < Laws.maxAmount)) &&
   es.bridge.pending.toList.all (fun p =>
     decide (p.1 < es.bridge.nextWdId ∧ p.2.wdId = p.1 ∧ p.2.amount < Laws.maxAmount)) &&
   es.governance.rooms.toList.all (fun p => decide (Encoding.Room.fieldsBounded p.2)) &&
-  es.governance.proposals.toList.all (fun p => decide (Encoding.Effect.fieldsBounded p.2.effect))
+  es.governance.proposals.toList.all (fun p => decide (Encoding.Effect.fieldsBounded p.2.effect)) &&
+  es.swaps.pool.all (fun p => decide (Encoding.Round.fieldsBounded p.round ∧ p.fits)) &&
+  es.swaps.rounds.toList.all (fun p => decide (Encoding.Round.fieldsBounded p.2.round)) &&
+  es.swaps.orders.toList.all (fun p => decide (p.2.amount < Swaps.sizeLimit))
 
 /-! ## Actions -/
 
@@ -320,23 +362,12 @@ def genActionOfKind (es : ExtendedState) (signer : ActorId) (kind : Nat) : Gen A
       let recipient ← weighted (pure signer)
         [(3, pure signer), (3, pick b consenting), (1, pure b)]
       pure (.topUpActionBudget recipient units)
-  | 32 => do
+  | _  => do
       -- Usually units the signer holds once it has paid the charge; never
       -- more than the action's 8-byte field can carry.
       let held := es.budgets.balance signer
       pure (.sellBudget (← weighted genSmall
         [(3, range 0 (min held 50)), (1, pure (min (held + 1) (256 ^ 8 - 1)))]))
-  | _  => do
-      let reserve ← weighted genActor
-        [(6, pure ammReserveActor), (1, genActor), (2, pure (Governance.treasuryOf 1))]
-      -- Usually a leg the user actually holds.
-      let r ← weighted (pure r) [(3, pick r (resources.filter fun x => bal x a ≥ 5)), (1, pure r)]
-      let toR ← weighted genResource [(1, pure r), (4, pick r (resources.filter (· ≠ r)))]
-      -- A swap below a few units quotes nothing against the floor-sized
-      -- reserve, so the input is usually a sizeable share of the balance.
-      let amountIn ← weighted (genAmountFor (bal r a))
-        [(3, range (min 5 (bal r a)) (bal r a)), (1, genAmountFor (bal r a))]
-      pure (.reserveSwap r toR a amountIn (← range 0 3) reserve)
 
 /-- A room action of constructor index `kind` and its signer, usually a
     pair the rooms of `es` accept in turn `now`. -/
@@ -373,6 +404,34 @@ def genRoomStep (es : ExtendedState) (now : Governance.Turn) (kind : Nat) :
   let near ← pick any (steps.filter fun (signer, _) => accepted.any (·.1 = signer))
   weighted (pure any) [(6, pick any accepted), (1, pure any), (2, pure near)]
 
+/-- An order (kind 33) or a settlement (kind 34) and its signer, usually a
+    pair the swap rounds of `es` accept in turn `now`. -/
+def genSwapStep (es : ExtendedState) (now : Governance.Turn) (kind : Nat) :
+    Gen (ActorId × Action) := do
+  let candidates ← if kind = 33 then do
+      let running := Swaps.roundOf now
+      let number ← weighted (pure running) [(9, pure running), (1, pure (running + 1))]
+      let minOut ← weighted (range 0 3) [(5, range 0 3), (1, genSmall)]
+      actors.flatMapM fun signer => do
+        let fromResource ← weighted (pick 0 [0, 1]) [(9, pick 0 [0, 1]), (1, genResource)]
+        let held := getBalance es.base fromResource signer
+        let amount ← weighted (range 1 25) [(5, range 1 (min 25 (max 1 held))), (1, pure (held + 1))]
+        pure [(signer, Action.swap (.order number fromResource amount minOut))]
+    else
+      let signer ← genActor
+      let near ← weighted (pure 0) [(9, pure 0), (1, pure 1)]
+      pure <| es.swaps.orders.toList.map fun (((number, fromResource), account), o) =>
+        let round := (es.swaps.round? number).elim Swaps.Round.zero (·.round)
+        (signer, Action.swap (.settle number fromResource account (round.out fromResource o.amount + near)))
+  let applies (s : Swaps.SwapState) := candidates.filter fun (signer, a) =>
+    (nextSwaps now a signer es.base s).isSome
+  let accepted := applies es.swaps
+  -- Payments that only a pool owing more would make.
+  let rich (p : Swaps.Pool) := { p with owedX := 10 ^ 9, owedY := 10 ^ 9 }
+  let short := (applies { es.swaps with pool := es.swaps.pool.map rich }).filter (· ∉ accepted)
+  let any ← pick (← genActor, .swap (.settle 0 0 (← genActor) (← genSmall))) candidates
+  weighted (pure any) [(2, pick any accepted), (2, pick any short), (1, pure any)]
+
 /-! ## Policy tables -/
 
 /-- A grant of a kind.  Half of them have one limit, a cap near the amount
@@ -392,7 +451,7 @@ def genGrant (a : Action) (kind : Nat) : Gen KindGrant := do
     one that allows everything, which leaves the ledger's own rules. -/
 def genCaseTable (signer : ActorId) (a : Action) : Gen PolicyTable := do
   let kind := a.tag
-  let other ← range 0 32
+  let other ← range 0 34
   let rule (kinds : List Nat) : Gen PolicyRule := do
     pure { grants := ← kinds.mapM (genGrant a), otherKinds := ← chance 2 3 }
   let drawn : Gen PolicyTable := do
@@ -403,9 +462,6 @@ def genCaseTable (signer : ActorId) (a : Action) : Gen PolicyTable := do
       [ { rows := [], default := near }, { rows := [row near], default := far },
         { rows := [row far], default := near } ])
   let allows : PolicyTable := { rows := [], default := { grants := [], otherKinds := true } }
-  -- No binary's table has a room's treasury as the reserve of a swap.
-  if let .reserveSwap (reserveActor := reserve) .. := a then
-    if reserve = Governance.treasuryOf 1 then return allows
   weighted (pure binaryTable)
     [(3, pure binaryTable), (if kind = 13 then 6 else 2, drawn), (1, pure allows)]
 
@@ -428,12 +484,11 @@ def GenCase.config (c : GenCase) : RuntimeConfig :=
 
 /-- The signer a kind is usually submitted by: the bridge's account for a
     deposit, a user for budget purchases and sales (now and then the pool,
-    which they refuse) and for swaps, any actor otherwise. -/
+    which they refuse), any actor otherwise. -/
 def preferredSigner (kind : Nat) : Gen ActorId :=
   if kind ∈ [13, 19] then pure bridgeActor
   else if kind ∈ [20, 32] then weighted (pick 4 (actors.drop 3))
     [(5, pick 4 (actors.drop 3)), (1, pure gasPoolActor)]
-  else if kind = 25 then pick 4 (actors.drop 3)
   else genActor
 
 /-- How L1's inbox records an action under an account: the bridge's holds the
@@ -482,15 +537,9 @@ def genCase : Gen GenCase := do
       pure { es with base := setBalance es.base 0 full (Laws.maxAmount - 1 - (← below 3)) }
     else pure es
   let (signer, action) ← if kind ∈ [26, 27, 28, 29, 30, 31] then genRoomStep es (Governance.turnOf idx) kind
+    else if kind ∈ [33, 34] then genSwapStep es (Governance.turnOf idx) kind
     else do pure (signer, ← genActionOfKind es signer kind)
-  -- Most swaps meet a pool with liquidity on both sides, and a user who holds the input.
   let es ← match action with
-    | .reserveSwap r toR user amountIn _ reserve => do
-        if ← chance 3 4 then
-          let base := setBalance es.base r reserve (← range AmmMath.minimumLiquidity 3000)
-          let base := setBalance base toR reserve (← range AmmMath.minimumLiquidity 3000)
-          pure { es with base := setBalance base r user (max amountIn (getBalance es.base r user)) }
-        else pure es
     -- A budget with hardly any room left for the units.
     | .topUpActionBudget recipient units => do
         if ← chance 1 8 then

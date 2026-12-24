@@ -42,6 +42,7 @@ use knomosis_host::server::{Server as HostServer, ServerConfigBuilder};
 use knomosis_indexer::event::Event;
 use knomosis_indexer::indexer::Indexer;
 use knomosis_indexer::room::{Charter, Effect, RoomAction, VoteRule};
+use knomosis_indexer::swap::{SwapAction, RESERVE_ACTOR};
 use knomosis_storage::sqlite::SqliteStorage;
 
 use crate::config::Config;
@@ -218,6 +219,7 @@ fn spawn_mock_host(stop: &Arc<AtomicBool>) -> Result<(SocketAddr, JoinHandle<()>
 /// The demo log: the events of each entry, from seq 1.  The first is one
 /// transfer's two balance changes.  Account 4 belongs to the address of
 /// private key 1, is a member of room 1 and has proposed a payout there.
+/// Account 1 has ordered a swap.
 fn demo_log() -> Vec<Vec<Event>> {
     let balance = |actor, resource, old, new| Event::BalanceChanged {
         resource,
@@ -284,6 +286,23 @@ fn demo_log() -> Vec<Vec<Event>> {
                 },
             },
         ),
+        vec![
+            balance(RESERVE_ACTOR, 0, 0, 10_000),
+            balance(RESERVE_ACTOR, 1, 0, 20_000),
+        ],
+        vec![
+            balance(1, 1, 25_000, 24_900),
+            balance(RESERVE_ACTOR, 1, 20_000, 20_100),
+            Event::Swap {
+                signer: 1,
+                action: SwapAction::Order {
+                    round: 0,
+                    from_resource: 1,
+                    amount: Amount::from_u64(100),
+                    min_amount_out: Amount::from_u64(48),
+                },
+            },
+        ],
     ]
 }
 
@@ -303,6 +322,7 @@ fn demo_live_entry() -> Vec<Event> {
 mod tests {
     use knomosis_indexer::balance::balance_key;
     use knomosis_indexer::room_view::{proposal_key, room_key};
+    use knomosis_indexer::swap_view::order_key;
     use knomosis_storage::sqlite::SqliteStorage;
     use knomosis_storage::storage::Storage;
 
@@ -324,6 +344,7 @@ mod tests {
             &balance_key(1, 1)[..],
             &room_key(1)[..],
             &proposal_key(1, 0)[..],
+            &order_key(1, 0, 1)[..],
         ] {
             assert!(db.get(key).expect("read").is_some(), "{key:?} indexed");
         }

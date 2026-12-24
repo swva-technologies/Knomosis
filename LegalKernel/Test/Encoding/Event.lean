@@ -21,6 +21,7 @@ constructor distinctness, and API-stability term checks.
 -/
 
 import LegalKernel.Test.Governance.Laws
+import LegalKernel.Test.Swaps.Rounds
 import LegalKernel.Test.Framework
 import LegalKernel.Test.RetiredTags
 import LegalKernel.Encoding.Event
@@ -65,10 +66,10 @@ def sampleEvents : List Event :=
   , .budgetConsumed 42 1
   -- The retired tags have no sample; the negative control below pins
   -- the decoder's refusal.
-  , .reserveSwapExecuted 0 1 9 1000 993 3
   , .reserveSeeded 0 2500 3 12 ]
   ++ Governance.Laws.sampleRoomActions.map (.room 9)
   ++ [ .posterPaid 8 3, .budgetSold 7 3 3000000000 ]
+  ++ Swaps.Rounds.sampleSwapActions.map (.swap 9)
 
 /-- The frozen tag every `Event` constructor must carry, spelled out
     by hand rather than read back from `Event.tag` — so this table is
@@ -97,7 +98,6 @@ def requiredTag : Event → Nat
   | .actionBudgetTopUp          .. => 17
   -- 18 and 19 are retired: reserved, never reused.
   | .budgetConsumed             .. => 20
-  | .reserveSwapExecuted        .. => 23
   | .reserveSeeded              .. => 24
   | .room _ (.openRoom ..)         => 25
   | .room _ (.setRole ..)          => 26
@@ -107,6 +107,8 @@ def requiredTag : Event → Nat
   | .room _ (.enact ..)            => 30
   | .posterPaid                 .. => 31
   | .budgetSold                 .. => 32
+  | .swap _ (.order ..)            => 33
+  | .swap _ (.settle ..)           => 34
 
 /-- Assert that `e` encodes and decodes back to itself, consuming
     the whole stream (no trailing bytes). -/

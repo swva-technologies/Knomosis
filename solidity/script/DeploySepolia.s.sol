@@ -188,6 +188,7 @@ contract DeploySepolia is Script {
     function _writeManifest(DeployConfig memory cfg, Deployed memory d) internal {
         string memory c = "contracts";
         vm.serializeAddress(c, "KnomosisBridge", address(d.bridge));
+        vm.serializeAddress(c, "KnomosisStepLaws", address(d.stepVM.laws()));
         vm.serializeAddress(c, "KnomosisStepVMRoot", address(d.stepVM));
         vm.serializeAddress(c, "KnomosisAdmission", address(d.admission));
         vm.serializeAddress(c, "BlobActionSource", address(d.actionSource));

@@ -51,15 +51,14 @@
 //!
 //! # What this crate deliberately does not do
 //!
-//! No division, no modular arithmetic, and no operator overloads.  The
-//! host workspace is a *view* over kernel-computed values: it adds
-//! credits, subtracts debits, compares, and — in exactly one place —
-//! multiplies a unit count by a rate.  Pricing (`AmmMath`) is the
-//! kernel's job, and exposing a general numeric tower here would
-//! invite a second, unproved implementation of it.
+//! No modular arithmetic and no operator overloads.  The host workspace
+//! is a *view* over kernel-computed values: it adds credits, subtracts
+//! debits and compares.
 //!
-//! [`Amount::checked_mul`] is the narrow exception: a claim's cost is
-//! gas used times gas price.  Arithmetic is offered as `checked_*` methods
+//! [`Amount::checked_mul`] and [`Amount::checked_div`] are the narrow
+//! exceptions: a claim's cost is gas used times gas price, and the
+//! indexer replays what a swap round pays its orders, which a test
+//! compares with the kernel's own records.  Arithmetic is offered as `checked_*` methods
 //! only, never as `*`/`+`/`-`, so no caller can reach a wrapping or
 //! panicking operation by writing the obvious thing.
 
@@ -215,6 +214,13 @@ impl Amount {
     #[must_use]
     pub fn checked_mul(self, rhs: Self) -> Option<Self> {
         Option::<U256>::from(self.0.checked_mul(&rhs.0)).map(Self)
+    }
+
+    /// Division rounding down — `None` by zero.
+    #[must_use]
+    pub fn checked_div(self, rhs: Self) -> Option<Self> {
+        let divisor = Option::<NonZero<U256>>::from(NonZero::new(rhs.0))?;
+        Some(Self(self.0.div_rem(&divisor).0))
     }
 
     /// Saturating addition — clamps to [`Amount::MAX`] on overflow.
@@ -592,6 +598,16 @@ mod tests {
         // in the FIRST byte under LE.
         assert_eq!(Amount::ONE.to_le_bytes()[0], 1);
         assert!(Amount::ONE.to_le_bytes()[1..].iter().all(|b| *b == 0));
+    }
+
+    /// `checked_div` rounds down and refuses zero.
+    #[test]
+    fn checked_div_rounds_down_and_refuses_zero() {
+        let n = Amount::from_u64;
+        assert_eq!(n(20).checked_div(n(7)), Some(n(2)));
+        assert_eq!(n(6).checked_div(n(7)), Some(n(0)));
+        assert_eq!(Amount::MAX.checked_div(Amount::MAX), Some(n(1)));
+        assert_eq!(n(1).checked_div(n(0)), None);
     }
 
     /// `checked_mul` is exact inside the range and refuses outside it.

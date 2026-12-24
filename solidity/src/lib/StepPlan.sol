@@ -4,10 +4,10 @@
 //  Copyright (C) 2026  Adam Hall
 pragma solidity 0.8.36;
 
+import {KnomosisStepLaws} from "../contracts/KnomosisStepLaws.sol";
 import {CBEDecode} from "./CBEDecode.sol";
 import {LedgerAction} from "./LedgerAction.sol";
 import {RoomFields} from "./RoomFields.sol";
-import {RoomSteps} from "./RoomSteps.sol";
 import {StepWrites} from "./StepWrites.sol";
 
 /// @title StepPlan
@@ -48,24 +48,20 @@ library StepPlan {
         uint256 newBal0;
         /// @dev ...and of the second.
         uint256 newBal1;
-        /// @dev ...and of the third and fourth — used only by `reserveSwap`
-        ///      (kind 25), the first FOUR-balance-cell variant (the
-        ///      user and the reserve each move at both swap
-        ///      resources).  Every other variant leaves them at their
-        ///      pre-values via `planBalances4`'s pass-through.
+        /// @dev ...and of the third, which only `depositWithFee` has.
         uint256 newBal2;
-        /// @dev See `newBal2`.
-        uint256 newBal3;
         /// @dev What the action does to budgets.
         StepWrites.BudgetMoves budget;
-        /// @dev The room cells after a room action, in the order of
-        ///      their kinds; empty for every other action.
-        bytes[4] rooms;
+        /// @dev The room cells after a room action or the swap cells after
+        ///      a swap action, in the order of their kinds; empty for every
+        ///      other action.
+        bytes[7] records;
         /// @dev Whether every field the action writes fits; where one
         ///      does not, the whole step is a no-op, nonce and budget
         ///      included, and nothing else here is set.
         bool fits;
-        /// @dev Whether the action's law applies to these cells.
+        /// @dev Whether the action's law applies to these cells, and the
+        ///      signer can pay for it.
         bool applies;
     }
 
@@ -79,17 +75,19 @@ library StepPlan {
 
     /// @notice Everything one step's cells are derived from, read off the
     ///         action and the cells it opens.
+    /// @param  laws       the laws of rooms and swap rounds.
     /// @param  action     the action, of a kind the fault proof adjudicates.
     /// @param  logIndex   the step's position in the log.
     /// @param  cells      the step's write set; more may follow it.
     /// @param  opened     the cells with their proven values.
     /// @return plan       the plan.
     function planStep(
+        KnomosisStepLaws laws,
         LedgerAction calldata action,
         uint256 logIndex,
         StepWrites.Cell[] memory cells,
         StepWrites.OpenedCell[] calldata opened
-    ) internal pure returns (Plan memory plan) {
+    ) internal view returns (Plan memory plan) {
         (uint8 kind, bytes calldata fields) = (action.kind, action.fields);
         (uint64 recipient, uint256 units) = planCredit(kind, fields);
         plan.budget = StepWrites.BudgetMoves({
@@ -104,15 +102,18 @@ library StepPlan {
             && _creditsFit(plan.budget, recipient, units, opened)
             && _creditsFit(plan.budget, action.poster, action.pay, opened);
         if (!plan.fits) return plan;
-        (plan.applies, plan.newBal0, plan.newBal1, plan.newBal2, plan.newBal3) =
-            planBalances4(
+        (plan.applies, plan.newBal0, plan.newBal1, plan.newBal2) =
+            planBalances3(
                 kind, fields, action.signer,
                 _balancePreAt(cells, opened, 0), _balancePreAt(cells, opened, 1),
-                _balancePreAt(cells, opened, 2), _balancePreAt(cells, opened, 3));
-        if (StepWrites.isRoomAction(kind)
-            && !_planRooms(plan.rooms, kind, fields, action.signer, logIndex, opened)) {
-            plan.applies = false;
+                _balancePreAt(cells, opened, 2));
+        if (StepWrites.isRoomAction(kind) || StepWrites.isSwapAction(kind)) {
+            bool lawApplies;
+            (lawApplies, plan.records) = laws.run(action, logIndex, opened);
+            plan.applies = plan.applies && lawApplies;
         }
+        plan.applies = plan.applies && StepWrites.canPay(
+            StepWrites.openedValue(opened, StepWrites.CELL_BUDGET, action.signer, 0), plan.budget);
     }
 
     /// @notice The units an action sells back to the gas pool.  Mirrors
@@ -202,8 +203,7 @@ library StepPlan {
                 pre0, StepWrites.readFieldUint(fields, 16, 32));
             return (applies, new0, pre1);
         }
-        // Kind 19 (depositWithFee) is a THREE-cell plan since the
-        // Workstream SB seed leg and lives in `planBalances4`.
+        // Kind 19 (depositWithFee) has three cells: `planBalances3`.
         if (actionKind == 20) {
             // topUpActionBudget: recipient @0, units @8.  A transfer of
             // ETH from the signer to the gas pool.
@@ -219,6 +219,21 @@ library StepPlan {
                 StepWrites.WEI_PER_BUDGET_UNIT * StepWrites.readFieldUint(fields, 0, 8)
             );
         }
+        if (actionKind == 33) {
+            // SwapOrder: the signer pays the reserve @8, amount @16 (32).
+            return StepWrites.deriveTransferBalances(
+                pre0, pre1, signer, StepWrites.AMM_RESERVE_ACTOR,
+                StepWrites.readFieldUint(fields, 16, 32)
+            );
+        }
+        if (actionKind == 34) {
+            // SwapSettle: the reserve pays the account @16, amount @24 (32).
+            return StepWrites.deriveTransferBalances(
+                pre0, pre1, StepWrites.AMM_RESERVE_ACTOR,
+                uint64(StepWrites.readFieldUint(fields, 16, 8)),
+                StepWrites.readFieldUint(fields, 24, 32)
+            );
+        }
         if (StepWrites.isPayout(actionKind, fields)) {
             // enact, of a payout: a transfer out of the room's treasury.
             (, uint64 recipient, uint256 amount) = StepWrites.payout(fields);
@@ -231,47 +246,24 @@ library StepPlan {
         return (true, pre0, pre1);
     }
 
-    /// @notice The four-cell plan (Workstream SB): `reserveSwap` is
-    ///         the first variant whose balance write set is a QUAD —
-    ///         the user and the reserve each at both swap resources,
-    ///         in the law's write order (user debit at `from`, reserve
-    ///         credit at `from`, reserve debit at `to`, user credit at
-    ///         `to`) — and `depositWithFee`'s three-leg split fills
-    ///         slots 0..2 (recipient, pool net, reserve seed).
+    /// @notice The post-values of a step's balance cells, up to three.
     ///
-    /// @dev    Every other kind delegates to the two-slot
-    ///         `planBalances` and passes cells 2 and 3 through at
-    ///         their pre-values, so a caller can hold ONE plan shape
-    ///         for every variant.
-    function planBalances4(
+    /// @dev    Only `depositWithFee` has a third: its split pays the
+    ///         recipient, the gas pool and the swap reserve.  Every other
+    ///         kind passes `pre2` through, so a caller holds one shape for
+    ///         all of them.
+    function planBalances3(
         uint8 actionKind,
         bytes calldata fields,
         uint64 signer,
         uint256 pre0,
         uint256 pre1,
-        uint256 pre2,
-        uint256 pre3
+        uint256 pre2
     )
         internal
         pure
-        returns (bool applies, uint256 new0, uint256 new1, uint256 new2, uint256 new3)
+        returns (bool applies, uint256 new0, uint256 new1, uint256 new2)
     {
-        if (actionKind == 25) {
-            // reserveSwap: fromResource @0, toResource @8, user @16,
-            // amountIn @24 (32), minAmountOut @56 (32),
-            // reserveActor @88.  The quote is re-derived inside from
-            // the two proven reserve pre-values (cells 1 and 2).
-            (applies, new0, new1, new2, new3) = StepWrites.deriveReserveSwapBalances(
-                pre0, pre1, pre2, pre3,
-                uint64(StepWrites.readFieldUint(fields, 0, 8)),
-                uint64(StepWrites.readFieldUint(fields, 8, 8)),
-                uint64(StepWrites.readFieldUint(fields, 16, 8)),
-                uint64(StepWrites.readFieldUint(fields, 88, 8)),
-                StepWrites.readFieldUint(fields, 24, 32),
-                StepWrites.readFieldUint(fields, 56, 32)
-            );
-            return (applies, new0, new1, new2, new3);
-        }
         if (actionKind == 19) {
             // depositWithFee: recipient @0, userAmount @8 (32),
             // poolAmount @40 (32), seedAmount @80 (32).
@@ -282,10 +274,10 @@ library StepPlan {
                 StepWrites.readFieldUint(fields, 40, 32),
                 StepWrites.readFieldUint(fields, 80, 32)
             );
-            return (applies, new0, new1, new2, pre3);
+            return (applies, new0, new1, new2);
         }
         (applies, new0, new1) = planBalances(actionKind, fields, signer, pre0, pre1);
-        return (applies, new0, new1, pre2, pre3);
+        return (applies, new0, new1, pre2);
     }
 
     /// @dev Whether every field the action writes stays under the
@@ -333,31 +325,12 @@ library StepPlan {
         if (units == 0) return true;
         // What fits no cell is refused before the cell is read.
         if (m.units > type(uint64).max || m.pay > type(uint64).max) return false;
-        return StepWrites.decodeCounter(
-            StepWrites.openedValue(opened, StepWrites.CELL_BUDGET, actor, 0)
-        ) + (actor == m.recipient ? m.units : 0) + (actor == m.poster ? m.pay : 0)
+        // A value that is no counter counts as zero here, as it does in Lean:
+        // the step is refused for it once every credit is known to fit.
+        bytes memory value = StepWrites.openedValue(opened, StepWrites.CELL_BUDGET, actor, 0);
+        return (StepWrites.isCounter(value) ? StepWrites.decodeCounter(value) : 0)
+            + (actor == m.recipient ? m.units : 0) + (actor == m.poster ? m.pay : 0)
             <= type(uint64).max;
-    }
-
-    /// @dev The room cells after a room action.  Every room cell has to be
-    ///      an encoding, whatever the law decides.  Returns whether the law
-    ///      applies.
-    function _planRooms(
-        bytes[4] memory rooms,
-        uint8 actionKind,
-        bytes calldata fields,
-        uint64 signer,
-        uint256 logIndex,
-        StepWrites.OpenedCell[] calldata opened
-    ) private pure returns (bool) {
-        for (uint256 i = 0; i < opened.length; i++) {
-            uint8 kind = opened[i].cellKind;
-            if (kind < StepWrites.CELL_ROOM) continue;
-            RoomFields.requireCell(kind, opened[i].preValue);
-            // A step opens at most one cell of each kind.
-            rooms[kind - StepWrites.CELL_ROOM] = opened[i].preValue;
-        }
-        return RoomSteps.run(rooms, actionKind, fields, signer, logIndex);
     }
 
     /// @dev The proven pre-value of the plan's balance `i`, or zero where the

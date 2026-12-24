@@ -19,7 +19,8 @@ on 2026-12-23 and passed all four steps.**
 ## 1. The verdict
 
 - **Target:** the deployed bytecode of `KnomosisStepVMRoot`, the contract
-  that computes the root after a step.  The theorem says that on every
+  that computes the root after a step, and since swap rounds (2026-12-24) of
+  `KnomosisStepLaws`, which it calls for the laws of rooms and swaps.  The theorem says that on every
   calldata it returns `verifierPostRootMultiWith keccak256`'s root, or
   reverts where that function has none.
 - **Route:** prove the bytes, not the Solidity.  The semantics is Jaune,

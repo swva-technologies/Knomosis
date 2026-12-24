@@ -164,7 +164,7 @@ layer.
 | `revokeLocalPolicy`  | `LegalKernel/Laws/LocalPolicy.lean`         | `True` (kernel-identity)                                               |
 | `depositWithFee`       | `LegalKernel/Laws/DepositWithFee.lean`      | `AmountBounded` on each of the three credit legs (user / pool / seed) `∧ seedAmount ≤ poolAmount` (the budget credit is `Authority.creditBudgets`) |
 | `topUpActionBudget`    | `LegalKernel/Laws/Transfer.lean`            | `transfer` of `weiPerBudgetUnit * units` ETH from the signer to the gas pool (consent enforced by `Authority.topUpGate`) |
-| `reserveSwap`          | `LegalKernel/Laws/ReserveSwap.lean`         | `amountIn > 0 ∧ fromResource ≠ toResource ∧ user ≠ reserveActor ∧ getBalance s fromResource user ≥ amountIn` (+ the quote/floor, `AmountBounded`, and quote-domain conjuncts) |
+| `order`, `settle`    | `LegalKernel/Swaps/Action.lean`             | `transfer`, to and from the swap reserve (the round's own conditions are `SwapAction.apply`, evaluated by `Authority.nextSwaps`) |
 
 The `AmountBounded` / `AmountBoundedAll` conjuncts are the shared
 credit ceiling (`LegalKernel/Laws/AmountBound.lean`); both are

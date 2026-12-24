@@ -693,7 +693,7 @@
   evidence:
     - commit: 101e5fc
     - commit: fab7eef
-    - note: "The L1 AMM was excised before any deployment (Workstream AX); the surviving L2 pool's reserveSwap carries the same minimumLiquidity floor on both legs (EG.1)"
+    - note: "The L1 AMM was excised before any deployment (Workstream AX); the surviving L2 pool takes no swap order under the same minimumLiquidity floor on both legs (EG.1; Swaps.Round.sound)"
 
 - id: A22-05
   source: docs/audits/22-full-codebase-sweep.md#verified-findings-verifier-severity-critical-first
@@ -868,7 +868,7 @@
   owner: AX
   evidence:
     - commit: d7f382e
-    - note: "Laws.ammSwap was retired; the L2 reserveSwap prices the output in-kernel by AmmMath over the live reserves"
+    - note: "Laws.ammSwap was retired; the L2's swap rounds price every order in the ledger over the reserves (Runtime.round_price_uniform, Runtime.round_conserves)"
 
 - id: A22-21
   source: docs/audits/22-full-codebase-sweep.md#verified-findings-verifier-severity-critical-first
@@ -1373,7 +1373,7 @@
     - decl: binaryRule_allows
     - decl: binaryTable_authorized_iff
     - suite: authority-policy-table
-    - note: "Found while proving the CB.5 pool-drain bound. binaryRule self-binds transfer, replaceKey, withdraw and reserveSwap (signerBinding); the deployment table's rows already bound their signers"
+    - note: "Found while proving the CB.5 pool-drain bound. binaryRule self-binds transfer, replaceKey and withdraw (signerBinding), and a swap order has no field for its account; the deployment table's rows already bound their signers"
 
 - id: REM-02
   source: docs/planning/remediation_plan.md
@@ -1552,7 +1552,7 @@
     - decl: chain_conserves_witness
     - decl: chain_solvent_witness
     - decl: chain_accounting_equation_witness
-    - note: "Restated over the runtime relation; each witness runs a log mixing a deposit, a transfer, a reserve swap and a withdrawal"
+    - note: "Restated over the runtime relation; each witness runs a log mixing a deposit, two transfers and a withdrawal"
 
 - id: DEBT-witness-VS.10
   source: CLAUDE.md#type-level-design-properties

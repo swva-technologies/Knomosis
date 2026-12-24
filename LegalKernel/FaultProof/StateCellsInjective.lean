@@ -120,6 +120,16 @@ private theorem governanceCellTags_block (g : Governance.GovernanceState) :
     (.ofMap g.votes (fun k => .vote k.1.1 k.1.2 k.2) 18
       (by simp [Prod.ext_iff, and_assoc]) (fun _ => rfl)) (by decide)
 
+/-- The cells of a state's swaps. -/
+private theorem swapCellTags_block (s : Swaps.SwapState) :
+    CellBlock ([19] ++ [20] ++ [21]) (swapCellTags s) :=
+  have pool : CellBlock [19] (s.pool.toList.map fun _ => CellTag.swapPool) := by
+    cases s.pool <;> constructor <;> simp [CellTag.kindIndex]
+  (pool.append (.ofMap s.rounds CellTag.swapRound 20 (by simp) (fun _ => rfl))
+    (by decide)).append
+    (.ofMap s.orders (fun k => .swapOrder k.1.1 k.1.2 k.2) 21
+      (by simp [Prod.ext_iff, and_assoc]) (fun _ => rfl)) (by decide)
+
 /-- The enumeration names no cell twice: each block comes from one map,
     and no two blocks share a kind. -/
 theorem stateCellTags_nodup (es : ExtendedState) :
@@ -141,7 +151,7 @@ theorem stateCellTags_nodup (es : ExtendedState) :
       exact List.mem_singleton.mpr rfl
   have singletons : CellBlock [6] singletonCellTags :=
     ⟨by decide, by decide⟩
-  exact ((((((((balances.append
+  exact (((((((((balances.append
     (.ofMap es.nonces.next CellTag.nonce 1 (by simp) (fun _ => rfl)) (by decide)).append
     (.ofMap es.registry CellTag.registry 2 (by simp) (fun _ => rfl)) (by decide)).append
     (.ofMap es.localPolicies CellTag.localPolicy 3 (by simp) (fun _ => rfl)) (by decide)).append
@@ -151,6 +161,7 @@ theorem stateCellTags_nodup (es : ExtendedState) :
       (by decide)).append
     (.ofMap es.budgets CellTag.budget 13 (by simp) (fun _ => rfl)) (by decide)).append
     (governanceCellTags_block es.governance) (by decide)).append
+    (swapCellTags_block es.swaps) (by decide)).append
     singletons (by decide)).nodup
 
 /-! ## Enumeration completeness for the keyed sub-states
@@ -166,16 +177,16 @@ theorem nonce_tag_enumerated (es : ExtendedState) (a : ActorId) (n : Nonce)
     (h : es.nonces.next[a]? = some n) : CellTag.nonce a ∈ stateCellTags es := by
   unfold stateCellTags
   simp only [List.mem_append, List.mem_map]
-  exact Or.inl (Or.inl (Or.inl (Or.inl (Or.inl (Or.inl (Or.inl (Or.inr
-    ⟨(a, n), Std.TreeMap.mem_toList_iff_getElem?_eq_some.mpr h, rfl⟩)))))))
+  exact Or.inl (Or.inl (Or.inl (Or.inl (Or.inl (Or.inl (Or.inl (Or.inl (Or.inr
+    ⟨(a, n), Std.TreeMap.mem_toList_iff_getElem?_eq_some.mpr h, rfl⟩))))))))
 
 /-- A live registry entry is enumerated. -/
 theorem registry_tag_enumerated (es : ExtendedState) (a : ActorId) (pk : PublicKey)
     (h : es.registry[a]? = some pk) : CellTag.registry a ∈ stateCellTags es := by
   unfold stateCellTags
   simp only [List.mem_append, List.mem_map]
-  exact Or.inl (Or.inl (Or.inl (Or.inl (Or.inl (Or.inl (Or.inr
-    ⟨(a, pk), Std.TreeMap.mem_toList_iff_getElem?_eq_some.mpr h, rfl⟩))))))
+  exact Or.inl (Or.inl (Or.inl (Or.inl (Or.inl (Or.inl (Or.inl (Or.inr
+    ⟨(a, pk), Std.TreeMap.mem_toList_iff_getElem?_eq_some.mpr h, rfl⟩)))))))
 
 /-- A live local-policy entry is enumerated. -/
 theorem localPolicy_tag_enumerated (es : ExtendedState) (a : ActorId)
@@ -183,8 +194,8 @@ theorem localPolicy_tag_enumerated (es : ExtendedState) (a : ActorId)
     CellTag.localPolicy a ∈ stateCellTags es := by
   unfold stateCellTags
   simp only [List.mem_append, List.mem_map]
-  exact Or.inl (Or.inl (Or.inl (Or.inl (Or.inl (Or.inr
-    ⟨(a, p), Std.TreeMap.mem_toList_iff_getElem?_eq_some.mpr h, rfl⟩)))))
+  exact Or.inl (Or.inl (Or.inl (Or.inl (Or.inl (Or.inl (Or.inr
+    ⟨(a, p), Std.TreeMap.mem_toList_iff_getElem?_eq_some.mpr h, rfl⟩))))))
 
 /-- A live consumed-deposit entry is enumerated. -/
 theorem bridgeConsumed_tag_enumerated (es : ExtendedState) (d : DepositId)
@@ -192,8 +203,8 @@ theorem bridgeConsumed_tag_enumerated (es : ExtendedState) (d : DepositId)
     CellTag.bridgeConsumed d ∈ stateCellTags es := by
   unfold stateCellTags
   simp only [List.mem_append, List.mem_map]
-  exact Or.inl (Or.inl (Or.inl (Or.inl (Or.inr
-    ⟨(d, dr), Std.TreeMap.mem_toList_iff_getElem?_eq_some.mpr h, rfl⟩))))
+  exact Or.inl (Or.inl (Or.inl (Or.inl (Or.inl (Or.inr
+    ⟨(d, dr), Std.TreeMap.mem_toList_iff_getElem?_eq_some.mpr h, rfl⟩)))))
 
 /-- A live pending-withdrawal entry is enumerated. -/
 theorem bridgePending_tag_enumerated (es : ExtendedState) (w : WithdrawalId)
@@ -201,12 +212,17 @@ theorem bridgePending_tag_enumerated (es : ExtendedState) (w : WithdrawalId)
     CellTag.bridgePending w ∈ stateCellTags es := by
   unfold stateCellTags
   simp only [List.mem_append, List.mem_map]
-  exact Or.inl (Or.inl (Or.inl (Or.inr
-    ⟨(w, pw), Std.TreeMap.mem_toList_iff_getElem?_eq_some.mpr h, rfl⟩)))
+  exact Or.inl (Or.inl (Or.inl (Or.inl (Or.inr
+    ⟨(w, pw), Std.TreeMap.mem_toList_iff_getElem?_eq_some.mpr h, rfl⟩))))
 
 /-- A room's cells are enumerated. -/
 private theorem governance_tag_enumerated {es : ExtendedState} {t : CellTag}
     (h : t ∈ governanceCellTags es.governance) : t ∈ stateCellTags es :=
+  List.mem_append_left _ (List.mem_append_left _ (List.mem_append_right _ h))
+
+/-- A swap cell is enumerated. -/
+private theorem swap_tag_enumerated {es : ExtendedState} {t : CellTag}
+    (h : t ∈ swapCellTags es.swaps) : t ∈ stateCellTags es :=
   List.mem_append_left _ (List.mem_append_right _ h)
 
 /-- A cell the enumeration omits reads as the canonical absent value.
@@ -219,13 +235,13 @@ private theorem governance_tag_enumerated {es : ExtendedState} {t : CellTag}
     absurd. -/
 theorem getCellValue_of_not_mem (es : ExtendedState) (t : CellTag)
     (h : t ∉ stateCellTags es) : getCellValue es t = canonicalAbsentValue t := by
-  -- A room's cell: an entry would have been enumerated.
+  -- A room's or a swap's cell: an entry would have been enumerated.
   have entry {α : Type} [Encodable α] {o : Option α}
-      (hm : ∀ v, o = some v → t ∈ governanceCellTags es.governance) :
+      (hm : ∀ v, o = some v → t ∈ governanceCellTags es.governance ∨ t ∈ swapCellTags es.swaps) :
       entryCellValue o = .empty := by
     cases o with
     | none => rfl
-    | some v => exact absurd (governance_tag_enumerated (hm v rfl)) h
+    | some v => exact absurd ((hm v rfl).elim governance_tag_enumerated swap_tag_enumerated) h
   cases t with
   | balance r a =>
     have h_zero : LegalKernel.getBalance es.base r a = 0 := by
@@ -272,10 +288,13 @@ theorem getCellValue_of_not_mem (es : ExtendedState) (t : CellTag)
     | some b => exact absurd (budget_tag_enumerated es a b
                   (Std.TreeMap.mem_toList_iff_getElem?_eq_some.mpr h_b)) h
   | bridgeNextWdId => exact absurd (singleton_tags_enumerated es _ (by decide)) h
-  | room r => exact entry (fun v hv => by simp [governanceCellTags]; exact ⟨v, hv⟩)
-  | role r a => exact entry (fun v hv => by simp [governanceCellTags]; exact ⟨v, hv⟩)
-  | proposal r n => exact entry (fun v hv => by simp [governanceCellTags]; exact ⟨v, hv⟩)
-  | vote r n a => exact entry (fun v hv => by simp [governanceCellTags]; exact ⟨r, n, a, ⟨v, hv⟩, rfl, rfl, rfl⟩)
+  | room r => exact entry (fun v hv => .inl <| by simp [governanceCellTags]; exact ⟨v, hv⟩)
+  | role r a => exact entry (fun v hv => .inl <| by simp [governanceCellTags]; exact ⟨v, hv⟩)
+  | proposal r n => exact entry (fun v hv => .inl <| by simp [governanceCellTags]; exact ⟨v, hv⟩)
+  | vote r n a => exact entry (fun v hv => .inl <| by simp [governanceCellTags]; exact ⟨r, n, a, ⟨v, hv⟩, rfl, rfl, rfl⟩)
+  | swapPool => exact entry (fun v hv => .inr <| by simp [swapCellTags, hv])
+  | swapRound n => exact entry (fun v hv => .inr <| by simp [swapCellTags]; exact ⟨v, hv⟩)
+  | swapOrder n r a => exact entry (fun v hv => .inr <| by simp [swapCellTags]; exact ⟨n, r, a, ⟨v, hv⟩, rfl, rfl, rfl⟩)
 
 /-- A cell that holds a value is enumerated. -/
 theorem mem_stateCellTags_of_live (es : ExtendedState) (t : CellTag)

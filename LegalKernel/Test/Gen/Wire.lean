@@ -98,15 +98,15 @@ def wireAction (kind : Nat) : Gen Action := do
   | 19 => pure (.depositWithFee (← wireId) (← wireAmount) (← wireAmount) (← wireNat 8) (← wireAmount))
   | 20 => pure (.topUpActionBudget (← wireId) (← wireNat 8))
   | 32 => pure (.sellBudget (← wireNat 8))
-  | 25 => pure (.reserveSwap (← wireId) (← wireId) (← wireId) (← wireAmount) (← wireAmount)
-                  (← wireId))
   | 26 => pure (.room (.openRoom (← wireId) (← wireId) (← wireId) (← wireBytes 32)
                   (← wireAddress) (← wireRule) (← wireRule)))
   | 27 => pure (.room (.setRole (← wireId) (← wireId) (← chance 1 2)))
   | 28 => pure (.room (.propose (← wireId) (← wireId) (← wireEffect)))
   | 29 => pure (.room (.castVote (← wireId) (← wireId) (← pick .approve [.approve, .reject, .abstain])))
   | 30 => pure (.room (.cancelProposal (← wireId) (← wireId)))
-  | _  => pure (.room (.enact (← wireId) (← wireId) (← wireEffect)))
+  | 31 => pure (.room (.enact (← wireId) (← wireId) (← wireEffect)))
+  | 33 => pure (.swap (.order (← wireId) (← wireId) (← wireAmount) (← wireAmount)))
+  | _  => pure (.swap (.settle (← wireId) (← wireId) (← wireId) (← wireAmount)))
 
 /-- A signer's limits. -/
 def wireLimits : Gen Limits := do

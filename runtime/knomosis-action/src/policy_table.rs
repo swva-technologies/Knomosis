@@ -432,7 +432,7 @@ mod tests {
             ],
             default: PolicyRule {
                 grants: vec![KindGrant {
-                    kind: 25,
+                    kind: 14,
                     self_bound: true,
                     counterparties: Some(vec![3]),
                     ..KindGrant::default()

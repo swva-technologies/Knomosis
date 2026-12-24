@@ -20,8 +20,8 @@ import {SmtMultiVerifier} from "./SmtMultiVerifier.sol";
 ///         place, at the offsets their encodings fix.  `RoomFields` has
 ///         checked them and the action's fields first.
 library RoomSteps {
-    /* The room cells of one step are a `bytes[4]`, in the order of their
-       kinds and empty where a cell is absent or the step does not open it. */
+    /* Where `KnomosisStepLaws` puts each cell; empty where a cell is absent
+       or the step does not open it. */
 
     /// @dev The room.
     uint256 private constant ROOM = 0;
@@ -69,7 +69,7 @@ library RoomSteps {
     /// @param  logIndex the step's position in the log.
     /// @return applies whether the law applies.
     function run(
-        bytes[4] memory cells,
+        bytes[7] memory cells,
         uint8 kind,
         bytes calldata fields,
         uint64 signer,
@@ -92,7 +92,7 @@ library RoomSteps {
 
     /// @dev The fields are the room's number and then the room, without
     ///      its count of members.
-    function _open(bytes[4] memory cells, bytes calldata fields) private pure returns (bool applies) {
+    function _open(bytes[7] memory cells, bytes calldata fields) private pure returns (bool applies) {
         if (_field(fields, 0) >= RoomFields.FIRST_TREASURY || cells[ROOM].length != 0
             || !_rulesValid(fields)) return false;
         cells[ROOM] = bytes.concat(
@@ -100,7 +100,7 @@ library RoomSteps {
         applies = true;
     }
 
-    function _setRole(bytes[4] memory cells, bytes calldata fields, uint64 signer, uint64 turn)
+    function _setRole(bytes[7] memory cells, bytes calldata fields, uint64 signer, uint64 turn)
         private
         pure
         returns (bool applies)
@@ -122,7 +122,7 @@ library RoomSteps {
         applies = true;
     }
 
-    function _propose(bytes[4] memory cells, bytes calldata fields, uint64 turn)
+    function _propose(bytes[7] memory cells, bytes calldata fields, uint64 turn)
         private
         pure
         returns (bool applies)
@@ -149,7 +149,7 @@ library RoomSteps {
         applies = true;
     }
 
-    function _castVote(bytes[4] memory cells, bytes calldata fields, uint64 turn)
+    function _castVote(bytes[7] memory cells, bytes calldata fields, uint64 turn)
         private
         pure
         returns (bool applies)
@@ -170,7 +170,7 @@ library RoomSteps {
         applies = true;
     }
 
-    function _cancel(bytes[4] memory cells, uint64 signer) private pure returns (bool applies) {
+    function _cancel(bytes[7] memory cells, uint64 signer) private pure returns (bool applies) {
         bytes memory proposal = cells[PROPOSAL];
         if (cells[ROOM].length == 0 || proposal.length == 0) return false;
         uint256 outcome = proposal.length - TALLY_LEN + OUTCOME;
@@ -183,7 +183,7 @@ library RoomSteps {
 
     /// @dev A payout's balances are planned with the other kinds'
     ///      (`StepPlan`): they move by the law of a transfer.
-    function _enact(bytes[4] memory cells, bytes calldata fields, uint64 turn)
+    function _enact(bytes[7] memory cells, bytes calldata fields, uint64 turn)
         private
         pure
         returns (bool applies)

@@ -38,7 +38,7 @@
   <a href="https://github.com/swva-technologies/Knomosis/actions/workflows/ci-solidity.yml">
     <img alt="Solidity CI" src="https://img.shields.io/github/actions/workflow/status/swva-technologies/Knomosis/ci-solidity.yml?branch=main&label=Solidity%20CI" />
   </a>
-  <img alt="Version" src="https://img.shields.io/badge/version-v0.14.58-blue" />
+  <img alt="Version" src="https://img.shields.io/badge/version-v0.14.60-blue" />
   <img alt="Lean" src="https://img.shields.io/badge/Lean-4.29.1-10b981" />
   <img alt="License" src="https://img.shields.io/badge/license-GPL--3.0--or--later-informational" />
 </p>
@@ -65,7 +65,7 @@ Each guarantee below cites the theorem or test suite that backs it.  Where the c
 - **Legality as a type.**  The executable step refines the specification exactly (`impl_refines_spec`, `LegalKernel/Kernel.lean`), and a transition whose precondition fails changes nothing (`impl_noop_if_not_pre`, same file).  These TCB theorems are small by design: they speak about the kernel `State`.  The guarantee for the whole runtime state is that no change happens without an admissibility proof term: every accepted runtime step is one guarded step of an `ExtTransition`, the same shape over `ExtendedState`, whose precondition is the step's admissibility and for which the same theorems are proved (`runtimeStep_ext`, `ext_impl_noop_if_not_pre`, `ext_invariant_preservation`, `LegalKernel/Runtime/ExtTransition.lean`).
 - **Invariants are inductive.**  An invariant every law preserves holds on every reachable state (`invariant_preservation`, `invariants_compose`, `LegalKernel/Kernel.lean`).
 - **Signed actions cannot be replayed.**  Along every runtime trace no `(signer, nonce)` pair is logged twice (`nonce_never_reused`), and no L1 deposit is credited twice or after it was consumed (`deposit_never_reapplied`, `LegalKernel/Runtime/ReplayProtection.lean`).
-- **Only the owner moves a balance.**  The `knomosis` binary's policy table admits a transfer, withdrawal, key replacement or reserve swap only when its signer is the actor whose balance or key it touches (`binaryTable_agrees`, `LegalKernel/Bridge/PolicyTables.lean`).
+- **Only the owner moves a balance.**  The `knomosis` binary's policy table admits a transfer, withdrawal or key replacement only when its signer is the actor whose balance or key it touches (`binaryTable_agrees`, `LegalKernel/Bridge/PolicyTables.lean`).
 - **The gas pool always covers the budgets.**  Along every runtime trace the pool holds one gwei for every unspent budget unit, under a policy that lets nobody take its ETH but by selling budget (`pool_covers_unspent_budget`, `LegalKernel/Bridge/GasPoolCover.lean`); the binary's table meets that policy by proof (`binaryTable_poolGuarded`).
 - **Tiny trusted core.**  Only `LegalKernel/Kernel.lean` and `LegalKernel/RBMapLemmas.lean` are trusted kernel files; `lake exe tcb_audit` fails on any import outside `tcb_allowlist.txt`.
 - **No custom axioms.**  The headline theorems depend only on `propext`, `Classical.choice` and `Quot.sound`, checked at build time by `#assert_canonical_axioms` (`LegalKernel/Test/AxiomFootprint.lean`).
@@ -81,7 +81,7 @@ The canonical design specification is [`docs/GENESIS_PLAN.md`](docs/GENESIS_PLAN
 
 | Attribute | Value |
 |---|---|
-| Version | `v0.14.58` |
+| Version | `v0.14.60` |
 | Lean toolchain | `v4.29.1` (pinned in `lean-toolchain`) |
 | TCB core | `LegalKernel/Kernel.lean`, `LegalKernel/RBMapLemmas.lean` |
 | Lean ecosystem dependency policy | Lean core + Std core only in kernel TCB |

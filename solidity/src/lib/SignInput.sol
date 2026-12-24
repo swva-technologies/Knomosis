@@ -154,18 +154,26 @@ library SignInput {
                 hex"0808"
             );
         }
-        if (kind == 25) {
-            return (
-                keccak256(
-                    "ReserveSwap(uint64 fromResource,uint64 toResource,uint64 actor,uint256 amountIn,uint256 minAmountOut,uint64 reserveActor,uint64 signer,uint64 nonce,uint64 maxCharge,uint64 lastTurn,bool relayOnly)"
-                ),
-                hex"080808202008"
-            );
-        }
         if (kind == 32) {
             return (
                 keccak256("SellBudget(uint64 units,uint64 signer,uint64 nonce,uint64 maxCharge,uint64 lastTurn,bool relayOnly)"),
                 hex"08"
+            );
+        }
+        if (kind == 33) {
+            return (
+                keccak256(
+                    "SwapOrder(uint64 round,uint64 fromResource,uint256 amount,uint256 minAmountOut,uint64 signer,uint64 nonce,uint64 maxCharge,uint64 lastTurn,bool relayOnly)"
+                ),
+                hex"08082020"
+            );
+        }
+        if (kind == 34) {
+            return (
+                keccak256(
+                    "SwapSettle(uint64 round,uint64 fromResource,uint64 account,uint256 amountOut,uint64 signer,uint64 nonce,uint64 maxCharge,uint64 lastTurn,bool relayOnly)"
+                ),
+                hex"08080820"
             );
         }
         revert UnknownActionKind(kind);

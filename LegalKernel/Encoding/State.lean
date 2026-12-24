@@ -79,6 +79,7 @@ import LegalKernel.Bridge.State
 import LegalKernel.Encoding.Encodable
 import LegalKernel.Encoding.LocalPolicy
 import LegalKernel.Encoding.Governance
+import LegalKernel.Encoding.Swaps
 import LegalKernel.Encoding.SignedAction
 
 open Std
@@ -787,7 +788,7 @@ instance instEncodableBridgeState : Encodable Bridge.BridgeState where
   encode := Bridge.BridgeState.encode
   decode := Bridge.BridgeState.decode
 
-/-- Encode an `ExtendedState`: its seven fields in declaration order. -/
+/-- Encode an `ExtendedState`: its eight fields in declaration order. -/
 def ExtendedState.encode (es : ExtendedState) : Stream :=
   State.encode es.base ++
   NonceState.encode es.nonces ++
@@ -796,7 +797,8 @@ def ExtendedState.encode (es : ExtendedState) : Stream :=
   LocalPolicies.encodeMap es.localPolicies ++
   encodeSortedPairs (K := Nat) (V := Nat)
     (es.budgets.toList.map (fun (a, units) => (a.toNat, units))) ++
-  Encodable.encode es.governance
+  Encodable.encode es.governance ++
+  Encodable.encode es.swaps
 
 /-- Decode a `NonceState`.  Each key is a CBE-decoded `Nat` in
     `[0, 2^64)` and converts to `UInt64` exactly. -/
@@ -818,7 +820,7 @@ def KeyRegistry.decodeMap (s : Stream) : Except DecodeError (KeyRegistry × Stre
     .ok (TreeMap.ofList pairs' compare, rest)
   | .error e => .error e
 
-/-- Decode an `ExtendedState`; every one of its seven fields is
+/-- Decode an `ExtendedState`; every one of its eight fields is
     required. -/
 def ExtendedState.decode (s : Stream) : Except DecodeError (ExtendedState × Stream) :=
   match State.decode s with
@@ -837,7 +839,11 @@ def ExtendedState.decode (s : Stream) : Except DecodeError (ExtendedState × Str
                 TreeMap.ofList (budgetPairs.map (fun (k, v) => (k.toUInt64, v))) compare
               match Encodable.decode s₆ with
               | .ok (governance, s₇) =>
-                .ok ({ base, nonces, registry, bridge, localPolicies, budgets, governance }, s₇)
+                match Encodable.decode s₇ with
+                | .ok (swaps, s₈) =>
+                  .ok ({ base, nonces, registry, bridge, localPolicies, budgets, governance,
+                         swaps }, s₈)
+                | .error e => .error e
               | .error e => .error e
             | .error e => .error e
           | .error e => .error e

@@ -233,12 +233,6 @@ contract KnomosisBridge is ReentrancyGuard {
     ///         `AmmStorage.t.sol::test_ammCompileTimeCaps_pinned`.
     uint16 public constant MAX_AMM_SEED_RATIO_BPS = 8000;
 
-    // The excised L1 AMM's other two compile-time caps
-    // (`AMM_SWAP_FEE_BPS`, `AMM_MINIMUM_LIQUIDITY`) live on as
-    // `AmmMath.SWAP_FEE_BPS` / `AmmMath.MINIMUM_LIQUIDITY`, the
-    // constants the kernel's `Laws.reserveSwap` and the step VM's
-    // kind-25 arm price and floor the LIVE L2 pool with.
-
     // ---- BOLD constitutional pins (Workstream GP.5.4) ----
 
     /// @notice Compile-time pin on the canonical Ethereum-MAINNET Liquity V2

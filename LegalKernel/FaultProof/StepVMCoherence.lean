@@ -136,13 +136,8 @@ def actionKindByte : Action → UInt8
   | .depositWithFee _ _ _ _ _  => 19
   | .topUpActionBudget _ _     => 20
   | .sellBudget _              => 32
-  -- Workstream SB: the user-facing L2 swap.  Dispatcher index 25.
-  -- The verifier-side derivation (`VerifierWrites`) and the Solidity
-  -- root-computing kind-25 arm re-derive the constant-product quote
-  -- from the opened pre-value cells at the shared
-  -- `AmmMath.swapFeeBps`.
-  | .reserveSwap _ _ _ _ _ _        => 25
   | .room a                         => UInt8.ofNat a.tag
+  | .swap a                         => UInt8.ofNat a.tag
 
 /-! ## `actionFieldsForL1` — canonical byte layout per variant
 
@@ -221,25 +216,18 @@ def actionFieldsForL1 : Action → ByteArray
   | .topUpActionBudget recipient units =>
       uint64BE recipient.toNat ++ uint64BE units
   | .sellBudget units => uint64BE units
-  -- Workstream SB: reserveSwap is a structured variant:
-  -- `uint64BE fromResource || uint64BE toResource || uint64BE user ||
-  -- uint256BE amountIn || uint256BE minAmountOut || uint64BE
-  -- reserveActor` (96 bytes: fromResource@0, toResource@8, user@16,
-  -- amountIn@24, minAmountOut@56, reserveActor@88).  The kernel-state
-  -- effect (the four chained balance writes priced by the
-  -- constant-product quote over the reserve's opened pre-values) is
-  -- re-derived — not read from the fields — by both stacks'
-  -- verifier-side write derivations; `minAmountOut` is decoded so the
-  -- evaluated precondition can check the slippage floor exactly as
-  -- the law does.
-  | .reserveSwap fromResource toResource user amountIn minAmountOut reserveActor =>
-      uint64BE fromResource.toNat ++ uint64BE toResource.toNat ++
-      uint64BE user.toNat ++ uint256BE amountIn ++ uint256BE minAmountOut ++
-      uint64BE reserveActor.toNat
   -- The canonical fields, as the ledger encodes them: a proposal's cell
   -- holds its effect in this form, so the L1 compares and stores the
   -- bytes without taking them apart.
   | .room a => ByteArray.mk (RoomAction.encodeFields a).toArray
+  -- `uint64BE round || uint64BE fromResource || uint256BE amount ||
+  -- uint256BE minOut` (80 bytes).
+  | .swap (.order number r amount minOut) =>
+      uint64BE number.toNat ++ uint64BE r.toNat ++ uint256BE amount ++ uint256BE minOut
+  -- `uint64BE round || uint64BE fromResource || uint64BE account ||
+  -- uint256BE out` (56 bytes).
+  | .swap (.settle number r account out) =>
+      uint64BE number.toNat ++ uint64BE r.toNat ++ uint64BE account.toNat ++ uint256BE out
 
 /-! ## Smoke checks -/
 
@@ -249,7 +237,6 @@ example : actionKindByte (.transfer 0 0 0 0) = 0 := rfl
 example : actionKindByte (.mint 0 0 0) = 1 := rfl
 example : actionKindByte (.burn 0 0 0) = 2 := rfl
 example : actionKindByte (.freezeResource 0) = 3 := rfl
-example : actionKindByte (.reserveSwap 0 0 0 0 0 0) = 25 := rfl
 
 /-- `actionFieldsForL1` for RevokeLocalPolicy is empty (no
     fields).  Mechanical via `rfl`. -/

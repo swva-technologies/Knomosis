@@ -9,7 +9,6 @@
 
 import LegalKernel.Bridge.ChainAccounting
 import LegalKernel.Authority.PolicyTable
-import LegalKernel.Laws.ReserveSwap
 import LegalKernel.Laws.Freeze
 import LegalKernel.Meta.Attributes
 
@@ -22,8 +21,7 @@ statement approved in `docs/planning/statements/sp2.md`.
 Each action is, for the supply of every resource, one of three things:
 
 * **neutral**: it moves value between actors (or nothing), so total
-  supply at every resource is unchanged: `transfer`, `reserveSwap`,
-  `freezeResource`, the identity and local-policy
+  supply at every resource is unchanged: `transfer`, `freezeResource`, the identity and local-policy
   actions, and the budget top-up;
 * **bridge-backed**: it moves supply against an L1 flow the bridge
   ledger records: `deposit`, `depositWithFee`, `withdraw`;
@@ -59,7 +57,7 @@ inductive SupplyClass where
 def _root_.LegalKernel.Authority.Action.supplyClass : Action → SupplyClass
   | .transfer _ _ _ _ | .freezeResource _ | .replaceKey _ _
   | .declareLocalPolicy _ | .revokeLocalPolicy | .topUpActionBudget _ _ | .sellBudget _
-  | .reserveSwap _ _ _ _ _ _ | .room _ => .neutral
+  | .room _ | .swap _ => .neutral
   | .deposit _ _ _ _ | .depositWithFee _ _ _ _ _ | .withdraw _ _ _ _ _ => .bridgeBacked
   | .mint _ _ _ | .burn _ _ _ | .reward _ _ _ | .distributeOthers _ _ _
   | .proportionalDilute _ _ _ => .unbacked
@@ -70,6 +68,7 @@ def _root_.LegalKernel.Authority.Action.supplyClass : Action → SupplyClass
     a.supplyClass = .unbacked ↔ a.tag ∈ unbackedMoverTags := by
   cases a with
   | room a => cases a <;> simp [Action.supplyClass, Action.tag, unbackedMoverTags, Governance.RoomAction.tag]
+  | swap a => cases a <;> simp [Action.supplyClass, Action.tag, unbackedMoverTags, Swaps.SwapAction.tag]
   | _ => simp [Action.supplyClass, Action.tag, unbackedMoverTags]
 
 /-- A conservative law leaves total supply unchanged whether or not its
@@ -104,9 +103,7 @@ def _root_.LegalKernel.Authority.Action.supplyClass : Action → SupplyClass
   case sellBudget units =>
     exact totalSupply_step_impl_of_conservative
       (Laws.transfer 0 gasPoolActor signer (weiPerBudgetUnit * units)) s r
-  case reserveSwap fr tr user amountIn minOut reserveActor =>
-    exact totalSupply_step_impl_of_conservative
-      (Laws.reserveSwap fr tr user amountIn minOut reserveActor) s r
+  case swap a => exact totalSupply_step_impl_of_conservative (Laws.transfer _ _ _ _) s r
   case room a =>
     simp only [Action.toTransition]
     cases a.payment? with

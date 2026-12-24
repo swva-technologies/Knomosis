@@ -39,17 +39,16 @@
 //! | 20  | `BudgetConsumed`               | `actor, amount`                                                   |
 //! | 21  | RETIRED (`ammSwapExecuted`)    | the excised L1-AMM mirror's event — a permanent hole; never reuse |
 //! | 22  | RETIRED | a permanent hole; never reuse |
-//! | 23  | `ReserveSwapExecuted`          | `from_resource, to_resource, user, amount_in, amount_out, ra`     |
+//! | 23  | RETIRED | a permanent hole; never reuse |
 //! | 24  | `ReserveSeeded`                | `resource, amount, reserve_actor, deposit_id`                     |
 //! | 25 to 30 | `Room`                    | `signer`, then the room action's fields ([`crate::room`])         |
 //! | 31  | `PosterPaid`                   | `poster, units`                                                   |
 //! | 32  | `BudgetSold`                   | `seller, units, amount`                                           |
+//! | 33, 34 | `Swap`                      | `signer`, then the swap action's fields ([`crate::swap`])         |
 //!
 //! Tags 16, 17 and 31 credit an actor's action budget, 20 and 32 debit
-//! it, so together they carry the budget exactly.  The decoder refuses a retired tag like a
-//! never-assigned one.  Tags 23/24 (Workstream SB) are the USER-swap
-//! execution event (with a user party and kernel-derived amounts) and
-//! the deposit-seed attribution event.
+//! it, so together they carry the budget exactly.  The decoder refuses a
+//! retired tag like a never-assigned one.
 //!
 //! ## Field types (mirrored from Lean)
 //!
@@ -69,6 +68,7 @@
 //!   * `Nat` (general) → `u64` at the encoding boundary.
 
 use crate::room::{RoomAction, RoomId};
+use crate::swap::SwapAction;
 
 /// 64-bit ActorId mirroring `Authority.ActorId`.
 pub type ActorId = u64;
@@ -235,25 +235,6 @@ pub enum Event {
         /// Units charged: what the action's slots cost in its turn.
         amount: BudgetUnits,
     },
-    /// A USER-signed L2 AMM swap was executed against the reserve
-    /// actor's live balances (Workstream SB; `Laws.reserveSwap`).
-    /// The event has a user party and `amount_out` is the
-    /// kernel-COMPUTED constant-product quote, not an attested
-    /// value.  Tag 23.
-    ReserveSwapExecuted {
-        /// Source resource (the one the user pays in).
-        from_resource: ResourceId,
-        /// Destination resource (the one the user receives).
-        to_resource: ResourceId,
-        /// The swapping user.
-        user: ActorId,
-        /// Amount paid in by the user.
-        amount_in: Amount,
-        /// The kernel-computed amount credited to the user.
-        amount_out: Amount,
-        /// The AMM reserve actor whose balances back the swap.
-        reserve_actor: ActorId,
-    },
     /// The AMM reserve was seeded from a deposit's fee split
     /// (Workstream SB): the `depositWithFee` seed leg credited
     /// `reserve_actor` by `amount` at `resource`, attributable to
@@ -298,6 +279,13 @@ pub enum Event {
         /// ETH the gas pool paid.
         amount: Amount,
     },
+    /// `signer` ordered a swap, or had an order paid.  Tags 33 and 34.
+    Swap {
+        /// Who signed the action.
+        signer: ActorId,
+        /// What was done.
+        action: SwapAction,
+    },
 }
 
 impl Event {
@@ -319,11 +307,11 @@ impl Event {
             Self::DepositWithFeeCredited { .. } => 16,
             Self::ActionBudgetTopUp { .. } => 17,
             Self::BudgetConsumed { .. } => 20,
-            Self::ReserveSwapExecuted { .. } => 23,
             Self::ReserveSeeded { .. } => 24,
             Self::Room { action, .. } => action.event_tag(),
             Self::PosterPaid { .. } => 31,
             Self::BudgetSold { .. } => 32,
+            Self::Swap { action, .. } => action.event_tag(),
         }
     }
 
@@ -358,13 +346,8 @@ impl Event {
             Self::WithdrawalRequested { sender, .. } => Some(*sender),
             Self::PosterPaid { poster, .. } => Some(*poster),
             Self::BudgetSold { seller, .. } => Some(*seller),
-            // Tag 24 projects the reserve actor; tag 23 projects
-            // the swapping USER (per Lean's `Event.actor` — indexers
-            // key trade history on the user; the reserve legs
-            // surface via the accompanying `BalanceChanged`s).
             Self::ReserveSeeded { reserve_actor, .. } => Some(*reserve_actor),
-            Self::ReserveSwapExecuted { user, .. } => Some(*user),
-            Self::Room { signer, .. } => Some(*signer),
+            Self::Room { signer, .. } | Self::Swap { signer, .. } => Some(*signer),
             Self::TimeRecorded { .. } => None,
         }
     }
@@ -382,6 +365,7 @@ impl Event {
             Self::DepositWithFeeCredited { .. }
             | Self::ActionBudgetTopUp { .. }
             | Self::BudgetSold { .. } => Some(RESOURCE_ID_ETH),
+            Self::Swap { action, .. } => Some(action.resource()),
             _ => None,
         }
     }
@@ -518,19 +502,6 @@ mod tests {
             .tag(),
             20
         );
-        // Workstream SB: tags 23/24.
-        assert_eq!(
-            Event::ReserveSwapExecuted {
-                from_resource: 0,
-                to_resource: 1,
-                user: 7,
-                amount_in: Amount::from_u64(0),
-                amount_out: Amount::from_u64(0),
-                reserve_actor: 3,
-            }
-            .tag(),
-            23
-        );
         assert_eq!(
             Event::ReserveSeeded {
                 resource: 0,
@@ -543,22 +514,9 @@ mod tests {
         );
     }
 
-    /// Workstream SB actor/resource projections: tag 23 projects
-    /// the swapping USER (not the reserve actor) and NO resource
-    /// (two resources are touched; Lean's `Event.resource` returns
-    /// `none`); tag 24 projects the reserve actor and its resource.
+    /// Tag 24 projects the reserve actor and its resource.
     #[test]
-    fn reserve_swap_and_seed_projections() {
-        let swap = Event::ReserveSwapExecuted {
-            from_resource: 0,
-            to_resource: 1,
-            user: 42,
-            amount_in: Amount::from_u64(10),
-            amount_out: Amount::from_u64(9),
-            reserve_actor: 3,
-        };
-        assert_eq!(swap.actor(), Some(42), "tag 23 projects the user");
-        assert_eq!(swap.resource(), None, "tag 23 has no single resource");
+    fn reserve_seeded_projections() {
         let seeded = Event::ReserveSeeded {
             resource: 1,
             amount: Amount::from_u64(5),

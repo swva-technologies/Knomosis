@@ -327,25 +327,25 @@ each.
 A refutation is paid only when a claim is false, and the false claim's bond
 pays for it (`docs/economic_incentive_analysis.md` §2).
 
-### 4.6 One AMM venue: the L2 reserve swap
+### 4.6 One AMM venue: the L2's swap rounds
 
-The deployment runs **one AMM venue**: the **L2 reserve swap**
-(`Laws.reserveSwap`, Action 25) over the L2 reserve actor's live
-balances, priced in-kernel by `AmmMath.getAmountOut`
-(`swapFeeBps = 30`, corpus-pinned across all three stacks) and funded
-by the deposit fee-split's seed leg (`ammSeedAmount` credited on L2;
-the backing wei stays in the bridge's general escrow).
+The deployment runs **one AMM venue**: the L2's **swap rounds**
+(`Action` 33 and 34; `GENESIS_PLAN.md` §8.12) over the reserve actor's
+balances.  A round takes orders for two turns, gives all of them one price
+with a fee of 30 basis points, and moves that price by at most 2%.  The
+pool is funded by the deposit fee-split's seed leg (`ammSeedAmount`
+credited on L2; the backing wei stays in the bridge's general escrow).
 
 The embedded L1 AMM that used to sit beside it — `ammSwap`, the
 `ammReserveEth` / `ammReserveBold` books, and the L2 bridge-attested
 mirror at Action 23 — was **excised before any deployment existed**
 (no contract was live, so no liquidity was stranded).  The
 excision closes what would otherwise be a standing two-venue price
-gap: one pool means one spot price, no arbitrage channel to monitor,
+gap: one pool means one price a round, no arbitrage channel to monitor,
 and no L1→L2 swap-mirror pipeline to build.  What an L2 swap costs on L1
 is in §4.5; users needing L1-side ETH↔BOLD
-conversion use an external DEX.  Action index 23 and Event tag 21
-are permanent holes: the decoders on all three stacks refuse them
+conversion use an external DEX.  Action indices 23 and 25 and
+Event tags 21 and 23 are permanent holes: the decoders on all three stacks refuse them
 like never-assigned tags, and they must never be reused.
 
 ---

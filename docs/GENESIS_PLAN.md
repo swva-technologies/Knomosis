@@ -1629,11 +1629,10 @@ authority as a `PolicyTable` (`LegalKernel/Authority/PolicyTable.lean`):
 one row per restricted signer and a default rule for every signer
 without a row.  A rule is a list of per-kind grants (`Action.tag`), each
 with an optional resource scope, a self-bound flag (the action's
-principal, such as a transfer's sender or a swap's user, must be the
-signer), an optional counterparty list (a transfer's receiver, a swap's
-reserve) and per-resource amount caps, plus whether kinds with no grant
-are allowed; so the default rule can bind every signer, such as the AMM
-swap binding does.
+principal, such as a transfer's sender, must be the
+signer), an optional counterparty list (a transfer's receiver) and
+per-resource amount caps, plus whether kinds with no grant
+are allowed; so the default rule can bind every signer.
 `PolicyTable.toPolicy` turns the table into the `AuthorityPolicy` the
 kernel consults.  Two properties are decidable by evaluation:
 `BridgeBackedPolicy bridged t` (no signer may create or destroy supply
@@ -1667,7 +1666,7 @@ Every deployment runs one table.  The `knomosis` binary and the
 `knomosis-replay` auditor admit against `Bridge.binaryTable`: the gas pool
 and the swap reserve sign nothing, and everybody else falls under a default
 rule that refuses the unbacked supply movers and binds a signer to the
-principal of its transfer, withdrawal, key replacement and reserve swap
+principal of its transfer, withdrawal and key replacement
 (`signerBinding`); `binaryTable_authorized_iff` says exactly that.  No law
 binds an action's principal to its signer, so without the binding any
 registered key could move another actor's balance.  `knomosis policy-table`
@@ -2347,6 +2346,38 @@ each once.  A fifth, `treasury_keyless`, says no run writes a treasury's
 key.  Who belongs on the member list is the registrar's word
 (`docs/TRUST_MODEL.md`).  The full design is
 `docs/planning/governance_laws_design.md`.
+
+### 8.12 Swap Rounds
+
+ETH and BOLD are swapped in rounds of two turns, 12 minutes.  Every order
+of a round gets the round's one price, which is the price the pool stands
+at once all of them are in it, so placing an order before or after another
+one gains nothing.  A round moves the price by at most 2%, and an order
+names the least it accepts: it is refused if the worst price inside that
+band would give less.
+
+`ExtendedState.swaps` holds the last round, what finished rounds owe, and
+each account's unpaid orders.  Two laws (`Action` 33 and 34) act on it:
+`order` pays into the round that runs now, and `settle`, which anybody may
+sign, pays an account what its order of a finished round gets.  The money
+is in the reserve's account throughout, which no key can be written for and
+nothing but these two laws debits.
+
+The laws are `SwapAction.apply` (`LegalKernel/Swaps/Action.lean`), the
+encoding is `LegalKernel/Encoding/Swaps.lean`, and `nextSwaps` runs them
+beside the budget charge, in the runtime and in the dispute verifier alike.
+The entries are cells of the state root (kinds 19 to 21), and an empty
+component has none.  On L1 the laws are `SwapSteps.sol`.
+
+Four theorems hold along every run of the runtime
+(`LegalKernel/Swaps/Book.lean`, `LegalKernel/Runtime/SwapReachable.lean`):
+every order of a round is paid at one price inside the band
+(`round_price_uniform`), no order gets less than it asked for
+(`order_gets_its_minimum`), an accepted order can be settled as soon as its
+round is over (`accepted_order_settles`), and the reserve always holds what
+finished rounds owe while the pool's own part never loses to a round
+(`round_conserves`).  The full design is
+`docs/planning/swap_rounds_design.md`.
 
 ---
 
@@ -4646,7 +4677,7 @@ Four properties make its answer the runtime's, each pinned by a test:
     `LegalKernel.FaultProof.VerifierWrites` supplies each writable
     cell's derivation from its proven pre-value — the nonce and budget
     cells uniform across every variant, the
-    balances of the twelve variants that write one, and the
+    balances of the variants that write one, and the
     registry / local-policy / bridge cells of the eight that write
     those — each with a `*_correct` theorem against
     `getCellValue (stepFunction …)`, mirrored byte-for-byte
@@ -4752,6 +4783,8 @@ L1 verifier; its soundness and completeness are theorems (§15B.2).
   * `KnomosisAdmission`: whether the ledger admits an action, from the
     opened cells and the deployment's policy table.
   * `KnomosisStepVMRoot`: the state root after one action.
+  * `KnomosisStepLaws`: the laws of rooms and swap rounds, which it creates and
+    calls.
 
 None has an owner, and only the inbox, the sequencers' bond and the claim
 chain hold state beyond a refutation in progress.  All are immutable per Workstream-E §20
@@ -5097,7 +5130,7 @@ the existing pins (see `LegalKernel/Encoding/Action.lean` and
 `LegalKernel/Events/Types.lean`).
 
 ```
--- Action constructors (frozen indices 0..24)
+-- Action constructors (frozen indices 0..34)
 Action.transfer            := 0
 Action.mint                := 1
 Action.burn                := 2
@@ -5115,15 +5148,16 @@ Action.revokeLocalPolicy   := 16  -- Workstream LP
 -- 17 and 18 are RETIRED (§15B.6); never reuse.
 Action.depositWithFee       := 19 -- Workstream GP (fee-split ETH deposit)
 Action.topUpActionBudget    := 20 -- Workstream GP (buy budget, §15E.4)
--- 21 to 24 are RETIRED (a second top-up kind, budget refunds, the
--- excised L1-AMM ammSwap mirror, and a sweep of the swap reserves);
+-- 21 to 25 are RETIRED (a second top-up kind, budget refunds, the
+-- excised L1-AMM ammSwap mirror, a sweep of the swap reserves, and a swap
+-- priced on its own);
 -- never reuse.
-Action.reserveSwap          := 25 -- Workstream SB (user-signed L2 AMM swap)
 -- 26 to 31: openRoom, setRole, propose, castVote, cancelProposal, enact
 -- (§8.11; one Lean constructor, `Action.room`).
 Action.sellBudget           := 32 -- budget back into L2 ETH (§15E.5)
+-- 33 and 34: order, settle (§8.12; one Lean constructor, `Action.swap`).
 
--- Event constructors (frozen indices 0..32)
+-- Event constructors (frozen indices 0..34)
 Event.balanceChanged       := 0
 Event.nonceAdvanced        := 1
 Event.identityRegistered   := 2
@@ -5141,14 +5175,15 @@ Event.actionBudgetTopUp          := 17 -- Workstream GP (GP.2.3)
 -- 18 (a claim on the gas pool) and 19 (a second top-up event) are RETIRED;
 -- never reuse.
 Event.budgetConsumed             := 20 -- Workstream GP (GP.6.4 per-action debit)
--- 21 (the excised L1-AMM mirror's event) and 22 (a sweep of the swap
--- reserves) are RETIRED: permanent holes the decoder refuses; never reuse.
-Event.reserveSwapExecuted        := 23 -- Workstream SB (user L2 swap)
+-- 21 (the excised L1-AMM mirror's event), 22 (a sweep of the swap
+-- reserves) and 23 (a swap priced on its own) are RETIRED: permanent holes
+-- the decoder refuses; never reuse.
 Event.reserveSeeded              := 24 -- Workstream SB (deposit seed leg)
 -- 25 to 30: roomOpened, roleSet, proposalOpened, voteCast,
 -- proposalCancelled, proposalEnacted (§8.11; one Lean constructor, `room`).
 Event.posterPaid                 := 31 -- what an action paid its poster (§15E.6)
 Event.budgetSold                 := 32 -- budget turned back into ETH (§15E.5)
+-- 33 and 34: swapOrdered, swapSettled (§8.12; one Lean constructor, `swap`).
 ```
 
 Per-constructor field shapes are recorded in `docs/abi.md`
@@ -5393,6 +5428,8 @@ full per-contract inventory lives in `solidity/README.md` and
   * `StepWrites.sol` — cell keys, leaves and write sets.
   * `RoomFields.sol`, `RoomSteps.sol` — the room records' encodings and
     the six room laws (§8.11).
+  * `SwapSteps.sol` — the swap records' encodings and the two swap laws
+    (§8.12).
 
 #### 15D.8.1 Cross-contract reference shape
 
@@ -5755,16 +5792,8 @@ the embedded L1 venue entirely, leaving the L2 pool as the ONE AMM.
 Design record (rulings R1–R10 and A–E live in the workstream plan;
 this section is the architectural summary):
 
-**The user-signed L2 swap.**  `Laws.reserveSwap`
-(`Action.reserveSwap` at frozen index 25) prices in-kernel via the
-proved `AmmMath.getAmountOut` over the reserve actor's LIVE
-balances (`swapFeeBps = 30`, corpus-pinned against Solidity's
-constant); the precondition enforces funds, non-empty reserves and
-the `minAmountOut` floor; conservation, k-non-decrease and
-no-reserve-drain are theorems.  Fund safety binds at the
-`AuthorityPolicy` (`signerBinding`: `user = signer` for tag 25), and
-the pool and the reserve sign nothing.  Events 23/24 (`reserveSwapExecuted` / `reserveSeeded`)
-carry the trade and seed-attribution observables.
+**The swap.**  Users swap in rounds against the reserve account's balances
+(§8.12).  The seed of a deposit is reported by event 24 (`reserveSeeded`).
 
 **The funding loop (one-AMM L2-primary topology).**  The deposit
 fee-split's seed leg is credited on the L2: `Action.depositWithFee`
@@ -5774,7 +5803,7 @@ stays in general escrow — there are no L1 reserve books to accrue;
 Workstream AX excised the embedded L1 AMM entirely, pre-deployment),
 and the deposit runs on L2 from the inbox's record, with the split in it
 (`docs/abi.md` §16.7).  The L2 pool is the ONE venue
-(`gas_pool_runbook.md` §4.6): one spot price, no protocol-internal
+(`gas_pool_runbook.md` §4.6): one price a round, no protocol-internal
 arbitrage channel, and no swap-mirror pipeline to build.  Nobody
 can switch the pool off, and nothing sweeps its reserves.
 
@@ -6117,6 +6146,7 @@ one-line summary, and a link to the amending discussion.
 | 1.69     | 2026-12-24 | **Deposit limits on a fixed schedule** (unit BF.7 of the remediation plan, which closes REM-11).  Each asset is counted for itself, and what may be locked of it starts at an amount fixed at deployment and rises by another with each block, for ever and with no caller (§15D.8; `docs/deployment_parameters.md` §4).  The total cap, which added amounts of ETH and BOLD, is gone.  `BridgeInvariants.t.sol` runs random deposits, claims, refutations, sales and withdrawals, and checks that the bridge never pays out more of an asset than was deposited (unit BF.4). |
 | 1.70     | 2026-12-24 | **An archive of blobs** (unit DA.8 of the remediation plan).  A node or a watcher keeps every blob that it reads (`knomosis-l1 --blobs`) and gives them to others (`--blobs-listen`) in a beacon node's own form, so a node that starts after beacon nodes have dropped the blobs reaches the same roots from L1 and one honest archive. |
 | 1.71     | 2026-12-24 | **What an operator watches** (unit OP.5 of the remediation plan).  `knomosis-l1 --check` looks once at L1, the ledger, the claims, the postings, the addresses that pay and the bridge, and names what a person has to see to; `docs/operations_runbook.md` says what that is and how keys are kept. |
+| 1.72     | 2026-12-24 | **Swaps clear in rounds at one price** (units SR.1 to SR.3 of the remediation plan; design in `docs/planning/swap_rounds_design.md`).  Actions 33 (`order`) and 34 (`settle`) and cells 19 to 21 are new; `reserveSwap` (`Action` 25) and its event (23) are deleted on every stack and their indices are permanent holes.  The step laws of rooms and swaps move to `KnomosisStepLaws` for the limit on a contract's size.  The gateway serves the running round and an account's orders in place of the quote (§8.12). |
 
 ---
 

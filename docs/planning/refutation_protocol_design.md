@@ -346,7 +346,7 @@ None of them has an owner or a proxy.
 | `KnomosisInbox` (DG.2) | Batch records and turn counts | Yes |
 | `KnomosisRefuter` | Opens slots, folds the segment, stores `advance` | Yes |
 | `KnomosisAdmission` (AD.6) | Is this action admissible on these cells? | No |
-| `KnomosisStepVMRoot` | The root after an admitted action | No |
+| `KnomosisStepVMRoot`, `KnomosisStepLaws` | The root after an admitted action | No |
 
 A refutation goes to the claim chain, which opens the two roots and asks
 the refuter whether the second follows from the first.  So the refuter knows

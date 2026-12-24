@@ -54,9 +54,10 @@ The constructor-tag map (frozen):
   | 22  | RETIRED (`claimBudgetRefund`) | the decoder refuses the tag; never reuse |
   | 23  | RETIRED (`ammSwap`)  | the excised L1-AMM mirror — the decoder refuses tag 23; never reuse |
   | 24  | RETIRED (`reclaimAmmReserves`) | the decoder refuses the tag; never reuse  |
-  | 25  | `reserveSwap`        | `fromResource`, `toResource`, `user`, `amountIn`, `minAmountOut`, `reserveActor` |
+  | 25  | RETIRED (`reserveSwap`) | the decoder refuses the tag; never reuse         |
   | 26 to 31 | `room`          | the `RoomAction`'s own (`Encoding.Governance`)          |
   | 32  | `sellBudget`         | `units`                                                 |
+  | 33, 34 | `swap`            | the `SwapAction`'s own (`Encoding.Swaps`)               |
 
 The `Action.fieldsBounded` predicate captures the canonical-encoding
 bound on every numeric field: `< 2^256` for the wei-denominated amount
@@ -73,6 +74,7 @@ invariant.
 -/
 
 import LegalKernel.Encoding.Governance
+import LegalKernel.Encoding.Swaps
 import LegalKernel.Authority.Action
 import LegalKernel.Authority.LocalPolicySemantics
 import LegalKernel.Encoding.Encodable
@@ -133,12 +135,8 @@ def Action.fieldsBounded : Action → Prop
   | .topUpActionBudget recipient units =>
       recipient.toNat < 256 ^ 8 ∧ units < 256 ^ 8
   | .sellBudget units => units < 256 ^ 8
-  -- Workstream SB: reserveSwap.
-  | .reserveSwap fromResource toResource user amountIn minAmountOut reserveActor =>
-      fromResource.toNat < 256 ^ 8 ∧ toResource.toNat < 256 ^ 8 ∧
-      user.toNat < 256 ^ 8 ∧ amountIn < 256 ^ 32 ∧ minAmountOut < 256 ^ 32 ∧
-      reserveActor.toNat < 256 ^ 8
   | .room a => RoomAction.fieldsBounded a
+  | .swap a => SwapAction.fieldsBounded a
   -- Workstream-LX (LX.18): codegen-managed Lex `fieldsBounded`
   -- arms land between the fence markers below.  Empty in M1
   -- (the example law has no new constructor).  M2 populates the
@@ -233,16 +231,8 @@ def Action.encode : Action → Stream
       Encodable.encode (T := Nat) units
   | .sellBudget units =>
       Encodable.encode (T := Nat) 32 ++ Encodable.encode (T := Nat) units
-  -- Workstream SB: reserveSwap.
-  | .reserveSwap fromResource toResource user amountIn minAmountOut reserveActor =>
-      Encodable.encode (T := Nat) 25 ++
-      Encodable.encode (T := Nat) fromResource.toNat ++
-      Encodable.encode (T := Nat) toResource.toNat ++
-      Encodable.encode (T := Nat) user.toNat ++
-      encodeAmount amountIn ++
-      encodeAmount minAmountOut ++
-      Encodable.encode (T := Nat) reserveActor.toNat
   | .room a => Encodable.encode (T := Nat) a.tag ++ RoomAction.encodeFields a
+  | .swap a => Encodable.encode (T := Nat) a.tag ++ SwapAction.encodeFields a
   -- Workstream-LX (LX.18): codegen-managed Lex `encode` arms land
   -- between the fence markers below.  Empty in M1.
   -- BEGIN LEX-GENERATED (do not edit by hand)
@@ -445,31 +435,16 @@ def Action.decode (s : Stream) : Except DecodeError (Action × Stream) :=
     match Action.readNatField s₁ with
     | .ok (units, s₂) => .ok (.sellBudget units, s₂)
     | .error e => .error e
-  -- Tags 21 to 24 are RETIRED: they fall through to the unknown-tag
-  -- refusal below, exactly like a never-assigned tag.
-  | .ok (25, s₁) =>
-    -- reserveSwap (fromResource, toResource, user, amountIn,
-    --              minAmountOut, reserveActor)
-    match Action.readUInt64Field s₁ with
-    | .ok (fromResource, s₂) =>
-      match Action.readUInt64Field s₂ with
-      | .ok (toResource, s₃) =>
-        match Action.readUInt64Field s₃ with
-        | .ok (user, s₄) =>
-          match Action.readAmountField s₄ with
-          | .ok (amountIn, s₅) =>
-            match Action.readAmountField s₅ with
-            | .ok (minAmountOut, s₆) =>
-              match Action.readUInt64Field s₆ with
-              | .ok (reserveActor, s₇) =>
-                .ok (.reserveSwap fromResource toResource user amountIn
-                        minAmountOut reserveActor, s₇)
-              | .error e => .error e
-            | .error e => .error e
-          | .error e => .error e
-        | .error e => .error e
-      | .error e => .error e
+  | .ok (33, s₁) =>
+    match SwapAction.decodeOrder s₁ with
+    | .ok (a, s₂) => .ok (.swap a, s₂)
     | .error e => .error e
+  | .ok (34, s₁) =>
+    match SwapAction.decodeSettle s₁ with
+    | .ok (a, s₂) => .ok (.swap a, s₂)
+    | .error e => .error e
+  -- The retired tags fall through to the unknown-tag refusal below,
+  -- exactly like a never-assigned one.
   -- Workstream-LX (LX.18): codegen-managed Lex `decode` arms land
   -- between the fence markers below, dispatching on constructor
   -- tags ≥ 19.  Workstream GP (v1.0) reserves indices 19 and 20.
@@ -784,46 +759,23 @@ theorem action_roundtrip (a : Action) (rest : Stream) (h : Action.fieldsBounded 
     rw [readUInt64Field_roundtrip recipient _]
     dsimp only
     rw [readNatField_roundtrip units rest h2]
-  | reserveSwap fromResource toResource user amountIn minAmountOut reserveActor =>
-    obtain ⟨_, _, _, h4, h5, _⟩ := h
-    show Action.decode (Action.encode
-            (.reserveSwap fromResource toResource user amountIn minAmountOut
-              reserveActor) ++ rest)
-        = .ok (_, rest)
-    unfold Action.encode Action.decode
-    rw [show
-      Encodable.encode (T := Nat) 25 ++ Encodable.encode (T := Nat) fromResource.toNat ++
-        Encodable.encode (T := Nat) toResource.toNat ++
-        Encodable.encode (T := Nat) user.toNat ++
-        encodeAmount amountIn ++
-        encodeAmount minAmountOut ++
-        Encodable.encode (T := Nat) reserveActor.toNat ++ rest =
-      Encodable.encode (T := Nat) 25 ++ (Encodable.encode (T := Nat) fromResource.toNat ++
-        (Encodable.encode (T := Nat) toResource.toNat ++
-        (Encodable.encode (T := Nat) user.toNat ++
-        (encodeAmount amountIn ++
-        (encodeAmount minAmountOut ++
-        (Encodable.encode (T := Nat) reserveActor.toNat ++ rest))))))
-        from by simp [List.append_assoc]]
-    rw [nat_roundtrip 25 _ (by decide)]
-    dsimp only
-    rw [readUInt64Field_roundtrip fromResource _]
-    dsimp only
-    rw [readUInt64Field_roundtrip toResource _]
-    dsimp only
-    rw [readUInt64Field_roundtrip user _]
-    dsimp only
-    rw [readAmountField_roundtrip amountIn _ h4]
-    dsimp only
-    rw [readAmountField_roundtrip minAmountOut _ h5]
-    dsimp only
-    rw [readUInt64Field_roundtrip reserveActor rest]
   | room a =>
     show Action.decode (Action.encode (.room a) ++ rest) = .ok (_, rest)
     have h_fields := roomAction_roundtrip a rest h
     unfold Action.encode Action.decode
     rw [List.append_assoc, nat_roundtrip a.tag _ (by cases a <;> exact of_decide_eq_true rfl)]
     cases a <;> simp only [Governance.RoomAction.tag] at h_fields ⊢ <;> rw [h_fields]
+  | swap a =>
+    show Action.decode (Action.encode (.swap a) ++ rest) = .ok (_, rest)
+    unfold Action.encode Action.decode
+    rw [List.append_assoc, nat_roundtrip a.tag _ (by cases a <;> exact of_decide_eq_true rfl)]
+    cases a with
+    | order n r q m =>
+      simp only [Swaps.SwapAction.tag]
+      rw [order_fields_roundtrip _ _ _ _ _ h.1 h.2]
+    | settle n r x o =>
+      simp only [Swaps.SwapAction.tag]
+      rw [settle_fields_roundtrip _ _ _ _ _ h]
 
 /-- Empty-suffix round-trip for `Action`. -/
 theorem action_roundtrip_empty (a : Action) (h : Action.fieldsBounded a) :
@@ -889,9 +841,9 @@ theorem Action.tag_matches_encode_tag (a : Action) :
     rfl
   | depositWithFee _ _ _ _ _  => exact ⟨_, rfl⟩
   | topUpActionBudget _ _     => exact ⟨_, rfl⟩
-  | reserveSwap _ _ _ _ _ _       => exact ⟨_, rfl⟩
   | room _                        => exact ⟨_, rfl⟩
   | sellBudget _                  => exact ⟨_, rfl⟩
+  | swap _                        => exact ⟨_, rfl⟩
 
 /-! ## Spot-check `example`s (compile-time-only test vectors) -/
 

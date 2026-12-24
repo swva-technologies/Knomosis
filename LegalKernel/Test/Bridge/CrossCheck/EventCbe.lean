@@ -38,6 +38,7 @@ This module is non-TCB.
 import LegalKernel
 import LegalKernel.Test.Framework
 import LegalKernel.Test.Governance.Laws
+import LegalKernel.Test.Swaps.Rounds
 import LegalKernel.Test.RetiredTags
 import LegalKernel.Test.Bridge.CrossCheck.Framework
 
@@ -53,7 +54,7 @@ namespace EventCbe
 
 /-- The frozen `Event` tag-space CEILING (mirrors the Rust
     `event_type::KNOWN_EVENT_TAG_COUNT`), retired tags included. -/
-def knownTagCount : Nat := 33
+def knownTagCount : Nat := 35
 
 /-- Encode an `Event` with Lean's canonical `Event.encode` and return
     the `0x`-prefixed lowercase hex of the byte stream — the
@@ -78,7 +79,6 @@ def eventKind : Event → String
   | .depositWithFeeCredited ..     => "depositWithFeeCredited"
   | .actionBudgetTopUp ..          => "actionBudgetTopUp"
   | .budgetConsumed ..             => "budgetConsumed"
-  | .reserveSwapExecuted ..        => "reserveSwapExecuted"
   | .reserveSeeded ..              => "reserveSeeded"
   | .room _ (.openRoom ..)         => "roomOpened"
   | .room _ (.setRole ..)          => "roleSet"
@@ -86,6 +86,8 @@ def eventKind : Event → String
   | .room _ (.castVote ..)         => "voteCast"
   | .room _ (.cancelProposal ..)   => "proposalCancelled"
   | .room _ (.enact ..)            => "proposalEnacted"
+  | .swap _ (.order ..)            => "swapOrdered"
+  | .swap _ (.settle ..)           => "swapSettled"
   | .posterPaid ..                 => "posterPaid"
   | .budgetSold ..                 => "budgetSold"
 
@@ -124,10 +126,10 @@ def canonicalEvents : List Event :=
   , .budgetConsumed 42 1
   -- Tag 21 (`ammSwapExecuted`) is RETIRED — the fixture carries no
   -- vector for it, and the Rust sweep names the hole explicitly.
-  , .reserveSwapExecuted 0 1 7 500 480 3
   , .reserveSeeded 0 400 3 42 ]
   ++ Governance.Laws.sampleRoomActions.map (.room 9)
   ++ [ .posterPaid 8 3, .budgetSold 7 3 3000000000 ]
+  ++ Swaps.Rounds.sampleSwapActions.map (.swap 9)
 
 /-- The gas-pool-family edge-value events,
     exercising the Rust head peek across field magnitudes. -/

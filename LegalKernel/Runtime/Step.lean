@@ -70,7 +70,8 @@ structure RuntimeConfig where
 inductive ProcessError where
   /-- The submitted `SignedAction` failed the base
       `BridgeAdmissibleWith` check (signature, nonce, authority, or a
-      bridge conjunct), or the rooms refused it (`nextGovernance`).  The specific clause is not distinguished
+      bridge conjunct), or the rooms or the swap rounds
+      refused it (`nextGovernance`, `nextSwaps`).  The specific clause is not distinguished
       here; a deployment can compute the failing clause via the
       per-clause extractors in `Authority/SignedAction.lean`. -/
   | notAdmissible
@@ -100,10 +101,11 @@ def runtimeStep (cfg : RuntimeConfig) (es : ExtendedState) (idx : Nat)
             es st idx h with
     | some es' => .ok es'
     | none     =>
-      match limitsGate st (turnOf idx), nextGovernance (turnOf idx) st.action st.signer es.governance with
-      | false, _     => .error .pastLimits
-      | true, some _ => .error .budgetRejected
-      | true, none   => .error .notAdmissible
+      match limitsGate st (turnOf idx), nextGovernance (turnOf idx) st.action st.signer es.governance,
+          nextSwaps (turnOf idx) st.action st.signer es.base es.swaps with
+      | false, _, _          => .error .pastLimits
+      | true, some _, some _ => .error .budgetRejected
+      | true, _, _           => .error .notAdmissible
   else
     .error .notAdmissible
 
@@ -124,7 +126,8 @@ def runtimeStep (cfg : RuntimeConfig) (es : ExtendedState) (idx : Nat)
     · rename_i happ; simp [happ, h]
     · rename_i happ
       cases limitsGate st (turnOf idx) <;>
-        cases nextGovernance (turnOf idx) st.action st.signer es.governance <;> simp [happ]
+        cases nextGovernance (turnOf idx) st.action st.signer es.governance <;>
+        cases nextSwaps (turnOf idx) st.action st.signer es.base es.swaps <;> simp [happ]
   · rename_i h; simp [h]
 
 /-! ## The fold -/

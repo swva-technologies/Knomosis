@@ -175,9 +175,9 @@ theorem CellTag.keyBounded_of_bridge {t : CellTag}
   | bridgeConsumed d => exact ⟨h_consumed d rfl, zero⟩
   | bridgePending w => exact ⟨h_pending w rfl, zero⟩
   | balance r a | role r a => exact ⟨key r, key a⟩
-  | nonce a | registry a | localPolicy a | budget a | room a => exact ⟨key a, zero⟩
+  | nonce a | registry a | localPolicy a | budget a | room a | swapRound a => exact ⟨key a, zero⟩
   | proposal r n => exact ⟨pair r n, zero⟩
-  | vote r n a => exact ⟨pair r n, key a⟩
+  | vote r n a | swapOrder r n a => exact ⟨pair r n, key a⟩
   | _ => exact ⟨zero, zero⟩
 
 /-- Two 8-byte halves of a word determine each other. -/

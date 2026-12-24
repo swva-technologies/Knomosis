@@ -84,13 +84,15 @@ theorem runtimeStep_fields (cfg : RuntimeConfig) (es es' : ExtendedState)
     es'.localPolicies = applyActionToLocalPolicies es.localPolicies st.signer st.action ∧
     es'.bridge = applyActionToBridgeState es.bridge st.action idx ∧
     nextGovernance (Governance.turnOf idx) st.action st.signer es.governance
-      = some es'.governance := by
+      = some es'.governance ∧
+    nextSwaps (Governance.turnOf idx) st.action st.signer es.base es.swaps
+      = some es'.swaps := by
   obtain ⟨h, happ⟩ := (runtimeStep_ok_iff cfg es es' idx st).1 hok
   have hn := fun a => expectsNonce_admissible_step_le (idx := idx) h a
-  obtain ⟨_, _, _, _, _, g, hg, heq⟩ := apply_bridge_admissible_with_budget_eq_some_iff.mp happ
-  rw [show es'.governance = g from heq ▸ rfl]
+  obtain ⟨_, _, _, _, _, g, hg, w, hs, heq⟩ := apply_bridge_admissible_with_budget_eq_some_iff.mp happ
+  rw [show es'.governance = g from heq ▸ rfl, show es'.swaps = w from heq ▸ rfl]
   rw [apply_bridge_admissible_with_budget_eq_with_budgets happ]
-  exact ⟨rfl, hn, rfl, rfl, rfl, rfl, hg⟩
+  exact ⟨rfl, hn, rfl, rfl, rfl, rfl, hg, hs⟩
 
 /-- The width gate's checks, read off a successful step. -/
 private theorem runtimeStep_gate (cfg : RuntimeConfig) (es es' : ExtendedState)
@@ -120,10 +122,10 @@ private theorem stateCellsWellFormed_iff (es : ExtendedState) :
       subst he
     · cases hg : es.bridge.consumed[d]? with
       | some r => exact h.consumed d r hg
-      | none => simp_all [stateCellTags, singletonCellTags, governanceCellTags]
+      | none => simp_all [stateCellTags, singletonCellTags, governanceCellTags, swapCellTags]
     · cases hg : es.bridge.pending[w]? with
       | some r => exact h.pending w r hg
-      | none => simp_all [stateCellTags, singletonCellTags, governanceCellTags]
+      | none => simp_all [stateCellTags, singletonCellTags, governanceCellTags, swapCellTags]
 
 /-- A written registry holds old keys and keys no longer than 33 bytes. -/
 private theorem registry_cases (kr : KeyRegistry) (action : Action)
@@ -282,6 +284,65 @@ private theorem governance_cases {now : Governance.Turn} {action : Action} {sign
     · cases h; exact ⟨hr, hp⟩
     · cases h
 
+/-! ## What a swap action writes -/
+
+/-- A step's swap state holds old rounds and orders, and ones whose amounts
+    the action's own checks bound. -/
+private theorem swaps_cases {now : Governance.Turn} {action : Action} {signer : ActorId}
+    {base : State} {s s' : Swaps.SwapState}
+    (h : nextSwaps now action signer base s = some s')
+    (hp : ∀ p, s.pool = some p → Pool.fieldsBounded p)
+    (hr : ∀ (k : Swaps.RoundId) (r : Swaps.RoundRecord), s.rounds[k]? = some r → Round.fieldsBounded r.round)
+    (ho : ∀ (k : (Swaps.RoundId × ResourceId) × ActorId) (o : Swaps.Order), s.orders[k]? = some o → o.amount < Swaps.sizeLimit) :
+    (∀ p, s'.pool = some p → Pool.fieldsBounded p) ∧
+      (∀ (k : Swaps.RoundId) (r : Swaps.RoundRecord), s'.rounds[k]? = some r → Round.fieldsBounded r.round) ∧
+      (∀ (k : (Swaps.RoundId × ResourceId) × ActorId) (o : Swaps.Order), s'.orders[k]? = some o → o.amount < Swaps.sizeLimit) := by
+  cases action with
+  | swap a =>
+    cases a with
+    | order n r q m =>
+      simp only [nextSwaps, Swaps.SwapAction.apply, Option.bind_eq_bind, Option.bind_eq_some_iff,
+        guard_eq_some, Option.pure_def, Option.some.injEq] at h
+      obtain ⟨_, _, p, _, _, ⟨hfits, hsound, _⟩, _, ⟨_, htotal⟩, rfl⟩ := h
+      have hround : Round.fieldsBounded (p.round.payIn r q) := by
+        obtain ⟨_, _, hn, hd, _⟩ := hsound
+        have key (x y tx ty : Nat) (hn : y + 2 * ty < Swaps.sizeLimit)
+            (hd : x + 2 * tx < Swaps.sizeLimit) :
+            x < Swaps.sizeLimit ∧ y < Swaps.sizeLimit ∧ tx < Swaps.sizeLimit ∧
+              ty < Swaps.sizeLimit := by omega
+        exact key _ _ _ _ hn hd
+      refine ⟨fun p' h => ?_, fun k r' h => ?_, fun k o h => ?_⟩ <;> dsimp only at h
+      · cases h; exact ⟨hround, hfits⟩
+      · rcases get_insert_cases _ _ _ _ _ h with ⟨_, rfl⟩ | h
+        · exact hround
+        · exact hr k r' h
+      · rcases get_insert_cases _ _ _ _ _ h with ⟨_, rfl⟩ | h
+        · exact htotal
+        · exact ho k o h
+    | settle n r x out =>
+      simp only [nextSwaps, Swaps.SwapAction.apply, Option.bind_eq_bind, Option.bind_eq_some_iff,
+        guard_eq_some, Option.pure_def, Option.some.injEq] at h
+      obtain ⟨_, _, rec, hrec, o, _, p, hpool, _, ⟨hfits, _⟩, p', hpay, rfl⟩ := h
+      refine ⟨fun p'' h => ?_, fun k r' h => ?_, fun k o h => ?_⟩ <;>
+        dsimp only at h
+      · cases h
+        have hround : Round.fieldsBounded (if p.number = n then p.close else p).round := by
+          split
+          · exact Encoding.Round.zero_fieldsBounded
+          · exact (hp p hpool).1
+        unfold Swaps.Pool.pay at hpay
+        split at hpay <;> simp only [Option.ite_none_right_eq_some, Option.some.injEq] at hpay <;>
+          obtain ⟨_, rfl⟩ := hpay
+        · exact ⟨hround, hfits.1, Nat.lt_of_le_of_lt (Nat.sub_le _ _) hfits.2⟩
+        · exact ⟨hround, Nat.lt_of_le_of_lt (Nat.sub_le _ _) hfits.1, hfits.2⟩
+      · split at h
+        · exact hr k r' (get_erase _ _ _ _ h)
+        · rcases get_insert_cases _ _ _ _ _ h with ⟨_, rfl⟩ | h
+          · exact hr n rec hrec
+          · exact hr k r' h
+      · exact ho k o (get_erase _ _ _ _ h)
+  | _ => cases h; exact ⟨hp, hr, ho⟩
+
 /-! ## Room to grow -/
 
 /-- `HeadRoom p k`: the next `k` positions from `p` cannot overflow the
@@ -327,7 +388,7 @@ private theorem canonicalBounds_step (cfg : RuntimeConfig) (p : ReplayPoint) (po
     ExtendedState.CanonicalBounds es' := by
   have hroom' := headRoom_step cfg p pos es' st k hpos hroom hok
   obtain ⟨hb, hk, hw⟩ := runtimeStep_gate cfg _ es' _ st hok
-  obtain ⟨_, _, _, hr, hl, hbr, hgov⟩ := runtimeStep_fields cfg _ es' _ st hok
+  obtain ⟨_, _, _, hr, hl, hbr, hgov, hsw⟩ := runtimeStep_fields cfg _ es' _ st hok
   have hbal : BalancesBounded es' :=
     balancesBounded_of_runtimeReachable cfg p ⟨pos + 1, es'⟩
       (fun r a => getBalance_lt_of_canonicalBounds p.state r a hc)
@@ -336,6 +397,9 @@ private theorem canonicalBounds_step (cfg : RuntimeConfig) (p : ReplayPoint) (po
   obtain ⟨hrooms, heffects⟩ := governance_cases hb hgov
     (fun k r h => hc.gov_room (k, r) (TreeMap.mem_toList_iff_getElem?_eq_some.mpr h))
     (fun k q h => hc.gov_effect (k, q) (TreeMap.mem_toList_iff_getElem?_eq_some.mpr h))
+  obtain ⟨hpool, hrounds, horders⟩ := swaps_cases hsw hc.swap_pool
+    (fun k r h => hc.swap_round (k, r) (TreeMap.mem_toList_iff_getElem?_eq_some.mpr h))
+    (fun k o h => hc.swap_order (k, o) (TreeMap.mem_toList_iff_getElem?_eq_some.mpr h))
   -- Entries by membership, for the maps that keep old entries.
   have hpols : ∀ q ∈ es'.localPolicies.toList, LocalPolicy.fieldsBounded q.2 := by
     intro q hq
@@ -386,7 +450,10 @@ private theorem canonicalBounds_step (cfg : RuntimeConfig) (p : ReplayPoint) (po
     bs_nxt := runtimeStep_nextWdId_fits cfg _ es' _ st hc.bs_nxt hok
     budget_val := runtimeStep_budgetsFit cfg _ es' _ st hc.budget_val hok
     gov_room := fun q hq => hrooms q.1 q.2 (TreeMap.mem_toList_iff_getElem?_eq_some.mp hq)
-    gov_effect := fun q hq => heffects q.1 q.2 (TreeMap.mem_toList_iff_getElem?_eq_some.mp hq) }
+    gov_effect := fun q hq => heffects q.1 q.2 (TreeMap.mem_toList_iff_getElem?_eq_some.mp hq)
+    swap_pool := hpool
+    swap_round := fun q hq => hrounds q.1 q.2 (TreeMap.mem_toList_iff_getElem?_eq_some.mp hq)
+    swap_order := fun q hq => horders q.1 q.2 (TreeMap.mem_toList_iff_getElem?_eq_some.mp hq) }
 
 /-- **Every field of a reached state fits its head.**
     Strategy: induction on the trace; each step spends one unit of the

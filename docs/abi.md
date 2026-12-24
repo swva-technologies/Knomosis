@@ -295,8 +295,7 @@ Action.depositWithFee       := 19 -- Workstream GP (fee-split ETH deposit)
 Action.topUpActionBudget    := 20 -- Workstream GP (buy action budget with L2 ETH)
 -- 21 and 22 are RETIRED (a second top-up kind, budget refunds).
 -- 23 is RETIRED (the excised L1-AMM ammSwap mirror), and so is 24 (a
--- sweep of the swap reserves).
-Action.reserveSwap          := 25 -- Workstream SB (user-signed L2 AMM swap)
+-- sweep of the swap reserves), and 25 (a swap priced on its own).
 -- 26 to 31 act on a governed room (Genesis Plan §8.11).  Lean holds them
 -- in one constructor, `Action.room`; on the wire each is a kind of its own.
 RoomAction.openRoom         := 26
@@ -306,6 +305,10 @@ RoomAction.castVote         := 29
 RoomAction.cancelProposal   := 30
 RoomAction.enact            := 31
 Action.sellBudget           := 32 -- turn action budget back into L2 ETH
+-- 33 and 34 act on a swap round (Genesis Plan §8.12).  Lean holds them in
+-- one constructor, `Action.swap`; on the wire each is a kind of its own.
+SwapAction.order            := 33
+SwapAction.settle           := 34
 ```
 
 Each Action is encoded as `<constructor uint> :: <fields>`.  For
@@ -351,11 +354,6 @@ Action.depositWithFee recipient userAmount poolAmount depositId seedAmount  →
 Action.topUpActionBudget recipient units  →
   CBE-uint(20) ++ CBE-uint(recipient) ++ CBE-uint(units)
 
-Action.reserveSwap fromResource toResource user amountIn minAmountOut reserveActor  →
-  CBE-uint(25) ++ CBE-uint(fromResource) ++ CBE-uint(toResource) ++
-  CBE-uint(user) ++ CBE-amount(amountIn) ++ CBE-amount(minAmountOut) ++
-  CBE-uint(reserveActor)
-
 Action.sellBudget units  →
   CBE-uint(32) ++ CBE-uint(units)
 
@@ -375,6 +373,13 @@ enact room proposal effect          →  CBE-uint(31) ++ CBE-uint(room) ++
                                        CBE-uint(proposal) ++ effect
 
 rule    →  CBE-uint of quorumBps, thresholdBps, minApprovals, window, delay, grace
+order round fromResource amount minOut      →  CBE-uint(33) ++ CBE-uint(round) ++
+                                               CBE-uint(fromResource) ++
+                                               CBE-amount(amount) ++ CBE-amount(minOut)
+settle round fromResource account out       →  CBE-uint(34) ++ CBE-uint(round) ++
+                                               CBE-uint(fromResource) ++
+                                               CBE-uint(account) ++ CBE-amount(out)
+
 choice  →  0 approve, 1 reject, 2 abstain
 effect  →  CBE-uint(0) ++ CBE-bstr(charterHash) ++ CBE-bstr(exitAddress) ++
              rule(charterRule) ++ rule(payoutRule)
@@ -397,13 +402,15 @@ budget unit per whole gwei.  `Action.topUpActionBudget` moves
 an `allowTopUpFrom` policy clause.  `Action.sellBudget` is the reverse: it
 takes `units` from the signer's budget, which has to hold them on top of
 what the action's slots cost, and moves `units × 10^9` wei of L2 ETH from
-the gas pool to the signer.  `Action.reserveSwap` (25,
-Workstream SB) is the USER-signed L2 swap: the kernel law computes
-`amountOut = AmmMath.getAmountOut amountIn rFrom rTo swapFeeBps`
-over the reserve actor's live balances and requires
-`amountOut ≥ max 1 minAmountOut`; the deployment's `AuthorityPolicy`
-binds `user = signer` (`signerBinding`), and the pool and the reserve
-sign nothing at all.
+the gas pool to the signer.
+
+`order` pays `amount` of ETH (0) or BOLD (1) into the swap round that runs
+now, for at least `minOut` of the other; `settle` pays an account what its
+order of a finished round gets, and its `out` has to be exactly that.
+Anybody may sign a `settle`.  The bytes after the tag are also the form a
+swap action takes in a blob slot.  In its fault-proof leaf the numbers are
+big-endian and have no heads: `round(8) resource(8) amount(32) minOut(32)`
+and `round(8) resource(8) account(8) out(32)`.
 
 The `Action.withdraw` `recipientL1` field is encoded as a
 **lossless 20-byte CBE bytestring** (the big-endian byte form of
@@ -425,7 +432,7 @@ replaces, or queued too.  Nobody else can set, replace or disable it
 
 ### 5.3 The `Event` constructors
 
-Event tags run from 0 to 32.  Tags 5 to 7, 13 to 15, 18, 19 and 21 belonged to
+Event tags run from 0 to 34.  Tags 5 to 7, 13 to 15, 18, 19 and 21 to 23 belonged to
 deleted events and are permanent holes, refused by every decoder and
 never reused.  Tags 16 and up are in §5.4:
 
@@ -461,10 +468,9 @@ Event.actionBudgetTopUp          := 17 -- GP §15E v1.0 (budget top-up)
 -- 18 is RETIRED (a claim on the gas pool), and so is 19 (the second top-up
 -- kind).
 Event.budgetConsumed             := 20 -- GP.6.4 (per-action charge)
--- 21 (the excised L1-AMM mirror's ammSwapExecuted) and 22 (a sweep of the
--- swap reserves) are RETIRED: permanent holes the decoder refuses like a
--- never-assigned tag.
-Event.reserveSwapExecuted        := 23 -- Workstream SB (user L2 swap)
+-- 21 (the excised L1-AMM mirror's ammSwapExecuted), 22 (a sweep of the
+-- swap reserves) and 23 (a swap priced on its own) are RETIRED: permanent
+-- holes the decoder refuses like a never-assigned tag.
 Event.reserveSeeded              := 24 -- Workstream SB (deposit seed leg)
 -- 25 to 30 record a governed room's actions (one Lean constructor, `room`).
 roomOpened                       := 25
@@ -475,6 +481,9 @@ proposalCancelled                := 29
 proposalEnacted                  := 30
 Event.posterPaid                 := 31 -- what an action paid whoever posted it
 Event.budgetSold                 := 32 -- budget turned back into L2 ETH
+-- 33 and 34 record the swap actions (one Lean constructor, `swap`).
+swapOrdered                      := 33
+swapSettled                      := 34
 ```
 
 Field layouts (mirrored from `LegalKernel/Events/Types.lean`; amounts
@@ -489,11 +498,12 @@ ride a CBE amount head, every other field a CBE uint head):
 | 20  | `budgetConsumed`             | `actor, amount`                                                              |
 | 21  | RETIRED (`ammSwapExecuted`)  | the excised L1-AMM mirror's event — a permanent hole; never reuse            |
 | 22  | RETIRED (`ammReservesReclaimed`) | a permanent hole; never reuse                                            |
-| 23  | `reserveSwapExecuted`        | `fromResource, toResource, user, amountIn, amountOut, reserveActor`          |
+| 23  | RETIRED (`reserveSwapExecuted`) | a permanent hole; never reuse                                             |
 | 24  | `reserveSeeded`              | `resource, amount, reserveActor, depositId`                                  |
 | 25 to 30 | the room events         | `signer`, then the fields of the action with tag + 1 (§5.1)                  |
 | 31  | `posterPaid`                 | `poster, units`                                                              |
 | 32  | `budgetSold`                 | `seller, units, amount`                                                      |
+| 33, 34 | the swap events           | `signer`, then the fields of the action with the same tag (§5.1)             |
 
 `depositWithFeeCredited` (16) is emitted in addition to the
 `balanceChanged` (0) events of a fee-split deposit.  `poolAmount` is what
@@ -514,8 +524,8 @@ applies them holds the kernel's budget exactly (§11A.4).
 
 Tag 21 belonged to the bridge-attested L1-AMM swap mirror and was
 RETIRED with the embedded L1 AMM: the decoders on every stack refuse
-it like a never-assigned tag, and it must never be reused.  AMM-volume
-views ride `reserveSwapExecuted` (23).
+it like a never-assigned tag, and it must never be reused.  Views of what
+is swapped ride `swapOrdered` (33) and `swapSettled` (34).
 
 These tags change nothing in the frames of §11: every event starts with
 the same 9-byte CBE tag head.
@@ -690,7 +700,6 @@ defines.
 | 16 | `RevokeLocalPolicy(` (its members are the ending alone) |
 | 19 | `DepositWithFee(uint64 recipient,uint256 userAmount,uint256 poolAmount,uint64 depositId,uint256 seedAmount` |
 | 20 | `TopUpActionBudget(uint64 recipient,uint64 units` |
-| 25 | `ReserveSwap(uint64 fromResource,uint64 toResource,uint64 actor,uint256 amountIn,uint256 minAmountOut,uint64 reserveActor` |
 | 26 | `OpenRoom(uint64 room,uint64 registrar,uint64 steward,bytes charterHash,address exitAddress,` *rules* |
 | 27 | `SetRole(uint64 room,uint64 actor,bool member` |
 | 28 | `ProposeCharter(`, `ProposeOfficers(` or `ProposePayout(`, then `uint64 room,uint64 proposal,` *effect* |
@@ -698,6 +707,8 @@ defines.
 | 30 | `CancelProposal(uint64 room,uint64 proposal` |
 | 31 | `EnactCharter(`, `EnactOfficers(` or `EnactPayout(`, then as for 28 |
 | 32 | `SellBudget(uint64 units` |
+| 33 | `SwapOrder(uint64 round,uint64 fromResource,uint256 amount,uint256 minAmountOut` |
+| 34 | `SwapSettle(uint64 round,uint64 fromResource,uint64 account,uint256 amountOut` |
 
 *rules* is `uint64 charterQuorumBps,uint64 charterThresholdBps,uint64
 charterMinApprovals,uint64 charterWindow,uint64 charterDelay,uint64
@@ -1665,6 +1676,9 @@ The indexer's state is the `kv` table under these reserved key prefixes:
 | `k/`   | 10 bytes  | public key of `actor`                  | the key's bytes       |
 | `r/`   | 10 bytes  | a governed room                        | the kernel's cell value |
 | `p/`   | 18 bytes  | a proposal of a room, `(room, number)` | the kernel's cell value |
+| `s/`   | 6 bytes   | the swap pool, under `s/pool`          | the kernel's cell value |
+| `w/`   | 10 bytes  | a swap round with unpaid orders        | the kernel's cell value |
+| `o/`   | 26 bytes  | an unpaid order, `(account, round, resource)` | the kernel's cell value |
 | `e/`   | 10 bytes  | the events of the entry `seq`          | each event behind its 4-byte BE length |
 | `c/`   | varies    | indexer control cells                  | UTF-8 or fixed-width  |
 
@@ -1763,6 +1777,11 @@ anyone's public key, and must not take that person's place by it.
 the records, with the turn read off the sequence number.  The cells are
 the bytes the kernel holds (`getCellValue`), which
 `room_records.json` checks.
+
+**Swap rounds (`s/`, `w/` and `o/`):** tags 33 and 34 replay `SwapAction.apply` over the
+pool, the rounds and the orders, with the turn read off the sequence
+number and the reserve's balances off the balance view.
+`swap_records.json` checks the cells.
 
 The balance dispatch is **idempotent under `BalanceChanged`
 priority**: if a single batch contains both a typed event (e.g.
@@ -2117,10 +2136,11 @@ contract to it.
     `KnomosisRefuter`, which re-runs a disputed segment
     (`docs/planning/refutation_protocol_design.md`).
   * `solidity/src/lib/*.sol` — the cross-cutting libraries:
-    `ActionSignature`, `Admission`, `AmmMath`, `BlobDomain`, `CBEDecode`, `CBEEncode`, `CellOpening`,
+    `ActionSignature`, `Admission`, `BlobDomain`, `CBEDecode`, `CBEEncode`, `CellOpening`,
     `ClaimClock`, `ElementOpening`, `KzgSetup`, `L1Root`, `LedgerAction`,
     `PolicyTableDecode`, `RoomFields`, `RoomSteps`, `Secp256k1`, `SignInput`,
-    `SlotPrice`, `SlotReader`, `SmtMultiVerifier`, `StepPlan`, `StepWrites`.
+    `SlotPrice`, `SlotReader`, `SmtMultiVerifier`, `StepPlan`, `StepWrites`,
+    `SwapSteps`.
   * Genesis Plan §8.7 (Persistence and Logging)
   * Genesis Plan §8.8 (Canonical Encoding)
   * Genesis Plan §13.2 (Repository Layout — for the file paths above)
@@ -2295,7 +2315,7 @@ the calldata of a claim, which the stored hash commits to:
 
 `KnomosisStepVMRoot`:
 
-  * `executeStepToRootMulti(bytes32 preStateRoot, LedgerAction action, uint256 position, OpenedCell[] opened, Proof proof) pure returns (bytes32 postStateRoot)` — a queued action leaves its signer's nonce and budget alone, and a signed one moves `action.charge` and `action.pay` budget units; `action.kind` is the frozen `Action` dispatcher index (`0..32`; `StepWrites.isAdjudicable` refuses the retired kinds like a never-assigned one AND the two bulk variants 6 / 7 — `distributeOthers` / `proportionalDilute` are non-adjudicable on L1, their write set being a resource's actor set, which a pre-root holder cannot enumerate; the byte mirrors `actionKindByte` / the frozen kind-byte mapping — production Solidity carries no `ActionKind` enum); `action.fields` is the per-variant `actionFieldsForL1` byte layout; `action.signer` is the action signer's `ActorId`; `position` is the slot's position on L1, which `withdraw`'s pending-withdrawal record carries and which gives a room action its turn.
+  * `executeStepToRootMulti(bytes32 preStateRoot, LedgerAction action, uint256 position, OpenedCell[] opened, Proof proof) pure returns (bytes32 postStateRoot)` — a queued action leaves its signer's nonce and budget alone, and a signed one moves `action.charge` and `action.pay` budget units; `action.kind` is the frozen `Action` dispatcher index (`0..34`; `StepWrites.isAdjudicable` refuses the retired kinds like a never-assigned one AND the two bulk variants 6 / 7 — `distributeOthers` / `proportionalDilute` are non-adjudicable on L1, their write set being a resource's actor set, which a pre-root holder cannot enumerate; the byte mirrors `actionKindByte` / the frozen kind-byte mapping — production Solidity carries no `ActionKind` enum); `action.fields` is the per-variant `actionFieldsForL1` byte layout; `action.signer` is the action signer's `ActorId`; `position` is the slot's position on L1, which `withdraw`'s pending-withdrawal record carries and which gives a room or swap action its turn.
   * `widestFrontier(bytes probeFields) pure returns (uint256)` — the
     largest frontier any adjudicable action produces, derived from
     `StepWrites.deriveWriteSet` and `deriveReadSet` rather than
@@ -2323,7 +2343,8 @@ the calldata of a claim, which the stored hash commits to:
   fails the shape check.  An actor's budget is the cell `(13, actor, 0)`, one
   CBE uint.  Every step writes the poster's, which is account 0's for a
   queued action, and a signed one writes its signer's.  Cell kinds 7 to 12 and
-  14 are permanent holes.
+  14 are permanent holes.  The swap cells are the pool `(19, 0, 0)`, a round
+  `(20, round, 0)` and an order `(21, round · 2^64 + resource, account)`.
 
   **Order carries no information.**  Every cell is opened against the
   same root, so the verifier SORTS the frontier by path index
@@ -2424,12 +2445,10 @@ silently re-grouping these indices.
 > NOT the frozen kernel `Action` tag space of §5: `ammSwap` sits
 > at Lex index 20 as a tombstone while the `Action` tag hole is
 > 23, `reclaimAmmReserves` at 21 while the hole is 24, and
-> `topUpActionBudget` / `reserveSwap` are Lex indices 18 / 22 against
-> `Action` tags 20 / 25.
+> `topUpActionBudget` is Lex index 18 against `Action` tag 20.
 
 Workstream GP appends `Action` indices 19..24 (`depositWithFee`,
-`topUpActionBudget`; 21 to 24 are permanent holes)
-and Workstream SB appends 25 (`reserveSwap`); their field layouts
+`topUpActionBudget`; 21 to 25 are permanent holes); their field layouts
 live in §5 / §5.1 and the L1-side `actionFieldsForL1` byte layouts
 in §15.2.
 
@@ -2448,7 +2467,7 @@ by AR.6 regression tests and the `Event.tag` projection
 (`LegalKernel/Events/Types.lean`).
 
 Workstream GP appends `Event` indices 16..20 (21 and 22 are permanent
-holes) and Workstream SB appends 23/24; their field
+holes) and Workstream SB appends 24 (23 is a hole); their field
 layouts live in the §5.4 Workstream-GP subsection.
 
 ### 16.3 BridgeState CBE encoding

@@ -19,8 +19,10 @@ pub mod balances;
 pub mod budget;
 pub mod pools;
 pub mod rooms;
+pub mod swaps;
 pub mod withdrawals;
 
+use knomosis_indexer::room_view::turn_of;
 use knomosis_storage::storage::StorageSnapshot;
 use serde_json::Value;
 
@@ -52,6 +54,14 @@ pub(crate) fn view(
         }
         Err(outcome) => outcome,
     }
+}
+
+/// The turn the ledger's next entry falls in, once a view says how far it
+/// goes.  Turns pass while nobody acts, so it is the open one, and only
+/// without a live stream the one of the last entry known.
+pub(crate) fn open_turn(index: &Index) -> impl Fn(Marks) -> u64 {
+    let open = index.open_turn().map_or(0, |(turn, _)| turn);
+    move |marks| open.max(turn_of(marks.seq + 1))
 }
 
 /// Read one cell.

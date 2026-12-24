@@ -217,6 +217,7 @@ in the repo consumed contract addresses from a file before):
   "policyTableHash": "0x…",
   "contracts": {
     "KnomosisBridge": "0x…",
+    "KnomosisStepLaws": "0x…",
     "KnomosisStepVMRoot": "0x…",
     "KnomosisAdmission": "0x…",
     "BlobActionSource": "0x…",

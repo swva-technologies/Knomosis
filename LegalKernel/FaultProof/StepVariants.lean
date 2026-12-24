@@ -59,6 +59,19 @@ def RoomAction.readCells (signer : ActorId) : Governance.RoomAction → List Cel
   | .cancelProposal room _ => [.room room]
   | .openRoom .. | .setRole .. | .enact .. => []
 
+/-- The cells a swap action writes: both sides of its payment lead. -/
+def SwapAction.writeCells (signer : ActorId) : Swaps.SwapAction → List CellTag
+  | .order n r _ _ => [.balance r signer, .balance r Bridge.ammReserveActor,
+      .swapPool, .swapRound n, .swapOrder n r signer]
+  | .settle n r x _ => [.balance (Swaps.paidIn r) Bridge.ammReserveActor,
+      .balance (Swaps.paidIn r) x, .swapPool, .swapRound n, .swapOrder n r x]
+
+/-- The cell a swap action reads and does not write: an order that begins
+    a round looks at both of the reserve's balances. -/
+def SwapAction.readCells : Swaps.SwapAction → List CellTag
+  | .order _ r _ _ => [.balance (Swaps.paidIn r) Bridge.ammReserveActor]
+  | .settle .. => []
+
 /-- The cell tags an action writes.  Per the §4.13 contract,
     every action advances the signer's nonce; the per-action
     additional writes are captured by the per-variant arms below.
@@ -127,25 +140,18 @@ def Action.writeCells : Action → ActorId → List CellTag
   -- `sellBudget` moves ETH the other way.
   | .sellBudget _, signer =>
       [.balance 0 Bridge.gasPoolActor, .balance 0 signer, .nonce signer, .budget signer]
-  -- Workstream SB: the user swap writes FOUR balance cells — the user
-  -- and the reserve each at both resources, listed in the law's write
-  -- order (user debit at `fr`, reserve credit at `fr`, reserve debit
-  -- at `tr`, user credit at `tr`) — plus the signer's nonce.  The
-  -- openings of these four cells carry exactly the pre-values the L1
-  -- verifier needs to re-derive the constant-product quote.
-  | .reserveSwap fr tr user _ _ ra, signer =>
-      [.balance fr user, .balance fr ra, .balance tr ra, .balance tr user,
-       .nonce signer, .budget signer]
   | .room a, signer => RoomAction.writeCells signer a ++ [.nonce signer, .budget signer]
+  | .swap a, signer => SwapAction.writeCells signer a ++ [.nonce signer, .budget signer]
 
 /-- The cells admission reads besides those the action writes: the
     signer's key and policy, the policy of an actor whose budget somebody
-    else tops up, and what a room's rules look at. -/
+    else tops up, and what the rules of a room or a swap look at. -/
 def Action.readCells (a : Action) (signer : ActorId) : List CellTag :=
   .registry signer :: .localPolicy signer ::
     (match a with
      | .topUpActionBudget recipient _   => [.localPolicy recipient]
      | .room a                          => RoomAction.readCells signer a
+     | .swap a                          => SwapAction.readCells a
      | _                                => [])
 
 /-- The cells an action writes whose KEY is a function of the

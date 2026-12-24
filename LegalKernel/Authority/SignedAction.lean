@@ -472,8 +472,8 @@ def applyActionToRegistry (kr : KeyRegistry) : Action → KeyRegistry
   -- Every other constructor, by name: a new `Action` must decide.
   | .transfer .. | .mint .. | .burn .. | .freezeResource .. | .reward ..
   | .distributeOthers .. | .proportionalDilute .. | .deposit .. | .withdraw ..
-  | .depositWithFee .. | .topUpActionBudget .. | .sellBudget ..
-  | .reserveSwap .. | .room .. | .declareLocalPolicy .. | .revokeLocalPolicy => kr
+  | .depositWithFee .. | .topUpActionBudget .. | .sellBudget .. | .swap ..
+  | .room .. | .declareLocalPolicy .. | .revokeLocalPolicy => kr
 
 /-! ## Authority-layer local-policy update (Workstream LP / LP.5)
 
@@ -509,8 +509,8 @@ def applyActionToLocalPolicies
   -- Every other constructor, by name: a new `Action` must decide.
   | .transfer .. | .mint .. | .burn .. | .freezeResource .. | .reward ..
   | .distributeOthers .. | .proportionalDilute .. | .deposit .. | .withdraw ..
-  | .depositWithFee .. | .topUpActionBudget .. | .sellBudget ..
-  | .reserveSwap .. | .room .. | .replaceKey .. => lp
+  | .depositWithFee .. | .topUpActionBudget .. | .sellBudget .. | .swap ..
+  | .room .. | .replaceKey .. => lp
 
 /-! ## apply_admissible (§8.2 / WU 3.7)
 
@@ -717,7 +717,7 @@ theorem non_replaceKey_preserves_registry
   | depositWithFee _ _ _ _ _  => rfl
   | topUpActionBudget _ _     => rfl
   | sellBudget _              => rfl
-  | reserveSwap _ _ _ _ _ _       => rfl
+  | swap _                    => rfl
   | room _                        => rfl
   -- Workstream-LX (LX.19): codegen-managed Lex
   -- `non_replaceKey_preserves_registry` proof arms land
@@ -879,7 +879,7 @@ theorem non_meta_preserves_localPolicies
   | depositWithFee _ _ _ _ _  => rfl
   | topUpActionBudget _ _     => rfl
   | sellBudget _              => rfl
-  | reserveSwap _ _ _ _ _ _       => rfl
+  | swap _                    => rfl
   | room _                        => rfl
 
 /-- LP.5: a different actor's `localPolicies` entry is unchanged by
@@ -918,7 +918,7 @@ theorem localPolicies_other_actor_untouched
   | depositWithFee _ _ _ _ _  => rfl
   | topUpActionBudget _ _     => rfl
   | sellBudget _              => rfl
-  | reserveSwap _ _ _ _ _ _       => rfl
+  | swap _                    => rfl
   | room _                        => rfl
 
 /-- LP.5: field-projection: the post-application `localPolicies`
@@ -1062,18 +1062,14 @@ instance topUpActionBudget_registryPreserving (recipient : ActorId) (units : Nat
     RegistryPreserving (.topUpActionBudget recipient units) where
   preserves := fun _ => rfl
 
+/-- A swap action preserves the registry. -/
+@[api] instance swap_registryPreserving (a : Swaps.SwapAction) :
+    RegistryPreserving (.swap a) where
+  preserves := fun _ => rfl
+
 /-- `sellBudget` preserves the registry. -/
 @[api] instance sellBudget_registryPreserving (units : Nat) :
     RegistryPreserving (.sellBudget units) where
-  preserves := fun _ => rfl
-
-/-- Workstream SB: `reserveSwap` preserves the registry.  All four
-    swap legs live in `State.balances`, never the `KeyRegistry`. -/
-instance reserveSwap_registryPreserving
-    (fromResource toResource : ResourceId) (user : ActorId)
-    (amountIn minAmountOut : Amount) (reserveActor : ActorId) :
-    RegistryPreserving (.reserveSwap fromResource toResource user amountIn
-                          minAmountOut reserveActor) where
   preserves := fun _ => rfl
 
 end Authority

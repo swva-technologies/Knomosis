@@ -72,9 +72,9 @@ is 65 of them.
 |---|---|---|---|
 | `revokeLocalPolicy` | 102 | 1,244 | 1,452 |
 | `replaceKey` | 121 | 1,049 | 1,224 |
-| `transfer`, `topUpActionBudget` | 162 | 783 | 914 |
+| `transfer`, `topUpActionBudget`, a swap's `settle` | 162 | 783 | 914 |
 | `withdraw` | 182 | 697 | 814 |
-| `reserveSwap` | 204 | 622 | 726 |
+| a swap's `order` | 186 | 682 | 796 |
 | largest accepted action | 2,048 | 62 | 72 |
 
 DA.0 sets the byte targets of the compact encoding (a transfer at 100

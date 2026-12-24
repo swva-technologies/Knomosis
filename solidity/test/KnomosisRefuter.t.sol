@@ -18,7 +18,8 @@ import {StepWrites} from "src/lib/StepWrites.sol";
 import {CalldataActionSource} from "./BlobActionSource.t.sol";
 import {TestInbox} from "./utils/TestInbox.sol";
 
-/// @notice A step whose root names all it was given.
+/// @notice A step whose root names all it was given.  The law refuses to
+///         freeze resource 98.
 contract TestStep {
     error Unopened();
 
@@ -28,9 +29,12 @@ contract TestStep {
         uint256 index,
         StepWrites.OpenedCell[] calldata opened,
         SmtMultiVerifier.Proof calldata
-    ) external pure returns (bytes32) {
+    ) external pure returns (bytes32, bool) {
         if (opened.length == 0) revert Unopened();
-        return stepped(pre, action, index);
+        return (
+            stepped(pre, action, index),
+            keccak256(action.fields) != keccak256(abi.encodePacked(uint64(98)))
+        );
     }
 }
 
@@ -103,9 +107,9 @@ contract KnomosisRefuterTest is Test {
     }
 
     function test_what_the_ledger_refuses_changes_nothing() public {
-        bytes memory data = bytes.concat(_freeze(1), _freeze(99), _freeze(2), _nothing(5));
+        bytes memory data = bytes.concat(_freeze(1), _freeze(99), _freeze(98), _freeze(2), _nothing(4));
         bytes32 root = _after(_start(), _frozen(1), START);
-        _assertReaches(_after(root, _frozen(2), START + 2), _posted(START, data), 3);
+        _assertReaches(_after(root, _frozen(2), START + 3), _posted(START, data), 4);
     }
 
     /// No cells are asked for a kind that no dispute can settle.

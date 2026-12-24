@@ -75,9 +75,9 @@ def Action.tag : Action → Nat
   | .revokeLocalPolicy           => 16
   | .depositWithFee      _ _ _ _ _ => 19
   | .topUpActionBudget   _ _     => 20
-  | .reserveSwap         _ _ _ _ _ _ => 25
   | .room                a       => a.tag
   | .sellBudget          _       => 32
+  | .swap                a       => a.tag
 
 /-! ## §3.4 Per-clause semantic predicate
 

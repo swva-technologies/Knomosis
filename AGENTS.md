@@ -200,7 +200,6 @@ so `#print axioms` stays within `propext`, `Classical.choice`,
    `CollisionFreeOn` is satisfiable: `Meta/HashWitnesses.lean` exhibits
    a 32-byte hash that meets it on each headline's own set.
 
-
 ## Working with large files and agents
 
 * `docs/GENESIS_PLAN.md` is about 7,800 lines: read it in chunks
@@ -299,7 +298,6 @@ closure target, never a weaker claim.
   `docs/api/gateway.openapi.yaml`, and the `README.md` badge and
   version row.  Standalone
   doc-only PRs bump too; doc edits inside a workstream PR do not.
-
 
 ## Type-level design properties
 
@@ -401,6 +399,10 @@ The Genesis Plan promises a small set of type-level guarantees
 | GL.2 | A tally is the votes cast | `Runtime.tally_eq_votes_cast` | `Runtime/GovernanceReachable.lean` |
 | GL.2 | Enacted means quorum and threshold met | `Runtime.enacted_requires_quorum` | `Runtime/GovernanceReachable.lean` |
 | GL.2 | Only an enacted payout takes money from a treasury | `Runtime.treasury_outflow_requires_enactment` | `Runtime/GovernanceReachable.lean` |
+| SR | One price for a round, inside the band | `Runtime.round_price_uniform` | `Runtime/SwapReachable.lean` |
+| SR | An order gets its minimum | `Runtime.order_gets_its_minimum` | `Runtime/SwapReachable.lean` |
+| SR | An accepted order settles, once | `Runtime.accepted_order_settles` | `Runtime/SwapReachable.lean` |
+| SR | Swaps cost the pool nothing | `Runtime.round_conserves` | `Runtime/SwapReachable.lean` |
 | CK.5 | The incremental root is the published root | `FaultProof.incrementalRoot_eq_commitExtendedState` | `FaultProof/StateTree.lean` |
 | RF | An answer about a claimed root is right | `FaultProof.refute_sound` | `FaultProof/Refutation.lean` |
 | RF | Every false root can be refuted | `FaultProof.refute_complete` | `FaultProof/Refutation.lean` |
@@ -424,7 +426,6 @@ canonical three Lean built-ins (or a strict subset).
 Modifying any TCB-tier property triggers the two-reviewer gate;
 modifying any non-TCB property needs one reviewer.
 
-
 ## Implementation roadmap
 
 | Code | Area | Status |
@@ -433,7 +434,7 @@ modifying any non-TCB property needs one reviewer.
 | E, LP, LX | Ethereum integration A–G; actor-scoped policies; Lex M1–M3 | Complete (Lean side) |
 | H, SC, SVC | One-step verifier over an SMT multiproof, which the L1 refuter runs | Complete; proved sound and complete; the two-party game is deleted (DG.1c) |
 | RH, GW | Rust host runtime; HTTP/JSON + SSE gateway | Complete; G2.1c submit pipelining frozen until M4 |
-| SB, AX | L2 AMM; L1-AMM excision (the L2 pool is the one venue; `Action` 8–12, 17, 18, 21–24 and `Event` 5–7, 13–15, 18, 19, 21, 22 are permanent holes) | Complete |
+| SB, AX | L2 AMM, which clears in swap rounds (SR); L1-AMM excision (the L2 pool is the one venue; `Action` 8–12, 17, 18, 21–25 and `Event` 5–7, 13–15, 18, 19, 21–23 are permanent holes) | Complete |
 | CA, EI | Chain-level bridge accounting; encoder injectivity | Complete; accounting over runtime traces is plan workstream CB |
 | GP, FQ | Gas pool, budgets, AMM; fair queuing | GP.10 ratification open |
 | AR | Audit remediation | In progress: 126 findings (audits 19 to 22): 107 closed, 5 superseded, 7 accepted, 7 open (1 critical, high or major), each open one owned by a plan unit; generated from `docs/audits/register.yaml` |
@@ -467,15 +468,15 @@ every match.  Commit messages are out of scope.
 ## Current development status
 
 The version (`kernelVersion` in `LegalKernel.lean`, mirrored from
-`lakefile.lean`, currently `0.14.58`) is the single build identifier,
+`lakefile.lean`, currently `0.14.60`) is the single build identifier,
 surfaced by `knomosis info`.  Approximate test counts (only monotonic
 growth is expected; nothing pins them):
 
 | Surface | Tests | Canonical query |
 |---------|-------|-----------------|
-| Lean | ~2 320 in 154 suites | `lake test` |
+| Lean | ~1 750 in 144 suites | `lake test` |
 | Rust | ~2 130 across 15 crates | `cd runtime && cargo test --workspace` |
-| Solidity | ~485 in 56 forge suites | `cd solidity && forge test` |
+| Solidity | ~440 in 53 forge suites | `cd solidity && forge test` |
 
 A bare `lake test` runs on the FALLBACK hash, where the hash-dependent
 cross-stack assertions report `SKIPPED`; `./scripts/verify_keccak_crossstack.sh`

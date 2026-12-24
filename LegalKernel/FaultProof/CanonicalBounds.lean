@@ -71,6 +71,12 @@ structure ExtendedState.CanonicalBounds (es : ExtendedState) : Prop where
   gov_room : ∀ q ∈ es.governance.rooms.toList, Room.fieldsBounded q.2
   /-- Each proposal's effect fits its encoding. -/
   gov_effect : ∀ q ∈ es.governance.proposals.toList, Effect.fieldsBounded q.2.effect
+  /-- The swap pool's amounts fit. -/
+  swap_pool : ∀ p, es.swaps.pool = some p → Pool.fieldsBounded p
+  /-- Each swap round's amounts fit. -/
+  swap_round : ∀ q ∈ es.swaps.rounds.toList, Round.fieldsBounded q.2.round
+  /-- Each swap order's amount fits. -/
+  swap_order : ∀ q ∈ es.swaps.orders.toList, q.2.amount < Swaps.sizeLimit
 
 /-! ### Reading the bounds off a cell
 

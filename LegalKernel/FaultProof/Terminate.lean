@@ -147,9 +147,9 @@ def plannedBalances (read : BalanceReader)
       | some (r, treasury, recipient, amount) =>
         deriveTransferBalances read r treasury recipient amount
       | none => some []
-  | .reserveSwap fromResource toResource user amountIn minAmountOut reserveActor =>
-      deriveReserveSwapBalances read fromResource toResource user amountIn
-        minAmountOut reserveActor
+  | .swap a =>
+      let (r, payer, payee, amount) := a.payment signer
+      deriveTransferBalances read r payer payee amount
   -- The variants that write no balance cell at all.
   | _ => some []
 
@@ -223,6 +223,12 @@ def derivedCellValue (read : CellValueReader)
       getCellValue { es with
         governance := (nextGovernance (Governance.turnOf position) st.action st.signer
           es.governance).getD es.governance } t
+  -- So does a swap cell.
+  | .swapPool | .swapRound _ | .swapOrder _ _ _ =>
+    (openedState read (admissionCells st)).map fun es =>
+      getCellValue { es with
+        swaps := (nextSwaps (Governance.turnOf position) st.action st.signer es.base
+          es.swaps).getD es.swaps } t
 
 /-! ## Alias consistency
 
@@ -257,14 +263,12 @@ theorem plannedBalances_alias_consistent (read : BalanceReader) (a : Action)
   | topUpActionBudget _ units =>
       exact deriveTransferBalances_alias_consistent read 0 signer Bridge.gasPoolActor
         (weiPerBudgetUnit * units) plan h
+  | swap a => exact deriveTransferBalances_alias_consistent read _ _ _ _ plan h
   | room a =>
       dsimp only at h
       split at h
       · exact deriveTransferBalances_alias_consistent read _ _ _ _ plan h
       · simp only [Option.some.injEq] at h; subst h; exact aliasConsistent_nil
-  | reserveSwap fromResource toResource user amountIn minAmountOut reserveActor =>
-      exact deriveReserveSwapBalances_alias_consistent read fromResource toResource
-        user amountIn minAmountOut reserveActor plan h
   -- The variants that write no balance cell at all.
   | _ => simp only [Option.some.injEq] at h; subst h; exact aliasConsistent_nil
 
@@ -588,6 +592,10 @@ theorem plannedBalances_of_reads (es : ExtendedState) (st : LedgerAction) (b : M
         (weiPerBudgetUnit * units)
         (key 0 st.signer (by rw [h_act]; simp [Action.writeCells]))
         (key 0 Bridge.gasPoolActor (by rw [h_act]; simp [Action.writeCells]))
+  | swap a =>
+      exact deriveTransferBalances_congr _ _ _ _ _ _
+        (key _ _ (by rw [h_act]; cases a <;> simp [Action.writeCells, SwapAction.writeCells]))
+        (key _ _ (by rw [h_act]; cases a <;> simp [Action.writeCells, SwapAction.writeCells]))
   | room a =>
       dsimp only
       cases h_pay : a.payment? with
@@ -598,13 +606,6 @@ theorem plannedBalances_of_reads (es : ExtendedState) (st : LedgerAction) (b : M
         exact deriveTransferBalances_congr _ _ r treasury recipient amount
           (key _ _ (by rw [h_act]; exact List.mem_append_left _ h_cells.1))
           (key _ _ (by rw [h_act]; exact List.mem_append_left _ h_cells.2))
-  | reserveSwap fromResource toResource user amountIn minAmountOut reserveActor =>
-      exact deriveReserveSwapBalances_congr _ _ fromResource toResource user
-        amountIn minAmountOut reserveActor
-        (key fromResource user (by rw [h_act]; simp [Action.writeCells]))
-        (key fromResource reserveActor (by rw [h_act]; simp [Action.writeCells]))
-        (key toResource reserveActor (by rw [h_act]; simp [Action.writeCells]))
-        (key toResource user (by rw [h_act]; simp [Action.writeCells]))
   -- The variants that write no balance cell at all.
   | _ => rfl
 
@@ -773,6 +774,18 @@ theorem plannedBalanceAt_correct (es : ExtendedState) (st : LedgerAction) (idx :
       · exact plannedBalanceAt?_of_mem _ _ _ _ List.mem_cons_self h_cons
       · exact plannedBalanceAt?_of_mem _ _ _ _
           (List.mem_cons_of_mem _ List.mem_cons_self) h_cons
+  | swap a =>
+      rw [h_act] at h_plan h_mem
+      dsimp only [plannedBalances] at h_plan
+      rw [deriveTransferBalances_correct es st idx _ _ _ _ (by rw [h_act]; rfl)] at h_plan
+      simp only [Option.some.injEq] at h_plan; subst h_plan
+      have h_cell : (r = (a.payment st.signer).1 ∧ x = (a.payment st.signer).2.1) ∨
+          (r = (a.payment st.signer).1 ∧ x = (a.payment st.signer).2.2.1) := by
+        cases a <;> simpa [Action.writeCells, SwapAction.writeCells, Swaps.SwapAction.payment] using h_mem
+      rcases h_cell with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
+      · exact plannedBalanceAt?_of_mem _ _ _ _ List.mem_cons_self h_cons
+      · exact plannedBalanceAt?_of_mem _ _ _ _
+          (List.mem_cons_of_mem _ List.mem_cons_self) h_cons
   | room a =>
       rw [h_act] at h_plan h_mem
       obtain ⟨n, room, r', recipient, amount, rfl, h_cell⟩ := balance_mem_room_writeCells h_mem
@@ -785,26 +798,6 @@ theorem plannedBalanceAt_correct (es : ExtendedState) (st : LedgerAction) (idx :
       · exact plannedBalanceAt?_of_mem _ _ _ _ List.mem_cons_self h_cons
       · exact plannedBalanceAt?_of_mem _ _ _ _
           (List.mem_cons_of_mem _ List.mem_cons_self) h_cons
-  | reserveSwap fromResource toResource user amountIn minAmountOut reserveActor =>
-      -- Workstream SB: the four-cell plan, in the write set's own
-      -- order (user@from, reserve@from, reserve@to, user@to).
-      rw [h_act] at h_plan h_mem
-      dsimp only [plannedBalances] at h_plan
-      rw [deriveReserveSwapBalances_correct es st idx fromResource toResource
-        user amountIn minAmountOut reserveActor h_act] at h_plan
-      simp only [Option.some.injEq] at h_plan; subst h_plan
-      simp only [Action.writeCells, List.mem_cons, List.not_mem_nil, or_false,
-        CellTag.balance.injEq, reduceCtorEq] at h_mem
-      rcases h_mem with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
-      · exact plannedBalanceAt?_of_mem _ _ _ _ List.mem_cons_self h_cons
-      · exact plannedBalanceAt?_of_mem _ _ _ _
-          (List.mem_cons_of_mem _ List.mem_cons_self) h_cons
-      · exact plannedBalanceAt?_of_mem _ _ _ _
-          (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self))
-          h_cons
-      · exact plannedBalanceAt?_of_mem _ _ _ _
-          (List.mem_cons_of_mem _ (List.mem_cons_of_mem _
-            (List.mem_cons_of_mem _ List.mem_cons_self))) h_cons
   -- The variants that write no balance cell at all: the
   -- membership hypothesis is false.
   | _ => rw [h_act] at h_mem; simp [Action.writeCells] at h_mem
@@ -832,6 +825,30 @@ private theorem derivedRoomCell_of_reads (es : ExtendedState) (st : LedgerAction
     cases t <;> first | rfl | cases h_room
   rw [h_unfold, h_opened, Option.map_some, getCellValue_eq_value, getCellValue_eq_value,
     cellDatum_eq_roomDatum _ h_room, cellDatum_eq_roomDatum _ h_room]
+  exact congrArg (some ·.value) h_next
+
+/-- **And so does a swap cell.** -/
+private theorem derivedSwapCell_of_reads (es : ExtendedState) (st : LedgerAction) (idx : Nat)
+    (b : MultiBundle) (h_read : BundleReads H es st b)
+    (h_bounds : ExtendedState.CanonicalBounds es)
+    (h_inj : KeyInjectiveOn H (verifierCells st es.bridge.nextWdId))
+    (t : CellTag) (h_swap : t.isSwap = true) (h : t ∈ st.action.writeCells st.signer)
+    (plan : List ((ResourceId × ActorId) × Nat)) :
+    derivedCellValue (bundleValueAt b) st idx plan t
+      = some (getCellValue (productionApplyBudget es st idx) t) := by
+  obtain ⟨es', h_opened, h_cells⟩ := openedState_of_reads es h_bounds (bundleValueAt b)
+    (admissionCells st) fun u hu =>
+      h_read u (mem_multiFrontierOf_of_admissionCells es st h_inj u hu)
+  have h_next := (nextSwaps_congr (Governance.turnOf idx) st.action st.signer
+    fun u hu => h_cells u (List.mem_cons_of_mem _ hu)).2 t h
+  have h_unfold : derivedCellValue (bundleValueAt b) st idx plan t =
+      (openedState (bundleValueAt b) (admissionCells st)).map fun es =>
+        getCellValue { es with
+          swaps := (nextSwaps (Governance.turnOf idx) st.action st.signer es.base
+            es.swaps).getD es.swaps } t := by
+    cases t <;> first | rfl | cases h_swap
+  rw [h_unfold, h_opened, Option.map_some, getCellValue_eq_value, getCellValue_eq_value,
+    cellDatum_eq_swapDatum _ h_swap, cellDatum_eq_swapDatum _ h_swap]
   exact congrArg (some ·.value) h_next
 
 /-- **The verifier's derived value is the post-state's value**, at
@@ -926,7 +943,8 @@ theorem derivedCellValue_of_reads (es : ExtendedState) (st : LedgerAction) (idx 
       rcases writeCells_of_mem_verifierWriteCells _ _ _ h_w (by simp) with h | ⟨h_eq, r, s, amt, rcp, maxFee, h_act⟩
       · exact absurd h (by
           cases st.action <;>
-            simp [Action.writeCells, not_mem_roomAction_writeCells, CellTag.isRoom])
+            simp [Action.writeCells, not_mem_roomAction_writeCells, CellTag.isRoom,
+    not_mem_swapAction_writeCells, CellTag.isSwap])
       · injection h_eq with hw
         subst hw
         show (match st.action with
@@ -947,6 +965,10 @@ theorem derivedCellValue_of_reads (es : ExtendedState) (st : LedgerAction) (idx 
   | room _ | role _ _ | proposal _ _ | vote _ _ _ =>
       rcases writeCells_of_mem_verifierWriteCells _ _ _ h_w (by simp) with h | ⟨h_eq, _⟩
       · exact derivedRoomCell_of_reads es st idx b h_read h_bounds h_inj _ rfl h plan
+      · exact absurd h_eq (by simp)
+  | swapPool | swapRound _ | swapOrder _ _ _ =>
+      rcases writeCells_of_mem_verifierWriteCells _ _ _ h_w (by simp) with h | ⟨h_eq, _⟩
+      · exact derivedSwapCell_of_reads es st idx b h_read h_bounds h_inj _ rfl h plan
       · exact absurd h_eq (by simp)
 
 /-- **Every opened cell's post-value is the post-state's**: derived where
@@ -1001,7 +1023,7 @@ theorem plannedBalances_stateBalanceReader_isSome (es : ExtendedState)
   all_goals
     simp [plannedBalances, stateBalanceReader, deriveTransferBalances,
       deriveCreditBalance, deriveBurnBalance, deriveDepositBalance,
-      deriveWithdrawBalance, deriveReserveSwapBalances] <;>
+      deriveWithdrawBalance] <;>
     (repeat' split) <;> simp_all
 
 /-- A list whose every cell has an answer maps to the answers. -/
@@ -1131,12 +1153,16 @@ private theorem verifierCells_keyBounded (st : LedgerAction) (n : Nat)
   · cases h_act : st.action <;> simp_all only [verifierCells, verifierWriteCells, Action.writeCells,
       Action.readCells, Action.fieldsBounded, List.mem_append, List.mem_cons, List.not_mem_nil,
       reduceCtorEq, or_false, false_or, CellTag.bridgeConsumed.injEq, CellTag.isRoom,
-      not_mem_roomAction_writeCells, not_mem_roomAction_readCells, ne_eq, not_false_eq_true,
+      not_mem_roomAction_writeCells, not_mem_roomAction_readCells,
+      CellTag.isSwap, not_mem_swapAction_writeCells, not_mem_swapAction_readCells,
+      ne_eq, not_false_eq_true,
       implies_true]
   · cases h_act : st.action <;> simp_all only [verifierCells, verifierWriteCells, Action.writeCells,
       Action.readCells, List.mem_append, List.mem_cons, List.not_mem_nil, reduceCtorEq, or_false,
       false_or, CellTag.bridgePending.injEq, CellTag.isRoom, not_mem_roomAction_writeCells,
-      not_mem_roomAction_readCells, ne_eq, not_false_eq_true, implies_true]
+      not_mem_roomAction_readCells,
+      CellTag.isSwap, not_mem_swapAction_writeCells, not_mem_swapAction_readCells,
+      ne_eq, not_false_eq_true, implies_true]
 
 /-- **The step's cells have distinct keys.** -/
 theorem stepCells_keyInjective (es : ExtendedState) (st : LedgerAction) (n : Nat)

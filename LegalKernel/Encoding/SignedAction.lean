@@ -219,6 +219,11 @@ theorem action_encode_length_le (a : Action) (hbounded : Action.fieldsBounded a)
     simp only [Action.encode, List.length_append, nat_encode_length,
       LocalPolicy.MAX_POLICY_ENCODE_BYTES]
     omega
+  | swap a =>
+    have := swapAction_length_le a
+    simp only [Action.encode, List.length_append, nat_encode_length,
+      LocalPolicy.MAX_POLICY_ENCODE_BYTES]
+    omega
   | _ =>
     simp only [Action.encode, List.length_append, nat_encode_length, encodeAmount_length,
       byteArray_encode_length, Bridge.EthAddress.toBytes_size,

@@ -34,6 +34,8 @@ PLAN = "src/lib/StepPlan.sol"
 WRITES = "src/lib/StepWrites.sol"
 ROOM_FIELDS = "src/lib/RoomFields.sol"
 ROOMS = "src/lib/RoomSteps.sol"
+SWAPS = "src/lib/SwapSteps.sol"
+LAWS = "src/contracts/KnomosisStepLaws.sol"
 ADMISSION = "src/lib/Admission.sol"
 
 DEPLOY = "deploy-time check, not part of a step"
@@ -53,6 +55,8 @@ UNREACHED = {
         "one-cell openings of the action tree and the registry, not part of a step",
     (WRITES, "revert ActionNotAdjudicable(cellKind);"): FRONTIER,
     (ROOMS, "applies = true;"): SILENT,
+    (SWAPS, "return true;"): SILENT,
+    (SWAPS, "return offset;"): SILENT,
 }
 
 
@@ -114,7 +118,7 @@ def main() -> int:
             current.append(record)
 
     failures: list[str] = []
-    for name in (STEP, WALK, PLAN, WRITES, ROOM_FIELDS, ROOMS, ADMISSION):
+    for name in (STEP, WALK, PLAN, WRITES, ROOM_FIELDS, ROOMS, SWAPS, LAWS, ADMISSION):
         records = reports.get(name, [])
         if not any(re.fullmatch(r"DA:\d+,0*[1-9]\d*", r) for r in records):
             failures.append(f"{name}: the report has no reached line")

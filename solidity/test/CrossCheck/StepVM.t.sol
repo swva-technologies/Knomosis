@@ -3,7 +3,6 @@ pragma solidity 0.8.36;
 
 import {CrossCheckFramework} from "./Framework.t.sol";
 import {CBEEncode} from "src/lib/CBEEncode.sol";
-import {AmmMath} from "src/lib/AmmMath.sol";
 import {StepWrites} from "src/lib/StepWrites.sol";
 
 /// @title StepVMCrossCheckProxy
@@ -108,19 +107,6 @@ contract StepVMCrossCheck is CrossCheckFramework {
     StepVMCrossCheckProxy internal proxy = new StepVMCrossCheckProxy();
 
     string internal constant FIXTURE_NAME = "step_vm.json";
-
-    /// @notice The corpus's `reserveSwap` quotes are priced at the L1's
-    ///         fee.
-    function test_the_swap_fee_is_the_l1s() public view {
-        string memory raw = readFixture(FIXTURE_NAME);
-        // The ONE swap-fee constant: the Lean value the corpus's
-        // kind-25 quotes were priced with must be the L1's.
-        assertEq(
-            vm.parseJsonUint(raw, ".reserveSwapFeeBps"),
-            AmmMath.SWAP_FEE_BPS,
-            "SB: reserveSwap fee bps pinned across the stacks"
-        );
-    }
 
     /// @notice **The bespoke-hash byte-equivalence driver is gone.**
     ///
@@ -561,8 +547,8 @@ contract StepVMCrossCheck is CrossCheckFramework {
                     string.concat("canonicalAbsentValue reverted ", describeRevert(err)));
             }
         }
-        // 19 assigned cell kinds (0..18) less those seven.
-        assertEq(n, 12, "every live cell kind must be covered");
+        // 22 assigned cell kinds (0..21) less those seven.
+        assertEq(n, 15, "every live cell kind must be covered");
     }
 
     /// @notice A NON-marker value is not classified as absent.
@@ -675,7 +661,7 @@ contract StepVMCrossCheck is CrossCheckFramework {
         // Long enough for EVERY adjudicable kind's `_need` floor: the
         // widest is `depositWithFee` at 112 bytes.
         bytes memory fields = new bytes(112);
-        uint8[12] memory refused = [6, 7, 8, 9, 10, 11, 17, 18, 21, 22, 23, 24];
+        uint8[13] memory refused = [6, 7, 8, 9, 10, 11, 17, 18, 21, 22, 23, 24, 25];
         for (uint256 i = 0; i < refused.length; i++) {
             vm.expectRevert(abi.encodeWithSelector(
                 StepWrites.ActionNotAdjudicable.selector, refused[i]));
@@ -683,10 +669,10 @@ contract StepVMCrossCheck is CrossCheckFramework {
         }
         // An unknown kind is refused too — a new `Action` constructor
         // must be considered rather than defaulting into the
-        // kernel-identity family.  33 is the first unassigned index.
+        // kernel-identity family.  35 is the first unassigned index.
         vm.expectRevert(
-            abi.encodeWithSelector(StepWrites.ActionNotAdjudicable.selector, uint8(33)));
-        proxy.deriveWriteSet(33, fields, 7, 6, 0);
+            abi.encodeWithSelector(StepWrites.ActionNotAdjudicable.selector, uint8(35)));
+        proxy.deriveWriteSet(35, fields, 7, 6, 0);
         // ...and every adjudicable kind still derives.
         for (uint8 k = 0; k <= StepWrites.MAX_ACTION_KIND; k++) {
             beginEntry(string.concat("#", vm.toString(k)));

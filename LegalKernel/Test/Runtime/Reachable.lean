@@ -102,7 +102,7 @@ def apiPins : TestCase := {
         apply_bridge_admissible_with_budget verify P d es st idx h = some es' →
         es' = { apply_bridge_admissible_with verify P d es st idx h with
                   budgets := es'.budgets
-                  governance := es'.governance } :=
+                  governance := es'.governance, swaps := es'.swaps } :=
       @apply_bridge_admissible_with_budget_eq_with_budgets
     let _ : ∀ (cfg : RuntimeConfig) (es es' : ExtendedState) (idx : Nat) (st : LedgerAction),
         runtimeStep cfg es idx st = .ok es' →

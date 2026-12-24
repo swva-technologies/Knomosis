@@ -36,7 +36,8 @@ contract KnomosisAdmission {
         deploymentId = _deploymentId;
     }
 
-    /// @notice Whether the ledger admits an action.
+    /// @notice Whether the ledger admits an action, if its law applies and its
+    ///         signer can pay, which `KnomosisStepVMRoot` says.
     /// @dev    The caller has proved `opened` against the state root before
     ///         the action, as the cells the step opens.
     /// @param  policyTable the deployment's policy table, encoded.

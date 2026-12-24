@@ -477,6 +477,9 @@ theorem deposit_always_applies {cfg : RuntimeConfig} {T : PolicyTable}
   have h_gov : nextGovernance (Governance.turnOf idx) (d.action id) bridgeActor es.governance =
       some es.governance := by
     unfold L1Deposit.action; split <;> rfl
+  have h_swaps : nextSwaps (Governance.turnOf idx) (d.action id) bridgeActor es.base es.swaps =
+      some es.swaps := by
+    unfold L1Deposit.action; split <;> rfl
   have h_sold : budgetSold (d.action id) = 0 := by
     unfold L1Deposit.action; split <;> rfl
   obtain ⟨_, h_pays⟩ : ∃ b, nextBudgets (d.ledgerAction id).terms (d.action id) bridgeActor
@@ -484,6 +487,6 @@ theorem deposit_always_applies {cfg : RuntimeConfig} {T : PolicyTable}
     rw [← Option.ne_none_iff_exists', ne_eq, nextBudgets_eq_none_iff, h_sold]
     exact Nat.not_lt_zero _
   exact ⟨_, (runtimeStep_ok_iff ..).mpr ⟨h_adm, apply_bridge_admissible_with_budget_eq_some_iff.mpr
-    ⟨h_width, h_top, rfl, _, h_pays, _, h_gov, rfl⟩⟩⟩
+    ⟨h_width, h_top, rfl, _, h_pays, _, h_gov, _, h_swaps, rfl⟩⟩⟩
 
 end LegalKernel.Runtime

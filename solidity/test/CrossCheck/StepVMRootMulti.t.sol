@@ -5,7 +5,6 @@ import {Vm} from "forge-std/Vm.sol";
 import {KnomosisAdmission} from "src/contracts/KnomosisAdmission.sol";
 import {KnomosisStepVMRoot} from "src/contracts/KnomosisStepVMRoot.sol";
 import {SmtMultiVerifier} from "src/lib/SmtMultiVerifier.sol";
-import {AmmMath} from "src/lib/AmmMath.sol";
 import {CBEDecode} from "src/lib/CBEDecode.sol";
 import {CBEEncode} from "src/lib/CBEEncode.sol";
 import {PolicyTableDecode} from "src/lib/PolicyTableDecode.sol";
@@ -13,6 +12,7 @@ import {RoomFields} from "src/lib/RoomFields.sol";
 import {Approval, LedgerAction, Limits} from "src/lib/LedgerAction.sol";
 import {SignInput} from "src/lib/SignInput.sol";
 import {StepWrites} from "src/lib/StepWrites.sol";
+import {SwapSteps} from "src/lib/SwapSteps.sol";
 import {StepVMRootProbeHarness} from "test/utils/StepVMRootProbeHarness.sol";
 
 /// @title StepVMRootMultiCrossCheck
@@ -195,8 +195,9 @@ contract StepVMRootMultiCrossCheck is StepVMRootProbeHarness {
                 "kind ", vm.toString(c.actionKind),
                 ", shape ", vm.toString(c.attempts[i].shape), ": ", got);
         }
-        // Last, for it puts a key of ours in the honest cells.
-        if (_admits(c) != c.admitted) {
+        // Admission last, for it puts a key of ours in the honest cells.
+        bool applies = _applies(c);
+        if ((_admits(c) && applies) != c.admitted) {
             wrong[count++] = string.concat(
                 "kind ", vm.toString(c.actionKind),
                 c.admitted ? ": refused what Lean admits" : ": admitted what Lean refuses");
@@ -205,6 +206,15 @@ contract StepVMRootMultiCrossCheck is StepVMRootProbeHarness {
         assembly ("memory-safe") {
             mstore(wrong, count)
         }
+    }
+
+    /// @dev What the verifier says of the case's law, on the honest cells.
+    function _applies(StepCase memory c) private view returns (bool) {
+        StepAttempt memory a = c.attempts[0];
+        if (!a.accepted) return false;
+        (, bool applies) =
+            vmRoot.executeStepToRootMulti(a.preRoot, _action(c, a), c.logIndex, a.cells, a.proof);
+        return applies;
     }
 
     /// @dev What `KnomosisAdmission` says of the case's action, signed with
@@ -277,7 +287,7 @@ contract StepVMRootMultiCrossCheck is StepVMRootProbeHarness {
         try vmRoot.executeStepToRootMulti(
             a.preRoot, _action(c, a), c.logIndex,
             a.cells, a.proof
-        ) returns (bytes32 got) {
+        ) returns (bytes32 got, bool) {
             if (!a.accepted) return "accepted what Lean refuses";
             if (got == a.postRoot) return "";
             return string.concat(
@@ -477,7 +487,7 @@ contract StepVMRootMultiCrossCheck is StepVMRootProbeHarness {
         StepWrites.OpenedCell[] memory none_ =
             new StepWrites.OpenedCell[](0);
         SmtMultiVerifier.Proof memory unread;
-        uint8[3] memory kinds = [uint8(6), uint8(7), uint8(33)];
+        uint8[3] memory kinds = [uint8(6), uint8(7), uint8(35)];
         for (uint256 i = 0; i < kinds.length; i++) {
             vm.expectRevert(
                 abi.encodeWithSelector(
@@ -505,8 +515,8 @@ contract StepVMRootMultiCrossCheck is StepVMRootProbeHarness {
             // The bulk pair (6, 7) by the write-set decision, the rest as
             // retired kinds: permanent holes refused like never-assigned
             // ones.
-            bool expected = k <= 32 && !(k >= 6 && k <= 12)
-                && k != 17 && k != 18 && !(k >= 21 && k <= 24);
+            bool expected = k <= 34 && !(k >= 6 && k <= 12)
+                && k != 17 && k != 18 && !(k >= 21 && k <= 25);
             checkEq(
                 StepWrites.isAdjudicable(k), expected,
                 string.concat("adjudicability at kind ", vm.toString(k))
@@ -531,9 +541,9 @@ contract StepVMRootMultiCrossCheck is StepVMRootProbeHarness {
     ///         plan said it was, and no probe exceeds it.
     function test_the_opening_cap_is_derived_from_the_write_set() public {
         vmRoot.assertConsistent();
-        // `depositWithFee` writes seven cells and the poster's budget, and
-        // reads the signer's key and policy.
-        assertEq(vmRoot.widestFrontier(new bytes(160)), 10, "widest frontier");
+        // A swap order writes seven cells and the poster's budget, and reads
+        // the signer's key and policy and the reserve's other balance.
+        assertEq(vmRoot.widestFrontier(new bytes(160)), 11, "widest frontier");
         assertLe(
             vmRoot.widestFrontier(new bytes(160)),
             vmRoot.MAX_CELL_OPENINGS(),
@@ -574,8 +584,8 @@ contract StepVMRootMultiCrossCheck is StepVMRootProbeHarness {
     ///         Previously these were two functions, and two functions
     ///         with the same argument tuple is precisely where the
     ///         measured call and the checked call drift apart.
-    function probe(ProbeInput calldata input) external view returns (bytes32) {
-        return vmRoot.executeStepToRootMulti(
+    function probe(ProbeInput calldata input) external view returns (bytes32 root) {
+        (root,) = vmRoot.executeStepToRootMulti(
             input.preRoot,
             input.action,
             input.logIndex,
@@ -647,20 +657,8 @@ contract StepVMRootMultiCrossCheck is StepVMRootProbeHarness {
         if (s == RoomFields.RoomFieldOutOfRange.selector) {
             return _withArgs("RoomFieldOutOfRange", err);
         }
-        // The kind-25 quote reaches `AmmMath` through `StepWrites`'
-        // reserve-swap derivation (Workstream SB).  Its guards are
-        // established before the call — the derivation evaluates the
-        // precondition wrap-free first — so these should be
-        // unreachable there; they are named so an unexpected escape
-        // reads as itself rather than as hex.
-        if (s == AmmMath.AmmMathInsufficientInput.selector) {
-            return _withArgs("AmmMathInsufficientInput", err);
-        }
-        if (s == AmmMath.AmmMathInsufficientLiquidity.selector) {
-            return _withArgs("AmmMathInsufficientLiquidity", err);
-        }
-        if (s == AmmMath.AmmMathFeeTooHigh.selector) {
-            return _withArgs("AmmMathFeeTooHigh", err);
+        if (s == SwapSteps.RoundAmountTooLarge.selector) {
+            return _withArgs("RoundAmountTooLarge", err);
         }
         if (s == SmtMultiVerifier.MultiProofTooManyCells.selector) {
             return _withArgs("MultiProofTooManyCells", err);

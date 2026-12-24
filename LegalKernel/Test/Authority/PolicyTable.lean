@@ -56,11 +56,11 @@ def bulkTable : PolicyTable where
   default := .deny
   faultProofOnly := true
 
-/-- A default rule that binds every signer's `reserveSwap` to itself and
-    the canonical reserve, and allows everything else. -/
-def boundSwapTable : PolicyTable where
+/-- A default rule that binds every signer's `transfer` to itself and to
+    receiver 3, and allows everything else. -/
+def boundTransferTable : PolicyTable where
   rows := []
-  default := { grants := [{ kind := 25, selfBound := true, counterparties := some [3] }]
+  default := { grants := [{ kind := 0, selfBound := true, counterparties := some [3] }]
              , otherKinds := true }
 
 /-- Actor 7 may transfer its own ETH and BOLD to actor 2, up to a cap each. -/
@@ -77,7 +77,7 @@ def sampleActions : List Action :=
   [ .transfer 0 1 2 5, .transfer 0 1 2 500, .transfer 1 1 2 5, .transfer 2 1 2 5
   , .transfer 0 2 2 5, .transfer 0 1 3 5, .mint 0 1 5, .mint 9 1 5, .burn 0 1 5
   , .distributeOthers 0 1 5, .proportionalDilute 0 1 5, .freezeResource 0
-  , .reserveSwap 0 1 7 5 1 3, .reserveSwap 0 1 8 5 1 3, .reserveSwap 0 1 7 5 1 4 ]
+  , .transfer 0 7 3 5, .transfer 0 8 3 5, .transfer 0 7 4 5 ]
 
 /-- Signers covering the restricted actors and an unrestricted one. -/
 def sampleSigners : List ActorId := [gasPoolActor, ammReserveActor, 7, 8, 99]
@@ -151,12 +151,12 @@ def tests : List TestCase :=
           assert (FaultProofAdjudicable act == !bulkTags.contains act.tag)
             s!"tag {act.tag}"
     }
-  , { name := "a default grant binds every signer's reserveSwap"
+  , { name := "a default grant binds every signer's transfer"
     , body := do
-        assert (boundSwapTable.permits 7 (.reserveSwap 0 1 7 5 1 3)) "own swap against the reserve"
-        assert (!boundSwapTable.permits 7 (.reserveSwap 0 1 8 5 1 3)) "someone else's swap"
-        assert (!boundSwapTable.permits 7 (.reserveSwap 0 1 7 5 1 4)) "a non-reserve counterparty"
-        assert (boundSwapTable.permits 7 (.transfer 0 8 2 5)) "other kinds stay open"
+        assert (boundTransferTable.permits 7 (.transfer 0 7 3 5)) "own balance to the receiver"
+        assert (!boundTransferTable.permits 7 (.transfer 0 8 3 5)) "someone else's balance"
+        assert (!boundTransferTable.permits 7 (.transfer 0 7 4 5)) "another receiver"
+        assert (boundTransferTable.permits 7 (.withdraw 0 8 5 Bridge.EthAddress.zero 0)) "other kinds stay open"
     }
   , { name := "the binary's table: what it authorises, and what it refuses"
     , body := do
@@ -176,9 +176,6 @@ def tests : List TestCase :=
           "no withdrawal of another actor's balance"
         assert (!t.permits 7 (.replaceKey 8 ByteArray.empty)) "no rotation of another actor's key"
         assert (t.permits 7 (.replaceKey 7 ByteArray.empty)) "control: own key rotation passes"
-        assert (!t.permits 7 (.reserveSwap 0 1 7 5 1 gasPoolActor))
-          "no swap against a reserve other than the AMM's"
-        assert (t.permits 7 (.reserveSwap 0 1 7 5 1 ammReserveActor)) "control: own swap passes"
         assert (t.permits 7 (.sellBudget 5)) "anyone sells its own budget"
         for a in [gasPoolActor, ammReserveActor] do
           assert (!t.permits a (.transfer 0 a 7 1) && !t.permits a (.sellBudget 1))

@@ -157,6 +157,7 @@ def genDeposit : Gen L1Deposit := do
 def genAimedAction (es : ExtendedState) (turn : Nat) : Gen (ActorId × Action) := do
   let kind ← pick 0 liveActionTags
   if kind ∈ [26, 27, 28, 29, 30, 31] then genRoomStep es (UInt64.ofNat turn) kind
+  else if kind ∈ [33, 34] then genSwapStep es (UInt64.ofNat turn) kind
   else
     let signer ← preferredSigner kind
     let key (key : PublicKey) : Gen PublicKey := do

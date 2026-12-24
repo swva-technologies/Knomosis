@@ -240,6 +240,7 @@ theorem getCellValue_setCell_getCellValue_witness :
      constructor <;> first
        | exact BudgetState.balance_lt (by decide) (by decide)
        | decide
+       | exact fun _ h => nomatch h
        | witness_fill,
    by witness_fill, trivial⟩
 
@@ -301,11 +302,11 @@ def denyAllCfg : Runtime.RuntimeConfig :=
 theorem emptyBridgeGenesisOk : Bridge.BridgeGenesisOk [0] ExtendedState.empty :=
   ⟨fun k hk => by simp [ExtendedState.empty, Bridge.BridgeState.empty] at hk, by intro r _; rfl⟩
 
-/-- A log mixing a deposit, a transfer, a reserve swap and a withdrawal. -/
+/-- A log mixing a deposit, two transfers and a withdrawal. -/
 def chainWitnessLog : List (Nat × LedgerAction) :=
   [ (0, { action := .deposit 0 1 5 0, signer := 1, origin := .signed 0 default }),
     (1, { action := .transfer 0 1 2 3, signer := 1, origin := .signed 1 default }),
-    (2, { action := .reserveSwap 0 4 1 1 1 3, signer := 1, origin := .signed 2 default }),
+    (2, { action := .transfer 0 2 1 1, signer := 1, origin := .signed 2 default }),
     (3, { action := .withdraw 0 1 2 Bridge.EthAddress.zero 2, signer := 1, origin := .signed 3 default }) ]
 
 /-- The empty state run through `chainWitnessLog`. -/
@@ -390,6 +391,9 @@ theorem witnessGenesisCanonical : ExtendedState.CanonicalBounds witnessGenesis w
   budget_val := BudgetState.balance_lt (by decide) (by decide)
   gov_room := by decide
   gov_effect := by decide
+  swap_pool := fun _ h => nomatch h
+  swap_round := by decide
+  swap_order := by decide
 
 /-- The pool genesis has room for a million actions. -/
 theorem witnessGenesisHeadRoom : Runtime.HeadRoom ⟨0, witnessGenesis⟩ 1000000 where

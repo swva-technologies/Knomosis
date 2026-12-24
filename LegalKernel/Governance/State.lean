@@ -30,6 +30,15 @@ This module is not part of the trusted computing base.
 -/
 
 namespace LegalKernel
+/-! ## Guards
+
+The laws of rooms and swaps and the L1 models ask with `guard`. -/
+
+/-- A guard that lets through holds. -/
+theorem guard_eq_some {p : Prop} [Decidable p] {u : Unit} :
+    (guard p : Option Unit) = some u ↔ p := by
+  by_cases h : p <;> simp [guard, h]
+
 namespace Governance
 
 open Std

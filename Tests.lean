@@ -53,7 +53,6 @@ import LegalKernel.Test.Laws.ProportionalDilute
 import LegalKernel.Test.Laws.Deposit
 import LegalKernel.Test.Laws.Withdraw
 import LegalKernel.Test.Laws.DepositWithFee
-import LegalKernel.Test.Laws.ReserveSwap
 import LegalKernel.Test.Authority.Action
 import LegalKernel.Test.Authority.Identity
 import LegalKernel.Test.Authority.LocalPolicy
@@ -113,6 +112,7 @@ import LegalKernel.Test.Runtime.Step
 import LegalKernel.Test.Runtime.Reachable
 import LegalKernel.Test.Runtime.ReplayProtection
 import LegalKernel.Test.Runtime.GovernanceReachable
+import LegalKernel.Test.Runtime.SwapReachable
 import LegalKernel.Test.Runtime.ExtTransition
 import LegalKernel.Test.Runtime.WidthGate
 import LegalKernel.Test.Runtime.CanonicalReachable
@@ -138,7 +138,6 @@ import LegalKernel.Test.Runtime.KeyOwner
 import LegalKernel.Test.Runtime.L1Deposits
 import LegalKernel.Test.Runtime.ActionList
 import LegalKernel.Test.Bridge.BridgeActor
-import LegalKernel.Test.Bridge.AmmMath
 import LegalKernel.Test.Bridge.GasPoolCover
 import LegalKernel.Test.Bridge.State
 import LegalKernel.Test.Bridge.Admissible
@@ -155,15 +154,16 @@ import LegalKernel.Test.Bridge.CrossCheck.InboxQueue
 import LegalKernel.Test.Bridge.CrossCheck.SequencerSeats
 import LegalKernel.Test.Bridge.CrossCheck.WithdrawalClaim
 import LegalKernel.Test.Bridge.CrossCheck.WithdrawalSale
-import LegalKernel.Test.Bridge.CrossCheck.AmmMath
 import LegalKernel.Test.Bridge.CrossCheck.ClaimWatch
 import LegalKernel.Test.Bridge.CrossCheck.EventCbe
 import LegalKernel.Test.Bridge.CrossCheck.RoomRecords
+import LegalKernel.Test.Bridge.CrossCheck.SwapRecords
 import LegalKernel.Test.Bridge.CrossCheck.Goldens
 -- Workstream H — fault-proof migration test suites.
 import LegalKernel.Test.FaultProof.Cell
 import LegalKernel.Test.Governance.Laws
 import LegalKernel.Test.Governance.State
+import LegalKernel.Test.Swaps.Rounds
 import LegalKernel.Test.FaultProof.Smt
 import LegalKernel.Test.FaultProof.StateRoot
 import LegalKernel.Test.FaultProof.StateCells
@@ -223,11 +223,10 @@ def runHashSuites : IO Nat := do
   failed := failed + (← runAll "crosscheck-blob-slots" Bridge.CrossCheck.BlobSlots.tests)
   failed := failed + (← runAll "crosscheck-inbox-queue" Bridge.CrossCheck.InboxQueue.tests)
   failed := failed + (← runAll "crosscheck-sequencer-seats" Bridge.CrossCheck.SequencerSeats.tests)
-  failed := failed + (← runAll "crosscheck-amm-getamountout"
-    Bridge.CrossCheck.AmmMathCrossCheck.tests)
   failed := failed + (← runAll "crosscheck-event-cbe" Bridge.CrossCheck.EventCbe.tests)
   failed := failed + (← runAll "crosscheck-claim-watch" Bridge.CrossCheck.ClaimWatch.tests)
   failed := failed + (← runAll "crosscheck-room-records" Bridge.CrossCheck.RoomRecords.tests)
+  failed := failed + (← runAll "crosscheck-swap-records" Bridge.CrossCheck.SwapRecords.tests)
   failed := failed + (← runAll "crosscheck-withdrawal-claim"
     Bridge.CrossCheck.WithdrawalClaim.tests)
   failed := failed + (← runAll "crosscheck-withdrawal-sale"
@@ -266,7 +265,6 @@ def runSuites : IO UInt32 := do
   failed := failed + (← runAll "proportionalDilute"  Laws.ProportionalDiluteTests.tests)
   failed := failed + (← runAll "deposit"             Laws.DepositTests.tests)
   failed := failed + (← runAll "withdraw"            Laws.WithdrawTests.tests)
-  failed := failed + (← runAll "laws-reserve-swap"    Laws.ReserveSwapTests.tests)
   failed := failed + (← runAll "authority-action"   Authority.ActionTests.tests)
   failed := failed + (← runAll "authority-identity" Authority.IdentityTests.tests)
   failed := failed + (← runAll "authority-localpolicy"
@@ -341,6 +339,7 @@ def runSuites : IO UInt32 := do
   failed := failed + (← runAll "runtime-reachable" Runtime.ReachableTests.tests)
   failed := failed + (← runAll "runtime-replay-protection" Runtime.ReplayProtectionTests.tests)
   failed := failed + (← runAll "runtime-governance-reachable" Runtime.GovernanceReachable.tests)
+  failed := failed + (← runAll "runtime-swap-reachable" Runtime.SwapReachable.tests)
   failed := failed + (← runAll "runtime-ext-transition" Runtime.ExtTransitionTests.tests)
   failed := failed + (← runAll "runtime-width-gate" Runtime.WidthGateTests.tests)
   failed := failed + (← runAll "runtime-canonical-reachable" Runtime.CanonicalReachableTests.tests)
@@ -379,8 +378,6 @@ def runSuites : IO UInt32 := do
   failed := failed + (← runAll "runtime-l1-deposits" Runtime.L1DepositsTests.tests)
   failed := failed + (← runAll "bridge-actor"
                                     Bridge.BridgeActorTests.tests)
-  failed := failed + (← runAll "bridge-amm-math"
-                                    Bridge.AmmMathTests.tests)
   failed := failed + (← runAll "bridge-gas-pool-cover" Bridge.GasPoolCoverTests.tests)
   failed := failed + (← runAll "bridge-state"
                                     Bridge.StateTests.tests)
@@ -395,6 +392,8 @@ def runSuites : IO UInt32 := do
                                     LegalKernel.Test.Governance.Laws.tests)
   failed := failed + (← runAll "governance-state"
                                     LegalKernel.Test.Governance.State.tests)
+  failed := failed + (← runAll "swaps-rounds"
+                                    LegalKernel.Test.Swaps.Rounds.tests)
   failed := failed + (← runAll "faultproof-smt"
                                     LegalKernel.Test.FaultProof.Smt.tests)
   failed := failed + (← runAll "faultproof-state-root"

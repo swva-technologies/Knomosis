@@ -14,7 +14,7 @@ info:
   # release version, served as `contractVersion` on /v1/info and pinned
   # by consumers (Licio's `gateway_contract_version`).  The gateway test
   # `contract_version_matches_openapi_document` keeps the two equal.
-  version: 0.14.58
+  version: 0.14.60
   summary: >-
     HTTP/JSON + SSE gateway fronting the Knomosis binary host, its event stream,
     and indexer surfaces for browser-facing consumers (first consumer: Licio BFF).
@@ -274,6 +274,58 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+        '503': { $ref: '#/components/responses/UpstreamUnavailable' }
+
+  /actors/{actorId}/orders:
+    get:
+      tags: [state]
+      operationId: listOrders
+      summary: List an account's unpaid swap orders.
+      description: |
+        Every order that has not been paid out, oldest round first, with what it
+        gets at its round's price. That moves while the round runs and is exact
+        once `finished` is true. Anyone may then sign the settlement that pays
+        it, which names exactly this `amountOut`.
+      parameters:
+        - $ref: '#/components/parameters/ActorId'
+      responses:
+        '200':
+          description: The orders; an empty list where there are none.
+          headers:
+            X-Knomosis-Seq: { $ref: '#/components/headers/KnomosisSeq' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/OrderList' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+        '503': { $ref: '#/components/responses/UpstreamUnavailable' }
+
+  /swaps:
+    get:
+      tags: [state]
+      operationId: getSwapRound
+      summary: Get the swap round that takes orders now.
+      description: |
+        A round is two turns, 12 minutes, and pays every order of it at one
+        price: `(boldReserve + 2 boldIn) / (ethReserve + 2 ethIn)` BOLD for
+        one ETH, less a 0.30% fee. An order is accepted while that price stays
+        within 2% of `boldReserve / ethReserve`, and only if its minimum is no
+        more than it would get at the far end of that band: for `q` ETH, 98% of
+        `q * boldReserve / ethReserve` less the fee; for `q` BOLD,
+        `q * ethReserve / boldReserve` divided by 1.02, less the fee.
+      responses:
+        '200':
+          description: The running round.
+          headers:
+            X-Knomosis-Seq: { $ref: '#/components/headers/KnomosisSeq' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SwapRound' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
         '429': { $ref: '#/components/responses/RateLimited' }
         '503': { $ref: '#/components/responses/UpstreamUnavailable' }
 
@@ -1039,6 +1091,62 @@ components:
         finalSeq: { $ref: '#/components/schemas/FinalSeq' }
         confirming: { $ref: '#/components/schemas/Confirming' }
 
+    SwapRound:
+      type: object
+      required: [round, turn, ethReserve, boldReserve, ethIn, boldIn,
+                 seq, finalSeq, confirming]
+      properties:
+        round:
+          description: The round's number, which an order has to name.
+          $ref: '#/components/schemas/BigInt'
+        turn:
+          description: >-
+            The open turn. The round takes orders in turns `2 round` and
+            `2 round + 1`.
+          $ref: '#/components/schemas/BigInt'
+        ethReserve:
+          description: The pool's ETH when the round started.
+          $ref: '#/components/schemas/BigInt'
+        boldReserve:
+          description: The pool's BOLD when the round started.
+          $ref: '#/components/schemas/BigInt'
+        ethIn:
+          description: The ETH the round's orders paid in so far.
+          $ref: '#/components/schemas/BigInt'
+        boldIn:
+          description: The BOLD the round's orders paid in so far.
+          $ref: '#/components/schemas/BigInt'
+        seq: { $ref: '#/components/schemas/Cursor' }
+        finalSeq: { $ref: '#/components/schemas/FinalSeq' }
+        confirming: { $ref: '#/components/schemas/Confirming' }
+    OrderList:
+      type: object
+      required: [actorId, orders, seq, finalSeq, confirming]
+      properties:
+        actorId: { $ref: '#/components/schemas/ActorId' }
+        orders:
+          type: array
+          items: { $ref: '#/components/schemas/Order' }
+        seq: { $ref: '#/components/schemas/Cursor' }
+        finalSeq: { $ref: '#/components/schemas/FinalSeq' }
+        confirming: { $ref: '#/components/schemas/Confirming' }
+    Order:
+      type: object
+      description: What an account paid into one round in one direction.
+      required: [round, fromResource, amountIn, amountOut, finished]
+      properties:
+        round: { $ref: '#/components/schemas/BigInt' }
+        fromResource:
+          description: The resource paid in, `0` for ETH or `1` for BOLD.
+          $ref: '#/components/schemas/Resource'
+        amountIn: { $ref: '#/components/schemas/BigInt' }
+        amountOut:
+          description: What it gets of the other resource at the round's price.
+          $ref: '#/components/schemas/BigInt'
+        finished:
+          type: boolean
+          description: Whether the round is over, so that `amountOut` is final and can be paid.
+
     BudgetView:
       type: object
       required: [actorId, remaining, seq, finalSeq, confirming]
@@ -1141,7 +1249,7 @@ components:
             document's info.version, which is the Knomosis release version).
             A consumer compares it with its pin and refuses to run on a
             mismatch.
-          examples: ["0.14.58"]
+          examples: ["0.14.60"]
         deploymentId: { type: string }
         submitProtocolVersion: { type: integer, minimum: 1 }
         indexerSeq:

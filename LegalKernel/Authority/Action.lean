@@ -72,13 +72,13 @@ import LegalKernel.Laws.ProportionalDilute
 import LegalKernel.Laws.Deposit
 import LegalKernel.Laws.Withdraw
 import LegalKernel.Laws.DepositWithFee
-import LegalKernel.Laws.ReserveSwap
 import LegalKernel.Authority.Budget
 import LegalKernel.Authority.Crypto
 import LegalKernel.Authority.LocalPolicy
 import LegalKernel.Bridge.AddressBook
 import LegalKernel.Bridge.State
 import LegalKernel.Governance.Action
+import LegalKernel.Swaps.Action
 
 namespace LegalKernel
 namespace Authority
@@ -222,38 +222,7 @@ inductive Action
   | topUpActionBudget (recipient : ActorId) (units : Nat)
   -- Indices 21 (a second top-up kind) and 22 (budget refunds) are
   -- retired; the decoder refuses both and nothing may reuse them.
-  -- Index 23 (`ammSwap`) is RETIRED.  It was the bridge-attested L2
-  -- mirror of the L1 embedded AMM's swaps; the L1 embedded AMM was
-  -- excised under the one-AMM L2-primary topology (the user-facing
-  -- swap is `reserveSwap`, index 25), so the mirror vocabulary has
-  -- nothing left to mirror.  The index stays reserved — the decoder
-  -- refuses tag 23 and nothing may ever reuse it.
-  /-- Workstream SB: the USER-facing L2 constant-product swap.  A user
-      exchanges `amountIn` of `fromResource` for `toResource` against
-      the AMM-reserve actor's live balances, priced IN THE KERNEL by
-      `Bridge.AmmMath.getAmountOut` at the fixed `AmmMath.swapFeeBps`
-      (see `Laws.reserveSwap` — the action has a user party, computes
-      its own price, and conserves BOTH resources).
-
-      Fields:
-        * `fromResource` / `toResource` — the swap pair.
-        * `user`         — the swapping actor.  The binary's
-                            policy table binds `user = signer`
-                            (`Bridge.signerBinding`), so a
-                            third party cannot name someone else.
-        * `amountIn`     — the user's input, debited at `fromResource`.
-        * `minAmountOut` — the user's slippage floor; the law refuses
-                            a quote below `max 1 minAmountOut`.
-        * `reserveActor` — the counterparty reserve.  Carried as a
-                            field and pinned to the canonical
-                            `Bridge.ammReserveActor` by the same
-                            `signerBinding` — an
-                            unpinned field would let a signer name an
-                            arbitrary VICTIM as the swap counterparty.
-
-      Frozen action index 25. -/
-  | reserveSwap (fromResource toResource : ResourceId) (user : ActorId)
-                (amountIn minAmountOut : Amount) (reserveActor : ActorId)
+  -- Index 23 (`ammSwap`) and index 25 (`reserveSwap`) are retired too.
   /-- An action on a governed room (Genesis Plan §8.11), frozen indices
       26 to 31 (`Governance.RoomAction.tag`).  Its effect on the rooms is
       `Governance.RoomAction.apply`, run by the admission layer. -/
@@ -262,14 +231,18 @@ inductive Action
       index 32).  The gas pool pays the signer `weiPerBudgetUnit * units`
       wei of L2 ETH, what buying them put in. -/
   | sellBudget (units : Nat)
+  /-- An order for a swap round, or the payment of one (Genesis Plan §8.12),
+      frozen indices 33 and 34 (`Swaps.SwapAction.tag`).  Its effect on the
+      rounds is `Swaps.SwapAction.apply`, run by the admission layer. -/
+  | swap (a : Swaps.SwapAction)
   -- Workstream-LX (LX.17): codegen-managed Lex constructors land
   -- between the fence markers below.  M1's example law (frozen
   -- index 17) deliberately does not extend `Action` — it lives
   -- in the JSON sidecar registry only — so the fence is empty in
   -- M1.  M2 (LX.22 – LX.30) populates this fence as the kernel-
   -- built-in laws are re-expressed in Lex.
-  -- Indices 8 to 12, 17, 18 and 21 to 24 are retired and never reused.
-  -- Future Lex-generated ctors (M2+) will append at index 33+.
+  -- Indices 8 to 12, 17, 18 and 21 to 25 are retired and never reused.
+  -- Future Lex-generated ctors (M2+) will append at index 35+.
   -- BEGIN LEX-GENERATED (do not edit by hand)
   -- END LEX-GENERATED
   deriving Repr, DecidableEq
@@ -280,15 +253,15 @@ inductive Action
     Cases:
 
     * `transfer`, `mint`, `burn`, `reward`, `distributeOthers`,
-      `proportionalDilute`, `deposit`, `withdraw`, `depositWithFee`,
-      `reserveSwap` → the law of that name;
+      `proportionalDilute`, `deposit`, `withdraw`, `depositWithFee` → the law of that name;
     * `topUpActionBudget` → a `Laws.transfer` of ETH from `signer` to
       the gas pool, and `sellBudget` → one back;
     * `freezeResource r` → `Laws.freezeResource r`;
     * the authority-level actions (`replaceKey`, the local-policy actions, the room actions) → the kernel no-op
       `Laws.freezeResource 0`; their effect is applied outside the kernel
       step by the admission layer;
-    * a room action that pays → `Laws.transfer` out of the treasury. -/
+    * a room action that pays → `Laws.transfer` out of the treasury;
+    * a swap action → `Laws.transfer` into the reserve or out of it. -/
 def Action.toTransition (a : Action) (signer : ActorId) : Transition :=
   match a with
   | .transfer r s r' a            => Laws.transfer r s r' a
@@ -321,19 +294,15 @@ def Action.toTransition (a : Action) (signer : ActorId) : Transition :=
       -- `units` is the second factor: `Nat.mul` recurses on it, and the
       -- Lean kernel would unfold a literal 10^9 there.
       Laws.transfer 0 signer Bridge.gasPoolActor (weiPerBudgetUnit * units)
-  -- Workstream SB: the user-facing L2 swap.  The kernel-level effect
-  -- (four chained balance writes, priced in-kernel off the pre-state)
-  -- is fully determined by the action's fields — the signer enters
-  -- only through the AuthorityPolicy's `user = signer` binding
-  -- (`Bridge.signerBinding`), never through the law's
-  -- parameters — so it compiles directly to the kernel law.
-  | .reserveSwap fr tr user ai mao ra => Laws.reserveSwap fr tr user ai mao ra
   | .room a =>
     match a.payment? with
     | some (r, treasury, recipient, amount) => Laws.transfer r treasury recipient amount
     | none => Laws.freezeResource 0
   | .sellBudget units =>
       Laws.transfer 0 Bridge.gasPoolActor signer (weiPerBudgetUnit * units)
+  | .swap a =>
+    let (r, payer, payee, amount) := a.payment signer
+    Laws.transfer r payer payee amount
   -- Workstream-LX (LX.17): codegen-managed Lex transition
   -- arms land between the fence markers below.  Empty in M1;
   -- populated in M2 once the kernel-built-in laws are re-expressed

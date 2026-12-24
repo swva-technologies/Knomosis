@@ -174,6 +174,12 @@ inductive CellDatum where
   | proposal (p : Option Proposal)
   /-- A vote, if any. -/
   | vote (c : Option Choice)
+  /-- The swap pool, if it had an order. -/
+  | pool (p : Option Swaps.Pool)
+  /-- A swap round, if it has unpaid orders. -/
+  | round (r : Option Swaps.RoundRecord)
+  /-- A swap order, if any. -/
+  | order (o : Option Swaps.Order)
 
 /-- The bytes that encode a datum; an absent entry has none. -/
 def CellDatum.value : CellDatum → ByteArray
@@ -187,6 +193,9 @@ def CellDatum.value : CellDatum → ByteArray
   | .role since    => entryCellValue since
   | .proposal p    => entryCellValue p
   | .vote c        => entryCellValue c
+  | .pool p        => entryCellValue p
+  | .round r       => entryCellValue r
+  | .order o       => entryCellValue o
 
 /-- What a state holds at a cell. -/
 def cellDatum (es : ExtendedState) : CellTag → CellDatum
@@ -202,6 +211,9 @@ def cellDatum (es : ExtendedState) : CellTag → CellDatum
   | .role r a                   => .role (es.governance.role? r a)
   | .proposal r n               => .proposal (es.governance.proposal? r n)
   | .vote r n a                 => .vote (es.governance.vote? r n a)
+  | .swapPool                   => .pool es.swaps.pool
+  | .swapRound n                => .round (es.swaps.round? n)
+  | .swapOrder n r a            => .order (es.swaps.order? n r a)
 
 /-- A cell's bytes encode what it holds. -/
 theorem getCellValue_eq_value (es : ExtendedState) (t : CellTag) :

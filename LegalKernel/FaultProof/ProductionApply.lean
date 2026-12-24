@@ -113,22 +113,23 @@ step VM needs the computation, not the gate: admission is a verdict of
 its own (`VerifierAdmission.lean`). -/
 
 /-- Whether the width gate, the top-up gate and the signer's limits pass,
-    the signer can pay and the rooms agree. -/
+    the signer can pay, and the rooms and the swap rounds agree. -/
 def stepGatesAdmit (es : ExtendedState) (st : LedgerAction) (position : Nat) : Bool :=
   widthGate st es && topUpGate st.action st.signer es && limitsGate st (turnOf position) &&
     (nextBudgets st.terms st.action st.signer es.budgets).isSome &&
-    (nextGovernance (turnOf position) st.action st.signer es.governance).isSome
+    (nextGovernance (turnOf position) st.action st.signer es.governance).isSome &&
+    (nextSwaps (turnOf position) st.action st.signer es.base es.swaps).isSome
 
 /-- What the runtime's budget-aware entry point computes when it
-    admits: the bridge-aware advance, the new budgets and the new rooms.
-    Where the signer cannot pay, the budgets stay as they were; where the
-    rooms refuse, so do they. -/
+    admits: the bridge-aware advance, the new budgets, rooms and swap rounds.
+    Whatever refuses stays as it was. -/
 def productionApplyBudget (es : ExtendedState) (st : LedgerAction)
     (position : Nat) : ExtendedState :=
   { productionApply es st position with
       budgets := (nextBudgets st.terms st.action st.signer es.budgets).getD es.budgets
       governance := (nextGovernance (turnOf position) st.action st.signer es.governance).getD
-        es.governance }
+        es.governance
+      swaps := (nextSwaps (turnOf position) st.action st.signer es.base es.swaps).getD es.swaps }
 
 /-- **The budget-aware core is faithful.**  Wherever the guarded
     entry point admits, it returns exactly `productionApplyBudget`;
@@ -151,7 +152,8 @@ theorem apply_bridge_admissible_with_budget_eq
   rw [apply_bridge_admissible_with_eq_productionApply]
   cases widthGate st es && topUpGate st.action st.signer es && limitsGate st (turnOf position) <;>
     cases nextBudgets st.terms st.action st.signer es.budgets <;>
-    cases nextGovernance (turnOf position) st.action st.signer es.governance <;> rfl
+    cases nextGovernance (turnOf position) st.action st.signer es.governance <;>
+    cases nextSwaps (turnOf position) st.action st.signer es.base es.swaps <;> rfl
 
 /-- The bridge sub-state after one production advance: the bridge leg's
     effect, which the budget leg leaves alone. -/
@@ -188,7 +190,7 @@ theorem widthGate_of_stepGatesAdmit {es : ExtendedState} {st : LedgerAction}
     {idx : Nat} (h : stepGatesAdmit es st idx = true) :
     widthGate st es = true := by
   simp only [stepGatesAdmit, Bool.and_eq_true] at h
-  exact h.1.1.1.1
+  exact h.1.1.1.1.1
 
 end FaultProof
 end LegalKernel

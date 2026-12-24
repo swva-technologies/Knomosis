@@ -71,11 +71,12 @@ def canonicalAbsentValue : CellTag → ByteArray
   | .bridgePending _            => ByteArray.empty
   | .bridgeNextWdId             => ByteArray.mk (Encodable.encode (T := Nat) 0).toArray
   | .budget _                   => ByteArray.mk (Encodable.encode (T := Nat) 0).toArray
-  | .room _ | .role _ _ | .proposal _ _ | .vote _ _ _ => ByteArray.empty
+  | .room _ | .role _ _ | .proposal _ _ | .vote _ _ _
+  | .swapPool | .swapRound _ | .swapOrder _ _ _ => ByteArray.empty
 
 /-! ## Map entries
 
-A governance cell is one entry of a map: its encoding if it is there,
+A governance or swap cell is one entry of a map: its encoding if it is there,
 nothing if it is not.  Writing nothing removes the entry, so reading and
 writing need no side condition. -/
 
@@ -92,6 +93,13 @@ def writeEntry {κ α : Type} {cmp : κ → κ → Ordering} [Encodable α]
   else match Encodable.decode value.data.toList with
     | .ok (v, _) => m.insert k v
     | .error _   => m
+
+/-- The same for the one entry that has no key. -/
+def writeOption {α : Type} [Encodable α] (o : Option α) (value : ByteArray) : Option α :=
+  if value.size = 0 then none
+  else match Encodable.decode value.data.toList with
+    | .ok (v, _) => some v
+    | .error _   => o
 
 /-! ## `getCellValue` (§12.1.2 helper) -/
 
@@ -158,6 +166,9 @@ def getCellValue (es : ExtendedState) (tag : CellTag) : ByteArray :=
   | .role r a       => entryCellValue (es.governance.role? r a)
   | .proposal r n   => entryCellValue (es.governance.proposal? r n)
   | .vote r n a     => entryCellValue (es.governance.vote? r n a)
+  | .swapPool       => entryCellValue es.swaps.pool
+  | .swapRound n    => entryCellValue (es.swaps.round? n)
+  | .swapOrder n r a => entryCellValue (es.swaps.order? n r a)
 
 /-! ## `isCellAbsent` (§12.3.4 helper) -/
 
@@ -280,6 +291,11 @@ def setCell (es : ExtendedState) (tag : CellTag) (value : ByteArray) :
     { es with governance.proposals := writeEntry es.governance.proposals (r, n) value }
   | .vote r n a =>
     { es with governance.votes := writeEntry es.governance.votes ((r, n), a) value }
+  | .swapPool => { es with swaps.pool := writeOption es.swaps.pool value }
+  | .swapRound n =>
+    { es with swaps.rounds := writeEntry es.swaps.rounds n value }
+  | .swapOrder n r a =>
+    { es with swaps.orders := writeEntry es.swaps.orders ((n, r), a) value }
 
 end FaultProof
 end LegalKernel
