@@ -27,8 +27,8 @@ else, so it has to derive both halves itself:
     cell-locally with a `*_correct` theorem per cell kind.
 
 This module assembles those into one function, so the Lean model of
-`terminateOnSingleStep` computes what the contract computes rather
-than what the sequencer does.
+`KnomosisStepVMRoot` computes what the contract computes rather than
+what the sequencer does.
 
 The bundle is a DEDUPLICATING PRE-ROOT MULTIPROOF: every cell opened
 once against the pre-root, sharing one sibling list, with the aggregate
@@ -40,9 +40,7 @@ Two properties run through it, both inherited from `VerifierWrites`:
     `if pre then apply_impl else id`, so an action whose precondition
     fails advances nothing but the nonce and the budget, and the fold
     still has to land on that root.  Refusing instead would not be a
-    verdict: the terminal step is callable only by whoever's turn it
-    is, so any refusing input costs the responsible party the game by
-    timeout;
+    verdict: a claim over such a slot could not be refuted;
   * **the reader is PARTIAL** — an omitted opening derives `none`
     rather than a value of the responder's choosing.
 
@@ -405,10 +403,9 @@ def verifierPostRootMulti (preRoot : StateCommit) (st : LedgerAction)
 /-! ## The honest sequencer's side
 
 `verifierPostRootMulti` is what an L1 computes.  These are what a
-defender publishes so it can: the bundle, the wire, and the root the
+refuter shows so it can: the bundle, the wire, and the root the
 verifier will reach — each a function of `(pre-state, signed action,
-log index)` alone, which is what lets the observer emit them and the
-game recompute them.
+log index)` alone.
 -/
 
 /-- **The multiproof bundle an honest sequencer publishes for a step**,

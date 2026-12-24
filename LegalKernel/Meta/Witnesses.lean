@@ -20,7 +20,6 @@ import LegalKernel.FaultProof.CanonicalBounds
 import LegalKernel.FaultProof.Frontier
 import LegalKernel.FaultProof.MultiProof
 import LegalKernel.FaultProof.SmtProof
-import LegalKernel.FaultProof.Game
 import LegalKernel.FaultProof.CellWrites
 import LegalKernel.FaultProof.Terminate
 import LegalKernel.FaultProof.BoundsReachable
@@ -265,29 +264,6 @@ theorem multiSiblings_key_congr_witness : witness_type% multiSiblings_key_congr 
 theorem plannedBalances_alias_consistent_witness :
     witness_type% plannedBalances_alias_consistent :=
   ⟨fun _ _ => some 10, .transfer 0 1 2 3, 1, _, rfl, trivial⟩
-
-/-- A claim at log index `i` with an empty commit. -/
-def sampleClaim (i : Nat) : Claim := ⟨i, ByteArray.empty⟩
-
-/-- A game over `[0, 4]` with the canonical midpoint 2 pending. -/
-def sampleGame : GameState :=
-  { sequencer := 1, challenger := 2,
-    range := { low := sampleClaim 0, high := sampleClaim 4 },
-    pendingMidpoint := some (sampleClaim 2), depth := 0, turn := .challenger,
-    sequencerBond := 1, challengerBond := 1, status := .inProgress,
-    deploymentId := ByteArray.empty, actionsRoot := ByteArray.empty }
-
-/-- Agreeing with the canonical midpoint of `[0, 4]`. -/
-@[witness_for range_halves_on_response_agree]
-theorem range_halves_on_response_agree_witness :
-    witness_type% range_halves_on_response_agree :=
-  ⟨sampleGame, _, sampleClaim 2, rfl, rfl, rfl, rfl, trivial⟩
-
-/-- Disagreeing with the canonical midpoint of `[0, 4]`. -/
-@[witness_for range_halves_on_response_disagree]
-theorem range_halves_on_response_disagree_witness :
-    witness_type% range_halves_on_response_disagree :=
-  ⟨sampleGame, _, sampleClaim 2, rfl, rfl, rfl, rfl, trivial⟩
 
 /-- The empty extended state holds no balance, so every balance is
     under the amount ceiling. -/

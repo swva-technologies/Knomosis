@@ -289,8 +289,8 @@ contract StepVMRootMultiCrossCheck is StepVMRootProbeHarness {
     ///
     ///         The consequence is accepted rather than incidental: two
     ///         calldata encodings become valid for one step.  Harmless
-    ///         — nothing signs the bundle, and the game stores only the
-    ///         resulting root — and asserted here so it is a known
+    ///         — nothing signs the bundle, and only the resulting root is
+    ///         kept — and asserted here so it is a known
     ///         property rather than a discovery.
     function test_a_permuted_frontier_reaches_the_same_root() public {
         if (!fixtureExists(STEP_VM_FIXTURE)) {
@@ -453,6 +453,7 @@ contract StepVMRootMultiCrossCheck is StepVMRootProbeHarness {
     function test_bulk_variants_are_refused() public {
         StepWrites.OpenedCell[] memory none_ =
             new StepWrites.OpenedCell[](0);
+        SmtMultiVerifier.Proof memory unread;
         uint8[3] memory kinds = [uint8(6), uint8(7), uint8(32)];
         for (uint256 i = 0; i < kinds.length; i++) {
             vm.expectRevert(
@@ -460,7 +461,7 @@ contract StepVMRootMultiCrossCheck is StepVMRootProbeHarness {
                     StepWrites.ActionNotAdjudicable.selector, kinds[i])
             );
             vmRoot.executeStepToRootMulti(
-                bytes32(0), LedgerAction(kinds[i], "", 7, false), 0, none_, _singleEntryProof());
+                bytes32(0), LedgerAction(kinds[i], "", 7, false), 0, none_, unread);
         }
     }
 

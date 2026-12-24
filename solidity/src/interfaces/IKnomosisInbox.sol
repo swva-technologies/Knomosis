@@ -27,6 +27,10 @@ interface IKnomosisInbox {
         uint256 end;
     }
 
+    /// @notice The block from which the clock of the inbox and of settlement
+    ///         runs.
+    function START() external view returns (uint256);
+
     /// @notice What holds a slot of a turn that has closed.
     /// @dev    Reverts if the turn is still open, or if `record` is not the
     ///         record of that batch.  Slots nobody used need no record.

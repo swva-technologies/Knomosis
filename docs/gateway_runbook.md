@@ -49,8 +49,8 @@ host** — WAL shared memory is host-local).
     config-consistency obligations (§10), watches the dashboards (§9).
   * **On-call** — responds to the failure signatures (§8).
   * The gateway holds **no signing keys** (the submit path forwards
-    client-signed `SignedAction` bytes opaquely); bridge/pool keys live in
-    l1-ingest / the observer, never here.
+    client-signed `SignedAction` bytes opaquely); the bridge key lives in
+    l1-ingest, never here.
 
 ---
 

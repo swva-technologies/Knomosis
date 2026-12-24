@@ -251,8 +251,7 @@ pub trait Storage: Send + Sync {
 /// lifetime, and `MutexGuard` is `!Send`.  Callers obtain the
 /// snapshot on the thread that needs to read from it; that's the
 /// usage pattern for every snapshot consumer in the workspace
-/// (`knomosis-faultproof-observer`'s game-open path, `knomosis-indexer`'s
-/// verification path).
+/// (`knomosis-indexer`'s verification path).
 pub trait StorageSnapshot {
     /// Look up `key` in the snapshot.  See [`Storage::get`].
     ///

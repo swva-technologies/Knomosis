@@ -19,12 +19,11 @@ and `docs/economic_incentive_analysis.md`.
 | Component | Crate / artefact | Role |
 |-----------|------------------|------|
 | **Sequencer / network adaptor** | `knomosis-host` | TCP/TLS/Unix listener; admission + bounded queue + two-tier DRR fair scheduler (`--scheduler drr`); `PersistentKernel` over one `knomosis serve` process |
-| **Watchtower** | `knomosis-faultproof-observer` | off-chain bisection-game observer; honest strategy; L1 watcher; EIP-1559 submitter; persistence; chaos suite |
 | **L1 ingest** | `knomosis-l1-ingest` | L1 event watcher; ABI decoder; re-org tolerance; raw-TCP submitter |
 | **Event subscription** | `knomosis-event-subscribe` | log-tail reader → `extract-events`; bounded-lag eviction |
 | **Indexer** | `knomosis-indexer` | SQLite event indexer; balance / budget / pool views |
 | **Gateway** | `knomosis-gateway` | HTTP/JSON + SSE BFF fronting host+subscribe+indexer for the Licio client (reads / submit / event stream); fail-closed bearer auth |
-| **L1 contracts** | `solidity/src/contracts/` (11) | bridge custody, state-root submission, fault-proof game, sequencer stake, identity registry, step-VM, disaster-recovery multisig, migration |
+| **L1 contracts** | `solidity/src/contracts/` | bridge custody, inbox, claim chain, refuter, admission and step contracts, sequencer stake, identity registry, disaster-recovery multisig, migration |
 | **Runtime CLI** | `knomosis` / `knomosis-replay` | bootstrap, replay, event extraction |
 
 **Acceptance & runbooks (shipped):** `make testnet-acceptance` /
@@ -39,29 +38,28 @@ and the SVC step-VM + SC SMT cross-stack corpora.
         L1 (Ethereum testnet)                  L2 (Knomosis)
   ┌──────────────────────────────┐      ┌──────────────────────────┐
   │ KnomosisBridge (custody)      │◄─────┤ knomosis-host (sequencer)│
-  │ KnomosisStateRootSubmission   │◄─────┤   admit → commit         │
-  │ KnomosisFaultProofGame        │◄────►│ knomosis-l1-ingest       │
+  │ KnomosisInbox                 │      │   admit → commit         │
+  │ KnomosisClaimChain + Refuter  │◄────►│ knomosis-l1-ingest       │
   │ KnomosisSequencerStake        │      │ knomosis-indexer (views) │
   │ AmmDisasterRecoveryMultisig   │      │ knomosis-event-subscribe │
   └──────────────────────────────┘      └──────────────────────────┘
-            ▲   watch + challenge                 │ replay/audit
-            └──────── knomosis-faultproof-observer (≥1 independent) ┘
+            ▲   watch + refute                    │ replay/audit
+            └──────── watcher, plan unit DG.4b (≥1 independent) ────┘
 ```
 
 ## 3. Go / no-go readiness checklist
 
 ### 3.1 Contracts & parameters
-- [ ] The nine-contract genesis suite deployed to the testnet and
-      **source-verified** on the explorer.  (The two migration
-      contracts — `KnomosisMigration`, `KnomosisFaultProofMigration` —
-      are not genesis contracts; they deploy at migration time.)
-- [ ] Constructor parameters (`MIN_CHALLENGE_BOND`, bisection timeouts,
+- [ ] The genesis suite deployed to the testnet and
+      **source-verified** on the explorer.  (`KnomosisMigration` is not a
+      genesis contract; it deploys at migration time.)
+- [ ] Constructor parameters (the claim bond,
       `slashRatioBps`, `MIN_FEE_BPS` / `MAX_FEE_BPS`, TVL cap) — and the
       off-Solidity L2 policy values `maxDrainPerAction{Eth,Bold}` (the
       `gasPoolActor` `LocalPolicy`), set in the genesis manifest —
       **sized per `docs/deployment_parameters.md`** (the per-parameter
       sizing guide mapping every immutable constructor value to its
-      IC-1…IC-6 condition; its §7 covers the off-Solidity pair) for
+      incentive condition; its §7 covers the off-Solidity pair) for
       testnet gas/value assumptions, calibrated with
       `scripts/economic_simulation.py`.
 - [ ] `KnomosisAmmDisasterRecoveryMultisig` signer set chosen; `N`
@@ -84,10 +82,9 @@ and the SVC step-VM + SC SMT cross-stack corpora.
       required step.
 
 ### 3.3 Liveness / watchtower (the IC-3 assumption)
-- [ ] ≥1 **independent** `knomosis-faultproof-observer` running and
-      funded; alerting on `BISECTION_RESPONSE_TIMEOUT` headroom.
-- [ ] Re-org tolerance + persistence verified under the observer chaos
-      suite against the testnet.
+- [ ] ≥1 **independent** watcher running and funded (plan unit
+      DG.4b); alerting when settlement falls behind.
+- [ ] Re-org tolerance + persistence of the watcher verified against the testnet.
 
 ### 3.4 Acceptance
 - [x] **Local devnet end-to-end** — `make devnet`
@@ -101,13 +98,11 @@ and the SVC step-VM + SC SMT cross-stack corpora.
       `make testnet-acceptance` against a real RPC needs
       `--disable-code-size-limit` (or a non-bundling deploy path) — but
       **every PRODUCTION contract is under the limit** (`forge build
-      --sizes`, runtime: the largest, `KnomosisStepVMRoot`, 20 163 B /
-      4 413 B margin; FaultProofGame 15 887 B; Bridge 13 566 B /
-      11 010 B margin; all others under), so the production contracts
+      --sizes`, runtime: the largest, `KnomosisStepVMRoot`; all others under), so the production contracts
       are genuinely deployable; only the test bundler needs the
       accommodation.
 - [ ] `make deploy-sepolia` (the unified non-bundling `DeploySepolia.s.sol`)
-      deploys the full nine-contract suite, source-verifies on Etherscan, and
+      deploys the full suite, source-verifies on Etherscan, and
       emits `deployments/sepolia.json` against a real Sepolia RPC.  This is the
       recommended path: unlike the F.3 `TestnetAcceptance` `Deployer` bundler it
       needs **no** `--disable-code-size-limit` (every production contract is
@@ -137,8 +132,8 @@ and the SVC step-VM + SC SMT cross-stack corpora.
       dry-run by the on-call operator end-to-end.
 - [ ] Key custody: `gasPoolActor`, `sequencerActor`, multisig signers,
       L1 submitter (`Zeroizing`); rotation + incident procedures.
-- [ ] Monitoring/alerting: state-root submission cadence, observer
-      challenges, pool drain vs cap, bridge TVL vs cap, indexer lag.
+- [ ] Monitoring/alerting: posting cadence, claims and refutations,
+       pool drain vs cap, bridge TVL vs cap, indexer lag.
 
 ### 3.6 Pre-mainnet (beyond testnet)
 - [ ] Independent external audit complete (scope:
@@ -204,7 +199,7 @@ and the SVC step-VM + SC SMT cross-stack corpora.
 ## 4. Status & gaps
 
 **Ready (shipped & verified):** the full operational daemon set, the L1
-contract suite (~825 forge tests green across 62 suites, 0 skipped),
+contract suite (all forge suites green),
 the cross-stack corpora, the F.3 acceptance harness, and the two
 operator runbooks.  The system is *functionally* deployable to a
 testnet today.
@@ -212,7 +207,7 @@ testnet today.
 **Gaps before a *value-bearing* public testnet** (ordered):
 1. The **F-1 / F-2 trust-binding hardening** (security review §7) — the
    single most important pre-deployment code items.
-2. ~~A **deployment parameterisation guide** encoding IC-1…IC-6 so
+2. ~~A **deployment parameterisation guide** encoding the incentive conditions so
    bonds/caps/stakes/fees are sized, not guessed.~~ **Shipped:**
    `docs/deployment_parameters.md` enumerates every immutable constructor
    parameter and maps it to its IC condition / sizing guidance;
@@ -231,7 +226,7 @@ testnet today.
    it.
 
 **Recommendation.**  A *shadow / no-value* testnet (the daemons + the
-F.3 acceptance suite against deployed contracts, with observers) can run
+F.3 acceptance suite against deployed contracts, with a watcher) can run
 **now** and is the right next operational step — it exercises the whole
 stack end-to-end and de-risks the runbooks.  Gating a *value-bearing*
 testnet on items 1–2 (and ideally 5) is the responsible sequence.

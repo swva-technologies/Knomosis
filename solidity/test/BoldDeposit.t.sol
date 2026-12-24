@@ -76,7 +76,6 @@ contract BoldDepositTest is Test, DepositEventDecoder, WithdrawalFlowHarness, Bo
                 enableLiquityAutoCircuitTrigger: false,
                 ammSeedRatioBps: 5000,
                 ammDisasterRecovery: AMM_DR,
-                faultProofRollbackAuthority: address(0),
                 erc20ResourceIds: rids,
                 erc20TokenAddrs: toks
             })

@@ -7,9 +7,8 @@
 
 //! `knomosis-storage` — RH-E.0.
 //!
-//! Storage abstraction crate + SQLite-backed implementation shared
-//! by `knomosis-indexer` (RH-E.1) and `knomosis-faultproof-observer`
-//! (RH-G).  See `docs/dev_history/rust_host_runtime_plan.md` §RH-E.0
+//! Storage abstraction crate + SQLite-backed implementation, used
+//! by `knomosis-indexer` (RH-E.1).  See `docs/dev_history/rust_host_runtime_plan.md` §RH-E.0
 //! for the engineering plan.
 //!
 //! ## What this crate provides
@@ -73,9 +72,7 @@
 //! This is the simplest correct design for `knomosis-indexer`'s
 //! single-threaded event-consumption pattern (one writer thread,
 //! short transactions, no long-lived snapshots).  Workstreams that
-//! need true reader/writer concurrency (RH-G's
-//! `knomosis-faultproof-observer`, which holds a snapshot across hours-
-//! long bisection games) require either:
+//! need true reader/writer concurrency require either:
 //!
 //!   1. A future connection-pool refactor of this crate, OR
 //!   2. Opening a second `SqliteStorage` against the same database
@@ -99,8 +96,8 @@
 //! With the single-mutex design above, concurrent writers can't
 //! actually happen WITHIN this process — but the snapshot's WAL
 //! pinning still matters when a second process opens the same
-//! database file (e.g., a future knomosis-faultproof-observer reading
-//! while knomosis-indexer writes).
+//! database file (e.g., `knomosis-gateway` reading
+//! while `knomosis-indexer` writes).
 //!
 //! ## Migration scaffolding
 //!

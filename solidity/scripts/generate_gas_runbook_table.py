@@ -110,28 +110,18 @@ ROWS: list[tuple[str, str]] = [
     ("autoTriggerClose_firstBranch", "Auto-trigger close (first branch, ETH, in shutdown)"),
     ("autoTriggerClose_lastBranch", "Auto-trigger close (last branch, rETH, in shutdown)"),
     ("autoTriggerProbe_noShutdown", "Auto-trigger probe (no shutdown — reverts)"),
-    # The fault proof's terminal step.  Not a bridge operation, but the
-    # L1 call a challenger and a defender each pay to settle a game, and
-    # the one whose cost is dominated by SMT walks rather than storage.
+    # One action re-run on L1.  Not a bridge operation, but the part of a
+    # refutation whose cost is dominated by SMT walks rather than storage.
     (
         "executeStepToRootMulti_distinctCells",
-        "`executeStepToRootMulti` (terminal step, 7 distinct cells)",
+        "`executeStepToRootMulti` (one action, 7 distinct cells)",
     ),
     (
         "executeStepToRootMulti_duplicateCell",
-        "`executeStepToRootMulti` (terminal step, one cell deduped, 6 cells)",
+        "`executeStepToRootMulti` (one action, one cell deduped, 6 cells)",
     ),
-    # Workstream SB — the batched rollup pipeline: one submission per
-    # batch (amortised over its actions), and the full terminal
-    # transaction of a batch dispute (inclusion proof + adjudication).
-    (
-        "submitStateRoot_batch",
-        "`submitStateRoot` (one batched record; amortise over the batch size)",
-    ),
-    (
-        "terminateOnSingleStep_withInclusion",
-        "`terminateOnSingleStep` (action inclusion proof + adjudicated step)",
-    ),
+    # What a sequencer pays to publish a turn's actions, beside the blobs.
+    ("inboxPost_fullBlob", "`KnomosisInbox.post` (one full blob, after the first lap)"),
 ]
 
 

@@ -127,23 +127,6 @@ elab "#assert_canonical_axioms " id:ident : command => do
 #assert_canonical_axioms LegalKernel.FaultProof.expandMultiProof_buildMultiProof
 #assert_canonical_axioms LegalKernel.FaultProof.pathSorted_frontierOf
 
-/-! ## Fault proof: the game -/
-
-#assert_canonical_axioms LegalKernel.FaultProof.honest_challenger_wins_against_invalid_state_root
-#assert_canonical_axioms LegalKernel.FaultProof.turn_aligned_preserved
-#assert_canonical_axioms LegalKernel.FaultProof.terminate_owner_is_sequencer
-#assert_canonical_axioms LegalKernel.FaultProof.terminate_ok_requires_authentication
-#assert_canonical_axioms LegalKernel.FaultProof.anchored_challenger_wins
-#assert_canonical_axioms LegalKernel.FaultProof.honest_sequencer_wins
-
-/-! ## Fault proof: the batch actions root (Workstream SB) -/
-
-#assert_canonical_axioms LegalKernel.FaultProof.verifyActionProof_buildActionProof
-#assert_canonical_axioms LegalKernel.FaultProof.actionProof_no_value_substitution
-#assert_canonical_axioms LegalKernel.FaultProof.actionProof_binds_action
-#assert_canonical_axioms LegalKernel.FaultProof.actionLeafPreimage_inj
-#assert_canonical_axioms LegalKernel.FaultProof.StepVMCoherence.uint64BE_inj
-
 /-! ## The user-facing L2 swap (Workstream SB) -/
 
 #assert_canonical_axioms LegalKernel.Laws.reserveSwap_no_reserve_drain

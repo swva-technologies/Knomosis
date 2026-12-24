@@ -25,7 +25,6 @@ because the forge suites read most of them too.
 | `policy_table.json` | `PolicyTable.lean` | `knomosis-l1-ingest/tests/cross_stack_policy_table.rs` |
 | `event_subscribe_cbe.json` | `EventCbe.lean` | `tests/cross_stack_lean_event.rs` in `knomosis-event-subscribe`, `knomosis-indexer` and `knomosis-gateway` |
 | `room_records.json` | `RoomRecords.lean` | `tests/lean_rooms.rs` in `knomosis-indexer` |
-| `observer_game_traces.json` | `ObserverGameTraces.lean` | `knomosis-faultproof-observer/tests/observer_game_traces.rs` |
 
 `lake test` fails when a committed corpus differs from what Lean writes
 today.  To regenerate, run it with `KNOMOSIS_FIXTURES_OVERWRITE=1`, or run
@@ -41,9 +40,3 @@ digests.
 
 Wycheproof accepts high-s signatures and this project refuses them; the
 test allows that one difference and no other.
-
-## Generated from Solidity
-
-`method_selectors.json` holds the L1 contracts' method selectors, written
-by `solidity/scripts/export_method_selectors.py` from the compiled
-artifacts and read by `knomosis-faultproof-observer`'s `src/submitter.rs`.

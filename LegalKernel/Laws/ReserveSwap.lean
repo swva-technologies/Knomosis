@@ -92,8 +92,8 @@ def reserveQuote (s : State) (fromResource toResource : ResourceId)
     A precondition conjunct of `reserveSwap`, in the C-3 discipline:
     Lean computes the quote in `Nat`, where nothing overflows, but
     the L1 step-VM mirror computes it in `uint256`, where a product
-    past `2^256` REVERTS — and a revert is not a verdict, it costs
-    whoever's turn it is the game by timeout.  Without this conjunct
+    past `2^256` REVERTS — and a revert is no answer: a false root over
+    that step could not be refuted.  Without this conjunct
     a swap with `amountIn` near `2^255` (admissible — balances range
     to `maxAmount`) would be a step Lean admits and the mirror cannot
     execute.  With it, the out-of-domain swap is a NO-OP on both

@@ -1047,9 +1047,8 @@ imports every project-wrapper type) rather than in
 `Kernel`, `Authority.Crypto`, and `Bridge.State`).
 
 `EthAddress` is **not** here.  `EthAddress` is a separate type
-with its own `toBytes` / `ofBytes` pair; its injectivity is shipped
-by EI.7.a (`EthAddress.toBytes_injective`) as a sub-state-specific
-prerequisite. -/
+with its own `toBytes` / `ofBytes` pair, which round-trip
+(`EthAddress.ofBytes_toBytes`). -/
 
 /-- `ActorId` (`abbrev` for `UInt64`) encode injectivity.  Identical
     to `uInt64_encode_injective` after unfolding the abbreviation. -/

@@ -265,8 +265,8 @@ library SignInput {
     /// @param  kind the action kind.
     /// @param  fields the packed `actionFieldsForL1` bytes.
     /// @param  signer the signer's actor id.
-    /// @param  nonce the nonce the signature attests: at terminate, the
-    ///         one the pre-state expects, the only admissible value.
+    /// @param  nonce the nonce the signature attests: the one the
+    ///         pre-state expects, the only admissible value.
     /// @param  deploymentId the deployment's id.
     /// @return what `ecrecover` takes.
     function signingDigest(

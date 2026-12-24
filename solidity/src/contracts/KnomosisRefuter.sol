@@ -9,7 +9,6 @@ import {IKnomosisInbox} from "../interfaces/IKnomosisInbox.sol";
 import {IKnomosisRefuter} from "../interfaces/IKnomosisRefuter.sol";
 import {ClaimClock} from "../lib/ClaimClock.sol";
 import {LedgerAction} from "../lib/LedgerAction.sol";
-import {RoomSteps} from "../lib/RoomSteps.sol";
 import {SlotReader} from "../lib/SlotReader.sol";
 import {SmtMultiVerifier} from "../lib/SmtMultiVerifier.sol";
 import {StepWrites} from "../lib/StepWrites.sol";
@@ -216,7 +215,7 @@ contract KnomosisRefuter is IKnomosisRefuter {
         // The ledger refuses a kind that no dispute can settle.
         if (!StepWrites.isAdjudicable(action.kind)) return;
         Step calldata s = w.steps[r.steps++];
-        uint256 index = r.turn * RoomSteps.SLOTS_PER_TURN + r.slot;
+        uint256 index = r.turn * ClaimClock.TURN_SLOTS + r.slot;
         // This shows the cells, which admission takes as shown.
         bytes32 root = STEP.executeStepToRootMulti(r.root, action, index, s.opened, s.proof);
         if (ADMISSION.admits(w.policyTable, action, signature, index, s.opened)) r.root = root;

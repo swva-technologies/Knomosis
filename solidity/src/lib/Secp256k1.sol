@@ -30,10 +30,8 @@ pragma solidity 0.8.36;
 ///         off-curve "key" into the comparison.
 ///
 ///         Fail-closed throughout: wrong length, wrong prefix,
-///         `x ≥ p` and off-curve x all revert.  The terminate wiring
-///         maps these to its invalid-signature verdict — a registered
-///         key the L1 cannot interpret can never DEFEND a disputed
-///         action.
+///         `x ≥ p` and off-curve x all revert.  A registered key
+///         L1 cannot read makes the signature invalid.
 library Secp256k1 {
     /// @notice The field prime `p` of secp256k1.
     uint256 internal constant P =
@@ -144,12 +142,9 @@ library Secp256k1 {
     /// @notice Non-reverting [`decompress`]: `ok = false` on any
     ///         malformed or off-curve input instead of a revert.
     ///
-    /// @dev    For callers whose malformed-key outcome is a VERDICT
-    ///         rather than a refused call — the fault-proof game's
-    ///         signature gate treats an uninterpretable registered key
-    ///         as an invalid signature (fail-closed: it can never
-    ///         DEFEND a disputed action), and a revert there would
-    ///         leave the game unsettleable instead.
+    /// @dev    For the signature check, where a key that cannot be read
+    ///         makes the signature invalid.  A revert there would leave
+    ///         a false root that could not be refuted.
     function tryDecompress(bytes memory pk)
         internal
         view

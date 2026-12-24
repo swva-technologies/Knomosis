@@ -8,9 +8,9 @@
 
 # Knomosis Rust host-runtime workspace
 
-This directory houses the **15 workspace crates** that materialise
+This directory houses the **14 workspace crates** that materialise
 Knomosis's deployment-supplied substrates (cryptographic adaptors, L1
-event watcher, off-chain fault-proof observer), the host-level
+event watcher), the host-level
 services Phase 5 deferred (network adaptor, event subscription,
 SQLite storage + indexer, throughput benchmark), and the
 browser-facing HTTP/JSON + SSE gateway — plus the separate
@@ -24,7 +24,7 @@ read it first.  This README is the day-to-day developer guide.
 ## Status
 
 Every Rust workstream RH-H, RH-A.1, RH-A.2, RH-B, RH-C, RH-D, RH-E.0,
-RH-E.1, RH-F, and RH-G is **Complete**.  The Lean `knomosis
+RH-E.1 and RH-F is **Complete**.  The Lean `knomosis
 extract-events` subcommand (needed by RH-D's `SubprocessExtractor`)
 has shipped; one integration follow-up remains:
 `knomosis-indexer`'s `--verify-against-knomosis` wiring, which exits
@@ -77,8 +77,7 @@ it needs.  Current state:
     (`docs/abi.md` §8.2).  Library.  Starts the process, frames
     requests, bounds each answer in time and size, drains stderr on
     its own thread and replaces a process that fails.  Used by
-    `knomosis-host` (writer) and `knomosis-faultproof-observer`
-    (read-only).
+    `knomosis-host`.
   * **`knomosis-blob`** — action data in EIP-4844 blobs
     (`docs/planning/blob_da_design.md`).  Library.  Writes signed
     actions in their short form, lays them out in slots and blobs, and
@@ -95,8 +94,7 @@ it needs.  Current state:
     `StorageTransaction` traits plus a SQLite-backed
     `SqliteStorage` implementation (WAL mode, deferred-read
     snapshots, append-only migrations).  Used by
-    `knomosis-indexer`; future home for `knomosis-faultproof-observer`
-    persistence.
+    `knomosis-indexer`.
   * **`knomosis-indexer`** — RH-E.1 SQLite event indexer.
     Library + binary.  Daemon mode subscribes to
     `knomosis-event-subscribe` and maintains a per-(actor,
@@ -115,52 +113,6 @@ it needs.  Current state:
     regression check + absolute `--target-tps` /
     `--target-p99-ms` gates for CI.  A second binary,
     `knomosis-kernel-bench`, measures the Lean kernel process.
-  * **`knomosis-faultproof-observer`** — RH-G.  Off-chain
-    bisection-game observer daemon.  Watches L1 for
-    `FaultProofGameOpened` / `BisectionMidpointSubmitted` /
-    `BisectionResponseSubmitted` / `FaultProofGameSettled` /
-    `StateRootSubmitted` events; maintains an in-memory game-
-    state map mirroring the Lean reference
-    (`LegalKernel.FaultProof.Game`) byte-for-byte; computes the
-    honest move via a deployment-supplied truth oracle; submits
-    responses via a pluggable submitter: the in-memory
-    `MockSubmitter` for tests + dry-run, plus the production
-    `JsonRpcSubmitter` (`src/jsonrpc_submitter.rs`) that
-    builds + signs EIP-1559 typed-2 transactions via the
-    audited `BridgeActorKey::sign_prehash` wrapper and
-    broadcasts via `eth_sendRawTransaction`.  Persistence
-    via `knomosis-storage` with atomic-batch commits.  Reuses
-    `knomosis-l1-ingest`'s re-org window + JSON-RPC source +
-    `BridgeActorKey` signing-key wrapper.  Cold-start games
-    adopted from `FaultProofGameOpened` events start with
-    `state_known = false`; `src/state_reader.rs`'s
-    `ContractGameReader::read_and_validate` runs an
-    `eth_call` to `games(uint256)` (an 18-slot ABI response)
-    to learn the full state, and `Observer::hydrate_cold_start_games`
-    flips `state_known` to `true` via the audited
-    `mark_state_known` API (deployment-id cross-check +
-    range non-degeneracy guards).  In-memory pivot dedup
-    cache for O(1) duplicate-submission detection.
-    `TerminateOnSingleStep` calldata builder refuses to emit
-    the minimum-form selector that wouldn't match the deployed
-    contract's full signature.  Hard upper bounds on every
-    operator-tunable parameter (reorg_window_capacity,
-    confirmation_depth, blocks_per_iteration) at 4096 to defend
-    against memory-bomb scenarios.  Cross-stack ratification:
-    50-trace observer game-trace corpus
-    (`tests/observer_game_traces.rs`) replays Lean's
-    `applyTransition` byte-for-byte; chaos suite
-    (`tests/chaos.rs`) covers re-org / kill-restart /
-    dropped-conn / adversarial-opponent scenarios.  The Lean
-    `knomosis export-terminate-bundle LOG IDX [PREV_END END]`
-    subcommand emits the terminate-bundle JSON the Rust
-    submitter consumes for `terminateOnSingleStep` calldata —
-    with the batch bounds supplied, it additionally carries the
-    disputed action's batch binding (Workstream SB): the
-    signature the leaf commit hashes and the inclusion wire
-    against the submitted batch's actions root.  In
-    production both the truth function and the bundles come from
-    one `knomosis serve --read-only` process (`KernelOracle`).
   * **`knomosis-gateway`** — Workstream GW synchronous HTTP/JSON +
     Server-Sent-Events gateway.  Library + binary.  Fronts the
     knomosis-host submit surface, the knomosis-event-subscribe
@@ -195,7 +147,6 @@ Work-unit status (per `docs/dev_history/rust_host_runtime_plan.md`):
 | RH-E.0    | `knomosis-storage`                     | **Complete**     |
 | RH-E.1    | `knomosis-indexer`                     | **Complete**     |
 | RH-F      | `knomosis-bench`                       | **Complete**     |
-| RH-G      | `knomosis-faultproof-observer`         | **Complete**     |
 
 The two gateway crates arrived later under Workstream GW (plan:
 `docs/dev_history/gateway_integration_plan.md`), and `knomosis-amount`
@@ -355,7 +306,6 @@ runtime/
 │       │                              tests against a mock server
 │       └── fault_injection.rs       — cursor-recovery / commit-failure /
 │                                      poisoning recovery via FaultyStorage
-├── knomosis-faultproof-observer/       — RH-G observer daemon (binary + lib)
 ├── knomosis-bench/                     — RH-F (library + binary)
 │   ├── Cargo.toml
 │   ├── src/
@@ -397,7 +347,7 @@ cd runtime/
 # downloads the pinned 1.97 stable channel via rustup.
 cargo build --workspace --all-targets
 
-# Run every member crate's tests (~2 260 across the 15 crates).
+# Run every member crate's tests (~2 000 across the 14 crates).
 # `cargo test --workspace` is the canonical query; per-crate
 # breakdowns are recorded in CLAUDE.md's "Current development
 # status" section.
@@ -510,9 +460,6 @@ Several Knomosis primitives are implemented in both Lean and Rust:
     to the gateway's §6.2 JSON envelope by
     `knomosis-gateway/tests/cross_stack_lean_event.rs` (every
     frozen tag 0..=24).
-  * **Bisection-game state machine** — Lean's
-    `LegalKernel/FaultProof/Game.lean` plus the off-chain observer
-    mirror (`knomosis-faultproof-observer`, RH-G).
 
 Byte-equality across these stacks is the load-bearing contract.
 [`tests/cross-stack/README.md`](tests/cross-stack/README.md) lists each

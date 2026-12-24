@@ -12,9 +12,9 @@ LegalKernel.FaultProof.Cell: `CellTag`, the cells of a state
 (Workstream H §12 / WU H.3.1).
 
 The L1 step VM does not hold the `ExtendedState`, only the 32-byte
-state commitment.  When the bisection game narrows to a single disputed
-step, the responding party opens every cell the step writes against
-that commitment (`MultiProof.lean`), and a `CellTag` names each one.
+state commitment.  Whoever refutes a claim opens every cell a step
+writes against that commitment (`MultiProof.lean`), and a `CellTag`
+names each one.
 
 **Granularity rationale (WU H.3 design notes).**  Cells are tagged
 by their logical sub-state + key:

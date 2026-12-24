@@ -62,7 +62,7 @@ on:
       # Globbed rather than enumerated: the single-file form named only
       # one corpus, so regenerating the others skipped the Rust lane
       # entirely.  The consumers today are l1-ingest, event-subscribe,
-      # indexer, gateway and the fault-proof observer, and enumerating
+      # indexer and gateway, and enumerating
       # them is exactly the thing that went stale.  The cost is that
       # Rust also runs on Solidity-only fixtures it never reads
       # (`withdrawal_proof.json`, `smt_multi_proof.json`, …) — cheap

@@ -4561,7 +4561,10 @@ Phase-6 adjudicator-quorum mechanism for the four deterministic
 claim variants (`preconditionFalse`, `signatureInvalid`,
 `nonceMismatch`, `doubleApply`) with an interactive on-chain
 fault-proof game.  Trust assumption: strictly weaker — "1 honest
-challenger globally" replaces "M-of-N adjudicators honest".
+challenger globally" replaces "M-of-N adjudicators honest".  Amendment
+1.40 replaced the game with one-transaction refutation, and this section
+describes that protocol; the game's own record is in
+`docs/dev_history/fault_proof_migration_plan.md`.
 
 ### 15B.1 State commitment scheme
 
@@ -4634,28 +4637,15 @@ finding that section used to carry is closed), per
 
 ### 15B.2 Step semantics
 
-A `KernelStep` (`LegalKernel.FaultProof.Step.KernelStep`) carries
-the inputs of one kernel step — the pre-state commit, the signed
-action, the L2 log index and a deduplicating pre-root `MultiBundle`
-(the step's frontier plus one shared sibling wire).
-
-The L1 step VM (`KnomosisStepVMRoot.executeStepToRootMulti`)
-consumes the same tuple: a pre-ROOT, the action, the signer, the log
-index and one deduplicating multiproof.  It re-derives the step's
+The L1 step contract (`KnomosisStepVMRoot.executeStepToRootMulti`)
+takes a pre-state root, the action, the log index and one deduplicating
+multiproof (Lean's `MultiBundle`: the step's cells and one proof they
+share).  It re-derives the step's
 cell list (the cells the action writes, and those it only reads: the
 action cost and the cells admission depends on, `Action.readCells`), re-derives every cell's post-value from proven pre-values
-alone, and folds to the post-state ROOT — so both sides of the
-game's terminal comparison are `commitExtendedState`-shaped state
-roots.  (This section used to carry an **open critical**: the
-retired `KnomosisStepVM.executeStep` returned a bespoke
-"step-VM-specific 32-byte hash" that could never equal a submitted
-state root, so an honest sequencer lost every game it correctly
-defended.  That recipe, its contract, and the 37 theorems pinning it
-are deleted; `docs/fault_proof_runbook.md` §0 records the closure
-and the residue.)
+alone, and folds to the post-state root, which is what a claim holds.
 
-The four modelling gaps that sat behind the old recipe are all
-resolved, each pinned as a test rather than left as prose:
+Four properties make its answer the runtime's, each pinned by a test:
 
   * **The semantic core is production-faithful.**  It is
     `stepFunction` (`LegalKernel.FaultProof.ProductionApply`), which is
@@ -4681,31 +4671,7 @@ resolved, each pinned as a test rather than left as prose:
   * **A failing precondition is a no-op, not a revert.**  Every
     derivation EVALUATES its law's precondition and returns the
     pre-values when it fails, so the fold lands on the unchanged
-    root — a verdict — rather than reverting the terminal call the
-    responsible party alone can make.
-
-Workstream SB extends the terminal step's authentication: the
-disputed action (its kind, fields, signer AND 65-byte signature) is
-verified by INCLUSION PROOF against the disputed batch's submitted
-actions root (§15B.5) before adjudication, so the responding party
-executes the action the sequencer committed to, not an action of its
-choosing.
-
-Workstream F-A closes the remaining half of that question.  Inclusion
-answers "is this the action the batch committed?"; it says nothing
-about whether the action was AUTHORISED, and the step VM cannot
-evaluate the signature scheme — so a batch could commit an action
-nobody signed and the terminal step would defend it.  The terminal
-step now VERIFIES the committed signature: the signer's registered
-public key is resolved by a single-cell opening of its registry cell
-against the disputed range's pre-state root, the §8.8.5
-digest is rebuilt on-chain from the packed action fields (under
-the game's own deployment id, over the nonce read from the frontier
-the step VM has already verified against that same root), and
-`ecrecover` must land on that key's address — with the EIP-2 low-s
-gate mirrored from the L2 adaptor, since the precompile accepts
-high-s and an L1 that did would defend a signature the L2 admission
-gate refused.
+    root, which is an answer, where a revert would be none.
 
 Whether an action is ADMISSIBLE is decidable from the same cells:
 `FaultProof.verifierAdmissible` evaluates the runtime's own admission
@@ -4725,165 +4691,79 @@ corpus.  `KnomosisRefuter` puts these together: it runs the eight slots of
 a segment from the root before it and says whether they reach another root
 than the claimed one, as Lean's `refuteSegment` does.  An action from the
 L1 queue and a deposit run in the same way, without a signature, a nonce
-or a charge.  Random segments agree with Lean.  The terminal step of the
-game that the refuter replaces checks the signature alone.
+or a charge.  Random segments agree with Lean.
 `KnomosisClaimChain` decides which claimed state root settles.  Anyone with
 a bond claims the roots of a period, one refutation burns the bond of a
 false claimant, and a root settles when its claim has stood seven days
 and every rival's bond is gone.  It is the L1 mirror of the machine in
 `FaultProof/ClaimChain.lean`, for which `settled_root_true`,
 `honest_bond_safe` and `true_claim_settles` are proved, and agrees with
-it on random runs.  It is not deployed before its inbox exists (plan unit
-DG.2).
-An entry whose signature does not verify is
-INADMISSIBLE, so its truthful post-state is the pre-state: the
-adjudicated root is `low.commit`, the full no-op including the nonce,
-which is what makes a fabricated endpoint indefensible without also
-making an honest no-op endpoint unwinnable.
+it on random runs.  `KnomosisInbox` says what there was to claim: which
+blobs each turn posted, and who might post in it.
 
-### 15B.3 Bisection game
+An entry whose signature does not verify is inadmissible, so its true
+post-state is the pre-state, the nonce included.  A claim that ran it is
+false, and a claim that did not is safe.
 
-Per the workstream plan §12.4, the bisection game's state
-machine is formalised in
-`LegalKernel.FaultProof.Game.GameState` with five terminal
-status values (`inProgress`, `sequencerWon`, `challengerWon`,
-`timedOutSequencer`, `timedOutChallenger`).  Per-round progress is
-established by:
+### 15B.3 The protocol
 
-  * Per-round strict narrowing (theorem #264:
-    `range_narrows_on_response_{agree,disagree}`).
-  * Per-round halving under the DERIVED midpoint
-    (`range_halves_on_response_{agree,disagree}`): the midpoint is
-    computed as `(low + high) / 2` on all three stacks rather than
-    chosen by the caller.
+`docs/planning/refutation_protocol_design.md` is the specification;
+`FaultProof/ClaimChain.lean` is its model and `FaultProof/Refutation.lean`
+what one refutation decides.
 
-The multi-round theorems (#231, #265, #267 and their logarithmic
-forms) were stated over `ResponseTrace`, a trace type admitting the
-empty trace, and so held vacuously.  Remediation unit GM.1 deleted
-them; the multi-round convergence statement is rebuilt over the
-refutation-protocol model by workstream RF
-(`docs/planning/remediation_plan.md`).
+A period is 6 hours, 60 turns.  After it closes, anyone with a bond claims
+the root at the end of every segment of 8 slots in it.  Anyone may show in
+one transaction that a segment does not lead from one claimed root to the
+next.  That burns the bond and removes every claim it backs.  Two claims
+that differ are rivals, and a claim settles after standing seven days,
+when no rival it was shown has a live bond.  Periods settle in order, each
+from the root before it.
 
-### 15B.4 Single-honest-challenger property
+There are no rounds, no turns to answer in and no party who must respond.
+Nothing on L1 decides between two claimants: the segment is run.
 
-The headline trust-model theorem (theorem #232 family) is
-established by a chain of compositional theorems plus a
-single composite statement at the settlement boundary:
+### 15B.4 One honest claimant is enough
 
-  * `honest_strategy_unique` (#268) — the honest strategy is
-    uniquely determined by the truthful-commit function.
-  * `honest_challenger_wins_per_round` — disagreement persists
-    under one honest response.
-  * `honest_challenger_wins_via_sequencer_timeout` (#269) — if
-    the sequencer times out, the challenger wins.
-  * `anchored_challenger_wins` (settlement, `FaultProof/Settlement.lean`):
-    once a dispute is down to one log entry, a sequencer defending a
-    false root loses, whatever action, bundle and registry opening it
-    submits.  `honest_challenger_wins_against_invalid_state_root` is the
-    form that names the entry directly.
-  * `honest_sequencer_wins` (settlement): a sequencer defending a true
-    root wins with the step built from its own state.
+  * `settled_root_true`: every settled root is the root the ledger
+    reached.
+  * `honest_bond_safe`: a claimant who claims true roots never loses its
+    bond.
+  * `true_claim_settles`: a true claim settles.
+  * `refute_sound` and `refute_complete`: a refutation succeeds only
+    against a false root, and every false root can be refuted.
+    `refuter_decides` joins the two halves: the refuter of the model is
+    the one the ledger runs.
 
-The truth both sides are measured against is `truthRoot`: the published
-root of the state the runtime reaches when every log entry runs at its
-own index and a refused entry changes nothing.  On a log the runtime
-wrote, that is its replay (`truthState_eq_runtimeReplay`).  Neither
-result assumes anything about the L1 verifier; its soundness and
-completeness are theorems (§15B.2).  Both still assume the disputed
-entry is one the runtime admits, until the verifier adjudicates
-admission itself (`docs/planning/remediation_plan.md`, AD.4).  The
-multi-round half goes with the two-party game: workstream RF's protocol
-has no rounds.
-
-The deployed game reaches the same boundary: the end-to-end
-challenger-win path is exercised on the real contract
-quadruple (`solidity/test/CrossCheck/BatchGame.t.sol`, driven by a
-corpus probe, with the R6 forwarding landing the revert on the
-bridge's own reverted range).  Turn parity is additionally proved:
-the reachable turn/pending set is exactly
-`{(sequencer, no pending), (challenger, pending)}`
-(`turnAlignedWithPending` + `turn_aligned_preserved`), so the
-challenger is NEVER the terminate-obligated party
-(`terminate_owner_is_sequencer`), pinned by a Solidity fuzzed
-move-sequence test.
-
-The Workstream-SB batch authentication (§15B.2) is anchored in the
-Lean model itself, not only on L1: `GameState.actionsRoot` carries
-the disputed batch's actions root (the model of
-`roots[disputedLogIndex].actionsRoot`, immutable while the game is
-open since `markDisputed` blocks the overwrite-of-reverted path),
-the `terminateOnSingleStep` transition takes the responder's
-inclusion proof, and the arm refuses an unauthenticated step
-(`.error .actionNotInBatch` — the model of the L1 revert, retryable
-rather than a loss).  `terminate_ok_requires_authentication`
-inverts the arm, and `anchored_challenger_wins` derives the
-responder's action, signer and signature from the batch-committed ones
-(`actionProof_binds_action`, over the injectivity of the L1 field
-layout, `actionFieldsForL1_injective`), so a substituted action cannot
-settle.  The layout keeps a field modulo its width, so the arm also
-refuses an action too wide for it: L1 calldata cannot carry one.
+The truth is `truthRoot`: the published root of the state the runtime
+reaches when every log entry runs at its own index and a refused entry
+changes nothing.  On a log the runtime wrote, that is its replay
+(`truthState_eq_runtimeReplay`).  None of these assumes anything about an
+L1 verifier; its soundness and completeness are theorems (§15B.2).
 
 ### 15B.5 L1 contract surface
 
-Five Solidity contracts (per Workstream-H plan §3.1, as amended by
-Workstream SB's batching cutover):
+  * `KnomosisInbox`: one word per turn for the blobs it posted, and L1's
+    randomness, from which the holders of the turns are drawn.
+  * `KnomosisClaimChain`: bonds, claims, rivals and settled roots.
+  * `KnomosisRefuter`: runs the eight slots of a segment.
+  * `BlobActionSource`: proves what the slots of a blob hold.
+  * `KnomosisAdmission`: whether the ledger admits an action, from the
+    opened cells and the deployment's policy table.
+  * `KnomosisStepVMRoot`: the state root after one action.
 
-  * `KnomosisStateRootSubmission` — BATCHED sequencer submission
-    (Workstream SB): one record per batch `[prevEnd, end)`, keyed by
-    `end`, with the previous chain hash read structurally from the
-    parent record (R5), the batch's actions root folded into the
-    chain link (R8), a genesis anchor written by the constructor,
-    revert recovery (`lastRevertAtBlock` + a monotone-down
-    `canonicalTip`, R1), overwrite-of-reverted (R3) and
-    `reclaimRevertedBond` (R4).
-  * `KnomosisStepVMRoot` — the root-computing per-step VM: verifies
-    the deduplicating pre-root multiproof, re-derives every cell's
-    post-value, folds to the post-state root (replaced the retired
-    `KnomosisStepVM` and its bespoke hash recipe).
-  * `KnomosisAdmission` — whether the ledger admits an action, from the
-    opened cells and the deployment's policy table; no state, no owner.
-  * `KnomosisFaultProofGame` — bisection game state machine + bond
-    redistribution; anchored at the disputed batch's start (R2),
-    the terminal action authenticated by inclusion against the
-    batch's actions root (R7, `src/lib/ActionsRoot.sol`) and its
-    SIGNATURE verified against the signer's registered key
-    (Workstream F-A: `src/lib/SignInput.sol` rebuilds the §8.8.5
-    digest, `src/lib/Secp256k1.sol` decompresses the registry cell's
-    SEC1 key to an `ecrecover` address), the settlement forwarded to
-    the dispute verifier (R6).
-  * `KnomosisDisputeVerifierV2` — dual-path verifier (fault-proof
-    + adjudicator quorum for oracle disputes); its
-    `finaliseFromFaultProof(gameId, revertFromIdx)` carries a
-    challenger win to `bridge.revertToPriorRoot` (the bridge's
-    `faultProofRollbackAuthority`, R6).
-  * `KnomosisFaultProofMigration` — V1 → V2 handoff.
-
-All contracts immutable per Workstream-E §20 discipline.
+None has an owner, and only the inbox and the claim chain hold state
+beyond a refutation in progress.  All are immutable per Workstream-E §20
+discipline.
 
 ### 15B.6 Nothing on L2
 
-The game lives on L1 only.  The two record actions
+Disputes live on L1 only.  The game's two record actions
 (`faultProofChallenge` and `faultProofResolution`, kinds 17 and 18) and
 the three game events (tags 13 to 15) are deleted by amendment 1.42:
 they compiled to the kernel no-op, and no code read them.  Their
 indices are permanent holes.
 
-### 15B.7 Migration path
-
-`KnomosisFaultProofMigration` follows the bidirectional-consent
-pattern from `KnomosisMigration`: the predecessor (V1) must pre-
-commit by setting its `migration` immutable to point at the V2
-migration contract before activation can proceed.  Activation:
-
-  * Predecessor (V1 dispute verifier) freezes; new disputes
-    rejected.
-  * Successor (V2) starts fresh, accepting submissions at
-    `v1LastFinalisedLogIndex + 1` with `prevLogEntryHash =
-    v1LastFinalisedLogEntryHash`.
-  * In-flight V1 disputes settle on V1 within the
-    `MIN_GRACE_WINDOW_BLOCKS` window.
-
-### 15B.8 Trust-model update
+### 15B.7 Trust-model update
 
 Pre-Workstream-H trust assumption: M-of-N adjudicators honest.
 Post-Workstream-H: 1 honest challenger globally.  Strictly
@@ -4894,14 +4774,12 @@ weaker because:
   * Any non-adjudicator with a Knomosis node + bond also
     satisfies it.
 
-The headline theorem #232 family establishes the trust-model
-upgrade at the type level.
-
 **In force operationally**, with one carve-out.  The upgrade was
-contingent on the game adjudicating; the state-root Merkleisation
-landed and the terminal step computes a state root (§15B.2), so a
-deployment routing its deterministic claims to the fault-proof path
-holds the 1-honest-challenger assumption.  The carve-out is the
+contingent on L1 adjudicating a step, which it does (§15B.2), so every
+deployment whose roots go through the claim chain holds the
+1-honest-challenger assumption.  The bridge itself still pays against the
+attested roots of `KnomosisBridge.submitStateRoot`; plan unit BF.2 moves
+it to the claim chain.  The carve-out is the
 bulk pair: `distributeOthers` / `proportionalDilute` are not
 fault-proof-adjudicable (`FaultProofAdjudicable` is false on
 exactly those two), so a deployment whose table authorises them keeps
@@ -4909,9 +4787,7 @@ the M-of-N adjudicator-quorum backstop for those actions; a
 fault-proof-only deployment, which is every deployment the binary runs,
 refuses them at admission.
 
-### 15B.9 Deviation block
-
-Workstream H deviates from the plan's spec in a few places:
+### 15B.8 The tree and the step verifier
 
   * **A path-compressed Merkle tree** instead of the plan's two-level
     trees (§12.2).  One tree holds every cell of the state; see
@@ -4920,8 +4796,7 @@ Workstream H deviates from the plan's spec in a few places:
     and its verifier).  Solidity: `src/lib/SmtMultiVerifier.sol`.
   * **One proof format.**  Every opening is an `SmtMultiProof`: a gap
     mask, the non-empty siblings, and the neighbours opened beside
-    absent cells.  The step's cells, the signer's registry cell and the
-    disputed action's place in its batch all use it.  Three facts carry
+    absent cells.  Three facts carry
     the design: an honest proof walks to the root
     (`SmtMultiProof.root_proveCells`); a proof that walks to the root
     opens the tree's own cells, present or absent
@@ -4950,236 +4825,6 @@ Workstream H deviates from the plan's spec in a few places:
     favour of the global #225 theorem: the semantic core is
     `stepFunction`, and `derivedCellValue_of_reads` covers every
     variant's cells at once.
-  * **Witness implication (#233) requires deployment assumption.**
-    (Its composed form `faultProof_challenger_won_implies_state_root_wrong`
-    consumed the vacuous `ResponseTrace` theory and was deleted by
-    GM.1; the shape below is what its RF replacement must carry.)
-    It took an
-    explicit `L1AttestationSemantics` predicate as a hypothesis,
-    capturing the deployment-level semantics of the
-    `l1FaultProofVerifier` opaque (i.e., "a positive L1
-    attestation implies the sequencer's claim ≠ the canonical
-    L2 commit").  The L1 contract enforces this operationally;
-    cross-stack verification (WU H.10.1 fixture corpus) ratifies
-    it for the honest case.
-    Cross-stack equivalence is verified at the fixture-corpus
-    level (F.1.8).
-
-### 15B.10 Post-audit-2 security hardening
-
-Workstream-H's deep-audit pass surfaced several
-deployment-blocking security defects in the Solidity port that
-have now been fixed:
-
-  * **Sequencer-spoofing in `initiateChallenge`** — the original
-    `initiateChallenge` signature accepted `address sequencer` /
-    `bytes32 disputedStateRoot` / `bytes32 deploymentId` as
-    caller-provided parameters.  An attacker could specify any
-    address as "sequencer", letting them initiate fake challenges
-    that timed out against an EOA (which never responds), then
-    siphon the *real* sequencer's slashed bond.  Fixed: the game
-    now looks up the disputed root, the actual submitter, and
-    the deployment ID from `KnomosisStateRootSubmission` based on
-    `disputedLogIndex`.  Caller-provided values for these fields
-    are no longer accepted.
-  * **Missing signature verification in V2 quorum** — V2's
-    original `finaliseFromQuorum(uint256 disputeId, address[]
-    signers)` accepted a list of "signers" without any
-    cryptographic verification.  Anyone could finalise an
-    oracle dispute just by listing the adjudicator addresses.
-    Fixed: the signature now takes
-    `(disputeId, outcome, signers, sigs)` and verifies each
-    signature via `ECDSA.recover` against a canonical
-    `verdictDigest` that binds `(deploymentId, disputeId,
-    disputeHash, outcome)` (matching V1's discipline and
-    preventing cross-dispute / cross-outcome replay).
-  * **Wrong contract call target in V2** — V2's
-    `finaliseFromFaultProof` called `revertStateRootsFrom` on
-    the `bridge` field, but `revertStateRootsFrom` lives on
-    `KnomosisStateRootSubmission`, not on `KnomosisBridge`.  In
-    production this would have silently failed (or worse,
-    silently succeeded on a `KnomosisBridge` with no matching
-    function).  Fixed: V2 now takes a separate
-    `stateRootSubmission` constructor argument and routes the
-    rollback call there.
-  * **Missing bond-locking + bond-slashing flow** — the original
-    `KnomosisStateRootSubmission` declared a `disputed` flag but
-    NEVER SET IT, allowing a sequencer's bond to be released
-    via `finaliseStateRoot` even with a dispute game in
-    progress.  And `revertStateRootsFrom` only marked the
-    state-root range reverted; it did not slash the bond.
-    Fixed: three new entry points (`markDisputed`,
-    `clearDisputed`, `slashSequencerBond`), gated to
-    `msg.sender == faultProofGame`, fully implement the bond-
-    locking flow.  The game calls `markDisputed` on challenge
-    initiation, `slashSequencerBond` on challenger-wins, and
-    `clearDisputed` on sequencer-wins.
-  * **EOA-target defence on game's constructor** — the
-    constructor now requires `_stateRootSubmission.code.length
-    > 0` and `_stepVM.code.length > 0` to prevent silent
-    no-op behaviour from a misconfigured (EOA) target address.
-  * **Malformed-cell-value defence in step VM** — `_decodeNat`
-    formerly returned 0 silently on malformed input (1-8 bytes).
-    An adversarial responder could submit a truncated cellValue
-    to spoof a zero balance and bypass the
-    `senderBalance < amount` check.  Fixed: `_decodeNat`
-    reverts with `MalformedCellValue` on non-empty inputs
-    with length < 9.
-
-All fixes ship with adversarial test coverage; the cross-stack
-fixture corpus (WU H.10) validates the honest case; the new
-Solidity tests cover the adversarial cases for each fix.
-
-### 15B.11 Post-audit-3 hardening
-
-A third audit pass surfaced several additional integration and
-edge-case defects in the Solidity + Lean port that have now been
-fixed:
-
-  * **Missing `revertStateRootsFrom` call on challenger-wins**.
-    `KnomosisFaultProofGame._settle` slashed the sequencer's bond
-    on challenger-wins but did NOT call
-    `revertStateRootsFrom(g.disputedLogIndex)` on the state-root
-    submission contract.  The L1 contracts (bridge, downstream
-    withdrawal verifiers) would have continued treating the
-    invalid root as valid.  Fixed: `_settle` now calls
-    `revertStateRootsFrom` in a `try`/`catch` block on
-    challenger-wins.
-  * **`initiateChallenge` accepted inverted ranges**.  Without a
-    `lowLogIndex < disputedLogIndex` check, an attacker could
-    create a degenerate game where the bisection midpoint formula
-    produces values outside any meaningful range, leaving the
-    game stuck.  Fixed: `initiateChallenge` now reverts with
-    `MidpointOutOfRange` for `lowLogIndex >= disputedLogIndex`.
-  * **Lean `timeoutLoss` had loser as a free parameter**.  The
-    Lean-side `GameTransition.timeoutLoss (loser : TurnSide)`
-    let the caller specify ANY party as the loser, but the
-    Solidity-side `claimTimeout` derives the loser from
-    `g.turn` (the current turn-holder is the unresponsive
-    party).  This was a Lean-side semantic mismatch with the
-    Solidity implementation.  Fixed: `timeoutLoss` no longer
-    takes a parameter; the loser is derived from `gs.turn` at
-    apply-time, matching the Solidity semantics exactly.
-    Affected theorems (`applyTransition_sequencer_timeout_settles`,
-    `honest_challenger_wins_via_sequencer_timeout`) now require
-    a `gs.turn = .sequencer` hypothesis.
-  * **Slash-vs-finalise race**.  `slashSequencerBond` did not
-    check `r.finalised`, allowing the slashing path to attempt
-    a double-spend if a root was finalised before slashing (the
-    contract would no longer hold the ETH).  Fixed: added
-    `r.finalised → AlreadyFinalised` check; `finaliseStateRoot`
-    now zeros `r.bond` after release so a racing slash hits
-    `BondAlreadyZero` rather than attempting a double-transfer.
-  * **Missing constructor validations on `KnomosisStateRootSubmission`**.
-    The constructor accepted zero values for `_bond`,
-    `_disputeWindow`, `_minSubmissionInterval`, and
-    `_maxOutstandingRoots`, each of which would disable a
-    security-critical mechanism.  Fixed: each is now validated
-    `> 0` at construction; reverts with the corresponding
-    error variant.
-  * **Lean cell-write declarations corrected**.  `Action.subSteps`
-    bulk-action sub-step proofs carry the canonical CBE-encoded
-    pre-balance bytes (was `ByteArray.empty` placeholder which
-    would have failed `verifyCellProof`).  `Action.writeCells`
-    for `withdraw` no longer claims the unbounded
-    `bridgePending 0` placeholder index (which could have
-    collided with a legitimate withdrawal id 0); the action-
-    level declaration now lists only statically-known cells.
-
-All fixes ship with adversarial test coverage where applicable;
-the new Solidity tests (`test_initiateChallenge_rejects_inverted_range`,
-`test_initiateChallenge_rejects_equal_range`,
-`test_claimTimeout_calls_revertStateRootsFrom_on_challenger_wins`,
-`test_constructor_rejects_zero_bond/zero_dispute_window/zero_submission_interval/zero_max_outstanding`)
-exercise each defence.  Lean tests update to match the new
-`timeoutLoss` no-parameter API.
-
-### 15B.12 Post-audit-4 hardening
-
-A fourth audit pass surfaced cross-stack precondition divergences
-plus a depth-cap off-by-one in the Lean state machine:
-
-  * **Three missing per-variant preconditions in `KnomosisStepVM`**.
-    Solidity's `_stepReward`, `_stepDistributeOthers`, and
-    `_stepProportionalDilute` were missing the `amount > 0` /
-    `totalReward > 0` / `sumOthers > 0` checks that Lean's
-    corresponding `Laws.*` modules require.  An attacker could
-    submit a zero-amount action that Solidity accepts but Lean
-    rejects, producing a cross-stack divergence at termination.
-    Fixed: each function now reverts with `AmountMustBePositive`
-    on zero-valued inputs.  New tests
-    (`test_reward_rejects_zero_amount`,
-    `test_distributeOthers_rejects_zero_amount`,
-    `test_proportionalDilute_rejects_zero_totalReward`,
-    `test_proportionalDilute_rejects_zero_sumOthers`) exercise
-    each precondition.
-  * **Lean `applyTransition` depth-cap off-by-one**.
-    `respondAgree` / `respondDisagree` incremented `gs.depth`
-    without checking the resulting value against
-    `MAX_BISECTION_DEPTH`.  Solidity's `respondToMidpoint`
-    checks `g.depth > MAX_BISECTION_DEPTH` after the increment.
-    Lean's lack of a corresponding check meant a transition at
-    `depth = MAX_BISECTION_DEPTH` would succeed at the Lean
-    level while reverting at the Solidity level.  Fixed: both
-    `respondAgree` and `respondDisagree` now reject with
-    `bisectionDepthExceeded` when `gs.depth ≥
-    MAX_BISECTION_DEPTH`.  Existing shape lemmas
-    (`applyTransition_respondAgree_shape`, etc.) updated to
-    case-split on the new gate.  Two new Lean tests cover the
-    rejection + accept-just-below-cap boundary.
-  * **`KnomosisFaultProofMigration` defensive constructor checks**.
-    `_predecessor == _successor` (degenerate migration) and
-    `_successor.code.length == 0` (EOA successor) were
-    silently accepted.  Fixed: revert with
-    `PredecessorEqualsSuccessor` and `SuccessorNotContract`
-    respectively.  Two new tests cover each defence.
-
-All fixes preserve the audit-1/2/3 invariants; all Lean and
-forge tests pass without exception.
-
-### 15B.13 Post-audit-5 cross-stack + deploy hardening
-
-A fifth audit pass surfaced cross-stack encoding divergences in
-the bulk-action fold functions plus a deploy-script circular-
-dependency bug:
-
-  * **Bulk-action fold `keyB` encoding mismatch**.  Solidity's
-    `_stepDistributeOthers` and `_stepProportionalDilute` fold
-    each recipient's balance update via
-    `keccak256(abi.encodePacked(acc, p.keyB, newBalance))`.  In
-    Solidity, `CellProof.keyB` is `uint256` — so `keyB`
-    contributes 32 bytes to the hash preimage.  The Lean
-    mirror's `stepCommitDistributeOthersFold` used `uint64BE
-    keyB` (8 bytes), producing a cross-stack byte-disagreement
-    under the production keccak256 binding.  Fixed: Lean now
-    uses `uint256BE keyB`, matching Solidity's 32-byte
-    encoding exactly.  New value-level tests
-    (`stepCommitDistributeOthersFold uses uint256 keyB`,
-    `DistributeOthers fold differs on different keyB`, etc.)
-    exercise the corrected encoding.
-  * **Missing `stepCommitProportionalDiluteFold` in Lean**.
-    The Lean side had `stepCommitProportionalDiluteHead` but
-    not the per-recipient fold function the bulk Solidity
-    `_stepProportionalDilute` uses.  Fixed: added
-    `stepCommitProportionalDiluteFold` with the same shape as
-    `stepCommitDistributeOthersFold` (both folds use the same
-    `(acc, keyB-uint256, newBalance-uint256)` schema).
-  * **Deploy script circular-dependency bug**.  The original
-    `DeployFaultProof.s.sol` passed `address(0)` as the
-    `_faultProofGame` placeholder to `KnomosisStateRootSubmission`
-    and `KnomosisDisputeVerifierV2`, but both constructors reject
-    zero addresses.  The script would have reverted at
-    construction.  Fixed: use `vm.computeCreateAddress` to
-    predict the game contract's address before deploying the
-    state-root submission and verifier; deploy order becomes
-    [stepVM → state-root-sub (with predicted game) → verifier
-    (with predicted game) → game (with real state-root-sub)].
-    The game's `code.length > 0` defence on
-    `_stateRootSubmission` is satisfied because state-root-sub
-    is deployed before game.
-
-All fixes maintain audit-1/2/3/4 invariants; all Lean (1869)
-and forge (333) tests pass.
 
 ---
 
@@ -5309,8 +4954,8 @@ chapter.
 The integration positions Knomosis as a **knomosis-as-rollup**: an L2
 state-transition system whose finality story is anchored on
 Ethereum L1.  L1 carries the bridge escrow, the identity registry,
-the dispute pipeline, the sequencer-stake escrow, and (under
-Workstream H) the interactive fault-proof game.  L2 carries the
+the dispute pipeline, the sequencer-stake escrow, and the
+claims about state roots with their refutation (§15B).  L2 carries the
 Lean kernel + non-TCB law layer + the bridge state.
 
 **Trust-model delta.**  The integration introduces four operational
@@ -5340,26 +4985,21 @@ The integration adopts the **optimistic rollup** deployment shape:
         L1 stake (slashable on upheld disputes).
       - `KnomosisMigration.sol` — attested handoff between predecessor and
         successor bridge deployments.
-    Plus the five-contract Workstream-H fault-proof suite (§15B.5),
-    making **ten immutable contracts** under the v2 surface (Workstream
-    GP.11.10 later adds an eleventh, the
-    `KnomosisAmmDisasterRecoveryMultisig` AMM kill-switch quorum — see
-    §15E — for **eleven** contracts in `solidity/` total).
+    Beside them, the six contracts that hold the L2's actions and roots
+    (§15B.5), and two multisigs that go with the roles they hold (plan
+    units BF.6a and BF.7).
   * **L2 (Knomosis kernel + Bridge).**  The Lean kernel runs as the
     sequencer's authoritative engine.  An "L1 ingestor" daemon
     (Rust: `knomosis-l1-ingest`, RH-B) watches L1 logs, translates each
     bridge / identity event to a `SignedAction` signed by the
     reserved bridge actor, and submits it via the network adaptor
-    (`knomosis-host`, RH-C) into the sequencer's runtime.  An off-chain
-    fault-proof observer (`knomosis-faultproof-observer`, RH-G) plays
-    bisection moves on behalf of honest challengers when the
-    sequencer commits to an invalid state root.
+    (`knomosis-host`, RH-C) into the sequencer's runtime.
 
 ```
 ┌────────────────────────────── Ethereum L1 ──────────────────────────────┐
 │                                                                          │
 │  KnomosisBridge          KnomosisIdentityRegistry      KnomosisDisputeVerifier     │
-│  KnomosisSequencerStake  KnomosisMigration             [+ Workstream-H suite]   │
+│  KnomosisSequencerStake  KnomosisMigration             [+ claims, §15B.5]       │
 │                                                                          │
 └──────────┬─────────────────────────────────────────┬──────────────────────┘
            │  (events: Deposited / Registered / …)   │  (state roots, disputes)
@@ -5373,7 +5013,6 @@ The integration adopts the **optimistic rollup** deployment shape:
 │   Lean kernel + Laws + Authority + Bridge layer                           │
 │   (`LegalKernel/Bridge/*.lean`, Workstreams A – D)                        │
 │                                                                          │
-│   knomosis-faultproof-observer (RH-G)  ←→  KnomosisFaultProofGame (L1)          │
 └──────────────────────────────────────────────────────────────────────────┘
 ```
 
@@ -5436,12 +5075,11 @@ to the relevant theorems.
     (`knomosis-l1-ingest::reorg::ReorgWindow`, RH-B) and the
     Workstream-H state-root finalisation policy
     (`Bridge/Finalisation.lean`).  *Consumes:*
-    `isFinalised_monotonic_in_currentBlock` and the off-chain
-    observer's `confirmation_depth` operator knob.  *Failure
+    `isFinalised_monotonic_in_currentBlock`.  *Failure
     mode:* a deep re-org (depth > window) surfaces as
-    `WatcherError::Reorg` and halts the daemon loudly; the
-    operator runbook (`docs/fault_proof_runbook.md` §7) covers
-    the recovery path.
+    `WatcherError::Reorg` and halts the daemon loudly.  A claim of
+    state roots names the L1 block it was made against, so a re-org
+    that changes the data removes the claim with it.
   * **TA-2.4 Solidity-contract correctness.**  *Statement:* the
     deployed Solidity bytecode in `solidity/src/contracts/` and
     `solidity/src/lib/` faithfully implements the audited
@@ -5708,16 +5346,13 @@ agreement across 64 randomised inputs between
 
 **L1 mirror.**  `KnomosisDisputeVerifier.sol` (v1, Workstream
 E.2) ports two claim variants (`nonceMismatch`,
-`doubleApply`) to L1; a bad signature is settled by the fault
-proof's last step; the
+`doubleApply`) to L1; a bad signature is settled by running the
+slot (§15B.2); the
 `finalizeUpheld(verdict, sigs)` entry point triggers the L1-side
 rollback (calling `KnomosisBridge.revertToPriorRoot(...)`).  Quorum + slashing is
 enforced on the L1 side via `KnomosisSequencerStake.slash(...)`.
-The Workstream-H upgrade path replaces the adjudicator quorum
-with the interactive fault-proof game; `KnomosisDisputeVerifierV2`
-adds the fifth claim variant `faultProofWon` and routes
-upheld fault-proof verdicts through
-`KnomosisStateRootSubmission.revertStateRootsFrom(...)`.
+The bridge still pays against its attested roots; plan unit BF.2 moves it to
+the claim chain, and the quorum goes with the attestor.
 
 See `docs/abi.md` §13.3 for the frozen claim-variant indices and
 `§13.5 – §13.7` for the EIP-712 signature shapes.
@@ -5725,7 +5360,8 @@ See `docs/abi.md` §13.3 for the frozen claim-variant indices and
 ### 15D.7 EIP-712 signing surface
 
 What a user signs to act on the ledger is the typed data of §8.8.5.
-`SignInput.sol` rebuilds its digest from the fields a batch commits, and the fault proof's last step recovers the signer from it.
+`SignInput.sol` rebuilds its digest from the fields a slot holds, and
+`KnomosisAdmission` recovers the signer from it.
 
 `LegalKernel/Bridge/Eip712.lean` holds the domain of the messages that
 live on L1: state-root attestations, dispute verdicts and migration
@@ -5743,9 +5379,8 @@ unconstrained ECDSA otherwise admits.
 
 ### 15D.8 Solidity contract surface
 
-The Solidity surface has grown to eleven immutable contracts plus
-sixteen shared libraries under `solidity/` (Workstream E-E's
-original set extended by the later H / SB / GP workstreams).  The
+The contracts are immutable and share the libraries of
+`solidity/src/lib/`.  The
 full per-contract inventory lives in `solidity/README.md` and
 `docs/abi.md` §13 + §15; the highlights are:
 
@@ -5809,16 +5444,7 @@ full per-contract inventory lives in `solidity/README.md` and
     blocks); bidirectional consent via constructor assertion;
     one-way `activated` flag; no role gating on `activate()`.
 
-**Workstream-H contracts** (covered separately in §15B.5 of
-this document; cross-reference for completeness):
-
-  * `KnomosisStateRootSubmission.sol` — Sequencer state-root
-    window + bond.
-  * `KnomosisStepVM.sol` — L1 single-step verifier.
-  * `KnomosisFaultProofGame.sol` — Bisection-game arbiter.
-  * `KnomosisDisputeVerifierV2.sol` — V2 dispute pipeline (adds
-    `faultProofWon` variant).
-  * `KnomosisFaultProofMigration.sol` — V1 → V2 migration.
+**Actions and roots:** the six contracts of §15B.5.
 
 **Shared libraries:**
 
@@ -5861,9 +5487,9 @@ audit posture pinned at Workstream-E landing:
     `address public immutable`.
   * **No `pause()`.**  Halts are automatic, triggered by public
     state predicates.
-  * **Recovery via dispute pipeline + fault-proof game, not via
+  * **Recovery via dispute pipeline and refutation, not via
     code.**  Bad state transitions are reverted by upheld
-    disputes (v1) or by the fault-proof game (v2); bad code is
+    disputes, and a false claim is deleted; bad code is
     replaced by deploying a new immutable contract +
     `KnomosisMigration` handoff.
 
@@ -5982,15 +5608,11 @@ workstream.
      optimistic-only.  ZK extension is candidate Phase-7
      scope.  Cross-reference: `docs/dev_history/phase_7_plan.md`
      §P7.C ("Zero-Knowledge Admissibility Proofs").
-  3. **Bisection dispute games for the v1 pipeline.**  The
-     v1 `KnomosisDisputeVerifier` used one-shot fraud proofs.
-     Workstream H closes this gap: the v2
-     `KnomosisDisputeVerifierV2` + `KnomosisFaultProofGame`
-     suite implements interactive bisection with a
-     strictly weaker trust model
-     (`1-of-anyone-honest` replaces `M-of-N-adjudicators-
-     honest`).  Cross-reference: §15B and
-     `docs/dev_history/fault_proof_migration_plan.md`.
+  3. **Fraud proofs for the v1 pipeline.**  The v1
+     `KnomosisDisputeVerifier` used one-shot fraud proofs under a
+     quorum.  §15B replaces them with one-transaction refutation and a
+     strictly weaker trust model (`1-of-anyone-honest` replaces
+     `M-of-N-adjudicators-honest`).
   4. **ERC-4337 account abstraction.**  Smart-contract
      wallets are in scope through the L1 forced-inclusion queue
      (plan units DA.6a to DA.6c); ERC-4337's `UserOperation`
@@ -6040,12 +5662,9 @@ workstream.
       `docs/dev_history/parameterized_laws_landing_plan.md`.
 
 Each non-goal is reachable via the existing migration mechanism
-(`KnomosisMigration` for v1 contracts, `KnomosisFaultProofMigration`
-for the v1 → v2 fault-proof handoff): a deployment that needs
-a non-goal feature deploys a new immutable contract suite and
-uses the attested-handoff to retire the old one.  See §15B.7
-and `docs/dev_history/fault_proof_migration_plan.md` for the
-migration mechanism's correctness story.
+(`KnomosisMigration`): a deployment that needs a non-goal feature
+deploys a new immutable contract suite and uses the attested handoff to
+retire the old one.
 
 ---
 
@@ -6192,7 +5811,7 @@ both halves wired), and the generic `knomosis` subcommands expose
 `--gas-pool-eth-cap` / `--gas-pool-bold-cap` flags that build the
 gas-pool genesis (state + policy) and thread it through `serve` /
 `replay` / `bootstrap` / `snapshot` / `replay-up-to` /
-`export-terminate-bundle` / `export-batch` / `extract-events`.  Because the gas-pool genesis
+`extract-events`.  Because the gas-pool genesis
 `localPolicies` declaration participates in every log entry's
 post-state hash, the config is persisted to a `<log>.gaspoolcfg`
 sidecar (`Runtime/GasPoolSidecar.lean`, like the action-cost
@@ -6378,33 +5997,14 @@ so no user is ever issued a reserved id
 (`empty_assign_id_avoids_reserved`), and `knomosis-l1-ingest` starts from
 the same number (`INITIAL_NEXT_ACTOR_ID = 4`).
 
-### 15E.12 Workstream SB: batched submission + the user-facing L2 AMM
+### 15E.12 Workstream SB: the user-facing L2 AMM
 
-Workstream SB rebuilt the L1 submission pipeline and made the AMM
-user-facing on the L2; Workstream AX (amendment 1.39) then excised
+Workstream SB made the AMM
+user-facing on the L2 (its batched state-root submission is replaced by
+the inbox and the claim chain, §15B.5); Workstream AX (amendment 1.39) then excised
 the embedded L1 venue entirely, leaving the L2 pool as the ONE AMM.
 Design record (rulings R1–R10 and A–E live in the workstream plan;
 this section is the architectural summary):
-
-**Batched state-root submission.**  One
-`submitStateRoot(end, prevEnd, stateCommit, actionsRoot)` record
-covers every L2 action in `[prevEnd, end)` — the chain link is
-folded once per batch from the batch's ACTIONS ROOT, a cell-SMT over
-per-action signature-bound leaf commitments
-(`hash(kind ‖ uint64BE signer ‖ fields ‖ 65-byte sig)` at key
-`hash("knomosis.actionsRoot" ‖ uint64BE n)`;
-`LegalKernel.FaultProof.ActionsRoot`, with completeness/soundness
-and the `actionProof_binds_action` authentication lemma).  The
-bisection game anchors at the batch start and bisects INSIDE the
-batch; the terminal step authenticates the disputed action by
-inclusion proof before adjudicating it (§15B.2/§15B.5).  Measured
-economics: an L2 action carries ≈239 gas of amortised L1 at a batch
-of 1 000 (`gas_pool_runbook.md` §9.5), versus ~239k under the
-retired one-record-per-action regime.  Two pre-existing defects were
-fixed in scope: the revert path's dead end (R1/R3/R4 recovery) and
-the challenger win that never reached the bridge (R6:
-game → `KnomosisDisputeVerifierV2.finaliseFromFaultProof` →
-`bridge.revertToPriorRoot`).
 
 **The user-signed L2 swap.**  `Laws.reserveSwap`
 (`Action.reserveSwap` at frozen index 25) prices in-kernel via the
@@ -6750,6 +6350,7 @@ one-line summary, and a link to the amending discussion.
 | 1.45     | 2026-12-23 | **Wallets sign the action they show** (owner decision; unit LI.6 of the remediation plan).  A signature is now over EIP-712 typed data with one type per action kind (§8.8.5), where it was over the hash of a private byte format no browser wallet can sign.  `signingInputWith_injective` proves that one message names one action, signer, nonce and deployment.  The earlier EIP-712 envelope, which nothing checked, is deleted with its theorems; so are the L2 chain ids (8357 and 83572) and the gateway's `/rpc` endpoint, whose only use was to add a network, and v1's `signatureInvalid` claim, which rebuilt a digest nobody signs and would have upheld a dispute against any honest signature. |
 | 1.46     | 2026-12-23 | **An action comes with a signature or from the L1 inbox** (unit DA.6a of the remediation plan; the Lean model, the contract is DA.6b).  `LedgerAction` replaces `SignedAction` wherever the ledger runs an action (§8.2).  An inbox entry is given its turn and slots when L1 records it: the first turn that opens 64 blocks later and has room for it whole, behind every entry before it.  Theorems: `forced_included`, `batch_slots_disjoint`, `queued_acts_only_as_caller`, `queued_ignores_nonce`, `queued_needs_no_budget`, `disabled_key_never_signs`.  An address gets its account number in the inbox contract, at its first accepted call; the L2 state does not hold the binding.  `replaceKey` may set the empty key, which switches an account's signing off, so a posted key is now a length byte and 33 bytes or none. |
 | 1.47     | 2026-12-23 | **Deposits come from L1's record, not from a signature** (unit AD.3 of the remediation plan; the Lean model).  A deposit's id is its place in the bridge's record, and the action list names it by that id, so a poster cannot choose what is credited or to whom.  `deposit_always_applies`: a deposit the bridge took is credited at its place, because the bridge refuses beforehand what the ledger would.  `only_recorded_deposits_credited`: nothing else is ever credited.  The binary still takes the bridge's signature until the contract side is built (DG.2, DA.6c, AD.8). |
+| 1.48     | 2026-12-23 | **The two-party dispute game is deleted, and actions have an inbox on L1** (units DG.1c and DG.2 of the remediation plan).  The bisection game, state-root submission, the second dispute verifier and its migration leave all three stacks, with the per-batch action root, the Rust observer that played the game and the submission breaker.  `KnomosisInbox` records what each turn posted, `KnomosisClaimChain` settles claims about it, and `KnomosisRefuter` deletes false ones.  §15B is rewritten to that protocol; the game's headlines give way to `settled_root_true`, `honest_bond_safe`, `true_claim_settles`, `refute_sound` and `refute_complete`. |
 
 ---
 

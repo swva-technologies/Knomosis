@@ -52,14 +52,6 @@ open LegalKernel.Bridge
   obtain ⟨h, happ⟩ := (runtimeStep_ok_iff cfg es es' idx st).mp hok
   exact (apply_bridge_admissible_with_budget_eq_some_iff.mp happ).1
 
-/-- An accepted action's fields fit the encodings that carry them. -/
-theorem fieldsBounded_of_runtimeStep_ok {cfg : RuntimeConfig} {es es' : ExtendedState}
-    {idx : Nat} {st : LedgerAction} (hok : runtimeStep cfg es idx st = .ok es') :
-    Encoding.Action.fieldsBounded st.action := by
-  have h := widthGate_of_runtimeStep_ok cfg es es' idx st hok
-  simp only [widthGate, widthGateAt, Bool.and_eq_true, decide_eq_true_eq] at h
-  exact h.1.1.1
-
 /-- An action the width gate refuses never produces a state. -/
 @[api] theorem runtimeStep_refused_of_width (cfg : RuntimeConfig) (es : ExtendedState)
     (idx : Nat) (st : LedgerAction)

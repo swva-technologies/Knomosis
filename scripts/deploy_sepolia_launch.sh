@@ -87,22 +87,17 @@ log "loading deploy env: ${ENV_FILE}"
 set -a; source "${ENV_FILE}"; set +a
 
 # Required for a value-bearing BOLD+AMM broadcast.  Each must be set AND must
-# not still carry a `SET-THIS…` placeholder.  The two economic knobs are
-# required because DeploySepolia's defaults for them are explicitly launch-UNSAFE
-# and immutable after construction: MIN_CHALLENGE_BOND defaults to 0.05 ETH (too
-# low — cheap to grief the fault proof) and TVL_CAP defaults to 100000 ETH (far
-# too high — unbounded bridged-value exposure).  Requiring them here stops a
-# minimal env from silently deploying on those defaults (the template ships
-# sized starting values).
+# not still carry a `SET-THIS…` placeholder.  TVL_CAP is required because its
+# default in DeploySepolia, 100000 ETH, bounds nothing and cannot be changed
+# after construction; the template ships a sized starting value.
 REQUIRED_VARS=(
   SEPOLIA_RPC_URL ETHERSCAN_API_KEY
-  KNOMOSIS_ATTESTOR KNOMOSIS_SEQUENCER KNOMOSIS_TREASURY
+  KNOMOSIS_ATTESTOR KNOMOSIS_SEQUENCER
   KNOMOSIS_ADJUDICATORS
-  KNOMOSIS_SUBMISSION_BREAKER_SIGNERS
   KNOMOSIS_BOLD_TOKEN KNOMOSIS_AMM_SEED_RATIO_BPS
   KNOMOSIS_BOLD_BREAKER_SIGNERS KNOMOSIS_BOLD_ADMIN_SIGNERS
   KNOMOSIS_AMM_MULTISIG_SIGNERS
-  KNOMOSIS_MIN_CHALLENGE_BOND KNOMOSIS_TVL_CAP
+  KNOMOSIS_TVL_CAP
   KNOMOSIS_GENESIS_STATE_COMMIT KNOMOSIS_POLICY_TABLE
 )
 

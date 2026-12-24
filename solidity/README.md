@@ -1,20 +1,18 @@
 # Knomosis Solidity contracts
 
 L1 mirror of Knomosis's kernel: **immutable contracts, with their shared
-libraries and interfaces,** that anchor deposits, state-root
-submissions, withdrawals, the dispute pipeline, sequencer staking,
-interactive fault proofs (Workstream H), L1 step-VM coherence (Workstream SVC), and the attested-handoff
+libraries and interfaces,** that anchor deposits, the
+L2's actions, claims about its state roots and their refutation, withdrawals,
+the dispute pipeline, sequencer staking, and the attested-handoff
 migration mechanism.
 
 The full design rationale lives in
 [`docs/dev_history/ethereum_integration_plan.md`](../docs/dev_history/ethereum_integration_plan.md)
-§9 (Workstream E) and §20 (immutability amendment); the fault-proof
-layer is specified in
-[`docs/dev_history/fault_proof_migration_plan.md`](../docs/dev_history/fault_proof_migration_plan.md)
-and motivated, state tree included, in
-[`docs/fault_proof_design.md`](../docs/fault_proof_design.md);
-the step-VM coherence corpus is specified in
-[`docs/dev_history/step_vm_coherence_plan.md`](../docs/dev_history/step_vm_coherence_plan.md).
+§9 (Workstream E) and §20 (immutability amendment); claims and
+refutations are specified in
+[`docs/planning/refutation_protocol_design.md`](../docs/planning/refutation_protocol_design.md),
+and the step contract and the state tree are motivated in
+[`docs/fault_proof_design.md`](../docs/fault_proof_design.md).
 Read those first; this README is the day-to-day developer guide.
 
 ## Layout
@@ -29,22 +27,18 @@ solidity/
 │   │   ├── KnomosisAdmission.sol                 — whether the ledger admits an action
 │   │   ├── KnomosisBridge.sol             (E.1)  — L1 escrow
 │   │   ├── KnomosisClaimChain.sol                — claims, bonds and settled roots (DG.1a)
-│   │   ├── KnomosisDisputeVerifier.sol    (E.2)  — three-variant pipeline (v1)
-│   │   ├── KnomosisDisputeVerifierV2.sol  (H)    — pipeline + fault-proof claim
+│   │   ├── KnomosisDisputeVerifier.sol    (E.2)  — three-variant dispute pipeline
 │   │   ├── KnomosisIdentityRegistry.sol   (E.3)  — KeyRegistry mirror
+│   │   ├── KnomosisInbox.sol                     — what each turn posted, and who may post (DG.2)
 │   │   ├── KnomosisRefuter.sol                   — re-runs a disputed segment (DG.1b)
 │   │   ├── KnomosisSequencerStake.sol     (E.4)  — sequencer slash escrow
 │   │   ├── KnomosisMigration.sol          (E.5)  — attested handoff
-│   │   ├── KnomosisStateRootSubmission.sol (H)   — state-root window + bonds
-│   │   ├── KnomosisFaultProofGame.sol     (H)    — bisection-game arbiter
-│   │   ├── KnomosisStepVMRoot.sol         (H)    — single-step → state-root verifier (pure)
-│   │   ├── KnomosisFaultProofMigration.sol (H)   — v1 → v2 migration
+│   │   ├── KnomosisStepVMRoot.sol         (H)    — the state root after one action (pure)
 │   │   └── KnomosisAmmDisasterRecoveryMultisig.sol (GP.11.10) — 3-of-N AMM kill-switch quorum
 │   ├── interfaces/                            — what the contracts call of each
 │   │                                            other and of others
 │   └── lib/
 │       ├── ActionSignature.sol  — whether a key signed an action
-│       ├── ActionsRoot.sol      — per-batch actions-root SMT (SB)
 │       ├── Admission.sol        — the ledger's admission rules (mirrors Lean FaultProof/VerifierAdmission)
 │       ├── AmmMath.sol          — constant-product AMM math (prices the L2 reserveSwap)
 │       ├── BlobDomain.sol       — the points a blob's elements are values at
@@ -57,7 +51,6 @@ solidity/
 │       ├── KnomosisEip712.sol   — EIP-712 domain + struct-hash helpers
 │       ├── KzgSetup.sol         — the trusted setup's G1 points, as a contract's code
 │       ├── LedgerAction.sol     — an action as the L1 checks take it
-│       ├── LogChain.sol         — batched-submission hash chain (SB)
 │       ├── PolicyTableDecode.sol — policy-table decoder (deploy checks)
 │       ├── RoomFields.sol       — room action and cell encodings (mirrors Lean Encoding/Governance)
 │       ├── RoomSteps.sol        — the six room laws (mirrors Lean Governance/Action)
@@ -71,7 +64,6 @@ solidity/
 ├── scripts/
 │   ├── audit_compile_time_caps*.sh   — GP.5.2 cap gate + self-test
 │   ├── check_gas_baseline.py         — GP.11.9 gas-regression gate
-│   ├── export_method_selectors.py    — compiled-ABI selector fixture (Rust observer)
 │   ├── generate_gas_runbook_table.py — GP.11.9 runbook-table generator
 │   ├── local_devnet.sh               — live-anvil deploy + verify (`make devnet`)
 │   └── vendor-deps.sh                — pinned dependency vendoring
@@ -195,10 +187,9 @@ deployed immutably:
   does *not* halt withdrawals — the standard "deposits halted,
   withdrawals continue" posture during a BOLD depeg incident.)
 * **Recovery via the dispute pipeline, not via code.** Bad state
-  transitions are reverted by upheld disputes or by the fault-proof
-  game; bad code is replaced by deploying a new immutable contract
-  and using `KnomosisMigration` / `KnomosisFaultProofMigration` to attest
-  the handoff.
+  transitions are reverted by upheld disputes, and false claims are
+  deleted; bad code is replaced by deploying a new immutable contract
+  and using `KnomosisMigration` to attest the handoff.
 
 The forge test suite includes a `test_no_admin_surface` assertion
 on every contract that confirms canonical admin selectors
@@ -207,7 +198,7 @@ on every contract that confirms canonical admin selectors
 
 ## CREATE3 deployment
 
-The bridge ↔ verifier ↔ stake ↔ fault-proof-game cycle is broken
+The bridge ↔ verifier ↔ stake cycle is broken
 at deployment time using `CREATE3` (`src/lib/CREATE3.sol`), which
 derives each contract's address from `(deployer, salt)` alone —
 independent of init-code. This lets the predicted addresses be
@@ -242,9 +233,10 @@ Specifically:
 * `KnomosisBridge`'s `receiptHash` derivation matches
   `LegalKernel.Laws.Deposit.depositId`.
 * `KnomosisStepVMRoot.executeStepToRootMulti` matches
-  `LegalKernel.FaultProof.Step.kernelStepApply` byte-for-byte (H).
-* `KnomosisFaultProofGame` state transitions match
-  `LegalKernel.FaultProof.Game` (H).
+  `LegalKernel.FaultProof.verifierPostRootMulti` byte-for-byte.
+* `KnomosisClaimChain` accepts and refuses what
+  `LegalKernel.FaultProof.ClaimChain` does, on random runs, and
+  `KnomosisRefuter` answers as `LegalKernel.FaultProof.Refutation`.
 
 The Lean side (`LegalKernel/Test/Bridge/CrossCheck/*` and
 `LegalKernel/Test/FaultProof/CrossCheck/*`) generates JSON fixtures
@@ -575,57 +567,22 @@ that other rollup designs use for code-level recovery.
 * Anyone can call `activate()` after the grace window — no role
   gating.
 
-## Workstream H contracts (fault-proof migration)
+## Actions and roots on L1
 
-Workstream H adds interactive fault proofs as a stronger
-alternative to the v1 bot-quorum dispute model. The trust
-assumption tightens from "M-of-N bots honest" to
-"1-of-anyone honest". The Lean specification lives in
-`LegalKernel/FaultProof/`; the operator-facing material is in
+Anyone may claim state roots under a bond, and anyone may delete a false
+claim with one transaction.  How to operate the contracts is in
 [`docs/fault_proof_runbook.md`](../docs/fault_proof_runbook.md).
 
-### `KnomosisStepVMRoot.sol`
-
-The pure, stateless single-step verifier. Given a pre-state root, the
-disputed action, and one deduplicating pre-root multiproof,
-`executeStepToRootMulti` re-derives every written cell's post-value
-and folds it into the canonical post-state root. Mirrors
-`LegalKernel.FaultProof.Step.kernelStepApply` (cross-stack fixture:
-`solidity/test/CrossCheck/StepVM.t.sol`).
-
-### `KnomosisStateRootSubmission.sol`
-
-The L1 state-root window. Sequencers post `(stateCommit, bond)`
-records; bonds release after the dispute window if no fault proof
-unseats them, or get slashed if a fault proof wins
-(`slashSequencerBond` forwards the bond to the game, whose `_settle`
-splits the pot 95% to the winner / 5% to the treasury).
-Rate-limited via `MIN_SUBMISSION_INTERVAL_BLOCKS`
-and bounded by `outstandingRootsCount[sequencer]`.
-
-### `KnomosisFaultProofGame.sol`
-
-The on-chain bisection-game arbiter. Manages dispute rounds:
-challenger and sequencer alternate `respond(hash)` calls,
-narrowing the disputed interval by 2× each round until they
-disagree on a single step. The arbiter then asks `KnomosisStepVMRoot`
-to recompute that step and declares the loser. Tracks per-game
-bonds; settles `winnerTakesBond` on conclusion.
-
-### `KnomosisDisputeVerifierV2.sol`
-
-The v2 dispute pipeline. Adds a fifth claim variant
-(`faultProofWon`) that lets an upheld fault-proof game directly
-trigger a rollback in `KnomosisStateRootSubmission`, bypassing the
-v1 adjudicator-quorum requirement.
-
-### `KnomosisFaultProofMigration.sol`
-
-The v1 → v2 migration contract. Same attested-handoff pattern as
-`KnomosisMigration` but tailored for moving from the
-`KnomosisDisputeVerifier` (v1) + `KnomosisBridge` deployment to the
-`KnomosisDisputeVerifierV2` + `KnomosisStateRootSubmission` +
-`KnomosisFaultProofGame` + `KnomosisStepVMRoot` quartet.
+* **`KnomosisInbox`** records the blobs of each turn, one word a turn, and
+  L1's randomness, from which `ISequencerSeats` draws the holders of the
+  turns.  Anyone may post a period's blobs again.  `KnomosisSequencerStake`
+  is the one seat until SQ.2 replaces it.
+* **`KnomosisClaimChain`** holds bonds, claims, rivals and settled roots
+  (`LegalKernel/FaultProof/ClaimChain.lean`).
+* **`KnomosisRefuter`** opens the slots of a disputed segment and re-runs
+  them (`LegalKernel/FaultProof/Refutation.lean`), with `BlobActionSource`
+  for the slots, `KnomosisAdmission` for the ledger's rules and
+  `KnomosisStepVMRoot` for the state root after an action.
 
 ## Workstream GP.11.10 contract (AMM disaster recovery)
 
@@ -667,10 +624,8 @@ capability is calling `emergencyDisableAmm()` on the immutable
 * The "no admin surface" assertion in F.3 (testnet acceptance)
   doubles as a safety check that no upgradeable-proxy bytecode has
   accidentally crept in.
-* For Workstream-H deployment ordering, sequence is:
-  `KnomosisStepVMRoot → KnomosisStateRootSubmission → KnomosisFaultProofGame →
-  KnomosisDisputeVerifierV2 → KnomosisFaultProofMigration` (see
-  `docs/fault_proof_runbook.md` §2).
+* The inbox names the claim chain, so its address is predicted; the order
+  is in `docs/fault_proof_runbook.md` §1.
 
 ## Future: actor-scoped policies (Workstream LP)
 

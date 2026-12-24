@@ -176,13 +176,11 @@ import LegalKernel.Test.Governance.State
 import LegalKernel.Test.FaultProof.Smt
 import LegalKernel.Test.FaultProof.StateRoot
 import LegalKernel.Test.FaultProof.StateCells
-import LegalKernel.Test.FaultProof.ActionsRoot
 import LegalKernel.Test.FaultProof.StateCellsInjective
 import LegalKernel.Test.FaultProof.StateTree
 import LegalKernel.Test.FaultProof.CellWrites
 import LegalKernel.Test.FaultProof.Frontier
 import LegalKernel.Test.Bridge.CrossCheck.MultiProof
-import LegalKernel.Test.Bridge.CrossCheck.ActionsRootBatch
 import LegalKernel.Test.FaultProof.MultiProof
 import LegalKernel.Test.FaultProof.HashGeneric
 import LegalKernel.Test.FaultProof.StepWriteSets
@@ -192,31 +190,18 @@ import LegalKernel.Test.FaultProof.SlotVerifier
 import LegalKernel.Test.FaultProof.Refutation
 import LegalKernel.Test.FaultProof.ClaimChainControls
 import LegalKernel.Test.FaultProof.BoundsReachable
-import LegalKernel.Test.FaultProof.Step
-import LegalKernel.Test.FaultProof.Game
 import LegalKernel.Test.FaultProof.AbsentCellCreation
-import LegalKernel.Test.FaultProof.GameTransitionEdgeCases
 import LegalKernel.Test.FaultProof.Coherence
-import LegalKernel.Test.FaultProof.Settlement
 import LegalKernel.Test.Bridge.CrossCheck.StepVM
-import LegalKernel.Test.Bridge.CrossCheck.BisectionGame
-import LegalKernel.Test.Bridge.CrossCheck.FaultProofScenarios
 import LegalKernel.Test.Bridge.CrossCheck.CellKey
 import LegalKernel.Test.Bridge.CrossCheck.PolicyTable
-import LegalKernel.Test.Bridge.CrossCheck.ObserverGameTraces
-import LegalKernel.Test.Properties.FaultProof
-import LegalKernel.Test.Properties.FaultProofExtended
-import LegalKernel.Test.Properties.FaultProofDeep
 -- AR.23: end-to-end integration regression suite.
 import LegalKernel.Test.Integration.CrossDeployment
 import LegalKernel.Test.Integration.SnapshotBootstrap
 import LegalKernel.Test.Integration.AttestedSnapshotCli
 import LegalKernel.Test.Integration.ReplayCliFlags
-import LegalKernel.Test.Integration.ExportTerminateBundleCli
-import LegalKernel.Test.Integration.ExportBatchCli
 -- Workstream SVC (step-VM cross-stack coherence).
 import LegalKernel.Test.FaultProof.StepVMCoherence
-import LegalKernel.Test.FaultProof.TerminateBundle
 
 open LegalKernel.Test
 
@@ -435,8 +420,6 @@ def runSuites : IO UInt32 := do
                                     LegalKernel.Test.FaultProof.StateRoot.tests)
   failed := failed + (← runAll "faultproof-state-cells"
                                     LegalKernel.Test.FaultProof.StateCells.tests)
-  failed := failed + (← runAll "faultproof-actions-root"
-                                    LegalKernel.Test.FaultProof.ActionsRoot.tests)
   failed := failed + (← runAll "faultproof-state-cells-injective"
                             LegalKernel.Test.FaultProof.StateCellsInjective.tests)
   failed := failed + (← runAll "faultproof-state-tree"
@@ -451,8 +434,6 @@ def runSuites : IO UInt32 := do
                                     LegalKernel.Test.FaultProof.HashGeneric.tests)
   failed := failed + (← runAll "crosscheck-smt-multi-proof"
                         LegalKernel.Test.Bridge.CrossCheck.MultiProof.tests)
-  failed := failed + (← runAll "crosscheck-actions-root-batch"
-                        LegalKernel.Test.Bridge.CrossCheck.ActionsRootBatch.tests)
   failed := failed + (← runAll "faultproof-write-sets"
                                 LegalKernel.Test.FaultProof.StepWriteSets.tests)
   failed := failed + (← runAll "faultproof-terminate"
@@ -467,36 +448,16 @@ def runSuites : IO UInt32 := do
                                     LegalKernel.Test.FaultProof.ClaimChainControls.tests)
   failed := failed + (← runAll "faultproof-bounds-reachable"
                                     LegalKernel.Test.FaultProof.BoundsReachable.tests)
-  failed := failed + (← runAll "faultproof-step"
-                                    LegalKernel.Test.FaultProof.Step.tests)
-  failed := failed + (← runAll "faultproof-game"
-                                    LegalKernel.Test.FaultProof.Game.tests)
   failed := failed + (← runAll "faultproof-absent-cell-creation"
                                     LegalKernel.Test.FaultProof.AbsentCellCreation.tests)
-  failed := failed + (← runAll "faultproof-game-transition-edge-cases"
-                                    LegalKernel.Test.FaultProof.GameTransitionEdgeCases.tests)
   failed := failed + (← runAll "faultproof-coherence"
                                     LegalKernel.Test.FaultProof.Coherence.tests)
-  failed := failed + (← runAll "faultproof-settlement"
-                                    LegalKernel.Test.FaultProof.Settlement.tests)
   failed := failed + (← runAll "crosscheck-step-vm"
                                     Bridge.CrossCheck.StepVM.tests)
-  failed := failed + (← runAll "crosscheck-bisection-game"
-                                    Bridge.CrossCheck.BisectionGame.tests)
-  failed := failed + (← runAll "crosscheck-fault-proof-scenarios"
-                                    Bridge.CrossCheck.FaultProofScenarios.tests)
   failed := failed + (← runAll "crosscheck-cell-key"
                                     Bridge.CrossCheck.CellKey.tests)
   failed := failed + (← runAll "crosscheck-policy-table"
                                     Bridge.CrossCheck.PolicyTableCorpus.tests)
-  failed := failed + (← runAll "crosscheck-observer-game-traces"
-                                    Bridge.CrossCheck.ObserverGameTraces.tests)
-  failed := failed + (← runAll "property-faultproof"
-                                    LegalKernel.Test.Properties.FaultProof.tests)
-  failed := failed + (← runAll "property-faultproof-extended"
-                                    LegalKernel.Test.Properties.FaultProofExtended.tests)
-  failed := failed + (← runAll "property-faultproof-deep"
-                                    LegalKernel.Test.Properties.FaultProofDeep.tests)
   -- AR.23 — end-to-end integration regression suite.
   failed := failed + (← runAll "integration-cross-deployment"
                                     LegalKernel.Test.Integration.CrossDeployment.tests)
@@ -504,15 +465,9 @@ def runSuites : IO UInt32 := do
                                     LegalKernel.Test.Integration.SnapshotBootstrap.tests)
   failed := failed + (← runAll "integration-attested-snapshot-cli"
                                     LegalKernel.Test.Integration.AttestedSnapshotCli.tests)
-  failed := failed + (← runAll "integration-export-terminate-bundle-cli"
-                                    LegalKernel.Test.Integration.ExportTerminateBundleCli.tests)
-  failed := failed + (← runAll "integration-export-batch-cli"
-                                    LegalKernel.Test.Integration.ExportBatchCli.tests)
   -- Workstream SVC — step-VM cross-stack coherence.
   failed := failed + (← runAll "faultproof-stepvm-coherence"
                                     LegalKernel.Test.FaultProof.StepVMCoherence.tests)
-  failed := failed + (← runAll "faultproof-terminate-bundle"
-                                    LegalKernel.Test.FaultProof.TerminateBundle.tests)
   -- Remediation plan QG.0 — declaration registry.
   failed := failed + (← runAll "meta-decl-registry"
                                     LegalKernel.Test.Meta.RegistryTests.tests)

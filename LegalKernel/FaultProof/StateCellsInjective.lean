@@ -26,7 +26,7 @@ Equality of the two states is not the right target: the root cannot tell
 a resource present with an all-zero balance map from a resource absent
 entirely, and neither can anything a step observes.  Every cell reading
 the same on both sides is exactly the interface the step VM has, so it
-is also exactly what the game needs.
+is also exactly what a refutation needs.
 -/
 
 import LegalKernel.FaultProof.SmtInjective

@@ -10,14 +10,14 @@
 
 **Date:** 2026-06-16
 **Status:** Workstream P2 deliverable.  Companion to
-`docs/economic_incentive_analysis.md` (the IC-1…IC-6 conditions),
+`docs/economic_incentive_analysis.md` (the incentive conditions),
 `docs/audits/20-production-security-review-and-external-audit-scope.md`
 (§4.5 / E-1), and `docs/testnet_readiness.md` (§3.1).
 
 > **Why this document exists.**  Knomosis's *safety* properties are
 > mechanised theorems, but its mechanism parameters — bonds, stakes,
 > caps, fees, timeouts — are **deployment-immutable constructor values**.
-> Incentive-compatibility (IC-1…IC-6) and the safety/liveness margins
+> Incentive-compatibility and the safety/liveness margins
 > depend *entirely* on choosing them correctly for the target chain, gas
 > price, and asset values.  This guide enumerates **every**
 > deployment-immutable parameter of the fund-holding contracts, maps each
@@ -35,63 +35,42 @@
 
 ## 1. How to size: the calibration harness
 
-Do **not** invent numbers.  `scripts/economic_simulation.py` turns
-IC-1…IC-6 into a swept numeric envelope for *your* deployment assumptions:
+Do **not** invent numbers.  `scripts/economic_simulation.py` turns the
+incentive conditions into numbers:
 
 ```bash
-python3 scripts/economic_simulation.py        # prints the sizing tables + --asserts IC-1/2/5/6
+python3 scripts/economic_simulation.py        # prints the tables and asserts IC-6 and IC-7
 ```
 
-It models the fault-proof game, the dispute-staking pipeline, and the gas
-pool, and prints (a) the minimum incentive-compatible challenge bond per
-trace-depth × gas-price, (b) the anti-spam stake floor, and (c) the
-v1-honour-system vs v2-receipt-verified pool over-payment.  A green run
-asserts the IC conditions hold across the swept grid.  *Representative
-output:* at 50 gwei and a depth-2²⁰ trace, the minimum incentive-compatible
-`MIN_CHALLENGE_BOND` is ≈ **0.115 ETH**.  Run it against your target gas
-price and `N` (= log-depth of the bisection trace) before fixing the
-numbers below.
-
-**Workflow.**  (1) Estimate target chain gas price, the bisection trace
-depth `N`, and the value of each bridged asset.  (2) Run the harness to
-get the bond / stake / cap floors.  (3) Fill the per-contract values
-below at or above those floors.  (4) Re-run the harness with your chosen
-values to confirm the `--assert` checks pass.  (5) Record the chosen
-values in the deployment manifest and the `make testnet-acceptance`
-fixtures.
+It models the claims about state roots and the gas pool, and prints what
+false claims cost an attacker and a watcher at a range of gas prices, and
+the v1-honour-system vs v2-receipt-verified pool over-payment.  Set the bond
+and the highest base fee you allow for in its constants, and confirm that the
+checks still pass before fixing the numbers below.  Record the chosen values
+in the deployment manifest and the `make testnet-acceptance` fixtures.
 
 ---
 
-## 2. KnomosisFaultProofGame — challenge economics (IC-1, IC-2)
+## 2. KnomosisClaimChain — the bond of a claimant (IC-7)
 
-`constructor(uint64 bisectionResponseTimeout, uint128 minChallengeBond,
-uint64 minBisectionStepInterval, address treasury, address stepVM,
-address stateRootSubmission, address disputeVerifier)`
-
-| Parameter | Unit | IC | Sizing guidance |
-|-----------|------|----|-----------------|
-| `minChallengeBond` | wei | **IC-1, IC-2** | The bond `B` an honest challenger locks and a dishonest one forfeits.  The winner's share `R` of the slashed bond — **95 % after the 5 % `treasury` skim** (`winnerPayout = totalBonds·95/100`) — must exceed the L1 gas `G_c` to play the `⌈log₂ N⌉`-round game (IC-1: `R ≥ G_c`), *and* `B` must exceed a frivolous challenger's expected gain (IC-2).  Size from the harness's "min incentive-compatible bond" at your gas price × depth, then add margin for gas spikes.  **Re-check IC-1 after the 5 % skim** at small `B`. |
-| `bisectionResponseTimeout` | L1 blocks | IC-2, IC-3 | The per-round response window.  Too short ⇒ an honest party with normal L1 latency loses by timeout; too long ⇒ an invalid root finalises slowly and locks bonds (capital cost).  Size to comfortably exceed honest L1-inclusion latency at the target chain's congestion, with headroom for the watchtower (IC-3). |
-| `minBisectionStepInterval` | L1 blocks | IC-2 | Anti-DoS floor on the response *rate*; bounds the defender's burst cost `G_d`.  **Constructor guard:** must be `< bisectionResponseTimeout` (`InvalidTimeoutConfig`; audit-21 finding 1.4) — otherwise the responsible party can never act before the deadline. |
-| `treasury` | address | — | Recipient of the 5 % slashed-bond skim (OQ8).  Use an address that does **not** revert on ETH receipt; settlement is pull-payment (audit-21 finding 1.3), so a reverting treasury no longer bricks the game, but it would forfeit its own share. |
-| `disputeVerifier` | address | — | The `KnomosisDisputeVerifierV2` a challenger win is forwarded to (SB ruling R6: game → V2 → `bridge.revertToPriorRoot`, so the bridge's own reverted range — the one its fund-safety gates consult — covers the invalid root).  Deploy scripts pass the PREDICTED V2 address and require-check it post-deploy (`DeploySepolia.s.sol`).  `address(0)` disables the forwarding (test-only; a production deployment without it re-opens the challenger-win-never-reaches-the-bridge defect SB closed). |
-
-## 3. KnomosisStateRootSubmission — batched submission economics
-
-`constructor(uint128 bond, uint64 disputeWindow, uint64 minSubmissionInterval,
-uint64 maxOutstandingRoots, address sequencer, address faultProofGame,
-bytes32 deploymentId, uint64 withdrawalFinalisationWindow,
-bytes32 genesisStateCommit, uint64 maxActionsPerBatch)`
+`constructor(IKnomosisInbox inbox, IKnomosisRefuter refuter, uint256 bondAmount,
+bytes32 genesisRoot)`
 
 | Parameter | Unit | Guidance |
 |-----------|------|----------|
-| `bond` | wei | The sequencer's **per-BATCH** submission bond (Workstream SB: one record covers every action in `[prevEnd, end)`), at risk to a successful challenge.  Size ≥ the value a sequencer could extract by publishing one invalid BATCH — which scales with the value a whole batch can move, not with one action — so dishonest submission stays −EV given the fault-proof game.  A larger `maxActionsPerBatch` therefore argues for a larger bond; conversely the bond is posted once per batch rather than once per action, so the sequencer's working capital is `bond × maxOutstandingRoots` regardless of throughput.  On a challenger win the bond is slashed and the reverted batch is recoverable (rulings R1/R3/R4: resubmission at the same key needs the bond out; `reclaimRevertedBond` returns it). |
-| `disputeWindow` | L1 blocks | Window during which a batch may be challenged before it finalises.  Must give ≥1 independent observer (IC-3) time to re-execute the WHOLE batch and challenge.  Observer work per batch grows with the batch size — coordinate the window with `maxActionsPerBatch` and the game's `bisectionResponseTimeout`. |
-| `withdrawalFinalisationWindow` | L1 blocks | Delay before a withdrawal against a batch is spendable.  Should cover `disputeWindow` plus a full game's worst-case length (`⌈log₂ B⌉ · bisectionResponseTimeout` for a batch of `B` actions — the game bisects INSIDE the batch, ruling R2). |
-| `minSubmissionInterval` | L1 blocks | Lower bound on submission cadence (anti-spam).  With batching this also floors the batch DURATION: actions accumulated between submissions ride one record, so the effective batch size ≈ L2 throughput × interval. |
-| `maxOutstandingRoots` | count | Cap on un-finalised batches in flight (bounds challenge surface + the sequencer's locked capital `bond × cap`). |
-| `genesisStateCommit` | bytes32 | The chain's genesis anchor (ruling R5): the record at key 0 the first batch's structural `prevLogEntryHash` reads from.  Must equal `commitExtendedState` of the deployment's ratified genesis (`knomosis export-batch` emits it); a mismatch makes the first honest batch indefensible. |
-| `maxActionsPerBatch` | count | Operational sanity ceiling on one batch's span (default 65 536; ruling R10 — an open game already blocks finalisation, so this is not a safety parameter).  Larger batches amortise the fixed ~239k-gas submission further (`gas_pool_runbook.md` §9.5: ≈239 gas/action at B = 1 000) but delay finality (one shared dispute window), grow the observer's per-batch re-execution work, and concentrate more actions under one bond. |
+| `bondAmount` | wei | Locked once by whoever claims state roots, and burned whole when one of its roots is shown to be false.  At least the most gas a transaction may use (2^24) at the highest gas price you allow for, so that a watcher's refund is whole: 17 ETH covers 1,013 gwei. |
+| `genesisRoot` | bytes32 | The state root before the first action.  `knomosis genesis-root` prints it under the host's genesis flags.  **Guard:** it must be a tree node, which it is once the genesis state has a price for an action and one account with a key. |
+
+Every length, of turns, periods, the seven days of a claim and the rest, is a
+constant of the contracts (`ClaimClock.sol`) and not a parameter.
+
+## 3. KnomosisAdmission — the policy the refuter applies
+
+`constructor(bytes32 policyTableHash, bytes32 deploymentId)`
+
+Both must be the L2's own: the hash of the table that `knomosis policy-table`
+prints, and the bridge's `deploymentId`.  `DeploySepolia.s.sol` computes the
+first from the table and reads the second off the bridge.
 
 ## 4. KnomosisSequencerStake — sequencer slashing
 
@@ -101,7 +80,7 @@ uint64 disputeWindowBlocks, address burnAddress)`
 
 | Parameter | Unit | Guidance |
 |-----------|------|----------|
-| `slashRatioBps` | bps | Fraction of the slashed sequencer stake paid to the successful challenger; the remainder burns to `burnAddress`.  Size the challenger share ≥ the challenger's cost (reinforces IC-1 for sequencer-fault disputes).  **Note (audit-21 finding 2.1):** the first upheld dispute consumes 100 % of `totalStaked`; under a multi-concurrent-dispute model, escrow per-dispute portions instead. |
+| `slashRatioBps` | bps | Fraction of the slashed sequencer stake paid to the successful challenger; the remainder burns to `burnAddress`.  Size the challenger share ≥ the challenger's cost .  **Note (audit-21 finding 2.1):** the first upheld dispute consumes 100 % of `totalStaked`; under a multi-concurrent-dispute model, escrow per-dispute portions instead. |
 | `disputeWindowBlocks` | L1 blocks | Window to open a sequencer-stake dispute. |
 | `burnAddress` | address | Sink for the non-challenger slash remainder. |
 
@@ -165,8 +144,9 @@ One IC condition is governed outside the Solidity constructors:
 ## 8. Operational (non-parameter) prerequisites
 
 - **(IC-3) Watchtower liveness** — run ≥1 **independent**, funded
-  `knomosis-faultproof-observer`; alert on `bisectionResponseTimeout`
-  headroom.  No constructor value substitutes for this.
+  watcher (plan unit DG.4b); alert when settlement falls behind
+  ([`fault_proof_runbook.md`](fault_proof_runbook.md) §7).  No constructor
+  value substitutes for this.
 - **Key custody** — `gasPoolActor`, `sequencerActor`, the multisig signers,
   and the L1 submitter; see `docs/testnet_readiness.md` §3.5.
 - **Trust-binding gates** — run `knomosis hash-check` + `knomosis

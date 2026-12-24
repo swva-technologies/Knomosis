@@ -172,8 +172,7 @@ contract KnomosisDisputeVerifier is IKnomosisDisputeVerifier, ReentrancyGuard {
     ///         log prefix at ≈ 400 bytes per entry.
     uint256 public constant MAX_EVIDENCE_BLOB_BYTES = 100_000;
 
-    /// @notice One-shot bound on `nonceMismatch` log prefix length
-    ///         (the MVP fraud-proof bound; bisection is post-MVP).
+    /// @notice One-shot bound on `nonceMismatch` log prefix length.
     uint64 public constant MAX_PREFIX_LEN = 256;
 
     // ------------------------------------------------------------------
@@ -662,8 +661,7 @@ contract KnomosisDisputeVerifier is IKnomosisDisputeVerifier, ReentrancyGuard {
             // (malleable) signature is skipped rather than reverting
             // the whole tally, so one adjudicator's bad signature
             // cannot block a finalisation the other adjudicators have
-            // reached quorum on.  `KnomosisDisputeVerifierV2` counts
-            // the same way.
+            // reached quorum on.
             (address recovered, ECDSA.RecoverError err,) = ECDSA.tryRecover(verdictHash, sigs[i]);
             if (err != ECDSA.RecoverError.NoError || recovered != s) continue;
 

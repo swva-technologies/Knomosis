@@ -111,7 +111,7 @@ Lean 4 kernel (source of truth)
         ▼
 Solidity mirror (L1 contracts)          Rust mirror (host runtime)
   solidity/ : bridge, fault-proof,        runtime/ : network host, L1 ingest,
-              dispute, AMM contracts                  indexer, observer, crypto adaptors
+              dispute, AMM contracts                  indexer, crypto adaptors
 ```
 
 | Path | Stack | What lives here |
@@ -121,8 +121,8 @@ Solidity mirror (L1 contracts)          Rust mirror (host runtime)
 | `Deployments/` | Lean | Worked example deployments |
 | `Tools/` | Lean | Non-Lex audit binaries + shared `Tools.Common` library |
 | `Main.lean`, `Replay.lean`, `Tests.lean` | Lean | The `knomosis` CLI, the `knomosis-replay` audit binary, the `lake test` driver |
-| `runtime/` | Rust | 14-crate Cargo workspace (host runtime + crypto adaptors + observers + gateway), plus the separate nightly-only `fuzz/` workspace |
-| `solidity/` | Solidity | 11 contracts + 16 libraries + 7 interfaces (Foundry project) |
+| `runtime/` | Rust | 14-crate Cargo workspace (host runtime + crypto adaptors + gateway), plus the separate nightly-only `fuzz/` workspace |
+| `solidity/` | Solidity | The L1 contracts, their libraries and interfaces (Foundry project) |
 | `scripts/` | Bash/Python | `setup.sh`, codemap regen, cross-stack orchestration, economic simulation |
 | `codemaps/` | JSON | Generated per-language navigation maps (a CI gate) |
 | `docs/` | Markdown | The Genesis Plan, planning docs, audits, runbooks, and this guide |
@@ -434,7 +434,7 @@ Order your local loop from cheapest to most expensive so failures surface early:
 ## 7. The Rust workflow (`runtime/`)
 
 The Rust workspace materialises Knomosis's deployment-supplied substrates
-(crypto adaptors, L1 watcher, fault-proof observer) and host services. Its
+(crypto adaptors, L1 watcher) and host services. Its
 design deep-dive is [`../runtime/README.md`](../runtime/README.md) and
 [`dev_history/rust_host_runtime_plan.md`](dev_history/rust_host_runtime_plan.md).
 
@@ -445,7 +445,7 @@ Run these gates from `runtime/` before pushing any Rust change — they mirror
 cd runtime
 cargo fmt --all -- --check                              # style gate (run first)
 cargo build --workspace --all-targets --locked          # compile gate
-cargo test --workspace --locked                          # ~2 130 tests, 15 crates
+cargo test --workspace --locked                          # ~2 000 tests, 14 crates
 cargo clippy --workspace --all-targets --locked -- -D warnings   # every lint is an error
 ```
 
@@ -542,7 +542,7 @@ Two first-party Python scripts; both run on stdlib only (no `pip install`):
 
 ```bash
 python3 scripts/regenerate_codemaps.py   # regenerate codemaps/*/codemap.json (CI gate)
-python3 scripts/economic_simulation.py   # economic-incentive simulation (IC-1 to IC-3, IC-6, IC-7)
+python3 scripts/economic_simulation.py   # economic-incentive simulation (IC-6, IC-7)
 ```
 
 - **`regenerate_codemaps.py`** is deterministic — it reads only tracked source
@@ -697,8 +697,7 @@ references a real on-chain token (the bridge constructor cross-checks its
 
 `scripts/knomosis_l2_sepolia_stack.sh` reads the manifest and launches the L2
 daemons (`knomosis-host` → `knomosis-event-subscribe` → `knomosis-indexer` →
-`knomosis-gateway`, plus optional `knomosis-l1-ingest` /
-`knomosis-faultproof-observer`), then prints the gateway URL + bearer token for
+`knomosis-gateway`, plus optional `knomosis-l1-ingest`), then prints the gateway URL + bearer token for
 the [Licio](https://github.com/hatter6822/Licio) BFF. Licio (a React PWA + Hono
 BFF, no chain of its own) integrates against the **gateway** HTTP/JSON + SSE API
 (`docs/api/gateway.openapi.yaml`) — reads, `POST /v1/actions` (opaque
@@ -1278,7 +1277,7 @@ knomosis/
 ├── Deployments/Examples/    worked example deployments
 ├── Tools/                   audit-binary libraries + Tools.Common
 ├── solidity/                Foundry L1 mirror (contracts, libs, interfaces, tests)
-├── runtime/                 Rust host-runtime Cargo workspace (15 crates
+├── runtime/                 Rust host-runtime Cargo workspace (14 crates
 │                            + the separate nightly-only fuzz/ workspace)
 ├── scripts/                 setup.sh, codemap regen, cross-stack scripts, econ sim
 ├── codemaps/                generated per-language navigation maps (CI gate)

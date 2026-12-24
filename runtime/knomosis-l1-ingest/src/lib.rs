@@ -35,8 +35,7 @@
 //!     lives behind `zeroize::Zeroizing<Vec<u8>>` so it scrubs on
 //!     drop.
 //!   * [`reorg`] — sliding-window block-hash tracker for re-org
-//!     detection.  Documented to be reused by RH-G (fault-proof
-//!     observer) once that work unit lands.
+//!     detection.
 //!   * [`source`] — `L1Source` trait + a JSON-RPC implementation.
 //!     Production deployments instantiate the JSON-RPC variant;
 //!     tests use the in-memory mock.

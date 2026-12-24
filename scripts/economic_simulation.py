@@ -9,16 +9,13 @@
 """
 Knomosis economic / incentive simulation (Workstream P2).
 
-Turns the *qualitative* incentive conditions IC-1 to IC-3, IC-6 and IC-7 of
+Turns the *qualitative* incentive conditions IC-6 and IC-7 of
 `docs/economic_incentive_analysis.md` into a *quantitative* harness:
-it models the fault-proof game, the gas-pool reimbursement and the
-claims that replace the game (IC-7) numerically, sweeps the deployment-immutable
-parameters (challenge bond, gas price, trace depth, drain cap),
+it models the gas-pool reimbursement (IC-6) and the claims about state roots
+(IC-7) numerically, sweeps the parameters (gas price, tip, drain cap),
 and prints the incentive-compatible envelope as markdown tables.
 
-This is the "calibration tool / simulation harness" E-1 asks for and
-the "agent-based simulation + sensitivity analysis over (bond, timeout,
-gas-price)" E-5 lists as the follow-up to the qualitative analysis.
+This is the calibration tool that E-1 and E-5 of the analysis name.
 
 It is ALSO a check: `--assert` (the default) verifies the headline
 incentive invariants hold across the swept grid and exits non-zero if
@@ -44,108 +41,12 @@ import math
 import sys
 from dataclasses import dataclass
 
-# --------------------------------------------------------------------------
-# Cost model constants (order-of-magnitude EVM gas figures; the ENVELOPE,
-# not a deployment's exact calibration).  A deployment recomputes these
-# from its own contracts' gas snapshot (`solidity/.../BenchmarkGas*`).
-# --------------------------------------------------------------------------
-
-GAS_OPEN_CHALLENGE = 150_000   # post bond + open the game
-GAS_BISECT_ROUND = 80_000      # one bisection step (per round, per party)
-GAS_SINGLE_STEP_VERIFY = 350_000  # terminal single-step / SMT cell verify
-TREASURY_SKIM = 0.05           # OQ8: 5% of the slashed bond -> treasury
-WINNER_SHARE = 1.0 - TREASURY_SKIM  # the winner's share of the slashed bond
-
-ETH_USD = 3_000.0              # reference; sweeps are gas-price driven
 GWEI = 1e-9                    # 1 gwei in ETH
-
-
-def usd(eth: float) -> float:
-    return eth * ETH_USD
 
 
 def gas_cost_eth(gas: int, gas_price_gwei: float) -> float:
     """Convert a gas amount at a gas price (gwei) to ETH."""
     return gas * gas_price_gwei * GWEI
-
-
-# --------------------------------------------------------------------------
-# Fault-proof game (IC-1 honest +EV, IC-2 griefing deterrence, IC-3 liveness)
-# --------------------------------------------------------------------------
-
-@dataclass
-class GameOutcome:
-    rounds: int
-    challenger_gas: int
-    defender_gas: int
-    challenger_cost_eth: float
-    defender_cost_eth: float
-    reward_eth: float          # winner's share of the slashed bond
-    honest_net_eth: float      # honest challenger net on a (certain) win
-    frivolous_net_eth: float   # dishonest challenger net on a (certain) loss
-    defender_net_eth: float    # honest defender's net vs a frivolous challenge
-    ic1_ok: bool               # honest challenging is +EV (R >= G_c)
-    ic2_attacker_ok: bool      # frivolous challenging is -EV for the attacker
-    ic2_defender_ok: bool      # defender's recovered share covers its gas
-
-
-def simulate_game(trace_steps: int, bond_eth: float, gas_price_gwei: float) -> GameOutcome:
-    """Model one fault-proof game to resolution.
-
-    The honest party ALWAYS wins (safety theorem
-    `honest_challenger_wins_at_termination`), so win probability is 1
-    and the binding economic conditions are the deterministic
-    cost/reward comparisons below.
-    """
-    rounds = max(1, math.ceil(math.log2(max(2, trace_steps))))
-    # Challenger: open + one bisection move per round + the terminal verify.
-    challenger_gas = GAS_OPEN_CHALLENGE + rounds * GAS_BISECT_ROUND + GAS_SINGLE_STEP_VERIFY
-    # Defender: one bisection response per round.
-    defender_gas = rounds * GAS_BISECT_ROUND
-
-    challenger_cost = gas_cost_eth(challenger_gas, gas_price_gwei)
-    defender_cost = gas_cost_eth(defender_gas, gas_price_gwei)
-    reward = WINNER_SHARE * bond_eth
-
-    # Honest challenger wins: bond returned, plus the winner's share of the
-    # loser's slashed bond, minus the gas played.
-    honest_net = reward - challenger_cost
-    # Dishonest (frivolous) challenger loses: forfeits its whole bond and
-    # still pays its gas.
-    frivolous_net = -(bond_eth + challenger_cost)
-    # Honest defender beating a frivolous challenger: collects the winner's
-    # share of the forfeited bond, minus its own response gas.
-    defender_net = reward - defender_cost
-
-    return GameOutcome(
-        rounds=rounds,
-        challenger_gas=challenger_gas,
-        defender_gas=defender_gas,
-        challenger_cost_eth=challenger_cost,
-        defender_cost_eth=defender_cost,
-        reward_eth=reward,
-        honest_net_eth=honest_net,
-        frivolous_net_eth=frivolous_net,
-        defender_net_eth=defender_net,
-        ic1_ok=honest_net >= 0.0,
-        ic2_attacker_ok=frivolous_net < 0.0,
-        ic2_defender_ok=defender_net >= 0.0,
-    )
-
-
-def min_incentive_compatible_bond(
-    trace_steps: int, gas_price_gwei: float, step_eth: float = 0.005
-) -> float:
-    """Smallest bond (rounded up to `step_eth`) making the game IC-1 AND
-    IC-2-defender compatible at this depth + gas price."""
-    bond = step_eth
-    # Cap the search so a pathological config terminates loudly.
-    while bond <= 100.0:
-        out = simulate_game(trace_steps, bond, gas_price_gwei)
-        if out.ic1_ok and out.ic2_defender_ok and out.ic2_attacker_ok:
-            return bond
-        bond += step_eth
-    return float("inf")
 
 
 # --------------------------------------------------------------------------
@@ -246,128 +147,13 @@ def blocks_until_broke(base_fee_gwei: float, budget_eth: float) -> int:
 # Report
 # --------------------------------------------------------------------------
 
-# Acceptability ceilings and margins.  These are the INDEPENDENT
-# yardsticks the invariant checks measure against — deliberately not
-# derived from the model, so a green run reports that the model's
-# outputs land inside an operator-acceptable envelope rather than
-# merely that the model agrees with itself.
-MAX_DEPLOYABLE_BOND_ETH = 5.0      # a bond above this is not postable in practice
-MIN_DETERRENCE_FRACTION = 0.25     # a frivolous challenger must lose >= 25% of its bond
-
-GAS_PRICES = [5.0, 20.0, 50.0, 100.0]      # gwei
-TRACE_DEPTHS = [256, 4_096, 65_536, 1_048_576]
-BONDS = [0.01, 0.05, 0.1, 0.5, 1.0]        # ETH
-
-
 def fmt_eth(x: float) -> str:
     return f"{x:.4f}"
 
 
-def section_fault_proof() -> bool:
-    ok = True
-    print("## 2. Fault-proof game (IC-1 / IC-2 / IC-3)\n")
-    print("**Challenger L1 gas cost vs the winner's reward share "
-          f"(WINNER_SHARE = {WINNER_SHARE:.2f}, after the {int(TREASURY_SKIM*100)}% "
-          "treasury skim).**\n")
-    print("Min incentive-compatible bond `B` (ETH) such that IC-1 "
-          "(`R ≥ G_c`), IC-2-attacker (`frivolous < 0`), and IC-2-defender "
-          "(`0.95·B ≥ G_d`) ALL hold:\n")
-    header = "| trace steps N | rounds | " + " | ".join(f"{g:g} gwei" for g in GAS_PRICES) + " |"
-    print(header)
-    print("|" + "---|" * (2 + len(GAS_PRICES)))
-    for n in TRACE_DEPTHS:
-        rounds = max(1, math.ceil(math.log2(n)))
-        cells = []
-        for gp in GAS_PRICES:
-            b = min_incentive_compatible_bond(n, gp)
-            cells.append(f"{b:.3f} (${usd(b):,.0f})")
-        print(f"| {n:,} | {rounds} | " + " | ".join(cells) + " |")
-    print()
-
-    # Worked example + IC assertions at a representative operating point.
-    print("**Worked example** — N = 65 536 (16 rounds), B = 0.1 ETH:\n")
-    print("| gas price | challenger G_c | reward R (0.95·B) | honest net | "
-          "frivolous net | defender net |")
-    print("|---|---|---|---|---|---|")
-    for gp in GAS_PRICES:
-        out = simulate_game(65_536, 0.1, gp)
-        print(f"| {gp:g} gwei | {fmt_eth(out.challenger_cost_eth)} | "
-              f"{fmt_eth(out.reward_eth)} | {fmt_eth(out.honest_net_eth)} | "
-              f"{fmt_eth(out.frivolous_net_eth)} | {fmt_eth(out.defender_net_eth)} |")
-    print()
-
-    # Invariants over the WHOLE grid.
-    #
-    # These are deliberately NOT re-derivations of the search's own exit
-    # condition.  `min_incentive_compatible_bond` returns the first bond
-    # at which `ic1_ok and ic2_defender_ok and ic2_attacker_ok` holds, so
-    # re-simulating at that bond and asserting `ic2_attacker_ok` — which
-    # is what this block used to do — is true by construction and would
-    # stay green under any model, including a broken one.  Each check
-    # below can fail for a real reason.
-    prev_bond_by_depth: dict[int, float] = {}
-    for n in TRACE_DEPTHS:
-        for gp in GAS_PRICES:
-            b = min_incentive_compatible_bond(n, gp)
-            if not math.isfinite(b):
-                print(f"  !! IC VIOLATION: no IC-compatible bond at N={n}, {gp} gwei")
-                ok = False
-                continue
-
-            # (1) DEPLOYABILITY CEILING.  An IC-compatible bond that no
-            # operator would post is not a usable parameter.  A bond
-            # above this is a modelling result worth failing on, not a
-            # success.
-            if b > MAX_DEPLOYABLE_BOND_ETH:
-                print(f"  !! BOND UNDEPLOYABLE: {b:.3f} ETH > "
-                      f"{MAX_DEPLOYABLE_BOND_ETH} ETH ceiling at N={n}, {gp} gwei")
-                ok = False
-
-            out = simulate_game(n, b, gp)
-
-            # (2) DETERRENCE HEADROOM.  `ic2_attacker_ok` only asks that
-            # the frivolous attacker's net be non-positive.  A margin of
-            # a few wei is not a deterrent; require the loss to be a
-            # meaningful fraction of the bond the attacker posted.
-            required_loss = MIN_DETERRENCE_FRACTION * b
-            if -out.frivolous_net_eth < required_loss:
-                print(f"  !! DETERRENCE TOO THIN: frivolous net "
-                      f"{out.frivolous_net_eth:+.4f} ETH, needed a loss of at "
-                      f"least {required_loss:.4f} ETH at N={n}, {gp} gwei")
-                ok = False
-
-            # (3) HONEST-PARTY MARGIN.  The honest challenger must not
-            # merely beat the attacker, it must come out ahead in
-            # absolute terms — otherwise nobody challenges and the game
-            # is never played.
-            if out.honest_net_eth <= 0.0:
-                print(f"  !! HONEST CHALLENGE NOT PROFITABLE: "
-                      f"{out.honest_net_eth:+.4f} ETH at N={n}, {gp} gwei")
-                ok = False
-
-            # (4) MONOTONICITY IN GAS PRICE.  Gas is the challenger's
-            # cost, so the bond required to keep the game IC-compatible
-            # must not DECREASE as gas gets more expensive.  A violation
-            # means the cost model is inverted somewhere — a genuine bug
-            # signal that no pass/fail re-derivation would surface.
-            prev = prev_bond_by_depth.get(n)
-            if prev is not None and b < prev - 1e-12:
-                print(f"  !! NON-MONOTONE IN GAS: bond fell from {prev:.3f} to "
-                      f"{b:.3f} ETH at N={n} when gas rose to {gp} gwei")
-                ok = False
-            prev_bond_by_depth[n] = b
-
-    print(f"_IC-1/IC-2 invariants over the {len(TRACE_DEPTHS)}×{len(GAS_PRICES)} "
-          f"grid: {'HELD' if ok else 'VIOLATED'}._\n")
-    print(f"_Checked: deployability (bond ≤ {MAX_DEPLOYABLE_BOND_ETH} ETH), "
-          f"deterrence headroom (≥ {MIN_DETERRENCE_FRACTION:.0%} of bond), "
-          f"honest-party profitability, and monotonicity in gas price._\n")
-    return ok
-
-
 def section_gas_pool() -> bool:
     ok = True
-    print("## 3. Gas-pool reimbursement (IC-6: v1 honour-system vs v2 receipt-verified)\n")
+    print("## 1. Gas-pool reimbursement (IC-6: v1 honour-system vs v2 receipt-verified)\n")
     print("Worst-case pool over-payment over a 30-epoch horizon, 4 claims/epoch, "
           "ETH-leg cap = 0.2 ETH, by the sequencer's real-spend fraction of the cap:\n")
     print("| real spend / cap | v1 worst (cap every claim) | v2 worst (min(cap,spend)) | "
@@ -394,7 +180,7 @@ def section_gas_pool() -> bool:
 
 def section_claims() -> bool:
     ok = True
-    print("## 4. Claims and one-transaction refutations (IC-7)\n")
+    print("## 2. Claims and one-transaction refutations (IC-7)\n")
     print(f"Bond {CLAIM_BOND_ETH:g} ETH; a refutation of {TX_GAS:,} gas, the most a transaction "
           f"may use; {REFUTATIONS_PER_BLOCK} per block, which keeps blocks at their gas target.\n")
 
@@ -455,18 +241,12 @@ def main() -> int:
           "`docs/economic_incentive_analysis.md` (turns its IC conditions into "
           "numbers + a swept envelope).  Figures are order-of-magnitude "
           "ENVELOPES, not a deployment's exact immutable parameters.\n")
-    print(f"Cost model: open={GAS_OPEN_CHALLENGE:,} gas, "
-          f"bisect/round={GAS_BISECT_ROUND:,} gas, "
-          f"single-step verify={GAS_SINGLE_STEP_VERIFY:,} gas, "
-          f"ETH=${ETH_USD:,.0f}, treasury skim={int(TREASURY_SKIM*100)}%.\n")
-
-    results = [section_fault_proof(), section_gas_pool(), section_claims()]
+    results = [section_gas_pool(), section_claims()]
     all_ok = all(results)
 
     print("## Summary\n")
-    print(f"- IC-1/IC-2 (fault-proof game): {'PASS' if results[0] else 'FAIL'}")
-    print(f"- IC-6 (gas-pool v2 ≤ v1):      {'PASS' if results[1] else 'FAIL'}")
-    print(f"- IC-7 (claims and refutations): {'PASS' if results[2] else 'FAIL'}")
+    print(f"- IC-6 (gas-pool v2 ≤ v1):      {'PASS' if results[0] else 'FAIL'}")
+    print(f"- IC-7 (claims and refutations): {'PASS' if results[1] else 'FAIL'}")
     print()
 
     if do_assert and not all_ok:

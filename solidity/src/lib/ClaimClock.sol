@@ -49,6 +49,10 @@ library ClaimClock {
     /// @dev Slots in a segment, after each of which a claim has a root.
     uint256 internal constant SEGMENT_SLOTS = 8;
 
+    /// @dev Slots in a turn.  The log keeps as many positions for it, used or
+    ///      not (Lean's `Governance.slotsPerTurn`).
+    uint256 internal constant TURN_SLOTS = 3272;
+
     /// @dev The first block of a turn, and of a period.
     function turnOpens(uint256 turn) internal pure returns (uint256) {
         return turn * TURN_BLOCKS;
@@ -56,6 +60,11 @@ library ClaimClock {
 
     function periodOpens(uint256 period) internal pure returns (uint256) {
         return period * PERIOD_BLOCKS;
+    }
+
+    /// @dev The block from which nothing enters a turn any more.
+    function turnCloses(uint256 turn) internal pure returns (uint256) {
+        return turnOpens(turn + 1) + CLOSING_BLOCKS;
     }
 
     /// @dev The block from which every turn of a period is closed.

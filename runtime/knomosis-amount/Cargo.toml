@@ -14,8 +14,8 @@
 # the kernel admits — no narrower, and no wider.
 #
 # Lives in its own crate rather than in `knomosis-storage` or
-# `knomosis-cli-common` because BOTH the read side (indexer, gateway,
-# observer — all of which depend on `knomosis-storage`) and the write
+# `knomosis-cli-common` because BOTH the read side (indexer, gateway
+# — which depend on `knomosis-storage`) and the write
 # side (`knomosis-l1-ingest`, `knomosis-host` — which do not) need it.
 # It depends on nothing but the arithmetic engine, so it can sit below
 # every one of them without a cycle.

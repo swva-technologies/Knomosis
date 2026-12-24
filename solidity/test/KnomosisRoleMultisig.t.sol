@@ -3,53 +3,64 @@ pragma solidity 0.8.36;
 
 import {Test} from "forge-std/Test.sol";
 import {KnomosisRoleMultisig} from "src/contracts/KnomosisRoleMultisig.sol";
-import {KnomosisStateRootSubmission} from "src/contracts/KnomosisStateRootSubmission.sol";
+
+/// @notice Something one role may halt and resume.
+contract Switch {
+    error NotOperator();
+    error Unchanged();
+
+    address public immutable operator;
+    bool public halted;
+
+    constructor(address operator_) {
+        operator = operator_;
+    }
+
+    function halt() external {
+        _set(true);
+    }
+
+    function resume() external {
+        _set(false);
+    }
+
+    function _set(bool to) private {
+        if (msg.sender != operator) revert NotOperator();
+        if (halted == to) revert Unchanged();
+        halted = to;
+    }
+}
 
 /// @title KnomosisRoleMultisigTest
 /// @notice BF.3: the M-of-N multisig that holds a reversible emergency
 ///         role.  Constructor hygiene, the selector allow-list, per-calldata
-///         proposals, expiry, revocation, revert bubbling, and the
-///         end-to-end case where the multisig IS a real
-///         `KnomosisStateRootSubmission`'s `submissionBreaker`, so one key
-///         can no longer halt or resume submission.
+///         proposals, expiry, revocation, revert bubbling, and the case
+///         where the multisig is the one operator of its target, so one
+///         key can neither halt nor resume it.
 contract KnomosisRoleMultisigTest is Test {
-    address private constant SEQUENCER = address(0xBEEF);
-    address private constant GAME = address(0xC0DE);
     address private constant STRANGER = address(0xDEAD);
 
     address private constant S1 = address(0x5101);
     address private constant S2 = address(0x5102);
     address private constant S3 = address(0x5103);
 
-    KnomosisStateRootSubmission private registry;
+    Switch private target;
     KnomosisRoleMultisig private ms;
 
     bytes private HALT;
     bytes private RESUME;
 
     function setUp() public {
-        HALT = abi.encodeWithSelector(KnomosisStateRootSubmission.haltSubmissions.selector);
-        RESUME = abi.encodeWithSelector(KnomosisStateRootSubmission.resumeSubmissions.selector);
-        // The registry pins its breaker at construction, so deploy it
+        HALT = abi.encodeWithSelector(Switch.halt.selector);
+        RESUME = abi.encodeWithSelector(Switch.resume.selector);
+        // The target pins its operator at construction, so deploy it
         // against the multisig's predicted address, then the multisig
-        // against the deployed registry (the DeploySepolia order).
+        // against the deployed target (the DeploySepolia order).
         address predMs = vm.computeCreateAddress(address(this), vm.getNonce(address(this)) + 1);
-        registry = new KnomosisStateRootSubmission(
-            1 ether,
-            100,
-            10,
-            5,
-            SEQUENCER,
-            GAME,
-            bytes32(uint256(0xCAFE)),
-            50,
-            bytes32(uint256(0x6E0E515)),
-            1000,
-            predMs
-        );
-        ms = new KnomosisRoleMultisig(address(registry), _breakerSelectors(), _signers(), 2);
+        target = new Switch(predMs);
+        ms = new KnomosisRoleMultisig(address(target), _operatorSelectors(), _signers(), 2);
         assertEq(address(ms), predMs, "multisig prediction");
-        assertEq(registry.submissionBreaker(), address(ms), "multisig holds the role");
+        assertEq(target.operator(), address(ms), "multisig holds the role");
     }
 
     function _signers() private pure returns (address[] memory s) {
@@ -59,14 +70,14 @@ contract KnomosisRoleMultisigTest is Test {
         s[2] = S3;
     }
 
-    function _breakerSelectors() private pure returns (bytes4[] memory sel) {
+    function _operatorSelectors() private pure returns (bytes4[] memory sel) {
         sel = new bytes4[](2);
-        sel[0] = KnomosisStateRootSubmission.haltSubmissions.selector;
-        sel[1] = KnomosisStateRootSubmission.resumeSubmissions.selector;
+        sel[0] = Switch.halt.selector;
+        sel[1] = Switch.resume.selector;
     }
 
     // ------------------------------------------------------------------
-    // End to end: the multisig is the submission breaker
+    // End to end: the multisig operates the target
     // ------------------------------------------------------------------
 
     /// @notice One signer cannot halt; the second confirmation halts in the
@@ -74,34 +85,34 @@ contract KnomosisRoleMultisigTest is Test {
     function test_quorumHaltsAndResumes() public {
         vm.prank(S1);
         ms.confirm(HALT);
-        assertFalse(registry.submissionsHalted(), "one key cannot halt");
+        assertFalse(target.halted(), "one key cannot halt");
         assertEq(ms.confirmations(HALT), 1);
 
         vm.prank(S2);
         ms.confirm(HALT);
-        assertTrue(registry.submissionsHalted(), "quorum halts");
+        assertTrue(target.halted(), "quorum halts");
         assertEq(ms.confirmations(HALT), 0, "executed proposal resets");
 
         vm.prank(S3);
         ms.confirm(RESUME);
-        assertTrue(registry.submissionsHalted(), "one key cannot resume");
+        assertTrue(target.halted(), "one key cannot resume");
         vm.prank(S1);
         ms.confirm(RESUME);
-        assertFalse(registry.submissionsHalted(), "quorum resumes");
+        assertFalse(target.halted(), "quorum resumes");
 
         // The same call can be confirmed again for a later incident.
         vm.prank(S2);
         ms.confirm(HALT);
         vm.prank(S3);
         ms.confirm(HALT);
-        assertTrue(registry.submissionsHalted(), "halt is repeatable");
+        assertTrue(target.halted(), "halt is repeatable");
     }
 
     /// @notice A signer key acting alone on the target is refused there.
     function test_signerCannotCallTargetDirectly() public {
         vm.prank(S1);
-        vm.expectRevert(KnomosisStateRootSubmission.NotSubmissionBreaker.selector);
-        registry.haltSubmissions();
+        vm.expectRevert(Switch.NotOperator.selector);
+        target.halt();
     }
 
     /// @notice The target's revert is bubbled and rolls back the finishing
@@ -113,7 +124,7 @@ contract KnomosisRoleMultisigTest is Test {
         vm.expectRevert(
             abi.encodeWithSelector(
                 KnomosisRoleMultisig.CallFailed.selector,
-                abi.encodeWithSelector(KnomosisStateRootSubmission.HaltStateUnchanged.selector)
+                abi.encodeWithSelector(Switch.Unchanged.selector)
             )
         );
         ms.confirm(RESUME);
@@ -132,7 +143,7 @@ contract KnomosisRoleMultisigTest is Test {
         vm.prank(S2);
         ms.confirm(RESUME);
         // Two signers, but one confirmation per proposal: nothing ran.
-        assertFalse(registry.submissionsHalted(), "HALT still has one confirmation");
+        assertFalse(target.halted(), "HALT still has one confirmation");
         assertEq(ms.confirmations(HALT), 1);
         assertEq(ms.confirmations(RESUME), 1);
     }
@@ -145,12 +156,12 @@ contract KnomosisRoleMultisigTest is Test {
         assertTrue(ms.roundExpired(HALT));
         vm.prank(S2);
         ms.confirm(HALT);
-        assertFalse(registry.submissionsHalted(), "stale + fresh do not combine");
+        assertFalse(target.halted(), "stale + fresh do not combine");
         assertEq(ms.confirmations(HALT), 1, "fresh round holds one");
         assertFalse(ms.hasConfirmed(HALT, S1), "stale confirmation discarded");
         vm.prank(S1);
         ms.confirm(HALT);
-        assertTrue(registry.submissionsHalted(), "fresh quorum executes");
+        assertTrue(target.halted(), "fresh quorum executes");
     }
 
     /// @notice A revoked confirmation does not count.
@@ -162,7 +173,7 @@ contract KnomosisRoleMultisigTest is Test {
         assertEq(ms.confirmations(HALT), 0);
         vm.prank(S2);
         ms.confirm(HALT);
-        assertFalse(registry.submissionsHalted(), "revoked confirmation does not count");
+        assertFalse(target.halted(), "revoked confirmation does not count");
         vm.prank(S3);
         vm.expectRevert(KnomosisRoleMultisig.NothingToRevoke.selector);
         ms.revoke(HALT);
@@ -180,7 +191,7 @@ contract KnomosisRoleMultisigTest is Test {
         vm.expectRevert(KnomosisRoleMultisig.NotSigner.selector);
         ms.confirm(HALT);
 
-        bytes4 getter = bytes4(keccak256("submissionBreaker()"));
+        bytes4 getter = bytes4(keccak256("operator()"));
         bytes memory other = abi.encodeWithSelector(getter);
         vm.prank(S1);
         vm.expectRevert(
@@ -203,64 +214,64 @@ contract KnomosisRoleMultisigTest is Test {
         vm.expectRevert(
             abi.encodeWithSelector(KnomosisRoleMultisig.ThresholdBelowMinimum.selector, 1)
         );
-        new KnomosisRoleMultisig(address(registry), _breakerSelectors(), _signers(), 1);
+        new KnomosisRoleMultisig(address(target), _operatorSelectors(), _signers(), 1);
     }
 
     function test_constructor_refusesUnreachableQuorum() public {
         vm.expectRevert(
             abi.encodeWithSelector(KnomosisRoleMultisig.ThresholdExceedsSignerCount.selector, 4, 3)
         );
-        new KnomosisRoleMultisig(address(registry), _breakerSelectors(), _signers(), 4);
+        new KnomosisRoleMultisig(address(target), _operatorSelectors(), _signers(), 4);
     }
 
     function test_constructor_refusesCodelessOrZeroTarget() public {
         vm.expectRevert(KnomosisRoleMultisig.ZeroTarget.selector);
-        new KnomosisRoleMultisig(address(0), _breakerSelectors(), _signers(), 2);
+        new KnomosisRoleMultisig(address(0), _operatorSelectors(), _signers(), 2);
         vm.expectRevert(KnomosisRoleMultisig.TargetHasNoCode.selector);
-        new KnomosisRoleMultisig(address(0x1234), _breakerSelectors(), _signers(), 2);
+        new KnomosisRoleMultisig(address(0x1234), _operatorSelectors(), _signers(), 2);
     }
 
     function test_constructor_refusesBadSigners() public {
         address[] memory s = _signers();
         s[2] = S1;
         vm.expectRevert(abi.encodeWithSelector(KnomosisRoleMultisig.DuplicateSigner.selector, S1));
-        new KnomosisRoleMultisig(address(registry), _breakerSelectors(), s, 2);
+        new KnomosisRoleMultisig(address(target), _operatorSelectors(), s, 2);
 
         s = _signers();
         s[1] = address(0);
         vm.expectRevert(KnomosisRoleMultisig.ZeroSigner.selector);
-        new KnomosisRoleMultisig(address(registry), _breakerSelectors(), s, 2);
+        new KnomosisRoleMultisig(address(target), _operatorSelectors(), s, 2);
 
         s = _signers();
-        s[0] = address(registry);
+        s[0] = address(target);
         vm.expectRevert(
             abi.encodeWithSelector(
-                KnomosisRoleMultisig.SignerCannotConfirm.selector, address(registry)
+                KnomosisRoleMultisig.SignerCannotConfirm.selector, address(target)
             )
         );
-        new KnomosisRoleMultisig(address(registry), _breakerSelectors(), s, 2);
+        new KnomosisRoleMultisig(address(target), _operatorSelectors(), s, 2);
     }
 
     function test_constructor_refusesBadSelectors() public {
         vm.expectRevert(abi.encodeWithSelector(KnomosisRoleMultisig.BadSelectorCount.selector, 0));
-        new KnomosisRoleMultisig(address(registry), new bytes4[](0), _signers(), 2);
+        new KnomosisRoleMultisig(address(target), new bytes4[](0), _signers(), 2);
 
         bytes4[] memory sel = new bytes4[](2);
-        sel[0] = KnomosisStateRootSubmission.haltSubmissions.selector;
-        sel[1] = KnomosisStateRootSubmission.haltSubmissions.selector;
+        sel[0] = Switch.halt.selector;
+        sel[1] = Switch.halt.selector;
         vm.expectRevert(
             abi.encodeWithSelector(KnomosisRoleMultisig.DuplicateSelector.selector, sel[0])
         );
-        new KnomosisRoleMultisig(address(registry), sel, _signers(), 2);
+        new KnomosisRoleMultisig(address(target), sel, _signers(), 2);
     }
 
     function test_views() public view {
-        assertEq(ms.target(), address(registry));
+        assertEq(ms.target(), address(target));
         assertEq(ms.threshold(), 2);
         assertEq(ms.signerCount(), 3);
         assertEq(ms.signers()[1], S2);
         assertEq(ms.selectors().length, 2);
-        assertTrue(ms.isAllowedSelector(KnomosisStateRootSubmission.haltSubmissions.selector));
+        assertTrue(ms.isAllowedSelector(Switch.halt.selector));
         assertTrue(ms.isSigner(S3));
         assertFalse(ms.isSigner(STRANGER));
     }

@@ -83,8 +83,8 @@
   status: closed
   owner: H
   evidence:
-    - test: runtime/knomosis-faultproof-observer/src/submitter.rs::method_selectors_pinned_against_solidity_abi
-    - file: solidity/scripts/export_method_selectors.py
+    - commit: aa3d952a
+    - note: "The game and its observer are deleted by DG.1c; the test is in the named commit"
 
 - id: A19-B-4b
   source: docs/audits/19-findings-and-followups.md#critical-findings
@@ -569,7 +569,8 @@
   status: closed
   owner: A21
   evidence:
-    - test: solidity/test/KnomosisFaultProofGame.t.sol::test_initiateChallenge_rejects_unanchored_low_commit
+    - commit: aa3d952a
+    - note: "The game and its observer are deleted by DG.1c; the test is in the named commit"
 
 - id: A21-1.2
   source: docs/audits/21-solidity-deep-security-review.md#12-active-game-lock-cleared-under-the-wrong-key
@@ -578,7 +579,8 @@
   status: closed
   owner: A21
   evidence:
-    - test: solidity/test/KnomosisFaultProofGame.t.sol::test_rechallenge_succeeds_after_settled_game_with_reassigned_high
+    - commit: aa3d952a
+    - note: "The game and its observer are deleted by DG.1c; the test is in the named commit"
 
 - id: A21-1.3
   source: docs/audits/21-solidity-deep-security-review.md#13-push-payment-settlement-dos
@@ -587,7 +589,8 @@
   status: closed
   owner: A21
   evidence:
-    - test: solidity/test/KnomosisFaultProofGame.t.sol::test_settlement_not_bricked_by_reverting_treasury
+    - commit: aa3d952a
+    - note: "The game and its observer are deleted by DG.1c; the test is in the named commit"
 
 - id: A21-1.4
   source: docs/audits/21-solidity-deep-security-review.md#14-constructor-does-not-validate-responsetimeout
@@ -596,7 +599,8 @@
   status: closed
   owner: A21
   evidence:
-    - test: solidity/test/KnomosisFaultProofGame.t.sol::test_constructor_rejects_timeout_le_step_interval
+    - commit: aa3d952a
+    - note: "The game and its observer are deleted by DG.1c; the test is in the named commit"
 
 - id: A21-B.1
   source: docs/audits/21-solidity-deep-security-review.md#b1-smt-verifier-omits-the-per-sibling-size-check
@@ -620,7 +624,7 @@
     - file: docs/TRUST_MODEL.md
     - test: solidity/test/KnomosisRoleMultisig.t.sol::test_quorumHaltsAndResumes
     - test: solidity/test/BoldCircuitBreaker.t.sol::test_boldRoles_heldByRoleMultisigs
-    - note: "The BOLD breaker, BOLD admin and submission breaker are M-of-N role multisigs confined to their functions; a real broadcast refuses derived signers; TRUST_MODEL inventories every privileged role"
+    - note: "The BOLD breaker and BOLD admin are M-of-N role multisigs confined to their functions; a real broadcast refuses derived signers; TRUST_MODEL inventories every privileged role"
 
 - id: A21-2.1
   source: docs/audits/21-solidity-deep-security-review.md#21-first-slash-zeroes-the-entire-sequencer-stake
@@ -679,9 +683,8 @@
   status: closed
   owner: EG.3
   evidence:
-    - test: runtime/knomosis-faultproof-observer/src/observer.rs::pivot_dedup_is_per_move_kind_not_per_pivot
     - commit: 5f16eb6
-    - note: "The dedup key is (game_id, MoveKind, pivot_idx); a Respond at a pivot no longer blocks Terminate there"
+    - note: "The game and its observer are deleted by DG.1c; the test is in the named commit"
 
 - id: A22-04
   source: docs/audits/22-full-codebase-sweep.md#verified-findings-verifier-severity-critical-first
@@ -831,10 +834,10 @@
   status: closed
   owner: SB
   evidence:
-    - decl: terminate_ok_requires_authentication
+    - decl: verifierAdmissible_iff
     - commit: e51de36
     - commit: c00c066
-    - note: "The Lean game model carries the batch actions root and refuses an action that does not open against it"
+    - note: "The Lean game model carried the batch actions root; DG.1c deleted it. A refutation reads the action from the blob and checks its signature as the runtime does"
 
 - id: A22-18
   source: docs/audits/22-full-codebase-sweep.md#verified-findings-verifier-severity-critical-first
@@ -843,9 +846,9 @@
   status: closed
   owner: SB
   evidence:
-    - decl: anchored_challenger_wins
+    - decl: osp_adjudicates_runtimeStep
     - commit: e51de36
-    - note: "The terminal step binds the executed action to the disputed log entry through the actions-root anchor"
+    - note: "The game bound its last step to the disputed log entry; DG.1c deleted it. A refutation runs what the slot holds"
 
 - id: A22-19
   source: docs/audits/22-full-codebase-sweep.md#verified-findings-verifier-severity-critical-first
@@ -886,8 +889,8 @@
   status: closed
   owner: EG.3
   evidence:
-    - test: runtime/knomosis-faultproof-observer/src/observer.rs::an_owed_move_is_played_with_no_event_to_react_to
-    - note: "An owed move is played with no opponent event to react to"
+    - commit: aa3d952a
+    - note: "The game and its observer are deleted by DG.1c; the test is in the named commit"
 
 - id: A22-23
   source: docs/audits/22-full-codebase-sweep.md#verified-findings-verifier-severity-critical-first
@@ -896,8 +899,8 @@
   status: closed
   owner: EG.3
   evidence:
-    - test: runtime/knomosis-faultproof-observer/src/observer.rs::a_failed_broadcast_does_not_consume_the_move
-    - note: "A failed broadcast is retried on the next iteration under a bounded retry budget"
+    - commit: aa3d952a
+    - note: "The game and its observer are deleted by DG.1c; the test is in the named commit"
 
 - id: A22-24
   source: docs/audits/22-full-codebase-sweep.md#verified-findings-verifier-severity-critical-first
@@ -906,8 +909,7 @@
   status: open
   owner: DG.4b
   evidence:
-    - test: runtime/knomosis-faultproof-observer/src/observer.rs::our_own_lapsed_deadline_is_never_claimed
-    - note: "Timeout claims are closed (turn_deadline, sweep_timeout_claims). Still open: the loop never calls check_inclusion or escalate_for_deadline, so a stuck move is neither detected nor re-priced; DG.4b's watcher owns it"
+    - note: "The game had deadlines to miss; it is deleted by DG.1c and a refutation has none. Still open: nothing yet watches the claim chain, checks that its transaction was included or re-prices a stuck one; DG.4b owns it. The deleted observer's transaction sender, runtime/knomosis-faultproof-observer at commit ff6b6a2a, is its starting point"
 
 - id: A22-25
   source: docs/audits/22-full-codebase-sweep.md#verified-findings-verifier-severity-critical-first
@@ -1012,9 +1014,8 @@
   status: closed
   owner: SB
   evidence:
-    - file: LegalKernel/FaultProof/Game.lean
     - commit: e51de36
-    - note: "applyTransition rejects step.l2LogIndex != gs.range.high.idx alongside the pre-state check"
+    - note: "The game took the index from its own range. The game is deleted by DG.1c; the refuter derives the index from the turn and the segment"
 
 - id: A22-35
   source: docs/audits/22-full-codebase-sweep.md#verified-findings-verifier-severity-critical-first
@@ -1023,9 +1024,8 @@
   status: closed
   owner: SB
   evidence:
-    - file: LegalKernel/FaultProof/Game.lean
     - commit: e51de36
-    - note: "Same guard as the previous entry"
+    - note: "The game took the index from its own range. The game is deleted by DG.1c; the refuter derives the index from the turn and the segment"
 
 - id: A22-36
   source: docs/audits/22-full-codebase-sweep.md#verified-findings-verifier-severity-critical-first
@@ -1319,11 +1319,11 @@
   source: docs/audits/22-full-codebase-sweep.md#second-verification-pass--the-remainder
   title: "`terminateOnSingleStep` omits the turn-deadline check that every other move enforces"
   severity: informational
-  status: open
+  status: closed
   owner: DG.1c
   evidence:
-    - file: solidity/src/contracts/KnomosisFaultProofGame.sol
-    - note: "Informational: terminate has no deadline check but only the sequencer can call it and it settles on the merits; DG.1c deletes the contract"
+    - commit: aa3d952a
+    - note: "DG.1c deleted the contract"
 
 - id: A22-64
   source: docs/audits/22-full-codebase-sweep.md#second-verification-pass--the-remainder
@@ -1406,9 +1406,8 @@
   status: closed
   owner: GM.3
   evidence:
-    - test: solidity/test/KnomosisFaultProofGame.t.sol::test_terminate_withdraw_honest_sequencer_wins
-    - file: LegalKernel/FaultProof/Game.lean
-    - note: "Found while composing the verifier's soundness with the runtime's replay (GM.3). The contract and the Lean model both pass `low.idx`, the index the entry's leaf opens at"
+    - commit: aa3d952a
+    - note: "Found while composing the verifier's soundness with the runtime's replay (GM.3). The game and its observer are deleted by DG.1c; the test is in the named commit"
 
 - id: REM-05
   source: docs/planning/remediation_plan.md
@@ -1439,14 +1438,13 @@
   source: docs/planning/remediation_plan.md
   title: "The L1 step verifier reverts on inputs it should refuse: unsupported action kinds, action fields of the wrong length and signatures that are not 65 bytes; for the opaque kinds it applies malformed contents that the Lean decoder rejects"
   severity: major
-  status: open
+  status: closed
   owner: DG.1c
   evidence:
     - file: solidity/src/lib/StepWrites.sol
     - file: solidity/src/lib/SignInput.sol
-    - file: solidity/src/lib/ActionsRoot.sol
     - test: solidity/test/RefutedSegments.t.sol::test_generated_segments_match_lean
-    - note: "Found by the 2026-12-22 refutation trial: 233 of the 256 kind bytes, short fields and over-long fields were run; the signature length and the opaque kinds were read, not run. A revert hides a false root under one-transaction refutation. AD.2c decides every slot by one total function in Lean, SlotReader.sol reads any bytes without reverting, and KnomosisRefuter (DG.1b) runs only what it yields; random segments with malformed slots agree with Lean. Open until DG.1c deletes the game, which still calls the step verifier with whatever was committed"
+    - note: "Found by the 2026-12-22 refutation trial: 233 of the 256 kind bytes, short fields and over-long fields were run; the signature length and the opaque kinds were read, not run. A revert hides a false root under one-transaction refutation. AD.2c decides every slot by one total function in Lean, SlotReader.sol reads any bytes without reverting, and KnomosisRefuter (DG.1b) runs only what it yields; random segments with malformed slots agree with Lean. DG.1c deleted the game, the one caller that passed the step verifier whatever was committed"
 
 - id: REM-08
   source: docs/planning/remediation_plan.md
@@ -1603,6 +1601,5 @@
   status: closed
   owner: GM.3
   evidence:
-    - decl: honest_challenger_wins_against_invalid_state_root_witness
-    - decl: terminate_ok_requires_authentication_witness
-    - decl: anchored_challenger_wins_witness
+    - commit: aa3d952a
+    - note: "GM.3 witnessed all three; DG.1c deleted the theorems with the game"

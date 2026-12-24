@@ -75,8 +75,7 @@ fn end_to_end_persistence() {
 /// means a snapshot held across a writer's update simply
 /// blocks the writer until the snapshot drops.  True
 /// concurrent-reader-vs-writer would require a connection-pool
-/// refactor (planned for knomosis-faultproof-observer's
-/// long-snapshot use case).
+/// refactor.
 #[test]
 fn contention_no_torn_reads() {
     let dir = tempfile::tempdir().unwrap();
@@ -144,9 +143,9 @@ fn contention_no_torn_reads() {
 ///
 /// We open TWO SqliteStorage instances on the SAME database
 /// file (each holds its own connection — the single-mutex
-/// serialisation is per-instance).  This simulates a future
-/// knomosis-faultproof-observer (separate process) reading while
-/// knomosis-indexer writes.
+/// serialisation is per-instance).  This simulates
+/// `knomosis-gateway` (separate process) reading while
+/// `knomosis-indexer` writes.
 #[test]
 fn snapshot_pins_wal_state_across_connections() {
     let dir = tempfile::tempdir().unwrap();

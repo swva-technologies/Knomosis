@@ -12,10 +12,6 @@ import {KnomosisDisputeVerifier} from "src/contracts/KnomosisDisputeVerifier.sol
 import {KnomosisSequencerStake} from "src/contracts/KnomosisSequencerStake.sol";
 import {KnomosisAmmDisasterRecoveryMultisig} from
     "src/contracts/KnomosisAmmDisasterRecoveryMultisig.sol";
-import {KnomosisStateRootSubmission} from "src/contracts/KnomosisStateRootSubmission.sol";
-import {KnomosisDisputeVerifierV2} from "src/contracts/KnomosisDisputeVerifierV2.sol";
-import {KnomosisFaultProofGame} from "src/contracts/KnomosisFaultProofGame.sol";
-import {KnomosisFaultProofMigration} from "src/contracts/KnomosisFaultProofMigration.sol";
 
 /// @title ConstructorHardeningTest
 /// @notice Negative-path coverage for the constructor-input hardening added
@@ -25,11 +21,6 @@ import {KnomosisFaultProofMigration} from "src/contracts/KnomosisFaultProofMigra
 ///         `script/DeploySepolia.s.sol` + the per-contract suites; these tests
 ///         assert the guards reject the misconfiguration they were added for.
 contract ConstructorHardeningTest is Test {
-    /// @dev The EG.2 submission-breaker role.  A literal distinct
-    ///      from every sequencer in these fixtures: the constructor
-    ///      refuses a breaker equal to the sequencer.
-    address internal constant BREAKER = address(0xB4EA4E4);
-
     address internal constant BURN = address(0xdEaD);
 
     /// @dev Place minimal (1-byte) runtime code at `a` so `a.code.length > 0`.
@@ -68,7 +59,6 @@ contract ConstructorHardeningTest is Test {
             enableLiquityAutoCircuitTrigger: false,
             ammSeedRatioBps: 0,
             ammDisasterRecovery: address(0),
-            faultProofRollbackAuthority: address(0),
             erc20ResourceIds: new uint64[](0),
             erc20TokenAddrs: new address[](0)
         });
@@ -147,119 +137,5 @@ contract ConstructorHardeningTest is Test {
         s[2] = address(0xD3);
         vm.expectRevert(KnomosisAmmDisasterRecoveryMultisig.BridgeHasNoCode.selector);
         new KnomosisAmmDisasterRecoveryMultisig(address(0xB0B), s, 3); // codeless bridge
-    }
-
-    // ---- KnomosisStateRootSubmission: SequencerIsFaultProofGame ---------
-
-    function test_state_root_rejects_sequencer_equals_game() public {
-        address same = address(0x5A3E);
-        vm.expectRevert(KnomosisStateRootSubmission.SequencerIsFaultProofGame.selector);
-        new KnomosisStateRootSubmission(
-            1 ether, 216_000, 100, 100, same, same, keccak256("dep"), 216_000,
-            keccak256("genesis"), 65_536,
-            BREAKER);
-    }
-
-    // ---- KnomosisStateRootSubmission: the submission breaker (EG.2) -----
-
-    /// @notice A zero breaker is refused.  Without it the halt would
-    ///         be a one-way door: nothing could ever clear one, and
-    ///         `haltSubmissions` would brick the chain rather than
-    ///         pause it.
-    function test_state_root_rejects_zero_breaker() public {
-        vm.expectRevert(KnomosisStateRootSubmission.ZeroAddress.selector);
-        new KnomosisStateRootSubmission(
-            1 ether, 216_000, 100, 100, address(0x5E9), address(0x6A3E),
-            keccak256("dep"), 216_000, keccak256("genesis"), 65_536,
-            address(0));
-    }
-
-    /// @notice A breaker equal to the sequencer is refused.
-    /// @dev    The load-bearing one.  A halt is reached on suspicion
-    ///         of the SEQUENCER at least as often as for its benefit,
-    ///         so a sequencer able to clear its own halt makes the
-    ///         breaker decorative — it could resume and keep
-    ///         submitting the moment it was stopped.
-    function test_state_root_rejects_breaker_equals_sequencer() public {
-        address seq = address(0x5E9);
-        vm.expectRevert(KnomosisStateRootSubmission.BreakerIsSequencer.selector);
-        new KnomosisStateRootSubmission(
-            1 ether, 216_000, 100, 100, seq, address(0x6A3E),
-            keccak256("dep"), 216_000, keccak256("genesis"), 65_536,
-            seq);
-    }
-
-    // ---- KnomosisStateRootSubmission: SB batching parameters ------------
-
-    function test_state_root_rejects_zero_genesis_commit() public {
-        vm.expectRevert(KnomosisStateRootSubmission.ZeroGenesisCommit.selector);
-        new KnomosisStateRootSubmission(
-            1 ether, 216_000, 100, 100, address(0x5E9), address(0x6A3E),
-            keccak256("dep"), 216_000, bytes32(0), 65_536,
-            BREAKER);
-    }
-
-    function test_state_root_rejects_zero_batch_cap() public {
-        vm.expectRevert(KnomosisStateRootSubmission.BatchTooLarge.selector);
-        new KnomosisStateRootSubmission(
-            1 ether, 216_000, 100, 100, address(0x5E9), address(0x6A3E),
-            keccak256("dep"), 216_000, keccak256("genesis"), 0,
-            BREAKER);
-    }
-
-    // ---- KnomosisDisputeVerifierV2: zero sequencerStake / attestor ------
-
-    function _v2(address seqStake, address attestor) internal {
-        address[] memory adj = new address[](1);
-        adj[0] = address(0xAD1);
-        new KnomosisDisputeVerifierV2(
-            address(0x6A),   // faultProofGame (non-zero; forward ref, no code-check)
-            address(0x5B),   // stateRootSubmission
-            adj,
-            1,               // quorum
-            address(0xB1),   // bridge
-            seqStake,
-            attestor,
-            keccak256("dep")
-        );
-    }
-
-    function test_v2_rejects_zero_sequencer_stake() public {
-        vm.expectRevert(KnomosisDisputeVerifierV2.ZeroAddress.selector);
-        _v2(address(0), address(0xA77E5));
-    }
-
-    function test_v2_rejects_zero_attestor() public {
-        vm.expectRevert(KnomosisDisputeVerifierV2.ZeroAddress.selector);
-        _v2(address(0x5B), address(0));
-    }
-
-    // ---- KnomosisFaultProofGame: InvalidBondConfig ---------------------
-
-    function test_game_rejects_zero_challenge_bond() public {
-        // stepVM + submission must be code-bearing (their code-checks precede
-        // the bond check); the timeout must exceed the step interval.
-        address stepVM = _code(address(0x57E9)); // stepVM (code-bearing)
-        address submission = _code(address(0x5AB)); // stateRootSubmission (code-bearing)
-        vm.expectRevert(KnomosisFaultProofGame.InvalidBondConfig.selector);
-        new KnomosisFaultProofGame(
-            100,             // bisectionResponseTimeout
-            0,               // minChallengeBond == 0 -> InvalidBondConfig
-            5,               // minBisectionStepInterval
-            address(0x7EA5), // treasury
-            stepVM,
-            submission, address(0)
-        );
-    }
-
-    // ---- KnomosisFaultProofMigration: ZeroDeploymentId -----------------
-
-    function test_fault_proof_migration_rejects_zero_deployment_id() public {
-        // Distinct non-zero predecessor/successor; the ZeroDeploymentId guard
-        // fires before the successor-code / predecessor-consent checks.
-        vm.expectRevert(KnomosisFaultProofMigration.ZeroDeploymentId.selector);
-        new KnomosisFaultProofMigration(
-            216_000, address(0x1), address(0x2), keccak256("h"), 1, bytes32(0)
-        );
     }
 }

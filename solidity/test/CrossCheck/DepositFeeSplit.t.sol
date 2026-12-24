@@ -158,7 +158,6 @@ contract DepositFeeSplitCrossCheck is CrossCheckFramework, DepositEventDecoder, 
                 enableLiquityAutoCircuitTrigger: false,
                 ammSeedRatioBps: ammSeedRatioBps,
                 ammDisasterRecovery: address(0xA33D6),
-                faultProofRollbackAuthority: address(0),
                 erc20ResourceIds: new uint64[](0),
                 erc20TokenAddrs: new address[](0)
             })

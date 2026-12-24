@@ -215,11 +215,9 @@ name the precise swap-points and consuming theorems.
     because L1 redemption is itself an L1 transaction subject
     to the same re-org window; but it can cause the sequencer
     to attest contradictory state roots in the post-re-org
-    timeline.  The operator runbook
-    (`docs/fault_proof_runbook.md` §7) covers the recovery
-    path; the Workstream-H fault-proof game is the long-term
-    defence (challengers force the sequencer to either repair
-    or accept a slash).
+    timeline.  A claim of state roots
+    names the L1 block it was made against, so a re-org that
+    changes the data removes the claim with it.
 
 #### TA-2.4 Solidity-contract correctness
 
@@ -255,12 +253,8 @@ name the precise swap-points and consuming theorems.
   * **Originating workstream.**  Workstream E (Solidity
     contracts); ratified by Workstream F (cross-stack).
   * **Failure mode.**  A bug in a deployed contract is
-    addressed by:
-      - For the v1 contracts, deploying a successor and using
-        `KnomosisMigration.activate()` to retire the predecessor.
-      - For the v2 (Workstream-H) contracts,
-        `KnomosisFaultProofMigration.activate()` retires the v1
-        suite and activates the v2 quartet.
+    addressed by deploying a successor and using
+    `KnomosisMigration.activate()` to retire the predecessor.
     There is **no in-place upgrade path**; the immutability
     discipline is load-bearing.
 

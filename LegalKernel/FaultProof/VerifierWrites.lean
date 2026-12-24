@@ -46,10 +46,8 @@ it is the largest remaining piece of the state-root swap.
       * **The precondition is evaluated, not asserted.**  `step_impl`
         is `if pre then apply_impl else id`, so a failing precondition
         advances no balance and the cells keep their pre-values.  The
-        handlers revert instead, and a revert is not a verdict — the
-        terminal step is callable only by whoever's turn it is, so any
-        reverting input costs the responsible party the game by
-        timeout, and the turn can land on the challenger.
+        contract does the same: a revert would be no answer, and a false
+        root over such a step could not be refuted.
       * **The reader is partial.**  A cell the bundle does not open is
         not a zero balance; `none` in, `none` out, so a responder
         cannot omit an opening and get a value of their choosing.
@@ -259,12 +257,8 @@ handlers do not.
 
 **The precondition is evaluated, not asserted.**  `step_impl` is
 `if pre then apply_impl else id`, so an action whose precondition fails
-advances no balance and its cells keep their pre-values.  The handlers
-REVERT instead (`InsufficientBalance`), and a revert is not a verdict:
-the terminal step is callable only by whoever's turn it is, so any
-reverting input costs the responsible party the game by timeout — and
-the turn can land on the challenger.  Returning the pre-values is the
-mirror of `step_impl` and removes the weapon.
+advances no balance and its cells keep their pre-values.  A revert would
+be no answer: a false root over such a step could not be refuted.
 
 **The reader is partial.**  A cell the bundle does not carry is not a
 zero balance; it is a cell the verifier cannot see, and deriving from

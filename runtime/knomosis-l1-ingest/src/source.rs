@@ -401,12 +401,8 @@ pub mod json_rpc {
         }
 
         /// Public escape hatch around [`Self::rpc_call`].  Exposed so
-        /// downstream crates (notably `knomosis-faultproof-observer`'s
-        /// JSON-RPC submitter) can re-use this client's audited
-        /// transport layer for arbitrary Ethereum JSON-RPC methods
-        /// (`eth_sendRawTransaction`, `eth_estimateGas`,
-        /// `eth_feeHistory`, `eth_getTransactionReceipt`, etc.)
-        /// rather than re-implementing the HTTP/1.1 client.  The
+        /// [`crate::receipt_verifier`] can re-use this client's
+        /// transport for `eth_getTransactionReceipt`.  The
         /// private `rpc_call` keeps its narrow internal contract;
         /// this wrapper converts the internal `RpcError` to the
         /// public [`SourceError`].

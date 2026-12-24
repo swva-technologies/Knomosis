@@ -39,8 +39,8 @@
 //!     realised at the intra-process level (we serialise
 //!     everything through a single Mutex<Connection>); WAL is
 //!     enabled primarily for crash recovery and to make
-//!     multi-process file sharing safe (e.g., a future
-//!     knomosis-faultproof-observer reading the same file).
+//!     multi-process file sharing safe (e.g.,
+//!     `knomosis-gateway` reading the indexer's file).
 //!   * `synchronous = NORMAL` — fsync on each transaction boundary
 //!     (matches the SQLite default for WAL).  Operators wanting
 //!     `synchronous = FULL` (fsync on every page write) override via
@@ -66,8 +66,7 @@
 //!
 //! This is correct for knomosis-indexer's single-thread,
 //! short-transaction pattern.  Workstreams that need true
-//! reader/writer concurrency (e.g., a future
-//! knomosis-faultproof-observer holding a snapshot for hours) need
+//! reader/writer concurrency need
 //! either a connection-pool refactor OR a separate
 //! `SqliteStorage` opened against the same database file (each
 //! holds its own connection — SQLite's WAL mode handles

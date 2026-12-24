@@ -24,15 +24,6 @@
 //! `O(1)` extend/truncate operations plus `O(window)` re-org
 //! walks — the right shape for the workload.
 //!
-//! ## Shared-with-RH-G note
-//!
-//! The plan §RH-B.4 / §RH-G.2 explicitly recommends sharing this
-//! module across RH-B (L1 ingestor) and RH-G (fault-proof
-//! observer).  The data structure is intentionally generic over
-//! the consumer; future RH-G work will dev-dep on this crate (or
-//! `knomosis-cli-common` if we choose to move the module there in a
-//! follow-up).
-
 use std::collections::VecDeque;
 
 use crate::events::TopicHash;
@@ -129,8 +120,6 @@ pub enum AdvanceOutcome {
 ///   * [`Self::advance`] — feed an incoming block; returns
 ///     `AdvanceOutcome` or `ReorgError`.
 ///   * [`Self::head`] — peek at the current head (highest block).
-///   * [`Self::contains_hash`] — check whether `hash` is in the
-///     window.
 #[derive(Clone, Debug)]
 pub struct ReorgWindow {
     capacity: usize,
@@ -204,29 +193,6 @@ impl ReorgWindow {
     #[must_use]
     pub fn tail(&self) -> Option<BlockHeader> {
         self.buffer.front().copied()
-    }
-
-    /// `true` iff `hash` matches any cached block's hash.
-    #[must_use]
-    pub fn contains_hash(&self, hash: &TopicHash) -> bool {
-        self.buffer.iter().any(|h| &h.hash == hash)
-    }
-
-    /// Iterate the window's headers in ascending block-number
-    /// order (tail-to-head).  Used by downstream consumers
-    /// (e.g., the knomosis-faultproof-observer's persistence
-    /// layer) to snapshot the window for restart-time
-    /// resume.  Available since knomosis-l1-ingest v0.2.4.
-    pub fn iter(&self) -> impl Iterator<Item = &BlockHeader> {
-        self.buffer.iter()
-    }
-
-    /// Collect the window into a `Vec<BlockHeader>` for
-    /// serialisation / snapshotting.  Convenience over
-    /// `iter().copied().collect()`.
-    #[must_use]
-    pub fn to_vec(&self) -> Vec<BlockHeader> {
-        self.buffer.iter().copied().collect()
     }
 
     /// Feed an incoming block.  Returns:
@@ -408,18 +374,6 @@ mod tests {
         // Window now holds blocks 102 and 103.
         assert_eq!(w.tail().unwrap().number, 102);
         assert_eq!(w.head().unwrap().number, 103);
-    }
-
-    /// `contains_hash` finds cached headers.
-    #[test]
-    fn contains_hash() {
-        let mut w = ReorgWindow::new(4);
-        let chain = linear_chain(3, 100, 1);
-        for h in &chain {
-            w.advance(*h).unwrap();
-        }
-        assert!(w.contains_hash(&chain[1].hash));
-        assert!(!w.contains_hash(&[0xff; 32]));
     }
 
     /// A gap in block numbers returns `NonMonotone`.
@@ -705,37 +659,5 @@ mod tests {
         };
         let err = w.advance(orphan).unwrap_err();
         assert!(matches!(err, ReorgError::DeepReorg { .. }));
-    }
-
-    /// `iter()` returns headers in ascending block-number order.
-    #[test]
-    fn iter_returns_ascending_order() {
-        let mut w = ReorgWindow::new(4);
-        let chain = linear_chain(3, 100, 1);
-        for h in &chain {
-            w.advance(*h).unwrap();
-        }
-        let collected: Vec<u64> = w.iter().map(|h| h.number).collect();
-        assert_eq!(collected, vec![100, 101, 102]);
-    }
-
-    /// `to_vec()` produces the same ordering as `iter()`.
-    #[test]
-    fn to_vec_matches_iter() {
-        let mut w = ReorgWindow::new(4);
-        let chain = linear_chain(3, 100, 1);
-        for h in &chain {
-            w.advance(*h).unwrap();
-        }
-        let v = w.to_vec();
-        let i: Vec<BlockHeader> = w.iter().copied().collect();
-        assert_eq!(v, i);
-    }
-
-    /// `to_vec()` on an empty window returns an empty `Vec`.
-    #[test]
-    fn to_vec_empty_window() {
-        let w = ReorgWindow::new(4);
-        assert!(w.to_vec().is_empty());
     }
 }

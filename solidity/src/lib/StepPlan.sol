@@ -144,11 +144,9 @@ library StepPlan {
     ///         than asserting it: `step_impl` is
     ///         `if pre then apply_impl else id`, so an action whose
     ///         precondition fails advances no balance and its cells
-    ///         keep their pre-values.  Reverting instead would not be a
-    ///         verdict — the terminal step is callable only by whoever's
-    ///         turn it is, so any reverting input costs the responsible
-    ///         party the game by timeout, and the turn can land on the
-    ///         challenger.
+    ///         keep their pre-values.  A revert would be no
+    ///         answer: a false root over such a step could not be
+    ///         refuted.
     ///
     /// @param  pre0 the PRE-STATE value of write-set cell 0.
     /// @param  pre1 the PRE-STATE value of write-set cell 1 (zero when

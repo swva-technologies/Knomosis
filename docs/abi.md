@@ -88,7 +88,7 @@ the cited Lean / Solidity / Rust code; this document tracks it.
 > balances differed by exactly `2^64` produced byte-identical
 > encodings, and `commitState` hashes exactly those bytes, so they
 > shared one L1 state root.  The commitment stopped binding the
-> balance ledger — the assumption the bisection game rests on.
+> balance ledger — the assumption a refutation rests on.
 >
 > **What did NOT move.**  Identifiers (`ActorId`, `ResourceId`,
 > `DepositId`, `WithdrawalId`), log indices, nonces, constructor tags,
@@ -252,10 +252,9 @@ Encoded as the concatenation of:
      65-byte Ethereum WIRE signature `(r ‖ s ‖ v)` — low-s `(r, s)`
      plus the recovery byte `v ∈ {27, 28}` (§7.1).  The CBE layer
      itself is length-agnostic (a deployment supplying a different
-     `Verify` adaptor may carry a different width), but the batch
-     actions-root leaf (§15) and the L1 fault-proof game bind the
-     65-byte width, so an EVM-adjudicated deployment uses exactly
-     this form.
+     `Verify` adaptor may carry a different width), but a slot read on
+     L1 holds exactly 65 bytes, so an EVM-adjudicated deployment uses
+     exactly this form.
 
 ## 5. The `Action` CBE Encoding
 
@@ -748,8 +747,7 @@ sig    := (r ‖ s ‖ v)          -- 65 bytes: 32 + 32 + 1
     RECOVERY — `recover(digest, r, s, v)` must equal the presented
     33-byte SEC1-compressed key — so a signature whose `v` names
     the wrong candidate point is refused off-chain exactly as L1
-    `ecrecover` would refuse it at the fault-proof game's terminal
-    step.  A signer whose low-s normalisation negates `s` flips the
+    `ecrecover` would refuse it when the slot is run.  A signer whose low-s normalisation negates `s` flips the
     recovery parity in lockstep (`knomosis-l1-ingest`'s
     `BridgeActorKey::sign_prehash`).
   * The adaptor hashes the message's bytes ITSELF (no
@@ -782,10 +780,8 @@ knomosis [GLOBAL_FLAGS] bootstrap               LOG
 knomosis [GLOBAL_FLAGS] snapshot                LOG SNAP_PATH
 knomosis [GLOBAL_FLAGS] withdrawal-proof        SNAP_PATH ID
 knomosis [GLOBAL_FLAGS] replay-up-to            LOG IDX
-knomosis [GLOBAL_FLAGS] export-terminate-bundle LOG IDX [PREV_END END]
-knomosis [GLOBAL_FLAGS] export-batch            LOG PREV_END END
-knomosis [GLOBAL_FLAGS] export-action-proof     LOG PREV_END END IDX
 knomosis [GLOBAL_FLAGS] extract-events          --log LOG
+knomosis [GLOBAL_FLAGS] genesis-root
 knomosis gas-pool-demo
 knomosis help
 ```
@@ -862,14 +858,7 @@ Argument semantics:
   * `SNAP_PATH`  — path to write or read the `Snapshot` encoding.
   * `ID`         — a `WithdrawalId` (Nat) to look up in the
                    snapshot's `bridge.pending` map (Workstream D.2).
-  * `IDX`        — a `LogIndex` (Nat) for `replay-up-to`,
-                   `export-terminate-bundle`,
-                   and `export-action-proof`.
-  * `PREV_END` / `END` — the batch bounds: the batch covers log
-                   entries `[PREV_END, END)` (Workstream SB).  Used
-                   by `export-batch`, `export-action-proof`, and the
-                   optional 4-arg batch-binding arity of
-                   `export-terminate-bundle`.
+  * `IDX`        — a `LogIndex` (Nat) for `replay-up-to`.
 
 Exit codes:
 
@@ -887,12 +876,13 @@ Output format (stdout):
     one-line status descriptor, `hash: <implementation-identifier>`,
     `hash-grade: <production|fallback>`.
   * `knomosis replay-up-to` — replays only the first `IDX` log
-    entries and prints the **fault-proof extended-state commitment**
-    (`FaultProof.commitExtendedState`, 64 hex chars) of that prefix —
-    the canonical commit the observer's truth oracle defends, and the
-    `postStateHash` of entry `IDX - 1`.
-  * `knomosis export-terminate-bundle` (Workstream H) — emits the
-    fault-proof terminate bundle at log index `IDX`.
+    entries and prints the state root
+    (`FaultProof.commitExtendedState`, 64 hex chars) of that prefix,
+    which is the `postStateHash` of entry `IDX - 1`.
+  * `knomosis genesis-root` — the state root before the first action
+    under the given genesis flags, as `0x` and 64 hex chars: the claim
+    chain's `KNOMOSIS_GENESIS_STATE_COMMIT`.  Exit 1 on the fallback
+    hash unless `--allow-fallback-hash` is given.
   * `knomosis extract-events` (RH-D / GP.6.3) — reads `LogEntry`
     frames from **stdin** (the `--log` path is used only for sidecar
     consistency checks, not as the event source) and writes the
@@ -960,9 +950,6 @@ the client must drain.
 |---|---|---|
 | `0` submit | CBE `SignedAction` | empty; the entry is on disk |
 | `1` state root | `IDX` | the output of `replay-up-to` |
-| `2` terminate bundle | `IDX`, or `IDX PREV_END END` | the output of `export-terminate-bundle` |
-| `3` batch export | `PREV_END END` | the output of `export-batch` |
-| `4` action proof | `PREV_END END IDX` | the output of `export-action-proof` |
 
 A reply is one status byte, then UTF-8 text: `0` success, `1` refused,
 `2` malformed request.  A refused submission's text is
@@ -1283,7 +1270,7 @@ life of a log:
     and the `knomosis-host` daemon both accept the flags;
     the binary threads them through every log-touching subcommand
     (`serve` / `replay` / `bootstrap` / `snapshot` / `replay-up-to` /
-    `export-terminate-bundle` / `export-batch` / `extract-events`).
+    `extract-events`).
   * **`<LOG>.gaspoolcfg` sidecar.**  When the gas pool is enabled, the
     `knomosis` binary writes a one-line sidecar next to the log on
     first successful bootstrap:
@@ -2424,10 +2411,9 @@ the fallback warning or fail-fast.
 ## 13. Solidity-side ABI surface (Workstream E)
 
 Workstream E ships the L1 Solidity mirror of the kernel as the
-first five of what are now eleven immutable contracts under
-`solidity/src/contracts/` — the Workstream-E five documented
-here, the Workstream-H/SB fault-proof five (§15.1), and the
-GP.11.10 `KnomosisAmmDisasterRecoveryMultisig` (the single-purpose
+immutable contracts of `solidity/src/contracts/`: the Workstream-E
+five documented here, the contracts for actions, claims and
+refutations (§15), and the GP.11.10 `KnomosisAmmDisasterRecoveryMultisig` (the single-purpose
 3-of-N reference multisig behind `emergencyDisableAmm`).  Each
 contract's external ABI is its public Solidity interface
 (`solidity/src/interfaces/IKnomosis*.sol`); the integration plan
@@ -2723,17 +2709,17 @@ should pick deployment-specific salts (e.g.
   * `LegalKernel/Runtime/Snapshot.lean` — snapshot format.
   * `solidity/README.md` — Workstream E developer guide.
   * `solidity/src/contracts/*.sol` — the immutable Solidity
-    contracts: the Workstream-E five (E.1 – E.5), the
-    Workstream-H/SB fault-proof five (§15.1),
+    contracts: the Workstream-E five (E.1 – E.5),
     `KnomosisAmmDisasterRecoveryMultisig` (GP.11.10),
     `KnomosisRoleMultisig`, `BlobActionSource`, which reads slots out
     of blobs, `KnomosisAdmission`, which judges an action,
+    `KnomosisInbox`, which records what was posted,
     `KnomosisClaimChain`, which settles state roots, and
     `KnomosisRefuter`, which re-runs a disputed segment
     (`docs/planning/refutation_protocol_design.md`).
   * `solidity/src/lib/*.sol` — the cross-cutting libraries:
-    `ActionSignature`, `ActionsRoot`, `Admission`, `AmmMath`, `BlobDomain`, `CBEDecode`, `CBEEncode`, `CellOpening`,
-    `ClaimClock`, `CREATE3`, `ElementOpening`, `KnomosisEip712`, `KzgSetup`, `LedgerAction`, `LogChain`,
+    `ActionSignature`, `Admission`, `AmmMath`, `BlobDomain`, `CBEDecode`, `CBEEncode`, `CellOpening`,
+    `ClaimClock`, `CREATE3`, `ElementOpening`, `KnomosisEip712`, `KzgSetup`, `LedgerAction`,
     `PolicyTableDecode`, `RoomFields`, `RoomSteps`, `Secp256k1`, `SignInput`,
     `SlotReader`, `SmtMultiVerifier`, `SmtVerifier`, `StepPlan`, `StepWrites`.
   * Genesis Plan §8.7 (Persistence and Logging)
@@ -2748,174 +2734,79 @@ should pick deployment-specific salts (e.g.
   * `docs/dev_history/lex_implementation_plan.md` (Workstream LX — `lexlaw`
     macro, `deployment` macro, `lex_diff` / `lex_format` audit
     binaries).
-  * `docs/dev_history/fault_proof_migration_plan.md` (Workstream H — the two
-    new `Action` ctors at frozen indices 17 / 18 and the three
-    new `Event` ctors at indices 13 / 14 / 15, plus the five
-    new Solidity contracts and the L1 fault-proof game).
-  * `docs/fault_proof_design.md` (Workstream H — design
-    rationale).
+  * `docs/fault_proof_design.md` — the state tree and the step contract.
 
-## 15. Workstream H — Fault-Proof Migration ABI Surface
+## 15. Actions, claims and refutations on L1
 
-### 15.1 New Solidity contracts
+The contracts are `KnomosisInbox`, `KnomosisClaimChain`,
+`KnomosisRefuter`, `BlobActionSource`, `KnomosisAdmission` and
+`KnomosisStepVMRoot`.  `docs/planning/refutation_protocol_design.md` is
+their specification and `docs/fault_proof_runbook.md` says how to operate
+them.
 
-Workstream H ships five of the eleven immutable contracts (§13),
-as re-cut by Workstream SB (batched submission):
+### 15.1 Constants
 
-  * `solidity/src/contracts/KnomosisStateRootSubmission.sol` —
-    Sequencer BATCH submission registry: one record per batch
-    `[prevEndIndex, endIndex)`, keyed by `endIndex`, with revert
-    recovery (SB rulings R1/R3/R4) and a constructor-written genesis
-    anchor at key 0 (ruling R5).
-  * `solidity/src/contracts/KnomosisStepVMRoot.sol` — L1 step VM
-    (root-computing; the bespoke-hash `KnomosisStepVM` is retired).
-  * `solidity/src/contracts/KnomosisAdmission.sol` — whether the ledger
-    admits an action.
-  * `solidity/src/contracts/KnomosisFaultProofGame.sol` —
-    Bisection game state machine; bisects INSIDE one batch and
-    authenticates the disputed action by inclusion proof (rulings
-    R2/R7).
-  * `solidity/src/contracts/KnomosisDisputeVerifierV2.sol` —
-    Dual-path dispute verifier (fault-proof + adjudicator
-    quorum).
-  * `solidity/src/contracts/KnomosisFaultProofMigration.sol` —
-    V1 → V2 migration handoff.
+`solidity/src/lib/ClaimClock.sol` holds the lengths, in L1 blocks unless
+the name says otherwise.
 
-Plus the cross-cutting libraries:
+| Constant | Value | Meaning |
+|----------|------:|---------|
+| `TURN_BLOCKS` | 30 | a turn, 6 minutes |
+| `PERIOD_TURNS` | 60 | turns in a period, 6 hours |
+| `CLOSING_BLOCKS` | 25 | after a period's end, before it can be claimed |
+| `STAND_BLOCKS` | 50,400 | how long a claim stands before it settles, 7 days |
+| `CUTOFF_BLOCKS` | 7,200 | how long before that it takes no new rival, 1 day |
+| `DATA_BLOCKS` | 72,000 | how long blobs count as available, 10 days |
+| `PAUSE_BLOCKS` | 64,800 | an unsettled period this old stops postings, 9 days |
+| `EXIT_BLOCKS` | 216,000 | an unsettled period this old lets L1 close, 30 days |
+| `NOTICE_BLOCKS` | 7,200 | the notice before L1 closes, 1 day |
+| `RELEASE_BLOCKS` | 7,200 | how long after a close a bond stays locked, 1 day |
+| `RING_PERIODS` | 128 | periods whose records L1 keeps |
+| `SEGMENT_SLOTS` | 8 | slots one refutation runs |
+| `TURN_SLOTS` | 3,272 | slots of a turn |
 
-  * `solidity/src/lib/SmtMultiVerifier.sol` — The state tree's hashes
-    and its multiproof verifier.
-  * `solidity/src/lib/ActionsRoot.sol` — The per-batch actions-root
-    tree (the state tree's hashes over per-action keys):
-    key derivation, the signature-bound leaf commit, the inclusion
-    verifier, and the genesis chain seed.  Lean mirror:
-    `LegalKernel.FaultProof.ActionsRoot`; corpus:
-    `actions_root.json`.
-  * `solidity/src/lib/LogChain.sol` — The batched submission hash
-    chain (`nextEntryHash`).  Corpus: `batch_chain.json`.
+`MAX_RECIPIENTS_PER_BULK_ACTION` is 256 (`LegalKernel/Laws/BulkBound.lean`).
 
-All contracts immutable per Workstream-E §20 discipline.
+### 15.2 Entry points
 
-### 15.2 New constants
+`KnomosisInbox` (one per deployment; it has no owner):
 
-| Constant | Type | Value | Source |
-|----------|------|-------|--------|
-| `MAX_BISECTION_DEPTH` | `uint64` | 64 | `KnomosisFaultProofGame.sol` |
-| `STATE_ROOT_SUBMISSION_BOND` | `uint128` | 1.0 ETH (default) | `KnomosisStateRootSubmission` constructor |
-| `MIN_CHALLENGE_BOND` | `uint128` | 0.05 ETH (default) | `KnomosisFaultProofGame` constructor |
-| `FAULT_PROOF_DISPUTE_WINDOW` | `uint64` | 216_000 blocks (~30 days) | `KnomosisStateRootSubmission` constructor |
-| `BISECTION_RESPONSE_TIMEOUT` | `uint64` | 21_600 blocks (~3 days) | `KnomosisFaultProofGame` constructor |
-| `MIN_SUBMISSION_INTERVAL_BLOCKS` | `uint64` | 100 (recommended) | `KnomosisStateRootSubmission` constructor |
-| `MAX_OUTSTANDING_ROOTS_PER_SEQUENCER` | `uint64` | 100 (recommended) | `KnomosisStateRootSubmission` constructor |
-| `MIN_BISECTION_STEP_INTERVAL_BLOCKS` | `uint64` | 5 (recommended) | `KnomosisFaultProofGame` constructor |
-| `MIN_GRACE_WINDOW_BLOCKS` | `uint64` | 216_000 (~30 days) | `KnomosisFaultProofMigration.sol` |
-| `MAX_RECIPIENTS_PER_BULK_ACTION` | (Lean) | 256 | `LegalKernel.FaultProof.SubStep` |
-| `MAX_ACTIONS_PER_BATCH` | `uint64` | 65_536 (default) | `KnomosisStateRootSubmission` constructor (SB ruling R10 — operational sanity, not a correctness bound: the game bisects any range) |
-| `ACTION_KEY_DOMAIN` | `bytes` | `"knomosis.actionsRoot"` | `ActionsRoot.sol`; Lean `ActionsRoot.actionKeyDomain` |
-| `SIG_BYTES` | `uint256` | 65 | `ActionsRoot.sol` — the fixed signature width the batch leaf binds (`r ‖ s ‖ v`); any other width reverts `ActionSigWrongLength` |
+  * `post(uint256 turn, uint256 segments)` — records the blobs of the
+    transaction as the turn's batch of `segments` segments.  Only the
+    turn's holder, only in the turn, once.
+  * `draw()` — draws the holders of the next period from L1's randomness,
+    if no posting has.
+  * `repost(uint256 period, bool restart, Posting[] postings)` — proves the
+    blobs of the transaction are the ones a period posted, so that it can
+    be claimed again after its blobs expired.
+  * `batch(uint256 turn, uint256 slot, bytes record) view`,
+    `slots(uint256 turn) view`, `hasBatch(uint256 period) view`,
+    `reposted(uint256 period) view`, `drawOf(uint256 period) view` — what
+    the claim chain, the refuter and the seats read.  `record` is the ABI
+    encoding of the turn's `Posting`, which the stored word commits to.
 
-### 15.3 New L1 entry points
+`KnomosisClaimChain` (one per deployment; it has no owner).  A `Claim` is
+the calldata of a claim, which the stored hash commits to:
 
-`KnomosisStateRootSubmission` (batched — Workstream SB):
-
-  * `submitStateRoot(uint64 endIndex, uint64 prevEndIndex, bytes32 stateCommit, bytes32 actionsRoot)` payable
-    — one record per BATCH, keyed by `endIndex`, covering L2 log
-    entries `[prevEndIndex, endIndex)` under the entry-count
-    convention (`stateCommit` is the state root after `endIndex`
-    entries).  `prevEndIndex` must equal `canonicalTip`
-    (`NotCanonicalTip`), the batch must be non-empty (`EmptyBatch`)
-    and within `MAX_ACTIONS_PER_BATCH` (`BatchTooLarge`).
-
-    The chain link is STRUCTURAL (ruling R5): `prevLogEntryHash` is
-    READ from the parent record's stored `expectedNextHash`, never
-    accepted from calldata, and the stored chain value becomes
-    `keccak256(abi.encode(prevLogEntryHash, stateCommit, actionsRoot))`
-    — ONE fold per batch (ruling R8), with the batch's `actionsRoot`
-    in the word the retired per-action registry spent on a single
-    action's commitment.  The genesis anchor at key 0 is written by
-    the constructor (born finalised, bondless, chain value
-    `keccak256(abi.encode(bytes32(0), genesisStateCommit, bytes32(0)))`
-    = `ActionsRoot.genesisChainSeed`).
-
-    `actionsRoot` is the root over the batch's per-action
-    SIGNATURE-BOUND commitments, in the state tree's format: entry `n`'s key is
-    `keccak256("knomosis.actionsRoot" ‖ uint64BE n)` and its leaf
-    value is `keccak256(uint8 kind ‖ uint64BE signer ‖ fields ‖ sig)`
-    with the FIXED 65-byte signature suffix (ruling R7).  Lean
-    mirror: `LegalKernel.FaultProof.ActionsRoot`; the fold is Lean
-    `l1NextEntryHash`; pinned by `actions_root.json` (keys, leaves,
-    inclusion proofs, negative rows) and `batch_chain.json` (the
-    genesis seed and the running fold).
-
-    Overwriting is allowed at exactly one kind of key: a REVERTED
-    record whose bond has been emptied (ruling R3 — else
-    `AlreadyClaimed` / `BondNotReclaimed`); that is the recovery path
-    the retired registry lacked.
-  * `finaliseStateRoot(uint64 logIndex)` — refuses reverted records
-    (`RootReverted`); their bonds exit via `reclaimRevertedBond`.
-  * `revertStateRootsFrom(uint64 fromIdx)` (called by game) — stamps
-    `lastRevertAtBlock` and lowers `canonicalTip` to the disputed
-    record's own `prevEndIndex` (monotone-down), so the sequencer
-    re-extends from the last good record (ruling R1).
-  * `reclaimRevertedBond(uint64 logIndex)` — permissionless; returns
-    a reverted, undisputed, unfinalised record's bond to its OWN
-    sequencer (ruling R4).
-  * `isStateRootReverted(uint64 logIndex) view returns (bool)` —
-    record-level (ruling R1): in the reverted key range AND submitted
-    at or before the last revert stamp, so post-revert corrected
-    resubmissions read canonical.
-  * `roots(uint64) view` returns the 10-tuple
-    `(sequencer, stateCommit, prevLogEntryHash, expectedNextHash,
-    bond, submittedAtBlock, finalised, disputed, prevEndIndex,
-    actionsRoot)` — the two batch fields APPENDED last so every
-    pre-existing positional destructuring keeps its slots.
-
-`KnomosisFaultProofGame`:
-
-  * `initiateChallenge(uint64 disputedLogIndex, bytes32 challengerCommit, bytes32 lowCommit, uint64 lowLogIndex) payable returns (uint256 gameId)`
-    — the game bisects INSIDE one batch (ruling R2): `lowLogIndex`
-    must equal the disputed record's `prevEndIndex`
-    (`LowNotBatchStart`), `lowCommit` must match the parent record's
-    committed root (`LowCommitMismatch`), and a reverted disputed
-    record is refused (`DisputedRootReverted`).
-  * `submitMidpoint(uint256 gameId, bytes32 midpointCommit)` — now
-    carries the depth PRE-check (`DepthCapExceeded` on the midpoint
-    that would exceed `MAX_BISECTION_DEPTH`, matching the Lean and
-    Rust mirrors, instead of charging the responder for a move the
-    game could never absorb).
-  * `respondToMidpoint(uint256 gameId, bool agree)`
-  * `terminateOnSingleStep(uint256 gameId, uint8 actionKind, bytes actionFields, uint64 signer, bytes actionSig, Proof actionProof, OpenedCell[] opened, Proof proof, bytes registryValue, Proof registryProof)`
-    — no `claimedPostCommit` argument: the contract computes the
-    post-state ROOT from the step and compares it against the on-chain
-    `g.high.commit`, so the claim is not the caller's to make.  It
-    also takes no `l2LogIndex`: the contract reads `g.low.idx`, the
-    disputed entry's log index and the one its leaf opens at.  The signed action is
-    authenticated by INCLUSION PROOF before dispatch (ruling R7): its
-    leaf commit
-    `keccak256(actionKind ‖ uint64BE signer ‖ actionFields ‖ actionSig)`
-    (the 65-byte signature is HASHED, not verified — on-chain
-    verification happens at terminate (Workstream F-A: the signer's
-    registered key is resolved by a registry-cell opening against the
-    pre-root)) must open at absolute index `g.low.idx` — the
-    disputed step's own index under the entry-count convention —
-    under the DISPUTED batch record's `actionsRoot`, read via the
-    game's immutable `g.disputedLogIndex`, never a caller-supplied
-    batch id.  `actionProof` opens that one leaf.
-    `registryValue` and `registryProof` open the signer's registry cell
-    against `g.low.commit`; the value is empty when the signer is
-    unregistered.  Reverts `ActionNotInBatch` if
-    the action is not the one the sequencer committed when it
-    published the batch.
-  * `claimTimeout(uint256 gameId)`
-
-  **Turn parity.**  An in-progress game is always in one of exactly
-  two shapes — (sequencer's turn, no pending midpoint) or
-  (challenger's turn, pending midpoint) — so the single-step
-  terminate obligation ALWAYS falls on the sequencer; a challenger is
-  never terminate-obligated.  Lean: `turnAlignedWithPending` /
-  `turn_aligned_preserved` / `terminate_owner_is_sequencer`; pinned
-  on the deployed bytecode by the game suite's fuzzed move-sequence
-  test.
+  * `lockBond() payable returns (uint256 bond)`, `release(uint256 bond)`
+  * `claim(uint256 bond, uint256 period, bytes32 start, uint256 number, bytes32 named, bool last)`
+    — `number` and `named` are an L1 block and its hash, so a re-org that
+    changes the data removes the claim.  `addBlobs(Claim, bool last)` adds
+    the blobs a transaction could not carry.
+  * `join(uint256 bond, bytes32 start, Claim other, uint256 number, bytes32 named)`
+    — claims the same blobs as another claim.
+  * `refute(Claim, Segment, bytes pre, bytes post, bytes witness)` — burns
+    the bond when the refuter says the segment does not lead from the root
+    `pre` opens to the one `post` opens.
+  * `showRival(Claim, Claim rival, Segment, bytes opening, bytes rivalOpening)`,
+    `clearRivals(uint256 bond, uint256 period, uint256[] dead)`
+  * `burnStart(Claim)`, `burnSettled(Claim, Segment, bytes opening, bytes32[] settledBlobs, bytes settledOpening)`
+    — burn the bond of a claim that contradicts a settled period.
+  * `settle(Claim, bytes opening, uint256[] dead)`, `settleEmpty()`, `close()`
+  * `confirmedStateRoot(uint256 period) view returns (bytes32)`,
+    `paused(uint256 turn) view returns (bool)`,
+    `rivalCount(uint256 bond, uint256 period) view returns (uint256)`,
+    `isClaim(Claim) view returns (bool)`
 
 `KnomosisAdmission` (one per deployment; it holds no state and has no owner):
 
@@ -2934,10 +2825,7 @@ All contracts immutable per Workstream-E §20 discipline.
     largest frontier any adjudicable action produces, derived from
     `StepWrites.deriveWriteSet` and `deriveReadSet` rather than
     restated.  `assertConsistent`
-    requires the opening cap to exceed it, and
-    `KnomosisFaultProofGame.assertConsistent` calls it through the
-    game's own `stepVM` reference so a game wired to a stale step VM
-    fails at deploy rather than at the first terminate.
+    requires the opening cap to exceed it.
 
   **The bundle is a DEDUPLICATING PRE-ROOT MULTIPROOF.**  `opened` is
   the step's FRONTIER — every cell it writes or reads, opened ONCE against
@@ -2969,8 +2857,8 @@ All contracts immutable per Workstream-E §20 discipline.
   of a valid bundle yields the identical post-root.  Two consequences,
   both accepted deliberately: a bundle cannot lose on a formatting
   question, and two calldata encodings are valid for one step —
-  harmless, since nothing signs the bundle and the game stores only
-  the resulting root.
+  harmless, since nothing signs the bundle and only the resulting root
+  is kept.
 
   **A duplicate is not representable.**  Strict ascent after the sort
   is the distinctness check, so a bundle naming one cell twice fails
@@ -2996,71 +2884,25 @@ All contracts immutable per Workstream-E §20 discipline.
   bits reverts (`MultiProofMaskLength`, `MultiProofPadding`,
   `MultiProofSiblingCount`).
 
-  The JSON wire form (`knomosis export-terminate-bundle`, the Rust
-  observer's `TerminateBundle`) spells these `opened_cells` and `proof`,
-  an object of `gap_mask_hex`, `siblings_hex` and `witnesses_hex`:
-  concatenated lowercase hex without the `0x` prefix.  `action_proof`
-  and `registry_proof` have the same form.  The cross-stack corpora spell
+  The cross-stack corpora spell
   the fields `gapMaskHex`, `siblingsHex` and `witnessesHex`,
   `0x`-prefixed.
 
-  **There is no `witnessCommit` word.**  It carried
-  `commitExtendedState` of the state the value was read from — a claim
-  only a party holding the whole `ExtendedState` could check, and one
-  a responder could set freely.  The fold is the binding now, and it
-  is one an L1 holding nothing but a 32-byte root can verify.
+### 15.3 Events
 
-  **A CHAINED arrangement shipped first** — one opening per WRITE,
-  each against the running root, with a separate `policyOpening` — and
-  is retired.  It cost a full second walk for a cell written twice (a
-  self-transfer, which anyone can submit), made bundle order part of
-  consensus, and padded a short proof rather than refusing it.
+`KnomosisInbox`:
+  * `Posted(uint256 indexed turn, Posting posting)`
+  * `Drawn(uint256 indexed period, uint256 draw)`
+  * `Reposted(uint256 indexed period, uint256 since)`
 
-`KnomosisDisputeVerifierV2`:
-
-  * `fileDispute(bytes32 disputeHash) returns (uint256)`
-  * `finaliseFromFaultProof(uint256 gameId, uint64 revertFromIdx)` —
-    gated to the fault-proof game; drives a challenger win's revert
-    through to the BRIDGE (`revertToPriorRoot`), for which this
-    contract is the bridge's `faultProofRollbackAuthority` (SB
-    ruling R6).  Keyed by the game, not a dispute record — no V2
-    dispute is filed for a fault-proof settlement.  (The previous
-    `(disputeId, gameId, revertFromIdx)` form only marked a dispute
-    record nobody ever filed, so a challenger win never reached the
-    bridge's fund-safety gates.)
-  * `finaliseFromQuorum(uint256 disputeId, address[] signers)`
-
-`KnomosisFaultProofMigration`:
-
-  * `activate()`
-
-### 15.4 New events
-
-`KnomosisStateRootSubmission`:
-  * `StateRootSubmitted(uint64 indexed logIndex, bytes32 stateCommit, address indexed sequencer, uint64 prevEndIndex, bytes32 actionsRoot)`
-    — the two batch fields APPENDED after the retired event's data
-    layout (SB ruling R9): the observer reads a batch's bounds and
-    actions root from this event alone.
-  * `StateRootFinalised(uint64 indexed logIndex, address indexed sequencer)`
-  * `StateRootRangeReverted(uint64 indexed floor, uint64 indexed ceiling)`
-  * `StateRootBondReclaimed(uint64 indexed logIndex, address indexed sequencer, uint128 amount)` (SB ruling R4)
-  * `StateRootDisputed(uint64 indexed logIndex, address indexed sequencer)`
-  * `SequencerBondSlashed(uint64 indexed logIndex, address indexed sequencer, address indexed recipient, uint128 amount)`
-
-`KnomosisFaultProofGame`:
-  * `FaultProofGameOpened(uint256 indexed gameId, address indexed challenger, bytes32 disputedStateRoot, bytes32 challengerStateRoot)`
-  * `BisectionMidpointSubmitted(uint256 indexed gameId, address indexed party, uint64 idx, bytes32 commit)`
-  * `BisectionResponseSubmitted(uint256 indexed gameId, address indexed party, bool agree)`
-  * `FaultProofGameSettled(uint256 indexed gameId, GameStatus status, address indexed winner, uint128 winnerPayout)`
-
-`KnomosisDisputeVerifierV2`:
-  * `DisputeFiledV2(uint256 indexed disputeId, address indexed filer, bytes32 disputeHash)`
-  * `DisputeUpheldByFaultProof(uint256 indexed disputeId, uint256 indexed gameId, uint64 revertFromIdx)`
-  * `DisputeUpheldByQuorum(uint256 indexed disputeId, address indexed adjudicator)`
-  * `DisputeRejected(uint256 indexed disputeId)`
-
-`KnomosisFaultProofMigration`:
-  * `MigrationActivated(uint64 indexed activationBlock, address indexed predecessor, address indexed successor)`
+`KnomosisClaimChain`:
+  * `BondLocked(uint256 indexed bond, address indexed owner)`
+  * `BondReleased(uint256 indexed bond)`
+  * `BondBurned(uint256 indexed bond)`
+  * `Claimed(uint256 indexed bond, uint256 indexed period, Claim claim)`
+  * `RivalShown(uint256 indexed bond, uint256 indexed period, uint256 rival)`
+  * `PeriodSettled(uint256 indexed period, bytes32 root)`
+  * `ChainClosed()`
 
 ## 16. Workstream E — Ethereum Integration ABI Surface (cross-reference)
 
@@ -3110,7 +2952,7 @@ Workstream GP appends `Action` indices 19..24 (`depositWithFee`,
 permanent holes)
 and Workstream SB appends 25 (`reserveSwap`); their field layouts
 live in §5 / §5.1 and the L1-side `actionFieldsForL1` byte layouts
-in §15.3.
+in §15.2.
 
 ### 16.2 Event constructor encodings (Workstream E indices)
 
@@ -3309,12 +3151,7 @@ deposit events translate to no action, per the Lean-mirror default):
     revocation moves to the L1 queue (plan units DA.6a to DA.6c).
 
 The ABI selector + topic-hash pin lives in
-`runtime/knomosis-l1-ingest/src/events.rs`; the off-chain observer
-(`knomosis-faultproof-observer`, RH-G) reuses the same decoder for
-the Workstream-H game-state events
-(`FaultProofGameOpened` / `BisectionMidpointSubmitted` /
-`BisectionResponseSubmitted` / `FaultProofGameSettled` /
-`StateRootSubmitted`).
+`runtime/knomosis-l1-ingest/src/events.rs`.
 
 ### 16.8 Cross-stack hash-binding gate
 
@@ -3372,6 +3209,5 @@ load-bearing entries:
   * `solidity/src/lib/*.sol` (the shared libraries — the
     load-bearing ones being `KnomosisEip712`, `CBEDecode`,
     `CBEEncode`, `SmtVerifier`, `SmtMultiVerifier`, `CREATE3`,
-    `StepWrites`,
-    `ActionsRoot`, and `LogChain`; the full set is the §14
+    and `StepWrites`; the full set is the §14
     references entry).

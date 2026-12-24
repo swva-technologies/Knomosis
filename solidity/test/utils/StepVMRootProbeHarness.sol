@@ -96,14 +96,6 @@ abstract contract StepVMRootProbeHarness is CrossCheckFramework {
         uint256 logIndex;
         StepWrites.OpenedCell[] cells;
         SmtMultiVerifier.Proof proof;
-        /// @dev F-A: the signer's pre-state nonce and registry cell +
-        ///      its opening against the pre-root.  The step VM itself
-        ///      does not read these — the SIGNATURE gate lives in the
-        ///      game — but a probe carries them so a game-level
-        ///      consumer needs no second loader.
-        uint64 signerNonce;
-        bytes registryValue;
-        SmtMultiVerifier.Proof registryProof;
     }
 
     /// @notice Load a probe's published inputs.
@@ -120,13 +112,7 @@ abstract contract StepVMRootProbeHarness is CrossCheckFramework {
             signer: uint64(vm.parseJsonUint(raw, string.concat(base, ".signerNat"))),
             logIndex: vm.parseJsonUint(raw, string.concat(base, ".l2LogIndex")),
             cells: loadOpenedCells(raw, base),
-            proof: loadTreeProof(raw, string.concat(base, ".proof")),
-            signerNonce: uint64(
-                vm.parseJsonUint(raw, string.concat(base, ".signerNonceNat"))),
-            registryValue:
-                vm.parseJsonBytes(raw, string.concat(base, ".registryValueHex")),
-            registryProof:
-                loadTreeProof(raw, string.concat(base, ".registryProof"))
+            proof: loadTreeProof(raw, string.concat(base, ".proof"))
         });
     }
 

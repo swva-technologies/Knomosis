@@ -20,10 +20,9 @@
 #   knomosis-gateway       (fronts host+subscribe+indexer for Licio; auth on)
 #
 # and — only when a Sepolia RPC + a funded bridge-actor keystore are provided
-# via env — the L1-anchoring daemons:
+# via env — the L1-anchoring daemon:
 #
-#   knomosis-l1-ingest         (watches the L1 bridge/registry; feeds the host)
-#   knomosis-faultproof-observer (watches the L1 fault-proof game; optional)
+#   knomosis-l1-ingest       (watches the L1 bridge/registry; feeds the host)
 #
 # The gateway is served PLAINTEXT for a server-to-server Licio Hono BFF by
 # default (the bearer token stays server-side).  For a browser-direct client,
@@ -45,8 +44,8 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 MANIFEST="${MANIFEST:-${ROOT}/solidity/deployments/sepolia.json}"
 RUNDIR="${RUNDIR:-${ROOT}/.knomosis-l2-run}"
 
-# Binaries.  The Lean `knomosis` binary is shelled to by host/subscribe/
-# observer; the Rust daemons come from the runtime workspace release build.
+# Binaries.  The Lean `knomosis` binary is shelled to by host and
+# subscribe; the Rust daemons come from the runtime workspace release build.
 KNOMOSIS_BIN="${KNOMOSIS_BIN:-${ROOT}/.lake/build/bin/knomosis}"
 RUST_BIN_DIR="${RUST_BIN_DIR:-${ROOT}/runtime/target/release}"
 
@@ -79,11 +78,9 @@ ALLOW_FALLBACK_CRYPTO="${ALLOW_FALLBACK_CRYPTO:-0}"
 GENESIS_KEYS="${GENESIS_KEYS:-}"
 
 # L1 anchoring (optional).  Set SEPOLIA_RPC_URL + BRIDGE_ACTOR_KEYSTORE to run
-# knomosis-l1-ingest; add OBSERVER_KEYSTORE to run the fault-proof observer.
+# knomosis-l1-ingest.
 SEPOLIA_RPC_URL="${SEPOLIA_RPC_URL:-}"
 BRIDGE_ACTOR_KEYSTORE="${BRIDGE_ACTOR_KEYSTORE:-}"
-OBSERVER_KEYSTORE="${OBSERVER_KEYSTORE:-}"
-L1_CHAIN_ID="${L1_CHAIN_ID:-11155111}"
 CONFIRMATION_DEPTH="${CONFIRMATION_DEPTH:-12}"
 
 # ---------------------------------------------------------------------------
@@ -92,7 +89,7 @@ die()  { echo "[l2-stack] ERROR: $*" >&2; exit "${2:-1}"; }
 need() { command -v "$1" >/dev/null 2>&1 || die "missing required tool: $1" 2; }
 
 usage() {
-    sed -n '9,44p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
+    sed -n '9,36p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
     exit 0
 }
 if [ "${1:-}" = "--help" ] || [ "${1:-}" = "-h" ]; then usage; fi
@@ -115,8 +112,6 @@ DEPLOYMENT_ID="$(mf '.deploymentId')" || die "manifest missing .deploymentId"
 CHAIN_ID="$(mf '.chainId')"           || die "manifest missing .chainId"
 BRIDGE_ADDR="$(mf '.contracts.KnomosisBridge')"
 REGISTRY_ADDR="$(mf '.contracts.KnomosisIdentityRegistry')"
-GAME_ADDR="$(mf '.contracts.KnomosisFaultProofGame')"
-STATE_ROOT_ADDR="$(mf '.contracts.KnomosisStateRootSubmission')"
 
 log "manifest:      ${MANIFEST}"
 log "network:       $(mf '.network') (chainId ${CHAIN_ID})"
@@ -150,7 +145,6 @@ EVENT_LOG="${RUNDIR}/knomosis-l2.log"
 INDEXER_DB="${RUNDIR}/indexer.sqlite"
 TOKEN_FILE="${RUNDIR}/gateway-token"
 INGEST_STATE="${RUNDIR}/l1-ingest.state"
-OBSERVER_DB="${RUNDIR}/observer.sqlite"
 
 if [ -z "${GW_TOKEN}" ]; then
     GW_TOKEN="$(head -c 24 /dev/urandom | od -An -tx1 | tr -d ' \n')"
@@ -166,7 +160,7 @@ declare -a PIDS=()
 declare -a NAMES=()
 cleanup() {
     log "shutting down (${#PIDS[@]} daemons) ..."
-    # Reverse order: gateway/observer first, host last.
+    # Reverse order: gateway first, host last.
     for ((i=${#PIDS[@]}-1; i>=0; i--)); do
         if kill -0 "${PIDS[i]}" 2>/dev/null; then
             kill "${PIDS[i]}" 2>/dev/null || true
@@ -271,7 +265,7 @@ spawn gateway "${RUST_BIN_DIR}/knomosis-gateway" "${GW_ARGS[@]}"
 wait_tcp "${GW_LISTEN}" || die "gateway did not open ${GW_LISTEN}"
 
 # ---------------------------------------------------------------------------
-# Optional L1-anchoring daemons
+# Optional L1-anchoring daemon
 # ---------------------------------------------------------------------------
 if [ -n "${SEPOLIA_RPC_URL}" ] && [ -n "${BRIDGE_ACTOR_KEYSTORE}" ]; then
     spawn l1-ingest "${RUST_BIN_DIR}/knomosis-l1-ingest" \
@@ -286,22 +280,6 @@ if [ -n "${SEPOLIA_RPC_URL}" ] && [ -n "${BRIDGE_ACTOR_KEYSTORE}" ]; then
         --emit-signer-hints
 else
     log "L1-ingest NOT started (set SEPOLIA_RPC_URL + BRIDGE_ACTOR_KEYSTORE to bridge L1 deposits)."
-fi
-
-if [ -n "${SEPOLIA_RPC_URL}" ] && [ -n "${OBSERVER_KEYSTORE}" ] \
-   && [ -x "${RUST_BIN_DIR}/knomosis-faultproof-observer" ]; then
-    spawn observer "${RUST_BIN_DIR}/knomosis-faultproof-observer" \
-        --l1-rpc "${SEPOLIA_RPC_URL}" \
-        --game-contract "${GAME_ADDR}" \
-        --state-root-contract "${STATE_ROOT_ADDR}" \
-        --storage "${OBSERVER_DB}" \
-        --keystore "${OBSERVER_KEYSTORE}" \
-        --deployment-id "${DEPLOYMENT_ID}" \
-        --chain-id "${L1_CHAIN_ID}" \
-        --knomosis-log "${EVENT_LOG}" \
-        --knomosis-binary "${KNOMOSIS_BIN}"
-else
-    log "fault-proof observer NOT started (set OBSERVER_KEYSTORE to run an independent watchtower)."
 fi
 
 # ---------------------------------------------------------------------------

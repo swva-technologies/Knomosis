@@ -172,8 +172,6 @@ jobs:
             dict: ''
           - target: indexer_decode_event
             dict: fuzz/dictionaries/indexer.dict
-          - target: observer_terminate_bundle_json
-            dict: ''
           - target: gateway_read_request
             dict: fuzz/dictionaries/http.dict
           - target: event_decode_lean_differential

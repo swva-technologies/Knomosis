@@ -33,12 +33,11 @@ budget leg, the credit and the charge of `Authority.nextBudgets`, is
 `productionApplyBudget`, split from the
 admission predicate `stepGatesAdmit` because the guarded
 entry point returns `Option ExtendedState` and a step VM needs the
-computation, not the gate: by the time a bisection game reaches a
-single step, admission already happened on L2 and the dispute is
-over what the state became.  `apply_bridge_admissible_with_budget_eq`
+computation, not the gate: admission is a verdict of its own
+(`VerifierAdmission.lean`).  `apply_bridge_admissible_with_budget_eq`
 composes the two back into the guarded entry point.
 
-`stepFunction` is the step the game adjudicates, and `stepReplay`
+`stepFunction` is the step a refutation re-runs, and `stepReplay`
 folds it along a log.  `Runtime.stepReplay_runtimeFoldLogged`
 (`Runtime/Reachable.lean`) proves that the fold over what the runtime
 logged is the runtime's state.
@@ -113,9 +112,8 @@ and rooms, and it returns `Option ExtendedState` because the gates can refuse.
 `productionApplyBudget` is what it computes when it admits and
 `stepGatesAdmit` is whether it does;
 `apply_bridge_admissible_with_budget_eq` composes the two back.  The
-step VM needs the computation, not the gate: by the time the bisection
-game reaches a single step, admission already happened on L2 and the
-dispute is over what the state became. -/
+step VM needs the computation, not the gate: admission is a verdict of
+its own (`VerifierAdmission.lean`). -/
 
 /-- Whether the width gate and the top-up gate pass, the signer can pay
     and the rooms agree. -/
