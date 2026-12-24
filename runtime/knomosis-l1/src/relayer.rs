@@ -21,6 +21,7 @@
 //! again.
 
 use knomosis_kernel_process::wire::{PostingFees, RelayRequest, Relayable, SLOT_BYTES};
+use serde_json::Value;
 
 use crate::follower::{FollowError, Host};
 use crate::inbox::{call_data, word, Address, Inbox, DELAY_BLOCKS, TURN_BLOCKS};
@@ -37,6 +38,9 @@ const MAX_OFFERED_BYTES: usize = 256 * 1024;
 
 /// How often the fees of a batch are doubled.  It can wait, unlike a posting.
 const MAX_DOUBLINGS: u64 = 2;
+
+/// How many places are tried for a batch.
+const MAX_PLACES: usize = 4;
 
 /// Why nothing was relayed.
 #[derive(Debug, thiserror::Error)]
@@ -71,6 +75,8 @@ struct Batch {
     elements: Vec<u8>,
     /// The actions in it.
     actions: Vec<Came>,
+    /// The transactions that were sent with it.
+    transactions: Vec<Value>,
 }
 
 /// What waits to be relayed.
@@ -166,36 +172,69 @@ impl Batch {
             blob_base_fee: raised(now.blob_base_fee),
             ..now
         };
-        let mut place = inbox.relay_place(1, head)?;
-        // A batch that does not fit behind the last one goes a turn later,
-        // where it costs more, so the kernel is asked again.
-        for _ in 0..2 {
-            let (turn, waits, _) = place;
-            let request = RelayRequest {
-                turn,
-                waits,
-                fees,
-                actions: offered.to_vec(),
-            };
-            let Relayable { chosen, elements } = host.relayable(&request)?;
-            if chosen.is_empty() {
-                return Ok(None);
-            }
-            let slots = u32::try_from(elements.len() / SLOT_BYTES).unwrap_or(u32::MAX);
-            place = inbox.relay_place(slots, head)?;
-            if place.0 == turn {
+        let answer = place_batch(
+            offered.len(),
+            |slots| Ok::<_, RelayError>(inbox.relay_place(slots, head)?),
+            |(turn, waits, _), kept| {
+                let actions = kept.iter().map(|index| offered[*index]).collect();
+                let request = RelayRequest {
+                    turn,
+                    waits,
+                    fees,
+                    actions,
+                };
+                Ok(host.relayable(&request)?)
+            },
+        )?;
+        Ok(
+            answer.map(|((turn, _, fee), Relayable { chosen, elements })| {
                 let batch = Self {
                     since: head,
                     latest: turn + 1,
-                    fee: place.2,
+                    fee,
                     elements,
                     actions: Vec::new(),
+                    transactions: Vec::new(),
                 };
-                return Ok(Some((batch, chosen)));
-            }
-        }
-        Ok(None)
+                (batch, chosen)
+            }),
+        )
     }
+}
+
+/// A turn, how many turns after the first one that is, and what a batch pays.
+type Place = (u64, u64, u128);
+
+/// Choose among `count` actions those that run in the turn that a batch of them
+/// gets, and return that place too.  `place` says where a number of slots goes,
+/// and `choose` which of some actions run there.
+fn place_batch<E>(
+    count: usize,
+    mut place: impl FnMut(u32) -> Result<Place, E>,
+    mut choose: impl FnMut(Place, &[usize]) -> Result<Relayable, E>,
+) -> Result<Option<(Place, Relayable)>, E> {
+    let mut kept: Vec<usize> = (0..count).collect();
+    let mut at = place(1)?;
+    // A batch that does not fit behind the last one goes a turn later, where it
+    // costs more, so fewer may run.  If those fit in the turn before, it is
+    // their turn, and the others do not come back.
+    for _ in 0..MAX_PLACES {
+        let Relayable { chosen, elements } = choose(at, &kept)?;
+        if chosen.is_empty() {
+            return Ok(None);
+        }
+        let chosen: Vec<usize> = chosen.iter().map(|index| kept[*index]).collect();
+        let slots = u32::try_from(elements.len() / SLOT_BYTES).unwrap_or(u32::MAX);
+        let next = place(slots)?;
+        if next.0 == at.0 {
+            return Ok(Some((next, Relayable { chosen, elements })));
+        }
+        if next.0 < at.0 {
+            kept = chosen;
+        }
+        at = next;
+    }
+    Ok(None)
 }
 
 impl Poster {
@@ -210,6 +249,14 @@ impl Poster {
         let Some(relayer) = &mut self.relayer else {
             return Ok(());
         };
+        // Another call may have taken its place as the last one that was sent.
+        if let Some(batch) = &relayer.batch {
+            if inbox.has_any(&batch.transactions)? {
+                let batch = relayer.batch.take();
+                let landed = batch.map(|batch| (batch.latest, batch.actions));
+                relayer.landed.extend(landed);
+            }
+        }
         // One that has not landed is of no use once its turn is near.
         let too_late = |batch: &mut Batch| batch.latest * TURN_BLOCKS <= head + DELAY_BLOCKS;
         if let Some(batch) = relayer.batch.take_if(too_late) {
@@ -231,14 +278,15 @@ impl Poster {
             relayer.batch = Some(Batch { actions, ..batch });
             relayer.batches += 1;
         }
-        let (number, Some(batch)) = (relayer.batches, relayer.batch.take()) else {
+        let (number, Some(mut batch)) = (relayer.batches, relayer.batch.take()) else {
             return Ok(());
         };
         let doublings = ((head - batch.since) / PATIENCE_BLOCKS).min(MAX_DOUBLINGS);
         let slots = (batch.elements.len() / SLOT_BYTES).try_into();
         let blobs = blobs_of(&batch.elements).map_err(PostError::from)?;
+        let due = Due::Relay(number);
         let call = Call {
-            due: Due::Relay(number),
+            due,
             data: call_data(
                 "relay(uint256,uint256)",
                 &[word(slots.unwrap_or(u64::MAX)), word(batch.latest)],
@@ -249,20 +297,21 @@ impl Poster {
             blobs: &blobs,
         };
         let sent = self.send(inbox, call, u32::try_from(doublings).unwrap_or(0));
-        if let Some(relayer) = &mut self.relayer {
-            if matches!(sent, Ok(true)) {
-                relayer.landed.push((batch.latest, batch.actions));
-            } else {
-                relayer.batch = Some(batch);
+        if let Some(last) = self.sent.as_ref().filter(|sent| sent.due == due) {
+            if !batch.transactions.contains(&last.hash) {
+                batch.transactions.push(last.hash.clone());
             }
         }
-        Ok(sent.map(|_| ())?)
+        if let Some(relayer) = &mut self.relayer {
+            relayer.batch = Some(batch);
+        }
+        Ok(sent?)
     }
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{Relayer, KEPT_TURNS};
+    use super::{place_batch, Relayable, Relayer, KEPT_TURNS, SLOT_BYTES};
 
     /// An action is offered once its turn is over, once, and not for ever.
     #[test]
@@ -276,6 +325,30 @@ mod tests {
         relayer.take(5 + KEPT_TURNS, vec![vec![0; 200_000], vec![1; 100_000]]);
         assert_eq!(relayer.offered(5 + KEPT_TURNS), [[3]]);
         assert_eq!(relayer.offered(6 + KEPT_TURNS).len(), 2);
+    }
+
+    /// Eight slots fit in turn 7.  All sixteen actions would run there, and only
+    /// half of them pay for turn 8, so those have their place in turn 7.
+    #[test]
+    fn fewer_actions_go_in_the_turn_before() {
+        let place = |slots| Ok::<_, ()>((if slots > 8 { 8 } else { 7 }, 0, 1));
+        let choose = |(turn, _, _), kept: &[usize]| {
+            let runs = |index: &usize| turn == 7 || kept[*index] % 2 == 1;
+            let chosen: Vec<usize> = (0..kept.len()).filter(runs).collect();
+            let elements = vec![0; chosen.len() * SLOT_BYTES];
+            Ok(Relayable { chosen, elements })
+        };
+        let (at, batch) = place_batch(16, place, choose).unwrap().unwrap();
+        assert_eq!(at.0, 7);
+        assert_eq!(batch.chosen, [1, 3, 5, 7, 9, 11, 13, 15]);
+        assert_eq!(batch.elements.len(), 8 * SLOT_BYTES);
+        let nobody = |_, _: &[usize]| {
+            Ok(Relayable {
+                chosen: Vec::new(),
+                elements: Vec::new(),
+            })
+        };
+        assert!(place_batch(16, place, nobody).unwrap().is_none());
     }
 
     /// Actions that never run do not keep the ones behind them from being

@@ -30,6 +30,9 @@ const TIMEOUT: Duration = Duration::from_secs(10);
 /// Why L1 gave no answer that can be used.
 #[derive(Debug, thiserror::Error)]
 pub enum L1Error {
+    /// It has nothing of the kind.
+    #[error("the L1 node has no such thing")]
+    Nothing,
     /// The URL is not `http://host[:port][/path]`.
     #[error("not an http:// URL: {0}")]
     Url(String),
@@ -155,7 +158,7 @@ impl Rpc {
             serde_json::from_slice(&self.0.send("POST", "", &request.to_string())?)
                 .map_err(|_| L1Error::Answer("JSON"))?;
         match (answer["error"].take(), answer["result"].take()) {
-            (Value::Null, Value::Null) => Err(L1Error::Answer("a result")),
+            (Value::Null, Value::Null) => Err(L1Error::Nothing),
             (Value::Null, result) => Ok(result),
             (error, _) => Err(L1Error::Refused { method, error }),
         }
@@ -298,7 +301,10 @@ mod tests {
             "HTTP/1.1 200 OK\r\n\r\n{\"id\":1}",
             "HTTP/1.1 200 OK\r\n\r\n{\"result\":",
         ] {
-            assert!(matches!(answered(answer), Err(L1Error::Answer(_))));
+            assert!(matches!(
+                answered(answer),
+                Err(L1Error::Nothing | L1Error::Answer(_))
+            ));
         }
         for answer in ["HTTP/1.1 429 Too Many Requests\r\n\r\n", "", "junk"] {
             assert!(matches!(answered(answer), Err(L1Error::Http(_))));

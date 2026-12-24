@@ -120,9 +120,13 @@ impl Chain {
             "eth_maxPriorityFeePerGas" => json!("0x3"),
             "eth_blobBaseFee" => json!("0x7"),
             "eth_getTransactionCount" => json!(format!("{:#x}", self.nonce)),
+            "eth_getTransactionReceipt" => {
+                let landed = |nonce| params[0] == hex(&word(nonce));
+                (0..self.nonce).find(|nonce| landed(*nonce)).into()
+            }
             "eth_sendRawTransaction" => {
                 self.sent.push(params[0].as_str().unwrap().to_owned());
-                json!(hex(&[0; 32]))
+                json!(hex(&word(self.nonce)))
             }
             "eth_call" => {
                 let (selector, argument) = params[0]["data"].as_str().unwrap().split_at(10);

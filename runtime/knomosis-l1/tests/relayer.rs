@@ -13,7 +13,7 @@
 mod common;
 
 use std::os::unix::net::UnixListener;
-use std::sync::mpsc::{channel, Sender};
+use std::sync::mpsc::{channel, Receiver, Sender};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
@@ -26,12 +26,13 @@ use knomosis_kernel_process::wire::{
     Status, MAX_REQUEST_BYTES, SLOT_BYTES,
 };
 use knomosis_l1::follower::follow;
-use knomosis_l1::inbox::{call_data, word, TURN_BLOCKS};
+use knomosis_l1::inbox::{call_data, word, PERIOD_TURNS, TURN_BLOCKS};
 use knomosis_l1::poster::Poster;
 use knomosis_l1::transaction::{Fees, Transaction};
 
-/// The open turn at the start.
-const TURN: u64 = 4;
+/// The open turn at the start.  In the turn after the next, whoever holds no
+/// seat draws for the next period if nobody did.
+const TURN: u64 = PERIOD_TURNS / 2 - 2;
 
 /// What a segment's place costs.
 const PLACE_FEE: u64 = 1_000_000;
@@ -101,45 +102,71 @@ fn expected(nonce: u64, marks: &[u8], latest: u64, segments: u64, doublings: u32
     )
 }
 
-/// Actions wait until the next turn opens.  What the kernel picks goes out in
-/// one blob, again at twice the fees if it does not land, and not once it has.
-/// The rest is offered again.
-#[test]
-fn a_relayer_brings_what_waited_a_turn() {
-    let chain = Arc::new(Mutex::new(Chain {
-        head: TURN * TURN_BLOCKS + 5,
-        drawn: true,
-        place: (TURN + 4, PLACE_FEE),
-        ..Chain::default()
-    }));
-    let dir = tempfile::tempdir().unwrap();
-    let source = common::serve(&chain, dir.path());
-    let socket = dir.path().join("l1.sock");
-    let host = UnixListener::bind(&socket).unwrap();
-    let waiting = Arc::new(Mutex::new(vec![vec![1; 90], vec![2; 80], vec![3; 70]]));
-    let (tell, asked) = channel();
-    let handed = Arc::clone(&waiting);
-    std::thread::spawn(move || play_host(&host, &handed, &tell));
-    let poster = Poster::new(key()).relaying();
-    std::thread::spawn(move || follow(&source, &socket, Duration::from_millis(20), Some(poster)));
-    let sent = || {
-        let deadline = Instant::now() + Duration::from_secs(20);
+/// A relayer that runs, and what is around it.
+struct Relaying {
+    chain: Arc<Mutex<Chain>>,
+    /// What the kernel is asked.
+    asked: Receiver<Vec<u8>>,
+    _dir: tempfile::TempDir,
+}
+
+impl Relaying {
+    /// Three actions wait.
+    fn start() -> Self {
+        let chain = Arc::new(Mutex::new(Chain {
+            head: TURN * TURN_BLOCKS + 5,
+            drawn: true,
+            place: (TURN + 4, PLACE_FEE),
+            ..Chain::default()
+        }));
+        let dir = tempfile::tempdir().unwrap();
+        let source = common::serve(&chain, dir.path());
+        let socket = dir.path().join("l1.sock");
+        let host = UnixListener::bind(&socket).unwrap();
+        let waiting = Arc::new(Mutex::new(vec![vec![1; 90], vec![2; 80], vec![3; 70]]));
+        let (tell, asked) = channel();
+        let handed = Arc::clone(&waiting);
+        std::thread::spawn(move || play_host(&host, &handed, &tell));
+        let poster = Some(Poster::new(key()).relaying());
+        std::thread::spawn(move || follow(&source, &socket, Duration::from_millis(20), poster));
+        while !waiting.lock().unwrap().is_empty() {
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        Self {
+            chain,
+            asked,
+            _dir: dir,
+        }
+    }
+
+    /// The next transaction.
+    fn sent(&self) -> String {
+        let deadline = Instant::now() + WAIT;
         loop {
-            if let Some(sent) = chain.lock().unwrap().sent.pop() {
+            if let Some(sent) = self.chain.lock().unwrap().sent.pop() {
                 return sent;
             }
             assert!(Instant::now() < deadline, "nothing sent");
             std::thread::sleep(Duration::from_millis(5));
         }
-    };
-    let mine = |blocks: u64| chain.lock().unwrap().head += blocks;
-
-    let wait = Duration::from_secs(20);
-    while !waiting.lock().unwrap().is_empty() {
-        std::thread::sleep(Duration::from_millis(5));
     }
-    assert!(asked.try_recv().is_err(), "the turn is not over");
-    mine(TURN_BLOCKS);
+
+    fn mine(&self, blocks: u64) {
+        self.chain.lock().unwrap().head += blocks;
+    }
+}
+
+/// How long something may take.
+const WAIT: Duration = Duration::from_secs(20);
+
+/// Actions wait until the next turn opens.  What the kernel picks goes out in
+/// one blob, again at twice the fees if it does not land, and not once it has.
+/// The rest is offered again.
+#[test]
+fn a_relayer_brings_what_waited_a_turn() {
+    let relayer = Relaying::start();
+    assert!(relayer.asked.try_recv().is_err(), "the turn is not over");
+    relayer.mine(TURN_BLOCKS);
     let head = (TURN + 1) * TURN_BLOCKS + 5;
     // The first turn with time enough is TURN + 4: the batch waits for none.
     let room = |fee: u64| fee + fee.div_ceil(4);
@@ -154,22 +181,45 @@ fn a_relayer_brings_what_waited_a_turn() {
         },
         actions: vec![&[1; 90], &[2; 80], &[3; 70]],
     };
-    assert_eq!(asked.recv_timeout(wait).unwrap(), request.payload());
-    assert_eq!(sent(), expected(0, &[1, 3], TURN + 5, 1, 0));
-    mine(3);
-    assert_eq!(sent(), expected(0, &[1, 3], TURN + 5, 1, 1));
+    assert_eq!(relayer.asked.recv_timeout(WAIT).unwrap(), request.payload());
+    assert_eq!(relayer.sent(), expected(0, &[1, 3], TURN + 5, 1, 0));
+    relayer.mine(3);
+    assert_eq!(relayer.sent(), expected(0, &[1, 3], TURN + 5, 1, 1));
 
     // It lands, and what is left goes out next.
-    chain.lock().unwrap().nonce = 1;
-    let deadline = Instant::now() + wait;
+    relayer.chain.lock().unwrap().nonce = 1;
+    let deadline = Instant::now() + WAIT;
     let request = loop {
         assert!(Instant::now() < deadline, "nothing is offered again");
-        mine(1);
-        if let Ok(request) = asked.recv_timeout(Duration::from_millis(200)) {
+        relayer.mine(1);
+        if let Ok(request) = relayer.asked.recv_timeout(Duration::from_millis(200)) {
             break request;
         }
     };
     assert_eq!(request[41..], [&[0, 0, 0, 80], &[2; 80][..]].concat());
-    assert_eq!(sent(), expected(1, &[2], TURN + 5, 1, 0));
-    assert!(asked.try_recv().is_err(), "a batch is on its way");
+    assert_eq!(relayer.sent(), expected(1, &[2], TURN + 5, 1, 0));
+    assert!(relayer.asked.try_recv().is_err(), "a batch is on its way");
+}
+
+/// A batch that landed is not sent again after the same key has sent
+/// something else, here the call that draws.
+#[test]
+fn a_batch_goes_out_once() {
+    let relayer = Relaying::start();
+    relayer.mine(2 * TURN_BLOCKS - 6);
+    assert_eq!(relayer.sent(), expected(0, &[1, 3], TURN + 6, 1, 0));
+    {
+        let mut chain = relayer.chain.lock().unwrap();
+        chain.head += 1;
+        chain.nonce = 1;
+        chain.drawn = false;
+    }
+    relayer.sent();
+    {
+        let mut chain = relayer.chain.lock().unwrap();
+        chain.head += 1;
+        chain.nonce = 2;
+        chain.drawn = true;
+    }
+    assert_eq!(relayer.sent(), expected(2, &[2], TURN + 6, 1, 0));
 }

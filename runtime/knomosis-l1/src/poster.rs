@@ -76,8 +76,9 @@ pub(crate) struct Call<'a> {
 
 /// A transaction that was sent.
 #[derive(Debug)]
-struct Sent {
-    due: Due,
+pub(crate) struct Sent {
+    pub(crate) due: Due,
+    pub(crate) hash: Value,
     nonce: u64,
     /// How often its fees were to be doubled.
     asked: u32,
@@ -91,7 +92,7 @@ pub struct Poster {
     key: ActionKey,
     address: Address,
     /// What was sent last.
-    sent: Option<Sent>,
+    pub(crate) sent: Option<Sent>,
     /// What it relays for others, if it does.
     pub(crate) relayer: Option<Relayer>,
 }
@@ -235,18 +236,18 @@ impl Poster {
             blobs: &blobs,
         };
         self.send(inbox, call, doublings.try_into().unwrap_or(0))
-            .map(|_| ())
     }
 
     /// Send a call of the inbox with its fees doubled as often as `asked`,
-    /// unless it was sent with these or has landed, and return whether it has.  It takes the place of whatever the
-    /// key has sent that did not land, for which it offers twice as much.
+    /// unless it was sent with these or has landed.  It takes the place of
+    /// whatever the key has sent that did not land, for which it offers twice as
+    /// much.
     pub(crate) fn send(
         &mut self,
         inbox: &Inbox,
         call: Call<'_>,
         asked: u32,
-    ) -> Result<bool, PostError> {
+    ) -> Result<(), PostError> {
         let Call {
             due,
             data,
@@ -263,7 +264,7 @@ impl Poster {
         if let Some(sent) = &self.sent {
             let landed = sent.nonce < nonce;
             if sent.due == due && (landed || sent.asked == asked) {
-                return Ok(landed);
+                return Ok(());
             }
             if sent.due != due && !landed {
                 doublings = asked.max(sent.doublings + 1);
@@ -285,11 +286,12 @@ impl Poster {
         tracing::info!(%hash, blobs = blobs.len(), doublings, "sent to L1");
         self.sent = Some(Sent {
             due,
+            hash,
             nonce,
             asked,
             doublings,
         });
-        Ok(false)
+        Ok(())
     }
 }
 

@@ -672,6 +672,22 @@ impl Inbox {
         quantity(&log["blockNumber"])?.checked_sub(self.start)
     }
 
+    /// Whether L1 has one of these transactions, in the newest block or before.
+    ///
+    /// # Errors
+    ///
+    /// The node does not answer.
+    pub(crate) fn has_any(&self, transactions: &[Value]) -> Result<bool, L1Error> {
+        for hash in transactions {
+            match self.rpc.call("eth_getTransactionReceipt", &json!([hash])) {
+                Ok(_) => return Ok(true),
+                Err(L1Error::Nothing) => {}
+                Err(error) => return Err(error),
+            }
+        }
+        Ok(false)
+    }
+
     /// Where a relayed batch of so many slots would go if the next block had
     /// it: its turn, how many turns that is after the first it could have had,
     /// and the fee at the newest block's base fee.
