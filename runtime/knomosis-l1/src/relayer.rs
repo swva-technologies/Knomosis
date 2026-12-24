@@ -177,9 +177,10 @@ impl Batch {
             |slots| Ok::<_, RelayError>(inbox.relay_place(slots, head)?),
             |(turn, waits, _), kept| {
                 let actions = kept.iter().map(|index| offered[*index]).collect();
+                // It may land a turn later, where its actions have to run too.
                 let request = RelayRequest {
-                    turn,
-                    waits,
+                    turn: turn + 1,
+                    waits: waits + 1,
                     fees,
                     actions,
                 };

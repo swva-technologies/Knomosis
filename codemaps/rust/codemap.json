@@ -15,7 +15,7 @@
       "**/*.rs"
     ],
     "digest_algorithm": "sha256",
-    "source_digest": "e5a567aed97202860b0ebae9ec4f3eab5b902cd7a61278299c70b2a7eeefb05e"
+    "source_digest": "527aba960a3b5cfb2941d8ff79f5c3e06b544de8dfbfed2597602f652185b9e0"
   },
   "summary": {
     "module_count": 174,
@@ -20519,7 +20519,7 @@
         {
           "kind": "fn",
           "name": "a_final_subscriber_sees_only_what_stays",
-          "line": 589,
+          "line": 590,
           "called": [
             "STATES",
             "entry",
@@ -20531,7 +20531,7 @@
         {
           "kind": "fn",
           "name": "subscribers_share_the_newest_entries",
-          "line": 610,
+          "line": 611,
           "called": [
             "LogPoint",
             "_",
@@ -24330,8 +24330,8 @@
           "name": "State",
           "line": 69,
           "called": [
+            "HolderRequest",
             "Promise",
-            "holder",
             "open",
             "promises",
             "relayer",
@@ -24341,13 +24341,13 @@
         {
           "kind": "impl",
           "name": "Peers",
-          "line": 83,
+          "line": 80,
           "called": []
         },
         {
           "kind": "fn",
           "name": "state",
-          "line": 84,
+          "line": 81,
           "called": [
             "State",
             "_",
@@ -24357,15 +24357,12 @@
         {
           "kind": "fn",
           "name": "tell",
-          "line": 90,
+          "line": 87,
           "called": [
-            "HolderRequest",
             "PublishRequest",
             "RELAYER_LEASE",
             "Reply",
             "_",
-            "holder",
-            "node",
             "open",
             "payload",
             "promises",
@@ -24381,7 +24378,7 @@
         {
           "kind": "fn",
           "name": "keep",
-          "line": 129,
+          "line": 119,
           "called": [
             "MAX_WAITING_BYTES",
             "action",
@@ -24395,7 +24392,7 @@
         {
           "kind": "fn",
           "name": "publish",
-          "line": 145,
+          "line": 135,
           "called": [
             "Promise",
             "entry",
@@ -24410,9 +24407,11 @@
         {
           "kind": "fn",
           "name": "holder",
-          "line": 160,
+          "line": 150,
           "called": [
+            "_",
             "node",
+            "open",
             "state",
             "until"
           ]
@@ -24420,16 +24419,18 @@
         {
           "kind": "fn",
           "name": "open_turn",
-          "line": 168,
+          "line": 159,
           "called": [
             "open",
-            "state"
+            "state",
+            "turn",
+            "until"
           ]
         },
         {
           "kind": "fn",
           "name": "promised",
-          "line": 174,
+          "line": 171,
           "called": [
             "MAX_PROMISED_SLOTS",
             "PromisesRequest",
@@ -24450,7 +24451,7 @@
         {
           "kind": "fn",
           "name": "forward",
-          "line": 201,
+          "line": 198,
           "called": [
             "CONNECT_TIMEOUT",
             "Err",
@@ -24470,7 +24471,7 @@
         {
           "kind": "struct",
           "name": "PeerListener",
-          "line": 225,
+          "line": 222,
           "called": [
             "TcpListener"
           ]
@@ -24478,13 +24479,13 @@
         {
           "kind": "impl",
           "name": "PeerListener",
-          "line": 227,
+          "line": 224,
           "called": []
         },
         {
           "kind": "fn",
           "name": "bind",
-          "line": 233,
+          "line": 230,
           "called": [
             "addr"
           ]
@@ -24492,13 +24493,13 @@
         {
           "kind": "fn",
           "name": "local_addr",
-          "line": 242,
+          "line": 239,
           "called": []
         },
         {
           "kind": "fn",
           "name": "serve",
-          "line": 247,
+          "line": 244,
           "called": [
             "Err",
             "MAX_PEERS",
@@ -24517,7 +24518,7 @@
         {
           "kind": "struct",
           "name": "Peer",
-          "line": 291,
+          "line": 288,
           "called": [
             "Peers",
             "QueueHandle",
@@ -24530,13 +24531,13 @@
         {
           "kind": "impl",
           "name": "Peer",
-          "line": 299,
+          "line": 296,
           "called": []
         },
         {
           "kind": "fn",
           "name": "serve",
-          "line": 301,
+          "line": 298,
           "called": [
             "MAX_SIGNED_ACTION_BYTES",
             "PEER_TIMEOUT",
@@ -24552,7 +24553,7 @@
         {
           "kind": "fn",
           "name": "answer",
-          "line": 314,
+          "line": 311,
           "called": [
             "LEGACY_SIGNER_HINT",
             "PROMISE_WAIT",
@@ -24574,7 +24575,7 @@
         {
           "kind": "mod",
           "name": "tests",
-          "line": 338,
+          "line": 335,
           "called": [
             "HolderRequest",
             "Peers",
@@ -24589,7 +24590,7 @@
         {
           "kind": "fn",
           "name": "promise",
-          "line": 344,
+          "line": 341,
           "called": [
             "Promise",
             "SLOT_BYTES",
@@ -24600,7 +24601,7 @@
         {
           "kind": "fn",
           "name": "publish",
-          "line": 353,
+          "line": 350,
           "called": [
             "Peers",
             "Promise",
@@ -24615,7 +24616,7 @@
         {
           "kind": "fn",
           "name": "asked",
-          "line": 359,
+          "line": 356,
           "called": [
             "Peers",
             "Promise",
@@ -24630,7 +24631,7 @@
         {
           "kind": "fn",
           "name": "promises_are_passed_on",
-          "line": 368,
+          "line": 365,
           "called": [
             "asked",
             "is_empty",
@@ -24643,7 +24644,7 @@
         {
           "kind": "fn",
           "name": "a_question_waits_for_a_promise",
-          "line": 390,
+          "line": 387,
           "called": [
             "PromisesRequest",
             "from",
@@ -24661,7 +24662,7 @@
         {
           "kind": "fn",
           "name": "actions_wait_for_a_relayer",
-          "line": 405,
+          "line": 402,
           "called": [
             "asked",
             "is_empty",
@@ -24675,11 +24676,12 @@
         {
           "kind": "fn",
           "name": "a_holder_is_forgotten_after_its_lease",
-          "line": 427,
+          "line": 424,
           "called": [
             "HolderRequest",
             "holder",
             "node",
+            "open_turn",
             "parse",
             "payload",
             "peers",
@@ -37427,13 +37429,13 @@
         {
           "kind": "type",
           "name": "Place",
-          "line": 205,
+          "line": 206,
           "called": []
         },
         {
           "kind": "fn",
           "name": "place_batch",
-          "line": 210,
+          "line": 211,
           "called": [
             "MAX_PLACES",
             "Place",
@@ -37454,13 +37456,13 @@
         {
           "kind": "impl",
           "name": "Poster",
-          "line": 239,
+          "line": 240,
           "called": []
         },
         {
           "kind": "fn",
           "name": "relay",
-          "line": 241,
+          "line": 242,
           "called": [
             "Batch",
             "Call",
@@ -37506,7 +37508,7 @@
         {
           "kind": "mod",
           "name": "tests",
-          "line": 312,
+          "line": 313,
           "called": [
             "KEPT_TURNS",
             "Relayable",
@@ -37518,7 +37520,7 @@
         {
           "kind": "fn",
           "name": "actions_are_offered_after_their_turn",
-          "line": 317,
+          "line": 318,
           "called": [
             "KEPT_TURNS",
             "is_empty",
@@ -37531,7 +37533,7 @@
         {
           "kind": "fn",
           "name": "fewer_actions_go_in_the_turn_before",
-          "line": 332,
+          "line": 333,
           "called": [
             "Relayable",
             "SLOT_BYTES",
@@ -37551,7 +37553,7 @@
         {
           "kind": "fn",
           "name": "actions_left_out_get_in_line_again",
-          "line": 356,
+          "line": 357,
           "called": [
             "Relayer",
             "answered",
@@ -37565,7 +37567,7 @@
         {
           "kind": "fn",
           "name": "a_batch_keeps_its_actions",
-          "line": 378,
+          "line": 379,
           "called": [
             "KEPT_TURNS",
             "answered",
@@ -39858,7 +39860,7 @@
         {
           "kind": "fn",
           "name": "a_batch_goes_out_once",
-          "line": 206,
+          "line": 207,
           "called": [
             "TURN",
             "TURN_BLOCKS",

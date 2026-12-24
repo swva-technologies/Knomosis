@@ -168,11 +168,12 @@ fn a_relayer_brings_what_waited_a_turn() {
     assert!(relayer.asked.try_recv().is_err(), "the turn is not over");
     relayer.mine(TURN_BLOCKS);
     let head = (TURN + 1) * TURN_BLOCKS + 5;
-    // The first turn with time enough is TURN + 4: the batch waits for none.
+    // The first turn with time enough is TURN + 4, but the batch may get the
+    // next one.
     let room = |fee: u64| fee + fee.div_ceil(4);
     let request = RelayRequest {
-        turn: TURN + 4,
-        waits: 0,
+        turn: TURN + 5,
+        waits: 1,
         fees: PostingFees {
             slots: 0,
             poster: ACCOUNT,

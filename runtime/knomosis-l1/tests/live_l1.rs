@@ -202,9 +202,9 @@ fn sequencers_take_turns() {
     let first = start_of(relayed);
     for node in [&nodes[0], &nodes[1], &reader] {
         wait_for("the relayed action does not run", || {
-            root(node, first + 1) != root(node, first)
+            let after = root(node, first + 1);
+            after != root(node, first) && after == root(&reader, first + 1)
         });
-        assert_eq!(root(node, first + 1), root(&reader, first + 1));
     }
 
     // Each of those batches paid the account of whoever brought it: an event

@@ -15,7 +15,7 @@
       "**/*.sol"
     ],
     "digest_algorithm": "sha256",
-    "source_digest": "cf15b453383bd91827a2a48428706eff30ee8e944dfced69efa6748ff9bb95fa"
+    "source_digest": "41449cbd4d3e1dde443c4a314f12063985a190ab92b4db9c183b27cc351205d8"
   },
   "summary": {
     "module_count": 130,
@@ -92,31 +92,31 @@
         {
           "kind": "function",
           "name": "_requireManifestUnderDeployments",
-          "line": 486,
+          "line": 488,
           "called": []
         },
         {
           "kind": "function",
           "name": "_requireEnvFits",
-          "line": 514,
+          "line": 516,
           "called": []
         },
         {
           "kind": "function",
           "name": "_deriveSet",
-          "line": 529,
+          "line": 531,
           "called": []
         },
         {
           "kind": "function",
           "name": "_requireDistinctNonZero",
-          "line": 552,
+          "line": 554,
           "called": []
         },
         {
           "kind": "function",
           "name": "_readRoleQuorum",
-          "line": 569,
+          "line": 571,
           "called": [
             "RoleQuorum",
             "_deriveSet",
@@ -126,7 +126,7 @@
         {
           "kind": "function",
           "name": "_requireRoleQuorumForBroadcast",
-          "line": 586,
+          "line": 588,
           "called": [
             "RoleQuorum"
           ]
@@ -134,7 +134,7 @@
         {
           "kind": "function",
           "name": "_deployRoleMultisig",
-          "line": 595,
+          "line": 597,
           "called": [
             "KnomosisRoleMultisig",
             "RoleQuorum",
@@ -144,13 +144,13 @@
         {
           "kind": "function",
           "name": "_networkName",
-          "line": 607,
+          "line": 609,
           "called": []
         },
         {
           "kind": "function",
           "name": "_deployAll",
-          "line": 622,
+          "line": 624,
           "called": [
             "BlobActionSource",
             "DeployConfig",
@@ -187,7 +187,7 @@
         {
           "kind": "function",
           "name": "_logSummary",
-          "line": 808,
+          "line": 810,
           "called": [
             "Deployed"
           ]
@@ -195,7 +195,7 @@
         {
           "kind": "function",
           "name": "_writeManifest",
-          "line": 831,
+          "line": 833,
           "called": [
             "DeployConfig",
             "Deployed",

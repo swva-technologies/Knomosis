@@ -559,13 +559,13 @@ mod tests {
     }
 
     /// Whoever sees every entry hears once what the open turn costs, and that
-    /// it costs nothing when nobody can post in it.
+    /// it costs nothing when nobody can post in it or L1 is not followed.
     #[test]
     fn a_live_subscriber_hears_of_the_open_turn() {
-        let heard = |scope, charge| {
+        let heard = |scope, lease, charge| {
             let source = source(&STATES[..3]);
             let turn = HolderRequest {
-                lease: 60,
+                lease,
                 turn: 7,
                 charge,
                 node: None,
@@ -577,12 +577,13 @@ mod tests {
                 .filter(|f| matches!(f, Frame::Turn { .. }));
             turns.collect::<Vec<_>>()
         };
-        for charge in [9, 0] {
-            assert_eq!(
-                heard(Scope::Live, charge),
-                [Frame::Turn { turn: 7, charge }]
-            );
-            assert_eq!(heard(Scope::Final, charge), []);
+        for (lease, charge, told) in [(60, 9, 9), (60, 0, 0), (0, 9, 0)] {
+            let turn = Frame::Turn {
+                turn: 7,
+                charge: told,
+            };
+            assert_eq!(heard(Scope::Live, lease, charge), [turn]);
+            assert_eq!(heard(Scope::Final, lease, charge), []);
         }
     }
 

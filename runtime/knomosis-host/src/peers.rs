@@ -68,11 +68,8 @@ pub struct Peers {
 
 #[derive(Debug, Default)]
 struct State {
-    /// Who holds the open turn, and until when that is so.
-    holder: Option<(SocketAddr, Instant)>,
-    /// The open turn, and what an action alone in its posting costs, 0 if
-    /// nobody can post in it.
-    open: Option<(u64, u64)>,
+    /// What was said last of the open turn, and until when that is so.
+    open: Option<(HolderRequest, Instant)>,
     /// What this node promised in the newest two turns that it held.
     promises: BTreeMap<u64, Vec<Promise>>,
     /// Actions that this node's kernel did not run, the oldest first.
@@ -99,16 +96,9 @@ impl Peers {
                 Status::Ok
             }
             Some(&HolderRequest::KIND) => match HolderRequest::read(payload) {
-                Some(HolderRequest {
-                    lease,
-                    turn,
-                    charge,
-                    node,
-                }) => {
-                    let until = Instant::now() + Duration::from_secs(lease.into());
-                    let mut state = self.state();
-                    state.holder = node.map(|node| (node, until));
-                    state.open = Some((turn, charge));
+                Some(open) => {
+                    let until = Instant::now() + Duration::from_secs(open.lease.into());
+                    self.state().open = Some((open, until));
                     Status::Ok
                 }
                 None => Status::Malformed,
@@ -159,15 +149,22 @@ impl Peers {
     /// Where actions go, if this node cannot run them itself.
     #[must_use]
     pub fn holder(&self) -> Option<SocketAddr> {
-        let (node, until) = self.state().holder?;
-        (Instant::now() < until).then_some(node)
+        let (open, until) = self.state().open?;
+        open.node.filter(|_| Instant::now() < until)
     }
 
     /// The open turn, once `knomosis-l1` has said it, and what an action costs
-    /// that is alone in its posting, 0 if nobody can post in it.
+    /// that is alone in its posting.  That is 0 if nobody can post in it, and
+    /// if `knomosis-l1` has said nothing for so long that the turn may be over.
     #[must_use]
     pub fn open_turn(&self) -> Option<(u64, u64)> {
-        self.state().open
+        let (open, until) = self.state().open?;
+        let charge = if Instant::now() < until {
+            open.charge
+        } else {
+            0
+        };
+        Some((open.turn, charge))
     }
 
     /// The bytes of the promises that were asked for, once there are some or
@@ -423,7 +420,7 @@ mod tests {
         assert_eq!((kept.len(), kept[127][0]), (128, 199));
     }
 
-    /// The holder is known for as long as the lease says.
+    /// The holder and the price are known for as long as the lease says.
     #[test]
     fn a_holder_is_forgotten_after_its_lease() {
         let peers = Peers::default();
@@ -441,10 +438,12 @@ mod tests {
                 )
                 .unwrap()
         };
-        assert_eq!(peers.holder(), None);
+        assert_eq!((peers.holder(), peers.open_turn()), (None, None));
         for (lease, said, known) in [(60, node, node), (60, None, None), (0, node, None)] {
             assert_eq!(say(lease, said).status, Status::Ok);
             assert_eq!(peers.holder(), known);
+            let charge = if lease == 0 { 0 } else { 5 };
+            assert_eq!(peers.open_turn(), Some((7, charge)));
         }
         assert!(peers.tell(&[2]).is_none(), "the kernel's request");
         assert_eq!(peers.tell(&[8]).unwrap().status, Status::Malformed);
