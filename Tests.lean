@@ -215,10 +215,53 @@ open LegalKernel.Test
 -- clearer and the bump is harmless.
 set_option maxRecDepth 2048
 
+/-- The suites whose result depends on the linked hash: the hash itself, and
+    every suite that writes or checks a corpus the EVM reads.  Returns how
+    many tests failed. -/
+def runHashSuites : IO Nat := do
+  let mut failed : Nat := 0
+  failed := failed + (← runAll "runtime-hash" Runtime.HashTests.tests)
+  failed := failed + (← runAll "bridge-hash-adaptor" Bridge.HashAdaptorTests.tests)
+  failed := failed + (← runAll "crosscheck-framework" Bridge.CrossCheck.tests)
+  failed := failed + (← runAll "crosscheck-ecdsa-verify" Bridge.CrossCheck.EcdsaVerify.tests)
+  failed := failed + (← runAll "crosscheck-keccak256" Bridge.CrossCheck.Keccak256.tests)
+  failed := failed + (← runAll "crosscheck-deposit-receipt"
+    Bridge.CrossCheck.DepositReceiptHash.tests)
+  failed := failed + (← runAll "crosscheck-deposit-fee-split"
+    Bridge.CrossCheck.DepositFeeSplit.tests)
+  failed := failed + (← runAll "crosscheck-ingest" Bridge.CrossCheck.Ingest.tests)
+  failed := failed + (← runAll "crosscheck-signing-input" Bridge.CrossCheck.SigningInput.tests)
+  failed := failed + (← runAll "crosscheck-blob-slots" Bridge.CrossCheck.BlobSlots.tests)
+  failed := failed + (← runAll "crosscheck-inbox-queue" Bridge.CrossCheck.InboxQueue.tests)
+  failed := failed + (← runAll "crosscheck-amm-getamountout"
+    Bridge.CrossCheck.AmmMathCrossCheck.tests)
+  failed := failed + (← runAll "crosscheck-event-cbe" Bridge.CrossCheck.EventCbe.tests)
+  failed := failed + (← runAll "crosscheck-room-records" Bridge.CrossCheck.RoomRecords.tests)
+  failed := failed + (← runAll "crosscheck-withdrawal-proof"
+    Bridge.CrossCheck.WithdrawalProof.tests)
+  failed := failed + (← runAll "crosscheck-migration-attestation"
+    Bridge.CrossCheck.MigrationAttestation.tests)
+  failed := failed + (← runAll "crosscheck-goldens" Bridge.CrossCheck.Goldens.tests)
+  failed := failed + (← runAll "crosscheck-smt-multi-proof"
+    LegalKernel.Test.Bridge.CrossCheck.MultiProof.tests)
+  failed := failed + (← runAll "crosscheck-step-vm" Bridge.CrossCheck.StepVM.tests)
+  failed := failed + (← runAll "crosscheck-cell-key" Bridge.CrossCheck.CellKey.tests)
+  failed := failed + (← runAll "crosscheck-policy-table" Bridge.CrossCheck.PolicyTableCorpus.tests)
+  pure failed
+
+/-- The summary line, and the exit code: `0` when nothing failed. -/
+def report (failed : Nat) : IO UInt32 := do
+  if failed = 0 then
+    IO.println "ALL TESTS PASSED"
+    pure 0
+  else
+    IO.println s!"{failed} TESTS FAILED"
+    pure 1
+
 /-- Run every suite.  Returns `0` when they all pass, `1` when any test
     fails. -/
 def runSuites : IO UInt32 := do
-  let mut failed : Nat := 0
+  let mut failed ← runHashSuites
   failed := failed + (← runAll "kernel"             KernelTests.tests)
   failed := failed + (← runAll "rbmap"              RBMapLemmasTests.tests)
   failed := failed + (← runAll "umbrella"           Umbrella.tests)
@@ -298,7 +341,6 @@ def runSuites : IO UInt32 := do
                                     Lex.Test.M2.tests)
   failed := failed + (← runAll "events-types"      Events.TypesTests.tests)
   failed := failed + (← runAll "events-extract"    Events.ExtractTests.tests)
-  failed := failed + (← runAll "runtime-hash"      Runtime.HashTests.tests)
   failed := failed + (← runAll "runtime-logfile"   Runtime.LogFileTests.tests)
   failed := failed + (← runAll "runtime-replay"    Runtime.ReplayTests.tests)
   failed := failed + (← runAll "runtime-snapshot"  Runtime.SnapshotTests.tests)
@@ -346,8 +388,6 @@ def runSuites : IO UInt32 := do
                                     Lex.Test.AutoGenProperties.tests)
   failed := failed + (← runAll "bridge-verify-adaptor"
                                     Bridge.VerifyAdaptorTests.tests)
-  failed := failed + (← runAll "bridge-hash-adaptor"
-                                    Bridge.HashAdaptorTests.tests)
   failed := failed + (← runAll "bridge-eip712"
                                     Bridge.Eip712Tests.tests)
   failed := failed + (← runAll "bridge-address-book"
@@ -384,33 +424,6 @@ def runSuites : IO UInt32 := do
                                     Bridge.WithdrawalProofCLI.tests)
   failed := failed + (← runAll "bridge-withdrawal-goldens"
                                     Bridge.WithdrawalRootGoldens.tests)
-  failed := failed + (← runAll "crosscheck-framework"
-                                    Bridge.CrossCheck.tests)
-  failed := failed + (← runAll "crosscheck-ecdsa-verify"
-                                    Bridge.CrossCheck.EcdsaVerify.tests)
-  failed := failed + (← runAll "crosscheck-keccak256"
-                                    Bridge.CrossCheck.Keccak256.tests)
-  failed := failed + (← runAll "crosscheck-deposit-receipt"
-                                    Bridge.CrossCheck.DepositReceiptHash.tests)
-  failed := failed + (← runAll "crosscheck-deposit-fee-split"
-                                    Bridge.CrossCheck.DepositFeeSplit.tests)
-  failed := failed + (← runAll "crosscheck-ingest"  Bridge.CrossCheck.Ingest.tests)
-  failed := failed + (← runAll "crosscheck-signing-input"
-                                    Bridge.CrossCheck.SigningInput.tests)
-  failed := failed + (← runAll "crosscheck-blob-slots" Bridge.CrossCheck.BlobSlots.tests)
-  failed := failed + (← runAll "crosscheck-inbox-queue" Bridge.CrossCheck.InboxQueue.tests)
-  failed := failed + (← runAll "crosscheck-amm-getamountout"
-                                    Bridge.CrossCheck.AmmMathCrossCheck.tests)
-  failed := failed + (← runAll "crosscheck-event-cbe"
-                                    Bridge.CrossCheck.EventCbe.tests)
-  failed := failed + (← runAll "crosscheck-room-records"
-                                    Bridge.CrossCheck.RoomRecords.tests)
-  failed := failed + (← runAll "crosscheck-withdrawal-proof"
-                                    Bridge.CrossCheck.WithdrawalProof.tests)
-  failed := failed + (← runAll "crosscheck-migration-attestation"
-                                    Bridge.CrossCheck.MigrationAttestation.tests)
-  failed := failed + (← runAll "crosscheck-goldens"
-                                    Bridge.CrossCheck.Goldens.tests)
   -- Workstream H — fault-proof migration suites.
   failed := failed + (← runAll "faultproof-cell"
                                     LegalKernel.Test.FaultProof.Cell.tests)
@@ -436,8 +449,6 @@ def runSuites : IO UInt32 := do
                                     LegalKernel.Test.FaultProof.MultiProof.tests)
   failed := failed + (← runAll "faultproof-hash-generic"
                                     LegalKernel.Test.FaultProof.HashGeneric.tests)
-  failed := failed + (← runAll "crosscheck-smt-multi-proof"
-                        LegalKernel.Test.Bridge.CrossCheck.MultiProof.tests)
   failed := failed + (← runAll "faultproof-write-sets"
                                 LegalKernel.Test.FaultProof.StepWriteSets.tests)
   failed := failed + (← runAll "faultproof-terminate"
@@ -456,12 +467,6 @@ def runSuites : IO UInt32 := do
                                     LegalKernel.Test.FaultProof.AbsentCellCreation.tests)
   failed := failed + (← runAll "faultproof-coherence"
                                     LegalKernel.Test.FaultProof.Coherence.tests)
-  failed := failed + (← runAll "crosscheck-step-vm"
-                                    Bridge.CrossCheck.StepVM.tests)
-  failed := failed + (← runAll "crosscheck-cell-key"
-                                    Bridge.CrossCheck.CellKey.tests)
-  failed := failed + (← runAll "crosscheck-policy-table"
-                                    Bridge.CrossCheck.PolicyTableCorpus.tests)
   -- AR.23 — end-to-end integration regression suite.
   failed := failed + (← runAll "integration-cross-deployment"
                                     LegalKernel.Test.Integration.CrossDeployment.tests)
@@ -475,18 +480,15 @@ def runSuites : IO UInt32 := do
   -- Remediation plan QG.0 — declaration registry.
   failed := failed + (← runAll "meta-decl-registry"
                                     LegalKernel.Test.Meta.RegistryTests.tests)
-  if failed = 0 then
-    IO.println "ALL TESTS PASSED"
-    pure 0
-  else
-    IO.println s!"{failed} TESTS FAILED"
-    pure 1
+  report failed
 
-/-- Test-driver entry point: every suite, or `step-corpus SEED COUNT PATH`,
+/-- Test-driver entry point: every suite, `hash-suites` for the ones that
+    depend on the linked hash, or `step-corpus SEED COUNT PATH`,
     `claim-runs SEED COUNT PATH` and `segments SEED COUNT PATH`, which write
     the generated step-verifier corpus, the claim chain's runs and the
     refuter's segments for the Solidity consumers. -/
 def main : List String → IO UInt32
+  | ["hash-suites"] => do report (← runHashSuites)
   | [corpus, seed, count, path] =>
     match corpus, seed.toNat?, count.toNat? with
     | "step-corpus", some s, some n => Gen.StepCorpus.write s n path

@@ -62,15 +62,10 @@ jobs:
         # actions/checkout v4.3.1 (same SHA pinned across the CI suite).
         uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
 
-      - name: Install Lean toolchain
-        # leanprover/lean-action v1.5.0.  Installs elan + lean + lake from
-        # `lean-toolchain`; the verify script drives every Lean invocation
-        # (it controls the *_STATICLIB env vars at link time).
-        uses: leanprover/lean-action@38fbc41a8c28c4cbaec22d7f7de508ec2e7c0dd9
+      - name: Set up Lean
+        uses: ./.github/actions/setup-lean
         with:
-          build: false
-          test: false
-          lint: false
+          restore: 'false'
 
       - name: Install Rust toolchain (per rust-toolchain.toml)
         shell: bash

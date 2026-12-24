@@ -15,11 +15,11 @@
       "**/*.lean"
     ],
     "digest_algorithm": "sha256",
-    "source_digest": "7f1a47c139121ec1add89422097a1b20a1ead121d34d7b4113aefdd6aff407e2"
+    "source_digest": "538201bb5381abc0b43b82672c68bdbf2b3510772bc357dd1fe247c15dd58836"
   },
   "summary": {
     "module_count": 364,
-    "declaration_count": 5946
+    "declaration_count": 5948
   },
   "modules": [
     {
@@ -72710,12 +72710,12 @@
     {
       "module": "Tests",
       "path": "Tests.lean",
-      "declaration_count": 2,
+      "declaration_count": 4,
       "declarations": [
         {
           "kind": "def",
-          "name": "runSuites",
-          "line": 219,
+          "name": "runHashSuites",
+          "line": 220,
           "called": [
             "failed",
             "runAll"
@@ -72723,10 +72723,31 @@
         },
         {
           "kind": "def",
+          "name": "report",
+          "line": 252,
+          "called": [
+            "failed"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "runSuites",
+          "line": 262,
+          "called": [
+            "failed",
+            "report",
+            "runAll",
+            "runHashSuites"
+          ]
+        },
+        {
+          "kind": "def",
           "name": "main",
-          "line": 488,
+          "line": 489,
           "called": [
             "corpus",
+            "report",
+            "runHashSuites",
             "runSuites",
             "seed"
           ]

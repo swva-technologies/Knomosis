@@ -36,7 +36,7 @@
 #                              module and no warning can hide.
 #
 # The Lean toolchain is read from `lean-toolchain` by
-# `leanprover/lean-action`, so version bumps need only edit that file
+# `.github/actions/setup-lean`, so version bumps need only edit that file
 # (Section 13.4 reproducibility).
 #
 # All third-party actions are pinned to a full-length commit SHA per
@@ -77,21 +77,23 @@ jobs:
         # actions/checkout v4.3.1 (latest stable v4 as of pin date).
         uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
 
-      - name: Install Lean toolchain
-        # leanprover/lean-action v1.5.0 (== v1 tag at pin date).
-        # `lean-action` reads `lean-toolchain` automatically and
-        # caches the resulting Lean install across runs.
-        uses: leanprover/lean-action@38fbc41a8c28c4cbaec22d7f7de508ec2e7c0dd9
-        with:
-          # We do NOT delegate `lake test` to the action here; we run
-          # it as an explicit step below so its output gets its own
-          # collapsible section in the workflow log and a non-zero
-          # exit cleanly fails the job.
-          test: false
-          lint: false
+      - name: Set up Lean
+        id: lean
+        uses: ./.github/actions/setup-lean
 
       - name: lake build (full project)
         run: lake build
+
+      - name: Save the compiled modules
+        # The one save of the cache that `setup-lean` restores.
+        if: github.event_name == 'push'
+        # actions/cache v5.1.0.
+        uses: actions/cache/save@caa296126883cff596d87d8935842f9db880ef25
+        with:
+          path: |
+            .lake/build/lib
+            .lake/build/ir
+          key: ${{ steps.lean.outputs.key }}
 
       - name: Strict-warnings gate (Audit-3.7)
         # Re-run `lake build` and capture its output; fail the job if

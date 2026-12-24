@@ -171,15 +171,8 @@ jobs:
         # passes.
         run: cargo build --workspace --all-targets --locked
 
-      - name: Install Lean toolchain
-        # leanprover/lean-action v1.5.0 (the pin ci.yml uses).  Only the
-        # toolchain: the one target this job needs is built below.
-        uses: leanprover/lean-action@38fbc41a8c28c4cbaec22d7f7de508ec2e7c0dd9
-        with:
-          auto-config: false
-          build: false
-          test: false
-          lint: false
+      - name: Set up Lean
+        uses: ./.github/actions/setup-lean
 
       - name: lake build the binaries the tests run
         # `knomosis` for the real_knomosis_* tests, `event_decode_oracle`

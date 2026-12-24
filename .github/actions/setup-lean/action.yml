@@ -1,0 +1,58 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Knomosis  - A Societal Kernel
+# Copyright (C) 2026  Adam Hall
+# This program comes with ABSOLUTELY NO WARRANTY.
+# This is free software, and you are welcome to redistribute it
+# under certain conditions. See: https://github.com/swva-technologies/Knomosis/blob/main/LICENSE
+
+# The Lean toolchain of `lean-toolchain`, and the modules `main` has compiled.
+#
+# `ci.yml` saves the compiled modules (not the linked binaries) after each
+# build of `main`, and it alone: a job that saved an empty or partial build
+# under the same key would hide the full one.  Lake compiles again what a
+# change touched, by content hash, so a restored module is only used for the
+# sources and options it was compiled from.
+
+name: Set up Lean
+description: Install the pinned Lean toolchain and restore main's compiled modules.
+
+inputs:
+  restore:
+    description: Restore main's compiled modules.  A release build says "false".
+    default: 'true'
+
+outputs:
+  key:
+    description: The key under which `ci.yml` saves this commit's modules.
+    value: ${{ steps.key.outputs.key }}
+
+runs:
+  using: composite
+  steps:
+    # leanprover/lean-action v1.5.0.  Only the toolchain: every job runs its
+    # own `lake` commands, and the action's cache is saved before they do.
+    - uses: leanprover/lean-action@38fbc41a8c28c4cbaec22d7f7de508ec2e7c0dd9
+      with:
+        auto-config: false
+        build: false
+        test: false
+        lint: false
+        use-github-cache: false
+
+    - id: key
+      shell: bash
+      env:
+        PREFIX: lean-modules-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('lean-toolchain') }}-
+      run: |
+        echo "prefix=${PREFIX}" >> "$GITHUB_OUTPUT"
+        echo "key=${PREFIX}${GITHUB_SHA}" >> "$GITHUB_OUTPUT"
+
+    - if: inputs.restore == 'true'
+      # actions/cache v5.1.0.
+      uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25
+      with:
+        path: |
+          .lake/build/lib
+          .lake/build/ir
+        key: ${{ steps.key.outputs.key }}
+        restore-keys: ${{ steps.key.outputs.prefix }}
