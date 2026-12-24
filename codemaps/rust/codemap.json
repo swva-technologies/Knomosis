@@ -15,7 +15,7 @@
       "**/*.rs"
     ],
     "digest_algorithm": "sha256",
-    "source_digest": "7e21205f42b86146f72dca014c16cdf37918fdc48443bef18be394efc8cc8b0f"
+    "source_digest": "a72ec47b5c7c1bc4f3e77ec386e61af105c11fdc8685ce04fe415caf226224a3"
   },
   "summary": {
     "module_count": 187,
@@ -1004,6 +1004,7 @@
             "QUERIES",
             "accepted",
             "kernel",
+            "position",
             "query",
             "spread"
           ]
@@ -10067,37 +10068,37 @@
         {
           "kind": "const",
           "name": "FRAME_MAGIC",
-          "line": 78,
+          "line": 77,
           "called": []
         },
         {
           "kind": "const",
           "name": "FRAME_HEADER_LEN",
-          "line": 81,
+          "line": 80,
           "called": []
         },
         {
           "kind": "const",
           "name": "FRAME_TRAILER_LEN",
-          "line": 84,
+          "line": 83,
           "called": []
         },
         {
           "kind": "const",
           "name": "FRAME_PAYLOAD_MAX",
-          "line": 90,
+          "line": 89,
           "called": []
         },
         {
           "kind": "const",
           "name": "DEFAULT_POLL_INTERVAL",
-          "line": 95,
+          "line": 94,
           "called": []
         },
         {
           "kind": "struct",
           "name": "LogFrame",
-          "line": 99,
+          "line": 98,
           "called": [
             "payload"
           ]
@@ -10105,7 +10106,7 @@
         {
           "kind": "enum",
           "name": "TailError",
-          "line": 114,
+          "line": 113,
           "called": [
             "cursor",
             "max",
@@ -10116,7 +10117,7 @@
         {
           "kind": "enum",
           "name": "PollOutcome",
-          "line": 176,
+          "line": 175,
           "called": [
             "Frame",
             "LogFrame"
@@ -10125,7 +10126,7 @@
         {
           "kind": "struct",
           "name": "TailReader",
-          "line": 220,
+          "line": 219,
           "called": [
             "next_seq",
             "offset",
@@ -10135,13 +10136,13 @@
         {
           "kind": "impl",
           "name": "TailReader",
-          "line": 231,
+          "line": 230,
           "called": []
         },
         {
           "kind": "fn",
           "name": "open",
-          "line": 261,
+          "line": 260,
           "called": [
             "Err",
             "FRAME_PAYLOAD_MAX",
@@ -10157,7 +10158,7 @@
         {
           "kind": "fn",
           "name": "with_payload_max",
-          "line": 313,
+          "line": 312,
           "called": [
             "FRAME_PAYLOAD_MAX",
             "min"
@@ -10166,25 +10167,25 @@
         {
           "kind": "fn",
           "name": "path",
-          "line": 321,
+          "line": 320,
           "called": []
         },
         {
           "kind": "fn",
           "name": "offset",
-          "line": 327,
+          "line": 326,
           "called": []
         },
         {
           "kind": "fn",
           "name": "next_seq",
-          "line": 333,
+          "line": 332,
           "called": []
         },
         {
           "kind": "fn",
           "name": "poll",
-          "line": 356,
+          "line": 355,
           "called": [
             "Err",
             "FRAME_HEADER_LEN",
@@ -10210,7 +10211,7 @@
         {
           "kind": "fn",
           "name": "file_len",
-          "line": 455,
+          "line": 454,
           "called": [
             "TailError",
             "len",
@@ -10221,7 +10222,7 @@
         {
           "kind": "fn",
           "name": "seek_to",
-          "line": 467,
+          "line": 466,
           "called": [
             "TailError",
             "_",
@@ -10232,7 +10233,7 @@
         {
           "kind": "fn",
           "name": "read_exact_or_io",
-          "line": 481,
+          "line": 480,
           "called": [
             "TailError",
             "offset",
@@ -10243,7 +10244,7 @@
         {
           "kind": "fn",
           "name": "reopen",
-          "line": 500,
+          "line": 499,
           "called": [
             "TailError",
             "next_seq",
@@ -10255,7 +10256,7 @@
         {
           "kind": "fn",
           "name": "verify_inode_match",
-          "line": 518,
+          "line": 517,
           "called": [
             "Err",
             "TailError",
@@ -10268,7 +10269,7 @@
         {
           "kind": "fn",
           "name": "fnv1a64",
-          "line": 549,
+          "line": 548,
           "called": [
             "FNV1A_64_OFFSET_BASIS",
             "FNV1A_64_PRIME",
@@ -10278,7 +10279,7 @@
         {
           "kind": "fn",
           "name": "encode_frame",
-          "line": 564,
+          "line": 563,
           "called": [
             "FRAME_HEADER_LEN",
             "FRAME_MAGIC",
@@ -10292,7 +10293,7 @@
         {
           "kind": "mod",
           "name": "tests",
-          "line": 575,
+          "line": 574,
           "called": [
             "FRAME_HEADER_LEN",
             "FRAME_TRAILER_LEN",
@@ -10307,7 +10308,7 @@
         {
           "kind": "fn",
           "name": "empty_file_is_pending",
-          "line": 585,
+          "line": 584,
           "called": [
             "_",
             "path",
@@ -10318,7 +10319,7 @@
         {
           "kind": "fn",
           "name": "single_frame_returns_seq_1",
-          "line": 596,
+          "line": 595,
           "called": [
             "LogFrame",
             "_",
@@ -10334,7 +10335,7 @@
         {
           "kind": "fn",
           "name": "multiple_frames_monotonic_seq",
-          "line": 619,
+          "line": 618,
           "called": [
             "_",
             "encode_frame",
@@ -10348,7 +10349,7 @@
         {
           "kind": "fn",
           "name": "appends_picked_up_on_subsequent_poll",
-          "line": 651,
+          "line": 650,
           "called": [
             "_",
             "encode_frame",
@@ -10362,7 +10363,7 @@
         {
           "kind": "fn",
           "name": "partial_header_pending",
-          "line": 683,
+          "line": 682,
           "called": [
             "flush",
             "path",
@@ -10373,7 +10374,7 @@
         {
           "kind": "fn",
           "name": "partial_payload_pending",
-          "line": 700,
+          "line": 699,
           "called": [
             "flush",
             "len",
@@ -10386,7 +10387,7 @@
         {
           "kind": "fn",
           "name": "missing_trailer_pending",
-          "line": 719,
+          "line": 718,
           "called": [
             "bytes",
             "flush",
@@ -10399,7 +10400,7 @@
         {
           "kind": "fn",
           "name": "bad_magic_returns_error",
-          "line": 736,
+          "line": 735,
           "called": [
             "Err",
             "bytes",
@@ -10414,7 +10415,7 @@
         {
           "kind": "fn",
           "name": "other_format_version_returns_error",
-          "line": 756,
+          "line": 755,
           "called": [
             "Err",
             "bytes",
@@ -10428,7 +10429,7 @@
         {
           "kind": "fn",
           "name": "bad_trailer_returns_error",
-          "line": 771,
+          "line": 770,
           "called": [
             "Err",
             "bytes",
@@ -10446,7 +10447,7 @@
         {
           "kind": "fn",
           "name": "oversize_frame_returns_error",
-          "line": 798,
+          "line": 797,
           "called": [
             "Err",
             "bytes",
@@ -10462,7 +10463,7 @@
         {
           "kind": "fn",
           "name": "payload_max_clamped",
-          "line": 823,
+          "line": 822,
           "called": [
             "path",
             "tail",
@@ -10472,7 +10473,7 @@
         {
           "kind": "fn",
           "name": "empty_payload_frame",
-          "line": 834,
+          "line": 833,
           "called": [
             "FRAME_HEADER_LEN",
             "FRAME_TRAILER_LEN",
@@ -10490,7 +10491,7 @@
         {
           "kind": "fn",
           "name": "reopen_resets_cursor",
-          "line": 853,
+          "line": 852,
           "called": [
             "_",
             "encode_frame",
@@ -10507,7 +10508,7 @@
         {
           "kind": "fn",
           "name": "fnv1a64_well_known_vectors",
-          "line": 879,
+          "line": 878,
           "called": [
             "fnv1a64"
           ]
@@ -10515,13 +10516,13 @@
         {
           "kind": "fn",
           "name": "tail_error_is_send_sync",
-          "line": 891,
+          "line": 890,
           "called": []
         },
         {
           "kind": "fn",
           "name": "assert_send_sync",
-          "line": 892,
+          "line": 891,
           "called": [
             "TailError"
           ]
@@ -10529,13 +10530,13 @@
         {
           "kind": "fn",
           "name": "log_frame_is_send_sync",
-          "line": 898,
+          "line": 897,
           "called": []
         },
         {
           "kind": "fn",
           "name": "assert_send_sync",
-          "line": 899,
+          "line": 898,
           "called": [
             "LogFrame"
           ]
@@ -10543,7 +10544,7 @@
         {
           "kind": "fn",
           "name": "next_seq_advances_with_polls",
-          "line": 905,
+          "line": 904,
           "called": [
             "_",
             "encode_frame",
@@ -10558,7 +10559,7 @@
         {
           "kind": "fn",
           "name": "missing_file_returns_io_error",
-          "line": 925,
+          "line": 924,
           "called": [
             "Err",
             "path"
@@ -39259,7 +39260,9 @@
           "kind": "enum",
           "name": "Query",
           "line": 73,
-          "called": []
+          "called": [
+            "position"
+          ]
         },
         {
           "kind": "impl",
@@ -39272,6 +39275,7 @@
           "name": "payload",
           "line": 83,
           "called": [
+            "position",
             "to_be_bytes"
           ]
         },
@@ -39297,13 +39301,13 @@
         {
           "kind": "impl",
           "name": "KernelCommand",
-          "line": 131,
+          "line": 129,
           "called": []
         },
         {
           "kind": "fn",
           "name": "new",
-          "line": 135,
+          "line": 133,
           "called": [
             "DEFAULT_REQUEST_TIMEOUT",
             "DEFAULT_START_TIMEOUT",
@@ -39315,7 +39319,7 @@
         {
           "kind": "fn",
           "name": "flag",
-          "line": 147,
+          "line": 144,
           "called": [
             "args",
             "flags"
@@ -39324,7 +39328,7 @@
         {
           "kind": "fn",
           "name": "start",
-          "line": 153,
+          "line": 150,
           "called": [
             "Err",
             "KernelProcessError",
@@ -39349,7 +39353,7 @@
         {
           "kind": "struct",
           "name": "Running",
-          "line": 196,
+          "line": 190,
           "called": [
             "KernelProcessError",
             "Status"
@@ -39358,13 +39362,13 @@
         {
           "kind": "impl",
           "name": "Running",
-          "line": 202,
+          "line": 196,
           "called": []
         },
         {
           "kind": "fn",
           "name": "receive",
-          "line": 204,
+          "line": 198,
           "called": [
             "Err",
             "KernelProcessError",
@@ -39374,7 +39378,7 @@
         {
           "kind": "fn",
           "name": "exchange",
-          "line": 213,
+          "line": 207,
           "called": [
             "KernelProcessError",
             "Reply",
@@ -39392,7 +39396,7 @@
         {
           "kind": "impl",
           "name": "Drop for Running",
-          "line": 229,
+          "line": 223,
           "called": [
             "Running"
           ]
@@ -39400,7 +39404,7 @@
         {
           "kind": "fn",
           "name": "drop",
-          "line": 232,
+          "line": 226,
           "called": [
             "_"
           ]
@@ -39408,7 +39412,7 @@
         {
           "kind": "fn",
           "name": "read_reply",
-          "line": 239,
+          "line": 233,
           "called": [
             "Err",
             "KernelProcessError",
@@ -39424,7 +39428,7 @@
         {
           "kind": "fn",
           "name": "drain",
-          "line": 264,
+          "line": 258,
           "called": [
             "Err",
             "MAX_LOG_LINE_BYTES",
@@ -39437,7 +39441,7 @@
         {
           "kind": "struct",
           "name": "State",
-          "line": 286,
+          "line": 280,
           "called": [
             "Running",
             "running"
@@ -39446,7 +39450,7 @@
         {
           "kind": "struct",
           "name": "KernelProcess",
-          "line": 292,
+          "line": 286,
           "called": [
             "KernelCommand",
             "State",
@@ -39456,7 +39460,7 @@
         {
           "kind": "impl",
           "name": "std::fmt::Debug for KernelProcess",
-          "line": 297,
+          "line": 291,
           "called": [
             "KernelProcess"
           ]
@@ -39464,7 +39468,7 @@
         {
           "kind": "fn",
           "name": "fmt",
-          "line": 298,
+          "line": 292,
           "called": [
             "_"
           ]
@@ -39472,13 +39476,13 @@
         {
           "kind": "impl",
           "name": "KernelProcess",
-          "line": 305,
+          "line": 299,
           "called": []
         },
         {
           "kind": "fn",
           "name": "new",
-          "line": 308,
+          "line": 302,
           "called": [
             "KernelCommand",
             "State",
@@ -39489,13 +39493,13 @@
         {
           "kind": "fn",
           "name": "log",
-          "line": 320,
+          "line": 314,
           "called": []
         },
         {
           "kind": "fn",
           "name": "start",
-          "line": 330,
+          "line": 324,
           "called": [
             "KernelProcessError",
             "_",
@@ -39507,7 +39511,7 @@
         {
           "kind": "fn",
           "name": "submit",
-          "line": 342,
+          "line": 336,
           "called": [
             "Err",
             "KernelProcessError",
@@ -39526,7 +39530,7 @@
         {
           "kind": "fn",
           "name": "query",
-          "line": 380,
+          "line": 374,
           "called": [
             "KernelProcessError",
             "Query",
@@ -39540,7 +39544,7 @@
         {
           "kind": "fn",
           "name": "with_state",
-          "line": 385,
+          "line": 379,
           "called": [
             "State",
             "lock",
@@ -39550,7 +39554,7 @@
         {
           "kind": "fn",
           "name": "running",
-          "line": 390,
+          "line": 384,
           "called": [
             "KernelProcessError",
             "Running",
@@ -39564,7 +39568,7 @@
         {
           "kind": "fn",
           "name": "exchange",
-          "line": 403,
+          "line": 397,
           "called": [
             "KernelProcessError",
             "Reply",
@@ -39577,15 +39581,16 @@
         {
           "kind": "mod",
           "name": "tests",
-          "line": 415,
+          "line": 409,
           "called": []
         },
         {
           "kind": "fn",
           "name": "query_payload",
-          "line": 420,
+          "line": 414,
           "called": [
-            "payload"
+            "payload",
+            "position"
           ]
         }
       ]
@@ -39655,6 +39660,7 @@
             "flag",
             "kernel",
             "path",
+            "position",
             "query",
             "runs",
             "text"
@@ -39706,6 +39712,7 @@
             "_",
             "kernel",
             "path",
+            "position",
             "query"
           ]
         },
@@ -39749,8 +39756,8 @@
         },
         {
           "kind": "fn",
-          "name": "answers_match_the_subcommands",
-          "line": 46,
+          "name": "answers_match_the_subcommand",
+          "line": 44,
           "called": [
             "args",
             "as_str",
@@ -39758,6 +39765,7 @@
             "kernel",
             "log",
             "path",
+            "position",
             "query",
             "start",
             "submit",
@@ -39767,7 +39775,7 @@
         {
           "kind": "fn",
           "name": "a_log_has_one_writer",
-          "line": 81,
+          "line": 71,
           "called": [
             "Err",
             "binary",

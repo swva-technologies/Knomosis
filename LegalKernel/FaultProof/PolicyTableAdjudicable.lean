@@ -89,7 +89,8 @@ open LegalKernel.Runtime
     each logged entry was accepted by `runtimeStep`
     (`runtimeFoldLogged_accepted`). -/
 @[api] theorem runtimeFoldLogged_adjudicable (cfg : RuntimeConfig)
-    (hfp : cfg.policy.faultProofOnly = true) (p : ReplayPoint) (log : List LedgerAction)
+    (hfp : cfg.policy.faultProofOnly = true) (p : ReplayPoint)
+    (log : List (Nat × LedgerAction))
     (st : LedgerAction) (hmem : st ∈ runtimeFoldLogged cfg p log) :
     FaultProofAdjudicable st.action = true := by
   obtain ⟨es, idx, es', hok⟩ := runtimeFoldLogged_accepted cfg p log st hmem

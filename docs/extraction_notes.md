@@ -438,18 +438,7 @@ lane (`ci-rust.yml`):
 These remain *interop* deliverables: the in-Lean kernel + runtime
 is fully functional and end-to-end-tested without them.
 
-## 9. Replaying a log without checking it
-
-`FaultProof.stepReplay` (`FaultProof/ProductionApply.lean`) applies
-`stepFunction` to each entry and skips the chain, admissibility and
-post-hash checks of `Runtime/Replay.lean`'s `replay`.  This is
-intentional: the fault proof judges logs whose admissibility is the
-question.  The step is a no-op where the runtime would have refused, so
-the result is always a well-defined state, and on a log the runtime
-wrote it is the runtime's own state
-(`Runtime.stepReplay_runtimeFoldLogged`).
-
-## 10. Ethereum Workstream notes
+## 9. Ethereum Workstream notes
 
 The Ethereum-integration Workstreams A – D add modules under
 `LegalKernel/Bridge/` and a new CLI subcommand
@@ -484,7 +473,7 @@ same Lean → LLVM pipeline as the base kernel:
     implementations.  CI runs both `lake test` and
     `forge test` on every PR.
 
-## 11. Workstream-LP and Lex notes
+## 10. Workstream-LP and Lex notes
 
 **Workstream LP (actor-scoped policies)** lands the
 `LocalPolicy` data layer (`Authority/LocalPolicy.lean`,
@@ -512,7 +501,7 @@ tooling is `opaque`-bearing or introduces new axioms.  The
 medium between the macro and the codegen binary; they are
 checked into the repository for deterministic CI behaviour.
 
-## 12. References
+## 11. References
 
   * Genesis Plan §11.3 (Extraction Targets)
   * Genesis Plan §12 WU 5.9 (Extraction Notes — this document)

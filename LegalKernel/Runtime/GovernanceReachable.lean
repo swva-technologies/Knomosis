@@ -239,31 +239,29 @@ private theorem runtimeStep_vote {cfg : RuntimeConfig} {es es' : ExtendedState}
     member's ballot on a proposal is logged twice.  Strategy:
     `logged_once`, a ballot being used once the vote is recorded. -/
 @[headline "GL.2" "A vote counts once"]
-theorem vote_counted_once (cfg : RuntimeConfig) (p : ReplayPoint) (log : List LedgerAction) :
+theorem vote_counted_once (cfg : RuntimeConfig) (p : ReplayPoint) (log : List (Nat × LedgerAction)) :
     ((runtimeFoldLogged cfg p log).filterMap ballotKey).Nodup :=
   (logged_once cfg ballotKey
     (fun es k => (es.governance.vote? k.1 k.2.1 k.2.2).isSome)
     (fun _ _ _ _ hok => runtimeStep_vote hok) p log).1
 
 /-- A run adds to a proposal's counter the ballots it logs. -/
-private theorem tally_fold (cfg : RuntimeConfig) (p : ReplayPoint) (log : List LedgerAction)
+private theorem tally_fold (cfg : RuntimeConfig) (p : ReplayPoint) (log : List (Nat × LedgerAction))
     (room : RoomId) (n : ProposalId) (c : Choice) :
     tally (runtimeFold cfg p log).state.governance room n c = tally p.state.governance room n c +
       ((runtimeFoldLogged cfg p log).filter (isBallot room n c)).length := by
-  induction log generalizing p with
-  | nil => rfl
-  | cons st rest ih =>
-    simp only [runtimeFold, runtimeFoldLogged]
-    split
-    · next es' hok =>
-      rw [ih, (runtimeStep_proposal hok room n).1 c, List.filter_cons]
-      split <;> simp <;> omega
-    · exact ih p
+  refine runtimeFold_induction (cfg := cfg)
+    (motive := fun p q logged => tally q.state.governance room n c =
+      tally p.state.governance room n c + (logged.filter (isBallot room n c)).length)
+    (fun _ => rfl) ?_ p log
+  intro p pos st es' q logged _ hok ih
+  rw [ih, (runtimeStep_proposal hok room n).1 c, List.filter_cons]
+  split <;> simp <;> omega
 
 /-- **A tally is the votes cast.**  Strategy: each step adds to a counter
     exactly the ballot it logs, and there is no proposal at the start. -/
 @[headline "GL.2" "A tally is the votes cast"]
-theorem tally_eq_votes_cast (cfg : RuntimeConfig) (p : ReplayPoint) (log : List LedgerAction)
+theorem tally_eq_votes_cast (cfg : RuntimeConfig) (p : ReplayPoint) (log : List (Nat × LedgerAction))
     (h_empty : p.state.governance = .empty) {room : RoomId} {n : ProposalId} {pr : Proposal}
     (h_pr : (runtimeFold cfg p log).state.governance.proposal? room n = some pr) (c : Choice) :
     pr.count c = ((runtimeFoldLogged cfg p log).filter (isBallot room n c)).length := by
@@ -273,29 +271,28 @@ theorem tally_eq_votes_cast (cfg : RuntimeConfig) (p : ReplayPoint) (log : List 
   rwa [tally, h_pr, h₀, Nat.zero_add] at h
 
 /-- A run enacts only proposals that passed. -/
-private theorem enacted_fold (cfg : RuntimeConfig) (p : ReplayPoint) (log : List LedgerAction)
+private theorem enacted_fold (cfg : RuntimeConfig) (p : ReplayPoint) (log : List (Nat × LedgerAction))
     (room : RoomId) (n : ProposalId)
     (h : ∀ pr, p.state.governance.proposal? room n = some pr → pr.outcome = .enacted → pr.passes) :
     ∀ pr, (runtimeFold cfg p log).state.governance.proposal? room n = some pr →
       pr.outcome = .enacted → pr.passes := by
-  induction log generalizing p with
-  | nil => exact h
-  | cons st rest ih =>
-    simp only [runtimeFold]
-    split
-    · next es' hok =>
-      refine ih _ fun pr hpr he => ?_
-      rcases (runtimeStep_proposal hok room n).2.2 pr hpr he with hold | hpass
-      · exact h pr hold he
-      · exact hpass
-    · exact ih p h
+  refine runtimeFold_induction (cfg := cfg)
+    (motive := fun p q _ =>
+      (∀ pr, p.state.governance.proposal? room n = some pr → pr.outcome = .enacted → pr.passes) →
+      ∀ pr, q.state.governance.proposal? room n = some pr → pr.outcome = .enacted → pr.passes)
+    (fun _ h => h) ?_ p log h
+  intro p pos st es' q logged _ hok ih h
+  refine ih fun pr hpr he => ?_
+  rcases (runtimeStep_proposal hok room n).2.2 pr hpr he with hold | hpass
+  · exact h pr hold he
+  · exact hpass
 
 /-- **Nothing is enacted without its quorum, its majority and the least
     number of approvals its rule names.**
     Strategy: the step that enacts a proposal checks all three on the counters
     it has, and nothing changes an enacted proposal. -/
 @[headline "GL.2" "Enacted means quorum and threshold met"]
-theorem enacted_requires_quorum (cfg : RuntimeConfig) (p : ReplayPoint) (log : List LedgerAction)
+theorem enacted_requires_quorum (cfg : RuntimeConfig) (p : ReplayPoint) (log : List (Nat × LedgerAction))
     (h_empty : p.state.governance = .empty) {room : RoomId} {n : ProposalId} {pr : Proposal}
     (h_pr : (runtimeFold cfg p log).state.governance.proposal? room n = some pr)
     (h_enacted : pr.outcome = .enacted) :
@@ -438,28 +435,27 @@ private theorem runtimeStep_treasury {cfg : RuntimeConfig} {es es' : ExtendedSta
   · exact hfree hdebit
 
 /-- A run lowers a room's treasury by at most the payouts it logs. -/
-private theorem treasury_fold (cfg : RuntimeConfig) (p : ReplayPoint) (log : List LedgerAction)
+private theorem treasury_fold (cfg : RuntimeConfig) (p : ReplayPoint) (log : List (Nat × LedgerAction))
     (hnum : RoomsNumbered p.state.governance) {room : RoomId} (h_room : room < firstTreasury)
     (r : ResourceId) :
     getBalance p.state.base r (treasuryOf room) ≤
       getBalance (runtimeFold cfg p log).state.base r (treasuryOf room) +
         (((runtimeFoldLogged cfg p log).filterMap (payoutFrom room r)).map Prod.snd).sum := by
-  induction log generalizing p with
-  | nil => exact Nat.le_add_right _ _
-  | cons st rest ih =>
-    simp only [runtimeFold, runtimeFoldLogged]
-    split
-    · next es' hok =>
-      have h₁ := runtimeStep_treasury hok hnum h_room r
-      have h₂ := ih ⟨p.idx + 1, es'⟩ (runtimeStep_numbered hok hnum)
-      rw [List.filterMap_cons]
-      cases hpay : payoutFrom room r st with
-      | none => rw [hpay] at h₁; exact Nat.le_trans h₁ h₂
-      | some x =>
-        rw [hpay] at h₁
-        refine Nat.le_trans h₁ (Nat.le_trans (Nat.add_le_add_right h₂ x.2) (Nat.le_of_eq ?_))
-        rw [List.map_cons, List.sum_cons, Nat.add_assoc, Nat.add_comm x.2]
-    · exact ih p hnum
+  refine runtimeFold_induction (cfg := cfg)
+    (motive := fun p q logged => RoomsNumbered p.state.governance →
+      getBalance p.state.base r (treasuryOf room) ≤ getBalance q.state.base r (treasuryOf room) +
+        ((logged.filterMap (payoutFrom room r)).map Prod.snd).sum)
+    (fun _ _ => Nat.le_add_right _ _) ?_ p log hnum
+  intro p pos st es' q logged _ hok ih hnum
+  have h₁ := runtimeStep_treasury hok hnum h_room r
+  have h₂ := ih (runtimeStep_numbered hok hnum)
+  rw [List.filterMap_cons]
+  cases hpay : payoutFrom room r st with
+  | none => rw [hpay] at h₁; exact Nat.le_trans h₁ h₂
+  | some x =>
+    rw [hpay] at h₁
+    refine Nat.le_trans h₁ (Nat.le_trans (Nat.add_le_add_right h₂ x.2) (Nat.le_of_eq ?_))
+    rw [List.map_cons, List.sum_cons, Nat.add_assoc, Nat.add_comm x.2]
 
 /-- **Only an enacted payout takes money from a treasury.**  Along any
     run from a state with no room, a room's treasury falls by at most the
@@ -469,7 +465,7 @@ private theorem treasury_fold (cfg : RuntimeConfig) (p : ReplayPoint) (log : Lis
     `logged_once` over the enacted proposals. -/
 @[headline "GL.2" "Only an enacted payout takes money from a treasury"]
 theorem treasury_outflow_requires_enactment (cfg : RuntimeConfig) (p : ReplayPoint)
-    (log : List LedgerAction) (h_empty : p.state.governance = .empty)
+    (log : List (Nat × LedgerAction)) (h_empty : p.state.governance = .empty)
     (room : RoomId) (h_room : room < firstTreasury) (r : ResourceId) :
     let paid := (runtimeFoldLogged cfg p log).filterMap (payoutFrom room r)
     getBalance p.state.base r (treasuryOf room)
@@ -509,26 +505,29 @@ theorem treasury_outflow_requires_enactment (cfg : RuntimeConfig) (p : ReplayPoi
 /-- **No treasury ever has a key.**  A run writes a key for no treasury,
     so nobody can sign for one.  Strategy: the two actions that write a
     key name its account in `Action.controls`. -/
-@[api] theorem treasury_keyless (cfg : RuntimeConfig) (p : ReplayPoint) (log : List LedgerAction)
+@[api] theorem treasury_keyless (cfg : RuntimeConfig) (p : ReplayPoint) (log : List (Nat × LedgerAction))
     (room : RoomId) (h : p.state.registry[treasuryOf room]? = none) :
     (runtimeFold cfg p log).state.registry[treasuryOf room]? = none := by
   induction log generalizing p with
   | nil => exact h
-  | cons st rest ih =>
+  | cons e rest ih =>
+    obtain ⟨pos, st⟩ := e
     simp only [runtimeFold]
     split
-    · next es' hok =>
-      refine ih _ ?_
-      obtain ⟨_, _, _, hreg, _, _, _, hg⟩ := runtimeStep_fields cfg _ _ _ _ hok
-      rw [hreg]
-      obtain ⟨action, signer, origin⟩ := st
-      cases action with
-      | replaceKey a _ | registerIdentity a _ =>
-        have hne := treasuryOf_ne
-          ((nextGovernance_other hg (by simp)).2 a (List.mem_singleton_self _)) room
-        exact (TreeMap.getElem?_insert ..).trans
-          (by rw [if_neg (fun he => hne (LawfulEqCmp.eq_of_compare he).symm)]; exact h)
-      | _ => exact h
+    · split
+      · next es' hok =>
+        refine ih _ ?_
+        obtain ⟨_, _, _, hreg, _, _, _, hg⟩ := runtimeStep_fields cfg _ _ _ _ hok
+        rw [hreg]
+        obtain ⟨action, signer, origin⟩ := st
+        cases action with
+        | replaceKey a _ | registerIdentity a _ =>
+          have hne := treasuryOf_ne
+            ((nextGovernance_other hg (by simp)).2 a (List.mem_singleton_self _)) room
+          exact (TreeMap.getElem?_insert ..).trans
+            (by rw [if_neg (fun he => hne (LawfulEqCmp.eq_of_compare he).symm)]; exact h)
+        | _ => exact h
+      · exact ih p h
     · exact ih p h
 
 end Runtime

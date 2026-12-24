@@ -21,7 +21,7 @@ claim is backed by a theorem or a test that would fail if the claim
 were false, then to a Sepolia testnet whose fault proof is the only
 thing that protects the bridge, and then to a production-ready, secure
 L2.  Publication comes after that and gates nothing.  It is organised
-as 26 workstreams in five phases, broken into 213 units of work.  No
+as 26 workstreams in five phases, broken into 214 units of work.  No
 unit is larger than one week of effort, every unit has an entry condition and an exit
 condition, and every dependency is stated between units rather than
 between whole workstreams.
@@ -217,6 +217,7 @@ as history; this section replaces them.
 | The other L1 contracts that hold or release funds are proved too (new unit MV.3) | MV.2 covers the refuter; an error in the claim chain, the inbox, the payout, the sale or the exit empties the bridge as well | No real money before MV.2 and MV.3 close |
 | 200 to 205 units, about 98 to about 105 effort-weeks | RX.10, AD.8, BF.8a, BF.8b and MV.3 are new; RF.1 and DG.2 grow from M to L | M4 moves from about week 54 to about 55, M5 from about week 67 to about 70 |
 | 206 to 213 units, about 105 to about 112 effort-weeks (2026-12-23) | GL.8 (a least number of approvals) comes before the testnet; GL.9a to GL.9f (a voted budget and trades for a room's agent) after it | M4 moves to about week 56. M5 moves to about week 77, because MV.2 proves the step contracts and so waits for the laws they gain |
+| 213 to 214 units, the same effort (2026-12-24) | OP.0 (a node's log follows L1's list) is the part that DA.5, DA.6c and OP.1 would each have begun with | none |
 
 **Trial result.**  Total transaction gas for a segment of 8 slots, on a
 prototype contract with real KZG openings, signatures, policy checks
@@ -1072,9 +1073,7 @@ cannot be deleted.  RX.6 instead:
    the canonical registry and local-policy effects instead of a second
    copy of them, with no alias (retired code is removed, decided
    2026-12-21);
-2. deletes `kernelOnlyReplay`; the dispute pipeline replays with
-   `stepReplay`, the adjudicated step folded along the log, which
-   `stepReplay_runtimeFoldLogged` identifies with the runtime's state;
+2. deletes `kernelOnlyReplay`;
 3. deletes `PerVariantCoherence.lean`'s dependents that existed only to
    relate the replay to the step VM.
 
@@ -1541,6 +1540,7 @@ finality ignores open disputes.
 
 | Unit | Size | Entry | Deliverable | Exit |
 |---|---|---|---|---|
+| OP.0 | L | DA.6b, SQ.1 | A node's log as its copy of L1's list (`node_design.md`): log version 3, whose entries have positions and origins; `History.follow`, which compares a closed turn with the log and corrects it; the kernel process takes a closed turn | `followTurn_runs_list`: the log ends a turn in the state L1's list leads to, whatever it held; `runList_is_run`: that list is a run of the runtime, so every theorem about runs holds of it |
 | OP.1 | L | DA.4, DG.2 | `knomosis-batch-poster` crate: forms batches from the log, encodes slots into blobs, sends the blob transaction, manages the bond | Replaces the JSON-printing `export-batch` as the production path |
 | OP.2 | L | OP.1, DG.4b, DA.5, CK.2 | End-to-end harness on anvil with the real `knomosis` binary linked against keccak and secp256k1, plus host, l1-ingest, batch poster, watcher and gateway | `make e2e` runs locally in under 15 minutes |
 | OP.3 | L | OP.2, BF.6a, BF.8b, AD.8, DA.6d, SQ.5, WD.3, SR.3 | Scenarios: honest run to withdrawal; false claim deleted by one watcher; five colluding rival claims; censored user exits through forced inclusion; every seat hostile and a user with only an L2 key relayed in by a stranger; every sequencer halted and the chain carried by relayed batches; a chain that cannot settle closed by a stranger, with every user paid; inadmissible and malformed slots; a withdrawal sold and then collected by its buyer; a swap round across two sequencers | A nightly lane and a path-triggered lane on protocol files |
@@ -2109,7 +2109,7 @@ above uses the corrected fact.
 | AD | AD.2a (M), AD.2b (M), AD.2c (M), AD.3 (L), AD.4 (M), AD.5 (S), AD.6 (L), AD.7 (M), AD.8 (M) | 9 |
 | DG | DG.1a (L), DG.1b (L), DG.1c (S), DG.2 (L), DG.3 (M), DG.4a (M), DG.4b (M), DG.4c (M), DG.5 (M), DG.6 (M), DG.7 (M), DG.8 (M) | 12 |
 | BF | BF.1 (M), BF.2 (M), BF.3 (M), BF.4 (M), BF.5 (S), BF.6a (L), BF.6b (M), BF.7 (M), BF.8a (L), BF.8b (L) | 10 |
-| OP | OP.1 (L), OP.2 (L), OP.3 (L), OP.4 (M), OP.5 (M), OP.6 (M), OP.7 (L+), OP.8 (S) | 8 |
+| OP | OP.0 (L), OP.1 (L), OP.2 (L), OP.3 (L), OP.4 (M), OP.5 (M), OP.6 (M), OP.7 (L+), OP.8 (S) | 9 |
 | WD | WD.1 (L), WD.2 (M), WD.3 (M), WD.4 (M) | 4 |
 | SQ | SQ.0 (M), SQ.1 (M), SQ.2 (L), SQ.3 (M), SQ.4 (L), SQ.5 (M), SQ.6 (M), SQ.7a (M), SQ.7b (M), SQ.8a (M), SQ.8b (M) | 11 |
 | SR | SR.0 (M), SR.1 (L), SR.2 (L), SR.3 (M) | 4 |
@@ -2118,4 +2118,4 @@ above uses the corrected fact.
 | MV | MV.0 (M), MV.1 (L+), MV.2 (L+), MV.3 (L+) | 4 |
 | LI | LI.0 (S), LI.1 (M), LI.2 (M), LI.3 (M), LI.4 (S), LI.5 (S), LI.6 (L) | 7 |
 | BA | BA.1 (L), BA.2 (M), BA.3 (M) | 3 |
-| Total | | 213 |
+| Total | | 214 |

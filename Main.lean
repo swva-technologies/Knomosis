@@ -18,8 +18,7 @@ The Phase-5 / Workstream-D binary multiplexes its subcommands via
 its first argument (plus the `help` alias):
 
   * `knomosis info`         — print the kernel build tag.
-  * `knomosis serve [--read-only] LOG`
-                        — hold `LOG`'s state in memory and answer framed
+  * `knomosis serve LOG`    — hold `LOG`'s state in memory and answer framed
                           requests on stdin with frames on stdout
                           (`Runtime/Serve.lean`, `docs/abi.md` §8.2).
   * `knomosis replay LOG`   — replay `LOG` against the empty genesis state
@@ -299,7 +298,7 @@ def cmdSnapshot (logPath : System.FilePath) (snapPath : System.FilePath)
 def parseLogQuery : List String → Option (Except String (String × String × LogQuery))
   | "replay-up-to" :: log :: args =>
     build "replay-up-to" log args fun
-      | [idx] => some (.stateRoot idx)
+      | [position] => some (.stateRoot position)
       | _ => none
   | _ => none
 where
@@ -310,9 +309,9 @@ where
     | some idxs => (question idxs).map fun q => .ok (cmd, log, q)
     | none => some (.error s!"knomosis {cmd}: arguments {args} are not Nats")
 
-/-- Subcommand `replay-up-to LOG IDX`: answer one question about the log
-    as one line on stdout, the text `knomosis serve` replies with.  Exit 1
-    if the log does not replay, 2 if the index is outside it. -/
+/-- Subcommand `replay-up-to LOG POSITION`: answer one question about the
+    log as one line on stdout, the text `knomosis serve` replies with.
+    Exit 1 if the log does not replay. -/
 def cmdLogQuery (cmd : String) (logPath : System.FilePath) (q : LogQuery)
     (cfg : LogConfig) (deploymentId : ByteArray) : IO UInt32 :=
   withLogEntries cmd logPath fun entries => do
@@ -323,32 +322,23 @@ def cmdLogQuery (cmd : String) (logPath : System.FilePath) (q : LogQuery)
     IO.println text
     return 0
   | .error e =>
-    IO.eprintln s!"knomosis {cmd}: {e.message}"
-    return match e with
-      | .replay _ => 1
-      | .outOfRange _ => 2
+    IO.eprintln s!"knomosis {cmd}: replay failed: {repr e}"
+    return 1
 
-/-- Subcommand: `knomosis serve [--read-only] LOG`: hold the log's state
+/-- Subcommand: `knomosis serve LOG`: hold the log's state
     in memory and answer framed requests on stdin with frames on stdout,
-    until stdin ends (`Runtime.Serve`; docs/abi.md §8.2).  With
-    `--read-only`, answer questions about a log another process writes. -/
-def cmdServe (logPath : System.FilePath) (readOnly : Bool)
-    (cfg : LogConfig) (deploymentId : ByteArray) : IO UInt32 := do
+    until stdin ends (`Runtime.Serve`; docs/abi.md §8.2). -/
+def cmdServe (logPath : System.FilePath) (cfg : LogConfig) (deploymentId : ByteArray) : IO UInt32 := do
   let run := cfg.runtimeConfig deploymentId
-  let input ← IO.getStdin
-  let output ← IO.getStdout
-  if readOnly then
-    Serve.run input output (← Serve.openFollower run cfg.genesis logPath)
-  else
-    match ← Serve.openWriter run cfg.genesis logPath with
-    | .error e =>
-      IO.eprintln s!"knomosis serve: {e}"
-      return 1
-    | .ok server =>
-      -- The log replayed, so the configuration is the log's: record it for
-      -- every later command (`LogConfig.resolve`).
-      cfg.writeSidecarsIfAbsent logPath
-      Serve.run input output server
+  match ← Serve.openLog run cfg.genesis logPath with
+  | .error e =>
+    IO.eprintln s!"knomosis serve: {e}"
+    return 1
+  | .ok server =>
+    -- The log replayed, so the configuration is the log's: record it for
+    -- every later command (`LogConfig.resolve`).
+    cfg.writeSidecarsIfAbsent logPath
+    Serve.run (← IO.getStdin) (← IO.getStdout) server
 
 /-- Format a `WithdrawalProof` as a hex-encoded summary string —
     leaf bytes + index + 64 sibling hashes.  Suitable for piping to
@@ -411,15 +401,14 @@ def cmdHelp : IO UInt32 := do
   IO.println "  knomosis [GLOBAL_FLAGS] genesis-root"
   IO.println "        (print the state root before the first action, which the L1"
   IO.println "         claim chain is deployed with; keccak-linked binary only)"
-  IO.println "  knomosis [GLOBAL_FLAGS] serve [--read-only] LOG"
+  IO.println "  knomosis [GLOBAL_FLAGS] serve            LOG"
   IO.println "        (hold the log's state in memory and answer framed requests"
-  IO.println "         on stdin with frames on stdout, docs/abi.md section 8.2;"
-  IO.println "         --read-only follows a log another process writes)"
+  IO.println "         on stdin with frames on stdout, docs/abi.md section 8.2)"
   IO.println "  knomosis [GLOBAL_FLAGS] replay           LOG"
   IO.println "  knomosis [GLOBAL_FLAGS] bootstrap        LOG"
   IO.println "  knomosis [GLOBAL_FLAGS] snapshot         LOG SNAP_PATH"
   IO.println "  knomosis [GLOBAL_FLAGS] withdrawal-proof SNAP_PATH ID"
-  IO.println "  knomosis [GLOBAL_FLAGS] replay-up-to      LOG IDX"
+  IO.println "  knomosis [GLOBAL_FLAGS] replay-up-to      LOG POSITION"
   IO.println "  knomosis [GLOBAL_FLAGS] extract-events    --log LOG"
   IO.println "  knomosis gas-pool-demo"
   IO.println "  knomosis help"
@@ -476,12 +465,8 @@ def cmdHelp : IO UInt32 := do
   IO.println "  LOG       path to the append-only transition log."
   IO.println "  SNAP_PATH path to write or read the snapshot file."
   IO.println "  ID        a `WithdrawalId` (Nat) to look up in the snapshot."
-  IO.println "  IDX       a `LogIndex` (Nat) for the replay-up-to subcommand."
-  IO.println "  PREV_END  a batch's exclusive lower bound: the entry count already"
-  IO.println "            covered by earlier submissions (Workstream SB).  The"
-  IO.println "            batch covers log indices [PREV_END, END)."
-  IO.println "  END       the batch's exclusive upper bound (= its covered entry"
-  IO.println "            count, and the L1 record's index)."
+  IO.println "  POSITION  a position in L1's list (3,272 a turn): replay-up-to"
+  IO.println "            answers for the state before it."
   IO.println ""
   IO.println "See docs/abi.md for the on-disk and on-wire byte layouts."
   pure 0
@@ -545,11 +530,11 @@ def maxExtractFrameBytes : Nat := 16 * 1024 * 1024
 -- here via `open LegalKernel.Runtime`.
 
 /-- The streaming request/response loop.  Threads `(cs, prevHash,
-    idx)` across stdin frames; returns the process exit code. -/
+    next)` across stdin frames; returns the process exit code. -/
 partial def extractEventsLoop
     (stdin stdout : IO.FS.Stream) (deploymentId : ByteArray)
     (policy : AuthorityPolicy)
-    (cs : CommittedState) (prevHash : ContentHash) (idx : Nat) : IO UInt32 := do
+    (cs : CommittedState) (prevHash : ContentHash) (next : Nat) : IO UInt32 := do
   match (← Serve.readExactOrEof stdin 12) with
   | none => return 0   -- clean EOF at a frame boundary: done.
   | some header =>
@@ -572,16 +557,16 @@ partial def extractEventsLoop
           IO.eprintln s!"extract-events: {residual.length} trailing byte(s) in frame at seq {seq}"
           return 1
         else
-          match extractEventsStepWith Verify deploymentId policy cs prevHash entry idx with
+          match extractEventsStepWith Verify deploymentId policy cs prevHash entry next with
           | .error err =>
-            IO.eprintln s!"extract-events: replay failed at idx {idx} (seq {seq}): {repr err}"
+            IO.eprintln s!"extract-events: replay failed at seq {seq}: {repr err}"
             return 1
-          | .ok (next, events) =>
+          | .ok (post, events) =>
             -- Pure, unit-tested wire encoding (see EventStream).
             stdout.write (encodeExtractResponse seq events)
             stdout.flush
             extractEventsLoop stdin stdout deploymentId policy
-              next (LogEntry.hash entry) (idx + 1)
+              post (LogEntry.hash entry) (entry.position + 1)
 
 /-- Subcommand: `knomosis extract-events --log LOG`.  Streams the
     deployment-facing `Event`s for each `LogEntry` frame supplied on
@@ -728,7 +713,7 @@ def warnIfNoDeploymentId (did : Option ByteArray) : IO Unit :=
 def logPathOf? : List String → Option String
   | ["replay", log] | ["bootstrap", log] | ["snapshot", log, _] => some log
   | "replay-up-to" :: log :: _ => some log
-  | ["serve", log] | ["serve", "--read-only", log] => some log
+  | ["serve", log] => some log
   | ["extract-events", "--log", log] => some log
   | _ => none
 
@@ -792,14 +777,10 @@ def main (args : List String) : IO UInt32 := do
   | ["withdrawal-proof", snap, idStr] => do
     warnIfFallbackHash allowFallbackHash
     cmdWithdrawalProof (System.FilePath.mk snap) idStr
-  | ["serve", "--read-only", log] => do
-    warnIfFallbackHash allowFallbackHash
-    warnIfNoDeploymentId depId?
-    cmdServe (System.FilePath.mk log) true cfg depId
   | ["serve", log] => do
     warnIfFallbackHash allowFallbackHash
     warnIfNoDeploymentId depId?
-    cmdServe (System.FilePath.mk log) false cfg depId
+    cmdServe (System.FilePath.mk log) cfg depId
   | ["extract-events", "--log", _] => do
     warnIfFallbackHash allowFallbackHash
     warnIfNoDeploymentId depId?

@@ -67,25 +67,6 @@ open LegalKernel.FaultProof
     exact (Option.some.inj happ).symm
   · cases happ
 
-/-- **The unchecked replay of a runtime log is the runtime's state**
-    (RX.6).  Folding `stepFunction` over the entries the runtime
-    accepted, with no admission check, reaches the state the runtime
-    reached, so a dispute judges an entry against the state it was
-    admitted in.  Strategy: induction on the submissions; an accepted
-    one is a `stepFunction` step and a rejected one is not logged. -/
-@[api] theorem stepReplay_runtimeFoldLogged (cfg : RuntimeConfig) (p : ReplayPoint)
-    (l : List LedgerAction) :
-    stepReplay p.state p.idx (runtimeFoldLogged cfg p l) = (runtimeFold cfg p l).state := by
-  induction l generalizing p with
-  | nil => rfl
-  | cons st rest ih =>
-    simp only [runtimeFold, runtimeFoldLogged]
-    split
-    · next es' hok =>
-      rw [stepReplay, ← runtimeStep_ok_eq cfg p.state es' p.idx st hok]
-      exact ih ⟨p.idx + 1, es'⟩
-    · exact ih p
-
 /-! ## KR.3: a runtime step is a certified kernel step -/
 
 /-- KR.3: the kernel state after a successful runtime step is the
@@ -199,26 +180,27 @@ def AgreeOffBudget (es es' : ExtendedState) : Prop :=
 inductive RuntimeReachable (cfg : RuntimeConfig) : ReplayPoint → ReplayPoint → Prop
   /-- Zero steps. -/
   | refl (p : ReplayPoint) : RuntimeReachable cfg p p
-  /-- One accepted step, then more. -/
-  | step {p q : ReplayPoint} (st : LedgerAction) (es' : ExtendedState)
-      (hok : runtimeStep cfg p.state p.idx st = .ok es')
-      (hnext : RuntimeReachable cfg ⟨p.idx + 1, es'⟩ q) :
+  /-- One accepted step at a position not used up, then more. -/
+  | step {p q : ReplayPoint} (pos : Nat) (st : LedgerAction) (es' : ExtendedState)
+      (hpos : p.idx ≤ pos) (hok : runtimeStep cfg p.state pos st = .ok es')
+      (hnext : RuntimeReachable cfg ⟨pos + 1, es'⟩ q) :
       RuntimeReachable cfg p q
 
-/-- Every fold of the runtime over a submission list is reachable from
-    its starting point.  Strategy: induction on the submissions,
-    generalising the starting point; an accepted submission is a
-    `step`, a rejected one leaves the point where it was. -/
+/-- Every fold of the runtime is reachable from its starting point: an
+    accepted action is a `step`, a skipped one leaves the point where it
+    was. -/
 @[api] theorem runtime_trace_reachable (cfg : RuntimeConfig) (p : ReplayPoint)
-    (log : List LedgerAction) :
-    RuntimeReachable cfg p (runtimeFold cfg p log) := by
-  induction log generalizing p with
-  | nil => exact .refl p
-  | cons st rest ih =>
-    simp only [runtimeFold]
-    split
-    · next es' hok => exact .step st es' hok (ih _)
-    · exact ih p
+    (log : List (Nat × LedgerAction)) :
+    RuntimeReachable cfg p (runtimeFold cfg p log) :=
+  runtimeFold_induction (motive := fun p q _ => RuntimeReachable cfg p q) .refl
+    (fun _ pos st es' _ _ hpos hok ih => .step pos st es' hpos hok ih) p log
+
+/-- A trace never goes back in the ledger's list. -/
+@[api] theorem runtimeReachable_idx_le {cfg : RuntimeConfig} {p q : ReplayPoint}
+    (h : RuntimeReachable cfg p q) : p.idx ≤ q.idx := by
+  induction h with
+  | refl => exact Nat.le_refl _
+  | step _ _ _ hpos _ _ ih => exact Nat.le_trans hpos (Nat.le_of_succ_le ih)
 
 /-- A successful runtime step agrees off the budget fields with the
     unbudgeted bridge step.  Strategy: the entry point replaces only
@@ -251,18 +233,18 @@ inductive RuntimeReachable (cfg : RuntimeConfig) : ReplayPoint → ReplayPoint �
         AgreeOffBudget es q.state := by
   induction h with
   | refl p => exact fun a ha => ⟨a, .refl a, ha⟩
-  | @step p q st es' hok _ ih =>
+  | @step p q pos st es' _ hok _ ih =>
     intro a ha
-    obtain ⟨hEff, hagree⟩ := runtimeStep_agreeOffBudget cfg p.state es' p.idx st hok
+    obtain ⟨hEff, hagree⟩ := runtimeStep_agreeOffBudget cfg p.state es' pos st hok
     have hA : BridgeAdmissibleWith cfg.verify cfg.policy cfg.deploymentId a st :=
       (bridgeAdmissibleWith_congr_agreeOffBudget ha).2 hEff
     have hnextAgree :
         AgreeOffBudget
-          (apply_bridge_admissible_with cfg.verify cfg.policy cfg.deploymentId a st p.idx hA)
+          (apply_bridge_admissible_with cfg.verify cfg.policy cfg.deploymentId a st pos hA)
           es' :=
-      (apply_bridge_admissible_with_agreeOffBudget p.idx hA hEff ha).trans hagree.symm
+      (apply_bridge_admissible_with_agreeOffBudget pos hA hEff ha).trans hagree.symm
     obtain ⟨es, hreach, hfin⟩ := ih _ hnextAgree
-    exact ⟨es, .step st p.idx hA hreach, hfin⟩
+    exact ⟨es, .step st pos hA hreach, hfin⟩
 
 /-- KR.4: the runtime's reachability lands, off the budget fields, on
     the admissible reachability every bridge invariant is stated over. -/
@@ -284,8 +266,8 @@ inductive RuntimeReachable (cfg : RuntimeConfig) : ReplayPoint → ReplayPoint �
     Reachable p.state.base q.state.base := by
   induction h with
   | refl p => exact Reachable.base
-  | @step p q st es' hok _ ih =>
-    obtain ⟨hA, hbase⟩ := runtimeStep_base_eq_apply_certified cfg p.state es' p.idx st hok
+  | @step p q pos st es' _ hok _ ih =>
+    obtain ⟨hA, hbase⟩ := runtimeStep_base_eq_apply_certified cfg p.state es' pos st hok
     have hstep : Reachable p.state.base es'.base := by
       rw [hbase, apply_certified_eq_step_impl]
       exact Reachable.step _ _ Reachable.base (LedgerAction.certify hA).cert.proof

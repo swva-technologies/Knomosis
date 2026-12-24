@@ -189,9 +189,9 @@ def runReplay (logPath : System.FilePath)
       let tail := entries.drop snapLogIndex
       -- Step 4: replay the post-snapshot tail.  A snapshot's state
       -- already carries the genesis settings, so only the policy
-      -- applies; `snapLogIndex` is the absolute start index.
+      -- applies.
       match replayFromSeedWith run.verify run.deploymentId run.policy seedHash
-              seed tail snapLogIndex with
+              seed tail (nextPosition (entries.take snapLogIndex)) with
       | .ok finalState =>
         IO.println s!"OK {bytesHex finalState.root} via={hashImplementationIdentifier ()}"
         pure 0

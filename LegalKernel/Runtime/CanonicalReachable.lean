@@ -191,11 +191,11 @@ theorem stateCellsWellFormed_of_runtimeReachable (cfg : RuntimeConfig)
     StateCellsWellFormed q.state := by
   induction h with
   | refl => exact hgen
-  | @step p q st es' hok _ ih =>
+  | @step p q pos st es' _ hok _ ih =>
     refine ih ((stateCellsWellFormed_iff es').2 ?_)
     have hfit := (stateCellsWellFormed_iff p.state).1 hgen
-    obtain ⟨hb, _, hw⟩ := runtimeStep_gate cfg p.state es' p.idx st hok
-    obtain ⟨_, _, _, _, _, hbr, _⟩ := runtimeStep_fields cfg p.state es' p.idx st hok
+    obtain ⟨hb, _, hw⟩ := runtimeStep_gate cfg p.state es' pos st hok
+    obtain ⟨_, _, _, _, _, hbr, _⟩ := runtimeStep_fields cfg p.state es' pos st hok
     have widen : (256 : Nat) ^ 8 ≤ 256 ^ 32 := by decide
     refine ⟨fun d r hg => ?_, fun w r hg => ?_⟩
     · rw [hbr] at hg
@@ -284,11 +284,11 @@ private theorem governance_cases {now : Governance.Turn} {action : Action} {sign
 
 /-! ## Room to grow -/
 
-/-- `HeadRoom p k`: `k` more steps from `p` cannot overflow the 8-byte
-    head of a counter.  Per step the log index rises by one, and a nonce
-    by at most one. -/
+/-- `HeadRoom p k`: the next `k` positions from `p` cannot overflow the
+    8-byte head of a counter.  Per position a nonce rises by at most
+    one. -/
 structure HeadRoom (p : ReplayPoint) (k : Nat) : Prop where
-  /-- The log index, which a withdrawal records. -/
+  /-- The position, which a withdrawal records. -/
   index : p.idx + k ≤ 256 ^ 8
   /-- Each actor's next nonce. -/
   nonce : ∀ a, expectsNonce p.state a + k < 256 ^ 8
@@ -308,35 +308,38 @@ private theorem bridge_caps (bs : BridgeState) (action : Action) (idx : Nat) :
       = bs.boldTotalLockedValue := by
   cases action <;> exact ⟨rfl, rfl⟩
 
-/-- One step uses up one unit of head room. -/
-private theorem headRoom_step (cfg : RuntimeConfig) (p : ReplayPoint) (es' : ExtendedState)
-    (st : LedgerAction) (k : Nat) (hroom : HeadRoom p (k + 1))
-    (hok : runtimeStep cfg p.state p.idx st = .ok es') : HeadRoom ⟨p.idx + 1, es'⟩ k := by
+/-- A step uses up one unit of head room, and one for each position it
+    leaves out. -/
+private theorem headRoom_step (cfg : RuntimeConfig) (p : ReplayPoint) (pos : Nat)
+    (es' : ExtendedState) (st : LedgerAction) (k : Nat) (hpos : p.idx ≤ pos)
+    (hroom : HeadRoom p (pos - p.idx + k + 1))
+    (hok : runtimeStep cfg p.state pos st = .ok es') : HeadRoom ⟨pos + 1, es'⟩ k := by
   obtain ⟨_, hnon, _⟩ := runtimeStep_fields cfg _ es' _ st hok
   refine ⟨?_, fun a => ?_⟩
   · have := hroom.index
-    show p.idx + 1 + k ≤ _; omega
+    show pos + 1 + k ≤ _; omega
   · refine Nat.lt_of_le_of_lt (Nat.add_le_add_right (hnon a) k) ?_
     rw [Nat.add_assoc, Nat.add_comm 1 k]
-    exact hroom.nonce a
+    exact (hroom.mono (Nat.succ_le_succ (Nat.le_add_left k _))).nonce a
 
 /-- One step from a canonical state with room for it reaches a canonical
     state.  Strategy: the nonces come from the room the
     post-state still has (`headRoom_step`); each remaining entry is an
     old one or one the width gate checked; balances by
     `balancesBounded_of_runtimeReachable`. -/
-private theorem canonicalBounds_step (cfg : RuntimeConfig) (p : ReplayPoint)
+private theorem canonicalBounds_step (cfg : RuntimeConfig) (p : ReplayPoint) (pos : Nat)
     (es' : ExtendedState) (st : LedgerAction) (k : Nat) (hc : ExtendedState.CanonicalBounds p.state)
-    (hroom : HeadRoom p (k + 1)) (hok : runtimeStep cfg p.state p.idx st = .ok es') :
+    (hpos : p.idx ≤ pos) (hroom : HeadRoom p (pos - p.idx + k + 1))
+    (hok : runtimeStep cfg p.state pos st = .ok es') :
     ExtendedState.CanonicalBounds es' := by
-  have hroom' := headRoom_step cfg p es' st k hroom hok
+  have hroom' := headRoom_step cfg p pos es' st k hpos hroom hok
   obtain ⟨hb, hk, hw⟩ := runtimeStep_gate cfg _ es' _ st hok
   obtain ⟨_, _, _, hr, hl, hbr, hbp, hgov⟩ := runtimeStep_fields cfg _ es' _ st hok
-  obtain ⟨htvl, hlock⟩ := bridge_caps p.state.bridge st.action p.idx
+  obtain ⟨htvl, hlock⟩ := bridge_caps p.state.bridge st.action pos
   have hbal : BalancesBounded es' :=
-    balancesBounded_of_runtimeReachable cfg p ⟨p.idx + 1, es'⟩
+    balancesBounded_of_runtimeReachable cfg p ⟨pos + 1, es'⟩
       (fun r a => getBalance_lt_of_canonicalBounds p.state r a hc)
-      (.step st es' hok (.refl _))
+      (.step pos st es' hpos hok (.refl _))
   have hidx := hroom.index
   obtain ⟨hrooms, heffects⟩ := governance_cases hb hgov
     (fun k r h => hc.gov_room (k, r) (TreeMap.mem_toList_iff_getElem?_eq_some.mpr h))
@@ -395,13 +398,6 @@ private theorem canonicalBounds_step (cfg : RuntimeConfig) (p : ReplayPoint)
     gov_room := fun q hq => hrooms q.1 q.2 (TreeMap.mem_toList_iff_getElem?_eq_some.mp hq)
     gov_effect := fun q hq => heffects q.1 q.2 (TreeMap.mem_toList_iff_getElem?_eq_some.mp hq) }
 
-/-- A trace never lowers the log index. -/
-private theorem idx_le_of_runtimeReachable {cfg : RuntimeConfig} {p q : ReplayPoint}
-    (h : RuntimeReachable cfg p q) : p.idx ≤ q.idx := by
-  induction h with
-  | refl => exact Nat.le_refl _
-  | step _ _ _ _ ih => exact Nat.le_of_succ_le ih
-
 /-- **Every field of a reached state fits its head.**
     Strategy: induction on the trace; each step spends one unit of the
     room (`headRoom_step`) and keeps the bounds
@@ -414,13 +410,11 @@ theorem canonicalBounds_of_runtimeReachable (cfg : RuntimeConfig)
     ExtendedState.CanonicalBounds q.state := by
   induction h with
   | refl => exact hgen
-  | @step p q st es' hok hnext ih =>
-    have hle : p.idx + 1 ≤ q.idx := idx_le_of_runtimeReachable hnext
-    have hroom₁ : HeadRoom p (q.idx - (p.idx + 1) + 1) := by
-      have he : q.idx - (p.idx + 1) + 1 = q.idx - p.idx := by omega
-      rw [he]; exact hroom
-    exact ih (canonicalBounds_step cfg p es' st _ hgen hroom₁ hok)
-      (headRoom_step cfg p es' st _ hroom₁ hok)
+  | @step p q pos st es' hpos hok hnext ih =>
+    have hle : pos + 1 ≤ q.idx := runtimeReachable_idx_le hnext
+    have hroom₁ : HeadRoom p (pos - p.idx + (q.idx - (pos + 1)) + 1) := hroom.mono (by omega)
+    exact ih (canonicalBounds_step cfg p pos es' st _ hgen hpos hroom₁ hok)
+      (headRoom_step cfg p pos es' st _ hpos hroom₁ hok)
 
 end Runtime
 end LegalKernel

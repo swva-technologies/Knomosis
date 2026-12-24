@@ -123,115 +123,139 @@ def runtimeStep (cfg : RuntimeConfig) (es : ExtendedState) (idx : Nat)
 
 /-! ## The fold -/
 
-/-- A point in a replay: the next log index and the state reached. -/
+/-- A point in a run: the first position not used up, and the state
+    reached. -/
 structure ReplayPoint where
-  /-- The index the next accepted submission is logged at. -/
+  /-- The next action stands here or later. -/
   idx   : Nat
   /-- The state reached. -/
   state : ExtendedState
 
-/-- Fold `runtimeStep` over a submission list from `p`.  An accepted
-    submission advances the state and the index; a rejected one is
-    skipped and consumes no index, as the runtime never logs it. -/
-def runtimeFold (cfg : RuntimeConfig) : ReplayPoint → List LedgerAction → ReplayPoint
+/-- Fold `runtimeStep` over actions with their positions in the ledger's
+    list, from `p`.  An accepted action advances the state and uses its
+    position up.  A refused one is skipped, as the runtime never logs it,
+    and so is one whose position was used up before. -/
+def runtimeFold (cfg : RuntimeConfig) : ReplayPoint → List (Nat × LedgerAction) → ReplayPoint
   | p, [] => p
-  | p, st :: rest =>
-    match runtimeStep cfg p.state p.idx st with
-    | .ok es'  => runtimeFold cfg ⟨p.idx + 1, es'⟩ rest
-    | .error _ => runtimeFold cfg p rest
+  | p, (pos, st) :: rest =>
+    if p.idx ≤ pos then
+      match runtimeStep cfg p.state pos st with
+      | .ok es'  => runtimeFold cfg ⟨pos + 1, es'⟩ rest
+      | .error _ => runtimeFold cfg p rest
+    else runtimeFold cfg p rest
 
-/-- The submissions `runtimeFold` accepts, in order: exactly what the
-    runtime appends to its log (`Runtime.Loop.processSignedActionWith`
-    writes an entry on `.ok` only). -/
-def runtimeFoldLogged (cfg : RuntimeConfig) : ReplayPoint → List LedgerAction → List LedgerAction
+/-- The actions `runtimeFold` accepts, in order: exactly what the runtime
+    appends to its log. -/
+def runtimeFoldLogged (cfg : RuntimeConfig) :
+    ReplayPoint → List (Nat × LedgerAction) → List LedgerAction
   | _, [] => []
-  | p, st :: rest =>
-    match runtimeStep cfg p.state p.idx st with
-    | .ok es'  => st :: runtimeFoldLogged cfg ⟨p.idx + 1, es'⟩ rest
-    | .error _ => runtimeFoldLogged cfg p rest
+  | p, (pos, st) :: rest =>
+    if p.idx ≤ pos then
+      match runtimeStep cfg p.state pos st with
+      | .ok es'  => st :: runtimeFoldLogged cfg ⟨pos + 1, es'⟩ rest
+      | .error _ => runtimeFoldLogged cfg p rest
+    else runtimeFoldLogged cfg p rest
 
-/-- The log index the fold reaches is its starting index plus the
-    number of logged submissions.  Strategy: induction on the
-    submissions, generalising the starting point. -/
-@[api] theorem runtimeFold_idx_eq (cfg : RuntimeConfig) (p : ReplayPoint)
-    (l : List LedgerAction) :
-    (runtimeFold cfg p l).idx = p.idx + (runtimeFoldLogged cfg p l).length := by
+/-- **Induction along a fold.**  What holds at the end of every list, and
+    carries over an accepted action and over a skipped one, holds of every
+    run and of what it logs.  Strategy: induction on the list, with the
+    fold's cases. -/
+theorem runtimeFold_induction {cfg : RuntimeConfig}
+    {motive : ReplayPoint → ReplayPoint → List LedgerAction → Prop}
+    (nil : ∀ p, motive p p [])
+    (step : ∀ p pos st es' q logged, p.idx ≤ pos → runtimeStep cfg p.state pos st = .ok es' →
+      motive ⟨pos + 1, es'⟩ q logged → motive p q (st :: logged))
+    (p : ReplayPoint) (l : List (Nat × LedgerAction)) :
+    motive p (runtimeFold cfg p l) (runtimeFoldLogged cfg p l) := by
   induction l generalizing p with
-  | nil => rfl
-  | cons st rest ih =>
+  | nil => exact nil p
+  | cons e rest ih =>
+    obtain ⟨pos, st⟩ := e
     simp only [runtimeFold, runtimeFoldLogged]
     split
-    · rw [ih]; simp only [List.length_cons]; omega
+    · next h_pos =>
+      split
+      · next es' hok => exact step p pos st es' _ _ h_pos hok (ih _)
+      · exact ih p
     · exact ih p
 
-/-- The fold advances the log index by at most one per submission.
-    Strategy: induction on the submissions, generalising the starting
-    point. -/
+/-- A run uses up at least one position for each action it logs. -/
+@[api] theorem runtimeFold_idx_ge (cfg : RuntimeConfig) (p : ReplayPoint)
+    (l : List (Nat × LedgerAction)) :
+    p.idx + (runtimeFoldLogged cfg p l).length ≤ (runtimeFold cfg p l).idx :=
+  runtimeFold_induction (motive := fun p q logged => p.idx + logged.length ≤ q.idx)
+    (fun _ => Nat.le_refl _)
+    (fun p pos _ _ q logged h_pos _ (ih : pos + 1 + logged.length ≤ q.idx) =>
+      show p.idx + (logged.length + 1) ≤ q.idx by omega) p l
+
+/-- A run ends no later than after the last position in its list. -/
 @[api] theorem runtimeFold_idx_le (cfg : RuntimeConfig) (p : ReplayPoint)
-    (l : List LedgerAction) : (runtimeFold cfg p l).idx ≤ p.idx + l.length := by
+    (l : List (Nat × LedgerAction)) (bound : Nat) (h_start : p.idx ≤ bound)
+    (h : ∀ e ∈ l, e.1 < bound) : (runtimeFold cfg p l).idx ≤ bound := by
   induction l generalizing p with
-  | nil => exact Nat.le_refl _
-  | cons st rest ih =>
-    simp only [runtimeFold, List.length_cons]
+  | nil => exact h_start
+  | cons e rest ih =>
+    obtain ⟨pos, st⟩ := e
+    have h_rest := fun e he => h e (List.mem_cons_of_mem _ he)
+    simp only [runtimeFold]
     split
-    · next es' _ => have := ih ⟨p.idx + 1, es'⟩; dsimp only at this; omega
-    · have := ih p; omega
+    · split
+      · exact ih _ (h (pos, st) List.mem_cons_self) h_rest
+      · exact ih p h_start h_rest
+    · exact ih p h_start h_rest
 
-/-- Every logged submission was accepted by `runtimeStep` at some point
-    of the fold.  Strategy: induction on the submissions; a logged
-    entry is either the head (accepted at `p`) or logged by the rest. -/
+/-- Every logged action was accepted by `runtimeStep` at some point of the
+    fold. -/
 @[api] theorem runtimeFoldLogged_accepted (cfg : RuntimeConfig) (p : ReplayPoint)
-    (l : List LedgerAction) (st : LedgerAction) (hmem : st ∈ runtimeFoldLogged cfg p l) :
+    (l : List (Nat × LedgerAction)) (st : LedgerAction)
+    (hmem : st ∈ runtimeFoldLogged cfg p l) :
     ∃ (es : ExtendedState) (idx : Nat) (es' : ExtendedState),
-      runtimeStep cfg es idx st = .ok es' := by
-  induction l generalizing p with
-  | nil => simp [runtimeFoldLogged] at hmem
-  | cons hd rest ih =>
-    simp only [runtimeFoldLogged] at hmem
-    split at hmem
-    · rename_i es' hok
-      rcases List.mem_cons.mp hmem with heq | hrest
-      · subst heq; exact ⟨p.state, p.idx, es', hok⟩
-      · exact ih _ hrest
-    · exact ih p hmem
+      runtimeStep cfg es idx st = .ok es' :=
+  runtimeFold_induction
+    (motive := fun _ _ logged => ∀ st ∈ logged, ∃ es idx es', runtimeStep cfg es idx st = .ok es')
+    (fun _ _ h => nomatch h)
+    (fun p pos _ es' _ _ _ hok ih st hmem => by
+      rcases List.mem_cons.mp hmem with rfl | h
+      · exact ⟨p.state, pos, es', hok⟩
+      · exact ih st h) p l st hmem
 
-/-- The state a runtime reaches from `genesis` after the submissions
-    `log`, starting at log index 0. -/
+/-- The state a runtime reaches from `genesis` over `log`. -/
 def runtimeReplay (cfg : RuntimeConfig) (genesis : ExtendedState)
-    (log : List LedgerAction) : ExtendedState :=
+    (log : List (Nat × LedgerAction)) : ExtendedState :=
   (runtimeFold cfg ⟨0, genesis⟩ log).state
 
-/-- The fold over a concatenation is the fold over the second part
-    from where the first part ended.  Strategy: induction on the first
-    list, generalising the starting point. -/
+/-- The fold over a concatenation is the fold over the second part from
+    where the first part ended.  Strategy: induction on the first list,
+    generalising the starting point. -/
 theorem runtimeFold_append (cfg : RuntimeConfig) (p : ReplayPoint)
-    (l₁ l₂ : List LedgerAction) :
+    (l₁ l₂ : List (Nat × LedgerAction)) :
     runtimeFold cfg p (l₁ ++ l₂) = runtimeFold cfg (runtimeFold cfg p l₁) l₂ := by
   induction l₁ generalizing p with
   | nil => rfl
-  | cons st rest ih =>
+  | cons e rest ih =>
     simp only [List.cons_append, runtimeFold]
-    split <;> exact ih _
+    repeat' split
+    all_goals exact ih _
 
 /-- `runtimeReplay` over a concatenation continues the fold from the
     point the first part reached. -/
 @[api] theorem runtimeReplay_append (cfg : RuntimeConfig) (genesis : ExtendedState)
-    (l₁ l₂ : List LedgerAction) :
+    (l₁ l₂ : List (Nat × LedgerAction)) :
     runtimeReplay cfg genesis (l₁ ++ l₂) =
       (runtimeFold cfg (runtimeFold cfg ⟨0, genesis⟩ l₁) l₂).state := by
   unfold runtimeReplay
   rw [runtimeFold_append]
 
-/-- Replaying one more accepted submission is one more `runtimeStep`
-    at the index the prefix reached. -/
+/-- Replaying one more accepted action, at a position not used up, is one
+    more `runtimeStep`. -/
 @[api] theorem runtimeReplay_snoc_ok (cfg : RuntimeConfig) (genesis : ExtendedState)
-    (log : List LedgerAction) (st : LedgerAction) (es' : ExtendedState)
-    (hok : runtimeStep cfg (runtimeReplay cfg genesis log)
-             (runtimeFold cfg ⟨0, genesis⟩ log).idx st = .ok es') :
-    runtimeReplay cfg genesis (log ++ [st]) = es' := by
+    (log : List (Nat × LedgerAction)) (pos : Nat) (st : LedgerAction) (es' : ExtendedState)
+    (h_pos : (runtimeFold cfg ⟨0, genesis⟩ log).idx ≤ pos)
+    (hok : runtimeStep cfg (runtimeReplay cfg genesis log) pos st = .ok es') :
+    runtimeReplay cfg genesis (log ++ [(pos, st)]) = es' := by
   rw [runtimeReplay_append]
   unfold runtimeReplay at hok
-  simp only [runtimeFold, hok]
+  simp only [runtimeFold, if_pos h_pos, hok]
 
 end Runtime
 end LegalKernel

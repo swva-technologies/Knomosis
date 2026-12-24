@@ -308,11 +308,11 @@ theorem emptyBridgeGenesisOk : Bridge.BridgeGenesisOk [0] ExtendedState.empty :=
   ⟨fun k hk => by simp [ExtendedState.empty, Bridge.BridgeState.empty] at hk, by intro r _; rfl⟩
 
 /-- A log mixing a deposit, a transfer, a reserve swap and a withdrawal. -/
-def chainWitnessLog : List LedgerAction :=
-  [ { action := .deposit 0 1 5 0, signer := 1, origin := .signed 0 default },
-    { action := .transfer 0 1 2 3, signer := 1, origin := .signed 1 default },
-    { action := .reserveSwap 0 4 1 1 1 3, signer := 1, origin := .signed 2 default },
-    { action := .withdraw 0 1 2 Bridge.EthAddress.zero, signer := 1, origin := .signed 3 default } ]
+def chainWitnessLog : List (Nat × LedgerAction) :=
+  [ (0, { action := .deposit 0 1 5 0, signer := 1, origin := .signed 0 default }),
+    (1, { action := .transfer 0 1 2 3, signer := 1, origin := .signed 1 default }),
+    (2, { action := .reserveSwap 0 4 1 1 1 3, signer := 1, origin := .signed 2 default }),
+    (3, { action := .withdraw 0 1 2 Bridge.EthAddress.zero, signer := 1, origin := .signed 3 default }) ]
 
 /-- The empty state run through `chainWitnessLog`. -/
 @[witness_for Bridge.chain_conserves]
@@ -360,11 +360,11 @@ def witnessGenesis : ExtendedState :=
 
 /-- Three capped pool transfers to the sequencer, and between them actor
     `7`'s attempt to transfer the pool's balance to itself. -/
-def poolWitnessLog : List LedgerAction :=
-  [ { action := .transfer 0 gasPoolActor sequencerActor 100, signer := gasPoolActor, origin := .signed 0 default },
-    { action := .transfer 0 gasPoolActor 7 900, signer := 7, origin := .signed 0 default },
-    { action := .transfer 0 gasPoolActor sequencerActor 50, signer := gasPoolActor, origin := .signed 1 default },
-    { action := .transfer 0 gasPoolActor sequencerActor 25, signer := gasPoolActor, origin := .signed 2 default } ]
+def poolWitnessLog : List (Nat × LedgerAction) :=
+  [ (0, { action := .transfer 0 gasPoolActor sequencerActor 100, signer := gasPoolActor, origin := .signed 0 default }),
+    (1, { action := .transfer 0 gasPoolActor 7 900, signer := 7, origin := .signed 0 default }),
+    (2, { action := .transfer 0 gasPoolActor sequencerActor 50, signer := gasPoolActor, origin := .signed 1 default }),
+    (3, { action := .transfer 0 gasPoolActor sequencerActor 25, signer := gasPoolActor, origin := .signed 2 default }) ]
 
 /-- The binary's table discharges both policy hypotheses, along the
     three logged pool transfers of `poolWitnessLog`. -/
@@ -403,15 +403,15 @@ theorem witnessGenesisHeadRoom : Runtime.HeadRoom ⟨0, witnessGenesis⟩ 100000
       simp [expectsNonce, witnessGenesis, NonceState.empty]
     rw [h]; decide
 
-/-- The pool genesis along `poolWitnessLog`, whose fold logs at most its
-    four entries. -/
+/-- The pool genesis along `poolWitnessLog`, which ends at
+    position 4 or before. -/
 @[witness_for Runtime.canonicalBounds_of_runtimeReachable]
 theorem canonicalBounds_of_runtimeReachable_witness :
     witness_type% Runtime.canonicalBounds_of_runtimeReachable :=
   ⟨binaryPoolCfg, ⟨0, witnessGenesis⟩, _, witnessGenesisCanonical,
     witnessGenesisHeadRoom.mono (by
-      have h := Runtime.runtimeFold_idx_le binaryPoolCfg ⟨0, witnessGenesis⟩ poolWitnessLog
-      have hlen : poolWitnessLog.length = 4 := rfl
+      have h := Runtime.runtimeFold_idx_le binaryPoolCfg ⟨0, witnessGenesis⟩ poolWitnessLog 4
+        (by decide) (by decide)
       omega),
     Runtime.runtime_trace_reachable binaryPoolCfg ⟨0, witnessGenesis⟩ poolWitnessLog, trivial⟩
 
@@ -428,19 +428,19 @@ theorem stateCellsWellFormed_of_runtimeReachable_witness :
     Runtime.runtime_trace_reachable binaryPoolCfg ⟨0, witnessGenesis⟩ poolWitnessLog, trivial⟩
 
 /-- A pool transfer submitted twice, then the pool's next two. -/
-def replayWitnessLog : List LedgerAction :=
-  [ { action := .transfer 0 gasPoolActor sequencerActor 100, signer := gasPoolActor, origin := .signed 0 default },
-    { action := .transfer 0 gasPoolActor sequencerActor 100, signer := gasPoolActor, origin := .signed 0 default },
-    { action := .transfer 0 gasPoolActor sequencerActor 50, signer := gasPoolActor, origin := .signed 1 default },
-    { action := .transfer 0 gasPoolActor sequencerActor 25, signer := gasPoolActor, origin := .signed 2 default } ]
+def replayWitnessLog : List (Nat × LedgerAction) :=
+  [ (0, { action := .transfer 0 gasPoolActor sequencerActor 100, signer := gasPoolActor, origin := .signed 0 default }),
+    (1, { action := .transfer 0 gasPoolActor sequencerActor 100, signer := gasPoolActor, origin := .signed 0 default }),
+    (2, { action := .transfer 0 gasPoolActor sequencerActor 50, signer := gasPoolActor, origin := .signed 1 default }),
+    (3, { action := .transfer 0 gasPoolActor sequencerActor 25, signer := gasPoolActor, origin := .signed 2 default }) ]
 
 /-- One deposit submitted twice, the second time re-signed as a
     `depositWithFee` with the same id, then two fresh deposits. -/
-def depositReplayWitnessLog : List LedgerAction :=
-  [ { action := .deposit 0 7 5 70, signer := bridgeActor, origin := .signed 0 default },
-    { action := .depositWithFee 7 5 0 70 0, signer := bridgeActor, origin := .signed 1 default },
-    { action := .deposit 0 7 5 71, signer := bridgeActor, origin := .signed 1 default },
-    { action := .deposit 0 7 5 72, signer := bridgeActor, origin := .signed 2 default } ]
+def depositReplayWitnessLog : List (Nat × LedgerAction) :=
+  [ (0, { action := .deposit 0 7 5 70, signer := bridgeActor, origin := .signed 0 default }),
+    (1, { action := .depositWithFee 7 5 0 70 0, signer := bridgeActor, origin := .signed 1 default }),
+    (2, { action := .deposit 0 7 5 71, signer := bridgeActor, origin := .signed 1 default }),
+    (3, { action := .deposit 0 7 5 72, signer := bridgeActor, origin := .signed 2 default }) ]
 
 /-- The repeated transfer, folded from `witnessGenesis`. -/
 @[witness_for Runtime.nonce_never_reused]

@@ -34,46 +34,36 @@ fn binary() -> Option<PathBuf> {
 }
 
 /// A kernel serving `log`.
-fn kernel(binary: &Path, log: &Path, read_only: bool) -> KernelProcess {
+fn kernel(binary: &Path, log: &Path) -> KernelProcess {
     let mut command = KernelCommand::new(binary, log);
-    command.read_only = read_only;
     command.flag(["--allow-fallback-hash"]);
     KernelProcess::new(command)
 }
 
-/// A writer and a read-only kernel on one log answer like the one-question
-/// subcommands, and refuse alike.
+/// The kernel answers like the one-question subcommand.
 #[test]
-fn answers_match_the_subcommands() {
+fn answers_match_the_subcommand() {
     let Some(binary) = binary() else { return };
     let dir = tempfile::tempdir().unwrap();
     let log = dir.path().join("log");
-    let writer = kernel(&binary, &log, false);
-    writer.start().unwrap();
-    let reader = kernel(&binary, &log, true);
-
-    let output = Command::new(&binary)
-        .args(["--allow-fallback-hash", "replay-up-to"])
-        .arg(&log)
-        .arg("0")
-        .output()
-        .unwrap();
-    assert!(output.status.success());
-    let root = String::from_utf8(output.stdout).unwrap();
-    for kernel in [&writer, &reader] {
-        let reply = kernel.query(Query::StateRoot { idx: 0 }).unwrap();
+    let kernel = kernel(&binary, &log);
+    kernel.start().unwrap();
+    for position in [0, 7] {
+        let output = Command::new(&binary)
+            .args(["--allow-fallback-hash", "replay-up-to"])
+            .arg(&log)
+            .arg(position.to_string())
+            .output()
+            .unwrap();
+        assert!(output.status.success());
+        let root = String::from_utf8(output.stdout).unwrap();
+        let reply = kernel.query(Query::StateRoot { position }).unwrap();
         assert_eq!(
             (reply.status, reply.text.as_str()),
             (Status::Ok, root.trim())
         );
-        let reply = kernel.query(Query::StateRoot { idx: 1 }).unwrap();
-        assert_eq!(
-            (reply.status, reply.text.as_str()),
-            (Status::Refused, "idx 1 > log length 0")
-        );
     }
-    assert_eq!(writer.submit(b"junk").unwrap().status, Status::Malformed);
-    assert_eq!(reader.submit(b"junk").unwrap().text, "ReadOnly");
+    assert_eq!(kernel.submit(b"junk").unwrap().status, Status::Malformed);
 }
 
 /// Two writers never share a log; when the first is gone the second may
@@ -83,9 +73,9 @@ fn a_log_has_one_writer() {
     let Some(binary) = binary() else { return };
     let dir = tempfile::tempdir().unwrap();
     let log = dir.path().join("log");
-    let first = kernel(&binary, &log, false);
+    let first = kernel(&binary, &log);
     first.start().unwrap();
-    let second = kernel(&binary, &log, false);
+    let second = kernel(&binary, &log);
     assert!(matches!(second.start(), Err(KernelProcessError::Ended)));
     drop(first);
     second.start().unwrap();

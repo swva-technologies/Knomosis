@@ -65,6 +65,7 @@ def mkRuntimeState (path : System.FilePath) : RuntimeState :=
     policy       := policy
   , prevHash     := zeroHash
   , logIndex     := 0
+  , next         := 0
   , logPath      := path
   , deploymentId := testDeploymentId }
 
@@ -199,7 +200,7 @@ def extractStepApiStable : TestCase := {
   name := "GP.6.3: extractEventsStepWith API stable"
   body := do
     let entry : LogEntry :=
-      ⟨zeroHash, mkSignedAction (.transfer 1 10 0 0) 10 es0, zeroHash⟩
+      ⟨zeroHash, 0, mkSignedAction (.transfer 1 10 0 0) 10 es0, zeroHash⟩
     let _result : Except ReplayError (CommittedState × List Event) :=
       extractEventsStepWith mockVerify ByteArray.empty policy (.of es0) zeroHash entry 0
     pure ()

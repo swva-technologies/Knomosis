@@ -11,7 +11,7 @@
 //! [`KernelProcess`] owns the child: it starts it, sends one framed
 //! request at a time, and starts a new one when the child exits, breaks
 //! the protocol or misses its deadline.  The host submits actions through
-//! it; a watcher asks a read-only one for state roots.
+//! it.
 //!
 //! The child's stderr is drained on a thread of its own, into the log, so
 //! however much the child writes there it never blocks on a full pipe.
@@ -33,7 +33,7 @@ use std::sync::{Mutex, PoisonError};
 use std::time::Duration;
 
 /// The longest request frame the kernel reads (Lean `maxRequestBytes`).
-pub const MAX_REQUEST_BYTES: usize = 64 * 1024;
+pub const MAX_REQUEST_BYTES: usize = 512 * 1024;
 
 /// The longest reply this client accepts.  A reply is a state root or a
 /// message.
@@ -72,19 +72,19 @@ pub struct Reply {
 /// A question about the log.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum Query {
-    /// The state root after the first `idx` entries, in hex.
+    /// The state root before a position of L1's list, in hex.
     StateRoot {
-        /// The number of entries.
-        idx: u64,
+        /// The position.
+        position: u64,
     },
 }
 
 impl Query {
     /// The request frame's payload.
     fn payload(self) -> Vec<u8> {
-        let Self::StateRoot { idx } = self;
+        let Self::StateRoot { position } = self;
         let mut payload = vec![1];
-        payload.extend_from_slice(&idx.to_be_bytes());
+        payload.extend_from_slice(&position.to_be_bytes());
         payload
     }
 }
@@ -119,8 +119,6 @@ pub struct KernelCommand {
     pub binary: PathBuf,
     /// The log it serves.
     pub log: PathBuf,
-    /// Whether another process writes the log.
-    pub read_only: bool,
     /// The deployment's flags (`--deployment-id`, the genesis settings).
     pub flags: Vec<OsString>,
     /// See [`DEFAULT_START_TIMEOUT`].
@@ -130,14 +128,13 @@ pub struct KernelCommand {
 }
 
 impl KernelCommand {
-    /// Serve the log at `log` with the binary at `binary`, as its writer,
-    /// with no flags and the default timeouts.
+    /// Serve the log at `log` with the binary at `binary`, with no flags and
+    /// the default timeouts.
     #[must_use]
     pub fn new(binary: impl Into<PathBuf>, log: impl Into<PathBuf>) -> Self {
         Self {
             binary: binary.into(),
             log: log.into(),
-            read_only: false,
             flags: Vec::new(),
             start_timeout: DEFAULT_START_TIMEOUT,
             request_timeout: DEFAULT_REQUEST_TIMEOUT,
@@ -152,12 +149,9 @@ impl KernelCommand {
     /// Start the child and wait until it is ready.  Also gives the number
     /// of entries in the log.
     fn start(&self) -> Result<(Running, u64), KernelProcessError> {
-        let mut command = Command::new(&self.binary);
-        command.args(&self.flags).arg("serve");
-        if self.read_only {
-            command.arg("--read-only");
-        }
-        let mut child = command
+        let mut child = Command::new(&self.binary)
+            .args(&self.flags)
+            .arg("serve")
             .arg(&self.log)
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
@@ -420,7 +414,7 @@ mod tests {
     #[test]
     fn query_payload() {
         assert_eq!(
-            Query::StateRoot { idx: 0x0102 }.payload(),
+            Query::StateRoot { position: 0x0102 }.payload(),
             [1, 0, 0, 0, 0, 0, 0, 1, 2]
         );
     }

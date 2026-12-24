@@ -72,8 +72,9 @@ def apiPins : TestCase := {
       @commitExtendedState_determines_reached_cells
     let _ : ∀ {p : ReplayPoint} {k k' : Nat}, HeadRoom p k → k' ≤ k → HeadRoom p k' :=
       @HeadRoom.mono
-    let _ : ∀ (cfg : RuntimeConfig) (p : ReplayPoint) (l : List LedgerAction),
-        (runtimeFold cfg p l).idx ≤ p.idx + l.length := @runtimeFold_idx_le
+    let _ : ∀ (cfg : RuntimeConfig) (p : ReplayPoint) (l : List (Nat × LedgerAction))
+        (bound : Nat), p.idx ≤ bound → (∀ e ∈ l, e.1 < bound) →
+        (runtimeFold cfg p l).idx ≤ bound := @runtimeFold_idx_le
     pure ()
 }
 

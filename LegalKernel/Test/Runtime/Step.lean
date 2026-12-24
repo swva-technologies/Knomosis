@@ -77,8 +77,7 @@ def fixtures : List (String × ExtendedState × List (ExtendedState → SignedAc
   ]
 
 /-- On every fixture the IO loop, `runtimeReplay` over the submissions,
-    and `replayWith` over the written log agree on the final state, and
-    the fold's index equals the number of log entries. -/
+    and `replayWith` over the written log agree on the final state. -/
 def loopFoldReplayAgree : TestCase := {
   name := "RX.1/RX.2: IO loop, runtimeReplay and replayWith agree on every fixture"
   body := do
@@ -86,13 +85,12 @@ def loopFoldReplayAgree : TestCase := {
       let tmp := s!"/tmp/knomosis-rx-step-{(← IO.monoNanosNow)}.log"
       let rs0 : RuntimeState :=
         { CommittedState.of genesis with
-          policy := policy, prevHash := zeroHash, logIndex := 0
+          policy := policy, prevHash := zeroHash, logIndex := 0, next := 0
         , logPath := System.FilePath.mk tmp, deploymentId := testDeploymentId }
       let (rs, sent) ← runLoop rs0 mks
-      let folded := runtimeFold cfg ⟨0, genesis⟩ (sent.map SignedAction.toLedger)
+      let folded := runtimeFold cfg ⟨0, genesis⟩ (sent.zipIdx.map fun (st, k) => (k, st.toLedger))
       assertEq (hashEncodable rs.state).toList (hashEncodable folded.state).toList
         s!"{label}: runtimeReplay = IO loop"
-      assertEq rs.logIndex folded.idx s!"{label}: fold index = log length"
       let .ok (entries, _, err?) ← readAllEntries (System.FilePath.mk tmp)
         | throw <| IO.userError s!"{label}: the log is refused"
       assert err?.isNone s!"{label}: the log decodes cleanly"
@@ -116,17 +114,17 @@ def exportsMatchRuntime : TestCase := {
     for (label, genesis, mks) in fixtures do
       let mut rs : RuntimeState :=
         { CommittedState.of genesis with
-          policy := policy, prevHash := zeroHash, logIndex := 0
+          policy := policy, prevHash := zeroHash, logIndex := 0, next := 0
         , logPath := System.FilePath.mk "/dev/null", deploymentId := testDeploymentId }
       let mut log : List LogEntry := []
       let mut roots : List FaultProof.StateCommit := [FaultProof.commitExtendedState genesis]
       for mk in mks do
-        match runtimeStep cfg rs.state rs.logIndex (mk rs.state) with
+        match runtimeStep cfg rs.state rs.next (mk rs.state) with
         | .error _ => pure ()
         | .ok es' =>
           let next := rs.toCommittedState.advance es' (mk rs.state)
           let entry : LogEntry :=
-            { prevHash := rs.prevHash, signedAction := mk rs.state
+            { prevHash := rs.prevHash, position := rs.next, action := mk rs.state
             , postStateHash := next.root }
           rs := rs.advance next entry
           log := log ++ [entry]
@@ -136,9 +134,6 @@ def exportsMatchRuntime : TestCase := {
           | throw <| IO.userError s!"{label}: the prefix {idx} does not replay"
         assertEq root.toList (FaultProof.commitExtendedState preState.state).toList
           s!"{label}: exported root {idx} = runtime root"
-        assertEq root.toList (FaultProof.commitExtendedState
-            (FaultProof.stepReplay genesis 0 ((log.take idx).map (·.signedAction)))).toList
-          s!"{label}: the verifier's fold {idx} = runtime root"
         match log[idx]?, roots[idx + 1]? with
         | some entry, some post =>
           assertEq post.toList entry.postStateHash.toList
@@ -148,8 +143,8 @@ def exportsMatchRuntime : TestCase := {
           | .error (.postHashMismatch i) => assertEq idx i s!"{label}: refused at the forged entry"
           | _ => throw <| IO.userError s!"{label}: a forged root at entry {idx} was not refused"
           assertEq (some post.toList)
-            ((FaultProof.verifierPostRootMulti root entry.signedAction idx
-                (FaultProof.stepMultiBundle preState.state entry.signedAction)).map (·.toList))
+            ((FaultProof.verifierPostRootMulti root entry.action idx
+                (FaultProof.stepMultiBundle preState.state entry.action)).map (·.toList))
             s!"{label}: bundle {idx} verifies against the exported pre-root"
         | _, _ => pure ()
 }
@@ -157,23 +152,23 @@ def exportsMatchRuntime : TestCase := {
 /-- The third fixture has rejections: the accepted count is strictly
     below the submission count, so skipping (not stopping) matters. -/
 def rejectionsAreSkipped : TestCase := {
-  name := "RX.2: a rejected submission is skipped without consuming an index"
+  name := "RX.2: a rejected submission is skipped"
   body := do
     let st1 := mkSignedAction (.transfer 1 10 20 1) 10 es0_oneShot
-    -- Actor 10 holds one unit, so its second action is budget-rejected; actor 20's action is then accepted
-    -- at index 1, not 2.
+    -- Actor 10 holds one unit, so its second action is budget-rejected; actor 20's is then accepted.
     match runtimeStep cfg es0_oneShot 0 st1 with
     | .error e => throw <| IO.userError s!"first action rejected: {repr e}"
     | .ok es1 =>
       let st2 := mkSignedAction (.transfer 1 10 20 1) 10 es1
       let st3 := mkSignedAction (.transfer 1 20 10 1) 20 es1
-      let p := runtimeFold cfg ⟨0, es0_oneShot⟩ [st1, st2, st3]
-      assertEq 2 p.idx "two of three accepted"
-      match runtimeStep cfg es1 1 st3 with
+      let submitted : List (Nat × LedgerAction) := [(0, st1), (1, st2), (2, st3)]
+      let p := runtimeFold cfg ⟨0, es0_oneShot⟩ submitted
+      assertEq 2 (runtimeFoldLogged cfg ⟨0, es0_oneShot⟩ submitted).length "two of three accepted"
+      match runtimeStep cfg es1 2 st3 with
       | .error e => throw <| IO.userError s!"third action rejected: {repr e}"
       | .ok es3 =>
         assertEq (hashEncodable es3).toList (hashEncodable p.state).toList
-          "the third action ran at index 1 on the state after the first"
+          "the third action ran on the state after the first"
 }
 
 /-- `runtimeStep` distinguishes a budget rejection from a base
@@ -213,15 +208,14 @@ def faultProofOnlyExcludesBulk : TestCase := {
     | .error e => throw <| IO.userError s!"expected notAdmissible, got {repr e}"
     | .ok _ => throw <| IO.userError "BUG: a fault-proof-only policy admitted distributeOthers"
     -- The bulk submission is skipped; the transfer (same nonce) is logged.
-    let logged := runtimeFoldLogged fpCfg ⟨0, es0⟩ [bulk, xfer]
+    let submitted : List (Nat × LedgerAction) := [(0, bulk), (1, xfer)]
+    let logged := runtimeFoldLogged fpCfg ⟨0, es0⟩ submitted
     assertEq 1 logged.length "one submission logged"
     assert (logged.all (fun st => FaultProof.FaultProofAdjudicable st.action))
       "every logged action is adjudicable"
-    assertEq (runtimeFold fpCfg ⟨0, es0⟩ [bulk, xfer]).idx logged.length
-      "the fold's index counts the logged submissions"
     -- Without the flag the bulk action is logged, which spends the
     -- nonce, so the transfer behind it is stale and skipped.
-    assertEq [6] ((runtimeFoldLogged cfg ⟨0, es0⟩ [bulk, xfer]).map (·.action.tag))
+    assertEq [6] ((runtimeFoldLogged cfg ⟨0, es0⟩ submitted).map (·.action.tag))
       "without the flag the bulk action is the logged one"
     -- The binary's table: fault-proof-only and bridge-backed.
     let binCfg : RuntimeConfig :=
@@ -240,8 +234,8 @@ def apiPins : TestCase := {
   body := do
     let _ : RuntimeConfig → ExtendedState → Nat → LedgerAction →
         Except ProcessError ExtendedState := @runtimeStep
-    let _ : RuntimeConfig → ReplayPoint → List LedgerAction → ReplayPoint := @runtimeFold
-    let _ : RuntimeConfig → ExtendedState → List LedgerAction → ExtendedState :=
+    let _ : RuntimeConfig → ReplayPoint → List (Nat × LedgerAction) → ReplayPoint := @runtimeFold
+    let _ : RuntimeConfig → ExtendedState → List (Nat × LedgerAction) → ExtendedState :=
       @runtimeReplay
     let _ : ∀ (cfg : RuntimeConfig) (es es' : ExtendedState) (idx : Nat) (st : LedgerAction),
         runtimeStep cfg es idx st = .ok es' ↔
@@ -250,24 +244,24 @@ def apiPins : TestCase := {
             Bridge.apply_bridge_admissible_with_budget cfg.verify cfg.policy
               cfg.deploymentId es st idx h =
               some es' := @runtimeStep_ok_iff
-    let _ : ∀ (cfg : RuntimeConfig) (p : ReplayPoint) (l₁ l₂ : List LedgerAction),
+    let _ : ∀ (cfg : RuntimeConfig) (p : ReplayPoint) (l₁ l₂ : List (Nat × LedgerAction)),
         runtimeFold cfg p (l₁ ++ l₂) = runtimeFold cfg (runtimeFold cfg p l₁) l₂ :=
       @runtimeFold_append
-    let _ : ∀ (cfg : RuntimeConfig) (genesis : ExtendedState) (l₁ l₂ : List LedgerAction),
+    let _ : ∀ (cfg : RuntimeConfig) (genesis : ExtendedState) (l₁ l₂ : List (Nat × LedgerAction)),
         runtimeReplay cfg genesis (l₁ ++ l₂) =
           (runtimeFold cfg (runtimeFold cfg ⟨0, genesis⟩ l₁) l₂).state :=
       @runtimeReplay_append
-    let _ : ∀ (cfg : RuntimeConfig) (genesis : ExtendedState) (log : List LedgerAction)
-        (st : LedgerAction) (es' : ExtendedState),
-        runtimeStep cfg (runtimeReplay cfg genesis log)
-          (runtimeFold cfg ⟨0, genesis⟩ log).idx st = .ok es' →
-        runtimeReplay cfg genesis (log ++ [st]) = es' := @runtimeReplay_snoc_ok
-    let _ : RuntimeConfig → ReplayPoint → List LedgerAction → List LedgerAction :=
+    let _ : ∀ (cfg : RuntimeConfig) (genesis : ExtendedState) (log : List (Nat × LedgerAction))
+        (pos : Nat) (st : LedgerAction) (es' : ExtendedState),
+        (runtimeFold cfg ⟨0, genesis⟩ log).idx ≤ pos →
+        runtimeStep cfg (runtimeReplay cfg genesis log) pos st = .ok es' →
+        runtimeReplay cfg genesis (log ++ [(pos, st)]) = es' := @runtimeReplay_snoc_ok
+    let _ : RuntimeConfig → ReplayPoint → List (Nat × LedgerAction) → List LedgerAction :=
       @runtimeFoldLogged
-    let _ : ∀ (cfg : RuntimeConfig) (p : ReplayPoint) (l : List LedgerAction),
-        (runtimeFold cfg p l).idx = p.idx + (runtimeFoldLogged cfg p l).length :=
-      @runtimeFold_idx_eq
-    let _ : ∀ (cfg : RuntimeConfig) (p : ReplayPoint) (l : List LedgerAction)
+    let _ : ∀ (cfg : RuntimeConfig) (p : ReplayPoint) (l : List (Nat × LedgerAction)),
+        p.idx + (runtimeFoldLogged cfg p l).length ≤ (runtimeFold cfg p l).idx :=
+      @runtimeFold_idx_ge
+    let _ : ∀ (cfg : RuntimeConfig) (p : ReplayPoint) (l : List (Nat × LedgerAction))
         (st : LedgerAction), st ∈ runtimeFoldLogged cfg p l →
         ∃ (es : ExtendedState) (idx : Nat) (es' : ExtendedState),
           runtimeStep cfg es idx st = .ok es' := @runtimeFoldLogged_accepted
@@ -275,19 +269,19 @@ def apiPins : TestCase := {
         (entries : List LogEntry),
         replayWith cfg.verify cfg.deploymentId cfg.policy genesis entries =
           .ok cs' →
-        runtimeReplay cfg genesis (entries.map (·.signedAction)) = cs'.state :=
+        runtimeReplay cfg genesis (entries.map LogEntry.placed) = cs'.state :=
       @replayWith_ok_eq_runtimeReplay
     let _ : ∀ (cfg : RuntimeConfig) (genesis : ExtendedState) (cs' : CommittedState)
         (entries : List LogEntry),
         replayWith cfg.verify cfg.deploymentId cfg.policy genesis entries =
           .ok cs' →
         (∀ l₁ e l₂, entries = l₁ ++ e :: l₂ →
-          StepKeysDistinct (runtimeReplay cfg genesis (l₁.map (·.signedAction)))
-            e.signedAction) →
+          StepKeysDistinct (runtimeReplay cfg genesis (l₁.map LogEntry.placed))
+            e.action) →
         cs'.root = FaultProof.commitExtendedState cs'.state ∧
           ∀ l₁ e l₂, entries = l₁ ++ e :: l₂ →
             e.postStateHash = FaultProof.commitExtendedState
-              (runtimeReplay cfg genesis ((l₁ ++ [e]).map (·.signedAction))) :=
+              (runtimeReplay cfg genesis ((l₁ ++ [e]).map LogEntry.placed)) :=
       @replayWith_ok_postStateHash
     pure ()
 }

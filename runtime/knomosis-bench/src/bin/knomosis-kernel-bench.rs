@@ -125,13 +125,13 @@ fn run(binary: &Path, lengths: &[u64]) -> Result<(), Box<dyn Error>> {
     Ok(())
 }
 
-/// The mean time to answer for a state root, over indices spread through
-/// the log.
+/// The mean time to answer for a state root, over positions spread
+/// through the log.
 fn old_state_roots(kernel: &KernelProcess, length: u64) -> Result<Duration, Box<dyn Error>> {
     let started = Instant::now();
     for i in 0..QUERIES {
-        let idx = spread(i) % length;
-        accepted(&kernel.query(Query::StateRoot { idx })?)?;
+        let position = spread(i) % length;
+        accepted(&kernel.query(Query::StateRoot { position })?)?;
     }
     Ok(started.elapsed() / u32::try_from(QUERIES)?)
 }

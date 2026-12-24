@@ -256,12 +256,11 @@ fn gas_pool_replay_up_to_config_checked() {
         "expected a gas-pool-config error, got stderr: {stderr}"
     );
 
-    // With no gas-pool flag the setting is the log's, so the command
-    // gets past it to the index check (the log is empty).
+    // With no gas-pool flag the setting is the log's.
     let (code, stderr) = run_stderr(&bin, &["--allow-fallback-hash", "replay-up-to", log_s, "1"]);
-    assert_eq!(code, Some(2), "index 1 of an empty log must exit 2");
-    assert!(
-        stderr.contains("idx 1 > log length 0") && !stderr.contains("gas-pool-config"),
-        "expected the index error, got stderr: {stderr}"
+    assert_eq!(
+        code,
+        Some(0),
+        "the log's own settings are taken, got stderr: {stderr}"
     );
 }

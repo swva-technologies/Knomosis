@@ -73,10 +73,9 @@ const FNV1A_64_OFFSET_BASIS: u64 = 0xcbf2_9ce4_8422_2325;
 const FNV1A_64_PRIME: u64 = 0x0000_0100_0000_01b3;
 
 /// The first four bytes of a frame: ASCII `KNO`, then the log format
-/// version.  Version 2 records the state root as each entry's
-/// `postStateHash`; a log of another version is refused.  Mirrors Lean's
+/// version.  A log of another version is refused.  Mirrors Lean's
 /// `LegalKernel/Runtime/LogFile.lean::frameMagicBytes`.
-pub const FRAME_MAGIC: [u8; 4] = *b"KNO\x02";
+pub const FRAME_MAGIC: [u8; 4] = *b"KNO\x03";
 
 /// Length of the frame header (magic + length): 4 + 8 = 12 bytes.
 pub const FRAME_HEADER_LEN: usize = 12;
@@ -684,7 +683,7 @@ mod tests {
     fn partial_header_pending() {
         let mut file = NamedTempFile::new().unwrap();
         // Write only the magic + 4 bytes of the length field.
-        file.write_all(b"KNO\x02\x05\x00\x00\x00").unwrap();
+        file.write_all(b"KNO\x03\x05\x00\x00\x00").unwrap();
         file.flush().unwrap();
         let mut tail = TailReader::open(file.path()).unwrap();
         match tail.poll().unwrap() {

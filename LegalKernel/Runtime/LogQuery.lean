@@ -29,37 +29,17 @@ open LegalKernel.Runtime.HexFormat
 
 /-- A question about a log. -/
 inductive LogQuery where
-  /-- The state root after the first `idx` entries. -/
-  | stateRoot (idx : Nat)
+  /-- The state root after every entry before `position`. -/
+  | stateRoot (position : Nat)
   deriving Repr, DecidableEq
 
-/-- Why a question has no answer. -/
-inductive QueryError where
-  /-- The question names an index the log does not hold. -/
-  | outOfRange (reason : String)
-  /-- The log does not replay as far as the question needs. -/
-  | replay (e : ReplayError)
-  deriving Repr
-
-/-- The refusal as one line of text. -/
-def QueryError.message : QueryError → String
-  | .outOfRange reason => reason
-  | .replay e => s!"replay failed: {repr e}"
-
-/-- `History.stateAt`, for an index the log reaches. -/
-def History.stateWithin (cfg : RuntimeConfig) (h : History) (idx : Nat) :
-    Except QueryError (CommittedState × History) :=
-  if idx ≤ h.entries.size then
-    (h.stateAt cfg idx).mapError .replay
-  else
-    .error (.outOfRange s!"idx {idx} > log length {h.entries.size}")
-
 /-- Answer `q` as one line of text, with the history that keeps the
-    states reached on the way. -/
+    states reached on the way.  Whether the log has come as far as the
+    question's position is for the asker to know. -/
 def LogQuery.answer (cfg : RuntimeConfig) (h : History) :
-    LogQuery → Except QueryError (String × History)
-  | .stateRoot idx => do
-    let (cs, h) ← h.stateWithin cfg idx
+    LogQuery → Except ReplayError (String × History)
+  | .stateRoot position => do
+    let (cs, h) ← h.stateAt cfg (h.countBefore position)
     return (bytesHex cs.root, h)
 
 end Runtime

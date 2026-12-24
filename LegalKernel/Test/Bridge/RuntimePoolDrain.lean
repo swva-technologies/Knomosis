@@ -65,10 +65,10 @@ def signedAt (action : Action) (signer : ActorId) (nonce : Nonce) : SignedAction
 
 /-- Two capped pool transfers to the sequencer, and between them a
     stranger's transfer of the pool's balance to itself. -/
-def submissions : List LedgerAction :=
-  [ signedAt (.transfer 0 gasPoolActor sequencerActor 100) gasPoolActor 0
-  , signedAt (.transfer 0 gasPoolActor stranger 900) stranger 0
-  , signedAt (.transfer 0 gasPoolActor sequencerActor 60) gasPoolActor 1 ]
+def submissions : List (Nat × LedgerAction) :=
+  [ (0, signedAt (.transfer 0 gasPoolActor sequencerActor 100) gasPoolActor 0)
+  , (1, signedAt (.transfer 0 gasPoolActor stranger 900) stranger 0)
+  , (2, signedAt (.transfer 0 gasPoolActor sequencerActor 60) gasPoolActor 1) ]
 
 /-- The bound holds along the binary's trace, and the theft is refused. -/
 def binaryTrace : TestCase := {
@@ -76,11 +76,12 @@ def binaryTrace : TestCase := {
   body := do
     let cfg := cfgOf (binaryTable (some gasCfg) none).toPolicy
     let q := runtimeFold cfg ⟨0, es0⟩ submissions
-    assertEq (2 : Nat) q.idx "the stranger's transfer is not logged"
+    assertEq (2 : Nat) (runtimeFoldLogged cfg ⟨0, es0⟩ submissions).length
+      "the stranger's transfer is not logged"
     let after := getBalance q.state.base 0 gasPoolActor
     assertEq (840 : Amount) after "the pool paid 160 to the sequencer"
     assert (decide (1000 ≤ after + q.idx * legCap 100 50 0))
-      "1000 ≤ 840 + 2 × 100"
+      "1000 ≤ 840 + 3 × 100"
     assertEq (0 : Amount) (getBalance q.state.base 0 stranger) "the stranger got nothing"
 }
 
@@ -101,7 +102,7 @@ def unrestrictedTrace : TestCase := {
 def witnessTraces : TestCase := {
   name := "CB.5: the headline witnesses run three-step runtime traces"
   body := do
-    let fold := fun log => (runtimeFold binaryPoolCfg ⟨0, witnessGenesis⟩ log).idx
+    let fold := fun log => (runtimeFoldLogged binaryPoolCfg ⟨0, witnessGenesis⟩ log).length
     assertEq (3 : Nat) (fold poolWitnessLog) "pool drain: three pool transfers, theft refused"
     assertEq (3 : Nat) (fold replayWitnessLog) "replay: the repeated transfer is not logged"
     assertEq (3 : Nat) (fold depositReplayWitnessLog) "deposits: the re-signed id is refused"

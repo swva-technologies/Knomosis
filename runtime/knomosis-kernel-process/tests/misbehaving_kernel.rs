@@ -81,7 +81,7 @@ fn a_hung_kernel_is_replaced() {
     command.flag([path]);
     command.request_timeout = Duration::from_millis(300);
     let kernel = KernelProcess::new(command);
-    let question = Query::StateRoot { idx: 0 };
+    let question = Query::StateRoot { position: 0 };
     for _ in 0..2 {
         assert!(matches!(
             kernel.query(question),
@@ -144,7 +144,7 @@ fn babble_is_a_protocol_error() {
         "ready 0; request 13; printf '\\000\\000\\000\\002\\000\\377'; request 1",
     ] {
         let kernel = kernel(dir.path(), script);
-        let result = kernel.query(Query::StateRoot { idx: 0 });
+        let result = kernel.query(Query::StateRoot { position: 0 });
         assert!(
             matches!(result, Err(KernelProcessError::Protocol(_))),
             "{script}: {result:?}"

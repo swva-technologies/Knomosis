@@ -83,6 +83,7 @@ def processInadmissible : TestCase := {
       { CommittedState.of genesis with
         policy := policy, prevHash := zeroHash
       , logIndex := 0, logPath := path
+      , next     := 0
       , deploymentId := ByteArray.empty }
     match (← processSignedAction rs transferAction) with
     | .ok _ =>
@@ -106,6 +107,7 @@ def processPureDeterministic : TestCase := {
       { CommittedState.of genesis with
         policy := policy, prevHash := zeroHash
       , logIndex := 0, logPath := path
+      , next     := 0
       , deploymentId := ByteArray.empty }
     let r1 := processPure rs transferAction
     let r2 := processPure rs transferAction
@@ -125,6 +127,7 @@ def processPureRejection : TestCase := {
       { CommittedState.of genesis with
         policy := policy, prevHash := zeroHash
       , logIndex := 0, logPath := path
+      , next     := 0
       , deploymentId := ByteArray.empty }
     match processPure rs transferAction with
     | .ok _ => throw <| IO.userError "BUG: accepted inadmissible action"
@@ -265,11 +268,13 @@ def bootstrapFromSnapshotDropsPreSnapEntries : TestCase := {
     -- Two synthetic entries forming a valid chain.
     let entry1 : LogEntry :=
       { prevHash := zeroHash
-      , signedAction := transferAction
+      , position     := 0
+      , action       := transferAction
       , postStateHash := hashStream [0x01] }
     let entry2 : LogEntry :=
       { prevHash := LogEntry.hash entry1
-      , signedAction := { transferAction with nonce := 1 }
+      , position     := 1
+      , action       := ({ transferAction with nonce := 1 } : SignedAction)
       , postStateHash := hashStream [0x02] }
     appendEntry path entry1
     appendEntry path entry2
@@ -306,11 +311,13 @@ def bootstrapFromSnapshotPartialSlice : TestCase := {
       IO.FS.removeFile path
     let entry1 : LogEntry :=
       { prevHash := zeroHash
-      , signedAction := transferAction
+      , position     := 0
+      , action       := transferAction
       , postStateHash := hashStream [0x01] }
     let entry2 : LogEntry :=
       { prevHash := LogEntry.hash entry1
-      , signedAction := { transferAction with nonce := 1 }
+      , position     := 1
+      , action       := ({ transferAction with nonce := 1 } : SignedAction)
       , postStateHash := hashStream [0x02] }
     appendEntry path entry1
     appendEntry path entry2
@@ -349,6 +356,7 @@ def processSignedActionReadsDeploymentIdField : TestCase := {
       { CommittedState.of genesis with
         policy := policy, prevHash := zeroHash
       , logIndex := 0, logPath := path
+      , next     := 0
       , deploymentId := ByteArray.empty }
     -- Confirm the field is what we set it to (no surprise default).
     if rs.deploymentId.size = 0 then pure ()
@@ -406,6 +414,7 @@ def processPureMirrorsProcessSignedAction : TestCase := {
       { CommittedState.of genesis with
         policy := policy, prevHash := zeroHash
       , logIndex := 0, logPath := path1
+      , next     := 0
       , deploymentId := ByteArray.empty }
     if (← path1.pathExists) then IO.FS.removeFile path1
     -- Case 2: non-empty deploymentId.
@@ -415,6 +424,7 @@ def processPureMirrorsProcessSignedAction : TestCase := {
       { CommittedState.of genesis with
         policy := policy, prevHash := zeroHash
       , logIndex := 0, logPath := path2
+      , next     := 0
       , deploymentId := ⟨#[0xCA, 0xFE, 0xBA, 0xBE]⟩ }
     if (← path2.pathExists) then IO.FS.removeFile path2
 }
@@ -428,7 +438,7 @@ def processPureBudgetGatedAPI : TestCase := {
   body := do
     let _proof :
         ∀ (_rs : RuntimeState) (_st : SignedAction),
-          Except ProcessError (RuntimeState × LogEntry × List Events.Event) :=
+          Except ProcessError ProcessResult :=
       processPure
     pure ()
 }

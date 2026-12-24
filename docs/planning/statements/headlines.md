@@ -469,7 +469,7 @@ status: approved
     LegalKernel.Authority.BridgeBackedPolicy x1 x2 →
       ∀ (x5 : LegalKernel.Authority.ExtendedState),
         LegalKernel.Bridge.BridgeGenesisOk x1 x5 →
-          ∀ (x7 : List LegalKernel.Authority.LedgerAction) (x8 : LegalKernel.ResourceId),
+          ∀ (x7 : List (Nat × LegalKernel.Authority.LedgerAction)) (x8 : LegalKernel.ResourceId),
             x8 ∈ x1 →
               LegalKernel.Bridge.totalWithdrawn (LegalKernel.Runtime.runtimeReplay x0 x5 x7) x8 ≤
                 LegalKernel.Bridge.totalDeposited (LegalKernel.Runtime.runtimeReplay x0 x5 x7) x8
@@ -484,7 +484,7 @@ status: approved
     LegalKernel.Authority.BridgeBackedPolicy x1 x2 →
       ∀ (x5 : LegalKernel.Authority.ExtendedState),
         LegalKernel.Bridge.BridgeGenesisOk x1 x5 →
-          ∀ (x7 : List LegalKernel.Authority.LedgerAction) (x8 : LegalKernel.ResourceId),
+          ∀ (x7 : List (Nat × LegalKernel.Authority.LedgerAction)) (x8 : LegalKernel.ResourceId),
             x8 ∈ x1 →
               have x10 := LegalKernel.Runtime.runtimeReplay x0 x5 x7;
               LegalKernel.Bridge.totalDeposited x10 x8 =
@@ -1209,7 +1209,7 @@ status: approved
 status: approved
 ```lean
 ∀ (x0 : LegalKernel.Runtime.RuntimeConfig) (x1 : LegalKernel.Runtime.ReplayPoint)
-  (x2 : List LegalKernel.Authority.LedgerAction),
+  (x2 : List (Nat × LegalKernel.Authority.LedgerAction)),
   (List.filterMap LegalKernel.Authority.LedgerAction.usedNonce?
       (LegalKernel.Runtime.runtimeFoldLogged x0 x1 x2)).Nodup
 ```
@@ -1218,7 +1218,7 @@ status: approved
 status: approved
 ```lean
 ∀ (x0 : LegalKernel.Runtime.RuntimeConfig) (x1 : LegalKernel.Runtime.ReplayPoint)
-  (x2 : List LegalKernel.Authority.LedgerAction),
+  (x2 : List (Nat × LegalKernel.Authority.LedgerAction)),
   (List.filterMap LegalKernel.Authority.LedgerAction.depositId?
         (LegalKernel.Runtime.runtimeFoldLogged x0 x1 x2)).Nodup ∧
     ∀ (x3 : LegalKernel.Bridge.DepositId),
@@ -1232,7 +1232,7 @@ status: approved
 status: approved
 ```lean
 ∀ (x0 : LegalKernel.Runtime.RuntimeConfig) (x1 : LegalKernel.Runtime.ReplayPoint)
-  (x2 : List LegalKernel.Authority.LedgerAction),
+  (x2 : List (Nat × LegalKernel.Authority.LedgerAction)),
   (List.filterMap LegalKernel.Runtime.ballotKey
       (LegalKernel.Runtime.runtimeFoldLogged x0 x1 x2)).Nodup
 ```
@@ -1241,7 +1241,7 @@ status: approved
 status: approved
 ```lean
 ∀ (x0 : LegalKernel.Runtime.RuntimeConfig) (x1 : LegalKernel.Runtime.ReplayPoint)
-  (x2 : List LegalKernel.Authority.LedgerAction),
+  (x2 : List (Nat × LegalKernel.Authority.LedgerAction)),
   x1.state.governance = LegalKernel.Governance.GovernanceState.empty →
     ∀ {x4 : LegalKernel.Governance.RoomId} {x5 : LegalKernel.Governance.ProposalId}
       {x6 : LegalKernel.Governance.Proposal},
@@ -1256,7 +1256,7 @@ status: approved
 status: approved
 ```lean
 ∀ (x0 : LegalKernel.Runtime.RuntimeConfig) (x1 : LegalKernel.Runtime.ReplayPoint)
-  (x2 : List LegalKernel.Authority.LedgerAction),
+  (x2 : List (Nat × LegalKernel.Authority.LedgerAction)),
   x1.state.governance = LegalKernel.Governance.GovernanceState.empty →
     ∀ {x4 : LegalKernel.Governance.RoomId} {x5 : LegalKernel.Governance.ProposalId}
       {x6 : LegalKernel.Governance.Proposal},
@@ -1278,7 +1278,7 @@ status: approved
 status: approved
 ```lean
 ∀ (x0 : LegalKernel.Runtime.RuntimeConfig) (x1 : LegalKernel.Runtime.ReplayPoint)
-  (x2 : List LegalKernel.Authority.LedgerAction),
+  (x2 : List (Nat × LegalKernel.Authority.LedgerAction)),
   x1.state.governance = LegalKernel.Governance.GovernanceState.empty →
     ∀ (x4 : LegalKernel.Governance.RoomId),
       x4 < LegalKernel.Governance.firstTreasury →

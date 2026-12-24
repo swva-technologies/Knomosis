@@ -30,12 +30,11 @@ the cited Lean / Solidity / Rust code; this document tracks it.
 > bootstrap fresh"; for research-stage software this is acceptable
 > and was the explicit choice in the audit-3 plan.
 
-> **Log format version 2 (remediation plan RX.5).**  The fourth byte of a
-> frame's magic is the log format version, and it is `0x02`.  An entry's
-> `postStateHash` and a snapshot's `stateHash` are the state root
-> (`commitExtendedState`), where they were a hash of the state's
-> encoding.  Logs of the earlier format start each frame with `"KNOM"`.
-> Every reader refuses them without changing the file (Lean:
+> **Log format version 3 (remediation plan OP.0).**  The fourth byte of a
+> frame's magic is the log format version, and it is `0x03`.  An entry has
+> its position in L1's list, and its action says whether it was signed or
+> came from the L1 inbox.  Version 2 entries held a `SignedAction` and
+> were counted instead.  Every reader refuses the earlier formats without changing the file (Lean:
 > `FrameError.version`; Rust: `TailError::BadMagic`).  Migration: no
 > deployment exists, so discard the old log and its sidecars and
 > bootstrap fresh; an old snapshot fails to restore
@@ -139,7 +138,7 @@ A Knomosis log file is a sequence of **frames**, each containing one
 Field details:
 
   * **MAGIC** (4 bytes): the ASCII string `"KNO"` and the log format
-    version, `2`.  Byte values: `0x4B 0x4E 0x4F 0x02`.  Exact match
+    version, `3`.  Byte values: `0x4B 0x4E 0x4F 0x03`.  Exact match
     required.
   * **LENGTH** (8 LE bytes): the byte count of the PAYLOAD, encoded
     as an unsigned little-endian 64-bit integer.
@@ -170,7 +169,7 @@ implementation (`knomosis` / `knomosis-replay`) uses FNV-1a-64.
 A reader MUST validate frames in this order:
 
   1. **MAGIC check.**  Reject with `badMagic` if the first 3 bytes
-     are not `"KNO"`, and with `version` if the fourth is not `0x02`.
+     are not `"KNO"`, and with `version` if the fourth is not `0x03`.
   2. **LENGTH bound.**  Reject with `truncated` if fewer than
      `LENGTH + 8` bytes remain after the length field (need
      enough for payload + trailer).
@@ -212,7 +211,7 @@ recoveries.
 ## 3. The `LogEntry` CBE Encoding
 
 ```
-LogEntry := [prevHash, signedAction, postStateHash]
+LogEntry := [prevHash, position, action, postStateHash]
 ```
 
 Encoded as the concatenation of:
@@ -227,9 +226,13 @@ Encoded as the concatenation of:
      under the `knomosis_hash_bytes` / `knomosis_hash_stream` C ABI
      symbols, producing 32 bytes directly.  CBE-encoded as
      `0x02 :: <8 LE bytes length=32> :: <32 hash bytes>`.
-  2. **signedAction** (CBE structure): the `SignedAction` encoding
-     from §4 below.
-  3. **postStateHash** (CBE bytestring): the 32-byte state root of
+  2. **position** (CBE uint, 9 bytes): the slot the action has in L1's
+     list, `3272 * turn + slot`.  Positions grow from entry to entry.  Only
+     an action that ran has an entry, so some positions have none.
+  3. **action**: its origin (CBE uint), then for origin `0` the
+     `SignedAction` of §4 below, and for origin `1`, an action from the L1
+     inbox, the action (§5) and the account it runs under (CBE uint).
+  4. **postStateHash** (CBE bytestring): the 32-byte state root of
      the post-application `ExtendedState` (`commitExtendedState`, the
      root submitted to L1).  A replay recomputes and checks it.  Same
      fixed-width contract as `prevHash`.
@@ -774,12 +777,12 @@ knomosis verify-check
       (deployment gate: exit 0 iff a production-grade
        signature verifier is linked; exit 1 on the
        Lean-opaque fallback — F-2)
-knomosis [GLOBAL_FLAGS] serve [--read-only]     LOG
+knomosis [GLOBAL_FLAGS] serve                   LOG
 knomosis [GLOBAL_FLAGS] replay                  LOG
 knomosis [GLOBAL_FLAGS] bootstrap               LOG
 knomosis [GLOBAL_FLAGS] snapshot                LOG SNAP_PATH
 knomosis [GLOBAL_FLAGS] withdrawal-proof        SNAP_PATH ID
-knomosis [GLOBAL_FLAGS] replay-up-to            LOG IDX
+knomosis [GLOBAL_FLAGS] replay-up-to            LOG POSITION
 knomosis [GLOBAL_FLAGS] extract-events          --log LOG
 knomosis [GLOBAL_FLAGS] genesis-root
 knomosis gas-pool-demo
@@ -858,7 +861,7 @@ Argument semantics:
   * `SNAP_PATH`  — path to write or read the `Snapshot` encoding.
   * `ID`         — a `WithdrawalId` (Nat) to look up in the
                    snapshot's `bridge.pending` map (Workstream D.2).
-  * `IDX`        — a `LogIndex` (Nat) for `replay-up-to`.
+  * `POSITION`   — a position in L1's list (Nat) for `replay-up-to`.
 
 Exit codes:
 
@@ -868,17 +871,17 @@ Exit codes:
   * `2` — argument error: an unrecognised subcommand, a malformed
           numeric global flag (e.g. `--action-cost ten`), a sidecar
           config mismatch (action cost, gas pool), or a
-          non-Nat / out-of-range positional argument (`ID`, `IDX`).
+          non-Nat positional argument (`ID`, `POSITION`).
 
 Output format (stdout):
 
   * `knomosis info` — five lines (Audit-3.1): name, build tag, a
     one-line status descriptor, `hash: <implementation-identifier>`,
     `hash-grade: <production|fallback>`.
-  * `knomosis replay-up-to` — replays only the first `IDX` log
-    entries and prints the state root
-    (`FaultProof.commitExtendedState`, 64 hex chars) of that prefix,
-    which is the `postStateHash` of entry `IDX - 1`.
+  * `knomosis replay-up-to` — replays the log entries before
+    `POSITION` and prints the state root
+    (`FaultProof.commitExtendedState`, 64 hex chars) they reach, which is
+    the `postStateHash` of the last of them.
   * `knomosis genesis-root` — the state root before the first action
     under the given genesis flags, as `0x` and 64 hex chars: the claim
     chain's `KNOMOSIS_GENESIS_STATE_COMMIT`.  Exit 1 on the fallback
@@ -935,7 +938,7 @@ which is a concatenation of `leaf || siblings[0] || siblings[1]
 
 ### 8.2 The kernel process (`knomosis serve`)
 
-`knomosis serve [--read-only] LOG` replays `LOG` once, keeps the state in
+`knomosis serve LOG` replays `LOG` once, keeps the state in
 memory and answers requests until stdin closes, so the cost of an action
 does not grow with the log (`LegalKernel/Runtime/Serve.lean`; the Rust
 client is `runtime/knomosis-kernel-process`).
@@ -949,24 +952,40 @@ the client must drain.
 | Request byte | Body (integers are u64 BE) | Answer on success |
 |---|---|---|
 | `0` submit | CBE `SignedAction` | empty; the entry is on disk |
-| `1` state root | `IDX` | the output of `replay-up-to` |
+| `1` state root | `POSITION` | the output of `replay-up-to` |
+| `2` follow | a turn, then its list | the number of log entries, in decimal |
 
 A reply is one status byte, then UTF-8 text: `0` success, `1` refused,
 `2` malformed request.  A refused submission's text is
-`InsufficientBudget` (§10.2.2), `NotAdmissible`, or `ReadOnly`.  A
-request frame longer than 64 KiB ends the process with exit 1.
+`InsufficientBudget` (§10.2.2) or `NotAdmissible`.  A request frame longer
+than 512 KiB ends the process with exit 1.
 
-**Writer.**  Without `--read-only` the process holds an exclusive lock on
-the log; a second writer refuses to start.  Every 256 entries it keeps
-the state, so a query about an old index replays at most 255 entries,
+**Following L1.**  `follow` gives the process what L1 has of a turn that
+has closed (`LegalKernel/Runtime/Follow.lean`).  The turn's list is a
+sequence of parts, in the order of their slots:
+
+| Part | Bytes |
+|---|---|
+| posted slots | `0`, the first slot (u64), their number (u32), 124 bytes each |
+| an inbox entry | `1`, its slot (u64), its account (u64), a length (u32), the action in its short form |
+
+A deposit is an entry of account 0.  Where the log says something else
+than the list, it is cut there, the rest of the list runs, and what the log
+held after the turn runs again behind it, as far as the ledger still
+accepts it.  The next submitted action goes after the turn.  Giving a turn
+twice changes nothing, and the client gives the last closed turn again
+after a restart.
+
+**Submitted actions** take the slots after the last one, or the start of
+the next turn if the rest of this one is too short.
+
+**The log.**  The process holds an exclusive lock on the log; a second one
+refuses to start.  Every 256 entries it keeps
+the state, so a query about an old position replays at most 255 entries,
 and writes `<LOG>.snapshot`.  A restart loads the snapshot and replays
 the entries after it, at least one, which checks that the snapshot
 belongs to this log and configuration; an unusable snapshot is reported
 and the log is replayed from genesis.
-
-**Reader.**  With `--read-only` the process follows a log that another
-process appends to, answers the queries and refuses submissions.  It
-replays the log itself and never reads the snapshot.
 
 ## 9. The Audit CLI (`knomosis-replay`) ABI
 

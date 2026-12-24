@@ -1922,7 +1922,9 @@ $$
 
 The deployment guarantees:
 
-1. The log is append-only.
+1. The log is a copy of what L1 lists.  A node may run ahead of L1; what
+   it ran differently is cut when the turn closes, and nothing L1 has
+   finalised is ever cut (`LegalKernel/Runtime/Follow.lean`).
 2. Each entry is signed by the kernel runtime (in addition to the
    transition's own signer) so that log entries are non-repudiable.
 3. The current state $s_n$ is reproducible from $s_0$ and the log,
@@ -1934,8 +1936,10 @@ makes replay possible.
 
 **The runtime is the kernel's relation.**  Replay is
 `runtimeReplay cfg genesis log`, a left fold of `runtimeStep`, which
-runs the production bridge-admissible stepper; a rejected entry leaves the state
-and the log index alone (`LegalKernel/Runtime/Step.lean`).
+runs the production bridge-admissible stepper.  Each action comes with its
+position in L1's list; one that is rejected, or whose position is not past
+the last accepted one, leaves the state alone
+(`LegalKernel/Runtime/Step.lean`).
 `LegalKernel/Runtime/Reachable.lean` ties this to the kernel:
 
 1. Every accepted step certifies its action
@@ -1943,8 +1947,8 @@ and the log index alone (`LegalKernel/Runtime/Step.lean`).
    `apply_certified` of that certificate
    (`runtimeStep_base_eq_apply_certified`), so `apply_certified_eq_step_impl`
    governs it.
-2. `RuntimeReachable cfg p q` relates `ReplayPoint`s (log index and
-   state) along accepted steps; every replay is such a trace
+2. `RuntimeReachable cfg p q` relates `ReplayPoint`s (next position
+   and state) along accepted steps; every replay is such a trace
    (`runtime_trace_reachable`).
 3. The budget leg touches only `ExtendedState.budgets`.  `offBudget`
    resets that field, and every runtime trace has an
@@ -2067,7 +2071,8 @@ collision resistance bounds.
 Each entity has a derived identifier:
 
 - `ActionHash := BLAKE3(encode action)`
-- `LogEntryHash := BLAKE3(encode signedAction || encode previousLogEntryHash)`
+- `LogEntryHash := BLAKE3(encode position || encode action || encode previousLogEntryHash)`,
+  where the position is the action's slot in L1's list (§15)
 - `StateHash := commitExtendedState state`, the sparse Merkle root of the
   state's cells (§15).  A log entry's `postStateHash` and a snapshot's
   `stateHash` are this root, the one submitted to L1, so there is one
@@ -3864,9 +3869,8 @@ via Workstream RH — the `runtime/` workspace (see §12's RH rows and
 built the adjudicated dispute pipeline: filing, evidence checks, quorum
 verdicts, rollback, staking and rewards.  Workstream H's fault proof
 (§15B) replaced it, and the modules, their actions, events and tests
-are deleted.  Two pieces remain under other names: `Event.rewardIssued`
-(WU 6.20) and the replay that checks nothing, `FaultProof.stepReplay`
-(WU 6.4).  The full record of the phase is in the git history of this
+are deleted.  One piece remains: `Event.rewardIssued` (WU 6.20).  The
+full record of the phase is in the git history of this
 file.
 
 ### Phase 7: Advanced Capabilities
@@ -6367,6 +6371,7 @@ one-line summary, and a link to the amending discussion.
 | 1.49     | 2026-12-23 | **L1 has a queue no sequencer can refuse, and records the deposits** (unit DA.6b of the remediation plan, and the contract side of AD.3).  `KnomosisInbox.enqueue` gives an action the first turn that opens 64 blocks later with room for it, and the address that calls gets an account number and needs no signature.  The bridge records every deposit in the same contract, behind the queue.  A slot costs 20,000 L1 gas, and an eighth more for every turn of backlog.  Deposit functions take the amount as an argument, and the fee comes on top.  `KnomosisIdentityRegistry.revoke()`, which never reached L2, is deleted: a queued `replaceKey` disables a key (§15B.5). |
 | 1.50     | 2026-12-24 | **Whose turn it is and what a turn runs are functions of L1** (unit SQ.1 of the remediation plan; the Lean model, the contract's seats are SQ.2).  A seat counts from the second period after it was taken, and each period's draw is recorded in the period before, so nobody who knows the draw can change it (`holder_fixed`).  A turn runs its queue, then its deposits, then what its holder posted; no later call changes a closed turn (`order_from_l1`), and no sequencer changes the first two (`entries_ignore_sequencers`) (§15B.3). |
 | 1.51     | 2026-12-24 | **Anybody can sequence** (units SQ.2 and SQ.3 of the remediation plan, on L1).  `KnomosisSequencerBond` gives a seat to whoever locks 4 ETH, draws the holder of every turn from L1's randomness as `Bridge/Seats.lean` says, and burns the bond of a holder that promised slots it did not post.  A bond is free 28 periods after its seat's last one.  `KnomosisSequencerStake` no longer says who may post; it backs the first dispute verifier until that goes (BF.6a) (§15B.5). |
+| 1.52     | 2026-12-24 | **A log follows L1's list** (unit OP.0 of the remediation plan; design in `docs/planning/node_design.md`).  A log entry has its action's position in L1's list and where the action came from (log format version 3), so a node computes the roots the refuter computes, which counting entries did not.  Queued actions and deposits have entries too.  When a turn closes, the kernel process compares it with the log, cuts the log where they part and runs L1's version; `followTurn_runs_list` proves that the log then ends the turn where L1's list ends it, and `runList_is_run` that every theorem about runs holds of that list.  §8.7 no longer says that the log is append-only. |
 
 ---
 

@@ -185,13 +185,11 @@ def tests : List TestCase :=
   , { name := "API pins"
     , body := do
         let _ : ∀ (cfg : RuntimeConfig) (genesis : ExtendedState)
-            (before after : List SignedAction),
-            ∃ cs, replayWith cfg.verify cfg.deploymentId cfg.policy genesis
-                (runtimeLog cfg 0 zeroHash (.of genesis) before) = .ok cs ∧
-              (runtimeFold cfg
-                  ⟨(runtimeLog cfg 0 zeroHash (.of genesis) before).length, cs.state⟩
-                  (after.map SignedAction.toLedger)).state =
-                runtimeReplay cfg genesis ((before ++ after).map SignedAction.toLedger) := @restart_resumes
+            (before after : List (Nat × LedgerAction)),
+            let log := (runtimeLog cfg 0 zeroHash (.of genesis) before).1
+            ∃ cs, replayWith cfg.verify cfg.deploymentId cfg.policy genesis log = .ok cs ∧
+              (runtimeFold cfg ⟨nextPosition log, cs.state⟩ after).state =
+                runtimeReplay cfg genesis (before ++ after) := @restart_resumes
         pure ()
     }
   ]

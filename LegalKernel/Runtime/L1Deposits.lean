@@ -86,6 +86,7 @@ inductive ListEntry where
   | queued (account : ActorId) (action : Action)
   /-- The deposit with this id. -/
   | deposit (id : DepositId)
+  deriving DecidableEq
 
 /-- The id a deposit entry names. -/
 def ListEntry.depositId? : ListEntry → Option DepositId
@@ -101,6 +102,26 @@ def ListEntry.run (cfg : RuntimeConfig) (record : List L1Deposit) (es : Extended
   | .deposit id => match record[id]? with
     | some d => runOrSkip cfg es idx (d.ledgerAction id)
     | none => es
+
+/-- The action an entry holds, if any. -/
+def ListEntry.action? (record : List L1Deposit) (es : ExtendedState) :
+    ListEntry → Option LedgerAction
+  | .posted slots => (headResult postedCodec slots).map fun p => expandProjection es p
+  | .queued account action => some ⟨action, account, .queued⟩
+  | .deposit id => record[id]?.map (·.ledgerAction id)
+
+/-- What an entry does is what its action does. -/
+theorem ListEntry.run_eq_action (cfg : RuntimeConfig) (record : List L1Deposit) (es : ExtendedState)
+    (idx : Nat) (e : ListEntry) :
+    e.run cfg record es idx = ((e.action? record es).map (runOrSkip cfg es idx)).getD es := by
+  cases e with
+  | posted slots =>
+    simp only [ListEntry.run, slotStep, ListEntry.action?]
+    cases headResult postedCodec slots <;> rfl
+  | queued => rfl
+  | deposit id =>
+    simp only [ListEntry.run, ListEntry.action?]
+    cases record[id]? <;> rfl
 
 /-- The ledger after a list of entries, each with its position. -/
 def runList (cfg : RuntimeConfig) (record : List L1Deposit) (genesis : ExtendedState)
@@ -195,7 +216,7 @@ private theorem books_step {cfg : RuntimeConfig} {T : PolicyTable} {bridged : Li
     (hok : runtimeStep cfg es idx st = .ok es') (h : BridgeGenesisOk bridged es) :
     BridgeGenesisOk bridged es' :=
   chain_conserves cfg bridged T h_policy h_backed ⟨idx, es⟩ ⟨idx + 1, es'⟩
-    (.step st es' hok (.refl _)) h
+    (.step idx st es' (Nat.le_refl _) hok (.refl _)) h
 
 /-- An action of anybody but the bridge credits no deposit and leaves the
     bridge without a key. -/

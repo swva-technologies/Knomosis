@@ -9,8 +9,8 @@
 
 /-
 LegalKernel.Test.Runtime.Serve: the long-lived kernel process
-(`Runtime.Serve`), driven through its frames, and the
-states a history keeps (`Runtime.History`).
+(`Runtime.Serve`), driven through its frames, the states a history keeps
+(`Runtime.History`), and a log that follows L1's list (`Runtime.Follow`).
 -/
 
 import LegalKernel
@@ -56,6 +56,20 @@ def request (kind : UInt8) (body : ByteArray) : ByteArray := ByteArray.mk #[kind
 def question (kind : UInt8) (args : List Nat) : ByteArray :=
   request kind (args.foldl (fun acc n => acc ++ beU64 n) .empty)
 
+/-- An inbox entry of a turn: its slot, its account and its action's
+    bytes. -/
+def entryBytes (slot account : Nat) (action : Stream) : ByteArray :=
+  ByteArray.mk #[1] ++ beU64 slot ++ beU64 account ++ beU32 action.length ++
+    ByteArray.mk action.toArray
+
+/-- The request to follow `turn`, whose list is runs of posted slots and
+    inbox entries, each at its slot. -/
+def turnFrame (turn : Nat) (parts : List (Nat × (List Stream ⊕ Nat × Action))) : ByteArray :=
+  parts.foldl (init := question 2 [turn]) fun acc (slot, part) => acc ++ match part with
+    | .inl slots => ByteArray.mk #[0] ++ beU64 slot ++ beU32 slots.length ++
+        ByteArray.mk slots.flatten.toArray
+    | .inr (account, action) => entryBytes slot account (encodeShortAction action)
+
 /-- Run a server on these requests; its exit code and replies, the ready
     frame's entry count first. -/
 def talk (sv : Server) (requests : List ByteArray) : IO (UInt32 × Nat × List (UInt8 × String)) := do
@@ -78,15 +92,15 @@ def talk (sv : Server) (requests : List ByteArray) : IO (UInt32 × Nat × List (
 def withLog (body : System.FilePath → IO Unit) : IO Unit :=
   IO.FS.withTempDir fun dir => body (dir / "log")
 
-/-- A writer on `log`; an error fails the test. -/
-def writer (log : System.FilePath) : IO Server := do
-  match ← openWriter cfg es0 log interval with
+/-- A server on `log`; an error fails the test. -/
+def serverOn (log : System.FilePath) : IO Server := do
+  match ← openLog cfg es0 log interval with
   | .ok sv => return sv
-  | .error e => throw <| IO.userError s!"writer refused: {e}"
+  | .error e => throw <| IO.userError s!"log refused: {e}"
 
 /-- Submit `n` transfers to a fresh log and end the session. -/
 def writeLog (log : System.FilePath) (n : Nat) : IO Unit := do
-  let (code, _, replies) ← talk (← writer log) ((transfers n).map (request 0 ∘ bytesOf))
+  let (code, _, replies) ← talk (← serverOn log) ((transfers n).map (request 0 ∘ bytesOf))
   assertEq (0 : UInt32) code "exit code"
   assertEq (List.replicate n ((0 : UInt8), "")) replies "every transfer accepted"
 
@@ -102,10 +116,10 @@ def rootAt (entries : Array LogEntry) (i : Nat) : String :=
 
 /-- The answer of the one-question subcommands: a replay from genesis
     that keeps nothing. -/
-def coldAnswer (entries : Array LogEntry) (q : LogQuery) : Except String String :=
-  match q.answer cfg { genesis := es0, interval := 0, entries } with
-  | .ok (text, _) => .ok text
-  | .error e => .error e.message
+def coldAnswer (entries : Array LogEntry) (position : Nat) : String :=
+  match (LogQuery.stateRoot position).answer cfg { genesis := es0, interval := 0, entries } with
+  | .ok (text, _) => text
+  | .error e => s!"{repr e}"
 
 /-- Every request kind reads back; every other shape is refused. -/
 def requestsDecode : TestCase := {
@@ -115,8 +129,20 @@ def requestsDecode : TestCase := {
       assert (Request.decode frame = some r) what
     ok (request 0 "abc".toUTF8) (.submit "abc".toUTF8) "submit"
     ok (question 1 [7]) (.query (.stateRoot 7)) "state root"
-    for (frame, what) in [(.empty, "empty"), (question 1 [], "no index"), (question 1 [1, 2], "two"),
-        (question 2 [1], "unknown kind")] do
+    let slot : Stream := List.replicate slotLength 5
+    ok (turnFrame 2 [(3, .inl [slot, slot]), (9, .inr (7, .revokeLocalPolicy))])
+      (.follow 2 [(6547, .posted [slot, slot]), (6548, .posted [slot]),
+        (6553, .queued 7 .revokeLocalPolicy)]) "a turn"
+    ok (turnFrame 2 []) (.follow 2 []) "an empty turn"
+    let entry := encodeShortAction .revokeLocalPolicy
+    for (frame, what) in [(.empty, "empty"), (question 1 [], "no position"),
+        (question 1 [1, 2], "two"), (question 3 [1], "unknown kind"), (question 2 [], "no turn"),
+        (turnFrame 2 [(9, .inl [slot]), (9, .inl [slot])], "a slot twice"),
+        (turnFrame 2 [(3271, .inl [slot, slot])], "slots past the turn"),
+        (turnFrame 2 [(3272, .inr (7, .revokeLocalPolicy))], "an entry past the turn"),
+        ((turnFrame 2 [(9, .inl [slot])]).extract 0 100, "a cut slot"),
+        (question 2 [2] ++ entryBytes 9 7 (entry ++ [0]), "bytes after an action"),
+        (question 2 [2] ++ entryBytes 9 7 (entry.dropLast), "a cut action")] do
       assert (Request.decode frame).isNone what
 }
 
@@ -127,13 +153,11 @@ def sessionMatchesColdReplay : TestCase := {
   name := "a session's answers are those of a replay from genesis"
   body := withLog fun log => do
     let sts := transfers 10
-    let questions := (List.range 12).map LogQuery.stateRoot
-    let encode : LogQuery → ByteArray
-      | .stateRoot i => question 1 [i]
+    let positions := (List.range 25).map (· + 3)
     let refused := (sts.take 1).map (request 0 ∘ bytesOf) ++ [request 0 "junk".toUTF8, request 9 .empty]
     let overBudget := (transfers 11).drop 10 |>.map (request 0 ∘ bytesOf)
-    let (code, held, replies) ← talk (← writer log)
-      (sts.map (request 0 ∘ bytesOf) ++ refused ++ overBudget ++ questions.map encode)
+    let (code, held, replies) ← talk (← serverOn log)
+      (sts.map (request 0 ∘ bytesOf) ++ refused ++ overBudget ++ positions.map (question 1 [·]))
     assertEq (0 : UInt32) code "exit code"
     assertEq 0 held "a new log holds nothing"
     assertEq (List.replicate 10 ((0 : UInt8), "")) (replies.take 10) "accepted"
@@ -144,11 +168,8 @@ def sessionMatchesColdReplay : TestCase := {
     assertEq (some ((1 : UInt8), "InsufficientBudget")) rest[3]? "past the budget"
     let entries ← entriesOf log
     assertEq 10 entries.size "only the accepted actions are logged"
-    let cold := questions.map fun q => match coldAnswer entries q with
-      | .ok text => ((0 : UInt8), text)
-      | .error e => ((1 : UInt8), e)
-    assertEq cold (rest.drop 4) "answers"
-    assertEq 1 ((rest.drop 4).filter (·.1 == 1)).length "the last has no answer"
+    assertEq (positions.map fun p => ((0 : UInt8), coldAnswer entries p)) (rest.drop 4) "answers"
+    assertEq (rootAt entries 9) (coldAnswer entries 1000) "after the log, its last state"
 }
 
 /-- A state is kept at each multiple of the interval, and reaching an
@@ -165,7 +186,7 @@ def keptStates : TestCase := {
       -- A verifier that refuses everything shows where a replay starts.
       let refusing := { cfg with verify := fun _ _ _ => false }
       assert (h.stateAt refusing 8 matches .ok _) "a kept state needs no replay"
-      assert (h.stateAt refusing 9 matches .error (.notAdmissible 8)) "replay starts at 8"
+      assert (h.stateAt refusing 9 matches .error (.notAdmissible _)) "replay starts at 8"
       assert (h.stateAt refusing 3 matches .error (.notAdmissible 0)) "replay starts at 0"
 }
 
@@ -190,7 +211,7 @@ def restartFromSnapshot : TestCase := {
       assert (usableSnapshot entries interval
         { snap with encodedState := Encodable.encodeBytes (T := ExtendedState) es0 }
           matches .error _) "a state without the recorded root"
-    let sv ← writer log
+    let sv ← serverOn log
     assertEq 6 sv.history.entries.size "entries"
     let next := (transfers 7).drop 6 |>.map (request 0 ∘ bytesOf)
     let (_, held, replies) ← talk sv (next ++ [question 1 [7]])
@@ -207,9 +228,9 @@ def snapshotIsChecked : TestCase := {
   body := withLog fun log => do
     writeLog log 6
     let foreign := { cfg with deploymentId := ByteArray.mk #[1] }
-    assert ((← openWriter foreign es0 log interval) matches .error _) "another deployment"
+    assert ((← openLog foreign es0 log interval) matches .error _) "another deployment"
     IO.FS.writeBinFile (snapshotPath log) "junk".toUTF8
-    let sv ← writer log
+    let sv ← serverOn log
     assertEq [1] sv.history.kept.keys "replayed from genesis"
 }
 
@@ -217,60 +238,96 @@ def snapshotIsChecked : TestCase := {
 def oneWriter : TestCase := {
   name := "a second writer on a log is refused"
   body := withLog fun log => do
-    let first ← writer log
-    assert ((← openWriter cfg es0 log interval) matches .error _) "while the first runs"
+    let first ← serverOn log
+    assert ((← openLog cfg es0 log interval) matches .error _) "while the first runs"
     let _ ← talk first []
 }
 
-/-- A follower sees the entries another process appends, once they are
-    whole, and takes no actions. -/
-def followerReads : TestCase := {
-  name := "a read-only server follows the log"
-  body := withLog fun log => do
-    writeLog log 5
-    let whole ← IO.FS.readBinFile log
-    let entries ← entriesOf log
-    let cut := whole.size - 7
-    let root (i : Nat) := rootAt entries (i - 1)
-    IO.FS.writeBinFile log (whole.extract 0 cut)
-    let mut sv ← openFollower cfg es0 log interval
-    let ask (sv : Server) (i : Nat) := handle sv (question 1 [i])
-    let (sv₁, r) ← ask sv 4
-    assertEq (root 4) (String.fromUTF8! r.body) "a whole entry"
-    let (sv₁, r) ← ask sv₁ 5
-    assert (r.status = .refused) "an entry still being written"
-    let h ← IO.FS.Handle.mk log .append
-    h.write (whole.extract cut whole.size)
-    h.flush
-    let (sv₁, r) ← ask sv₁ 5
-    assertEq (root 5) (String.fromUTF8! r.body) "the same entry, once whole"
-    let (_, r) ← handle sv₁ (request 0 .empty)
-    assertEq "ReadOnly" (String.fromUTF8! r.body) "no submissions"
+/-- A posted action's slots, signed for the nonce it will have. -/
+def posted (action : Action) (signer : ActorId) (nonce : Nat) : List Stream :=
+  toSlots (PostedAction.encode
+    { action, signer, sig := sign (signingInput action signer nonce testDeploymentId) })
+
+/-- Turns that say other things than the log.  After each the log ends the
+    turn in the state L1's list leads to, keeps its own later actions as far
+    as they still run, and reads back the same. -/
+def followsL1 : TestCase := {
+  name := "a log follows the turns L1 has closed"
+  body := do
+    let pay (k : Nat) := posted (.transfer 1 10 20 1) 10 k
+    let other := posted (.transfer 1 20 10 7) 20 0
+    let width := (pay 0).length
+    let queued : Action := .transfer 1 20 10 2
+    let deposit : Action := .deposit 1 20 9 0
+    -- What L1 has of turn 0, how many of the log's five entries that keeps,
+    -- and how many entries there are after the turn.
+    for (what, parts, stays, inTurn) in
+        [ ("what the log has", [(0, .inl ((List.range 5).map pay).flatten)], 5, 5)
+        , ("a part of it", [(0, .inl ((List.range 3).map pay).flatten)], 3, 3)
+        , ("nothing", [], 0, 0)
+        , ("another action between", [(0, .inl (pay 0 ++ other ++ pay 1))], 1, 3)
+        , ("the same behind two entries of the inbox",
+            [(0, .inr (20, queued)), (8, .inr (0, deposit)), (16, .inl (pay 0 ++ pay 1))], 0, 4)
+        , ("padding and an action that is refused",
+            [(0, .inl (pay 0 ++ [List.replicate slotLength 0] ++ pay 3 ++ pay 1))], 1, 2) ] do
+      withLog fun log => do
+        writeLog log 5
+        let before ← entriesOf log
+        assertEq (some (4 * width)) (before[4]?.map (·.position)) s!"{what}: the fifth position"
+        let frame := turnFrame 0 parts
+        let some (.follow _ list) := Request.decode frame
+          | throw <| IO.userError s!"{what}: the request does not decode"
+        let (code, _, replies) ← talk (← serverOn log) [frame, frame, question 1 [3272]]
+        let entries ← entriesOf log
+        assertEq (0 : UInt32) code s!"{what}: exit code"
+        let root := HexFormat.bytesHex (CommittedState.of (runList cfg [] es0 list)).root
+        assertEq [((0 : UInt8), s!"{inTurn}"), (0, s!"{inTurn}"), (0, root)] replies
+          s!"{what}: replies, the second time as the first"
+        assertEq inTurn entries.size s!"{what}: entries"
+        assertEq (before.toList.take stays |>.map LogEntry.hash |>.map (·.toList))
+          (entries.toList.take stays |>.map LogEntry.hash |>.map (·.toList)) s!"{what}: what stays"
+        assertEq root (coldAnswer entries 3272) s!"{what}: replayed from genesis"
+        assertEq entries.size (← serverOn log).history.entries.size s!"{what}: after a restart"
 }
 
-/-- A follower that has seen a torn append reads the shorter entry a
-    restarted writer puts in its place. -/
-def followerSurvivesRecovery : TestCase := {
-  name := "a read-only server follows a writer that recovered from a crash"
+/-- What a node ran in later turns runs again behind a corrected one, and
+    a new action goes after the closed turn. -/
+def laterTurnsRunAgain : TestCase := {
+  name := "a corrected turn runs the later ones again"
   body := withLog fun log => do
-    writeLog log 3
-    let whole ← IO.FS.readBinFile log
+    let sts := transfers 5
+    let submitted (l : List SignedAction) := l.map (request 0 ∘ bytesOf)
+    let pay (k : Nat) := posted (.transfer 1 10 20 1) 10 k
+    let list (n : Nat) : List (Nat × (List Stream ⊕ Nat × Action)) :=
+      [(0, .inl ((List.range n).map pay).flatten)]
+    -- Two actions in turn 0, two in turn 1, one in turn 2.
+    let (_, _, replies) ← talk (← serverOn log)
+      (submitted (sts.take 2) ++ [turnFrame 0 (list 2)] ++ submitted ((sts.drop 2).take 2) ++
+        [turnFrame 1 (list 4 |>.map fun (s, _) => (s, .inl (pay 2 ++ pay 3)))] ++
+        submitted (sts.drop 4))
+    assert (replies.all (·.1 == 0)) s!"accepted: {replies}"
+    let before ← entriesOf log
+    assertEq [0, 0, 1, 1, 2] (before.toList.map (·.position / 3272)) "turns"
+    -- L1 has one action more in turn 0, account 20's: the others still run.
+    let more := pay 0 ++ pay 1 ++ posted (.transfer 1 20 10 7) 20 0
+    let (_, _, replies) ← talk (← serverOn log) [turnFrame 0 [(0, .inl more)]]
+    assertEq [((0 : UInt8), "6")] replies "one entry more"
     let entries ← entriesOf log
-    let some third := entries[2]? | throw <| IO.userError "no third entry"
-    let two := whole.size - (encodeFrame third).length
-    -- A torn append longer than the third entry: its header promises more.
-    let torn := ByteArray.mk (frameMagicBytes ++ natToBytesLE 5000 8 ++ List.replicate 4000 7).toArray
-    IO.FS.writeBinFile log (whole.extract 0 two ++ torn)
-    let sv ← openFollower cfg es0 log interval
-    let ask (sv : Server) (i : Nat) := handle sv (question 1 [i])
-    let (sv, r) ← ask sv 3
-    assert (r.status = .refused) "the append is torn"
-    let .ok (_, some _) ← loadAndTruncate log | throw <| IO.userError "no torn append dropped"
-    let h ← IO.FS.Handle.mk log .append
-    h.write (whole.extract two whole.size)
-    h.flush
-    let (_, r) ← ask sv 3
-    assertEq (rootAt entries 2) (String.fromUTF8! r.body) "the entry in its place"
+    assertEq [0, 0, 0, 1, 1, 2] (entries.toList.map (·.position / 3272)) "turns after it"
+    assertEq (before.toList.drop 2 |>.map (·.position)) (entries.toList.drop 3 |>.map (·.position))
+      "at the same positions"
+    -- L1 has only the first action: the later ones have other nonces.
+    let (_, _, replies) ← talk (← serverOn log) [turnFrame 0 (list 1)]
+    assertEq [((0 : UInt8), "1")] replies "they do not run"
+    -- An action of two slots does not start in a turn's last one.
+    let long : Action :=
+      .declareLocalPolicy { clauses := [.requireRecipientIn 1 ((List.range 20).map (2 ^ 63 + ·.toUInt64))] }
+    let wide : SignedAction := ⟨long, 10, 1, sign (signingInput long 10 1 testDeploymentId)⟩
+    assert (1 < (wide : LedgerAction).slots) "it is that long"
+    let sv ← serverOn log
+    let (_, _, replies) ← talk { sv with rs := { sv.rs with next := 3271 } } (submitted [wide])
+    assertEq [((0 : UInt8), "")] replies "accepted"
+    assertEq (some 3272) ((← entriesOf log).back?.map (·.position)) "in the next turn"
 }
 
 /-- A frame longer than any request ends the process, and so does an end
@@ -279,7 +336,7 @@ def badFrames : TestCase := {
   name := "an oversized or cut request frame ends the server"
   body := withLog fun log => do
     let session (input : ByteArray) : IO UInt32 := do
-      loop (.ofBuffer (← IO.mkRef { data := input })) (.ofBuffer (← IO.mkRef {})) (← writer log)
+      loop (.ofBuffer (← IO.mkRef { data := input })) (.ofBuffer (← IO.mkRef {})) (← serverOn log)
     assertEq (1 : UInt32) (← session (beU32 (maxRequestBytes + 1))) "oversized"
     for cut in [beU32 5, beU32 5 ++ "abc".toUTF8, ByteArray.mk #[0, 0]] do
       let ended ← try let _ ← session cut; pure false catch _ => pure true
@@ -293,24 +350,35 @@ def apiStable : TestCase := {
     let _ : ∀ (cfg : RuntimeConfig) (h h' : History) (idx : Nat) (cs : CommittedState),
         h.Sound cfg → idx ≤ h.entries.size → h.stateAt cfg idx = .ok (cs, h') →
         replayPrefix cfg h.genesis h.entries idx = .ok cs ∧ h'.Sound cfg ∧
-          h'.entries = h.entries := @History.stateAt_eq_replayWith
+          h'.entries = h.entries ∧ h'.genesis = h.genesis := @History.stateAt_eq_replayWith
     let _ : ∀ (cfg : RuntimeConfig) (genesis : ExtendedState) (interval : Nat)
         (entries : Array LogEntry), History.Sound cfg { genesis, interval, entries } :=
       @History.sound_ofEntries
-    let _ : ∀ (cfg : RuntimeConfig) (h : History) (st : SignedAction) (cs : CommittedState)
-        (es' : ExtendedState), h.Sound cfg →
-        replayPrefix cfg h.genesis h.entries h.entries.size = .ok cs →
-        runtimeStep cfg cs.state h.entries.size st = .ok es' →
+    let _ : ∀ {cfg : RuntimeConfig} {h : History} {cs : CommittedState}, h.Live cfg cs →
+        ∀ {position : Nat} {st : LedgerAction} {es' : ExtendedState},
+        h.nextAt h.entries.size ≤ position → runtimeStep cfg cs.state position st = .ok es' →
         let next := cs.advance es' st
-        let h' := h.push (acceptedEntry (h.prevHashAt h.entries.size) st next) next
-        h'.Sound cfg ∧ replayPrefix cfg h'.genesis h'.entries h'.entries.size = .ok next :=
-      @History.sound_push_accepted
+        (h.push (acceptedEntry (h.prevHashAt h.entries.size) position st next) next).Live cfg
+          next := @History.Live.push
+    let _ : ∀ (cfg : RuntimeConfig) (record : List L1Deposit) (es : ExtendedState)
+        (list : List (Nat × ListEntry)) (first : Nat), (∀ e ∈ list, first ≤ e.1) →
+        list.Pairwise (·.1 < ·.1) →
+        ∃ log, (runtimeFold cfg ⟨first, es⟩ log).state = runList cfg record es list :=
+      @runList_is_run
+    let _ : ∀ {cfg : RuntimeConfig} {record : List L1Deposit} {h h' : History}
+        {first stop stays : Nat} {list : List (Nat × ListEntry)} {before cs' : CommittedState},
+        h.Sound cfg →
+        replayPrefix cfg h.genesis h.entries (h.countBefore first) = .ok before →
+        list.Pairwise (·.1 < ·.1) → (∀ e ∈ list, first ≤ e.1) →
+        h.followTurn cfg record first stop list = .ok (stays, h', cs') →
+        h'.Live cfg cs' ∧ cs'.state = runList cfg record before.state list :=
+      @History.followTurn_runs_list
 }
 
 /-- All tests. -/
 def tests : List TestCase :=
   [requestsDecode, sessionMatchesColdReplay, keptStates, restartFromSnapshot, snapshotIsChecked,
-   oneWriter, followerReads, followerSurvivesRecovery, badFrames, apiStable]
+   oneWriter, followsL1, laterTurnsRunAgain, badFrames, apiStable]
 
 end Serve
 end LegalKernel.Test.Runtime

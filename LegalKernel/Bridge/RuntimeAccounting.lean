@@ -183,7 +183,7 @@ theorem chain_conserves (cfg : RuntimeConfig) (bridged : List ResourceId)
 @[api] theorem bridgeGenesisOk_runtimeReplay (cfg : RuntimeConfig) (bridged : List ResourceId)
     (t : PolicyTable) (hpol : cfg.policy = t.toPolicy)
     (hbb : BridgeBackedPolicy bridged t) (genesis : ExtendedState)
-    (hgen : BridgeGenesisOk bridged genesis) (log : List LedgerAction) :
+    (hgen : BridgeGenesisOk bridged genesis) (log : List (Nat × LedgerAction)) :
     BridgeGenesisOk bridged (runtimeReplay cfg genesis log) :=
   chain_conserves cfg bridged t hpol hbb ⟨0, genesis⟩ _
     (runtime_trace_reachable cfg ⟨0, genesis⟩ log) hgen
@@ -195,7 +195,7 @@ theorem chain_conserves (cfg : RuntimeConfig) (bridged : List ResourceId)
 theorem chain_solvent (cfg : RuntimeConfig) (bridged : List ResourceId)
     (t : PolicyTable) (hpol : cfg.policy = t.toPolicy)
     (hbb : BridgeBackedPolicy bridged t) (genesis : ExtendedState)
-    (hgen : BridgeGenesisOk bridged genesis) (log : List LedgerAction)
+    (hgen : BridgeGenesisOk bridged genesis) (log : List (Nat × LedgerAction))
     (r : ResourceId) (hr : r ∈ bridged) :
     totalWithdrawn (runtimeReplay cfg genesis log) r ≤
       totalDeposited (runtimeReplay cfg genesis log) r := by
@@ -210,7 +210,7 @@ theorem chain_solvent (cfg : RuntimeConfig) (bridged : List ResourceId)
 theorem chain_accounting_equation (cfg : RuntimeConfig) (bridged : List ResourceId)
     (t : PolicyTable) (hpol : cfg.policy = t.toPolicy)
     (hbb : BridgeBackedPolicy bridged t) (genesis : ExtendedState)
-    (hgen : BridgeGenesisOk bridged genesis) (log : List LedgerAction)
+    (hgen : BridgeGenesisOk bridged genesis) (log : List (Nat × LedgerAction))
     (r : ResourceId) (hr : r ∈ bridged) :
     let es := runtimeReplay cfg genesis log
     totalDeposited es r = totalWithdrawn es r + bridgeEscrowBalance es r :=

@@ -25,7 +25,7 @@ reconstructing the state after frames `0..n-1` (the pre-state),
 applying frame `n`'s action (the post-state), and running
 `extractEvents` on that triple.  This is exactly the production
 runtime's `Loop.processPure` computation —
-`extractEvents esEff newState signedAction` — so the events
+`extractEvents esEff newState action` — so the events
 `extract-events` emits are byte-identical to those the runtime
 emitted when it wrote the log.
 
@@ -59,7 +59,7 @@ open LegalKernel.Events
     deploymentId).  Reconstructs the post-state for `entry` via
     `replayStepWith` (the production bridge-aware admission path) and
     returns the post-state paired with the events `extractEvents`
-    derives from the `(pre, post, signedAction)` triple — exactly the
+    derives from the `(pre, post, action)` triple — exactly the
     list `Loop.processPure` returns for the same entry.
 
     On any replay failure (chain break, inadmissible entry, post-hash
@@ -73,11 +73,11 @@ def extractEventsStepWith
     (verify : PublicKey → ByteArray → Signature → Bool)
     (d : ByteArray)
     (P : AuthorityPolicy) (cs : CommittedState) (prevHash : ContentHash)
-    (e : LogEntry) (idx : Nat) :
+    (e : LogEntry) (next : Nat) :
     Except ReplayError (CommittedState × List Event) :=
-  match replayStepWith verify d P cs prevHash e idx with
+  match replayStepWith verify d P cs prevHash e next with
   | .error err => .error err
-  | .ok next => .ok (next, extractEvents cs.state next.state e.signedAction)
+  | .ok post => .ok (post, extractEvents cs.state post.state e.action)
 
 /-- `extractEventsStepWith` agrees with `replayStepWith` on the
     post-state: the state component it returns is exactly the state
@@ -86,11 +86,11 @@ def extractEventsStepWith
 theorem extractEventsStepWith_state_eq_replayStepWith
     (verify : PublicKey → ByteArray → Signature → Bool)
     (d : ByteArray) (P : AuthorityPolicy) (cs : CommittedState)
-    (prevHash : ContentHash) (e : LogEntry) (idx : Nat) :
-    (extractEventsStepWith verify d P cs prevHash e idx).map Prod.fst =
-    replayStepWith verify d P cs prevHash e idx := by
+    (prevHash : ContentHash) (e : LogEntry) (next : Nat) :
+    (extractEventsStepWith verify d P cs prevHash e next).map Prod.fst =
+    replayStepWith verify d P cs prevHash e next := by
   unfold extractEventsStepWith
-  cases replayStepWith verify d P cs prevHash e idx <;> rfl
+  cases replayStepWith verify d P cs prevHash e next <;> rfl
 
 /-! ## `extract-events` wire framing (RH-D / GP.6.3)
 
