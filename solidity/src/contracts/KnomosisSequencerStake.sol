@@ -3,7 +3,6 @@ pragma solidity ^0.8.36;
 
 import {IKnomosisSequencerStake} from "src/interfaces/IKnomosisSequencerStake.sol";
 import {IKnomosisBridge} from "src/interfaces/IKnomosisBridge.sol";
-import {ISequencerSeats} from "src/interfaces/ISequencerSeats.sol";
 import {IKnomosisDisputeVerifier} from "src/interfaces/IKnomosisDisputeVerifier.sol";
 
 import {ReentrancyGuard} from "@openzeppelin/contracts/utils/ReentrancyGuard.sol";
@@ -23,7 +22,7 @@ import {Address} from "@openzeppelin/contracts/utils/Address.sol";
 ///         `disputeWindowBlocks`, `burnAddress` are `immutable`.
 ///         Rotating any of them requires a new deployment plus a
 ///         `KnomosisMigration` handoff (§9.5).
-contract KnomosisSequencerStake is IKnomosisSequencerStake, ISequencerSeats, ReentrancyGuard {
+contract KnomosisSequencerStake is IKnomosisSequencerStake, ReentrancyGuard {
     // ------------------------------------------------------------------
     // Custom errors
     // ------------------------------------------------------------------
@@ -264,12 +263,6 @@ contract KnomosisSequencerStake is IKnomosisSequencerStake, ISequencerSeats, Ree
     // ------------------------------------------------------------------
     // Views
     // ------------------------------------------------------------------
-
-    /// @inheritdoc ISequencerSeats
-    /// @dev The one sequencer holds every turn while it has a stake.
-    function holder(uint256, uint256) external view returns (address) {
-        return totalStaked == 0 ? address(0) : sequencer;
-    }
 
     function isSlashed(uint64 disputeId) external view returns (bool) {
         return _slashedDispute[disputeId];

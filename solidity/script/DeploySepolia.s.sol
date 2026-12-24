@@ -11,6 +11,7 @@ import {console2 as console} from "forge-std/console2.sol";
 import {KnomosisIdentityRegistry} from "src/contracts/KnomosisIdentityRegistry.sol";
 import {KnomosisBridge} from "src/contracts/KnomosisBridge.sol";
 import {KnomosisDisputeVerifier} from "src/contracts/KnomosisDisputeVerifier.sol";
+import {KnomosisSequencerBond} from "src/contracts/KnomosisSequencerBond.sol";
 import {KnomosisSequencerStake} from "src/contracts/KnomosisSequencerStake.sol";
 import {KnomosisAmmDisasterRecoveryMultisig} from
     "src/contracts/KnomosisAmmDisasterRecoveryMultisig.sol";
@@ -22,6 +23,7 @@ import {KnomosisInbox} from "src/contracts/KnomosisInbox.sol";
 import {KnomosisRefuter} from "src/contracts/KnomosisRefuter.sol";
 import {KnomosisClaimChain} from "src/contracts/KnomosisClaimChain.sol";
 import {IKnomosisClaimChain} from "src/interfaces/IKnomosisClaimChain.sol";
+import {ISequencerSeats} from "src/interfaces/ISequencerSeats.sol";
 import {PolicyTableChecker} from "./PolicyTableChecker.sol";
 
 /// @title DeploySepolia
@@ -67,8 +69,9 @@ import {PolicyTableChecker} from "./PolicyTableChecker.sol";
 ///           BOLD-admin `KnomosisRoleMultisig`s only when BOLD is enabled];
 ///           then `assertConsistent()`.
 ///           Cluster B (actions and roots on L1): StepVMRoot, Admission,
-///           BlobActionSource, Inbox (which names the claim chain, so its
-///           address is predicted), Refuter, ClaimChain.
+///           BlobActionSource, Inbox (which names the claim chain and the
+///           sequencers' bond, so both addresses are predicted),
+///           SequencerBond, Refuter, ClaimChain.
 ///         Each reversible emergency role (BOLD circuit breaker, BOLD
 ///         admin) is an M-of-N `KnomosisRoleMultisig`, never a
 ///         single key (BF.3; `docs/TRUST_MODEL.md` "Operators and keys").
@@ -159,6 +162,7 @@ contract DeploySepolia is Script {
         address admission;
         address actionSource;
         address inbox;
+        address sequencerBond;
         address refuter;
         address claimChain;
         bytes32 deploymentId;
@@ -763,10 +767,16 @@ contract DeploySepolia is Script {
 
         // The inbox asks the claim chain whether posting is paused, and the
         // chain reads the inbox, so the inbox pins the chain's predicted address.
+        // The same goes for the sequencers' bond, which says who may post.
         // The bridge records deposits in the inbox, and pinned its address.
-        address predChain = vm.computeCreateAddress(deployer, vm.getNonce(deployer) + 2);
-        KnomosisInbox inbox = new KnomosisInbox(IKnomosisClaimChain(predChain), stake, address(bridge));
+        address predChain = vm.computeCreateAddress(deployer, vm.getNonce(deployer) + 3);
+        address predSeats = vm.computeCreateAddress(deployer, vm.getNonce(deployer) + 1);
+        KnomosisInbox inbox = new KnomosisInbox(
+            IKnomosisClaimChain(predChain), ISequencerSeats(predSeats), address(bridge)
+        );
         require(address(inbox) == predInbox, "inbox prediction mismatch");
+        KnomosisSequencerBond seats = new KnomosisSequencerBond(inbox, source);
+        require(address(seats) == predSeats, "sequencer bond prediction mismatch");
         KnomosisRefuter refuter = new KnomosisRefuter(inbox, source, admission, stepVM);
         KnomosisClaimChain chain =
             new KnomosisClaimChain(inbox, refuter, cfg.claimBond, cfg.genesisStateCommit);
@@ -782,6 +792,7 @@ contract DeploySepolia is Script {
         d.admission = address(admission);
         d.actionSource = address(source);
         d.inbox = address(inbox);
+        d.sequencerBond = address(seats);
         d.refuter = address(refuter);
         d.claimChain = address(chain);
         d.deploymentId = deploymentId;
@@ -809,6 +820,7 @@ contract DeploySepolia is Script {
         console.log("KnomosisAdmission:         ", d.admission);
         console.log("BlobActionSource:          ", d.actionSource);
         console.log("KnomosisInbox:             ", d.inbox);
+        console.log("KnomosisSequencerBond:     ", d.sequencerBond);
         console.log("KnomosisRefuter:           ", d.refuter);
         console.log("KnomosisClaimChain:        ", d.claimChain);
     }
@@ -829,6 +841,7 @@ contract DeploySepolia is Script {
         vm.serializeAddress(c, "KnomosisAdmission", d.admission);
         vm.serializeAddress(c, "BlobActionSource", d.actionSource);
         vm.serializeAddress(c, "KnomosisInbox", d.inbox);
+        vm.serializeAddress(c, "KnomosisSequencerBond", d.sequencerBond);
         vm.serializeAddress(c, "KnomosisRefuter", d.refuter);
         if (d.ammMultisig != address(0)) {
             vm.serializeAddress(c, "KnomosisAmmDisasterRecoveryMultisig", d.ammMultisig);

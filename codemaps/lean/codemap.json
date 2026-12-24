@@ -15,11 +15,11 @@
       "**/*.lean"
     ],
     "digest_algorithm": "sha256",
-    "source_digest": "538201bb5381abc0b43b82672c68bdbf2b3510772bc357dd1fe247c15dd58836"
+    "source_digest": "3124aa05d1ec257b7026ffceed478f276fb9252070771e990853cc48b1dd569a"
   },
   "summary": {
-    "module_count": 364,
-    "declaration_count": 5948
+    "module_count": 365,
+    "declaration_count": 5959
   },
   "modules": [
     {
@@ -10293,7 +10293,7 @@
     {
       "module": "LegalKernel.Bridge.Seats",
       "path": "LegalKernel/Bridge/Seats.lean",
-      "declaration_count": 16,
+      "declaration_count": 17,
       "declarations": [
         {
           "kind": "namespace",
@@ -10308,9 +10308,15 @@
           "called": []
         },
         {
+          "kind": "def",
+          "name": "exitPeriods",
+          "line": 33,
+          "called": []
+        },
+        {
           "kind": "structure",
           "name": "Seat",
-          "line": 31,
+          "line": 36,
           "called": [
             "EthAddress"
           ]
@@ -10318,7 +10324,7 @@
         {
           "kind": "def",
           "name": "Seat.holds",
-          "line": 45,
+          "line": 50,
           "called": [
             "Seat"
           ]
@@ -10326,7 +10332,7 @@
         {
           "kind": "inductive",
           "name": "SeatCall",
-          "line": 49,
+          "line": 54,
           "called": [
             "place"
           ]
@@ -10334,7 +10340,7 @@
         {
           "kind": "def",
           "name": "Seat.new",
-          "line": 58,
+          "line": 63,
           "called": [
             "EthAddress",
             "Seat"
@@ -10343,12 +10349,13 @@
         {
           "kind": "def",
           "name": "changeSeats",
-          "line": 63,
+          "line": 67,
           "called": [
             "EthAddress",
             "Seat",
             "Seat.new",
             "SeatCall",
+            "exitPeriods",
             "place",
             "seats"
           ]
@@ -10356,7 +10363,7 @@
         {
           "kind": "def",
           "name": "drawnSeat",
-          "line": 76,
+          "line": 80,
           "called": [
             "Seat",
             "drawTries",
@@ -10368,7 +10375,7 @@
         {
           "kind": "def",
           "name": "holder",
-          "line": 84,
+          "line": 88,
           "called": [
             "EthAddress",
             "Seat",
@@ -10380,7 +10387,7 @@
         {
           "kind": "def",
           "name": "Keeps",
-          "line": 92,
+          "line": 96,
           "called": [
             "Seat"
           ]
@@ -10388,7 +10395,7 @@
         {
           "kind": "theorem",
           "name": "Keeps.refl",
-          "line": 96,
+          "line": 100,
           "called": [
             "Keeps",
             "Seat"
@@ -10397,7 +10404,7 @@
         {
           "kind": "theorem",
           "name": "new_holds",
-          "line": 100,
+          "line": 104,
           "called": [
             "EthAddress",
             "Seat.holds",
@@ -10407,7 +10414,7 @@
         {
           "kind": "theorem",
           "name": "changeSeats_keeps",
-          "line": 106,
+          "line": 110,
           "called": [
             "EthAddress",
             "Keeps",
@@ -10415,6 +10422,7 @@
             "Seat.holds",
             "SeatCall",
             "changeSeats",
+            "exitPeriods",
             "new_holds",
             "next",
             "place",
@@ -10426,7 +10434,7 @@
         {
           "kind": "def",
           "name": "SameDraw",
-          "line": 164,
+          "line": 168,
           "called": [
             "Seat"
           ]
@@ -10434,7 +10442,7 @@
         {
           "kind": "theorem",
           "name": "drawnSeat_changeSeats",
-          "line": 171,
+          "line": 175,
           "called": [
             "EthAddress",
             "SameDraw",
@@ -10453,7 +10461,7 @@
         {
           "kind": "theorem",
           "name": "holder_fixed",
-          "line": 224,
+          "line": 228,
           "called": [
             "EthAddress",
             "LegalKernel.Bridge",
@@ -47493,6 +47501,128 @@
       ]
     },
     {
+      "module": "LegalKernel.Test.Bridge.CrossCheck.SequencerSeats",
+      "path": "LegalKernel/Test/Bridge/CrossCheck/SequencerSeats.lean",
+      "declaration_count": 10,
+      "declarations": [
+        {
+          "kind": "namespace",
+          "name": "LegalKernel.Test.Bridge.CrossCheck",
+          "line": 26,
+          "called": []
+        },
+        {
+          "kind": "namespace",
+          "name": "SequencerSeats",
+          "line": 27,
+          "called": [
+            "Gen",
+            "LegalKernel.Authority",
+            "LegalKernel.Bridge",
+            "LegalKernel.Test",
+            "LegalKernel.Test.Gen",
+            "beBytes",
+            "below",
+            "range",
+            "weighted"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "pick",
+          "line": 37,
+          "called": [
+            "encodeUint256BE"
+          ]
+        },
+        {
+          "kind": "structure",
+          "name": "Row",
+          "line": 43,
+          "called": [
+            "holder",
+            "place"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "address",
+          "line": 62,
+          "called": [
+            "EthAddress",
+            "ethAddressBound"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "genRows",
+          "line": 67,
+          "called": [
+            "Gen",
+            "Row",
+            "Seat",
+            "address",
+            "after",
+            "below",
+            "changeSeats",
+            "exitPeriods",
+            "holder",
+            "periodTurns",
+            "pick",
+            "place",
+            "range",
+            "seats",
+            "stranger",
+            "val",
+            "weighted"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "rows",
+          "line": 90,
+          "called": [
+            "Gen.run'",
+            "Row",
+            "genRows",
+            "seed"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "Row.bytes",
+          "line": 93,
+          "called": [
+            "Row",
+            "beBytes"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "buildFixture",
+          "line": 99,
+          "called": [
+            "Json",
+            "Row.bytes",
+            "hexFromBytes"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "tests",
+          "line": 105,
+          "called": [
+            "LegalKernel.Test.Bridge.CrossCheck",
+            "Row",
+            "SequencerSeats",
+            "TestCase",
+            "assert",
+            "place"
+          ]
+        }
+      ]
+    },
+    {
       "module": "LegalKernel.Test.Bridge.CrossCheck.SigningInput",
       "path": "LegalKernel/Test/Bridge/CrossCheck/SigningInput.lean",
       "declaration_count": 17,
@@ -61997,7 +62127,7 @@
         {
           "kind": "def",
           "name": "apiPins",
-          "line": 144,
+          "line": 145,
           "called": [
             "InboxRules",
             "L1Call",
@@ -62012,7 +62142,7 @@
         {
           "kind": "def",
           "name": "tests",
-          "line": 156,
+          "line": 157,
           "called": [
             "ActionListTests",
             "LegalKernel.Test.Runtime",
@@ -72715,7 +72845,7 @@
         {
           "kind": "def",
           "name": "runHashSuites",
-          "line": 220,
+          "line": 221,
           "called": [
             "failed",
             "runAll"
@@ -72724,7 +72854,7 @@
         {
           "kind": "def",
           "name": "report",
-          "line": 252,
+          "line": 254,
           "called": [
             "failed"
           ]
@@ -72732,7 +72862,7 @@
         {
           "kind": "def",
           "name": "runSuites",
-          "line": 262,
+          "line": 264,
           "called": [
             "failed",
             "report",
@@ -72743,7 +72873,7 @@
         {
           "kind": "def",
           "name": "main",
-          "line": 489,
+          "line": 491,
           "called": [
             "corpus",
             "report",

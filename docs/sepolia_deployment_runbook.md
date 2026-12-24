@@ -41,7 +41,7 @@ overview that points here.
  ┌──────────────────────────────┐      ┌────────────────────────────┐   ┌──────────┐
  │ KnomosisBridge (custody)      │◄─────┤ knomosis-host (sequencer)  │   │  Licio   │
  │ KnomosisIdentityRegistry      │      │   admit → append event log │   │  Hono    │
- │ KnomosisInbox                 │◄────►│ knomosis-l1-ingest         │   │  BFF     │
+ │ KnomosisInbox + SequencerBond │◄────►│ knomosis-l1-ingest         │   │  BFF     │
  │ KnomosisClaimChain + Refuter  │      │ knomosis-event-subscribe   │   │ (:3001)  │
  │ KnomosisDisputeVerifier       │      │ knomosis-indexer (SQLite)  │   └────┬─────┘
  │ KnomosisSequencerStake        │      │ knomosis-gateway (HTTP+SSE)│◄───────┘ bearer
@@ -262,6 +262,7 @@ in the repo consumed contract addresses from a file before):
     "KnomosisAdmission": "0x…",
     "BlobActionSource": "0x…",
     "KnomosisInbox": "0x…",
+    "KnomosisSequencerBond": "0x…",
     "KnomosisRefuter": "0x…",
     "KnomosisClaimChain": "0x…"
   },
