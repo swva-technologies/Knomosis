@@ -529,7 +529,7 @@ theorem action_roundtrip (a : Action) (rest : Stream) (h : Action.fieldsBounded 
         (encodeAmount am ++ rest))))
         from by simp [List.append_assoc]]
     rw [nat_roundtrip 0 _ (by decide)]
-    dsimp only
+    simp only []
     rw [readUInt64Field_roundtrip r _]
     dsimp only
     rw [readUInt64Field_roundtrip s _]
@@ -548,7 +548,7 @@ theorem action_roundtrip (a : Action) (rest : Stream) (h : Action.fieldsBounded 
         (Encodable.encode (T := Nat) to.toNat ++ (encodeAmount am ++ rest)))
         from by simp [List.append_assoc]]
     rw [nat_roundtrip 1 _ (by decide)]
-    dsimp only
+    simp only []
     rw [readUInt64Field_roundtrip r _]
     dsimp only
     rw [readUInt64Field_roundtrip to _]
@@ -565,7 +565,7 @@ theorem action_roundtrip (a : Action) (rest : Stream) (h : Action.fieldsBounded 
         (Encodable.encode (T := Nat) fr.toNat ++ (encodeAmount am ++ rest)))
         from by simp [List.append_assoc]]
     rw [nat_roundtrip 2 _ (by decide)]
-    dsimp only
+    simp only []
     rw [readUInt64Field_roundtrip r _]
     dsimp only
     rw [readUInt64Field_roundtrip fr _]
@@ -579,7 +579,7 @@ theorem action_roundtrip (a : Action) (rest : Stream) (h : Action.fieldsBounded 
       Encodable.encode (T := Nat) 3 ++ (Encodable.encode (T := Nat) r.toNat ++ rest)
         from by simp [List.append_assoc]]
     rw [nat_roundtrip 3 _ (by decide)]
-    dsimp only
+    simp only []
     rw [readUInt64Field_roundtrip r rest]
   | replaceKey actor newKey =>
     obtain ⟨_, h2⟩ := h
@@ -592,7 +592,7 @@ theorem action_roundtrip (a : Action) (rest : Stream) (h : Action.fieldsBounded 
         (Encodable.encode (T := ByteArray) newKey ++ rest))
         from by simp [List.append_assoc]]
     rw [nat_roundtrip 4 _ (by decide)]
-    dsimp only
+    simp only []
     rw [readUInt64Field_roundtrip actor _]
     dsimp only
     rw [byteArray_roundtrip newKey rest h2]
@@ -607,7 +607,7 @@ theorem action_roundtrip (a : Action) (rest : Stream) (h : Action.fieldsBounded 
         (Encodable.encode (T := Nat) to.toNat ++ (encodeAmount am ++ rest)))
         from by simp [List.append_assoc]]
     rw [nat_roundtrip 5 _ (by decide)]
-    dsimp only
+    simp only []
     rw [readUInt64Field_roundtrip r _]
     dsimp only
     rw [readUInt64Field_roundtrip to _]
@@ -624,7 +624,7 @@ theorem action_roundtrip (a : Action) (rest : Stream) (h : Action.fieldsBounded 
         (Encodable.encode (T := Nat) e.toNat ++ (encodeAmount am ++ rest)))
         from by simp [List.append_assoc]]
     rw [nat_roundtrip 6 _ (by decide)]
-    dsimp only
+    simp only []
     rw [readUInt64Field_roundtrip r _]
     dsimp only
     rw [readUInt64Field_roundtrip e _]
@@ -641,7 +641,7 @@ theorem action_roundtrip (a : Action) (rest : Stream) (h : Action.fieldsBounded 
         (Encodable.encode (T := Nat) e.toNat ++ (encodeAmount tr ++ rest)))
         from by simp [List.append_assoc]]
     rw [nat_roundtrip 7 _ (by decide)]
-    dsimp only
+    simp only []
     rw [readUInt64Field_roundtrip r _]
     dsimp only
     rw [readUInt64Field_roundtrip e _]
@@ -662,7 +662,7 @@ theorem action_roundtrip (a : Action) (rest : Stream) (h : Action.fieldsBounded 
         (Encodable.encode (T := Nat) d ++ rest))))
         from by simp [List.append_assoc]]
     rw [nat_roundtrip 13 _ (by decide)]
-    dsimp only
+    simp only []
     rw [readUInt64Field_roundtrip r _]
     dsimp only
     rw [readUInt64Field_roundtrip recipient _]
@@ -687,7 +687,7 @@ theorem action_roundtrip (a : Action) (rest : Stream) (h : Action.fieldsBounded 
         (encodeAmount maxFee ++ rest)))))
         from by simp [List.append_assoc]]
     rw [nat_roundtrip 14 _ (by decide)]
-    dsimp only
+    simp only []
     rw [readUInt64Field_roundtrip r _]
     dsimp only
     rw [readUInt64Field_roundtrip sender _]
@@ -713,14 +713,14 @@ theorem action_roundtrip (a : Action) (rest : Stream) (h : Action.fieldsBounded 
       Encodable.encode (T := Nat) 15 ++ (Encodable.encode (T := LocalPolicy) p ++ rest)
         from by simp [List.append_assoc]]
     rw [nat_roundtrip 15 _ (by decide)]
-    dsimp only
+    simp only []
     rw [show Encodable.decode (T := LocalPolicy)
               (Encodable.encode (T := LocalPolicy) p ++ rest) = .ok (p, rest)
         from localPolicy_roundtrip p rest h]
   | revokeLocalPolicy =>
     show Action.decode (Action.encode .revokeLocalPolicy ++ rest) = .ok (_, rest)
     unfold Action.encode Action.decode
-    rw [nat_roundtrip 16 _ (by decide)]
+    simp only [nat_roundtrip 16 _ (by decide)]
   | depositWithFee recipient userAmount poolAmount depositId seedAmount =>
     obtain ⟨_, h23, h4, h5⟩ := h
     have h2 := Nat.lt_of_le_of_lt (Nat.le_add_right userAmount poolAmount) h23
@@ -731,7 +731,7 @@ theorem action_roundtrip (a : Action) (rest : Stream) (h : Action.fieldsBounded 
     unfold Action.encode Action.decode
     simp only [List.append_assoc]
     rw [nat_roundtrip 19 _ (by decide)]
-    dsimp only
+    simp only []
     rw [readUInt64Field_roundtrip recipient _]
     dsimp only
     rw [readAmountField_roundtrip userAmount _ h2]
@@ -746,7 +746,7 @@ theorem action_roundtrip (a : Action) (rest : Stream) (h : Action.fieldsBounded 
     unfold Action.encode Action.decode
     simp only [List.append_assoc]
     rw [nat_roundtrip 32 _ (by decide)]
-    dsimp only
+    simp only []
     rw [readNatField_roundtrip units rest h]
   | topUpActionBudget recipient units =>
     obtain ⟨_, h2⟩ := h
@@ -755,7 +755,7 @@ theorem action_roundtrip (a : Action) (rest : Stream) (h : Action.fieldsBounded 
     unfold Action.encode Action.decode
     simp only [List.append_assoc]
     rw [nat_roundtrip 20 _ (by decide)]
-    dsimp only
+    simp only []
     rw [readUInt64Field_roundtrip recipient _]
     dsimp only
     rw [readNatField_roundtrip units rest h2]

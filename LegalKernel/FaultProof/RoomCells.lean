@@ -117,7 +117,7 @@ theorem roomDatum_nextGovernance_of_not_written (now : Turn) (a : Action) (signe
     | some g' =>
       simp only [nextGovernance, h, Option.getD_some]
       exact roomDatum_apply_of_not_written h fun hm => ht (List.mem_append_left _ hm)
-  | _ => unfold nextGovernance; dsimp only; split <;> rfl
+  | _ => simp only [nextGovernance]; split <;> rfl
 
 /-- **The rooms after a step are a function of the cells it opens**: from
     two states that agree on them it is taken or refused together, and
@@ -153,8 +153,7 @@ theorem nextGovernance_congr (now : Turn) (a : Action) (signer : ActorId)
         List.not_mem_nil, or_false] at ht
       rcases ht with rfl | rfl <;> rfl
   | _ =>
-    unfold nextGovernance
-    dsimp only
+    simp only [nextGovernance]
     split
     · exact ⟨rfl, fun t ht => h t (List.mem_append_left _ ht)⟩
     · exact ⟨rfl, fun t ht => h t (List.mem_append_left _ ht)⟩

@@ -15,6 +15,9 @@
 /verification/.lake/
 /verification/Knomosis/Lift/
 
+# Files that the Lex macros write below the directory they are built in.
+/verification/Lex/
+
 # Lean editor / language-server scratch.
 *.olean
 *.ilean

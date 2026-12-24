@@ -194,7 +194,7 @@ theorem localPolicyClause_roundtrip
         (Encodable.encode (T := List Nat) tags ++ rest)
         from by simp [List.append_assoc]]
     rw [nat_roundtrip 0 _ (by decide)]
-    dsimp only
+    simp only []
     rw [list_roundtrip_bounded tags
           (nat_elem_roundtripIn tags hAll) rest hLen]
   | requireRecipientIn r allow =>
@@ -211,7 +211,7 @@ theorem localPolicyClause_roundtrip
           (Encodable.encode (T := List ActorId) allow ++ rest))
         from by simp [List.append_assoc]]
     rw [nat_roundtrip 1 _ (by decide)]
-    dsimp only
+    simp only []
     -- r.toNat < 2^64 unconditionally (UInt64).
     have hR : r.toNat < 256 ^ 8 := by
       have h64 : (256 : Nat) ^ 8 = 2 ^ 64 := by decide
@@ -245,7 +245,7 @@ theorem localPolicyClause_roundtrip
           (encodeAmount max ++ rest))
         from by simp [List.append_assoc]]
     rw [nat_roundtrip 2 _ (by decide)]
-    dsimp only
+    simp only []
     have hR : r.toNat < 256 ^ 8 := by
       have h64 : (256 : Nat) ^ 8 = 2 ^ 64 := by decide
       have : r.toNat < 2 ^ 64 := UInt64.toNat_lt r
@@ -275,7 +275,7 @@ theorem localPolicyClause_roundtrip
         (Encodable.encode (T := List ActorId) delegates ++ rest)
         from by simp [List.append_assoc]]
     rw [nat_roundtrip 3 _ (by decide)]
-    dsimp only
+    simp only []
     rw [list_roundtrip actorId_elem_roundtrip delegates rest hDelLen]
 
 /-- Empty-suffix round-trip for `LocalPolicyClause`. -/

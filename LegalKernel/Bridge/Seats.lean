@@ -104,7 +104,8 @@ private theorem Keeps.refl (period : Nat) (s : Seat) : Keeps period s s :=
 /-- A seat of period `now` is in no draw before two periods later. -/
 private theorem new_holds {owner : EthAddress} {listed now period : Nat} (h : period < now + 2) :
     (Seat.new owner listed now).holds period = false := by
-  simp [Seat.new, Seat.holds]; omega
+  change (decide (now + 2 ≤ period) && _) = false
+  rw [decide_eq_false (by omega), Bool.false_and]
 
 /-- A call in the period before `period`, in it, or in the one after it
     keeps every place, and adds none that counts. -/

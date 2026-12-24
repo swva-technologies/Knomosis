@@ -263,8 +263,8 @@ private theorem optionUInt64List_roundtrip (o : Option (List UInt64)) (rest : St
       (Encodable.encode (T := Option (List UInt64)) o ++ rest) = .ok (o, rest) := by
   cases o with
   | none =>
-    simp only [Encodable.encode, Encodable.decode]
-    rw [cborHeadRoundtrip_append cbeTagArray 0 rest (by decide)]
+    simp only [Encodable.encode, Encodable.decode,
+      cborHeadRoundtrip_append cbeTagArray 0 rest (by decide)]
   | some xs =>
     have hlen : xs.length < 256 ^ 8 := by
       have hle := length_le_length_encode xs (fun x _ => length_encode_uint64_pos x)
@@ -275,7 +275,7 @@ private theorem optionUInt64List_roundtrip (o : Option (List UInt64)) (rest : St
     have hl := list_roundtrip (fun a r => uInt64_roundtrip a r) xs rest hlen
     simp only [Encodable.encode, Encodable.decode] at hl ⊢
     rw [List.append_assoc, cborHeadRoundtrip_append cbeTagArray 1 _ (by decide)]
-    dsimp only
+    simp only []
     rw [hl]
 
 /-- A canonical grant round-trips. -/
@@ -347,11 +347,10 @@ theorem PolicyRow.decode_encode (row : PolicyRow) (rest : Stream)
     (h : PolicyTable.isCanonical t = true) :
     PolicyTable.decode (PolicyTable.encode t ++ rest) = .ok (t, rest) := by
   have h' := h
-  simp only [PolicyTable.isCanonical, Bool.and_eq_true, decide_eq_true_eq,
-    MAX_POLICY_TABLE_BYTES] at h'
+  simp only [PolicyTable.isCanonical, Bool.and_eq_true, decide_eq_true_eq] at h'
   obtain ⟨⟨⟨hlen, hrows⟩, hdef⟩, _⟩ := h'
   obtain ⟨rows, default, faultProofOnly⟩ := t
-  simp only [PolicyTable.encode, List.length_append] at hlen
+  simp only [PolicyTable.encode, List.length_append, MAX_POLICY_TABLE_BYTES] at hlen
   have hrl := length_le_length_encode rows (fun row _ => by
     show 0 < (PolicyRow.encode row).length
     rw [PolicyRow.encode, List.length_append]
@@ -363,12 +362,12 @@ theorem PolicyRow.decode_encode (row : PolicyRow) (rest : Stream)
       (show (Encodable.encode row).length < _ by omega)
   unfold PolicyTable.encode PolicyTable.decode
   simp only [List.append_assoc]
-  rw [list_roundtrip_bounded rows hrt _ (by omega)]; dsimp only
+  rw [list_roundtrip_bounded rows hrt _ (by omega)]; simp only []
   rw [show Encodable.decode (T := PolicyRule)
       (Encodable.encode (T := PolicyRule) default ++ (Encodable.encode (T := Bool) faultProofOnly ++ rest))
       = .ok (default, Encodable.encode (T := Bool) faultProofOnly ++ rest)
       from PolicyRule.decode_encode default _ hdef
-        (show (Encodable.encode (T := PolicyRule) default).length < _ by omega)]; dsimp only
+        (show (Encodable.encode (T := PolicyRule) default).length < _ by omega)]; simp only []
   rw [bool_roundtrip]; dsimp only
   rw [if_pos h]
 
