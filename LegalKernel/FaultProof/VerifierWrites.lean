@@ -539,8 +539,8 @@ theorem deriveDepositBalance_correct
 theorem deriveWithdrawBalance_correct
     (es : ExtendedState) (st : LedgerAction) (idx : Nat)
     (r : ResourceId) (sender : ActorId) (amount : Amount)
-    (rcp : LegalKernel.Bridge.EthAddress)
-    (h_act : st.action = .withdraw r sender amount rcp) :
+    (rcp : LegalKernel.Bridge.EthAddress) (maxFee : Amount)
+    (h_act : st.action = .withdraw r sender amount rcp maxFee) :
     deriveWithdrawBalance (stateBalanceReader es) r sender amount
       = some [((r, sender), LegalKernel.getBalance
                 (productionApplyBudget es st idx).base r sender)] := by
@@ -549,7 +549,7 @@ theorem deriveWithdrawBalance_correct
           some [((r, sender), LegalKernel.getBalance es.base r sender - amount)]
         else some [((r, sender), LegalKernel.getBalance es.base r sender)]) = _
   have h_iff : (0 < amount ∧ amount ≤ LegalKernel.getBalance es.base r sender)
-      ↔ (Action.toTransition (.withdraw r sender amount rcp) st.signer).pre es.base :=
+      ↔ (Action.toTransition (.withdraw r sender amount rcp maxFee) st.signer).pre es.base :=
     ⟨fun h => ⟨h.1, h.2⟩, fun h => ⟨h.1, h.2⟩⟩
   unfold step_impl
   by_cases h : 0 < amount ∧ amount ≤ LegalKernel.getBalance es.base r sender
@@ -1248,10 +1248,10 @@ theorem deriveConsumedCellValue_correct
 theorem derivePendingCellValue_correct
     (es : ExtendedState) (st : LedgerAction) (idx : Nat)
     (r : ResourceId) (sender : ActorId) (amount : Amount)
-    (rcp : LegalKernel.Bridge.EthAddress)
-    (h_act : st.action = .withdraw r sender amount rcp) :
+    (rcp : LegalKernel.Bridge.EthAddress) (maxFee : Amount)
+    (h_act : st.action = .withdraw r sender amount rcp maxFee) :
     derivePendingCellValue
-        { resource := r, recipient := rcp, amount := amount, l2LogIndex := idx
+        { resource := r, recipient := rcp, amount := amount, maxFee := maxFee, position := idx
         , wdId := es.bridge.nextWdId }
       = getCellValue (productionApplyBudget es st idx)
           (.bridgePending es.bridge.nextWdId) := by
@@ -1262,7 +1262,7 @@ theorem derivePendingCellValue_correct
   rw [productionApplyBudget_bridge, h_act]
   show _ = (match (LegalKernel.Bridge.BridgeState.appendWithdrawal es.bridge
               { resource := r, recipient := rcp, amount := amount,
-                l2LogIndex := idx,
+                maxFee := maxFee, position := idx,
                 wdId := es.bridge.nextWdId }).pending[es.bridge.nextWdId]? with
             | some pw => ByteArray.mk
                            (Encoding.Bridge.PendingWithdrawal.encode pw).toArray
@@ -1279,8 +1279,8 @@ theorem derivePendingCellValue_correct
 theorem deriveCounterCellValue_correct_nextWdId
     (es : ExtendedState) (st : LedgerAction) (idx : Nat)
     (r : ResourceId) (sender : ActorId) (amount : Amount)
-    (rcp : LegalKernel.Bridge.EthAddress)
-    (h_act : st.action = .withdraw r sender amount rcp)
+    (rcp : LegalKernel.Bridge.EthAddress) (maxFee : Amount)
+    (h_act : st.action = .withdraw r sender amount rcp maxFee)
     (h_bound : es.bridge.nextWdId < 256 ^ 8) :
     deriveCounterCellValue (getCellValue es .bridgeNextWdId)
       = some (getCellValue (productionApplyBudget es st idx) .bridgeNextWdId) := by

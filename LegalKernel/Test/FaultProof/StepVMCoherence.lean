@@ -94,7 +94,7 @@ def tests : List TestCase :=
     , body := do
         let addr : Bridge.EthAddress := Bridge.EthAddress.zero
         assertEq (expected := (14 : UInt8))
-          (actual := actionKindByte (.withdraw 0 0 0 addr))
+          (actual := actionKindByte (.withdraw 0 0 0 addr 2))
           "withdraw"
     }
   , { name := "actionKindByte: declareLocalPolicy is 15"
@@ -276,7 +276,7 @@ def tests : List TestCase :=
           [ .transfer 1 7 8 5, .mint 1 8 5, .burn 1 8 5, .freezeResource 1
           , .replaceKey 7 (ByteArray.mk #[1]), .reward 1 8 5
           , .distributeOthers 1 2 5, .proportionalDilute 1 2 5
-          , .deposit 1 8 5 3, .withdraw 1 7 5 LegalKernel.Bridge.EthAddress.zero
+          , .deposit 1 8 5 3, .withdraw 1 7 5 LegalKernel.Bridge.EthAddress.zero 2
           , .declareLocalPolicy Authority.LocalPolicy.empty, .revokeLocalPolicy
           , .depositWithFee 8 5 1 3 1, .topUpActionBudget 8 1 ]
         for a in actions do
@@ -296,7 +296,7 @@ def tests : List TestCase :=
           [ .transfer 1 7 8 5, .mint 1 8 5, .burn 1 8 5, .freezeResource 1
           , .replaceKey 7 (ByteArray.mk #[1]), .reward 1 8 5
           , .distributeOthers 1 2 5, .proportionalDilute 1 2 5
-          , .deposit 1 8 5 3, .withdraw 1 7 5 LegalKernel.Bridge.EthAddress.zero
+          , .deposit 1 8 5 3, .withdraw 1 7 5 LegalKernel.Bridge.EthAddress.zero 2
           , .declareLocalPolicy Authority.LocalPolicy.empty, .revokeLocalPolicy
           , .depositWithFee 8 5 1 3 1, .topUpActionBudget 8 1 ]
         for a in actions do
@@ -352,21 +352,21 @@ def tests : List TestCase :=
         let _tot : ∀ (verify : Authority.PublicKey → ByteArray →
               Authority.Signature → Bool)
             (P : Authority.AuthorityPolicy) (deploymentId : ByteArray)
-            (es : ExtendedState) (st : LedgerAction) (l2LogIndex : Nat)
+            (es : ExtendedState) (st : LedgerAction) (position : Nat)
             (h : LegalKernel.Bridge.BridgeAdmissibleWith verify P deploymentId es st),
             LegalKernel.Bridge.apply_bridge_admissible_with verify P deploymentId es st
-                l2LogIndex h
-              = productionApply es st l2LogIndex :=
+                position h
+              = productionApply es st position :=
           apply_bridge_admissible_with_eq_productionApply
         let _bud : ∀ (verify : Authority.PublicKey → ByteArray →
               Authority.Signature → Bool)
             (P : Authority.AuthorityPolicy) (d : ByteArray) (es : ExtendedState)
-            (st : LedgerAction) (l2LogIndex : Nat)
+            (st : LedgerAction) (position : Nat)
             (h : LegalKernel.Bridge.BridgeAdmissibleWith verify P d es st),
             LegalKernel.Bridge.apply_bridge_admissible_with_budget verify P d es st
-                l2LogIndex h
-              = (if stepGatesAdmit es st l2LogIndex then
-                   some (productionApplyBudget es st l2LogIndex) else none) :=
+                position h
+              = (if stepGatesAdmit es st position then
+                   some (productionApplyBudget es st position) else none) :=
           apply_bridge_admissible_with_budget_eq
         pure ()
     }

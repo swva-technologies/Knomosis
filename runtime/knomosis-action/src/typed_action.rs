@@ -111,12 +111,13 @@ fn typed_fields(action: &Action) -> (&'static str, Vec<Word>) {
             sender,
             amount: a,
             recipient_l1,
+            max_fee,
         } => {
             let mut address = [0u8; 32];
             address[12..].copy_from_slice(recipient_l1.as_bytes());
             (
-                "Withdraw(uint64 resource,uint64 sender,uint256 amount,address recipientL1",
-                vec![id(*r), id(*sender), amount(*a), address],
+                "Withdraw(uint64 resource,uint64 sender,uint256 amount,address recipientL1,uint256 maxFee",
+                vec![id(*r), id(*sender), amount(*a), address, amount(*max_fee)],
             )
         }
         Action::RevokeLocalPolicy => ("RevokeLocalPolicy(", vec![]),

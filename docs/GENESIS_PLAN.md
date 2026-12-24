@@ -5183,13 +5183,15 @@ regression at CI time.
     replay protection is structural via the `consumed` map
     (re-applying the same `depositId` is rejected by
     `BridgeAdmissibleWith`).
-  * `Action.withdraw r sender amount recipientL1` (index 14,
+  * `Action.withdraw r sender amount recipientL1 maxFee` (index 14,
     **E-C**) — Debits `amount` of resource `r` from `sender`'s
     L2 balance and enqueues a `PendingWithdrawal` indexed by
     `BridgeState.nextWdId` (which is then incremented).
     Authority is the L2 user `sender`; `recipientL1` is a
     lossless 20-byte CBE byte string (`EthAddress` =
-    `Fin (2^160)`).  See `docs/abi.md` §5.1 for the audit-2
+    `Fin (2^160)`).  `maxFee` is the highest fee the recipient
+    gives up to be paid early on L1; the ledger only records it.
+    See `docs/abi.md` §5.1 for the audit-2
     fix that replaced the truncating 8-byte uint encoding with
     the lossless 20-byte form.
 
@@ -5223,7 +5225,8 @@ structure PendingWithdrawal where
   resource    : ResourceId
   recipient   : EthAddress       -- Fin (2^160)
   amount      : Amount
-  l2LogIndex  : Nat
+  maxFee      : Amount           -- the most a buyer on L1 may keep
+  position    : Nat              -- of the slot, so the turn is known
   wdId        : WithdrawalId     -- the key this leaf occupies
 ```
 
@@ -6195,6 +6198,7 @@ one-line summary, and a link to the amending discussion.
 | 1.62     | 2026-12-24 | **The bridge authorises nothing on L2** (unit AD.8 of the remediation plan, which closes REM-10).  A deposit has an origin of its own, `deposited`, and is admitted because L1 recorded it, whatever the policy table says; the ledger refuses a deposit of any other origin.  `registerIdentity` (action 12), the bridge's policy and the contract `KnomosisIdentityRegistry` are deleted, and the number is never used again.  `replaceKey` is the only action that writes a key, and `key_changes_only_by_owner` proves that a key cell changes only by an action signed with the key it holds or queued by the account's own L1 address (§15D). |
 | 1.63     | 2026-12-24 | **L1 pays withdrawals against settled roots** (unit BF.1 of the remediation plan).  `withdrawWithProof` opens the withdrawal's own cell of the state tree under a root that `KnomosisClaimChain` has settled, by the same tree proof as a dispute, and the attestor's roots pay nothing any more.  `withdrawal_claim_sound` and `withdrawal_claim_complete` prove that exactly the ledger's withdrawals pass.  The separate withdrawal tree of height 64, its proofs and `knomosis withdrawal-proof` are deleted on every stack (§15D.5). |
 | 1.64     | 2026-12-24 | **A node makes the call that pays a withdrawal** (unit BF.1b of the remediation plan).  The kernel process keeps the state after the last period that L1 has settled, and answers for a withdrawal with the call of `withdrawWithProof`; the host's event listener and the gateway's `GET /v1/withdrawals/{withdrawal}` pass it on (§15D.5, `docs/abi.md` §8.2 and §11.2). |
+| 1.65     | 2026-12-24 | **A withdrawal names the highest fee its owner gives up to be paid early** (units WD.1 and WD.2 of the remediation plan).  `Action.withdraw` and its EIP-712 type gain `maxFee`, and the ledger's record of a withdrawal holds it beside the position of the slot that made it, so that a sale on L1 can take both from the record (§15D.3, §15D.4, `docs/abi.md` §5.1, §10 and §13.4). |
 
 ---
 

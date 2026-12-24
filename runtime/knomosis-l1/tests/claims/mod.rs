@@ -211,7 +211,7 @@ impl Story {
         self.l1.mine_to(deposited + TURN_BLOCKS);
         let (recipient, amount) = PAID;
         let amount = &amount.to_le_bytes()[..7];
-        let action = [&[14, 0, 1, person, 7], amount, &recipient].concat();
+        let action = [&[14, 0, 1, person, 7], amount, &recipient, &[1, 9]].concat();
         self.l1.queue([person; 20], action, PERIOD_TURNS - 1);
     }
 

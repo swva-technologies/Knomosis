@@ -80,7 +80,7 @@ example (r : ResourceId) (to : ActorId) (am : Amount) (did : LegalKernel.Bridge.
     Action.tag (.deposit r to am did) = 13 := rfl
 -- 14
 example (r : ResourceId) (fr : ActorId) (am : Amount) (eth : LegalKernel.Bridge.EthAddress) :
-    Action.tag (.withdraw r fr am eth) = 14 := rfl
+    Action.tag (.withdraw r fr am eth 2) = 14 := rfl
 -- 15
 example (p : LocalPolicy) :
     Action.tag (.declareLocalPolicy p) = 15 := rfl

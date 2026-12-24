@@ -43,7 +43,7 @@ def withdrawalOpens (H : ByteArray → ByteArray) (root : StateCommit) (wd : Pen
 /-- Whether L1's integer types hold the record.  Whatever is shown to the
     contract is one of these. -/
 def WithdrawalFits (wd : PendingWithdrawal) : Prop :=
-  wd.amount < 256 ^ 32 ∧ wd.l2LogIndex < 256 ^ 8 ∧ wd.wdId < 256 ^ 8
+  wd.amount < 256 ^ 32 ∧ wd.maxFee < 256 ^ 32 ∧ wd.position < 256 ^ 8 ∧ wd.wdId < 256 ^ 8
 
 /-- The cells whose keys the check tells apart: the record's and those of
     the state. -/
@@ -89,7 +89,7 @@ theorem withdrawal_claim_sound (hH : Hash32 H) (es : ExtendedState) (wd : Pendin
     (h_cf : CollisionFreeOn (withdrawalPreimages H es wd p) (cutHash H))
     (h : withdrawalOpens H (commitExtendedStateWith H es) wd p = true) :
     es.bridge.pending[wd.wdId]? = some wd := by
-  obtain ⟨h_distinct, h_key⟩ := separated hH (withdrawalCells_keyInjective h_wf h_fits.2.2
+  obtain ⟨h_distinct, h_key⟩ := separated hH (withdrawalCells_keyInjective h_wf h_fits.2.2.2
     ((collisionFreeOn_of_cutHash h_cf).mono fun _ hx => List.mem_append_right _ hx))
   have h_eq := verifyStateCell_sound hH es _ _ p h_distinct h_key
     (h_cf.mono fun _ hx => List.mem_append_left _ hx) h
@@ -104,13 +104,13 @@ theorem withdrawal_claim_sound (hH : Hash32 H) (es : ExtendedState) (wd : Pendin
     exact absurd h_list (List.cons_ne_nil _ _)
   | some pw =>
     rw [h_get] at h_eq
-    obtain ⟨h_res, h_amt, h_idx, h_id⟩ := pendingWithdrawal_bounded_of_canonicalBounds es _ pw
+    obtain ⟨h_res, h_amt, h_fee, h_idx, h_id⟩ := pendingWithdrawal_bounded_of_canonicalBounds es _ pw
       h_get h_bounds
     have h_list : Encoding.Bridge.PendingWithdrawal.encode pw =
         Encoding.Bridge.PendingWithdrawal.encode wd := by
       simpa [withdrawalCellValue] using (congrArg ByteArray.data h_eq).symm
-    exact congrArg some (Encoding.Bridge.PendingWithdrawal.encode_injective pw wd h_res h_amt h_idx
-      h_id wd.resource.toNat_lt h_fits.1 h_fits.2.1 h_fits.2.2 h_list)
+    exact congrArg some (Encoding.Bridge.PendingWithdrawal.encode_injective pw wd h_res h_amt h_fee
+      h_idx h_id wd.resource.toNat_lt h_fits.1 h_fits.2.1 h_fits.2.2.1 h_fits.2.2.2 h_list)
 
 /-- **Every pending withdrawal can be paid**: the proof anybody can build
     from the state passes the check. -/

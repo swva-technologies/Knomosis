@@ -126,7 +126,7 @@ def typeHead : Action → String
   | .deposit .. => "Deposit(uint64 resource,uint64 recipient,uint256 amount,\
       uint64 depositId,"
   | .withdraw .. => "Withdraw(uint64 resource,uint64 sender,uint256 amount,\
-      address recipientL1,"
+      address recipientL1,uint256 maxFee,"
   | .declareLocalPolicy .. => "DeclareLocalPolicy(bytes policy,"
   | .revokeLocalPolicy => "RevokeLocalPolicy("
   | .depositWithFee .. => "DepositWithFee(uint64 recipient,uint256 userAmount,\
@@ -183,7 +183,7 @@ def typedFields : Action → List TypedField
   | .freezeResource r => [.word r.toNat]
   | .replaceKey actor pk => [.word actor.toNat, .blob pk]
   | .deposit r to a d => [.word r.toNat, .word to.toNat, .word a, .word d]
-  | .withdraw r s a l1 => [.word r.toNat, .word s.toNat, .word a, .word l1.val]
+  | .withdraw r s a l1 maxFee => [.word r.toNat, .word s.toNat, .word a, .word l1.val, .word maxFee]
   | .declareLocalPolicy p => [.blob ⟨(Encodable.encode (T := LocalPolicy) p).toArray⟩]
   | .revokeLocalPolicy => []
   | .depositWithFee to u p d seed =>
@@ -423,8 +423,9 @@ theorem signingInputWith_injective (hH : Hash32 H) (a₁ a₂ : Action) (s₁ s�
     cases word_inj he₁ he₂ he; cases id_inj hs; obtain ⟨rfl, rfl⟩ := limits_inj hn₁ hn₂ hn
     exact ⟨rfl, rfl, rfl, rfl, rfl⟩
   case withdraw.withdraw =>
-    obtain ⟨hr, hf, ha, hl, hs, hn⟩ := hfields
-    cases id_inj hr; cases id_inj hf; cases word_inj ha₁.2.2 ha₂.2.2 ha
+    obtain ⟨hr, hf, ha, hl, hm, hs, hn⟩ := hfields
+    cases id_inj hr; cases id_inj hf; cases word_inj ha₁.2.2.1 ha₂.2.2.1 ha
+    cases word_inj ha₁.2.2.2 ha₂.2.2.2 hm
     cases Fin.ext (word_inj (Nat.lt_trans (Fin.isLt _) (by decide))
       (Nat.lt_trans (Fin.isLt _) (by decide)) hl)
     cases id_inj hs; obtain ⟨rfl, rfl⟩ := limits_inj hn₁ hn₂ hn

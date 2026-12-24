@@ -56,13 +56,13 @@ def CommittedState.withdrawal (cs : CommittedState) (id : WithdrawalId) :
 /-- A record as L1's `KnomosisBridge.PendingWithdrawal`. -/
 def withdrawalAbi (wd : PendingWithdrawal) : Abi :=
   .struct [ .nat wd.resource.toNat, .nat wd.recipient.val, .nat wd.amount
-          , .nat wd.l2LogIndex, .nat wd.wdId ]
+          , .nat wd.maxFee, .nat wd.position, .nat wd.wdId ]
 
 /-- The call of L1's `KnomosisBridge.withdrawWithProof`, for a withdrawal in
     the state that the claims of `period` settled.  The first 4 bytes name the
     function. -/
 def withdrawalCall (period : Nat) (wd : PendingWithdrawal) (proof : SmtMultiProof) : ByteArray :=
-  ⟨#[0xb5, 0x79, 0x59, 0x1f]⟩ ++ (Abi.struct [.nat period, withdrawalAbi wd, proofAbi proof]).encode
+  ⟨#[0xc0, 0x86, 0x08, 0xdc]⟩ ++ (Abi.struct [.nat period, withdrawalAbi wd, proofAbi proof]).encode
 
 end Runtime
 end LegalKernel

@@ -228,7 +228,7 @@ theorem balancesBounded_apply_impl (a : Action) (signer : ActorId) (s : State)
   | deposit r recipient amount d => exact balancesBounded_setBalance hs hpre
   -- Debits: subtraction only shrinks, so no conjunct is needed.
   | burn r fromActor amount => exact balancesBounded_setBalance_sub hs
-  | withdraw r sender amount rcp => exact balancesBounded_setBalance_sub hs
+  | withdraw r sender amount rcp _ => exact balancesBounded_setBalance_sub hs
   -- Debit-then-credit pairs: the debit by shrinkage, the credit by the
   -- conjunct, which is stated over the POST-DEBIT state exactly as the
   -- law's own credit reads it.
@@ -290,11 +290,11 @@ inductive AdmissibleReachable
   /-- A state is reachable from itself in zero steps. -/
   | refl (es : ExtendedState) : AdmissibleReachable verify P deploymentId es es
   /-- Prepend one admissible step to a chain. -/
-  | step {es es'' : ExtendedState} (st : LedgerAction) (l2LogIndex : Nat)
+  | step {es es'' : ExtendedState} (st : LedgerAction) (position : Nat)
       (h : BridgeAdmissibleWith verify P deploymentId es st)
       (hnext : AdmissibleReachable verify P deploymentId
                  (apply_bridge_admissible_with verify P deploymentId es st
-                   l2LogIndex h) es'') :
+                   position h) es'') :
       AdmissibleReachable verify P deploymentId es es''
 
 /-! ## The `2^64` fields are bounded by trace length, not by a conjunct
@@ -347,11 +347,11 @@ inductive AdmissibleReachableIn
   /-- Zero steps. -/
   | refl (es : ExtendedState) : AdmissibleReachableIn verify P deploymentId 0 es es
   /-- One more step. -/
-  | step {n : Nat} {es es'' : ExtendedState} (st : LedgerAction) (l2LogIndex : Nat)
+  | step {n : Nat} {es es'' : ExtendedState} (st : LedgerAction) (position : Nat)
       (h : BridgeAdmissibleWith verify P deploymentId es st)
       (hnext : AdmissibleReachableIn verify P deploymentId n
                  (apply_bridge_admissible_with verify P deploymentId es st
-                   l2LogIndex h) es'') :
+                   position h) es'') :
       AdmissibleReachableIn verify P deploymentId (n + 1) es es''
 
 /-- **A nonce grows by at most the trace length.**

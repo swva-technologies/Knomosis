@@ -173,7 +173,7 @@ def actionEvents
     let oldV := LegalKernel.getBalance preState  r recipient
     let newV := LegalKernel.getBalance postState r recipient
     if oldV != newV then [.balanceChanged r recipient oldV newV] else []
-  | .withdraw r sender _amount _rcp =>
+  | .withdraw r sender _amount _rcp _maxFee =>
     -- Workstream C.5: bridge L2 → L1 withdrawal scheduling.  The
     -- balance-change event is delta-filtered; the
     -- `withdrawalRequested` semantic event is appended by
@@ -270,7 +270,7 @@ def extractEvents
     match st.action with
     | .deposit r recipient amount d =>
       [Event.depositCredited r recipient amount d]
-    | .withdraw r sender amount rcp =>
+    | .withdraw r sender amount rcp _ =>
       -- The withdrawal id is the *pre*-state's `nextWdId` (which
       -- the bridge then bumps to assign on this `withdraw`).  Using
       -- the pre-state lets the event match the runtime adaptor's
@@ -425,11 +425,11 @@ theorem extractEvents_deposit_emits_credited
     the *pre*-state's `BridgeState.nextWdId`. -/
 theorem extractEvents_withdraw_emits_requested
     (pre post : ExtendedState) (r : ResourceId) (sender : ActorId)
-    (amount : Amount) (rcp : LegalKernel.Bridge.EthAddress)
+    (amount : Amount) (rcp : LegalKernel.Bridge.EthAddress) (maxFee : Amount)
     (signer : ActorId) (origin : Origin) :
     Event.withdrawalRequested r sender amount rcp pre.bridge.nextWdId ∈
     extractEvents pre post
-      ⟨.withdraw r sender amount rcp, signer, origin⟩ := by
+      ⟨.withdraw r sender amount rcp maxFee, signer, origin⟩ := by
   unfold extractEvents
   show _ ∈ _ ++ _ ++ [Event.withdrawalRequested r sender amount rcp pre.bridge.nextWdId]
                 ++ _ ++ _ ++ _ ++ _

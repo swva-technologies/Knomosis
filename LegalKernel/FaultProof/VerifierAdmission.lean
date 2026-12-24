@@ -165,11 +165,11 @@ theorem admission_congr {verify : PublicKey → ByteArray → Signature → Bool
     alone?**  The runtime's own rule, evaluated on the opened cells; a
     missing cell admits nothing. -/
 def verifierAdmissible (verify : PublicKey → ByteArray → Signature → Bool) (T : PolicyTable)
-    (d : ByteArray) (read : CellValueReader) (st : LedgerAction) (l2LogIndex : Nat) : Bool :=
+    (d : ByteArray) (read : CellValueReader) (st : LedgerAction) (position : Nat) : Bool :=
   match openedState read (admissionCells st) with
   | none    => false
   | some es => FaultProofAdjudicable st.action &&
-      decide (BridgeAdmissibleWith verify T.toPolicy d es st) && stepGatesAdmit es st l2LogIndex
+      decide (BridgeAdmissibleWith verify T.toPolicy d es st) && stepGatesAdmit es st position
 
 /-- **On cells read from a state, the verifier's check is the runtime's
     admission** at that state. -/

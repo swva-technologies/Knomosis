@@ -606,7 +606,7 @@ library StepWrites {
     /// @notice `withdraw`'s pending-withdrawal write.
     /// @dev    Mirrors `Encoding.Bridge.PendingWithdrawal.encode`:
     ///         `uint resource || bytes recipient || amount amount ||
-    ///         uint l2LogIndex || uint wdId`.  The recipient rides the
+    ///         amount maxFee || uint position || uint wdId`.  The recipient rides the
     ///         byte-string encoder, not a raw 20-byte splat.
     ///
     ///         The record ends with its own id, so that whoever shows one
@@ -618,14 +618,16 @@ library StepWrites {
         uint256 resource,
         bytes memory recipientL1,
         uint256 amount,
-        uint256 l2LogIndex,
+        uint256 maxFee,
+        uint256 position,
         uint256 wdId
     ) internal pure returns (bytes memory) {
         return bytes.concat(
             CBEEncode.uintValue(resource),
             CBEEncode.bytesValue(recipientL1),
             CBEEncode.amountValue(amount),
-            CBEEncode.uintValue(l2LogIndex),
+            CBEEncode.amountValue(maxFee),
+            CBEEncode.uintValue(position),
             CBEEncode.uintValue(wdId)
         );
     }
@@ -819,7 +821,7 @@ library StepWrites {
             // depositId sits AFTER the 32-byte amount, at 48.
             out[4] = Cell({kind: 4, keyA: _fieldUint64(fields, 48), keyB: 0});
         } else if (actionKind == 14) {                  // withdraw
-            _need(actionKind, fields, 68);
+            _need(actionKind, fields, 100);
             out = new Cell[](6);
             out[1] = Cell({
                 kind: 0, keyA: _fieldUint64(fields, 0), keyB: _fieldUint64(fields, 8)});

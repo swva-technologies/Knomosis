@@ -60,7 +60,7 @@ def _root_.LegalKernel.Authority.Action.supplyClass : Action → SupplyClass
   | .transfer _ _ _ _ | .freezeResource _ | .replaceKey _ _
   | .declareLocalPolicy _ | .revokeLocalPolicy | .topUpActionBudget _ _ | .sellBudget _
   | .reserveSwap _ _ _ _ _ _ | .room _ => .neutral
-  | .deposit _ _ _ _ | .depositWithFee _ _ _ _ _ | .withdraw _ _ _ _ => .bridgeBacked
+  | .deposit _ _ _ _ | .depositWithFee _ _ _ _ _ | .withdraw _ _ _ _ _ => .bridgeBacked
   | .mint _ _ _ | .burn _ _ _ | .reward _ _ _ | .distributeOthers _ _ _
   | .proportionalDilute _ _ _ => .unbacked
 
@@ -120,7 +120,7 @@ def _root_.LegalKernel.Authority.Action.supplyClass : Action → SupplyClass
   case deposit r recipient amount d => exact ⟨.deposit r recipient amount d, rfl⟩
   case depositWithFee recipient ua pa d sa =>
     exact ⟨.depositWithFee recipient ua pa d sa, rfl⟩
-  case withdraw r sender amount rcp => exact ⟨.withdraw r sender amount rcp, rfl⟩
+  case withdraw r sender amount rcp maxFee => exact ⟨.withdraw r sender amount rcp maxFee, rfl⟩
 
 /-- A bridge-backed step preserves the conservation equation at a
     resource.  Strategy: the action is a `BridgeAction`, and

@@ -112,7 +112,7 @@ def tests : List TestCase :=
           { es with bridge := { es.bridge with
               pending := es.bridge.pending.insert 4
                 { resource := 1, recipient := LegalKernel.Bridge.EthAddress.zero
-                , amount := 25, l2LogIndex := 9 } } }
+                , amount := 25, maxFee := 2, position := 9 } } }
         let pwBytes := getCellValue esWith (.bridgePending 4)
         assert (pwBytes.size != 0) "the fixture state really holds the withdrawal"
         assertEq (expected := pwBytes.toList)

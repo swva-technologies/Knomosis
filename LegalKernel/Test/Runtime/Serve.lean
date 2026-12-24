@@ -517,7 +517,7 @@ def provesWithdrawals : TestCase := {
   body := withLog fun log => do
     let sign (action : Action) (nonce : Nat) : ByteArray := request 0 <| bytesOf
       ⟨action, 10, nonce, sign (signingInput action 10 nonce {} testDeploymentId), {}⟩
-    let withdraw (amount nonce : Nat) := sign (.withdraw 1 10 amount ⟨0xb0b, by decide⟩) nonce
+    let withdraw (amount nonce : Nat) := sign (.withdraw 1 10 amount ⟨0xb0b, by decide⟩ 2) nonce
     let refused := ((1 : UInt8), "not in a settled period")
     let (_, _, replies) ← talk (← serverOn log) <|
       (transfers 4).map (request 0 ∘ bytesOf) ++ [withdraw 7 4, question 13 [1], question 14 [0]] ++

@@ -191,7 +191,7 @@ theorem depositRecord_encode_injective_witness :
   ⟨sampleDeposit, sampleDeposit, by decide, by decide, rfl, trivial⟩
 
 /-- A five-unit pending withdrawal to the zero address. -/
-def sampleWithdrawal : PendingWithdrawal := ⟨0, EthAddress.zero, 5, 0, 0⟩
+def sampleWithdrawal : PendingWithdrawal := ⟨0, EthAddress.zero, 5, 0, 0, 0⟩
 
 /-- The sample withdrawal is within every bound. -/
 @[witness_for Encoding.Bridge.PendingWithdrawal.encode_injective]
@@ -306,7 +306,7 @@ def chainWitnessLog : List (Nat × LedgerAction) :=
   [ (0, { action := .deposit 0 1 5 0, signer := 1, origin := .signed 0 default }),
     (1, { action := .transfer 0 1 2 3, signer := 1, origin := .signed 1 default }),
     (2, { action := .reserveSwap 0 4 1 1 1 3, signer := 1, origin := .signed 2 default }),
-    (3, { action := .withdraw 0 1 2 Bridge.EthAddress.zero, signer := 1, origin := .signed 3 default }) ]
+    (3, { action := .withdraw 0 1 2 Bridge.EthAddress.zero 2, signer := 1, origin := .signed 3 default }) ]
 
 /-- The empty state run through `chainWitnessLog`. -/
 @[witness_for Bridge.chain_conserves]
@@ -451,7 +451,7 @@ theorem deposit_never_reapplied_witness : witness_type% Runtime.deposit_never_re
 /-- Three calls: address 11 twice, with one from address 12 between them. -/
 def inboxWitnessCalls : List InboxCall :=
   [⟨⟨11, by decide⟩, .replaceKey 4 .empty, 0, 60⟩,
-    ⟨⟨12, by decide⟩, .withdraw 0 5 3 ⟨12, by decide⟩, 1, 60⟩,
+    ⟨⟨12, by decide⟩, .withdraw 0 5 3 ⟨12, by decide⟩ 2, 1, 60⟩,
     ⟨⟨11, by decide⟩, .transfer 0 4 5 3, 1, 60⟩]
 
 /-- Three entries of one block. -/

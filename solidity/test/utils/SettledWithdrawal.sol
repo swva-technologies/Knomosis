@@ -32,7 +32,7 @@ abstract contract SettledWithdrawal {
             SmtMultiVerifier.Proof memory proof
         )
     {
-        wd = KnomosisBridge.PendingWithdrawal(resource, recipient, amount, 7 + _made, 300 + _made);
+        wd = KnomosisBridge.PendingWithdrawal(resource, recipient, amount, 11 + _made, 7 + _made, 300 + _made);
         ++_made;
         // The gaps nearest the root are the last ones.
         proof.gapMask = abi.encodePacked(
@@ -54,7 +54,7 @@ abstract contract SettledWithdrawal {
     ) external pure returns (bytes32) {
         bytes32 key = StepWrites.cellKey(StepWrites.CELL_BRIDGE_PENDING, wd.wdId, 0);
         bytes memory value = StepWrites.derivePendingCellValue(
-            wd.resourceId, abi.encodePacked(wd.recipientL1), wd.amount, wd.l2LogIndex, wd.wdId
+            wd.resourceId, abi.encodePacked(wd.recipientL1), wd.amount, wd.maxFee, wd.position, wd.wdId
         );
         return SmtMultiVerifier.rootOf(key, SmtMultiVerifier.leafHash(key, keccak256(value)), proof);
     }

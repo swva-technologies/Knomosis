@@ -334,9 +334,9 @@ Action.deposit r recipient amount depositId  →
   CBE-uint(13) ++ CBE-uint(r) ++ CBE-uint(recipient) ++
   CBE-amount(amount) ++ CBE-uint(depositId)
 
-Action.withdraw r sender amount recipientL1  →
+Action.withdraw r sender amount recipientL1 maxFee  →
   CBE-uint(14) ++ CBE-uint(r) ++ CBE-uint(sender) ++
-  CBE-amount(amount) ++ CBE-bstr(recipientL1)
+  CBE-amount(amount) ++ CBE-bstr(recipientL1) ++ CBE-amount(maxFee)
 
 Action.declareLocalPolicy policy  →
   CBE-uint(15) ++ CBE-encode(policy : LocalPolicy)
@@ -685,7 +685,7 @@ defines.
 | 6 | `DistributeOthers(uint64 resource,uint64 excluded,uint256 amount` |
 | 7 | `ProportionalDilute(uint64 resource,uint64 excluded,uint256 amount` |
 | 13 | `Deposit(uint64 resource,uint64 recipient,uint256 amount,uint64 depositId` |
-| 14 | `Withdraw(uint64 resource,uint64 sender,uint256 amount,address recipientL1` |
+| 14 | `Withdraw(uint64 resource,uint64 sender,uint256 amount,address recipientL1,uint256 maxFee` |
 | 15 | `DeclareLocalPolicy(bytes policy` (the policy's CBE bytes) |
 | 16 | `RevokeLocalPolicy(` (its members are the ending alone) |
 | 19 | `DepositWithFee(uint64 recipient,uint256 userAmount,uint256 poolAmount,uint64 depositId,uint256 seedAmount` |
@@ -2153,14 +2153,18 @@ may call it.
     (`confirmedStateRoot`): one of the last 128.  A withdrawal stays in the
     ledger, so every settled period after the one that made it shows it.
   * `wd` — the record, as the ledger has it: `(uint64 resourceId, address
-    recipientL1, uint256 amount, uint64 l2LogIndex, uint64 wdId)`.
+    recipientL1, uint256 amount, uint256 maxFee, uint64 position, uint64
+    wdId)`.  `maxFee` is the highest fee the recipient gives up to be paid
+    before the period settles, and `position` is the L1 position of the slot
+    that made the withdrawal, so its turn is `position / 3272`.
   * `proof` — the opening of one cell of the state tree (§15.2), the cell
-    `(5, wdId, 0)`.  Its value is the CBE encoding of the record, 89 bytes:
+    `(5, wdId, 0)`.  Its value is the CBE encoding of the record, 122 bytes:
 
       uint   resource    (9 bytes)
       bytes  recipient   (9-byte head + 20 bytes)
       amount amount      (1 tag + 32 LE bytes)
-      uint   l2LogIndex  (9 bytes)
+      amount maxFee      (1 tag + 32 LE bytes)
+      uint   position    (9 bytes)
       uint   wdId        (9 bytes)
 
 The contract makes the check `FaultProof.withdrawalOpens`, and
@@ -2450,7 +2454,7 @@ the calldata of a claim, which the stored hash commits to:
 
 `KnomosisStepVMRoot`:
 
-  * `executeStepToRootMulti(bytes32 preStateRoot, LedgerAction action, uint256 l2LogIndex, OpenedCell[] opened, Proof proof) pure returns (bytes32 postStateRoot)` — a queued action leaves its signer's nonce and budget alone, and a signed one moves `action.charge` and `action.pay` budget units; `action.kind` is the frozen `Action` dispatcher index (`0..32`; `StepWrites.isAdjudicable` refuses the retired kinds like a never-assigned one AND the two bulk variants 6 / 7 — `distributeOthers` / `proportionalDilute` are non-adjudicable on L1, their write set being a resource's actor set, which a pre-root holder cannot enumerate; the byte mirrors `actionKindByte` / the frozen kind-byte mapping — production Solidity carries no `ActionKind` enum); `action.fields` is the per-variant `actionFieldsForL1` byte layout; `action.signer` is the action signer's `ActorId`; `l2LogIndex` is the index the step produces, which `withdraw`'s pending-withdrawal record carries and which gives a room action its turn.
+  * `executeStepToRootMulti(bytes32 preStateRoot, LedgerAction action, uint256 position, OpenedCell[] opened, Proof proof) pure returns (bytes32 postStateRoot)` — a queued action leaves its signer's nonce and budget alone, and a signed one moves `action.charge` and `action.pay` budget units; `action.kind` is the frozen `Action` dispatcher index (`0..32`; `StepWrites.isAdjudicable` refuses the retired kinds like a never-assigned one AND the two bulk variants 6 / 7 — `distributeOthers` / `proportionalDilute` are non-adjudicable on L1, their write set being a resource's actor set, which a pre-root holder cannot enumerate; the byte mirrors `actionKindByte` / the frozen kind-byte mapping — production Solidity carries no `ActionKind` enum); `action.fields` is the per-variant `actionFieldsForL1` byte layout; `action.signer` is the action signer's `ActorId`; `position` is the slot's position on L1, which `withdraw`'s pending-withdrawal record carries and which gives a room action its turn.
   * `widestFrontier(bytes probeFields) pure returns (uint256)` — the
     largest frontier any adjudicable action produces, derived from
     `StepWrites.deriveWriteSet` and `deriveReadSet` rather than
@@ -2630,7 +2634,8 @@ Where:
     deposit, the user's share and the pool fee together).
   * Each `PendingWithdrawal` encodes as
     `CBE-uint(resource.toNat) ++ CBE-bstr(EthAddress.toBytes recipient) ++
-     CBE-amount(amount) ++ CBE-uint(l2LogIndex) ++ CBE-uint(wdId)`.
+     CBE-amount(amount) ++ CBE-amount(maxFee) ++ CBE-uint(position) ++
+     CBE-uint(wdId)`.
 
 `BridgeState.decode` is the strict inverse (rejects malformed inputs,
 out-of-bound resource ids, sub-20-byte EthAddress strings, etc.).  The injectivity theorems

@@ -24,7 +24,7 @@ A `BridgeState` carries:
                    redemption, indexed by an internal monotonically-
                    increasing `WithdrawalId`.  Each entry is a
                    `PendingWithdrawal` carrying the
-                   `(resource, recipient, amount, l2LogIndex)` data.
+                   `(resource, recipient, amount, position)` data.
   * `nextWdId`   — the next withdrawal id to assign on the next
                    `withdraw` action.
 
@@ -156,8 +156,12 @@ structure PendingWithdrawal where
   recipient   : EthAddress
   /-- The withdrawn amount. -/
   amount      : Amount
-  /-- The L2 log index at which the withdrawal was applied. -/
-  l2LogIndex  : Nat
+  /-- The highest fee its owner accepts from who pays it on L1 before the
+      bridge does. -/
+  maxFee      : Amount
+  /-- The place of the withdrawal in L1's list of actions, which says the
+      turn it was made in. -/
+  position    : Nat
   /-- The withdrawal's id: its key in `BridgeState.pending`.  Two
       withdrawals of the same amount to the same address differ in it, so
       L1 can pay each record once.  `BridgeState.appendWithdrawal` sets it

@@ -722,8 +722,8 @@ def withdrawalOpens (H : ByteArray → ByteArray) (root : StateCommit) (wd : Pen
 ```
 
 `withdrawalCellValue wd` is what the state's cell holds once `wd` is pending.
-`WithdrawalFits wd` says that the amount is below `2^256`, and the log index
-and the number below `2^64`: the ABI's own widths.  `settled_root_true` gives
+`WithdrawalFits wd` says that the amount and the highest fee are below `2^256`,
+and the position and the number below `2^64`: the ABI's own widths.  `settled_root_true` gives
 the other half, that a settled root is a root of the ledger.
 
 Retired with the second tree that only withdrawals had: `verifyProof_complete`,

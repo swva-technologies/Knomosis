@@ -15,7 +15,7 @@
       "**/*.sol"
     ],
     "digest_algorithm": "sha256",
-    "source_digest": "236462f3c2b84fce47d8d202ce1bcabdf548cfa5b0c2e4eed872a30d85c0d8e8"
+    "source_digest": "80e6d476db327bfeb8c3e9a65fcf1a2d80f15c83d9008cc4d6de627de4f9845a"
   },
   "summary": {
     "module_count": 130,
@@ -1225,7 +1225,7 @@
         {
           "kind": "function",
           "name": "withdrawWithProof",
-          "line": 1487,
+          "line": 1488,
           "called": [
             "AlreadyRedeemed",
             "BridgeAccountingMismatch",
@@ -1241,19 +1241,19 @@
         {
           "kind": "function",
           "name": "isRedeemed",
-          "line": 1537,
+          "line": 1543,
           "called": []
         },
         {
           "kind": "event",
           "name": "StateRootRangeReverted",
-          "line": 1550,
+          "line": 1556,
           "called": []
         },
         {
           "kind": "function",
           "name": "revertToPriorRoot",
-          "line": 1554,
+          "line": 1560,
           "called": [
             "NotDisputeVerifier",
             "StateRootRangeReverted",
@@ -1264,31 +1264,31 @@
         {
           "kind": "event",
           "name": "BoldCircuitClosed",
-          "line": 1599,
+          "line": 1605,
           "called": []
         },
         {
           "kind": "event",
           "name": "BoldCircuitOpened",
-          "line": 1602,
-          "called": []
-        },
-        {
-          "kind": "event",
-          "name": "BoldCircuitClosedByAutoTrigger",
           "line": 1608,
           "called": []
         },
         {
           "kind": "event",
+          "name": "BoldCircuitClosedByAutoTrigger",
+          "line": 1614,
+          "called": []
+        },
+        {
+          "kind": "event",
           "name": "BoldTvlCapUpdated",
-          "line": 1613,
+          "line": 1619,
           "called": []
         },
         {
           "kind": "function",
           "name": "closeBoldCircuit",
-          "line": 1620,
+          "line": 1626,
           "called": [
             "BoldCircuitClosed",
             "onlyBoldCircuitBreaker"
@@ -1297,7 +1297,7 @@
         {
           "kind": "function",
           "name": "openBoldCircuit",
-          "line": 1629,
+          "line": 1635,
           "called": [
             "BoldCircuitOpened",
             "onlyBoldCircuitBreaker"
@@ -1306,7 +1306,7 @@
         {
           "kind": "function",
           "name": "closeBoldCircuitIfAnyLiquityBranchShutdown",
-          "line": 1658,
+          "line": 1664,
           "called": [
             "AutoCircuitTriggerDisabled",
             "BoldCircuitClosedByAutoTrigger",
@@ -1317,7 +1317,7 @@
         {
           "kind": "function",
           "name": "_readLiquityShutdownTime",
-          "line": 1708,
+          "line": 1714,
           "called": [
             "LiquityV2ReadFailed"
           ]
@@ -1325,7 +1325,7 @@
         {
           "kind": "function",
           "name": "setBoldTvlCap",
-          "line": 1731,
+          "line": 1737,
           "called": [
             "BoldTvlCapExceedsGlobal",
             "BoldTvlCapUpdated",
@@ -1335,7 +1335,7 @@
         {
           "kind": "receive",
           "name": "receive",
-          "line": 1743,
+          "line": 1749,
           "called": []
         }
       ]
@@ -4198,7 +4198,7 @@
         {
           "kind": "function",
           "name": "_deriveConsumed",
-          "line": 379,
+          "line": 380,
           "called": []
         }
       ]
@@ -6771,19 +6771,19 @@
         {
           "kind": "struct",
           "name": "Cell",
-          "line": 637,
+          "line": 639,
           "called": []
         },
         {
           "kind": "error",
           "name": "FrontierMissingCell",
-          "line": 646,
+          "line": 648,
           "called": []
         },
         {
           "kind": "function",
           "name": "findOpened",
-          "line": 650,
+          "line": 652,
           "called": [
             "OpenedCell"
           ]
@@ -6791,7 +6791,7 @@
         {
           "kind": "function",
           "name": "openedValue",
-          "line": 670,
+          "line": 672,
           "called": [
             "FrontierMissingCell",
             "OpenedCell",
@@ -6801,7 +6801,7 @@
         {
           "kind": "function",
           "name": "openedNextWdId",
-          "line": 683,
+          "line": 685,
           "called": [
             "OpenedCell",
             "decodeCounter"
@@ -6810,31 +6810,31 @@
         {
           "kind": "error",
           "name": "ActionNotAdjudicable",
-          "line": 700,
+          "line": 702,
           "called": []
         },
         {
           "kind": "function",
           "name": "isAdjudicable",
-          "line": 723,
+          "line": 725,
           "called": []
         },
         {
           "kind": "error",
           "name": "ActionFieldsTooShort",
-          "line": 728,
+          "line": 730,
           "called": []
         },
         {
           "kind": "function",
           "name": "_fieldUint64",
-          "line": 734,
+          "line": 736,
           "called": []
         },
         {
           "kind": "function",
           "name": "_appendUniform",
-          "line": 750,
+          "line": 752,
           "called": [
             "Cell"
           ]
@@ -6842,7 +6842,7 @@
         {
           "kind": "function",
           "name": "deriveWriteSet",
-          "line": 778,
+          "line": 780,
           "called": [
             "ActionNotAdjudicable",
             "Cell",
@@ -6857,7 +6857,7 @@
         {
           "kind": "function",
           "name": "deriveReadSet",
-          "line": 897,
+          "line": 899,
           "called": [
             "Cell",
             "_fieldUint64",
@@ -6867,7 +6867,7 @@
         {
           "kind": "function",
           "name": "_roomWrites",
-          "line": 924,
+          "line": 926,
           "called": [
             "Cell",
             "_appendUniform",
@@ -6878,19 +6878,19 @@
         {
           "kind": "function",
           "name": "isPayout",
-          "line": 976,
+          "line": 978,
           "called": []
         },
         {
           "kind": "function",
           "name": "payout",
-          "line": 987,
+          "line": 989,
           "called": []
         },
         {
           "kind": "function",
           "name": "_need",
-          "line": 999,
+          "line": 1001,
           "called": [
             "ActionFieldsTooShort"
           ]
@@ -6898,7 +6898,7 @@
         {
           "kind": "function",
           "name": "canonicalAbsentValue",
-          "line": 1030,
+          "line": 1032,
           "called": [
             "ActionNotAdjudicable"
           ]
@@ -6906,7 +6906,7 @@
         {
           "kind": "function",
           "name": "isCanonicallyAbsent",
-          "line": 1054,
+          "line": 1056,
           "called": [
             "canonicalAbsentValue"
           ]
@@ -6914,13 +6914,13 @@
         {
           "kind": "function",
           "name": "cellKey",
-          "line": 1077,
+          "line": 1079,
           "called": []
         },
         {
           "kind": "function",
           "name": "cellLeaf",
-          "line": 1088,
+          "line": 1090,
           "called": [
             "isCanonicallyAbsent"
           ]
@@ -10499,7 +10499,7 @@
         {
           "kind": "function",
           "name": "test_refusesAnotherPeriod",
-          "line": 74,
+          "line": 75,
           "called": [
             "_settle"
           ]
@@ -10507,7 +10507,7 @@
         {
           "kind": "function",
           "name": "test_refusesMoreThanTheBridgeHolds",
-          "line": 82,
+          "line": 83,
           "called": [
             "_settleWithdrawal",
             "bridge"
@@ -10516,7 +10516,7 @@
         {
           "kind": "function",
           "name": "test_refusesTheZeroAddress",
-          "line": 97,
+          "line": 98,
           "called": [
             "_settleWithdrawal",
             "bridge"
@@ -10525,7 +10525,7 @@
         {
           "kind": "function",
           "name": "test_refusesAResourceWithoutAToken",
-          "line": 107,
+          "line": 108,
           "called": [
             "_settleWithdrawal",
             "bridge"
@@ -10534,7 +10534,7 @@
         {
           "kind": "function",
           "name": "_settle",
-          "line": 117,
+          "line": 118,
           "called": [
             "FreeInbox",
             "settle"
@@ -12791,13 +12791,13 @@
         {
           "kind": "function",
           "name": "test_nextWdIdWrite_advances_by_one",
-          "line": 500,
+          "line": 502,
           "called": []
         },
         {
           "kind": "function",
           "name": "test_canonicalAbsentValues_match_lean",
-          "line": 526,
+          "line": 528,
           "called": [
             "_skipWithReason",
             "beginEntry",
@@ -12812,13 +12812,13 @@
         {
           "kind": "function",
           "name": "test_canonicalAbsence_rejects_present_values",
-          "line": 573,
+          "line": 575,
           "called": []
         },
         {
           "kind": "function",
           "name": "test_writeSet_matches_lean",
-          "line": 603,
+          "line": 605,
           "called": [
             "_skipWithReason",
             "fixtureExists",
@@ -12828,7 +12828,7 @@
         {
           "kind": "function",
           "name": "assertWriteSetExternal",
-          "line": 618,
+          "line": 620,
           "called": [
             "beginEntry",
             "checkEq"
@@ -12837,7 +12837,7 @@
         {
           "kind": "function",
           "name": "test_writeSet_refuses_the_bulk_pair_and_the_retired_kinds",
-          "line": 671,
+          "line": 673,
           "called": [
             "beginEntry",
             "checkGe"
@@ -12846,7 +12846,7 @@
         {
           "kind": "function",
           "name": "describeRevert",
-          "line": 702,
+          "line": 704,
           "called": [
             "revertSelector"
           ]
@@ -12854,7 +12854,7 @@
         {
           "kind": "function",
           "name": "test_every_declared_error_is_described",
-          "line": 718,
+          "line": 720,
           "called": [
             "assertEveryDeclaredErrorIsDescribed"
           ]

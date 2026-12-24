@@ -245,7 +245,8 @@ theorem oneHolder_canonical : ExtendedState.CanonicalBounds oneHolder where
 
 /-- Actor 7's first withdrawal: 40 units of resource 1. -/
 def oneWithdrawal : PendingWithdrawal :=
-  { resource := 1, recipient := ⟨5, by decide⟩, amount := 40, l2LogIndex := 3, wdId := 0 }
+  { resource := 1, recipient := ⟨5, by decide⟩, amount := 40, maxFee := 2, position := 3,
+    wdId := 0 }
 
 /-- `oneHolder` once it is made. -/
 def oneWithdrawn : ExtendedState :=

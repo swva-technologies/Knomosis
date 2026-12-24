@@ -190,7 +190,7 @@ def tests : List TestCase :=
         -- `(action, signer)`.  `writeCellsAt` is what closes that, and
         -- without it a withdrawal's bundle omits the very cell the
         -- withdrawal creates.
-        let wd : Authority.Action := .withdraw 1 7 30 LegalKernel.Bridge.EthAddress.zero
+        let wd : Authority.Action := .withdraw 1 7 30 LegalKernel.Bridge.EthAddress.zero 2
         let seeded : ExtendedState :=
           { base with bridge := { base.bridge with nextWdId := 5 } }
         let static := Authority.Action.writeCells wd 7

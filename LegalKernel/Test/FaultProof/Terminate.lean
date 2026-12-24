@@ -73,7 +73,7 @@ def probes : List (String × Authority.Action) :=
   , ("burnNoop",            .burn 1 8 999999)
   , ("reward",              .reward 1 8 5)
   , ("freezeResource",      .freezeResource 1)
-  , ("withdraw",            .withdraw 1 7 5 LegalKernel.Bridge.EthAddress.zero)
+  , ("withdraw",            .withdraw 1 7 5 LegalKernel.Bridge.EthAddress.zero 2)
   , ("deposit",             .deposit 1 8 5 3)
   , ("depositWithFee",      .depositWithFee 8 5 2 4 1)
     -- The recipient IS the signer, so the budget cell appears

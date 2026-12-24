@@ -172,7 +172,7 @@ def tests : List TestCase :=
         assert (!t.permits 7 (.burn 1 7 5)) "no burning of bridged BOLD"
         assert (t.permits 7 (.transfer 0 7 8 5)) "control: transfers pass"
         assert (!t.permits 7 (.transfer 0 8 7 5)) "no transfer of another actor's balance"
-        assert (!t.permits 7 (.withdraw 0 8 5 Bridge.EthAddress.zero))
+        assert (!t.permits 7 (.withdraw 0 8 5 Bridge.EthAddress.zero 2))
           "no withdrawal of another actor's balance"
         assert (!t.permits 7 (.replaceKey 8 ByteArray.empty)) "no rotation of another actor's key"
         assert (t.permits 7 (.replaceKey 7 ByteArray.empty)) "control: own key rotation passes"

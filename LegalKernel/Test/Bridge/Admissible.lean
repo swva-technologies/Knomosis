@@ -89,7 +89,7 @@ def tests : List TestCase :=
   , { name := "applyActionToBridgeState: withdraw appends to pending"
     , body := do
         let bs := applyActionToBridgeState BridgeState.empty
-                    (.withdraw 1 10 50 EthAddress.zero) 0
+                    (.withdraw 1 10 50 EthAddress.zero 2) 0
         assertEq (expected := (1 : Nat)) (actual := bs.nextWdId) "nextWdId bumped"
         assertEq (expected := (1 : Nat)) (actual := bs.pending.size) "pending size"
     }
@@ -115,9 +115,9 @@ def tests : List TestCase :=
   , { name := "Two withdrawals get sequential ids 0, 1"
     , body := do
         let bs0 := applyActionToBridgeState BridgeState.empty
-                     (.withdraw 1 10 50 EthAddress.zero) 0
+                     (.withdraw 1 10 50 EthAddress.zero 2) 0
         let bs1 := applyActionToBridgeState bs0
-                     (.withdraw 1 11 75 EthAddress.zero) 1
+                     (.withdraw 1 11 75 EthAddress.zero 2) 1
         assertEq (expected := (2 : Nat)) (actual := bs1.nextWdId) "next is 2"
         assertEq (expected := (2 : Nat)) (actual := bs1.pending.size) "pending size 2"
     }
@@ -275,8 +275,9 @@ def tests : List TestCase :=
               (st : LegalKernel.Authority.LedgerAction) (idx : Nat)
               (h : LegalKernel.Bridge.BridgeAdmissibleWith verify P depId es st)
               (r : LegalKernel.ResourceId) (sender : LegalKernel.ActorId)
-              (amount : LegalKernel.Amount) (rcp : LegalKernel.Bridge.EthAddress),
-              st.action = LegalKernel.Authority.Action.withdraw r sender amount rcp →
+              (amount : LegalKernel.Amount) (rcp : LegalKernel.Bridge.EthAddress)
+              (maxFee : LegalKernel.Amount),
+              st.action = LegalKernel.Authority.Action.withdraw r sender amount rcp maxFee →
                 (LegalKernel.Bridge.apply_bridge_admissible_with verify P depId es st idx
                         h).bridge.nextWdId =
                   es.bridge.nextWdId + 1 :=

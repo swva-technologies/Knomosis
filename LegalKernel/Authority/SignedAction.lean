@@ -711,7 +711,7 @@ theorem non_replaceKey_preserves_registry
   | distributeOthers _ _ _        => rfl
   | proportionalDilute _ _ _      => rfl
   | deposit _ _ _ _               => rfl
-  | withdraw _ _ _ _              => rfl
+  | withdraw _ _ _ _ _            => rfl
   | declareLocalPolicy _          => rfl
   | revokeLocalPolicy             => rfl
   | depositWithFee _ _ _ _ _  => rfl
@@ -873,7 +873,7 @@ theorem non_meta_preserves_localPolicies
   | distributeOthers _ _ _        => rfl
   | proportionalDilute _ _ _      => rfl
   | deposit _ _ _ _               => rfl
-  | withdraw _ _ _ _              => rfl
+  | withdraw _ _ _ _ _            => rfl
   | declareLocalPolicy p          => exact absurd hact (hneDeclare p)
   | revokeLocalPolicy             => exact absurd hact hneRevoke
   | depositWithFee _ _ _ _ _  => rfl
@@ -906,7 +906,7 @@ theorem localPolicies_other_actor_untouched
   | distributeOthers _ _ _        => rfl
   | proportionalDilute _ _ _      => rfl
   | deposit _ _ _ _               => rfl
-  | withdraw _ _ _ _              => rfl
+  | withdraw _ _ _ _ _            => rfl
   | declareLocalPolicy policy     =>
     -- After `declare st.signer policy`, lookup at `a ≠ signer` is unchanged.
     show (es.localPolicies.declare st.signer policy).lookup a = es.localPolicies.lookup a
@@ -1034,8 +1034,8 @@ instance deposit_registryPreserving
 /-- `withdraw` preserves the registry. -/
 instance withdraw_registryPreserving
     (r : ResourceId) (sender : ActorId)
-    (amount : Amount) (recipientL1 : Bridge.EthAddress) :
-    RegistryPreserving (.withdraw r sender amount recipientL1) where
+    (amount : Amount) (recipientL1 : Bridge.EthAddress) (maxFee : Amount) :
+    RegistryPreserving (.withdraw r sender amount recipientL1 maxFee) where
   preserves := fun _ => rfl
 
 /-- `declareLocalPolicy` preserves the registry.  (LP.5 mutates the

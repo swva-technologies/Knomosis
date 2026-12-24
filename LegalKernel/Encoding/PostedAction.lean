@@ -162,8 +162,8 @@ def encodeShortAction : Action → Stream
       7 :: (encodeShort r.toNat ++ (encodeShort e.toNat ++ encodeShort a))
   | .deposit r recipient a d => 13 :: (encodeShort r.toNat ++ (encodeShort recipient.toNat ++
       (encodeShort a ++ encodeShort d)))
-  | .withdraw r sender a rcp => 14 :: (encodeShort r.toNat ++ (encodeShort sender.toNat ++
-      (encodeShort a ++ (Bridge.EthAddress.toBytes rcp).data.toList)))
+  | .withdraw r sender a rcp maxFee => 14 :: (encodeShort r.toNat ++ (encodeShort sender.toNat ++
+      (encodeShort a ++ ((Bridge.EthAddress.toBytes rcp).data.toList ++ encodeShort maxFee))))
   | .declareLocalPolicy p => 15 :: Encodable.encode (T := LocalPolicy) p
   | .revokeLocalPolicy => [16]
   | .depositWithFee recipient ua pa d seed => 19 :: (encodeShort recipient.toNat ++
@@ -221,7 +221,8 @@ def readShortAction : Stream → Option (Action × Stream)
       let (a, s) ← readAmount s
       let (bytes, s) ← readBytes 20 s
       let rcp ← Bridge.EthAddress.ofBytes ⟨bytes.toArray⟩
-      return (.withdraw r x a rcp, s)
+      let (maxFee, s) ← readAmount s
+      return (.withdraw r x a rcp maxFee, s)
     | 15 => do
       let (p, s) ← (Encodable.decode (T := LocalPolicy) s).toOption
       return (.declareLocalPolicy p, s)
@@ -266,13 +267,14 @@ theorem readShortAction_encode (a : Action) (rest : Stream) (hb : Action.fieldsB
     have h : Encodable.decode (T := LocalPolicy) (Encodable.encode p ++ rest) = .ok (p, rest) :=
       localPolicy_roundtrip p rest hb
     simp [encodeShortAction, readShortAction, h, Except.toOption]
-  | withdraw r sender amount rcp =>
+  | withdraw r sender amount rcp maxFee =>
     have hlen : (Bridge.EthAddress.toBytes rcp).data.toList.length = 20 :=
       Bridge.EthAddress.toBytes_size rcp
     have hrcp : Bridge.EthAddress.ofBytes { data := (Bridge.EthAddress.toBytes rcp).data } =
         some rcp := Bridge.EthAddress.ofBytes_toBytes rcp
     simp [encodeShortAction, readShortAction, readId_encodeShort,
-      readAmount_encodeShort _ _ hb.2.2, readBytes_append _ _ 20 hlen, hrcp]
+      readAmount_encodeShort _ _ hb.2.2.1, readAmount_encodeShort _ _ hb.2.2.2,
+      readBytes_append _ _ 20 hlen, hrcp]
   | replaceKey actor key =>
     simp [encodeShortAction, readShortAction, readKeyed, readId_encodeShort,
       readKey_encodeKey _ _ (key_size_le (of_decide_eq_true hkey))]
@@ -302,9 +304,10 @@ theorem encodeShortAction_length_le (a : Action) (hb : Action.fieldsBounded a)
     have := hb.2.2
     show (LocalPolicy.encode p).length + 1 ≤ _
     omega
-  | withdraw r sender amount rcp =>
+  | withdraw r sender amount rcp maxFee =>
     have := hid r; have := hid sender
-    have := encodeShort_length_le amount 32 hb.2.2
+    have := encodeShort_length_le amount 32 hb.2.2.1
+    have := encodeShort_length_le maxFee 32 hb.2.2.2
     have hrcp : (Bridge.EthAddress.toBytes rcp).data.toList.length = 20 :=
       Bridge.EthAddress.toBytes_size rcp
     simp only [encodeShortAction, List.length_cons, List.length_append, hrcp,

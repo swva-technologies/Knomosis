@@ -41,13 +41,13 @@ open LegalKernel.Test.MockCrypto
 def sampleActions : List Action :=
   [ .transfer 0 1 2 5, .freezeResource 0, .mint 0 1 5, .burn 0 1 5, .reward 0 1 5
   , .distributeOthers 0 1 5, .proportionalDilute 0 1 5, .deposit 0 1 5 0
-  , .depositWithFee 1 5 1 0 0, .withdraw 0 1 5 EthAddress.zero ]
+  , .depositWithFee 1 5 1 0 0, .withdraw 0 1 5 EthAddress.zero 2 ]
 
 /-- The bridge actions, as `Action`s. -/
 def bridgeActions : List Action :=
   [ (BridgeAction.deposit 0 1 5 0).toAction
   , (BridgeAction.depositWithFee 1 5 1 0 0).toAction
-  , (BridgeAction.withdraw 0 1 5 EthAddress.zero).toAction ]
+  , (BridgeAction.withdraw 0 1 5 EthAddress.zero 2).toAction ]
 
 /-- A state with one balance of resource `0`. -/
 def fundedState : State := setBalance genesisState 0 1 10
@@ -108,7 +108,7 @@ def runtimeTrace : TestCase := {
       , signed (.transfer 1 10 ammReserveActor 2000)
       , signed (.mint 3 ammReserveActor 3000)
       , signed (.reserveSwap 1 3 10 500 1 ammReserveActor)
-      , signed (.withdraw 1 10 1000 rcp) ]
+      , signed (.withdraw 1 10 1000 rcp 2) ]
     assert (ledgerBalanced bridgedGenesis 1) "genesis is balanced"
     let mut es := bridgedGenesis
     let mut idx := 0

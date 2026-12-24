@@ -174,7 +174,7 @@ library SlotReader {
         if (kind == 3) return "u";
         if (kind == 4) return "uk";
         if (kind == 13) return "uumu";
-        if (kind == 14) return "uuma";
+        if (kind == 14) return "uumam";
         if (kind == 16) return "";
         if (kind == 19) return "ummum";
         if (kind == 20) return "uu";

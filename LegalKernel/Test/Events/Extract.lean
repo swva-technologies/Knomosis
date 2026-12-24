@@ -293,7 +293,7 @@ def withdrawEmitsRequested : TestCase := {
       , nonces := { next := (∅ : Std.TreeMap _ _ _).insert 1 1 }
       , registry := KeyRegistry.empty }
     let st : SignedAction :=
-      ⟨.withdraw 1 1 30 LegalKernel.Bridge.EthAddress.zero, 1, 0, dummySig, {}⟩
+      ⟨.withdraw 1 1 30 LegalKernel.Bridge.EthAddress.zero 2, 1, 0, dummySig, {}⟩
     let evs := extractEvents pre post st
     let wdEvs := evs.filter (· matches Event.withdrawalRequested _ _ _ _ _)
     assertEq (1 : Nat) wdEvs.length "withdrawalRequested count"
@@ -333,11 +333,11 @@ def withdrawEmitsRequestedAPI : TestCase := {
   body := do
     let _proof : ∀ (pre post : ExtendedState) (r : ResourceId)
                    (sender : ActorId) (amount : Amount)
-                   (rcp : LegalKernel.Bridge.EthAddress)
+                   (rcp : LegalKernel.Bridge.EthAddress) (maxFee : Amount)
                    (signer : ActorId) (origin : Origin),
                    Event.withdrawalRequested r sender amount rcp pre.bridge.nextWdId ∈
                    extractEvents pre post
-                     ⟨.withdraw r sender amount rcp, signer, origin⟩ :=
+                     ⟨.withdraw r sender amount rcp maxFee, signer, origin⟩ :=
       extractEvents_withdraw_emits_requested
     pure ()
 }

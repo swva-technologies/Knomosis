@@ -188,7 +188,7 @@ def tests : List TestCase :=
   , { name := "no other action pays from a treasury or writes its key"
     , body := do
         let treasury := treasuryOf 1
-        for a in [Action.transfer 1 treasury 9 5, .withdraw 1 treasury 5 exitAddress,
+        for a in [Action.transfer 1 treasury 9 5, .withdraw 1 treasury 5 exitAddress 2,
             .burn 1 treasury 5, .replaceKey treasury (ByteArray.mk #[1]),
             .reserveSwap 0 1 treasury 5 5 3, .reserveSwap 0 1 9 5 5 treasury] do
           assert (nextGovernance 0 a 9 .empty).isNone s!"{repr a} was accepted"

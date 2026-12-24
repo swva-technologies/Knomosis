@@ -1472,7 +1472,8 @@ contract KnomosisBridge is IKnomosisBridge, ReentrancyGuard {
         uint64 resourceId;
         address recipientL1;
         uint256 amount;
-        uint64 l2LogIndex;
+        uint256 maxFee;
+        uint64 position;
         uint64 wdId;
     }
 
@@ -1498,7 +1499,12 @@ contract KnomosisBridge is IKnomosisBridge, ReentrancyGuard {
         // The record names its own cell.
         bytes32 key = StepWrites.cellKey(StepWrites.CELL_BRIDGE_PENDING, wd.wdId, 0);
         bytes memory value = StepWrites.derivePendingCellValue(
-            wd.resourceId, abi.encodePacked(wd.recipientL1), wd.amount, wd.l2LogIndex, wd.wdId
+            wd.resourceId,
+            abi.encodePacked(wd.recipientL1),
+            wd.amount,
+            wd.maxFee,
+            wd.position,
+            wd.wdId
         );
         bytes32 leaf = SmtMultiVerifier.leafHash(key, keccak256(value));
         if (SmtMultiVerifier.rootOf(key, leaf, proof) != inbox.CHAIN().confirmedStateRoot(period)) {

@@ -212,7 +212,7 @@ pub enum Action {
         /// The L1 deposit id.
         deposit_id: DepositId,
     },
-    /// `withdraw(r, sender, amount, recipientL1)`.  Tag 14.
+    /// `withdraw(r, sender, amount, recipientL1, maxFee)`.  Tag 14.
     Withdraw {
         /// The resource id being debited.
         r: ResourceId,
@@ -222,6 +222,8 @@ pub enum Action {
         amount: Amount,
         /// The L1 recipient.
         recipient_l1: EthAddress,
+        /// The highest fee the recipient gives up to be paid early on L1.
+        max_fee: Amount,
     },
     /// `revokeLocalPolicy`.  Tag 16.  No fields.
     RevokeLocalPolicy,
@@ -412,7 +414,8 @@ mod tests {
                 r: 0,
                 sender: 0,
                 amount: Amount::from_u64(0),
-                recipient_l1: EthAddress([0; 20])
+                recipient_l1: EthAddress([0; 20]),
+                max_fee: Amount::from_u64(0)
             }
             .tag(),
             14

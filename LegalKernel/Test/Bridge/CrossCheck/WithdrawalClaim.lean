@@ -60,18 +60,19 @@ def genWithdrawals : Gen ExtendedState := do
     let wdId ← genNumber 64
     pending := pending.insert wdId
       { resource := UInt64.ofNat (← genNumber 64), recipient := ← genEthAddress
-        amount := ← genNumber 256, l2LogIndex := ← genNumber 64, wdId }
+        amount := ← genNumber 256, maxFee := ← genNumber 256, position := ← genNumber 64, wdId }
   pure { es with bridge := { es.bridge with pending } }
 
 /-- Another record: one of its fields is another. -/
 def changeRecord (wd : PendingWithdrawal) : Gen PendingWithdrawal := do
   let other (n bits : Nat) : Gen Nat := do pure ((n + (← range 1 1000)) % 2 ^ bits)
-  match ← below 5 with
+  match ← below 6 with
   | 0 => pure { wd with resource := wd.resource + 1 }
   | 1 => pure { wd with recipient := ⟨(wd.recipient.val + 1) % ethAddressBound,
                                       Nat.mod_lt _ (Nat.two_pow_pos 160)⟩ }
   | 2 => pure { wd with amount := ← other wd.amount 256 }
-  | 3 => pure { wd with l2LogIndex := ← other wd.l2LogIndex 64 }
+  | 3 => pure { wd with maxFee := ← other wd.maxFee 256 }
+  | 4 => pure { wd with position := ← other wd.position 64 }
   | _ => pure { wd with wdId := ← other wd.wdId 64 }
 
 /-- The changes to a proof. -/

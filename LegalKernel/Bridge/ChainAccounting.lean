@@ -92,7 +92,8 @@ theorem withdraw_step_base
     {P : AuthorityPolicy} {dep : ByteArray} {es : ExtendedState}
     {st : LedgerAction} {idx : Nat}
     {r₀ : ResourceId} {sender : ActorId} {amt : Amount} {rcp : EthAddress}
-    (haction : st.action = Action.withdraw r₀ sender amt rcp)
+    {maxFee : Amount}
+    (haction : st.action = Action.withdraw r₀ sender amt rcp maxFee)
     (h : BridgeAdmissibleWith verify P dep es st) :
     (apply_bridge_admissible_with verify P dep es st idx h).base
       = step_impl es.base (Laws.withdraw r₀ sender amt rcp) := by
@@ -109,7 +110,8 @@ theorem withdraw_step_supply
     {P : AuthorityPolicy} {dep : ByteArray} {es : ExtendedState}
     {st : LedgerAction} {idx : Nat}
     {r₀ : ResourceId} {sender : ActorId} {amt : Amount} {rcp : EthAddress}
-    (haction : st.action = Action.withdraw r₀ sender amt rcp)
+    {maxFee : Amount}
+    (haction : st.action = Action.withdraw r₀ sender amt rcp maxFee)
     (h : BridgeAdmissibleWith verify P dep es st)
     (r : ResourceId) :
     TotalSupply (apply_bridge_admissible_with verify P dep es st idx h).base r
@@ -257,7 +259,8 @@ theorem withdraw_step_withdrawn
     {P : AuthorityPolicy} {dep : ByteArray} {es : ExtendedState}
     {st : LedgerAction} {idx : Nat}
     {r₀ : ResourceId} {sender : ActorId} {amt : Amount} {rcp : EthAddress}
-    (haction : st.action = Action.withdraw r₀ sender amt rcp)
+    {maxFee : Amount}
+    (haction : st.action = Action.withdraw r₀ sender amt rcp maxFee)
     (h : BridgeAdmissibleWith verify P dep es st)
     (hmono : WithdrawalsMonotonic es)
     (r : ResourceId) :
@@ -265,7 +268,7 @@ theorem withdraw_step_withdrawn
       = totalWithdrawn es r + (if r₀ = r then amt else 0) := by
   have hbridge : (apply_bridge_admissible_with verify P dep es st idx h).bridge
       = es.bridge.appendWithdrawal
-          { resource := r₀, recipient := rcp, amount := amt, l2LogIndex := idx,
+          { resource := r₀, recipient := rcp, amount := amt, maxFee := maxFee, position := idx,
             wdId := es.bridge.nextWdId } := by
     show applyActionToBridgeState es.bridge st.action idx = _
     rw [haction]
@@ -274,7 +277,7 @@ theorem withdraw_step_withdrawn
   rw [hbridge]
   exact ledgerSum_insert_absent (fun wd => PendingWithdrawal.amountAt wd r)
     es.bridge.pending es.bridge.nextWdId
-    { resource := r₀, recipient := rcp, amount := amt, l2LogIndex := idx,
+    { resource := r₀, recipient := rcp, amount := amt, maxFee := maxFee, position := idx,
             wdId := es.bridge.nextWdId }
     (nextWdId_not_mem_of_monotonic hmono)
 
@@ -382,7 +385,8 @@ theorem withdraw_step_deposited
     {P : AuthorityPolicy} {dep : ByteArray} {es : ExtendedState}
     {st : LedgerAction} {idx : Nat}
     {r₀ : ResourceId} {sender : ActorId} {amt : Amount} {rcp : EthAddress}
-    (haction : st.action = Action.withdraw r₀ sender amt rcp)
+    {maxFee : Amount}
+    (haction : st.action = Action.withdraw r₀ sender amt rcp maxFee)
     (h : BridgeAdmissibleWith verify P dep es st)
     (r : ResourceId) :
     totalDeposited (apply_bridge_admissible_with verify P dep es st idx h) r
@@ -426,12 +430,12 @@ theorem withdrawalsMonotonic_step
         rw [haction]; rfl
       rw [hb] at hmem ⊢
       exact hmono k hmem
-  | withdraw r₀ sender amt rcp =>
+  | withdraw r₀ sender amt rcp maxFee =>
       intro k hmem
       have hb : (apply_bridge_admissible_with verify P dep es st idx h).bridge
           = es.bridge.appendWithdrawal
               { resource := r₀, recipient := rcp, amount := amt,
-                l2LogIndex := idx, wdId := es.bridge.nextWdId } := by
+                maxFee := maxFee, position := idx, wdId := es.bridge.nextWdId } := by
         show applyActionToBridgeState es.bridge st.action idx = _
         rw [haction]; rfl
       rw [hb] at hmem ⊢
@@ -471,7 +475,7 @@ theorem withdrawalsMonotonic_step
       have hD := depositWithFee_step_deposited (idx := idx) haction h r
       show _ + _ = _
       omega
-  | withdraw r₀ sender amt rcp =>
+  | withdraw r₀ sender amt rcp maxFee =>
       have hW := withdraw_step_withdrawn (idx := idx) haction h hmono r
       have hS := withdraw_step_supply (idx := idx) haction h r
       have hD := withdraw_step_deposited (idx := idx) haction h r

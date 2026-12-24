@@ -331,7 +331,7 @@ def bootstrapFromSnapshotPartialSlice : TestCase := {
       -- (`baseIdx = 1`), so entry2's failure is reported at its real
       -- log index 1 — consistent with a from-genesis `replayWith`
       -- (which reports absolute indices) and ensuring the bridge
-      -- `l2LogIndex` is the absolute index.
+      -- `position` is the absolute index.
       pure ()
     | .error other =>
       throw <| IO.userError s!"expected replay (notAdmissible 1), got {repr other}"

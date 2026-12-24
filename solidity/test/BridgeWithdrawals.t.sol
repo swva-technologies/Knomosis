@@ -61,11 +61,12 @@ contract BridgeWithdrawalsTest is AmmTestBase, SettledWithdrawal {
         KnomosisBridge.PendingWithdrawal memory other = wd;
         // forge-lint: disable-start(unsafe-typecast)
         uint64 narrow = uint64(bound(change, 1, type(uint64).max));
-        which %= 5;
+        which %= 6;
         if (which == 0) other.resourceId ^= narrow;
         else if (which == 1) other.recipientL1 = address(uint160(other.recipientL1) ^ narrow);
         else if (which == 2) other.amount ^= bound(change, 1, type(uint256).max);
-        else if (which == 3) other.l2LogIndex ^= narrow;
+        else if (which == 3) other.position ^= narrow;
+        else if (which == 4) other.maxFee ^= bound(change, 1, type(uint256).max);
         else other.wdId ^= narrow;
         // forge-lint: disable-end(unsafe-typecast)
         vm.expectRevert(KnomosisBridge.InvalidProof.selector);

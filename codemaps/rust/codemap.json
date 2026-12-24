@@ -15,11 +15,11 @@
       "**/*.rs"
     ],
     "digest_algorithm": "sha256",
-    "source_digest": "e635257a5a88e0eb3d603f6f1392d6ac271db8e8d618f5d48407bead3f955f20"
+    "source_digest": "451a9c371e76bf3b1d7aebae9ef059dd474e31e71abde2347526193aee990189"
   },
   "summary": {
-    "module_count": 186,
-    "declaration_count": 4209
+    "module_count": 183,
+    "declaration_count": 4037
   },
   "modules": [
     {
@@ -178,37 +178,37 @@
         {
           "kind": "impl",
           "name": "Action",
-          "line": 280,
+          "line": 282,
           "called": []
         },
         {
           "kind": "fn",
           "name": "tag",
-          "line": 284,
+          "line": 286,
           "called": []
         },
         {
           "kind": "struct",
           "name": "Limits",
-          "line": 308,
+          "line": 310,
           "called": []
         },
         {
           "kind": "impl",
           "name": "Limits",
-          "line": 317,
+          "line": 319,
           "called": []
         },
         {
           "kind": "const",
           "name": "NONE",
-          "line": 319,
+          "line": 321,
           "called": []
         },
         {
           "kind": "mod",
           "name": "tests",
-          "line": 327,
+          "line": 329,
           "called": [
             "Action",
             "EthAddress",
@@ -218,7 +218,7 @@
         {
           "kind": "fn",
           "name": "tags_match_lean_frozen_table",
-          "line": 333,
+          "line": 335,
           "called": [
             "EthAddress",
             "actor",
@@ -231,13 +231,13 @@
         {
           "kind": "fn",
           "name": "eth_address_from_bytes_rejects_wrong_length",
-          "line": 455,
+          "line": 458,
           "called": []
         },
         {
           "kind": "fn",
           "name": "eth_address_roundtrip",
-          "line": 465,
+          "line": 468,
           "called": [
             "addr",
             "as_bytes"
@@ -246,7 +246,7 @@
         {
           "kind": "fn",
           "name": "public_key_roundtrip",
-          "line": 476,
+          "line": 479,
           "called": [
             "as_bytes"
           ]
@@ -388,7 +388,7 @@
         {
           "kind": "fn",
           "name": "encode_nonce",
-          "line": 346,
+          "line": 348,
           "called": [
             "EncodeError",
             "encode_u128_checked"
@@ -397,7 +397,7 @@
         {
           "kind": "fn",
           "name": "encode_byte_string",
-          "line": 353,
+          "line": 355,
           "called": [
             "EncodeError",
             "bytes",
@@ -408,7 +408,7 @@
         {
           "kind": "fn",
           "name": "encode_signed_action",
-          "line": 370,
+          "line": 372,
           "called": [
             "Action",
             "EncodeError",
@@ -424,7 +424,7 @@
         {
           "kind": "mod",
           "name": "tests",
-          "line": 393,
+          "line": 395,
           "called": [
             "AMOUNT_HEAD_LEN",
             "Action",
@@ -446,7 +446,7 @@
         {
           "kind": "fn",
           "name": "u64_le_zero",
-          "line": 403,
+          "line": 405,
           "called": [
             "write_u64_le"
           ]
@@ -454,7 +454,7 @@
         {
           "kind": "fn",
           "name": "u64_le_one",
-          "line": 411,
+          "line": 413,
           "called": [
             "write_u64_le"
           ]
@@ -462,7 +462,7 @@
         {
           "kind": "fn",
           "name": "u64_le_max",
-          "line": 419,
+          "line": 421,
           "called": [
             "write_u64_le"
           ]
@@ -470,7 +470,7 @@
         {
           "kind": "fn",
           "name": "u64_le_pattern",
-          "line": 427,
+          "line": 429,
           "called": [
             "write_u64_le"
           ]
@@ -478,7 +478,7 @@
         {
           "kind": "fn",
           "name": "encode_u64_layout",
-          "line": 436,
+          "line": 438,
           "called": [
             "CBE_TAG_UINT",
             "HEAD_LEN",
@@ -489,7 +489,7 @@
         {
           "kind": "fn",
           "name": "encode_u128_rejects_overflow",
-          "line": 445,
+          "line": 447,
           "called": [
             "encode_u128_checked"
           ]
@@ -497,7 +497,7 @@
         {
           "kind": "fn",
           "name": "encode_bytes_empty",
-          "line": 453,
+          "line": 455,
           "called": [
             "CBE_TAG_BYTES",
             "HEAD_LEN",
@@ -508,7 +508,7 @@
         {
           "kind": "fn",
           "name": "encode_bytes_short",
-          "line": 462,
+          "line": 464,
           "called": [
             "CBE_TAG_BYTES",
             "HEAD_LEN",
@@ -519,7 +519,7 @@
         {
           "kind": "fn",
           "name": "encode_transfer_layout",
-          "line": 472,
+          "line": 474,
           "called": [
             "AMOUNT_HEAD_LEN",
             "CBE_TAG_AMOUNT",
@@ -537,7 +537,7 @@
         {
           "kind": "fn",
           "name": "encode_replace_key_layout",
-          "line": 504,
+          "line": 506,
           "called": [
             "CBE_TAG_BYTES",
             "CBE_TAG_UINT",
@@ -552,7 +552,7 @@
         {
           "kind": "fn",
           "name": "encode_withdraw_layout",
-          "line": 525,
+          "line": 527,
           "called": [
             "AMOUNT_HEAD_LEN",
             "CBE_TAG_UINT",
@@ -569,7 +569,7 @@
         {
           "kind": "fn",
           "name": "encode_revoke_local_policy",
-          "line": 544,
+          "line": 547,
           "called": [
             "CBE_TAG_UINT",
             "HEAD_LEN",
@@ -582,7 +582,7 @@
         {
           "kind": "fn",
           "name": "encode_signed_action_layout",
-          "line": 555,
+          "line": 558,
           "called": [
             "action",
             "encode_signed_action",
@@ -593,7 +593,7 @@
         {
           "kind": "fn",
           "name": "encode_action_deterministic",
-          "line": 569,
+          "line": 572,
           "called": [
             "actor",
             "encode_action"
@@ -602,7 +602,7 @@
         {
           "kind": "fn",
           "name": "encode_bytes_checked_empty_known_vector",
-          "line": 582,
+          "line": 585,
           "called": [
             "encode_bytes_checked"
           ]
@@ -610,7 +610,7 @@
         {
           "kind": "fn",
           "name": "encode_u64_zero_known_vector",
-          "line": 590,
+          "line": 593,
           "called": [
             "encode_u64"
           ]
@@ -618,7 +618,7 @@
         {
           "kind": "fn",
           "name": "encode_deposit_with_fee_layout",
-          "line": 597,
+          "line": 600,
           "called": [
             "AMOUNT_HEAD_LEN",
             "CBE_TAG_AMOUNT",
@@ -636,7 +636,7 @@
         {
           "kind": "fn",
           "name": "encode_top_up_action_budget_layout",
-          "line": 618,
+          "line": 621,
           "called": [
             "encode_action",
             "encode_u64"
@@ -645,7 +645,7 @@
         {
           "kind": "fn",
           "name": "deposit_with_fee",
-          "line": 631,
+          "line": 634,
           "called": [
             "Action"
           ]
@@ -653,7 +653,7 @@
         {
           "kind": "fn",
           "name": "encode_reserve_swap_known_vector",
-          "line": 645,
+          "line": 648,
           "called": [
             "action",
             "encode_action",
@@ -663,13 +663,13 @@
         {
           "kind": "fn",
           "name": "value_fields_encode_at_full_width",
-          "line": 687,
+          "line": 690,
           "called": []
         },
         {
           "kind": "fn",
           "name": "assert_amount_at",
-          "line": 694,
+          "line": 697,
           "called": [
             "AMOUNT_HEAD_LEN",
             "CBE_TAG_AMOUNT",
@@ -682,7 +682,7 @@
         {
           "kind": "fn",
           "name": "narrow_fields_still_reject_out_of_range_values",
-          "line": 741,
+          "line": 744,
           "called": [
             "Err",
             "action",
@@ -1518,7 +1518,7 @@
         {
           "kind": "fn",
           "name": "signing_input",
-          "line": 169,
+          "line": 170,
           "called": [
             "Action",
             "DOMAIN_TYPE",
@@ -1540,7 +1540,7 @@
         {
           "kind": "mod",
           "name": "tests",
-          "line": 204,
+          "line": 205,
           "called": [
             "Action",
             "EncodeError",
@@ -1551,7 +1551,7 @@
         {
           "kind": "fn",
           "name": "every_argument_is_bound",
-          "line": 210,
+          "line": 211,
           "called": [
             "Limits",
             "r",
@@ -1561,7 +1561,7 @@
         {
           "kind": "fn",
           "name": "oversized_nonce_is_refused",
-          "line": 241,
+          "line": 242,
           "called": [
             "Err",
             "signing_input"
@@ -1861,7 +1861,7 @@
         {
           "kind": "fn",
           "name": "every_row_encodes_to_the_lean_bytes",
-          "line": 163,
+          "line": 164,
           "called": [
             "CORPUS",
             "Corpus",
@@ -7340,8 +7340,7 @@
             "host",
             "id",
             "is_empty",
-            "next_frame",
-            "of"
+            "next_frame"
           ]
         },
         {
@@ -8260,7 +8259,6 @@
           "called": [
             "Config",
             "Fixture",
-            "accounts",
             "dev",
             "fixture",
             "parse",
@@ -8270,7 +8268,7 @@
         {
           "kind": "mod",
           "name": "tests",
-          "line": 329,
+          "line": 328,
           "called": [
             "FixtureConfig",
             "RunParams",
@@ -8282,7 +8280,7 @@
         {
           "kind": "fn",
           "name": "small_run_succeeds_end_to_end",
-          "line": 337,
+          "line": 336,
           "called": [
             "FixtureConfig",
             "RunParams",
@@ -8296,7 +8294,7 @@
         {
           "kind": "fn",
           "name": "warmup_only_run_has_no_samples",
-          "line": 367,
+          "line": 366,
           "called": [
             "FixtureConfig",
             "RunParams",
@@ -8667,264 +8665,252 @@
     {
       "module": "runtime::knomosis-gateway::src::config",
       "path": "runtime/knomosis-gateway/src/config.rs",
-      "declaration_count": 115,
+      "declaration_count": 111,
       "declarations": [
         {
           "kind": "const",
           "name": "DEFAULT_LISTEN",
-          "line": 21,
+          "line": 18,
           "called": []
         },
         {
           "kind": "const",
           "name": "LISTEN_ENV",
-          "line": 25,
+          "line": 22,
           "called": []
         },
         {
           "kind": "const",
           "name": "DEFAULT_MAX_CONNECTIONS",
-          "line": 31,
+          "line": 28,
           "called": []
         },
         {
           "kind": "const",
           "name": "MAX_CONNECTIONS_CEILING",
-          "line": 36,
+          "line": 33,
           "called": []
         },
         {
           "kind": "const",
           "name": "MAX_CONNECTIONS_ENV",
-          "line": 40,
+          "line": 37,
           "called": []
         },
         {
           "kind": "const",
           "name": "INDEXER_DB_ENV",
-          "line": 44,
+          "line": 41,
           "called": []
         },
         {
           "kind": "const",
           "name": "DEPLOYMENT_ID_ENV",
-          "line": 47,
+          "line": 44,
           "called": []
         },
         {
           "kind": "const",
           "name": "HOST_ADDR_ENV",
-          "line": 50,
+          "line": 47,
           "called": []
         },
         {
           "kind": "const",
           "name": "EVENTS_ADDR_ENV",
-          "line": 53,
-          "called": []
-        },
-        {
-          "kind": "const",
-          "name": "L1_RPC_ENV",
-          "line": 56,
-          "called": []
-        },
-        {
-          "kind": "const",
-          "name": "INBOX_ENV",
-          "line": 59,
+          "line": 50,
           "called": []
         },
         {
           "kind": "const",
           "name": "AUTH_TOKEN_FILE_ENV",
-          "line": 64,
+          "line": 55,
           "called": []
         },
         {
           "kind": "const",
           "name": "RATE_LIMIT_RPS_ENV",
-          "line": 67,
+          "line": 58,
           "called": []
         },
         {
           "kind": "const",
           "name": "DEFAULT_RATE_LIMIT_RPS",
-          "line": 71,
+          "line": 62,
           "called": []
         },
         {
           "kind": "const",
           "name": "HOST_POOL_SIZE_ENV",
-          "line": 74,
+          "line": 65,
           "called": []
         },
         {
           "kind": "const",
           "name": "DEFAULT_HOST_POOL_SIZE",
-          "line": 77,
+          "line": 68,
           "called": []
         },
         {
           "kind": "const",
           "name": "MAX_HOST_POOL_SIZE",
-          "line": 81,
+          "line": 72,
           "called": []
         },
         {
           "kind": "const",
           "name": "HOST_MAX_INFLIGHT_ENV",
-          "line": 84,
+          "line": 75,
           "called": []
         },
         {
           "kind": "const",
           "name": "REQUEST_DEADLINE_MS_ENV",
-          "line": 87,
+          "line": 78,
           "called": []
         },
         {
           "kind": "const",
           "name": "DEFAULT_REQUEST_DEADLINE_MS",
-          "line": 90,
+          "line": 81,
           "called": []
         },
         {
           "kind": "const",
           "name": "IDEMPOTENCY_TTL_SECS_ENV",
-          "line": 93,
+          "line": 84,
           "called": []
         },
         {
           "kind": "const",
           "name": "DEFAULT_IDEMPOTENCY_TTL_SECS",
-          "line": 97,
+          "line": 88,
           "called": []
         },
         {
           "kind": "const",
           "name": "IDEMPOTENCY_MAX_ENTRIES",
-          "line": 101,
+          "line": 92,
           "called": []
         },
         {
           "kind": "const",
           "name": "TLS_LISTEN_ENV",
-          "line": 106,
+          "line": 97,
           "called": []
         },
         {
           "kind": "const",
           "name": "TLS_CERT_ENV",
-          "line": 110,
+          "line": 101,
           "called": []
         },
         {
           "kind": "const",
           "name": "TLS_KEY_ENV",
-          "line": 115,
+          "line": 106,
           "called": []
         },
         {
           "kind": "const",
           "name": "MTLS_CLIENT_CA_ENV",
-          "line": 119,
+          "line": 110,
           "called": []
         },
         {
           "kind": "const",
           "name": "MTLS_CRL_ENV",
-          "line": 125,
+          "line": 116,
           "called": []
         },
         {
           "kind": "const",
           "name": "TLS_MAX_CONNECTIONS_ENV",
-          "line": 128,
+          "line": 119,
           "called": []
         },
         {
           "kind": "const",
           "name": "DEFAULT_TLS_MAX_CONNECTIONS",
-          "line": 133,
+          "line": 124,
           "called": []
         },
         {
           "kind": "const",
           "name": "MAX_TLS_MAX_CONNECTIONS",
-          "line": 137,
+          "line": 128,
           "called": []
         },
         {
           "kind": "const",
           "name": "SSE_MAX_STREAMS_ENV",
-          "line": 140,
+          "line": 131,
           "called": []
         },
         {
           "kind": "const",
           "name": "SSE_HEARTBEAT_SECS_ENV",
-          "line": 143,
+          "line": 134,
           "called": []
         },
         {
           "kind": "const",
           "name": "SSE_WRITE_TIMEOUT_MS_ENV",
-          "line": 146,
+          "line": 137,
           "called": []
         },
         {
           "kind": "const",
           "name": "DEFAULT_SSE_WRITE_TIMEOUT_MS",
-          "line": 153,
+          "line": 144,
           "called": []
         },
         {
           "kind": "const",
           "name": "MAX_SSE_MAX_STREAMS",
-          "line": 157,
+          "line": 148,
           "called": []
         },
         {
           "kind": "const",
           "name": "MAX_SSE_SECS",
-          "line": 161,
+          "line": 152,
           "called": []
         },
         {
           "kind": "const",
           "name": "MAX_SSE_WRITE_TIMEOUT_MS",
-          "line": 164,
+          "line": 155,
           "called": []
         },
         {
           "kind": "const",
           "name": "CORS_ORIGIN_ENV",
-          "line": 167,
+          "line": 158,
           "called": []
         },
         {
           "kind": "const",
           "name": "LOG_FORMAT_ENV",
-          "line": 170,
+          "line": 161,
           "called": []
         },
         {
           "kind": "const",
           "name": "DEV_ENV",
-          "line": 174,
+          "line": 165,
           "called": []
         },
         {
           "kind": "const",
           "name": "HELP_TEXT",
-          "line": 177,
+          "line": 168,
           "called": []
         },
         {
           "kind": "enum",
           "name": "ConfigError",
-          "line": 295,
+          "line": 280,
           "called": [
             "flag"
           ]
@@ -8932,7 +8918,7 @@
         {
           "kind": "enum",
           "name": "LogFormat",
-          "line": 327,
+          "line": 312,
           "called": [
             "default"
           ]
@@ -8940,7 +8926,7 @@
         {
           "kind": "impl",
           "name": "std::str::FromStr for LogFormat",
-          "line": 336,
+          "line": 321,
           "called": [
             "LogFormat"
           ]
@@ -8948,13 +8934,13 @@
         {
           "kind": "type",
           "name": "Err",
-          "line": 337,
+          "line": 322,
           "called": []
         },
         {
           "kind": "fn",
           "name": "from_str",
-          "line": 340,
+          "line": 325,
           "called": [
             "Err",
             "_",
@@ -8964,13 +8950,13 @@
         {
           "kind": "struct",
           "name": "SseConfig",
-          "line": 353,
+          "line": 338,
           "called": []
         },
         {
           "kind": "impl",
           "name": "Default for SseConfig",
-          "line": 364,
+          "line": 349,
           "called": [
             "SseConfig"
           ]
@@ -8978,13 +8964,13 @@
         {
           "kind": "fn",
           "name": "default",
-          "line": 365,
+          "line": 350,
           "called": []
         },
         {
           "kind": "struct",
           "name": "TlsConfig",
-          "line": 380,
+          "line": 365,
           "called": [
             "key"
           ]
@@ -8992,13 +8978,11 @@
         {
           "kind": "struct",
           "name": "Config",
-          "line": 404,
+          "line": 389,
           "called": [
-            "Accounts",
             "LogFormat",
             "SseConfig",
             "TlsConfig",
-            "accounts",
             "dev",
             "tls"
           ]
@@ -9006,13 +8990,13 @@
         {
           "kind": "impl",
           "name": "Config",
-          "line": 486,
+          "line": 468,
           "called": []
         },
         {
           "kind": "fn",
           "name": "parse",
-          "line": 499,
+          "line": 481,
           "called": [
             "AUTH_TOKEN_FILE_ENV",
             "ConfigError",
@@ -9025,16 +9009,13 @@
             "IDEMPOTENCY_TTL_SECS_ENV",
             "INDEXER_DB_ENV",
             "LISTEN_ENV",
-            "accounts",
             "addr",
             "args",
             "dev",
             "flag",
-            "inbox",
             "ok",
             "parse_optional_socket_addr_flag",
             "parse_optional_u64_flag",
-            "resolve_accounts",
             "resolve_cors_origin",
             "resolve_dev",
             "resolve_host_max_inflight",
@@ -9051,15 +9032,14 @@
         {
           "kind": "impl",
           "name": "Config",
-          "line": 595,
+          "line": 575,
           "called": []
         },
         {
           "kind": "fn",
           "name": "test_default",
-          "line": 601,
+          "line": 581,
           "called": [
-            "accounts",
             "dev",
             "parse",
             "tls"
@@ -9068,7 +9048,7 @@
         {
           "kind": "fn",
           "name": "resolve_tls",
-          "line": 634,
+          "line": 613,
           "called": [
             "ConfigError",
             "Err",
@@ -9089,7 +9069,7 @@
         {
           "kind": "fn",
           "name": "resolve_host_max_inflight",
-          "line": 714,
+          "line": 693,
           "called": [
             "ConfigError",
             "Err",
@@ -9102,7 +9082,7 @@
         {
           "kind": "fn",
           "name": "resolve_request_deadline_ms",
-          "line": 731,
+          "line": 710,
           "called": [
             "ConfigError",
             "DEFAULT_REQUEST_DEADLINE_MS",
@@ -9115,7 +9095,7 @@
         {
           "kind": "fn",
           "name": "resolve_sse",
-          "line": 745,
+          "line": 724,
           "called": [
             "ConfigError",
             "MAX_SSE_MAX_STREAMS",
@@ -9132,7 +9112,7 @@
         {
           "kind": "fn",
           "name": "resolve_bounded_usize",
-          "line": 781,
+          "line": 760,
           "called": [
             "ConfigError",
             "Err",
@@ -9147,7 +9127,7 @@
         {
           "kind": "fn",
           "name": "resolve_bounded_u64",
-          "line": 811,
+          "line": 790,
           "called": [
             "ConfigError",
             "Err",
@@ -9162,7 +9142,7 @@
         {
           "kind": "fn",
           "name": "resolve_tls_max_connections",
-          "line": 839,
+          "line": 818,
           "called": [
             "ConfigError",
             "DEFAULT_TLS_MAX_CONNECTIONS",
@@ -9175,7 +9155,7 @@
         {
           "kind": "fn",
           "name": "resolve_host_pool_size",
-          "line": 862,
+          "line": 841,
           "called": [
             "ConfigError",
             "DEFAULT_HOST_POOL_SIZE",
@@ -9190,7 +9170,7 @@
         {
           "kind": "fn",
           "name": "parse_optional_usize_flag",
-          "line": 887,
+          "line": 866,
           "called": [
             "ConfigError",
             "flag",
@@ -9201,7 +9181,7 @@
         {
           "kind": "fn",
           "name": "resolve_rate_limit_rps",
-          "line": 908,
+          "line": 887,
           "called": [
             "ConfigError",
             "DEFAULT_RATE_LIMIT_RPS",
@@ -9214,7 +9194,7 @@
         {
           "kind": "fn",
           "name": "resolve_cors_origin",
-          "line": 923,
+          "line": 902,
           "called": [
             "CORS_ORIGIN_ENV",
             "ConfigError",
@@ -9232,7 +9212,7 @@
         {
           "kind": "fn",
           "name": "is_valid_origin",
-          "line": 959,
+          "line": 938,
           "called": [
             "close",
             "find",
@@ -9245,7 +9225,7 @@
         {
           "kind": "fn",
           "name": "resolve_log_format",
-          "line": 1001,
+          "line": 980,
           "called": [
             "ConfigError",
             "LOG_FORMAT_ENV",
@@ -9258,7 +9238,7 @@
         {
           "kind": "fn",
           "name": "resolve_dev",
-          "line": 1016,
+          "line": 995,
           "called": [
             "DEV_ENV",
             "Err",
@@ -9269,7 +9249,7 @@
         {
           "kind": "fn",
           "name": "parse_optional_socket_addr_flag",
-          "line": 1031,
+          "line": 1010,
           "called": [
             "ConfigError",
             "flag",
@@ -9278,42 +9258,23 @@
           ]
         },
         {
-          "kind": "fn",
-          "name": "resolve_accounts",
-          "line": 1050,
-          "called": [
-            "Accounts",
-            "ConfigError",
-            "Err",
-            "INBOX_ENV",
-            "L1_RPC_ENV",
-            "address",
-            "flag",
-            "inbox",
-            "ok",
-            "read_address",
-            "rpc"
-          ]
-        },
-        {
           "kind": "struct",
           "name": "RawArgs",
-          "line": 1079,
+          "line": 1034,
           "called": [
-            "dev",
-            "inbox"
+            "dev"
           ]
         },
         {
           "kind": "impl",
           "name": "RawArgs",
-          "line": 1108,
+          "line": 1061,
           "called": []
         },
         {
           "kind": "fn",
           "name": "scan",
-          "line": 1115,
+          "line": 1068,
           "called": [
             "ConfigError",
             "Err",
@@ -9321,14 +9282,13 @@
             "as_str",
             "dev",
             "get",
-            "inbox",
             "take_value"
           ]
         },
         {
           "kind": "fn",
           "name": "take_value",
-          "line": 1194,
+          "line": 1145,
           "called": [
             "ConfigError",
             "args",
@@ -9339,7 +9299,7 @@
         {
           "kind": "fn",
           "name": "resolve_max_connections",
-          "line": 1204,
+          "line": 1155,
           "called": [
             "ConfigError",
             "DEFAULT_MAX_CONNECTIONS",
@@ -9354,7 +9314,7 @@
         {
           "kind": "fn",
           "name": "parse_optional_u64_flag",
-          "line": 1231,
+          "line": 1182,
           "called": [
             "ConfigError",
             "flag",
@@ -9365,7 +9325,7 @@
         {
           "kind": "mod",
           "name": "tests",
-          "line": 1250,
+          "line": 1201,
           "called": [
             "Config",
             "ConfigError",
@@ -9375,7 +9335,7 @@
         {
           "kind": "fn",
           "name": "argv",
-          "line": 1253,
+          "line": 1204,
           "called": [
             "extend"
           ]
@@ -9383,7 +9343,7 @@
         {
           "kind": "fn",
           "name": "defaults_to_loopback",
-          "line": 1261,
+          "line": 1212,
           "called": [
             "DEFAULT_LISTEN",
             "argv"
@@ -9392,7 +9352,7 @@
         {
           "kind": "fn",
           "name": "listen_flag_parsed",
-          "line": 1270,
+          "line": 1221,
           "called": [
             "argv"
           ]
@@ -9400,7 +9360,7 @@
         {
           "kind": "fn",
           "name": "help_and_version_sentinels",
-          "line": 1277,
+          "line": 1228,
           "called": [
             "Err",
             "argv"
@@ -9409,7 +9369,7 @@
         {
           "kind": "fn",
           "name": "listen_missing_value",
-          "line": 1298,
+          "line": 1249,
           "called": [
             "Err",
             "argv"
@@ -9418,7 +9378,7 @@
         {
           "kind": "fn",
           "name": "listen_invalid_value",
-          "line": 1307,
+          "line": 1258,
           "called": [
             "Err",
             "argv"
@@ -9427,7 +9387,7 @@
         {
           "kind": "fn",
           "name": "unknown_argument_rejected",
-          "line": 1316,
+          "line": 1267,
           "called": [
             "Err",
             "_",
@@ -9437,7 +9397,7 @@
         {
           "kind": "fn",
           "name": "max_connections_default_and_override",
-          "line": 1326,
+          "line": 1277,
           "called": [
             "argv"
           ]
@@ -9445,7 +9405,7 @@
         {
           "kind": "fn",
           "name": "max_connections_zero_rejected",
-          "line": 1336,
+          "line": 1287,
           "called": [
             "Err",
             "argv"
@@ -9454,7 +9414,7 @@
         {
           "kind": "fn",
           "name": "max_connections_above_ceiling_rejected",
-          "line": 1345,
+          "line": 1296,
           "called": [
             "Err",
             "argv"
@@ -9463,7 +9423,7 @@
         {
           "kind": "fn",
           "name": "max_connections_non_numeric_rejected",
-          "line": 1355,
+          "line": 1306,
           "called": [
             "Err",
             "argv"
@@ -9472,7 +9432,7 @@
         {
           "kind": "fn",
           "name": "indexer_db_optional",
-          "line": 1364,
+          "line": 1315,
           "called": [
             "argv"
           ]
@@ -9480,7 +9440,7 @@
         {
           "kind": "fn",
           "name": "deployment_id_default_and_override",
-          "line": 1376,
+          "line": 1327,
           "called": [
             "argv"
           ]
@@ -9488,7 +9448,7 @@
         {
           "kind": "fn",
           "name": "upstream_addrs_optional_and_validated",
-          "line": 1386,
+          "line": 1337,
           "called": [
             "Err",
             "argv"
@@ -9496,23 +9456,8 @@
         },
         {
           "kind": "fn",
-          "name": "accounts_need_a_node_and_the_inbox",
-          "line": 1413,
-          "called": [
-            "Err",
-            "accounts",
-            "args",
-            "argv",
-            "config",
-            "inbox",
-            "node",
-            "parse"
-          ]
-        },
-        {
-          "kind": "fn",
           "name": "rate_limit_rps_default_parse_and_reject",
-          "line": 1436,
+          "line": 1365,
           "called": [
             "Err",
             "argv"
@@ -9521,7 +9466,7 @@
         {
           "kind": "fn",
           "name": "host_pool_knobs",
-          "line": 1463,
+          "line": 1392,
           "called": [
             "Err",
             "argv"
@@ -9530,7 +9475,7 @@
         {
           "kind": "fn",
           "name": "idempotency_ttl_default_and_parse",
-          "line": 1503,
+          "line": 1432,
           "called": [
             "Err",
             "argv"
@@ -9539,7 +9484,7 @@
         {
           "kind": "fn",
           "name": "auth_token_file_optional",
-          "line": 1523,
+          "line": 1452,
           "called": [
             "argv"
           ]
@@ -9547,13 +9492,13 @@
         {
           "kind": "fn",
           "name": "clear_tls_env",
-          "line": 1535,
+          "line": 1464,
           "called": []
         },
         {
           "kind": "fn",
           "name": "tls_disabled_by_default",
-          "line": 1550,
+          "line": 1479,
           "called": [
             "argv",
             "clear_tls_env",
@@ -9563,7 +9508,7 @@
         {
           "kind": "fn",
           "name": "tls_full_config_parsed",
-          "line": 1558,
+          "line": 1487,
           "called": [
             "argv",
             "clear_tls_env",
@@ -9574,7 +9519,7 @@
         {
           "kind": "fn",
           "name": "tls_mtls_and_max_connections_parsed",
-          "line": 1587,
+          "line": 1516,
           "called": [
             "argv",
             "clear_tls_env",
@@ -9584,7 +9529,7 @@
         {
           "kind": "fn",
           "name": "mtls_crl_requires_client_ca",
-          "line": 1613,
+          "line": 1542,
           "called": [
             "Err",
             "argv",
@@ -9594,7 +9539,7 @@
         {
           "kind": "fn",
           "name": "tls_listen_requires_cert_and_key",
-          "line": 1632,
+          "line": 1561,
           "called": [
             "Err",
             "argv",
@@ -9604,7 +9549,7 @@
         {
           "kind": "fn",
           "name": "tls_knob_without_listen_rejected",
-          "line": 1653,
+          "line": 1582,
           "called": [
             "Err",
             "argv",
@@ -9614,13 +9559,13 @@
         {
           "kind": "fn",
           "name": "clear_sse_env",
-          "line": 1673,
+          "line": 1602,
           "called": []
         },
         {
           "kind": "fn",
           "name": "sse_defaults_match_struct_default",
-          "line": 1685,
+          "line": 1614,
           "called": [
             "argv",
             "clear_sse_env"
@@ -9629,7 +9574,7 @@
         {
           "kind": "fn",
           "name": "sse_flags_override_each_field",
-          "line": 1695,
+          "line": 1624,
           "called": [
             "argv",
             "clear_sse_env"
@@ -9638,7 +9583,7 @@
         {
           "kind": "fn",
           "name": "sse_ranges_validated",
-          "line": 1710,
+          "line": 1639,
           "called": [
             "Err",
             "argv",
@@ -9648,7 +9593,7 @@
         {
           "kind": "fn",
           "name": "tls_invalid_values_rejected",
-          "line": 1730,
+          "line": 1659,
           "called": [
             "Err",
             "argv",
@@ -9660,7 +9605,7 @@
         {
           "kind": "fn",
           "name": "sse_write_timeout_default_override_and_reject",
-          "line": 1763,
+          "line": 1692,
           "called": [
             "Err",
             "argv",
@@ -9670,7 +9615,7 @@
         {
           "kind": "fn",
           "name": "cors_origin_parsing",
-          "line": 1786,
+          "line": 1715,
           "called": [
             "Err",
             "argv"
@@ -9679,7 +9624,7 @@
         {
           "kind": "fn",
           "name": "valid_origin_predicate",
-          "line": 1832,
+          "line": 1761,
           "called": [
             "ok"
           ]
@@ -9687,7 +9632,7 @@
         {
           "kind": "fn",
           "name": "log_format_parsing",
-          "line": 1859,
+          "line": 1788,
           "called": [
             "Err",
             "argv"
@@ -9696,7 +9641,7 @@
         {
           "kind": "fn",
           "name": "dev_flag_parsing",
-          "line": 1886,
+          "line": 1815,
           "called": [
             "argv",
             "dev"
@@ -9908,22 +9853,15 @@
         {
           "kind": "const",
           "name": "DEMO_PUBLIC_KEY",
-          "line": 51,
-          "called": []
-        },
-        {
-          "kind": "const",
-          "name": "DEMO_ADDRESS",
-          "line": 58,
+          "line": 48,
           "called": []
         },
         {
           "kind": "struct",
           "name": "DevProfile",
-          "line": 66,
+          "line": 57,
           "called": [
             "MockEvents",
-            "MockL1",
             "SqliteStorage",
             "host",
             "stop"
@@ -9932,7 +9870,7 @@
         {
           "kind": "impl",
           "name": "std::fmt::Debug for DevProfile",
-          "line": 82,
+          "line": 71,
           "called": [
             "DevProfile"
           ]
@@ -9940,7 +9878,7 @@
         {
           "kind": "fn",
           "name": "fmt",
-          "line": 83,
+          "line": 72,
           "called": [
             "_"
           ]
@@ -9948,7 +9886,7 @@
         {
           "kind": "impl",
           "name": "Drop for DevProfile",
-          "line": 90,
+          "line": 79,
           "called": [
             "DevProfile"
           ]
@@ -9956,7 +9894,7 @@
         {
           "kind": "fn",
           "name": "drop",
-          "line": 91,
+          "line": 80,
           "called": [
             "_",
             "handle",
@@ -9969,7 +9907,7 @@
         {
           "kind": "enum",
           "name": "DevError",
-          "line": 103,
+          "line": 92,
           "called": [
             "Host",
             "from"
@@ -9978,13 +9916,11 @@
         {
           "kind": "fn",
           "name": "start",
-          "line": 124,
+          "line": 113,
           "called": [
             "Config",
-            "DEMO_ADDRESS",
             "DevError",
             "DevProfile",
-            "accounts",
             "addr",
             "config",
             "demo_live_entry",
@@ -10008,19 +9944,19 @@
         {
           "kind": "fn",
           "name": "dev_salt",
-          "line": 180,
+          "line": 164,
           "called": []
         },
         {
           "kind": "static",
           "name": "SALT",
-          "line": 182,
+          "line": 166,
           "called": []
         },
         {
           "kind": "fn",
           "name": "seed_indexer_db",
-          "line": 189,
+          "line": 173,
           "called": [
             "SqliteStorage",
             "apply_batch",
@@ -10034,7 +9970,7 @@
         {
           "kind": "fn",
           "name": "spawn_mock_host",
-          "line": 203,
+          "line": 187,
           "called": [
             "DevError",
             "addr",
@@ -10053,7 +9989,7 @@
         {
           "kind": "fn",
           "name": "demo_log",
-          "line": 220,
+          "line": 204,
           "called": [
             "Charter",
             "DEMO_PUBLIC_KEY",
@@ -10076,7 +10012,7 @@
         {
           "kind": "fn",
           "name": "demo_live_entry",
-          "line": 290,
+          "line": 274,
           "called": [
             "Event",
             "actor",
@@ -10087,27 +10023,30 @@
         {
           "kind": "mod",
           "name": "tests",
-          "line": 302,
+          "line": 286,
           "called": [
-            "DEMO_ADDRESS",
             "proposal_key",
-            "room_key",
-            "start"
+            "room_key"
           ]
+        },
+        {
+          "kind": "const",
+          "name": "DEMO_ADDRESS",
+          "line": 297,
+          "called": []
         },
         {
           "kind": "fn",
           "name": "start_rewrites_config_and_seeds",
-          "line": 314,
+          "line": 305,
           "called": [
             "DEMO_ADDRESS",
-            "accounts",
+            "address_key",
             "balance_key",
             "config",
             "drop",
             "get",
             "key",
-            "of",
             "proposal_key",
             "room_key",
             "start"
@@ -10155,7 +10094,6 @@
             "RequestPayload",
             "Route",
             "RouteOutcome",
-            "accounts",
             "actor",
             "address",
             "config",
@@ -13264,7 +13202,7 @@
     {
       "module": "runtime::knomosis-gateway::src::index",
       "path": "runtime/knomosis-gateway/src/index.rs",
-      "declaration_count": 75,
+      "declaration_count": 74,
       "declarations": [
         {
           "kind": "const",
@@ -13668,13 +13606,13 @@
         {
           "kind": "impl",
           "name": "Index",
-          "line": 312,
+          "line": 311,
           "called": []
         },
         {
           "kind": "fn",
           "name": "new",
-          "line": 315,
+          "line": 314,
           "called": [
             "SqliteStorage",
             "live",
@@ -13686,7 +13624,7 @@
         {
           "kind": "fn",
           "name": "storage",
-          "line": 330,
+          "line": 329,
           "called": [
             "SqliteStorage"
           ]
@@ -13694,7 +13632,7 @@
         {
           "kind": "fn",
           "name": "connected",
-          "line": 336,
+          "line": 335,
           "called": [
             "lock"
           ]
@@ -13702,7 +13640,7 @@
         {
           "kind": "fn",
           "name": "open_turn",
-          "line": 343,
+          "line": 342,
           "called": [
             "_",
             "connected",
@@ -13713,7 +13651,7 @@
         {
           "kind": "fn",
           "name": "view",
-          "line": 356,
+          "line": 355,
           "called": [
             "CursorError",
             "View",
@@ -13728,7 +13666,7 @@
         {
           "kind": "fn",
           "name": "events",
-          "line": 369,
+          "line": 368,
           "called": [
             "CursorError",
             "EntryEvents",
@@ -13746,7 +13684,7 @@
         {
           "kind": "fn",
           "name": "wait",
-          "line": 389,
+          "line": 388,
           "called": [
             "Live",
             "drop",
@@ -13758,7 +13696,7 @@
         {
           "kind": "fn",
           "name": "follow",
-          "line": 398,
+          "line": 397,
           "called": [
             "Err",
             "RETRY",
@@ -13772,14 +13710,12 @@
         {
           "kind": "fn",
           "name": "follow_stream",
-          "line": 409,
+          "line": 408,
           "called": [
             "Err",
             "FollowError",
-            "HEAD",
             "RETRY",
             "Subscribe",
-            "call",
             "cells",
             "connected",
             "cursor_of",
@@ -13795,35 +13731,22 @@
             "marks",
             "next",
             "next_frame",
-            "node",
             "open_turn",
             "prune",
             "seq",
-            "set_open_turn",
             "settled",
             "snapshot",
             "stage",
             "storage",
             "stream",
             "take",
-            "turn",
-            "withdrawal"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "set_open_turn",
-          "line": 474,
-          "called": [
-            "lock",
-            "open",
-            "open_turn"
+            "turn"
           ]
         },
         {
           "kind": "fn",
           "name": "has_room",
-          "line": 482,
+          "line": 468,
           "called": [
             "FollowError",
             "Live",
@@ -13845,7 +13768,7 @@
         {
           "kind": "fn",
           "name": "lock",
-          "line": 502,
+          "line": 488,
           "called": [
             "Live",
             "_",
@@ -13855,7 +13778,7 @@
         {
           "kind": "fn",
           "name": "cursor_of",
-          "line": 508,
+          "line": 494,
           "called": [
             "CURSOR_KEY",
             "CursorError",
@@ -13867,7 +13790,7 @@
         {
           "kind": "fn",
           "name": "stage",
-          "line": 513,
+          "line": 499,
           "called": [
             "IndexerError",
             "Live",
@@ -13890,7 +13813,7 @@
         {
           "kind": "mod",
           "name": "testing",
-          "line": 540,
+          "line": 526,
           "called": [
             "ReadOnlyOpenOptions",
             "SqliteStorage"
@@ -13899,7 +13822,7 @@
         {
           "kind": "struct",
           "name": "Fixture",
-          "line": 554,
+          "line": 540,
           "called": [
             "Index",
             "SqliteStorage",
@@ -13909,7 +13832,7 @@
         {
           "kind": "impl",
           "name": "std::ops::Deref for Fixture",
-          "line": 561,
+          "line": 547,
           "called": [
             "Fixture"
           ]
@@ -13917,7 +13840,7 @@
         {
           "kind": "type",
           "name": "Target",
-          "line": 562,
+          "line": 548,
           "called": [
             "Index"
           ]
@@ -13925,7 +13848,7 @@
         {
           "kind": "fn",
           "name": "deref",
-          "line": 563,
+          "line": 549,
           "called": [
             "Index",
             "index"
@@ -13934,7 +13857,7 @@
         {
           "kind": "impl",
           "name": "Drop for Fixture",
-          "line": 568,
+          "line": 554,
           "called": [
             "Fixture"
           ]
@@ -13942,19 +13865,19 @@
         {
           "kind": "fn",
           "name": "drop",
-          "line": 569,
+          "line": 555,
           "called": []
         },
         {
           "kind": "impl",
           "name": "Fixture",
-          "line": 574,
+          "line": 560,
           "called": []
         },
         {
           "kind": "fn",
           "name": "new",
-          "line": 575,
+          "line": 561,
           "called": [
             "index",
             "join",
@@ -13965,7 +13888,7 @@
         {
           "kind": "fn",
           "name": "commit",
-          "line": 591,
+          "line": 577,
           "called": [
             "Event",
             "apply_batch",
@@ -13977,7 +13900,7 @@
         {
           "kind": "fn",
           "name": "host",
-          "line": 599,
+          "line": 585,
           "called": [
             "Fixture",
             "MockEvents",
@@ -13988,7 +13911,7 @@
         {
           "kind": "fn",
           "name": "follow",
-          "line": 610,
+          "line": 596,
           "called": [
             "Fixture",
             "MockEvents",
@@ -14003,7 +13926,7 @@
         {
           "kind": "fn",
           "name": "until",
-          "line": 618,
+          "line": 604,
           "called": [
             "_"
           ]
@@ -14011,7 +13934,7 @@
         {
           "kind": "fn",
           "name": "balance",
-          "line": 628,
+          "line": 614,
           "called": [
             "Event",
             "actor",
@@ -14022,7 +13945,7 @@
         {
           "kind": "mod",
           "name": "tests",
-          "line": 639,
+          "line": 625,
           "called": [
             "Fixture",
             "Index",
@@ -14039,7 +13962,7 @@
         {
           "kind": "fn",
           "name": "cells",
-          "line": 648,
+          "line": 634,
           "called": [
             "Index",
             "KeyValuePairs",
@@ -14053,7 +13976,7 @@
         {
           "kind": "fn",
           "name": "stored",
-          "line": 655,
+          "line": 641,
           "called": [
             "Index",
             "KeyValuePairs",
@@ -14066,7 +13989,7 @@
         {
           "kind": "fn",
           "name": "seq",
-          "line": 659,
+          "line": 645,
           "called": [
             "Index",
             "index",
@@ -14077,7 +14000,7 @@
         {
           "kind": "fn",
           "name": "a_view_is_what_the_indexer_would_have",
-          "line": 666,
+          "line": 652,
           "called": [
             "actor",
             "balance",
@@ -14111,7 +14034,7 @@
         {
           "kind": "fn",
           "name": "a_changed_list_leaves_what_is_stored",
-          "line": 725,
+          "line": 711,
           "called": [
             "balance",
             "before",
@@ -14133,7 +14056,7 @@
         {
           "kind": "fn",
           "name": "a_host_behind_the_database_catches_up",
-          "line": 753,
+          "line": 739,
           "called": [
             "Marks",
             "balance",
@@ -14151,1823 +14074,7 @@
         {
           "kind": "fn",
           "name": "a_broken_stream_keeps_its_readers",
-          "line": 767,
-          "called": [
-            "Marks",
-            "balance",
-            "connected",
-            "drop",
-            "entry",
-            "host",
-            "index",
-            "marks",
-            "seq",
-            "settled",
-            "until",
-            "view"
-          ]
-        }
-      ]
-    },
-    {
-      "module": "runtime::knomosis-gateway::src::index",
-      "path": "runtime/knomosis-gateway/src/index.rs",
-      "declaration_count": 75,
-      "declarations": [
-        {
-          "kind": "const",
-          "name": "MAX_LIVE_CELLS",
-          "line": 37,
-          "called": []
-        },
-        {
-          "kind": "const",
-          "name": "RETRY",
-          "line": 41,
-          "called": []
-        },
-        {
-          "kind": "struct",
-          "name": "Marks",
-          "line": 45,
-          "called": [
-            "seq",
-            "settled"
-          ]
-        },
-        {
-          "kind": "impl",
-          "name": "std::fmt::Display for Marks",
-          "line": 55,
-          "called": [
-            "Marks"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "fmt",
-          "line": 56,
-          "called": [
-            "_",
-            "seq",
-            "settled",
-            "write"
-          ]
-        },
-        {
-          "kind": "struct",
-          "name": "Live",
-          "line": 63,
-          "called": [
-            "Marks",
-            "cells",
-            "connected",
-            "marks"
-          ]
-        },
-        {
-          "kind": "impl",
-          "name": "Live",
-          "line": 77,
-          "called": []
-        },
-        {
-          "kind": "fn",
-          "name": "new",
-          "line": 78,
-          "called": [
-            "Marks",
-            "cells",
-            "connected",
-            "marks",
-            "seq",
-            "settled"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "get",
-          "line": 94,
-          "called": [
-            "_",
-            "cells",
-            "cursor",
-            "key",
-            "seq"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "prune",
-          "line": 99,
-          "called": [
-            "_",
-            "cells",
-            "cursor",
-            "seq"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "leads_to",
-          "line": 108,
-          "called": [
-            "StorageError",
-            "StorageSnapshot",
-            "_",
-            "cells",
-            "get",
-            "key",
-            "next",
-            "range"
-          ]
-        },
-        {
-          "kind": "struct",
-          "name": "Stage",
-          "line": 123,
-          "called": [
-            "Live",
-            "StorageSnapshot",
-            "cells",
-            "cursor",
-            "live",
-            "seq"
-          ]
-        },
-        {
-          "kind": "impl",
-          "name": "StorageTransaction for Stage<'_>",
-          "line": 131,
-          "called": [
-            "Stage",
-            "StorageTransaction",
-            "_"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "put",
-          "line": 132,
-          "called": [
-            "StorageError",
-            "cells",
-            "key"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "delete",
-          "line": 137,
-          "called": [
-            "StorageError",
-            "cells",
-            "key"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "get",
-          "line": 142,
-          "called": [
-            "StorageError",
-            "_",
-            "cells",
-            "cursor",
-            "key",
-            "live"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "commit",
-          "line": 150,
-          "called": [
-            "StorageError",
-            "cells",
-            "extend",
-            "key",
-            "live",
-            "marks",
-            "seq"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "rollback",
-          "line": 161,
-          "called": [
-            "StorageError"
-          ]
-        },
-        {
-          "kind": "struct",
-          "name": "View",
-          "line": 167,
-          "called": [
-            "Live",
-            "StorageSnapshot",
-            "confirming",
-            "cursor",
-            "live"
-          ]
-        },
-        {
-          "kind": "impl",
-          "name": "View<'a>",
-          "line": 176,
-          "called": [
-            "View"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "new",
-          "line": 177,
-          "called": [
-            "Live",
-            "StorageSnapshot",
-            "confirming",
-            "cursor",
-            "live"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "confirming",
-          "line": 192,
-          "called": [
-            "get"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "note",
-          "line": 197,
-          "called": [
-            "confirming",
-            "marks",
-            "seq",
-            "set",
-            "settled"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "marks",
-          "line": 205,
-          "called": [
-            "Marks",
-            "cursor",
-            "live",
-            "max",
-            "seq",
-            "settled"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "over",
-          "line": 216,
-          "called": [
-            "KeyValuePairs",
-            "LiveRows",
-            "_",
-            "cursor",
-            "key",
-            "live",
-            "note",
-            "seq"
-          ]
-        },
-        {
-          "kind": "type",
-          "name": "LiveRows",
-          "line": 234,
-          "called": []
-        },
-        {
-          "kind": "impl",
-          "name": "StorageSnapshot for View<'_>",
-          "line": 236,
-          "called": [
-            "StorageSnapshot",
-            "View",
-            "_"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "get",
-          "line": 237,
-          "called": [
-            "StorageError",
-            "_",
-            "cursor",
-            "key",
-            "live",
-            "note",
-            "seq"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "scan",
-          "line": 248,
-          "called": [
-            "KeyValuePairs",
-            "StorageError",
-            "_",
-            "cells",
-            "key",
-            "live",
-            "over",
-            "range"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "range",
-          "line": 258,
-          "called": [
-            "KeyValuePairs",
-            "LiveRows",
-            "StorageError",
-            "_",
-            "cells",
-            "from",
-            "len",
-            "live",
-            "over",
-            "saturating_add"
-          ]
-        },
-        {
-          "kind": "enum",
-          "name": "FollowError",
-          "line": 276,
-          "called": [
-            "Indexer",
-            "IndexerError",
-            "StreamError",
-            "from"
-          ]
-        },
-        {
-          "kind": "impl",
-          "name": "From<std::io::Error> for FollowError",
-          "line": 283,
-          "called": [
-            "FollowError"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "from",
-          "line": 284,
-          "called": []
-        },
-        {
-          "kind": "impl",
-          "name": "From<StorageError> for FollowError",
-          "line": 289,
-          "called": [
-            "FollowError",
-            "StorageError"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "from",
-          "line": 290,
-          "called": [
-            "StorageError"
-          ]
-        },
-        {
-          "kind": "impl",
-          "name": "From<CursorError> for FollowError",
-          "line": 295,
-          "called": [
-            "CursorError",
-            "FollowError"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "from",
-          "line": 296,
-          "called": [
-            "CursorError"
-          ]
-        },
-        {
-          "kind": "struct",
-          "name": "Index",
-          "line": 303,
-          "called": [
-            "Live",
-            "SqliteStorage",
-            "live",
-            "open_turn",
-            "storage"
-          ]
-        },
-        {
-          "kind": "impl",
-          "name": "Index",
-          "line": 312,
-          "called": []
-        },
-        {
-          "kind": "fn",
-          "name": "new",
-          "line": 315,
-          "called": [
-            "SqliteStorage",
-            "live",
-            "marks",
-            "open_turn",
-            "storage"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "storage",
-          "line": 330,
-          "called": [
-            "SqliteStorage"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "connected",
-          "line": 336,
-          "called": [
-            "lock"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "open_turn",
-          "line": 343,
-          "called": [
-            "_",
-            "connected",
-            "lock",
-            "open"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "view",
-          "line": 356,
-          "called": [
-            "CursorError",
-            "View",
-            "_",
-            "cursor",
-            "cursor_of",
-            "lock",
-            "snapshot",
-            "storage"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "events",
-          "line": 369,
-          "called": [
-            "CursorError",
-            "EntryEvents",
-            "Marks",
-            "_",
-            "cursor",
-            "drop",
-            "live",
-            "lock",
-            "marks",
-            "read_events",
-            "view"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "wait",
-          "line": 389,
-          "called": [
-            "Live",
-            "drop",
-            "live",
-            "lock",
-            "seen"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "follow",
-          "line": 398,
-          "called": [
-            "Err",
-            "RETRY",
-            "connected",
-            "follow_stream",
-            "host",
-            "load",
-            "lock"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "follow_stream",
-          "line": 409,
-          "called": [
-            "Err",
-            "FollowError",
-            "HEAD",
-            "RETRY",
-            "Subscribe",
-            "call",
-            "cells",
-            "connected",
-            "cursor_of",
-            "events",
-            "from",
-            "has_room",
-            "host",
-            "is_empty",
-            "leads_to",
-            "live",
-            "load",
-            "lock",
-            "marks",
-            "next",
-            "next_frame",
-            "node",
-            "open_turn",
-            "prune",
-            "seq",
-            "set_open_turn",
-            "settled",
-            "snapshot",
-            "stage",
-            "storage",
-            "stream",
-            "take",
-            "turn",
-            "withdrawal"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "set_open_turn",
-          "line": 474,
-          "called": [
-            "lock",
-            "open",
-            "open_turn"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "has_room",
-          "line": 482,
-          "called": [
-            "FollowError",
-            "Live",
-            "MAX_LIVE_CELLS",
-            "cells",
-            "check",
-            "cursor",
-            "cursor_of",
-            "len",
-            "live",
-            "lock",
-            "next",
-            "prune",
-            "room",
-            "snapshot",
-            "storage"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "lock",
-          "line": 502,
-          "called": [
-            "Live",
-            "_",
-            "live"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "cursor_of",
-          "line": 508,
-          "called": [
-            "CURSOR_KEY",
-            "CursorError",
-            "StorageSnapshot",
-            "decode_cursor",
-            "get"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "stage",
-          "line": 513,
-          "called": [
-            "IndexerError",
-            "Live",
-            "Stage",
-            "StorageSnapshot",
-            "_",
-            "cells",
-            "commit",
-            "cursor",
-            "cursor_of",
-            "decode_event",
-            "event",
-            "events",
-            "live",
-            "seq",
-            "source",
-            "stage_entry"
-          ]
-        },
-        {
-          "kind": "mod",
-          "name": "testing",
-          "line": 540,
-          "called": [
-            "ReadOnlyOpenOptions",
-            "SqliteStorage"
-          ]
-        },
-        {
-          "kind": "struct",
-          "name": "Fixture",
-          "line": 554,
-          "called": [
-            "Index",
-            "SqliteStorage",
-            "index"
-          ]
-        },
-        {
-          "kind": "impl",
-          "name": "std::ops::Deref for Fixture",
-          "line": 561,
-          "called": [
-            "Fixture"
-          ]
-        },
-        {
-          "kind": "type",
-          "name": "Target",
-          "line": 562,
-          "called": [
-            "Index"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "deref",
-          "line": 563,
-          "called": [
-            "Index",
-            "index"
-          ]
-        },
-        {
-          "kind": "impl",
-          "name": "Drop for Fixture",
-          "line": 568,
-          "called": [
-            "Fixture"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "drop",
-          "line": 569,
-          "called": []
-        },
-        {
-          "kind": "impl",
-          "name": "Fixture",
-          "line": 574,
-          "called": []
-        },
-        {
-          "kind": "fn",
-          "name": "new",
-          "line": 575,
-          "called": [
-            "index",
-            "join",
-            "path",
-            "storage"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "commit",
-          "line": 591,
-          "called": [
-            "Event",
-            "apply_batch",
-            "events",
-            "indexer",
-            "seq"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "host",
-          "line": 599,
-          "called": [
-            "Fixture",
-            "MockEvents",
-            "follow",
-            "index"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "follow",
-          "line": 610,
-          "called": [
-            "Fixture",
-            "MockEvents",
-            "addr",
-            "connected",
-            "follower",
-            "host",
-            "index",
-            "until"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "until",
-          "line": 618,
-          "called": [
-            "_"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "balance",
-          "line": 628,
-          "called": [
-            "Event",
-            "actor",
-            "amount",
-            "resource"
-          ]
-        },
-        {
-          "kind": "mod",
-          "name": "tests",
-          "line": 639,
-          "called": [
-            "Fixture",
-            "Index",
-            "KeyValuePairs",
-            "Marks",
-            "Storage",
-            "StorageSnapshot",
-            "balance",
-            "follow",
-            "host",
-            "until"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "cells",
-          "line": 648,
-          "called": [
-            "Index",
-            "KeyValuePairs",
-            "_",
-            "index",
-            "key",
-            "scan",
-            "view"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "stored",
-          "line": 655,
-          "called": [
-            "Index",
-            "KeyValuePairs",
-            "index",
-            "scan",
-            "snapshot",
-            "storage"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "seq",
-          "line": 659,
-          "called": [
-            "Index",
-            "index",
-            "marks",
-            "view"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "a_view_is_what_the_indexer_would_have",
-          "line": 666,
-          "called": [
-            "actor",
-            "balance",
-            "balance_key",
-            "before",
-            "cells",
-            "commit",
-            "confirming",
-            "drop",
-            "entries",
-            "entry",
-            "events",
-            "get",
-            "host",
-            "is_empty",
-            "key",
-            "live",
-            "lock",
-            "marks",
-            "range",
-            "scan",
-            "seq",
-            "settle",
-            "settled",
-            "stored",
-            "to_be_bytes",
-            "until",
-            "view"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "a_changed_list_leaves_what_is_stored",
-          "line": 725,
-          "called": [
-            "balance",
-            "before",
-            "cells",
-            "commit",
-            "entry",
-            "follow",
-            "host",
-            "index",
-            "marks",
-            "replace",
-            "seq",
-            "settle",
-            "stored",
-            "until",
-            "view"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "a_host_behind_the_database_catches_up",
           "line": 753,
-          "called": [
-            "Marks",
-            "balance",
-            "commit",
-            "entry",
-            "host",
-            "index",
-            "marks",
-            "seq",
-            "settled",
-            "until",
-            "view"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "a_broken_stream_keeps_its_readers",
-          "line": 767,
-          "called": [
-            "Marks",
-            "balance",
-            "connected",
-            "drop",
-            "entry",
-            "host",
-            "index",
-            "marks",
-            "seq",
-            "settled",
-            "until",
-            "view"
-          ]
-        }
-      ]
-    },
-    {
-      "module": "runtime::knomosis-gateway::src::index",
-      "path": "runtime/knomosis-gateway/src/index.rs",
-      "declaration_count": 75,
-      "declarations": [
-        {
-          "kind": "const",
-          "name": "MAX_LIVE_CELLS",
-          "line": 37,
-          "called": []
-        },
-        {
-          "kind": "const",
-          "name": "RETRY",
-          "line": 41,
-          "called": []
-        },
-        {
-          "kind": "struct",
-          "name": "Marks",
-          "line": 45,
-          "called": [
-            "seq",
-            "settled"
-          ]
-        },
-        {
-          "kind": "impl",
-          "name": "std::fmt::Display for Marks",
-          "line": 55,
-          "called": [
-            "Marks"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "fmt",
-          "line": 56,
-          "called": [
-            "_",
-            "seq",
-            "settled",
-            "write"
-          ]
-        },
-        {
-          "kind": "struct",
-          "name": "Live",
-          "line": 63,
-          "called": [
-            "Marks",
-            "cells",
-            "connected",
-            "marks"
-          ]
-        },
-        {
-          "kind": "impl",
-          "name": "Live",
-          "line": 77,
-          "called": []
-        },
-        {
-          "kind": "fn",
-          "name": "new",
-          "line": 78,
-          "called": [
-            "Marks",
-            "cells",
-            "connected",
-            "marks",
-            "seq",
-            "settled"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "get",
-          "line": 94,
-          "called": [
-            "_",
-            "cells",
-            "cursor",
-            "key",
-            "seq"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "prune",
-          "line": 99,
-          "called": [
-            "_",
-            "cells",
-            "cursor",
-            "seq"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "leads_to",
-          "line": 108,
-          "called": [
-            "StorageError",
-            "StorageSnapshot",
-            "_",
-            "cells",
-            "get",
-            "key",
-            "next",
-            "range"
-          ]
-        },
-        {
-          "kind": "struct",
-          "name": "Stage",
-          "line": 123,
-          "called": [
-            "Live",
-            "StorageSnapshot",
-            "cells",
-            "cursor",
-            "live",
-            "seq"
-          ]
-        },
-        {
-          "kind": "impl",
-          "name": "StorageTransaction for Stage<'_>",
-          "line": 131,
-          "called": [
-            "Stage",
-            "StorageTransaction",
-            "_"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "put",
-          "line": 132,
-          "called": [
-            "StorageError",
-            "cells",
-            "key"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "delete",
-          "line": 137,
-          "called": [
-            "StorageError",
-            "cells",
-            "key"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "get",
-          "line": 142,
-          "called": [
-            "StorageError",
-            "_",
-            "cells",
-            "cursor",
-            "key",
-            "live"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "commit",
-          "line": 150,
-          "called": [
-            "StorageError",
-            "cells",
-            "extend",
-            "key",
-            "live",
-            "marks",
-            "seq"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "rollback",
-          "line": 161,
-          "called": [
-            "StorageError"
-          ]
-        },
-        {
-          "kind": "struct",
-          "name": "View",
-          "line": 167,
-          "called": [
-            "Live",
-            "StorageSnapshot",
-            "confirming",
-            "cursor",
-            "live"
-          ]
-        },
-        {
-          "kind": "impl",
-          "name": "View<'a>",
-          "line": 176,
-          "called": [
-            "View"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "new",
-          "line": 177,
-          "called": [
-            "Live",
-            "StorageSnapshot",
-            "confirming",
-            "cursor",
-            "live"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "confirming",
-          "line": 192,
-          "called": [
-            "get"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "note",
-          "line": 197,
-          "called": [
-            "confirming",
-            "marks",
-            "seq",
-            "set",
-            "settled"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "marks",
-          "line": 205,
-          "called": [
-            "Marks",
-            "cursor",
-            "live",
-            "max",
-            "seq",
-            "settled"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "over",
-          "line": 216,
-          "called": [
-            "KeyValuePairs",
-            "LiveRows",
-            "_",
-            "cursor",
-            "key",
-            "live",
-            "note",
-            "seq"
-          ]
-        },
-        {
-          "kind": "type",
-          "name": "LiveRows",
-          "line": 234,
-          "called": []
-        },
-        {
-          "kind": "impl",
-          "name": "StorageSnapshot for View<'_>",
-          "line": 236,
-          "called": [
-            "StorageSnapshot",
-            "View",
-            "_"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "get",
-          "line": 237,
-          "called": [
-            "StorageError",
-            "_",
-            "cursor",
-            "key",
-            "live",
-            "note",
-            "seq"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "scan",
-          "line": 248,
-          "called": [
-            "KeyValuePairs",
-            "StorageError",
-            "_",
-            "cells",
-            "key",
-            "live",
-            "over",
-            "range"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "range",
-          "line": 258,
-          "called": [
-            "KeyValuePairs",
-            "LiveRows",
-            "StorageError",
-            "_",
-            "cells",
-            "from",
-            "len",
-            "live",
-            "over",
-            "saturating_add"
-          ]
-        },
-        {
-          "kind": "enum",
-          "name": "FollowError",
-          "line": 276,
-          "called": [
-            "Indexer",
-            "IndexerError",
-            "StreamError",
-            "from"
-          ]
-        },
-        {
-          "kind": "impl",
-          "name": "From<std::io::Error> for FollowError",
-          "line": 283,
-          "called": [
-            "FollowError"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "from",
-          "line": 284,
-          "called": []
-        },
-        {
-          "kind": "impl",
-          "name": "From<StorageError> for FollowError",
-          "line": 289,
-          "called": [
-            "FollowError",
-            "StorageError"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "from",
-          "line": 290,
-          "called": [
-            "StorageError"
-          ]
-        },
-        {
-          "kind": "impl",
-          "name": "From<CursorError> for FollowError",
-          "line": 295,
-          "called": [
-            "CursorError",
-            "FollowError"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "from",
-          "line": 296,
-          "called": [
-            "CursorError"
-          ]
-        },
-        {
-          "kind": "struct",
-          "name": "Index",
-          "line": 303,
-          "called": [
-            "Live",
-            "SqliteStorage",
-            "live",
-            "open_turn",
-            "storage"
-          ]
-        },
-        {
-          "kind": "impl",
-          "name": "Index",
-          "line": 312,
-          "called": []
-        },
-        {
-          "kind": "fn",
-          "name": "new",
-          "line": 315,
-          "called": [
-            "SqliteStorage",
-            "live",
-            "marks",
-            "open_turn",
-            "storage"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "storage",
-          "line": 330,
-          "called": [
-            "SqliteStorage"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "connected",
-          "line": 336,
-          "called": [
-            "lock"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "open_turn",
-          "line": 343,
-          "called": [
-            "_",
-            "connected",
-            "lock",
-            "open"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "view",
-          "line": 356,
-          "called": [
-            "CursorError",
-            "View",
-            "_",
-            "cursor",
-            "cursor_of",
-            "lock",
-            "snapshot",
-            "storage"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "events",
-          "line": 369,
-          "called": [
-            "CursorError",
-            "EntryEvents",
-            "Marks",
-            "_",
-            "cursor",
-            "drop",
-            "live",
-            "lock",
-            "marks",
-            "read_events",
-            "view"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "wait",
-          "line": 389,
-          "called": [
-            "Live",
-            "drop",
-            "live",
-            "lock",
-            "seen"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "follow",
-          "line": 398,
-          "called": [
-            "Err",
-            "RETRY",
-            "connected",
-            "follow_stream",
-            "host",
-            "load",
-            "lock"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "follow_stream",
-          "line": 409,
-          "called": [
-            "Err",
-            "FollowError",
-            "HEAD",
-            "RETRY",
-            "Subscribe",
-            "call",
-            "cells",
-            "connected",
-            "cursor_of",
-            "events",
-            "from",
-            "has_room",
-            "host",
-            "is_empty",
-            "leads_to",
-            "live",
-            "load",
-            "lock",
-            "marks",
-            "next",
-            "next_frame",
-            "node",
-            "open_turn",
-            "prune",
-            "seq",
-            "set_open_turn",
-            "settled",
-            "snapshot",
-            "stage",
-            "storage",
-            "stream",
-            "take",
-            "turn",
-            "withdrawal"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "set_open_turn",
-          "line": 474,
-          "called": [
-            "lock",
-            "open",
-            "open_turn"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "has_room",
-          "line": 482,
-          "called": [
-            "FollowError",
-            "Live",
-            "MAX_LIVE_CELLS",
-            "cells",
-            "check",
-            "cursor",
-            "cursor_of",
-            "len",
-            "live",
-            "lock",
-            "next",
-            "prune",
-            "room",
-            "snapshot",
-            "storage"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "lock",
-          "line": 502,
-          "called": [
-            "Live",
-            "_",
-            "live"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "cursor_of",
-          "line": 508,
-          "called": [
-            "CURSOR_KEY",
-            "CursorError",
-            "StorageSnapshot",
-            "decode_cursor",
-            "get"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "stage",
-          "line": 513,
-          "called": [
-            "IndexerError",
-            "Live",
-            "Stage",
-            "StorageSnapshot",
-            "_",
-            "cells",
-            "commit",
-            "cursor",
-            "cursor_of",
-            "decode_event",
-            "event",
-            "events",
-            "live",
-            "seq",
-            "source",
-            "stage_entry"
-          ]
-        },
-        {
-          "kind": "mod",
-          "name": "testing",
-          "line": 540,
-          "called": [
-            "ReadOnlyOpenOptions",
-            "SqliteStorage"
-          ]
-        },
-        {
-          "kind": "struct",
-          "name": "Fixture",
-          "line": 554,
-          "called": [
-            "Index",
-            "SqliteStorage",
-            "index"
-          ]
-        },
-        {
-          "kind": "impl",
-          "name": "std::ops::Deref for Fixture",
-          "line": 561,
-          "called": [
-            "Fixture"
-          ]
-        },
-        {
-          "kind": "type",
-          "name": "Target",
-          "line": 562,
-          "called": [
-            "Index"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "deref",
-          "line": 563,
-          "called": [
-            "Index",
-            "index"
-          ]
-        },
-        {
-          "kind": "impl",
-          "name": "Drop for Fixture",
-          "line": 568,
-          "called": [
-            "Fixture"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "drop",
-          "line": 569,
-          "called": []
-        },
-        {
-          "kind": "impl",
-          "name": "Fixture",
-          "line": 574,
-          "called": []
-        },
-        {
-          "kind": "fn",
-          "name": "new",
-          "line": 575,
-          "called": [
-            "index",
-            "join",
-            "path",
-            "storage"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "commit",
-          "line": 591,
-          "called": [
-            "Event",
-            "apply_batch",
-            "events",
-            "indexer",
-            "seq"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "host",
-          "line": 599,
-          "called": [
-            "Fixture",
-            "MockEvents",
-            "follow",
-            "index"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "follow",
-          "line": 610,
-          "called": [
-            "Fixture",
-            "MockEvents",
-            "addr",
-            "connected",
-            "follower",
-            "host",
-            "index",
-            "until"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "until",
-          "line": 618,
-          "called": [
-            "_"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "balance",
-          "line": 628,
-          "called": [
-            "Event",
-            "actor",
-            "amount",
-            "resource"
-          ]
-        },
-        {
-          "kind": "mod",
-          "name": "tests",
-          "line": 639,
-          "called": [
-            "Fixture",
-            "Index",
-            "KeyValuePairs",
-            "Marks",
-            "Storage",
-            "StorageSnapshot",
-            "balance",
-            "follow",
-            "host",
-            "until"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "cells",
-          "line": 648,
-          "called": [
-            "Index",
-            "KeyValuePairs",
-            "_",
-            "index",
-            "key",
-            "scan",
-            "view"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "stored",
-          "line": 655,
-          "called": [
-            "Index",
-            "KeyValuePairs",
-            "index",
-            "scan",
-            "snapshot",
-            "storage"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "seq",
-          "line": 659,
-          "called": [
-            "Index",
-            "index",
-            "marks",
-            "view"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "a_view_is_what_the_indexer_would_have",
-          "line": 666,
-          "called": [
-            "actor",
-            "balance",
-            "balance_key",
-            "before",
-            "cells",
-            "commit",
-            "confirming",
-            "drop",
-            "entries",
-            "entry",
-            "events",
-            "get",
-            "host",
-            "is_empty",
-            "key",
-            "live",
-            "lock",
-            "marks",
-            "range",
-            "scan",
-            "seq",
-            "settle",
-            "settled",
-            "stored",
-            "to_be_bytes",
-            "until",
-            "view"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "a_changed_list_leaves_what_is_stored",
-          "line": 725,
-          "called": [
-            "balance",
-            "before",
-            "cells",
-            "commit",
-            "entry",
-            "follow",
-            "host",
-            "index",
-            "marks",
-            "replace",
-            "seq",
-            "settle",
-            "stored",
-            "until",
-            "view"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "a_host_behind_the_database_catches_up",
-          "line": 753,
-          "called": [
-            "Marks",
-            "balance",
-            "commit",
-            "entry",
-            "host",
-            "index",
-            "marks",
-            "seq",
-            "settled",
-            "until",
-            "view"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "a_broken_stream_keeps_its_readers",
-          "line": 767,
           "called": [
             "Marks",
             "balance",
@@ -15988,7 +14095,7 @@
     {
       "module": "runtime::knomosis-gateway::src::lib",
       "path": "runtime/knomosis-gateway/src/lib.rs",
-      "declaration_count": 23,
+      "declaration_count": 22,
       "declarations": [
         {
           "kind": "const",
@@ -16064,56 +14171,50 @@
         },
         {
           "kind": "mod",
-          "name": "mock_l1",
+          "name": "observability",
           "line": 77,
           "called": []
         },
         {
           "kind": "mod",
-          "name": "observability",
+          "name": "problem",
           "line": 78,
           "called": []
         },
         {
           "kind": "mod",
-          "name": "problem",
+          "name": "rate_limit",
           "line": 79,
           "called": []
         },
         {
           "kind": "mod",
-          "name": "rate_limit",
+          "name": "reads",
           "line": 80,
           "called": []
         },
         {
           "kind": "mod",
-          "name": "reads",
+          "name": "state",
           "line": 81,
           "called": []
         },
         {
           "kind": "mod",
-          "name": "state",
+          "name": "submit",
           "line": 82,
           "called": []
         },
         {
           "kind": "mod",
-          "name": "submit",
+          "name": "system",
           "line": 83,
           "called": []
         },
         {
           "kind": "mod",
-          "name": "system",
-          "line": 84,
-          "called": []
-        },
-        {
-          "kind": "mod",
           "name": "tests",
-          "line": 87,
+          "line": 86,
           "called": [
             "GATEWAY_IDENTIFIER",
             "VERSION"
@@ -16122,7 +14223,7 @@
         {
           "kind": "fn",
           "name": "identifier_constant",
-          "line": 92,
+          "line": 91,
           "called": [
             "GATEWAY_IDENTIFIER"
           ]
@@ -16130,7 +14231,7 @@
         {
           "kind": "fn",
           "name": "version_constant_non_empty",
-          "line": 99,
+          "line": 98,
           "called": [
             "VERSION",
             "next"
@@ -16390,119 +14491,6 @@
             "join",
             "log",
             "take"
-          ]
-        }
-      ]
-    },
-    {
-      "module": "runtime::knomosis-gateway::src::mock_l1",
-      "path": "runtime/knomosis-gateway/src/mock_l1.rs",
-      "declaration_count": 9,
-      "declarations": [
-        {
-          "kind": "const",
-          "name": "INBOX",
-          "line": 24,
-          "called": [
-            "Address"
-          ]
-        },
-        {
-          "kind": "const",
-          "name": "MAX_REQUEST_BYTES",
-          "line": 27,
-          "called": []
-        },
-        {
-          "kind": "struct",
-          "name": "MockL1",
-          "line": 31,
-          "called": [
-            "Accounts",
-            "accounts",
-            "stop"
-          ]
-        },
-        {
-          "kind": "impl",
-          "name": "MockL1",
-          "line": 37,
-          "called": []
-        },
-        {
-          "kind": "fn",
-          "name": "start",
-          "line": 44,
-          "called": [
-            "Accounts",
-            "Address",
-            "INBOX",
-            "_",
-            "accounts",
-            "answer",
-            "inbox",
-            "listener",
-            "load",
-            "local_addr",
-            "name",
-            "rpc",
-            "stop"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "accounts",
-          "line": 70,
-          "called": [
-            "Accounts"
-          ]
-        },
-        {
-          "kind": "impl",
-          "name": "Drop for MockL1",
-          "line": 75,
-          "called": [
-            "MockL1"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "drop",
-          "line": 76,
-          "called": [
-            "_",
-            "accounts",
-            "join",
-            "of",
-            "stop",
-            "take"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "answer",
-          "line": 87,
-          "called": [
-            "Address",
-            "MAX_REQUEST_BYTES",
-            "Value",
-            "_",
-            "account",
-            "as_str",
-            "asked",
-            "body",
-            "call",
-            "call_data",
-            "find",
-            "hex",
-            "is_empty",
-            "length",
-            "parse",
-            "read_line",
-            "request",
-            "take",
-            "word",
-            "write"
           ]
         }
       ]
@@ -16806,7 +14794,7 @@
         {
           "kind": "fn",
           "name": "actor_account",
-          "line": 29,
+          "line": 27,
           "called": [
             "Index",
             "RouteOutcome",
@@ -16820,28 +14808,27 @@
         {
           "kind": "fn",
           "name": "address_account",
-          "line": 36,
+          "line": 34,
           "called": [
-            "Accounts",
             "Err",
             "Index",
             "RouteOutcome",
+            "_",
             "absent",
-            "accounts",
-            "actor",
-            "actor_account",
+            "account",
             "address",
+            "address_key",
+            "cell",
             "hex",
             "index",
-            "into_outcome",
-            "of",
-            "with_detail"
+            "u64_cell",
+            "view"
           ]
         },
         {
           "kind": "fn",
           "name": "account",
-          "line": 60,
+          "line": 48,
           "called": [
             "RouteOutcome",
             "StorageSnapshot",
@@ -16860,10 +14847,11 @@
         {
           "kind": "mod",
           "name": "tests",
-          "line": 70,
+          "line": 58,
           "called": [
             "actor_account",
             "address_account",
+            "address_key",
             "body",
             "index",
             "nonce_key",
@@ -16873,23 +14861,20 @@
         {
           "kind": "const",
           "name": "KEY",
-          "line": 78,
+          "line": 65,
           "called": []
         },
         {
           "kind": "fn",
           "name": "an_address_finds_its_account_and_who_signs_for_it",
-          "line": 85,
+          "line": 72,
           "called": [
             "KEY",
             "account",
-            "accounts",
             "actor_account",
-            "address",
             "address_account",
-            "ask",
+            "address_key",
             "body",
-            "drop",
             "index",
             "json",
             "nonce_key",
@@ -17351,7 +15336,7 @@
         {
           "kind": "fn",
           "name": "room_view",
-          "line": 29,
+          "line": 28,
           "called": [
             "Index",
             "RouteOutcome",
@@ -17374,11 +15359,10 @@
         {
           "kind": "fn",
           "name": "proposal_view",
-          "line": 48,
+          "line": 47,
           "called": [
             "Index",
             "RouteOutcome",
-            "_",
             "absent",
             "bytes",
             "cell",
@@ -17387,9 +15371,6 @@
             "index",
             "json",
             "marks",
-            "max",
-            "open",
-            "open_turn",
             "opened",
             "proposal_key",
             "read_failed",
@@ -17397,7 +15378,6 @@
             "room",
             "rule",
             "seq",
-            "turn",
             "turn_of",
             "view",
             "vote_rule"
@@ -17406,7 +15386,7 @@
         {
           "kind": "mod",
           "name": "tests",
-          "line": 75,
+          "line": 73,
           "called": [
             "Charter",
             "Effect",
@@ -17427,7 +15407,7 @@
         {
           "kind": "const",
           "name": "RULE",
-          "line": 88,
+          "line": 82,
           "called": [
             "VoteRule"
           ]
@@ -17435,27 +15415,21 @@
         {
           "kind": "fn",
           "name": "a_room_and_its_proposal_render_the_contract_shapes",
-          "line": 98,
+          "line": 92,
           "called": [
             "Charter",
             "Proposal",
             "RULE",
             "Room",
             "VoteRule",
-            "addr",
             "amount",
             "body",
             "charter",
             "effect",
             "encode_proposal",
             "encode_room",
-            "follow",
-            "follower",
-            "host",
             "index",
             "json",
-            "open",
-            "open_turn",
             "opened",
             "proposal_key",
             "proposal_view",
@@ -17465,9 +15439,7 @@
             "room",
             "room_key",
             "room_view",
-            "rule",
-            "settle",
-            "until"
+            "rule"
           ]
         }
       ]
@@ -19075,7 +17047,6 @@
             "body",
             "index",
             "into_outcome",
-            "open",
             "open_turn",
             "state",
             "turn",
@@ -19085,7 +17056,7 @@
         {
           "kind": "struct",
           "name": "ReadinessCache",
-          "line": 186,
+          "line": 185,
           "called": [
             "CachedReadiness",
             "sample"
@@ -19094,7 +17065,7 @@
         {
           "kind": "struct",
           "name": "CachedReadiness",
-          "line": 197,
+          "line": 196,
           "called": [
             "events",
             "host",
@@ -19104,13 +17075,13 @@
         {
           "kind": "impl",
           "name": "ReadinessCache",
-          "line": 204,
+          "line": 203,
           "called": []
         },
         {
           "kind": "fn",
           "name": "read",
-          "line": 208,
+          "line": 207,
           "called": [
             "CachedReadiness",
             "Err",
@@ -19121,7 +17092,7 @@
         {
           "kind": "fn",
           "name": "write",
-          "line": 216,
+          "line": 215,
           "called": [
             "CachedReadiness",
             "Err",
@@ -19132,7 +17103,7 @@
         {
           "kind": "fn",
           "name": "sample",
-          "line": 240,
+          "line": 239,
           "called": [
             "CachedReadiness",
             "Err",
@@ -19145,7 +17116,7 @@
         {
           "kind": "struct",
           "name": "ReadinessDto",
-          "line": 301,
+          "line": 300,
           "called": [
             "events",
             "host",
@@ -19156,7 +17127,7 @@
         {
           "kind": "fn",
           "name": "readyz",
-          "line": 312,
+          "line": 311,
           "called": [
             "AppState",
             "CachedReadiness",
@@ -19179,7 +17150,7 @@
         {
           "kind": "fn",
           "name": "probe_indexer",
-          "line": 335,
+          "line": 334,
           "called": [
             "AppState",
             "index",
@@ -19191,7 +17162,7 @@
         {
           "kind": "fn",
           "name": "probe_events",
-          "line": 344,
+          "line": 343,
           "called": [
             "AppState",
             "config",
@@ -19203,7 +17174,7 @@
         {
           "kind": "fn",
           "name": "probe_tcp",
-          "line": 352,
+          "line": 351,
           "called": [
             "READINESS_PROBE_TIMEOUT",
             "addr"
@@ -19212,7 +17183,7 @@
         {
           "kind": "fn",
           "name": "read_failed",
-          "line": 360,
+          "line": 359,
           "called": [
             "RouteOutcome",
             "into_outcome",
@@ -19222,7 +17193,7 @@
         {
           "kind": "mod",
           "name": "tests",
-          "line": 367,
+          "line": 366,
           "called": [
             "CONTRACT_VERSION",
             "CURSOR_KEY",
@@ -19236,7 +17207,7 @@
         {
           "kind": "fn",
           "name": "seeded_indexer",
-          "line": 380,
+          "line": 379,
           "called": [
             "CURSOR_KEY",
             "INDEXER_IDENTIFIER",
@@ -19252,7 +17223,7 @@
         {
           "kind": "fn",
           "name": "info_reports_config_and_protocol_versions",
-          "line": 390,
+          "line": 389,
           "called": [
             "CONTRACT_VERSION",
             "body",
@@ -19266,7 +17237,7 @@
         {
           "kind": "fn",
           "name": "info_without_indexer_reports_zero_seq_and_finalized_default",
-          "line": 414,
+          "line": 413,
           "called": [
             "body",
             "drop",
@@ -19277,7 +17248,7 @@
         {
           "kind": "fn",
           "name": "readyz_with_no_upstreams_is_ready",
-          "line": 426,
+          "line": 425,
           "called": [
             "body",
             "drop",
@@ -19288,7 +17259,7 @@
         {
           "kind": "fn",
           "name": "readyz_probes_configured_indexer",
-          "line": 441,
+          "line": 440,
           "called": [
             "body",
             "drop",
@@ -19301,7 +17272,7 @@
         {
           "kind": "fn",
           "name": "a_probe_in_flight_does_not_block_other_callers",
-          "line": 469,
+          "line": 468,
           "called": [
             "READINESS_CACHE_TTL",
             "_",
@@ -19319,7 +17290,7 @@
         {
           "kind": "fn",
           "name": "readyz_probes_are_coalesced_within_the_ttl",
-          "line": 546,
+          "line": 545,
           "called": [
             "_",
             "accepted",
@@ -19333,7 +17304,7 @@
         {
           "kind": "fn",
           "name": "readyz_reprobes_after_the_ttl_expires",
-          "line": 577,
+          "line": 576,
           "called": [
             "READINESS_CACHE_TTL",
             "_",
@@ -19348,7 +17319,7 @@
         {
           "kind": "fn",
           "name": "readyz_live_host_probe_succeeds_dead_one_fails",
-          "line": 598,
+          "line": 597,
           "called": [
             "body",
             "drop",
@@ -19362,7 +17333,7 @@
         {
           "kind": "fn",
           "name": "contract_version_matches_openapi_document",
-          "line": 639,
+          "line": 638,
           "called": [
             "CONTRACT_VERSION",
             "is_empty",
@@ -19605,7 +17576,6 @@
             "INDEXER_IDENTIFIER",
             "SseConfig",
             "TOKEN",
-            "accounts",
             "addr",
             "balance_key",
             "budget_key",
@@ -19626,7 +17596,7 @@
         {
           "kind": "struct",
           "name": "Resp",
-          "line": 191,
+          "line": 190,
           "called": [
             "body"
           ]
@@ -19634,13 +17604,13 @@
         {
           "kind": "impl",
           "name": "Resp",
-          "line": 197,
+          "line": 196,
           "called": []
         },
         {
           "kind": "fn",
           "name": "header",
-          "line": 199,
+          "line": 198,
           "called": [
             "_",
             "as_str",
@@ -19651,7 +17621,7 @@
         {
           "kind": "fn",
           "name": "json",
-          "line": 207,
+          "line": 206,
           "called": [
             "body"
           ]
@@ -19659,7 +17629,7 @@
         {
           "kind": "fn",
           "name": "http_get",
-          "line": 219,
+          "line": 218,
           "called": [
             "Resp",
             "_",
@@ -19676,7 +17646,7 @@
         {
           "kind": "fn",
           "name": "http_post",
-          "line": 237,
+          "line": 236,
           "called": [
             "Resp",
             "addr",
@@ -19688,7 +17658,7 @@
         {
           "kind": "fn",
           "name": "http_post_idem",
-          "line": 248,
+          "line": 247,
           "called": [
             "Resp",
             "addr",
@@ -19700,7 +17670,7 @@
         {
           "kind": "fn",
           "name": "http_post_full",
-          "line": 261,
+          "line": 260,
           "called": [
             "Resp",
             "_",
@@ -19719,7 +17689,7 @@
         {
           "kind": "fn",
           "name": "read_http_response",
-          "line": 293,
+          "line": 292,
           "called": [
             "Err",
             "Resp",
@@ -19732,7 +17702,7 @@
         {
           "kind": "fn",
           "name": "try_parse",
-          "line": 311,
+          "line": 310,
           "called": [
             "Resp",
             "_",
@@ -19749,7 +17719,7 @@
         {
           "kind": "fn",
           "name": "get",
-          "line": 342,
+          "line": 341,
           "called": [
             "Resp",
             "TOKEN",
@@ -19761,7 +17731,7 @@
         {
           "kind": "fn",
           "name": "balance_list_endpoint_serves_contract_json",
-          "line": 347,
+          "line": 346,
           "called": [
             "addr",
             "as_str",
@@ -19777,7 +17747,7 @@
         {
           "kind": "fn",
           "name": "single_balance_and_budget_and_pool_endpoints",
-          "line": 367,
+          "line": 366,
           "called": [
             "addr",
             "get",
@@ -19789,7 +17759,7 @@
         {
           "kind": "fn",
           "name": "etag_revalidation_returns_304",
-          "line": 388,
+          "line": 387,
           "called": [
             "TOKEN",
             "addr",
@@ -19805,7 +17775,7 @@
         {
           "kind": "fn",
           "name": "auth_gate_enforced_on_reads",
-          "line": 414,
+          "line": 413,
           "called": [
             "addr",
             "http_get",
@@ -19815,7 +17785,7 @@
         {
           "kind": "fn",
           "name": "concurrent_writer_keeps_reads_well_formed_and_monotonic",
-          "line": 443,
+          "line": 442,
           "called": [
             "CURSOR_KEY",
             "_",
@@ -19842,7 +17812,7 @@
         {
           "kind": "struct",
           "name": "MockHost",
-          "line": 496,
+          "line": 495,
           "called": [
             "addr",
             "handle",
@@ -19852,13 +17822,13 @@
         {
           "kind": "impl",
           "name": "MockHost",
-          "line": 503,
+          "line": 502,
           "called": []
         },
         {
           "kind": "fn",
           "name": "start",
-          "line": 504,
+          "line": 503,
           "called": [
             "Err",
             "Verdict",
@@ -19881,7 +17851,7 @@
         {
           "kind": "impl",
           "name": "Drop for MockHost",
-          "line": 556,
+          "line": 555,
           "called": [
             "MockHost"
           ]
@@ -19889,7 +17859,7 @@
         {
           "kind": "fn",
           "name": "drop",
-          "line": 557,
+          "line": 556,
           "called": [
             "_",
             "handle",
@@ -19901,7 +17871,7 @@
         {
           "kind": "fn",
           "name": "submit_octet_stream_round_trips_to_host",
-          "line": 566,
+          "line": 565,
           "called": [
             "TOKEN",
             "addr",
@@ -19914,7 +17884,7 @@
         {
           "kind": "fn",
           "name": "submit_json_base64_round_trips_and_maps_not_admissible",
-          "line": 585,
+          "line": 584,
           "called": [
             "TOKEN",
             "addr",
@@ -19928,7 +17898,7 @@
         {
           "kind": "fn",
           "name": "submit_without_host_is_503",
-          "line": 600,
+          "line": 599,
           "called": [
             "TOKEN",
             "addr",
@@ -19939,7 +17909,7 @@
         {
           "kind": "fn",
           "name": "submit_unsupported_content_type_is_415",
-          "line": 614,
+          "line": 613,
           "called": [
             "TOKEN",
             "addr",
@@ -19951,7 +17921,7 @@
         {
           "kind": "fn",
           "name": "submit_oversize_body_is_413",
-          "line": 622,
+          "line": 621,
           "called": [
             "TOKEN",
             "addr",
@@ -19965,7 +17935,7 @@
         {
           "kind": "fn",
           "name": "submit_requires_auth",
-          "line": 644,
+          "line": 643,
           "called": [
             "addr",
             "http_post",
@@ -19976,7 +17946,7 @@
         {
           "kind": "fn",
           "name": "idempotency_key_replays_cached_response_without_resubmit",
-          "line": 659,
+          "line": 658,
           "called": [
             "TOKEN",
             "addr",
@@ -19991,7 +17961,7 @@
         {
           "kind": "fn",
           "name": "a_reused_idempotency_key_with_a_different_body_is_refused",
-          "line": 700,
+          "line": 699,
           "called": [
             "TOKEN",
             "addr",
@@ -20006,7 +17976,7 @@
         {
           "kind": "fn",
           "name": "rate_limit_returns_429_with_retry_after",
-          "line": 743,
+          "line": 742,
           "called": [
             "_",
             "addr",
@@ -20022,7 +17992,7 @@
         {
           "kind": "fn",
           "name": "balance",
-          "line": 773,
+          "line": 772,
           "called": [
             "Event",
             "actor",
@@ -20033,7 +18003,7 @@
         {
           "kind": "fn",
           "name": "limits_follow_the_open_turn",
-          "line": 785,
+          "line": 784,
           "called": [
             "addr",
             "answer",
@@ -20047,7 +18017,7 @@
         {
           "kind": "fn",
           "name": "final_events_are_paged_and_live_ones_read",
-          "line": 814,
+          "line": 807,
           "called": [
             "addr",
             "apply_batch",
@@ -20068,7 +18038,7 @@
         {
           "kind": "fn",
           "name": "events_require_auth_and_validate_the_query",
-          "line": 846,
+          "line": 839,
           "called": [
             "addr",
             "get",
@@ -20080,7 +18050,7 @@
         {
           "kind": "fn",
           "name": "event_stream_follows_the_log",
-          "line": 858,
+          "line": 851,
           "called": [
             "addr",
             "balance",
@@ -20100,7 +18070,7 @@
         {
           "kind": "fn",
           "name": "event_stream_without_upstream_is_503",
-          "line": 901,
+          "line": 894,
           "called": [
             "addr",
             "body",
@@ -20113,7 +18083,7 @@
         {
           "kind": "fn",
           "name": "responses_carry_a_request_id_and_problem_instance",
-          "line": 911,
+          "line": 904,
           "called": [
             "addr",
             "get",
@@ -20126,7 +18096,7 @@
         {
           "kind": "fn",
           "name": "open_sse_stream",
-          "line": 933,
+          "line": 926,
           "called": [
             "addr",
             "as_bytes",
@@ -20138,7 +18108,7 @@
         {
           "kind": "fn",
           "name": "read_until",
-          "line": 948,
+          "line": 941,
           "called": [
             "Err",
             "_",
@@ -20150,7 +18120,7 @@
         {
           "kind": "fn",
           "name": "active_streams",
-          "line": 967,
+          "line": 960,
           "called": [
             "Harness",
             "load",
@@ -20160,7 +18130,7 @@
         {
           "kind": "fn",
           "name": "repeated_stream_open_close_releases_every_slot_no_leak",
-          "line": 972,
+          "line": 965,
           "called": [
             "SseConfig",
             "_",
@@ -20244,7 +18214,6 @@
           "called": [
             "AppState",
             "TEST_TOKEN",
-            "accounts",
             "dev",
             "join",
             "parse",
@@ -20256,7 +18225,7 @@
         {
           "kind": "fn",
           "name": "healthz_returns_200",
-          "line": 108,
+          "line": 107,
           "called": [
             "fetch"
           ]
@@ -20264,7 +18233,7 @@
         {
           "kind": "fn",
           "name": "info_returns_json",
-          "line": 121,
+          "line": 120,
           "called": [
             "one_shot_get"
           ]
@@ -20272,7 +18241,7 @@
         {
           "kind": "fn",
           "name": "readyz_returns_json_ready",
-          "line": 136,
+          "line": 135,
           "called": [
             "fetch"
           ]
@@ -20280,7 +18249,7 @@
         {
           "kind": "fn",
           "name": "protected_endpoint_without_token_is_401",
-          "line": 153,
+          "line": 152,
           "called": [
             "fetch"
           ]
@@ -20288,7 +18257,7 @@
         {
           "kind": "fn",
           "name": "protected_endpoint_with_wrong_token_is_403",
-          "line": 171,
+          "line": 170,
           "called": [
             "fetch"
           ]
@@ -20296,7 +18265,7 @@
         {
           "kind": "fn",
           "name": "unknown_path_returns_404",
-          "line": 182,
+          "line": 181,
           "called": [
             "one_shot_get"
           ]
@@ -20304,7 +18273,7 @@
         {
           "kind": "fn",
           "name": "unauthenticated_post_with_body_is_denied_before_the_body_and_closes",
-          "line": 191,
+          "line": 190,
           "called": [
             "addr",
             "as_bytes",
@@ -20319,7 +18288,7 @@
         {
           "kind": "fn",
           "name": "head_returns_headers_with_no_body",
-          "line": 216,
+          "line": 215,
           "called": [
             "addr",
             "as_bytes",
@@ -20337,7 +18306,7 @@
         {
           "kind": "fn",
           "name": "listener_serves_concurrent_requests",
-          "line": 253,
+          "line": 252,
           "called": [
             "_",
             "addr",
@@ -21903,7 +19872,7 @@
     {
       "module": "runtime::knomosis-host::src::events",
       "path": "runtime/knomosis-host/src/events.rs",
-      "declaration_count": 58,
+      "declaration_count": 57,
       "declarations": [
         {
           "kind": "const",
@@ -22519,21 +20488,8 @@
         },
         {
           "kind": "fn",
-          "name": "the_first_final_mark_comes_behind_every_entry",
-          "line": 581,
-          "called": [
-            "_",
-            "len",
-            "seq",
-            "settled",
-            "source",
-            "stream"
-          ]
-        },
-        {
-          "kind": "fn",
           "name": "a_live_subscriber_hears_of_the_open_turn",
-          "line": 593,
+          "line": 580,
           "called": [
             "HolderRequest",
             "STATES",
@@ -22551,7 +20507,7 @@
         {
           "kind": "fn",
           "name": "a_final_subscriber_sees_only_what_stays",
-          "line": 619,
+          "line": 601,
           "called": [
             "STATES",
             "entry",
@@ -22564,7 +20520,7 @@
         {
           "kind": "fn",
           "name": "subscribers_share_the_newest_entries",
-          "line": 640,
+          "line": 622,
           "called": [
             "LogPoint",
             "_",
@@ -26374,13 +24330,13 @@
         {
           "kind": "impl",
           "name": "Peers",
-          "line": 81,
+          "line": 80,
           "called": []
         },
         {
           "kind": "fn",
           "name": "state",
-          "line": 82,
+          "line": 81,
           "called": [
             "State",
             "_",
@@ -26390,7 +24346,7 @@
         {
           "kind": "fn",
           "name": "tell",
-          "line": 88,
+          "line": 87,
           "called": [
             "HolderRequest",
             "PublishRequest",
@@ -26414,7 +24370,7 @@
         {
           "kind": "fn",
           "name": "keep",
-          "line": 127,
+          "line": 126,
           "called": [
             "MAX_WAITING_BYTES",
             "action",
@@ -26428,7 +24384,7 @@
         {
           "kind": "fn",
           "name": "has_waiting",
-          "line": 142,
+          "line": 141,
           "called": [
             "is_empty",
             "state",
@@ -26438,13 +24394,12 @@
         {
           "kind": "fn",
           "name": "publish",
-          "line": 149,
+          "line": 147,
           "called": [
             "Promise",
             "entry",
             "extend",
             "len",
-            "opening",
             "promises",
             "state",
             "turn"
@@ -26453,7 +24408,7 @@
         {
           "kind": "fn",
           "name": "holder",
-          "line": 164,
+          "line": 162,
           "called": [
             "node",
             "state",
@@ -26463,7 +24418,7 @@
         {
           "kind": "fn",
           "name": "open_turn",
-          "line": 172,
+          "line": 170,
           "called": [
             "open",
             "state"
@@ -26472,7 +24427,7 @@
         {
           "kind": "fn",
           "name": "promised",
-          "line": 178,
+          "line": 176,
           "called": [
             "MAX_PROMISED_SLOTS",
             "PromisesRequest",
@@ -26494,7 +24449,7 @@
         {
           "kind": "fn",
           "name": "forward",
-          "line": 205,
+          "line": 203,
           "called": [
             "CONNECT_TIMEOUT",
             "Err",
@@ -26514,7 +24469,7 @@
         {
           "kind": "struct",
           "name": "PeerListener",
-          "line": 230,
+          "line": 228,
           "called": [
             "TcpListener"
           ]
@@ -26522,13 +24477,13 @@
         {
           "kind": "impl",
           "name": "PeerListener",
-          "line": 232,
+          "line": 230,
           "called": []
         },
         {
           "kind": "fn",
           "name": "bind",
-          "line": 238,
+          "line": 236,
           "called": [
             "addr"
           ]
@@ -26536,13 +24491,13 @@
         {
           "kind": "fn",
           "name": "local_addr",
-          "line": 247,
+          "line": 245,
           "called": []
         },
         {
           "kind": "fn",
           "name": "serve",
-          "line": 252,
+          "line": 250,
           "called": [
             "Err",
             "MAX_PEERS",
@@ -26561,7 +24516,7 @@
         {
           "kind": "struct",
           "name": "Peer",
-          "line": 296,
+          "line": 294,
           "called": [
             "Peers",
             "QueueHandle",
@@ -26574,13 +24529,13 @@
         {
           "kind": "impl",
           "name": "Peer",
-          "line": 304,
+          "line": 302,
           "called": []
         },
         {
           "kind": "fn",
           "name": "serve",
-          "line": 306,
+          "line": 304,
           "called": [
             "MAX_SIGNED_ACTION_BYTES",
             "PEER_TIMEOUT",
@@ -26595,7 +24550,7 @@
         {
           "kind": "fn",
           "name": "answer",
-          "line": 319,
+          "line": 317,
           "called": [
             "LEGACY_SIGNER_HINT",
             "PROMISE_WAIT",
@@ -26617,7 +24572,7 @@
         {
           "kind": "mod",
           "name": "tests",
-          "line": 343,
+          "line": 341,
           "called": [
             "HolderRequest",
             "Peers",
@@ -26632,7 +24587,7 @@
         {
           "kind": "fn",
           "name": "promise",
-          "line": 349,
+          "line": 347,
           "called": [
             "Promise",
             "SLOT_BYTES",
@@ -26643,7 +24598,7 @@
         {
           "kind": "fn",
           "name": "publish",
-          "line": 358,
+          "line": 356,
           "called": [
             "Peers",
             "Promise",
@@ -26658,7 +24613,7 @@
         {
           "kind": "fn",
           "name": "asked",
-          "line": 364,
+          "line": 362,
           "called": [
             "Peers",
             "Promise",
@@ -26673,7 +24628,7 @@
         {
           "kind": "fn",
           "name": "promises_are_passed_on",
-          "line": 373,
+          "line": 370,
           "called": [
             "asked",
             "is_empty",
@@ -26686,7 +24641,7 @@
         {
           "kind": "fn",
           "name": "a_question_waits_for_a_promise",
-          "line": 395,
+          "line": 390,
           "called": [
             "PromisesRequest",
             "from",
@@ -26704,7 +24659,7 @@
         {
           "kind": "fn",
           "name": "actions_wait_for_a_relayer",
-          "line": 410,
+          "line": 405,
           "called": [
             "asked",
             "has_waiting",
@@ -26719,7 +24674,7 @@
         {
           "kind": "fn",
           "name": "a_holder_is_forgotten_after_its_lease",
-          "line": 433,
+          "line": 428,
           "called": [
             "HolderRequest",
             "holder",
@@ -30418,21 +28373,11 @@
     {
       "module": "runtime::knomosis-indexer::src::account",
       "path": "runtime/knomosis-indexer/src/account.rs",
-      "declaration_count": 11,
+      "declaration_count": 12,
       "declarations": [
         {
           "kind": "fn",
           "name": "nonce_key",
-          "line": 30,
-          "called": [
-            "ActorId",
-            "actor",
-            "actor_cell"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "public_key_key",
           "line": 36,
           "called": [
             "ActorId",
@@ -30442,8 +28387,28 @@
         },
         {
           "kind": "fn",
+          "name": "public_key_key",
+          "line": 42,
+          "called": [
+            "ActorId",
+            "actor",
+            "actor_cell"
+          ]
+        },
+        {
+          "kind": "fn",
+          "name": "address_key",
+          "line": 49,
+          "called": [
+            "EthAddress",
+            "address",
+            "key"
+          ]
+        },
+        {
+          "kind": "fn",
           "name": "actor_cell",
-          "line": 40,
+          "line": 56,
           "called": [
             "ActorId",
             "actor",
@@ -30454,7 +28419,7 @@
         {
           "kind": "fn",
           "name": "address_of",
-          "line": 50,
+          "line": 66,
           "called": [
             "EthAddress",
             "as_bytes",
@@ -30465,15 +28430,20 @@
         {
           "kind": "fn",
           "name": "apply_account_event",
-          "line": 63,
+          "line": 79,
           "called": [
             "Event",
             "StorageError",
             "StorageTransaction",
             "_",
             "actor",
+            "address",
+            "address_key",
+            "address_of",
+            "cell",
             "delete",
             "event",
+            "get",
             "key",
             "nonce_key",
             "public_key_key",
@@ -30484,10 +28454,11 @@
         {
           "kind": "mod",
           "name": "tests",
-          "line": 78,
+          "line": 105,
           "called": [
             "Indexer",
             "IndexerError",
+            "address_key",
             "address_of",
             "nonce_key",
             "public_key_key"
@@ -30496,7 +28467,7 @@
         {
           "kind": "fn",
           "name": "key",
-          "line": 88,
+          "line": 115,
           "called": [
             "as_bytes",
             "signer"
@@ -30505,7 +28476,7 @@
         {
           "kind": "fn",
           "name": "address_of_the_first_key",
-          "line": 101,
+          "line": 128,
           "called": [
             "address_of",
             "key"
@@ -30514,9 +28485,11 @@
         {
           "kind": "fn",
           "name": "accounts_follow_the_log",
-          "line": 111,
+          "line": 138,
           "called": [
             "actor",
+            "address_key",
+            "address_of",
             "apply_batch",
             "get",
             "indexer",
@@ -30530,11 +28503,13 @@
         {
           "kind": "fn",
           "name": "genesis_accounts_are_known_before_the_first_event",
-          "line": 138,
+          "line": 182,
           "called": [
             "Err",
             "GenesisKey",
             "actor",
+            "address_key",
+            "address_of",
             "apply_batch",
             "entry",
             "get",
@@ -30542,13 +28517,14 @@
             "key",
             "public_key_key",
             "register_genesis",
-            "storage"
+            "storage",
+            "to_be_bytes"
           ]
         },
         {
           "kind": "fn",
           "name": "genesis_keys_come_before_events",
-          "line": 171,
+          "line": 227,
           "called": [
             "Err",
             "GenesisKey",
@@ -38609,7 +36585,6 @@
             "next",
             "node",
             "node_of",
-            "of",
             "open",
             "opening",
             "poster",
@@ -38665,7 +36640,6 @@
             "host",
             "log",
             "next",
-            "of",
             "open",
             "payload",
             "promised",
@@ -38715,7 +36689,7 @@
     {
       "module": "runtime::knomosis-l1::src::inbox",
       "path": "runtime/knomosis-l1/src/inbox.rs",
-      "declaration_count": 63,
+      "declaration_count": 59,
       "declarations": [
         {
           "kind": "const",
@@ -39154,57 +37128,15 @@
           ]
         },
         {
-          "kind": "fn",
-          "name": "read_address",
-          "line": 435,
-          "called": [
-            "Address",
-            "ok",
-            "text"
-          ]
-        },
-        {
-          "kind": "struct",
-          "name": "Accounts",
-          "line": 445,
-          "called": [
-            "Address",
-            "Rpc",
-            "inbox",
-            "rpc"
-          ]
-        },
-        {
-          "kind": "impl",
-          "name": "Accounts",
-          "line": 452,
-          "called": []
-        },
-        {
-          "kind": "fn",
-          "name": "of",
-          "line": 458,
-          "called": [
-            "Address",
-            "L1Error",
-            "account",
-            "address_word",
-            "inbox",
-            "number",
-            "rpc",
-            "view"
-          ]
-        },
-        {
           "kind": "impl",
           "name": "Inbox",
-          "line": 466,
+          "line": 433,
           "called": []
         },
         {
           "kind": "fn",
           "name": "open",
-          "line": 472,
+          "line": 439,
           "called": [
             "Address",
             "L1Error",
@@ -39223,7 +37155,7 @@
         {
           "kind": "fn",
           "name": "head",
-          "line": 495,
+          "line": 462,
           "called": [
             "L1Error",
             "number",
@@ -39235,7 +37167,7 @@
         {
           "kind": "fn",
           "name": "finalised",
-          "line": 507,
+          "line": 474,
           "called": [
             "L1Error",
             "call",
@@ -39250,7 +37182,7 @@
         {
           "kind": "fn",
           "name": "marker",
-          "line": 520,
+          "line": 487,
           "called": [
             "L1Error",
             "claims",
@@ -39262,7 +37194,7 @@
         {
           "kind": "fn",
           "name": "draw",
-          "line": 530,
+          "line": 497,
           "called": [
             "L1Error",
             "Word",
@@ -39275,7 +37207,7 @@
         {
           "kind": "fn",
           "name": "holder",
-          "line": 539,
+          "line": 506,
           "called": [
             "Address",
             "L1Error",
@@ -39292,7 +37224,7 @@
         {
           "kind": "fn",
           "name": "node",
-          "line": 559,
+          "line": 526,
           "called": [
             "Address",
             "L1Error",
@@ -39311,7 +37243,7 @@
         {
           "kind": "fn",
           "name": "promise_message",
-          "line": 573,
+          "line": 540,
           "called": [
             "Promise",
             "promise",
@@ -39321,7 +37253,7 @@
         {
           "kind": "fn",
           "name": "opening",
-          "line": 582,
+          "line": 549,
           "called": [
             "L1Error",
             "TURN_BLOCKS",
@@ -39333,7 +37265,7 @@
         {
           "kind": "fn",
           "name": "block_hash",
-          "line": 587,
+          "line": 554,
           "called": [
             "L1Error",
             "Word",
@@ -39350,22 +37282,21 @@
         {
           "kind": "fn",
           "name": "account",
-          "line": 602,
+          "line": 569,
           "called": [
-            "Accounts",
             "Address",
             "L1Error",
-            "accounts",
             "address",
-            "inbox",
-            "of",
-            "rpc"
+            "address_word",
+            "number",
+            "rpc",
+            "view"
           ]
         },
         {
           "kind": "fn",
           "name": "fees_at",
-          "line": 616,
+          "line": 586,
           "called": [
             "Address",
             "Err",
@@ -39386,7 +37317,7 @@
         {
           "kind": "fn",
           "name": "slots",
-          "line": 640,
+          "line": 610,
           "called": [
             "L1Error",
             "address",
@@ -39400,7 +37331,7 @@
         {
           "kind": "fn",
           "name": "logs",
-          "line": 652,
+          "line": 622,
           "called": [
             "L1Error",
             "Value",
@@ -39418,7 +37349,7 @@
         {
           "kind": "fn",
           "name": "entries",
-          "line": 670,
+          "line": 640,
           "called": [
             "Entry",
             "L1Error",
@@ -39431,7 +37362,7 @@
         {
           "kind": "fn",
           "name": "relays",
-          "line": 682,
+          "line": 652,
           "called": [
             "L1Error",
             "RELAYED",
@@ -39445,7 +37376,7 @@
         {
           "kind": "fn",
           "name": "placed",
-          "line": 689,
+          "line": 659,
           "called": [
             "DELAY_BLOCKS",
             "HORIZON_TURNS",
@@ -39465,7 +37396,7 @@
         {
           "kind": "fn",
           "name": "block_of",
-          "line": 703,
+          "line": 673,
           "called": [
             "Value",
             "checked_sub",
@@ -39477,7 +37408,7 @@
         {
           "kind": "fn",
           "name": "relay_place",
-          "line": 714,
+          "line": 684,
           "called": [
             "DELAY_BLOCKS",
             "L1Error",
@@ -39502,7 +37433,7 @@
         {
           "kind": "fn",
           "name": "posting",
-          "line": 737,
+          "line": 707,
           "called": [
             "CLOSING_BLOCKS",
             "Err",
@@ -39529,7 +37460,7 @@
         {
           "kind": "fn",
           "name": "beacon_root",
-          "line": 761,
+          "line": 731,
           "called": [
             "L1Error",
             "Word",
@@ -39651,13 +37582,13 @@
         {
           "kind": "const",
           "name": "USAGE",
-          "line": 16,
+          "line": 15,
           "called": []
         },
         {
           "kind": "enum",
           "name": "Command",
-          "line": 60,
+          "line": 59,
           "called": [
             "Options",
             "Version"
@@ -39666,7 +37597,7 @@
         {
           "kind": "struct",
           "name": "Options",
-          "line": 68,
+          "line": 67,
           "called": [
             "Task",
             "inbox"
@@ -39675,7 +37606,7 @@
         {
           "kind": "enum",
           "name": "Task",
-          "line": 79,
+          "line": 78,
           "called": [
             "claim",
             "promises",
@@ -39685,20 +37616,22 @@
         {
           "kind": "fn",
           "name": "parse",
-          "line": 94,
+          "line": 93,
           "called": [
             "Command",
             "Err",
             "Options",
             "_",
+            "address",
             "args",
             "as_str",
+            "bytes",
             "claim",
             "flag",
             "inbox",
             "next",
+            "ok",
             "promises",
-            "read_address",
             "relay",
             "unix",
             "watch"
@@ -39707,7 +37640,7 @@
         {
           "kind": "fn",
           "name": "read_key",
-          "line": 162,
+          "line": 165,
           "called": [
             "ActionKey",
             "Err",
@@ -39721,7 +37654,7 @@
         {
           "kind": "fn",
           "name": "main",
-          "line": 187,
+          "line": 190,
           "called": [
             "Err",
             "parse",
@@ -39733,7 +37666,7 @@
         {
           "kind": "fn",
           "name": "run",
-          "line": 210,
+          "line": 213,
           "called": [
             "Beacon",
             "Err",
@@ -39758,7 +37691,7 @@
         {
           "kind": "fn",
           "name": "refused",
-          "line": 247,
+          "line": 250,
           "called": [
             "OperatorExitCode",
             "_",
@@ -39768,7 +37701,7 @@
         {
           "kind": "fn",
           "name": "run_follower",
-          "line": 259,
+          "line": 262,
           "called": [
             "ActionKey",
             "Err",
@@ -39793,7 +37726,7 @@
         {
           "kind": "fn",
           "name": "run_watcher",
-          "line": 306,
+          "line": 309,
           "called": [
             "ActionKey",
             "Err",
@@ -39813,7 +37746,7 @@
         {
           "kind": "fn",
           "name": "run",
-          "line": 334,
+          "line": 337,
           "called": [
             "OperatorExitCode",
             "Options",
@@ -39823,7 +37756,7 @@
         {
           "kind": "mod",
           "name": "tests",
-          "line": 340,
+          "line": 343,
           "called": [
             "Command",
             "Options",
@@ -39834,7 +37767,7 @@
         {
           "kind": "fn",
           "name": "parsed",
-          "line": 343,
+          "line": 346,
           "called": [
             "Command",
             "parse"
@@ -39843,7 +37776,7 @@
         {
           "kind": "fn",
           "name": "command_lines",
-          "line": 349,
+          "line": 352,
           "called": [
             "Options",
             "address",
@@ -39861,7 +37794,7 @@
         {
           "kind": "fn",
           "name": "key_files",
-          "line": 423,
+          "line": 426,
           "called": [
             "address",
             "key",
@@ -39875,26 +37808,18 @@
     {
       "module": "runtime::knomosis-l1::src::poster",
       "path": "runtime/knomosis-l1/src/poster.rs",
-      "declaration_count": 12,
+      "declaration_count": 11,
       "declarations": [
         {
           "kind": "const",
-          "name": "DRAW_PATIENCE_BLOCKS",
-          "line": 32,
-          "called": [
-            "TURN_BLOCKS"
-          ]
-        },
-        {
-          "kind": "const",
           "name": "GAS_LIMIT",
-          "line": 35,
+          "line": 30,
           "called": []
         },
         {
           "kind": "enum",
           "name": "Due",
-          "line": 39,
+          "line": 34,
           "called": [
             "Posting",
             "Relay"
@@ -39903,7 +37828,7 @@
         {
           "kind": "struct",
           "name": "Poster",
-          "line": 50,
+          "line": 45,
           "called": [
             "Due",
             "Relayer",
@@ -39915,13 +37840,13 @@
         {
           "kind": "impl",
           "name": "Poster",
-          "line": 56,
+          "line": 51,
           "called": []
         },
         {
           "kind": "fn",
           "name": "new",
-          "line": 59,
+          "line": 54,
           "called": [
             "ActionKey",
             "key",
@@ -39932,7 +37857,7 @@
         {
           "kind": "fn",
           "name": "relaying",
-          "line": 68,
+          "line": 63,
           "called": [
             "relayer"
           ]
@@ -39940,7 +37865,7 @@
         {
           "kind": "fn",
           "name": "address",
-          "line": 75,
+          "line": 70,
           "called": [
             "Address",
             "sender"
@@ -39949,7 +37874,7 @@
         {
           "kind": "fn",
           "name": "promises",
-          "line": 82,
+          "line": 77,
           "called": [
             "Inbox",
             "Promise",
@@ -39975,10 +37900,9 @@
         {
           "kind": "fn",
           "name": "tend",
-          "line": 123,
+          "line": 118,
           "called": [
             "CLOSING_BLOCKS",
-            "DRAW_PATIENCE_BLOCKS",
             "Inbox",
             "Kept",
             "PATIENCE_BLOCKS",
@@ -39986,7 +37910,6 @@
             "SendError",
             "TURN_BLOCKS",
             "_",
-            "call",
             "call_data",
             "checked_sub",
             "draw",
@@ -40005,7 +37928,7 @@
         {
           "kind": "fn",
           "name": "post",
-          "line": 154,
+          "line": 147,
           "called": [
             "Inbox",
             "SLOT_BYTES",
@@ -40026,7 +37949,7 @@
         {
           "kind": "fn",
           "name": "send",
-          "line": 172,
+          "line": 165,
           "called": [
             "BlobProver",
             "Call",
@@ -40104,7 +38027,6 @@
             "KEPT_TURNS",
             "entry",
             "name",
-            "of",
             "ok",
             "parse",
             "path",
@@ -40442,7 +38364,7 @@
     {
       "module": "runtime::knomosis-l1::src::relayer",
       "path": "runtime/knomosis-l1/src/relayer.rs",
-      "declaration_count": 20,
+      "declaration_count": 18,
       "declarations": [
         {
           "kind": "const",
@@ -40509,13 +38431,13 @@
         {
           "kind": "impl",
           "name": "Relayer",
-          "line": 81,
+          "line": 79,
           "called": []
         },
         {
           "kind": "fn",
           "name": "take",
-          "line": 83,
+          "line": 81,
           "called": [
             "KEPT_TURNS",
             "_",
@@ -40527,7 +38449,7 @@
         {
           "kind": "fn",
           "name": "offered",
-          "line": 94,
+          "line": 92,
           "called": [
             "MAX_OFFERED_BYTES",
             "_",
@@ -40538,21 +38460,8 @@
         },
         {
           "kind": "fn",
-          "name": "answered",
-          "line": 108,
-          "called": [
-            "_",
-            "count",
-            "index",
-            "len",
-            "turn",
-            "waiting"
-          ]
-        },
-        {
-          "kind": "fn",
           "name": "raised",
-          "line": 123,
+          "line": 105,
           "called": [
             "saturating_add"
           ]
@@ -40560,13 +38469,13 @@
         {
           "kind": "impl",
           "name": "Batch",
-          "line": 127,
+          "line": 109,
           "called": []
         },
         {
           "kind": "fn",
           "name": "build",
-          "line": 130,
+          "line": 112,
           "called": [
             "Address",
             "Host",
@@ -40600,13 +38509,13 @@
         {
           "kind": "impl",
           "name": "Poster",
-          "line": 174,
+          "line": 156,
           "called": []
         },
         {
           "kind": "fn",
           "name": "relay",
-          "line": 176,
+          "line": 158,
           "called": [
             "Batch",
             "DELAY_BLOCKS",
@@ -40620,15 +38529,14 @@
             "TURN_BLOCKS",
             "_",
             "address",
-            "answered",
             "blobs",
             "blobs_of",
             "call_data",
-            "count",
             "elements",
             "head",
             "host",
             "inbox",
+            "index",
             "is_empty",
             "len",
             "min",
@@ -40646,7 +38554,7 @@
         {
           "kind": "mod",
           "name": "tests",
-          "line": 228,
+          "line": 212,
           "called": [
             "KEPT_TURNS",
             "Relayer"
@@ -40655,7 +38563,7 @@
         {
           "kind": "fn",
           "name": "actions_are_offered_after_their_turn",
-          "line": 233,
+          "line": 217,
           "called": [
             "KEPT_TURNS",
             "is_empty",
@@ -40663,20 +38571,6 @@
             "offered",
             "relayer",
             "take"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "actions_left_out_get_in_line_again",
-          "line": 248,
-          "called": [
-            "Relayer",
-            "answered",
-            "marks",
-            "offered",
-            "relayer",
-            "take",
-            "turn"
           ]
         }
       ]
@@ -42216,7 +40110,7 @@
         {
           "kind": "fn",
           "name": "jump_to",
-          "line": 64,
+          "line": 62,
           "called": [
             "Value",
             "as_bytes",
@@ -42229,14 +40123,13 @@
             "node",
             "number",
             "read",
-            "state",
-            "tell"
+            "state"
           ]
         },
         {
           "kind": "fn",
           "name": "lock",
-          "line": 95,
+          "line": 92,
           "called": [
             "ActionKey",
             "CHAIN",
@@ -42251,7 +40144,7 @@
         {
           "kind": "fn",
           "name": "is_locked",
-          "line": 102,
+          "line": 99,
           "called": [
             "CHAIN",
             "ask",
@@ -42262,7 +40155,7 @@
         {
           "kind": "fn",
           "name": "claimed",
-          "line": 107,
+          "line": 104,
           "called": [
             "CHAIN",
             "as_str",
@@ -42279,7 +40172,7 @@
         {
           "kind": "fn",
           "name": "claim",
-          "line": 119,
+          "line": 116,
           "called": [
             "ActionKey",
             "BLOB_BYTES",
@@ -42315,7 +40208,7 @@
         {
           "kind": "struct",
           "name": "Story",
-          "line": 166,
+          "line": 163,
           "called": [
             "L1",
             "Node",
@@ -42327,7 +40220,7 @@
         {
           "kind": "fn",
           "name": "key",
-          "line": 176,
+          "line": 173,
           "called": [
             "ActionKey"
           ]
@@ -42335,13 +40228,13 @@
         {
           "kind": "impl",
           "name": "Story",
-          "line": 180,
+          "line": 177,
           "called": []
         },
         {
           "kind": "fn",
           "name": "begin",
-          "line": 183,
+          "line": 180,
           "called": [
             "ACCOUNT",
             "PERIOD_TURNS",
@@ -42369,7 +40262,7 @@
         {
           "kind": "fn",
           "name": "withdraw",
-          "line": 206,
+          "line": 203,
           "called": [
             "ACCOUNT",
             "PAID",
@@ -42388,7 +40281,7 @@
         {
           "kind": "fn",
           "name": "paid",
-          "line": 219,
+          "line": 216,
           "called": [
             "PAID",
             "Value",
@@ -42407,7 +40300,6 @@
             "key",
             "local_addr",
             "node",
-            "of",
             "parse",
             "process",
             "send",
@@ -42419,7 +40311,7 @@
         {
           "kind": "fn",
           "name": "truth",
-          "line": 243,
+          "line": 240,
           "called": [
             "PERIOD_TURNS",
             "RootsRequest",
@@ -42442,7 +40334,7 @@
         {
           "kind": "fn",
           "name": "cheat",
-          "line": 260,
+          "line": 257,
           "called": [
             "Truth",
             "address",
@@ -42462,7 +40354,7 @@
         {
           "kind": "fn",
           "name": "settled",
-          "line": 287,
+          "line": 284,
           "called": [
             "CHAIN",
             "PERIOD_TURNS",

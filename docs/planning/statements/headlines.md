@@ -176,20 +176,22 @@ status: approved
 ```
 
 ## LegalKernel.Encoding.Bridge.PendingWithdrawal.encode_injective
-status: baseline
+status: proposed
 ```lean
 ∀ (x0 x1 : LegalKernel.Bridge.PendingWithdrawal),
   UInt64.toNat x0.resource < 256 ^ 8 →
     x0.amount < 256 ^ 32 →
-      x0.l2LogIndex < 256 ^ 8 →
-        x0.wdId < 256 ^ 8 →
-          UInt64.toNat x1.resource < 256 ^ 8 →
-            x1.amount < 256 ^ 32 →
-              x1.l2LogIndex < 256 ^ 8 →
-                x1.wdId < 256 ^ 8 →
-                  LegalKernel.Encoding.Bridge.PendingWithdrawal.encode x0 =
-                      LegalKernel.Encoding.Bridge.PendingWithdrawal.encode x1 →
-                    x0 = x1
+      x0.maxFee < 256 ^ 32 →
+        x0.position < 256 ^ 8 →
+          x0.wdId < 256 ^ 8 →
+            UInt64.toNat x1.resource < 256 ^ 8 →
+              x1.amount < 256 ^ 32 →
+                x1.maxFee < 256 ^ 32 →
+                  x1.position < 256 ^ 8 →
+                    x1.wdId < 256 ^ 8 →
+                      LegalKernel.Encoding.Bridge.PendingWithdrawal.encode x0 =
+                          LegalKernel.Encoding.Bridge.PendingWithdrawal.encode x1 →
+                        x0 = x1
 ```
 
 ## LegalKernel.Encoding.Bridge.BridgeState.encode_injective
@@ -248,7 +250,8 @@ status: approved
                                   x16 ∈ x0.pending.toList →
                                     UInt64.toNat x16.snd.resource < 256 ^ 8 ∧
                                       x16.snd.amount < 256 ^ 32 ∧
-                                        x16.snd.l2LogIndex < 256 ^ 8 ∧ x16.snd.wdId < 256 ^ 8) →
+                                        x16.snd.maxFee < 256 ^ 32 ∧
+                                          x16.snd.position < 256 ^ 8 ∧ x16.snd.wdId < 256 ^ 8) →
                                 (∀
                                     (x17 :
                                       LegalKernel.Bridge.WithdrawalId ×
@@ -256,7 +259,8 @@ status: approved
                                     x17 ∈ x1.pending.toList →
                                       UInt64.toNat x17.snd.resource < 256 ^ 8 ∧
                                         x17.snd.amount < 256 ^ 32 ∧
-                                          x17.snd.l2LogIndex < 256 ^ 8 ∧ x17.snd.wdId < 256 ^ 8) →
+                                          x17.snd.maxFee < 256 ^ 32 ∧
+                                            x17.snd.position < 256 ^ 8 ∧ x17.snd.wdId < 256 ^ 8) →
                                   x0.nextWdId < 256 ^ 8 →
                                     x1.nextWdId < 256 ^ 8 →
                                       LegalKernel.Encoding.Bridge.BridgeState.encode x0 =

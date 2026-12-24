@@ -669,7 +669,8 @@ def Bridge.PendingWithdrawal.encode (wd : Bridge.PendingWithdrawal) : Stream :=
   Encodable.encode (T := Nat) wd.resource.toNat ++
   Encodable.encode (T := ByteArray) (Bridge.EthAddress.toBytes wd.recipient) ++
   encodeAmount wd.amount ++
-  Encodable.encode (T := Nat) wd.l2LogIndex ++
+  encodeAmount wd.maxFee ++
+  Encodable.encode (T := Nat) wd.position ++
   Encodable.encode (T := Nat) wd.wdId
 
 /-- Wrap a `PendingWithdrawal` as a length-prefixed CBE byte string
@@ -696,15 +697,15 @@ def Bridge.PendingWithdrawal.decode (s : Stream) :
         | some rcp =>
           match decodeAmount s₂ with
           | .ok (amount, s₃) =>
-            match Encodable.decode (T := Nat) s₃ with
-            | .ok (idx, s₄) =>
+            match decodeAmount s₃ with
+            | .ok (maxFee, s₄) =>
               match Encodable.decode (T := Nat) s₄ with
-              | .ok (wid, s₅) =>
-                .ok ({ resource    := resN.toUInt64
-                       recipient   := rcp
-                       amount      := amount
-                       l2LogIndex  := idx
-                       wdId        := wid }, s₅)
+              | .ok (position, s₅) =>
+                match Encodable.decode (T := Nat) s₅ with
+                | .ok (wdId, s₆) =>
+                  .ok ({ resource := resN.toUInt64, recipient := rcp, amount, maxFee,
+                         position, wdId }, s₆)
+                | .error e => .error e
               | .error e => .error e
             | .error e => .error e
           | .error e => .error e
@@ -896,7 +897,7 @@ theorem depositRecord_roundtrip
   simp
 
 /-- Round-trip for `PendingWithdrawal`: under canonical-encoding bounds on
-    the resource, amount, and l2LogIndex `Nat` fields, encode-then-decode
+    the resource, amount, maxFee and position `Nat` fields, encode-then-decode
     is the identity.  The recipient field's round-trip is unconditional
     (`EthAddress.toBytes` always produces a 20-byte payload that
     `EthAddress.ofBytes` recovers exactly via the existing
@@ -907,24 +908,27 @@ theorem pendingWithdrawal_roundtrip
     (wd : Bridge.PendingWithdrawal) (rest : Stream)
     (h_res : wd.resource.toNat < 256 ^ 8)
     (h_amt : wd.amount < 256 ^ 32)
-    (h_idx : wd.l2LogIndex < 256 ^ 8)
+    (h_fee : wd.maxFee < 256 ^ 32)
+    (h_idx : wd.position < 256 ^ 8)
     (h_wid : wd.wdId < 256 ^ 8) :
     Bridge.PendingWithdrawal.decode (Bridge.PendingWithdrawal.encode wd ++ rest) =
     .ok (wd, rest) := by
   unfold Bridge.PendingWithdrawal.encode Bridge.PendingWithdrawal.decode
-  -- Re-associate the five-segment concatenation so each segment is
+  -- Re-associate the six-segment concatenation so each segment is
   -- consumed left-to-right by its own decoder.
   rw [show
     Encodable.encode (T := Nat) wd.resource.toNat ++
       Encodable.encode (T := ByteArray) (Bridge.EthAddress.toBytes wd.recipient) ++
       encodeAmount wd.amount ++
-      Encodable.encode (T := Nat) wd.l2LogIndex ++
+      encodeAmount wd.maxFee ++
+      Encodable.encode (T := Nat) wd.position ++
       Encodable.encode (T := Nat) wd.wdId ++ rest =
     Encodable.encode (T := Nat) wd.resource.toNat ++
       (Encodable.encode (T := ByteArray) (Bridge.EthAddress.toBytes wd.recipient) ++
         (encodeAmount wd.amount ++
-          (Encodable.encode (T := Nat) wd.l2LogIndex ++
-            (Encodable.encode (T := Nat) wd.wdId ++ rest))))
+          (encodeAmount wd.maxFee ++
+            (Encodable.encode (T := Nat) wd.position ++
+              (Encodable.encode (T := Nat) wd.wdId ++ rest)))))
     from by simp [List.append_assoc]]
   -- Segment 1: resource (Nat).
   rw [nat_roundtrip wd.resource.toNat _ h_res]
@@ -946,26 +950,30 @@ theorem pendingWithdrawal_roundtrip
   -- Segment 3: amount (Nat).
   rw [amount_roundtrip wd.amount _ h_amt]
   dsimp only
-  -- Segment 4: l2LogIndex (Nat).
-  rw [nat_roundtrip wd.l2LogIndex _ h_idx]
+  -- Segment 4: maxFee (Nat).
+  rw [amount_roundtrip wd.maxFee _ h_fee]
   dsimp only
-  -- Segment 5: wdId (Nat) — the leaf's own claim about the key it
+  -- Segment 5: position (Nat).
+  rw [nat_roundtrip wd.position _ h_idx]
+  dsimp only
+  -- Segment 6: wdId (Nat) — the leaf's own claim about the key it
   -- occupies, which the L1 binds a submitted proof's index to.
   rw [nat_roundtrip wd.wdId rest h_wid]
   -- Reduce the constructed record back to `wd`.
   show Except.ok ({ resource := wd.resource.toNat.toUInt64,
                     recipient := wd.recipient,
                     amount := wd.amount,
-                    l2LogIndex := wd.l2LogIndex,
+                    maxFee := wd.maxFee,
+                    position := wd.position,
                     wdId := wd.wdId }, rest)
      = .ok (wd, rest)
   congr 1
   congr 1
   cases wd with
-  | mk resource recipient amount l2LogIndex wdId =>
+  | mk resource recipient amount maxFee position wdId =>
     show Bridge.PendingWithdrawal.mk resource.toNat.toUInt64 recipient amount
-           l2LogIndex wdId
-       = ⟨resource, recipient, amount, l2LogIndex, wdId⟩
+           maxFee position wdId
+       = ⟨resource, recipient, amount, maxFee, position, wdId⟩
     have : resource.toNat.toUInt64 = resource := UInt64.ofNat_toNat
     rw [this]
 

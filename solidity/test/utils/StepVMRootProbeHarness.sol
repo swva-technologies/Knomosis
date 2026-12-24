@@ -105,7 +105,7 @@ abstract contract StepVMRootProbeHarness is CrossCheckFramework {
         input = ProbeInput({
             preRoot: probePreRoot(raw, base),
             action: loadAction(raw, base),
-            logIndex: vm.parseJsonUint(raw, string.concat(base, ".l2LogIndex")),
+            logIndex: vm.parseJsonUint(raw, string.concat(base, ".position")),
             cells: loadOpenedCells(raw, base),
             proof: loadTreeProof(raw, string.concat(base, ".proof"))
         });

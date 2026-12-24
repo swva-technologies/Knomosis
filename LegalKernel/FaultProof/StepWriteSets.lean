@@ -203,28 +203,28 @@ theorem productionApplyBudget_bridgeConsumed_of_ne
     `nextWdId` — the key `Action.writeCells` could not name. -/
 theorem productionApplyBudget_bridgePending_of_ne
     (es : ExtendedState) (st : LedgerAction) (idx : Nat) (w : Bridge.WithdrawalId)
-    (h_wd : ∀ r sender amount rcp,
-      st.action = .withdraw r sender amount rcp → w ≠ es.bridge.nextWdId) :
+    (h_wd : ∀ r sender amount rcp maxFee,
+      st.action = .withdraw r sender amount rcp maxFee → w ≠ es.bridge.nextWdId) :
     (productionApplyBudget es st idx).bridge.pending[w]? = es.bridge.pending[w]? := by
   rw [productionApplyBudget_bridge]
   unfold applyActionToBridgeState
   cases hact : st.action with
-  | withdraw r sender amount rcp =>
+  | withdraw r sender amount rcp maxFee =>
     show (es.bridge.appendWithdrawal _).pending[w]? = _
     unfold Bridge.BridgeState.appendWithdrawal
     exact LegalKernel.RBMap.find?_insert_other _ es.bridge.nextWdId w _
-      (fun he => h_wd r sender amount rcp hact he.symm)
+      (fun he => h_wd r sender amount rcp maxFee hact he.symm)
   | _ => rfl
 
 /-- The withdrawal counter moves only on a withdrawal. -/
 theorem productionApplyBudget_bridgeNextWdId_of_ne
     (es : ExtendedState) (st : LedgerAction) (idx : Nat)
-    (h_wd : ∀ r sender amount rcp, st.action ≠ .withdraw r sender amount rcp) :
+    (h_wd : ∀ r sender amount rcp maxFee, st.action ≠ .withdraw r sender amount rcp maxFee) :
     (productionApplyBudget es st idx).bridge.nextWdId = es.bridge.nextWdId := by
   rw [productionApplyBudget_bridge]
   unfold applyActionToBridgeState
   cases hact : st.action with
-  | withdraw r sender amount rcp => exact absurd hact (h_wd r sender amount rcp)
+  | withdraw r sender amount rcp maxFee => exact absurd hact (h_wd r sender amount rcp maxFee)
   | _ => rfl
 
 /-! ## Balance footprints
@@ -525,7 +525,7 @@ theorem mem_writeCellsAt {es : ExtendedState} {st : LedgerAction} {t : CellTag}
     `writeCellsAt` is where that becomes declarable. -/
 theorem mem_writeCellsAt_pending_withdraw {es : ExtendedState} {st : LedgerAction}
     {r : ResourceId} {sender : ActorId} {amount : Amount} {rcp : Bridge.EthAddress}
-    (h : st.action = .withdraw r sender amount rcp) :
+    {maxFee : Amount} (h : st.action = .withdraw r sender amount rcp maxFee) :
     CellTag.bridgePending es.bridge.nextWdId ∈ st.writeCellsAt es := by
   simp [LedgerAction.writeCellsAt, h, Action.stateWriteCells]
 
@@ -574,10 +574,10 @@ theorem writeSetComplete_stepFunction
       (by intro recipient ua pa d' sa hact he
           subst he; exact h (mem_writeCellsAt (by simp [hact, Action.writeCells]))))
     (fun w h => productionApplyBudget_bridgePending_of_ne es st idx w
-      (by intro r sender amount rcp hact he
+      (by intro r sender amount rcp maxFee hact he
           subst he; exact h (mem_writeCellsAt_pending_withdraw hact)))
     (fun h => productionApplyBudget_bridgeNextWdId_of_ne es st idx
-      (by intro r sender amount rcp hact
+      (by intro r sender amount rcp maxFee hact
           exact h (mem_writeCellsAt (by simp [hact, Action.writeCells]))))
     (fun a h => productionApplyBudget_budget_of_ne es st idx a
       (by intro he; subst he
@@ -639,7 +639,7 @@ theorem bridgeConsumed_cases (a : Action) (signer : ActorId) (d : LegalKernel.Br
 /-- The next-withdrawal-id counter is written by `withdraw` alone. -/
 theorem bridgeNextWdId_cases (a : Action) (signer : ActorId)
     (h : CellTag.bridgeNextWdId ∈ a.writeCells signer) :
-    ∃ r s amt rcp, a = .withdraw r s amt rcp := by
+    ∃ r s amt rcp maxFee, a = .withdraw r s amt rcp maxFee := by
   cases a <;> simp_all [Action.writeCells, not_mem_roomAction_writeCells, CellTag.isRoom]
 
 end FaultProof

@@ -170,11 +170,11 @@ def depositReplayRejected : TestCase := {
 /-- A properly-signed user-initiated withdrawal appends a
     `PendingWithdrawal` entry to `bridge.pending`, bumps
     `bridge.nextWdId`, and records the runtime's `logIndex` in
-    the new entry's `l2LogIndex` field.  Pre-RB.3 this test would
+    the new entry's `position` field.  Pre-RB.3 this test would
     have passed at the kernel layer but the pending entry would
     NOT have been created — the assertions on `bridge.nextWdId`,
     `bridge.pending.size`, AND the pending entry's
-    `(resource, recipient, amount, l2LogIndex)` shape below are
+    `(resource, recipient, amount, maxFee, position)` shape below are
     the regression guards. -/
 def withdrawAppendsToPending : TestCase := {
   name := "RB.3: withdraw through processSignedActionWith appends pending entry"
@@ -183,7 +183,7 @@ def withdrawAppendsToPending : TestCase := {
     let rs := mkRuntimeState (System.FilePath.mk tmp)
     -- User actor (signer 10) withdraws 20 of resource 1 to L1 address zero.
     let rcp : Bridge.EthAddress := Bridge.EthAddress.zero
-    let st := mkSignedAction (.withdraw 1 10 20 rcp) 10 es0
+    let st := mkSignedAction (.withdraw 1 10 20 rcp 2) 10 es0
     match (← processSignedActionWith mockVerify testDeploymentId rs st) with
     | .ok pr =>
       -- Kernel-side effect: sender debited.
@@ -195,15 +195,16 @@ def withdrawAppendsToPending : TestCase := {
       assertEq (expected := 1) (actual := pr.state.state.bridge.pending.size)
         "bridge.pending has exactly one entry"
       -- Bridge-side effect (RB.3): pending entry shape matches the
-      -- withdraw action's parameters, with l2LogIndex sourced from
+      -- withdraw action's parameters, with position sourced from
       -- the runtime's `rs.logIndex` (= 0 here, since this is the
       -- first action in the log).
       match pr.state.state.bridge.pending[(0 : Bridge.WithdrawalId)]? with
       | some wd =>
         assertEq (expected := (1 : Nat)) (actual := wd.resource.toNat) "wd.resource"
         assertEq (expected := (20 : Nat)) (actual := wd.amount) "wd.amount"
-        assertEq (expected := (0 : Nat)) (actual := wd.l2LogIndex)
-          "wd.l2LogIndex = rs.logIndex"
+        assertEq (expected := (2 : Nat)) (actual := wd.maxFee) "wd.maxFee"
+        assertEq (expected := (0 : Nat)) (actual := wd.position)
+          "wd.position = rs.logIndex"
         assert (wd.recipient.toBytes.toList = rcp.toBytes.toList)
           "wd.recipient bytes match"
       | none =>
@@ -292,11 +293,11 @@ def multiStepBridgeChain : TestCase := {
     let es ← accepted es 1 (recorded (.deposit 1 10 20 200))
     assertEq (expected := 150) (actual := getBalance es.base 1 10) "both credited"
     assert (es.bridge.isConsumed 100 && es.bridge.isConsumed 200) "both ids consumed"
-    let es ← accepted es 2 (mkSignedAction (.withdraw 1 10 50 EthAddress.zero) 10 es)
+    let es ← accepted es 2 (mkSignedAction (.withdraw 1 10 50 EthAddress.zero 2) 10 es)
     assertEq (expected := 100) (actual := getBalance es.base 1 10) "sender debited"
     assertEq (expected := 1) (actual := es.bridge.nextWdId) "one withdrawal"
     assertEq (expected := some 2)
-      (actual := es.bridge.pending[(0 : WithdrawalId)]?.map (·.l2LogIndex)) "its place in the log"
+      (actual := es.bridge.pending[(0 : WithdrawalId)]?.map (·.position)) "its place in the log"
 }
 
 /-! ## RB.3 — Term-level API stability -/
@@ -310,7 +311,7 @@ def applyBridgeAdmissibleWithBudgetAPI : TestCase := {
     let _proof :
         ∀ (_verify : PublicKey → ByteArray → Signature → Bool)
           (_P : AuthorityPolicy) (_d : ByteArray) (_es : ExtendedState)
-          (_st : LedgerAction) (_l2LogIndex : Nat)
+          (_st : LedgerAction) (_position : Nat)
           (_h : BridgeAdmissibleWith _verify _P _d _es _st),
           Option ExtendedState :=
       apply_bridge_admissible_with_budget

@@ -116,14 +116,14 @@ def Action.fieldsBounded : Action → Prop
   | .deposit r recipient amount d =>
       r.toNat < 256 ^ 8 ∧ recipient.toNat < 256 ^ 8 ∧
       amount < 256 ^ 32 ∧ d < 256 ^ 8
-  | .withdraw r sender amount _rcp =>
+  | .withdraw r sender amount _rcp maxFee =>
       -- Audit-2: `recipientL1` is encoded as a 20-byte ByteArray
       -- (lossless via `EthAddress.toBytes`); no per-field bound
       -- needed (the EthAddress's bound `< 2^160` is enforced at
       -- the type level via `Fin (2^160)`, and the 20-byte encoded
       -- form is `< 2^64` unconditionally).
       r.toNat < 256 ^ 8 ∧ sender.toNat < 256 ^ 8 ∧
-      amount < 256 ^ 32
+      amount < 256 ^ 32 ∧ maxFee < 256 ^ 32
   | .declareLocalPolicy p           => LocalPolicy.fieldsBounded p
   | .revokeLocalPolicy              => True
   | .depositWithFee recipient userAmount poolAmount depositId seedAmount =>
@@ -202,7 +202,7 @@ def Action.encode : Action → Stream
       Encodable.encode (T := Nat) recipient.toNat ++
       encodeAmount amount ++
       Encodable.encode (T := Nat) d
-  | .withdraw r sender amount rcp =>
+  | .withdraw r sender amount rcp maxFee =>
       -- Audit-2: encode `recipientL1` as a 20-byte BE ByteArray
       -- (CBE byte string), losslessly representing the full 160-bit
       -- Ethereum address.  The pre-audit Nat encoding truncated to
@@ -213,7 +213,8 @@ def Action.encode : Action → Stream
       Encodable.encode (T := Nat) r.toNat ++
       Encodable.encode (T := Nat) sender.toNat ++
       encodeAmount amount ++
-      Encodable.encode (T := ByteArray) (Bridge.EthAddress.toBytes rcp)
+      Encodable.encode (T := ByteArray) (Bridge.EthAddress.toBytes rcp) ++
+      encodeAmount maxFee
   | .declareLocalPolicy p           =>
       Encodable.encode (T := Nat) 15 ++
       Encodable.encode (T := LocalPolicy) p
@@ -381,7 +382,7 @@ def Action.decode (s : Stream) : Except DecodeError (Action × Stream) :=
       | .error e => .error e
     | .error e => .error e
   | .ok (14, s₁) =>
-    -- withdraw (r, sender, amount, recipientL1).
+    -- withdraw (r, sender, amount, recipientL1, maxFee).
     -- Audit-2: recipientL1 is decoded as a 20-byte BE ByteArray,
     -- then converted via `EthAddress.ofBytes`.  Rejection cases:
     -- the ByteArray decode fails (truncated stream), or the
@@ -395,7 +396,10 @@ def Action.decode (s : Stream) : Except DecodeError (Action × Stream) :=
           match Encodable.decode (T := ByteArray) s₄ with
           | .ok (rcpBytes, s₅) =>
             match Bridge.EthAddress.ofBytes rcpBytes with
-            | some rcp => .ok (.withdraw r sender amount rcp, s₅)
+            | some rcp =>
+              match Action.readAmountField s₅ with
+              | .ok (maxFee, s₆) => .ok (.withdraw r sender amount rcp maxFee, s₆)
+              | .error e => .error e
             | none =>
               .error (.invalidLength
                 s!"withdraw recipientL1 expects 20 bytes; got {rcpBytes.size}")
@@ -691,19 +695,21 @@ theorem action_roundtrip (a : Action) (rest : Stream) (h : Action.fieldsBounded 
     rw [readAmountField_roundtrip amount _ h3]
     dsimp only
     rw [readNatField_roundtrip d rest h4]
-  | withdraw r sender amount rcp =>
-    obtain ⟨_, _, h3⟩ := h
-    show Action.decode (Action.encode (.withdraw r sender amount rcp) ++ rest) = .ok (_, rest)
+  | withdraw r sender amount rcp maxFee =>
+    obtain ⟨_, _, h3, h4⟩ := h
+    show Action.decode (Action.encode (.withdraw r sender amount rcp maxFee) ++ rest) = .ok (_, rest)
     unfold Action.encode Action.decode
     rw [show
       Encodable.encode (T := Nat) 14 ++ Encodable.encode (T := Nat) r.toNat ++
         Encodable.encode (T := Nat) sender.toNat ++
         encodeAmount amount ++
-        Encodable.encode (T := ByteArray) (Bridge.EthAddress.toBytes rcp) ++ rest =
+        Encodable.encode (T := ByteArray) (Bridge.EthAddress.toBytes rcp) ++
+        encodeAmount maxFee ++ rest =
       Encodable.encode (T := Nat) 14 ++ (Encodable.encode (T := Nat) r.toNat ++
         (Encodable.encode (T := Nat) sender.toNat ++
         (encodeAmount amount ++
-        (Encodable.encode (T := ByteArray) (Bridge.EthAddress.toBytes rcp) ++ rest))))
+        (Encodable.encode (T := ByteArray) (Bridge.EthAddress.toBytes rcp) ++
+        (encodeAmount maxFee ++ rest)))))
         from by simp [List.append_assoc]]
     rw [nat_roundtrip 14 _ (by decide)]
     dsimp only
@@ -717,10 +723,12 @@ theorem action_roundtrip (a : Action) (rest : Stream) (h : Action.fieldsBounded 
     have hsize : (Bridge.EthAddress.toBytes rcp).size < 256 ^ 8 := by
       rw [Bridge.EthAddress.toBytes_size]
       decide
-    rw [byteArray_roundtrip (Bridge.EthAddress.toBytes rcp) rest hsize]
+    rw [byteArray_roundtrip (Bridge.EthAddress.toBytes rcp) _ hsize]
     dsimp only
     -- EthAddress round-trip: ofBytes ∘ toBytes = some.
     rw [Bridge.EthAddress.ofBytes_toBytes rcp]
+    dsimp only
+    rw [readAmountField_roundtrip maxFee rest h4]
   | declareLocalPolicy p =>
     -- h : LocalPolicy.fieldsBounded p
     show Action.decode (Action.encode (.declareLocalPolicy p) ++ rest) = .ok (_, rest)
@@ -871,7 +879,7 @@ theorem Action.tag_matches_encode_tag (a : Action) :
   | distributeOthers r e am       => exact ⟨_, rfl⟩
   | proportionalDilute r e tr     => exact ⟨_, rfl⟩
   | deposit r recipient amount d  => exact ⟨_, rfl⟩
-  | withdraw r sender amount rcp  => exact ⟨_, rfl⟩
+  | withdraw r sender amount rcp maxFee => exact ⟨_, rfl⟩
   | declareLocalPolicy p          => exact ⟨_, rfl⟩
   | revokeLocalPolicy             =>
     refine ⟨[], ?_⟩
