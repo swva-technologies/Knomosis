@@ -100,30 +100,14 @@ def actionAt (inbox : Inbox) (turn slot : Nat) : Option LedgerAction :=
     unfold record Lane.record
     split <;> rfl
 
-/-- **An entry runs at its own place and nowhere else**: the slot it was
-    given holds it and no other entry. -/
-@[api] theorem actionAt_place (lane : Lane) (calls : List InboxCall) :
-    ∀ e ∈ (ofCalls lane calls).queue,
-      (ofCalls lane calls).actionAt e.place.turn e.place.first = some e.action := by
-  have h_pairs := (lane.batch_slots_disjoint (calls.map InboxCall.entry)).1
-  have h_pos : ∀ p ∈ lane.schedule (calls.map InboxCall.entry), 0 < p.slots :=
-    lane.foldl_record_induction (P := fun placed => ∀ p ∈ placed, 0 < p.slots)
-      (fun placed e h => by
-        unfold Lane.record
-        split
-        · next ha =>
-          intro p hp
-          rcases List.mem_cons.mp hp with rfl | hp
-          · have := ha.1
-            unfold Lane.place
-            dsimp only
-            repeat' split
-            all_goals exact this
-          · exact h p hp
-        · exact h) _ [] (by simp)
-  rw [← places_ofCalls] at h_pairs h_pos
+/-- In a queue whose entries stand one behind the other, the slot an entry
+    was given holds it and no other. -/
+theorem actionAt_of_packed {lane : Lane} {inbox : Inbox} (h : lane.Packed inbox.places)
+    (h_pos : ∀ p ∈ inbox.places, 0 < p.slots) :
+    ∀ e ∈ inbox.queue, inbox.actionAt e.place.turn e.place.first = some e.action := by
+  have h_pairs := lane.pairwise_of_packed h
   unfold actionAt places at *
-  generalize (ofCalls lane calls).queue = queue at *
+  generalize inbox.queue = queue at *
   intro e he
   induction queue with
   | nil => cases he
@@ -135,7 +119,7 @@ def actionAt (inbox : Inbox) (turn slot : Nat) : Option LedgerAction :=
       have h_before := h_pairs.1 _ h_mem
       have h_some := h_pos _ (List.mem_cons_of_mem _ h_mem)
       rw [List.find?_cons_of_neg]
-      · exact ih h_pairs.2 (fun p hp => h_pos p (List.mem_cons_of_mem _ hp)) he
+      · exact ih h.2.2.2 (fun p hp => h_pos p (List.mem_cons_of_mem _ hp)) h_pairs.2 he
       · simp only [decide_eq_true_eq, not_and]
         intro h_turn h_first
         have := h_before h_turn.symm
@@ -143,15 +127,74 @@ def actionAt (inbox : Inbox) (turn slot : Nat) : Option LedgerAction :=
 
 /-! ## Whose account an entry acts for -/
 
-/-- What holds of the queue after some calls: the two maps of the book are
-    each other's inverse, the numbers given out are the first after the
-    reserved ones, and each entry acts for its caller. -/
+/-- What holds of the book after it was asked for an account at most `n`
+    times: its two maps are each other's inverse, and the numbers given out
+    are the first after the reserved ones. -/
+structure BookSound (n : Nat) (book : AddressBook) : Prop where
+  /-- Address and account determine each other. -/
+  consistent : book.Consistent
+  /-- No more numbers were given than asked for. -/
+  next : book.nextActorId.toNat ≤ 4 + n
+  /-- Every number given is one of them. -/
+  given : ∀ addr id, book.lookup addr = some id →
+    4 ≤ id.toNat ∧ id.toNat < book.nextActorId.toNat
+  /-- The reserved numbers are not given. -/
+  reserved : 4 ≤ book.nextActorId.toNat
+
+/-- The empty book. -/
+theorem bookSound_empty : BookSound 0 AddressBook.empty where
+  consistent := AddressBook.empty_consistent
+  next := Nat.le_refl _
+  given := fun addr id h => by
+    rw [show AddressBook.empty.lookup addr = none from Std.TreeMap.getElem?_emptyc] at h
+    cases h
+  reserved := Nat.le_refl _
+
+/-- Asking for an account keeps it while there are numbers left, gives the
+    address its account, and takes nobody's away. -/
+theorem BookSound.assign {n : Nat} {book : AddressBook} (h : BookSound n book)
+    (h_room : 4 + n + 1 < 2 ^ 64) (addr : EthAddress) :
+    BookSound (n + 1) (book.assign addr).1 ∧
+      (book.assign addr).1.lookup addr = some (book.assign addr).2 ∧
+      ∀ other id, book.lookup other = some id → (book.assign addr).1.lookup other = some id := by
+  have h_next := h.next
+  cases h_look : book.lookup addr with
+  | some id =>
+    rw [AddressBook.assign_eq_of_lookup_some _ _ id h_look]
+    exact ⟨⟨h.consistent, by simp only; omega, h.given, h.reserved⟩, h_look, fun _ _ h => h⟩
+  | none =>
+    -- The next number is new, because every number given out is below it.
+    have h_fresh : book.reverse[book.nextActorId]? = none := by
+      cases h_rev : book.reverse[book.nextActorId]? with
+      | none => rfl
+      | some addr =>
+        exact absurd (h.given addr _ ((h.consistent addr _).mpr h_rev)).2 (Nat.lt_irrefl _)
+    have h_cons := AddressBook.assign_preserves_consistent _ h.consistent addr h_fresh
+    have h_other := fun addr' (hne : addr ≠ addr') =>
+      AddressBook.assign_other_address_untouched _ _ addr' hne h_look
+    have h_self := (AddressBook.assign_fresh_actorId _ _ h_look).1
+    have h_bump : (book.nextActorId + 1).toNat = book.nextActorId.toNat + 1 := by
+      rw [UInt64.toNat_add]
+      exact Nat.mod_eq_of_lt (by show book.nextActorId.toNat + 1 < 2 ^ 64; omega)
+    rw [AddressBook.assign_eq_of_lookup_none _ _ h_look] at h_cons h_other h_self ⊢
+    have h_reserved := h.reserved
+    refine ⟨⟨h_cons, by show (book.nextActorId + 1).toNat ≤ _; omega, fun other id h_id => ?_,
+      by show 4 ≤ (book.nextActorId + 1).toNat; omega⟩, h_self, fun other id h_id => ?_⟩
+    · show _ ∧ id.toNat < (book.nextActorId + 1).toNat
+      by_cases h_addr : addr = other
+      · subst h_addr
+        obtain rfl : book.nextActorId = id := Option.some.inj (h_self.symm.trans h_id)
+        omega
+      · rw [h_other other h_addr] at h_id
+        have := h.given other id h_id
+        omega
+    · rw [h_other other fun h_same => by rw [← h_same, h_look] at h_id; cases h_id]
+      exact h_id
+
+/-- What holds of the queue after some calls: its book is sound, and each
+    entry acts for its caller. -/
 private structure Sound (calls : List InboxCall) (inbox : Inbox) : Prop where
-  consistent : inbox.book.Consistent
-  next : inbox.book.nextActorId.toNat ≤ 4 + calls.length
-  given : ∀ addr id, inbox.book.lookup addr = some id →
-    4 ≤ id.toNat ∧ id.toNat < inbox.book.nextActorId.toNat
-  reserved : 4 ≤ inbox.book.nextActorId.toNat
+  book : BookSound calls.length inbox.book
   entries : ∀ e ∈ inbox.queue, ∃ c ∈ calls,
     e.action = ⟨c.action, e.action.signer, .queued⟩ ∧
       inbox.book.lookup c.caller = some e.action.signer
@@ -161,55 +204,18 @@ private theorem sound_record {lane : Lane} {calls : List InboxCall} {inbox : Inb
     (h : Sound calls inbox) (c : InboxCall) (h_room : 4 + calls.length + 1 < 2 ^ 64) :
     Sound (calls ++ [c]) (record lane inbox c) := by
   have h_len : (calls ++ [c]).length = calls.length + 1 := by simp
-  have h_old : ∀ e ∈ inbox.queue, ∃ c' ∈ calls ++ [c],
-      e.action = ⟨c'.action, e.action.signer, .queued⟩ ∧
-        inbox.book.lookup c'.caller = some e.action.signer := fun e he =>
-    let ⟨c', hc, h'⟩ := h.entries e he
-    ⟨c', List.mem_append_left _ hc, h'⟩
-  have h_next := h.next
+  obtain ⟨h_book, h_self, h_kept⟩ := h.book.assign h_room c.caller
   unfold record
   split
-  case isFalse => exact ⟨h.consistent, by omega, h.given, h.reserved, h_old⟩
-  case isTrue =>
-    cases h_look : inbox.book.lookup c.caller with
-    | some id =>
-      rw [AddressBook.assign_eq_of_lookup_some _ _ id h_look]
-      refine ⟨h.consistent, by simp only; omega, h.given, h.reserved, fun e he => ?_⟩
-      rcases List.mem_cons.mp he with rfl | he
-      · exact ⟨c, by simp, rfl, h_look⟩
-      · exact h_old e he
-    | none =>
-      -- The next number is new, because every number given out is below it.
-      have h_fresh : inbox.book.reverse[inbox.book.nextActorId]? = none := by
-        cases h_rev : inbox.book.reverse[inbox.book.nextActorId]? with
-        | none => rfl
-        | some addr =>
-          exact absurd (h.given addr _ ((h.consistent addr _).mpr h_rev)).2 (Nat.lt_irrefl _)
-      have h_cons := AddressBook.assign_preserves_consistent _ h.consistent c.caller h_fresh
-      have h_other := fun addr' (hne : c.caller ≠ addr') =>
-        AddressBook.assign_other_address_untouched _ _ addr' hne h_look
-      have h_self := (AddressBook.assign_fresh_actorId _ _ h_look).1
-      have h_bump : (inbox.book.nextActorId + 1).toNat = inbox.book.nextActorId.toNat + 1 := by
-        rw [UInt64.toNat_add]
-        exact Nat.mod_eq_of_lt (by show inbox.book.nextActorId.toNat + 1 < 2 ^ 64; omega)
-      rw [AddressBook.assign_eq_of_lookup_none _ _ h_look] at h_cons h_other h_self ⊢
-      have h_reserved := h.reserved
-      refine ⟨h_cons, by show (inbox.book.nextActorId + 1).toNat ≤ _; omega, fun addr id h_id => ?_,
-        by show 4 ≤ (inbox.book.nextActorId + 1).toNat; omega, fun e he => ?_⟩
-      · show _ ∧ id.toNat < (inbox.book.nextActorId + 1).toNat
-        by_cases h_addr : c.caller = addr
-        · subst h_addr
-          obtain rfl : inbox.book.nextActorId = id := Option.some.inj (h_self.symm.trans h_id)
-          omega
-        · rw [h_other addr h_addr] at h_id
-          have := h.given addr id h_id
-          omega
-      · rcases List.mem_cons.mp he with rfl | he
-        · exact ⟨c, by simp, rfl, h_self⟩
-        · obtain ⟨c', hc', h_eq, h_who⟩ := h_old e he
-          refine ⟨c', hc', h_eq, ?_⟩
-          rw [h_other c'.caller fun h_same => by rw [← h_same, h_look] at h_who; cases h_who]
-          exact h_who
+  · refine ⟨h_len ▸ h_book, fun e he => ?_⟩
+    rcases List.mem_cons.mp he with rfl | he
+    · exact ⟨c, by simp, rfl, h_self⟩
+    · obtain ⟨c', hc', h_eq, h_who⟩ := h.entries e he
+      exact ⟨c', List.mem_append_left _ hc', h_eq, h_kept _ _ h_who⟩
+  · have h_next := h.book.next
+    refine ⟨⟨h.book.consistent, by omega, h.book.given, h.book.reserved⟩, fun e he => ?_⟩
+    obtain ⟨c', hc', h'⟩ := h.entries e he
+    exact ⟨c', List.mem_append_left _ hc', h'⟩
 
 /-- **A queued action acts for its caller and nobody else.**  Every entry of
     the queue came from a call with that very action; it acts for the
@@ -231,13 +237,7 @@ theorem queued_acts_only_as_caller (lane : Lane) (calls : List InboxCall)
         4 + (earlier ++ later).length < 2 ^ 63 →
         Sound (earlier ++ later) (later.foldl (record lane) inbox) from
       this calls [] ⟨AddressBook.empty, []⟩
-        { consistent := AddressBook.empty_consistent
-          next := Nat.le_refl _
-          given := fun addr id h => by
-            rw [show AddressBook.empty.lookup addr = none from Std.TreeMap.getElem?_emptyc] at h
-            cases h
-          reserved := Nat.le_refl _
-          entries := fun _ h => nomatch h } h_room
+        ⟨bookSound_empty, fun _ h => nomatch h⟩ h_room
     clear h_room
     intro later
     induction later with
@@ -251,12 +251,12 @@ theorem queued_acts_only_as_caller (lane : Lane) (calls : List InboxCall)
       omega
   intro e he
   obtain ⟨c, hc, h_eq, h_who⟩ := h_sound.entries e he
-  have h_given := h_sound.given _ _ h_who
-  have h_next := h_sound.next
+  have h_given := h_sound.book.given _ _ h_who
+  have h_next := h_sound.book.next
   refine ⟨c, hc, h_eq, fun addr => ⟨fun h_addr => ?_, fun h_addr => h_addr ▸ h_who⟩,
     h_given.1, by omega⟩
-  have h1 := (h_sound.consistent addr _).mp h_addr
-  have h2 := (h_sound.consistent c.caller _).mp h_who
+  have h1 := (h_sound.book.consistent addr _).mp h_addr
+  have h2 := (h_sound.book.consistent c.caller _).mp h_who
   exact Option.some.inj (h1.symm.trans h2)
 
 end Inbox

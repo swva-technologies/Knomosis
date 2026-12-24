@@ -570,10 +570,14 @@ byte-for-byte:
 ```bash
 ./scripts/verify_keccak_crossstack.sh    # links the real keccak adaptor, regenerates
                                          # corpora with isKeccak256Linked = true,
-                                         # runs the Solidity consumers, fails if a
-                                         # committed corpus byte moved
+                                         # fails if a committed corpus byte moved,
+                                         # runs the contracts on generated corpora
+./scripts/verify_keccak_crossstack.sh --full  # the nightly run: every Lean suite, and
+                                         # coverage of the step verifier
 cd solidity && make corpus-check         # the regeneration and comparison alone
 ```
+
+`forge test` checks the committed corpora against the EVM's `keccak256`.
 
 This needs all three toolchains, which is why it is its own CI workflow
 (`ci-keccak-crossstack.yml`), not a step in `ci.yml`.
@@ -915,7 +919,9 @@ Selected; `LegalKernel/Test/` holds the full catalogue.
   mutations of it, with `verifierPostRootMulti`'s verdict on each.  The
   suite checks Lean's own verdicts; `verify_keccak_crossstack.sh` has
   the Solidity verifier answer 2,000 cases (50,000 nightly, from a new
-  seed) and fails if they miss a line or branch of the step verifier.
+  seed).  With `--full`, as the nightly run has it, it also fails if they
+  miss a line or branch of the step verifier: run that after changing the
+  verifier.
   `KNOMOSIS_STEP_CASES` and `KNOMOSIS_STEP_SEED` choose others.  The
   twenty committed probes of `step_vm.json` are the smoke test a bare
   `forge test` runs.
@@ -1186,6 +1192,10 @@ lanes weekly, and all five on `workflow_dispatch`.  A disabled workflow is
 silent, so `ci.yml`'s `workflows-active` job fails any PR while one is not
 `active`.
 
+Jobs that need Lean start with `.github/actions/setup-lean`, which restores
+the modules `ci.yml` compiled on `main`, so a pull request compiles only what it
+changed.  The release gate restores nothing.
+
 | Workflow | Triggers on | Gates |
 |----------|-------------|-------|
 | `ci.yml` | every PR (always) | `workflows-active` job (every workflow `active` per the API) · `lake build` (full project) · strict-warnings gate · `lake test` · F-1/F-2 fail-closed assertion · `count_sorries` · `tcb_audit` · `stub_audit` · `lex_lint` · `lex_codegen --check` · `lex_codegen --canonical --check` · `api_stability_audit` · `naming_audit` · `deferral_audit` · codemap-sync · `mock_import_audit` |
@@ -1194,7 +1204,7 @@ silent, so `ci.yml`'s `workflows-active` job fails any PR while one is not
 | `ci-cargo-deny.yml` | `runtime/**` manifests / lockfiles / `deny.toml`, weekly | `cargo deny check` on **both** the stable workspace and the `fuzz/` workspace (licences, advisories, bans, sources). |
 | `ci-solidity.yml` | `solidity/**` (+ gas runbook) | **caps-audit job:** `make audit-caps` + self-test + gas-gate self-tests + runbook sync (toolchain-free, fast). **forge job:** vendor deps · `forge build` · Solidity strict-warnings gate · `forge test` (CI profile, fuzz 1000) · method-selector cross-stack pin · `make snapshot-gas-check` |
 | `ci-gateway.yml` | `docs/api/**` + gateway crate | Redocly lint of the gateway OpenAPI contract (`docs/api/gateway.openapi.yaml`) — the BFF-facing protocol gate. (The gateway's Rust gates ride `ci-rust.yml`.) |
-| `ci-keccak-crossstack.yml` | hash-interface + cross-stack surface + `LegalKernel/{FaultProof,Encoding,Laws,Authority}/**`, daily | Links the real keccak adaptor and runs the Lean↔EVM `keccak256` byte-equivalence corpora (all three toolchains). |
+| `ci-keccak-crossstack.yml` | `**.lean`, the adaptor, `solidity/{src,test}/**`, daily | Links the real keccak adaptor, regenerates the Lean↔EVM corpora, which must equal the committed ones, and runs the contracts on generated corpora (all three toolchains); daily also every Lean suite under keccak and the step verifier's coverage. |
 | `ci-verify-secp256k1.yml` | verifier surface, daily | Proves linking the real secp256k1 adaptor flips `verify-check` to exit 0 with the production identifier + functional self-test. |
 | `ci-hash-keccak256-link.yml` | hash-adaptor surface, daily | Proves linking the real keccak256 hash adaptor flips `hash-check` to exit 0, and records/verifies the staticlib SHA-256 pin. |
 | `ci-release-gate.yml` | version tags (`v*`) + dispatch | F-1/F-2 release gate: builds ONE `knomosis` with BOTH production adaptors linked and requires `hash-check` AND `verify-check` to pass on that single binary. |

@@ -214,15 +214,9 @@ jobs:
         # crates the workspace's 1.83 cargo cannot parse).
         run: cargo "+${RUST_NIGHTLY}" metadata --manifest-path fuzz/Cargo.toml --locked --format-version 1 > /dev/null
 
-      - name: Install Lean toolchain
-        # leanprover/lean-action v1.5.0 (the pin ci.yml uses).
+      - name: Set up Lean
         if: matrix.lean
-        uses: leanprover/lean-action@38fbc41a8c28c4cbaec22d7f7de508ec2e7c0dd9
-        with:
-          auto-config: false
-          build: false
-          test: false
-          lint: false
+        uses: ./.github/actions/setup-lean
 
       - name: lake build the Lean program the target runs
         if: matrix.lean

@@ -220,6 +220,7 @@ import LegalKernel.Runtime.Reachable
 import LegalKernel.Runtime.ExtTransition
 import LegalKernel.Runtime.QueuedAction
 import LegalKernel.Runtime.L1Deposits
+import LegalKernel.Runtime.ActionList
 import LegalKernel.Runtime.WidthGate
 import LegalKernel.Runtime.CanonicalReachable
 import LegalKernel.Runtime.ReplayProtection
@@ -239,6 +240,7 @@ import LegalKernel.Bridge.Eip712
 import LegalKernel.Bridge.AddressBook
 import LegalKernel.Bridge.BridgeActor
 import LegalKernel.Bridge.InboxSchedule
+import LegalKernel.Bridge.Seats
 import LegalKernel.Bridge.Inbox
 import LegalKernel.Bridge.AmmMath
 import LegalKernel.Bridge.Ingest
@@ -330,6 +332,6 @@ namespace LegalKernel
     Lives outside `LegalKernel.Kernel` so that the trusted-core file
     contains only the §4.12 listing — the TCB audit tool can therefore
     enumerate `Kernel.lean` without seeing convenience constants. -/
-def kernelVersion : String := "0.14.30"
+def kernelVersion : String := "0.14.31"
 
 end LegalKernel

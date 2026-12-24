@@ -31,6 +31,7 @@ import LegalKernel.Bridge.RuntimePoolDrain
 import LegalKernel.Bridge.Inbox
 import LegalKernel.Runtime.QueuedAction
 import LegalKernel.Runtime.L1Deposits
+import LegalKernel.Runtime.ActionList
 import LegalKernel.Runtime.ExtTransition
 import LegalKernel.Runtime.CanonicalReachable
 
@@ -475,6 +476,58 @@ theorem queued_acts_only_as_caller_witness : witness_type% Inbox.queued_acts_onl
   let ⟨e, he⟩ := List.exists_mem_of_ne_nil (Inbox.ofCalls queueLane inboxWitnessCalls).queue
     (List.ne_nil_of_length_eq_add_one (show _ = 3 from rfl))
   ⟨queueLane, inboxWitnessCalls, by decide, e, he, trivial⟩
+
+/-! ## SQ.1: the action list -/
+
+/-- The bridge is address 1, and every draw gives the first place. -/
+def listWitnessRules : Runtime.InboxRules := ⟨⟨1, by decide⟩, fun _ _ _ => 0, fun _ => false⟩
+
+/-- Address 20 takes a seat, somebody draws for period 2, and turn 120 gets
+    an action, a deposit and a posting. -/
+def listWitnessCalls : List Runtime.L1Call :=
+  [⟨⟨20, by decide⟩, 10, 0, .seat (.enter 0)⟩,
+    ⟨⟨9, by decide⟩, 1900, 5, .draw⟩,
+    ⟨⟨11, by decide⟩, 3530, 0, .queue .revokeLocalPolicy 200⟩,
+    ⟨⟨1, by decide⟩, 3531, 0, .deposit ⟨12, by decide⟩ 0 7 0 0⟩,
+    ⟨⟨20, by decide⟩, 3601, 0, .post 120 (List.replicate 8 [0])⟩]
+
+/-- A call after turn 120 has closed. -/
+@[witness_for Runtime.L1Inbox.order_from_l1]
+theorem order_from_l1_witness : witness_type% Runtime.L1Inbox.order_from_l1 :=
+  ⟨listWitnessRules, listWitnessCalls,
+    [⟨⟨11, by decide⟩, 3655, 0, .queue .revokeLocalPolicy 200⟩], 120, by decide, trivial⟩
+
+/-- The same history with its three calls of sequencers. -/
+@[witness_for Runtime.L1Inbox.entries_ignore_sequencers]
+theorem entries_ignore_sequencers_witness :
+    witness_type% Runtime.L1Inbox.entries_ignore_sequencers :=
+  ⟨listWitnessRules, listWitnessCalls, trivial⟩
+
+/-- The queued action. -/
+@[witness_for Runtime.L1Inbox.queued_runs]
+theorem queued_runs_witness : witness_type% Runtime.L1Inbox.queued_runs :=
+  let ⟨e, he⟩ := List.exists_mem_of_ne_nil
+    (Runtime.L1Inbox.ofCalls listWitnessRules listWitnessCalls).queue.queue
+    (List.ne_nil_of_length_eq_add_one (show _ = 1 from rfl))
+  ⟨listWitnessRules, listWitnessCalls, e, he, trivial⟩
+
+/-- The deposit. -/
+@[witness_for Runtime.L1Inbox.deposit_runs]
+theorem deposit_runs_witness : witness_type% Runtime.L1Inbox.deposit_runs :=
+  ⟨listWitnessRules, listWitnessCalls, 0, Nat.lt_of_lt_of_eq Nat.one_pos (Eq.symm rfl), trivial⟩
+
+/-- The posting. -/
+@[witness_for Runtime.L1Inbox.posted_by_holder]
+theorem posted_by_holder_witness : witness_type% Runtime.L1Inbox.posted_by_holder :=
+  ⟨listWitnessRules, listWitnessCalls, trivial⟩
+
+/-- A seat taken, one given up and one slashed, all in the period of the
+    draw. -/
+@[witness_for holder_fixed]
+theorem holder_fixed_witness : witness_type% holder_fixed :=
+  ⟨fun _ _ _ => 0, 5, 120,
+    [(⟨21, by decide⟩, 1, .enter 1), (⟨20, by decide⟩, 1, .leave 0), (⟨9, by decide⟩, 2, .slash 0)],
+    by decide, [⟨2, ⟨20, by decide⟩, 2, none, false⟩], trivial⟩
 
 /-- Actor `7` revokes its policy through the inbox, with no budget. -/
 theorem queuedWitness_runs : ∃ es', Runtime.runtimeStep binaryPoolCfg

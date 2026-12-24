@@ -31,6 +31,21 @@ namespace LegalKernel.Bridge
 /-- L1 blocks from the opening of one turn to the opening of the next. -/
 def turnBlocks : Nat := 30
 
+/-- Turns in a period. -/
+def periodTurns : Nat := 60
+
+/-- A turn closes this long after the next one opens. -/
+def closingBlocks : Nat := 25
+
+/-- The block that opens a turn. -/
+def turnOpens (turn : Nat) : Nat := turn * turnBlocks
+
+/-- The first block that is too late for a turn. -/
+def turnCloses (turn : Nat) : Nat := turnOpens (turn + 1) + closingBlocks
+
+/-- The period a block is in. -/
+def periodAt (block : Nat) : Nat := block / (periodTurns * turnBlocks)
+
 /-- L1 blocks an entry waits, at the least, for its turn to open. -/
 def delayBlocks : Nat := 64
 
@@ -116,6 +131,19 @@ def record (placed : List Placement) (e : InboxEntry) : List Placement :=
 
 /-- The lane after the entries of `es`, the oldest first. -/
 def schedule (es : List InboxEntry) : List Placement := es.foldl lane.record []
+
+/-- An entry gets the slots it asked for. -/
+theorem place_slots (placed : List Placement) (e : InboxEntry) :
+    (lane.place placed e).slots = e.slots := by
+  unfold place; dsimp only; repeat' split
+  all_goals rfl
+
+/-- No entry runs before it is due. -/
+theorem due_le_place (placed : List Placement) (e : InboxEntry) :
+    e.due ≤ (lane.place placed e).turn := by
+  unfold place; dsimp only; repeat' split
+  all_goals dsimp only
+  all_goals omega
 
 /-! ## Every place is where the one before it ended -/
 
@@ -384,12 +412,7 @@ theorem forced_included (es : List InboxEntry) (e : InboxEntry)
   have h_due : e.block + delayBlocks ≤ e.due * turnBlocks := by
     unfold InboxEntry.due turnBlocks; omega
   have h_full := lane.fullSince_schedule h_order
-  have h_ge : e.due ≤ p.turn := by
-    show e.due ≤ (lane.place (lane.schedule es) e).turn
-    unfold place; dsimp only
-    repeat' split
-    all_goals dsimp only
-    all_goals omega
+  have h_ge : e.due ≤ p.turn := lane.due_le_place _ e
   refine ⟨Nat.le_trans h_due (Nat.mul_le_mul_right _ h_ge), ?_, fun ha later => ?_⟩
   · -- Every turn the entry waits for is one it, or one before it, did not fit.
     have h_waits : ∀ turn, e.due ≤ turn → turn < e.due + (p.turn - e.due) →

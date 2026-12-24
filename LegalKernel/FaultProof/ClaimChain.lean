@@ -38,19 +38,12 @@ namespace LegalKernel
 namespace FaultProof
 namespace ClaimChain
 
+export Bridge (turnBlocks periodTurns closingBlocks turnOpens turnCloses)
+
 /-! ## The clock -/
-
-/-- Blocks in a turn. -/
-def turnBlocks : Nat := Bridge.turnBlocks
-
-/-- Turns in a period. -/
-def periodTurns : Nat := 60
 
 /-- Blocks in a period: six hours. -/
 def periodBlocks : Nat := periodTurns * turnBlocks
-
-/-- A turn is closed this long after its last block. -/
-def closingBlocks : Nat := 25
 
 /-- How long a claim stands before it can settle: seven days. -/
 def standBlocks : Nat := 50400
@@ -89,12 +82,6 @@ def segmentSlots : Nat := 8
 
 /-- Elements a claim may have: those of six blobs. -/
 def claimElements : Nat := 6 * 4096
-
-/-- The first block of a turn. -/
-def turnOpens (turn : Nat) : Nat := turn * turnBlocks
-
-/-- The block from which a turn takes nothing more. -/
-def turnCloses (turn : Nat) : Nat := turnOpens (turn + 1) + closingBlocks
 
 /-- The first block of a period. -/
 def periodOpens (period : Nat) : Nat := turnOpens (period * periodTurns)
