@@ -15,7 +15,7 @@
       "**/*.rs"
     ],
     "digest_algorithm": "sha256",
-    "source_digest": "999c1edd0992737c828d7f6093c28452a8f007f04ce6b9aede285201c5d0d884"
+    "source_digest": "3d14143e4896fd19a506f99cf37dde6a230311381d94d5b45bd5bb4e9e777f31"
   },
   "summary": {
     "module_count": 174,
@@ -38879,6 +38879,7 @@
             "start",
             "start_of",
             "submit",
+            "submit_when_open",
             "wait_for",
             "word",
             "write_reply",
@@ -38888,7 +38889,7 @@
         {
           "kind": "const",
           "name": "QUEUE_BLOCKS",
-          "line": 44,
+          "line": 46,
           "called": [
             "TURN_BLOCKS"
           ]
@@ -38896,31 +38897,31 @@
         {
           "kind": "const",
           "name": "PAIRS",
-          "line": 48,
+          "line": 50,
           "called": []
         },
         {
           "kind": "const",
           "name": "STOPPED_TURNS",
-          "line": 51,
+          "line": 53,
           "called": []
         },
         {
           "kind": "enum",
           "name": "Conduct",
-          "line": 55,
+          "line": 57,
           "called": []
         },
         {
           "kind": "impl",
           "name": "Conduct",
-          "line": 66,
+          "line": 68,
           "called": []
         },
         {
           "kind": "fn",
           "name": "turns",
-          "line": 70,
+          "line": 72,
           "called": [
             "CLOSING_BLOCKS",
             "QUEUE_BLOCKS",
@@ -38931,7 +38932,7 @@
         {
           "kind": "struct",
           "name": "User",
-          "line": 81,
+          "line": 83,
           "called": [
             "ActionKey",
             "Conduct",
@@ -38942,13 +38943,13 @@
         {
           "kind": "impl",
           "name": "User",
-          "line": 90,
+          "line": 92,
           "called": []
         },
         {
           "kind": "fn",
           "name": "action",
-          "line": 92,
+          "line": 94,
           "called": [
             "account",
             "freeze",
@@ -38958,7 +38959,7 @@
         {
           "kind": "fn",
           "name": "leave_out",
-          "line": 99,
+          "line": 101,
           "called": [
             "Reply",
             "SUBMIT",
@@ -38979,7 +38980,7 @@
         {
           "kind": "fn",
           "name": "entries",
-          "line": 133,
+          "line": 135,
           "called": [
             "LoggedEvents",
             "Node",
@@ -38997,7 +38998,7 @@
         {
           "kind": "fn",
           "name": "turn_of",
-          "line": 147,
+          "line": 149,
           "called": [
             "LoggedEvents",
             "TURN_SLOTS",
@@ -39012,7 +39013,7 @@
         {
           "kind": "fn",
           "name": "slash",
-          "line": 156,
+          "line": 158,
           "called": [
             "L1",
             "Node",
@@ -39049,7 +39050,7 @@
         {
           "kind": "fn",
           "name": "relayed",
-          "line": 195,
+          "line": 197,
           "called": [
             "L1",
             "_",
@@ -39062,7 +39063,7 @@
         {
           "kind": "fn",
           "name": "no_sequencer_keeps_an_action_out",
-          "line": 206,
+          "line": 208,
           "called": [
             "ACCOUNT",
             "Address",
@@ -39136,6 +39137,7 @@
             "start_of",
             "stop",
             "submit",
+            "submit_when_open",
             "text",
             "turn",
             "turn_of",

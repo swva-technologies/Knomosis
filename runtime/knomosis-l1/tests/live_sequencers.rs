@@ -24,7 +24,9 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use std::time::Duration;
 
-use host::{freeze, production_binary, replace_key, start, submit, Node, ACCOUNT};
+use host::{
+    freeze, production_binary, replace_key, start, submit, submit_when_open, Node, ACCOUNT,
+};
 use knomosis_action::key::ActionKey;
 use knomosis_kernel_process::peers::{Promise, PromisesRequest};
 use knomosis_kernel_process::wire::{
@@ -294,8 +296,8 @@ fn no_sequencer_keeps_an_action_out() {
         };
         seen.push(conduct);
         wait_for("the honest node does not follow", || {
-            let open = honest.told.open_turn().map(|(open, _)| open);
-            open == (holder != [0; 20]).then_some(turn)
+            let open = honest.told.open_turn();
+            open.is_some_and(|(open, charge)| open == turn && (charge != 0) == (holder != [0; 20]))
         });
 
         // The turn before was posted, or what it left out is relayed.
@@ -311,8 +313,10 @@ fn no_sequencer_keeps_an_action_out() {
             for i in 0..2 {
                 let idle = users.iter_mut().skip(i).step_by(2);
                 let user = idle.into_iter().find(|user| user.waits.is_none()).unwrap();
-                let (code, reason) = submit(honest.clients, &user.action());
                 let takes = conduct == Conduct::Breaks || (conduct, i) == (Conduct::LeavesOut, 1);
+                // The holder's node may see L1's new block a little later.
+                let submit = if takes { submit_when_open } else { submit };
+                let (code, reason) = submit(honest.clients, &user.action());
                 assert_eq!(code, if takes { 0 } else { 3 }, "{conduct:?}: {reason}");
                 user.waits = Some((turn, conduct));
             }
