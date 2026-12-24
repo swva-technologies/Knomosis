@@ -61,6 +61,8 @@ pub struct Peers {
 struct State {
     /// Who holds the open turn, and until when that is so.
     holder: Option<(SocketAddr, Instant)>,
+    /// The open turn, and what an action alone in its posting costs.
+    open: Option<(u64, u64)>,
     /// What this node promised in the newest two turns that it held.
     promises: BTreeMap<u64, Vec<Promise>>,
 }
@@ -75,9 +77,16 @@ impl Peers {
     pub fn tell(&self, payload: &[u8]) -> Option<Reply> {
         let status = match payload.first() {
             Some(&HolderRequest::KIND) => match HolderRequest::read(payload) {
-                Some(HolderRequest { lease, node }) => {
+                Some(HolderRequest {
+                    lease,
+                    turn,
+                    charge,
+                    node,
+                }) => {
                     let until = Instant::now() + Duration::from_secs(lease.into());
-                    self.state().holder = node.map(|node| (node, until));
+                    let mut state = self.state();
+                    state.holder = node.map(|node| (node, until));
+                    state.open = (charge != 0).then_some((turn, charge));
                     Status::Ok
                 }
                 None => Status::Malformed,
@@ -115,6 +124,13 @@ impl Peers {
     pub fn holder(&self) -> Option<SocketAddr> {
         let (node, until) = self.state().holder?;
         (Instant::now() < until).then_some(node)
+    }
+
+    /// The open turn, if somebody can post in it, and what an action costs
+    /// that is alone in its posting.
+    #[must_use]
+    pub fn open_turn(&self) -> Option<(u64, u64)> {
+        self.state().open
     }
 
     /// The bytes of the promises that were asked for, once there are some or
@@ -352,7 +368,15 @@ mod tests {
         let node = Some("192.0.2.1:7656".parse().unwrap());
         let say = |lease, node| {
             peers
-                .tell(&HolderRequest { lease, node }.payload())
+                .tell(
+                    &HolderRequest {
+                        lease,
+                        turn: 7,
+                        charge: 5,
+                        node,
+                    }
+                    .payload(),
+                )
                 .unwrap()
         };
         assert_eq!(peers.holder(), None);

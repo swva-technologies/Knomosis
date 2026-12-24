@@ -32,6 +32,7 @@ import LegalKernel.Bridge.Inbox
 import LegalKernel.Runtime.QueuedAction
 import LegalKernel.Runtime.L1Deposits
 import LegalKernel.Runtime.PosterPay
+import LegalKernel.Runtime.SignedLimits
 import LegalKernel.Runtime.ExtTransition
 import LegalKernel.Runtime.CanonicalReachable
 
@@ -93,7 +94,7 @@ def witnessKey : PublicKey := ⟨#[1]⟩
 
 /-- A signed transfer with a 65-byte signature. -/
 def sampleSigned : SignedAction :=
-  { action := sampleAction, signer := 1, nonce := 0, sig := ByteArray.mk (Array.replicate 65 7) }
+  { action := sampleAction, signer := 1, nonce := 0, sig := ByteArray.mk (Array.replicate 65 7), limits := {} }
 
 /-- The sample signed action round-trips. -/
 @[witness_for signedAction_roundtrip]
@@ -570,8 +571,30 @@ theorem queued_needs_no_budget_witness : witness_type% Runtime.queued_needs_no_b
 @[witness_for Runtime.disabled_key_never_signs]
 theorem disabled_key_never_signs_witness : witness_type% Runtime.disabled_key_never_signs :=
   ⟨binaryCfg, { witnessGenesis with registry := KeyRegistry.empty.register 7 .empty }, 0,
-    { action := .revokeLocalPolicy, signer := 7, nonce := 0, sig := default }, witnessTerms, .empty,
+    { action := .revokeLocalPolicy, signer := 7, nonce := 0, sig := default, limits := {} }, witnessTerms, .empty,
     by decide, rfl, trivial⟩
+
+/-! ## SQ: a signer's limits -/
+
+/-- Actor `7` agrees to pay up to 3 units, up to turn 4. -/
+def limitedSend : SignedAction :=
+  { action := .transfer 0 7 8 100, signer := 7, nonce := 0, sig := default
+  , limits := { maxCharge := 3, lastTurn := 4 } }
+
+/-- It runs at 2 units, in turn 0. -/
+theorem limitedSend_runs : ∃ es', Runtime.runtimeStep binaryCfg witnessGenesis 0
+    (limitedSend.toLedger witnessTerms) = .ok es' := ⟨_, rfl⟩
+
+/-- An action inside its limits. -/
+@[witness_for Runtime.charge_le_signed_max]
+theorem charge_le_signed_max_witness : witness_type% Runtime.charge_le_signed_max :=
+  let ⟨es', h⟩ := limitedSend_runs
+  ⟨binaryCfg, witnessGenesis, es', 0, limitedSend, witnessTerms, h, trivial⟩
+
+/-- The same action at 4 units. -/
+@[witness_for Runtime.past_limits_is_noop]
+theorem past_limits_is_noop_witness : witness_type% Runtime.past_limits_is_noop :=
+  ⟨binaryCfg, witnessGenesis, 0, limitedSend, { charge := 4 }, .inl (by decide), trivial⟩
 
 /-! ## C-3: the trace-length bound on the nonce head -/
 

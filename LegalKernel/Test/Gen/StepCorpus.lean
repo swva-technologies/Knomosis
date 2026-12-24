@@ -267,7 +267,7 @@ def fieldKinds : List Nat :=
 /-- The case's action as the ledger runs it: signed, or from the inbox. -/
 def ledgerAction (c : GenCase) (queued : Bool) : LedgerAction :=
   if queued then ⟨c.st.action, c.st.signer, .queued⟩
-  else ⟨c.st.action, c.st.signer, .signed (expectsNonce c.es c.st.signer) default c.st.terms⟩
+  else ⟨c.st.action, c.st.signer, .signed (expectsNonce c.es c.st.signer) default c.st.terms (limitsOf c.st)⟩
 
 /-- Every attempt at a case.  Field bytes cut short are no action's, so
     the verdict on them is a refusal, and a damaged cell is claimed
@@ -330,11 +330,13 @@ def admitted (c : GenCase) (queued : Bool) : Bool :=
 /-- A case as the consumer's `StepCase`, in hex. -/
 def caseLine (c : GenCase) (queued : Bool) (as : List Attempt) : String :=
   let terms := (ledgerAction c queued).terms
+  let limits := limitsOf (ledgerAction c queued)
   hexFromBytes <| uint256BE 32 ++ (Abi.struct
     [ .nat (actionKindByte c.st.action).toNat
     , .nat c.st.signer.toNat
     , .nat queued.toNat
     , .nat terms.charge, .nat terms.poster.toNat, .nat terms.pay
+    , .nat limits.maxCharge.toNat, .nat limits.lastTurn.toNat, .nat limits.relayOnly.toNat
     , .nat c.idx
     , .bytes (Encoding.PolicyTable.encodeAsBytes c.table)
     , .nat (admitted c queued).toNat

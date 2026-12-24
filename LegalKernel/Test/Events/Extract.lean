@@ -58,7 +58,7 @@ def charged (st : SignedAction) : LedgerAction := st.toLedger { charge := 1 }
 def transferEmitsThreeEvents : TestCase := {
   name := "a transfer emits balances + budgetConsumed + posterPaid + nonce"
   body := do
-    let st : SignedAction := ⟨.transfer 1 1 2 30, 1, 0, dummySig⟩
+    let st : SignedAction := ⟨.transfer 1 1 2 30, 1, 0, dummySig, {}⟩
     assertEq (expected := [Event.balanceChanged 1 1 100 70, .balanceChanged 1 2 0 30,
         .budgetConsumed 1 2, .posterPaid 9 1, .nonceAdvanced 1 0 1])
       (actual := extractEvents preStateOneHundred postTransfer (posted st)) "events"
@@ -80,7 +80,7 @@ def sellBudgetEmitsSold : TestCase := {
         , .balanceChanged 0 5 0 (3 * weiPerBudgetUnit)
         , .budgetSold 5 3 (3 * weiPerBudgetUnit)
         , .budgetConsumed 5 2, .posterPaid 9 1, .nonceAdvanced 5 0 1 ])
-      (actual := extractEvents pre post (posted ⟨action, 5, 0, dummySig⟩)) "events"
+      (actual := extractEvents pre post (posted ⟨action, 5, 0, dummySig, {}⟩)) "events"
 }
 
 /-- `freezeResource` emits only the nonce event + a
@@ -91,7 +91,7 @@ def freezeOneEvent : TestCase := {
     let post : ExtendedState :=
       { preStateOneHundred with
         nonces := { next := (∅ : Std.TreeMap _ _ _).insert 1 1 } }
-    let st := charged ⟨.freezeResource 1, 1, 0, dummySig⟩
+    let st := charged ⟨.freezeResource 1, 1, 0, dummySig, {}⟩
     let evs := extractEvents preStateOneHundred post st
     -- 2 = 1 budgetConsumed + 1 nonceAdvanced.
     assertEq (2 : Nat) evs.length "event count"
@@ -139,7 +139,7 @@ def replaceKeyTwoEvents : TestCase := {
       { preStateOneHundred with
         nonces := { next := (∅ : Std.TreeMap _ _ _).insert 1 1 }
         registry := KeyRegistry.empty.register 5 pk }
-    let st := charged ⟨.replaceKey 5 pk, 1, 0, dummySig⟩
+    let st := charged ⟨.replaceKey 5 pk, 1, 0, dummySig, {}⟩
     let evs := extractEvents preStateOneHundred post st
     -- 3 = identityRegistered + budgetConsumed + nonceAdvanced.
     assertEq (3 : Nat) evs.length "event count"
@@ -154,7 +154,7 @@ def mintTwoEvents : TestCase := {
       { base := setBalance preStateOneHundred.base 1 1 150
       , nonces := { next := (∅ : Std.TreeMap _ _ _).insert 1 1 }
       , registry := KeyRegistry.empty }
-    let st := charged ⟨.mint 1 1 50, 1, 0, dummySig⟩
+    let st := charged ⟨.mint 1 1 50, 1, 0, dummySig, {}⟩
     let evs := extractEvents preStateOneHundred post st
     -- 3 = balanceChanged + budgetConsumed + nonceAdvanced.
     assertEq (3 : Nat) evs.length "event count"
@@ -169,7 +169,7 @@ def burnTwoEvents : TestCase := {
       { base := setBalance preStateOneHundred.base 1 1 70
       , nonces := { next := (∅ : Std.TreeMap _ _ _).insert 1 1 }
       , registry := KeyRegistry.empty }
-    let st := charged ⟨.burn 1 1 30, 1, 0, dummySig⟩
+    let st := charged ⟨.burn 1 1 30, 1, 0, dummySig, {}⟩
     let evs := extractEvents preStateOneHundred post st
     -- 3 = balanceChanged + budgetConsumed + nonceAdvanced.
     assertEq (3 : Nat) evs.length "event count"
@@ -186,7 +186,7 @@ def rewardThreeEvents : TestCase := {
       { base := setBalance preStateOneHundred.base 1 1 110
       , nonces := { next := (∅ : Std.TreeMap _ _ _).insert 1 1 }
       , registry := KeyRegistry.empty }
-    let st := charged ⟨.reward 1 1 10, 1, 0, dummySig⟩
+    let st := charged ⟨.reward 1 1 10, 1, 0, dummySig, {}⟩
     let evs := extractEvents preStateOneHundred post st
     -- 4 = balanceChanged + rewardIssued + budgetConsumed + nonceAdvanced.
     assertEq (4 : Nat) evs.length "event count"
@@ -204,7 +204,7 @@ def rewardZeroAmountEmitsRewardIssued : TestCase := {
       { base := preStateOneHundred.base
       , nonces := { next := (∅ : Std.TreeMap _ _ _).insert 1 1 }
       , registry := KeyRegistry.empty }
-    let st := charged ⟨.reward 1 1 0, 1, 0, dummySig⟩
+    let st := charged ⟨.reward 1 1 0, 1, 0, dummySig, {}⟩
     let evs := extractEvents preStateOneHundred post st
     -- 3 = rewardIssued + budgetConsumed + nonceAdvanced.
     assertEq (3 : Nat) evs.length "event count"
@@ -219,7 +219,7 @@ def transferNoRewardIssued : TestCase := {
       { base := preStateOneHundred.base
       , nonces := { next := (∅ : Std.TreeMap _ _ _).insert 1 1 }
       , registry := KeyRegistry.empty }
-    let st : SignedAction := ⟨.transfer 1 1 2 30, 1, 0, dummySig⟩
+    let st : SignedAction := ⟨.transfer 1 1 2 30, 1, 0, dummySig, {}⟩
     let evs := extractEvents preStateOneHundred post st
     -- Filter for rewardIssued events; should be empty.
     let rewardEvs := evs.filter Event.isRewardIssued
@@ -237,7 +237,7 @@ def selfTransferOneEvent : TestCase := {
     let post : ExtendedState :=
       { preStateOneHundred with
         nonces := { next := (∅ : Std.TreeMap _ _ _).insert 1 1 } }
-    let st := charged ⟨.transfer 1 1 1 30, 1, 0, dummySig⟩
+    let st := charged ⟨.transfer 1 1 1 30, 1, 0, dummySig, {}⟩
     let evs := extractEvents preStateOneHundred post st
     -- Self-transfer at the same actor: oldV = newV, so no balanceChanged.
     -- 2 = budgetConsumed + nonceAdvanced.
@@ -248,7 +248,7 @@ def selfTransferOneEvent : TestCase := {
 def determinism : TestCase := {
   name := "extractEvents is deterministic"
   body := do
-    let st : SignedAction := ⟨.transfer 1 1 2 30, 1, 0, dummySig⟩
+    let st : SignedAction := ⟨.transfer 1 1 2 30, 1, 0, dummySig, {}⟩
     let evs1 := extractEvents preStateOneHundred postTransfer st
     let evs2 := extractEvents preStateOneHundred postTransfer st
     if evs1 == evs2 then pure ()
@@ -276,7 +276,7 @@ def depositEmitsCredited : TestCase := {
       { base := setBalance preStateOneHundred.base 1 5 200
       , nonces := { next := (∅ : Std.TreeMap _ _ _).insert 1 1 }
       , registry := KeyRegistry.empty }
-    let st : SignedAction := ⟨.deposit 1 5 200 99, 1, 0, dummySig⟩
+    let st : SignedAction := ⟨.deposit 1 5 200 99, 1, 0, dummySig, {}⟩
     let evs := extractEvents pre post st
     -- Should contain a depositCredited event.
     let depEvs := evs.filter (· matches Event.depositCredited _ _ _ _)
@@ -293,7 +293,7 @@ def withdrawEmitsRequested : TestCase := {
       , nonces := { next := (∅ : Std.TreeMap _ _ _).insert 1 1 }
       , registry := KeyRegistry.empty }
     let st : SignedAction :=
-      ⟨.withdraw 1 1 30 LegalKernel.Bridge.EthAddress.zero, 1, 0, dummySig⟩
+      ⟨.withdraw 1 1 30 LegalKernel.Bridge.EthAddress.zero, 1, 0, dummySig, {}⟩
     let evs := extractEvents pre post st
     let wdEvs := evs.filter (· matches Event.withdrawalRequested _ _ _ _ _)
     assertEq (1 : Nat) wdEvs.length "withdrawalRequested count"
@@ -306,7 +306,7 @@ def depositZeroAmountEmitsCredited : TestCase := {
     let pre : ExtendedState := preStateOneHundred
     let post : ExtendedState :=
       { pre with nonces := { next := (∅ : Std.TreeMap _ _ _).insert 1 1 } }
-    let st : SignedAction := ⟨.deposit 1 5 0 99, 1, 0, dummySig⟩
+    let st : SignedAction := ⟨.deposit 1 5 0 99, 1, 0, dummySig, {}⟩
     let evs := extractEvents pre post st
     let depEvs := evs.filter (· matches Event.depositCredited _ _ _ _)
     assertEq (1 : Nat) depEvs.length "depositCredited still emitted"
@@ -352,7 +352,7 @@ def declareEmitsLocalPolicyDeclared : TestCase := {
     let post : ExtendedState :=
       { pre with nonces := { next := (∅ : Std.TreeMap _ _ _).insert 1 1 } }
     let p : LocalPolicy := { clauses := [.denyTags [0]] }
-    let st := charged ⟨.declareLocalPolicy p, 1, 0, dummySig⟩
+    let st := charged ⟨.declareLocalPolicy p, 1, 0, dummySig, {}⟩
     let evs := extractEvents pre post st
     let lpEvs := evs.filter (· matches Event.localPolicyDeclared _ _)
     assertEq (1 : Nat) lpEvs.length "localPolicyDeclared count"
@@ -365,7 +365,7 @@ def revokeEmitsLocalPolicyRevoked : TestCase := {
     let pre : ExtendedState := preStateOneHundred
     let post : ExtendedState :=
       { pre with nonces := { next := (∅ : Std.TreeMap _ _ _).insert 1 1 } }
-    let st := charged ⟨.revokeLocalPolicy, 1, 0, dummySig⟩
+    let st := charged ⟨.revokeLocalPolicy, 1, 0, dummySig, {}⟩
     let evs := extractEvents pre post st
     let lpEvs := evs.filter (· matches Event.localPolicyRevoked _)
     assertEq (1 : Nat) lpEvs.length "localPolicyRevoked count"
@@ -380,7 +380,7 @@ def declareTwoEvents : TestCase := {
     let post : ExtendedState :=
       { pre with nonces := { next := (∅ : Std.TreeMap _ _ _).insert 1 1 } }
     let p : LocalPolicy := { clauses := [] }
-    let st := charged ⟨.declareLocalPolicy p, 1, 0, dummySig⟩
+    let st := charged ⟨.declareLocalPolicy p, 1, 0, dummySig, {}⟩
     let evs := extractEvents pre post st
     -- 3 = LP + budgetConsumed + nonce.
     assertEq (3 : Nat) evs.length "event count: LP + budgetConsumed + nonce"
@@ -394,7 +394,7 @@ def revokeTwoEvents : TestCase := {
     let pre : ExtendedState := preStateOneHundred
     let post : ExtendedState :=
       { pre with nonces := { next := (∅ : Std.TreeMap _ _ _).insert 1 1 } }
-    let st := charged ⟨.revokeLocalPolicy, 1, 0, dummySig⟩
+    let st := charged ⟨.revokeLocalPolicy, 1, 0, dummySig, {}⟩
     let evs := extractEvents pre post st
     -- 3 = LP + budgetConsumed + nonce.
     assertEq (3 : Nat) evs.length "event count: LP + budgetConsumed + nonce"
@@ -409,7 +409,7 @@ def lpEventCarriesSigner : TestCase := {
     let post : ExtendedState :=
       { pre with nonces := { next := (∅ : Std.TreeMap _ _ _).insert 7 1 } }
     let p : LocalPolicy := { clauses := [.denyTags [0]] }
-    let st := charged ⟨.declareLocalPolicy p, 7, 0, dummySig⟩
+    let st := charged ⟨.declareLocalPolicy p, 7, 0, dummySig, {}⟩
     let evs := extractEvents pre post st
     -- The localPolicyDeclared event should carry actor=7 (the signer).
     if evs.any (fun e => match e with
@@ -426,7 +426,7 @@ def lpEventDeterministic : TestCase := {
     let post : ExtendedState :=
       { pre with nonces := { next := (∅ : Std.TreeMap _ _ _).insert 1 1 } }
     let p : LocalPolicy := { clauses := [.denyTags [0]] }
-    let st := charged ⟨.declareLocalPolicy p, 1, 0, dummySig⟩
+    let st := charged ⟨.declareLocalPolicy p, 1, 0, dummySig, {}⟩
     let evs1 := extractEvents pre post st
     let evs2 := extractEvents pre post st
     if evs1 == evs2 then pure ()
@@ -501,7 +501,7 @@ def distributeOthersEmitsPerRecipient : TestCase := {
       { pre with
         base := step_impl pre.base (Laws.distributeOthers 1 5 7)
       , nonces := { next := (∅ : Std.TreeMap _ _ _).insert 1 1 } }
-    let st : SignedAction := ⟨.distributeOthers 1 5 7, 1, 0, dummySig⟩
+    let st : SignedAction := ⟨.distributeOthers 1 5 7, 1, 0, dummySig, {}⟩
     let evs := extractEvents pre post st
     let balEvs := evs.filter (fun e => match e with | .balanceChanged .. => true | _ => false)
     assertEq (expected := (3 : Nat)) (actual := balEvs.length)
@@ -559,7 +559,7 @@ def proportionalDiluteEmitsPerChangedRecipient : TestCase := {
       { pre with
         base := step_impl pre.base (Laws.proportionalDilute 1 5 10)
       , nonces := { next := (∅ : Std.TreeMap _ _ _).insert 1 1 } }
-    let st : SignedAction := ⟨.proportionalDilute 1 5 10, 1, 0, dummySig⟩
+    let st : SignedAction := ⟨.proportionalDilute 1 5 10, 1, 0, dummySig, {}⟩
     let evs := extractEvents pre post st
     let balEvs := evs.filter (fun e => match e with | .balanceChanged .. => true | _ => false)
     -- Actor 3 IS a recipient (balance 1 > 0) but its credit floors to 0.
@@ -597,7 +597,7 @@ def reserveSwapEmitsFourLegsAndSemantic : TestCase := {
       { pre with
         base := step_impl pre.base (Laws.reserveSwap 0 1 9 1000 900 3)
       , nonces := { next := (∅ : Std.TreeMap _ _ _).insert 9 1 } }
-    let st : SignedAction := ⟨.reserveSwap 0 1 9 1000 900 3, 9, 0, dummySig⟩
+    let st : SignedAction := ⟨.reserveSwap 0 1 9 1000 900 3, 9, 0, dummySig, {}⟩
     let evs := extractEvents pre post st
     let balEvs := evs.filter (fun e => match e with | .balanceChanged .. => true | _ => false)
     assertEq (expected := (4 : Nat)) (actual := balEvs.length)
@@ -645,7 +645,7 @@ def rejectedReserveSwapEmitsNoBalanceLegs : TestCase := {
       { pre with
         base := step_impl pre.base (Laws.reserveSwap 0 1 9 1000 907 3)
       , nonces := { next := (∅ : Std.TreeMap _ _ _).insert 9 1 } }
-    let st : SignedAction := ⟨.reserveSwap 0 1 9 1000 907 3, 9, 0, dummySig⟩
+    let st : SignedAction := ⟨.reserveSwap 0 1 9 1000 907 3, 9, 0, dummySig, {}⟩
     let evs := extractEvents pre post st
     let balEvs := evs.filter (fun e => match e with | .balanceChanged .. => true | _ => false)
     assertEq (expected := (0 : Nat)) (actual := balEvs.length)

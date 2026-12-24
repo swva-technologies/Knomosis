@@ -22,7 +22,8 @@ import LegalKernel.Test.Runtime.LoopHappyPath
 * The exported roots and the steps' bundles are the runtime's own at
   every log index (RX.4).
 * A rejected submission is skipped without consuming a log index.
-* The two rejection kinds are distinguished.
+* The rejection kinds are distinguished, and a signer's limits hold to the
+  unit and to the turn.
 * A fault-proof-only policy refuses a bulk action the same policy
   without the flag admits, and the log the fold writes holds only the
   accepted submissions (AD.5).
@@ -191,6 +192,28 @@ def rejectionKinds : TestCase := {
     | .ok _ => throw <| IO.userError "BUG: a wrong nonce was admitted"
 }
 
+/-- A signer's limits hold exactly: the action runs at its limits and not
+    one unit or one turn past them.  Its nonce stays free, so the same action
+    under other limits runs then; and no posting runs a relay-only one. -/
+def signedLimits : TestCase := {
+  name := "a signer's limits hold to the unit and to the turn"
+  body := do
+    let at_ (limits : Limits) := mkSignedAction (.transfer 1 10 20 1) 10 es0 limits
+    let charge := UInt64.ofNat (priced (at_ {})).terms.charge
+    let limits : Limits := { maxCharge := charge, lastTurn := 2 }
+    let lastSlot := 3 * Governance.slotsPerTurn - 1
+    let refused (label : String) (limits : Limits) (idx : Nat) : IO Unit :=
+      match runtimeStep cfg es0 idx (priced (at_ limits)) with
+      | .error e => assertEq (repr ProcessError.pastLimits).pretty (repr e).pretty label
+      | .ok _ => throw <| IO.userError s!"{label}: it ran"
+    refused "one unit too dear" { limits with maxCharge := charge - 1 } lastSlot
+    refused "one turn too late" limits (lastSlot + 1)
+    refused "relay only" { limits with relayOnly := true } lastSlot
+    let submitted := [(lastSlot, { limits with maxCharge := charge - 1 }), (lastSlot, limits)]
+      |>.map fun (idx, l) => (idx, priced (at_ l))
+    assertEq 1 (runtimeFoldLogged cfg ⟨0, es0⟩ submitted).length "signed again, it runs"
+}
+
 /-- AD.5: a fault-proof-only deployment refuses a bulk action at
     admission, and only the accepted submissions are logged. -/
 def faultProofOnlyExcludesBulk : TestCase := {
@@ -288,7 +311,7 @@ def apiPins : TestCase := {
 
 /-- All tests in this suite. -/
 def tests : List TestCase :=
-  [ loopFoldReplayAgree, exportsMatchRuntime, rejectionsAreSkipped, rejectionKinds, faultProofOnlyExcludesBulk,
+  [ loopFoldReplayAgree, exportsMatchRuntime, rejectionsAreSkipped, rejectionKinds, signedLimits, faultProofOnlyExcludesBulk,
     apiPins ]
 
 end StepTests

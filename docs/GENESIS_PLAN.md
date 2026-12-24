@@ -1474,13 +1474,14 @@ structure Identity where
 
 /-- A signed action carries serializable data only: an `Action`, the
     signer's `ActorId`, a per-actor `Nonce` for replay protection, and
-    a signature over the canonical encoding of `(action, signer, nonce)`.
+    a signature over the canonical encoding of `(action, signer, nonce, limits)`.
     See Section 8.8 for the encoding spec. -/
 structure SignedAction where
   action : Action
   signer : ActorId
   nonce  : Nonce
   sig    : Signature
+  limits : Limits     -- what the signer agreed to pay, and until when (§15E.6)
 
 /-- The deployment-supplied authority policy. `authorized` is a
     *predicate* over `(signer, action)` pairs; the registry maps actor
@@ -1502,7 +1503,7 @@ following hold:
 |---|-------------------------------------------------------|-----------------------------------------------------|
 | 1 | The signer is registered.                             | `P.registry.find? st.signer = some pk`              |
 | 2 | The policy permits this signer to issue this action.  | `P.authorized st.signer st.action`                  |
-| 3 | The signature verifies under the registered key.      | `Verify pk (canonicalEncode (st.action, st.signer, st.nonce)) st.sig` |
+| 3 | The signature verifies under the registered key.      | `Verify pk (canonicalEncode (st.action, st.signer, st.nonce, st.limits)) st.sig` |
 | 4 | The nonce matches the actor's next-expected nonce.    | `st.nonce = expectsNonce es st.signer`              |
 | 5 | The compiled transition's precondition holds in `es`. | `(Action.toTransition st.action st.signer).pre es.base`            |
 
@@ -1515,7 +1516,7 @@ def Admissible
   P.authorized st.signer st.action ∧
   st.nonce = expectsNonce es st.signer ∧
   (∃ pk, P.registry.find? st.signer = some pk ∧
-         Verify pk (canonicalEncode (st.action, st.signer, st.nonce))
+         Verify pk (canonicalEncode (st.action, st.signer, st.nonce, st.limits))
                    st.sig = true) ∧
   (Action.toTransition st.action st.signer).pre es.base
 ```
@@ -5779,6 +5780,14 @@ block it lands in.  Until then every node charges each action as if the
 posting ended with it, at the fees of the block that opened the turn, and
 runs the turn again when L1 has the posting.  The design, with the
 alternatives that were rejected, is `docs/planning/slot_price_design.md`.
+
+So a signer does not know the price either, and every signed action names
+its limits: the most it may cost, its slots together, and the last turn it
+may run in.  No signer pays more than that (`charge_le_signed_max`,
+`LegalKernel/Runtime/SignedLimits.lean`), and an action past its limits
+changes nothing, so its nonce is free for another (`past_limits_is_noop`).
+A third mark keeps an action out of a holder's posting; it is for actions
+that a relayer brings to L1 (plan unit DA.6d).
 
 ### 15E.7 Opaques and axioms
 

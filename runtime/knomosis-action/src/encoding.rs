@@ -62,7 +62,7 @@
 //!
 //! See `action.rs` for the frozen tag table.
 
-use crate::action::{Action, Amount};
+use crate::action::{Action, Amount, Limits};
 
 /// CBE type tag for unsigned integers.  Matches Lean's
 /// `Encoding.CBOR.cbeTagUint`.
@@ -376,11 +376,11 @@ fn encode_byte_string(bytes: &[u8]) -> Result<Vec<u8>, EncodeError> {
     encode_bytes_checked(bytes).ok_or(EncodeError::LengthExceedsBound { len: bytes.len() })
 }
 
-/// Encode a `SignedAction` — `(action, signer, nonce, sig)`
-/// quadruple — as a CBE byte stream.  Mirrors Lean's
+/// Encode a `SignedAction` — action, signer, nonce, limits and
+/// signature — as a CBE byte stream.  Mirrors Lean's
 /// `Encoding.SignedAction.encode`.
 ///
-/// Layout (per `Encoding/SignedAction.lean`): four sequential
+/// Layout (per `Encoding/SignedAction.lean`): seven sequential
 /// CBE-encoded fields in declaration order.  No constructor tag
 /// (the `SignedAction` is a structure, not a tagged sum).
 ///
@@ -393,12 +393,20 @@ pub fn encode_signed_action(
     action: &Action,
     signer: u64,
     nonce: u128,
+    limits: Limits,
     sig: &[u8; crate::key::SIGNATURE_LEN],
 ) -> Result<Vec<u8>, EncodeError> {
     let mut out = Vec::new();
     out.extend_from_slice(&encode_action(action)?);
     out.extend_from_slice(&encode_u64(signer));
     out.extend_from_slice(&encode_nonce(nonce)?);
+    for limit in [
+        limits.max_charge,
+        limits.last_turn,
+        limits.relay_only.into(),
+    ] {
+        out.extend_from_slice(&encode_u64(limit));
+    }
     out.extend_from_slice(&encode_byte_string(sig)?);
     Ok(out)
 }
@@ -410,7 +418,7 @@ mod tests {
         write_u64_le, AMOUNT_HEAD_LEN, CBE_TAG_AMOUNT, CBE_TAG_BYTES, CBE_TAG_UINT, HEAD_LEN,
     };
     use crate::action::Amount;
-    use crate::action::{Action, EthAddress, PublicKey};
+    use crate::action::{Action, EthAddress, Limits, PublicKey};
 
     /// `write_u64_le` produces 8 little-endian bytes.
     #[test]
@@ -584,17 +592,19 @@ mod tests {
         assert_eq!(&encoded[1..9], &16u64.to_le_bytes());
     }
 
-    /// `encode_signed_action` layout: action ++ signer ++ nonce ++ sig.
+    /// `encode_signed_action` layout: action ++ signer ++ nonce ++
+    /// limits ++ sig.
     #[test]
     fn encode_signed_action_layout() {
         let action = Action::FreezeResource { r: 1 };
         let sig = [0xaa; 65];
-        let encoded = encode_signed_action(&action, 42, 7, &sig).unwrap();
+        let encoded = encode_signed_action(&action, 42, 7, Limits::NONE, &sig).unwrap();
         // action: 9 (tag) + 9 (r) = 18
         // signer (42): 9
         // nonce (7): 9
+        // limits: 3 * 9
         // sig: 9 + 65 = 74
-        assert_eq!(encoded.len(), 18 + 9 + 9 + 74);
+        assert_eq!(encoded.len(), 18 + 9 + 9 + 27 + 74);
     }
 
     /// Encoding identical inputs is deterministic (byte-equal).
@@ -837,7 +847,7 @@ mod tests {
     #[test]
     fn narrow_fields_still_reject_out_of_range_values() {
         let action = Action::FreezeResource { r: 1 };
-        match encode_signed_action(&action, 1, 1u128 << 64, &[0xAA; 65]) {
+        match encode_signed_action(&action, 1, 1u128 << 64, Limits::NONE, &[0xAA; 65]) {
             Err(super::EncodeError::FieldExceedsBound { value }) => {
                 assert_eq!(value, 1u128 << 64);
             }

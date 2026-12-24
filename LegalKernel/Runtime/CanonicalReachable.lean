@@ -87,7 +87,7 @@ theorem runtimeStep_fields (cfg : RuntimeConfig) (es es' : ExtendedState)
       = some es'.governance := by
   obtain ⟨h, happ⟩ := (runtimeStep_ok_iff cfg es es' idx st).1 hok
   have hn := fun a => expectsNonce_admissible_step_le (idx := idx) h a
-  obtain ⟨_, _, _, _, g, hg, heq⟩ := apply_bridge_admissible_with_budget_eq_some_iff.mp happ
+  obtain ⟨_, _, _, _, _, g, hg, heq⟩ := apply_bridge_admissible_with_budget_eq_some_iff.mp happ
   rw [show es'.governance = g from heq ▸ rfl]
   rw [apply_bridge_admissible_with_budget_eq_with_budgets happ]
   exact ⟨rfl, hn, rfl, rfl, rfl, rfl, hg⟩

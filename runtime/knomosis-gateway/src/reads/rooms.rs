@@ -12,7 +12,8 @@
 //!
 //! A proposal says which turn it opened in and `turn` is the turn now, so
 //! a reader can tell whether its vote is open or its effect may be
-//! enacted.
+//! enacted.  Turns pass while nobody acts, so the turn is the open one, and
+//! only without a live stream the one of the last entry known.
 
 use knomosis_indexer::decoder::{decode_proposal, decode_room};
 use knomosis_indexer::room::{Outcome, TREASURY_BIT};
@@ -46,6 +47,7 @@ pub fn room_view(index: &Index, room: u64) -> RouteOutcome {
 /// proposal was opened.
 #[must_use]
 pub fn proposal_view(index: &Index, room: u64, proposal: u64) -> RouteOutcome {
+    let open = index.open_turn().map_or(0, |(turn, _)| turn);
     view(index, |snap, marks| {
         let bytes = cell(snap, &proposal_key(room, proposal))?
             .ok_or_else(|| absent(format!("no proposal {proposal} in room {room}")))?;
@@ -56,7 +58,7 @@ pub fn proposal_view(index: &Index, room: u64, proposal: u64) -> RouteOutcome {
             "effect": effect(&p.effect),
             "rule": vote_rule(&p.rule),
             "opened": p.opened.to_string(),
-            "turn": turn_of(marks.seq + 1).to_string(),
+            "turn": open.max(turn_of(marks.seq + 1)).to_string(),
             "electorate": p.electorate.to_string(),
             "approve": p.approve.to_string(),
             "reject": p.reject.to_string(),
@@ -73,12 +75,16 @@ pub fn proposal_view(index: &Index, room: u64, proposal: u64) -> RouteOutcome {
 #[cfg(test)]
 mod tests {
     use super::{proposal_view, room_view};
+    use crate::index::testing::until;
+    use crate::mock_events::MockEvents;
     use crate::reads::testing::{body, index};
     use knomosis_amount::Amount;
     use knomosis_indexer::decoder::{encode_proposal, encode_room};
     use knomosis_indexer::room::{Charter, Effect, Outcome, Proposal, Room, VoteRule};
     use knomosis_indexer::room_view::{proposal_key, room_key};
     use serde_json::json;
+    use std::sync::atomic::AtomicBool;
+    use std::sync::Arc;
 
     const RULE: VoteRule = VoteRule {
         quorum_bps: 6000,
@@ -159,6 +165,14 @@ mod tests {
                 "seq": "42", "finalSeq": "42", "confirming": false,
             })
         );
+        // Nobody acts, and turn 7 opens.
+        let host = MockEvents::start().unwrap();
+        host.settle(42).open(7, 1);
+        let (reads, addr) = (Arc::new(reads), host.addr());
+        let follower = Arc::clone(&reads);
+        std::thread::spawn(move || follower.follow(addr, &AtomicBool::new(false)));
+        until(|| reads.open_turn().is_some());
+        assert_eq!(body(&proposal_view(&reads, 1, 3))["turn"], "7");
         assert_eq!(room_view(&reads, 9).status, 404);
         assert_eq!(proposal_view(&reads, 1, 4).status, 404);
         assert_eq!(room_view(&reads, 2).status, 500);

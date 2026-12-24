@@ -40,7 +40,7 @@ macro "separate" : term => `(collisionFreeOn_checksumHash (by decide +kernel))
 @[witness_for signingInputWith_injective]
 theorem signingInputWith_injective_witness : witness_type% signingInputWith_injective :=
   ⟨checksumHash, checksumHash_size, .transfer 0 1 2 3, .transfer 0 1 2 3, 1, 1, 0, 0,
-   emptyHash, emptyHash, by decide, by decide, by decide, by decide,
+   {}, {}, emptyHash, emptyHash, by decide, by decide, by decide, by decide,
    collisionFreeOn_of_cutHash separate, rfl, trivial⟩
 
 /-- Two pending withdrawals. -/
@@ -246,7 +246,7 @@ absent before the step. -/
 
 /-- The step's signed action. -/
 def oneTransfer : SignedAction :=
-  { action := .transfer 1 7 8 30, signer := 7, nonce := 0, sig := ByteArray.empty }
+  { action := .transfer 1 7 8 30, signer := 7, nonce := 0, sig := ByteArray.empty, limits := {} }
 
 /-- Every field of the pre-state fits its head. -/
 theorem oneHolder_canonical : ExtendedState.CanonicalBounds oneHolder where
@@ -478,11 +478,11 @@ def oneRoom (approve : UInt64) : ExtendedState :=
 
 /-- Account 7 approves. -/
 def oneVote : SignedAction :=
-  { action := .room (.castVote 1 0 .approve), signer := 7, nonce := 0, sig := ByteArray.empty }
+  { action := .room (.castVote 1 0 .approve), signer := 7, nonce := 0, sig := ByteArray.empty, limits := {} }
 
 /-- Account 7 enacts the payout. -/
 def onePayout : SignedAction :=
-  { action := .room (.enact 1 0 (.payout 1 8 30)), signer := 7, nonce := 0, sig := ByteArray.empty }
+  { action := .room (.enact 1 0 (.payout 1 8 30)), signer := 7, nonce := 0, sig := ByteArray.empty, limits := {} }
 
 /-- Every field of the room's state fits its head. -/
 theorem oneRoom_canonical {approve : UInt64} (h : approve = 0 ∨ approve = 1) :

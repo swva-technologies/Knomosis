@@ -404,23 +404,56 @@ structure PostedAction where
   action : Action
   /-- Who signed it. -/
   signer : ActorId
-  /-- The signature, over the action, the signer and the signer's nonce. -/
+  /-- The signature, over the other members and the signer's nonce. -/
   sig    : Signature
+  /-- What the signer agrees to at most. -/
+  limits : Limits
   deriving Repr, DecidableEq
 
 /-- What a poster writes for a signed action. -/
 def projectSigned (st : SignedAction) : PostedAction :=
-  { action := st.action, signer := st.signer, sig := st.sig }
+  { action := st.action, signer := st.signer, sig := st.sig, limits := st.limits }
 
 /-- The signed action a posted one stands for in state `es`: its nonce is
     the one the ledger expects from the signer.  An action signed for
     another nonce then fails its signature check. -/
 def expandProjection (es : ExtendedState) (p : PostedAction) : SignedAction :=
-  { action := p.action, signer := p.signer, nonce := expectsNonce es p.signer, sig := p.sig }
+  { action := p.action, signer := p.signer, nonce := expectsNonce es p.signer, sig := p.sig,
+    limits := p.limits }
 
-/-- The bytes of a posted action: signer, signature, action. -/
+/-- Write a signer's limits: one byte for "relay only", 1 or 0, then the
+    highest charge and the last turn. -/
+def encodeLimits (l : Limits) : Stream :=
+  UInt8.ofNat l.relayOnly.toNat :: (encodeShort l.maxCharge.toNat ++ encodeShort l.lastTurn.toNat)
+
+/-- Read a signer's limits. -/
+def readLimits : Stream → Option (Limits × Stream)
+  | [] => none
+  | flags :: s =>
+    if flags ≤ 1 then do
+      let (maxCharge, s) ← readId s
+      let (lastTurn, s) ← readId s
+      return ({ maxCharge, lastTurn, relayOnly := flags == 1 }, s)
+    else none
+
+/-- Read back a signer's limits. -/
+theorem readLimits_encode (l : Limits) (rest : Stream) :
+    readLimits (encodeLimits l ++ rest) = some (l, rest) := by
+  obtain ⟨maxCharge, lastTurn, relayOnly⟩ := l
+  cases relayOnly <;>
+    simp [encodeLimits, readLimits, List.append_assoc, readId_encodeShort]
+
+/-- Limits take at most 19 bytes. -/
+theorem encodeLimits_length_le (l : Limits) : (encodeLimits l).length ≤ 19 := by
+  have := encodeShort_length_le _ 8 l.maxCharge.toNat_lt
+  have := encodeShort_length_le _ 8 l.lastTurn.toNat_lt
+  simp only [encodeLimits, List.length_cons, List.length_append]
+  omega
+
+/-- The bytes of a posted action: signer, signature, limits, action. -/
 def PostedAction.encode (p : PostedAction) : Stream :=
-  encodeShort p.signer.toNat ++ (p.sig.data.toList ++ encodeShortAction p.action)
+  encodeShort p.signer.toNat ++
+    (p.sig.data.toList ++ (encodeLimits p.limits ++ encodeShortAction p.action))
 
 /-- What a posted action needs in order to be written: every field inside
     its width and a signature of the one length.  The width gate asks the
@@ -438,8 +471,9 @@ instance (p : PostedAction) : Decidable p.fits := by
 def PostedAction.decode (s : Stream) : Option PostedAction := do
   let (signer, s) ← readId s
   let (sig, s) ← readBytes wireSignatureSize s
+  let (limits, s) ← readLimits s
   let (action, _) ← readShortAction s
-  let p : PostedAction := { action, signer, sig := ⟨sig.toArray⟩ }
+  let p : PostedAction := { action, signer, sig := ⟨sig.toArray⟩, limits }
   if p.fits then some p else none
 
 /-- How many slots a posted action takes. -/
@@ -449,7 +483,7 @@ def PostedAction.slots (p : PostedAction) : Nat := slotCount p.encode
     bytes fill, and a queued one is one entry. -/
 def _root_.LegalKernel.Authority.LedgerAction.slots (st : LedgerAction) : Nat :=
   match st.origin with
-  | .signed _ sig _ => PostedAction.slots ⟨st.action, st.signer, sig⟩
+  | .signed _ sig _ limits => PostedAction.slots ⟨st.action, st.signer, sig, limits⟩
   | .queued => 1
 
 /-- A posted action as the ledger runs it in state `es`, at a posting's
@@ -475,13 +509,13 @@ theorem readPosted_encode (p : PostedAction) (rest : Stream) (h : p.fits) :
     PostedAction.decode (p.encode ++ rest) = some p := by
   have hlen : p.sig.data.toList.length = wireSignatureSize := h.2.2
   simp [PostedAction.decode, PostedAction.encode, readId_encodeShort,
-    readBytes_append _ _ _ hlen, readShortAction_encode _ _ h.1 h.2.1, h]
+    readBytes_append _ _ _ hlen, readLimits_encode, readShortAction_encode _ _ h.1 h.2.1, h]
 
 /-- What is read fits. -/
 theorem fits_of_decode {s : Stream} {p : PostedAction} (h : PostedAction.decode s = some p) :
     p.fits := by
   simp only [PostedAction.decode, Option.bind_eq_bind, Option.bind_eq_some_iff] at h
-  obtain ⟨_, _, _, _, _, _, h⟩ := h
+  obtain ⟨_, _, _, _, _, _, _, _, h⟩ := h
   split at h <;> simp_all
 
 /-- **What a slot does fits**: every field inside its width, a policy
@@ -506,6 +540,7 @@ theorem fits_of_decode {s : Stream} {p : PostedAction} (h : PostedAction.decode 
   refine ⟨by simp [postedCodec, PostedAction.encode, encodeShort], ?_, ?_⟩
   · have := encodeShort_length_le p.signer.toNat 8 p.signer.toNat_lt
     have hlen : p.sig.data.toList.length = wireSignatureSize := h.2.2
+    have := encodeLimits_length_le p.limits
     have := encodeShortAction_length_le p.action h.1 h.2.1
     simp only [postedCodec, PostedAction.encode, List.length_append, hlen, wireSignatureSize,
       LocalPolicy.MAX_POLICY_ENCODE_BYTES, slotContentBytes, maxActionSlots] at this ⊢

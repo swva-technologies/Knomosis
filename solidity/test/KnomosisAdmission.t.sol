@@ -8,7 +8,7 @@ import {Test} from "forge-std/Test.sol";
 import {Vm} from "forge-std/Vm.sol";
 import {KnomosisAdmission} from "src/contracts/KnomosisAdmission.sol";
 import {CBEEncode} from "src/lib/CBEEncode.sol";
-import {LedgerAction} from "src/lib/LedgerAction.sol";
+import {Approval, LedgerAction, Limits} from "src/lib/LedgerAction.sol";
 import {Secp256k1} from "src/lib/Secp256k1.sol";
 import {SignInput} from "src/lib/SignInput.sol";
 import {StepWrites} from "src/lib/StepWrites.sol";
@@ -82,13 +82,44 @@ contract KnomosisAdmissionTest is Test {
     function test_a_signer_who_cannot_pay_is_refused() public view {
         bytes memory signature = _signature(SECRET, NONCE, DEPLOYMENT);
         assertFalse(admission.admits(
-            table, LedgerAction(FREEZE, fields, SIGNER, false, 2, SIGNER, 1), signature, 0,
+            table, LedgerAction(FREEZE, fields, SIGNER, false, 2, SIGNER, 1), _approval(signature), 0,
             _cells(_keyCell())));
+    }
+
+    function test_the_signer_s_limits_hold() public view {
+        Approval memory approval = _approval(_signature(SECRET, NONCE, DEPLOYMENT));
+        assertTrue(_admitsAt(approval, 1, 3271), "at both limits");
+        assertFalse(_admitsAt(approval, 2, 0), "dearer");
+        assertFalse(_admitsAt(approval, 1, 3272), "a turn late");
+        // Nobody can move a limit: the signature is over it.
+        approval.limits.maxCharge = 2;
+        assertFalse(_admitsAt(approval, 1, 0), "another highest charge");
+        approval.limits = Limits(1, 1, false);
+        assertFalse(_admitsAt(approval, 1, 0), "another last turn");
+    }
+
+    function test_a_relay_only_action_is_refused_when_posted() public view {
+        Limits memory limits = Limits(1, 0, true);
+        (uint8 v, bytes32 r, bytes32 s) =
+            vm.sign(SECRET, this.digest(fields, NONCE, limits, DEPLOYMENT));
+        assertFalse(_admitsAt(Approval(abi.encodePacked(r, s, v), limits), 1, 0));
+    }
+
+    function _admitsAt(Approval memory approval, uint256 charge, uint256 index)
+        private
+        view
+        returns (bool)
+    {
+        StepWrites.OpenedCell[] memory cells = _cells(_keyCell());
+        cells[1].preValue = CBEEncode.uintValue(2);
+        return admission.admits(
+            table, LedgerAction(FREEZE, fields, SIGNER, false, charge, SIGNER, 1), approval, index, cells);
     }
 
     function test_a_bulk_action_is_refused() public view {
         assertFalse(admission.admits(
-            table, LedgerAction(6, new bytes(48), SIGNER, false, 1, SIGNER, 1), _signature(SECRET, NONCE, DEPLOYMENT), 0,
+            table, LedgerAction(6, new bytes(48), SIGNER, false, 1, SIGNER, 1),
+            _approval(_signature(SECRET, NONCE, DEPLOYMENT)), 0,
             _cells(_keyCell())));
     }
 
@@ -98,12 +129,18 @@ contract KnomosisAdmissionTest is Test {
         vm.expectRevert(abi.encodeWithSelector(
             KnomosisAdmission.PolicyTableMismatch.selector, _hash(table), _hash(other)));
         admission.admits(
-            other, LedgerAction(FREEZE, fields, SIGNER, false, 1, SIGNER, 1), new bytes(65), 0, _cells(_keyCell()));
+            other, LedgerAction(FREEZE, fields, SIGNER, false, 1, SIGNER, 1),
+            _approval(new bytes(65)), 0, _cells(_keyCell()));
     }
 
     function _admits(bytes memory signature, bytes memory keyCell) private view returns (bool) {
         return admission.admits(
-            table, LedgerAction(FREEZE, fields, SIGNER, false, 1, SIGNER, 1), signature, 0, _cells(keyCell));
+            table, LedgerAction(FREEZE, fields, SIGNER, false, 1, SIGNER, 1), _approval(signature), 0, _cells(keyCell));
+    }
+
+    /// @dev An approval that costs no more than 1 and runs in the first turn.
+    function _approval(bytes memory signature) private pure returns (Approval memory) {
+        return Approval(signature, Limits(1, 0, false));
     }
 
     /// @dev The four cells a freeze opens where its signer posted it: the
@@ -136,16 +173,21 @@ contract KnomosisAdmissionTest is Test {
     }
 
     function _digest(uint64 nonce, bytes32 deployment) private view returns (bytes32) {
-        return this.digest(fields, nonce, deployment);
+        return this.digest(fields, nonce, Limits(1, 0, false), deployment);
     }
 
-    function digest(bytes calldata actionFields, uint64 nonce, bytes32 deployment)
+    function digest(
+        bytes calldata actionFields,
+        uint64 nonce,
+        Limits calldata limits,
+        bytes32 deployment
+    )
         external
         pure
         returns (bytes32)
     {
         return SignInput.signingDigest(
-            FREEZE, actionFields, SIGNER, nonce, abi.encodePacked(deployment));
+            FREEZE, actionFields, SIGNER, nonce, limits, abi.encodePacked(deployment));
     }
 
     function _hash(bytes memory encoding) private pure returns (bytes32) {

@@ -390,6 +390,8 @@ The Genesis Plan promises a small set of type-level guarantees
 | SQ | Only a turn's holder posts in it, once and in time | `Runtime.L1Inbox.posted_by_holder` | `Runtime/ActionList.lean` |
 | SQ | A poster gets no more than was charged | `Runtime.L1Inbox.poster_pay_le_charges` | `Runtime/PosterPay.lean` |
 | SQ | A poster gets its cost and a tenth, no more | `Runtime.L1Inbox.poster_pay_le_cost_plus_margin` | `Runtime/PosterPay.lean` |
+| SQ | Nobody pays more than they signed for | `Runtime.charge_le_signed_max` | `Runtime/SignedLimits.lean` |
+| SQ | Past its limits an action does nothing | `Runtime.past_limits_is_noop` | `Runtime/SignedLimits.lean` |
 | BD.3 | Reached states have well-formed cells | `Runtime.stateCellsWellFormed_of_runtimeReachable` | `Runtime/CanonicalReachable.lean` |
 | BD.3 | Reached states keep the canonical bounds | `Runtime.canonicalBounds_of_runtimeReachable` | `Runtime/CanonicalReachable.lean` |
 | Phase 3 | No signed action is logged twice | `Runtime.nonce_never_reused` | `Runtime/ReplayProtection.lean` |
@@ -459,7 +461,7 @@ every match.  Commit messages are out of scope.
 ## Current development status
 
 The version (`kernelVersion` in `LegalKernel.lean`, mirrored from
-`lakefile.lean`, currently `0.14.39`) is the single build identifier,
+`lakefile.lean`, currently `0.14.40`) is the single build identifier,
 surfaced by `knomosis info`.  Approximate test counts (only monotonic
 growth is expected; nothing pins them):
 

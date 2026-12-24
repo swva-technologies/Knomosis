@@ -243,7 +243,7 @@ Encoded as the concatenation of:
 ## 4. The `SignedAction` CBE Encoding
 
 ```
-SignedAction := [action, signer, nonce, sig]
+SignedAction := [action, signer, nonce, maxCharge, lastTurn, relayOnly, sig]
 ```
 
 Encoded as the concatenation of:
@@ -253,7 +253,9 @@ Encoded as the concatenation of:
      `0x00 :: <8 LE bytes>`.
   3. **nonce** (CBE uint, 9 bytes): the nonce as
      `0x00 :: <8 LE bytes>`.
-  4. **sig** (CBE bytestring): the deployment-specific signature
+  4. **maxCharge**, **lastTurn** and **relayOnly** (CBE uints, 9 bytes
+     each): the signer's limits (§7).  `relayOnly` is 0 or 1.
+  5. **sig** (CBE bytestring): the deployment-specific signature
      bytes.  For the production ECDSA secp256k1 scheme this is the
      65-byte Ethereum WIRE signature `(r ‖ s ‖ v)` — low-s `(r, s)`
      plus the recovery byte `v ∈ {27, 28}` (§7.1).  The CBE layer
@@ -671,7 +673,7 @@ browser wallet shows the action's fields and signs it with
 `eth_signTypedData_v4`.  Each action kind has its own type:
 
 ```
-message(action, signer, nonce, deploymentId) :=
+message(action, signer, nonce, limits, deploymentId) :=
   0x19 0x01 ‖ keccak256(domain) ‖ keccak256(struct)
 
 domain :=
@@ -688,7 +690,7 @@ Numbers are 32-byte big-endian words, an address is left-padded, and a
 signature is over its keccak-256 hash, which is the digest EIP-712
 defines.
 
-| Kind | Type (every one ends with `,uint64 signer,uint64 nonce)`) |
+| Kind | Type (every one ends with `,uint64 signer,uint64 nonce,uint64 maxCharge,uint64 lastTurn,bool relayOnly)`) |
 |---|---|
 | 0 | `Transfer(uint64 resource,uint64 sender,uint64 recipient,uint256 amount` |
 | 1 | `Mint(uint64 resource,uint64 recipient,uint256 amount` |
@@ -702,7 +704,7 @@ defines.
 | 13 | `Deposit(uint64 resource,uint64 recipient,uint256 amount,uint64 depositId` |
 | 14 | `Withdraw(uint64 resource,uint64 sender,uint256 amount,address recipientL1` |
 | 15 | `DeclareLocalPolicy(bytes policy` (the policy's CBE bytes) |
-| 16 | `RevokeLocalPolicy(` (its members are the signer and the nonce alone) |
+| 16 | `RevokeLocalPolicy(` (its members are the ending alone) |
 | 19 | `DepositWithFee(uint64 recipient,uint256 userAmount,uint256 poolAmount,uint64 depositId,uint256 seedAmount` |
 | 20 | `TopUpActionBudget(uint64 recipient,uint64 units` |
 | 24 | `ReclaimAmmReserves(uint64 resource,uint256 amount,uint64 reserveActor,uint64 poolActor` |
@@ -723,6 +725,17 @@ exitAddress,` *rules* for a charter, `uint64 registrar,uint64 steward` for
 officers, and `uint64 resource,uint64 recipient,uint256 amount` for a
 payout.
 
+The last three members are the signer's limits:
+
+| Member | The action does nothing |
+|---|---|
+| `maxCharge` | if it would cost more budget units than this, all its slots together (§10.2.3) |
+| `lastTurn` | after this turn |
+| `relayOnly` | in the posting of a turn's holder, if true |
+
+An action that does nothing for its limits costs nothing and leaves its nonce
+free.  `GET /v1/limits` of the gateway proposes the first two.
+
 The domain has no `chainId`.  A wallet refuses typed data whose
 `chainId` is not the network it is on, and the ledger is not a network a
 wallet can be on.  The salt does that work: the deployment id already
@@ -731,7 +744,7 @@ deployment is good in no other.
 
 Lean's `Authority.signingInput` (`LegalKernel/Authority/TypedAction.lean`)
 is the byte authority.  `signingInputWith_injective` proves that one
-message names one action, signer, nonce and deployment.  The corpus
+message names one action, signer, nonce, set of limits and deployment.  The corpus
 `signing_input.json` holds the Rust and Solidity encoders to it, and
 compares it with Foundry's own EIP-712.
 
@@ -934,7 +947,7 @@ the client must drain.
 A reply is one status byte, then UTF-8 text: `0` success, `1` refused,
 `2` malformed request, `3` not now: no action can be placed, or the events
 asked for are still being worked out.  A refused submission's text is
-`NonceSpent`, `InsufficientBudget` (§10.2.2) or `NotAdmissible`, or, with
+`NonceSpent`, `InsufficientBudget`, `PastLimits` (§10.2.2) or `NotAdmissible`, or, with
 status `3`, `NoTurnOpen` or `TurnFull`.  A request frame longer
 than 512 KiB ends the process with exit 1.
 
@@ -1208,7 +1221,7 @@ the action, the answer is `NotAdmissible` with the reason `NonceSpent`, which
 says only that some action spent the nonce: the final entry with that nonce
 says which.  With any other reason the action is not in the log.
 
-### 10.2.2 Budget-exhaustion reason (Workstream GP.6.2 / OQ-GP-3)
+### 10.2.2 Reasons to pay or to sign again (Workstream GP.6.2 / OQ-GP-3)
 
 The per-actor budget admission gate (Workstream GP) rejects an
 action whose signer cannot pay for its slots.  Per the OQ-GP-3
@@ -1220,10 +1233,13 @@ verdict, carrying the canonical reason string
     InsufficientBudget
 ```
 
-in the response's UTF-8 reason field (§10.1).  A client distinguishes
-a budget rejection from any other `NotAdmissible` purely by the
-reason string; the verdict byte is unchanged, so `PROTOCOL_VERSION`
-is unchanged and pre-GP clients keep working.
+in the response's UTF-8 reason field (§10.1).  An action that would cost
+more than its signer agreed to, or that comes after its last turn (§7),
+gets the reason `PastLimits` in the same way: signed again with other
+limits it may run.  A client distinguishes these from any other
+`NotAdmissible` purely by the reason string; the verdict byte is
+unchanged, so `PROTOCOL_VERSION` is unchanged and pre-GP clients keep
+working.
 
 The reason string is emitted by the Lean kernel reached through
 `PersistentKernel`, the only budget gate (`apply_bridge_admissible_with_budget`).  The gate chain opens with the
@@ -1231,8 +1247,9 @@ width gate (`Authority.widthGate`), which refuses an action whose
 fields, credited budget or withdrawal id would overflow the
 fixed-width heads the state root commits to.  Its `none` outcome surfaces as
 `ProcessError.budgetRejected` (`LegalKernel/Runtime/Loop.lean`),
-which `knomosis serve` answers as a refusal with that text (§8.2) and
-the host passes on unchanged.  Base-admissibility failures
+and that of the limits gate (`Authority.limitsGate`) as
+`ProcessError.pastLimits`; `knomosis serve` answers each as a refusal with
+its text (§8.2) and the host passes it on unchanged.  Base-admissibility failures
 (`ProcessError.notAdmissible`) carry the reason `NotAdmissible`.
 
 The host keeps no budget ledger of its own and re-implements no part
@@ -1256,8 +1273,9 @@ pay   = floor(11 * cost / (10 * n * 10^9))           budget units
 ```
 
 An action that runs and fills `k` slots takes `k * price` units from its
-signer's budget and gives `k * pay` of them to the poster's.  One that does
-not run pays nothing.  Queued actions and deposits were paid for on L1.
+signer's budget and gives `k * pay` of them to the poster's.  `k * price` is
+what the signer's `maxCharge` limits.  An action that does not run pays
+nothing.  Queued actions and deposits were paid for on L1.
 
 A budget unit is 1 gwei of ETH in the gas pool, which holds one for every
 unit there is (`pool_covers_unspent_budget`).  `topUpActionBudget` buys
@@ -1590,6 +1608,7 @@ offset  size  field
 | `0` | `ENTRY` | the entry's number | its events, each behind its 4-byte length; empty if it has none |
 | `1` | `FINAL` | the final mark: everything up to it has been sent and is final | empty |
 | `2` | `BACK` | forget everything after it; what replaces it follows | empty |
+| `3` | `TURN` | the number of the open turn, in place of an entry | what an action costs that is alone in the turn's posting, in budget units (8 bytes).  Live streams alone have it: at their start and whenever it changes |
 
 An event is a CBE uint head with its constructor tag, then its fields in
 declaration order (`LegalKernel/Encoding/Event.lean`; tags in §5.3).  Tag 11
@@ -1929,7 +1948,7 @@ on L1.
 | Request byte | Body | Meaning |
 |---|---|---|
 | `7` publish | a turn (u64), promises | give these to whoever asks, in place of those from their first slot on |
-| `8` holder | a number of seconds (u32), an address as text or nothing | send clients' actions there for so long; without an address, take them here |
+| `8` holder | a number of seconds (u32), a turn (u64), what an action alone in its posting costs (u64), an address as text or nothing | send clients' actions there for so long; without an address, take them here.  The turn and the cost go to the live streams (§11.2) |
 
 A client whose action cannot reach the holder gets `Busy` with the reason
 `HolderUnreachable`.  It can send the action again, or queue it on L1.
@@ -2442,7 +2461,7 @@ the calldata of a claim, which the stored hash commits to:
 `KnomosisAdmission` (one per deployment; it holds no state and has no owner):
 
   * `policyTableHash() view returns (bytes32)` and `deploymentId() view returns (bytes32)` — fixed at construction.
-  * `admits(bytes policyTable, LedgerAction action, bytes signature, uint256 logIndex, OpenedCell[] opened) view returns (bool)` — whether the ledger admits the action, a `LedgerAction(uint8 kind, bytes fields, uint64 signer, bool queued, uint256 charge, uint64 poster, uint256 pay)`, whose last three members are what it pays (§10.2.3): Lean's `FaultProof.verifierAdmissible`.  A queued action came through the L1 inbox, whose caller is its signer: nobody reads its signature, and it pays nothing.  The caller has proved `opened` against the root before the action, as the cells the step opens, and `fields` are those `SlotReader` yields.  A table that is not the deployment's reverts (`PolicyTableMismatch`).
+  * `admits(bytes policyTable, LedgerAction action, Approval approval, uint256 logIndex, OpenedCell[] opened) view returns (bool)` — whether the ledger admits the action, a `LedgerAction(uint8 kind, bytes fields, uint64 signer, bool queued, uint256 charge, uint64 poster, uint256 pay)`, whose last three members are what it pays (§10.2.3): Lean's `FaultProof.verifierAdmissible`.  `approval` is `Approval(bytes signature, Limits limits)` with the signer's `Limits(uint64 maxCharge, uint64 lastTurn, bool relayOnly)`.  A queued action came through the L1 inbox, whose caller is its signer: nobody reads its approval, and it pays nothing.  The caller has proved `opened` against the root before the action, as the cells the step opens, and `fields` are those `SlotReader` yields.  A table that is not the deployment's reverts (`PolicyTableMismatch`).
 
 `KnomosisRefuter` (one per deployment; it has no owner):
 

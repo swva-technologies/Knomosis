@@ -15,14 +15,14 @@
 
 use std::path::Path;
 
-use knomosis_action::action::{Action, EthAddress, PublicKey};
+use knomosis_action::action::{Action, EthAddress, Limits, PublicKey};
 use knomosis_action::encoding::{encode_action, encode_signed_action};
 use knomosis_action::typed_action::signing_input;
 use knomosis_amount::Amount;
 use serde::Deserialize;
 
 const CORPUS: &str = "../../solidity/test/CrossCheck/fixtures/signing_input.json";
-const EXPECTED_IDENTIFIER: &str = "knomosis-faultproof/signing-input/v3";
+const EXPECTED_IDENTIFIER: &str = "knomosis-faultproof/signing-input/v4";
 
 /// The kinds no Rust component writes: `declareLocalPolicy`,
 /// `reserveSwap`, the six room actions and `sellBudget` are signed by
@@ -48,6 +48,9 @@ struct Row {
     kind: u8,
     signer: u64,
     nonce: u64,
+    max_charge: u64,
+    last_turn: u64,
+    relay_only: bool,
     deployment_id_hex: String,
     sig_hex: String,
     fields_hex: String,
@@ -187,6 +190,11 @@ fn every_row_encodes_to_the_lean_bytes() {
             continue;
         };
         let nonce = u128::from(row.nonce);
+        let limits = Limits {
+            max_charge: row.max_charge,
+            last_turn: row.last_turn,
+            relay_only: row.relay_only,
+        };
         let sig: [u8; 65] = bytes(&row.sig_hex).try_into().expect("65-byte signature");
         assert_eq!(
             encode_action(&action).unwrap(),
@@ -195,15 +203,21 @@ fn every_row_encodes_to_the_lean_bytes() {
             row.category
         );
         assert_eq!(
-            signing_input(&action, row.signer, nonce, &bytes(&row.deployment_id_hex))
-                .unwrap()
-                .to_vec(),
+            signing_input(
+                &action,
+                row.signer,
+                nonce,
+                limits,
+                &bytes(&row.deployment_id_hex)
+            )
+            .unwrap()
+            .to_vec(),
             bytes(&row.signing_input_hex),
             "{}: sign-input",
             row.category
         );
         assert_eq!(
-            encode_signed_action(&action, row.signer, nonce, &sig).unwrap(),
+            encode_signed_action(&action, row.signer, nonce, limits, &sig).unwrap(),
             bytes(&row.signed_action_hex),
             "{}: signed action",
             row.category

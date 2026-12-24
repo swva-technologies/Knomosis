@@ -163,7 +163,7 @@ def bootstrapVerifiesNonEmptyLogUnderItsDeploymentId : TestCase := {
       , deploymentId := deploymentId1 }
     -- One transfer, signed under deployment 1's domain.
     let action : Action := .transfer 1 10 20 5
-    let msg := Authority.signingInput action 10 0 deploymentId1
+    let msg := Authority.signingInput action 10 0 {} deploymentId1
     -- `mockVerify` accepts any `0xFF`-prefixed signature REGARDLESS of
     -- the message, so it cannot observe which domain separator the
     -- caller used — which is why no existing case here could catch
@@ -173,7 +173,7 @@ def bootstrapVerifiesNonEmptyLogUnderItsDeploymentId : TestCase := {
     let domainSensitiveVerify : PublicKey → ByteArray → Signature → Bool :=
       fun _pk m sig => m.data == msg.data && mockVerify pk msg sig
     let st : SignedAction :=
-      { action := action, signer := 10, nonce := 0, sig := mockSign pk msg }
+      { action := action, signer := 10, nonce := 0, sig := mockSign pk msg, limits := {} }
     match (← processSignedActionWith domainSensitiveVerify deploymentId1 rs0 st) with
     | .error e => throw <| IO.userError s!"writing the log entry failed: {repr e}"
     | .ok _ => pure ()

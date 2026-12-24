@@ -146,9 +146,9 @@ account.  Only the log reads these forms. -/
 /-- Encode an action with its origin. -/
 def encodeLedgerAction (st : LedgerAction) : Stream :=
   match st.origin with
-  | .signed nonce sig terms =>
+  | .signed nonce sig terms limits =>
     Encodable.encode (T := Nat) 0 ++
-      Encodable.encode (T := SignedAction) ⟨st.action, st.signer, nonce, sig⟩ ++
+      Encodable.encode (T := SignedAction) ⟨st.action, st.signer, nonce, sig, limits⟩ ++
       Encodable.encode (T := Nat) terms.charge ++
       Encodable.encode (T := Nat) terms.poster.toNat ++ Encodable.encode (T := Nat) terms.pay
   | .queued =>

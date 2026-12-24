@@ -75,7 +75,7 @@ def submission (i : Nat) (es : ExtendedState) : LedgerAction :=
     let action : Action := if i % 10 = 0 then .withdraw 0 a 3 Bridge.EthAddress.zero
       else .transfer 0 a b (if i % 7 = 0 then 10000000 else 5)
     ({ action, signer := a, nonce := expectsNonce es a
-       sig := mockSign (mockPubKey a.toNat) ByteArray.empty } : SignedAction)
+       sig := mockSign (mockPubKey a.toNat) ByteArray.empty, limits := {} } : SignedAction)
 
 /-- Run `submission i` for `i` in `[lo, hi)`, writing the log. -/
 def submitRange (rs0 : RuntimeState) (lo hi : Nat) : IO RuntimeState := do

@@ -400,6 +400,7 @@ def submit (sv : Server) (action : ByteArray) : IO (Server × Reply) := do
         return (sv, .text .refused "NonceSpent")
       return (sv, .text .refused <| match e with
         | .budgetRejected => "InsufficientBudget"
+        | .pastLimits => "PastLimits"
         | .notAdmissible => "NotAdmissible")
 
 /-- How many entries two logs that share the first `count` have in common.

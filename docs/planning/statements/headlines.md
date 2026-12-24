@@ -53,23 +53,24 @@ status: baseline
 ```
 
 ## LegalKernel.Authority.signingInputWith_injective
-status: approved
+status: proposed
 ```lean
 ∀ {x0 : ByteArray → ByteArray},
   LegalKernel.Bridge.Hash32 x0 →
     ∀ (x2 x3 : LegalKernel.Authority.Action) (x4 x5 : LegalKernel.ActorId)
-      (x6 x7 : LegalKernel.Authority.Nonce) (x8 x9 : ByteArray),
+      (x6 x7 : LegalKernel.Authority.Nonce) (x8 x9 : LegalKernel.Authority.Limits)
+      (x10 x11 : ByteArray),
       LegalKernel.Encoding.Action.fieldsBounded x2 →
         LegalKernel.Encoding.Action.fieldsBounded x3 →
           x6 < 256 ^ 8 →
             x7 < 256 ^ 8 →
               LegalKernel.Bridge.CollisionFreeOn
-                  (LegalKernel.Authority.signingPreimages x0 x2 x4 x6 x8 ++
-                    LegalKernel.Authority.signingPreimages x0 x3 x5 x7 x9)
+                  (LegalKernel.Authority.signingPreimages x0 x2 x4 x6 x8 x10 ++
+                    LegalKernel.Authority.signingPreimages x0 x3 x5 x7 x9 x11)
                   x0 →
-                LegalKernel.Authority.signingInputWith x0 x2 x4 x6 x8 =
-                    LegalKernel.Authority.signingInputWith x0 x3 x5 x7 x9 →
-                  x2 = x3 ∧ x4 = x5 ∧ x6 = x7 ∧ x8 = x9
+                LegalKernel.Authority.signingInputWith x0 x2 x4 x6 x8 x10 =
+                    LegalKernel.Authority.signingInputWith x0 x3 x5 x7 x9 x11 →
+                  x2 = x3 ∧ x4 = x5 ∧ x6 = x7 ∧ x8 = x9 ∧ x10 = x11
 ```
 
 ## LegalKernel.Bridge.bridgeAuthorizedAction_eq_true_iff
@@ -1202,6 +1203,26 @@ status: proposed
                 (List.map (fun x5 => x5.snd.terms.pay)
                     ((LegalKernel.Runtime.L1Inbox.ofCalls x0 x1).turnList x2.turn)).sum) ≤
             11 * (LegalKernel.Runtime.postingCost x2.slots.length x4.baseFee x4.blobBaseFee).wei
+```
+
+## LegalKernel.Runtime.charge_le_signed_max
+status: proposed
+```lean
+∀ (x0 : LegalKernel.Runtime.RuntimeConfig) (x1 x2 : LegalKernel.Authority.ExtendedState) (x3 : Nat)
+  (x4 : LegalKernel.Authority.SignedAction) (x5 : LegalKernel.Authority.Terms),
+  LegalKernel.Runtime.runtimeStep x0 x1 x3 (↑x4 x5) = Except.ok x2 →
+    x1.budgets.balance x4.signer + LegalKernel.Authority.budgetCreditTo x4.action x4.signer ≤
+      x2.budgets.balance x4.signer + x4.limits.maxCharge.toNat +
+        LegalKernel.Authority.budgetSold x4.action
+```
+
+## LegalKernel.Runtime.past_limits_is_noop
+status: proposed
+```lean
+∀ (x0 : LegalKernel.Runtime.RuntimeConfig) (x1 : LegalKernel.Authority.ExtendedState) (x2 : Nat)
+  (x3 : LegalKernel.Authority.SignedAction) (x4 : LegalKernel.Authority.Terms),
+  x3.limits.maxCharge.toNat < x4.charge ∨ x3.limits.lastTurn < LegalKernel.Governance.turnOf x2 →
+    LegalKernel.FaultProof.runOrSkip x0 x1 x2 (↑x3 x4) = x1
 ```
 
 ## LegalKernel.Runtime.stateCellsWellFormed_of_runtimeReachable

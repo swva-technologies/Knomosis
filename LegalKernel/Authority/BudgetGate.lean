@@ -19,6 +19,8 @@ budgets, and the two gates in front of it (Genesis Plan §15E).
   by a top-up that covers its own cost.
 * `topUpGate` refuses a top-up that nobody pays for (the gas pool
   paying itself) or that the recipient did not allow.
+* `limitsGate` refuses an action that costs more than its signer agreed to
+  or comes too late.
 * `widthGate` refuses an action that would push a state field past the
   fixed-width head it is encoded with.
 
@@ -171,6 +173,18 @@ def topUpGate (action : Action) (signer : ActorId) (es : ExtendedState) : Bool :
       decide (signer ≠ Bridge.gasPoolActor) &&
         (decide (recipient = signer) || delegatedTopUpConsentBool es recipient signer)
   | _ => true
+
+/-! ## The signer's limits -/
+
+/-- **The limits gate**: the action costs no more than its signer agreed to,
+    runs in time, and is not in a posting if the signer ruled that out.  A
+    queued action has no limits: its caller has paid on L1. -/
+def limitsGate (st : LedgerAction) (turn : Governance.Turn) : Bool :=
+  match st.origin with
+  | .signed _ _ terms limits =>
+    decide (terms.charge ≤ limits.maxCharge.toNat) && decide (turn ≤ limits.lastTurn) &&
+      !limits.relayOnly
+  | .queued => true
 
 /-! ## The width gate
 

@@ -235,7 +235,7 @@ def tests : List TestCase :=
           base := setBalance ExtendedState.empty.base 0 3 5000 }
         let st : SignedAction :=
           { action := .reclaimAmmReserves 0 5000 3 1,
-            signer := bridgeActor, nonce := 0, sig := ByteArray.empty }
+            signer := bridgeActor, nonce := 0, sig := ByteArray.empty, limits := {} }
         let post := { es with
           base := step_impl es.base (reclaimAmmReserves 0 5000 3 1) }
         let evs := Events.extractEvents es post st

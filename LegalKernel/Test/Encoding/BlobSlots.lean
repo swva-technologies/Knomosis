@@ -29,8 +29,11 @@ open LegalKernel.Test.Gen
 /-- A signature of the right length. -/
 def someSig : Signature := ⟨Array.replicate wireSignatureSize 0xAA⟩
 
-/-- A posted action with a three-byte signer. -/
-def posted (a : Action) : PostedAction := { action := a, signer := 2000000, sig := someSig }
+/-- A posted action with a three-byte signer, whose limits are the ones a
+    wallet would sign: a price of six digits and a turn some
+    time ahead. -/
+def posted (a : Action) : PostedAction :=
+  { action := a, signer := 2000000, sig := someSig, limits := { maxCharge := 115200, lastTurn := 90000 } }
 
 /-- Every kind, `n` rounds of each, keeping what can be posted. -/
 def generated (n seed : Nat) : List PostedAction :=
@@ -48,13 +51,13 @@ def sizes : TestCase := {
     let eth : Nat := 10 ^ 18
     let user : ActorId := 2000000
     let rows : List (String × Action × Nat × Nat) := [
-      ("transfer", .transfer 1 user 1999999 (17 * eth), 89, 1),
-      ("withdraw", .withdraw 1 user (17 * eth) ⟨5, by decide⟩, 105, 1),
-      ("reserveSwap", .reserveSwap 0 1 user (17 * eth) (17 * eth) 3, 97, 1),
-      ("replaceKey", .replaceKey user ⟨Array.replicate 33 7⟩, 108, 1),
-      ("replaceKey, disabling", .replaceKey user .empty, 75, 1),
-      ("topUpActionBudget", .topUpActionBudget user 1000000, 78, 1),
-      ("revokeLocalPolicy", .revokeLocalPolicy, 70, 1)]
+      ("transfer", .transfer 1 user 1999999 (17 * eth), 98, 1),
+      ("withdraw", .withdraw 1 user (17 * eth) ⟨5, by decide⟩, 114, 1),
+      ("reserveSwap", .reserveSwap 0 1 user (17 * eth) (17 * eth) 3, 106, 1),
+      ("replaceKey", .replaceKey user ⟨Array.replicate 33 7⟩, 117, 1),
+      ("replaceKey, disabling", .replaceKey user .empty, 84, 1),
+      ("topUpActionBudget", .topUpActionBudget user 1000000, 87, 1),
+      ("revokeLocalPolicy", .revokeLocalPolicy, 79, 1)]
     for (name, a, bytes, slots) in rows do
       let bs := (posted a).encode
       assertEq bytes bs.length s!"{name}: bytes"
@@ -76,15 +79,16 @@ def generatedRoundTrip : TestCase := {
     assertEq slots.length (slotResults postedCodec slots).length "one result a slot"
 }
 
-/-- The largest policy takes nine slots. -/
+/-- The largest policy, from the largest account number under the largest
+    limits, takes all ten slots. -/
 def largestPolicy : TestCase := {
-  name := "the largest action takes nine slots, and ten are allowed"
+  name := "the largest action takes the ten slots that are allowed"
   body := do
     let p : LocalPolicy :=
       { clauses := [.requireRecipientIn 1 ((List.range 109).map UInt64.ofNat)] }
     assert (decide (Action.fieldsBounded (.declareLocalPolicy p))) "policy inside its limit"
-    let a := { posted (.declareLocalPolicy p) with signer := 0xFFFFFFFFFFFFFFFF }
-    assertEq 9 (toSlots a.encode).length "slots"
+    let a := { posted (.declareLocalPolicy p) with signer := 0xFFFFFFFFFFFFFFFF, limits := {} }
+    assertEq maxActionSlots (toSlots a.encode).length "slots"
     assertEq [a] (blobDecode postedCodec (blobEncode postedCodec [a] 3)) "round trip"
 }
 
@@ -147,11 +151,11 @@ def expansion : TestCase := {
   body := do
     let es : ExtendedState := advanceNonce (advanceNonce (advanceNonce ExtendedState.empty 5) 5) 5
     let st : SignedAction :=
-      { action := .transfer 1 5 6 7, signer := 5, nonce := 3, sig := someSig }
+      { action := .transfer 1 5 6 7, signer := 5, nonce := 3, sig := someSig, limits := {} }
     assertEq st.nonce (expandProjection es (projectSigned st)).nonce "nonce"
-    assertEq (signingInput st.action st.signer st.nonce ⟨#[]⟩).toList
+    assertEq (signingInput st.action st.signer st.nonce st.limits ⟨#[]⟩).toList
       (let e := expandProjection es (projectSigned st)
-       (signingInput e.action e.signer e.nonce ⟨#[]⟩).toList) "signing input"
+       (signingInput e.action e.signer e.nonce e.limits ⟨#[]⟩).toList) "signing input"
 }
 
 /-- A commitment that is the list itself. -/

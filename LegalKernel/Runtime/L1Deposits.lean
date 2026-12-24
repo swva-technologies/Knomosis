@@ -577,6 +577,6 @@ theorem deposit_always_applies {cfg : RuntimeConfig} {T : PolicyTable}
     rw [← Option.ne_none_iff_exists', ne_eq, nextBudgets_eq_none_iff, h_sold]
     exact Nat.not_lt_zero _
   exact ⟨_, (runtimeStep_ok_iff ..).mpr ⟨h_adm, apply_bridge_admissible_with_budget_eq_some_iff.mpr
-    ⟨h_width, h_top, _, h_pays, _, h_gov, rfl⟩⟩⟩
+    ⟨h_width, h_top, rfl, _, h_pays, _, h_gov, rfl⟩⟩⟩
 
 end LegalKernel.Runtime

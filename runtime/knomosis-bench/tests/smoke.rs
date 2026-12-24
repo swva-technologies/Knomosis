@@ -359,12 +359,12 @@ fn smoke_fixture_deterministic_with_seed() {
     let f2 = generate(&cfg).expect("generate 2");
     assert_eq!(f1.actor_pubkeys, f2.actor_pubkeys);
     assert_eq!(*f1.payloads, *f2.payloads);
-    // Per-payload length is the documented 161 bytes for Transfer:
-    // seven 9-byte CBE uint heads (tag, r, sender, receiver, signer,
-    // nonce, sig-length) + one 33-byte amount head + the 65-byte
+    // Per-payload length is the documented 188 bytes for Transfer:
+    // ten 9-byte CBE uint heads (tag, r, sender, receiver, signer,
+    // nonce, the three limits, sig-length) + one 33-byte amount head + the 65-byte
     // wire signature `(r ‖ s ‖ v)`.
     for p in f1.payloads.iter() {
-        assert_eq!(p.len(), 161);
+        assert_eq!(p.len(), 188);
     }
 }
 

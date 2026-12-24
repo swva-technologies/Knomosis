@@ -167,8 +167,8 @@ fn main() -> ExitCode {
     if let (Some(addr), Some(process)) = (cfg.events_listen, &process) {
         match EventListener::bind(addr) {
             Ok(events) => {
-                let process = Arc::clone(process);
-                drop(std::thread::spawn(move || events.serve(&process)));
+                let (process, peers) = (Arc::clone(process), Arc::clone(&peers));
+                drop(std::thread::spawn(move || events.serve(&process, &peers)));
             }
             Err(e) => {
                 error!(addr = %addr, error = ?e, "event listener bind failed");

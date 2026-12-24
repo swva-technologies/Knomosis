@@ -151,7 +151,7 @@ def attestationSigningInputDistinctFromSignedAction : TestCase := {
     let attBytes := attestationSigningInput baseSnap testDeploymentId
     -- Pick any action / signer / nonce; the signingInput bytes begin
     -- with the EIP-712 prefix, not `attestedSnapshotDomain`.
-    let saBytes := signingInput (.transfer 1 10 20 30) 10 0 testDeploymentId
+    let saBytes := signingInput (.transfer 1 10 20 30) 10 0 {} testDeploymentId
     if attBytes.toList = saBytes.toList then
       throw <| IO.userError
         "attestationSigningInput collides with signingInput — cross-protocol replay possible"

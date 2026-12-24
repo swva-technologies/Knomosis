@@ -82,7 +82,7 @@ theorem queued_needs_no_budget (cfg : RuntimeConfig) (es es' : ExtendedState) (i
         ∃ es'', runtimeStep cfg { es with budgets := budgets } idx ⟨action, signer, .queued⟩ =
           .ok es'' := by
   obtain ⟨h_adm, h_apply⟩ := (runtimeStep_ok_iff ..).mp h
-  obtain ⟨h_width, h_topUp, _, h_next, _, h_gov, rfl⟩ :=
+  obtain ⟨h_width, h_topUp, _, _, h_next, _, h_gov, rfl⟩ :=
     apply_bridge_admissible_with_budget_eq_some_iff.mp h_apply
   refine ⟨fun a => ?_, fun budgets h_le h_sold => ?_⟩
   · have := budget_changes_only_by_grant_or_charge h_next a
@@ -106,7 +106,7 @@ theorem queued_needs_no_budget (cfg : RuntimeConfig) (es es' : ExtendedState) (i
       omega
     exact ⟨_, (runtimeStep_ok_iff ..).mpr ⟨h_adm,
       apply_bridge_admissible_with_budget_eq_some_iff.mpr
-        ⟨h_width', h_topUp, _, h_next', _, h_gov, rfl⟩⟩⟩
+        ⟨h_width', h_topUp, rfl, _, h_next', _, h_gov, rfl⟩⟩⟩
 
 /-- **A disabled key signs nothing.**  While the registry holds the empty key
     for an account, the runtime refuses every signed action of it, whatever

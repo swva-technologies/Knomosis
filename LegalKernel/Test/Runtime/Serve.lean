@@ -42,10 +42,10 @@ def interval : Nat := 4
 
 /-- `n` transfers of 1 by actor 10, each signed for the state the ones
     before it reach. -/
-def transfers (n : Nat) : List SignedAction :=
+def transfers (n : Nat) (limits : Limits := {}) : List SignedAction :=
   (List.range n).map fun k =>
     let action : Action := .transfer 1 10 20 1
-    ⟨action, 10, k, sign (signingInput action 10 k testDeploymentId)⟩
+    ⟨action, 10, k, sign (signingInput action 10 k limits testDeploymentId), limits⟩
 
 /-- An action's bytes. -/
 def bytesOf (st : SignedAction) : ByteArray := Encodable.encodeBytes (T := SignedAction) st
@@ -288,7 +288,7 @@ def oneWriter : TestCase := {
 /-- A posted action's slots, signed for the nonce it will have. -/
 def posted (action : Action) (signer : ActorId) (nonce : Nat) : List Stream :=
   toSlots (PostedAction.encode
-    { action, signer, sig := sign (signingInput action signer nonce testDeploymentId) })
+    { action, signer, sig := sign (signingInput action signer nonce {} testDeploymentId), limits := {} })
 
 /-- Turns that say other things than the log.  After each the log ends the
     turn in the state L1's list leads to, keeps its own later actions as far
@@ -353,6 +353,18 @@ def followsPrices : TestCase := {
     assertEq (es0.budgets.balance 20 + n) (sv.rs.state.budgets.balance 20) "the poster"
     assertEq [some (fees.rates n |>.terms n)]
       ((← entriesOf log).toList.map (some ·.action.terms)) "in the log"
+}
+
+/-- An action that costs more than its signer agreed to is refused by name,
+    and runs once signed again. -/
+def refusesPastLimits : TestCase := {
+  name := "an action past its signer's limits is refused by name"
+  body := withLog fun log => do
+    let slots := (posted (.transfer 1 10 20 1) 10 0).length
+    let submit (maxCharge : Nat) :=
+      (transfers 1 { maxCharge := UInt64.ofNat maxCharge }).map (request 0 ∘ bytesOf)
+    let (_, _, replies) ← talk (← serverOn log) (submit (slots - 1) ++ submit slots)
+    assertEq [((1 : UInt8), "PastLimits"), (0, "1")] replies "replies"
 }
 
 /-- What a node ran in later turns runs again behind a corrected one, and
@@ -508,7 +520,7 @@ def submissionsNeedAnOpenTurn : TestCase := {
     -- An action of two slots does not start in a turn's last one.
     let long : Action :=
       .declareLocalPolicy { clauses := [.requireRecipientIn 1 ((List.range 20).map (2 ^ 63 + ·.toUInt64))] }
-    let wide : SignedAction := ⟨long, 10, 2, sign (signingInput long 10 2 testDeploymentId)⟩
+    let wide : SignedAction := ⟨long, 10, 2, sign (signingInput long 10 2 {} testDeploymentId), {}⟩
     assert (1 < (wide : LedgerAction).slots) "it is that long"
     let sv ← serverOn log
     let (_, _, replies) ← talk { sv with rs := { sv.rs with next := 2 * 3272 - 1 } }
@@ -536,7 +548,7 @@ def postsWhatItRan : TestCase := {
   body := withLog fun log => do
     let long : Action :=
       .declareLocalPolicy { clauses := [.requireRecipientIn 2 ((List.range 20).map (2 ^ 63 + ·.toUInt64))] }
-    let wide : SignedAction := ⟨long, 10, 1, sign (signingInput long 10 1 testDeploymentId)⟩
+    let wide : SignedAction := ⟨long, 10, 1, sign (signingInput long 10 1 {} testDeploymentId), {}⟩
     let [first, _, last] := transfers 3 | throw <| IO.userError "three transfers"
     let step (sv : Server) (r : ByteArray) : IO Server := do
       let (sv, reply) ← handle sv r
@@ -623,7 +635,7 @@ def apiStable : TestCase := {
 /-- All tests. -/
 def tests : List TestCase :=
   [requestsDecode, sessionMatchesColdReplay, keptStates, restartFromSnapshot, snapshotIsChecked,
-   oneWriter, followsL1, followsPrices, laterTurnsRunAgain, settledTurnsStay, readersGetEvents, readersGoBack, farReadersWait,
+   oneWriter, followsL1, followsPrices, refusesPastLimits, laterTurnsRunAgain, settledTurnsStay, readersGetEvents, readersGoBack, farReadersWait,
    submissionsNeedAnOpenTurn, postsWhatItRan, badFrames, apiStable]
 
 end Serve

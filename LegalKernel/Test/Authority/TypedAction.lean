@@ -51,7 +51,7 @@ def fits : String → TypedField → Bool
   | _, _ => false
 
 /-- A transfer's message under the linked hash. -/
-def base : ByteArray := signingInput (.transfer 1 10 20 30) 10 0 ⟨#[1]⟩
+def base : ByteArray := signingInput (.transfer 1 10 20 30) 10 0 {} ⟨#[1]⟩
 
 /-- The suite. -/
 def tests : List TestCase :=
@@ -59,7 +59,7 @@ def tests : List TestCase :=
     , body := do
         for a in oneOfEach do
           let types := declaredTypes (typeString a)
-          let fields := signedFields a 5 7
+          let fields := signedFields a 5 7 {}
           assert (types.length == fields.length && (types.zip fields).all fun (t, f) => fits t f)
             s!"{typeString a} does not describe its members"
     }
@@ -70,7 +70,8 @@ def tests : List TestCase :=
     }
   , { name := "a transfer reads as one"
     , body := assertEq
-        "Transfer(uint64 resource,uint64 sender,uint64 recipient,uint256 amount,uint64 signer,uint64 nonce)"
+        "Transfer(uint64 resource,uint64 sender,uint64 recipient,uint256 amount,\
+          uint64 signer,uint64 nonce,uint64 maxCharge,uint64 lastTurn,bool relayOnly)"
         (typeString (.transfer 1 10 20 30)) "type string"
     }
   , { name := "the message is 66 bytes and starts 0x19 0x01"
@@ -78,33 +79,36 @@ def tests : List TestCase :=
         assertEq 66 base.size "size"
         assertEq [0x19, 0x01] (base.toList.take 2) "prefix"
     }
-  , { name := "the action, the signer, the nonce and the deployment each change it"
+  , { name := "the action, the signer, the nonce, the limits and the deployment each change it"
     , body := do
         for other in
-          [ signingInput (.transfer 1 10 20 31) 10 0 ⟨#[1]⟩
-          , signingInput (.reward 1 20 30) 10 0 ⟨#[1]⟩
-          , signingInput (.transfer 1 10 20 30) 11 0 ⟨#[1]⟩
-          , signingInput (.transfer 1 10 20 30) 10 1 ⟨#[1]⟩
-          , signingInput (.transfer 1 10 20 30) 10 0 ⟨#[2]⟩ ] do
+          [ signingInput (.transfer 1 10 20 31) 10 0 {} ⟨#[1]⟩
+          , signingInput (.reward 1 20 30) 10 0 {} ⟨#[1]⟩
+          , signingInput (.transfer 1 10 20 30) 11 0 {} ⟨#[1]⟩
+          , signingInput (.transfer 1 10 20 30) 10 1 {} ⟨#[1]⟩
+          , signingInput (.transfer 1 10 20 30) 10 0 { maxCharge := 5 } ⟨#[1]⟩
+          , signingInput (.transfer 1 10 20 30) 10 0 { lastTurn := 5 } ⟨#[1]⟩
+          , signingInput (.transfer 1 10 20 30) 10 0 { relayOnly := true } ⟨#[1]⟩
+          , signingInput (.transfer 1 10 20 30) 10 0 {} ⟨#[2]⟩ ] do
           assert (base ≠ other) "two different messages have the same bytes"
     }
   , { name := "signingInputWith_size API"
     , body := do
         let _proof : ∀ {H : ByteArray → ByteArray}, Hash32 H → ∀ (a : Action) (s : ActorId)
-            (n : Nonce) (d : ByteArray), (signingInputWith H a s n d).size = 66 :=
+            (n : Nonce) (l : Limits) (d : ByteArray), (signingInputWith H a s n l d).size = 66 :=
           @signingInputWith_size
         pure ()
     }
   , { name := "signingInputWith_injective API"
     , body := do
         let _proof : ∀ {H : ByteArray → ByteArray}, Hash32 H → ∀ (a₁ a₂ : Action)
-            (s₁ s₂ : ActorId) (n₁ n₂ : Nonce) (d₁ d₂ : ByteArray),
+            (s₁ s₂ : ActorId) (n₁ n₂ : Nonce) (l₁ l₂ : Limits) (d₁ d₂ : ByteArray),
             Action.fieldsBounded a₁ → Action.fieldsBounded a₂ →
             n₁ < 256 ^ 8 → n₂ < 256 ^ 8 →
             CollisionFreeOn
-              (signingPreimages H a₁ s₁ n₁ d₁ ++ signingPreimages H a₂ s₂ n₂ d₂) H →
-            signingInputWith H a₁ s₁ n₁ d₁ = signingInputWith H a₂ s₂ n₂ d₂ →
-            a₁ = a₂ ∧ s₁ = s₂ ∧ n₁ = n₂ ∧ d₁ = d₂ :=
+              (signingPreimages H a₁ s₁ n₁ l₁ d₁ ++ signingPreimages H a₂ s₂ n₂ l₂ d₂) H →
+            signingInputWith H a₁ s₁ n₁ l₁ d₁ = signingInputWith H a₂ s₂ n₂ l₂ d₂ →
+            a₁ = a₂ ∧ s₁ = s₂ ∧ n₁ = n₂ ∧ l₁ = l₂ ∧ d₁ = d₂ :=
           @signingInputWith_injective
         pure ()
     }

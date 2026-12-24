@@ -9,7 +9,7 @@ import {IKnomosisInbox} from "../interfaces/IKnomosisInbox.sol";
 import {IKnomosisRefuter} from "../interfaces/IKnomosisRefuter.sol";
 import {ClaimClock} from "../lib/ClaimClock.sol";
 import {L1Root} from "../lib/L1Root.sol";
-import {LedgerAction} from "../lib/LedgerAction.sol";
+import {Approval, LedgerAction} from "../lib/LedgerAction.sol";
 import {SlotPrice} from "../lib/SlotPrice.sol";
 import {SlotReader} from "../lib/SlotReader.sol";
 import {SmtMultiVerifier} from "../lib/SmtMultiVerifier.sol";
@@ -204,7 +204,7 @@ contract KnomosisRefuter is IKnomosisRefuter {
                         p.kind, p.fields, p.signer, false,
                         p.slots * price, b.account, p.slots * pay
                     ),
-                    p.signature,
+                    p.approval,
                     w
                 );
             }
@@ -221,14 +221,15 @@ contract KnomosisRefuter is IKnomosisRefuter {
     ) private view {
         if (keccak256(short) != b.content) revert WrongAction();
         (bool found, uint8 kind, bytes memory fields) = SlotReader.readAction(short);
-        if (found) _step(r, LedgerAction(kind, fields, b.account, true, 0, 0, 0), "", w);
+        Approval memory none;
+        if (found) _step(r, LedgerAction(kind, fields, b.account, true, 0, 0, 0), none, w);
     }
 
     /// @dev Lean's `actionPostRoot`.
     function _step(
         Run memory r,
         LedgerAction memory action,
-        bytes memory signature,
+        Approval memory approval,
         Witness calldata w
     ) private view {
         // The ledger refuses a kind that no dispute can settle.
@@ -237,6 +238,6 @@ contract KnomosisRefuter is IKnomosisRefuter {
         uint256 index = r.turn * ClaimClock.TURN_SLOTS + r.slot;
         // This shows the cells, which admission takes as shown.
         bytes32 root = STEP.executeStepToRootMulti(r.root, action, index, s.opened, s.proof);
-        if (ADMISSION.admits(w.policyTable, action, signature, index, s.opened)) r.root = root;
+        if (ADMISSION.admits(w.policyTable, action, approval, index, s.opened)) r.root = root;
     }
 }

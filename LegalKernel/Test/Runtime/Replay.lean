@@ -59,7 +59,7 @@ def transfer30 : SignedAction :=
   { action := .transfer 1 1 2 30
   , signer := 1
   , nonce  := 0
-  , sig    := ⟨#[]⟩ }
+  , sig    := ⟨#[]⟩, limits := {} }
 
 /-- A synthetic LogEntry: not produced by a real `apply_admissible`,
     just a hand-built record we use to test replay's rejection

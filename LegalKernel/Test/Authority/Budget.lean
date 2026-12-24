@@ -53,7 +53,7 @@ def termsFor (signer : ActorId) : Terms := if signer = bridgeActor then {} else 
 def signed (es : ExtendedState) (signer : ActorId) (action : Action) : SignedAction :=
   let nonce := expectsNonce es signer
   { action, signer, nonce,
-    sig := mockSign (mockPubKey signer.toNat) (signingInput action signer nonce depl) }
+    sig := mockSign (mockPubKey signer.toNat) (signingInput action signer nonce {} depl), limits := {} }
 
 /-- One action through the runtime's entry; `none` when a gate or the
     budget refuses it, an error when it is not even admissible. -/

@@ -304,6 +304,8 @@ impl From<CursorError> for FollowError {
 pub struct Index {
     storage: SqliteStorage,
     live: Mutex<Live>,
+    /// The open turn, and what an action alone in its posting costs.
+    open_turn: Mutex<Option<(u64, u64)>>,
     changed: Condvar,
 }
 
@@ -318,6 +320,7 @@ impl Index {
         Self {
             storage,
             live: Mutex::new(live),
+            open_turn: Mutex::new(None),
             changed: Condvar::new(),
         }
     }
@@ -332,6 +335,17 @@ impl Index {
     #[must_use]
     pub fn connected(&self) -> bool {
         self.lock().connected
+    }
+
+    /// The open turn and what an action alone in its posting costs, as long as
+    /// the host's stream is up.
+    #[must_use]
+    pub fn open_turn(&self) -> Option<(u64, u64)> {
+        let open = *self
+            .open_turn
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
+        open.filter(|_| self.connected())
     }
 
     /// The database and what is live over it, now.
@@ -431,6 +445,12 @@ impl Index {
                     live.version += 1;
                     live.prune(cursor_of(&*base)?);
                     self.changed.notify_all();
+                }
+                Frame::Turn { turn, charge } => {
+                    *self
+                        .open_turn
+                        .lock()
+                        .unwrap_or_else(PoisonError::into_inner) = Some((turn, charge));
                 }
                 // The host is behind the database, and has nothing here to
                 // take back.

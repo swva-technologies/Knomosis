@@ -97,6 +97,19 @@ pub struct PostingFees {
     pub blob_base_fee: u64,
 }
 
+impl PostingFees {
+    /// What an action costs its signer in a posting of nothing else, to the
+    /// unit for one of one slot: 1.2 times the posting's own cost, in units of
+    /// a gwei.  The ledger's price is Lean's `PostingCost.rates`; this is for
+    /// advice to those who sign.
+    #[must_use]
+    pub fn alone(&self) -> u64 {
+        // The gas of a posting with its share of the claims, and of a blob.
+        let cost = 48_000 * u128::from(self.base_fee) + 131_072 * u128::from(self.blob_base_fee);
+        u64::try_from((12 * cost).div_ceil(10_000_000_000).max(1)).unwrap_or(u64::MAX)
+    }
+}
+
 /// The bytes of a slot's four field elements.
 pub const SLOT_BYTES: usize = 4 * 32;
 
@@ -437,6 +450,23 @@ pub fn read_reply(from: &mut impl Read) -> Result<Reply, WireError> {
 
 #[cfg(test)]
 mod tests {
+    /// The example of `docs/planning/slot_price_design.md` §3, a blob at a
+    /// gwei, a fraction of a unit, and the least there is.
+    #[test]
+    fn what_an_action_alone_costs() {
+        let alone = |base_fee, blob_base_fee| {
+            super::PostingFees {
+                base_fee,
+                blob_base_fee,
+                ..super::PostingFees::default()
+            }
+            .alone()
+        };
+        assert_eq!(alone(1_000_000_000, 0), 57_600);
+        assert_eq!(alone(0, 1_000_000_000), 157_287);
+        assert_eq!(alone(0, 0), 1);
+    }
+
     use super::{
         read_reply, read_request, write_reply, write_request, Events, Followed, LogPoint,
         LoggedEvents, Reply, Status, WireError, MAX_REQUEST_BYTES,

@@ -42,7 +42,7 @@ def after (list : List (Nat × ListEntry)) (genesis : ExtendedState := nonceWitn
 /-- Slots that hold `action`, signed by `signer`. -/
 def post (signer : ActorId) (action : Action) : ListEntry :=
   .posted {} (toSlots (PostedAction.encode
-    { action, signer, sig := ⟨Array.replicate wireSignatureSize 0⟩ }))
+    { action, signer, sig := ⟨Array.replicate wireSignatureSize 0⟩, limits := {} }))
 
 /-- Every deposit, to the wei. -/
 def credited : TestCase := {

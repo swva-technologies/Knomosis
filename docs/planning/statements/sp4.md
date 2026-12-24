@@ -488,3 +488,69 @@ Their meaning is the same.  Their full text is in `headlines.md`.
 | `FaultProof.writeSetComplete_stepFunction` | The write set is that of the whole ledger action, whose poster's budget is one of the cells |
 | `FaultProof.verifierPostRootMulti_eq_none_iff`, `FaultProof.verifierAdmissible_iff`, `FaultProof.incrementalRoot_eq_commitExtendedState` | The same |
 | `Runtime.queued_ignores_nonce`, `Authority.localPolicy_meta_action_independent` | The state has no `actionCost` field |
+
+## SQ.8a: what a signer agrees to
+
+The design is `docs/planning/slot_price_design.md` §4.  A signed action
+carries `Limits`: the most it may cost (`maxCharge`), the last turn it may
+run in (`lastTurn`), and whether it may not be in a turn holder's posting
+(`relayOnly`).
+
+### What the reviewer is asked
+
+1. **The limit is on the whole cost, not on the price of a slot.**  The
+   design first said "per slot".  The whole cost is what leaves the
+   signer's budget, so a wallet can show it as an amount of ETH, and nobody
+   has to know how many slots an action fills.
+2. **Nobody pays more than they signed.**  `charge_le_signed_max` compares
+   the signer's budget before and after.  What the action itself buys or
+   sells is counted apart, so the difference is what it cost.
+3. **Past its limits an action does nothing.**  `past_limits_is_noop` says
+   that the whole state stays as it was, the nonce included, so the signer
+   can sign again.
+4. **The limits are signed.**  `signingInputWith_injective` now also says
+   that one signed message names one set of limits.
+
+### `charge_le_signed_max`
+status: proposed · unit: SQ.8a
+
+```lean
+theorem charge_le_signed_max (cfg : RuntimeConfig) (es es' : ExtendedState) (idx : Nat)
+    (st : SignedAction) (terms : Terms)
+    (h : runtimeStep cfg es idx (st.toLedger terms) = .ok es') :
+    es.budgets.balance st.signer + budgetCreditTo st.action st.signer ≤
+      es'.budgets.balance st.signer + st.limits.maxCharge.toNat + budgetSold st.action
+```
+
+- **Witness.**  A priced transfer at its limit.
+- **Consumer.**  `docs/economic_incentive_analysis.md` §4; Licio shows the
+  limit as the most an action may cost.
+
+### `past_limits_is_noop`
+status: proposed · unit: SQ.8a
+
+```lean
+theorem past_limits_is_noop (cfg : RuntimeConfig) (es : ExtendedState) (idx : Nat)
+    (st : SignedAction) (terms : Terms)
+    (h : st.limits.maxCharge.toNat < terms.charge ∨ st.limits.lastTurn < turnOf idx) :
+    runOrSkip cfg es idx (st.toLedger terms) = es
+```
+
+- **Witness.**  The same transfer one unit past its limit.
+- **Consumer.**  DA.6d.
+
+### `signingInputWith_injective`
+status: proposed · unit: SQ.8a
+
+```lean
+theorem signingInputWith_injective (hH : Hash32 H) (a₁ a₂ : Action) (s₁ s₂ : ActorId)
+    (n₁ n₂ : Nonce) (l₁ l₂ : Limits) (d₁ d₂ : ByteArray)
+    (ha₁ : Action.fieldsBounded a₁) (ha₂ : Action.fieldsBounded a₂)
+    (hn₁ : n₁ < 256 ^ 8) (hn₂ : n₂ < 256 ^ 8)
+    (hcf : CollisionFreeOn
+      (signingPreimages H a₁ s₁ n₁ l₁ d₁ ++ signingPreimages H a₂ s₂ n₂ l₂ d₂) H)
+    (h : signingInputWith H a₁ s₁ n₁ l₁ d₁ = signingInputWith H a₂ s₂ n₂ l₂ d₂) :
+    a₁ = a₂ ∧ s₁ = s₂ ∧ n₁ = n₂ ∧ l₁ = l₂ ∧ d₁ = d₂
+```
+
+New: `l₁` and `l₂`, and `l₁ = l₂` at the end.

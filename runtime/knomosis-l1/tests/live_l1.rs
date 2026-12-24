@@ -236,6 +236,10 @@ fn sequencers_take_turns() {
         assert_eq!(answer, (0, (first + 1).to_string()), "turn {turn}");
         assert_eq!(inbox.slots(turn).unwrap(), 0, "turn {turn} is not posted");
         for node in &nodes {
+            wait_for("a node does not know what the turn costs", || {
+                let open = node.told.open_turn();
+                open.is_some_and(|(open, charge)| open == turn && 0 < charge)
+            });
             wait_for("a node does not show an action", || {
                 root(node, first + 1) != root(node, first)
             });

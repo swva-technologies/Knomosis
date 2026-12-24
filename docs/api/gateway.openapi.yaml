@@ -14,7 +14,7 @@ info:
   # release version, served as `contractVersion` on /v1/info and pinned
   # by consumers (Licio's `gateway_contract_version`).  The gateway test
   # `contract_version_matches_openapi_document` keeps the two equal.
-  version: 0.14.39
+  version: 0.14.40
   summary: >-
     HTTP/JSON + SSE gateway fronting the Knomosis binary host, its event stream,
     and indexer surfaces for browser-facing consumers (first consumer: Licio BFF).
@@ -30,7 +30,7 @@ info:
         STRINGS to avoid IEEE-754 precision loss in JSON / JavaScript consumers.
       * Verdict != HTTP status. The kernel admissibility verdict is orthogonal
         to the transport status. A well-formed action the kernel declines
-        (e.g. `InsufficientBudget`) is HTTP 200 with `accepted: false`, NOT a
+        (e.g. `InsufficientBudget`, `PastLimits`) is HTTP 200 with `accepted: false`, NOT a
         4xx. Transport / availability faults use 4xx/5xx. See abi.md §10.2.
       * Live and final. Everybody sees an entry of the log as soon as the node
         has run it, and it can be taken back until L1 has its turn for good.
@@ -483,6 +483,33 @@ paths:
         # per-credential token bucket applies here as everywhere else.
         '429': { $ref: '#/components/responses/RateLimited' }
 
+  /limits:
+    get:
+      tags: [system]
+      operationId: getLimits
+      summary: Limits to propose to whoever signs an action now.
+      description: |
+        Every signed action names the most it may cost and the last turn it may
+        run in (abi.md §7). What a slot costs is known only once its turn is
+        posted, so a wallet proposes these: twice what an action costs alone in
+        its posting at the fees of the open turn, with ten units on top, and a
+        turn about an hour ahead. An action past its limits costs nothing and
+        is refused with the reason `PastLimits`: ask again and sign again.
+      responses:
+        '200':
+          description: The proposed limits.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Limits' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+        '503':
+          description: No turn is open that this gateway knows the price of.
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+
   /healthz:
     # The liveness/readiness probes are served at the process ROOT, not
     # under the /v1 API basePath (the universal orchestrator convention),
@@ -816,7 +843,8 @@ components:
           description: >-
             UTF-8 reason for NotAdmissible; null otherwise. `NonceSpent` says
             that an action with this nonce is in the log, which may be this
-            one: the event with that nonce says so. With any other reason the
+            one: the event with that nonce says so. `InsufficientBudget` and
+            `PastLimits` ask for a top-up and for a new signature. With any other reason the
             action is not in the log.
         seq:
           description: >-
@@ -952,7 +980,9 @@ components:
           description: The turn it opened in.
           $ref: '#/components/schemas/BigInt'
         turn:
-          description: The turn the ledger's next entry falls in.
+          description: >-
+            The open turn, which the ledger's next entry falls in. Without a
+            live stream, the turn of the last entry known.
           $ref: '#/components/schemas/BigInt'
         electorate:
           description: How many members the room had when it opened.
@@ -1067,7 +1097,7 @@ components:
             document's info.version, which is the Knomosis release version).
             A consumer compares it with its pin and refuses to run on a
             mismatch.
-          examples: ["0.14.39"]
+          examples: ["0.14.40"]
         deploymentId: { type: string }
         submitProtocolVersion: { type: integer, minimum: 1 }
         indexerSeq:
@@ -1082,6 +1112,19 @@ components:
         kernel:
           type: string
           description: Kernel implementation behind the host (e.g. PersistentKernel).
+    Limits:
+      type: object
+      required: [turn, maxCharge, lastTurn]
+      properties:
+        turn:
+          description: The open turn.
+          $ref: '#/components/schemas/BigInt'
+        maxCharge:
+          description: The most the action may cost, in budget units of a gwei.
+          $ref: '#/components/schemas/BigInt'
+        lastTurn:
+          description: The last turn it may run in.
+          $ref: '#/components/schemas/BigInt'
     Readiness:
       type: object
       required: [ready, host, events, indexer]

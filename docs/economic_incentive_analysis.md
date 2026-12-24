@@ -78,9 +78,9 @@ budget.  Nobody signs for the pool.
   charged 1.2 for every 1.1 it gets back.
 - **What the formula leaves out** is the tip to the block's builder, which a
   poster pays itself, out of the tenth above cost.
-- **What users have to watch** is that a price can rise between signing and
-  posting.  Until actions name the most they pay (plan units SQ.8a and
-  SQ.8b), the budget is the only limit.
+- **A price can rise between signing and posting.**  Every action names the
+  most it may cost and its last turn, and does nothing past either
+  (`charge_le_signed_max`, `past_limits_is_noop`).
 
 ## 5. The AMM & disaster recovery
 

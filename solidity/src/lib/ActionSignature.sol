@@ -5,6 +5,7 @@
 pragma solidity 0.8.36;
 
 import {CBEEncode} from "./CBEEncode.sol";
+import {Approval} from "./LedgerAction.sol";
 import {Secp256k1} from "./Secp256k1.sol";
 import {SignInput} from "./SignInput.sol";
 import {StepWrites} from "./StepWrites.sol";
@@ -23,13 +24,13 @@ library ActionSignature {
     ///      9-byte head and the key.
     uint256 private constant KEY_CELL_LEN = 42;
 
-    /// @notice Whether `signature` is `signer`'s, over the action and the
-    ///         one nonce the ledger expects next.
+    /// @notice Whether the approval is `signer`'s, over the action, its
+    ///         limits and the one nonce the ledger expects next.
     /// @param  deploymentId  the deployment the action is for.
     /// @param  kind          the action's kind.
     /// @param  fields        its fields.
     /// @param  signer        who is said to have signed it.
-    /// @param  signature     65 bytes: `r`, `s` and `v`.
+    /// @param  approval      65 bytes, `r`, `s` and `v`, and the limits.
     /// @param  registryValue the proven value of the signer's registry
     ///         cell; empty where the account has no key.
     /// @param  nonceValue    the proven value of the signer's nonce cell.
@@ -39,10 +40,11 @@ library ActionSignature {
         uint8 kind,
         bytes calldata fields,
         uint64 signer,
-        bytes calldata signature,
+        Approval calldata approval,
         bytes calldata registryValue,
         bytes calldata nonceValue
     ) internal view returns (bool) {
+        bytes calldata signature = approval.signature;
         if (signature.length != 65 || registryValue.length != KEY_CELL_LEN) return false;
         bytes calldata key = registryValue[9:];
         if (keccak256(registryValue) != keccak256(CBEEncode.bytesValue(key))) return false;
@@ -55,7 +57,8 @@ library ActionSignature {
         // forge-lint: disable-next-line(unsafe-typecast)
         uint64 nonce = uint64(StepWrites.decodeCounter(nonceValue));
         bytes32 digest =
-            SignInput.signingDigest(kind, fields, signer, nonce, abi.encodePacked(deploymentId));
+            SignInput.signingDigest(
+                kind, fields, signer, nonce, approval.limits, abi.encodePacked(deploymentId));
         address recovered = ecrecover(digest, v, bytes32(signature[0:32]), s);
         return recovered != address(0) && recovered == account;
     }

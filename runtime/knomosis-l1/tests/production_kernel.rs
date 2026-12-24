@@ -95,7 +95,7 @@ impl Reader {
                     self.entries.retain(|entry| entry <= seq);
                     self.backs += 1;
                 }
-                Frame::Final { .. } => {}
+                Frame::Final { .. } | Frame::Turn { .. } => {}
             }
             if done(&frame, &self.entries) {
                 return;
@@ -116,7 +116,8 @@ fn keys_and_budget_come_from_l1() {
     let events = EventListener::bind("127.0.0.1:0".parse().unwrap()).unwrap();
     let events_addr = events.local_addr().unwrap();
     let kernel = Arc::clone(&process);
-    std::thread::spawn(move || events.serve(&kernel));
+    let told = Arc::clone(&node.told);
+    std::thread::spawn(move || events.serve(&kernel, &told));
     let mut live = Reader::new(events_addr, Scope::Live);
 
     let key = ActionKey::from_private_bytes(&[0x42; 32]).unwrap();

@@ -4,6 +4,7 @@
 //  Copyright (C) 2026  Adam Hall
 pragma solidity 0.8.36;
 
+import {Limits} from "src/lib/LedgerAction.sol";
 import {SlotReader} from "src/lib/SlotReader.sol";
 import {CrossCheckFramework} from "./Framework.t.sol";
 
@@ -15,7 +16,7 @@ contract SlotReaderCrossCheck is CrossCheckFramework {
     string internal constant FIXTURE = "test/CrossCheck/fixtures/slot_reads.json";
 
     /// The corpus schema this suite is written against.
-    string internal constant IDENTIFIER = "knomosis-blob/slot-reads/v2";
+    string internal constant IDENTIFIER = "knomosis-blob/slot-reads/v3";
 
     /// @dev The library behind an external call, so that it reads calldata
     ///      and a revert is seen.
@@ -61,10 +62,13 @@ contract SlotReaderCrossCheck is CrossCheckFramework {
         }
     }
 
-    /// An action as the corpus writes it: signer, signature, kind and fields.
+    /// An action as the corpus writes it: signer, signature, limits, kind
+    /// and fields.
     function _asWritten(SlotReader.Posted memory p) internal pure returns (bytes memory) {
         if (!p.found) return "";
-        return abi.encodePacked(p.signer, p.signature, p.kind, p.fields);
+        Limits memory l = p.approval.limits;
+        return abi.encodePacked(
+            p.signer, p.approval.signature, l.maxCharge, l.lastTurn, l.relayOnly, p.kind, p.fields);
     }
 
     /// The library and Lean agree on every window.

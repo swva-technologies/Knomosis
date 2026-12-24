@@ -43,7 +43,7 @@ def rates : SlotRates := { price := 2, pay := 1, poster := 5 }
 
 /-- A case's action as it is posted. -/
 def postedOf (c : GenCase) : PostedAction :=
-  { action := c.st.action, signer := c.st.signer, sig := mockSign .empty .empty }
+  { action := c.st.action, signer := c.st.signer, sig := mockSign .empty .empty, limits := {} }
 
 /-- The verdict on a row of slots. -/
 def verdict (es : ExtendedState) (idx : Nat) (slots : List Stream) (b : MultiBundle) :

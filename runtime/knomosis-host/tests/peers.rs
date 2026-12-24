@@ -54,9 +54,15 @@ impl Node {
 
     /// Say where the turn's holder takes actions.
     fn holder_is(&self, node: Option<SocketAddr>) {
-        let reply = self
-            .peers
-            .tell(&HolderRequest { lease: 60, node }.payload());
+        let reply = self.peers.tell(
+            &HolderRequest {
+                lease: 60,
+                turn: 7,
+                charge: 5,
+                node,
+            }
+            .payload(),
+        );
         assert_eq!(reply.unwrap().status, Status::Ok);
     }
 

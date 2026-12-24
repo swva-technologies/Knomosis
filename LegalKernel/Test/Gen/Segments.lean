@@ -175,11 +175,13 @@ def genOurState : Gen ExtendedState := do
     if ← chance 9 10 then registry := registry.insert a (ourKey a)
   pure { es with registry }
 
-/-- The slots of one posted action, or of something that is none. -/
-def genPosted (es : ExtendedState) (turn : Nat) : Gen (List Stream) := do
+/-- The slots of one action posted at `rates`, or of something that is none. -/
+def genPosted (es : ExtendedState) (rates : SlotRates) (turn : Nat) : Gen (List Stream) := do
   let (signer, action) ← genAimedAction es turn
   let sig ← weighted (pure mark) [(9, pure mark), (1, wireBytes wireSignatureSize)]
-  let slots := toSlots (PostedAction.encode { action, signer, sig })
+  let slotsUnder (limits : Limits) :=
+    toSlots (PostedAction.encode { action, signer, sig, limits })
+  let slots := slotsUnder (← genLimits (rates.terms (slotsUnder {}).length).charge turn)
   match ← below 12 with
   | 0 => pure [List.replicate 124 0]
   -- A slot too few or too many, and a byte that is not the writer's.
@@ -214,11 +216,12 @@ def genBatch (es : ExtendedState) (record : List L1Deposit) (turn first room : N
         let fees : PostingFees :=
           { poster := ← genActor, baseFee := ← range 0 (40000 * count),
             blobBaseFee := ← range 0 15000000 }
+        let rates := fees.rates count
         let mut now := es
         let mut slots := []
         while slots.length < wanted do
-          let more ← genPosted now turn
-          now := (ListEntry.posted (fees.rates count) more).run config record now
+          let more ← genPosted now rates turn
+          now := (ListEntry.posted rates more).run config record now
             (turn * Governance.slotsPerTurn + first + slots.length)
           slots := slots ++ more
         -- Sometimes the batch ends inside an action.
@@ -323,7 +326,7 @@ def tests : List TestCase :=
               kinds := st.action.tag :: kinds
               if let .posted .. := e then
                 let taken := slotCount (PostedAction.encode
-                  { action := st.action, signer := st.signer, sig := mark })
+                  { action := st.action, signer := st.signer, sig := mark, limits := limitsOf st })
                 if slot + taken > 8 * g.segment + 8 then late := late + 1
             else if let .posted _ ((n :: _) :: rest) := e then
               if n.toNat > rest.length + 1 && n.toNat ≤ 10 then cut := cut + 1

@@ -46,7 +46,7 @@ def tests : List TestCase :=
           assertEq (expected := c.verdict == .accepted) (actual := check c (opens c cells))
             s!"kind {c.st.action.tag}, signer {c.st.signer}"
           verdicts := c.verdict :: verdicts
-        for v in [StepVerdict.accepted, .notAdmissible, .budgetRejected] do
+        for v in [StepVerdict.accepted, .notAdmissible, .budgetRejected, .pastLimits] do
           assert (verdicts.contains v) s!"the cases reach {repr v}"
     }
   , { name := "a cell left out admits nothing"

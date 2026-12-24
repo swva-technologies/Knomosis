@@ -18,12 +18,12 @@ provides the canonical bytes for that wire form.
 Genesis Plan §8.8.3 specifies a CBOR map encoding with sorted keys:
 
   ```
-  SignedAction → CBOR map { 0: action, 1: signer, 2: nonce, 3: sig }
+  SignedAction → CBOR map { 0: action, 1: signer, 2: nonce, 3: maxCharge, 4: lastTurn, 5: relayOnly, 6: sig }
   ```
 
 CBE (Phase 4's simpler binary encoding) uses the same field-ordering
 discipline (canonically sorted) but encodes as a *fixed* sequence
-rather than a tagged map: `[action, signer, nonce, sig]`.  The
+rather than a tagged map, `sig` last.  The
 canonicalisation property is identical (one byte sequence per value)
 because the field order is fixed at the type level.
 
@@ -60,8 +60,8 @@ instance SignedAction.decFieldsBounded (st : SignedAction) :
 
 /-! ## Encoder
 
-CBE form: `[action, signer, nonce, sig]` — concatenation of the
-field encodings in declaration order.
+CBE form: `[action, signer, nonce, maxCharge, lastTurn, relayOnly, sig]`,
+the concatenation of the field encodings.
 
 **What the decoder checks.**  Every integer field is read from an
 8-byte head, so a decoded `nonce` is below `2^64` by construction, and
@@ -71,11 +71,24 @@ published.  The limits an accepted action must also meet are
 `Authority.widthGate`'s, and together they keep it within
 `MAX_SIGNED_ACTION_BYTES` (`signedAction_encode_length_le`). -/
 
-/-- Encode a `SignedAction` as `[action ++ signer ++ nonce ++ sig]`. -/
+/-- Encode a signer's limits as `[maxCharge ++ lastTurn ++ relayOnly]`. -/
+def Limits.encode (l : Limits) : Stream :=
+  Encodable.encode (T := Nat) l.maxCharge.toNat ++ Encodable.encode (T := Nat) l.lastTurn.toNat ++
+    Encodable.encode (T := Bool) l.relayOnly
+
+/-- Decode a signer's limits from the front of `s`. -/
+def Limits.decode (s : Stream) : Except DecodeError (Limits × Stream) := do
+  let (maxCharge, s) ← Action.readUInt64Field s
+  let (lastTurn, s) ← Action.readUInt64Field s
+  let (relayOnly, s) ← Encodable.decode (T := Bool) s
+  return ({ maxCharge, lastTurn, relayOnly }, s)
+
+/-- Encode a `SignedAction`, its signature last. -/
 def SignedAction.encode (st : SignedAction) : Stream :=
   Encodable.encode (T := Action) st.action ++
   Encodable.encode (T := Nat) st.signer.toNat ++
   Encodable.encode (T := Nat) st.nonce ++
+  Limits.encode st.limits ++
   Encodable.encode (T := ByteArray) st.sig
 
 /-- Decode a `SignedAction` from the front of `s`. -/
@@ -86,13 +99,16 @@ def SignedAction.decode (s : Stream) : Except DecodeError (SignedAction × Strea
     | .ok (signer, s₂) =>
       match Action.readNatField s₂ with
       | .ok (nonce, s₃) =>
-        match Encodable.decode (T := ByteArray) s₃ with
-        | .ok (sig, s₄) =>
-          if sig.size = wireSignatureSize then
-            .ok ({ action, signer, nonce, sig }, s₄)
-          else
-            .error (.invalidLength
-              s!"SignedAction: signature is {sig.size} bytes, not {wireSignatureSize}")
+        match Limits.decode s₃ with
+        | .ok (limits, s₄) =>
+          match Encodable.decode (T := ByteArray) s₄ with
+          | .ok (sig, s₅) =>
+            if sig.size = wireSignatureSize then
+              .ok ({ action, signer, nonce, sig, limits }, s₅)
+            else
+              .error (.invalidLength
+                s!"SignedAction: signature is {sig.size} bytes, not {wireSignatureSize}")
+          | .error e => .error e
         | .error e => .error e
       | .error e => .error e
     | .error e => .error e
@@ -107,9 +123,19 @@ instance instEncodableSignedAction : Encodable SignedAction where
 The proof composes the per-field round-trips: `action_roundtrip` for
 the `Action` prefix, `readUInt64Field_roundtrip` (re-used from
 `Encoding.Action`) for the `signer` field, `readNatField_roundtrip`
-for the `nonce` field, and `byteArray_roundtrip` for the `sig`
-suffix.  No new lemmas are needed — the SignedAction round-trip is
-purely compositional. -/
+for the `nonce` field, `limits_roundtrip` for the limits, and
+`byteArray_roundtrip` for the `sig` suffix. -/
+
+/-- Round-trip with suffix for a signer's limits. -/
+theorem limits_roundtrip (l : Limits) (rest : Stream) :
+    Limits.decode (Limits.encode l ++ rest) = .ok (l, rest) := by
+  simp only [Limits.encode, Limits.decode, List.append_assoc]
+  rw [readUInt64Field_roundtrip l.maxCharge _]
+  dsimp only [Bind.bind, Except.bind]
+  rw [readUInt64Field_roundtrip l.lastTurn _]
+  dsimp only
+  rw [bool_roundtrip l.relayOnly _]
+  rfl
 
 /-- Round-trip with suffix for `SignedAction`, conditional on
     `fieldsBounded`.
@@ -129,11 +155,12 @@ theorem signedAction_roundtrip (st : SignedAction) (rest : Stream)
   unfold SignedAction.encode SignedAction.decode
   rw [show
     Encodable.encode (T := Action) st.action ++ Encodable.encode (T := Nat) st.signer.toNat ++
-      Encodable.encode (T := Nat) st.nonce ++ Encodable.encode (T := ByteArray) st.sig ++ rest =
+      Encodable.encode (T := Nat) st.nonce ++ Limits.encode st.limits ++
+      Encodable.encode (T := ByteArray) st.sig ++ rest =
     Encodable.encode (T := Action) st.action ++
       (Encodable.encode (T := Nat) st.signer.toNat ++
         (Encodable.encode (T := Nat) st.nonce ++
-          (Encodable.encode (T := ByteArray) st.sig ++ rest)))
+          (Limits.encode st.limits ++ (Encodable.encode (T := ByteArray) st.sig ++ rest))))
       from by simp [List.append_assoc]]
   rw [show (Encodable.decode (T := Action) (Encodable.encode (T := Action) st.action ++ _))
     = .ok (st.action, _) from action_roundtrip st.action _ hAction]
@@ -141,6 +168,8 @@ theorem signedAction_roundtrip (st : SignedAction) (rest : Stream)
   rw [readUInt64Field_roundtrip st.signer _]
   dsimp only
   rw [readNatField_roundtrip st.nonce _ hNonce]
+  dsimp only
+  rw [limits_roundtrip st.limits _]
   dsimp only
   rw [byteArray_roundtrip st.sig rest (by rw [hSig]; decide)]
   dsimp only
@@ -209,7 +238,9 @@ theorem action_encode_length_le (a : Action) (hbounded : Action.fieldsBounded a)
   simp only [widthGate, widthGateAt, Bool.and_eq_true, decide_eq_true_eq] at hgate
   have haction := action_encode_length_le st.action hgate.1.1.1 hgate.1.1.2
   show (SignedAction.encode st).length ≤ _
-  simp only [SignedAction.encode, List.length_append, nat_encode_length,
+  have hbool : (Encodable.encode (T := Bool) st.limits.relayOnly).length = 9 := by
+    cases st.limits.relayOnly <;> rfl
+  simp only [SignedAction.encode, Limits.encode, List.length_append, nat_encode_length, hbool,
     byteArray_encode_length, hsig, wireSignatureSize, MAX_SIGNED_ACTION_BYTES,
     LocalPolicy.MAX_POLICY_ENCODE_BYTES] at haction ⊢
   omega

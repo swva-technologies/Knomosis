@@ -119,7 +119,7 @@ def slotPostRoot (H : ByteArray → ByteArray) (verify : PublicKey → ByteArray
   match headResult postedCodec slots with
   | none   => some preRoot
   | some p =>
-    let st : SignedAction := ⟨p.action, p.signer, bundleNonce b p.signer, p.sig⟩
+    let st : SignedAction := ⟨p.action, p.signer, bundleNonce b p.signer, p.sig, p.limits⟩
     actionPostRoot H verify T d preRoot idx (st.toLedger (rates.terms p.slots)) b
 
 /-- The bundle for a slot that opens no cell. -/
@@ -298,7 +298,8 @@ theorem osp_adjudicates_runtimeStep (hH : Hash32 H) (cfg : RuntimeConfig) (T : P
     | false =>
       -- No cell was opened, and neither side looks at the nonce.
       have h_same (n : Nat) : actionPostRoot H cfg.verify T cfg.deploymentId
-          (commitExtendedStateWith H es) idx (SignedAction.toLedger ⟨p.action, p.signer, n, p.sig⟩ (rates.terms p.slots)) b =
+          (commitExtendedStateWith H es) idx 
+            (SignedAction.toLedger ⟨p.action, p.signer, n, p.sig, p.limits⟩ (rates.terms p.slots)) b =
           if FaultProofAdjudicable p.action = false then some (commitExtendedStateWith H es)
           else none := by
         unfold actionPostRoot

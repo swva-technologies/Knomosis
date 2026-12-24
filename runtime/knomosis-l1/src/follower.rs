@@ -311,7 +311,7 @@ impl Session<'_> {
             self.keep(turn, &seen)?;
             let ours = self.open.get(&turn).is_some_and(|open| open.ours);
             if turn == newest {
-                self.send_clients_to(turn, seen.holder.filter(|_| !ours))?;
+                self.announce(turn, seen.holder, ours)?;
             }
             // The newest turn is told each time, to renew the lease.
             if turn == newest
@@ -393,17 +393,27 @@ impl Session<'_> {
         Ok(())
     }
 
-    /// Tell the host where other nodes take actions for the newest turn, if
-    /// somebody else holds it.
-    fn send_clients_to(&mut self, turn: u64, holder: Option<Holder>) -> Result<(), FollowError> {
+    /// Tell the host what an action costs in the newest turn, and where other
+    /// nodes take actions for it, if somebody else holds it.
+    fn announce(
+        &mut self,
+        turn: u64,
+        holder: Option<Holder>,
+        ours: bool,
+    ) -> Result<(), FollowError> {
         let Source {
             inbox, local_nodes, ..
         } = self.source;
-        let node = match holder {
+        let node = match holder.filter(|_| !ours) {
             Some(holder) => node_of(inbox, &holder.address, *local_nodes)?,
             None => None,
         };
-        let request = HolderRequest { lease: LEASE, node };
+        let request = HolderRequest {
+            lease: LEASE,
+            turn,
+            charge: holder.map_or(0, |holder| holder.fees.alone()),
+            node,
+        };
         self.host.ask(turn, &request.payload())?;
         Ok(())
     }

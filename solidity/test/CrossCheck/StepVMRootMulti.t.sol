@@ -10,7 +10,7 @@ import {CBEDecode} from "src/lib/CBEDecode.sol";
 import {CBEEncode} from "src/lib/CBEEncode.sol";
 import {PolicyTableDecode} from "src/lib/PolicyTableDecode.sol";
 import {RoomFields} from "src/lib/RoomFields.sol";
-import {LedgerAction} from "src/lib/LedgerAction.sol";
+import {Approval, LedgerAction, Limits} from "src/lib/LedgerAction.sol";
 import {SignInput} from "src/lib/SignInput.sol";
 import {StepWrites} from "src/lib/StepWrites.sol";
 import {StepVMRootProbeHarness} from "test/utils/StepVMRootProbeHarness.sol";
@@ -146,6 +146,7 @@ contract StepVMRootMultiCrossCheck is StepVMRootProbeHarness {
         uint256 charge;
         uint64 poster;
         uint256 pay;
+        Limits limits;
         uint256 logIndex;
         bytes policyTable;
         /// @dev Whether Lean admits the action, on the honest cells and any
@@ -224,9 +225,12 @@ contract StepVMRootMultiCrossCheck is StepVMRootProbeHarness {
             new KnomosisAdmission(this.hashOfTable(c.policyTable), OUR_DEPLOYMENT);
         return admission.admits(
             c.policyTable, _action(c, a),
-            c.queued
-                ? bytes("")
-                : this.ourSignature(c.actionKind, a.actionFields, c.signer, nonce),
+            Approval(
+                c.queued
+                    ? bytes("")
+                    : this.ourSignature(
+                        c.actionKind, a.actionFields, c.signer, nonce, c.limits),
+                c.limits),
             c.logIndex, a.cells);
     }
 
@@ -243,14 +247,20 @@ contract StepVMRootMultiCrossCheck is StepVMRootProbeHarness {
         return PolicyTableDecode.hash(table);
     }
 
-    function ourSignature(uint8 kind, bytes calldata fields, uint64 signer, uint64 nonce)
+    function ourSignature(
+        uint8 kind,
+        bytes calldata fields,
+        uint64 signer,
+        uint64 nonce,
+        Limits calldata limits
+    )
         external
         view
         returns (bytes memory)
     {
         if (!StepWrites.isAdjudicable(kind)) return new bytes(65);
         (uint8 v, bytes32 r, bytes32 s) = vm.sign(OUR_SECRET, SignInput.signingDigest(
-            kind, fields, signer, nonce, abi.encodePacked(OUR_DEPLOYMENT)));
+            kind, fields, signer, nonce, limits, abi.encodePacked(OUR_DEPLOYMENT)));
         return abi.encodePacked(r, s, v);
     }
 

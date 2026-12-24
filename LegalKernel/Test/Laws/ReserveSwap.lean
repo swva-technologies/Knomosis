@@ -382,7 +382,7 @@ def tests : List TestCase :=
           { esOn with bridge := { esOn.bridge with ammDisabled := true } }
         let st : Authority.SignedAction :=
           { action := .reserveSwap 0 1 9 1000 900 3
-          , signer := 9, nonce := 0, sig := ByteArray.empty }
+          , signer := 9, nonce := 0, sig := ByteArray.empty, limits := {} }
         let st : Authority.LedgerAction := st
         let gate := fun (es : Authority.ExtendedState) =>
           decide (∀ fr tr user amountIn minAmountOut reserveActor,

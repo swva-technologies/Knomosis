@@ -73,7 +73,7 @@ def admissibilityTests : List TestCase :=
   [ { name := "Admissible: all five conditions hold for a valid transfer"
     , body := do
         let st : SignedAction :=
-          { action := .transfer 1 10 20 30, signer := 10, nonce := 0, sig := sig0 }
+          { action := .transfer 1 10 20 30, signer := 10, nonce := 0, sig := sig0, limits := {} }
         let es := fundedExtendedState
         -- We provide the five-condition witness directly; the Verify clause
         -- is injected via an axiomatised opaque hypothesis (sorry-free
@@ -94,7 +94,7 @@ def admissibilityTests : List TestCase :=
   , { name := "Admissible: transfer fails pre at empty state (kernel pre)"
     , body := do
         let st : SignedAction :=
-          { action := .transfer 1 10 20 30, signer := 10, nonce := 0, sig := sig0 }
+          { action := .transfer 1 10 20 30, signer := 10, nonce := 0, sig := sig0, limits := {} }
         let es : ExtendedState := ExtendedState.empty
         -- transfer.pre at emptyState = False (sender has 0 balance).
         assert (! decide ((Action.toTransition st.action st.signer).pre es.base))
@@ -105,7 +105,7 @@ def admissibilityTests : List TestCase :=
         let es := fundedExtendedState
         -- Pre nonce = 0; action has nonce 1.  Mismatch.
         let st : SignedAction :=
-          { action := .transfer 1 10 20 30, signer := 10, nonce := 1, sig := sig0 }
+          { action := .transfer 1 10 20 30, signer := 10, nonce := 1, sig := sig0, limits := {} }
         assert (! decide (st.nonce = expectsNonce es st.signer)) "nonce mismatch"
     }
   , { name := "Admissible: stale nonce fails condition 4 (signer already advanced)"
@@ -114,14 +114,14 @@ def admissibilityTests : List TestCase :=
         -- (stale) is rejected.
         let es := advanceNonce fundedExtendedState 10
         let st : SignedAction :=
-          { action := .transfer 1 10 20 30, signer := 10, nonce := 0, sig := sig0 }
+          { action := .transfer 1 10 20 30, signer := 10, nonce := 0, sig := sig0, limits := {} }
         assert (! decide (st.nonce = expectsNonce es st.signer)) "stale nonce rejected"
     }
   , { name := "Admissible: unauthorized signer fails condition 2 (empty policy)"
     , body := do
         -- The empty policy rejects every (signer, action) pair.
         let st : SignedAction :=
-          { action := .transfer 1 10 20 30, signer := 10, nonce := 0, sig := sig0 }
+          { action := .transfer 1 10 20 30, signer := 10, nonce := 0, sig := sig0, limits := {} }
         assert (! decide (AuthorityPolicy.empty.authorized st.signer st.action))
           "empty policy rejects all"
     }
@@ -137,7 +137,7 @@ def admissibilityTests : List TestCase :=
         -- Actor 10 has 100 of resource 1; transfer of 200 is rejected by kernel pre.
         let es := fundedExtendedState
         let st : SignedAction :=
-          { action := .transfer 1 10 20 200, signer := 10, nonce := 0, sig := sig0 }
+          { action := .transfer 1 10 20 200, signer := 10, nonce := 0, sig := sig0, limits := {} }
         assert (! decide ((Action.toTransition st.action st.signer).pre es.base))
           "insufficient balance rejected"
     }
@@ -157,7 +157,7 @@ def mkAdmissible
     (hauth : P.authorized st.signer st.action)
     (hnonce : st.nonce = expectsNonce es st.signer)
     (hreg : ∃ pk, es.registry[st.signer]? = some pk ∧ pk.size ≠ 0 ∧
-                  Verify pk (signingInput st.action st.signer st.nonce ByteArray.empty) st.sig = true)
+                  Verify pk (signingInput st.action st.signer st.nonce st.limits ByteArray.empty) st.sig = true)
     (hpre : (Action.toTransition st.action st.signer).pre es.base)
     (hlp : localPolicyPermits es st.signer st.action) :
     Admissible P es st :=
@@ -292,7 +292,7 @@ def applyTests : List TestCase :=
                  P.authorized st.signer st.action →
                  st.nonce = expectsNonce es st.signer →
                  (∃ pk, es.registry[st.signer]? = some pk ∧ pk.size ≠ 0 ∧
-                        Verify pk (signingInput st.action st.signer st.nonce ByteArray.empty) st.sig = true) →
+                        Verify pk (signingInput st.action st.signer st.nonce st.limits ByteArray.empty) st.sig = true) →
                  (Action.toTransition st.action st.signer).pre es.base →
                  localPolicyPermits es st.signer st.action →
                  Admissible P es st :=
@@ -318,9 +318,9 @@ def replayProtectionTests : List TestCase :=
         -- have the same signer-and-nonce so the theorem's conclusion would
         -- apply.
         let st₁ : SignedAction := { action := .transfer 1 10 20 30
-                                  , signer := 10, nonce := 0, sig := sig0 }
+                                  , signer := 10, nonce := 0, sig := sig0, limits := {} }
         let st₂ : SignedAction := { action := .mint 1 10 30
-                                  , signer := 10, nonce := 0, sig := sig0 }
+                                  , signer := 10, nonce := 0, sig := sig0, limits := {} }
         assertEq (expected := st₁.nonce) (actual := st₂.nonce) "same nonce by ctor"
         let _p : st₁.signer = st₂.signer := rfl
         pure ()

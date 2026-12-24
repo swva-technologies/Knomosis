@@ -112,10 +112,10 @@ and rooms, and it returns `Option ExtendedState` because the gates can refuse.
 step VM needs the computation, not the gate: admission is a verdict of
 its own (`VerifierAdmission.lean`). -/
 
-/-- Whether the width gate and the top-up gate pass, the signer can pay
-    and the rooms agree. -/
+/-- Whether the width gate, the top-up gate and the signer's limits pass,
+    the signer can pay and the rooms agree. -/
 def stepGatesAdmit (es : ExtendedState) (st : LedgerAction) (l2LogIndex : Nat) : Bool :=
-  widthGate st es && topUpGate st.action st.signer es &&
+  widthGate st es && topUpGate st.action st.signer es && limitsGate st (turnOf l2LogIndex) &&
     (nextBudgets st.terms st.action st.signer es.budgets).isSome &&
     (nextGovernance (turnOf l2LogIndex) st.action st.signer es.governance).isSome
 
@@ -149,7 +149,7 @@ theorem apply_bridge_admissible_with_budget_eq
        else none) := by
   unfold apply_bridge_admissible_with_budget stepGatesAdmit productionApplyBudget
   rw [apply_bridge_admissible_with_eq_productionApply]
-  cases widthGate st es && topUpGate st.action st.signer es <;>
+  cases widthGate st es && topUpGate st.action st.signer es && limitsGate st (turnOf l2LogIndex) <;>
     cases nextBudgets st.terms st.action st.signer es.budgets <;>
     cases nextGovernance (turnOf l2LogIndex) st.action st.signer es.governance <;> rfl
 
@@ -188,7 +188,7 @@ theorem widthGate_of_stepGatesAdmit {es : ExtendedState} {st : LedgerAction}
     {idx : Nat} (h : stepGatesAdmit es st idx = true) :
     widthGate st es = true := by
   simp only [stepGatesAdmit, Bool.and_eq_true] at h
-  exact h.1.1.1
+  exact h.1.1.1.1
 
 end FaultProof
 end LegalKernel

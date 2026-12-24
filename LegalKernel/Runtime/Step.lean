@@ -82,6 +82,10 @@ inductive ProcessError where
       the `knomosis serve` boundary (`docs/abi.md` §8.2) instead of a
       generic exit-status string. -/
   | budgetRejected
+  /-- The action would cost more than its signer agreed to, or comes after
+      the last turn it may run in (`limitsGate`).  Signed again with other
+      limits it may run. -/
+  | pastLimits
   deriving Repr, DecidableEq
 
 /-! ## The step -/
@@ -96,9 +100,10 @@ def runtimeStep (cfg : RuntimeConfig) (es : ExtendedState) (idx : Nat)
             es st idx h with
     | some es' => .ok es'
     | none     =>
-      match nextGovernance (turnOf idx) st.action st.signer es.governance with
-      | some _ => .error .budgetRejected
-      | none   => .error .notAdmissible
+      match limitsGate st (turnOf idx), nextGovernance (turnOf idx) st.action st.signer es.governance with
+      | false, _     => .error .pastLimits
+      | true, some _ => .error .budgetRejected
+      | true, none   => .error .notAdmissible
   else
     .error .notAdmissible
 
@@ -118,7 +123,8 @@ def runtimeStep (cfg : RuntimeConfig) (es : ExtendedState) (idx : Nat)
     split
     · rename_i happ; simp [happ, h]
     · rename_i happ
-      cases nextGovernance (turnOf idx) st.action st.signer es.governance <;> simp [happ]
+      cases limitsGate st (turnOf idx) <;>
+        cases nextGovernance (turnOf idx) st.action st.signer es.governance <;> simp [happ]
   · rename_i h; simp [h]
 
 /-! ## The fold -/

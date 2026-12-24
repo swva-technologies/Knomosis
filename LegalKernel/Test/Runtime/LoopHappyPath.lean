@@ -64,12 +64,12 @@ def es0 : ExtendedState :=
 /-- Build a mockSign-valid `SignedAction` for the given action,
     signer (whose nonce is `expectsNonce es signer`), against
     `testDeploymentId`. -/
-def mkSignedAction (action : Action) (signer : ActorId) (es : ExtendedState) :
-    SignedAction :=
+def mkSignedAction (action : Action) (signer : ActorId) (es : ExtendedState)
+    (limits : Limits := {}) : SignedAction :=
   let nonce := expectsNonce es signer
-  let msg := signingInput action signer nonce testDeploymentId
+  let msg := signingInput action signer nonce limits testDeploymentId
   let sig := mockSign (mockPubKey signer.toNat) msg
-  ⟨action, signer, nonce, sig⟩
+  ⟨action, signer, nonce, sig, limits⟩
 
 /-- Every slot costs one budget unit, and nobody is paid. -/
 def onePerSlot : Nat → SlotRates := fun _ => { price := 1 }
@@ -246,9 +246,8 @@ def genesisDefaultDeniesAdmission : TestCase := {
       if (← System.FilePath.mk tmp |>.pathExists) then
         IO.FS.removeFile tmp
         throw <| IO.userError "BUG: log was written despite rejection"
-    | .error .notAdmissible =>
-      throw <| IO.userError
-        "BUG: genesis-default rejection was .notAdmissible (expected .budgetRejected)"
+    | .error e =>
+      throw <| IO.userError s!"BUG: genesis-default rejection was {repr e} (expected .budgetRejected)"
 }
 
 /-- `es0` with a budget of exactly one action each. -/
@@ -311,9 +310,8 @@ def budgetGateExhaustionRejects : TestCase := {
         -- is unchanged from the first action's outcome.
         assertEq (expected := 1) (actual := pr.state.logIndex)
           "logIndex unchanged by rejected second action"
-      | .error .notAdmissible =>
-        throw <| IO.userError
-          "BUG: budget-exhaustion rejection was .notAdmissible (expected .budgetRejected)"
+      | .error e =>
+        throw <| IO.userError s!"BUG: budget-exhaustion rejection was {repr e} (expected .budgetRejected)"
     | .error e =>
       throw <| IO.userError s!"first action setup failed: {repr e}"
     IO.FS.removeFile tmp

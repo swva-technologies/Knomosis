@@ -5,6 +5,7 @@
 pragma solidity 0.8.36;
 
 import {CBEDecode} from "./CBEDecode.sol";
+import {Approval, Limits} from "./LedgerAction.sol";
 import {RoomFields} from "./RoomFields.sol";
 
 /// @title SlotReader
@@ -32,8 +33,8 @@ library SlotReader {
         uint8 kind;
         /// Who signed it.
         uint64 signer;
-        /// The 65 bytes of the signature.
-        bytes signature;
+        /// Its signature, and the limits that is over.
+        Approval approval;
         /// Its fields, as the step verifier takes them.
         bytes fields;
     }
@@ -83,11 +84,12 @@ library SlotReader {
         uint64 signer = uint64(_short(c, 8));
         bytes memory signature = _copy(c.pos, SIGNATURE);
         _skip(c, SIGNATURE);
+        Limits memory limits = _limits(c);
         (uint8 kind, bytes memory fields) = _action(c);
 
         // The action ends in its last slot, and zeros follow it.
         if (c.bad || c.pos - start <= CONTENT * (slots - 1) || !_zeros(c.pos, c.end)) return posted;
-        return Posted(true, slots, kind, signer, signature, fields);
+        return Posted(true, slots, kind, signer, Approval(signature, limits), fields);
     }
 
     /// @notice Read an action in its short form, as the queue records one.
@@ -108,6 +110,15 @@ library SlotReader {
         c.end = c.pos + short.length;
         (kind, fields) = _action(c);
         found = !c.bad && c.pos == c.end;
+    }
+
+    /// @dev Read a signer's limits.  Mirrors `readLimits`.
+    function _limits(Cursor memory c) private pure returns (Limits memory limits) {
+        uint256 flags = _byte(c);
+        if (flags > 1) c.bad = true;
+        limits.relayOnly = flags == 1;
+        limits.maxCharge = uint64(_short(c, 8));
+        limits.lastTurn = uint64(_short(c, 8));
     }
 
     /// @dev Read an action's kind and fields.

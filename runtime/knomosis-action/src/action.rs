@@ -328,6 +328,27 @@ impl Action {
     }
 }
 
+/// What a signer agrees to beside the action itself.  Mirrors Lean's
+/// `Authority.Limits`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Limits {
+    /// The most budget units the action may cost.
+    pub max_charge: u64,
+    /// The last turn it may run in.
+    pub last_turn: u64,
+    /// Whether it may only run through a relay of L1's inbox.
+    pub relay_only: bool,
+}
+
+impl Limits {
+    /// Limits that hold an action to nothing.
+    pub const NONE: Self = Self {
+        max_charge: u64::MAX,
+        last_turn: u64::MAX,
+        relay_only: false,
+    };
+}
+
 #[cfg(test)]
 mod tests {
     use super::Amount;

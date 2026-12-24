@@ -44,8 +44,8 @@ def postedSlots (first : Nat) : Nat → List LogEntry → Option (List Stream)
   | used, e :: log =>
     match e.action.origin with
     | .queued => none
-    | .signed _ sig _ =>
-      let content := PostedAction.encode ⟨e.action.action, e.action.signer, sig⟩
+    | .signed _ sig _ limits =>
+      let content := PostedAction.encode ⟨e.action.action, e.action.signer, sig, limits⟩
       let s := e.position - first
       if first + used ≤ e.position ∧ s % slotsPerBlob + slotCount content ≤ slotsPerBlob ∧
           sig.size = wireSignatureSize then
@@ -125,14 +125,14 @@ private theorem runList_action (cfg : RuntimeConfig) (record : List L1Deposit)
       obtain ⟨prev, position, ⟨action, signer, origin⟩, post⟩ := e
       cases origin with
       | queued => cases h_slots
-      | signed nonce sig terms =>
+      | signed nonce sig terms limits =>
         simp only [postedSlots] at h_slots
         split at h_slots
         · next h_place =>
           obtain ⟨rest, h_rest, rfl⟩ := Option.map_eq_some_iff.mp h_slots
           have h_gate := widthGate_of_runtimeStep_ok cfg _ _ _ _ hrun
-          have h_fits : PostedAction.fits ⟨action, signer, sig⟩ :=
-            projectSigned_fits ⟨action, signer, nonce, sig⟩ terms cs.state h_gate h_place.2.2
+          have h_fits : PostedAction.fits ⟨action, signer, sig, limits⟩ :=
+            projectSigned_fits ⟨action, signer, nonce, sig, limits⟩ terms cs.state h_gate h_place.2.2
           have h_nonce : nonce = expectsNonce cs.state signer :=
             ((runtimeStep_ok_iff ..).mp hrun).1.1.2.1.1
           rw [runList_zeros cfg record _ rates first used _ _ (emptySlots_zero _),
@@ -140,8 +140,8 @@ private theorem runList_action (cfg : RuntimeConfig) (record : List L1Deposit)
             runList_action cfg record _ rates first _ _ _ h_fits h_place.2.1,
             Nat.add_sub_cancel' (by omega)]
           have h_terms : terms = _ := h_rates _ List.mem_cons_self
-          have h_same : PostedAction.toLedger cs.state rates ⟨action, signer, sig⟩ =
-              ⟨action, signer, .signed nonce sig terms⟩ := by
+          have h_same : PostedAction.toLedger cs.state rates ⟨action, signer, sig, limits⟩ =
+              ⟨action, signer, .signed nonce sig terms limits⟩ := by
             rw [h_nonce, h_terms]; rfl
           rw [h_same, runOrSkip, hrun]
           exact ih _ _ _ _ _ h_rest (fun e h => h_rates e (List.mem_cons_of_mem _ h)) h_log

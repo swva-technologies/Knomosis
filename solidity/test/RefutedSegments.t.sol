@@ -202,7 +202,7 @@ contract RefutedSegmentsTest is CrossCheckFramework {
                 SlotReader.Posted memory a = SlotReader.read(elements, 4 * (slot - p.first));
                 if (!a.found || !StepWrites.isAdjudicable(a.kind)) continue;
                 StepWrites.OpenedCell[] memory cells = c.steps[steps++].opened;
-                if (keccak256(a.signature) == mark) _signSlot(c, p, slot - p.first, a, cells);
+                if (keccak256(a.approval.signature) == mark) _signSlot(c, p, slot - p.first, a, cells);
             }
         }
     }
@@ -238,7 +238,7 @@ contract RefutedSegmentsTest is CrossCheckFramework {
         }
         if (secret == 0) return;
         (uint8 v, bytes32 r, bytes32 s) =
-            vm.sign(secret, this.digest(a.kind, a.fields, a.signer, nonce, c.deploymentId));
+            vm.sign(secret, this.digest(a, nonce, c.deploymentId));
         bytes memory signature = abi.encodePacked(r, s, v);
         // The signature follows the signer, a number after its length.
         uint256 from = 1 + uint8(p.data[128 * slot + 2]);
@@ -248,12 +248,13 @@ contract RefutedSegmentsTest is CrossCheckFramework {
         ++signed;
     }
 
-    function digest(uint8 kind, bytes calldata fields, uint64 signer, uint64 nonce, bytes32 id)
+    function digest(SlotReader.Posted calldata a, uint64 nonce, bytes32 id)
         external
         pure
         returns (bytes32)
     {
-        return SignInput.signingDigest(kind, fields, signer, nonce, abi.encodePacked(id));
+        return SignInput.signingDigest(
+            a.kind, a.fields, a.signer, nonce, a.approval.limits, abi.encodePacked(id));
     }
 
     /// Where a byte of an action stands among the bytes of its slots: a slot

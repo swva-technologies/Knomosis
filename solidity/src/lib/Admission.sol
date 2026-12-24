@@ -6,7 +6,8 @@ pragma solidity 0.8.36;
 
 import {ActionSignature} from "./ActionSignature.sol";
 import {CBEDecode} from "./CBEDecode.sol";
-import {LedgerAction} from "./LedgerAction.sol";
+import {ClaimClock} from "./ClaimClock.sol";
+import {Approval, LedgerAction, Limits} from "./LedgerAction.sol";
 import {PolicyTableDecode} from "./PolicyTableDecode.sol";
 import {RoomFields} from "./RoomFields.sol";
 import {StepPlan} from "./StepPlan.sol";
@@ -65,7 +66,7 @@ library Admission {
     /// @param  table        the deployment's policy table.
     /// @param  deploymentId the deployment's id.
     /// @param  action       the action.
-    /// @param  signature    its signature; a queued one has none.
+    /// @param  approval     its signer's approval; a queued one has none.
     /// @param  logIndex     its position in the log.
     /// @param  opened       the cells the step opens.
     /// @return whether it does.
@@ -73,7 +74,7 @@ library Admission {
         PolicyTableDecode.Table memory table,
         bytes32 deploymentId,
         LedgerAction calldata action,
-        bytes calldata signature,
+        Approval calldata approval,
         uint256 logIndex,
         StepWrites.OpenedCell[] calldata opened
     ) internal view returns (bool) {
@@ -84,10 +85,22 @@ library Admission {
             && _ownPolicyPermits(kind, signer, facts, opened)
             && _bridgeRules(kind, action.fields, signer, opened)
             && _treasuriesSafe(kind, signer, facts) && _applies(action, logIndex, opened)
-            && (action.queued || ActionSignature.valid(
-                deploymentId, kind, action.fields, signer, signature,
+            && (action.queued || _withinLimits(action.charge, logIndex, approval.limits)
+                && ActionSignature.valid(
+                deploymentId, kind, action.fields, signer, approval,
                 StepWrites.openedValue(opened, StepWrites.CELL_REGISTRY, signer, 0),
                 StepWrites.openedValue(opened, StepWrites.CELL_NONCE, signer, 0)));
+    }
+
+    /// @dev Whether an action that costs `charge` is still what its signer
+    ///      agreed to.  Mirrors `Authority.limitsGate`.
+    function _withinLimits(uint256 charge, uint256 logIndex, Limits calldata limits)
+        private
+        pure
+        returns (bool)
+    {
+        return charge <= limits.maxCharge && logIndex / ClaimClock.TURN_SLOTS <= limits.lastTurn
+            && !limits.relayOnly;
     }
 
     /// @dev Whether the action's law applies, every field it writes fits,

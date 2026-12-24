@@ -140,7 +140,7 @@ def withdrawalCounter : TestCase := {
 /-- Actor `7` declares a policy capping resource `0` at `cap`. -/
 def declareCap (cap : Nat) : SignedAction :=
   { action := .declareLocalPolicy { clauses := [.capAmount 0 cap] }
-    signer := 7, nonce := 0, sig := ⟨#[]⟩ }
+    signer := 7, nonce := 0, sig := ⟨#[]⟩, limits := {} }
 
 /-- The refusal is a no-op for the runtime, and the fault-proof core
     refuses with it. -/

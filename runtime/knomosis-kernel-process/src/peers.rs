@@ -179,11 +179,17 @@ impl PublishRequest {
     }
 }
 
-/// The word where another node takes actions for the open turn.
+/// The word what an action costs in the open turn, and where another node
+/// takes actions for it.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct HolderRequest {
     /// For how many seconds this holds.
     pub lease: u32,
+    /// The turn.
+    pub turn: u64,
+    /// What an action costs that is alone in the turn's posting; 0 if nobody
+    /// can post.
+    pub charge: u64,
     /// The node, if one is known.
     pub node: Option<SocketAddr>,
 }
@@ -197,6 +203,8 @@ impl HolderRequest {
     pub fn payload(&self) -> Vec<u8> {
         let mut out = vec![Self::KIND];
         out.extend_from_slice(&self.lease.to_be_bytes());
+        out.extend_from_slice(&self.turn.to_be_bytes());
+        out.extend_from_slice(&self.charge.to_be_bytes());
         if let Some(node) = self.node {
             out.extend_from_slice(node.to_string().as_bytes());
         }
@@ -209,9 +217,13 @@ impl HolderRequest {
         let (&Self::KIND, body) = payload.split_first()? else {
             return None;
         };
-        let (lease, node) = body.split_at_checked(4)?;
+        let (lease, body) = body.split_first_chunk()?;
+        let (turn, body) = body.split_first_chunk()?;
+        let (charge, node) = body.split_first_chunk()?;
         Some(Self {
-            lease: u32::from_be_bytes(lease.try_into().ok()?),
+            lease: u32::from_be_bytes(*lease),
+            turn: u64::from_be_bytes(*turn),
+            charge: u64::from_be_bytes(*charge),
             node: match node {
                 [] => None,
                 node => Some(std::str::from_utf8(node).ok()?.parse().ok()?),
@@ -248,7 +260,12 @@ mod tests {
             Some(publish.clone())
         );
         for node in [None, Some("[2001:db8::1]:7656".parse().unwrap())] {
-            let holder = HolderRequest { lease: 60, node };
+            let holder = HolderRequest {
+                lease: 60,
+                turn: 7,
+                charge: 57_600,
+                node,
+            };
             assert_eq!(HolderRequest::read(&holder.payload()), Some(holder));
         }
         for payload in [
@@ -261,7 +278,10 @@ mod tests {
             assert_eq!(PublishRequest::read(payload), None);
             assert_eq!(HolderRequest::read(payload), None);
         }
-        assert_eq!(HolderRequest::read(b"\x08\0\0\0\x01localhost:80"), None);
+        assert_eq!(
+            HolderRequest::read(&[&[8], &[0; 20][..], &b"localhost:80"[..]].concat()),
+            None
+        );
     }
 
     /// Promises are read up to the first that is cut short, or is of no slots

@@ -64,9 +64,8 @@ namespace Authority
 /-! ## SignedAction (§8.2 / WU 3.6) -/
 
 /-- A signed action carries serialisable data only: an `Action`, the
-    signer's `ActorId`, a per-actor `Nonce` for replay protection,
-    and a signature over the canonical encoding of `(action, signer,
-    nonce)` (Phase 4 supplies the encoding).
+    signer's `ActorId`, a per-actor `Nonce` for replay protection, the
+    signer's `Limits`, and a signature over all four (`signingInput`).
 
     `SignedAction` is the data network nodes exchange and that the
     log persists; the kernel's `apply_admissible` consumes one
@@ -82,9 +81,11 @@ structure SignedAction where
   /-- The signer's per-actor nonce.  Must equal `expectsNonce es
       signer` for admissibility condition 4 to hold. -/
   nonce  : Nonce
-  /-- The signature over the canonical encoding of `(action, signer,
-      nonce)` under the signer's registered public key. -/
+  /-- The signature over the other four members, under the signer's
+      registered public key. -/
   sig    : Signature
+  /-- What the signer agrees to at most. -/
+  limits : Limits
   deriving Repr
 
 /-! ## LedgerAction: a signed action or a queued one -/
@@ -122,8 +123,9 @@ def SlotRates.terms (rates : SlotRates) (slots : Nat) : Terms :=
 /-- What stands for the consent of an action's signer. -/
 inductive Origin where
   /-- The signer's own signature, used once: `nonce` is the next the
-      ledger expects.  `terms` come from the posting, not from the signer. -/
-  | signed (nonce : Nonce) (sig : Signature) (terms : Terms := {})
+      ledger expects, and `limits` are what the signer agrees to at most.
+      `terms` come from the posting, not from the signer. -/
+  | signed (nonce : Nonce) (sig : Signature) (terms : Terms := {}) (limits : Limits := {})
   /-- The L1 inbox.  Ethereum has authenticated the caller, and the inbox
       recorded the entry under the caller's own account and gave it a slot
       that runs once, so there is no signature and no nonce.  The caller
@@ -145,15 +147,15 @@ structure LedgerAction where
 
 /-- A signed action, as the ledger runs it under some terms. -/
 @[coe] def SignedAction.toLedger (st : SignedAction) (terms : Terms := {}) : LedgerAction :=
-  ⟨st.action, st.signer, .signed st.nonce st.sig terms⟩
+  ⟨st.action, st.signer, .signed st.nonce st.sig terms st.limits⟩
 
 instance : Coe SignedAction LedgerAction := ⟨(·.toLedger)⟩
 
 /-- What running `st` costs and pays.  A queued action was paid for on L1. -/
 def LedgerAction.terms (st : LedgerAction) : Terms :=
   match st.origin with
-  | .signed _ _ terms => terms
-  | .queued           => {}
+  | .signed _ _ terms _ => terms
+  | .queued             => {}
 
 /-- The nonces after `st`: a signature has used one. -/
 def LedgerAction.useNonce (st : LedgerAction) (es : ExtendedState) : ExtendedState :=
@@ -277,10 +279,10 @@ def Authentic (verify : PublicKey → ByteArray → Signature → Bool) (deploym
     (es : ExtendedState) (st : LedgerAction) : Prop :=
   match st.origin with
   | .queued => True
-  | .signed nonce sig _ =>
+  | .signed nonce sig _ limits =>
     nonce = expectsNonce es st.signer ∧
       ∃ pk, es.registry[st.signer]? = some pk ∧ pk.size ≠ 0 ∧
-        verify pk (signingInput st.action st.signer nonce deploymentId) sig = true
+        verify pk (signingInput st.action st.signer nonce limits deploymentId) sig = true
 
 /-- `Authentic` is decided by the one key the registry holds. -/
 instance instDecidableAuthentic (verify : PublicKey → ByteArray → Signature → Bool)
@@ -289,13 +291,13 @@ instance instDecidableAuthentic (verify : PublicKey → ByteArray → Signature 
   unfold Authentic
   split
   · exact inferInstance
-  · next nonce sig _ _ =>
+  · next nonce sig _ limits _ =>
     refine @instDecidableAnd _ _ _ ?_
     cases es.registry[st.signer]? with
     | none => exact isFalse (by rintro ⟨_, h, _⟩; cases h)
     | some pk =>
       exact decidable_of_iff (pk.size ≠ 0 ∧
-          verify pk (signingInput st.action st.signer nonce d) sig = true)
+          verify pk (signingInput st.action st.signer nonce limits d) sig = true)
         ⟨fun h => ⟨pk, rfl, h⟩, by rintro ⟨_, ⟨⟩, h⟩; exact h⟩
 
 /-- Audit-3.3 + 3.4: the §8.2 admissibility predicate parameterized

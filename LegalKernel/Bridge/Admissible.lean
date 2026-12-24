@@ -467,7 +467,7 @@ def apply_bridge_admissible_with
 /-! ## The runtime entry: admission, bridge state and budget gate -/
 
 /-- **The state advance the runtime runs.**  It refuses an action the
-    width gate or the top-up gate rejects, that the rooms refuse, or
+    width gate, the top-up gate or the limits gate rejects, that the rooms refuse, or
     whose signer cannot pay for it; otherwise it applies the action with
     `apply_bridge_admissible_with` and stores the new budgets
     (`Authority.nextBudgets`) and rooms (`Authority.nextGovernance`).
@@ -481,7 +481,7 @@ def apply_bridge_admissible_with_budget
     (st : LedgerAction) (l2LogIndex : Nat)
     (h : BridgeAdmissibleWith verify P d es st) :
     Option ExtendedState :=
-  if widthGate st es && topUpGate st.action st.signer es then
+  if widthGate st es && topUpGate st.action st.signer es && limitsGate st (turnOf l2LogIndex) then
     (nextBudgets st.terms st.action st.signer es.budgets).bind fun budgets =>
       (nextGovernance (turnOf l2LogIndex) st.action st.signer es.governance).map fun governance =>
         { apply_bridge_admissible_with verify P d es st l2LogIndex h with
@@ -489,7 +489,7 @@ def apply_bridge_admissible_with_budget
   else none
 
 /-- **What an accepted step did.**  Every property of the runtime's
-    state advance is read off this one characterisation: both gates
+    state advance is read off this one characterisation: the gates
     held, the signer paid, the rooms agreed, and the result is the
     unbudgeted step with the new budgets and rooms stored. -/
 theorem apply_bridge_admissible_with_budget_eq_some_iff
@@ -498,6 +498,7 @@ theorem apply_bridge_admissible_with_budget_eq_some_iff
     {st : LedgerAction} {idx : Nat} {h : BridgeAdmissibleWith verify P d es st} :
     apply_bridge_admissible_with_budget verify P d es st idx h = some es' ↔
       widthGate st es = true ∧ topUpGate st.action st.signer es = true ∧
+      limitsGate st (turnOf idx) = true ∧
       ∃ budgets, nextBudgets st.terms st.action st.signer es.budgets = some budgets ∧
       ∃ governance,
         nextGovernance (turnOf idx) st.action st.signer es.governance = some governance ∧
@@ -507,7 +508,7 @@ theorem apply_bridge_admissible_with_budget_eq_some_iff
   split <;> rename_i hg <;> simp only [Bool.and_eq_true] at hg
   · simp [hg, Option.bind_eq_some_iff]
   · simp only [reduceCtorEq, false_iff]
-    exact fun hs => hg ⟨hs.1, hs.2.1⟩
+    exact fun hs => hg ⟨⟨hs.1, hs.2.1⟩, hs.2.2.1⟩
 
 /-- An accepted step leaves every field but the budgets and rooms where the
     unbudgeted step puts it. -/
@@ -518,7 +519,7 @@ theorem apply_bridge_admissible_with_budget_eq_with_budgets
     (hsuc : apply_bridge_admissible_with_budget verify P d es st idx h = some es') :
     es' = { apply_bridge_admissible_with verify P d es st idx h with
               budgets := es'.budgets, governance := es'.governance } := by
-  obtain ⟨_, _, _, _, _, _, rfl⟩ := apply_bridge_admissible_with_budget_eq_some_iff.mp hsuc
+  obtain ⟨_, _, _, _, _, _, _, rfl⟩ := apply_bridge_admissible_with_budget_eq_some_iff.mp hsuc
   rfl
 
 /-! ## Pass-through preservation theorems (§7.1.3) -/

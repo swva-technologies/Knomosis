@@ -20,8 +20,8 @@ An action from the posting pays that price for each of its slots, out of
 its signer's budget.  In the same step most of that budget goes to the
 poster.  Budget is prepaid ETH that the gas pool holds, one unit to the
 gwei, and whoever has some can turn it back into ETH.  Nobody claims
-anything and no key guards the pool.  A user signs the most they will pay
-for a slot and the last turn the action may run in.
+anything and no key guards the pool.  A user signs the most an action may
+cost them and the last turn it may run in.
 
 ## 2. The rule
 
@@ -98,14 +98,21 @@ Every signed action gets three more fields:
 
 | Field | Meaning |
 |---|---|
-| highest price | the most units it pays for a slot |
+| highest cost | the most units it may cost, all its slots together |
 | last turn | after this turn it does nothing |
 | relay only | it does nothing in a posting, only in a relayed batch (DA.6d) |
 
-Above that price or after that turn the action does nothing and costs
-nothing, and its nonce stays free.  The gateway suggests both numbers: twice
-what a slot costs alone in its posting at the current fees, and a turn about
-an hour away.  Wallets show both.
+Above that cost or after that turn the action does nothing and costs
+nothing, and its nonce stays free.  The limit is on the whole cost because
+that is what leaves the user's budget: a wallet can show it as an amount of
+ETH, and nobody has to know how many slots an action fills.
+
+The gateway suggests both numbers (`GET /v1/limits`): twice what an action
+costs alone in its posting at the current fees, with ten units on top, and
+the turn ten after the open one, an hour away.  Wallets show both.
+
+A user who hits a limit signs again.  The node says `PastLimits`, not
+`InsufficientBudget`, so an app knows that a new signature is all it takes.
 
 ## 5. What goes
 
@@ -144,8 +151,8 @@ claim costs none of its 256 bits.
 | `poster_pay_le_charges` | A turn pays its poster at most what it charges, entry by entry |
 | `poster_pay_le_cost_plus_margin` | and all together at most 1.1 times what the posting cost on L1 |
 | `pool_covers_unspent_budget` | In every reached state the pool holds one gwei for each unit of budget, so every sale can be paid |
-| `charge_le_signed_max` | Nobody pays more for a slot than they signed (second pull request) |
-| `expired_is_noop` | After its last turn an action changes nothing (second pull request) |
+| `charge_le_signed_max` | Nobody pays more for an action than they signed (second pull request) |
+| `past_limits_is_noop` | Dearer than that or after its last turn, an action changes nothing (second pull request) |
 
 The exact Lean text is in `statements/sp4.md` and goes to the owner before
 the code merges.

@@ -450,6 +450,21 @@ def preferredSigner (kind : Nat) : Gen ActorId :=
   else if kind = 25 then pick 4 (actors.drop 3)
   else genActor
 
+/-- What the signer of `st` agreed to; a queued action has no limits. -/
+def limitsOf (st : LedgerAction) : Limits :=
+  match st.origin with
+  | .signed _ _ _ limits => limits
+  | .queued              => {}
+
+/-- What the signer of an action that costs `charge` in turn `turn` might agree
+    to: usually that or more, sometimes one unit or one turn too few. -/
+def genLimits (charge turn : Nat) : Gen Limits := do
+  pure { maxCharge := UInt64.ofNat (← weighted (pure charge)
+           [(8, range charge (charge + 3)), (1, pure (charge - 1))])
+         lastTurn := UInt64.ofNat (← weighted (pure turn)
+           [(8, range turn (turn + 3)), (1, pure (turn - 1))])
+         relayOnly := ← chance 1 15 }
+
 /-- One case. -/
 def genCase : Gen GenCase := do
   let es ← genState
@@ -490,6 +505,11 @@ def genCase : Gen GenCase := do
           pure { es with base := setBalance base r user (max amountIn (getBalance es.base r user))
                          bridge := { es.bridge with ammDisabled := false } }
         else pure es
+    -- A budget with hardly any room left for the units.
+    | .topUpActionBudget recipient units => do
+        if ← chance 1 8 then
+          pure { es with budgets := es.budgets.insert recipient (2 ^ 64 - 1 - (← range 0 units)) }
+        else pure es
     | _ => pure es
   -- Often a policy of the signer's that has something to say of this action.
   let es ← if ← chance 1 4 then do
@@ -507,7 +527,8 @@ def genCase : Gen GenCase := do
   -- Often the poster gets less than the charge, sometimes nothing.
   let charge ← range 0 4
   let terms := { charge, poster := ← genActor, pay := ← range 0 charge }
-  pure { es, st := { action, signer, origin := .signed nonce sig terms }, idx, table := ← genCaseTable signer action }
+  pure { es, st := { action, signer, origin := .signed nonce sig terms (← genLimits charge turn) }, idx
+         table := ← genCaseTable signer action }
 
 /-- The first `n` cases of the stream `seed` names. -/
 def genCases (seed n : Nat) : List GenCase := (replicateGen n genCase).run' seed
@@ -527,6 +548,8 @@ inductive StepVerdict where
   | notAdmissible
   /-- Admissible but refused by the budget gate. -/
   | budgetRejected
+  /-- Admissible, but dearer or later than its signer agreed to. -/
+  | pastLimits
   deriving Repr, DecidableEq, BEq
 
 /-- The runtime's verdict on `c`. -/
@@ -535,6 +558,7 @@ def GenCase.verdict (c : GenCase) : StepVerdict :=
   | .ok _ => .accepted
   | .error .notAdmissible => .notAdmissible
   | .error .budgetRejected => .budgetRejected
+  | .error .pastLimits => .pastLimits
 
 /-- Whether the kernel precondition of the action holds at the
     pre-state. -/

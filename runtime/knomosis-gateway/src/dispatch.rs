@@ -63,6 +63,7 @@ pub fn dispatch(route: &Route, state: &AppState, payload: &RequestPayload) -> Ro
         Route::Health => RouteOutcome::text(200, "ok\n"),
         Route::Ready => crate::system::readyz(state),
         Route::Info => crate::system::info_view(state),
+        Route::Limits => crate::system::limits_view(state),
         Route::SubmitAction => crate::submit::handler::handle(state, payload),
         Route::ActorBalances { actor } => with_index(state, |index| {
             crate::reads::balances::actor_balances(index, *actor)

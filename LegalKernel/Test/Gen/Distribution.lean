@@ -86,7 +86,7 @@ def tests : List TestCase :=
           assert (ks.any (·.verdict == .accepted)) s!"kind {k} never accepted"
           assert (ks.any (·.verdict != .accepted)) s!"kind {k} never refused"
         assert (corpus.all (liveActionTags.contains ·.st.action.tag)) "a retired index was drawn"
-        for v in [StepVerdict.accepted, .notAdmissible, .budgetRejected] do
+        for v in [StepVerdict.accepted, .notAdmissible, .budgetRejected, .pastLimits] do
           assert (corpus.any (·.verdict == v)) s!"verdict {reprStr v} never reached"
     }
   , { name := "Gen: both precondition outcomes for every kind that has one"

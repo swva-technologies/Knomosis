@@ -15,11 +15,11 @@
       "**/*.sol"
     ],
     "digest_algorithm": "sha256",
-    "source_digest": "d278a7b0a88d8b3cd9cffa4112bfd7ad1f9dcf404514a8ccab3b12afac50d195"
+    "source_digest": "6ed377ad636fd3214551d396db6c57df78aa2517311f825183cbabd61966de6e"
   },
   "summary": {
     "module_count": 129,
-    "declaration_count": 2251
+    "declaration_count": 2260
   },
   "modules": [
     {
@@ -338,6 +338,7 @@
           "name": "admits",
           "line": 47,
           "called": [
+            "Approval",
             "LedgerAction",
             "PolicyTableMismatch",
             "deploymentId"
@@ -3387,6 +3388,7 @@
           "name": "_runQueued",
           "line": 215,
           "called": [
+            "Approval",
             "LedgerAction",
             "Run",
             "Witness",
@@ -3397,8 +3399,9 @@
         {
           "kind": "function",
           "name": "_step",
-          "line": 227,
+          "line": 228,
           "called": [
+            "Approval",
             "LedgerAction",
             "Run",
             "Step",
@@ -4805,14 +4808,15 @@
         {
           "kind": "library",
           "name": "ActionSignature",
-          "line": 20,
+          "line": 21,
           "called": []
         },
         {
           "kind": "function",
           "name": "valid",
-          "line": 36,
+          "line": 37,
           "called": [
+            "Approval",
             "deploymentId",
             "digest"
           ]
@@ -4822,25 +4826,26 @@
     {
       "module": "Admission",
       "path": "solidity/src/lib/Admission.sol",
-      "declaration_count": 15,
+      "declaration_count": 16,
       "declarations": [
         {
           "kind": "library",
           "name": "Admission",
-          "line": 30,
+          "line": 31,
           "called": []
         },
         {
           "kind": "struct",
           "name": "Facts",
-          "line": 34,
+          "line": 35,
           "called": []
         },
         {
           "kind": "function",
           "name": "admits",
-          "line": 71,
+          "line": 72,
           "called": [
+            "Approval",
             "Facts",
             "LedgerAction",
             "_applies",
@@ -4849,13 +4854,22 @@
             "_ownPolicyPermits",
             "_tablePermits",
             "_treasuriesSafe",
+            "_withinLimits",
             "deploymentId"
           ]
         },
         {
           "kind": "function",
+          "name": "_withinLimits",
+          "line": 96,
+          "called": [
+            "Limits"
+          ]
+        },
+        {
+          "kind": "function",
           "name": "_applies",
-          "line": 94,
+          "line": 107,
           "called": [
             "LedgerAction"
           ]
@@ -4863,7 +4877,7 @@
         {
           "kind": "function",
           "name": "_tablePermits",
-          "line": 115,
+          "line": 128,
           "called": [
             "Facts",
             "_grantAllows"
@@ -4872,7 +4886,7 @@
         {
           "kind": "function",
           "name": "_grantAllows",
-          "line": 132,
+          "line": 145,
           "called": [
             "Facts",
             "_has"
@@ -4881,13 +4895,13 @@
         {
           "kind": "function",
           "name": "_has",
-          "line": 153,
+          "line": 166,
           "called": []
         },
         {
           "kind": "function",
           "name": "_ownPolicyPermits",
-          "line": 164,
+          "line": 177,
           "called": [
             "Facts",
             "_readPolicy"
@@ -4896,7 +4910,7 @@
         {
           "kind": "function",
           "name": "_readPolicy",
-          "line": 181,
+          "line": 194,
           "called": [
             "Facts",
             "_listed"
@@ -4905,7 +4919,7 @@
         {
           "kind": "function",
           "name": "_listed",
-          "line": 220,
+          "line": 233,
           "called": [
             "next"
           ]
@@ -4913,7 +4927,7 @@
         {
           "kind": "function",
           "name": "_bridgeRules",
-          "line": 241,
+          "line": 254,
           "called": [
             "Facts",
             "_poolDisabled",
@@ -4924,13 +4938,13 @@
         {
           "kind": "function",
           "name": "_poolDisabled",
-          "line": 274,
+          "line": 287,
           "called": []
         },
         {
           "kind": "function",
           "name": "_treasuriesSafe",
-          "line": 283,
+          "line": 296,
           "called": [
             "Facts"
           ]
@@ -4938,7 +4952,7 @@
         {
           "kind": "function",
           "name": "_facts",
-          "line": 300,
+          "line": 313,
           "called": [
             "Facts",
             "_uint64"
@@ -4947,7 +4961,7 @@
         {
           "kind": "function",
           "name": "_uint64",
-          "line": 331,
+          "line": 344,
           "called": []
         }
       ]
@@ -5531,13 +5545,27 @@
     {
       "module": "LedgerAction",
       "path": "solidity/src/lib/LedgerAction.sol",
-      "declaration_count": 1,
+      "declaration_count": 3,
       "declarations": [
         {
           "kind": "struct",
           "name": "LedgerAction",
           "line": 17,
           "called": []
+        },
+        {
+          "kind": "struct",
+          "name": "Limits",
+          "line": 32,
+          "called": []
+        },
+        {
+          "kind": "struct",
+          "name": "Approval",
+          "line": 41,
+          "called": [
+            "Limits"
+          ]
         }
       ]
     },
@@ -6032,25 +6060,25 @@
         {
           "kind": "library",
           "name": "SignInput",
-          "line": 24,
+          "line": 25,
           "called": []
         },
         {
           "kind": "error",
           "name": "UnknownActionKind",
-          "line": 27,
+          "line": 28,
           "called": []
         },
         {
           "kind": "error",
           "name": "FieldsWrongLength",
-          "line": 34,
+          "line": 35,
           "called": []
         },
         {
           "kind": "function",
           "name": "domainSeparator",
-          "line": 49,
+          "line": 50,
           "called": [
             "deploymentId"
           ]
@@ -6058,7 +6086,7 @@
         {
           "kind": "function",
           "name": "_layout",
-          "line": 57,
+          "line": 58,
           "called": [
             "UnknownActionKind"
           ]
@@ -6066,13 +6094,13 @@
         {
           "kind": "function",
           "name": "_roomTypeHash",
-          "line": 189,
+          "line": 190,
           "called": []
         },
         {
           "kind": "function",
           "name": "_packedWords",
-          "line": 242,
+          "line": 243,
           "called": [
             "FieldsWrongLength",
             "_layout"
@@ -6081,8 +6109,9 @@
         {
           "kind": "function",
           "name": "signingDigest",
-          "line": 277,
+          "line": 279,
           "called": [
+            "Limits",
             "_packedWords",
             "_roomTypeHash",
             "deploymentId",
@@ -6115,38 +6144,42 @@
     {
       "module": "SlotReader",
       "path": "solidity/src/lib/SlotReader.sol",
-      "declaration_count": 22,
+      "declaration_count": 23,
       "declarations": [
         {
           "kind": "library",
           "name": "SlotReader",
-          "line": 23,
+          "line": 24,
           "called": []
         },
         {
           "kind": "struct",
           "name": "Posted",
-          "line": 25,
+          "line": 26,
           "called": [
+            "Approval",
             "slots"
           ]
         },
         {
           "kind": "struct",
           "name": "Cursor",
-          "line": 43,
+          "line": 44,
           "called": []
         },
         {
           "kind": "function",
           "name": "read",
-          "line": 73,
+          "line": 74,
           "called": [
+            "Approval",
             "Cursor",
+            "Limits",
             "Posted",
             "_action",
             "_claim",
             "_copy",
+            "_limits",
             "_short",
             "_skip",
             "_zeros",
@@ -6156,7 +6189,7 @@
         {
           "kind": "function",
           "name": "readAction",
-          "line": 96,
+          "line": 98,
           "called": [
             "Cursor",
             "_action"
@@ -6164,8 +6197,19 @@
         },
         {
           "kind": "function",
+          "name": "_limits",
+          "line": 115,
+          "called": [
+            "Cursor",
+            "Limits",
+            "_byte",
+            "_short"
+          ]
+        },
+        {
+          "kind": "function",
           "name": "_action",
-          "line": 113,
+          "line": 124,
           "called": [
             "Cursor",
             "_byte",
@@ -6177,7 +6221,7 @@
         {
           "kind": "function",
           "name": "_claim",
-          "line": 123,
+          "line": 134,
           "called": [
             "Cursor",
             "slots"
@@ -6186,7 +6230,7 @@
         {
           "kind": "function",
           "name": "_layout",
-          "line": 159,
+          "line": 170,
           "called": [
             "Cursor"
           ]
@@ -6194,7 +6238,7 @@
         {
           "kind": "function",
           "name": "_keySize",
-          "line": 178,
+          "line": 189,
           "called": [
             "Cursor",
             "_byte"
@@ -6203,7 +6247,7 @@
         {
           "kind": "function",
           "name": "_plain",
-          "line": 188,
+          "line": 199,
           "called": [
             "Cursor",
             "_keySize",
@@ -6215,7 +6259,7 @@
         {
           "kind": "function",
           "name": "_policy",
-          "line": 235,
+          "line": 246,
           "called": [
             "Cursor",
             "_amount",
@@ -6226,7 +6270,7 @@
         {
           "kind": "function",
           "name": "_room",
-          "line": 258,
+          "line": 269,
           "called": [
             "Cursor",
             "_copy",
@@ -6237,7 +6281,7 @@
         {
           "kind": "function",
           "name": "_items",
-          "line": 272,
+          "line": 283,
           "called": [
             "Cursor",
             "_amount",
@@ -6248,7 +6292,7 @@
         {
           "kind": "function",
           "name": "_skip",
-          "line": 292,
+          "line": 303,
           "called": [
             "Cursor"
           ]
@@ -6256,7 +6300,7 @@
         {
           "kind": "function",
           "name": "_byte",
-          "line": 298,
+          "line": 309,
           "called": [
             "Cursor",
             "_skip",
@@ -6266,7 +6310,7 @@
         {
           "kind": "function",
           "name": "_short",
-          "line": 305,
+          "line": 316,
           "called": [
             "Cursor",
             "_byte",
@@ -6278,7 +6322,7 @@
         {
           "kind": "function",
           "name": "_item",
-          "line": 318,
+          "line": 329,
           "called": [
             "Cursor",
             "_byte",
@@ -6290,7 +6334,7 @@
         {
           "kind": "function",
           "name": "_amount",
-          "line": 325,
+          "line": 336,
           "called": [
             "Cursor",
             "_byte",
@@ -6300,19 +6344,19 @@
         {
           "kind": "function",
           "name": "_word",
-          "line": 331,
+          "line": 342,
           "called": []
         },
         {
           "kind": "function",
           "name": "_copy",
-          "line": 338,
+          "line": 349,
           "called": []
         },
         {
           "kind": "function",
           "name": "_zeros",
-          "line": 348,
+          "line": 359,
           "called": [
             "_word"
           ]
@@ -6320,7 +6364,7 @@
         {
           "kind": "function",
           "name": "_reverse",
-          "line": 358,
+          "line": 369,
           "called": []
         }
       ]
@@ -12591,41 +12635,44 @@
     {
       "module": "SigningInput.t",
       "path": "solidity/test/CrossCheck/SigningInput.t.sol",
-      "declaration_count": 18,
+      "declaration_count": 19,
       "declarations": [
         {
           "kind": "interface",
           "name": "VmTypedData",
-          "line": 11,
+          "line": 12,
           "called": []
         },
         {
           "kind": "function",
           "name": "eip712HashTypedData",
-          "line": 15,
+          "line": 16,
           "called": []
         },
         {
           "kind": "contract",
           "name": "SigningInputCrossCheck",
-          "line": 30,
+          "line": 31,
           "called": [
-            "CrossCheckFramework"
+            "CrossCheckFramework",
+            "Limits"
           ]
         },
         {
           "kind": "struct",
           "name": "Row",
-          "line": 36,
+          "line": 40,
           "called": [
+            "Limits",
             "deploymentId"
           ]
         },
         {
           "kind": "function",
           "name": "_row",
-          "line": 46,
+          "line": 51,
           "called": [
+            "Limits",
             "Row",
             "_bytes"
           ]
@@ -12633,13 +12680,13 @@
         {
           "kind": "function",
           "name": "_bytes",
-          "line": 56,
+          "line": 66,
           "called": []
         },
         {
           "kind": "function",
           "name": "test_digest_matches_lean_and_foundry",
-          "line": 65,
+          "line": 75,
           "called": [
             "Row",
             "VmTypedData",
@@ -12654,43 +12701,53 @@
         {
           "kind": "function",
           "name": "test_unknown_and_retired_kinds_revert",
-          "line": 87,
+          "line": 97,
           "called": []
         },
         {
           "kind": "function",
           "name": "test_wrong_length_fields_revert",
-          "line": 98,
+          "line": 108,
           "called": []
         },
         {
           "kind": "function",
           "name": "test_short_fixed_prefix_reverts",
-          "line": 111,
+          "line": 121,
           "called": []
         },
         {
           "kind": "function",
           "name": "signingDigest",
-          "line": 119,
+          "line": 129,
           "called": [
+            "Limits",
             "deploymentId"
           ]
         },
         {
           "kind": "function",
           "name": "_document",
-          "line": 132,
+          "line": 143,
           "called": [
             "Row",
             "_field",
-            "_roomField"
+            "_roomField",
+            "_signed"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "_signed",
+          "line": 178,
+          "called": [
+            "Row"
           ]
         },
         {
           "kind": "function",
           "name": "_field",
-          "line": 170,
+          "line": 186,
           "called": [
             "_isUint",
             "_slice",
@@ -12701,7 +12758,7 @@
         {
           "kind": "function",
           "name": "_roomField",
-          "line": 184,
+          "line": 200,
           "called": [
             "_isUint",
             "_same",
@@ -12712,7 +12769,7 @@
         {
           "kind": "function",
           "name": "_isUint",
-          "line": 202,
+          "line": 218,
           "called": [
             "_same"
           ]
@@ -12720,7 +12777,7 @@
         {
           "kind": "function",
           "name": "_width",
-          "line": 206,
+          "line": 222,
           "called": [
             "_same"
           ]
@@ -12728,13 +12785,13 @@
         {
           "kind": "function",
           "name": "_same",
-          "line": 214,
+          "line": 230,
           "called": []
         },
         {
           "kind": "function",
           "name": "_slice",
-          "line": 218,
+          "line": 234,
           "called": []
         }
       ]
@@ -12747,7 +12804,7 @@
         {
           "kind": "contract",
           "name": "SlotReaderCrossCheck",
-          "line": 13,
+          "line": 14,
           "called": [
             "CrossCheckFramework"
           ]
@@ -12755,13 +12812,13 @@
         {
           "kind": "function",
           "name": "read",
-          "line": 21,
+          "line": 22,
           "called": []
         },
         {
           "kind": "function",
           "name": "_next",
-          "line": 30,
+          "line": 31,
           "called": [
             "_slice",
             "next"
@@ -12770,25 +12827,27 @@
         {
           "kind": "function",
           "name": "_slice",
-          "line": 40,
+          "line": 41,
           "called": []
         },
         {
           "kind": "function",
           "name": "_elements",
-          "line": 51,
+          "line": 52,
           "called": []
         },
         {
           "kind": "function",
           "name": "_asWritten",
-          "line": 64,
-          "called": []
+          "line": 66,
+          "called": [
+            "Limits"
+          ]
         },
         {
           "kind": "function",
           "name": "test_reads_match_lean",
-          "line": 70,
+          "line": 74,
           "called": [
             "_asWritten",
             "_elements",
@@ -12799,7 +12858,7 @@
         {
           "kind": "function",
           "name": "testFuzz_every_input_has_an_answer",
-          "line": 93,
+          "line": 97,
           "called": [
             "slots"
           ]
@@ -13116,13 +13175,14 @@
           "name": "StepCase",
           "line": 140,
           "called": [
+            "Limits",
             "StepAttempt"
           ]
         },
         {
           "kind": "function",
           "name": "test_generated_corpus_matches_lean",
-          "line": 165,
+          "line": 166,
           "called": [
             "_skipWithReason",
             "beginEntry",
@@ -13132,7 +13192,7 @@
         {
           "kind": "function",
           "name": "checkNextCase",
-          "line": 184,
+          "line": 185,
           "called": [
             "StepCase",
             "_admits",
@@ -13142,8 +13202,9 @@
         {
           "kind": "function",
           "name": "_admits",
-          "line": 210,
+          "line": 211,
           "called": [
+            "Approval",
             "KnomosisAdmission",
             "StepAttempt",
             "StepCase",
@@ -13153,7 +13214,7 @@
         {
           "kind": "function",
           "name": "_action",
-          "line": 232,
+          "line": 236,
           "called": [
             "LedgerAction",
             "StepAttempt",
@@ -13163,19 +13224,21 @@
         {
           "kind": "function",
           "name": "hashOfTable",
-          "line": 241,
-          "called": []
-        },
-        {
-          "kind": "function",
-          "name": "ourSignature",
           "line": 245,
           "called": []
         },
         {
           "kind": "function",
+          "name": "ourSignature",
+          "line": 249,
+          "called": [
+            "Limits"
+          ]
+        },
+        {
+          "kind": "function",
           "name": "_disagreement",
-          "line": 260,
+          "line": 270,
           "called": [
             "StepAttempt",
             "StepCase",
@@ -13188,7 +13251,7 @@
         {
           "kind": "function",
           "name": "_isOwnError",
-          "line": 282,
+          "line": 292,
           "called": [
             "describeRevert",
             "revertSelector"
@@ -13197,7 +13260,7 @@
         {
           "kind": "function",
           "name": "test_a_permuted_frontier_reaches_the_same_root",
-          "line": 306,
+          "line": 316,
           "called": [
             "ProbeInput",
             "_probeLabel",
@@ -13217,7 +13280,7 @@
         {
           "kind": "function",
           "name": "test_the_same_cell_twice_reverts",
-          "line": 353,
+          "line": 363,
           "called": [
             "ProbeInput",
             "_probeWithAtLeast",
@@ -13231,7 +13294,7 @@
         {
           "kind": "function",
           "name": "test_omitting_a_cell_reverts",
-          "line": 381,
+          "line": 391,
           "called": [
             "ProbeInput",
             "_probeWithAtLeast",
@@ -13245,7 +13308,7 @@
         {
           "kind": "function",
           "name": "test_a_forged_pre_value_reverts",
-          "line": 410,
+          "line": 420,
           "called": [
             "ProbeInput",
             "_amountValue",
@@ -13261,7 +13324,7 @@
         {
           "kind": "function",
           "name": "test_a_truncated_wire_reverts",
-          "line": 438,
+          "line": 448,
           "called": [
             "ProbeInput",
             "_probeWithSiblings",
@@ -13274,7 +13337,7 @@
         {
           "kind": "function",
           "name": "test_bulk_variants_are_refused",
-          "line": 464,
+          "line": 474,
           "called": [
             "LedgerAction"
           ]
@@ -13282,7 +13345,7 @@
         {
           "kind": "function",
           "name": "test_isAdjudicable_excludes_exactly_the_bulk_pair_and_the_holes",
-          "line": 490,
+          "line": 500,
           "called": [
             "beginEntry",
             "checkEq"
@@ -13291,7 +13354,7 @@
         {
           "kind": "function",
           "name": "test_the_opening_cap_is_derived_from_the_write_set",
-          "line": 520,
+          "line": 530,
           "called": [
             "_probeLabel",
             "beginEntry",
@@ -13304,7 +13367,7 @@
         {
           "kind": "function",
           "name": "probe",
-          "line": 565,
+          "line": 575,
           "called": [
             "ProbeInput"
           ]
@@ -13312,7 +13375,7 @@
         {
           "kind": "function",
           "name": "describeRevert",
-          "line": 588,
+          "line": 598,
           "called": [
             "_withArgs",
             "revertSelector"
@@ -13321,7 +13384,7 @@
         {
           "kind": "function",
           "name": "_withArgs",
-          "line": 680,
+          "line": 690,
           "called": [
             "_body",
             "name"
@@ -13330,7 +13393,7 @@
         {
           "kind": "function",
           "name": "test_every_declared_error_is_described",
-          "line": 698,
+          "line": 708,
           "called": [
             "assertEveryDeclaredErrorIsDescribed"
           ]
@@ -13338,13 +13401,13 @@
         {
           "kind": "function",
           "name": "_probeLabel",
-          "line": 714,
+          "line": 724,
           "called": []
         },
         {
           "kind": "function",
           "name": "_probeWithAtLeast",
-          "line": 724,
+          "line": 734,
           "called": [
             "multiProbeBase"
           ]
@@ -13352,7 +13415,7 @@
         {
           "kind": "function",
           "name": "_probeWithSiblings",
-          "line": 740,
+          "line": 750,
           "called": [
             "loadTreeProof",
             "multiProbeBase"
@@ -13361,7 +13424,7 @@
         {
           "kind": "function",
           "name": "_amountValue",
-          "line": 764,
+          "line": 774,
           "called": []
         }
       ]
@@ -13507,7 +13570,7 @@
     {
       "module": "KnomosisAdmission.t",
       "path": "solidity/test/KnomosisAdmission.t.sol",
-      "declaration_count": 17,
+      "declaration_count": 21,
       "declarations": [
         {
           "kind": "contract",
@@ -13573,6 +13636,7 @@
           "line": 81,
           "called": [
             "LedgerAction",
+            "_approval",
             "_cells",
             "_keyCell",
             "_signature"
@@ -13580,10 +13644,44 @@
         },
         {
           "kind": "function",
-          "name": "test_a_bulk_action_is_refused",
+          "name": "test_the_signer_s_limits_hold",
           "line": 88,
           "called": [
+            "Approval",
+            "Limits",
+            "_admitsAt",
+            "_approval",
+            "_signature"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "test_a_relay_only_action_is_refused_when_posted",
+          "line": 100,
+          "called": [
+            "Approval",
+            "Limits",
+            "_admitsAt"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "_admitsAt",
+          "line": 107,
+          "called": [
+            "Approval",
             "LedgerAction",
+            "_cells",
+            "_keyCell"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "test_a_bulk_action_is_refused",
+          "line": 118,
+          "called": [
+            "LedgerAction",
+            "_approval",
             "_cells",
             "_keyCell",
             "_signature"
@@ -13592,9 +13690,10 @@
         {
           "kind": "function",
           "name": "test_another_table_is_not_judged",
-          "line": 94,
+          "line": 125,
           "called": [
             "LedgerAction",
+            "_approval",
             "_arrayOf",
             "_cells",
             "_hash",
@@ -13604,28 +13703,38 @@
         {
           "kind": "function",
           "name": "_admits",
-          "line": 103,
+          "line": 135,
           "called": [
             "LedgerAction",
+            "_approval",
             "_cells"
           ]
         },
         {
           "kind": "function",
+          "name": "_approval",
+          "line": 141,
+          "called": [
+            "Approval",
+            "Limits"
+          ]
+        },
+        {
+          "kind": "function",
           "name": "_cells",
-          "line": 110,
+          "line": 147,
           "called": []
         },
         {
           "kind": "function",
           "name": "_keyCell",
-          "line": 124,
+          "line": 161,
           "called": []
         },
         {
           "kind": "function",
           "name": "_signature",
-          "line": 128,
+          "line": 165,
           "called": [
             "_digest"
           ]
@@ -13633,27 +13742,30 @@
         {
           "kind": "function",
           "name": "_digest",
-          "line": 137,
-          "called": []
+          "line": 174,
+          "called": [
+            "Limits"
+          ]
         },
         {
           "kind": "function",
           "name": "digest",
-          "line": 141,
+          "line": 178,
           "called": [
+            "Limits",
             "actionFields"
           ]
         },
         {
           "kind": "function",
           "name": "_hash",
-          "line": 150,
+          "line": 192,
           "called": []
         },
         {
           "kind": "function",
           "name": "_arrayOf",
-          "line": 155,
+          "line": 197,
           "called": []
         }
       ]
@@ -16470,6 +16582,7 @@
           "name": "admits",
           "line": 43,
           "called": [
+            "Approval",
             "LedgerAction"
           ]
         },
@@ -17721,7 +17834,7 @@
         {
           "kind": "function",
           "name": "_place",
-          "line": 260,
+          "line": 261,
           "called": []
         }
       ]
@@ -19399,7 +19512,9 @@
           "kind": "function",
           "name": "approve",
           "line": 47,
-          "called": []
+          "called": [
+            "Approval"
+          ]
         },
         {
           "kind": "function",
@@ -19590,7 +19705,9 @@
           "kind": "function",
           "name": "approve",
           "line": 35,
-          "called": []
+          "called": [
+            "Approval"
+          ]
         },
         {
           "kind": "function",
@@ -19652,7 +19769,9 @@
           "kind": "function",
           "name": "approve",
           "line": 94,
-          "called": []
+          "called": [
+            "Approval"
+          ]
         },
         {
           "kind": "function",

@@ -62,14 +62,14 @@ open LegalKernel.Authority LegalKernel.Bridge LegalKernel.Encoding LegalKernel.F
     has.  Its posting fixes what it costs, so an action that ran before that
     was known runs again. -/
 def _root_.LegalKernel.Authority.LedgerAction.onL1 (st : LedgerAction) :
-    Action × ActorId × Option (Signature × Terms) :=
+    Action × ActorId × Option (Signature × Terms × Limits) :=
   (st.action, st.signer, match st.origin with
-    | .signed _ sig terms => some (sig, terms)
+    | .signed _ sig terms limits => some (sig, terms, limits)
     | .queued => none)
 
 /-- What L1 says of the action an entry holds, if any. -/
 def ListEntry.onL1? (record : List L1Deposit) (e : ListEntry) :
-    Option (Action × ActorId × Option (Signature × Terms)) :=
+    Option (Action × ActorId × Option (Signature × Terms × Limits)) :=
   (e.action? record .empty).map LedgerAction.onL1
 
 /-- It is the same in every state. -/
@@ -103,11 +103,11 @@ private theorem action?_of_accepted {cfg : RuntimeConfig} {record : List L1Depos
     cases origin' with
     | queued => rfl
     | signed => cases congrArg (·.2.2) h_onL1
-  | signed nonce sig terms =>
+  | signed nonce sig terms limits =>
     cases origin' with
     | queued => cases congrArg (·.2.2) h_onL1
-    | signed nonce' sig' terms' =>
-      obtain ⟨h_sig, h_terms⟩ := Prod.mk.inj (Option.some.inj (congrArg (·.2.2) h_onL1))
+    | signed nonce' sig' terms' limits' =>
+      cases (congrArg (·.2.2) h_onL1 : some (sig', terms', limits') = some (sig, terms, limits))
       have h_nonce : nonce = expectsNonce es signer' := h_auth.1
       have h_nonce' : nonce' = expectsNonce es signer' := by
         cases e with
@@ -118,7 +118,7 @@ private theorem action?_of_accepted {cfg : RuntimeConfig} {record : List L1Depos
         | deposit =>
           obtain ⟨d, _, h_d⟩ := Option.map_eq_some_iff.mp h_action
           cases h_d
-      rw [h_sig, h_terms, h_nonce, h_nonce']
+      rw [h_nonce, h_nonce']
 
 /-- The entries at the start of `log` that are the list's actions, and what
     is left of the list after them. -/

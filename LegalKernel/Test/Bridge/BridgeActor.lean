@@ -77,11 +77,11 @@ def testDeploymentId : ByteArray := ByteArray.mk #[0xB1, 0x1D, 0x6E]
 def mkSignedAction (action : Action) (signer : ActorId)
     (es : ExtendedState) : SignedAction :=
   let nonce := expectsNonce es signer
-  let msg := signingInput action signer nonce testDeploymentId
+  let msg := signingInput action signer nonce {} testDeploymentId
   { action := action
   , signer := signer
   , nonce  := nonce
-  , sig    := mockSign (mockPubKey signer.toNat) msg }
+  , sig    := mockSign (mockPubKey signer.toNat) msg, limits := {} }
 
 /-- Tests for `bridgeActor` and `bridgePolicy`. -/
 def tests : List TestCase :=

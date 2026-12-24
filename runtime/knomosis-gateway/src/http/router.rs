@@ -38,6 +38,8 @@ pub enum Route {
     Ready,
     /// `GET /v1/info` — deployment metadata.
     Info,
+    /// `GET /v1/limits` — limits to propose to whoever signs an action.
+    Limits,
     /// A known path hit with a method it does not permit.  `allow` is
     /// the value for the `Allow` header (the methods the path accepts).
     MethodNotAllowed {
@@ -290,7 +292,7 @@ pub fn apply_conditional(outcome: RouteOutcome, if_none_match: Option<&str>) -> 
 /// and `query` (the raw query string after `?`, or `""`) to a [`Route`].
 ///
 /// Surface:
-///   * `GET /healthz` / `/readyz` / `/v1/info` → the respective route.
+///   * `GET /healthz` / `/readyz` / `/v1/info` / `/v1/limits` → the respective route.
 ///   * `GET /v1/actors/{id}[/{balances|budget}[/{resource}]]`,
 ///     `/v1/addresses/{address}`, `/v1/rooms/{id}[/proposals/{id}]` →
 ///     the reads.
@@ -308,6 +310,7 @@ pub fn route(method: &str, path: &str, query: &str) -> Route {
         "/healthz" => get_only(method, Route::Health),
         "/readyz" => get_only(method, Route::Ready),
         "/v1/info" => get_only(method, Route::Info),
+        "/v1/limits" => get_only(method, Route::Limits),
         "/v1/actions" => post_only(method, Route::SubmitAction),
         "/v1/events" => route_v1_events(method, query),
         "/v1/events/stream" => route_v1_event_stream(method, query),
@@ -534,6 +537,7 @@ mod tests {
         assert_eq!(r("GET", "/healthz"), Route::Health);
         assert_eq!(r("GET", "/readyz"), Route::Ready);
         assert_eq!(r("GET", "/v1/info"), Route::Info);
+        assert_eq!(r("GET", "/v1/limits"), Route::Limits);
     }
 
     #[test]

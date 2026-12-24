@@ -12,7 +12,7 @@ import {IActionSource} from "src/interfaces/IActionSource.sol";
 import {IKnomosisInbox} from "src/interfaces/IKnomosisInbox.sol";
 import {CBEEncode} from "src/lib/CBEEncode.sol";
 import {L1Root} from "src/lib/L1Root.sol";
-import {LedgerAction} from "src/lib/LedgerAction.sol";
+import {Approval, LedgerAction} from "src/lib/LedgerAction.sol";
 import {SmtMultiVerifier} from "src/lib/SmtMultiVerifier.sol";
 import {StepWrites} from "src/lib/StepWrites.sol";
 import {CalldataActionSource} from "./BlobActionSource.t.sol";
@@ -44,7 +44,7 @@ contract TestAdmission {
     function admits(
         bytes calldata,
         LedgerAction calldata action,
-        bytes calldata,
+        Approval calldata,
         uint256,
         StepWrites.OpenedCell[] calldata
     ) external pure returns (bool) {
@@ -283,10 +283,10 @@ contract KnomosisRefuterTest is Test {
         return LedgerAction(FREEZE, abi.encodePacked(uint64(resource)), SIGNER, true, 0, 0, 0);
     }
 
-    /// The signer and the signature.
+    /// The signer, the signature and the limits: 255 units, and turn 255.
     function _head() private pure returns (bytes memory) {
         // forge-lint: disable-next-line(unsafe-typecast)
-        return abi.encodePacked(uint8(1), uint8(SIGNER), new bytes(65)); // SIGNER is 7
+        return abi.encodePacked(uint8(1), uint8(SIGNER), new bytes(65), hex"0001ff01ff"); // SIGNER is 7
     }
 
     function _short(uint8 resource) private pure returns (bytes memory) {
