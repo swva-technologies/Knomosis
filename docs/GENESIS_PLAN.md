@@ -5007,7 +5007,8 @@ The integration adopts the **optimistic rollup** deployment shape:
     sequencer's authoritative engine.  `knomosis-l1` reads what
     `KnomosisInbox` logged for each turn, the queued actions and the
     deposits, and the ledger runs them at the slots L1 gave them, before
-    anything a user submits in that turn (§15B.5).  Nothing of it is
+    anything a user submits in that turn (§15B.5).  It reads what was posted
+    in a turn from a beacon node, and the ledger corrects its log to that.  Nothing of it is
     signed on L2: the inbox's record is the authority.  For the turns of the
     operator's seat, `knomosis-l1` posts what the ledger took from users.
 
@@ -6279,6 +6280,7 @@ one-line summary, and a link to the amending discussion.
 | 1.52     | 2026-12-24 | **A log follows L1's list** (unit OP.0 of the remediation plan; design in `docs/planning/node_design.md`).  A log entry has its action's position in L1's list and where the action came from (log format version 3), so a node computes the roots the refuter computes, which counting entries did not.  Queued actions and deposits have entries too.  When a turn closes, the kernel process compares it with the log, cuts the log where they part and runs L1's version; `followTurn_runs_list` proves that the log then ends the turn where L1's list ends it, and `runList_is_run` that every theorem about runs holds of that list.  §8.7 no longer says that the log is append-only. |
 | 1.53     | 2026-12-24 | **The ledger follows L1 slot by slot** (unit DA.6c of the remediation plan).  When a turn opens, the kernel process runs the turn's queued actions and deposits from the inbox's logs, and takes signed actions only behind them, for as long as `knomosis-l1` renews a lease.  `knomosis-l1` replaces the watcher that turned L1 events into actions signed by the bridge; the bridge has no key on L2, and `Bridge.ingest` is deleted (§15D.1).  The gas-receipt checks of GP.8.5 are deleted, with their two `opaque` declarations (§15E.7): no key will claim from the gas pool once posters are paid by rule. |
 | 1.54     | 2026-12-24 | **A node posts its turns** (unit OP.1 of the remediation plan).  The kernel process writes the blobs of a turn that is over, and `postedSlots_run` proves that whoever reads them runs what the log ran.  `knomosis-l1` posts them for the holder of a sequencer's seat, and the ledger takes signed actions only in that seat's turns.  An action never crosses from one blob into the next: the model of a turn's list (`entryAt`) allowed it, while the reader on L1 did not. |
+| 1.55     | 2026-12-24 | **A node needs nobody but L1** (unit DA.5 of the remediation plan).  `knomosis-l1` reads posted turns back from a beacon node, holds every blob to the hash L1 recorded, and the kernel process corrects its log to them.  A node that starts from nothing reaches the state roots of the node that posted, on the deployed contracts.  What L1 has finalised of a turn is settled: the kernel process never cuts its log there again. |
 
 ---
 

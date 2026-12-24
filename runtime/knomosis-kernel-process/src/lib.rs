@@ -34,7 +34,10 @@ use std::sync::mpsc::{sync_channel, Receiver, RecvTimeoutError};
 use std::sync::{Mutex, PoisonError};
 use std::time::Duration;
 
-use wire::{FollowRequest, Followed, PostingRequest, Reply, Status, WireError, MAX_REQUEST_BYTES};
+use wire::{
+    FollowRequest, Followed, PostingRequest, Reply, SettleRequest, Status, WireError,
+    MAX_REQUEST_BYTES,
+};
 
 /// How long the child may take over one request.
 pub const DEFAULT_REQUEST_TIMEOUT: Duration = Duration::from_mins(1);
@@ -330,11 +333,12 @@ impl KernelProcess {
     /// The child failed; the next request starts another.  Sending this one
     /// again is safe.
     pub fn follow(&self, payload: &[u8]) -> Result<Reply, KernelProcessError> {
-        let follows = payload.first() == Some(&FollowRequest::KIND);
-        if !follows && payload.first() != Some(&PostingRequest::KIND) {
+        let kind = payload.first().copied();
+        let follows = matches!(kind, Some(FollowRequest::KIND | SettleRequest::KIND));
+        if !follows && kind != Some(PostingRequest::KIND) {
             return Ok(Reply {
                 status: Status::Malformed,
-                text: "neither a turn to follow nor one to post".to_owned(),
+                text: "neither about L1's turns nor about one to post".to_owned(),
             });
         }
         self.with_state(|state| {

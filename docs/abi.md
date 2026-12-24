@@ -943,8 +943,9 @@ the client must drain.
 |---|---|---|
 | `0` submit | CBE `SignedAction` | empty; the entry is on disk |
 | `1` state root | `POSITION` | the output of `replay-up-to` |
-| `2` follow | a turn (u64), a slot and a lease (u32 each), then the turn's list before that slot | the turn to send next and the number of log entries, in decimal |
+| `2` follow | a turn (u64), a slot and a lease (u32 each), then the turn's list before that slot | the turn to send next, the first turn that is not settled and the number of log entries, in decimal |
 | `3` posting | a turn (u64) and the first slot its holder posts in (u32) | what the holder's blobs hold: 4 field elements of 32 bytes for each slot, in hex, without the empty slots after the last action |
+| `4` settle | a turn (u64) | the same as `follow` |
 
 A reply is one status byte, then UTF-8 text: `0` success, `1` refused,
 `2` malformed request, `3` no action can be placed now.  A refused submission's text is
@@ -960,11 +961,12 @@ the order of their slots:
 
 | Part | Bytes |
 |---|---|
-| posted slots | `0`, the first slot (u64), their number (u32), 124 bytes each |
+| posted slots | `0`, the first slot (u64), their number (u32), 4 field elements of 32 bytes each |
 | an inbox entry | `1`, its slot (u64), its account (u64), a length (u32), the action in its short form |
 
 The first slot of a run of posted slots is the first of a blob, and the
-blobs follow each other from there.
+blobs follow each other from there.  An element that is not in the range of
+a slot's elements makes its slot empty, as it does for the refuter on L1.
 
 A deposit is an entry of account 0.  An entry whose bytes are not one
 action does nothing.  Where the log says something else than the list, it
@@ -976,6 +978,13 @@ Turns are followed in order.  The answer names the turn the process wants
 next, and a turn past that one does nothing, so a client starts with any
 turn and goes where the answers send it.  After a restart the process wants
 the turn of its last entry again.
+
+**Settling.**  `settle` says that L1 has finalised what it has of every turn
+before this one.  The process then keeps its entries of those turns for good:
+following one of them does nothing.  It settles no turn that it has not
+followed, and `settle 0` only asks where the log stands.  `<LOG>.settled`
+keeps the turn, with the deployment and the hash of the last entry before it;
+a file that does not fit the log is reported and ignored.
 
 **Submitted actions** take the slots after the last one, in the newest
 turn followed.  An action goes behind the turn's entries, so none is
@@ -1358,7 +1367,7 @@ signs, or one it allows another actor to sign) and register its
     a client at the same UID needs no network listener.
 
 `knomosis-host` has one more socket, `--l1-socket <PATH>`, also of mode
-`0600`.  It carries `follow` and `posting` requests of §8.2 and their
+`0600`.  It carries `follow`, `posting` and `settle` requests of §8.2 and their
 replies between `knomosis-l1` and the kernel process, past the submission queue.
 
 Multiple transports may be configured simultaneously; the daemon
@@ -3092,7 +3101,26 @@ holds Lean, the contract and `knomosis-l1` to the same logs.
 
 The holder of turn `t` calls `post(t, segments)` in a transaction with the
 turn's blobs, in the 25 blocks after turn `t + 1` opens.  `knomosis-l1` does
-that with the key of a seat (`--key-file`).  If no inbox call has drawn for
+that with the key of a seat (`--key-file`).  The contract logs what it
+recorded:
+
+```solidity
+event Posted(uint256 indexed turn, Posting posting);
+struct Posting {
+    uint256 turn; uint256 first; uint256 segments; address poster;
+    bytes32[] blobs; uint256 baseFee; uint256 blobBaseFee; bytes32 opening;
+}
+```
+
+`knomosis-l1` reads the blobs of every posting from a beacon node, with
+`GET /eth/v1/beacon/blobs/{root}?versioned_hashes={hash}`, and takes one only
+if its commitment hashes to what L1 recorded.  `root` is the
+`parentBeaconBlockRoot` of the L1 block after the posting's.  It gives the
+ledger the turn as soon as it is posted, or without a posting when it closes.
+Until L1's finalised block is past a turn's closing it reads the turn again
+every 12 seconds, so a reorganisation of L1 is followed too.
+
+  If no inbox call has drawn for
 the next period by the middle of one, it calls `draw()`, because turns of a
 period without a draw have no holder.
 

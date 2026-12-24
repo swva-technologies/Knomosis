@@ -59,7 +59,9 @@ it needs.  Current state:
     (`docs/planning/node_design.md`).  Library + binary.  When a turn
     opens it reads the turn's queue and deposits from the logs of
     `KnomosisInbox`, over a node's JSON-RPC, and gives them to the
-    ledger through `knomosis-host --l1-socket`.  With `--key-file`, the
+    ledger through `knomosis-host --l1-socket`.  What is posted in a turn
+    it reads from a beacon node, holding each blob to the hash L1 has, so
+    that the ledger's log follows L1 whoever posted.  With `--key-file`, the
     key of a sequencer's seat, it lets the ledger take signed actions in
     that seat's turns and posts them to L1 in blobs.  It keeps no state.
   * **`knomosis-host`** — RH-C network adaptor.  Library + binary.
@@ -238,7 +240,7 @@ runtime/
 │       └── property.rs              — proptest invariants
 ├── knomosis-l1/                       — the ledger's connection to L1
 │   ├── src/
-│   │   ├── rpc.rs                   — Ethereum JSON-RPC over HTTP
+│   │   ├── rpc.rs                   — an L1 node over HTTP: JSON-RPC, and blobs
 │   │   ├── inbox.rs                 — the inbox's logs → a turn's list
 │   │   ├── follower.rs              — turn after turn, to the host's socket
 │   │   ├── poster.rs                — posts a seat's turns, and draws

@@ -68,6 +68,19 @@ pub struct InboxEntry {
     pub action: Vec<u8>,
 }
 
+/// What the holder of a turn posted in it.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct PostedSlots {
+    /// The first slot.
+    pub first: u32,
+    /// The slots' field elements, as the blobs have them, from the start of
+    /// the first blob on: [`SLOT_BYTES`] for each slot.
+    pub elements: Vec<u8>,
+}
+
+/// The bytes of a slot's four field elements.
+pub const SLOT_BYTES: usize = 4 * 32;
+
 /// What L1 has of a turn, for the log to follow.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct FollowRequest {
@@ -79,6 +92,8 @@ pub struct FollowRequest {
     pub lease: u32,
     /// The entries before `stop`, in the order of their slots.
     pub entries: Vec<InboxEntry>,
+    /// What was posted behind them.
+    pub posted: Option<PostedSlots>,
 }
 
 impl FollowRequest {
@@ -101,6 +116,36 @@ impl FollowRequest {
             out.extend_from_slice(&length.to_be_bytes());
             out.extend_from_slice(&entry.action);
         }
+        if let Some(posted) = &self.posted {
+            // A turn has 3,272 slots.
+            let slots = u32::try_from(posted.elements.len() / SLOT_BYTES).unwrap_or(u32::MAX);
+            out.push(0);
+            out.extend_from_slice(&u64::from(posted.first).to_be_bytes());
+            out.extend_from_slice(&slots.to_be_bytes());
+            out.extend_from_slice(&posted.elements);
+        }
+        out
+    }
+}
+
+/// The word that L1 has finalised what it has of every turn before this one,
+/// so that the log never drops an entry of them again.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct SettleRequest {
+    /// The first turn that may still change.  Turn 0 only asks where the log
+    /// stands.
+    pub turn: u64,
+}
+
+impl SettleRequest {
+    /// The kind of request that a payload begins with.
+    pub const KIND: u8 = 4;
+
+    /// The request frame's payload.
+    #[must_use]
+    pub fn payload(&self) -> Vec<u8> {
+        let mut out = vec![Self::KIND];
+        out.extend_from_slice(&self.turn.to_be_bytes());
         out
     }
 }
@@ -130,12 +175,15 @@ impl PostingRequest {
     }
 }
 
-/// The kernel's answer to a [`FollowRequest`].
+/// The kernel's answer to a [`FollowRequest`] or a [`SettleRequest`].
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct Followed {
     /// The turn the kernel wants next.  It is earlier than the one after
     /// the turn sent if the log does not reach that far.
     pub next: u64,
+    /// The first turn that is not settled.  Following an earlier one does
+    /// nothing.
+    pub settled: u64,
     /// How many entries the log has.
     pub entries: u64,
 }
@@ -145,16 +193,17 @@ impl Followed {
     ///
     /// # Errors
     ///
-    /// The text is not two numbers.
+    /// The text is not three numbers.
     pub fn parse(text: &str) -> Result<Self, WireError> {
-        text.split_once(' ')
-            .and_then(|(next, entries)| {
-                Some(Self {
-                    next: next.parse().ok()?,
-                    entries: entries.parse().ok()?,
-                })
-            })
-            .ok_or(WireError::Protocol("not a turn and a count"))
+        let numbers: Option<Vec<u64>> = text.split(' ').map(|n| n.parse().ok()).collect();
+        let Some(&[next, settled, entries]) = numbers.as_deref() else {
+            return Err(WireError::Protocol("not two turns and a count"));
+        };
+        Ok(Self {
+            next,
+            settled,
+            entries,
+        })
     }
 }
 
@@ -281,12 +330,15 @@ mod tests {
         }
     }
 
-    /// The answer is two numbers and nothing else.
+    /// The answer is three numbers and nothing else.
     #[test]
-    fn followed_reads_two_numbers() {
-        let followed = Followed::parse("7 1200").unwrap();
-        assert_eq!((followed.next, followed.entries), (7, 1200));
-        for text in ["", "7", "7 x", "7 1 2"] {
+    fn followed_reads_three_numbers() {
+        let followed = Followed::parse("7 4 1200").unwrap();
+        assert_eq!(
+            (followed.next, followed.settled, followed.entries),
+            (7, 4, 1200)
+        );
+        for text in ["", "7", "7 4", "7 4 x", "7 4 1 2"] {
             assert!(Followed::parse(text).is_err(), "{text}");
         }
     }

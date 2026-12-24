@@ -54,7 +54,7 @@ same discipline.
 
 | You trust | Why, today | Removed by |
 |---|---|---|
-| **The sequencer to publish its log** | `KnomosisInbox` records the blobs a turn posts, the actions in its queue and the deposits, but no node reads or writes them yet.  Without the sequencer's log nobody can reconstruct the state or refute a root. | DA.4, DA.5, SQ.4 (actions posted in EIP-4844 blobs and reconstructed from L1 plus a beacon endpoint), DA.9 (this line rewritten to blob retention, at least one archive that keeps the data of an unsettled period (DA.8), and the KZG assumptions) |
+| **Somebody to keep the blobs** | A node reaches every state root from L1 and a beacon node alone, with no word from a sequencer, but beacon nodes drop a blob after about 18 days.  A node that comes later needs the blobs from somebody who kept them, and nothing keeps them yet. | DA.8 (two archives), DA.9 (this line rewritten to blob retention, at least one archive that keeps the data of an unsettled period (DA.8), and the KZG assumptions) |
 | **The sequencer to include your transaction** | L1 has a queue that asks no sequencer: `KnomosisInbox.enqueue` gives an action its turn, and the refuter holds every claimed root to it.  Nothing runs it on L2 yet.  Until a node reads the queue, a contract wallet, which has no key to sign with, cannot act, and nobody can disable a stolen key without signing with it. | DA.6c (nodes run the queue: a costly flood can delay an entry but nobody can refuse it, and its L1 caller authorises it), DA.6d (anyone may relay a batch of other users' signed actions); with SQ.2, the queue is processed even when every sequencer has stopped |
 
 ## Disputes

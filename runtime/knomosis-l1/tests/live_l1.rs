@@ -10,7 +10,8 @@
 //! A local L1 node has the whole suite, deployed as on Sepolia.  An address
 //! buys a seat, and `knomosis-l1` does the rest: it draws for the period in
 //! which the seat has every turn, tells the ledger what L1 users queued and
-//! deposited, and posts what the ledger took from clients.
+//! deposited, and posts what the ledger took from clients.  A second node
+//! then reaches the same ledger from L1 alone.
 //!
 //! `scripts/verify_posting.sh` starts the node and runs this test.  Without
 //! `KNOMOSIS_L1_MANIFEST`, the deployment's manifest, it reports SKIPPED.
@@ -19,14 +20,17 @@
 
 mod host;
 
+use std::io::{BufRead, BufReader, Write};
+use std::net::TcpListener;
 use std::time::{Duration, Instant};
 
 use host::{freeze, production_binary, replace_key, start, submit_when_open, ACCOUNT};
 use knomosis_action::key::ActionKey;
-use knomosis_l1::follower::follow;
-use knomosis_l1::inbox::{call_data, word, Address, Inbox, PERIOD_TURNS, TURN_BLOCKS};
+use knomosis_kernel_process::{KernelProcess, Query};
+use knomosis_l1::follower::{follow, Source};
+use knomosis_l1::inbox::{call_data, word, Address, Inbox, PERIOD_TURNS, TURN_BLOCKS, TURN_SLOTS};
 use knomosis_l1::poster::Poster;
-use knomosis_l1::rpc::{L1Error, Rpc};
+use knomosis_l1::rpc::{Beacon, L1Error, Rpc};
 use serde_json::{json, Value};
 
 /// The local node.
@@ -63,6 +67,31 @@ fn send(node: &Rpc, from: Address, to: &Value, data: &[u8], ether: u128) {
     wait_for("the call is not mined", || receipt().is_ok());
     let receipt = receipt().unwrap();
     assert_eq!(receipt["status"], "0x1", "{receipt}");
+}
+
+/// A beacon node for the local one, which keeps blobs but knows no beacon
+/// blocks: it goes by the hash alone.
+fn beacon() -> Beacon {
+    let server = TcpListener::bind("127.0.0.1:0").unwrap();
+    let url = format!("http://{}", server.local_addr().unwrap());
+    std::thread::spawn(move || {
+        let node = Rpc::new(NODE).unwrap();
+        for client in server.incoming() {
+            let mut lines = BufReader::new(client.unwrap());
+            let mut request = String::new();
+            lines.read_line(&mut request).unwrap();
+            let target = request.split(' ').nth(1).unwrap().to_owned();
+            while request != "\r\n" {
+                request.clear();
+                lines.read_line(&mut request).unwrap();
+            }
+            let (_, hash) = target.split_once("?versioned_hashes=").unwrap();
+            let blob = node.call("anvil_getBlobByHash", &json!([hash])).unwrap();
+            let answer = json!({"data": [blob]});
+            write!(lines.get_mut(), "HTTP/1.1 200 OK\r\n\r\n{answer}").unwrap();
+        }
+    });
+    Beacon::new(&url).unwrap()
 }
 
 /// Wait until something holds.
@@ -114,10 +143,15 @@ fn a_seat_posts_its_turns() {
 
     let dir = tempfile::tempdir().unwrap();
     let socket = dir.path().join("l1.sock");
-    let (_process, ledger) = start(&binary, dir.path(), &socket);
-    let followed = open();
-    let poster = Poster::new(&followed, seat).unwrap();
-    std::thread::spawn(move || follow(&followed, &socket, Duration::from_millis(50), Some(poster)));
+    let (process, ledger) = start(&binary, dir.path(), &socket);
+    let beacon = beacon();
+    let source = || Source {
+        inbox: open(),
+        beacon: beacon.clone(),
+    };
+    let poll = Duration::from_millis(50);
+    let (followed, poster) = (source(), Poster::new(&inbox, seat).unwrap());
+    std::thread::spawn(move || follow(&followed, &socket, poll, Some(poster)));
 
     // Half of the period before is over, and nobody has drawn.
     mine_to((first_turn - PERIOD_TURNS / 2) * TURN_BLOCKS);
@@ -158,5 +192,23 @@ fn a_seat_posts_its_turns() {
         mine_to((turn + 1) * TURN_BLOCKS);
         wait_for("the turn is not posted", || inbox.slots(turn).unwrap() != 0);
         assert_eq!(inbox.slots(turn).unwrap(), 8);
+    }
+
+    // A node that starts now, with no seat and no word from the first, has
+    // the same ledger once both turns are closed.
+    mine_to((first_turn + 3) * TURN_BLOCKS);
+    let other = tempfile::tempdir().unwrap();
+    let socket = other.path().join("l1.sock");
+    let (reader, _) = start(&binary, other.path(), &socket);
+    let followed = source();
+    std::thread::spawn(move || follow(&followed, &socket, poll, None));
+    let root = |node: &KernelProcess, turn: u64| {
+        let position = turn * u64::from(TURN_SLOTS);
+        node.query(Query::StateRoot { position }).unwrap().text
+    };
+    for turn in first_turn..first_turn + 2 {
+        let after = root(&process, turn + 1);
+        assert_ne!(after, root(&process, turn), "turn {turn} did something");
+        wait_for("the nodes differ", || root(&reader, turn + 1) == after);
     }
 }

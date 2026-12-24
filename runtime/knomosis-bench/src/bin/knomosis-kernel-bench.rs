@@ -152,6 +152,7 @@ fn open_turn(
         stop: entries.len().next_multiple_of(8).try_into()?,
         lease: 24 * 3600,
         entries,
+        posted: None,
     };
     accepted(&kernel.follow(&request.payload())?)?;
     *turn += 1;

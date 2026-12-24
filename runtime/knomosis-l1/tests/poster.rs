@@ -59,7 +59,7 @@ fn a_turn_is_posted_until_it_lands() {
         drawn: true,
         ..Chain::default()
     }));
-    let inbox = common::serve(&chain);
+    let inbox = common::serve(&chain).inbox;
     let mut poster = Poster::new(&inbox, seat()).unwrap();
     // The kernel has nine slots for the turn, which are two segments.
     let mut elements = vec![0; 9 * 4 * 32];
@@ -106,7 +106,7 @@ fn a_turn_is_posted_until_it_lands() {
 #[test]
 fn a_poster_draws_for_the_next_period() {
     let chain = Arc::new(Mutex::new(Chain::default()));
-    let inbox = common::serve(&chain);
+    let inbox = common::serve(&chain).inbox;
     let mut poster = Poster::new(&inbox, seat()).unwrap();
     let (mut host, _kernel) = UnixStream::pair().unwrap();
     let half = PERIOD_TURNS * TURN_BLOCKS / 2;

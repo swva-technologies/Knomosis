@@ -26,13 +26,11 @@ use knomosis_blob::{BlobProver, ProofError, BLOB_BYTES};
 use knomosis_kernel_process::wire::{read_reply, write_request, PostingRequest, Status, WireError};
 use serde_json::{json, Value};
 
-use crate::inbox::{call_data, follow_request, word, Address, Inbox, PERIOD_TURNS, TURN_BLOCKS};
+use crate::inbox::{
+    call_data, follow_request, word, Address, Inbox, CLOSING_BLOCKS, PERIOD_TURNS, TURN_BLOCKS,
+};
 use crate::rpc::{quantity, shown, L1Error, Rpc};
 use crate::transaction::{Fees, Transaction};
-
-/// L1 blocks from a turn's opening to its closing
-/// (`ClaimClock.CLOSING_BLOCKS`).
-pub const CLOSING_BLOCKS: u64 = 55;
 
 /// How many blocks a transaction gets before the same is sent with twice the
 /// fees.  A node takes a replacement with blobs only at twice every fee.

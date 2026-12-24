@@ -12,13 +12,15 @@ use std::path::{Path, PathBuf};
 use knomosis_cli_common::exit::OperatorExitCode;
 
 const USAGE: &str = "\
-knomosis-l1: tells the ledger what L1's inbox has of each turn
+knomosis-l1: tells the ledger what L1 has of each turn
 
 Usage:
-  knomosis-l1 --l1-rpc <URL> --inbox <ADDRESS> --host-socket <PATH>
-              [--key-file <PATH>]
+  knomosis-l1 --l1-rpc <URL> --l1-beacon <URL> --inbox <ADDRESS>
+              --host-socket <PATH> [--key-file <PATH>]
 
   --l1-rpc <URL>         the Ethereum node's JSON-RPC, http://host[:port][/path]
+  --l1-beacon <URL>      a beacon node's API, http://host[:port][/path], for the
+                         blobs of posted turns
   --inbox <ADDRESS>      the KnomosisInbox contract
   --host-socket <PATH>   knomosis-host's --l1-socket
   --key-file <PATH>      the L1 key, in hex, of an address with a sequencer's
@@ -36,6 +38,7 @@ enum Command {
     Version,
     Follow {
         l1_rpc: String,
+        l1_beacon: String,
         inbox: [u8; 20],
         host_socket: PathBuf,
         key_file: Option<PathBuf>,
@@ -44,12 +47,14 @@ enum Command {
 
 /// Read the command line, without the program's name.
 fn parse(mut args: impl Iterator<Item = String>) -> Result<Command, String> {
-    let (mut l1_rpc, mut inbox, mut host_socket, mut key_file) = (None, None, None, None);
+    let (mut l1_rpc, mut l1_beacon, mut inbox) = (None, None, None);
+    let (mut host_socket, mut key_file) = (None, None);
     while let Some(flag) = args.next() {
         let slot = match flag.as_str() {
             "--help" | "-h" => return Ok(Command::Help),
             "--version" | "-v" => return Ok(Command::Version),
             "--l1-rpc" => &mut l1_rpc,
+            "--l1-beacon" => &mut l1_beacon,
             "--inbox" => &mut inbox,
             "--host-socket" => &mut host_socket,
             "--key-file" => &mut key_file,
@@ -57,12 +62,15 @@ fn parse(mut args: impl Iterator<Item = String>) -> Result<Command, String> {
         };
         *slot = Some(args.next().ok_or(format!("{flag} needs a value"))?);
     }
-    let (Some(l1_rpc), Some(inbox), Some(host_socket)) = (l1_rpc, inbox, host_socket) else {
-        return Err("--l1-rpc, --inbox and --host-socket are all needed".to_owned());
+    let (Some(l1_rpc), Some(l1_beacon), Some(inbox), Some(host_socket)) =
+        (l1_rpc, l1_beacon, inbox, host_socket)
+    else {
+        return Err("only --key-file can be left out".to_owned());
     };
     let address = hex::decode(inbox.strip_prefix("0x").unwrap_or(&inbox));
     Ok(Command::Follow {
         l1_rpc,
+        l1_beacon,
         inbox: address
             .ok()
             .and_then(|bytes| bytes.try_into().ok())
@@ -100,39 +108,47 @@ fn read_key(path: &Path) -> Result<knomosis_action::key::ActionKey, String> {
 }
 
 fn main() {
-    let (l1_rpc, address, host_socket, key_file) = match parse(std::env::args().skip(1)) {
-        Ok(Command::Help) => return print!("{USAGE}"),
-        Ok(Command::Version) => return println!("knomosis-l1 v{}", env!("CARGO_PKG_VERSION")),
-        Ok(Command::Follow {
-            l1_rpc,
-            inbox,
-            host_socket,
-            key_file,
-        }) => (l1_rpc, inbox, host_socket, key_file),
+    let command = match parse(std::env::args().skip(1)) {
+        Ok(command) => command,
         Err(e) => {
             eprintln!("knomosis-l1: {e}\n\n{USAGE}");
             OperatorExitCode::GeneralFailure.terminate()
         }
     };
+    let Command::Follow {
+        l1_rpc,
+        l1_beacon,
+        inbox,
+        host_socket,
+        key_file,
+    } = command
+    else {
+        return match command {
+            Command::Help => print!("{USAGE}"),
+            _ => println!("knomosis-l1 v{}", env!("CARGO_PKG_VERSION")),
+        };
+    };
     if let Err(e) = knomosis_cli_common::logging::init(tracing::Level::INFO) {
         eprintln!("knomosis-l1: no logging: {e}");
         OperatorExitCode::GeneralFailure.terminate()
     }
-    run(&l1_rpc, address, &host_socket, key_file.as_deref()).terminate()
+    let key_file = key_file.as_deref();
+    run(&l1_rpc, &l1_beacon, inbox, &host_socket, key_file).terminate()
 }
 
-/// Follow the inbox; return only if it cannot be opened.
+/// Follow L1; return only if the inbox cannot be opened.
 #[cfg(unix)]
 fn run(
     l1_rpc: &str,
+    l1_beacon: &str,
     address: [u8; 20],
     host_socket: &Path,
     key_file: Option<&Path>,
 ) -> OperatorExitCode {
-    use knomosis_l1::follower::{follow, POLL};
+    use knomosis_l1::follower::{follow, Source, POLL};
     use knomosis_l1::inbox::Inbox;
     use knomosis_l1::poster::Poster;
-    use knomosis_l1::rpc::{L1Error, Rpc};
+    use knomosis_l1::rpc::{Beacon, L1Error, Rpc};
 
     let key = match key_file.map(read_key).transpose() {
         Ok(key) => key,
@@ -141,14 +157,14 @@ fn run(
             return OperatorExitCode::OperatorAction;
         }
     };
-    let opened = Rpc::new(l1_rpc)
-        .and_then(|rpc| Inbox::open(rpc, address))
-        .and_then(|inbox| {
-            let poster = key.map(|key| Poster::new(&inbox, key)).transpose()?;
-            Ok((inbox, poster))
-        });
-    match opened {
-        Ok((inbox, poster)) => follow(&inbox, host_socket, POLL, poster),
+    let open = || {
+        let beacon = Beacon::new(l1_beacon)?;
+        let inbox = Inbox::open(Rpc::new(l1_rpc)?, address)?;
+        let poster = key.map(|key| Poster::new(&inbox, key)).transpose()?;
+        Ok((Source { inbox, beacon }, poster))
+    };
+    match open() {
+        Ok((source, poster)) => follow(&source, host_socket, POLL, poster),
         Err(e) => {
             tracing::error!(error = %e, "cannot open the inbox");
             match e {
@@ -161,7 +177,7 @@ fn run(
 
 /// The host's socket is a Unix one.
 #[cfg(not(unix))]
-fn run(_: &str, _: [u8; 20], _: &Path, _: Option<&Path>) -> OperatorExitCode {
+fn run(_: &str, _: &str, _: [u8; 20], _: &Path, _: Option<&Path>) -> OperatorExitCode {
     eprintln!("knomosis-l1 needs a Unix system");
     OperatorExitCode::GeneralFailure
 }
@@ -178,7 +194,8 @@ mod tests {
     #[test]
     fn command_lines() {
         let address = "0x".to_owned() + &"ab".repeat(20);
-        let all = format!("--l1-rpc http://a --inbox {address} --host-socket /s");
+        let all =
+            format!("--l1-rpc http://a --l1-beacon http://b --inbox {address} --host-socket /s");
         for (line, key_file) in [
             (all.clone(), None),
             (format!("{all} --key-file /k"), Some("/k".into())),
@@ -187,6 +204,7 @@ mod tests {
                 parsed(&line).unwrap(),
                 Command::Follow {
                     l1_rpc: "http://a".to_owned(),
+                    l1_beacon: "http://b".to_owned(),
                     inbox: [0xab; 20],
                     host_socket: "/s".into(),
                     key_file,
@@ -197,8 +215,8 @@ mod tests {
         assert_eq!(parsed("--version"), Ok(Command::Version));
         for bad in [
             "",
-            "--l1-rpc http://a --inbox 0xab --host-socket /s",
-            &format!("--l1-rpc http://a --inbox {address}"),
+            "--l1-rpc http://a --l1-beacon http://b --inbox 0xab --host-socket /s",
+            &format!("--l1-rpc http://a --inbox {address} --host-socket /s"),
             &format!("{all} --host-socket"),
             &format!("{all} --state-file /x"),
         ] {

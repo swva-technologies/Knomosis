@@ -120,8 +120,8 @@ all of them in the same way.  So a user sees the same on every node, and a
 node that gets no feed shows the actions when they are posted.
 
 "Final" means that L1's finalised block is past the turn's closing block.
-The host keeps that position beside the log, and never drops an entry
-before it.
+The kernel process keeps that position beside the log, and never drops an
+entry before it.
 
 ## 6. The programs
 
@@ -150,8 +150,8 @@ keep that from happening, the program's lists are held to Lean's
 | 1 | OP.0 | Log version 3 in Lean: positions, origins, dropping entries, the new requests |
 | 2 | DA.6c | `knomosis-l1` follows the inbox: queue and deposits reach the ledger; the bridge key goes |
 | 3 | OP.1 | It posts the turns of its seat |
-| 4 | DA.5 | It reads blobs, compares closed turns, and corrects the log.  The event stream gets its two marks |
-| 5 | OP.1b | The indexer's live part; the gateway answers from it; Licio shows the mark |
+| 4 | DA.5 | It reads blobs, compares closed turns, and corrects the log |
+| 5 | OP.1b | The event stream gets its two marks.  The indexer's live part; the gateway answers from it; Licio shows the mark |
 | 6 | SQ.4 | Several sequencers: guesses, the feed of promises, forwarding to the holder, resubmission |
 
 After step 3 one sequencer runs the whole path.  After step 4 a stranger's

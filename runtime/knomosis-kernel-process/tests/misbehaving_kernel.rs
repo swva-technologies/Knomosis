@@ -139,15 +139,16 @@ fn an_action_after_a_followed_turn_is_counted_from_there() {
     let kernel = kernel(
         dir.path(),
         "ready $((5 - 2 * runs)); [ $runs = 0 ] && { request 21; \
-         printf '\\000\\000\\000\\004\\0001 2'; request FRAME; exit 1; }; request 1",
+         printf '\\000\\000\\000\\006\\0001 0 2'; request FRAME; exit 1; }; request 1",
     );
     let nothing = FollowRequest {
         turn: 0,
         stop: 0,
         lease: 60,
         entries: Vec::new(),
+        posted: None,
     };
-    assert_eq!(kernel.follow(&nothing.payload()).unwrap().text, "1 2");
+    assert_eq!(kernel.follow(&nothing.payload()).unwrap().text, "1 0 2");
     // The next child has three entries: two and this action.
     assert_eq!(kernel.submit(b"abc").unwrap(), accepted());
     assert_eq!(runs(dir.path()), "2");

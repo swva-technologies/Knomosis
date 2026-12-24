@@ -5,7 +5,8 @@
 // This is free software, and you are welcome to redistribute it
 // under certain conditions. See: https://github.com/swva-technologies/Knomosis/blob/main/LICENSE
 
-//! A JSON-RPC client for an Ethereum node over plain HTTP.
+//! A client for an Ethereum node over plain HTTP: the JSON-RPC of its
+//! execution part ([`Rpc`]) and the blobs of its beacon part ([`Beacon`]).
 //!
 //! A request is one HTTP/1.0 exchange: the server then sends its answer in
 //! one piece and closes.  There is no TLS; a node that is not on this
@@ -15,10 +16,12 @@ use std::io::{Read, Write};
 use std::net::{TcpStream, ToSocketAddrs};
 use std::time::Duration;
 
+use knomosis_blob::BlobProver;
 use serde_json::{json, Value};
 
 /// The longest answer read, head included.  A turn's inbox has at most 200
-/// slots of 124 bytes, whatever the callers paid.
+/// slots of 124 bytes, whatever the callers paid, and a blob is asked for on
+/// its own.
 pub const MAX_RESPONSE_BYTES: u64 = 10 * 1024 * 1024;
 
 /// How long a connection, or one read or write on it, may take.
@@ -49,21 +52,17 @@ pub enum L1Error {
     Answer(&'static str),
 }
 
-/// A node's JSON-RPC endpoint.
+/// Where a server is.
 #[derive(Clone, Debug, Eq, PartialEq)]
-pub struct Rpc {
+struct Endpoint {
     /// Host and port.
     address: String,
     path: String,
 }
 
-impl Rpc {
+impl Endpoint {
     /// The endpoint at `http://host[:port][/path]`.
-    ///
-    /// # Errors
-    ///
-    /// [`L1Error::Url`].
-    pub fn new(url: &str) -> Result<Self, L1Error> {
+    fn new(url: &str) -> Result<Self, L1Error> {
         let bad = || L1Error::Url(url.to_owned());
         // The URL goes into the request's head.
         if url.contains(|c: char| c.is_whitespace() || c.is_control()) {
@@ -83,37 +82,26 @@ impl Rpc {
             } else {
                 format!("{host}:80")
             },
-            path: if path.is_empty() { "/" } else { path }.to_owned(),
+            path: path.to_owned(),
         })
     }
 
-    /// Call `method`.
-    ///
-    /// # Errors
-    ///
-    /// See [`L1Error`].
-    pub fn call(&self, method: &'static str, params: &Value) -> Result<Value, L1Error> {
-        let request = json!({"jsonrpc": "2.0", "id": 1, "method": method, "params": params});
-        let mut answer: Value = serde_json::from_slice(&self.post(&request.to_string())?)
-            .map_err(|_| L1Error::Answer("JSON"))?;
-        match (answer["error"].take(), answer["result"].take()) {
-            (Value::Null, Value::Null) => Err(L1Error::Answer("a result")),
-            (Value::Null, result) => Ok(result),
-            (error, _) => Err(L1Error::Refused { method, error }),
-        }
-    }
-
-    /// Post `body` and return the answer's.
-    fn post(&self, body: &str) -> Result<Vec<u8>, L1Error> {
+    /// Send a request to the endpoint's path with `rest` behind it, and
+    /// return the answer's body.
+    fn send(&self, method: &str, rest: &str, body: &str) -> Result<Vec<u8>, L1Error> {
         let mut stream = self.connect()?;
         stream.set_read_timeout(Some(TIMEOUT))?;
         stream.set_write_timeout(Some(TIMEOUT))?;
         let Self { address, path } = self;
+        let target = match (path.as_str(), rest) {
+            ("", "") => "/".to_owned(),
+            _ => format!("{path}{rest}"),
+        };
         let length = body.len();
         write!(
             stream,
-            "POST {path} HTTP/1.0\r\nHost: {address}\r\nContent-Type: application/json\r\n\
-             Content-Length: {length}\r\n\r\n{body}"
+            "{method} {target} HTTP/1.0\r\nHost: {address}\r\nAccept: application/json\r\n\
+             Content-Type: application/json\r\nContent-Length: {length}\r\n\r\n{body}"
         )?;
         let mut answer = Vec::new();
         stream.take(MAX_RESPONSE_BYTES).read_to_end(&mut answer)?;
@@ -142,6 +130,74 @@ impl Rpc {
     }
 }
 
+/// A node's JSON-RPC endpoint.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct Rpc(Endpoint);
+
+impl Rpc {
+    /// The endpoint at `http://host[:port][/path]`.
+    ///
+    /// # Errors
+    ///
+    /// [`L1Error::Url`].
+    pub fn new(url: &str) -> Result<Self, L1Error> {
+        Endpoint::new(url).map(Self)
+    }
+
+    /// Call `method`.
+    ///
+    /// # Errors
+    ///
+    /// See [`L1Error`].
+    pub fn call(&self, method: &'static str, params: &Value) -> Result<Value, L1Error> {
+        let request = json!({"jsonrpc": "2.0", "id": 1, "method": method, "params": params});
+        let mut answer: Value =
+            serde_json::from_slice(&self.0.send("POST", "", &request.to_string())?)
+                .map_err(|_| L1Error::Answer("JSON"))?;
+        match (answer["error"].take(), answer["result"].take()) {
+            (Value::Null, Value::Null) => Err(L1Error::Answer("a result")),
+            (Value::Null, result) => Ok(result),
+            (error, _) => Err(L1Error::Refused { method, error }),
+        }
+    }
+}
+
+/// A beacon node, which keeps blobs for some 18 days.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct Beacon(Endpoint);
+
+impl Beacon {
+    /// The beacon API below `http://host[:port][/path]`.
+    ///
+    /// # Errors
+    ///
+    /// [`L1Error::Url`].
+    pub fn new(url: &str) -> Result<Self, L1Error> {
+        Endpoint::new(url.trim_end_matches('/')).map(Self)
+    }
+
+    /// The blob of the beacon block `root` that has this versioned hash.  The
+    /// hash is computed from what the node sends, so any node will do.
+    ///
+    /// # Errors
+    ///
+    /// The node does not answer, or does not have the blob.
+    pub fn blob(&self, root: &[u8; 32], hash: &[u8; 32]) -> Result<BlobProver, L1Error> {
+        let path = format!(
+            "/eth/v1/beacon/blobs/{}?versioned_hashes={}",
+            shown(root),
+            shown(hash)
+        );
+        let answer: Value = serde_json::from_slice(&self.0.send("GET", &path, "")?)
+            .map_err(|_| L1Error::Answer("JSON"))?;
+        let blobs = answer["data"].as_array().into_iter().flatten();
+        blobs
+            .filter_map(|blob| BlobProver::new(&bytes(blob)?).ok())
+            .find(|blob| blob.versioned_hash() == *hash)
+            .ok_or(L1Error::Answer("the blob asked for"))
+    }
+}
+
 /// Read the hex string `"0x…"`.
 pub(crate) fn bytes(value: &Value) -> Option<Vec<u8>> {
     hex::decode(value.as_str()?.strip_prefix("0x")?).ok()
@@ -159,7 +215,7 @@ pub(crate) fn shown(bytes: &[u8]) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::{L1Error, Rpc};
+    use super::{Endpoint, L1Error, Rpc};
     use serde_json::json;
     use std::io::{Read, Write};
     use std::net::TcpListener;
@@ -168,14 +224,17 @@ mod tests {
     #[test]
     fn urls() {
         for (url, address, path) in [
-            ("http://node", "node:80", "/"),
-            ("http://node:8545", "node:8545", "/"),
+            ("http://node", "node:80", ""),
+            ("http://node:8545", "node:8545", ""),
             ("http://node:8545/v3/key?a=b", "node:8545", "/v3/key?a=b"),
-            ("http://[::1]", "[::1]:80", "/"),
+            ("http://[::1]", "[::1]:80", ""),
             ("http://[::1]:8545/", "[::1]:8545", "/"),
         ] {
-            let rpc = Rpc::new(url).unwrap();
-            assert_eq!((rpc.address.as_str(), rpc.path.as_str()), (address, path));
+            let endpoint = Endpoint::new(url).unwrap();
+            assert_eq!(
+                (endpoint.address.as_str(), endpoint.path.as_str()),
+                (address, path)
+            );
         }
         for url in [
             "https://node",
@@ -185,7 +244,8 @@ mod tests {
             "http://a b",
             "http://a/\r\nX: 1",
         ] {
-            assert!(matches!(Rpc::new(url), Err(L1Error::Url(_))), "{url}");
+            let refused = Endpoint::new(url);
+            assert!(matches!(refused, Err(L1Error::Url(_))), "{url}");
         }
     }
 

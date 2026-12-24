@@ -16,15 +16,16 @@ mod common;
 
 use std::os::unix::net::UnixListener;
 use std::path::Path;
-use std::sync::mpsc::channel;
+use std::sync::mpsc::{channel, Sender};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use common::{Chain, Log, ADDRESS};
 use knomosis_action::key::ActionKey;
+use knomosis_blob::{BlobProver, BLOB_BYTES};
 use knomosis_kernel_process::wire::{read_request, write_reply, Reply, Status};
 use knomosis_l1::follower::follow;
-use knomosis_l1::inbox::{follow_request, Entry, Word, TURN_BLOCKS};
+use knomosis_l1::inbox::{follow_request, word, Entry, Posting, Word, POSTED, TOPICS, TURN_BLOCKS};
 use knomosis_l1::poster::Poster;
 use proptest::prelude::*;
 use serde_json::Value;
@@ -111,16 +112,105 @@ fn logs_make_leans_requests() {
     assert!(follow_request(u64::MAX, LEASE, entries).is_err());
 }
 
-/// The follower catches up from the turn the kernel wants, stops at the open
-/// one, says it again, and goes on when the next opens or the host is new.
-/// The open turn takes actions only while the node's seat holds it.
+/// The log of a posting in a block.
+fn posted(block: u64, posting: &Posting) -> Log {
+    let count = u64::try_from(posting.blobs.len()).unwrap();
+    let mut words = vec![
+        word(32),
+        word(posting.turn),
+        word(posting.first.into()),
+        word(posting.segments.into()),
+        [0; 32], // the poster, the fees and the opening's hash say nothing here
+        word(8 * 32),
+        [0; 32],
+        [0; 32],
+        [0; 32],
+        word(count),
+    ];
+    words.extend(&posting.blobs);
+    Log {
+        emitter: ADDRESS,
+        block,
+        topics: vec![*POSTED, word(posting.turn)],
+        data: words.concat(),
+    }
+}
+
+/// The hash of a blob.
+fn versioned_hash(blob: &[u8]) -> Word {
+    BlobProver::new(blob).unwrap().versioned_hash()
+}
+
+/// What the stand-in kernel was told.
+#[derive(Clone, Debug, Eq, PartialEq)]
+enum Told {
+    /// To follow a turn: its number, whether that speaks of the whole turn,
+    /// the lease, and what is posted.
+    Turn(u64, bool, u32, Vec<u8>),
+    /// That the turns before this one are settled.
+    Settled(u64),
+}
+
+/// Play the host with a kernel that keeps no log: it answers as `Serve`
+/// does, from `standing`, the turn wanted next and the first not settled.
+/// The connection breaks once, before the answer to `breaks_at`.
+fn play_host(
+    host: &UnixListener,
+    entries_of: &[Vec<u8>],
+    standing: &Mutex<(u64, u64)>,
+    breaks_at: u64,
+    told: &Sender<Told>,
+) {
+    let mut broken = false;
+    for client in host.incoming() {
+        let mut client = client.unwrap();
+        while let Ok(request) = read_request(&mut client) {
+            let turn = u64::from_be_bytes(request[1..9].try_into().unwrap());
+            let mut standing = standing.lock().unwrap();
+            if request[0] == 4 {
+                standing.1 = standing.1.max(turn.min(standing.0));
+                if turn > 0 {
+                    told.send(Told::Settled(turn)).unwrap();
+                }
+            } else {
+                // Lean's request for the turn's entries, and what comes
+                // behind them.
+                let expected = &entries_of[usize::try_from(turn).unwrap()];
+                let whole = request[9..13] == 3272u32.to_be_bytes();
+                assert!(whole || request[9..13] == expected[9..13]);
+                let lease = u32::from_be_bytes(request[13..17].try_into().unwrap());
+                let behind = request[17..].strip_prefix(&expected[17..]).unwrap();
+                told.send(Told::Turn(turn, whole, lease, behind.to_vec()))
+                    .unwrap();
+                if turn == breaks_at && !std::mem::replace(&mut broken, true) {
+                    break;
+                }
+                if turn <= standing.0 {
+                    standing.0 = standing.0.max(turn + 1);
+                }
+            }
+            let reply = Reply {
+                status: Status::Ok,
+                text: format!("{} {} 0", standing.0, standing.1),
+            };
+            write_reply(&mut client, &reply).unwrap();
+        }
+    }
+}
+
+/// The follower catches up from the first turn that is not settled, settles
+/// what is final, and tells the kernel of a turn again when L1 has something
+/// else of it.  The open turn takes actions only while the node's seat holds
+/// it.
 #[test]
-fn the_follower_sends_every_turn_in_order() {
+fn the_follower_keeps_the_log_a_copy() {
     let Corpus { logs, requests } = corpus();
-    let last = u64::try_from(requests.len()).unwrap() - 1;
+    let open = 9;
     let seat = ActionKey::from_private_bytes(&[0x42; 32]).unwrap();
     let chain = Arc::new(Mutex::new(Chain {
-        head: (last - 1) * TURN_BLOCKS,
+        head: open * TURN_BLOCKS + 3,
+        // Turn 2 closed in this block, and turn 3 later.
+        finalised: 2 * TURN_BLOCKS + 55,
         holder: seat.address(),
         logs,
         drawn: true,
@@ -128,60 +218,105 @@ fn the_follower_sends_every_turn_in_order() {
         slots: 3272,
         ..Chain::default()
     }));
-    let inbox = common::serve(&chain);
+    let source = common::serve(&chain);
     let dir = tempfile::tempdir().unwrap();
     let socket = dir.path().join("l1.sock");
     let host = UnixListener::bind(&socket).unwrap();
-    let poster = Poster::new(&inbox, seat).unwrap();
-    std::thread::spawn(move || follow(&inbox, &socket, Duration::from_millis(20), Some(poster)));
+    let poster = Poster::new(&source.inbox, seat).unwrap();
+    let standing = Arc::new(Mutex::new((2, 1)));
+    let (send, seen) = channel();
+    let (kernel, entries_of) = (Arc::clone(&standing), requests.clone());
+    std::thread::spawn(move || play_host(&host, &entries_of, &kernel, 4, &send));
+    std::thread::spawn(move || follow(&source, &socket, Duration::from_millis(20), Some(poster)));
 
-    // A kernel that wants turn 2 at first.  It answers as `Serve.follow`
-    // does.
-    let (send, turns) = channel();
-    let expected = requests.clone();
-    std::thread::spawn(move || {
-        let mut wanted = 2;
-        let mut broken = false;
-        for client in host.incoming() {
-            let mut client = client.unwrap();
-            while let Ok(request) = read_request(&mut client) {
-                let turn = u64::from_be_bytes(request[1..9].try_into().unwrap());
-                let expected = &expected[usize::try_from(turn).unwrap()];
-                let lease = u32::from_be_bytes(request[13..17].try_into().unwrap());
-                assert_eq!(request[..13], expected[..13]);
-                assert_eq!(request[17..], expected[17..]);
-                send.send((turn, lease)).unwrap();
-                // The connection breaks once, before an answer.
-                if turn == 2 && !std::mem::replace(&mut broken, true) {
-                    break;
-                }
-                if turn <= wanted {
-                    wanted = wanted.max(turn + 1);
-                }
-                let reply = Reply {
-                    status: Status::Ok,
-                    text: format!("{wanted} 0"),
-                };
-                write_reply(&mut client, &reply).unwrap();
-            }
-        }
+    let next = || seen.recv_timeout(Duration::from_secs(20)).unwrap();
+    let the_open = |lease| Told::Turn(open, false, lease, Vec::new());
+    // The next word that is not about the open turn.
+    let news = || std::iter::repeat_with(next).find(|told| *told != the_open(LEASE));
+    // Nothing can be posted any more in a turn before the one before the
+    // open one.
+    let whole = |turn| Told::Turn(turn, true, 0, Vec::new());
+    let guess = |turn| Told::Turn(turn, false, 0, Vec::new());
+    let first: Vec<Told> = std::iter::repeat_with(next).take(13).collect();
+    let mut expected = vec![whole(1), Told::Settled(2), whole(2), Told::Settled(3)];
+    expected.extend([whole(3), whole(4)]);
+    // Then the connection breaks, and nothing it was told counts any more.
+    expected.extend([3, 4, 5, 6, 7].map(whole));
+    expected.extend([guess(8), the_open(LEASE)]);
+    assert_eq!(first, expected);
+    assert_eq!(next(), the_open(LEASE));
+
+    // The posting of the turn before the open one lands: two blobs, of which
+    // one has a segment of the turn.
+    let first = u32::from_be_bytes(requests[8][9..13].try_into().unwrap());
+    let blobs = [7, 8].map(|byte| {
+        let mut blob = vec![0; BLOB_BYTES];
+        blob[31] = byte;
+        blob
     });
-    let next = || turns.recv_timeout(Duration::from_secs(20)).unwrap();
-    let open = last - 1;
-    // Each connection begins with the open turn, to learn which is wanted.
-    let mut expected = vec![open, 2, open];
-    expected.extend(2..=open);
-    expected.extend([open, open]);
-    let seen: Vec<(u64, u32)> = expected.iter().map(|_| next()).collect();
-    let expected: Vec<(u64, u32)> = expected.iter().map(|turn| (*turn, LEASE)).collect();
-    assert_eq!(seen, expected);
-    chain.lock().unwrap().head = last * TURN_BLOCKS;
-    while next() != (last, LEASE) {}
-    assert_eq!(next(), (last, LEASE));
+    let posting = Posting {
+        turn: 8,
+        first,
+        segments: 129,
+        blobs: blobs.iter().map(|blob| versioned_hash(blob)).collect(),
+    };
+    let block = open * TURN_BLOCKS + 2;
+    {
+        let mut chain = chain.lock().unwrap();
+        // The block has them in its own order.
+        chain.blobs = blobs.iter().rev().map(|b| (block, b.clone())).collect();
+        chain.logs.push(posted(block, &posting));
+    }
+    let slots = 129 * 8_u32;
+    let mut behind = vec![0];
+    behind.extend(u64::from(first).to_be_bytes());
+    behind.extend(slots.to_be_bytes());
+    behind.extend(&blobs[0]);
+    behind.extend(&blobs[1][..1024]);
+    assert_eq!(news(), Some(Told::Turn(8, true, 0, behind)));
+    // L1 drops the block again.
+    chain.lock().unwrap().logs.pop();
+    assert_eq!(news(), Some(guess(8)));
+    // A kernel that has started again wants an earlier turn.
+    standing.lock().unwrap().0 = 7;
+    assert_eq!(news(), Some(whole(7)));
+    assert_eq!(news(), Some(guess(8)));
+
+    // The next turn opens, and the one before is not posted in time.
+    chain.lock().unwrap().finalised += TURN_BLOCKS;
+    assert_eq!(news(), Some(Told::Settled(4)));
+    chain.lock().unwrap().head += TURN_BLOCKS;
+    let the_next = |lease| Told::Turn(10, false, lease, Vec::new());
+    let mut to_come = vec![whole(8), the_next(LEASE)];
+    while !to_come.is_empty() {
+        let told = next();
+        to_come.retain(|expected| *expected != told);
+    }
     // L1 gives the seat to another.
     chain.lock().unwrap().holder = [0; 20];
-    while next() != (last, 0) {}
-    assert_eq!(next(), (last, 0));
+    while next() != the_next(0) {}
+}
+
+/// A blob counts only if its hash is the one L1 has, whatever else the node
+/// sends.
+#[test]
+fn a_blob_is_checked_against_l1() {
+    let blob = vec![0; BLOB_BYTES];
+    let chain = Arc::new(Mutex::new(Chain {
+        head: 9,
+        blobs: vec![(4, blob.clone())],
+        ..Chain::default()
+    }));
+    let source = common::serve(&chain);
+    let hash = versioned_hash(&blob);
+    let root = source.inbox.beacon_root(4).unwrap();
+    let found = source.beacon.blob(&root, &hash).unwrap();
+    assert_eq!(found.blob(), blob);
+    let mut other = hash;
+    other[31] ^= 1;
+    assert!(source.beacon.blob(&root, &other).is_err());
+    // The newest block has none behind it that names its beacon block.
+    assert!(source.inbox.beacon_root(9).is_err());
 }
 
 /// A node that ignores the filter's address cannot give a deposit that the
@@ -193,7 +328,7 @@ fn logs_of_another_contract_are_refused() {
         logs,
         ..Chain::default()
     }));
-    let inbox = common::serve(&chain);
+    let inbox = common::serve(&chain).inbox;
     let turn = u64::from_be_bytes(
         chain.lock().unwrap().logs[0].topics[1][24..]
             .try_into()
@@ -209,7 +344,7 @@ proptest! {
     /// Whatever a node sends, reading it ends without a panic.
     #[test]
     fn any_log_is_read_or_refused(
-        event in 0..3usize,
+        event in 0..4usize,
         words in proptest::collection::vec((0..4u8, any::<[u8; 32]>()), 0..12),
         cut in 0..32usize,
     ) {
@@ -219,25 +354,21 @@ proptest! {
             .map(|(kind, random)| match kind {
                 0 => random,
                 1 => word(192),
-                _ => word(random[0] % 40),
+                _ => word(u64::from(random[0] % 40)),
             })
             .collect();
         let mut data = words.concat();
         data.truncate(data.len().saturating_sub(cut));
         let mut topics = vec![word(1); 3];
-        if let Some(topic) = knomosis_l1::inbox::TOPICS.get(event) {
+        if let Some(topic) = TOPICS.iter().chain([&*POSTED]).nth(event) {
             topics[0] = *topic;
+        }
+        if let Some(posting) = Posting::decode(&topics[..2], &data) {
+            prop_assert!(32 * posting.blobs.len() <= data.len());
         }
         if let Some(entry) = Entry::decode(&topics, &data) {
             prop_assert!(entry.action.len() <= data.len());
             let _ = follow_request(1, LEASE, vec![entry]);
         }
     }
-}
-
-/// A small number as a word.
-fn word(n: u8) -> Word {
-    let mut word = [0; 32];
-    word[31] = n;
-    word
 }

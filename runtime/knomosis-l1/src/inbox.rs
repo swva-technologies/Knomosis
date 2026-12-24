@@ -13,7 +13,7 @@
 use std::sync::LazyLock;
 
 use knomosis_kernel_process::wire::{FollowRequest, InboxEntry};
-use serde_json::json;
+use serde_json::{json, Value};
 use sha3::{Digest, Keccak256};
 
 use crate::rpc::{bytes, quantity, shown, L1Error, Rpc};
@@ -29,9 +29,16 @@ pub const DELAY_BLOCKS: u64 = 64;
 /// (`KnomosisInbox.HORIZON_TURNS`).
 pub const HORIZON_TURNS: u64 = 60;
 
+/// L1 blocks from a turn's opening to its closing
+/// (`ClaimClock.turnCloses`).
+pub const CLOSING_BLOCKS: u64 = 55;
+
+/// Slots in a turn (`ClaimClock.TURN_SLOTS`).
+pub const TURN_SLOTS: u32 = 3272;
+
 /// Slots in a segment: the queue's part of a turn and the deposits' part
 /// each end at a multiple of it (`ClaimClock.SEGMENT_SLOTS`).
-const SEGMENT_SLOTS: u32 = 8;
+pub(crate) const SEGMENT_SLOTS: u32 = 8;
 
 /// Turns in a period, which L1's randomness is drawn for
 /// (`ClaimClock.PERIOD_TURNS`).
@@ -72,6 +79,51 @@ pub static TOPICS: LazyLock<[Word; 2]> = LazyLock::new(|| {
         ))
     })
 });
+
+/// The first topic of the log of a posting.
+pub static POSTED: LazyLock<Word> = LazyLock::new(|| {
+    keccak("Posted(uint256,(uint256,uint256,uint256,address,bytes32[],uint256,uint256,bytes32))")
+});
+
+/// What the holder of a turn posted, as L1 logs it.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct Posting {
+    /// The turn.
+    pub turn: u64,
+    /// Its first slot: the one behind the turn's entries.
+    pub first: u32,
+    /// How many segments it has.
+    pub segments: u32,
+    /// The versioned hashes of its blobs.
+    pub blobs: Vec<Word>,
+}
+
+impl Posting {
+    /// Read a posting from a log's topics and data.
+    #[must_use]
+    pub fn decode(topics: &[Word], data: &[u8]) -> Option<Self> {
+        let [event, turn] = topics else {
+            return None;
+        };
+        let word = |i: usize| data.get(32 * i..32 * i + 32);
+        // The words are the offset of the struct, its eight fields, and the
+        // blobs' hashes behind their number.
+        let count = usize::from(number::<u8>(word(9)?)?);
+        let posting = Self {
+            turn: number(word(1)?)?,
+            first: number(word(2)?)?,
+            segments: number(word(3)?)?,
+            blobs: (10..10 + count)
+                .map(|i| word(i)?.try_into().ok())
+                .collect::<Option<_>>()?,
+        };
+        let as_logged = *event == *POSTED
+            && number(turn) == Some(posting.turn)
+            && number::<u64>(word(0)?)? == 32
+            && number::<u64>(word(5)?)? == 8 * 32;
+        as_logged.then_some(posting)
+    }
+}
 
 /// An entry as L1 logs it.
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -174,6 +226,7 @@ pub fn follow_request(
         stop,
         lease,
         entries: placed,
+        posted: None,
     })
 }
 
@@ -234,6 +287,19 @@ impl Inbox {
         Ok(head.saturating_sub(self.start))
     }
 
+    /// The newest block that L1 has finalised, counted in the same way.
+    ///
+    /// # Errors
+    ///
+    /// The node does not answer.
+    pub fn finalised(&self) -> Result<u64, L1Error> {
+        let block = self
+            .rpc
+            .call("eth_getBlockByNumber", &json!(["finalized", false]))?;
+        let number = quantity(&block["number"]).ok_or(L1Error::Answer("a block"))?;
+        Ok(number.saturating_sub(self.start))
+    }
+
     /// The randomness of a period, which is zero as long as nobody has drawn
     /// it.
     ///
@@ -276,6 +342,43 @@ impl Inbox {
         .ok_or(L1Error::Answer("a turn's slots"))
     }
 
+    /// What the logs of the blocks `first` to `last`, counted from the
+    /// opening of turn 0, say of `turn`.
+    fn logs<T>(
+        &self,
+        turn: u64,
+        first: u64,
+        last: u64,
+        events: &[Word],
+        read: impl Fn(&Value, &[Word], &[u8]) -> Option<T>,
+    ) -> Result<Vec<T>, L1Error> {
+        let address = shown(&self.address);
+        let events: Vec<_> = events.iter().map(|topic| shown(topic)).collect();
+        let filter = json!([{
+            "address": address,
+            "fromBlock": format!("{:#x}", self.start + first),
+            "toBlock": format!("{:#x}", self.start + last),
+            "topics": [events, shown(&word(turn))],
+        }]);
+        let one = |log: &Value| {
+            // A node that ignores the filter is not one to follow.
+            if !log["address"].as_str()?.eq_ignore_ascii_case(&address) {
+                return None;
+            }
+            let topics: Option<Vec<Word>> = log["topics"]
+                .as_array()?
+                .iter()
+                .map(|topic| bytes(topic)?.try_into().ok())
+                .collect();
+            read(log, &topics?, &bytes(&log["data"])?)
+        };
+        self.rpc
+            .call("eth_getLogs", &filter)?
+            .as_array()
+            .and_then(|logs| logs.iter().map(one).collect())
+            .ok_or(L1Error::Answer("an inbox's logs"))
+    }
+
     /// The entries of `turn`, which has opened.
     ///
     /// # Errors
@@ -287,33 +390,48 @@ impl Inbox {
             return Ok(Vec::new());
         };
         let first = turn.saturating_sub(HORIZON_TURNS) * TURN_BLOCKS;
-        let address = shown(&self.address);
-        let events: Vec<_> = TOPICS.iter().map(|topic| shown(topic)).collect();
-        let filter = json!([{
-            "address": address,
-            "fromBlock": format!("{:#x}", self.start + first),
-            "toBlock": format!("{:#x}", self.start + last),
-            "topics": [events, shown(&word(turn))],
-        }]);
-        self.rpc
-            .call("eth_getLogs", &filter)?
-            .as_array()
-            .and_then(|logs| {
-                logs.iter()
-                    .map(|log| {
-                        // A node that ignores the filter is not one to follow.
-                        if !log["address"].as_str()?.eq_ignore_ascii_case(&address) {
-                            return None;
-                        }
-                        let topics: Option<Vec<Word>> = log["topics"]
-                            .as_array()?
-                            .iter()
-                            .map(|topic| bytes(topic)?.try_into().ok())
-                            .collect();
-                        Entry::decode(&topics?, &bytes(&log["data"])?)
-                    })
-                    .collect()
-            })
-            .ok_or(L1Error::Answer("an inbox's logs"))
+        self.logs(turn, first, last, &*TOPICS, |_, topics, data| {
+            Entry::decode(topics, data)
+        })
+    }
+
+    /// What was posted in `turn` before the block `head`, and in which block.
+    ///
+    /// # Errors
+    ///
+    /// The node does not answer, or not with an inbox's logs.
+    pub fn posting(&self, turn: u64, head: u64) -> Result<Option<(u64, Posting)>, L1Error> {
+        let opening = turn * TURN_BLOCKS;
+        // The block after the posting's names the beacon block of its blobs.
+        let last = (opening + CLOSING_BLOCKS).min(head).saturating_sub(1);
+        if last <= opening {
+            return Ok(None);
+        }
+        let read = |log: &Value, topics: &[Word], data: &[u8]| {
+            let block = quantity(&log["blockNumber"])?.checked_sub(self.start)?;
+            Some((block, Posting::decode(topics, data)?))
+        };
+        let mut found = self.logs(turn, opening, last, &[*POSTED], read)?;
+        // L1 takes one for each turn.
+        match found.len() {
+            0 | 1 => Ok(found.pop()),
+            _ => Err(L1Error::Answer("one posting for a turn")),
+        }
+    }
+
+    /// The root of the beacon block that carried the block `number`, which is
+    /// not the newest.
+    ///
+    /// # Errors
+    ///
+    /// The node does not answer.
+    pub fn beacon_root(&self, number: u64) -> Result<Word, L1Error> {
+        let next = format!("{:#x}", self.start + number + 1);
+        let block = self
+            .rpc
+            .call("eth_getBlockByNumber", &json!([next, false]))?;
+        bytes(&block["parentBeaconBlockRoot"])
+            .and_then(|root| root.try_into().ok())
+            .ok_or(L1Error::Answer("a block's beacon root"))
     }
 }

@@ -71,7 +71,7 @@ stack against that manifest, (3) expose the gateway to Licio's BFF.
 | A **Sepolia RPC endpoint** | Alchemy / Infura / a public endpoint → `SEPOLIA_RPC_URL` |
 | An **Etherscan API key** (Sepolia) | For `--verify` source-verification → `ETHERSCAN_API_KEY` (one Etherscan v2 key verifies on every chain) |
 | Production **actor addresses** | attestor, sequencer, adjudicator set, and — if BOLD-enabled — the BOLD circuit-breaker/admin and the AMM disaster-recovery multisig signer set. See §4. |
-| An **L1 node of your own** | `knomosis-l1` reads the inbox through it over plain HTTP, and the ledger believes it → `L1_RPC_URL` (§6) |
+| An **L1 node of your own** | `knomosis-l1` reads the inbox through it over plain HTTP, and the ledger believes it → `L1_RPC_URL` (§6).  Its beacon part serves the blobs of posted turns, which are checked → `L1_BEACON_URL` |
 | A **sequencer's key** with ≥ 4.1 test-ETH | It buys the seat (a bond of 4 ETH) and pays for posting → `SEQUENCER_KEY_FILE` (§6) |
 
 Never put a funded private key in a committed file or in shell history for a
@@ -292,10 +292,11 @@ cd runtime && cargo build --release && cd ..
 ```
 
 Then start the stack (host → l1 → event-subscribe → indexer → gateway) with
-an L1 node, `http://host[:port][/path]`:
+an L1 node, `http://host[:port][/path]` for each of its two parts:
 
 ```bash
 L1_RPC_URL=http://localhost:8545 \
+L1_BEACON_URL=http://localhost:5052 \
 MANIFEST=solidity/deployments/sepolia.json \
   ./scripts/knomosis_l2_sepolia_stack.sh
 ```
@@ -311,6 +312,12 @@ node is down for more than a minute, the host answers `Busy`.  It answers
 the same in every turn that your seat does not hold.  A user
 appears on L2 through L1 alone: a deposit gives an address an account and a
 budget, and a queued `replaceKey` sets its key.
+
+**What was posted.**  `knomosis-l1` reads every posted turn back from the
+beacon node, and the ledger corrects its log to it.  So a node without a seat
+follows the ledger from L1 alone.  A beacon node drops a blob after about 18
+days: a node that starts later than that after a posting needs one that keeps
+them longer.
 
 **The seat.**  Whoever holds a turn takes its signed actions and posts them
 to L1.  Buy a seat with the key in `SEQUENCER_KEY_FILE`, a file with the key

@@ -19,6 +19,10 @@ turn's entries from L1's inbox are in the log, because it goes behind
 them.  An action costs the cells it writes,
 whatever the length of the log.
 
+What L1 has finalised of a turn cannot change any more.  Once the server is
+told so it never cuts the log there again, whoever asks, and a file next to
+the log keeps that for a restart.
+
 At each multiple of `keptInterval` the server also saves a snapshot next
 to the log, on a thread of its own.  A restart replays from it, so the
 log's length costs a restart only the reading of the file.  The snapshot
@@ -51,7 +55,7 @@ a kind byte and its body, a reply a status byte and its body; a number is
 8 bytes big-endian unless it says otherwise. -/
 
 /-- The longest request a server reads: more than the longest turn, which
-    has 3,272 slots of 124 bytes.  A longer frame ends the process, for no
+    has 3,272 slots of 128 bytes.  A longer frame ends the process, for no
     client sends one. -/
 def maxRequestBytes : Nat := 512 * 1024
 
@@ -68,14 +72,22 @@ inductive Request where
       The answer is the field elements of its blobs, in hex, without the
       zeros at the end of the last one. -/
   | posting (turn first : Nat)
+  /-- Kind 4: L1 has finalised what it has of every turn before `turn`, so
+      the log keeps its entries of them for good. -/
+  | settle (turn : Nat)
   deriving DecidableEq
 
-/-- The bytes of a posted slot. -/
-def slotLength : Nat := Encoding.slotContentBytes + 1
+/-- The bytes of a posted slot's field elements. -/
+def slotLength : Nat := 32 * Encoding.elementsPerSlot
+
+/-- Read the slot whose elements begin at `off`. -/
+def readSlot (frame : ByteArray) (off : Nat) : Stream :=
+  slotOfElements <| (List.range Encoding.elementsPerSlot).map fun k =>
+    (frame.extract (off + 32 * k) (off + 32 * (k + 1))).data.toList
 
 /-- Read what a turn has before slot `last` from `off` on: runs of posted
-    slots (0, the first slot, a 4-byte count and the slots, the first of them
-    the first of a blob) and entries of
+    slots (0, the first slot, a 4-byte count and the slots' field elements as
+    the blobs have them, the first slot being the first of a blob) and entries of
     the inbox (1, the slot, the account, a 4-byte length and the action in
     its short form), in the order of their slots.  A deposit is an action of
     the bridge's account, as the inbox records it.  Each uses up a unit of
@@ -97,7 +109,7 @@ def readList (frame : ByteArray) (turn last : Nat) :
         let stop := off + 13 + slotLength * count
         if last < first + count ∨ frame.size < stop then none
         else
-          let slots := (List.range count).map fun i => bytes (off + 13 + slotLength * i) slotLength
+          let slots := (List.range count).map fun i => readSlot frame (off + 13 + slotLength * i)
           (postedFrom position 0 slots ++ ·) <$> readList frame turn last fuel (first + count) stop
       else if kind = 1 then
         let account := beToNat frame (off + 9) 8
@@ -128,6 +140,7 @@ def Request.decode (frame : ByteArray) : Option Request :=
       else .follow (arg 0) stop (beToNat frame 13 4) <$>
         readList frame (arg 0) stop (stop + 1) 0 17
     | 3, 12 => some (.posting (arg 0) (beToNat frame 9 4))
+    | 4, 8 => some (.settle (arg 0))
     | _, _ => none
 
 /-- What a request came to.  The status bytes of a submission are the
@@ -231,6 +244,29 @@ def loadHistory (genesis : ExtendedState) (logPath : System.FilePath)
     IO.eprintln s!"warning: snapshot ignored, replaying from genesis: {why}"
     return fresh
 
+/-! ## What is settled -/
+
+/-- The file that says which turns are settled. -/
+def settledPath (logPath : System.FilePath) : System.FilePath :=
+  logPath.toString ++ ".settled"
+
+/-- Its text for the turns before `turn`: the turn, the deployment and the
+    hash of the last entry before it.  They tie it to the log. -/
+def settledText (cfg : RuntimeConfig) (h : History) (turn : Nat) : String :=
+  let count := h.countBefore (turn * Governance.slotsPerTurn)
+  s!"{turn} {HexFormat.bytesHex cfg.deploymentId} {HexFormat.bytesHex (h.prevHashAt count)}\n"
+
+/-- The first turn that is not settled.  A file that is not of this log says
+    nothing. -/
+def loadSettled (cfg : RuntimeConfig) (h : History) (logPath : System.FilePath) : IO Nat := do
+  let path := settledPath logPath
+  if ! (← path.pathExists) then return 0
+  let text ← IO.FS.readFile path
+  let turn := ((text.splitOn " ").head?.bind String.toNat?).getD 0
+  if text = settledText cfg h turn then return turn
+  IO.eprintln s!"warning: {path} ignored, it is not of this log"
+  return 0
+
 /-! ## The server -/
 
 /-- A server's state. -/
@@ -249,6 +285,8 @@ structure Server where
       L1's inbox in the log.  At a start that is not known of the last turn
       the log has, for its writing may have been cut short. -/
   turn    : Nat
+  /-- The first turn that is not settled.  It is never after `turn`. -/
+  settled : Nat
   /-- Until when actions may be submitted into the turn before that one, in
       milliseconds of the monotonic clock. -/
   openTo  : Nat := 0
@@ -281,8 +319,9 @@ def openLog (cfg : RuntimeConfig) (genesis : ExtendedState) (logPath : System.Fi
           policy := cfg.policy, prevHash := history.prevHashAt entries.size
           logIndex := entries.size, next := nextSlot entries.toList, logPath
           deploymentId := cfg.deploymentId }
-      let turn := (entries.back?.elim 0 (·.position)) / Governance.slotsPerTurn
-      return .ok { cfg, history, rs, turn, lock }
+      let settled ← loadSettled cfg history logPath
+      let turn := max settled ((entries.back?.elim 0 (·.position)) / Governance.slotsPerTurn)
+      return .ok { cfg, history, rs, turn, settled, lock }
 
 /-- Save the last kept state with an entry after it, unless it is saved or
     a save is going on. -/
@@ -325,20 +364,35 @@ def agree (old new : Array LogEntry) (count : Nat) : Nat :=
   else count
 termination_by old.size - count
 
+/-- Where the log stands: the turn to send next, the first turn that is not
+    settled and the number of entries. -/
+def standing (sv : Server) : Reply :=
+  .text .ok s!"{sv.turn} {sv.settled} {sv.history.entries.size}"
+
+/-- Settle the turns before `turn`, as far as the log has followed them. -/
+def settle (sv : Server) (turn : Nat) : IO (Server × Reply) := do
+  let turn := min turn sv.turn
+  if turn ≤ sv.settled then return (sv, standing sv)
+  let path := settledPath sv.rs.logPath
+  let partly : System.FilePath := path.toString ++ ".partial"
+  IO.FS.writeFile partly (settledText sv.cfg sv.history turn)
+  IO.FS.rename partly path
+  let sv := { sv with settled := turn }
+  return (sv, standing sv)
+
 /-- Make the log follow what L1 has of `turn` before slot `stop`
     (`History.follow`): cut it where it parts from that, and append what the
     list and the later actions left.  If this is the newest turn, actions
     may be submitted behind `stop` for `lease` seconds more.
 
-    The answer is the turn to send next and the number of entries.  A turn
-    past the one wanted does nothing, so a client that is told of an earlier
-    turn goes on from there, after a restart as well.  Saying the same again
-    only renews the lease. -/
+    The answer is `standing`.  A turn past the one wanted does nothing, so a
+    client that is told of an earlier turn goes on from there, after a
+    restart as well.  Neither does a settled one.  Saying the same again only
+    renews the lease. -/
 def follow (sv : Server) (turn stop lease : Nat) (list : List (Nat × ListEntry)) :
     IO (Server × Reply) := do
-  let answer (sv : Server) : Server × Reply :=
-    (sv, .text .ok s!"{sv.turn} {sv.history.entries.size}")
-  if sv.turn < turn then return answer sv
+  let answer (sv : Server) : Server × Reply := (sv, standing sv)
+  if sv.turn < turn ∨ turn < sv.settled then return answer sv
   let now ← IO.monoMsNow
   let openTo := if sv.turn ≤ turn + 1 then now + lease * 1000 else sv.openTo
   if sv.told = some (turn, stop, list) then return answer { sv with openTo }
@@ -369,6 +423,7 @@ def handle (sv : Server) (frame : ByteArray) : IO (Server × Reply) := do
   | none => return (sv, .text .malformed "unknown request")
   | some (.submit action) => submit sv action
   | some (.follow turn stop lease list) => follow sv turn stop lease list
+  | some (.settle turn) => settle sv turn
   | some (.posting turn first) =>
     match sv.history.posting turn first with
     | some slots =>

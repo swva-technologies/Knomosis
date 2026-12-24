@@ -94,9 +94,9 @@ fn keys_and_budget_come_from_l1() {
 
     // Nothing is open before L1 says so.
     assert_eq!(submit(addr, &freeze(&key, 0)), (3, "NoTurnOpen".to_owned()));
-    let inbox = common::serve(&chain);
-    let poster = Poster::new(&inbox, seat).unwrap();
-    std::thread::spawn(move || follow(&inbox, &socket, Duration::from_millis(50), Some(poster)));
+    let source = common::serve(&chain);
+    let poster = Poster::new(&source.inbox, seat).unwrap();
+    std::thread::spawn(move || follow(&source, &socket, Duration::from_millis(50), Some(poster)));
     let refused = |reason: &str| (1, reason.to_owned());
     let (no_key, no_budget) = (refused("NotAdmissible"), refused("InsufficientBudget"));
     let accepted = (0, String::new());

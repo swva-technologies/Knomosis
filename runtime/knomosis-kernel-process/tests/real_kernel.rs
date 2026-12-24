@@ -16,7 +16,9 @@
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-use knomosis_kernel_process::wire::{FollowRequest, Followed, InboxEntry, Status};
+use knomosis_kernel_process::wire::{
+    FollowRequest, Followed, InboxEntry, PostedSlots, SettleRequest, Status, SLOT_BYTES,
+};
 use knomosis_kernel_process::{KernelCommand, KernelProcess, KernelProcessError, Query};
 
 /// The binary, if it is built.
@@ -68,15 +70,16 @@ fn answers_match_the_subcommand() {
 }
 
 /// The kernel reads a turn as this crate writes it, and runs what L1's inbox
-/// has in it: a deposit to account 9.
+/// has in it: a deposit to account 9.  What was posted behind it holds no
+/// action.  Once the turn is settled it stays.
 #[test]
 fn a_turn_is_followed() {
     let Some(binary) = binary() else { return };
     let dir = tempfile::tempdir().unwrap();
     let kernel = kernel(&binary, &dir.path().join("log"));
-    let turn = FollowRequest {
+    let mut turn = FollowRequest {
         turn: 0,
-        stop: 8,
+        stop: 3272,
         lease: 60,
         entries: vec![InboxEntry {
             slot: 0,
@@ -84,19 +87,22 @@ fn a_turn_is_followed() {
             // Resource 0, account 9, amount 7, deposit 0.
             action: vec![13, 0, 1, 9, 1, 7, 0],
         }],
+        posted: Some(PostedSlots {
+            first: 8,
+            elements: vec![0; 8 * SLOT_BYTES],
+        }),
     };
-    for _ in 0..2 {
-        let reply = kernel.follow(&turn.payload()).unwrap();
+    let stands = |payload: &[u8]| {
+        let reply = kernel.follow(payload).unwrap();
         assert_eq!(reply.status, Status::Ok);
         let followed = Followed::parse(&reply.text).unwrap();
-        assert_eq!(
-            followed,
-            Followed {
-                next: 1,
-                entries: 1
-            }
-        );
-    }
+        (followed.next, followed.settled, followed.entries)
+    };
+    assert_eq!(stands(&turn.payload()), (1, 0, 1));
+    assert_eq!(stands(&turn.payload()), (1, 0, 1));
+    turn.entries.clear();
+    assert_eq!(stands(&SettleRequest { turn: 1 }.payload()), (1, 1, 1));
+    assert_eq!(stands(&turn.payload()), (1, 1, 1));
 }
 
 /// Two writers never share a log; when the first is gone the second may

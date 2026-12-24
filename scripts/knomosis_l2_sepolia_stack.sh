@@ -17,8 +17,8 @@
 #   knomosis-host          (L2 sequencer front-end; writes the event log)
 #   knomosis-l1            (follows the inbox contract; the ledger takes its
 #                           keys, deposits and queued actions from it, and
-#                           opens each turn with them; posts the turns of
-#                           your sequencer's seat)
+#                           opens each turn with them; reads back what was
+#                           posted; posts the turns of your sequencer's seat)
 #   knomosis-event-subscribe (tails the log; serves the SUBSCRIBE stream)
 #   knomosis-indexer       (subscribes; builds the SQLite read model)
 #   knomosis-gateway       (fronts host+subscribe+indexer for Licio; auth on)
@@ -78,6 +78,10 @@ GENESIS_KEYS="${GENESIS_KEYS:-}"
 # The ledger believes it, so run your own.
 L1_RPC_URL="${L1_RPC_URL:-}"
 
+# A beacon node's API, in the same form, for the blobs of posted turns.  They
+# are checked against L1's record, so it can be anybody's.
+L1_BEACON_URL="${L1_BEACON_URL:-}"
+
 # The L1 key, in hex, that holds a sequencer's seat; only its owner may read
 # the file.  Without one the stack follows L1 and takes no signed action.
 SEQUENCER_KEY_FILE="${SEQUENCER_KEY_FILE:-}"
@@ -98,6 +102,7 @@ if [ "${1:-}" = "--help" ] || [ "${1:-}" = "-h" ]; then usage; fi
 # ---------------------------------------------------------------------------
 need jq
 [ -n "${L1_RPC_URL}" ] || die "set L1_RPC_URL to an L1 node: the ledger opens no turn without it" 2
+[ -n "${L1_BEACON_URL}" ] || die "set L1_BEACON_URL to a beacon node: posted turns are read from it" 2
 [ -f "${MANIFEST}" ] || die "manifest not found: ${MANIFEST} (run 'make deploy-sepolia' first)" 2
 [ -x "${KNOMOSIS_BIN}" ] || die "knomosis binary not found/executable: ${KNOMOSIS_BIN} (run 'lake build')" 2
 for b in knomosis-host knomosis-l1 knomosis-event-subscribe knomosis-indexer knomosis-gateway; do
@@ -226,7 +231,7 @@ HOST_ARGS+=("${GENESIS_KEY_ARGS[@]}")
 spawn host "${RUST_BIN_DIR}/knomosis-host" "${HOST_ARGS[@]}"
 wait_tcp "${HOST_ADDR}" || die "host did not open ${HOST_ADDR}"
 
-L1_ARGS=(--l1-rpc "${L1_RPC_URL}" --inbox "${INBOX_ADDR}" --host-socket "${L1_SOCKET}")
+L1_ARGS=(--l1-rpc "${L1_RPC_URL}" --l1-beacon "${L1_BEACON_URL}" --inbox "${INBOX_ADDR}" --host-socket "${L1_SOCKET}")
 if [ -n "${SEQUENCER_KEY_FILE}" ]; then
     L1_ARGS+=(--key-file "${SEQUENCER_KEY_FILE}")
 else
