@@ -1708,7 +1708,6 @@ The indexer's state is the `kv` table under these reserved key prefixes:
 | `u/`   | 10 bytes  | action budget for `actor`              | 32-byte BE integer    |
 | `n/`   | 10 bytes  | next nonce of `actor`                  | 8-byte BE integer     |
 | `k/`   | 10 bytes  | public key of `actor`                  | the key's bytes       |
-| `a/`   | 22 bytes  | account registered for an L1 address   | 8-byte BE actor id    |
 | `r/`   | 10 bytes  | a governed room                        | the kernel's cell value |
 | `p/`   | 18 bytes  | a proposal of a room, `(room, number)` | the kernel's cell value |
 | `e/`   | 10 bytes  | the events of the entry `seq`          | each event behind its 4-byte BE length |

@@ -20,10 +20,12 @@
 //!     is held alive for the WAL;
 //!   * a **mock event stream** ([`crate::mock_events`]) of the same log and
 //!     one more entry, which stays live, so that `GET /v1/events/stream`
-//!     and the reads show an entry that is not final.
+//!     and the reads show an entry that is not final;
+//!   * a **mock L1 node** ([`crate::mock_l1`]) whose inbox has given account 4
+//!     to the address of private key 1.
 //!
-//! [`start`] binds the three mocks, **rewrites** the config's
-//! `host_addr` / `events_addr` / `indexer_db` to point at them, and
+//! [`start`] binds the mocks, **rewrites** the config's `host_addr` /
+//! `events_addr` / `indexer_db` / `accounts` to point at them, and
 //! returns a [`DevProfile`] handle the gateway holds for its lifetime; the
 //! handle's `Drop` stops every mock server and removes the temp directory.
 
@@ -44,12 +46,19 @@ use knomosis_storage::sqlite::SqliteStorage;
 
 use crate::config::Config;
 use crate::mock_events::MockEvents;
+use crate::mock_l1::MockL1;
 
 /// The compressed public key of private key 1, the curve's generator.
 const DEMO_PUBLIC_KEY: [u8; 33] = [
     0x02, 0x79, 0xbe, 0x66, 0x7e, 0xf9, 0xdc, 0xbb, 0xac, 0x55, 0xa0, 0x62, 0x95, 0xce, 0x87, 0x0b,
     0x07, 0x02, 0x9b, 0xfc, 0xdb, 0x2d, 0xce, 0x28, 0xd9, 0x59, 0xf2, 0x81, 0x5b, 0x16, 0xf8, 0x17,
     0x98,
+];
+
+/// The address of private key 1.
+const DEMO_ADDRESS: [u8; 20] = [
+    0x7e, 0x5f, 0x45, 0x52, 0x09, 0x1a, 0x69, 0x12, 0x5d, 0x5d, 0xfc, 0xb7, 0xb8, 0xc2, 0x65, 0x90,
+    0x29, 0x39, 0x5b, 0xdf,
 ];
 
 /// A live handle to the `--dev` mock upstreams.  Dropping it stops every mock
@@ -62,6 +71,8 @@ pub struct DevProfile {
     host: Option<JoinHandle<()>>,
     /// The mock event stream.
     _events: MockEvents,
+    /// The mock L1 node.
+    _l1: MockL1,
     /// The seeded-DB writer handle, held so the WAL stays live for the
     /// gateway's read-only reader (never used directly after seeding).
     _writer: SqliteStorage,
@@ -139,6 +150,10 @@ pub fn start(mut config: Config) -> Result<(Config, DevProfile), DevError> {
     events.settle(last).entry(last + 1, &demo_live_entry());
     config.events_addr = Some(events.addr());
 
+    // 4) The mock L1 node.
+    let l1 = MockL1::start(&[(DEMO_ADDRESS, 4)])?;
+    config.accounts = Some(l1.accounts().clone());
+
     tracing::warn!(
         host = %host_addr,
         events = %events.addr(),
@@ -151,6 +166,7 @@ pub fn start(mut config: Config) -> Result<(Config, DevProfile), DevError> {
             stop,
             host: Some(host),
             _events: events,
+            _l1: l1,
             _writer: writer,
             tempdir,
         },
@@ -282,22 +298,15 @@ fn demo_live_entry() -> Vec<Event> {
 
 #[cfg(test)]
 mod tests {
-    use knomosis_indexer::account::address_key;
     use knomosis_indexer::balance::balance_key;
     use knomosis_indexer::room_view::{proposal_key, room_key};
     use knomosis_storage::sqlite::SqliteStorage;
     use knomosis_storage::storage::Storage;
 
-    use super::start;
+    use super::{start, DEMO_ADDRESS};
     use crate::config::Config;
 
-    /// The address of private key 1.
-    const DEMO_ADDRESS: [u8; 20] = [
-        0x7e, 0x5f, 0x45, 0x52, 0x09, 0x1a, 0x69, 0x12, 0x5d, 0x5d, 0xfc, 0xb7, 0xb8, 0xc2, 0x65,
-        0x90, 0x29, 0x39, 0x5b, 0xdf,
-    ];
-
-    /// `start` stands up all three mocks, rewrites the upstream config, and the
+    /// `start` stands up the mocks, rewrites the upstream config, and the
     /// dropped handle stops them cleanly.
     #[test]
     fn start_rewrites_config_and_seeds() {
@@ -310,12 +319,14 @@ mod tests {
         let db = SqliteStorage::open(config.indexer_db.unwrap()).expect("index opens");
         for key in [
             &balance_key(1, 1)[..],
-            &address_key(&DEMO_ADDRESS)[..],
             &room_key(1)[..],
             &proposal_key(1, 0)[..],
         ] {
             assert!(db.get(key).expect("read").is_some(), "{key:?} indexed");
         }
+        let accounts = config.accounts.expect("mock L1 wired");
+        assert_eq!(accounts.of(&DEMO_ADDRESS).expect("it answers"), Some(4));
+        assert_eq!(accounts.of(&[0xaa; 20]).expect("it answers"), None);
         drop(profile); // stops the mock servers + removes the temp dir
     }
 }

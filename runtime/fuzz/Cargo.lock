@@ -545,6 +545,7 @@ dependencies = [
  "knomosis-event-stream",
  "knomosis-host",
  "knomosis-indexer",
+ "knomosis-l1",
  "knomosis-storage",
  "rustls",
  "serde",

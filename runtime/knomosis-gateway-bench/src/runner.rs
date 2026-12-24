@@ -312,6 +312,7 @@ fn bench_config(fixture: &Fixture, max_connections: usize) -> Config {
         deployment_id: "knx-gw-bench".to_string(),
         host_addr: None,
         events_addr: None,
+        accounts: None,
         auth_token_file: Some(fixture.token_path.clone()),
         rate_limit_rps: 0, // the bench would otherwise self-throttle on one credential
         host_pool_size: 8,

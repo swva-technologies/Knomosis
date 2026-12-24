@@ -101,8 +101,8 @@ fn a_turn_is_posted_until_it_lands() {
     assert!(sent_at(9).is_empty());
 }
 
-/// Nobody drew in the first half of a period, so the poster does, once in
-/// each.
+/// Nobody drew in the first half of a period, so the poster does, and again
+/// every half an hour until it lands.
 #[test]
 fn a_poster_draws_for_the_next_period() {
     let chain = Arc::new(Mutex::new(Chain::default()));
@@ -115,12 +115,14 @@ fn a_poster_draws_for_the_next_period() {
         std::mem::take(&mut chain.lock().unwrap().sent)
     };
     assert!(sent_at(half - 1).is_empty());
-    let draw = |nonce| expected(nonce, call_data("draw()", &[]), &[], 0);
-    assert_eq!(sent_at(half), [draw(0)]);
-    assert!(sent_at(half + 9).is_empty());
+    let draw = |nonce, doublings| expected(nonce, call_data("draw()", &[]), &[], doublings);
+    assert_eq!(sent_at(half), [draw(0, 0)]);
+    assert!(sent_at(half + 149).is_empty());
+    assert_eq!(sent_at(half + 150), [draw(0, 1)]);
+    assert_eq!(sent_at(2 * half - 1), [draw(0, 5)]);
     // The same call is due again in the next period.
     chain.lock().unwrap().nonce = 1;
-    assert_eq!(sent_at(3 * half), [draw(1)]);
+    assert_eq!(sent_at(3 * half), [draw(1, 0)]);
     chain.lock().unwrap().drawn = true;
     assert!(sent_at(5 * half).is_empty());
 }

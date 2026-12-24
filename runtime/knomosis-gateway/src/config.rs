@@ -13,6 +13,9 @@
 use std::net::SocketAddr;
 use std::path::PathBuf;
 
+use knomosis_l1::inbox::{read_address, Accounts};
+use knomosis_l1::rpc::Rpc;
+
 /// Default HTTP listen address — loopback-safe per §9.2 (the gateway
 /// sits behind the BFF / an L7 edge; it is not bound to `0.0.0.0` by
 /// default).
@@ -52,6 +55,12 @@ pub const HOST_ADDR_ENV: &str = "KNX_GW_HOST_ADDR";
 
 /// Environment variable mirroring `--events-addr`.
 pub const EVENTS_ADDR_ENV: &str = "KNX_GW_EVENTS_ADDR";
+
+/// Environment variable mirroring `--l1-rpc`.
+pub const L1_RPC_ENV: &str = "KNX_GW_L1_RPC";
+
+/// Environment variable mirroring `--inbox`.
+pub const INBOX_ENV: &str = "KNX_GW_INBOX";
 
 /// Environment variable mirroring `--auth-token-file`.  Only the file
 /// *path* comes from the flag / env; the token *values* live in the file
@@ -200,6 +209,11 @@ OPTIONS:
                        entry as soon as it has run; without it they show
                        only what is final.  Requires --indexer-db
                        (env KNX_GW_EVENTS_ADDR) [default: unset]
+    --l1-rpc <URL>     An L1 node's JSON-RPC, http:// only.  It says which
+                       account an address has.  Requires --inbox
+                       (env KNX_GW_L1_RPC) [default: unset]
+    --inbox <ADDRESS>  The KnomosisInbox contract.  Requires --l1-rpc
+                       (env KNX_GW_INBOX) [default: unset]
     --auth-token-file <PATH>
                        File of bearer service tokens (one per line) for
                        the fail-closed auth gate; when unset, every
@@ -267,10 +281,11 @@ OPTIONS:
                        (env KNX_GW_CORS_ORIGIN) [default: off]
     --log-format <FMT> Structured-log format: one of json|text
                        (env KNX_GW_LOG_FORMAT) [default: json]
-    --dev              Run against in-process MOCK upstreams (a mock host, an
-                       in-memory event generator, and a seeded temp indexer DB)
+    --dev              Run against in-process MOCK upstreams (a mock host with
+                       an event stream, a seeded temp indexer DB and an L1 node)
                        so the BFF can iterate with no full Knomosis stack.
-                       Overrides --host-addr/--events-addr/--indexer-db
+                       Overrides --host-addr/--events-addr/--indexer-db/
+                       --l1-rpc/--inbox
                        (env KNX_GW_DEV) [default: off]
     -h, --help         Print this help and exit
     -V, --version      Print version and exit
@@ -422,6 +437,9 @@ pub struct Config {
     /// over the indexer's database come from.  `None` (the default) serves
     /// what is final alone.  Requires `indexer_db`.
     pub events_addr: Option<SocketAddr>,
+    /// Where L1 says which account an address has (`--l1-rpc`, `--inbox`).
+    /// `None` (the default) answers `/v1/addresses/{address}` with `503`.
+    pub accounts: Option<Accounts>,
     /// Path to the bearer-token file (`--auth-token-file`), one service
     /// token per line.  `None` (the default) configures **no** tokens,
     /// which is **fail-closed**: every non-exempt request is then denied
@@ -529,6 +547,7 @@ impl Config {
                 reason: "requires --indexer-db, which the live entries are shown over".to_string(),
             });
         }
+        let accounts = resolve_accounts(raw.l1_rpc, raw.inbox)?;
         let auth_token_file = raw
             .auth_token_file
             .or_else(|| std::env::var(AUTH_TOKEN_FILE_ENV).ok())
@@ -570,6 +589,7 @@ impl Config {
             deployment_id,
             host_addr,
             events_addr,
+            accounts,
             auth_token_file,
             rate_limit_rps,
             host_pool_size,
@@ -601,6 +621,7 @@ impl Config {
             deployment_id: String::new(),
             host_addr: None,
             events_addr: None,
+            accounts: None,
             auth_token_file: None,
             rate_limit_rps: 0,
             host_pool_size: 8,
@@ -1040,6 +1061,30 @@ fn parse_optional_socket_addr_flag(
     }
 }
 
+/// Resolve `--l1-rpc` and `--inbox`, which go together: CLI value > env var.
+fn resolve_accounts(
+    l1_rpc: Option<String>,
+    inbox: Option<String>,
+) -> Result<Option<Accounts>, ConfigError> {
+    let invalid = |flag: &str, value: &str, reason: &str| ConfigError::InvalidValue {
+        flag: flag.to_string(),
+        value: value.to_string(),
+        reason: reason.to_string(),
+    };
+    let l1_rpc = l1_rpc.or_else(|| std::env::var(L1_RPC_ENV).ok());
+    let inbox = inbox.or_else(|| std::env::var(INBOX_ENV).ok());
+    match (l1_rpc, inbox) {
+        (None, None) => Ok(None),
+        (Some(url), None) => Err(invalid("--l1-rpc", &url, "requires --inbox")),
+        (None, Some(inbox)) => Err(invalid("--inbox", &inbox, "requires --l1-rpc")),
+        (Some(url), Some(address)) => Ok(Some(Accounts {
+            rpc: Rpc::new(&url).map_err(|e| invalid("--l1-rpc", &url, &e.to_string()))?,
+            inbox: read_address(&address)
+                .ok_or_else(|| invalid("--inbox", &address, "not an address"))?,
+        })),
+    }
+}
+
 /// The raw, unresolved CLI strings collected from argv, before the
 /// environment fallback + type validation that [`Config::parse`]
 /// applies.  Splitting the argv scan out of `parse` keeps each step a
@@ -1054,6 +1099,8 @@ struct RawArgs {
     deployment_id: Option<String>,
     host_addr: Option<String>,
     events_addr: Option<String>,
+    l1_rpc: Option<String>,
+    inbox: Option<String>,
     auth_token_file: Option<String>,
     rate_limit_rps: Option<String>,
     host_pool_size: Option<String>,
@@ -1103,6 +1150,8 @@ impl RawArgs {
                 "--events-addr" => {
                     raw.events_addr = Some(take_value(args, &mut i, "--events-addr")?);
                 }
+                "--l1-rpc" => raw.l1_rpc = Some(take_value(args, &mut i, "--l1-rpc")?),
+                "--inbox" => raw.inbox = Some(take_value(args, &mut i, "--inbox")?),
                 "--auth-token-file" => {
                     raw.auth_token_file = Some(take_value(args, &mut i, "--auth-token-file")?);
                 }
@@ -1404,6 +1453,28 @@ mod tests {
                 Config::parse(&argv(bad)),
                 Err(ConfigError::InvalidValue { .. })
             ));
+        }
+    }
+
+    /// `--l1-rpc` and `--inbox` come together, and are a URL and an address.
+    #[test]
+    fn accounts_need_a_node_and_the_inbox() {
+        std::env::remove_var(super::L1_RPC_ENV);
+        std::env::remove_var(super::INBOX_ENV);
+        let parse = |args: &[&str]| Config::parse(&argv(args)).map(|config| config.accounts);
+        let (node, inbox) = ("http://127.0.0.1:8545", "ab".repeat(20));
+        assert_eq!(parse(&[]).unwrap(), None);
+        let accounts = parse(&["--l1-rpc", node, "--inbox", &inbox])
+            .unwrap()
+            .unwrap();
+        assert_eq!(accounts.inbox, [0xab; 20]);
+        for bad in [
+            &["--l1-rpc", node][..],
+            &["--inbox", &inbox],
+            &["--l1-rpc", "https://a", "--inbox", &inbox],
+            &["--l1-rpc", node, "--inbox", "0xab"],
+        ] {
+            assert!(matches!(parse(bad), Err(ConfigError::InvalidValue { .. })));
         }
     }
 

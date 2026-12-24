@@ -28,7 +28,9 @@ use host::{freeze, production_binary, replace_key, start, submit_when_open, ACCO
 use knomosis_action::key::ActionKey;
 use knomosis_kernel_process::{KernelProcess, Query};
 use knomosis_l1::follower::{follow, Source};
-use knomosis_l1::inbox::{call_data, word, Address, Inbox, PERIOD_TURNS, TURN_BLOCKS, TURN_SLOTS};
+use knomosis_l1::inbox::{
+    call_data, word, Accounts, Address, Inbox, PERIOD_TURNS, TURN_BLOCKS, TURN_SLOTS,
+};
 use knomosis_l1::poster::Poster;
 use knomosis_l1::rpc::{Beacon, L1Error, Rpc};
 use serde_json::{json, Value};
@@ -169,11 +171,12 @@ fn a_seat_posts_its_turns() {
     );
     enqueue.extend(action);
     send(&node, user, contract("KnomosisInbox"), &enqueue, 1);
-    let mut account = [0; 32];
-    account[12..].copy_from_slice(&user);
-    let account_of = call_data("accountOf(address)", &[account]);
-    let call = json!([{"to": at, "data": hex(&account_of)}, "latest"]);
-    assert_eq!(node.call("eth_call", &call).unwrap(), hex(&word(ACCOUNT)));
+    let accounts = Accounts {
+        rpc: node.clone(),
+        inbox: address,
+    };
+    assert_eq!(accounts.of(&user).unwrap(), Some(ACCOUNT));
+    assert_eq!(accounts.of(&[0xB8; 20]).unwrap(), None);
     let half = u64::try_from(ETHER / 2).unwrap();
     let deposit = call_data(
         "depositETHWithFee(uint256,uint16)",

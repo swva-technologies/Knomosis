@@ -163,6 +163,7 @@ fn start_harness_cfg(
         deployment_id: "knx-integration".to_string(),
         host_addr,
         events_addr,
+        accounts: None,
         auth_token_file: Some(token_path),
         rate_limit_rps,
         host_pool_size: 8,

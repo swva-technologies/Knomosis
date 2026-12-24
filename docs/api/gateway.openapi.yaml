@@ -147,11 +147,12 @@ paths:
     get:
       tags: [state]
       operationId: getAccountByAddress
-      summary: Find the account registered for an L1 address.
+      summary: Find the account of an L1 address.
       description: |
         What a wallet asks first: which account is mine, whose signatures does it
-        accept now, and which nonce comes next. 404 until a registration for the
-        address has reached the ledger.
+        accept now, and which nonce comes next. L1's inbox gives an address its
+        account with its first deposit or queued action, so the gateway asks L1.
+        404 until then, and 503 while L1 does not answer.
       parameters:
         - $ref: '#/components/parameters/Address'
       responses:
@@ -545,7 +546,7 @@ components:
       name: actorId
       in: path
       required: true
-      description: Account number. `/addresses/{address}` finds the one registered for an L1 address.
+      description: Account number. `/addresses/{address}` finds the one of an L1 address.
       schema: { $ref: '#/components/schemas/ActorId' }
     Address:
       name: address
@@ -868,8 +869,8 @@ components:
         signerAddress:
           description: >-
             The address whose signatures the account accepts now; null while
-            it has no key. It differs from the address the account was
-            registered for after a key replacement.
+            it has no key. It need not be the address the account belongs to,
+            whose owner can have any key sign for it.
           oneOf:
             - $ref: '#/components/schemas/Address'
             - type: "null"

@@ -75,6 +75,7 @@ pub mod http;
 pub mod index;
 pub mod logging;
 pub mod mock_events;
+pub mod mock_l1;
 pub mod observability;
 pub mod problem;
 pub mod rate_limit;

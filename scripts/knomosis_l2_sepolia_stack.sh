@@ -250,6 +250,8 @@ GW_ARGS=(
     --host-addr "${HOST_ADDR}"
     --events-addr "${EVENTS_ADDR}"
     --indexer-db "${INDEXER_DB}"
+    --l1-rpc "${L1_RPC_URL}"
+    --inbox "${INBOX_ADDR}"
     --auth-token-file "${TOKEN_FILE}"
     --deployment-id "${DEPLOYMENT_ID}"
     --action-cost "${ACTION_COST}"

@@ -36,6 +36,11 @@ use crate::transaction::{Fees, Transaction};
 /// fees.  A node takes a replacement with blobs only at twice every fee.
 const PATIENCE_BLOCKS: u64 = 3;
 
+/// How many blocks a draw gets before it is sent again with twice the fees,
+/// in case the node has dropped it: half an hour.  It has three hours to land,
+/// so its fees grow by 32 at most.
+const DRAW_PATIENCE_BLOCKS: u64 = 5 * TURN_BLOCKS;
+
 /// Bytes of a segment's field elements: 8 slots of 4.
 const SEGMENT_BYTES: usize = 8 * 4 * 32;
 
@@ -167,9 +172,12 @@ impl Poster {
         }
         let period_blocks = PERIOD_TURNS * TURN_BLOCKS;
         let next = head / period_blocks + 1;
-        if head % period_blocks >= period_blocks / 2 && inbox.draw(next)? == [0; 32] {
-            // It has hours to land, so its fees stay as they are.
-            self.send(inbox, Due::Draw(next), call_data("draw()", &[]), &[], 0)?;
+        let late = head % period_blocks;
+        if late >= period_blocks / 2 && inbox.draw(next)? == [0; 32] {
+            let doublings = (late - period_blocks / 2) / DRAW_PATIENCE_BLOCKS;
+            let doublings = doublings.try_into().unwrap_or(0);
+            let call = call_data("draw()", &[]);
+            self.send(inbox, Due::Draw(next), call, &[], doublings)?;
         }
         Ok(())
     }

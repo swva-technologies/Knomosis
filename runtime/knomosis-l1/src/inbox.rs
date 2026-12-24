@@ -257,6 +257,40 @@ fn address(word: Word) -> Option<Address> {
         .then(|| low.try_into().ok())?
 }
 
+/// Reads an address's 40 hex digits, with or without `0x`.
+#[must_use]
+pub fn read_address(text: &str) -> Option<Address> {
+    hex::decode(text.strip_prefix("0x").unwrap_or(text))
+        .ok()?
+        .try_into()
+        .ok()
+}
+
+/// Which account L1's inbox has given an address.  Nothing on L2 says it: the
+/// owner can have any key sign for the account.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct Accounts {
+    /// The node to ask.
+    pub rpc: Rpc,
+    /// The inbox.
+    pub inbox: Address,
+}
+
+impl Accounts {
+    /// The account of `owner`, or `None` while it has none.
+    ///
+    /// # Errors
+    ///
+    /// The node does not answer.
+    pub fn of(&self, owner: &Address) -> Result<Option<u64>, L1Error> {
+        let mut argument = [0; 32];
+        argument[12..].copy_from_slice(owner);
+        let account = view(&self.rpc, &self.inbox, "accountOf(address)", &[argument])?;
+        let account = number(&account).ok_or(L1Error::Answer("an account"))?;
+        Ok(Some(account).filter(|account| *account != 0))
+    }
+}
+
 impl Inbox {
     /// The inbox at `address`.
     ///

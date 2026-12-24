@@ -52,6 +52,7 @@ knomosis-indexer = { path = "../knomosis-indexer" }
 # the submit client's frames; the stream crate the event client.
 knomosis-host = { path = "../knomosis-host" }
 knomosis-event-stream = { path = "../knomosis-event-stream" }
+knomosis-l1 = { path = "../knomosis-l1" }
 # Native in-process TLS termination (G4.2) AND the gateway's own HTTP/1.1
 # stack: the workspace-pinned rustls 0.23 (TLS 1.3, the `ring` backend) — the
 # SAME audited stack `knomosis-host` uses.  The gateway owns its whole HTTP

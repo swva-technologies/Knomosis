@@ -10,6 +10,7 @@
 use std::path::{Path, PathBuf};
 
 use knomosis_cli_common::exit::OperatorExitCode;
+use knomosis_l1::inbox::read_address;
 
 const USAGE: &str = "\
 knomosis-l1: tells the ledger what L1 has of each turn
@@ -67,14 +68,10 @@ fn parse(mut args: impl Iterator<Item = String>) -> Result<Command, String> {
     else {
         return Err("only --key-file can be left out".to_owned());
     };
-    let address = hex::decode(inbox.strip_prefix("0x").unwrap_or(&inbox));
     Ok(Command::Follow {
         l1_rpc,
         l1_beacon,
-        inbox: address
-            .ok()
-            .and_then(|bytes| bytes.try_into().ok())
-            .ok_or(format!("not an address: {inbox}"))?,
+        inbox: read_address(&inbox).ok_or(format!("not an address: {inbox}"))?,
         host_socket: host_socket.into(),
         key_file: key_file.map(PathBuf::from),
     })

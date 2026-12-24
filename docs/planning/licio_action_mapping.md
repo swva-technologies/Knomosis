@@ -30,7 +30,7 @@ payouts work this way since LI.2; the other three follow in GL.7.
 
 | Licio value | Ledger value | Who keeps the mapping |
 |---|---|---|
-| Wallet address (`actor` in the binding) | `ActorId`, bound to the wallet's key by `registerIdentity` | the ledger (identity registry); the gateway's `/v1/addresses/{address}` answers it |
+| Wallet address (`actor` in the binding) | `ActorId`, which L1 gives the address with its first deposit or queued action | `KnomosisInbox.accountOf` on L1; the gateway's `/v1/addresses/{address}` asks it |
 | User id (`incomingUserId`, `outgoingUserId`) | the `ActorId` of the user's registered wallet | Licio.  Identity stays in Licio (plan §9.6): the ledger never sees a user id or any personal data |
 | Room id | a room id in the governance state (GL.1a), below `2^63`, whose record holds the registrar, steward, charter hash and voting rules | the ledger; Licio stores the ledger's number per treasury |
 | Room treasury (`treasuryId`) | account `2^63 + room`, which no law can write a key for (GL.3) | the ledger |

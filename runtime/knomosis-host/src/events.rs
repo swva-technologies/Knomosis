@@ -248,7 +248,7 @@ impl<L: Log> Source<L> {
                 }
             }
             from = EventsRequest::Behind(batch.point(shown));
-            let reached = batch.all || shown < batch.entries.len() || batch.settled <= sent;
+            let reached = batch.all || shown < batch.entries.len();
             if reached && marked != Some(batch.settled) {
                 marked = Some(batch.settled);
                 *firm = batch.settled;
@@ -531,6 +531,18 @@ mod tests {
                 last(9),
             ]
         );
+    }
+
+    /// Whoever builds anew what it shows waits for the first final mark, so
+    /// that comes behind the last entry, however many there are.
+    #[test]
+    fn the_first_final_mark_comes_behind_every_entry() {
+        let long: Vec<_> = (0..200u8).map(|byte| (u64::from(byte), byte)).collect();
+        for settled in [0, 3, 200] {
+            let frames = stream(&source(&[(&long, settled)]), Scope::Live, 0);
+            assert_eq!(frames.len(), 201);
+            assert_eq!(frames[200], Frame::Final { seq: settled });
+        }
     }
 
     #[test]

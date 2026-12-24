@@ -37,9 +37,10 @@ are not final yet, both in memory).
                        knomosis-indexer ── SQLite, read only ─┘
 ```
 
-Three upstreams: the **host** (submit, loopback plaintext), its **event
-stream** (TCP), and the **indexer SQLite file** (read-only, **same host** —
-WAL shared memory is host-local).
+Four upstreams: the **host** (submit, loopback plaintext), its **event
+stream** (TCP), the **indexer SQLite file** (read-only, **same host** —
+WAL shared memory is host-local), and an **L1 node** (plain HTTP), whose
+`KnomosisInbox` says which account an address has.
 
 The indexer stores what is final.  The gateway puts the entries after that
 over it, as the event stream brings them, and answers from both.  Every answer
@@ -62,7 +63,7 @@ says up to which entry it goes (`seq`) and up to which it is final
 | `GET /healthz` | Liveness (always `200` while the process runs). | exempt |
 | `GET /readyz` | Readiness: probes each configured upstream. | exempt |
 | `GET /v1/info` | Deployment + protocol metadata + the config echo. | required |
-| `GET /v1/addresses/{address}`, `GET /v1/actors/{id}` | An account: its signer address and next nonce. | required |
+| `GET /v1/addresses/{address}`, `GET /v1/actors/{id}` | An account: its signer address and next nonce.  L1's inbox says which account an address has. | required |
 | `GET /v1/rooms/{room}[/proposals/{proposal}]` | A governed room; a proposal and its tally. | required |
 | `GET /v1/actors/{id}/balances[/{resource}]` | Balance view(s). | required |
 | `GET /v1/actors/{id}/budget` | The actor's prepaid action budget. | required |
@@ -94,6 +95,7 @@ Secrets (the auth token file) are passed **by path, never argv/env value**.
 | `--host-pool-size` / `--host-max-inflight` | `8` / = pool | Persistent host connections / concurrent-checkout cap. |
 | `--request-deadline-ms` | `5000` | Per-operation host connect/read/write timeout on the submit path (each of the three operations gets the full value, so a worst-case submit can take up to ~3×). |
 | `--events-addr` (`…_EVENTS_ADDR`) | unset → answers end at what is final, `/v1/events/stream` is `503` | The host's `--events-listen` address.  **Requires `--indexer-db`.** |
+| `--l1-rpc` / `--inbox` (`…_L1_RPC` / `…_INBOX`) | unset → `/v1/addresses/{address}` is `503` | An L1 node's JSON-RPC (`http://` only) and the `KnomosisInbox` contract, which gives each address its account.  They go together. |
 | `--auth-token-file` (`…_AUTH_TOKEN_FILE`) | unset → **fail-closed** | Bearer token(s), one per line.  Must **not** be world-readable. |
 | `--rate-limit-rps` (`…_RATE_LIMIT_RPS`) | `100` (`0`=off) | Per-credential token-bucket cap → `429` + `Retry-After`. |
 | `--idempotency-ttl-secs` | `120` (`0`=off) | `Idempotency-Key` response-cache TTL.  Entries are scoped per credential AND bound to a SHA-256 of the request body: a genuine retry replays, a key reused for different bytes is `422` (§8). |
@@ -107,7 +109,7 @@ Secrets (the auth token file) are passed **by path, never argv/env value**.
 | `--sse-write-timeout-ms` (`…_SSE_WRITE_TIMEOUT_MS`) | `30000` | Per-record SSE write deadline; a record/heartbeat write that blocks longer (a stalled browser) drops the stream.  Honoured on **both** transports (each owns its socket). |
 | `--cors-origin` (`…_CORS_ORIGIN`) | unset → no CORS | Browser CORS allowlist: an exact origin, a comma-separated list, or `*`.  Enables the OPTIONS preflight + `Access-Control-*` decoration.  Leave unset for a server-side BFF caller. |
 | `--log-format` (`…_LOG_FORMAT`) | `json` | Structured-log format: `json` (machine-readable, the default the log-based metrics consume) or `text` (human-readable). |
-| `--dev` (`…_DEV`) | off | Run against **in-process mock upstreams** (a mock host with an event stream + a seeded read-only indexer DB).  **Development only** — overrides `--host-addr` / `--events-addr` / `--indexer-db`; never use in production. |
+| `--dev` (`…_DEV`) | off | Run against **in-process mock upstreams** (a mock host with an event stream, a seeded read-only indexer DB and a mock L1 node).  **Development only** — overrides `--host-addr` / `--events-addr` / `--indexer-db` / `--l1-rpc` / `--inbox`; never use in production. |
 
 ---
 
