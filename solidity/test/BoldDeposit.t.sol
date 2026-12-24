@@ -5,7 +5,6 @@ import {Test} from "forge-std/Test.sol";
 import {Vm} from "forge-std/Vm.sol";
 
 import {KnomosisBridge} from "src/contracts/KnomosisBridge.sol";
-import {SmtVerifier} from "src/lib/SmtVerifier.sol";
 import {BoldTestSupport} from "test/utils/BoldTestSupport.sol";
 import {DepositEventDecoder} from "test/utils/DepositEventDecoder.sol";
 import {
@@ -15,7 +14,8 @@ import {
     RevertingSymbolBold,
     ReturnsFalseBold
 } from "test/utils/MockBold.sol";
-import {WithdrawalFlowHarness} from "test/utils/WithdrawalFlowHarness.sol";
+import {SmtMultiVerifier} from "src/lib/SmtMultiVerifier.sol";
+import {SettledWithdrawal} from "test/utils/SettledWithdrawal.sol";
 import {freeInbox} from "./utils/FreeInbox.sol";
 
 /// @title BoldDepositTest
@@ -28,14 +28,11 @@ import {freeInbox} from "./utils/FreeInbox.sol";
 ///         placed there with `vm.etch` before each deployment.  The etch
 ///         copies runtime code and resets storage, hence `MockBold`'s
 ///         `pure` `symbol()` and the mint after it.
-contract BoldDepositTest is Test, DepositEventDecoder, WithdrawalFlowHarness, BoldTestSupport {
+contract BoldDepositTest is Test, DepositEventDecoder, SettledWithdrawal, BoldTestSupport {
     address private alice = address(0xA1);
 
     /// @dev Mirror of `KnomosisBridge.RESOURCE_ID_BOLD`.
     uint64 private constant RESOURCE_BOLD = 1;
-
-    /// @dev Attestor key for the withdrawal test, which signs a root.
-    uint256 private constant ATTESTOR_PK = 0xA77E5709;
 
     /// @dev The roles a BOLD-enabled deployment requires.  The circuit
     ///      breaker's own suite is `BoldCircuitBreaker.t.sol`.
@@ -59,7 +56,7 @@ contract BoldDepositTest is Test, DepositEventDecoder, WithdrawalFlowHarness, Bo
         return new KnomosisBridge(
             KnomosisBridge.ConstructorArgs({
                 knomosisVersionTag: keccak256("knomosis-bold-deposit-test"),
-                attestor: vm.addr(ATTESTOR_PK),
+                attestor: address(0xA77E57),
                 disputeVerifier: address(0xDEAD),
                 sequencerStake: address(0xBEEF),
                 migration: address(0),
@@ -462,60 +459,30 @@ contract BoldDepositTest is Test, DepositEventDecoder, WithdrawalFlowHarness, Bo
     // End-to-end deposit -> escrow -> withdraw lifecycle
     // ------------------------------------------------------------------
 
-    /// @notice Full BOLD lifecycle: a BOLD deposit escrows BOLD
-    ///         in the bridge, the sequencer's attested state root carries
-    ///         a BOLD withdrawal leaf, and after finalisation
-    ///         `withdrawWithProof` pays the recipient the BOLD out of the
-    ///         auto-bound `(RESOURCE_ID_BOLD -> BOLD_TOKEN_ADDRESS)` slot.
-    ///         Proves the withdrawal side resolves BOLD correctly (closing
-    ///         the deposit/withdraw symmetry) and that a redeemed leaf
-    ///         cannot be replayed.
+    /// @notice A BOLD deposit is held by the bridge, a period settles with a
+    ///         withdrawal of BOLD, and `withdrawWithProof` pays it once.
     function test_e2e_boldDepositThenWithdraw() public {
         KnomosisBridge bridge = _deployToken(BOLD);
         // The auto-bound resource map is what makes BOLD withdrawals work.
         assertEq(bridge.resourceToken(RESOURCE_BOLD), BOLD, "BOLD auto-bound at id 1");
-
-        // (1) Deposit: alice bridges 1 BOLD -> 1 BOLD escrowed.
         _mintApprove(bridge, alice, 1 ether);
         _deposit(bridge, 1 ether, 0);
-        assertEq(MockBold(BOLD).balanceOf(address(bridge)), 1 ether, "bridge escrowed 1 BOLD");
+        assertEq(MockBold(BOLD).balanceOf(address(bridge)), 1 ether, "bridge holds 1 BOLD");
         assertEq(bridge.totalLockedValue(), 1 ether, "TVL == deposit");
 
-        // (2) Build a BOLD withdrawal leaf (resourceId 1) for `recipient`,
-        //     with the canonical all-empty (default-sibling) proof at SMT
-        //     index 0, and compute its root.
         address recipient = address(0xBEEFCAFE);
-        uint64 wAmount = 400_000;
-        uint64 idx = 0;
-        bytes memory leaf = _encodeWithdrawalLeaf(
-            // l2LogIndex DELIBERATELY differs from the tree position: the
-            // two counters diverge in production, and the L1 used to
-            // bind the proof index to this one.
-            RESOURCE_BOLD, recipient, wAmount, idx + 7, idx);
-        bytes[] memory siblings = SmtVerifier.emptyProofSiblings();
-        bytes32 root = SmtVerifier.recomputeRoot(uint256(idx), leaf, siblings);
+        uint256 amount = 400_000;
+        (
+            uint256 period,
+            KnomosisBridge.PendingWithdrawal memory wd,
+            SmtMultiVerifier.Proof memory proof
+        ) = _settleWithdrawal(bridge, RESOURCE_BOLD, recipient, amount, 0);
+        bridge.withdrawWithProof(period, wd, proof);
+        assertEq(MockBold(BOLD).balanceOf(recipient), amount, "recipient has the BOLD");
+        assertEq(MockBold(BOLD).balanceOf(address(bridge)), 1 ether - amount, "bridge paid it");
+        assertEq(bridge.totalLockedValue(), 1 ether - amount, "TVL debited by withdrawal");
 
-        // (3) Attestor submits the state root (any caller; the signature is
-        //     what's checked), then the dispute window elapses.
-        uint64 atLogIndexHigh = 1;
-        bridge.submitStateRoot(root, atLogIndexHigh, _signStateRootAs(ATTESTOR_PK, bridge, root, atLogIndexHigh));
-        vm.roll(vm.getBlockNumber() + 100); // == disputeWindowBlocks
-        assertTrue(bridge.isStateRootFinalised(atLogIndexHigh), "state root finalised");
-
-        // (4) Redeem: recipient receives `wAmount` BOLD; bridge + TVL debit.
-        bytes memory proofBlob = _encodeWithdrawalProof(leaf, idx, siblings);
-        assertEq(MockBold(BOLD).balanceOf(recipient), 0, "recipient starts with no BOLD");
-        bridge.withdrawWithProof(atLogIndexHigh, proofBlob, leaf);
-        assertEq(MockBold(BOLD).balanceOf(recipient), wAmount, "recipient redeemed BOLD");
-        assertEq(
-            MockBold(BOLD).balanceOf(address(bridge)),
-            1 ether - wAmount,
-            "bridge BOLD debited by withdrawal"
-        );
-        assertEq(bridge.totalLockedValue(), 1 ether - wAmount, "TVL debited by withdrawal");
-
-        // (5) Replay of the same leaf is rejected.
         vm.expectRevert(KnomosisBridge.AlreadyRedeemed.selector);
-        bridge.withdrawWithProof(atLogIndexHigh, proofBlob, leaf);
+        bridge.withdrawWithProof(period, wd, proof);
     }
 }

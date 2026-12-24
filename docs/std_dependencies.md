@@ -249,9 +249,6 @@ respective module headers and not re-tabulated here:
   `Std.TreeMap` instances for `consumed : DepositId → DepositRecord`
   and `pending : WithdrawalId → PendingWithdrawal`.  Both keyed on
   `Nat` with the default `compare`.
-* **Ethereum Workstream D (`Bridge/WithdrawalRoot.lean`)** — adds
-  `Vector ByteArray smtHeight` (Lean core) for fixed-length sibling
-  paths.  No new `Std.TreeMap` surface.
 * **Ethereum Workstream F (cross-stack verification)** — pure
   `Test/` infrastructure: adds JSON-fixture I/O via
   `Lean.Json` (Lean core, not `Std`) and parametric per-fixture
@@ -433,8 +430,6 @@ lemmas beyond what is documented in "Later phases
   * `Bridge/State.lean` — `Std.TreeMap` over
     `DepositId = Nat` (consumed) and
     `WithdrawalId = Nat` (pending).
-  * `Bridge/WithdrawalRoot.lean` — `Vector ByteArray smtHeight`
-    (Lean core, not `Std.TreeMap`).
   * `Bridge/Eip712.lean` — pure byte-arithmetic; no `Std.TreeMap`.
   * `Bridge/BridgeActor.lean` /
     `Bridge/Admissible.lean` /

@@ -24,7 +24,7 @@ package knomosis where
   -- Lockstep with the Rust workspace version
   -- (`runtime/Cargo.toml`'s `[workspace.package] version`).  Bumped
   -- on every PR per the patch-version-bump policy in `CLAUDE.md`.
-  version := v!"0.14.48"
+  version := v!"0.14.49"
   -- Per-package Lean options.  Phase 0's hygiene gate:
   --
   -- * `autoImplicit := false` — every universe / type variable must
@@ -180,7 +180,7 @@ lean_exe Tests where
 
 /-- The Phase-5 `knomosis` runtime executable (WU 5.1).  Multiplexes
     the runtime subcommands (`info`, `serve`, `replay`, `bootstrap`,
-    `snapshot`, `withdrawal-proof` and `replay-up-to`) against an
+    `snapshot` and `replay-up-to`) against an
     append-only log file at the path supplied on the command line.  See `Main.lean` for the
     dispatcher and `docs/abi.md` for the on-disk byte layouts. -/
 @[default_target]

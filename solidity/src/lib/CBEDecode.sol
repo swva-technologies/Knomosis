@@ -4,9 +4,7 @@ pragma solidity ^0.8.36;
 /// @title CBEDecode
 /// @notice Byte-level decoder for the **Knomosis Binary Encoding** (CBE)
 ///         format defined in `LegalKernel/Encoding/CBOR.lean`.
-///         Implements the Solidity-side mirror used by
-///         `KnomosisBridge.withdrawWithProof` and the
-///         `KnomosisDisputeVerifier` per-claim verifiers.
+///         Implements the Solidity-side mirror.
 ///
 /// @dev    Per the integration plan §9.2.1, this library MUST decode
 ///         byte sequences identically to Lean's
@@ -53,7 +51,6 @@ library CBEDecode {
     uint8 internal constant TAG_BYTES = 0x02;
     uint8 internal constant TAG_TEXT = 0x03;
     uint8 internal constant TAG_ARRAY = 0x04;
-    uint8 internal constant TAG_MAP = 0x05;
 
     /// @notice Length of a CBE uint head: 1 type byte + 8 LE value
     ///         bytes.  Identifiers, nonces, tags, length prefixes and
@@ -229,20 +226,7 @@ library CBEDecode {
         // reject lengths that would overflow the buffer.
         if (afterHead + length > buf.length) revert CBEInvalidLength();
         payload = new bytes(length);
-        // `calldatacopy` moves the payload in one opcode
-        // (`3 + 3*ceil(len/32)` gas) instead of a Solidity loop that
-        // paid, PER BYTE, a calldata bounds check, a memory bounds
-        // check, and the read-modify-write of a whole word to place one
-        // byte.
-        //
-        // This was the dominant cost of a withdrawal.  Its proof blob
-        // carries 64 siblings x 32 bytes plus an 89-byte leaf = 2 137
-        // bytes, and decoding them a byte at a time measured 696 831
-        // gas -- against 800 533 for the ENTIRE `withdrawWithProof`
-        // transaction.  The 64-level Merkle walk the gas was assumed to
-        // be paying for is under 3 000.  Neither bound is relaxed:
-        // `readHead` checked the head, the line above checks the
-        // payload, and both run before a single byte moves.
+        // The head and the length are checked before a byte moves.
         assembly ("memory-safe") {
             calldatacopy(add(payload, 32), add(buf.offset, afterHead), length)
         }
@@ -326,28 +310,6 @@ library CBEDecode {
         returns (uint64 count, uint256 nextOffset)
     {
         return readHead(buf, offset, TAG_ARRAY);
-    }
-
-    /// @notice Decode a CBE map head; returns the pair count and the
-    ///         offset of the first (key,value) pair's first byte.
-    function readMapHead(bytes calldata buf, uint256 offset)
-        internal
-        pure
-        returns (uint64 count, uint256 nextOffset)
-    {
-        return readHead(buf, offset, TAG_MAP);
-    }
-
-    // ------------------------------------------------------------------
-    // Convenience: peek the major-type tag without consuming
-    // ------------------------------------------------------------------
-
-    /// @notice Read the next byte's tag without advancing the offset.
-    ///         Used for branching decoders (e.g. `Action`'s
-    ///         constructor-tag uint).
-    function peekTag(bytes calldata buf, uint256 offset) internal pure returns (uint8 tag) {
-        if (offset >= buf.length) revert CBEUnexpectedEof();
-        tag = uint8(buf[offset]);
     }
 
     // ------------------------------------------------------------------

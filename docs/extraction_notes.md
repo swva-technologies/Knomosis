@@ -173,7 +173,7 @@ name the precise swap-points and consuming theorems.
     `*_under_collision_free` lemma, most notably:
     `commitExtendedStateWith_determines_cells`,
     `SmtMultiProof.opens_of_root`,
-    `Bridge.WithdrawalRoot.verifyProof_sound` (E-D.1.4),
+    `FaultProof.withdrawal_claim_sound` (BF.1),
     `Authority.signingInputWith_injective` (LI.6),
     `Bridge.Eip712.eip712DomainSeparator_distinguishes` (E-A.3).
   * **Originating workstream.**  Phase 5 WU 5.1 (hash swap-point);
@@ -185,24 +185,16 @@ name the precise swap-points and consuming theorems.
     The default `N = 12` matches Ethereum mainnet's
     post-Casper finalisation convention.  Operators may
     configure deeper depths for higher-value deployments.
-  * **Lean swap-point.**  Not a Lean opaque; surfaces as the
-    confirmation-depth parameter consumed by
-    `Bridge.Finalisation.isFinalised`
-    (`LegalKernel/Bridge/Finalisation.lean`).
+  * **Lean swap-point.**  None: Lean takes the log that L1 fixed.
   * **Production runtime adaptor.**
     `runtime/knomosis-l1` reads a turn's entries when the turn opens,
     at least 64 blocks after L1 fixed them.  If L1 dropped one of
     them after that, following the turn again cuts the log there
     (`Runtime.History.follow`).
   * **L1 contract surface.**
-    `KnomosisBridge.submitStateRoot(...)` accepts only
-    sequencer-attested state roots; `withdrawWithProof(...)`
-    enforces the post-finalisation window via
-    `block.number ≥ submissionBlock + FAULT_PROOF_DISPUTE_WINDOW`.
-  * **Consuming Lean theorems.**
-    `Bridge.Finalisation.isFinalised_monotonic_in_currentBlock`
-    (E-D.3 monotonicity) and the cross-stack finalisation
-    invariant in `solidity/test/KnomosisBridge.t.sol`.
+    A claim of state roots names the L1 block it was made against, so
+    it goes with its data; `KnomosisBridge.withdrawWithProof(...)`
+    pays only against a root that has settled.
   * **Originating workstream.**  Workstream D.3 (finalisation
     policy); operational mitigation in plan unit DA.6c.
   * **Failure mode.**  A finality violation (re-org deeper
@@ -435,9 +427,8 @@ is fully functional and end-to-end-tested without them.
 
 ## 9. Ethereum Workstream notes
 
-The Ethereum-integration Workstreams A – D add modules under
-`LegalKernel/Bridge/` and a new CLI subcommand
-(`knomosis withdrawal-proof SNAP_PATH ID`).  All compile via the
+The Ethereum-integration Workstreams A – C add modules under
+`LegalKernel/Bridge/`.  All compile via the
 same Lean → LLVM pipeline as the base kernel:
 
   * **Workstream A (`Bridge/{VerifyAdaptor, HashAdaptor, Eip712}`)**
@@ -455,11 +446,6 @@ same Lean → LLVM pipeline as the base kernel:
     transformer.  `applyActionToBridgeState` is a pure function
     over `BridgeState`; the runtime's main loop calls it after
     `apply_admissible`.
-  * **Workstream D (`Bridge/{WithdrawalRoot, WithdrawalProof,
-    Finalisation}`)** ships the SMT verifier / constructor / extractor
-    and the new `knomosis withdrawal-proof` subcommand.  The
-    32-byte hash output is the same as the runtime's content
-    hash (linked to the same C symbols at production time).
   * **Workstream F (cross-stack verification)** is pure
     test-driver infrastructure under `LegalKernel/Test/Bridge/
     CrossCheck/*` plus golden fixtures under `solidity/test/`.

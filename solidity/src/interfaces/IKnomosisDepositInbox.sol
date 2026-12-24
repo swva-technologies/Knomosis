@@ -4,10 +4,16 @@
 //  Copyright (C) 2026  Adam Hall
 pragma solidity 0.8.36;
 
+import {IKnomosisClaimChain} from "src/interfaces/IKnomosisClaimChain.sol";
+
 /// @title IKnomosisDepositInbox
 /// @notice Where the bridge records the deposits it takes, so that the ledger
 ///         credits them at a place nobody chooses.
 interface IKnomosisDepositInbox {
+    /// @notice The chain that settles the state roots, against which the bridge
+    ///         pays withdrawals.
+    function CHAIN() external view returns (IKnomosisClaimChain);
+
     /// @notice The fee of a deposit now.  Reverts if there is no place for one.
     function depositFee() external view returns (uint256 fee);
 

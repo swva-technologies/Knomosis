@@ -24,7 +24,6 @@ import LegalKernel.FaultProof.CellWrites
 import LegalKernel.FaultProof.Terminate
 import LegalKernel.FaultProof.BoundsReachable
 import LegalKernel.Bridge.RuntimeAccounting
-import LegalKernel.Bridge.WithdrawalRoot
 import LegalKernel.Runtime.LogFile
 import LegalKernel.Runtime.ReplayProtection
 import LegalKernel.Bridge.PolicyTables
@@ -205,13 +204,6 @@ theorem pendingWithdrawal_encode_injective_witness :
 theorem bridgeState_encode_injective_witness :
     witness_type% Encoding.Bridge.BridgeState.encode_injective :=
   ⟨BridgeState.empty, BridgeState.empty, by witness_fill⟩
-
-/-- A one-withdrawal pending map under the identity hash. -/
-@[witness_for verifyProof_complete]
-theorem verifyProof_complete_witness : witness_type% verifyProof_complete :=
-  ⟨id, { BridgeState.empty with
-           pending := (∅ : Std.TreeMap _ _ _).insert 0 sampleWithdrawal },
-   0, sampleWithdrawal, rfl, trivial⟩
 
 /-- An absent cell opens in the empty tree. -/
 @[witness_for SmtMultiProof.root_proveCells]

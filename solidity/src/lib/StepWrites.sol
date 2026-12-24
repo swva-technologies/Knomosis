@@ -609,14 +609,8 @@ library StepWrites {
     ///         uint l2LogIndex || uint wdId`.  The recipient rides the
     ///         byte-string encoder, not a raw 20-byte splat.
     ///
-    ///         `wdId` is the leaf's own claim about which key it
-    ///         occupies, and `KnomosisBridge.withdrawWithProof` binds a
-    ///         submitted proof's index to it.  It is APPENDED rather
-    ///         than prepended so every preceding field keeps its
-    ///         offset — the decoders read sequentially, so position
-    ///         costs nothing, and a layout change that moved existing
-    ///         fields would be a second consensus change riding along
-    ///         with this one.
+    ///         The record ends with its own id, so that whoever shows one
+    ///         to `KnomosisBridge.withdrawWithProof` shows which cell it is.
     ///
     /// @param  wdId the withdrawal id, which is also the cell key the
     ///         verifier derived this write for.

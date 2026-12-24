@@ -783,7 +783,6 @@ knomosis [GLOBAL_FLAGS] serve                   LOG
 knomosis [GLOBAL_FLAGS] replay                  LOG
 knomosis [GLOBAL_FLAGS] bootstrap               LOG
 knomosis [GLOBAL_FLAGS] snapshot                LOG SNAP_PATH
-knomosis [GLOBAL_FLAGS] withdrawal-proof        SNAP_PATH ID
 knomosis [GLOBAL_FLAGS] replay-up-to            LOG POSITION
 knomosis [GLOBAL_FLAGS] policy-table
 knomosis [GLOBAL_FLAGS] genesis-root
@@ -869,39 +868,6 @@ Output format (stdout):
     partial tail` line on stderr when the log was torn.
   * `knomosis snapshot` — diagnostic block including state root, log
     index, and confirmation of the snapshot file write.
-  * `knomosis withdrawal-proof` (Workstream D.2) — `leaf : <hex>`,
-    `index : <decimal>`, `siblings:` followed by 64 indented
-    hex lines (root-to-leaf order), then `root : <hex>`
-    (the snapshot's `bridgeWithdrawalRoot` against which the
-    L1 verifier hashes the path).  Exit 1 if the snapshot file
-    fails to load or the id is not in the snapshot's pending
-    set; exit 2 if the `ID` argument is not a valid Nat.
-
-### 8.1 Workstream-D `WithdrawalProof` On-Wire Format
-
-The `WithdrawalProof` is the data the user submits to L1 for
-withdrawal redemption.  Its structure (per
-`Bridge/WithdrawalRoot.lean`):
-
-```lean
-structure WithdrawalProof where
-  leaf     : ByteArray                 -- canonical CBE encoding of PendingWithdrawal
-  index    : WithdrawalId              -- Nat
-  siblings : Vector ByteArray smtHeight  -- exactly 64 32-byte hashes
-```
-
-Convention: `siblings[0]` is the **root-adjacent** sibling (depth
-1), `siblings[63]` is the **leaf-adjacent** sibling (depth 64).
-The verifier walks leaf-to-root: at iteration `level` (0..63), it
-combines the current value with `siblings[63 - level]` via
-`hashUp H bit current sibling` where `bit = (idx >>> level) & 1`
-(LSB-up).
-
-The hex output of `knomosis withdrawal-proof` is a human-readable
-representation; production deployments serialise the proof to
-the wire format expected by `KnomosisBridge.sol` (Workstream E.1.3),
-which is a concatenation of `leaf || siblings[0] || siblings[1]
-|| ... || siblings[63]` plus a fixed-width index encoding.
 
 ### 8.2 The kernel process (`knomosis serve`)
 
@@ -2057,13 +2023,11 @@ contract's frozen surface.  Each catalogue below is COMPLETE —
 every `error` declaration in the contract source — with its
 count stated:
 
-  * `KnomosisBridge` (53), by family:
-    - *Base bridge + constructor guards* (24): `NotAttestor`,
+  * `KnomosisBridge` (52), by family:
+    - *Base bridge + constructor guards* (22): `NotAttestor`,
       `NotDisputeVerifier`, `AttestationStale`, `DisputeCooldown`,
       `TvlCapReached`, `MigrationActivated`, `NonMonotonic`,
-      `UnknownStateRoot`, `StateRootReverted`, `PreFinalisation`,
-      `AlreadyRedeemed`, `InvalidProof`,
-      `InvalidLeafSizeForResource`, `UnsupportedResource`,
+      `AlreadyRedeemed`, `InvalidProof`, `UnsupportedResource`,
       `EthValueMismatch(uint256 expected, uint256 actual)`,
       `InvariantViolation_DisputeWindowVsRedemption`,
       `BridgeAccountingMismatch(uint256 totalLockedValue, uint256 amountRequested)`
@@ -2078,8 +2042,9 @@ count stated:
       ERC-20s),
       `InvalidRecipient` (added by audit-3; rejects withdrawals
       to address(0)), `ZeroDisputeWindow`,
-      `ZeroMaxAttestationStaleBlocks`.
-    - *Fee-split deposits, GP.5.1/GP.9.1* (5): `ZeroDeposit`,
+      `ZeroMaxAttestationStaleBlocks`, `ZeroInbox`, `TvlCapTooHigh`.
+    - *Fee-split deposits, GP.5.1/GP.9.1* (6): `ZeroDeposit`,
+      `ValueTooLow(uint256 needed)`,
       `FeeBpsBelowMin(uint16 chosenFeeBps)`,
       `FeeBpsAboveMax(uint16 chosenFeeBps)`,
       `MinFeeBpsExceedsMax(uint16 minFeeBps, uint16 maxFeeBps)`,
@@ -2166,56 +2131,29 @@ Dispute statuses (frozen):
   * `3` — `STATUS_INCONCLUSIVE`
   * `4` — `STATUS_WITHDRAWN`
 
-### 13.4 Withdrawal proof on-chain shape
+### 13.4 Withdrawals
 
-The `KnomosisBridge.withdrawWithProof(uint64 atLogIndexHigh,
-bytes proofBlob, bytes leafBlob)` function expects:
+`KnomosisBridge.withdrawWithProof(uint256 period, PendingWithdrawal wd,
+SmtMultiVerifier.Proof proof)` pays a withdrawal to its recipient.  Anybody
+may call it.
 
-  * `leafBlob` — CBE-encoded `PendingWithdrawal`:
-      uint   resourceId   (CBE: 9 bytes)
-      bytes  recipientL1  (CBE: 1 tag + 8 length + 20 payload = 29 bytes)
-      amount amount       (CBE: 1 tag + 32 LE = 33 bytes)
-      uint   l2LogIndex   (9 bytes)
-      uint   wdId         (9 bytes)
-      → total: 89 bytes (the audit-2 lossless 20-byte address
-        encoding, the amount on the 33-byte head, and the
-        withdrawal id).
-    `wdId` is the leaf's key in `BridgeState.pending`, hence its
-    POSITION in the withdrawal SMT, and the field `proofBlob`'s
-    `index` is checked against.  The check previously bound the
-    index to `l2LogIndex`, which is a different counter — it
-    advances on every action, `wdId` only on withdrawals — so the
-    two diverge after the first non-withdraw action and every
-    honest proof was rejected.
-  * `proofBlob` — CBE encoding of the `WithdrawalProof`
-    (post-audit-2; mirrors Lean's `WithdrawalProof` shape
-    with variable-size leaf and siblings):
-      bytes leaf          (CBE bytes; mirrors Lean's
-                            `WithdrawalProof.leaf : ByteArray` —
-                            ≈ 64 bytes for populated, 32 for
-                            sentinel; equals leafBlob byte-for-byte
-                            for canonical proofs)
-      uint  index         (9 bytes)
-      array siblings[64]  (CBE array head + 64 × CBE bytes; each
-                            sibling is variable-size — typically
-                            32 bytes for the 32-byte default-hash
-                            values, but can be ~64 bytes for the
-                            leaf-adjacent sibling in the
-                            dense-pair case).
-      → typical sparse total: ≈ 2700 bytes; dense-pair total:
-        ≈ 2725 bytes.
+  * `period` — a settled period whose root `KnomosisClaimChain` still has
+    (`confirmedStateRoot`): one of the last 128.  A withdrawal stays in the
+    ledger, so every settled period after the one that made it shows it.
+  * `wd` — the record, as the ledger has it: `(uint64 resourceId, address
+    recipientL1, uint256 amount, uint64 l2LogIndex, uint64 wdId)`.
+  * `proof` — the opening of one cell of the state tree (§15.2), the cell
+    `(5, wdId, 0)`.  Its value is the CBE encoding of the record, 89 bytes:
 
-The pre-audit-2 design used `bytes32 leafHash` and 64 fixed
-32-byte siblings; this was incompatible with Lean's
-variable-size `WithdrawalProof.leaf : ByteArray` and broke
-cross-stack equivalence in the dense-pair case.  The
-post-audit-2 design uses variable-size bytes throughout,
-matching Lean exactly.
+      uint   resource    (9 bytes)
+      bytes  recipient   (9-byte head + 20 bytes)
+      amount amount      (1 tag + 32 LE bytes)
+      uint   l2LogIndex  (9 bytes)
+      uint   wdId        (9 bytes)
 
-The Solidity-side `SmtVerifier.recomputeRoot(idx, leaf,
-siblings)` mirrors `LegalKernel.Bridge.WithdrawalRoot.verifyProofRec`
-line-for-line.  The cross-stack F.1.5 fixture (workstream F)
-asserts byte-equivalence across 64 randomised inputs.
+The contract makes the check `FaultProof.withdrawalOpens`, and
+`withdrawal_claim.json` holds the two to each other.  Each `wdId` is paid
+once (`isRedeemed`).
 
 ### 13.5 Verdict signature shape (post-audit-1)
 
@@ -2324,7 +2262,7 @@ should pick deployment-specific salts (e.g.
     `ActionSignature`, `Admission`, `AmmMath`, `BlobDomain`, `CBEDecode`, `CBEEncode`, `CellOpening`,
     `ClaimClock`, `CREATE3`, `ElementOpening`, `KnomosisEip712`, `KzgSetup`, `LedgerAction`,
     `PolicyTableDecode`, `RoomFields`, `RoomSteps`, `Secp256k1`, `SignInput`,
-    `SlotReader`, `SmtMultiVerifier`, `SmtVerifier`, `StepPlan`, `StepWrites`.
+    `SlotReader`, `SmtMultiVerifier`, `StepPlan`, `StepWrites`.
   * Genesis Plan §8.7 (Persistence and Logging)
   * Genesis Plan §8.8 (Canonical Encoding)
   * Genesis Plan §13.2 (Repository Layout — for the file paths above)
@@ -2693,20 +2631,6 @@ EI.7, in
 different segment set are not byte-compatible with this encoder;
 re-snapshot from genesis (or replay the log).
 
-### 16.4 WithdrawalProof CBE encoding (on-wire)
-
-The withdrawal proof on-wire shape lives at §13.4; this entry is a
-back-reference for completeness.  The CBE-encoded
-`WithdrawalProof` is the input to
-`KnomosisBridge.withdrawWithProof(...)`'s `proofBlob` parameter; the
-companion `leafBlob` is the CBE-encoded `PendingWithdrawal`.
-
-  * Typical sparse-proof total: ≈ 2700 bytes.
-  * Dense-pair total: ≈ 2725 bytes.
-  * Audit-2 amendment: variable-size `bytes` throughout (rather
-    than `bytes32 leafHash` and fixed-32-byte siblings); see §13.4
-    for the rationale.
-
 ### 16.5 Bridge-actor ActorId 0 reservation
 
 `ActorId 0` is **reserved** for the bridge: the account that L1's records
@@ -2850,7 +2774,7 @@ load-bearing entries:
   * §13.2 Custom-error catalogue (every revert path is a typed
     custom error; selectors are stable).
   * §13.3 Frozen claim-variant indices.
-  * §13.4 Withdrawal proof on-chain shape.
+  * §13.4 Withdrawals.
   * §13.5 Verdict signature shape (post-audit-1).
   * §13.7 Migration attestation shape.
   * §13.8 EIP-712 sign-input shape (state root attestations).
@@ -2871,6 +2795,6 @@ load-bearing entries:
   * `solidity/src/contracts/*.sol` (L1 contracts).
   * `solidity/src/lib/*.sol` (the shared libraries — the
     load-bearing ones being `KnomosisEip712`, `CBEDecode`,
-    `CBEEncode`, `SmtVerifier`, `SmtMultiVerifier`, `CREATE3`,
+    `CBEEncode`, `SmtMultiVerifier`, `CREATE3`,
     and `StepWrites`; the full set is the §14
     references entry).

@@ -60,7 +60,6 @@ solidity/
 │       ├── SlotPrice.sol        — what a slot costs and pays its poster (mirrors Lean Runtime/SlotPrice)
 │       ├── SlotReader.sol       — what a blob slot holds, for any bytes (mirrors Lean Encoding/BlobSlots, PostedAction)
 │       ├── SmtMultiVerifier.sol — state-tree multiproof verifier
-│       ├── SmtVerifier.sol      — withdrawal-tree SMT verifier (D.1, depth 64)
 │       ├── StepPlan.sol         — per-variant scalars the cell derivations need
 │       └── StepWrites.sol       — cell keys, leaves, derived writes (mirrors Lean VerifierWrites)
 ├── scripts/
@@ -135,8 +134,8 @@ make clean                        # forge clean
   `solc_version` key — with `evm_version = "osaka"`.  The version
   at that path is pinned to exactly 0.8.36 by the install step above
   and by CI, and the sources declare `pragma solidity ^0.8.36`.
-* `via_ir = true` — required because `KnomosisBridge.withdrawWithProof`
-  and a few other functions are stack-too-deep without it.
+* `via_ir = true` — required because a few functions are
+  stack-too-deep without it.
 * `optimizer_runs = 200`.
 
 ## Continuous integration
@@ -226,8 +225,8 @@ Specifically:
 
 * `CBEDecode` decodes byte-for-byte the same way as
   `LegalKernel.Encoding.cborHeadDecode`.
-* `SmtVerifier.verifyProof` accepts exactly the same proofs as
-  `LegalKernel.Bridge.WithdrawalRoot.verifyProof`.
+* `KnomosisBridge.withdrawWithProof` opens exactly what
+  `LegalKernel.FaultProof.withdrawalOpens` opens.
 * `KnomosisEip712`'s domain separator matches
   `LegalKernel.Bridge.eip712DomainSeparator`.
 * `SignInput`'s digest is the hash of `Authority.signingInput`, and
@@ -271,7 +270,7 @@ The L1 escrow for deposits and withdrawals.
 |--------|------------------------------------------------------|
 | E.1.1  | `depositETH(uint256)` / `depositERC20(...)` — deposit entry |
 | E.1.2  | `submitStateRoot(...)` — attestor-signed state root  |
-| E.1.3  | `withdrawWithProof(...)` — proof-gated redemption    |
+| E.1.3  | `withdrawWithProof(...)` — pay a withdrawal of a settled period |
 | E.1.4  | `circuitOpen` modifier — automatic state-driven halt |
 | E.1.5  | `revertToPriorRoot(...)` — dispute-triggered rollback |
 | GP.5.1 | `depositETHWithFee(uint256 amount, uint16 chosenFeeBps)` — user-chosen fee-split deposit |
@@ -401,8 +400,8 @@ construction).  The effective token is exposed via the
 `boldToken()` immutable.  Coverage: `test/BoldDeposit.t.sol` (the
 constructor's checks, the non-conformant mocks of
 `test/utils/MockBold.sol`, deposits with and without ETH along, and an
-end-to-end deposit -> escrow -> attested-state-root -> finalise ->
-`withdrawWithProof` -> replay-rejection test).  When BOLD is enabled the constructor
+end-to-end deposit -> settled period -> `withdrawWithProof` ->
+replay-rejection test).  When BOLD is enabled the constructor
 AUTO-BINDS `(RESOURCE_ID_BOLD -> boldToken)` in the resource map
 and reserves both from the deployer's map (`BoldResourceReserved`), so
 BOLD withdrawals via `withdrawWithProof` always resolve to the effective
@@ -500,7 +499,7 @@ deployment that pre-wires a `KnomosisMigration` successor pays an
 external `activated()` read per `circuitOpen` operation — measured
 at ~3.1k gas), the BOLD circuit-breaker surface, the Liquity
 auto-trigger's fast / worst / no-shutdown paths, `emergencyDisableAmm`,
-`withdrawWithProof` on both legs (canonical 64-sibling SMT proof), and
+`withdrawWithProof` on both legs (with 24 siblings), and
 a plain-`depositETH` v1.0 reference row.  (The `ammSwap_*` rows left
 with the excised L1 venue; the user swap is an L2 action whose L1
 cost is the amortised per-action share, runbook §9.5.)  The suite runs under forge's

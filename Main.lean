@@ -30,12 +30,6 @@ its first argument (plus the `help` alias):
   * `knomosis snapshot LOG SNAP_PATH`
                         — load + replay `LOG`, then write a snapshot
                           of the final state to `SNAP_PATH`.
-  * `knomosis withdrawal-proof SNAP_PATH ID`  (Workstream D.2)
-                        — load `SNAP_PATH`, extract the canonical
-                          withdrawal proof for `ID`, and print the
-                          hex-encoded leaf + sibling path to stdout.
-                          Suitable for piping into `KnomosisBridge.sol`'s
-                          L1 redemption call.
   * `knomosis policy-table` — print the deployment's policy table and hash.
   * `knomosis genesis-root` — print the state root before the first action,
                           under the genesis flags given.
@@ -329,45 +323,6 @@ def cmdServe (logPath : System.FilePath) (cfg : LogConfig) (deploymentId : ByteA
     cfg.writeSidecarsIfAbsent logPath
     Serve.run (← IO.getStdin) (← IO.getStdout) server
 
-/-- Format a `WithdrawalProof` as a hex-encoded summary string —
-    leaf bytes + index + 64 sibling hashes.  Suitable for piping to
-    a Solidity test driver via stdout. -/
-def formatWithdrawalProof (proof : LegalKernel.Bridge.WithdrawalProof) : String :=
-  let leafHex := bytesHex proof.leaf
-  let sibsHex := proof.siblings.toList.map bytesHex
-  let lines :=
-    s!"leaf    : {leafHex}\n" ++
-    s!"index   : {proof.index}\n" ++
-    s!"siblings:\n" ++
-    String.join (sibsHex.map (fun s => s!"  {s}\n"))
-  lines
-
-/-- Subcommand: `knomosis withdrawal-proof SNAPSHOT_FILE WITHDRAWAL_ID`.
-    Reads the snapshot file, extracts the withdrawal proof for the
-    given id, and prints a hex-encoded summary to stdout.  Exits
-    non-zero if the snapshot fails to load or the id is not in the
-    snapshot's pending set. -/
-def cmdWithdrawalProof (snapPath : System.FilePath) (idStr : String) :
-    IO UInt32 := do
-  match idStr.toNat? with
-  | none =>
-    IO.eprintln s!"withdrawal-proof: '{idStr}' is not a valid Nat"
-    pure 2
-  | some idx =>
-    match (← loadSnapshot snapPath) with
-    | .error e =>
-      IO.eprintln s!"snapshot load failed: {repr e}"
-      pure 1
-    | .ok snap =>
-      match LegalKernel.Bridge.extractProof snap idx with
-      | none =>
-        IO.eprintln s!"withdrawal-proof: id {idx} is not in snapshot's pending set"
-        pure 1
-      | some proof =>
-        IO.println (formatWithdrawalProof proof)
-        IO.println s!"root    : {bytesHex snap.bridgeWithdrawalRoot}"
-        pure 0
-
 set_option maxRecDepth 2048 in
 /-- Print the CLI help text.  One `do` block of `println`s; it outgrew
     the default elaboration depth, hence the raised limit. -/
@@ -396,7 +351,6 @@ def cmdHelp : IO UInt32 := do
   IO.println "  knomosis [GLOBAL_FLAGS] replay           LOG"
   IO.println "  knomosis [GLOBAL_FLAGS] bootstrap        LOG"
   IO.println "  knomosis [GLOBAL_FLAGS] snapshot         LOG SNAP_PATH"
-  IO.println "  knomosis [GLOBAL_FLAGS] withdrawal-proof SNAP_PATH ID"
   IO.println "  knomosis [GLOBAL_FLAGS] replay-up-to      LOG POSITION"
   IO.println "  knomosis help"
   IO.println ""
@@ -536,9 +490,6 @@ def main (args : List String) : IO UInt32 := do
     warnIfFallbackHash allowFallbackHash
     warnIfNoDeploymentId depId?
     cmdSnapshot (System.FilePath.mk log) (System.FilePath.mk snap) cfg depId
-  | ["withdrawal-proof", snap, idStr] => do
-    warnIfFallbackHash allowFallbackHash
-    cmdWithdrawalProof (System.FilePath.mk snap) idStr
   | ["serve", log] => do
     warnIfFallbackHash allowFallbackHash
     warnIfNoDeploymentId depId?

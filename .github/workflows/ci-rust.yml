@@ -65,7 +65,7 @@ on:
       # indexer and gateway, and enumerating
       # them is exactly the thing that went stale.  The cost is that
       # Rust also runs on Solidity-only fixtures it never reads
-      # (`withdrawal_proof.json`, `smt_multi_proof.json`, …) — cheap
+      # (`withdrawal_claim.json`, `smt_multi_proof.json`, …) — cheap
       # next to a silently-skipped boundary check.
       - 'solidity/test/CrossCheck/fixtures/**'
       # The real_knomosis_* tests run the compiled Lean binary (QG.5),

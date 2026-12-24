@@ -6,7 +6,6 @@ import {KnomosisBridge} from "src/contracts/KnomosisBridge.sol";
 import {KnomosisDisputeVerifier} from "src/contracts/KnomosisDisputeVerifier.sol";
 import {KnomosisSequencerStake} from "src/contracts/KnomosisSequencerStake.sol";
 import {KnomosisEip712} from "src/lib/KnomosisEip712.sol";
-import {SmtVerifier} from "src/lib/SmtVerifier.sol";
 import {CBEDecode} from "src/lib/CBEDecode.sol";
 
 import {Deployer} from "test/utils/Deployer.sol";

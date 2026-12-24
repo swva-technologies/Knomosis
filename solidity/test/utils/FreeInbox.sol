@@ -6,11 +6,19 @@ pragma solidity ^0.8.36;
 
 import {Vm} from "forge-std/Vm.sol";
 
+import {IKnomosisClaimChain} from "src/interfaces/IKnomosisClaimChain.sol";
 import {IKnomosisDepositInbox} from "src/interfaces/IKnomosisDepositInbox.sol";
 
-/// @notice An inbox that takes every deposit for nothing, for the tests of the
-///         bridge alone.  `KnomosisInboxDeposits.t.sol` has the two together.
-contract FreeInbox is IKnomosisDepositInbox {
+import {OpenChain} from "./OpenChain.sol";
+
+/// @notice An inbox that takes every deposit for nothing, and its own claim
+///         chain, for the tests of the bridge alone.
+///         `KnomosisInboxDeposits.t.sol` has it with the real inbox.
+contract FreeInbox is OpenChain, IKnomosisDepositInbox {
+    function CHAIN() external view returns (IKnomosisClaimChain) {
+        return this;
+    }
+
     function depositFee() external pure returns (uint256) {
         return 0;
     }
@@ -23,8 +31,7 @@ contract FreeInbox is IKnomosisDepositInbox {
 ///         or expects a revert.
 function freeInbox() returns (IKnomosisDepositInbox) {
     address where = address(uint160(uint256(keccak256("free inbox"))));
-    Vm(address(uint160(uint256(keccak256("hevm cheat code"))))).etch(
-        where, type(FreeInbox).runtimeCode
-    );
+    Vm(address(uint160(uint256(keccak256("hevm cheat code")))))
+        .etch(where, type(FreeInbox).runtimeCode);
     return IKnomosisDepositInbox(where);
 }

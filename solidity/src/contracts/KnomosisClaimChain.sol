@@ -384,8 +384,7 @@ contract KnomosisClaimChain is IKnomosisClaimChain {
 
     // ----------------------------------------------------------------- Views
 
-    /// @notice The state root after a settled period.  Once there is one it
-    ///         stays, until 128 later periods have settled and this reverts.
+    /// @inheritdoc IKnomosisClaimChain
     function confirmedStateRoot(uint256 period) external view returns (bytes32) {
         return L1Root.whole(_record(period).root);
     }

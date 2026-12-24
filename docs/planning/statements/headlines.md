@@ -486,40 +486,6 @@ status: approved
                   LegalKernel.Bridge.bridgeEscrowBalance x10 x8
 ```
 
-## LegalKernel.Bridge.verifyProof_complete
-status: baseline
-```lean
-∀ (x0 : ByteArray → ByteArray) (x1 : LegalKernel.Bridge.BridgeState)
-  (x2 : LegalKernel.Bridge.WithdrawalId) (x3 : LegalKernel.Bridge.PendingWithdrawal),
-  x1.pending[x2]? = Option.some x3 →
-    LegalKernel.Bridge.verifyProof x0 (LegalKernel.Bridge.constructProof x0 x1 x2)
-        (LegalKernel.Bridge.withdrawalRoot x0 x1) =
-      Bool.true
-```
-
-## LegalKernel.Bridge.verifyProof_sound
-status: approved
-```lean
-∀ {x0 : ByteArray → ByteArray},
-  LegalKernel.Bridge.Hash32 x0 →
-    ∀ (x2 : LegalKernel.Bridge.BridgeState) (x3 : LegalKernel.Bridge.WithdrawalProof),
-      LegalKernel.Bridge.CollisionFreeOn
-          (LegalKernel.Bridge.verifyProofPreimages x0 x3.index x3.leaf x3.siblings.toList
-              LegalKernel.Bridge.smtHeight ++
-            LegalKernel.Bridge.verifyProofPreimages x0 x3.index
-              (LegalKernel.Bridge.constructProof x0 x2 x3.index).leaf
-              (LegalKernel.Bridge.constructProof x0 x2 x3.index).siblings.toList
-              LegalKernel.Bridge.smtHeight)
-          x0 →
-        x3.leaf.size = (LegalKernel.Bridge.constructProof x0 x2 x3.index).leaf.size →
-          LegalKernel.Bridge.siblingsHaveMatchingSizes x3.siblings.toList
-              (LegalKernel.Bridge.constructProof x0 x2 x3.index).siblings.toList →
-            LegalKernel.Bridge.verifyProof x0 x3 (LegalKernel.Bridge.withdrawalRoot x0 x2) =
-                Bool.true →
-              x3.leaf = (LegalKernel.Bridge.constructProof x0 x2 x3.index).leaf ∧
-                x3.siblings = (LegalKernel.Bridge.constructProof x0 x2 x3.index).siblings
-```
-
 ## LegalKernel.FaultProof.smtRoot_perm
 status: approved
 ```lean
@@ -1440,6 +1406,45 @@ status: approved
                               (LegalKernel.Runtime.runList x2 x6 x7 x8)) then
                       LegalKernel.FaultProof.Verdict.upheld
                     else LegalKernel.FaultProof.Verdict.refuted
+```
+
+## LegalKernel.FaultProof.withdrawal_claim_sound
+status: proposed
+```lean
+∀ {x0 : ByteArray → ByteArray},
+  LegalKernel.Bridge.Hash32 x0 →
+    ∀ (x2 : LegalKernel.Authority.ExtendedState) (x3 : LegalKernel.Bridge.PendingWithdrawal)
+      (x4 : LegalKernel.FaultProof.SmtMultiProof),
+      LegalKernel.FaultProof.StateCellsWellFormed x2 →
+        LegalKernel.FaultProof.ExtendedState.CanonicalBounds x2 →
+          LegalKernel.FaultProof.WithdrawalFits x3 →
+            LegalKernel.Bridge.CollisionFreeOn
+                (LegalKernel.FaultProof.withdrawalPreimages x0 x2 x3 x4)
+                (LegalKernel.FaultProof.cutHash x0) →
+              LegalKernel.FaultProof.withdrawalOpens x0
+                    (LegalKernel.FaultProof.commitExtendedStateWith x0 x2) x3 x4 =
+                  Bool.true →
+                x2.bridge.pending[x3.wdId]? = Option.some x3
+```
+
+## LegalKernel.FaultProof.withdrawal_claim_complete
+status: proposed
+```lean
+∀ {x0 : ByteArray → ByteArray},
+  LegalKernel.Bridge.Hash32 x0 →
+    ∀ (x2 : LegalKernel.Authority.ExtendedState) (x3 : LegalKernel.Bridge.PendingWithdrawal),
+      LegalKernel.FaultProof.StateCellsWellFormed x2 →
+        x3.wdId < 256 ^ 8 →
+          LegalKernel.Bridge.CollisionFreeOn
+              (List.map LegalKernel.FaultProof.cellKeyPreimage
+                (LegalKernel.FaultProof.withdrawalCells x2 x3))
+              x0 →
+            x2.bridge.pending[x3.wdId]? = Option.some x3 →
+              LegalKernel.FaultProof.withdrawalOpens x0
+                  (LegalKernel.FaultProof.commitExtendedStateWith x0 x2) x3
+                  (LegalKernel.FaultProof.proveStateCells x0 x2
+                    [LegalKernel.FaultProof.CellTag.bridgePending x3.wdId]) =
+                Bool.true
 ```
 
 ## LegalKernel.FaultProof.ClaimChain.settled_root_true

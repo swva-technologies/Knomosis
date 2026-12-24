@@ -8,8 +8,15 @@ import {IKnomosisClaimChain} from "src/interfaces/IKnomosisClaimChain.sol";
 import {ISequencerSeats} from "src/interfaces/ISequencerSeats.sol";
 
 /// @notice A chain in its first hours with nobody in its seats: all the inbox
-///         asks of either.
+///         asks of either.  It confirms the roots that a test settles.
 contract OpenChain is IKnomosisClaimChain, ISequencerSeats {
+    bytes32[] public confirmedStateRoot;
+
+    function settle(bytes32 root) external returns (uint256 period) {
+        period = confirmedStateRoot.length;
+        confirmedStateRoot.push(root);
+    }
+
     function marker() external pure returns (uint256) {
         return 0;
     }

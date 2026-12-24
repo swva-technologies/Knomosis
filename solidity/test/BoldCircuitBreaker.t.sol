@@ -7,9 +7,8 @@ import {Vm} from "forge-std/Vm.sol";
 
 import {KnomosisBridge} from "src/contracts/KnomosisBridge.sol";
 import {KnomosisRoleMultisig} from "src/contracts/KnomosisRoleMultisig.sol";
-import {SmtVerifier} from "src/lib/SmtVerifier.sol";
 import {MockBold, ReentrantBold} from "test/utils/MockBold.sol";
-import {WithdrawalFlowHarness} from "test/utils/WithdrawalFlowHarness.sol";
+import {SettledWithdrawal} from "test/utils/SettledWithdrawal.sol";
 import {
     MockLiquityV2TroveManager,
     WrongSizeLiquityV2,
@@ -32,11 +31,9 @@ import {freeInbox} from "./utils/FreeInbox.sol";
 ///         the three compile-time `LIQUITY_V2_TROVE_MANAGER_*` pins
 ///         before each deployment (the constructor reads code lengths
 ///         when the auto-trigger is enabled).  Every BOLD-enabled bridge
-///         ships operable `boldCircuitBreaker` / `boldAdmin` roles, a
-///         keyed attestor (so the end-to-end withdrawal tests can sign a
-///         state root), and the role-distinctness / no-self-as-role
-///         constructor guards.
-contract BoldCircuitBreakerTest is Test, WithdrawalFlowHarness, BoldTestSupport {
+///         ships operable `boldCircuitBreaker` / `boldAdmin` roles and the
+///         role-distinctness / no-self-as-role constructor guards.
+contract BoldCircuitBreakerTest is Test, SettledWithdrawal, BoldTestSupport {
     address private alice = address(0xA1);
     address private bob = address(0xB0B);
 
@@ -54,10 +51,6 @@ contract BoldCircuitBreakerTest is Test, WithdrawalFlowHarness, BoldTestSupport 
     address private constant BREAKER = address(0xB12E6B6E);
     address private constant ADMIN = address(0xAD814);
     address private constant STRANGER = address(0x5152A6E2);
-
-    /// @dev Attestor key — the end-to-end withdrawal tests sign a
-    ///      state-root attestation.
-    uint256 private constant ATTESTOR_PK = 0xA77E5709;
 
     function setUp() public {
         _etchBold();
@@ -105,7 +98,7 @@ contract BoldCircuitBreakerTest is Test, WithdrawalFlowHarness, BoldTestSupport 
         return new KnomosisBridge(
             KnomosisBridge.ConstructorArgs({
                 knomosisVersionTag: keccak256("knomosis-bold-circuit-breaker-test"),
-                attestor: vm.addr(ATTESTOR_PK),
+                attestor: address(0xA77E57),
                 disputeVerifier: address(0xDEAD),
                 sequencerStake: address(0xBEEF),
                 migration: address(0),
@@ -1223,7 +1216,7 @@ contract BoldCircuitBreakerTest is Test, WithdrawalFlowHarness, BoldTestSupport 
 
         address recipient = address(0xBEEFCAFE);
         uint64 wAmount = 400_000;
-        _finaliseAndRedeem(bridge, recipient, wAmount, 1);
+        _withdraw(bridge, RESOURCE_BOLD, recipient, wAmount);
 
         assertEq(
             MockBold(BOLD).balanceOf(recipient), wAmount, "recipient redeemed BOLD while paused"
@@ -1245,42 +1238,11 @@ contract BoldCircuitBreakerTest is Test, WithdrawalFlowHarness, BoldTestSupport 
         vm.prank(bob);
         bridge.depositERC20(1, MockBold(BOLD), 1, 0);
 
-        _finaliseAndRedeem(bridge, address(0xBEEFCAFE), 0.5 ether, 1);
+        _withdraw(bridge, RESOURCE_BOLD, address(0xBEEFCAFE), 0.5 ether);
         assertEq(bridge.boldTotalLockedValue(), 0.5 ether, "half the cap freed");
 
         _depositBold(bridge, bob, 0.5 ether);
         assertEq(bridge.boldTotalLockedValue(), 1 ether, "refilled to cap");
-    }
-
-    // ------------------------------------------------------------------
-    // Withdrawal-flow helpers
-    // ------------------------------------------------------------------
-
-    function _finaliseAndRedeem(
-        KnomosisBridge bridge,
-        address recipient,
-        uint64 wAmount,
-        uint64 logIdx
-    ) internal {
-        uint64 leafIdx = 0;
-        bytes memory leaf = _encodeWithdrawalLeaf(
-            RESOURCE_BOLD, recipient, wAmount, leafIdx + 7, leafIdx);
-        bytes[] memory siblings = SmtVerifier.emptyProofSiblings();
-        bytes32 root = SmtVerifier.recomputeRoot(uint256(leafIdx), leaf, siblings);
-        bridge.submitStateRoot(root, logIdx, _signStateRoot(bridge, root, logIdx));
-        vm.roll(vm.getBlockNumber() + 100);
-        bytes memory proofBlob = _encodeWithdrawalProof(leaf, leafIdx, siblings);
-        bridge.withdrawWithProof(logIdx, proofBlob, leaf);
-    }
-
-    /// @dev Thin per-suite delegate: the CBE + EIP-712 machinery lives
-    ///      in the shared `WithdrawalFlowHarness`.
-    function _signStateRoot(KnomosisBridge bridge, bytes32 root, uint64 idx)
-        internal
-        view
-        returns (bytes memory)
-    {
-        return _signStateRootAs(ATTESTOR_PK, bridge, root, idx);
     }
 }
 
@@ -1308,7 +1270,6 @@ contract BoldCircuitBreakerTest is Test, WithdrawalFlowHarness, BoldTestSupport 
 ///         forcing the constructor's `args.boldCircuitBreaker ==
 ///         address(this)` check to fire.
 contract BridgeSelfRoleProbe is Test, BoldTestSupport {
-    uint256 private constant ATTESTOR_PK = 0xA77E5709;
     address private constant BREAKER = address(0xB12E6B6E);
     address private constant ADMIN = address(0xAD814);
 
@@ -1336,7 +1297,7 @@ contract BridgeSelfRoleProbe is Test, BoldTestSupport {
         return new KnomosisBridge(
             KnomosisBridge.ConstructorArgs({
                 knomosisVersionTag: keccak256("knomosis-self-role-probe"),
-                attestor: vm.addr(ATTESTOR_PK),
+                attestor: address(0xA77E57),
                 disputeVerifier: address(0xDEAD),
                 sequencerStake: address(0xBEEF),
                 migration: address(0),

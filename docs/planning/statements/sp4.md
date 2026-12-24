@@ -708,3 +708,60 @@ theorem only_recorded_deposits_credited {cfg : RuntimeConfig} {T : PolicyTable}
 ```
 
 Gone: the same.
+
+## BF.1: a withdrawal is paid against a settled root
+
+L1 is given a record of a withdrawal, a period that has settled, and a proof.
+It pays if the record passes `withdrawalOpens` against that period's root, once
+for each number (`KnomosisBridge.withdrawWithProof`).
+
+```lean
+def withdrawalOpens (H : ByteArray → ByteArray) (root : StateCommit) (wd : PendingWithdrawal)
+    (p : SmtMultiProof) : Bool :=
+  verifyStateCell H root (.bridgePending wd.wdId) (withdrawalCellValue wd) p
+```
+
+`withdrawalCellValue wd` is what the state's cell holds once `wd` is pending.
+`WithdrawalFits wd` says that the amount is below `2^256`, and the log index
+and the number below `2^64`: the ABI's own widths.  `settled_root_true` gives
+the other half, that a settled root is a root of the ledger.
+
+Retired with the second tree that only withdrawals had: `verifyProof_complete`,
+`verifyProof_sound`.
+
+### `withdrawal_claim_sound`
+status: proposed · unit: BF.1 · headline
+
+```lean
+theorem withdrawal_claim_sound (hH : Hash32 H) (es : ExtendedState) (wd : PendingWithdrawal)
+    (p : SmtMultiProof) (h_wf : StateCellsWellFormed es)
+    (h_bounds : ExtendedState.CanonicalBounds es) (h_fits : WithdrawalFits wd)
+    (h_cf : CollisionFreeOn (withdrawalPreimages H es wd p) (cutHash H))
+    (h : withdrawalOpens H (commitExtendedStateWith H es) wd p = true) :
+    es.bridge.pending[wd.wdId]? = some wd
+```
+
+- **In words.**  A record that passes against a state's root is a withdrawal of
+  that state, field for field, whoever built the proof.
+- **Hypotheses.**  Every state the ledger reaches is well formed and within the
+  bounds (BD.3).  The hash has no collision among the strings that this one
+  check and this one state name.
+- **Witness.**  A state with one withdrawal, and its proof.
+- **Consumer.**  `KnomosisBridge.withdrawWithProof`, compared with
+  `withdrawalOpens` on `withdrawal_claim.json`.
+
+### `withdrawal_claim_complete`
+status: proposed · unit: BF.1 · headline
+
+```lean
+theorem withdrawal_claim_complete (hH : Hash32 H) (es : ExtendedState) (wd : PendingWithdrawal)
+    (h_wf : StateCellsWellFormed es) (h_id : wd.wdId < 256 ^ 8)
+    (h_cf : CollisionFreeOn ((withdrawalCells es wd).map cellKeyPreimage) H)
+    (h : es.bridge.pending[wd.wdId]? = some wd) :
+    withdrawalOpens H (commitExtendedStateWith H es) wd
+      (proveStateCells H es [.bridgePending wd.wdId]) = true
+```
+
+- **In words.**  A pending withdrawal passes, by a proof that anybody can build
+  from the state.
+- **Witness.**  The same state.

@@ -143,10 +143,6 @@ import LegalKernel.Test.Bridge.GasPoolCover
 import LegalKernel.Test.Bridge.State
 import LegalKernel.Test.Bridge.Admissible
 import LegalKernel.Test.Bridge.Accounting
-import LegalKernel.Test.Bridge.WithdrawalRoot
-import LegalKernel.Test.Bridge.WithdrawalProof
-import LegalKernel.Test.Bridge.WithdrawalProofCLI
-import LegalKernel.Test.Bridge.WithdrawalRootGoldens
 import LegalKernel.Test.Bridge.CrossCheck.Framework
 import LegalKernel.Test.Bridge.CrossCheck.EcdsaVerify
 import LegalKernel.Test.Bridge.CrossCheck.Keccak256
@@ -157,11 +153,11 @@ import LegalKernel.Test.Bridge.CrossCheck.BlobSlots
 import LegalKernel.Test.Bridge.CrossCheck.InboxLog
 import LegalKernel.Test.Bridge.CrossCheck.InboxQueue
 import LegalKernel.Test.Bridge.CrossCheck.SequencerSeats
+import LegalKernel.Test.Bridge.CrossCheck.WithdrawalClaim
 import LegalKernel.Test.Bridge.CrossCheck.AmmMath
 import LegalKernel.Test.Bridge.CrossCheck.ClaimWatch
 import LegalKernel.Test.Bridge.CrossCheck.EventCbe
 import LegalKernel.Test.Bridge.CrossCheck.RoomRecords
-import LegalKernel.Test.Bridge.CrossCheck.WithdrawalProof
 import LegalKernel.Test.Bridge.CrossCheck.MigrationAttestation
 import LegalKernel.Test.Bridge.CrossCheck.Goldens
 -- Workstream H — fault-proof migration test suites.
@@ -232,8 +228,8 @@ def runHashSuites : IO Nat := do
   failed := failed + (← runAll "crosscheck-event-cbe" Bridge.CrossCheck.EventCbe.tests)
   failed := failed + (← runAll "crosscheck-claim-watch" Bridge.CrossCheck.ClaimWatch.tests)
   failed := failed + (← runAll "crosscheck-room-records" Bridge.CrossCheck.RoomRecords.tests)
-  failed := failed + (← runAll "crosscheck-withdrawal-proof"
-    Bridge.CrossCheck.WithdrawalProof.tests)
+  failed := failed + (← runAll "crosscheck-withdrawal-claim"
+    Bridge.CrossCheck.WithdrawalClaim.tests)
   failed := failed + (← runAll "crosscheck-migration-attestation"
     Bridge.CrossCheck.MigrationAttestation.tests)
   failed := failed + (← runAll "crosscheck-goldens" Bridge.CrossCheck.Goldens.tests)
@@ -392,14 +388,6 @@ def runSuites : IO UInt32 := do
                                     Bridge.AdmissibleTests.tests)
   failed := failed + (← runAll "bridge-accounting"
                                     Bridge.AccountingTests.tests)
-  failed := failed + (← runAll "bridge-withdrawal-root"
-                                    Bridge.WithdrawalRootTests.tests)
-  failed := failed + (← runAll "bridge-withdrawal-proof"
-                                    Bridge.WithdrawalProofTests.tests)
-  failed := failed + (← runAll "bridge-withdrawal-proof-cli"
-                                    Bridge.WithdrawalProofCLI.tests)
-  failed := failed + (← runAll "bridge-withdrawal-goldens"
-                                    Bridge.WithdrawalRootGoldens.tests)
   -- Workstream H — fault-proof migration suites.
   failed := failed + (← runAll "faultproof-cell"
                                     LegalKernel.Test.FaultProof.Cell.tests)

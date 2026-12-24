@@ -59,10 +59,6 @@ contract CBEDecodeProxy {
         return CBEDecode.readArrayHead(buf, offset);
     }
 
-    function peekTag(bytes calldata buf, uint256 offset) external pure returns (uint8) {
-        return CBEDecode.peekTag(buf, offset);
-    }
-
     function assertFullyConsumed(bytes calldata buf, uint256 consumedTo) external pure {
         CBEDecode.assertFullyConsumed(buf, consumedTo);
     }
@@ -284,22 +280,5 @@ contract CBEDecodeTest is Test {
         bytes memory s = hex"abcdef";
         vm.expectRevert(CBEDecode.CBEInvalidLength.selector);
         cbe.assertFullyConsumed(s, 2);
-    }
-
-    // ---- peekTag tests ----
-
-    function test_peekTag_does_not_advance() public view {
-        bytes memory s = _cborHead(CBEDecode.TAG_ARRAY, 5);
-        uint8 tag = cbe.peekTag(s, 0);
-        assertEq(tag, CBEDecode.TAG_ARRAY);
-        // Subsequent decode still works.
-        (uint64 count,) = cbe.readArrayHead(s, 0);
-        assertEq(count, 5);
-    }
-
-    function test_peekTag_revert_on_eof() public {
-        bytes memory s = "";
-        vm.expectRevert(CBEDecode.CBEUnexpectedEof.selector);
-        cbe.peekTag(s, 0);
     }
 }

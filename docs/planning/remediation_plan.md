@@ -220,6 +220,7 @@ as history; this section replaces them.
 | 213 to 214 units, the same effort (2026-12-24) | OP.0 (a node's log follows L1's list) is the part that DA.5, DA.6c and OP.1 would each have begun with | none |
 | 213 to 214 units, half a week more (2026-12-24) | OP.1b: every user sees an action at once, marked until it is final (`node_design.md` §5) | none |
 | 214 to 213 units, the same effort (2026-12-24) | AD.7 (receipt gating) is dropped and its code deleted: SQ.6 pays posters by rule | none |
+| 213 to 214 units, half a week more (2026-12-24) | BF.1b: a node serves the proof that BF.1's withdrawal takes | none |
 
 **Trial result.**  Total transaction gas for a segment of 8 slots, on a
 prototype contract with real KZG openings, signatures, policy checks
@@ -1519,14 +1520,15 @@ would shield a false root.  `FaultProofAdjudicable`
 
 ### 10.5 BF: bridge and finality binding
 
-**Problem.**  `KnomosisBridge` accepts a root signed by one immutable
-`attestor` (`KnomosisBridge.sol:263`), and `withdrawWithProof` pays
-against it.  The bridge never reads what the fault proof protects, and
-finality ignores open disputes.
+**Problem.**  `KnomosisBridge` accepted a root signed by one immutable
+`attestor`, and `withdrawWithProof` paid against it, so the bridge never
+read what the fault proof protects.  BF.1 has it pay against settled roots
+alone; BF.2 removes the attestor.
 
 | Unit | Size | Entry | Deliverable | Exit |
 |---|---|---|---|---|
-| BF.1 | M | DG.1a interface, SP3 | Withdrawals verify a `bridgePending` cell proof against `confirmedStateRoot` of any settled period still held, one payment per withdrawal id, through `SmtMultiVerifier`; the separate 64-height withdrawal tree goes. The claim is keyed by the full withdrawal record, so WD can record a buyer against it. Developed against a mock confirmation contract until DG.1a merges | Lean `withdrawal_claim_sound`: an accepted claim corresponds to a pending withdrawal in the confirmed state |
+| BF.1 | M | DG.1a interface, SP3 | Withdrawals verify a `bridgePending` cell proof against `confirmedStateRoot` of any settled period still held, one payment per withdrawal id, through `SmtMultiVerifier`; the separate 64-height withdrawal tree goes. The caller shows the full record, so WD can record a buyer against its hash | Done: Lean `withdrawal_claim_sound`, an accepted claim is a withdrawal of the settled state, and `withdrawal_claim_complete`, every withdrawal of it is accepted; `withdrawal_claim.json` holds the contract to both |
+| BF.1b | M | BF.1 | A node keeps the state of the last period its L1 has settled, and serves for a withdrawal the period, the record and the proof that `withdrawWithProof` takes: a kernel request, the host, and the gateway's `GET /v1/withdrawals/{id}/proof` | A withdrawal made through the gateway of a live stack is paid on a local L1 with what the gateway answers |
 | BF.2 | M | BF.1, DG.5 | Remove `attestor`, `submitStateRoot`, `revertToPriorRoot` and the rollback authority from the bridge | The bridge constructor has no single-key role on the withdrawal path |
 | BF.3 | M | none | Inventory the privileged roles in `TRUST_MODEL.md` and replace single keys with multisigs.  Done; BF.6a deletes the roles and the multisigs with them (decided 2026-12-22) | Audit 21 B.2 closed in the register |
 | BF.4 | M | BF.2, WD.3 | Forge invariant suite: total paid out never exceeds total deposited across deposit, refutation, sale and withdrawal sequences | Mirrors CB.3 on L1 |
@@ -1957,7 +1959,7 @@ half more to M5.
 | 12 to 20 | KR.1, KR.3 to KR.6, CB, BD.3, GL.2a, GL.2b | BD.2a, BD.2b, BD.4a, BD.4b, AD.5, GL.1a to GL.1c, GL.3, CK.6, CK.7, BF.5 | DA.0, RF.0 design notes; LI.1 |
 | 20 to 24 | prepare SP3 | BF.3 | LI.3; SQ.0, SR.0 design notes |
 | 24 to 40 | DA.1b, DA.6a, RF.1, AD.2b, AD.2c, AD.4, RF.2b, RF.3, SQ.1, WD.1, SR.1, GL.4b; prepare the rest of SP4 (week 28) | DA.1a, DA.2 to DA.4, AD.2a, AD.3, AD.6, RF.2a, DG.1a, DG.1b, DG.2, DG.3, GL.4a | MV.1 |
-| 40 to 56 | RF.4, SQ.6, AD.8, BF.8a, SQ.7a, SQ.8a | DA.5, DA.6b, DA.6c, DA.6d, DA.8, DG.1c, DG.4a to DG.8, BF.1, BF.2, BF.4, BF.6a, BF.6b, BF.7, BF.8b, WD.2 to WD.4, SQ.2 to SQ.5, SQ.7b, SQ.8b, SR.2, SR.3, OP.1, OP.1b, OP.2 to OP.5, GL.5a, GL.5b, GL.6 | DA.9, MV.1, GL.7, GL.8, trust-model updates |
+| 40 to 56 | RF.4, SQ.6, AD.8, BF.8a, SQ.7a, SQ.8a | DA.5, DA.6b, DA.6c, DA.6d, DA.8, DG.1c, DG.4a to DG.8, BF.1, BF.1b, BF.2, BF.4, BF.6a, BF.6b, BF.7, BF.8b, WD.2 to WD.4, SQ.2 to SQ.5, SQ.7b, SQ.8b, SR.2, SR.3, OP.1, OP.1b, OP.2 to OP.5, GL.5a, GL.5b, GL.6 | DA.9, MV.1, GL.7, GL.8, trust-model updates |
 | 56 to 77 | GL.9b to GL.9d; MV.2, MV.3 | OP.6; GL.9e, GL.9f; OP.7 fixes as the report arrives | LI.4, OP.8 |
 | after M5 | | BA.1 to BA.3 | PB.2 to PB.5 |
 
@@ -2110,7 +2112,7 @@ above uses the corrected fact.
 | RF | RF.0 (M), RF.1 (L), RF.2a (L), RF.2b (L), RF.3 (M), RF.4 (M) | 6 |
 | AD | AD.2a (M), AD.2b (M), AD.2c (M), AD.3 (L), AD.4 (M), AD.5 (S), AD.6 (L), AD.8 (M) | 8 |
 | DG | DG.1a (L), DG.1b (L), DG.1c (S), DG.2 (L), DG.3 (M), DG.4a (M), DG.4b (M), DG.4c (M), DG.5 (M), DG.6 (M), DG.7 (M), DG.8 (M) | 12 |
-| BF | BF.1 (M), BF.2 (M), BF.3 (M), BF.4 (M), BF.5 (S), BF.6a (L), BF.6b (M), BF.7 (M), BF.8a (L), BF.8b (L) | 10 |
+| BF | BF.1 (M), BF.1b (M), BF.2 (M), BF.3 (M), BF.4 (M), BF.5 (S), BF.6a (L), BF.6b (M), BF.7 (M), BF.8a (L), BF.8b (L) | 10 |
 | OP | OP.0 (L), OP.1 (L), OP.1b (M), OP.2 (L), OP.3 (L), OP.4 (M), OP.5 (M), OP.6 (M), OP.7 (L+), OP.8 (S) | 10 |
 | WD | WD.1 (L), WD.2 (M), WD.3 (M), WD.4 (M) | 4 |
 | SQ | SQ.0 (M), SQ.1 (M), SQ.2 (L), SQ.3 (M), SQ.4 (L), SQ.5 (M), SQ.6 (M), SQ.7a (M), SQ.7b (M), SQ.8a (M), SQ.8b (M) | 11 |

@@ -20,12 +20,8 @@ Property-based bridge tests, mirroring the §10.4 spec:
     under the `bridgeLawSet : MonotonicLawSet` of §12.13, the
     per-resource accounting equation holds in the non-decreasing
     half: `totalSupply r es.base ≥ 0` (vacuous w.r.t. `Nat`).
-  * `prop_withdrawal_proof_verifies` — for any `BridgeState`
-    constructed by an arbitrary deposit / withdraw sequence,
-    every pending withdrawal's extracted proof verifies against
-    the published root.
 
-All three properties are purely Lean-side value-level checks (no
+Both properties are purely Lean-side value-level checks (no
 Solidity cross-stack comparison), so they run unconditionally
 under any `hashBytes` binding.
 
@@ -192,48 +188,12 @@ def prop_bridge_account_invariant_holds : TestCase := {
             ∧ TotalSupply s3 rid ≤ TotalSupply s4 rid)
 }
 
-/-! ## Property 3: withdrawal-proof verification -/
-
-/-- Property: for any bridge state constructed by an arbitrary
-    sequence of withdrawals, every pending withdrawal's
-    canonically-extracted proof verifies against the published
-    `withdrawalRoot`.
-
-    Discharged at the value level by `verifyProof_complete` — an
-    *unconditional* theorem in `H : ByteArray → ByteArray`.
-    Cross-stack equivalence with Solidity's keccak256 lives in
-    F.1.5 (which DOES require the production binding). -/
-def prop_withdrawal_proof_verifies : TestCase := {
-  name := "F.4 prop_withdrawal_proof_verifies (100 samples)"
-  body := do
-    let seed ← readSeed
-    let n ← readIterations
-    -- Sample a withdrawalId for each iteration; build a
-    -- bridge state with that withdrawal populated and assert
-    -- the canonical proof verifies.
-    forAll n seed (genNat 16) fun idx =>
-      -- Build a bridge state with deposits at ids [0, idx].
-      let s : BridgeState := Id.run do
-        let mut acc : BridgeState := BridgeState.empty
-        for i in (List.range (idx + 1)) do
-          let wd : PendingWithdrawal :=
-            { resource := 1, recipient := EthAddress.zero,
-              amount := 100 + i, l2LogIndex := i }
-          acc := { acc with nextWdId := i }
-          acc := acc.appendWithdrawal wd
-        return acc
-      let proof := constructProof hashBytes s idx
-      let root := withdrawalRoot hashBytes s
-      verifyProof hashBytes proof root
-}
-
 /-! ## Suite assembly -/
 
 /-- All F.4 properties in one suite. -/
 def tests : List TestCase :=
   [ prop_deposit_then_withdraw_roundtrip
   , prop_bridge_account_invariant_holds
-  , prop_withdrawal_proof_verifies
   ]
 
 end Bridge
