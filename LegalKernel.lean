@@ -270,12 +270,6 @@ import LegalKernel.Bridge.PolicyTables
 -- balance cannot have decreased by more than `n × maxDrainPerActionEth`.
 import LegalKernel.Bridge.PoolDrainBound
 import LegalKernel.Bridge.RuntimePoolDrain
--- Workstream GP.8.5 (Track B v2) — the receipt-verified sequencer-
--- reimbursement gate: an L1 gas-receipt witness binds the claimed
--- amount to a real, verified L1 expenditure, so an admitted claim is
--- bounded by `min(cap, L1 wei cost)` rather than the GP.7.2 cap alone.
--- Non-TCB; introduces the `l1GasReceiptVerifier` opaque (axiom-clean).
-import LegalKernel.Bridge.ReceiptVerifiedClaim
 import LegalKernel.Bridge.WithdrawalRoot
 import LegalKernel.Bridge.WithdrawalProof
 -- The fault proof: the state's cells and their tree, the per-action

@@ -400,20 +400,6 @@ pub mod json_rpc {
             &self.url
         }
 
-        /// Public escape hatch around [`Self::rpc_call`].  Exposed so
-        /// [`crate::receipt_verifier`] can re-use this client's
-        /// transport for `eth_getTransactionReceipt`.  The
-        /// private `rpc_call` keeps its narrow internal contract;
-        /// this wrapper converts the internal `RpcError` to the
-        /// public [`SourceError`].
-        ///
-        /// # Errors
-        ///
-        /// See [`SourceError`].
-        pub fn rpc(&self, method: &str, params: Value) -> Result<Value, SourceError> {
-            self.rpc_call(method, params).map_err(Into::into)
-        }
-
         /// Send a JSON-RPC request and return the `result` field
         /// as `serde_json::Value`.
         fn rpc_call(&self, method: &str, params: Value) -> Result<Value, RpcError> {

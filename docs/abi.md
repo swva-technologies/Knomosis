@@ -1328,7 +1328,7 @@ the recipient is hard-wired to `sequencerActor`, and the amount is
 clamped to the supplied per-action cap.  The pool key is held behind
 `BridgeActorKey` (`Zeroizing`); no key material is logged.
 
-**Honour-system caveat (v1).**  `amount` is the operator's *estimate* of
+**Honour system.**  `amount` is the operator's *estimate* of
 L1 gas spent on the leg since the last claim — it is **not** proven to
 equal real spend.  A malicious operator can claim up to the cap on
 every claim its budget pays for; this is bounded (per action by the cap, per trace by the GP.7.3
@@ -1339,112 +1339,6 @@ liveness trust already placed in the sequencer.
 `bridgeActor` is), so a claiming deployment must buy it budget (a top-up it
 signs, or one it allows another actor to sign) and register its
 `gasPoolActor` key, or claims fail closed (`InsufficientBudget` / nonce error); see `docs/gas_pool_runbook.md`.
-
-**Receipt-verified path (v2, GP.8.5 — shipped).**  The v2 path makes
-`amount` provable by binding it to a concrete L1 batch-publication gas
-receipt.  The kernel **action is identical** to v1 (v2 adds an
-admissibility *gate*, not a new action — the v1 wire shape is
-forward-compatible); what v2 adds is a *receipt witness*:
-
-  * **Lean** — `LegalKernel.Bridge.ReceiptVerifiedClaim` introduces one
-    new `opaque l1GasReceiptVerifier` (the deployment-side L1 watcher's
-    attestation; adds no axiom), a `gasReceiptReimbursement gasUsed gasPrice :=
-    gasUsed * gasPrice` wei bound, the `SequencerReimbursementVerified`
-    propositional witness, and the gate
-    `receiptVerifiedClaimAdmissible`.  The headline theorem
-    `receiptVerifiedClaim_capped_and_backed` proves an admitted claim is
-    bounded — **per claim** — by `min(cap, L1 wei cost)`;
-    `receiptVerifiedClaimAdmissible_implies_gasPoolPolicy` proves v2 is a
-    pure strengthening of v1 (it can only ever *narrow* pool outflow).
-  * **Consumption + enforcement** (per-batch bound + no reuse).  The
-    per-claim bound only lifts to a BATCH if each claim consumes a
-    DISTINCT receipt, so `ConsumedReceipts` + `consumeReceipt` track spent
-    binding hashes and `SequencerReimbursementVerifiedFresh` carries a
-    freshness obligation; `consumeReceipt_blocks_reuse` proves a consumed
-    receipt can never back a second claim (one L1 receipt → at most one
-    reimbursement).  `receiptEnforcedClaimAdmissible` is the *enforced*
-    gate (canonical claim ∧ within cap ∧ fresh receipt), and
-    `receiptGatedAdmissible base consumed cap action` is the concrete
-    admission PATH that requires it: a v2 deployment admits an action iff
-    `base` holds AND, for a gas-pool claim, the enforced gate holds
-    (`receiptGatedAdmissible_requires_gate_for_claim`) — so a receiptless
-    v1 claim is REJECTED, while non-claim actions defer entirely to the
-    base (`…_eq_base_off_claim`; v1 deployments unaffected).
-    `receiptEnforced_second_claim_distinct_receipt` proves a second
-    admitted claim uses a DISTINCT receipt (the per-claim min(cap,cost)
-    bound lifts to the batch), and `…_implies_gasPoolPolicy` proves the
-    gate only narrows outflow.
-  * **Rust** — `SequencerClaim::build_receipt_backed` double-clamps the
-    amount to `min(requested, cap, GasReceipt::reimbursement())` so an
-    over-spend is unconstructible; `is_receipt_backed_by` re-checks the
-    canonical claim shape + the amount bound (the mirror of the witness's
-    `amount_backed`), and `is_receipt_fresh_and_backed(receipt, consumed)`
-    additionally rejects a reused receipt (the mirror of the enforced
-    fresh gate).
-  * **BOLD leg (OQ-GP-8b).**  `boldReceiptReimbursement gasUsed gasPrice
-    rateNum rateDen := ⌊gasUsed * gasPrice * rateNum / rateDen⌋` converts
-    the wei cost to BOLD base units at an attested ETH→BOLD rate (the
-    second opaque `l1EthBoldRateOracle`), floored so it never
-    over-reimburses (`rateDen = 0 ⇒ 0`, fail-closed).
-    `SequencerReimbursementVerifiedBold` carries the gas attestation, the
-    rate attestation, and the bound; `receiptVerifiedBoldClaimAdmissible`
-    is the resource-1 gate with the BOLD analogue of every ETH theorem
-    (`receiptVerifiedBoldClaim_capped_and_backed`,
-    `…Bold…_implies_gasPoolPolicy`, fresh/enforced).  The shared
-    `ConsumedReceipts` set spans both legs, and
-    `receiptGatedAdmissibleUnified` requires the matching leg's enforced
-    gate for EVERY gas-pool claim (the ETH-only `receiptGatedAdmissible`
-    left BOLD claims ungated).  Rust mirror: `build_receipt_backed_bold` /
-    `is_bold_receipt_backed_by` / `bold_receipt_reimbursement` + the
-    `EthBoldRate` struct.
-  * **Independent-observer receipt-fetch binding (OQ-GP-8b).**
-    `knomosis-l1-ingest::receipt_verifier` is the production binding of
-    `l1GasReceiptVerifier`.  The **canonical receipt binding hash** is
-    `keccak256(DOMAIN ‖ tx_hash[32])` with
-    `DOMAIN = "knomosis/v1/gas-receipt-binding"` — keyed on the **immutable
-    tx identity alone** (the 32-byte handle `ConsumedReceipts` de-duplicates
-    on).  It deliberately omits the caller-supplied `batch_id` (folding it in
-    would let one real receipt mint distinct handles under different batch
-    ids and back several claims) and the re-org-variable gas values.
-    `derive_gas_receipt` re-derives the `GasReceipt` from a fetched
-    `eth_getTransactionReceipt`, **status-gated** strictly to EIP-658
-    `status == 1` (a reverted/non-spec tx backs nothing) and **parsed
-    fail-closed** (quantity fields require the `0x` prefix — a non-prefixed
-    `"21000"` is rejected, not read as `0x21000`).  A `ReceiptSource` trait
-    fetches it (live impl over `JsonRpcL1Source`, which additionally rejects
-    a receipt whose `transactionHash` ≠ the requested tx — proxy/cache
-    defence).  The verifiers take a **`confirmed_head`**, check it **before**
-    any terminal verdict (a still-reorgable failed tx is `Unconfirmed`, not a
-    terminal `TransactionFailed`), and attest `Backed` only when the receipt's
-    `block_number <= confirmed_head` (re-org safety — the watcher's
-    `head − confirmation_depth` rule; a shallower receipt → `Unconfirmed`).
-    `fetch_and_derive_gas_receipt` hands a caller the canonical-hash
-    `GasReceipt` for its consumed set; `verify_{eth,bold}_claim_independently`
-    (backing) / `verify_{eth,bold}_claim_independently_fresh` (backing +
-    no-reuse, returning `Reused` when the canonical hash is already consumed)
-    let a third party attest the backing against L1 reality.  **The no-reuse
-    check keys on the canonical re-derived hash, never a sequencer-asserted
-    one** — otherwise one L1 receipt could back N claims via N fabricated
-    hashes (the observer-side analogue of `consumeReceipt_blocks_reuse`).  The
-    **BOLD** verifiers take a `RateOracle` (the production binding of
-    `l1EthBoldRateOracle`) and back a claim only against the rate the oracle
-    attests **for that exact batch** (→ `RateUnavailable` if none), never a
-    caller-supplied rate.
-
-**Trust + scope (v2).**  **Both legs are receipt-verified** (OQ-GP-8b
-closed).  The **ETH leg (resource 0)** is exact and oracle-free (wei cost
-= `gasUsed * gasPrice`); the **BOLD leg (resource 1)** converts that wei
-cost at the attested ETH→BOLD rate (the second opaque
-`l1EthBoldRateOracle`), floored so a stale/low rate can only
-*under*-reimburse.  Both opaques are non-TCB, fail-closed, and
-cross-checkable across independent observers (GENESIS_PLAN §15E.7).
-Verification is **off-chain**: a reimbursement claim is an L2 action (not
-an L1 transaction), so there is no on-chain enforcement contract — the
-binding is checked by the L1 watcher that constructs the `GasReceipt` and
-by any independent observer that re-derives it from L1 (via the canonical
-binding hash above) and re-runs `is_{,bold_}receipt_backed_by`
-(`receipt_verifier`), exactly the cross-checkable-across-observers
-mitigation the fault-proof verifier uses.
 
 ### 10.3 Transport
 

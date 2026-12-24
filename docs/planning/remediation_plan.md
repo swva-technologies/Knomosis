@@ -139,7 +139,7 @@ primary goal.  The changes to this plan:
 | Primary goal reversed: a production-ready, secure L2 first, papers only after it | Owner decision | PB.2 to PB.5 take M5 as their entry; M1 is renamed "Verifier core"; M2 no longer carries a submission |
 | New milestone M5 (production-ready L2) and units OP.6 to OP.8 | "Production-ready and secure" needs more than a testnet: a soak, an independent audit and a readiness review | The external audit moves from out of scope into the plan (OP.7) |
 | New workstream GL (governance laws for Licio), 13 units | Owner chose on-ledger governance at LI.0 | The §3.3 freeze on new laws is lifted for GL only; M2 to M4 move by one to two weeks |
-| Eleven decisions moved from §15.2 to §3.1 and written into their owner units | They are settled | HP, RX.3, RX.5, KR.2, PT.2, EP.0, DA.0, DG.6, AD.7, MX.5 and LI.0 no longer carry an alternative |
+| Eleven decisions moved from §15.2 to §3.1 and written into their owner units | They are settled | HP, RX.3, RX.5, KR.2, PT.2, EP.0, DA.0, DG.6, MX.5 and LI.0 no longer carry an alternative |
 | Effort 70 to about 79 weeks; 21 to 22 workstreams; 150 to 166 units | GL (7 weeks) and OP.6 to OP.8 (1.5 weeks) | M4 moves from week 47 to about week 49 |
 
 ### 2.2 Revision of 2026-12-17: scale and throughput
@@ -218,6 +218,7 @@ as history; this section replaces them.
 | 200 to 205 units, about 98 to about 105 effort-weeks | RX.10, AD.8, BF.8a, BF.8b and MV.3 are new; RF.1 and DG.2 grow from M to L | M4 moves from about week 54 to about 55, M5 from about week 67 to about 70 |
 | 206 to 213 units, about 105 to about 112 effort-weeks (2026-12-23) | GL.8 (a least number of approvals) comes before the testnet; GL.9a to GL.9f (a voted budget and trades for a room's agent) after it | M4 moves to about week 56. M5 moves to about week 77, because MV.2 proves the step contracts and so waits for the laws they gain |
 | 213 to 214 units, the same effort (2026-12-24) | OP.0 (a node's log follows L1's list) is the part that DA.5, DA.6c and OP.1 would each have begun with | none |
+| 214 to 213 units, the same effort (2026-12-24) | AD.7 (receipt gating) is dropped and its code deleted: SQ.6 pays posters by rule | none |
 
 **Trial result.**  Total transaction gas for a segment of 8 slots, on a
 prototype contract with real KZG openings, signatures, policy checks
@@ -290,7 +291,7 @@ These are settled and are not re-opened by this plan.
 | Challenge period and bonds (2026-12-14, amended 2026-12-22) | Derived, with T targeted near 7 days; the bridge itself never pays before T, whatever evidence is offered | RF.0 and RF.4 derive T and bond sizes from the analysis and measured gas; T stays inside the blob-retention window |
 | KZG library for Rust (2026-12-14) | Chosen in DA.0 by audit | DA.0 audits the candidates against `deny.toml`; DA.4 uses the result |
 | Loser bonds (2026-12-14) | Burned, with the winner's gas refunded | DG.6 |
-| Receipt gating (2026-12-14) | Wire it | AD.7 wires `receiptGatedAdmissibleUnified` and gives `ConsumedReceipts` a cell |
+| Receipt gating (2026-12-24, replaces the decision of 2026-12-14 to wire it) | Delete it | It guards a claim that the gas pool's key signs; SQ.6 pays posters by rule and no key claims. `Bridge/ReceiptVerifiedClaim.lean` and its Rust side are gone, and AD.7 with them |
 | Host budget mirror (2026-12-14) | Delete it | MX.5 removes the gate, ledger and wire-view parser from `knomosis-host/src/budget.rs` |
 | Licio governance (2026-12-14) | On-ledger: add governance laws | New workstream GL (§9.6); the §3.3 freeze on new laws is lifted for GL only |
 | State-root cost (2026-12-17) | Incremental from the first SMT-root log; the tree path-compressed | CK.5 is RX.5a's entry; RX.8a to RX.8c land before VS.1a and MX.2 (§9.1) |
@@ -1496,7 +1497,6 @@ would shield a false root.  `FaultProofAdjudicable`
 | AD.4 | M | AD.2b, AD.2c, RX.3a, VS.6 | Done (2026-12-23), ahead of its week. `osp_adjudicates_runtimeStep` (`FaultProof/SlotVerifier.lean`): a root the verifier returns, on any bundle and any bytes, is the commitment of `runtimeStep`'s output when it succeeds and the pre-root when it fails or the slot holds no action | The verifier and the runtime adjudicate the same relation. GM.3's theorems about the two-party game kept `h_admitted` until DG.1c deleted them with the game; RF.2b's rest on AD.4 and never have it |
 | AD.5 | S | PT.1 | Enforce `FaultProofAdjudicable` in `BridgeAdmissibleWith` for deployments whose table sets `faultProofOnly`, so `distributeOthers` and `proportionalDilute` cannot enter a batch; theorem that every logged action in such a deployment is adjudicable. May be pulled into Phase 1b.  BA (§12.4) later makes both laws adjudicable and lifts this exclusion.  Done (pulled into Phase 1b): `AuthorityPolicy.faultProofOnly`, `BridgeAdmissibleWith` conjunct 11, `runtimeFoldLogged_adjudicable`; the `knomosis` binary's table is always fault-proof-only (CB.2 deleted the opt-out).  The statements join SP3 | The precondition of RF.2b that every action is adjudicable is discharged, not assumed |
 | AD.6 | L | AD.2b, AD.2c, AD.3, PT.3, MX.2 | Solidity mirrors of AD.2 and AD.3. AD.2's is done (2026-12-23), ahead of its week: `KnomosisAdmission` answers `verifierAdmissible`'s question for one deployment from the opened cells and the policy table, whose hash it holds, and `KnomosisRefuter` asks it (DG.1b). The generated corpus carries each case's own table and Lean's verdict, with tables, policies and signers drawn close to the limit of each rule. It comes before AD.3, so a deposit is still judged by the bridge's signature; its L1 record follows with AD.3. There is no Rust mirror: a node replays with the Lean ledger, and nothing in Rust would call one | MX.3 coverage includes inadmissible cases |
-| AD.7 | M | AD.2b, SQ.0 | Only if §15.2 keeps receipt gating. Wire `receiptGatedAdmissibleUnified` into the admission path and give `ConsumedReceipts` a cell in `BridgeState`, closing workstream F1 (decided 2026-12-14: wired, not deleted); the verifier's frontier gains the consumed-receipt cell | "Built, not wired" no longer appears anywhere; the `min(cap, L1 wei cost)` bound is enforced on the production path, by theorem |
 | AD.8 | M | AD.3, AD.6, DA.6b, SP4 | The bridge signs nothing on L2. `registerIdentity` and the bridge actor's key are deleted on every stack (its index becomes a permanent hole), with `isBridgeOnly` and the policies that name that key. Today that one key can give any account without a key a key of its choosing. An account's own L1 address sets its first key with a queued `replaceKey`, or with a deposit it makes to itself | `key_changes_only_by_owner`: a key cell changes only by an action signed with the current key or queued by the account's bound L1 address; no L2 action is authorised by a bridge key |
 
 ### 10.4 DG: claim and refutation contracts, and the watcher
@@ -1953,7 +1953,7 @@ half more to M5.
 | 11 to 12 | GM.3; prepare SP2 and SP2g | MX.6 to MX.8, CK.4, PT.2, PT.3 | GL.0 review |
 | 12 to 20 | KR.1, KR.3 to KR.6, CB, BD.3, GL.2a, GL.2b | BD.2a, BD.2b, BD.4a, BD.4b, AD.5, GL.1a to GL.1c, GL.3, CK.6, CK.7, BF.5 | DA.0, RF.0 design notes; LI.1 |
 | 20 to 24 | prepare SP3 | BF.3 | LI.3; SQ.0, SR.0 design notes |
-| 24 to 40 | DA.1b, DA.6a, RF.1, AD.2b, AD.2c, AD.4, RF.2b, RF.3, SQ.1, WD.1, SR.1, GL.4b; prepare the rest of SP4 (week 28) | DA.1a, DA.2 to DA.4, AD.2a, AD.3, AD.6, AD.7, RF.2a, DG.1a, DG.1b, DG.2, DG.3, GL.4a | MV.1 |
+| 24 to 40 | DA.1b, DA.6a, RF.1, AD.2b, AD.2c, AD.4, RF.2b, RF.3, SQ.1, WD.1, SR.1, GL.4b; prepare the rest of SP4 (week 28) | DA.1a, DA.2 to DA.4, AD.2a, AD.3, AD.6, RF.2a, DG.1a, DG.1b, DG.2, DG.3, GL.4a | MV.1 |
 | 40 to 56 | RF.4, SQ.6, AD.8, BF.8a, SQ.7a, SQ.8a | DA.5, DA.6b, DA.6c, DA.6d, DA.8, DG.1c, DG.4a to DG.8, BF.1, BF.2, BF.4, BF.6a, BF.6b, BF.7, BF.8b, WD.2 to WD.4, SQ.2 to SQ.5, SQ.7b, SQ.8b, SR.2, SR.3, OP.1 to OP.5, GL.5a, GL.5b, GL.6 | DA.9, MV.1, GL.7, GL.8, trust-model updates |
 | 56 to 77 | GL.9b to GL.9d; MV.2, MV.3 | OP.6; GL.9e, GL.9f; OP.7 fixes as the report arrives | LI.4, OP.8 |
 | after M5 | | BA.1 to BA.3 | PB.2 to PB.5 |
@@ -2028,7 +2028,6 @@ decision is recorded before that unit starts.
 | Tally and eligibility rules on-ledger | GL.0 | One vote per eligible actor per proposal; eligibility is a role cell written by a steward-signed action; quorum and threshold are fixed per room in the charter record |
 | What M5 requires beyond M4 | OP.6 to OP.8 | A 30-day soak, an external audit with no critical or high finding open, and an owner-signed readiness review; MV.2 and MV.3 are already decided |
 | External auditor, scope and start date | OP.7 | Engaged by the owner at M3 to start at M4; scope is the L1 contracts, the watcher and the batch poster |
-| Whether receipt gating (AD.7, wired by the decision of 2026-12-14) stays once posters are paid by rule and no key claims from the pool | SQ.6 | Deleted with the key-signed claim it guards; AD.7 does not start before SQ.0 settles this |
 | Venue for paper A | PB.2 | The first suitable proof-engineering deadline after M5 |
 
 ---
@@ -2043,8 +2042,8 @@ next.  Open items they tracked are either units here or frozen by §3.3:
 
 | Earlier plan | Its open items now |
 |---|---|
-| `unified_gas_pool_plan.md` (GP) | GP.10 ratification waits on the reader (QG.7); GP.8.5 wiring is AD.7 |
-| `GP.8_SEQUENCER_INTEGRATION_PLAN.md` | Track B v2 wiring is AD.7 |
+| `unified_gas_pool_plan.md` (GP) | GP.10 ratification waits on the reader (QG.7) |
+| `GP.8_SEQUENCER_INTEGRATION_PLAN.md` | Track B v2 (receipt gating) was deleted; posters are paid by rule (SQ.6) |
 | `gateway_integration_plan.md` (GW) | G2.1c frozen (§3.3) |
 | `state_root_merkleisation_plan.md` | M8/M9 residue absorbed by VS |
 | `fault_proof_migration_plan.md` (H) | Superseded by GM, RF and DG |
@@ -2106,7 +2105,7 @@ above uses the corrected fact.
 | GL | GL.0 (M), GL.1a (L), GL.1b (L), GL.1c (M), GL.2a (M), GL.2b (M), GL.3 (S), GL.4a (L), GL.4b (M), GL.5a (L), GL.5b (L), GL.6 (M), GL.7 (M), GL.8 (L), GL.9a (M), GL.9b (L), GL.9c (L), GL.9d (L), GL.9e (L), GL.9f (M) | 20 |
 | DA | DA.0 (M), DA.1a (L), DA.1b (M), DA.2 (S), DA.3 (L), DA.4 (L), DA.5 (L), DA.6a (L), DA.6b (M), DA.6c (M), DA.6d (L), DA.8 (M), DA.9 (S) | 13 |
 | RF | RF.0 (M), RF.1 (L), RF.2a (L), RF.2b (L), RF.3 (M), RF.4 (M) | 6 |
-| AD | AD.2a (M), AD.2b (M), AD.2c (M), AD.3 (L), AD.4 (M), AD.5 (S), AD.6 (L), AD.7 (M), AD.8 (M) | 9 |
+| AD | AD.2a (M), AD.2b (M), AD.2c (M), AD.3 (L), AD.4 (M), AD.5 (S), AD.6 (L), AD.8 (M) | 8 |
 | DG | DG.1a (L), DG.1b (L), DG.1c (S), DG.2 (L), DG.3 (M), DG.4a (M), DG.4b (M), DG.4c (M), DG.5 (M), DG.6 (M), DG.7 (M), DG.8 (M) | 12 |
 | BF | BF.1 (M), BF.2 (M), BF.3 (M), BF.4 (M), BF.5 (S), BF.6a (L), BF.6b (M), BF.7 (M), BF.8a (L), BF.8b (L) | 10 |
 | OP | OP.0 (L), OP.1 (L), OP.2 (L), OP.3 (L), OP.4 (M), OP.5 (M), OP.6 (M), OP.7 (L+), OP.8 (S) | 9 |
@@ -2118,4 +2117,4 @@ above uses the corrected fact.
 | MV | MV.0 (M), MV.1 (L+), MV.2 (L+), MV.3 (L+) | 4 |
 | LI | LI.0 (S), LI.1 (M), LI.2 (M), LI.3 (M), LI.4 (S), LI.5 (S), LI.6 (L) | 7 |
 | BA | BA.1 (L), BA.2 (M), BA.3 (M) | 3 |
-| Total | | 214 |
+| Total | | 213 |

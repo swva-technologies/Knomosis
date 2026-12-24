@@ -124,9 +124,7 @@ the manifest in the same run, or `--dry-run` to stop before broadcasting.
       `RivalShown` and `ChainClosed` event and every dispute filing; a false
       claim nobody has refuted is an incident.
 - [ ] **BOLD circuit breaker + AMM state:** alert on any pause / disable and
-      on the receipt-verified-claim (GP.8.5) reimbursement flow; run ≥ 1
-      independent `receipt_verifier` observer for the BOLD leg (a stale
-      ETH→BOLD rate only under-reimburses). See `docs/gas_pool_runbook.md`
+      on what the sequencer claims from the gas pool. See `docs/gas_pool_runbook.md`
       §8 / §11.
 - [ ] **Gateway + indexer health:** `/readyz`, request-error rate, indexer
       cursor lag behind the L1 tip, SSE stream count vs `--sse-max-streams`.

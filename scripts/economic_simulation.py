@@ -9,17 +9,17 @@
 """
 Knomosis economic / incentive simulation (Workstream P2).
 
-Turns the *qualitative* incentive conditions IC-6 and IC-7 of
+Turns the *qualitative* incentive condition IC-7 of
 `docs/economic_incentive_analysis.md` into a *quantitative* harness:
-it models the gas-pool reimbursement (IC-6) and the claims about state roots
-(IC-7) numerically, sweeps the parameters (gas price, tip, drain cap),
-and prints the incentive-compatible envelope as markdown tables.
+it models the claims about state roots numerically, sweeps the gas price,
+the tip and the number of bonds, and prints the incentive-compatible
+envelope as markdown tables.
 
 This is the calibration tool that E-1 and E-5 of the analysis name.
 
-It is ALSO a check: `--assert` (the default) verifies the headline
-incentive invariants hold across the swept grid and exits non-zero if
-any is violated --- so a green run is a quantitative confirmation that
+It is ALSO a check: `--assert` (the default) verifies that the
+condition holds across the swept grid and exits non-zero if
+it does not --- so a green run is a quantitative confirmation that
 the analysis's claims are internally consistent.  No numbers here are
 "the" deployment parameters (those are immutable per deployment); the
 output is the *envelope* a deployment must sit inside.
@@ -31,8 +31,8 @@ Usage:
   scripts/economic_simulation.py --no-assert  # report only (never fails)
 
 Exit codes:
-  0  report printed and (unless --no-assert) every IC invariant held
-  1  an IC invariant was violated in the swept grid
+  0  report printed and (unless --no-assert) IC-7 held
+  1  IC-7 was violated in the swept grid
 """
 
 from __future__ import annotations
@@ -47,46 +47,6 @@ GWEI = 1e-9                    # 1 gwei in ETH
 def gas_cost_eth(gas: int, gas_price_gwei: float) -> float:
     """Convert a gas amount at a gas price (gwei) to ETH."""
     return gas * gas_price_gwei * GWEI
-
-
-# --------------------------------------------------------------------------
-# Gas pool reimbursement (IC-6: v1 honour-system vs v2 receipt-verified)
-# --------------------------------------------------------------------------
-
-@dataclass
-class PoolOutcome:
-    v1_worst_per_epoch_eth: float    # max over-claim: cap on every claim
-    v2_worst_per_epoch_eth: float    # min(cap, real spend) on every claim
-    v1_worst_over_horizon_eth: float
-    v2_worst_over_horizon_eth: float
-    v2_savings_eth: float
-    v2_le_v1: bool                   # the proven strengthening, numerically
-
-
-def simulate_pool(
-    cap_eth: float,
-    claims_per_epoch: int,
-    epochs: int,
-    real_spend_fraction: float,
-) -> PoolOutcome:
-    """v1 worst case: a malicious sequencer claims the FULL cap on every
-    claim regardless of real spend.  v2 worst case: the receipt gate caps
-    each claim at `min(cap, real_spend)`, so the over-claim is removed ---
-    `receiptVerifiedClaim_capped_and_backed` bounds it by the wei actually
-    paid (here modelled as `real_spend_fraction * cap`)."""
-    real_spend = min(cap_eth, real_spend_fraction * cap_eth)
-    v1_epoch = cap_eth * claims_per_epoch
-    v2_epoch = real_spend * claims_per_epoch
-    v1_horizon = v1_epoch * epochs
-    v2_horizon = v2_epoch * epochs
-    return PoolOutcome(
-        v1_worst_per_epoch_eth=v1_epoch,
-        v2_worst_per_epoch_eth=v2_epoch,
-        v1_worst_over_horizon_eth=v1_horizon,
-        v2_worst_over_horizon_eth=v2_horizon,
-        v2_savings_eth=v1_horizon - v2_horizon,
-        v2_le_v1=v2_horizon <= v1_horizon,
-    )
 
 
 # --------------------------------------------------------------------------
@@ -151,36 +111,9 @@ def fmt_eth(x: float) -> str:
     return f"{x:.4f}"
 
 
-def section_gas_pool() -> bool:
-    ok = True
-    print("## 1. Gas-pool reimbursement (IC-6: v1 honour-system vs v2 receipt-verified)\n")
-    print("Worst-case pool over-payment over a 30-epoch horizon, 4 claims/epoch, "
-          "ETH-leg cap = 0.2 ETH, by the sequencer's real-spend fraction of the cap:\n")
-    print("| real spend / cap | v1 worst (cap every claim) | v2 worst (min(cap,spend)) | "
-          "v2 saving | v2 ≤ v1 |")
-    print("|---|---|---|---|---|")
-    for frac in [1.0, 0.75, 0.5, 0.25, 0.1]:
-        po = simulate_pool(cap_eth=0.2, claims_per_epoch=4, epochs=30, real_spend_fraction=frac)
-        print(f"| {frac:.0%} | {fmt_eth(po.v1_worst_over_horizon_eth)} ETH | "
-              f"{fmt_eth(po.v2_worst_over_horizon_eth)} ETH | "
-              f"{fmt_eth(po.v2_savings_eth)} ETH | {'yes' if po.v2_le_v1 else 'NO'} |")
-        if not po.v2_le_v1:
-            print("  !! IC-6 VIOLATION: v2 worst case exceeds v1")
-            ok = False
-    print()
-    print("The v1 worst case is the *proven* per-trace drain bound "
-          "(`pool_drain_bounded_on_runtime_trace`: ≤ n·cap).  The v2 column is "
-          "`receiptVerifiedClaim_capped_and_backed` made numeric: each claim is "
-          "additionally bounded by the real L1 wei cost, so the honour-system "
-          "gap (the difference between the two columns) is removed.\n")
-    print(f"_IC-6 invariant (v2 ≤ v1 worst case, for every spend fraction): "
-          f"{'HELD' if ok else 'VIOLATED'}._\n")
-    return ok
-
-
 def section_claims() -> bool:
     ok = True
-    print("## 2. Claims and one-transaction refutations (IC-7)\n")
+    print("## Claims and one-transaction refutations (IC-7)\n")
     print(f"Bond {CLAIM_BOND_ETH:g} ETH; a refutation of {TX_GAS:,} gas, the most a transaction "
           f"may use; {REFUTATIONS_PER_BLOCK} per block, which keeps blocks at their gas target.\n")
 
@@ -241,20 +174,14 @@ def main() -> int:
           "`docs/economic_incentive_analysis.md` (turns its IC conditions into "
           "numbers + a swept envelope).  Figures are order-of-magnitude "
           "ENVELOPES, not a deployment's exact immutable parameters.\n")
-    results = [section_gas_pool(), section_claims()]
-    all_ok = all(results)
-
-    print("## Summary\n")
-    print(f"- IC-6 (gas-pool v2 ≤ v1):      {'PASS' if results[0] else 'FAIL'}")
-    print(f"- IC-7 (claims and refutations): {'PASS' if results[1] else 'FAIL'}")
-    print()
+    all_ok = section_claims()
 
     if do_assert and not all_ok:
-        print("ECONOMIC SIMULATION: at least one IC invariant was VIOLATED.",
+        print("ECONOMIC SIMULATION: IC-7 was VIOLATED.",
               file=sys.stderr)
         return 1
     print("Economic simulation complete"
-          + ("; all IC invariants held." if all_ok else " (--no-assert)."))
+          + ("; IC-7 held." if all_ok else " (--no-assert)."))
     return 0
 
 

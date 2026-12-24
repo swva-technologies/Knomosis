@@ -15,11 +15,11 @@
       "**/*.rs"
     ],
     "digest_algorithm": "sha256",
-    "source_digest": "a72ec47b5c7c1bc4f3e77ec386e61af105c11fdc8685ce04fe415caf226224a3"
+    "source_digest": "572cc5c470361566fa1137d9791d5f76d8ed8517298e51a58defd0eb28e0ae26"
   },
   "summary": {
-    "module_count": 187,
-    "declaration_count": 4777
+    "module_count": 185,
+    "declaration_count": 4662
   },
   "modules": [
     {
@@ -25599,8 +25599,7 @@
             "base",
             "contains",
             "flag",
-            "parse_args",
-            "with"
+            "parse_args"
           ]
         },
         {
@@ -41825,7 +41824,7 @@
     {
       "module": "runtime::knomosis-l1-ingest::src::lib",
       "path": "runtime/knomosis-l1-ingest/src/lib.rs",
-      "declaration_count": 22,
+      "declaration_count": 20,
       "declarations": [
         {
           "kind": "mod",
@@ -41865,80 +41864,68 @@
         },
         {
           "kind": "mod",
-          "name": "receipt_verifier",
+          "name": "reorg",
           "line": 143,
           "called": []
         },
         {
           "kind": "mod",
-          "name": "reorg",
+          "name": "source",
           "line": 144,
           "called": []
         },
         {
           "kind": "mod",
-          "name": "sequencer_claim",
+          "name": "state",
           "line": 145,
           "called": []
         },
         {
           "kind": "mod",
-          "name": "source",
+          "name": "submitter",
           "line": 146,
           "called": []
         },
         {
           "kind": "mod",
-          "name": "state",
+          "name": "translation",
           "line": 147,
           "called": []
         },
         {
           "kind": "mod",
-          "name": "submitter",
+          "name": "typed_action",
           "line": 148,
           "called": []
         },
         {
           "kind": "mod",
-          "name": "translation",
-          "line": 149,
-          "called": []
-        },
-        {
-          "kind": "mod",
-          "name": "typed_action",
-          "line": 150,
-          "called": []
-        },
-        {
-          "kind": "mod",
           "name": "watcher",
-          "line": 151,
+          "line": 149,
           "called": []
         },
         {
           "kind": "const",
           "name": "CRATE_NAME",
-          "line": 154,
+          "line": 152,
           "called": []
         },
         {
           "kind": "const",
           "name": "INGEST_IDENTIFIER",
-          "line": 160,
+          "line": 158,
           "called": []
         },
         {
           "kind": "const",
           "name": "PROTOCOL_VERSION",
-          "line": 166,
+          "line": 164,
           "called": []
         },
         {
           "kind": "mod",
           "name": "tests",
-          "line": 169,
+          "line": 167,
           "called": [
             "CRATE_NAME",
             "INGEST_IDENTIFIER",
@@ -41948,7 +41935,7 @@
         {
           "kind": "fn",
           "name": "crate_name_constant",
-          "line": 174,
+          "line": 172,
           "called": [
             "CRATE_NAME"
           ]
@@ -41956,7 +41943,7 @@
         {
           "kind": "fn",
           "name": "identifier_constant",
-          "line": 180,
+          "line": 178,
           "called": [
             "INGEST_IDENTIFIER"
           ]
@@ -41964,7 +41951,7 @@
         {
           "kind": "fn",
           "name": "protocol_version_constant",
-          "line": 186,
+          "line": 184,
           "called": [
             "PROTOCOL_VERSION"
           ]
@@ -42751,657 +42738,6 @@
       ]
     },
     {
-      "module": "runtime::knomosis-l1-ingest::src::receipt_verifier",
-      "path": "runtime/knomosis-l1-ingest/src/receipt_verifier.rs",
-      "declaration_count": 62,
-      "declarations": [
-        {
-          "kind": "const",
-          "name": "RECEIPT_BINDING_DOMAIN",
-          "line": 91,
-          "called": []
-        },
-        {
-          "kind": "fn",
-          "name": "canonical_receipt_binding_hash",
-          "line": 107,
-          "called": [
-            "RECEIPT_BINDING_DOMAIN",
-            "finalize"
-          ]
-        },
-        {
-          "kind": "struct",
-          "name": "EthTxReceipt",
-          "line": 120,
-          "called": []
-        },
-        {
-          "kind": "fn",
-          "name": "derive_gas_receipt",
-          "line": 147,
-          "called": [
-            "EthTxReceipt",
-            "GasReceipt",
-            "canonical_receipt_binding_hash"
-          ]
-        },
-        {
-          "kind": "enum",
-          "name": "ReceiptFetchError",
-          "line": 161,
-          "called": []
-        },
-        {
-          "kind": "trait",
-          "name": "ReceiptSource",
-          "line": 177,
-          "called": []
-        },
-        {
-          "kind": "fn",
-          "name": "fetch_receipt",
-          "line": 185,
-          "called": [
-            "EthTxReceipt",
-            "ReceiptFetchError"
-          ]
-        },
-        {
-          "kind": "trait",
-          "name": "RateOracle",
-          "line": 194,
-          "called": []
-        },
-        {
-          "kind": "fn",
-          "name": "attested_rate",
-          "line": 202,
-          "called": [
-            "EthBoldRate",
-            "ReceiptFetchError"
-          ]
-        },
-        {
-          "kind": "enum",
-          "name": "ClaimBackingOutcome",
-          "line": 207,
-          "called": []
-        },
-        {
-          "kind": "impl",
-          "name": "ClaimBackingOutcome",
-          "line": 233,
-          "called": []
-        },
-        {
-          "kind": "fn",
-          "name": "is_backed",
-          "line": 236,
-          "called": []
-        },
-        {
-          "kind": "fn",
-          "name": "fetch_and_derive_gas_receipt",
-          "line": 264,
-          "called": [
-            "GasReceipt",
-            "ReceiptFetchError",
-            "ReceiptSource",
-            "derive_gas_receipt",
-            "fetch_receipt",
-            "source"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "verify_eth_claim_independently",
-          "line": 288,
-          "called": [
-            "ClaimBackingOutcome",
-            "ReceiptFetchError",
-            "ReceiptSource",
-            "SequencerClaim",
-            "source",
-            "verify_eth_claim_independently_fresh"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "verify_eth_claim_independently_fresh",
-          "line": 315,
-          "called": [
-            "ClaimBackingOutcome",
-            "ReceiptFetchError",
-            "ReceiptSource",
-            "SequencerClaim",
-            "contains",
-            "derive_gas_receipt",
-            "fetch_receipt",
-            "is_receipt_backed_by",
-            "source"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "verify_bold_claim_independently",
-          "line": 360,
-          "called": [
-            "ClaimBackingOutcome",
-            "RateOracle",
-            "ReceiptFetchError",
-            "ReceiptSource",
-            "SequencerClaim",
-            "source",
-            "verify_bold_claim_independently_fresh"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "verify_bold_claim_independently_fresh",
-          "line": 390,
-          "called": [
-            "ClaimBackingOutcome",
-            "RateOracle",
-            "ReceiptFetchError",
-            "ReceiptSource",
-            "SequencerClaim",
-            "attested_rate",
-            "contains",
-            "derive_gas_receipt",
-            "fetch_receipt",
-            "is_bold_receipt_backed_by",
-            "rate",
-            "source"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "parse_eth_receipt",
-          "line": 432,
-          "called": [
-            "EthTxReceipt",
-            "ReceiptFetchError",
-            "decode_hex32",
-            "get_str",
-            "parse_hex_u128",
-            "parse_hex_u64"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "get_str",
-          "line": 460,
-          "called": [
-            "ReceiptFetchError",
-            "get",
-            "key"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "strip_hex_prefix",
-          "line": 473,
-          "called": [
-            "ReceiptFetchError"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "parse_hex_u128",
-          "line": 479,
-          "called": [
-            "ReceiptFetchError",
-            "strip_hex_prefix"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "parse_hex_u64",
-          "line": 484,
-          "called": [
-            "ReceiptFetchError",
-            "strip_hex_prefix"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "decode_hex32",
-          "line": 489,
-          "called": [
-            "get",
-            "len",
-            "ok"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "parse_eth_receipt_for",
-          "line": 507,
-          "called": [
-            "Err",
-            "EthTxReceipt",
-            "ReceiptFetchError",
-            "parse_eth_receipt"
-          ]
-        },
-        {
-          "kind": "impl",
-          "name": "ReceiptSource for crate::source::json_rpc::JsonRpcL1Source",
-          "line": 524,
-          "called": [
-            "ReceiptSource"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "fetch_receipt",
-          "line": 525,
-          "called": [
-            "EthTxReceipt",
-            "ReceiptFetchError",
-            "_",
-            "hex",
-            "parse_eth_receipt_for",
-            "rpc",
-            "write"
-          ]
-        },
-        {
-          "kind": "mod",
-          "name": "tests",
-          "line": 543,
-          "called": [
-            "GAS_POOL_ACTOR_ID",
-            "SEQUENCER_ACTOR_ID"
-          ]
-        },
-        {
-          "kind": "const",
-          "name": "RECEIPT_BLOCK",
-          "line": 553,
-          "called": []
-        },
-        {
-          "kind": "const",
-          "name": "CONFIRMED",
-          "line": 554,
-          "called": []
-        },
-        {
-          "kind": "const",
-          "name": "UNCONFIRMED_HEAD",
-          "line": 555,
-          "called": []
-        },
-        {
-          "kind": "struct",
-          "name": "MockReceiptSource",
-          "line": 559,
-          "called": [
-            "EthTxReceipt"
-          ]
-        },
-        {
-          "kind": "impl",
-          "name": "MockReceiptSource",
-          "line": 563,
-          "called": []
-        },
-        {
-          "kind": "fn",
-          "name": "with",
-          "line": 564,
-          "called": [
-            "EthTxReceipt"
-          ]
-        },
-        {
-          "kind": "impl",
-          "name": "ReceiptSource for MockReceiptSource",
-          "line": 570,
-          "called": [
-            "MockReceiptSource",
-            "ReceiptSource"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "fetch_receipt",
-          "line": 571,
-          "called": [
-            "EthTxReceipt",
-            "ReceiptFetchError",
-            "get"
-          ]
-        },
-        {
-          "kind": "struct",
-          "name": "MockRateOracle",
-          "line": 582,
-          "called": [
-            "EthBoldRate"
-          ]
-        },
-        {
-          "kind": "impl",
-          "name": "MockRateOracle",
-          "line": 586,
-          "called": []
-        },
-        {
-          "kind": "fn",
-          "name": "with",
-          "line": 587,
-          "called": [
-            "EthBoldRate",
-            "rate"
-          ]
-        },
-        {
-          "kind": "impl",
-          "name": "RateOracle for MockRateOracle",
-          "line": 593,
-          "called": [
-            "MockRateOracle",
-            "RateOracle"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "attested_rate",
-          "line": 594,
-          "called": [
-            "EthBoldRate",
-            "ReceiptFetchError",
-            "get"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "rate",
-          "line": 599,
-          "called": [
-            "EthBoldRate"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "ok_receipt",
-          "line": 607,
-          "called": [
-            "EthTxReceipt",
-            "RECEIPT_BLOCK"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "mk_claim",
-          "line": 617,
-          "called": [
-            "Action",
-            "GAS_POOL_ACTOR_ID",
-            "SIGNATURE_LEN",
-            "SequencerClaim",
-            "action",
-            "nonce",
-            "signer"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "eth_claim",
-          "line": 626,
-          "called": [
-            "GAS_POOL_ACTOR_ID",
-            "SEQUENCER_ACTOR_ID",
-            "SequencerClaim",
-            "amount",
-            "mk_claim",
-            "r"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "bold_claim",
-          "line": 635,
-          "called": [
-            "GAS_POOL_ACTOR_ID",
-            "SEQUENCER_ACTOR_ID",
-            "SequencerClaim",
-            "amount",
-            "mk_claim",
-            "r"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "binding_hash_is_deterministic_and_tx_keyed",
-          "line": 645,
-          "called": [
-            "canonical_receipt_binding_hash"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "binding_hash_is_independent_of_caller_supplied_batch_id",
-          "line": 657,
-          "called": [
-            "canonical_receipt_binding_hash",
-            "derive_gas_receipt",
-            "ok_receipt"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "derive_gas_receipt_uses_canonical_hash_and_fetched_fields",
-          "line": 676,
-          "called": [
-            "canonical_receipt_binding_hash",
-            "derive_gas_receipt",
-            "ok_receipt",
-            "reimbursement"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "derive_gas_receipt_rejects_reverted_tx",
-          "line": 688,
-          "called": [
-            "derive_gas_receipt",
-            "ok_receipt"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "independent_eth_verify_backs_a_within_cost_claim",
-          "line": 698,
-          "called": [
-            "CONFIRMED",
-            "eth_claim",
-            "is_backed",
-            "ok_receipt",
-            "source",
-            "verify_eth_claim_independently",
-            "with"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "independent_eth_verify_rejects_overspend_and_fabrication",
-          "line": 716,
-          "called": [
-            "CONFIRMED",
-            "GAS_POOL_ACTOR_ID",
-            "amount",
-            "eth_claim",
-            "mk_claim",
-            "ok_receipt",
-            "r",
-            "source",
-            "verify_eth_claim_independently",
-            "with"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "independent_verify_rejects_unconfirmed_receipt",
-          "line": 742,
-          "called": [
-            "CONFIRMED",
-            "UNCONFIRMED_HEAD",
-            "eth_claim",
-            "fetch_and_derive_gas_receipt",
-            "is_backed",
-            "ok_receipt",
-            "source",
-            "verify_eth_claim_independently",
-            "with"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "independent_verify_reports_missing_and_failed",
-          "line": 774,
-          "called": [
-            "CONFIRMED",
-            "eth_claim",
-            "ok_receipt",
-            "source",
-            "verify_eth_claim_independently",
-            "with"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "unconfirmed_failed_receipt_is_not_terminal",
-          "line": 796,
-          "called": [
-            "CONFIRMED",
-            "UNCONFIRMED_HEAD",
-            "eth_claim",
-            "ok_receipt",
-            "rate",
-            "source",
-            "verify_bold_claim_independently",
-            "verify_eth_claim_independently",
-            "with"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "parse_eth_receipt_for_rejects_mismatched_tx",
-          "line": 826,
-          "called": [
-            "parse_eth_receipt_for"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "independent_bold_verify_uses_the_oracle_rate",
-          "line": 851,
-          "called": [
-            "CONFIRMED",
-            "bold_claim",
-            "eth_claim",
-            "is_backed",
-            "ok_receipt",
-            "rate",
-            "source",
-            "verify_bold_claim_independently",
-            "with"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "independent_bold_verify_binds_the_rate_to_the_batch",
-          "line": 887,
-          "called": [
-            "CONFIRMED",
-            "bold_claim",
-            "is_backed",
-            "ok_receipt",
-            "rate",
-            "source",
-            "verify_bold_claim_independently",
-            "with"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "parse_eth_receipt_parses_and_rejects",
-          "line": 917,
-          "called": [
-            "clone",
-            "parse_eth_receipt",
-            "r"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "fresh_verify_rejects_a_reused_receipt",
-          "line": 963,
-          "called": [
-            "CONFIRMED",
-            "canonical_receipt_binding_hash",
-            "eth_claim",
-            "ok_receipt",
-            "source",
-            "verify_eth_claim_independently",
-            "verify_eth_claim_independently_fresh",
-            "with"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "fresh_bold_verify_rejects_a_reused_receipt",
-          "line": 1011,
-          "called": [
-            "CONFIRMED",
-            "bold_claim",
-            "canonical_receipt_binding_hash",
-            "ok_receipt",
-            "rate",
-            "source",
-            "verify_bold_claim_independently_fresh",
-            "with"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "fetch_and_derive_exposes_the_canonical_receipt",
-          "line": 1038,
-          "called": [
-            "CONFIRMED",
-            "canonical_receipt_binding_hash",
-            "fetch_and_derive_gas_receipt",
-            "ok_receipt",
-            "reimbursement",
-            "source",
-            "with"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "builder_and_observer_agree_on_the_canonical_hash",
-          "line": 1055,
-          "called": [
-            "CONFIRMED",
-            "clone",
-            "derive_gas_receipt",
-            "eth_claim",
-            "fetch_and_derive_gas_receipt",
-            "is_backed",
-            "ok_receipt",
-            "source",
-            "verify_eth_claim_independently",
-            "verify_eth_claim_independently_fresh",
-            "with"
-          ]
-        }
-      ]
-    },
-    {
       "module": "runtime::knomosis-l1-ingest::src::reorg",
       "path": "runtime/knomosis-l1-ingest/src/reorg.rs",
       "declaration_count": 31,
@@ -43739,591 +43075,9 @@
       ]
     },
     {
-      "module": "runtime::knomosis-l1-ingest::src::sequencer_claim",
-      "path": "runtime/knomosis-l1-ingest/src/sequencer_claim.rs",
-      "declaration_count": 50,
-      "declarations": [
-        {
-          "kind": "enum",
-          "name": "ClaimError",
-          "line": 92,
-          "called": [
-            "EncodeError",
-            "KeyError"
-          ]
-        },
-        {
-          "kind": "impl",
-          "name": "core::fmt::Display for ClaimError",
-          "line": 99,
-          "called": [
-            "ClaimError"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "fmt",
-          "line": 100,
-          "called": [
-            "_",
-            "write"
-          ]
-        },
-        {
-          "kind": "impl",
-          "name": "std::error::Error for ClaimError",
-          "line": 108,
-          "called": [
-            "ClaimError"
-          ]
-        },
-        {
-          "kind": "impl",
-          "name": "From<EncodeError> for ClaimError",
-          "line": 110,
-          "called": [
-            "ClaimError",
-            "EncodeError"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "from",
-          "line": 111,
-          "called": [
-            "EncodeError"
-          ]
-        },
-        {
-          "kind": "impl",
-          "name": "From<KeyError> for ClaimError",
-          "line": 116,
-          "called": [
-            "ClaimError",
-            "KeyError"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "from",
-          "line": 117,
-          "called": [
-            "KeyError"
-          ]
-        },
-        {
-          "kind": "struct",
-          "name": "SequencerClaim",
-          "line": 128,
-          "called": [
-            "Action",
-            "SIGNATURE_LEN",
-            "action",
-            "nonce",
-            "signer"
-          ]
-        },
-        {
-          "kind": "impl",
-          "name": "SequencerClaim",
-          "line": 141,
-          "called": []
-        },
-        {
-          "kind": "fn",
-          "name": "build",
-          "line": 155,
-          "called": [
-            "Amount",
-            "BridgeActorKey",
-            "ClaimError",
-            "GAS_POOL_ACTOR_ID",
-            "ResourceId",
-            "SEQUENCER_ACTOR_ID",
-            "SequencerClaim",
-            "action",
-            "amount",
-            "key",
-            "min",
-            "nonce",
-            "r",
-            "resource",
-            "sign_keccak256",
-            "signer",
-            "signing_input"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "amount",
-          "line": 187,
-          "called": [
-            "Amount",
-            "_",
-            "action"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "encode",
-          "line": 201,
-          "called": [
-            "ClaimError",
-            "action",
-            "encode_signed_action",
-            "nonce",
-            "signer"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "build_receipt_backed",
-          "line": 233,
-          "called": [
-            "Amount",
-            "BridgeActorKey",
-            "ClaimError",
-            "GasReceipt",
-            "amount",
-            "key",
-            "min",
-            "nonce",
-            "reimbursement"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "is_receipt_backed_by",
-          "line": 264,
-          "called": [
-            "GAS_POOL_ACTOR_ID",
-            "GasReceipt",
-            "SEQUENCER_ACTOR_ID",
-            "_",
-            "action",
-            "amount",
-            "r",
-            "reimbursement"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "is_receipt_fresh_and_backed",
-          "line": 294,
-          "called": [
-            "GasReceipt",
-            "contains",
-            "is_receipt_backed_by"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "build_receipt_backed_bold",
-          "line": 315,
-          "called": [
-            "Amount",
-            "BridgeActorKey",
-            "ClaimError",
-            "EthBoldRate",
-            "GasReceipt",
-            "amount",
-            "bold_reimbursement",
-            "key",
-            "min",
-            "nonce",
-            "rate"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "is_bold_receipt_backed_by",
-          "line": 347,
-          "called": [
-            "EthBoldRate",
-            "GAS_POOL_ACTOR_ID",
-            "GasReceipt",
-            "SEQUENCER_ACTOR_ID",
-            "_",
-            "action",
-            "amount",
-            "bold_reimbursement",
-            "r",
-            "rate"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "is_bold_receipt_fresh_and_backed",
-          "line": 371,
-          "called": [
-            "EthBoldRate",
-            "GasReceipt",
-            "contains",
-            "is_bold_receipt_backed_by",
-            "rate"
-          ]
-        },
-        {
-          "kind": "struct",
-          "name": "GasReceipt",
-          "line": 392,
-          "called": []
-        },
-        {
-          "kind": "impl",
-          "name": "GasReceipt",
-          "line": 404,
-          "called": []
-        },
-        {
-          "kind": "fn",
-          "name": "reimbursement",
-          "line": 412,
-          "called": [
-            "Amount",
-            "checked_mul"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "bold_reimbursement",
-          "line": 431,
-          "called": [
-            "Amount",
-            "EthBoldRate",
-            "bold_receipt_reimbursement",
-            "rate"
-          ]
-        },
-        {
-          "kind": "struct",
-          "name": "EthBoldRate",
-          "line": 442,
-          "called": []
-        },
-        {
-          "kind": "fn",
-          "name": "bold_receipt_reimbursement",
-          "line": 462,
-          "called": [
-            "Amount"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "gas_receipt_reimbursement",
-          "line": 487,
-          "called": [
-            "Amount",
-            "checked_mul"
-          ]
-        },
-        {
-          "kind": "mod",
-          "name": "tests",
-          "line": 495,
-          "called": []
-        },
-        {
-          "kind": "const",
-          "name": "TEST_SCALAR",
-          "line": 500,
-          "called": []
-        },
-        {
-          "kind": "fn",
-          "name": "test_key",
-          "line": 506,
-          "called": [
-            "BridgeActorKey",
-            "TEST_SCALAR"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "claim_is_capped_gas_pool_to_sequencer_transfer",
-          "line": 511,
-          "called": [
-            "GAS_POOL_ACTOR_ID",
-            "SEQUENCER_ACTOR_ID",
-            "_",
-            "action",
-            "amount",
-            "key",
-            "r",
-            "signer",
-            "test_key"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "over_cap_request_is_clamped_to_cap",
-          "line": 544,
-          "called": [
-            "SEQUENCER_ACTOR_ID",
-            "_",
-            "action",
-            "amount",
-            "key",
-            "test_key"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "signature_verifies_against_the_pool_public_key",
-          "line": 569,
-          "called": [
-            "action",
-            "key",
-            "nonce",
-            "public_key_compressed",
-            "signer",
-            "signing_input",
-            "test_key"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "build_is_deterministic_and_encodes",
-          "line": 598,
-          "called": [
-            "encode",
-            "is_empty",
-            "key",
-            "test_key"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "test_receipt",
-          "line": 626,
-          "called": [
-            "GasReceipt"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "reimbursement_is_gas_used_times_gas_price",
-          "line": 636,
-          "called": [
-            "gas_receipt_reimbursement",
-            "reimbursement",
-            "test_receipt"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "reimbursement_is_exact_rather_than_saturating",
-          "line": 662,
-          "called": [
-            "checked_mul",
-            "gas_receipt_reimbursement",
-            "max",
-            "reimbursement",
-            "test_receipt",
-            "to_u128"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "receipt_backed_clamps_to_the_receipt_when_it_binds",
-          "line": 683,
-          "called": [
-            "GAS_POOL_ACTOR_ID",
-            "SEQUENCER_ACTOR_ID",
-            "_",
-            "action",
-            "amount",
-            "is_receipt_backed_by",
-            "key",
-            "r",
-            "test_key",
-            "test_receipt"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "receipt_backed_still_respects_the_cap_when_cap_binds",
-          "line": 721,
-          "called": [
-            "amount",
-            "is_receipt_backed_by",
-            "key",
-            "test_key",
-            "test_receipt"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "receipt_backed_passes_through_under_both_bounds",
-          "line": 744,
-          "called": [
-            "amount",
-            "is_receipt_backed_by",
-            "key",
-            "test_key",
-            "test_receipt"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "is_receipt_backed_by_rejects_an_overspend",
-          "line": 762,
-          "called": [
-            "amount",
-            "is_receipt_backed_by",
-            "key",
-            "test_key",
-            "test_receipt"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "is_receipt_backed_by_rejects_noncanonical_claim_shapes",
-          "line": 795,
-          "called": [
-            "Action",
-            "GAS_POOL_ACTOR_ID",
-            "SEQUENCER_ACTOR_ID",
-            "SIGNATURE_LEN",
-            "SequencerClaim",
-            "action",
-            "amount",
-            "is_receipt_backed_by",
-            "nonce",
-            "r",
-            "signer",
-            "small",
-            "test_receipt"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "is_receipt_fresh_and_backed_rejects_consumed_receipts",
-          "line": 867,
-          "called": [
-            "is_receipt_fresh_and_backed",
-            "key",
-            "test_key",
-            "test_receipt"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "receipt_backed_signature_verifies",
-          "line": 907,
-          "called": [
-            "action",
-            "key",
-            "nonce",
-            "public_key_compressed",
-            "signer",
-            "signing_input",
-            "test_key",
-            "test_receipt"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "test_rate",
-          "line": 935,
-          "called": [
-            "EthBoldRate"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "bold_reimbursement_converts_wei_via_rate",
-          "line": 944,
-          "called": [
-            "bold_receipt_reimbursement",
-            "bold_reimbursement",
-            "test_rate",
-            "test_receipt"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "bold_reimbursement_floors_and_fail_closes",
-          "line": 957,
-          "called": [
-            "bold_receipt_reimbursement"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "bold_receipt_backed_clamps_to_the_converted_cost",
-          "line": 990,
-          "called": [
-            "GAS_POOL_ACTOR_ID",
-            "SEQUENCER_ACTOR_ID",
-            "_",
-            "action",
-            "amount",
-            "is_bold_receipt_backed_by",
-            "key",
-            "r",
-            "rate",
-            "test_key",
-            "test_rate",
-            "test_receipt"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "bold_receipt_backed_still_respects_the_cap",
-          "line": 1030,
-          "called": [
-            "amount",
-            "is_bold_receipt_backed_by",
-            "key",
-            "rate",
-            "test_key",
-            "test_rate",
-            "test_receipt"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "is_bold_receipt_backed_by_rejects_noncanonical_claim_shapes",
-          "line": 1054,
-          "called": [
-            "Action",
-            "GAS_POOL_ACTOR_ID",
-            "SEQUENCER_ACTOR_ID",
-            "SIGNATURE_LEN",
-            "SequencerClaim",
-            "action",
-            "amount",
-            "is_bold_receipt_backed_by",
-            "nonce",
-            "r",
-            "rate",
-            "signer",
-            "small",
-            "test_rate",
-            "test_receipt"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "is_bold_receipt_fresh_and_backed_rejects_consumed_receipts",
-          "line": 1114,
-          "called": [
-            "is_bold_receipt_fresh_and_backed",
-            "key",
-            "rate",
-            "test_key",
-            "test_rate",
-            "test_receipt"
-          ]
-        }
-      ]
-    },
-    {
       "module": "runtime::knomosis-l1-ingest::src::source",
       "path": "runtime/knomosis-l1-ingest/src/source.rs",
-      "declaration_count": 81,
+      "declaration_count": 80,
       "declarations": [
         {
           "kind": "enum",
@@ -44599,18 +43353,8 @@
         },
         {
           "kind": "fn",
-          "name": "rpc",
-          "line": 412,
-          "called": [
-            "SourceError",
-            "Value",
-            "rpc_call"
-          ]
-        },
-        {
-          "kind": "fn",
           "name": "rpc_call",
-          "line": 418,
+          "line": 404,
           "called": [
             "Err",
             "RpcError",
@@ -44626,7 +43370,7 @@
         {
           "kind": "fn",
           "name": "http_post",
-          "line": 443,
+          "line": 429,
           "called": [
             "Err",
             "MAX_RESPONSE_BYTES",
@@ -44652,7 +43396,7 @@
         {
           "kind": "fn",
           "name": "header_has_chunked_encoding",
-          "line": 526,
+          "line": 512,
           "called": [
             "name",
             "next"
@@ -44661,7 +43405,7 @@
         {
           "kind": "struct",
           "name": "HttpUrl",
-          "line": 544,
+          "line": 530,
           "called": [
             "path"
           ]
@@ -44669,7 +43413,7 @@
         {
           "kind": "fn",
           "name": "parse_http_url",
-          "line": 553,
+          "line": 539,
           "called": [
             "Err",
             "HttpUrl",
@@ -44682,7 +43426,7 @@
         {
           "kind": "fn",
           "name": "find_double_crlf",
-          "line": 586,
+          "line": 572,
           "called": [
             "len",
             "saturating_sub"
@@ -44691,7 +43435,7 @@
         {
           "kind": "fn",
           "name": "parse_http_status",
-          "line": 597,
+          "line": 583,
           "called": [
             "header",
             "next",
@@ -44702,7 +43446,7 @@
         {
           "kind": "fn",
           "name": "parse_hex_u64",
-          "line": 607,
+          "line": 593,
           "called": [
             "ok"
           ]
@@ -44710,7 +43454,7 @@
         {
           "kind": "fn",
           "name": "parse_hex_32",
-          "line": 614,
+          "line": 600,
           "called": [
             "TopicHash",
             "as_bytes",
@@ -44721,7 +43465,7 @@
         {
           "kind": "fn",
           "name": "parse_hex_20",
-          "line": 630,
+          "line": 616,
           "called": [
             "as_bytes",
             "hex_digit",
@@ -44731,7 +43475,7 @@
         {
           "kind": "fn",
           "name": "parse_hex_bytes",
-          "line": 645,
+          "line": 631,
           "called": [
             "as_bytes",
             "hex_digit",
@@ -44742,7 +43486,7 @@
         {
           "kind": "fn",
           "name": "hex_digit",
-          "line": 660,
+          "line": 646,
           "called": [
             "_"
           ]
@@ -44750,7 +43494,7 @@
         {
           "kind": "fn",
           "name": "hex_encode_bytes",
-          "line": 671,
+          "line": 657,
           "called": [
             "bytes",
             "hex_char",
@@ -44761,7 +43505,7 @@
         {
           "kind": "fn",
           "name": "hex_char",
-          "line": 681,
+          "line": 667,
           "called": [
             "_"
           ]
@@ -44769,7 +43513,7 @@
         {
           "kind": "impl",
           "name": "L1Source for JsonRpcL1Source",
-          "line": 689,
+          "line": 675,
           "called": [
             "JsonRpcL1Source",
             "L1Source"
@@ -44778,7 +43522,7 @@
         {
           "kind": "fn",
           "name": "latest_block_number",
-          "line": 690,
+          "line": 676,
           "called": [
             "SourceError",
             "as_str",
@@ -44789,7 +43533,7 @@
         {
           "kind": "fn",
           "name": "block_header_by_number",
-          "line": 700,
+          "line": 686,
           "called": [
             "BlockHeader",
             "Err",
@@ -44806,7 +43550,7 @@
         {
           "kind": "fn",
           "name": "logs_in_block_by_hash",
-          "line": 740,
+          "line": 726,
           "called": [
             "Err",
             "EthAddress",
@@ -44830,7 +43574,7 @@
         {
           "kind": "mod",
           "name": "tests",
-          "line": 874,
+          "line": 860,
           "called": [
             "find_double_crlf",
             "hex_digit",
@@ -44845,7 +43589,7 @@
         {
           "kind": "fn",
           "name": "url_parse_simple",
-          "line": 881,
+          "line": 867,
           "called": [
             "parse_http_url",
             "path"
@@ -44854,7 +43598,7 @@
         {
           "kind": "fn",
           "name": "url_parse_with_path",
-          "line": 889,
+          "line": 875,
           "called": [
             "parse_http_url",
             "path"
@@ -44863,7 +43607,7 @@
         {
           "kind": "fn",
           "name": "url_parse_no_port_defaults_to_80",
-          "line": 897,
+          "line": 883,
           "called": [
             "parse_http_url"
           ]
@@ -44871,7 +43615,7 @@
         {
           "kind": "fn",
           "name": "url_parse_rejects_https",
-          "line": 903,
+          "line": 889,
           "called": [
             "parse_http_url"
           ]
@@ -44879,7 +43623,7 @@
         {
           "kind": "fn",
           "name": "url_parse_rejects_empty",
-          "line": 908,
+          "line": 894,
           "called": [
             "parse_http_url"
           ]
@@ -44887,7 +43631,7 @@
         {
           "kind": "fn",
           "name": "url_parse_rejects_bad_port",
-          "line": 914,
+          "line": 900,
           "called": [
             "parse_http_url"
           ]
@@ -44895,7 +43639,7 @@
         {
           "kind": "fn",
           "name": "find_double_crlf_basic",
-          "line": 919,
+          "line": 905,
           "called": [
             "find_double_crlf"
           ]
@@ -44903,7 +43647,7 @@
         {
           "kind": "fn",
           "name": "find_double_crlf_missing",
-          "line": 926,
+          "line": 912,
           "called": [
             "find_double_crlf"
           ]
@@ -44911,7 +43655,7 @@
         {
           "kind": "fn",
           "name": "parse_http_status_ok",
-          "line": 931,
+          "line": 917,
           "called": [
             "parse_http_status"
           ]
@@ -44919,7 +43663,7 @@
         {
           "kind": "fn",
           "name": "parse_http_status_malformed",
-          "line": 937,
+          "line": 923,
           "called": [
             "parse_http_status"
           ]
@@ -44927,7 +43671,7 @@
         {
           "kind": "fn",
           "name": "header_chunked_encoding_detected",
-          "line": 944,
+          "line": 930,
           "called": [
             "header_has_chunked_encoding"
           ]
@@ -44935,7 +43679,7 @@
         {
           "kind": "fn",
           "name": "header_chunked_encoding_negative_cases",
-          "line": 966,
+          "line": 952,
           "called": [
             "header_has_chunked_encoding"
           ]
@@ -44943,7 +43687,7 @@
         {
           "kind": "fn",
           "name": "hex_digit_all_cases",
-          "line": 982,
+          "line": 968,
           "called": [
             "hex_digit"
           ]
@@ -44951,7 +43695,7 @@
         {
           "kind": "fn",
           "name": "parse_hex_u64_basic",
-          "line": 996,
+          "line": 982,
           "called": [
             "parse_hex_u64"
           ]
@@ -44959,7 +43703,7 @@
         {
           "kind": "fn",
           "name": "parse_hex_u64_malformed",
-          "line": 1004,
+          "line": 990,
           "called": [
             "parse_hex_u64"
           ]
@@ -44967,7 +43711,7 @@
         {
           "kind": "fn",
           "name": "parse_hex_32_basic",
-          "line": 1011,
+          "line": 997,
           "called": [
             "parse_hex_32"
           ]
@@ -44975,7 +43719,7 @@
         {
           "kind": "fn",
           "name": "parse_hex_32_wrong_length",
-          "line": 1018,
+          "line": 1004,
           "called": [
             "parse_hex_32"
           ]
@@ -44983,7 +43727,7 @@
         {
           "kind": "fn",
           "name": "parse_hex_20_basic",
-          "line": 1025,
+          "line": 1011,
           "called": [
             "parse_hex_20"
           ]
@@ -44991,7 +43735,7 @@
         {
           "kind": "fn",
           "name": "parse_hex_bytes_empty",
-          "line": 1032,
+          "line": 1018,
           "called": [
             "parse_hex_bytes"
           ]
@@ -44999,7 +43743,7 @@
         {
           "kind": "fn",
           "name": "parse_hex_bytes_odd_length",
-          "line": 1037,
+          "line": 1023,
           "called": [
             "parse_hex_bytes"
           ]
@@ -45007,7 +43751,7 @@
         {
           "kind": "mod",
           "name": "tests",
-          "line": 1044,
+          "line": 1030,
           "called": [
             "L1Source",
             "SourceError"
@@ -45016,7 +43760,7 @@
         {
           "kind": "fn",
           "name": "empty_source",
-          "line": 1052,
+          "line": 1038,
           "called": [
             "Err",
             "block_header_by_number",
@@ -45026,7 +43770,7 @@
         {
           "kind": "fn",
           "name": "push_and_read",
-          "line": 1063,
+          "line": 1049,
           "called": [
             "BlockHeader",
             "block_header_by_number",
@@ -45039,7 +43783,7 @@
         {
           "kind": "fn",
           "name": "explicit_latest",
-          "line": 1077,
+          "line": 1063,
           "called": [
             "BlockHeader",
             "hash",
@@ -45052,7 +43796,7 @@
         {
           "kind": "fn",
           "name": "logs_in_block_by_hash_finds_logs",
-          "line": 1091,
+          "line": 1077,
           "called": [
             "BlockHeader",
             "RawLog",
@@ -45069,7 +43813,7 @@
         {
           "kind": "fn",
           "name": "logs_in_block_by_hash_returns_empty_for_other_contract",
-          "line": 1119,
+          "line": 1105,
           "called": [
             "BlockHeader",
             "RawLog",
@@ -45085,7 +43829,7 @@
         {
           "kind": "fn",
           "name": "logs_in_block_by_hash_rejects_unknown_hash",
-          "line": 1147,
+          "line": 1133,
           "called": [
             "Err",
             "_",
@@ -45095,7 +43839,7 @@
         {
           "kind": "fn",
           "name": "logs_in_block_by_hash_filters_by_block_number",
-          "line": 1162,
+          "line": 1148,
           "called": [
             "BlockHeader",
             "RawLog",
@@ -45111,7 +43855,7 @@
         {
           "kind": "fn",
           "name": "rewrite_chain_replaces_blocks_at_or_after_start",
-          "line": 1193,
+          "line": 1179,
           "called": [
             "BlockHeader",
             "Err",
@@ -45126,7 +43870,7 @@
         {
           "kind": "fn",
           "name": "push_block_rejects_non_monotone",
-          "line": 1236,
+          "line": 1222,
           "called": [
             "BlockHeader",
             "hash",
@@ -45161,8 +43905,7 @@
             "HexBytes",
             "address",
             "default",
-            "next_nonce",
-            "with"
+            "next_nonce"
           ]
         },
         {

@@ -39,12 +39,11 @@ Do **not** invent numbers.  `scripts/economic_simulation.py` turns the
 incentive conditions into numbers:
 
 ```bash
-python3 scripts/economic_simulation.py        # prints the tables and asserts IC-6 and IC-7
+python3 scripts/economic_simulation.py        # prints the tables and asserts IC-7
 ```
 
-It models the claims about state roots and the gas pool, and prints what
-false claims cost an attacker and a watcher at a range of gas prices, and
-the v1-honour-system vs v2-receipt-verified pool over-payment.  Set the bond
+It models the claims about state roots, and prints what
+false claims cost an attacker and a watcher at a range of gas prices.  Set the bond
 and the highest base fee you allow for in its constants, and confirm that the
 checks still pass before fixing the numbers below.  Record the chosen values
 in the deployment manifest and the `make testnet-acceptance` fixtures.
@@ -137,13 +136,7 @@ One IC condition is governed outside the Solidity constructors:
   and each claim is charged `--action-cost` budget units
   (`docs/gas_pool_runbook.md` §8.1), which the sequencer buys for the pool.
   The budget is not a limit on the operator, so size the caps for the
-  worst-case over-claim at the claim rate you would notice and stop; **enable the v2 receipt-verified path (GP.8.5)
-  before the pool holds material value.**  v2 covers **both legs**: the ETH
-  leg is wei-exact (oracle-free), and the BOLD leg converts the wei cost at
-  an attested **ETH→BOLD rate oracle** (`l1EthBoldRateOracle`, GENESIS_PLAN
-  §15E.7) — a *second* off-chain trust assumption that a BOLD-receipt-verified
-  deployment must provision and cross-check (run ≥1 independent
-  `receipt_verifier` observer); a stale/low rate only under-reimburses.
+  worst-case over-claim at the claim rate you would notice and stop.
 
 ## 8. Operational (non-parameter) prerequisites
 

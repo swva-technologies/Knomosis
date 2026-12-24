@@ -177,10 +177,6 @@ and the SVC step-VM + SC SMT cross-stack corpora.
       schedule; crash/OOM/hang reproducers uploaded as artifacts).  The
       libFuzzer crate is a separate workspace, `exclude`d from the pinned
       stable `1.97` workspace so `cargo …--workspace` stays green.
-- [x] v2 receipt-verified reimbursement (GP.8.5) — the gate is shipped
-      (`LegalKernel.Bridge.ReceiptVerifiedClaim` + the Rust mirror);
-      *enable* it before the pool holds material value (economic
-      analysis §4 / IC-6).
 - [ ] Open sequencing live: three independent sequencers, then none,
       with relayed batches carrying the chain (plan SQ.5; OQ-H-2 resolved 2026-12-22).
 

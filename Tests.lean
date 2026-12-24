@@ -147,7 +147,6 @@ import LegalKernel.Test.Bridge.GasPoolPolicy
 import LegalKernel.Test.Bridge.AmmReservePolicy
 import LegalKernel.Test.Bridge.PoolDrainBound
 import LegalKernel.Test.Bridge.RuntimePoolDrain
-import LegalKernel.Test.Bridge.ReceiptVerifiedClaim
 import LegalKernel.Test.Bridge.Ingest
 import LegalKernel.Test.Bridge.State
 import LegalKernel.Test.Bridge.Admissible
@@ -408,8 +407,6 @@ def runSuites : IO UInt32 := do
   failed := failed + (← runAll "bridge-pool-drain-bound"
                                     Bridge.PoolDrainBoundTests.tests)
   failed := failed + (← runAll "bridge-runtime-pool-drain" Bridge.RuntimePoolDrainTests.tests)
-  failed := failed + (← runAll "bridge-receipt-verified-claim"
-                                    Bridge.ReceiptVerifiedClaimTests.tests)
   failed := failed + (← runAll "bridge-ingest"
                                     Bridge.IngestTests.tests)
   failed := failed + (← runAll "bridge-state"

@@ -542,7 +542,7 @@ Two first-party Python scripts; both run on stdlib only (no `pip install`):
 
 ```bash
 python3 scripts/regenerate_codemaps.py   # regenerate codemaps/*/codemap.json (CI gate)
-python3 scripts/economic_simulation.py   # economic-incentive simulation (IC-6, IC-7)
+python3 scripts/economic_simulation.py   # economic-incentive simulation (IC-7)
 ```
 
 - **`regenerate_codemaps.py`** is deterministic — it reads only tracked source
@@ -742,9 +742,7 @@ those two files.
 - **No custom `axiom` declarations.** The kernel may use only Lean's built-ins:
   `propext`, `Classical.choice`, `Quot.sound`. `#print axioms` on any kernel
   theorem must return a subset of those three. Non-Lean assumptions are exposed
-  as `opaque` declarations (`Verify`, `hashBytes`,
-  `l1GasReceiptVerifier`, `l1EthBoldRateOracle`), never as axioms, so the
-  axiom set stays pristine.
+  as `opaque` declarations (`Verify`, `hashBytes`), never as axioms, so the axiom set stays pristine.
   Adding an `axiom` is a Genesis-Plan amendment and triggers the two-reviewer
   gate.
 
@@ -1019,10 +1017,6 @@ Selected; `LegalKernel/Test/` holds the full catalogue.
 - `encoding-injectivity` — EI.2–EI.8 injectivity ladder.
 - `bridge-gas-pool-policy` — GP.7.2 gas-pool policy characterisation.
 - `bridge-pool-drain-bound` — GP.7.3 inductive pool-drain bound.
-- `bridge-receipt-verified-claim` — GP.8.5 v2 receipt-verified
-  sequencer-reimbursement gate, both legs (the `min(cap, cost)` bound;
-  ETH wei-exact + BOLD via the OQ-GP-8b ETH→BOLD oracle + the unified
-  composer).
 - `bridge-amm-reserve-policy` — GP.11.6 AMM reserve policy.
 - `crosscheck-amm-getamountout` — GP.11.7 tri-stack `AmmMath.getAmountOut`
   fixture corpus (the swap-execution corpus went with the Workstream AX
@@ -1234,12 +1228,8 @@ each isolated behind an `opaque` declaration (**not** an axiom), so
 2. **`Runtime.Hash.hashBytes`** — the production hash function (BLAKE3 via
    `@[extern]`; FNV-1a-64 fallback for tests) is collision-resistant.
 
-Two further deployment-supplied opaques follow the same pattern for the L1
-attestation surface: `l1GasReceiptVerifier` and `l1EthBoldRateOracle`
-(`LegalKernel/Bridge/ReceiptVerifiedClaim.lean`) back receipt-verified
-sequencer claims (the latter is the OQ-GP-8b ETH→BOLD conversion-rate
-oracle for the BOLD leg). `#print axioms` confirms each
-`opaque` is a definitional black box, not an axiom. Kernel theorems and replay
+`#print axioms` confirms each `opaque` is a definitional black box, not an
+axiom. Kernel theorems and replay
 guarantees are *conditional* on these assumptions — and on nothing else.
 
 **Reporting a kernel-soundness bug.** A logic bug in the kernel (e.g. a

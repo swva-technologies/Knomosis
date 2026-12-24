@@ -15,11 +15,11 @@
       "**/*.lean"
     ],
     "digest_algorithm": "sha256",
-    "source_digest": "fe61963c25aed5f5a6a0c8e1d92e47837c5cb6db74a1a9f7583113b03e62e907"
+    "source_digest": "8b2164b41cab2594e605a5830f4d1affd75ab524205f3cac886deb7443fb11d8"
   },
   "summary": {
-    "module_count": 366,
-    "declaration_count": 5982
+    "module_count": 364,
+    "declaration_count": 5931
   },
   "modules": [
     {
@@ -723,13 +723,13 @@
         {
           "kind": "namespace",
           "name": "LegalKernel",
-          "line": 319,
+          "line": 313,
           "called": []
         },
         {
           "kind": "def",
           "name": "kernelVersion",
-          "line": 335,
+          "line": 329,
           "called": [
             "LegalKernel"
           ]
@@ -6539,7 +6539,7 @@
     {
       "module": "LegalKernel.Bridge.GasPoolPolicy",
       "path": "LegalKernel/Bridge/GasPoolPolicy.lean",
-      "declaration_count": 64,
+      "declaration_count": 62,
       "declarations": [
         {
           "kind": "namespace",
@@ -6726,49 +6726,15 @@
         {
           "kind": "theorem",
           "name": "zero_not_mem_gasPoolDeniedTags",
-          "line": 375,
+          "line": 364,
           "called": [
             "gasPoolDeniedTags"
           ]
         },
         {
           "kind": "theorem",
-          "name": "gasPoolPolicy_permits_sequencer_transfer_eth",
-          "line": 383,
-          "called": [
-            "ActorId",
-            "Amount",
-            "gasPoolActor",
-            "gasPoolPolicy",
-            "maxDrainPerActionBold",
-            "maxDrainPerActionEth",
-            "permits",
-            "sequencerActor",
-            "transfer",
-            "zero_not_mem_gasPoolDeniedTags"
-          ]
-        },
-        {
-          "kind": "theorem",
-          "name": "gasPoolPolicy_permits_sequencer_transfer_bold",
-          "line": 404,
-          "called": [
-            "ActorId",
-            "Amount",
-            "gasPoolActor",
-            "gasPoolPolicy",
-            "maxDrainPerActionBold",
-            "maxDrainPerActionEth",
-            "permits",
-            "sequencerActor",
-            "transfer",
-            "zero_not_mem_gasPoolDeniedTags"
-          ]
-        },
-        {
-          "kind": "theorem",
           "name": "gasPoolPolicy_permits_transfer_iff",
-          "line": 466,
+          "line": 412,
           "called": [
             "ActorId",
             "Amount",
@@ -6786,7 +6752,7 @@
         {
           "kind": "theorem",
           "name": "gasPoolPolicy_permits_transfer_off_gas_legs",
-          "line": 566,
+          "line": 512,
           "called": [
             "ActorId",
             "Amount",
@@ -6803,7 +6769,7 @@
         {
           "kind": "theorem",
           "name": "gasPoolPolicy_admission_permits_iff",
-          "line": 623,
+          "line": 569,
           "called": [
             "Action",
             "Amount",
@@ -6819,7 +6785,7 @@
         {
           "kind": "theorem",
           "name": "gasPoolPolicy_admission_denies_non_transfer_non_meta",
-          "line": 647,
+          "line": 593,
           "called": [
             "Action",
             "Action.tag",
@@ -6837,7 +6803,7 @@
         {
           "kind": "theorem",
           "name": "gasPoolPolicy_admission_permits_meta_actions",
-          "line": 672,
+          "line": 618,
           "called": [
             "Amount",
             "ExtendedState",
@@ -6850,7 +6816,7 @@
         {
           "kind": "theorem",
           "name": "gasPoolPolicy_transfer_sender_independent",
-          "line": 714,
+          "line": 660,
           "called": [
             "ActorId",
             "Amount",
@@ -6867,7 +6833,7 @@
         {
           "kind": "theorem",
           "name": "gasPoolPolicy_fieldsBounded",
-          "line": 743,
+          "line": 689,
           "called": [
             "Amount",
             "ResourceId",
@@ -6881,7 +6847,7 @@
         {
           "kind": "theorem",
           "name": "gasPoolPolicy_roundtrip",
-          "line": 804,
+          "line": 750,
           "called": [
             "Amount",
             "LocalPolicy",
@@ -6894,7 +6860,7 @@
         {
           "kind": "def",
           "name": "gasPoolActorAuthorized",
-          "line": 878,
+          "line": 824,
           "called": [
             "Action",
             "ActorId",
@@ -6910,7 +6876,7 @@
         {
           "kind": "instance",
           "name": "gasPoolActorAuthorized_decidable",
-          "line": 890,
+          "line": 836,
           "called": [
             "Action",
             "ActorId",
@@ -6925,7 +6891,7 @@
         {
           "kind": "def",
           "name": "gasPoolAuthorityPolicy",
-          "line": 907,
+          "line": 853,
           "called": [
             "Amount",
             "AuthorityPolicy",
@@ -6937,7 +6903,7 @@
         {
           "kind": "theorem",
           "name": "gasPoolAuthorityPolicy_rejects_meta",
-          "line": 917,
+          "line": 863,
           "called": [
             "Amount",
             "gasPoolActor",
@@ -6949,7 +6915,7 @@
         {
           "kind": "theorem",
           "name": "gasPoolAuthorityPolicy_rejects_non_transfer",
-          "line": 933,
+          "line": 879,
           "called": [
             "Action",
             "Action.tag",
@@ -6964,7 +6930,7 @@
         {
           "kind": "theorem",
           "name": "gasPoolAuthorityPolicy_authorizes_sequencer_eth",
-          "line": 949,
+          "line": 895,
           "called": [
             "Amount",
             "gasPoolActor",
@@ -6978,7 +6944,7 @@
         {
           "kind": "theorem",
           "name": "gasPoolAuthorityPolicy_authorizes_sequencer_bold",
-          "line": 963,
+          "line": 909,
           "called": [
             "Amount",
             "gasPoolActor",
@@ -6992,7 +6958,7 @@
         {
           "kind": "theorem",
           "name": "gasPoolAuthorityPolicy_rejects_off_gas_legs",
-          "line": 976,
+          "line": 922,
           "called": [
             "ActorId",
             "Amount",
@@ -7007,7 +6973,7 @@
         {
           "kind": "theorem",
           "name": "gasPoolAuthorityPolicy_rejects_non_sequencer",
-          "line": 991,
+          "line": 937,
           "called": [
             "ActorId",
             "Amount",
@@ -7023,7 +6989,7 @@
         {
           "kind": "theorem",
           "name": "gasPoolAuthorityPolicy_rejects_non_pool_sender",
-          "line": 1010,
+          "line": 956,
           "called": [
             "ActorId",
             "Amount",
@@ -7038,7 +7004,7 @@
         {
           "kind": "theorem",
           "name": "gasPoolAuthorityPolicy_other_actors_unrestricted",
-          "line": 1024,
+          "line": 970,
           "called": [
             "Action",
             "ActorId",
@@ -7056,7 +7022,7 @@
         {
           "kind": "theorem",
           "name": "gasPoolAuthorityPolicy_intersect_rejects_meta",
-          "line": 1039,
+          "line": 985,
           "called": [
             "Amount",
             "AuthorityPolicy",
@@ -7070,7 +7036,7 @@
         {
           "kind": "def",
           "name": "gasPoolGenesisState",
-          "line": 1093,
+          "line": 1039,
           "called": [
             "Amount",
             "ExtendedState",
@@ -7083,7 +7049,7 @@
         {
           "kind": "def",
           "name": "gasPoolGenesisPolicy",
-          "line": 1103,
+          "line": 1049,
           "called": [
             "Amount",
             "AuthorityPolicy",
@@ -7095,7 +7061,7 @@
         {
           "kind": "structure",
           "name": "GasPoolGenesis",
-          "line": 1113,
+          "line": 1059,
           "called": [
             "AuthorityPolicy",
             "ExtendedState",
@@ -7105,7 +7071,7 @@
         {
           "kind": "def",
           "name": "gasPoolGenesis",
-          "line": 1126,
+          "line": 1072,
           "called": [
             "Amount",
             "AuthorityPolicy",
@@ -7123,7 +7089,7 @@
         {
           "kind": "theorem",
           "name": "gasPoolGenesisState_declares_policy",
-          "line": 1138,
+          "line": 1084,
           "called": [
             "Amount",
             "ExtendedState",
@@ -7138,7 +7104,7 @@
         {
           "kind": "theorem",
           "name": "gasPoolGenesisState_preserves_other_localPolicies",
-          "line": 1151,
+          "line": 1097,
           "called": [
             "ActorId",
             "Amount",
@@ -7154,7 +7120,7 @@
         {
           "kind": "theorem",
           "name": "gasPoolGenesisState_preserves_kernel_substates",
-          "line": 1166,
+          "line": 1112,
           "called": [
             "Amount",
             "ExtendedState",
@@ -7167,7 +7133,7 @@
         {
           "kind": "theorem",
           "name": "gasPoolGenesisPolicy_rejects_meta",
-          "line": 1186,
+          "line": 1132,
           "called": [
             "Amount",
             "AuthorityPolicy",
@@ -7181,7 +7147,7 @@
         {
           "kind": "theorem",
           "name": "gasPoolGenesisPolicy_other_actors_unrestricted",
-          "line": 1199,
+          "line": 1145,
           "called": [
             "Action",
             "ActorId",
@@ -7198,7 +7164,7 @@
         {
           "kind": "theorem",
           "name": "gasPoolGenesisPolicy_rejects_non_pool_sender",
-          "line": 1213,
+          "line": 1159,
           "called": [
             "ActorId",
             "Amount",
@@ -7215,7 +7181,7 @@
         {
           "kind": "theorem",
           "name": "gasPoolGenesisPolicy_rejects_off_gas_legs",
-          "line": 1228,
+          "line": 1174,
           "called": [
             "ActorId",
             "Amount",
@@ -7232,7 +7198,7 @@
         {
           "kind": "theorem",
           "name": "gasPoolGenesisPolicy_rejects_non_sequencer",
-          "line": 1242,
+          "line": 1188,
           "called": [
             "ActorId",
             "Amount",
@@ -7250,7 +7216,7 @@
         {
           "kind": "theorem",
           "name": "gasPoolGenesisPolicy_rejects_non_transfer",
-          "line": 1257,
+          "line": 1203,
           "called": [
             "Action",
             "Action.tag",
@@ -7267,7 +7233,7 @@
         {
           "kind": "theorem",
           "name": "gasPoolGenesisPolicy_authorizes_sequencer_eth",
-          "line": 1271,
+          "line": 1217,
           "called": [
             "Amount",
             "AuthorityPolicy",
@@ -7283,7 +7249,7 @@
         {
           "kind": "theorem",
           "name": "gasPoolGenesisPolicy_authorizes_sequencer_bold",
-          "line": 1282,
+          "line": 1228,
           "called": [
             "Amount",
             "AuthorityPolicy",
@@ -7299,7 +7265,7 @@
         {
           "kind": "theorem",
           "name": "gasPoolGenesis_wires_both_halves",
-          "line": 1307,
+          "line": 1253,
           "called": [
             "Amount",
             "AuthorityPolicy",
@@ -7316,7 +7282,7 @@
         {
           "kind": "theorem",
           "name": "gasPoolGenesisPolicy_rejects_over_cap_eth",
-          "line": 1328,
+          "line": 1274,
           "called": [
             "ActorId",
             "Amount",
@@ -7331,7 +7297,7 @@
         {
           "kind": "theorem",
           "name": "gasPoolGenesisPolicy_rejects_over_cap_bold",
-          "line": 1341,
+          "line": 1287,
           "called": [
             "ActorId",
             "Amount",
@@ -7346,7 +7312,7 @@
         {
           "kind": "theorem",
           "name": "gasPoolGenesisPolicy_bars_self_declaration",
-          "line": 1381,
+          "line": 1327,
           "called": [
             "Amount",
             "AuthorityPolicy",
@@ -7361,7 +7327,7 @@
         {
           "kind": "structure",
           "name": "GasPoolConfig",
-          "line": 1401,
+          "line": 1347,
           "called": [
             "Amount",
             "maxDrainPerActionBold",
@@ -7371,7 +7337,7 @@
         {
           "kind": "def",
           "name": "gasPoolGenesisStateOfConfig",
-          "line": 1411,
+          "line": 1357,
           "called": [
             "ExtendedState",
             "GasPoolConfig",
@@ -7382,7 +7348,7 @@
         {
           "kind": "def",
           "name": "gasPoolGenesisPolicyOfConfig",
-          "line": 1419,
+          "line": 1365,
           "called": [
             "AuthorityPolicy",
             "GasPoolConfig",
@@ -7393,7 +7359,7 @@
         {
           "kind": "def",
           "name": "gasPoolGenesisOfConfig",
-          "line": 1427,
+          "line": 1373,
           "called": [
             "AuthorityPolicy",
             "ExtendedState",
@@ -7409,7 +7375,7 @@
         {
           "kind": "theorem",
           "name": "gasPoolGenesisStateOfConfig_none",
-          "line": 1434,
+          "line": 1380,
           "called": [
             "ExtendedState",
             "gasPoolGenesisStateOfConfig"
@@ -7418,7 +7384,7 @@
         {
           "kind": "theorem",
           "name": "gasPoolGenesisPolicyOfConfig_none",
-          "line": 1438,
+          "line": 1384,
           "called": [
             "AuthorityPolicy",
             "gasPoolGenesisPolicyOfConfig"
@@ -7427,7 +7393,7 @@
         {
           "kind": "theorem",
           "name": "gasPoolGenesisStateOfConfig_some_declares_policy",
-          "line": 1444,
+          "line": 1390,
           "called": [
             "ExtendedState",
             "GasPoolConfig",
@@ -7441,7 +7407,7 @@
         {
           "kind": "theorem",
           "name": "gasPoolGenesisPolicyOfConfig_some_rejects_meta",
-          "line": 1453,
+          "line": 1399,
           "called": [
             "AuthorityPolicy",
             "Bridge",
@@ -9320,621 +9286,6 @@
             "base",
             "step_impl",
             "verify"
-          ]
-        }
-      ]
-    },
-    {
-      "module": "LegalKernel.Bridge.ReceiptVerifiedClaim",
-      "path": "LegalKernel/Bridge/ReceiptVerifiedClaim.lean",
-      "declaration_count": 46,
-      "declarations": [
-        {
-          "kind": "namespace",
-          "name": "LegalKernel",
-          "line": 58,
-          "called": []
-        },
-        {
-          "kind": "namespace",
-          "name": "Bridge",
-          "line": 59,
-          "called": [
-            "LegalKernel.Authority"
-          ]
-        },
-        {
-          "kind": "opaque",
-          "name": "l1GasReceiptVerifier",
-          "line": 83,
-          "called": []
-        },
-        {
-          "kind": "def",
-          "name": "gasReceiptReimbursement",
-          "line": 94,
-          "called": [
-            "Amount"
-          ]
-        },
-        {
-          "kind": "structure",
-          "name": "SequencerReimbursementVerified",
-          "line": 120,
-          "called": [
-            "Amount",
-            "gasReceiptReimbursement",
-            "l1GasReceiptVerifier"
-          ]
-        },
-        {
-          "kind": "def",
-          "name": "SequencerReimbursementVerified.of_receipt",
-          "line": 144,
-          "called": [
-            "Amount",
-            "SequencerReimbursementVerified",
-            "gasReceiptReimbursement",
-            "l1GasReceiptVerifier"
-          ]
-        },
-        {
-          "kind": "theorem",
-          "name": "sequencerReimbursementVerified_backed",
-          "line": 163,
-          "called": [
-            "Amount",
-            "SequencerReimbursementVerified",
-            "gasReceiptReimbursement",
-            "l1GasReceiptVerifier"
-          ]
-        },
-        {
-          "kind": "def",
-          "name": "receiptVerifiedClaimAdmissible",
-          "line": 201,
-          "called": [
-            "Action",
-            "Amount",
-            "SequencerReimbursementVerified",
-            "action",
-            "gasPoolActor",
-            "maxDrainPerActionEth",
-            "sequencerActor",
-            "transfer"
-          ]
-        },
-        {
-          "kind": "theorem",
-          "name": "receiptVerifiedClaim_capped_and_backed",
-          "line": 217,
-          "called": [
-            "Action",
-            "Amount",
-            "action",
-            "gasPoolActor",
-            "gasReceiptReimbursement",
-            "l1GasReceiptVerifier",
-            "maxDrainPerActionEth",
-            "receiptVerifiedClaimAdmissible",
-            "sequencerActor",
-            "sequencerReimbursementVerified_backed",
-            "transfer"
-          ]
-        },
-        {
-          "kind": "theorem",
-          "name": "receiptVerifiedClaimAdmissible_implies_gasPoolPolicy",
-          "line": 237,
-          "called": [
-            "Action",
-            "Amount",
-            "action",
-            "gasPoolActor",
-            "gasPoolPolicy",
-            "gasPoolPolicy_permits_sequencer_transfer_eth",
-            "maxDrainPerActionBold",
-            "maxDrainPerActionEth",
-            "permits",
-            "receiptVerifiedClaimAdmissible"
-          ]
-        },
-        {
-          "kind": "theorem",
-          "name": "receiptVerifiedClaim_requires_backing",
-          "line": 254,
-          "called": [
-            "Amount",
-            "gasPoolActor",
-            "gasReceiptReimbursement",
-            "l1GasReceiptVerifier",
-            "maxDrainPerActionEth",
-            "receiptVerifiedClaimAdmissible",
-            "receiptVerifiedClaim_capped_and_backed",
-            "sequencerActor",
-            "transfer"
-          ]
-        },
-        {
-          "kind": "abbrev",
-          "name": "ConsumedReceipts",
-          "line": 284,
-          "called": []
-        },
-        {
-          "kind": "def",
-          "name": "consumeReceipt",
-          "line": 287,
-          "called": [
-            "ConsumedReceipts"
-          ]
-        },
-        {
-          "kind": "structure",
-          "name": "SequencerReimbursementVerifiedFresh",
-          "line": 294,
-          "called": [
-            "Amount",
-            "ConsumedReceipts",
-            "SequencerReimbursementVerified"
-          ]
-        },
-        {
-          "kind": "theorem",
-          "name": "consumeReceipt_blocks_reuse",
-          "line": 306,
-          "called": [
-            "Amount",
-            "ConsumedReceipts",
-            "SequencerReimbursementVerifiedFresh",
-            "consumeReceipt"
-          ]
-        },
-        {
-          "kind": "def",
-          "name": "receiptEnforcedClaimAdmissible",
-          "line": 329,
-          "called": [
-            "Action",
-            "Amount",
-            "ConsumedReceipts",
-            "SequencerReimbursementVerifiedFresh",
-            "action",
-            "gasPoolActor",
-            "maxDrainPerActionEth",
-            "sequencerActor",
-            "transfer"
-          ]
-        },
-        {
-          "kind": "theorem",
-          "name": "receiptEnforcedClaimAdmissible_implies_base",
-          "line": 339,
-          "called": [
-            "Action",
-            "Amount",
-            "ConsumedReceipts",
-            "action",
-            "maxDrainPerActionEth",
-            "receiptEnforcedClaimAdmissible",
-            "receiptVerifiedClaimAdmissible"
-          ]
-        },
-        {
-          "kind": "theorem",
-          "name": "receiptEnforcedClaimAdmissible_implies_gasPoolPolicy",
-          "line": 349,
-          "called": [
-            "Action",
-            "Amount",
-            "ConsumedReceipts",
-            "action",
-            "gasPoolActor",
-            "gasPoolPolicy",
-            "maxDrainPerActionBold",
-            "maxDrainPerActionEth",
-            "permits",
-            "receiptEnforcedClaimAdmissible",
-            "receiptEnforcedClaimAdmissible_implies_base",
-            "receiptVerifiedClaimAdmissible_implies_gasPoolPolicy"
-          ]
-        },
-        {
-          "kind": "theorem",
-          "name": "receiptEnforcedClaim_capped_backed_and_fresh",
-          "line": 364,
-          "called": [
-            "Action",
-            "Amount",
-            "ConsumedReceipts",
-            "action",
-            "gasPoolActor",
-            "gasReceiptReimbursement",
-            "l1GasReceiptVerifier",
-            "maxDrainPerActionEth",
-            "receiptEnforcedClaimAdmissible",
-            "sequencerActor",
-            "transfer"
-          ]
-        },
-        {
-          "kind": "def",
-          "name": "isGasPoolEthClaim",
-          "line": 392,
-          "called": [
-            "Action",
-            "action",
-            "gasPoolActor",
-            "sequencerActor",
-            "transfer"
-          ]
-        },
-        {
-          "kind": "def",
-          "name": "receiptGatedAdmissible",
-          "line": 401,
-          "called": [
-            "Action",
-            "Amount",
-            "ConsumedReceipts",
-            "action",
-            "isGasPoolEthClaim",
-            "maxDrainPerActionEth",
-            "receiptEnforcedClaimAdmissible"
-          ]
-        },
-        {
-          "kind": "theorem",
-          "name": "receiptGatedAdmissible_implies_base",
-          "line": 409,
-          "called": [
-            "Action",
-            "Amount",
-            "ConsumedReceipts",
-            "action",
-            "maxDrainPerActionEth",
-            "receiptGatedAdmissible"
-          ]
-        },
-        {
-          "kind": "theorem",
-          "name": "receiptGatedAdmissible_requires_gate_for_claim",
-          "line": 422,
-          "called": [
-            "Action",
-            "Amount",
-            "ConsumedReceipts",
-            "action",
-            "isGasPoolEthClaim",
-            "maxDrainPerActionEth",
-            "receiptEnforcedClaimAdmissible",
-            "receiptGatedAdmissible"
-          ]
-        },
-        {
-          "kind": "theorem",
-          "name": "receiptGatedAdmissible_eq_base_off_claim",
-          "line": 433,
-          "called": [
-            "Action",
-            "Amount",
-            "ConsumedReceipts",
-            "action",
-            "isGasPoolEthClaim",
-            "maxDrainPerActionEth",
-            "receiptGatedAdmissible"
-          ]
-        },
-        {
-          "kind": "theorem",
-          "name": "receiptEnforced_second_claim_distinct_receipt",
-          "line": 450,
-          "called": [
-            "Action",
-            "Amount",
-            "ConsumedReceipts",
-            "action",
-            "consumeReceipt",
-            "gasPoolActor",
-            "gasReceiptReimbursement",
-            "l1GasReceiptVerifier",
-            "maxDrainPerActionEth",
-            "receiptEnforcedClaimAdmissible",
-            "receiptEnforcedClaim_capped_backed_and_fresh",
-            "sequencerActor",
-            "transfer"
-          ]
-        },
-        {
-          "kind": "opaque",
-          "name": "l1EthBoldRateOracle",
-          "line": 499,
-          "called": []
-        },
-        {
-          "kind": "def",
-          "name": "boldReceiptReimbursement",
-          "line": 509,
-          "called": [
-            "Amount"
-          ]
-        },
-        {
-          "kind": "structure",
-          "name": "SequencerReimbursementVerifiedBold",
-          "line": 529,
-          "called": [
-            "Amount",
-            "boldReceiptReimbursement",
-            "l1EthBoldRateOracle",
-            "l1GasReceiptVerifier"
-          ]
-        },
-        {
-          "kind": "def",
-          "name": "SequencerReimbursementVerifiedBold.of_receipt",
-          "line": 561,
-          "called": [
-            "Amount",
-            "SequencerReimbursementVerifiedBold",
-            "boldReceiptReimbursement",
-            "l1EthBoldRateOracle",
-            "l1GasReceiptVerifier"
-          ]
-        },
-        {
-          "kind": "theorem",
-          "name": "sequencerReimbursementVerifiedBold_backed",
-          "line": 586,
-          "called": [
-            "Amount",
-            "SequencerReimbursementVerifiedBold",
-            "boldReceiptReimbursement",
-            "l1EthBoldRateOracle",
-            "l1GasReceiptVerifier"
-          ]
-        },
-        {
-          "kind": "def",
-          "name": "receiptVerifiedBoldClaimAdmissible",
-          "line": 600,
-          "called": [
-            "Action",
-            "Amount",
-            "SequencerReimbursementVerifiedBold",
-            "action",
-            "gasPoolActor",
-            "maxDrainPerActionBold",
-            "sequencerActor",
-            "transfer"
-          ]
-        },
-        {
-          "kind": "theorem",
-          "name": "receiptVerifiedBoldClaim_capped_and_backed",
-          "line": 612,
-          "called": [
-            "Action",
-            "Amount",
-            "action",
-            "boldReceiptReimbursement",
-            "gasPoolActor",
-            "l1EthBoldRateOracle",
-            "l1GasReceiptVerifier",
-            "maxDrainPerActionBold",
-            "receiptVerifiedBoldClaimAdmissible",
-            "sequencerActor",
-            "sequencerReimbursementVerifiedBold_backed",
-            "transfer"
-          ]
-        },
-        {
-          "kind": "theorem",
-          "name": "receiptVerifiedBoldClaimAdmissible_implies_gasPoolPolicy",
-          "line": 632,
-          "called": [
-            "Action",
-            "Amount",
-            "action",
-            "gasPoolActor",
-            "gasPoolPolicy",
-            "gasPoolPolicy_permits_sequencer_transfer_bold",
-            "maxDrainPerActionBold",
-            "maxDrainPerActionEth",
-            "permits",
-            "receiptVerifiedBoldClaimAdmissible"
-          ]
-        },
-        {
-          "kind": "structure",
-          "name": "SequencerReimbursementVerifiedBoldFresh",
-          "line": 647,
-          "called": [
-            "Amount",
-            "ConsumedReceipts",
-            "SequencerReimbursementVerifiedBold"
-          ]
-        },
-        {
-          "kind": "theorem",
-          "name": "consumeReceipt_blocks_reuse_bold",
-          "line": 656,
-          "called": [
-            "Amount",
-            "ConsumedReceipts",
-            "SequencerReimbursementVerifiedBoldFresh",
-            "consumeReceipt"
-          ]
-        },
-        {
-          "kind": "def",
-          "name": "receiptEnforcedBoldClaimAdmissible",
-          "line": 667,
-          "called": [
-            "Action",
-            "Amount",
-            "ConsumedReceipts",
-            "SequencerReimbursementVerifiedBoldFresh",
-            "action",
-            "gasPoolActor",
-            "maxDrainPerActionBold",
-            "sequencerActor",
-            "transfer"
-          ]
-        },
-        {
-          "kind": "theorem",
-          "name": "receiptEnforcedBoldClaimAdmissible_implies_base",
-          "line": 676,
-          "called": [
-            "Action",
-            "Amount",
-            "ConsumedReceipts",
-            "action",
-            "maxDrainPerActionBold",
-            "receiptEnforcedBoldClaimAdmissible",
-            "receiptVerifiedBoldClaimAdmissible"
-          ]
-        },
-        {
-          "kind": "theorem",
-          "name": "receiptEnforcedBoldClaimAdmissible_implies_gasPoolPolicy",
-          "line": 684,
-          "called": [
-            "Action",
-            "Amount",
-            "ConsumedReceipts",
-            "action",
-            "gasPoolActor",
-            "gasPoolPolicy",
-            "maxDrainPerActionBold",
-            "maxDrainPerActionEth",
-            "permits",
-            "receiptEnforcedBoldClaimAdmissible",
-            "receiptEnforcedBoldClaimAdmissible_implies_base",
-            "receiptVerifiedBoldClaimAdmissible_implies_gasPoolPolicy"
-          ]
-        },
-        {
-          "kind": "theorem",
-          "name": "receiptEnforcedBoldClaim_capped_backed_and_fresh",
-          "line": 696,
-          "called": [
-            "Action",
-            "Amount",
-            "ConsumedReceipts",
-            "action",
-            "boldReceiptReimbursement",
-            "gasPoolActor",
-            "l1EthBoldRateOracle",
-            "l1GasReceiptVerifier",
-            "maxDrainPerActionBold",
-            "receiptEnforcedBoldClaimAdmissible",
-            "sequencerActor",
-            "transfer"
-          ]
-        },
-        {
-          "kind": "def",
-          "name": "isGasPoolBoldClaim",
-          "line": 725,
-          "called": [
-            "Action",
-            "action",
-            "gasPoolActor",
-            "sequencerActor",
-            "transfer"
-          ]
-        },
-        {
-          "kind": "def",
-          "name": "isGasPoolClaim",
-          "line": 730,
-          "called": [
-            "Action",
-            "action",
-            "isGasPoolBoldClaim",
-            "isGasPoolEthClaim"
-          ]
-        },
-        {
-          "kind": "def",
-          "name": "receiptGatedAdmissibleUnified",
-          "line": 739,
-          "called": [
-            "Action",
-            "Amount",
-            "ConsumedReceipts",
-            "action",
-            "isGasPoolBoldClaim",
-            "isGasPoolEthClaim",
-            "maxDrainPerActionBold",
-            "maxDrainPerActionEth",
-            "receiptEnforcedBoldClaimAdmissible",
-            "receiptEnforcedClaimAdmissible"
-          ]
-        },
-        {
-          "kind": "theorem",
-          "name": "receiptGatedAdmissibleUnified_implies_base",
-          "line": 749,
-          "called": [
-            "Action",
-            "Amount",
-            "ConsumedReceipts",
-            "action",
-            "maxDrainPerActionBold",
-            "maxDrainPerActionEth",
-            "receiptGatedAdmissibleUnified"
-          ]
-        },
-        {
-          "kind": "theorem",
-          "name": "receiptGatedAdmissibleUnified_requires_eth_gate",
-          "line": 758,
-          "called": [
-            "Action",
-            "Amount",
-            "ConsumedReceipts",
-            "action",
-            "isGasPoolEthClaim",
-            "maxDrainPerActionBold",
-            "maxDrainPerActionEth",
-            "receiptEnforcedClaimAdmissible",
-            "receiptGatedAdmissibleUnified"
-          ]
-        },
-        {
-          "kind": "theorem",
-          "name": "receiptGatedAdmissibleUnified_requires_bold_gate",
-          "line": 770,
-          "called": [
-            "Action",
-            "Amount",
-            "ConsumedReceipts",
-            "action",
-            "isGasPoolBoldClaim",
-            "maxDrainPerActionBold",
-            "maxDrainPerActionEth",
-            "receiptEnforcedBoldClaimAdmissible",
-            "receiptGatedAdmissibleUnified"
-          ]
-        },
-        {
-          "kind": "theorem",
-          "name": "receiptGatedAdmissibleUnified_eq_base_off_claim",
-          "line": 782,
-          "called": [
-            "Action",
-            "Amount",
-            "Bridge",
-            "ConsumedReceipts",
-            "LegalKernel",
-            "action",
-            "isGasPoolClaim",
-            "maxDrainPerActionBold",
-            "maxDrainPerActionEth",
-            "receiptGatedAdmissibleUnified"
           ]
         }
       ]
@@ -44353,7 +43704,7 @@
         {
           "kind": "def",
           "name": "tests",
-          "line": 185,
+          "line": 184,
           "called": [
             "LegalKernel.Test.AxiomFootprint"
           ]
@@ -48932,8 +48283,6 @@
             "gasPoolPolicy_denies_all_non_transfer",
             "gasPoolPolicy_eth_bold_independent",
             "gasPoolPolicy_fieldsBounded",
-            "gasPoolPolicy_permits_sequencer_transfer_bold",
-            "gasPoolPolicy_permits_sequencer_transfer_eth",
             "gasPoolPolicy_permits_transfer_bold_amount_le",
             "gasPoolPolicy_permits_transfer_eth_amount_le",
             "gasPoolPolicy_permits_transfer_iff",
@@ -49728,99 +49077,6 @@
             "testDeploymentId",
             "transfer",
             "verify"
-          ]
-        }
-      ]
-    },
-    {
-      "module": "LegalKernel.Test.Bridge.ReceiptVerifiedClaim",
-      "path": "LegalKernel/Test/Bridge/ReceiptVerifiedClaim.lean",
-      "declaration_count": 3,
-      "declarations": [
-        {
-          "kind": "namespace",
-          "name": "LegalKernel.Test.Bridge",
-          "line": 37,
-          "called": []
-        },
-        {
-          "kind": "namespace",
-          "name": "ReceiptVerifiedClaimTests",
-          "line": 38,
-          "called": [
-            "LegalKernel",
-            "LegalKernel.Authority",
-            "LegalKernel.Bridge",
-            "LegalKernel.Test"
-          ]
-        },
-        {
-          "kind": "def",
-          "name": "tests",
-          "line": 48,
-          "called": [
-            "Action",
-            "Amount",
-            "ConsumedReceipts",
-            "LegalKernel.Test.Bridge",
-            "ReceiptVerifiedClaimTests",
-            "SequencerReimbursementVerified.of_receipt",
-            "SequencerReimbursementVerifiedBold.of_receipt",
-            "SequencerReimbursementVerifiedBoldFresh",
-            "SequencerReimbursementVerifiedFresh",
-            "TestCase",
-            "action",
-            "assert",
-            "assertEq",
-            "base",
-            "boldReceiptReimbursement",
-            "bridgeActor",
-            "consumeReceipt",
-            "consumeReceipt_blocks_reuse",
-            "consumeReceipt_blocks_reuse_bold",
-            "gasPoolActor",
-            "gasPoolPolicy",
-            "gasReceiptReimbursement",
-            "isGasPoolBoldClaim",
-            "isGasPoolClaim",
-            "isGasPoolEthClaim",
-            "l1EthBoldRateOracle",
-            "l1GasReceiptVerifier",
-            "mBold",
-            "mEth",
-            "maxDrainPerActionBold",
-            "maxDrainPerActionEth",
-            "mint",
-            "permits",
-            "receiptEnforcedBoldClaimAdmissible",
-            "receiptEnforcedBoldClaimAdmissible_implies_base",
-            "receiptEnforcedBoldClaimAdmissible_implies_gasPoolPolicy",
-            "receiptEnforcedBoldClaim_capped_backed_and_fresh",
-            "receiptEnforcedClaimAdmissible",
-            "receiptEnforcedClaimAdmissible_implies_base",
-            "receiptEnforcedClaimAdmissible_implies_gasPoolPolicy",
-            "receiptEnforcedClaim_capped_backed_and_fresh",
-            "receiptEnforced_second_claim_distinct_receipt",
-            "receiptGatedAdmissible",
-            "receiptGatedAdmissibleUnified",
-            "receiptGatedAdmissibleUnified_eq_base_off_claim",
-            "receiptGatedAdmissibleUnified_implies_base",
-            "receiptGatedAdmissibleUnified_requires_bold_gate",
-            "receiptGatedAdmissibleUnified_requires_eth_gate",
-            "receiptGatedAdmissible_eq_base_off_claim",
-            "receiptGatedAdmissible_implies_base",
-            "receiptGatedAdmissible_requires_gate_for_claim",
-            "receiptVerifiedBoldClaimAdmissible",
-            "receiptVerifiedBoldClaimAdmissible_implies_gasPoolPolicy",
-            "receiptVerifiedBoldClaim_capped_and_backed",
-            "receiptVerifiedClaimAdmissible",
-            "receiptVerifiedClaimAdmissible_implies_gasPoolPolicy",
-            "receiptVerifiedClaim_capped_and_backed",
-            "receiptVerifiedClaim_requires_backing",
-            "sequencerActor",
-            "sequencerReimbursementVerifiedBold_backed",
-            "sequencerReimbursementVerified_backed",
-            "transfer"
           ]
         }
       ]
@@ -73240,7 +72496,7 @@
         {
           "kind": "def",
           "name": "runHashSuites",
-          "line": 221,
+          "line": 220,
           "called": [
             "failed",
             "runAll"
@@ -73249,7 +72505,7 @@
         {
           "kind": "def",
           "name": "report",
-          "line": 254,
+          "line": 253,
           "called": [
             "failed"
           ]
@@ -73257,7 +72513,7 @@
         {
           "kind": "def",
           "name": "runSuites",
-          "line": 264,
+          "line": 263,
           "called": [
             "failed",
             "report",
@@ -73268,7 +72524,7 @@
         {
           "kind": "def",
           "name": "main",
-          "line": 491,
+          "line": 488,
           "called": [
             "corpus",
             "report",

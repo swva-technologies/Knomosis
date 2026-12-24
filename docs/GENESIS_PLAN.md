@@ -5845,108 +5845,16 @@ necessity — once `gasPoolAuthorityPolicy` is in force the pool cannot
 install or replace its own `LocalPolicy` via a signed
 `declareLocalPolicy`, so the genesis declaration MUST be structural).
 
-**Receipt-verified sequencer claim (GP.8.5 v2).**  The GP.7.4 path
-admits the sequencer's reimbursement claim under `gasPoolPolicy`'s
-per-action cap, but the *amount* in the v1 honour-system path
-(`SequencerClaim::build`) is the operator's estimate, not a proven
-spend.  GP.8.5 ships the receipt-verified strengthening in
-`LegalKernel/Bridge/ReceiptVerifiedClaim.lean`: the **kernel action is
-unchanged** (the same capped `gasPoolActor → sequencerActor` transfer),
-but the claimed amount is additionally bound to a concrete L1
-batch-publication gas receipt.  `gasReceiptReimbursement gasUsed
-gasPrice := gasUsed * gasPrice` is the exact EVM wei cost a receipt
-justifies; the propositional witness `SequencerReimbursementVerified
-amount` carries an L1 attestation (the new opaque, §15E.7) plus the
-bound `amount ≤ gasReceiptReimbursement …`; and the gate
-`receiptVerifiedClaimAdmissible mEth action` conjoins the canonical
-ETH-leg claim shape, the GP.7.2 cap, and that witness.  The headline
-`receiptVerifiedClaim_capped_and_backed` proves an admitted v2 claim is
-bounded by `min(cap, L1 wei cost)`, and
-`receiptVerifiedClaimAdmissible_implies_gasPoolPolicy` proves v2 is a
-*pure strengthening* of v1 (the gate can only ever narrow pool
-outflow).  The ETH leg (resource 0) is exact and oracle-free.  The
-**BOLD leg (resource 1) is also receipt-verified** (closing OQ-GP-8b):
-`boldReceiptReimbursement gasUsed gasPrice rateNum rateDen :=
-⌊gasUsed * gasPrice * rateNum / rateDen⌋` converts the wei cost to BOLD
-base units at an attested ETH→BOLD rate (the second opaque, §15E.7),
-floored so it never over-reimburses; `SequencerReimbursementVerifiedBold`
-carries the gas attestation, the rate attestation, and the bound, and
-`receiptVerifiedBoldClaim_capped_and_backed` /
-`…Bold…_implies_gasPoolPolicy` mirror the ETH guarantees.  A single
-receipt-consumption set (`ConsumedReceipts`) is shared across both legs
-(one batch receipt backs at most one reimbursement), and
-`receiptGatedAdmissibleUnified` is the composer that requires the
-matching leg's gate for *every* gas-pool claim — so a v2 deployment
-receipt-gates both legs.  Verification is off-chain: a claim is an L2
-action (not an L1 transaction), so the binding is checked by the L1
-watcher and any independent observer, not by an on-chain contract.  The
-Rust mirror is `SequencerClaim::build_receipt_backed{,_bold}` /
-`is_{,bold_}receipt_backed_by`, and the **independent-observer
-receipt-fetch binding** (`knomosis-l1-ingest::receipt_verifier`) lets a
-third party re-derive the receipt from L1 via `eth_getTransactionReceipt`
-and a canonical binding hash — confirming the backing without trusting
-the claim builder.  The binding is hardened against the obvious observer-
-side attacks: it attests only after the receipt is `confirmation_depth`
-blocks deep (re-org safety, the watcher's `head − confirmation_depth`
-rule); the canonical hash is keyed on the **immutable tx identity alone**
-(not the caller-supplied `batch_id`, so one receipt cannot back several
-claims by varying the batch id); the BOLD rate is taken from a
-batch-keyed `RateOracle` (the `l1EthBoldRateOracle` binding), not a
-caller-supplied value; and quantity fields are parsed fail-closed
-(`0x`-required, EIP-658 `status == 1`).
-
 ### 15E.7 Opaques and axioms
 
-Workstream GP through GP.7.x introduces no new opaque trust hooks and no
+Workstream GP introduces no new opaque trust hooks and no
 new axioms; it extends existing typed state and policy surfaces only.
-
-**GP.8.5 adds two new opaques**, both declared `opaque` (not
-`axiom`), so neither appears in `#print axioms` output (every GP.8.5
-theorem's axiom footprint stays ⊆ `{propext, Classical.choice,
-Quot.sound}`); fail-closed (no defining equation at the Lean level, so
-no witness is constructible without a deployment-time attestation);
-non-TCB (a bug there can only narrow what the pool pays out, never widen
-it or violate a kernel invariant); and cross-checkable across multiple
-independent observers.  No new axiom is introduced.
-
-  1. `l1GasReceiptVerifier`
-     (`receiptBindingHash batchId gasUsed gasPrice : Bool`) — the
-     deployment-side L1 watcher's attestation that a batch-publication
-     receipt with the given gas expenditure exists on L1.  Used by both
-     legs (the gas cost is wei regardless of leg).
-  2. `l1EthBoldRateOracle`
-     (`rateBindingHash batchId rateNum rateDen : Bool`) — the
-     deployment-side price oracle's attestation that `rateNum/rateDen`
-     (BOLD base units per ETH wei) is the ETH→BOLD exchange rate for the
-     batch (OQ-GP-8b).  Used **only** by the BOLD-leg gate; a deployment
-     that reimburses only the ETH leg never links it.  Its mitigation is
-     identical to the gas verifier's (cross-check across independent
-     oracles).  The floored conversion never rounds *up*, so the bound
-     never exceeds the attested-rate conversion of the real wei cost (a
-     stale/low rate under-reimburses); a *dishonest high* rate is bounded
-     not by the floor but by the per-action BOLD cap
-     (`maxDrainPerActionBold`) — the admitted amount is
-     `min(cap, conversion)`, so the cap is the structural backstop and the
-     oracle honesty is the residual (cross-checkable) trust.
 
 ### 15E.8 Trust-assumption update
 
 The trust table in §1.4 is amended with an operational assumption:
 deployment operators set sane fee bounds and a sane action cost.
 Cryptographic assumptions and TCB scope are unchanged.
-
-A deployment that enables the GP.8.5 receipt-verified claim path adds
-one (ETH leg) or two (BOLD leg) further *non-TCB, off-chain* trust
-surfaces: the `l1GasReceiptVerifier` attestation, and — only if the
-BOLD leg is receipt-verified — the `l1EthBoldRateOracle` attestation
-(§15E.7).  As with the fault-proof verifier, each is an honest-observer
-assumption (one honest watcher / oracle produces a true attestation), it
-weakens no kernel guarantee, and it is mitigated by cross-checking across
-independent observers (the `knomosis-l1-ingest::receipt_verifier`
-independent-fetch binding is the reference implementation).  Both are
-strictly *additive optionality*: a deployment that stays on the v1
-honour-system claim introduces no such surface, and one that
-receipt-verifies only the ETH leg never links the rate oracle.
 
 The GP.5.5 BOLD safety hardening (§15D.8) adds one further *operational*
 trust surface on the L1 mirror only: two tightly-scoped immutable roles
