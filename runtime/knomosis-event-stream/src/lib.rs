@@ -45,7 +45,64 @@ pub enum Scope {
     Final,
 }
 
-/// The one message of a subscriber.
+/// The one message of a client.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum Opening {
+    /// Send me the events.
+    Subscribe(Subscribe),
+    /// Which call has L1 pay the withdrawal `id`?  The host answers with a
+    /// [`Frame::Withdrawal`] and closes the connection.
+    Withdrawal {
+        /// The withdrawal's number.
+        id: u64,
+    },
+}
+
+impl Opening {
+    /// Its bytes: a scope or 2, and the number, big-endian.
+    #[must_use]
+    pub fn bytes(self) -> [u8; 9] {
+        let (kind, number) = match self {
+            Self::Subscribe(Subscribe { scope, from }) => (scope as u8, from),
+            Self::Withdrawal { id } => (2, id),
+        };
+        let mut out = [0; 9];
+        out[0] = kind;
+        out[1..].copy_from_slice(&number.to_be_bytes());
+        out
+    }
+
+    /// Read a client's message.
+    ///
+    /// # Errors
+    ///
+    /// The client is gone, or its first byte is none of the three.
+    pub fn read(from: &mut impl Read) -> Result<Self, StreamError> {
+        let mut kind = [0; 1];
+        from.read_exact(&mut kind)?;
+        let mut number = [0; 8];
+        let opening = match kind {
+            [0] => |from| {
+                Self::Subscribe(Subscribe {
+                    scope: Scope::Live,
+                    from,
+                })
+            },
+            [1] => |from| {
+                Self::Subscribe(Subscribe {
+                    scope: Scope::Final,
+                    from,
+                })
+            },
+            [2] => |id| Self::Withdrawal { id },
+            _ => return Err(StreamError::Protocol("unknown opening")),
+        };
+        from.read_exact(&mut number)?;
+        Ok(opening(u64::from_be_bytes(number)))
+    }
+}
+
+/// What a subscriber says.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct Subscribe {
     /// What it wants to see.
@@ -54,38 +111,6 @@ pub struct Subscribe {
     /// starts at the final mark if this is past it, because the entries after
     /// the mark may have changed.
     pub from: u64,
-}
-
-impl Subscribe {
-    /// Its bytes: the scope and the number, big-endian.
-    #[must_use]
-    pub fn bytes(self) -> [u8; 9] {
-        let mut out = [0; 9];
-        out[0] = self.scope as u8;
-        out[1..].copy_from_slice(&self.from.to_be_bytes());
-        out
-    }
-
-    /// Read a subscription.
-    ///
-    /// # Errors
-    ///
-    /// The subscriber is gone, or its first byte is no scope.
-    pub fn read(from: &mut impl Read) -> Result<Self, StreamError> {
-        let mut scope = [0; 1];
-        from.read_exact(&mut scope)?;
-        let scope = match scope {
-            [0] => Scope::Live,
-            [1] => Scope::Final,
-            _ => return Err(StreamError::Protocol("unknown scope")),
-        };
-        let mut seq = [0; 8];
-        from.read_exact(&mut seq)?;
-        Ok(Self {
-            scope,
-            from: u64::from_be_bytes(seq),
-        })
-    }
 }
 
 /// A frame of the stream.
@@ -115,6 +140,13 @@ pub enum Frame {
         /// What an action costs its signer if its posting holds nothing else,
         /// in budget units; 0 if nobody can post in the turn.
         charge: u64,
+    },
+    /// The answer about a withdrawal.
+    Withdrawal {
+        /// The withdrawal's number.
+        id: u64,
+        /// The call that has L1 pay it; empty while no settled period has it.
+        call: Vec<u8>,
     },
 }
 
@@ -158,7 +190,7 @@ pub fn split_events(mut bytes: &[u8]) -> Option<Vec<Vec<u8>>> {
 
 impl Frame {
     /// Send the frame: the 4-byte length of the rest, the kind, the sequence
-    /// number or the turn, and an entry's events or the turn's charge.
+    /// number, the turn or the withdrawal, and what the kind has besides.
     ///
     /// # Errors
     ///
@@ -169,6 +201,7 @@ impl Frame {
             Self::Final { seq } => (1, seq, Vec::new()),
             Self::Back { seq } => (2, seq, Vec::new()),
             Self::Turn { turn, charge } => (3, turn, charge.to_be_bytes().to_vec()),
+            Self::Withdrawal { id, call } => (4, id, call.clone()),
         };
         let length = 9 + rest.len();
         if length > MAX_FRAME_BYTES {
@@ -219,6 +252,10 @@ impl Frame {
                         .map_err(|_| StreamError::Protocol("cut turn"))?,
                 ),
             }),
+            (4, call) => Ok(Self::Withdrawal {
+                id: seq,
+                call: call.to_vec(),
+            }),
             _ => Err(StreamError::Protocol("unknown kind")),
         }
     }
@@ -235,10 +272,14 @@ impl EventStream {
     ///
     /// The host cannot be reached.
     pub fn connect(host: SocketAddr, subscribe: Subscribe) -> std::io::Result<Self> {
+        Self::open(host, Opening::Subscribe(subscribe))
+    }
+
+    fn open(host: SocketAddr, opening: Opening) -> std::io::Result<Self> {
         let mut stream = TcpStream::connect_timeout(&host, SILENCE)?;
         stream.set_read_timeout(Some(SILENCE))?;
         stream.set_write_timeout(Some(SILENCE))?;
-        stream.write_all(&subscribe.bytes())?;
+        stream.write_all(&opening.bytes())?;
         Ok(Self(BufReader::new(stream)))
     }
 
@@ -253,24 +294,38 @@ impl EventStream {
     }
 }
 
+/// Ask the host's event listener for the call of `withdrawWithProof` that has
+/// L1 pay the withdrawal `id`; `None` while no settled period has it.
+///
+/// # Errors
+///
+/// The host cannot be reached, or does not know.
+pub fn withdrawal_call(host: SocketAddr, id: u64) -> Result<Option<Vec<u8>>, StreamError> {
+    match EventStream::open(host, Opening::Withdrawal { id })?.next_frame()? {
+        Frame::Withdrawal { id: of, call } if of == id => {
+            Ok(Some(call).filter(|call| !call.is_empty()))
+        }
+        _ => Err(StreamError::Protocol("another answer")),
+    }
+}
+
 #[cfg(test)]
 mod tests {
-    use super::{Frame, Scope, StreamError, Subscribe, MAX_FRAME_BYTES};
+    use super::{Frame, Opening, Scope, StreamError, Subscribe, MAX_FRAME_BYTES};
 
     /// Every message reads back, and its bytes are those of `docs/abi.md`
     /// §11.
     #[test]
     fn messages_read_back() {
-        for (scope, byte) in [(Scope::Live, 0), (Scope::Final, 1)] {
-            let subscribe = Subscribe {
-                scope,
-                from: 0x0102,
-            };
-            assert_eq!(subscribe.bytes(), [byte, 0, 0, 0, 0, 0, 0, 1, 2]);
-            assert_eq!(
-                Subscribe::read(&mut &subscribe.bytes()[..]).unwrap(),
-                subscribe
-            );
+        let from = 0x0102;
+        let subscribe = |scope| Opening::Subscribe(Subscribe { scope, from });
+        for (byte, opening) in (0..).zip([
+            subscribe(Scope::Live),
+            subscribe(Scope::Final),
+            Opening::Withdrawal { id: from },
+        ]) {
+            assert_eq!(opening.bytes(), [byte, 0, 0, 0, 0, 0, 0, 1, 2]);
+            assert_eq!(Opening::read(&mut &opening.bytes()[..]).unwrap(), opening);
         }
         for (frame, bytes) in [
             (
@@ -296,6 +351,13 @@ mod tests {
                     0, 0, 0, 17, 3, 0, 0, 0, 0, 0, 0, 0, 7, 0, 0, 0, 0, 0, 0, 0, 9,
                 ],
             ),
+            (
+                Frame::Withdrawal {
+                    id: 7,
+                    call: vec![5, 6],
+                },
+                &[0, 0, 0, 11, 4, 0, 0, 0, 0, 0, 0, 0, 7, 5, 6],
+            ),
         ] {
             let mut written = Vec::new();
             frame.write(&mut written).unwrap();
@@ -308,7 +370,7 @@ mod tests {
     #[test]
     fn other_bytes_are_refused() {
         assert!(matches!(
-            Subscribe::read(&mut &[2; 9][..]),
+            Opening::read(&mut &[3; 9][..]),
             Err(StreamError::Protocol(_))
         ));
         let too_long = u32::try_from(MAX_FRAME_BYTES + 1).unwrap().to_be_bytes();

@@ -92,6 +92,11 @@ pub enum Route {
         /// The proposal from the path.
         proposal: u64,
     },
+    /// `GET /v1/withdrawals/{id}` — the call that has L1 pay a withdrawal.
+    Withdrawal {
+        /// The withdrawal's number from the path.
+        id: u64,
+    },
     /// `POST /v1/actions` — submit a client-signed `SignedAction` to the
     /// host (the dispatcher reads the request body + `Content-Type`).
     SubmitAction,
@@ -294,8 +299,8 @@ pub fn apply_conditional(outcome: RouteOutcome, if_none_match: Option<&str>) -> 
 /// Surface:
 ///   * `GET /healthz` / `/readyz` / `/v1/info` / `/v1/limits` → the respective route.
 ///   * `GET /v1/actors/{id}[/{balances|budget}[/{resource}]]`,
-///     `/v1/addresses/{address}`, `/v1/rooms/{id}[/proposals/{id}]` →
-///     the reads.
+///     `/v1/addresses/{address}`, `/v1/rooms/{id}[/proposals/{id}]`,
+///     `/v1/withdrawals/{id}` → the reads.
 ///   * `GET /v1/pools/{id}?resource={0|1}` → [`Route::Pool`].
 ///   * a known path with a non-permitted method → [`Route::MethodNotAllowed`].
 ///   * an unknown path → [`Route::NotFound`].
@@ -323,7 +328,7 @@ pub fn route(method: &str, path: &str, query: &str) -> Route {
 }
 
 /// Parse the read paths that name records: accounts, balances, budgets,
-/// rooms and proposals.  `None` where the path has none of their shapes
+/// rooms, proposals and withdrawals.  `None` where the path has none of their shapes
 /// (→ 404); a method other than `GET` is a 405 and a malformed id a 400.
 fn route_v1_records(method: &str, path: &str) -> Option<Route> {
     let segs: Vec<&str> = path
@@ -349,6 +354,7 @@ fn route_v1_records(method: &str, path: &str) -> Option<Route> {
             let proposal = id("proposal", proposal)?;
             Ok(Route::Proposal { room, proposal })
         }),
+        ["withdrawals", number] => id("withdrawal", number).map(|id| Route::Withdrawal { id }),
         _ => return None,
     };
     if method != "GET" {
@@ -556,8 +562,10 @@ mod tests {
                 proposal: 3
             }
         );
+        assert_eq!(r("GET", "/v1/withdrawals/7"), Route::Withdrawal { id: 7 });
         for path in [
             "/v1/actors/x",
+            "/v1/withdrawals/x",
             "/v1/rooms/-1",
             "/v1/rooms/1/proposals/x",
             "/v1/addresses/7E5f",

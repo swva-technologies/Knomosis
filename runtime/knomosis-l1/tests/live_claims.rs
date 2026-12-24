@@ -100,6 +100,7 @@ fn only_true_roots_settle() {
     // The week passes.
     let marker = || l1.inbox.marker().unwrap();
     assert_eq!(marker(), 0);
+    assert!(story.node.process.withdrawal(0).unwrap().is_none());
     l1.jump_to(dir, made + STAND_BLOCKS);
     l1.mine_to(made + STAND_BLOCKS + FINAL);
     until("the period does not settle", &|| marker() != 0);

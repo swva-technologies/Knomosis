@@ -5302,6 +5302,10 @@ against `KnomosisClaimChain.confirmedStateRoot`, and pays each `wdId` once.
     the proof.
   * `withdrawal_claim_complete` — every withdrawal of a state passes, with
     the proof anybody can build from the state.
+
+A node keeps the state after the last period that its L1 has settled, and
+makes the whole call for whoever asks
+(`LegalKernel/Runtime/Withdrawal.lean`; `docs/abi.md` §8.2).
   * `ClaimChain.settled_root_true` — a settled root is the ledger's.
 
 `withdrawal_claim.json` holds the contract to `withdrawalOpens`, on honest
@@ -6190,6 +6194,7 @@ one-line summary, and a link to the amending discussion.
 | 1.61     | 2026-12-24 | **The ledger keeps nothing for the bridge's emergency powers** (unit BF.6b of the remediation plan).  Its state had four mirrors of L1 fields (the BOLD circuit breaker, cap and total, and the swap pool's switch) that no action could set, and a sweep of the swap reserves that only a bridge signature could order, which nobody can give.  The mirrors, their cells (kinds 9 to 12), `reclaimAmmReserves` (action 24) and its event (22) are deleted from every stack; the numbers are never used again (§15E.12). |
 | 1.62     | 2026-12-24 | **The bridge authorises nothing on L2** (unit AD.8 of the remediation plan, which closes REM-10).  A deposit has an origin of its own, `deposited`, and is admitted because L1 recorded it, whatever the policy table says; the ledger refuses a deposit of any other origin.  `registerIdentity` (action 12), the bridge's policy and the contract `KnomosisIdentityRegistry` are deleted, and the number is never used again.  `replaceKey` is the only action that writes a key, and `key_changes_only_by_owner` proves that a key cell changes only by an action signed with the key it holds or queued by the account's own L1 address (§15D). |
 | 1.63     | 2026-12-24 | **L1 pays withdrawals against settled roots** (unit BF.1 of the remediation plan).  `withdrawWithProof` opens the withdrawal's own cell of the state tree under a root that `KnomosisClaimChain` has settled, by the same tree proof as a dispute, and the attestor's roots pay nothing any more.  `withdrawal_claim_sound` and `withdrawal_claim_complete` prove that exactly the ledger's withdrawals pass.  The separate withdrawal tree of height 64, its proofs and `knomosis withdrawal-proof` are deleted on every stack (§15D.5). |
+| 1.64     | 2026-12-24 | **A node makes the call that pays a withdrawal** (unit BF.1b of the remediation plan).  The kernel process keeps the state after the last period that L1 has settled, and answers for a withdrawal with the call of `withdrawWithProof`; the host's event listener and the gateway's `GET /v1/withdrawals/{withdrawal}` pass it on (§15D.5, `docs/abi.md` §8.2 and §11.2). |
 
 ---
 

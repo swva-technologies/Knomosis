@@ -234,16 +234,17 @@ impl SettleRequest {
     }
 }
 
-/// The word that L1 has settled the claims of every turn before this one, so
+/// The word that L1 has settled the claims of the first `periods` periods, so
 /// that nobody will send a [`StepsRequest`] about them.  The kernel then drops
-/// the states that it kept for that.
+/// the states that it kept for that, and answers a [`WithdrawalRequest`] from
+/// the state after them.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub struct ForgetRequest {
-    /// The first turn whose claims are not settled.
-    pub turn: u64,
+pub struct ConfirmedRequest {
+    /// How many periods have settled claims.
+    pub periods: u64,
 }
 
-impl ForgetRequest {
+impl ConfirmedRequest {
     /// The kind of request that a payload begins with.
     pub const KIND: u8 = 13;
 
@@ -251,7 +252,29 @@ impl ForgetRequest {
     #[must_use]
     pub fn payload(&self) -> Vec<u8> {
         let mut out = vec![Self::KIND];
-        out.extend_from_slice(&self.turn.to_be_bytes());
+        out.extend_from_slice(&self.periods.to_be_bytes());
+        out
+    }
+}
+
+/// The question which call has L1 pay a withdrawal.  The text of an
+/// [`Status::Ok`] is the call in hex; the question is refused while no settled
+/// period has the withdrawal.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct WithdrawalRequest {
+    /// The withdrawal's number.
+    pub id: u64,
+}
+
+impl WithdrawalRequest {
+    /// The kind of request that a payload begins with.
+    pub const KIND: u8 = 14;
+
+    /// The request frame's payload.
+    #[must_use]
+    pub fn payload(&self) -> Vec<u8> {
+        let mut out = vec![Self::KIND];
+        out.extend_from_slice(&self.id.to_be_bytes());
         out
     }
 }
@@ -564,7 +587,7 @@ impl Events {
 }
 
 /// The kernel's answer to a [`FollowRequest`], a [`SettleRequest`] or a
-/// [`ForgetRequest`].
+/// [`ConfirmedRequest`].
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct Followed {
     /// The turn the kernel wants next.  It is earlier than the one after
@@ -727,10 +750,10 @@ pub fn read_reply(from: &mut impl Read) -> Result<Reply, WireError> {
 #[cfg(test)]
 mod tests {
     use super::{
-        read_reply, read_request, write_reply, write_request, Events, EventsRequest, FollowRequest,
-        Followed, ForgetRequest, LogPoint, LoggedEvents, PostingRequest, RelayRequest, Reply,
-        RootsRequest, SegmentSteps, SettleRequest, Status, StepsRequest, Until, WireError,
-        MAX_REQUEST_BYTES, SUBMIT,
+        read_reply, read_request, write_reply, write_request, ConfirmedRequest, Events,
+        EventsRequest, FollowRequest, Followed, LogPoint, LoggedEvents, PostingRequest,
+        RelayRequest, Reply, RootsRequest, SegmentSteps, SettleRequest, Status, StepsRequest,
+        Until, WireError, WithdrawalRequest, MAX_REQUEST_BYTES, SUBMIT,
     };
     use crate::peers::{HolderRequest, PromisesRequest, PublishRequest, WaitingRequest};
     use std::io::{Read, Write};
@@ -877,9 +900,10 @@ mod tests {
             WaitingRequest::KIND,
             RootsRequest::KIND,
             StepsRequest::KIND,
-            ForgetRequest::KIND,
+            ConfirmedRequest::KIND,
+            WithdrawalRequest::KIND,
         ];
-        assert_eq!(kinds, [0, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13]);
+        assert_eq!(kinds, [0, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14]);
     }
 
     /// A question about a segment is the turn's list under another kind, with
@@ -914,8 +938,12 @@ mod tests {
             [11, 0, 0, 0, 0, 0, 0, 1, 2]
         );
         assert_eq!(
-            ForgetRequest { turn: 258 }.payload(),
+            ConfirmedRequest { periods: 258 }.payload(),
             [13, 0, 0, 0, 0, 0, 0, 1, 2]
+        );
+        assert_eq!(
+            WithdrawalRequest { id: 258 }.payload(),
+            [14, 0, 0, 0, 0, 0, 0, 1, 2]
         );
         let (zero, one) = ("00".repeat(32), "01".repeat(32));
         let roots = RootsRequest::read_answer(&format!("{zero} {one}"));

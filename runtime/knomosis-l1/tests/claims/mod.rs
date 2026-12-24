@@ -11,13 +11,16 @@
 use std::fs::File;
 use std::path::Path;
 use std::process::Command;
+use std::sync::Arc;
 
 use knomosis_action::key::ActionKey;
 use knomosis_blob::{BlobProver, BLOB_BYTES};
+use knomosis_gateway::reads::withdrawals::withdrawal;
+use knomosis_host::events::EventListener;
 use knomosis_kernel_process::wire::RootsRequest;
 use knomosis_kernel_process::Query;
 use knomosis_l1::claims::Segment;
-use knomosis_l1::inbox::{call_data, word, Address, Word, PERIOD_TURNS};
+use knomosis_l1::inbox::{call_data, word, Address, Word, PERIOD_TURNS, TURN_BLOCKS};
 use knomosis_l1::transaction::{Fees, Transaction};
 use knomosis_l1::watcher::Truth;
 use serde_json::{json, Value};
@@ -35,6 +38,10 @@ pub(crate) const FINAL: u64 = 100;
 
 /// The slots of the queue's segment that are used.
 const USED: u32 = 7;
+
+/// Who gets the ether that leaves the ledger in the first period, and how much
+/// that is.
+const PAID: (Address, u128) = ([0x77; 20], 1 << 48);
 
 impl L1 {
     /// A view of the claim chain or its refuter.
@@ -191,7 +198,46 @@ impl Story {
             turn: turn.try_into().unwrap(),
             index: 0,
         };
-        Some(Self { l1, node, dir, at })
+        let story = Self { l1, node, dir, at };
+        story.withdraw();
+        Some(story)
+    }
+
+    /// The first person deposits, and withdraws some of it a turn later.
+    fn withdraw(&self) {
+        let person = u8::try_from(ACCOUNT).unwrap();
+        self.l1.deposit([person; 20]);
+        let deposited = self.l1.inbox.head().unwrap();
+        self.l1.mine_to(deposited + TURN_BLOCKS);
+        let (recipient, amount) = PAID;
+        let amount = &amount.to_le_bytes()[..7];
+        let action = [&[14, 0, 1, person, 7], amount, &recipient].concat();
+        self.l1.queue([person; 20], action, PERIOD_TURNS - 1);
+    }
+
+    /// Once the first period has settled, L1 pays its withdrawal for the call
+    /// that a gateway answers with, whoever sends that.
+    fn paid(&self) {
+        let events = EventListener::bind("127.0.0.1:0".parse().unwrap()).unwrap();
+        let host = events.local_addr().unwrap();
+        let (kernel, told) = (Arc::clone(&self.node.process), Arc::clone(&self.node.told));
+        std::thread::spawn(move || events.serve(&kernel, &told));
+        wait_for("the withdrawal has no call", || {
+            withdrawal(Some(host), 0).status == 200
+        });
+        assert_eq!(withdrawal(Some(host), 1).status, 404);
+        let answer: Value = serde_json::from_str(&withdrawal(Some(host), 0).body).unwrap();
+        let call = hex::decode(&answer["calldata"].as_str().unwrap()[2..]).unwrap();
+        let (recipient, amount) = PAID;
+        let balance = || {
+            let of = json!([hex(&recipient), "latest"]);
+            let balance = self.l1.node.call("eth_getBalance", &of).unwrap();
+            u128::from_str_radix(&balance.as_str().unwrap()[2..], 16).unwrap()
+        };
+        assert_eq!(balance(), 0);
+        let anybody = key(0x51).address();
+        self.l1.send(anybody, "KnomosisBridge", &call, 0);
+        assert_eq!(balance(), amount);
     }
 
     /// What the ledger has of the first period, when that is final.
@@ -237,7 +283,8 @@ impl Story {
         bonds.collect()
     }
 
-    /// Check that the first period has settled with the ledger's own root.
+    /// Check that the first period has settled with the ledger's own root, and
+    /// have L1 pay its withdrawal.
     pub(crate) fn settled(&self, truth: &Truth) {
         let mut root = self
             .l1
@@ -248,5 +295,6 @@ impl Story {
         assert_eq!(hex::encode(&root), own.unwrap().text);
         root.rotate_right(1);
         assert_eq!(root, truth.elements[59]);
+        self.paid();
     }
 }

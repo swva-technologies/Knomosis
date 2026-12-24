@@ -11,7 +11,7 @@ use std::net::TcpListener;
 use std::thread;
 
 use knomosis_amount::Amount;
-use knomosis_event_stream::{EventStream, Frame, Scope, StreamError, Subscribe};
+use knomosis_event_stream::{EventStream, Frame, Opening, Scope, StreamError, Subscribe};
 use knomosis_indexer::balance::BalanceView;
 use knomosis_indexer::daemon::{follow, FollowError};
 use knomosis_indexer::decoder::encode_event;
@@ -29,7 +29,10 @@ fn run(indexer: &mut Indexer<'_, SqliteStorage>, frames: Vec<Frame>) -> FollowEr
     };
     let host = thread::spawn(move || {
         let (mut peer, _) = listener.accept().unwrap();
-        assert_eq!(Subscribe::read(&mut peer).unwrap(), wanted);
+        assert_eq!(
+            Opening::read(&mut peer).unwrap(),
+            Opening::Subscribe(wanted)
+        );
         for frame in frames {
             frame.write(&mut peer).unwrap();
         }

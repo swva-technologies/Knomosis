@@ -14,7 +14,7 @@ info:
   # release version, served as `contractVersion` on /v1/info and pinned
   # by consumers (Licio's `gateway_contract_version`).  The gateway test
   # `contract_version_matches_openapi_document` keeps the two equal.
-  version: 0.14.49
+  version: 0.14.50
   summary: >-
     HTTP/JSON + SSE gateway fronting the Knomosis binary host, its event stream,
     and indexer surfaces for browser-facing consumers (first consumer: Licio BFF).
@@ -365,6 +365,35 @@ paths:
         '429': { $ref: '#/components/responses/RateLimited' }
         '503': { $ref: '#/components/responses/UpstreamUnavailable' }
 
+  /withdrawals/{withdrawal}:
+    get:
+      tags: [state]
+      operationId: getWithdrawal
+      summary: Get the L1 call that pays a withdrawal.
+      description: |
+        `KnomosisBridge` pays a withdrawal to its recipient for a proof that a
+        settled period has it, about a week after the entry that made it.
+        Anybody may send the call. It works while L1 keeps the period's root,
+        some 32 days; after that, ask again.
+      parameters:
+        - $ref: '#/components/parameters/WithdrawalId'
+      responses:
+        '200':
+          description: The call.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Withdrawal' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404':
+          description: No settled period has the withdrawal. It may still get there.
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+        '503': { $ref: '#/components/responses/UpstreamUnavailable' }
+
   /events:
     get:
       tags: [events]
@@ -592,6 +621,12 @@ components:
       required: true
       description: The number of a proposal in its room.
       schema: { $ref: '#/components/schemas/BigInt' }
+    WithdrawalId:
+      name: withdrawal
+      in: path
+      required: true
+      description: The number of a withdrawal, which `withdrawalRequested` has as `withdrawalId`.
+      schema: { $ref: '#/components/schemas/BigInt' }
     Resource:
       name: resource
       in: path
@@ -803,6 +838,15 @@ components:
       description: >-
         Account number (a u64) as a decimal string.
       examples: ["161"]
+    Withdrawal:
+      type: object
+      required: [withdrawalId, calldata]
+      properties:
+        withdrawalId: { $ref: '#/components/schemas/BigInt' }
+        calldata:
+          type: string
+          pattern: '^0x([0-9a-f]{2})+$'
+          description: The data of a transaction to `KnomosisBridge` that sends no ether.
     Resource:
       type: string
       pattern: '^[0-9]+$'
@@ -1097,7 +1141,7 @@ components:
             document's info.version, which is the Knomosis release version).
             A consumer compares it with its pin and refuses to run on a
             mismatch.
-          examples: ["0.14.49"]
+          examples: ["0.14.50"]
         deploymentId: { type: string }
         submitProtocolVersion: { type: integer, minimum: 1 }
         indexerSeq:

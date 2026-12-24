@@ -137,15 +137,20 @@ def stepBundle (H : ByteArray → ByteArray) (es : ExtendedState) (tree : SmtTre
   let ts := multiFrontierOf H st es.bridge.nextWdId
   { cells := ts.map fun t => (t, getCellValue es t), proof := tree.prove H (openedOf H es ts) }
 
+/-- The tree in memory gives the proof that the state's cells do.  `h_inj` is
+    on the keys of the cells that the state holds. -/
+theorem prove_stateTree (hH : Hash32 H) (es : ExtendedState) (ts : List CellTag)
+    (h_inj : KeyInjectiveOn H (stateCellTags es)) :
+    (stateTree H es).prove H (openedOf H es ts) = proveStateCells H es ts :=
+  SmtTree.prove_ofEntries hH _ _ <| stateCellEntries_bitsDistinct_of_live hH es fun t u ht hu =>
+    h_inj t (mem_stateCellTags_of_live es t ht) u (mem_stateCellTags_of_live es u hu)
+
 /-- **The tree in memory gives the honest bundle.**  `h_inj` is on the keys
     of the cells that the state holds. -/
 @[api] theorem stepBundle_stateTree (hH : Hash32 H) (es : ExtendedState) (st : LedgerAction)
     (h_inj : KeyInjectiveOn H (stateCellTags es)) :
     stepBundle H es (stateTree H es) st = stepMultiBundleWith H es st := by
-  have h_wf := stateCellEntries_bitsDistinct_of_live hH es fun t u ht hu =>
-    h_inj t (mem_stateCellTags_of_live es t ht) u (mem_stateCellTags_of_live es u hu)
-  unfold stepBundle stepMultiBundleWith proveStateCells stateTree
-  simp only [SmtTree.prove_ofEntries hH _ _ h_wf]
+  simp only [stepBundle, stepMultiBundleWith, prove_stateTree hH es _ h_inj]
 
 end FaultProof
 end LegalKernel

@@ -20,14 +20,14 @@ use std::time::{Duration, Instant};
 
 use knomosis_kernel_process::peers::{HolderRequest, Promise, PublishRequest, WaitingRequest};
 use knomosis_kernel_process::wire::{
-    read_reply, write_request, FollowRequest, Followed, ForgetRequest, PostedSlots, PostingFees,
+    read_reply, write_request, ConfirmedRequest, FollowRequest, Followed, PostedSlots, PostingFees,
     PostingRequest, RelayRequest, Relayable, SettleRequest, Status, WireError, SLOT_BYTES,
 };
 
 use crate::feed::{node_of, Feed};
 use crate::inbox::{
-    follow_request, Address, Entry, Inbox, Posting, Relay, Word, CLOSING_BLOCKS, PERIOD_TURNS,
-    TURN_BLOCKS, TURN_SLOTS,
+    follow_request, Address, Entry, Inbox, Posting, Relay, Word, CLOSING_BLOCKS, TURN_BLOCKS,
+    TURN_SLOTS,
 };
 use crate::poster::Poster;
 use crate::promises::{Kept, Store};
@@ -223,7 +223,6 @@ fn session(
         told: BTreeMap::new(),
         open: BTreeMap::new(),
         relayed: BTreeMap::new(),
-        forgotten: 0,
     };
     loop {
         // What is read after this is no older than what is final here.
@@ -339,9 +338,6 @@ struct Session<'a> {
     /// What the blobs of the relayed batches hold, by turn, hash and number
     /// of slots.
     relayed: BTreeMap<(u64, Word, u32), Vec<u8>>,
-    /// The first period whose claims had not settled when the kernel was last
-    /// told.
-    forgotten: u64,
 }
 
 impl Session<'_> {
@@ -384,13 +380,10 @@ impl Session<'_> {
             }
             turn += 1;
         }
-        // Nobody asks for the states of a period once its claims are settled.
-        let marker = self.source.inbox.marker()?;
-        if self.forgotten < marker {
-            let turn = marker * PERIOD_TURNS;
-            self.log = self.host.follow(turn, &ForgetRequest { turn }.payload())?;
-            self.forgotten = marker;
-        }
+        // Said each time, because the kernel may have started again.
+        let periods = self.source.inbox.marker()?;
+        let confirmed = ConfirmedRequest { periods }.payload();
+        self.log = self.host.follow(newest, &confirmed)?;
         // The turn before takes no more actions now, so all of it is promised
         // after this.
         self.pass_on()?;

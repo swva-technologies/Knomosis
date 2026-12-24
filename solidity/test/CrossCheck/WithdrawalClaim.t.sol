@@ -5,7 +5,6 @@
 pragma solidity 0.8.36;
 
 import {KnomosisBridge} from "src/contracts/KnomosisBridge.sol";
-import {SmtMultiVerifier} from "src/lib/SmtMultiVerifier.sol";
 import {AmmTestBase} from "../utils/AmmTestBase.sol";
 import {FreeInbox} from "../utils/FreeInbox.sol";
 import {CrossCheckFramework} from "./Framework.t.sol";
@@ -17,8 +16,7 @@ import {CrossCheckFramework} from "./Framework.t.sol";
 contract WithdrawalClaimCrossCheck is CrossCheckFramework, AmmTestBase {
     struct Claim {
         bytes32 root;
-        KnomosisBridge.PendingWithdrawal wd;
-        SmtMultiVerifier.Proof proof;
+        bytes call;
         bool opens;
     }
 
@@ -32,15 +30,13 @@ contract WithdrawalClaimCrossCheck is CrossCheckFramework, AmmTestBase {
         uint256 opened = 0;
         for (uint256 i = 0; i < claims.length; ++i) {
             Claim memory c = claims[i];
-            uint256 period = FreeInbox(address(bridge.inbox())).settle(c.root);
+            assertEq(FreeInbox(address(bridge.inbox())).settle(c.root), i);
+            (bool paid, bytes memory why) = address(bridge).call(c.call);
             // The bridge holds nothing, so it stops at the first thing it does
             // after the check.
-            try bridge.withdrawWithProof(period, c.wd, c.proof) {
-                fail();
-            } catch (bytes memory why) {
-                // forge-lint: disable-next-line(unsafe-typecast)
-                assertEq(bytes4(why) == KnomosisBridge.BridgeAccountingMismatch.selector, c.opens);
-            }
+            assertFalse(paid);
+            // forge-lint: disable-next-line(unsafe-typecast)
+            assertEq(bytes4(why) == KnomosisBridge.BridgeAccountingMismatch.selector, c.opens);
             if (c.opens) ++opened;
         }
         assertGt(opened, 50, "claims that open");

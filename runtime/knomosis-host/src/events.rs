@@ -26,7 +26,7 @@ use std::sync::atomic::AtomicUsize;
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
-use knomosis_event_stream::{Frame, Scope, StreamError, Subscribe, HEARTBEAT};
+use knomosis_event_stream::{Frame, Opening, Scope, StreamError, Subscribe, HEARTBEAT};
 use knomosis_kernel_process::wire::{
     Events, EventsRequest, LogPoint, LoggedEvents, MAX_EVENT_ENTRIES,
 };
@@ -51,6 +51,7 @@ trait Log: Send + Sync {
     fn events(&self, from: EventsRequest) -> Result<Events, KernelProcessError>;
     fn changes(&self) -> u64;
     fn wait_change(&self, seen: u64, timeout: Duration) -> bool;
+    fn withdrawal(&self, id: u64) -> Result<Option<Vec<u8>>, KernelProcessError>;
 }
 
 /// The kernel is shared with the host's other threads.
@@ -63,6 +64,9 @@ impl Log for Arc<KernelProcess> {
     }
     fn wait_change(&self, seen: u64, timeout: Duration) -> bool {
         KernelProcess::wait_change(self, seen, timeout)
+    }
+    fn withdrawal(&self, id: u64) -> Result<Option<Vec<u8>>, KernelProcessError> {
+        KernelProcess::withdrawal(self, id)
     }
 }
 
@@ -357,16 +361,22 @@ fn subscriber<L: Log>(source: &Source<L>, peer: &TcpStream) -> Result<(), ServeE
     peer.set_nodelay(true)?;
     peer.set_read_timeout(Some(PEER_TIMEOUT))?;
     peer.set_write_timeout(Some(PEER_TIMEOUT))?;
-    let subscribe = Subscribe::read(&mut &*peer)?;
-    source.serve(subscribe, &mut BufWriter::new(peer))
+    match Opening::read(&mut &*peer)? {
+        Opening::Subscribe(subscribe) => source.serve(subscribe, &mut BufWriter::new(peer)),
+        Opening::Withdrawal { id } => {
+            let call = source.log.withdrawal(id)?.unwrap_or_default();
+            Ok(Frame::Withdrawal { id, call }.write(&mut &*peer)?)
+        }
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::{
-        Events, EventsRequest, Frame, KernelProcessError, Log, LogPoint, LoggedEvents, Scope,
-        Source, Subscribe, MAX_EVENT_ENTRIES,
+        subscriber, Events, EventsRequest, Frame, KernelProcessError, Log, LogPoint, LoggedEvents,
+        Scope, Source, Subscribe, TcpListener, MAX_EVENT_ENTRIES,
     };
+    use knomosis_event_stream::withdrawal_call;
     use knomosis_kernel_process::peers::HolderRequest;
     use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
     use std::sync::{Arc, Mutex};
@@ -444,6 +454,26 @@ mod tests {
             self.count.fetch_add(1, Ordering::SeqCst);
             true
         }
+
+        fn withdrawal(&self, id: u64) -> Result<Option<Vec<u8>>, KernelProcessError> {
+            Ok((id == 7).then(|| vec![5, 6]))
+        }
+    }
+
+    /// Whoever asks about a withdrawal gets one frame.
+    #[test]
+    fn a_withdrawal_is_asked_for() {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let host = listener.local_addr().unwrap();
+        let answers = std::thread::spawn(move || {
+            let source = source(&[(&[], 0)]);
+            for _ in 0..2 {
+                subscriber(&source, &listener.accept().unwrap().0).unwrap();
+            }
+        });
+        assert_eq!(withdrawal_call(host, 7).unwrap(), Some(vec![5, 6]));
+        assert_eq!(withdrawal_call(host, 8).unwrap(), None);
+        answers.join().unwrap();
     }
 
     /// What a subscriber gets while the log goes through `states`.

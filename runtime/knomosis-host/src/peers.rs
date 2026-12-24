@@ -130,6 +130,12 @@ impl Peers {
         }
     }
 
+    /// Whether the relayer has yet to ask for an action that is kept for it.
+    #[must_use]
+    pub fn has_waiting(&self) -> bool {
+        !self.state().waiting.is_empty()
+    }
+
     /// Have promises for other nodes, in place of those from their first slot
     /// on and of those under another opening block: L1 went back behind it, and
     /// no node believes them any more.
@@ -411,8 +417,9 @@ mod tests {
         assert!(asked().is_empty());
         peers.keep(&[1]);
         peers.keep(&[2, 2]);
+        assert!(peers.has_waiting());
         assert_eq!(asked(), [vec![1], vec![2, 2]]);
-        assert!(asked().is_empty());
+        assert!(!peers.has_waiting() && asked().is_empty());
         for i in 0..200 {
             peers.keep(&[i; 2044]);
         }

@@ -201,7 +201,8 @@ OPTIONS:
                        The host's event listener (its --events-listen).
                        With it the reads and the event stream show each
                        entry as soon as it has run; without it they show
-                       only what is final.  Requires --indexer-db
+                       only what is final.  /v1/withdrawals needs it.
+                       Requires --indexer-db
                        (env KNX_GW_EVENTS_ADDR) [default: unset]
     --l1-rpc <URL>     An L1 node's JSON-RPC, http:// only.  It says which
                        account an address has.  Requires --inbox
@@ -424,7 +425,7 @@ pub struct Config {
     pub host_addr: Option<SocketAddr>,
     /// The host's event listener (`--events-addr`), which the live entries
     /// over the indexer's database come from.  `None` (the default) serves
-    /// what is final alone.  Requires `indexer_db`.
+    /// what is final alone, and no withdrawal's call.  Requires `indexer_db`.
     pub events_addr: Option<SocketAddr>,
     /// Where L1 says which account an address has (`--l1-rpc`, `--inbox`).
     /// `None` (the default) answers `/v1/addresses/{address}` with `503`.

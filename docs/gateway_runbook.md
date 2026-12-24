@@ -65,6 +65,7 @@ says up to which entry it goes (`seq`) and up to which it is final
 | `GET /v1/info` | Deployment + protocol metadata + the config echo. | required |
 | `GET /v1/addresses/{address}`, `GET /v1/actors/{id}` | An account: its signer address and next nonce.  L1's inbox says which account an address has. | required |
 | `GET /v1/rooms/{room}[/proposals/{proposal}]` | A governed room; a proposal and its tally. | required |
+| `GET /v1/withdrawals/{withdrawal}` | The L1 call that pays a withdrawal, once L1 has settled its period; needs `--events-addr`. | required |
 | `GET /v1/actors/{id}/balances[/{resource}]` | Balance view(s). | required |
 | `GET /v1/actors/{id}/budget` | The actor's prepaid action budget. | required |
 | `GET /v1/pools/{pool}?resource={0\|1}` | Gas-pool resource view. | required |

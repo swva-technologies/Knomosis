@@ -894,7 +894,8 @@ the client must drain.
 | `9` relay | a turn, how many turns the batch waits for its place, the relayer's account, base fee and blob base fee (u64 each), then signed actions, each a length (u32) and CBE | the numbers of the actions to relay, counted from 0 in the order of the request, then the field elements of their slots in hex, with spaces between |
 | `11` roots | a turn (u64) that has been followed | the state root before the turn and the ones after each of its 409 segments, in hex as a claim has them (§15), with spaces between |
 | `12` steps | as `follow`, for a whole turn that has been followed, with a segment's number in the place of the lease | the deployment's policy table in hex, then a line for each action of the segment whose cells L1 asks for: its slot in the turn, a space, and its ABI-encoded `KnomosisRefuter.Step` (§15) in hex |
-| `13` forget | a turn (u64) | the same as `follow` |
+| `13` confirmed | how many periods L1 has settled (u64) | the same as `follow` |
+| `14` withdrawal | a withdrawal's number (u64) | the call of `withdrawWithProof` (§13.4) that has L1 pay it, in hex |
 
 A reply is one status byte, then UTF-8 text: `0` success, `1` refused,
 `2` malformed request, `3` not now: no action can be placed, or the events
@@ -953,10 +954,16 @@ been followed.  Neither changes the log.  `knomosis-l1`'s `refutation.rs`
 puts the rest of the witness together, from what L1 has, and its
 `watcher.rs` sends it.
 
-For `steps` the process keeps the state after every 256 entries.  `forget`
-says that L1 has settled the claims of every turn before this one, so it
-drops the states that only those turns needed.  A question about one of
-them is still answered, by running the log again from its start.
+For `steps` the process keeps the state after every 256 entries.
+`confirmed` says how many periods L1 has settled.  The process then keeps
+the state after the last of them, for the withdrawals, and drops the states
+that only the turns before needed.  A question about one of those turns is
+still answered, by running the log again from its start.
+
+**Withdrawals.**  `withdrawal` is refused while the state after the last
+settled period does not have the withdrawal.  Otherwise the answer is the
+whole call, with the period, the record and the proof
+(`LegalKernel/Runtime/Withdrawal.lean`), and anybody may send it.
 
 **Submitted actions** take the slots after the last one, in the newest
 turn followed.  An action goes behind the turn's entries, so none is
@@ -1002,7 +1009,9 @@ the state, so a query about an old position replays at most 255 entries,
 and writes `<LOG>.snapshot`.  A restart loads the snapshot and replays
 the entries after it, at least one, which checks that the snapshot
 belongs to this log and configuration; an unusable snapshot is reported
-and the log is replayed from genesis.
+and the log is replayed from genesis.  `<LOG>.confirmed` is the same for
+the state kept nearest before the end of the last settled period, so that a
+restart does not replay the log for the withdrawals.
 
 ## 9. The Audit CLI (`knomosis-replay`) ABI
 
@@ -1570,7 +1579,9 @@ offset  size  field
     1    8    from: the sequence number it has read up to; 0 for nothing
 ```
 
-The host then sends frames:
+With 2 in the first byte the other 8 are a withdrawal's number: the host then
+sends one `WITHDRAWAL` frame and closes the connection.  Everybody else gets
+frames until they leave:
 
 ```text
 offset  size  field
@@ -1587,6 +1598,7 @@ offset  size  field
 | `1` | `FINAL` | the final mark: everything up to it has been sent and is final | empty |
 | `2` | `BACK` | forget everything after it; what replaces it follows | empty |
 | `3` | `TURN` | the number of the open turn, in place of an entry | what an action costs that is alone in the turn's posting, in budget units (8 bytes), 0 if nobody can post in it.  Live streams alone have it: at their start and whenever it changes |
+| `4` | `WITHDRAWAL` | the withdrawal's number, in place of an entry | the call that has L1 pay it (§13.4); empty while no settled period has it |
 
 An event is a CBE uint head with its constructor tag, then its fields in
 declaration order (`LegalKernel/Encoding/Event.lean`; tags in §5.3).  Tag 11
@@ -2153,7 +2165,8 @@ may call it.
 
 The contract makes the check `FaultProof.withdrawalOpens`, and
 `withdrawal_claim.json` holds the two to each other.  Each `wdId` is paid
-once (`isRedeemed`).
+once (`isRedeemed`).  A node makes the whole call (§8.2), and the gateway
+answers `GET /v1/withdrawals/{withdrawal}` with it.
 
 ### 13.5 Verdict signature shape (post-audit-1)
 

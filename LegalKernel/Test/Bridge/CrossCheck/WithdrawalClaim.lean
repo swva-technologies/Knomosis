@@ -7,8 +7,7 @@
   under certain conditions. See: https://github.com/swva-technologies/Knomosis/blob/main/LICENSE
 -/
 
-import LegalKernel.FaultProof.WithdrawalClaim
-import LegalKernel.FaultProof.WitnessAbi
+import LegalKernel.Runtime.Withdrawal
 import LegalKernel.Test.Bridge.CrossCheck.Framework
 import LegalKernel.Test.Gen.StepCorpus
 
@@ -101,21 +100,17 @@ def genClaims : Gen (List Claim) := do
 /-- The claims. -/
 def claims : List Claim := (Gen.run' (seed := 17) (replicateGen 40 genClaims)).flatten
 
-/-- A claim as the consumer's `Claim`. -/
-def Claim.abi (c : Claim) : Abi :=
-  .struct
-    [ .word c.root
-    , .struct [ .nat c.wd.resource.toNat, .nat c.wd.recipient.val, .nat c.wd.amount
-              , .nat c.wd.l2LogIndex, .nat c.wd.wdId ]
-    , proofAbi c.proof
-    , .nat c.opens.toNat ]
+/-- A claim as the consumer's `Claim`: the call that shows it to the bridge once
+    `period` periods have settled before its root. -/
+def Claim.abi (c : Claim) (period : Nat) : Abi :=
+  .struct [.word c.root, .bytes (withdrawalCall period c.wd c.proof), .nat c.opens.toNat]
 
 /-- The fixture. -/
 def buildFixture : Json :=
   .obj
     [ ("identifier", .str "knomosis-bridge/withdrawal-claim/v1")
     , ("claimsHex", .str (hexFromBytes
-        (uint256BE 32 ++ (Abi.array (claims.map Claim.abi)).encode))) ]
+        (uint256BE 32 ++ (Abi.array (claims.zipIdx.map fun (c, i) => c.abi i)).encode))) ]
 
 /-- The suite. -/
 def tests : List TestCase :=

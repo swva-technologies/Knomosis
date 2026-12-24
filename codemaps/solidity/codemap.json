@@ -15,7 +15,7 @@
       "**/*.sol"
     ],
     "digest_algorithm": "sha256",
-    "source_digest": "e846ce44ba90d5983fe088dd7a3c036e8ba3811ad4698abb8434266f3c470ef5"
+    "source_digest": "236462f3c2b84fce47d8d202ce1bcabdf548cfa5b0c2e4eed872a30d85c0d8e8"
   },
   "summary": {
     "module_count": 130,
@@ -13196,7 +13196,7 @@
         {
           "kind": "contract",
           "name": "WithdrawalClaimCrossCheck",
-          "line": 16,
+          "line": 15,
           "called": [
             "AmmTestBase",
             "CrossCheckFramework"
@@ -13205,13 +13205,13 @@
         {
           "kind": "struct",
           "name": "Claim",
-          "line": 17,
+          "line": 16,
           "called": []
         },
         {
           "kind": "function",
           "name": "test_the_bridge_opens_what_lean_opens",
-          "line": 24,
+          "line": 22,
           "called": [
             "Claim",
             "FreeInbox",

@@ -459,6 +459,9 @@ impl Index {
                 Frame::Turn { turn, charge } => {
                     self.set_open_turn(Some((turn, charge)));
                 }
+                Frame::Withdrawal { .. } => {
+                    return Err(StreamError::Protocol("nobody asked for a withdrawal").into());
+                }
                 // The host is behind the database, and has nothing here to
                 // take back.
                 Frame::Back { .. } if next.as_ref().is_some_and(|next| next.cells.is_empty()) => {}
