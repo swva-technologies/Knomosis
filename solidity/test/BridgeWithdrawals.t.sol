@@ -113,7 +113,10 @@ contract BridgeWithdrawalsTest is BoldTestSupport, SettledWithdrawal {
             KnomosisBridge.PendingWithdrawal memory odd,
             SmtMultiVerifier.Proof memory p
         ) = _settleWithdrawal(bridge, 77, RECIPIENT, 1, 0);
-        vm.expectRevert(KnomosisBridge.UnsupportedResource.selector);
+        // Nothing of it was ever deposited.
+        vm.expectRevert(
+            abi.encodeWithSelector(KnomosisBridge.BridgeAccountingMismatch.selector, 0, 1)
+        );
         bridge.withdrawWithProof(settled, odd, p);
     }
 

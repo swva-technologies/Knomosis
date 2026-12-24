@@ -15,7 +15,7 @@ import {
     WrongSizeLiquityV2
 } from "test/utils/MockLiquityV2.sol";
 import {SettledWithdrawal} from "test/utils/SettledWithdrawal.sol";
-import {boldArgs} from "test/utils/BridgeArgs.sol";
+import {boldArgs, fixedLimit} from "test/utils/BridgeArgs.sol";
 
 /// @title BoldCircuitBreakerTest
 /// @notice The two limits on BOLD: how much may be locked, and that deposits
@@ -54,10 +54,9 @@ contract BoldCircuitBreakerTest is SettledWithdrawal, BoldTestSupport {
         return new KnomosisBridge(boldArgs(BOLD));
     }
 
-    function _capped(uint256 cap) private returns (KnomosisBridge) {
+    function _limited(uint128 limit) private returns (KnomosisBridge) {
         KnomosisBridge.ConstructorArgs memory args = boldArgs(BOLD);
-        args.tvlCap = 100 ether;
-        args.boldTvlCap = cap;
+        args.boldLimit = fixedLimit(limit);
         return new KnomosisBridge(args);
     }
 
@@ -67,11 +66,15 @@ contract BoldCircuitBreakerTest is SettledWithdrawal, BoldTestSupport {
         bridge.depositERC20(1, MockBold(BOLD), amount, 0);
     }
 
-    function _refuseDeposit(KnomosisBridge bridge, uint256 amount, bytes4 why) private {
+    function _refuseDeposit(KnomosisBridge bridge, uint256 amount, bytes memory why) private {
         _mintApprove(bridge, bob, amount);
         vm.expectRevert(why);
         vm.prank(bob);
         bridge.depositERC20(1, MockBold(BOLD), amount, 0);
+    }
+
+    function _full(uint256 limit) private pure returns (bytes memory) {
+        return abi.encodeWithSelector(KnomosisBridge.LimitReached.selector, limit);
     }
 
     function _close(KnomosisBridge bridge) private {
@@ -93,18 +96,6 @@ contract BoldCircuitBreakerTest is SettledWithdrawal, BoldTestSupport {
         assertEq(_bridge().LIQUITY_ORACLE_READ_GAS(), 100_000);
     }
 
-    function test_theCapIsWithinTheDeployments() public {
-        KnomosisBridge.ConstructorArgs memory args = boldArgs(BOLD);
-        assertEq(new KnomosisBridge(args).boldTvlCap(), args.tvlCap);
-        args.boldTvlCap = args.tvlCap + 1;
-        vm.expectRevert(
-            abi.encodeWithSelector(
-                KnomosisBridge.BoldTvlCapExceedsGlobal.selector, args.boldTvlCap, args.tvlCap
-            )
-        );
-        new KnomosisBridge(args);
-    }
-
     /// @notice On mainnet the bridge needs what tells it that BOLD has failed.
     ///         Elsewhere there is no Liquity V2.
     function test_mainnetNeedsEveryBranch(uint256 which) public {
@@ -124,38 +115,37 @@ contract BoldCircuitBreakerTest is SettledWithdrawal, BoldTestSupport {
         new KnomosisBridge(args);
     }
 
-    // ------------------------------------------------------------- The cap
+    // ----------------------------------------------------------- The limit
 
-    function testFuzz_noMoreBoldThanTheCap(uint256 first, uint256 second) public {
-        KnomosisBridge bridge = _capped(10 ether);
+    function testFuzz_noMoreBoldThanTheLimit(uint256 first, uint256 second) public {
+        KnomosisBridge bridge = _limited(10 ether);
         first = bound(first, 1, 10 ether);
         second = bound(second, 1, 20 ether);
         _deposit(bridge, alice, first);
         if (first + second > 10 ether) {
-            _refuseDeposit(bridge, second, KnomosisBridge.BoldTvlCapReached.selector);
+            _refuseDeposit(bridge, second, _full(10 ether));
             second = 0;
         } else {
             _deposit(bridge, bob, second);
         }
-        assertEq(bridge.boldTotalLockedValue(), first + second);
-        assertEq(bridge.totalLockedValue(), first + second);
+        assertEq(bridge.lockedOf(1), first + second);
     }
 
-    function test_theCapIsNotForEth() public {
-        KnomosisBridge bridge = _capped(1 ether);
+    function test_theLimitIsNotForEth() public {
+        KnomosisBridge bridge = _limited(1 ether);
         vm.deal(alice, 5 ether);
         vm.prank(alice);
         bridge.depositETHWithFee{value: 5 ether}(5 ether, 100);
-        assertEq(bridge.totalLockedValue(), 5 ether);
-        assertEq(bridge.boldTotalLockedValue(), 0);
+        assertEq(bridge.lockedOf(0), 5 ether);
+        assertEq(bridge.lockedOf(1), 0);
     }
 
     function test_aWithdrawalMakesRoom() public {
-        KnomosisBridge bridge = _capped(1 ether);
+        KnomosisBridge bridge = _limited(1 ether);
         _deposit(bridge, alice, 1 ether);
-        _refuseDeposit(bridge, 1, KnomosisBridge.BoldTvlCapReached.selector);
+        _refuseDeposit(bridge, 1, _full(1 ether));
         _withdraw(bridge, 1, address(0xBEEF), 0.5 ether);
-        assertEq(bridge.boldTotalLockedValue(), 0.5 ether);
+        assertEq(bridge.lockedOf(1), 0.5 ether);
         _deposit(bridge, bob, 0.5 ether);
     }
 
@@ -187,11 +177,15 @@ contract BoldCircuitBreakerTest is SettledWithdrawal, BoldTestSupport {
         KnomosisBridge bridge = _bridge();
         _deposit(bridge, alice, 1 ether);
         _close(bridge);
-        _refuseDeposit(bridge, 1 ether, KnomosisBridge.BoldDepositPaused.selector);
+        _refuseDeposit(
+            bridge, 1 ether, abi.encodeWithSelector(KnomosisBridge.BoldDepositPaused.selector)
+        );
         _shutDown(TM_ETH, 0);
         bridge.closeBoldCircuitIfAnyLiquityBranchShutdown();
         assertTrue(bridge.boldCircuitClosed());
-        _refuseDeposit(bridge, 1 ether, KnomosisBridge.BoldDepositPaused.selector);
+        _refuseDeposit(
+            bridge, 1 ether, abi.encodeWithSelector(KnomosisBridge.BoldDepositPaused.selector)
+        );
     }
 
     function test_nothingElseStops() public {
@@ -203,8 +197,8 @@ contract BoldCircuitBreakerTest is SettledWithdrawal, BoldTestSupport {
         bridge.depositETH{value: 1 ether}(1 ether);
         _withdraw(bridge, 1, address(0xBEEF), 0.4 ether);
         assertEq(MockBold(BOLD).balanceOf(address(0xBEEF)), 0.4 ether);
-        assertEq(bridge.boldTotalLockedValue(), 0.6 ether);
-        assertEq(bridge.totalLockedValue(), 1.6 ether);
+        assertEq(bridge.lockedOf(1), 0.6 ether);
+        assertEq(bridge.lockedOf(0), 1 ether);
     }
 
     /// @notice No code, a revert, an answer of another size, a write: whatever
@@ -254,7 +248,7 @@ contract BoldCircuitBreakerTest is SettledWithdrawal, BoldTestSupport {
         bridge.depositERC20(1, MockBold(BOLD), 1 ether, 0);
         assertTrue(ReentrantBold(BOLD).didReenter());
         assertTrue(ReentrantBold(BOLD).reentryWasBlocked());
-        assertEq(bridge.boldTotalLockedValue(), 1 ether);
+        assertEq(bridge.lockedOf(1), 1 ether);
         assertEq(MockBold(BOLD).balanceOf(address(bridge)), 1 ether);
     }
 }

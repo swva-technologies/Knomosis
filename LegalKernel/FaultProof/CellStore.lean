@@ -59,13 +59,12 @@ shapes lets the write set produce values in exactly the reader's form,
 which is what makes the read-back laws below statable at all. -/
 
 /-- The byte form of a value-carrying cell: the 33-byte CBE amount
-    head.  Balances, the AMM reserves and the BOLD TVL figures. -/
+    head.  The balances. -/
 def amountCellValue (n : Nat) : ByteArray :=
   ByteArray.mk (Encoding.encodeAmount n).toArray
 
 /-- The byte form of a counter cell: the 9-byte CBE uint
-    head.  Nonces, the next-withdrawal id, the budgets
-    and the two bridge flags. -/
+    head.  Nonces, the next-withdrawal id and the budgets. -/
 def natCellValue (n : Nat) : ByteArray :=
   ByteArray.mk (Encodable.encode (T := Nat) n).toArray
 

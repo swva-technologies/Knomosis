@@ -15,17 +15,17 @@
       "**/*.sol"
     ],
     "digest_algorithm": "sha256",
-    "source_digest": "f5474e4e29c54d28c9d591cbb8e966620e14238a40d19f36edd1c78bdef45c08"
+    "source_digest": "4bf3de9857f224cac99e8d0c9254013c6873a80109fa97f2fd47cb397914f17d"
   },
   "summary": {
-    "module_count": 108,
-    "declaration_count": 1648
+    "module_count": 109,
+    "declaration_count": 1680
   },
   "modules": [
     {
       "module": "DeploySepolia.s",
       "path": "solidity/script/DeploySepolia.s.sol",
-      "declaration_count": 9,
+      "declaration_count": 10,
       "declarations": [
         {
           "kind": "contract",
@@ -70,25 +70,32 @@
           "called": [
             "DeployConfig",
             "_bps",
+            "_limit",
             "_networkName"
           ]
         },
         {
           "kind": "function",
           "name": "_bps",
-          "line": 104,
+          "line": 106,
+          "called": []
+        },
+        {
+          "kind": "function",
+          "name": "_limit",
+          "line": 115,
           "called": []
         },
         {
           "kind": "function",
           "name": "_networkName",
-          "line": 111,
+          "line": 131,
           "called": []
         },
         {
           "kind": "function",
           "name": "_deployAll",
-          "line": 120,
+          "line": 140,
           "called": [
             "BlobActionSource",
             "DeployConfig",
@@ -110,7 +117,7 @@
         {
           "kind": "function",
           "name": "_writeManifest",
-          "line": 166,
+          "line": 187,
           "called": [
             "DeployConfig",
             "Deployed"
@@ -232,7 +239,7 @@
     {
       "module": "KnomosisBridge",
       "path": "solidity/src/contracts/KnomosisBridge.sol",
-      "declaration_count": 62,
+      "declaration_count": 64,
       "declarations": [
         {
           "kind": "contract",
@@ -242,204 +249,213 @@
         },
         {
           "kind": "error",
-          "name": "TvlCapReached",
-          "line": 32,
-          "called": []
-        },
-        {
-          "kind": "error",
-          "name": "AlreadyRedeemed",
+          "name": "LimitReached",
           "line": 33,
           "called": []
         },
         {
           "kind": "error",
-          "name": "InvalidProof",
+          "name": "AlreadyRedeemed",
           "line": 34,
           "called": []
         },
         {
           "kind": "error",
-          "name": "UnsupportedResource",
+          "name": "InvalidProof",
           "line": 35,
           "called": []
         },
         {
           "kind": "error",
-          "name": "EthValueMismatch",
+          "name": "UnsupportedResource",
           "line": 36,
           "called": []
         },
         {
           "kind": "error",
+          "name": "EthValueMismatch",
+          "line": 37,
+          "called": []
+        },
+        {
+          "kind": "error",
           "name": "InvalidRecipient",
-          "line": 38,
+          "line": 39,
           "called": []
         },
         {
           "kind": "error",
           "name": "BridgeAccountingMismatch",
-          "line": 44,
+          "line": 42,
           "called": []
         },
         {
           "kind": "error",
           "name": "DuplicateResourceToken",
-          "line": 49,
+          "line": 47,
           "called": []
         },
         {
           "kind": "error",
           "name": "TransferAmountMismatch",
-          "line": 55,
+          "line": 53,
           "called": []
         },
         {
           "kind": "error",
           "name": "ZeroDeposit",
-          "line": 63,
+          "line": 61,
           "called": []
         },
         {
           "kind": "error",
           "name": "ValueTooLow",
-          "line": 66,
+          "line": 64,
           "called": []
         },
         {
           "kind": "error",
           "name": "ZeroInbox",
-          "line": 68,
-          "called": []
-        },
-        {
-          "kind": "error",
-          "name": "TvlCapTooHigh",
-          "line": 70,
+          "line": 66,
           "called": []
         },
         {
           "kind": "error",
           "name": "FeeBpsBelowMin",
-          "line": 73,
+          "line": 69,
           "called": []
         },
         {
           "kind": "error",
           "name": "FeeBpsAboveMax",
-          "line": 79,
+          "line": 75,
           "called": []
         },
         {
           "kind": "error",
           "name": "MinFeeBpsExceedsMax",
-          "line": 82,
+          "line": 78,
           "called": []
         },
         {
           "kind": "error",
           "name": "MaxFeeBpsExceedsCap",
-          "line": 85,
+          "line": 81,
           "called": []
         },
         {
           "kind": "error",
           "name": "AmmSeedRatioExceedsMax",
-          "line": 93,
+          "line": 89,
           "called": []
         },
         {
           "kind": "error",
           "name": "BoldTokenAddressMismatch",
-          "line": 106,
+          "line": 100,
           "called": []
         },
         {
           "kind": "error",
           "name": "BoldTokenSymbolMismatch",
-          "line": 110,
+          "line": 104,
           "called": []
         },
         {
           "kind": "error",
           "name": "BoldTokenSymbolUnavailable",
-          "line": 114,
+          "line": 108,
           "called": []
         },
         {
           "kind": "error",
           "name": "BoldResourceReserved",
-          "line": 121,
+          "line": 115,
           "called": []
         },
         {
           "kind": "error",
           "name": "BoldDepositPaused",
-          "line": 125,
-          "called": []
-        },
-        {
-          "kind": "error",
-          "name": "BoldTvlCapReached",
-          "line": 129,
-          "called": []
-        },
-        {
-          "kind": "error",
-          "name": "BoldTvlCapExceedsGlobal",
-          "line": 131,
+          "line": 119,
           "called": []
         },
         {
           "kind": "error",
           "name": "LiquityV2ReadFailed",
-          "line": 134,
+          "line": 122,
           "called": []
         },
         {
           "kind": "error",
           "name": "NoLiquityBranchShutdown",
-          "line": 136,
+          "line": 124,
           "called": []
         },
         {
           "kind": "error",
           "name": "LiquityOracleHasNoCode",
-          "line": 139,
+          "line": 127,
           "called": [
             "IKnomosisDepositInbox"
+          ]
+        },
+        {
+          "kind": "struct",
+          "name": "Limit",
+          "line": 329,
+          "called": []
+        },
+        {
+          "kind": "struct",
+          "name": "Asset",
+          "line": 335,
+          "called": [
+            "Limit"
           ]
         },
         {
           "kind": "function",
           "name": "resourceToken",
-          "line": 374,
+          "line": 348,
           "called": []
+        },
+        {
+          "kind": "function",
+          "name": "lockedOf",
+          "line": 353,
+          "called": []
+        },
+        {
+          "kind": "function",
+          "name": "limitOf",
+          "line": 359,
+          "called": [
+            "Limit"
+          ]
         },
         {
           "kind": "struct",
           "name": "ConstructorArgs",
-          "line": 382,
+          "line": 368,
           "called": [
-            "IKnomosisDepositInbox"
+            "IKnomosisDepositInbox",
+            "Limit"
           ]
         },
         {
           "kind": "constructor",
           "name": "constructor",
-          "line": 408,
+          "line": 393,
           "called": [
             "AmmSeedRatioExceedsMax",
             "BoldResourceReserved",
             "BoldTokenAddressMismatch",
             "BoldTokenSymbolMismatch",
             "BoldTokenSymbolUnavailable",
-            "BoldTvlCapExceedsGlobal",
             "ConstructorArgs",
             "DuplicateResourceToken",
             "MaxFeeBpsExceedsCap",
             "MinFeeBpsExceedsMax",
-            "TvlCapTooHigh",
             "UnsupportedResource",
             "ZeroInbox",
             "_requireCode",
@@ -449,7 +465,7 @@
         {
           "kind": "function",
           "name": "_requireCode",
-          "line": 564,
+          "line": 548,
           "called": [
             "LiquityOracleHasNoCode"
           ]
@@ -457,7 +473,7 @@
         {
           "kind": "event",
           "name": "DepositInitiated",
-          "line": 576,
+          "line": 560,
           "called": [
             "receiptHash"
           ]
@@ -465,7 +481,7 @@
         {
           "kind": "function",
           "name": "depositETH",
-          "line": 586,
+          "line": 570,
           "called": [
             "_pay",
             "_refund",
@@ -475,10 +491,9 @@
         {
           "kind": "function",
           "name": "depositERC20",
-          "line": 604,
+          "line": 586,
           "called": [
             "BoldDepositPaused",
-            "BoldTvlCapReached",
             "TransferAmountMismatch",
             "UnsupportedResource",
             "_pay",
@@ -490,7 +505,7 @@
         {
           "kind": "function",
           "name": "_pay",
-          "line": 645,
+          "line": 620,
           "called": [
             "ValueTooLow"
           ]
@@ -498,25 +513,34 @@
         {
           "kind": "function",
           "name": "_refund",
-          "line": 653,
+          "line": 628,
           "called": []
         },
         {
           "kind": "function",
           "name": "_recordInInbox",
-          "line": 660,
+          "line": 635,
           "called": [
             "ValueTooLow"
           ]
         },
         {
           "kind": "function",
+          "name": "_lock",
+          "line": 651,
+          "called": [
+            "LimitReached",
+            "limitOf"
+          ]
+        },
+        {
+          "kind": "function",
           "name": "_registerDeposit",
-          "line": 681,
+          "line": 664,
           "called": [
             "DepositInitiated",
-            "TvlCapReached",
             "ZeroDeposit",
+            "_lock",
             "_recordInInbox",
             "receiptHash"
           ]
@@ -524,7 +548,7 @@
         {
           "kind": "event",
           "name": "DepositWithFeeInitiated",
-          "line": 718,
+          "line": 697,
           "called": [
             "receiptHash"
           ]
@@ -532,7 +556,7 @@
         {
           "kind": "function",
           "name": "depositETHWithFee",
-          "line": 736,
+          "line": 715,
           "called": [
             "FeeBpsAboveMax",
             "FeeBpsBelowMin",
@@ -545,11 +569,11 @@
         {
           "kind": "function",
           "name": "_registerDepositWithFee",
-          "line": 776,
+          "line": 755,
           "called": [
             "DepositWithFeeInitiated",
-            "TvlCapReached",
             "_ammSeedSplit",
+            "_lock",
             "_recordInInbox",
             "receiptHash"
           ]
@@ -557,19 +581,19 @@
         {
           "kind": "function",
           "name": "_ammSeedSplit",
-          "line": 843,
+          "line": 817,
           "called": []
         },
         {
           "kind": "event",
           "name": "WithdrawalRedeemed",
-          "line": 865,
+          "line": 839,
           "called": []
         },
         {
           "kind": "event",
           "name": "WithdrawalSold",
-          "line": 875,
+          "line": 849,
           "called": [
             "record"
           ]
@@ -577,31 +601,31 @@
         {
           "kind": "error",
           "name": "NotOnSale",
-          "line": 879,
+          "line": 853,
           "called": []
         },
         {
           "kind": "error",
           "name": "AlreadySold",
-          "line": 880,
+          "line": 854,
           "called": []
         },
         {
           "kind": "error",
           "name": "FeeTooHigh",
-          "line": 882,
+          "line": 856,
           "called": []
         },
         {
           "kind": "error",
           "name": "WrongBlock",
-          "line": 885,
+          "line": 859,
           "called": []
         },
         {
           "kind": "struct",
           "name": "PendingWithdrawal",
-          "line": 892,
+          "line": 866,
           "called": [
             "record"
           ]
@@ -609,7 +633,7 @@
         {
           "kind": "function",
           "name": "buyWithdrawal",
-          "line": 915,
+          "line": 889,
           "called": [
             "AlreadyRedeemed",
             "AlreadySold",
@@ -630,7 +654,7 @@
         {
           "kind": "function",
           "name": "highestFee",
-          "line": 946,
+          "line": 920,
           "called": [
             "NotOnSale",
             "PendingWithdrawal",
@@ -640,7 +664,7 @@
         {
           "kind": "function",
           "name": "recordOf",
-          "line": 962,
+          "line": 936,
           "called": [
             "PendingWithdrawal"
           ]
@@ -648,7 +672,7 @@
         {
           "kind": "function",
           "name": "_turnOf",
-          "line": 976,
+          "line": 950,
           "called": [
             "PendingWithdrawal"
           ]
@@ -656,7 +680,7 @@
         {
           "kind": "function",
           "name": "_tokenOf",
-          "line": 981,
+          "line": 955,
           "called": [
             "UnsupportedResource"
           ]
@@ -664,7 +688,7 @@
         {
           "kind": "function",
           "name": "withdrawWithProof",
-          "line": 997,
+          "line": 971,
           "called": [
             "AlreadyRedeemed",
             "BridgeAccountingMismatch",
@@ -682,19 +706,19 @@
         {
           "kind": "function",
           "name": "isRedeemed",
-          "line": 1044,
+          "line": 1008,
           "called": []
         },
         {
           "kind": "event",
           "name": "BoldCircuitClosed",
-          "line": 1054,
+          "line": 1018,
           "called": []
         },
         {
           "kind": "function",
           "name": "closeBoldCircuitIfAnyLiquityBranchShutdown",
-          "line": 1064,
+          "line": 1028,
           "called": [
             "BoldCircuitClosed",
             "LiquityV2ReadFailed",
@@ -705,13 +729,13 @@
         {
           "kind": "function",
           "name": "_readLiquityShutdownTime",
-          "line": 1088,
+          "line": 1052,
           "called": []
         },
         {
           "kind": "receive",
           "name": "receive",
-          "line": 1118,
+          "line": 1082,
           "called": []
         }
       ]
@@ -4888,22 +4912,23 @@
           "line": 46,
           "called": [
             "KnomosisBridge",
-            "_deployWithCap"
+            "_deployLimited"
           ]
         },
         {
           "kind": "function",
-          "name": "_deployWithCap",
+          "name": "_deployLimited",
           "line": 53,
           "called": [
             "KnomosisBridge",
-            "boldArgs"
+            "boldArgs",
+            "fixedLimit"
           ]
         },
         {
           "kind": "function",
           "name": "_depositAndCheck",
-          "line": 67,
+          "line": 66,
           "called": [
             "DepositReceipt",
             "KnomosisBridge",
@@ -4914,7 +4939,7 @@
         {
           "kind": "function",
           "name": "test_deposit_eventCarriesSplit",
-          "line": 95,
+          "line": 94,
           "called": [
             "_deploy",
             "_depositAndCheck"
@@ -4923,7 +4948,7 @@
         {
           "kind": "function",
           "name": "test_deposit_seedsAtMaxRatio",
-          "line": 100,
+          "line": 99,
           "called": [
             "_deploy",
             "_depositAndCheck"
@@ -4932,7 +4957,7 @@
         {
           "kind": "function",
           "name": "test_deposit_noSeed_whenDisabled",
-          "line": 105,
+          "line": 104,
           "called": [
             "_deploy",
             "_depositAndCheck"
@@ -4941,7 +4966,7 @@
         {
           "kind": "function",
           "name": "test_deposit_noSeed_whenPoolFeeZero",
-          "line": 110,
+          "line": 109,
           "called": [
             "_deploy",
             "_depositAndCheck"
@@ -4950,7 +4975,7 @@
         {
           "kind": "function",
           "name": "test_deposit_noSeed_whenDustFloors",
-          "line": 116,
+          "line": 115,
           "called": [
             "DepositReceipt",
             "_deploy",
@@ -4960,7 +4985,7 @@
         {
           "kind": "function",
           "name": "test_receiptHash_bindsAmmSeedAmount",
-          "line": 124,
+          "line": 123,
           "called": [
             "DepositReceipt",
             "KnomosisBridge",
@@ -4972,23 +4997,23 @@
         {
           "kind": "function",
           "name": "test_ammSeedSplit_knownVectors",
-          "line": 139,
+          "line": 138,
           "called": []
         },
         {
           "kind": "function",
-          "name": "test_cappedDeposit_revertsAndDoesNotSeed",
-          "line": 172,
+          "name": "test_depositPastTheLimit_revertsAndDoesNotSeed",
+          "line": 171,
           "called": [
             "KnomosisBridge",
-            "_deployWithCap",
+            "_deployLimited",
             "_depositAndCheck"
           ]
         },
         {
           "kind": "function",
           "name": "test_plainDepositETH_doesNotSeed",
-          "line": 183,
+          "line": 182,
           "called": [
             "KnomosisBridge",
             "_deploy"
@@ -4997,7 +5022,7 @@
         {
           "kind": "function",
           "name": "test_gas_seedingOverhead",
-          "line": 204,
+          "line": 203,
           "called": [
             "_deploy",
             "_warmDepositGas"
@@ -5006,7 +5031,7 @@
         {
           "kind": "function",
           "name": "_warmDepositGas",
-          "line": 218,
+          "line": 217,
           "called": [
             "KnomosisBridge"
           ]
@@ -5014,7 +5039,7 @@
         {
           "kind": "function",
           "name": "testFuzz_seed_conservation",
-          "line": 233,
+          "line": 232,
           "called": [
             "_deploy",
             "_depositAndCheck"
@@ -6384,17 +6409,18 @@
         },
         {
           "kind": "function",
-          "name": "_capped",
+          "name": "_limited",
           "line": 56,
           "called": [
             "KnomosisBridge",
-            "boldArgs"
+            "boldArgs",
+            "fixedLimit"
           ]
         },
         {
           "kind": "function",
           "name": "_deposit",
-          "line": 63,
+          "line": 62,
           "called": [
             "KnomosisBridge",
             "MockBold",
@@ -6404,7 +6430,7 @@
         {
           "kind": "function",
           "name": "_refuseDeposit",
-          "line": 69,
+          "line": 68,
           "called": [
             "KnomosisBridge",
             "MockBold",
@@ -6413,8 +6439,14 @@
         },
         {
           "kind": "function",
+          "name": "_full",
+          "line": 75,
+          "called": []
+        },
+        {
+          "kind": "function",
           "name": "_close",
-          "line": 76,
+          "line": 79,
           "called": [
             "KnomosisBridge",
             "_shutDown"
@@ -6423,7 +6455,7 @@
         {
           "kind": "function",
           "name": "test_troveManagerConstants_pinned",
-          "line": 84,
+          "line": 87,
           "called": [
             "KnomosisBridge",
             "_bridge"
@@ -6432,24 +6464,15 @@
         {
           "kind": "function",
           "name": "test_liquityOracleReadGas_pinned",
-          "line": 91,
+          "line": 94,
           "called": [
             "_bridge"
           ]
         },
         {
           "kind": "function",
-          "name": "test_theCapIsWithinTheDeployments",
-          "line": 95,
-          "called": [
-            "KnomosisBridge",
-            "boldArgs"
-          ]
-        },
-        {
-          "kind": "function",
           "name": "test_mainnetNeedsEveryBranch",
-          "line": 109,
+          "line": 100,
           "called": [
             "KnomosisBridge",
             "_branch",
@@ -6458,32 +6481,34 @@
         },
         {
           "kind": "function",
-          "name": "testFuzz_noMoreBoldThanTheCap",
-          "line": 128,
+          "name": "testFuzz_noMoreBoldThanTheLimit",
+          "line": 119,
           "called": [
             "KnomosisBridge",
-            "_capped",
             "_deposit",
+            "_full",
+            "_limited",
             "_refuseDeposit"
           ]
         },
         {
           "kind": "function",
-          "name": "test_theCapIsNotForEth",
-          "line": 143,
+          "name": "test_theLimitIsNotForEth",
+          "line": 133,
           "called": [
             "KnomosisBridge",
-            "_capped"
+            "_limited"
           ]
         },
         {
           "kind": "function",
           "name": "test_aWithdrawalMakesRoom",
-          "line": 152,
+          "line": 142,
           "called": [
             "KnomosisBridge",
-            "_capped",
             "_deposit",
+            "_full",
+            "_limited",
             "_refuseDeposit",
             "_withdraw"
           ]
@@ -6491,7 +6516,7 @@
         {
           "kind": "function",
           "name": "testFuzz_anyBranchCloses",
-          "line": 165,
+          "line": 155,
           "called": [
             "BoldCircuitClosed",
             "KnomosisBridge",
@@ -6503,7 +6528,7 @@
         {
           "kind": "function",
           "name": "test_closedForGood",
-          "line": 185,
+          "line": 175,
           "called": [
             "KnomosisBridge",
             "_bridge",
@@ -6516,7 +6541,7 @@
         {
           "kind": "function",
           "name": "test_nothingElseStops",
-          "line": 196,
+          "line": 190,
           "called": [
             "KnomosisBridge",
             "MockBold",
@@ -6530,7 +6555,7 @@
         {
           "kind": "function",
           "name": "test_aBrokenBranchHidesNoOther",
-          "line": 212,
+          "line": 206,
           "called": [
             "BoldCircuitClosed",
             "KnomosisBridge",
@@ -6547,7 +6572,7 @@
         {
           "kind": "function",
           "name": "test_aBranchMayLookAtTheBridge",
-          "line": 235,
+          "line": 229,
           "called": [
             "KnomosisBridge",
             "ReentrantLiquityV2",
@@ -6559,7 +6584,7 @@
         {
           "kind": "function",
           "name": "test_aTokenCannotDepositAgain",
-          "line": 247,
+          "line": 241,
           "called": [
             "KnomosisBridge",
             "MockBold",
@@ -6590,7 +6615,7 @@
         {
           "kind": "function",
           "name": "setUp",
-          "line": 37,
+          "line": 36,
           "called": [
             "_etchBold"
           ]
@@ -6598,16 +6623,17 @@
         {
           "kind": "function",
           "name": "_deploy",
-          "line": 44,
+          "line": 43,
           "called": [
             "KnomosisBridge",
-            "boldArgs"
+            "boldArgs",
+            "fixedLimit"
           ]
         },
         {
           "kind": "function",
           "name": "_deployToken",
-          "line": 60,
+          "line": 62,
           "called": [
             "KnomosisBridge",
             "_deploy"
@@ -6616,7 +6642,7 @@
         {
           "kind": "function",
           "name": "_deployWithResource",
-          "line": 65,
+          "line": 67,
           "called": [
             "KnomosisBridge",
             "_deploy"
@@ -6625,7 +6651,7 @@
         {
           "kind": "function",
           "name": "_deposit",
-          "line": 79,
+          "line": 81,
           "called": [
             "KnomosisBridge",
             "MockBold"
@@ -6634,7 +6660,7 @@
         {
           "kind": "function",
           "name": "test_boldConstants_pinned",
-          "line": 91,
+          "line": 93,
           "called": [
             "KnomosisBridge",
             "_deployToken"
@@ -6643,7 +6669,7 @@
         {
           "kind": "function",
           "name": "testFuzz_deposit_locksTheFullAmount",
-          "line": 116,
+          "line": 118,
           "called": [
             "KnomosisBridge",
             "MockBold",
@@ -6657,7 +6683,7 @@
         {
           "kind": "function",
           "name": "testFuzz_deposit_ethAlongBuysBudget",
-          "line": 137,
+          "line": 139,
           "called": [
             "DepositReceipt",
             "KnomosisBridge",
@@ -6671,8 +6697,8 @@
         },
         {
           "kind": "function",
-          "name": "test_revert_deposit_ethAlongPastTheCap",
-          "line": 166,
+          "name": "test_revert_deposit_ethAlongPastItsLimit",
+          "line": 168,
           "called": [
             "KnomosisBridge",
             "MockBold",
@@ -6685,7 +6711,7 @@
         {
           "kind": "function",
           "name": "test_depositERC20_ethAlong_otherAsset",
-          "line": 177,
+          "line": 179,
           "called": [
             "KnomosisBridge",
             "MockBold",
@@ -6695,7 +6721,7 @@
         {
           "kind": "function",
           "name": "test_revert_deposit_boldDisabled",
-          "line": 192,
+          "line": 195,
           "called": [
             "KnomosisBridge",
             "_deployToken",
@@ -6705,13 +6731,13 @@
         {
           "kind": "function",
           "name": "_countDeposits",
-          "line": 204,
+          "line": 207,
           "called": []
         },
         {
           "kind": "function",
           "name": "test_revert_constructor_boldAddressMismatch",
-          "line": 214,
+          "line": 217,
           "called": [
             "_deployToken"
           ]
@@ -6719,7 +6745,7 @@
         {
           "kind": "function",
           "name": "test_constructor_boldAcceptsOperatorTokenOffMainnet",
-          "line": 232,
+          "line": 235,
           "called": [
             "KnomosisBridge",
             "MockBold",
@@ -6729,7 +6755,7 @@
         {
           "kind": "function",
           "name": "test_revert_constructor_boldSymbolMismatch",
-          "line": 243,
+          "line": 246,
           "called": [
             "WrongSymbolBold",
             "_deployToken"
@@ -6738,7 +6764,7 @@
         {
           "kind": "function",
           "name": "test_revert_constructor_boldSymbolReverts",
-          "line": 253,
+          "line": 256,
           "called": [
             "RevertingSymbolBold",
             "_deployToken"
@@ -6747,7 +6773,7 @@
         {
           "kind": "function",
           "name": "test_revert_constructor_boldNoCodeAtPin",
-          "line": 261,
+          "line": 264,
           "called": [
             "_deployToken"
           ]
@@ -6755,7 +6781,7 @@
         {
           "kind": "function",
           "name": "test_boldAutoBindsResourceId1",
-          "line": 273,
+          "line": 276,
           "called": [
             "KnomosisBridge",
             "_deployToken"
@@ -6764,7 +6790,7 @@
         {
           "kind": "function",
           "name": "test_boldDisabled_resourceId1_unbound",
-          "line": 282,
+          "line": 285,
           "called": [
             "KnomosisBridge",
             "_deployToken"
@@ -6773,7 +6799,7 @@
         {
           "kind": "function",
           "name": "test_revert_constructor_boldResourceId1Reserved_nonBoldToken",
-          "line": 289,
+          "line": 292,
           "called": [
             "_deployWithResource"
           ]
@@ -6781,7 +6807,7 @@
         {
           "kind": "function",
           "name": "test_revert_constructor_boldResourceId1Reserved_evenBoldToken",
-          "line": 296,
+          "line": 299,
           "called": [
             "_deployWithResource"
           ]
@@ -6789,7 +6815,7 @@
         {
           "kind": "function",
           "name": "test_revert_constructor_boldTokenAtOtherResourceId",
-          "line": 304,
+          "line": 307,
           "called": [
             "_deployWithResource"
           ]
@@ -6797,7 +6823,7 @@
         {
           "kind": "function",
           "name": "test_boldEnabled_otherResourcesStillRegister",
-          "line": 312,
+          "line": 315,
           "called": [
             "KnomosisBridge",
             "_deployWithResource"
@@ -6806,7 +6832,7 @@
         {
           "kind": "function",
           "name": "test_constructor_disabledBold_resourceId1_anyToken_ok",
-          "line": 321,
+          "line": 324,
           "called": [
             "KnomosisBridge",
             "_deployWithResource"
@@ -6815,7 +6841,7 @@
         {
           "kind": "function",
           "name": "test_depositERC20_resourceId1_okWhenBoldDisabled",
-          "line": 329,
+          "line": 332,
           "called": [
             "KnomosisBridge",
             "MockBold",
@@ -6825,7 +6851,7 @@
         {
           "kind": "function",
           "name": "test_revert_feeOnTransferBold",
-          "line": 351,
+          "line": 354,
           "called": [
             "FeeOnTransferBold",
             "KnomosisBridge",
@@ -6837,7 +6863,7 @@
         {
           "kind": "function",
           "name": "test_revert_returnsFalseBold",
-          "line": 368,
+          "line": 371,
           "called": [
             "KnomosisBridge",
             "ReturnsFalseBold",
@@ -6849,7 +6875,7 @@
         {
           "kind": "function",
           "name": "test_revert_revokedAllowance",
-          "line": 386,
+          "line": 389,
           "called": [
             "KnomosisBridge",
             "MockBold",
@@ -6861,7 +6887,7 @@
         {
           "kind": "function",
           "name": "test_revert_insufficientBalance",
-          "line": 396,
+          "line": 399,
           "called": [
             "KnomosisBridge",
             "MockBold",
@@ -6873,7 +6899,7 @@
         {
           "kind": "function",
           "name": "test_feeOnTransfer_isolatedToBold_ethUnaffected",
-          "line": 407,
+          "line": 410,
           "called": [
             "FeeOnTransferBold",
             "KnomosisBridge",
@@ -6883,7 +6909,7 @@
         {
           "kind": "function",
           "name": "test_e2e_boldDepositThenWithdraw",
-          "line": 425,
+          "line": 428,
           "called": [
             "KnomosisBridge",
             "MockBold",
@@ -6921,7 +6947,8 @@
           "line": 27,
           "called": [
             "KnomosisBridge",
-            "bridgeArgs"
+            "bridgeArgs",
+            "fixedLimit"
           ]
         },
         {
@@ -7052,7 +7079,7 @@
         },
         {
           "kind": "function",
-          "name": "test_tvl_accumulatesAcrossDeposits",
+          "name": "test_whatIsLocked_accumulatesAcrossDeposits",
           "line": 169,
           "called": [
             "KnomosisBridge",
@@ -7148,7 +7175,7 @@
         },
         {
           "kind": "function",
-          "name": "test_revert_tvlCapReached",
+          "name": "test_revert_limitReached",
           "line": 278,
           "called": [
             "KnomosisBridge",
@@ -7158,7 +7185,7 @@
         },
         {
           "kind": "function",
-          "name": "test_revert_tvlCap_firesOnFullValue_notUserAmount",
+          "name": "test_revert_limit_countsTheFullValue_notUserAmount",
           "line": 285,
           "called": [
             "KnomosisBridge",
@@ -7291,6 +7318,234 @@
       ]
     },
     {
+      "module": "BridgeInvariants.t",
+      "path": "solidity/test/BridgeInvariants.t.sol",
+      "declaration_count": 24,
+      "declarations": [
+        {
+          "kind": "contract",
+          "name": "Ledger",
+          "line": 26,
+          "called": [
+            "CHAIN",
+            "IKnomosisClaimChain",
+            "IKnomosisDepositInbox",
+            "IKnomosisRefuter",
+            "START",
+            "TestInbox"
+          ]
+        },
+        {
+          "kind": "constructor",
+          "name": "constructor",
+          "line": 33,
+          "called": [
+            "START",
+            "TestInbox"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "setChain",
+          "line": 38,
+          "called": [
+            "CHAIN",
+            "IKnomosisClaimChain"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "depositFee",
+          "line": 42,
+          "called": []
+        },
+        {
+          "kind": "function",
+          "name": "deposit",
+          "line": 46,
+          "called": []
+        },
+        {
+          "kind": "function",
+          "name": "withdraw",
+          "line": 55,
+          "called": []
+        },
+        {
+          "kind": "function",
+          "name": "refuted",
+          "line": 61,
+          "called": [
+            "post"
+          ]
+        },
+        {
+          "kind": "contract",
+          "name": "BridgeInvariantsTest",
+          "line": 79,
+          "called": [
+            "BoldTestSupport",
+            "ClaimTestBase",
+            "SettledWithdrawal"
+          ]
+        },
+        {
+          "kind": "struct",
+          "name": "Made",
+          "line": 80,
+          "called": [
+            "KnomosisBridge",
+            "Ledger"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "setUp",
+          "line": 109,
+          "called": [
+            "KnomosisBridge",
+            "KnomosisClaimChain",
+            "Ledger",
+            "TestInbox",
+            "_etchBold",
+            "_lock",
+            "boldArgs"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "invariant_the_bridge_pays_no_more_than_was_deposited",
+          "line": 143,
+          "called": [
+            "MockBold",
+            "_solvent",
+            "balanceOf"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "_solvent",
+          "line": 148,
+          "called": []
+        },
+        {
+          "kind": "function",
+          "name": "test_every_step_is_taken",
+          "line": 157,
+          "called": [
+            "depositBold",
+            "depositEth",
+            "invariant_the_bridge_pays_no_more_than_was_deposited",
+            "makePeriod",
+            "refute",
+            "sell",
+            "settle",
+            "withdraw"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "depositEth",
+          "line": 182,
+          "called": []
+        },
+        {
+          "kind": "function",
+          "name": "depositBold",
+          "line": 193,
+          "called": [
+            "MockBold",
+            "_mintApprove"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "makePeriod",
+          "line": 209,
+          "called": [
+            "_claim",
+            "_closes",
+            "_goto",
+            "_lock",
+            "_make",
+            "_roots"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "refute",
+          "line": 235,
+          "called": [
+            "_open",
+            "_seg",
+            "marker"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "settle",
+          "line": 249,
+          "called": [
+            "_goto",
+            "_settle",
+            "refute"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "sell",
+          "line": 266,
+          "called": [
+            "Made",
+            "_balance",
+            "_closes",
+            "_mintApprove"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "withdraw",
+          "line": 291,
+          "called": [
+            "Made",
+            "_alone",
+            "_balance",
+            "marker"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "_balance",
+          "line": 319,
+          "called": [
+            "MockBold",
+            "balanceOf"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "_make",
+          "line": 325,
+          "called": [
+            "Made",
+            "_alone"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "_alone",
+          "line": 344,
+          "called": []
+        },
+        {
+          "kind": "function",
+          "name": "_roots",
+          "line": 349,
+          "called": []
+        }
+      ]
+    },
+    {
       "module": "BridgeWithdrawals.t",
       "path": "solidity/test/BridgeWithdrawals.t.sol",
       "declaration_count": 10,
@@ -7371,7 +7626,7 @@
         {
           "kind": "function",
           "name": "_settle",
-          "line": 119,
+          "line": 122,
           "called": [
             "FreeInbox",
             "settle"
@@ -10148,7 +10403,7 @@
     {
       "module": "KnomosisBridge.t",
       "path": "solidity/test/KnomosisBridge.t.sol",
-      "declaration_count": 11,
+      "declaration_count": 15,
       "declarations": [
         {
           "kind": "contract",
@@ -10173,19 +10428,20 @@
           "line": 33,
           "called": [
             "KnomosisBridge",
-            "bridgeArgs"
+            "bridgeArgs",
+            "fixedLimit"
           ]
         },
         {
           "kind": "function",
           "name": "test_the_constructor_pins_what_it_is_given",
-          "line": 43,
+          "line": 45,
           "called": []
         },
         {
           "kind": "function",
           "name": "test_a_token_has_one_id",
-          "line": 53,
+          "line": 57,
           "called": [
             "KnomosisBridge",
             "bridgeArgs"
@@ -10194,25 +10450,59 @@
         {
           "kind": "function",
           "name": "test_a_deposit_of_eth",
-          "line": 65,
+          "line": 70,
           "called": []
         },
         {
           "kind": "function",
-          "name": "test_no_deposit_past_the_cap",
-          "line": 82,
+          "name": "test_assets_are_counted_apart",
+          "line": 88,
           "called": []
+        },
+        {
+          "kind": "function",
+          "name": "testFuzz_the_limit_rises_with_each_block",
+          "line": 101,
+          "called": [
+            "KnomosisBridge",
+            "_fill",
+            "bridgeArgs"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "_fill",
+          "line": 121,
+          "called": []
+        },
+        {
+          "kind": "function",
+          "name": "test_no_schedule_overflows",
+          "line": 135,
+          "called": [
+            "KnomosisBridge",
+            "bridgeArgs"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "test_every_token_has_a_limit",
+          "line": 144,
+          "called": [
+            "KnomosisBridge",
+            "bridgeArgs"
+          ]
         },
         {
           "kind": "function",
           "name": "test_a_deposit_of_a_token",
-          "line": 89,
+          "line": 154,
           "called": []
         },
         {
           "kind": "function",
           "name": "test_a_token_goes_by_its_own_id",
-          "line": 99,
+          "line": 164,
           "called": [
             "MockERC20"
           ]
@@ -10220,7 +10510,7 @@
         {
           "kind": "function",
           "name": "test_a_token_that_takes_a_fee_is_refused",
-          "line": 110,
+          "line": 175,
           "called": [
             "FeeOnTransferMockERC20",
             "_deploy"
@@ -10229,7 +10519,7 @@
         {
           "kind": "function",
           "name": "test_plain_eth_is_refused",
-          "line": 122,
+          "line": 187,
           "called": []
         }
       ]
@@ -11020,7 +11310,7 @@
         {
           "kind": "contract",
           "name": "KnomosisInboxDepositsTest",
-          "line": 19,
+          "line": 20,
           "called": [
             "InboxTestBase",
             "KnomosisBridge",
@@ -11030,22 +11320,23 @@
         {
           "kind": "function",
           "name": "setUp",
-          "line": 28,
+          "line": 29,
           "called": [
             "KnomosisBridge",
-            "MockERC20"
+            "MockERC20",
+            "fixedLimit"
           ]
         },
         {
           "kind": "function",
           "name": "read",
-          "line": 50,
+          "line": 53,
           "called": []
         },
         {
           "kind": "function",
           "name": "_deposited",
-          "line": 56,
+          "line": 59,
           "called": [
             "slots"
           ]
@@ -11053,13 +11344,13 @@
         {
           "kind": "function",
           "name": "_assertAction",
-          "line": 76,
+          "line": 79,
           "called": []
         },
         {
           "kind": "function",
           "name": "test_a_deposit_of_ether_is_credited_to_the_callers_account",
-          "line": 85,
+          "line": 88,
           "called": [
             "_assertAction",
             "_deposited"
@@ -11068,7 +11359,7 @@
         {
           "kind": "function",
           "name": "test_a_deposit_with_a_fee_buys_budget",
-          "line": 103,
+          "line": 106,
           "called": [
             "_assertAction",
             "_deposited"
@@ -11077,7 +11368,7 @@
         {
           "kind": "function",
           "name": "test_a_fee_of_nothing_is_no_fee",
-          "line": 118,
+          "line": 121,
           "called": [
             "_assertAction",
             "_deposited"
@@ -11086,7 +11377,7 @@
         {
           "kind": "function",
           "name": "test_a_token_with_budget_is_two_deposits",
-          "line": 128,
+          "line": 131,
           "called": [
             "_assertAction",
             "_deposited"
@@ -11095,7 +11386,7 @@
         {
           "kind": "function",
           "name": "testFuzz_a_deposit_reads_back",
-          "line": 149,
+          "line": 152,
           "called": [
             "_assertAction",
             "_deposited"
@@ -11104,7 +11395,7 @@
         {
           "kind": "function",
           "name": "test_deposits_come_after_the_queue_and_before_the_posting",
-          "line": 170,
+          "line": 173,
           "called": [
             "_assertEmpty",
             "_deposited",
@@ -11117,47 +11408,46 @@
         {
           "kind": "function",
           "name": "_assertEmpty",
-          "line": 207,
+          "line": 210,
           "called": []
         },
         {
           "kind": "function",
           "name": "test_a_flood_of_deposits_leaves_the_queue_alone",
-          "line": 216,
+          "line": 219,
           "called": []
         },
         {
           "kind": "function",
           "name": "test_only_the_bridge_records_a_deposit",
-          "line": 232,
+          "line": 235,
           "called": []
         },
         {
           "kind": "function",
           "name": "test_the_fee_is_never_paid_from_deposits",
-          "line": 239,
+          "line": 242,
           "called": []
         },
         {
           "kind": "function",
           "name": "test_nothing_is_no_deposit",
-          "line": 262,
+          "line": 265,
           "called": []
         },
         {
           "kind": "function",
           "name": "test_a_closed_chain_takes_nothing",
-          "line": 272,
+          "line": 275,
           "called": [
             "_goto"
           ]
         },
         {
           "kind": "function",
-          "name": "test_the_constructor_wants_an_inbox_and_a_cap_the_ledger_can_hold",
-          "line": 285,
+          "name": "test_the_constructor_wants_an_inbox",
+          "line": 288,
           "called": [
-            "IKnomosisDepositInbox",
             "KnomosisBridge"
           ]
         }
@@ -13417,20 +13707,27 @@
     {
       "module": "BridgeArgs",
       "path": "solidity/test/utils/BridgeArgs.sol",
-      "declaration_count": 2,
+      "declaration_count": 3,
       "declarations": [
         {
           "kind": "function",
+          "name": "fixedLimit",
+          "line": 10,
+          "called": []
+        },
+        {
+          "kind": "function",
           "name": "bridgeArgs",
-          "line": 11,
+          "line": 16,
           "called": [
+            "fixedLimit",
             "freeInbox"
           ]
         },
         {
           "kind": "function",
           "name": "boldArgs",
-          "line": 19,
+          "line": 24,
           "called": [
             "bridgeArgs"
           ]

@@ -20,9 +20,10 @@ operations cost (§4), and what a poster earns (§5).
 Nobody can pause the bridge or change a limit.  Two rules hold on their own,
 and neither touches ETH deposits or any withdrawal.
 
-**The cap.**  `boldTotalLockedValue` (deposits less withdrawals) never goes
-above `boldTvlCap`, which is fixed at deployment and at most `tvlCap`.  A
-deposit past it reverts `BoldTvlCapReached`; a withdrawal makes room again.
+**The limit.**  What is locked in BOLD, `lockedOf(1)` (deposits less
+withdrawals), never goes above `limitOf(1)`, which rises by a fixed amount with
+each block.  A deposit past it reverts `LimitReached`; a withdrawal, or time,
+makes room.  ETH has its own, `limitOf(0)`.
 
 **The end of BOLD deposits.**  Liquity V2 keeps one `TroveManager` for each
 collateral, and `shutdownTime` in it is set when that branch is shut down
@@ -50,13 +51,13 @@ undone.  The pinned addresses:
 
 ## 2. Monitoring checklist
 
-* Alert when `boldTotalLockedValue()` approaches `boldTvlCap()`, or
-  `totalLockedValue()` approaches `tvlCap()` (e.g. > 90%).
+* Alert when `lockedOf(id)` approaches `limitOf(id)` for either asset (e.g.
+  > 90%).
 * On mainnet, watch `shutdownTime()` of the three TroveManagers and have a bot
   make the call above at once.  Alert on `BoldCircuitClosed`, which names
   the branch.
 * Alert on `LiquityV2ReadFailed` from that bot.
-* Reconcile `BOLD.balanceOf(bridge)` against `boldTotalLockedValue()` and the
+* Reconcile `BOLD.balanceOf(bridge)` against `lockedOf(1)` and the
   L2 accounting equation (Genesis Plan §15D.4).
 * Watch the depth of the L2 swap pool: a thin side means a small swap moves
   the price far.
@@ -221,20 +222,20 @@ in their bridging UX; the `withdrawWithProof` exit leg is a measured
 
 | Operation (scenario) | User tx (gas, measured) | of which calldata (gas) | $ @ 30 gwei, $3k/ETH |
 |---|---:|---:|---:|
-| `depositETH` (v1.0 reference, first deposit) | 139 982 | 264 | ~$12.6 |
-| `depositETHWithFee` (first deposit) | 143 789 | 404 | ~$12.9 |
-| `depositETHWithFee` (repeat deposit) | 104 532 | 404 | ~$9.4 |
-| `depositERC20` of BOLD (first deposit) | 171 859 | 912 | ~$15.5 |
-| `depositERC20` of BOLD (repeat deposit) | 132 602 | 912 | ~$11.9 |
-| `depositERC20` of BOLD with ETH for budget (repeat deposit) | 187 470 | 984 | ~$16.9 |
+| `depositETH` (v1.0 reference, first deposit) | 142 567 | 264 | ~$12.8 |
+| `depositETHWithFee` (first deposit) | 146 265 | 404 | ~$13.2 |
+| `depositETHWithFee` (repeat deposit) | 107 008 | 404 | ~$9.6 |
+| `depositERC20` of BOLD (first deposit) | 167 188 | 912 | ~$15.0 |
+| `depositERC20` of BOLD (repeat deposit) | 127 931 | 912 | ~$11.5 |
+| `depositERC20` of BOLD with ETH for budget (repeat deposit) | 190 101 | 984 | ~$17.1 |
 | BOLD `approve` (prerequisite, fresh allowance) | 45 961 | 644 | ~$4.1 |
-| `buyWithdrawal` ETH | 71 878 | 1 756 | ~$6.5 |
-| `buyWithdrawal` BOLD | 86 114 | 1 768 | ~$7.8 |
-| `withdrawWithProof` ETH (24 siblings) | 105 303 | 14 536 | ~$9.5 |
-| `withdrawWithProof` BOLD (24 siblings) | 121 653 | 14 548 | ~$10.9 |
-| Auto-trigger close (first branch, ETH, in shutdown) | 53 705 | 64 | ~$4.8 |
-| Auto-trigger close (last branch, rETH, in shutdown) | 69 225 | 64 | ~$6.2 |
-| Auto-trigger probe (no shutdown — reverts) | 47 400 | 64 | ~$4.3 |
+| `buyWithdrawal` ETH | 71 856 | 1 756 | ~$6.5 |
+| `buyWithdrawal` BOLD | 86 098 | 1 768 | ~$7.7 |
+| `withdrawWithProof` ETH (24 siblings) | 105 429 | 14 536 | ~$9.5 |
+| `withdrawWithProof` BOLD (24 siblings) | 116 739 | 14 548 | ~$10.5 |
+| Auto-trigger close (first branch, ETH, in shutdown) | 53 661 | 64 | ~$4.8 |
+| Auto-trigger close (last branch, rETH, in shutdown) | 69 181 | 64 | ~$6.2 |
+| Auto-trigger probe (no shutdown — reverts) | 47 356 | 64 | ~$4.3 |
 | `executeStepToRootMulti` (one action, 7 distinct cells) | 186 250 | 14 228 | ~$16.8 |
 | `executeStepToRootMulti` (one action, one cell deduped, 6 cells) | 169 900 | 13 516 | ~$15.3 |
 | `KnomosisInbox.post` (one full blob, after the first lap) | 54 485 | 356 | ~$4.9 |
@@ -262,7 +263,7 @@ the committed baseline, which is why adjacent variant rows exist):
 * **BOLD premium ≈ 28k gas.**  `depositERC20` of BOLD minus
   `depositETHWithFee`: the `transferFrom` pull, the two `balanceOf`
   delta reads, the allowance write (its clear-to-zero refund already
-  netted), and the per-BOLD TVL accounting.
+  netted), and what is counted as locked in BOLD.
 * **Budget with a token deposit ≈ 56k gas.**  `forBudget` adds the
   second, all-fee deposit in the same transaction, with its own entry in
   the inbox and its own fee.

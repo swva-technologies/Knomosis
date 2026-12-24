@@ -1478,11 +1478,12 @@
   source: docs/planning/remediation_plan.md
   title: "The bridge's deposit limit adds ETH and BOLD amounts as if they were one unit"
   severity: medium
-  status: open
+  status: closed
   owner: BF.7
   evidence:
     - file: solidity/src/contracts/KnomosisBridge.sol
-    - note: "totalLockedValue is one counter for both assets, so the limit bounds neither value. BF.7 gives each asset its own limit and schedule"
+    - file: solidity/test/KnomosisBridge.t.sol
+    - note: "Each asset has its own count (lockedOf) and its own limit (limitOf), which rises by a fixed amount with each block"
 
 - id: REM-12
   source: docs/planning/remediation_plan.md

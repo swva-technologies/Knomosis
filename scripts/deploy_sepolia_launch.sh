@@ -88,12 +88,10 @@ set -a; source "${ENV_FILE}"; set +a
 
 # Each must be set AND must not still carry a `SET-THIS…` placeholder, those with
 # a default in DeploySepolia too where the default is a choice that cannot be
-# taken back: a bridge that takes ETH alone, a pool that no deposit feeds, and a
-# TVL cap of 100000 ETH, which bounds nothing.
+# taken back: a bridge that takes ETH alone, and a pool that no deposit feeds.
 REQUIRED_VARS=(
   SEPOLIA_RPC_URL ETHERSCAN_API_KEY
   KNOMOSIS_BOLD_TOKEN KNOMOSIS_AMM_SEED_RATIO_BPS
-  KNOMOSIS_TVL_CAP
   KNOMOSIS_GENESIS_STATE_COMMIT KNOMOSIS_POLICY_TABLE
 )
 
@@ -132,7 +130,6 @@ log "env validated"
 log "  deployer:   ${KNOMOSIS_DEPLOYER_ACCOUNT:-<raw PRIVATE_KEY>}"
 log "  bold token: ${KNOMOSIS_BOLD_TOKEN} (zero: the bridge takes ETH alone)"
 log "  amm seed:   ${KNOMOSIS_AMM_SEED_RATIO_BPS} bps of each fee (0: no deposit feeds the swap pool)"
-log "  tvl cap:    ${KNOMOSIS_TVL_CAP} wei"
 
 # --- step 1: F-1 / F-2 trust-binding gate ----------------------------------
 if [ "${SKIP_CRYPTO_GATE}" -eq 0 ]; then

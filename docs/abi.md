@@ -2019,16 +2019,15 @@ name and parameter types are part of the frozen surface.  Those of
     `ValueTooLow(uint256 needed)`, `FeeBpsBelowMin(uint16 chosenFeeBps)`,
     `FeeBpsAboveMax(uint16 chosenFeeBps)`,
     `TransferAmountMismatch(uint256 declared, uint256 received)` (a token
-    that takes a fee or rebases), `TvlCapReached`, `BoldTvlCapReached`,
+    that takes a fee or rebases), `LimitReached(uint256 limit)`,
     `BoldDepositPaused`.
   * *Withdrawals and their sale*: `InvalidRecipient`, `AlreadyRedeemed`,
     `InvalidProof`, `NotOnSale`, `AlreadySold`,
     `FeeTooHigh(uint256 highest)`, `WrongBlock`, and
-    `BridgeAccountingMismatch(uint256 totalLockedValue, uint256
-    amountRequested)`, which only a bug can raise.
+    `BridgeAccountingMismatch(uint256 locked, uint256 amountRequested)`, which only a bug can raise.
   * *The end of BOLD deposits*: `NoLiquityBranchShutdown`,
     `LiquityV2ReadFailed`.
-  * *The constructor*: `ZeroInbox`, `TvlCapTooHigh`,
+  * *The constructor*: `ZeroInbox`,
     `DuplicateResourceToken(address token)`,
     `MinFeeBpsExceedsMax(uint16 minFeeBps, uint16 maxFeeBps)`,
     `MaxFeeBpsExceedsCap(uint16 maxFeeBps)`,
@@ -2036,7 +2035,6 @@ name and parameter types are part of the frozen surface.  Those of
     `BoldTokenAddressMismatch(address provided)`,
     `BoldTokenSymbolMismatch(string actualSymbol)`,
     `BoldTokenSymbolUnavailable`, `BoldResourceReserved`,
-    `BoldTvlCapExceedsGlobal(uint256 boldTvlCap, uint256 tvlCap)`,
     `LiquityOracleHasNoCode(address troveManager)`.
 
 ### 13.3 Withdrawals

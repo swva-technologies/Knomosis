@@ -134,7 +134,7 @@ contract WithdrawalSaleTest is BoldTestSupport, SettledWithdrawal {
         _buy(MAX_FEE, AMOUNT - MAX_FEE, "");
         assertEq(RECIPIENT.balance, AMOUNT - MAX_FEE);
         assertEq(BUYER.balance, 9 ether + MAX_FEE);
-        assertEq(bridge.totalLockedValue(), 10 ether, "a sale is no payment");
+        assertEq(bridge.lockedOf(0), 10 ether, "a sale is no payment");
 
         _buy(0, AMOUNT, _selector(KnomosisBridge.AlreadySold.selector));
 

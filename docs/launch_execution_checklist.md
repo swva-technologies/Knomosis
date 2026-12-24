@@ -111,8 +111,8 @@ the manifest in the same run, or `--dry-run` to stop before broadcasting.
       holds material value (do not co-locate them).
 
 ### 4.2 Monitoring + alerting
-- [ ] **TVL vs caps:** alert as bridged value approaches `tvlCap` /
-      `boldTvlCap` (both are fixed for good).
+- [ ] **Limits:** alert as `lockedOf(id)` approaches `limitOf(id)`, which rises
+      with each block and which nobody can move.
 - [ ] **Dispute / challenge events:** surface every `Claimed`, `BondBurned`,
       `RivalShown` and `ChainClosed` event; a false
       claim nobody has refuted is an incident.

@@ -51,7 +51,7 @@ and the SVC step-VM + SC SMT cross-stack corpora.
 ### 3.1 Contracts & parameters
 - [ ] The contracts deployed to the testnet and
       **source-verified** on the explorer.
-- [ ] Constructor parameters (the claim bond, `MIN_FEE_BPS` / `MAX_FEE_BPS`, TVL cap)
+- [ ] Constructor parameters (the claim bond, `MIN_FEE_BPS` / `MAX_FEE_BPS`, deposit limits)
       **sized per `docs/deployment_parameters.md`** (the per-parameter
       sizing guide mapping every immutable constructor value to its
       incentive condition) for
@@ -102,7 +102,7 @@ and the SVC step-VM + SC SMT cross-stack corpora.
       dry-run by the on-call operator end-to-end.
 - [ ] Key custody: the keys of sequencers' seats (`Zeroizing`); rotation + incident procedures.
 - [ ] Monitoring/alerting: posting cadence, claims and refutations,
-       bridge TVL vs cap, indexer lag.
+       what the bridge holds against its limits, indexer lag.
 
 ### 3.6 Pre-mainnet (beyond testnet)
 - [ ] Independent external audit complete (scope:

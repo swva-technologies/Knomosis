@@ -112,7 +112,7 @@ python3 scripts/economic_simulation.py       # IC-6, IC-7
 ```
 
 Then set the environment for the deploy per `docs/deployment_parameters.md`
-(claim bond, TVL cap, fee band).
+(claim bond, deposit limits, fee band).
 The deploy script's env vars are enumerated in §4.4.  All but the genesis
 root and the policy table have a testnet-sane default; a real deployment
 should set the sized economics explicitly.
@@ -185,8 +185,10 @@ real BOLD token, use `make deploy-local` (a live anvil node) or
 | Variable | Default | Meaning |
 |----------|---------|---------|
 | `KNOMOSIS_VERSION_TAG` | `keccak256("knomosis-sepolia-v1")` | deployment-namespacing tag |
-| `KNOMOSIS_TVL_CAP` / `_MIN_FEE_BPS` / `_MAX_FEE_BPS` | 100 000e / 0 / 5000 | bridge economics |
-| `KNOMOSIS_BOLD_TOKEN` / `_BOLD_TVL_CAP` | 0 / =tvlCap | BOLD leg (0 ⇒ ETH-only) |
+| `KNOMOSIS_ETH_LIMIT` / `_ETH_LIMIT_PER_BLOCK` | 100 ETH / start ÷ 72,000 | how much ETH the bridge may hold (`docs/deployment_parameters.md` §4) |
+| `KNOMOSIS_MIN_FEE_BPS` / `_MAX_FEE_BPS` | 0 / 5000 | the fees a depositor may choose |
+| `KNOMOSIS_BOLD_TOKEN` | 0 | BOLD leg (0 ⇒ ETH-only) |
+| `KNOMOSIS_BOLD_LIMIT` / `_BOLD_LIMIT_PER_BLOCK` | 250,000 BOLD / start ÷ 72,000 | how much BOLD it may hold |
 | `KNOMOSIS_AMM_SEED_RATIO_BPS` | 0 | the part of each fee that goes to the L2 swap pool, at most 8000 |
 | `KNOMOSIS_CLAIM_BOND` | 17e | wei a claimant of state roots locks, burned whole when one of its roots is false |
 | `KNOMOSIS_GENESIS_STATE_COMMIT` | **required** | the state root before the first action, the root before period 0 on the claim chain: `knomosis genesis-root` under the host's genesis flags prints it.  It is 0 for a ledger that starts empty, with no `--genesis-key`.  The script refuses what cannot be a state root |

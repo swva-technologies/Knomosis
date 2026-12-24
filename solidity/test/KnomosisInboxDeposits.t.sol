@@ -4,6 +4,7 @@
 //  Copyright (C) 2026  Adam Hall
 pragma solidity 0.8.36;
 
+import {fixedLimit} from "./utils/BridgeArgs.sol";
 import {Vm} from "forge-std/Vm.sol";
 
 import {KnomosisBridge} from "src/contracts/KnomosisBridge.sol";
@@ -18,7 +19,7 @@ import {MockERC20} from "./utils/MockERC20.sol";
 /// @notice The bridge and the inbox together: every deposit gets a place, and
 ///         only what is one.
 contract KnomosisInboxDepositsTest is InboxTestBase {
-    uint256 internal constant CAP = 1_000_000 ether;
+    uint128 internal constant LIMIT = 1_000_000 ether;
     uint64 internal constant TOKEN = 7;
 
     KnomosisBridge internal vault;
@@ -33,13 +34,15 @@ contract KnomosisInboxDepositsTest is InboxTestBase {
         super.setUp();
         KnomosisBridge.ConstructorArgs memory a;
         a.knomosisVersionTag = "deposits";
-        a.tvlCap = CAP;
+        a.ethLimit = fixedLimit(LIMIT);
         a.inbox = inbox;
         a.maxFeeBps = 5000;
         a.erc20ResourceIds = new uint64[](1);
         a.erc20ResourceIds[0] = TOKEN;
         a.erc20TokenAddrs = new address[](1);
         a.erc20TokenAddrs[0] = address(token);
+        a.erc20Limits = new KnomosisBridge.Limit[](1);
+        a.erc20Limits[0] = a.ethLimit;
         vault = new KnomosisBridge(a);
         assertEq(address(vault), bridge);
         vm.fee(1 gwei);
@@ -96,7 +99,7 @@ contract KnomosisInboxDepositsTest is InboxTestBase {
             acts[0], 13, abi.encodePacked(uint64(0), uint64(4), uint256(3 ether), uint64(0))
         );
         assertEq(address(vault).balance, 3 ether, "the bridge holds the deposit");
-        assertEq(vault.totalLockedValue(), 3 ether);
+        assertEq(vault.lockedOf(0), 3 ether);
         assertEq(address(inbox).balance, fee, "and the inbox its fee");
         assertEq(ann.balance, 1000 ether - 3 ether - fee, "the rest went back");
     }
@@ -257,7 +260,7 @@ contract KnomosisInboxDepositsTest is InboxTestBase {
         vault.depositERC20{value: 1 + 2 * fee - 1}(TOKEN, token, 1, 1);
         vm.stopPrank();
         assertEq(address(vault).balance, 10 ether);
-        assertEq(vault.totalLockedValue(), 10 ether);
+        assertEq(vault.lockedOf(0), 10 ether);
     }
 
     function test_nothing_is_no_deposit() public {
@@ -283,15 +286,9 @@ contract KnomosisInboxDepositsTest is InboxTestBase {
         vm.stopPrank();
     }
 
-    function test_the_constructor_wants_an_inbox_and_a_cap_the_ledger_can_hold() public {
+    function test_the_constructor_wants_an_inbox() public {
         KnomosisBridge.ConstructorArgs memory a;
         vm.expectRevert(KnomosisBridge.ZeroInbox.selector);
-        new KnomosisBridge(a);
-        a.inbox = IKnomosisDepositInbox(address(4));
-        a.tvlCap = 2 ** 192 + 1;
-        vm.expectRevert(KnomosisBridge.TvlCapTooHigh.selector);
-        new KnomosisBridge(a);
-        a.tvlCap = 2 ** 192;
         new KnomosisBridge(a);
     }
 }

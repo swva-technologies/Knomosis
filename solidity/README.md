@@ -158,8 +158,8 @@ deployed immutably:
   money or claim it is, and the calls of one contract by another.
   `make check-no-roles` reads what `solc` makes of the sources and fails on a
   question about the caller that is not on its short list.
-* **No `pause()`.** What stops a deposit is the state everybody sees: a cap
-  that is full (`TvlCapReached`, `BoldTvlCapReached`), or for BOLD a branch of
+* **No `pause()`.** What stops a deposit is the state everybody sees: an
+  asset at its limit (`LimitReached`), or for BOLD a branch of
   Liquity V2 that is shut down (`BoldDepositPaused`).  Nothing stops a
   withdrawal.
 * **Recovery by refutation, not by code.** A false claim about a state root is
@@ -302,7 +302,7 @@ by the `view _ammSeedSplit(poolAmount)` helper: 0 when the AMM is
 disabled, when BOLD is, or when the seed floors to zero.  The gas pool
 keeps `poolAmount - ammSeedAmount`.  The seed is credited to the L2
 reserve actor by the kernel; its backing wei stays in the bridge's
-general escrow (ordinary TVL — there are no L1 reserve books).  The
+general escrow (there are no L1 reserve books).  The
 split is carried in the `DepositWithFeeInitiated` event and bound in the
 receipt, `keccak256(abi.encode(deploymentId, sender, 0, userAmount,
 poolAmount, ammSeedAmount, depositorNonce))` with the ETH resource id
@@ -344,14 +344,14 @@ constitutional pins are guarded both at runtime (`test_boldConstants_pinned`)
 and source-level (the GP.5.2 `audit_compile_time_caps.sh` gate, extended
 with address / string checks).
 
-**GP.5.5 what bounds a loss in BOLD.**  Two limits that ETH does not have,
-and nobody can move either:
+**What bounds a loss.**  Nobody can move either limit:
 
-1. **A cap of its own.**  `boldTotalLockedValue` counts what is locked in
-   BOLD beside `totalLockedValue`, and a deposit that would take it above the
-   immutable `boldTvlCap` reverts.  The constructor refuses a cap above
-   `tvlCap`.
-2. **The end of deposits.**  Liquity V2 records in each branch's
+1. **How much of each asset may be locked.**  `lockedOf(id)` counts one
+   asset's deposits less its withdrawals, and a deposit that would take it
+   above `limitOf(id)` reverts.  The constructor fixes where the limit of each
+   asset starts and how much every block adds to it; a withdrawal never asks
+   for it.  `docs/deployment_parameters.md` §4 sizes them.
+2. **The end of deposits of BOLD.**  Liquity V2 records in each branch's
    TroveManager when it shut the branch down, which it cannot take back.
    `closeBoldCircuitIfAnyLiquityBranchShutdown()` reads the three pinned
    TroveManagers, and once one reports it, deposits of BOLD revert for good.

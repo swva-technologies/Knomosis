@@ -335,7 +335,7 @@ variables so no endpoint or secret is committed. The `foundry.toml`
 | `MAINNET_RPC_URL` | `--rpc-url mainnet` | Mainnet endpoint (mainnet deploys) |
 | `ETHERSCAN_API_KEY` | `--verify` | Etherscan v2 key (verifies on every chain) |
 | `KNOMOSIS_DEPLOYER_ACCOUNT` / `PRIVATE_KEY` | `make deploy-sepolia` | signer: a forge keystore account name (recommended — key stays off argv) or a raw key (fallback, `ps`-visible; shadow testnet only) |
-| `KNOMOSIS_TVL_CAP` / `KNOMOSIS_BOLD_TOKEN` / … | `DeploySepolia.s.sol` | the economics, all with testnet-sane defaults, and the genesis root and policy table, which have none (`docs/sepolia_deployment_runbook.md` §4.4). |
+| `KNOMOSIS_ETH_LIMIT` / `KNOMOSIS_BOLD_TOKEN` / … | `DeploySepolia.s.sol` | the economics, all with testnet-sane defaults, and the genesis root and policy table, which have none (`docs/sepolia_deployment_runbook.md` §4.4). |
 
 The full parameter reference is `docs/sepolia_deployment_runbook.md` §4.4 and
 the sizing guidance is `docs/deployment_parameters.md`.

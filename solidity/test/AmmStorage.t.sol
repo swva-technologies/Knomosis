@@ -70,7 +70,7 @@ contract AmmStorageTest is Test, BoldTestSupport, DepositEventDecoder {
         uint16 feeBps,
         uint256 seed
     ) internal {
-        uint256 tvlBefore = bridge.totalLockedValue();
+        uint256 lockedBefore = bridge.lockedOf(0);
         uint64 nonce = bridge.depositNonce(alice);
         vm.recordLogs();
         vm.prank(alice);
@@ -83,7 +83,7 @@ contract AmmStorageTest is Test, BoldTestSupport, DepositEventDecoder {
         assertEq(r.ammSeedAmount, seed, "ammSeedAmount");
         assertEq(r.nonce, nonce, "nonce");
         assertEq(r.receiptHash, _receiptHashOf(bridge.deploymentId(), r), "receiptHash");
-        assertEq(bridge.totalLockedValue(), tvlBefore + value, "TVL grows by the FULL deposit");
+        assertEq(bridge.lockedOf(0), lockedBefore + value, "the FULL deposit is locked");
         assertEq(bridge.depositNonce(alice), nonce + 1, "nonce advanced");
     }
 
@@ -157,7 +157,7 @@ contract AmmStorageTest is Test, BoldTestSupport, DepositEventDecoder {
 
     /// @notice With the AMM disabled, a fee-split deposit behaves exactly
     ///         as in v1.2: the emitted split matches the `FeeSplitMath`
-    ///         reference, TVL grows by the full deposit, the per-depositor
+    ///         reference, the full deposit is locked, the per-depositor
     ///         nonce advances, and the emitted `ammSeedAmount` is 0.
     function test_deposit_doesNotSeedReserves_whenDisabled() public {
         _depositExpecting(_deploy(0), 1 ether, 1000, 0);
@@ -169,7 +169,7 @@ contract AmmStorageTest is Test, BoldTestSupport, DepositEventDecoder {
     ///         seeded ETH would be permanently unswappable.  Every ETH fee
     ///         therefore goes to the gas pool: the emitted
     ///         `ammSeedAmount` is 0, while the FULL deposit still credits
-    ///         TVL.  Pins the `_ammSeedSplit` `!boldEnabled` guard.
+    ///         amount.  Pins the `_ammSeedSplit` `!boldEnabled` guard.
     function test_boldDisabled_seedsNothing_despitePositiveRatio() public {
         // BOLD disabled (boldTokenAddress == 0) BUT a max seed ratio: the
         // constructor allows this combination, and the fix makes seeding inert.
@@ -184,7 +184,7 @@ contract AmmStorageTest is Test, BoldTestSupport, DepositEventDecoder {
     ///         `ammSeedAmount` scales with the ratio.  Two deployments
     ///         differing ONLY in `ammSeedRatioBps` compute the IDENTICAL
     ///         `(userAmount, poolAmount)` split and credit the
-    ///         IDENTICAL TVL — the AMM seed is carved OUT of the pool fee,
+    ///         IDENTICAL amounts — the AMM seed is carved OUT of the pool fee,
     ///         never added to it.  The only emitted field that changes is
     ///         `ammSeedAmount` (0 when disabled; `floor(poolAmount * ratio /
     ///         10000)` when enabled), which is bound in the `receiptHash`.
@@ -237,7 +237,7 @@ contract AmmStorageTest is Test, BoldTestSupport, DepositEventDecoder {
         }
 
         assertEq(bridge.ammSeedRatioBps(), 5000, "seed ratio immutable across deposits");
-        assertEq(bridge.totalLockedValue(), 3 ether, "three deposits all credited to TVL");
+        assertEq(bridge.lockedOf(0), 3 ether, "three deposits are locked");
     }
 
     // ------------------------------------------------------------------

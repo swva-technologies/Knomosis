@@ -5366,8 +5366,9 @@ full per-contract inventory lives in `solidity/README.md` and
     `docs/deployment_parameters.md` §4) — and
     `withdrawWithProof(period, withdrawal, proof)`, which pays against a
     root that `KnomosisClaimChain` has settled (§15D.5).  What stops a
-    deposit is fixed at deployment: the total cap `tvlCap` and BOLD's own
-    `boldTvlCap`.  BOLD has one more: once Liquity V2 has shut down any
+    deposit is fixed at deployment: each asset has a limit on how much of
+    it may be locked, which starts low and rises by the same amount with
+    each block (`limitOf`).  BOLD has one more: once Liquity V2 has shut down any
     of its three branches, whose `TroveManager` addresses are pinned,
     anybody may call `closeBoldCircuitIfAnyLiquityBranchShutdown()`, and
     deposits of BOLD stop for good.  A branch that cannot be read (revert,
@@ -6113,6 +6114,7 @@ one-line summary, and a link to the amending discussion.
 | 1.66     | 2026-12-24 | **A withdrawal can be sold on L1 while the bridge cannot pay it yet** (units WD.1 and WD.3 of the remediation plan).  `KnomosisBridge.buyWithdrawal` has the buyer pay the recipient at once and records who the bridge will pay; the model is `PayoutBook`, with `withdrawal_paid_once`, `sale_leaves_escrow` and `sale_price_fair` (§15D.5, `docs/abi.md` §13.3). |
 | 1.67     | 2026-12-24 | **A program that buys withdrawals** (unit WD.4 of the remediation plan).  `knomosis-l1 --buy` buys what its own node has in final turns, inside its operator's limits, and collects once the claims have settled (§15D.5). |
 | 1.68     | 2026-12-24 | **Nobody has a role on L1** (units BF.2 and BF.6a of the remediation plan, which close A21-2.1).  The attestor and its state roots, the adjudicators with `KnomosisDisputeVerifier` and the stake behind it, the breaker and the administrator of BOLD, the switch of the swap pool, signed migrations and both multisigs are deleted.  The caps are fixed at deployment, and deposits of BOLD end for good once anybody shows that Liquity V2 has shut a branch down.  `solidity/scripts/check_no_roles.py` fails if a contract asks for its caller outside a short list.  So nobody can pause or repair a contract either (§15D.6, §15D.8). |
+| 1.69     | 2026-12-24 | **Deposit limits on a fixed schedule** (unit BF.7 of the remediation plan, which closes REM-11).  Each asset is counted for itself, and what may be locked of it starts at an amount fixed at deployment and rises by another with each block, for ever and with no caller (§15D.8; `docs/deployment_parameters.md` §4).  The total cap, which added amounts of ETH and BOLD, is gone.  `BridgeInvariants.t.sol` runs random deposits, claims, refutations, sales and withdrawals, and checks that the bridge never pays out more of an asset than was deposited (unit BF.4). |
 
 ---
 

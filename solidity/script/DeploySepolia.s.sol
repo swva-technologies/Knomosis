@@ -46,12 +46,12 @@ contract DeploySepolia is Script {
     /// @notice What a deployment is made from, read by `_readConfig`.
     struct DeployConfig {
         bytes32 versionTag;
-        uint256 tvlCap;
+        KnomosisBridge.Limit ethLimit;
         uint16 minFeeBps;
         uint16 maxFeeBps;
         /// @dev Zero for a bridge that takes ETH alone.
         address boldToken;
-        uint256 boldTvlCap;
+        KnomosisBridge.Limit boldLimit;
         uint16 ammSeedRatioBps;
         uint256 claimBond;
         /// @dev The root of the ledger before its first action.
@@ -85,11 +85,13 @@ contract DeploySepolia is Script {
     ///         `knomosis policy-table`).
     function _readConfig() internal view returns (DeployConfig memory cfg) {
         cfg.versionTag = vm.envOr("KNOMOSIS_VERSION_TAG", keccak256("knomosis-sepolia-v1"));
-        cfg.tvlCap = vm.envOr("KNOMOSIS_TVL_CAP", uint256(100_000 ether));
+        // docs/deployment_parameters.md §4 derives these: a start, and a tenth
+        // of it more with each day of 7,200 blocks.
+        cfg.ethLimit = _limit("KNOMOSIS_ETH_LIMIT", 100 ether);
         cfg.minFeeBps = _bps("KNOMOSIS_MIN_FEE_BPS", 0);
         cfg.maxFeeBps = _bps("KNOMOSIS_MAX_FEE_BPS", 5_000);
         cfg.boldToken = vm.envOr("KNOMOSIS_BOLD_TOKEN", address(0));
-        cfg.boldTvlCap = vm.envOr("KNOMOSIS_BOLD_TVL_CAP", cfg.tvlCap);
+        cfg.boldLimit = _limit("KNOMOSIS_BOLD_LIMIT", 250_000 ether);
         cfg.ammSeedRatioBps = _bps("KNOMOSIS_AMM_SEED_RATIO_BPS", 0);
         // docs/planning/refutation_protocol_design.md derives the default.
         cfg.claimBond = vm.envOr("KNOMOSIS_CLAIM_BOND", uint256(17 ether));
@@ -107,6 +109,24 @@ contract DeploySepolia is Script {
         require(value <= type(uint16).max, string.concat(key, " does not fit its field"));
         // forge-lint: disable-next-line(unsafe-typecast)
         return uint16(value);
+    }
+
+    /// @notice The limit of an asset: `key` when deployed, and
+    ///         `<key>_PER_BLOCK` more with each block.
+    function _limit(string memory key, uint256 otherwise)
+        internal
+        view
+        returns (KnomosisBridge.Limit memory)
+    {
+        uint256 start = vm.envOr(key, otherwise);
+        key = string.concat(key, "_PER_BLOCK");
+        uint256 perBlock = vm.envOr(key, start / 72_000);
+        require(
+            start <= type(uint128).max && perBlock <= type(uint128).max,
+            string.concat(key, " or its start does not fit its field")
+        );
+        // forge-lint: disable-next-line(unsafe-typecast)
+        return KnomosisBridge.Limit({start: uint128(start), perBlock: uint128(perBlock)});
     }
 
     function _networkName(uint256 id) internal pure returns (string memory) {
@@ -133,15 +153,16 @@ contract DeploySepolia is Script {
         d.bridge = new KnomosisBridge(
             KnomosisBridge.ConstructorArgs({
                 knomosisVersionTag: cfg.versionTag,
-                tvlCap: cfg.tvlCap,
+                ethLimit: cfg.ethLimit,
                 inbox: inboxAt,
                 minFeeBps: cfg.minFeeBps,
                 maxFeeBps: cfg.maxFeeBps,
                 boldTokenAddress: cfg.boldToken,
-                boldTvlCap: cfg.boldTvlCap,
+                boldLimit: cfg.boldLimit,
                 ammSeedRatioBps: cfg.ammSeedRatioBps,
                 erc20ResourceIds: new uint64[](0),
-                erc20TokenAddrs: new address[](0)
+                erc20TokenAddrs: new address[](0),
+                erc20Limits: new KnomosisBridge.Limit[](0)
             })
         );
         d.stepVM = new KnomosisStepVMRoot();

@@ -8,7 +8,7 @@ import {Vm} from "forge-std/Vm.sol";
 
 import {KnomosisBridge} from "src/contracts/KnomosisBridge.sol";
 import {FeeSplitMath} from "test/utils/FeeSplitMath.sol";
-import {boldArgs} from "./utils/BridgeArgs.sol";
+import {boldArgs, fixedLimit} from "./utils/BridgeArgs.sol";
 
 /// @title AmmDepositSeedingTest
 /// @notice Workstream GP.11.2 as re-cut by Workstream SB: a fee
@@ -39,25 +39,24 @@ contract AmmDepositSeedingTest is Test, BoldTestSupport, DepositEventDecoder {
     // ------------------------------------------------------------------
 
     /// @notice Deploy a standalone, BOLD-ENABLED bridge with a chosen
-    ///         `ammSeedRatioBps` and a permissive fee-split config (no TVL
+    ///         `ammSeedRatioBps` and a permissive fee-split config (no
     ///         ceiling) so `depositETHWithFee` works on a fresh deployment.
     ///         BOLD-enabled because ETH seeding only accrues on a functional
     ///         AMM (a BOLD-disabled deployment seeds nothing — see
     ///         `AmmStorage.t.sol::test_boldDisabled_seedsNothing_despitePositiveRatio`).
     function _deploy(uint16 ammSeedRatioBps) internal returns (KnomosisBridge) {
-        return _deployWithCap(ammSeedRatioBps, 2 ** 192);
+        return _deployLimited(ammSeedRatioBps, type(uint128).max);
     }
 
-    /// @notice As `_deploy`, but with a caller-chosen global `tvlCap` so
-    ///         the cap-revert path can be exercised.  Requires a BOLD mock
+    /// @notice As `_deploy`, but with a caller-chosen limit of ether so
+    ///         the refusal can be exercised.  Requires a BOLD mock
     ///         etched first (done in `setUp`).
-    function _deployWithCap(uint16 ammSeedRatioBps, uint256 tvlCap)
+    function _deployLimited(uint16 ammSeedRatioBps, uint128 ethLimit)
         internal
         returns (KnomosisBridge)
     {
         KnomosisBridge.ConstructorArgs memory args = boldArgs(BOLD);
-        args.tvlCap = tvlCap;
-        args.boldTvlCap = tvlCap;
+        args.ethLimit = fixedLimit(ethLimit);
         args.ammSeedRatioBps = ammSeedRatioBps;
         return new KnomosisBridge(args);
     }
@@ -69,7 +68,7 @@ contract AmmDepositSeedingTest is Test, BoldTestSupport, DepositEventDecoder {
         internal
         returns (DepositReceipt memory r)
     {
-        uint256 tvlBefore = bridge.totalLockedValue();
+        uint256 lockedBefore = bridge.lockedOf(0);
         uint256 balanceBefore = address(bridge).balance;
         (uint256 userAmount, uint256 poolAmount) = FeeSplitMath.split(value, feeBps);
         (uint256 seed, uint256 freePool) = FeeSplitMath.ammSeedSplit(poolAmount, ratio);
@@ -84,7 +83,7 @@ contract AmmDepositSeedingTest is Test, BoldTestSupport, DepositEventDecoder {
         assertEq(r.ammSeedAmount, seed, "seed == reference");
         assertEq(r.ammSeedAmount + freePool, r.poolAmount, "seed + freePool == poolAmount");
         assertEq(r.receiptHash, _receiptHashOf(bridge.deploymentId(), r), "receiptHash");
-        assertEq(bridge.totalLockedValue(), tvlBefore + value, "TVL credits the FULL deposit");
+        assertEq(bridge.lockedOf(0), lockedBefore + value, "the FULL deposit is locked");
         assertEq(address(bridge).balance, balanceBefore + value, "escrow holds the FULL deposit");
     }
 
@@ -168,13 +167,13 @@ contract AmmDepositSeedingTest is Test, BoldTestSupport, DepositEventDecoder {
     // Deposits that seed nothing
     // ------------------------------------------------------------------
 
-    /// @notice A deposit past the TVL cap reverts, so no event carries a
+    /// @notice A deposit past the limit reverts, so no event carries a
     ///         seed for it.
-    function test_cappedDeposit_revertsAndDoesNotSeed() public {
-        KnomosisBridge bridge = _deployWithCap(8000, 1 ether);
+    function test_depositPastTheLimit_revertsAndDoesNotSeed() public {
+        KnomosisBridge bridge = _deployLimited(8000, 1 ether);
         _depositAndCheck(bridge, 1 ether, 5000, 8000);
 
-        vm.expectRevert(KnomosisBridge.TvlCapReached.selector);
+        vm.expectRevert(abi.encodeWithSelector(KnomosisBridge.LimitReached.selector, 1 ether));
         vm.prank(alice);
         bridge.depositETHWithFee{value: 1 wei}(1 wei, 5000);
     }
@@ -187,7 +186,7 @@ contract AmmDepositSeedingTest is Test, BoldTestSupport, DepositEventDecoder {
         vm.prank(alice);
         bridge.depositETH{value: 5 ether}(5 ether);
         assertEq(vm.getRecordedLogs().length, 1, "only the plain deposit's event");
-        assertEq(bridge.totalLockedValue(), 5 ether, "plain deposit credited to TVL");
+        assertEq(bridge.lockedOf(0), 5 ether, "the plain deposit is locked");
     }
 
     // ------------------------------------------------------------------

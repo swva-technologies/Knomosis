@@ -211,8 +211,8 @@ abstract contract BenchmarkGasV1_3Base is Test, BoldTestSupport {
     }
 
     /// @notice Pre-warm `b` to its steady-state shape: the LP's two
-    ///         deposits make `totalLockedValue` and
-    ///         `boldTotalLockedValue` non-zero, so every benchmarked
+    ///         deposits lock some ETH and
+    ///         some BOLD, so every benchmarked
     ///         call runs against warm (non-zero) accounting slots.
     ///         (The excised L1 AMM's book staging is gone with the
     ///         books; the LIVE pool is L2 state no L1 benchmark
@@ -385,8 +385,8 @@ contract BenchmarkGasV1_3DepositsTest is BenchmarkGasV1_3Base {
     function test_sanity_depositScenarioAssumptions() public view {
         assertEq(bridge.depositNonce(alice), 0, "alice is a first-time depositor");
         assertEq(bridge.depositNonce(bob), 2, "bob has deposited twice");
-        assertGt(bridge.totalLockedValue(), 0, "pool pre-warmed");
-        assertGt(bridge.boldTotalLockedValue(), 0, "BOLD pool pre-warmed");
+        assertGt(bridge.lockedOf(0), 0, "pool pre-warmed");
+        assertGt(bridge.lockedOf(1), 0, "BOLD pool pre-warmed");
         assertEq(
             MockBoldOz(BOLD).allowance(alice, address(bridge)),
             BENCH_BOLD_AMOUNT,
@@ -414,23 +414,23 @@ contract BenchmarkGasV1_3DepositsTest is BenchmarkGasV1_3Base {
     /// @notice The benchmarked operations actually do what their labels
     ///         say (effects checked once, outside the measured calls).
     function test_sanity_depositEffects() public {
-        uint256 tvlBefore = bridge.totalLockedValue();
+        uint256 ethBefore = bridge.lockedOf(0);
         uint256 aliceEthBefore = alice.balance;
         vm.prank(alice);
         bridge.depositETHWithFee{value: BENCH_ETH_AMOUNT}(BENCH_ETH_AMOUNT, BENCH_FEE_BPS);
         assertEq(bridge.depositNonce(alice), 1, "nonce bumped");
-        assertEq(bridge.totalLockedValue(), tvlBefore + BENCH_ETH_AMOUNT, "TVL grew by deposit");
+        assertEq(bridge.lockedOf(0), ethBefore + BENCH_ETH_AMOUNT, "the ETH is locked");
         assertEq(
             alice.balance, aliceEthBefore - BENCH_ETH_AMOUNT, "deposit value paid by the depositor"
         );
 
-        uint256 boldTvlBefore = bridge.boldTotalLockedValue();
+        uint256 boldBefore = bridge.lockedOf(1);
         vm.prank(bob);
         bridge.depositERC20(BOLD_RID, IERC20(BOLD), BENCH_BOLD_AMOUNT, 0);
         assertEq(
-            bridge.boldTotalLockedValue(),
-            boldTvlBefore + BENCH_BOLD_AMOUNT,
-            "BOLD TVL grew by deposit"
+            bridge.lockedOf(1),
+            boldBefore + BENCH_BOLD_AMOUNT,
+            "the BOLD is locked"
         );
         assertEq(
             MockBoldOz(BOLD).allowance(bob, address(bridge)),
@@ -639,21 +639,21 @@ contract BenchmarkGasV1_3WithdrawalsTest is BenchmarkGasV1_3Base, SettledWithdra
     /// @notice The measured calls pay.
     function test_sanity_withdrawalEffects() public {
         (uint256 locked, uint256 lockedBold) =
-            (bridge.totalLockedValue(), bridge.boldTotalLockedValue());
+            (bridge.lockedOf(0), bridge.lockedOf(1));
         (uint256 eth, uint256 bold) = (alice.balance, MockBoldOz(BOLD).balanceOf(alice));
         assertGt(eth, 0, "recipient already holds ETH");
         assertGt(bold, 0, "recipient already holds BOLD");
 
         bridge.withdrawWithProof(ethPeriod, ethWithdrawal, ethProof);
         assertEq(alice.balance, eth + ETH_AMOUNT, "ETH paid out");
-        assertEq(bridge.totalLockedValue(), locked - ETH_AMOUNT, "TVL");
-        assertEq(bridge.boldTotalLockedValue(), lockedBold, "BOLD TVL");
+        assertEq(bridge.lockedOf(0), locked - ETH_AMOUNT, "ETH locked");
+        assertEq(bridge.lockedOf(1), lockedBold, "BOLD still locked");
         assertTrue(bridge.isRedeemed(ethWithdrawal.wdId), "marked");
         assertFalse(bridge.isRedeemed(boldWithdrawal.wdId), "the other is not");
 
         bridge.withdrawWithProof(boldPeriod, boldWithdrawal, boldProof);
         assertEq(MockBoldOz(BOLD).balanceOf(alice), bold + BOLD_AMOUNT, "BOLD paid out");
-        assertEq(bridge.boldTotalLockedValue(), lockedBold - BOLD_AMOUNT, "BOLD TVL");
+        assertEq(bridge.lockedOf(1), lockedBold - BOLD_AMOUNT, "BOLD locked");
     }
 }
 

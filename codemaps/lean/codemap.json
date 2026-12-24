@@ -15,7 +15,7 @@
       "**/*.lean"
     ],
     "digest_algorithm": "sha256",
-    "source_digest": "2bfbc4d2cc73d7f0089748b84c117d383f8ac48b007f73a4d9354c282cd054bb"
+    "source_digest": "cb00a425b243aa7ec13b6843c8411d6c38fd1e97b756a861516d954c45abb5af"
   },
   "summary": {
     "module_count": 354,
@@ -13427,25 +13427,25 @@
         {
           "kind": "def",
           "name": "natCellValue",
-          "line": 68,
+          "line": 67,
           "called": []
         },
         {
           "kind": "def",
           "name": "keyCellValue",
-          "line": 75,
+          "line": 74,
           "called": []
         },
         {
           "kind": "def",
           "name": "policyCellValue",
-          "line": 79,
+          "line": 78,
           "called": []
         },
         {
           "kind": "def",
           "name": "depositCellValue",
-          "line": 83,
+          "line": 82,
           "called": [
             "Bridge.DepositRecord.encode"
           ]
@@ -13453,7 +13453,7 @@
         {
           "kind": "def",
           "name": "withdrawalCellValue",
-          "line": 87,
+          "line": 86,
           "called": [
             "Bridge.PendingWithdrawal.encode"
           ]
@@ -13461,7 +13461,7 @@
         {
           "kind": "theorem",
           "name": "getCellValue_balance",
-          "line": 97,
+          "line": 96,
           "called": [
             "ActorId",
             "ExtendedState",
@@ -13474,7 +13474,7 @@
         {
           "kind": "theorem",
           "name": "getCellValue_nonce",
-          "line": 101,
+          "line": 100,
           "called": [
             "ActorId",
             "ExtendedState",
@@ -13485,7 +13485,7 @@
         {
           "kind": "theorem",
           "name": "getCellValue_registry",
-          "line": 105,
+          "line": 104,
           "called": [
             "ActorId",
             "ExtendedState",
@@ -13496,7 +13496,7 @@
         {
           "kind": "theorem",
           "name": "getCellValue_localPolicy",
-          "line": 113,
+          "line": 112,
           "called": [
             "ActorId",
             "ExtendedState",
@@ -13507,7 +13507,7 @@
         {
           "kind": "theorem",
           "name": "getCellValue_bridgeNextWdId",
-          "line": 121,
+          "line": 120,
           "called": [
             "ExtendedState",
             "getCellValue",
@@ -13517,7 +13517,7 @@
         {
           "kind": "theorem",
           "name": "getCellValue_budget",
-          "line": 125,
+          "line": 124,
           "called": [
             "ActorId",
             "ExtendedState",
@@ -13528,7 +13528,7 @@
         {
           "kind": "theorem",
           "name": "getCellValue_bridgeConsumed",
-          "line": 132,
+          "line": 131,
           "called": [
             "DepositId",
             "ExtendedState",
@@ -13539,7 +13539,7 @@
         {
           "kind": "theorem",
           "name": "getCellValue_bridgePending",
-          "line": 143,
+          "line": 142,
           "called": [
             "ExtendedState",
             "WithdrawalId",
@@ -13550,7 +13550,7 @@
         {
           "kind": "inductive",
           "name": "CellDatum",
-          "line": 156,
+          "line": 155,
           "called": [
             "Choice",
             "Proposal",
@@ -13566,7 +13566,7 @@
         {
           "kind": "def",
           "name": "CellDatum.value",
-          "line": 179,
+          "line": 178,
           "called": [
             "CellDatum",
             "amountCellValue",
@@ -13587,7 +13587,7 @@
         {
           "kind": "def",
           "name": "cellDatum",
-          "line": 192,
+          "line": 191,
           "called": [
             "CellDatum",
             "CellTag",
@@ -13603,7 +13603,7 @@
         {
           "kind": "theorem",
           "name": "getCellValue_eq_value",
-          "line": 207,
+          "line": 206,
           "called": [
             "CellTag",
             "ExtendedState",
@@ -13618,7 +13618,7 @@
         {
           "kind": "abbrev",
           "name": "CellValueReader",
-          "line": 224,
+          "line": 223,
           "called": [
             "CellTag"
           ]
@@ -13626,7 +13626,7 @@
         {
           "kind": "theorem",
           "name": "getElem?_writeEntry_ne",
-          "line": 234,
+          "line": 233,
           "called": [
             "Encodable",
             "writeEntry"
@@ -13635,7 +13635,7 @@
         {
           "kind": "theorem",
           "name": "cellDatum_setCell_ne",
-          "line": 257,
+          "line": 256,
           "called": [
             "CellTag",
             "CellTag.kindIndex",
@@ -13650,7 +13650,7 @@
         {
           "kind": "theorem",
           "name": "getCellValue_setCell_ne",
-          "line": 339,
+          "line": 338,
           "called": [
             "CellTag",
             "ExtendedState",

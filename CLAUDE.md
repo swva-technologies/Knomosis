@@ -466,7 +466,7 @@ every match.  Commit messages are out of scope.
 ## Current development status
 
 The version (`kernelVersion` in `LegalKernel.lean`, mirrored from
-`lakefile.lean`, currently `0.14.54`) is the single build identifier,
+`lakefile.lean`, currently `0.14.55`) is the single build identifier,
 surfaced by `knomosis info`.  Approximate test counts (only monotonic
 growth is expected; nothing pins them):
 
@@ -474,7 +474,7 @@ growth is expected; nothing pins them):
 |---------|-------|-----------------|
 | Lean | ~2 320 in 154 suites | `lake test` |
 | Rust | ~2 130 across 15 crates | `cd runtime && cargo test --workspace` |
-| Solidity | ~480 in 55 forge suites | `cd solidity && forge test` |
+| Solidity | ~485 in 56 forge suites | `cd solidity && forge test` |
 
 A bare `lake test` runs on the FALLBACK hash, where the hash-dependent
 cross-stack assertions report `SKIPPED`; `./scripts/verify_keccak_crossstack.sh`

@@ -1,7 +1,7 @@
 # Canonical bounds: what bounds each field (BD.1)
 
 `ExtendedState.CanonicalBounds` (`LegalKernel/FaultProof/CanonicalBounds.lean`)
-has 13 fields.  Each says one encoded width fits its CBE head: `< 2^64`
+has 12 fields.  Each says one encoded width fits its CBE head: `< 2^64`
 for the 9-byte uint head (sizes, identifiers, counters) and
 `< 2^256` for the 33-byte amount head (wei amounts).  Every
 cell-determination and terminal-step theorem carries the bundle as a
@@ -56,9 +56,9 @@ top-up, budget gates), `Bridge/State.lean` (`markConsumed`,
 | 7 | `bs_pend_id` | Trace | Keys are `nextWdId` values (field 9) | A19-canonical-bounds |
 | 8 | `bs_pend_wd` | Law and trace | `resource` is bounded by type; `amount <= getBalance < 2^256` by `withdraw`'s `pre` and `BalancesBounded`; `maxFee` is bounded by the action's `fieldsBounded`; `position` is the L1 position (trace); `wdId` is overwritten with the key by `appendWithdrawal` (trace) | A19-canonical-bounds |
 | 9 | `bs_nxt` | Gate | `withdrawalIdFits`: a withdrawal is refused when the bumped counter would reach `2^64` (`runtimeStep_nextWdId_fits`) | A19-canonical-bounds |
-| 10 | `bs_tvlCap` | Genesis | No action writes it (`Bridge/Admissible.lean`: the mirror fields are constant under every action) | A19-canonical-bounds |
-| 11 | `bs_totalLocked` | Genesis | Same as 10 | A19-canonical-bounds |
-| 12 | `eb_val` | Gate | `budgetCreditFits` refuses a credit that would lift the budget to `2^64`; preserved by every accepted step (`runtimeStep_budgetsFit`) | A22-14, A22-15, A22-46 closed |
+| 10 | `budget_val` | Gate | `budgetCreditFits` refuses a credit that would lift the budget to `2^64`; preserved by every accepted step (`runtimeStep_budgetsFit`) | A22-14, A22-15, A22-46 closed |
+| 11 | `gov_room` | Gate | `Action.fieldsBounded` requires a charter hash of 32 bytes | none |
+| 12 | `gov_effect` | Gate | `Action.fieldsBounded` requires a proposal's effect to fit its encoding | none |
 
 The first draft had twelve more fields, for the length of each map and
 the framed size of each inner map and record.  Only the injectivity of
@@ -70,14 +70,12 @@ encodings since the cell root replaced the concatenated commitment
 
 * Law: 1 field fully (`base_amt`), plus the amount parts of 6 and 8.
 * Trace: 2 fields (2, 7), plus the index part of 8.
-* Genesis: 2 fields (10, 11).
-* Gate: 5 fields (3, 4, 5, 9, 12), plus the fee-split sum in 6.
+* Gate: 7 fields (3, 4, 5, 9, 10, 11, 12), plus the fee-split sum in 6.
 
 ## Where the gate runs
 
 The gate is BD.2a and the theorem is BD.3, which takes the "Trace" rows
-from `HeadRoom`, the "Gate" and "Law" rows from admission, and the
-"Genesis" rows from the canonical start.  BD.2b put the gate in the
+from `HeadRoom` and the "Gate" and "Law" rows from admission.  BD.2b put the gate in the
 adjudicated step: `stepFunction` leaves the state alone where
 `widthGate` refuses (`stepFunction_of_crossing`), the Lean verifier
 evaluates the same `widthGateAt` on the cells its bundle opens, and

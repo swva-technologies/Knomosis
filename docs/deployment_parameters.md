@@ -72,16 +72,36 @@ first from the table and reads the second off the bridge.
 `KnomosisSequencerBond` has none: its bond of 4 ETH, the draws and the delays
 are constants.
 
-## 4. KnomosisBridge — custody, fees, TVL, BOLD, AMM
+## 4. KnomosisBridge — custody, limits, fees, BOLD, AMM
 
 `constructor(ConstructorArgs args)` — the economically-load-bearing fields:
 
 | Field | Unit | IC / guard | Guidance |
 |-------|------|-----------|----------|
-| `tvlCap` | wei | §5 (exposure bound) | Global ceiling on bridged value.  Bounds total at-risk capital; start conservative on a young deployment. |
+| `ethLimit`, `boldLimit`, `erc20Limits` | wei, wei per block | §5 (exposure bound) | How much of each asset the bridge may hold: `start` at deployment, `perBlock` more with each block.  Public (`limitOf`), and nobody can move it.  Sized below. |
 | `minFeeBps` / `maxFeeBps` | bps | §5 (user picks fee) | The band within which a depositor **chooses** the pool fee.  The deployer cannot extract via a high default (the *user* picks); a malicious user paying a high fee only gifts the sequencer.  **Constructor guards:** `minFeeBps ≤ maxFeeBps` and `maxFeeBps ≤ MAX_FEE_BPS_CAP (= 5000 bps = 50 %)`.  Size the band to the real L1-cost-recovery range. |
-| `boldTvlCap` | wei | §5 (per-asset bound) | Per-BOLD TVL sub-cap.  **Guard:** `≤ tvlCap` (`BoldTvlCapExceedsGlobal`).  Bounds what a loss of BOLD's value can take.  Deposits of BOLD also end for good once Liquity V2 has shut a branch down, which anybody may show. |
 | `ammSeedRatioBps` | bps | §5 | Fraction of each pool-fee deposit routed to AMM liquidity.  **Guard:** `≤ MAX_AMM_SEED_RATIO_BPS`.  `0` disables the AMM (pre-v1.3 behaviour). |
+
+**The limits.**  A limit bounds what an unknown fault in a contract can take,
+because nobody can pause the bridge or rescue what is in it.  It refuses
+deposits alone: a withdrawal never asks for it.
+
+* *Each asset for itself.*  A fault in one token, or the fall of its price,
+  has nothing to do with how much of another is held, and an amount of BOLD
+  added to an amount of ETH is no amount of anything.
+* *The start* is what may be lost before the deployment has shown anything.
+  The defaults are 100 ETH and 250,000 BOLD, the same order of value.  Take
+  less where a loss of that size could not be borne.
+* *The slope* is a tenth of the start a day (over 7,200 blocks: 1,388,888 gwei
+  of ETH, and 3.47 BOLD, a block).  A withdrawal waits seven days for its
+  claim to settle.  In that time the limit grows by 0.7 of the start, so
+  whoever decides that too much is at risk is out before it has doubled.  It
+  is twice the start after ten days, and ten times after ninety.
+* *No last limit.*  A ceiling that nobody can move would need a new
+  deployment and an exit of everybody just when the ledger has shown that it
+  holds.  Both fields have 128 bits, so that no limit reaches 2^192 before
+  block 2^63, which keeps every sum of deposits inside what the ledger can
+  credit.
 
 The others (`knomosisVersionTag`, `inbox`, `boldTokenAddress`,
 `erc20ResourceIds`/`erc20TokenAddrs`) say what the bridge is wired to and
@@ -95,7 +115,7 @@ token, authenticated by the retained code-presence + `symbol() == "BOLD"`
 cross-check (there is no canonical mainnet BOLD to pin off-chain).  The
 effective token is exposed by the bridge's `boldToken()` immutable and every
 runtime BOLD path resolves through it.  On mainnet the three TroveManagers
-of Liquity V2 must have code; elsewhere there are none, and only the cap
+of Liquity V2 must have code; elsewhere there are none, and only the limit
 holds.  See
 `docs/sepolia_deployment_runbook.md` §4.3 for the Sepolia BOLD workflow.
 

@@ -30,19 +30,17 @@ contract KnomosisBridge is ReentrancyGuard {
     // Custom errors
     // ------------------------------------------------------------------
 
-    error TvlCapReached();
+    /// @notice The deposit would lock more of its asset than may be now.
+    error LimitReached(uint256 limit);
     error AlreadyRedeemed();
     error InvalidProof();
     error UnsupportedResource();
     error EthValueMismatch(uint256 expected, uint256 actual);
     /// @notice A withdrawal to the zero address is not paid.
     error InvalidRecipient();
-    /// @notice Reverts when the bridge's internal `totalLockedValue`
-    ///         disagrees with the L2 record at withdrawal time.
-    ///         Should be unreachable if the bridge's deposit /
-    ///         withdrawal accounting matches the L2 ledger; firing
-    ///         it indicates a cross-stack drift bug.
-    error BridgeAccountingMismatch(uint256 totalLockedValue, uint256 amountRequested);
+    /// @notice A settled root owes more of an asset than is locked: a mistake
+    ///         in the ledger, and never seen.
+    error BridgeAccountingMismatch(uint256 locked, uint256 amountRequested);
     /// @notice Reverts when the constructor's resource map maps two
     ///         distinct resourceIds to the same ERC-20 token address
     ///         (audit-2: closes a misconfiguration where the same
@@ -67,8 +65,6 @@ contract KnomosisBridge is ReentrancyGuard {
     error ValueTooLow(uint256 needed);
     /// @notice Constructor guard: the inbox is the zero address.
     error ZeroInbox();
-    /// @notice Constructor guard: `tvlCap` is above `MAX_TVL_CAP`.
-    error TvlCapTooHigh();
     /// @notice Reverts when the user-chosen fee is below the
     ///         deployment's immutable `minFeeBps` floor.
     error FeeBpsBelowMin(uint16 chosenFeeBps);
@@ -92,8 +88,6 @@ contract KnomosisBridge is ReentrancyGuard {
     ///         commit too large a fraction of every pool-fee deposit to
     ///         AMM liquidity, which buys the depositor no action budget.
     error AmmSeedRatioExceedsMax(uint16 ammSeedRatioBps);
-
-
 
     // ---- Workstream GP.5.4: BOLD deposits ----
 
@@ -124,12 +118,6 @@ contract KnomosisBridge is ReentrancyGuard {
 
     /// @notice BOLD is deposited after `boldCircuitClosed`.
     error BoldDepositPaused();
-    /// @notice Reverts when a BOLD deposit would push the per-currency
-    ///         `boldTotalLockedValue` past `boldTvlCap`.  The
-    ///         deployment's own cap is checked besides.
-    error BoldTvlCapReached();
-    /// @notice Constructor guard: `boldTvlCap` is above `tvlCap`.
-    error BoldTvlCapExceedsGlobal(uint256 boldTvlCap, uint256 tvlCap);
     /// @notice No branch of Liquity V2 is known to be shut down, and one
     ///         could not be read.
     error LiquityV2ReadFailed();
@@ -146,16 +134,11 @@ contract KnomosisBridge is ReentrancyGuard {
     bytes32 public immutable knomosisVersionTag;
     bytes32 public immutable deploymentId;
 
-
-    uint256 public immutable tvlCap;
-
     /// @notice Where deposits are recorded for the ledger to credit.
     IKnomosisDepositInbox public immutable inbox;
 
-    /// @notice The highest `tvlCap`.  No deposit is above the cap and the
-    ///         inbox numbers them in 64 bits, so that all deposits there will
-    ///         ever be come to less than 2^256: the ledger can credit each.
-    uint256 public constant MAX_TVL_CAP = 2 ** 192;
+    /// @notice The block of the deployment, from which every limit rises.
+    uint256 public immutable openedAt;
 
     /// @notice Immutable deployment lower bound on the user-chosen fee
     ///         (basis points).  Typically 0 (allow purely-balance
@@ -200,7 +183,6 @@ contract KnomosisBridge is ReentrancyGuard {
     ///         exactly.  Workstream GP.11.1.
     uint16 public immutable ammSeedRatioBps;
 
-
     /// @notice The resource id 0 is reserved for native ETH; all
     ///         other resource ids are looked up via the immutable
     ///         resource map below.  The runtime adaptor establishes
@@ -214,7 +196,7 @@ contract KnomosisBridge is ReentrancyGuard {
     ///         `(RESOURCE_ID_BOLD -> boldToken)` in the resource map (and
     ///         reserves both from the deployer's map), so L1 BOLD
     ///         withdrawals via `withdrawWithProof` — which reads
-    ///         `_resourceTokens[resourceId]` — always resolve to the
+    ///         the token of the resource id — always resolve to the
     ///         effective BOLD token (the `boldToken` immutable) with no
     ///         deployer action and no way to misconfigure.  (On
     ///         mainnet `boldToken == BOLD_TOKEN_ADDRESS`; off-mainnet it is
@@ -329,51 +311,55 @@ contract KnomosisBridge is ReentrancyGuard {
     /// @notice One bit per withdrawal that was paid.
     mapping(uint256 word => uint256 bits) private _redeemed;
 
-    /// @notice Sum of locked value: deposits − withdrawals.
-    uint256 public totalLockedValue;
-
-    // ---- BOLD safety-hardening mutable state (Workstream GP.5.5) ----
-
     /// @notice Whether deposits of BOLD have stopped, for good.  Nothing
     ///         else stops with them: BOLD is still paid out, and ETH goes in
     ///         and out.  Anybody closes it once Liquity V2 has shut a
     ///         branch down (`closeBoldCircuitIfAnyLiquityBranchShutdown`).
     bool public boldCircuitClosed;
 
-    /// @notice The most BOLD that may be locked, at most `tvlCap`.
-    uint256 public immutable boldTvlCap;
-
-    /// @notice Per-currency current BOLD locked value (BOLD deposits −
-    ///         BOLD withdrawals), tracked separately from the global
-    ///         `totalLockedValue` so the per-BOLD cap composes with the
-    ///         global cap.  Only mutated on BOLD-resource deposit /
-    ///         withdrawal when BOLD is enabled.
-    uint256 public boldTotalLockedValue;
-
     // ------------------------------------------------------------------
-    // Resource map (immutable; resource id → ERC-20 token address)
+    // The assets, their limits and what is locked
     // ------------------------------------------------------------------
 
-    /// @notice The per-deployment resource-id → token-address
-    ///         bijection.  Set in the constructor and immutable
-    ///         thereafter.  resource id 0 is reserved for ETH; ids
-    ///         1..N map to ERC-20 tokens via the constructor's
-    ///         `_resourceIdsForErc20` / `_erc20Addrs` parallel
-    ///         arrays.
-    mapping(uint64 => address) private _resourceTokens;
-    /// @notice Bookkeeping flag: the resource id is registered
-    ///         (true) or unknown (false).  ETH (id 0) is implicit;
-    ///         every ERC-20 entry sets this to `true`.
-    mapping(uint64 => bool) private _resourceRegistered;
+    /// @notice How much of an asset may be locked: `start` when the bridge is
+    ///         deployed, and `perBlock` more with each block of L1.
+    /// @dev    The two have 128 bits, so no limit reaches 2^192 while block
+    ///         numbers fit in 63 bits.  The inbox numbers deposits in 64, so
+    ///         all there will ever be come to less than 2^256 of an asset,
+    ///         and the ledger can credit each.
+    struct Limit {
+        uint128 start;
+        uint128 perBlock;
+    }
 
-    /// @notice The ERC-20 token bound to `resourceId`, or `address(0)` if
-    ///         the id is unregistered (ETH's id 0 is implicit and always
-    ///         returns `address(0)`).  Read-only introspection of the
-    ///         immutable resource map; also lets off-chain consumers
-    ///         confirm the GP.5.4 auto-bound `(RESOURCE_ID_BOLD ->
-    ///         boldToken)` entry on a BOLD-enabled deployment.
+    /// @dev What the bridge knows of one resource id.
+    struct Asset {
+        Limit limit;
+        // Deposits less withdrawals.
+        uint256 locked;
+        // Zero for ether, and where there is no asset.
+        address token;
+    }
+
+    /// @dev Written by the constructor, but for `locked`.
+    mapping(uint64 resourceId => Asset) private _assets;
+
+    /// @notice The token of a resource id: zero for ether, and for an id that
+    ///         this deployment does not have.
     function resourceToken(uint64 resourceId) external view returns (address) {
-        return _resourceTokens[resourceId];
+        return _assets[resourceId].token;
+    }
+
+    /// @notice How much of an asset is locked: deposits less withdrawals.
+    function lockedOf(uint64 resourceId) external view returns (uint256) {
+        return _assets[resourceId].locked;
+    }
+
+    /// @notice How much of an asset may be locked in this block.  A deposit
+    ///         above it is refused.  A withdrawal asks for no limit.
+    function limitOf(uint64 resourceId) public view returns (uint256) {
+        Limit storage limit = _assets[resourceId].limit;
+        return limit.start + (block.number - openedAt) * limit.perBlock;
     }
 
     // ------------------------------------------------------------------
@@ -382,7 +368,7 @@ contract KnomosisBridge is ReentrancyGuard {
 
     struct ConstructorArgs {
         bytes32 knomosisVersionTag;
-        uint256 tvlCap;
+        Limit ethLimit;
         IKnomosisDepositInbox inbox;
         // Workstream GP.5.1 fee-split parameters.
         uint16 minFeeBps;
@@ -394,8 +380,7 @@ contract KnomosisBridge is ReentrancyGuard {
         // `BOLD_TOKEN_ADDRESS` pin, off-mainnet it is an operator-supplied
         // `symbol()`-validated token (see `boldToken`).
         address boldTokenAddress;
-        // The most BOLD that may be locked, at most `tvlCap`.
-        uint256 boldTvlCap;
+        Limit boldLimit;
         // Workstream GP.11.1 embedded-AMM parameter.  Fraction (bps) of
         // each pool-fee deposit routed to AMM liquidity; validated
         // `<= MAX_AMM_SEED_RATIO_BPS`.  0 disables the AMM (preserving the
@@ -403,12 +388,11 @@ contract KnomosisBridge is ReentrancyGuard {
         uint16 ammSeedRatioBps;
         uint64[] erc20ResourceIds;
         address[] erc20TokenAddrs;
+        Limit[] erc20Limits;
     }
-
 
     constructor(ConstructorArgs memory args) {
         if (address(args.inbox) == address(0)) revert ZeroInbox();
-        if (args.tvlCap > MAX_TVL_CAP) revert TvlCapTooHigh();
 
         // ---- Fee-split parameter validation (Workstream GP.5.1) ----
         if (args.minFeeBps > args.maxFeeBps) {
@@ -480,9 +464,6 @@ contract KnomosisBridge is ReentrancyGuard {
         }
 
         if (boldEnabled_) {
-            if (args.boldTvlCap > args.tvlCap) {
-                revert BoldTvlCapExceedsGlobal(args.boldTvlCap, args.tvlCap);
-            }
             // Where BOLD is the real one, so is what tells that it has failed.
             if (block.chainid == 1) {
                 _requireCode(LIQUITY_V2_TROVE_MANAGER_ETH);
@@ -493,7 +474,7 @@ contract KnomosisBridge is ReentrancyGuard {
 
         // ---- Pin every immutable
         knomosisVersionTag = args.knomosisVersionTag;
-        tvlCap = args.tvlCap;
+        openedAt = block.number;
         inbox = args.inbox;
         minFeeBps = args.minFeeBps;
         maxFeeBps = args.maxFeeBps;
@@ -505,23 +486,26 @@ contract KnomosisBridge is ReentrancyGuard {
         boldToken = args.boldTokenAddress;
         // Workstream GP.11.1 — validated `<= MAX_AMM_SEED_RATIO_BPS` above.
         ammSeedRatioBps = args.ammSeedRatioBps;
-        boldTvlCap = args.boldTvlCap;
 
         deploymentId = keccak256(abi.encode(block.chainid, address(this), args.knomosisVersionTag));
 
         // ---- Wire the resource map
-        // Both arrays must be the same length; resource id 0 is
+        // The arrays must be the same length; resource id 0 is
         // reserved for ETH and cannot be reassigned.
-        if (args.erc20ResourceIds.length != args.erc20TokenAddrs.length) {
+        if (
+            args.erc20ResourceIds.length != args.erc20TokenAddrs.length
+                || args.erc20ResourceIds.length != args.erc20Limits.length
+        ) {
             revert UnsupportedResource();
         }
+        _assets[RESOURCE_ID_NATIVE_ETH].limit = args.ethLimit;
         for (uint256 i = 0; i < args.erc20ResourceIds.length; ++i) {
             uint64 rid = args.erc20ResourceIds[i];
             address tok = args.erc20TokenAddrs[i];
             if (rid == RESOURCE_ID_NATIVE_ETH || tok == address(0)) {
                 revert UnsupportedResource();
             }
-            if (_resourceRegistered[rid]) revert UnsupportedResource();
+            if (_assets[rid].token != address(0)) revert UnsupportedResource();
             // Audit-2: reject duplicate token addresses.  The
             // (resourceId → token) map must be a bijection so the
             // L2 ↔ L1 ledger stays in 1:1 correspondence.  Without
@@ -537,27 +521,27 @@ contract KnomosisBridge is ReentrancyGuard {
             // auto-bound below, so the deployer's map is for OTHER tokens
             // only: registering resourceId 1 (any token) or BOLD at any id
             // is rejected.  This forecloses two divergence classes —
-            // resourceId 1 -> non-BOLD (the BOLD circuit and cap would guard
+            // resourceId 1 -> non-BOLD (the end of BOLD deposits would stop
             // the wrong token) and BOLD -> id != 1 (two ids mapping to BOLD).  (When
             // BOLD is disabled, resourceId 1 is an ordinary ERC-20 slot and
             // this guard is inert.)
             if (boldEnabled_ && (rid == RESOURCE_ID_BOLD || tok == args.boldTokenAddress)) {
                 revert BoldResourceReserved();
             }
-            _resourceTokens[rid] = tok;
-            _resourceRegistered[rid] = true;
+            _assets[rid].token = tok;
+            _assets[rid].limit = args.erc20Limits[i];
         }
 
         // Auto-bind BOLD to RESOURCE_ID_BOLD when enabled.  The reserve
         // guard above guarantees the deployer left resourceId 1 free, so
         // this is the sole writer of that slot: BOLD withdrawals via
-        // `withdrawWithProof` (which reads `_resourceTokens[resourceId]`)
+        // `withdrawWithProof`
         // always resolve to the effective BOLD token (the `boldToken`
         // immutable), with no deployer action required and no way to
         // misconfigure.
         if (boldEnabled_) {
-            _resourceTokens[RESOURCE_ID_BOLD] = args.boldTokenAddress;
-            _resourceRegistered[RESOURCE_ID_BOLD] = true;
+            _assets[RESOURCE_ID_BOLD].token = args.boldTokenAddress;
+            _assets[RESOURCE_ID_BOLD].limit = args.boldLimit;
         }
     }
 
@@ -596,8 +580,6 @@ contract KnomosisBridge is ReentrancyGuard {
     ///         `amount` — fee-on-transfer / rebasing / deflationary
     ///         tokens are NOT supported because the L2 credit
     ///         would desync from the L1-locked value.
-    /// @dev    BOLD also passes its own circuit and its own
-    ///         locked-value cap (GP.5.5).
     /// @param  forBudget how much ETH buys action budget, as a fee deposit
     ///         that credits the caller nothing else and pays the inbox a
     ///         second fee: budget is priced in ETH, so a depositor of
@@ -608,17 +590,10 @@ contract KnomosisBridge is ReentrancyGuard {
         nonReentrant
     {
         uint256 left = _pay(forBudget);
-        if (boldEnabled && resourceId == RESOURCE_ID_BOLD) {
-            if (boldCircuitClosed) revert BoldDepositPaused();
-            uint256 newBoldTvl = boldTotalLockedValue + amount;
-            if (newBoldTvl > boldTvlCap) revert BoldTvlCapReached();
-            boldTotalLockedValue = newBoldTvl;
+        if (boldEnabled && resourceId == RESOURCE_ID_BOLD && boldCircuitClosed) {
+            revert BoldDepositPaused();
         }
-        if (resourceId == RESOURCE_ID_NATIVE_ETH || !_resourceRegistered[resourceId]) {
-            revert UnsupportedResource();
-        }
-        // Resource-id ↔ token mapping must match.
-        if (_resourceTokens[resourceId] != address(token)) {
+        if (address(token) == address(0) || _assets[resourceId].token != address(token)) {
             revert UnsupportedResource();
         }
         // Balance-delta accounting: measure pre and post balance
@@ -673,9 +648,17 @@ contract KnomosisBridge is ReentrancyGuard {
         }
     }
 
+    /// @dev Count a deposit, if its asset's limit has room for it.
+    function _lock(uint64 resourceId, uint256 amount) private {
+        uint256 limit = limitOf(resourceId);
+        uint256 locked = _assets[resourceId].locked + amount;
+        if (locked > limit) revert LimitReached(limit);
+        _assets[resourceId].locked = locked;
+    }
+
     /// @notice Common deposit bookkeeping.  Computes the canonical
     ///         `receiptHash` (matching Lean `DepositId`), bumps the
-    ///         per-depositor counter, increments TVL, emits, and records
+    ///         per-depositor counter, counts what is locked, emits, and records
     ///         the deposit in the inbox.
     /// @param  left what the call brought besides the deposit.
     /// @return what is left of it.
@@ -684,11 +667,7 @@ contract KnomosisBridge is ReentrancyGuard {
         returns (uint256)
     {
         if (amount == 0) revert ZeroDeposit();
-        // Reject deposits that would push us past the TVL cap.
-        // Checked-arithmetic prevents wraparound.
-        uint256 newTvl = totalLockedValue + amount;
-        if (newTvl > tvlCap) revert TvlCapReached();
-        totalLockedValue = newTvl;
+        _lock(resourceId, amount);
 
         uint64 nonce = depositNonce[msg.sender];
         bytes32 receiptHash =
@@ -763,8 +742,8 @@ contract KnomosisBridge is ReentrancyGuard {
         _refund(_registerDepositWithFee(userAmount, poolAmount, left));
     }
 
-    /// @notice Fee deposit bookkeeping: enforces the TVL cap on the FULL
-    ///         deposit, computes the swap pool's seed, bumps the
+    /// @notice Fee deposit bookkeeping: holds the whole deposit against
+    ///         ether's limit, computes the swap pool's seed, bumps the
     ///         per-depositor nonce, emits the receipt and records the
     ///         deposit in the inbox.
     /// @dev    The receipt binds `ammSeedAmount` as an INDEPENDENT
@@ -778,16 +757,11 @@ contract KnomosisBridge is ReentrancyGuard {
         internal
         returns (uint256)
     {
-        // The TVL cap fires on the FULL deposit value
-        // (userAmount + poolAmount), independent of the fee split, so
-        // fee manipulation cannot bypass it.  Checked arithmetic
-        // prevents wraparound.
-        uint256 newTvl = totalLockedValue + userAmount + poolAmount;
-        if (newTvl > tvlCap) revert TvlCapReached();
-        totalLockedValue = newTvl;
+        // The whole deposit counts, however it is split.
+        _lock(RESOURCE_ID_NATIVE_ETH, userAmount + poolAmount);
 
         // The seed stays in this contract's general escrow, already
-        // counted in `totalLockedValue`; it backs the L2 reserve
+        // counted in what is locked; it backs the L2 reserve
         // actor's balance.
         uint256 ammSeedAmount = _ammSeedSplit(poolAmount);
 
@@ -820,8 +794,8 @@ contract KnomosisBridge is ReentrancyGuard {
     ///         `ammSeedAmount` this function reports (read from the
     ///         canonical `DepositWithFeeInitiated` event, bound in the
     ///         receipt hash), and the wei itself stays in this contract's
-    ///         GENERAL ESCROW backing that L2 balance — ordinary TVL
-    ///         accounting, no reclassification.  (The excised L1 books
+    ///         GENERAL ESCROW backing that L2 balance — counted
+    ///         as locked like any deposit.  (The excised L1 books
     ///         are gone; the L2 reserve actor's balances ARE the pool.)
     /// @param  poolAmount  The pool fee to split.
     /// @return ammSeedAmount  `floor(poolAmount * ammSeedRatioBps / 10000)`
@@ -833,8 +807,8 @@ contract KnomosisBridge is ReentrancyGuard {
     ///         (constructor-enforced), so `ammSeedAmount <= poolAmount` and
     ///         the free-pool remainder is non-negative.  The `poolAmount *
     ///         ratio` multiply uses checked arithmetic: physically
-    ///         unreachable to overflow (`poolAmount` is bounded by the
-    ///         deployment's `tvlCap`, `ratio <= 8000`), and a hypothetical
+    ///         unreachable to overflow (`poolAmount` is bounded by
+    ///         ether's limit, `ratio <= 8000`), and a hypothetical
     ///         overflow reverts rather than wrapping.
     /// @dev    `view` is the structural enforcement of the non-accrual:
     ///         the compiler refuses any storage write here, so the
@@ -980,7 +954,7 @@ contract KnomosisBridge is ReentrancyGuard {
 
     /// @dev The token of a resource that is not ETH.
     function _tokenOf(uint64 resourceId) private view returns (IERC20) {
-        address token = _resourceTokens[resourceId];
+        address token = _assets[resourceId].token;
         if (token == address(0)) revert UnsupportedResource();
         return IERC20(token);
     }
@@ -1013,22 +987,12 @@ contract KnomosisBridge is ReentrancyGuard {
         }
 
         _redeemed[wd.wdId >> 8] |= uint256(1) << (wd.wdId & 0xff);
-        // The ledger owes no more than the bridge holds, so neither of these
-        // two can fail while the settled roots are true.
-        if (totalLockedValue < wd.amount) {
-            revert BridgeAccountingMismatch(totalLockedValue, wd.amount);
-        }
+        // The ledger owes no more of an asset than was deposited, so this
+        // cannot fail while the settled roots are true.
+        uint256 locked = _assets[wd.resourceId].locked;
+        if (locked < wd.amount) revert BridgeAccountingMismatch(locked, wd.amount);
         unchecked {
-            totalLockedValue = totalLockedValue - wd.amount;
-        }
-        // Without BOLD, resource 1 is a token like any other.
-        if (boldEnabled && wd.resourceId == RESOURCE_ID_BOLD) {
-            if (boldTotalLockedValue < wd.amount) {
-                revert BridgeAccountingMismatch(boldTotalLockedValue, wd.amount);
-            }
-            unchecked {
-                boldTotalLockedValue = boldTotalLockedValue - wd.amount;
-            }
+            _assets[wd.resourceId].locked = locked - wd.amount;
         }
 
         address owner = buyerOf[record];

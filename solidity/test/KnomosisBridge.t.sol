@@ -7,7 +7,7 @@ pragma solidity ^0.8.36;
 import {Test} from "forge-std/Test.sol";
 
 import {KnomosisBridge} from "src/contracts/KnomosisBridge.sol";
-import {bridgeArgs} from "./utils/BridgeArgs.sol";
+import {bridgeArgs, fixedLimit} from "./utils/BridgeArgs.sol";
 import {FeeOnTransferMockERC20, MockERC20} from "./utils/MockERC20.sol";
 
 /// @notice What the constructor pins and the plain deposits.  Other suites
@@ -16,7 +16,7 @@ import {FeeOnTransferMockERC20, MockERC20} from "./utils/MockERC20.sol";
 ///         withdrawals (`BridgeWithdrawals`) and their sale
 ///         (`WithdrawalSale`).
 contract KnomosisBridgeTest is Test {
-    uint256 private constant TVL_CAP = 1000 ether;
+    uint128 private constant LIMIT = 1000 ether;
     uint64 private constant TOKEN_ID = 1;
 
     KnomosisBridge private bridge;
@@ -25,24 +25,28 @@ contract KnomosisBridgeTest is Test {
 
     function setUp() public {
         bridge = _deploy(TOKEN_ID, address(token));
-        vm.deal(alice, TVL_CAP + 1);
-        token.mint(alice, TVL_CAP);
+        vm.deal(alice, LIMIT + 1);
+        token.mint(alice, LIMIT);
         vm.prank(alice);
         token.approve(address(bridge), type(uint256).max);
     }
 
     function _deploy(uint64 id, address token_) private returns (KnomosisBridge) {
         KnomosisBridge.ConstructorArgs memory args = bridgeArgs();
-        args.tvlCap = TVL_CAP;
+        args.ethLimit = fixedLimit(LIMIT);
         args.erc20ResourceIds = new uint64[](1);
         args.erc20ResourceIds[0] = id;
         args.erc20TokenAddrs = new address[](1);
         args.erc20TokenAddrs[0] = token_;
+        args.erc20Limits = new KnomosisBridge.Limit[](1);
+        args.erc20Limits[0] = args.ethLimit;
         return new KnomosisBridge(args);
     }
 
     function test_the_constructor_pins_what_it_is_given() public view {
-        assertEq(bridge.tvlCap(), TVL_CAP);
+        assertEq(bridge.openedAt(), block.number);
+        assertEq(bridge.limitOf(0), LIMIT);
+        assertEq(bridge.limitOf(TOKEN_ID), LIMIT);
         assertEq(bridge.resourceToken(TOKEN_ID), address(token));
         assertEq(
             bridge.deploymentId(),
@@ -57,6 +61,7 @@ contract KnomosisBridgeTest is Test {
         (args.erc20ResourceIds[0], args.erc20ResourceIds[1]) = (1, 2);
         args.erc20TokenAddrs = new address[](2);
         (args.erc20TokenAddrs[0], args.erc20TokenAddrs[1]) = (address(token), address(token));
+        args.erc20Limits = new KnomosisBridge.Limit[](2);
         vm.expectRevert(
             abi.encodeWithSelector(KnomosisBridge.DuplicateResourceToken.selector, address(token))
         );
@@ -75,23 +80,83 @@ contract KnomosisBridgeTest is Test {
             vm.prank(alice);
             bridge.depositETH{value: 1 ether}(1 ether);
         }
-        assertEq(bridge.totalLockedValue(), 3 ether);
+        assertEq(bridge.lockedOf(0), 3 ether);
         assertEq(bridge.depositNonce(alice), 3);
         assertEq(address(bridge).balance, 3 ether);
     }
 
-    function test_no_deposit_past_the_cap() public {
+    /// @notice Each asset has its own limit, and nothing else in it.
+    function test_assets_are_counted_apart() public {
         vm.startPrank(alice);
-        bridge.depositETH{value: TVL_CAP}(TVL_CAP);
-        vm.expectRevert(KnomosisBridge.TvlCapReached.selector);
+        bridge.depositETH{value: LIMIT}(LIMIT);
+        vm.expectRevert(abi.encodeWithSelector(KnomosisBridge.LimitReached.selector, LIMIT));
         bridge.depositETH{value: 1}(1);
+        bridge.depositERC20(TOKEN_ID, token, LIMIT, 0);
+        assertEq(bridge.lockedOf(0), LIMIT);
+        assertEq(bridge.lockedOf(TOKEN_ID), LIMIT);
+    }
+
+    /// @notice At every step of the schedule the limit is what the
+    ///         constructor said, a deposit up to it is taken, and one wei
+    ///         more is not.
+    function testFuzz_the_limit_rises_with_each_block(uint64 start, uint64 perBlock, uint32 blocks)
+        public
+    {
+        KnomosisBridge.ConstructorArgs memory args = bridgeArgs();
+        args.ethLimit =
+            KnomosisBridge.Limit({start: uint128(start) + 1, perBlock: uint128(perBlock) + 1});
+        bridge = new KnomosisBridge(args);
+        uint256 limit = uint256(start) + 1;
+        assertEq(bridge.limitOf(0), limit);
+        _fill(limit);
+        vm.roll(block.number + blocks);
+        assertEq(bridge.limitOf(0), limit + uint256(blocks) * (uint256(perBlock) + 1));
+        limit = bridge.limitOf(0);
+        if (blocks != 0) _fill(limit);
+        vm.roll(block.number + 1);
+        assertEq(bridge.limitOf(0), limit + perBlock + 1);
+        _fill(limit + perBlock + 1);
+    }
+
+    /// @notice Deposit what is left up to `limit`, and find no room after it.
+    function _fill(uint256 limit) private {
+        uint256 amount = limit - bridge.lockedOf(0);
+        vm.deal(alice, amount + 1);
+        vm.startPrank(alice);
+        vm.expectRevert(abi.encodeWithSelector(KnomosisBridge.LimitReached.selector, limit));
+        bridge.depositETH{value: amount + 1}(amount + 1);
+        bridge.depositETH{value: amount}(amount);
+        vm.expectRevert(abi.encodeWithSelector(KnomosisBridge.LimitReached.selector, limit));
+        bridge.depositETH{value: 1}(1);
+        vm.stopPrank();
+    }
+
+    /// @notice The steepest schedule stays below 2^192 for as long as block
+    ///         numbers fit in 63 bits.
+    function test_no_schedule_overflows() public {
+        KnomosisBridge.ConstructorArgs memory args = bridgeArgs();
+        args.ethLimit =
+            KnomosisBridge.Limit({start: type(uint128).max, perBlock: type(uint128).max});
+        bridge = new KnomosisBridge(args);
+        vm.roll(2 ** 63 - 1);
+        assertLt(bridge.limitOf(0), 2 ** 192);
+    }
+
+    function test_every_token_has_a_limit() public {
+        KnomosisBridge.ConstructorArgs memory args = bridgeArgs();
+        args.erc20ResourceIds = new uint64[](1);
+        args.erc20ResourceIds[0] = TOKEN_ID;
+        args.erc20TokenAddrs = new address[](1);
+        args.erc20TokenAddrs[0] = address(token);
+        vm.expectRevert(KnomosisBridge.UnsupportedResource.selector);
+        new KnomosisBridge(args);
     }
 
     function test_a_deposit_of_a_token() public {
         vm.prank(alice);
         bridge.depositERC20(TOKEN_ID, token, 100 ether, 0);
         assertEq(token.balanceOf(address(bridge)), 100 ether);
-        assertEq(bridge.totalLockedValue(), 100 ether);
+        assertEq(bridge.lockedOf(TOKEN_ID), 100 ether);
         assertEq(bridge.depositNonce(alice), 1);
     }
 
