@@ -257,7 +257,8 @@ runtime/
 │   │   └── main.rs                  — the command line
 │   └── tests/
 │       ├── inbox_log.rs             — held to `inbox_log.json`
-│       ├── live_l1.rs               — a seat on real contracts, on `anvil`
+│       ├── live_l1.rs               — two sequencers on real contracts, on `anvil`
+│       ├── live_sequencers.rs       — three dishonest ones there, then none
 │       ├── poster.rs                — what is sent, and when
 │       ├── relayer.rs               — which actions a relayer sends
 │       └── production_kernel.rs     — a user who arrives through L1 alone

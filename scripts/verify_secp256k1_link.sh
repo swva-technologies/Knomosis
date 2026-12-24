@@ -186,7 +186,7 @@ log "running the over-the-wire Lean budget test against ${PRODUCTION_BIN} ..."
     cargo test -p knomosis-l1 --test production_kernel )
 log "InsufficientBudget is exercised over the wire, by Lean."
 
-# The same binary behind a sequencer's seat, on deployed contracts.
+# The same binary behind sequencers' seats, on deployed contracts.
 KNOMOSIS_PRODUCTION_BINARY="${PRODUCTION_BIN}" ./scripts/verify_posting.sh
 
 log "PASSED — secp256k1 verifier links; verify-check flips fallback(1) -> production(0)."

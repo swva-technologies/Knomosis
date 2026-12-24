@@ -61,8 +61,9 @@ pub(crate) struct Node {
     pub(crate) peers: SocketAddr,
 }
 
-/// Start the host on a new log in `dir`, with its L1 socket at `socket`.
-pub(crate) fn start(binary: &Path, dir: &Path, socket: &Path) -> Node {
+/// Start the host on a new log in `dir`, with its L1 socket in it too, as
+/// `l1.sock`.
+pub(crate) fn start(binary: &Path, dir: &Path) -> Node {
     let handler = HandlerConfig::default();
     let told = Arc::clone(&handler.peers);
     let kernel = PersistentKernel::start(
@@ -72,7 +73,7 @@ pub(crate) fn start(binary: &Path, dir: &Path, socket: &Path) -> Node {
     )
     .expect("kernel starts");
     let process = kernel.process();
-    let l1 = L1Socket::bind(socket).unwrap();
+    let l1 = L1Socket::bind(&dir.join("l1.sock")).unwrap();
     let serving = (Arc::clone(&process), Arc::clone(&told));
     std::thread::spawn(move || l1.serve(&serving.0, &serving.1));
     let any = "127.0.0.1:0".parse().unwrap();
@@ -105,13 +106,13 @@ pub(crate) fn replace_key(account: u64, key: &[u8]) -> Vec<u8> {
 }
 
 /// `freezeResource 0`, which nothing but the signature and the budget can
-/// stop, signed by [`ACCOUNT`].
-pub(crate) fn freeze(key: &ActionKey, nonce: u128) -> Vec<u8> {
+/// stop, signed by an account.
+pub(crate) fn freeze(key: &ActionKey, account: u64, nonce: u128) -> Vec<u8> {
     let action = Action::FreezeResource { r: 0 };
-    let input = signing_input(&action, ACCOUNT, nonce, Limits::NONE, &[]).unwrap();
+    let input = signing_input(&action, account, nonce, Limits::NONE, &[]).unwrap();
     encode_signed_action(
         &action,
-        ACCOUNT,
+        account,
         nonce,
         Limits::NONE,
         &key.sign_keccak256(&input),

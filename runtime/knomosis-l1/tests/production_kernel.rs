@@ -111,7 +111,7 @@ fn keys_and_budget_come_from_l1() {
     };
     let dir = tempfile::tempdir().unwrap();
     let socket = dir.path().join("l1.sock");
-    let node = start(&binary, dir.path(), &socket);
+    let node = start(&binary, dir.path());
     let (process, addr) = (node.process, node.clients);
     let events = EventListener::bind("127.0.0.1:0".parse().unwrap()).unwrap();
     let events_addr = events.local_addr().unwrap();
@@ -148,7 +148,10 @@ fn keys_and_budget_come_from_l1() {
     }));
 
     // Nothing is open before L1 says so.
-    assert_eq!(submit(addr, &freeze(&key, 0)), (3, "NoTurnOpen".to_owned()));
+    assert_eq!(
+        submit(addr, &freeze(&key, ACCOUNT, 0)),
+        (3, "NoTurnOpen".to_owned())
+    );
     let source = common::serve(&chain, dir.path());
     let poster = Poster::new(seat);
     std::thread::spawn(move || follow(&source, &socket, Duration::from_millis(50), Some(poster)));
@@ -166,25 +169,28 @@ fn keys_and_budget_come_from_l1() {
         }
     };
 
-    assert_eq!(submit_when_open(addr, &freeze(&key, 0)), no_key);
+    assert_eq!(submit_when_open(addr, &freeze(&key, ACCOUNT, 0)), no_key);
     open(3);
-    assert_eq!(submit_when_open(addr, &freeze(&key, 0)), no_budget);
+    assert_eq!(submit_when_open(addr, &freeze(&key, ACCOUNT, 0)), no_budget);
     open(4);
     // They go behind the inbox's part of the turn, into its second eight slots.
     for (nonce, seq) in [(0, 4 * TURN_SLOTS + 9), (1, 4 * TURN_SLOTS + 10)] {
         let accepted = (0, seq.to_string());
-        assert_eq!(submit_when_open(addr, &freeze(&key, nonce)), accepted);
+        assert_eq!(
+            submit_when_open(addr, &freeze(&key, ACCOUNT, nonce)),
+            accepted
+        );
     }
     assert_eq!(
-        submit_when_open(addr, &freeze(&key, 0)),
+        submit_when_open(addr, &freeze(&key, ACCOUNT, 0)),
         refused("NonceSpent")
     );
     let other = ActionKey::from_private_bytes(&[0x43; 32]).unwrap();
-    assert_eq!(submit_when_open(addr, &freeze(&other, 2)), no_key);
+    assert_eq!(submit_when_open(addr, &freeze(&other, ACCOUNT, 2)), no_key);
     // The empty key ends the account's signatures, though it has budget
     // left, and its queued transfer behind that still runs.
     open(5);
-    assert_eq!(submit_when_open(addr, &freeze(&key, 2)), no_key);
+    assert_eq!(submit_when_open(addr, &freeze(&key, ACCOUNT, 2)), no_key);
     let second = 5 * TURN_SLOTS + 1;
     assert_ne!(root(second), root(second + 1));
 

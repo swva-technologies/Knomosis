@@ -216,9 +216,22 @@ the holder knows how many it gave.
 
 The figures come from 200,000 simulated arrivals.
 
-**The bound SQ.5 tests.**  An honest action sent to the queue runs within
-19 minutes, plus one turn for every 104 slots queued before it, whatever
-sequencers do.
+**The bounds.**  Whatever sequencers do:
+
+- An action sent to the queue runs within 19 minutes, plus one turn for
+  every 104 slots queued before it.
+- A signed action that an honest node relays (section 9) runs within 19
+  minutes of the moment that the node knows it was missed.  That is when the
+  next turn opens, or, if the holder promised it, when the turn closes
+  without a posting, five minutes later.  Counted in turns, it runs four
+  turns after the one it was handed in, or five after a broken promise.  A
+  full lane adds a turn for every blob in it.
+
+`runtime/knomosis-l1/tests/live_sequencers.rs` holds the real contracts and
+the real ledger to them, with one sequencer that is silent, one that leaves
+some people out and one that promises and never posts.  The last loses its
+bond.  Then all three stop, and the chain goes on with relayed batches and
+the queue.
 
 ## 8. Lean
 

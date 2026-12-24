@@ -15,11 +15,11 @@
       "**/*.rs"
     ],
     "digest_algorithm": "sha256",
-    "source_digest": "760c869acc20a7f4fcc521800f91619b5d664fe9f62071abd11933df8a8b84d0"
+    "source_digest": "10cc838210cd8d17e17409b25df5ee40c54744c461c667908bb6ce174c208067"
   },
   "summary": {
-    "module_count": 171,
-    "declaration_count": 3760
+    "module_count": 173,
+    "declaration_count": 3796
   },
   "modules": [
     {
@@ -61,6 +61,7 @@
             "TOPICS",
             "Word",
             "action",
+            "deposit",
             "entry",
             "event",
             "len",
@@ -1680,6 +1681,7 @@
           "called": [
             "Fixture",
             "bytes",
+            "join",
             "path"
           ]
         },
@@ -1907,6 +1909,7 @@
             "entries",
             "header",
             "identifier",
+            "join",
             "len",
             "path",
             "signer",
@@ -2857,6 +2860,7 @@
             "drop",
             "flag",
             "flags",
+            "join",
             "kernel",
             "max",
             "old_state_roots",
@@ -2903,6 +2907,7 @@
             "len",
             "payload",
             "posted",
+            "relayed",
             "request",
             "stop",
             "turn"
@@ -4576,6 +4581,7 @@
           "name": "resolve_unix_socket_path",
           "line": 403,
           "called": [
+            "join",
             "path"
           ]
         },
@@ -4975,6 +4981,7 @@
           "name": "save_load_round_trip",
           "line": 845,
           "called": [
+            "join",
             "make_report",
             "path",
             "report",
@@ -4988,6 +4995,7 @@
           "called": [
             "_",
             "entries",
+            "join",
             "len",
             "make_report",
             "path",
@@ -5024,6 +5032,7 @@
           "line": 909,
           "called": [
             "Err",
+            "join",
             "make_report",
             "path",
             "report",
@@ -5036,6 +5045,7 @@
           "line": 921,
           "called": [
             "Err",
+            "join",
             "path"
           ]
         },
@@ -5054,6 +5064,7 @@
           "line": 949,
           "called": [
             "Err",
+            "join",
             "json",
             "path"
           ]
@@ -5064,6 +5075,7 @@
           "line": 997,
           "called": [
             "Err",
+            "join",
             "json",
             "path"
           ]
@@ -5074,6 +5086,7 @@
           "line": 1044,
           "called": [
             "Err",
+            "join",
             "json",
             "path"
           ]
@@ -5084,6 +5097,7 @@
           "line": 1095,
           "called": [
             "Err",
+            "join",
             "make_report",
             "path",
             "report",
@@ -5097,6 +5111,7 @@
           "line": 1118,
           "called": [
             "Err",
+            "join",
             "make_report",
             "path",
             "report",
@@ -5109,6 +5124,7 @@
           "line": 1136,
           "called": [
             "Err",
+            "join",
             "make_report",
             "path",
             "report",
@@ -5121,6 +5137,7 @@
           "line": 1155,
           "called": [
             "Err",
+            "join",
             "json",
             "path"
           ]
@@ -5196,6 +5213,7 @@
           "name": "legacy_baseline_without_emit_hints_loads_as_false",
           "line": 1319,
           "called": [
+            "join",
             "json",
             "path"
           ]
@@ -5205,6 +5223,7 @@
           "name": "emit_hints_round_trips",
           "line": 1364,
           "called": [
+            "join",
             "make_report",
             "path",
             "report",
@@ -5469,6 +5488,7 @@
             "handle",
             "hinted",
             "histogram",
+            "join",
             "len",
             "load",
             "lock",
@@ -5923,6 +5943,7 @@
             "_",
             "drop",
             "handle",
+            "join",
             "take"
           ]
         },
@@ -5962,6 +5983,7 @@
           "name": "unix_spawn_and_stop",
           "line": 276,
           "called": [
+            "join",
             "path",
             "server",
             "stop",
@@ -6008,6 +6030,7 @@
             "fixture",
             "generate",
             "histogram",
+            "join",
             "path",
             "run",
             "server",
@@ -6105,6 +6128,7 @@
             "generate",
             "histogram",
             "identifier",
+            "join",
             "max",
             "path",
             "persistent",
@@ -6212,6 +6236,7 @@
             "fixture",
             "generate",
             "handle",
+            "join",
             "len",
             "push",
             "run",
@@ -6232,6 +6257,7 @@
             "fixture",
             "generate",
             "handle",
+            "join",
             "max",
             "push",
             "run",
@@ -7059,6 +7085,7 @@
           "line": 40,
           "called": [
             "_",
+            "join",
             "start"
           ]
         },
@@ -7086,6 +7113,7 @@
           "name": "locate_returns_some_when_present",
           "line": 77,
           "called": [
+            "join",
             "locate_cross_stack_dir",
             "path"
           ]
@@ -7095,6 +7123,7 @@
           "name": "locate_returns_none_when_absent",
           "line": 90,
           "called": [
+            "join",
             "locate_cross_stack_dir",
             "path"
           ]
@@ -7587,6 +7616,7 @@
             "config",
             "cursor",
             "ensure_identifier",
+            "join",
             "path",
             "put",
             "resource",
@@ -7988,6 +8018,7 @@
           "line": 303,
           "called": [
             "Err",
+            "join",
             "path",
             "r",
             "report",
@@ -8074,6 +8105,7 @@
             "drop",
             "fixture",
             "handle",
+            "join",
             "max_opt",
             "merge",
             "min_opt",
@@ -8188,6 +8220,7 @@
           "line": 293,
           "called": [
             "_",
+            "join",
             "state",
             "take"
           ]
@@ -8380,6 +8413,7 @@
             "EXEMPT_PATHS",
             "_",
             "is_empty",
+            "join",
             "rest"
           ]
         },
@@ -8471,6 +8505,7 @@
           "name": "write_secure",
           "line": 317,
           "called": [
+            "join",
             "path",
             "unix"
           ]
@@ -8481,6 +8516,7 @@
           "line": 328,
           "called": [
             "Auth",
+            "join",
             "path",
             "write_secure"
           ]
@@ -8504,6 +8540,7 @@
           "line": 353,
           "called": [
             "Err",
+            "join",
             "path"
           ]
         },
@@ -9138,6 +9175,7 @@
             "flag",
             "is_empty",
             "is_valid_origin",
+            "join",
             "ok",
             "push",
             "trimmed"
@@ -9833,6 +9871,7 @@
             "_",
             "handle",
             "host",
+            "join",
             "stop",
             "take"
           ]
@@ -9862,6 +9901,7 @@
             "entry",
             "events",
             "host",
+            "join",
             "len",
             "log",
             "open",
@@ -11142,6 +11182,7 @@
             "config",
             "end",
             "index",
+            "live",
             "request",
             "run_one_stream",
             "state",
@@ -12630,6 +12671,7 @@
             "handle",
             "identifier",
             "index",
+            "join",
             "load",
             "name",
             "register_shutdown_signals",
@@ -12828,6 +12870,7 @@
           "name": "at",
           "line": 377,
           "called": [
+            "join",
             "name"
           ]
         },
@@ -12837,6 +12880,7 @@
           "line": 387,
           "called": [
             "at",
+            "join",
             "ok",
             "openssl"
           ]
@@ -12850,6 +12894,7 @@
             "Config",
             "TOKEN",
             "config",
+            "join",
             "unix"
           ]
         },
@@ -12877,6 +12922,7 @@
           "called": [
             "_",
             "handle",
+            "join",
             "take"
           ]
         },
@@ -12955,6 +13001,7 @@
             "as_bytes",
             "drop",
             "gen_pki",
+            "join",
             "make_state",
             "path",
             "request",
@@ -12975,6 +13022,7 @@
             "conn",
             "drop",
             "gen_pki",
+            "join",
             "make_state",
             "name",
             "ok",
@@ -12997,6 +13045,7 @@
             "drop",
             "find",
             "gen_pki",
+            "join",
             "make_state",
             "path",
             "request",
@@ -13020,6 +13069,7 @@
             "at",
             "drop",
             "gen_pki",
+            "join",
             "make_state",
             "path",
             "request",
@@ -13040,6 +13090,7 @@
             "at",
             "drop",
             "gen_pki",
+            "join",
             "make_crl_revoking_client",
             "make_state",
             "path",
@@ -13056,6 +13107,7 @@
           "line": 938,
           "called": [
             "at",
+            "join",
             "openssl"
           ]
         },
@@ -13068,6 +13120,7 @@
             "TlsConfig",
             "build_server_config",
             "gen_pki",
+            "join",
             "lock",
             "path",
             "reload_server_config",
@@ -13083,6 +13136,7 @@
             "addr",
             "drop",
             "gen_pki",
+            "join",
             "make_state",
             "path",
             "reload_server_config",
@@ -13215,6 +13269,7 @@
             "StorageSnapshot",
             "cells",
             "cursor",
+            "live",
             "seq"
           ]
         },
@@ -13257,7 +13312,8 @@
             "_",
             "cells",
             "cursor",
-            "key"
+            "key",
+            "live"
           ]
         },
         {
@@ -13269,6 +13325,7 @@
             "cells",
             "extend",
             "key",
+            "live",
             "marks",
             "seq"
           ]
@@ -13289,7 +13346,8 @@
             "Live",
             "StorageSnapshot",
             "confirming",
-            "cursor"
+            "cursor",
+            "live"
           ]
         },
         {
@@ -13308,7 +13366,8 @@
             "Live",
             "StorageSnapshot",
             "confirming",
-            "cursor"
+            "cursor",
+            "live"
           ]
         },
         {
@@ -13337,6 +13396,7 @@
           "called": [
             "Marks",
             "cursor",
+            "live",
             "max",
             "seq"
           ]
@@ -13351,6 +13411,7 @@
             "_",
             "cursor",
             "key",
+            "live",
             "note",
             "seq"
           ]
@@ -13380,6 +13441,7 @@
             "_",
             "cursor",
             "key",
+            "live",
             "note",
             "seq"
           ]
@@ -13394,6 +13456,7 @@
             "_",
             "cells",
             "key",
+            "live",
             "over",
             "range"
           ]
@@ -13410,6 +13473,7 @@
             "cells",
             "from",
             "len",
+            "live",
             "over",
             "saturating_add"
           ]
@@ -13480,6 +13544,7 @@
           "called": [
             "Live",
             "SqliteStorage",
+            "live",
             "open_turn",
             "storage"
           ]
@@ -13496,6 +13561,7 @@
           "line": 314,
           "called": [
             "SqliteStorage",
+            "live",
             "marks",
             "open_turn",
             "storage"
@@ -13554,6 +13620,7 @@
             "_",
             "cursor",
             "drop",
+            "live",
             "lock",
             "marks",
             "read_events",
@@ -13567,6 +13634,7 @@
           "called": [
             "Live",
             "drop",
+            "live",
             "lock",
             "seen"
           ]
@@ -13602,6 +13670,7 @@
             "host",
             "is_empty",
             "leads_to",
+            "live",
             "load",
             "lock",
             "marks",
@@ -13631,6 +13700,7 @@
             "cursor",
             "cursor_of",
             "len",
+            "live",
             "lock",
             "next",
             "prune",
@@ -13645,7 +13715,8 @@
           "line": 485,
           "called": [
             "Live",
-            "_"
+            "_",
+            "live"
           ]
         },
         {
@@ -13677,6 +13748,7 @@
             "decode_event",
             "event",
             "events",
+            "live",
             "seq",
             "source",
             "stage_entry"
@@ -13752,6 +13824,7 @@
           "line": 558,
           "called": [
             "index",
+            "join",
             "path",
             "storage"
           ]
@@ -13887,6 +13960,7 @@
             "host",
             "is_empty",
             "key",
+            "live",
             "lock",
             "marks",
             "range",
@@ -14330,6 +14404,7 @@
             "_",
             "addr",
             "change",
+            "join",
             "log",
             "take"
           ]
@@ -15066,6 +15141,7 @@
             "Index",
             "SqliteStorage",
             "cells",
+            "join",
             "key",
             "path",
             "put",
@@ -16398,6 +16474,7 @@
             "accepted",
             "addr",
             "handle",
+            "join",
             "listener",
             "load",
             "local_addr",
@@ -16442,6 +16519,7 @@
           "called": [
             "_",
             "handle",
+            "join",
             "stop",
             "take"
           ]
@@ -16522,6 +16600,7 @@
             "Err",
             "host",
             "in_flight",
+            "join",
             "pool",
             "pool_for",
             "submit"
@@ -16990,6 +17069,7 @@
             "SqliteStorage",
             "cursor",
             "ensure_identifier",
+            "join",
             "path",
             "put",
             "to_be_bytes"
@@ -17055,6 +17135,7 @@
             "events",
             "host",
             "indexer",
+            "join",
             "read",
             "sample",
             "send",
@@ -17069,6 +17150,7 @@
             "_",
             "accepted",
             "listener",
+            "live",
             "local_addr",
             "readyz",
             "state"
@@ -17083,6 +17165,7 @@
             "_",
             "accepted",
             "listener",
+            "live",
             "local_addr",
             "readyz",
             "state"
@@ -17096,6 +17179,7 @@
             "body",
             "drop",
             "listener",
+            "live",
             "local_addr",
             "readyz",
             "state"
@@ -17164,7 +17248,8 @@
           "name": "locate_fixture",
           "line": 66,
           "called": [
-            "fixture"
+            "fixture",
+            "join"
           ]
         },
         {
@@ -17276,6 +17361,7 @@
           "called": [
             "_",
             "handle",
+            "join",
             "state",
             "take"
           ]
@@ -17351,6 +17437,7 @@
             "config",
             "dev",
             "ensure_identifier",
+            "join",
             "parse",
             "path",
             "put",
@@ -17563,6 +17650,7 @@
             "balances",
             "commit",
             "get",
+            "join",
             "json",
             "len",
             "load",
@@ -17630,6 +17718,7 @@
           "called": [
             "_",
             "handle",
+            "join",
             "stop",
             "take"
           ]
@@ -17942,6 +18031,7 @@
             "AppState",
             "_",
             "handle",
+            "join",
             "state"
           ]
         },
@@ -17979,6 +18069,7 @@
             "AppState",
             "TEST_TOKEN",
             "dev",
+            "join",
             "parse",
             "path",
             "tls",
@@ -18075,6 +18166,7 @@
             "addr",
             "client",
             "handle",
+            "join",
             "push",
             "start_gateway",
             "state",
@@ -18108,7 +18200,8 @@
           "name": "validate",
           "line": 74,
           "called": [
-            "is_empty"
+            "is_empty",
+            "join"
           ]
         }
       ]
@@ -19900,6 +19993,7 @@
             "flush",
             "from",
             "len",
+            "live",
             "log",
             "min",
             "next",
@@ -20196,7 +20290,8 @@
             "source",
             "stream",
             "tell",
-            "turn"
+            "turn",
+            "turns"
           ]
         },
         {
@@ -22768,6 +22863,7 @@
             "PersistentKernel",
             "as_str",
             "flag",
+            "join",
             "kernel",
             "path",
             "peers",
@@ -23292,6 +23388,7 @@
             "dispatch",
             "drop",
             "handle",
+            "join",
             "load",
             "max",
             "name",
@@ -23398,6 +23495,7 @@
             "bounded_connection_timeout",
             "config",
             "conn",
+            "enter",
             "handle",
             "handle_connection",
             "name",
@@ -23543,6 +23641,7 @@
             "bounded_connection_timeout",
             "config",
             "conn",
+            "enter",
             "handle",
             "handle_connection",
             "name",
@@ -23703,6 +23802,7 @@
             "bounded_connection_timeout",
             "config",
             "conn",
+            "enter",
             "handle",
             "handle_connection",
             "name",
@@ -23879,6 +23979,7 @@
           "line": 347,
           "called": [
             "args",
+            "join",
             "path",
             "unix"
           ]
@@ -23890,6 +23991,7 @@
           "called": [
             "Config",
             "binary",
+            "join",
             "l1_socket",
             "parse",
             "unix"
@@ -24322,6 +24424,7 @@
             "PromisesRequest",
             "from",
             "is_empty",
+            "join",
             "peers",
             "promise",
             "promised",
@@ -24778,6 +24881,7 @@
             "bytes",
             "drain_one",
             "drop",
+            "join",
             "len",
             "load",
             "payload",
@@ -24798,6 +24902,7 @@
             "count",
             "drain_one",
             "drop",
+            "join",
             "load",
             "push",
             "queue",
@@ -24900,6 +25005,7 @@
             "LEGACY_SIGNER_HINT",
             "_",
             "fair",
+            "join",
             "lock",
             "try_next",
             "try_submit"
@@ -24913,6 +25019,7 @@
             "LEGACY_SIGNER_HINT",
             "_",
             "fair",
+            "join",
             "next",
             "payload",
             "req",
@@ -24937,6 +25044,7 @@
           "line": 1018,
           "called": [
             "fair",
+            "join",
             "next",
             "start",
             "wake_all"
@@ -24964,6 +25072,7 @@
             "_",
             "close",
             "fair",
+            "join",
             "push",
             "try_next",
             "try_submit"
@@ -25020,6 +25129,7 @@
             "_",
             "expected",
             "fair",
+            "join",
             "load",
             "lock",
             "next",
@@ -25040,6 +25150,7 @@
             "LEGACY_SIGNER_HINT",
             "_",
             "fair",
+            "join",
             "load",
             "small",
             "try_next",
@@ -25118,6 +25229,7 @@
           "called": [
             "_",
             "assign_conn_id",
+            "join",
             "len",
             "push",
             "seq"
@@ -25205,6 +25317,7 @@
             "handle",
             "handler",
             "identifier",
+            "join",
             "kernel",
             "listener",
             "local_addr",
@@ -25497,6 +25610,7 @@
             "encode_frame",
             "flush",
             "frame",
+            "join",
             "kernel",
             "len",
             "listener",
@@ -25521,6 +25635,7 @@
             "encode_frame",
             "flush",
             "frame",
+            "join",
             "kernel",
             "listener",
             "local_addr",
@@ -25540,6 +25655,7 @@
           "called": [
             "build",
             "flush",
+            "join",
             "kernel",
             "listener",
             "local_addr",
@@ -25562,6 +25678,7 @@
             "encode_frame",
             "flush",
             "frame",
+            "join",
             "kernel",
             "listener",
             "local_addr",
@@ -26220,6 +26337,7 @@
           "line": 226,
           "called": [
             "handle",
+            "join",
             "stop"
           ]
         },
@@ -26297,6 +26415,7 @@
           "called": [
             "addr",
             "handle",
+            "join",
             "join_server",
             "lock",
             "ok",
@@ -26315,6 +26434,7 @@
             "_",
             "addr",
             "handle",
+            "join",
             "join_server",
             "kernel",
             "push",
@@ -26450,6 +26570,7 @@
             "_",
             "drop",
             "fair",
+            "join",
             "next",
             "push",
             "start",
@@ -26464,6 +26585,7 @@
             "LEGACY_SIGNER_HINT",
             "_",
             "fair",
+            "join",
             "load",
             "push",
             "stats",
@@ -26593,6 +26715,7 @@
           "line": 61,
           "called": [
             "handle",
+            "join",
             "stop"
           ]
         },
@@ -26711,6 +26834,7 @@
             "build",
             "handle",
             "handler",
+            "join",
             "join_server",
             "kernel",
             "len",
@@ -26889,6 +27013,7 @@
             "handle",
             "handler",
             "is_empty",
+            "join",
             "join_server",
             "kernel",
             "listener",
@@ -26912,6 +27037,7 @@
             "_",
             "addr",
             "build",
+            "join",
             "kernel",
             "len",
             "listener",
@@ -27034,6 +27160,7 @@
           "line": 57,
           "called": [
             "handle",
+            "join",
             "stop"
           ]
         },
@@ -27045,6 +27172,7 @@
             "build",
             "handle",
             "handler",
+            "join",
             "join_server",
             "kernel",
             "max_queue_depth",
@@ -27063,6 +27191,7 @@
           "name": "unix_socket_has_mode_0600",
           "line": 97,
           "called": [
+            "join",
             "path"
           ]
         },
@@ -27072,6 +27201,7 @@
           "line": 110,
           "called": [
             "drop",
+            "join",
             "path"
           ]
         },
@@ -27082,6 +27212,7 @@
           "called": [
             "Err",
             "_",
+            "join",
             "path"
           ]
         },
@@ -27092,6 +27223,7 @@
           "called": [
             "build",
             "handle",
+            "join",
             "join_server",
             "kernel",
             "parse_response",
@@ -27113,6 +27245,7 @@
             "_",
             "build",
             "handle",
+            "join",
             "join_server",
             "kernel",
             "max_queue_depth",
@@ -27133,6 +27266,7 @@
           "called": [
             "build",
             "handle",
+            "join",
             "join_server",
             "kernel",
             "max_queue_depth",
@@ -27300,6 +27434,7 @@
           "line": 80,
           "called": [
             "handle",
+            "join",
             "stop"
           ]
         },
@@ -27571,6 +27706,7 @@
             "caps",
             "encode_hinted_frame",
             "flush",
+            "join",
             "join_server",
             "kernel",
             "len",
@@ -27748,7 +27884,9 @@
           "kind": "fn",
           "name": "locate_knomosis_binary",
           "line": 23,
-          "called": []
+          "called": [
+            "join"
+          ]
         },
         {
           "kind": "fn",
@@ -27765,6 +27903,7 @@
           "called": [
             "_",
             "args",
+            "join",
             "path",
             "start",
             "wait"
@@ -27822,6 +27961,7 @@
           "line": 64,
           "called": [
             "handle",
+            "join",
             "stop"
           ]
         },
@@ -27987,6 +28127,7 @@
             "addr",
             "as_bytes",
             "handle",
+            "join",
             "join_server",
             "lock",
             "push",
@@ -30753,6 +30894,7 @@
             "RESOURCE_ID_ETH",
             "actor",
             "amount",
+            "deposit",
             "poster",
             "resource",
             "signer",
@@ -31066,6 +31208,7 @@
             "apply_batch",
             "cursor",
             "events",
+            "join",
             "path",
             "resource"
           ]
@@ -31193,6 +31336,7 @@
           "line": 675,
           "called": [
             "Err",
+            "join",
             "path",
             "put"
           ]
@@ -31753,6 +31897,7 @@
             "_",
             "amount",
             "apply_batch",
+            "join",
             "push",
             "read_budget",
             "signer",
@@ -31768,6 +31913,7 @@
             "_",
             "amount",
             "apply_batch",
+            "join",
             "push",
             "read_budget",
             "signer",
@@ -31783,6 +31929,7 @@
             "_",
             "amount",
             "apply_batch",
+            "join",
             "push",
             "read_budget",
             "seq",
@@ -31804,6 +31951,7 @@
             "_",
             "budget_key",
             "commit",
+            "join",
             "put",
             "read_budget",
             "send",
@@ -31927,7 +32075,8 @@
           "name": "locate_fixture",
           "line": 66,
           "called": [
-            "fixture"
+            "fixture",
+            "join"
           ]
         },
         {
@@ -32016,6 +32165,7 @@
             "from",
             "host",
             "indexer",
+            "join",
             "listener",
             "local_addr",
             "stream",
@@ -32315,6 +32465,7 @@
             "cursor",
             "get",
             "indexer",
+            "join",
             "path",
             "resource",
             "storage",
@@ -32414,7 +32565,9 @@
           "kind": "fn",
           "name": "oracle_path",
           "line": 19,
-          "called": []
+          "called": [
+            "join"
+          ]
         },
         {
           "kind": "struct",
@@ -32749,6 +32902,7 @@
             "event",
             "events",
             "indexer",
+            "join",
             "path",
             "seq",
             "storage"
@@ -32825,6 +32979,7 @@
             "SqliteStorage",
             "balance_key",
             "budget_key",
+            "join",
             "path",
             "put",
             "to_be_bytes"
@@ -33826,6 +33981,7 @@
             "entries",
             "fees",
             "posted",
+            "relayed",
             "stop",
             "turn"
           ]
@@ -33860,6 +34016,7 @@
             "posted",
             "poster",
             "push",
+            "relayed",
             "slots",
             "stop",
             "to_be_bytes",
@@ -34335,6 +34492,7 @@
             "FRAME",
             "KernelProcess",
             "flag",
+            "join",
             "path",
             "replace"
           ]
@@ -34343,7 +34501,9 @@
           "kind": "fn",
           "name": "runs",
           "line": 44,
-          "called": []
+          "called": [
+            "join"
+          ]
         },
         {
           "kind": "fn",
@@ -34374,6 +34534,7 @@
             "_",
             "as_str",
             "flag",
+            "join",
             "kernel",
             "path",
             "query",
@@ -34388,6 +34549,7 @@
           "called": [
             "accepted",
             "drop",
+            "join",
             "kernel",
             "path",
             "runs",
@@ -34432,6 +34594,7 @@
             "path",
             "payload",
             "posted",
+            "relayed",
             "runs",
             "stop",
             "submit",
@@ -34458,6 +34621,7 @@
           "called": [
             "Err",
             "MAX_REQUEST_BYTES",
+            "join",
             "kernel",
             "path",
             "start",
@@ -34475,7 +34639,9 @@
           "kind": "fn",
           "name": "binary",
           "line": 25,
-          "called": []
+          "called": [
+            "join"
+          ]
         },
         {
           "kind": "fn",
@@ -34496,6 +34662,7 @@
             "args",
             "as_str",
             "binary",
+            "join",
             "kernel",
             "log",
             "path",
@@ -34524,11 +34691,13 @@
             "entries",
             "fees",
             "follow",
+            "join",
             "kernel",
             "next",
             "path",
             "payload",
             "posted",
+            "relayed",
             "request",
             "stop",
             "text",
@@ -34543,6 +34712,7 @@
             "Err",
             "binary",
             "drop",
+            "join",
             "kernel",
             "log",
             "path",
@@ -34797,6 +34967,7 @@
           "line": 53,
           "called": [
             "Host",
+            "L1",
             "L1Error",
             "Status",
             "Store",
@@ -34970,6 +35141,7 @@
             "pass_on",
             "payload",
             "poster",
+            "relayed",
             "round",
             "settled_before",
             "source",
@@ -35108,6 +35280,7 @@
             "log",
             "open",
             "poster",
+            "relayed",
             "source"
           ]
         },
@@ -35152,6 +35325,7 @@
             "promised",
             "promises",
             "relay",
+            "relayed",
             "seen",
             "settle",
             "source",
@@ -35253,6 +35427,7 @@
             "promised",
             "push",
             "relay",
+            "relayed",
             "relays",
             "request",
             "seen",
@@ -35287,7 +35462,8 @@
             "seen",
             "source",
             "tell",
-            "turn"
+            "turn",
+            "turns"
           ]
         }
       ]
@@ -35593,6 +35769,7 @@
             "push",
             "queue",
             "relay",
+            "relayed",
             "relays",
             "slots",
             "start",
@@ -35701,6 +35878,7 @@
             "L1Error",
             "Rpc",
             "address",
+            "contract",
             "inbox",
             "name",
             "number",
@@ -36266,6 +36444,7 @@
           "name": "PostError",
           "line": 42,
           "called": [
+            "L1",
             "L1Error",
             "ProofError",
             "from"
@@ -36527,6 +36706,7 @@
             "append",
             "bytes",
             "elements",
+            "join",
             "len",
             "open",
             "opening",
@@ -36673,6 +36853,7 @@
             "bytes",
             "elements",
             "forget",
+            "join",
             "len",
             "next",
             "opening",
@@ -37150,6 +37331,7 @@
             "as_bytes",
             "call",
             "client",
+            "join",
             "json",
             "local_addr",
             "push",
@@ -37464,6 +37646,7 @@
             "client",
             "drop",
             "inbox",
+            "join",
             "json",
             "local_addr",
             "lock",
@@ -37513,13 +37696,14 @@
         {
           "kind": "fn",
           "name": "start",
-          "line": 64,
+          "line": 65,
           "called": [
             "Node",
             "binary",
             "build",
             "config",
             "handler",
+            "join",
             "kernel",
             "listener",
             "local_addr",
@@ -37534,7 +37718,7 @@
         {
           "kind": "fn",
           "name": "replace_key",
-          "line": 98,
+          "line": 99,
           "called": [
             "account",
             "key",
@@ -37544,10 +37728,10 @@
         {
           "kind": "fn",
           "name": "freeze",
-          "line": 108,
+          "line": 109,
           "called": [
-            "ACCOUNT",
             "ActionKey",
+            "account",
             "action",
             "encode_signed_action",
             "key",
@@ -37559,7 +37743,7 @@
         {
           "kind": "fn",
           "name": "submit",
-          "line": 122,
+          "line": 123,
           "called": [
             "addr",
             "body",
@@ -37573,7 +37757,7 @@
         {
           "kind": "fn",
           "name": "submit_when_open",
-          "line": 139,
+          "line": 140,
           "called": [
             "addr",
             "answer",
@@ -37637,6 +37821,7 @@
             "Value",
             "as_str",
             "call",
+            "join",
             "json",
             "logs",
             "name",
@@ -37857,6 +38042,7 @@
             "holder",
             "host",
             "is_empty",
+            "join",
             "kernel",
             "lock",
             "logs",
@@ -37870,6 +38056,7 @@
             "poster",
             "posting",
             "push",
+            "relayed",
             "seat",
             "seen",
             "send",
@@ -37950,56 +38137,32 @@
       ]
     },
     {
-      "module": "runtime::knomosis-l1::tests::live_l1",
-      "path": "runtime/knomosis-l1/tests/live_l1.rs",
-      "declaration_count": 9,
+      "module": "runtime::knomosis-l1::tests::live::mod",
+      "path": "runtime/knomosis-l1/tests/live/mod.rs",
+      "declaration_count": 25,
       "declarations": [
-        {
-          "kind": "mod",
-          "name": "host",
-          "line": 24,
-          "called": [
-            "ACCOUNT",
-            "Address",
-            "Beacon",
-            "EventsRequest",
-            "Inbox",
-            "L1Error",
-            "Node",
-            "PERIOD_TURNS",
-            "Rpc",
-            "SLOT_BYTES",
-            "Source",
-            "TURN_BLOCKS",
-            "TURN_SLOTS",
-            "Value",
-            "call_data",
-            "follow",
-            "freeze",
-            "json",
-            "production_binary",
-            "replace_key",
-            "start",
-            "submit_when_open",
-            "word"
-          ]
-        },
         {
           "kind": "const",
           "name": "NODE",
-          "line": 45,
+          "line": 26,
           "called": []
         },
         {
           "kind": "const",
           "name": "ETHER",
-          "line": 48,
+          "line": 29,
+          "called": []
+        },
+        {
+          "kind": "const",
+          "name": "POLL",
+          "line": 32,
           "called": []
         },
         {
           "kind": "fn",
           "name": "hex",
-          "line": 50,
+          "line": 34,
           "called": [
             "bytes"
           ]
@@ -38007,7 +38170,7 @@
         {
           "kind": "fn",
           "name": "tell",
-          "line": 56,
+          "line": 40,
           "called": [
             "Err",
             "Rpc",
@@ -38020,7 +38183,7 @@
         {
           "kind": "fn",
           "name": "send",
-          "line": 65,
+          "line": 49,
           "called": [
             "Address",
             "ETHER",
@@ -38040,7 +38203,7 @@
         {
           "kind": "fn",
           "name": "beacon",
-          "line": 82,
+          "line": 69,
           "called": [
             "Beacon",
             "NODE",
@@ -38062,45 +38225,280 @@
         {
           "kind": "fn",
           "name": "wait_for",
-          "line": 106,
+          "line": 93,
           "called": []
         },
         {
           "kind": "fn",
-          "name": "sequencers_take_turns",
-          "line": 116,
+          "name": "number",
+          "line": 102,
           "called": [
-            "ACCOUNT",
+            "to_le_bytes"
+          ]
+        },
+        {
+          "kind": "fn",
+          "name": "start_of",
+          "line": 107,
+          "called": [
+            "TURN_SLOTS",
+            "turn"
+          ]
+        },
+        {
+          "kind": "struct",
+          "name": "L1",
+          "line": 112,
+          "called": [
+            "Address",
+            "Beacon",
+            "Inbox",
+            "Rpc",
+            "Value",
+            "address",
+            "beacon",
+            "inbox",
+            "node"
+          ]
+        },
+        {
+          "kind": "impl",
+          "name": "L1",
+          "line": 120,
+          "called": []
+        },
+        {
+          "kind": "fn",
+          "name": "open",
+          "line": 123,
+          "called": [
+            "Address",
+            "NODE",
+            "Value",
+            "address",
+            "as_str",
+            "at",
+            "beacon",
+            "inbox",
+            "node",
+            "path"
+          ]
+        },
+        {
+          "kind": "fn",
+          "name": "contract",
+          "line": 141,
+          "called": [
+            "Value",
+            "name"
+          ]
+        },
+        {
+          "kind": "fn",
+          "name": "tell",
+          "line": 146,
+          "called": [
+            "Value",
+            "node"
+          ]
+        },
+        {
+          "kind": "fn",
+          "name": "mine_to",
+          "line": 152,
+          "called": [
+            "TURN_BLOCKS",
+            "head",
+            "inbox",
+            "json",
+            "min",
+            "saturating_sub",
+            "tell"
+          ]
+        },
+        {
+          "kind": "fn",
+          "name": "send",
+          "line": 162,
+          "called": [
+            "Address",
+            "contract",
+            "from",
+            "node"
+          ]
+        },
+        {
+          "kind": "fn",
+          "name": "impoverish",
+          "line": 167,
+          "called": [
+            "Address",
+            "hex",
+            "json",
+            "tell"
+          ]
+        },
+        {
+          "kind": "fn",
+          "name": "follow",
+          "line": 172,
+          "called": [
+            "NODE",
+            "POLL",
+            "Poster",
+            "Source",
+            "address",
+            "beacon",
+            "inbox",
+            "join",
+            "poster",
+            "promises",
+            "source"
+          ]
+        },
+        {
+          "kind": "fn",
+          "name": "enter",
+          "line": 184,
+          "called": [
+            "Address",
+            "call_data",
+            "place",
+            "send",
+            "word"
+          ]
+        },
+        {
+          "kind": "fn",
+          "name": "announce",
+          "line": 190,
+          "called": [
+            "Address",
+            "as_bytes",
+            "at",
+            "call_data",
+            "extend",
+            "len",
+            "send",
+            "word"
+          ]
+        },
+        {
+          "kind": "fn",
+          "name": "queue",
+          "line": 199,
+          "called": [
+            "Address",
+            "action",
+            "call_data",
+            "enqueue",
+            "extend",
+            "len",
+            "send",
+            "word"
+          ]
+        },
+        {
+          "kind": "fn",
+          "name": "join",
+          "line": 208,
+          "called": [
+            "ActionKey",
+            "Address",
+            "account",
+            "action",
+            "inbox",
+            "key",
+            "public_key_compressed",
+            "queue",
+            "replace_key"
+          ]
+        },
+        {
+          "kind": "fn",
+          "name": "deposit",
+          "line": 215,
+          "called": [
             "Address",
             "ETHER",
-            "NODE",
+            "call_data",
+            "send",
+            "word"
+          ]
+        },
+        {
+          "kind": "fn",
+          "name": "next_base_fee",
+          "line": 226,
+          "called": [
+            "json",
+            "tell"
+          ]
+        }
+      ]
+    },
+    {
+      "module": "runtime::knomosis-l1::tests::live_l1",
+      "path": "runtime/knomosis-l1/tests/live_l1.rs",
+      "declaration_count": 3,
+      "declarations": [
+        {
+          "kind": "mod",
+          "name": "host",
+          "line": 24,
+          "called": []
+        },
+        {
+          "kind": "mod",
+          "name": "live",
+          "line": 25,
+          "called": [
+            "ACCOUNT",
+            "EventsRequest",
+            "L1",
+            "Node",
+            "PERIOD_TURNS",
+            "SLOT_BYTES",
+            "TURN_BLOCKS",
+            "call_data",
+            "freeze",
+            "hex",
+            "host",
+            "number",
+            "production_binary",
+            "start",
+            "start_of",
+            "submit_when_open",
+            "wait_for",
+            "word"
+          ]
+        },
+        {
+          "kind": "fn",
+          "name": "sequencers_take_turns",
+          "line": 40,
+          "called": [
+            "ACCOUNT",
             "Node",
             "PERIOD_TURNS",
             "Promise",
             "SLOT_BYTES",
-            "Source",
             "TURN_BLOCKS",
-            "TURN_SLOTS",
-            "Value",
             "_",
-            "account",
             "accounts",
-            "action",
             "address",
             "announce",
             "answer",
-            "as_bytes",
-            "as_str",
             "asked",
-            "at",
-            "beacon",
             "binary",
             "bytes",
             "call",
             "call_data",
+            "contract",
+            "deposit",
             "draw",
             "elements",
-            "enqueue",
+            "enter",
             "entries",
             "entry",
             "event",
@@ -38114,13 +38512,14 @@
             "head",
             "hex",
             "holder",
+            "impoverish",
             "inbox",
+            "join",
             "json",
             "key",
             "len",
-            "min",
-            "name",
-            "next",
+            "mine_to",
+            "next_base_fee",
             "node",
             "number",
             "open",
@@ -38134,29 +38533,333 @@
             "production_binary",
             "promise",
             "promise_message",
-            "promises",
+            "push",
+            "query",
+            "read",
+            "relayed",
+            "relaying",
+            "seat",
+            "signed",
+            "slots",
+            "start",
+            "start_of",
+            "submit_when_open",
+            "tell",
+            "text",
+            "turn",
+            "wait_for",
+            "word"
+          ]
+        }
+      ]
+    },
+    {
+      "module": "runtime::knomosis-l1::tests::live_sequencers",
+      "path": "runtime/knomosis-l1/tests/live_sequencers.rs",
+      "declaration_count": 17,
+      "declarations": [
+        {
+          "kind": "mod",
+          "name": "host",
+          "line": 18,
+          "called": []
+        },
+        {
+          "kind": "mod",
+          "name": "live",
+          "line": 19,
+          "called": [
+            "ACCOUNT",
+            "Address",
+            "CLOSING_BLOCKS",
+            "EventsRequest",
+            "L1",
+            "LoggedEvents",
+            "Node",
+            "PERIOD_TURNS",
+            "Promise",
+            "PromisesRequest",
+            "Reply",
+            "SUBMIT",
+            "Status",
+            "TURN_BLOCKS",
+            "TURN_SLOTS",
+            "TcpListener",
+            "call_data",
+            "freeze",
+            "hex",
+            "host",
+            "number",
+            "production_binary",
+            "read_reply",
+            "read_request",
+            "replace_key",
+            "start",
+            "start_of",
+            "submit",
+            "wait_for",
+            "word",
+            "write_reply",
+            "write_request"
+          ]
+        },
+        {
+          "kind": "const",
+          "name": "QUEUE_BLOCKS",
+          "line": 44,
+          "called": [
+            "TURN_BLOCKS"
+          ]
+        },
+        {
+          "kind": "const",
+          "name": "PAIRS",
+          "line": 48,
+          "called": []
+        },
+        {
+          "kind": "const",
+          "name": "STOPPED_TURNS",
+          "line": 51,
+          "called": []
+        },
+        {
+          "kind": "enum",
+          "name": "Conduct",
+          "line": 55,
+          "called": []
+        },
+        {
+          "kind": "impl",
+          "name": "Conduct",
+          "line": 66,
+          "called": []
+        },
+        {
+          "kind": "fn",
+          "name": "turns",
+          "line": 70,
+          "called": [
+            "CLOSING_BLOCKS",
+            "QUEUE_BLOCKS",
+            "TURN_BLOCKS",
+            "_"
+          ]
+        },
+        {
+          "kind": "struct",
+          "name": "User",
+          "line": 81,
+          "called": [
+            "ActionKey",
+            "Conduct",
+            "account",
+            "key"
+          ]
+        },
+        {
+          "kind": "impl",
+          "name": "User",
+          "line": 90,
+          "called": []
+        },
+        {
+          "kind": "fn",
+          "name": "action",
+          "line": 92,
+          "called": [
+            "account",
+            "freeze",
+            "key"
+          ]
+        },
+        {
+          "kind": "fn",
+          "name": "leave_out",
+          "line": 99,
+          "called": [
+            "Reply",
+            "SUBMIT",
+            "address",
+            "client",
+            "load",
+            "local_addr",
+            "node",
+            "read_reply",
+            "read_request",
+            "request",
+            "start",
+            "text",
+            "write_reply",
+            "write_request"
+          ]
+        },
+        {
+          "kind": "fn",
+          "name": "entries",
+          "line": 133,
+          "called": [
+            "LoggedEvents",
+            "Node",
+            "end",
+            "events",
+            "extend",
+            "is_empty",
+            "node",
+            "process",
+            "request",
+            "start_of",
+            "turn"
+          ]
+        },
+        {
+          "kind": "fn",
+          "name": "turn_of",
+          "line": 147,
+          "called": [
+            "LoggedEvents",
+            "TURN_SLOTS",
+            "entries",
+            "entry",
+            "event",
+            "events",
+            "find",
+            "has"
+          ]
+        },
+        {
+          "kind": "fn",
+          "name": "slash",
+          "line": 156,
+          "called": [
+            "L1",
+            "Node",
+            "PERIOD_TURNS",
+            "PromisesRequest",
+            "ask",
+            "asked",
+            "bytes",
+            "call",
+            "call_data",
+            "contract",
+            "draw",
+            "elements",
+            "extend",
+            "from",
+            "hex",
+            "holder",
+            "inbox",
+            "json",
+            "node",
+            "opening",
+            "payload",
+            "peers",
+            "promise",
+            "read_reply",
+            "send",
+            "slots",
+            "text",
+            "turn",
+            "word",
+            "write_request"
+          ]
+        },
+        {
+          "kind": "fn",
+          "name": "relayed",
+          "line": 195,
+          "called": [
+            "L1",
+            "_",
+            "inbox",
+            "relays",
+            "turn",
+            "wait_for"
+          ]
+        },
+        {
+          "kind": "fn",
+          "name": "no_sequencer_keeps_an_action_out",
+          "line": 206,
+          "called": [
+            "ACCOUNT",
+            "Address",
+            "CLOSING_BLOCKS",
+            "Node",
+            "PAIRS",
+            "PERIOD_TURNS",
+            "QUEUE_BLOCKS",
+            "STOPPED_TURNS",
+            "TURN_BLOCKS",
+            "User",
+            "_",
+            "account",
+            "accounts",
+            "action",
+            "address",
+            "announce",
+            "binary",
+            "deposit",
+            "draw",
+            "enter",
+            "entries",
+            "entry",
+            "event",
+            "events",
+            "find",
+            "follow",
+            "has",
+            "head",
+            "holder",
+            "impoverish",
+            "inbox",
+            "is_empty",
+            "join",
+            "key",
+            "leave_out",
+            "len",
+            "max",
+            "mine_to",
+            "new",
+            "next",
+            "next_base_fee",
+            "node",
+            "number",
+            "of_turn",
+            "open",
+            "open_turn",
+            "opened",
+            "over",
+            "path",
+            "peers",
+            "posted",
+            "posting",
+            "process",
+            "production_binary",
             "public_key_compressed",
             "push",
             "query",
             "queue",
-            "read",
+            "relayed",
+            "relayer",
             "relaying",
             "relays",
             "replace_key",
+            "runs",
             "saturating_sub",
-            "seat",
-            "send",
-            "signed",
+            "seen",
+            "slash",
             "slots",
-            "source",
             "start",
-            "submit_when_open",
-            "tell",
+            "start_of",
+            "stop",
+            "submit",
             "text",
-            "to_le_bytes",
             "turn",
+            "turn_of",
+            "turns",
             "wait_for",
-            "word"
+            "waiting"
           ]
         }
       ]
@@ -38400,6 +39103,7 @@
             "addr",
             "address",
             "binary",
+            "deposit",
             "entries",
             "events",
             "finalised",
@@ -38408,9 +39112,11 @@
             "freeze",
             "head",
             "holder",
+            "join",
             "kernel",
             "key",
             "len",
+            "live",
             "local_addr",
             "lock",
             "log",
@@ -38506,6 +39212,7 @@
             "asked",
             "client",
             "host",
+            "join",
             "len",
             "lock",
             "offered",
@@ -38564,6 +39271,7 @@
             "head",
             "host",
             "is_empty",
+            "join",
             "key",
             "lock",
             "path",
@@ -39741,6 +40449,7 @@
           "name": "open_from_tempfile_runs_migrations",
           "line": 1243,
           "called": [
+            "join",
             "path",
             "schema_version"
           ]
@@ -39995,6 +40704,7 @@
           "line": 1531,
           "called": [
             "get",
+            "join",
             "path",
             "put"
           ]
@@ -40004,6 +40714,7 @@
           "name": "reopen_does_not_re_migrate",
           "line": 1544,
           "called": [
+            "join",
             "path",
             "schema_version"
           ]
@@ -40014,6 +40725,7 @@
           "line": 1567,
           "called": [
             "SqliteStorage",
+            "join",
             "path",
             "put"
           ]
@@ -40063,6 +40775,7 @@
           "line": 1629,
           "called": [
             "Err",
+            "join",
             "path"
           ]
         },
@@ -40408,6 +41121,7 @@
             "as_bytes",
             "delete",
             "get",
+            "join",
             "key",
             "path",
             "put",
@@ -40421,6 +41135,7 @@
           "called": [
             "_",
             "get",
+            "join",
             "path",
             "push",
             "put"
@@ -40433,6 +41148,7 @@
           "called": [
             "drop",
             "get",
+            "join",
             "path",
             "put",
             "snapshot"
@@ -40494,6 +41210,7 @@
           "name": "wal_mode_on_file_db",
           "line": 272,
           "called": [
+            "join",
             "path",
             "with_journal_mode"
           ]
@@ -40503,6 +41220,7 @@
           "name": "arc_storage_across_threads",
           "line": 290,
           "called": [
+            "join",
             "key",
             "len",
             "push",
@@ -40519,6 +41237,7 @@
             "_",
             "conn",
             "expected",
+            "join",
             "path"
           ]
         }
@@ -40670,7 +41389,8 @@
           "name": "validate",
           "line": 108,
           "called": [
-            "is_empty"
+            "is_empty",
+            "join"
           ]
         }
       ]

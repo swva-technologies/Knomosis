@@ -173,6 +173,7 @@ jobs:
         # verify-check exits 0 (F-2b).  A green run proves the gate
         # distinguishes production from fallback.  Then the production
         # binary runs behind the host, once for a user who arrives through
-        # L1 alone and once for a sequencer's seat on deployed contracts.
+        # L1 alone, once for two sequencers on deployed contracts, and once
+        # for three dishonest ones there.
         shell: bash
         run: ./scripts/verify_secp256k1_link.sh

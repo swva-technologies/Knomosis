@@ -593,6 +593,10 @@ Proves that linking the real secp256k1 adaptor flips `verify-check` from
 fallback (exit 1) to production (exit 0). Mirrored by CI's
 `ci-verify-secp256k1.yml`.
 
+The binary then runs behind real hosts, on contracts deployed to a local L1
+(`scripts/verify_posting.sh`): once with two sequencers that take turns, and
+once with three dishonest ones.
+
 ### 10.3 Deploy-readiness gates (F-1 / F-2) — fail-closed by design
 
 The default build links **non-production fallbacks** for the two non-Lean trust
@@ -1194,7 +1198,7 @@ changed.  The release gate restores nothing.
 | `ci-solidity.yml` | `solidity/**` (+ gas runbook) | **caps-audit job:** `make audit-caps` + self-test + gas-gate self-tests + runbook sync (toolchain-free, fast). **forge job:** vendor deps · `forge build` · Solidity strict-warnings gate · `forge test` (CI profile, fuzz 1000) · method-selector cross-stack pin · `make snapshot-gas-check` |
 | `ci-gateway.yml` | `docs/api/**` + gateway crate | Redocly lint of the gateway OpenAPI contract (`docs/api/gateway.openapi.yaml`) — the BFF-facing protocol gate. (The gateway's Rust gates ride `ci-rust.yml`.) |
 | `ci-keccak-crossstack.yml` | `**.lean`, the adaptor, `solidity/{src,test}/**`, daily | Links the real keccak adaptor, regenerates the Lean↔EVM corpora, which must equal the committed ones, and runs the contracts on generated corpora (all three toolchains); daily also every Lean suite under keccak and the step verifier's coverage. |
-| `ci-verify-secp256k1.yml` | verifier surface, daily | Proves linking the real secp256k1 adaptor flips `verify-check` to exit 0 with the production identifier + functional self-test. |
+| `ci-verify-secp256k1.yml` | verifier surface, daily | Proves linking the real secp256k1 adaptor flips `verify-check` to exit 0 with the production identifier + functional self-test. Then honest and dishonest sequencers on deployed contracts (`verify_posting.sh`). |
 | `ci-hash-keccak256-link.yml` | hash-adaptor surface, daily | Proves linking the real keccak256 hash adaptor flips `hash-check` to exit 0, and records/verifies the staticlib SHA-256 pin. |
 | `ci-release-gate.yml` | version tags (`v*`) + dispatch | F-1/F-2 release gate: builds ONE `knomosis` with BOTH production adaptors linked and requires `hash-check` AND `verify-check` to pass on that single binary. |
 

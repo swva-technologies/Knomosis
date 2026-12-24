@@ -171,7 +171,9 @@ and the SVC step-VM + SC SMT cross-stack corpora.
       libFuzzer crate is a separate workspace, `exclude`d from the pinned
       stable `1.97` workspace so `cargo …--workspace` stays green.
 - [ ] Open sequencing live: three independent sequencers, then none,
-      with relayed batches carrying the chain (plan SQ.5; OQ-H-2 resolved 2026-12-22).
+      with relayed batches carrying the chain.  On a local L1 this is
+      tested, with three dishonest ones
+      (`runtime/knomosis-l1/tests/live_sequencers.rs`, plan SQ.5).
 
 ### 3.7 Client integration (Licio / gateway)
 - [ ] `knomosis-gateway` fronting host + indexer for the
