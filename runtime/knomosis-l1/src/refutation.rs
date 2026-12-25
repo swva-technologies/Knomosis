@@ -165,7 +165,7 @@ impl ClosedTurn {
     }
 
     /// The ABI encoding of the `KnomosisRefuter.Witness` that runs `run` of
-    /// the eight slots of a segment, whose cells are `cells`.
+    /// the slots of a segment, whose cells are `cells`.
     ///
     /// # Errors
     ///

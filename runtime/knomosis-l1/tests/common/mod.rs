@@ -135,7 +135,7 @@ impl Chain {
                 let place = || {
                     let slots = u64::from_str_radix(&argument[48..], 16).unwrap();
                     let (turn, fee) = self.place;
-                    let words = [turn, 0, fee * slots.div_ceil(8)].map(word);
+                    let words = [turn, 0, fee * slots.div_ceil(4)].map(word);
                     json!(hex(&words.concat()))
                 };
                 // The selectors are `cast sig`'s.

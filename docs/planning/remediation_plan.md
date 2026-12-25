@@ -238,37 +238,35 @@ data (the relay limit of Ethereum nodes).
 | `reserveSwap` | 12.5M | 10.7M | 12 |
 | 2 KB dispute-family action | does not fit (3 at most) | 7.9M | at least 16 |
 
-The dearest segment measured, 8 deposits plus two spare cells for an
-action that runs past the segment, costs 12.2M gas and 114 KB.  From 10
-deposits the data passes 128 KB, so size binds before gas.  Not
-covered: the claimed roots, bond writes, queue and deposit reads, the
-budget gates, swap rounds, and the no-op handling itself.  Under DG.7's
-limit of 15M for the whole transaction, about 2.8M gas is left for them,
-and DG.7 measures the finished path.  The
-prototype is unproved, and at 32.8 KB it has to be split to deploy.
+The dearest segment of the trial, 8 deposits plus two spare cells for an
+action that runs past the segment, took 12.2M gas and 114 KB.  The
+prototype had neither swap rounds nor the claimed roots.
 
-**L1 cost of running the chain.**  Estimates, at an assumed $3,000 per
-ETH and 1,000 actions a day, with something posted in every turn and one
-blob per posting and per claim at the EIP-7918 floor price (8,192 gas
-each).  A throwaway contract that overwrites one digest measured 36,314
-gas per posting, and a claim without its checks 37,169; the last row
-allows 40,000 and 100,000.  The other rows use the earlier guesses of
-100,000 and 200,000.  A second throwaway contract with the rules of the
-fifth review, storage reused, gave about 40,000 for a posting, 35,000
-for a claim and 40,000 for joining a claim somebody else posted, so the
-last row still holds.  DG.7 replaces all of them.  Servers, bonds and
-watcher funding are left out.
+**Finished path (DG.7, 2026-12-25).**  With the finished contracts, 8
+slots of swap orders take up to 205 KB, more than nodes relay, so a segment has **4 slots**
+and a claim twice the roots.  Then the dearest segment, four orders at
+ground addresses, takes 8.2M gas and 110 KB for its whole transaction.  All
+34 cases are under 15M gas and 120 KB
+(`refutation_protocol_design.md` §7).
 
-| Cadence | L1 gas a day | Per action at 5 gwei | Per action at 100 gwei |
+**L1 cost of running the chain.**  At an assumed $3,000 per ETH and 1,000
+actions a day, with something posted in every turn and one blob per
+posting and per claim at the EIP-7918 floor price (8,192 gas each).
+Measured on the finished contracts, whole transactions with their storage
+reused: a posting 54,485 gas, a claim 52,945 and its settlement 110,261.
+Servers, bonds and watcher funding are left out.
+
+| L1 rules | L1 gas a day | Per action at 5 gwei | Per action at 100 gwei |
 |---|---|---|---|
-| Post every 6 minutes, claim hourly | 31.0M | $0.46 | $9.29 |
-| Post every 30 minutes, claim hourly (dropped) | 10.2M | $0.15 | $3.06 |
-| Reused record every 6 minutes, claim every 6 hours (adopted) | 12.0M | $0.18 | $3.60 |
+| In force | 15.7M | $0.24 | $4.72 |
+| Glamsterdam (mainnet planned for January 2027) | 19.4M | $0.29 | $5.83 |
 
-The next L1 upgrade (Glamsterdam) is expected to raise the price of new
-storage and of transaction data.  Neither posting nor claiming writes a
-new storage slot once the rings are full, so they change least, but DG.7 measures under the rules
-in force at deployment.
+The estimate before was 12.0M a day, from 40,000 gas for a posting and
+100,000 for a claim.  Glamsterdam adds 7,200 gas for every storage slot
+that is overwritten (EIP-8038) and a little for each account called.  Its
+dearer new storage does not matter once the rings are full.  The second
+row adds these prices by hand, because Foundry cannot run the fork yet.  It
+is live on Sepolia, so M4 runs under it.
 
 ---
 
@@ -282,7 +280,7 @@ These are settled and are not re-opened by this plan.
 |---|---|---|
 | Primary goal (2026-12-14, replaces "paper first" of 2026-12-11) | A production-ready, secure L2 first; papers only after it is complete | Phases 0 to 3 lead to the Sepolia testnet (M4) and then to production readiness (M5); PB.2 to PB.5 start after M5 (§12.3) |
 | Unused `Legal` / `CertifiedTransition` layer | Make it load-bearing, without editing `Kernel.lean` | KR routes the runtime step through the certified layer from non-TCB modules |
-| One-game-per-root lockout (2026-12-22, replaces the BoLD-style protocol chosen on 2026-12-11) | One-transaction refutation: anyone may claim roots, and anyone may delete a false claim by re-running one segment of 8 slots on L1 | GM retires the two-party theory; RF models and proves the protocol in Lean; DG builds it |
+| One-game-per-root lockout (2026-12-22, replaces the BoLD-style protocol chosen on 2026-12-11) | One-transaction refutation: anyone may claim roots, and anyone may delete a false claim by re-running one segment of 4 slots on L1 (8 until DG.7 measured them, 2026-12-25) | GM retires the two-party theory; RF models and proves the protocol in Lean; DG builds it |
 | Data availability | EIP-4844 blobs from the start | DA posts actions in blobs; a refutation opens action bytes with batched KZG cell proofs; KZG binding and the trusted setup become named assumptions |
 | Second Lean reviewer | To be recruited | Human statement review gates every Phase 1 and Phase 2 proof; recruiting is a Phase 0 task |
 | Licio integration (2026-12-14) | Pull LI.0 to LI.3 and LI.5 forward | Only LI.4, the Sepolia pin, waits for M4 (§12.1) |
@@ -1405,13 +1403,13 @@ machine-checked proof of one was found (`refutation_protocol_design.md`
   turn in it has closed (§10.8).  A claim names the root it starts from
   and the hash of a recent L1 block after that closing, so an L1
   reorganisation that changes the data voids the claim instead of making
-  it false.  It lists the state root after every 8 slots in up to 6
+  it false.  It lists the state root after every 4 slots in up to 12
   blobs, and segments start afresh at each turn.  Every turn has at least
   one segment, and one without slots changes nothing.  Root number j of
   turn t is element t + 60·j, so there is no table that could be wrong, a
-  quiet period needs one blob and a full one six.  A claim may add its
-  blobs in several transactions and its 7 days start with the last, so a
-  fork that lowers the blob limit cannot stop claims.  There is no field
+  quiet period needs one blob and a full one twelve.  A claim may add its
+  blobs in several transactions, a full one in two, and its 7 days start
+  with the last, so a fork that lowers the blob limit cannot stop claims.  There is no field
   for the end root: at settlement it is read from the claim's own last
   segment.  An element that is missing or not a 31-byte root counts as a
   false root.
@@ -1423,7 +1421,7 @@ machine-checked proof of one was found (`refutation_protocol_design.md`
   free again a day after its last claimed period has settled, and until
   then a claim that differs from the settled one at any root burns it.
 - **Refutation.**  Anyone picks two neighbouring roots of a claim and
-  re-runs the 8 slots between them on L1.  If the result differs from
+  re-runs the 4 slots between them on L1.  If the result differs from
   the second root, the claim is false.  The first false root always
   follows a true one, so a watcher that replayed the blobs has the proof
   it needs.  Normally this is one transaction.  If L1 prices or limits
@@ -1474,10 +1472,10 @@ or a cell (SQ.7a, SQ.8a, SR.1) re-proves AD.4 and leaves RF.2b alone.
 | RF.4 | M | RF.3 | Done (2026-12-23): `LegalKernel/Test/FaultProof/ClaimChainControls.lean`, and condition IC-7 of `scripts/economic_simulation.py`; results in `refutation_protocol_design.md` §6 and §8. Negative controls: drop the watcher and exhibit a run that finalises a false root; allow overlapping ranges, or rivals judged by blob hash, and exhibit two true claims that block each other; let a refutation remove only one claim of a bond, and exhibit refutations nobody pays for; let equal claims share a clock, or drop the 10-day limit, and exhibit a false root that settles unseen; judge the pause when posting, and exhibit an honest sequencer that is slashed. Parameters: a bond of at least 2^24 gas at the highest price the design allows for (about 17 ETH at 1,000 gwei), since one bond pays for one refutation; bond sizes such that N false bonds cost the attacker more than their N refutations cost the watcher, and the blocks N refutations need at the gas limit, as an analysis extended from `scripts/economic_simulation.py`, not a Lean theorem | Each hypothesis shown necessary; parameters handed to DG.6 |
 
 **Risk.**  The protocol is simple because the verifier carries all the
-weight.  If the finished path does not fit one transaction at 8 slots
-(DG.7), it is spread over transactions or the segment shrinks; if a
-single worst-case action does not fit, the owner decides again between
-splitting it over transactions and an interactive protocol.
+weight.  The finished path did not fit one transaction at 8 slots, so a
+segment has 4, and at that size every case fits with room to spare (DG.7).
+A change of L1's prices could still break this; a refutation can then be
+spread over transactions (`advance`).
 
 ### 10.3 AD: admission adjudication in the one-step proof
 
@@ -1517,7 +1515,7 @@ would shield a false root.  `FaultProofAdjudicable`
 | DG.4c | M | DG.4b | Done (2026-12-24): `runtime/knomosis-l1/tests/live_chaos.rs`, on the deployed contracts. Port the chaos suite: L1's answers get lost, cut short or late, L1 takes blocks back, the watcher is killed at any point and started again, and the claimants cheat | Chaos suite green |
 | DG.5 | M | DG.3, DG.4b, SQ.2, DA.6b, DA.6d | Permanent attack suite: N Sybil false claims, false claims stacked on true ones and the reverse, one true claim packed two ways, rivals raised at the last moment, a queue flood, a cheat refuting itself with a huge tip, an L1 reorganisation under a claim, an all-zero blob, a turn filled with as many relayed batches and queue entries as it takes, a period with every slot used, a claim that lacks a blob or holds malformed roots, a claim on a settled period, a run of empty periods, a chain restarted after months, 28 false claims under one bond, true claims dropped by burning one's own bond, a false claim made just after a true one's cut-off, a stored partial refutation used against another claim, a posting after a turn has closed, a claim that withholds its data, a false refutation, a tampered cell proof, a slot of every malformed shape AD.2c names, and claims placed to outlast the blob window | Each fails to finalise a false root and none deletes a claim of a claimant that claimed only true roots. Done (2026-12-24): `AttackSuite.t.sol`, whose header names the tests of the attacks it leaves to other files, and `live_chaos.rs` |
 | DG.6 | M | RF.4, DG.7 | Parameters: T (target near 7 days) and bond sizes from RF.4 and measured gas; a deleted claim's bond is burned with all its claims, and the gas of the transactions that produced the refutation is refunded (decided 2026-12-14) at the block's base fee plus a small fixed tip, transaction data included by formula, and never more than the bond. `KnomosisSequencerBond.slash` refunds by the same rule. A refund at the price paid would return the bond to a cheat that refutes itself with a huge tip, so no party profits from a refutation | Runbook section; the cap-audit gate covers the new constants; a forge test shows a refuter made whole and the claimant's bond destroyed |
-| DG.7 | M | DG.1b, AD.6, DA.6d, RX.10, SQ.7b, SQ.8b, SR.2 | Worst-case gas and size of the finished refutation, for a segment of every action kind, mixed segments and every malformed shape, at BD.4a's maximum action and policy sizes, AD.2a's maximum table, and state proofs ground at 2^64 hashes per cell; added to the GP.11.9 baseline. Also one slot at the deepest path the tree allows, and the fixed gas of posting a turn, of relaying a batch and of claiming a period, against §2.3's 40,000 and 100,000; the slot price's 57,000 and 72,000 gas are compared with what the first two then take (54,485 and 70,937 on 2026-12-24, before a posting's share of the claims), so that a poster never gets back less than it pays. Measured under the L1 rules in force and those scheduled next | Every case is at most 15M gas for the whole transaction, its data included, and 120 KB, which leaves a margin under both limits (§2.3); the cost of defending a claim published, and the §2.3 cost table regenerated from measured figures. A case that misses reduces the segment size before DG.5 closes |
+| DG.7 | M | DG.1b, AD.6, DA.6d, RX.10, SQ.7b, SQ.8b, SR.2 | Done (2026-12-25): a segment has 4 slots, not 8, and a claim up to 12 blobs in two transactions, because 8 slots of swap orders take up to 205 KB. `LegalKernel/Test/Gen/DearSegments.lean` builds 34 segments and `solidity/test/DearRefutations.t.sol` refutes them; the dearest takes 8.2M gas and 110 KB. Posting a turn takes 54,485 gas, relaying a batch 64,259 (70,937 when L1 returns what was overpaid), claiming a period 52,945 and settling it 110,261. The slot price counts 80,000 and 110,000 gas in place of 57,000 and 72,000, the prices of the Glamsterdam fork, so that a poster never gets back less than it pays. Worst-case gas and size of the finished refutation, for a segment of every action kind, mixed segments and every malformed shape, at BD.4a's maximum action and policy sizes, AD.2a's maximum table, and state proofs ground at 2^64 hashes per cell; added to the GP.11.9 baseline. Also one slot at the deepest path the tree allows, and the fixed gas of posting a turn, of relaying a batch and of claiming a period, against §2.3's 40,000 and 100,000; the slot price's 57,000 and 72,000 gas are compared with what the first two then take (54,485 and 70,937 on 2026-12-24, before a posting's share of the claims), so that a poster never gets back less than it pays. Measured under the L1 rules in force and those scheduled next | Every case is at most 15M gas for the whole transaction, its data included, and 120 KB, which leaves a margin under both limits (§2.3); the cost of defending a claim published, and the §2.3 cost table regenerated from measured figures. A case that misses reduces the segment size before DG.5 closes |
 | DG.8 | M | DG.6, SQ.2 | Watcher funding: the slot fees of SQ.2, which are paid on L1, and what users are charged above the poster's pay fund it. The claimant whose claim settles a period gets its cost and no more, because whoever holds the most seats learns the roots first and would win any prize; the rest pays standing watchers that run DG.4b, per period of demonstrated readiness and never from bonds, so a cheater cannot capture it; a design note sets the share, the readiness proof and the cost bound against RF.4's bond sizes, and states the self-challenge argument for leaving bonds fully burned | Design note reviewed; the payout path has forge tests showing it pays with no false claim open and pays nothing out of a burned bond |
 
 ### 10.5 BF: bridge and finality binding
@@ -1663,12 +1661,12 @@ queued actions before they run, and can raise the queue's price for some
 hours at its own cost.
 
 **Fees follow L1 gas.**  The slots of a batch share its cost: a fixed
-57,000 gas at the L1 base fee and its blobs at the blob base fee, times
+80,000 gas at the L1 base fee and its blobs at the blob base fee, times
 1.2, over the slots it recorded, and at least one budget unit
 (`open_sequencing_design.md` §5).  A tenth of the cost is the poster's
 margin and a tenth pays watchers.  All inputs are read in the block that
 records the batch and kept in its record.  No header has to be proved, no
-cell holds a price, and a relayed batch carries its own, at 72,000 gas and
+cell holds a price, and a relayed batch carries its own, at 110,000 gas and
 with the fee for its place on top.  A poster could wait for a dearer block, but it earns
 no more than its cost and margin, and every user has signed a highest
 price.  Budget is prepaid ETH and buys fewer slots when gas is dear, so
@@ -1730,7 +1728,7 @@ wallet whose order is held back sends it to the queue for a later round.
 |---|---|---|---|---|
 | SR.0 | M | SQ.0 | Done (2026-12-23, approved by the owner). Design note: the round's cells, order and settle laws, rounding, the 2% rule, fees, the frozen indices, and the `GENESIS_PLAN.md` amendment | `docs/planning/swap_rounds_design.md` reviewed; SP4 prepared from it |
 | SR.1 | L | SR.0, KR.4, SP4 | Done (2026-12-24): `LegalKernel/Swaps/`, `Runtime/SwapReachable.lean`. Lean laws with their cells and bounds | `round_price_uniform`, `accepted_order_settles`, `round_conserves` (rounding goes to the pool), `order_gets_its_minimum`; `round_price_uniform` includes the band, each witnessed on a round with orders in both directions |
-| SR.2 | L | SR.1, AD.6, MX.2 | Done (2026-12-24), but for DG.7's measurement: `SwapSteps.sol`, called through `KnomosisStepLaws` for the limit on a contract's size. Step verifier, Solidity and Rust arms through the MX generator | MX.3 coverage includes every round action in each outcome class; the dearest is inside DG.7's bound |
+| SR.2 | L | SR.1, AD.6, MX.2 | Done (2026-12-24; DG.7 measured it on 2026-12-25): `SwapSteps.sol`, called through `KnomosisStepLaws` for the limit on a contract's size. Step verifier, Solidity and Rust arms through the MX generator | MX.3 coverage includes every round action in each outcome class; the dearest is inside DG.7's bound |
 | SR.3 | M | SR.2 | Done (2026-12-24): action 25 and event 23 are holes, and the gateway serves the running round and an account's unpaid orders. `reserveSwap` deleted on every stack (its index becomes a permanent hole); indexer, gateway and OpenAPI follow | No path swaps outside a round |
 
 ---

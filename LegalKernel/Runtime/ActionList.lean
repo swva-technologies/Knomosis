@@ -147,8 +147,8 @@ def relayPlaces (s : L1Inbox) : List Placement := s.relays.map RelayEntry.place
 /-- The deposits in the order of their ids. -/
 def record (s : L1Inbox) : List L1Deposit := (s.deposits.map DepositEntry.deposit).reverse
 
-/-- `used` slots, filled up to whole segments of eight. -/
-def wholeSegments (used : Nat) : Nat := (used + 7) / 8 * 8
+/-- `used` slots, filled up to whole segments. -/
+def wholeSegments (used : Nat) : Nat := (used + (Governance.segmentSlots - 1)) / Governance.segmentSlots * Governance.segmentSlots
 
 /-- The slot after the queue's range. -/
 def queueEnd (s : L1Inbox) (turn : Nat) : Nat := wholeSegments (usedIn turn s.queue.places)
@@ -583,7 +583,7 @@ private theorem slots_pos_record {lane : Lane} {placed : List Placement}
   · exact h
 
 private theorem le_wholeSegments (used : Nat) : used ≤ wholeSegments used := by
-  unfold wholeSegments; omega
+  unfold wholeSegments Governance.segmentSlots; omega
 
 private theorem laid_ofCalls (R : InboxRules) (calls : List L1Call) : Laid (ofCalls R calls) := by
   refine ofCalls_induction ⟨trivial, by simp [Inbox.places], trivial, by simp [depositPlaces],

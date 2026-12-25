@@ -42,7 +42,7 @@ pub const TURN_SLOTS: u32 = 3272;
 
 /// Slots in a segment: the queue's part of a turn and the deposits' part
 /// each end at a multiple of it (`ClaimClock.SEGMENT_SLOTS`).
-pub(crate) const SEGMENT_SLOTS: u32 = 8;
+pub const SEGMENT_SLOTS: u32 = 4;
 
 /// Turns in a period, which L1's randomness is drawn for
 /// (`ClaimClock.PERIOD_TURNS`).

@@ -197,7 +197,7 @@ contract KnomosisSequencerBondTest is Test {
         _goto(TURN * 30 - 70);
         vm.fee(0);
         inbox.enqueue(hex"10", TURN);
-        assertEq(inbox.slots(TURN), 8);
+        assertEq(inbox.slots(TURN), 4);
     }
 
     function test_nobody_holds_the_turns_of_a_period_without_a_draw() public {

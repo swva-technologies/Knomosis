@@ -32,7 +32,7 @@ A Knomosis action is already one small step: a transfer opens seven cells.
 So `KnomosisStepVMRoot` runs an action as a whole.
 
 - There is no emulator, and nothing to bisect: a disputed segment of
-  eight slots fits one transaction.
+  four slots fits one transaction.
 - What L1 runs is `stepFunction` (`FaultProof/ProductionApply.lean`), the
   same semantics the L2 applies: the epoch advance for the log index, then
   the action with its budget, the bridge's cells included.

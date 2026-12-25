@@ -15,11 +15,11 @@
       "**/*.sol"
     ],
     "digest_algorithm": "sha256",
-    "source_digest": "1e66cd8225a0a883605ec30b1d0b4238fe4ed59980c81945278932bf9341651c"
+    "source_digest": "b1a7ac39a089714925569f78f8b9da0cbf38929db0b4e48f9231dc189a06a9e3"
   },
   "summary": {
-    "module_count": 107,
-    "declaration_count": 1640
+    "module_count": 110,
+    "declaration_count": 1679
   },
   "modules": [
     {
@@ -3979,7 +3979,7 @@
         {
           "kind": "function",
           "name": "rates",
-          "line": 33,
+          "line": 34,
           "called": [
             "blobBaseFee",
             "slots"
@@ -5616,7 +5616,7 @@
         {
           "kind": "function",
           "name": "_full",
-          "line": 340,
+          "line": 341,
           "called": [
             "_blob",
             "roots"
@@ -5625,7 +5625,7 @@
         {
           "kind": "function",
           "name": "test_a_chain_starts_again_after_months",
-          "line": 362,
+          "line": 369,
           "called": [
             "_assertSettled",
             "_attack",
@@ -5646,12 +5646,12 @@
     {
       "module": "BenchmarkGasV1_3.t",
       "path": "solidity/test/BenchmarkGasV1_3.t.sol",
-      "declaration_count": 58,
+      "declaration_count": 75,
       "declarations": [
         {
           "kind": "abstract_contract",
           "name": "BenchmarkGasV1_3Base",
-          "line": 88,
+          "line": 91,
           "called": [
             "BoldTestSupport",
             "KnomosisBridge"
@@ -5660,7 +5660,7 @@
         {
           "kind": "function",
           "name": "_bench",
-          "line": 145,
+          "line": 148,
           "called": [
             "_calldataGas",
             "name"
@@ -5669,13 +5669,13 @@
         {
           "kind": "function",
           "name": "_calldataGas",
-          "line": 162,
+          "line": 165,
           "called": []
         },
         {
           "kind": "function",
           "name": "_etchMocks",
-          "line": 178,
+          "line": 181,
           "called": [
             "MockBoldOz",
             "MockLiquityV2TroveManager"
@@ -5684,7 +5684,7 @@
         {
           "kind": "function",
           "name": "_deployBridge",
-          "line": 191,
+          "line": 194,
           "called": [
             "KnomosisBridge",
             "KnomosisInbox",
@@ -5695,7 +5695,7 @@
         {
           "kind": "function",
           "name": "_mintApprove",
-          "line": 203,
+          "line": 206,
           "called": [
             "KnomosisBridge",
             "MockBoldOz",
@@ -5706,7 +5706,7 @@
         {
           "kind": "function",
           "name": "_seedPool",
-          "line": 219,
+          "line": 222,
           "called": [
             "KnomosisBridge",
             "_mintApprove"
@@ -5715,7 +5715,7 @@
         {
           "kind": "contract",
           "name": "BenchmarkGasV1_3DepositsTest",
-          "line": 237,
+          "line": 240,
           "called": [
             "BenchmarkGasV1_3Base"
           ]
@@ -5723,7 +5723,7 @@
         {
           "kind": "function",
           "name": "setUp",
-          "line": 247,
+          "line": 250,
           "called": [
             "MockBoldOz",
             "_deployBridge",
@@ -5736,7 +5736,7 @@
         {
           "kind": "function",
           "name": "test_gas_depositETH_reference",
-          "line": 288,
+          "line": 291,
           "called": [
             "_bench"
           ]
@@ -5744,7 +5744,7 @@
         {
           "kind": "function",
           "name": "test_gas_depositETHWithFee_firstDeposit",
-          "line": 300,
+          "line": 303,
           "called": [
             "_bench"
           ]
@@ -5752,7 +5752,7 @@
         {
           "kind": "function",
           "name": "test_gas_depositETHWithFee_repeatDeposit",
-          "line": 312,
+          "line": 315,
           "called": [
             "_bench"
           ]
@@ -5760,7 +5760,7 @@
         {
           "kind": "function",
           "name": "test_gas_depositBold_firstDeposit",
-          "line": 325,
+          "line": 328,
           "called": [
             "_bench"
           ]
@@ -5768,7 +5768,7 @@
         {
           "kind": "function",
           "name": "test_gas_depositBold_repeatDeposit",
-          "line": 339,
+          "line": 342,
           "called": [
             "_bench"
           ]
@@ -5776,7 +5776,7 @@
         {
           "kind": "function",
           "name": "test_gas_depositBold_withBudget",
-          "line": 354,
+          "line": 357,
           "called": [
             "_bench"
           ]
@@ -5784,7 +5784,7 @@
         {
           "kind": "function",
           "name": "test_gas_boldApprove_fresh",
-          "line": 370,
+          "line": 373,
           "called": [
             "_bench"
           ]
@@ -5792,7 +5792,7 @@
         {
           "kind": "function",
           "name": "test_sanity_depositScenarioAssumptions",
-          "line": 384,
+          "line": 387,
           "called": [
             "MockBoldOz",
             "allowance",
@@ -5802,7 +5802,7 @@
         {
           "kind": "function",
           "name": "test_sanity_depositEffects",
-          "line": 415,
+          "line": 418,
           "called": [
             "MockBoldOz",
             "allowance",
@@ -5812,7 +5812,7 @@
         {
           "kind": "contract",
           "name": "BenchmarkGasV1_3AutoTriggerFirstBranchTest",
-          "line": 454,
+          "line": 457,
           "called": [
             "BenchmarkGasV1_3Base"
           ]
@@ -5820,7 +5820,7 @@
         {
           "kind": "function",
           "name": "setUp",
-          "line": 458,
+          "line": 461,
           "called": [
             "MockLiquityV2TroveManager",
             "_deployBridge",
@@ -5831,7 +5831,7 @@
         {
           "kind": "function",
           "name": "test_gas_autoTriggerClose_firstBranch",
-          "line": 466,
+          "line": 469,
           "called": [
             "_bench"
           ]
@@ -5839,7 +5839,7 @@
         {
           "kind": "function",
           "name": "test_sanity_firstBranchEffects",
-          "line": 478,
+          "line": 481,
           "called": [
             "MockLiquityV2TroveManager",
             "shutdownTime"
@@ -5848,7 +5848,7 @@
         {
           "kind": "contract",
           "name": "BenchmarkGasV1_3AutoTriggerLastBranchTest",
-          "line": 491,
+          "line": 494,
           "called": [
             "BenchmarkGasV1_3Base"
           ]
@@ -5856,7 +5856,7 @@
         {
           "kind": "function",
           "name": "setUp",
-          "line": 495,
+          "line": 498,
           "called": [
             "MockLiquityV2TroveManager",
             "_deployBridge",
@@ -5867,7 +5867,7 @@
         {
           "kind": "function",
           "name": "test_gas_autoTriggerClose_lastBranch",
-          "line": 503,
+          "line": 506,
           "called": [
             "_bench"
           ]
@@ -5875,7 +5875,7 @@
         {
           "kind": "function",
           "name": "test_sanity_lastBranchEffects",
-          "line": 515,
+          "line": 518,
           "called": [
             "MockLiquityV2TroveManager",
             "shutdownTime"
@@ -5884,7 +5884,7 @@
         {
           "kind": "contract",
           "name": "BenchmarkGasV1_3AutoTriggerNoShutdownTest",
-          "line": 532,
+          "line": 535,
           "called": [
             "BenchmarkGasV1_3Base"
           ]
@@ -5892,7 +5892,7 @@
         {
           "kind": "function",
           "name": "setUp",
-          "line": 536,
+          "line": 539,
           "called": [
             "_deployBridge",
             "_etchMocks"
@@ -5901,7 +5901,7 @@
         {
           "kind": "function",
           "name": "test_gas_autoTriggerProbe_noShutdown",
-          "line": 543,
+          "line": 546,
           "called": [
             "_bench"
           ]
@@ -5909,7 +5909,7 @@
         {
           "kind": "function",
           "name": "test_sanity_noShutdownEffects",
-          "line": 555,
+          "line": 558,
           "called": [
             "MockLiquityV2TroveManager",
             "shutdownTime"
@@ -5918,7 +5918,7 @@
         {
           "kind": "contract",
           "name": "BenchmarkGasV1_3WithdrawalsTest",
-          "line": 571,
+          "line": 574,
           "called": [
             "BenchmarkGasV1_3Base",
             "SettledWithdrawal"
@@ -5927,7 +5927,7 @@
         {
           "kind": "function",
           "name": "setUp",
-          "line": 586,
+          "line": 589,
           "called": [
             "MockBoldOz",
             "_deployBridge",
@@ -5941,7 +5941,7 @@
         {
           "kind": "function",
           "name": "test_gas_withdrawWithProof_eth",
-          "line": 604,
+          "line": 607,
           "called": [
             "_bench",
             "_ethCall"
@@ -5950,7 +5950,7 @@
         {
           "kind": "function",
           "name": "test_gas_withdrawWithProof_bold",
-          "line": 608,
+          "line": 611,
           "called": [
             "_bench",
             "_boldCall"
@@ -5959,7 +5959,7 @@
         {
           "kind": "function",
           "name": "test_gas_buyWithdrawal_eth",
-          "line": 612,
+          "line": 615,
           "called": [
             "_bench",
             "_buyCall"
@@ -5968,7 +5968,7 @@
         {
           "kind": "function",
           "name": "test_gas_buyWithdrawal_bold",
-          "line": 617,
+          "line": 620,
           "called": [
             "_bench",
             "_buyCall",
@@ -5978,25 +5978,25 @@
         {
           "kind": "function",
           "name": "_buyCall",
-          "line": 624,
+          "line": 627,
           "called": []
         },
         {
           "kind": "function",
           "name": "_ethCall",
-          "line": 630,
+          "line": 633,
           "called": []
         },
         {
           "kind": "function",
           "name": "_boldCall",
-          "line": 634,
+          "line": 637,
           "called": []
         },
         {
           "kind": "function",
           "name": "test_sanity_withdrawalEffects",
-          "line": 639,
+          "line": 642,
           "called": [
             "MockBoldOz",
             "balanceOf"
@@ -6005,7 +6005,7 @@
         {
           "kind": "contract",
           "name": "BenchmarkGasV1_3StepVMRootTest",
-          "line": 687,
+          "line": 690,
           "called": [
             "BenchmarkGasV1_3Base",
             "KnomosisStepVMRoot",
@@ -6015,7 +6015,7 @@
         {
           "kind": "function",
           "name": "setUp",
-          "line": 700,
+          "line": 703,
           "called": [
             "KnomosisStepVMRoot",
             "_requireKeccakLinked",
@@ -6026,7 +6026,7 @@
         {
           "kind": "function",
           "name": "test_gas_executeStepToRootMulti_distinctCells",
-          "line": 710,
+          "line": 713,
           "called": [
             "_bench",
             "encodeMultiProbeCall",
@@ -6036,7 +6036,7 @@
         {
           "kind": "function",
           "name": "test_gas_executeStepToRootMulti_duplicateCell",
-          "line": 724,
+          "line": 727,
           "called": [
             "_bench",
             "encodeMultiProbeCall",
@@ -6046,7 +6046,7 @@
         {
           "kind": "function",
           "name": "test_sanity_stepVMRootMultiScenarioAssumptions",
-          "line": 742,
+          "line": 745,
           "called": [
             "_runMulti",
             "loadOpenedCells",
@@ -6057,7 +6057,7 @@
         {
           "kind": "function",
           "name": "_runMulti",
-          "line": 784,
+          "line": 787,
           "called": [
             "ProbeInput",
             "encodeMultiProbeCall",
@@ -6067,7 +6067,7 @@
         {
           "kind": "contract",
           "name": "BenchmarkGasV1_3InboxTest",
-          "line": 804,
+          "line": 807,
           "called": [
             "BenchmarkGasV1_3Base",
             "IKnomosisClaimChain",
@@ -6080,7 +6080,7 @@
         {
           "kind": "function",
           "name": "setUp",
-          "line": 814,
+          "line": 817,
           "called": [
             "KnomosisInbox",
             "_reach",
@@ -6092,37 +6092,37 @@
         {
           "kind": "function",
           "name": "paused",
-          "line": 827,
+          "line": 830,
           "called": []
         },
         {
           "kind": "function",
           "name": "confirmedStateRoot",
-          "line": 831,
+          "line": 834,
           "called": []
         },
         {
           "kind": "function",
           "name": "holder",
-          "line": 835,
+          "line": 838,
           "called": []
         },
         {
           "kind": "function",
           "name": "_reach",
-          "line": 840,
+          "line": 843,
           "called": []
         },
         {
           "kind": "function",
           "name": "_withBlob",
-          "line": 847,
+          "line": 850,
           "called": []
         },
         {
           "kind": "function",
           "name": "test_gas_inboxPost_fullBlob",
-          "line": 856,
+          "line": 859,
           "called": [
             "_calldataGas",
             "_withBlob"
@@ -6131,13 +6131,13 @@
         {
           "kind": "function",
           "name": "_transfer",
-          "line": 871,
+          "line": 874,
           "called": []
         },
         {
           "kind": "function",
           "name": "test_gas_inboxEnqueue_transfer",
-          "line": 877,
+          "line": 880,
           "called": [
             "_calldataGas",
             "_transfer"
@@ -6146,7 +6146,7 @@
         {
           "kind": "function",
           "name": "test_gas_inboxRelay_fullBlob",
-          "line": 892,
+          "line": 895,
           "called": [
             "_calldataGas",
             "_withBlob"
@@ -6155,9 +6155,163 @@
         {
           "kind": "function",
           "name": "test_sanity_inboxScenarioAssumptions",
-          "line": 906,
+          "line": 909,
           "called": [
             "_withBlob"
+          ]
+        },
+        {
+          "kind": "contract",
+          "name": "BenchmarkGasV1_3ClaimTest",
+          "line": 922,
+          "called": [
+            "BenchmarkGasV1_3Base",
+            "InboxTestBase"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "setUp",
+          "line": 928,
+          "called": [
+            "_call",
+            "_claim",
+            "_closes",
+            "_drawFor",
+            "_goto",
+            "_join",
+            "_post",
+            "_settleAndDraw",
+            "_settleEmpty",
+            "_settling"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "_closes",
+          "line": 949,
+          "called": []
+        },
+        {
+          "kind": "function",
+          "name": "_claiming",
+          "line": 953,
+          "called": [
+            "_blobs"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "_claim",
+          "line": 959,
+          "called": [
+            "_blobs",
+            "_call",
+            "_claiming"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "_join",
+          "line": 965,
+          "called": []
+        },
+        {
+          "kind": "function",
+          "name": "_settling",
+          "line": 971,
+          "called": [
+            "_fieldOrder"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "_call",
+          "line": 977,
+          "called": []
+        },
+        {
+          "kind": "function",
+          "name": "_measure",
+          "line": 985,
+          "called": [
+            "_call",
+            "_calldataGas",
+            "name"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "test_gas_claim",
+          "line": 994,
+          "called": [
+            "_claiming",
+            "_measure"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "test_gas_claimJoin",
+          "line": 998,
+          "called": [
+            "_claim",
+            "_join",
+            "_measure"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "test_gas_claimSettle",
+          "line": 1003,
+          "called": [
+            "_claim",
+            "_goto",
+            "_measure",
+            "_settling"
+          ]
+        },
+        {
+          "kind": "contract",
+          "name": "BenchmarkGasV1_3RefutationTest",
+          "line": 1016,
+          "called": [
+            "BenchmarkGasV1_3Base",
+            "RefutationMeter"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "setUp",
+          "line": 1017,
+          "called": []
+        },
+        {
+          "kind": "function",
+          "name": "_case",
+          "line": 1021,
+          "called": [
+            "SegmentCase",
+            "name"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "test_gas_refute_orders",
+          "line": 1026,
+          "called": [
+            "_calldataGas",
+            "_case",
+            "_refute"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "test_gas_advance_deepestOrder",
+          "line": 1031,
+          "called": [
+            "_advance",
+            "_calldataGas",
+            "_case"
           ]
         }
       ]
@@ -7717,7 +7871,8 @@
           "name": "_cborHead",
           "line": 90,
           "called": [
-            "_natToBytesLE8"
+            "_natToBytesLE8",
+            "tail"
           ]
         },
         {
@@ -7757,7 +7912,8 @@
           "name": "test_readUint64LE_with_offset",
           "line": 133,
           "called": [
-            "_natToBytesLE8"
+            "_natToBytesLE8",
+            "tail"
           ]
         },
         {
@@ -10007,6 +10163,46 @@
       ]
     },
     {
+      "module": "DearRefutations.t",
+      "path": "solidity/test/DearRefutations.t.sol",
+      "declaration_count": 4,
+      "declarations": [
+        {
+          "kind": "contract",
+          "name": "DearRefutationsTest",
+          "line": 13,
+          "called": [
+            "CrossCheckFramework",
+            "RefutationMeter"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "setUp",
+          "line": 21,
+          "called": []
+        },
+        {
+          "kind": "function",
+          "name": "test_every_segment_fits_a_transaction",
+          "line": 25,
+          "called": [
+            "_skipWithReason"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "next",
+          "line": 38,
+          "called": [
+            "SegmentCase",
+            "_advance",
+            "_refute"
+          ]
+        }
+      ]
+    },
+    {
       "module": "ElementOpening.t",
       "path": "solidity/test/ElementOpening.t.sol",
       "declaration_count": 9,
@@ -10585,7 +10781,7 @@
         },
         {
           "kind": "function",
-          "name": "test_a_claim_has_one_to_six_blobs_and_young_ones",
+          "name": "test_a_claim_has_one_to_twelve_blobs_and_young_ones",
           "line": 265,
           "called": [
             "_closes",
@@ -11849,7 +12045,6 @@
             "_assertReaches",
             "_freeze",
             "_frozen",
-            "_nothing",
             "_posted",
             "_start"
           ]
@@ -12524,7 +12719,7 @@
         {
           "kind": "contract",
           "name": "L1RunsTest",
-          "line": 30,
+          "line": 31,
           "called": [
             "BlobFee",
             "ClaimRunner",
@@ -12534,19 +12729,19 @@
         {
           "kind": "struct",
           "name": "Deployment",
-          "line": 31,
+          "line": 32,
           "called": []
         },
         {
           "kind": "struct",
           "name": "Signature",
-          "line": 37,
+          "line": 38,
           "called": []
         },
         {
           "kind": "struct",
           "name": "InboxCall",
-          "line": 44,
+          "line": 45,
           "called": [
             "KnomosisInbox",
             "KnomosisRefuter",
@@ -12557,7 +12752,7 @@
         {
           "kind": "function",
           "name": "test_generated_l1_runs_match_lean",
-          "line": 67,
+          "line": 68,
           "called": [
             "_replay"
           ]
@@ -12565,7 +12760,7 @@
         {
           "kind": "function",
           "name": "_deploy",
-          "line": 71,
+          "line": 72,
           "called": [
             "CalldataActionSource",
             "Deployment",
@@ -12581,13 +12776,13 @@
         {
           "kind": "function",
           "name": "hashOfTable",
-          "line": 88,
+          "line": 89,
           "called": []
         },
         {
           "kind": "function",
           "name": "_toInbox",
-          "line": 94,
+          "line": 95,
           "called": [
             "ClaimStep",
             "InboxCall",
@@ -12602,7 +12797,7 @@
         {
           "kind": "function",
           "name": "_calldata",
-          "line": 115,
+          "line": 116,
           "called": [
             "InboxCall"
           ]
@@ -12610,19 +12805,19 @@
         {
           "kind": "function",
           "name": "_keepLogs",
-          "line": 128,
+          "line": 129,
           "called": []
         },
         {
           "kind": "function",
           "name": "_repost",
-          "line": 150,
+          "line": 151,
           "called": []
         },
         {
           "kind": "function",
           "name": "_witness",
-          "line": 178,
+          "line": 179,
           "called": [
             "ClaimStep",
             "_batches"
@@ -12631,7 +12826,7 @@
         {
           "kind": "function",
           "name": "_batches",
-          "line": 189,
+          "line": 190,
           "called": []
         }
       ]
@@ -12639,47 +12834,23 @@
     {
       "module": "RefutedSegments.t",
       "path": "solidity/test/RefutedSegments.t.sol",
-      "declaration_count": 14,
+      "declaration_count": 7,
       "declarations": [
         {
           "kind": "contract",
           "name": "RefutedSegmentsTest",
-          "line": 26,
-          "called": [
-            "CrossCheckFramework",
-            "SlotSigner"
-          ]
-        },
-        {
-          "kind": "struct",
-          "name": "Piece",
-          "line": 30,
-          "called": [
-            "blobBaseFee"
-          ]
-        },
-        {
-          "kind": "struct",
-          "name": "Mark",
-          "line": 43,
-          "called": []
-        },
-        {
-          "kind": "struct",
-          "name": "SegmentCase",
-          "line": 49,
+          "line": 20,
           "called": [
             "CalldataActionSource",
+            "CrossCheckFramework",
             "KnomosisStepVMRoot",
-            "Mark",
-            "Piece",
-            "post"
+            "SegmentCases"
           ]
         },
         {
           "kind": "function",
           "name": "setUp",
-          "line": 72,
+          "line": 25,
           "called": [
             "CalldataActionSource",
             "KnomosisStepVMRoot"
@@ -12688,7 +12859,7 @@
         {
           "kind": "function",
           "name": "test_generated_segments_match_lean",
-          "line": 86,
+          "line": 30,
           "called": [
             "_skipWithReason"
           ]
@@ -12696,7 +12867,7 @@
         {
           "kind": "function",
           "name": "next",
-          "line": 101,
+          "line": 45,
           "called": [
             "SegmentCase",
             "_check",
@@ -12707,7 +12878,7 @@
         {
           "kind": "function",
           "name": "_check",
-          "line": 111,
+          "line": 55,
           "called": [
             "KnomosisAdmission",
             "KnomosisRefuter",
@@ -12722,7 +12893,7 @@
         {
           "kind": "function",
           "name": "_refuted",
-          "line": 160,
+          "line": 104,
           "called": [
             "KnomosisRefuter",
             "SegmentCase",
@@ -12732,42 +12903,9 @@
         {
           "kind": "function",
           "name": "_from",
-          "line": 170,
+          "line": 114,
           "called": [
             "SegmentCase"
-          ]
-        },
-        {
-          "kind": "function",
-          "name": "hashOfTable",
-          "line": 181,
-          "called": []
-        },
-        {
-          "kind": "function",
-          "name": "_sign",
-          "line": 188,
-          "called": [
-            "Piece",
-            "SegmentCase",
-            "_elements",
-            "_signFor"
-          ]
-        },
-        {
-          "kind": "function",
-          "name": "readAction",
-          "line": 210,
-          "called": []
-        },
-        {
-          "kind": "function",
-          "name": "_signFor",
-          "line": 215,
-          "called": [
-            "Piece",
-            "SegmentCase",
-            "_signSlot"
           ]
         }
       ]
@@ -13537,7 +13675,7 @@
         {
           "kind": "abstract_contract",
           "name": "ClaimRunner",
-          "line": 19,
+          "line": 20,
           "called": [
             "CrossCheckFramework"
           ]
@@ -13545,13 +13683,13 @@
         {
           "kind": "struct",
           "name": "ClaimView",
-          "line": 20,
+          "line": 21,
           "called": []
         },
         {
           "kind": "struct",
           "name": "ChainView",
-          "line": 30,
+          "line": 31,
           "called": [
             "ClaimView",
             "closed",
@@ -13563,7 +13701,7 @@
         {
           "kind": "struct",
           "name": "ClaimStep",
-          "line": 42,
+          "line": 43,
           "called": [
             "ChainView"
           ]
@@ -13571,7 +13709,7 @@
         {
           "kind": "struct",
           "name": "Run",
-          "line": 53,
+          "line": 54,
           "called": [
             "ClaimStep"
           ]
@@ -13579,7 +13717,7 @@
         {
           "kind": "struct",
           "name": "Known",
-          "line": 59,
+          "line": 60,
           "called": [
             "IKnomosisInbox",
             "KnomosisClaimChain"
@@ -13588,19 +13726,19 @@
         {
           "kind": "receive",
           "name": "receive",
-          "line": 82,
+          "line": 83,
           "called": []
         },
         {
           "kind": "function",
           "name": "_deploy",
-          "line": 85,
+          "line": 86,
           "called": []
         },
         {
           "kind": "function",
           "name": "_toInbox",
-          "line": 88,
+          "line": 89,
           "called": [
             "ClaimStep"
           ]
@@ -13608,7 +13746,7 @@
         {
           "kind": "function",
           "name": "_witness",
-          "line": 91,
+          "line": 92,
           "called": [
             "ClaimStep"
           ]
@@ -13616,7 +13754,7 @@
         {
           "kind": "function",
           "name": "_replay",
-          "line": 94,
+          "line": 95,
           "called": [
             "_skipWithReason"
           ]
@@ -13624,7 +13762,7 @@
         {
           "kind": "function",
           "name": "next",
-          "line": 112,
+          "line": 113,
           "called": [
             "Run"
           ]
@@ -13632,7 +13770,7 @@
         {
           "kind": "function",
           "name": "run",
-          "line": 126,
+          "line": 127,
           "called": [
             "ClaimStep",
             "Run",
@@ -13645,13 +13783,13 @@
         {
           "kind": "function",
           "name": "_where",
-          "line": 155,
+          "line": 156,
           "called": []
         },
         {
           "kind": "function",
           "name": "_send",
-          "line": 170,
+          "line": 171,
           "called": [
             "ChainView",
             "ClaimStep",
@@ -13668,19 +13806,19 @@
         {
           "kind": "function",
           "name": "_call",
-          "line": 260,
+          "line": 261,
           "called": []
         },
         {
           "kind": "function",
           "name": "_tip",
-          "line": 264,
+          "line": 265,
           "called": []
         },
         {
           "kind": "function",
           "name": "_claim",
-          "line": 269,
+          "line": 270,
           "called": [
             "_blobs",
             "_call",
@@ -13691,7 +13829,7 @@
         {
           "kind": "function",
           "name": "_keep",
-          "line": 301,
+          "line": 302,
           "called": [
             "Known"
           ]
@@ -13699,19 +13837,19 @@
         {
           "kind": "function",
           "name": "_blobs",
-          "line": 309,
+          "line": 310,
           "called": []
         },
         {
           "kind": "function",
           "name": "_open",
-          "line": 319,
+          "line": 320,
           "called": []
         },
         {
           "kind": "function",
           "name": "_placeBefore",
-          "line": 334,
+          "line": 335,
           "called": [
             "slots"
           ]
@@ -13719,7 +13857,7 @@
         {
           "kind": "function",
           "name": "_compare",
-          "line": 351,
+          "line": 352,
           "called": [
             "ChainView",
             "ClaimView",
@@ -13729,7 +13867,7 @@
         {
           "kind": "function",
           "name": "_has",
-          "line": 390,
+          "line": 391,
           "called": []
         }
       ]
@@ -14662,6 +14800,235 @@
       ]
     },
     {
+      "module": "RefutationMeter",
+      "path": "solidity/test/utils/RefutationMeter.sol",
+      "declaration_count": 16,
+      "declarations": [
+        {
+          "kind": "interface",
+          "name": "Cooler",
+          "line": 21,
+          "called": []
+        },
+        {
+          "kind": "function",
+          "name": "cool",
+          "line": 22,
+          "called": []
+        },
+        {
+          "kind": "contract",
+          "name": "MeteredSource",
+          "line": 29,
+          "called": [
+            "BlobActionSource",
+            "IActionSource"
+          ]
+        },
+        {
+          "kind": "constructor",
+          "name": "constructor",
+          "line": 35,
+          "called": []
+        },
+        {
+          "kind": "function",
+          "name": "reader",
+          "line": 40,
+          "called": []
+        },
+        {
+          "kind": "function",
+          "name": "hold",
+          "line": 44,
+          "called": []
+        },
+        {
+          "kind": "function",
+          "name": "slots",
+          "line": 53,
+          "called": []
+        },
+        {
+          "kind": "abstract_contract",
+          "name": "RefutationMeter",
+          "line": 78,
+          "called": [
+            "ClaimTestBase",
+            "KnomosisRefuter",
+            "MeteredSource",
+            "SegmentCases"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "setUp",
+          "line": 86,
+          "called": [
+            "MeteredSource",
+            "TestInbox"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "_deploy",
+          "line": 101,
+          "called": [
+            "KnomosisAdmission",
+            "KnomosisClaimChain",
+            "KnomosisRefuter",
+            "KnomosisStepVMRoot",
+            "SegmentCase",
+            "_closes",
+            "_goto"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "_refute",
+          "line": 114,
+          "called": [
+            "SegmentCase",
+            "_claimOf",
+            "_open",
+            "_run",
+            "_seg",
+            "_witness",
+            "name",
+            "post"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "_advance",
+          "line": 134,
+          "called": [
+            "SegmentCase",
+            "_run",
+            "_witness",
+            "name"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "tail",
+          "line": 151,
+          "called": []
+        },
+        {
+          "kind": "function",
+          "name": "_run",
+          "line": 155,
+          "called": [
+            "Cooler",
+            "KnomosisStepVMRoot",
+            "cool",
+            "name"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "_claimOf",
+          "line": 185,
+          "called": [
+            "SegmentCase",
+            "_claim",
+            "_lock",
+            "roots"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "_witness",
+          "line": 197,
+          "called": [
+            "Piece",
+            "SegmentCase",
+            "_deploy",
+            "_sign"
+          ]
+        }
+      ]
+    },
+    {
+      "module": "SegmentCases",
+      "path": "solidity/test/utils/SegmentCases.sol",
+      "declaration_count": 9,
+      "declarations": [
+        {
+          "kind": "abstract_contract",
+          "name": "SegmentCases",
+          "line": 19,
+          "called": [
+            "SlotSigner"
+          ]
+        },
+        {
+          "kind": "struct",
+          "name": "Piece",
+          "line": 23,
+          "called": [
+            "blobBaseFee"
+          ]
+        },
+        {
+          "kind": "struct",
+          "name": "Mark",
+          "line": 36,
+          "called": []
+        },
+        {
+          "kind": "struct",
+          "name": "SegmentCase",
+          "line": 42,
+          "called": [
+            "Mark",
+            "Piece",
+            "post"
+          ]
+        },
+        {
+          "kind": "constructor",
+          "name": "constructor",
+          "line": 63,
+          "called": []
+        },
+        {
+          "kind": "function",
+          "name": "hashOfTable",
+          "line": 75,
+          "called": []
+        },
+        {
+          "kind": "function",
+          "name": "_sign",
+          "line": 82,
+          "called": [
+            "Piece",
+            "SegmentCase",
+            "_elements",
+            "_signFor"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "readAction",
+          "line": 105,
+          "called": []
+        },
+        {
+          "kind": "function",
+          "name": "_signFor",
+          "line": 110,
+          "called": [
+            "Piece",
+            "SegmentCase",
+            "_signSlot"
+          ]
+        }
+      ]
+    },
+    {
       "module": "SettledWithdrawal",
       "path": "solidity/test/utils/SettledWithdrawal.sol",
       "declaration_count": 4,
@@ -14833,12 +15200,12 @@
           "name": "TestInbox",
           "line": 9,
           "called": [
-            "Batch",
             "IKnomosisInbox",
             "START",
             "_batches",
             "_slots",
             "hasBatch",
+            "record",
             "reposted"
           ]
         },

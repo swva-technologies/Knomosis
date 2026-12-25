@@ -18,6 +18,9 @@
 //! Somebody also buys the withdrawal that one of the people made.  Its
 //! recipient has the money before anything settles, and the buyer after.
 //!
+//! In a later period a sequencer posts a turn so long that a claim of the
+//! period needs more blobs than L1 takes in a transaction.
+//!
 //! `scripts/e2e.sh` starts the node and runs this test.  Without
 //! `KNOMOSIS_L1_MANIFEST`, the deployment's manifest, it reports SKIPPED.
 
@@ -34,18 +37,23 @@ use std::path::Path;
 
 use claims::{key, Story, FINAL, PAID};
 use knomosis_action::key::ActionKey;
+use knomosis_blob::{BlobProver, BLOB_BYTES};
 use knomosis_l1::blobs::Blobs;
 use knomosis_l1::buyer::Buyer;
 use knomosis_l1::claims::{period_closes, STAND_BLOCKS};
-use knomosis_l1::inbox::word;
+use knomosis_l1::inbox::{call_data, word, PERIOD_TURNS, TURN_BLOCKS};
 use knomosis_l1::terms::{Purse, Terms};
 use knomosis_l1::watcher::Watcher;
-use live::{wait_for, L1, POLL};
-use serde_json::json;
+use live::{hex, wait_for, L1, POLL};
+use serde_json::{json, Value};
 
 /// What the first watcher puts in a transaction: enough to run a few of the
 /// queue's actions, but not all of its segment, which takes 2 million.
-const LITTLE_GAS: u64 = 1_500_000;
+const LITTLE_GAS: u64 = 800_000;
+
+/// The period whose claim takes two transactions, the first in which somebody
+/// who entered in the first period has turns.
+const BUSY: u64 = 2;
 
 /// Watch the claims for the host whose files are in `dir`, with a key that has
 /// some ether, and claim too.
@@ -72,12 +80,33 @@ fn buy(l1: &L1, dir: &Path, key: ActionKey) {
     std::thread::spawn(move || buyer.buy(&socket, POLL));
 }
 
+/// Post two blobs of nothing in the first turn of the [`BUSY`] period, for the
+/// only one with a seat.
+fn post_long_turn(l1: &L1, sequencer: &ActionKey) {
+    let anybody = [0xB9; 20];
+    let turn = BUSY * PERIOD_TURNS;
+    l1.mine_to((turn - PERIOD_TURNS / 2) * TURN_BLOCKS);
+    if l1.inbox.draw(BUSY).unwrap() == [0; 32] {
+        l1.send(anybody, "KnomosisInbox", &call_data("draw()", &[]), 0);
+    }
+    l1.mine_to((turn + 1) * TURN_BLOCKS);
+    let blank = || BlobProver::new(&vec![0; BLOB_BYTES]).unwrap();
+    let post = call_data("post(uint256,uint256)", &[word(turn), word(2048)]);
+    l1.enrich(&sequencer.address());
+    l1.send_blobs(sequencer, "KnomosisInbox", post, &[blank(), blank()]);
+    wait_for("the long turn is not posted", || {
+        l1.inbox.slots(turn).unwrap() == 2048
+    });
+}
+
 #[test]
 fn only_true_roots_settle() {
     let Some(story) = Story::begin() else {
         return;
     };
     let (l1, dir) = (&story.l1, story.dir.path());
+    let sequencer = key(0x34);
+    l1.enter(sequencer.address(), 0);
 
     // The watchers look again with every block.
     let until = |what: &str, holds: &dyn Fn() -> bool| {
@@ -125,7 +154,7 @@ fn only_true_roots_settle() {
         let reached = "reached(uint256,uint256,bytes32,uint256)";
         l1.ask("KnomosisRefuter", reached, &head)[..32] == word(1)
     };
-    assert!((1..8).any(kept), "the segment ran in one transaction");
+    assert!((1..4).any(kept), "the segment ran in one transaction");
 
     // The second watcher joins the first one's claim.
     watch(l1, dir, second, 1 << 24);
@@ -140,6 +169,28 @@ fn only_true_roots_settle() {
         poor.len() == 1 && poor[0].contains(" wei, and should have "),
         "{poor:?}"
     );
+
+    // The roots after a turn of 512 segments and 59 of one take eight blobs.
+    post_long_turn(l1, &sequencer);
+    l1.mine_to(period_closes(BUSY) + FINAL);
+    let of_busy = |bond| {
+        let mut logs = l1.claim_logs(bond);
+        logs.retain(|log| log["topics"][2] == hex(&word(BUSY)));
+        logs
+    };
+    // The word before the blobs says since when a claim has all of them.  Nobody
+    // may be about to send something when the time jumps.
+    let is_whole = |log: &Value| {
+        let data = hex::decode(&log["data"].as_str().unwrap()[2..]).unwrap();
+        data[6 * 32..7 * 32] != [0; 32]
+    };
+    until("nobody claims all of the long turn", &|| {
+        bonds
+            .iter()
+            .all(|bond| of_busy(*bond).last().is_some_and(is_whole))
+    });
+    assert!(bonds.iter().any(|bond| of_busy(*bond).len() == 2));
+    let made = l1.inbox.head().unwrap();
 
     // The week passes.
     let marker = || l1.inbox.marker().unwrap();

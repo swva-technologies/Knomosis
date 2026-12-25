@@ -28,7 +28,7 @@ cost them and the last turn it may run in.
 L1 records of every posting its slots `n`, its blobs, the base fee and the
 blob base fee of its block, and the account of whoever posted.
 
-    cost  = 57,000 · base fee + blobs · 131,072 · blob base fee      (gwei)
+    cost  = 80,000 · base fee + blobs · 131,072 · blob base fee      (gwei)
     price = ⌈12 · cost / (10 · n)⌉ budget units, at least 1
     pay   = ⌊11 · cost / (10 · n)⌋ budget units
 
@@ -47,7 +47,7 @@ Queued actions and deposits are not in a posting.  Their caller has paid on
 L1, so they are charged nothing and pay nobody.
 
 A relayed batch is priced in the same way, from its own record and for its
-own relayer.  Its cost has 72,000 gas in place of 57,000, and the fee for
+own relayer.  Its cost has 110,000 gas in place of 80,000, and the fee for
 its place on top
 (`open_sequencing_design.md` §9).
 
@@ -82,8 +82,8 @@ showed while the action was marked "confirming".
 
 | Turn at 1 gwei | First action, before | Each action, after |
 |---|---|---|
-| 1 action | 0.0000684 ETH | 0.0000684 ETH |
-| 36 actions | 0.0000684 ETH | 0.0000019 ETH |
+| 1 action | 0.000096 ETH | 0.000096 ETH |
+| 36 actions | 0.000096 ETH | 0.0000027 ETH |
 
 The kernel process runs an action at these terms and keeps them in its log.
 When the posting is on L1 the turn's entries no longer match L1's record,

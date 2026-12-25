@@ -12,6 +12,7 @@ import {KnomosisRefuter} from "src/contracts/KnomosisRefuter.sol";
 import {KnomosisStepVMRoot} from "src/contracts/KnomosisStepVMRoot.sol";
 import {IKnomosisClaimChain} from "src/interfaces/IKnomosisClaimChain.sol";
 import {IKnomosisInbox} from "src/interfaces/IKnomosisInbox.sol";
+import {ClaimClock} from "src/lib/ClaimClock.sol";
 import {L1Root} from "src/lib/L1Root.sol";
 import {PolicyTableDecode} from "src/lib/PolicyTableDecode.sol";
 import {CalldataActionSource} from "./BlobActionSource.t.sol";
@@ -181,7 +182,7 @@ contract L1RunsTest is ClaimRunner, SlotSigner, BlobFee {
         KnomosisRefuter.Witness memory w;
         w.policyTable = policyTable;
         w.steps = abi.decode(step.more, (KnomosisRefuter.Step[]));
-        w.batches = _batches(60 * n[1] + n[2], 8 * n[3]);
+        w.batches = _batches(60 * n[1] + n[2], ClaimClock.SEGMENT_SLOTS * n[3]);
         return abi.encode(w);
     }
 
@@ -192,10 +193,10 @@ contract L1RunsTest is ClaimRunner, SlotSigner, BlobFee {
         view
         returns (KnomosisRefuter.Shown[] memory found)
     {
-        found = new KnomosisRefuter.Shown[](8);
+        found = new KnomosisRefuter.Shown[](ClaimClock.SEGMENT_SLOTS);
         uint256 count = 0;
         KnomosisRefuter.Shown[] storage all = logged[turn];
-        for (uint256 end = slot + 8; slot < end; ++count) {
+        for (uint256 end = slot + ClaimClock.SEGMENT_SLOTS; slot < end; ++count) {
             bool ok = false;
             // The one past the last is for slots that nobody used.
             for (uint256 i = 0; !ok && i <= all.length; ++i) {

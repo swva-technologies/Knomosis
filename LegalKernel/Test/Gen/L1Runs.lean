@@ -34,6 +34,7 @@ namespace LegalKernel.Test.Gen.L1Runs
 
 open LegalKernel
 open LegalKernel.Authority
+open LegalKernel.Governance (segmentSlots)
 open LegalKernel.Bridge
 open LegalKernel.Encoding
 open LegalKernel.FaultProof
@@ -102,7 +103,7 @@ def rules : InboxRules := ⟨bridge, fun random turn _ => random + turn, w.chain
 /-- What the slots of a segment do. -/
 def entries (s : SegmentId) : List (Nat × ListEntry) :=
   let turn := s.period * periodTurns + s.turn
-  (List.range' (8 * s.segment) 8).map fun slot =>
+  (List.range' (segmentSlots * s.segment) segmentSlots).map fun slot =>
     (turn * Governance.slotsPerTurn + slot, w.inbox.entryAt turn slot)
 
 /-- The segment, if the ledger has run it and something is in it. -/

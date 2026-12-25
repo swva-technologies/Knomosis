@@ -50,7 +50,9 @@ coverage-lcov:
 # refunds netted and the transaction target pre-warmed (EIP-2929),
 # exactly as on L1.  (Empirically verified: isolated-vs-unisolated
 # deltas decode to the gas to `21 000 + calldata − refunds` on every
-# benchmark.)  Each benchmark also records the exact EIP-2028 calldata
+# benchmark.)  Transactions with blobs cannot run in that mode, so the
+# benchmarks of postings, claims and refutations add the 21 000 and the
+# calldata themselves.  Each benchmark also records the exact EIP-2028 calldata
 # cost of its canonical calldata (`vm.snapshotValue`,
 # `<name>.calldata_gas`) so the runbook table can break the total down.
 # Both land in the forge scratch file `snapshots/BenchmarkGasV1_3.json`

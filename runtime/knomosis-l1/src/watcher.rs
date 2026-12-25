@@ -51,6 +51,9 @@ const MAX_GAS: u64 = 1 << 24;
 /// More gas than a claim uses.
 const CLAIM_GAS: u64 = 500_000;
 
+/// The most blobs in a transaction (EIP-7594).
+const TRANSACTION_BLOBS: usize = 6;
+
 /// How often fees are doubled at most.
 const MOST_DOUBLINGS: u64 = 6;
 
@@ -182,8 +185,8 @@ enum Due {
     Rival(u64, u64),
     /// Settling a period.
     Settle(u64),
-    /// Claiming a period.
-    Claim(u64),
+    /// Claiming a period with the blobs from this one on.
+    Claim(u64, usize),
 }
 
 /// A claim that L1 has finalised.
@@ -602,8 +605,12 @@ impl Session<'_> {
         // Whatever is not final yet is judged first.
         let recent = chain.claims(self.read, head)?;
         for period in marker..ready {
-            if self.claims.contains_key(&(period, bond))
-                || recent.iter().any(|made| made.claim.period == period)
+            let recent = recent.iter().map(|made| &made.claim);
+            let mut recent = recent.filter(|claim| claim.period == period).rev();
+            let made = recent.clone().find(|claim| claim.bond == bond);
+            let made = made.or_else(|| Some(&self.claims.get(&(period, bond))?.claim));
+            let waiting = made.filter(|claim| claim.since == 0).cloned();
+            if waiting.is_none() && (made.is_some() || recent.next().is_some())
                 || !chain.has_batch(period)?
                 || !chain.is_claimable(period, head)?
             {
@@ -611,23 +618,31 @@ impl Session<'_> {
             }
             let named = head - NAMED_DEPTH.min(head);
             let named = (chain.inbox.start + named, chain.inbox.block_hash(named)?);
-            let due = Due::Claim(period);
-            for key in self.true_claims(period) {
-                let data = claims::join(bond, &self.claims[&key].claim, named);
-                if self.watcher.send_if_ready(due, chain.address, data, head)? {
-                    return Ok(true);
+            if waiting.is_none() {
+                for key in self.true_claims(period) {
+                    let data = claims::join(bond, &self.claims[&key].claim, named);
+                    let due = Due::Claim(period, 0);
+                    if self.watcher.send_if_ready(due, chain.address, data, head)? {
+                        return Ok(true);
+                    }
                 }
             }
             let truth = self.truth(period)?;
-            let data = claims::claim(bond, period, truth.start, named);
-            let blobs = blobs_of(&truth.elements.concat())?;
+            let sent = waiting.as_ref().map_or(0, |claim| claim.blobs.len());
+            let left = truth.elements.chunks(BLOB_ELEMENTS).skip(sent);
+            let is_last = left.len() <= TRANSACTION_BLOBS;
+            let now: Vec<Word> = left.take(TRANSACTION_BLOBS).flatten().copied().collect();
+            let data = match &waiting {
+                None => claims::claim(bond, period, truth.start, named, is_last),
+                Some(claim) => claims::add_blobs(claim, is_last),
+            };
             let ready = Ready {
-                due,
+                due: Due::Claim(period, sent),
                 to: chain.address,
                 data,
                 gas: CLAIM_GAS,
             };
-            if !self.watcher.send(ready, &blobs, head)? {
+            if !self.watcher.send(ready, &blobs_of(&now.concat())?, head)? {
                 return Ok(true);
             }
         }

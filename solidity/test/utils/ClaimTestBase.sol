@@ -100,7 +100,7 @@ abstract contract ClaimTestBase is Test {
 
     function _segments(uint256 period, uint256 turn) internal view returns (uint256) {
         uint256 slots = inbox.slots(period * 60 + turn);
-        return slots == 0 ? 1 : (slots + 7) / 8;
+        return slots == 0 ? 1 : (slots + 3) / 4;
     }
 
     function _blob(uint256[] memory elements) internal returns (bytes32 blob) {
@@ -170,10 +170,10 @@ abstract contract ClaimTestBase is Test {
         chain.settle(k, _endOpening(k), none);
     }
 
-    /// Nine slots in turn 0 and one in turn 59 of a period: three segments
+    /// Five slots in turn 0 and one in turn 59 of a period: three segments
     /// that do something.
     function _record(uint256 period) internal {
-        inbox.record(period * 60, 9);
+        inbox.record(period * 60, 5);
         inbox.record(period * 60 + 59, 1);
     }
 

@@ -124,6 +124,7 @@ import LegalKernel.Test.Gen.Distribution
 import LegalKernel.Test.Gen.Rng
 import LegalKernel.Test.Gen.ClaimRuns
 import LegalKernel.Test.Gen.Segments
+import LegalKernel.Test.Gen.DearSegments
 import LegalKernel.Test.Gen.L1Runs
 import LegalKernel.Test.Gen.StepCorpus
 import LegalKernel.Test.Runtime.GenesisKeySidecar
@@ -226,6 +227,7 @@ def runHashSuites : IO Nat := do
   failed := failed + (← runAll "crosscheck-sequencer-seats" Bridge.CrossCheck.SequencerSeats.tests)
   failed := failed + (← runAll "crosscheck-event-cbe" Bridge.CrossCheck.EventCbe.tests)
   failed := failed + (← runAll "crosscheck-claim-watch" Bridge.CrossCheck.ClaimWatch.tests)
+  failed := failed + (← runAll "crosscheck-dear-segments" Gen.DearSegments.tests)
   failed := failed + (← runAll "crosscheck-room-records" Bridge.CrossCheck.RoomRecords.tests)
   failed := failed + (← runAll "crosscheck-swap-records" Bridge.CrossCheck.SwapRecords.tests)
   failed := failed + (← runAll "crosscheck-withdrawal-claim"
@@ -452,9 +454,10 @@ def runSuites : IO UInt32 := do
     `claim-runs`, `segments` and `l1-runs` with the same, which write
     the generated step-verifier corpus, the claim chain's runs, the
     refuter's segments and the runs of all three contracts for the Solidity
-    consumers. -/
+    consumers, or `dear-segments PATH` for the segments that cost the most. -/
 def main : List String → IO UInt32
   | ["hash-suites"] => do report (← runHashSuites)
+  | ["dear-segments", path] => Gen.DearSegments.write path
   | [corpus, seed, count, path] =>
     match corpus, seed.toNat?, count.toNat? with
     | "step-corpus", some s, some n => Gen.StepCorpus.write s n path
@@ -462,6 +465,6 @@ def main : List String → IO UInt32
     | "segments", some s, some n => Gen.Segments.write s n path
     | "l1-runs", some s, some n => Gen.L1Runs.write s n path
     | _, _, _ => do
-      IO.eprintln "usage: Tests (step-corpus | claim-runs | segments | l1-runs) SEED COUNT PATH"
+      IO.eprintln "usage: Tests (step-corpus | claim-runs | segments | l1-runs) SEED COUNT PATH, or dear-segments PATH"
       pure 1
   | _ => runSuites

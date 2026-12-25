@@ -36,8 +36,8 @@ included.**
 | Name | Meaning | Size |
 |---|---|---|
 | Slot | 124 bytes of a blob, with exactly one result (`blob_da_design.md` §3) | |
-| Segment | 8 slots; one claimed root follows each | |
-| Turn | A window of L1 blocks with its own list of slots | 30 blocks, about 6 minutes; at most 3,272 slots, 409 segments |
+| Segment | 4 slots; one claimed root follows each | |
+| Turn | A window of L1 blocks with its own list of slots | 30 blocks, about 6 minutes; at most 3,272 slots, 818 segments |
 | Period | What one claim covers | 60 turns, 1,800 blocks, 6 hours |
 | T | How long a claim stands before it can settle | 50,400 blocks, 7 days, 28 periods |
 | Cut-off | A rival shown later than this before the end of a claim's T does not count | 7,200 blocks, 1 day |
@@ -96,13 +96,13 @@ gone, not false, and its bond is safe.  The check is made once and nothing
 of it is kept.
 
 **Where a root sits.**  The root after segment `j` of turn `t`, both from
-0, is element `t + 60·j`.  The largest place is 59 + 60·408 = 24,539, and
-six blobs have 24,576 elements.  There is no table and no count in the
+0, is element `t + 60·j`.  The largest place is 59 + 60·817 = 49,079, and
+twelve blobs have 49,152 elements.  There is no table and no count in the
 claim that could be wrong.  A quiet period, with up to 68 segments in its
 fullest turn, needs one blob.
 
 **How many segments a turn has.**  L1 knows it from the inbox: the slots
-used in the turn, over 8, rounded up, and at least 1.  The one segment of
+used in the turn, over 4, rounded up, and at least 1.  The one segment of
 an empty turn changes nothing.  Elements that belong to no segment have
 no meaning and nobody looks at them.
 
@@ -147,7 +147,7 @@ The refuter shows, in one transaction,
    slots, by cell proofs, or by calldata for queue entries and deposits;
 4. for each slot that holds an action, its cells with one multiproof.
 
-L1 then runs the 8 slots from `pre` and compares.  There are three
+L1 then runs the 4 slots from `pre` and compares.  There are three
 answers.
 
 | Answer | When | Effect |
@@ -312,29 +312,42 @@ gwei, tip included.
 
 ## 7. Fitting L1
 
-**Segment size: 8 slots.**  Trial figures of 2026-12-22, for whole
-transactions:
+**Segment size: 4 slots.**  Eight were planned, on the trial's figures of
+2026-12-22.  They do not fit: with the finished contracts, eight swap
+orders at ground addresses take up to 205 KB of transaction data, and
+nodes relay 128 KB.  With four, every case fits.  The dearest ones, for
+whole transactions, their data and the KZG precompile's gas included:
 
-| | Used | Limit |
+| Four slots of | Gas | Data |
 |---|---|---|
-| Gas, dearest segment measured (8 deposits, 2 spare cells) | 12.2M | 16.8M (EIP-7825) |
-| Transaction data, the same segment | 114 KB | 128 KB (relay limit of nodes) |
+| Swap orders | 8.23M | 110.0 KB |
+| Orders whose signatures do not count | 8.21M | 109.9 KB |
+| Swap settlements | 7.72M | 100.9 KB |
+| A deposit, a queued action and swaps | 7.67M | 103.7 KB |
+| Budget bought for somebody else | 7.59M | |
+| A 2 KB action after three others | 7.46M | |
+| Votes | 6.90M | |
+| Transfers | 6.17M | 75.0 KB |
+| Nothing | 1.04M | |
+| One order at the deepest path the tree allows | 5.76M | 100.5 KB |
+| DG.7's bound | 15M | 120 KB |
+| L1's limit | 16.8M (EIP-7825) | 128 KB (relay limit of nodes) |
 
-DG.7 allows a refutation 15M gas and 120 KB.  The 2.8M gas that is left
-has to pay for what the trial did not contain:
+The attacker has ground each cell's key at 2^64 hashes, against a state of
+4 billion cells.  `Tests dear-segments` builds the 34 cases,
+`solidity/test/DearRefutations.t.sol` refutes each and checks both limits,
+and the gas baseline holds the first and the last but two.  An honest watcher
+that defends the chain against the dearest one pays 0.82 ETH at 100 gwei
+and gets it back from the bond.
 
-| Item | Estimate |
-|---|---|
-| Two claimed roots, opened as elements | 0.11M |
-| Batch records and counts | below 0.05M |
-| Bond, claims and refund, on deletion | below 0.10M |
-| Reading 8 slots (`SlotReader.sol`) | below 0.4M |
-| Admission checks beyond the signature | DG.7 |
-| Rooms, whose cells are larger | DG.7 |
+Under the Glamsterdam rules transaction data has a floor of 64 gas a byte,
+7.0M for the dearest case, below what it uses, so the fork moves these
+figures only by the few storage writes of a deletion.
 
-If a finished case does not fit, the segment shrinks before anything is
-deployed.  Four slots double the roots of a claim, or halve the slots of
-a turn.  `advance` stays the fallback and is not the plan.
+**Claims in two transactions.**  Four slots double the roots, and L1 takes
+six blobs in a transaction.  A period with a turn of more than 1,636 slots
+needs more than six, so its claimant sends `claim` with the first six and
+`addBlobs` with the rest.  The seven days start with the last one.
 
 **Contracts.**  The step verifier is 22,879 bytes today and a contract may
 have 24,576.  So the refuter is several contracts with fixed addresses.
@@ -464,7 +477,7 @@ it, and what can be seen of the chain after it (`Test/Gen/ClaimRuns.lean`).
 inbox and a refuter that stand in for the real ones.
 
 **Segments for the contract.**  `Tests segments SEED COUNT PATH` writes
-random segments: a state, the batches that hold eight slots, the cells of
+random segments: a state, the batches that hold four slots, the cells of
 each action and Lean's root after them (`Test/Gen/Segments.lean`).  Batches
 begin before the segment, go on after it and end inside an action, and hold
 queued actions, deposits and bytes that are no action.

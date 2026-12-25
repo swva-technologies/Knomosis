@@ -27,6 +27,7 @@ open LegalKernel.Encoding
 open LegalKernel.Runtime
 open LegalKernel.Runtime.Serve
 open LegalKernel.FaultProof
+open LegalKernel.Governance (segmentSlots)
 open LegalKernel.Test
 open LegalKernel.Test.Runtime.LoopHappyPath (es0 testDeploymentId)
 
@@ -373,7 +374,7 @@ def followsPrices : TestCase := {
     let slots := posted (.transfer 1 10 20 1) 10 0
     let n := slots.length
     -- 1.2 units a slot: 2 is what 1.2 times that rounds up to.
-    let fees : PostingFees := ⟨20, 25000 * n, 0, none⟩
+    let fees : PostingFees := ⟨20, 15000 * n, 0, none⟩
     assertEq (2, 1) ((fees.rates n).price, (fees.rates n).pay) "rates"
     let sv ← serverOn log
     assertEq 9 (sv.rs.state.budgets.balance 10) "submitted at the least price"
@@ -444,23 +445,23 @@ def answersWatchers : TestCase := {
       postedFrom least 8 0 slots
     let state (stop : Nat) : ExtendedState := runList cfg [] es0 (list.filter (·.1 < stop))
     let root (es : ExtendedState) : String := HexFormat.bytesHex (l1Root (commitExtendedState es))
-    let roots (n : Nat) := (List.range 410).map fun k => root (if k < n then state (8 * k) else state 3272)
+    let roots (n : Nat) := (List.range 819).map fun k => root (if k < n then state (segmentSlots * k) else state 3272)
     let steps (segment : Nat) : String :=
-      let entries := list.filter fun e => 8 * segment ≤ e.1 ∧ e.1 < 8 * segment + 8
-      let shown := (entries.zip (segmentBundles hashBytes cfg [] (state (8 * segment)) entries)).filter
+      let entries := list.filter fun e => segmentSlots * segment ≤ e.1 ∧ e.1 < segmentSlots * segment + segmentSlots
+      let shown := (entries.zip (segmentBundles hashBytes cfg [] (state (segmentSlots * segment)) entries)).filter
         fun ((_, e), _) => (e.action? [] (state 0)).any (isAsked ·.action)
       "\n".intercalate (HexFormat.bytesHex (Encoding.PolicyTable.encodeAsBytes Bridge.binaryTable) ::
         shown.map fun ((slot, _), b) => s!"{slot} {HexFormat.bytesHex (stepAbi b).encode}")
     let ask (turn segment : Nat) := request 12 ((turnFrame turn parts (lease := segment)).extract 1 (10 ^ 6))
     let (_, _, replies) ← talk (← serverOn log)
-      [turnFrame 0 parts, question 11 [0], ask 0 0, ask 0 1, ask 0 2, ask 0 300, opened 1, question 11 [1],
+      [turnFrame 0 parts, question 11 [0], ask 0 0, ask 0 2, ask 0 4, ask 0 300, opened 1, question 11 [1],
         question 11 [2], ask 2 0]
     let unknown := ((1 : UInt8), "the log has not followed that turn")
-    assertEq [((0 : UInt8), "1 0 9"), (0, " ".intercalate (roots 4)), (0, steps 0), (0, steps 1),
-        (0, steps 2), (0, steps 300), (0, "2 0 9"),
-        (0, " ".intercalate (List.replicate 410 (root (state 3272)))), unknown, unknown]
+    assertEq [((0 : UInt8), "1 0 9"), (0, " ".intercalate (roots 6)), (0, steps 0), (0, steps 2),
+        (0, steps 4), (0, steps 300), (0, "2 0 9"),
+        (0, " ".intercalate (List.replicate 819 (root (state 3272)))), unknown, unknown]
       replies "answers"
-    assertEq [2, 8, 3, 1] ([0, 1, 2, 300].map fun n => ((steps n).splitOn "\n").length) "actions asked for"
+    assertEq [2, 4, 3, 1] ([0, 2, 4, 300].map fun n => ((steps n).splitOn "\n").length) "actions asked for"
 }
 
 /-- What a node ran in later turns runs again behind a corrected one, and

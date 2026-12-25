@@ -12,12 +12,13 @@ import {SlotReader} from "./SlotReader.sol";
 ///         (`LegalKernel/Runtime/SlotPrice.lean`;
 ///         `docs/planning/slot_price_design.md`).
 library SlotPrice {
-    /// @dev The gas of a posting, and one sixtieth of its period's claims.
-    uint256 private constant POSTING_GAS = 57_000;
+    /// @dev The gas of a posting, and one sixtieth of its period's claims, by
+    ///      the prices of the Glamsterdam fork.
+    uint256 private constant POSTING_GAS = 80_000;
 
     /// @dev The gas of relaying a batch, with the return of what it paid too
     ///      much.
-    uint256 private constant RELAY_GAS = 72_000;
+    uint256 private constant RELAY_GAS = 110_000;
 
     /// @dev The blob gas of one blob (EIP-4844).
     uint256 private constant BLOB_GAS = 131_072;

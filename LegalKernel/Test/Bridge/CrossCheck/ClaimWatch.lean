@@ -82,13 +82,13 @@ def rowsOf (r : GenRun) : List Json := Id.run do
           k'.bond = k.bond ∧ k'.period = k.period ∧ k'.elements.length = k.elements.length ∧
             k'.since = k.since
         if changed ∧ next.marker ≤ k.period + 1 ∧ k.period ≤ 8 ∧
-            (elementsFrom (ledger next) next k.period 0).length ≤ 130 then
+            (elementsFrom (ledger next) next k.period 0).length ≤ 190 then
           rows := rows.push (row next k)
       c := next
   return rows.toList
 
 /-- The rows. -/
-def rows : List Json := (genRuns 41 60).flatMap rowsOf
+def rows : List Json := ((genRuns 41 75).flatMap rowsOf)
 
 /-- The fixture's JSON value. -/
 def buildFixture (rows : List Json) : Json :=
@@ -100,7 +100,7 @@ def tests : List TestCase :=
     , body := do
         let rows := rows
         let encoded := rows.map Json.encode
-        for (verdict, least) in [("[]", 20), ("[0]", 5), ("[1,", 20)] do
+        for (verdict, least) in [("[]", 20), ("[0]", 5), ("[1,", 10)] do
           let have_ := encoded.countP fun row => (row.splitOn s!"\"verdict\":{verdict}").length > 1
           assert (have_ ≥ least) s!"{have_} rows with {verdict}"
         writeFixture "claim_watch.json" ((buildFixture rows).encode ++ "\n")

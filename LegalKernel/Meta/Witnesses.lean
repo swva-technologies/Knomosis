@@ -533,7 +533,7 @@ theorem poster_pay_le_charges_witness :
     witness_type% Runtime.L1Inbox.poster_pay_le_charges :=
   let ⟨e, he⟩ := List.exists_mem_of_ne_nil
     ((Runtime.L1Inbox.ofCalls listWitnessRules listWitnessCalls).turnList 120)
-    (List.ne_nil_of_length_eq_add_one (show _ = 31 + 1 from rfl))
+    (List.ne_nil_of_length_eq_add_one (show _ = 19 + 1 from rfl))
   ⟨listWitnessRules, listWitnessCalls, 120, e, he, trivial⟩
 
 /-- The posting and the relayed batch. -/

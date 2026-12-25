@@ -7,6 +7,7 @@ pragma solidity 0.8.36;
 import {KnomosisClaimChain} from "src/contracts/KnomosisClaimChain.sol";
 import {IKnomosisInbox} from "src/interfaces/IKnomosisInbox.sol";
 import {BlobDomain} from "src/lib/BlobDomain.sol";
+import {ClaimClock} from "src/lib/ClaimClock.sol";
 import {L1Root} from "src/lib/L1Root.sol";
 import {CrossCheckFramework} from "../CrossCheck/Framework.t.sol";
 
@@ -343,7 +344,7 @@ abstract contract ClaimRunner is CrossCheckFramework {
         try inbox.slots(period * 60 + turn - 1) returns (uint256 found) {
             slots = found;
         } catch {}
-        return (turn + 59) % 60 + 60 * (slots == 0 ? 0 : (slots - 1) / 8);
+        return (turn + 59) % 60 + 60 * (ClaimClock.segments(slots) - 1);
     }
 
     // ------------------------------------------------------------- Comparing

@@ -30,7 +30,7 @@ contract KnomosisInboxDepositsTest is InboxTestBase {
     function setUp() public override {
         // The base puts the inbox and the chain before the bridge.
         token = new MockERC20("Token", "TKN");
-        bridge = vm.computeCreateAddress(address(this), vm.getNonce(address(this)) + 3);
+        recorder = vm.computeCreateAddress(address(this), vm.getNonce(address(this)) + 3);
         super.setUp();
         KnomosisBridge.ConstructorArgs memory a;
         a.knomosisVersionTag = "deposits";
@@ -44,7 +44,7 @@ contract KnomosisInboxDepositsTest is InboxTestBase {
         a.erc20Limits = new KnomosisBridge.Limit[](1);
         a.erc20Limits[0] = a.ethLimit;
         vault = new KnomosisBridge(a);
-        assertEq(address(vault), bridge);
+        assertEq(address(vault), recorder);
         vm.fee(1 gwei);
         vm.deal(ann, 1000 ether);
         vm.deal(ben, 1000 ether);
@@ -186,26 +186,26 @@ contract KnomosisInboxDepositsTest is InboxTestBase {
         _post(64, 16);
         _goto(65 * 30 + 25);
 
-        assertEq(inbox.slots(64), 16 + 8 + 16);
+        assertEq(inbox.slots(64), 12 + 4 + 16);
         for (uint256 i = 0; i < 2; ++i) {
-            IKnomosisInbox.Batch memory b = inbox.batch(64, 16 + i, abi.encode(e[i]));
+            IKnomosisInbox.Batch memory b = inbox.batch(64, 12 + i, abi.encode(e[i]));
             assertFalse(b.posted);
             assertEq(b.content, e[i].content);
             assertEq(b.account, 0);
-            assertEq(b.first, 16 + i);
-            assertEq(b.end, 17 + i);
+            assertEq(b.first, 12 + i);
+            assertEq(b.end, 13 + i);
         }
-        _assertEmpty(9, 16);
-        _assertEmpty(18, 24);
-        IKnomosisInbox.Batch memory posted = inbox.batch(64, 24, _record(64));
+        _assertEmpty(9, 12);
+        _assertEmpty(14, 16);
+        IKnomosisInbox.Batch memory posted = inbox.batch(64, 16, _record(64));
         assertTrue(posted.posted);
-        assertEq(posted.first, 24);
-        assertEq(posted.end, 40);
+        assertEq(posted.first, 16);
+        assertEq(posted.end, 32);
         // A deposit is none of the queue's entries, and has one slot.
         vm.expectRevert(KnomosisInbox.WrongRecord.selector);
         inbox.batch(64, 0, abi.encode(e[0]));
         vm.expectRevert(KnomosisInbox.WrongRecord.selector);
-        inbox.batch(64, 17, abi.encode(e[0]));
+        inbox.batch(64, 13, abi.encode(e[0]));
     }
 
     function _assertEmpty(uint256 first, uint256 end) internal view {
@@ -223,7 +223,7 @@ contract KnomosisInboxDepositsTest is InboxTestBase {
             vault.depositETH{value: 1 ether}(1);
         }
         assertEq(inbox.slots(3), 96);
-        assertEq(inbox.slots(4), 8);
+        assertEq(inbox.slots(4), 4);
         assertEq(inbox.depositFee(), 20_000 gwei * 9 / 8);
         (uint256 turn, uint256 first, uint256 fee) = inbox.quote(1);
         assertEq(turn, 3);

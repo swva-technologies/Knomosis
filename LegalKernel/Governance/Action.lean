@@ -93,6 +93,11 @@ theorem RoomAction.payment?_ne {a : RoomAction} {r : ResourceId} {treasury recip
 /-- Slots in a turn (`docs/planning/blob_da_design.md` §5). -/
 def slotsPerTurn : Nat := 3272
 
+/-- Slots in a segment, the part of a turn that a claim has a root after.  The
+    queue's part of a turn and every batch take whole ones
+    (`ClaimClock.SEGMENT_SLOTS`). -/
+def segmentSlots : Nat := 4
+
 /-- The turn of a log position. -/
 def turnOf (idx : Nat) : Turn := UInt64.ofNat (idx / slotsPerTurn)
 

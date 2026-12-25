@@ -9,6 +9,7 @@
 
 
 import LegalKernel.Bridge.InboxSchedule
+import LegalKernel.Governance.Action
 
 /-!
 LegalKernel.FaultProof.ClaimChain: the claims about the ledger's roots and
@@ -77,11 +78,8 @@ def ringPeriods : Nat := 128
 /-- Slots in a turn, at most. -/
 def turnSlots : Nat := 3272
 
-/-- Slots in a segment. -/
-def segmentSlots : Nat := 8
-
-/-- Elements a claim may have: those of six blobs. -/
-def claimElements : Nat := 6 * 4096
+/-- Elements a claim may have: those of twelve blobs. -/
+def claimElements : Nat := 12 * 4096
 
 /-- The first block of a period. -/
 def periodOpens (period : Nat) : Nat := turnOpens (period * periodTurns)
@@ -191,7 +189,7 @@ def inRing (c : ClaimChain Root) (period : Nat) : Option (Settled Root) :=
 /-- The segments of a turn.  An empty turn has one, which changes
     nothing. -/
 def segments (c : ClaimChain Root) (period turn : Nat) : Nat :=
-  max 1 ((c.slots (period * periodTurns + turn) + (segmentSlots - 1)) / segmentSlots)
+  max 1 ((c.slots (period * periodTurns + turn) + (Governance.segmentSlots - 1)) / Governance.segmentSlots)
 
 /-- Is there a batch in the period? -/
 def hasBatch (c : ClaimChain Root) (period : Nat) : Bool :=
