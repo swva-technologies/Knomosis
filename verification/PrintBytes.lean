@@ -7,6 +7,7 @@
   under certain conditions. See: https://github.com/swva-technologies/Knomosis/blob/main/LICENSE
 -/
 
+import Knomosis.Lift.KnomosisStepLaws.Cert
 import Knomosis.Lift.KnomosisStepVMRoot.Cert
 
 /-!
@@ -18,6 +19,11 @@ compare with the build of the contract.
 def hexByte (b : UInt8) : String :=
   String.ofList [Nat.digitChar (b.toNat / 16), Nat.digitChar (b.toNat % 16)]
 
-/-- Print the bytes. -/
-def main : IO Unit :=
-  IO.print (String.join (Knomosis.Lift.KnomosisStepVMRoot.code.toList.map hexByte))
+/-- Print the bytes of the contract named. -/
+def main (args : List String) : IO UInt32 := do
+  let code ← match args with
+    | ["KnomosisStepVMRoot"] => pure Knomosis.Lift.KnomosisStepVMRoot.code
+    | ["KnomosisStepLaws"] => pure Knomosis.Lift.KnomosisStepLaws.code
+    | _ => IO.eprintln "usage: PrintBytes.lean <contract>"; return 2
+  IO.print (String.join (code.toList.map hexByte))
+  return 0

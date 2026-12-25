@@ -9,7 +9,7 @@
 # Compiles the contracts, has Lean check a certificate for their bytes and
 # every proof about them, and compares the bytes that the proofs name with
 # the compiled ones.  It runs when the contracts, their compiler settings, the
-# specification of the state tree or the proofs change.
+# specification of a step or the proofs change.
 #
 # Every third-party action is pinned to a full commit SHA, with its version in
 # the comment above it.
@@ -24,7 +24,10 @@ on:
       - 'solidity/src/**'
       - 'solidity/foundry.toml'
       - 'solidity/scripts/vendor-deps.sh'
-      - 'LegalKernel/FaultProof/Smt*.lean'
+      - 'LegalKernel/**'
+      - '!LegalKernel/Test/**'
+      - '!LegalKernel/Runtime/**'
+      - 'LegalKernel/Runtime/Hash.lean'
       - 'verification/**'
       - '.github/workflows/ci-bytecode.yml'
   pull_request:
@@ -34,7 +37,10 @@ on:
       - 'solidity/src/**'
       - 'solidity/foundry.toml'
       - 'solidity/scripts/vendor-deps.sh'
-      - 'LegalKernel/FaultProof/Smt*.lean'
+      - 'LegalKernel/**'
+      - '!LegalKernel/Test/**'
+      - '!LegalKernel/Runtime/**'
+      - 'LegalKernel/Runtime/Hash.lean'
       - 'verification/**'
       - '.github/workflows/ci-bytecode.yml'
 

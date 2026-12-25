@@ -217,19 +217,90 @@ theorem goes_sound (hP : ∀ {ctx s n t}, P ctx s n t → NextOp.Run ctx s n t) 
         obtain ⟨g₀, s₀, s₁, h1, h2, h3⟩ := hOf
         exact ⟨(Res.asks g q ks').under (k :: ks), ⟨g₀, s₀, s₁, h1, h2, h3.returns hrest⟩, After.under (fun _ h => by cases h) (ks := k :: ks) hq⟩
 
-/-- A call that code made with a `STATICCALL`: whom it called, with what, and what came back. -/
-structure Asked (T : Frame.Run.Node) (ctx : CallContext) (target : U256) (input out : Bytes) : Prop where
+/-- `c` is a call that the code in `ctx` made with a `STATICCALL`, of `target` with the call data `input`. -/
+structure Called (T : Frame.Run.Node) (ctx : CallContext) (target : U256) (input : Bytes) (c : Frame.Run.Call) : Prop where
   /-- One of the run's calls. -/
-  call : ∃ c ∈ Frame.Run.calls T.run, c.site.node.start.context = ctx ∧ c.child.message.kind = .call ∧
-    c.child.message.context.isStatic = true ∧ c.child.message.context.recipient = target.toAddress ∧
-    c.child.message.context.calldata = input ∧
-    ∃ gasLeft sg w sub trail, c.result = .ok (.success out gasLeft sg w sub trail)
+  mem : c ∈ Frame.Run.calls T.run
+  /-- The code made it. -/
+  caller : c.site.node.start.context = ctx
+  /-- It creates nothing. -/
+  kind : c.child.message.kind = .call
+  /-- It pays nothing. -/
+  value : c.child.message.context.value = 0
+  /-- Whom it calls. -/
+  recipient : c.child.message.context.recipient = target.toAddress
+  /-- With what. -/
+  calldata : c.child.message.context.calldata = input
 
-/-- In the run `T` a call of `target` with call data `input` failed: it left a zero. -/
+/-- In the run `T` a call of `target` with call data `input` returned `out`. -/
+def Asked (T : Frame.Run.Node) (ctx : CallContext) (target : U256) (input out : Bytes) : Prop :=
+  ∃ c, Called T ctx target input c ∧ ∃ gasLeft sg w sub trail, c.result = .ok (.success out gasLeft sg w sub trail)
+
+/-- In the run `T` a call of `target` with call data `input` failed, or there was no depth left for it. -/
 def Unanswered (T : Frame.Run.Node) (ctx : CallContext) (target : U256) (input : Bytes) : Prop :=
-  ∃ (s s' : Frame.State) (gas ii size oi os : U256) (rest : List U256),
-    StepIn T ctx s (.message .staticcall) s' ∧ s.stack = gas :: target :: ii :: size :: oi :: os :: rest ∧
-      (s.memory.read ii.toNat size.toNat).1 = input ∧ s'.stack = 0 :: rest
+  ctx.depthLeft = 0 ∨ ∃ c, Called T ctx target input c ∧ ∃ r, c.result = .ok r ∧ r.failed = true
+
+/-- A `STATICCALL` that ends at once had no depth left. -/
+theorem done_depth {s s' : Frame.State} {gas target ii size oi os : U256} {rest : List U256}
+    (hs : s.stack = gas :: target :: ii :: size :: oi :: os :: rest) (hn : ctx.block.rules.stateGas = none)
+    (hd : MessageOp.step ctx s .staticcall = .done (.ok s')) : ctx.depthLeft = 0 := by
+  rcases s with ⟨⟨operands, memory, gasLeft, stateGas, returnData⟩, world, substate, trail⟩
+  change operands = _ at hs
+  subst operands
+  simp only [MessageOp.step, hn, bind, Except.bind, Frame.State.pop, Frame.State.popToNat,
+    Frame.State.popToAddress, Frame.State.liftMachineValue, Machine.popToNat,
+    Machine.popToAddress, Machine.pop, Frame.State.withMachine] at hd
+  split at hd
+  · cases hd
+  · simp only [prepareCall.step] at hd
+    split at hd
+    · assumption
+    · cases hd
+
+/-- **What a `STATICCALL` leaves**: a zero, if the call failed; a one, and what the call returned, if not. -/
+theorem staticcall_leaves {T : Frame.Run.Node} {s s' : Frame.State} {gas target ii size oi os : U256} {rest : List U256}
+    (hs : s.stack = gas :: target :: ii :: size :: oi :: os :: rest) (hn : ctx.block.rules.stateGas = none)
+    (h : StepIn T ctx s (.message .staticcall) s') :
+    s'.stack = 0 :: rest ∧ Unanswered T ctx target (s.memory.read ii.toNat size.toNat).1 ∨
+      ∃ out, Asked T ctx target (s.memory.read ii.toNat size.toNat).1 out ∧ s'.stack = 1 :: rest ∧ s'.machine.returnData = out ∧
+        s'.memory = (s.memory.extends [(ii.toNat, size.toNat), (oi.toNat, os.toNat)]).write oi.toNat (out.take os.toNat) := by
+  rcases h.next_or_call with ⟨pc, pc', hnext⟩ | ⟨c, hc, hctx, hst, pending, pc', hspawn, hres⟩
+  · simp only [NextOp.step] at hnext
+    rcases ho : MessageOp.step ctx s .staticcall with ex | ⟨child, p⟩ <;> rw [ho] at hnext
+    · cases ex with
+      | error e => simp only [MessageOp.Outcome.toStep, Step.ofHalt, reduceCtorEq] at hnext
+      | ok st =>
+        simp only [MessageOp.Outcome.toStep, Step.ofHalt, Step.next.injEq] at hnext
+        rw [hnext.2] at ho
+        exact .inl ⟨(message_step_done_eq_of_staticcall hs hn ho).2, .inl (done_depth hs hn ho)⟩
+    · cases hnext
+  · have hm : MessageOp.step ctx s .staticcall = .spawn c.child pending := by
+      rw [← hctx, ← hst]
+      simp only [NextOp.step] at hspawn
+      cases ho : MessageOp.step c.site.node.start.context c.site.node.start.state .staticcall with
+      | done ex => rw [ho] at hspawn; cases ex <;> cases hspawn
+      | spawn ch p =>
+        rw [ho] at hspawn
+        injection hspawn with hch hp
+        rw [hch, hp]
+    obtain ⟨hk, -, hv, hrec, hcd, -, -, hcps, hcpm, htgt⟩ := message_step_spawn_eq_of_staticcall hs hn hm
+    have C : Called T ctx target (s.memory.read ii.toNat size.toNat).1 c := ⟨hc, hctx, hk, hv, hrec, hcd⟩
+    cases hr : c.result with
+    | error f => rw [hr] at hres; cases hres
+    | ok r =>
+      rw [hr] at hres
+      dsimp only [resumeCaller] at hres
+      cases hr' : resume ctx.block.rules pending c.child.checkpoint r with
+      | error f => rw [hr'] at hres; cases hres
+      | ok x =>
+        rw [hr'] at hres
+        cases x with
+        | error e => cases e; cases hres
+        | ok st =>
+          rw [Except.ok.inj hres] at hr'
+          rcases resume_call_result hn htgt hr' with ⟨hf, hstk, -⟩ | ⟨out, g, sg, w', sub, tr, rfl, hstk, -, hrd, hmem⟩
+          · exact .inl ⟨by rw [hstk, hcps], .inr ⟨c, C, r, hr, hf⟩⟩
+          · exact .inr ⟨out, ⟨c, C, g, sg, w', sub, tr, hr⟩, by rw [hstk, hcps], hrd, by rw [hmem, hcpm]⟩
 
 /-- **A question, answered.**  Where a run asked, the call was made, and the code went on with a zero
 if it failed and with what it returned if it did not. -/
@@ -250,12 +321,9 @@ theorem answer_sound {T : Frame.Run.Node} {target ii size oi os : U256} {rest : 
     obtain ⟨n, r, hr, hq'⟩ := h
     subst hq
     exact goes_sound StepIn.run hg hgo (fun x hx => by cases hx; exact hrd) hr hq'
-  rcases stepIn_staticcall_effects hstack hn hstep with ⟨h, -⟩ | ⟨c, hc, e1, e2, e3, e4, e5, -, out, g, sg, w, sub, tr,
-    e6, e7, -, e8, e9⟩
-  · exact go (q := ⟨_, _⟩) (St.ext h rfl) rfl
-      (h0 ⟨s₀, s₁, gas, ii, size, oi, os, rest, hstep, hstack, by rw [hmem], h⟩ _ s₁.machine.memory)
-  · exact go (q := ⟨_, _⟩) (St.ext e7 (e9.trans (by rw [hmem]))) e8
-      (h1 out ⟨c, hc, e1, e2, e3, e4, e5.trans (by rw [hmem]), g, sg, w, sub, tr, e6⟩)
+  rcases staticcall_leaves hstack hn hstep with ⟨h, hu⟩ | ⟨out, ho, e1, e2, e3⟩
+  · exact go (q := ⟨_, _⟩) (St.ext h rfl) rfl (h0 (hmem ▸ hu) _ s₁.machine.memory)
+  · exact go (q := ⟨_, _⟩) (St.ext e1 (e3.trans (by rw [hmem]))) e2 (h1 out (hmem ▸ ho))
 
 /-! ### Questions with known answers -/
 

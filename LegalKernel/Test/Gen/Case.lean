@@ -235,13 +235,14 @@ def genSwaps (base : State) : Gen Swaps.SwapState := do
   for n in List.range (last + 1) do
     if ← chance 2 3 then
       let number := UInt64.ofNat n
-      let orders ← weighted (range 1 3) [(5, range 1 3), (1, pure (2 ^ 64 - 1))]
+      let orders ← weighted (range 1 3) [(4, range 1 3), (1, pure 0), (1, pure (2 ^ 64 - 1))]
       let collected ← if n = last then pure round else genRound
       s := { s with rounds := s.rounds.insert number ⟨collected, UInt64.ofNat orders⟩ }
       for r in ([0, 1] : List ResourceId) do
         for a in actors do
           if ← chance 1 3 then
-            s := { s with orders := s.orders.insert ((number, r), a) ⟨← range 0 30⟩ }
+            let amount ← weighted (range 0 30) [(3, range 0 30), (1, pure (Swaps.sizeLimit - 1))]
+            s := { s with orders := s.orders.insert ((number, r), a) ⟨amount⟩ }
   pure s
 
 /-! ## States -/
@@ -415,7 +416,7 @@ def genSwapStep (es : ExtendedState) (now : Governance.Turn) (kind : Nat) :
       actors.flatMapM fun signer => do
         let fromResource ← weighted (pick 0 [0, 1]) [(9, pick 0 [0, 1]), (1, genResource)]
         let held := getBalance es.base fromResource signer
-        let amount ← weighted (range 1 25) [(5, range 1 (min 25 (max 1 held))), (1, pure (held + 1))]
+        let amount ← weighted (range 1 25) [(5, range 1 (min 25 (max 1 held))), (1, pure (min (held + 1) (Laws.maxAmount - 1)))]
         pure [(signer, Action.swap (.order number fromResource amount minOut))]
     else
       let signer ← genActor
@@ -426,11 +427,15 @@ def genSwapStep (es : ExtendedState) (now : Governance.Turn) (kind : Nat) :
   let applies (s : Swaps.SwapState) := candidates.filter fun (signer, a) =>
     (nextSwaps now a signer es.base s).isSome
   let accepted := applies es.swaps
+  let more (s : Swaps.SwapState) := (applies s).filter (· ∉ accepted)
   -- Payments that only a pool owing more would make.
   let rich (p : Swaps.Pool) := { p with owedX := 10 ^ 9, owedY := 10 ^ 9 }
-  let short := (applies { es.swaps with pool := es.swaps.pool.map rich }).filter (· ∉ accepted)
+  let short := more { es.swaps with pool := es.swaps.pool.map rich }
+  -- Orders that only the signer's own order of the round leaves no room for.
+  let full := more { es.swaps with orders := ∅ }
   let any ← pick (← genActor, .swap (.settle 0 0 (← genActor) (← genSmall))) candidates
-  weighted (pure any) [(2, pick any accepted), (2, pick any short), (1, pure any)]
+  weighted (pure any)
+    [(2, pick any accepted), (2, pick any short), (4, pick any full), (1, pure any)]
 
 /-! ## Policy tables -/
 
@@ -515,15 +520,17 @@ def genLimits (charge turn : Nat) : Gen Limits := do
 def genCase : Gen GenCase := do
   let es ← genState
   let kind ← pick 0 liveActionTags
-  -- An enactment usually comes in the turns a proposal that passed has.
+  -- An enactment usually comes in the turns a proposal that passed has, and
+  -- an order in those of the last round.
   let passed := es.governance.proposals.toList.filter fun (_, p) =>
     p.outcome = .pending && p.passes
-  let turn ← match kind, passed with
-    | 31, (_, first) :: _ => do
+  let turn ← match kind, passed, es.swaps.pool with
+    | 31, (_, first) :: _, _ => do
         let (_, p) ← pick (⟨0, 0⟩, first) passed
         weighted (range 0 9)
           [(1, range 0 9), (4, do pure (p.closes + p.rule.delay.toNat + (← below p.rule.grace.toNat)))]
-    | _, _ => range 0 9
+    | 33, _, some p => do pure (2 * p.number.toNat + (← weighted (below 2) [(4, below 2), (1, range 2 9)]))
+    | _, _, _ => range 0 9
   let idx := turn * Governance.slotsPerTurn + (← range 0 12)
   let signer ← weighted genActor [(7, preferredSigner kind), (3, genActor)]
   -- A delegated top-up needs a recipient that names the signer, which a

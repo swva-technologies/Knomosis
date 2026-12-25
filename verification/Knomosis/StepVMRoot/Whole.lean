@@ -436,7 +436,7 @@ theorem whole_enter {answers : U256 → Bytes → Option Bytes → Prop} {Q' : R
     (hQ : Asking prog ctx answers Q' Q) (hQ' : ∀ r, Q r → Q' r) (hf : f < 2 ^ 40)
     (C : Called ctx x act pf d n tag st position queued relayed)
     (hc : ListAt m f q ((frontierCells ctx (x + Nat.toU256 36) pf n tag st).map rawOf))
-    (hlaws : LawsAnswer (answers ((Nat.toU256 1 <<< 160 - Nat.toU256 1).and (lawsWord ctx))
+    (hlaws : (∀ i < n, (valueAt ctx (x + Nat.toU256 36) i).length ≤ ctx.calldata.length) → LawsAnswer (answers ((Nat.toU256 1 <<< 160 - Nat.toU256 1).and (lawsWord ctx))
         (question (actionArg (kindOf st.action) (fieldsOf st.action) st.signer.toNat queued st.terms.charge
           st.terms.poster.toNat st.terms.pay relayed) (wordOf ctx 0x44) (passed ctx (x + Nat.toU256 36)) n))
       (bundleOf ctx (x + Nat.toU256 36) pf n tag) st position)
@@ -519,14 +519,14 @@ theorem whole_enter {answers : U256 → Bytes → Option Bytes → Prop} {Q' : R
     obtain ⟨c, hc'⟩ := budget_needs hv
     exact hno c (O.budget.2 hc')
   case h0 =>
-    intro hk v1 v2 y0 y1 y2 hB hfit hbal hans
+    intro hk v1 v2 y0 y1 y2 hB hfit hbal hshort hans
     refine hacc ((hgate hB).2 hfit) fun ⟨plan, _, h2⟩ => ?_
     obtain ⟨t, ht, hk'⟩ := law_record hk
     obtain ⟨v, hv⟩ := h2 t ht
-    exact nomatch (record_none hk' ((hlaws hk (hwritten hbal)).1 hans)).symm.trans hv
+    exact nomatch (record_none hk' ((hlaws hshort hk (hwritten hbal)).1 hans)).symm.trans hv
   case h1 =>
-    intro hk y0 y1 y2 hbal out hans
-    obtain ⟨ok, dec, rs, h1, h2, h3, h4⟩ := (hlaws hk (hwritten hbal)).2 out hans
+    intro hk y0 y1 y2 hbal hshort out hans
+    obtain ⟨ok, dec, rs, h1, h2, h3, h4⟩ := (hlaws hshort hk (hwritten hbal)).2 out hans
     exact ⟨ok, dec, rs, h1, h2, h3, h4⟩
   case hno =>
     intro hnr M' f' v1 v2 hf' hB hfit P

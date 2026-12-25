@@ -183,7 +183,7 @@ method.  There the BLS12-381 precompiles stay assumptions, as planned.
 ## 8. The step contract is its specification
 
 The owner approved both statements on 2026-12-25.  Their text is in
-`verification/Knomosis/StepVMRoot/Contract.lean` and `Honest.lean`.
+`verification/Knomosis/Contract.lean` and `StepVMRoot/Honest.lean`.
 
 - `contract_correct`.  Take any call of the deployed `KnomosisStepVMRoot`
   whose call data pose a step of the ledger.  If it returns, it returns the
@@ -196,9 +196,16 @@ The owner approved both statements on 2026-12-25.  Their text is in
 
 The first assumes four things: keccak-256 has no collision among one call's
 own inputs (`CollisionFree`), the call data are shorter than 2^25 bytes, the
-gas rules are today's, and `KnomosisStepLaws` answers as the specification
-does (`LawsKept`).  Unit MV.1e proves the last one.  A run that is out of gas
-is outside the theorem and belongs to MV.2.
+gas rules are today's, and the call to the laws' contract runs the bytes of
+`KnomosisStepLaws` and does not halt exceptionally (`LawsInPlace`).  What
+those bytes answer is proved: `room_answers` (`StepLaws/Law.lean`) and
+`swap_answers` (`StepLaws/SwapLaw.lean`).  A run that is out of gas is
+outside the theorem and belongs to MV.2.
+
+The proofs found two places where `SwapSteps` left the specification, both
+only on cells that no ledger reaches: an order whose total passes the size
+limit, and a round that says it has no order left.  Both are fixed, and the
+generated corpus now draws such cells.
 
 ## Sources
 

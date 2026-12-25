@@ -297,9 +297,8 @@ closure target, never a weaker claim.
   `kernelVersion`, `runtime/Cargo.toml` `[workspace.package] version`
   (commit the regenerated `Cargo.lock` and `runtime/fuzz/Cargo.lock`), `solidity/foundry.toml` if it
   has one, the gateway contract's `info.version` in
-  `docs/api/gateway.openapi.yaml`, and the `README.md` badge and
-  version row.  Standalone
-  doc-only PRs bump too; doc edits inside a workstream PR do not.
+  `docs/api/gateway.openapi.yaml`, and the `README.md` badge and version row.
+  Standalone doc-only PRs bump too; doc edits inside a workstream PR do not.
 
 ## Type-level design properties
 
@@ -450,8 +449,7 @@ modifying any non-TCB property needs one reviewer.
 
 Read `docs/planning/remediation_plan.md` before starting new work.
 Per-workstream history is in `docs/dev_history/` (including
-`claude_md_reference.md`, the workstream reference this file used to
-carry) and in git history.
+`claude_md_reference.md`) and in git history.
 
 ## Documentation rules
 

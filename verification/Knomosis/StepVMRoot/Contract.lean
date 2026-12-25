@@ -6,7 +6,7 @@
   This is free software, and you are welcome to redistribute it
   under certain conditions. See: https://github.com/swva-technologies/Knomosis/blob/main/LICENSE
 -/
-import Knomosis.StepVMRoot.Bytes
+import Knomosis.StepVMRoot.Functions
 import Knomosis.StepVMRoot.Entry
 import Blanc.Lift.CalldataSelectorWord
 
@@ -69,20 +69,10 @@ structure CollisionFree (ctx : CallContext) (st : LedgerAction) (position : Nat)
     ∃ plan, plannedBalances (bundleBalanceReader (bundleIn ctx tag)) st.action st.signer = some plan ∧
       derivedCellValue (bundleValueAt (bundleIn ctx tag)) st position plan (tag i) = some v) →
     Distinct (tag i) v.data.toList
-
-/-- What a run of the contract was told: a call that it made returned `out`, or failed. -/
-def Told (T : Frame.Run.Node) (ctx : CallContext) (target : U256) (input : Bytes) : Option Bytes → Prop
-  | some out => Evm.Asked T ctx target input out
-  | none => Unanswered T ctx target input
-
-/-- **The laws' contract kept to the specification** in this run, wherever it was asked. -/
-def LawsKept (T : Frame.Run.Node) (ctx : CallContext) (st : LedgerAction) (position : Nat) (queued relayed : Bool) : Prop :=
-  ∀ tag, Labels ctx tag →
-    frontierShapeOk keccak (verifierCells st (bundleNextWdId (bundleIn ctx tag))) ((bundleIn ctx tag).cells.map Prod.fst) = true →
-    LawsAnswer (Told T ctx ((Nat.toU256 1 <<< 160 - Nat.toU256 1).and (lawsWord ctx))
-        (question (actionArg (kindOf st.action) (fieldsOf st.action) st.signer.toNat queued st.terms.charge
-          st.terms.poster.toNat st.terms.pay relayed) (wordOf ctx 68) (passed ctx (cellsPlace ctx)) (cellCount ctx)))
-      (bundleIn ctx tag) st position
+  /-- The effect that an action repeats has the digest of the proposal's effect only if it is that effect. -/
+  effects : ∀ room k x, st.action = .room (.enact room k x) → ∀ tag, Labels ctx tag → ∀ p : Governance.Proposal,
+    bundleValueAt (bundleIn ctx tag) (.proposal room k) = some (entryCellValue (some p)) →
+    keccakBytes (Encodable.encode p.effect) = keccakBytes (Encodable.encode x) → Encodable.encode p.effect = Encodable.encode x
 
 /-! ### What the contract answers -/
 
@@ -123,6 +113,7 @@ theorem contract_enter {ctx : CallContext} {st : LedgerAction} {position : Nat} 
     (P : Poses ctx st position queued relayed) (N : CollisionFree ctx st position)
     (L : ∀ tag, Labels ctx tag →
       frontierShapeOk keccak (verifierCells st (bundleNextWdId (bundleIn ctx tag))) ((bundleIn ctx tag).cells.map Prod.fst) = true →
+      (∀ i < cellCount ctx, (valueAt ctx (cellsPlace ctx) i).length ≤ ctx.calldata.length) →
       LawsAnswer (answers ((Nat.toU256 1 <<< 160 - Nat.toU256 1).and (lawsWord ctx))
         (question (actionArg (kindOf st.action) (fieldsOf st.action) st.signer.toNat queued st.terms.charge
           st.terms.poster.toNat st.terms.pay relayed) (wordOf ctx 68) (passed ctx (cellsPlace ctx)) (cellCount ctx)))
@@ -177,27 +168,5 @@ theorem contract_enter {ctx : CallContext} {st : LedgerAction} {position : Nat} 
         exact .inr ⟨i, hi, h1, by rw [show bundleNextWdId (bundleIn ctx tag) = c by unfold bundleNextWdId; rw [h4]; rfl]; exact h5⟩
     exact hno tag ⟨by omega, hn, (eq_word rfl), rfl, fun i hi => ⟨hmem i hi, ht i hi⟩, hnd, hall, hcells, N.keys _ hc, hj,
       inWords_of_bounded P.words, ha, P.flags, P.signed, P.cost, P.place, P.index, N.values tag ht⟩ ⟨R, r, hr⟩
-
-/-- **The step contract is its specification**, by its deployed bytes.  A call of the step function that
-poses a step of the ledger, and that does not halt exceptionally, returns the root that
-`verifierPostRootMultiWith` computes from the bundle in the call data, with the flag that says whether
-the action applies; or it reverts, and then the call data hold no bundle that the verifier accepts. -/
-theorem contract_correct {x : Frame.Running} {ex : Frame.Exit} {st : LedgerAction} {position : Nat} {queued relayed : Bool}
-    (hcode : x.context.code = Lift.KnomosisStepVMRoot.code) (hpc : x.pc = 0)
-    (hstack : x.state.machine.stack = []) (hmem : x.state.machine.memory = .empty)
-    (hrules : x.context.block.rules.stateGas = none) (t : Frame.Run x (.exit (.ok ex))) (hstops : Stops ex)
-    (hl : x.context.calldata.length < 2 ^ 25) (hsel : x.context.calldata.take 4 = [0x3c, 0x65, 0x1d, 0x8e])
-    (P : Poses x.context st position queued relayed) (N : CollisionFree x.context st position)
-    (L : LawsKept ⟨x, .ok ex, t⟩ x.context st position queued relayed) :
-    match ex with
-    | .finished out _ => Correct x.context st position (.finished out)
-    | .reverted out _ => Correct x.context st position (.reverted out)
-    | .halted .. => False := by
-  obtain ⟨r, hr, hs⟩ := of_program hcode hpc hstack hmem hstops t (contract_enter hl hsel P N L)
-  obtain ⟨r, hr, hq⟩ := settled_sound hstops hrules hr (fun _ _ _ h => h) (fun _ _ h => h) hs
-  cases r with
-  | finished out => cases ex <;> first | exact hr.elim | (cases hr; exact hq)
-  | reverted out => cases ex <;> first | exact hr.elim | (cases hr; exact hq)
-  | _ => exact hq.elim
 
 end Knomosis.StepVMRoot

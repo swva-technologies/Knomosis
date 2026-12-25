@@ -15,7 +15,7 @@
       "**/*.sol"
     ],
     "digest_algorithm": "sha256",
-    "source_digest": "ffccc03cb62a95f7b0632f3582cc6414ad0a6e164e1d5220c60d4ec9efd6a8d8"
+    "source_digest": "1e66cd8225a0a883605ec30b1d0b4238fe4ed59980c81945278932bf9341651c"
   },
   "summary": {
     "module_count": 107,
@@ -4928,7 +4928,7 @@
         {
           "kind": "function",
           "name": "_settle",
-          "line": 166,
+          "line": 167,
           "called": [
             "Pool",
             "Round",
@@ -4941,7 +4941,7 @@
         {
           "kind": "function",
           "name": "_close",
-          "line": 207,
+          "line": 209,
           "called": [
             "Pool",
             "Round",
@@ -4951,7 +4951,7 @@
         {
           "kind": "function",
           "name": "_sound",
-          "line": 223,
+          "line": 225,
           "called": [
             "Round",
             "_price"
@@ -4960,7 +4960,7 @@
         {
           "kind": "function",
           "name": "_price",
-          "line": 234,
+          "line": 236,
           "called": [
             "Round"
           ]
@@ -4968,7 +4968,7 @@
         {
           "kind": "function",
           "name": "_out",
-          "line": 239,
+          "line": 241,
           "called": [
             "Round",
             "_payment",
@@ -4978,7 +4978,7 @@
         {
           "kind": "function",
           "name": "_least",
-          "line": 246,
+          "line": 248,
           "called": [
             "Round",
             "_payment"
@@ -4987,25 +4987,25 @@
         {
           "kind": "function",
           "name": "_payment",
-          "line": 254,
+          "line": 256,
           "called": []
         },
         {
           "kind": "function",
           "name": "_less",
-          "line": 259,
+          "line": 261,
           "called": []
         },
         {
           "kind": "function",
           "name": "_reserve",
-          "line": 264,
+          "line": 266,
           "called": []
         },
         {
           "kind": "function",
           "name": "_readRound",
-          "line": 277,
+          "line": 279,
           "called": [
             "Round",
             "_readSmall"
@@ -5014,7 +5014,7 @@
         {
           "kind": "function",
           "name": "_readSmall",
-          "line": 290,
+          "line": 292,
           "called": [
             "RoundAmountTooLarge",
             "next"
@@ -5023,7 +5023,7 @@
         {
           "kind": "function",
           "name": "_amounts",
-          "line": 299,
+          "line": 301,
           "called": [
             "Round"
           ]
@@ -5031,7 +5031,7 @@
         {
           "kind": "function",
           "name": "_roundValue",
-          "line": 305,
+          "line": 307,
           "called": [
             "Round",
             "_amounts"
@@ -5040,7 +5040,7 @@
         {
           "kind": "function",
           "name": "_poolValue",
-          "line": 309,
+          "line": 311,
           "called": [
             "Pool",
             "_amounts"

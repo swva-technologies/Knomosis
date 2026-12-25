@@ -388,10 +388,10 @@ theorem law_enter {answers : U256 → Bytes → Option Bytes → Prop} {Q' : Res
     (hf' : f < 2 ^ 61) (hn : n < 2 ^ 20) (hcd : ctx.calldata.length < 2 ^ 32)
     (hA : ActionIn ctx a k d xs signer charge poster pay) (hF : FlagsIn ctx a queued relayed)
     (hr' : (¬ ∀ i < n, Fine ctx o i) → ∀ z, Q' (.reverted z))
-    (h0 : answers ((Nat.toU256 1 <<< 160 - Nat.toU256 1).and laws)
+    (h0 : (∀ i < n, (valueAt ctx o i).length ≤ ctx.calldata.length) → answers ((Nat.toU256 1 <<< 160 - Nat.toU256 1).and laws)
         (question (actionArg k xs signer queued charge poster pay relayed) pos (passed ctx o) n) none →
       ∀ z, Q (.reverted z))
-    (h1 : ∀ out, answers ((Nat.toU256 1 <<< 160 - Nat.toU256 1).and laws)
+    (h1 : (∀ i < n, (valueAt ctx o i).length ≤ ctx.calldata.length) → ∀ out, answers ((Nat.toU256 1 <<< 160 - Nat.toU256 1).and laws)
         (question (actionArg k xs signer queued charge poster pay relayed) pos (passed ctx o) n) (some out) →
       ∃ (ok : Prop) (_ : Decidable ok) (rs : Nat → Bytes), out = reply ok rs ∧ out.length < 2 ^ 40 ∧ Law ok rs)
     (h : ∀ (ok : Prop) [Decidable ok] rs M f' r', Law ok rs → f' ≤ f + 2 ^ 41 →
@@ -402,13 +402,13 @@ theorem law_enter {answers : U256 → Bytes → Option Bytes → Prop} {Q' : Res
   have hf := P.grown.free
   have c0 := hf.low
   have hl : xs.length < 2 ^ 32 := by have := hA.fields.high; omega
-  refine question_enter hf (by omega) hn hcd hA hF hl hA.signer_lt hA.poster_lt hr' fun m' q hq hw hs hlen => ?_
+  refine question_enter hf (by omega) hn hcd hA hF hl hA.signer_lt hA.poster_lt hr' fun m' q hshort hq hw hs hlen => ?_
   have e1 : f.toU256.toNat = f := toNat_word (by omega)
   have e2 : q.length.toU256.toNat = q.length := toNat_word (by omega)
   have e3 : (m'.read f.toU256.toNat q.length.toU256.toNat).1 = q := by rw [e1, e2, hw.read]
-  refine hQ _ _ _ _ _ _ _ _ [] (fun hz rd M => reply_fail (h0 (by rwa [e3, hq] at hz))) fun out ho => ?_
+  refine hQ _ _ _ _ _ _ _ _ [] (fun hz rd M => reply_fail (h0 hshort (by rwa [e3, hq] at hz))) fun out ho => ?_
   rw [e3, hq] at ho
-  obtain ⟨ok, _, rs, rfl, hout, hlaw⟩ := h1 out ho
+  obtain ⟨ok, _, rs, rfl, hout, hlaw⟩ := h1 hshort out ho
   refine reply_enter hf0 (P.grow hf0 (?_ : Grown m _ f f)) (by omega) hout fun M f' r' hle P' => h ok rs M f' r' hlaw hle P'
   have hS : Same m ((m'.extends [(f.toU256.toNat, q.length.toU256.toNat), (f.toU256.toNat, (Nat.toU256 0).toNat)]).write
       f.toU256.toNat ((reply ok rs).take (Nat.toU256 0).toNat)) 0 f := by
@@ -443,11 +443,12 @@ theorem plan_enter {answers : U256 → Bytes → Option Bytes → Prop} {Q' : Re
       BalancesAre ctx o n cells x y z → (F x y z).1 = 1 → LawSays Law k ok rs → ok →
       (∀ c, ¬ BudgetHeld ctx o n signer c) → ∀ z, Q (.reverted z))
     (h0 : HasLaw k → ∀ v1 v2 x y z, Budgets ctx o n acc units poster pay W v1 v2 → AllFit W acc units poster pay v1 v2 →
-      BalancesAre ctx o n cells x y z →
+      BalancesAre ctx o n cells x y z → (∀ i < n, (valueAt ctx o i).length ≤ ctx.calldata.length) →
       answers ((Nat.toU256 1 <<< 160 - Nat.toU256 1).and laws)
         (question (actionArg k xs signer queued charge poster pay relayed) pos (passed ctx o) n) none →
       ∀ z, Q (.reverted z))
-    (h1 : HasLaw k → ∀ x y z, BalancesAre ctx o n cells x y z → ∀ out, answers ((Nat.toU256 1 <<< 160 - Nat.toU256 1).and laws)
+    (h1 : HasLaw k → ∀ x y z, BalancesAre ctx o n cells x y z → (∀ i < n, (valueAt ctx o i).length ≤ ctx.calldata.length) → ∀ out,
+      answers ((Nat.toU256 1 <<< 160 - Nat.toU256 1).and laws)
         (question (actionArg k xs signer queued charge poster pay relayed) pos (passed ctx o) n) (some out) →
       ∃ (ok : Prop) (_ : Decidable ok) (rs : Nat → Bytes), out = reply ok rs ∧ out.length < 2 ^ 40 ∧ Law ok rs)
     (hno : ¬ R → ∀ M' f' v1 v2, f' ≤ f + 2 ^ 34 → Budgets ctx o n acc units poster pay W v1 v2 →

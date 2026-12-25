@@ -23,6 +23,8 @@ lake env true
 # The part of Mathlib that the proofs import, compiled.
 lake exe cache get Knomosis.lean
 lake build
-lake env lean --run PrintBytes.lean > .lake/lift/proved.hex
-cmp .lake/lift/proved.hex .lake/lift/KnomosisStepVMRoot.hex
+for contract in KnomosisStepVMRoot KnomosisStepLaws; do
+    lake env lean --run PrintBytes.lean "$contract" > .lake/lift/proved.hex
+    cmp .lake/lift/proved.hex ".lake/lift/$contract.hex"
+done
 echo "check: the proofs hold for the compiled bytes"

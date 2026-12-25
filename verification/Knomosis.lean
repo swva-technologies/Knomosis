@@ -8,6 +8,7 @@
 -/
 
 import Knomosis.Axioms
+import Knomosis.Contract
 import Knomosis.StepVMRoot.Honest
 
 /-!

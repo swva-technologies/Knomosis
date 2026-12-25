@@ -154,7 +154,7 @@ theorem Asked.at (A : Asked ctx x act pf d n st position queued relayed) :
 /-- **From the read call data to the answer.** -/
 theorem front_enter (A : Asked ctx x act pf d n st position queued relayed)
     (hQ : Asking prog ctx answers Q' Q) (hQ' : ∀ r, Q r → Q' r) (hm : Free m f) (hf : f ≤ 2 ^ 34)
-    (hlaws : ∀ tag, Called ctx x act pf d n tag st position queued relayed →
+    (hlaws : ∀ tag, Called ctx x act pf d n tag st position queued relayed → (∀ i < n, (valueAt ctx (x + Nat.toU256 36) i).length ≤ ctx.calldata.length) →
       LawsAnswer (answers ((Nat.toU256 1 <<< 160 - Nat.toU256 1).and (lawsWord ctx))
         (question (actionArg (kindOf st.action) (fieldsOf st.action) st.signer.toNat queued st.terms.charge
           st.terms.poster.toNat st.terms.pay relayed) (wordOf ctx 0x44) (passed ctx (x + Nat.toU256 36)) n))

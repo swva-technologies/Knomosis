@@ -270,15 +270,15 @@ theorem Listed.next {M : Memory} {cs : Nat → Raw × Bytes} {e n i cur l : Nat}
     · simpa only [Nat.add_assoc, Nat.reduceAdd] using Wrote.bytesArg (p := cur + 128) hl
 
 /-- The opened cells take less than this. -/
-theorem cellBytes_length (cs : Nat → Raw × Bytes) {n : Nat} (h : ∀ j < n, (cs j).2.length < 2 ^ 32) :
-    ∀ i ≤ n, (itemBytes (cellArg cs) i).length ≤ i * 2 ^ 33 := by
+theorem cellBytes_length (cs : Nat → Raw × Bytes) {n b : Nat} (h : ∀ j < n, (cs j).2.length < b) :
+    ∀ i ≤ n, (itemBytes (cellArg cs) i).length ≤ i * (b + 192) := by
   intro i hi
   induction i with
   | zero => simp [itemBytes]
   | succ i ih =>
     have := ih (by omega)
     have := h i (by omega)
-    rw [itemBytes_succ, List.length_append, cellArg_length, cellSize]
+    rw [itemBytes_succ, List.length_append, cellArg_length, cellSize, Nat.succ_mul]
     omega
 
 /-- **The opened cells handed over**, from cell `i` on, and then the question. -/
@@ -287,14 +287,14 @@ theorem question_loop {r2 laws p1 w1 : U256} {n e : Nat} {o : U256} (m0 : Memory
     (hr2 : r2 = ctx.calldata.length.toU256 - o + ~~~ Nat.toU256 126)
     (hr : (¬ ∀ i < n, Fine ctx o i) → ∀ z, Q (.reverted z))
     (h : ∀ m' cur, Listed m0 m' (passed ctx o) e n n → cur = e + 32 + 32 * n + (itemBytes (cellArg (passed ctx o)) n).length →
-      (∀ j < n, (passed ctx o j).2.length < 2 ^ 32) →
+      (∀ j < n, (valueAt ctx o j).length ≤ ctx.calldata.length) →
       Q (.asks (.next (.plain (.swap 0)) (.next (.plain (.dup 1)) (.next (.plain .iszero)
           (.next (.push [13, 13] (by decide)) (.branch t_2a52_c190 t_0d0d_c190)))))
         ⟨(Nat.toU256 1 <<< 160 - Nat.toU256 1).and laws :: p1 :: (cur.toU256 - p1) :: p1 :: Nat.toU256 0 ::
           w1 :: p1 :: n.toU256 :: o :: s, m'⟩ [])) :
     ∀ (d i : Nat) (m : Memory) (cur : Nat), i + d = n → Listed m0 m (passed ctx o) e n i →
       cur = e + 32 + 32 * n + (itemBytes (cellArg (passed ctx o)) i).length →
-      (∀ j < i, (passed ctx o j).2.length < 2 ^ 32) →
+      (∀ j < i, (valueAt ctx o j).length ≤ ctx.calldata.length) →
       Enter prog ctx 190 ⟨(e + 32 + 32 * i).toU256 :: i.toU256 :: e.toU256 :: r2 ::
         (o + (32 * i).toU256) :: cur.toU256 :: p1 :: laws :: w1 :: p1 :: n.toU256 :: o :: s, m⟩ Q := by
   subst hr2
@@ -309,7 +309,7 @@ theorem question_loop {r2 laws p1 w1 : U256} {n e : Nat} {o : U256} (m0 : Memory
     exact h m cur hm hcur hsz
   | succ d ih =>
     intro i m cur hi hm hcur hsz
-    have hsum := cellBytes_length (n := i) (passed ctx o) hsz i (Nat.le_refl _)
+    have hsum := cellBytes_length (n := i) (passed ctx o) (fun j hj => (hsz j hj).trans_lt hcd) i (Nat.le_refl _)
     have hbad : ¬ Fine ctx o i → ∀ z, Q (.reverted z) := fun h => hr fun hf => h (hf i (by omega))
     have e1 : wordOf ctx (o + (32 * i).toU256).toNat + o = cellAt ctx o i := U256.add_comm
     have hlt : ¬ (Nat.toU256 i).ltCheck (Nat.toU256 n) = 0 :=
@@ -333,6 +333,10 @@ theorem question_loop {r2 laws p1 w1 : U256} {n e : Nat} {o : U256} (m0 : Memory
     · next hc => exact hbad (fun hf => hc hf.value) _
     next hv =>
     have hl := (hv.value_le hcd).2
+    have hshort : (lenOf ctx (cellAt ctx o i) (valueHead ctx o i)).toNat ≤ ctx.calldata.length := by
+      by_cases h0 : lenOf ctx (cellAt ctx o i) (valueHead ctx o i) = 0
+      · rw [h0]; exact Nat.zero_le _
+      · have := (hv.value_le hcd).1 h0; omega
     have hlen : (valueAt ctx o i).length = (lenOf ctx (cellAt ctx o i) (valueHead ctx o i)).toNat := by
       rw [valueAt, sliceD_eq_map, List.length_map, List.length_range]
     generalize hle : (lenOf ctx (cellAt ctx o i) (valueHead ctx o i)).toNat = l at *
@@ -352,9 +356,9 @@ theorem question_loop {r2 laws p1 w1 : U256} {n e : Nat} {o : U256} (m0 : Memory
     have hkk : Nat.toU256 ((kindAt ctx o i).toNat &&& 255) = kindAt ctx o i := by
       rw [show 255 = 2 ^ 8 - 1 from rfl, Nat.and_two_pow_sub_one_eq_mod, Nat.mod_eq_of_lt hk]
       exact (eq_word rfl).symm
-    have hsz' : ∀ j < i + 1, (passed ctx o j).2.length < 2 ^ 32 := fun j hj => by
+    have hsz' : ∀ j < i + 1, (valueAt ctx o j).length ≤ ctx.calldata.length := fun j hj => by
       by_cases hji : j = i
-      · rw [hji]; exact hlen ▸ hl
+      · rw [hji]; exact hlen ▸ hshort
       · exact hsz j (by omega)
     have hcur' : cur + 128 + 32 + (l + 31) / 32 * 32 =
         e + 32 + 32 * n + (itemBytes (cellArg (passed ctx o)) (i + 1)).length := by
@@ -392,7 +396,7 @@ theorem question_enter {laws a pos o ret p d : U256} {k signer charge poster pay
     (hA : ActionIn ctx a k d xs signer charge poster pay) (hF : FlagsIn ctx a queued relayed)
     (hl : xs.length < 2 ^ 32) (h1 : signer < 2 ^ 64) (h2 : poster < 2 ^ 64)
     (hr : (¬ ∀ i < n, Fine ctx o i) → ∀ z, Q (.reverted z))
-    (h : ∀ m' q, q = question (actionArg k xs signer queued charge poster pay relayed) pos (passed ctx o) n →
+    (h : ∀ m' q, (∀ i < n, (valueAt ctx o i).length ≤ ctx.calldata.length) → q = question (actionArg k xs signer queued charge poster pay relayed) pos (passed ctx o) n →
       Wrote m' f q → Same m m' 0 f → q.length < 2 ^ 55 →
       Q (.asks (.next (.plain (.swap 0)) (.next (.plain (.dup 1)) (.next (.plain .iszero)
           (.next (.push [13, 13] (by decide)) (.branch t_2a52_c190 t_0d0d_c190)))))
@@ -465,7 +469,7 @@ theorem question_enter {laws a pos o ret p d : U256} {k signer charge poster pay
     (by simp [itemBytes]) (by omega)
   rw [eo] at key
   refine key fun m' cur hL hcur hsz => ?_
-  have hsum := cellBytes_length (n := n) (passed ctx o) hsz n (Nat.le_refl _)
+  have hsum := cellBytes_length (n := n) (passed ctx o) (fun j hj => (hsz j hj).trans_lt hcd) n (Nat.le_refl _)
   have hhead := itemHeads_length (cellArg (passed ctx o)) n n
   have hq : (question (actionArg k xs signer queued charge poster pay relayed) pos (passed ctx o) n).length =
       cur - f := by
@@ -475,7 +479,7 @@ theorem question_enter {laws a pos o ret p d : U256} {k signer charge poster pay
     refine eq_word ?_
     rw [U256.toNat_sub, toNat_word (by omega), toNat_word (by omega), Nat.lowBits_eq]
     omega
-  have key := h m' _ rfl ?_ (hS.trans (hL.same.part (Nat.zero_le _) (by omega))) (by omega)
+  have key := h m' _ hsz rfl ?_ (hS.trans (hL.same.part (Nat.zero_le _) (by omega))) (by omega)
   · rw [hsub, ← hq]
     exact key
   · have := (hH.same (hL.same.part (Nat.zero_le _) ?_)).append (ys := itemHeads (cellArg (passed ctx o)) n n ++

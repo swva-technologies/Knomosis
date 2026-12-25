@@ -14,11 +14,11 @@
   source: README.md
   title: "README claims mechanically mirrored Solidity and Rust; the mirrors are hand-written and corpus-checked only"
   severity: high
-  status: open
+  status: closed
   owner: MV.1e
   evidence:
-    - suite: crosscheck-step-vm
-    - note: "Closure target M4; M4 is not tagged until MV.1 proves the L1 verifier path equal to its Lean specification"
+    - decl: contract_correct
+    - note: "The two contracts that decide a step are proved from their deployed bytes; the README names them, and MV.2 and MV.3 own the rest of the L1 path before M5"
 
 - id: DEBT-unconditional-accounting
   source: README.md
