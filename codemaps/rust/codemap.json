@@ -15,7 +15,7 @@
       "**/*.rs"
     ],
     "digest_algorithm": "sha256",
-    "source_digest": "5807fe7f9542674c3311e72d494d1c7c8ec572ff755ba7d70fa873e0073ce2b6"
+    "source_digest": "ddfef545132878754b9ca04b166689d2f66e2b28a5e77e117dacf700d4cb30e9"
   },
   "summary": {
     "module_count": 194,
@@ -42497,14 +42497,17 @@
           "name": "logs",
           "line": 172,
           "called": [
+            "Err",
             "L1Error",
             "LOG_BLOCKS",
             "Value",
+            "_",
             "address",
             "as_str",
             "bytes",
             "call",
             "collect",
+            "count",
             "end",
             "json",
             "last",
@@ -42519,7 +42522,7 @@
         {
           "kind": "fn",
           "name": "eth_call",
-          "line": 218,
+          "line": 229,
           "called": [
             "L1Error",
             "eth_call_at"
@@ -42528,7 +42531,7 @@
         {
           "kind": "fn",
           "name": "final_call",
-          "line": 223,
+          "line": 234,
           "called": [
             "L1Error",
             "eth_call_at"
@@ -42537,7 +42540,7 @@
         {
           "kind": "fn",
           "name": "eth_call_at",
-          "line": 227,
+          "line": 238,
           "called": [
             "L1Error",
             "bytes",
@@ -42549,7 +42552,7 @@
         {
           "kind": "fn",
           "name": "gas_of",
-          "line": 234,
+          "line": 245,
           "called": [
             "Err",
             "L1Error",
@@ -42563,7 +42566,7 @@
         {
           "kind": "fn",
           "name": "number",
-          "line": 259,
+          "line": 270,
           "called": [
             "L1Error",
             "call",
@@ -42574,7 +42577,7 @@
         {
           "kind": "fn",
           "name": "bytes",
-          "line": 265,
+          "line": 276,
           "called": [
             "Value",
             "as_str",
@@ -42584,7 +42587,7 @@
         {
           "kind": "fn",
           "name": "quantity",
-          "line": 270,
+          "line": 281,
           "called": [
             "Value",
             "as_str",
@@ -42594,7 +42597,7 @@
         {
           "kind": "fn",
           "name": "shown",
-          "line": 275,
+          "line": 286,
           "called": [
             "bytes"
           ]
@@ -42602,7 +42605,7 @@
         {
           "kind": "mod",
           "name": "tests",
-          "line": 280,
+          "line": 291,
           "called": [
             "Endpoint",
             "L1Error",
@@ -42612,7 +42615,7 @@
         {
           "kind": "fn",
           "name": "urls",
-          "line": 289,
+          "line": 300,
           "called": [
             "Err",
             "_",
@@ -42625,12 +42628,13 @@
         {
           "kind": "fn",
           "name": "server",
-          "line": 318,
+          "line": 329,
           "called": [
             "Rpc",
             "_",
             "answer",
             "answered",
+            "answers",
             "as_bytes",
             "client",
             "collect",
@@ -42646,7 +42650,7 @@
         {
           "kind": "fn",
           "name": "answered",
-          "line": 343,
+          "line": 354,
           "called": [
             "L1Error",
             "answer",
@@ -42661,7 +42665,7 @@
         {
           "kind": "fn",
           "name": "answers",
-          "line": 355,
+          "line": 366,
           "called": [
             "Err",
             "_",
@@ -42675,15 +42679,21 @@
         {
           "kind": "fn",
           "name": "logs_of_many_blocks",
-          "line": 382,
+          "line": 394,
           "called": [
+            "Err",
             "_",
+            "answer",
+            "answers",
             "asked",
+            "count",
             "join",
             "last",
+            "len",
             "log",
             "logs",
             "read",
+            "refused",
             "request",
             "rpc",
             "server"
