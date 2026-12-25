@@ -69,7 +69,8 @@ def tests : List TestCase :=
   , { name := "BridgeState.appendWithdrawal increments nextWdId"
     , body := do
         let wd : PendingWithdrawal :=
-          { resource := 1, recipient := EthAddress.zero, amount := 50, l2LogIndex := 0 }
+          { resource := 1, recipient := EthAddress.zero, amount := 50,
+            maxFee := 2, position := 0 }
         let bs := BridgeState.empty.appendWithdrawal wd
         assertEq (expected := (1 : Nat)) (actual := bs.nextWdId) "nextWdId bumped"
         assertEq (expected := (1 : Nat)) (actual := bs.pending.size) "pending size"
@@ -78,16 +79,19 @@ def tests : List TestCase :=
     , body := do
         let bs0 := BridgeState.empty.markConsumed 1 ({ resource := 1, amount := 100 })
         let wd : PendingWithdrawal :=
-          { resource := 1, recipient := EthAddress.zero, amount := 50, l2LogIndex := 0 }
+          { resource := 1, recipient := EthAddress.zero, amount := 50,
+            maxFee := 2, position := 0 }
         let bs1 := bs0.appendWithdrawal wd
         assertEq (expected := true) (actual := bs1.isConsumed 1) "consumed preserved"
     }
   , { name := "Two appendWithdrawal calls produce id sequence 0, 1"
     , body := do
         let wd1 : PendingWithdrawal :=
-          { resource := 1, recipient := EthAddress.zero, amount := 10, l2LogIndex := 0 }
+          { resource := 1, recipient := EthAddress.zero, amount := 10,
+            maxFee := 2, position := 0 }
         let wd2 : PendingWithdrawal :=
-          { resource := 1, recipient := EthAddress.zero, amount := 20, l2LogIndex := 1 }
+          { resource := 1, recipient := EthAddress.zero, amount := 20,
+            maxFee := 2, position := 1 }
         let bs := (BridgeState.empty.appendWithdrawal wd1).appendWithdrawal wd2
         assertEq (expected := (2 : Nat)) (actual := bs.nextWdId) "next is 2"
         -- pending map should have entries at 0 and 1.
@@ -113,11 +117,14 @@ def tests : List TestCase :=
   , { name := "PendingWithdrawal equality is decidable"
     , body := do
         let w1 : PendingWithdrawal :=
-          { resource := 1, recipient := EthAddress.zero, amount := 50, l2LogIndex := 0 }
+          { resource := 1, recipient := EthAddress.zero, amount := 50,
+            maxFee := 2, position := 0 }
         let w2 : PendingWithdrawal :=
-          { resource := 1, recipient := EthAddress.zero, amount := 50, l2LogIndex := 0 }
+          { resource := 1, recipient := EthAddress.zero, amount := 50,
+            maxFee := 2, position := 0 }
         let w3 : PendingWithdrawal :=
-          { resource := 2, recipient := EthAddress.zero, amount := 50, l2LogIndex := 0 }
+          { resource := 2, recipient := EthAddress.zero, amount := 50,
+            maxFee := 2, position := 0 }
         assert (w1 == w2) "equal pending"
         assert (! (w1 == w3)) "distinct pending"
     }
@@ -139,8 +146,8 @@ def tests : List TestCase :=
         let _t :
             ∀ (wd : LegalKernel.Bridge.PendingWithdrawal) (rest : LegalKernel.Encoding.Stream),
               UInt64.toNat wd.resource < 256 ^ 8 →
-                wd.amount < 256 ^ 32 →
-                  wd.l2LogIndex < 256 ^ 8 →
+                wd.amount < 256 ^ 32 → wd.maxFee < 256 ^ 32 →
+                  wd.position < 256 ^ 8 →
                     wd.wdId < 256 ^ 8 →
                       LegalKernel.Encoding.Bridge.PendingWithdrawal.decode
                           (LegalKernel.Encoding.Bridge.PendingWithdrawal.encode wd ++ rest) =
@@ -157,7 +164,8 @@ def tests : List TestCase :=
           { resource    := 7
             recipient   := ⟨42, by decide⟩
             amount      := 100
-            l2LogIndex  := 3 }
+            maxFee      := 2
+            position    := 3 }
         let encoded : Stream := Bridge.PendingWithdrawal.encode wd
         match Bridge.PendingWithdrawal.decode (encoded ++ []) with
         | .ok (wd', []) =>

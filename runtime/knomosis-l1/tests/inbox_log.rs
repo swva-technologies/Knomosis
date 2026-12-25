@@ -25,7 +25,8 @@ use knomosis_action::key::ActionKey;
 use knomosis_blob::{BlobProver, BLOB_BYTES};
 use knomosis_kernel_process::peers::HolderRequest;
 use knomosis_kernel_process::wire::{
-    read_request, write_reply, PostingFees, PostingRequest, Reply, Status, MAX_REQUEST_BYTES,
+    read_request, write_reply, ConfirmedRequest, PostingFees, PostingRequest, Reply, Status,
+    MAX_REQUEST_BYTES,
 };
 use knomosis_l1::follower::follow;
 use knomosis_l1::inbox::{
@@ -252,6 +253,8 @@ fn play_host(
                 if turn > 0 {
                     told.send(Told::Settled(turn)).unwrap();
                 }
+            } else if request[0] == ConfirmedRequest::KIND {
+                assert_eq!(turn, 0, "no claims have settled");
             } else {
                 // Lean's request for the turn's entries, and what comes
                 // behind them.

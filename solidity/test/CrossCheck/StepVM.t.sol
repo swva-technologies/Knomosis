@@ -487,7 +487,9 @@ contract StepVMCrossCheck is CrossCheckFramework {
         } else if (k == keccak256("consumed")) {
             got = StepWrites.deriveConsumedCellValue(a, b);
         } else if (k == keccak256("pending")) {
-            got = StepWrites.derivePendingCellValue(a, payload, b, c, d);
+            got = StepWrites.derivePendingCellValue(
+                a, payload, b, vm.parseJsonUint(raw, string.concat(base, ".e")), c, d
+            );
         } else {
             revert(string.concat("unknown record golden kind at ", base));
         }

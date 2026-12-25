@@ -54,7 +54,7 @@ top-up, budget gates), `Bridge/State.lean` (`markConsumed`,
 | 5 | `bs_cons_id` | Gate | `Action.fieldsBounded` requires `depositId < 2^64` | A19-canonical-bounds |
 | 6 | `bs_cons_rec` | Law and gate | `resource` is a `UInt64`, so it is bounded by type.  `amount` is the credit of a `deposit`, bounded by the law (`AmountBounded`), or `userAmount + poolAmount` of a `depositWithFee`, whose sum `Action.fieldsBounded` keeps under `2^256` | A19-canonical-bounds |
 | 7 | `bs_pend_id` | Trace | Keys are `nextWdId` values (field 9) | A19-canonical-bounds |
-| 8 | `bs_pend_wd` | Law and trace | `resource` is bounded by type; `amount <= getBalance < 2^256` by `withdraw`'s `pre` and `BalancesBounded`; `l2LogIndex` is the log position (trace); `wdId` is overwritten with the key by `appendWithdrawal` (trace) | A19-canonical-bounds |
+| 8 | `bs_pend_wd` | Law and trace | `resource` is bounded by type; `amount <= getBalance < 2^256` by `withdraw`'s `pre` and `BalancesBounded`; `maxFee` is bounded by the action's `fieldsBounded`; `position` is the L1 position (trace); `wdId` is overwritten with the key by `appendWithdrawal` (trace) | A19-canonical-bounds |
 | 9 | `bs_nxt` | Gate | `withdrawalIdFits`: a withdrawal is refused when the bumped counter would reach `2^64` (`runtimeStep_nextWdId_fits`) | A19-canonical-bounds |
 | 10 | `bs_tvlCap` | Genesis | No action writes it (`Bridge/Admissible.lean`: the mirror fields are constant under every action) | A19-canonical-bounds |
 | 11 | `bs_totalLocked` | Genesis | Same as 10 | A19-canonical-bounds |

@@ -129,7 +129,7 @@ def budgetCeiling : TestCase := {
 def withdrawalCounter : TestCase := {
   name := "BD.2a: a withdrawal that would lift the counter to 2^64 is refused"
   body := do
-    let w : Action := .withdraw 0 9 1 ⟨1, by decide⟩
+    let w : Action := .withdraw 0 9 1 ⟨1, by decide⟩ 2
     assert (gateAdmits w (withNextId (2 ^ 64 - 2))) "counter 2^64 - 1 is admitted"
     assert (! gateAdmits w (withNextId (2 ^ 64 - 1))) "counter 2^64 is refused"
 }

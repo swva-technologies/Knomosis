@@ -54,7 +54,7 @@ def populated : ExtendedState :=
                    LegalKernel.Bridge.PendingWithdrawal compare).insert 4
               { resource := 1
               , recipient := LegalKernel.Bridge.EthAddress.zero
-              , amount := 25, l2LogIndex := 9 } }
+              , amount := 25, maxFee := 2, position := 9 } }
   , budgets  := (∅ : BudgetState).insert 7 50 }
 
 /-- Tags that are absent from `populated` in every keyed sub-state. -/

@@ -52,7 +52,7 @@ def sizes : TestCase := {
     let user : ActorId := 2000000
     let rows : List (String × Action × Nat × Nat) := [
       ("transfer", .transfer 1 user 1999999 (17 * eth), 98, 1),
-      ("withdraw", .withdraw 1 user (17 * eth) ⟨5, by decide⟩, 114, 1),
+      ("withdraw", .withdraw 1 user (17 * eth) ⟨5, by decide⟩ 2, 116, 1),
       ("reserveSwap", .reserveSwap 0 1 user (17 * eth) (17 * eth) 3, 106, 1),
       ("replaceKey", .replaceKey user ⟨Array.replicate 33 7⟩, 117, 1),
       ("replaceKey, disabling", .replaceKey user .empty, 84, 1),

@@ -410,8 +410,8 @@ benchmark:
 * **Calldata gas** (`<name>.calldata_gas`) — the exact EIP-2028
   intrinsic cost (16/non-zero byte, 4/zero byte) of the canonical
   calldata the benchmark sent, as a breakdown of the total.  This
-  matters: a `withdrawWithProof` carries a ~2.7 kB SMT proof costing
-  ~37.9k in calldata alone, two orders of magnitude above the
+  matters: a `withdrawWithProof` carries a proof of about 1.3 kB, whose
+  calldata alone costs ~14.4k, two orders of magnitude above the
   small-call rows.
 
 The committed baseline is
@@ -454,10 +454,9 @@ usd ≈ user-tx gas × gas-price-gwei × eth-usd × 10⁻⁹
 (To recover the execution component:
 `execution ≈ user-tx − 21 000 − calldata + refunds`.)  Worked
 examples at 30 gwei and $3 000/ETH: a first-time `depositETHWithFee`
-is a measured 148 292 gas ≈ **$13.3** of L1 gas, which the user absorbs
+is a measured 148 950 gas ≈ **$13.4** of L1 gas, which the user absorbs
 in their bridging UX; the `withdrawWithProof` exit leg is a measured
-≈ 247 400–263 700 gas ≈ **$22.3–23.7** — the dominant cost of the
-round trip (see §9.3).
+102 780 gas for ETH and 119 181 for BOLD, ≈ **$9.3–10.7** (see §9.3).
 
 ### 9.2 Baseline table
 
@@ -466,30 +465,32 @@ round trip (see §9.3).
 
 | Operation (scenario) | User tx (gas, measured) | of which calldata (gas) | $ @ 30 gwei, $3k/ETH |
 |---|---:|---:|---:|
-| `depositETH` (v1.0 reference, first deposit) | 142 657 | 264 | ~$12.8 |
-| `depositETHWithFee` (first deposit) | 148 918 | 404 | ~$13.4 |
-| `depositETHWithFee` (repeat deposit) | 109 661 | 404 | ~$9.9 |
-| `depositETHWithFee` (repeat, migration-wired bridge) | 112 765 | 404 | ~$10.1 |
-| `depositERC20` of BOLD (first deposit) | 176 974 | 912 | ~$15.9 |
-| `depositERC20` of BOLD (repeat deposit) | 137 717 | 912 | ~$12.4 |
-| `depositERC20` of BOLD with ETH for budget (repeat deposit) | 194 666 | 984 | ~$17.5 |
+| `depositETH` (v1.0 reference, first deposit) | 142 757 | 264 | ~$12.8 |
+| `depositETHWithFee` (first deposit) | 149 038 | 404 | ~$13.4 |
+| `depositETHWithFee` (repeat deposit) | 109 781 | 404 | ~$9.9 |
+| `depositETHWithFee` (repeat, migration-wired bridge) | 112 885 | 404 | ~$10.2 |
+| `depositERC20` of BOLD (first deposit) | 177 177 | 912 | ~$15.9 |
+| `depositERC20` of BOLD (repeat deposit) | 137 920 | 912 | ~$12.4 |
+| `depositERC20` of BOLD with ETH for budget (repeat deposit) | 194 910 | 984 | ~$17.5 |
 | BOLD `approve` (prerequisite, fresh allowance) | 45 961 | 644 | ~$4.1 |
-| `withdrawWithProof` ETH (canonical 64-sibling proof) | 247 369 | 38 148 | ~$22.3 |
-| `withdrawWithProof` BOLD (canonical 64-sibling proof) | 263 663 | 38 172 | ~$23.7 |
-| `closeBoldCircuit` | 44 748 | 64 | ~$4.0 |
-| `openBoldCircuit` | 22 952 | 64 | ~$2.1 |
-| `setBoldTvlCap` | 28 036 | 276 | ~$2.5 |
-| `emergencyDisableAmm` | 44 817 | 64 | ~$4.0 |
+| `buyWithdrawal` ETH | 72 032 | 1 756 | ~$6.5 |
+| `buyWithdrawal` BOLD | 86 337 | 1 768 | ~$7.8 |
+| `withdrawWithProof` ETH (24 siblings) | 105 777 | 14 536 | ~$9.5 |
+| `withdrawWithProof` BOLD (24 siblings) | 122 196 | 14 548 | ~$11.0 |
+| `closeBoldCircuit` | 44 808 | 64 | ~$4.0 |
+| `openBoldCircuit` | 23 012 | 64 | ~$2.1 |
+| `setBoldTvlCap` | 28 095 | 276 | ~$2.5 |
+| `emergencyDisableAmm` | 44 877 | 64 | ~$4.0 |
 | `confirmDisable` (3-of-N multisig, non-final confirmation) | 59 615 | 64 | ~$5.4 |
-| `confirmDisable` (3-of-N multisig, threshold-th — executes disable) | 107 806 | 64 | ~$9.7 |
-| Auto-trigger close (first branch, ETH, in shutdown) | 53 646 | 64 | ~$4.8 |
-| Auto-trigger close (last branch, rETH, in shutdown) | 68 902 | 64 | ~$6.2 |
-| Auto-trigger probe (no shutdown — reverts) | 47 103 | 64 | ~$4.2 |
-| `executeStepToRootMulti` (one action, 7 distinct cells) | 188 148 | 14 228 | ~$16.9 |
-| `executeStepToRootMulti` (one action, one cell deduped, 6 cells) | 171 725 | 13 516 | ~$15.5 |
+| `confirmDisable` (3-of-N multisig, threshold-th — executes disable) | 107 866 | 64 | ~$9.7 |
+| Auto-trigger close (first branch, ETH, in shutdown) | 53 706 | 64 | ~$4.8 |
+| Auto-trigger close (last branch, rETH, in shutdown) | 68 962 | 64 | ~$6.2 |
+| Auto-trigger probe (no shutdown — reverts) | 47 166 | 64 | ~$4.2 |
+| `executeStepToRootMulti` (one action, 7 distinct cells) | 186 250 | 14 228 | ~$16.8 |
+| `executeStepToRootMulti` (one action, one cell deduped, 6 cells) | 169 900 | 13 516 | ~$15.3 |
 | `KnomosisInbox.post` (one full blob, after the first lap) | 54 485 | 356 | ~$4.9 |
-| `KnomosisInbox.enqueue` (a transfer, after the first lap) | 64 459 | 780 | ~$5.8 |
-| `KnomosisInbox.relay` (one full blob, after the first lap) | 64 237 | 356 | ~$5.8 |
+| `KnomosisInbox.enqueue` (a transfer, after the first lap) | 64 481 | 780 | ~$5.8 |
+| `KnomosisInbox.relay` (one full blob, after the first lap) | 64 259 | 356 | ~$5.8 |
 <!-- END GP.11.9 GENERATED BASELINE TABLE -->
 
 ### 9.3 Cost-structure observations
@@ -528,16 +529,14 @@ the committed baseline, which is why adjacent variant rows exist):
   `approve` before every operation while the infinite shape pays its
   ~46k approve once — so infinite approval wins from the second
   operation onward.  The trade applies to BOLD's `depositERC20`.
-* **The exit leg dominates the round trip.**  `withdrawWithProof`
-  costs a measured ~247.4–263.7k per transaction (~2.3× a repeat
-  deposit), of which ~38.1k is the 64-sibling proof calldata and the
-  bulk of the execution is the CBE decode of that blob plus the
-  64-keccak SMT walk.  Verification gas is essentially independent
-  of tree population (`SmtVerifier.recomputeRoot` always walks all
-  64 levels over same-sized siblings).  Operators quoting "bridging
-  cost" should quote deposit + withdrawal.
+* **The exit leg costs about what a repeat deposit does.**
+  `withdrawWithProof` costs a measured ~103k for ETH and ~119k for BOLD,
+  of which ~14.4k is calldata.  The benchmark's proof has 24 siblings,
+  what a state of some 16 million cells asks for; each doubling of the
+  state adds one more, some 500 gas of calldata and one hash.  Operators
+  quoting "bridging cost" should quote deposit + withdrawal.
 * **Keeper-probe budgeting.**  The no-shutdown probe row (a measured
-  47 205 per probe ≈ $4.2 at the reference prices) is measured through
+  47 100 per probe ≈ $4.2 at the reference prices) is measured through
   a plain low-level call — no test cheatcode interferes with the
   revert — so it is the keeper bot's true recurring cost.
 
@@ -568,7 +567,7 @@ the committed baseline, which is why adjacent variant rows exist):
   baselines here are the canonical numbers and land at or below every
   sketched envelope (e.g. deposits "~80–120k" vs a measured 61 514
   first fee-split deposit; the no-shutdown probe "up to ~100k" vs a
-  measured 47 205).
+  measured 47 100).
 
 ### 9.5 What an action costs on L1
 

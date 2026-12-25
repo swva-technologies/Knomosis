@@ -169,9 +169,10 @@ inductive Action
       (gated by sufficient-balance precondition).  Bridge-level
       effect: `BridgeState.pending` gains a `PendingWithdrawal`
       entry at `BridgeState.nextWdId`, and `nextWdId` is bumped,
-      via `applyActionToBridgeState`. -/
+      via `applyActionToBridgeState`.  `maxFee` is what the owner
+      gives up at most to be paid on L1 before the bridge pays. -/
   | withdraw (r : ResourceId) (sender : ActorId)
-             (amount : Amount) (recipientL1 : Bridge.EthAddress)
+             (amount : Amount) (recipientL1 : Bridge.EthAddress) (maxFee : Amount)
   /-- LP.4: declare (or replace) the signer's local policy
       (Workstream LP §5.2) at frozen index 15.  Mutates the
       `ExtendedState.localPolicies` table to map the signer's
@@ -304,7 +305,7 @@ def Action.toTransition (a : Action) (signer : ActorId) : Transition :=
   -- handled separately by `applyActionToBridgeState` inside
   -- `apply_bridge_admissible_with`.
   | .deposit r recipient amount d   => Laws.deposit  r recipient amount d
-  | .withdraw r sender amount rcp   => Laws.withdraw r sender amount rcp
+  | .withdraw r sender amount rcp _ => Laws.withdraw r sender amount rcp
   -- Workstream LP: actor-scoped local-policy actions.  Both compile
   -- to the kernel-level no-op (`Laws.freezeResource 0`).  The
   -- authority-level effect (`localPolicies` mutation) lives in

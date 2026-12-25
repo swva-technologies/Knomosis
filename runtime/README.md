@@ -72,7 +72,9 @@ it needs.  Current state:
     process of its own, it holds the claims about the ledger's roots to
     what the ledger has, and has L1 burn the bonds of false ones; with
     `--claim` it claims and settles every period
-    (`docs/fault_proof_runbook.md` §5 and §6).
+    (`docs/fault_proof_runbook.md` §5 and §6).  With `--buy`, in another
+    process, it buys withdrawals that the bridge cannot pay yet, inside
+    limits that its operator sets (the runbook's §8).
   * **`knomosis-host`** — RH-C network adaptor.  Library + binary.
     Listens on TCP / TLS-on-TCP (via `rustls` + `aws-lc-rs`) /
     Unix-socket and accepts length-prefixed CBE-encoded
@@ -259,6 +261,8 @@ runtime/
 │   │   ├── claims.rs                — the claim chain's claims and calls
 │   │   ├── watcher.rs               — refutes false claims, makes true ones
 │   │   ├── refutation.rs            — what L1 is shown to run a segment
+│   │   ├── buyer.rs                 — buys withdrawals, and collects them
+│   │   ├── terms.rs                 — the limits it does that in
 │   │   ├── sender.rs                — gets a transaction into L1, whatever it costs
 │   │   ├── abi.rs                   — nested tuples, as contracts take them
 │   │   ├── transaction.rs           — L1 transactions, with blobs or without

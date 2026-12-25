@@ -171,7 +171,7 @@ contract KnomosisStepVMRoot {
     /// @param preStateRoot the pre-state's published root.
     /// @param action       the action, whose kind the fault proof
     ///                     adjudicates.
-    /// @param l2LogIndex   the disputed entry's log index.
+    /// @param position   the disputed slot's position on L1.
     /// @param opened       the frontier: the cells the step writes and
     ///                     the cells it reads, deduplicated, in ANY
     ///                     order.
@@ -180,7 +180,7 @@ contract KnomosisStepVMRoot {
     function executeStepToRootMulti(
         bytes32 preStateRoot,
         LedgerAction calldata action,
-        uint256 l2LogIndex,
+        uint256 position,
         StepWrites.OpenedCell[] calldata opened,
         SmtMultiVerifier.Proof calldata proof
     ) external pure returns (bytes32 postStateRoot) {
@@ -202,7 +202,7 @@ contract KnomosisStepVMRoot {
         //    cannot move it and both sides share the proof.
         bytes32 preRoot;
         (preRoot, postStateRoot) = SmtMultiVerifier.roots(
-            _leaves(cells, writes, opened, action, l2LogIndex),
+            _leaves(cells, writes, opened, action, position),
             proof
         );
         if (preRoot != preStateRoot) revert PreRootMismatch(preStateRoot, preRoot);
@@ -283,18 +283,18 @@ contract KnomosisStepVMRoot {
         uint256 writes,
         StepWrites.OpenedCell[] calldata opened,
         LedgerAction calldata action,
-        uint256 l2LogIndex
+        uint256 position
     ) private pure returns (SmtMultiVerifier.Cell[] memory leaves) {
         uint256 m = opened.length;
         leaves = new SmtMultiVerifier.Cell[](m);
-        StepPlan.Plan memory plan = StepPlan.planStep(action, l2LogIndex, cells, opened);
+        StepPlan.Plan memory plan = StepPlan.planStep(action, position, cells, opened);
 
         for (uint256 i = 0; i < m; i++) {
             uint8 kind = opened[i].cellKind;
             bytes32 key = StepWrites.cellKey(kind, opened[i].keyA, opened[i].keyB);
             bytes memory newValue = plan.fits && _firstIndex(
                 cells, writes, kind, opened[i].keyA, opened[i].keyB) < writes
-                ? _deriveValueMulti(i, cells, opened, action, l2LogIndex, plan)
+                ? _deriveValueMulti(i, cells, opened, action, position, plan)
                 : opened[i].preValue;
             leaves[i] = SmtMultiVerifier.Cell({
                 path: SmtMultiVerifier.pathIndex(key),
@@ -316,7 +316,7 @@ contract KnomosisStepVMRoot {
         StepWrites.Cell[] memory cells,
         StepWrites.OpenedCell[] calldata opened,
         LedgerAction calldata action,
-        uint256 l2LogIndex,
+        uint256 position,
         StepPlan.Plan memory plan
     ) private pure returns (bytes memory) {
         bytes calldata actionFields = action.fields;
@@ -354,8 +354,8 @@ contract KnomosisStepVMRoot {
             return _deriveConsumed(action.kind, actionFields);
         }
         if (kind == StepWrites.CELL_BRIDGE_PENDING) {
-            // withdraw: r @0, sender @8, amount @16 (32), then the
-            // 20-byte L1 address at @48.
+            // withdraw: r @0, sender @8, amount @16 (32), the
+            // 20-byte L1 address @48, maxFee @68 (32).
             // The withdrawal id is the CELL KEY.  It is the
             // verifier's own — `deriveWriteSet` builds this cell from
             // the proven `.bridgeNextWdId` value, and the frontier is
@@ -365,7 +365,8 @@ contract KnomosisStepVMRoot {
                 StepWrites.readFieldUint(actionFields, 0, 8),
                 actionFields[48:68],
                 StepWrites.readFieldUint(actionFields, 16, 32),
-                l2LogIndex,
+                StepWrites.readFieldUint(actionFields, 68, 32),
+                position,
                 opened[i].keyA
             );
         }

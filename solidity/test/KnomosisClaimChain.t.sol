@@ -4,192 +4,13 @@
 //  Copyright (C) 2026  Adam Hall
 pragma solidity 0.8.36;
 
-import {Test} from "forge-std/Test.sol";
 import {KnomosisClaimChain} from "src/contracts/KnomosisClaimChain.sol";
-import {IKnomosisRefuter} from "src/interfaces/IKnomosisRefuter.sol";
-import {BlobDomain} from "src/lib/BlobDomain.sol";
 import {ElementOpening} from "src/lib/ElementOpening.sol";
-import {TestInbox} from "./utils/TestInbox.sol";
-
-/// @notice A ledger over numbers: a segment of a turn with a batch adds one,
-///         any other does nothing.
-contract TestRefuter is IKnomosisRefuter {
-    TestInbox internal immutable INBOX;
-
-    error BadWitness();
-
-    constructor(TestInbox inbox) {
-        INBOX = inbox;
-    }
-
-    function refuted(uint256 turn, uint256, bytes32 pre, bytes32 post, bytes calldata witness)
-        external
-        view
-        returns (bool)
-    {
-        if (witness.length != 0) revert BadWitness();
-        return uint256(post) != uint256(pre) + (INBOX.slots(turn) == 0 ? 0 : 1);
-    }
-}
+import {ClaimTestBase, TestRefuter} from "./utils/ClaimTestBase.sol";
 
 /// @title KnomosisClaimChainTest
 /// @notice The rules of `LegalKernel/FaultProof/ClaimChain.lean`, one by one.
-/// @dev    Blobs are made up: the precompile is told what each element is.
-///         `ElementOpening.t.sol` opens real ones.
-contract KnomosisClaimChainTest is Test {
-    uint256 internal constant BOND = 17 ether;
-    uint256 internal constant GENESIS = uint256(2) << 248 | 1000;
-    uint256 internal constant NOT_A_ROOT = 3 << 248;
-
-    uint256 internal constant PERIOD = 1800;
-    uint256 internal constant STAND = 50_400;
-    uint256 internal constant DAY = 7200;
-    uint256 internal constant EXIT = 216_000;
-
-    TestInbox internal inbox;
-    KnomosisClaimChain internal chain;
-    uint256 internal start;
-
-    address internal alice = makeAddr("alice");
-    address internal bob = makeAddr("bob");
-
-    /// What each made-up blob holds.
-    mapping(bytes32 blob => uint256[]) internal held;
-    uint256[] internal none;
-
-    function setUp() public {
-        vm.roll(5_000_000);
-        inbox = new TestInbox();
-        chain = new KnomosisClaimChain(
-            inbox, new TestRefuter(inbox), BOND, bytes32((GENESIS << 8) | 2)
-        );
-        start = chain.START();
-        vm.deal(alice, 100 ether);
-        vm.deal(bob, 100 ether);
-    }
-
-    // ------------------------------------------------------------- Helpers
-
-    function _goto(uint256 blockNumber) internal {
-        vm.roll(start + blockNumber);
-    }
-
-    function _closes(uint256 period) internal pure returns (uint256) {
-        return (period + 1) * PERIOD + 25;
-    }
-
-    function _lock(address who) internal returns (uint256 bond) {
-        vm.prank(who);
-        bond = chain.lockBond{value: BOND}();
-    }
-
-    /// The true roots of a period from `from` on.
-    function _truth(uint256 period, uint256 from) internal view returns (uint256[] memory out) {
-        uint256 most = 1;
-        for (uint256 t = 0; t < 60; ++t) {
-            uint256 n = _segments(period, t);
-            if (n > most) most = n;
-        }
-        out = new uint256[](60 * most);
-        for (uint256 t = 0; t < 60; ++t) {
-            for (uint256 j = 0; j < _segments(period, t); ++j) {
-                if (inbox.slots(period * 60 + t) != 0) ++from;
-                out[t + 60 * j] = from;
-            }
-        }
-    }
-
-    function _segments(uint256 period, uint256 turn) internal view returns (uint256) {
-        uint256 slots = inbox.slots(period * 60 + turn);
-        return slots == 0 ? 1 : (slots + 7) / 8;
-    }
-
-    function _blob(uint256[] memory elements) internal returns (bytes32 blob) {
-        blob = keccak256(abi.encode(elements));
-        held[blob] = elements;
-    }
-
-    function _one(bytes32 x) internal pure returns (bytes32[] memory out) {
-        out = new bytes32[](1);
-        out[0] = x;
-    }
-
-    function _attach(uint256[] memory elements) internal returns (bytes32[] memory blobs) {
-        blobs = _one(_blob(elements));
-        vm.blobhashes(blobs);
-    }
-
-    /// An opening of a blob's element, which the precompile accepts.
-    function _open(bytes32 blob, uint256 index) internal returns (bytes memory opening) {
-        uint256 value = index < held[blob].length ? held[blob][index] : 0;
-        opening = abi.encodePacked(value, blob, index, uint256(0));
-        vm.mockCall(
-            address(0x0a),
-            abi.encodePacked(blob, BlobDomain.point(index), opening),
-            abi.encode(uint256(4096), BlobDomain.R)
-        );
-    }
-
-    function _open(KnomosisClaimChain.Claim memory k, uint256 place)
-        internal
-        returns (bytes memory)
-    {
-        return _open(k.blobs[place / 4096], place % 4096);
-    }
-
-    function _seg(uint256 turn, uint256 index)
-        internal
-        pure
-        returns (KnomosisClaimChain.Segment memory)
-    {
-        return KnomosisClaimChain.Segment(turn, index);
-    }
-
-    function _claim(address who, uint256 bond, uint256 period, uint256 from, uint256[] memory roots)
-        internal
-        returns (KnomosisClaimChain.Claim memory k)
-    {
-        uint256 made = vm.getBlockNumber() - start;
-        k = KnomosisClaimChain.Claim(bond, period, bytes32(from), _attach(roots), made, made);
-        vm.prank(who);
-        chain.claim(
-            bond,
-            period,
-            bytes32(from),
-            vm.getBlockNumber() - 1,
-            blockhash(vm.getBlockNumber() - 1),
-            true
-        );
-        assertTrue(chain.isClaim(k), "claimed");
-    }
-
-    function _endOpening(KnomosisClaimChain.Claim memory k) internal returns (bytes memory) {
-        return _open(k, 59 + 60 * (_segments(k.period, 59) - 1));
-    }
-
-    function _settle(KnomosisClaimChain.Claim memory k) internal {
-        chain.settle(k, _endOpening(k), none);
-    }
-
-    /// Nine slots in turn 0 and one in turn 59 of a period: three segments
-    /// that do something.
-    function _record(uint256 period) internal {
-        inbox.record(period * 60, 9);
-        inbox.record(period * 60 + 59, 1);
-    }
-
-    /// Period 0 with batches, closed, and a true claim of it.
-    function _claimed() internal returns (KnomosisClaimChain.Claim memory) {
-        _record(0);
-        uint256 bond = _lock(alice);
-        _goto(_closes(0));
-        return _claim(alice, bond, 0, GENESIS, _truth(0, GENESIS));
-    }
-
-    function _expect(bytes4 selector) internal {
-        vm.expectRevert(selector);
-    }
-
+contract KnomosisClaimChainTest is ClaimTestBase {
     // ------------------------------------------------------------ The start
 
     function test_genesis_has_to_be_a_node() public {
@@ -478,24 +299,11 @@ contract KnomosisClaimChainTest is Test {
 
     // ------------------------------------------------------------ Joining
 
-    function _join(uint256 bond, uint256 from, KnomosisClaimChain.Claim memory k)
-        internal
-        returns (KnomosisClaimChain.Claim memory joined)
-    {
-        bytes32 named = blockhash(vm.getBlockNumber() - 1);
-        vm.prank(bob);
-        chain.join(bond, bytes32(from), k, vm.getBlockNumber() - 1, named);
-        joined = KnomosisClaimChain.Claim(
-            bond, k.period, bytes32(from), k.blobs, k.oldest, vm.getBlockNumber() - start
-        );
-        assertTrue(chain.isClaim(joined));
-    }
-
     function test_a_joined_claim_has_its_own_time() public {
         KnomosisClaimChain.Claim memory k = _claimed();
         uint256 bond = _lock(bob);
         _goto(k.since + 1000);
-        KnomosisClaimChain.Claim memory joined = _join(bond, GENESIS, k);
+        KnomosisClaimChain.Claim memory joined = _join(bob, bond, GENESIS, k);
         bytes memory end = _endOpening(joined);
         _goto(k.since + STAND);
         _expect(KnomosisClaimChain.CannotSettle.selector);
@@ -517,7 +325,7 @@ contract KnomosisClaimChainTest is Test {
         _expect(KnomosisClaimChain.TooLate.selector);
         chain.join(bond, bytes32(GENESIS), k, vm.getBlockNumber() - 1, named);
         _goto(late - 1);
-        _join(bond, GENESIS, k);
+        _join(bob, bond, GENESIS, k);
     }
 
     // ---------------------------------------------------------- Refutations
@@ -649,11 +457,6 @@ contract KnomosisClaimChainTest is Test {
         bad = _claim(bob, bond, 0, GENESIS, roots);
     }
 
-    function _dead(uint256 bond) internal pure returns (uint256[] memory out) {
-        out = new uint256[](1);
-        out[0] = bond;
-    }
-
     function test_a_claim_waits_for_its_rival_to_go() public {
         (KnomosisClaimChain.Claim memory good, KnomosisClaimChain.Claim memory bad) = _rivals();
         bytes memory opening = _open(good, 59);
@@ -707,7 +510,7 @@ contract KnomosisClaimChainTest is Test {
         _expect(KnomosisClaimChain.NothingShown.selector);
         chain.showRival(good, good, _seg(58, 0), opening, opening);
         uint256 bond = _lock(bob);
-        KnomosisClaimChain.Claim memory elsewhere = _join(bond, 7, bad);
+        KnomosisClaimChain.Claim memory elsewhere = _join(bob, bond, 7, bad);
         opening = _open(good, 59);
         other = _open(elsewhere, 59);
         _expect(KnomosisClaimChain.NothingShown.selector);

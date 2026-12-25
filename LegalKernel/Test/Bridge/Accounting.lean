@@ -33,7 +33,7 @@ def ledger (actions : List Action) : ExtendedState :=
     one withdrawal at resource 1; two transfers. -/
 def mixed : ExtendedState :=
   ledger [.deposit 0 10 100 1, .transfer 0 10 20 50, .depositWithFee 10 60 40 2 5,
-    .deposit 1 10 70 3, .withdraw 1 10 30 EthAddress.zero, .transfer 1 10 20 10]
+    .deposit 1 10 70 3, .withdraw 1 10 30 EthAddress.zero 2, .transfer 1 10 20 10]
 
 /-- The suite. -/
 def tests : List TestCase :=

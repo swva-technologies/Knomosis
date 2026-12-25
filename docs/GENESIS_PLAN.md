@@ -5031,11 +5031,11 @@ F.3 testnet-acceptance dry-runs):
   4. The sequencer applies the transfer; Bob's L2 balance shows
      0.5 ETH.
   5. Bob signs `Action.withdraw 1_eth Bob 0.5_eth` via MetaMask.
-  6. The sequencer applies the withdrawal; the post-state root is
-     submitted to `KnomosisBridge.sol` via `submitStateRoot()`.
-  7. After the dispute window closes, Bob calls
-     `KnomosisBridge.withdrawWithProof(...)` with the SMT-extracted
-     proof and receives 0.5 ETH at his L1 address.
+  6. The ledger applies the withdrawal, and somebody with a bond claims
+     the period's state roots in `KnomosisClaimChain`.
+  7. Once the claim settles, Bob, or anybody for him, calls
+     `KnomosisBridge.withdrawWithProof(...)` with a proof of the
+     withdrawal's cell, and he receives 0.5 ETH at his L1 address.
 
 Each step maps to a closed Workstream-E sub-unit (§5–§9 of
 `ethereum_integration_plan.md`); the corresponding Lean theorems
@@ -5070,15 +5070,14 @@ to the relevant theorems.
     every `*_under_collision_free` lemma (most notably
     `commitExtendedStateWith_determines_cells`,
     `SmtMultiProof.opens_of_root`,
-    `verifyProof_sound`, `signingInputWith_injective`).  *L1 mirror:*
+    `withdrawal_claim_sound`, `signingInputWith_injective`).  *L1 mirror:*
     the EVM `KECCAK256` opcode.
   * **TA-2.3 L1 finality.**  *Statement:* L1 blocks at depth
     ≥ `N` do not reorder.  *Default:* `N = 12` (Ethereum mainnet
     convention).  *Realised by:* the inbox's delay: an entry
     is fixed 64 blocks before its turn opens, which is when a node
-    reads it; and by the Workstream-H state-root finalisation policy
-    (`Bridge/Finalisation.lean`).  *Consumes:*
-    `isFinalised_monotonic_in_currentBlock`.  *Failure
+    reads it.  *Consumes:* no theorem; the ledger's are about the log
+    that L1 fixed.  *Failure
     mode:* after a deeper re-org the node's log may hold
     entries that L1 dropped; following the turn again cuts the log there.
     A claim of
@@ -5184,13 +5183,15 @@ regression at CI time.
     replay protection is structural via the `consumed` map
     (re-applying the same `depositId` is rejected by
     `BridgeAdmissibleWith`).
-  * `Action.withdraw r sender amount recipientL1` (index 14,
+  * `Action.withdraw r sender amount recipientL1 maxFee` (index 14,
     **E-C**) — Debits `amount` of resource `r` from `sender`'s
     L2 balance and enqueues a `PendingWithdrawal` indexed by
     `BridgeState.nextWdId` (which is then incremented).
     Authority is the L2 user `sender`; `recipientL1` is a
     lossless 20-byte CBE byte string (`EthAddress` =
-    `Fin (2^160)`).  See `docs/abi.md` §5.1 for the audit-2
+    `Fin (2^160)`).  `maxFee` is the highest fee the recipient
+    gives up to be paid early on L1; the ledger only records it.
+    See `docs/abi.md` §5.1 for the audit-2
     fix that replaced the truncating 8-byte uint encoding with
     the lossless 20-byte form.
 
@@ -5224,15 +5225,13 @@ structure PendingWithdrawal where
   resource    : ResourceId
   recipient   : EthAddress       -- Fin (2^160)
   amount      : Amount
-  l2LogIndex  : Nat
+  maxFee      : Amount           -- the most a buyer on L1 may keep
+  position    : Nat              -- of the slot, so the turn is known
   wdId        : WithdrawalId     -- the key this leaf occupies
 ```
 
-`wdId` records the leaf's own key in `pending`, and therefore its
-position in the withdrawal SMT.  It is what the L1's
-`withdrawWithProof` binds a submitted proof's index to; without it
-the L1 had nothing in the leaf to check the index against and bound
-it to `l2LogIndex`, a counter the tree is not keyed by.
+`wdId` records the record's own key in `pending`, so that it names its
+own cell of the state tree: what the L1's `withdrawWithProof` opens.
 `appendWithdrawal` overwrites the field with the key it inserts at,
 so the two cannot disagree at the allocation site.
 
@@ -5290,55 +5289,50 @@ Deployments that want strict-supply-non-decrease can refuse the
 the negative witnesses make the firewall sound (no silent
 admission of supply-destroying laws).
 
-### 15D.5 Withdrawal-proof scheme
+### 15D.5 What L1 pays a withdrawal against
 
-Workstream E-D (`LegalKernel/Bridge/WithdrawalRoot.lean` +
-`WithdrawalProof.lean` + `Finalisation.lean`) ships a
-height-64 sparse Merkle tree over `BridgeState.pending`.  The
-tree's height matches the `WithdrawalId` key space:
-`WithdrawalId = Nat`, but every assigned id fits in 64 bits
-(monotone counter); the SMT thus indexes positions
-0..2^64 - 1 with all but `pending.size` slots holding the
-canonical empty-leaf hash.
+A withdrawal is a cell of the state, `bridgePending wdId`, and no action
+removes it.  So the root that settles a period says which withdrawals the
+ledger has made, and there is no other tree of them.
 
-**Distinct from cell proofs.**  This is the Workstream-D
-**withdrawal SMT** (depth 64, a table of empty-subtree hashes).  The
-state tree (`LegalKernel/FaultProof/Smt.lean`, 256-bit keys) is a
-different, path-compressed tree.  They share no code.
+`KnomosisBridge.withdrawWithProof` takes a settled period, the record of a
+withdrawal and an opening of its cell (`docs/abi.md` §13.4).  It makes the
+check `withdrawalOpens` (`LegalKernel/FaultProof/WithdrawalClaim.lean`)
+against `KnomosisClaimChain.confirmedStateRoot`, and pays each `wdId` once.
 
-**Key invariants:**
+  * `withdrawal_claim_sound` — a record that passes against a state's root
+    is a withdrawal of that state, exactly as it was made, whoever built
+    the proof.
+  * `withdrawal_claim_complete` — every withdrawal of a state passes, with
+    the proof anybody can build from the state.
+  * `ClaimChain.settled_root_true` — a settled root is the ledger's.
 
-  * `verifyProof_complete` — for any populated `WithdrawalId`
-    `idx` in `b.pending`, the canonical `constructProof H b idx`
-    verifies against `withdrawalRoot H b`.  (`D.1.3`)
-  * `verifyProof_sound` — under `CollisionFreeOn` for `H` on the
-    proof's own hash pre-images, if
-    `verifyProof H proof root = true`, then `proof` matches the
-    canonical construction (`constructProof H b proof.index`)
-    for some `b` whose pending map yields `proof.leaf` at
-    `proof.index`.  (`D.1.4`)
-  * `isFinalised_monotonic_in_currentBlock` — once a withdrawal
-    becomes finalised, it stays finalised as L1 advances.
+A node keeps the state after the last period that its L1 has settled, and
+makes the whole call for whoever asks
+(`LegalKernel/Runtime/Withdrawal.lean`; `docs/abi.md` §8.2).
 
-**L1 redemption flow.**  After the sequencer's snapshot is
-attested and the dispute window closes:
+`withdrawal_claim.json` holds the contract to `withdrawalOpens`, on honest
+claims and on changed records, proofs and roots.
 
-  1. The user (or their UX) calls
-     `extractProof snap idx` to obtain a `WithdrawalProof`
-     (Lean side).
-  2. The CLI subcommand `knomosis withdrawal-proof SNAP_PATH ID`
-     emits the proof bytes (CBE-encoded) to stdout.
-  3. The user submits the proof to
-     `KnomosisBridge.withdrawWithProof(...)` on L1.
-  4. The Solidity `SmtVerifier.recomputeRoot(...)` walks the
-     same descent the Lean `verifyProofRec` walks; if the
-     recomputed root matches the snapshot's attested root,
-     redemption succeeds.
+**Sales.**  The bridge pays about a week after a withdrawal was made.  Until
+then anybody may buy it (`KnomosisBridge.buyWithdrawal`): the buyer pays the
+recipient the amount less a fee, and the bridge pays the buyer.  The bridge
+itself pays nothing early.  The most a buyer may keep rises for an hour after
+the withdrawal's turn has closed, up to the `maxFee` its owner signed, and
+falls to nothing at the first block in which the period could settle.  The
+model is `PayoutBook` (`LegalKernel/FaultProof/WithdrawalSale.lean`):
 
-The cross-stack F.1.5 fixture suite verifies byte-for-byte
-agreement across 64 randomised inputs between
-`Bridge/WithdrawalRoot.lean` and `SmtVerifier.sol`.  See
-`docs/abi.md` §13.4 for the on-wire proof shape.
+  * `withdrawal_paid_once` — each withdrawal is paid at most once, with the
+    ledger's amount, to its buyer or else to its recipient.
+  * `sale_leaves_escrow` — the bridge pays the same withdrawals as without any
+    sale, and no more than the ledger let go of.
+  * `sale_price_fair` — no recipient gets less than the amount less `maxFee`.
+
+`withdrawal_sale.json` holds the contract to the model on a random run.
+`knomosis-l1 --buy` is a buyer.  It buys what its own node has in turns that
+L1 has finalised, for the fee that its operator wants and with as much money as
+the operator lets it tie up, and collects a week later
+(`docs/fault_proof_runbook.md` §8).
 
 ### 15D.6 Dispute-pipeline integration
 
@@ -5400,7 +5394,8 @@ full per-contract inventory lives in `solidity/README.md` and
     token, and `boldTokenAddress = address(0)` disables it — see
     `docs/deployment_parameters.md` §5),
     `submitStateRoot(...)` (attestor-signed), and
-    `withdrawWithProof(uint64, bytes, bytes)`.  Four automatic
+    `withdrawWithProof(period, withdrawal, proof)`, which pays against a
+    root that `KnomosisClaimChain` has settled (§15D.5).  Four automatic
     circuit-breakers (`AttestationStale`, `DisputeCooldown`,
     `TvlCapReached`, `MigrationActivated`) fire on
     deterministic public-state predicates.  No generic admin /
@@ -5450,7 +5445,6 @@ full per-contract inventory lives in `solidity/README.md` and
     the L1-scoped messages.
   * `SignInput.sol` — the digest of a signed ledger action (§8.8.5).
   * `CBEDecode.sol` — CBE byte decoder mirroring the Lean codec.
-  * `SmtVerifier.sol` — withdrawal-tree SMT verifier (depth 64).
   * `SmtMultiVerifier.sol` — state-tree multiproof verifier.
   * `CREATE3.sol` — proxy-factory deploy for cyclic references.
   * `CellOpening.sol`, `KzgSetup.sol` — KZG openings of blob cells.
@@ -5504,7 +5498,7 @@ contracts in `solidity/src/contracts/`, the libraries in
 `solidity/src/lib/`) require **one reviewer** under standard
 deployment-infrastructure policy.  However:
 
-  * Changes to `CBEDecode.sol`, `SmtVerifier.sol`, or
+  * Changes to `CBEDecode.sol` or
     `SmtMultiVerifier.sol` (any byte-format-touching surface)
     must update the F.1.x / fault-proof cross-stack fixtures in the
     same PR.  Reviewers must verify that the Lean reference
@@ -5538,8 +5532,8 @@ sides on every PR.
   * **F.1.3** — `Action.deposit` / `Action.withdraw` CBE encode/decode round-trip.
   * **F.1.4** — `BridgeState.encode` / `BridgeState.decode`
     round-trip.
-  * **F.1.5** — Withdrawal-proof SMT verification across 64
-    randomised inputs.
+  * **F.1.5** — What `withdrawWithProof` opens, against
+    `withdrawalOpens` (`withdrawal_claim.json`).
   * **F.1.6** — EIP-712 domain separator + struct hash across
     a coverage matrix of `DomainParams`.
   * **F.1.7** — `deploymentId` derivation cross-stack
@@ -6222,6 +6216,11 @@ one-line summary, and a link to the amending discussion.
 | 1.60     | 2026-12-24 | **Anybody can watch the claims** (unit DG.4b of the remediation plan).  `knomosis-l1 --watch` compares every claim with the node's own log, has L1 burn the bond of a false one, and with `--claim` claims and settles every period.  Its rule is `ClaimChain.watch`: what it sends burns the bond (`watch_burns`), and a claim about which it sends nothing is true (`isTrue_of_watch_none`).  The kernel process drops the states of settled periods. |
 | 1.61     | 2026-12-24 | **The ledger keeps nothing for the bridge's emergency powers** (unit BF.6b of the remediation plan).  Its state had four mirrors of L1 fields (the BOLD circuit breaker, cap and total, and the swap pool's switch) that no action could set, and a sweep of the swap reserves that only a bridge signature could order, which nobody can give.  The mirrors, their cells (kinds 9 to 12), `reclaimAmmReserves` (action 24) and its event (22) are deleted from every stack; the numbers are never used again (§15E.12). |
 | 1.62     | 2026-12-24 | **The bridge authorises nothing on L2** (unit AD.8 of the remediation plan, which closes REM-10).  A deposit has an origin of its own, `deposited`, and is admitted because L1 recorded it, whatever the policy table says; the ledger refuses a deposit of any other origin.  `registerIdentity` (action 12), the bridge's policy and the contract `KnomosisIdentityRegistry` are deleted, and the number is never used again.  `replaceKey` is the only action that writes a key, and `key_changes_only_by_owner` proves that a key cell changes only by an action signed with the key it holds or queued by the account's own L1 address (§15D). |
+| 1.63     | 2026-12-24 | **L1 pays withdrawals against settled roots** (unit BF.1 of the remediation plan).  `withdrawWithProof` opens the withdrawal's own cell of the state tree under a root that `KnomosisClaimChain` has settled, by the same tree proof as a dispute, and the attestor's roots pay nothing any more.  `withdrawal_claim_sound` and `withdrawal_claim_complete` prove that exactly the ledger's withdrawals pass.  The separate withdrawal tree of height 64, its proofs and `knomosis withdrawal-proof` are deleted on every stack (§15D.5). |
+| 1.64     | 2026-12-24 | **A node makes the call that pays a withdrawal** (unit BF.1b of the remediation plan).  The kernel process keeps the state after the last period that L1 has settled, and answers for a withdrawal with the call of `withdrawWithProof`; the host's event listener and the gateway's `GET /v1/withdrawals/{withdrawal}` pass it on (§15D.5, `docs/abi.md` §8.2 and §11.2). |
+| 1.65     | 2026-12-24 | **A withdrawal names the highest fee its owner gives up to be paid early** (units WD.1 and WD.2 of the remediation plan).  `Action.withdraw` and its EIP-712 type gain `maxFee`, and the ledger's record of a withdrawal holds it beside the position of the slot that made it, so that a sale on L1 can take both from the record (§15D.3, §15D.4, `docs/abi.md` §5.1, §10 and §13.4). |
+| 1.66     | 2026-12-24 | **A withdrawal can be sold on L1 while the bridge cannot pay it yet** (units WD.1 and WD.3 of the remediation plan).  `KnomosisBridge.buyWithdrawal` has the buyer pay the recipient at once and records who the bridge will pay; the model is `PayoutBook`, with `withdrawal_paid_once`, `sale_leaves_escrow` and `sale_price_fair` (§15D.5, `docs/abi.md` §13.4). |
+| 1.67     | 2026-12-24 | **A program that buys withdrawals** (unit WD.4 of the remediation plan).  `knomosis-l1 --buy` buys what its own node has in final turns, inside its operator's limits, and collects once the claims have settled (§15D.5). |
 
 ---
 

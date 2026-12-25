@@ -74,7 +74,7 @@ def Action.resource? : Action → Option ResourceId
   | .distributeOthers r _ _    => some r
   | .proportionalDilute r _ _  => some r
   | .deposit r _ _ _           => some r
-  | .withdraw r _ _ _          => some r
+  | .withdraw r _ _ _ _          => some r
   | _                          => none
 
 /-- The party the action acts for, for the kinds that have one: the
@@ -86,7 +86,7 @@ def Action.principal? : Action → Option ActorId
   | .transfer _ sender _ _          => some sender
   | .replaceKey actor _             => some actor
   | .burn _ holder _                => some holder
-  | .withdraw _ sender _ _          => some sender
+  | .withdraw _ sender _ _ _          => some sender
   | .reserveSwap _ _ user _ _ _     => some user
   | _                               => none
 
@@ -105,7 +105,7 @@ def Action.amount? : Action → Option Amount
   | .mint _ _ amount                => some amount
   | .burn _ _ amount                => some amount
   | .reward _ _ amount              => some amount
-  | .withdraw _ _ amount _          => some amount
+  | .withdraw _ _ amount _ _          => some amount
   | _                               => none
 
 /-- The action kinds that move supply on their resource with no

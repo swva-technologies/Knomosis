@@ -128,7 +128,7 @@ def uniformWriteGoldens : List Test.Bridge.CrossCheck.Json :=
   let probes : List (String × Action) :=
     [ ("transfer",          .transfer 1 signer 8 5)
     , ("mint",              .mint 1 8 5)
-    , ("withdraw",          .withdraw 1 signer 5 LegalKernel.Bridge.EthAddress.zero)
+    , ("withdraw",          .withdraw 1 signer 5 LegalKernel.Bridge.EthAddress.zero 2)
     , ("depositWithFee",    .depositWithFee 8 5 (3 * weiPerBudgetUnit) 3 weiPerBudgetUnit)
       -- A pool leg under one unit credits nothing.
     , ("depositWithFeeDust", .depositWithFee 8 5 1 4 0)
@@ -294,15 +294,17 @@ def recordWriteGoldens : List Test.Bridge.CrossCheck.Json :=
   , .obj [ ("kind", .str "pending")
          , ("payloadHex", .str (hx (LegalKernel.Bridge.EthAddress.toBytes rcp)))
          , ("a", .str (h256 1)), ("b", .str (h256 5))
-         -- `c` is the l2LogIndex, `d` the withdrawal id.  They are
+         -- `c` is the position, `d` the withdrawal id, `e` the
+         -- highest fee.  The first two are
          -- DELIBERATELY different numbers: the two counters diverge in
          -- production after the first non-withdraw action, and the L1
          -- used to bind the proof index to the wrong one.  A golden
          -- that made them equal would pass either way.
          , ("c", .str (h256 7)), ("d", .str (h256 3))
+         , ("e", .str (h256 2))
          , ("encodedHex", .str (hx (derivePendingCellValue
              { resource := 1, recipient := rcp
-             , amount := 5, l2LogIndex := 7, wdId := 3 }))) ] ]
+             , amount := 5, maxFee := 2, position := 7, wdId := 3 }))) ] ]
 
 /-! ### The multiproof wire, per probe
 
@@ -352,7 +354,7 @@ def multiProofGoldens : List Test.Bridge.CrossCheck.Json :=
     , ("burnNoop",   .burn 1 8 999999)
     , ("reward",     .reward 1 8 5)
     , ("freezeResource", .freezeResource 1)
-    , ("withdraw",   .withdraw 1 signer 5 LegalKernel.Bridge.EthAddress.zero)
+    , ("withdraw",   .withdraw 1 signer 5 LegalKernel.Bridge.EthAddress.zero 2)
     , ("deposit",    .deposit 1 8 5 3)
     , ("depositWithFee", .depositWithFee 8 5 2 4 1)
     , ("depositWithFeeSelf", .depositWithFee signer 5 2 5 1)
@@ -403,7 +405,7 @@ def multiProofGoldens : List Test.Bridge.CrossCheck.Json :=
         , ("charge", .num terms.charge)
         , ("posterNat", .num terms.poster.toNat)
         , ("pay", .num terms.pay)
-        , ("l2LogIndex", .num idx)
+        , ("position", .num idx)
         , ("proof", Test.Bridge.CrossCheck.proofJson b.proof)
         , ("cellCount", .num b.cells.length)
           -- The frontier, in path order: the cells the wire opens with
@@ -457,7 +459,7 @@ def writeSetGoldens : List Test.Bridge.CrossCheck.Json :=
       -- pre-root cannot enumerate.
     , .distributeOthers 1 8 5, .proportionalDilute 1 8 5
     , .deposit 1 8 5 3
-    , .withdraw 1 signer 5 LegalKernel.Bridge.EthAddress.zero
+    , .withdraw 1 signer 5 LegalKernel.Bridge.EthAddress.zero 2
     , .declareLocalPolicy Authority.LocalPolicy.empty, .revokeLocalPolicy
     , .depositWithFee 8 5 1 4 1, .topUpActionBudget 8 2
     , .reserveSwap 1 2 signer 5 4 3

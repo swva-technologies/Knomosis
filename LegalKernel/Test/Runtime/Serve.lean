@@ -186,7 +186,9 @@ def requestsDecode : TestCase := {
     let raw := ByteArray.mk #[0] ++ beU64 3 ++ beU32 1 ++ ByteArray.mk (Array.replicate 128 1)
     ok (turnHead 2 3272 0 ++ raw) (.follow 2 3272 0 noFees [(6547, .posted least [[]])]) "a slot with other bytes"
     ok (question 11 [7]) (.roots 7) "a turn's roots"
-    ok (question 13 [7]) (.forget 7) "states not asked for again"
+    ok (question 13 [7]) (.confirmed 7) "settled claims"
+    ok (question 14 [7]) (.withdrawal 7) "a withdrawal's proof"
+    ok (question 15 [7]) (.made 7) "final withdrawals"
     ok (request 12 ((turnFrame 2 [(9, .inl [slot])] (lease := 5)).extract 1 (45 + 13 + 128)))
       (.steps 2 5 [(6553, .posted least [slot])]) "a segment's steps"
     let entry := encodeShortAction .revokeLocalPolicy
@@ -198,7 +200,8 @@ def requestsDecode : TestCase := {
     for (frame, what) in [(.empty, "empty"), (question 1 [], "no position"),
         (question 1 [1, 2], "two"), (question 3 [1], "no first slot"),
         (question 4 [], "no settled turn"), (question 6 [1], "unknown kind"), (question 11 [], "no turn's roots"),
-        (question 13 [], "no turn to forget before"),
+        (question 13 [], "no period"), (question 14 [], "no withdrawal"),
+        (question 15 [], "no first withdrawal"),
         (question 12 [2], "no list"), (question 5 [1, 2], "a short hash"), (question 2 [], "no turn"), (turnHead 2 1 0 ++ batch, "a relayed batch past the last slot"),
         ((turnHead 2 9 0 ++ batch).extract 0 (45 + 53), "a relayed batch cut short"),
         (turnFrame 2 [(9, .inl [slot]), (9, .inl [slot])], "a slot twice"),
@@ -509,6 +512,48 @@ def settledTurnsStay : TestCase := {
     assertEq [((0 : UInt8), "1 0 0")] (← answers [nothing]) "a file of another log"
 }
 
+/-- Once the claims of a period are settled, whoever made a withdrawal in it
+    gets what L1 pays it for, after a restart as well. -/
+def provesWithdrawals : TestCase := {
+  name := "a withdrawal is proved in the state of the last settled period"
+  body := withLog fun log => do
+    let sign (action : Action) (nonce : Nat) : ByteArray := request 0 <| bytesOf
+      ⟨action, 10, nonce, sign (signingInput action 10 nonce {} testDeploymentId), {}⟩
+    let withdraw (amount nonce : Nat) := sign (.withdraw 1 10 amount ⟨0xb0b, by decide⟩ 2) nonce
+    let refused := ((1 : UInt8), "not in a settled period")
+    let (_, _, replies) ← talk (← serverOn log) <|
+      (transfers 4).map (request 0 ∘ bytesOf) ++ [withdraw 7 4, question 13 [1], question 14 [0]] ++
+      (List.range' 1 60).map opened ++ [withdraw 8 5, question 14 [0], question 13 [0], question 13 [1],
+        question 14 [0], question 14 [1]]
+    let entries ← entriesOf log
+    assertEq 6 entries.size "entries"
+    let es ← match replayPrefix cfg es0 entries 5 with
+      | .ok cs => pure cs.state
+      | .error e => throw <| IO.userError s!"{repr e}"
+    let some wd := es.bridge.pending[0]? | throw <| IO.userError "no withdrawal"
+    assertEq (1, 0xb0b, 7) (wd.resource.toNat, wd.recipient.val, wd.amount) "the record"
+    let proof := proveStateCells hashBytes es [.bridgePending 0]
+    assert (withdrawalOpens hashBytes (commitExtendedState es) wd proof) "it opens"
+    let claim := ((0 : UInt8), HexFormat.bytesHex (withdrawalCall 0 wd proof))
+    assertEq [(0, "1 0 5"), refused] (replies.drop 5 |>.take 2) "the period has not ended"
+    assertEq [refused, (0, "61 0 6"), (0, "61 0 6"), claim, refused] (replies.drop 68) "it has"
+    -- The state after four entries is kept for the next start.
+    IO.FS.removeFile (snapshotPath log)
+    let sv ← serverOn log
+    assertEq [1] sv.history.kept.keys "kept"
+    let (_, _, replies) ← talk sv [question 14 [0], question 13 [1], question 14 [0]]
+    assertEq [refused, (0, "61 0 6"), claim] replies "after a restart"
+    -- Whoever buys withdrawals hears of those that are final.
+    let (_, _, replies) ← talk (← serverOn log)
+      [question 15 [0], question 4 [1], question 15 [0], question 4 [61], question 15 [0], question 15 [1],
+        question 15 [2]]
+    let some next := (← serverOn log).rs.state.bridge.pending[1]? | throw <| IO.userError "one withdrawal"
+    let shown (wd : Bridge.PendingWithdrawal) := HexFormat.bytesHex (withdrawalAbi wd).encode
+    assertEq [((0 : UInt8), ""), (0, "61 1 6"), (0, shown wd), (0, "61 61 6"), (0, shown wd ++ shown next)
+        , (0, shown next), (0, "")] replies "the final ones"
+    assertEq 384 (shown wd).length "six words"
+}
+
 /-- What a reader gets of `entries` from the first `count` on, worked out from
     genesis. -/
 def eventsFrom (entries : Array LogEntry) (count final : Nat) : String :=
@@ -726,12 +771,20 @@ def apiStable : TestCase := {
         (∀ e ∈ log, e.action.terms = rates.terms e.action.slots) →
         replayLoopWith cfg.verify cfg.deploymentId cfg.policy next prevHash cs log = .ok mid →
         runList cfg record cs.state (postedFrom rates first used slots) = mid.state := @postedSlots_run
+    let _ : ∀ (es : ExtendedState) (wd : Bridge.PendingWithdrawal),
+        StateCellsWellFormed es → wd.wdId < 256 ^ 8 →
+        Bridge.CollisionFreeOn ((withdrawalCells es wd).map cellKeyPreimage) hashBytes →
+        es.bridge.pending[wd.wdId]? = some wd →
+        ∃ proof, (CommittedState.of es).withdrawal wd.wdId = some (wd, proof) ∧
+          withdrawalOpens hashBytes (CommittedState.of es).root wd proof = true :=
+      @CommittedState.withdrawal_opens
 }
 
 /-- All tests. -/
 def tests : List TestCase :=
   [requestsDecode, sessionMatchesColdReplay, keptStates, restartFromSnapshot, snapshotIsChecked,
-   oneWriter, followsL1, followsPrices, refusesPastLimits, choosesForRelayers, answersWatchers, laterTurnsRunAgain, settledTurnsStay, readersGetEvents, readersGoBack, farReadersWait,
+   oneWriter, followsL1, followsPrices, refusesPastLimits, choosesForRelayers, answersWatchers, laterTurnsRunAgain, settledTurnsStay,
+   provesWithdrawals, readersGetEvents, readersGoBack, farReadersWait,
    submissionsNeedAnOpenTurn, postsWhatItRan, badFrames, apiStable]
 
 end Serve

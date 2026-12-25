@@ -126,7 +126,7 @@ def handWritten : List Json :=
   , mkEntry "distributeOthers:canonical" (.distributeOthers 1 7 9) 4 6
   , mkEntry "proportionalDilute:canonical" (.proportionalDilute 1 7 21) 4 7
   , mkEntry "deposit:canonical" (.deposit 0 7 1000 42) 1 11
-  , mkEntry "withdraw:canonical" (.withdraw 0 7 500 sampleRecipientL1) 7 12
+  , mkEntry "withdraw:canonical" (.withdraw 0 7 500 sampleRecipientL1 2) 7 12
   , mkEntry "declareLocalPolicy:canonical"
       (.declareLocalPolicy Authority.LocalPolicy.empty) 7 13
   , mkEntry "revokeLocalPolicy:canonical" .revokeLocalPolicy 7 14

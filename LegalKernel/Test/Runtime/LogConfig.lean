@@ -72,7 +72,7 @@ def submission (i : Nat) (es : ExtendedState) : LedgerAction :=
       Bridge.bridgeActor, .deposited⟩
   else
     let (a, b) : ActorId × ActorId := if i % 2 = 0 then (10, 11) else (11, 10)
-    let action : Action := if i % 10 = 0 then .withdraw 0 a 3 Bridge.EthAddress.zero
+    let action : Action := if i % 10 = 0 then .withdraw 0 a 3 Bridge.EthAddress.zero 2
       else .transfer 0 a b (if i % 7 = 0 then 10000000 else 5)
     ({ action, signer := a, nonce := expectsNonce es a
        sig := mockSign (mockPubKey a.toNat) ByteArray.empty, limits := {} } : SignedAction)

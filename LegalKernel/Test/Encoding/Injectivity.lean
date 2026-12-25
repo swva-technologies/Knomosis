@@ -1348,11 +1348,13 @@ def test_pendingWithdrawal_encode_injective_api : TestCase := {
     let _proof : ∀ (wd₁ wd₂ : LegalKernel.Bridge.PendingWithdrawal),
         wd₁.resource.toNat < 256 ^ 8 →
         wd₁.amount < 256 ^ 32 →
-        wd₁.l2LogIndex < 256 ^ 8 →
+        wd₁.maxFee < 256 ^ 32 →
+        wd₁.position < 256 ^ 8 →
         wd₁.wdId < 256 ^ 8 →
         wd₂.resource.toNat < 256 ^ 8 →
         wd₂.amount < 256 ^ 32 →
-        wd₂.l2LogIndex < 256 ^ 8 →
+        wd₂.maxFee < 256 ^ 32 →
+        wd₂.position < 256 ^ 8 →
         wd₂.wdId < 256 ^ 8 →
         Bridge.PendingWithdrawal.encode wd₁ = Bridge.PendingWithdrawal.encode wd₂ →
         wd₁ = wd₂ :=
@@ -1365,9 +1367,9 @@ def test_pendingWithdrawal_encode_distinguishes : TestCase := {
   name := "Bridge.PendingWithdrawal.encode distinguishes distinct withdrawals"
   body := do
     let wd1 : LegalKernel.Bridge.PendingWithdrawal :=
-      { resource := 1, recipient := ⟨0, by decide⟩, amount := 100, l2LogIndex := 0 }
+      { resource := 1, recipient := ⟨0, by decide⟩, amount := 100, maxFee := 2, position := 0 }
     let wd2 : LegalKernel.Bridge.PendingWithdrawal :=
-      { resource := 1, recipient := ⟨0, by decide⟩, amount := 200, l2LogIndex := 0 }
+      { resource := 1, recipient := ⟨0, by decide⟩, amount := 200, maxFee := 2, position := 0 }
     let e1 := Bridge.PendingWithdrawal.encode wd1
     let e2 := Bridge.PendingWithdrawal.encode wd2
     assert (e1 != e2) "PendingWithdrawal.encode collided on distinct amounts"
@@ -1382,11 +1384,13 @@ def test_pendingWithdrawal_encodeAsBytes_injective_api : TestCase := {
     let _proof : ∀ (wd₁ wd₂ : LegalKernel.Bridge.PendingWithdrawal),
         wd₁.resource.toNat < 256 ^ 8 →
         wd₁.amount < 256 ^ 32 →
-        wd₁.l2LogIndex < 256 ^ 8 →
+        wd₁.maxFee < 256 ^ 32 →
+        wd₁.position < 256 ^ 8 →
         wd₁.wdId < 256 ^ 8 →
         wd₂.resource.toNat < 256 ^ 8 →
         wd₂.amount < 256 ^ 32 →
-        wd₂.l2LogIndex < 256 ^ 8 →
+        wd₂.maxFee < 256 ^ 32 →
+        wd₂.position < 256 ^ 8 →
         wd₂.wdId < 256 ^ 8 →
         Bridge.PendingWithdrawal.encodeAsBytes wd₁ = Bridge.PendingWithdrawal.encodeAsBytes wd₂ →
         wd₁ = wd₂ :=
@@ -1408,10 +1412,10 @@ def test_bridgeState_encodePending_injective_api : TestCase := {
         (∀ p ∈ bs₂.pending.toList, (Bridge.PendingWithdrawal.encodeAsBytes p.2).size < 256 ^ 8) →
         (∀ p ∈ bs₁.pending.toList,
           p.2.resource.toNat < 256 ^ 8 ∧ p.2.amount < 256 ^ 32 ∧
-            p.2.l2LogIndex < 256 ^ 8 ∧ p.2.wdId < 256 ^ 8) →
+            p.2.maxFee < 256 ^ 32 ∧ p.2.position < 256 ^ 8 ∧ p.2.wdId < 256 ^ 8) →
         (∀ p ∈ bs₂.pending.toList,
           p.2.resource.toNat < 256 ^ 8 ∧ p.2.amount < 256 ^ 32 ∧
-            p.2.l2LogIndex < 256 ^ 8 ∧ p.2.wdId < 256 ^ 8) →
+            p.2.maxFee < 256 ^ 32 ∧ p.2.position < 256 ^ 8 ∧ p.2.wdId < 256 ^ 8) →
         Bridge.BridgeState.encodePending bs₁ = Bridge.BridgeState.encodePending bs₂ →
         bs₁.pending.Equiv bs₂.pending :=
       Bridge.BridgeState.encodePending_injective
@@ -1439,10 +1443,10 @@ def test_bridgeState_encode_injective_api : TestCase := {
         (∀ p ∈ bs₂.pending.toList, (Bridge.PendingWithdrawal.encodeAsBytes p.2).size < 256 ^ 8) →
         (∀ p ∈ bs₁.pending.toList,
           p.2.resource.toNat < 256 ^ 8 ∧ p.2.amount < 256 ^ 32 ∧
-            p.2.l2LogIndex < 256 ^ 8 ∧ p.2.wdId < 256 ^ 8) →
+            p.2.maxFee < 256 ^ 32 ∧ p.2.position < 256 ^ 8 ∧ p.2.wdId < 256 ^ 8) →
         (∀ p ∈ bs₂.pending.toList,
           p.2.resource.toNat < 256 ^ 8 ∧ p.2.amount < 256 ^ 32 ∧
-            p.2.l2LogIndex < 256 ^ 8 ∧ p.2.wdId < 256 ^ 8) →
+            p.2.maxFee < 256 ^ 32 ∧ p.2.position < 256 ^ 8 ∧ p.2.wdId < 256 ^ 8) →
         bs₁.nextWdId < 256 ^ 8 → bs₂.nextWdId < 256 ^ 8 →
         Bridge.BridgeState.encode bs₁ = Bridge.BridgeState.encode bs₂ →
         bs₁.consumed.Equiv bs₂.consumed ∧ bs₁.pending.Equiv bs₂.pending ∧

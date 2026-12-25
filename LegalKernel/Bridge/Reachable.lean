@@ -48,9 +48,10 @@ inductive BridgeAction where
   | depositWithFee (recipient : ActorId) (userAmount poolAmount : Amount)
       (depositId : DepositId) (seedAmount : Amount)
   /-- An L2 → L1 withdrawal: burns `amount` of `r` from `sender` and
-      appends a pending withdrawal to `recipient`. -/
+      appends a pending withdrawal to `recipient`, who gives up at most
+      `maxFee` to be paid early. -/
   | withdraw (r : ResourceId) (sender : ActorId) (amount : Amount)
-      (recipient : EthAddress)
+      (recipient : EthAddress) (maxFee : Amount)
   deriving Repr, DecidableEq
 
 /-- Embed a `BridgeAction` into the full `Action` type. -/
@@ -58,7 +59,7 @@ def BridgeAction.toAction : BridgeAction → Action
   | .deposit r recipient amount d => Action.deposit r recipient amount d
   | .depositWithFee recipient ua pa d sa =>
       Action.depositWithFee recipient ua pa d sa
-  | .withdraw r sender amount rcp => Action.withdraw r sender amount rcp
+  | .withdraw r sender amount rcp maxFee => Action.withdraw r sender amount rcp maxFee
 
 /-- `BridgeAction.toAction` is injective: distinct bridge actions embed
     to distinct `Action`s.  Each target `Action` constructor is

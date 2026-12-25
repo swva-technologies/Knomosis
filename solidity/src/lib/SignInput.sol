@@ -125,9 +125,9 @@ library SignInput {
         if (kind == 14) {
             return (
                 keccak256(
-                    "Withdraw(uint64 resource,uint64 sender,uint256 amount,address recipientL1,uint64 signer,uint64 nonce,uint64 maxCharge,uint64 lastTurn,bool relayOnly)"
+                    "Withdraw(uint64 resource,uint64 sender,uint256 amount,address recipientL1,uint256 maxFee,uint64 signer,uint64 nonce,uint64 maxCharge,uint64 lastTurn,bool relayOnly)"
                 ),
-                hex"08082014"
+                hex"0808201420"
             );
         }
         if (kind == 15) {

@@ -73,8 +73,8 @@ def fixtures : List (String × ExtendedState × List (ExtendedState → SignedAc
       , fun es => mkSignedAction (.transfer 1 20 10 1) 20 es
       , fun _  => mkSignedAction (.transfer 1 20 10 1) 20 es0_oneShot ])
   , ("withdrawals", es0,
-      [ fun es => mkSignedAction (.withdraw 1 10 5 ⟨0xAB, by decide⟩) 10 es
-      , fun es => mkSignedAction (.withdraw 1 20 1 ⟨0xCD, by decide⟩) 20 es ])
+      [ fun es => mkSignedAction (.withdraw 1 10 5 ⟨0xAB, by decide⟩ 2) 10 es
+      , fun es => mkSignedAction (.withdraw 1 20 1 ⟨0xCD, by decide⟩ 2) 20 es ])
   ]
 
 /-- On every fixture the IO loop, `runtimeReplay` over the submissions,

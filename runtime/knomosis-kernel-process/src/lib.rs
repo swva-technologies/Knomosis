@@ -36,8 +36,9 @@ use std::sync::{Condvar, Mutex, PoisonError};
 use std::time::Duration;
 
 use wire::{
-    Events, EventsRequest, FollowRequest, Followed, ForgetRequest, PostingRequest, RelayRequest,
-    Reply, RootsRequest, SettleRequest, Status, StepsRequest, WireError, MAX_REQUEST_BYTES, SUBMIT,
+    ConfirmedRequest, Events, EventsRequest, FollowRequest, Followed, MadeRequest, PostingRequest,
+    RelayRequest, Reply, RootsRequest, SettleRequest, Status, StepsRequest, WireError,
+    WithdrawalRequest, MAX_REQUEST_BYTES, SUBMIT,
 };
 
 /// How long the child may take over one request.
@@ -349,10 +350,10 @@ impl KernelProcess {
     }
 
     /// Answer the program that follows L1.  `payload` is a
-    /// [`FollowRequest`]'s, a [`SettleRequest`]'s or a [`ForgetRequest`]'s, and
+    /// [`FollowRequest`]'s, a [`SettleRequest`]'s or a [`ConfirmedRequest`]'s, and
     /// the reply's text a [`Followed`], or it is a
-    /// [`PostingRequest`]'s, a [`RelayRequest`]'s, a [`RootsRequest`]'s or a
-    /// [`StepsRequest`]'s.
+    /// [`PostingRequest`]'s, a [`RelayRequest`]'s, a [`RootsRequest`]'s, a
+    /// [`StepsRequest`]'s, a [`WithdrawalRequest`]'s or a [`MadeRequest`]'s.
     ///
     /// # Errors
     ///
@@ -362,12 +363,17 @@ impl KernelProcess {
         let kind = payload.first().copied();
         let follows = matches!(
             kind,
-            Some(FollowRequest::KIND | SettleRequest::KIND | ForgetRequest::KIND)
+            Some(FollowRequest::KIND | SettleRequest::KIND | ConfirmedRequest::KIND)
         );
         let asks = matches!(
             kind,
             Some(
-                PostingRequest::KIND | RelayRequest::KIND | RootsRequest::KIND | StepsRequest::KIND
+                PostingRequest::KIND
+                    | RelayRequest::KIND
+                    | RootsRequest::KIND
+                    | StepsRequest::KIND
+                    | WithdrawalRequest::KIND
+                    | MadeRequest::KIND
             )
         );
         if !follows && !asks {
@@ -406,6 +412,27 @@ impl KernelProcess {
                     tracing::error!(reason = reply.text, "the kernel gives no events");
                     return Err(KernelProcessError::Protocol("no events"));
                 }
+            }
+        }
+    }
+
+    /// The call of `KnomosisBridge` that has L1 pay the withdrawal `id`.  `None`
+    /// while no settled period has it.
+    ///
+    /// # Errors
+    ///
+    /// The child failed, or said something else; the next question starts
+    /// another.
+    pub fn withdrawal(&self, id: u64) -> Result<Option<Vec<u8>>, KernelProcessError> {
+        let payload = WithdrawalRequest { id }.payload();
+        let reply = self.with_state(|state| self.exchange(state, &payload))?;
+        match reply.status {
+            Status::Ok => hex::decode(reply.text)
+                .map(Some)
+                .map_err(|_| KernelProcessError::Protocol("not a call")),
+            Status::Refused => Ok(None),
+            Status::Malformed | Status::Busy => {
+                Err(KernelProcessError::Protocol("no answer about a withdrawal"))
             }
         }
     }

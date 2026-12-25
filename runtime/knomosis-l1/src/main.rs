@@ -13,6 +13,7 @@ use std::path::{Path, PathBuf};
 use knomosis_action::key::ActionKey;
 use knomosis_cli_common::exit::OperatorExitCode;
 use knomosis_l1::inbox::read_address;
+use knomosis_l1::terms::Terms;
 
 const USAGE: &str = "\
 knomosis-l1: tells the ledger what L1 has of each turn
@@ -24,6 +25,9 @@ Usage:
   knomosis-l1 --watch --l1-rpc <URL> --l1-beacon <URL> --inbox <ADDRESS>
               --host-socket <PATH>
               [--key-file <PATH> [--claim] [--private-rpc <URL>]]
+  knomosis-l1 --buy <TERMS> [--buy <TERMS>]... --max-base-fee <WEI>
+              --l1-rpc <URL> --inbox <ADDRESS> --host-socket <PATH>
+              --key-file <PATH>
 
   --l1-rpc <URL>         the Ethereum node's JSON-RPC, http://host[:port][/path]
   --l1-beacon <URL>      a beacon node's API, http://host[:port][/path], for the
@@ -52,6 +56,17 @@ Usage:
   --private-rpc <URL>    send transactions here first, http://host[:port][/path],
                          and to --l1-rpc after three blocks, so that one that
                          comes too late costs nothing
+  --buy <TERMS>          in a process of its own: buy withdrawals of a resource
+                         from their owners, for a fee, and collect them when
+                         the bridge pays them a week later.  The terms are
+                         RESOURCE:MOST:LEAST:MILLIONTHS.  At most MOST is tied
+                         up at once, and the fee is at least LEAST and so many
+                         millionths of the amount.  MOST and LEAST are in the
+                         resource's smallest unit, wei for resource 0.  Of a
+                         token, the key's address has to approve the bridge for
+                         MOST.  No other program may use the key
+  --max-base-fee <WEI>   buy and collect nothing while a block's base fee is
+                         higher: LEAST should cover some 400,000 gas at it
   --help / -h            print this text
   --version / -v         print the version
 ";
@@ -68,6 +83,7 @@ enum Command {
 #[derive(Debug, Eq, PartialEq)]
 struct Options {
     l1_rpc: String,
+    /// Empty for a buyer, which reads no blobs.
     l1_beacon: String,
     inbox: [u8; 20],
     host_socket: PathBuf,
@@ -89,6 +105,11 @@ enum Task {
         claim: bool,
         private_rpc: Option<String>,
     },
+    /// Buy withdrawals.
+    Buy {
+        terms: Vec<Terms>,
+        max_base_fee: u64,
+    },
 }
 
 /// Read the command line, without the program's name.
@@ -96,6 +117,7 @@ fn parse(mut args: impl Iterator<Item = String>) -> Result<Command, String> {
     let (mut l1_rpc, mut l1_beacon, mut inbox) = (None, None, None);
     let (mut host_socket, mut promises, mut key_file) = (None, None, None);
     let mut private_rpc = None;
+    let (mut buy, mut max_base_fee) = (Vec::new(), None);
     let (mut relay, mut local_nodes, mut watch, mut claim) = (false, false, false, false);
     while let Some(flag) = args.next() {
         let switch = match flag.as_str() {
@@ -119,21 +141,50 @@ fn parse(mut args: impl Iterator<Item = String>) -> Result<Command, String> {
             "--promises" => &mut promises,
             "--key-file" => &mut key_file,
             "--private-rpc" => &mut private_rpc,
+            "--max-base-fee" => &mut max_base_fee,
+            "--buy" => {
+                let text = args.next().unwrap_or_default();
+                let terms = Terms::parse(&text).ok_or(format!("no terms: {text:?}"))?;
+                if buy
+                    .iter()
+                    .any(|other: &Terms| other.resource == terms.resource)
+                {
+                    return Err(format!("two terms for resource {}", terms.resource));
+                }
+                buy.push(terms);
+                continue;
+            }
             _ => return Err(format!("unknown flag {flag}")),
         };
         *slot = Some(args.next().ok_or(format!("{flag} needs a value"))?);
     }
-    let (Some(l1_rpc), Some(l1_beacon), Some(inbox), Some(host_socket)) =
-        (l1_rpc, l1_beacon, inbox, host_socket)
-    else {
-        return Err(
-            "--l1-rpc, --l1-beacon, --inbox and --host-socket are always needed".to_owned(),
-        );
+    let (Some(l1_rpc), Some(inbox), Some(host_socket)) = (l1_rpc, inbox, host_socket) else {
+        return Err("--l1-rpc, --inbox and --host-socket are always needed".to_owned());
     };
+    let l1_beacon = l1_beacon.unwrap_or_default();
+    if l1_beacon.is_empty() == buy.is_empty() {
+        return Err("--l1-beacon is needed, except for --buy".to_owned());
+    }
     if key_file.is_none() && (relay || claim || private_rpc.is_some()) {
         return Err("--relay, --claim and --private-rpc need --key-file".to_owned());
     }
+    let max_base_fee = max_base_fee.map(|fee| fee.parse());
     let task = match (watch, promises) {
+        (false, None) if !buy.is_empty() => {
+            let (Some(Ok(max_base_fee)), Some(_)) = (max_base_fee, &key_file) else {
+                return Err("--buy needs --max-base-fee, in wei, and --key-file".to_owned());
+            };
+            if relay || local_nodes || claim || private_rpc.is_some() {
+                return Err("only --max-base-fee and --key-file go with --buy".to_owned());
+            }
+            Task::Buy {
+                terms: buy,
+                max_base_fee,
+            }
+        }
+        _ if !buy.is_empty() || max_base_fee.is_some() => {
+            return Err("--buy is a task of its own, and --max-base-fee is for it".to_owned())
+        }
         (true, None) if !relay && !local_nodes => Task::Watch { claim, private_rpc },
         (true, _) => {
             return Err(
@@ -209,8 +260,10 @@ fn main() {
 /// Do what is asked for; return only if that cannot start.
 #[cfg(unix)]
 fn run(options: Options) -> OperatorExitCode {
+    use knomosis_l1::buyer::Buyer;
+    use knomosis_l1::follower::POLL;
     use knomosis_l1::inbox::Inbox;
-    use knomosis_l1::rpc::{Beacon, Rpc};
+    use knomosis_l1::rpc::Rpc;
 
     let key = match options.key_file.as_deref().map(read_key).transpose() {
         Ok(key) => key,
@@ -219,18 +272,13 @@ fn run(options: Options) -> OperatorExitCode {
             return OperatorExitCode::OperatorAction;
         }
     };
-    let open = || {
-        let beacon = Beacon::new(&options.l1_beacon)?;
-        Ok((
-            Inbox::open(Rpc::new(&options.l1_rpc)?, options.inbox)?,
-            beacon,
-        ))
-    };
-    let (inbox, beacon) = match open() {
-        Ok(opened) => opened,
+    let inbox = Rpc::new(&options.l1_rpc).and_then(|rpc| Inbox::open(rpc, options.inbox));
+    let inbox = match inbox {
+        Ok(inbox) => inbox,
         Err(e) => return refused(&e),
     };
     let socket = &options.host_socket;
+    let beacon = &options.l1_beacon;
     match options.task {
         Task::Follow {
             promises,
@@ -240,6 +288,14 @@ fn run(options: Options) -> OperatorExitCode {
         Task::Watch { claim, private_rpc } => {
             run_watcher(inbox, beacon, socket, key, claim, private_rpc.as_deref())
         }
+        Task::Buy {
+            terms,
+            max_base_fee,
+        } => match key.map(|key| Buyer::new(inbox, key, terms, max_base_fee)) {
+            Some(Ok(buyer)) => buyer.buy(socket, POLL),
+            Some(Err(e)) => refused(&e),
+            None => OperatorExitCode::OperatorAction,
+        },
     }
 }
 
@@ -259,7 +315,7 @@ fn refused(e: &knomosis_l1::rpc::L1Error) -> OperatorExitCode {
 #[cfg(unix)]
 fn run_follower(
     inbox: knomosis_l1::inbox::Inbox,
-    beacon: knomosis_l1::rpc::Beacon,
+    beacon: &str,
     socket: &Path,
     key: Option<ActionKey>,
     promises: PathBuf,
@@ -269,7 +325,12 @@ fn run_follower(
     use knomosis_l1::follower::{follow, Source, POLL};
     use knomosis_l1::poster::Poster;
     use knomosis_l1::promises::Store;
+    use knomosis_l1::rpc::Beacon;
 
+    let beacon = match Beacon::new(beacon) {
+        Ok(beacon) => beacon,
+        Err(e) => return refused(&e),
+    };
     let promises = match Store::open(promises) {
         Ok(promises) => promises,
         Err(e) => {
@@ -306,16 +367,20 @@ fn run_follower(
 #[cfg(unix)]
 fn run_watcher(
     inbox: knomosis_l1::inbox::Inbox,
-    beacon: knomosis_l1::rpc::Beacon,
+    beacon: &str,
     socket: &Path,
     key: Option<ActionKey>,
     claim: bool,
     private_rpc: Option<&str>,
 ) -> OperatorExitCode {
     use knomosis_l1::follower::POLL;
-    use knomosis_l1::rpc::Rpc;
+    use knomosis_l1::rpc::{Beacon, Rpc};
     use knomosis_l1::watcher::Watcher;
 
+    let beacon = match Beacon::new(beacon) {
+        Ok(beacon) => beacon,
+        Err(e) => return refused(&e),
+    };
     let private = match private_rpc.map(Rpc::new).transpose() {
         Ok(private) => private,
         Err(e) => return refused(&e),
@@ -339,7 +404,7 @@ fn run(_: Options) -> OperatorExitCode {
 
 #[cfg(test)]
 mod tests {
-    use super::{parse, Command, Options, Task};
+    use super::{parse, Command, Options, Task, Terms};
 
     fn parsed(line: &str) -> Result<Command, String> {
         parse(line.split_whitespace().map(str::to_owned))
@@ -353,6 +418,11 @@ mod tests {
             format!("--l1-rpc http://a --l1-beacon http://b --inbox {address} --host-socket /s");
         let follow = format!("{shared} --promises /p");
         let watch = format!("{shared} --watch");
+        let buy = format!(
+            "{} --buy 0:{}:5:1000 --buy 1:9:0:0 --max-base-fee 7 --key-file /k",
+            shared.replace(" --l1-beacon http://b", ""),
+            1_u128 << 70
+        );
         let following = |relay, local_nodes| Task::Follow {
             promises: "/p".into(),
             relay,
@@ -361,6 +431,17 @@ mod tests {
         let watching = |claim, private: Option<&str>| Task::Watch {
             claim,
             private_rpc: private.map(str::to_owned),
+        };
+        let buying = Task::Buy {
+            terms: [(0, 1 << 70, 5, 1000), (1, 9, 0, 0)]
+                .map(|(resource, most, least, millionths)| Terms {
+                    resource,
+                    most,
+                    least,
+                    millionths,
+                })
+                .to_vec(),
+            max_base_fee: 7,
         };
         for (line, more, key_file, task) in [
             (&follow, "", None, following(false, false)),
@@ -384,12 +465,13 @@ mod tests {
                 Some("/k"),
                 watching(true, Some("http://c")),
             ),
+            (&buy, "", Some("/k"), buying),
         ] {
             assert_eq!(
                 parsed(&format!("{line} {more}")).unwrap(),
                 Command::Run(Options {
                     l1_rpc: "http://a".to_owned(),
-                    l1_beacon: "http://b".to_owned(),
+                    l1_beacon: if *line == buy { "" } else { "http://b" }.to_owned(),
                     inbox: [0xab; 20],
                     host_socket: "/s".into(),
                     key_file: key_file.map(Into::into),
@@ -413,6 +495,19 @@ mod tests {
             &format!("{watch} --claim"),
             &format!("{watch} --private-rpc http://c"),
             &format!("{watch} --relay --key-file /k"),
+            &format!("{watch} --max-base-fee 7"),
+            &buy.replace(" --key-file /k", ""),
+            &buy.replace(" --max-base-fee 7", ""),
+            &buy.replace("fee 7", "fee x"),
+            &buy.replace("1:9:0:0", "0:9:0:0"),
+            &buy.replace("1:9:0:0", "1:9:0"),
+            &buy.replace("1:9:0:0", "1:9:0:0:0"),
+            &buy.replace("1:9:0:0", "1:9:0:-1"),
+            &format!("{buy} --l1-beacon http://b"),
+            &format!("{buy} --watch"),
+            &format!("{buy} --claim"),
+            &format!("{buy} --promises /p"),
+            &format!("{buy} --buy"),
         ] {
             assert!(parsed(bad).is_err(), "{bad}");
         }

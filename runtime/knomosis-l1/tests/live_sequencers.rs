@@ -333,8 +333,10 @@ fn no_sequencer_keeps_an_action_out() {
             assert!(runs * TURN_BLOCKS <= inbox.head().unwrap() + QUEUE_BLOCKS);
             queued.push((runs, new.to_vec()));
         }
-        // Every node looks at L1 between two blocks.
+        // Every node looks at L1 between two blocks.  The relayer offers an
+        // action from the turn after the one it hears of it in.
         std::thread::sleep(Duration::from_secs(1));
+        wait_for("the relayer does not ask", || !honest.told.has_waiting());
 
         // The turn before closes.  What it promised and does not hold is
         // relayed, and costs the holder its bond.

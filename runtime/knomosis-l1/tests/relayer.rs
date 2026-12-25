@@ -22,8 +22,8 @@ use knomosis_action::key::ActionKey;
 use knomosis_blob::{BlobProver, BLOB_BYTES};
 use knomosis_kernel_process::peers::WaitingRequest;
 use knomosis_kernel_process::wire::{
-    read_request, write_reply, FollowRequest, PostingFees, RelayRequest, Reply, SettleRequest,
-    Status, MAX_REQUEST_BYTES, SLOT_BYTES,
+    read_request, write_reply, ConfirmedRequest, FollowRequest, PostingFees, RelayRequest, Reply,
+    SettleRequest, Status, MAX_REQUEST_BYTES, SLOT_BYTES,
 };
 use knomosis_l1::follower::follow;
 use knomosis_l1::inbox::{call_data, word, PERIOD_TURNS, TURN_BLOCKS};
@@ -46,6 +46,7 @@ fn key() -> ActionKey {
 /// offered and the odd ones, one slot for each.  `asked` hears what the kernel is
 /// asked.
 fn play_host(host: &UnixListener, waiting: &Mutex<Vec<Vec<u8>>>, asked: &Sender<Vec<u8>>) {
+    let mut wanted = TURN;
     for client in host.incoming() {
         let mut client = client.unwrap();
         while let Ok(request) = read_request(&mut client, MAX_REQUEST_BYTES) {
@@ -65,11 +66,11 @@ fn play_host(host: &UnixListener, waiting: &Mutex<Vec<Vec<u8>>>, asked: &Sender<
                     words.push(slots);
                     words.join(" ")
                 }
-                SettleRequest::KIND => format!("{TURN} {TURN} 0"),
                 FollowRequest::KIND => {
-                    let turn = u64::from_be_bytes(request[1..9].try_into().unwrap());
-                    format!("{} {TURN} 0", turn + 1)
+                    wanted = u64::from_be_bytes(request[1..9].try_into().unwrap()) + 1;
+                    format!("{wanted} {TURN} 0")
                 }
+                SettleRequest::KIND | ConfirmedRequest::KIND => format!("{wanted} {TURN} 0"),
                 _ => String::new(),
             };
             let status = Status::Ok;

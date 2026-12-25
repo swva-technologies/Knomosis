@@ -171,13 +171,14 @@ private theorem pending_cases (es : ExtendedState) (action : Action) (idx : Nat)
     (w : WithdrawalId) (r : PendingWithdrawal)
     (hg : (applyActionToBridgeState es.bridge action idx).pending[w]? = some r) :
     es.bridge.pending[w]? = some r ∨
-      (w < 256 ^ 8 ∧ r.amount < 256 ^ 32 ∧ r.l2LogIndex = idx ∧ r.wdId < 256 ^ 8) := by
+      (w < 256 ^ 8 ∧ r.amount < 256 ^ 32 ∧ r.maxFee < 256 ^ 32 ∧ r.position = idx ∧
+        r.wdId < 256 ^ 8) := by
   cases action <;> first
     | exact .inl hg
     | (rcases get_insert_cases _ _ _ _ _ hg with ⟨rfl, rfl⟩ | h
        · have hw' := of_decide_eq_true hw
          simp only [Action.fieldsBounded] at hb
-         exact .inr ⟨Nat.lt_of_succ_lt hw', hb.2.2, rfl, Nat.lt_of_succ_lt hw'⟩
+         exact .inr ⟨Nat.lt_of_succ_lt hw', hb.2.2.1, hb.2.2.2, rfl, Nat.lt_of_succ_lt hw'⟩
        · exact .inl h)
 
 /-- **Every cell key of a reached state fits the cell root's widths.**
@@ -353,14 +354,15 @@ private theorem canonicalBounds_step (cfg : RuntimeConfig) (p : ReplayPoint) (po
       exact ⟨hc.bs_cons_id q hm, (hc.bs_cons_rec q hm).2⟩
     · exact h
   have hpend : ∀ q ∈ es'.bridge.pending.toList, q.1 < 256 ^ 8 ∧
-      q.2.amount < 256 ^ 32 ∧ q.2.l2LogIndex < 256 ^ 8 ∧ q.2.wdId < 256 ^ 8 := by
+      q.2.amount < 256 ^ 32 ∧ q.2.maxFee < 256 ^ 32 ∧ q.2.position < 256 ^ 8 ∧
+        q.2.wdId < 256 ^ 8 := by
     intro q hq
     have hg := TreeMap.mem_toList_iff_getElem?_eq_some.mp hq
     rw [hbr] at hg
-    rcases pending_cases _ _ _ hb hw q.1 q.2 hg with h | ⟨h₁, h₂, h₃, h₄⟩
+    rcases pending_cases _ _ _ hb hw q.1 q.2 hg with h | ⟨h₁, h₂, hf, h₃, h₄⟩
     · have hm := TreeMap.mem_toList_iff_getElem?_eq_some.mpr h
       exact ⟨hc.bs_pend_id q hm, (hc.bs_pend_wd q hm).2⟩
-    · exact ⟨h₁, h₂, by rw [h₃]; omega, h₄⟩
+    · exact ⟨h₁, h₂, hf, by rw [h₃]; omega, h₄⟩
   exact {
     base_amt := canonicalBounds_base_amt_of_balancesBounded es' hbal
     nonces_val := fun q hq => by

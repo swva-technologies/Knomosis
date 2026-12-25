@@ -36,7 +36,7 @@ def funded : ExtendedState :=
 
 /-- Actor `7` withdraws one unit. -/
 def withdrawOne : SignedAction :=
-  { action := .withdraw 0 7 1 EthAddress.zero, signer := 7, nonce := 0, sig := ⟨#[]⟩, limits := {} }
+  { action := .withdraw 0 7 1 EthAddress.zero 2, signer := 7, nonce := 0, sig := ⟨#[]⟩, limits := {} }
 
 /-- The log index a withdrawal records fits its head only while the
     trace has index room. -/
@@ -49,7 +49,7 @@ def indexRoom : TestCase := {
       | .ok es' =>
         match es'.bridge.pending[(0 : WithdrawalId)]? with
         | none => assert false "the withdrawal is recorded"
-        | some w => assert (decide (w.l2LogIndex < 256 ^ 8) == fits) s!"index {idx}"
+        | some w => assert (decide (w.position < 256 ^ 8) == fits) s!"index {idx}"
 }
 
 /-- Term-level API pins. -/

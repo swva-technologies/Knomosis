@@ -76,7 +76,7 @@ PRE-state's counter — which is itself a proven cell. -/
 def verifierWriteCells (st : LedgerAction) (nextWdIdPre : Nat) : List CellTag :=
   .budget st.terms.poster :: st.action.writeCells st.signer ++
     (match st.action with
-     | .withdraw _ _ _ _ => [.bridgePending nextWdIdPre]
+     | .withdraw _ _ _ _ _ => [.bridgePending nextWdIdPre]
      | _                 => [])
 
 /-- **The verifier's cell list is the complete one.**  For every
@@ -133,7 +133,7 @@ def plannedBalances (read : BalanceReader)
   | .burn r from_ amount => deriveBurnBalance read r from_ amount
   | .deposit r recipient amount _ =>
       deriveDepositBalance read r recipient amount
-  | .withdraw r sender amount _ =>
+  | .withdraw r sender amount _ _ =>
       deriveWithdrawBalance read r sender amount
   | .depositWithFee recipient userAmount poolAmount _ seedAmount =>
       deriveDepositWithFeeBalances read 0 recipient Bridge.gasPoolActor
@@ -178,7 +178,7 @@ def plannedBalanceAt (plan : List ((ResourceId × ActorId) × Nat))
     Parameterised by the READER rather than by a bundle: all the
     derivation wants is a proven pre-value for a cell. -/
 def derivedCellValue (read : CellValueReader)
-    (st : LedgerAction) (l2LogIndex : Nat)
+    (st : LedgerAction) (position : Nat)
     (plan : List ((ResourceId × ActorId) × Nat)) (t : CellTag) :
     Option ByteArray :=
   match t with
@@ -206,7 +206,7 @@ def derivedCellValue (read : CellValueReader)
     | _ => none
   | .bridgePending wid =>
     match st.action with
-    | .withdraw r _ amount rcp =>
+    | .withdraw r _ amount rcp maxFee =>
       -- `wid` is the verifier's OWN cell key, re-derived from the
       -- proven `.bridgeNextWdId` cell by `LedgerAction.writeCellsAt` — not
       -- something the responder supplies — so taking the leaf's
@@ -214,14 +214,14 @@ def derivedCellValue (read : CellValueReader)
       -- does" true by construction on this side too.
       some (derivePendingCellValue
         { resource := r, recipient := rcp, amount := amount
-        , l2LogIndex := l2LogIndex, wdId := wid })
+        , maxFee := maxFee, position := position, wdId := wid })
     | _ => none
   | .bridgeNextWdId => (read t).bind deriveCounterCellValue
   -- A room cell comes from the ledger's own rule, run on the opened cells.
   | .room _ | .role _ _ | .proposal _ _ | .vote _ _ _ =>
     (openedState read (admissionCells st)).map fun es =>
       getCellValue { es with
-        governance := (nextGovernance (Governance.turnOf l2LogIndex) st.action st.signer
+        governance := (nextGovernance (Governance.turnOf position) st.action st.signer
           es.governance).getD es.governance } t
 
 /-! ## Alias consistency
@@ -340,22 +340,22 @@ def bundleWidthGate (st : LedgerAction) (b : MultiBundle) : Bool :=
 
 /-- An opened cell's post-value: derived where the step writes it, and the
     value it was opened with where the step only reads it. -/
-def postCellValue (read : CellValueReader) (st : LedgerAction) (l2LogIndex : Nat)
+def postCellValue (read : CellValueReader) (st : LedgerAction) (position : Nat)
     (nextWdIdPre : Nat) (plan : List ((ResourceId × ActorId) × Nat)) (t : CellTag) :
     Option ByteArray :=
   if t ∈ verifierWriteCells st nextWdIdPre then
-    derivedCellValue read st l2LogIndex plan t
+    derivedCellValue read st position plan t
   else read t
 
 /-- **The multiproof post-state root under a hash `H`**; see `verifierPostRootMulti`. -/
 def verifierPostRootMultiWith (H : ByteArray → ByteArray) (preRoot : StateCommit) (st : LedgerAction)
-    (l2LogIndex : Nat) (b : MultiBundle) : Option StateCommit :=
+    (position : Nat) (b : MultiBundle) : Option StateCommit :=
   if FaultProofAdjudicable st.action && bundleShapeOk H preRoot st b then do
     if !bundleWidthGate st b then return preRoot
     let plan ← plannedBalances (bundleBalanceReader b) st.action st.signer
     -- The values the verifier derives for the same cells.
     let post ← (multiFrontierOf H st (bundleNextWdId b)).mapM fun t =>
-      (postCellValue (bundleValueAt b) st l2LogIndex (bundleNextWdId b) plan t).map
+      (postCellValue (bundleValueAt b) st position (bundleNextWdId b) plan t).map
         (openedAt H t)
     b.proof.root H false post
   else none
@@ -364,9 +364,9 @@ def verifierPostRootMultiWith (H : ByteArray → ByteArray) (preRoot : StateComm
     action: two with the same action and signer get the same root. -/
 @[api] theorem verifierPostRootMultiWith_signed (H : ByteArray → ByteArray) (preRoot : StateCommit)
     {st st' : SignedAction} (h_action : st.action = st'.action) (h_signer : st.signer = st'.signer)
-    (l2LogIndex : Nat) (b : MultiBundle) :
-    verifierPostRootMultiWith H preRoot st l2LogIndex b
-      = verifierPostRootMultiWith H preRoot st' l2LogIndex b := by
+    (position : Nat) (b : MultiBundle) :
+    verifierPostRootMultiWith H preRoot st position b
+      = verifierPostRootMultiWith H preRoot st' position b := by
   cases st; cases st'; cases h_action; cases h_signer; rfl
 
 /-- **The multiproof post-state root** — what an L1 holding a pre-root
@@ -390,8 +390,8 @@ def verifierPostRootMultiWith (H : ByteArray → ByteArray) (preRoot : StateComm
     moves nothing at all, nonce and budget included: its post-root is
     the pre-root. -/
 def verifierPostRootMulti (preRoot : StateCommit) (st : LedgerAction)
-    (l2LogIndex : Nat) (b : MultiBundle) : Option StateCommit :=
-  verifierPostRootMultiWith hashBytes preRoot st l2LogIndex b
+    (position : Nat) (b : MultiBundle) : Option StateCommit :=
+  verifierPostRootMultiWith hashBytes preRoot st position b
 
 /-! ## The honest sequencer's side
 
@@ -569,7 +569,7 @@ theorem plannedBalances_of_reads (es : ExtendedState) (st : LedgerAction) (b : M
   | deposit r recipient amount d =>
       exact deriveDepositBalance_congr _ _ r recipient amount
         (key r recipient (by rw [h_act]; simp [Action.writeCells]))
-  | withdraw r sender amount rcp =>
+  | withdraw r sender amount rcp maxFee =>
       exact deriveWithdrawBalance_congr _ _ r sender amount
         (key r sender (by rw [h_act]; simp [Action.writeCells]))
   | depositWithFee recipient userAmount poolAmount d seedAmount =>
@@ -637,7 +637,7 @@ enough to name the theorem that applies.
 theorem writeCells_of_mem_verifierWriteCells (st : LedgerAction) (n : Nat)
     (t : CellTag) (h_mem : t ∈ verifierWriteCells st n) (h_ne : ∀ x, t ≠ .budget x) :
     t ∈ st.action.writeCells st.signer ∨
-      (t = .bridgePending n ∧ ∃ r s amt rcp, st.action = .withdraw r s amt rcp) := by
+      (t = .bridgePending n ∧ ∃ r s amt rcp maxFee, st.action = .withdraw r s amt rcp maxFee) := by
   rcases List.mem_cons.mp h_mem with h' | h'
   · exact absurd h' (h_ne _)
   · rcases List.mem_append.mp h' with h'' | h''
@@ -725,10 +725,10 @@ theorem plannedBalanceAt_correct (es : ExtendedState) (st : LedgerAction) (idx :
         CellTag.balance.injEq, reduceCtorEq] at h_mem
       obtain ⟨rfl, rfl⟩ := h_mem
       exact plannedBalanceAt?_of_mem _ _ _ _ List.mem_cons_self h_cons
-  | withdraw r' sender amount rcp =>
+  | withdraw r' sender amount rcp maxFee =>
       rw [h_act] at h_plan h_mem
       dsimp only [plannedBalances] at h_plan
-      rw [deriveWithdrawBalance_correct es st idx r' sender amount rcp h_act] at h_plan
+      rw [deriveWithdrawBalance_correct es st idx r' sender amount rcp maxFee h_act] at h_plan
       simp only [Option.some.injEq] at h_plan; subst h_plan
       simp only [Action.writeCells, List.mem_cons, List.not_mem_nil, or_false,
         CellTag.balance.injEq, reduceCtorEq] at h_mem
@@ -923,26 +923,26 @@ theorem derivedCellValue_of_reads (es : ExtendedState) (st : LedgerAction) (idx 
             (deriveConsumedCellValue_correct es st idx d _ (by rw [h_act]; rfl))
       · exact absurd h_eq (by simp)
   | bridgePending w =>
-      rcases writeCells_of_mem_verifierWriteCells _ _ _ h_w (by simp) with h | ⟨h_eq, r, s, amt, rcp, h_act⟩
+      rcases writeCells_of_mem_verifierWriteCells _ _ _ h_w (by simp) with h | ⟨h_eq, r, s, amt, rcp, maxFee, h_act⟩
       · exact absurd h (by
           cases st.action <;>
             simp [Action.writeCells, not_mem_roomAction_writeCells, CellTag.isRoom])
       · injection h_eq with hw
         subst hw
         show (match st.action with
-              | .withdraw r' _ amount rcp' =>
+              | .withdraw r' _ amount rcp' maxFee' =>
                 some (derivePendingCellValue
                   { resource := r', recipient := rcp', amount := amount
-                  , l2LogIndex := idx, wdId := es.bridge.nextWdId })
+                  , maxFee := maxFee', position := idx, wdId := es.bridge.nextWdId })
               | _ => none) = _
         rw [h_act]
-        exact congrArg some (derivePendingCellValue_correct es st idx r s amt rcp h_act)
+        exact congrArg some (derivePendingCellValue_correct es st idx r s amt rcp maxFee h_act)
   | bridgeNextWdId =>
       rcases writeCells_of_mem_verifierWriteCells _ _ _ h_w (by simp) with h | ⟨h_eq, _⟩
-      · obtain ⟨r, s, amt, rcp, h_act⟩ := bridgeNextWdId_cases _ _ h
+      · obtain ⟨r, s, amt, rcp, maxFee, h_act⟩ := bridgeNextWdId_cases _ _ h
         show (bundleValueAt b .bridgeNextWdId).bind deriveCounterCellValue = _
         rw [h_read _ h_mem]
-        exact deriveCounterCellValue_correct_nextWdId es st idx r s amt rcp h_act h_bounds.bs_nxt
+        exact deriveCounterCellValue_correct_nextWdId es st idx r s amt rcp maxFee h_act h_bounds.bs_nxt
       · exact absurd h_eq (by simp)
   | room _ | role _ _ | proposal _ _ | vote _ _ _ =>
       rcases writeCells_of_mem_verifierWriteCells _ _ _ h_w (by simp) with h | ⟨h_eq, _⟩
@@ -1033,7 +1033,7 @@ private theorem verifierWriteCells_bundleNextWdId (es : ExtendedState) (st : Led
     verifierWriteCells st (bundleNextWdId b)
       = verifierWriteCells st es.bridge.nextWdId := by
   cases h_act : st.action with
-  | withdraw r s amt rcp =>
+  | withdraw r s amt rcp maxFee =>
       rw [bundleNextWdId_of_read es b (h (by rw [h_act]; simp [Action.writeCells])) h_bounds.bs_nxt]
   | _ => simp [verifierWriteCells, h_act]
 
@@ -1226,7 +1226,7 @@ private theorem bundleWidthGate_of_reads (es : ExtendedState) (st : LedgerAction
   have h_id : withdrawalIdFits st.action (bundleNextWdId b)
       = withdrawalIdFits st.action es.bridge.nextWdId := by
     cases h_act : st.action with
-    | withdraw r s amt rcp =>
+    | withdraw r s amt rcp maxFee =>
       rw [h_act] at h_mem
       have h_v : bundleValueAt b .bridgeNextWdId = some (getCellValue es .bridgeNextWdId) :=
         h_mem (by simp [Action.writeCells])

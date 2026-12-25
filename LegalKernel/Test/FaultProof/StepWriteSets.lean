@@ -103,7 +103,7 @@ def tests : List TestCase :=
                  , .replaceKey 8 (ByteArray.mk (Array.replicate 33 9))
                  , .reward 1 8 5
                  , .deposit 1 8 5 3
-                 , .withdraw 1 7 5 LegalKernel.Bridge.EthAddress.zero
+                 , .withdraw 1 7 5 LegalKernel.Bridge.EthAddress.zero 2
                  , .declareLocalPolicy Authority.LocalPolicy.empty
                  , .revokeLocalPolicy
                  , .depositWithFee 8 4 1 3 1
@@ -125,7 +125,7 @@ def tests : List TestCase :=
     , body := do
         -- The cell `Action.writeCells` cannot name, because its key is
         -- `es.bridge.nextWdId` rather than a field of the action.
-        let wd : Authority.Action := .withdraw 1 7 5 LegalKernel.Bridge.EthAddress.zero
+        let wd : Authority.Action := .withdraw 1 7 5 LegalKernel.Bridge.EthAddress.zero 2
         let post := stepFunction base (sign wd) 0
         let allocated : CellTag := .bridgePending base.bridge.nextWdId
         assert ((getCellValue post allocated).toList
@@ -184,7 +184,7 @@ def tests : List TestCase :=
   , { name := "the poster's budget is declared by every step, and is paid"
     , body := do
         for a in [Authority.Action.transfer 1 7 8 30, .mint 1 8 5, .topUpActionBudget 7 2,
-                  .sellBudget 4, .withdraw 1 7 5 LegalKernel.Bridge.EthAddress.zero] do
+                  .sellBudget 4, .withdraw 1 7 5 LegalKernel.Bridge.EthAddress.zero 2] do
           assert (((sign a).writeCellsAt base).contains (.budget 6))
             s!"{repr a} must declare the poster's budget cell"
           assertEq (expected := 2) (actual := (stepFunction base (sign a) 0).budgets.balance 6)
@@ -288,7 +288,7 @@ def tests : List TestCase :=
         for action in [ Authority.Action.transfer 1 7 8 30
                       , .mint 1 8 5
                       , .freezeResource 1
-                      , .withdraw 1 7 5 LegalKernel.Bridge.EthAddress.zero
+                      , .withdraw 1 7 5 LegalKernel.Bridge.EthAddress.zero 2
                       , .distributeOthers 1 7 30 ] do
           let st := sign action
           let post := stepFunction base st 0
@@ -406,7 +406,7 @@ def tests : List TestCase :=
         check (.burn 1 8 5) (deriveBurnBalance read 1 8 5)
         check (.burn 1 8 999999) (deriveBurnBalance read 1 8 999999)
         check (.deposit 1 8 5 3) (deriveDepositBalance read 1 8 5)
-        check (.withdraw 1 7 5 LegalKernel.Bridge.EthAddress.zero)
+        check (.withdraw 1 7 5 LegalKernel.Bridge.EthAddress.zero 2)
           (deriveWithdrawBalance read 1 7 5)
         check (.depositWithFee 8 5 1 3 1)
           (deriveDepositWithFeeBalances read 0 8 Bridge.gasPoolActor 5 1 1 Bridge.ammReserveActor)
@@ -466,11 +466,11 @@ def tests : List TestCase :=
             { resource := 0, amount := 6 })
         -- `withdraw`'s pending cell is keyed by the PRE-state's
         -- counter, which is itself a cell the verifier reads.
-        check (.withdraw 1 7 5 LegalKernel.Bridge.EthAddress.zero)
+        check (.withdraw 1 7 5 LegalKernel.Bridge.EthAddress.zero 2)
           (CellTag.bridgePending base.bridge.nextWdId)
           (derivePendingCellValue
             { resource := 1, recipient := LegalKernel.Bridge.EthAddress.zero
-            , amount := 5, l2LogIndex := 0
+            , amount := 5, maxFee := 2, position := 0
               -- The leaf's own claim about the key it occupies, which
               -- IS the cell key above.  Not defaultable here: `wdId`
               -- defaults to 0 because the allocator owns it at an
@@ -480,7 +480,7 @@ def tests : List TestCase :=
             , wdId := base.bridge.nextWdId })
         match deriveCounterCellValue (getCellValue base CellTag.bridgeNextWdId) with
         | some derived =>
-          check (.withdraw 1 7 5 LegalKernel.Bridge.EthAddress.zero)
+          check (.withdraw 1 7 5 LegalKernel.Bridge.EthAddress.zero 2)
             CellTag.bridgeNextWdId derived
         | none => throw <| IO.userError "the counter derivation refused an honest cell"
     }
@@ -490,7 +490,7 @@ def tests : List TestCase :=
         -- observed to fire is indistinguishable from an absent gate,
         -- so both directions are exercised on real actions.
         for a in [Authority.Action.transfer 1 7 8 30, .mint 1 8 5,
-                  .withdraw 1 7 5 LegalKernel.Bridge.EthAddress.zero,
+                  .withdraw 1 7 5 LegalKernel.Bridge.EthAddress.zero 2,
                   .deposit 1 8 5 3] do
           assert (FaultProofAdjudicable a)
             s!"{repr a} must be adjudicable"

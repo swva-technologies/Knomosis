@@ -70,7 +70,7 @@ def Action.tag : Action → Nat
   | .distributeOthers    _ _ _   =>  6
   | .proportionalDilute  _ _ _   =>  7
   | .deposit             _ _ _ _ => 13
-  | .withdraw            _ _ _ _ => 14
+  | .withdraw            _ _ _ _ _ => 14
   | .declareLocalPolicy  _       => 15
   | .revokeLocalPolicy           => 16
   | .depositWithFee      _ _ _ _ _ => 19
@@ -123,7 +123,7 @@ def permits
       | .reward              r' _ amt      => r' ≠ r ∨ amt ≤ max
       | .distributeOthers    r' _ amt      => r' ≠ r ∨ amt ≤ max
       | .deposit             r' _ amt _    => r' ≠ r ∨ amt ≤ max
-      | .withdraw            r' _ amt _    => r' ≠ r ∨ amt ≤ max
+      | .withdraw            r' _ amt _ _    => r' ≠ r ∨ amt ≤ max
       | _                                  => True
   -- GP.3.4: `allowTopUpFrom` is a *positive* clause consulted at the
   -- admission layer against the RECIPIENT's policy (see
@@ -285,8 +285,9 @@ example (r : ResourceId) (s r' : ActorId) (am : Amount) :
 
 /-- `Action.tag` agrees with the constructor index for `withdraw`
     (the highest pre-LP index, 14). -/
-example (r : ResourceId) (s : ActorId) (am : Amount) (rcp : Bridge.EthAddress) :
-    Action.tag (.withdraw r s am rcp) = 14 := rfl
+example (r : ResourceId) (s : ActorId) (am : Amount) (rcp : Bridge.EthAddress)
+    (maxFee : Amount) :
+    Action.tag (.withdraw r s am rcp maxFee) = 14 := rfl
 
 /-- `Action.tag` of `declareLocalPolicy` is 15 (LP.4 frozen index). -/
 example (p : LocalPolicy) : Action.tag (.declareLocalPolicy p) = 15 := rfl

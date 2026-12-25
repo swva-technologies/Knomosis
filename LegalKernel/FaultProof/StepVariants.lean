@@ -105,7 +105,7 @@ def Action.writeCells : Action → ActorId → List CellTag
   -- derived from the witnessed `bridgeNextWdId` cell's pre-state
   -- value); it doesn't appear in this STATIC action-level
   -- declaration.
-  | .withdraw r sender _ _,        signer =>
+  | .withdraw r sender _ _ _,        signer =>
       [.balance r sender, .nonce signer, .budget signer, .bridgeNextWdId]
   | .declareLocalPolicy _,         signer =>
       [.localPolicy signer, .nonce signer, .budget signer]
@@ -165,7 +165,7 @@ def Action.readCells (a : Action) (signer : ActorId) : List CellTag :=
     withdrawal creates, so a bundle carrying only the declared cells
     could not reproduce the post-root. -/
 def Action.stateWriteCells (es : ExtendedState) : Action → ActorId → List CellTag
-  | .withdraw _ _ _ _, _ => [.bridgePending es.bridge.nextWdId]
+  | .withdraw _ _ _ _ _, _ => [.bridgePending es.bridge.nextWdId]
   -- The two bulk variants credit every non-excluded actor at `r`, so
   -- their write set is the recipient list — a function of the state,
   -- which is exactly what this projection is for.  `Laws.bulkRecipients`

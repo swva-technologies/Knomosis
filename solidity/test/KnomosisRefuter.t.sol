@@ -149,6 +149,16 @@ contract KnomosisRefuterTest is Test {
         _assertReaches(_after(root, _queuedFreeze(7), START + 7), batches, 2);
     }
 
+    function test_every_slot_may_be_of_another_batch() public {
+        KnomosisRefuter.Shown[] memory batches = new KnomosisRefuter.Shown[](8);
+        bytes32 root = _start();
+        for (uint8 i = 0; i < 8; ++i) {
+            batches[i] = _queued(START + i, START + i + 1, i);
+            root = _after(root, _queuedFreeze(i), START + i);
+        }
+        _assertReaches(root, batches, 8);
+    }
+
     /// An action the inbox recorded from bytes that are none does nothing.
     function test_queued_bytes_that_are_no_action_do_nothing() public {
         KnomosisRefuter.Shown[] memory batches = new KnomosisRefuter.Shown[](2);

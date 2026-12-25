@@ -286,10 +286,6 @@ theorem hashBytes_size (bs : ByteArray) : (hashBytes bs).size = 32 :=
 theorem hashStream_size (bs : Stream) : (hashStream bs).size = 32 :=
   (hashStreamDigest bs).size_eq
 
-/-- The zero hash has the documented shape (32 bytes — matching the
-    unified hash width). -/
-theorem zeroHash_size : zeroHash.size = 32 := rfl
-
 /-! ## Hash-implementation introspection (Audit-3.1)
 
 A runtime-introspectable identifier reporting which hash

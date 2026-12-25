@@ -609,8 +609,8 @@
   status: closed
   owner: A21
   evidence:
-    - test: solidity/test/SmtVerifier.t.sol::test_recomputeRoot_revert_on_oversized_upper_sibling
-    - test: solidity/test/SmtVerifier.t.sol::test_recomputeRoot_revert_on_undersized_upper_sibling
+    - commit: ab68109e
+    - note: "BF.1 deletes that verifier; its tests are in the named commit"
 
 - id: A21-B.2
   source: docs/audits/21-solidity-deep-security-review.md#b2-bridge-emergency-roles-are-immutable-single-keys
@@ -660,7 +660,7 @@
   evidence:
     - decl: appendWithdrawal_wdId_eq_key
     - file: solidity/src/contracts/KnomosisBridge.sol
-    - note: "PendingWithdrawal carries wdId (the SMT key, overwritten by appendWithdrawal) and withdrawWithProof checks proofIndex == wd.wdId; l2LogIndex is no longer the key"
+    - note: "PendingWithdrawal carries wdId (its key, overwritten by appendWithdrawal), and withdrawWithProof opens the cell that the record's wdId names"
 
 - id: A22-02
   source: docs/audits/22-full-codebase-sweep.md#verified-findings-verifier-severity-critical-first
@@ -1327,11 +1327,12 @@
   source: docs/audits/22-full-codebase-sweep.md#second-verification-pass--the-remainder
   title: "SMT leaf level hashes two variable-length operands with no length separation, leaving an unguarded concatenation boundary"
   severity: informational
-  status: open
+  status: closed
   owner: BF.1
   evidence:
-    - file: solidity/src/lib/SmtVerifier.sol
-    - note: "Latent: the leaf-level hash has no length separation; safe today only because the withdrawal leaf is fixed-width. BF.1 deletes the 64-height withdrawal tree"
+    - decl: withdrawal_claim_sound
+    - test: solidity/test/BridgeWithdrawals.t.sol::test_refusesAnotherRecord
+    - note: "BF.1 deletes the 64-height withdrawal tree; a withdrawal is opened in the state tree, whose leaf hash takes the hash of the value"
 
 - id: A22-65
   source: docs/audits/22-full-codebase-sweep.md#second-verification-pass--the-remainder
@@ -1535,7 +1536,7 @@
   owner: HP.4b
   evidence:
     - decl: signingInputWith_injective_witness
-    - decl: verifyProof_sound_witness
+    - decl: withdrawal_claim_sound_witness
     - decl: smtRoot_perm_of_eq_under_collision_free_witness
     - decl: opens_of_root_witness
     - decl: opened_unique_witness

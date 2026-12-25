@@ -293,13 +293,13 @@ theorem cellDatum_setCell_getCellValue
       exact absent rfl (by rw [getCellValue_bridgePending, h_w]) rfl
         (by simp only [setCell, hz, if_true])
     | some pw =>
-      obtain ⟨h_res, h_amt, h_idx, h_wid⟩ :=
+      obtain ⟨h_res, h_amt, h_fee, h_idx, h_wid⟩ :=
         pendingWithdrawal_bounded_of_canonicalBounds source w pw h_w h_bounds
       have hne : ¬ (withdrawalCellValue pw).size = 0 := byteArray_mk_size_ne_zero _
         (by simp [Bridge.PendingWithdrawal.encode, Encodable.encode, cborHeadEncode])
       have hd : Bridge.PendingWithdrawal.decode (withdrawalCellValue pw).data.toList = .ok (pw, []) := by
         simpa [withdrawalCellValue] using
-          pendingWithdrawal_roundtrip pw [] h_res h_amt h_idx h_wid
+          pendingWithdrawal_roundtrip pw [] h_res h_amt h_fee h_idx h_wid
       simp only [setCell, getCellValue_bridgePending, h_w, hne, if_false, hd, cellDatum,
         LegalKernel.RBMap.find?_insert_self]
   | bridgeNextWdId =>

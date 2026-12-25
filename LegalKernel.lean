@@ -218,6 +218,7 @@ import LegalKernel.Runtime.Disputed
 import LegalKernel.Runtime.LogQuery
 import LegalKernel.Runtime.Serve
 import LegalKernel.Runtime.CommittedState
+import LegalKernel.Runtime.Withdrawal
 import LegalKernel.Runtime.Snapshot
 import LegalKernel.Runtime.AttestedSnapshot
 import LegalKernel.Runtime.Loop
@@ -246,8 +247,6 @@ import LegalKernel.Bridge.PolicyTables
 -- The gas pool's ETH covers every unspent budget unit, along every
 -- runtime trace.
 import LegalKernel.Bridge.GasPoolCover
-import LegalKernel.Bridge.WithdrawalRoot
-import LegalKernel.Bridge.WithdrawalProof
 -- The fault proof: the state's cells and their tree, the per-action
 -- write sets, the step's verifier, refutation and the claim chain.
 import LegalKernel.FaultProof.Cell
@@ -261,6 +260,8 @@ import LegalKernel.FaultProof.Smt
 import LegalKernel.FaultProof.SmtWalk
 import LegalKernel.FaultProof.SmtProof
 import LegalKernel.FaultProof.MultiProof
+import LegalKernel.FaultProof.WithdrawalClaim
+import LegalKernel.FaultProof.WithdrawalSale
 import LegalKernel.FaultProof.StepVariants
 import LegalKernel.FaultProof.StepWriteSets
 import LegalKernel.FaultProof.Terminate
@@ -306,6 +307,6 @@ namespace LegalKernel
     Lives outside `LegalKernel.Kernel` so that the trusted-core file
     contains only the §4.12 listing — the TCB audit tool can therefore
     enumerate `Kernel.lean` without seeing convenience constants. -/
-def kernelVersion : String := "0.14.48"
+def kernelVersion : String := "0.14.53"
 
 end LegalKernel

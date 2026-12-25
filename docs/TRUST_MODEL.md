@@ -22,7 +22,6 @@ are properties of the code, not of a running system.
 | You trust | Why, today | Removed by |
 |---|---|---|
 | **The holder of a turn** | For the six minutes of a turn one node orders the signed actions, and it can leave some out or take none.  Anybody can have a seat with a bond (`KnomosisSequencerBond`), and the turns are drawn, so the next one goes to somebody else.  An action it has promised costs it the bond if it is not posted.  The L1 queue reaches the ledger past every holder, and so do batches of signed actions that anybody relays (`relayed_included`). | Tested on the real contracts with one silent, one censoring and one that breaks its promises, then none at all (`live_sequencers.rs`) |
-| **One attestor key on the withdrawal path** | `KnomosisBridge` pays `withdrawWithProof` against roots signed by the immutable `attestor` (`KnomosisBridge.sol`), not against the roots `KnomosisClaimChain` has settled.  The claims are not on the funds path. | BF.1 (withdrawals read the settled root), BF.2 (attestor, `submitStateRoot` and `revertToPriorRoot` removed) |
 
 ### Privileged roles (inventory)
 
@@ -37,7 +36,7 @@ means a migration (`KnomosisMigration`, with its 30-day grace window).
 | `ammDisasterRecovery` | `KnomosisBridge` | `emergencyDisableAmm`, one way: deposits stop funding the swap pool | stop or touch the pool on L2, or anything else | `KnomosisAmmDisasterRecoveryMultisig`, 3-of-N floor |
 | `approvedAdjudicators` | `KnomosisDisputeVerifier` | sign dispute verdicts | act below the quorum | a committee with an explicit quorum |
 | `sequencer` | `KnomosisSequencerStake` | take its stake back when no dispute is open | post in a turn, which needs a seat like anybody's | the stake backs the first dispute verifier, and both go with BF.6a |
-| `attestor` | `KnomosisBridge`, and through `predecessor.attestor()` the `KnomosisMigration` record | sign the roots `withdrawWithProof` pays against; sign a migration | activate a migration before its 30-day grace window | one key (above) |
+| `attestor` | `KnomosisBridge`, and through `predecessor.attestor()` the `KnomosisMigration` record | sign a migration; sign roots that nothing is paid against, whose age stops deposits when the key falls silent (BF.2 removes both) | activate a migration before its 30-day grace window, or pay a withdrawal | one key |
 
 `DeploySepolia` deploys the role multisigs and checks that each
 target pins its multisig; a real broadcast refuses

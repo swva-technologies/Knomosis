@@ -39,12 +39,12 @@ open LegalKernel.Runtime
     The step is `productionApplyBudget`, the total form of the entry
     point the runtime advances state through; wherever that entry point
     admits, it returns exactly this state
-    (`apply_bridge_admissible_with_budget_eq`).  The `l2LogIndex` is the
+    (`apply_bridge_admissible_with_budget_eq`).  The `position` is the
     step's own position in the log, which the bridge leg records on a
     withdrawal. -/
 def recomputeCommitment
-    (es : ExtendedState) (st : LedgerAction) (l2LogIndex : Nat) : StateCommit :=
-  commitExtendedState (stepFunction es st l2LogIndex)
+    (es : ExtendedState) (st : LedgerAction) (position : Nat) : StateCommit :=
+  commitExtendedState (stepFunction es st position)
 
 end FaultProof
 end LegalKernel

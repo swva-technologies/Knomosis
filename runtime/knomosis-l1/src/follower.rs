@@ -18,21 +18,22 @@ use std::os::unix::net::UnixStream;
 use std::path::Path;
 use std::time::{Duration, Instant};
 
+use knomosis_blob::ProofError;
 use knomosis_kernel_process::peers::{HolderRequest, Promise, PublishRequest, WaitingRequest};
 use knomosis_kernel_process::wire::{
-    read_reply, write_request, FollowRequest, Followed, ForgetRequest, PostedSlots, PostingFees,
+    read_reply, write_request, ConfirmedRequest, FollowRequest, Followed, PostedSlots, PostingFees,
     PostingRequest, RelayRequest, Relayable, SettleRequest, Status, WireError, SLOT_BYTES,
 };
 
 use crate::feed::{node_of, Feed};
 use crate::inbox::{
-    follow_request, Address, Entry, Inbox, Posting, Relay, Word, CLOSING_BLOCKS, PERIOD_TURNS,
-    TURN_BLOCKS, TURN_SLOTS,
+    follow_request, Address, Entry, Inbox, Posting, Relay, Word, CLOSING_BLOCKS, TURN_BLOCKS,
+    TURN_SLOTS,
 };
 use crate::poster::Poster;
 use crate::promises::{Kept, Store};
-use crate::relayer::RelayError;
 use crate::rpc::{Beacon, L1Error};
+use crate::sender::SendError;
 
 /// How long to wait before asking L1 for a new block again.
 pub const POLL: Duration = Duration::from_secs(1);
@@ -71,6 +72,29 @@ pub enum FollowError {
     /// The promises could not be kept.
     #[error("the promises are not kept: {0}")]
     Store(std::io::Error),
+}
+
+/// Why somebody who acts on L1 by what the kernel says did not.
+#[derive(Debug, thiserror::Error)]
+pub(crate) enum ActError {
+    /// The host does not answer.
+    #[error(transparent)]
+    Host(#[from] FollowError),
+    /// L1 does not, or refused a transaction.
+    #[error(transparent)]
+    Send(#[from] SendError),
+}
+
+impl From<L1Error> for ActError {
+    fn from(error: L1Error) -> Self {
+        Self::Send(error.into())
+    }
+}
+
+impl From<ProofError> for ActError {
+    fn from(error: ProofError) -> Self {
+        Self::Send(error.into())
+    }
 }
 
 /// What this program follows.
@@ -223,7 +247,6 @@ fn session(
         told: BTreeMap::new(),
         open: BTreeMap::new(),
         relayed: BTreeMap::new(),
-        forgotten: 0,
     };
     loop {
         // What is read after this is no older than what is final here.
@@ -339,9 +362,6 @@ struct Session<'a> {
     /// What the blobs of the relayed batches hold, by turn, hash and number
     /// of slots.
     relayed: BTreeMap<(u64, Word, u32), Vec<u8>>,
-    /// The first period whose claims had not settled when the kernel was last
-    /// told.
-    forgotten: u64,
 }
 
 impl Session<'_> {
@@ -384,13 +404,12 @@ impl Session<'_> {
             }
             turn += 1;
         }
-        // Nobody asks for the states of a period once its claims are settled.
-        let marker = self.source.inbox.marker()?;
-        if self.forgotten < marker {
-            let turn = marker * PERIOD_TURNS;
-            self.log = self.host.follow(turn, &ForgetRequest { turn }.payload())?;
-            self.forgotten = marker;
-        }
+        // Said each time, because the kernel may have started again.  L1 can
+        // take back a settlement that is not final, and with it the claims
+        // that only the states before them can judge.
+        let periods = self.source.inbox.final_marker()?;
+        let confirmed = ConfirmedRequest { periods }.payload();
+        self.log = self.host.follow(newest, &confirmed)?;
         // The turn before takes no more actions now, so all of it is promised
         // after this.
         self.pass_on()?;
@@ -404,11 +423,11 @@ impl Session<'_> {
             // The seat's own duties come first.
             let relayed = match tended {
                 Ok(true) => poster.relay(inbox, &mut self.host, head),
-                tended => tended.map(|_| ()).map_err(RelayError::from),
+                tended => tended.map(|_| ()).map_err(ActError::from),
             };
             match relayed {
-                Err(RelayError::Host(error)) => return Err(error),
-                Err(RelayError::Post(error)) => {
+                Err(ActError::Host(error)) => return Err(error),
+                Err(ActError::Send(error)) => {
                     tracing::warn!(%error, "nothing sent to L1; trying again");
                 }
                 Ok(()) => {}

@@ -176,20 +176,22 @@ status: approved
 ```
 
 ## LegalKernel.Encoding.Bridge.PendingWithdrawal.encode_injective
-status: baseline
+status: approved
 ```lean
 ∀ (x0 x1 : LegalKernel.Bridge.PendingWithdrawal),
   UInt64.toNat x0.resource < 256 ^ 8 →
     x0.amount < 256 ^ 32 →
-      x0.l2LogIndex < 256 ^ 8 →
-        x0.wdId < 256 ^ 8 →
-          UInt64.toNat x1.resource < 256 ^ 8 →
-            x1.amount < 256 ^ 32 →
-              x1.l2LogIndex < 256 ^ 8 →
-                x1.wdId < 256 ^ 8 →
-                  LegalKernel.Encoding.Bridge.PendingWithdrawal.encode x0 =
-                      LegalKernel.Encoding.Bridge.PendingWithdrawal.encode x1 →
-                    x0 = x1
+      x0.maxFee < 256 ^ 32 →
+        x0.position < 256 ^ 8 →
+          x0.wdId < 256 ^ 8 →
+            UInt64.toNat x1.resource < 256 ^ 8 →
+              x1.amount < 256 ^ 32 →
+                x1.maxFee < 256 ^ 32 →
+                  x1.position < 256 ^ 8 →
+                    x1.wdId < 256 ^ 8 →
+                      LegalKernel.Encoding.Bridge.PendingWithdrawal.encode x0 =
+                          LegalKernel.Encoding.Bridge.PendingWithdrawal.encode x1 →
+                        x0 = x1
 ```
 
 ## LegalKernel.Encoding.Bridge.BridgeState.encode_injective
@@ -248,7 +250,8 @@ status: approved
                                   x16 ∈ x0.pending.toList →
                                     UInt64.toNat x16.snd.resource < 256 ^ 8 ∧
                                       x16.snd.amount < 256 ^ 32 ∧
-                                        x16.snd.l2LogIndex < 256 ^ 8 ∧ x16.snd.wdId < 256 ^ 8) →
+                                        x16.snd.maxFee < 256 ^ 32 ∧
+                                          x16.snd.position < 256 ^ 8 ∧ x16.snd.wdId < 256 ^ 8) →
                                 (∀
                                     (x17 :
                                       LegalKernel.Bridge.WithdrawalId ×
@@ -256,7 +259,8 @@ status: approved
                                     x17 ∈ x1.pending.toList →
                                       UInt64.toNat x17.snd.resource < 256 ^ 8 ∧
                                         x17.snd.amount < 256 ^ 32 ∧
-                                          x17.snd.l2LogIndex < 256 ^ 8 ∧ x17.snd.wdId < 256 ^ 8) →
+                                          x17.snd.maxFee < 256 ^ 32 ∧
+                                            x17.snd.position < 256 ^ 8 ∧ x17.snd.wdId < 256 ^ 8) →
                                   x0.nextWdId < 256 ^ 8 →
                                     x1.nextWdId < 256 ^ 8 →
                                       LegalKernel.Encoding.Bridge.BridgeState.encode x0 =
@@ -484,40 +488,6 @@ status: approved
               LegalKernel.Bridge.totalDeposited x10 x8 =
                 LegalKernel.Bridge.totalWithdrawn x10 x8 +
                   LegalKernel.Bridge.bridgeEscrowBalance x10 x8
-```
-
-## LegalKernel.Bridge.verifyProof_complete
-status: baseline
-```lean
-∀ (x0 : ByteArray → ByteArray) (x1 : LegalKernel.Bridge.BridgeState)
-  (x2 : LegalKernel.Bridge.WithdrawalId) (x3 : LegalKernel.Bridge.PendingWithdrawal),
-  x1.pending[x2]? = Option.some x3 →
-    LegalKernel.Bridge.verifyProof x0 (LegalKernel.Bridge.constructProof x0 x1 x2)
-        (LegalKernel.Bridge.withdrawalRoot x0 x1) =
-      Bool.true
-```
-
-## LegalKernel.Bridge.verifyProof_sound
-status: approved
-```lean
-∀ {x0 : ByteArray → ByteArray},
-  LegalKernel.Bridge.Hash32 x0 →
-    ∀ (x2 : LegalKernel.Bridge.BridgeState) (x3 : LegalKernel.Bridge.WithdrawalProof),
-      LegalKernel.Bridge.CollisionFreeOn
-          (LegalKernel.Bridge.verifyProofPreimages x0 x3.index x3.leaf x3.siblings.toList
-              LegalKernel.Bridge.smtHeight ++
-            LegalKernel.Bridge.verifyProofPreimages x0 x3.index
-              (LegalKernel.Bridge.constructProof x0 x2 x3.index).leaf
-              (LegalKernel.Bridge.constructProof x0 x2 x3.index).siblings.toList
-              LegalKernel.Bridge.smtHeight)
-          x0 →
-        x3.leaf.size = (LegalKernel.Bridge.constructProof x0 x2 x3.index).leaf.size →
-          LegalKernel.Bridge.siblingsHaveMatchingSizes x3.siblings.toList
-              (LegalKernel.Bridge.constructProof x0 x2 x3.index).siblings.toList →
-            LegalKernel.Bridge.verifyProof x0 x3 (LegalKernel.Bridge.withdrawalRoot x0 x2) =
-                Bool.true →
-              x3.leaf = (LegalKernel.Bridge.constructProof x0 x2 x3.index).leaf ∧
-                x3.siblings = (LegalKernel.Bridge.constructProof x0 x2 x3.index).siblings
 ```
 
 ## LegalKernel.FaultProof.smtRoot_perm
@@ -1440,6 +1410,84 @@ status: approved
                               (LegalKernel.Runtime.runList x2 x6 x7 x8)) then
                       LegalKernel.FaultProof.Verdict.upheld
                     else LegalKernel.FaultProof.Verdict.refuted
+```
+
+## LegalKernel.FaultProof.withdrawal_claim_sound
+status: approved
+```lean
+∀ {x0 : ByteArray → ByteArray},
+  LegalKernel.Bridge.Hash32 x0 →
+    ∀ (x2 : LegalKernel.Authority.ExtendedState) (x3 : LegalKernel.Bridge.PendingWithdrawal)
+      (x4 : LegalKernel.FaultProof.SmtMultiProof),
+      LegalKernel.FaultProof.StateCellsWellFormed x2 →
+        LegalKernel.FaultProof.ExtendedState.CanonicalBounds x2 →
+          LegalKernel.FaultProof.WithdrawalFits x3 →
+            LegalKernel.Bridge.CollisionFreeOn
+                (LegalKernel.FaultProof.withdrawalPreimages x0 x2 x3 x4)
+                (LegalKernel.FaultProof.cutHash x0) →
+              LegalKernel.FaultProof.withdrawalOpens x0
+                    (LegalKernel.FaultProof.commitExtendedStateWith x0 x2) x3 x4 =
+                  Bool.true →
+                x2.bridge.pending[x3.wdId]? = Option.some x3
+```
+
+## LegalKernel.FaultProof.withdrawal_claim_complete
+status: approved
+```lean
+∀ {x0 : ByteArray → ByteArray},
+  LegalKernel.Bridge.Hash32 x0 →
+    ∀ (x2 : LegalKernel.Authority.ExtendedState) (x3 : LegalKernel.Bridge.PendingWithdrawal),
+      LegalKernel.FaultProof.StateCellsWellFormed x2 →
+        x3.wdId < 256 ^ 8 →
+          LegalKernel.Bridge.CollisionFreeOn
+              (List.map LegalKernel.FaultProof.cellKeyPreimage
+                (LegalKernel.FaultProof.withdrawalCells x2 x3))
+              x0 →
+            x2.bridge.pending[x3.wdId]? = Option.some x3 →
+              LegalKernel.FaultProof.withdrawalOpens x0
+                  (LegalKernel.FaultProof.commitExtendedStateWith x0 x2) x3
+                  (LegalKernel.FaultProof.proveStateCells x0 x2
+                    [LegalKernel.FaultProof.CellTag.bridgePending x3.wdId]) =
+                Bool.true
+```
+
+## LegalKernel.FaultProof.PayoutBook.withdrawal_paid_once
+status: approved
+```lean
+∀ {x0 : ByteArray → ByteArray} {x1 : LegalKernel.Authority.ExtendedState}
+  (x2 : List LegalKernel.FaultProof.PayoutBook.Call),
+  (∀ (x3 : LegalKernel.FaultProof.PayoutBook.Call),
+      x3 ∈ x2 → LegalKernel.FaultProof.PayoutBook.Call.OfLedger x0 x1 x3) →
+    (List.map (fun x4 => x4.wd.wdId) (LegalKernel.FaultProof.PayoutBook.run x0 { } x2).paid).Nodup ∧
+      ∀ (x4 : LegalKernel.FaultProof.Payout),
+        x4 ∈ (LegalKernel.FaultProof.PayoutBook.run x0 { } x2).paid →
+          x1.bridge.pending[x4.wd.wdId]? = Option.some x4.wd ∧
+            x4.to = (LegalKernel.FaultProof.PayoutBook.run x0 { } x2).ownerOf x4.wd
+```
+
+## LegalKernel.FaultProof.PayoutBook.sale_price_fair
+status: approved
+```lean
+∀ (x0 : ByteArray → ByteArray) (x1 : List LegalKernel.FaultProof.PayoutBook.Call)
+  (x2 : LegalKernel.FaultProof.Sale),
+  x2 ∈ (LegalKernel.FaultProof.PayoutBook.run x0 { } x1).sold →
+    x2.wd.amount ≤ x2.price + x2.wd.maxFee
+```
+
+## LegalKernel.FaultProof.PayoutBook.sale_leaves_escrow
+status: approved
+```lean
+∀ {x0 : ByteArray → ByteArray} {x1 : LegalKernel.Authority.ExtendedState}
+  (x2 : List LegalKernel.FaultProof.PayoutBook.Call),
+  (∀ (x3 : LegalKernel.FaultProof.PayoutBook.Call),
+      x3 ∈ x2 → LegalKernel.FaultProof.PayoutBook.Call.OfLedger x0 x1 x3) →
+    List.map (fun x4 => x4.wd) (LegalKernel.FaultProof.PayoutBook.run x0 { } x2).paid =
+        List.map (fun x4 => x4.wd)
+          (LegalKernel.FaultProof.PayoutBook.run x0 { }
+              (List.filter (fun x4 => !x4.isBuy) x2)).paid ∧
+      ∀ (x4 : LegalKernel.ResourceId),
+        (LegalKernel.FaultProof.PayoutBook.run x0 { } x2).paidOut x4 ≤
+          LegalKernel.Bridge.totalWithdrawn x1 x4
 ```
 
 ## LegalKernel.FaultProof.ClaimChain.settled_root_true

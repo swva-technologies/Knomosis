@@ -14,9 +14,9 @@ import {IKnomosisClaimChain} from "src/interfaces/IKnomosisClaimChain.sol";
 import {ISequencerSeats} from "src/interfaces/ISequencerSeats.sol";
 import {KnomosisStepVMRoot} from "src/contracts/KnomosisStepVMRoot.sol";
 import {StepWrites} from "src/lib/StepWrites.sol";
-import {SmtVerifier} from "src/lib/SmtVerifier.sol";
 import {StepVMRootProbeHarness} from "test/utils/StepVMRootProbeHarness.sol";
-import {WithdrawalFlowHarness} from "test/utils/WithdrawalFlowHarness.sol";
+import {SmtMultiVerifier} from "src/lib/SmtMultiVerifier.sol";
+import {SettledWithdrawal} from "test/utils/SettledWithdrawal.sol";
 import {MockBoldOz} from "test/utils/MockBoldOz.sol";
 import {MockLiquityV2TroveManager} from "test/utils/MockLiquityV2.sol";
 import {OpenChain} from "./utils/OpenChain.sol";
@@ -82,16 +82,15 @@ contract InactiveMigration {
 ///            `<name>.calldata_gas` — the exact EIP-2028 intrinsic
 ///            calldata cost (16/non-zero byte, 4/zero byte) of the
 ///            canonical calldata it sent — as a breakdown of the total.
-///            This matters: a `withdrawWithProof` carries a ~2.7 kB SMT
-///            proof whose calldata cost (~37.9k) dwarfs the "few
-///            hundred gas" of the small-call operations.
+///            This matters: a `withdrawWithProof` carries a proof of
+///            about 1.3 kB, and the small calls next to nothing.
 ///         3. NO fuzz / invariant tests — every benchmark is a fixed
 ///            scenario, so the recorded values are byte-stable for the
 ///            pinned (forge 1.7.1, solc 0.8.20, foundry.toml) toolchain.
 ///         4. Scenario state is staged entirely in `setUp`; scenarios
 ///            needing different pre-staged state (circuit already closed,
 ///            a Liquity branch in shutdown, a migration-wired bridge, a
-///            finalised withdrawal root) live in separate contracts below.
+///            settled withdrawal) live in separate contracts below.
 ///            Companion `test_sanity_*` tests pin every scenario
 ///            assumption AND every benchmarked operation's effects, so a
 ///            `setUp` refactor cannot silently change what is measured.
@@ -125,17 +124,9 @@ abstract contract BenchmarkGasV1_3Base is Test, BoldTestSupport {
     address internal constant BOLD_ADMIN = address(0xAD814);
     address internal constant AMM_DR = address(0xA33D6);
 
-    /// @dev Attestor key — the withdrawal benchmarks sign a state-root
-    ///      attestation.  The address is `vm.addr(ATTESTOR_PK)`.
-    uint256 internal constant ATTESTOR_PK = 0xA77E5709;
-
     /// @dev Mirrors of `RESOURCE_ID_NATIVE_ETH` / `RESOURCE_ID_BOLD`.
     uint64 internal constant NATIVE_ETH = 0;
     uint64 internal constant BOLD_RID = 1;
-
-    /// @dev Mirror of the bridge's `disputeWindowBlocks` constructor arg
-    ///      below; the withdrawal scenario rolls past it to finalise.
-    uint64 internal constant DISPUTE_WINDOW_BLOCKS = 100;
 
     /// @dev Benchmark deployment parameters.  `SEED_RATIO_BPS = 3000`
     ///      is the production-recommended starting AMM seed ratio
@@ -250,11 +241,11 @@ abstract contract BenchmarkGasV1_3Base is Test, BoldTestSupport {
         return new KnomosisBridge(
             KnomosisBridge.ConstructorArgs({
                 knomosisVersionTag: keccak256("knomosis-gas-benchmark-v1_3"),
-                attestor: vm.addr(ATTESTOR_PK),
+                attestor: address(0xA77E57),
                 disputeVerifier: address(0xDEAD),
                 sequencerStake: address(0xBEEF),
                 migration: migration_,
-                disputeWindowBlocks: DISPUTE_WINDOW_BLOCKS,
+                disputeWindowBlocks: 100,
                 maxRedemptionWindowBlocks: 50,
                 maxAttestationStaleBlocks: 200,
                 cooldownBlocks: 50,
@@ -802,171 +793,96 @@ contract BenchmarkGasV1_3AutoTriggerNoShutdownTest is BenchmarkGasV1_3Base {
 }
 
 /// @title BenchmarkGasV1_3WithdrawalsTest
-/// @notice GP.11.9 — the `withdrawWithProof` exit legs, completing the
-///         round-trip cost picture (deposit rows alone are half the
-///         user's bridging UX).  Scenario: alice deposited on both legs;
-///         two single-leaf withdrawal trees are attested, submitted, and
-///         finalised in `setUp` (the dispute window is rolled past), so
-///         each benchmark measures exactly one redemption.
-///
-/// @dev    Proof-shape realism: `SmtVerifier.recomputeRoot` ALWAYS walks
-///         all 64 levels over 64 supplied siblings (default-hash bytes
-///         for empty subtrees are the same 32-byte size as populated
-///         hashes), so verification gas is essentially independent of
-///         tree population and the canonical single-leaf proof is
-///         representative.  What DOES distinguish withdrawals from the
-///         other rows is calldata: the ~2.7 kB proof blob costs ~30-45k
-///         intrinsic calldata gas, captured exactly by the recorded
-///         `.calldata_gas` companion entry.
-contract BenchmarkGasV1_3WithdrawalsTest is BenchmarkGasV1_3Base, WithdrawalFlowHarness {
-    /// @dev Depositor AND withdrawal recipient (the round-trip user).
+/// @notice What `buyWithdrawal` costs a buyer, and `withdrawWithProof` whoever
+///         has a withdrawal paid, in ETH and in BOLD.  The proof is one from a
+///         state of about sixteen million cells: a cell there shares its way to
+///         the root with others for 24 levels.  The recipient holds some of each
+///         already, and earlier withdrawals of the same 256 are paid.
+contract BenchmarkGasV1_3WithdrawalsTest is BenchmarkGasV1_3Base, SettledWithdrawal {
     address internal alice = address(0xA11);
+    address internal constant BUYER = address(0xB1);
 
-    uint256 internal constant ETH_WITHDRAW_AMOUNT = 0.5 ether;
-    /// @dev 5 BOLD.  Leaf amounts are CBE uint64, so any single leaf is
-    ///      bounded by ~18.4e18 wei units; 5e18 fits comfortably.
-    uint256 internal constant BOLD_WITHDRAW_AMOUNT = 5 ether;
+    uint256 internal constant ETH_AMOUNT = 0.5 ether;
+    uint256 internal constant BOLD_AMOUNT = 5 ether;
+    uint256 internal constant SIBLINGS = 24;
 
-    uint64 internal constant ETH_ROOT_LOG_INDEX = 1;
-    uint64 internal constant BOLD_ROOT_LOG_INDEX = 2;
-
-    bytes internal ethLeaf;
-    bytes internal ethProof;
-    bytes internal boldLeaf;
-    bytes internal boldProof;
+    uint256 internal ethPeriod;
+    KnomosisBridge.PendingWithdrawal internal ethWithdrawal;
+    SmtMultiVerifier.Proof internal ethProof;
+    uint256 internal boldPeriod;
+    KnomosisBridge.PendingWithdrawal internal boldWithdrawal;
+    SmtMultiVerifier.Proof internal boldProof;
 
     function setUp() public {
         _etchMocks();
         bridge = _deployBridge(address(0));
-
-        // Round-trip staging: alice deposits on both legs, so the bridge
-        // escrow covers the withdrawals, the TVL counters are non-zero,
-        // and alice (the recipient) holds residual balances of both
-        // assets — her balance writes stay in the typical non-zero ->
-        // non-zero shape.
         vm.deal(alice, 1000 ether);
         vm.prank(alice);
         bridge.depositETHWithFee{value: 2 ether}(2 ether, BENCH_FEE_BPS);
         _mintApprove(bridge, alice, 100 ether);
         vm.prank(alice);
         bridge.depositERC20(BOLD_RID, IERC20(BOLD), 100 ether, 0);
-        // Residual BOLD so the recipient's balance write on redemption is
-        // the typical non-zero -> non-zero shape.
         MockBoldOz(BOLD).mint(alice, 50 ether);
 
-        // One single-leaf withdrawal tree per leg, each attested under
-        // its own (monotonic) logIndexHigh, then finalised by rolling
-        // past the dispute window.
-        bytes[] memory siblings = SmtVerifier.emptyProofSiblings();
-
-        // forge-lint: disable-next-line(unsafe-typecast)
-        ethLeaf = _encodeWithdrawalLeaf(NATIVE_ETH, alice, uint64(ETH_WITHDRAW_AMOUNT), 7, 0);
-        bytes32 ethRoot = SmtVerifier.recomputeRoot(0, ethLeaf, siblings);
-        bridge.submitStateRoot(
-            ethRoot, ETH_ROOT_LOG_INDEX, _signStateRoot(ethRoot, ETH_ROOT_LOG_INDEX)
-        );
-        ethProof = _encodeWithdrawalProof(ethLeaf, 0, siblings);
-
-        // forge-lint: disable-next-line(unsafe-typecast)
-        boldLeaf = _encodeWithdrawalLeaf(BOLD_RID, alice, uint64(BOLD_WITHDRAW_AMOUNT), 7, 0);
-        bytes32 boldRoot = SmtVerifier.recomputeRoot(0, boldLeaf, siblings);
-        bridge.submitStateRoot(
-            boldRoot, BOLD_ROOT_LOG_INDEX, _signStateRoot(boldRoot, BOLD_ROOT_LOG_INDEX)
-        );
-        boldProof = _encodeWithdrawalProof(boldLeaf, 0, siblings);
-
-        vm.roll(vm.getBlockNumber() + DISPUTE_WINDOW_BLOCKS);
+        _withdraw(bridge, NATIVE_ETH, alice, 1);
+        (ethPeriod, ethWithdrawal, ethProof) =
+            _settleWithdrawal(bridge, NATIVE_ETH, alice, ETH_AMOUNT, SIBLINGS);
+        (boldPeriod, boldWithdrawal, boldProof) =
+            _settleWithdrawal(bridge, BOLD_RID, alice, BOLD_AMOUNT, SIBLINGS);
     }
 
-    /// @notice `withdrawWithProof`, native-ETH leg (canonical 64-sibling
-    ///         proof; recipient already funded).
     function test_gas_withdrawWithProof_eth() public {
-        _bench(
-            "withdrawWithProof_eth",
-            alice,
-            address(bridge),
-            0,
-            abi.encodeCall(bridge.withdrawWithProof, (ETH_ROOT_LOG_INDEX, ethProof, ethLeaf)),
-            true
-        );
+        _bench("withdrawWithProof_eth", alice, address(bridge), 0, _ethCall(), true);
     }
 
-    /// @notice `withdrawWithProof`, BOLD leg (canonical 64-sibling proof;
-    ///         recipient holds a residual BOLD balance).
     function test_gas_withdrawWithProof_bold() public {
-        _bench(
-            "withdrawWithProof_bold",
-            alice,
-            address(bridge),
-            0,
-            abi.encodeCall(bridge.withdrawWithProof, (BOLD_ROOT_LOG_INDEX, boldProof, boldLeaf)),
-            true
-        );
+        _bench("withdrawWithProof_bold", alice, address(bridge), 0, _boldCall(), true);
     }
 
-    /// @notice Pins the staged withdrawal scenario: finalised roots, the
-    ///         canonical proof-blob size, unredeemed leaves, and the
-    ///         recipient's non-zero balances.
-    function test_sanity_withdrawalScenarioAssumptions() public view {
-        assertTrue(bridge.isStateRootFinalised(ETH_ROOT_LOG_INDEX), "ETH root finalised");
-        assertTrue(bridge.isStateRootFinalised(BOLD_ROOT_LOG_INDEX), "BOLD root finalised");
-        assertFalse(bridge.withdrawalLeafRedeemed(keccak256(ethLeaf)), "ETH leaf unredeemed");
-        assertFalse(bridge.withdrawalLeafRedeemed(keccak256(boldLeaf)), "BOLD leaf unredeemed");
-        // Canonical proof-blob size: cbeBytes(89-byte leaf) = 98, cbeUint
-        // index = 9, array head = 9, 64 x cbeBytes(32-byte sibling) = 64
-        // x 41 = 2624; total 2740 bytes.  Pins the proof shape the
-        // benchmark's ~2.7 kB calldata figure rests on.  The leaf has
-        // grown three times: 56 -> 64 with C-1 (uint head -> 17-byte
-        // amount head), 64 -> 80 closing C-3 (17 -> 33 bytes, the EVM
-        // word), and 80 -> 89 adding `wdId` — the id the L1 binds the
-        // proof index to, without which the tree position was checked
-        // against `l2LogIndex` and no honest proof verified.
-        assertEq(ethProof.length, 2740, "canonical proof blob is 2740 bytes");
-        assertEq(boldProof.length, 2740, "canonical proof blob is 2740 bytes");
-        assertEq(ethLeaf.length, 89, "canonical leaf blob is 89 bytes");
-        assertGt(alice.balance, 0, "recipient already funded with ETH");
-        assertGt(MockBoldOz(BOLD).balanceOf(alice), 0, "recipient holds residual BOLD");
+    function test_gas_buyWithdrawal_eth() public {
+        bytes memory call_ = _buyCall(ethWithdrawal);
+        _bench("buyWithdrawal_eth", BUYER, address(bridge), ETH_AMOUNT, call_, true);
     }
 
-    /// @notice The benchmarked redemptions actually pay out, decrement
-    ///         the TVL counters, mark the leaf redeemed, and reject a
-    ///         double redemption.
+    function test_gas_buyWithdrawal_bold() public {
+        _mintApprove(bridge, BUYER, 2 * BOLD_AMOUNT);
+        bytes memory call_ = _buyCall(boldWithdrawal);
+        _bench("buyWithdrawal_bold", BUYER, address(bridge), 0, call_, true);
+    }
+
+    /// @dev Buy for nothing, an hour after the turn closed.
+    function _buyCall(KnomosisBridge.PendingWithdrawal memory wd) internal returns (bytes memory) {
+        vm.deal(BUYER, 1 ether);
+        vm.roll(355);
+        return abi.encodeCall(bridge.buyWithdrawal, (wd, 0, 354, blockhash(354)));
+    }
+
+    function _ethCall() internal view returns (bytes memory) {
+        return abi.encodeCall(bridge.withdrawWithProof, (ethPeriod, ethWithdrawal, ethProof));
+    }
+
+    function _boldCall() internal view returns (bytes memory) {
+        return abi.encodeCall(bridge.withdrawWithProof, (boldPeriod, boldWithdrawal, boldProof));
+    }
+
+    /// @notice The measured calls pay.
     function test_sanity_withdrawalEffects() public {
-        uint256 tvlBefore = bridge.totalLockedValue();
-        uint256 ethBefore = alice.balance;
-        vm.prank(alice);
-        bridge.withdrawWithProof(ETH_ROOT_LOG_INDEX, ethProof, ethLeaf);
-        assertEq(alice.balance, ethBefore + ETH_WITHDRAW_AMOUNT, "ETH paid out");
-        assertEq(bridge.totalLockedValue(), tvlBefore - ETH_WITHDRAW_AMOUNT, "TVL decremented");
-        assertTrue(bridge.withdrawalLeafRedeemed(keccak256(ethLeaf)), "ETH leaf marked redeemed");
+        (uint256 locked, uint256 lockedBold) =
+            (bridge.totalLockedValue(), bridge.boldTotalLockedValue());
+        (uint256 eth, uint256 bold) = (alice.balance, MockBoldOz(BOLD).balanceOf(alice));
+        assertGt(eth, 0, "recipient already holds ETH");
+        assertGt(bold, 0, "recipient already holds BOLD");
 
-        uint256 boldTvlBefore = bridge.boldTotalLockedValue();
-        uint256 boldBefore = MockBoldOz(BOLD).balanceOf(alice);
-        vm.prank(alice);
-        bridge.withdrawWithProof(BOLD_ROOT_LOG_INDEX, boldProof, boldLeaf);
-        assertEq(
-            MockBoldOz(BOLD).balanceOf(alice), boldBefore + BOLD_WITHDRAW_AMOUNT, "BOLD paid out"
-        );
-        assertEq(
-            bridge.boldTotalLockedValue(),
-            boldTvlBefore - BOLD_WITHDRAW_AMOUNT,
-            "per-BOLD TVL decremented"
-        );
+        bridge.withdrawWithProof(ethPeriod, ethWithdrawal, ethProof);
+        assertEq(alice.balance, eth + ETH_AMOUNT, "ETH paid out");
+        assertEq(bridge.totalLockedValue(), locked - ETH_AMOUNT, "TVL");
+        assertEq(bridge.boldTotalLockedValue(), lockedBold, "BOLD TVL");
+        assertTrue(bridge.isRedeemed(ethWithdrawal.wdId), "marked");
+        assertFalse(bridge.isRedeemed(boldWithdrawal.wdId), "the other is not");
 
-        vm.expectRevert(KnomosisBridge.AlreadyRedeemed.selector);
-        vm.prank(alice);
-        bridge.withdrawWithProof(ETH_ROOT_LOG_INDEX, ethProof, ethLeaf);
-    }
-
-    // ------------------------------------------------------------------
-    // Withdrawal-flow helpers (CBE + EIP-712; mirror the canonical
-    // encodings used by `BoldCircuitBreaker.t.sol`'s end-to-end tests)
-    // ------------------------------------------------------------------
-
-    /// @dev Thin per-suite delegate: the CBE + EIP-712 machinery lives
-    ///      in the shared `WithdrawalFlowHarness`.
-    function _signStateRoot(bytes32 root, uint64 idx) internal view returns (bytes memory) {
-        return _signStateRootAs(ATTESTOR_PK, bridge, root, idx);
+        bridge.withdrawWithProof(boldPeriod, boldWithdrawal, boldProof);
+        assertEq(MockBoldOz(BOLD).balanceOf(alice), bold + BOLD_AMOUNT, "BOLD paid out");
+        assertEq(bridge.boldTotalLockedValue(), lockedBold - BOLD_AMOUNT, "BOLD TVL");
     }
 }
 
@@ -1228,6 +1144,10 @@ contract BenchmarkGasV1_3InboxTest is BenchmarkGasV1_3Base, IKnomosisClaimChain,
 
     function paused(uint256) external pure returns (bool) {
         return false;
+    }
+
+    function confirmedStateRoot(uint256) external pure returns (bytes32) {
+        return 0;
     }
 
     function holder(uint256, uint256) external pure returns (address) {

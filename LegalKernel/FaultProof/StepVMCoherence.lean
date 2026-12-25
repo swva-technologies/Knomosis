@@ -130,7 +130,7 @@ def actionKindByte : Action → UInt8
   | .distributeOthers _ _ _        => 6
   | .proportionalDilute _ _ _      => 7
   | .deposit _ _ _ _               => 13
-  | .withdraw _ _ _ _              => 14
+  | .withdraw _ _ _ _ _              => 14
   | .declareLocalPolicy _          => 15
   | .revokeLocalPolicy             => 16
   | .depositWithFee _ _ _ _ _  => 19
@@ -201,9 +201,9 @@ def actionFieldsForL1 : Action → ByteArray
   | .deposit r recipient amount depositId =>
       uint64BE r.toNat ++ uint64BE recipient.toNat ++
       uint256BE amount ++ uint64BE depositId
-  | .withdraw r sender amount recipientL1 =>
+  | .withdraw r sender amount recipientL1 maxFee =>
       uint64BE r.toNat ++ uint64BE sender.toNat ++
-      uint256BE amount ++ Bridge.EthAddress.toBytes recipientL1
+      uint256BE amount ++ Bridge.EthAddress.toBytes recipientL1 ++ uint256BE maxFee
   -- Opaque variants: use Lean's CBE encoding (the L1 step VM only
   -- hashes the bytes; structure is internal to both sides).
   | .declareLocalPolicy policy =>

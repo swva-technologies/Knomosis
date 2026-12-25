@@ -16,7 +16,8 @@ One process holds the runtime state, the log and the states kept along it
 the log follow what L1 has of a turn (`Runtime.Follow`), or one of the log
 questions of `Runtime.LogQuery`, or give a reader the events of the next entries
 (`Runtime.EventStream`), or a watcher what it needs to judge a claim
-(`Runtime.Disputed`).  An action can be submitted once the
+(`Runtime.Disputed`), or the owner of a withdrawal what L1 pays it for,
+or a buyer which ones there are (`Runtime.Withdrawal`).  An action can be submitted once the
 turn's entries from L1's inbox are in the log, because it goes behind
 them.  An action takes the time its written cells take,
 whatever the length of the log.
@@ -27,7 +28,9 @@ the log keeps that for a restart.
 
 At each multiple of `keptInterval` the server also saves a snapshot next
 to the log, on a thread of its own.  A restart replays from it, so the
-log's length costs a restart only the reading of the file.  The snapshot
+log's length costs a restart only the reading of the file.  Another one stays
+where the last settled claims end, a week back, for the questions about the
+states since.  A snapshot
 is the operator's own file, like the log's settings: the server takes one
 only if its state has the root the log records at that point, and only if
 an entry follows it, whose replay then checks the deployment id and the
@@ -46,6 +49,7 @@ import LegalKernel.Runtime.LogQuery
 import LegalKernel.Runtime.Loop
 import LegalKernel.Runtime.Posting
 import LegalKernel.Runtime.Relay
+import LegalKernel.Runtime.Withdrawal
 
 namespace LegalKernel
 namespace Runtime
@@ -109,9 +113,15 @@ inductive Request where
   /-- Kind 12: what a refutation of a segment of `turn` shows of the state,
       whose list is `list`. -/
   | steps (turn segment : Nat) (list : List (Nat × ReadEntry))
-  /-- Kind 13: L1 has settled the claims of every turn before `turn`, so
-      nobody will ask for `steps` of them. -/
-  | forget (turn : Nat)
+  /-- Kind 13: L1 has settled the claims of the first `periods` periods, so
+      nobody will ask for `steps` of them, and it pays the withdrawals in the
+      state after them. -/
+  | confirmed (periods : Nat)
+  /-- Kind 14: the call that has L1 pay the withdrawal `id`. -/
+  | withdrawal (id : Bridge.WithdrawalId)
+  /-- Kind 15: the withdrawals from number `first` on that are in settled
+      turns, as L1 takes them and in hex, at most `recordsAtOnce`. -/
+  | made (first : Bridge.WithdrawalId)
   deriving DecidableEq
 
 /-- The bytes of a posted slot's field elements. -/
@@ -244,7 +254,9 @@ def Request.decode (frame : ByteArray) : Option Request :=
       if frame.size < 41 ∨ Bridge.horizonTurns < arg 1 then none
       else .relay (arg 0) (arg 1) fees <$> readActions frame frame.size 0 41
     | 11, 8 => some (.roots (arg 0))
-    | 13, 8 => some (.forget (arg 0))
+    | 13, 8 => some (.confirmed (arg 0))
+    | 14, 8 => some (.withdrawal (arg 0))
+    | 15, 8 => some (.made (arg 0))
     | _, _ => none
 
 /-- What a request came to.  The status bytes of a submission are the
@@ -307,11 +319,14 @@ def keptInterval : Nat := 256
 def snapshotPath (logPath : System.FilePath) : System.FilePath :=
   logPath.toString ++ ".snapshot"
 
-/-- Replace the snapshot file, whole or not at all, by the state `cs` after
+/-- The snapshot file that stays where the last settled claims end. -/
+def confirmedPath (logPath : System.FilePath) : System.FilePath :=
+  logPath.toString ++ ".confirmed"
+
+/-- Replace a snapshot file, whole or not at all, by the state `cs` after
     the first `count` entries, the last of which hashes to `seedHash`. -/
-@[noinline] def replaceSnapshot (logPath : System.FilePath) (cs : CommittedState)
+@[noinline] def replaceSnapshot (path : System.FilePath) (cs : CommittedState)
     (seedHash : ContentHash) (count : Nat) : IO Unit := do
-  let path := snapshotPath logPath
   let partly : System.FilePath := path.toString ++ ".partial"
   saveSnapshot partly (takeSnapshot cs seedHash count)
   IO.FS.rename partly path
@@ -336,19 +351,18 @@ def usableSnapshot (entries : Array LogEntry) (interval : Nat) (snap : Snapshot)
   | .ok (cs, _, _) => return (idx / interval, cs)
   | .error e => throw s!"{repr e}"
 
-/-- The history of a log just read, seeded with the snapshot next to it
-    when there is a usable one. -/
+/-- The history of a log just read, seeded with the snapshots next to it that
+    are usable. -/
 def loadHistory (genesis : ExtendedState) (logPath : System.FilePath)
     (entries : Array LogEntry) (interval : Nat) : IO History := do
-  let fresh : History := { genesis, interval, entries }
-  if ! (← (snapshotPath logPath).pathExists) then
-    return fresh
-  let read ← loadSnapshot (snapshotPath logPath)
-  match (read.mapError fun e => s!"{repr e}") >>= usableSnapshot entries interval with
-  | .ok (j, cs) => return { fresh with kept := fresh.kept.insert j cs }
-  | .error why =>
-    IO.eprintln s!"warning: snapshot ignored, replaying from genesis: {why}"
-    return fresh
+  let mut kept := {}
+  for path in [confirmedPath logPath, snapshotPath logPath] do
+    if ← path.pathExists then
+      let read ← loadSnapshot path
+      match (read.mapError fun e => s!"{repr e}") >>= usableSnapshot entries interval with
+      | .ok (j, cs) => kept := kept.insert j cs
+      | .error why => IO.eprintln s!"warning: {path} ignored: {why}"
+  return { genesis, interval, entries, kept }
 
 /-! ## What is settled -/
 
@@ -393,6 +407,9 @@ structure Server where
   turn    : Nat
   /-- The first turn that is not settled.  It is never after `turn`. -/
   settled : Nat
+  /-- How many periods have settled claims, as far as L1 has said, and the
+      state after them. -/
+  confirmed : Option (Nat × CommittedState) := none
   /-- Until when actions may be submitted into the turn before that one, in
       milliseconds of the monotonic clock. -/
   openTo  : Nat := 0
@@ -430,6 +447,19 @@ def openLog (cfg : RuntimeConfig) (genesis : ExtendedState) (logPath : System.Fi
       let turn := max settled ((entries.back?.elim 0 (·.position)) / Governance.slotsPerTurn)
       return .ok { cfg, history, rs, turn, settled, lock }
 
+/-- Save a kept state of the log to `path`, once the last save is done. -/
+def startSave (sv : Server) (path : System.FilePath) (j : Nat) (cs : CommittedState) :
+    IO Server := do
+  let count := j * sv.history.interval
+  let seedHash := sv.history.prevHashAt count
+  -- `replaceSnapshot` takes the state, not the snapshot, and is not
+  -- inlined: the compiler would encode a snapshot named here before it
+  -- starts the task, and the action would wait for it.
+  let saving ← IO.bindTask sv.saving fun before => do
+    if let .error e := before then IO.eprintln s!"warning: snapshot not saved: {e}"
+    IO.asTask (replaceSnapshot path cs seedHash count)
+  return { sv with saving }
+
 /-- Save the last kept state with an entry after it, unless it is saved or
     a save is going on. -/
 def saveKept (sv : Server) : IO Server := do
@@ -437,13 +467,7 @@ def saveKept (sv : Server) : IO Server := do
   let count := j * sv.history.interval
   if count = 0 ∨ count = sv.saved ∨ ! (← IO.hasFinished sv.saving) then return sv
   let some cs := sv.history.kept[j]? | return sv
-  if let .error e := sv.saving.get then
-    IO.eprintln s!"warning: snapshot not saved: {e}"
-  -- `replaceSnapshot` takes the state, not the snapshot, and is not
-  -- inlined: the compiler would encode a snapshot named here before it
-  -- starts the task, and the action would wait for it.
-  let saving ← IO.asTask (replaceSnapshot sv.rs.logPath cs (sv.history.prevHashAt count) count)
-  return { sv with saving, saved := count }
+  return { ← startSave sv (snapshotPath sv.rs.logPath) j cs with saved := count }
 
 /-- The sequence number of the log's last entry (docs/abi.md §11.1), 0 while
     it has none. -/
@@ -499,6 +523,24 @@ def settle (sv : Server) (turn : Nat) : IO (Server × Reply) := do
   IO.FS.rename partly path
   let sv := { sv with settled := turn }
   return (sv, standing sv)
+
+/-- L1 has settled the claims of the first `periods` periods: keep the state
+    that it pays withdrawals from, and drop those that only disputes asked for.
+    To say it again, or before the log has come so far, does nothing. -/
+def confirm (sv : Server) (periods : Nat) : IO (Server × Reply) := do
+  let turn := periods * Bridge.periodTurns
+  if periods = 0 ∨ sv.turn < turn ∨ sv.confirmed.any (periods ≤ ·.1) then
+    return (sv, standing sv)
+  let count := sv.history.countBefore (turn * Governance.slotsPerTurn)
+  match sv.history.stateAt sv.cfg count with
+  | .error e => return (sv, .text .refused s!"replay failed: {repr e}")
+  | .ok (cs, history) =>
+    let sv := { sv with history := history.forget count, confirmed := some (periods, cs) }
+    let j := count / history.interval
+    let sv ← match history.kept[j]? with
+      | some cs => startSave sv (confirmedPath sv.rs.logPath) j cs
+      | none => pure sv
+    return (sv, standing sv)
 
 /-- Take actions into `turn` for `lease` seconds more, if it is the newest. -/
 def renew (sv : Server) (turn lease : Nat) : IO Server := do
@@ -588,10 +630,16 @@ def handle (sv : Server) (frame : ByteArray) : IO (Server × Reply) := do
       return ({ sv with history }, .text .ok <|
         "\n".intercalate (HexFormat.bytesHex table :: lines))
     | .error e => return (sv, .text .refused s!"replay failed: {repr e}")
-  | some (.forget turn) =>
-    let count := sv.history.countBefore (turn * Governance.slotsPerTurn)
-    let sv := { sv with history := sv.history.forget count }
-    return (sv, standing sv)
+  | some (.confirmed periods) => confirm sv periods
+  | some (.withdrawal id) =>
+    let shown := sv.confirmed.bind fun (periods, cs) =>
+      (cs.withdrawal id).map fun (wd, proof) => withdrawalCall (periods - 1) wd proof
+    return (sv, match shown with
+      | some call => .text .ok (HexFormat.bytesHex call)
+      | none => .text .refused "not in a settled period")
+  | some (.made first) =>
+    let made := withdrawalsMade sv.rs.state.bridge first (sv.settled * Governance.slotsPerTurn)
+    return (sv, .text .ok (String.join (made.map (fun wd => HexFormat.bytesHex (withdrawalAbi wd).encode))))
   | some (.query q) =>
     match q.answer sv.cfg sv.history with
     | .ok (text, history) => return ({ sv with history }, .text .ok text)

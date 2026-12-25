@@ -81,9 +81,9 @@ theorem apply_admissible_with_eq_kernelCoreApply
     this is the same composition with the guarded call replaced by
     the total `kernelCoreApply` it equals. -/
 def productionApply (es : ExtendedState) (st : LedgerAction)
-    (l2LogIndex : Nat) : ExtendedState :=
+    (position : Nat) : ExtendedState :=
   let es' := kernelCoreApply es st
-  { es' with bridge := applyActionToBridgeState es.bridge st.action l2LogIndex }
+  { es' with bridge := applyActionToBridgeState es.bridge st.action position }
 
 /-- **The total core is faithful.**  Wherever the guarded production
     stepper is defined, it computes exactly `productionApply`.
@@ -94,10 +94,10 @@ def productionApply (es : ExtendedState) (st : LedgerAction)
 theorem apply_bridge_admissible_with_eq_productionApply
     (verify : PublicKey → ByteArray → Signature → Bool)
     (P : AuthorityPolicy) (deploymentId : ByteArray)
-    (es : ExtendedState) (st : LedgerAction) (l2LogIndex : Nat)
+    (es : ExtendedState) (st : LedgerAction) (position : Nat)
     (h : BridgeAdmissibleWith verify P deploymentId es st) :
-    apply_bridge_admissible_with verify P deploymentId es st l2LogIndex h =
-      productionApply es st l2LogIndex := by
+    apply_bridge_admissible_with verify P deploymentId es st position h =
+      productionApply es st position := by
   unfold apply_bridge_admissible_with productionApply
   rw [apply_admissible_with_eq_kernelCoreApply]
 
@@ -114,20 +114,20 @@ its own (`VerifierAdmission.lean`). -/
 
 /-- Whether the width gate, the top-up gate and the signer's limits pass,
     the signer can pay and the rooms agree. -/
-def stepGatesAdmit (es : ExtendedState) (st : LedgerAction) (l2LogIndex : Nat) : Bool :=
-  widthGate st es && topUpGate st.action st.signer es && limitsGate st (turnOf l2LogIndex) &&
+def stepGatesAdmit (es : ExtendedState) (st : LedgerAction) (position : Nat) : Bool :=
+  widthGate st es && topUpGate st.action st.signer es && limitsGate st (turnOf position) &&
     (nextBudgets st.terms st.action st.signer es.budgets).isSome &&
-    (nextGovernance (turnOf l2LogIndex) st.action st.signer es.governance).isSome
+    (nextGovernance (turnOf position) st.action st.signer es.governance).isSome
 
 /-- What the runtime's budget-aware entry point computes when it
     admits: the bridge-aware advance, the new budgets and the new rooms.
     Where the signer cannot pay, the budgets stay as they were; where the
     rooms refuse, so do they. -/
 def productionApplyBudget (es : ExtendedState) (st : LedgerAction)
-    (l2LogIndex : Nat) : ExtendedState :=
-  { productionApply es st l2LogIndex with
+    (position : Nat) : ExtendedState :=
+  { productionApply es st position with
       budgets := (nextBudgets st.terms st.action st.signer es.budgets).getD es.budgets
-      governance := (nextGovernance (turnOf l2LogIndex) st.action st.signer es.governance).getD
+      governance := (nextGovernance (turnOf position) st.action st.signer es.governance).getD
         es.governance }
 
 /-- **The budget-aware core is faithful.**  Wherever the guarded
@@ -141,24 +141,24 @@ def productionApplyBudget (es : ExtendedState) (st : LedgerAction)
 theorem apply_bridge_admissible_with_budget_eq
     (verify : PublicKey → ByteArray → Signature → Bool)
     (P : AuthorityPolicy) (d : ByteArray) (es : ExtendedState)
-    (st : LedgerAction) (l2LogIndex : Nat)
+    (st : LedgerAction) (position : Nat)
     (h : BridgeAdmissibleWith verify P d es st) :
-    apply_bridge_admissible_with_budget verify P d es st l2LogIndex h =
-      (if stepGatesAdmit es st l2LogIndex then
-         some (productionApplyBudget es st l2LogIndex)
+    apply_bridge_admissible_with_budget verify P d es st position h =
+      (if stepGatesAdmit es st position then
+         some (productionApplyBudget es st position)
        else none) := by
   unfold apply_bridge_admissible_with_budget stepGatesAdmit productionApplyBudget
   rw [apply_bridge_admissible_with_eq_productionApply]
-  cases widthGate st es && topUpGate st.action st.signer es && limitsGate st (turnOf l2LogIndex) <;>
+  cases widthGate st es && topUpGate st.action st.signer es && limitsGate st (turnOf position) <;>
     cases nextBudgets st.terms st.action st.signer es.budgets <;>
-    cases nextGovernance (turnOf l2LogIndex) st.action st.signer es.governance <;> rfl
+    cases nextGovernance (turnOf position) st.action st.signer es.governance <;> rfl
 
 /-- The bridge sub-state after one production advance: the bridge leg's
     effect, which the budget leg leaves alone. -/
 theorem productionApplyBudget_bridge
-    (es : ExtendedState) (st : LedgerAction) (l2LogIndex : Nat) :
-    (productionApplyBudget es st l2LogIndex).bridge
-      = applyActionToBridgeState es.bridge st.action l2LogIndex := rfl
+    (es : ExtendedState) (st : LedgerAction) (position : Nat) :
+    (productionApplyBudget es st position).bridge
+      = applyActionToBridgeState es.bridge st.action position := rfl
 
 /-! ## The adjudicated step -/
 
@@ -167,9 +167,9 @@ theorem productionApplyBudget_bridge
     as the runtime's refusal does.  This is the function the runtime
     computes when it accepts (`Runtime.runtimeStep_ok_eq`) and the one
     the terminal step adjudicates. -/
-def stepFunction (es : ExtendedState) (st : LedgerAction) (l2LogIndex : Nat) :
+def stepFunction (es : ExtendedState) (st : LedgerAction) (position : Nat) :
     ExtendedState :=
-  if widthGate st es then productionApplyBudget es st l2LogIndex else es
+  if widthGate st es then productionApplyBudget es st position else es
 
 /-- Where the width gate passes, the step is the production advance. -/
 theorem stepFunction_of_width {es : ExtendedState} {st : LedgerAction} {idx : Nat}

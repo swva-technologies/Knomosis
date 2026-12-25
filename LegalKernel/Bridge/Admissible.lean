@@ -84,18 +84,19 @@ and the counter is bumped. -/
     L2 balances, so for `.depositWithFee` it is
     `userAmount + poolAmount`: the seed is a part of `poolAmount`. -/
 def applyActionToBridgeState (bs : BridgeState) (action : Action)
-    (l2LogIndex : Nat) : BridgeState :=
+    (position : Nat) : BridgeState :=
   match action with
   | .deposit r _recipient amount d =>
     bs.markConsumed d { resource := r, amount := amount }
   | .depositWithFee _recipient userAmount poolAmount d _seedAmount =>
     bs.markConsumed d { resource := 0, amount := userAmount + poolAmount }
-  | .withdraw r _sender amount rcp =>
+  | .withdraw r _sender amount rcp maxFee =>
     bs.appendWithdrawal
       { resource    := r
         recipient   := rcp
         amount      := amount
-        l2LogIndex  := l2LogIndex
+        maxFee      := maxFee
+        position    := position
         -- `appendWithdrawal` overwrites this with the key it inserts
         -- at; naming the same value here keeps the record readable at
         -- the construction site rather than leaving a placeholder.
@@ -213,7 +214,7 @@ actions.  Non-bridge actions leave the bridge field unchanged
     `apply_admissible_with` on every field except `bridge`, which
     is updated via `applyActionToBridgeState`.
 
-    `l2LogIndex` is the logical position of this signed action in
+    `position` is the logical position of this signed action in
     the deployment's log.  The runtime layer (Phase 5) tracks it as
     `RuntimeState.logIndex`; for tests / unit-of-work proofs that
     don't need a meaningful index, callers pass `0`. -/
@@ -221,12 +222,12 @@ def apply_bridge_admissible_with
     (verify : PublicKey → ByteArray → Signature → Bool)
     (P : AuthorityPolicy) (deploymentId : ByteArray)
     (es : ExtendedState) (st : LedgerAction)
-    (l2LogIndex : Nat)
+    (position : Nat)
     (h : BridgeAdmissibleWith verify P deploymentId es st) :
     ExtendedState :=
   let es' := apply_admissible_with verify P deploymentId es st h.toAdmissibleWith
   { es' with bridge :=
-      applyActionToBridgeState es.bridge st.action l2LogIndex }
+      applyActionToBridgeState es.bridge st.action position }
 
 /-! ## The runtime entry: admission, bridge state and budget gate -/
 
@@ -236,19 +237,19 @@ def apply_bridge_admissible_with
     `apply_bridge_admissible_with` and stores the new budgets
     (`Authority.nextBudgets`) and rooms (`Authority.nextGovernance`).
 
-    `l2LogIndex` is where this action sits in the deployment's log.  A
+    `position` is where this action sits in the deployment's log.  A
     withdrawal records it, so L1 withdrawal proofs carry it too, and it
     fixes the turn votes are counted in. -/
 def apply_bridge_admissible_with_budget
     (verify : PublicKey → ByteArray → Signature → Bool)
     (P : AuthorityPolicy) (d : ByteArray) (es : ExtendedState)
-    (st : LedgerAction) (l2LogIndex : Nat)
+    (st : LedgerAction) (position : Nat)
     (h : BridgeAdmissibleWith verify P d es st) :
     Option ExtendedState :=
-  if widthGate st es && topUpGate st.action st.signer es && limitsGate st (turnOf l2LogIndex) then
+  if widthGate st es && topUpGate st.action st.signer es && limitsGate st (turnOf position) then
     (nextBudgets st.terms st.action st.signer es.budgets).bind fun budgets =>
-      (nextGovernance (turnOf l2LogIndex) st.action st.signer es.governance).map fun governance =>
-        { apply_bridge_admissible_with verify P d es st l2LogIndex h with
+      (nextGovernance (turnOf position) st.action st.signer es.governance).map fun governance =>
+        { apply_bridge_admissible_with verify P d es st position h with
             budgets := budgets, governance := governance }
   else none
 
@@ -333,8 +334,8 @@ theorem withdraw_bumps_nextWdId
     (st : LedgerAction) (idx : Nat)
     (h : BridgeAdmissibleWith verify P depId es st)
     (r : ResourceId) (sender : ActorId) (amount : Amount)
-    (rcp : EthAddress)
-    (heq : st.action = .withdraw r sender amount rcp) :
+    (rcp : EthAddress) (maxFee : Amount)
+    (heq : st.action = .withdraw r sender amount rcp maxFee) :
     (apply_bridge_admissible_with verify P depId es st idx h).bridge.nextWdId =
     es.bridge.nextWdId + 1 := by
   unfold apply_bridge_admissible_with

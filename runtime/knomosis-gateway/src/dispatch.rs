@@ -86,6 +86,9 @@ pub fn dispatch(route: &Route, state: &AppState, payload: &RequestPayload) -> Ro
         Route::Proposal { room, proposal } => with_index(state, |index| {
             crate::reads::rooms::proposal_view(index, *room, *proposal)
         }),
+        Route::Withdrawal { id } => {
+            crate::reads::withdrawals::withdrawal(state.config.events_addr, *id)
+        }
         Route::Pool { pool, resource } => with_index(state, |index| {
             crate::reads::pools::pool_view(index, *pool, *resource)
         }),

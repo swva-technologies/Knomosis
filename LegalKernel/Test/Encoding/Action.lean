@@ -191,11 +191,11 @@ def withdrawRT : TestCase := {
   name := "Action.withdraw roundtrip"
   body := do
     let rcp : LegalKernel.Bridge.EthAddress := ⟨123, by decide⟩
-    let a : Action := .withdraw 1 10 50 rcp
+    let a : Action := .withdraw 1 10 50 rcp 2
     match Encodable.decode (T := Action) (Encodable.encode a) with
     | .ok (a', _) =>
       match a' with
-      | .withdraw r sender amount rcp' =>
+      | .withdraw r sender amount rcp' maxFee' =>
         assertEq (1 : UInt64) r "decoded resource"
         assertEq (10 : UInt64) sender "decoded sender"
         assertEq (50 : Nat) amount "decoded amount"
@@ -221,7 +221,7 @@ def withdrawVsBurnBytes : TestCase := {
   name := "withdraw vs burn produce different bytes"
   body := do
     let bytes_wd := Encodable.encode (T := Action)
-      (.withdraw 1 10 50 LegalKernel.Bridge.EthAddress.zero)
+      (.withdraw 1 10 50 LegalKernel.Bridge.EthAddress.zero 2)
     let bytes_burn := Encodable.encode (T := Action) (.burn 1 10 50)
     if bytes_wd == bytes_burn then
       throw <| IO.userError "withdraw / burn encodings collided"
@@ -255,9 +255,9 @@ def withdrawHighBitDistinguishability : TestCase := {
     let _ := lowMask
     -- The encoded bytes MUST differ.
     let bytesA := Encodable.encode (T := Action)
-                    (.withdraw 1 10 50 addrA)
+                    (.withdraw 1 10 50 addrA 2)
     let bytesB := Encodable.encode (T := Action)
-                    (.withdraw 1 10 50 addrB)
+                    (.withdraw 1 10 50 addrB 2)
     if bytesA == bytesB then
       throw <| IO.userError
         "audit-2 regression: withdraw encodings collided on shared low 64 bits"
@@ -271,15 +271,16 @@ def withdrawHighBitRoundtrip : TestCase := {
     -- An EthAddress that requires more than 64 bits (high bits non-zero).
     let addr : LegalKernel.Bridge.EthAddress :=
       ⟨18446744073709551616 + 1, by decide⟩
-    let action : Action := .withdraw 1 10 50 addr
+    let action : Action := .withdraw 1 10 50 addr 2
     match Encodable.decode (T := Action) (Encodable.encode action) with
     | .ok (a', _) =>
       match a' with
-      | .withdraw r' sender' amount' rcp' =>
+      | .withdraw r' sender' amount' rcp' maxFee' =>
         assertEq (expected := (1 : UInt64)) (actual := r') "resource"
         assertEq (expected := (10 : UInt64)) (actual := sender') "sender"
         assertEq (expected := (50 : Nat)) (actual := amount') "amount"
         assertEq (expected := addr.val) (actual := rcp'.val) "rcp value"
+        assertEq (expected := (2 : Nat)) (actual := maxFee') "maxFee"
       | _ => throw <| IO.userError "wrong constructor"
     | .error _ => throw <| IO.userError "decode failed"
 }
@@ -510,7 +511,7 @@ def sampleActions : List Action :=
   , .distributeOthers 1 2 50
   , .proportionalDilute 1 2 100
   , .deposit 1 2 100 42
-  , .withdraw 1 2 100 sampleAddr
+  , .withdraw 1 2 100 sampleAddr 2
   , .declareLocalPolicy { clauses := [] }
   , .revokeLocalPolicy
   , .depositWithFee 10 50 50 42 20

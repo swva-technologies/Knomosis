@@ -121,8 +121,9 @@ fn sequencers_take_turns() {
     };
     let posted = |turn: u64, since: u64| {
         l1.mine_to((turn + 1) * TURN_BLOCKS + since);
-        wait_for("the turn is not posted", || inbox.slots(turn).unwrap() != 0);
-        assert_eq!(inbox.slots(turn).unwrap(), 1);
+        wait_for("the turn's one slot is not posted", || {
+            inbox.slots(turn).unwrap() == 1
+        });
     };
     let mut held = [0; 2];
     let mut posters = Vec::new();

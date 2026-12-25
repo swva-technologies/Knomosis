@@ -141,6 +141,7 @@ fn action(kind: u8, fields: &[u8]) -> Option<Action> {
             sender: f.id(),
             amount: f.amount(),
             recipient_l1: EthAddress::from_bytes(&f.take::<20>()).unwrap(),
+            max_fee: f.amount(),
         },
         16 => Action::RevokeLocalPolicy,
         19 => Action::DepositWithFee {

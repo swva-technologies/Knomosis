@@ -9,12 +9,13 @@
 //! over a log that is filled by hand.  The `--dev` profile and the tests
 //! follow it.
 
+use std::collections::BTreeMap;
 use std::net::{SocketAddr, TcpListener, TcpStream};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
 use std::thread::JoinHandle;
 use std::time::Duration;
 
-use knomosis_event_stream::{Frame, StreamError, Subscribe};
+use knomosis_event_stream::{Frame, Opening, StreamError};
 use knomosis_indexer::decoder::encode_event;
 use knomosis_indexer::event::Event;
 
@@ -27,6 +28,8 @@ struct Log {
     settled: u64,
     /// The open turn, and what an action costs in it.
     turn: Option<(u64, u64)>,
+    /// What L1 pays a withdrawal for, by its number.
+    withdrawals: BTreeMap<u64, Vec<u8>>,
     /// How often entries were taken back.
     backs: u64,
     /// Counts the changes.
@@ -53,7 +56,14 @@ impl Shared {
     }
 
     fn serve(&self, mut peer: &TcpStream) -> Result<(), StreamError> {
-        let mut at = Subscribe::read(&mut peer)?.from;
+        let mut at = match Opening::read(&mut peer)? {
+            Opening::Subscribe(subscribe) => subscribe.from,
+            Opening::Withdrawal { id } => {
+                let call = self.lock().withdrawals.get(&id).cloned();
+                let call = call.unwrap_or_default();
+                return Ok(Frame::Withdrawal { id, call }.write(&mut peer)?);
+            }
+        };
         let mut log = self.lock();
         // What the peer has past the final mark may not be in this log.
         let mut backs = (at <= log.settled).then_some(log.backs);
@@ -150,6 +160,13 @@ impl MockEvents {
     /// A turn is open, and an action costs `charge` in it.
     pub fn open(&self, turn: u64, charge: u64) -> &Self {
         self.shared.change(|log| log.turn = Some((turn, charge)));
+        self
+    }
+
+    /// A settled period has the withdrawal `id`, and L1 pays it for `call`.
+    pub fn withdrawal(&self, id: u64, call: &[u8]) -> &Self {
+        self.shared
+            .change(|log| _ = log.withdrawals.insert(id, call.to_vec()));
         self
     }
 

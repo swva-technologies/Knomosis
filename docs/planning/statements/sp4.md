@@ -28,6 +28,9 @@ AD.2a's admission check is written once over the final budget rule.
   SQ.8a and the three of DA.6d, as written.
 - **2026-12-24.**  The owner approved the two headline statements that BF.6b
   shortened (`headlines.md`), and AD.8's three, one of them new, as written.
+- **2026-12-24.**  The owner approved the two theorems of BF.1, the three of
+  WD.1, and the two headline statements that WD.1 changed (`headlines.md`), as
+  written.
 
 ## RX.9 and RX.10: prepaid budgets
 
@@ -708,3 +711,163 @@ theorem only_recorded_deposits_credited {cfg : RuntimeConfig} {T : PolicyTable}
 ```
 
 Gone: the same.
+
+## BF.1: a withdrawal is paid against a settled root
+
+L1 is given a record of a withdrawal, a period that has settled, and a proof.
+It pays if the record passes `withdrawalOpens` against that period's root, once
+for each number (`KnomosisBridge.withdrawWithProof`).
+
+```lean
+def withdrawalOpens (H : ByteArray → ByteArray) (root : StateCommit) (wd : PendingWithdrawal)
+    (p : SmtMultiProof) : Bool :=
+  verifyStateCell H root (.bridgePending wd.wdId) (withdrawalCellValue wd) p
+```
+
+`withdrawalCellValue wd` is what the state's cell holds once `wd` is pending.
+`WithdrawalFits wd` says that the amount and the highest fee are below `2^256`,
+and the position and the number below `2^64`: the ABI's own widths.  `settled_root_true` gives
+the other half, that a settled root is a root of the ledger.
+
+Retired with the second tree that only withdrawals had: `verifyProof_complete`,
+`verifyProof_sound`.
+
+### `withdrawal_claim_sound`
+status: approved · unit: BF.1 · headline
+
+```lean
+theorem withdrawal_claim_sound (hH : Hash32 H) (es : ExtendedState) (wd : PendingWithdrawal)
+    (p : SmtMultiProof) (h_wf : StateCellsWellFormed es)
+    (h_bounds : ExtendedState.CanonicalBounds es) (h_fits : WithdrawalFits wd)
+    (h_cf : CollisionFreeOn (withdrawalPreimages H es wd p) (cutHash H))
+    (h : withdrawalOpens H (commitExtendedStateWith H es) wd p = true) :
+    es.bridge.pending[wd.wdId]? = some wd
+```
+
+- **In words.**  A record that passes against a state's root is a withdrawal of
+  that state, field for field, whoever built the proof.
+- **Hypotheses.**  Every state the ledger reaches is well formed and within the
+  bounds (BD.3).  The hash has no collision among the strings that this one
+  check and this one state name.
+- **Witness.**  A state with one withdrawal, and its proof.
+- **Consumer.**  `KnomosisBridge.withdrawWithProof`, compared with
+  `withdrawalOpens` on `withdrawal_claim.json`.
+
+### `withdrawal_claim_complete`
+status: approved · unit: BF.1 · headline
+
+```lean
+theorem withdrawal_claim_complete (hH : Hash32 H) (es : ExtendedState) (wd : PendingWithdrawal)
+    (h_wf : StateCellsWellFormed es) (h_id : wd.wdId < 256 ^ 8)
+    (h_cf : CollisionFreeOn ((withdrawalCells es wd).map cellKeyPreimage) H)
+    (h : es.bridge.pending[wd.wdId]? = some wd) :
+    withdrawalOpens H (commitExtendedStateWith H es) wd
+      (proveStateCells H es [.bridgePending wd.wdId]) = true
+```
+
+- **In words.**  A pending withdrawal passes, by a proof that anybody can build
+  from the state.
+- **Witness.**  The same state.
+
+## WD.1: a withdrawal can be sold
+
+The bridge pays a withdrawal about a week after it was made.  Until then
+anybody may buy it on L1 (`KnomosisBridge.buyWithdrawal`): the buyer pays the
+recipient the amount less a fee, and the bridge later pays the buyer.
+`PayoutBook` (`LegalKernel/FaultProof/WithdrawalSale.lean`) is what the bridge
+keeps of that.
+
+```lean
+inductive Call where
+  | buy (wd : PendingWithdrawal) (buyer : EthAddress) (fee block seen : Nat) (onChain : Bool)
+  | collect (root : StateCommit) (wd : PendingWithdrawal) (proof : SmtMultiProof)
+
+def act (H : ByteArray → ByteArray) (b : PayoutBook) : Call → Option PayoutBook
+  | .buy wd buyer fee block seen onChain =>
+    if wd.recipient ≠ EthAddress.zero ∧ b.buyerOf wd = none ∧ ¬ b.isPaid wd.wdId ∧
+        onChain ∧ saleOpens wd ≤ seen + 1 ∧ (saleFee wd block).any (fee ≤ ·) then
+      some { b with sold := ⟨wd, buyer, wd.amount - fee⟩ :: b.sold }
+    else none
+  | .collect root wd proof =>
+    if wd.recipient ≠ EthAddress.zero ∧ ¬ b.isPaid wd.wdId ∧ withdrawalOpens H root wd proof then
+      some { b with paid := ⟨wd, b.ownerOf wd⟩ :: b.paid }
+    else none
+```
+
+`ownerOf wd` is the buyer of exactly this record, or its recipient if it has
+none.  `run H {} calls` is a run of calls from the start; a refused one changes
+nothing.  The one hypothesis is about payments, not about sales:
+
+```lean
+def Call.OfLedger (H : ByteArray → ByteArray) (es : ExtendedState) : Call → Prop
+  | .buy .. => True
+  | .collect root wd proof => withdrawalOpens H root wd proof = true →
+      es.bridge.pending[wd.wdId]? = some wd
+```
+
+It says that what the bridge accepts under a settled root is a withdrawal of
+the ledger.  `settled_root_true` and `withdrawal_claim_sound` give that, because
+no action removes a withdrawal.
+
+### What the reviewer is asked
+
+1. A buyer may buy a withdrawal that the ledger does not have.  The bridge
+   cannot tell yet, so that costs its buyer the price and changes nothing for
+   the true one: a sale is recorded under the whole record.
+2. The most a buyer may keep (`saleFee`) rises for 300 blocks from the closing
+   of the withdrawal's turn, to the smaller of `maxFee` and the amount, and
+   falls to nothing at the first block in which the period could settle.
+   From then on nothing is sold.
+3. The buyer names a block after which nothing could change the turn, and the
+   sale fails if this chain has another in its place.
+
+### `withdrawal_paid_once`
+status: approved · unit: WD.1 · headline
+
+```lean
+theorem withdrawal_paid_once (calls : List Call) (h : ∀ c ∈ calls, c.OfLedger H es) :
+    ((run H {} calls).paid.map (·.wd.wdId)).Nodup ∧
+      ∀ p ∈ (run H {} calls).paid,
+        es.bridge.pending[p.wd.wdId]? = some p.wd ∧ p.to = (run H {} calls).ownerOf p.wd
+```
+
+- **In words.**  Whatever is bought and collected, in whatever order, no number
+  is paid twice.  Every payment is for a withdrawal of the ledger, with its
+  amount, and went to its buyer, or to its recipient if nobody bought it.
+- **Witness.**  A withdrawal that is bought and then paid.
+- **Consumer.**  `KnomosisBridge`, compared with `act` on
+  `withdrawal_sale.json`; MV.3.
+
+### `sale_leaves_escrow`
+status: approved · unit: WD.1 · headline
+
+```lean
+theorem sale_leaves_escrow (calls : List Call) (h : ∀ c ∈ calls, c.OfLedger H es) :
+    (run H {} calls).paid.map (·.wd) =
+        (run H {} (calls.filter fun c => !c.isBuy)).paid.map (·.wd) ∧
+      ∀ r, (run H {} calls).paidOut r ≤ totalWithdrawn es r
+```
+
+- **In words.**  The bridge pays the same withdrawals as if nobody had bought
+  any, and no more of a resource than the ledger let go of.  With
+  `chain_solvent`, that is no more than was deposited.
+- **Witness.**  The same two calls.
+
+### `sale_price_fair`
+status: approved · unit: WD.1 · headline
+
+```lean
+theorem sale_price_fair (H : ByteArray → ByteArray) (calls : List Call) :
+    ∀ s ∈ (run H {} calls).sold, s.wd.amount ≤ s.price + s.wd.maxFee
+```
+
+- **In words.**  Every buyer paid the recipient at least the amount less the
+  highest fee that the withdrawal names.
+- **Witness.**  38 units paid for a withdrawal of 40 that names a fee of 2.
+
+### Headlines whose statement changed
+
+`PendingWithdrawal.encode_injective` and `BridgeState.encode_injective` say the
+same of the record with its new field: both gain the bound `maxFee < 256 ^ 32`
+for each withdrawal, beside the one on the amount.  `l2LogIndex` is now called
+`position`.

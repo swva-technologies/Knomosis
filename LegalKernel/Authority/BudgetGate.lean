@@ -251,7 +251,7 @@ def registeredKeyFits (action : Action) : Bool :=
 /-- The withdrawal counter still fits its 8-byte head after the bump. -/
 def withdrawalIdFits (action : Action) (nextWdId : Nat) : Bool :=
   match action with
-  | .withdraw _ _ _ _ => decide (nextWdId + 1 < 256 ^ 8)
+  | .withdraw _ _ _ _ _ => decide (nextWdId + 1 < 256 ^ 8)
   | _ => true
 
 /-- The width gate, from the values it reads: the withdrawal counter

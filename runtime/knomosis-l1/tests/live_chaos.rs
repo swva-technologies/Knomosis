@@ -248,5 +248,8 @@ fn a_storm_changes_nothing() {
     let marker = || l1.inbox.marker().unwrap();
     survives(&weather, &story, &ways, &|| 5 < marker());
     story.settled(&truth);
+    // A node answers for a withdrawal once its period has settled for good.
+    l1.mine_to(l1.inbox.head().unwrap() + FINAL);
+    story.paid();
     assert!(l1.is_locked(own));
 }

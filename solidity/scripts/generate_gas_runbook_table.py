@@ -93,8 +93,10 @@ ROWS: list[tuple[str, str]] = [
     ("boldApprove_fresh", "BOLD `approve` (prerequisite, fresh allowance)"),
     # The `ammSwap_*` rows left with the embedded L1 AMM (the user-facing
     # swap is the L2 `Laws.reserveSwap`, priced off-L1).
-    ("withdrawWithProof_eth", "`withdrawWithProof` ETH (canonical 64-sibling proof)"),
-    ("withdrawWithProof_bold", "`withdrawWithProof` BOLD (canonical 64-sibling proof)"),
+    ("buyWithdrawal_eth", "`buyWithdrawal` ETH"),
+    ("buyWithdrawal_bold", "`buyWithdrawal` BOLD"),
+    ("withdrawWithProof_eth", "`withdrawWithProof` ETH (24 siblings)"),
+    ("withdrawWithProof_bold", "`withdrawWithProof` BOLD (24 siblings)"),
     ("closeBoldCircuit", "`closeBoldCircuit`"),
     ("openBoldCircuit", "`openBoldCircuit`"),
     ("setBoldTvlCap", "`setBoldTvlCap`"),

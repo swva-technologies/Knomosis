@@ -252,7 +252,8 @@ def genState : Gen ExtendedState := do
     if ← chance 1 2 then
       pending := pending.insert w
         { resource := ← genResource, recipient := ← genEthAddress,
-          amount := ← range 1 40, l2LogIndex := ← range 0 20, wdId := w }
+          amount := ← range 1 40, maxFee := ← range 0 40,
+          position := ← range 0 20, wdId := w }
   pure { base, nonces, registry, bridge := { consumed, pending, nextWdId }, localPolicies := policies, budgets,
          governance := ← genGovernance }
 
@@ -293,7 +294,7 @@ def genActionOfKind (es : ExtendedState) (signer : ActorId) (kind : Nat) : Gen A
   | 6  => pure (.distributeOthers r a (← genAmountFor 10))
   | 7  => pure (.proportionalDilute r a (← genAmountFor 10))
   | 13 => pure (.deposit r a (← genAmountFor (Laws.maxAmount - 1 - bal r a)) (← range 0 7))
-  | 14 => pure (.withdraw r a (← genAmountFor (bal r a)) (← genEthAddress))
+  | 14 => pure (.withdraw r a (← genAmountFor (bal r a)) (← genEthAddress) (← genAmountFor (bal r a)))
   | 15 => pure (.declareLocalPolicy (← genDeclaredPolicy))
   | 16 => pure .revokeLocalPolicy
   | 19 => do

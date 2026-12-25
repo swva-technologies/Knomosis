@@ -19,6 +19,7 @@ pub mod balances;
 pub mod budget;
 pub mod pools;
 pub mod rooms;
+pub mod withdrawals;
 
 use knomosis_storage::storage::StorageSnapshot;
 use serde_json::Value;

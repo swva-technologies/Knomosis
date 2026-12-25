@@ -32,7 +32,7 @@ use knomosis_blob::{BlobProver, ProofError, BLOB_BYTES};
 use knomosis_kernel_process::wire::{RootsRequest, SegmentSteps, StepsRequest, WireError};
 
 use crate::claims::{self, Claim, ClaimChain, Segment, PERIOD_BLOCKS, RING_PERIODS, STAND_BLOCKS};
-use crate::follower::{FollowError, Host};
+use crate::follower::{ActError, FollowError, Host};
 use crate::inbox::{Address, Inbox, Word, PERIOD_TURNS, SEGMENT_SLOTS};
 use crate::refutation::ClosedTurn;
 use crate::rpc::{Beacon, L1Error, Rpc};
@@ -56,29 +56,6 @@ const MOST_DOUBLINGS: u64 = 6;
 /// How many blocks before the newest one the block is that a claim names, so
 /// that L1 does not drop it easily.
 const NAMED_DEPTH: u64 = 8;
-
-/// Why a round failed.
-#[derive(Debug, thiserror::Error)]
-pub enum WatchError {
-    /// The host does not answer.
-    #[error(transparent)]
-    Host(#[from] FollowError),
-    /// L1 does not, or refused a transaction.
-    #[error(transparent)]
-    Send(#[from] SendError),
-}
-
-impl From<L1Error> for WatchError {
-    fn from(error: L1Error) -> Self {
-        Self::Send(error.into())
-    }
-}
-
-impl From<ProofError> for WatchError {
-    fn from(error: ProofError) -> Self {
-        Self::Send(error.into())
-    }
-}
 
 /// The roots of a period that is final on L1, as the ledger has them.
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -282,7 +259,7 @@ impl Watcher {
 
     /// Watch over one connection until something fails: a round for each new
     /// block.
-    fn session(&mut self, socket: &Path, poll: Duration) -> Result<Infallible, WatchError> {
+    fn session(&mut self, socket: &Path, poll: Duration) -> Result<Infallible, ActError> {
         let settled = self.chain.final_marker()?;
         let mut session = Session {
             watcher: self,
@@ -331,7 +308,7 @@ struct Ready {
 
 impl Session<'_> {
     /// Judge what L1 has finalised, and send what is due.
-    fn round(&mut self, head: u64) -> Result<(), WatchError> {
+    fn round(&mut self, head: u64) -> Result<(), ActError> {
         let chain = &self.watcher.chain;
         if chain.is_closed()? {
             return Ok(());
@@ -394,7 +371,7 @@ impl Session<'_> {
     }
 
     /// The roots of a period that is final.
-    fn truth(&mut self, period: u64) -> Result<&Truth, WatchError> {
+    fn truth(&mut self, period: u64) -> Result<&Truth, ActError> {
         if !self.truths.contains_key(&period) {
             let mut turns = Vec::new();
             for turn in period * PERIOD_TURNS..(period + 1) * PERIOD_TURNS {
@@ -413,7 +390,7 @@ impl Session<'_> {
     }
 
     /// What is false about a claim of a period that is final.
-    fn judge(&mut self, key: (u64, u64), marker: u64) -> Result<Option<Falsehood>, WatchError> {
+    fn judge(&mut self, key: (u64, u64), marker: u64) -> Result<Option<Falsehood>, ActError> {
         let period = key.0;
         let settled = match period {
             // The contract has the root that this ledger starts from.
@@ -456,7 +433,7 @@ impl Session<'_> {
 
     /// The opening of the root that a claim has after a segment, or `None` if
     /// it has no blob for it.
-    fn opening(&self, key: (u64, u64), at: Segment) -> Result<Option<Vec<u8>>, WatchError> {
+    fn opening(&self, key: (u64, u64), at: Segment) -> Result<Option<Vec<u8>>, ActError> {
         let blob = at.place() / BLOB_ELEMENTS;
         if self.claims[&key].claim.blobs.len() <= blob {
             return Ok(None);
@@ -467,7 +444,7 @@ impl Session<'_> {
 
     /// Burn the bond of a claim if that is false, and say whether something is
     /// under way.
-    fn refute(&mut self, key: (u64, u64), marker: u64, head: u64) -> Result<bool, WatchError> {
+    fn refute(&mut self, key: (u64, u64), marker: u64, head: u64) -> Result<bool, ActError> {
         let Some(falsehood) = self.judge(key, marker)? else {
             if key.0 < self.settled {
                 self.claims.remove(&key);
@@ -506,7 +483,7 @@ impl Session<'_> {
 
     /// The next transaction that shows L1 a segment after which a claim has
     /// the first false root.
-    fn refutation(&mut self, key: (u64, u64), at: Segment) -> Result<Option<Ready>, WatchError> {
+    fn refutation(&mut self, key: (u64, u64), at: Segment) -> Result<Option<Ready>, ActError> {
         let (period, bond) = key;
         let chain = self.watcher.chain.clone();
         let claim = self.claims[&key].claim.clone();
@@ -578,7 +555,7 @@ impl Session<'_> {
 
     /// Settle the first period that is not, if that can be, and say whether it
     /// is under way.
-    fn settle(&mut self, marker: u64, ready: u64, head: u64) -> Result<bool, WatchError> {
+    fn settle(&mut self, marker: u64, ready: u64, head: u64) -> Result<bool, ActError> {
         if ready <= marker {
             return Ok(false);
         }
@@ -613,7 +590,7 @@ impl Session<'_> {
 
     /// Claim the first period that is final and not claimed under the own
     /// bond, and say whether that is under way.
-    fn claim(&mut self, marker: u64, ready: u64, head: u64) -> Result<bool, WatchError> {
+    fn claim(&mut self, marker: u64, ready: u64, head: u64) -> Result<bool, ActError> {
         let Some(bond) = self.watcher.bond(head)? else {
             return Ok(false);
         };
@@ -662,10 +639,10 @@ fn opened(blob: &BlobProver, element: usize) -> Result<Vec<u8>, ProofError> {
 
 /// Log what went wrong with one claim, unless the host is gone, so that the
 /// others are still judged.
-fn unless_host(result: Result<bool, WatchError>) -> Result<Option<bool>, WatchError> {
+fn unless_host(result: Result<bool, ActError>) -> Result<Option<bool>, ActError> {
     match result {
         Ok(acted) => Ok(Some(acted)),
-        Err(WatchError::Send(error)) => {
+        Err(ActError::Send(error)) => {
             tracing::warn!(%error, "trying again");
             Ok(None)
         }
@@ -680,7 +657,7 @@ impl Watcher {
             return Ok(None);
         };
         let rpc = &self.chain.inbox.rpc;
-        let gas = rpc.gas_of(&party.sender.address(), &to, &data)?;
+        let gas = rpc.gas_of(&party.sender.address(), &to, 0, &data)?;
         let gas = gas.filter(|gas| *gas <= party.max_gas);
         Ok(gas.map(|gas| Ready {
             due,
@@ -730,7 +707,7 @@ impl Watcher {
         to: Address,
         data: Vec<u8>,
         head: u64,
-    ) -> Result<bool, WatchError> {
+    ) -> Result<bool, ActError> {
         match self.ready(due, to, data)? {
             Some(ready) => Ok(!self.send(ready, &[], head)?),
             None => Ok(false),

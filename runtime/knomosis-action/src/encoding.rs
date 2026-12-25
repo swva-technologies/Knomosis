@@ -286,6 +286,7 @@ pub fn encode_action(action: &Action) -> Result<Vec<u8>, EncodeError> {
             sender,
             amount,
             recipient_l1,
+            max_fee,
         } => {
             out.extend_from_slice(&encode_u64(*r));
             out.extend_from_slice(&encode_u64(*sender));
@@ -294,6 +295,7 @@ pub fn encode_action(action: &Action) -> Result<Vec<u8>, EncodeError> {
             // string (lossless), per Audit-2's amendment of
             // `Encoding/Action.lean`.
             out.extend_from_slice(&encode_byte_string(recipient_l1.as_bytes())?);
+            out.extend_from_slice(&encode_amount(*max_fee));
         }
         Action::RevokeLocalPolicy => {
             // No fields after the tag.
@@ -530,12 +532,13 @@ mod tests {
             sender: 9,
             amount: Amount::from_u64(1000),
             recipient_l1: recipient,
+            max_fee: Amount::from_u64(3),
         };
         let encoded = encode_action(&action).unwrap();
         // tag(14) + r(5) + sender(9) on the uint head, amount(1000) on
-        // the amount head, then recipient_l1 as a 20-byte string
-        // (9-byte bytes head + 20 payload).
-        assert_eq!(encoded.len(), HEAD_LEN * 4 + AMOUNT_HEAD_LEN + 20);
+        // the amount head, recipient_l1 as a 20-byte string (9-byte
+        // bytes head + 20 payload), then max_fee(3) on the amount head.
+        assert_eq!(encoded.len(), HEAD_LEN * 4 + 2 * AMOUNT_HEAD_LEN + 20);
         assert_eq!(encoded[0], CBE_TAG_UINT);
         assert_eq!(&encoded[1..9], &14u64.to_le_bytes());
     }

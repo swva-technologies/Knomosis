@@ -10,12 +10,14 @@ import {ReentrancyGuard} from "@openzeppelin/contracts/utils/ReentrancyGuard.sol
 import {SafeERC20} from "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
 import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import {IERC20Metadata} from "@openzeppelin/contracts/token/ERC20/extensions/IERC20Metadata.sol";
+import {Math} from "@openzeppelin/contracts/utils/math/Math.sol";
 import {Address} from "@openzeppelin/contracts/utils/Address.sol";
 import {ECDSA} from "@openzeppelin/contracts/utils/cryptography/ECDSA.sol";
 
+import {ClaimClock} from "src/lib/ClaimClock.sol";
 import {KnomosisEip712} from "src/lib/KnomosisEip712.sol";
-import {SmtVerifier} from "src/lib/SmtVerifier.sol";
-import {CBEDecode} from "src/lib/CBEDecode.sol";
+import {SmtMultiVerifier} from "src/lib/SmtMultiVerifier.sol";
+import {StepWrites} from "src/lib/StepWrites.sol";
 
 /// @title KnomosisBridge
 /// @notice The L1 bridge contract.  Hosts deposits, withdrawals,
@@ -42,21 +44,12 @@ contract KnomosisBridge is IKnomosisBridge, ReentrancyGuard {
     error TvlCapReached();
     error MigrationActivated();
     error NonMonotonic();
-    error UnknownStateRoot();
-    error StateRootReverted();
-    error PreFinalisation();
     error AlreadyRedeemed();
     error InvalidProof();
-    error InvalidLeafSizeForResource();
     error UnsupportedResource();
     error EthValueMismatch(uint256 expected, uint256 actual);
     error InvariantViolation_DisputeWindowVsRedemption();
-    /// @notice Reverts when a withdrawal leaf names `address(0)` as
-    ///         the recipient.  Audit-3: defensive check; on most
-    ///         L1 forks `Address.sendValue(payable(0), x)` reverts,
-    ///         but `safeTransfer(token, address(0), x)` silently
-    ///         passes for some non-conforming ERC-20s.  Reject
-    ///         early so the leaf hash is not marked redeemed.
+    /// @notice A withdrawal to the zero address is not paid.
     error InvalidRecipient();
     /// @notice Reverts when the bridge's internal `totalLockedValue`
     ///         disagrees with the L2 record at withdrawal time.
@@ -518,10 +511,8 @@ contract KnomosisBridge is IKnomosisBridge, ReentrancyGuard {
     ///         See `lowestRevertedLogIndexHigh`.
     uint64 public revertedThroughLogIndexHigh; // default 0
 
-    /// @notice Tracks redeemed leaves by their canonical
-    ///         `keccak256(leafBlob)` so a single PendingWithdrawal
-    ///         can never be redeemed twice.
-    mapping(bytes32 => bool) public withdrawalLeafRedeemed;
+    /// @notice One bit per withdrawal that was paid.
+    mapping(uint256 word => uint256 bits) private _redeemed;
 
     /// @notice Sum of locked value: deposits − withdrawals.
     uint256 public totalLockedValue;
@@ -1011,16 +1002,6 @@ contract KnomosisBridge is IKnomosisBridge, ReentrancyGuard {
         _;
     }
 
-    /// @notice Withdrawals continue post-migration so users can
-    ///         always exit; this modifier intentionally omits the
-    ///         `MigrationActivated` and `TvlCapReached` breakers.
-    ///         The `reverted` flag on the state-root record is the
-    ///         primary correctness gate for withdrawals.
-    modifier withdrawalOpen() {
-        // Note: no MigrationActivated check (user-exit guarantee).
-        _;
-    }
-
     // ---- BOLD safety-hardening modifiers (Workstream GP.5.5) ----
 
     /// @notice Restricts a BOLD circuit toggle to the immutable
@@ -1335,11 +1316,7 @@ contract KnomosisBridge is IKnomosisBridge, ReentrancyGuard {
     ///         L2-primary topology cannot silently regress.  `internal`
     ///         (not `private`) so a test harness can drive all branches
     ///         directly.
-    function _ammSeedSplit(uint256 poolAmount)
-        internal
-        view
-        returns (uint256 ammSeedAmount)
-    {
+    function _ammSeedSplit(uint256 poolAmount) internal view returns (uint256 ammSeedAmount) {
         uint16 ratio = ammSeedRatioBps;
         // AMM disabled at construction: the entire poolAmount is free pool.
         if (ratio == 0) {
@@ -1482,127 +1459,166 @@ contract KnomosisBridge is IKnomosisBridge, ReentrancyGuard {
     // E.1.3 Withdrawal redemption
     // ------------------------------------------------------------------
 
+    /// @notice A withdrawal was paid, to its recipient or to its buyer.
     event WithdrawalRedeemed(
-        bytes32 indexed leafHash,
+        uint64 indexed wdId,
         address indexed recipient,
         uint64 indexed resourceId,
         uint256 amount,
-        uint64 atLogIndexHigh
+        uint256 period
     );
 
-    /// @notice Decoded leaf shape — must mirror Lean's
-    ///         `Bridge.PendingWithdrawal.encode`.  Layout:
-    ///           CBE uint    resourceId   (9 bytes)
-    ///           CBE bytes   recipientL1  (29 bytes; 1 tag + 8 length + 20 payload)
-    ///           CBE amount  amount       (33 bytes; 1 tag + 32 LE)
-    ///           CBE uint    l2LogIndex   (9 bytes)
-    ///           CBE uint    wdId         (9 bytes)
-    ///         The audit-2 lossless 20-byte address encoding, plus the
-    ///         amount on the wide head.  `amount` is wei-denominated and
-    ///         this is the EXIT path, so a narrow head would have capped
-    ///         what a withdrawal could redeem (and silently truncated
-    ///         anything above it).
-    ///
-    ///         `wdId` is the withdrawal's key in Lean's
-    ///         `BridgeState.pending`, and therefore its POSITION in the
-    ///         SMT `WithdrawalRoot.rangeRoot` builds.  It is the field a
-    ///         submitted proof's index is bound to.  It used to be
-    ///         absent, and the binding was to `l2LogIndex` — a different
-    ///         counter, which advances on every action while the
-    ///         withdrawal id advances only on withdrawals.  The two
-    ///         diverge permanently after the first non-withdraw action,
-    ///         so every honest proof was rejected.
+    /// @notice Somebody bought what `record` stands for.  Whether the ledger
+    ///         has such a withdrawal shows only once its period has settled.
+    event WithdrawalSold(
+        uint64 indexed wdId, address indexed buyer, bytes32 indexed record, uint256 price
+    );
+
+    error NotOnSale();
+    error AlreadySold();
+    /// @dev The highest fee now is `highest`.
+    error FeeTooHigh(uint256 highest);
+    /// @dev This chain does not have the block that the buyer saw, or nothing
+    ///      kept the withdrawal's turn from changing after it.
+    error WrongBlock();
+
+    /// @notice Blocks in which the fee of a sale rises: an hour.
+    uint256 public constant SALE_RISE_BLOCKS = 300;
+
+    /// @notice A withdrawal as the ledger records it, under its number:
+    ///         Lean's `PendingWithdrawal`.
     struct PendingWithdrawal {
         uint64 resourceId;
         address recipientL1;
         uint256 amount;
-        uint64 l2LogIndex;
+        uint256 maxFee;
+        uint64 position;
         uint64 wdId;
     }
 
-    /// @notice The proof shape mirrors Lean's `WithdrawalProof`:
-    ///         variable-size leaf bytes + index + 64 variable-size
-    ///         siblings (root-to-leaf ordered).  Audit-2 fix: leaf
-    ///         and siblings are `bytes` (variable), NOT `bytes32`,
-    ///         so the dense-pair case (where the leaf-adjacent
-    ///         sibling is itself a ~56-byte raw leaf) is encodable.
-    struct WithdrawalProof {
-        bytes leaf;
-        uint64 index;
-        bytes[] siblings;
+    /// @notice Who bought a withdrawal, by its record.
+    mapping(bytes32 record => address) public buyerOf;
+
+    /// @notice Buy a withdrawal: its recipient gets the amount less `fee` now,
+    ///         from the caller, and the bridge will pay the caller.
+    /// @dev    Lean's `PayoutBook.act`.  The bridge cannot say yet whether the
+    ///         ledger has the withdrawal.  The caller has to know that from the
+    ///         blobs of all turns up to the withdrawal's, and pays for nothing
+    ///         if it is wrong.
+    /// @param  wd     the withdrawal.
+    /// @param  fee    what the caller keeps, at most `highestFee(wd)`.
+    /// @param  number a block of L1, one of the last 256, that comes after
+    ///         everything that could still change the withdrawal's turn.
+    /// @param  named  its hash: the sale fails on a chain that has another.
+    function buyWithdrawal(
+        PendingWithdrawal calldata wd,
+        uint256 fee,
+        uint256 number,
+        bytes32 named
+    ) external payable nonReentrant {
+        if (wd.recipientL1 == address(0)) revert InvalidRecipient();
+        if (isRedeemed(wd.wdId)) revert AlreadyRedeemed();
+        bytes32 record = recordOf(wd);
+        if (buyerOf[record] != address(0)) revert AlreadySold();
+        if (
+            number + 1 < inbox.START() + ClaimClock.turnCloses(_turnOf(wd)) || named == 0
+                || blockhash(number) != named
+        ) revert WrongBlock();
+        uint256 highest = highestFee(wd);
+        if (fee > highest) revert FeeTooHigh(highest);
+
+        buyerOf[record] = msg.sender;
+        uint256 price = wd.amount - fee;
+        emit WithdrawalSold(wd.wdId, msg.sender, record, price);
+        if (wd.resourceId == RESOURCE_ID_NATIVE_ETH) {
+            if (msg.value != price) revert EthValueMismatch(price, msg.value);
+            Address.sendValue(payable(wd.recipientL1), price);
+        } else {
+            if (msg.value != 0) revert EthValueMismatch(0, msg.value);
+            _tokenOf(wd.resourceId).safeTransferFrom(msg.sender, wd.recipientL1, price);
+        }
     }
 
+    /// @notice The highest fee that a buyer of a withdrawal may keep in this
+    ///         block: Lean's `saleFee`.
+    function highestFee(PendingWithdrawal calldata wd) public view returns (uint256) {
+        uint256 turn = _turnOf(wd);
+        uint256 opens = ClaimClock.turnCloses(turn);
+        // The first block in which the period could settle.
+        uint256 ends =
+            ClaimClock.periodCloses(turn / ClaimClock.PERIOD_TURNS) + ClaimClock.STAND_BLOCKS;
+        uint256 now_ = block.number - inbox.START();
+        if (now_ < opens || ends <= now_) revert NotOnSale();
+        uint256 limit = Math.min(wd.maxFee, wd.amount);
+        uint256 top = opens + SALE_RISE_BLOCKS;
+        return now_ < top
+            ? Math.mulDiv(limit, now_ - opens, SALE_RISE_BLOCKS)
+            : Math.mulDiv(limit, ends - now_, ends - top);
+    }
+
+    /// @notice What stands for a withdrawal: the hash of what its cell holds.
+    function recordOf(PendingWithdrawal calldata wd) public pure returns (bytes32) {
+        return keccak256(
+            StepWrites.derivePendingCellValue(
+                wd.resourceId,
+                abi.encodePacked(wd.recipientL1),
+                wd.amount,
+                wd.maxFee,
+                wd.position,
+                wd.wdId
+            )
+        );
+    }
+
+    /// @dev The turn a withdrawal was made in.
+    function _turnOf(PendingWithdrawal calldata wd) private pure returns (uint256) {
+        return wd.position / ClaimClock.TURN_SLOTS;
+    }
+
+    /// @dev The token of a resource that is not ETH.
+    function _tokenOf(uint64 resourceId) private view returns (IERC20) {
+        address token = _resourceTokens[resourceId];
+        if (token == address(0)) revert UnsupportedResource();
+        return IERC20(token);
+    }
+
+    /// @notice Pay a withdrawal to its buyer, and to its recipient if it has
+    ///         none.  Anybody may call this.
+    /// @dev    The check is Lean's `withdrawalOpens`: what passes is exactly
+    ///         what the ledger recorded (`withdrawal_claim_sound`), and every
+    ///         withdrawal in the ledger passes (`withdrawal_claim_complete`).
+    ///         A withdrawal stays in the ledger, so any later settled period
+    ///         shows it too.
+    /// @param  period a settled period, one of the last 128.
+    /// @param  wd     the withdrawal.
+    /// @param  proof  opens its cell under the period's state root.
     function withdrawWithProof(
-        uint64 atLogIndexHigh,
-        bytes calldata proofBlob,
-        bytes calldata leafBlob
-    ) external nonReentrant withdrawalOpen returns (bool) {
-        // ---- Check phase ----
-        // (a) Decode the leaf into a structured PendingWithdrawal.
-        PendingWithdrawal memory wd = _decodePendingWithdrawal(leafBlob);
-        // Audit-3: reject zero-recipient leaves explicitly.  Defensive;
-        // catches cross-stack drift where the L2 ledger admits an
-        // invalid recipient.
+        uint256 period,
+        PendingWithdrawal calldata wd,
+        SmtMultiVerifier.Proof calldata proof
+    ) external nonReentrant {
+        // Some tokens let a transfer to the zero address pass.
         if (wd.recipientL1 == address(0)) revert InvalidRecipient();
+        if (isRedeemed(wd.wdId)) revert AlreadyRedeemed();
 
-        // (b) Look up the state root.
-        if (!isStateRootFinalised(atLogIndexHigh)) {
-            StateRootRecord storage rec = _stateRoots[atLogIndexHigh];
-            if (!rec.exists) revert UnknownStateRoot();
-            if (isStateRootReverted(atLogIndexHigh)) revert StateRootReverted();
-            revert PreFinalisation();
-        }
-        bytes32 root = _stateRoots[atLogIndexHigh].root;
-
-        // (c) Reject double-spend (key by canonical hash of leafBlob).
-        bytes32 leafHash = keccak256(leafBlob);
-        if (withdrawalLeafRedeemed[leafHash]) revert AlreadyRedeemed();
-
-        // (d) Decode the proof and verify against the root.
-        // Audit-2 fix: the proof's `leaf` field is variable-size
-        // bytes (matching Lean's `WithdrawalProof.leaf : ByteArray`).
-        // Cross-check that the proof's leaf bytes equal the
-        // separately-supplied leafBlob (binds the proof to the
-        // payment-determining leafBlob).
-        (bytes memory proofLeaf, uint64 proofIndex, bytes[] memory siblings) =
-            _decodeWithdrawalProof(proofBlob);
-        // The keccak256 equality check is sufficient — under
-        // collision-resistance, equal hashes imply equal bytes
-        // (and equal lengths).  Audit-3: removed the redundant
-        // length comparison that the keccak check already
-        // subsumes.
-        if (keccak256(proofLeaf) != leafHash) revert InvalidProof();
-        // Bind the proof's tree position to the leaf's OWN claim about
-        // where it sits.  The check exists so a prover cannot choose
-        // the position; binding it to `l2LogIndex` did that job for a
-        // counter the tree is not keyed by, so it rejected every honest
-        // proof instead.  `wdId` is the key `appendWithdrawal` inserted
-        // at, which is exactly the SMT position.
-        if (proofIndex != wd.wdId) revert InvalidProof();
-        if (!SmtVerifier.verifyProof(uint256(proofIndex), proofLeaf, siblings, root)) {
+        // The record names its own cell.
+        bytes32 key = StepWrites.cellKey(StepWrites.CELL_BRIDGE_PENDING, wd.wdId, 0);
+        bytes32 record = recordOf(wd);
+        bytes32 leaf = SmtMultiVerifier.leafHash(key, record);
+        if (SmtMultiVerifier.rootOf(key, leaf, proof) != inbox.CHAIN().confirmedStateRoot(period)) {
             revert InvalidProof();
         }
 
-        // ---- Effect phase: mark redeemed before any external call ----
-        withdrawalLeafRedeemed[leafHash] = true;
-        // Underflow safeguard — should be unreachable if the
-        // bridge's accounting matches the L2 record.  This
-        // catches a class of cross-stack drift bugs early.
+        _redeemed[wd.wdId >> 8] |= uint256(1) << (wd.wdId & 0xff);
+        // The ledger owes no more than the bridge holds, so neither of these
+        // two can fail while the settled roots are true.
         if (totalLockedValue < wd.amount) {
             revert BridgeAccountingMismatch(totalLockedValue, wd.amount);
         }
         unchecked {
             totalLockedValue = totalLockedValue - wd.amount;
         }
-
-        // Mirror the per-currency BOLD counter (Workstream GP.5.5): a BOLD
-        // withdrawal frees per-BOLD TVL room so later BOLD deposits can
-        // refill it, keeping `boldTotalLockedValue` equal to net BOLD
-        // (deposits − withdrawals).  Gated on `boldEnabled` so a
-        // BOLD-disabled deployment — where resourceId 1 is an ordinary
-        // ERC-20 that never incremented this counter — does not underflow.
-        // The defensive underflow guard mirrors the global one above and
-        // should be unreachable when the L1/L2 ledgers agree.
+        // Without BOLD, resource 1 is a token like any other.
         if (boldEnabled && wd.resourceId == RESOURCE_ID_BOLD) {
             if (boldTotalLockedValue < wd.amount) {
                 revert BridgeAccountingMismatch(boldTotalLockedValue, wd.amount);
@@ -1612,61 +1628,19 @@ contract KnomosisBridge is IKnomosisBridge, ReentrancyGuard {
             }
         }
 
-        // ---- Interaction phase ----
+        address owner = buyerOf[record];
+        if (owner == address(0)) owner = wd.recipientL1;
         if (wd.resourceId == RESOURCE_ID_NATIVE_ETH) {
-            // Native ETH: forward all gas via Address.sendValue.
-            Address.sendValue(payable(wd.recipientL1), wd.amount);
+            Address.sendValue(payable(owner), wd.amount);
         } else {
-            address tok = _resourceTokens[wd.resourceId];
-            if (tok == address(0)) revert UnsupportedResource();
-            IERC20(tok).safeTransfer(wd.recipientL1, wd.amount);
+            _tokenOf(wd.resourceId).safeTransfer(owner, wd.amount);
         }
-
-        emit WithdrawalRedeemed(leafHash, wd.recipientL1, wd.resourceId, wd.amount, atLogIndexHigh);
-        return true;
+        emit WithdrawalRedeemed(wd.wdId, owner, wd.resourceId, wd.amount, period);
     }
 
-    function _decodePendingWithdrawal(bytes calldata leafBlob)
-        internal
-        pure
-        returns (PendingWithdrawal memory wd)
-    {
-        uint256 off = 0;
-        (wd.resourceId, off) = CBEDecode.readUint(leafBlob, off);
-        (wd.recipientL1, off) = CBEDecode.readAddressExact(leafBlob, off);
-        (wd.amount, off) = CBEDecode.readAmount(leafBlob, off);
-        (wd.l2LogIndex, off) = CBEDecode.readUint(leafBlob, off);
-        (wd.wdId, off) = CBEDecode.readUint(leafBlob, off);
-        CBEDecode.assertFullyConsumed(leafBlob, off);
-    }
-
-    function _decodeWithdrawalProof(bytes calldata proofBlob)
-        internal
-        pure
-        returns (bytes memory leaf, uint64 index, bytes[] memory siblings)
-    {
-        uint256 off = 0;
-        // Layout: CBE-encoded WithdrawalProof:
-        //   leaf      : bytes      (variable; matches Lean's
-        //                            `leafBytes wd` ≈ 56 bytes for
-        //                            populated, 32 bytes for sentinel)
-        //   index     : uint64
-        //   siblings  : array<bytes>(64)  (each variable; typically
-        //                            32-byte default-hash values, but
-        //                            the leaf-adjacent sibling can
-        //                            itself be a 56-byte raw leaf in
-        //                            the dense-pair case).
-        (leaf, off) = CBEDecode.readBytes(proofBlob, off);
-        (index, off) = CBEDecode.readUint(proofBlob, off);
-        uint64 count;
-        (count, off) = CBEDecode.readArrayHead(proofBlob, off);
-        if (count != SmtVerifier.SMT_HEIGHT) revert InvalidProof();
-
-        siblings = new bytes[](SmtVerifier.SMT_HEIGHT);
-        for (uint256 i = 0; i < SmtVerifier.SMT_HEIGHT; ++i) {
-            (siblings[i], off) = CBEDecode.readBytes(proofBlob, off);
-        }
-        CBEDecode.assertFullyConsumed(proofBlob, off);
+    /// @notice Whether a withdrawal has been paid.
+    function isRedeemed(uint64 wdId) public view returns (bool) {
+        return (_redeemed[wdId >> 8] >> (wdId & 0xff)) & 1 != 0;
     }
 
     // ------------------------------------------------------------------

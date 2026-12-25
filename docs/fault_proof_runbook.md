@@ -156,7 +156,37 @@ is honest and can get one transaction into L1 within seven days.
 | 10 | The period can no longer be claimed | `repost` its blobs, then claim |
 | 31, after its end | Anyone may call `close()`, for good | Settle whatever can settle in the day before |
 
-## 8. Bulk laws
+## 8. Buying withdrawals
+
+The bridge pays a withdrawal about a week after it was made.  Whoever has the
+money can pay its owner at once, for a fee, and take the bridge's payment
+(`docs/abi.md` §13.4).  Run this beside a node of your own, whose `knomosis-l1`
+follows L1:
+
+```bash
+knomosis-l1 --buy 0:50000000000000000000:20000000000000000:1000 \
+    --max-base-fee 20000000000 --l1-rpc "$RPC" --inbox "$INBOX" \
+    --host-socket /run/knomosis/l1.sock --key-file buyer.key
+```
+
+It ties up at most 50 ether, for a fee of 0.02 ether and a thousandth of the
+amount or more, and sends nothing while L1's base fee is over 20 gwei.  A
+second `--buy` gives the terms for another resource.
+
+- **What it buys** its own node has run, in turns that L1 has finalised.  It
+  names a finalised block, so a purchase fails on a chain that has another past.
+- **The fee** a buyer may take rises for an hour after the turn has closed, up
+  to what the owner signed.  The program buys as soon as that is what you ask
+  for.  Another buyer who asks for less is faster.
+- **The two transactions** take up to some 400,000 gas together: the fee's
+  fixed part should pay for that at the highest base fee you allow.
+- **The key** belongs to this program alone.  It needs the money it is to tie
+  up, and ether for gas.  Of a token, let the bridge take it first:
+  `cast send "$TOKEN" 'approve(address,uint256)' "$BRIDGE" "$MOST"`.
+- **The risk** is that the period never settles, because a false claim did or
+  because the chain was closed (§7).  Run the watcher of §6 as well.
+
+## 9. Bulk laws
 
 `distributeOthers` and `proportionalDilute` cannot be re-run on L1
 ([`fault_proof_design.md`](fault_proof_design.md) §2).  The policy table of a

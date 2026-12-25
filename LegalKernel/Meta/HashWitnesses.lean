@@ -10,11 +10,11 @@
 import LegalKernel.Meta.Vacuity
 import LegalKernel.Meta.WitnessHash
 import LegalKernel.Bridge.PolicyTables
-import LegalKernel.Bridge.WithdrawalRoot
 import LegalKernel.FaultProof.HonestPreimages
 import LegalKernel.FaultProof.Refutation
 import LegalKernel.FaultProof.StateTree
 import LegalKernel.FaultProof.VerifierAdmission
+import LegalKernel.FaultProof.WithdrawalSale
 
 /-!
 # Non-vacuity witnesses for the hash headlines
@@ -42,19 +42,6 @@ theorem signingInputWith_injective_witness : witness_type% signingInputWith_inje
   ⟨checksumHash, checksumHash_size, .transfer 0 1 2 3, .transfer 0 1 2 3, 1, 1, 0, 0,
    {}, {}, emptyHash, emptyHash, by decide, by decide, by decide, by decide,
    collisionFreeOn_of_cutHash separate, rfl, trivial⟩
-
-/-- Two pending withdrawals. -/
-def twoWithdrawals : BridgeState :=
-  let w : PendingWithdrawal := ⟨0, EthAddress.zero, 5, 0, 0⟩
-  { BridgeState.empty with
-    pending := ((∅ : Std.TreeMap _ _ _).insert 0 w).insert 1 { w with wdId := 1 } }
-
-/-- The honest proof of the first of two withdrawals. -/
-@[witness_for verifyProof_sound]
-theorem verifyProof_sound_witness : witness_type% verifyProof_sound :=
-  ⟨checksumHash, checksumHash_size, twoWithdrawals, constructProof checksumHash twoWithdrawals 0,
-   collisionFreeOn_of_cutHash separate, rfl, by unfold siblingsHaveMatchingSizes; decide +kernel,
-   by decide +kernel, trivial⟩
 
 /-! ## Trees -/
 
@@ -239,16 +226,7 @@ theorem commitExtendedStateWith_eq_of_cells_agree_witness :
    commitExtendedStateWith_determines_cells checksumHash_size _ _ oneHolder_wellFormed.1
      oneHolder_wellFormed.2 h_cf (by decide +kernel), trivial⟩
 
-/-! ## A step
-
-Actor 7 sends 30 of its 100 units to actor 8, whose balance cell is
-absent before the step. -/
-
-/-- The step's signed action. -/
-def oneTransfer : SignedAction :=
-  { action := .transfer 1 7 8 30, signer := 7, nonce := 0, sig := ByteArray.empty, limits := {} }
-
-/-- Every field of the pre-state fits its head. -/
+/-- Every field of `oneHolder` fits its head. -/
 theorem oneHolder_canonical : ExtendedState.CanonicalBounds oneHolder where
   base_amt := by decide
   nonces_val := by decide
@@ -262,6 +240,109 @@ theorem oneHolder_canonical : ExtendedState.CanonicalBounds oneHolder where
   budget_val := BudgetState.balance_lt (by decide) (by decide)
   gov_room := by decide
   gov_effect := by decide
+
+/-! ## A withdrawal -/
+
+/-- Actor 7's first withdrawal: 40 units of resource 1. -/
+def oneWithdrawal : PendingWithdrawal :=
+  { resource := 1, recipient := ⟨5, by decide⟩, amount := 40, maxFee := 2, position := 3,
+    wdId := 0 }
+
+/-- `oneHolder` once it is made. -/
+def oneWithdrawn : ExtendedState :=
+  { oneHolder with bridge := oneHolder.bridge.appendWithdrawal oneWithdrawal }
+
+/-- Every key of the state fits its word. -/
+theorem oneWithdrawn_wellFormed : StateCellsWellFormed oneWithdrawn := by
+  unfold StateCellsWellFormed CellTag.KeyBounded
+  decide +kernel
+
+/-- It has the withdrawal. -/
+theorem oneWithdrawn_pending :
+    oneWithdrawn.bridge.pending[oneWithdrawal.wdId]? = some oneWithdrawal := by decide +kernel
+
+/-- Every field of the state fits its head. -/
+theorem oneWithdrawn_canonical : ExtendedState.CanonicalBounds oneWithdrawn where
+  base_amt := oneHolder_canonical.base_amt
+  nonces_val := oneHolder_canonical.nonces_val
+  registry_size := oneHolder_canonical.registry_size
+  lp_pol := oneHolder_canonical.lp_pol
+  bs_cons_id := by decide +kernel
+  bs_cons_rec := by decide +kernel
+  bs_pend_id := by decide +kernel
+  bs_pend_wd := by decide +kernel
+  bs_nxt := by decide +kernel
+  budget_val := oneHolder_canonical.budget_val
+  gov_room := oneHolder_canonical.gov_room
+  gov_effect := oneHolder_canonical.gov_effect
+
+/-- Nothing the check of the honest proof hashes collides. -/
+theorem oneWithdrawn_preimages :
+    CollisionFreeOn (withdrawalPreimages checksumHash oneWithdrawn oneWithdrawal
+      (proveStateCells checksumHash oneWithdrawn [.bridgePending oneWithdrawal.wdId]))
+      (cutHash checksumHash) := separate
+
+/-- Nor do the keys of its cells. -/
+theorem oneWithdrawn_keys :
+    CollisionFreeOn ((withdrawalCells oneWithdrawn oneWithdrawal).map cellKeyPreimage)
+      checksumHash :=
+  (collisionFreeOn_of_cutHash oneWithdrawn_preimages).append_right
+
+/-- The withdrawal, by the proof anybody can build. -/
+@[witness_for withdrawal_claim_complete]
+theorem withdrawal_claim_complete_witness : witness_type% withdrawal_claim_complete :=
+  ⟨checksumHash, checksumHash_size, oneWithdrawn, oneWithdrawal, oneWithdrawn_wellFormed,
+   by decide, oneWithdrawn_keys, oneWithdrawn_pending, trivial⟩
+
+/-- The same proof, to the bridge. -/
+@[witness_for withdrawal_claim_sound]
+theorem withdrawal_claim_sound_witness : witness_type% withdrawal_claim_sound :=
+  ⟨checksumHash, checksumHash_size, oneWithdrawn, oneWithdrawal,
+   proveStateCells checksumHash oneWithdrawn [.bridgePending oneWithdrawal.wdId],
+   oneWithdrawn_wellFormed, oneWithdrawn_canonical, ⟨by decide, by decide, by decide⟩,
+   oneWithdrawn_preimages,
+   withdrawal_claim_complete checksumHash_size _ _ oneWithdrawn_wellFormed (by decide)
+     oneWithdrawn_keys oneWithdrawn_pending, trivial⟩
+
+/-- Actor 9 buys the withdrawal for the highest fee, and then the bridge pays
+    it. -/
+def oneSale : List PayoutBook.Call :=
+  [ .buy oneWithdrawal ⟨9, by decide⟩ 2 (saleOpens oneWithdrawal + saleRiseBlocks)
+      (saleOpens oneWithdrawal) true
+  , .collect (commitExtendedStateWith checksumHash oneWithdrawn) oneWithdrawal
+      (proveStateCells checksumHash oneWithdrawn [.bridgePending oneWithdrawal.wdId]) ]
+
+/-- The ledger has it. -/
+theorem oneSale_ofLedger : ∀ c ∈ oneSale, c.OfLedger checksumHash oneWithdrawn := by
+  intro c hc
+  simp only [oneSale, List.mem_cons, List.not_mem_nil, or_false] at hc
+  rcases hc with rfl | rfl
+  · trivial
+  · exact fun _ => oneWithdrawn_pending
+
+/-- The sale and the payment. -/
+@[witness_for PayoutBook.withdrawal_paid_once]
+theorem withdrawal_paid_once_witness : witness_type% PayoutBook.withdrawal_paid_once :=
+  ⟨checksumHash, oneWithdrawn, oneSale, oneSale_ofLedger, trivial⟩
+
+/-- The same two calls. -/
+@[witness_for PayoutBook.sale_leaves_escrow]
+theorem sale_leaves_escrow_witness : witness_type% PayoutBook.sale_leaves_escrow :=
+  ⟨checksumHash, oneWithdrawn, oneSale, oneSale_ofLedger, trivial⟩
+
+/-- The purchase alone: 38 units for a withdrawal of 40. -/
+@[witness_for PayoutBook.sale_price_fair]
+theorem sale_price_fair_witness : witness_type% PayoutBook.sale_price_fair :=
+  ⟨checksumHash, oneSale.take 1, ⟨oneWithdrawal, ⟨9, by decide⟩, 38⟩, by decide +kernel, trivial⟩
+
+/-! ## A step
+
+Actor 7 sends 30 of its 100 units to actor 8, whose balance cell is
+absent before the step. -/
+
+/-- The step's signed action. -/
+def oneTransfer : SignedAction :=
+  { action := .transfer 1 7 8 30, signer := 7, nonce := 0, sig := ByteArray.empty, limits := {} }
 
 /-- The step's cell keys do not collide. -/
 theorem oneTransfer_keys :

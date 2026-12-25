@@ -24,7 +24,7 @@ A `BridgeState` carries:
                    redemption, indexed by an internal monotonically-
                    increasing `WithdrawalId`.  Each entry is a
                    `PendingWithdrawal` carrying the
-                   `(resource, recipient, amount, l2LogIndex)` data.
+                   `(resource, recipient, amount, position)` data.
   * `nextWdId`   — the next withdrawal id to assign on the next
                    `withdraw` action.
 
@@ -156,35 +156,16 @@ structure PendingWithdrawal where
   recipient   : EthAddress
   /-- The withdrawn amount. -/
   amount      : Amount
-  /-- The L2 log index at which the withdrawal was applied.
-
-      Informational: it records WHEN the withdrawal happened.  It is
-      NOT the withdrawal's position in the pending SMT — an earlier
-      docstring said the L1 proof verifier uses it to locate the
-      withdrawal, and the L1 duly bound its proof index to it, but the
-      tree is keyed by `wdId`.  The two counters diverge permanently
-      after the first non-`withdraw` action (`l2LogIndex` advances on
-      every action, `nextWdId` only on withdrawals), so every honest
-      proof was rejected.  See `wdId`. -/
-  l2LogIndex  : Nat
-  /-- The withdrawal's own id — the key it occupies in
-      `BridgeState.pending`, and therefore its position in the
-      withdrawal SMT that `WithdrawalRoot.rangeRoot` builds.
-
-      Carried IN the leaf so the L1 can bind a submitted proof's index
-      to the leaf's own claim about where it sits.  Without it the
-      verifier had nothing in the leaf to check the index against and
-      bound it to `l2LogIndex` instead, which is a different counter;
-      dropping the check altogether was not an option either, since it
-      is what stops a prover choosing the tree position.
-
-      `BridgeState.appendWithdrawal` OVERWRITES this with the key it
-      inserts at, so the field cannot disagree with the key at the only
-      production insertion point.  It defaults to `0` for exactly that
-      reason: the id is ALLOCATED, not supplied, so a construction site
-      that had to name one would be stating a value the allocator
-      discards — and a discarded value that looks meaningful is worse
-      than an obvious placeholder. -/
+  /-- The highest fee its owner accepts from who pays it on L1 before the
+      bridge does. -/
+  maxFee      : Amount
+  /-- The place of the withdrawal in L1's list of actions, which says the
+      turn it was made in. -/
+  position    : Nat
+  /-- The withdrawal's id: its key in `BridgeState.pending`.  Two
+      withdrawals of the same amount to the same address differ in it, so
+      L1 can pay each record once.  `BridgeState.appendWithdrawal` sets it
+      to the key it inserts at, whatever it was. -/
   wdId        : WithdrawalId := 0
   deriving Repr, DecidableEq
 

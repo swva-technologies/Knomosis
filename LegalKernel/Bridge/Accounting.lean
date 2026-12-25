@@ -56,7 +56,7 @@ def totalDeposited (es : ExtendedState) (r : ResourceId) : Nat :=
 /-! ## One new ledger entry -/
 
 /-- A summing fold over a ledger map is the sum of its value column. -/
-private theorem ledgerSum_eq_listSum {V : Type} (f : V → Nat)
+theorem ledgerSum_eq_listSum {V : Type} (f : V → Nat)
     (m : TreeMap Nat V compare) :
     m.foldl (fun acc _ v => acc + f v) 0 = (m.toList.map (fun p => f p.2)).sum := by
   rw [TreeMap.foldl_eq_foldl_toList, List.sum_eq_foldl_nat, List.foldl_map]

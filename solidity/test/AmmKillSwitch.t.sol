@@ -5,10 +5,9 @@ import {Vm} from "forge-std/Vm.sol";
 
 import {KnomosisBridge} from "src/contracts/KnomosisBridge.sol";
 import {DepositEventDecoder} from "test/utils/DepositEventDecoder.sol";
-import {SmtVerifier} from "src/lib/SmtVerifier.sol";
 import {MockBold} from "test/utils/MockBold.sol";
 import {AmmTestBase} from "test/utils/AmmTestBase.sol";
-import {WithdrawalFlowHarness} from "test/utils/WithdrawalFlowHarness.sol";
+import {SettledWithdrawal} from "test/utils/SettledWithdrawal.sol";
 
 /// @title AmmKillSwitchTest
 /// @notice Workstream GP.11.10 — the one-way `emergencyDisableAmm`
@@ -22,12 +21,9 @@ import {WithdrawalFlowHarness} from "test/utils/WithdrawalFlowHarness.sol";
 ///         constructor `AmmRoleIsBridge` guard.  The 3-of-N multisig
 ///         hardening of the role lives in
 ///         `KnomosisAmmDisasterRecoveryMultisig.t.sol`.
-contract AmmKillSwitchTest is AmmTestBase, WithdrawalFlowHarness, DepositEventDecoder {
+contract AmmKillSwitchTest is AmmTestBase, SettledWithdrawal, DepositEventDecoder {
     /// @dev Local copy of the contract event for `vm.expectEmit`.
     event AmmDisabled(uint256 timestamp);
-
-    /// @dev Attestor key for the post-disable withdrawal round trip.
-    uint256 private constant ATTESTOR_PK = 0xA77E5709;
 
     // ------------------------------------------------------------------
     // Kill switch — access control
@@ -163,17 +159,13 @@ contract AmmKillSwitchTest is AmmTestBase, WithdrawalFlowHarness, DepositEventDe
 
     /// @notice GP.11.10 "post-disable deposit + withdraw still work", the
     ///         withdrawal half: with the kill switch FIRED, the full exit
-    ///         path stays open on BOTH legs — a state root finalises and
+    ///         path stays open on BOTH legs — a state root settles and
     ///         `withdrawWithProof` pays out ETH and BOLD.  The kill switch
     ///         degrades the bridge to the v1.2 "external L1 DEX" mode for
     ///         swaps; it must never trap user funds.
     function test_ammDisabled_withdrawStillWorks_bothLegs() public {
-        // A bridge whose attestor key the test controls, so it can
-        // finalise withdrawal state roots.
         _etchBold();
-        KnomosisBridge.ConstructorArgs memory args = _boldEnabledArgs();
-        args.attestor = vm.addr(ATTESTOR_PK);
-        KnomosisBridge bridge = new KnomosisBridge(args);
+        KnomosisBridge bridge = new KnomosisBridge(_boldEnabledArgs());
         // Fund the escrow on both legs with ordinary deposits.
         vm.prank(lp);
         bridge.depositETH{value: 40 ether}(40 ether);
@@ -185,17 +177,16 @@ contract AmmKillSwitchTest is AmmTestBase, WithdrawalFlowHarness, DepositEventDe
         bridge.emergencyDisableAmm();
         assertTrue(bridge.ammDisabled(), "kill switch fired before the exits");
 
-        // ETH leg: a single-leaf withdrawal tree, attested, finalised,
-        // and redeemed — all post-disable.
+        // ETH leg: settled and paid, all post-disable.
         address ethRecipient = address(0xE7B1);
         uint64 ethAmount = 700_000;
-        _finaliseAndRedeem(bridge, NATIVE_ETH, ethRecipient, ethAmount, 1);
+        _withdraw(bridge, NATIVE_ETH, ethRecipient, ethAmount);
         assertEq(ethRecipient.balance, ethAmount, "ETH redeemed while AMM disabled");
 
-        // BOLD leg: same flow under the next monotonic log index.
+        // BOLD leg.
         address boldRecipient = address(0xB07D);
         uint64 boldAmount = 400_000;
-        _finaliseAndRedeem(bridge, BOLD_RID, boldRecipient, boldAmount, 2);
+        _withdraw(bridge, BOLD_RID, boldRecipient, boldAmount);
         assertEq(
             MockBold(BOLD).balanceOf(boldRecipient), boldAmount, "BOLD redeemed while AMM disabled"
         );
@@ -225,37 +216,5 @@ contract AmmKillSwitchTest is AmmTestBase, WithdrawalFlowHarness, DepositEventDe
         vm.prank(AMM_DR);
         bridge.emergencyDisableAmm();
         assertFalse(bridge.boldCircuitClosed(), "kill switch does not close the breaker");
-    }
-
-    // ------------------------------------------------------------------
-    // Withdrawal-flow staging (the CBE + EIP-712 encoders live in the
-    // shared `WithdrawalFlowHarness`)
-    // ------------------------------------------------------------------
-
-    function _finaliseAndRedeem(
-        KnomosisBridge bridge,
-        uint64 resourceId,
-        address recipient,
-        uint64 wAmount,
-        uint64 logIdx
-    ) internal {
-        uint64 leafIdx = 0;
-        bytes memory leaf = _encodeWithdrawalLeaf(
-            resourceId, recipient, wAmount, leafIdx + 7, leafIdx);
-        bytes[] memory siblings = SmtVerifier.emptyProofSiblings();
-        bytes32 root = SmtVerifier.recomputeRoot(uint256(leafIdx), leaf, siblings);
-        bridge.submitStateRoot(root, logIdx, _signStateRootAs(ATTESTOR_PK, bridge, root, logIdx));
-        // `vm.getBlockNumber()`, not `block.number`.  `block.number` is
-        // the NUMBER opcode, which is genuinely constant within a call
-        // frame, so the Yul optimiser may read it once and reuse the
-        // value.  `vm.roll` mutates it out of band, which the optimiser
-        // cannot see.  This helper runs twice per test, and under solc
-        // 0.8.36 the second call reused the FIRST read — rolling to 101
-        // again instead of 201, leaving the second state root inside its
-        // dispute window and reverting `PreFinalisation()`.  The
-        // cheatcode is an external staticcall, so it cannot be hoisted.
-        vm.roll(vm.getBlockNumber() + 100); // past the 100-block dispute window
-        bytes memory proofBlob = _encodeWithdrawalProof(leaf, leafIdx, siblings);
-        bridge.withdrawWithProof(logIdx, proofBlob, leaf);
     }
 }
