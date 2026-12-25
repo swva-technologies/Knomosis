@@ -16,6 +16,24 @@ import {OpenChain} from "./OpenChain.sol";
 ///         `KnomosisInboxDeposits.t.sol` has it with the real inbox.
 contract FreeInbox is OpenChain, IKnomosisDepositInbox {
     uint256 public constant START = 0;
+    mapping(address owner => uint64) public accountOf;
+    mapping(bytes32 record => bool) private _recorded;
+
+    function register(address owner, uint64 account) external {
+        accountOf[owner] = account;
+    }
+
+    function record(uint256 turn, uint256 first, Deposit calldata d) external {
+        _recorded[_recordOf(turn, first, d)] = true;
+    }
+
+    function hasDeposit(uint256 turn, uint256 first, Deposit calldata d)
+        external
+        view
+        returns (bool)
+    {
+        return _recorded[_recordOf(turn, first, d)];
+    }
 
     function CHAIN() external view returns (IKnomosisClaimChain) {
         return this;
@@ -26,6 +44,19 @@ contract FreeInbox is OpenChain, IKnomosisDepositInbox {
     }
 
     function deposit(address, uint64, uint256, uint256, uint256) external payable {}
+
+    /// @dev The real one keeps the action, which does not have everything.
+    function _recordOf(uint256 turn, uint256 first, Deposit calldata d)
+        private
+        pure
+        returns (bytes32)
+    {
+        return keccak256(
+            d.forPool == 0
+                ? abi.encode(turn, first, d.id, d.account, d.forOwner, d.resource)
+                : abi.encode(turn, first, d.id, d.account, d.forOwner, d.forPool, d.seed)
+        );
+    }
 }
 
 /// @notice A `FreeInbox` at an address of its own.  It is put there without a

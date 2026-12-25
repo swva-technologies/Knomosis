@@ -13,6 +13,7 @@ import {IKnomosisClaimChain} from "src/interfaces/IKnomosisClaimChain.sol";
 import {IKnomosisInbox} from "src/interfaces/IKnomosisInbox.sol";
 import {IKnomosisRefuter} from "src/interfaces/IKnomosisRefuter.sol";
 import {ISequencerSeats} from "src/interfaces/ISequencerSeats.sol";
+import {L1Root} from "src/lib/L1Root.sol";
 
 /// @notice Two seats that take turns.
 contract TwoSeats is ISequencerSeats {
@@ -56,10 +57,15 @@ abstract contract InboxTestBase is Test {
         inbox = new KnomosisInbox(IKnomosisClaimChain(to), seats, recorder);
         // The clock is the inbox's, whenever the chain is deployed.
         vm.roll(start + 3);
-        chain = new KnomosisClaimChain(inbox, IKnomosisRefuter(address(0)), BOND, bytes32(GENESIS));
+        chain = new KnomosisClaimChain(inbox, IKnomosisRefuter(address(0)), BOND, _genesis());
         assertEq(address(chain), to);
         assertEq(chain.START(), start);
         vm.prevrandao(uint256(2));
+    }
+
+    /// The root before the first action.
+    function _genesis() internal virtual returns (bytes32) {
+        return bytes32(GENESIS);
     }
 
     // --------------------------------------------------------------- Helpers
@@ -132,6 +138,11 @@ abstract contract InboxTestBase is Test {
 
     /// Claim a period whose last turn has so many segments and settle it.
     function _claimAndSettle(uint256 period, uint256 segments) internal {
+        _claimAndSettle(period, segments, L1Root.pack(bytes32(GENESIS)), bytes32(uint256(78)));
+    }
+
+    /// The roots are as claims have them.
+    function _claimAndSettle(uint256 period, uint256 segments, bytes32 from, bytes32 to) internal {
         uint256 blob = (59 + 60 * (segments - 1)) / 4096;
         _settleEmpty(period);
         _goto((period + 1) * PERIOD + 30);
@@ -141,13 +152,13 @@ abstract contract InboxTestBase is Test {
         bytes32[] memory blobs = _blobs(99, blob + 1);
         vm.blobhashes(blobs);
         uint256 seen = block.number - 1;
-        chain.claim(bond, period, bytes32(uint256(2) << 248 | 77), seen, blockhash(seen), true);
+        chain.claim(bond, period, from, seen, blockhash(seen), true);
         KnomosisClaimChain.Claim memory k = KnomosisClaimChain.Claim(
-            bond, period, bytes32(uint256(2) << 248 | 77), blobs, block.number - start, block.number - start
+            bond, period, from, blobs, block.number - start, block.number - start
         );
         _goto(k.since + 7 * DAY);
         vm.mockCall(address(0x0a), "", abi.encode(uint256(4096), _fieldOrder()));
-        chain.settle(k, abi.encodePacked(uint256(78), blobs[blob], new bytes(64)), new uint256[](0));
+        chain.settle(k, abi.encodePacked(to, blobs[blob], new bytes(64)), new uint256[](0));
         vm.stopPrank();
     }
 

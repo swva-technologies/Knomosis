@@ -318,6 +318,77 @@ impl MadeRequest {
     }
 }
 
+/// The question what a closed chain owes an account and its owner.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct OwedRequest {
+    /// The account, or 0 for none.
+    pub account: u64,
+    /// The address that has it.  For a room's account it says nothing.
+    pub owner: [u8; 20],
+    /// The deposits the inbox has for the account, in turns that are not
+    /// settled: the turn, the slot there and the action.
+    pub deposits: Vec<(u64, u32, Vec<u8>)>,
+}
+
+/// A payment that somebody can have of `KnomosisBridge`.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct Payment {
+    /// What it is for: a balance, the budget, an order, a deposit or a
+    /// withdrawal.
+    pub what: String,
+    /// The resource.
+    pub resource: u64,
+    /// The amount, in decimal digits.
+    pub amount: String,
+    /// The call that has it paid.
+    pub call: Vec<u8>,
+}
+
+impl OwedRequest {
+    /// The kind of request that a payload begins with.
+    pub const KIND: u8 = 16;
+
+    /// The request frame's payload.
+    #[must_use]
+    pub fn payload(&self) -> Vec<u8> {
+        let mut out = vec![Self::KIND];
+        out.extend_from_slice(&self.account.to_be_bytes());
+        out.extend_from_slice(&self.owner);
+        for (turn, first, action) in &self.deposits {
+            out.extend_from_slice(&turn.to_be_bytes());
+            out.extend_from_slice(&u64::from(*first).to_be_bytes());
+            write_action(&mut out, action);
+        }
+        out
+    }
+
+    /// Read the text of an [`Status::Ok`] reply: the root of the last settled
+    /// state, and what that owes.
+    ///
+    /// # Errors
+    ///
+    /// The text is something else.
+    pub fn read_answer(text: &str) -> Result<([u8; 32], Vec<Payment>), WireError> {
+        let read = || {
+            let mut lines = text.split('\n');
+            let root = hex::decode(lines.next()?).ok()?.try_into().ok()?;
+            let payments = lines.map(|line| {
+                let mut words = line.split(' ');
+                let payment = Payment {
+                    what: words.next()?.to_owned(),
+                    resource: words.next()?.parse().ok()?,
+                    amount: words.next()?.to_owned(),
+                    call: hex::decode(words.next()?).ok()?,
+                };
+                let is_number = payment.amount.bytes().all(|byte| byte.is_ascii_digit());
+                (is_number && words.next().is_none()).then_some(payment)
+            });
+            Some((root, payments.collect::<Option<_>>()?))
+        };
+        read().ok_or(WireError::Protocol("not what is owed"))
+    }
+}
+
 /// The question what the holder of a turn posts.  The answer's text is the
 /// slots' field elements, in hex, to the end of the last action.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -790,9 +861,9 @@ pub fn read_reply(from: &mut impl Read) -> Result<Reply, WireError> {
 mod tests {
     use super::{
         read_reply, read_request, write_reply, write_request, ConfirmedRequest, Events,
-        EventsRequest, FollowRequest, Followed, LogPoint, LoggedEvents, PostingRequest,
-        RelayRequest, Reply, RootsRequest, SegmentSteps, SettleRequest, Status, StepsRequest,
-        Until, WireError, WithdrawalRequest, MAX_REQUEST_BYTES, SUBMIT,
+        EventsRequest, FollowRequest, Followed, LogPoint, LoggedEvents, MadeRequest, OwedRequest,
+        Payment, PostingRequest, RelayRequest, Reply, RootsRequest, SegmentSteps, SettleRequest,
+        Status, StepsRequest, Until, WireError, WithdrawalRequest, MAX_REQUEST_BYTES, SUBMIT,
     };
     use crate::peers::{HolderRequest, PromisesRequest, PublishRequest, WaitingRequest};
     use std::io::{Read, Write};
@@ -941,8 +1012,49 @@ mod tests {
             StepsRequest::KIND,
             ConfirmedRequest::KIND,
             WithdrawalRequest::KIND,
+            MadeRequest::KIND,
+            OwedRequest::KIND,
         ];
-        assert_eq!(kinds, [0, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14]);
+        assert_eq!(
+            kinds,
+            [0, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]
+        );
+    }
+
+    #[test]
+    fn what_is_owed() {
+        let request = OwedRequest {
+            account: 258,
+            owner: [7; 20],
+            deposits: vec![(3, 4, vec![13, 0])],
+        };
+        let mut payload = vec![16, 0, 0, 0, 0, 0, 0, 1, 2];
+        payload.extend([7; 20]);
+        payload.extend([0, 0, 0, 0, 0, 0, 0, 3, 0, 0, 0, 0, 0, 0, 0, 4]);
+        payload.extend([0, 0, 0, 2, 13, 0]);
+        assert_eq!(request.payload(), payload);
+
+        let root = "01".repeat(32);
+        let read = |text: &str| OwedRequest::read_answer(text);
+        assert_eq!(read(&root).unwrap(), ([1; 32], vec![]));
+        let payment = Payment {
+            what: "balance".into(),
+            resource: 1,
+            amount: "25".into(),
+            call: vec![10, 11],
+        };
+        let one = read(&format!("{root}\nbalance 1 25 0a0b")).unwrap();
+        assert_eq!(one, ([1; 32], vec![payment]));
+        for line in [
+            "",
+            "balance 1 25",
+            "balance 1 x 0a",
+            "balance 1 2 0a b",
+            "a 1 2 0",
+        ] {
+            assert!(read(&format!("{root}\n{line}")).is_err(), "{line}");
+        }
+        assert!(read("01").is_err());
     }
 
     /// A question about a segment is the turn's list under another kind, with

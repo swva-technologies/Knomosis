@@ -112,6 +112,25 @@ library SwapSteps {
             : _settle(cells, pool, round, orders, amount, fields, current);
     }
 
+    /// @notice What a finished round pays an order: Lean's `Round.out`.
+    /// @param  value the round's cell.
+    /// @param  order the order's cell.
+    /// @param  from  the resource the order paid in.
+    function orderPays(bytes calldata value, bytes calldata order, uint256 from)
+        internal
+        pure
+        returns (uint256)
+    {
+        Round memory round;
+        uint256 offset = _readRound(round, value, 0);
+        (, offset) = CBEDecode.readUint(value, offset);
+        CBEDecode.assertFullyConsumed(value, offset);
+        uint256 amount;
+        (amount, offset) = _readSmall(order, 0);
+        CBEDecode.assertFullyConsumed(order, offset);
+        return _out(round, from, amount);
+    }
+
     /* ---------------------------------------------------------- */
     /* The two laws                                               */
     /* ---------------------------------------------------------- */

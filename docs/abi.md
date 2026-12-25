@@ -908,6 +908,7 @@ the client must drain.
 | `13` confirmed | how many periods L1 has settled (u64) | the same as `follow` |
 | `14` withdrawal | a withdrawal's number (u64) | the call of `withdrawWithProof` (§13.3) that has L1 pay it, in hex |
 | `15` made | a withdrawal's number (u64) | the withdrawals from that one on whose turns are settled, at most 256: each the six words of the bridge's `PendingWithdrawal` (§13.3), in hex |
+| `16` owed | an account (u64, 0 for none), its owner (20 bytes), then deposits, each a turn (u64), its slot there (u64), and the action, a length (u32) and its bytes in the short form | the root of the last settled state in hex, then a line for each payment of the exit (§13.4): `balance`, `budget`, `order`, `deposit` or `withdrawal`, the resource, the amount, and the bridge's whole call in hex, with spaces between |
 
 A reply is one status byte, then UTF-8 text: `0` success, `1` refused,
 `2` malformed request, `3` not now: no action can be placed, or the events
@@ -2044,6 +2045,9 @@ name and parameter types are part of the frozen surface.  Those of
     `InvalidProof`, `NotOnSale`, `AlreadySold`,
     `FeeTooHigh(uint256 highest)`, `WrongBlock`, and
     `BridgeAccountingMismatch(uint256 locked, uint256 amountRequested)`, which only a bug can raise.
+  * *The exit* (§13.4): `ChainIsOpen`, `NothingOwed`, `NotTheOwner`,
+    `NoSuchDeposit`, `WrongOpenings(uint256 expected)`, and `ChainIsClosed`,
+    which a sale raises from then on.
   * *The end of BOLD deposits*: `NoLiquityBranchShutdown`,
     `LiquityV2ReadFailed`.
   * *The constructor*: `ZeroInbox`,
@@ -2111,6 +2115,45 @@ with it or in a token that the caller has approved.
 
 Lean's model is `FaultProof.PayoutBook`, and `withdrawal_sale.json` holds the
 contract to it.
+
+### 13.4 The exit
+
+Once `KnomosisClaimChain.closed()` is not 0 the bridge pays what the last
+settled state owes, against `KnomosisClaimChain.lastStateRoot()`.  Anybody may
+make the calls, and the money goes to its owner.
+
+  * `exitBalance(uint64 resourceId, uint64 account, address owner, Opening[]
+    openings)` — an account's balance.
+  * `exitBudget(uint64 account, address owner, Opening[] openings)` — its
+    unspent budget, a gwei for each unit.
+  * `exitOrder(uint64 round, uint64 from, uint64 account, address owner,
+    Opening[] openings)` — what the round pays an unsettled swap order that
+    gave the resource `from`.
+  * `exitDeposit(uint256 turn, uint256 first, Deposit d, address owner,
+    Opening[] openings)` — a deposit that the state does not credit, all of
+    what came in for it but the inbox's fee.  `d` is what the inbox recorded:
+    `(uint64 id, uint64 account, uint64 resource, uint256 forOwner, uint256
+    forPool, uint256 seed)`.
+
+`withdrawWithProof` goes on paying the withdrawals of a settled period, and
+`buyWithdrawal` reverts with `ChainIsClosed`.
+
+An `Opening` is `(bytes value, SmtMultiVerifier.Proof proof)`, one cell of the
+state tree (§15.2).  The first is the cell that says what is owed:
+`(0, resourceId, account)`, `(13, account, 0)`, `(21, round << 64 | from,
+account)` or, for a deposit, the empty `(4, d.id, 0)`.  An order's second is its
+round's cell, `(20, round, 0)`.  Then comes whose the account is:
+
+  * Below 2^63 it is `owner`'s if `KnomosisInbox.accountOf(owner)` says so, and
+    no more openings follow.
+  * From 2^63 on it is a room's.  `owner` says nothing, the last opening is the
+    room's cell, `(15, room, 0)`, and its money goes to the address in its charter.
+
+Each cell pays once (`exitPaid`), and `ExitPaid(bytes32 cell, address to, uint64
+resourceId, uint256 amount)`, the first three indexed, says so.  Lean's model is
+`Runtime.ExitBook`, and `exit_claim.json` holds the contract to it.
+`knomosis-l1 --exit` prints the calls for an owner
+(`docs/operations_runbook.md` §5).
 
 ## 14. References
 
@@ -2240,7 +2283,8 @@ corpus.
   * `quote(uint256 slots) view returns (uint256 turn, uint256 first, uint256 fee)`,
     `relayQuote(uint256 slots)` with the same results,
     `depositFee() view returns (uint256)`,
-    `accountOf(address) view returns (uint64)`
+    `accountOf(address) view returns (uint64)`,
+    `hasDeposit(uint256 turn, uint256 first, Deposit) view returns (bool)` (§13.4)
   * `draw()` — draws the holders of the next period from L1's randomness,
     if no posting has.
   * `repost(uint256 period, bool restart, Relay[] relays, Posting[] postings)` — proves the
@@ -2298,6 +2342,8 @@ the calldata of a claim, which the stored hash commits to:
   * `burnStart(Claim)`, `burnSettled(Claim, Segment, bytes opening, bytes32[] settledBlobs, bytes settledOpening)`
     — burn the bond of a claim that contradicts a settled period.
   * `settle(Claim, bytes opening, uint256[] dead)`, `settleEmpty()`, `close()`
+  * `lastStateRoot() view returns (bytes32)` — the root of the last settled
+    period, or the genesis root before one has settled.
   * `confirmedStateRoot(uint256 period) view returns (bytes32)`,
     `paused(uint256 turn) view returns (bool)`,
     `rivalCount(uint256 bond, uint256 period) view returns (uint256)`,

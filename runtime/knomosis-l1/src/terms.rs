@@ -67,6 +67,27 @@ impl Purse {
     }
 }
 
+/// Whose money it is.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum Owner {
+    /// An address: that of an account, of a withdrawal, or both.
+    Address(Address),
+    /// A room, whose money goes to the address in its charter.
+    Room(u64),
+}
+
+impl Owner {
+    /// Read an address or `room:NUMBER`.
+    #[must_use]
+    pub fn parse(text: &str) -> Option<Self> {
+        let Some(room) = text.strip_prefix("room:") else {
+            return read_address(text).map(Self::Address);
+        };
+        let room: u64 = room.parse().ok()?;
+        (room >> 63 == 0).then_some(Self::Room(room))
+    }
+}
+
 /// `n / of` of an amount, rounded down.  `n` is at most `of`, or the amount is
 /// far from the highest.
 pub(crate) fn share(amount: u128, n: u64, of: u64) -> u128 {

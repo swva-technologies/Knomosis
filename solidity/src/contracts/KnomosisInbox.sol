@@ -363,18 +363,8 @@ contract KnomosisInbox is IKnomosisInbox, IKnomosisDepositInbox {
 
         uint64 account = _accountFor(owner);
         uint64 id = _counts.deposits++;
-        bytes memory action = forPool == 0
-            ? bytes.concat(
-                bytes1(DEPOSIT), _short(resource), _short(account), _short(forOwner), _short(id)
-            )
-            : bytes.concat(
-                bytes1(DEPOSIT_WITH_FEE),
-                _short(account),
-                _short(forOwner),
-                _short(forPool),
-                _short(id),
-                _short(seed)
-            );
+        bytes memory action =
+            _credit(Deposit(id, account, resource, forOwner, forPool, seed));
         Entry memory entry = Entry(turn, first, 1, BRIDGE_ACCOUNT, keccak256(action));
         _record(Lane.Deposits, turn, first, 1, keccak256(abi.encode(entry)));
         emit Deposited(turn, id, entry, action);
@@ -404,7 +394,19 @@ contract KnomosisInbox is IKnomosisInbox, IKnomosisDepositInbox {
         (,, fee) = _placeFor(Lane.Deposits, 1);
     }
 
-    /// @notice The account of an address, or 0 if it has none.
+    /// @inheritdoc IKnomosisDepositInbox
+    function hasDeposit(uint256 turn, uint256 first, Deposit calldata d)
+        external
+        view
+        returns (bool)
+    {
+        // The record names its turn, so one of an earlier lap is another.
+        Entry memory entry = Entry(turn, first, 1, BRIDGE_ACCOUNT, keccak256(_credit(d)));
+        return first < DEPOSIT_SLOTS
+            && keccak256(abi.encode(entry)) == _entries[_entryPlace(Lane.Deposits, turn, first)];
+    }
+
+    /// @inheritdoc IKnomosisDepositInbox
     function accountOf(address owner) external view returns (uint64) {
         return _accountOf[owner];
     }
@@ -653,6 +655,27 @@ contract KnomosisInbox is IKnomosisInbox, IKnomosisDepositInbox {
             _accountOf[owner] = account;
             emit AccountGiven(owner, account);
         }
+    }
+
+    /// @dev The action that credits a deposit, in its short form: Lean's
+    ///      `L1Deposit.action`.
+    function _credit(Deposit memory d) private pure returns (bytes memory) {
+        return d.forPool == 0
+            ? bytes.concat(
+                bytes1(DEPOSIT),
+                _short(d.resource),
+                _short(d.account),
+                _short(d.forOwner),
+                _short(d.id)
+            )
+            : bytes.concat(
+                bytes1(DEPOSIT_WITH_FEE),
+                _short(d.account),
+                _short(d.forOwner),
+                _short(d.forPool),
+                _short(d.id),
+                _short(d.seed)
+            );
     }
 
     /// @dev A number in Lean's `encodeShort`: how many bytes it has, then

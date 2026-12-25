@@ -190,6 +190,13 @@ def requestsDecode : TestCase := {
     ok (question 13 [7]) (.confirmed 7) "settled claims"
     ok (question 14 [7]) (.withdrawal 7) "a withdrawal's proof"
     ok (question 15 [7]) (.made 7) "final withdrawals"
+    let owner := ByteArray.mk (Array.replicate 19 0 ++ #[9])
+    let nine : Bridge.EthAddress := ⟨9, by decide⟩
+    ok (question 16 [7] ++ owner) (.owed 7 nine []) "all that is owed"
+    let credit : Action := .deposit 1 7 300 2
+    let short := encodeShortAction credit
+    let deposit := beU64 5 ++ beU64 3 ++ beU32 short.length ++ ByteArray.mk short.toArray
+    ok (question 16 [7] ++ owner ++ deposit) (.owed 7 nine [(5, 3, credit)]) "with a deposit"
     ok (request 12 ((turnFrame 2 [(9, .inl [slot])] (lease := 5)).extract 1 (45 + 13 + 128)))
       (.steps 2 5 [(6553, .posted least [slot])]) "a segment's steps"
     let entry := encodeShortAction .revokeLocalPolicy
@@ -202,7 +209,8 @@ def requestsDecode : TestCase := {
         (question 1 [1, 2], "two"), (question 3 [1], "no first slot"),
         (question 4 [], "no settled turn"), (question 6 [1], "unknown kind"), (question 11 [], "no turn's roots"),
         (question 13 [], "no period"), (question 14 [], "no withdrawal"),
-        (question 15 [], "no first withdrawal"),
+        (question 15 [], "no first withdrawal"), (question 16 [7], "no owner"),
+        (question 16 [7] ++ ByteArray.mk (Array.replicate 21 0), "a cut deposit"),
         (question 12 [2], "no list"), (question 5 [1, 2], "a short hash"), (question 2 [], "no turn"), (turnHead 2 1 0 ++ batch, "a relayed batch past the last slot"),
         ((turnHead 2 9 0 ++ batch).extract 0 (45 + 53), "a relayed batch cut short"),
         (turnFrame 2 [(9, .inl [slot]), (9, .inl [slot])], "a slot twice"),
@@ -555,6 +563,40 @@ def provesWithdrawals : TestCase := {
     assertEq 384 (shown wd).length "six words"
 }
 
+/-- What a closed chain pays an account is worked out in the last settled state,
+    and before one is settled in the first. -/
+def tellsWhatIsOwed : TestCase := {
+  name := "whoever is owed something gets the calls for the last settled state"
+  body := withLog fun log => do
+    let account := question 16 [10] ++ ByteArray.mk (Array.replicate 19 0 ++ #[0xb0])
+    let short := encodeShortAction (.deposit 0 10 55 3)
+    let deposit := beU64 90 ++ beU64 2 ++ beU32 short.length ++ ByteArray.mk short.toArray
+    let withdrawal : Action := .withdraw 1 10 7 ⟨0xb0, by decide⟩ 2
+    let withdraw := request 0 <| bytesOf
+      ⟨withdrawal, 10, 4, sign (signingInput withdrawal 10 4 {} testDeploymentId), {}⟩
+    let (_, _, replies) ← talk (← serverOn log) <|
+      (transfers 4).map (request 0 ∘ bytesOf) ++ [withdraw, account] ++
+        (List.range' 1 60).map opened ++ [question 13 [1], account, account ++ deposit]
+    let entries ← entriesOf log
+    let shown (count : Nat) (reply : UInt8 × String) : IO (List String) := do
+      let es ← match replayPrefix cfg es0 entries count with
+        | .ok cs => pure cs.state
+        | .error e => throw <| IO.userError s!"{repr e}"
+      let root :: lines := reply.2.splitOn "\n" | throw <| IO.userError "no root"
+      assertEq (0, HexFormat.bytesHex (commitExtendedState es)) (reply.1, root) "the root"
+      let held := getBalance es.base 1 10
+      let lines := lines.map fun line => " ".intercalate ((line.splitOn " ").take 3)
+      assertEq [s!"balance 1 {held}"] (lines.take 1) "what it holds"
+      pure (lines.drop 1)
+    let some first := replies[5]? | throw <| IO.userError "no answer"
+    let some last := replies[67]? | throw <| IO.userError "no answer"
+    let some more := replies[68]? | throw <| IO.userError "no answer"
+    let budget (lines : List String) := lines.filter (!·.startsWith "budget")
+    assertEq [] (budget (← shown 0 first)) "at the start"
+    assertEq ["withdrawal 1 7"] (budget (← shown 5 last)) "after a period"
+    assertEq ["deposit 0 55", "withdrawal 1 7"] (budget (← shown 5 more)) "with a deposit"
+}
+
 /-- What a reader gets of `entries` from the first `count` on, worked out from
     genesis. -/
 def eventsFrom (entries : Array LogEntry) (count final : Nat) : String :=
@@ -785,7 +827,7 @@ def apiStable : TestCase := {
 def tests : List TestCase :=
   [requestsDecode, sessionMatchesColdReplay, keptStates, restartFromSnapshot, snapshotIsChecked,
    oneWriter, followsL1, followsPrices, refusesPastLimits, choosesForRelayers, answersWatchers, laterTurnsRunAgain, settledTurnsStay,
-   provesWithdrawals, readersGetEvents, readersGoBack, farReadersWait,
+   provesWithdrawals, tellsWhatIsOwed, readersGetEvents, readersGoBack, farReadersWait,
    submissionsNeedAnOpenTurn, postsWhatItRan, badFrames, apiStable]
 
 end Serve

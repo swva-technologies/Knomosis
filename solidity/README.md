@@ -176,6 +176,8 @@ Specifically:
 * `KnomosisBridge.withdrawWithProof` opens exactly what
   `LegalKernel.FaultProof.withdrawalOpens` opens, and `buyWithdrawal` sells
   what `PayoutBook.act` sells.
+* Its exit pays exactly what `LegalKernel.Runtime.ExitClaim` says a closed
+  chain owes for a claim.
 * `SignInput`'s digest is the hash of `Authority.signingInput`, and
   Foundry's own EIP-712 agrees.
 * `KnomosisBridge`'s `receiptHash` derivation matches
@@ -215,6 +217,7 @@ The L1 escrow for deposits and withdrawals.
 | E.1.1  | `depositETH(uint256)` / `depositERC20(...)` — deposit entry |
 | E.1.3  | `withdrawWithProof(...)` — pay a withdrawal of a settled period |
 | WD.3   | `buyWithdrawal(...)` — buy one whose period has not settled |
+| BF.8b  | `exitBalance(...)`, `exitBudget(...)`, `exitOrder(...)`, `exitDeposit(...)` — pay what the last settled state owes once the chain is closed |
 | GP.5.1 | `depositETHWithFee(uint256 amount, uint16 chosenFeeBps)` — user-chosen fee-split deposit |
 | GP.5.4 | `depositERC20(uint64, IERC20, uint256, uint256 forBudget)` payable — BOLD, with ETH along for action budget |
 | GP.5.5 | `closeBoldCircuitIfAnyLiquityBranchShutdown()` — ends deposits of BOLD for good |

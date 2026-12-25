@@ -836,6 +836,10 @@ contract BenchmarkGasV1_3InboxTest is BenchmarkGasV1_3Base, IKnomosisClaimChain,
         return 0;
     }
 
+    function lastStateRoot() external pure returns (bytes32) {
+        return 0;
+    }
+
     function holder(uint256, uint256) external pure returns (address) {
         return SEQUENCER;
     }

@@ -11,9 +11,12 @@ import {IERC20Metadata} from "@openzeppelin/contracts/token/ERC20/extensions/IER
 import {Math} from "@openzeppelin/contracts/utils/math/Math.sol";
 import {Address} from "@openzeppelin/contracts/utils/Address.sol";
 
+import {CBEDecode} from "src/lib/CBEDecode.sol";
 import {ClaimClock} from "src/lib/ClaimClock.sol";
+import {RoomFields} from "src/lib/RoomFields.sol";
 import {SmtMultiVerifier} from "src/lib/SmtMultiVerifier.sol";
 import {StepWrites} from "src/lib/StepWrites.sol";
+import {SwapSteps} from "src/lib/SwapSteps.sol";
 
 /// @title KnomosisBridge
 /// @notice Holds what the ledger's users deposited, and pays what the settled
@@ -887,6 +890,7 @@ contract KnomosisBridge is ReentrancyGuard {
         uint256 number,
         bytes32 named
     ) external payable nonReentrant {
+        if (inbox.CHAIN().closed() != 0) revert ChainIsClosed();
         if (wd.recipientL1 == address(0)) revert InvalidRecipient();
         if (isRedeemed(wd.wdId)) revert AlreadyRedeemed();
         bytes32 record = recordOf(wd);
@@ -981,27 +985,192 @@ contract KnomosisBridge is ReentrancyGuard {
         }
 
         _redeemed[wd.wdId >> 8] |= uint256(1) << (wd.wdId & 0xff);
-        // The ledger owes no more of an asset than was deposited, so this
-        // cannot fail while the settled roots are true.
-        uint256 locked = _assets[wd.resourceId].locked;
-        if (locked < wd.amount) revert BridgeAccountingMismatch(locked, wd.amount);
-        unchecked {
-            _assets[wd.resourceId].locked = locked - wd.amount;
-        }
-
         address owner = buyerOf[record];
         if (owner == address(0)) owner = wd.recipientL1;
-        if (wd.resourceId == RESOURCE_ID_NATIVE_ETH) {
-            Address.sendValue(payable(owner), wd.amount);
-        } else {
-            _tokenOf(wd.resourceId).safeTransfer(owner, wd.amount);
-        }
+        _release(wd.resourceId, owner, wd.amount);
         emit WithdrawalRedeemed(wd.wdId, owner, wd.resourceId, wd.amount, period);
+    }
+
+    /// @dev Pay out something that was locked.  The ledger owes no more of an
+    ///      asset than was deposited, so there is enough while the settled
+    ///      roots are true (`chain_solvent`, `exit_covered`).
+    function _release(uint64 resourceId, address to, uint256 amount) private {
+        uint256 locked = _assets[resourceId].locked;
+        if (locked < amount) revert BridgeAccountingMismatch(locked, amount);
+        unchecked {
+            _assets[resourceId].locked = locked - amount;
+        }
+        if (resourceId == RESOURCE_ID_NATIVE_ETH) {
+            Address.sendValue(payable(to), amount);
+        } else {
+            _tokenOf(resourceId).safeTransfer(to, amount);
+        }
     }
 
     /// @notice Whether a withdrawal has been paid.
     function isRedeemed(uint64 wdId) public view returns (bool) {
         return (_redeemed[wdId >> 8] >> (wdId & 0xff)) & 1 != 0;
+    }
+
+    // ------------------------------------------------------------------
+    // The exit
+    //
+    // Once the claim chain is closed for good (`KnomosisClaimChain.close`),
+    // everybody is paid what the last settled state owes them: Lean's
+    // `ExitClaim` (`LegalKernel/Runtime/Exit.lean`).  Withdrawals in it are
+    // paid by `withdrawWithProof`, as before.
+    //
+    // Anybody may make these calls, for anybody.  An account's money goes to
+    // the address that the inbox gave the account's number to, `owner`, and a
+    // room's to the address in its charter.  Then `owner` counts for nothing,
+    // and the last of the openings is the room's cell.
+    // ------------------------------------------------------------------
+
+    /// @notice A cell's value under the last settled root.
+    struct Opening {
+        bytes value;
+        SmtMultiVerifier.Proof proof;
+    }
+
+    /// @notice The exit paid what a cell says: that of a balance, a budget, an
+    ///         order, or of the credit that a deposit never got.
+    event ExitPaid(
+        bytes32 indexed cell, address indexed to, uint64 indexed resourceId, uint256 amount
+    );
+
+    /// @notice Nothing is sold any more.
+    error ChainIsClosed();
+    /// @notice There is no exit while the claim chain is open.
+    error ChainIsOpen();
+    /// @notice The last settled state owes nothing by that claim, or it was
+    ///         paid.
+    error NothingOwed();
+    /// @notice The account is not that address's, or belongs to nobody on L1.
+    error NotTheOwner();
+    /// @notice The inbox has no such deposit.
+    error NoSuchDeposit();
+    /// @notice The claim takes so many openings.
+    error WrongOpenings(uint256 expected);
+
+    /// @notice Whether the exit has paid what a cell says.
+    mapping(bytes32 cell => bool) public exitPaid;
+
+    /// @notice Pay an account's balance of a resource.
+    /// @param  openings the balance's cell.
+    function exitBalance(
+        uint64 resourceId,
+        uint64 account,
+        address owner,
+        Opening[] calldata openings
+    ) external nonReentrant {
+        (bytes32 cell, address to) =
+            _claim(StepWrites.CELL_BALANCE, resourceId, account, account, owner, openings, 1);
+        _payExit(cell, to, resourceId, StepWrites.decodeAmount(openings[0].value));
+    }
+
+    /// @notice Pay an account's unspent action budget: a gwei for each unit.
+    /// @param  openings the budget's cell.
+    function exitBudget(uint64 account, address owner, Opening[] calldata openings)
+        external
+        nonReentrant
+    {
+        (bytes32 cell, address to) =
+            _claim(StepWrites.CELL_BUDGET, account, 0, account, owner, openings, 1);
+        _payExit(
+            cell, to, RESOURCE_ID_NATIVE_ETH, StepWrites.decodeCounter(openings[0].value) * 1 gwei
+        );
+    }
+
+    /// @notice Pay a swap order that was not settled what its round pays it.
+    ///         Every round in a settled state is over.
+    /// @param  round    the round's number.
+    /// @param  from     the resource the order paid in: 0 or 1.
+    /// @param  openings the order's cell and the round's.
+    function exitOrder(
+        uint64 round,
+        uint64 from,
+        uint64 account,
+        address owner,
+        Opening[] calldata openings
+    ) external nonReentrant {
+        (bytes32 cell, address to) = _claim(
+            StepWrites.CELL_SWAP + 2, uint256(round) << 64 | from, account, account, owner, openings, 2
+        );
+        _open(StepWrites.CELL_SWAP + 1, round, 0, openings[1]);
+        if (openings[0].value.length == 0 || openings[1].value.length == 0) revert NothingOwed();
+        uint256 amount = SwapSteps.orderPays(openings[1].value, openings[0].value, from);
+        _payExit(cell, to, from == 0 ? RESOURCE_ID_BOLD : RESOURCE_ID_NATIVE_ETH, amount);
+    }
+
+    /// @notice Give back a deposit that the last settled state has not
+    ///         credited.
+    /// @param  turn     the turn it was recorded for, as the inbox logged it.
+    /// @param  first    its slot there, counted from the first of the deposits'.
+    /// @param  openings the cell of its credit, which is empty.
+    function exitDeposit(
+        uint256 turn,
+        uint256 first,
+        IKnomosisDepositInbox.Deposit calldata d,
+        address owner,
+        Opening[] calldata openings
+    ) external nonReentrant {
+        if (!inbox.hasDeposit(turn, first, d)) revert NoSuchDeposit();
+        (bytes32 cell, address to) =
+            _claim(StepWrites.CELL_BRIDGE_CONSUMED, d.id, 0, d.account, owner, openings, 1);
+        if (openings[0].value.length != 0) revert NothingOwed();
+        // Only ether has a part for the pool.
+        _payExit(cell, to, d.forPool == 0 ? d.resource : RESOURCE_ID_NATIVE_ETH, d.forOwner + d.forPool);
+    }
+
+    /// @dev Open the cell a claim is about, the first of `openings`, and say
+    ///      who is paid for `account`.  Its own cells are the first `cells`.
+    function _claim(
+        uint8 kind,
+        uint256 keyA,
+        uint256 keyB,
+        uint64 account,
+        address owner,
+        Opening[] calldata openings,
+        uint256 cells
+    ) private view returns (bytes32 cell, address to) {
+        if (inbox.CHAIN().closed() == 0) revert ChainIsOpen();
+        bool isRoom = account >= RoomFields.FIRST_TREASURY;
+        if (isRoom) ++cells;
+        if (openings.length != cells) revert WrongOpenings(cells);
+        cell = _open(kind, keyA, keyB, openings[0]);
+        if (isRoom) {
+            Opening calldata room = openings[cells - 1];
+            _open(StepWrites.CELL_ROOM, account - RoomFields.FIRST_TREASURY, 0, room);
+            // The address is behind the registrar, the steward and the hash of
+            // the charter.
+            if (room.value.length != 0) (to,) = CBEDecode.readAddressExact(room.value, 59);
+        } else if (account != 0 && inbox.accountOf(owner) == account) {
+            // Accounts 0 to 3 are the ledger's own.  The inbox gives nobody
+            // their numbers, and says 0 of an address without one.
+            to = owner;
+        }
+        if (to == address(0)) revert NotTheOwner();
+    }
+
+    /// @dev Check that a cell has a value under the last settled root.
+    function _open(uint8 kind, uint256 keyA, uint256 keyB, Opening calldata opening)
+        private
+        view
+        returns (bytes32 key)
+    {
+        key = StepWrites.cellKey(kind, keyA, keyB);
+        bytes32 leaf = StepWrites.cellLeaf(kind, key, opening.value);
+        if (SmtMultiVerifier.rootOf(key, leaf, opening.proof) != inbox.CHAIN().lastStateRoot()) {
+            revert InvalidProof();
+        }
+    }
+
+    /// @dev Pay what a cell says, once.
+    function _payExit(bytes32 cell, address to, uint64 resourceId, uint256 amount) private {
+        if (amount == 0 || exitPaid[cell]) revert NothingOwed();
+        exitPaid[cell] = true;
+        _release(resourceId, to, amount);
+        emit ExitPaid(cell, to, resourceId, amount);
     }
 
     // ------------------------------------------------------------------

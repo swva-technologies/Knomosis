@@ -15,11 +15,11 @@
       "**/*.lean"
     ],
     "digest_algorithm": "sha256",
-    "source_digest": "cedce4da0bc699cd8b851ccb94b23434882b462048d13a5887abd2de6060c685"
+    "source_digest": "d394f6a0f757a0ba3d9282e901e5cf45a452b70ed4576ad8978034ef8e46e695"
   },
   "summary": {
-    "module_count": 480,
-    "declaration_count": 7638
+    "module_count": 482,
+    "declaration_count": 7670
   },
   "modules": [
     {
@@ -332,13 +332,13 @@
         {
           "kind": "namespace",
           "name": "LegalKernel",
-          "line": 299,
+          "line": 300,
           "called": []
         },
         {
           "kind": "def",
           "name": "kernelVersion",
-          "line": 315,
+          "line": 316,
           "called": [
             "LegalKernel"
           ]
@@ -514,7 +514,8 @@
           "called": [
             "ActorId",
             "BudgetState",
-            "balance"
+            "balance",
+            "cases"
           ]
         },
         {
@@ -538,6 +539,7 @@
             "ActorId",
             "BudgetState",
             "balance_insert",
+            "cases",
             "charge"
           ]
         },
@@ -549,6 +551,7 @@
             "ActorId",
             "BudgetState",
             "balance",
+            "cases",
             "total"
           ]
         },
@@ -574,6 +577,7 @@
             "Authority",
             "BudgetState",
             "LegalKernel",
+            "cases",
             "charge",
             "total_insert"
           ]
@@ -679,6 +683,7 @@
             "balance",
             "budgetCredit",
             "budgetCreditTo",
+            "cases",
             "creditBudgets"
           ]
         },
@@ -756,6 +761,7 @@
             "budgetCredit",
             "budgetCreditTotal",
             "budgetSold",
+            "cases",
             "charged",
             "creditBudgets",
             "nextBudgets",
@@ -778,6 +784,7 @@
           "called": [
             "ActorId",
             "ExtendedState",
+            "cases",
             "delegatedTopUpConsentBool"
           ]
         },
@@ -826,6 +833,7 @@
             "LedgerAction",
             "budgetCredit",
             "budgetCreditFits",
+            "cases",
             "units"
           ]
         },
@@ -839,7 +847,8 @@
             "Terms.payTo",
             "budgetCredit",
             "budgetCreditFits",
-            "budgetCreditTo"
+            "budgetCreditTo",
+            "cases"
           ]
         },
         {
@@ -1493,7 +1502,8 @@
             "LocalPolicies.empty",
             "LocalPolicies.lookup",
             "LocalPolicy",
-            "LocalPolicy.empty"
+            "LocalPolicy.empty",
+            "cases"
           ]
         }
       ]
@@ -1568,7 +1578,8 @@
             "Action.tag",
             "ActorId",
             "LocalPolicyClause",
-            "action"
+            "action",
+            "cases"
           ]
         },
         {
@@ -1667,6 +1678,7 @@
             "ActorId",
             "LocalPolicy.empty",
             "action",
+            "cases",
             "permits"
           ]
         },
@@ -1684,6 +1696,7 @@
             "LocalPolicy",
             "ResourceId",
             "action",
+            "cases",
             "permits",
             "transfer",
             "withdraw"
@@ -2130,6 +2143,7 @@
             "PolicyTable",
             "PolicyTable.ruleFor",
             "PolicyTable.rules",
+            "cases",
             "row"
           ]
         },
@@ -2157,6 +2171,7 @@
             "PolicyRule",
             "PolicyRule.allows",
             "act",
+            "cases",
             "rule"
           ]
         },
@@ -2202,6 +2217,7 @@
             "PolicyTable",
             "ResourceId",
             "act",
+            "cases",
             "unbackedMoverTags"
           ]
         },
@@ -2445,6 +2461,7 @@
             "LedgerAction",
             "PublicKey",
             "Signature",
+            "cases",
             "limits",
             "next",
             "signingInput",
@@ -2727,6 +2744,7 @@
             "apply_admissible",
             "apply_admissible_with",
             "burn",
+            "cases",
             "deposit",
             "depositWithFee",
             "distributeOthers",
@@ -2834,6 +2852,7 @@
             "apply_admissible",
             "apply_admissible_with",
             "burn",
+            "cases",
             "deposit",
             "depositWithFee",
             "distributeOthers",
@@ -2860,6 +2879,7 @@
             "apply_admissible",
             "apply_admissible_with",
             "burn",
+            "cases",
             "deposit",
             "depositWithFee",
             "distributeOthers",
@@ -3461,6 +3481,7 @@
           "called": [
             "Hash32",
             "TypedField",
+            "cases",
             "encodeUint256BE_size",
             "word"
           ]
@@ -3509,6 +3530,7 @@
           "name": "bool_inj",
           "line": 297,
           "called": [
+            "cases",
             "encodeUint256BE",
             "word_inj"
           ]
@@ -3521,6 +3543,7 @@
             "Limits",
             "Nonce",
             "bool_inj",
+            "cases",
             "charge",
             "encodeUint256BE",
             "id_inj",
@@ -3534,6 +3557,7 @@
           "line": 318,
           "called": [
             "Choice",
+            "cases",
             "choiceText",
             "encodeUint256BE"
           ]
@@ -3555,6 +3579,7 @@
             "TypedField.encode",
             "VoteRule",
             "bool_inj",
+            "cases",
             "choiceText_inj",
             "effectFields",
             "effectMembers",
@@ -3587,6 +3612,7 @@
             "SwapAction",
             "SwapAction.fieldsBounded",
             "TypedField.encode",
+            "cases",
             "encodeFields",
             "encodeFields_inj",
             "id_inj",
@@ -3607,6 +3633,7 @@
             "Effect",
             "RoomAction",
             "SwapAction",
+            "cases",
             "effectMembers",
             "effectName",
             "encodeUint256BE",
@@ -3633,6 +3660,7 @@
             "Nonce",
             "TypedField.encode",
             "byteArray_append_inj_of_size_left",
+            "cases",
             "ctorIdx_eq_of_typeHead",
             "encodeFields_inj",
             "fieldBlobs",
@@ -3962,7 +3990,9 @@
           "kind": "theorem",
           "name": "empty_consistent",
           "line": 437,
-          "called": []
+          "called": [
+            "cases"
+          ]
         },
         {
           "kind": "theorem",
@@ -3972,7 +4002,8 @@
             "AddressBook",
             "EthAddress",
             "assign_eq_of_lookup_none",
-            "assign_eq_of_lookup_some"
+            "assign_eq_of_lookup_some",
+            "cases"
           ]
         },
         {
@@ -4011,7 +4042,8 @@
             "AddressBook",
             "EthAddress",
             "assign_eq_of_lookup_none",
-            "assign_eq_of_lookup_some"
+            "assign_eq_of_lookup_some",
+            "cases"
           ]
         },
         {
@@ -4800,6 +4832,7 @@
             "applyActionToBridgeState",
             "apply_bridge_admissible_with",
             "bridge",
+            "cases",
             "deposit",
             "depositWithFee",
             "verify",
@@ -4824,6 +4857,7 @@
             "TotalSupply",
             "WithdrawalsMonotonic",
             "apply_bridge_admissible_with",
+            "cases",
             "deposit",
             "depositWithFee",
             "depositWithFee_step_deposited",
@@ -4904,7 +4938,9 @@
           "kind": "theorem",
           "name": "byteArray_eq_of_data_toList_eq",
           "line": 105,
-          "called": []
+          "called": [
+            "cases"
+          ]
         },
         {
           "kind": "theorem",
@@ -5076,6 +5112,7 @@
             "action",
             "ammReserveActor",
             "burn",
+            "cases",
             "debit_credit_nondecreasing",
             "deposit",
             "depositWithFee",
@@ -5117,7 +5154,8 @@
             "Action",
             "Action.sparesPool",
             "ActorId",
-            "action"
+            "action",
+            "cases"
           ]
         },
         {
@@ -5138,7 +5176,8 @@
             "Action.debits",
             "Action.sparesPool",
             "LedgerAction",
-            "LedgerAction.depositId?"
+            "LedgerAction.depositId?",
+            "cases"
           ]
         },
         {
@@ -5158,6 +5197,7 @@
             "balance_nondecreasing_of_not_debited",
             "base",
             "budgetSold",
+            "cases",
             "gasPoolActor",
             "getBalance",
             "getBalance_credit_nondecreasing",
@@ -5205,6 +5245,7 @@
             "base",
             "budgetCredit",
             "budgetCreditTotal",
+            "cases",
             "depositWithFee",
             "gasPoolActor",
             "getBalance",
@@ -5440,7 +5481,8 @@
           "line": 58,
           "called": [
             "AddressBook",
-            "QueuedEntry"
+            "QueuedEntry",
+            "book"
           ]
         },
         {
@@ -5467,6 +5509,7 @@
             "Inbox",
             "InboxCall",
             "Lane",
+            "book",
             "inbox"
           ]
         },
@@ -5517,6 +5560,7 @@
             "Inbox",
             "Lane",
             "actionAt",
+            "cases",
             "inbox",
             "places"
           ]
@@ -5527,6 +5571,7 @@
           "line": 132,
           "called": [
             "AddressBook",
+            "book",
             "next"
           ]
         },
@@ -5536,6 +5581,7 @@
           "line": 144,
           "called": [
             "BookSound",
+            "cases",
             "next"
           ]
         },
@@ -5547,6 +5593,8 @@
             "AddressBook",
             "BookSound",
             "EthAddress",
+            "book",
+            "cases",
             "lookup",
             "other"
           ]
@@ -5559,6 +5607,7 @@
             "BookSound",
             "Inbox",
             "InboxCall",
+            "book",
             "calls",
             "entries",
             "inbox"
@@ -5739,6 +5788,7 @@
             "InboxEntry",
             "Placement",
             "lastTurn",
+            "placed",
             "usedIn"
           ]
         },
@@ -5750,6 +5800,7 @@
             "InboxEntry",
             "Placement",
             "horizonTurns",
+            "placed",
             "turn",
             "turnBlocks"
           ]
@@ -5760,7 +5811,8 @@
           "line": 128,
           "called": [
             "InboxEntry",
-            "Placement"
+            "Placement",
+            "placed"
           ]
         },
         {
@@ -5779,7 +5831,8 @@
           "called": [
             "InboxEntry",
             "Placement",
-            "place"
+            "place",
+            "placed"
           ]
         },
         {
@@ -5790,6 +5843,7 @@
             "InboxEntry",
             "Placement",
             "place",
+            "placed",
             "turn"
           ]
         },
@@ -5809,7 +5863,8 @@
           "line": 157,
           "called": [
             "Placement",
-            "lastTurn"
+            "lastTurn",
+            "placed"
           ]
         },
         {
@@ -5818,6 +5873,7 @@
           "line": 169,
           "called": [
             "Placement",
+            "placed",
             "turn",
             "usedIn"
           ]
@@ -5829,6 +5885,7 @@
           "called": [
             "Placement",
             "lastTurn",
+            "placed",
             "turn",
             "usedIn",
             "usedIn_eq_zero"
@@ -5842,6 +5899,7 @@
             "InboxEntry",
             "Placement",
             "place",
+            "placed",
             "record"
           ]
         },
@@ -5852,6 +5910,7 @@
           "called": [
             "InboxEntry",
             "Placement",
+            "placed",
             "step"
           ]
         },
@@ -5870,6 +5929,7 @@
           "called": [
             "Placement",
             "next",
+            "placed",
             "turn",
             "usedIn"
           ]
@@ -5881,6 +5941,7 @@
           "called": [
             "Placement",
             "next",
+            "placed",
             "turn",
             "usedIn"
           ]
@@ -5891,6 +5952,7 @@
           "line": 240,
           "called": [
             "Placement",
+            "placed",
             "usedIn"
           ]
         },
@@ -5899,7 +5961,8 @@
           "name": "pairwise_of_packed",
           "line": 253,
           "called": [
-            "Placement"
+            "Placement",
+            "placed"
           ]
         },
         {
@@ -5919,6 +5982,7 @@
           "called": [
             "InboxEntry",
             "Placement",
+            "placed",
             "record"
           ]
         },
@@ -5929,6 +5993,7 @@
           "called": [
             "Placement",
             "lastTurn",
+            "placed",
             "turn",
             "usedIn"
           ]
@@ -5942,6 +6007,7 @@
             "Placement",
             "lastTurn",
             "place",
+            "placed",
             "record",
             "turn",
             "usedIn"
@@ -5955,6 +6021,7 @@
             "Placement",
             "backlog",
             "least",
+            "placed",
             "turn",
             "usedIn"
           ]
@@ -5967,6 +6034,7 @@
             "InboxEntry",
             "InboxEntry.due",
             "Placement",
+            "placed",
             "turn"
           ]
         },
@@ -6085,6 +6153,7 @@
             "PolicyRule.grantFor",
             "act",
             "binaryRule",
+            "cases",
             "refuseKindGrant",
             "selfBoundGrant",
             "signerBinding",
@@ -6169,6 +6238,7 @@
             "act",
             "ammReserveActor",
             "binaryTable_authorized_iff",
+            "cases",
             "gasPoolActor",
             "signerBinding",
             "unbackedMoverTags"
@@ -6228,7 +6298,8 @@
           "line": 66,
           "called": [
             "BridgeAction",
-            "BridgeAction.toAction"
+            "BridgeAction.toAction",
+            "cases"
           ]
         },
         {
@@ -6317,7 +6388,8 @@
           "called": [
             "Action",
             "BridgeState",
-            "applyActionToBridgeState"
+            "applyActionToBridgeState",
+            "cases"
           ]
         },
         {
@@ -6331,6 +6403,7 @@
             "State",
             "TotalSupply",
             "burn",
+            "cases",
             "distributeOthers",
             "mint",
             "proportionalDilute",
@@ -6364,6 +6437,7 @@
             "bridgeBacked_forbids_unbacked_mover",
             "bridgeConserves_step_of_bridgeBacked",
             "bridgeGenesisOk_congr",
+            "cases",
             "exists_bridgeAction_of_bridgeBacked",
             "step_impl",
             "supplyClass_unbacked_iff",
@@ -6619,6 +6693,7 @@
             "Seat",
             "Seat.holds",
             "SeatCall",
+            "cases",
             "changeSeats",
             "enter",
             "exitPeriods",
@@ -6647,6 +6722,7 @@
             "SameDraw",
             "Seat",
             "SeatCall",
+            "cases",
             "changeSeats",
             "changeSeats_keeps",
             "drawTries",
@@ -6671,6 +6747,7 @@
             "SeatCall",
             "after",
             "calls",
+            "cases",
             "changeSeats",
             "drawnSeat",
             "drawnSeat_changeSeats",
@@ -6889,6 +6966,7 @@
           "called": [
             "Action",
             "Action.tag",
+            "cases",
             "room",
             "unbackedMoverTags"
           ]
@@ -6917,6 +6995,7 @@
             "ResourceId",
             "State",
             "TotalSupply",
+            "cases",
             "freezeResource",
             "gasPoolActor",
             "room",
@@ -6934,6 +7013,7 @@
           "called": [
             "Action",
             "BridgeAction",
+            "cases",
             "deposit",
             "depositWithFee",
             "withdraw"
@@ -7170,6 +7250,7 @@
             "ResourceId",
             "State",
             "TotalSupply",
+            "cases",
             "getBalance",
             "setBalance",
             "sumValues_emptyc"
@@ -7204,6 +7285,7 @@
           "name": "nat_le_sum_of_mem",
           "line": 237,
           "called": [
+            "cases",
             "head"
           ]
         },
@@ -7216,6 +7298,7 @@
             "ResourceId",
             "State",
             "TotalSupply",
+            "cases",
             "getBalance",
             "nat_le_sum_of_mem"
           ]
@@ -7225,7 +7308,8 @@
           "name": "list_partition_sum_by_key",
           "line": 292,
           "called": [
-            "ActorId"
+            "ActorId",
+            "cases"
           ]
         },
         {
@@ -7233,7 +7317,8 @@
           "name": "list_filter_eq_singleton_of_distinct",
           "line": 336,
           "called": [
-            "ActorId"
+            "ActorId",
+            "cases"
           ]
         },
         {
@@ -7252,6 +7337,7 @@
             "ActorId",
             "BalanceMap",
             "balanceMap_toList_distinct",
+            "cases",
             "list_filter_eq_singleton_of_distinct"
           ]
         },
@@ -7276,6 +7362,7 @@
             "State",
             "TotalSupply",
             "balanceMap_filter_sum_plus_lookup",
+            "cases",
             "getBalance",
             "sumOthers"
           ]
@@ -7449,6 +7536,7 @@
             "ConservativeLawSet",
             "IsConservative",
             "Transition",
+            "cases",
             "head"
           ]
         },
@@ -7468,6 +7556,7 @@
             "IsMonotonic",
             "MonotonicLawSet",
             "Transition",
+            "cases",
             "head"
           ]
         },
@@ -7490,6 +7579,7 @@
             "LegalKernel",
             "ResourceId",
             "Transition",
+            "cases",
             "head"
           ]
         }
@@ -7615,7 +7705,8 @@
           "line": 149,
           "called": [
             "Action",
-            "Action.fieldsBounded"
+            "Action.fieldsBounded",
+            "cases"
           ]
         },
         {
@@ -7757,6 +7848,7 @@
             "Stream",
             "burn",
             "byteArray_roundtrip",
+            "cases",
             "deposit",
             "depositWithFee",
             "distributeOthers",
@@ -7816,6 +7908,7 @@
             "Stream",
             "action_roundtrip_empty",
             "burn",
+            "cases",
             "deposit",
             "depositWithFee",
             "distributeOthers",
@@ -8077,6 +8170,7 @@
           "line": 121,
           "called": [
             "Stream",
+            "cases",
             "continuationSlots",
             "slotContentBytes"
           ]
@@ -8087,6 +8181,7 @@
           "line": 132,
           "called": [
             "Stream",
+            "cases",
             "continuationSlots"
           ]
         },
@@ -8163,6 +8258,7 @@
           "called": [
             "SlotCodec",
             "Stream",
+            "cases",
             "headResult"
           ]
         },
@@ -8246,6 +8342,7 @@
           "called": [
             "SlotCodec",
             "Stream",
+            "cases",
             "slotResult",
             "slotResults"
           ]
@@ -8345,6 +8442,7 @@
             "LegalKernel",
             "SlotCodec",
             "Stream",
+            "cases",
             "headResult",
             "toSlots"
           ]
@@ -8421,6 +8519,7 @@
             "Stream",
             "bridgeState_encodeConsumed_eq_via_consumedProj",
             "byteArray_roundtrip",
+            "cases",
             "encodeSortedPairs_injective_bounded",
             "nat_roundtrip"
           ]
@@ -8476,6 +8575,7 @@
             "Stream",
             "bridgeState_encodePending_eq_via_pendingProj",
             "byteArray_roundtrip",
+            "cases",
             "encodeSortedPairs_injective_bounded",
             "nat_roundtrip"
           ]
@@ -8649,6 +8749,7 @@
           "line": 365,
           "called": [
             "Stream",
+            "cases",
             "natFromBytesLE",
             "next"
           ]
@@ -8843,6 +8944,7 @@
           "line": 153,
           "called": [
             "Stream",
+            "cases",
             "cbeTagUint",
             "cborHeadDecode",
             "cborHeadEncode",
@@ -9033,6 +9135,7 @@
           "name": "BoundedNat",
           "line": 360,
           "called": [
+            "cases",
             "val"
           ]
         },
@@ -9111,13 +9214,17 @@
           "kind": "theorem",
           "name": "byteArray_mk_data_toList_toArray",
           "line": 439,
-          "called": []
+          "called": [
+            "cases"
+          ]
         },
         {
           "kind": "theorem",
           "name": "byteArray_data_toList_length",
           "line": 447,
-          "called": []
+          "called": [
+            "cases"
+          ]
         },
         {
           "kind": "theorem",
@@ -9297,6 +9404,7 @@
             "ElemRoundtrip",
             "Encodable",
             "Stream",
+            "cases",
             "cbeTagArray",
             "cborHeadDecode",
             "cborHeadEncode",
@@ -9596,6 +9704,7 @@
           "called": [
             "Encodable",
             "Stream",
+            "cases",
             "decodeNPairs",
             "decodeNPairsOnto",
             "key",
@@ -9618,6 +9727,7 @@
           "name": "decodeNPairs_eq_loop",
           "line": 1201,
           "called": [
+            "cases",
             "decodeNPairs",
             "decodeNPairsLoop",
             "decodeNPairsOnto_eq"
@@ -9733,6 +9843,7 @@
             "LegalKernel",
             "Stream",
             "budgetSold",
+            "cases",
             "room"
           ]
         }
@@ -9774,6 +9885,7 @@
             "Effect",
             "Room",
             "Room.fieldsBounded",
+            "cases",
             "charter",
             "charterHash",
             "payout"
@@ -9977,6 +10089,7 @@
             "Effect.fieldsBounded",
             "Stream",
             "amount_roundtrip",
+            "cases",
             "charter",
             "ethAddress_roundtrip",
             "hash_roundtrip",
@@ -9994,6 +10107,7 @@
           "called": [
             "Outcome",
             "Stream",
+            "cases",
             "instEncodableOutcome",
             "nat_roundtrip"
           ]
@@ -10005,6 +10119,7 @@
           "called": [
             "Choice",
             "Stream",
+            "cases",
             "instEncodableChoice",
             "nat_roundtrip"
           ]
@@ -10031,6 +10146,7 @@
           "called": [
             "Effect.fieldsBounded",
             "RoomAction",
+            "cases",
             "charterHash"
           ]
         },
@@ -10076,6 +10192,7 @@
             "RoomAction.tag",
             "Stream",
             "bool_roundtrip",
+            "cases",
             "choice_roundtrip",
             "effect_roundtrip",
             "ethAddress_roundtrip",
@@ -10099,6 +10216,7 @@
             "VoteRule",
             "address",
             "bytes",
+            "cases",
             "cborAmountHeadEncode_length",
             "cborHeadEncode",
             "cborHeadEncode_length",
@@ -10185,7 +10303,8 @@
           "line": 71,
           "called": [
             "LocalPolicyClause",
-            "LocalPolicyClause.fieldsBounded"
+            "LocalPolicyClause.fieldsBounded",
+            "cases"
           ]
         },
         {
@@ -10257,6 +10376,7 @@
             "Stream",
             "actorId_elem_roundtrip",
             "amount_roundtrip",
+            "cases",
             "encodeAmount",
             "list_roundtrip",
             "list_roundtrip_bounded",
@@ -10545,6 +10665,7 @@
             "LocalPolicy.fieldsBounded",
             "Stream",
             "byteArray_roundtrip",
+            "cases",
             "encodeSortedPairs_injective_bounded",
             "localPolicies_encodeMap_eq_via_outerProj",
             "nat_roundtrip"
@@ -10830,6 +10951,7 @@
           "line": 220,
           "called": [
             "Encodable",
+            "cases",
             "cbeTagArray",
             "cborHeadEncode",
             "head"
@@ -10861,6 +10983,7 @@
           "line": 259,
           "called": [
             "Stream",
+            "cases",
             "cbeTagArray",
             "cborHeadEncode",
             "cborHeadRoundtrip_append",
@@ -10977,7 +11100,8 @@
             "PolicyTable",
             "PolicyTable.decode",
             "PolicyTable.isCanonical",
-            "Stream"
+            "Stream",
+            "cases"
           ]
         },
         {
@@ -11297,6 +11421,7 @@
             "LocalPolicy",
             "Stream",
             "SwapAction.fieldsBounded",
+            "cases",
             "depositWithFee",
             "encodeShortAction",
             "key",
@@ -11326,6 +11451,7 @@
             "Action.fieldsBounded",
             "LocalPolicy.encode",
             "burn",
+            "cases",
             "compressedKeySize",
             "deposit",
             "depositWithFee",
@@ -11416,6 +11542,7 @@
           "called": [
             "Limits",
             "Stream",
+            "cases",
             "encodeLimits",
             "lastTurn",
             "readId_encodeShort",
@@ -11566,6 +11693,7 @@
           "called": [
             "PostedAction",
             "Stream",
+            "cases",
             "fits_of_decode",
             "headResult",
             "next",
@@ -11603,6 +11731,7 @@
             "PublicKey",
             "Signature",
             "SignedAction",
+            "cases",
             "deploymentId",
             "expandProjection",
             "expectsNonce",
@@ -11781,6 +11910,7 @@
             "Action.encode",
             "Action.fieldsBounded",
             "byteArray_encode_length",
+            "cases",
             "compressedKeySize",
             "encodeAmount_length",
             "nat_encode_length",
@@ -11804,6 +11934,7 @@
             "SignedAction.encode",
             "action_encode_length_le",
             "byteArray_encode_length",
+            "cases",
             "nat_encode_length",
             "widthGate",
             "widthGateAt",
@@ -12261,6 +12392,7 @@
             "Stream",
             "amount_roundtrip",
             "byteArray_roundtrip",
+            "cases",
             "encodeAmount",
             "nat_roundtrip"
           ]
@@ -12431,7 +12563,8 @@
             "ResourceId",
             "State",
             "State.Equiv",
-            "balances"
+            "balances",
+            "cases"
           ]
         },
         {
@@ -12487,6 +12620,7 @@
             "Stream",
             "balances",
             "byteArray_roundtrip",
+            "cases",
             "encodeSortedPairs_injective_bounded",
             "nat_roundtrip",
             "state_encode_eq_via_outerProj"
@@ -12566,6 +12700,7 @@
             "State",
             "State.Equiv",
             "balances",
+            "cases",
             "getBalance"
           ]
         }
@@ -12767,6 +12902,7 @@
           "line": 137,
           "called": [
             "SwapAction",
+            "cases",
             "order",
             "settle"
           ]
@@ -12849,6 +12985,7 @@
             "LegalKernel",
             "SwapAction",
             "SwapAction.encodeFields",
+            "cases",
             "cborAmountHeadEncode_length",
             "cborHeadEncode_length",
             "encodeAmount"
@@ -13434,6 +13571,7 @@
             "balancesBounded_setBalance",
             "balancesBounded_setBalance_sub",
             "burn",
+            "cases",
             "deposit",
             "depositWithFee",
             "distributeOthers",
@@ -13928,6 +14066,7 @@
           "called": [
             "DepositId",
             "ExtendedState",
+            "cases",
             "depositCellValue",
             "getCellValue"
           ]
@@ -14012,6 +14151,7 @@
           "called": [
             "CellTag",
             "ExtendedState",
+            "cases",
             "cellDatum",
             "getCellValue",
             "getCellValue_bridgeConsumed",
@@ -14045,6 +14185,7 @@
             "CellTag",
             "CellTag.kindIndex",
             "ExtendedState",
+            "cases",
             "cellDatum",
             "compare",
             "getElem?_writeEntry_ne",
@@ -14271,6 +14412,7 @@
           "called": [
             "Encodable",
             "byteArray_mk_size_ne_zero",
+            "cases",
             "entryCellValue",
             "writeEntry"
           ]
@@ -14288,6 +14430,7 @@
             "KeyRegistry.empty",
             "byteArray_mk_size_ne_zero",
             "canonicalAbsentValue",
+            "cases",
             "cborHeadEncode",
             "cellDatum",
             "empty",
@@ -14318,6 +14461,7 @@
             "byteArray_mk_size_ne_zero",
             "byteArray_roundtrip_empty",
             "canonicalAbsentValue",
+            "cases",
             "cborAmountHeadEncode",
             "cborHeadEncode",
             "cellDatum",
@@ -14435,6 +14579,7 @@
             "LedgerAction",
             "WriteSetComplete",
             "balance",
+            "cases",
             "cellDatum_eq_roomDatum",
             "cellDatum_eq_swapDatum",
             "getCellValue_balance",
@@ -14511,6 +14656,7 @@
             "LegalKernel",
             "applyCellWrites",
             "canonicalAbsentValue",
+            "cases",
             "cellDatum",
             "cellDatum_applyCellWrites",
             "empty",
@@ -15034,7 +15180,8 @@
             "InTime",
             "Refuter",
             "Transaction",
-            "burn"
+            "burn",
+            "cases"
           ]
         },
         {
@@ -15065,6 +15212,7 @@
             "Refuter",
             "Transaction",
             "act",
+            "cases",
             "claimOf_some",
             "exitOpens",
             "next",
@@ -15088,6 +15236,7 @@
             "Ledger",
             "Refuter",
             "Transaction",
+            "cases",
             "next_inv",
             "open_next",
             "run_inv",
@@ -15296,6 +15445,7 @@
             "SegmentId",
             "SegmentId.place",
             "before_eq",
+            "cases",
             "periodTurns"
           ]
         },
@@ -15385,6 +15535,7 @@
             "Transaction",
             "act",
             "burn",
+            "cases",
             "claimOf_some",
             "join",
             "other",
@@ -15523,6 +15674,7 @@
             "Later",
             "Refuter",
             "Transaction",
+            "cases",
             "record",
             "turn"
           ]
@@ -15534,6 +15686,7 @@
           "called": [
             "Claim",
             "ClaimChain",
+            "cases",
             "claimOf_some"
           ]
         },
@@ -15599,6 +15752,7 @@
             "Refuter",
             "Transaction",
             "burn",
+            "cases",
             "claimOf_some",
             "marker",
             "periodCloses",
@@ -15620,6 +15774,7 @@
             "Refuter",
             "Transaction",
             "act_effect",
+            "cases",
             "next",
             "step"
           ]
@@ -15644,6 +15799,7 @@
             "Later",
             "Refuter",
             "Transaction",
+            "cases",
             "next",
             "refl",
             "step_inv"
@@ -15716,7 +15872,8 @@
           "line": 700,
           "called": [
             "ClaimChain",
-            "Ledger"
+            "Ledger",
+            "cases"
           ]
         },
         {
@@ -15734,6 +15891,7 @@
             "Transaction",
             "Truthful",
             "canSettle",
+            "cases",
             "claimOf_some",
             "isTrue_of_not_refuted",
             "join",
@@ -15756,6 +15914,7 @@
             "Truthful",
             "Truthful.effect",
             "Watched",
+            "cases",
             "next",
             "next_inv",
             "run_inv",
@@ -15858,6 +16017,7 @@
             "Ledger",
             "Refuter",
             "Transaction",
+            "cases",
             "claimOf_some",
             "read_true",
             "settled",
@@ -15877,6 +16037,7 @@
             "Refuter",
             "Transaction",
             "burn",
+            "cases",
             "marker",
             "not_burns",
             "ringPeriods"
@@ -15895,6 +16056,7 @@
             "Transaction",
             "Truthful",
             "Watched",
+            "cases",
             "claims",
             "marker",
             "next",
@@ -15973,6 +16135,7 @@
             "bind_guard",
             "burn",
             "canSettle",
+            "cases",
             "isTrue_of_not_refuted",
             "marker",
             "rootBefore",
@@ -16306,6 +16469,7 @@
             "Ledger",
             "SegmentId",
             "before_eq",
+            "cases",
             "periodTurns"
           ]
         },
@@ -16321,6 +16485,7 @@
             "Transaction",
             "act",
             "before_firstFalse",
+            "cases",
             "next",
             "watch"
           ]
@@ -16335,6 +16500,7 @@
             "FaultProof",
             "Ledger",
             "LegalKernel",
+            "cases",
             "trans",
             "watch"
           ]
@@ -16458,6 +16624,7 @@
           "name": "divBelow_comm",
           "line": 157,
           "called": [
+            "cases",
             "divBelow",
             "keyBit"
           ]
@@ -16485,6 +16652,7 @@
           "name": "adjacent_div_ne",
           "line": 196,
           "called": [
+            "cases",
             "divBelow",
             "divBelow_bit_ne",
             "keyBit",
@@ -16526,6 +16694,7 @@
           "name": "pathLess_total",
           "line": 292,
           "called": [
+            "cases",
             "divBelow",
             "divBelow_bit_ne",
             "divBelow_comm",
@@ -16540,6 +16709,7 @@
           "line": 315,
           "called": [
             "adjacent_div_ne",
+            "cases",
             "divBelow",
             "divBelow_agree_above",
             "divBelow_bit_ne",
@@ -16645,6 +16815,7 @@
           "line": 468,
           "called": [
             "CellTag",
+            "cases",
             "frontierInsert",
             "frontierInsert_cons"
           ]
@@ -16666,6 +16837,7 @@
           "line": 493,
           "called": [
             "CellTag",
+            "cases",
             "frontierOf",
             "frontierOf_cons_ne_nil",
             "frontierShapeOk",
@@ -16785,6 +16957,7 @@
           "line": 682,
           "called": [
             "CellTag",
+            "cases",
             "pathLess",
             "pathSorted",
             "smtCellKey"
@@ -16796,6 +16969,7 @@
           "line": 694,
           "called": [
             "CellTag",
+            "cases",
             "pathLess",
             "pathSorted",
             "smtCellKey"
@@ -16819,6 +16993,7 @@
           "line": 727,
           "called": [
             "CellTag",
+            "cases",
             "divBelow",
             "frontierInsert",
             "frontierInsert_cons",
@@ -16878,6 +17053,7 @@
           "line": 819,
           "called": [
             "CellTag",
+            "cases",
             "pathInsert",
             "pathLess",
             "pathSort",
@@ -16931,6 +17107,7 @@
             "ResourceId",
             "aliasConsistent",
             "aliasConsistent_elim",
+            "cases",
             "plannedBalanceAt?"
           ]
         },
@@ -16992,6 +17169,7 @@
           "line": 48,
           "called": [
             "SmtEntries",
+            "cases",
             "entries",
             "floatPairs",
             "highHalf",
@@ -17008,6 +17186,7 @@
           "line": 61,
           "called": [
             "SmtEntries",
+            "cases",
             "entries",
             "highHalf",
             "keyBit",
@@ -17023,6 +17202,7 @@
           "called": [
             "BitsDistinctBelow",
             "SmtEntries",
+            "cases",
             "entries",
             "half_subset",
             "keyBit",
@@ -17042,6 +17222,7 @@
             "Opens",
             "SeparatedBelow",
             "SmtEntries",
+            "cases",
             "entries",
             "floatPairs",
             "floatPairs_mono",
@@ -17078,6 +17259,7 @@
             "Opens",
             "SmtEntries",
             "SmtMultiProof.preimages",
+            "cases",
             "entries",
             "floatPairs",
             "gapWitnesses",
@@ -17207,7 +17389,8 @@
           "line": 161,
           "called": [
             "CellTag",
-            "CellTag.kindIndex"
+            "CellTag.kindIndex",
+            "cases"
           ]
         },
         {
@@ -17217,6 +17400,7 @@
           "called": [
             "CellTag",
             "balance",
+            "cases",
             "key",
             "proposal",
             "room"
@@ -17237,6 +17421,7 @@
             "CellTag.flatKey",
             "CellTag.keyParts",
             "CellTag.kindIndex",
+            "cases",
             "halves_inj"
           ]
         },
@@ -17605,6 +17790,7 @@
             "Action.tag",
             "FaultProofAdjudicable",
             "bulkTags",
+            "cases",
             "room"
           ]
         },
@@ -17795,6 +17981,7 @@
             "Signature",
             "apply_bridge_admissible_with_budget",
             "apply_bridge_admissible_with_eq_productionApply",
+            "cases",
             "limitsGate",
             "nextBudgets",
             "nextGovernance",
@@ -18106,6 +18293,7 @@
             "SegmentReady",
             "StateCellsWellFormed",
             "canonicalBounds_of_runtimeReachable",
+            "cases",
             "cfg",
             "expectsNonce",
             "headRoom_one",
@@ -18258,6 +18446,7 @@
             "StateCommit",
             "action",
             "actionPostRoot_sound",
+            "cases",
             "cfg",
             "commitExtendedStateWith",
             "cutHash",
@@ -18317,6 +18506,7 @@
             "SegmentReady",
             "advance_sound",
             "bundles",
+            "cases",
             "cfg",
             "commitExtendedStateWith",
             "commit_size",
@@ -18353,6 +18543,7 @@
             "action",
             "actionKeyPreimages",
             "actionPostRoot_complete",
+            "cases",
             "cfg",
             "commitExtendedStateWith",
             "deposit",
@@ -18476,6 +18667,7 @@
           "called": [
             "CellTag",
             "ExtendedState",
+            "cases",
             "cellDatum",
             "roomDatum"
           ]
@@ -18487,6 +18679,7 @@
           "called": [
             "CellTag",
             "ExtendedState",
+            "cases",
             "cellDatum",
             "roomDatum"
           ]
@@ -18500,7 +18693,8 @@
             "CellTag",
             "RoomAction",
             "RoomAction.writeCells",
-            "balance"
+            "balance",
+            "cases"
           ]
         },
         {
@@ -18511,7 +18705,8 @@
             "ActorId",
             "CellTag",
             "RoomAction",
-            "RoomAction.readCells"
+            "RoomAction.readCells",
+            "cases"
           ]
         },
         {
@@ -18526,6 +18721,7 @@
             "RoomAction.apply",
             "RoomAction.writeCells",
             "Turn",
+            "cases",
             "roomDatum"
           ]
         },
@@ -18558,6 +18754,7 @@
             "CellTag",
             "GovernanceState",
             "Turn",
+            "cases",
             "nextGovernance",
             "room",
             "roomDatum",
@@ -18578,6 +18775,7 @@
             "LegalKernel",
             "RoomAction.writeCells",
             "Turn",
+            "cases",
             "key",
             "nextGovernance",
             "room",
@@ -18630,6 +18828,7 @@
             "LedgerAction",
             "RuntimeConfig",
             "apply_bridge_admissible_with_budget_eq",
+            "cases",
             "cfg",
             "next",
             "runOrSkip",
@@ -18815,6 +19014,7 @@
             "PolicyTable",
             "RuntimeConfig",
             "bridgeAdmissible_adjudicable",
+            "cases",
             "cfg",
             "runOrSkip",
             "runOrSkip_of_refused"
@@ -18838,6 +19038,7 @@
             "StateCommit",
             "actionPostRoot",
             "bundleShapeOk",
+            "cases",
             "cfg",
             "commitExtendedStateWith",
             "cutHash",
@@ -18866,6 +19067,7 @@
             "StateCellsWellFormed",
             "actionKeyPreimages",
             "bundleShapeOk",
+            "cases",
             "commitExtendedStateWith",
             "next",
             "stepMultiBundleWith",
@@ -18911,6 +19113,7 @@
             "admissionCells_of_reads",
             "bundleReads_stepMultiBundle",
             "bundleShapeOk_stepMultiBundle",
+            "cases",
             "cfg",
             "commitExtendedStateWith",
             "runOrSkip",
@@ -18979,6 +19182,7 @@
             "bundleNextWdId_lt",
             "bundleReads_of_shapeOk",
             "bundleShapeOk",
+            "cases",
             "cfg",
             "collisionFreeOn_stepCells",
             "commitExtendedStateWith",
@@ -19014,6 +19218,7 @@
             "Stream",
             "actionPostRoot_complete",
             "bundleReads_stepMultiBundle",
+            "cases",
             "cfg",
             "commitExtendedStateWith",
             "headResult",
@@ -19497,6 +19702,7 @@
           "name": "smtRoot_nil",
           "line": 373,
           "called": [
+            "cases",
             "emptyHash",
             "smtRoot"
           ]
@@ -19506,6 +19712,7 @@
           "name": "smtRoot_singleton",
           "line": 377,
           "called": [
+            "cases",
             "leafHash",
             "smtRoot"
           ]
@@ -19517,6 +19724,7 @@
           "called": [
             "Hash32",
             "SmtEntries",
+            "cases",
             "entries",
             "floats_emptyHash",
             "floats_leafHash",
@@ -19552,6 +19760,7 @@
             "BitsDistinctBelow",
             "Hash32",
             "SmtEntries",
+            "cases",
             "emptyHash",
             "entries",
             "floats",
@@ -19590,6 +19799,7 @@
           "called": [
             "Hash32",
             "SmtEntries",
+            "cases",
             "entries",
             "floats",
             "highHalf",
@@ -19639,7 +19849,8 @@
           "line": 483,
           "called": [
             "FaultProof",
-            "LegalKernel"
+            "LegalKernel",
+            "cases"
           ]
         }
       ]
@@ -19679,6 +19890,7 @@
           "name": "smtPreimages_singleton",
           "line": 48,
           "called": [
+            "cases",
             "smtPreimages"
           ]
         },
@@ -19706,6 +19918,7 @@
             "Hash32",
             "LegalKernel",
             "SmtEntries",
+            "cases",
             "cutHash",
             "floats",
             "floats_smtRoot_of_length_le_one",
@@ -19842,21 +20055,26 @@
           "kind": "theorem",
           "name": "byteArray_size_set",
           "line": 125,
-          "called": []
+          "called": [
+            "cases"
+          ]
         },
         {
           "kind": "theorem",
           "name": "byteArray_getElem_set_ne",
           "line": 133,
           "called": [
-            "byteArray_size_set"
+            "byteArray_size_set",
+            "cases"
           ]
         },
         {
           "kind": "theorem",
           "name": "byteArray_getElem_set_self",
           "line": 141,
-          "called": []
+          "called": [
+            "cases"
+          ]
         },
         {
           "kind": "theorem",
@@ -19900,6 +20118,7 @@
           "name": "maskBit_foldl",
           "line": 230,
           "called": [
+            "cases",
             "maskBit",
             "maskBit_setBitmaskBit",
             "setBitmaskBit",
@@ -20071,6 +20290,7 @@
           "called": [
             "Hash32",
             "SmtEntries",
+            "cases",
             "entries",
             "level_cases",
             "multiSiblings",
@@ -20167,6 +20387,7 @@
           "line": 584,
           "called": [
             "SmtMultiProof",
+            "cases",
             "cursorAt",
             "emptyHash_size",
             "expandMultiProof",
@@ -20234,6 +20455,7 @@
             "Opens",
             "SmtEntries",
             "SmtMultiProof",
+            "cases",
             "entries",
             "expandMultiProof",
             "gapCount",
@@ -20424,6 +20646,7 @@
           "name": "ofEntries_nil",
           "line": 98,
           "called": [
+            "cases",
             "empty",
             "ofEntries"
           ]
@@ -20433,6 +20656,7 @@
           "name": "ofEntries_singleton",
           "line": 101,
           "called": [
+            "cases",
             "ofEntries",
             "single"
           ]
@@ -20443,6 +20667,7 @@
           "line": 105,
           "called": [
             "SmtEntries",
+            "cases",
             "entries",
             "highHalf",
             "join",
@@ -20468,6 +20693,7 @@
           "line": 119,
           "called": [
             "Hash32",
+            "cases",
             "emptyHash",
             "floats",
             "floats_emptyHash",
@@ -20483,6 +20709,7 @@
             "Hash32",
             "SmtEntries",
             "Tagged",
+            "cases",
             "entries",
             "highHalf",
             "lowHalf",
@@ -20499,6 +20726,7 @@
             "Hash32",
             "SmtTree",
             "Tagged",
+            "cases",
             "floats_emptyHash",
             "floats_leafHash",
             "hash",
@@ -20544,6 +20772,7 @@
           "line": 176,
           "called": [
             "SmtTree",
+            "cases",
             "join",
             "leaf"
           ]
@@ -20554,6 +20783,7 @@
           "line": 181,
           "called": [
             "SmtEntries",
+            "cases",
             "entries",
             "leaf",
             "leaf_of_join",
@@ -20567,6 +20797,7 @@
           "line": 196,
           "called": [
             "SmtEntries",
+            "cases",
             "entries",
             "halves",
             "highHalf",
@@ -20585,6 +20816,7 @@
           "line": 215,
           "called": [
             "SmtTree",
+            "cases",
             "key",
             "set",
             "single"
@@ -20596,6 +20828,7 @@
           "line": 220,
           "called": [
             "SmtTree",
+            "cases",
             "empty",
             "halves",
             "join",
@@ -20625,6 +20858,7 @@
           "line": 243,
           "called": [
             "SmtEntries",
+            "cases",
             "entries",
             "key",
             "setEntry"
@@ -20638,6 +20872,7 @@
             "BitsDistinctBelow",
             "SeparatedBelow",
             "SmtEntries",
+            "cases",
             "entries",
             "key",
             "setEntry"
@@ -20660,6 +20895,7 @@
           "line": 275,
           "called": [
             "SmtEntries",
+            "cases",
             "entries",
             "key",
             "keyBit",
@@ -20673,6 +20909,7 @@
           "line": 286,
           "called": [
             "SmtEntries",
+            "cases",
             "entries",
             "highHalf",
             "key",
@@ -20690,6 +20927,7 @@
             "SeparatedBelow",
             "SmtEntries",
             "SmtTree",
+            "cases",
             "entries",
             "halves_ofEntries",
             "highHalf",
@@ -20834,6 +21072,7 @@
           "name": "mem_halves",
           "line": 124,
           "called": [
+            "cases",
             "highHalf",
             "keyBit",
             "lowHalf"
@@ -21072,6 +21311,7 @@
             "Opens",
             "SeparatedBelow",
             "SmtEntries",
+            "cases",
             "entries",
             "guarded_gapHigh",
             "guarded_gapLow",
@@ -21103,6 +21343,7 @@
           "line": 422,
           "called": [
             "SmtEntries",
+            "cases",
             "entries",
             "gapCount",
             "gapCount_gapHigh",
@@ -21171,6 +21412,7 @@
           "line": 486,
           "called": [
             "OpenedCell",
+            "cases",
             "highHalf",
             "joinHash",
             "level_cases",
@@ -21204,6 +21446,7 @@
           "called": [
             "Hash32",
             "OpenedCell",
+            "cases",
             "joinHash_size",
             "leafHash_size",
             "multiWalk",
@@ -21244,6 +21487,7 @@
             "Hash32",
             "LoneOpened",
             "OpenedCell",
+            "cases",
             "emptyHash",
             "floats",
             "floats_emptyHash",
@@ -21268,6 +21512,7 @@
           "line": 713,
           "called": [
             "SmtEntries",
+            "cases",
             "emptyHash",
             "entries",
             "gapCount",
@@ -21297,6 +21542,7 @@
             "Opens",
             "SmtEntries",
             "bitsDistinctBelow_of_multiWalk",
+            "cases",
             "cutHash",
             "entries",
             "eq_of_mem_of_key_eq",
@@ -21348,6 +21594,7 @@
           "called": [
             "Hash32",
             "OpenedCell",
+            "cases",
             "floats",
             "highHalf",
             "joinHash",
@@ -21373,6 +21620,7 @@
             "LoneOpened",
             "OpenedCell",
             "bitsDistinctBelow_of_multiWalk",
+            "cases",
             "cutHash",
             "eq_of_mem_of_key_eq",
             "floats",
@@ -21450,6 +21698,7 @@
             "BitsDistinctBelow",
             "Hash32",
             "SmtEntries",
+            "cases",
             "level_cases",
             "multiSiblings",
             "multiSiblings_gapHigh",
@@ -21483,6 +21732,7 @@
           "line": 1112,
           "called": [
             "SmtEntries",
+            "cases",
             "highHalf",
             "highHalf_map_fst",
             "level_cases",
@@ -21540,6 +21790,7 @@
             "OpenedCell",
             "SmtEntries",
             "beside",
+            "cases",
             "loneLeaf",
             "next"
           ]
@@ -21551,6 +21802,7 @@
           "called": [
             "OpenedCell",
             "SmtEntries",
+            "cases",
             "entries",
             "gapWitnesses",
             "gapWitnesses_succ",
@@ -21576,6 +21828,7 @@
           "line": 1219,
           "called": [
             "Guarded",
+            "cases",
             "guarded_gapHigh",
             "guarded_gapLow",
             "highHalf",
@@ -21596,6 +21849,7 @@
             "SmtEntries",
             "beside",
             "bitsDistinctBelow_of_halves",
+            "cases",
             "entries",
             "gapWitnesses",
             "gapWitnesses_succ",
@@ -21850,6 +22104,7 @@
           "called": [
             "CellBlock",
             "CellTag.kindIndex",
+            "cases",
             "pool",
             "swapCellTags"
           ]
@@ -21962,6 +22217,7 @@
             "bridgePending_tag_enumerated",
             "budget_tag_enumerated",
             "canonicalAbsentValue",
+            "cases",
             "empty",
             "entry",
             "entryCellValue",
@@ -22061,6 +22317,7 @@
             "Hash32",
             "bitsDistinctBelow_of_keys_pairwise_ne",
             "canonicalAbsentValue",
+            "cases",
             "getCellValue",
             "smtCellKey",
             "smtDepth",
@@ -22679,6 +22936,7 @@
             "ExtendedState",
             "LedgerAction",
             "base",
+            "cases",
             "kernelCoreApply",
             "step_impl"
           ]
@@ -22690,6 +22948,7 @@
           "called": [
             "ExtendedState",
             "LedgerAction",
+            "cases",
             "kernelCoreApply"
           ]
         },
@@ -22735,6 +22994,7 @@
             "budgetCreditTo",
             "budgetSold",
             "budget_changes_only_by_grant_or_charge",
+            "cases",
             "nextBudgets",
             "productionApplyBudget",
             "units"
@@ -22748,6 +23008,7 @@
             "ActorId",
             "ExtendedState",
             "LedgerAction",
+            "cases",
             "kernelCoreApply",
             "productionApplyBudget"
           ]
@@ -22760,6 +23021,7 @@
             "ActorId",
             "ExtendedState",
             "LedgerAction",
+            "cases",
             "compare",
             "kernelCoreApply",
             "policy",
@@ -22774,6 +23036,7 @@
             "ExtendedState",
             "LedgerAction",
             "applyActionToBridgeState",
+            "cases",
             "deposit",
             "depositWithFee",
             "productionApplyBudget",
@@ -22788,6 +23051,7 @@
             "ExtendedState",
             "LedgerAction",
             "applyActionToBridgeState",
+            "cases",
             "productionApplyBudget",
             "productionApplyBudget_bridge",
             "withdraw"
@@ -22801,6 +23065,7 @@
             "ExtendedState",
             "LedgerAction",
             "applyActionToBridgeState",
+            "cases",
             "productionApplyBudget",
             "productionApplyBudget_bridge",
             "withdraw"
@@ -22885,6 +23150,7 @@
             "base",
             "bulk_pair_ne_of_not_mem",
             "burn",
+            "cases",
             "deposit",
             "depositWithFee",
             "distributeOthers",
@@ -22912,7 +23178,8 @@
           "called": [
             "Action",
             "Action.writeCells",
-            "ActorId"
+            "ActorId",
+            "cases"
           ]
         },
         {
@@ -22922,7 +23189,8 @@
           "called": [
             "Action",
             "Action.writeCells",
-            "ActorId"
+            "ActorId",
+            "cases"
           ]
         },
         {
@@ -22960,6 +23228,7 @@
             "ActorId",
             "action",
             "budgetCredit",
+            "cases",
             "units"
           ]
         },
@@ -22973,6 +23242,7 @@
             "LedgerAction",
             "WriteSetComplete",
             "budget_signer_mem",
+            "cases",
             "mem_writeCellsAt",
             "mem_writeCellsAt_pending_withdraw",
             "mem_writeCells_budget_credited",
@@ -23004,6 +23274,7 @@
             "Action",
             "Action.writeCells",
             "ActorId",
+            "cases",
             "not_mem_roomAction_writeCells",
             "not_mem_swapAction_writeCells"
           ]
@@ -23016,6 +23287,7 @@
             "Action",
             "Action.writeCells",
             "ActorId",
+            "cases",
             "not_mem_roomAction_writeCells",
             "not_mem_swapAction_writeCells"
           ]
@@ -23028,6 +23300,7 @@
             "Action",
             "Action.writeCells",
             "ActorId",
+            "cases",
             "not_mem_roomAction_writeCells",
             "not_mem_swapAction_writeCells"
           ]
@@ -23040,6 +23313,7 @@
             "Action",
             "Action.writeCells",
             "ActorId",
+            "cases",
             "deposit",
             "depositWithFee",
             "not_mem_roomAction_writeCells",
@@ -23056,6 +23330,7 @@
             "ActorId",
             "FaultProof",
             "LegalKernel",
+            "cases",
             "not_mem_roomAction_writeCells",
             "not_mem_swapAction_writeCells",
             "withdraw"
@@ -23112,6 +23387,7 @@
           "called": [
             "CellTag",
             "ExtendedState",
+            "cases",
             "cellDatum",
             "swapDatum"
           ]
@@ -23123,6 +23399,7 @@
           "called": [
             "CellTag",
             "ExtendedState",
+            "cases",
             "cellDatum",
             "swapDatum"
           ]
@@ -23136,7 +23413,8 @@
             "CellTag",
             "SwapAction",
             "SwapAction.writeCells",
-            "balance"
+            "balance",
+            "cases"
           ]
         },
         {
@@ -23147,7 +23425,8 @@
             "CellTag",
             "SwapAction",
             "SwapAction.readCells",
-            "balance"
+            "balance",
+            "cases"
           ]
         },
         {
@@ -23163,6 +23442,7 @@
             "SwapAction.apply",
             "SwapAction.writeCells",
             "SwapState",
+            "cases",
             "swapDatum"
           ]
         },
@@ -23186,6 +23466,7 @@
             "SwapState.round?",
             "SwapState.runRound",
             "ammReserveActor",
+            "cases",
             "compare",
             "order",
             "paidIn",
@@ -23204,6 +23485,7 @@
             "State",
             "SwapState",
             "base",
+            "cases",
             "nextSwaps",
             "reserveOf",
             "swapDatum",
@@ -23225,6 +23507,7 @@
             "SwapAction.writeCells",
             "ammReserveActor",
             "balance",
+            "cases",
             "cellDatum",
             "key",
             "nextSwaps",
@@ -23277,6 +23560,7 @@
             "FaultProofAdjudicable",
             "LedgerAction",
             "LedgerAction.writeCellsAt",
+            "cases",
             "distributeOthers",
             "proportionalDilute",
             "verifierWriteCells"
@@ -23385,6 +23669,7 @@
             "aliasConsistent",
             "aliasConsistent_nil",
             "burn",
+            "cases",
             "deposit",
             "depositWithFee",
             "deriveBurnBalance_alias_consistent",
@@ -23526,6 +23811,7 @@
             "MultiBundle",
             "SignedAction",
             "StateCommit",
+            "cases",
             "verifierPostRootMultiWith"
           ]
         },
@@ -23589,6 +23875,7 @@
             "ExtendedState",
             "LedgerAction",
             "bundleValueAt",
+            "cases",
             "multiFrontierOf",
             "stepMultiBundleWith"
           ]
@@ -23672,6 +23959,7 @@
             "bundleBalanceReader",
             "bundleBalanceReader_of_reads",
             "burn",
+            "cases",
             "deposit",
             "depositWithFee",
             "deriveBurnBalance_congr",
@@ -23702,6 +23990,7 @@
           "called": [
             "CellTag",
             "LedgerAction",
+            "cases",
             "verifierWriteCells",
             "withdraw"
           ]
@@ -23734,6 +24023,7 @@
             "balance_mem_room_writeCells",
             "base",
             "burn",
+            "cases",
             "deposit",
             "depositWithFee",
             "deriveBurnBalance_correct",
@@ -23774,6 +24064,7 @@
             "ResourceId",
             "admissionCells",
             "bundleValueAt",
+            "cases",
             "cellDatum_eq_roomDatum",
             "derivedCellValue",
             "getCellValue",
@@ -23805,6 +24096,7 @@
             "ResourceId",
             "admissionCells",
             "bundleValueAt",
+            "cases",
             "cellDatum_eq_swapDatum",
             "derivedCellValue",
             "getCellValue",
@@ -23838,6 +24130,7 @@
             "bridgeNextWdId_cases",
             "budget_signer_mem",
             "bundleValueAt",
+            "cases",
             "deposit",
             "depositWithFee",
             "deriveBudgetCellValue",
@@ -23921,6 +24214,7 @@
             "Action",
             "ActorId",
             "ExtendedState",
+            "cases",
             "depositWithFee",
             "deriveBurnBalance",
             "deriveCreditBalance",
@@ -23971,6 +24265,7 @@
             "bundleNextWdId",
             "bundleNextWdId_of_read",
             "bundleValueAt",
+            "cases",
             "getCellValue",
             "verifierWriteCells",
             "withdraw"
@@ -24000,6 +24295,7 @@
             "MultiBundle",
             "bundleNextWdId",
             "bundleValueAt",
+            "cases",
             "decodeNatCellValue",
             "decodeNatCellValue_lt"
           ]
@@ -24026,6 +24322,7 @@
             "MultiBundle",
             "OpenedCell",
             "bundleValueAt",
+            "cases",
             "claimedOpenings",
             "openedAt"
           ]
@@ -24041,6 +24338,7 @@
             "bundleNextWdId",
             "bundleShapeOk",
             "bundleValueAt",
+            "cases",
             "claimedOpenings",
             "mapM_claimed",
             "multiFrontierOf",
@@ -24090,6 +24388,7 @@
             "Action.writeCells",
             "CellTag.keyBounded_of_bridge",
             "LedgerAction",
+            "cases",
             "not_mem_roomAction_readCells",
             "not_mem_roomAction_writeCells",
             "not_mem_swapAction_readCells",
@@ -24228,6 +24527,7 @@
             "bundleNextWdId_of_read",
             "bundleValueAt",
             "bundleWidthGate",
+            "cases",
             "decodeNatCellValue",
             "decodeNatCellValue_natCellValue",
             "getCellValue",
@@ -24359,6 +24659,7 @@
             "bundleNextWdId_lt",
             "bundleReads_of_shapeOk",
             "bundleShapeOk",
+            "cases",
             "claimedOpenings",
             "claims_of_shapeOk",
             "collisionFreeOn_stepCells",
@@ -24407,6 +24708,7 @@
             "StateCommit",
             "bundleShapeOk",
             "bundleWidthGate",
+            "cases",
             "commitExtendedStateWith",
             "cutHash",
             "stepFunction",
@@ -24433,6 +24735,7 @@
             "MultiBundle",
             "StateCellsWellFormed",
             "bundleShapeOk",
+            "cases",
             "commitExtendedStateWith",
             "cutHash",
             "verifierPostRootMultiWith",
@@ -24456,6 +24759,7 @@
             "StateCellsWellFormed",
             "bundleReads_stepMultiBundle",
             "bundleShapeOk",
+            "cases",
             "cellKeyPreimage",
             "commitExtendedStateWith",
             "frontierOf_cons_ne_nil",
@@ -24600,6 +24904,7 @@
             "BitsDistinctBelow",
             "Hash32",
             "SmtEntries",
+            "cases",
             "empty",
             "entries",
             "floats",
@@ -24769,6 +25074,7 @@
             "ExtendedState",
             "FaultProofAdjudicable",
             "SwapAction.writeCells",
+            "cases",
             "distributeOthers",
             "getBalance",
             "getBalance_setBalance",
@@ -24784,7 +25090,8 @@
           "called": [
             "Action",
             "Action.writeCells",
-            "ActorId"
+            "ActorId",
+            "cases"
           ]
         },
         {
@@ -24810,6 +25117,7 @@
             "admissionCells",
             "budgetCreditFits",
             "budgetCreditFits_congr",
+            "cases",
             "cellDatum",
             "delegatedTopUpConsentBool",
             "empty",
@@ -24913,6 +25221,7 @@
             "bundleReads_of_shapeOk",
             "bundleShapeOk",
             "bundleValueAt",
+            "cases",
             "collisionFreeOn_stepCells",
             "commitExtendedStateWith",
             "cutHash",
@@ -24969,6 +25278,7 @@
           "name": "decodeNatCellValue_lt",
           "line": 124,
           "called": [
+            "cases",
             "cbeTagUint",
             "cborHeadDecode",
             "decodeNatCellValue",
@@ -25049,6 +25359,7 @@
             "LedgerAction",
             "balance",
             "budget_changes_only_by_grant_or_charge",
+            "cases",
             "deriveBudget",
             "nextBudgets",
             "nextBudgets_eq_none_iff",
@@ -25540,6 +25851,7 @@
           "called": [
             "Action",
             "FaultProofAdjudicable",
+            "cases",
             "distributeOthers",
             "proportionalDilute"
           ]
@@ -25598,6 +25910,7 @@
             "aliasConsistent",
             "aliasConsistent_pair",
             "aliasConsistent_read_pair",
+            "cases",
             "deriveTransferBalances"
           ]
         },
@@ -25631,6 +25944,7 @@
             "ResourceId",
             "aliasConsistent",
             "aliasConsistent_triple",
+            "cases",
             "deriveChainTriple"
           ]
         },
@@ -25645,6 +25959,7 @@
             "ResourceId",
             "aliasConsistent",
             "aliasConsistent_triple",
+            "cases",
             "deriveChainTriple_alias_consistent",
             "deriveDepositWithFeeBalances"
           ]
@@ -25660,6 +25975,7 @@
             "ResourceId",
             "aliasConsistent",
             "aliasConsistent_singleton",
+            "cases",
             "deriveCreditBalance"
           ]
         },
@@ -25674,6 +25990,7 @@
             "ResourceId",
             "aliasConsistent",
             "aliasConsistent_singleton",
+            "cases",
             "deriveBurnBalance"
           ]
         },
@@ -25688,6 +26005,7 @@
             "ResourceId",
             "aliasConsistent",
             "aliasConsistent_singleton",
+            "cases",
             "deriveDepositBalance"
           ]
         },
@@ -25702,6 +26020,7 @@
             "ResourceId",
             "aliasConsistent",
             "aliasConsistent_singleton",
+            "cases",
             "deriveWithdrawBalance"
           ]
         },
@@ -25918,6 +26237,7 @@
             "SmtMultiProof",
             "StateCellsWellFormed",
             "WithdrawalFits",
+            "cases",
             "collisionFreeOn_of_cutHash",
             "commitExtendedStateWith",
             "cutHash",
@@ -26063,6 +26383,7 @@
           "line": 83,
           "called": [
             "PendingWithdrawal",
+            "cases",
             "saleFee",
             "saleLimit",
             "saleTop_lt_saleEnds"
@@ -26203,6 +26524,7 @@
             "Good",
             "PayoutBook",
             "buyerOf",
+            "cases",
             "isPaid",
             "ownerOf"
           ]
@@ -26215,7 +26537,8 @@
             "Call",
             "Good",
             "PayoutBook",
-            "calls"
+            "calls",
+            "cases"
           ]
         },
         {
@@ -26250,6 +26573,7 @@
             "Call",
             "PayoutBook",
             "calls",
+            "cases",
             "saleFee_le"
           ]
         },
@@ -26290,6 +26614,7 @@
             "Call",
             "PayoutBook",
             "calls",
+            "cases",
             "isPaid_eq"
           ]
         },
@@ -26552,6 +26877,7 @@
             "Amount",
             "ResourceId",
             "RoomAction",
+            "cases",
             "firstTreasury",
             "other",
             "room",
@@ -26993,6 +27319,7 @@
             "Amount",
             "ResourceId",
             "State",
+            "cases",
             "getBalance",
             "setBalance"
           ]
@@ -27949,6 +28276,7 @@
             "ActorId",
             "ResourceId",
             "State",
+            "cases",
             "getBalance",
             "setBalance"
           ]
@@ -28074,6 +28402,7 @@
             "TotalSupply",
             "bulkBounded_of_map_length_le",
             "bulkRecipients",
+            "cases",
             "distributeOthers",
             "genesisState",
             "getBalance",
@@ -28530,6 +28859,7 @@
             "ActorId",
             "ResourceId",
             "State",
+            "cases",
             "getBalance",
             "setBalance"
           ]
@@ -29652,6 +29982,7 @@
             "ClaimChain",
             "ExtendedState",
             "afterTransfer",
+            "cases",
             "oneHolder",
             "provableConfig",
             "runList",
@@ -29681,6 +30012,7 @@
           "line": 141,
           "called": [
             "bundles",
+            "cases",
             "checksumHash",
             "checksumHash_size",
             "fits",
@@ -29818,6 +30150,7 @@
           "line": 64,
           "called": [
             "ExtendedState.CanonicalBounds",
+            "cases",
             "exitState"
           ]
         },
@@ -30938,6 +31271,7 @@
           "called": [
             "HonestStep",
             "bundleShapeOk",
+            "cases",
             "checksumHash",
             "checksumHash_size",
             "commitExtendedStateWith",
@@ -31841,6 +32175,7 @@
           "name": "evaluated_eq",
           "line": 113,
           "called": [
+            "cases",
             "evaluated"
           ]
         },
@@ -33536,6 +33871,7 @@
             "L1Call",
             "L1Inbox",
             "action",
+            "book",
             "changeSeats",
             "deposit",
             "depositEntry",
@@ -33729,6 +34065,7 @@
             "Placement",
             "closingBlocks",
             "delayBlocks",
+            "placed",
             "turn",
             "turnBlocks",
             "turnCloses",
@@ -33801,6 +34138,7 @@
             "L1Inbox",
             "action",
             "calls",
+            "cases",
             "deposit",
             "depositPlaces",
             "drawn_fields",
@@ -33832,7 +34170,8 @@
             "InboxEntry",
             "Lane",
             "Placement",
-            "next"
+            "next",
+            "placed"
           ]
         },
         {
@@ -33901,6 +34240,7 @@
           "line": 648,
           "called": [
             "DepositEntry",
+            "cases",
             "depositAt",
             "place"
           ]
@@ -33940,6 +34280,7 @@
           "called": [
             "RelayEntry",
             "blobRest",
+            "cases",
             "posted",
             "relayedAt"
           ]
@@ -34027,6 +34368,7 @@
           "called": [
             "L1Inbox",
             "Posting",
+            "cases",
             "postedIn"
           ]
         },
@@ -34074,6 +34416,7 @@
           "called": [
             "DepositEntry",
             "DepositId",
+            "cases",
             "depositAt",
             "next",
             "turn"
@@ -34098,6 +34441,7 @@
           "called": [
             "DepositId",
             "L1Inbox",
+            "cases",
             "deposit",
             "depositAt_sound",
             "entryAt",
@@ -34119,6 +34463,7 @@
             "ListEntry",
             "actionList",
             "calls",
+            "cases",
             "deposit",
             "depositIds",
             "entryAt_deposit",
@@ -34326,7 +34671,9 @@
           "kind": "theorem",
           "name": "get_erase",
           "line": 63,
-          "called": []
+          "called": [
+            "cases"
+          ]
         },
         {
           "kind": "theorem",
@@ -34390,6 +34737,7 @@
             "StateCellsWellFormed",
             "bridgeConsumed_tag_enumerated",
             "bridgePending_tag_enumerated",
+            "cases",
             "governanceCellTags",
             "singletonCellTags",
             "stateCellTags",
@@ -34407,6 +34755,7 @@
             "PublicKey",
             "action",
             "applyActionToRegistry",
+            "cases",
             "compressedKeySize",
             "get_insert_cases",
             "registeredKeyFits"
@@ -34425,6 +34774,7 @@
             "LocalPolicy.fieldsBounded",
             "action",
             "applyActionToLocalPolicies",
+            "cases",
             "get_erase",
             "get_insert_cases"
           ]
@@ -34441,6 +34791,7 @@
             "DepositRecord",
             "action",
             "applyActionToBridgeState",
+            "cases",
             "get_insert_cases"
           ]
         },
@@ -34456,6 +34807,7 @@
             "WithdrawalId",
             "action",
             "applyActionToBridgeState",
+            "cases",
             "get_insert_cases",
             "withdrawalIdFits"
           ]
@@ -34512,6 +34864,7 @@
             "Effect.fieldsBounded",
             "Room.fieldsBounded",
             "action",
+            "cases",
             "get_insert_cases",
             "nextGovernance",
             "room"
@@ -34530,6 +34883,7 @@
             "State",
             "action",
             "base",
+            "cases",
             "get_erase",
             "get_insert_cases",
             "guard_eq_some",
@@ -35025,6 +35379,7 @@
             "EthAddress.zero",
             "ExtendedState",
             "ammReserveActor",
+            "book",
             "exitAddress",
             "firstTreasury",
             "gasPoolActor"
@@ -35040,6 +35395,7 @@
             "ExtendedState",
             "Payment",
             "ResourceId",
+            "book",
             "payee"
           ]
         },
@@ -35060,6 +35416,7 @@
             "L1Deposit",
             "Payment",
             "balance",
+            "book",
             "deposit",
             "getBalance",
             "order",
@@ -35115,6 +35472,7 @@
             "Opening",
             "Payment",
             "StateCommit",
+            "book",
             "lookup",
             "openedState",
             "openings",
@@ -35179,6 +35537,8 @@
             "ExtendedState",
             "L1Deposit",
             "balance",
+            "book",
+            "cases",
             "cellDatum",
             "cells",
             "deposit",
@@ -35203,6 +35563,7 @@
             "CellTag.keyBounded_of_bridge",
             "ExitClaim",
             "L1Deposit",
+            "cases",
             "cells",
             "payeeCells",
             "record"
@@ -35234,6 +35595,7 @@
             "L1Deposit",
             "Opening",
             "StateCommit",
+            "book",
             "getCellValue",
             "lookup_openings",
             "openedState_of_reads",
@@ -35259,6 +35621,8 @@
             "Opening",
             "Payment",
             "StateCellsWellFormed",
+            "book",
+            "cases",
             "cells_keyBounded",
             "collisionFreeOn_of_cutHash",
             "commitExtendedStateWith",
@@ -35285,6 +35649,7 @@
             "Hash32",
             "L1Deposit",
             "StateCellsWellFormed",
+            "book",
             "cellKeyPreimage",
             "cells_keyBounded",
             "commitExtendedStateWith",
@@ -35343,6 +35708,7 @@
             "Call",
             "ExitBook",
             "L1Deposit",
+            "book",
             "openings",
             "record"
           ]
@@ -35356,6 +35722,7 @@
             "Call",
             "ExitBook",
             "L1Deposit",
+            "book",
             "calls",
             "record"
           ]
@@ -35370,6 +35737,7 @@
             "ExtendedState",
             "L1Deposit",
             "StateCommit",
+            "book",
             "openings",
             "record"
           ]
@@ -35384,6 +35752,7 @@
             "ExtendedState",
             "L1Deposit",
             "StateCommit",
+            "book",
             "calls",
             "payment",
             "record"
@@ -35401,7 +35770,9 @@
             "Good",
             "L1Deposit",
             "StateCommit",
+            "book",
             "calls",
+            "cases",
             "openings",
             "record"
           ]
@@ -35418,7 +35789,9 @@
             "Good",
             "L1Deposit",
             "StateCommit",
+            "book",
             "calls",
+            "cases",
             "record",
             "run"
           ]
@@ -35434,6 +35807,7 @@
             "L1Deposit",
             "ResourceId",
             "StateCommit",
+            "book",
             "calls",
             "good_run",
             "record",
@@ -35453,11 +35827,158 @@
             "L1Deposit",
             "LegalKernel.Runtime",
             "StateCommit",
+            "book",
             "calls",
             "good_run",
             "payment",
             "record",
             "run"
+          ]
+        }
+      ]
+    },
+    {
+      "module": "LegalKernel.Runtime.ExitCalls",
+      "path": "LegalKernel/Runtime/ExitCalls.lean",
+      "declaration_count": 10,
+      "declarations": [
+        {
+          "kind": "namespace",
+          "name": "LegalKernel",
+          "line": 23,
+          "called": []
+        },
+        {
+          "kind": "namespace",
+          "name": "Runtime",
+          "line": 24,
+          "called": [
+            "LegalKernel.Authority",
+            "LegalKernel.Bridge",
+            "LegalKernel.FaultProof",
+            "firstTreasury",
+            "paidIn"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "CommittedState.openings",
+          "line": 35,
+          "called": [
+            "CellTag",
+            "CommittedState",
+            "getCellValue",
+            "hashBytes",
+            "openedOf"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "CommittedState.openings_of",
+          "line": 41,
+          "called": [
+            "CommittedState.of",
+            "ExitClaim",
+            "ExtendedState",
+            "KeyInjectiveOn",
+            "L1Deposit",
+            "hashBytes",
+            "hashBytes_size",
+            "openings",
+            "prove_stateTree",
+            "record",
+            "stateCellTags"
+          ]
+        },
+        {
+          "kind": "structure",
+          "name": "InboxDeposit",
+          "line": 48,
+          "called": [
+            "DepositId",
+            "L1Deposit",
+            "deposit",
+            "turn"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "InboxDeposit.of",
+          "line": 60,
+          "called": [
+            "Action",
+            "InboxDeposit",
+            "deposit",
+            "depositWithFee",
+            "turn"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "exitCall",
+          "line": 69,
+          "called": [
+            "Abi",
+            "EthAddress",
+            "bytes",
+            "encode",
+            "openings",
+            "proofAbi",
+            "shown"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "ExitClaim.call",
+          "line": 77,
+          "called": [
+            "EthAddress",
+            "ExitClaim",
+            "InboxDeposit",
+            "Opening",
+            "balance",
+            "deposit",
+            "exitCall",
+            "openings",
+            "order"
+          ]
+        },
+        {
+          "kind": "structure",
+          "name": "Owed",
+          "line": 95,
+          "called": [
+            "ResourceId",
+            "call"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "owedAt",
+          "line": 110,
+          "called": [
+            "ActorId",
+            "AddressBook",
+            "CellTag",
+            "CommittedState",
+            "EthAddress",
+            "ExitClaim",
+            "ExitClaim.call",
+            "InboxDeposit",
+            "LegalKernel",
+            "Owed",
+            "Payment",
+            "Runtime",
+            "balance",
+            "book",
+            "call",
+            "cells",
+            "deposit",
+            "order",
+            "payTo",
+            "payment",
+            "reverse",
+            "withdrawalCall"
           ]
         }
       ]
@@ -35488,6 +36009,7 @@
             "ListEntry.run_eq_action",
             "ReplayPoint",
             "RuntimeConfig",
+            "cases",
             "cfg",
             "record",
             "runList",
@@ -35502,6 +36024,7 @@
           "name": "sum_picked",
           "line": 75,
           "called": [
+            "cases",
             "pick"
           ]
         },
@@ -35522,6 +36045,7 @@
             "ResourceId",
             "State",
             "TotalSupply",
+            "cases",
             "getBalance"
           ]
         },
@@ -35531,7 +36055,8 @@
           "line": 107,
           "called": [
             "ActorId",
-            "BudgetState"
+            "BudgetState",
+            "cases"
           ]
         },
         {
@@ -35554,6 +36079,8 @@
             "Payment.amountAt",
             "ResourceId",
             "ammReserveActor",
+            "book",
+            "cases",
             "gasPoolActor",
             "payTo",
             "payee"
@@ -35588,7 +36115,9 @@
             "ammReserveActor",
             "balance",
             "balances_le_supply",
+            "book",
             "budgets_le_total",
+            "cases",
             "claims",
             "creditAt",
             "credits_le_record",
@@ -35627,6 +36156,7 @@
             "ResourceId",
             "RuntimeConfig",
             "StateCommit",
+            "book",
             "books_runList",
             "calls",
             "cfg",
@@ -35777,6 +36307,7 @@
             "apply_bridge_admissible_with_budget",
             "apply_bridge_admissible_with_budget_eq_with_budgets",
             "balancesBounded_admissible_step",
+            "cases",
             "cfg",
             "ext_impl_refines_spec",
             "ext_step_impl",
@@ -35810,6 +36341,7 @@
             "ListEntry",
             "ListEntry.run_eq_action",
             "RuntimeConfig",
+            "cases",
             "cfg",
             "next",
             "record",
@@ -35901,6 +36433,7 @@
             "ListEntry.run_eq_action",
             "ReadEntry.action?",
             "RuntimeConfig",
+            "cases",
             "cfg",
             "deposit",
             "posted",
@@ -35940,6 +36473,7 @@
             "ReadEntry",
             "ReadEntry.action?",
             "ReadEntry.onL1?",
+            "cases",
             "deposit",
             "posted",
             "rates"
@@ -35955,6 +36489,7 @@
             "ReadEntry",
             "RuntimeConfig",
             "action",
+            "cases",
             "cfg",
             "deposit",
             "expectsNonce",
@@ -35984,6 +36519,7 @@
           "called": [
             "LogEntry",
             "ReadEntry",
+            "cases",
             "entry",
             "inCommon",
             "next",
@@ -36001,6 +36537,7 @@
             "ReadEntry",
             "RuntimeConfig",
             "action?_of_accepted",
+            "cases",
             "cfg",
             "entry",
             "inCommon",
@@ -36066,6 +36603,7 @@
             "History",
             "ReadEntry",
             "RuntimeConfig",
+            "cases",
             "cfg",
             "listed",
             "next",
@@ -36127,6 +36665,7 @@
             "ReadEntry",
             "RuntimeConfig",
             "before",
+            "cases",
             "cfg",
             "cut",
             "entries",
@@ -36358,6 +36897,7 @@
             "GovernanceState",
             "Turn",
             "action",
+            "cases",
             "firstTreasury",
             "next",
             "nextGovernance",
@@ -36404,7 +36944,8 @@
             "Choice",
             "Proposal",
             "Proposal.addVote",
-            "Proposal.count"
+            "Proposal.count",
+            "cases"
           ]
         },
         {
@@ -36421,6 +36962,7 @@
             "RoomAction.apply",
             "RoomId",
             "Turn",
+            "cases",
             "count_addVote",
             "guard_eq_some",
             "isBallot",
@@ -36441,6 +36983,7 @@
             "RuntimeConfig",
             "action",
             "apply_proposal",
+            "cases",
             "cfg",
             "isBallot",
             "nextGovernance_other",
@@ -36465,6 +37008,7 @@
             "RuntimeConfig",
             "action",
             "ballotKey",
+            "cases",
             "cfg",
             "guard_eq_some",
             "nextGovernance_other",
@@ -36600,6 +37144,7 @@
             "RoomsNumbered",
             "RuntimeConfig",
             "action",
+            "cases",
             "cfg",
             "firstTreasury",
             "get_insert_cases",
@@ -36623,6 +37168,7 @@
             "RoomAction.apply",
             "RoomId",
             "RuntimeConfig",
+            "cases",
             "cfg",
             "guard_eq_some",
             "payout",
@@ -36671,6 +37217,7 @@
             "RuntimeConfig",
             "action",
             "balance_nondecreasing_of_not_debited",
+            "cases",
             "cfg",
             "firstTreasury",
             "getBalance",
@@ -36698,6 +37245,7 @@
             "RoomId",
             "RoomsNumbered",
             "RuntimeConfig",
+            "cases",
             "cfg",
             "firstTreasury",
             "getBalance",
@@ -36724,6 +37272,7 @@
             "RoomsNumbered",
             "RuntimeConfig",
             "action",
+            "cases",
             "cfg",
             "empty",
             "firstTreasury",
@@ -36752,6 +37301,7 @@
             "Runtime",
             "RuntimeConfig",
             "action",
+            "cases",
             "cfg",
             "next",
             "nextGovernance_other",
@@ -37268,6 +37818,7 @@
             "LogEntry",
             "LogEntry.hash",
             "RuntimeConfig",
+            "cases",
             "cfg",
             "next",
             "replayLoopWith"
@@ -37282,6 +37833,7 @@
             "History",
             "LogEntry.hash",
             "RuntimeConfig",
+            "cases",
             "cfg",
             "nextAt",
             "prevHashAt",
@@ -37316,6 +37868,7 @@
             "History",
             "RuntimeConfig",
             "Sound",
+            "cases",
             "cfg",
             "fill",
             "next",
@@ -37331,6 +37884,7 @@
             "CommittedState",
             "History",
             "RuntimeConfig",
+            "cases",
             "cfg",
             "fill_spec",
             "nearest_spec",
@@ -37350,6 +37904,7 @@
             "LogEntry",
             "RuntimeConfig",
             "Sound",
+            "cases",
             "cfg",
             "entry",
             "next",
@@ -37369,6 +37924,7 @@
             "Live",
             "RuntimeConfig",
             "acceptedEntry",
+            "cases",
             "cfg",
             "entries",
             "entry",
@@ -37395,6 +37951,7 @@
             "LedgerAction",
             "RuntimeConfig",
             "acceptedEntry",
+            "cases",
             "cfg",
             "next",
             "nextAt",
@@ -37478,6 +38035,7 @@
             "RuntimeConfig",
             "applyActionToRegistry",
             "apply_bridge_admissible_with_budget_eq_with_budgets",
+            "cases",
             "cfg",
             "deposited",
             "key",
@@ -37675,6 +38233,7 @@
             "ListEntry.action?",
             "ListEntry.run",
             "RuntimeConfig",
+            "cases",
             "cfg",
             "deposit",
             "headResult",
@@ -37794,6 +38353,7 @@
             "ResourceId",
             "RuntimeConfig",
             "books_step",
+            "cases",
             "cfg",
             "deposited",
             "genesis",
@@ -37873,6 +38433,7 @@
             "ResourceId",
             "RuntimeConfig",
             "action",
+            "cases",
             "cfg",
             "credited_deposit",
             "credited_other",
@@ -37901,6 +38462,7 @@
             "PolicyTable",
             "ResourceId",
             "RuntimeConfig",
+            "cases",
             "cfg",
             "genesis",
             "record",
@@ -38035,6 +38597,7 @@
             "budgetCreditTo",
             "budgetSold",
             "bulkTags",
+            "cases",
             "cfg",
             "creditAt",
             "credited_genesis",
@@ -38123,6 +38686,7 @@
           "name": "resolveKeys_ok_persisted",
           "line": 81,
           "called": [
+            "cases",
             "resolveKeys"
           ]
         },
@@ -38985,6 +39549,7 @@
             "ListEntry.terms",
             "PostedAction.toLedger",
             "SignedAction.toLedger",
+            "cases",
             "claimedSlots",
             "deposit",
             "posted",
@@ -39000,6 +39565,7 @@
             "PostedAction.slots",
             "Stream",
             "blobRest",
+            "cases",
             "claimedSlots",
             "continuationSlots",
             "continuationSlots_length",
@@ -39087,6 +39653,7 @@
             "L1Call",
             "before",
             "calls",
+            "cases",
             "ofCalls",
             "postedIn",
             "posted_by_holder",
@@ -39274,6 +39841,7 @@
             "SlotRates",
             "Stream",
             "action",
+            "cases",
             "cfg",
             "deposited",
             "emptySlots_zero",
@@ -39327,6 +39895,7 @@
             "RuntimeConfig",
             "action",
             "apply_bridge_admissible_with_budget",
+            "cases",
             "cfg",
             "nextBudgets",
             "nextGovernance",
@@ -39376,6 +39945,7 @@
             "RuntimeConfig",
             "SignedAction",
             "Terms",
+            "cases",
             "cfg",
             "key",
             "runtimeStep"
@@ -39413,6 +39983,7 @@
             "LedgerAction",
             "RuntimeConfig",
             "apply_bridge_admissible_with_budget_eq",
+            "cases",
             "cfg",
             "next",
             "runtimeStep",
@@ -39968,6 +40539,7 @@
             "ContentHash",
             "LogEntry",
             "RuntimeConfig",
+            "cases",
             "cfg",
             "next",
             "replayStepWith",
@@ -39984,6 +40556,7 @@
             "LogEntry",
             "LogEntry.placed",
             "RuntimeConfig",
+            "cases",
             "cfg",
             "entries",
             "next",
@@ -40025,6 +40598,7 @@
             "LogEntry.placed",
             "RuntimeConfig",
             "StepKeysDistinct",
+            "cases",
             "cfg",
             "commitExtendedState",
             "entries",
@@ -40095,6 +40669,7 @@
           "line": 329,
           "called": [
             "LogEntry",
+            "cases",
             "entries",
             "next"
           ]
@@ -40110,6 +40685,7 @@
             "LogEntry.hash",
             "RuntimeConfig",
             "acceptedEntry",
+            "cases",
             "cfg",
             "getLast?_cons_getD",
             "next",
@@ -40306,6 +40882,7 @@
             "RuntimeConfig",
             "action",
             "apply_bridge_admissible_with",
+            "cases",
             "cfg",
             "expectsNonce",
             "expectsNonce_apply_bridge",
@@ -40325,6 +40902,7 @@
             "RuntimeConfig",
             "action",
             "applyActionToBridgeState",
+            "cases",
             "cfg",
             "deposit",
             "depositWithFee",
@@ -40342,6 +40920,7 @@
             "LedgerAction",
             "ReplayPoint",
             "RuntimeConfig",
+            "cases",
             "cfg",
             "key",
             "runtimeFold",
@@ -40388,7 +40967,7 @@
     {
       "module": "LegalKernel.Runtime.Serve",
       "path": "LegalKernel/Runtime/Serve.lean",
-      "declaration_count": 44,
+      "declaration_count": 45,
       "declarations": [
         {
           "kind": "namespace",
@@ -40441,6 +41020,8 @@
           "name": "Request",
           "line": 87,
           "called": [
+            "Action",
+            "ActorId",
             "EventCursor",
             "LogQuery",
             "PostingFees",
@@ -40459,13 +41040,13 @@
         {
           "kind": "def",
           "name": "slotLength",
-          "line": 127,
+          "line": 132,
           "called": []
         },
         {
           "kind": "def",
           "name": "readSlot",
-          "line": 130,
+          "line": 135,
           "called": [
             "Stream",
             "slotOfElements"
@@ -40474,7 +41055,7 @@
         {
           "kind": "def",
           "name": "readList",
-          "line": 149,
+          "line": 154,
           "called": [
             "PostingFees",
             "ReadEntry",
@@ -40496,7 +41077,7 @@
         {
           "kind": "def",
           "name": "readActions",
-          "line": 202,
+          "line": 207,
           "called": [
             "Relayable",
             "SignedAction",
@@ -40505,8 +41086,19 @@
         },
         {
           "kind": "def",
+          "name": "readDeposits",
+          "line": 223,
+          "called": [
+            "Action",
+            "action",
+            "beToNat",
+            "readShortAction"
+          ]
+        },
+        {
+          "kind": "def",
           "name": "priced",
-          "line": 219,
+          "line": 240,
           "called": [
             "ReadEntry",
             "SlotRates",
@@ -40520,7 +41112,7 @@
         {
           "kind": "def",
           "name": "Request.decode",
-          "line": 230,
+          "line": 251,
           "called": [
             "PostingFees",
             "Request",
@@ -40530,6 +41122,7 @@
             "poster",
             "priced",
             "readActions",
+            "readDeposits",
             "readList",
             "settle",
             "start",
@@ -40540,7 +41133,7 @@
         {
           "kind": "inductive",
           "name": "Status",
-          "line": 263,
+          "line": 289,
           "called": [
             "busy",
             "malformed"
@@ -40549,7 +41142,7 @@
         {
           "kind": "def",
           "name": "Status.byte",
-          "line": 278,
+          "line": 304,
           "called": [
             "Status",
             "busy",
@@ -40559,7 +41152,7 @@
         {
           "kind": "structure",
           "name": "Reply",
-          "line": 285,
+          "line": 311,
           "called": [
             "Status"
           ]
@@ -40567,7 +41160,7 @@
         {
           "kind": "def",
           "name": "Reply.text",
-          "line": 292,
+          "line": 318,
           "called": [
             "Reply",
             "Status"
@@ -40576,7 +41169,7 @@
         {
           "kind": "def",
           "name": "Reply.frame",
-          "line": 295,
+          "line": 321,
           "called": [
             "Reply",
             "beU32"
@@ -40585,7 +41178,7 @@
         {
           "kind": "def",
           "name": "readExactOrEof",
-          "line": 301,
+          "line": 327,
           "called": [
             "empty"
           ]
@@ -40593,25 +41186,25 @@
         {
           "kind": "def",
           "name": "keptInterval",
-          "line": 315,
+          "line": 341,
           "called": []
         },
         {
           "kind": "def",
           "name": "snapshotPath",
-          "line": 318,
+          "line": 344,
           "called": []
         },
         {
           "kind": "def",
           "name": "confirmedPath",
-          "line": 322,
+          "line": 348,
           "called": []
         },
         {
           "kind": "def",
           "name": "replaceSnapshot",
-          "line": 327,
+          "line": 353,
           "called": [
             "CommittedState",
             "ContentHash",
@@ -40622,7 +41215,7 @@
         {
           "kind": "def",
           "name": "usableSnapshot",
-          "line": 336,
+          "line": 362,
           "called": [
             "CommittedState",
             "LogEntry",
@@ -40637,7 +41230,7 @@
         {
           "kind": "def",
           "name": "loadHistory",
-          "line": 355,
+          "line": 381,
           "called": [
             "ExtendedState",
             "History",
@@ -40654,13 +41247,13 @@
         {
           "kind": "def",
           "name": "settledPath",
-          "line": 369,
+          "line": 395,
           "called": []
         },
         {
           "kind": "def",
           "name": "settledText",
-          "line": 374,
+          "line": 400,
           "called": [
             "History",
             "RuntimeConfig",
@@ -40671,7 +41264,7 @@
         {
           "kind": "def",
           "name": "loadSettled",
-          "line": 380,
+          "line": 406,
           "called": [
             "History",
             "RuntimeConfig",
@@ -40684,7 +41277,7 @@
         {
           "kind": "structure",
           "name": "Server",
-          "line": 392,
+          "line": 418,
           "called": [
             "CommittedState",
             "EventReader",
@@ -40700,7 +41293,7 @@
         {
           "kind": "def",
           "name": "openLog",
-          "line": 425,
+          "line": 451,
           "called": [
             "ExtendedState",
             "RuntimeConfig",
@@ -40725,7 +41318,7 @@
         {
           "kind": "def",
           "name": "startSave",
-          "line": 450,
+          "line": 476,
           "called": [
             "CommittedState",
             "Server",
@@ -40736,7 +41329,7 @@
         {
           "kind": "def",
           "name": "saveKept",
-          "line": 464,
+          "line": 490,
           "called": [
             "Server",
             "snapshotPath",
@@ -40746,7 +41339,7 @@
         {
           "kind": "def",
           "name": "lastSeq",
-          "line": 473,
+          "line": 499,
           "called": [
             "Server"
           ]
@@ -40754,7 +41347,7 @@
         {
           "kind": "def",
           "name": "submit",
-          "line": 480,
+          "line": 506,
           "called": [
             "Reply",
             "Server",
@@ -40770,7 +41363,7 @@
         {
           "kind": "def",
           "name": "agree",
-          "line": 503,
+          "line": 529,
           "called": [
             "LogEntry",
             "LogEntry.hash"
@@ -40779,7 +41372,7 @@
         {
           "kind": "def",
           "name": "standing",
-          "line": 512,
+          "line": 538,
           "called": [
             "Reply",
             "Server"
@@ -40788,7 +41381,7 @@
         {
           "kind": "def",
           "name": "settle",
-          "line": 516,
+          "line": 542,
           "called": [
             "Reply",
             "Server",
@@ -40802,7 +41395,7 @@
         {
           "kind": "def",
           "name": "confirm",
-          "line": 529,
+          "line": 555,
           "called": [
             "Reply",
             "Server",
@@ -40815,7 +41408,7 @@
         {
           "kind": "def",
           "name": "renew",
-          "line": 545,
+          "line": 571,
           "called": [
             "Server",
             "lease",
@@ -40825,7 +41418,7 @@
         {
           "kind": "def",
           "name": "follow",
-          "line": 558,
+          "line": 584,
           "called": [
             "PostingFees",
             "ReadEntry",
@@ -40849,8 +41442,12 @@
         {
           "kind": "def",
           "name": "handle",
-          "line": 588,
+          "line": 614,
           "called": [
+            "CommittedState",
+            "History",
+            "InboxDeposit.of",
+            "ReplayError",
             "Reply",
             "Request.decode",
             "Server",
@@ -40865,12 +41462,14 @@
             "follow",
             "lease",
             "malformed",
+            "owedAt",
             "rates",
             "relayChoice",
             "relayFee",
             "relaySlots",
             "renew",
             "settle",
+            "settled",
             "shown",
             "slotToElements",
             "standing",
@@ -40886,7 +41485,7 @@
         {
           "kind": "def",
           "name": "loop",
-          "line": 651,
+          "line": 689,
           "called": [
             "Server",
             "beToNat",
@@ -40901,7 +41500,7 @@
         {
           "kind": "def",
           "name": "run",
-          "line": 672,
+          "line": 710,
           "called": [
             "LegalKernel",
             "Reply.frame",
@@ -41310,6 +41909,7 @@
             "LedgerAction",
             "RuntimeConfig",
             "apply_bridge_admissible_with_budget",
+            "cases",
             "cfg",
             "limitsGate",
             "nextGovernance",
@@ -41536,6 +42136,7 @@
             "act",
             "ammReserveActor",
             "binaryTable_authorized_iff",
+            "cases",
             "gasPoolActor",
             "room",
             "signerBinding",
@@ -41550,7 +42151,8 @@
             "Action.debits",
             "Action.sparesReserve",
             "LedgerAction",
-            "LedgerAction.depositId?"
+            "LedgerAction.depositId?",
+            "cases"
           ]
         },
         {
@@ -41591,6 +42193,7 @@
             "Tracked",
             "action",
             "balance_nondecreasing_of_not_debited",
+            "cases",
             "cfg",
             "guard_eq_some",
             "nextSwaps",
@@ -41655,6 +42258,7 @@
             "Round",
             "RoundId",
             "RuntimeConfig",
+            "cases",
             "cfg",
             "empty",
             "runtimeFoldLogged",
@@ -41671,6 +42275,7 @@
             "ReplayPoint",
             "ReserveGuardedPolicy",
             "RuntimeConfig",
+            "cases",
             "cfg",
             "empty",
             "runtimeFoldLogged",
@@ -41764,6 +42369,7 @@
             "ExtendedState",
             "LedgerAction",
             "RuntimeConfig",
+            "cases",
             "cfg",
             "runtimeStep",
             "widthGate",
@@ -41794,6 +42400,7 @@
             "ReplayPoint",
             "RuntimeConfig",
             "SignedAction",
+            "cases",
             "cfg",
             "runtimeFold",
             "runtimeFoldLogged",
@@ -41841,6 +42448,7 @@
             "RuntimeConfig",
             "applyActionToBridgeState",
             "apply_bridge_admissible_with_budget_eq_with_budgets",
+            "cases",
             "cfg",
             "runtimeStep",
             "runtimeStep_ok_iff",
@@ -42165,6 +42773,7 @@
           "name": "weigh_insert_absent",
           "line": 90,
           "called": [
+            "cases",
             "weigh"
           ]
         },
@@ -42173,6 +42782,7 @@
           "name": "weigh_erase",
           "line": 106,
           "called": [
+            "cases",
             "next",
             "weigh",
             "weigh_ext",
@@ -42444,6 +43054,7 @@
             "Round.outX",
             "Round.outY",
             "Round.zero",
+            "cases",
             "round"
           ]
         },
@@ -42516,6 +43127,7 @@
             "Booked",
             "OrderKey",
             "RoundId",
+            "cases",
             "next",
             "order",
             "ordered",
@@ -42591,6 +43203,7 @@
             "RoundId",
             "Swappable",
             "add_paid",
+            "cases",
             "least",
             "minimumLiquidity",
             "next",
@@ -42668,6 +43281,7 @@
             "Pool.pay_spec",
             "ResourceId",
             "RoundRecord",
+            "cases",
             "le_weigh",
             "next",
             "order",
@@ -42750,6 +43364,7 @@
             "SwapState",
             "SwapState.runRound",
             "Tracked",
+            "cases",
             "minimumLiquidity",
             "next",
             "sound",
@@ -42782,6 +43397,7 @@
             "SwapAction.apply",
             "SwapState",
             "Tracked",
+            "cases",
             "guard_eq_some",
             "next",
             "order",
@@ -42801,6 +43417,7 @@
             "SwapAction.apply",
             "SwapState",
             "Tracked",
+            "cases",
             "fits",
             "guard_eq_some",
             "next",
@@ -45087,6 +45704,7 @@
             "assert",
             "assertEq",
             "assign_preserves_reserved_invariant",
+            "book",
             "bridgeActor",
             "empty_assign_id_avoids_reserved",
             "empty_nextActorId_ge_reserved",
@@ -46225,6 +46843,299 @@
             "canonicalCoversAllTags",
             "jsonShapePreserving",
             "writeFixtureFile"
+          ]
+        }
+      ]
+    },
+    {
+      "module": "LegalKernel.Test.Bridge.CrossCheck.ExitClaim",
+      "path": "LegalKernel/Test/Bridge/CrossCheck/ExitClaim.lean",
+      "declaration_count": 20,
+      "declarations": [
+        {
+          "kind": "namespace",
+          "name": "LegalKernel.Test.Bridge.CrossCheck",
+          "line": 24,
+          "called": []
+        },
+        {
+          "kind": "namespace",
+          "name": "ExitClaim",
+          "line": 25,
+          "called": [
+            "LegalKernel.Authority",
+            "LegalKernel.Bridge",
+            "LegalKernel.FaultProof",
+            "LegalKernel.Runtime",
+            "LegalKernel.Test",
+            "LegalKernel.Test.Gen",
+            "LegalKernel.Test.Gen.StepCorpus",
+            "Mutation",
+            "firstTreasury",
+            "treasuryOf",
+            "uint256BE"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "holderOf",
+          "line": 40,
+          "called": [
+            "ActorId",
+            "EthAddress",
+            "ethAddressBound"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "book",
+          "line": 44,
+          "called": [
+            "AddressBook",
+            "holderOf",
+            "reverse"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "record",
+          "line": 48,
+          "called": [
+            "L1Deposit"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "placed",
+          "line": 53,
+          "called": [
+            "DepositId",
+            "InboxDeposit",
+            "L1Deposit",
+            "deposit",
+            "turn"
+          ]
+        },
+        {
+          "kind": "structure",
+          "name": "Case",
+          "line": 59,
+          "called": [
+            "EthAddress",
+            "ExitClaim",
+            "InboxDeposit",
+            "StateCommit",
+            "openings"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "accountOf",
+          "line": 74,
+          "called": [
+            "ActorId",
+            "ExitClaim",
+            "balance",
+            "deposit",
+            "order",
+            "record"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "Case.pays",
+          "line": 81,
+          "called": [
+            "Case",
+            "Payment",
+            "accountOf",
+            "action",
+            "book",
+            "deposit",
+            "firstTreasury",
+            "hashBytes",
+            "record"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "genClaim",
+          "line": 92,
+          "called": [
+            "ExitClaim",
+            "ExtendedState",
+            "Gen",
+            "balance",
+            "below",
+            "deposit",
+            "genActor",
+            "order",
+            "pick",
+            "rooms",
+            "treasuryOf",
+            "weighted"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "otherClaim",
+          "line": 105,
+          "called": [
+            "ExitClaim",
+            "Gen",
+            "balance",
+            "deposit",
+            "order",
+            "pick"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "otherDeposit",
+          "line": 114,
+          "called": [
+            "Gen",
+            "InboxDeposit",
+            "below",
+            "deposit",
+            "turn"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "openingChanges",
+          "line": 125,
+          "called": [
+            "Mutation"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "genCases",
+          "line": 130,
+          "called": [
+            "Case",
+            "ExitClaim",
+            "ExtendedState",
+            "Gen",
+            "InboxDeposit",
+            "StateCommit",
+            "accountOf",
+            "below",
+            "cases",
+            "chance",
+            "commitExtendedState",
+            "deposit",
+            "genActor",
+            "genClaim",
+            "hashBytes",
+            "holderOf",
+            "openingChanges",
+            "openings",
+            "other",
+            "otherClaim",
+            "otherDeposit",
+            "pick",
+            "placed",
+            "record"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "cases",
+          "line": 156,
+          "called": [
+            "Case",
+            "Gen.run'",
+            "commitExtendedState",
+            "empty",
+            "genCases",
+            "genState",
+            "other",
+            "seed"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "Case.abi",
+          "line": 168,
+          "called": [
+            "Abi",
+            "Case",
+            "bytes",
+            "empty",
+            "word"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "recordAbi",
+          "line": 176,
+          "called": [
+            "Abi",
+            "placed",
+            "turn"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "buildFixture",
+          "line": 182,
+          "called": [
+            "Abi",
+            "Json",
+            "hexFromBytes",
+            "recordAbi",
+            "uint256BE"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "kindOf",
+          "line": 190,
+          "called": [
+            "ExitClaim",
+            "balance",
+            "deposit",
+            "firstTreasury",
+            "order"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "tests",
+          "line": 197,
+          "called": [
+            "CommittedState.of",
+            "CommittedState.openings_of",
+            "ExitClaim",
+            "ExtendedState",
+            "Gen.run'",
+            "KeyInjectiveOn",
+            "L1Deposit",
+            "LegalKernel.Test.Bridge.CrossCheck",
+            "TestCase",
+            "assert",
+            "assertEq",
+            "balance",
+            "book",
+            "cases",
+            "claims",
+            "deposit",
+            "empty",
+            "genState",
+            "hashBytes",
+            "holderOf",
+            "kindOf",
+            "openings",
+            "order",
+            "owedAt",
+            "placed",
+            "record",
+            "replicateGen",
+            "seed",
+            "stateCellTags",
+            "treasuryOf"
           ]
         }
       ]
@@ -48213,6 +49124,7 @@
             "action",
             "budgetCredit",
             "budgetSold",
+            "cases",
             "charge",
             "depositWithFee",
             "empty",
@@ -48812,6 +49724,8 @@
             "CommittedState.of",
             "Gen.run'",
             "PayoutBook",
+            "book",
+            "cases",
             "genCase",
             "genLedger",
             "next",
@@ -48864,6 +49778,7 @@
           "line": 153,
           "called": [
             "Json",
+            "cases",
             "encode",
             "hexFromBytes",
             "story",
@@ -48885,6 +49800,7 @@
             "assert",
             "assertEq",
             "calls",
+            "cases",
             "kinds",
             "ownerOf",
             "paidOut",
@@ -49563,6 +50479,7 @@
             "TestCase",
             "assertEq",
             "entry",
+            "placed",
             "usedIn"
           ]
         },
@@ -49577,7 +50494,8 @@
             "assert",
             "assertEq",
             "entry",
-            "lastTurn"
+            "lastTurn",
+            "placed"
           ]
         },
         {
@@ -50307,6 +51225,7 @@
             "assert",
             "assertEq",
             "burn",
+            "cases",
             "distributeOthers",
             "distributeOthers_isMonotonic",
             "freezeResource",
@@ -52850,7 +53769,8 @@
             "Bridge.DepositRecord.decode",
             "Bridge.DepositRecord.encode",
             "TestCase",
-            "assert"
+            "assert",
+            "cases"
           ]
         },
         {
@@ -54719,6 +55639,7 @@
             "bridge",
             "bytes",
             "canonicalAbsentValue",
+            "cases",
             "cellDatum",
             "cellDatum_setCell_getCellValue",
             "cellKeyPreimage",
@@ -56221,6 +57142,7 @@
             "LegalKernel.Test.FaultProof.StateTree",
             "TestCase",
             "assert",
+            "cases",
             "commitExtendedState",
             "encode",
             "genCases",
@@ -56402,6 +57324,7 @@
             "balance",
             "base",
             "burn",
+            "cases",
             "cells",
             "charge",
             "check",
@@ -56797,6 +57720,7 @@
             "assertEq",
             "bundleShapeOk",
             "bundleValueAt",
+            "cases",
             "cells",
             "check",
             "commitExtendedStateWith",
@@ -61756,6 +62680,7 @@
           "line": 33,
           "called": [
             "ShortTrace",
+            "cases",
             "refl",
             "step"
           ]
@@ -63580,6 +64505,7 @@
           "called": [
             "TestCase",
             "assertEq",
+            "book",
             "exitBook",
             "holderAddress",
             "order",
@@ -63630,6 +64556,7 @@
             "StateCellsWellFormed",
             "StateCommit",
             "TestCase",
+            "book",
             "calls",
             "cellKeyPreimage",
             "cfg",
@@ -64944,6 +65871,7 @@
             "TestCase",
             "action",
             "assertEq",
+            "cases",
             "decodeAllFrames",
             "decodeAllFramesFrom",
             "dummyAction",
@@ -66198,7 +67126,7 @@
     {
       "module": "LegalKernel.Test.Runtime.Serve",
       "path": "LegalKernel/Test/Runtime/Serve.lean",
-      "declaration_count": 49,
+      "declaration_count": 50,
       "declarations": [
         {
           "kind": "namespace",
@@ -66476,6 +67404,7 @@
           "name": "requestsDecode",
           "line": 162,
           "called": [
+            "Action",
             "PostingFees",
             "Request",
             "Request.decode",
@@ -66485,6 +67414,8 @@
             "assert",
             "beU32",
             "beU64",
+            "credit",
+            "deposit",
             "empty",
             "encodeShortAction",
             "entry",
@@ -66510,7 +67441,7 @@
         {
           "kind": "def",
           "name": "sessionMatchesColdReplay",
-          "line": 220,
+          "line": 228,
           "called": [
             "TestCase",
             "accepted",
@@ -66533,7 +67464,7 @@
         {
           "kind": "def",
           "name": "keptStates",
-          "line": 245,
+          "line": 253,
           "called": [
             "History",
             "TestCase",
@@ -66553,7 +67484,7 @@
         {
           "kind": "def",
           "name": "restartFromSnapshot",
-          "line": 269,
+          "line": 277,
           "called": [
             "ExtendedState",
             "TestCase",
@@ -66584,7 +67515,7 @@
         {
           "kind": "def",
           "name": "snapshotIsChecked",
-          "line": 300,
+          "line": 308,
           "called": [
             "TestCase",
             "assert",
@@ -66603,7 +67534,7 @@
         {
           "kind": "def",
           "name": "oneWriter",
-          "line": 312,
+          "line": 320,
           "called": [
             "TestCase",
             "assert",
@@ -66619,7 +67550,7 @@
         {
           "kind": "def",
           "name": "posted",
-          "line": 321,
+          "line": 329,
           "called": [
             "Action",
             "ActorId",
@@ -66636,7 +67567,7 @@
         {
           "kind": "def",
           "name": "followsL1",
-          "line": 328,
+          "line": 336,
           "called": [
             "Action",
             "CommittedState.of",
@@ -66670,7 +67601,7 @@
         {
           "kind": "def",
           "name": "followsPrices",
-          "line": 369,
+          "line": 377,
           "called": [
             "PostingFees",
             "TestCase",
@@ -66691,7 +67622,7 @@
         {
           "kind": "def",
           "name": "refusesPastLimits",
-          "line": 392,
+          "line": 400,
           "called": [
             "TestCase",
             "assertEq",
@@ -66709,7 +67640,7 @@
         {
           "kind": "def",
           "name": "choosesForRelayers",
-          "line": 404,
+          "line": 412,
           "called": [
             "PostingFees",
             "SignedAction",
@@ -66735,7 +67666,7 @@
         {
           "kind": "def",
           "name": "answersWatchers",
-          "line": 435,
+          "line": 443,
           "called": [
             "ExtendedState",
             "ListEntry",
@@ -66774,7 +67705,7 @@
         {
           "kind": "def",
           "name": "laterTurnsRunAgain",
-          "line": 468,
+          "line": 476,
           "called": [
             "Action",
             "SignedAction",
@@ -66801,7 +67732,7 @@
         {
           "kind": "def",
           "name": "settledTurnsStay",
-          "line": 499,
+          "line": 507,
           "called": [
             "TestCase",
             "assertEq",
@@ -66817,7 +67748,7 @@
         {
           "kind": "def",
           "name": "provesWithdrawals",
-          "line": 517,
+          "line": 525,
           "called": [
             "Action",
             "TestCase",
@@ -66855,8 +67786,43 @@
         },
         {
           "kind": "def",
+          "name": "tellsWhatIsOwed",
+          "line": 567,
+          "called": [
+            "Action",
+            "TestCase",
+            "assertEq",
+            "beU32",
+            "beU64",
+            "bytesOf",
+            "cfg",
+            "commitExtendedState",
+            "deposit",
+            "encodeShortAction",
+            "entries",
+            "entriesOf",
+            "es0",
+            "getBalance",
+            "opened",
+            "question",
+            "replayPrefix",
+            "reply",
+            "request",
+            "serverOn",
+            "shown",
+            "sign",
+            "signingInput",
+            "talk",
+            "testDeploymentId",
+            "transfers",
+            "withLog",
+            "withdraw"
+          ]
+        },
+        {
+          "kind": "def",
           "name": "eventsFrom",
-          "line": 559,
+          "line": 601,
           "called": [
             "ExtendedState",
             "ExtendedState.empty",
@@ -66874,7 +67840,7 @@
         {
           "kind": "def",
           "name": "readersGetEvents",
-          "line": 575,
+          "line": 617,
           "called": [
             "TestCase",
             "assertEq",
@@ -66899,7 +67865,7 @@
         {
           "kind": "def",
           "name": "readersGoBack",
-          "line": 595,
+          "line": 637,
           "called": [
             "TestCase",
             "after",
@@ -66922,7 +67888,7 @@
         {
           "kind": "def",
           "name": "farReadersWait",
-          "line": 615,
+          "line": 657,
           "called": [
             "TestCase",
             "assertEq",
@@ -66941,7 +67907,7 @@
         {
           "kind": "def",
           "name": "submissionsNeedAnOpenTurn",
-          "line": 631,
+          "line": 673,
           "called": [
             "Action",
             "LedgerAction",
@@ -66974,7 +67940,7 @@
         {
           "kind": "def",
           "name": "postedBy",
-          "line": 672,
+          "line": 714,
           "called": [
             "Server",
             "Stream",
@@ -66991,7 +67957,7 @@
         {
           "kind": "def",
           "name": "postsWhatItRan",
-          "line": 684,
+          "line": 726,
           "called": [
             "Action",
             "LedgerAction",
@@ -67028,7 +67994,7 @@
         {
           "kind": "def",
           "name": "badFrames",
-          "line": 724,
+          "line": 766,
           "called": [
             "TestCase",
             "assert",
@@ -67044,7 +68010,7 @@
         {
           "kind": "def",
           "name": "apiStable",
-          "line": 736,
+          "line": 778,
           "called": [
             "CommittedState",
             "CommittedState.of",
@@ -67093,7 +68059,7 @@
         {
           "kind": "def",
           "name": "tests",
-          "line": 784,
+          "line": 826,
           "called": [
             "LegalKernel.Test.Runtime",
             "Serve",
@@ -67118,7 +68084,8 @@
             "sessionMatchesColdReplay",
             "settledTurnsStay",
             "snapshotIsChecked",
-            "submissionsNeedAnOpenTurn"
+            "submissionsNeedAnOpenTurn",
+            "tellsWhatIsOwed"
           ]
         }
       ]
@@ -68093,7 +69060,8 @@
           "line": 124,
           "called": [
             "TestCase",
-            "assertEq"
+            "assertEq",
+            "cases"
           ]
         },
         {
@@ -68878,6 +69846,7 @@
             "ImplStmt.kindAndResource",
             "Lex",
             "burn",
+            "cases",
             "freezeResource",
             "mint",
             "num",
@@ -74232,7 +75201,7 @@
         {
           "kind": "def",
           "name": "runHashSuites",
-          "line": 211,
+          "line": 212,
           "called": [
             "failed",
             "runAll"
@@ -74241,7 +75210,7 @@
         {
           "kind": "def",
           "name": "report",
-          "line": 245,
+          "line": 247,
           "called": [
             "failed"
           ]
@@ -74249,7 +75218,7 @@
         {
           "kind": "def",
           "name": "runSuites",
-          "line": 255,
+          "line": 257,
           "called": [
             "failed",
             "report",
@@ -74260,7 +75229,7 @@
         {
           "kind": "def",
           "name": "main",
-          "line": 457,
+          "line": 459,
           "called": [
             "corpus",
             "report",
@@ -75991,6 +76960,7 @@
           "called": [
             "HasLaw",
             "admissionCells",
+            "cases",
             "kindOf",
             "verifierCells",
             "verifierWriteCells",
@@ -76023,6 +76993,7 @@
             "bundleOf",
             "bundleValueAt",
             "bundle_value",
+            "cases",
             "cellBytes_length",
             "cellCount",
             "cellsPlace",
@@ -76066,6 +77037,7 @@
             "LawsInPlace",
             "LedgerAction",
             "Poses",
+            "cases",
             "contract_enter",
             "empty",
             "laws_answer",
@@ -76105,6 +77077,7 @@
           "name": "exec_some",
           "line": 33,
           "called": [
+            "cases",
             "exec",
             "impure",
             "push",
@@ -76222,7 +77195,8 @@
           "called": [
             "After",
             "Res",
-            "Res.under"
+            "Res.under",
+            "cases"
           ]
         },
         {
@@ -76237,6 +77211,7 @@
             "Knows",
             "Outcome",
             "Res",
+            "cases",
             "run",
             "run_sound"
           ]
@@ -76269,7 +77244,9 @@
           "kind": "theorem",
           "name": "done_depth",
           "line": 243,
-          "called": []
+          "called": [
+            "cases"
+          ]
         },
         {
           "kind": "theorem",
@@ -76279,6 +77256,7 @@
             "Asked",
             "Called",
             "Unanswered",
+            "cases",
             "done_depth",
             "write"
           ]
@@ -76294,6 +77272,7 @@
             "Res",
             "St.of",
             "Unanswered",
+            "cases",
             "goes_sound",
             "staticcall_leaves",
             "write"
@@ -76393,7 +77372,9 @@
           "kind": "theorem",
           "name": "pow_and_ne",
           "line": 34,
-          "called": []
+          "called": [
+            "cases"
+          ]
         },
         {
           "kind": "theorem",
@@ -76418,7 +77399,8 @@
           "name": "Src.and",
           "line": 60,
           "called": [
-            "Src"
+            "Src",
+            "cases"
           ]
         },
         {
@@ -76450,13 +77432,17 @@
           "kind": "theorem",
           "name": "and_double",
           "line": 93,
-          "called": []
+          "called": [
+            "cases"
+          ]
         },
         {
           "kind": "theorem",
           "name": "compl_and",
           "line": 108,
-          "called": []
+          "called": [
+            "cases"
+          ]
         },
         {
           "kind": "theorem",
@@ -76464,6 +77450,7 @@
           "line": 114,
           "called": [
             "and_double",
+            "cases",
             "compl_and"
           ]
         },
@@ -76596,6 +77583,7 @@
           "name": "run_succ",
           "line": 36,
           "called": [
+            "cases",
             "run"
           ]
         },
@@ -76627,6 +77615,7 @@
           "called": [
             "Ends",
             "St",
+            "cases",
             "run",
             "trans"
           ]
@@ -76638,6 +77627,7 @@
           "called": [
             "Ends",
             "St",
+            "cases",
             "run"
           ]
         },
@@ -76678,6 +77668,7 @@
           "called": [
             "Ends",
             "Enter",
+            "cases",
             "run"
           ]
         },
@@ -76689,6 +77680,7 @@
             "Ends",
             "Ends.step",
             "Enter",
+            "cases",
             "run"
           ]
         },
@@ -76709,6 +77701,7 @@
             "Ends",
             "Enter",
             "Then",
+            "cases",
             "run",
             "run_le"
           ]
@@ -76903,6 +77896,7 @@
             "Enter",
             "Knomosis.Evm",
             "Res",
+            "cases",
             "code",
             "run_sound"
           ]
@@ -77046,13 +78040,16 @@
           "kind": "theorem",
           "name": "liftMachine_ok",
           "line": 25,
-          "called": []
+          "called": [
+            "cases"
+          ]
         },
         {
           "kind": "theorem",
           "name": "ofHalt_next",
           "line": 34,
           "called": [
+            "cases",
             "next"
           ]
         },
@@ -77060,7 +78057,9 @@
           "kind": "theorem",
           "name": "ofHalt_spawn",
           "line": 39,
-          "called": []
+          "called": [
+            "cases"
+          ]
         },
         {
           "kind": "def",
@@ -77073,7 +78072,8 @@
           "name": "Knows.none",
           "line": 47,
           "called": [
-            "Knows"
+            "Knows",
+            "cases"
           ]
         },
         {
@@ -77090,6 +78090,7 @@
           "line": 54,
           "called": [
             "Knows",
+            "cases",
             "impure",
             "readsAnswer"
           ]
@@ -77099,6 +78100,7 @@
           "name": "word_view",
           "line": 64,
           "called": [
+            "cases",
             "impure",
             "readsAnswer",
             "row",
@@ -77111,6 +78113,7 @@
           "name": "returnData_free",
           "line": 78,
           "called": [
+            "cases",
             "code",
             "readsAnswer",
             "row"
@@ -77132,6 +78135,7 @@
             "Knows",
             "St",
             "St.of",
+            "cases",
             "exec",
             "known",
             "liftMachine_ok",
@@ -77164,6 +78168,7 @@
           "called": [
             "Res",
             "St.of",
+            "cases",
             "run"
           ]
         },
@@ -77206,7 +78211,8 @@
           "line": 249,
           "called": [
             "Goes",
-            "Outcome"
+            "Outcome",
+            "cases"
           ]
         },
         {
@@ -77220,6 +78226,7 @@
             "Outcome",
             "Res",
             "asked",
+            "cases",
             "exec_sound",
             "gas_step",
             "last_sound",
@@ -77514,6 +78521,7 @@
             "Knomosis.StepLaws",
             "Res",
             "bytes_sound",
+            "cases",
             "empty",
             "key",
             "next",
@@ -77771,6 +78779,7 @@
             "Table",
             "and_mask",
             "and_mask'",
+            "cases",
             "cellBytes",
             "code",
             "effectTag",
@@ -78413,6 +79422,7 @@
             "Table",
             "and_mask",
             "and_mask'",
+            "cases",
             "cellBytes",
             "charter",
             "charter_split",
@@ -78482,6 +79492,7 @@
             "Table",
             "and_mask",
             "and_mask'",
+            "cases",
             "cellBytes",
             "code",
             "copy_enter",
@@ -78780,6 +79791,7 @@
             "FieldAt",
             "Turn",
             "Turned",
+            "cases",
             "code",
             "low64",
             "low64'",
@@ -78829,6 +79841,7 @@
             "Res",
             "Turn",
             "Turned",
+            "cases",
             "check",
             "code",
             "next_enter",
@@ -78872,6 +79885,7 @@
             "Tagged",
             "Turn",
             "Turned",
+            "cases",
             "check",
             "gt_zero",
             "hash",
@@ -78902,6 +79916,7 @@
             "Turn",
             "Turned",
             "address",
+            "cases",
             "check",
             "gt_zero",
             "head_field",
@@ -78961,6 +79976,7 @@
             "Enter",
             "Res",
             "St",
+            "cases",
             "prog",
             "run_le"
           ]
@@ -79171,6 +80187,7 @@
           "line": 78,
           "called": [
             "Encodable",
+            "cases",
             "cellBytes",
             "entryCellValue"
           ]
@@ -79189,6 +80206,7 @@
             "RoomAction.readCells",
             "RoomAction.writeCells",
             "admissionCells",
+            "cases",
             "entry_bytes",
             "getCellValue",
             "room",
@@ -79210,6 +80228,7 @@
             "RoomAction.writeCells",
             "RoomCells.values",
             "admissionCells",
+            "cases",
             "cellBytes",
             "room",
             "roomCellsOf"
@@ -79221,6 +80240,7 @@
           "line": 112,
           "called": [
             "Stream",
+            "cases",
             "natFromBytesLE",
             "natToBytesLE",
             "next"
@@ -79235,6 +80255,7 @@
             "amountOf",
             "amount_only",
             "bytes_of_number",
+            "cases",
             "cbeTagAmount",
             "cborAmountHeadDecode",
             "decodeAmount",
@@ -79251,6 +80272,7 @@
             "CellTag.kindIndex",
             "Encodable",
             "Stored",
+            "cases",
             "cellBytes",
             "entryCellValue",
             "entry_bytes",
@@ -79267,6 +80289,7 @@
             "ExtendedState",
             "Sound",
             "Sound.writes",
+            "cases",
             "cells",
             "openedState",
             "sound_empty"
@@ -79284,6 +80307,7 @@
             "RoomAction",
             "RoomId",
             "Sound",
+            "cases",
             "enactedEffect",
             "proposal",
             "room",
@@ -79296,7 +80320,8 @@
           "line": 189,
           "called": [
             "CellTag",
-            "CellTag.kindIndex"
+            "CellTag.kindIndex",
+            "cases"
           ]
         },
         {
@@ -79306,7 +80331,8 @@
           "called": [
             "CellTag",
             "CellTag.kindIndex",
-            "balance"
+            "balance",
+            "cases"
           ]
         },
         {
@@ -79363,6 +80389,7 @@
             "apply_cells",
             "balance",
             "bytes_inj",
+            "cases",
             "derivedCellValue",
             "empty",
             "entryCellValue",
@@ -79570,6 +80597,7 @@
             "Table",
             "and_mask",
             "and_mask'",
+            "cases",
             "cellBytes",
             "code",
             "extend",
@@ -79657,6 +80685,7 @@
           "called": [
             "Coded",
             "Holds",
+            "cases",
             "entryCellValue",
             "writeEntry"
           ]
@@ -79678,6 +80707,7 @@
           "called": [
             "Coded",
             "Holds",
+            "cases",
             "entryCellValue",
             "writeOption"
           ]
@@ -79698,7 +80728,8 @@
           "name": "read_bind",
           "line": 91,
           "called": [
-            "DecodeError"
+            "DecodeError",
+            "cases"
           ]
         },
         {
@@ -79707,6 +80738,7 @@
           "line": 98,
           "called": [
             "Stream",
+            "cases",
             "decodeHash",
             "read_bind"
           ]
@@ -79717,6 +80749,7 @@
           "line": 106,
           "called": [
             "Stream",
+            "cases",
             "cborAmountHeadDecode",
             "decodeAmount",
             "natFromBytesLE_lt"
@@ -79728,6 +80761,7 @@
           "line": 115,
           "called": [
             "Stream",
+            "cases",
             "decodeSmallAmount",
             "read_bind",
             "sizeLimit"
@@ -79739,6 +80773,7 @@
           "line": 123,
           "called": [
             "Coded",
+            "cases",
             "cborHeadEncode",
             "hash_only",
             "read_bind",
@@ -79775,6 +80810,7 @@
             "Effect",
             "Stream",
             "amount_only",
+            "cases",
             "hash_only",
             "read_bind"
           ]
@@ -79786,6 +80822,7 @@
           "called": [
             "Coded",
             "Proposal",
+            "cases",
             "cborHeadEncode",
             "effect_only",
             "proposal_roundtrip",
@@ -79799,6 +80836,7 @@
           "called": [
             "Round",
             "Stream",
+            "cases",
             "read_bind",
             "small_only"
           ]
@@ -79810,6 +80848,7 @@
           "called": [
             "Coded",
             "amount_only",
+            "cases",
             "cborHeadEncode",
             "pool_roundtrip",
             "read_bind",
@@ -79823,6 +80862,7 @@
           "called": [
             "Coded",
             "RoundRecord",
+            "cases",
             "cborAmountHeadEncode",
             "encodeAmount",
             "read_bind",
@@ -79837,6 +80877,7 @@
           "called": [
             "Coded",
             "Order",
+            "cases",
             "cborAmountHeadEncode",
             "encodeAmount",
             "order_roundtrip",
@@ -79875,6 +80916,7 @@
             "amountCellValue",
             "amount_roundtrip_empty",
             "balance",
+            "cases",
             "decodeAmount",
             "getCellValue",
             "getCellValue_balance",
@@ -79907,6 +80949,7 @@
             "ExtendedState",
             "Sound",
             "balance",
+            "cases",
             "getCellValue",
             "getCellValue_balance",
             "proposal",
@@ -79921,6 +80964,7 @@
             "CellTag",
             "ExtendedState",
             "Sound",
+            "cases",
             "cellDatum"
           ]
         },
@@ -79934,6 +80978,7 @@
             "Sound",
             "amount_only",
             "balance",
+            "cases",
             "cellDatum_setCell_ne",
             "next",
             "proposal",
@@ -79957,6 +81002,7 @@
             "SwapState.order?",
             "SwapState.round?",
             "balance",
+            "cases",
             "empty",
             "proposal",
             "room"
@@ -80000,6 +81046,7 @@
             "CellTag",
             "CellValueReader",
             "CellWrite",
+            "cases",
             "cells"
           ]
         },
@@ -80024,6 +81071,7 @@
             "CellValueReader",
             "ExtendedState",
             "Sound.writes",
+            "cases",
             "cells",
             "getCellValue",
             "mapM_some",
@@ -81065,6 +82113,7 @@
             "Table",
             "VoteRule",
             "at_loop",
+            "cases",
             "cellBytes",
             "charter",
             "code",
@@ -81119,6 +82168,7 @@
             "and_mask",
             "and_mask'",
             "bytes_length",
+            "cases",
             "cellBytes",
             "charter",
             "code",
@@ -81490,6 +82540,7 @@
           "called": [
             "BytesIn",
             "Tagged",
+            "cases",
             "has_of",
             "natToBytesLE_getD",
             "natToBytesLE_length",
@@ -81504,6 +82555,7 @@
           "line": 67,
           "called": [
             "Tagged",
+            "cases",
             "natFromBytesLE_natToBytesLE",
             "natToBytesLE",
             "natToBytesLE_length"
@@ -82200,6 +83252,7 @@
           "called": [
             "Puts",
             "Str",
+            "cases",
             "natToBytesLE_getD",
             "num",
             "num_eq",
@@ -82424,6 +83477,7 @@
             "answer_enter",
             "asked",
             "byte_enter",
+            "cases",
             "cells_enter",
             "code",
             "empty",
@@ -82602,6 +83656,7 @@
           "line": 128,
           "called": [
             "Room",
+            "cases",
             "cellBytes",
             "num",
             "num_length"
@@ -82613,6 +83668,7 @@
           "line": 137,
           "called": [
             "Turn",
+            "cases",
             "cellBytes",
             "num_length"
           ]
@@ -82623,6 +83679,7 @@
           "line": 143,
           "called": [
             "Choice",
+            "cases",
             "cellBytes",
             "num_length"
           ]
@@ -82881,6 +83938,7 @@
             "Then",
             "and_mask'",
             "cancel_enter",
+            "cases",
             "castVote_enter",
             "code",
             "enact_enter",
@@ -83649,6 +84707,7 @@
             "Knomosis.StepLaws",
             "RoomAction",
             "RoomAction.apply",
+            "cases",
             "guard_map",
             "room",
             "roomCellsOf",
@@ -83701,7 +84760,8 @@
           "name": "Named.cons",
           "line": 36,
           "called": [
-            "Named"
+            "Named",
+            "cases"
           ]
         },
         {
@@ -83720,6 +84780,7 @@
             "Field",
             "Field.letter",
             "Named",
+            "cases",
             "num"
           ]
         },
@@ -83730,7 +84791,8 @@
           "called": [
             "Field",
             "Field.letter",
-            "Named"
+            "Named",
+            "cases"
           ]
         },
         {
@@ -83741,6 +84803,7 @@
             "Field",
             "Field.letter",
             "Named",
+            "cases",
             "third"
           ]
         },
@@ -83751,7 +84814,8 @@
           "called": [
             "Field",
             "Field.letter",
-            "Named"
+            "Named",
+            "cases"
           ]
         },
         {
@@ -83762,6 +84826,7 @@
             "Field",
             "Field.letter",
             "Named",
+            "cases",
             "hash"
           ]
         },
@@ -83771,6 +84836,7 @@
           "line": 85,
           "called": [
             "EthAddress",
+            "cases",
             "ethAddressBound",
             "key",
             "step",
@@ -83787,7 +84853,8 @@
             "Field.letter",
             "Named",
             "address",
-            "address_of"
+            "address_of",
+            "cases"
           ]
         },
         {
@@ -83891,6 +84958,7 @@
             "Named.rule",
             "Room",
             "Stored",
+            "cases",
             "cellBytes",
             "fielded_iff",
             "recordFields",
@@ -83909,6 +84977,7 @@
             "Named.num",
             "Stored",
             "Turn",
+            "cases",
             "cellBytes",
             "fielded_iff",
             "num"
@@ -83922,6 +84991,7 @@
             "Choice",
             "Named.third",
             "Stored",
+            "cases",
             "cellBytes",
             "fielded_iff",
             "third"
@@ -83940,6 +85010,7 @@
             "Named.rule",
             "Proposal",
             "Stored",
+            "cases",
             "cellBytes",
             "charter",
             "effectFields",
@@ -84240,6 +85311,7 @@
             "SwapAction.readCells",
             "SwapAction.writeCells",
             "admissionCells",
+            "cases",
             "entry_bytes",
             "getCellValue",
             "openedOf",
@@ -84260,6 +85332,7 @@
             "SwapAction.writeCells",
             "SwapState",
             "admissionCells",
+            "cases",
             "openedOf",
             "swapValues"
           ]
@@ -84278,6 +85351,7 @@
             "RoundRecord",
             "Takes",
             "bytes_inj",
+            "cases",
             "cellBytes",
             "entryCellValue",
             "entry_bytes"
@@ -84289,7 +85363,8 @@
           "line": 85,
           "called": [
             "Coded",
-            "Encodable"
+            "Encodable",
+            "cases"
           ]
         },
         {
@@ -84317,6 +85392,7 @@
             "Pool",
             "RoundRecord",
             "Takes",
+            "cases",
             "cellBytes",
             "paidOf",
             "poolOf",
@@ -84377,6 +85453,7 @@
             "amountOf_self",
             "balance",
             "bytes_inj",
+            "cases",
             "openedState",
             "opened_read"
           ]
@@ -84444,6 +85521,7 @@
           "called": [
             "ActorId",
             "Bounded",
+            "cases",
             "openedOf",
             "openedState",
             "opened_sound",
@@ -84466,6 +85544,7 @@
             "SwapAction.readCells",
             "SwapAction.writeCells",
             "admissionCells",
+            "cases",
             "drew_part",
             "key",
             "openedOf",
@@ -84494,6 +85573,7 @@
             "amountOf_self",
             "balance",
             "bytes_inj",
+            "cases",
             "encodeAmount",
             "first_one",
             "getBalance",
@@ -84514,6 +85594,7 @@
             "Kept",
             "SwapState",
             "admissionCells",
+            "cases",
             "derivedCellValue",
             "k1",
             "k2",
@@ -84586,6 +85667,7 @@
             "Order",
             "Pool",
             "RoundRecord",
+            "cases",
             "paidOf",
             "poolOf",
             "recordOf",
@@ -84600,6 +85682,7 @@
           "called": [
             "ExtendedState",
             "ResourceId",
+            "cases",
             "reserveOf"
           ]
         },
@@ -84648,6 +85731,7 @@
             "admissionCells",
             "ammReserveActor",
             "balance",
+            "cases",
             "cell_none",
             "drawn_bounded",
             "empty",
@@ -84701,6 +85785,7 @@
             "RoundRecord",
             "SwapState.round?",
             "admissionCells",
+            "cases",
             "cellBytes",
             "drawn_bounded",
             "empty",
@@ -84742,6 +85827,7 @@
             "SwapAction",
             "SwapAction.fieldsBounded",
             "admissionCells",
+            "cases",
             "empty",
             "fieldsOf",
             "order",
@@ -84801,6 +85887,7 @@
           "line": 32,
           "called": [
             "Encodable",
+            "cases",
             "cellBytes"
           ]
         },
@@ -84830,6 +85917,7 @@
             "Running",
             "Stale",
             "SwapState.runRound",
+            "cases",
             "cellBytes",
             "cell_none",
             "poolOf"
@@ -84849,6 +85937,7 @@
             "SwapAction.apply",
             "Turn",
             "ammReserveActor",
+            "cases",
             "cellBytes",
             "guard_bind",
             "least",
@@ -84874,6 +85963,7 @@
             "RoundId",
             "SwapAction.apply",
             "Turn",
+            "cases",
             "cellBytes",
             "guard_some",
             "least",
@@ -85076,13 +86166,17 @@
           "kind": "theorem",
           "name": "outcome_lt",
           "line": 90,
-          "called": []
+          "called": [
+            "cases"
+          ]
         },
         {
           "kind": "theorem",
           "name": "outcome_zero",
           "line": 93,
-          "called": []
+          "called": [
+            "cases"
+          ]
         },
         {
           "kind": "theorem",
@@ -85100,6 +86194,7 @@
           "line": 102,
           "called": [
             "Effect",
+            "cases",
             "effectTag"
           ]
         },
@@ -85110,6 +86205,7 @@
           "called": [
             "Effect",
             "Effect.cancellable",
+            "cases",
             "effectTag"
           ]
         },
@@ -85120,6 +86216,7 @@
           "called": [
             "Effect",
             "Num",
+            "cases",
             "effectTag",
             "has_start"
           ]
@@ -85133,6 +86230,7 @@
             "Effect.fieldsBounded",
             "address_length",
             "bytes_length",
+            "cases",
             "cborAmountHeadEncode_length",
             "charter",
             "encodeAmount",
@@ -85148,6 +86246,7 @@
           "line": 130,
           "called": [
             "Proposal",
+            "cases",
             "cellBytes",
             "nums_length",
             "proposal_bytes",
@@ -85174,7 +86273,8 @@
           "name": "choice_lt",
           "line": 144,
           "called": [
-            "Choice"
+            "Choice",
+            "cases"
           ]
         },
         {
@@ -85184,6 +86284,7 @@
           "called": [
             "Choice",
             "Proposal",
+            "cases",
             "tally"
           ]
         },
@@ -85195,6 +86296,7 @@
             "Choice",
             "Proposal",
             "Proposal.addVote",
+            "cases",
             "key",
             "set",
             "tally"
@@ -85208,6 +86310,7 @@
             "Choice",
             "Knomosis.StepLaws",
             "Proposal",
+            "cases",
             "cellBytes",
             "nums",
             "proposal_bytes",
@@ -85259,6 +86362,7 @@
             "Table.enter",
             "and_mask",
             "and_mask'",
+            "cases",
             "cellBytes",
             "choice_lt",
             "code",
@@ -85370,6 +86474,7 @@
           "called": [
             "Field",
             "Field.bytes",
+            "cases",
             "cborAmountHeadEncode",
             "cborHeadEncode",
             "encodeAmount",
@@ -85387,6 +86492,7 @@
             "Has",
             "Tagged.inj",
             "bytes",
+            "cases",
             "hash",
             "head",
             "num"
@@ -85399,7 +86505,8 @@
           "called": [
             "Field",
             "FieldAt",
-            "Fielded"
+            "Fielded",
+            "cases"
           ]
         },
         {
@@ -85426,6 +86533,7 @@
             "Free",
             "Same",
             "bytes_ne",
+            "cases",
             "consumed_enter",
             "fielded_cons",
             "fielded_of",
@@ -85503,6 +86611,7 @@
           "called": [
             "ActorId",
             "ResourceId",
+            "cases",
             "deriveTransferBalances"
           ]
         },
@@ -85513,6 +86622,7 @@
           "called": [
             "ActorId",
             "ResourceId",
+            "cases",
             "deriveCreditBalance"
           ]
         },
@@ -85523,6 +86633,7 @@
           "called": [
             "ActorId",
             "ResourceId",
+            "cases",
             "deriveBurnBalance"
           ]
         },
@@ -85533,6 +86644,7 @@
           "called": [
             "ActorId",
             "ResourceId",
+            "cases",
             "deriveWithdrawBalance"
           ]
         },
@@ -85543,6 +86655,7 @@
           "called": [
             "ActorId",
             "ResourceId",
+            "cases",
             "deriveDepositBalance"
           ]
         },
@@ -85553,6 +86666,7 @@
           "called": [
             "ActorId",
             "ResourceId",
+            "cases",
             "deriveDepositWithFeeBalances"
           ]
         },
@@ -85571,6 +86685,7 @@
             "RoomAction.writeCells",
             "SwapAction.writeCells",
             "balance",
+            "cases",
             "credit_needs",
             "debit_needs",
             "deposit_needs",
@@ -85591,7 +86706,8 @@
             "amountOf",
             "balance",
             "bundleBalanceReader",
-            "bundleValueAt"
+            "bundleValueAt",
+            "cases"
           ]
         },
         {
@@ -85618,6 +86734,7 @@
             "balance",
             "bundleBalanceReader",
             "bundleValueAt",
+            "cases",
             "early_balance",
             "kindIndex_small",
             "next",
@@ -85642,6 +86759,7 @@
             "balance_is",
             "bundleBalanceReader",
             "bundleValueAt",
+            "cases",
             "heldAt",
             "key",
             "next",
@@ -85671,6 +86789,7 @@
             "bundleShapeOk",
             "bundleValueAt",
             "bundleWidthGate",
+            "cases",
             "derivedCellValue",
             "mapM_needs",
             "mem_frontierOf_of_mem",
@@ -85701,6 +86820,7 @@
             "bundleValueAt",
             "bundleWidthGate",
             "buyerOf",
+            "cases",
             "credits_fit",
             "decodeNatCellValue",
             "decodeNatCellValue_lt",
@@ -85796,6 +86916,7 @@
             "Knomosis.StepVMRoot",
             "balances_two",
             "burn",
+            "cases",
             "charter",
             "deposit",
             "depositWithFee",
@@ -85928,6 +87049,7 @@
           "called": [
             "Field.bytes",
             "address_bytes",
+            "cases",
             "charter",
             "effectFields",
             "hash_bytes",
@@ -85943,6 +87065,7 @@
             "Field.bytes",
             "RoomAction.encodeFields",
             "address_bytes",
+            "cases",
             "effect_bytes",
             "hash_bytes",
             "roomFields",
@@ -85955,6 +87078,7 @@
           "line": 91,
           "called": [
             "Field.letter",
+            "cases",
             "effectOf",
             "kindOf",
             "room",
@@ -85975,6 +87099,7 @@
           "name": "effect_ok",
           "line": 104,
           "called": [
+            "cases",
             "charter",
             "effectFields",
             "payout",
@@ -85987,6 +87112,7 @@
           "name": "fields_ok",
           "line": 132,
           "called": [
+            "cases",
             "effect_ok",
             "roomFields",
             "rule_ok",
@@ -85999,6 +87125,7 @@
           "line": 174,
           "called": [
             "Has",
+            "cases",
             "effectOf",
             "fieldsOf",
             "kindOf",
@@ -86058,6 +87185,7 @@
             "Knomosis.StepVMRoot",
             "LocalPolicy.fieldsBounded",
             "actionFieldsForL1",
+            "cases",
             "compressedKeySize",
             "decodeNatCellValue",
             "depositWithFee",
@@ -86299,6 +87427,7 @@
             "burn",
             "burn_writes",
             "cancelProposal_writes",
+            "cases",
             "castVote_writes",
             "charter",
             "declarePolicy_writes",
@@ -86356,6 +87485,7 @@
             "ReadyToWrite",
             "burn",
             "cancel_reads",
+            "cases",
             "castVote_reads",
             "deposit",
             "depositWithFee",
@@ -86401,6 +87531,7 @@
             "InWords",
             "budgetCreditTotal",
             "buyerOf",
+            "cases",
             "credit_deposit",
             "credit_none",
             "credit_topUp",
@@ -86424,6 +87555,7 @@
             "Knomosis.StepVMRoot",
             "Sells",
             "budgetSold",
+            "cases",
             "distributeOthers",
             "field8_0",
             "fieldsOf",
@@ -86478,7 +87610,8 @@
           "line": 34,
           "called": [
             "CellTag",
-            "CellTag.kindIndex"
+            "CellTag.kindIndex",
+            "cases"
           ]
         },
         {
@@ -86958,6 +88091,7 @@
             "ResourceId",
             "balance",
             "burn",
+            "cases",
             "credit_plan",
             "debit_plan",
             "deposit",
@@ -87015,7 +88149,8 @@
             "budgetCredit",
             "budgetCreditTo",
             "budgetCreditTotal",
-            "buyerOf"
+            "buyerOf",
+            "cases"
           ]
         },
         {
@@ -87059,6 +88194,7 @@
             "budgetCreditTo",
             "budgetCreditTotal",
             "buyerOf",
+            "cases",
             "credit_to",
             "k1",
             "pay_to"
@@ -87277,6 +88413,7 @@
             "Same.word",
             "St",
             "at_loop",
+            "cases",
             "code",
             "head",
             "loop",
@@ -87346,6 +88483,7 @@
             "arraySize_enter",
             "arraySize_less",
             "at_loop",
+            "cases",
             "code",
             "newArray_loop",
             "prog",
@@ -87874,6 +89012,7 @@
           "called": [
             "IsAmount",
             "amountOf",
+            "cases",
             "cbeTagAmount",
             "cborAmountHeadDecode",
             "decodeAmount",
@@ -87945,6 +89084,7 @@
             "amountOf_some",
             "balance_enter",
             "before",
+            "cases",
             "cells",
             "code",
             "copy_enter",
@@ -88085,6 +89225,7 @@
           "called": [
             "CellTag",
             "Rising",
+            "cases",
             "pathLess_irrefl",
             "pathLess_trans"
           ]
@@ -88276,6 +89417,7 @@
           "line": 280,
           "called": [
             "OpenedCell",
+            "cases",
             "multiWalk",
             "next"
           ]
@@ -88288,6 +89430,7 @@
             "OpenedCell",
             "SmtMultiProof",
             "SmtMultiProof.root",
+            "cases",
             "next",
             "walk_strict"
           ]
@@ -88351,6 +89494,7 @@
             "bundleOf",
             "bundleValueAt",
             "bundleWidthGate",
+            "cases",
             "frontierCells",
             "frontierOf",
             "keccak",
@@ -88821,6 +89965,7 @@
           "called": [
             "Enter",
             "at_join",
+            "cases",
             "code",
             "lowbit",
             "msb_enter",
@@ -88842,6 +89987,7 @@
             "Rest",
             "at_join",
             "at_skip",
+            "cases",
             "climb",
             "climbLoop",
             "climb_skip",
@@ -89043,6 +90189,7 @@
             "bundleIn",
             "bundleNextWdId",
             "bundleOf",
+            "cases",
             "cellCount",
             "frontierOf",
             "keccak",
@@ -89075,6 +90222,7 @@
             "bundleOf",
             "bundleValueAt",
             "bundle_value",
+            "cases",
             "cellCount",
             "cellsPlace",
             "cells_bounded",
@@ -89403,6 +90551,7 @@
             "Free",
             "Gives",
             "St",
+            "cases",
             "cell_enter",
             "code",
             "copy_enter",
@@ -89993,6 +91142,7 @@
             "Turn",
             "Turned",
             "address",
+            "cases",
             "hash",
             "num",
             "prog",
@@ -91125,6 +92275,7 @@
             "Action",
             "Action.fieldsBounded",
             "InWords",
+            "cases",
             "depositWithFee"
           ]
         },
@@ -91138,6 +92289,7 @@
             "CellTag.keyBounded_of_bridge",
             "RoomAction.readCells",
             "SwapAction.readCells",
+            "cases",
             "room",
             "verifierCells",
             "writes_consumed",
@@ -91152,6 +92304,7 @@
             "Action.readCells",
             "RoomAction.readCells",
             "SwapAction.readCells",
+            "cases",
             "kindOf",
             "room",
             "verifierCells",
@@ -91282,6 +92435,7 @@
             "bundleNextWdId",
             "bundleOf",
             "bundle_value",
+            "cases",
             "cells_bounded",
             "counter_cell",
             "counter_kind",
@@ -91793,6 +92947,7 @@
           "name": "gapWitnesses_empty",
           "line": 23,
           "called": [
+            "cases",
             "gapWitnesses",
             "gapWitnesses_succ",
             "highHalf",
@@ -91816,6 +92971,7 @@
           "line": 38,
           "called": [
             "SmtEntries",
+            "cases",
             "entries",
             "gapWitnesses",
             "gapWitnesses_empty",
@@ -92512,6 +93668,7 @@
             "Has",
             "St",
             "at_loop",
+            "cases",
             "code",
             "eq_word",
             "gather247",
@@ -92853,6 +94010,7 @@
             "absentFn",
             "balance",
             "canonicalAbsentValue",
+            "cases",
             "code",
             "encoded",
             "natCellValue",
@@ -93141,6 +94299,7 @@
             "State",
             "Then",
             "alloc_enter",
+            "cases",
             "cellLoop",
             "cells",
             "climb_enter",
@@ -93175,6 +94334,7 @@
             "State",
             "Then",
             "at_push",
+            "cases",
             "cells",
             "climb_enter",
             "climb_eq_rise",
@@ -93337,6 +94497,7 @@
             "State",
             "at_finish",
             "base",
+            "cases",
             "cellLoop",
             "code",
             "endOf",
@@ -93913,6 +95074,7 @@
             "Planned",
             "Res",
             "canPay_enter",
+            "cases",
             "charge",
             "code",
             "copy_enter",
@@ -94365,6 +95527,7 @@
             "budgetSold",
             "budget_bounded",
             "buyerOf",
+            "cases",
             "credit_to",
             "decodeNatCellValue",
             "depositWithFee",
@@ -95218,6 +96381,7 @@
           "called": [
             "BytesIn",
             "Has",
+            "cases",
             "eq_word",
             "gather",
             "gather_eq",
@@ -95298,6 +96462,7 @@
             "Has",
             "St",
             "at_loop",
+            "cases",
             "code",
             "encodeAmount",
             "eq_word",
@@ -96321,6 +97486,7 @@
             "OpenedCell",
             "SmtMultiProof.root",
             "bytesAt",
+            "cases",
             "expandMultiProof_eq",
             "gapBit_wireAt",
             "gapCount",
@@ -96404,6 +97570,7 @@
             "at_cells",
             "base",
             "bytes_enter",
+            "cases",
             "cell_loop",
             "dataOf",
             "finish_enter",
@@ -96520,6 +97687,7 @@
             "array_enter",
             "at_sort",
             "base",
+            "cases",
             "dataOf",
             "eq_word",
             "inData_checks",
@@ -96976,6 +98144,7 @@
           "line": 91,
           "called": [
             "Placed",
+            "cases",
             "place",
             "refl",
             "trans"
@@ -96990,6 +98159,7 @@
             "Placed",
             "Res",
             "base",
+            "cases",
             "place",
             "place_spec",
             "sortCells",
@@ -97052,7 +98222,8 @@
           "called": [
             "Names",
             "Placed",
-            "base"
+            "base",
+            "cases"
           ]
         },
         {
@@ -97981,6 +99152,7 @@
           "name": "natToBytesLE_getD",
           "line": 92,
           "called": [
+            "cases",
             "natToBytesLE"
           ]
         },
@@ -98015,6 +99187,7 @@
           "line": 134,
           "called": [
             "Str",
+            "cases",
             "write"
           ]
         },
@@ -98247,6 +99420,7 @@
           "name": "natFromBytesLE_length",
           "line": 318,
           "called": [
+            "cases",
             "natFromBytesLE",
             "next"
           ]
@@ -98274,6 +99448,7 @@
           "line": 347,
           "called": [
             "IsCounter",
+            "cases",
             "cbeTagUint",
             "cborHeadDecode",
             "decodeNatCellValue",
@@ -98287,6 +99462,7 @@
           "line": 367,
           "called": [
             "IsCounter",
+            "cases",
             "cbeTagUint",
             "cborHeadDecode",
             "decodeNatCellValue",
@@ -98479,6 +99655,7 @@
           "called": [
             "Cell",
             "beside",
+            "cases",
             "highs",
             "join",
             "lows",
@@ -98509,7 +99686,9 @@
           "kind": "theorem",
           "name": "log2_xor",
           "line": 124,
-          "called": []
+          "called": [
+            "cases"
+          ]
         },
         {
           "kind": "theorem",
@@ -98548,6 +99727,7 @@
           "line": 177,
           "called": [
             "Pending",
+            "cases",
             "post",
             "rise",
             "settle"
@@ -98562,6 +99742,7 @@
             "Floats",
             "Pending",
             "beside",
+            "cases",
             "endOf",
             "finish",
             "post",
@@ -98578,6 +99759,7 @@
             "Bucket",
             "Cell",
             "Pending",
+            "cases",
             "endOf",
             "finish",
             "finish_up",
@@ -98703,6 +99885,7 @@
             "Floats",
             "Knomosis.StepVMRoot",
             "beside",
+            "cases",
             "gapCount",
             "gapCount_gapHigh",
             "gapCount_gapLow",
@@ -98846,6 +100029,7 @@
           "line": 101,
           "called": [
             "amountOf",
+            "cases",
             "cborAmountHeadDecode",
             "decodeAmount",
             "natFromBytesLE_lt",
@@ -98865,6 +100049,7 @@
             "ResourceId",
             "amountOf_lt",
             "bundleBalanceReader",
+            "cases",
             "heldAt",
             "next",
             "reader_balance"
@@ -98876,6 +100061,7 @@
           "line": 130,
           "called": [
             "Action",
+            "cases",
             "kindOf",
             "room",
             "withdraw"
@@ -98887,6 +100073,7 @@
           "line": 138,
           "called": [
             "Action.writeCells",
+            "cases",
             "tailCells",
             "verifierWriteCells",
             "write_cells"
@@ -98903,6 +100090,7 @@
             "RoomAction.writeCells",
             "SwapAction.readCells",
             "SwapAction.writeCells",
+            "cases",
             "room",
             "tailCells",
             "verifierCells",
@@ -98918,6 +100106,7 @@
             "CellTag",
             "CellTag.kindIndex",
             "HasLaw",
+            "cases",
             "kindOf",
             "room",
             "tailCells",
@@ -98935,6 +100124,7 @@
             "HasLaw",
             "RoomAction.writeCells",
             "SwapAction.writeCells",
+            "cases",
             "kindOf",
             "room",
             "tailCells",
@@ -98950,6 +100140,7 @@
             "ActorId",
             "CellTag",
             "ResourceId",
+            "cases",
             "derivedCellValue"
           ]
         },
@@ -98960,6 +100151,7 @@
           "called": [
             "CellTag",
             "admissionCells",
+            "cases",
             "derivedCellValue",
             "openedState"
           ]
@@ -98970,6 +100162,7 @@
           "line": 187,
           "called": [
             "ActorId",
+            "cases",
             "decodeNatCellValue",
             "deriveBudgetCellValue",
             "derivedCellValue"
@@ -98984,6 +100177,7 @@
             "budgetCredit",
             "budgetCreditTotal",
             "buyerOf",
+            "cases",
             "tailCells",
             "verifierWriteCells",
             "write_cells"
@@ -98997,6 +100191,7 @@
             "Action",
             "InWords",
             "budgetCreditTotal",
+            "cases",
             "depositWithFee",
             "pool",
             "seed"
@@ -99020,6 +100215,7 @@
           "line": 221,
           "called": [
             "HasLaw",
+            "cases",
             "kindOf",
             "recordsApply",
             "room"
@@ -99031,6 +100227,7 @@
           "line": 229,
           "called": [
             "CellTag",
+            "cases",
             "kindIndex_small",
             "toNat_word"
           ]
@@ -99162,6 +100359,7 @@
             "bundleValueAt",
             "bundleWidthGate",
             "buyerOf",
+            "cases",
             "decodeNatCellValue",
             "decodeNatCellValue_lt",
             "derivedCellValue",
@@ -99206,6 +100404,7 @@
             "Ends.mono",
             "Res",
             "Then",
+            "cases",
             "prog"
           ]
         },
@@ -99434,6 +100633,7 @@
             "LedgerAction",
             "RoomAction.writeCells",
             "SwapAction.writeCells",
+            "cases",
             "room",
             "tailCells",
             "verifierWriteCells"
@@ -99507,6 +100707,7 @@
             "RoomAction.writeCells",
             "SwapAction.writeCells",
             "balance",
+            "cases",
             "room",
             "tailCells"
           ]
@@ -99538,6 +100739,7 @@
             "RoomAction.writeCells",
             "SwapAction.writeCells",
             "balance",
+            "cases",
             "room",
             "tailCells",
             "verifierCells",

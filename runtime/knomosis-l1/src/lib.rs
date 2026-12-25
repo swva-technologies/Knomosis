@@ -35,6 +35,9 @@
 //! Another process of its own can buy withdrawals, whose owners then need not
 //! wait until L1 has settled the claims ([`buyer`]).
 //!
+//! [`exit`] tells whoever has something on the ledger how to get it from a chain
+//! that is closed for good.
+//!
 //! [`check`] looks at all of this once and says what an operator should see to.
 //!
 //! The promises are all it has to keep: the kernel says which turn it wants
@@ -50,6 +53,8 @@ pub mod buyer;
 #[cfg(unix)]
 pub mod check;
 pub mod claims;
+#[cfg(unix)]
+pub mod exit;
 pub mod inbox;
 pub mod rpc;
 pub mod transaction;

@@ -36,9 +36,9 @@ use std::sync::{Condvar, Mutex, PoisonError};
 use std::time::Duration;
 
 use wire::{
-    ConfirmedRequest, Events, EventsRequest, FollowRequest, Followed, MadeRequest, PostingRequest,
-    RelayRequest, Reply, RootsRequest, SettleRequest, Status, StepsRequest, WireError,
-    WithdrawalRequest, MAX_REQUEST_BYTES, SUBMIT,
+    ConfirmedRequest, Events, EventsRequest, FollowRequest, Followed, MadeRequest, OwedRequest,
+    PostingRequest, RelayRequest, Reply, RootsRequest, SettleRequest, Status, StepsRequest,
+    WireError, WithdrawalRequest, MAX_REQUEST_BYTES, SUBMIT,
 };
 
 /// How long the child may take over one request.
@@ -353,7 +353,8 @@ impl KernelProcess {
     /// [`FollowRequest`]'s, a [`SettleRequest`]'s or a [`ConfirmedRequest`]'s, and
     /// the reply's text a [`Followed`], or it is a
     /// [`PostingRequest`]'s, a [`RelayRequest`]'s, a [`RootsRequest`]'s, a
-    /// [`StepsRequest`]'s, a [`WithdrawalRequest`]'s or a [`MadeRequest`]'s.
+    /// [`StepsRequest`]'s, a [`WithdrawalRequest`]'s, a [`MadeRequest`]'s or an
+    /// [`OwedRequest`]'s.
     ///
     /// # Errors
     ///
@@ -374,6 +375,7 @@ impl KernelProcess {
                     | StepsRequest::KIND
                     | WithdrawalRequest::KIND
                     | MadeRequest::KIND
+                    | OwedRequest::KIND
             )
         );
         if !follows && !asks {

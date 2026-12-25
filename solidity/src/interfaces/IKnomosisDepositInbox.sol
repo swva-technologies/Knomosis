@@ -10,12 +10,39 @@ import {IKnomosisClaimChain} from "src/interfaces/IKnomosisClaimChain.sol";
 /// @notice Where the bridge records the deposits it takes, so that the ledger
 ///         credits them at a place nobody chooses.
 interface IKnomosisDepositInbox {
+    /// @notice A deposit as the ledger is told of it: Lean's `L1Deposit`.
+    /// @param  id       its number on the ledger.
+    /// @param  account  whose it is.
+    /// @param  resource what was deposited.
+    /// @param  forOwner what the account is credited.
+    /// @param  forPool  what buys action budget, in ETH; 0 if nothing does.
+    /// @param  seed     the part of `forPool` that goes to the swap pool.
+    struct Deposit {
+        uint64 id;
+        uint64 account;
+        uint64 resource;
+        uint256 forOwner;
+        uint256 forPool;
+        uint256 seed;
+    }
+
     /// @notice The chain that settles the state roots, against which the bridge
     ///         pays withdrawals.
     function CHAIN() external view returns (IKnomosisClaimChain);
 
     /// @notice The block from which L1 counts the turns.
     function START() external view returns (uint256);
+
+    /// @notice The account of an address, or 0 if it has none.
+    function accountOf(address owner) external view returns (uint64);
+
+    /// @notice Whether the inbox recorded a deposit in a slot of the deposits'
+    ///         range of a turn, and still has the record.  It has those of
+    ///         every period that has not settled.
+    function hasDeposit(uint256 turn, uint256 first, Deposit calldata d)
+        external
+        view
+        returns (bool);
 
     /// @notice The fee of a deposit now.  Reverts if there is no place for one.
     function depositFee() external view returns (uint256 fee);

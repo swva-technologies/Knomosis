@@ -52,7 +52,7 @@ another operator.
 | Line | Act within | What to do |
 |---|---|---|
 | `bond … claims other roots of period … than the ledger's` | a day; it settles after seven | Either the claim is false or your ledger is wrong. Ask another operator for the root. If the claim is false, see that a watcher with a key runs and has ether: it burns the bond by itself. If yours is wrong, stop your watcher at once, before it claims, and start a new node from L1 |
-| `the chain is closed for good` | now | Nothing settles any more. Bonds are free after a day (`docs/fault_proof_runbook.md` §7) |
+| `the chain is closed for good` | now | Nothing settles any more. Everybody is paid by the exit (§5), and bonds are free after a day (`docs/fault_proof_runbook.md` §7) |
 | `period … began … days ago and has not settled` | a day | On the ninth day posting stops. See who claims, and settle (`docs/fault_proof_runbook.md` §5 and §7) |
 | `nobody claims period …` | a day | Start `knomosis-l1 --watch --claim` with a bond, or find out why yours does not claim |
 | `… posted nothing of what it promised in turn …` | now | Whoever has the promise can take the bond. Find out why the posting did not land: no ether, a stopped `knomosis-l1`, an L1 node that is behind |
@@ -144,3 +144,41 @@ slots.
 Write down when it began, which line told you, what you did, and how long it
 took, and add it to `docs/audits/register.yaml` with an owner if something has
 to change.
+
+## 5. When the chain is closed
+
+A period with a batch that has not settled 31 days after its end cannot settle
+any more.  Anybody can then call `close()` on `KnomosisClaimChain`, for good:
+
+```bash
+cast send "$CLAIM_CHAIN" 'close()' --rpc-url "$RPC" --private-key "$KEY"
+```
+
+From then on the bridge pays everybody what the last settled state owes them,
+and gives back the deposits that it does not credit.  What the ledger did after
+it is undone.  There is no hurry: the exit has no end, and it always holds
+enough for the last to come.
+
+A node that has followed the ledger to that state writes the calls.  A new one
+gets there from L1 and the blobs that somebody has kept
+(`docs/sepolia_deployment_runbook.md` §6).  For an address, or for a room by
+its number:
+
+```bash
+knomosis-l1 --exit 0x… --l1-rpc "$RPC" --inbox "$INBOX" --host-socket "$RUNDIR/l1.sock"
+knomosis-l1 --exit room:7 --l1-rpc "$RPC" --inbox "$INBOX" --host-socket "$RUNDIR/l1.sock"
+```
+
+It prints each payment the bridge still owes, its balances, budget, swap
+orders, deposits and withdrawals, with the data of the call.  Send each to the
+bridge, from any wallet:
+
+```bash
+cast send "$BRIDGE" 0x… --rpc-url "$RPC" --private-key "$KEY"
+```
+
+The money goes to its owner whoever sends the call: an account's to the L1
+address that has it, a room's to the address in its charter, a withdrawal that
+was sold to its buyer.  So keep a node
+running and send the calls of users who have none.  Whoever has no account
+number at all can still be owed withdrawals, and those are listed too.
