@@ -103,37 +103,38 @@ structure Owed where
   /-- The call. -/
   call : ByteArray
 
+/-- The most payments that a node says at once.  Each has at most three proofs,
+    so an answer stays far below the megabyte that a reply holds. -/
+def owedAtOnce : Nat := 32
+
 /-- **What a closed chain owes an account**, room or address, with the call for
-    each payment.  `cs` is the last settled state and `period` the last settled
-    period, if there is one.  `owner` is the address that has the account's
-    number, of which 0 stands for none.  `deposits` has its deposits, and may
-    have others. -/
-def owedAt (cs : CommittedState) (period : Option Nat) (account : ActorId) (owner : EthAddress)
-    (deposits : List InboxDeposit) : List Owed :=
+    each payment: the next `count` after the first `skipped`.  `cs` is the last
+    settled state.  `owner` is the address that has the account's number, of
+    which 0 stands for none.  `deposits` has its deposits, and may have others.
+    Withdrawals are owed to addresses, and L1 pays them as before. -/
+def owedAt (cs : CommittedState) (account : ActorId) (owner : EthAddress)
+    (deposits : List InboxDeposit) (skipped count : Nat) : List Owed :=
   let es := cs.state
   let book : AddressBook :=
     { AddressBook.empty with reverse := if account = 0 then ∅ else .ofList [(account, owner)] }
-  let deposits := deposits.filter (·.deposit.recipient = account)
-  let claim (what : String) (payment : Option Payment) (cells : List CellTag)
-      (call : List ExitClaim.Opening → Option ByteArray) : Option Owed :=
-    payment.bind fun p => (call (cs.openings cells)).map (⟨what, p.resource, p.amount, ·⟩)
-  let held (what : String) (c : ExitClaim) : Option Owed :=
-    claim what (c.payment book [] es) (c.cells []) (c.call owner none)
+  let held (what : String) (c : ExitClaim) :=
+    (c.payment book [] es).map fun p => (what, p, c.cells [], (ExitClaim.call owner none · c))
+  let returned (d : InboxDeposit) :=
+    let payment := if es.bridge.consumed[d.id]? = none then
+      payTo book es account d.deposit.resource (d.deposit.userAmount + d.deposit.poolAmount)
+      else none
+    payment.map fun p =>
+      ("deposit", p, .bridgeConsumed d.id :: ExitClaim.payeeCells account,
+        (ExitClaim.call owner (some d) · (.deposit d.id)))
   let orders := es.swaps.orders.keys.filter (·.2 = account)
-  let withdrawals := es.bridge.pending.keys.filterMap fun id => do
-    let (wd, proof) ← cs.withdrawal id
-    guard (wd.recipient = owner)
-    pure ⟨"withdrawal", wd.resource, wd.amount, withdrawalCall (← period) wd proof⟩
-  (es.base.balances.keys.filterMap fun r => held "balance" (.balance r account)) ++
-    (held "budget" (.budget account)).toList ++
-    (orders.filterMap fun ((n, r), a) => held "order" (.order n r a)) ++
-    (deposits.filterMap fun d =>
-      let payment := if es.bridge.consumed[d.id]? = none then
-        payTo book es d.deposit.recipient d.deposit.resource
-          (d.deposit.userAmount + d.deposit.poolAmount) else none
-      claim "deposit" payment (.bridgeConsumed d.id :: ExitClaim.payeeCells d.deposit.recipient)
-        (ExitClaim.call owner (some d) · (.deposit d.id))) ++
-    withdrawals
+  let owed :=
+    (es.base.balances.keys.filterMap fun r => held "balance" (.balance r account)) ++
+      (held "budget" (.budget account)).toList ++
+      (orders.filterMap fun ((n, r), a) => held "order" (.order n r a)) ++
+      ((deposits.filter (·.deposit.recipient = account)).filterMap returned)
+  -- The proofs are the work, and are made for these alone.
+  ((owed.drop skipped).take count).filterMap fun (what, p, cells, call) =>
+    (call (cs.openings cells)).map (⟨what, p.resource, p.amount, ·⟩)
 
 end Runtime
 end LegalKernel

@@ -16,6 +16,7 @@ publish.workspace = true
 
 [dependencies]
 knomosis-action = { path = "../knomosis-action" }
+knomosis-amount = { path = "../knomosis-amount" }
 knomosis-blob = { path = "../knomosis-blob" }
 knomosis-cli-common = { workspace = true }
 knomosis-kernel-process = { path = "../knomosis-kernel-process" }
@@ -26,7 +27,6 @@ thiserror = { workspace = true }
 tracing = { workspace = true }
 
 [dev-dependencies]
-knomosis-amount = { path = "../knomosis-amount" }
 knomosis-event-stream = { path = "../knomosis-event-stream" }
 knomosis-gateway = { path = "../knomosis-gateway" }
 knomosis-host = { path = "../knomosis-host" }

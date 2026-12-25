@@ -14,14 +14,19 @@
 //! which it can from the blobs that anybody has kept.  Anybody can send the calls:
 //! the money goes to its owner.
 
+use std::collections::BTreeSet;
 use std::path::Path;
 
-use knomosis_kernel_process::wire::{OwedRequest, Payment};
+use knomosis_amount::Amount;
+use knomosis_kernel_process::wire::{
+    MadeRequest, OwedRequest, Payment, WireError, WithdrawalRequest,
+};
 use serde_json::Value;
 
+use crate::buyer;
 use crate::claims::ClaimChain;
 use crate::follower::{FollowError, Host};
-use crate::inbox::{call_data, Address, Inbox, PERIOD_TURNS};
+use crate::inbox::{address_word, call_data, number, Address, Inbox, PERIOD_TURNS};
 use crate::rpc::{shown, L1Error};
 use crate::terms::Owner;
 
@@ -86,49 +91,117 @@ impl Exit {
         if !self.chain.is_closed()? {
             return Err(ExitError::Open);
         }
-        let (account, owner) = match owner {
+        let mut host = Host::connect(socket)?;
+        let (account, address) = match owner {
             Owner::Address(owner) => (inbox.account(&owner)?, owner),
             Owner::Room(room) => (FIRST_TREASURY | room, [0; 20]),
         };
+        let mut payments = self.of_account(&mut host, account, address)?;
+        if let Owner::Address(owner) = owner {
+            payments.extend(self.withdrawals(&mut host, &owner)?);
+        }
+        Ok(payments)
+    }
+
+    /// What an account is owed: its own, and the deposits that never got there.
+    fn of_account(
+        &self,
+        host: &mut Host,
+        account: u64,
+        owner: Address,
+    ) -> Result<Vec<Payment>, ExitError> {
+        let inbox = &self.chain.inbox;
         // What was deposited before that has been credited.
         let mut deposits = inbox.deposits_from(self.chain.marker()? * PERIOD_TURNS)?;
         deposits.retain(|deposit| is_for(&deposit.action, account));
-        let request = OwedRequest {
+        let mut request = OwedRequest {
             account,
+            skipped: 0,
             owner,
             deposits: deposits
                 .into_iter()
                 .map(|deposit| (deposit.turn, deposit.first, deposit.action))
                 .collect(),
         };
-        let text = Host::connect(socket)?.ask(0, &request.payload())?;
-        let (root, mut payments) = OwedRequest::read_answer(&text).map_err(FollowError::from)?;
-        if root != self.chain.last_root()? {
-            return Err(ExitError::Behind);
-        }
-        let mut failed = None;
-        payments.retain(
-            |payment| match inbox.rpc.eth_call(&self.bridge, &payment.call) {
-                Err(L1Error::Refused { error, .. }) => !is_paid(&error),
-                Err(error) => {
-                    failed = Some(error);
-                    true
+        let last = self.chain.last_root()?;
+        let mut owed = Vec::new();
+        loop {
+            let text = host.ask(0, &request.payload())?;
+            let (root, more) = OwedRequest::read_answer(&text).map_err(FollowError::from)?;
+            if root != last {
+                return Err(ExitError::Behind);
+            }
+            if more.is_empty() {
+                return Ok(owed);
+            }
+            request.skipped += more.len() as u64;
+            for payment in more {
+                match inbox.rpc.eth_call(&self.bridge, &payment.call) {
+                    Err(L1Error::Refused { error, .. }) if is_paid(&error) => {}
+                    // A call that fails for another reason is still owed.
+                    Ok(_) | Err(L1Error::Refused { .. }) => owed.push(payment),
+                    Err(error) => return Err(error.into()),
                 }
-                Ok(_) => true,
-            },
-        );
-        failed.map_or(Ok(payments), |error| Err(error.into()))
+            }
+        }
+    }
+
+    /// The withdrawals in the last settled state that an address made and has
+    /// not sold, or has bought.
+    fn withdrawals(&self, host: &mut Host, owner: &Address) -> Result<Vec<Payment>, ExitError> {
+        let (inbox, bridge) = (&self.chain.inbox, &self.bridge);
+        let who = address_word(owner);
+        let sold = buyer::bought(inbox, bridge, owner, 0, inbox.head()?)?;
+        let sold: BTreeSet<u64> = sold.into_iter().map(|(id, _)| id).collect();
+        let mut found = Vec::new();
+        let mut next = 0;
+        loop {
+            let text = host.ask(0, &MadeRequest { first: next }.payload())?;
+            let made = MadeRequest::read_answer(&text).map_err(FollowError::from)?;
+            if made.is_empty() {
+                break;
+            }
+            for words in made {
+                if words[32..64] == who || sold.contains(&next) {
+                    found.push((next, words));
+                }
+                next += 1;
+            }
+        }
+        let mut owed = Vec::new();
+        for (id, words) in found {
+            // Anybody can buy a record that is not the ledger's, so L1 is asked
+            // about this one.
+            let buyer = buyer::buyer_of(inbox, bridge, &words)?;
+            let payee = if buyer == [0; 32] {
+                &words[32..64]
+            } else {
+                &buyer
+            };
+            if payee != who || buyer::is_paid(inbox, bridge, id)? {
+                continue;
+            }
+            let call = match host.ask(0, &WithdrawalRequest { id }.payload()) {
+                Ok(text) => hex::decode(text).map_err(|_| WireError::Protocol("not hex")),
+                // It was made after the last settled state.
+                Err(FollowError::Refused { .. }) => continue,
+                Err(error) => return Err(error.into()),
+            };
+            let word = |i: usize| words[32 * i..32 * (i + 1)].try_into().unwrap_or_default();
+            owed.push(Payment {
+                what: "withdrawal".to_owned(),
+                resource: number(&words[..32]).ok_or(L1Error::Answer("a withdrawal"))?,
+                amount: Amount::from_be_bytes(word(2)).to_string(),
+                call: call.map_err(FollowError::from)?,
+            });
+        }
+        Ok(owed)
     }
 }
 
-/// Whether the bridge refuses a call because it has paid.  A call that fails for
-/// another reason is still owed.
+/// Whether the bridge refuses a call because it has paid.
 fn is_paid(error: &Value) -> bool {
-    error["data"].as_str().is_some_and(|data| {
-        ["NothingOwed()", "AlreadyRedeemed()"]
-            .iter()
-            .any(|name| data == shown(&call_data(name, &[])))
-    })
+    error["data"] == shown(&call_data("NothingOwed()", &[]))
 }
 
 /// Whether an action credits a deposit to an account.  A number is as many bytes
@@ -161,10 +234,8 @@ mod tests {
 
     #[test]
     fn what_the_bridge_has_paid() {
-        // `cast sig 'NothingOwed()'`, and that of `AlreadyRedeemed()`.
-        for data in ["0x797dba54", "0x1b4e0c3c"] {
-            assert!(is_paid(&json!({"code": 3, "data": data})));
-        }
+        // `cast sig 'NothingOwed()'`
+        assert!(is_paid(&json!({"code": 3, "data": "0x797dba54"})));
         for error in [json!({"code": 3}), json!({"data": "0x"}), json!(null)] {
             assert!(!is_paid(&error), "{error}");
         }

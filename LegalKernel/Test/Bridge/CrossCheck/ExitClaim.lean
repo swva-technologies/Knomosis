@@ -214,7 +214,9 @@ def tests : List TestCase :=
           for a in actors.drop 3 ++ rooms.map treasuryOf do
             let deposits := record.zipIdx.filterMap fun (d, id) =>
               if d.recipient = a then some (placed id d) else none
-            let paid := (owedAt cs none a (holderOf a) deposits).map fun o => (o.resource, o.amount, o.call)
+            let paid := (List.range 20).flatMap fun page =>
+              (owedAt cs a (holderOf a) deposits (3 * page) 3).map fun o =>
+                (o.resource, o.amount, o.call)
             let claims : List ExitClaim := resources.map (.balance · a) ++ [.budget a] ++
               (es.swaps.orders.keys.filter (·.2 = a)).map (fun ((n, r), a) => .order n r a) ++
               deposits.map (.deposit ·.id)

@@ -908,7 +908,7 @@ the client must drain.
 | `13` confirmed | how many periods L1 has settled (u64) | the same as `follow` |
 | `14` withdrawal | a withdrawal's number (u64) | the call of `withdrawWithProof` (§13.3) that has L1 pay it, in hex |
 | `15` made | a withdrawal's number (u64) | the withdrawals from that one on whose turns are settled, at most 256: each the six words of the bridge's `PendingWithdrawal` (§13.3), in hex |
-| `16` owed | an account (u64, 0 for none), its owner (20 bytes), then deposits, each a turn (u64), its slot there (u64), and the action, a length (u32) and its bytes in the short form | the root of the last settled state in hex, then a line for each payment of the exit (§13.4): `balance`, `budget`, `order`, `deposit` or `withdrawal`, the resource, the amount, and the bridge's whole call in hex, with spaces between |
+| `16` owed | an account (u64, 0 for none), how many payments to leave out (u64), the account's owner (20 bytes), then deposits, each a turn (u64), its slot there (u64), and the action, a length (u32) and its bytes in the short form | the root of the last settled state in hex, then a line for each of the next 32 payments of the exit (§13.4), or none if there are no more: `balance`, `budget`, `order` or `deposit`, the resource, the amount, and the bridge's whole call in hex, with spaces between |
 
 A reply is one status byte, then UTF-8 text: `0` success, `1` refused,
 `2` malformed request, `3` not now: no action can be placed, or the events

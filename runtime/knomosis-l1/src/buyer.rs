@@ -235,20 +235,13 @@ impl Buyer {
 
     /// What this key bought in some blocks: the numbers and the prices.
     fn bought(&self, first: u64, last: u64) -> Result<Vec<(u64, u128)>, L1Error> {
-        let inbox = &self.chain.inbox;
-        let topics = [&[*SOLD][..], &[], &[address_word(&self.sender.address())]];
-        let blocks = inbox.start + first..=inbox.start + last;
-        inbox
-            .rpc
-            .logs(&self.bridge, &topics, blocks, |_, topics, data| {
-                Some((number(topics.get(1)?)?, amount(data)?))
-            })
+        let by = self.sender.address();
+        bought(&self.chain.inbox, &self.bridge, &by, first, last)
     }
 
     /// Whether L1 has paid a withdrawal.
     fn is_paid(&self, id: u64) -> Result<bool, L1Error> {
-        let rpc = &self.chain.inbox.rpc;
-        Ok(view(rpc, &self.bridge, "isRedeemed(uint64)", &[word(id)])? != [0; 32])
+        is_paid(&self.chain.inbox, &self.bridge, id)
     }
 
     /// Whether it has for good.
@@ -260,18 +253,48 @@ impl Buyer {
 
     /// Whether somebody has bought a withdrawal.
     fn is_sold(&self, record: &Record) -> Result<bool, L1Error> {
-        let rpc = &self.chain.inbox.rpc;
-        let data = record_call(&format!("recordOf({RECORD})"), record, &[]);
-        let hash = rpc.eth_call(&self.bridge, &data)?;
-        let hash = hash.try_into().map_err(|_| L1Error::Answer("a hash"))?;
-        Ok(view(rpc, &self.bridge, "buyerOf(bytes32)", &[hash])? != [0; 32])
+        let buyer = buyer_of(&self.chain.inbox, &self.bridge, &record.words)?;
+        Ok(buyer != [0; 32])
     }
 }
 
+/// What an address bought of a bridge in some blocks: the numbers and the
+/// prices.
+pub(crate) fn bought(
+    inbox: &Inbox,
+    bridge: &Address,
+    by: &Address,
+    first: u64,
+    last: u64,
+) -> Result<Vec<(u64, u128)>, L1Error> {
+    let topics = [&[*SOLD][..], &[], &[address_word(by)]];
+    let blocks = inbox.start + first..=inbox.start + last;
+    inbox.rpc.logs(bridge, &topics, blocks, |_, topics, data| {
+        Some((number(topics.get(1)?)?, amount(data)?))
+    })
+}
+
+/// Whether L1 has paid a withdrawal.
+pub(crate) fn is_paid(inbox: &Inbox, bridge: &Address, id: u64) -> Result<bool, L1Error> {
+    Ok(view(&inbox.rpc, bridge, "isRedeemed(uint64)", &[word(id)])? != [0; 32])
+}
+
+/// Who bought a withdrawal, as a word that is 0 if nobody did.
+pub(crate) fn buyer_of(
+    inbox: &Inbox,
+    bridge: &Address,
+    words: &WithdrawalWords,
+) -> Result<Word, L1Error> {
+    let data = record_call(&format!("recordOf({RECORD})"), words, &[]);
+    let hash = inbox.rpc.eth_call(bridge, &data)?;
+    let hash = hash.try_into().map_err(|_| L1Error::Answer("a hash"))?;
+    view(&inbox.rpc, bridge, "buyerOf(bytes32)", &[hash])
+}
+
 /// A call whose first argument is a withdrawal.
-fn record_call(signature: &str, record: &Record, more: &[Word]) -> Vec<u8> {
+fn record_call(signature: &str, words: &WithdrawalWords, more: &[Word]) -> Vec<u8> {
     let mut data = keccak(signature)[..4].to_vec();
-    data.extend_from_slice(&record.words);
+    data.extend_from_slice(words);
     data.extend(more.concat());
     data
 }
@@ -430,7 +453,7 @@ impl Session<'_> {
                 let more = [amount_word(fee), word(inbox.start + finalised), named];
                 let signature = format!("buyWithdrawal({RECORD},uint256,uint256,bytes32)");
                 let price = if ether { record.amount - fee } else { 0 };
-                let data = record_call(&signature, record, &more);
+                let data = record_call(&signature, &record.words, &more);
                 (data, price, BUY_GAS, until)
             }
             Due::Collect(_) => match self.host.ask(0, &WithdrawalRequest { id }.payload()) {

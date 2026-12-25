@@ -179,6 +179,6 @@ cast send "$BRIDGE" 0x… --rpc-url "$RPC" --private-key "$KEY"
 
 The money goes to its owner whoever sends the call: an account's to the L1
 address that has it, a room's to the address in its charter, a withdrawal that
-was sold to its buyer.  So keep a node
+was sold to its buyer, who gets it listed too.  So keep a node
 running and send the calls of users who have none.  Whoever has no account
 number at all can still be owed withdrawals, and those are listed too.

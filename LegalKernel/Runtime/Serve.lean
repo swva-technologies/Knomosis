@@ -124,9 +124,11 @@ inductive Request where
   | made (first : Bridge.WithdrawalId)
   /-- Kind 16: what L1's bridge pays `account` and `owner`, who has it, once the
       chain is closed.  `deposits` are entries of the inbox: turn, slot and
-      action.  The answer has the last settled root and then a line for each
-      payment: what for, the resource, the amount and the call, in hex. -/
-  | owed (account : ActorId) (owner : Bridge.EthAddress) (deposits : List (Nat × Nat × Action))
+      action.  The answer has the last settled root and then a line for each of
+      the payments behind the first `skipped`, at most `owedAtOnce`: what for,
+      the resource, the amount and the call, in hex. -/
+  | owed (account : ActorId) (skipped : Nat) (owner : Bridge.EthAddress)
+    (deposits : List (Nat × Nat × Action))
   deriving DecidableEq
 
 /-- The bytes of a posted slot's field elements. -/
@@ -279,10 +281,11 @@ def Request.decode (frame : ByteArray) : Option Request :=
     | 14, 8 => some (.withdrawal (arg 0))
     | 15, 8 => some (.made (arg 0))
     | 16, _ =>
-      if frame.size < 29 then none
+      if frame.size < 37 then none
       else do
-        some (.owed (UInt64.ofNat (arg 0)) (← Bridge.EthAddress.ofBytes (frame.extract 9 29))
-          (← readDeposits frame frame.size 29))
+        some (.owed (UInt64.ofNat (arg 0)) (arg 1)
+          (← Bridge.EthAddress.ofBytes (frame.extract 17 37))
+          (← readDeposits frame frame.size 37))
     | _, _ => none
 
 /-- What a request came to.  The status bytes of a submission are the
@@ -666,15 +669,15 @@ def handle (sv : Server) (frame : ByteArray) : IO (Server × Reply) := do
   | some (.made first) =>
     let made := withdrawalsMade sv.rs.state.bridge first (sv.settled * Governance.slotsPerTurn)
     return (sv, .text .ok (String.join (made.map (fun wd => HexFormat.bytesHex (withdrawalAbi wd).encode))))
-  | some (.owed account owner deposits) =>
+  | some (.owed account skipped owner deposits) =>
     let deposits := deposits.filterMap fun (turn, first, action) => InboxDeposit.of turn first action
     -- Before anything settles, that is the state that the ledger starts from.
-    let settled : Except ReplayError (Option Nat × CommittedState × History) := match sv.confirmed with
-      | some (periods, cs) => .ok (some (periods - 1), cs, sv.history)
-      | none => (none, ·) <$> sv.history.stateAt sv.cfg 0
+    let settled : Except ReplayError (CommittedState × History) := match sv.confirmed with
+      | some (_, cs) => .ok (cs, sv.history)
+      | none => sv.history.stateAt sv.cfg 0
     match settled with
-    | .ok (period, cs, history) =>
-      let lines := (owedAt cs period account owner deposits).map fun o =>
+    | .ok (cs, history) =>
+      let lines := (owedAt cs account owner deposits skipped owedAtOnce).map fun o =>
         s!"{o.what} {o.resource} {o.amount} {HexFormat.bytesHex o.call}"
       return ({ sv with history }, .text .ok ("\n".intercalate (HexFormat.bytesHex cs.root :: lines)))
     | .error e => return (sv, .text .refused s!"replay failed: {repr e}")

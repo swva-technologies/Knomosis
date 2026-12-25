@@ -323,6 +323,8 @@ impl MadeRequest {
 pub struct OwedRequest {
     /// The account, or 0 for none.
     pub account: u64,
+    /// How many payments to leave out, because an earlier answer had them.
+    pub skipped: u64,
     /// The address that has it.  For a room's account it says nothing.
     pub owner: [u8; 20],
     /// The deposits the inbox has for the account, in turns that are not
@@ -333,8 +335,7 @@ pub struct OwedRequest {
 /// A payment that somebody can have of `KnomosisBridge`.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct Payment {
-    /// What it is for: a balance, the budget, an order, a deposit or a
-    /// withdrawal.
+    /// What it is for: a balance, the budget, an order or a deposit.
     pub what: String,
     /// The resource.
     pub resource: u64,
@@ -353,6 +354,7 @@ impl OwedRequest {
     pub fn payload(&self) -> Vec<u8> {
         let mut out = vec![Self::KIND];
         out.extend_from_slice(&self.account.to_be_bytes());
+        out.extend_from_slice(&self.skipped.to_be_bytes());
         out.extend_from_slice(&self.owner);
         for (turn, first, action) in &self.deposits {
             out.extend_from_slice(&turn.to_be_bytes());
@@ -363,7 +365,8 @@ impl OwedRequest {
     }
 
     /// Read the text of an [`Status::Ok`] reply: the root of the last settled
-    /// state, and what that owes.
+    /// state, and the next payments that it owes.  There may be more unless it
+    /// has none.
     ///
     /// # Errors
     ///
@@ -1025,10 +1028,11 @@ mod tests {
     fn what_is_owed() {
         let request = OwedRequest {
             account: 258,
+            skipped: 5,
             owner: [7; 20],
             deposits: vec![(3, 4, vec![13, 0])],
         };
-        let mut payload = vec![16, 0, 0, 0, 0, 0, 0, 1, 2];
+        let mut payload = vec![16, 0, 0, 0, 0, 0, 0, 1, 2, 0, 0, 0, 0, 0, 0, 0, 5];
         payload.extend([7; 20]);
         payload.extend([0, 0, 0, 0, 0, 0, 0, 3, 0, 0, 0, 0, 0, 0, 0, 4]);
         payload.extend([0, 0, 0, 2, 13, 0]);

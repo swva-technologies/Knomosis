@@ -36,9 +36,9 @@ mod live;
 use std::path::Path;
 
 use claims::{key, Story, FINAL, PAID};
-use host::ACCOUNT;
 use knomosis_action::key::ActionKey;
 use knomosis_blob::{BlobProver, BLOB_BYTES};
+use knomosis_kernel_process::wire::MadeRequest;
 use knomosis_l1::blobs::Blobs;
 use knomosis_l1::buyer::Buyer;
 use knomosis_l1::claims::{period_closes, STAND_BLOCKS};
@@ -56,6 +56,13 @@ const LITTLE_GAS: u64 = 800_000;
 /// The period whose claim takes two transactions, the first in which somebody
 /// who entered in the first period has turns.
 const BUSY: u64 = 2;
+
+/// The first person, who has account 4 and deposits.
+const OWNER: Address = [4; 20];
+
+/// Who sells a withdrawal by hand, and who buys it.
+const SELLER: Address = [0x78; 20];
+const HOLDER: Address = [0x79; 20];
 
 /// The blocks after which a period that began before can be closed: 31 days
 /// after its end.
@@ -111,6 +118,7 @@ fn only_true_roots_settle() {
         return;
     };
     let (l1, dir) = (&story.l1, story.dir.path());
+    withdraw_more(l1);
     let sequencer = key(0x34);
     l1.enter(sequencer.address(), 0);
 
@@ -140,6 +148,7 @@ fn only_true_roots_settle() {
     until("nobody buys", &|| l1.balance(&recipient) != 0);
     let price = l1.balance(&recipient);
     assert!((amount - 9..=amount - 5).contains(&price), "{price}");
+    buy_by_hand(&story);
     let cheaters = story.cheat(&truth);
     let made = l1.inbox.head().unwrap();
     let others = |of: &str| of.contains("other roots of period 0");
@@ -216,16 +225,44 @@ fn only_true_roots_settle() {
     everybody_leaves(l1, dir);
 }
 
+/// Two withdrawals that the buyer does not want, since they give nothing for
+/// being paid at once.  One goes to who makes it, the other to [`SELLER`].
+fn withdraw_more(l1: &L1) {
+    for recipient in [OWNER, SELLER] {
+        let [person, ..] = OWNER;
+        let action = [&[14, 0, 1, person, 2, 0, 1], &recipient[..], &[0]].concat();
+        l1.queue(OWNER, action, PERIOD_TURNS - 1);
+    }
+}
+
+/// [`HOLDER`] buys the second for nothing off, and does not collect it.
+fn buy_by_hand(story: &Story) {
+    let made = MadeRequest { first: 1 }.payload();
+    let made = story.node.process.follow(&made).unwrap().text;
+    let made = MadeRequest::read_answer(&made).unwrap();
+    assert_eq!(made.len(), 2);
+    let l1 = &story.l1;
+    let mut buy = call_data(
+        "buyWithdrawal((uint64,address,uint256,uint256,uint64,uint64),uint256,uint256,bytes32)",
+        &[],
+    );
+    buy.extend_from_slice(&made[1]);
+    let [number, hash] = l1.named();
+    buy.extend([word(0), number, hash].concat());
+    l1.pay(HOLDER, "KnomosisBridge", &buy, 256);
+    assert_eq!(l1.balance(&SELLER), 256);
+}
+
 /// Another deposit is not claimed for a month.  Then anybody closes the chain,
 /// and has its owner paid it and everything they have on the ledger.
 fn everybody_leaves(l1: &L1, dir: &Path) {
-    let owner: Address = [u8::try_from(ACCOUNT).unwrap(); 20];
     let anybody = key(0x35).address();
     let call = |contract: &str, data: &[u8]| l1.send(anybody, contract, data, 0);
     let exit = Exit::new(l1.inbox.clone()).unwrap();
-    let payments = || exit.payments(&dir.join("l1.sock"), Owner::Address(owner));
+    let of = |owner| exit.payments(&dir.join("l1.sock"), Owner::Address(owner));
+    let payments = || of(OWNER);
 
-    l1.deposit(owner);
+    l1.deposit(OWNER);
     let deposited = l1.inbox.head().unwrap();
     assert!(matches!(payments(), Err(ExitError::Open)));
     l1.jump_to(dir, deposited + MONTH);
@@ -244,8 +281,8 @@ fn everybody_leaves(l1: &L1, dir: &Path) {
     });
     let owed = payments().unwrap();
     let what: Vec<_> = owed.iter().map(|payment| payment.what.as_str()).collect();
-    assert_eq!(what, ["balance", "budget", "deposit"]);
-    let before = l1.balance(&owner);
+    assert_eq!(what, ["balance", "budget", "deposit", "withdrawal"]);
+    let before = l1.balance(&OWNER);
     for payment in &owed {
         call("KnomosisBridge", &payment.call);
     }
@@ -253,6 +290,15 @@ fn everybody_leaves(l1: &L1, dir: &Path) {
         .iter()
         .map(|payment| payment.amount.parse::<u128>().unwrap())
         .sum();
-    assert_eq!(l1.balance(&owner), before + paid);
+    assert_eq!(l1.balance(&OWNER), before + paid);
     assert_eq!(payments().unwrap(), []);
+
+    // Who bought a withdrawal is owed it, and who sold it is not.
+    assert_eq!(of(SELLER).unwrap(), []);
+    let bought = of(HOLDER).unwrap();
+    assert_eq!(bought.len(), 1);
+    let before = l1.balance(&HOLDER);
+    call("KnomosisBridge", &bought[0].call);
+    assert_eq!(l1.balance(&HOLDER), before + 256);
+    assert_eq!(of(HOLDER).unwrap(), []);
 }
