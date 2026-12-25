@@ -4,7 +4,6 @@
 //  Copyright (C) 2026  Adam Hall
 pragma solidity 0.8.36;
 
-import {AmmMath} from "./AmmMath.sol";
 import {CBEDecode} from "./CBEDecode.sol";
 import {CBEEncode} from "./CBEEncode.sol";
 import {RoomFields} from "./RoomFields.sol";
@@ -49,6 +48,15 @@ library StepWrites {
     ///         role, a proposal and a vote.
     uint8 internal constant CELL_ROOM = 15;
 
+    /// @notice The first of the three swap cell kinds, the pool; then a
+    ///         round and an order.
+    uint8 internal constant CELL_SWAP = 19;
+
+    /// @notice Whether an action orders a swap or pays one out.
+    function isSwapAction(uint8 actionKind) internal pure returns (bool) {
+        return actionKind == 33 || actionKind == 34;
+    }
+
     /// @notice Whether an action is a room's.
     function isRoomAction(uint8 actionKind) internal pure returns (bool) {
         return actionKind >= 26 && actionKind <= 31;
@@ -60,7 +68,7 @@ library StepWrites {
     /// @dev    `preValue` is not trusted: it enters the walk that has to
     ///         reproduce the pre-state root.
     struct OpenedCell {
-        /// @dev The cell-kind discriminator (0..18, less the holes 7 to 12 and 14).
+        /// @dev The cell-kind discriminator (0..21, less the holes 7 to 12 and 14).
         uint8 cellKind;
         /// @dev First key: resource / actor / depositId / withdrawal id.
         uint256 keyA;
@@ -127,9 +135,13 @@ library StepWrites {
     ///         appended something, and accepting them would let two
     ///         distinct bundles derive the same write.
     function decodeCounter(bytes memory value) internal pure returns (uint256) {
-        if (value.length != CBE_UINT_LEN) revert MalformedCellValue();
-        if (uint8(value[0]) != CBEEncode.CBE_TAG_UINT) revert MalformedCellValue();
+        if (!isCounter(value)) revert MalformedCellValue();
         return uint64(_readLittleEndian(value, 1));
+    }
+
+    /// @notice Whether a cell value encodes a counter.
+    function isCounter(bytes memory value) internal pure returns (bool) {
+        return value.length == CBE_UINT_LEN && uint8(value[0]) == CBEEncode.CBE_TAG_UINT;
     }
 
     /// @notice Decode a balance cell.
@@ -412,120 +424,6 @@ library StepWrites {
         );
     }
 
-    /// @notice `reserveSwap` (Workstream SB): the user-facing L2
-    ///         constant-product swap — the four-cell variant.  The
-    ///         quote is RE-DERIVED from the two proven reserve
-    ///         pre-values at the fixed `AmmMath.SWAP_FEE_BPS`, exactly
-    ///         the computation Lean's `Laws.reserveQuote` performs
-    ///         over the pre-state.
-    ///
-    /// @dev    Mirrors `FaultProof.deriveReserveSwapBalances`.  Every
-    ///         conjunct of the law's precondition is EVALUATED, never
-    ///         asserted — a failing one leaves all four cells at their
-    ///         pre-values, because a revert is not a verdict.  That
-    ///         includes the quote's own uint256 DOMAIN: Lean computes
-    ///         in `Nat`, so its law carries the
-    ///         `reserveQuoteDomainBounded` conjunct bounding the
-    ///         constant-product numerator and denominator below
-    ///         `2^256`; this mirror evaluates those bounds wrap-free
-    ///         BEFORE touching
-    ///         checked arithmetic, so an out-of-domain swap is the
-    ///         same no-op on both stacks.
-    ///
-    /// @param  preUserFrom the user's pre-value at `fromResource`.
-    /// @param  preResFrom  the reserve's pre-value at `fromResource`.
-    /// @param  preResTo    the reserve's pre-value at `toResource`.
-    /// @param  preUserTo   the user's pre-value at `toResource`.
-    function deriveReserveSwapBalances(
-        uint256 preUserFrom,
-        uint256 preResFrom,
-        uint256 preResTo,
-        uint256 preUserTo,
-        uint64 fromResource,
-        uint64 toResource,
-        uint64 user,
-        uint64 reserveActor,
-        uint256 amountIn,
-        uint256 minAmountOut
-    )
-        internal
-        pure
-        returns (
-            bool applies,
-            uint256 newUserFrom,
-            uint256 newResFrom,
-            uint256 newResTo,
-            uint256 newUserTo
-        )
-    {
-        // The q-free conjuncts, including the two domain bounds —
-        // checked first so the quote below cannot revert.
-        applies = amountIn > 0 && fromResource != toResource
-            && user != reserveActor && preUserFrom >= amountIn
-            // The minimum-liquidity floor's two ENTRY legs.  The
-            // post-swap leg needs the quote and so is checked below.
-            && preResFrom >= AmmMath.MINIMUM_LIQUIDITY
-            && preResTo >= AmmMath.MINIMUM_LIQUIDITY
-            && creditFits(preResFrom, amountIn)
-            && _reserveSwapDomainOk(amountIn, preResFrom, preResTo);
-        if (!applies) return (false, preUserFrom, preResFrom, preResTo, preUserTo);
-        // In-domain: every intermediate below fits uint256, so checked
-        // arithmetic cannot revert (and `getAmountOut`'s own guards —
-        // positive input, live reserves, fee < 100% — are established).
-        uint256 q = AmmMath.getAmountOut(
-            amountIn, preResFrom, preResTo, AmmMath.SWAP_FEE_BPS);
-        // The slippage floor (`max 1 minAmountOut <= q` — never a
-        // zero output) and the user-credit ceiling.
-        if ((minAmountOut > 1 ? minAmountOut : 1) > q
-                || !creditFits(preUserTo, q)
-                // The floor's POST-swap leg: the output reserve must
-                // still clear it once the quote is deducted.  `q <
-                // preResTo` strictly, so the subtraction is safe here.
-                || preResTo - q < AmmMath.MINIMUM_LIQUIDITY) {
-            return (false, preUserFrom, preResFrom, preResTo, preUserTo);
-        }
-        // The four writes, in the law's order.  `q < preResTo`
-        // strictly (the no-drain guarantee of `getAmountOut`), so the
-        // reserve debit cannot underflow.
-        return (
-            true,
-            preUserFrom - amountIn,
-            preResFrom + amountIn,
-            preResTo - q,
-            preUserTo + q
-        );
-    }
-
-    /// @dev The `reserveQuoteDomainBounded` mirror: the constant-
-    ///      product numerator `amountIn × (10⁴ − fee) × reserveOut`
-    ///      and denominator `reserveIn × 10⁴ + amountIn × (10⁴ − fee)`
-    ///      both fit a uint256, evaluated wrap-free.
-    ///
-    ///      Exactly equivalent to the Lean conjunct WITHIN the law's
-    ///      conjunction: the divide-back checks are blind to a zero
-    ///      operand, but `amountIn > 0`, `reserveIn > 0` and
-    ///      `reserveOut > 0` are conjuncts of the same precondition,
-    ///      so the two evaluations cannot disagree on any input the
-    ///      rest of the conjunction admits.
-    function _reserveSwapDomainOk(
-        uint256 amountIn,
-        uint256 reserveIn,
-        uint256 reserveOut
-    ) private pure returns (bool ok) {
-        unchecked {
-            uint256 w = AmmMath.BPS_DENOMINATOR - AmmMath.SWAP_FEE_BPS;
-            uint256 aiw = amountIn * w;
-            bool aiwFits = amountIn == 0 || aiw / amountIn == w;
-            uint256 num = aiw * reserveOut;
-            bool numFits = aiwFits && (aiw == 0 || num / aiw == reserveOut);
-            uint256 ri = reserveIn * AmmMath.BPS_DENOMINATOR;
-            bool riFits =
-                reserveIn == 0 || ri / reserveIn == AmmMath.BPS_DENOMINATOR;
-            uint256 den = ri + aiw;
-            ok = numFits && riFits && den >= ri;
-        }
-    }
-
     /* ---------------------------------------------------------- */
     /* Registry, local-policy and bridge cells                    */
     /* ---------------------------------------------------------- */
@@ -703,12 +601,12 @@ library StepWrites {
     error ActionNotAdjudicable(uint8 actionKind);
 
     /// @notice The highest frozen `Action` dispatcher index.
-    uint8 internal constant MAX_ACTION_KIND = 32;
+    uint8 internal constant MAX_ACTION_KIND = 34;
 
     /// @dev    One bit per kind up to `MAX_ACTION_KIND` that has no
     ///         derivable write set: the bulk pair 6 and 7, and the retired kinds
-    ///         8 to 12, 17, 18 and 21 to 24.
-    uint256 private constant RETIRED_OR_BULK_KINDS = 0x1E61FC0;
+    ///         8 to 12, 17, 18 and 21 to 25.
+    uint256 private constant RETIRED_OR_BULK_KINDS = 0x3E61FC0;
 
     /// @notice Whether the fault proof can adjudicate a step of this
     ///         kind.  Mirrors `FaultProof.FaultProofAdjudicable`.
@@ -721,7 +619,7 @@ library StepWrites {
     ///         False on exactly the two bulk variants — whose write set
     ///         is the actor set at a resource, which an L1 holding only
     ///         the pre-root cannot enumerate — on the retired kinds (8
-    ///         to 12, 17, 18 and 21 to 24, permanent holes the L2
+    ///         to 12, 17, 18 and 21 to 25, permanent holes the L2
     ///         decoder refuses), and on unknown kinds.
     function isAdjudicable(uint8 actionKind) internal pure returns (bool) {
         return actionKind <= MAX_ACTION_KIND && (RETIRED_OR_BULK_KINDS >> actionKind) & 1 == 0;
@@ -851,24 +749,6 @@ library StepWrites {
             out[2] = Cell({kind: 0, keyA: 0, keyB: GAS_POOL_ACTOR});
             _appendUniform(out, 3, signer);
             out[5] = Cell({kind: 13, keyA: _fieldUint64(fields, 0), keyB: 0});
-        } else if (actionKind == 25) {                  // reserveSwap
-            // fromResource @0, toResource @8, user @16, then the two
-            // 32-byte amounts; the reserve actor follows BOTH at @88.
-            // FOUR balance cells, in the law's write order (user debit
-            // at from, reserve credit at from, reserve debit at to,
-            // user credit at to) — the first variant whose plan is a
-            // quad rather than a pair.
-            _need(actionKind, fields, 96);
-            out = new Cell[](7);
-            uint64 fromResource = _fieldUint64(fields, 0);
-            uint64 toResource = _fieldUint64(fields, 8);
-            uint64 user = _fieldUint64(fields, 16);
-            uint64 reserveActor = _fieldUint64(fields, 88);
-            out[1] = Cell({kind: 0, keyA: fromResource, keyB: user});
-            out[2] = Cell({kind: 0, keyA: fromResource, keyB: reserveActor});
-            out[3] = Cell({kind: 0, keyA: toResource, keyB: reserveActor});
-            out[4] = Cell({kind: 0, keyA: toResource, keyB: user});
-            _appendUniform(out, 5, signer);
         } else if (actionKind == 32) {                  // sellBudget
             // units @0.  The gas pool pays the signer.
             _need(actionKind, fields, 8);
@@ -876,6 +756,22 @@ library StepWrites {
             out[1] = Cell({kind: 0, keyA: 0, keyB: GAS_POOL_ACTOR});
             out[2] = Cell({kind: 0, keyA: 0, keyB: signer});
             _appendUniform(out, 3, signer);
+        } else if (isSwapAction(actionKind)) {
+            // SwapOrder: round @0, resource paid in @8, amounts.
+            // SwapSettle: round @0, resource paid in @8, account @16, amount.
+            bool isOrder = actionKind == 33;
+            _need(actionKind, fields, isOrder ? 80 : 56);
+            out = new Cell[](8);
+            uint64 from = _fieldUint64(fields, 8);
+            uint64 account = isOrder ? signer : _fieldUint64(fields, 16);
+            Cell memory theirs = Cell({kind: 0, keyA: isOrder ? from : _paidIn(from), keyB: account});
+            Cell memory reserve = Cell({kind: 0, keyA: theirs.keyA, keyB: AMM_RESERVE_ACTOR});
+            (out[1], out[2]) = isOrder ? (theirs, reserve) : (reserve, theirs);
+            out[3] = Cell({kind: CELL_SWAP, keyA: 0, keyB: 0});
+            uint256 number = _fieldUint64(fields, 0);
+            out[4] = Cell({kind: CELL_SWAP + 1, keyA: number, keyB: 0});
+            out[5] = Cell({kind: CELL_SWAP + 2, keyA: number << 64 | from, keyB: account});
+            _appendUniform(out, 6, signer);
         } else if (isRoomAction(actionKind)) {
             out = _roomWrites(actionKind, fields, signer);
         } else {
@@ -892,8 +788,8 @@ library StepWrites {
     /// @notice The cells a step opens without writing them, for admission.
     ///
     /// @dev    Those are the signer's key and policy, the policy of an
-    ///         actor whose budget somebody else tops up, and what a room's
-    ///         rules look at.  Mirrors Lean's
+    ///         actor whose budget somebody else tops up, and what the rules of
+    ///         rooms and swap rounds look at.  Mirrors Lean's
     ///         `Action.readCells`.  An entry may repeat a write or
     ///         another read (a key rotation's own registry cell, a top-up
     ///         for oneself); the frontier is their union.
@@ -904,13 +800,19 @@ library StepWrites {
     {
         out = new Cell[](
             actionKind == 28 ? 4
-                : actionKind == 20 || actionKind == 29 || actionKind == 30 ? 3 : 2
+                : actionKind == 20 || actionKind == 29 || actionKind == 30 || actionKind == 33 ? 3 : 2
         );
         out[0] = Cell({kind: 2, keyA: signer, keyB: 0});
         out[1] = Cell({kind: 3, keyA: signer, keyB: 0});
         if (actionKind == 20) {
             _need(actionKind, fields, 16);
             out[2] = Cell({kind: 3, keyA: _fieldUint64(fields, 0), keyB: 0});
+        } else if (actionKind == 33) {
+            // An order that starts a round looks at both of the reserve's
+            // balances.
+            _need(actionKind, fields, 80);
+            out[2] = Cell({
+                kind: 0, keyA: _paidIn(_fieldUint64(fields, 8)), keyB: AMM_RESERVE_ACTOR});
         } else if (actionKind >= 28 && actionKind <= 30) {
             // propose reads the room and the signer's role; a vote the
             // role; a cancellation the room.
@@ -918,6 +820,12 @@ library StepWrites {
             if (actionKind != 30) out[2] = Cell({kind: 16, keyA: room, keyB: signer});
             if (actionKind != 29) out[out.length - 1] = Cell({kind: 15, keyA: room, keyB: 0});
         }
+    }
+
+    /// @dev The resource an order that pays in `from` is paid in.  Mirrors
+    ///      `Swaps.paidIn`.
+    function _paidIn(uint64 from) private pure returns (uint64) {
+        return from == 0 ? 1 : 0;
     }
 
     /// @dev What a room action writes.  Mirrors
@@ -1028,7 +936,7 @@ library StepWrites {
     ///         while producing different leaves, and the fold would
     ///         reach a root the sequencer never published.
     ///
-    /// @param  cellKind the cell-kind discriminator (0..18, less the holes 7 to 12 and 14).
+    /// @param  cellKind the cell-kind discriminator (0..21, less the holes 7 to 12 and 14).
     /// @return the canonical absent bytes for that kind.
     function canonicalAbsentValue(uint8 cellKind)
         internal
@@ -1039,14 +947,14 @@ library StepWrites {
         // and budgets the uint head.
         if (cellKind == 0) return CBEEncode.amountValue(0);
         if (cellKind == 1 || cellKind == 6 || cellKind == 13) return CBEEncode.uintValue(0);
-        // Registry, local policy, the two bridge records and the four
-        // governance records read as genuinely EMPTY when absent — which is why their present
+        // Registry, local policy, the two bridge records and the
+        // room and swap records read as genuinely EMPTY when absent — which is why their present
         // values go through the byte-string encoder, whose 9-byte head
         // is there even for a zero-length payload.  Without that a
         // registration with the empty key would be indistinguishable
         // from an absent one, and registration is an admissibility
         // gate.
-        if ((cellKind >= 2 && cellKind <= 5) || (cellKind >= 15 && cellKind <= 18)) {
+        if ((cellKind >= 2 && cellKind <= 5) || (cellKind >= 15 && cellKind <= 21)) {
             return "";
         }
         revert ActionNotAdjudicable(cellKind);
@@ -1073,7 +981,7 @@ library StepWrites {
     ///         rather than packed because Lean's deposit and withdrawal
     ///         ids are unbounded naturals.
     ///
-    /// @param  cellKind the cell-kind discriminator (0..18, less the holes 7 to 12 and 14).
+    /// @param  cellKind the cell-kind discriminator (0..21, less the holes 7 to 12 and 14).
     /// @param  keyA     resource / actor / deposit id / withdrawal id;
     ///                  0 for the singletons.
     /// @param  keyB     the actor of a balance cell; 0 otherwise.

@@ -31,6 +31,10 @@ AD.2a's admission check is written once over the final budget rule.
 - **2026-12-24.**  The owner approved the two theorems of BF.1, the three of
   WD.1, and the two headline statements that WD.1 changed (`headlines.md`), as
   written.
+- **2026-12-24.**  The owner approved the four theorems of SR.1 as written.
+- **2026-12-24.**  The owner approved the three headline statements that name
+  the field `swaps` (`headlines.md`).
+- **2026-12-24.**  The owner approved the five theorems of BF.8a as written.
 
 ## RX.9 and RX.10: prepaid budgets
 
@@ -871,3 +875,286 @@ theorem sale_price_fair (H : ByteArray → ByteArray) (calls : List Call) :
 same of the record with its new field: both gain the bound `maxFee < 256 ^ 32`
 for each withdrawal, beside the one on the amount.  `l2LogIndex` is now called
 `position`.
+
+## SR.1: swap rounds
+
+Design: `docs/planning/swap_rounds_design.md`.  Modules:
+`LegalKernel/Swaps/`, `LegalKernel/Runtime/SwapReachable.lean`.
+
+A run is any list of submissions, folded from a state without swaps.
+`swapLog` is the swap actions it accepted, each with its signer.  In a log
+`L`, `L.taken n r` is what round `n` took of resource `r`, `L.paidInto k` what
+one account paid into a round in one direction (`k`), `L.asked k` the least it
+asked for, `L.Ordered k` that it ordered at all, and `L.settled` the payments
+made: whose order, and how much.
+
+```lean
+def ReserveGuardedPolicy (P : AuthorityPolicy) : Prop :=
+  ∀ signer act, P.authorized signer act → Action.sparesReserve signer act
+
+def Round.sound (r : Round) : Prop :=
+  minimumLiquidity ≤ r.x ∧ minimumLiquidity ≤ r.y ∧
+    r.num < sizeLimit ∧ r.den < sizeLimit ∧ r.inBand
+```
+
+The first says that nobody takes from the pool's reserve but by a swap.  It is
+proved of the table every deployment has (`binaryTable_reserveGuarded`).
+`inBand` is the 2% rule.
+
+### What the reviewer is asked
+
+1. There is no escrow account.  The pool's record counts what finished rounds
+   owe (`SwapState.owes`), and money moves once, when an order is settled.
+2. A settlement names the order's direction and the amount it pays, and the
+   ledger refuses any other amount.  An account that ordered both ways in one
+   round is settled twice, once for each.
+3. The design note named six theorems.  Here `round_price_uniform` also says
+   what `round_price_within_band` was to say, and `round_conserves` what
+   `round_product_nondecreasing` was to say.
+
+### `round_price_uniform`
+status: approved · unit: SR.1 · headline
+
+```lean
+theorem round_price_uniform (cfg : RuntimeConfig) (hguard : ReserveGuardedPolicy cfg.policy)
+    (p : ReplayPoint) (log : List (Nat × LedgerAction)) (h_empty : p.state.swaps = .empty)
+    (n : RoundId) :
+    let L := swapLog (runtimeFoldLogged cfg p log)
+    ∃ R : Round, R.tx = L.taken n 0 ∧ R.ty = L.taken n 1 ∧
+      (∀ r a, L.Ordered ((n, r), a) → R.sound) ∧
+      ∀ r a out, (((n, r), a), out) ∈ L.settled → out = R.out r (L.paidInto ((n, r), a))
+```
+
+- **In words.**  A round has one set of totals: what all its orders paid in.
+  Its price is within 2% of the one it started at.  Every payment is exactly
+  what those totals give for what the account paid in.
+- **Witness.**  A round with three orders, both ways, one of them paid.
+
+### `order_gets_its_minimum`
+status: approved · unit: SR.1 · headline
+
+```lean
+theorem order_gets_its_minimum (cfg : RuntimeConfig) (hguard : ReserveGuardedPolicy cfg.policy)
+    (p : ReplayPoint) (log : List (Nat × LedgerAction)) (h_empty : p.state.swaps = .empty) :
+    let L := swapLog (runtimeFoldLogged cfg p log)
+    ∀ k out, (k, out) ∈ L.settled → L.asked k ≤ out
+```
+
+- **In words.**  An account is paid at least the sum of the minimums that its
+  orders named.
+- **Witness.**  The same run: 9,970 paid where 9,700 was asked for.
+
+### `accepted_order_settles`
+status: approved · unit: SR.1 · headline
+
+```lean
+theorem accepted_order_settles (cfg : RuntimeConfig) (hguard : ReserveGuardedPolicy cfg.policy)
+    (p : ReplayPoint) (log : List (Nat × LedgerAction)) (h_empty : p.state.swaps = .empty)
+    (h_bounded : BalancesBounded p.state) :
+    let L := swapLog (runtimeFoldLogged cfg p log)
+    let q := (runtimeFold cfg p log).state
+    (L.settled.map Prod.fst).Nodup ∧
+      ∀ k, L.Ordered k → (∀ out, (k, out) ∉ L.settled) →
+        ∀ now signer, k.1.1 < roundOf now → ∃ out,
+          (nextSwaps now (.swap (.settle k.1.1 k.1.2 k.2 out)) signer q.base q.swaps).isSome ∧
+            0 < out ∧ out ≤ reserveOf q.base (paidIn k.1.2)
+```
+
+- **In words.**  No order is paid twice.  An order not paid yet can be, in any
+  turn after its round and by anybody: some amount is accepted, it is more than
+  nothing, and the reserve holds it.
+- **Witness.**  The same run, which leaves an order to be paid.
+
+### `round_conserves`
+status: approved · unit: SR.1 · headline
+
+```lean
+theorem round_conserves (cfg : RuntimeConfig) (hguard : ReserveGuardedPolicy cfg.policy)
+    (p : ReplayPoint) (log : List (Nat × LedgerAction)) (h_empty : p.state.swaps = .empty) :
+    let q := (runtimeFold cfg p log).state
+    q.swaps.owes 0 ≤ reserveOf q.base 0 ∧ q.swaps.owes 1 ≤ reserveOf q.base 1 ∧
+      reserveOf p.state.base 0 * reserveOf p.state.base 1 ≤
+        (reserveOf q.base 0 - q.swaps.owes 0) * (reserveOf q.base 1 - q.swaps.owes 1)
+```
+
+- **In words.**  The reserve holds everything the pool owes.  What is left over,
+  ETH times BOLD, is never less than at the start: payments round in the pool's
+  favour and the fee stays in it.
+- **Witness.**  The same run, which leaves the pool owing BOLD.
+
+### Headlines whose statement changed
+
+The ledger state has one more field, `swaps`, and three headlines write a state
+out in full, so they name it.  In each it is the field of the state that the
+theorem starts from, and nothing else changes:
+`Authority.localPolicy_meta_action_independent`,
+`Runtime.queued_ignores_nonce` and `Runtime.queued_needs_no_budget`.
+Status: approved.
+
+## BF.8a: what the bridge pays once the chain is closed
+
+Modules: `LegalKernel/Runtime/Exit.lean`, `LegalKernel/Runtime/ExitCover.lean`,
+`LegalKernel/FaultProof/ClaimChainExit.lean`.  When a chain may be closed is
+RF.1's `ClaimChain.Transaction.close` (`sp3.md`).  From then on the bridge pays
+against the last settled root:
+
+```lean
+def payee (book : AddressBook) (es : ExtendedState) (a : ActorId) : Option EthAddress :=
+  let to :=
+    if a = gasPoolActor ∨ a = ammReserveActor then none
+    else if a < firstTreasury then book.lookupRev a
+    else (es.governance.room? (a - firstTreasury)).map (·.exitAddress)
+  to.filter (· ≠ EthAddress.zero)
+
+/-- The payment of `amount` to an account; `none` for nothing. -/
+def payTo (book : AddressBook) (es : ExtendedState) (a : ActorId) (r : ResourceId) (amount : Nat) :
+    Option Payment :=
+  if amount = 0 then none else (payee book es a).map (⟨·, r, amount⟩)
+
+namespace ExitClaim
+
+/-- **What the bridge pays for a claim** when the last settled state is `es`;
+    `none` if it pays nothing. -/
+def payment (book : AddressBook) (record : List L1Deposit) (es : ExtendedState) :
+    ExitClaim → Option Payment
+  | balance r a => payTo book es a r (getBalance es.base r a)
+  | budget a => payTo book es a 0 (weiPerBudgetUnit * es.budgets.balance a)
+  | deposit id => record[id]?.bind fun d =>
+    if es.bridge.consumed[id]? = none then
+      payTo book es d.recipient d.resource (d.userAmount + d.poolAmount)
+    else none
+  | order n r a => (es.swaps.round? n).bind fun round =>
+    (es.swaps.order? n r a).bind fun order =>
+      payTo book es a (paidIn r) (round.round.out r order.amount)
+```
+
+Whoever wants to be paid shows the cells that say what it is owed
+(`ExitClaim.cells`), each with a proof (`ExitClaim.shown`).  `ExitBook` is what
+the bridge remembers: the sales and payments of withdrawals, the root the chain
+was closed at, and the claims paid.  It refuses a sale once the chain is closed.
+
+### What the reviewer is asked
+
+1. **Whom the bridge pays** (`payee`).  Nobody for the gas pool and the swap
+   pool, whose money stays locked, and nobody for an account without an address.
+2. **An open order gets what its round pays**, never its money back.  A settled
+   root ends a period, and a period holds whole rounds.
+3. **`Attended`** asks for three transactions, each of which anybody can send.
+   That they are enough is the last theorem.
+
+### `exit_claim_sound`
+status: approved · unit: BF.8a · headline
+
+```lean
+theorem exit_claim_sound {H : ByteArray → ByteArray} (hH : Hash32 H) (book : AddressBook)
+    (record : List L1Deposit) (es : ExtendedState) (c : ExitClaim) (openings : List Opening)
+    (h_wf : StateCellsWellFormed es) (h_bounds : ExtendedState.CanonicalBounds es)
+    (h_ids : record.length ≤ 2 ^ 64)
+    (h_cf : CollisionFreeOn (c.preimages H record es openings) (cutHash H)) (p : Payment)
+    (h : c.shown H book record (commitExtendedStateWith H es) openings = some p) :
+    c.payment book record es = some p
+```
+
+- **In words.**  What the bridge pays for a claim that it is shown is what the state with
+  that root owes by it: to whom, of what, and how much.  The hash has no
+  collision among the strings involved.
+- **Witness.**  The 600 units of ETH of account 7, whose third deposit is not credited yet.
+
+### `exit_claim_complete`
+status: approved · unit: BF.8a · headline
+
+```lean
+theorem exit_claim_complete {H : ByteArray → ByteArray} (hH : Hash32 H) (book : AddressBook)
+    (record : List L1Deposit) (es : ExtendedState) (c : ExitClaim)
+    (h_wf : StateCellsWellFormed es) (h_bounds : ExtendedState.CanonicalBounds es)
+    (h_ids : record.length ≤ 2 ^ 64)
+    (h_cf : CollisionFreeOn ((c.keyCells record es).map cellKeyPreimage) H) :
+    c.shown H book record (commitExtendedStateWith H es) (c.openings H record es) =
+      c.payment book record es
+```
+
+- **In words.**  Whatever a state owes can be shown, by openings that anybody can build from
+  the state.
+- **Witness.**  The same claim.
+
+### `exit_paid_once`
+status: approved · unit: BF.8a · headline
+
+```lean
+theorem exit_paid_once {H : ByteArray → ByteArray} (book : AddressBook) (record : List L1Deposit)
+    (es : ExtendedState) (root : StateCommit) (calls : List Call)
+    (h : ∀ c ∈ calls, c.OfLedger H book record es root) :
+    let b := run H book record {} calls
+    (b.withdrawals.paid.map (·.wd.wdId)).Nodup ∧ (b.paid.map (·.1)).Nodup ∧
+      (∀ p ∈ b.withdrawals.paid,
+        es.bridge.pending[p.wd.wdId]? = some p.wd ∧ p.to = b.withdrawals.ownerOf p.wd) ∧
+      ∀ p ∈ b.paid, p.1.payment book record es = some p.2
+```
+
+- **In words.**  Whatever calls are made, in whatever order, before the chain is closed and
+  after: no withdrawal is paid twice and no claim is; each withdrawal is the
+  ledger's and went to its owner, and each claim was paid what the last settled
+  state owes by it.
+- **Witness.**  The chain is closed, and account 7 claims its ETH, its budget and its third
+  deposit, each twice.
+
+### `exit_covered`
+status: approved · unit: BF.8a · headline
+
+```lean
+theorem exit_covered {H : ByteArray → ByteArray} {cfg : RuntimeConfig} {T : PolicyTable}
+    {bridged : List ResourceId} {genesis : ExtendedState} {record : List L1Deposit}
+    {list : List (Nat × ListEntry)}
+    (h_deployment : DepositsFromL1 cfg T bridged genesis)
+    (h_record : BridgeAccepts bridged record)
+    (h_pool : PoolGuardedPolicy cfg.policy) (h_reserve : ReserveGuardedPolicy cfg.policy)
+    (h_budgets : weiPerBudgetUnit * genesis.budgets.total ≤ getBalance genesis.base 0 gasPoolActor)
+    (h_swaps : genesis.swaps = .empty)
+    (h_order : list.Pairwise (·.1 < ·.1)) (h_pay : ∀ e ∈ list, e.2.terms.pay ≤ e.2.terms.charge)
+    (book : AddressBook) (root : StateCommit) (calls : List ExitBook.Call)
+    (h_calls : ∀ c ∈ calls, c.OfLedger H book record (runList cfg record genesis list) root) :
+    let b := ExitBook.run H book record {} calls
+    ∀ r ∈ bridged, b.withdrawals.paidOut r + b.paidOut r ≤ depositedOnL1 record r
+```
+
+- **In words.**  For each bridged asset, the withdrawals paid before and after the chain was
+  closed and everything the exit pays are together at most what L1 ever took in
+  deposits.
+- **Witness.**  The same calls, over a ledger with three deposits.
+
+### `exit_only_when_stuck`
+status: approved · unit: BF.8a · headline
+
+```lean
+theorem exit_only_when_stuck (R : Refuter Root) (L : Ledger Root) (genesis : Root)
+    (ts : List (Nat × Transaction Root)) (bond : Nat)
+    (h_R : R.Decides L ((init genesis).run R ts)) (h_idle : L.Idle ((init genesis).run R ts))
+    (h_honest : Honest R L ((init genesis).run R ts) bond (init genesis) ts)
+    (h_attended : Attended R bond (init genesis) ts) :
+    ((init genesis).run R ts).closed = none
+```
+
+- **In words.**  Nobody can close a chain that is attended (`Attended`): one claimant has
+  claimed the period in time, nothing refutable has stood for a day, and that
+  claimant's claim is settled within the notice day once it can be.
+- **Witness.**  A dispute that is refuted and settled, after which somebody tries to close the
+  chain.  `open_chain_needs_refuter` in `ClaimChainControls.lean` closes a chain
+  whose refuter always fails, and `open_chain_needs_attendance` one that nobody
+  watches.
+
+`Attended` is:
+
+```lean
+def Attended (R : Refuter Root) (bond : Nat) :
+    ClaimChain Root → List (Nat × Transaction Root) → Prop
+  | _, [] => True
+  | c, t :: ts =>
+    (c.hasBatch c.marker = true → exitOpens c.marker ≤ t.1 →
+      ∃ k ∈ c.claims, k.bond = bond ∧ k.period = c.marker ∧ k.since.isSome = true) ∧
+    (∀ k ∈ c.claims, c.marker ≤ k.period → k.since.any (· + cutoffBlocks ≤ t.1) = true →
+      ∀ s : SegmentId, s.period = k.period → c.isSegment s = true →
+        R.refuted s (c.before k s) (k.element s.place) = false) ∧
+    (exitOpens c.marker + noticeBlocks ≤ t.1 →
+      (c.step R t.1 (.settle (some bond))).isNone = true) ∧
+    Attended R bond (c.next R t) ts
+```

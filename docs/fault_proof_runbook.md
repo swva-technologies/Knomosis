@@ -25,6 +25,7 @@ roots that these contracts settle, and from nothing else.
 | `KnomosisRefuter` | Re-runs a disputed segment of eight slots |
 | `KnomosisAdmission` | Says whether the ledger admits an action |
 | `KnomosisStepVMRoot` | The state root after an admitted action |
+| `KnomosisStepLaws` | The laws of rooms and swap rounds, for the contract above, whose constructor creates it |
 | `BlobActionSource` | Opens slots out of a blob |
 
 None has an owner, a pause or an upgrade.  `script/DeploySepolia.s.sol`

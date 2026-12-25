@@ -12,18 +12,17 @@
 //!
 //! A proposal says which turn it opened in and `turn` is the turn now, so
 //! a reader can tell whether its vote is open or its effect may be
-//! enacted.  Turns pass while nobody acts, so the turn is the open one, and
-//! only without a live stream the one of the last entry known.
+//! enacted.
 
 use knomosis_indexer::decoder::{decode_proposal, decode_room};
 use knomosis_indexer::room::{Outcome, TREASURY_BIT};
-use knomosis_indexer::room_view::{proposal_key, room_key, turn_of};
+use knomosis_indexer::room_view::{proposal_key, room_key};
 use serde_json::json;
 
 use crate::events::decode::{charter, effect, vote_rule};
 use crate::http::RouteOutcome;
 use crate::index::Index;
-use crate::reads::{absent, cell, read_failed, view};
+use crate::reads::{absent, cell, open_turn, read_failed, view};
 
 /// `GET /v1/rooms/{room}`, or `404` where no such room was opened.
 #[must_use]
@@ -47,7 +46,7 @@ pub fn room_view(index: &Index, room: u64) -> RouteOutcome {
 /// proposal was opened.
 #[must_use]
 pub fn proposal_view(index: &Index, room: u64, proposal: u64) -> RouteOutcome {
-    let open = index.open_turn().map_or(0, |(turn, _)| turn);
+    let turn = open_turn(index);
     view(index, |snap, marks| {
         let bytes = cell(snap, &proposal_key(room, proposal))?
             .ok_or_else(|| absent(format!("no proposal {proposal} in room {room}")))?;
@@ -58,7 +57,7 @@ pub fn proposal_view(index: &Index, room: u64, proposal: u64) -> RouteOutcome {
             "effect": effect(&p.effect),
             "rule": vote_rule(&p.rule),
             "opened": p.opened.to_string(),
-            "turn": open.max(turn_of(marks.seq + 1)).to_string(),
+            "turn": turn(marks).to_string(),
             "electorate": p.electorate.to_string(),
             "approve": p.approve.to_string(),
             "reject": p.reject.to_string(),

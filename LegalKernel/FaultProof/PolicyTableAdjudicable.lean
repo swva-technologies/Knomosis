@@ -49,6 +49,7 @@ open LegalKernel.Runtime
     FaultProofAdjudicable a = true ↔ a.tag ∉ bulkTags := by
   cases a with
   | room ra => cases ra <;> simp [FaultProofAdjudicable, Action.tag, bulkTags, Governance.RoomAction.tag]
+  | swap a => cases a <;> simp [FaultProofAdjudicable, Action.tag, bulkTags, Swaps.SwapAction.tag]
   | _ => simp [FaultProofAdjudicable, Action.tag, bulkTags]
 
 /-- **A fault-proof-only table authorises only adjudicable actions.**

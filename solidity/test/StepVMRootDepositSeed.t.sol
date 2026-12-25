@@ -20,21 +20,20 @@ contract StepVMRootDepositSeedProxy {
         return StepWrites.deriveWriteSet(actionKind, fields, signer, 9, 0);
     }
 
-    function planBalances4(
+    function planBalances3(
         uint8 actionKind,
         bytes calldata fields,
         uint64 signer,
         uint256 pre0,
         uint256 pre1,
-        uint256 pre2,
-        uint256 pre3
+        uint256 pre2
     )
         external
         pure
-        returns (uint256 new0, uint256 new1, uint256 new2, uint256 new3)
+        returns (uint256 new0, uint256 new1, uint256 new2)
     {
-        (, new0, new1, new2, new3) = StepPlan.planBalances4(
-            actionKind, fields, signer, pre0, pre1, pre2, pre3);
+        (, new0, new1, new2) = StepPlan.planBalances3(
+            actionKind, fields, signer, pre0, pre1, pre2);
     }
 }
 
@@ -126,19 +125,18 @@ contract StepVMRootDepositSeedTest is Test {
 
     /// @notice Distinct actors: recipient +7, pool +(3−2), reserve +2.
     function test_three_legs_split_the_fee() public view {
-        (uint256 n0, uint256 n1, uint256 n2, uint256 n3) = proxy.planBalances4(
-            19, _fields(RECIPIENT, 7, 3, 2), SIGNER, 40, 5, 0, 77);
+        (uint256 n0, uint256 n1, uint256 n2) = proxy.planBalances3(
+            19, _fields(RECIPIENT, 7, 3, 2), SIGNER, 40, 5, 0);
         assertEq(n0, 47, "recipient +userAmount");
         assertEq(n1, 6, "pool +(poolAmount - seedAmount)");
         assertEq(n2, 2, "reserve +seedAmount");
-        assertEq(n3, 77, "slot 3 passes through");
     }
 
     /// @notice Seedless: the pool keeps the whole fee and the reserve
     ///         cell is planned at its pre-value.
     function test_zero_seed_keeps_the_fee_on_the_pool() public view {
-        (uint256 n0, uint256 n1, uint256 n2,) = proxy.planBalances4(
-            19, _fields(RECIPIENT, 7, 3, 0), SIGNER, 40, 5, 9, 0);
+        (uint256 n0, uint256 n1, uint256 n2) = proxy.planBalances3(
+            19, _fields(RECIPIENT, 7, 3, 0), SIGNER, 40, 5, 9);
         assertEq(n0, 47, "recipient +userAmount");
         assertEq(n1, 8, "pool +poolAmount");
         assertEq(n2, 9, "reserve untouched");
@@ -146,8 +144,8 @@ contract StepVMRootDepositSeedTest is Test {
 
     /// @notice Full seed: the whole fee reaches the reserve.
     function test_full_seed_reaches_the_reserve() public view {
-        (, uint256 n1, uint256 n2,) = proxy.planBalances4(
-            19, _fields(RECIPIENT, 7, 3, 3), SIGNER, 40, 5, 9, 0);
+        (, uint256 n1, uint256 n2) = proxy.planBalances3(
+            19, _fields(RECIPIENT, 7, 3, 3), SIGNER, 40, 5, 9);
         assertEq(n1, 5, "pool +0");
         assertEq(n2, 12, "reserve +poolAmount");
     }
@@ -158,8 +156,8 @@ contract StepVMRootDepositSeedTest is Test {
     ///         are planned at their pre-values; checked subtraction
     ///         would instead revert, and a revert is not a verdict.
     function test_over_seed_is_a_noop() public view {
-        (uint256 n0, uint256 n1, uint256 n2,) = proxy.planBalances4(
-            19, _fields(RECIPIENT, 7, 3, 4), SIGNER, 40, 5, 9, 0);
+        (uint256 n0, uint256 n1, uint256 n2) = proxy.planBalances3(
+            19, _fields(RECIPIENT, 7, 3, 4), SIGNER, 40, 5, 9);
         assertEq(n0, 40, "recipient unchanged");
         assertEq(n1, 5, "pool unchanged");
         assertEq(n2, 9, "reserve unchanged");
@@ -168,9 +166,9 @@ contract StepVMRootDepositSeedTest is Test {
     /// @notice The C-3 ceiling on the recipient leg refuses the whole
     ///         split — a partial application is never planned.
     function test_recipient_ceiling_refuses_the_split() public view {
-        (uint256 n0, uint256 n1, uint256 n2,) = proxy.planBalances4(
+        (uint256 n0, uint256 n1, uint256 n2) = proxy.planBalances3(
             19, _fields(RECIPIENT, 7, 3, 2), SIGNER,
-            type(uint256).max, 5, 9, 0);
+            type(uint256).max, 5, 9);
         assertEq(n0, type(uint256).max, "recipient unchanged");
         assertEq(n1, 5, "pool unchanged");
         assertEq(n2, 9, "reserve unchanged");
@@ -179,9 +177,9 @@ contract StepVMRootDepositSeedTest is Test {
     /// @notice ...and so does the ceiling on the SEED leg, the last
     ///         conjunct: the earlier legs must not fire either.
     function test_seed_ceiling_refuses_the_split() public view {
-        (uint256 n0, uint256 n1, uint256 n2,) = proxy.planBalances4(
+        (uint256 n0, uint256 n1, uint256 n2) = proxy.planBalances3(
             19, _fields(RECIPIENT, 7, 3, 2), SIGNER,
-            40, 5, type(uint256).max, 0);
+            40, 5, type(uint256).max);
         assertEq(n0, 40, "recipient unchanged");
         assertEq(n1, 5, "pool unchanged");
         assertEq(n2, type(uint256).max, "reserve unchanged");
@@ -195,8 +193,8 @@ contract StepVMRootDepositSeedTest is Test {
     ///         ALREADY-CREDITED value, and both slots publish the last
     ///         write landing on the shared cell.
     function test_recipient_pool_alias_chains() public view {
-        (uint256 n0, uint256 n1, uint256 n2,) = proxy.planBalances4(
-            19, _fields(StepWrites.GAS_POOL_ACTOR, 7, 3, 2), SIGNER, 40, 40, 0, 0);
+        (uint256 n0, uint256 n1, uint256 n2) = proxy.planBalances3(
+            19, _fields(StepWrites.GAS_POOL_ACTOR, 7, 3, 2), SIGNER, 40, 40, 0);
         assertEq(n0, 48, "shared cell: 40 + 7 + (3 - 2)");
         assertEq(n1, 48, "both slots publish the same value");
         assertEq(n2, 2, "reserve +seedAmount");
@@ -206,10 +204,10 @@ contract StepVMRootDepositSeedTest is Test {
     ///         credited value and the recipient slot publishes the
     ///         LAST write.
     function test_recipient_reserve_alias_chains() public view {
-        (uint256 n0, uint256 n1, uint256 n2,) = proxy.planBalances4(
+        (uint256 n0, uint256 n1, uint256 n2) = proxy.planBalances3(
             19,
             _fields(StepWrites.AMM_RESERVE_ACTOR, 7, 3, 2),
-            SIGNER, 40, 5, 40, 0);
+            SIGNER, 40, 5, 40);
         assertEq(n0, 49, "shared cell: 40 + 7 + 2");
         assertEq(n1, 6, "pool +(poolAmount - seedAmount)");
         assertEq(n2, 49, "both slots publish the same value");

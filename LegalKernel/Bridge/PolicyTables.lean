@@ -52,34 +52,27 @@ def bridgedResources : List ResourceId := [0, 1]
 
 /-- What every signer is held to: an action that names a principal (the
     party whose balance it debits or whose key it replaces,
-    `Action.principal?`) names the signer, and a `reserveSwap` trades
-    against `ammReserveActor`.  The laws do not bind their principal to the
+    `Action.principal?`) names the signer.  The laws do not bind their principal to the
     signer (`Laws.transfer` debits whichever sender the action names), so
     without this any registered key could move any actor's balance or
     replace any actor's key. -/
 def signerBinding (a : ActorId) (act : Action) : Prop :=
-  act.principal?.all (· == a) = true ∧
-    match act with
-    | .reserveSwap _ _ _ _ _ reserve => reserve = ammReserveActor
-    | _ => True
+  act.principal?.all (· == a) = true
 
 /-- `signerBinding` is decidable. -/
 instance (a : ActorId) (act : Action) : Decidable (signerBinding a act) := by
-  unfold signerBinding
-  cases act <;> infer_instance
+  unfold signerBinding; infer_instance
 
 /-- A grant that binds kind `k`'s principal to the signer. -/
 def selfBoundGrant (k : Nat) : KindGrant := { kind := k, selfBound := true }
 
 /-- The rule of every signer but the two reserved accounts: every
     principal-bearing kind bound to its signer (`transfer` 0, `replaceKey`
-    4, `withdraw` 14), the swap bound to its signer and the reserve (25),
-    and every unbacked supply mover refused (1, 2, 5, 6, 7).  Grants ascend
+    4, `withdraw` 14), and every unbacked supply mover refused (1, 2, 5, 6, 7).  Grants ascend
     by kind. -/
 def binaryRule : PolicyRule where
   grants := [selfBoundGrant 0, refuseKindGrant 1, refuseKindGrant 2, selfBoundGrant 4,
-    refuseKindGrant 5, refuseKindGrant 6, refuseKindGrant 7, selfBoundGrant 14,
-    { kind := 25, selfBound := true, counterparties := some [ammReserveActor] }]
+    refuseKindGrant 5, refuseKindGrant 6, refuseKindGrant 7, selfBoundGrant 14]
   otherKinds := true
 
 /-- The rule allows exactly the bound actions that move no unbacked supply.
@@ -89,8 +82,8 @@ def binaryRule : PolicyRule where
       act.tag ∉ unbackedMoverTags ∧ signerBinding a act := by
   cases act <;> (try rename_i ra; cases ra) <;>
     simp [binaryRule, PolicyRule.allows, PolicyRule.grantFor, selfBoundGrant, refuseKindGrant,
-      Governance.RoomAction.tag, KindGrant.allows, Action.tag, Action.resource?,
-      Action.principal?, Action.counterparty?, Action.amount?, unbackedMoverTags, signerBinding,
+      Governance.RoomAction.tag, Swaps.SwapAction.tag, KindGrant.allows, Action.tag, Action.resource?,
+      Action.principal?, Action.amount?, unbackedMoverTags, signerBinding,
       Option.all]
 
 /-- **The table the `knomosis` binary runs.**  The gas pool and the swap
@@ -145,19 +138,20 @@ def binaryTable : PolicyTable where
 @[api] theorem binaryTable_faultProofOnly : binaryTable.toPolicy.faultProofOnly = true := rfl
 
 /-- **The binary's table guards the gas pool.**  The pool signs nothing,
-    every other signer is bound to its own balance, a swap pays from the
-    reserve, a room from its treasury, and burns are refused.  Strategy: by
+    every other signer is bound to its own balance, a room pays from its treasury, and burns are refused.  Strategy: by
     action, from `binaryTable_authorized_iff`. -/
 @[api] theorem binaryTable_poolGuarded : PoolGuardedPolicy binaryTable.toPolicy := by
   intro signer act hauth
-  obtain ⟨hne, _, hu, hbind, hswap⟩ := (binaryTable_authorized_iff signer act).1 hauth
+  obtain ⟨hne, _, hu, hbind⟩ := (binaryTable_authorized_iff signer act).1 hauth
   have hne := hne.symm
   have hres : gasPoolActor ≠ ammReserveActor := by decide
   have hroom (a : Governance.RoomAction) (x : ActorId) (v : Amount) :
       a.payment? ≠ some (0, gasPoolActor, x, v) :=
     fun h => a.payment?_ne h (by decide : gasPoolActor < _) rfl
+  have hswap (a : Swaps.SwapAction) : gasPoolActor ≠ (a.payment signer).2.1 := by
+    cases a <;> simp_all [Swaps.SwapAction.payment]
   cases act <;>
-    simp_all [Action.sparesPool, Action.debits, Action.principal?, Option.all,
+    simp_all [signerBinding, Action.sparesPool, Action.debits, Action.principal?, Option.all,
       unbackedMoverTags, Action.tag]
 
 end LegalKernel.Bridge

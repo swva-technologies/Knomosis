@@ -64,6 +64,12 @@ private theorem pre_congr {es es' : ExtendedState} {a : Action} {signer : ActorI
   cases a with
   | distributeOthers => cases h_adj
   | proportionalDilute => cases h_adj
+  | swap a =>
+    simp only [Action.toTransition, Laws.transfer, Laws.AmountBounded, getBalance_setBalance,
+      h (a.payment signer).1 (a.payment signer).2.1
+        (by cases a <;> simp [Action.writeCells, SwapAction.writeCells, Swaps.SwapAction.payment]),
+      h (a.payment signer).1 (a.payment signer).2.2.1
+        (by cases a <;> simp [Action.writeCells, SwapAction.writeCells, Swaps.SwapAction.payment])]
   | room a =>
     simp only [Action.toTransition]
     cases h_pay : a.payment? with
@@ -79,8 +85,7 @@ private theorem pre_congr {es es' : ExtendedState} {a : Action} {signer : ActorI
     first
       | exact Iff.rfl
       | simp only [Action.toTransition, Laws.transfer, Laws.mint, Laws.burn, Laws.reward,
-          Laws.deposit, Laws.withdraw, Laws.depositWithFee, Laws.reserveSwap, Laws.reserveQuote,
-          Laws.reserveQuoteDomainBounded, Laws.AmountBounded, getBalance_setBalance, h]
+          Laws.deposit, Laws.withdraw, Laws.depositWithFee, Laws.AmountBounded, getBalance_setBalance, h]
 
 /-- Every action writes its signer's nonce and budget. -/
 theorem signer_mem_writeCells (a : Action) (signer : ActorId) :
@@ -156,8 +161,10 @@ theorem admission_congr {verify : PublicKey → ByteArray → Signature → Bool
         budget (signer_mem_writeCells _ _).2]
     have h_rooms := (nextGovernance_congr (Governance.turnOf idx) st.action st.signer
       fun t ht => roomDatum_of_cellDatum (h t (List.mem_cons_of_mem _ ht))).1
+    have h_swaps := (nextSwaps_congr (Governance.turnOf idx) st.action st.signer
+      fun t ht => h t (List.mem_cons_of_mem _ ht)).1
     unfold stepGatesAdmit
-    rw [h_width, h_topUp, h_pays, h_rooms]
+    rw [h_width, h_topUp, h_pays, h_rooms, h_swaps]
 
 /-! ## The verifier's check -/
 

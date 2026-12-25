@@ -66,6 +66,7 @@ import LegalKernel.FaultProof.CellStore
 import LegalKernel.FaultProof.CanonicalBounds
 import LegalKernel.FaultProof.StateCellsInjective
 import LegalKernel.FaultProof.RoomCells
+import LegalKernel.FaultProof.SwapCells
 import LegalKernel.FaultProof.StepVariants
 import LegalKernel.Meta.Attributes
 
@@ -323,6 +324,25 @@ theorem cellDatum_setCell_getCellValue
     exact congrArg CellDatum.vote (getElem?_writeEntry_self _ _ _
       (fun v => by cases v <;> simp [Encodable.encode, cborHeadEncode]) fun v _ => by
       simpa using choice_roundtrip v [])
+  | swapPool =>
+    refine congrArg CellDatum.pool ?_
+    show writeOption _ (entryCellValue source.swaps.pool) = _
+    cases h : source.swaps.pool with
+    | none => rfl
+    | some p =>
+      have hd := pool_roundtrip p [] (h_bounds.swap_pool p h)
+      rw [List.append_nil] at hd
+      unfold writeOption entryCellValue
+      rw [if_neg (byteArray_mk_size_ne_zero _ (by simp [Encodable.encode, cborHeadEncode]))]
+      simp only [hd]
+  | swapRound n =>
+    exact congrArg CellDatum.round (getElem?_writeEntry_self _ _ _
+      (fun v => by simp [Encodable.encode, encodeAmount, cborAmountHeadEncode]) fun v hv => by
+      simpa using roundRecord_roundtrip v [] (h_bounds.swap_round (n, v) (Std.TreeMap.mem_toList_iff_getElem?_eq_some.mpr hv)))
+  | swapOrder n r a =>
+    exact congrArg CellDatum.order (getElem?_writeEntry_self _ _ _
+      (fun v => by simp [Encodable.encode, encodeAmount, cborAmountHeadEncode]) fun v hv => by
+      simpa using order_roundtrip v [] (h_bounds.swap_order (((n, r), a), v) (Std.TreeMap.mem_toList_iff_getElem?_eq_some.mpr hv)))
 
 /-- **`setCell` round-trips the reader's own output.**
 
@@ -491,7 +511,9 @@ theorem writeSetComplete_of_field_footprints
     (h_eb : ∀ a, CellTag.budget a ∉ st.writeCellsAt pre →
       post.budgets.balance a = pre.budgets.balance a)
     (h_gov : ∀ t, t ∉ st.writeCellsAt pre →
-      roomDatum post.governance t = roomDatum pre.governance t) :
+      roomDatum post.governance t = roomDatum pre.governance t)
+    (h_swaps : ∀ t, t ∉ st.writeCellsAt pre →
+      swapDatum post.swaps t = swapDatum pre.swaps t) :
     WriteSetComplete pre post st := by
   intro t h_notin
   cases t with
@@ -511,16 +533,24 @@ theorem writeSetComplete_of_field_footprints
   | room _ | role _ _ | proposal _ _ | vote _ _ _ =>
     rw [getCellValue_eq_value, getCellValue_eq_value, cellDatum_eq_roomDatum _ rfl,
       cellDatum_eq_roomDatum _ rfl, h_gov _ h_notin]
+  | swapPool | swapRound _ | swapOrder _ _ _ =>
+    rw [getCellValue_eq_value, getCellValue_eq_value, cellDatum_eq_swapDatum _ rfl,
+      cellDatum_eq_swapDatum _ rfl, h_swaps _ h_notin]
 
 /-! ## A state from opened cells -/
 
+/-- Whether the cell is one that a room or swap law reads. -/
+def CellTag.isRead (t : CellTag) : Bool :=
+  t.isRoom || t.isSwap || t matches .balance ..
+
 /-- The empty state with the cells `ts` written as `read` gives them;
-    `none` when `read` lacks one, or gives a room cell bytes that are not a
-    value's encoding.  Any other cell's own derivation refuses such bytes. -/
+    `none` when `read` lacks one, or gives a balance, room or swap cell bytes
+    that are not a value's encoding.  Any other cell's own derivation refuses
+    such bytes. -/
 def openedState (read : CellValueReader) (ts : List CellTag) : Option ExtendedState := do
   let cells ← ts.mapM fun t => (read t).map (t, ·)
   let es := applyCellWrites .empty cells
-  if cells.all fun (t, v) => !t.isRoom || getCellValue es t == v then some es else none
+  if cells.all fun (t, v) => !t.isRead || getCellValue es t == v then some es else none
 
 /-- Writing a state's own values into another makes the two hold the same
     wherever a value was written or they already agreed. -/

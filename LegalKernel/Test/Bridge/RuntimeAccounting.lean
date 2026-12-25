@@ -21,7 +21,7 @@ import LegalKernel.Test.Runtime.BridgeAdmission
   bridge ledger and per-resource supply unchanged.
 * CB.3/CB.4: a runtime trace from an empty bridged genesis through a
   deposit, a transfer, an unbacked mint on an unbridged resource, a
-  reserve swap and a withdrawal keeps `totalWithdrawn + TotalSupply = totalDeposited`
+  second transfer and a withdrawal keeps `totalWithdrawn + TotalSupply = totalDeposited`
   and the escrow identity at the bridged resource after every step.
 * API pins with full type ascriptions for every theorem of both modules.
 -/
@@ -106,8 +106,8 @@ def runtimeTrace : TestCase := {
     let steps : List (ExtendedState → LedgerAction) :=
       [ fun _ => Runtime.BridgeAdmission.recorded (.deposit 1 10 5000 7)
       , signed (.transfer 1 10 ammReserveActor 2000)
-      , signed (.mint 3 ammReserveActor 3000)
-      , signed (.reserveSwap 1 3 10 500 1 ammReserveActor)
+      , signed (.mint 3 10 3000)
+      , signed (.transfer 3 10 ammReserveActor 500)
       , signed (.withdraw 1 10 1000 rcp 2) ]
     assert (ledgerBalanced bridgedGenesis 1) "genesis is balanced"
     let mut es := bridgedGenesis
@@ -124,8 +124,8 @@ def runtimeTrace : TestCase := {
     assertEq (expected := 4000) (actual := TotalSupply es.base 1) "supply"
     assertEq (expected := 3000) (actual := TotalSupply es.base 3)
       "control: the mint moved supply off the bridged resource"
-    assertEq (expected := 2500) (actual := getBalance es.base 1 ammReserveActor)
-      "control: the swap paid the reserve"
+    assertEq (expected := 2000) (actual := getBalance es.base 1 ammReserveActor)
+      "control: the transfer paid the reserve"
 }
 
 /-- Full-type pins of every theorem in both modules. -/

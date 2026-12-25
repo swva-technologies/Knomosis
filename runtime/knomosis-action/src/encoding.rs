@@ -317,27 +317,6 @@ pub fn encode_action(action: &Action) -> Result<Vec<u8>, EncodeError> {
             out.extend_from_slice(&encode_u64(*recipient));
             out.extend_from_slice(&encode_u64(*units));
         }
-        Action::ReserveSwap {
-            from_resource,
-            to_resource,
-            user,
-            amount_in,
-            min_amount_out,
-            reserve_actor,
-        } => {
-            // Field order matches `Encoding/Action.lean::Action.encode`'s
-            // `.reserveSwap` arm:
-            //   fromResource ‖ toResource ‖ user ‖ amountIn
-            //     ‖ minAmountOut ‖ reserveActor.
-            // The two amounts ride the 33-byte amount head; the four
-            // identifiers ride the 9-byte uint head.
-            out.extend_from_slice(&encode_u64(*from_resource));
-            out.extend_from_slice(&encode_u64(*to_resource));
-            out.extend_from_slice(&encode_u64(*user));
-            out.extend_from_slice(&encode_amount(*amount_in));
-            out.extend_from_slice(&encode_amount(*min_amount_out));
-            out.extend_from_slice(&encode_u64(*reserve_actor));
-        }
     }
     Ok(out)
 }
@@ -640,41 +619,6 @@ mod tests {
             deposit_id: 42,
             seed_amount: Amount::from_u64(25),
         }
-    }
-
-    /// Known-vector test for `ReserveSwap` — pinned against
-    /// `LegalKernel.Encoding.Action.encode
-    /// (.reserveSwap 0 1 9 1000 900 3)`.
-    #[test]
-    fn encode_reserve_swap_known_vector() {
-        let action = Action::ReserveSwap {
-            from_resource: 0,
-            to_resource: 1,
-            user: 9,
-            amount_in: Amount::from_u64(1000),
-            min_amount_out: Amount::from_u64(900),
-            reserve_actor: 3,
-        };
-        let actual = encode_action(&action).unwrap();
-        // tag 25 | fromResource 0 | toResource 1 | user 9
-        // amountIn 1000 (0xe803 LE) | minAmountOut 900 (0x8403 LE)
-        // reserveActor 3
-        let expected: Vec<u8> = vec![
-            // uint 25
-            0x00, 0x19, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, // uint 0
-            0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, // uint 1
-            0x00, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, // uint 9
-            0x00, 0x09, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
-            // amount 1000 — 33-byte head: tag + 32 LE
-            0x06, 0xe8, 0x03, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
-            0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
-            0x00, 0x00, 0x00, 0x00, 0x00, // amount 900 — 33-byte head: tag + 32 LE
-            0x06, 0x84, 0x03, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
-            0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
-            0x00, 0x00, 0x00, 0x00, 0x00, // uint 3
-            0x00, 0x03, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
-        ];
-        assert_eq!(actual, expected);
     }
 
     /// Every value-carrying field encodes at full `u128` width.

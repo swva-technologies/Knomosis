@@ -47,6 +47,7 @@ namespace FaultProof
 open LegalKernel.Authority
 open LegalKernel.Bridge
 open LegalKernel.Governance (RoomId ProposalId)
+open LegalKernel.Swaps (RoundId)
 
 /-! ## State commitment type
 
@@ -109,6 +110,12 @@ inductive CellTag
   | proposal (room : RoomId) (number : ProposalId)
   /-- How an account voted on a proposal.  Tag 18. -/
   | vote (room : RoomId) (number : ProposalId) (voter : ActorId)
+  /-- The swap pool.  Tag 19. -/
+  | swapPool
+  /-- A swap round with unpaid orders.  Tag 20. -/
+  | swapRound (number : RoundId)
+  /-- What an account paid into a round of one resource.  Tag 21. -/
+  | swapOrder (number : RoundId) (fromResource : ResourceId) (actor : ActorId)
   deriving Repr, DecidableEq
 
 /-- Project a `CellTag` to its discriminator index, for canonical
@@ -119,10 +126,11 @@ inductive CellTag
     7 to 12 = RETIRED (mirrors of the L1 bridge; permanent holes,
     never reused),
     13 = budget, 14 = RETIRED, 15 = room, 16 = role,
-    17 = proposal, 18 = vote.
+    17 = proposal, 18 = vote, 19 = swapPool, 20 = swapRound,
+    21 = swapOrder.
 
     **0–6 are frozen** (they are mirrored in the Solidity `CellKind`
-    enum and pinned by the cross-stack corpus); 7–18 append to them.
+    enum and pinned by the cross-stack corpus); 7–21 append to them.
     Indices are never reused or reordered. -/
 def CellTag.kindIndex : CellTag → Nat
   | .balance _ _                => 0
@@ -139,6 +147,9 @@ def CellTag.kindIndex : CellTag → Nat
   | .role _ _                 => 16
   | .proposal _ _             => 17
   | .vote _ _ _               => 18
+  | .swapPool                 => 19
+  | .swapRound _              => 20
+  | .swapOrder _ _ _          => 21
 
 /-- The two key components of a `CellTag`.  Singleton cells (the
     bridge scalars) carry `(0, 0)`; the kind index is what
@@ -158,6 +169,10 @@ def CellTag.keyParts : CellTag → Nat × Nat
   -- A proposal's room and number share a word: two 8-byte halves.
   | .proposal r n             => (r.toNat * 2 ^ 64 + n.toNat, 0)
   | .vote r n a               => (r.toNat * 2 ^ 64 + n.toNat, a.toNat)
+  | .swapPool                 => (0, 0)
+  | .swapRound n              => (n.toNat, 0)
+  -- A round and a resource share a word in the same way.
+  | .swapOrder n r a          => (n.toNat * 2 ^ 64 + r.toNat, a.toNat)
 
 /-- `(kindIndex, keyA, keyB)` — the canonical flat projection of a
     cell tag.

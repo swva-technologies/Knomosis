@@ -1009,9 +1009,11 @@ Selected; `LegalKernel/Test/` holds the full catalogue.
 - `encoding-injectivity` — EI.2–EI.8 injectivity ladder.
 - `bridge-gas-pool-cover` — a run that sells budget and pays posters, after
   which the gas pool still covers every budget.
-- `crosscheck-amm-getamountout` — GP.11.7 tri-stack `AmmMath.getAmountOut`
-  fixture corpus (the swap-execution corpus went with the Workstream AX
-  L1-AMM excision).
+- `crosscheck-swap-records` — the cells of the swap pool, rounds and orders
+  along a run, as the indexer has to hold them.
+- `swaps-rounds`, `runtime-swap-reachable` — swap rounds, alone and through
+  the runtime.
+- `runtime-exit` — what the bridge pays once the chain is closed.
 - `faultproof-state-root` — the published root moves with every
   sub-state, and the bridge mirror fields round-trip.
 - `bridge-chain-accounting` — CA §7.6.4 / §7.6.5 chain conservation,

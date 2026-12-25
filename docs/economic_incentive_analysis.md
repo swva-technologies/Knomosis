@@ -84,11 +84,15 @@ budget.  Nobody signs for the pool.
 
 ## 5. The AMM
 
-- **No extraction beyond fees.**  The L2 AMM is constant-product; the
-  reserve actor's balances move *only* as the user-signed
-  `reserveSwap`'s counterparty while live (the policy table lets
-  the reserve sign nothing, `binaryTable_authorized_iff`) — there is no
-  path for an operator to withdraw reserves.
+- **No extraction beyond fees.**  Users swap in rounds of 12 minutes, each
+  at one price (`docs/planning/swap_rounds_design.md`).  The reserve's
+  balances move *only* by swap orders and their settlement (the policy table
+  lets the reserve sign nothing, `binaryTable_authorized_iff`, and guards
+  it, `binaryTable_reserveGuarded`), so there is no path for an operator to
+  withdraw reserves.
+- **The order of swaps earns nothing.**  Every order of a round gets the same
+  price (`round_price_uniform`), so whoever holds a turn cannot place swaps
+  around a user's.
 - **Nobody can switch the pool off.**
 - **BOLD's own cap**, and the end of its deposits once Liquity V2 has shut a
   branch down, bound the protocol's exposure to a
@@ -98,26 +102,25 @@ budget.  Nobody signs for the pool.
 
 ### 5.1 One venue (Workstream SB + the L1-AMM excision)
 
-The one-AMM L2-primary topology runs a **single constant-product
-venue**: the user-facing L2 `reserveSwap` over the reserve actor's
-live balances, funded by the deposit fee-split's seed leg.  The
+The one-AMM L2-primary topology runs a **single venue**: the L2's
+swap rounds over the reserve actor's balances, funded by the deposit fee-split's seed leg.  The
 embedded L1 AMM was excised before any deployment existed, which
 *removes* an economic surface rather than adding one:
 
-- **No cross-venue price gap exists.**  One pool means one spot
-  price — there is no protocol-internal arbitrage channel, no
+- **No cross-venue price gap exists.**  One pool means one price
+  a round — there is no protocol-internal arbitrage channel, no
   two-venue divergence to monitor, and no L1→L2 swap-mirror
   pipeline whose absence could desynchronise books.  Divergence
   from EXTERNAL market prices is closed by ordinary arbitrage
   through the bridge, and that arbitrage is safe for the protocol:
-  `reserveSwap_k_nondecreasing` means an arbitrageur extracts only
-  the divergence, never reserves.
+  the product of the reserves does not fall across a round
+  (`round_conserves`), so an arbitrageur extracts only the divergence,
+  never reserves.
 - **The swap is cheap where the users are.**  An L2 swap shares one
   posting with every action of its turn (runbook §9.5);
   L1-side ETH↔BOLD conversion uses external DEXes.
-- **The swap cannot be delegated or spoofed.**  The
-  `AuthorityPolicy` binds `user = signer` for tag 25
-  (`signerBinding`), and the pool and the reserve sign
+- **The swap cannot be delegated or spoofed.**  An order has no field for
+  its account: it is the signer's.  The pool and the reserve sign
   nothing — a compromised
   reserve-actor key cannot trade against itself to drain via
   price manipulation.

@@ -141,24 +141,6 @@ fn typed_fields(action: &Action) -> (&'static str, Vec<Word>) {
             "TopUpActionBudget(uint64 recipient,uint64 units",
             vec![id(*recipient), id(*units)],
         ),
-        Action::ReserveSwap {
-            from_resource,
-            to_resource,
-            user,
-            amount_in,
-            min_amount_out,
-            reserve_actor,
-        } => (
-            "ReserveSwap(uint64 fromResource,uint64 toResource,uint64 actor,uint256 amountIn,uint256 minAmountOut,uint64 reserveActor",
-            vec![
-                id(*from_resource),
-                id(*to_resource),
-                id(*user),
-                amount(*amount_in),
-                amount(*min_amount_out),
-                id(*reserve_actor),
-            ],
-        ),
     }
 }
 

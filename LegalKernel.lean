@@ -133,7 +133,6 @@ import LegalKernel.Laws.ProportionalDilute
 import LegalKernel.Laws.Deposit
 import LegalKernel.Laws.Withdraw
 import LegalKernel.Laws.DepositWithFee
-import LegalKernel.Laws.ReserveSwap
 import LegalKernel.Authority.Crypto
 import LegalKernel.Authority.Action
 import LegalKernel.Authority.Identity
@@ -145,6 +144,7 @@ import LegalKernel.Authority.TypedAction
 import LegalKernel.Authority.Budget
 import LegalKernel.Authority.BudgetGate
 import LegalKernel.Authority.GovernanceGate
+import LegalKernel.Authority.SwapGate
 import LegalKernel.Authority.PolicyTable
 import LegalKernel.Encoding.LocalPolicy
 import LegalKernel.LocalPolicy.LawClassification
@@ -157,6 +157,7 @@ import LegalKernel.Encoding.BlobSlots
 import LegalKernel.Encoding.BlobOpening
 import LegalKernel.Encoding.PostedAction
 import LegalKernel.Encoding.Governance
+import LegalKernel.Encoding.Swaps
 import LegalKernel.Encoding.State
 import LegalKernel.Encoding.StateInjective
 import LegalKernel.Encoding.LocalPolicyInjective
@@ -210,6 +211,7 @@ import LegalKernel.Runtime.WidthGate
 import LegalKernel.Runtime.CanonicalReachable
 import LegalKernel.Runtime.ReplayProtection
 import LegalKernel.Runtime.GovernanceReachable
+import LegalKernel.Runtime.SwapReachable
 import LegalKernel.Runtime.Replay
 import LegalKernel.Runtime.EventStream
 import LegalKernel.Runtime.History
@@ -230,7 +232,6 @@ import LegalKernel.Bridge.BridgeActor
 import LegalKernel.Bridge.InboxSchedule
 import LegalKernel.Bridge.Seats
 import LegalKernel.Bridge.Inbox
-import LegalKernel.Bridge.AmmMath
 import LegalKernel.Bridge.State
 import LegalKernel.Bridge.Admissible
 import LegalKernel.Bridge.Accounting
@@ -262,6 +263,9 @@ import LegalKernel.FaultProof.SmtProof
 import LegalKernel.FaultProof.MultiProof
 import LegalKernel.FaultProof.WithdrawalClaim
 import LegalKernel.FaultProof.WithdrawalSale
+import LegalKernel.FaultProof.ClaimChainExit
+import LegalKernel.Runtime.Exit
+import LegalKernel.Runtime.ExitCover
 import LegalKernel.FaultProof.StepVariants
 import LegalKernel.FaultProof.StepWriteSets
 import LegalKernel.FaultProof.Terminate
@@ -288,7 +292,9 @@ import LegalKernel.FaultProof.ProductionApply
 import LegalKernel.Meta.Headlines
 import LegalKernel.Meta.HashWitnesses
 import LegalKernel.Meta.ClaimWitnesses
+import LegalKernel.Meta.ExitWitnesses
 import LegalKernel.Meta.GovernanceWitnesses
+import LegalKernel.Meta.SwapWitnesses
 import LegalKernel.Meta.Witnesses
 
 namespace LegalKernel
@@ -307,6 +313,6 @@ namespace LegalKernel
     Lives outside `LegalKernel.Kernel` so that the trusted-core file
     contains only the §4.12 listing — the TCB audit tool can therefore
     enumerate `Kernel.lean` without seeing convenience constants. -/
-def kernelVersion : String := "0.14.58"
+def kernelVersion : String := "0.14.60"
 
 end LegalKernel

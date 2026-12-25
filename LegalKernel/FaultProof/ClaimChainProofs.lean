@@ -219,6 +219,7 @@ inductive Effect (R : Refuter Root) (c : ClaimChain Root) (t : Transaction Root)
   /-- A new claim, or a longer one. -/
   | put (k : Claim Root) (h_bond : k.bond ∈ c.bonds) (h_marker : c.marker ≤ k.period)
       (h_batch : c.hasBatch k.period = true) (h_closed : periodCloses k.period ≤ c.block)
+      (h_time : ∀ b, k.since = some b → b + standBlocks ≤ exitOpens k.period)
       (h_rivals : k.rivals = [])
       (h_old : ∀ k₀, c.claimOf k.bond k.period = some k₀ → k₀.since = none) :
       Effect R c t (c.putClaim k)
@@ -242,7 +243,9 @@ inductive Effect (R : Refuter Root) (c : ClaimChain Root) (t : Transaction Root)
       (h_empty : c.hasBatch c.marker = false) (h_root : c.rootBefore c.marker = some root) :
       Effect R c t { c with settled := c.settled ++ [⟨root, c.block, []⟩] }
   /-- The chain closed. -/
-  | close : Effect R c t { c with closed := some c.block }
+  | close (h_batch : c.hasBatch c.marker = true)
+      (h_time : exitOpens c.marker + noticeBlocks ≤ c.block) :
+      Effect R c t { c with closed := some c.block }
 
 omit [DecidableEq Root] in
 /-- A claim found for a bond and a period is one of the claims, theirs. -/
@@ -253,57 +256,55 @@ theorem claimOf_some {c : ClaimChain Root} {b p : Nat} {k : Claim Root}
 /-- An accepted transaction does one of them. -/
 theorem act_effect {R : Refuter Root} {c c' : ClaimChain Root} {t : Transaction Root}
     (h : c.act R t = some c') : Effect R c t c' := by
-  have guarded {p : Prop} [Decidable p] {β : Type} {f : Unit → Option β} {b : β}
-      (h : (guard p >>= f) = some b) : p ∧ f () = some b := by
-    unfold guard at h
-    by_cases hp : p
-    · rw [if_pos hp] at h; exact ⟨hp, h⟩
-    · rw [if_neg hp] at h; cases h
   cases t <;> simp only [act] at h
   case' settle b => cases b <;> simp only at h
   case record turn n blob =>
-    obtain ⟨⟨_, _, _, h₁, h₂, _⟩, h⟩ := guarded h
+    obtain ⟨⟨_, _, _, h₁, h₂, _⟩, h⟩ := guard_bind_eq_some.mp h
     cases h
     exact .record turn n h₁ (Nat.lt_of_succ_lt h₂)
   case postAgain p =>
-    obtain ⟨_, h⟩ := guarded h
+    obtain ⟨_, h⟩ := guard_bind_eq_some.mp h
     cases h
     exact .postAgain p
   case bond =>
-    obtain ⟨_, h⟩ := guarded h
+    obtain ⟨_, h⟩ := guard_bind_eq_some.mp h
     cases h
     exact .bond
   case claim b p start elements last =>
-    obtain ⟨⟨_, h_c⟩, h⟩ := guarded h
-    obtain ⟨h_b, h_m, h_h, h_cl, _⟩ := of_decide_eq_true h_c
+    obtain ⟨⟨_, h_c⟩, h⟩ := guard_bind_eq_some.mp h
+    obtain ⟨h_b, h_m, h_h, h_cl, _, h_end⟩ := of_decide_eq_true h_c
+    have h_since {n : Nat} (h_end : c.block + standBlocks ≤ n) (b : Nat)
+        (h : (if last then some c.block else none) = some b) : b + standBlocks ≤ n := by
+      split at h <;> cases h
+      exact h_end
     cases h_o : c.claimOf b p with
     | none =>
       simp only [h_o] at h
-      obtain ⟨_, h⟩ := guarded h
+      obtain ⟨_, h⟩ := guard_bind_eq_some.mp h
       cases h
-      exact .put _ h_b h_m h_h h_cl rfl fun k₀ h₀ => by rw [h_o] at h₀; cases h₀
+      exact .put _ h_b h_m h_h h_cl (h_since h_end) rfl fun k₀ h₀ => by rw [h_o] at h₀; cases h₀
     | some k =>
       simp only [h_o] at h
-      obtain ⟨⟨h_s, _⟩, h⟩ := guarded h
-      obtain ⟨_, h⟩ := guarded h
+      obtain ⟨⟨h_s, _⟩, h⟩ := guard_bind_eq_some.mp h
+      obtain ⟨_, h⟩ := guard_bind_eq_some.mp h
       cases h
-      exact .put _ h_b h_m h_h h_cl rfl fun k₀ h₀ => by rw [h_o] at h₀; cases h₀; exact h_s
+      exact .put _ h_b h_m h_h h_cl (h_since h_end) rfl fun k₀ h₀ => by rw [h_o] at h₀; cases h₀; exact h_s
   case join b p start other =>
-    obtain ⟨⟨_, h_c, h_o⟩, h⟩ := guarded h
-    obtain ⟨h_b, h_m, h_h, h_cl, _⟩ := of_decide_eq_true h_c
+    obtain ⟨⟨_, h_c, h_o⟩, h⟩ := guard_bind_eq_some.mp h
+    obtain ⟨h_b, h_m, h_h, h_cl, _, h_end⟩ := of_decide_eq_true h_c
     obtain ⟨k, _, h⟩ := Option.bind_eq_some_iff.mp h
-    obtain ⟨_, h⟩ := guarded h
+    obtain ⟨_, h⟩ := guard_bind_eq_some.mp h
     cases h
-    exact .put _ h_b h_m h_h h_cl rfl fun k₀ h₀ => by rw [h_o] at h₀; cases h₀
+    exact .put _ h_b h_m h_h h_cl (fun _ h => Option.some.inj h ▸ h_end) rfl fun k₀ h₀ => by rw [h_o] at h₀; cases h₀
   case refute b s =>
     obtain ⟨k, h_k, h⟩ := Option.bind_eq_some_iff.mp h
-    obtain ⟨⟨h₁, h₂, h₃, h₄⟩, h⟩ := guarded h
+    obtain ⟨⟨h₁, h₂, h₃, h₄⟩, h⟩ := guard_bind_eq_some.mp h
     cases h
     exact .burn b (.refuted k s h_k h₁ h₂ h₃ h₄)
   case showRival b r s =>
     obtain ⟨k, h_k, h⟩ := Option.bind_eq_some_iff.mp h
     obtain ⟨k', h_k', h⟩ := Option.bind_eq_some_iff.mp h
-    obtain ⟨⟨_, _, h₁, h₂, h₃, h₄, _⟩, h⟩ := guarded h
+    obtain ⟨⟨_, _, h₁, h₂, h₃, h₄, _⟩, h⟩ := guard_bind_eq_some.mp h
     cases h
     obtain rfl := (claimOf_some h_k).2.1
     obtain rfl := (claimOf_some h_k').2.1
@@ -311,36 +312,36 @@ theorem act_effect {R : Refuter Root} {c c' : ClaimChain Root} {t : Transaction 
   case burnStart b p =>
     obtain ⟨k, h_k, h⟩ := Option.bind_eq_some_iff.mp h
     obtain ⟨root, h_root, h⟩ := Option.bind_eq_some_iff.mp h
-    obtain ⟨⟨_, h₁⟩, h⟩ := guarded h
+    obtain ⟨⟨_, h₁⟩, h⟩ := guard_bind_eq_some.mp h
     cases h
     exact .burn b (.start k p root h_k h_root h₁)
   case burnSettled b s =>
     obtain ⟨k, h_k, h⟩ := Option.bind_eq_some_iff.mp h
     obtain ⟨x, h_x, h⟩ := Option.bind_eq_some_iff.mp h
-    obtain ⟨⟨_, h₁, h₂, _, h₃⟩, h⟩ := guarded h
+    obtain ⟨⟨_, h₁, h₂, _, h₃⟩, h⟩ := guard_bind_eq_some.mp h
     cases h
     exact .burn b (.settled k s x h_k h_x h₁ h₂ h₃)
   case settle.some b =>
-      obtain ⟨h_open, h⟩ := guarded h
+      obtain ⟨h_open, h⟩ := guard_bind_eq_some.mp h
       obtain ⟨k, h_k, h⟩ := Option.bind_eq_some_iff.mp h
-      obtain ⟨h_can, h⟩ := guarded h
+      obtain ⟨h_can, h⟩ := guard_bind_eq_some.mp h
       obtain ⟨root, h_root, h⟩ := Option.bind_eq_some_iff.mp h
       cases h
       obtain rfl := (claimOf_some h_k).2.1
       exact .settleClaim k root h_open rfl h_k h_can h_root
   case settle.none =>
-      obtain ⟨⟨_, h₁, h₂⟩, h⟩ := guarded h
+      obtain ⟨⟨_, h₁, h₂⟩, h⟩ := guard_bind_eq_some.mp h
       obtain ⟨root, h_root, h⟩ := Option.bind_eq_some_iff.mp h
       cases h
       exact .settleEmpty root h₁ (by simpa using h₂) h_root
   case release b =>
-    obtain ⟨⟨_, h₁⟩, h⟩ := guarded h
+    obtain ⟨⟨_, h₁⟩, h⟩ := guard_bind_eq_some.mp h
     cases h
     exact .burn b (.released rfl h₁)
   case close =>
-    obtain ⟨_, h⟩ := guarded h
+    obtain ⟨⟨_, h₁, h₂⟩, h⟩ := guard_bind_eq_some.mp h
     cases h
-    exact .close
+    exact .close h₁ h₂
 
 /-! ## What always holds -/
 
@@ -522,7 +523,7 @@ theorem Inv.effect {R : Refuter Root} {c c' : ClaimChain Root} {t : Transaction 
       rcases List.mem_cons.mp hb with rfl | hb
       · exact absurd h_lt (Nat.lt_irrefl _)
       · exact hb
-  | put k h_bond h_marker h_batch h_closed h_rivals h_old =>
+  | put k h_bond h_marker h_batch h_closed h_time h_rivals h_old =>
     refine ⟨?_, ?_, ?_, h.fresh, h.ring, ?_⟩
     · intro a ha b hb h₁ h₂
       rcases mem_putClaim.mp ha with rfl | ⟨ha, hna⟩ <;> rcases mem_putClaim.mp hb with rfl | ⟨hb, hnb⟩
@@ -617,7 +618,7 @@ theorem Inv.effect {R : Refuter Root} {c c' : ClaimChain Root} {t : Transaction 
       · refine ⟨(h.rivals k hk r hr).1, fun hb hm => (h.rivals k hk r hr).2 hb ?_⟩
         simp only [marker, List.length_append, List.length_singleton] at *
         omega
-  | close => exact ⟨h.unique, h.bonded, h_over, h.fresh, h.ring, h.rivals⟩
+  | close _ _ => exact ⟨h.unique, h.bonded, h_over, h.fresh, h.ring, h.rivals⟩
 
 /-! ## A run -/
 
@@ -884,7 +885,7 @@ private theorem safe_effect {R : Refuter Root} {L : Ledger Root} {c c' f : Claim
   cases e with
   | bond =>
     exact ⟨List.mem_cons_of_mem _ h_live, Nat.le_refl _, fun k hk _ _ _ => ⟨k.rivals, hk⟩⟩
-  | put k h_bond h_marker h_batch h_closed h_rivals h_old =>
+  | put k h_bond h_marker h_batch h_closed h_time h_rivals h_old =>
     refine ⟨h_live, Nat.le_refl _, fun x hx h_b h_since h_x => ?_⟩
     refine ⟨x.rivals, mem_putClaim.mpr (.inr ⟨hx, fun ⟨h₁, h₂⟩ => ?_⟩)⟩
     have h_near := h_inv.near h_batch
@@ -992,6 +993,75 @@ private theorem bind_guard {p : Prop} [Decidable p] {β : Type} {f : Unit → Op
     (guard p >>= f) = f () := by
   unfold guard; rw [if_pos h]; rfl
 
+/-- A true claim whose time is over settles, or a rival of it can be refuted;
+    seen from a later chain `f`. -/
+theorem Inv.settles_or_refutes {R : Refuter Root} {L : Ledger Root} {c f : ClaimChain Root}
+    (h_inv : c.Inv) (h_truthful : c.Truthful L f) (h_later : Later c f) (h_R : R.Decides L f)
+    (h_open : c.closed = none) {k : Claim Root} (h_k : k ∈ c.claims) (h_next : k.period = c.marker)
+    (h_true : k.IsTrue L f) {block : Nat} (h_block : c.block ≤ block)
+    (h_time : k.since.any (· + standBlocks ≤ block) = true) :
+    (∃ c', c.step R block (.settle (some k.bond)) = some c' ∧
+      c'.settled = c.settled ++ [⟨L.rootAt f (k.period + 1), block, k.elements⟩]) ∨
+    ∃ r ∈ k.rivals, r ∈ c.bonds ∧ ∃ s c', s.period = c.marker ∧
+      c.step R block (.refute r s) = some c' ∧ r ∉ c'.bonds := by
+  by_cases h_rivals : ∀ r ∈ k.rivals, r ∉ c.bonds
+  · refine .inl ⟨{ c with block, settled := c.settled ++
+      [⟨L.rootAt f (k.period + 1), block, k.elements⟩] }, ?_, rfl⟩
+    have h_root : c.rootBefore c.marker = some k.start := by
+      have : ∃ r, c.rootBefore c.marker = some r := by
+        unfold marker
+        cases h_l : c.settled.length with
+        | zero => exact ⟨_, rfl⟩
+        | succ n =>
+          exact ⟨_, by simp only [rootBefore]; rw [List.getElem?_eq_getElem (by omega)]; rfl⟩
+      obtain ⟨r, h_r⟩ := this
+      rw [h_r, h_truthful.rootBefore h_later.genesis h_r, h_true.start, h_next]
+    have h_end := h_true.endRoot
+    rw [h_later.endRoot (h_inv.over k h_k).1] at h_end
+    have h_can : ({ c with block } : ClaimChain Root).canSettle block k = true := by
+      unfold canSettle
+      have h₁ : decide (k.period = c.marker ∧ some k.start = c.rootBefore c.marker) = true :=
+        decide_eq_true ⟨h_next, h_root.symm⟩
+      have h₂ : k.rivals.all (fun r => decide (r ∉ c.bonds)) = true :=
+        List.all_eq_true.mpr fun r hr => decide_eq_true (h_rivals r hr)
+      have h₃ : (c.endRoot k).isSome = true := by rw [h_end]; rfl
+      exact Bool.and_eq_true_iff.mpr ⟨Bool.and_eq_true_iff.mpr
+        ⟨Bool.and_eq_true_iff.mpr ⟨h₁, h_time⟩, h₂⟩, h₃⟩
+    have h_find : c.claimOf k.bond c.marker = some k := h_next ▸ h_inv.claimOf h_k
+    unfold step
+    rw [if_pos h_block]
+    simp only [act]
+    rw [bind_guard h_open]
+    refine Option.bind_eq_some_iff.mpr ⟨k, h_find, ?_⟩
+    rw [bind_guard h_can]
+    exact Option.bind_eq_some_iff.mpr ⟨_, h_end, rfl⟩
+  · obtain ⟨r, h_r, h_live⟩ : ∃ r ∈ k.rivals, r ∈ c.bonds := by simpa using h_rivals
+    refine .inr ⟨r, h_r, h_live, ?_⟩
+    obtain ⟨k', h_k', h_b, h_p, h_since, h_start, s, h_s, h_seg, h_ne⟩ :=
+      (h_inv.rivals k h_k r h_r).2 h_live (Nat.le_of_eq h_next.symm)
+    have h_closed := (h_inv.over k' h_k').1
+    have seg {s : SegmentId} (h : s.period = k'.period) : f.isSegment s = c.isSegment s :=
+      h_later.isSegment (h ▸ h_closed)
+    -- The rival is false, so it can be refuted somewhere.
+    have h_false : ¬ k'.IsTrue L f := fun h => h_ne <| by
+      have h_seg := (seg (h_s.trans h_p.symm)).trans h_seg
+      rw [h_true.roots s h_s h_seg, h.roots s (h_s.trans h_p.symm) h_seg]
+    obtain ⟨s', h_p', h_seg', h_ref⟩ : ∃ s : SegmentId, s.period = k'.period ∧
+        c.isSegment s = true ∧ R.refuted s (c.before k' s) (k'.element s.place) = true := by
+      refine Classical.byContradiction fun h_none => h_false ?_
+      refine isTrue_of_not_refuted h_R (h_start.trans (h_p ▸ h_true.start)) fun s h₁ h₂ => ?_
+      rw [h_later.before k' h_closed (isSegment_iff.mp h₂).1]
+      exact Bool.eq_false_iff.mpr fun h₃ => h_none ⟨s, h₁, (seg h₁).symm.trans h₂, h₃⟩
+    refine ⟨s', ({ c with block } : ClaimChain Root).burn r, h_p'.trans (h_p.trans h_next), ?_,
+      by simp [burn]⟩
+    have h_find : c.claimOf r s'.period = some k' := by rw [h_p', ← h_b]; exact h_inv.claimOf h_k'
+    unfold step
+    rw [if_pos h_block]
+    simp only [act]
+    refine Option.bind_eq_some_iff.mpr ⟨k', h_find, ?_⟩
+    rw [bind_guard ⟨h_since, Nat.le_of_eq (h_p'.trans (h_p.trans h_next)).symm, h_seg', h_ref⟩]
+    rfl
+
 /-- **A true claim settles.**  Once the period before it has settled and it
     has stood its time, one transaction settles it at the true root, or one
     transaction burns the bond of a rival that was shown against it.  Rivals
@@ -1011,60 +1081,12 @@ theorem true_claim_settles (R : Refuter Root) (L : Ledger Root) (genesis : Root)
       c.settled = ((init genesis).run R ts).settled ++
         [⟨L.rootAt ((init genesis).run R ts) (k.period + 1), block, k.elements⟩]) ∨
     ∃ r ∈ k.rivals, r ∈ ((init genesis).run R ts).bonds ∧ ∃ s c,
-      ((init genesis).run R ts).step R block (.refute r s) = some c ∧ r ∉ c.bonds := by
+      ((init genesis).run R ts).step R block (.refute r s) = some c ∧ r ∉ c.bonds :=
   have h_inv := (run_inv R ts (.init genesis)).2
-  have h_truthful := run_truthful h_R h_idle ts (.init genesis) (.init L _ genesis) (.refl _) h_watch
-  generalize (init genesis).run R ts = f at *
-  by_cases h_rivals : ∀ r ∈ k.rivals, r ∉ f.bonds
-  · refine .inl ⟨{ f with block, settled := f.settled ++
-      [⟨L.rootAt f (k.period + 1), block, k.elements⟩] }, ?_, rfl⟩
-    have h_root : f.rootBefore f.marker = some k.start := by
-      have : ∃ r, f.rootBefore f.marker = some r := by
-        unfold marker
-        cases h_l : f.settled.length with
-        | zero => exact ⟨_, rfl⟩
-        | succ n =>
-          exact ⟨_, by simp only [rootBefore]; rw [List.getElem?_eq_getElem (by omega)]; rfl⟩
-      obtain ⟨r, h_r⟩ := this
-      rw [h_r, h_truthful.rootBefore rfl h_r, h_true.start, h_next]
-    have h_end := h_true.endRoot
-    have h_can : ({ f with block } : ClaimChain Root).canSettle block k = true := by
-      unfold canSettle
-      have h₁ : decide (k.period = f.marker ∧ some k.start = f.rootBefore f.marker) = true :=
-        decide_eq_true ⟨h_next, h_root.symm⟩
-      have h₂ : k.rivals.all (fun r => decide (r ∉ f.bonds)) = true :=
-        List.all_eq_true.mpr fun r hr => decide_eq_true (h_rivals r hr)
-      have h₃ : (f.endRoot k).isSome = true := by rw [h_end]; rfl
-      exact Bool.and_eq_true_iff.mpr ⟨Bool.and_eq_true_iff.mpr
-        ⟨Bool.and_eq_true_iff.mpr ⟨h₁, h_time⟩, h₂⟩, h₃⟩
-    have h_find : f.claimOf k.bond f.marker = some k := h_next ▸ h_inv.claimOf h_k
-    unfold step
-    rw [if_pos h_block]
-    simp only [act]
-    rw [bind_guard h_open]
-    refine Option.bind_eq_some_iff.mpr ⟨k, h_find, ?_⟩
-    rw [bind_guard h_can]
-    exact Option.bind_eq_some_iff.mpr ⟨_, h_end, rfl⟩
-  · obtain ⟨r, h_r, h_live⟩ : ∃ r ∈ k.rivals, r ∈ f.bonds := by simpa using h_rivals
-    refine .inr ⟨r, h_r, h_live, ?_⟩
-    obtain ⟨k', h_k', h_b, h_p, h_since, h_start, s, h_s, h_seg, h_ne⟩ :=
-      (h_inv.rivals k h_k r h_r).2 h_live (Nat.le_of_eq h_next.symm)
-    -- The rival is false, so it can be refuted somewhere.
-    have h_false : ¬ k'.IsTrue L f := fun h => h_ne <| by
-      rw [h_true.roots s h_s h_seg, h.roots s (h_s.trans h_p.symm) h_seg]
-    obtain ⟨s', h_p', h_seg', h_ref⟩ : ∃ s : SegmentId, s.period = k'.period ∧
-        f.isSegment s = true ∧ R.refuted s (f.before k' s) (k'.element s.place) = true := by
-      refine Classical.byContradiction fun h_none => h_false ?_
-      refine isTrue_of_not_refuted h_R (h_start.trans (h_p ▸ h_true.start)) fun s h₁ h₂ => ?_
-      exact Bool.eq_false_iff.mpr fun h₃ => h_none ⟨s, h₁, h₂, h₃⟩
-    refine ⟨s', ({ f with block } : ClaimChain Root).burn r, ?_, by simp [burn]⟩
-    have h_find : f.claimOf r s'.period = some k' := by rw [h_p', ← h_b]; exact h_inv.claimOf h_k'
-    unfold step
-    rw [if_pos h_block]
-    simp only [act]
-    refine Option.bind_eq_some_iff.mpr ⟨k', h_find, ?_⟩
-    rw [bind_guard ⟨h_since, Nat.le_of_eq (h_p'.trans (h_p.trans h_next)).symm, h_seg', h_ref⟩]
-    rfl
+  (h_inv.settles_or_refutes
+    (run_truthful h_R h_idle ts (.init genesis) (.init L _ genesis) (.refl _) h_watch) (.refl _)
+    h_R h_open h_k h_next h_true h_block h_time).imp_right
+      fun ⟨r, h_r, h_live, s, c, _, h⟩ => ⟨r, h_r, h_live, s, c, h⟩
 
 end ClaimChain
 end FaultProof

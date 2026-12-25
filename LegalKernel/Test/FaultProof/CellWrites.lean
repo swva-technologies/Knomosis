@@ -203,7 +203,7 @@ def tests : List TestCase :=
           "and adds it and the poster's budget"
         -- Every OTHER variant adds the poster's budget alone.
         for a in [Authority.Action.transfer 1 7 8 5, .mint 1 7 5, .freezeResource 1,
-                  .deposit 1 7 5 3, .reserveSwap 1 2 7 5 1 3] do
+                  .deposit 1 7 5 3] do
           assertEq (expected := (CellTag.budget 8 :: Authority.Action.writeCells a 7).map
               (fun t => repr t |>.pretty))
             (actual := ((step a).writeCellsAt seeded).map (fun t => repr t |>.pretty))

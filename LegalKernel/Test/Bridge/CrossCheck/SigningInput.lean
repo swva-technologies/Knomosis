@@ -132,15 +132,11 @@ def handWritten : List Json :=
   , mkEntry "revokeLocalPolicy:canonical" .revokeLocalPolicy 7 14
   , mkEntry "depositWithFee:canonical" (.depositWithFee 1 1000 500 42 25) 1 17
   , mkEntry "topUpActionBudget:canonical" (.topUpActionBudget 7 5) 7 18
-  , mkEntry "reserveSwap:canonical" (.reserveSwap 0 1 7 1000 900 3) 7 23
     -- Boundary rows.
   , mkEntry "transfer:max-u64-ids-wide-amount"
       (.transfer (UInt64.ofNat maxU64) (UInt64.ofNat maxU64)
         (UInt64.ofNat maxU64) (2 ^ 128 - 1)) maxU64 maxU64
   , mkEntry "replaceKey:empty-key" (.replaceKey 3 ByteArray.empty) 3 0
-  , mkEntry "reserveSwap:max-amounts"
-      (.reserveSwap 1 0 (UInt64.ofNat maxU64) (2 ^ 200) (2 ^ 199) 3)
-      maxU64 1
   , mkEntry "transfer:no-limits" (.transfer 1 7 8 30) 7 3 (limits := {})
   , mkEntry "transfer:relay-only" (.transfer 1 7 8 30) 7 3
       (limits := { maxCharge := 0, lastTurn := 0, relayOnly := true })

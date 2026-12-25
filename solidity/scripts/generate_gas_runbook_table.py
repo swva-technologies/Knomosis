@@ -87,7 +87,7 @@ ROWS: list[tuple[str, str]] = [
     ("depositBold_withBudget", "`depositERC20` of BOLD with ETH for budget (repeat deposit)"),
     ("boldApprove_fresh", "BOLD `approve` (prerequisite, fresh allowance)"),
     # The `ammSwap_*` rows left with the embedded L1 AMM (the user-facing
-    # swap is the L2 `Laws.reserveSwap`, priced off-L1).
+    # swap is the L2's swap rounds, priced off-L1).
     ("buyWithdrawal_eth", "`buyWithdrawal` ETH"),
     ("buyWithdrawal_bold", "`buyWithdrawal` BOLD"),
     ("withdrawWithProof_eth", "`withdrawWithProof` ETH (24 siblings)"),

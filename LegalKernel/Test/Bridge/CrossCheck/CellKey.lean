@@ -70,6 +70,9 @@ def corpusTags : List CellTag :=
   , .proposal 5 6
   , .proposal 0xFFFFFFFFFFFFFFFF 0xFFFFFFFFFFFFFFFE  -- two halves of one word
   , .vote 5 6 7
+  , .swapPool
+  , .swapRound 5
+  , .swapOrder 5 1 7
   ]
 
 /-- One corpus entry. -/

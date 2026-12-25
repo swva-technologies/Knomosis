@@ -170,10 +170,12 @@ def encodeShortAction : Action → Stream
       (encodeShort ua ++ (encodeShort pa ++ (encodeShort d ++ encodeShort seed))))
   | .topUpActionBudget recipient units =>
       20 :: (encodeShort recipient.toNat ++ encodeShort units)
-  | .reserveSwap fr tr user ai mao ra => 25 :: (encodeShort fr.toNat ++ (encodeShort tr.toNat ++
-      (encodeShort user.toNat ++ (encodeShort ai ++ (encodeShort mao ++ encodeShort ra.toNat)))))
   | .room a => UInt8.ofNat a.tag :: RoomAction.encodeFields a
   | .sellBudget units => 32 :: encodeShort units
+  | .swap (.order number r amount minOut) => 33 :: (encodeShort number.toNat ++
+      (encodeShort r.toNat ++ (encodeShort amount ++ encodeShort minOut)))
+  | .swap (.settle number r account out) => 34 :: (encodeShort number.toNat ++
+      (encodeShort r.toNat ++ (encodeShort account.toNat ++ encodeShort out)))
 
 /-- Read a resource, an account and an amount, the fields of six kinds. -/
 def readMove (mk : ResourceId → ActorId → Amount → Action) (s : Stream) :
@@ -238,17 +240,21 @@ def readShortAction : Stream → Option (Action × Stream)
       let (x, s) ← readId s
       let (units, s) ← readShort 8 s
       return (.topUpActionBudget x units, s)
-    | 25 => do
-      let (fr, s) ← readId s
-      let (tr, s) ← readId s
-      let (user, s) ← readId s
-      let (ai, s) ← readAmount s
-      let (mao, s) ← readAmount s
-      let (ra, s) ← readId s
-      return (.reserveSwap fr tr user ai mao ra, s)
     | 32 => do
       let (units, s) ← readShort 8 s
       return (.sellBudget units, s)
+    | 33 => do
+      let (number, s) ← readId s
+      let (r, s) ← readId s
+      let (amount, s) ← readAmount s
+      let (minOut, s) ← readAmount s
+      return (.swap (.order number r amount minOut), s)
+    | 34 => do
+      let (number, s) ← readId s
+      let (r, s) ← readId s
+      let (account, s) ← readId s
+      let (out, s) ← readAmount s
+      return (.swap (.settle number r account out), s)
     | kind => do
       let (a, s) ← (RoomAction.decodeFields kind s).toOption
       return (.room a, s)
@@ -284,6 +290,9 @@ theorem readShortAction_encode (a : Action) (rest : Stream) (hb : Action.fieldsB
       readAmount_encodeShort _ _ (Nat.lt_of_le_of_lt (Nat.le_add_right ua pa) hsum),
       readAmount_encodeShort _ _ (Nat.lt_of_le_of_lt (Nat.le_add_left pa ua) hsum),
       readShort_encodeShort _ 8 _ (by decide) hd, readAmount_encodeShort _ _ hseed]
+  | swap a =>
+    cases a <;> simp only [Action.fieldsBounded, SwapAction.fieldsBounded] at hb <;>
+      simp [encodeShortAction, readShortAction, readId_encodeShort, readAmount_encodeShort, hb]
   | _ =>
     simp only [Action.fieldsBounded] at hb
     simp [encodeShortAction, readShortAction, readMove, readId_encodeShort,
@@ -340,6 +349,20 @@ theorem encodeShortAction_length_le (a : Action) (hb : Action.fieldsBounded a)
     have := encodeShort_length_le units 8 hb
     simp only [encodeShortAction, List.length_cons, LocalPolicy.MAX_POLICY_ENCODE_BYTES]
     omega
+  | swap a =>
+    cases a with
+    | order n r q m =>
+      have := hid n; have := hid r
+      have := encodeShort_length_le q 32 hb.1; have := encodeShort_length_le m 32 hb.2
+      simp only [encodeShortAction, List.length_cons, List.length_append,
+        LocalPolicy.MAX_POLICY_ENCODE_BYTES]
+      omega
+    | settle n r x o =>
+      have := hid n; have := hid r; have := hid x
+      have := encodeShort_length_le o 32 hb
+      simp only [encodeShortAction, List.length_cons, List.length_append,
+        LocalPolicy.MAX_POLICY_ENCODE_BYTES]
+      omega
   | topUpActionBudget x units =>
     have := hid x; have := encodeShort_length_le units 8 hb.2
     simp only [encodeShortAction, List.length_cons, List.length_append,
@@ -348,13 +371,6 @@ theorem encodeShortAction_length_le (a : Action) (hb : Action.fieldsBounded a)
   | deposit r x a d =>
     have := hid r; have := hid x
     have := encodeShort_length_le a 32 hb.2.2.1; have := encodeShort_length_le d 8 hb.2.2.2
-    simp only [encodeShortAction, List.length_cons, List.length_append,
-      LocalPolicy.MAX_POLICY_ENCODE_BYTES]
-    omega
-  | reserveSwap fr tr user ai mao ra =>
-    have := hid fr; have := hid tr; have := hid user; have := hid ra
-    have := encodeShort_length_le ai 32 hb.2.2.2.1
-    have := encodeShort_length_le mao 32 hb.2.2.2.2.1
     simp only [encodeShortAction, List.length_cons, List.length_append,
       LocalPolicy.MAX_POLICY_ENCODE_BYTES]
     omega

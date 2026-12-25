@@ -77,6 +77,10 @@ pub fn dispatch(route: &Route, state: &AppState, payload: &RequestPayload) -> Ro
         Route::ActorAccount { actor } => with_index(state, |index| {
             crate::reads::accounts::actor_account(index, *actor)
         }),
+        Route::ActorOrders { actor } => with_index(state, |index| {
+            crate::reads::swaps::actor_orders(index, *actor)
+        }),
+        Route::Swaps => with_index(state, crate::reads::swaps::running_round),
         Route::AddressAccount { address } => with_index(state, |index| {
             crate::reads::accounts::address_account(index, state.config.accounts.as_ref(), address)
         }),

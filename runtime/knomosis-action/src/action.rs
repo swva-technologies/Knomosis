@@ -41,7 +41,7 @@
 //! | 22  | RETIRED | a permanent hole; never reuse |
 //! | 23  | RETIRED (`ammSwap`)       | the excised L1-AMM mirror — a permanent hole; never reuse |
 //! | 24  | RETIRED | a permanent hole; never reuse |
-//! | 25  | `ReserveSwap`             | `from_resource, to_resource, user, amount_in, min_amount_out, reserve_actor` |
+//! | 25  | RETIRED | a permanent hole; never reuse |
 //!
 //! ## Mathematical contract
 //!
@@ -256,28 +256,6 @@ pub enum Action {
         /// The number of budget units bought.
         units: u64,
     },
-    /// `reserveSwap(fromResource, toResource, user, amountIn,
-    /// minAmountOut, reserveActor)`.  Tag 25 (Workstream SB).  The
-    /// USER-SIGNED L2 swap against the reserve actor's live balances,
-    /// priced in-kernel by `AmmMath.getAmountOut` — the one-AMM
-    /// L2-primary topology's user swap.
-    ReserveSwap {
-        /// The resource being swapped in.
-        from_resource: ResourceId,
-        /// The resource being swapped out.
-        to_resource: ResourceId,
-        /// The swapping user (bound `user = signer` at the
-        /// AuthorityPolicy on the Lean side).
-        user: ActorId,
-        /// The input amount.
-        amount_in: Amount,
-        /// The user's slippage floor: the kernel-computed quote must
-        /// be at least this (and at least 1).
-        min_amount_out: Amount,
-        /// The AMM reserve actor whose balances price and fund the
-        /// swap (canonically 3).
-        reserve_actor: ActorId,
-    },
 }
 
 impl Action {
@@ -299,8 +277,6 @@ impl Action {
             Self::RevokeLocalPolicy => 16,
             Self::DepositWithFee { .. } => 19,
             Self::TopUpActionBudget { .. } => 20,
-            // 21 to 23 are permanent holes.
-            Self::ReserveSwap { .. } => 25,
         }
     }
 }
@@ -439,18 +415,6 @@ mod tests {
             }
             .tag(),
             20
-        );
-        assert_eq!(
-            Action::ReserveSwap {
-                from_resource: 0,
-                to_resource: 1,
-                user: 9,
-                amount_in: Amount::from_u64(0),
-                min_amount_out: Amount::from_u64(0),
-                reserve_actor: 3,
-            }
-            .tag(),
-            25
         );
     }
 

@@ -55,7 +55,7 @@ def treasuryClosed : TestCase := {
   body := do
     let t := treasuryOf 1
     for action in [Action.transfer 0 t 7 1, .withdraw 0 t 1 Bridge.EthAddress.zero 2, .burn 0 t 1,
-        .reserveSwap 0 1 t 1 0 7, .replaceKey t .empty] do
+        .replaceKey t .empty] do
       let st : SignedAction := ⟨action, 7, 0, default, {}⟩
       assertEq 0 (runtimeFoldLogged roomCfg ⟨0, roomGenesis⟩ [(0, st)]).length s!"kind {action.tag}"
     -- The control: the same transfer into the treasury is accepted.

@@ -10,7 +10,6 @@ import {ClaimClock} from "./ClaimClock.sol";
 import {Approval, LedgerAction, Limits} from "./LedgerAction.sol";
 import {PolicyTableDecode} from "./PolicyTableDecode.sol";
 import {RoomFields} from "./RoomFields.sol";
-import {StepPlan} from "./StepPlan.sol";
 import {StepWrites} from "./StepWrites.sol";
 
 /// @title Admission
@@ -61,7 +60,8 @@ library Admission {
     uint64 private constant CAP_AMOUNT = 2;
     uint64 private constant ALLOW_TOP_UP = 3;
 
-    /// @notice Whether the ledger admits the action.
+    /// @notice Whether the ledger admits the action, if its law applies and
+    ///         its signer can pay, which the step itself says.
     /// @param  table        the deployment's policy table.
     /// @param  deploymentId the deployment's id.
     /// @param  action       the action.
@@ -86,14 +86,13 @@ library Admission {
         if (isDeposit) {
             return StepWrites.openedValue(
                 opened, StepWrites.CELL_BRIDGE_CONSUMED,
-                _uint64(action.fields, kind == 13 ? 48 : 72), 0).length == 0
-                && _applies(action, logIndex, opened);
+                _uint64(action.fields, kind == 13 ? 48 : 72), 0).length == 0;
         }
         Facts memory facts = _facts(kind, action.fields);
         return _tablePermits(table, kind, signer, facts)
             && _ownPolicyPermits(kind, signer, facts, opened)
             && _topUpAgreed(kind, action.fields, signer, opened)
-            && _treasuriesSafe(kind, signer, facts) && _applies(action, logIndex, opened)
+            && _treasuriesSafe(kind, signer, facts)
             && (action.queued || _withinLimits(action, logIndex, approval.limits)
                 && ActionSignature.valid(
                 deploymentId, kind, action.fields, signer, approval,
@@ -111,23 +110,6 @@ library Admission {
         return action.charge <= limits.maxCharge
             && logIndex / ClaimClock.TURN_SLOTS <= limits.lastTurn
             && (action.relayed || !limits.relayOnly);
-    }
-
-    /// @dev Whether the action's law applies, every field it writes fits,
-    ///      and the signer can pay for it.
-    function _applies(
-        LedgerAction calldata action,
-        uint256 logIndex,
-        StepWrites.OpenedCell[] calldata opened
-    ) private pure returns (bool) {
-        StepPlan.Plan memory plan = StepPlan.planStep(
-            action, logIndex,
-            StepWrites.deriveWriteSet(
-                action.kind, action.fields, action.signer, action.poster,
-                StepWrites.openedNextWdId(opened)),
-            opened);
-        return plan.fits && plan.applies && StepWrites.canPay(
-            StepWrites.openedValue(opened, StepWrites.CELL_BUDGET, action.signer, 0), plan.budget);
     }
 
     /* ---------------------------------------------------------- */
@@ -286,9 +268,7 @@ library Admission {
         pure
         returns (bool)
     {
-        if (kind == 20) return signer < RoomFields.FIRST_TREASURY;
-        // The reserve a swap names pays the other leg.
-        if (kind == 25 && facts.counterparty >= RoomFields.FIRST_TREASURY) return false;
+        if (kind == 20 || kind == 33) return signer < RoomFields.FIRST_TREASURY;
         return facts.principal < RoomFields.FIRST_TREASURY;
     }
 
@@ -299,12 +279,6 @@ library Admission {
     /// @dev Mirrors `Authority.Action.resource?`, `Action.principal?`,
     ///      `Action.counterparty?` and `Action.amount?`.
     function _facts(uint8 kind, bytes calldata fields) private pure returns (Facts memory facts) {
-        if (kind == 25) {
-            // reserveSwap: user @16, reserveActor @88.
-            (facts.hasPrincipal, facts.principal) = (true, _uint64(fields, 16));
-            (facts.hasCounterparty, facts.counterparty) = (true, _uint64(fields, 88));
-            return facts;
-        }
         if (kind == 4) {
             // replaceKey: actor @0.
             (facts.hasPrincipal, facts.principal) = (true, _uint64(fields, 0));

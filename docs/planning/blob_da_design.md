@@ -165,7 +165,7 @@ each.  A test pins the second column.
 |---|---|---|---|
 | `transfer` | 188 | 98 | 1 |
 | `withdraw` | 208 | 114 | 1 |
-| `reserveSwap` | 230 | 106 | 1 |
+| a swap's `order` | 212 | | 1 |
 | `replaceKey` | 179 | 117 | 1 |
 | `topUpActionBudget` | 146 | 87 | 1 |
 | `revokeLocalPolicy` | 128 | 79 | 1 |

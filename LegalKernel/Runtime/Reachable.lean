@@ -90,16 +90,17 @@ open LegalKernel.FaultProof
   rw [apply_bridge_admissible_with_base, apply_certified_eq_step_impl]
   rfl
 
-/-! ## Agreement off the budgets and rooms
+/-! ## Agreement off the budgets, rooms and swap rounds
 
-The two fields the entry point stores itself, which no law or
+The three fields the entry point stores itself, which no law or
 admission check reads. -/
 
-/-- `es` with its budgets and rooms reset. -/
+/-- `es` with its budgets, rooms and swap rounds reset. -/
 def offBudget (es : ExtendedState) : ExtendedState :=
-  { es with budgets := BudgetState.empty, governance := .empty }
+  { es with budgets := BudgetState.empty, governance := .empty, swaps := .empty }
 
-/-- Two states agree on every field but `budgets` and `governance`. -/
+/-- Two states agree on every field but `budgets`, `governance` and
+    `swaps`. -/
 def AgreeOffBudget (es es' : ExtendedState) : Prop :=
   offBudget es = offBudget es'
 
@@ -204,7 +205,7 @@ inductive RuntimeReachable (cfg : RuntimeConfig) : ReplayPoint â†’ ReplayPoint â
 
 /-- A successful runtime step agrees off the budget fields with the
     unbudgeted bridge step.  Strategy: the entry point replaces only
-    `budgets` and `governance` (`apply_bridge_admissible_with_budget_eq_with_budgets`). -/
+    `budgets`, `governance` and `swaps` (`apply_bridge_admissible_with_budget_eq_with_budgets`). -/
 @[api] theorem runtimeStep_agreeOffBudget (cfg : RuntimeConfig)
     (es es' : ExtendedState) (idx : Nat) (st : LedgerAction)
     (hok : runtimeStep cfg es idx st = .ok es') :

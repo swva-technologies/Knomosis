@@ -237,7 +237,7 @@ contract KnomosisRefuter is IKnomosisRefuter {
         Step calldata s = w.steps[r.steps++];
         uint256 index = r.turn * ClaimClock.TURN_SLOTS + r.slot;
         // This shows the cells, which admission takes as shown.
-        bytes32 root = STEP.executeStepToRootMulti(r.root, action, index, s.opened, s.proof);
-        if (ADMISSION.admits(w.policyTable, action, approval, index, s.opened)) r.root = root;
+        (bytes32 root, bool applies) = STEP.executeStepToRootMulti(r.root, action, index, s.opened, s.proof);
+        if (applies && ADMISSION.admits(w.policyTable, action, approval, index, s.opened)) r.root = root;
     }
 }

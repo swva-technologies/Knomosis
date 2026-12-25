@@ -48,7 +48,7 @@ Frozen indices: 0 — `transfer`, 1 — `mint`, 2 — `burn`, 3 —
 `distributeOthers`, 7 — `proportionalDilute`, 8 to 12 — retired,
 13 — `deposit`, 14 — `withdraw`, 15 —
 `declareLocalPolicy`, 16 — `revokeLocalPolicy`, 17 and 18 — retired, 19 —
-`depositWithFee`, 20 — `topUpActionBudget`, 21 to 24 — retired, 25 — `reserveSwap`.
+`depositWithFee`, 20 — `topUpActionBudget`, 21 to 25 — retired.
 -/
 
 -- 0

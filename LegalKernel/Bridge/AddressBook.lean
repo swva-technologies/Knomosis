@@ -695,8 +695,7 @@ at their own. -/
 def gasPoolActor : ActorId := 1
 
 /-- The swap pool's reserves, in ETH (`ResourceId 0`) and BOLD
-    (`ResourceId 1`).  Deposits seed them and `reserveSwap` trades against
-    them. -/
+    (`ResourceId 1`).  Deposits seed them. -/
 def ammReserveActor : ActorId := 3
 
 

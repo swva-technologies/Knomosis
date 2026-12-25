@@ -110,7 +110,7 @@ that ratifies any other table must show the same, and
 `decide (BridgeBackedPolicy bridged t)` checks it.
 
 No law binds an action's principal (a transfer's sender, a
-withdrawal's sender, a key replacement's actor, a reserve swap's user)
+withdrawal's sender, a key replacement's actor)
 to the key that signed it: that binding is the policy table's job.  The
 binary's table makes it for every signer without a row
 (`Bridge.binaryRule_allows`, `signerBinding`), and its rows bind their

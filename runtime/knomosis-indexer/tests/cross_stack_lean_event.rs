@@ -30,7 +30,7 @@ use serde::Deserialize;
 
 /// The highest event tag the indexer's `Event` mirror models.
 /// The retired tags are holes INSIDE the range.
-const INDEXER_MAX_KNOWN_TAG: u64 = 32;
+const INDEXER_MAX_KNOWN_TAG: u64 = 34;
 
 /// Pinned generator identifier (a Lean-side version bump forces an
 /// explicit update here).
@@ -157,7 +157,7 @@ fn lean_event_bytes_round_trip_through_indexer() {
         }
     }
     // Sanity: the corpus exercised both the pre-GP family
-    // (tags 0..=15) and the extended family (tags 16..=32).
+    // (tags 0..=15) and the extended family (tags 16..=34).
     assert!(
         known_seen >= 10,
         "expected the ten live tags of 0..=15, saw {known_seen}"
@@ -168,10 +168,10 @@ fn lean_event_bytes_round_trip_through_indexer() {
     );
 }
 
-/// The extended-family entries (tags 16..=32) keep their field
+/// The extended-family entries (tags 16..=34) keep their field
 /// semantics, not just their byte shape: each projects an actor, and
-/// each but the resource-free `BudgetConsumed`, `PosterPaid` and room events and the
-/// multi-resource `ReserveSwapExecuted` projects a resource.
+/// each but the resource-free `BudgetConsumed`, `PosterPaid` and room
+/// events projects a resource.
 #[test]
 fn gp_family_field_projections_consistent() {
     let Some(fx) = load_fixture() else { return };
@@ -193,11 +193,9 @@ fn gp_family_field_projections_consistent() {
         );
         // Most GP-family events have a `resource()`, EXCEPT tags
         // 20 and 31 (`BudgetConsumed`, `PosterPaid`) which are
-        // resource-independent (budget units, not a resource), tag 23
-        // (`ReserveSwapExecuted`) which is multi-resource
-        // (from/to; Lean's `Event.resource` returns `none`) and the
+        // resource-independent (budget units, not a resource) and the
         // room events, 25 to 30.
-        if !matches!(e.tag, 20 | 23 | 25..=31) {
+        if !matches!(e.tag, 20 | 25..=31) {
             assert!(
                 decoded.resource().is_some(),
                 "tag-{} event {} ({}) has no resource",
@@ -209,21 +207,6 @@ fn gp_family_field_projections_consistent() {
         // A budget top-up projects the actor credited, not the payer.
         if let Event::ActionBudgetTopUp { recipient, .. } = &decoded {
             assert_eq!(decoded.actor(), Some(*recipient));
-        }
-        // Per-variant: `ReserveSwapExecuted` returns the swapping
-        // USER (NOT the reserve actor) from `actor()`.
-        if let Event::ReserveSwapExecuted {
-            user,
-            reserve_actor,
-            ..
-        } = &decoded
-        {
-            assert_eq!(
-                decoded.actor(),
-                Some(*user),
-                "tag 23 must project the user, not the reserve actor \
-                 (got user={user}, reserve_actor={reserve_actor})"
-            );
         }
     }
 }

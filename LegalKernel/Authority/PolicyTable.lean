@@ -30,8 +30,7 @@ for kind `k` (an `Action.tag`) may scope the resource, bind the
 action's principal (the party whose balance it debits) to the signer,
 limit its counterparty, and cap its amount per resource.  So the
 default rule can carry a constraint that binds every signer, such as
-the AMM's "a `reserveSwap` names its own signer as the user and the
-canonical reserve as the counterparty".  The first row whose `signer`
+"a `transfer` names its own signer as the sender".  The first row whose `signer`
 matches decides, and within a rule the first grant for the kind;
 `WellFormed` asks for distinct signers so the order never matters.
 
@@ -79,7 +78,7 @@ def Action.resource? : Action → Option ResourceId
 
 /-- The party the action acts for, for the kinds that have one: the
     party whose balance it debits (a `transfer`'s sender, a `burn`'s
-    holder, a `withdraw`'s sender, a `reserveSwap`'s user) or whose key
+    holder, a `withdraw`'s sender) or whose key
     it replaces (a `replaceKey`'s actor).  A grant that binds the
     principal to the signer refuses a kind with none. -/
 def Action.principal? : Action → Option ActorId
@@ -87,15 +86,12 @@ def Action.principal? : Action → Option ActorId
   | .replaceKey actor _             => some actor
   | .burn _ holder _                => some holder
   | .withdraw _ sender _ _ _          => some sender
-  | .reserveSwap _ _ user _ _ _     => some user
   | _                               => none
 
-/-- The other party of a two-party kind: a `transfer`'s receiver and a
-    `reserveSwap`'s reserve.  A grant that limits counterparties refuses
+/-- The other party of a two-party kind: a `transfer`'s receiver.  A grant that limits counterparties refuses
     a kind with none. -/
 def Action.counterparty? : Action → Option ActorId
   | .transfer _ _ receiver _        => some receiver
-  | .reserveSwap _ _ _ _ _ reserve  => some reserve
   | _                               => none
 
 /-- The amount an action moves on its one resource (`Action.resource?`),

@@ -110,7 +110,7 @@ def BudgetsFit (b : BudgetState) : Prop :=
     (hok : runtimeStep cfg es idx st = .ok es') :
     BudgetsFit es'.budgets := by
   obtain ⟨h, happ⟩ := (runtimeStep_ok_iff cfg es es' idx st).mp hok
-  obtain ⟨hgate, _, _, b, hb, _, _, rfl⟩ := apply_bridge_admissible_with_budget_eq_some_iff.mp happ
+  obtain ⟨hgate, _, _, b, hb, _, _, _, _, rfl⟩ := apply_bridge_admissible_with_budget_eq_some_iff.mp happ
   intro a
   have hmove := budget_changes_only_by_grant_or_charge hb a
   simp only [widthGate, widthGateAt, Bool.and_eq_true] at hgate

@@ -95,12 +95,7 @@ contract AmmStorageTest is Test, BoldTestSupport, DepositEventDecoder {
     ///         value.  This is the runtime half of the two-layer cap
     ///         protection; the source half is the GP.5.2
     ///         `scripts/audit_compile_time_caps.sh` gate (which also
-    ///         pins this constant).  The swap-side pair that used to
-    ///         sit beside it lives on as `AmmMath.SWAP_FEE_BPS` /
-    ///         `AmmMath.MINIMUM_LIQUIDITY` (pinned by `AmmMath.t.sol`,
-    ///         `StepVMRootReserveSwap.t.sol` and the kind-25
-    ///         cross-stack corpus); the bridge itself no longer
-    ///         carries a swap surface.
+    ///         pins this constant).
     function test_ammCompileTimeCaps_pinned() public {
         KnomosisBridge bridge = _deploy(0);
         assertEq(bridge.MAX_AMM_SEED_RATIO_BPS(), 8000, "MAX_AMM_SEED_RATIO_BPS == 8000 bps (80%)");

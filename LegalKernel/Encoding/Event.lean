@@ -145,14 +145,6 @@ def Event.encode : Event → Stream
       Encodable.encode (T := Nat) 20 ++
       Encodable.encode (T := Nat) actor.toNat ++
       Encodable.encode (T := Nat) amount
-  | .reserveSwapExecuted fromResource toResource user amountIn amountOut reserveActor =>
-      Encodable.encode (T := Nat) 23 ++
-      Encodable.encode (T := Nat) fromResource.toNat ++
-      Encodable.encode (T := Nat) toResource.toNat ++
-      Encodable.encode (T := Nat) user.toNat ++
-      encodeAmount amountIn ++
-      encodeAmount amountOut ++
-      Encodable.encode (T := Nat) reserveActor.toNat
   | .reserveSeeded resource amount reserveActor depositId =>
       Encodable.encode (T := Nat) 24 ++
       Encodable.encode (T := Nat) resource.toNat ++
@@ -172,6 +164,10 @@ def Event.encode : Event → Stream
       Encodable.encode (T := Nat) seller.toNat ++
       Encodable.encode (T := Nat) units ++
       encodeAmount amount
+  | .swap signer a =>
+      Encodable.encode (T := Nat) a.tag ++
+      Encodable.encode (T := Nat) signer.toNat ++
+      SwapAction.encodeFields a
 
 /-! ## `Event.decode` (§8.9.2)
 
@@ -330,27 +326,6 @@ def Event.decode (s : Stream) : Except DecodeError (Event × Stream) :=
       | .ok (amount, s₃) => .ok (.budgetConsumed actor amount, s₃)
       | .error e => .error e
     | .error e => .error e
-  | .ok (23, s₁) =>
-    match Action.readUInt64Field s₁ with
-    | .ok (fromResource, s₂) =>
-      match Action.readUInt64Field s₂ with
-      | .ok (toResource, s₃) =>
-        match Action.readUInt64Field s₃ with
-        | .ok (user, s₄) =>
-          match Action.readAmountField s₄ with
-          | .ok (amountIn, s₅) =>
-            match Action.readAmountField s₅ with
-            | .ok (amountOut, s₆) =>
-              match Action.readUInt64Field s₆ with
-              | .ok (reserveActor, s₇) =>
-                .ok (.reserveSwapExecuted fromResource toResource user
-                      amountIn amountOut reserveActor, s₇)
-              | .error e => .error e
-            | .error e => .error e
-          | .error e => .error e
-        | .error e => .error e
-      | .error e => .error e
-    | .error e => .error e
   | .ok (24, s₁) =>
     match Action.readUInt64Field s₁ with
     | .ok (resource, s₂) =>
@@ -374,6 +349,14 @@ def Event.decode (s : Stream) : Except DecodeError (Event × Stream) :=
     let (units, s₃) ← Action.readNatField s₂
     let (amount, s₄) ← Action.readAmountField s₃
     return (.budgetSold seller units amount, s₄)
+  | .ok (33, s₁) => do
+    let (signer, s₂) ← Action.readUInt64Field s₁
+    let (a, s₃) ← SwapAction.decodeOrder s₂
+    return (.swap signer a, s₃)
+  | .ok (34, s₁) => do
+    let (signer, s₂) ← Action.readUInt64Field s₁
+    let (a, s₃) ← SwapAction.decodeSettle s₂
+    return (.swap signer a, s₃)
   | .ok (n, s₁) =>
     if 25 ≤ n ∧ n ≤ 30 then do
       let (signer, s₂) ← Action.readUInt64Field s₁
@@ -417,11 +400,11 @@ theorem Event.tag_matches_encode_tag (e : Event) :
   | depositWithFeeCredited _ _ _ _ _    => exact ⟨_, rfl⟩
   | actionBudgetTopUp _ _ _ _           => exact ⟨_, rfl⟩
   | budgetConsumed _ _                  => exact ⟨_, rfl⟩
-  | reserveSwapExecuted _ _ _ _ _ _     => exact ⟨_, rfl⟩
   | reserveSeeded _ _ _ _               => exact ⟨_, rfl⟩
   | room _ _                            => exact ⟨_, rfl⟩
   | posterPaid _ _                      => exact ⟨_, rfl⟩
   | budgetSold _ _ _                    => exact ⟨_, rfl⟩
+  | swap _ _                            => exact ⟨_, rfl⟩
 
 end Encoding
 end LegalKernel

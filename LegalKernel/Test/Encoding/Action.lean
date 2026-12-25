@@ -17,6 +17,7 @@ theorems.
 -/
 
 import LegalKernel.Test.Governance.Laws
+import LegalKernel.Test.Swaps.Rounds
 import LegalKernel.Test.Framework
 import LegalKernel.Test.RetiredTags
 import LegalKernel.Encoding.Action
@@ -518,8 +519,9 @@ def sampleActions : List Action :=
   , .topUpActionBudget 1 2
   -- The retired tags have no sample; `retiredTagsRefused` below pins
   -- the decoder's refusal instead.
-  , .reserveSwap 0 1 9 1000 990 3 ]
+  ]
   ++ Governance.Laws.sampleRoomActions.map .room ++ [.sellBudget 3]
+  ++ Swaps.Rounds.sampleSwapActions.map .swap
 
 /-- The frozen tag every `Action` constructor must carry.  Total over
     `Action` — see the section note above. -/
@@ -538,7 +540,6 @@ def requiredActionTag : Action → Nat
   | .revokeLocalPolicy       => 16
   | .depositWithFee       .. => 19
   | .topUpActionBudget    .. => 20
-  | .reserveSwap          .. => 25
   | .room (.openRoom ..)       => 26
   | .room (.setRole ..)        => 27
   | .room (.propose ..)        => 28
@@ -546,8 +547,10 @@ def requiredActionTag : Action → Nat
   | .room (.cancelProposal ..) => 30
   | .room (.enact ..)          => 31
   | .sellBudget           .. => 32
+  | .swap (.order ..)          => 33
+  | .swap (.settle ..)         => 34
 
-/-- The sweep covers exactly the live frozen tags — 0..32 minus the
+/-- The sweep covers exactly the live frozen tags — 0..34 minus the
     retired ones — in order, and `Action.tag` agrees with the
     hand-spelled table. -/
 def actionSweepCoversAllTags : TestCase := {
@@ -555,7 +558,7 @@ def actionSweepCoversAllTags : TestCase := {
   body := do
     let tags := (sampleActions.map Action.tag).eraseReps
     assertEq liveActionTags tags
-      "sample tags are 0..32 minus the retired ones, in order"
+      "sample tags are 0..34 minus the retired ones, in order"
     for a in sampleActions do
       assertEq (requiredActionTag a) (Action.tag a)
         s!"Action.tag agrees with requiredActionTag for tag {requiredActionTag a}"

@@ -49,6 +49,7 @@ namespace Authority
 open LegalKernel.Bridge
 open LegalKernel.Encoding
 open LegalKernel.Governance
+open LegalKernel.Swaps (SwapAction)
 
 /-! ## The signer's limits -/
 
@@ -109,6 +110,11 @@ def roomTypeHead : RoomAction → String
   | .enact _ _ e => "Enact" ++ effectName e ++ "(uint64 room,uint64 proposal," ++
       effectMembers e ++ ","
 
+/-- A swap action's type up to the members every type ends with. -/
+def swapTypeHead : SwapAction → String
+  | .order .. => "SwapOrder(uint64 round,uint64 fromResource,uint256 amount,uint256 minAmountOut,"
+  | .settle .. => "SwapSettle(uint64 round,uint64 fromResource,uint64 account,uint256 amountOut,"
+
 /-- An action's type up to the members every type ends with: its name and
     its own members. -/
 def typeHead : Action → String
@@ -132,10 +138,9 @@ def typeHead : Action → String
   | .depositWithFee .. => "DepositWithFee(uint64 recipient,uint256 userAmount,\
       uint256 poolAmount,uint64 depositId,uint256 seedAmount,"
   | .topUpActionBudget .. => "TopUpActionBudget(uint64 recipient,uint64 units,"
-  | .reserveSwap .. => "ReserveSwap(uint64 fromResource,uint64 toResource,uint64 actor,\
-      uint256 amountIn,uint256 minAmountOut,uint64 reserveActor,"
   | .room a => roomTypeHead a
   | .sellBudget .. => "SellBudget(uint64 units,"
+  | .swap a => swapTypeHead a
 
 /-- The members every type ends with. -/
 def signedMembers : String :=
@@ -174,6 +179,13 @@ def roomTypedFields : RoomAction → List TypedField
   | .castVote room n c => [.word room.toNat, .word n.toNat, .blob (choiceText c).toUTF8]
   | .cancelProposal room n => [.word room.toNat, .word n.toNat]
 
+/-- A swap action's own members. -/
+def swapTypedFields : SwapAction → List TypedField
+  | .order number r amount minOut =>
+      [.word number.toNat, .word r.toNat, .word amount, .word minOut]
+  | .settle number r account out =>
+      [.word number.toNat, .word r.toNat, .word account.toNat, .word out]
+
 /-- An action's own members, in the order its type names them. -/
 def typedFields : Action → List TypedField
   | .transfer r s r' a => [.word r.toNat, .word s.toNat, .word r'.toNat, .word a]
@@ -189,10 +201,9 @@ def typedFields : Action → List TypedField
   | .depositWithFee to u p d seed =>
       [.word to.toNat, .word u, .word p, .word d, .word seed]
   | .topUpActionBudget to units => [.word to.toNat, .word units]
-  | .reserveSwap f t user i m reserve =>
-      [.word f.toNat, .word t.toNat, .word user.toNat, .word i, .word m, .word reserve.toNat]
   | .room a => roomTypedFields a
   | .sellBudget units => [.word units]
+  | .swap a => swapTypedFields a
 
 /-- Every member of the struct that is signed. -/
 def signedFields (action : Action) (signer : ActorId) (nonce : Nonce) (limits : Limits) :
@@ -348,6 +359,31 @@ private theorem roomSignedFields_inj (hH : Hash32 H) {a b : RoomAction} {s₁ s�
     obtain ⟨rfl, rfl⟩ := limits_inj hn₁ hn₂ h
     exact ⟨rfl, rfl, rfl, rfl⟩
 
+attribute [local irreducible] encodeUint256BE UInt64.toNat in
+/-- The same for two signed swap actions. -/
+private theorem swapSignedFields_inj (hH : Hash32 H) {a b : SwapAction} {s₁ s₂ : ActorId}
+    {n₁ n₂ : Nonce} {l₁ l₂ : Limits} (ha : SwapAction.fieldsBounded a)
+    (hb : SwapAction.fieldsBounded b) (hn₁ : n₁ < 256 ^ 8) (hn₂ : n₂ < 256 ^ 8)
+    (hstr : swapTypeHead a = swapTypeHead b)
+    (h : encodeFields H (signedFields (.swap a) s₁ n₁ l₁)
+      = encodeFields H (signedFields (.swap b) s₂ n₂ l₂)) : a = b ∧ s₁ = s₂ ∧ n₁ = n₂ ∧ l₁ = l₂ := by
+  cases a <;> cases b <;> first
+    | (exfalso; simp [swapTypeHead] at hstr; done)
+    | skip
+  all_goals
+    replace h := encodeFields_inj hH _ _ (by rfl) h
+    simp only [signedFields, typedFields, swapTypedFields, List.cons_append, List.nil_append,
+      List.map_cons, List.map_nil, TypedField.encode, List.cons.injEq, and_true] at h
+    simp only [SwapAction.fieldsBounded] at ha hb
+  all_goals repeat first
+    | cases id_inj h.1; replace h := h.2
+    | cases word_inj ha.1 hb.1 h.1; replace h := h.2
+    | cases word_inj ha.2 hb.2 h.1; replace h := h.2
+    | cases word_inj ha hb h.1; replace h := h.2
+  all_goals
+    obtain ⟨rfl, rfl⟩ := limits_inj hn₁ hn₂ h
+    exact ⟨rfl, rfl, rfl, rfl⟩
+
 /-- The type string names the kind: two actions of one type have the same
     constructor. -/
 theorem ctorIdx_eq_of_typeHead (a₁ a₂ : Action) (h : typeHead a₁ = typeHead a₂) :
@@ -358,9 +394,19 @@ theorem ctorIdx_eq_of_typeHead (a₁ a₂ : Action) (h : typeHead a₁ = typeHea
     cases b <;> first
       | rfl
       | (exfalso; cases a <;> (try rename Effect => e; cases e) <;>
-          simp [typeHead, roomTypeHead, effectName, effectMembers, ruleMembers] at h)
+          (try rename SwapAction => w; cases w) <;>
+          simp [typeHead, roomTypeHead, swapTypeHead, effectName, effectMembers, ruleMembers] at h)
+  have swap (a : SwapAction) : ∀ b, typeHead (.swap a) = typeHead b →
+      b.ctorIdx = (Action.swap a).ctorIdx := by
+    intro b h
+    cases b <;> first
+      | rfl
+      | (rename RoomAction => a; exact (room a _ h.symm).symm)
+      | (exfalso; cases a <;> simp [typeHead, swapTypeHead] at h)
   cases a₁ <;> cases a₂ <;> first
     | rfl
+    | exact swap _ _ h.symm
+    | exact (swap _ _ h).symm
     | exact room _ _ h.symm
     | exact (room _ _ h).symm
     | simp [typeHead] at h
@@ -407,6 +453,9 @@ theorem signingInputWith_injective (hH : Hash32 H) (a₁ a₂ : Action) (s₁ s�
     obtain ⟨rfl, rfl, rfl, rfl⟩ := roomSignedFields_inj hH ha₁ ha₂ hn₁ hn₂ hstr (fun x hx y hy =>
       hcf.apply (List.mem_append_left _ (List.mem_append_right [_, _, _, _] hx))
         (List.mem_append_right _ (List.mem_append_right [_, _, _, _] hy))) hfields
+    exact ⟨rfl, rfl, rfl, rfl, rfl⟩
+  case swap.swap a b =>
+    obtain ⟨rfl, rfl, rfl, rfl⟩ := swapSignedFields_inj hH ha₁ ha₂ hn₁ hn₂ hstr hfields
     exact ⟨rfl, rfl, rfl, rfl, rfl⟩
   clear hstr
   all_goals

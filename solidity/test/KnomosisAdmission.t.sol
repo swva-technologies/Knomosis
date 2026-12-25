@@ -79,13 +79,6 @@ contract KnomosisAdmissionTest is Test {
         assertFalse(_admits(signature, cell), "off the curve");
     }
 
-    function test_a_signer_who_cannot_pay_is_refused() public view {
-        bytes memory signature = _signature(SECRET, NONCE, DEPLOYMENT);
-        assertFalse(admission.admits(
-            table, LedgerAction(FREEZE, fields, SIGNER, false, 2, SIGNER, 1, false), _approval(signature), 0,
-            _cells(_keyCell())));
-    }
-
     function test_the_signer_s_limits_hold() public view {
         Approval memory approval = _approval(_signature(SECRET, NONCE, DEPLOYMENT));
         assertTrue(_admitsAt(approval, 1, 3271), "at both limits");

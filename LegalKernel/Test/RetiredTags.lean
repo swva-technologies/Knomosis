@@ -20,19 +20,19 @@ namespace LegalKernel.Test
 
 /-- Retired `Action` tags: the dispute and fault-proof record actions,
     the separate delegated top-up, the budget refund, the L1-AMM
-    mirror, the sweep of the swap reserves and the bridge's registration of
-    a key. -/
-def retiredActionTags : List Nat := [8, 9, 10, 11, 12, 17, 18, 21, 22, 23, 24]
+    mirror, the sweep of the swap reserves, the bridge's registration of
+    a key and the swap priced one at a time. -/
+def retiredActionTags : List Nat := [8, 9, 10, 11, 12, 17, 18, 21, 22, 23, 24, 25]
 
 /-- Retired `Event` tags: the dispute and fault-proof game events, the
-    separate delegated top-up, the gas-pool claim, the L1-AMM mirror
-    and the sweep of the swap reserves. -/
-def retiredEventTags : List Nat := [5, 6, 7, 13, 14, 15, 18, 19, 21, 22]
+    separate delegated top-up, the gas-pool claim, the L1-AMM mirror,
+    the sweep of the swap reserves and the swap priced one at a time. -/
+def retiredEventTags : List Nat := [5, 6, 7, 13, 14, 15, 18, 19, 21, 22, 23]
 
 /-- The `Action` tags in use, ascending. -/
-def liveActionTags : List Nat := (List.range 33).filter (!retiredActionTags.contains ·)
+def liveActionTags : List Nat := (List.range 35).filter (!retiredActionTags.contains ·)
 
 /-- The `Event` tags in use, ascending. -/
-def liveEventTags : List Nat := (List.range 33).filter (!retiredEventTags.contains ·)
+def liveEventTags : List Nat := (List.range 35).filter (!retiredEventTags.contains ·)
 
 end LegalKernel.Test

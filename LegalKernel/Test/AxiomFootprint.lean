@@ -129,11 +129,6 @@ elab "#assert_canonical_axioms " id:ident : command => do
 
 /-! ## The user-facing L2 swap (Workstream SB) -/
 
-#assert_canonical_axioms LegalKernel.Laws.reserveSwap_no_reserve_drain
-#assert_canonical_axioms LegalKernel.Laws.reserveSwap_k_nondecreasing
-#assert_canonical_axioms LegalKernel.Laws.reserveSwap_conserves_from
-#assert_canonical_axioms LegalKernel.Laws.reserveSwap_conserves_to
-#assert_canonical_axioms LegalKernel.FaultProof.deriveReserveSwapBalances_correct
 
 /-! ## Bridge and chain-level accounting -/
 

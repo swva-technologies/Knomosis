@@ -20,6 +20,7 @@ use serde_json::{json, Value};
 use knomosis_indexer::decoder::{decode_event, DecodeError};
 use knomosis_indexer::event::Event;
 use knomosis_indexer::room::{Charter, Choice, Effect, RoomAction, VoteRule};
+use knomosis_indexer::swap::SwapAction;
 
 /// The §6.2 `Event` JSON envelope.
 #[derive(Clone, Debug, Serialize)]
@@ -239,29 +240,6 @@ fn render_event(event: &Event) -> Rendered {
             resource: None,
             payload: json!({ "actor": actor.to_string(), "amount": amount.to_string() }),
         },
-        // Workstream SB tag 23: the subject actor is the swapping
-        // USER (per Lean's `Event.actor` — trade history is keyed on
-        // the user); no single subject resource (two are touched).
-        Event::ReserveSwapExecuted {
-            from_resource,
-            to_resource,
-            user,
-            amount_in,
-            amount_out,
-            reserve_actor,
-        } => Rendered {
-            name: "reserveSwapExecuted",
-            actor: Some(user.to_string()),
-            resource: None,
-            payload: json!({
-                "fromResource": from_resource.to_string(),
-                "toResource": to_resource.to_string(),
-                "user": user.to_string(),
-                "amountIn": amount_in.to_string(),
-                "amountOut": amount_out.to_string(),
-                "reserveActor": reserve_actor.to_string(),
-            }),
-        },
         // Workstream SB tag 24: the seed leg's attribution event.
         Event::ReserveSeeded {
             resource,
@@ -299,6 +277,19 @@ fn render_event(event: &Event) -> Rendered {
                 "amount": amount.to_string(),
             }),
         },
+        Event::Swap { signer, ref action } => {
+            let mut payload = swap_action(action);
+            payload["signer"] = signer.to_string().into();
+            Rendered {
+                name: match action {
+                    SwapAction::Order { .. } => "swapOrdered",
+                    SwapAction::Settle { .. } => "swapSettled",
+                },
+                actor: Some(signer.to_string()),
+                resource: Some(action.resource().to_string()),
+                payload,
+            }
+        }
         Event::Room {
             signer,
             room,
@@ -365,6 +356,34 @@ pub(crate) fn effect(effect: &Effect) -> Value {
     }
 }
 
+/// A swap action's own payload fields.
+fn swap_action(action: &SwapAction) -> Value {
+    match action {
+        SwapAction::Order {
+            round,
+            from_resource,
+            amount,
+            min_amount_out,
+        } => json!({
+            "round": round.to_string(),
+            "fromResource": from_resource.to_string(),
+            "amount": amount.to_string(),
+            "minAmountOut": min_amount_out.to_string(),
+        }),
+        SwapAction::Settle {
+            round,
+            from_resource,
+            account,
+            amount_out,
+        } => json!({
+            "round": round.to_string(),
+            "fromResource": from_resource.to_string(),
+            "account": account.to_string(),
+            "amountOut": amount_out.to_string(),
+        }),
+    }
+}
+
 /// A room action's own payload fields.
 fn room_action(action: &RoomAction) -> Value {
     match action {
@@ -407,6 +426,7 @@ mod tests {
     use knomosis_indexer::decoder::encode_event;
     use knomosis_indexer::event::Event;
     use knomosis_indexer::room::{Charter, Choice, Effect, RoomAction, VoteRule};
+    use knomosis_indexer::swap::SwapAction;
     use serde_json::{json, Value};
 
     /// Encode an `Event`, render the bytes, and return the JSON value.
@@ -573,11 +593,6 @@ mod tests {
             ),
             (Some("1"), None, json!({"actor":"1","amount":"5"})),
             (
-                Some("7"),
-                None,
-                json!({"fromResource":"0","toResource":"1","user":"7","amountIn":"5","amountOut":"4","reserveActor":"3"}),
-            ),
-            (
                 Some("3"),
                 Some("0"),
                 json!({"resource":"0","amount":"5","reserveActor":"3","depositId":"42"}),
@@ -617,6 +632,16 @@ mod tests {
                 Some("1"),
                 Some("0"),
                 json!({"seller":"1","units":"3","amount":"5"}),
+            ),
+            (
+                Some("1"),
+                Some("0"),
+                json!({"signer":"1","round":"6","fromResource":"0","amount":"9","minAmountOut":"4"}),
+            ),
+            (
+                Some("1"),
+                Some("1"),
+                json!({"signer":"1","round":"6","fromResource":"0","account":"2","amountOut":"8"}),
             ),
         ]
     }
@@ -682,14 +707,6 @@ mod tests {
                 actor: 1,
                 amount: 5,
             },
-            Event::ReserveSwapExecuted {
-                from_resource: 0,
-                to_resource: 1,
-                user: 7,
-                amount_in: Amount::from_u64(5),
-                amount_out: Amount::from_u64(4),
-                reserve_actor: 3,
-            },
             Event::ReserveSeeded {
                 resource: 0,
                 amount: Amount::from_u64(5),
@@ -708,6 +725,24 @@ mod tests {
                 seller: 1,
                 units: 3,
                 amount: Amount::from_u64(5),
+            },
+            Event::Swap {
+                signer: 1,
+                action: SwapAction::Order {
+                    round: 6,
+                    from_resource: 0,
+                    amount: Amount::from_u64(9),
+                    min_amount_out: Amount::from_u64(4),
+                },
+            },
+            Event::Swap {
+                signer: 1,
+                action: SwapAction::Settle {
+                    round: 6,
+                    from_resource: 0,
+                    account: 2,
+                    amount_out: Amount::from_u64(8),
+                },
             },
         ])
         .collect()

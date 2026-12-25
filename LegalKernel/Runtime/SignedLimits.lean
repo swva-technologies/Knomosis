@@ -41,7 +41,7 @@ theorem charge_le_signed_max (cfg : RuntimeConfig) (es es' : ExtendedState) (idx
     es.budgets.balance st.signer + budgetCreditTo st.action st.signer ≤
       es'.budgets.balance st.signer + st.limits.maxCharge.toNat + budgetSold st.action := by
   obtain ⟨h_adm, h_apply⟩ := (runtimeStep_ok_iff ..).mp h
-  obtain ⟨_, _, h_limits, budgets, h_next, _, _, rfl⟩ :=
+  obtain ⟨_, _, h_limits, budgets, h_next, _, _, _, _, rfl⟩ :=
     apply_bridge_admissible_with_budget_eq_some_iff.mp h_apply
   have h_moves := budget_changes_only_by_grant_or_charge h_next st.signer
   simp only [limitsGate, SignedAction.toLedger, Bool.and_eq_true, decide_eq_true_eq] at h_limits

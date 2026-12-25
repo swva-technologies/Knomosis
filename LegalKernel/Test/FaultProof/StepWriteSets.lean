@@ -73,7 +73,8 @@ def probes : List CellTag :=
   , .nonce 20, .nonce 21, .registry 20, .localPolicy 20
   , .bridgeConsumed 77, .bridgePending 99
   , .budget 20
-  , .room 1, .role 1 20, .proposal 1 0, .vote 1 0 20 ]
+  , .room 1, .role 1 20, .proposal 1 0, .vote 1 0 20
+  , .swapRound 7, .swapOrder 7 0 20 ]
 
 /-- Check every probe survives one advance of `a`, and that the probe
     really is outside the declared write set. -/
@@ -424,8 +425,6 @@ def tests : List TestCase :=
         let blind : BalanceReader := fun _ _ => none
         assert (deriveTransferBalances blind 1 7 8 30 |>.isNone)
           "a blind reader must derive nothing"
-        assert (deriveReserveSwapBalances blind 1 2 7 5 4 9 |>.isNone)
-          "...on the cross-resource variant too"
         -- Half-blind: the sender opens, the receiver does not.
         let partial_ : BalanceReader := fun r a =>
           if a == 7 then some (LegalKernel.getBalance base.base r a) else none

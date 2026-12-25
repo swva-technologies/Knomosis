@@ -18,6 +18,8 @@
 //! | 9   | `WithdrawalRequested`    | `debit(sender, resource, amount)` if no `BalanceChanged`    |
 //! | 10  | `DepositCredited`        | `credit(recipient, resource, amount)` if no `BalanceChanged`|
 //! | 16, 17, 20 | budget events     | see [`crate::budget_view`]                                  |
+//! | 25 to 30    | `Room`           | see [`crate::room_view`]                                    |
+//! | 33, 34      | `Swap`           | see [`crate::swap_view`]                                    |
 //! | All other tags                 | no-op                                                |
 //!
 //! ## Atomicity
@@ -42,6 +44,7 @@ use crate::decoder::DecodeError;
 use crate::event::{ActorId, Event, ResourceId};
 use crate::event_log::put_events;
 use crate::room_view::{apply_room_event, RoomError};
+use crate::swap_view::{apply_swap_events, SwapError};
 use crate::INDEXER_IDENTIFIER;
 
 /// Indexer-level errors.
@@ -59,6 +62,9 @@ pub enum IndexerError {
     /// Room-view error (missing or corrupt record).
     #[error("room-view error: {0}")]
     Room(#[from] RoomError),
+    /// Swap-view error (missing or corrupt record).
+    #[error("swap-view error: {0}")]
+    Swap(#[from] SwapError),
     /// Cursor error (non-monotone / corrupt cell / identifier
     /// mismatch).
     #[error("cursor error: {0}")]
@@ -304,6 +310,7 @@ pub fn stage_entry(
         apply_account_event(tx, event)?;
         apply_room_event(tx, seq, event)?;
     }
+    apply_swap_events(tx, events)?;
     put_events(tx, seq, events)?;
     // Last, so nothing is staged after the advance.
     advance_cursor_in_tx(tx, seq)?;

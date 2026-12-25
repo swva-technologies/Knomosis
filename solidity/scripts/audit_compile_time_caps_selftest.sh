@@ -69,10 +69,7 @@ expect() {
 # Per-cap declaration grep (value-agnostic), reused by several tampers.
 # The GP.11.1 seed-ratio cap (`MAX_AMM_SEED_RATIO_BPS`) is included so
 # the drift / type-change / missing / duplicate tamper classes exercise
-# it too.  (Its former swap-side neighbours `AMM_SWAP_FEE_BPS` /
-# `AMM_MINIMUM_LIQUIDITY` left the bridge with the embedded L1 AMM;
-# they live on as `AmmMath` library constants, corpus-pinned rather
-# than cap-gated.)
+# it too.
 caps=(
     MAX_FEE_BPS_CAP
     LIQUITY_ORACLE_READ_GAS

@@ -35,7 +35,6 @@ solidity/
 │   └── lib/
 │       ├── ActionSignature.sol  — whether a key signed an action
 │       ├── Admission.sol        — the ledger's admission rules (mirrors Lean FaultProof/VerifierAdmission)
-│       ├── AmmMath.sol          — constant-product AMM math (prices the L2 reserveSwap)
 │       ├── BlobDomain.sol       — the points a blob's elements are values at
 │       ├── CBEDecode.sol        — CBE byte decoder (mirrors Lean)
 │       ├── CBEEncode.sol        — CBE value encoders (inverse of CBEDecode)
@@ -277,11 +276,7 @@ the self-test also confirms that the gate reads a declaration
 forge-fmt wrapped over two lines.  GP.11.1 adds the constitutional cap
 `MAX_AMM_SEED_RATIO_BPS = 8000` (the 80% cap on the deposit→AMM seed
 ratio) to the same gate, with the runtime pin
-`test/AmmStorage.t.sol::test_ammCompileTimeCaps_pinned`.  (The
-swap-side pair it originally added beside it — `AMM_SWAP_FEE_BPS` /
-`AMM_MINIMUM_LIQUIDITY` — left the bridge with the excised L1 AMM;
-the values live on as `AmmMath.SWAP_FEE_BPS` /
-`AmmMath.MINIMUM_LIQUIDITY`, corpus-pinned against the Lean side.)
+`test/AmmStorage.t.sol::test_ammCompileTimeCaps_pinned`.
 
 **GP.11.1 AMM seed configuration.**  `KnomosisBridge.sol` declares
 the immutable `ammSeedRatioBps` (the bps fraction of each pool-fee
@@ -376,7 +371,7 @@ at the last and with none shut down,
 `buyWithdrawal` and `withdrawWithProof` on both legs (the latter with 24
 siblings), and
 a plain-`depositETH` v1.0 reference row.  (The `ammSwap_*` rows left
-with the excised L1 venue; the user swap is an L2 action whose L1
+with the excised L1 venue; users swap on the L2, whose L1
 cost is the amortised per-action share, runbook §4.5.)  The suite runs under forge's
 isolated mode (`--isolate`, enforced by the make targets), so each
 `vm.snapshotGasLastCall` value is the FULL user-transaction gas
@@ -420,7 +415,8 @@ claim with one transaction.  How to operate the contracts is in
 * **`KnomosisRefuter`** opens the slots of a disputed segment and re-runs
   them (`LegalKernel/FaultProof/Refutation.lean`), with `BlobActionSource`
   for the slots, `KnomosisAdmission` for the ledger's rules and
-  `KnomosisStepVMRoot` for the state root after an action.
+  `KnomosisStepVMRoot` for the state root after an action, which calls
+  `KnomosisStepLaws` for the laws of rooms and swap rounds.
 
 ## Production deployment notes
 

@@ -6,6 +6,7 @@ pragma solidity 0.8.36;
 
 import {CBEEncode} from "../lib/CBEEncode.sol";
 import {LedgerAction} from "../lib/LedgerAction.sol";
+import {KnomosisStepLaws} from "./KnomosisStepLaws.sol";
 import {SmtMultiVerifier} from "../lib/SmtMultiVerifier.sol";
 import {StepPlan} from "../lib/StepPlan.sol";
 import {StepWrites} from "../lib/StepWrites.sol";
@@ -83,6 +84,21 @@ contract KnomosisStepVMRoot {
     ///         submitted pre-state root.
     error PreRootMismatch(bytes32 expected, bytes32 got);
 
+    /// @notice Create the contract with the laws of rooms and swap rounds.
+    constructor() {
+        assert(new KnomosisStepLaws() == laws());
+    }
+
+    /// @notice The laws of rooms and swap rounds: the first contract that this
+    ///         one created, hence at the address of its nonce 1.
+    /// @dev    Computed, because an immutable would make the deployed bytes
+    ///         differ between deployments, and proofs are about fixed bytes.
+    function laws() public view returns (KnomosisStepLaws) {
+        return KnomosisStepLaws(
+            address(uint160(uint256(keccak256(abi.encodePacked(hex"d694", address(this), hex"01")))))
+        );
+    }
+
     /* ---------------------------------------------------------- */
     /* External: assertConsistent                                 */
     /* ---------------------------------------------------------- */
@@ -112,7 +128,7 @@ contract KnomosisStepVMRoot {
     ///         the action kind alone, so degenerate values are as
     ///         informative as real ones here.  The one exception is
     ///         `enact`, whose payout writes a cell more than the zero
-    ///         buffer's charter, and is still narrower than a swap.
+    ///         buffer's charter, and is still narrower than a swap order.
     ///
     ///         Separate from `assertConsistent` because `deriveWriteSet`
     ///         takes `calldata` and a no-argument `pure` function has
@@ -177,13 +193,17 @@ contract KnomosisStepVMRoot {
     ///                     order.
     /// @param proof        their proof against `preStateRoot`.
     /// @return postStateRoot the root the merged fold reaches.
+    /// @return applies      whether the action's law applies, every field it
+    ///                      writes fits, and its signer can pay.  Where it does
+    ///                      not, the ledger refuses the action and stays at the
+    ///                      pre-state.
     function executeStepToRootMulti(
         bytes32 preStateRoot,
         LedgerAction calldata action,
         uint256 position,
         StepWrites.OpenedCell[] calldata opened,
         SmtMultiVerifier.Proof calldata proof
-    ) external pure returns (bytes32 postStateRoot) {
+    ) external view returns (bytes32 postStateRoot, bool applies) {
         // 1. The cells the step writes and then those it only reads,
         //    re-derived.  `nextWdIdPre` comes from the
         //    bundle because it names WHICH pending cell `withdraw` writes — and a lie
@@ -200,9 +220,11 @@ contract KnomosisStepVMRoot {
         // 3. One merged walk producing both roots.  Every sibling is the
         //    root of a subtree holding no opened cell, so the writes
         //    cannot move it and both sides share the proof.
+        StepPlan.Plan memory plan = StepPlan.planStep(laws(), action, position, cells, opened);
+        applies = plan.applies;
         bytes32 preRoot;
         (preRoot, postStateRoot) = SmtMultiVerifier.roots(
-            _leaves(cells, writes, opened, action, position),
+            _leaves(cells, writes, opened, action, position, plan),
             proof
         );
         if (preRoot != preStateRoot) revert PreRootMismatch(preStateRoot, preRoot);
@@ -283,11 +305,11 @@ contract KnomosisStepVMRoot {
         uint256 writes,
         StepWrites.OpenedCell[] calldata opened,
         LedgerAction calldata action,
-        uint256 position
+        uint256 position,
+        StepPlan.Plan memory plan
     ) private pure returns (SmtMultiVerifier.Cell[] memory leaves) {
         uint256 m = opened.length;
         leaves = new SmtMultiVerifier.Cell[](m);
-        StepPlan.Plan memory plan = StepPlan.planStep(action, position, cells, opened);
 
         for (uint256 i = 0; i < m; i++) {
             uint8 kind = opened[i].cellKind;
@@ -322,9 +344,8 @@ contract KnomosisStepVMRoot {
         bytes calldata actionFields = action.fields;
         uint8 kind = opened[i].cellKind;
         if (kind == StepWrites.CELL_BALANCE) {
-            uint256[4] memory balances =
-                [plan.newBal0, plan.newBal1, plan.newBal2, plan.newBal3];
-            for (uint256 j = 0; j < 4 && j + 1 < cells.length; j++) {
+            uint256[3] memory balances = [plan.newBal0, plan.newBal1, plan.newBal2];
+            for (uint256 j = 0; j < 3 && j + 1 < cells.length; j++) {
                 StepWrites.Cell memory cell = cells[j + 1];
                 if (cell.kind == kind && cell.keyA == opened[i].keyA
                     && cell.keyB == opened[i].keyB) {
@@ -332,10 +353,10 @@ contract KnomosisStepVMRoot {
                 }
             }
             // Unreachable: `_requireFrontier` admitted this cell, so it
-            // is in the frontier, and only those four are balances.
+            // is in the frontier, and only those three are balances.
             revert WriteSetMismatch(i);
         }
-        if (kind >= StepWrites.CELL_ROOM) return plan.rooms[kind - StepWrites.CELL_ROOM];
+        if (kind >= StepWrites.CELL_ROOM) return plan.records[kind - StepWrites.CELL_ROOM];
         if (kind == StepWrites.CELL_BUDGET) {
             return StepWrites.deriveBudgetCellValue(
                 StepWrites.openedValue(opened, StepWrites.CELL_BUDGET, action.signer, 0),

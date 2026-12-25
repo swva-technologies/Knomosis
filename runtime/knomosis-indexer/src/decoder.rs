@@ -37,6 +37,7 @@ use knomosis_amount::AMOUNT_BYTES;
 
 use crate::event::{Amount, EthAddress, Event};
 use crate::room::{Charter, Choice, Effect, Outcome, Proposal, Room, RoomAction, VoteRule};
+use crate::swap::{Pool, Round, RoundRecord, SwapAction};
 
 /// CBE tag byte for an unsigned integer.  Matches Lean's
 /// `Encoding.CBOR.cbeTagUint`.
@@ -391,6 +392,38 @@ impl<'a> Cursor<'a> {
             action,
         })
     }
+
+    fn read_round(&mut self) -> Result<Round, DecodeError> {
+        Ok(Round {
+            eth_reserve: self.read_amount()?,
+            bold_reserve: self.read_amount()?,
+            eth_in: self.read_amount()?,
+            bold_in: self.read_amount()?,
+        })
+    }
+
+    /// Read the fields of the swap event with this tag, 33 or 34.
+    fn read_swap_event(&mut self, tag: u64) -> Result<Event, DecodeError> {
+        let signer = self.read_uint()?;
+        let round = self.read_uint()?;
+        let from_resource = self.read_uint()?;
+        let action = if tag == 33 {
+            SwapAction::Order {
+                round,
+                from_resource,
+                amount: self.read_amount()?,
+                min_amount_out: self.read_amount()?,
+            }
+        } else {
+            SwapAction::Settle {
+                round,
+                from_resource,
+                account: self.read_uint()?,
+                amount_out: self.read_amount()?,
+            }
+        };
+        Ok(Event::Swap { signer, action })
+    }
 }
 
 /// Decode a whole buffer with `read`, refusing trailing bytes.
@@ -450,6 +483,45 @@ pub fn decode_proposal(bytes: &[u8]) -> Result<Proposal, DecodeError> {
             outcome: c.read_case(&[Outcome::Pending, Outcome::Enacted, Outcome::Cancelled])?,
         })
     })
+}
+
+/// Decode the kernel's bytes for the swap pool.
+///
+/// # Errors
+///
+/// See [`DecodeError`].
+pub fn decode_pool(bytes: &[u8]) -> Result<Pool, DecodeError> {
+    decode_all(bytes, |c| {
+        Ok(Pool {
+            number: c.read_uint()?,
+            round: c.read_round()?,
+            owed_eth: c.read_amount()?,
+            owed_bold: c.read_amount()?,
+        })
+    })
+}
+
+/// Decode the kernel's bytes for a swap round.
+///
+/// # Errors
+///
+/// See [`DecodeError`].
+pub fn decode_round(bytes: &[u8]) -> Result<RoundRecord, DecodeError> {
+    decode_all(bytes, |c| {
+        Ok(RoundRecord {
+            round: c.read_round()?,
+            orders: c.read_uint()?,
+        })
+    })
+}
+
+/// Decode the kernel's bytes for a swap order: the amount paid in.
+///
+/// # Errors
+///
+/// See [`DecodeError`].
+pub fn decode_order(bytes: &[u8]) -> Result<Amount, DecodeError> {
+    decode_all(bytes, |c| c.read_amount())
 }
 
 /// Decode an event from its CBE-encoded payload.
@@ -525,14 +597,6 @@ pub fn decode_event(payload: &[u8]) -> Result<Event, DecodeError> {
             actor: cursor.read_uint()?,
             amount: cursor.read_uint()?,
         },
-        23 => Event::ReserveSwapExecuted {
-            from_resource: cursor.read_uint()?,
-            to_resource: cursor.read_uint()?,
-            user: cursor.read_uint()?,
-            amount_in: cursor.read_amount()?,
-            amount_out: cursor.read_amount()?,
-            reserve_actor: cursor.read_uint()?,
-        },
         24 => Event::ReserveSeeded {
             resource: cursor.read_uint()?,
             amount: cursor.read_amount()?,
@@ -549,6 +613,7 @@ pub fn decode_event(payload: &[u8]) -> Result<Event, DecodeError> {
             units: cursor.read_uint()?,
             amount: cursor.read_amount()?,
         },
+        33 | 34 => cursor.read_swap_event(tag)?,
         other => return Err(DecodeError::UnknownTag { tag: other }),
     };
     // Reject trailing bytes — the encoder is supposed to produce a
@@ -671,6 +736,72 @@ fn write_room_action(out: &mut Vec<u8>, action: &RoomAction) {
         }
         RoomAction::CancelProposal { proposal } => write_uint(out, *proposal),
     }
+}
+
+fn write_round(out: &mut Vec<u8>, round: &Round) {
+    for amount in [
+        round.eth_reserve,
+        round.bold_reserve,
+        round.eth_in,
+        round.bold_in,
+    ] {
+        write_amount(out, amount);
+    }
+}
+
+fn write_swap_action(out: &mut Vec<u8>, action: &SwapAction) {
+    match *action {
+        SwapAction::Order {
+            round,
+            from_resource,
+            amount,
+            min_amount_out,
+        } => {
+            write_uint(out, round);
+            write_uint(out, from_resource);
+            write_amount(out, amount);
+            write_amount(out, min_amount_out);
+        }
+        SwapAction::Settle {
+            round,
+            from_resource,
+            account,
+            amount_out,
+        } => {
+            write_uint(out, round);
+            write_uint(out, from_resource);
+            write_uint(out, account);
+            write_amount(out, amount_out);
+        }
+    }
+}
+
+/// The kernel's bytes for the swap pool.  Inverse of [`decode_pool`].
+#[must_use]
+pub fn encode_pool(pool: &Pool) -> Vec<u8> {
+    let mut out = Vec::new();
+    write_uint(&mut out, pool.number);
+    write_round(&mut out, &pool.round);
+    write_amount(&mut out, pool.owed_eth);
+    write_amount(&mut out, pool.owed_bold);
+    out
+}
+
+/// The kernel's bytes for a swap round.  Inverse of [`decode_round`].
+#[must_use]
+pub fn encode_round(record: &RoundRecord) -> Vec<u8> {
+    let mut out = Vec::new();
+    write_round(&mut out, &record.round);
+    write_uint(&mut out, record.orders);
+    out
+}
+
+/// The kernel's bytes for a swap order.  Inverse of [`decode_order`].
+#[must_use]
+pub fn encode_order(amount: Amount) -> Vec<u8> {
+    let mut out = Vec::new();
+    write_amount(&mut out, amount);
+    out
 }
 
 /// The kernel's bytes for a room.  Inverse of [`decode_room`].
@@ -817,21 +948,6 @@ pub fn encode_event(event: &Event) -> Vec<u8> {
             write_uint(&mut out, *actor);
             write_uint(&mut out, *amount);
         }
-        Event::ReserveSwapExecuted {
-            from_resource,
-            to_resource,
-            user,
-            amount_in,
-            amount_out,
-            reserve_actor,
-        } => {
-            write_uint(&mut out, *from_resource);
-            write_uint(&mut out, *to_resource);
-            write_uint(&mut out, *user);
-            write_amount(&mut out, *amount_in);
-            write_amount(&mut out, *amount_out);
-            write_uint(&mut out, *reserve_actor);
-        }
         Event::ReserveSeeded {
             resource,
             amount,
@@ -851,6 +967,10 @@ pub fn encode_event(event: &Event) -> Vec<u8> {
             write_uint(&mut out, *signer);
             write_uint(&mut out, *room);
             write_room_action(&mut out, action);
+        }
+        Event::Swap { signer, action } => {
+            write_uint(&mut out, *signer);
+            write_swap_action(&mut out, action);
         }
         Event::PosterPaid { poster, units } => {
             write_uint(&mut out, *poster);
@@ -1062,21 +1182,6 @@ mod tests {
         assert_eq!(decode_event(&bytes).unwrap(), e);
     }
 
-    /// Workstream SB tag 23: `ReserveSwapExecuted` round-trips.
-    #[test]
-    fn round_trip_reserve_swap_executed() {
-        let e = Event::ReserveSwapExecuted {
-            from_resource: 0,
-            to_resource: 1,
-            user: 7,
-            amount_in: Amount::from_u64(500),
-            amount_out: Amount::from_u64(480),
-            reserve_actor: 3,
-        };
-        let bytes = encode_event(&e);
-        assert_eq!(decode_event(&bytes).unwrap(), e);
-    }
-
     /// Workstream SB tag 24: `ReserveSeeded` round-trips.
     #[test]
     fn round_trip_reserve_seeded() {
@@ -1088,37 +1193,6 @@ mod tests {
         };
         let bytes = encode_event(&e);
         assert_eq!(decode_event(&bytes).unwrap(), e);
-    }
-
-    /// SB tag-23 wire-layout: tag(9), fromResource(9), toResource(9),
-    /// user(9), amountIn(33), amountOut(33), reserveActor(9) — 111
-    /// bytes total; the two wei-denominated amounts ride the 33-byte
-    /// amount head, everything else the 9-byte uint head.
-    #[test]
-    fn reserve_swap_executed_byte_layout() {
-        let e = Event::ReserveSwapExecuted {
-            from_resource: 0,
-            to_resource: 1,
-            user: 7,
-            amount_in: Amount::from_u64(500),
-            amount_out: Amount::from_u64(480),
-            reserve_actor: 3,
-        };
-        let bytes = encode_event(&e);
-        assert_eq!(bytes.len(), 111);
-        // Tag head: 0x00 + 8-byte LE 23.
-        assert_eq!(bytes[0], CBE_TAG_UINT);
-        assert_eq!(&bytes[1..9], &23u64.to_le_bytes());
-        // user at 27..36 on the uint head.
-        assert_eq!(bytes[27], CBE_TAG_UINT);
-        assert_eq!(&bytes[28..36], &7u64.to_le_bytes());
-        // amountIn at 36..69 on the amount head.
-        assert_eq!(bytes[36], CBE_TAG_AMOUNT);
-        assert_eq!(&bytes[37..53], &500u128.to_le_bytes());
-        assert_eq!(&bytes[53..69], &[0u8; 16], "amount high half is zero");
-        // reserveActor at 102..111 on the uint head.
-        assert_eq!(bytes[102], CBE_TAG_UINT);
-        assert_eq!(&bytes[103..111], &3u64.to_le_bytes());
     }
 
     /// GP tag-20 wire-layout: `BudgetConsumed` has 2 fields × 9

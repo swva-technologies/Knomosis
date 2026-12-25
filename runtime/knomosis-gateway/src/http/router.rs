@@ -18,7 +18,7 @@
 //!
 //! **Surface (G1.2b → G3.3).**  The operational endpoints plus the 405 +
 //! `Allow` discipline and the `/v1` prefix, the read routes (accounts,
-//! balances, budgets, pools, rooms and proposals), `POST /v1/actions` (G2), and the
+//! balances, budgets, pools, rooms, proposals and swap rounds), `POST /v1/actions` (G2), and the
 //! `GET /v1/events` page with its `since` / `limit` / repeatable
 //! `type` query parameters (G3.3) and the live SSE stream
 //! (`GET /v1/events/stream`, G3.5).
@@ -74,6 +74,13 @@ pub enum Route {
         /// The actor id from the path.
         actor: u64,
     },
+    /// `GET /v1/actors/{actor}/orders` — an account's unpaid swap orders.
+    ActorOrders {
+        /// The actor id from the path.
+        actor: u64,
+    },
+    /// `GET /v1/swaps` — the running swap round.
+    Swaps,
     /// `GET /v1/addresses/{address}` — the account of an L1 address.
     AddressAccount {
         /// The address from the path.
@@ -297,8 +304,8 @@ pub fn apply_conditional(outcome: RouteOutcome, if_none_match: Option<&str>) -> 
 /// and `query` (the raw query string after `?`, or `""`) to a [`Route`].
 ///
 /// Surface:
-///   * `GET /healthz` / `/readyz` / `/v1/info` / `/v1/limits` → the respective route.
-///   * `GET /v1/actors/{id}[/{balances|budget}[/{resource}]]`,
+///   * `GET /healthz` / `/readyz` / `/v1/info` / `/v1/limits` / `/v1/swaps` → the respective route.
+///   * `GET /v1/actors/{id}[/{balances[/{resource}]|budget|orders}]`,
 ///     `/v1/addresses/{address}`, `/v1/rooms/{id}[/proposals/{id}]`,
 ///     `/v1/withdrawals/{id}` → the reads.
 ///   * `GET /v1/pools/{id}?resource={0|1}` → [`Route::Pool`].
@@ -316,6 +323,7 @@ pub fn route(method: &str, path: &str, query: &str) -> Route {
         "/readyz" => get_only(method, Route::Ready),
         "/v1/info" => get_only(method, Route::Info),
         "/v1/limits" => get_only(method, Route::Limits),
+        "/v1/swaps" => get_only(method, Route::Swaps),
         "/v1/actions" => post_only(method, Route::SubmitAction),
         "/v1/events" => route_v1_events(method, query),
         "/v1/events/stream" => route_v1_event_stream(method, query),
@@ -328,7 +336,8 @@ pub fn route(method: &str, path: &str, query: &str) -> Route {
 }
 
 /// Parse the read paths that name records: accounts, balances, budgets,
-/// rooms, proposals and withdrawals.  `None` where the path has none of their shapes
+/// orders, rooms, proposals and withdrawals.  `None` where the path has none
+/// of their shapes
 /// (→ 404); a method other than `GET` is a 405 and a malformed id a 400.
 fn route_v1_records(method: &str, path: &str) -> Option<Route> {
     let segs: Vec<&str> = path
@@ -346,6 +355,7 @@ fn route_v1_records(method: &str, path: &str) -> Option<Route> {
             Ok(Route::ActorBalance { actor, resource })
         }),
         ["actors", actor, "budget"] => id("actor", actor).map(|actor| Route::ActorBudget { actor }),
+        ["actors", actor, "orders"] => id("actor", actor).map(|actor| Route::ActorOrders { actor }),
         ["addresses", address] => parse_address(address)
             .map(|address| Route::AddressAccount { address })
             .ok_or_else(|| format!("invalid address {address:?}")),
@@ -544,11 +554,16 @@ mod tests {
         assert_eq!(r("GET", "/readyz"), Route::Ready);
         assert_eq!(r("GET", "/v1/info"), Route::Info);
         assert_eq!(r("GET", "/v1/limits"), Route::Limits);
+        assert_eq!(r("GET", "/v1/swaps"), Route::Swaps);
     }
 
     #[test]
     fn record_routes() {
         assert_eq!(r("GET", "/v1/actors/7"), Route::ActorAccount { actor: 7 });
+        assert_eq!(
+            r("GET", "/v1/actors/7/orders"),
+            Route::ActorOrders { actor: 7 }
+        );
         let address = "/v1/addresses/0x7E5f4552091A69125d5DfCb7b8C2659029395Bdf";
         let Route::AddressAccount { address: parsed } = r("GET", address) else {
             panic!("no address route");

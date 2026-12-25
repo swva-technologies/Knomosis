@@ -462,14 +462,14 @@ def writeSetGoldens : List Test.Bridge.CrossCheck.Json :=
     , .withdraw 1 signer 5 LegalKernel.Bridge.EthAddress.zero 2
     , .declareLocalPolicy Authority.LocalPolicy.empty, .revokeLocalPolicy
     , .depositWithFee 8 5 1 4 1, .topUpActionBudget 8 2
-    , .reserveSwap 1 2 signer 5 4 3
     , .room (.openRoom 5 signer 8 charterHash .zero rule rule), .room (.setRole 5 8 true)
     , .room (.propose 5 6 (.officers 8 signer)), .room (.castVote 5 6 .approve)
     , .room (.cancelProposal 5 6)
       -- What an enactment writes depends on the effect it names.
     , .room (.enact 5 6 (.charter charterHash .zero rule rule))
     , .room (.enact 5 6 (.officers 8 signer)), .room (.enact 5 6 (.payout 1 8 30))
-    , .sellBudget 2 ]
+    , .sellBudget 2
+    , .swap (.order 5 0 30 1), .swap (.settle 5 1 8 30) ]
   probes.map (fun action =>
     let poster : ActorId := 6
     let st : LedgerAction := ⟨action, signer, .signed 0 .empty { charge := 1, poster, pay := 1 }⟩
@@ -509,7 +509,8 @@ def absentValueProbeTags : List CellTag :=
   [ .balance 1 7, .nonce 7, .registry 7, .localPolicy 7
   , .bridgeConsumed 3, .bridgePending 4, .bridgeNextWdId
   , .budget 7
-  , .room 1, .role 1 7, .proposal 1 0, .vote 1 0 7 ]
+  , .room 1, .role 1 7, .proposal 1 0, .vote 1 0 7
+  , .swapPool, .swapRound 1, .swapOrder 1 0 7 ]
 
 /-- The canonical absent bytes for every cell kind. -/
 def absentValueGoldens : List Test.Bridge.CrossCheck.Json :=
@@ -565,8 +566,6 @@ def tests : List Test.TestCase :=
     , body := do
         let header : Test.Bridge.CrossCheck.Json := .obj
           [ ("isKeccak256Linked", .bool LegalKernel.Bridge.isKeccak256Linked)
-            -- The one swap-fee constant the L1's `AmmMath` must share.
-          , ("reserveSwapFeeBps", .num Bridge.AmmMath.swapFeeBps)
           , ("cbeEncoderGoldens", .arr cbeEncoderGoldens)
           , ("cbeEncoderGoldensCount", .num cbeEncoderGoldens.length)
           , ("uniformWriteGoldens", .arr uniformWriteGoldens)

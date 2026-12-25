@@ -43,6 +43,7 @@ import LegalKernel.Authority.LocalPolicy
 import LegalKernel.Bridge.AddressBook
 import LegalKernel.Bridge.State
 import LegalKernel.Governance.Action
+import LegalKernel.Swaps.Action
 
 namespace LegalKernel
 namespace Events
@@ -151,21 +152,6 @@ inductive Event
       it signed.  An actor's budget is what was bought for it and paid to
       it, minus what it was charged and what it sold.  Frozen index 20. -/
   | budgetConsumed         (actor : ActorId) (amount : Nat)
-  /-- An `Action.reserveSwap` was applied (Workstream SB): `user`
-      swapped `amountIn` of `fromResource` for `amountOut` of
-      `toResource` against `reserveActor`'s live balances, priced
-      in-kernel by `Bridge.AmmMath.getAmountOut` at the fixed
-      `AmmMath.swapFeeBps`.  `amountOut` is the COMPUTED quote (the
-      value actually credited), not the action's `minAmountOut`
-      floor.  Indexers consume this event to maintain the L2 AMM
-      reserve views and per-user trade history; unlike the
-      bridge-attested `ammSwapExecuted` (21), this event has a user
-      party and its amounts were derived by the kernel, not attested.
-      Frozen index 23. -/
-  | reserveSwapExecuted    (fromResource toResource : ResourceId)
-                            (user : ActorId)
-                            (amountIn amountOut : Amount)
-                            (reserveActor : ActorId)
   /-- The AMM reserve was seeded from a deposit's fee split
       (Workstream SB): the `depositWithFee` seed leg credited
       `reserveActor` by `amount` at `resource`, attributable to the
@@ -188,6 +174,9 @@ inductive Event
   /-- `seller` gave up `units` of its action budget, and the gas pool paid
       it `amount` wei for them.  Frozen index 32. -/
   | budgetSold             (seller : ActorId) (units : Nat) (amount : Amount)
+  /-- `signer` ordered a swap, or had an order paid.  Frozen indices 33
+      and 34. -/
+  | swap                   (signer : ActorId) (action : Swaps.SwapAction)
   deriving Repr, DecidableEq
 
 /-! ## §8.9.1.bis Event constructor-index projection (AR.6)
@@ -225,11 +214,12 @@ above):
   20 — `budgetConsumed`          (Workstream GP / GP.6.4)
   21 — RETIRED (`ammSwapExecuted`; the excised L1-AMM mirror — never reuse)
   22 — RETIRED (`ammReservesReclaimed`; never reuse)
-  23 — `reserveSwapExecuted`     (Workstream SB)
+  23 — RETIRED (`reserveSwapExecuted`; never reuse)
   24 — `reserveSeeded`           (Workstream SB)
   25 to 30 — `room`: opened, role set, proposed, voted, cancelled, enacted
   31 — `posterPaid`
   32 — `budgetSold`
+  33, 34 — `swap`: ordered, settled
 
 The regression-tier pins live in `LegalKernel/Test/Events/Types.lean`. -/
 
@@ -250,11 +240,11 @@ def Event.tag : Event → Nat
   | .depositWithFeeCredited _ _ _ _ _ => 16
   | .actionBudgetTopUp    _ _ _ _     => 17
   | .budgetConsumed       _ _         => 20
-  | .reserveSwapExecuted  _ _ _ _ _ _ => 23
   | .reserveSeeded        _ _ _ _    => 24
   | .room                 _ a        => a.tag - 1
   | .posterPaid           _ _        => 31
   | .budgetSold           _ _ _      => 32
+  | .swap                 _ a        => a.tag
 
 /-! ## Convenience predicates -/
 
@@ -288,12 +278,9 @@ def Event.actor : Event → Option ActorId
   | .actionBudgetTopUp a _ _ _        => some a
   -- GP.6.4: the actor whose budget was debited.
   | .budgetConsumed a _                             => some a
-  -- Workstream SB: the swapping USER (indexers key trade history on
-  -- the user; the reserve legs surface via `balanceChanged`).
-  | .reserveSwapExecuted _ _ user _ _ _             => some user
   -- Workstream SB: the reserve actor credited by the seed leg.
   | .reserveSeeded _ _ ra _                         => some ra
-  | .room signer _                                  => some signer
+  | .room signer _ | .swap signer _                 => some signer
   | .posterPaid a _ | .budgetSold a _ _             => some a
 
 /-- The resource that this event affects, if any. -/
@@ -305,6 +292,7 @@ def Event.resource : Event → Option ResourceId
   | .depositWithFeeCredited _ _ _ _ _ => some 0
   | .actionBudgetTopUp _ _ _ _     => some 0
   | .budgetSold _ _ _              => some 0
+  | .swap signer a                 => some (a.payment signer).1
   | .reserveSeeded r _ _ _         => some r
   | _                              => none
 

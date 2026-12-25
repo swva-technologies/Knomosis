@@ -450,8 +450,8 @@ theorem bridgeConserves_step_of_bridgeBacked
   neutral lemma; a deposit, a deposit with fee and a withdrawal for
   the backed one.
 - **Consumer.**  CB.3.
-- **Notes.**  The neutral class is transfer, reserveSwap,
-  reclaimAmmReserves, freeze, the identity, policy, dispute and
+- **Notes.**  The neutral class is transfer, the swap actions,
+  freeze, the identity, policy, dispute and
   fault-proof metadata actions, top-ups and refunds; the backed class
   is deposit, depositWithFee and withdraw.  `supplyClass_unbacked_iff`
   ties the class to the table check so CB.2 and CB.3 speak of one set.

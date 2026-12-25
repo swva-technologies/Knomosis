@@ -35,13 +35,6 @@
 #
 #   MAX_AMM_SEED_RATIO_BPS = 8000 (uint16; 80% max pool->AMM seed ratio)
 #
-# The swap-side pair that used to sit beside it (AMM_SWAP_FEE_BPS,
-# AMM_MINIMUM_LIQUIDITY) left the bridge with the embedded L1 AMM under
-# the one-AMM L2-primary topology; the values live on as the AmmMath
-# library constants (`AmmMath.SWAP_FEE_BPS`, `AmmMath.MINIMUM_LIQUIDITY`)
-# the L2 kernel prices `Laws.reserveSwap` by, corpus-pinned against the
-# Lean `swapFeeBps` rather than grep-pinned here.
-#
 # Changing any of these values is a Genesis-Plan §13.6 amendment and
 # triggers the two-reviewer rule.  This gate is the fast tripwire that
 # fails loudly if a value drifts in source WITHOUT that process — a
