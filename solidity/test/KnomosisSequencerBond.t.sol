@@ -4,7 +4,7 @@
 //  Copyright (C) 2026  Adam Hall
 pragma solidity 0.8.36;
 
-import {Test} from "forge-std/Test.sol";
+
 import {Vm} from "forge-std/Vm.sol";
 
 import {KnomosisInbox} from "src/contracts/KnomosisInbox.sol";
@@ -12,11 +12,12 @@ import {KnomosisSequencerBond} from "src/contracts/KnomosisSequencerBond.sol";
 import {ISequencerSeats} from "src/interfaces/ISequencerSeats.sol";
 import {CalldataActionSource} from "./BlobActionSource.t.sol";
 import {OpenChain} from "./utils/OpenChain.sol";
+import {RefundAssert} from "./utils/RefundAssert.sol";
 
 /// @title KnomosisSequencerBondTest
 /// @notice Seats, the turns they are drawn for, and what a broken promise
 ///         costs, beside the inbox that asks who may post.
-contract KnomosisSequencerBondTest is Test {
+contract KnomosisSequencerBondTest is RefundAssert {
     uint256 internal constant BOND = 4 ether;
     uint256 internal constant PERIOD = 1800;
     uint256 internal constant TURN = 120;
@@ -275,6 +276,38 @@ contract KnomosisSequencerBondTest is Test {
         assertEq(alice.balance, 96 ether);
         assertEq(address(bond).balance, BOND);
         assertEq(_enter(bob, 0), 0);
+    }
+
+    /// Whether most of its gas goes into data or into work.
+    function test_an_accuser_gets_its_gas_back() public {
+        _aliceAlone();
+        uint256 seated = vm.snapshotState();
+        _post();
+        _closed();
+        KnomosisSequencerBond.Promise memory p = _promise(3, 2);
+        p.first = 4;
+        _assertRefunded(p);
+        vm.revertToState(seated);
+        _closed();
+        delete record;
+        delete data;
+        _assertRefunded(_promise(0, 1));
+    }
+
+    function _assertRefunded(KnomosisSequencerBond.Promise memory p) internal {
+        bytes memory signature = _signed(aliceKey, p);
+        bytes memory held = record;
+        bytes memory opening = data;
+        uint256 length = abi.encodeCall(bond.slash, (p, signature, held, opening)).length;
+        vm.fee(100 gwei);
+        address carol = address(0xCA501);
+        vm.deal(carol, 1 ether);
+        vm.prank(carol);
+        uint256 used = gasleft();
+        bond.slash(p, signature, held, opening);
+        used -= gasleft();
+        assertRefunded(carol.balance - 1 ether, used, length, 100 gwei);
+        assertEq(address(bond).balance + carol.balance, BOND + 1 ether, "the rest stays");
     }
 
     function slashAgain(KnomosisSequencerBond.Promise memory p) external {

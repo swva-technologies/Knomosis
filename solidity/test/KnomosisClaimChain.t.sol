@@ -7,10 +7,11 @@ pragma solidity 0.8.36;
 import {KnomosisClaimChain} from "src/contracts/KnomosisClaimChain.sol";
 import {ElementOpening} from "src/lib/ElementOpening.sol";
 import {ClaimTestBase, TestRefuter} from "./utils/ClaimTestBase.sol";
+import {RefundAssert} from "./utils/RefundAssert.sol";
 
 /// @title KnomosisClaimChainTest
 /// @notice The rules of `LegalKernel/FaultProof/ClaimChain.lean`, one by one.
-contract KnomosisClaimChainTest is ClaimTestBase {
+contract KnomosisClaimChainTest is ClaimTestBase, RefundAssert {
     // ------------------------------------------------------------ The start
 
     function test_genesis_has_to_be_a_node() public {
@@ -368,6 +369,34 @@ contract KnomosisClaimChainTest is ClaimTestBase {
         assertEq(address(chain).balance, BOND, "the money stays");
         _expect(KnomosisClaimChain.NoSuchClaim.selector);
         chain.refute(k, _seg(0, 0), "", post, "");
+    }
+
+    function test_a_refuter_gets_its_gas_back() public {
+        KnomosisClaimChain.Claim memory k = _false(0, 5);
+        bytes memory post = _open(k, 0);
+        uint256 length = abi.encodeCall(chain.refute, (k, _seg(0, 0), "", post, "")).length;
+        vm.fee(100 gwei);
+        address carol = address(0xCA501);
+        vm.deal(carol, 1 ether);
+        vm.prank(carol);
+        uint256 used = gasleft();
+        chain.refute(k, _seg(0, 0), "", post, "");
+        used -= gasleft();
+        assertRefunded(carol.balance - 1 ether, used, length, 100 gwei);
+        assertEq(address(chain).balance + carol.balance, BOND + 1 ether, "the rest stays");
+    }
+
+    function test_a_refund_is_at_most_the_bond() public {
+        KnomosisClaimChain.Claim memory k = _false(0, 5);
+        _lock(alice);
+        bytes memory post = _open(k, 0);
+        vm.fee(1 ether);
+        address carol = address(0xCA501);
+        vm.deal(carol, 1 ether);
+        vm.prank(carol);
+        chain.refute(k, _seg(0, 0), "", post, "");
+        assertEq(carol.balance, BOND + 1 ether);
+        assertEq(address(chain).balance, BOND, "the other bond is whole");
     }
 
     function test_a_false_root_is_refuted_from_the_segment_before() public {

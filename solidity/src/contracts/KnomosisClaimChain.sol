@@ -11,13 +11,15 @@ import {BlobDomain} from "../lib/BlobDomain.sol";
 import {ClaimClock} from "../lib/ClaimClock.sol";
 import {ElementOpening} from "../lib/ElementOpening.sol";
 import {L1Root} from "../lib/L1Root.sol";
+import {Refund} from "../lib/Refund.sol";
 
 /// @title KnomosisClaimChain
 /// @notice How state roots become final.  Anybody may claim the roots of a
 ///         period under a bond, and anybody may delete a false claim with one
-///         transaction, which burns the bond and every claim under it.  A
-///         period settles by a claim that has stood seven days, starts from
-///         the root before it and has no living rival
+///         transaction, which burns the bond and every claim under it and
+///         gets back its gas and no more.  A period settles by a claim that
+///         has stood seven days, starts from the root before it and has no
+///         living rival
 ///         (`docs/planning/refutation_protocol_design.md`).
 /// @dev    The state machine is `LegalKernel/FaultProof/ClaimChain.lean`, and
 ///         `ClaimChainProofs.lean` has what is proved of it.  Every block here
@@ -112,6 +114,9 @@ contract KnomosisClaimChain is IKnomosisClaimChain {
     ///      60 full turns, and come in two transactions, as one takes six.
     uint256 private constant CLAIM_BLOBS = 12;
 
+    /// @dev The most bytes of a refutation: what the nodes of L1 pass on.
+    uint256 private constant REFUTATION_BYTES = 131_072;
+
     /// @dev What a claim has where its blobs hold no root.
     bytes32 private constant NONE = bytes32(type(uint256).max);
 
@@ -161,6 +166,16 @@ contract KnomosisClaimChain is IKnomosisClaimChain {
     modifier whileOpen() {
         if (closed != 0) revert IsClosed();
         _;
+    }
+
+    /// @dev Burn a bond and pay the caller its gas out of it.
+    modifier burns(uint256 bond) {
+        uint256 before = gasleft();
+        _;
+        // What the refund leaves stays here, and nobody can take it out.
+        delete bonds[bond];
+        emit BondBurned(bond);
+        Refund.pay(before, BOND, REFUTATION_BYTES);
     }
 
     // ---------------------------------------------------------------- Bonds
@@ -250,7 +265,7 @@ contract KnomosisClaimChain is IKnomosisClaimChain {
         bytes calldata pre,
         bytes calldata post,
         bytes calldata witness
-    ) external {
+    ) external burns(k.bond) {
         _complete(k);
         if (k.period < marker) revert TooLate();
         bytes32 rootAfter = _rootAfter(k.blobs, _place(k.period, s), post);
@@ -268,7 +283,6 @@ contract KnomosisClaimChain is IKnomosisClaimChain {
                     )
             ) revert NothingShown();
         }
-        _burn(k.bond);
     }
 
     /// @notice Show against a claim another one with the same start and another
@@ -312,10 +326,9 @@ contract KnomosisClaimChain is IKnomosisClaimChain {
 
     /// @notice Burn the bond of a claim that starts from another root than the
     ///         one that settled before its period.
-    function burnStart(Claim calldata k) external {
+    function burnStart(Claim calldata k) external burns(k.bond) {
         _known(k);
         if (k.start == _rootBefore(k.period)) revert NothingShown();
-        _burn(k.bond);
     }
 
     /// @notice Burn the bond of a claim that has another root than the one its
@@ -327,14 +340,13 @@ contract KnomosisClaimChain is IKnomosisClaimChain {
         bytes calldata opening,
         bytes32[] calldata settledBlobs,
         bytes calldata settledOpening
-    ) external {
+    ) external burns(k.bond) {
         _complete(k);
         if (keccak256(abi.encodePacked(settledBlobs)) != _record(k.period).blobs) {
             revert NothingShown();
         }
         uint256 place = _place(k.period, s);
         if (_rootAfter(k.blobs, place, opening) == _rootAfter(settledBlobs, place, settledOpening)) revert NothingShown();
-        _burn(k.bond);
     }
 
     // ------------------------------------------------------------ Settlement
@@ -492,12 +504,6 @@ contract KnomosisClaimChain is IKnomosisClaimChain {
         Bond storage b = bonds[k.bond];
         if (b.claimed <= k.period) b.claimed = uint64(k.period + 1);
         emit Claimed(k.bond, k.period, k);
-    }
-
-    /// @dev The money stays here and nobody can take it out.
-    function _burn(uint256 bond) private {
-        delete bonds[bond];
-        emit BondBurned(bond);
     }
 
     function _settle(bytes32 root, bytes32 blobs) private {

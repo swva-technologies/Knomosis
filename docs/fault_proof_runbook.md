@@ -124,7 +124,13 @@ before it is sent, and gets a higher fee while it is not included.  Without
 
 - **The key** belongs to this program alone, or their transactions take each
   other's place.  It needs ether for gas: a refutation takes up to 16.8
-  million.  L1 does not pay the gas back yet (plan unit DG.6).
+  million.
+- **The refund.**  `refute`, `burnStart` and `burnSettled` pay the caller its
+  gas out of the bond they burn: what the call used and its data, at the
+  block's base fee plus 2 gwei, and at most the bond of 17 ETH.  That covers a
+  refutation of 16.8 million gas up to a base fee of 1,011 gwei.  A tip above
+  2 gwei is the watcher's own cost, and so is a refutation that comes second.
+  `slash` on `KnomosisSequencerBond` pays by the same rule out of 4 ETH.
 - **`--claim`** needs a bond (§5).  Without it the watcher refutes, and leaves
   claiming to others.
 - **`--private-rpc`** is a block builder's private endpoint.  A refutation
