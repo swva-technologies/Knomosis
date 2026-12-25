@@ -7,10 +7,10 @@
 #  This is free software, and you are welcome to redistribute it
 #  under certain conditions. See: https://github.com/swva-technologies/Knomosis/blob/main/LICENSE
 #
-# Turn the runtime bytes of `KnomosisStepVMRoot`, as the release build of
-# `solidity/` makes them, into the program that the proofs are about.
+# Turn the runtime bytes of the contracts that the proofs are about, as the
+# release build of `solidity/` makes them, into programs.
 #
-# `lift.py` proposes the program and a certificate for it, and Lean's kernel
+# `lift.py` proposes each program and a certificate for it, and Lean's kernel
 # checks the certificate against the bytes when `lake build` runs: neither
 # this script nor `lift.py` is trusted to get it right.  What it writes, under
 # `Knomosis/Lift/`, is not committed.
@@ -21,13 +21,14 @@
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")"
 
-contract=KnomosisStepVMRoot
 work=.lake/lift
-out=Knomosis/Lift/$contract
-mkdir -p "$work" "$out"
+mkdir -p "$work"
 
 (cd ../solidity && forge build --skip test script)
-digest=$(python3 -I - "../solidity/out/$contract.sol/$contract.json" "$work/$contract.hex" <<'PY'
+for contract in KnomosisStepVMRoot KnomosisStepLaws; do
+    out=Knomosis/Lift/$contract
+    mkdir -p "$out"
+    digest=$(python3 -I - "../solidity/out/$contract.sol/$contract.json" "$work/$contract.hex" <<'PY'
 import hashlib
 import json
 import sys
@@ -43,9 +44,10 @@ with open(target, "w", encoding="utf-8") as file:
     file.write(code.hex())
 print(hashlib.sha256(code).hexdigest())
 PY
-)
-python3 -B .lake/packages/blanc/scripts/lift/lift.py \
-    --hex "$work/$contract.hex" --sha256 "$digest" \
-    --namespace "Knomosis.Lift.$contract" \
-    --cert-out "$out/Cert.lean" --check-out "$out/Check.lean" --report-dir "$work"
-echo "lift: $contract, $(($(stat -c %s "$work/$contract.hex") / 2)) bytes, sha256 $digest"
+    )
+    python3 -B .lake/packages/blanc/scripts/lift/lift.py \
+        --hex "$work/$contract.hex" --sha256 "$digest" \
+        --namespace "Knomosis.Lift.$contract" \
+        --cert-out "$out/Cert.lean" --check-out "$out/Check.lean" --report-dir "$work"
+    echo "lift: $contract, $(($(stat -c %s "$work/$contract.hex") / 2)) bytes, sha256 $digest"
+done
