@@ -12,12 +12,14 @@
 
 use std::sync::LazyLock;
 
+use serde_json::json;
+
 use crate::abi::{bytes, tuple, words, Part};
 use crate::inbox::{
     address, address_word, call_data, keccak, number, view, view_bytes, word, Address, Inbox, Word,
     CLOSING_BLOCKS, PERIOD_TURNS, TURN_BLOCKS,
 };
-use crate::rpc::L1Error;
+use crate::rpc::{self, shown, L1Error};
 
 /// A period's blocks (`ClaimClock.PERIOD_BLOCKS`).
 pub const PERIOD_BLOCKS: u64 = PERIOD_TURNS * TURN_BLOCKS;
@@ -264,6 +266,15 @@ pub(crate) fn advance(turn: u64, segment: u32, pre: Word, to: u32, witness: &[u8
     )
 }
 
+/// A claim as it was made.
+pub(crate) struct Made {
+    /// The block it is in.
+    pub(crate) block: u64,
+    /// The transaction it was made with.
+    pub(crate) transaction: Word,
+    pub(crate) claim: Claim,
+}
+
 /// The contract, and the inbox that names it.
 #[derive(Clone, Debug)]
 pub struct ClaimChain {
@@ -344,14 +355,33 @@ impl ClaimChain {
         Ok(self.inbox.rpc.eth_call(&self.address, &data)? == word(1))
     }
 
-    /// The claims made in some blocks, each with its block.
-    pub(crate) fn claims(&self, first: u64, last: u64) -> Result<Vec<(u64, Claim)>, L1Error> {
+    /// The claims made in some blocks.
+    pub(crate) fn claims(&self, first: u64, last: u64) -> Result<Vec<Made>, L1Error> {
         let inbox = &self.inbox;
         let blocks = inbox.start + first..=inbox.start + last;
         let read = |log: &_, topics: &[Word], data: &[u8]| {
-            Some((inbox.block_of(log)?, Claim::decode(topics, data)?))
+            Some(Made {
+                block: inbox.block_of(log)?,
+                transaction: rpc::bytes(&log["transactionHash"])?.try_into().ok()?,
+                claim: Claim::decode(topics, data)?,
+            })
         };
         inbox.rpc.logs(&self.address, &[&[*CLAIMED]], blocks, read)
+    }
+
+    /// The hashes of the blobs that came with a transaction.
+    pub(crate) fn blobs_with(&self, transaction: &Word) -> Result<Vec<Word>, L1Error> {
+        let asked = json!([shown(transaction)]);
+        let answer = self.inbox.rpc.call("eth_getTransactionByHash", &asked)?;
+        // Only a transaction with blobs has the list.
+        let hashes = answer["blobVersionedHashes"]
+            .as_array()
+            .into_iter()
+            .flatten();
+        hashes
+            .map(|hash| rpc::bytes(hash)?.try_into().ok())
+            .collect::<Option<_>>()
+            .ok_or(L1Error::Answer("a transaction's blobs"))
     }
 
     /// The bonds of the rivals that count against a claim.

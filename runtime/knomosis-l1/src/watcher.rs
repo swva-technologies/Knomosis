@@ -198,8 +198,6 @@ enum Due {
 /// A claim that L1 has finalised.
 struct Seen {
     claim: Claim,
-    /// The block of each of its blobs.
-    blocks: Vec<u64>,
     /// Whether its blobs were read.
     judged: bool,
     /// The first segment with a false root, if they have one.
@@ -292,6 +290,7 @@ impl Watcher {
             // A claim comes after its period, and older ones have settled.
             read: marker * PERIOD_BLOCKS,
             claims: BTreeMap::new(),
+            blobs: BTreeMap::new(),
             truths: BTreeMap::new(),
         };
         loop {
@@ -312,6 +311,10 @@ struct Session<'a> {
     read: u64,
     /// The claims by period and bond.
     claims: BTreeMap<(u64, u64), Seen>,
+    /// The last block that each of their blobs came with.  A claim may have
+    /// the blobs of an earlier one, or bring the same ones again after beacon
+    /// nodes have dropped those.
+    blobs: BTreeMap<Word, u64>,
     truths: BTreeMap<u64, Truth>,
 }
 
@@ -367,23 +370,15 @@ impl Session<'_> {
     fn read_claims(&mut self, finalised: u64) -> Result<(), L1Error> {
         while self.read <= finalised {
             let last = finalised.min(self.read + PERIOD_BLOCKS - 1);
-            for (block, claim) in self.watcher.chain.claims(self.read, last)? {
-                // A blob came with the first claim that has it.
-                let known = |hash: &Word| {
-                    let mut others = self.claims.values();
-                    others.find_map(|seen| {
-                        let at = seen.claim.blobs.iter().position(|other| other == hash)?;
-                        Some(seen.blocks[at])
-                    })
-                };
-                let blocks = claim.blobs.iter();
-                let blocks = blocks.map(|hash| known(hash).unwrap_or(block)).collect();
+            for made in self.watcher.chain.claims(self.read, last)? {
+                for blob in self.watcher.chain.blobs_with(&made.transaction)? {
+                    self.blobs.insert(blob, made.block);
+                }
                 let seen = Seen {
-                    blocks,
                     judged: false,
                     first_false: None,
                     told: false,
-                    claim,
+                    claim: made.claim,
                 };
                 let key = (seen.claim.period, seen.claim.bond);
                 self.claims.insert(key, seen);
@@ -447,9 +442,11 @@ impl Session<'_> {
 
     /// One of the blobs of a claim.
     fn blob(&self, key: (u64, u64), blob: usize) -> Result<BlobProver, L1Error> {
-        let seen = &self.claims[&key];
-        let root = self.watcher.chain.inbox.beacon_root(seen.blocks[blob])?;
-        self.watcher.beacon.blob(&root, &seen.claim.blobs[blob])
+        let hash = &self.claims[&key].claim.blobs[blob];
+        let block = self.blobs.get(hash);
+        let block = block.ok_or(L1Error::Answer("the claim that a blob came with"))?;
+        let root = self.watcher.chain.inbox.beacon_root(*block)?;
+        self.watcher.beacon.blob(&root, hash)
     }
 
     /// The opening of the root that a claim has after a segment, or `None` if
@@ -493,7 +490,7 @@ impl Session<'_> {
             Falsehood::After(at) => self.refutation(key, at)?,
         };
         if let Some(ready) = ready {
-            return Ok(!self.watcher.send(ready, head)?);
+            return Ok(!self.watcher.send(ready, &[], head)?);
         }
         tracing::error!(period, bond, "L1 takes nothing against a false claim");
         Ok(false)
@@ -617,7 +614,7 @@ impl Session<'_> {
         let recent = chain.claims(self.read, head)?;
         for period in marker..ready {
             if self.claims.contains_key(&(period, bond))
-                || recent.iter().any(|(_, claim)| claim.period == period)
+                || recent.iter().any(|made| made.claim.period == period)
                 || !chain.has_batch(period)?
                 || !chain.is_claimable(period, head)?
             {
@@ -641,7 +638,7 @@ impl Session<'_> {
                 data,
                 gas: CLAIM_GAS,
             };
-            if !self.watcher.send_blobs(ready, &blobs, head)? {
+            if !self.watcher.send(ready, &blobs, head)? {
                 return Ok(true);
             }
         }
@@ -686,24 +683,9 @@ impl Watcher {
         }))
     }
 
-    /// Send a call that L1 would take, and return whether it has landed.  If it
-    /// has and the call is still due, it failed, and is sent again next time.
-    fn send(&mut self, ready: Ready, head: u64) -> Result<bool, SendError> {
-        let landed = self.send_blobs(ready, &[], head)?;
-        if let Some(party) = self.party.as_mut().filter(|_| landed) {
-            party.sender.forget();
-            party.sent = None;
-        }
-        Ok(landed)
-    }
-
-    /// Send a call unless it has landed, and return whether it has.
-    fn send_blobs(
-        &mut self,
-        ready: Ready,
-        blobs: &[BlobProver],
-        head: u64,
-    ) -> Result<bool, SendError> {
+    /// Send a call unless it has landed, and return whether it has.  If it has
+    /// and is still due, it failed, and is sent again next time.
+    fn send(&mut self, ready: Ready, blobs: &[BlobProver], head: u64) -> Result<bool, SendError> {
         let Some(party) = &mut self.party else {
             return Ok(true);
         };
@@ -723,9 +705,14 @@ impl Watcher {
             blobs,
         };
         let doublings = doublings.try_into().unwrap_or(0);
-        party
+        let landed = party
             .sender
-            .send(&self.chain.inbox, private, call, doublings)
+            .send(&self.chain.inbox, private, call, doublings)?;
+        if landed {
+            party.sender.forget();
+            party.sent = None;
+        }
+        Ok(landed)
     }
 
     /// Send a call if L1 would take it, and say whether it is under way.
@@ -737,7 +724,7 @@ impl Watcher {
         head: u64,
     ) -> Result<bool, WatchError> {
         match self.ready(due, to, data)? {
-            Some(ready) => Ok(!self.send(ready, head)?),
+            Some(ready) => Ok(!self.send(ready, &[], head)?),
             None => Ok(false),
         }
     }
