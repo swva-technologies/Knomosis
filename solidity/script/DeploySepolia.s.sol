@@ -8,7 +8,6 @@ import {Script} from "forge-std/Script.sol";
 import {VmSafe} from "forge-std/Vm.sol";
 import {console2 as console} from "forge-std/console2.sol";
 
-import {KnomosisIdentityRegistry} from "src/contracts/KnomosisIdentityRegistry.sol";
 import {KnomosisBridge} from "src/contracts/KnomosisBridge.sol";
 import {KnomosisDisputeVerifier} from "src/contracts/KnomosisDisputeVerifier.sol";
 import {KnomosisSequencerBond} from "src/contracts/KnomosisSequencerBond.sol";
@@ -63,7 +62,7 @@ import {PolicyTableChecker} from "./PolicyTableChecker.sol";
 ///         each address to a specific broadcaster nonce; nothing may deploy
 ///         between a prediction and the matching `new`):
 ///           Cluster A (bridge core; a 3-way immutable cycle broken by
-///           prediction): IdentityRegistry, Bridge, DisputeVerifier(v1),
+///           prediction): Bridge, DisputeVerifier(v1),
 ///           SequencerStake, [AmmDisasterRecoveryMultisig only when a
 ///           FUNCTIONAL AMM is configured], [the BOLD circuit-breaker and
 ///           BOLD-admin `KnomosisRoleMultisig`s only when BOLD is enabled];
@@ -151,7 +150,6 @@ contract DeploySepolia is Script {
 
     /// @notice The deployed contract addresses + derived identifiers.
     struct Deployed {
-        address registry;
         address bridge;
         address disputeVerifier;
         address sequencerStake;
@@ -274,7 +272,7 @@ contract DeploySepolia is Script {
         // bounds HERE — in the config pass, before any `vm.startBroadcast()` — so an
         // operator typo (threshold below the 3-of-N floor, threshold above the
         // signer count, or a signer set over the cap) fails preflight instead of
-        // reverting mid-broadcast, after the registry / bridge / verifier / stake
+        // reverting mid-broadcast, after the bridge / verifier / stake
         // contracts are already on-chain (wasted gas + an orphaned partial
         // deployment on the direct `make deploy-sepolia` path).  This condition
         // mirrors `functionalAmm` in `_deployAll`.  The constructor still re-checks
@@ -305,15 +303,13 @@ contract DeploySepolia is Script {
 
         // `docs/planning/refutation_protocol_design.md` derives the default.
         cfg.claimBond = vm.envOr("KNOMOSIS_CLAIM_BOND", uint256(17 ether));
-        // REQUIRED: `commitExtendedState` of the ledger's genesis state.  Its
-        // last byte is 1 if that has one cell, such as a single key, and 2 if
-        // it has more.  A genesis with no key is refused here, and so is what
-        // the claim chain would refuse, before anything is deployed.
+        // REQUIRED: `commitExtendedState` of the ledger's genesis state.  The
+        // claim chain refuses a value that cannot be one (`L1Root.isPacked`),
+        // so refuse it here, before anything is deployed.
         cfg.genesisStateCommit = vm.envBytes32("KNOMOSIS_GENESIS_STATE_COMMIT");
-        uint8 kind = uint8(uint256(cfg.genesisStateCommit));
         require(
-            kind == 1 || kind == 2,
-            "KNOMOSIS_GENESIS_STATE_COMMIT is not the root of a state (its last byte must be 01 or 02)"
+            uint8(uint256(cfg.genesisStateCommit)) <= 2,
+            "KNOMOSIS_GENESIS_STATE_COMMIT is not a state root (its last byte is 00, 01 or 02)"
         );
 
         // PT.2: the L2's authority policy, REQUIRED like the genesis
@@ -653,8 +649,6 @@ contract DeploySepolia is Script {
         vm.startBroadcast();
 
         // ---------------- Cluster A (bridge core) ----------------
-        KnomosisIdentityRegistry registry = new KnomosisIdentityRegistry(cfg.versionTag);
-
         uint64 nA = vm.getNonce(deployer);
         address predB = vm.computeCreateAddress(deployer, nA);
         address predV = vm.computeCreateAddress(deployer, nA + 1);
@@ -786,7 +780,6 @@ contract DeploySepolia is Script {
 
         vm.stopBroadcast();
 
-        d.registry = address(registry);
         d.bridge = address(bridge);
         d.disputeVerifier = address(verifier);
         d.sequencerStake = address(stake);
@@ -811,7 +804,6 @@ contract DeploySepolia is Script {
     function _logSummary(Deployed memory d) internal pure {
         console.log("=== DeploySepolia: complete ===");
         console.log("deploymentId:", vm.toString(d.deploymentId));
-        console.log("KnomosisIdentityRegistry:  ", d.registry);
         console.log("KnomosisBridge:            ", d.bridge);
         console.log("KnomosisDisputeVerifier:   ", d.disputeVerifier);
         console.log("KnomosisSequencerStake:    ", d.sequencerStake);
@@ -835,7 +827,6 @@ contract DeploySepolia is Script {
         // Nested `contracts` object (the claim chain serialized LAST so its return value
         // is the full object).
         string memory c = "contracts";
-        vm.serializeAddress(c, "KnomosisIdentityRegistry", d.registry);
         vm.serializeAddress(c, "KnomosisBridge", d.bridge);
         vm.serializeAddress(c, "KnomosisDisputeVerifier", d.disputeVerifier);
         vm.serializeAddress(c, "KnomosisSequencerStake", d.sequencerStake);

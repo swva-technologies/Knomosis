@@ -364,7 +364,6 @@ def multiProofGoldens : List Test.Bridge.CrossCheck.Json :=
     , ("topUpActionBudgetUnpaid", .topUpActionBudget 8 1000)
     , ("sellBudget", .sellBudget 4)
     , ("sellBudgetUnpaid", .sellBudget 500)
-    , ("registerIdentity", .registerIdentity 8 (ByteArray.mk (Array.replicate 33 2)))
     , ("replaceKey", .replaceKey 8 (ByteArray.mk (Array.replicate 33 3)))
     , ("replaceKeyDisabled", .replaceKey 8 ByteArray.empty)
       -- A key of the wrong length: the width gate makes the step a no-op.
@@ -457,12 +456,11 @@ def writeSetGoldens : List Test.Bridge.CrossCheck.Json :=
       -- actor set at a resource, which a verifier holding only the
       -- pre-root cannot enumerate.
     , .distributeOthers 1 8 5, .proportionalDilute 1 8 5
-    , .registerIdentity 8 (ByteArray.mk #[9])
     , .deposit 1 8 5 3
     , .withdraw 1 signer 5 LegalKernel.Bridge.EthAddress.zero
     , .declareLocalPolicy Authority.LocalPolicy.empty, .revokeLocalPolicy
     , .depositWithFee 8 5 1 4 1, .topUpActionBudget 8 2
-    , .reclaimAmmReserves 1 25 9 8, .reserveSwap 1 2 signer 5 4 3
+    , .reserveSwap 1 2 signer 5 4 3
     , .room (.openRoom 5 signer 8 charterHash .zero rule rule), .room (.setRole 5 8 true)
     , .room (.propose 5 6 (.officers 8 signer)), .room (.castVote 5 6 .approve)
     , .room (.cancelProposal 5 6)
@@ -503,14 +501,11 @@ preimage — which is what makes an absent cell openable at all, and a
 step crediting a fresh actor opens one on its first line.
 -/
 
-/-- One representative tag per LIVE cell kind (7/8 are the retired
-    book-mirror holes), so the goldens cover them all rather than the
+/-- One representative tag per LIVE cell kind, so the goldens cover them all rather than the
     handful a step happens to touch. -/
 def absentValueProbeTags : List CellTag :=
   [ .balance 1 7, .nonce 7, .registry 7, .localPolicy 7
   , .bridgeConsumed 3, .bridgePending 4, .bridgeNextWdId
-  , .bridgeBoldCircuitClosed, .bridgeBoldTvlCap
-  , .bridgeBoldTotalLockedValue, .bridgeAmmDisabled
   , .budget 7
   , .room 1, .role 1 7, .proposal 1 0, .vote 1 0 7 ]
 

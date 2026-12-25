@@ -97,10 +97,6 @@ fn typed_fields(action: &Action) -> (&'static str, Vec<Word>) {
             "ProportionalDilute(uint64 resource,uint64 excluded,uint256 amount",
             vec![id(*r), id(*excluded), amount(*total_reward)],
         ),
-        Action::RegisterIdentity { actor, pk } => (
-            "RegisterIdentity(uint64 actor,bytes key",
-            vec![id(*actor), keccak(pk.as_bytes())],
-        ),
         Action::Deposit {
             r,
             recipient,
@@ -143,15 +139,6 @@ fn typed_fields(action: &Action) -> (&'static str, Vec<Word>) {
         Action::TopUpActionBudget { recipient, units } => (
             "TopUpActionBudget(uint64 recipient,uint64 units",
             vec![id(*recipient), id(*units)],
-        ),
-        Action::ReclaimAmmReserves {
-            r,
-            amount: a,
-            reserve_actor,
-            pool_actor,
-        } => (
-            "ReclaimAmmReserves(uint64 resource,uint256 amount,uint64 reserveActor,uint64 poolActor",
-            vec![id(*r), amount(*a), id(*reserve_actor), id(*pool_actor)],
         ),
         Action::ReserveSwap {
             from_resource,

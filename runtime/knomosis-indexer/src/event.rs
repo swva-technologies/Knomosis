@@ -38,7 +38,7 @@
 //! | 19  | RETIRED | a permanent hole; never reuse |
 //! | 20  | `BudgetConsumed`               | `actor, amount`                                                   |
 //! | 21  | RETIRED (`ammSwapExecuted`)    | the excised L1-AMM mirror's event — a permanent hole; never reuse |
-//! | 22  | `AmmReservesReclaimed`         | `resource, amount, reserve_actor, pool_actor`                     |
+//! | 22  | RETIRED | a permanent hole; never reuse |
 //! | 23  | `ReserveSwapExecuted`          | `from_resource, to_resource, user, amount_in, amount_out, ra`     |
 //! | 24  | `ReserveSeeded`                | `resource, amount, reserve_actor, deposit_id`                     |
 //! | 25 to 30 | `Room`                    | `signer`, then the room action's fields ([`crate::room`])         |
@@ -235,20 +235,6 @@ pub enum Event {
         /// Units charged: what the action's slots cost in its turn.
         amount: BudgetUnits,
     },
-    /// The disabled AMM's frozen L2 reserve balance was swept into
-    /// the gas-pool actor (Workstream GP.11.10 post-disable
-    /// reclamation; the exact sweep drains the reserve to zero).
-    /// Tag 22.
-    AmmReservesReclaimed {
-        /// The swept resource.
-        resource: ResourceId,
-        /// The swept amount (the reserve's entire balance).
-        amount: Amount,
-        /// The drained AMM reserve actor.
-        reserve_actor: ActorId,
-        /// The credited gas-pool actor.
-        pool_actor: ActorId,
-    },
     /// A USER-signed L2 AMM swap was executed against the reserve
     /// actor's live balances (Workstream SB; `Laws.reserveSwap`).
     /// The event has a user party and `amount_out` is the
@@ -333,7 +319,6 @@ impl Event {
             Self::DepositWithFeeCredited { .. } => 16,
             Self::ActionBudgetTopUp { .. } => 17,
             Self::BudgetConsumed { .. } => 20,
-            Self::AmmReservesReclaimed { .. } => 22,
             Self::ReserveSwapExecuted { .. } => 23,
             Self::ReserveSeeded { .. } => 24,
             Self::Room { action, .. } => action.event_tag(),
@@ -373,12 +358,11 @@ impl Event {
             Self::WithdrawalRequested { sender, .. } => Some(*sender),
             Self::PosterPaid { poster, .. } => Some(*poster),
             Self::BudgetSold { seller, .. } => Some(*seller),
-            // Tags 22/24 project the reserve actor; tag 23 projects
+            // Tag 24 projects the reserve actor; tag 23 projects
             // the swapping USER (per Lean's `Event.actor` — indexers
             // key trade history on the user; the reserve legs
             // surface via the accompanying `BalanceChanged`s).
-            Self::AmmReservesReclaimed { reserve_actor, .. }
-            | Self::ReserveSeeded { reserve_actor, .. } => Some(*reserve_actor),
+            Self::ReserveSeeded { reserve_actor, .. } => Some(*reserve_actor),
             Self::ReserveSwapExecuted { user, .. } => Some(*user),
             Self::Room { signer, .. } => Some(*signer),
             Self::TimeRecorded { .. } => None,
@@ -394,7 +378,6 @@ impl Event {
             | Self::RewardIssued { resource, .. }
             | Self::WithdrawalRequested { resource, .. }
             | Self::DepositCredited { resource, .. }
-            | Self::AmmReservesReclaimed { resource, .. }
             | Self::ReserveSeeded { resource, .. } => Some(*resource),
             Self::DepositWithFeeCredited { .. }
             | Self::ActionBudgetTopUp { .. }
@@ -534,17 +517,6 @@ mod tests {
             }
             .tag(),
             20
-        );
-        // GP.11.10: tag 22.
-        assert_eq!(
-            Event::AmmReservesReclaimed {
-                resource: 0,
-                amount: Amount::from_u64(0),
-                reserve_actor: 3,
-                pool_actor: 1,
-            }
-            .tag(),
-            22
         );
         // Workstream SB: tags 23/24.
         assert_eq!(

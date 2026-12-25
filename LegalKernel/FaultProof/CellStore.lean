@@ -63,7 +63,7 @@ which is what makes the read-back laws below statable at all. -/
 def amountCellValue (n : Nat) : ByteArray :=
   ByteArray.mk (Encoding.encodeAmount n).toArray
 
-/-- The byte form of a counter or flag cell: the 9-byte CBE uint
+/-- The byte form of a counter cell: the 9-byte CBE uint
     head.  Nonces, the next-withdrawal id, the budgets
     and the two bridge flags. -/
 def natCellValue (n : Nat) : ByteArray :=
@@ -159,8 +159,6 @@ inductive CellDatum where
   | amount (n : Nat)
   /-- A counter, a cost or a budget, under the uint head. -/
   | counter (n : Nat)
-  /-- A flag, as 0 or 1 under the uint head. -/
-  | flag (b : Bool)
   /-- A registered key, if any. -/
   | key (pk : Option Authority.PublicKey)
   /-- A declared policy, if any. -/
@@ -182,7 +180,6 @@ inductive CellDatum where
 def CellDatum.value : CellDatum → ByteArray
   | .amount n      => amountCellValue n
   | .counter n     => natCellValue n
-  | .flag b        => natCellValue (if b then 1 else 0)
   | .key pk        => pk.elim .empty keyCellValue
   | .policy p      => p.elim .empty policyCellValue
   | .deposit rec   => rec.elim .empty depositCellValue
@@ -201,10 +198,6 @@ def cellDatum (es : ExtendedState) : CellTag → CellDatum
   | .bridgeConsumed d           => .deposit es.bridge.consumed[d]?
   | .bridgePending w            => .withdrawal es.bridge.pending[w]?
   | .bridgeNextWdId             => .counter es.bridge.nextWdId
-  | .bridgeBoldCircuitClosed    => .flag es.bridge.boldCircuitClosed
-  | .bridgeBoldTvlCap           => .amount es.bridge.boldTvlCap
-  | .bridgeBoldTotalLockedValue => .amount es.bridge.boldTotalLockedValue
-  | .bridgeAmmDisabled          => .flag es.bridge.ammDisabled
   | .budget a                   => .counter (es.budgets.balance a)
   | .room r                     => .room (es.governance.room? r)
   | .role r a                   => .role (es.governance.role? r a)

@@ -151,19 +151,6 @@ inductive Event
       it signed.  An actor's budget is what was bought for it and paid to
       it, minus what it was charged and what it sold.  Frozen index 20. -/
   | budgetConsumed         (actor : ActorId) (amount : Nat)
-  /-- An `Action.reclaimAmmReserves` was applied (Workstream
-      GP.11.10): the disabled AMM's frozen L2 reserve balance at
-      `resource` was swept — exactly `amount`, the reserve actor's
-      ENTIRE balance under the law's exact-sweep precondition — from
-      `reserveActor` into `poolActor`.  Indexers consume this event
-      to close out their AMM reserve views (the swept leg reads zero
-      afterwards) and to attribute the matching gas-pool credit to
-      the disaster-recovery flow rather than to ordinary pool inflow.
-      Emitted at most once per resource per deployment in practice
-      (the exact-sweep precondition rejects a second sweep of an
-      already-zero reserve).  Frozen index 22. -/
-  | ammReservesReclaimed   (resource : ResourceId) (amount : Amount)
-                            (reserveActor poolActor : ActorId)
   /-- An `Action.reserveSwap` was applied (Workstream SB): `user`
       swapped `amountIn` of `fromResource` for `amountOut` of
       `toResource` against `reserveActor`'s live balances, priced
@@ -237,7 +224,7 @@ above):
   19 — RETIRED (`delegatedActionBudgetTopUp`; never reuse)
   20 — `budgetConsumed`          (Workstream GP / GP.6.4)
   21 — RETIRED (`ammSwapExecuted`; the excised L1-AMM mirror — never reuse)
-  22 — `ammReservesReclaimed`    (Workstream GP / GP.11.10)
+  22 — RETIRED (`ammReservesReclaimed`; never reuse)
   23 — `reserveSwapExecuted`     (Workstream SB)
   24 — `reserveSeeded`           (Workstream SB)
   25 to 30 — `room`: opened, role set, proposed, voted, cancelled, enacted
@@ -263,7 +250,6 @@ def Event.tag : Event → Nat
   | .depositWithFeeCredited _ _ _ _ _ => 16
   | .actionBudgetTopUp    _ _ _ _     => 17
   | .budgetConsumed       _ _         => 20
-  | .ammReservesReclaimed _ _ _ _    => 22
   | .reserveSwapExecuted  _ _ _ _ _ _ => 23
   | .reserveSeeded        _ _ _ _    => 24
   | .room                 _ a        => a.tag - 1
@@ -302,10 +288,6 @@ def Event.actor : Event → Option ActorId
   | .actionBudgetTopUp a _ _ _        => some a
   -- GP.6.4: the actor whose budget was debited.
   | .budgetConsumed a _                             => some a
-  -- GP.11.10: the reserve actor whose balance was swept (indexers
-  -- close out the reserve view keyed on this actor; the pool credit
-  -- surfaces via the accompanying `balanceChanged`).
-  | .ammReservesReclaimed _ _ ra _                  => some ra
   -- Workstream SB: the swapping USER (indexers key trade history on
   -- the user; the reserve legs surface via `balanceChanged`).
   | .reserveSwapExecuted _ _ user _ _ _             => some user
@@ -323,7 +305,6 @@ def Event.resource : Event → Option ResourceId
   | .depositWithFeeCredited _ _ _ _ _ => some 0
   | .actionBudgetTopUp _ _ _ _     => some 0
   | .budgetSold _ _ _              => some 0
-  | .ammReservesReclaimed r _ _ _  => some r
   | .reserveSeeded r _ _ _         => some r
   | _                              => none
 

@@ -59,7 +59,7 @@ contract StepVMRootDepositSeedTest is Test {
 
     /// @dev The canonical fixture's actors.
     uint64 internal constant RECIPIENT = 10;
-    uint64 internal constant SIGNER = 0; // bridgeActor signs deposits.
+    uint64 internal constant SIGNER = 0; // the bridge's account.
 
     function setUp() public {
         proxy = new StepVMRootDepositSeedProxy();

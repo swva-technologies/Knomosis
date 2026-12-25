@@ -37,7 +37,6 @@ statement becoming the input state of the next.
   * `register_key _a _k`       — kernel-level identity (registry
                                  mutation lives in the authority
                                  layer).
-  * `register_identity _a _k`  — kernel-level identity.
   * `nop`                      — kernel-level identity (no-op).
 
 # Compositional semantics
@@ -111,10 +110,6 @@ syntax (name := lexCalcRegisterKey)
   "register_key" term "as" term : lex_calc_stmt
 
 set_option linter.missingDocs false in
-syntax (name := lexCalcRegisterIdentity)
-  "register_identity" term "as" term : lex_calc_stmt
-
-set_option linter.missingDocs false in
 syntax (name := lexCalcNop)
   "nop" : lex_calc_stmt
 
@@ -169,17 +164,13 @@ private partial def lowerStmt (stmt : Syntax) : MacroM Term :=
     -- Kernel-level identity.  Registry mutation is authority-
     -- layer (`applyActionToRegistry` in `apply_admissible`).
     `(fun s => let _ := $a; let _ := $k; s)
-  | `(lex_calc_stmt| register_identity $a:term as $k:term) =>
-    -- Kernel-level identity.  Registry insertion is authority-
-    -- layer.
-    `(fun s => let _ := $a; let _ := $k; s)
   | `(lex_calc_stmt| nop) =>
     `(fun s => s)
   | _ =>
     Macro.throwErrorAt stmt
       s!"lex_do: unrecognised calculus statement; admissible \
          primitives are `flow`, `mint`, `burn`, `reward`, \
-         `freeze_resource`, `register_key`, `register_identity`, \
+         `freeze_resource`, `register_key`, \
          `nop`."
 
 -- Audit-6: removed the dead `composeStmts` helper that scaffolded

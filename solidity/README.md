@@ -28,7 +28,6 @@ solidity/
 │   │   ├── KnomosisBridge.sol             (E.1)  — L1 escrow
 │   │   ├── KnomosisClaimChain.sol                — claims, bonds and settled roots (DG.1a)
 │   │   ├── KnomosisDisputeVerifier.sol    (E.2)  — three-variant dispute pipeline
-│   │   ├── KnomosisIdentityRegistry.sol   (E.3)  — KeyRegistry mirror
 │   │   ├── KnomosisInbox.sol                     — what each turn runs, and who may post
 │   │   ├── KnomosisRefuter.sol                   — re-runs a disputed segment (DG.1b)
 │   │   ├── KnomosisSequencerBond.sol             — whose turn it is, and their bonds (SQ.2)
@@ -280,7 +279,7 @@ The L1 escrow for deposits and withdrawals.
 | GP.5.5 | `closeBoldCircuit()` / `openBoldCircuit()` / `closeBoldCircuitIfAnyLiquityBranchShutdown()` / `setBoldTvlCap(uint256)` — BOLD circuit breaker + per-BOLD TVL cap |
 | GP.11.1 | `ammSeedRatioBps()` — the immutable deposit-seed ratio + its cap (the embedded-AMM reserve books this WU scaffolded were EXCISED under the one-AMM L2-primary topology) |
 | GP.11.2 | deposit-side AMM seed split — `_registerDepositWithFee` computes `floor(poolAmount * ammSeedRatioBps / 10000)` per fee-split deposit; the split is carried in `DepositWithFeeInitiated.ammSeedAmount`, bound in the `receiptHash`, and credited to the L2 reserve actor by the kernel (the backing wei stays in general escrow) |
-| GP.11.3 | `emergencyDisableAmm()` — one-way kill switch for the L2 AMM (`ammDisasterRecovery` role); flips the state-root-committed `ammDisabled` flag (the L1 `ammSwap` entry point this WU shipped was excised with the L1 venue) |
+| GP.11.3 | `emergencyDisableAmm()` — one-way switch that ends the seeding of the L2 AMM (`ammDisasterRecovery` role); sets `ammDisabled` (the L1 `ammSwap` entry point this WU shipped was excised with the L1 venue) |
 | GP.11.9 | gas-cost benchmarks — `test/BenchmarkGasV1_3.t.sol` (per-call gas + exact calldata cost) + committed `test/BenchmarkGasV1_3.gas-baseline.json` + `make snapshot-gas{,-check,-selftest}` + one-sided >5%-increase CI gate + generated runbook table |
 
 **Deposits go through the inbox.**  Each is recorded in `KnomosisInbox`
@@ -539,14 +538,6 @@ The v1 L1 dispute pipeline. Two claim variants ship
 A bad signature is settled by the fault proof's last step, not here.
 `preconditionFalse` and `oracleMisreported` are deferred to v2;
 adding them requires a new dispute-verifier deployment + migration.
-
-### `KnomosisIdentityRegistry.sol` (E.3)
-
-Mirror of the Lean `KeyRegistry` (Authority/Identity.lean). One
-register entry point, `registerECDSA` (verifies
-`keccak256(pubkey)[12:] == msg.sender` for front-running
-protection).  An address registers once; it changes or disables the key on
-L2, by a signed `replaceKey` or by one it queues in `KnomosisInbox`.
 
 ### `KnomosisSequencerStake.sol` (E.4)
 

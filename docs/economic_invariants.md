@@ -450,8 +450,7 @@ universal-in-`S` `freezeResource_localTo` /
 `freezeResource_freezePreserving` instances ship for the
 freeze-resource law.  15 `RegistryPreserving` instances ship for
 every non-mutating `Action` constructor; the deliberately-absent
-ones for `replaceKey` and `registerIdentity` serve as the negative
-witnesses.
+one for `replaceKey` serves as the negative witness.
 
 ### Classification matrix (post-LX-M2)
 
@@ -470,7 +469,6 @@ follows:
 | `deposit`            | no               | yes           | yes           | yes                  |
 | `withdraw`           | no (witnessed)   | no (witnessed)| yes           | yes                  |
 | `replaceKey`         | yes              | yes           | universal     | NO (Action mutates registry) |
-| `registerIdentity`   | yes              | yes           | universal     | NO (Action mutates registry) |
 | `declareLocalPolicy` | yes              | yes           | universal     | yes                  |
 | `revokeLocalPolicy`  | yes              | yes           | universal     | yes                  |
 

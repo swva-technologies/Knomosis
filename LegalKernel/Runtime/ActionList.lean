@@ -970,57 +970,33 @@ private theorem entryAt_deposit {s : L1Inbox} {turn slot : Nat} {id : DepositId}
       · cases h
 
 /-- **What `deposit_always_applies` asks of the list holds of the inbox's**:
-    a queued entry never acts for the bridge, and no deposit is in the list
-    twice. -/
-@[api] theorem actionList_from_inbox (R : InboxRules) (calls : List L1Call) (turns : Nat)
-    (h_room : 4 + calls.length < 2 ^ 64) :
-    QueuedByCallers ((ofCalls R calls).actionList turns) ∧
-      (depositIds ((ofCalls R calls).actionList turns)).Nodup := by
-  constructor
-  · intro idx account action h h_bridge
-    obtain ⟨turn, slot, h_at⟩ := mem_actionList h
-    unfold entryAt at h_at
-    split at h_at
-    · split at h_at
-      · next h_some =>
-        cases h_at
-        obtain ⟨e, h_e, rfl⟩ := Option.map_eq_some_iff.mp h_some
-        have := queue_given R calls h_room e (List.mem_of_find?_eq_some h_e)
-        rw [h_bridge] at this
-        exact absurd this (by decide)
-      · cases h_at
-    · split at h_at
-      · split at h_at <;> cases h_at
-      · split at h_at
-        · obtain ⟨_, _, h_posted⟩ := relayedAt_posted turn
-            (slot - (ofCalls R calls).depositsEnd turn) (ofCalls R calls).relays
-          rw [h_posted] at h_at
-          cases h_at
-        · cases h_at
-  · generalize ofCalls R calls = s
-    -- Two entries of the list that name one deposit are in one slot.
-    have h_same {t t' slot slot' : Nat} {id : DepositId}
-        (h : (s.entryAt t slot).depositId? = some id)
-        (h' : (s.entryAt t' slot').depositId? = some id) : t = t' ∧ slot = slot' := by
-      have named {e : ListEntry} (h : e.depositId? = some id) : e = .deposit id := by
-        cases e <;> cases h; rfl
-      obtain ⟨d, h_get, h_turn, h_slot⟩ := entryAt_deposit (named h)
-      obtain ⟨d', h_get', h_turn', h_slot'⟩ := entryAt_deposit (named h')
-      cases h_get.symm.trans h_get'
-      subst h_turn
-      subst h_turn'
-      exact ⟨rfl, h_slot.symm.trans h_slot'⟩
-    unfold depositIds
-    refine List.Pairwise.filterMap (R := fun a b : Nat × ListEntry =>
-      ∀ id, a.2.depositId? = some id → b.2.depositId? ≠ some id) _
-      (fun a b h id h_a id' h_b => by rintro rfl; exact h id h_a h_b) ?_
-    refine List.pairwise_flatMap.mpr ⟨fun turn _ => ?_, ?_⟩
-    · refine List.pairwise_map.mpr (List.nodup_range.imp fun h_ne id h h' => ?_)
-      exact h_ne (h_same h h').2
-    · refine List.nodup_range.imp fun h_ne a h_a b h_b id h h' => ?_
-      obtain ⟨_, _, rfl⟩ := List.mem_map.mp h_a
-      obtain ⟨_, _, rfl⟩ := List.mem_map.mp h_b
-      exact h_ne (h_same h h').1
+    no deposit is in it twice. -/
+@[api] theorem actionList_deposits_nodup (R : InboxRules) (calls : List L1Call) (turns : Nat) :
+    (depositIds ((ofCalls R calls).actionList turns)).Nodup := by
+  generalize ofCalls R calls = s
+  -- Two entries of the list that name one deposit are in one slot.
+  have h_same {t t' slot slot' : Nat} {id : DepositId}
+      (h : (s.entryAt t slot).depositId? = some id)
+      (h' : (s.entryAt t' slot').depositId? = some id) : t = t' ∧ slot = slot' := by
+    have named {e : ListEntry} (h : e.depositId? = some id) : e = .deposit id := by
+      cases e <;> cases h; rfl
+    obtain ⟨d, h_get, h_turn, h_slot⟩ := entryAt_deposit (named h)
+    obtain ⟨d', h_get', h_turn', h_slot'⟩ := entryAt_deposit (named h')
+    cases h_get.symm.trans h_get'
+    subst h_turn
+    subst h_turn'
+    exact ⟨rfl, h_slot.symm.trans h_slot'⟩
+  unfold depositIds
+  refine List.Pairwise.filterMap (R := fun a b : Nat × ListEntry =>
+    ∀ id, a.2.depositId? = some id → b.2.depositId? ≠ some id) _
+    (fun a b h id h_a id' h_b => by rintro rfl; exact h id h_a h_b) ?_
+  refine List.pairwise_flatMap.mpr ⟨fun turn _ => ?_, ?_⟩
+  · refine List.pairwise_map.mpr (List.nodup_range.imp fun h_ne id h h' => ?_)
+    exact h_ne (h_same h h').2
+  · refine List.nodup_range.imp fun h_ne a h_a b h_b id h h' => ?_
+    obtain ⟨_, _, rfl⟩ := List.mem_map.mp h_a
+    obtain ⟨_, _, rfl⟩ := List.mem_map.mp h_b
+    exact h_ne (h_same h h').1
 
 end L1Inbox
 

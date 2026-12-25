@@ -114,12 +114,6 @@ library SignInput {
                 hex"080820"
             );
         }
-        if (kind == 12) {
-            return (
-                keccak256("RegisterIdentity(uint64 actor,bytes key,uint64 signer,uint64 nonce,uint64 maxCharge,uint64 lastTurn,bool relayOnly)"),
-                hex"0800"
-            );
-        }
         if (kind == 13) {
             return (
                 keccak256(
@@ -158,14 +152,6 @@ library SignInput {
                     "TopUpActionBudget(uint64 recipient,uint64 units,uint64 signer,uint64 nonce,uint64 maxCharge,uint64 lastTurn,bool relayOnly)"
                 ),
                 hex"0808"
-            );
-        }
-        if (kind == 24) {
-            return (
-                keccak256(
-                    "ReclaimAmmReserves(uint64 resource,uint256 amount,uint64 reserveActor,uint64 poolActor,uint64 signer,uint64 nonce,uint64 maxCharge,uint64 lastTurn,bool relayOnly)"
-                ),
-                hex"08200808"
             );
         }
         if (kind == 25) {

@@ -178,13 +178,14 @@ def topUpGate (action : Action) (signer : ActorId) (es : ExtendedState) : Bool :
 
 /-- **The limits gate**: the action costs no more than its signer agreed to,
     runs in time, and is in a relayed batch if the signer asked for one.  A
-    queued action has no limits: its caller has paid on L1. -/
+    queued action has no limits, its caller has paid on L1, and neither
+    has a deposit. -/
 def limitsGate (st : LedgerAction) (turn : Governance.Turn) : Bool :=
   match st.origin with
   | .signed _ _ terms limits =>
     decide (terms.charge ≤ limits.maxCharge.toNat) && decide (turn ≤ limits.lastTurn) &&
       (terms.relayed || !limits.relayOnly)
-  | .queued => true
+  | .queued | .deposited => true
 
 /-! ## The width gate
 
@@ -244,7 +245,6 @@ theorem budget_lt_of_fits {st : LedgerAction} {budgetOf : ActorId → Nat}
     (`Authentic`), so the actor then acts through the L1 inbox alone. -/
 def registeredKeyFits (action : Action) : Bool :=
   match action with
-  | .registerIdentity _ pk => decide (pk.size = compressedKeySize)
   | .replaceKey _ pk => decide (pk.size = compressedKeySize ∨ pk.size = 0)
   | _ => true
 

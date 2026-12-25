@@ -69,14 +69,12 @@ def Action.tag : Action → Nat
   | .reward              _ _ _   =>  5
   | .distributeOthers    _ _ _   =>  6
   | .proportionalDilute  _ _ _   =>  7
-  | .registerIdentity    _ _     => 12
   | .deposit             _ _ _ _ => 13
   | .withdraw            _ _ _ _ => 14
   | .declareLocalPolicy  _       => 15
   | .revokeLocalPolicy           => 16
   | .depositWithFee      _ _ _ _ _ => 19
   | .topUpActionBudget   _ _     => 20
-  | .reclaimAmmReserves  _ _ _ _ => 24
   | .reserveSwap         _ _ _ _ _ _ => 25
   | .room                a       => a.tag
   | .sellBudget          _       => 32

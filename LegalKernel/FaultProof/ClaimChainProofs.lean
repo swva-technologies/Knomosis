@@ -92,7 +92,7 @@ theorem Ledger.runTurns_succ (L : Ledger Root) (c : ClaimChain Root) (p t : Nat)
 
 /-- A claim has the true root before a segment if it has the true one after
     each segment that comes earlier. -/
-private theorem before_eq {L : Ledger Root} {c : ClaimChain Root} {k : Claim Root}
+theorem before_eq {L : Ledger Root} {c : ClaimChain Root} {k : Claim Root}
     (h_start : k.start = L.rootAt c k.period) (t j : Nat) (h_t : t < periodTurns)
     (h_j : j < c.segments k.period t)
     (h : ∀ t' j', (t' < t ∨ t' = t ∧ j' < j) → j' < c.segments k.period t' →
@@ -264,7 +264,7 @@ theorem act_effect {R : Refuter Root} {c c' : ClaimChain Root} {t : Transaction 
   case record turn n blob =>
     obtain ⟨⟨_, _, _, h₁, h₂, _⟩, h⟩ := guarded h
     cases h
-    exact .record turn n h₁ h₂
+    exact .record turn n h₁ (Nat.lt_of_succ_lt h₂)
   case postAgain p =>
     obtain ⟨_, h⟩ := guarded h
     cases h

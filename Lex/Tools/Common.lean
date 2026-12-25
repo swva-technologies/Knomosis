@@ -571,8 +571,6 @@ inductive RegistryEffectKind where
   | none_
   /-- `replaceKey actor newKey` shape (signed by old key). -/
   | replaceKey
-  /-- `registerIdentity actor pk` shape (signed by bridge). -/
-  | registerIdentity
   /-- `declareLocalPolicy` / `revokeLocalPolicy` (LP-extension; not in v1's `applyActionToRegistry` but in `applyActionToLocalPolicies`). -/
   | localPolicy
   deriving Repr, DecidableEq, Inhabited
@@ -640,14 +638,12 @@ def decodeBinderKind : Lean.Json → Except String BinderKind
 def encodeRegistryEffectKind : RegistryEffectKind → Lean.Json
   | .none_            => Lean.Json.str "none"
   | .replaceKey       => Lean.Json.str "replaceKey"
-  | .registerIdentity => Lean.Json.str "registerIdentity"
   | .localPolicy      => Lean.Json.str "localPolicy"
 
 /-- Decode a `RegistryEffectKind`. -/
 def decodeRegistryEffectKind : Lean.Json → Except String RegistryEffectKind
   | Lean.Json.str "none"             => .ok .none_
   | Lean.Json.str "replaceKey"       => .ok .replaceKey
-  | Lean.Json.str "registerIdentity" => .ok .registerIdentity
   | Lean.Json.str "localPolicy"      => .ok .localPolicy
   | j => .error s!"unknown registry-effect kind: {j.compress}"
 

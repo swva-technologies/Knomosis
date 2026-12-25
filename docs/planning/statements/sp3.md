@@ -26,6 +26,16 @@ with AD.2b, which follows AD.2a directly.
 - **2026-12-23.**  The owner approved `refute_sound`, `refute_complete`,
   `settled_root_true`, `honest_bond_safe`, `true_claim_settles` and
   `refuter_decides` as written, with the five rules that sharpen RF.0's note.
+- **2026-12-24.**  The owner approved the three theorems of DG.4a and the
+  three of DG.4b as written.
+- **2026-12-24.**  The owner approved `only_recorded_deposits_credited` and
+  `deposit_always_applies` as AD.8 shortened them.
+- **2026-12-24.**  The owner approved DG.3's changes to three definitions
+  behind the statements of RF.1 and RF.3. No statement changed:
+  `Setting.refuter` judges the root after a segment before the one in front
+  of it, `record` keeps the ring's place for the next period free, and
+  `postAgain` works on a closed chain (`../refutation_protocol_design.md`
+  §8).
 
 ## AD.2b: the verifier's admission check
 
@@ -169,8 +179,7 @@ theorem slot_step_total {H : ByteArray → ByteArray} (hH : Hash32 H)
    address its account number at its first accepted call.  A call names no
    account, so there is nothing for a caller to forge.
 4. The empty key means disabled.  `Authentic` refuses every signature under
-   it whatever the verifier answers, `replaceKey` may set it and
-   `registerIdentity` may not.
+   it whatever the verifier answers, and `replaceKey` may set it.
 
 ### `batch_slots_disjoint`
 status: approved · unit: DA.6a · headline
@@ -295,10 +304,9 @@ where noted.
 2. `BridgeAccepts` is what the bridge checks before it takes a deposit: a
    bridged asset, budget bought with ETH only, the swap pool's part no more
    than the whole fee, and the sum of all deposits of an asset below 2^256.
-3. `DepositsFromL1` is what the deployment fixes.  The main point is that
-   the bridge has no key at genesis and nobody else may set one, so an
-   action posted in its name is always refused.  The binary's policy table
-   meets it (`depositsFromL1_binaryTable`).
+3. `DepositsFromL1` is what the deployment fixes: its policy is a table in
+   which nothing but the bridge makes or destroys a bridged asset, and its
+   books start empty.  It says nothing of the bridge's key (AD.8, `sp4.md`).
 4. `h_budget` is a limit the bridge cannot see: the account's action budget
    and what the deposit adds stay below 2^64 units of 1 gwei, which is
    about 150 times all the ETH there is.
@@ -306,14 +314,14 @@ where noted.
    that way: each batch takes the deposits after the last one taken (DG.2).
 
 ### `deposit_always_applies`
-status: approved · unit: AD.3 · headline
+status: approved · unit: AD.3, shortened by AD.8 · headline
 
 ```lean
 theorem deposit_always_applies {cfg : RuntimeConfig} {T : PolicyTable}
     {bridged : List ResourceId} {genesis : ExtendedState} {record : List L1Deposit}
     {list : List (Nat × ListEntry)}
     (h_deployment : DepositsFromL1 cfg T bridged genesis)
-    (h_record : BridgeAccepts bridged record) (h_callers : QueuedByCallers list)
+    (h_record : BridgeAccepts bridged record)
     (h_once : (depositIds list).Nodup)
     (before after : List (Nat × ListEntry)) (idx : Nat) (id : DepositId) (d : L1Deposit)
     (h_list : list = before ++ (idx, .deposit id) :: after) (h_taken : record[id]? = some d)
@@ -327,14 +335,14 @@ theorem deposit_always_applies {cfg : RuntimeConfig} {T : PolicyTable}
   account queued.
 
 ### `only_recorded_deposits_credited`
-status: approved · unit: AD.3 · headline
+status: approved · unit: AD.3, shortened by AD.8 · headline
 
 ```lean
 theorem only_recorded_deposits_credited {cfg : RuntimeConfig} {T : PolicyTable}
     {bridged : List ResourceId} {genesis : ExtendedState} {record : List L1Deposit}
     {list : List (Nat × ListEntry)}
     (h_deployment : DepositsFromL1 cfg T bridged genesis)
-    (h_record : BridgeAccepts bridged record) (h_callers : QueuedByCallers list) :
+    (h_record : BridgeAccepts bridged record) :
     ∀ id entry, (runList cfg record genesis list).bridge.consumed[id]? = some entry →
       id ∈ depositIds list ∧ record[id]?.map L1Deposit.entry = some entry
 ```
@@ -513,3 +521,111 @@ theorem refuter_decides {shown : SegmentId → List (List MultiBundle)} (h : S.S
 
 - **Witness.**  A chain whose first turn holds the transfer of RF.2b's witness.
 - **Consumer.**  The three theorems above, which it brings down to the ledger.
+
+## DG.4a: what a watcher shows L1
+
+The refuter's completeness (`refute_complete`) is about the bundles that
+`stepMultiBundle` builds, and it builds each proof from every entry of the
+state.  The kernel process keeps the state's tree, so it walks down to the
+opened cells instead, and these theorems say that the two are equal.  For that
+the tree keeps, in a leaf, the hash of the entry's value instead of the leaf's
+own hash: a proof has to show it when a neighbour is opened as well.
+
+### What the reviewer is asked
+
+1. **The proof from the tree is the honest one.**  `stepBundle_stateTree`, for
+   any hash, and `CommittedState.bundle_of`, for the binary's.  The hypothesis
+   is the one `incrementalRoot_eq_commitExtendedState` has: the hash tells the
+   state's cell keys apart.
+2. **A tree's hash now names the hash function.**
+   `incrementalRoot_eq_commitExtendedState` says `.hash H` where it said
+   `.hash`.  Nothing else in it changed.
+
+### `stepBundle_stateTree`
+status: approved · unit: DG.4a
+
+```lean
+theorem stepBundle_stateTree (hH : Hash32 H) (es : ExtendedState) (st : LedgerAction)
+    (h_inj : KeyInjectiveOn H (stateCellTags es)) :
+    stepBundle H es (stateTree H es) st = stepMultiBundleWith H es st
+```
+
+- **Consumer.**  `CommittedState.bundle_of`.
+
+### `CommittedState.bundle_of`
+status: approved · unit: DG.4a
+
+```lean
+theorem CommittedState.bundle_of (es : ExtendedState) (st : LedgerAction)
+    (h_keys : KeyInjectiveOn hashBytes (stateCellTags es)) :
+    (CommittedState.of es).bundle st = stepMultiBundle es st
+```
+
+- **Consumer.**  The kernel process's `steps` request (`docs/abi.md` §8.2),
+  which DG.4b's watcher refutes with.
+
+### `incrementalRoot_eq_commitExtendedState`
+status: approved · unit: DG.4a (first approved with CK.5) · headline
+
+```lean
+theorem incrementalRoot_eq_commitExtendedState (hH : Hash32 H) (es : ExtendedState)
+    (st : LedgerAction) (idx : Nat)
+    (h_inj : KeyInjectiveOn H (st.writeCellsAt es ++ stateCellTags es)) :
+    (stepTree H es (stepFunction es st idx) st (stateTree H es)).hash H =
+      commitExtendedStateWith H (stepFunction es st idx)
+```
+
+## DG.4b: the watcher's rule
+
+`knomosis-l1 --watch` compares a claim with the ledger's roots and sends what
+is due.  `ClaimChain.watch` is that rule: `burnStart` for a claim that starts
+from another root than the settled one, and otherwise `refute` for the first
+segment with a false root.  The Rust follows it, held to it by
+`claim_watch.json`: 60 random runs of the claim chain with every claim in them.
+
+### What the reviewer is asked
+
+1. **What the watcher sends burns the bond** (`watch_burns`), if the refuter
+   decides segments as `refuter_decides` says.
+2. **What it leaves alone is true** (`isTrue_of_watch_none`), for a claim that
+   could settle next.  The third hypothesis leaves out a claim that starts from
+   a false root of a period that has not settled: nobody can burn that yet,
+   and it cannot settle before that period does.  The fourth says that the last
+   settled root is true, which is `settled_root_true`.
+3. **Forgetting is safe** (`sound_forget`): a process that drops the states of
+   settled periods still answers with the ledger's own states.
+
+### `watch_burns`
+status: approved · unit: DG.4b
+
+```lean
+theorem watch_burns {R : Refuter Root} {L : Ledger Root} {c : ClaimChain Root}
+    (h_R : R.Decides L c) {k : Claim Root} (h_k : c.claimOf k.bond k.period = some k)
+    {t : Transaction Root} (h : watch L c k = some t) : c.act R t = some (c.burn k.bond)
+```
+
+- **Consumer.**  `runtime/knomosis-l1/src/watcher.rs`.
+
+### `isTrue_of_watch_none`
+status: approved · unit: DG.4b
+
+```lean
+theorem isTrue_of_watch_none {L : Ledger Root} {c : ClaimChain Root} {k : Claim Root}
+    (h_since : k.since.isSome) (h_m : c.marker ≤ k.period)
+    (h_start : k.start = L.rootAt c k.period)
+    (h_settled : ∀ r, c.rootBefore k.period = some r → r = L.rootAt c k.period)
+    (h : watch L c k = none) : k.IsTrue L c
+```
+
+- **Consumer.**  `runtime/knomosis-l1/src/watcher.rs`, which joins and settles
+  only such claims.
+
+### `sound_forget`
+status: approved · unit: DG.4b
+
+```lean
+theorem sound_forget (cfg : RuntimeConfig) (h : History) (count : Nat)
+    (hs : h.Sound cfg) : (h.forget count).Sound cfg
+```
+
+- **Consumer.**  The kernel process's `forget` request (`docs/abi.md` §8.2).

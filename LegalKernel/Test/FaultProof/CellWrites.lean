@@ -79,7 +79,7 @@ def tests : List TestCase :=
         let untouched : List CellTag :=
           [ .balance 1 9, .balance 2 7, .nonce 8, .registry 7, .localPolicy 7
           , .bridgeConsumed 3, .bridgePending 4, .bridgeNextWdId
-          , .bridgeBoldTvlCap, .bridgeAmmDisabled, .budget 7 ]
+          , .budget 7 ]
         for t in untouched do
           assertEq (expected := (getCellValue base t).toList)
             (actual := (getCellValue es' t).toList)
@@ -118,8 +118,8 @@ def tests : List TestCase :=
   , { name := "writing a cell to its canonical absent value drops it"
     , body := do
         -- `stateCellEntries` canonicalises, so a balance zeroed by a
-        -- write is indistinguishable from one never written.  The
-        -- `reclaimAmmReserves` sweep does exactly this, so it is the
+        -- write is indistinguishable from one never written.  A
+        -- transfer of a whole balance does exactly this, so it is the
         -- reachable case rather than a corner.
         let zeroed := applyCellWrites base [(.balance 1 8, amountCellValue 0)]
         assertEq (expected := (canonicalAbsentValue (CellTag.balance 1 8)).toList)
@@ -157,8 +157,7 @@ def tests : List TestCase :=
         let rebuilt := applyCellWrites base (stepCellWrites base post action)
         let probes : List CellTag :=
           [ .balance 1 7, .balance 1 8, .balance 1 9, .nonce 7, .nonce 8
-          , .registry 7, .localPolicy 7, .budget 7, .bridgeNextWdId
-          , .bridgeAmmDisabled ]
+          , .registry 7, .localPolicy 7, .budget 7, .bridgeNextWdId ]
         for t in probes do
           assertEq (expected := (getCellValue post t).toList)
             (actual := (getCellValue rebuilt t).toList)
@@ -228,8 +227,8 @@ def tests : List TestCase :=
         -- root observes: `stateCellEntries` drops canonically-absent
         -- cells, so a balance written to zero and a balance never
         -- written are cell-identical and root-identical while their
-        -- maps differ pointwise.  `reclaimAmmReserves` sweeps a balance
-        -- to zero, so this is a reachable pair — a per-variant proof
+        -- maps differ pointwise.  A transfer of a whole balance leaves
+        -- a zero, so this is a reachable pair — a per-variant proof
         -- phrased over maps would be attempting a hypothesis that is
         -- FALSE on a real action.
         let zeroed := applyCellWrites base [(.balance 1 8, amountCellValue 0)]

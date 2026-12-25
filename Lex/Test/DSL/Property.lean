@@ -283,12 +283,6 @@ def tests : List TestCase :=
         | .error .mutatesRegistry => pure ()
         | _ => throw (IO.userError "expected mutatesRegistry")
     }
-  , { name := "synth_registry_preserving fails on register_identity"
-    , body := do
-        match synth_registry_preserving [.registerIdentity] with
-        | .error .mutatesRegistry => pure ()
-        | _ => throw (IO.userError "expected mutatesRegistry")
-    }
   -- LX.15: more synth_nonce_advances + synth_registry_preserving tests.
   , { name := "synth_nonce_advances accepts an exact match"
     , body := do

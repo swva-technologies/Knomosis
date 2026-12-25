@@ -83,14 +83,8 @@ Phase status:
     Knomosis's `KeyRegistry`.  Adds the `EthAddress = Fin (2^160)`
     type with BE-byte conversion; the `AddressBook` structure with
     forward / reverse maps and `Consistent` invariant; the
-    `bridgeActor : ActorId := 0` reservation and `bridgePolicy`
-    `AuthorityPolicy`.  Adds the
-    `Action.registerIdentity (actor : ActorId) (pk : PublicKey)`
-    constructor at frozen index 12 — the bridge-authored first-
-    time-registration analogue of `replaceKey`.  Its theorems
-    (§12.7 + §12.9) span the address-book invariant and the bridge-
-    actor authorization predicate.  All Workstream-B modules are
-    non-TCB.
+    `bridgeActor : ActorId := 0` reservation.  All Workstream-B
+    modules are non-TCB.
   * Ethereum Workstream C (current; bridge laws): three new
     Lean-side modules (`Bridge/{State, Admissible, Accounting}`)
     plus two new laws (`Laws/{Deposit, Withdraw}`).  Embeds a
@@ -102,9 +96,8 @@ Phase status:
     constructors with full CBE encoding round-trip.  Adds two
     new `Event` constructors: `withdrawalRequested` (frozen
     index 9) and `depositCredited` (frozen index 10).  Defines
-    a strengthened `BridgeAdmissibleWith` predicate adding
-    three bridge-specific obligations (deposit-id uniqueness,
-    first-time-registration, bridge-only signer) and a
+    a strengthened `BridgeAdmissibleWith` predicate, under which
+    a deposit comes from L1's record and is credited once, and a
     corresponding `apply_bridge_admissible_with` entry point
     via the `applyActionToBridgeState` helper, with
     pass-through preservation theorems
@@ -113,10 +106,8 @@ Phase status:
     Defines `totalDeposited` / `totalWithdrawn` quantity
     functionals plus per-action accounting deltas covering
     every kernel `Action` constructor (transfer, freeze,
-    replaceKey, registerIdentity, mint / burn / reward / etc.,
-    deposit, withdraw).  Extends the `bridgePolicy`
-    `AuthorityPolicy` to admit `deposit` / `withdraw` for the
-    bridge actor.  All Workstream-C modules are non-TCB.
+    replaceKey, mint / burn / reward / etc.,
+    deposit, withdraw).  All Workstream-C modules are non-TCB.
 
 Importing `LegalKernel` is the recommended entry point for downstream
 modules and tests; do *not* import `LegalKernel.Kernel` or
@@ -142,7 +133,6 @@ import LegalKernel.Laws.ProportionalDilute
 import LegalKernel.Laws.Deposit
 import LegalKernel.Laws.Withdraw
 import LegalKernel.Laws.DepositWithFee
-import LegalKernel.Laws.ReclaimAmmReserves
 import LegalKernel.Laws.ReserveSwap
 import LegalKernel.Authority.Crypto
 import LegalKernel.Authority.Action
@@ -193,13 +183,11 @@ import Lex.Examples.ExampleLex
 -- of the 9 hand-written laws (transfer, mint, burn, freezeResource,
 -- reward, deposit, withdraw, distributeOthers, proportionalDilute)
 -- live alongside their hand-written counterparts in the same files
--- under `Laws/`.  The 4 kernel-identity laws (replaceKey,
--- registerIdentity, localPolicy {declareLocalPolicy,
--- revokeLocalPolicy}) are top-level Lex declarations in dedicated
+-- under `Laws/`.  The 3 kernel-identity laws (replaceKey,
+-- declareLocalPolicy, revokeLocalPolicy) are top-level Lex declarations in dedicated
 -- files under `Laws/` (no hand-written counterpart, since their
 -- kernel-level transition is `Laws.freezeResource 0`).
 import LegalKernel.Laws.ReplaceKey
-import LegalKernel.Laws.RegisterIdentity
 import LegalKernel.Laws.LocalPolicy
 import LegalKernel.Events.Types
 import LegalKernel.Events.Extract
@@ -212,6 +200,7 @@ import LegalKernel.Runtime.Step
 import LegalKernel.Runtime.Reachable
 import LegalKernel.Runtime.ExtTransition
 import LegalKernel.Runtime.QueuedAction
+import LegalKernel.Runtime.KeyOwner
 import LegalKernel.Runtime.L1Deposits
 import LegalKernel.Runtime.ActionList
 import LegalKernel.Runtime.Relay
@@ -225,6 +214,7 @@ import LegalKernel.Runtime.Replay
 import LegalKernel.Runtime.EventStream
 import LegalKernel.Runtime.History
 import LegalKernel.Runtime.Follow
+import LegalKernel.Runtime.Disputed
 import LegalKernel.Runtime.LogQuery
 import LegalKernel.Runtime.Serve
 import LegalKernel.Runtime.CommittedState
@@ -278,6 +268,7 @@ import LegalKernel.FaultProof.VerifierWrites
 import LegalKernel.FaultProof.VerifierAdmission
 import LegalKernel.FaultProof.SlotVerifier
 import LegalKernel.FaultProof.ClaimChainRefuter
+import LegalKernel.FaultProof.ClaimWatch
 import LegalKernel.FaultProof.Refutation
 import LegalKernel.FaultProof.PolicyTableAdjudicable
 import LegalKernel.FaultProof.Coherence
@@ -287,6 +278,8 @@ import LegalKernel.FaultProof.KeyDerivation
 import LegalKernel.FaultProof.StateCells
 import LegalKernel.FaultProof.SmtTree
 import LegalKernel.FaultProof.StateTree
+import LegalKernel.FaultProof.TreeProof
+import LegalKernel.FaultProof.WitnessAbi
 import LegalKernel.FaultProof.HonestPreimages
 import LegalKernel.FaultProof.SmtInjective
 import LegalKernel.FaultProof.StateCellsInjective
@@ -313,6 +306,6 @@ namespace LegalKernel
     Lives outside `LegalKernel.Kernel` so that the trusted-core file
     contains only the §4.12 listing — the TCB audit tool can therefore
     enumerate `Kernel.lean` without seeing convenience constants. -/
-def kernelVersion : String := "0.14.42"
+def kernelVersion : String := "0.14.48"
 
 end LegalKernel

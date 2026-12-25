@@ -137,20 +137,13 @@ private def freezeRewardTests : List TestCase :=
     }
   ]
 
-/-! ## LX.25 — `replaceKey` and `registerIdentity` (indices 4, 12) -/
+/-! ## LX.25 — `replaceKey` (index 4) -/
 
 private def authorityKeyTests : List TestCase :=
   [ { name := "LX.25: legalkernel_replaceKey ≡ freezeResource 0 (rfl)"
     , body := do
         let pk : LegalKernel.Authority.PublicKey := ByteArray.empty
         let _ : legalkernel_replaceKey_transition 7 pk =
-                Laws.freezeResource 0 := rfl
-        pure ()
-    }
-  , { name := "LX.25: legalkernel_registerIdentity ≡ freezeResource 0 (rfl)"
-    , body := do
-        let pk : LegalKernel.Authority.PublicKey := ByteArray.empty
-        let _ : legalkernel_registerIdentity_transition 7 pk =
                 Laws.freezeResource 0 := rfl
         pure ()
     }
@@ -233,8 +226,6 @@ private def milestoneGateTests : List TestCase :=
           legalkernel_reward_transition
         let _ : LegalKernel.ActorId → LegalKernel.Authority.PublicKey →
                 LegalKernel.Transition := legalkernel_replaceKey_transition
-        let _ : LegalKernel.ActorId → LegalKernel.Authority.PublicKey →
-                LegalKernel.Transition := legalkernel_registerIdentity_transition
         let _ : LegalKernel.ResourceId → LegalKernel.ActorId →
                 LegalKernel.Amount → LegalKernel.Bridge.DepositId →
                 LegalKernel.Transition := legalkernel_deposit_transition

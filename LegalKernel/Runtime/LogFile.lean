@@ -141,7 +141,8 @@ structure LogEntry where
 Field order: `[prevHash, position, action, postStateHash]`.  Each
 `ContentHash` is encoded as a CBE byte string.  An action starts with
 its origin: 0, a `SignedAction` and its terms, 1, the action and its
-account, or 2, as 0 but from a relayed batch.  Only the log reads these forms. -/
+account, 2, as 0 but from a relayed batch, or 3, as 1 but from L1's
+record of deposits.  Only the log reads these forms. -/
 
 /-- Encode an action with its origin. -/
 def encodeLedgerAction (st : LedgerAction) : Stream :=
@@ -153,6 +154,9 @@ def encodeLedgerAction (st : LedgerAction) : Stream :=
       Encodable.encode (T := Nat) terms.poster.toNat ++ Encodable.encode (T := Nat) terms.pay
   | .queued =>
     Encodable.encode (T := Nat) 1 ++ Encodable.encode (T := Action) st.action ++
+      Encodable.encode (T := Nat) st.signer.toNat
+  | .deposited =>
+    Encodable.encode (T := Nat) 3 ++ Encodable.encode (T := Action) st.action ++
       Encodable.encode (T := Nat) st.signer.toNat
 
 /-- Decode an account number. -/
@@ -171,10 +175,10 @@ def decodeLedgerAction (s : Stream) : Except DecodeError (LedgerAction × Stream
     let (poster, s) ← decodeAccount s
     let (pay, s) ← Encodable.decode (T := Nat) s
     return (st.toLedger { charge, poster, pay, relayed := origin = 2 }, s)
-  | 1 =>
+  | 1 | 3 =>
     let (action, s) ← Encodable.decode (T := Action) s
     let (signer, s) ← decodeAccount s
-    return (⟨action, signer, .queued⟩, s)
+    return (⟨action, signer, if origin = 3 then .deposited else .queued⟩, s)
   | other => throw (.invalidConstructorIndex other)
 
 instance instEncodableLedgerAction : Encodable LedgerAction where

@@ -25,8 +25,9 @@ use serde_json::Value;
 
 use crate::follower::{FollowError, Host};
 use crate::inbox::{call_data, word, Address, Inbox, DELAY_BLOCKS, TURN_BLOCKS};
-use crate::poster::{blobs_of, Call, Due, PostError, Poster, PATIENCE_BLOCKS};
+use crate::poster::{Due, Poster};
 use crate::rpc::L1Error;
+use crate::sender::{blobs_of, SendError, PATIENCE_BLOCKS};
 
 /// For how many turns an action is offered: a batch that its signer's last
 /// one is in has run by then.
@@ -50,7 +51,7 @@ pub(crate) enum RelayError {
     Host(#[from] FollowError),
     /// L1.
     #[error(transparent)]
-    Post(#[from] PostError),
+    Post(#[from] SendError),
 }
 
 impl From<L1Error> for RelayError {
@@ -317,29 +318,25 @@ impl Poster {
         };
         let doublings = ((head - batch.since) / PATIENCE_BLOCKS).min(MAX_DOUBLINGS);
         let slots = (batch.elements.len() / SLOT_BYTES).try_into();
-        let blobs = blobs_of(&batch.elements).map_err(PostError::from)?;
+        let blobs = blobs_of(&batch.elements).map_err(SendError::from)?;
+        let data = call_data(
+            "relay(uint256,uint256)",
+            &[word(slots.unwrap_or(u64::MAX)), word(batch.latest)],
+        );
+        // The fee follows the base fee, and a turn more costs an eighth more.
+        // What is too much comes back.
+        let value = batch.fee.saturating_mul(3) << doublings;
         let due = Due::Relay(number);
-        let call = Call {
-            due,
-            data: call_data(
-                "relay(uint256,uint256)",
-                &[word(slots.unwrap_or(u64::MAX)), word(batch.latest)],
-            ),
-            // The fee follows the base fee, and a turn more costs an eighth
-            // more.  What is too much comes back.
-            value: batch.fee.saturating_mul(3) << doublings,
-            blobs: &blobs,
-        };
-        let sent = self.send(inbox, call, u32::try_from(doublings).unwrap_or(0));
-        if let Some(last) = self.sent.as_ref().filter(|sent| sent.due == due) {
-            if !batch.transactions.contains(&last.hash) {
-                batch.transactions.push(last.hash.clone());
+        let sent = self.send(inbox, due, data, value, &blobs, doublings);
+        if let Some(hash) = self.sender.sent(due) {
+            if !batch.transactions.contains(hash) {
+                batch.transactions.push(hash.clone());
             }
         }
         if let Some(relayer) = &mut self.relayer {
             relayer.batch = Some(batch);
         }
-        Ok(sent?)
+        Ok(sent.map(|_| ())?)
     }
 }
 

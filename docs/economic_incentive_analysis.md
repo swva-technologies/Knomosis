@@ -88,17 +88,10 @@ budget.  Nobody signs for the pool.
   reserve actor's balances move *only* as the user-signed
   `reserveSwap`'s counterparty while live (the policy table lets
   the reserve sign nothing, `binaryTable_authorized_iff`) — there is no
-  path for an operator to withdraw reserves except the fee accrual and
-  the post-disaster sweep.
-- **The kill switch is a circuit breaker, not an extraction vector.**
-  `ammDisabled` (committed to the state root) is set only by the
-  **3-of-N** `KnomosisAmmDisasterRecoveryMultisig` (constructor-enforced
-  `MIN_DISABLE_THRESHOLD = 3`); only *after* it fires can
-  `reclaimAmmReserves` sweep reserves, and only to the canonical
-  reserved actors.  Incentive: a single compromised signer cannot
-  trigger recovery; the 7-day group-expiry bounds a stale-quorum attack.
-  Deployments must choose `N` and the signer set so collusion of 3 is
-  costlier than the reserve value.
+  path for an operator to withdraw reserves.
+- **Nobody can switch the pool off.**  L1's `emergencyDisableAmm` ends
+  the seeding of new deposits and nothing else; plan unit BF.6a deletes
+  it.
 - **BOLD circuit breaker + TVL cap** bound the protocol's exposure to a
   single bridged asset; the **user picks the fee** (`MIN_FEE_BPS ≤ fee ≤
   MAX_FEE_BPS`), so the *deployer* cannot extract via a high default and
@@ -129,11 +122,6 @@ embedded L1 AMM was excised before any deployment existed, which
   nothing — a compromised
   reserve-actor key cannot trade against itself to drain via
   price manipulation.
-- **The kill switch is admission-enforced.**  Once `ammDisabled` is
-  committed to the state root, the `BridgeAdmissibleWith` gate
-  refuses every new `reserveSwap`
-  (`reserveSwap_inadmissible_while_amm_disabled`), so the disable
-  is not a sequencer courtesy.
 
 ## 6. Cross-cutting economic risks & recommendations
 

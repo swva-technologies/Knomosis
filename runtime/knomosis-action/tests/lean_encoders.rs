@@ -130,10 +130,6 @@ fn action(kind: u8, fields: &[u8]) -> Option<Action> {
             excluded: f.id(),
             total_reward: f.amount(),
         },
-        12 => Action::RegisterIdentity {
-            actor: f.id(),
-            pk: PublicKey::from_bytes(&f.rest()),
-        },
         13 => Action::Deposit {
             r: f.id(),
             recipient: f.id(),
@@ -157,12 +153,6 @@ fn action(kind: u8, fields: &[u8]) -> Option<Action> {
         20 => Action::TopUpActionBudget {
             recipient: f.id(),
             units: f.id(),
-        },
-        24 => Action::ReclaimAmmReserves {
-            r: f.id(),
-            amount: f.amount(),
-            reserve_actor: f.id(),
-            pool_actor: f.id(),
         },
         _ => return None,
     };

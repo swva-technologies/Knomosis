@@ -147,22 +147,6 @@ satisfies:
   - registry_preserving
 source: LegalKernel/Laws/ProportionalDilute.lean
 
-## legalkernel.registerIdentity (action_index = 12)
-version: 1.0.0
-intent: Insert a fresh `(actor, pk)` pair into the `KeyRegistry`, signed by the bridge actor.  Used for first-time identity registrations where `replaceKey` cannot apply (the old key doesn't exist yet).  Kernel-level effect is identity on `State`; the authority-level effect (registry insertion) happens in `apply_admissible` via `applyActionToRegistry`.
-params:
-  - _actor : ActorId (explicit)
-  - _pk : Authority.PublicKey (explicit)
-signed_by: bridge
-registry_effect: registerIdentity
-satisfies:
-  - conservative
-  - monotonic
-  - local
-  - freeze_preserving
-  - nonce_advances
-source: LegalKernel/Laws/RegisterIdentity.lean
-
 ## legalkernel.deposit (action_index = 13)
 version: 1.0.0
 intent: Bridge L1 → L2 deposit (Workstream C / Genesis Plan §7.4): credit `amount` units of resource `r` to `recipient` on L2, marking `_depositId` as consumed (the bridge-level effect happens in `applyActionToBridgeState`).  Kernel-level effect is `mint`-shaped balance increment.
@@ -177,7 +161,6 @@ satisfies:
   - monotonic
   - local
   - freeze_preserving
-  - nonce_advances
   - registry_preserving
 source: LegalKernel/Laws/Deposit.lean
 
@@ -240,23 +223,4 @@ registry_effect: none
 satisfies:
   (none)
 source: Lex/Examples/ExampleLex.lean
-
-## reserved.gp.reclaimAmmReserves (action_index = 21)
-version: 1.0.0
-intent: Sweep the disabled AMM's frozen L2 reserve balance at one resource into the gas-pool actor.  The bridge actor signs this action after the L1 `emergencyDisableAmm()` kill switch fires; admission additionally requires the L2 `ammDisabled` state-root mirror to be set.  The sweep is exact (the action's `amount` must equal the reserve actor's entire balance), so the reserve drains to zero and the reclaimed liquidity becomes ordinary gas-pool funds.
-params:
-  - r : ResourceId (explicit)
-  - amount : Amount (explicit)
-  - reserveActor : ActorId (explicit)
-  - poolActor : ActorId (explicit)
-signed_by: bridge
-registry_effect: none
-satisfies:
-  - conservative
-  - monotonic
-  - local
-  - freeze_preserving
-  - nonce_advances
-  - registry_preserving
-source: LegalKernel/Laws/ReclaimAmmReserves.lean
 

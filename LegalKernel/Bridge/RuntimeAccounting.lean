@@ -131,7 +131,10 @@ def withBase (es : ExtendedState) (s : State) : ExtendedState := { es with base 
     have hb : (apply_bridge_admissible_with verify t.toPolicy d es st idx h).bridge = es.bridge :=
       applyActionToBridgeState_of_not_bridgeBacked _ _ _ (by rw [hcls]; exact nofun)
     obtain ⟨ρ, hres, hoff⟩ := totalSupply_step_of_unbacked st.action st.signer es.base hcls
-    have hauth : t.toPolicy.authorized st.signer st.action := h.1.1
+    have hauth : t.toPolicy.authorized st.signer st.action :=
+      h.authorized_or_deposit.resolve_right fun hd => by
+        unfold LedgerAction.depositId? at hd
+        cases hact : st.action <;> simp_all [Action.supplyClass]
     have hρ : ρ ∉ bridged := fun hmem =>
       bridgeBacked_forbids_unbacked_mover bridged t hbb st.signer st.action ρ hmem hres
         ((supplyClass_unbacked_iff _).1 hcls) hauth

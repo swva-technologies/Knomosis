@@ -72,7 +72,6 @@ import LegalKernel.Laws.ProportionalDilute
 import LegalKernel.Laws.Deposit
 import LegalKernel.Laws.Withdraw
 import LegalKernel.Laws.DepositWithFee
-import LegalKernel.Laws.ReclaimAmmReserves
 import LegalKernel.Laws.ReserveSwap
 import LegalKernel.Authority.Budget
 import LegalKernel.Authority.Crypto
@@ -150,25 +149,6 @@ inductive Action
       actor `k`.  The strongest analogue of "burning `excluded`'s
       balance share" available without removing tokens. -/
   | proportionalDilute (r : ResourceId) (excluded : ActorId) (totalReward : Amount)
-  /-- Register a new identity (Workstream B §6.3 / Ethereum
-      integration).  Authoritative analogue of `replaceKey` for
-      *first-time* identity registrations: `replaceKey` is signed
-      by the *old* key (so requires an existing registration);
-      `registerIdentity` is signed by the deployment's bridge
-      actor and inserts the new `(actor, pk)` mapping into the
-      `KeyRegistry`.
-
-      The kernel-level effect is identity on `State` (compiled to
-      `Laws.freezeResource 0`); the authority-level effect is
-      registry insertion via `applyActionToRegistry`.  The "first-
-      time only" invariant (registry-empty-for-actor precondition)
-      is enforced by the bridge runtime (Workstream B.2: the
-      `AddressBook` only generates `registerIdentity` for fresh
-      Ethereum addresses) and by deployment-configured
-      `AuthorityPolicy` predicates that reject `registerIdentity`
-      for already-registered actors.  The full type-level
-      first-time-only theorem is reserved for Workstream C.4. -/
-  | registerIdentity (actor : ActorId) (pk : PublicKey)
   /-- Bridge deposit (Workstream C.4 / §7.4) at frozen index 13.
       Credits `amount` units of resource `r` to `recipient` on L2,
       marking the L1 `depositId` as consumed.
@@ -247,19 +227,6 @@ inductive Action
   -- swap is `reserveSwap`, index 25), so the mirror vocabulary has
   -- nothing left to mirror.  The index stays reserved — the decoder
   -- refuses tag 23 and nothing may ever reuse it.
-  /-- Workstream GP (GP.11.10): post-disable AMM reserve reclamation.
-      A bridge-attested EXACT SWEEP of the disabled AMM's frozen L2
-      reserve balance at one resource into the gas-pool actor: the
-      kernel-level effect debits `reserveActor` at `r` by `amount`
-      (its entire balance, by the law's exact-sweep precondition) and
-      credits `poolActor` the same `amount`.  Admissible only after
-      the L1 `emergencyDisableAmm()` kill switch is mirrored on L2
-      (`BridgeAdmissibleWith` conjunct 9 requires
-      `es.bridge.ammDisabled = true` and pins the threaded actors to
-      the canonical `ammReserveActor` / `gasPoolActor`).  Frozen
-      action index 24. -/
-  | reclaimAmmReserves (r : ResourceId) (amount : Amount)
-                       (reserveActor poolActor : ActorId)
   /-- Workstream SB: the USER-facing L2 constant-product swap.  A user
       exchanges `amountIn` of `fromResource` for `toResource` against
       the AMM-reserve actor's live balances, priced IN THE KERNEL by
@@ -277,8 +244,7 @@ inductive Action
         * `minAmountOut` — the user's slippage floor; the law refuses
                             a quote below `max 1 minAmountOut`.
         * `reserveActor` — the counterparty reserve.  Carried as a
-                            field (the `reclaimAmmReserves` pattern)
-                            and pinned to the canonical
+                            field and pinned to the canonical
                             `Bridge.ammReserveActor` by the same
                             `signerBinding` — an
                             unpinned field would let a signer name an
@@ -301,7 +267,7 @@ inductive Action
   -- in the JSON sidecar registry only — so the fence is empty in
   -- M1.  M2 (LX.22 – LX.30) populates this fence as the kernel-
   -- built-in laws are re-expressed in Lex.
-  -- Indices 8 to 11, 17, 18 and 21 to 23 are retired and never reused.
+  -- Indices 8 to 12, 17, 18 and 21 to 24 are retired and never reused.
   -- Future Lex-generated ctors (M2+) will append at index 33+.
   -- BEGIN LEX-GENERATED (do not edit by hand)
   -- END LEX-GENERATED
@@ -314,12 +280,11 @@ inductive Action
 
     * `transfer`, `mint`, `burn`, `reward`, `distributeOthers`,
       `proportionalDilute`, `deposit`, `withdraw`, `depositWithFee`,
-      `reclaimAmmReserves`, `reserveSwap` → the law of that name;
+      `reserveSwap` → the law of that name;
     * `topUpActionBudget` → a `Laws.transfer` of ETH from `signer` to
       the gas pool, and `sellBudget` → one back;
     * `freezeResource r` → `Laws.freezeResource r`;
-    * the authority-level actions (`replaceKey`, `registerIdentity`,
-      the local-policy actions, the room actions) → the kernel no-op
+    * the authority-level actions (`replaceKey`, the local-policy actions, the room actions) → the kernel no-op
       `Laws.freezeResource 0`; their effect is applied outside the kernel
       step by the admission layer;
     * a room action that pays → `Laws.transfer` out of the treasury. -/
@@ -333,10 +298,6 @@ def Action.toTransition (a : Action) (signer : ActorId) : Transition :=
   | .reward r to a                => Laws.reward r to a
   | .distributeOthers r e a       => Laws.distributeOthers r e a
   | .proportionalDilute r e tr    => Laws.proportionalDilute r e tr
-  -- Workstream B: identity registration.  Kernel-level no-op; the
-  -- registry mutation happens in `applyActionToRegistry` inside
-  -- `apply_admissible`.  Mirrors `replaceKey`'s compile semantics.
-  | .registerIdentity _ _         => Laws.freezeResource 0
   -- Workstream C: bridge actions.  Compile to the corresponding
   -- balance-mutating laws.  The bridge-level effects (`consumed`
   -- map insertion, `pending` map insertion + `nextWdId` bump) are
@@ -359,11 +320,6 @@ def Action.toTransition (a : Action) (signer : ActorId) : Transition :=
       -- `units` is the second factor: `Nat.mul` recurses on it, and the
       -- Lean kernel would unfold a literal 10^9 there.
       Laws.transfer 0 signer Bridge.gasPoolActor (weiPerBudgetUnit * units)
-  -- Workstream GP (GP.11.10): post-disable reserve reclamation.  The
-  -- sweep is NOT signer-aware (the amount and both actors are
-  -- bridge-attested action fields), so it compiles directly to the
-  -- kernel law.
-  | .reclaimAmmReserves r amt ra pa => Laws.reclaimAmmReserves r amt ra pa
   -- Workstream SB: the user-facing L2 swap.  The kernel-level effect
   -- (four chained balance writes, priced in-kernel off the pre-state)
   -- is fully determined by the action's fields — the signer enters

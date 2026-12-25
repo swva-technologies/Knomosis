@@ -46,7 +46,7 @@ example law only).
   "impl_block":      "<lean source of the `lex_impl` term>",
   "satisfies":       [{ "name": "<propName>", "args": [...] }, ...],
   "events_block":    "<lean source of the `lex_events` term>",
-  "registry_effect": { "kind": "<none|replaceKey|registerIdentity|localPolicy>", ... },
+  "registry_effect": { "kind": "<none|replaceKey|localPolicy>", ... },
 
   "proof_overrides":  [{ "property": "<name>", "tactic_block": "<lean source>" }, ...],
   "source_location":  { "file": "<...>", "position": { "line": <Nat>, "column": <Nat> } }
@@ -91,7 +91,7 @@ The `action_index` recorded in these sidecars (and in
 dense — gap-free by construction (`lex_lint` L007), with a retired
 law's line kept in place as a tombstone.  It is distinct from the
 frozen kernel `Action` tag space documented in `docs/abi.md` §5.
-The two coincide on the kernel built-ins (0..16) but diverge
-above: `ammSwap` is Lex index 20 (a live tombstone) while its
+The two coincide on the kernel built-ins (0..16; 8 to 12 are retired
+in both) but diverge above: `ammSwap` is Lex index 20 (a live tombstone) while its
 kernel tag 23 is a permanent hole; `reclaimAmmReserves` is Lex 21
-vs kernel tag 24; `reserveSwap` is Lex 22 vs kernel tag 25.
+(a live tombstone too) and its kernel tag 24 a hole; `reserveSwap` is Lex 22 vs kernel tag 25.

@@ -267,11 +267,11 @@ Encoded as the concatenation of:
 
 ## 5. The `Action` CBE Encoding
 
-Actions have 24 kinds at frozen tags between 0 and 32.
+Actions have 22 kinds at frozen tags between 0 and 32.
 The wire tag is `Action.tag`
 (`LegalKernel/Authority/LocalPolicySemantics.lean`), mirrored
 constructor-for-constructor by the CBE encoder; it is not the inductive
-position.  Tags 8 to 11, 17, 18 and 21 to 23 belonged to deleted actions and
+position.  Tags 8 to 12, 17, 18 and 21 to 24 belonged to deleted actions and
 are permanent holes: every decoder refuses them like a never-assigned
 tag, and they are never reused.  A new kind takes the next free tag, 33.
 
@@ -284,8 +284,8 @@ Action.replaceKey          := 4
 Action.reward              := 5
 Action.distributeOthers    := 6
 Action.proportionalDilute  := 7
--- 8 to 11 are RETIRED (the adjudicated dispute pipeline).
-Action.registerIdentity    := 12  -- Workstream B (Ethereum integration)
+-- 8 to 11 are RETIRED (the adjudicated dispute pipeline), and so is 12
+-- (a key registration only the bridge could make).
 Action.deposit             := 13  -- Workstream C (bridge L1 → L2)
 Action.withdraw            := 14  -- Workstream C (bridge L2 → L1)
 Action.declareLocalPolicy  := 15  -- Workstream LP (actor-scoped policies)
@@ -294,8 +294,8 @@ Action.revokeLocalPolicy   := 16  -- Workstream LP (actor-scoped policies)
 Action.depositWithFee       := 19 -- Workstream GP (fee-split ETH deposit)
 Action.topUpActionBudget    := 20 -- Workstream GP (buy action budget with L2 ETH)
 -- 21 and 22 are RETIRED (a second top-up kind, budget refunds).
--- 23 is RETIRED (the excised L1-AMM ammSwap mirror).
-Action.reclaimAmmReserves   := 24 -- Workstream GP (post-disable sweep; GP.11.10)
+-- 23 is RETIRED (the excised L1-AMM ammSwap mirror), and so is 24 (a
+-- sweep of the swap reserves).
 Action.reserveSwap          := 25 -- Workstream SB (user-signed L2 AMM swap)
 -- 26 to 31 act on a governed room (Genesis Plan §8.11).  Lean holds them
 -- in one constructor, `Action.room`; on the wire each is a kind of its own.
@@ -330,9 +330,6 @@ The full per-constructor table is in
 The layouts of the constructors after tag 7:
 
 ```
-Action.registerIdentity actor pk  →
-  CBE-uint(12) ++ CBE-uint(actor) ++ CBE-bstr(pk)
-
 Action.deposit r recipient amount depositId  →
   CBE-uint(13) ++ CBE-uint(r) ++ CBE-uint(recipient) ++
   CBE-amount(amount) ++ CBE-uint(depositId)
@@ -353,10 +350,6 @@ Action.depositWithFee recipient userAmount poolAmount depositId seedAmount  →
 
 Action.topUpActionBudget recipient units  →
   CBE-uint(20) ++ CBE-uint(recipient) ++ CBE-uint(units)
-
-Action.reclaimAmmReserves r amount reserveActor poolActor  →
-  CBE-uint(24) ++ CBE-uint(r) ++ CBE-amount(amount) ++
-  CBE-uint(reserveActor) ++ CBE-uint(poolActor)
 
 Action.reserveSwap fromResource toResource user amountIn minAmountOut reserveActor  →
   CBE-uint(25) ++ CBE-uint(fromResource) ++ CBE-uint(toResource) ++
@@ -422,14 +415,13 @@ full 160-bit address in the signed payload.  See
 big-endian conversion and the `EthAddress.ofBytes_toBytes`
 round-trip lemma.
 
-### 5.2 Workstream-B Identity Registration
+### 5.2 Keys
 
-Workstream B (Ethereum integration §6) adds `Action.registerIdentity`
-at frozen index 12.  The constructor enables the bridge actor to
-register a new `(actor, pk)` mapping in the `KeyRegistry` for
-an address without one.  The bridge has no key, so nobody signs it: an
-account sets its first key by queueing a `replaceKey` in `KnomosisInbox`,
-and plan unit AD.8 deletes this constructor.
+`Action.replaceKey` is the only action that writes a key.  An account's
+first one comes from the L1 address the account belongs to, which queues a
+`replaceKey` in `KnomosisInbox`; a later one is signed with the key it
+replaces, or queued too.  Nobody else can set, replace or disable it
+(`Runtime.key_changes_only_by_owner`).
 
 ### 5.3 The `Event` constructors
 
@@ -469,9 +461,9 @@ Event.actionBudgetTopUp          := 17 -- GP §15E v1.0 (budget top-up)
 -- 18 is RETIRED (a claim on the gas pool), and so is 19 (the second top-up
 -- kind).
 Event.budgetConsumed             := 20 -- GP.6.4 (per-action charge)
--- 21 is RETIRED (the excised L1-AMM mirror's ammSwapExecuted) — a
--- permanent hole the decoder refuses like a never-assigned tag.
-Event.ammReservesReclaimed       := 22 -- GP.11.10 (post-disable sweep)
+-- 21 (the excised L1-AMM mirror's ammSwapExecuted) and 22 (a sweep of the
+-- swap reserves) are RETIRED: permanent holes the decoder refuses like a
+-- never-assigned tag.
 Event.reserveSwapExecuted        := 23 -- Workstream SB (user L2 swap)
 Event.reserveSeeded              := 24 -- Workstream SB (deposit seed leg)
 -- 25 to 30 record a governed room's actions (one Lean constructor, `room`).
@@ -496,7 +488,7 @@ ride a CBE amount head, every other field a CBE uint head):
 | 19  | RETIRED (`delegatedActionBudgetTopUp`) | a permanent hole; never reuse                                      |
 | 20  | `budgetConsumed`             | `actor, amount`                                                              |
 | 21  | RETIRED (`ammSwapExecuted`)  | the excised L1-AMM mirror's event — a permanent hole; never reuse            |
-| 22  | `ammReservesReclaimed`       | `resource, amount, reserveActor, poolActor`                                  |
+| 22  | RETIRED (`ammReservesReclaimed`) | a permanent hole; never reuse                                            |
 | 23  | `reserveSwapExecuted`        | `fromResource, toResource, user, amountIn, amountOut, reserveActor`          |
 | 24  | `reserveSeeded`              | `resource, amount, reserveActor, depositId`                                  |
 | 25 to 30 | the room events         | `signer`, then the fields of the action with tag + 1 (§5.1)                  |
@@ -523,16 +515,7 @@ applies them holds the kernel's budget exactly (§11A.4).
 Tag 21 belonged to the bridge-attested L1-AMM swap mirror and was
 RETIRED with the embedded L1 AMM: the decoders on every stack refuse
 it like a never-assigned tag, and it must never be reused.  AMM-volume
-views ride `reserveSwapExecuted` (23).  `ammReservesReclaimed`
-(22, GP.11.10) is emitted on every admitted
-`Action.reclaimAmmReserves` — the post-kill-switch sweep of the
-frozen L2 AMM reserve into the gas pool.  Under the law's
-exact-sweep precondition (`amount` = the reserve actor's ENTIRE
-balance at `resource`), the event's `amount` is definitionally the
-swept reserve, so an indexer closes out its AMM reserve view for
-that leg by zeroing it; replays are structurally impossible (a
-second sweep of an already-zero reserve fails the `amount > 0`
-precondition).
+views ride `reserveSwapExecuted` (23).
 
 These tags change nothing in the frames of §11: every event starts with
 the same 9-byte CBE tag head.
@@ -701,14 +684,12 @@ defines.
 | 5 | `Reward(uint64 resource,uint64 recipient,uint256 amount` |
 | 6 | `DistributeOthers(uint64 resource,uint64 excluded,uint256 amount` |
 | 7 | `ProportionalDilute(uint64 resource,uint64 excluded,uint256 amount` |
-| 12 | `RegisterIdentity(uint64 actor,bytes key` |
 | 13 | `Deposit(uint64 resource,uint64 recipient,uint256 amount,uint64 depositId` |
 | 14 | `Withdraw(uint64 resource,uint64 sender,uint256 amount,address recipientL1` |
 | 15 | `DeclareLocalPolicy(bytes policy` (the policy's CBE bytes) |
 | 16 | `RevokeLocalPolicy(` (its members are the ending alone) |
 | 19 | `DepositWithFee(uint64 recipient,uint256 userAmount,uint256 poolAmount,uint64 depositId,uint256 seedAmount` |
 | 20 | `TopUpActionBudget(uint64 recipient,uint64 units` |
-| 24 | `ReclaimAmmReserves(uint64 resource,uint256 amount,uint64 reserveActor,uint64 poolActor` |
 | 25 | `ReserveSwap(uint64 fromResource,uint64 toResource,uint64 actor,uint256 amountIn,uint256 minAmountOut,uint64 reserveActor` |
 | 26 | `OpenRoom(uint64 room,uint64 registrar,uint64 steward,bytes charterHash,address exitAddress,` *rules* |
 | 27 | `SetRole(uint64 room,uint64 actor,bool member` |
@@ -945,6 +926,9 @@ the client must drain.
 | `4` settle | a turn (u64) | the same as `follow` |
 | `5` events | a position (u64); or a number of entries (u64) and the hash of the last of them (32 bytes) | the events of the next entries, at most 64 of them |
 | `9` relay | a turn, how many turns the batch waits for its place, the relayer's account, base fee and blob base fee (u64 each), then signed actions, each a length (u32) and CBE | the numbers of the actions to relay, counted from 0 in the order of the request, then the field elements of their slots in hex, with spaces between |
+| `11` roots | a turn (u64) that has been followed | the state root before the turn and the ones after each of its 409 segments, in hex as a claim has them (§15), with spaces between |
+| `12` steps | as `follow`, for a whole turn that has been followed, with a segment's number in the place of the lease | the deployment's policy table in hex, then a line for each action of the segment whose cells L1 asks for: its slot in the turn, a space, and its ABI-encoded `KnomosisRefuter.Step` (§15) in hex |
+| `13` forget | a turn (u64) | the same as `follow` |
 
 A reply is one status byte, then UTF-8 text: `0` success, `1` refused,
 `2` malformed request, `3` not now: no action can be placed, or the events
@@ -993,6 +977,20 @@ following one of them does nothing.  It settles no turn that it has not
 followed, and `settle 0` only asks where the log stands.  `<LOG>.settled`
 keeps the turn, with the deployment and the hash of the last entry before it;
 a file that does not fit the log is reported and ignored.
+
+**Judging claims.**  `roots` is what a true claim says of a turn, straight
+from the log.  `steps` is what the refuter on L1 has to see of the state to
+run a segment (`LegalKernel/Runtime/Disputed.lean`).  The log does not hold
+the actions that the ledger refused, which L1 runs all the same, so the
+request brings the turn's list.  Both are refused for a turn that has not
+been followed.  Neither changes the log.  `knomosis-l1`'s `refutation.rs`
+puts the rest of the witness together, from what L1 has, and its
+`watcher.rs` sends it.
+
+For `steps` the process keeps the state after every 256 entries.  `forget`
+says that L1 has settled the claims of every turn before this one, so it
+drops the states that only those turns needed.  A question about one of
+them is still answered, by running the log again from its start.
 
 **Submitted actions** take the slots after the last one, in the newest
 turn followed.  An action goes behind the turn's entries, so none is
@@ -2123,10 +2121,6 @@ count stated:
     `DoubleApplyConcatBadCount(uint64 declared, uint64 expected)`
     (added by audit-3; rejects malformed
     `_runDoubleApplyFromConcat` blobs).
-  * `KnomosisIdentityRegistry` (4):
-    `PubkeyAddressMismatch(address expected, address derived)`,
-    `WrongPubkeyLength(uint256 actual)`,
-    `AlreadyRegistered(address actor)`, `ZeroVersionTag`.
   * `KnomosisSequencerStake` (10): `NotSequencer`,
     `NotDisputeVerifier`, `InsufficientStake`,
     `WithdrawDuringOpenDispute`,
@@ -2527,14 +2521,13 @@ the calldata of a claim, which the stored hash commits to:
 
   Some cells are read and not written: the cells that decide whether the action is
   admissible, namely the signer's key `(2, signer, 0)` and policy
-  `(3, signer, 0)`, the recipient's policy for `topUpActionBudget`, and
-  the AMM kill switch `(12, 0, 0)` for `reclaimAmmReserves` and
-  `reserveSwap` (Lean `Action.readCells`).  They keep the value they were
+  `(3, signer, 0)`, and the recipient's policy for `topUpActionBudget`
+  (Lean `Action.readCells`).  They keep the value they were
   opened with, unless the action writes them too.  A frontier without one
   fails the shape check.  An actor's budget is the cell `(13, actor, 0)`, one
   CBE uint.  Every step writes the poster's, which is account 0's for a
-  queued action, and a signed one writes its signer's.  Cell kind 14 is a
-  permanent hole.
+  queued action, and a signed one writes its signer's.  Cell kinds 7 to 12 and
+  14 are permanent holes.
 
   **Order carries no information.**  Every cell is opened against the
   same root, so the verifier SORTS the frontier by path index
@@ -2609,7 +2602,6 @@ this section.
 
 | Index | Constructor          | Workstream | Field layout |
 |-------|----------------------|------------|--------------|
-| 12    | `registerIdentity`   | E-B        | §5.1, §5.2   |
 | 13    | `deposit`            | E-C        | §5.1         |
 | 14    | `withdraw`           | E-C        | §5.1         |
 
@@ -2618,10 +2610,9 @@ this section.
     `EthAddress = Fin (2^160)`).  Audit-2 fixed an earlier
     truncating 8-byte uint encoding that let two distinct
     EthAddresses sharing low 64 bits collide on `signingInput`.
-  * `Action.registerIdentity actor pk` encodes `pk` as a CBE
+  * `Action.replaceKey actor newKey` encodes `newKey` as a CBE
     bytestring of exactly 33 bytes, the SEC1-compressed secp256k1
-    key.  `replaceKey` takes a key of that length or the empty one,
-    which switches the actor's signing off: no signature is good under
+    key, or of none.  The empty one switches the actor's signing off: no signature is good under
     it, and the actor then acts through the L1 inbox alone.  Admission
     refuses any other length (`Authority.widthGate`).
 
@@ -2636,12 +2627,12 @@ silently re-grouping these indices.
 > holes there; a retired law's line stays as a live tombstone),
 > NOT the frozen kernel `Action` tag space of §5: `ammSwap` sits
 > at Lex index 20 as a tombstone while the `Action` tag hole is
-> 23, and `topUpActionBudget` / `reclaimAmmReserves` / `reserveSwap` are
-> Lex indices 18 / 21 / 22 against `Action` tags 20 / 24 / 25.
+> 23, `reclaimAmmReserves` at 21 while the hole is 24, and
+> `topUpActionBudget` / `reserveSwap` are Lex indices 18 / 22 against
+> `Action` tags 20 / 25.
 
 Workstream GP appends `Action` indices 19..24 (`depositWithFee`,
-`topUpActionBudget`, `reclaimAmmReserves`; 21, 22 and 23 are
-permanent holes)
+`topUpActionBudget`; 21 to 24 are permanent holes)
 and Workstream SB appends 25 (`reserveSwap`); their field layouts
 live in §5 / §5.1 and the L1-side `actionFieldsForL1` byte layouts
 in §15.2.
@@ -2660,32 +2651,20 @@ event stream (§11).  Event indices are pinned
 by AR.6 regression tests and the `Event.tag` projection
 (`LegalKernel/Events/Types.lean`).
 
-Workstream GP appends `Event` indices 16..22 (through
-`ammReservesReclaimed` at 22; 21 is the retired `ammSwapExecuted`'s
-permanent hole) and Workstream SB appends 23/24; their field
+Workstream GP appends `Event` indices 16..20 (21 and 22 are permanent
+holes) and Workstream SB appends 23/24; their field
 layouts live in the §5.4 Workstream-GP subsection.
 
 ### 16.3 BridgeState CBE encoding
 
 `Bridge.BridgeState.encode` (defined in
-`LegalKernel/Encoding/State.lean`) concatenates seven segments — the
-v1.2 ledger triple, the three GP.11.8 BOLD L1-mirror fields, and the
-GP.11.10 `ammDisabled` kill-switch mirror.  (The two GP.11.8
-`ammReserve*` book segments were EXCISED with the embedded L1 AMM —
-under the one-AMM L2-primary topology the pool's reserves are the
-reserve actor's ordinary balances, already committed through the
-balances segment of the extended state, so mirroring L1 books here
-would commit a venue that no longer exists.)
+`LegalKernel/Encoding/State.lean`) concatenates three segments:
 
 ```
 BridgeState.encode bs =
   encodeConsumed bs ++       -- consumed: TreeMap DepositId DepositRecord
   encodePending  bs ++       -- pending:  TreeMap WithdrawalId PendingWithdrawal
-  CBE-uint(bs.nextWdId) ++
-  CBE-uint(bs.boldCircuitClosed ? 1 : 0) ++  -- GP.11.8 (canonical 0/1)
-  CBE-amount(bs.boldTvlCap) ++               -- GP.11.8
-  CBE-amount(bs.boldTotalLockedValue) ++     -- GP.11.8
-  CBE-uint(bs.ammDisabled ? 1 : 0)           -- GP.11.10 (canonical 0/1)
+  CBE-uint(bs.nextWdId)
 ```
 
 Where:
@@ -2701,25 +2680,18 @@ Where:
   * Each `PendingWithdrawal` encodes as
     `CBE-uint(resource.toNat) ++ CBE-bstr(EthAddress.toBytes recipient) ++
      CBE-amount(amount) ++ CBE-uint(l2LogIndex) ++ CBE-uint(wdId)`.
-  * The two Bool mirrors (`boldCircuitClosed`, `ammDisabled`) encode
-    as canonical `0`/`1` CBE uints; the decoder rejects any other
-    value (`nonCanonical`).
 
 `BridgeState.decode` is the strict inverse (rejects malformed inputs,
-out-of-bound resource ids, sub-20-byte EthAddress strings,
-non-canonical Bool segments, etc.).  The injectivity theorems
+out-of-bound resource ids, sub-20-byte EthAddress strings, etc.).  The injectivity theorems
 `Bridge.BridgeState.encodeConsumed_injective`,
 `encodePending_injective`, and `encode_injective` (Workstream EI.6 /
-EI.7 extended by GP.11.8 / GP.11.10, in
+EI.7, in
 `LegalKernel/Encoding/BridgeInjective.lean`) ship under
 `#print axioms` ⊆ `[propext, Classical.choice, Quot.sound]`.
 
-**Wire-format note.**  The `ammReserve*` excision
-is a BREAKING wire change riding the pre-deployment 0.14.0 — no
-persisted deployment existed to migrate.  Snapshots and state
-commitments produced under a different segment set are not
-byte-compatible with this encoder; re-snapshot from genesis (or
-replay the log).
+**Wire-format note.**  Snapshots and state commitments produced under a
+different segment set are not byte-compatible with this encoder;
+re-snapshot from genesis (or replay the log).
 
 ### 16.4 WithdrawalProof CBE encoding (on-wire)
 
@@ -2738,7 +2710,8 @@ companion `leafBlob` is the CBE-encoded `PendingWithdrawal`.
 ### 16.5 Bridge-actor ActorId 0 reservation
 
 `ActorId 0` is **reserved** for the bridge: the account that L1's records
-of deposits act for.  It has no key, and signs nothing:
+of deposits act for.  It has no key and signs nothing, and no policy names
+it:
 
   * `Bridge.AddressBook.empty.nextActorId = 4` (post-GP.11.5) —
     assigned ids start at 4, reserving `ActorId`s 0 / 1 / 2 / 3 for the
@@ -2747,16 +2720,10 @@ of deposits act for.  It has no key, and signs nothing:
     `addressBook_empty_nextActorId`).
   * `bridgeActor : ActorId := 0` (`LegalKernel/Bridge/AddressBook.lean`,
     alongside `gasPoolActor` / `ammReserveActor`).
-  * `bridgePolicy : AuthorityPolicy` admits only
-    `Action.replaceKey`, `Action.registerIdentity`, and
-    `Action.deposit` when the signer is `bridgeActor`.  Crucially,
-    `Action.withdraw` is **not** admitted (Workstream-C audit-1):
-    withdrawals are user-initiated, signed by the L2 sender under
-    their own authority policy.  See `bridgePolicy_rejects_withdraw`
-    (§12.9 #33 in `Bridge/BridgeActor.lean`).
 
-A deposit runs with `bridgeActor` as its signer and no signature: what
-admits it is the inbox's record of it (§8.2).
+A deposit runs with `bridgeActor` as its signer, no signature and the
+origin `deposited`: what admits it is the inbox's record of it (§8.2).
+A deposit of any other origin, or anything else with that one, is refused.
 
 ### 16.6 keccak256 trailer format
 
@@ -2847,8 +2814,7 @@ If no inbox call has drawn for the next period by the middle of one, it calls
 
 An account's number is handed out by the inbox to an L1 address.  The
 account sets, replaces or disables its key by queueing a `replaceKey` from
-that address; the empty key disables.  `KnomosisIdentityRegistry` still
-logs registrations, which nothing reads; plan unit AD.8 deletes it.
+that address; the empty key disables.
 
 ### 16.8 Cross-stack hash-binding gate
 

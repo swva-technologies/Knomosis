@@ -28,7 +28,7 @@
 //! | 9   | RETIRED | a permanent hole; never reuse |
 //! | 10  | RETIRED | a permanent hole; never reuse |
 //! | 11  | RETIRED | a permanent hole; never reuse |
-//! | 12  | `RegisterIdentity`        | `actor, pk`                                |
+//! | 12  | RETIRED | a permanent hole; never reuse |
 //! | 13  | `Deposit`                 | `r, recipient, amount, deposit_id`         |
 //! | 14  | `Withdraw`                | `r, sender, amount, recipient_l1`          |
 //! | 15  | `DeclareLocalPolicy`      | (encoded via `Encoding.LocalPolicy`)      |
@@ -40,7 +40,7 @@
 //! | 21  | RETIRED | a permanent hole; never reuse |
 //! | 22  | RETIRED | a permanent hole; never reuse |
 //! | 23  | RETIRED (`ammSwap`)       | the excised L1-AMM mirror — a permanent hole; never reuse |
-//! | 24  | `ReclaimAmmReserves`      | `r, amount, reserve_actor, pool_actor` |
+//! | 24  | RETIRED | a permanent hole; never reuse |
 //! | 25  | `ReserveSwap`             | `from_resource, to_resource, user, amount_in, min_amount_out, reserve_actor` |
 //!
 //! ## Mathematical contract
@@ -200,13 +200,6 @@ pub enum Action {
         /// The total reward to distribute proportionally.
         total_reward: Amount,
     },
-    /// `registerIdentity(actor, pk)`.  Tag 12.
-    RegisterIdentity {
-        /// The newly-assigned actor id.
-        actor: ActorId,
-        /// The actor's initial public key.
-        pk: PublicKey,
-    },
     /// `deposit(r, recipient, amount, depositId)`.  Tag 13.
     /// L1's inbox records it for the bridge's account; nobody signs it.
     Deposit {
@@ -261,22 +254,6 @@ pub enum Action {
         /// The number of budget units bought.
         units: u64,
     },
-    /// `reclaimAmmReserves(r, amount, reserveActor, poolActor)`.
-    /// Tag 24 (Workstream GP.11.10).  Bridge-attested EXACT SWEEP of
-    /// the disabled AMM's frozen L2 reserve balance at one resource
-    /// into the gas-pool actor (admissible only once the L1
-    /// `emergencyDisableAmm()` kill switch is mirrored on L2).
-    ReclaimAmmReserves {
-        /// The swept resource.
-        r: ResourceId,
-        /// The swept amount (the reserve actor's ENTIRE balance,
-        /// by the law's exact-sweep precondition).
-        amount: Amount,
-        /// The AMM reserve actor being drained (canonically 3).
-        reserve_actor: ActorId,
-        /// The gas-pool actor being credited (canonically 1).
-        pool_actor: ActorId,
-    },
     /// `reserveSwap(fromResource, toResource, user, amountIn,
     /// minAmountOut, reserveActor)`.  Tag 25 (Workstream SB).  The
     /// USER-SIGNED L2 swap against the reserve actor's live balances,
@@ -315,14 +292,12 @@ impl Action {
             Self::Reward { .. } => 5,
             Self::DistributeOthers { .. } => 6,
             Self::ProportionalDilute { .. } => 7,
-            Self::RegisterIdentity { .. } => 12,
             Self::Deposit { .. } => 13,
             Self::Withdraw { .. } => 14,
             Self::RevokeLocalPolicy => 16,
             Self::DepositWithFee { .. } => 19,
             Self::TopUpActionBudget { .. } => 20,
             // 21 to 23 are permanent holes.
-            Self::ReclaimAmmReserves { .. } => 24,
             Self::ReserveSwap { .. } => 25,
         }
     }
@@ -423,14 +398,6 @@ mod tests {
             7
         );
         assert_eq!(
-            Action::RegisterIdentity {
-                actor: 0,
-                pk: PublicKey::from_bytes(&[])
-            }
-            .tag(),
-            12
-        );
-        assert_eq!(
             Action::Deposit {
                 r: 0,
                 recipient: 0,
@@ -469,16 +436,6 @@ mod tests {
             }
             .tag(),
             20
-        );
-        assert_eq!(
-            Action::ReclaimAmmReserves {
-                r: 0,
-                amount: Amount::from_u64(0),
-                reserve_actor: 3,
-                pool_actor: 1,
-            }
-            .tag(),
-            24
         );
         assert_eq!(
             Action::ReserveSwap {

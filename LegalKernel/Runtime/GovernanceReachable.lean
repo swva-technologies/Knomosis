@@ -427,7 +427,7 @@ private theorem runtimeStep_treasury {cfg : RuntimeConfig} {es es' : ExtendedSta
           simpa [payoutFrom] using transfer_source_le es.base r (treasuryOf room') to amount
         | _ => cases hdebit
       | _ => cases hdebit
-    | replaceKey | registerIdentity => cases hdebit
+    | replaceKey => cases hdebit
     | _ =>
       have hall := (nextGovernance_other hg (by simp)).2 (treasuryOf room)
         (List.mem_map_of_mem (f := Prod.snd) hdebit)
@@ -521,7 +521,7 @@ theorem treasury_outflow_requires_enactment (cfg : RuntimeConfig) (p : ReplayPoi
         rw [hreg]
         obtain ⟨action, signer, origin⟩ := st
         cases action with
-        | replaceKey a _ | registerIdentity a _ =>
+        | replaceKey a _ =>
           have hne := treasuryOf_ne
             ((nextGovernance_other hg (by simp)).2 a (List.mem_singleton_self _)) room
           exact (TreeMap.getElem?_insert ..).trans

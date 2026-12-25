@@ -194,8 +194,7 @@ def tests : List TestCase :=
         let read : BalanceReader := fun _ _ => some 100
         let aliased : List (Action × (ResourceId × ActorId)) :=
           [ (.transfer 1 7 7 30, (1, 7))                       -- sender = receiver
-          , (.depositWithFee gasPoolActor 30 5 0 2, (0, gasPoolActor)) -- recipient = pool
-          , (.reclaimAmmReserves 1 100 7 7, (1, 7)) ]          -- reserve = pool
+          , (.depositWithFee gasPoolActor 30 5 0 2, (0, gasPoolActor)) ] -- recipient = pool
         for (a, (r, x)) in aliased do
           match plannedBalances read a 7 with
           | none      => assertEq (expected := "some") (actual := "none")

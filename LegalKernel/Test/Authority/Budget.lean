@@ -33,21 +33,18 @@ open LegalKernel.Test.MockCrypto
 /-- A deployment id, so signatures cover a non-empty one. -/
 def depl : ByteArray := ByteArray.mk #[0xCA, 0xFE, 0xBA, 0xBE]
 
-/-- Actors 10 and 20 hold a million gwei each; both, the bridge and the
+/-- Actors 10 and 20 hold a million gwei each; both and the
     gas pool are registered; actor 10 has a budget of 5. -/
 def start : ExtendedState :=
   { ExtendedState.empty with
     base := [10, 20, gasPoolActor].foldl
       (fun s a => setBalance s 0 a (1000000 * weiPerBudgetUnit)) genesisState
-    registry := [bridgeActor, gasPoolActor, 10, 20].foldl
+    registry := [gasPoolActor, 10, 20].foldl
       (fun r a => r.register a (mockPubKey a.toNat)) KeyRegistry.empty
     budgets := BudgetState.empty.credit 10 5 }
 
 /-- Actor 8 posts the actions, for one unit of the two each costs. -/
 def rates : Terms := { charge := 2, poster := 8, pay := 1 }
-
-/-- What `signer`'s actions cost: the bridge's are not signed. -/
-def termsFor (signer : ActorId) : Terms := if signer = bridgeActor then {} else rates
 
 /-- `action`, signed by `signer` with the nonce `es` expects. -/
 def signed (es : ExtendedState) (signer : ActorId) (action : Action) : SignedAction :=
@@ -55,14 +52,22 @@ def signed (es : ExtendedState) (signer : ActorId) (action : Action) : SignedAct
   { action, signer, nonce,
     sig := mockSign (mockPubKey signer.toNat) (signingInput action signer nonce {} depl), limits := {} }
 
-/-- One action through the runtime's entry; `none` when a gate or the
+/-- One entry through the runtime's gates; `none` when a gate or the
     budget refuses it, an error when it is not even admissible. -/
-def run (es : ExtendedState) (signer : ActorId) (action : Action) :
-    IO (Option ExtendedState) :=
-  let st := signed es signer action
+def runEntry (es : ExtendedState) (st : LedgerAction) : IO (Option ExtendedState) :=
   if h : BridgeAdmissibleWith mockVerify AuthorityPolicy.unrestricted depl es st then
-    pure (apply_bridge_admissible_with_budget mockVerify _ depl es (st.toLedger (termsFor signer)) 0 h)
-  else throw (IO.userError s!"{repr action} is not admissible")
+    pure (apply_bridge_admissible_with_budget mockVerify _ depl es st 0 h)
+  else throw (IO.userError s!"{repr st.action} is not admissible")
+
+/-- `action`, signed by `signer`. -/
+def run (es : ExtendedState) (signer : ActorId) (action : Action) : IO (Option ExtendedState) :=
+  runEntry es ((signed es signer action).toLedger rates)
+
+/-- `action`, a deposit in L1's record. -/
+def deposited (es : ExtendedState) (action : Action) : IO ExtendedState := do
+  match ← runEntry es ⟨action, bridgeActor, .deposited⟩ with
+  | some es' => pure es'
+  | none => throw (IO.userError s!"{repr action} was refused")
 
 /-- `run`, expecting acceptance. -/
 def accept (es : ExtendedState) (signer : ActorId) (action : Action) : IO ExtendedState := do
@@ -105,15 +110,15 @@ def tests : List TestCase :=
         assertEq (expected := some 1) (actual := budgets.map (·.balance 8)) "2 - 2 + 1"
         assert (nextBudgets rates .revokeLocalPolicy 8 (BudgetState.empty.credit 8 1)).isNone
           "its pay cannot cover its own charge" }
-  , { name := "what the bridge does is not charged"
+  , { name := "a deposit is not charged"
     , body := do
-        let es ← accept start bridgeActor (.deposit 0 20 7 1)
+        let es ← deposited start (.deposit 0 20 7 1)
         for a in [bridgeActor, 10, 20] do
           assertEq (start.budgets.balance a) (es.budgets.balance a) s!"budget of {a}" }
   , { name := "a fee deposit buys one unit per gwei the pool keeps"
     , body := do
         -- 9 gwei and a remainder reach the pool; 3 gwei seed the reserve.
-        let es ← accept start bridgeActor
+        let es ← deposited start
           (.depositWithFee 20 7 (12 * weiPerBudgetUnit + 5) 1 (3 * weiPerBudgetUnit))
         assertEq (expected := 9) (actual := es.budgets.balance 20) "whole gwei only"
         assertEq (expected := 5) (actual := es.budgets.balance 10) "another actor"
@@ -123,7 +128,7 @@ def tests : List TestCase :=
           (actual := getBalance es.base 0 ammReserveActor) "reserve" }
   , { name := "a deposit without a fee buys nothing"
     , body := do
-        let es ← accept start bridgeActor (.depositWithFee 20 7 0 1 0)
+        let es ← deposited start (.depositWithFee 20 7 0 1 0)
         assertEq (expected := 0) (actual := es.budgets.balance 20) "no fee, no budget" }
   , { name := "a top-up pays the pool the exact price and is charged after its credit"
     , body := do
@@ -177,7 +182,7 @@ def tests : List TestCase :=
     , body := do
         let covered (es : ExtendedState) : Bool :=
           decide (weiPerBudgetUnit * es.budgets.total ≤ getBalance es.base 0 gasPoolActor)
-        let es ← accept start bridgeActor
+        let es ← deposited start
           (.depositWithFee 20 7 (12 * weiPerBudgetUnit + 5) 1 (3 * weiPerBudgetUnit))
         let es ← accept es 20 (.topUpActionBudget 20 40)
         let es ← accept es 20 (.transfer 0 20 10 1)

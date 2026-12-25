@@ -486,7 +486,7 @@ def renderActionEvents (decls : List LawDecl) : String :=
     a per-arm dispatch only for laws whose `registryEffect` is
     non-`none_`.  M1: returns `""`.
 
-    Audit-5 forward-protection: for `replaceKey` / `registerIdentity`
+    Audit-5 forward-protection: for `replaceKey`
     effects the skeleton's emitted text references identifiers
     (`<ctor>_actor`, `<ctor>_newKey`, `<ctor>_pk`) that don't
     exist as Lean values — they would have to be replaced with
@@ -501,13 +501,11 @@ def renderApplyActionToRegistry (decls : List LawDecl) : String :=
     | .none_           => none  -- registry preserved by catch-all `_`
     | .replaceKey      =>
       some s!"  | .{ctorOf d.identifier} => -- AUDIT-5 FORWARD-PROTECTION: M2 must project this ctor's actor/key fields; the M1 skeleton refers to undefined identifiers\n      M2_RENDERER_TODO_REGISTRY_REPLACE_{ctorOf d.identifier}"
-    | .registerIdentity =>
-      some s!"  | .{ctorOf d.identifier} => -- AUDIT-5 FORWARD-PROTECTION: M2 must project this ctor's actor/pk fields; the M1 skeleton refers to undefined identifiers\n      M2_RENDERER_TODO_REGISTRY_REGISTER_{ctorOf d.identifier}"
     | .localPolicy     => none  -- local-policy effects live in `applyActionToLocalPolicies`
   )
   String.intercalate "\n" lines
 
-/-- Render the body of the `non_registry_mutating_preserves_registry`
+/-- Render the body of the `non_replaceKey_preserves_registry`
     fence.  Emits a per-arm `rfl` for each registry-non-mutating
     Lex law. -/
 def renderNonRegistryMutating (decls : List LawDecl) : String :=
@@ -516,7 +514,6 @@ def renderNonRegistryMutating (decls : List LawDecl) : String :=
     match d.registryEffect with
     | .none_           => some s!"  | {ctorOf d.identifier} => rfl"
     | .replaceKey      => none  -- excluded by `hneReplace`
-    | .registerIdentity => none  -- excluded by `hneRegister`
     | .localPolicy     => some s!"  | {ctorOf d.identifier} => rfl"
   )
   String.intercalate "\n" lines
@@ -866,7 +863,6 @@ def emitCanonicalManifest (decls : List LawDecl) : String := Id.run do
     let regEffStr : String := match decl.registryEffect with
       | .none_            => "none"
       | .replaceKey       => "replaceKey"
-      | .registerIdentity => "registerIdentity"
       | .localPolicy      => "localPolicy"
     buf := buf ++ s!"registry_effect: {regEffStr}\n"
     buf := buf ++ s!"satisfies:\n"

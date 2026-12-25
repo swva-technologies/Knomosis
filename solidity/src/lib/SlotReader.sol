@@ -172,13 +172,12 @@ library SlotReader {
         if (kind == 0) return "uuum";
         if (kind == 1 || kind == 2 || kind == 5 || kind == 6 || kind == 7) return "uum";
         if (kind == 3) return "u";
-        if (kind == 4 || kind == 12) return "uk";
+        if (kind == 4) return "uk";
         if (kind == 13) return "uumu";
         if (kind == 14) return "uuma";
         if (kind == 16) return "";
         if (kind == 19) return "ummum";
         if (kind == 20) return "uu";
-        if (kind == 24) return "umuu";
         if (kind == 25) return "uuummu";
         if (kind == 32) return "u";
         c.bad = true;

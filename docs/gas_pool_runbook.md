@@ -21,8 +21,7 @@ procedure (§10, **WU GP.11.10**).
 
 The mechanisms here are *deployment-side, L1-only* operational
 controls.  They do not touch the Lean kernel, its theorems, or the
-fault-proof game (the one Lean-side mirror — the GP.11.10
-`ammDisabled` state-root commitment — is described in §10.5); they
+ledger's state; they
 are the analogue of the four automatic `circuitOpen` breakers, but
 scoped and operator-controlled.
 
@@ -617,44 +616,32 @@ like never-assigned tags, and they must never be reused.
 
 ---
 
-## 10. AMM disaster recovery (`emergencyDisableAmm`; WU GP.11.10)
+## 10. Ending the pool's funding (`emergencyDisableAmm`; WU GP.11.10)
 
-The L2 AMM ships a **one-way kill switch** on the L1 bridge:
-`emergencyDisableAmm()`, callable only by the immutable
-`ammDisasterRecovery` role.  Once fired:
+The L1 bridge has a **one-way switch** that ends the funding of the swap
+pool: `emergencyDisableAmm()`, callable only by the immutable
+`ammDisasterRecovery` role.  Plan unit BF.6a deletes it.  Once fired:
 
-* the `ammDisabled` flag is set and committed to the state root,
-  where the L2 admission gate refuses every new `reserveSwap`
-  (Action 25) — the `BridgeAdmissibleWith` conjunct requires
-  `ammDisabled = false`;
 * deposit-time AMM seeding stops (`_ammSeedSplit` early-outs, so
   the whole pool fee goes to the gas pool
   and the emitted `ammSeedAmount` is 0);
-* the L2 reserve actor's balances are **preserved** — nothing is
-  zeroed, moved, or paid out by the disable itself.  They are then
-  moved to the gas pool through the bridge-attested
-  `Action.reclaimAmmReserves` exact sweep (§10.4), which is
-  admissible only under `ammDisabled = true`.  They stay there: the
-  pool pays out only to whoever sells budget;
+* the pool itself keeps running: `reserveSwap` (Action 25) trades
+  against the reserves it has, and nothing on the ledger can halt it,
+  sweep it or pay it out;
 * everything else keeps working: deposits (both legs), withdrawals
   (`withdrawWithProof`), state-root submission, disputes, and the
-  BOLD circuit breaker are all untouched.  ETH↔BOLD conversion
-  degrades to external DEXes.
+  BOLD circuit breaker are all untouched.
 
-This is a *graceful shutdown of the AMM, not a value drain*.  The
-flag-only semantics and its monotonicity are pinned as forge tests
-(`AmmKillSwitch.t.sol`), and the L2 refusal is pinned by
-`reserveSwap_inadmissible_while_amm_disabled` on the Lean side.
+The flag-only semantics and its monotonicity are pinned as forge tests
+(`AmmKillSwitch.t.sol`).
 
 **One-way by design.**  `ammDisabled` cannot be unset.  Reactivating
-the AMM requires a fresh `KnomosisBridge` deployment via
+the seeding requires a fresh `KnomosisBridge` deployment via
 `KnomosisMigration`.  The asymmetry is deliberate: disabling is light
 (one quorum), re-enabling is heavy (full migration) — that prevents
 flip-flopping mid-crisis and is strictly stricter than the toggling
-BOLD circuit breaker (§3).  When both brakes are engaged the kill
-switch takes precedence: there is no L1 swap left to revert (§9.6) —
-a second `emergencyDisableAmm` reverts `AmmAlreadyDisabled()`, and
-`reserveSwap` admission on L2 is refused while `ammDisabled = true`.
+BOLD circuit breaker (§3).  A second `emergencyDisableAmm` reverts
+`AmmAlreadyDisabled()`.
 
 ### 10.1 When to invoke
 
@@ -751,62 +738,17 @@ pre-wired `KnomosisMigration` successors):
    condition; reconcile the L2 reserve actor's balances against the
    bridge escrow (`address(bridge).balance` /
    `BOLD.balanceOf(bridge)`) and the L2 accounting equation.
-2. **Commit the L2 mirror, then sweep the L2 reserves.**  The
-   sequencer commits `BridgeState.ammDisabled = true` in the next
-   state root (§10.5) and then materialises one bridge-signed
-   `Action.reclaimAmmReserves` per funded leg (frozen Action
-   index 24).  The bridge has no key on a running ledger, so nothing
-   signs this today; plan units BF.6a and BF.6b delete the switch and
-   the sweep.  Each
-   sweep is EXACT — the action's `amount` must equal the reserve
-   actor's entire balance at that resource, machine-checked by the
-   law's precondition — and moves the frozen liquidity from
-   `ammReserveActor` to `gasPoolActor`, where it stays.  Admission rejects the
-   sweep while the mirror is unset
-   (`reclaim_inadmissible_while_amm_enabled`), so it can never
-   front-run the disaster it recovers from.
-   Indexers observe the sweep as `Event.ammReservesReclaimed`
-   (frozen Event index 22).
-3. **Decide: redeploy or degraded mode.**
+2. **Decide: redeploy or degraded mode.**
    * **Redeploy path:** prepare a new `KnomosisBridge` deployment
      via `KnomosisMigration` (with corrected parameters or patched
      code).  The escrow carries over physically; the L2 pool is
      re-seeded from post-migration deposits per the new
      deployment's `ammSeedRatioBps`.
-   * **Degraded path:** operate permanently without the AMM.
-     Users convert ETH↔BOLD on external L1 DEXes.  All other v1.3
+   * **Degraded path:** operate with a pool that no deposit funds.  All other v1.3
      mechanisms (fee-split deposits, budgets, circuit breaker) remain
      fully functional.
 
-### 10.5 State-root visibility (the Lean-side mirror)
-
-`ammDisabled` is committed to the L2 state root: the Lean
-`BridgeState` carries an `ammDisabled` mirror field (GP.11.10),
-appended to the canonical CBE encoding after the three GP.11.8
-BOLD mirror fields, and committed as a cell of its own by
-`commitExtendedState`.  Consequences operators should know:
-
-* a node learns the disable from the state commitment —
-  there is deliberately NO `Action.disableAmm` L2 action to sign or
-  sequence (the only new action is the §10.4 reclamation sweep,
-  which the mirror GATES rather than sets);
-* a sequencer cannot publish a state root that misrepresents the
-  kill-switch state: under collision resistance, two states
-  differing only in `ammDisabled` have different top-level roots
-  (`commitExtendedStateWith_determines_cells`, machine-checked in
-  `LegalKernel/FaultProof/StateCellsInjective.lean`), so the fault-proof game can
-  adjudicate a dispute that turns on it;
-* WITHIN a committed action batch the mirror cannot move: all four
-  AMM-mirror fields are step-invariant under every admissible
-  action (`amm_mirrors_constant_over_admitted_trace`,
-  `LegalKernel/Bridge/Admissible.lean`).  The mirror changes only
-  at attested-snapshot boundaries, where the sequencer rebuilds
-  `BridgeState` from observed L1 state — setting it is an operational
-  obligation of the sequencer (L1's `AmmDisabled` event is the trigger
-  signal), and the commitment binding above is what keeps
-  the published value honest.
-
-### 10.6 Cost
+### 10.5 Cost
 
 All three legs are measured in §9.2 (isolated mode — full
 transaction gas, refunds netted).  At 30 gwei / $3 000 ETH:

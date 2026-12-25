@@ -112,11 +112,10 @@ private def genActionIndex : Gen Nat := fun st =>
 
 /-- Generate a `RegistryEffectKind`. -/
 private def genRegistryEffectKind : Gen RegistryEffectKind := fun st =>
-  let (n, st1) := genNat 4 st
+  let (n, st1) := genNat 3 st
   let kind := match n with
     | 0 => RegistryEffectKind.none_
     | 1 => RegistryEffectKind.replaceKey
-    | 2 => RegistryEffectKind.registerIdentity
     | _ => RegistryEffectKind.localPolicy
   (kind, st1)
 

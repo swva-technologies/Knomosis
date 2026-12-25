@@ -11,17 +11,12 @@ pragma solidity ^0.8.36;
 ///         depends on exactly the two members it needs, not the full
 ///         bridge ABI.
 interface IKnomosisAmmDisasterRecovery {
-    /// @notice Operator-triggered emergency pause of the L2 AMM (the
-    ///         GP.11.10 disaster-recovery kill switch).  Callable only by
+    /// @notice End the funding of the L2 pool.  Callable only by
     ///         the bridge's immutable `ammDisasterRecovery` role; one-way
     ///         (`ammDisabled` can never be reset within a deployment).
     function emergencyDisableAmm() external;
 
-    /// @notice Whether the one-way kill switch has fired.  Once `true`,
-    ///         deposit-time AMM seeding stops on the L1 and the flag is
-    ///         committed to the state root, where the L2 admission gate
-    ///         refuses new `reserveSwap`s and `Laws.reclaimAmmReserves`
-    ///         becomes admissible to sweep the reserve actor's balances
-    ///         back to the gas pool.
+    /// @notice Whether the switch has fired.  Once `true`, no deposit
+    ///         seeds the L2 pool.
     function ammDisabled() external view returns (bool);
 }

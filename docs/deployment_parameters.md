@@ -58,7 +58,7 @@ bytes32 genesisRoot)`
 | Parameter | Unit | Guidance |
 |-----------|------|----------|
 | `bondAmount` | wei | Locked once by whoever claims state roots, and burned whole when one of its roots is shown to be false.  At least the most gas a transaction may use (2^24) at the highest gas price you allow for, so that a watcher's refund is whole: 17 ETH covers 1,013 gwei. |
-| `genesisRoot` | bytes32 | The state root before the first action.  `knomosis genesis-root` prints it under the host's genesis flags.  **Guard:** it must be a tree node, which it is once the genesis state has a price for an action and one account with a key. |
+| `genesisRoot` | bytes32 | The state root before the first action.  `knomosis genesis-root` prints it under the host's genesis flags.  It is 0 without any.  **Guard:** its last byte must be 0, 1 or 2, as every state root's is. |
 
 Every length, of turns, periods, the seven days of a claim and the rest, is a
 constant of the contracts (`ClaimClock.sol`) and not a parameter.
@@ -135,8 +135,8 @@ None.  The price of a slot and what a poster earns follow L1's fees by rule
 ## 8. Operational (non-parameter) prerequisites
 
 - **(IC-3) Watchtower liveness** — run ≥1 **independent**, funded
-  watcher (plan unit DG.4b); alert when settlement falls behind
-  ([`fault_proof_runbook.md`](fault_proof_runbook.md) §7).  No constructor
+  watcher; alert when settlement falls behind
+  ([`fault_proof_runbook.md`](fault_proof_runbook.md) §6 and §7).  No constructor
   value substitutes for this.
 - **Key custody** — the keys of sequencers' seats and the multisig signers; see `docs/testnet_readiness.md` §3.5.
 - **Trust-binding gates** — run `knomosis hash-check` + `knomosis

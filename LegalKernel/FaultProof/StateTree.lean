@@ -39,7 +39,7 @@ def stateTree (H : ByteArray → ByteArray) (es : ExtendedState) : SmtTree :=
 
 /-- The tree's hash is the published root. -/
 theorem hash_stateTree (hH : Hash32 H) (es : ExtendedState) :
-    (stateTree H es).hash = commitExtendedStateWith H es :=
+    (stateTree H es).hash H = commitExtendedStateWith H es :=
   SmtTree.hash_ofEntries hH _ _
 
 /-- What the tree holds for a cell: nothing when the value is the
@@ -167,7 +167,7 @@ theorem stepTree_stateTree (hH : Hash32 H) (es : ExtendedState) (st : LedgerActi
 theorem incrementalRoot_eq_commitExtendedState (hH : Hash32 H) (es : ExtendedState)
     (st : LedgerAction) (idx : Nat)
     (h_inj : KeyInjectiveOn H (st.writeCellsAt es ++ stateCellTags es)) :
-    (stepTree H es (stepFunction es st idx) st (stateTree H es)).hash =
+    (stepTree H es (stepFunction es st idx) st (stateTree H es)).hash H =
       commitExtendedStateWith H (stepFunction es st idx) := by
   rw [stepTree_stateTree hH es st idx h_inj, hash_stateTree hH]
 

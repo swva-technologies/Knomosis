@@ -212,7 +212,6 @@ theorem balancesBounded_apply_impl (a : Action) (signer : ActorId) (s : State)
   -- The variants whose kernel effect is the identity on `State`.
   | freezeResource _ => exact hs
   | replaceKey _ _ => exact hs
-  | registerIdentity _ _ => exact hs
   | declareLocalPolicy _ => exact hs
   | revokeLocalPolicy => exact hs
   -- A room action pays by the transfer law, or leaves the balances alone.
@@ -239,8 +238,6 @@ theorem balancesBounded_apply_impl (a : Action) (signer : ActorId) (s : State)
       exact balancesBounded_setBalance (balancesBounded_setBalance_sub hs) hpre.2.2
   | topUpActionBudget recipient units =>
       exact balancesBounded_setBalance (balancesBounded_setBalance_sub hs) hpre.2.2
-  | reclaimAmmReserves r amount reserveActor poolActor =>
-      exact balancesBounded_setBalance (balancesBounded_setBalance_sub hs) hpre.2.2.2
   -- Three chained credits (Workstream SB added the seed leg), each
   -- bounded by its own precondition conjunct.
   | depositWithFee recipient ua pa d sa =>
@@ -336,8 +333,7 @@ theorem expectsNonce_admissible_step_le
   rw [LedgerAction.expectsNonce_useNonce]
   repeat' split
   · exact Nat.le_refl _
-  · exact Nat.le_succ _
-  · exact Nat.le_succ _
+  all_goals exact Nat.le_succ _
 
 /-- Step-indexed reachability: `es'` is reachable from `es` in exactly
     `n` admissible steps.

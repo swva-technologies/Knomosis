@@ -1,0 +1,252 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Knomosis  - A Societal Kernel
+// Copyright (C) 2026  Adam Hall
+// This program comes with ABSOLUTELY NO WARRANTY.
+// This is free software, and you are welcome to redistribute it
+// under certain conditions. See: https://github.com/swva-technologies/Knomosis/blob/main/LICENSE
+
+//! Claims about state roots, on the contracts of [`L1`]: how a test makes and
+//! reads them, and the false ones.
+
+use std::fs::File;
+use std::path::Path;
+use std::process::Command;
+
+use knomosis_action::key::ActionKey;
+use knomosis_blob::{BlobProver, BLOB_BYTES};
+use knomosis_kernel_process::wire::RootsRequest;
+use knomosis_kernel_process::Query;
+use knomosis_l1::claims::Segment;
+use knomosis_l1::inbox::{call_data, word, Address, Word, PERIOD_TURNS};
+use knomosis_l1::transaction::{Fees, Transaction};
+use knomosis_l1::watcher::Truth;
+use serde_json::{json, Value};
+use sha3::{Digest, Keccak256};
+use tempfile::TempDir;
+
+use crate::host::{production_binary, start, Node, ACCOUNT};
+use crate::live::{hex, start_of, wait_for, ETHER, L1};
+
+/// The contract.
+const CHAIN: &str = "KnomosisClaimChain";
+
+/// How many blocks later the local node calls a block final, and some more.
+pub(crate) const FINAL: u64 = 100;
+
+/// The slots of the queue's segment that are used.
+const USED: u32 = 7;
+
+impl L1 {
+    /// A view of the claim chain or its refuter.
+    pub(crate) fn ask(&self, contract: &str, signature: &str, arguments: &[Word]) -> Vec<u8> {
+        let data = hex(&call_data(signature, arguments));
+        let call = json!([{"to": self.contract(contract), "data": data}, "latest"]);
+        let answer = self.node.call("eth_call", &call).unwrap();
+        hex::decode(&answer.as_str().unwrap()[2..]).unwrap()
+    }
+
+    /// Give an address ether.
+    pub(crate) fn enrich(&self, who: &Address) {
+        let balance = format!("{:#x}", 100 * ETHER);
+        self.tell("anvil_setBalance", &json!([hex(who), balance]));
+    }
+
+    /// Give the newest block this number.  The numbers between stay without a
+    /// block, because the local node needs half an hour to mine a week.  The one
+    /// after the newest has to be there, for it names the slot of that one's
+    /// blobs.
+    pub(crate) fn jump_to(&self, dir: &Path, block: u64) {
+        self.tell("anvil_mine", &json!(["0x1"]));
+        let dump = self.node.call("anvil_dumpState", &json!([])).unwrap();
+        let file = dir.join("dump");
+        std::fs::write(&file, hex::decode(&dump.as_str().unwrap()[2..]).unwrap()).unwrap();
+        let read = Command::new("gzip")
+            .arg("-dc")
+            .stdin(File::open(file).unwrap())
+            .output();
+        let mut state: Value = serde_json::from_slice(&read.unwrap().stdout).unwrap();
+        // What is left out stays as it is.
+        let old = json!(format!(
+            "{:#x}",
+            self.node.number("eth_blockNumber").unwrap()
+        ));
+        let mut blocks = state["blocks"].as_array().unwrap().iter();
+        let newest = blocks.find(|block| block["header"]["number"] == old);
+        let mut newest = newest.unwrap().clone();
+        let number = json!(format!("{block:#x}"));
+        newest["header"]["number"] = number.clone();
+        state["blocks"] = json!([newest]);
+        state["transactions"] = json!([]);
+        state["accounts"] = json!({});
+        state["block"]["number"] = number;
+        state["best_block_number"] = json!(block);
+        let state = json!([hex(state.to_string().as_bytes())]);
+        let loaded = self.node.call("anvil_loadState", &state).unwrap();
+        assert_eq!(loaded, true);
+    }
+
+    /// Lock a bond for a key and return its number.
+    pub(crate) fn lock(&self, key: &ActionKey) -> u64 {
+        let next = self.ask(CHAIN, "nextBond()", &[]);
+        self.send(key.address(), CHAIN, &call_data("lockBond()", &[]), 17);
+        u64::from_be_bytes(next[24..].try_into().unwrap())
+    }
+
+    /// Whether a bond is locked.
+    pub(crate) fn is_locked(&self, bond: u64) -> bool {
+        self.ask(CHAIN, "bonds(uint256)", &[word(bond)])[..32] != [0; 32]
+    }
+
+    /// The hashes of the blobs of a bond's claim, if it has made one.
+    pub(crate) fn claimed(&self, bond: u64) -> Option<Vec<u8>> {
+        let topic = "Claimed(uint256,uint256,(uint256,uint256,bytes32,bytes32[],uint256,uint256))";
+        let topics = [hex(&Keccak256::digest(topic)), hex(&word(bond))];
+        let filter = json!([{
+            "address": self.contract(CHAIN), "fromBlock": "0x0", "topics": topics,
+        }]);
+        let logs = self.node.call("eth_getLogs", &filter).unwrap();
+        let data = logs[0]["data"].as_str()?;
+        Some(hex::decode(&data[2..]).unwrap().split_off(7 * 32))
+    }
+
+    /// Claim the first period with a blob that holds these elements.
+    pub(crate) fn claim(&self, key: &ActionKey, bond: u64, start: Word, elements: &[Word]) {
+        let mut blob = elements.concat();
+        blob.resize(BLOB_BYTES, 0);
+        let latest = json!(["latest", false]);
+        let block = self.node.call("eth_getBlockByNumber", &latest).unwrap();
+        let number =
+            |value: &Value| u64::from_str_radix(&value.as_str().unwrap()[2..], 16).unwrap();
+        let hash = hex::decode(&block["hash"].as_str().unwrap()[2..]).unwrap();
+        let count = json!([hex(&key.address()), "latest"]);
+        let gwei = 1_000_000_000;
+        let transaction = Transaction {
+            chain_id: self.node.number("eth_chainId").unwrap(),
+            nonce: number(&self.node.call("eth_getTransactionCount", &count).unwrap()),
+            fees: Fees {
+                tip: gwei,
+                gas: 2 * u128::from(number(&block["baseFeePerGas"])) + gwei,
+                blob_gas: gwei,
+            },
+            gas_limit: 500_000,
+            to: hex::decode(&self.contract(CHAIN).as_str().unwrap()[2..])
+                .unwrap()
+                .try_into()
+                .unwrap(),
+            value: 0,
+            data: call_data(
+                "claim(uint256,uint256,bytes32,uint256,bytes32,bool)",
+                &[
+                    word(bond),
+                    word(0),
+                    start,
+                    word(number(&block["number"])),
+                    hash.try_into().unwrap(),
+                    word(1),
+                ],
+            ),
+        };
+        let raw = transaction
+            .signed(key, &[BlobProver::new(&blob).unwrap()])
+            .unwrap();
+        self.node
+            .call("eth_sendRawTransaction", &json!([hex(&raw)]))
+            .unwrap();
+        wait_for("the claim is not made", || self.claimed(bond).is_some());
+    }
+}
+
+/// A host that follows L1, and some people who have queued actions.
+pub(crate) struct Story {
+    pub(crate) l1: L1,
+    pub(crate) node: Node,
+    /// The host's files.
+    pub(crate) dir: TempDir,
+    /// The queue's segment, the first of its turn.
+    pub(crate) at: Segment,
+}
+
+/// The key of a person.
+pub(crate) fn key(byte: u8) -> ActionKey {
+    ActionKey::from_private_bytes(&[byte; 32]).unwrap()
+}
+
+impl Story {
+    /// The start of it, or `None` (with a SKIPPED line) without a node or the
+    /// binary.
+    pub(crate) fn begin() -> Option<Self> {
+        let (binary, l1) = (production_binary()?, L1::open()?);
+        let dir = tempfile::tempdir().unwrap();
+        let node = start(&binary, dir.path(), &l1.deployment);
+        l1.follow(dir.path(), None);
+        // Everybody is in the same turn, and in its first segment.
+        for account in (ACCOUNT..).take(USED as usize) {
+            let person = u8::try_from(account).unwrap();
+            l1.join([person; 20], account, &key(0x40 + person), PERIOD_TURNS - 1);
+        }
+        let used = |turn: &u64| l1.inbox.slots(*turn).unwrap() != 0;
+        let turn = (0..PERIOD_TURNS).find(used).unwrap();
+        assert_eq!(l1.inbox.slots(turn).unwrap(), 8);
+        let at = Segment {
+            turn: turn.try_into().unwrap(),
+            index: 0,
+        };
+        Some(Self { l1, node, dir, at })
+    }
+
+    /// What the ledger has of the first period, when that is final.
+    pub(crate) fn truth(&self) -> Truth {
+        let roots = |turn| {
+            let reply = self.node.process.follow(&RootsRequest { turn }.payload());
+            RootsRequest::read_answer(&reply.unwrap().text).ok()
+        };
+        wait_for("the host lags", || roots(PERIOD_TURNS - 1).is_some());
+        let turns: Vec<_> = (0..PERIOD_TURNS)
+            .map(|turn| (1, roots(turn).unwrap()))
+            .collect();
+        let truth = Truth::new(&turns).unwrap();
+        assert_eq!(truth.elements.len(), 60);
+        truth
+    }
+
+    /// Three people each claim something false about the first period: another
+    /// root after the queue's segment, another root to start from, and too few
+    /// roots.  Their bonds.
+    pub(crate) fn cheat(&self, truth: &Truth) -> Vec<u64> {
+        let place = self.at.place();
+        let mut elements = truth.elements.clone();
+        for element in &mut elements[place..] {
+            element[31] ^= 1;
+        }
+        let mut other = truth.start;
+        other[31] ^= 1;
+        let cheats = [
+            (truth.start, elements),
+            (other, truth.elements.clone()),
+            // A blob without a root is one of zeros, and those are the roots
+            // of an empty ledger.
+            (truth.start, truth.elements[..place].to_vec()),
+        ];
+        let bonds = (0x21..).zip(cheats).map(|(byte, (start, elements))| {
+            let cheater = key(byte);
+            let bond = self.l1.lock(&cheater);
+            self.l1.enrich(&cheater.address());
+            self.l1.claim(&cheater, bond, start, &elements);
+            bond
+        });
+        bonds.collect()
+    }
+
+    /// Check that the first period has settled with the ledger's own root.
+    pub(crate) fn settled(&self, truth: &Truth) {
+        let mut root = self
+            .l1
+            .ask(CHAIN, "confirmedStateRoot(uint256)", &[word(0)]);
+        assert_eq!(root.len(), 32);
+        let position = start_of(PERIOD_TURNS);
+        let own = self.node.process.query(Query::StateRoot { position });
+        assert_eq!(hex::encode(&root), own.unwrap().text);
+        root.rotate_right(1);
+        assert_eq!(root, truth.elements[59]);
+    }
+}

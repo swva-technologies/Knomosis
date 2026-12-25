@@ -1,6 +1,6 @@
 {"version": "1.0.0",
  "source_location":
- {"position": {"line": 88, "column": 0},
+ {"position": {"line": 74, "column": 0},
   "file": "LegalKernel/Laws/Deposit.lean"},
  "signed_by": {"name": "bridge", "kind": "actorRef"},
  "schema_version": 1,
@@ -8,7 +8,6 @@
  [{"name": "monotonic", "args": []},
   {"name": "local", "args": []},
   {"name": "freeze_preserving", "args": []},
-  {"name": "nonce_advances", "args": []},
   {"name": "registry_preserving", "args": []}],
  "registry_effect": {"kind": "none"},
  "proof_overrides": [],
@@ -22,7 +21,7 @@
  "intent":
  "Bridge L1 → L2 deposit (Workstream C / Genesis Plan §7.4): credit `amount` units of resource `r` to `recipient` on L2, marking `_depositId` as consumed (the bridge-level effect happens in `applyActionToBridgeState`).  Kernel-level effect is `mint`-shaped balance increment.",
  "impl_block":
- "fun s => setBalance s r recipient (getBalance s r recipient + amount)\n  -- Per plan §19.4 LX.26: `deposit` is `mint`-style: claims\n  -- `monotonic`, `local`, `freeze_preserving`, `nonce_advances`,\n  -- `registry_preserving`.  NOT `conservative` (additive supply\n  -- increase by `amount`).\n  ",
+ "fun s => setBalance s r recipient (getBalance s r recipient + amount)\n  -- Per plan §19.4 LX.26: `deposit` is `mint`-style: claims\n  -- `monotonic`, `local`, `freeze_preserving`,\n  -- `registry_preserving`.  NOT `conservative` (additive supply\n  -- increase by `amount`).\n  ",
  "identifier": "legalkernel.deposit",
  "events_block": "[]\n\n",
  "authorized_by": {"kind": "policyRef", "expr": "(fun _ _ => True)\n  "},

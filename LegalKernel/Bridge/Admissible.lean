@@ -15,25 +15,16 @@ The bridge-aware admissibility predicate
 (`BridgeAdmissibleWith`) and entry point
 (`apply_bridge_admissible_with`).
 
-The existing kernel `Transition.pre` operates on `State`, not on
-`ExtendedState` or `BridgeState`.  This means three new bridge-
-specific preconditions have nowhere to live in the existing
-`AdmissibleWith` predicate:
+A deposit asks for more than `AdmissibleWith` does, because what makes it
+right is not in the ledger's state:
 
-  1. **Deposit-id uniqueness** — `depositId ∉ es.bridge.consumed`
-     for `Action.deposit`.
-  2. **Registration first-time-only** — `KeyRegistry.lookup
-     es.registry actor = none` for `Action.registerIdentity`.
-  3. **Bridge-only authority** — `Action.deposit` /
-     `Action.withdraw` (and `Action.registerIdentity`) must be
-     signed by `bridgeActor` (which is the L1 → L2 translator's
-     authority).
+  1. it comes from L1's record of deposits, and nothing else does;
+  2. the ledger has not credited it before.
 
-Workstream C.0 extends the `AdmissibleWith` predicate with three
-extra conjuncts capturing these obligations, and defines a
-`apply_bridge_admissible_with` entry point that consumes the
-strengthened witness and additionally updates the
-`ExtendedState.bridge` field via `applyActionToBridgeState`.
+A third rule keeps the two bulk actions out of a deployment that settles
+by one-step proofs.  `apply_bridge_admissible_with` takes the stronger
+witness and also updates the `ExtendedState.bridge` field, via
+`applyActionToBridgeState`.
 
 The strict subset:
 `BridgeAdmissibleWith verify P d es st →
@@ -44,8 +35,7 @@ transparently to the bridge layer via the
 `BridgeAdmissibleWith.toAdmissibleWith` projection.
 
 This module is **not** part of the kernel TCB.  Bugs here would
-weaken the bridge's deposit-uniqueness or registration-uniqueness
-guarantees but cannot violate any kernel invariant — every bridge
+weaken the guarantee that a deposit is credited once, but cannot violate any kernel invariant — every bridge
 admissibility witness inherits the kernel's `AdmissibleWith` body
 verbatim.
 
@@ -70,63 +60,6 @@ namespace Bridge
 open LegalKernel.Authority
 open LegalKernel.Governance
 
-/-! ## Bridge-only action classification
-
-`Action.isBridgeOnly` is `true` exactly for the action constructors
-that **must** be signed by the bridge actor — namely the
-L1-attested actions: `registerIdentity` (first-time identity
-registration) and `deposit` (L1 deposit credit).
-
-`withdraw` is *not* bridge-only.  Withdrawals are user-initiated:
-the L2 sender signs their own withdrawal, and the deployment's
-per-actor authority policy authorises the action.  The bridge
-records the resulting `PendingWithdrawal` entry into its ledger
-via `applyActionToBridgeState`, but does NOT need to sign the
-withdrawal itself.  Workstream-C audit-1 hardening removed
-`withdraw` from this set after surfacing that the original
-listing forced ALL withdrawals to be bridge-actor-signed via
-conjunct 8 of `BridgeAdmissibleWith` — contradicting the
-user-initiated flow.  See CLAUDE.md's audit-1 changelog. -/
-
-/-- Predicate: the action is a bridge-attested L1 → L2 action that
-    must be signed by the bridge actor.  Used by
-    `BridgeAdmissibleWith` conjunct 8.  Returns `true` for:
-
-      * `registerIdentity` — first-time bridge-attested identity
-        registration.
-      * `deposit` — bridge-attested L1 deposit credit.
-      * `depositWithFee` — bridge-attested L1 deposit credit whose
-        fee buys the recipient an action budget.
-
-    Returns `false` for `withdraw` (user-initiated) and
-    `topUpActionBudget` (user-initiated; user pays gas to refill
-    their own action budget). -/
-def Action.isBridgeOnly : Action → Bool
-  | .registerIdentity _ _              => true
-  | .deposit _ _ _ _                   => true
-  | .depositWithFee _ _ _ _ _          => true
-  | .reclaimAmmReserves _ _ _ _        => true
-  | _                                  => false
-
-/-- **Bridge-classification consistency invariant.**  Every
-    `isBridgeOnly` action is bridge-authorised
-    (`bridgeAuthorizedAction = true`).
-
-    This is the load-bearing well-formedness guarantee that ties the
-    two bridge classifiers together: `BridgeAdmissibleWith` conjunct 8
-    REQUIRES an `isBridgeOnly` action to be bridge-actor-signed, while
-    `bridgePolicy.authorized bridgeActor` reduces to
-    `bridgeAuthorizedAction`.  Were any `isBridgeOnly` action NOT
-    bridge-authorised, it would be *unadmittable under `bridgePolicy`*
-    — bridge-signing is forced, yet the policy would reject it.  This
-    theorem rules that out at the type level, so adding a new
-    `isBridgeOnly` action without authorising it is a compile-time
-    failure here rather than a silent dead-on-arrival action variant. -/
-theorem bridgeAuthorizedAction_of_isBridgeOnly
-    (action : Action) (h : Action.isBridgeOnly action = true) :
-    bridgeAuthorizedAction action = true := by
-  cases action <;> simp_all [Action.isBridgeOnly, bridgeAuthorizedAction]
-
 /-! ## applyActionToBridgeState
 
 The bridge-side state-update helper.  For most actions this is the
@@ -144,7 +77,7 @@ and the counter is bumped. -/
     Workstream GP closure: `.depositWithFee` also carries a `depositId`
     sourced from an L1 attestation; recording it in `consumed` is
     required to prevent bridge-aware replay of the same L1 deposit
-    payload (`BridgeAdmissibleWith` conjunct 6b enforces freshness
+    payload (`BridgeAdmissibleWith` conjunct 7 enforces freshness
     at admission time, and this function persists the consumption at
     apply time so subsequent admissions reject duplicates).  The
     `consumed` entry records the whole amount the deposit credited to
@@ -186,101 +119,25 @@ def applyActionToBridgeState (bs : BridgeState) (action : Action)
 
 /-! ## BridgeAdmissibleWith
 
-The §7.0 strengthened admissibility predicate.  Inherits the five
-`AdmissibleWith` conjuncts and adds four bridge-specific obligations.
+The §7.0 strengthened admissibility predicate: `AdmissibleWith` and three
+rules of its own.  Of an action that is no deposit the first two ask only
+that it does not claim to come from L1's record of them. -/
 
-Each new conjunct fires only on the relevant action variant:
-
-  * Conjunct 6 (deposit-id uniqueness for `.deposit`) is vacuous
-    for non-`deposit` actions.
-  * Conjunct 6b (deposit-id uniqueness for `.depositWithFee`) is
-    vacuous for non-`depositWithFee` actions.  Required by
-    Workstream GP: a bridge-signed `.depositWithFee` carries an
-    L1-attested `depositId`; without this conjunct the same payload
-    could be admitted multiple times, re-crediting balances and
-    re-granting budget on every replay.
-  * Conjunct 7 (first-time registration) is vacuous for non-
-    `registerIdentity` actions.
-  * Conjunct 8 (bridge-only signer) only restricts the
-    `isBridgeOnly` action variants
-    (`.registerIdentity`, `.deposit`, `.depositWithFee`).
-  * Conjuncts 9 and 10 gate the AMM reclaim sweep and the user swap
-    on the L2 kill-switch mirror.
-  * Conjunct 11 (fault-proof-only exclusion, plan AD.5) refuses the
-    two bulk actions (`distributeOthers`, `proportionalDilute`, the
-    `Authority.bulkTags`) when the deployment policy sets
-    `faultProofOnly`; it is vacuous otherwise.
-
-For non-bridge actions, `BridgeAdmissibleWith` collapses to the
-underlying `AdmissibleWith` (via vacuous truth on each new
-conjunct). -/
-
-/-- The bridge-aware admissibility predicate.  Strengthens the
-    Phase-3 `AdmissibleWith` with the bridge-specific obligations
-    (§7.0 + Workstream GP) and the fault-proof-only exclusion (AD.5).
-    Non-bridge actions discharge each bridge conjunct vacuously, so
-    outside the bridge surface this predicate is `AdmissibleWith` plus,
-    on a fault-proof-only policy, the refusal of the bulk kinds. -/
+/-- The bridge-aware admissibility predicate (§7.0, plan AD.5, AD.8). -/
 def BridgeAdmissibleWith
     (verify : PublicKey → ByteArray → Signature → Bool)
     (P : AuthorityPolicy) (deploymentId : ByteArray)
     (es : ExtendedState) (st : LedgerAction) : Prop :=
   AdmissibleWith verify P deploymentId es st ∧
-  -- (6) deposit-id uniqueness for `.deposit`:
-  (∀ r recipient amount depositId,
-    st.action = .deposit r recipient amount depositId →
-    es.bridge.consumed.contains depositId = false) ∧
-  -- (6b) deposit-id uniqueness for `.depositWithFee` (Workstream GP).
-  -- Same uniqueness contract as (6), but for the depositWithFee
-  -- constructor, which also carries a depositId.  Without this,
-  -- the bridge-aware admission path would accept the same
-  -- bridge-signed depositWithFee payload multiple times and
-  -- re-credit user/pool balances + re-grant budget on each replay.
-  (∀ recipient userAmount poolAmount depositId seedAmount,
-    st.action = .depositWithFee recipient userAmount poolAmount depositId seedAmount →
-    es.bridge.consumed.contains depositId = false) ∧
-  -- (7) registration first-time-only:
-  (∀ actor pk,
-    st.action = .registerIdentity actor pk →
-    es.registry[actor]? = none) ∧
-  -- (8) bridge-only authority for bridge-emitted actions:
-  (Action.isBridgeOnly st.action = true → st.signer = bridgeActor) ∧
-  -- (9) post-disable reserve reclamation (Workstream GP.11.10).
-  -- A `.reclaimAmmReserves` is admissible only when (a) the threaded
-  -- actor fields are the canonical reserved slots — the kernel law is
-  -- actor-parametric, so without this pin a bridge-signed action
-  -- could sweep an ARBITRARY actor's balance into an arbitrary
-  -- recipient — and (b) the L2 kill-switch mirror is set: the L1
-  -- `emergencyDisableAmm()` has fired and the sequencer has committed
-  -- the `ammDisabled` state-root mirror.  While the AMM is live the
-  -- reclamation is inadmissible, so the GP.11.6 reserve isolation
-  -- (`binaryTable`'s row for the reserve + this conjunct) keeps its pre-disaster
-  -- strength: the ONLY action that can move the reserve actor's
-  -- balances before a disaster remains the user-signed `reserveSwap`.
-  (∀ r amount reserveActor poolActor,
-    st.action = .reclaimAmmReserves r amount reserveActor poolActor →
-    reserveActor = ammReserveActor ∧ poolActor = gasPoolActor ∧
-    es.bridge.ammDisabled = true) ∧
-  -- (10) kill-switch halt for the user swap (the reclaim gate's dual).
-  -- A `.reserveSwap` is admissible only while the L2 `ammDisabled`
-  -- mirror is UNSET: once the L1 `emergencyDisableAmm()` fires and the
-  -- mirror is committed, the sequencer's admission gate refuses every
-  -- user swap, freezing the pool for the bridge-signed reclaim sweep.
-  --
-  -- L1 checks it too: the kill switch is one of the cells a disputed
-  -- swap opens (`Action.readCells`), and `verifierAdmissible` runs this
-  -- predicate on them.
-  (∀ fromResource toResource user amountIn minAmountOut reserveActor,
-    st.action = .reserveSwap fromResource toResource user amountIn
-                  minAmountOut reserveActor →
-    es.bridge.ammDisabled = false) ∧
-  -- (11) fault-proof-only exclusion (plan AD.5).  A deployment that
-  -- settles every step by the one-step fault proof must never log an
-  -- action that proof cannot adjudicate: the bulk pair's write set
-  -- grows with the state, so no bounded bundle opens it and a false
-  -- root over such a step could not be refuted.  So it is refused at
-  -- admission, on every policy that carries the flag (a `PolicyTable`
-  -- with `faultProofOnly`, or any composition with one).
+  -- (6) A deposit comes from L1's record of them, and nothing else does.
+  -- So no signature and no entry of the queue can credit one.
+  (st.origin = .deposited ↔ st.depositId?.isSome = true) ∧
+  -- (7) It is credited once.
+  (∀ id, st.depositId? = some id → es.bridge.consumed.contains id = false) ∧
+  -- (8) A deployment that settles every step by the one-step proof never
+  -- logs an action that proof cannot adjudicate: the write set of the bulk
+  -- pair grows with the state, so no bounded bundle opens it and a false
+  -- root over such a step could not be refuted (plan AD.5).
   (P.faultProofOnly = true → st.action.tag ∉ bulkTags)
 
 /-- Projection: bridge admissibility implies kernel admissibility.
@@ -311,84 +168,29 @@ def _root_.LegalKernel.Authority.LedgerAction.certify
     (h : BridgeAdmissibleWith verify P d es st) :
     (LedgerAction.certify h).t = Action.toTransition st.action st.signer := rfl
 
-/-- The deposit-id-uniqueness conjunct for `.deposit`, projected. -/
+/-- A deposit that is admitted has not been credited. -/
 theorem BridgeAdmissibleWith.depositIdFresh
     {verify : PublicKey → ByteArray → Signature → Bool}
     {P : AuthorityPolicy} {d : ByteArray}
     {es : ExtendedState} {st : LedgerAction}
     (h : BridgeAdmissibleWith verify P d es st)
-    (r : ResourceId) (recipient : ActorId) (amount : Amount)
-    (depositId : DepositId)
-    (heq : st.action = .deposit r recipient amount depositId) :
-    es.bridge.consumed.contains depositId = false :=
-  h.2.1 r recipient amount depositId heq
+    {id : DepositId} (h_id : st.depositId? = some id) :
+    es.bridge.consumed.contains id = false :=
+  h.2.2.1 id h_id
 
-/-- The deposit-id-uniqueness conjunct for `.depositWithFee`,
-    projected (Workstream GP). -/
-theorem BridgeAdmissibleWith.depositWithFeeIdFresh
+/-- The policy authorised it, or it is a deposit. -/
+theorem BridgeAdmissibleWith.authorized_or_deposit
     {verify : PublicKey → ByteArray → Signature → Bool}
     {P : AuthorityPolicy} {d : ByteArray}
     {es : ExtendedState} {st : LedgerAction}
-    (h : BridgeAdmissibleWith verify P d es st)
-    (recipient : ActorId) (userAmount poolAmount : Amount)
-    (depositId : DepositId) (seedAmount : Amount)
-    (heq : st.action = .depositWithFee recipient userAmount poolAmount depositId seedAmount) :
-    es.bridge.consumed.contains depositId = false :=
-  h.2.2.1 recipient userAmount poolAmount depositId seedAmount heq
-
-/-- The first-time-registration conjunct, projected. -/
-theorem BridgeAdmissibleWith.registrationFresh
-    {verify : PublicKey → ByteArray → Signature → Bool}
-    {P : AuthorityPolicy} {d : ByteArray}
-    {es : ExtendedState} {st : LedgerAction}
-    (h : BridgeAdmissibleWith verify P d es st)
-    (actor : ActorId) (pk : PublicKey)
-    (heq : st.action = .registerIdentity actor pk) :
-    es.registry[actor]? = none :=
-  h.2.2.2.1 actor pk heq
-
-/-- The bridge-actor-signing conjunct, projected. -/
-theorem BridgeAdmissibleWith.bridgeOnlySigner
-    {verify : PublicKey → ByteArray → Signature → Bool}
-    {P : AuthorityPolicy} {d : ByteArray}
-    {es : ExtendedState} {st : LedgerAction}
-    (h : BridgeAdmissibleWith verify P d es st)
-    (hBridgeOnly : Action.isBridgeOnly st.action = true) :
-    st.signer = bridgeActor :=
-  h.2.2.2.2.1 hBridgeOnly
-
-/-- The GP.11.10 reclamation conjunct, projected: an admissible
-    `.reclaimAmmReserves` carries the canonical reserved actors and
-    the L2 kill-switch mirror is set. -/
-theorem BridgeAdmissibleWith.reclaimGate
-    {verify : PublicKey → ByteArray → Signature → Bool}
-    {P : AuthorityPolicy} {d : ByteArray}
-    {es : ExtendedState} {st : LedgerAction}
-    (h : BridgeAdmissibleWith verify P d es st)
-    (r : ResourceId) (amount : Amount) (reserveActor poolActor : ActorId)
-    (heq : st.action = .reclaimAmmReserves r amount reserveActor poolActor) :
-    reserveActor = ammReserveActor ∧ poolActor = gasPoolActor ∧
-    es.bridge.ammDisabled = true :=
-  h.2.2.2.2.2.1 r amount reserveActor poolActor heq
-
-/-- The Workstream-AX kill-switch halt conjunct, projected: an
-    admissible `.reserveSwap` implies the L2 `ammDisabled` mirror is
-    unset. -/
-theorem BridgeAdmissibleWith.reserveSwapGate
-    {verify : PublicKey → ByteArray → Signature → Bool}
-    {P : AuthorityPolicy} {d : ByteArray}
-    {es : ExtendedState} {st : LedgerAction}
-    (h : BridgeAdmissibleWith verify P d es st)
-    (fromResource toResource : ResourceId) (user : ActorId)
-    (amountIn minAmountOut : Amount) (reserveActor : ActorId)
-    (heq : st.action = .reserveSwap fromResource toResource user amountIn
-                          minAmountOut reserveActor) :
-    es.bridge.ammDisabled = false :=
-  h.2.2.2.2.2.2.1 fromResource toResource user amountIn minAmountOut
-    reserveActor heq
+    (h : BridgeAdmissibleWith verify P d es st) :
+    P.authorized st.signer st.action ∨ st.depositId?.isSome = true := by
+  by_cases h_origin : st.origin = .deposited
+  · exact .inr (h.2.1.mp h_origin)
+  · exact .inl (h.1.1 h_origin)
 
 /-- **A fault-proof-only deployment admits no bulk action** (plan AD.5):
-    projection of conjunct 11.  `FaultProof.bridgeAdmissible_adjudicable`
+    projection of conjunct 8.  `FaultProof.bridgeAdmissible_adjudicable`
     restates it as `FaultProofAdjudicable`. -/
 @[api] theorem BridgeAdmissibleWith.not_bulk_of_faultProofOnly
     {verify : PublicKey → ByteArray → Signature → Bool}
@@ -397,45 +199,7 @@ theorem BridgeAdmissibleWith.reserveSwapGate
     (h : BridgeAdmissibleWith verify P d es st)
     (hfp : P.faultProofOnly = true) :
     st.action.tag ∉ bulkTags :=
-  h.2.2.2.2.2.2.2 hfp
-
-/-- GP.11.10 headline (admission half): while the L2 kill-switch
-    mirror is UNSET (`ammDisabled = false`), no `.reclaimAmmReserves`
-    is bridge-admissible — the reserve sweep cannot front-run the
-    disaster it recovers from. -/
-theorem reclaim_inadmissible_while_amm_enabled
-    {verify : PublicKey → ByteArray → Signature → Bool}
-    {P : AuthorityPolicy} {d : ByteArray}
-    {es : ExtendedState} {st : LedgerAction}
-    (h_enabled : es.bridge.ammDisabled = false)
-    (r : ResourceId) (amount : Amount) (reserveActor poolActor : ActorId)
-    (heq : st.action = .reclaimAmmReserves r amount reserveActor poolActor) :
-    ¬ BridgeAdmissibleWith verify P d es st := by
-  intro h
-  have hgate := h.reclaimGate r amount reserveActor poolActor heq
-  rw [h_enabled] at hgate
-  exact Bool.false_ne_true hgate.2.2
-
-/-- Workstream-AX headline (admission half): once the L2 kill-switch
-    mirror is SET (`ammDisabled = true`), no `.reserveSwap` is
-    bridge-admissible — the sequencer's gate halts user swaps the
-    moment the disaster state is committed, freezing the pool for the
-    bridge-signed reclaim sweep. -/
-theorem reserveSwap_inadmissible_while_amm_disabled
-    {verify : PublicKey → ByteArray → Signature → Bool}
-    {P : AuthorityPolicy} {d : ByteArray}
-    {es : ExtendedState} {st : LedgerAction}
-    (h_disabled : es.bridge.ammDisabled = true)
-    (fromResource toResource : ResourceId) (user : ActorId)
-    (amountIn minAmountOut : Amount) (reserveActor : ActorId)
-    (heq : st.action = .reserveSwap fromResource toResource user amountIn
-                          minAmountOut reserveActor) :
-    ¬ BridgeAdmissibleWith verify P d es st := by
-  intro h
-  have hgate := h.reserveSwapGate fromResource toResource user amountIn
-    minAmountOut reserveActor heq
-  rw [h_disabled] at hgate
-  exact Bool.false_ne_true hgate.symm
+  h.2.2.2 hfp
 
 /-! ## apply_bridge_admissible_with
 
@@ -542,138 +306,6 @@ theorem apply_admissible_preserves_bridge
     (P : AuthorityPolicy) (es : ExtendedState) (st : LedgerAction)
     (h : Admissible P es st) :
     (apply_admissible P es st h).bridge = es.bridge := rfl
-
-/-! ## GP.11.10 — AMM-mirror step-invariance
-
-The six GP.11.8 / GP.11.10 L1-mirror fields of `BridgeState`
-(`ammReserveEth`, `ammReserveBold`, `boldCircuitClosed`, `boldTvlCap`,
-`boldTotalLockedValue`, `ammDisabled`) are **constant under every
-admissible step**: `applyActionToBridgeState` mutates only the v1.2
-ledger triple (`consumed` / `pending` / `nextWdId`), so no L2 action —
-including the bridge-mutating deposit / withdraw family and the
-GP.11.10 `reclaimAmmReserves` sweep (which moves *kernel-state*
-balances, not bridge-ledger fields) — can move a mirror.
-
-This is the formal transition semantics of the mirror design: within
-an `apply_bridge_admissible_with` chain the mirrors are frozen at
-their chain-entry values; they change ONLY at attested-snapshot /
-genesis boundaries, where the deployment's ingest layer rebuilds the
-`BridgeState` from observed L1 state and the commitment scheme
-(`commitExtendedState`, whose root determines the `ammDisabled` cell)
-binds the published value.  A sequencer therefore cannot smuggle a
-mirror flip into the middle of a committed action batch — the
-fault-proof game re-executes the batch through this very function. -/
-
-/-- The per-mirror agreement bundle: two bridge states share all four
-    GP.11.8 / GP.11.10 mirror fields (the BOLD deposit guards and the
-    kill switch; the two excised L1-AMM book mirrors are gone). -/
-def BridgeState.AmmMirrorsEq (bs₁ bs₂ : BridgeState) : Prop :=
-  bs₁.boldCircuitClosed = bs₂.boldCircuitClosed ∧
-  bs₁.boldTvlCap = bs₂.boldTvlCap ∧
-  bs₁.boldTotalLockedValue = bs₂.boldTotalLockedValue ∧
-  bs₁.ammDisabled = bs₂.ammDisabled
-
-/-- `AmmMirrorsEq` is reflexive. -/
-theorem BridgeState.AmmMirrorsEq.refl (bs : BridgeState) :
-    BridgeState.AmmMirrorsEq bs bs :=
-  ⟨rfl, rfl, rfl, rfl⟩
-
-/-- `AmmMirrorsEq` is transitive. -/
-theorem BridgeState.AmmMirrorsEq.trans {bs₁ bs₂ bs₃ : BridgeState}
-    (h₁₂ : BridgeState.AmmMirrorsEq bs₁ bs₂)
-    (h₂₃ : BridgeState.AmmMirrorsEq bs₂ bs₃) :
-    BridgeState.AmmMirrorsEq bs₁ bs₃ :=
-  ⟨h₁₂.1.trans h₂₃.1, h₁₂.2.1.trans h₂₃.2.1, h₁₂.2.2.1.trans h₂₃.2.2.1,
-   h₁₂.2.2.2.trans h₂₃.2.2.2⟩
-
-/-- Per-action mirror invariance: EVERY action — bridge-mutating or
-    not — leaves all four mirror fields unchanged.  The three
-    mutating arms go through `markConsumed` / `appendWithdrawal`,
-    both of which are `{ bs with … }` updates on the ledger triple
-    only. -/
-theorem applyActionToBridgeState_preserves_amm_mirrors
-    (bs : BridgeState) (action : Action) (idx : Nat) :
-    BridgeState.AmmMirrorsEq (applyActionToBridgeState bs action idx) bs := by
-  unfold applyActionToBridgeState
-  cases action <;>
-    simp [BridgeState.AmmMirrorsEq, BridgeState.markConsumed,
-          BridgeState.appendWithdrawal]
-
-/-- Entry-point lift: one bridge-aware admitted step preserves all
-    four mirrors. -/
-theorem apply_bridge_admissible_with_preserves_amm_mirrors
-    (verify : PublicKey → ByteArray → Signature → Bool)
-    (P : AuthorityPolicy) (d : ByteArray) (es : ExtendedState)
-    (st : LedgerAction) (idx : Nat)
-    (h : BridgeAdmissibleWith verify P d es st) :
-    BridgeState.AmmMirrorsEq
-      (apply_bridge_admissible_with verify P d es st idx h).bridge
-      es.bridge := by
-  show BridgeState.AmmMirrorsEq
-    (applyActionToBridgeState es.bridge st.action idx) es.bridge
-  exact applyActionToBridgeState_preserves_amm_mirrors es.bridge st.action idx
-
-/-- Runtime-entry lift: a step the runtime accepts carries all four
-    mirrors over unchanged. -/
-theorem apply_bridge_admissible_with_budget_preserves_amm_mirrors
-    (verify : PublicKey → ByteArray → Signature → Bool)
-    (P : AuthorityPolicy) (d : ByteArray) (es : ExtendedState)
-    (st : LedgerAction) (idx : Nat)
-    (h : BridgeAdmissibleWith verify P d es st)
-    (es' : ExtendedState)
-    (happly : apply_bridge_admissible_with_budget verify P d es st idx h = some es') :
-    BridgeState.AmmMirrorsEq es'.bridge es.bridge := by
-  rw [apply_bridge_admissible_with_budget_eq_with_budgets happly]
-  exact apply_bridge_admissible_with_preserves_amm_mirrors verify P d es st idx h
-
-/-! ### The admitted-step trace and chain-level mirror constancy -/
-
-/-- A contiguous trace of `n` bridge-aware admitted steps from `es0`
-    (no per-step side discipline: any admissible step extends the
-    trace). -/
-inductive BridgeAdmittedTrace
-    (verify : PublicKey → ByteArray → Signature → Bool)
-    (P : AuthorityPolicy) (d : ByteArray) (es0 : ExtendedState) :
-    Nat → ExtendedState → Prop where
-  /-- The empty trace: `es0` reaches itself in zero steps. -/
-  | refl : BridgeAdmittedTrace verify P d es0 0 es0
-  /-- Extend a length-`n` trace by one bridge-aware admitted step. -/
-  | step {n : Nat} {es : ExtendedState} (st : LedgerAction) (idx : Nat)
-      (hprev : BridgeAdmittedTrace verify P d es0 n es)
-      (hadm : BridgeAdmissibleWith verify P d es st) :
-      BridgeAdmittedTrace verify P d es0 (n + 1)
-        (apply_bridge_admissible_with verify P d es st idx hadm)
-
-/-- **GP.11.10 chain-level mirror constancy.**  Across ANY contiguous
-    trace of bridge-aware admitted steps, all four mirror fields —
-    including the `ammDisabled` kill switch — are exactly their
-    chain-entry values.  Together with
-    `commitExtendedStateWith_determines_cells` (the commitment binding),
-    this pins the mirror lifecycle end-to-end: in-batch the mirrors
-    cannot move; across batches the published commitment cannot lie
-    about them. -/
-theorem amm_mirrors_constant_over_admitted_trace
-    (verify : PublicKey → ByteArray → Signature → Bool)
-    (P : AuthorityPolicy) (d : ByteArray) (es0 : ExtendedState)
-    (n : Nat) (es' : ExtendedState)
-    (h : BridgeAdmittedTrace verify P d es0 n es') :
-    BridgeState.AmmMirrorsEq es'.bridge es0.bridge := by
-  induction h with
-  | refl => exact BridgeState.AmmMirrorsEq.refl es0.bridge
-  | step st idx _hprev hadm ih =>
-      exact BridgeState.AmmMirrorsEq.trans
-        (apply_bridge_admissible_with_preserves_amm_mirrors
-          verify P d _ st idx hadm) ih
-
-/-- Headline projection: the `ammDisabled` kill-switch mirror in
-    particular is constant over every admitted trace. -/
-theorem ammDisabled_constant_over_admitted_trace
-    (verify : PublicKey → ByteArray → Signature → Bool)
-    (P : AuthorityPolicy) (d : ByteArray) (es0 : ExtendedState)
-    (n : Nat) (es' : ExtendedState)
-    (h : BridgeAdmittedTrace verify P d es0 n es') :
-    es'.bridge.ammDisabled = es0.bridge.ammDisabled :=
-  (amm_mirrors_constant_over_admitted_trace verify P d es0 n es' h).2.2.2
 
 /-! ## §7.0a — Post-application bridge-state invariants
 

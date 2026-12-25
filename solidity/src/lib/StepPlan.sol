@@ -219,17 +219,6 @@ library StepPlan {
                 StepWrites.WEI_PER_BUDGET_UNIT * StepWrites.readFieldUint(fields, 0, 8)
             );
         }
-        if (actionKind == 24) {
-            // reclaimAmmReserves: amount @8 (32), reserveActor @40,
-            // poolActor @48.  The precondition is an EQUALITY, not a
-            // sufficiency, so a partial reclaim is a no-op.
-            return StepWrites.deriveReclaimBalances(
-                pre0, pre1,
-                uint64(StepWrites.readFieldUint(fields, 40, 8)),
-                uint64(StepWrites.readFieldUint(fields, 48, 8)),
-                StepWrites.readFieldUint(fields, 8, 32)
-            );
-        }
         if (StepWrites.isPayout(actionKind, fields)) {
             // enact, of a payout: a transfer out of the room's treasury.
             (, uint64 recipient, uint256 amount) = StepWrites.payout(fields);
@@ -314,11 +303,10 @@ library StepPlan {
         bytes calldata fields,
         StepWrites.OpenedCell[] calldata opened
     ) private pure returns (bool) {
-        // replaceKey, registerIdentity: an actor id, then the key.  An
-        // empty one in a replaceKey switches the actor's signing off.
-        if (actionKind == 4 || actionKind == 12) {
-            return fields.length == 8 + COMPRESSED_KEY_SIZE
-                || (actionKind == 4 && fields.length == 8);
+        // replaceKey: an actor id, then the key.  An empty one switches
+        // the actor's signing off.
+        if (actionKind == 4) {
+            return fields.length == 8 + COMPRESSED_KEY_SIZE || fields.length == 8;
         }
         // declareLocalPolicy: the fields are the encoded policy.
         if (actionKind == 15) {

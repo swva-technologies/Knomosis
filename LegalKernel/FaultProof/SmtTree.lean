@@ -35,35 +35,35 @@ open LegalKernel.Bridge
 inductive SmtTree where
   /-- No entry. -/
   | empty
-  /-- One entry, at any depth: its key and its leaf hash. -/
-  | leaf (key hash : ByteArray)
+  /-- One entry, at any depth: its key and its value's hash. -/
+  | leaf (key valueHash : ByteArray)
   /-- Two or more entries: the node's hash and its halves. -/
   | node (hash : ByteArray) (low high : SmtTree)
 
 namespace SmtTree
 
 /-- The subtree's hash. -/
-def hash : SmtTree → ByteArray
+def hash (H : ByteArray → ByteArray) : SmtTree → ByteArray
   | empty      => emptyHash
-  | leaf _ h   => h
+  | leaf k v   => leafHash H k v
   | node h _ _ => h
 
 /-- The tree of at most one entry. -/
 def single (H : ByteArray → ByteArray) (key : ByteArray) : Option ByteArray → SmtTree
   | none   => empty
-  | some v => leaf key (leafHash H key (H v))
+  | some v => leaf key (H v)
 
 /-- How two halves combine: `joinHash`, on trees. -/
 def join (H : ByteArray → ByteArray) : SmtTree → SmtTree → SmtTree
   | empty,    empty    => empty
-  | empty,    leaf k h => leaf k h
-  | leaf k h, empty    => leaf k h
-  | l,        r        => node (nodeHash H l.hash r.hash) l r
+  | empty,    leaf k v => leaf k v
+  | leaf k v, empty    => leaf k v
+  | l,        r        => node (nodeHash H (l.hash H) (r.hash H)) l r
 
 /-- The halves of a tree that splits on key bit `d`. -/
 def halves (d : Nat) : SmtTree → SmtTree × SmtTree
   | empty      => (empty, empty)
-  | leaf k h   => if keyBit k d then (empty, leaf k h) else (leaf k h, empty)
+  | leaf k v   => if keyBit k d then (empty, leaf k v) else (leaf k v, empty)
   | node _ l r => (l, r)
 
 /-- The tree holds no key but `key`. -/
@@ -111,11 +111,10 @@ theorem ofEntries_succ (d : Nat) (entries : SmtEntries) :
   | [e]         => cases hb : keyBit e.1 d <;> simp [lowHalf, highHalf, hb, single, join]
   | _ :: _ :: _ => rfl
 
-/-- A tree's hash tells what the tree is: empty, one entry or more. -/
+/-- A node's hash tells it from a leaf and from the empty tree. -/
 private def Tagged : SmtTree → Prop
-  | empty      => True
-  | leaf _ h   => h ≠ emptyHash ∧ floats h = true
   | node h _ _ => h ≠ emptyHash ∧ floats h = false
+  | _          => True
 
 /-- A node's hash is tagged as one. -/
 private theorem nodeHash_tagged (hH : Hash32 H) (a b : ByteArray) :
@@ -129,7 +128,7 @@ private theorem nodeHash_tagged (hH : Hash32 H) (a b : ByteArray) :
 private theorem tagged_ofEntries (hH : Hash32 H) :
     ∀ (d : Nat) (entries : SmtEntries), Tagged (ofEntries H d entries)
   | 0,     []          => trivial
-  | 0,     [_]         => ⟨leafHash_ne_emptyHash hH _ _, floats_leafHash hH _ _⟩
+  | 0,     [_]         => trivial
   | 0,     _ :: _ :: _ => trivial
   | d + 1, entries     => by
     rw [ofEntries_succ]
@@ -140,21 +139,23 @@ private theorem tagged_ofEntries (hH : Hash32 H) :
     generalize ofEntries H d (highHalf d entries) = r
     intro hl hr
     cases l <;> cases r <;>
-      first | exact trivial | exact hl | exact hr | exact nodeHash_tagged hH _ _
+      first | exact trivial | exact nodeHash_tagged hH _ _
 
 /-- Joining trees joins their hashes. -/
-private theorem hash_join {l r : SmtTree} (hl : Tagged l) (hr : Tagged r) :
-    (join H l r).hash = joinHash H l.hash r.hash := by
-  cases l <;> cases r <;> simp_all [join, hash, joinHash, Tagged, floats_emptyHash]
+private theorem hash_join (hH : Hash32 H) {l r : SmtTree} (hl : Tagged l) (hr : Tagged r) :
+    (join H l r).hash H = joinHash H (l.hash H) (r.hash H) := by
+  cases l <;> cases r <;>
+    simp_all [join, hash, joinHash, Tagged, floats_emptyHash, floats_leafHash hH,
+      leafHash_ne_emptyHash hH]
 
 /-- **The tree's hash is the root.** -/
 theorem hash_ofEntries (hH : Hash32 H) :
-    ∀ (d : Nat) (entries : SmtEntries), (ofEntries H d entries).hash = smtRoot H d entries
+    ∀ (d : Nat) (entries : SmtEntries), (ofEntries H d entries).hash H = smtRoot H d entries
   | 0,     []          => rfl
   | 0,     [_]         => rfl
   | 0,     _ :: _ :: _ => rfl
   | d + 1, entries     => by
-    rw [ofEntries_succ, hash_join (tagged_ofEntries hH d _) (tagged_ofEntries hH d _),
+    rw [ofEntries_succ, hash_join hH (tagged_ofEntries hH d _) (tagged_ofEntries hH d _),
       hash_ofEntries hH d, hash_ofEntries hH d, smtRoot_succ hH]
 
 /-- The tree does not depend on the entries' order. -/
@@ -193,7 +194,7 @@ private theorem key_of_ofEntries_leaf {k h : ByteArray} :
       exact ⟨e, (mem_highHalf.mp he).1, h_k⟩
 
 /-- The halves of a list's tree are the trees of its halves. -/
-private theorem halves_ofEntries (d : Nat) (entries : SmtEntries) :
+theorem halves_ofEntries (d : Nat) (entries : SmtEntries) :
     (ofEntries H (d + 1) entries).halves d =
       (ofEntries H d (lowHalf d entries), ofEntries H d (highHalf d entries)) := by
   have h_l : ∀ k h, ofEntries H d (lowHalf d entries) = leaf k h → keyBit k d = false := by

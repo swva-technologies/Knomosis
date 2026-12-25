@@ -77,10 +77,6 @@ def rich : ExtendedState :=
   , bridge        :=
       { LegalKernel.Bridge.BridgeState.empty with
           nextWdId              := 5
-        , ammDisabled           := true
-        , boldCircuitClosed     := true
-        , boldTvlCap            := 9_000
-        , boldTotalLockedValue  := 1_500
         , consumed              :=
             (∅ : Std.TreeMap LegalKernel.Bridge.DepositId
                    LegalKernel.Bridge.DepositRecord compare).insert 11
@@ -153,7 +149,7 @@ def probes : List Probe :=
     -- different code paths.
   , { name := "wide",    state := rich
     , cells := [.balance 1 7, .balance 1 8, .balance 1 12, .nonce 7,
-                .bridgeAmmDisabled, .bridgePending 4, .budget 7]
+                .bridgeNextWdId, .bridgePending 4, .budget 7]
     , wrote := .balance 1 12,   value := amountCellValue 0 }
     -- Every live cell opened: the gap mask is all zeros and the
     -- sibling list is empty, so the walk takes the canonical

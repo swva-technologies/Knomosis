@@ -10,7 +10,6 @@
 import LegalKernel.Bridge.ChainAccounting
 import LegalKernel.Authority.PolicyTable
 import LegalKernel.Laws.ReserveSwap
-import LegalKernel.Laws.ReclaimAmmReserves
 import LegalKernel.Laws.Freeze
 import LegalKernel.Meta.Attributes
 
@@ -24,7 +23,7 @@ Each action is, for the supply of every resource, one of three things:
 
 * **neutral**: it moves value between actors (or nothing), so total
   supply at every resource is unchanged: `transfer`, `reserveSwap`,
-  `reclaimAmmReserves`, `freezeResource`, the identity and local-policy
+  `freezeResource`, the identity and local-policy
   actions, and the budget top-up;
 * **bridge-backed**: it moves supply against an L1 flow the bridge
   ledger records: `deposit`, `depositWithFee`, `withdraw`;
@@ -58,9 +57,9 @@ inductive SupplyClass where
 
 /-- The supply class of each action. -/
 def _root_.LegalKernel.Authority.Action.supplyClass : Action → SupplyClass
-  | .transfer _ _ _ _ | .freezeResource _ | .replaceKey _ _ | .registerIdentity _ _
+  | .transfer _ _ _ _ | .freezeResource _ | .replaceKey _ _
   | .declareLocalPolicy _ | .revokeLocalPolicy | .topUpActionBudget _ _ | .sellBudget _
-  | .reclaimAmmReserves _ _ _ _ | .reserveSwap _ _ _ _ _ _ | .room _ => .neutral
+  | .reserveSwap _ _ _ _ _ _ | .room _ => .neutral
   | .deposit _ _ _ _ | .depositWithFee _ _ _ _ _ | .withdraw _ _ _ _ => .bridgeBacked
   | .mint _ _ _ | .burn _ _ _ | .reward _ _ _ | .distributeOthers _ _ _
   | .proportionalDilute _ _ _ => .unbacked
@@ -95,8 +94,6 @@ def _root_.LegalKernel.Authority.Action.supplyClass : Action → SupplyClass
   case freezeResource rr =>
     exact totalSupply_step_impl_of_conservative (Laws.freezeResource rr) s r
   case replaceKey => exact totalSupply_step_impl_of_conservative (Laws.freezeResource 0) s r
-  case registerIdentity =>
-    exact totalSupply_step_impl_of_conservative (Laws.freezeResource 0) s r
   case declareLocalPolicy =>
     exact totalSupply_step_impl_of_conservative (Laws.freezeResource 0) s r
   case revokeLocalPolicy =>
@@ -107,9 +104,6 @@ def _root_.LegalKernel.Authority.Action.supplyClass : Action → SupplyClass
   case sellBudget units =>
     exact totalSupply_step_impl_of_conservative
       (Laws.transfer 0 gasPoolActor signer (weiPerBudgetUnit * units)) s r
-  case reclaimAmmReserves rr amount reserveActor poolActor =>
-    exact totalSupply_step_impl_of_conservative
-      (Laws.reclaimAmmReserves rr amount reserveActor poolActor) s r
   case reserveSwap fr tr user amountIn minOut reserveActor =>
     exact totalSupply_step_impl_of_conservative
       (Laws.reserveSwap fr tr user amountIn minOut reserveActor) s r

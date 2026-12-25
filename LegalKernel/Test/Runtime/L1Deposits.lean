@@ -18,7 +18,7 @@ import LegalKernel.Test.Framework
 * The deposits a list names are credited in full, whatever stands around
   them.
 * An action that claims to be a deposit, posted or queued, credits nothing,
-  not even with a signature every verifier accepts; nor does an id the
+  not even signed with a key of account 0; nor does an id the
   bridge has no record of, or an id named twice.
 * What the bridge refuses at deposit time is what the ledger would refuse.
 -/
@@ -65,17 +65,16 @@ def forged : TestCase := {
     let forgeries := [Action.deposit 0 7 1000000 0, .deposit 0 7 500 0,
       .depositWithFee 7 100 5000000000 1 1000000000]
     for action in forgeries do
-      for signer in [bridgeActor, 7] do
-        assertEq 0 (after [(0, post signer action)]).bridge.consumed.size s!"posted by {signer}"
-      assertEq 0 (after [(0, .queued 7 action)]).bridge.consumed.size "queued"
-      -- With a key for the bridge the posting would have run.
       let keyed := { nonceWitnessGenesis with
         registry := nonceWitnessGenesis.registry.register bridgeActor (⟨Array.replicate 33 2⟩) }
-      assertEq 1 (after [(0, post bridgeActor action)] keyed).bridge.consumed.size "with a key"
-    -- Nor can anybody give the bridge a key.
+      for signer in [bridgeActor, 7] do
+        assertEq 0 (after [(0, post signer action)] keyed).bridge.consumed.size
+          s!"posted by {signer}"
+        assertEq 0 (after [(0, .queued signer action)]).bridge.consumed.size s!"queued by {signer}"
+    -- Nor can another account give that one a key.
     let key : PublicKey := ⟨Array.replicate 33 2⟩
     for entry in [post 7 (.replaceKey bridgeActor key), post bridgeActor (.replaceKey bridgeActor key),
-        .queued 7 (.replaceKey bridgeActor key), .queued 7 (.registerIdentity bridgeActor key)] do
+        .queued 7 (.replaceKey bridgeActor key)] do
       assert (after [(0, entry)]).registry[bridgeActor]?.isNone "the bridge has no key"
 }
 
@@ -116,14 +115,13 @@ def apiPins : TestCase := {
     let _ : ∀ {cfg : RuntimeConfig} {T : PolicyTable} {bridged : List ResourceId}
         {genesis : ExtendedState} {record : List L1Deposit} {list : List (Nat × ListEntry)},
         DepositsFromL1 cfg T bridged genesis → BridgeAccepts bridged record →
-        QueuedByCallers list →
         ∀ id entry, (runList cfg record genesis list).bridge.consumed[id]? = some entry →
           id ∈ depositIds list ∧ record[id]?.map L1Deposit.entry = some entry :=
       @only_recorded_deposits_credited
     let _ : ∀ {cfg : RuntimeConfig} {T : PolicyTable} {bridged : List ResourceId}
         {genesis : ExtendedState} {record : List L1Deposit} {list : List (Nat × ListEntry)},
         DepositsFromL1 cfg T bridged genesis → BridgeAccepts bridged record →
-        QueuedByCallers list → (depositIds list).Nodup →
+        (depositIds list).Nodup →
         ∀ (before after : List (Nat × ListEntry)) (idx : Nat) (id : DepositId) (d : L1Deposit),
           list = before ++ (idx, .deposit id) :: after → record[id]? = some d →
           (runList cfg record genesis before).budgets.balance d.recipient + d.units < 2 ^ 64 →

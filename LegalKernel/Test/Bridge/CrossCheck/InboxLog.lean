@@ -159,13 +159,9 @@ def rows : List (L1Call × Stream × Stream × Stream) :=
 
 /-! ## What the ledger is told -/
 
-/-- What the slots of a turn do that are not empty, with deposits as the
-    bridge's actions. -/
-def entriesOf (turn : Nat) : List (Nat × ListEntry) :=
-  (inbox.turnList turn).filterMap fun (position, e) => match e with
-    | .deposit id => inbox.record[id]?.map fun d => (position, .queued bridgeActor (d.action id))
-    | .posted _ [] => none
-    | e => some (position, e)
+/-- What the slots of a turn do that are not empty. -/
+def entriesOf (turn : Nat) : List (Nat × ReadEntry) :=
+  (readEntries inbox.record (inbox.turnList turn)).filter (!·.2 matches .posted _ [])
 
 /-- How long a request here opens its turn, in seconds. -/
 def lease : Nat := 60
@@ -175,12 +171,14 @@ def fees : PostingFees := ⟨5, 3 * 10 ^ 9, 2, none⟩
 
 /-- The request to follow a turn. -/
 def request (turn : Nat) : Stream :=
+  let entry (position : Nat) (account : ActorId) (action : Action) : Stream :=
+    let short := encodeShortAction action
+    [1] ++ (beU64 (position % Governance.slotsPerTurn)).toList ++ (beU64 account.toNat).toList ++
+      (beU32 short.length).toList ++ short
   let entries := (entriesOf turn).flatMap fun (position, e) => match e with
-    | .queued account action =>
-      let short := encodeShortAction action
-      [1] ++ (beU64 (position % Governance.slotsPerTurn)).toList ++ (beU64 account.toNat).toList ++
-        (beU32 short.length).toList ++ short
-    | _ => []
+    | .queued account action => entry position account action
+    | .deposit action => entry position bridgeActor action
+    | .posted .. => []
   let relayed := (batches.filter (·.place.turn = turn)).flatMap fun b =>
     [2] ++ (beU64 (inbox.depositsEnd turn + b.place.first)).toList ++
       (beU32 b.slots.length).toList ++ (beU64 b.fees.poster.toNat).toList ++

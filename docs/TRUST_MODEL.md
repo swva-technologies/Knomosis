@@ -34,7 +34,7 @@ means a migration (`KnomosisMigration`, with its 30-day grace window).
 |---|---|---|---|---|
 | `boldCircuitBreaker` | `KnomosisBridge` | `closeBoldCircuit` / `openBoldCircuit`: pause and resume BOLD deposits | move funds, change roots or immutables, touch the ETH leg or withdrawals | an M-of-N `KnomosisRoleMultisig` (floor 2) confined to those two functions |
 | `boldAdmin` | `KnomosisBridge` | `setBoldTvlCap` within `[0, tvlCap]` | everything else | its own M-of-N `KnomosisRoleMultisig` confined to `setBoldTvlCap` |
-| `ammDisasterRecovery` | `KnomosisBridge` | `emergencyDisableAmm`, one way | anything else | `KnomosisAmmDisasterRecoveryMultisig`, 3-of-N floor |
+| `ammDisasterRecovery` | `KnomosisBridge` | `emergencyDisableAmm`, one way: deposits stop funding the swap pool | stop or touch the pool on L2, or anything else | `KnomosisAmmDisasterRecoveryMultisig`, 3-of-N floor |
 | `approvedAdjudicators` | `KnomosisDisputeVerifier` | sign dispute verdicts | act below the quorum | a committee with an explicit quorum |
 | `sequencer` | `KnomosisSequencerStake` | take its stake back when no dispute is open | post in a turn, which needs a seat like anybody's | the stake backs the first dispute verifier, and both go with BF.6a |
 | `attestor` | `KnomosisBridge`, and through `predecessor.attestor()` the `KnomosisMigration` record | sign the roots `withdrawWithProof` pays against; sign a migration | activate a migration before its 30-day grace window | one key (above) |
@@ -61,7 +61,7 @@ same discipline.
 
 | You trust | Why, today | Removed by |
 |---|---|---|
-| **That one honest party watches** | A claim that nobody refutes for seven days settles.  If one honest party refutes every false claim in time, every settled root is the true one (`settled_root_true`). | Stays: it is the assumption of an optimistic rollup.  DG.4b ships the watcher, DG.8 pays for it from fees |
+| **That one honest party watches** | A claim that nobody refutes for seven days settles.  If one honest party refutes every false claim in time, every settled root is the true one (`settled_root_true`). | Stays: it is the assumption of an optimistic rollup.  `knomosis-l1 --watch` is the watcher, DG.8 pays for it from fees |
 | **The hand-written refuter** | `KnomosisRefuter` reads the slots and decides admission as Lean does on every random segment tried, but nothing proves the contracts equal to the model. | MV.1 and MV.2 (a verdict on every input, proved) |
 
 ## Governed rooms
@@ -129,7 +129,10 @@ binary's table makes it for every signer without a row
 (`Bridge.binaryRule_allows`, `signerBinding`), and its rows bind their
 own signers, so a registered key moves only its own balance
 (`Bridge.binaryTable_agrees`).  A deployment that ratifies another
-table owes the same binding.  That the gas pool
+table owes the same binding.  For keys the result is a theorem: an
+account's key changes only by an action signed with the key it had or
+queued by its own L1 address (`Runtime.key_changes_only_by_owner`), and
+no key of the bridge's exists that could give it another.  That the gas pool
 always covers the unspent budgets (`Bridge.pool_covers_unspent_budget`)
 holds under a second obligation, `PoolGuardedPolicy`: nobody is authorised
 an action that takes the pool's ETH but by selling budget.  The binary's table

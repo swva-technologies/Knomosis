@@ -60,8 +60,7 @@ def maxRecipientsPerBulkAction : Nat := 256
     The root would then not be a sufficient statistic for the
     transition, which is the premise the whole fault proof rests on.
     Reachable rather than theoretical: `setBalance s r a 0` is what any
-    whole-balance transfer leaves behind, and `reclaimAmmReserves`
-    sweeps to zero by design.
+    whole-balance transfer leaves behind.
 
     `proportionalDilute` was already safe on its own — its credit is
     `totalReward * kv.2 / S`, which is `0` at `kv.2 = 0` — so the

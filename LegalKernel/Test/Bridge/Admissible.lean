@@ -34,50 +34,7 @@ namespace LegalKernel.Test.Bridge.AdmissibleTests
 
 /-- Tests for the bridge admissibility layer. -/
 def tests : List TestCase :=
-  [ { name := "Action.isBridgeOnly: bridge-attested constructors flagged"
-    , body := do
-        -- Workstream-C audit-1: `deposit` and `registerIdentity`
-        -- are bridge-only.  `withdraw` is user-initiated and NOT in
-        -- this set (see CLAUDE.md changelog).
-        -- Workstream GP: `depositWithFee` is also bridge-only — the
-        -- L1-attested deposit-with-fee event must be signed by
-        -- bridgeActor.
-        assertEq (expected := true)  (actual := Action.isBridgeOnly (.deposit 1 10 50 0))
-                 "deposit flagged"
-        assertEq (expected := true)  (actual := Action.isBridgeOnly (.registerIdentity 10 ⟨#[]⟩))
-                 "registerIdentity flagged"
-        assertEq (expected := true)
-                 (actual := Action.isBridgeOnly (.depositWithFee 10 50 50 42 20))
-                 "depositWithFee flagged (Workstream GP)"
-    }
-  , { name := "Action.isBridgeOnly: withdraw is NOT bridge-only (audit-1)"
-    , body := do
-        -- Critical audit-1 invariant: `withdraw` must NOT be
-        -- bridge-only.  Otherwise conjunct 8 of `BridgeAdmissibleWith`
-        -- would force every withdrawal to be bridge-actor-signed,
-        -- breaking the user-initiated withdrawal flow.
-        assertEq (expected := false)
-          (actual := Action.isBridgeOnly (.withdraw 1 10 50 EthAddress.zero))
-          "withdraw must NOT be bridge-only"
-        -- Workstream GP: `topUpActionBudget` is user-initiated (user
-        -- pays gas to refill their own action budget) and must NOT
-        -- be bridge-only.
-        assertEq (expected := false)
-          (actual := Action.isBridgeOnly (.topUpActionBudget 10 50))
-          "topUpActionBudget must NOT be bridge-only"
-    }
-  , { name := "Action.isBridgeOnly: non-bridge constructors are not flagged"
-    , body := do
-        assertEq (expected := false) (actual := Action.isBridgeOnly (.transfer 1 2 3 4)) "transfer"
-        assertEq (expected := false) (actual := Action.isBridgeOnly (.mint 1 2 3))      "mint"
-        assertEq (expected := false) (actual := Action.isBridgeOnly (.burn 1 2 3))      "burn"
-        assertEq (expected := false)
-          (actual := Action.isBridgeOnly (.freezeResource 1)) "freeze"
-        assertEq (expected := false)
-          (actual := Action.isBridgeOnly (.replaceKey 10 ⟨#[]⟩)) "replaceKey"
-        assertEq (expected := false) (actual := Action.isBridgeOnly (.reward 1 2 3)) "reward"
-    }
-  , { name := "applyActionToBridgeState: deposit inserts into consumed"
+  [ { name := "applyActionToBridgeState: deposit inserts into consumed"
     , body := do
         let bs := applyActionToBridgeState BridgeState.empty (.deposit 1 10 100 42) 0
         assertEq (expected := true) (actual := bs.isConsumed 42) "consumed"
@@ -88,7 +45,7 @@ def tests : List TestCase :=
         -- The fix for the Workstream GP bridge-replay vulnerability:
         -- `.depositWithFee` MUST persist its `depositId` in
         -- `bridge.consumed` so a second admission with the same
-        -- depositId is rejected at `BridgeAdmissibleWith` conjunct 6b.
+        -- depositId is rejected.
         let bs := applyActionToBridgeState BridgeState.empty
                     (.depositWithFee 10 50 50 77 20) 0
         assertEq (expected := true) (actual := bs.isConsumed 77)
@@ -146,12 +103,6 @@ def tests : List TestCase :=
         let bs := applyActionToBridgeState BridgeState.empty (.mint 1 2 3) 0
         assertEq (expected := (0 : Nat)) (actual := bs.nextWdId) "unchanged"
         assertEq (expected := (0 : Nat)) (actual := bs.consumed.size) "no deposits"
-    }
-  , { name := "applyActionToBridgeState: registerIdentity is identity"
-    , body := do
-        let bs := applyActionToBridgeState BridgeState.empty
-                    (.registerIdentity 10 ⟨#[0xAA]⟩) 0
-        assertEq (expected := (0 : Nat)) (actual := bs.nextWdId) "unchanged"
     }
   , { name := "Two distinct deposits update consumed independently"
     , body := do
@@ -280,74 +231,12 @@ def tests : List TestCase :=
     }
   , { name := "BridgeAdmissibleWith.depositIdFresh: term-level API"
     , body := do
-        let _t :
-            ∀
-              (verify :
-                LegalKernel.Authority.PublicKey →
-                  ByteArray → LegalKernel.Authority.Signature → Bool)
-              (P : LegalKernel.Authority.AuthorityPolicy) (d : ByteArray)
-              (es : LegalKernel.Authority.ExtendedState)
-              (st : LegalKernel.Authority.LedgerAction),
-              LegalKernel.Bridge.BridgeAdmissibleWith verify P d es st →
-                ∀ (r : LegalKernel.ResourceId) (recipient : LegalKernel.ActorId)
-                  (amount : LegalKernel.Amount) (depositId : LegalKernel.Bridge.DepositId),
-                  st.action =
-                      LegalKernel.Authority.Action.deposit r recipient amount depositId →
-                    Std.TreeMap.contains es.bridge.consumed depositId = Bool.false :=
+        let _t : ∀ {verify : PublicKey → ByteArray → Signature → Bool}
+                   {P : AuthorityPolicy} {d : ByteArray} {es : ExtendedState}
+                   {st : LedgerAction}, BridgeAdmissibleWith verify P d es st →
+                   ∀ {id : DepositId}, st.depositId? = some id →
+                     es.bridge.consumed.contains id = false :=
           @BridgeAdmissibleWith.depositIdFresh
-        pure ()
-    }
-  , { name := "BridgeAdmissibleWith.depositWithFeeIdFresh: term-level API (Workstream GP)"
-    , body := do
-        let _t :
-            ∀
-              (verify :
-                LegalKernel.Authority.PublicKey →
-                  ByteArray → LegalKernel.Authority.Signature → Bool)
-              (P : LegalKernel.Authority.AuthorityPolicy) (d : ByteArray)
-              (es : LegalKernel.Authority.ExtendedState)
-              (st : LegalKernel.Authority.LedgerAction),
-              LegalKernel.Bridge.BridgeAdmissibleWith verify P d es st →
-                ∀ (recipient : LegalKernel.ActorId)
-                  (userAmount poolAmount : LegalKernel.Amount)
-                  (depositId : LegalKernel.Bridge.DepositId) (seedAmount : LegalKernel.Amount),
-                  st.action =
-                      LegalKernel.Authority.Action.depositWithFee recipient userAmount poolAmount depositId seedAmount →
-                    Std.TreeMap.contains es.bridge.consumed depositId = Bool.false :=
-          @BridgeAdmissibleWith.depositWithFeeIdFresh
-        pure ()
-    }
-  , { name := "BridgeAdmissibleWith.registrationFresh: term-level API"
-    , body := do
-        let _t :
-            ∀
-              (verify :
-                LegalKernel.Authority.PublicKey →
-                  ByteArray → LegalKernel.Authority.Signature → Bool)
-              (P : LegalKernel.Authority.AuthorityPolicy) (d : ByteArray)
-              (es : LegalKernel.Authority.ExtendedState)
-              (st : LegalKernel.Authority.LedgerAction),
-              LegalKernel.Bridge.BridgeAdmissibleWith verify P d es st →
-                ∀ (actor : LegalKernel.ActorId) (pk : LegalKernel.Authority.PublicKey),
-                  st.action = LegalKernel.Authority.Action.registerIdentity actor pk →
-                    es.registry[actor]? = Option.none :=
-          @BridgeAdmissibleWith.registrationFresh
-        pure ()
-    }
-  , { name := "BridgeAdmissibleWith.bridgeOnlySigner: term-level API"
-    , body := do
-        let _t :
-            ∀
-              (verify :
-                LegalKernel.Authority.PublicKey →
-                  ByteArray → LegalKernel.Authority.Signature → Bool)
-              (P : LegalKernel.Authority.AuthorityPolicy) (d : ByteArray)
-              (es : LegalKernel.Authority.ExtendedState)
-              (st : LegalKernel.Authority.LedgerAction),
-              LegalKernel.Bridge.BridgeAdmissibleWith verify P d es st →
-                LegalKernel.Bridge.Action.isBridgeOnly st.action = Bool.true →
-                  st.signer = LegalKernel.Bridge.bridgeActor :=
-          @BridgeAdmissibleWith.bridgeOnlySigner
         pure ()
     }
   , { name := "applyActionToBridgeState_depositWithFee_consumed: term-level API (Workstream GP)"
@@ -364,19 +253,6 @@ def tests : List TestCase :=
                 Bool.true :=
           @applyActionToBridgeState_depositWithFee_consumed
         pure ()
-    }
-  , { name := "Action.isBridgeOnly false on declareLocalPolicy"
-    , body := do
-        let p : Authority.LocalPolicy := { clauses := [] }
-        assertEq (expected := false)
-          (actual := Action.isBridgeOnly (.declareLocalPolicy p))
-          "declareLocalPolicy should not be bridge-only"
-    }
-  , { name := "Action.isBridgeOnly false on revokeLocalPolicy"
-    , body := do
-        assertEq (expected := false)
-          (actual := Action.isBridgeOnly .revokeLocalPolicy)
-          "revokeLocalPolicy should not be bridge-only"
     }
   , { name := "applyActionToBridgeState identity on LP actions"
     , body := do
@@ -406,28 +282,6 @@ def tests : List TestCase :=
                   es.bridge.nextWdId + 1 :=
           @withdraw_bumps_nextWdId
         pure ()
-    }
-    -- ## Workstream GP: bridge-classification consistency invariant
-    -- (`isBridgeOnly ⊆ bridgeAuthorizedAction`) — the safeguard that a
-    -- forced-bridge-signed action is always bridge-authorised.
-  , { name := "bridgeAuthorizedAction_of_isBridgeOnly: term-level API"
-    , body := do
-        let _t : ∀ (action : Action), Action.isBridgeOnly action = true →
-                   bridgeAuthorizedAction action = true :=
-          bridgeAuthorizedAction_of_isBridgeOnly
-        pure ()
-    }
-  , { name := "every isBridgeOnly action is bridge-authorised (value-level)"
-    , body := do
-        -- The three `isBridgeOnly` constructors are each authorised
-        -- (so each is admissible under bridgePolicy when bridge-signed).
-        let _r := bridgeAuthorizedAction_of_isBridgeOnly (.registerIdentity 1 ⟨#[]⟩) (by decide)
-        let _d := bridgeAuthorizedAction_of_isBridgeOnly (.deposit 1 10 100 42) (by decide)
-        let _f := bridgeAuthorizedAction_of_isBridgeOnly
-                    (.depositWithFee 10 90 10 42 7) (by decide)
-        assertEq (expected := true)
-          (actual := bridgeAuthorizedAction (.depositWithFee 10 90 10 42 7))
-          "depositWithFee authorised (the GP fix)"
     }
   ]
 

@@ -142,7 +142,7 @@ impl Chain {
                     "0xba9a061a" => (ADDRESS, one(&START.to_be_bytes())),
                     "0x94736694" => (ADDRESS, one(&SEATS)),
                     "0x43ee8213" => (ADDRESS, one(&CLAIMS)),
-                    "0x00dde10e" => (CLAIMS, one(&[0])),
+                    "0x00dde10e" | "0x3acddfc1" => (CLAIMS, one(&[0])),
                     "0x82f4eab1" => (ADDRESS, one(&[self.drawn.into()])),
                     "0x387dd9e9" => (ADDRESS, one(&self.slots.to_be_bytes())),
                     "0x83a02ab0" => (ADDRESS, place()),
@@ -163,9 +163,10 @@ impl Chain {
                 let blocks = block("fromBlock")..=block("toBlock").min(START + self.head);
                 let asked = |log: &&Log| {
                     let topics: Vec<Value> = log.topics.iter().map(|t| hex(t).into()).collect();
+                    let any = |place: usize| filter["topics"][place].as_array().unwrap();
                     blocks.contains(&(START + log.block))
-                        && filter["topics"][0].as_array().unwrap().contains(&topics[0])
-                        && filter["topics"][1] == topics[1]
+                        && any(0).contains(&topics[0])
+                        && any(1).contains(&topics[1])
                 };
                 let shown = |log: &Log| {
                     let topics: Vec<String> = log.topics.iter().map(|t| hex(t)).collect();

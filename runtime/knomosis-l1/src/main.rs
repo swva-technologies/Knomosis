@@ -9,6 +9,8 @@
 
 use std::path::{Path, PathBuf};
 
+#[cfg(unix)]
+use knomosis_action::key::ActionKey;
 use knomosis_cli_common::exit::OperatorExitCode;
 use knomosis_l1::inbox::read_address;
 
@@ -19,6 +21,9 @@ Usage:
   knomosis-l1 --l1-rpc <URL> --l1-beacon <URL> --inbox <ADDRESS>
               --host-socket <PATH> --promises <DIR>
               [--key-file <PATH> [--relay]] [--allow-local-nodes]
+  knomosis-l1 --watch --l1-rpc <URL> --l1-beacon <URL> --inbox <ADDRESS>
+              --host-socket <PATH>
+              [--key-file <PATH> [--claim] [--private-rpc <URL>]]
 
   --l1-rpc <URL>         the Ethereum node's JSON-RPC, http://host[:port][/path]
   --l1-beacon <URL>      a beacon node's API, http://host[:port][/path], for the
@@ -37,6 +42,16 @@ Usage:
                          tenth more by the actions that run.  It needs no seat
   --allow-local-nodes    let another sequencer's node be at an address that is
                          not public, for tests on one machine
+  --watch                in a process of its own, beside the one above: compare
+                         every claim about the ledger's roots with what this
+                         node has, and have L1 burn the bond of a false one.
+                         The key, which no other program may use, pays for
+                         that.  Without one false claims are only logged
+  --claim                claim every period too, under the bond that the key's
+                         address has locked, and settle what can be
+  --private-rpc <URL>    send transactions here first, http://host[:port][/path],
+                         and to --l1-rpc after three blocks, so that one that
+                         comes too late costs nothing
   --help / -h            print this text
   --version / -v         print the version
 ";
@@ -46,7 +61,7 @@ Usage:
 enum Command {
     Help,
     Version,
-    Follow(Options),
+    Run(Options),
 }
 
 /// What to follow, and how.
@@ -56,18 +71,44 @@ struct Options {
     l1_beacon: String,
     inbox: [u8; 20],
     host_socket: PathBuf,
-    promises: PathBuf,
     key_file: Option<PathBuf>,
-    relay: bool,
-    local_nodes: bool,
+    task: Task,
+}
+
+/// What to do.
+#[derive(Debug, Eq, PartialEq)]
+enum Task {
+    /// Keep the ledger's list a copy of L1's.
+    Follow {
+        promises: PathBuf,
+        relay: bool,
+        local_nodes: bool,
+    },
+    /// Judge the claims about its roots.
+    Watch {
+        claim: bool,
+        private_rpc: Option<String>,
+    },
 }
 
 /// Read the command line, without the program's name.
 fn parse(mut args: impl Iterator<Item = String>) -> Result<Command, String> {
     let (mut l1_rpc, mut l1_beacon, mut inbox) = (None, None, None);
     let (mut host_socket, mut promises, mut key_file) = (None, None, None);
-    let (mut relay, mut local_nodes) = (false, false);
+    let mut private_rpc = None;
+    let (mut relay, mut local_nodes, mut watch, mut claim) = (false, false, false, false);
     while let Some(flag) = args.next() {
+        let switch = match flag.as_str() {
+            "--relay" => Some(&mut relay),
+            "--allow-local-nodes" => Some(&mut local_nodes),
+            "--watch" => Some(&mut watch),
+            "--claim" => Some(&mut claim),
+            _ => None,
+        };
+        if let Some(switch) = switch {
+            *switch = true;
+            continue;
+        }
         let slot = match flag.as_str() {
             "--help" | "-h" => return Ok(Command::Help),
             "--version" | "-v" => return Ok(Command::Version),
@@ -77,41 +118,49 @@ fn parse(mut args: impl Iterator<Item = String>) -> Result<Command, String> {
             "--host-socket" => &mut host_socket,
             "--promises" => &mut promises,
             "--key-file" => &mut key_file,
-            "--relay" => {
-                relay = true;
-                continue;
-            }
-            "--allow-local-nodes" => {
-                local_nodes = true;
-                continue;
-            }
+            "--private-rpc" => &mut private_rpc,
             _ => return Err(format!("unknown flag {flag}")),
         };
         *slot = Some(args.next().ok_or(format!("{flag} needs a value"))?);
     }
-    let (Some(l1_rpc), Some(l1_beacon), Some(inbox), Some(host_socket), Some(promises)) =
-        (l1_rpc, l1_beacon, inbox, host_socket, promises)
+    let (Some(l1_rpc), Some(l1_beacon), Some(inbox), Some(host_socket)) =
+        (l1_rpc, l1_beacon, inbox, host_socket)
     else {
-        return Err("only --key-file, --relay and --allow-local-nodes can be left out".to_owned());
+        return Err(
+            "--l1-rpc, --l1-beacon, --inbox and --host-socket are always needed".to_owned(),
+        );
     };
-    if relay && key_file.is_none() {
-        return Err("--relay needs --key-file".to_owned());
+    if key_file.is_none() && (relay || claim || private_rpc.is_some()) {
+        return Err("--relay, --claim and --private-rpc need --key-file".to_owned());
     }
-    Ok(Command::Follow(Options {
+    let task = match (watch, promises) {
+        (true, None) if !relay && !local_nodes => Task::Watch { claim, private_rpc },
+        (true, _) => {
+            return Err(
+                "--promises, --relay and --allow-local-nodes are not for --watch".to_owned(),
+            )
+        }
+        (false, Some(promises)) if !claim && private_rpc.is_none() => Task::Follow {
+            promises: promises.into(),
+            relay,
+            local_nodes,
+        },
+        (false, Some(_)) => return Err("--claim and --private-rpc need --watch".to_owned()),
+        (false, None) => return Err("without --watch, --promises is needed".to_owned()),
+    };
+    Ok(Command::Run(Options {
         l1_rpc,
         l1_beacon,
         inbox: read_address(&inbox).ok_or(format!("not an address: {inbox}"))?,
         host_socket: host_socket.into(),
-        promises: promises.into(),
         key_file: key_file.map(PathBuf::from),
-        relay,
-        local_nodes,
+        task,
     }))
 }
 
 /// The key in a file that only its owner can read.
 #[cfg(unix)]
-fn read_key(path: &Path) -> Result<knomosis_action::key::ActionKey, String> {
+fn read_key(path: &Path) -> Result<ActionKey, String> {
     use std::io::Read;
     use std::os::unix::fs::PermissionsExt;
 
@@ -132,7 +181,7 @@ fn read_key(path: &Path) -> Result<knomosis_action::key::ActionKey, String> {
     hex::decode(text.strip_prefix("0x").unwrap_or(text))
         .ok()
         .and_then(|bytes| bytes.try_into().ok())
-        .and_then(|bytes| knomosis_action::key::ActionKey::from_private_bytes(&bytes).ok())
+        .and_then(|bytes| ActionKey::from_private_bytes(&bytes).ok())
         .ok_or(format!("{shown} does not hold a private key in hex"))
 }
 
@@ -147,7 +196,7 @@ fn main() {
     match command {
         Command::Help => print!("{USAGE}"),
         Command::Version => println!("knomosis-l1 v{}", env!("CARGO_PKG_VERSION")),
-        Command::Follow(options) => {
+        Command::Run(options) => {
             if let Err(e) = knomosis_cli_common::logging::init(tracing::Level::INFO) {
                 eprintln!("knomosis-l1: no logging: {e}");
                 OperatorExitCode::GeneralFailure.terminate()
@@ -157,27 +206,16 @@ fn main() {
     }
 }
 
-/// Follow L1; return only if that cannot start.
+/// Do what is asked for; return only if that cannot start.
 #[cfg(unix)]
 fn run(options: Options) -> OperatorExitCode {
-    use knomosis_action::key::ActionKey;
-    use knomosis_l1::follower::{follow, Source, POLL};
     use knomosis_l1::inbox::Inbox;
-    use knomosis_l1::poster::Poster;
-    use knomosis_l1::promises::Store;
-    use knomosis_l1::rpc::{Beacon, L1Error, Rpc};
+    use knomosis_l1::rpc::{Beacon, Rpc};
 
     let key = match options.key_file.as_deref().map(read_key).transpose() {
         Ok(key) => key,
         Err(e) => {
             tracing::error!(error = %e, "cannot read the key");
-            return OperatorExitCode::OperatorAction;
-        }
-    };
-    let promises = match Store::open(options.promises) {
-        Ok(promises) => promises,
-        Err(e) => {
-            tracing::error!(error = %e, "cannot keep promises");
             return OperatorExitCode::OperatorAction;
         }
     };
@@ -188,46 +226,108 @@ fn run(options: Options) -> OperatorExitCode {
             beacon,
         ))
     };
-    let refused = |e: &L1Error| {
-        tracing::error!(error = %e, "cannot open the inbox");
-        match e {
-            L1Error::Io(_) | L1Error::Http(_) => OperatorExitCode::Transient,
-            _ => OperatorExitCode::OperatorAction,
+    let (inbox, beacon) = match open() {
+        Ok(opened) => opened,
+        Err(e) => return refused(&e),
+    };
+    let socket = &options.host_socket;
+    match options.task {
+        Task::Follow {
+            promises,
+            relay,
+            local_nodes,
+        } => run_follower(inbox, beacon, socket, key, promises, relay, local_nodes),
+        Task::Watch { claim, private_rpc } => {
+            run_watcher(inbox, beacon, socket, key, claim, private_rpc.as_deref())
+        }
+    }
+}
+
+/// L1 does not answer, or not as it should.
+#[cfg(unix)]
+fn refused(e: &knomosis_l1::rpc::L1Error) -> OperatorExitCode {
+    use knomosis_l1::rpc::L1Error;
+
+    tracing::error!(error = %e, "cannot open the inbox");
+    match e {
+        L1Error::Io(_) | L1Error::Http(_) => OperatorExitCode::Transient,
+        _ => OperatorExitCode::OperatorAction,
+    }
+}
+
+/// Follow L1.
+#[cfg(unix)]
+fn run_follower(
+    inbox: knomosis_l1::inbox::Inbox,
+    beacon: knomosis_l1::rpc::Beacon,
+    socket: &Path,
+    key: Option<ActionKey>,
+    promises: PathBuf,
+    relay: bool,
+    local_nodes: bool,
+) -> OperatorExitCode {
+    use knomosis_l1::follower::{follow, Source, POLL};
+    use knomosis_l1::poster::Poster;
+    use knomosis_l1::promises::Store;
+
+    let promises = match Store::open(promises) {
+        Ok(promises) => promises,
+        Err(e) => {
+            tracing::error!(error = %e, "cannot keep promises");
+            return OperatorExitCode::OperatorAction;
         }
     };
-    match open() {
-        Ok((inbox, beacon)) => {
-            if let Some(owner) = key.as_ref().map(ActionKey::address) {
-                match inbox.account(&owner) {
-                    Ok(0) => {
-                        tracing::error!(
-                            owner = %format!("0x{}", hex::encode(owner)),
-                            "the key's address has no account to be paid into: queue an action \
-                             or make a deposit with it first"
-                        );
-                        return OperatorExitCode::OperatorAction;
-                    }
-                    Ok(_) => {}
-                    Err(e) => return refused(&e),
-                }
+    if let Some(owner) = key.as_ref().map(ActionKey::address) {
+        match inbox.account(&owner) {
+            Ok(0) => {
+                tracing::error!(
+                    owner = %format!("0x{}", hex::encode(owner)),
+                    "the key's address has no account to be paid into: queue an action \
+                     or make a deposit with it first"
+                );
+                return OperatorExitCode::OperatorAction;
             }
-            let source = Source {
-                inbox,
-                beacon,
-                promises,
-                local_nodes: options.local_nodes,
-            };
-            let poster = key.map(Poster::new).map(|poster| {
-                if options.relay {
-                    poster.relaying()
-                } else {
-                    poster
-                }
-            });
-            follow(&source, &options.host_socket, POLL, poster)
+            Ok(_) => {}
+            Err(e) => return refused(&e),
         }
-        Err(e) => refused(&e),
     }
+    let source = Source {
+        inbox,
+        beacon,
+        promises,
+        local_nodes,
+    };
+    let poster = key.map(Poster::new);
+    let poster = poster.map(|poster| if relay { poster.relaying() } else { poster });
+    follow(&source, socket, POLL, poster)
+}
+
+/// Watch the claims.
+#[cfg(unix)]
+fn run_watcher(
+    inbox: knomosis_l1::inbox::Inbox,
+    beacon: knomosis_l1::rpc::Beacon,
+    socket: &Path,
+    key: Option<ActionKey>,
+    claim: bool,
+    private_rpc: Option<&str>,
+) -> OperatorExitCode {
+    use knomosis_l1::follower::POLL;
+    use knomosis_l1::rpc::Rpc;
+    use knomosis_l1::watcher::Watcher;
+
+    let private = match private_rpc.map(Rpc::new).transpose() {
+        Ok(private) => private,
+        Err(e) => return refused(&e),
+    };
+    let mut watcher = match Watcher::new(inbox, beacon) {
+        Ok(watcher) => watcher,
+        Err(e) => return refused(&e),
+    };
+    if let Some(key) = key {
+        watcher = watcher.acting(key, private, claim);
+    }
+    watcher.watch(socket, POLL)
 }
 
 /// The host's socket is a Unix one.
@@ -239,58 +339,80 @@ fn run(_: Options) -> OperatorExitCode {
 
 #[cfg(test)]
 mod tests {
-    use super::{parse, Command, Options};
+    use super::{parse, Command, Options, Task};
 
     fn parsed(line: &str) -> Result<Command, String> {
         parse(line.split_whitespace().map(str::to_owned))
     }
 
-    /// Only the key, relaying with it and local nodes are optional, and the address has 20
-    /// bytes.
+    /// Each task has its own flags, and the address has 20 bytes.
     #[test]
     fn command_lines() {
         let address = "0x".to_owned() + &"ab".repeat(20);
-        let rest = format!("--inbox {address} --host-socket /s --promises /p");
-        let all = format!("--l1-rpc http://a --l1-beacon http://b {rest}");
-        for (line, key_file, relay, local_nodes) in [
-            (all.clone(), None, false, false),
+        let shared =
+            format!("--l1-rpc http://a --l1-beacon http://b --inbox {address} --host-socket /s");
+        let follow = format!("{shared} --promises /p");
+        let watch = format!("{shared} --watch");
+        let following = |relay, local_nodes| Task::Follow {
+            promises: "/p".into(),
+            relay,
+            local_nodes,
+        };
+        let watching = |claim, private: Option<&str>| Task::Watch {
+            claim,
+            private_rpc: private.map(str::to_owned),
+        };
+        for (line, more, key_file, task) in [
+            (&follow, "", None, following(false, false)),
             (
-                format!("{all} --relay --key-file /k"),
-                Some("/k".into()),
-                true,
-                false,
+                &follow,
+                "--relay --key-file /k",
+                Some("/k"),
+                following(true, false),
             ),
             (
-                format!("{all} --allow-local-nodes --key-file /k"),
-                Some("/k".into()),
-                false,
-                true,
+                &follow,
+                "--allow-local-nodes --key-file /k",
+                Some("/k"),
+                following(false, true),
+            ),
+            (&watch, "", None, watching(false, None)),
+            (&watch, "--key-file /k", Some("/k"), watching(false, None)),
+            (
+                &watch,
+                "--claim --private-rpc http://c --key-file /k",
+                Some("/k"),
+                watching(true, Some("http://c")),
             ),
         ] {
             assert_eq!(
-                parsed(&line).unwrap(),
-                Command::Follow(Options {
+                parsed(&format!("{line} {more}")).unwrap(),
+                Command::Run(Options {
                     l1_rpc: "http://a".to_owned(),
                     l1_beacon: "http://b".to_owned(),
                     inbox: [0xab; 20],
                     host_socket: "/s".into(),
-                    promises: "/p".into(),
-                    key_file,
-                    relay,
-                    local_nodes,
-                })
+                    key_file: key_file.map(Into::into),
+                    task,
+                }),
+                "{more}"
             );
         }
         assert_eq!(parsed("-h"), Ok(Command::Help));
         assert_eq!(parsed("--version"), Ok(Command::Version));
         for bad in [
             "",
-            &all.replace(&address, "0xab"),
-            &all.replace("--l1-beacon http://b", ""),
-            &all.replace("--promises /p", ""),
-            &format!("{all} --host-socket"),
-            &format!("{all} --relay"),
-            &format!("{all} --state-file /x"),
+            &shared,
+            &follow.replace(&address, "0xab"),
+            &follow.replace("--l1-beacon http://b", ""),
+            &format!("{follow} --host-socket"),
+            &format!("{follow} --relay"),
+            &format!("{follow} --claim --key-file /k"),
+            &format!("{follow} --watch"),
+            &format!("{follow} --state-file /x"),
+            &format!("{watch} --claim"),
+            &format!("{watch} --private-rpc http://c"),
+            &format!("{watch} --relay --key-file /k"),
         ] {
             assert!(parsed(bad).is_err(), "{bad}");
         }

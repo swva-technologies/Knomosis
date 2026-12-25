@@ -22,7 +22,7 @@ Exports:
   * `inductive ImplStmtKind` — the kernel-impl stmtsulus
     primitives the synthesizers dispatch on (`flow`, `mint`,
     `burn`, `reward`, `freeze_resource`, `register_key`,
-    `register_identity`, `for`, `if`, `let`, `bareTerm`).
+    `for`, `if`, `let`, `bareTerm`).
   * `inductive SynthError` — the per-synthesizer failure modes
     (mint-non-conservative, burn-non-monotonic, fold-of-flow,
     bare-term-opaque, etc.).
@@ -116,9 +116,6 @@ inductive ImplStmtKind where
   | freezeResource
   /-- `register_key a as k` — authority-layer registry update. -/
   | registerKey
-  /-- `register_identity a as k` — first-time-registration
-      analogue of `register_key` (signed by the bridge). -/
-  | registerIdentity
   /-- `for x in <list>: <body>` — bounded-iteration host
       primitive. -/
   | forLoop
@@ -167,7 +164,7 @@ inductive SynthError where
       preservation claim.  Distinct from `.resourceNotInLocalSet`
       (which fires for `local`); audit-3 split. -/
   | resourceInFreezeSet (resource : String)
-  /-- The statement is `register_key`/`register_identity` and
+  /-- The statement is `register_key` and
       the property is `registry_preserving`. -/
   | mutatesRegistry
   /-- The synthesizer doesn't recognise the statement's kind
@@ -207,7 +204,7 @@ def SynthError.toString : SynthError → String
   | .resourceInFreezeSet r =>
     s!"resource `{r}` is touched by the impl AND is in the `freeze_preserving` set; the impl mutates a frozen resource and the claim cannot hold"
   | .mutatesRegistry =>
-    "the impl mutates the registry (via `register_key`/`register_identity`); `registry_preserving` cannot hold"
+    "the impl mutates the registry (via `register_key`); `registry_preserving` cannot hold"
   | .unsupportedStatementKind k =>
     s!"the synthesizer does not handle statement kind `{repr k}` in v1; supply a `lex_proof <P> := …` override"
   | .nonceActorMismatch claimed signedBy =>
@@ -261,7 +258,7 @@ inductive IsConservativeProof where
   | flowThen : IsConservativeProof → IsConservativeProof
   /-- `freeze_resource` statement; recurses on the rest. -/
   | freezeThen : IsConservativeProof → IsConservativeProof
-  /-- `register_key` / `register_identity`; kernel-impl is
+  /-- `register_key`; kernel-impl is
       identity, so conservation is preserved. -/
   | registerThen : IsConservativeProof → IsConservativeProof
   /-- `let` binding (host primitive). -/
@@ -282,7 +279,7 @@ inductive IsMonotonicProof where
   | rewardThen : IsMonotonicProof → IsMonotonicProof
   /-- `freeze_resource` statement. -/
   | freezeThen : IsMonotonicProof → IsMonotonicProof
-  /-- `register_key` / `register_identity`. -/
+  /-- `register_key`. -/
   | registerThen : IsMonotonicProof → IsMonotonicProof
   /-- `let` binding. -/
   | letThen : IsMonotonicProof → IsMonotonicProof
@@ -330,7 +327,6 @@ private def buildConservativeProof : List ImplStmtKind →
     | .flow             => .ok (.flowThen restProof)
     | .freezeResource   => .ok (.freezeThen restProof)
     | .registerKey      => .ok (.registerThen restProof)
-    | .registerIdentity => .ok (.registerThen restProof)
     | .letBind          => .ok (.letThen restProof)
     | .mint | .burn | .reward => .error .nonConservativeStmt
     | .bareTerm         => .error .bareTermOpaque
@@ -349,7 +345,6 @@ private def buildMonotonicProof : List ImplStmtKind →
     | .reward           => .ok (.rewardThen restProof)
     | .freezeResource   => .ok (.freezeThen restProof)
     | .registerKey      => .ok (.registerThen restProof)
-    | .registerIdentity => .ok (.registerThen restProof)
     | .letBind          => .ok (.letThen restProof)
     | .burn             => .error .burnNotMonotonic
     | .bareTerm         => .error .bareTermOpaque
@@ -405,7 +400,7 @@ def synth_local (S : List String) :
       | some r =>
         if S.contains r then synth_local S rest
         else .error (.resourceNotInLocalSet r)
-    | .freezeResource | .registerKey | .registerIdentity | .letBind =>
+    | .freezeResource | .registerKey | .letBind =>
       synth_local S rest
     | .bareTerm  => .error .bareTermOpaque
     | .forLoop   => .error .foldOfFlow
@@ -456,7 +451,7 @@ def synth_local_kindOnly (S : List String) :
       -- diagnostic so the caller migrates to the resource-aware
       -- `synth_local` (or `synth_localAware`, the dispatch entry).
       .error (.resourceNotInLocalSet "<unknown>")
-    | .freezeResource | .registerKey | .registerIdentity | .letBind =>
+    | .freezeResource | .registerKey | .letBind =>
       synth_local_kindOnly S rest
     | .bareTerm  => .error .bareTermOpaque
     | .forLoop   => .error .foldOfFlow
@@ -484,7 +479,7 @@ def synth_freeze_preserving (S : List String) :
           .error (.resourceInFreezeSet r)
         else
           synth_freeze_preserving S rest
-    | .freezeResource | .registerKey | .registerIdentity | .letBind =>
+    | .freezeResource | .registerKey | .letBind =>
       synth_freeze_preserving S rest
     | .bareTerm  => .error .bareTermOpaque
     | .forLoop   => .error .foldOfFlow
@@ -517,13 +512,13 @@ def synth_nonce_advances (signedByName : String) (actorName : String) :
     .error (.nonceActorMismatch actorName signedByName)
 
 /-- `synth_registry_preserving` — succeeds iff the impl
-    contains no `register_key` / `register_identity` statement.
+    contains no `register_key` statement.
     Returns `mutatesRegistry` on failure. -/
 def synth_registry_preserving : List ImplStmtKind → SynthResult
   | [] => .ok "/- synthesizer: identity (no registry mutation) -/"
   | k :: rest =>
     match k with
-    | .registerKey | .registerIdentity => .error .mutatesRegistry
+    | .registerKey => .error .mutatesRegistry
     | .bareTerm                        => .error .bareTermOpaque
     | .forLoop                         => .error .foldOfFlow
     | _                                => synth_registry_preserving rest

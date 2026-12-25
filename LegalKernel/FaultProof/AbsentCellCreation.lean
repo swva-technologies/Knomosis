@@ -19,8 +19,8 @@ populates the balance entry with the action's amount.
 These are the substantive content of plan §18's #261
 (`applyCellWrites_creates_absent_cells`) per-variant
 specialisations.  The registry-creating variant
-`registerIdentity` is handled by the existing
-`registerIdentity_updates_registry` lemma in
+`replaceKey` is handled by the existing
+`replaceKey_updates_registry` lemma in
 `Authority/SignedAction.lean`.
 
 This module is **not** part of the trusted computing base.

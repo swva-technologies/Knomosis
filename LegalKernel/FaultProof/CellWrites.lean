@@ -53,7 +53,7 @@ agreement is strictly stronger than what the root observes:
 `stateCellEntries` drops canonically-absent cells, so a balance
 written to zero and a balance never written are cell-identical and
 root-identical while their maps differ pointwise.
-`reclaimAmmReserves` sweeps a balance to zero, so that pair is
+A transfer of a whole balance leaves a zero, so that pair is
 reachable — a per-variant proof phrased over maps would be attempting
 a hypothesis that is FALSE on a real action.  Pinned by
 `faultproof-cell-writes`'s "cell agreement is STRICTLY WEAKER than map
@@ -304,22 +304,6 @@ theorem cellDatum_setCell_getCellValue
         LegalKernel.RBMap.find?_insert_self]
   | bridgeNextWdId =>
     simp only [setCell, getCellValue_bridgeNextWdId, nat h_bounds.bs_nxt, cellDatum]
-  | bridgeBoldTvlCap =>
-    rw [getCellValue_eq_value]
-    simp only [setCell, cellDatum, CellDatum.value, amount h_bounds.bs_tvlCap]
-  | bridgeBoldTotalLockedValue =>
-    rw [getCellValue_eq_value]
-    simp only [setCell, cellDatum, CellDatum.value, amount h_bounds.bs_totalLocked]
-  -- `setCell` stores `n != 0`, which inverts the 0 or 1 a flag is
-  -- written as.
-  | bridgeBoldCircuitClosed =>
-    rw [getCellValue_eq_value]
-    simp only [cellDatum]
-    cases source.bridge.boldCircuitClosed <;> rfl
-  | bridgeAmmDisabled =>
-    rw [getCellValue_eq_value]
-    simp only [cellDatum]
-    cases source.bridge.ammDisabled <;> rfl
   | budget a =>
     simp only [setCell, getCellValue_budget, cellDatum, nat (h_bounds.budget_val a),
       BudgetState.balance_insert, if_true]
@@ -504,10 +488,6 @@ theorem writeSetComplete_of_field_footprints
       post.bridge.pending[w]? = pre.bridge.pending[w]?)
     (h_nxt : CellTag.bridgeNextWdId ∉ st.writeCellsAt pre →
       post.bridge.nextWdId = pre.bridge.nextWdId)
-    (h_circuit : post.bridge.boldCircuitClosed = pre.bridge.boldCircuitClosed)
-    (h_tvlCap : post.bridge.boldTvlCap = pre.bridge.boldTvlCap)
-    (h_tvl : post.bridge.boldTotalLockedValue = pre.bridge.boldTotalLockedValue)
-    (h_ammDisabled : post.bridge.ammDisabled = pre.bridge.ammDisabled)
     (h_eb : ∀ a, CellTag.budget a ∉ st.writeCellsAt pre →
       post.budgets.balance a = pre.budgets.balance a)
     (h_gov : ∀ t, t ∉ st.writeCellsAt pre →
@@ -526,18 +506,6 @@ theorem writeSetComplete_of_field_footprints
     rw [getCellValue_bridgePending, getCellValue_bridgePending, h_pend w h_notin]
   | bridgeNextWdId =>
     rw [getCellValue_bridgeNextWdId, getCellValue_bridgeNextWdId, h_nxt h_notin]
-  | bridgeBoldCircuitClosed =>
-    show getCellValue post .bridgeBoldCircuitClosed = _
-    unfold getCellValue; rw [h_circuit]
-  | bridgeBoldTvlCap =>
-    show getCellValue post .bridgeBoldTvlCap = _
-    unfold getCellValue; rw [h_tvlCap]
-  | bridgeBoldTotalLockedValue =>
-    show getCellValue post .bridgeBoldTotalLockedValue = _
-    unfold getCellValue; rw [h_tvl]
-  | bridgeAmmDisabled =>
-    show getCellValue post .bridgeAmmDisabled = _
-    unfold getCellValue; rw [h_ammDisabled]
   | budget a =>
     rw [getCellValue_budget, getCellValue_budget, h_eb a h_notin]
   | room _ | role _ _ | proposal _ _ | vote _ _ _ =>

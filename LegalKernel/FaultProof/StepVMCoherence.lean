@@ -129,7 +129,6 @@ def actionKindByte : Action → UInt8
   | .reward _ _ _                  => 5
   | .distributeOthers _ _ _        => 6
   | .proportionalDilute _ _ _      => 7
-  | .registerIdentity _ _          => 12
   | .deposit _ _ _ _               => 13
   | .withdraw _ _ _ _              => 14
   | .declareLocalPolicy _          => 15
@@ -137,7 +136,6 @@ def actionKindByte : Action → UInt8
   | .depositWithFee _ _ _ _ _  => 19
   | .topUpActionBudget _ _     => 20
   | .sellBudget _              => 32
-  | .reclaimAmmReserves _ _ _ _     => 24
   -- Workstream SB: the user-facing L2 swap.  Dispatcher index 25.
   -- The verifier-side derivation (`VerifierWrites`) and the Solidity
   -- root-computing kind-25 arm re-derive the constant-product quote
@@ -150,7 +148,7 @@ def actionKindByte : Action → UInt8
 
 For STRUCTURED variants (Transfer, Mint, Burn, FreezeResource,
 ReplaceKey, Reward, DistributeOthers, ProportionalDilute,
-RegisterIdentity, Deposit, Withdraw): the layout is a sequence of
+Deposit, Withdraw): the layout is a sequence of
 fixed-width big-endian fields followed by any variable-length
 trailing payload.  Field width is set by what the field *is*:
 identifiers, log indices, deposit ids and budget-unit counts are
@@ -200,8 +198,6 @@ def actionFieldsForL1 : Action → ByteArray
       uint64BE r.toNat ++ uint64BE excluded.toNat ++ uint256BE amount
   | .proportionalDilute r excluded totalReward =>
       uint64BE r.toNat ++ uint64BE excluded.toNat ++ uint256BE totalReward
-  | .registerIdentity actor pk =>
-      uint64BE actor.toNat ++ pk
   | .deposit r recipient amount depositId =>
       uint64BE r.toNat ++ uint64BE recipient.toNat ++
       uint256BE amount ++ uint64BE depositId
@@ -225,16 +221,6 @@ def actionFieldsForL1 : Action → ByteArray
   | .topUpActionBudget recipient units =>
       uint64BE recipient.toNat ++ uint64BE units
   | .sellBudget units => uint64BE units
-  -- Workstream GP (GP.11.10): reclaimAmmReserves is a structured
-  -- variant: `uint64BE r || uint256BE amount || uint64BE reserveActor
-  -- || uint64BE poolActor`.  The kernel-state effect (debit
-  -- reserveActor at r by amount — its entire balance under the
-  -- exact-sweep precondition — and credit poolActor the same amount)
-  -- is mirrored byte-for-byte by the Solidity
-  -- `_stepReclaimAmmReserves`.
-  | .reclaimAmmReserves r amount reserveActor poolActor =>
-      uint64BE r.toNat ++ uint256BE amount ++
-      uint64BE reserveActor.toNat ++ uint64BE poolActor.toNat
   -- Workstream SB: reserveSwap is a structured variant:
   -- `uint64BE fromResource || uint64BE toResource || uint64BE user ||
   -- uint256BE amountIn || uint256BE minAmountOut || uint64BE

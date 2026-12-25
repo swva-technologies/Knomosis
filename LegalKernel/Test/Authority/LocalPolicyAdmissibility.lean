@@ -396,22 +396,6 @@ def scenario10_overwrite : TestCase := {
       | .isFalse _ => pure ()
 }
 
-/-- Scenario 11: bridge actor cannot declare local policies.
-    `bridgePolicy` rejects `declareLocalPolicy` for the bridge actor. -/
-def scenario11_bridgeActor : TestCase := {
-  name := "scenario 11: bridge actor cannot declare local policies"
-  body := do
-    -- bridgePolicy_rejects_declareLocalPolicy at the value level.
-    let p : LocalPolicy := { clauses := [.denyTags [0]] }
-    if bridgePolicy.authorized bridgeActor (.declareLocalPolicy p) then
-      throw <| IO.userError "bridgePolicy permitted bridge-actor declareLocalPolicy"
-    else pure ()
-    -- bridgePolicy_rejects_revokeLocalPolicy.
-    if bridgePolicy.authorized bridgeActor .revokeLocalPolicy then
-      throw <| IO.userError "bridgePolicy permitted bridge-actor revokeLocalPolicy"
-    else pure ()
-}
-
 /-- Scenario 12: declared policy survives encode/decode (LP.2 +
     LP.3 round-trip). -/
 def scenario12_snapshotSurvival : TestCase := {
@@ -480,7 +464,6 @@ def tests : List TestCase :=
   , scenario8_replay
   , scenario9_multiClause
   , scenario10_overwrite
-  , scenario11_bridgeActor
   , scenario12_snapshotSurvival
   , metaActionIndependentAPI
   , noPolicyAPI

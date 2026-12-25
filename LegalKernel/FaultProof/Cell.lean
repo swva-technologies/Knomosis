@@ -95,18 +95,8 @@ inductive CellTag
   /-- The bridge `nextWdId` counter (no key needed; singleton).
       Frozen tag 6. -/
   | bridgeNextWdId
-  -- Kinds 7 (`bridgeAmmReserveEth`) and 8 (`bridgeAmmReserveBold`)
-  -- are RETIRED with the excised L1 embedded AMM: the book fields
-  -- they opened are gone from `BridgeState`, so the kinds stay
-  -- reserved as permanent holes and no cell may ever reuse them.
-  /-- GP.11.8 BOLD circuit-breaker flag.  Tag 9. -/
-  | bridgeBoldCircuitClosed
-  /-- GP.11.8 per-BOLD TVL cap.  Tag 10. -/
-  | bridgeBoldTvlCap
-  /-- GP.11.8 per-BOLD total locked value.  Tag 11. -/
-  | bridgeBoldTotalLockedValue
-  /-- GP.11.10 AMM kill-switch flag.  Tag 12. -/
-  | bridgeAmmDisabled
+  -- Kinds 7 to 12 are RETIRED: they mirrored the L1 bridge's swap pool, its
+  -- BOLD limits and its kill switch, which nothing on L2 reads.
   /-- An actor's action budget.  Tag 13. -/
   | budget (actor : ActorId)
   -- Kind 14 (`actionCost`) is RETIRED: what an action is charged comes
@@ -126,10 +116,8 @@ inductive CellTag
     enum.  The frozen tag indices are:
     0 = balance, 1 = nonce, 2 = registry, 3 = localPolicy,
     4 = bridgeConsumed, 5 = bridgePending, 6 = bridgeNextWdId,
-    7 and 8 = RETIRED (the excised L1-AMM book mirrors; permanent
-    holes, never reused),
-    9 = bridgeBoldCircuitClosed, 10 = bridgeBoldTvlCap,
-    11 = bridgeBoldTotalLockedValue, 12 = bridgeAmmDisabled,
+    7 to 12 = RETIRED (mirrors of the L1 bridge; permanent holes,
+    never reused),
     13 = budget, 14 = RETIRED, 15 = room, 16 = role,
     17 = proposal, 18 = vote.
 
@@ -144,11 +132,7 @@ def CellTag.kindIndex : CellTag → Nat
   | .bridgeConsumed _           => 4
   | .bridgePending _            => 5
   | .bridgeNextWdId             => 6
-  -- 7 and 8 are the RETIRED book-mirror kinds — reserved holes.
-  | .bridgeBoldCircuitClosed    => 9
-  | .bridgeBoldTvlCap           => 10
-  | .bridgeBoldTotalLockedValue => 11
-  | .bridgeAmmDisabled          => 12
+  -- 7 to 12 are RETIRED mirrors of the L1 bridge, reserved holes.
   | .budget _              => 13
   -- 14 is the RETIRED action cost, a reserved hole.
   | .room _                   => 15
@@ -168,10 +152,6 @@ def CellTag.keyParts : CellTag → Nat × Nat
   | .bridgeConsumed d           => (d, 0)
   | .bridgePending w            => (w, 0)
   | .bridgeNextWdId             => (0, 0)
-  | .bridgeBoldCircuitClosed    => (0, 0)
-  | .bridgeBoldTvlCap           => (0, 0)
-  | .bridgeBoldTotalLockedValue => (0, 0)
-  | .bridgeAmmDisabled          => (0, 0)
   | .budget a              => (a.toNat, 0)
   | .room r                   => (r.toNat, 0)
   | .role r a                 => (r.toNat, a.toNat)

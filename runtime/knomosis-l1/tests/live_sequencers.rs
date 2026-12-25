@@ -82,6 +82,7 @@ impl Conduct {
 
 /// Somebody who signs actions.
 struct User {
+    deployment: Vec<u8>,
     account: u64,
     key: ActionKey,
     nonce: u64,
@@ -93,7 +94,7 @@ struct User {
 impl User {
     /// The action it signs next.
     fn action(&self) -> Vec<u8> {
-        freeze(&self.key, self.account, self.nonce.into())
+        freeze(&self.key, self.account, self.nonce.into(), &self.deployment)
     }
 }
 
@@ -217,6 +218,7 @@ fn no_sequencer_keeps_an_action_out() {
     let mut accounts = ACCOUNT..;
     let mut users: Vec<User> = (0..2 * PAIRS)
         .map(|i| User {
+            deployment: l1.deployment.clone(),
             account: accounts.next().unwrap(),
             key: key(0x50 + u8::try_from(i).unwrap()),
             nonce: 0,
@@ -228,7 +230,7 @@ fn no_sequencer_keeps_an_action_out() {
     // who signed: behind the action's kind and its one field, each of nine
     // bytes like this one.
     let dirs = [(); 3].map(|()| tempfile::tempdir().unwrap());
-    let nodes = [0, 1, 2].map(|i: usize| start(&binary, dirs[i].path()));
+    let nodes = [0, 1, 2].map(|i: usize| start(&binary, dirs[i].path(), &l1.deployment));
     let [honest, partial, breaker] = &nodes;
     let stopped = Arc::new(AtomicBool::new(false));
     let left_out = users.iter().step_by(2);
@@ -399,5 +401,10 @@ fn no_sequencer_keeps_an_action_out() {
             l1.impoverish(&owners[1]);
             stop_at = Some(turn);
         }
+    }
+    // Its contract reaches the honest node's roots, over what was relayed, what
+    // was left out and what a stopped sequencer never posted.
+    for closed in first_turn..turn - 2 {
+        l1.judge(&honest.process, closed);
     }
 }

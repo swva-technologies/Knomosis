@@ -1444,28 +1444,11 @@ def test_bridgeState_encode_injective_api : TestCase := {
           p.2.resource.toNat < 256 ^ 8 ∧ p.2.amount < 256 ^ 32 ∧
             p.2.l2LogIndex < 256 ^ 8 ∧ p.2.wdId < 256 ^ 8) →
         bs₁.nextWdId < 256 ^ 8 → bs₂.nextWdId < 256 ^ 8 →
-        bs₁.boldTvlCap < 256 ^ 32 → bs₂.boldTvlCap < 256 ^ 32 →
-        bs₁.boldTotalLockedValue < 256 ^ 32 → bs₂.boldTotalLockedValue < 256 ^ 32 →
         Bridge.BridgeState.encode bs₁ = Bridge.BridgeState.encode bs₂ →
         bs₁.consumed.Equiv bs₂.consumed ∧ bs₁.pending.Equiv bs₂.pending ∧
-        bs₁.nextWdId = bs₂.nextWdId ∧
-        bs₁.boldCircuitClosed = bs₂.boldCircuitClosed ∧
-        bs₁.boldTvlCap = bs₂.boldTvlCap ∧
-        bs₁.boldTotalLockedValue = bs₂.boldTotalLockedValue ∧
-        bs₁.ammDisabled = bs₂.ammDisabled :=
+        bs₁.nextWdId = bs₂.nextWdId :=
       Bridge.BridgeState.encode_injective
     pure ()
-}
-
-/-- GP.11.10: distinct `ammDisabled` flags produce distinct encodings. -/
-def test_bridgeState_encode_distinguishes_ammDisabled : TestCase := {
-  name := "Bridge.BridgeState.encode distinguishes ammDisabled"
-  body := do
-    let bs1 := genBridgeState_single_consumed
-    let bs2 : LegalKernel.Bridge.BridgeState := { bs1 with ammDisabled := true }
-    let e1 := Bridge.BridgeState.encode bs1
-    let e2 := Bridge.BridgeState.encode bs2
-    assert (e1 != e2) "BridgeState.encode collided on distinct ammDisabled"
 }
 
 /-- Distinct full bridge states produce distinct encodings. -/
@@ -1678,7 +1661,6 @@ def tests : List TestCase :=
     -- EI.7.e — Bridge.BridgeState.encode_injective.
   , test_bridgeState_encode_injective_api
   , test_bridgeState_encode_distinguishes
-  , test_bridgeState_encode_distinguishes_ammDisabled
     -- C-1 groundwork — the 128-bit `cbeTagAmount` head.
   , test_amountHead_separates_the_2_64_collision
   , test_amountHead_separates_the_2_128_collision

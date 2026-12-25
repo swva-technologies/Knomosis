@@ -8,6 +8,7 @@
 -/
 
 import LegalKernel.FaultProof.Refutation
+import LegalKernel.Runtime.Disputed
 import LegalKernel.Test.Gen.StepCorpus
 import LegalKernel.Test.FaultProof.SlotVerifier
 
@@ -43,7 +44,6 @@ open LegalKernel.Runtime
 open LegalKernel.Test
 open LegalKernel.Test.Bridge.CrossCheck (hexFromBytes)
 open LegalKernel.Test.FaultProof.SlotVerifier (table)
-open LegalKernel.Test.Gen.StepCorpus (Abi cellsAbi proofAbi)
 open LegalKernel.Test.MockCrypto
 
 /-! ## The deployment -/
@@ -163,7 +163,6 @@ def genAimedAction (es : ExtendedState) (turn : Nat) : Gen (ActorId × Action) :
       if key.size = 33 && (← chance 4 5) then pure (ourKey (← genActor)) else pure key
     let action ← match ← genActionOfKind es signer kind with
       | .replaceKey a k => pure (.replaceKey a (← key k))
-      | .registerIdentity a k => pure (.registerIdentity a (← key k))
       | action => pure action
     pure (signer, action)
 
@@ -189,6 +188,19 @@ def genPosted (es : ExtendedState) (rates : SlotRates) (turn : Nat) : Gen (List 
   | 2 => pure (slots.modifyHead fun s => s.set 123 1)
   | _ => pure slots
 
+/-- `wanted` slots or a few more, posted at `rates` from `position` on, each
+    action aimed at the state the ones before it leave.  Sometimes they end
+    inside an action. -/
+def genPostedSlots (es : ExtendedState) (record : List L1Deposit) (rates : SlotRates)
+    (turn position wanted : Nat) : Gen (List Stream) := do
+  let mut now := es
+  let mut slots := []
+  while slots.length < wanted do
+    let more ← genPosted now rates turn
+    now := (ListEntry.posted rates more).run config record now (position + slots.length)
+    slots := slots ++ more
+  if ← chance 1 4 then pure (slots.take wanted) else pure slots
+
 /-- A batch from slot `first` on, and the state after it.  It holds
     `room` slots or fewer, or it is a posting and goes on. -/
 def genBatch (es : ExtendedState) (record : List L1Deposit) (turn first room : Nat) :
@@ -202,7 +214,9 @@ def genBatch (es : ExtendedState) (record : List L1Deposit) (turn first room : N
   weighted (pure ⟨first, first + 1, .nothing⟩)
     [ (4, do
         let (signer, action) ← genAimedAction es turn
-        pure (listed (.queued signer action) signer action)),
+        -- No caller has the bridge's account.
+        let caller ← if signer = bridgeActor then pick 4 (actors.drop 3) else pure signer
+        pure (listed (.queued caller action) caller action)),
       (3, do
         let id ← below record.length
         pure (match record[id]? with
@@ -219,16 +233,8 @@ def genBatch (es : ExtendedState) (record : List L1Deposit) (turn first room : N
           { poster := ← genActor, baseFee := ← range 0 (40000 * count),
             blobBaseFee := ← range 0 15000000
             relay? := if isRelay then some placeFee else none }
-        let rates := fees.rates count
-        let mut now := es
-        let mut slots := []
-        while slots.length < wanted do
-          let more ← genPosted now rates turn
-          now := (ListEntry.posted rates more).run config record now
-            (turn * Governance.slotsPerTurn + first + slots.length)
-          slots := slots ++ more
-        -- Sometimes the batch ends inside an action.
-        if ← chance 1 4 then slots := slots.take wanted
+        let slots ← genPostedSlots es record (fees.rates count) turn
+          (turn * Governance.slotsPerTurn + first) wanted
         pure ⟨first, first + slots.length, .posted count fees slots⟩) ]
 
 /-- A segment, each action aimed at the state the ones before it leave. -/
@@ -273,24 +279,27 @@ def batchAbi (b : Batch) : Abi :=
     .nat count, .nat fees.baseFee, .nat fees.blobBaseFee, .nat (fees.relay?.getD 0),
     .bytes ⟨data.toArray⟩]
 
-/-- Whether the refuter asks for the cells of an action: a dispute can settle
-    it, and its fields are ones an action can have. -/
-def steps? (a : Action) : Bool :=
-  FaultProofAdjudicable a && decide (Action.fieldsBounded a) && registeredKeyFits a
+/-- Entries from the state `es` on, each with the state before it. -/
+def states (record : List L1Deposit) (es : ExtendedState) (seg : List (Nat × ListEntry)) :
+    List ((Nat × ListEntry) × ExtendedState) :=
+  (seg.foldl (init := (es, [])) fun (es, acc) (idx, e) =>
+    (e.run config record es idx, acc ++ [((idx, e), es)])).2
 
-/-- The segment as the consumer's `SegmentCase`, in hex.  A step is written
-    for each action whose cells the refuter asks for.  A mark says how many
+/-- The bundles of the actions whose cells the refuter asks for, each with
+    its position. -/
+def askedSteps (record : List L1Deposit) (es : ExtendedState) (seg : List (Nat × ListEntry)) :
+    List (Nat × MultiBundle) :=
+  ((states record es seg).zip (segmentBundles hashBytes config record es seg)).filterMap
+    fun (((idx, e), es), b) =>
+      if (e.action? record es).any (isAsked ·.action) then some (idx, b) else none
+
+/-- The segment as the consumer's `SegmentCase`, in hex.  A mark says how many
     steps come before a slot and what the root is there. -/
-def segmentLine (g : GenSegment) : String := Id.run do
-  let mut es := g.es
-  let mut steps : Array Abi := #[]
-  let mut marks : Array Abi := #[]
-  for ((idx, e), b) in g.seg.zip g.bundles do
-    marks := marks.push (.struct [.nat steps.size, .word (commitExtendedState es)])
-    if (e.action? g.record es).any (steps? ·.action) then
-      steps := steps.push (.struct [cellsAbi b, proofAbi b.proof])
-    es := e.run config g.record es idx
-  return hexFromBytes <| uint256BE 32 ++ (Abi.struct
+def segmentLine (g : GenSegment) : String :=
+  let steps := askedSteps g.record g.es g.seg
+  let marks := (states g.record g.es g.seg).map fun ((idx, _), es) =>
+    Abi.struct [.nat (steps.countP (·.1 < idx)), .word (commitExtendedState es)]
+  hexFromBytes <| uint256BE 32 ++ (Abi.struct
     [ .bytes (Encoding.PolicyTable.encodeAsBytes table)
     , .word genDeploymentId
     , .nat g.turn
@@ -298,8 +307,8 @@ def segmentLine (g : GenSegment) : String := Id.run do
     , .word g.before
     , .word g.after
     , .array (g.batches.map batchAbi)
-    , .array steps.toList
-    , .array marks.toList ]).encode
+    , .array (steps.map (stepAbi ·.2))
+    , .array marks ]).encode
 
 /-- Write the first `n` segments of the stream `seed` names to `path`, one
     per line.  Refused on a fallback-hash build, whose roots the EVM cannot
@@ -339,6 +348,16 @@ def tests : List TestCase :=
           assert (kinds.contains k) s!"kind {k} is never read"
         assert (early ≥ 10 && late ≥ 3 && cut ≥ 3)
           s!"{early} begin early, {late} actions run on, {cut} are cut off"
+    }
+  , { name := "the kernel process shows the bundles that the corpus has"
+    , body := do
+        for g in genSegments 43 60 do
+          let shown := bundlesFrom config (.of g.es) (readEntries g.record g.seg)
+          let asked := (askedSteps g.record g.es g.seg).map fun (position, b) => (position, (stepAbi b).encode)
+          assert (shown.map (fun (position, b) => (position, (stepAbi b).encode)) == asked)
+            s!"segment {g.segment} of turn {g.turn}"
+        let _ : ∀ (es : ExtendedState) (st : LedgerAction), KeyInjectiveOn hashBytes (stateCellTags es) →
+            (CommittedState.of es).bundle st = stepMultiBundle es st := @CommittedState.bundle_of
     }
   ]
 

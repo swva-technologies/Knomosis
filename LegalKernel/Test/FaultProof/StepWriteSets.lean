@@ -72,8 +72,6 @@ def probes : List CellTag :=
   [ .balance 5 20, .balance 5 7, .balance 1 21
   , .nonce 20, .nonce 21, .registry 20, .localPolicy 20
   , .bridgeConsumed 77, .bridgePending 99
-  , .bridgeBoldCircuitClosed, .bridgeBoldTvlCap
-  , .bridgeBoldTotalLockedValue, .bridgeAmmDisabled
   , .budget 20
   , .room 1, .role 1 20, .proposal 1 0, .vote 1 0 20 ]
 
@@ -104,15 +102,13 @@ def tests : List TestCase :=
                  , .freezeResource 1
                  , .replaceKey 8 (ByteArray.mk (Array.replicate 33 9))
                  , .reward 1 8 5
-                 , .registerIdentity 8 (ByteArray.mk (Array.replicate 33 9))
                  , .deposit 1 8 5 3
                  , .withdraw 1 7 5 LegalKernel.Bridge.EthAddress.zero
                  , .declareLocalPolicy Authority.LocalPolicy.empty
                  , .revokeLocalPolicy
                  , .depositWithFee 8 4 1 3 1
                  , .topUpActionBudget 7 2
-                 , .topUpActionBudget 8 2
-                 , .reclaimAmmReserves 1 5 8 9 ] do
+                 , .topUpActionBudget 8 2 ] do
           checkComplete a
     }
   , { name := "the advance really moves the cells it declares"
@@ -418,7 +414,6 @@ def tests : List TestCase :=
           (deriveTransferBalances read 0 7 Bridge.gasPoolActor (2 * weiPerBudgetUnit))
         check (.sellBudget 2)
           (deriveTransferBalances read 0 Bridge.gasPoolActor 7 (2 * weiPerBudgetUnit))
-        check (.reclaimAmmReserves 1 25 9 8) (deriveReclaimBalances read 1 9 8 25)
     }
   , { name := "a partial reader derives nothing"
     , body := do
@@ -451,7 +446,6 @@ def tests : List TestCase :=
             s!"derived {repr tag} ≠ the advance's for {repr action}"
         let k := ByteArray.mk (Array.replicate 33 9)
         check (.replaceKey 7 k) (CellTag.registry 7) (deriveRegistryCellValue k)
-        check (.registerIdentity 8 k) (CellTag.registry 8) (deriveRegistryCellValue k)
         check (.declareLocalPolicy Authority.LocalPolicy.empty)
           (CellTag.localPolicy 7)
           (deriveDeclaredPolicyCellValue Authority.LocalPolicy.empty)
@@ -497,8 +491,7 @@ def tests : List TestCase :=
         -- so both directions are exercised on real actions.
         for a in [Authority.Action.transfer 1 7 8 30, .mint 1 8 5,
                   .withdraw 1 7 5 LegalKernel.Bridge.EthAddress.zero,
-                  .deposit 1 8 5 3,
-                  .reclaimAmmReserves 1 25 9 8] do
+                  .deposit 1 8 5 3] do
           assert (FaultProofAdjudicable a)
             s!"{repr a} must be adjudicable"
         for a in [Authority.Action.distributeOthers 1 7 30,
@@ -529,7 +522,7 @@ def tests : List TestCase :=
             Authority.expectsNonce (productionApplyBudget es st idx) st.signer =
               match st.origin with
               | .signed .. => Authority.expectsNonce es st.signer + 1
-              | .queued => Authority.expectsNonce es st.signer :=
+              | .queued | .deposited => Authority.expectsNonce es st.signer :=
           productionApplyBudget_expectsNonce_signer
         -- The budget derivation is stated for EVERY actor, not
         -- just the signer or the grant recipient.  A regression that

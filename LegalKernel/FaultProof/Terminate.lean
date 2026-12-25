@@ -147,8 +147,6 @@ def plannedBalances (read : BalanceReader)
       | some (r, treasury, recipient, amount) =>
         deriveTransferBalances read r treasury recipient amount
       | none => some []
-  | .reclaimAmmReserves r amount reserveActor poolActor =>
-      deriveReclaimBalances read r reserveActor poolActor amount
   | .reserveSwap fromResource toResource user amountIn minAmountOut reserveActor =>
       deriveReserveSwapBalances read fromResource toResource user amountIn
         minAmountOut reserveActor
@@ -193,7 +191,6 @@ def derivedCellValue (read : CellValueReader)
   | .registry _ =>
     match st.action with
     | .replaceKey _ key       => some (deriveRegistryCellValue key)
-    | .registerIdentity _ pk  => some (deriveRegistryCellValue pk)
     | _                       => none
   | .localPolicy _ =>
     match st.action with
@@ -226,9 +223,6 @@ def derivedCellValue (read : CellValueReader)
       getCellValue { es with
         governance := (nextGovernance (Governance.turnOf l2LogIndex) st.action st.signer
           es.governance).getD es.governance } t
-  -- No adjudicable action writes any other cell kind; a bundle
-  -- naming one fails the shape check before reaching here.
-  | _ => none
 
 /-! ## Alias consistency
 
@@ -268,9 +262,6 @@ theorem plannedBalances_alias_consistent (read : BalanceReader) (a : Action)
       split at h
       · exact deriveTransferBalances_alias_consistent read _ _ _ _ plan h
       · simp only [Option.some.injEq] at h; subst h; exact aliasConsistent_nil
-  | reclaimAmmReserves r amount reserveActor poolActor =>
-      exact deriveReclaimBalances_alias_consistent read r reserveActor poolActor
-        amount plan h
   | reserveSwap fromResource toResource user amountIn minAmountOut reserveActor =>
       exact deriveReserveSwapBalances_alias_consistent read fromResource toResource
         user amountIn minAmountOut reserveActor plan h
@@ -607,10 +598,6 @@ theorem plannedBalances_of_reads (es : ExtendedState) (st : LedgerAction) (b : M
         exact deriveTransferBalances_congr _ _ r treasury recipient amount
           (key _ _ (by rw [h_act]; exact List.mem_append_left _ h_cells.1))
           (key _ _ (by rw [h_act]; exact List.mem_append_left _ h_cells.2))
-  | reclaimAmmReserves r amount reserveActor poolActor =>
-      exact deriveReclaimBalances_congr _ _ r reserveActor poolActor amount
-        (key r reserveActor (by rw [h_act]; simp [Action.writeCells]))
-        (key r poolActor (by rw [h_act]; simp [Action.writeCells]))
   | reserveSwap fromResource toResource user amountIn minAmountOut reserveActor =>
       exact deriveReserveSwapBalances_congr _ _ fromResource toResource user
         amountIn minAmountOut reserveActor
@@ -798,18 +785,6 @@ theorem plannedBalanceAt_correct (es : ExtendedState) (st : LedgerAction) (idx :
       · exact plannedBalanceAt?_of_mem _ _ _ _ List.mem_cons_self h_cons
       · exact plannedBalanceAt?_of_mem _ _ _ _
           (List.mem_cons_of_mem _ List.mem_cons_self) h_cons
-  | reclaimAmmReserves r' amount reserveActor poolActor =>
-      rw [h_act] at h_plan h_mem
-      dsimp only [plannedBalances] at h_plan
-      rw [deriveReclaimBalances_correct es st idx r' amount reserveActor
-        poolActor h_act] at h_plan
-      simp only [Option.some.injEq] at h_plan; subst h_plan
-      simp only [Action.writeCells, List.mem_cons, List.not_mem_nil, or_false,
-        CellTag.balance.injEq, reduceCtorEq] at h_mem
-      rcases h_mem with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
-      · exact plannedBalanceAt?_of_mem _ _ _ _ List.mem_cons_self h_cons
-      · exact plannedBalanceAt?_of_mem _ _ _ _
-          (List.mem_cons_of_mem _ List.mem_cons_self) h_cons
   | reserveSwap fromResource toResource user amountIn minAmountOut reserveActor =>
       -- Workstream SB: the four-cell plan, in the write set's own
       -- order (user@from, reserve@from, reserve@to, user@to).
@@ -906,21 +881,13 @@ theorem derivedCellValue_of_reads (es : ExtendedState) (st : LedgerAction) (idx 
       exact deriveBudgetCellValue_correct es st idx target h_bounds.budget_val
   | registry x =>
       rcases writeCells_of_mem_verifierWriteCells _ _ _ h_w (by simp) with h | ⟨h_eq, _⟩
-      · rcases registry_cases _ _ _ h with ⟨k, h_act⟩ | ⟨pk, h_act⟩
-        · show (match st.action with
-                | .replaceKey _ key      => some (deriveRegistryCellValue key)
-                | .registerIdentity _ p  => some (deriveRegistryCellValue p)
-                | _                      => none) = _
-          rw [h_act]
-          exact congrArg some
-            (deriveRegistryCellValue_correct_replaceKey es st idx x k h_act)
-        · show (match st.action with
-                | .replaceKey _ key      => some (deriveRegistryCellValue key)
-                | .registerIdentity _ p  => some (deriveRegistryCellValue p)
-                | _                      => none) = _
-          rw [h_act]
-          exact congrArg some
-            (deriveRegistryCellValue_correct_registerIdentity es st idx x pk h_act)
+      · obtain ⟨k, h_act⟩ := registry_cases _ _ _ h
+        show (match st.action with
+              | .replaceKey _ key      => some (deriveRegistryCellValue key)
+              | _                      => none) = _
+        rw [h_act]
+        exact congrArg some
+          (deriveRegistryCellValue_correct_replaceKey es st idx x k h_act)
       · exact absurd h_eq (by simp)
   | localPolicy x =>
       rcases writeCells_of_mem_verifierWriteCells _ _ _ h_w (by simp) with h | ⟨h_eq, _⟩
@@ -981,12 +948,6 @@ theorem derivedCellValue_of_reads (es : ExtendedState) (st : LedgerAction) (idx 
       rcases writeCells_of_mem_verifierWriteCells _ _ _ h_w (by simp) with h | ⟨h_eq, _⟩
       · exact derivedRoomCell_of_reads es st idx b h_read h_bounds h_inj _ rfl h plan
       · exact absurd h_eq (by simp)
-  | _ =>
-      rcases writeCells_of_mem_verifierWriteCells _ _ _ h_w (by simp) with h | ⟨h_eq, _⟩
-      · exact absurd h (by
-          cases st.action <;>
-            simp [Action.writeCells, not_mem_roomAction_writeCells, CellTag.isRoom])
-      · exact absurd h_eq (by simp)
 
 /-- **Every opened cell's post-value is the post-state's**: derived where
     the step writes the cell, and unmoved where it only reads it. -/
@@ -1040,8 +1001,7 @@ theorem plannedBalances_stateBalanceReader_isSome (es : ExtendedState)
   all_goals
     simp [plannedBalances, stateBalanceReader, deriveTransferBalances,
       deriveCreditBalance, deriveBurnBalance, deriveDepositBalance,
-      deriveWithdrawBalance, deriveChainPair, deriveReclaimBalances,
-      deriveReserveSwapBalances] <;>
+      deriveWithdrawBalance, deriveReserveSwapBalances] <;>
     (repeat' split) <;> simp_all
 
 /-- A list whose every cell has an answer maps to the answers. -/

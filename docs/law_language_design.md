@@ -109,9 +109,9 @@ seven artefacts.
     (§4.13) at a freshly-allocated frozen index ≥ 17 (the first
     unused index after the kernel-built-in `legalkernel.*` laws,
     which occupy 0..16).
-  * Re-expression of the existing 13 kernel-built-in laws
+  * Re-expression of the existing 12 kernel-built-in laws
     (`transfer`, `mint`, `burn`, `freezeResource`, `replaceKey`,
-    `reward`, `distributeOthers`, `proportionalDilute`, `registerIdentity`,
+    `reward`, `distributeOthers`, `proportionalDilute`,
     `deposit`, `withdraw`, `declareLocalPolicy`, `revokeLocalPolicy`)
     in Lex form, as a correctness check that
     the language can express what the kernel already ships.

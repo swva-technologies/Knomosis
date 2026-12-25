@@ -68,7 +68,11 @@ it needs.  Current state:
     it brings signed actions that no holder has run within a turn to L1 in
     a batch of its own, for which its key needs no seat
     (`docs/planning/open_sequencing_design.md` §9).  It keeps the
-    promises on disk (`--promises`), and nothing else.
+    promises on disk (`--promises`), and nothing else.  With `--watch`, in a
+    process of its own, it holds the claims about the ledger's roots to
+    what the ledger has, and has L1 burn the bonds of false ones; with
+    `--claim` it claims and settles every period
+    (`docs/fault_proof_runbook.md` §5 and §6).
   * **`knomosis-host`** — RH-C network adaptor.  Library + binary.
     Listens on TCP / TLS-on-TCP (via `rustls` + `aws-lc-rs`) /
     Unix-socket and accepts length-prefixed CBE-encoded
@@ -88,8 +92,7 @@ it needs.  Current state:
   * **`knomosis-blob`** — action data in EIP-4844 blobs
     (`docs/planning/blob_da_design.md`).  Library.  Makes the
     commitments and proofs L1 checks, with `c-kzg`; what a blob holds is
-    written by Lean.  For `knomosis-l1` and the watcher; the host does
-    not link it.
+    written by Lean.  For `knomosis-l1`; the host does not link it.
   * **`knomosis-event-stream`** — RH-D, the host's event stream
     (`docs/abi.md` §11).  Library.  Its frames and a client.  Every
     entry comes at once; marks say what is final and what L1 took back.
@@ -253,10 +256,18 @@ runtime/
 │   │   ├── promises.rs              — what was promised, on disk
 │   │   ├── poster.rs                — posts a seat's turns, and draws
 │   │   ├── relayer.rs               — brings what no holder ran to L1
+│   │   ├── claims.rs                — the claim chain's claims and calls
+│   │   ├── watcher.rs               — refutes false claims, makes true ones
+│   │   ├── refutation.rs            — what L1 is shown to run a segment
+│   │   ├── sender.rs                — gets a transaction into L1, whatever it costs
+│   │   ├── abi.rs                   — nested tuples, as contracts take them
 │   │   ├── transaction.rs           — L1 transactions, with blobs or without
 │   │   └── main.rs                  — the command line
 │   └── tests/
+│       ├── claim_watch.rs           — the watcher's rule, held to `claim_watch.json`
 │       ├── inbox_log.rs             — held to `inbox_log.json`
+│       ├── live_chaos.rs            — the same while everything goes wrong that can
+│       ├── live_claims.rs           — three false claims there, and a true one
 │       ├── live_l1.rs               — two sequencers on real contracts, on `anvil`
 │       ├── live_sequencers.rs       — three dishonest ones there, then none
 │       ├── poster.rs                — what is sent, and when

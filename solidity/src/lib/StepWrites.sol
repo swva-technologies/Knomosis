@@ -43,8 +43,6 @@ library StepWrites {
     uint8 internal constant CELL_BRIDGE_PENDING = 5;
     /// @notice The number of the next withdrawal.
     uint8 internal constant CELL_BRIDGE_NEXT_WD_ID = 6;
-    /// @notice Whether the swap pool is off.
-    uint8 internal constant CELL_AMM_DISABLED = 12;
     /// @notice An account's budget.
     uint8 internal constant CELL_BUDGET = 13;
     /// @notice The first of the four room cell kinds, a room; then a
@@ -62,7 +60,7 @@ library StepWrites {
     /// @dev    `preValue` is not trusted: it enters the walk that has to
     ///         reproduce the pre-state root.
     struct OpenedCell {
-        /// @dev The cell-kind discriminator (0..18, less the holes 7, 8 and 14).
+        /// @dev The cell-kind discriminator (0..18, less the holes 7 to 12 and 14).
         uint8 cellKind;
         /// @dev First key: resource / actor / depositId / withdrawal id.
         uint256 keyA;
@@ -414,25 +412,6 @@ library StepWrites {
         );
     }
 
-    /// @notice `reclaimAmmReserves`: the post-disable exact sweep.
-    /// @dev    The precondition is an EQUALITY (`balance == amount`),
-    ///         not a sufficiency, so a partial reclaim is a no-op.
-    function deriveReclaimBalances(
-        uint256 reserveBal,
-        uint256 poolBal,
-        uint64 reserveActor,
-        uint64 poolActor,
-        uint256 amount
-    ) internal pure returns (bool applies, uint256 newReserve, uint256 newPool) {
-        // `reserveActor != poolActor` is a precondition conjunct, so
-        // the credit reads the pool's own pre-value.
-        if (reserveBal == amount && reserveActor != poolActor && amount > 0
-                && creditFits(poolBal, amount)) {
-            return (true, 0, poolBal + amount);
-        }
-        return (false, reserveBal, poolBal);
-    }
-
     /// @notice `reserveSwap` (Workstream SB): the user-facing L2
     ///         constant-product swap — the four-cell variant.  The
     ///         quote is RE-DERIVED from the two proven reserve
@@ -581,15 +560,13 @@ library StepWrites {
         return actionFields;
     }
 
-    /// @notice `replaceKey` / `registerIdentity`'s registry write, from
-    ///         the action fields.
+    /// @notice `replaceKey`'s registry write, from the action fields.
     ///
     /// @dev    The key is the fields' TAIL, after the 8-byte actor id
     ///         (`registry_key_is_action_fields_tail`), so this is
     ///         `CBEEncode.bytesValue` over a calldata slice — no key
-    ///         encoder either.  The byte-string head keeps a
-    ///         registration with the empty key distinct from an absent
-    ///         one.
+    ///         encoder either.  The byte-string head keeps the empty
+    ///         key, which signs nothing, distinct from an absent one.
     function deriveRegistryFromFields(bytes calldata actionFields)
         internal
         pure
@@ -734,8 +711,8 @@ library StepWrites {
 
     /// @dev    One bit per kind up to `MAX_ACTION_KIND` that has no
     ///         derivable write set: the bulk pair 6 and 7, and the retired kinds
-    ///         8 to 11, 17, 18 and 21 to 23.
-    uint256 private constant RETIRED_OR_BULK_KINDS = 0xE60FC0;
+    ///         8 to 12, 17, 18 and 21 to 24.
+    uint256 private constant RETIRED_OR_BULK_KINDS = 0x1E61FC0;
 
     /// @notice Whether the fault proof can adjudicate a step of this
     ///         kind.  Mirrors `FaultProof.FaultProofAdjudicable`.
@@ -748,7 +725,7 @@ library StepWrites {
     ///         False on exactly the two bulk variants — whose write set
     ///         is the actor set at a resource, which an L1 holding only
     ///         the pre-root cannot enumerate — on the retired kinds (8
-    ///         to 11, 17, 18 and 21 to 23, permanent holes the L2
+    ///         to 12, 17, 18 and 21 to 24, permanent holes the L2
     ///         decoder refuses), and on unknown kinds.
     function isAdjudicable(uint8 actionKind) internal pure returns (bool) {
         return actionKind <= MAX_ACTION_KIND && (RETIRED_OR_BULK_KINDS >> actionKind) & 1 == 0;
@@ -828,8 +805,8 @@ library StepWrites {
             out[1] = Cell({
                 kind: 0, keyA: _fieldUint64(fields, 0), keyB: _fieldUint64(fields, 8)});
             _appendUniform(out, 2, signer);
-        } else if (actionKind == 4 || actionKind == 12) {
-            // replaceKey / registerIdentity: `actor || key-bytes`.
+        } else if (actionKind == 4) {
+            // replaceKey: `actor || key-bytes`.
             _need(actionKind, fields, 8);
             out = new Cell[](4);
             out[1] = Cell({kind: 2, keyA: _fieldUint64(fields, 0), keyB: 0});
@@ -878,14 +855,6 @@ library StepWrites {
             out[2] = Cell({kind: 0, keyA: 0, keyB: GAS_POOL_ACTOR});
             _appendUniform(out, 3, signer);
             out[5] = Cell({kind: 13, keyA: _fieldUint64(fields, 0), keyB: 0});
-        } else if (actionKind == 24) {                  // reclaimAmmReserves
-            // Both actors follow the 32-byte amount at offset 8.
-            _need(actionKind, fields, 56);
-            out = new Cell[](5);
-            uint64 r = _fieldUint64(fields, 0);
-            out[1] = Cell({kind: 0, keyA: r, keyB: _fieldUint64(fields, 40)});
-            out[2] = Cell({kind: 0, keyA: r, keyB: _fieldUint64(fields, 48)});
-            _appendUniform(out, 3, signer);
         } else if (actionKind == 25) {                  // reserveSwap
             // fromResource @0, toResource @8, user @16, then the two
             // 32-byte amounts; the reserve actor follows BOTH at @88.
@@ -927,8 +896,8 @@ library StepWrites {
     /// @notice The cells a step opens without writing them, for admission.
     ///
     /// @dev    Those are the signer's key and policy, the policy of an
-    ///         actor whose budget somebody else tops up, and the AMM kill
-    ///         switch for the two actions it governs.  Mirrors Lean's
+    ///         actor whose budget somebody else tops up, and what a room's
+    ///         rules look at.  Mirrors Lean's
     ///         `Action.readCells`.  An entry may repeat a write or
     ///         another read (a key rotation's own registry cell, a top-up
     ///         for oneself); the frontier is their union.
@@ -937,16 +906,13 @@ library StepWrites {
         pure
         returns (Cell[] memory out)
     {
-        bool swapPool = actionKind == 24 || actionKind == 25;
         out = new Cell[](
             actionKind == 28 ? 4
-                : swapPool || actionKind == 20 || actionKind == 29 || actionKind == 30 ? 3 : 2
+                : actionKind == 20 || actionKind == 29 || actionKind == 30 ? 3 : 2
         );
         out[0] = Cell({kind: 2, keyA: signer, keyB: 0});
         out[1] = Cell({kind: 3, keyA: signer, keyB: 0});
-        if (swapPool) {
-            out[2] = Cell({kind: 12, keyA: 0, keyB: 0});
-        } else if (actionKind == 20) {
+        if (actionKind == 20) {
             _need(actionKind, fields, 16);
             out[2] = Cell({kind: 3, keyA: _fieldUint64(fields, 0), keyB: 0});
         } else if (actionKind >= 28 && actionKind <= 30) {
@@ -1066,23 +1032,17 @@ library StepWrites {
     ///         while producing different leaves, and the fold would
     ///         reach a root the sequencer never published.
     ///
-    /// @param  cellKind the cell-kind discriminator (0..18, less the holes 7, 8 and 14).
+    /// @param  cellKind the cell-kind discriminator (0..18, less the holes 7 to 12 and 14).
     /// @return the canonical absent bytes for that kind.
     function canonicalAbsentValue(uint8 cellKind)
         internal
         pure
         returns (bytes memory)
     {
-        // Balances and the two bridge amount scalars ride the amount
-        // head; nonces, the withdrawal counter, the 0/1 flags and budgets
-        // ride the uint head.
-        if (cellKind == 0 || cellKind == 10 || cellKind == 11) {
-            return CBEEncode.amountValue(0);
-        }
-        if (cellKind == 1 || cellKind == 6 || cellKind == 9
-            || cellKind == 12 || cellKind == 13) {
-            return CBEEncode.uintValue(0);
-        }
+        // Balances ride the amount head; nonces, the withdrawal counter
+        // and budgets the uint head.
+        if (cellKind == 0) return CBEEncode.amountValue(0);
+        if (cellKind == 1 || cellKind == 6 || cellKind == 13) return CBEEncode.uintValue(0);
         // Registry, local policy, the two bridge records and the four
         // governance records read as genuinely EMPTY when absent — which is why their present
         // values go through the byte-string encoder, whose 9-byte head
@@ -1117,7 +1077,7 @@ library StepWrites {
     ///         rather than packed because Lean's deposit and withdrawal
     ///         ids are unbounded naturals.
     ///
-    /// @param  cellKind the cell-kind discriminator (0..18, less the holes 7, 8 and 14).
+    /// @param  cellKind the cell-kind discriminator (0..18, less the holes 7 to 12 and 14).
     /// @param  keyA     resource / actor / deposit id / withdrawal id;
     ///                  0 for the singletons.
     /// @param  keyB     the actor of a balance cell; 0 otherwise.

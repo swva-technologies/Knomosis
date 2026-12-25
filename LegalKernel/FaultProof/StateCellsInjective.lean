@@ -139,7 +139,7 @@ theorem stateCellTags_nodup (es : ExtendedState) :
       obtain ⟨_, _, ht'⟩ := List.mem_flatMap.mp ht
       obtain ⟨_, _, rfl⟩ := List.mem_map.mp ht'
       exact List.mem_singleton.mpr rfl
-  have singletons : CellBlock [6, 9, 10, 11, 12, 14] singletonCellTags :=
+  have singletons : CellBlock [6] singletonCellTags :=
     ⟨by decide, by decide⟩
   exact ((((((((balances.append
     (.ofMap es.nonces.next CellTag.nonce 1 (by simp) (fun _ => rfl)) (by decide)).append
@@ -272,11 +272,6 @@ theorem getCellValue_of_not_mem (es : ExtendedState) (t : CellTag)
     | some b => exact absurd (budget_tag_enumerated es a b
                   (Std.TreeMap.mem_toList_iff_getElem?_eq_some.mpr h_b)) h
   | bridgeNextWdId => exact absurd (singleton_tags_enumerated es _ (by decide)) h
-  | bridgeBoldCircuitClosed => exact absurd (singleton_tags_enumerated es _ (by decide)) h
-  | bridgeBoldTvlCap => exact absurd (singleton_tags_enumerated es _ (by decide)) h
-  | bridgeBoldTotalLockedValue =>
-    exact absurd (singleton_tags_enumerated es _ (by decide)) h
-  | bridgeAmmDisabled => exact absurd (singleton_tags_enumerated es _ (by decide)) h
   | room r => exact entry (fun v hv => by simp [governanceCellTags]; exact ⟨v, hv⟩)
   | role r a => exact entry (fun v hv => by simp [governanceCellTags]; exact ⟨v, hv⟩)
   | proposal r n => exact entry (fun v hv => by simp [governanceCellTags]; exact ⟨v, hv⟩)

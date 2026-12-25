@@ -8,6 +8,7 @@
 -/
 
 import LegalKernel.FaultProof.StepVMCoherence
+import LegalKernel.FaultProof.WitnessAbi
 import LegalKernel.Test.Bridge.CrossCheck.Framework
 import LegalKernel.Encoding.PolicyTable
 import LegalKernel.Test.Gen.Case
@@ -46,49 +47,6 @@ open LegalKernel.FaultProof.StepVMCoherence
 open LegalKernel.Runtime (hashBytes)
 open LegalKernel.Test
 open LegalKernel.Test.Bridge.CrossCheck (hexFromBytes)
-
-/-! ## ABI encoding -/
-
-/-- A value in Solidity's ABI, as far as `StepCase` needs it. -/
-inductive Abi where
-  /-- A static 32-byte word. -/
-  | word (b : ByteArray)
-  /-- A `bytes`. -/
-  | bytes (b : ByteArray)
-  /-- A dynamic array. -/
-  | array (xs : List Abi)
-  /-- A struct. -/
-  | struct (xs : List Abi)
-
-/-- A number as a word. -/
-def Abi.nat (n : Nat) : Abi := .word (uint256BE n)
-
-/-- Whether a value is stored behind an offset. -/
-partial def Abi.isDynamic : Abi → Bool
-  | .word _    => false
-  | .struct xs => xs.any Abi.isDynamic
-  | _          => true
-
-mutual
-
-/-- The ABI encoding of a value, without its own offset. -/
-partial def Abi.encode : Abi → ByteArray
-  | .word b    => b
-  | .bytes b   => uint256BE b.size ++ b ++ ⟨Array.replicate ((32 - b.size % 32) % 32) 0⟩
-  | .array xs  => uint256BE xs.length ++ encodeSeq xs
-  | .struct xs => encodeSeq xs
-
-/-- Heads, then tails: a dynamic member's head is its tail's offset. -/
-partial def encodeSeq (xs : List Abi) : ByteArray :=
-  let parts := xs.map fun x => (x.isDynamic, x.encode)
-  let headSize := parts.foldl (fun n p => n + if p.1 then 32 else p.2.size) 0
-  let (heads, tails) := parts.foldl (init := (ByteArray.empty, ByteArray.empty))
-    fun (heads, tails) (dyn, bs) =>
-      if dyn then (heads ++ uint256BE (headSize + tails.size), tails ++ bs)
-      else (heads ++ bs, tails)
-  heads ++ tails
-
-end
 
 /-! ## Mutations -/
 
@@ -170,7 +128,7 @@ def openCells (es : ExtendedState) (ts : List CellTag) : MultiBundle :=
 
 /-- A cell outside `ts`: a user's nonce or balance. -/
 def genOtherCell (ts : List CellTag) : Gen CellTag :=
-  pick .bridgeBoldTvlCap ((actors.flatMap fun a => [.nonce a, .balance 1 a]).filter (· ∉ ts))
+  pick .bridgeNextWdId ((actors.flatMap fun a => [.nonce a, .balance 1 a]).filter (· ∉ ts))
 
 /-- Mutate the honest bundle `b` of `es`; `none` where the mutation
     needs a part that `b` does not have. -/
@@ -260,13 +218,13 @@ structure Attempt where
   verdict : Option StateCommit
 
 /-- The kinds the step verifier reads fields of, all of a fixed length
-    but for the key at the end of 4 and 12. -/
+    but for the key at the end of 4. -/
 def fieldKinds : List Nat :=
-  [0, 1, 2, 4, 5, 12, 13, 14, 19, 20, 24, 25, 26, 27, 28, 29, 30, 31, 32]
+  [0, 1, 2, 4, 5, 13, 14, 19, 20, 25, 26, 27, 28, 29, 30, 31, 32]
 
 /-- The case's action as the ledger runs it: signed, or from the inbox. -/
 def ledgerAction (c : GenCase) (queued : Bool) : LedgerAction :=
-  if queued then ⟨c.st.action, c.st.signer, .queued⟩
+  if queued then ⟨c.st.action, c.st.signer, inboxOrigin c.st.signer⟩
   else ⟨c.st.action, c.st.signer, .signed (expectsNonce c.es c.st.signer) default c.st.terms (limitsOf c.st)⟩
 
 /-- Every attempt at a case.  Field bytes cut short are no action's, so
@@ -281,7 +239,7 @@ def attempts (c : GenCase) (queued : Bool) : Gen (List Attempt) := do
     let some b' ← m.apply c.es b | pure none
     if m = .shortFields then
       if kind ∉ fieldKinds then return none
-      let n ← below (if kind ∈ [4, 12] then 8 else fields.size)
+      let n ← below (if kind = 4 then 8 else fields.size)
       return some { shape := m, preRoot := root, fields := fields.extract 0 n, bundle := b'
                     verdict := none }
     if m = .unnamedField then
@@ -295,17 +253,6 @@ def attempts (c : GenCase) (queued : Bool) : Gen (List Attempt) := do
       else root
     pure (some { shape := m, preRoot := root', fields, bundle := b'
                  verdict := verifierPostRootMulti root' (ledgerAction c queued) c.idx b' })
-
-/-- A proof as the consumer's `SmtMultiVerifier.Proof`. -/
-def proofAbi (p : SmtMultiProof) : Abi :=
-  .struct [ .bytes p.gapMask, .array (p.siblings.toList.map .word),
-            .array (p.witnesses.map fun w => .struct [.word w.1, .word w.2]) ]
-
-/-- A bundle's cells as the consumer's `StepWrites.OpenedCell[]`. -/
-def cellsAbi (b : MultiBundle) : Abi :=
-  .array (b.cells.map fun (t, v) =>
-    let (kind, keyA, keyB) := t.flatKey
-    .struct [.nat kind, .nat keyA, .nat keyB, .bytes v])
 
 /-- An attempt as the consumer's `StepAttempt`. -/
 def attemptAbi (a : Attempt) : Abi :=
@@ -342,10 +289,11 @@ def caseLine (c : GenCase) (queued : Bool) (as : List Attempt) : String :=
     , .nat (admitted c queued).toNat
     , .array (as.map attemptAbi) ]).encode
 
-/-- A case, a third of them queued, and its attempts. -/
+/-- A case, a third of them and most deposits from the inbox, and its
+    attempts. -/
 def drawCase : Gen (GenCase × Bool × List Attempt) := do
   let c ← genCase
-  let queued ← chance 1 3
+  let queued ← if c.st.origin = .deposited then pure true else chance 1 3
   pure (c, queued, ← attempts c queued)
 
 /-- Write the first `n` cases of the stream `seed` names to `path`, one

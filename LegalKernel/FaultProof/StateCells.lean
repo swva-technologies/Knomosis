@@ -50,12 +50,7 @@ open LegalKernel.Bridge
 /-- The singleton cells: present in every state regardless of which
     map entries are live. -/
 def singletonCellTags : List CellTag :=
-  [ .bridgeNextWdId
-  , .bridgeBoldCircuitClosed
-  , .bridgeBoldTvlCap
-  , .bridgeBoldTotalLockedValue
-  , .bridgeAmmDisabled
-  ]
+  [.bridgeNextWdId]
 
 /-- The cells of a state's rooms, one per map entry. -/
 def governanceCellTags (g : Governance.GovernanceState) : List CellTag :=

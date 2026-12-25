@@ -160,7 +160,6 @@ def encodeShortAction : Action → Stream
       6 :: (encodeShort r.toNat ++ (encodeShort e.toNat ++ encodeShort a))
   | .proportionalDilute r e a =>
       7 :: (encodeShort r.toNat ++ (encodeShort e.toNat ++ encodeShort a))
-  | .registerIdentity actor key => 12 :: (encodeShort actor.toNat ++ encodeKey key)
   | .deposit r recipient a d => 13 :: (encodeShort r.toNat ++ (encodeShort recipient.toNat ++
       (encodeShort a ++ encodeShort d)))
   | .withdraw r sender a rcp => 14 :: (encodeShort r.toNat ++ (encodeShort sender.toNat ++
@@ -171,8 +170,6 @@ def encodeShortAction : Action → Stream
       (encodeShort ua ++ (encodeShort pa ++ (encodeShort d ++ encodeShort seed))))
   | .topUpActionBudget recipient units =>
       20 :: (encodeShort recipient.toNat ++ encodeShort units)
-  | .reclaimAmmReserves r a ra pa => 24 :: (encodeShort r.toNat ++ (encodeShort a ++
-      (encodeShort ra.toNat ++ encodeShort pa.toNat)))
   | .reserveSwap fr tr user ai mao ra => 25 :: (encodeShort fr.toNat ++ (encodeShort tr.toNat ++
       (encodeShort user.toNat ++ (encodeShort ai ++ (encodeShort mao ++ encodeShort ra.toNat)))))
   | .room a => UInt8.ofNat a.tag :: RoomAction.encodeFields a
@@ -212,7 +209,6 @@ def readShortAction : Stream → Option (Action × Stream)
     | 5 => readMove .reward s
     | 6 => readMove .distributeOthers s
     | 7 => readMove .proportionalDilute s
-    | 12 => readKeyed .registerIdentity s
     | 13 => do
       let (r, s) ← readId s
       let (x, s) ← readId s
@@ -241,12 +237,6 @@ def readShortAction : Stream → Option (Action × Stream)
       let (x, s) ← readId s
       let (units, s) ← readShort 8 s
       return (.topUpActionBudget x units, s)
-    | 24 => do
-      let (r, s) ← readId s
-      let (a, s) ← readAmount s
-      let (ra, s) ← readId s
-      let (pa, s) ← readId s
-      return (.reclaimAmmReserves r a ra pa, s)
     | 25 => do
       let (fr, s) ← readId s
       let (tr, s) ← readId s
@@ -286,9 +276,6 @@ theorem readShortAction_encode (a : Action) (rest : Stream) (hb : Action.fieldsB
   | replaceKey actor key =>
     simp [encodeShortAction, readShortAction, readKeyed, readId_encodeShort,
       readKey_encodeKey _ _ (key_size_le (of_decide_eq_true hkey))]
-  | registerIdentity actor key =>
-    simp [encodeShortAction, readShortAction, readKeyed, readId_encodeShort,
-      readKey_encodeKey _ _ (key_size_le (.inl (of_decide_eq_true hkey)))]
   | depositWithFee x ua pa d seed =>
     obtain ⟨_, hsum, hd, hseed⟩ := hb
     simp [encodeShortAction, readShortAction, readId_encodeShort,
@@ -331,14 +318,6 @@ theorem encodeShortAction_length_le (a : Action) (hb : Action.fieldsBounded a)
     simp only [encodeShortAction, encodeKey, List.length_cons, List.length_append,
       LocalPolicy.MAX_POLICY_ENCODE_BYTES]
     omega
-  | registerIdentity actor key =>
-    have := hid actor
-    have hlen : key.data.toList.length ≤ compressedKeySize := key_size_le (by
-      first | exact of_decide_eq_true hkey | exact .inl (of_decide_eq_true hkey))
-    simp only [compressedKeySize] at hlen
-    simp only [encodeShortAction, encodeKey, List.length_cons, List.length_append,
-      LocalPolicy.MAX_POLICY_ENCODE_BYTES]
-    omega
   | depositWithFee x ua pa d seed =>
     obtain ⟨_, hsum, hd, hseed⟩ := hb
     have := hid x
@@ -366,12 +345,6 @@ theorem encodeShortAction_length_le (a : Action) (hb : Action.fieldsBounded a)
   | deposit r x a d =>
     have := hid r; have := hid x
     have := encodeShort_length_le a 32 hb.2.2.1; have := encodeShort_length_le d 8 hb.2.2.2
-    simp only [encodeShortAction, List.length_cons, List.length_append,
-      LocalPolicy.MAX_POLICY_ENCODE_BYTES]
-    omega
-  | reclaimAmmReserves r a ra pa =>
-    have := hid r; have := hid ra; have := hid pa
-    have := encodeShort_length_le a 32 hb.2.1
     simp only [encodeShortAction, List.length_cons, List.length_append,
       LocalPolicy.MAX_POLICY_ENCODE_BYTES]
     omega
@@ -484,7 +457,7 @@ def PostedAction.slots (p : PostedAction) : Nat := slotCount p.encode
 def _root_.LegalKernel.Authority.LedgerAction.slots (st : LedgerAction) : Nat :=
   match st.origin with
   | .signed _ sig _ limits => PostedAction.slots ⟨st.action, st.signer, sig, limits⟩
-  | .queued => 1
+  | .queued | .deposited => 1
 
 /-- A posted action as the ledger runs it in state `es`, at a posting's
     rates. -/

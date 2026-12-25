@@ -164,15 +164,6 @@ def actionEvents
     balanceChangeEvents preState postState r (affectedActors preState r excluded)
   | .proportionalDilute r excluded _tr =>
     balanceChangeEvents preState postState r (affectedActors preState r excluded)
-  | .registerIdentity actor pk =>
-    -- Workstream B (Ethereum integration §6.3): a first-time
-    -- identity registration.  Emit the same `identityRegistered`
-    -- event that `replaceKey` emits, since the on-the-wire effect
-    -- is identical (a new (actor, key) pair appears in the
-    -- registry); subscribers can distinguish first-time from
-    -- rotation by inspecting the prior registry state via the
-    -- snapshot machinery.
-    [.identityRegistered actor pk]
   | .deposit r recipient _amount _d =>
     -- Workstream C.5: bridge L1 → L2 deposit credit.  The
     -- `balanceChanged` event is delta-filtered; the
@@ -214,23 +205,6 @@ def actionEvents
   | .topUpActionBudget _ _ | .sellBudget _ =>
     -- The payer or seller is the signer, which only `extractEvents` has in scope.
     balanceChangeEvents preState postState 0 [Bridge.gasPoolActor]
-  | .reclaimAmmReserves resource _amount reserveActor poolActor =>
-    -- Workstream GP (GP.11.10): post-disable reserve sweep.  The sweep
-    -- debits the reserve actor (to zero) and credits the pool actor at
-    -- the single `resource`; emit delta-filtered `balanceChanged`
-    -- events for both legs.  The semantic `ammReservesReclaimed` event
-    -- is emitted by `extractEvents` (full action payload in scope).
-    let resOld  := LegalKernel.getBalance preState  resource reserveActor
-    let resNew  := LegalKernel.getBalance postState resource reserveActor
-    let poolOld := LegalKernel.getBalance preState  resource poolActor
-    let poolNew := LegalKernel.getBalance postState resource poolActor
-    let evRes  := if resOld != resNew then
-                    [Event.balanceChanged resource reserveActor resOld resNew]
-                  else []
-    let evPool := if poolOld != poolNew then
-                    [Event.balanceChanged resource poolActor poolOld poolNew]
-                  else []
-    evRes ++ evPool
   | .reserveSwap fromResource toResource user _amountIn _minAmountOut reserveActor =>
     -- Workstream SB: the user-facing L2 swap.  Four legs move — the
     -- user and the reserve each at both resources; emit
@@ -331,12 +305,6 @@ def extractEvents
       [Event.actionBudgetTopUp recipient st.signer units (weiPerBudgetUnit * units)]
     | .sellBudget units =>
       [Event.budgetSold st.signer units (weiPerBudgetUnit * units)]
-    | .reclaimAmmReserves resource amount reserveActor poolActor =>
-      -- GP.11.10: post-disable reserve sweep semantic event.  Emitted
-      -- UNCONDITIONALLY like the other bridge-family events: indexers
-      -- consume it to close out AMM reserve views and attribute the
-      -- pool credit to the disaster-recovery flow.
-      [Event.ammReservesReclaimed resource amount reserveActor poolActor]
     | .reserveSwap fromResource toResource user amountIn _minAmountOut reserveActor =>
       -- Workstream SB: user-swap semantic event.  Emitted
       -- UNCONDITIONALLY like its bridge-family siblings.  The
@@ -364,7 +332,7 @@ def extractEvents
   let newN     := expectsNonce postState st.signer
   let nonceEvt := match st.origin with
     | .signed .. => [Event.nonceAdvanced st.signer oldN newN]
-    | .queued    => []
+    | .queued | .deposited => []
   actEvts ++ signerBalanceEvts ++ bridgeEvts ++ lpEvts ++
     semanticEvts ++ budgetConsumedEvts ++ nonceEvt
 

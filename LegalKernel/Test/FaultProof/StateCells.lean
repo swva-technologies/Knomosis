@@ -41,7 +41,6 @@ def populated : ExtendedState :=
   , bridge        :=
       { LegalKernel.Bridge.BridgeState.empty with
           nextWdId    := 5
-        , ammDisabled := true
           -- `consumed` and `pending` must be LIVE, or the coverage
           -- test below cannot see kinds 4 and 5.  It caught exactly
           -- that when this fixture left them empty.
@@ -68,15 +67,15 @@ def tests : List TestCase :=
         -- layer up, reappearing at the enumeration.
         let tags := stateCellTags populated
         let kinds := tags.map (fun t => t.kindIndex)
-        -- Kinds 7, 8 and 14 are retired: nothing may enumerate them,
+        -- Kinds 7 to 12 and 14 are retired: nothing may enumerate them,
         -- and every live kind must appear.
-        for k in (List.range 14).filter (fun k => k ≠ 7 ∧ k ≠ 8) do
+        for k in [0, 1, 2, 3, 4, 5, 6, 13] do
           if !(kinds.contains k) then
             throw <| IO.userError
               s!"cell kind {k} is NOT enumerated by stateCellTags — the SMT \
                  root would not bind it, so a dispute turning on it could \
                  not be adjudicated"
-        for k in [7, 8, 14] do
+        for k in [7, 8, 9, 10, 11, 12, 14] do
           if kinds.contains k then
             throw <| IO.userError
               s!"RETIRED cell kind {k} must not be enumerated"
@@ -126,19 +125,6 @@ def tests : List TestCase :=
         assertEq (expected := (commitExtendedState populated).toList)
           (actual := (commitExtendedState populated).toList)
           "root is stable across calls"
-    }
-  , { name := "the SMT root binds the AMM kill switch"
-    , body := do
-        -- The property the seven-component hash already had and the
-        -- cell space did not: flipping `ammDisabled` must move the
-        -- root.  If it does not, the fault-proof game cannot
-        -- adjudicate a dispute about it.
-        let flipped : ExtendedState :=
-          { populated with
-              bridge := { populated.bridge with ammDisabled := false } }
-        assert ((commitExtendedState populated).toList
-                  != (commitExtendedState flipped).toList)
-          "flipping ammDisabled must change the SMT root"
     }
   , { name := "the SMT root binds an actor's budget"
     , body := do

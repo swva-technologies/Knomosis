@@ -141,7 +141,6 @@ def ImplStmt.kindAndResource : ImplStmt → ImplStmtKind × Option String
   | .reward r _ _          => (.reward, some r)
   | .freezeResource r      => (.freezeResource, some r)
   | .registerKey _ _       => (.registerKey, none)
-  | .registerIdentity _ _  => (.registerIdentity, none)
   | .forLoop _ _ _         => (.forLoop, none)
   | .ifStmt _ _ _          => (.ifStmt, none)
   | .letBind _ _           => (.letBind, none)
@@ -208,8 +207,8 @@ syntax (name := lexProofClauseStx) "lex_proof" ident ":=" term : lawClause
 -- LX-M2 (audit-1): a `lex_registry_effect <ident>` clause that
 -- records the law's authority-layer registry effect for the
 -- JSON sidecar.  Admissible kinds: `none`, `replaceKey`,
--- `registerIdentity`, `localPolicy`.  Per plan §19.4 LX.25 +
--- LX.28: the kernel-built-in `replaceKey` / `registerIdentity` /
+-- `localPolicy`.  Per plan §19.4 LX.25 +
+-- LX.28: the kernel-built-in `replaceKey` /
 -- `declareLocalPolicy` / `revokeLocalPolicy` laws set this
 -- field correctly so M3's codegen can route registry mutations
 -- to the right authority-layer helper
@@ -430,11 +429,10 @@ private def parseClause (clause : Syntax) (acc : ParsedLaw) :
     let kind ← match effStr with
       | "none"             => pure LegalKernel.Tools.Lex.RegistryEffectKind.none_
       | "replaceKey"       => pure LegalKernel.Tools.Lex.RegistryEffectKind.replaceKey
-      | "registerIdentity" => pure LegalKernel.Tools.Lex.RegistryEffectKind.registerIdentity
       | "localPolicy"      => pure LegalKernel.Tools.Lex.RegistryEffectKind.localPolicy
       | _ =>
         throwErrorAt clause
-          s!"lex law: unknown registry-effect kind `{effStr}`; admissible kinds are `none`, `replaceKey`, `registerIdentity`, `localPolicy`"
+          s!"lex law: unknown registry-effect kind `{effStr}`; admissible kinds are `none`, `replaceKey`, `localPolicy`"
     return { acc with registryEffectClause := some kind }
   | _ =>
     -- Audit-5: anchor the diagnostic at the offending clause node so

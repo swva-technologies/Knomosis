@@ -270,10 +270,6 @@ pub fn encode_action(action: &Action) -> Result<Vec<u8>, EncodeError> {
             out.extend_from_slice(&encode_u64(*excluded));
             out.extend_from_slice(&encode_amount(*total_reward));
         }
-        Action::RegisterIdentity { actor, pk } => {
-            out.extend_from_slice(&encode_u64(*actor));
-            out.extend_from_slice(&encode_byte_string(pk.as_bytes())?);
-        }
         Action::Deposit {
             r,
             recipient,
@@ -318,23 +314,6 @@ pub fn encode_action(action: &Action) -> Result<Vec<u8>, EncodeError> {
         Action::TopUpActionBudget { recipient, units } => {
             out.extend_from_slice(&encode_u64(*recipient));
             out.extend_from_slice(&encode_u64(*units));
-        }
-        Action::ReclaimAmmReserves {
-            r,
-            amount,
-            reserve_actor,
-            pool_actor,
-        } => {
-            // Field order matches `Encoding/Action.lean::Action.encode`'s
-            // `.reclaimAmmReserves` arm:
-            //   r ‖ amount ‖ reserveActor ‖ poolActor.
-            // All four are CBE uints (9-byte heads).  `amount` is a
-            // `Nat` on the Lean side, bounded < 2^64 at the encoding
-            // level via `Action.fieldsBounded`.
-            out.extend_from_slice(&encode_u64(*r));
-            out.extend_from_slice(&encode_amount(*amount));
-            out.extend_from_slice(&encode_u64(*reserve_actor));
-            out.extend_from_slice(&encode_u64(*pool_actor));
         }
         Action::ReserveSwap {
             from_resource,
@@ -521,27 +500,6 @@ mod tests {
         assert_eq!(&encoded[37..53], &100u128.to_le_bytes());
     }
 
-    /// `encode_action` for `RegisterIdentity`.
-    #[test]
-    fn encode_register_identity_layout() {
-        let pk = PublicKey::from_bytes(&[0x02, 0xab, 0xcd, 0xef]);
-        let action = Action::RegisterIdentity { actor: 7, pk };
-        let encoded = encode_action(&action).unwrap();
-        // tag(12) ++ actor(7) ++ pk(byte_string).
-        // Lengths: 9 + 9 + (9 + 4) = 31.
-        assert_eq!(encoded.len(), HEAD_LEN * 3 + 4);
-        // tag is 12.
-        assert_eq!(encoded[0], CBE_TAG_UINT);
-        assert_eq!(&encoded[1..9], &12u64.to_le_bytes());
-        // actor is 7.
-        assert_eq!(encoded[9], CBE_TAG_UINT);
-        assert_eq!(&encoded[10..18], &7u64.to_le_bytes());
-        // pk is a byte string of length 4.
-        assert_eq!(encoded[18], CBE_TAG_BYTES);
-        assert_eq!(&encoded[19..27], &4u64.to_le_bytes());
-        assert_eq!(&encoded[27..31], &[0x02, 0xab, 0xcd, 0xef]);
-    }
-
     /// `encode_action` for `ReplaceKey`.
     #[test]
     fn encode_replace_key_layout() {
@@ -610,41 +568,13 @@ mod tests {
     /// Encoding identical inputs is deterministic (byte-equal).
     #[test]
     fn encode_action_deterministic() {
-        let a = Action::RegisterIdentity {
+        let a = Action::ReplaceKey {
             actor: 1,
-            pk: PublicKey::from_bytes(&[0x02, 0xab]),
+            new_key: PublicKey::from_bytes(&[0x02, 0xab]),
         };
         let e1 = encode_action(&a).unwrap();
         let e2 = encode_action(&a).unwrap();
         assert_eq!(e1, e2);
-    }
-
-    /// Known-vector test for `RegisterIdentity` —
-    /// byte-equivalent to Lean's `Encoding.Action.encode
-    /// (.registerIdentity 1 (PublicKey.mk #[0x02, 0xab]))`.
-    ///
-    /// Hand-calculated expected bytes:
-    ///
-    ///   * Tag 12 (uint): `[0x00, 0x0c, 0, 0, 0, 0, 0, 0, 0]`
-    ///   * actor 1 (uint): `[0x00, 0x01, 0, 0, 0, 0, 0, 0, 0]`
-    ///   * pk (byte string of length 2): `[0x02, 0x02, 0, 0, 0,
-    ///     0, 0, 0, 0, 0x02, 0xab]`
-    ///
-    /// Total 29 bytes.
-    #[test]
-    fn encode_register_identity_known_vector() {
-        let a = Action::RegisterIdentity {
-            actor: 1,
-            pk: PublicKey::from_bytes(&[0x02, 0xab]),
-        };
-        let actual = encode_action(&a).unwrap();
-        let expected: Vec<u8> = vec![
-            // uint 12
-            0x00, 0x0c, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, // uint 1
-            0x00, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, // bytes
-            0x02, 0x02, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x02, 0xab,
-        ];
-        assert_eq!(actual, expected);
     }
 
     /// Known-vector test: empty CBE byte-string is `[0x02,
@@ -744,32 +674,6 @@ mod tests {
         assert_eq!(actual, expected);
     }
 
-    /// Known-vector test for `ReclaimAmmReserves` — pinned against
-    /// `LegalKernel.Encoding.Action.encode
-    /// (.reclaimAmmReserves 0 5000 3 1)`.
-    #[test]
-    fn encode_reclaim_amm_reserves_known_vector() {
-        let action = Action::ReclaimAmmReserves {
-            r: 0,
-            amount: Amount::from_u64(5000),
-            reserve_actor: 3,
-            pool_actor: 1,
-        };
-        let actual = encode_action(&action).unwrap();
-        let expected: Vec<u8> = vec![
-            // uint 24
-            0x00, 0x18, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, // uint 0
-            0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
-            // amount 5000 — 33-byte head: tag + 32 LE
-            0x06, 0x88, 0x13, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
-            0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
-            0x00, 0x00, 0x00, 0x00, 0x00, // uint 3
-            0x00, 0x03, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, // uint 1
-            0x00, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
-        ];
-        assert_eq!(actual, expected);
-    }
-
     /// Every value-carrying field encodes at full `u128` width.
     ///
     /// These fields used to be REJECTED above `2^64` — the
@@ -804,16 +708,6 @@ mod tests {
 
         let big = 1u128 << 64; // the old rejection boundary
         let huge = u128::MAX;
-
-        // reclaimAmmReserves: tag, r, amount.
-        let bytes = encode_action(&Action::ReclaimAmmReserves {
-            r: 0,
-            amount: Amount::from(big),
-            reserve_actor: 3,
-            pool_actor: 1,
-        })
-        .expect("2^64 amount must encode");
-        assert_amount_at(&bytes, HEAD_LEN * 2, big, "reclaimAmmReserves.amount");
 
         // depositWithFee: tag, recipient, userAmount, poolAmount,
         // depositId, seedAmount.

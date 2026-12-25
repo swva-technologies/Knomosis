@@ -616,29 +616,10 @@ def NonceState.encode (ns : NonceState) : Stream :=
 def KeyRegistry.encodeMap (kr : KeyRegistry) : Stream :=
   encodeSortedPairs (kr.toList.map (fun (a, pk) => (a.toNat, pk)))
 
-/-! ## BridgeState encoding (Workstream C.1.4; extended by GP.11.8 / GP.11.10)
+/-! ## BridgeState encoding (Workstream C.1.4)
 
-`BridgeState` carries the v1.2 ledger triple — a `consumed : TreeMap
-DepositId DepositRecord compare` (DepositId is `Nat`; DepositRecord is
-`(resource, amount)`), a `pending : TreeMap
-WithdrawalId PendingWithdrawal compare` (WithdrawalId is `Nat`;
-PendingWithdrawal is `(resource, recipient, amount, l2LogIndex)`),
-and `nextWdId : Nat` — plus the GP.11.8 BOLD deposit-guard mirrors
-(`boldCircuitClosed`, `boldTvlCap`, `boldTotalLockedValue`) and the
-GP.11.10 `ammDisabled` kill-switch mirror.  (The two L1-AMM book
-mirrors GP.11.8 also carried were EXCISED with the L1 embedded AMM;
-the wire has no segment for them.)
-
-Encoded canonically as the concatenation of two sorted-pair-list
-maps + five CBE uints (the two Bool fields encode as canonical 0/1):
-
-```
-BridgeState  → consumed-map ++ pending-map ++ nextWdId
-               ++ boldCircuitClosed
-               ++ boldTvlCap ++ boldTotalLockedValue ++ ammDisabled
-```
-
-Each inner record is encoded as a fixed-order field concatenation. -/
+The two sorted-pair-list maps `consumed` and `pending`, then `nextWdId`.
+Each inner record is a fixed-order field concatenation. -/
 
 /-- Encode a `DepositRecord`: the resource, then the amount. -/
 def Bridge.DepositRecord.encode (rec : Bridge.DepositRecord) : Stream :=
@@ -741,24 +722,11 @@ def Bridge.BridgeState.encodePending (bs : Bridge.BridgeState) : Stream :=
   encodeSortedPairs (bs.pending.toList.map (fun (wid, wd) =>
     (wid, Bridge.PendingWithdrawal.encodeAsBytes wd)))
 
-/-- Encode a `BridgeState`:
-    `[consumed; pending; nextWdId; boldCircuitClosed; boldTvlCap;
-      boldTotalLockedValue; ammDisabled]`.
-    GP.11.8 extends the v1.2 three-segment encoding with the BOLD
-    deposit-guard mirrors so the state-root commitment covers the
-    L1 deposit-guard state for fault-proof adjudication; GP.11.10
-    appends the `ammDisabled` kill-switch flag (as a canonical
-    0/1 CBE uint, mirroring `boldCircuitClosed`) so the
-    commitment also reflects the L1 disaster-recovery state.  (The
-    two excised L1-AMM book segments are gone from the wire.) -/
+/-- Encode a `BridgeState`: `[consumed; pending; nextWdId]`. -/
 def Bridge.BridgeState.encode (bs : Bridge.BridgeState) : Stream :=
   Bridge.BridgeState.encodeConsumed bs ++
   Bridge.BridgeState.encodePending bs ++
-  Encodable.encode (T := Nat) bs.nextWdId ++
-  Encodable.encode (T := Nat) (if bs.boldCircuitClosed then 1 else 0) ++
-  encodeAmount bs.boldTvlCap ++
-  encodeAmount bs.boldTotalLockedValue ++
-  Encodable.encode (T := Nat) (if bs.ammDisabled then 1 else 0)
+  Encodable.encode (T := Nat) bs.nextWdId
 
 /-- Decode the `consumed` map, rebuilding each inner `DepositRecord`
     from the framed inner bytes. -/
@@ -801,9 +769,7 @@ def Bridge.BridgeState.decodePending (s : Stream) :
     | .error e => .error e
   | .error e => .error e
 
-/-- Decode a `BridgeState` (GP.11.8: includes AMM/BOLD fields;
-    GP.11.10: includes the trailing `ammDisabled` flag, decoded with
-    the same strict 0/1 canonicality check as `boldCircuitClosed`). -/
+/-- Decode a `BridgeState`. -/
 def Bridge.BridgeState.decode (s : Stream) :
     Except DecodeError (Bridge.BridgeState × Stream) :=
   match Bridge.BridgeState.decodeConsumed s with
@@ -811,29 +777,7 @@ def Bridge.BridgeState.decode (s : Stream) :
     match Bridge.BridgeState.decodePending s₁ with
     | .ok (pending, s₂) =>
       match Encodable.decode (T := Nat) s₂ with
-      | .ok (nextWdId, s₃) =>
-        match Encodable.decode (T := Nat) s₃ with
-        | .ok (circuitN, s₄) =>
-          if circuitN > 1 then .error (.nonCanonical "boldCircuitClosed: expected 0 or 1")
-          else
-          let boldCircuitClosed := circuitN == 1
-          match decodeAmount s₄ with
-          | .ok (boldTvlCap, s₅) =>
-            match decodeAmount s₅ with
-            | .ok (boldTotalLockedValue, s₆) =>
-              match Encodable.decode (T := Nat) s₆ with
-              | .ok (ammDisabledN, s₇) =>
-                if ammDisabledN > 1 then
-                  .error (.nonCanonical "ammDisabled: expected 0 or 1")
-                else
-                let ammDisabled := ammDisabledN == 1
-                .ok ({ consumed, pending, nextWdId,
-                       boldCircuitClosed, boldTvlCap,
-                       boldTotalLockedValue, ammDisabled }, s₇)
-              | .error e => .error e
-            | .error e => .error e
-          | .error e => .error e
-        | .error e => .error e
+      | .ok (nextWdId, s₃) => .ok ({ consumed, pending, nextWdId }, s₃)
       | .error e => .error e
     | .error e => .error e
   | .error e => .error e

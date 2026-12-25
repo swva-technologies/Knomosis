@@ -111,7 +111,8 @@ the manifest in the same run, or `--dry-run` to stop before broadcasting.
 - [ ] **`draw()` called once** on the inbox, or no turn of the first
       periods has a holder. See `docs/fault_proof_runbook.md` §3.
 - [ ] **≥ 1 independent, funded watcher** that replays the L2 and compares
-      every claimed root (plan unit DG.4b).
+      every claimed root (`knomosis-l1 --watch`, `docs/fault_proof_runbook.md`
+      §6).
 - [ ] **Alert on late settlement:** page long before the oldest unsettled
       period is nine days old, when posting stops.
 - [ ] Run a **second, independently-operated** watcher before the bridge

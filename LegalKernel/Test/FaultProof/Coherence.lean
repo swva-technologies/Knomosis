@@ -30,13 +30,12 @@ private def trivialSignedAction : SignedAction :=
   , nonce  := 0
   , sig    := ByteArray.empty, limits := {} }
 
-/-- A `depositWithFee` signed action crediting actor 10 with 30 wei and
+/-- A `depositWithFee` crediting actor 10 with 30 wei and
     paying 20 wei to the pools, 8 of them to the swap pool. -/
-private def depositWithFeeSignedAction : SignedAction :=
+private def feeDeposit : LedgerAction :=
   { action := .depositWithFee 10 30 20 42 8
   , signer := Bridge.bridgeActor
-  , nonce  := 0
-  , sig    := ByteArray.empty, limits := {} }
+  , origin := .deposited }
 
 /-- A `topUpActionBudget` signed action: signer 50 buys itself 30
     units. -/
@@ -70,7 +69,7 @@ def tests : List TestCase :=
         let es : ExtendedState :=
           { ExtendedState.empty with
               base := LegalKernel.setBalance (LegalKernel.setBalance ExtendedState.empty.base 0 10 5) 1 10 77 }
-        let post := kernelCoreApply es depositWithFeeSignedAction
+        let post := kernelCoreApply es feeDeposit
         assertEq (expected := 35) (actual := LegalKernel.getBalance post.base 0 10) "recipient + 30"
         assertEq (expected := 12)
           (actual := LegalKernel.getBalance post.base 0 Bridge.gasPoolActor) "gas pool + (20 - 8)"
@@ -78,12 +77,12 @@ def tests : List TestCase :=
           (actual := LegalKernel.getBalance post.base 0 Bridge.ammReserveActor) "swap pool + 8"
         assertEq (expected := 77) (actual := LegalKernel.getBalance post.base 1 10)
           "BOLD is untouched"
-        assertEq (expected := 1) (actual := Authority.expectsNonce post Bridge.bridgeActor)
-          "the signer's nonce advances"
+        assertEq (expected := 0) (actual := Authority.expectsNonce post Bridge.bridgeActor)
+          "a deposit uses no nonce"
     }
   , { name := "a deposit to the gas pool itself credits both legs to one cell"
     , body := do
-        let st : SignedAction := { depositWithFeeSignedAction with
+        let st : LedgerAction := { feeDeposit with
           action := .depositWithFee Bridge.gasPoolActor 30 20 99 0 }
         let post := kernelCoreApply ExtendedState.empty st
         assertEq (expected := 50)
@@ -107,7 +106,7 @@ def tests : List TestCase :=
         let es : ExtendedState :=
           { ExtendedState.empty with
               base := LegalKernel.setBalance ExtendedState.empty.base 0 50 (100 * weiPerBudgetUnit) }
-        for st in [depositWithFeeSignedAction, topUpActionBudgetSignedAction] do
+        for st in [feeDeposit, topUpActionBudgetSignedAction] do
           assertEq (expected := commitExtendedState (productionApplyBudget es st 0))
             (actual := recomputeCommitment es st 0) (repr st.action).pretty
     }

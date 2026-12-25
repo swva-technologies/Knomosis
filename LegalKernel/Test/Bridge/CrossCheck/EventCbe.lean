@@ -78,7 +78,6 @@ def eventKind : Event → String
   | .depositWithFeeCredited ..     => "depositWithFeeCredited"
   | .actionBudgetTopUp ..          => "actionBudgetTopUp"
   | .budgetConsumed ..             => "budgetConsumed"
-  | .ammReservesReclaimed ..       => "ammReservesReclaimed"
   | .reserveSwapExecuted ..        => "reserveSwapExecuted"
   | .reserveSeeded ..              => "reserveSeeded"
   | .room _ (.openRoom ..)         => "roomOpened"
@@ -125,7 +124,6 @@ def canonicalEvents : List Event :=
   , .budgetConsumed 42 1
   -- Tag 21 (`ammSwapExecuted`) is RETIRED — the fixture carries no
   -- vector for it, and the Rust sweep names the hole explicitly.
-  , .ammReservesReclaimed 0 123456 3 1
   , .reserveSwapExecuted 0 1 7 500 480 3
   , .reserveSeeded 0 400 3 42 ]
   ++ Governance.Laws.sampleRoomActions.map (.room 9)

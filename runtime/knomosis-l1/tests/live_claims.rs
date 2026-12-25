@@ -1,0 +1,109 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Knomosis  - A Societal Kernel
+// Copyright (C) 2026  Adam Hall
+// This program comes with ABSOLUTELY NO WARRANTY.
+// This is free software, and you are welcome to redistribute it
+// under certain conditions. See: https://github.com/swva-technologies/Knomosis/blob/main/LICENSE
+
+//! Claims about state roots on real contracts.
+//!
+//! A local L1 node has the whole suite, deployed as on Sepolia.  Some people
+//! queue actions, all in the first period.  Two watchers claim the roots after
+//! them, the second with the blobs of the first.  Three others each claim
+//! something false: another root after the queue's segment, another root to
+//! start from, and too few roots.  Each loses its bond, the first after its
+//! segment has run in several transactions.  A week later the true roots
+//! settle, and the empty periods after them.
+//!
+//! `scripts/verify_posting.sh` starts the node and runs this test.  Without
+//! `KNOMOSIS_L1_MANIFEST`, the deployment's manifest, it reports SKIPPED.
+
+#![cfg(unix)]
+
+mod claims;
+#[allow(dead_code)] // the other tests need the rest
+mod host;
+#[allow(dead_code)]
+mod live;
+
+use std::path::Path;
+
+use claims::{key, Story, FINAL};
+use knomosis_action::key::ActionKey;
+use knomosis_l1::claims::{period_closes, STAND_BLOCKS};
+use knomosis_l1::inbox::word;
+use knomosis_l1::rpc::Beacon;
+use knomosis_l1::watcher::Watcher;
+use live::{wait_for, L1, POLL};
+use serde_json::json;
+
+/// What the first watcher puts in a transaction: enough to run a few of the
+/// queue's actions, but not all of its segment, which takes 2 million.
+const LITTLE_GAS: u64 = 1_500_000;
+
+/// Watch the claims for the host whose files are in `dir`, with a key that has
+/// some ether, and claim too.
+fn watch(l1: &L1, dir: &Path, key: ActionKey, max_gas: u64) {
+    l1.enrich(&key.address());
+    let watcher = Watcher::new(l1.inbox.clone(), Beacon::new(&l1.beacon).unwrap()).unwrap();
+    let watcher = watcher.acting(key, None, true).with_max_gas(max_gas);
+    let socket = dir.join("l1.sock");
+    std::thread::spawn(move || watcher.watch(&socket, POLL));
+}
+
+#[test]
+fn only_true_roots_settle() {
+    let Some(story) = Story::begin() else {
+        return;
+    };
+    let (l1, dir) = (&story.l1, story.dir.path());
+
+    // The watchers look again with every block.
+    let until = |what: &str, holds: &dyn Fn() -> bool| {
+        wait_for(what, || {
+            l1.tell("anvil_mine", &json!(["0x1"]));
+            holds()
+        });
+    };
+
+    // The first watcher claims the period when that is final.
+    let watchers = [key(0x31), key(0x32)];
+    let bonds = [0, 1].map(|i: usize| l1.lock(&watchers[i]));
+    let [first, second] = watchers;
+    watch(l1, dir, first, LITTLE_GAS);
+    l1.mine_to(period_closes(0));
+    assert!(l1.claimed(bonds[0]).is_none());
+    l1.mine_to(period_closes(0) + FINAL);
+    until("nobody claims", &|| l1.claimed(bonds[0]).is_some());
+
+    let truth = story.truth();
+    let cheaters = story.cheat(&truth);
+    let made = l1.inbox.head().unwrap();
+    l1.mine_to(made + FINAL);
+    for bond in &cheaters {
+        until("a cheater keeps its bond", &|| !l1.is_locked(*bond));
+    }
+    // The refuter kept a root on the way.
+    let turn = word(story.at.turn.into());
+    let kept = |slots: u64| {
+        let head = [turn, word(0), truth.start, word(slots)];
+        let reached = "reached(uint256,uint256,bytes32,uint256)";
+        l1.ask("KnomosisRefuter", reached, &head)[..32] == word(1)
+    };
+    assert!((1..8).any(kept), "the segment ran in one transaction");
+
+    // The second watcher joins the first one's claim.
+    watch(l1, dir, second, 1 << 24);
+    until("nobody joins", &|| l1.claimed(bonds[1]).is_some());
+    assert_eq!(l1.claimed(bonds[1]), l1.claimed(bonds[0]));
+
+    // The week passes.
+    let marker = || l1.inbox.marker().unwrap();
+    assert_eq!(marker(), 0);
+    l1.jump_to(dir, made + STAND_BLOCKS);
+    l1.mine_to(made + STAND_BLOCKS + FINAL);
+    until("the period does not settle", &|| marker() != 0);
+    story.settled(&truth);
+    until("empty periods do not settle", &|| 5 < marker());
+    assert!(bonds.iter().all(|bond| l1.is_locked(*bond)));
+}

@@ -15,11 +15,11 @@
       "**/*.sol"
     ],
     "digest_algorithm": "sha256",
-    "source_digest": "b1249cc7d71370955b8c5897c948982c14bd88bcc0935920d888ba600f29129d"
+    "source_digest": "88f1e3d11e6db4169b35ee7d0ca040c044f493ffd69e1abee6f9939107b76ceb"
   },
   "summary": {
-    "module_count": 130,
-    "declaration_count": 2289
+    "module_count": 131,
+    "declaration_count": 2287
   },
   "modules": [
     {
@@ -30,13 +30,13 @@
         {
           "kind": "contract",
           "name": "DeploySepolia",
-          "line": 79,
+          "line": 78,
           "called": []
         },
         {
           "kind": "struct",
           "name": "DeployConfig",
-          "line": 96,
+          "line": 95,
           "called": [
             "RoleQuorum",
             "attestor",
@@ -49,7 +49,7 @@
         {
           "kind": "struct",
           "name": "RoleQuorum",
-          "line": 143,
+          "line": 142,
           "called": [
             "signers"
           ]
@@ -57,7 +57,7 @@
         {
           "kind": "struct",
           "name": "Deployed",
-          "line": 152,
+          "line": 151,
           "called": [
             "bridge",
             "deploymentId",
@@ -68,7 +68,7 @@
         {
           "kind": "function",
           "name": "run",
-          "line": 172,
+          "line": 170,
           "called": [
             "_deployAll",
             "_readConfig"
@@ -77,7 +77,7 @@
         {
           "kind": "function",
           "name": "_readConfig",
-          "line": 184,
+          "line": 182,
           "called": [
             "DeployConfig",
             "_deriveSet",
@@ -92,31 +92,31 @@
         {
           "kind": "function",
           "name": "_requireManifestUnderDeployments",
-          "line": 488,
+          "line": 484,
           "called": []
         },
         {
           "kind": "function",
           "name": "_requireEnvFits",
-          "line": 516,
+          "line": 512,
           "called": []
         },
         {
           "kind": "function",
           "name": "_deriveSet",
-          "line": 531,
+          "line": 527,
           "called": []
         },
         {
           "kind": "function",
           "name": "_requireDistinctNonZero",
-          "line": 554,
+          "line": 550,
           "called": []
         },
         {
           "kind": "function",
           "name": "_readRoleQuorum",
-          "line": 571,
+          "line": 567,
           "called": [
             "RoleQuorum",
             "_deriveSet",
@@ -126,7 +126,7 @@
         {
           "kind": "function",
           "name": "_requireRoleQuorumForBroadcast",
-          "line": 588,
+          "line": 584,
           "called": [
             "RoleQuorum"
           ]
@@ -134,7 +134,7 @@
         {
           "kind": "function",
           "name": "_deployRoleMultisig",
-          "line": 597,
+          "line": 593,
           "called": [
             "KnomosisRoleMultisig",
             "RoleQuorum",
@@ -144,13 +144,13 @@
         {
           "kind": "function",
           "name": "_networkName",
-          "line": 609,
+          "line": 605,
           "called": []
         },
         {
           "kind": "function",
           "name": "_deployAll",
-          "line": 624,
+          "line": 620,
           "called": [
             "BlobActionSource",
             "DeployConfig",
@@ -162,7 +162,6 @@
             "KnomosisBridge",
             "KnomosisClaimChain",
             "KnomosisDisputeVerifier",
-            "KnomosisIdentityRegistry",
             "KnomosisInbox",
             "KnomosisRefuter",
             "KnomosisSequencerBond",
@@ -187,7 +186,7 @@
         {
           "kind": "function",
           "name": "_logSummary",
-          "line": 810,
+          "line": 803,
           "called": [
             "Deployed"
           ]
@@ -195,7 +194,7 @@
         {
           "kind": "function",
           "name": "_writeManifest",
-          "line": 833,
+          "line": 825,
           "called": [
             "DeployConfig",
             "Deployed",
@@ -257,13 +256,13 @@
         {
           "kind": "contract",
           "name": "TestnetAcceptance",
-          "line": 44,
+          "line": 43,
           "called": []
         },
         {
           "kind": "function",
           "name": "run",
-          "line": 63,
+          "line": 62,
           "called": [
             "Deployer",
             "attestor",
@@ -893,13 +892,13 @@
         {
           "kind": "function",
           "name": "resourceToken",
-          "line": 586,
+          "line": 581,
           "called": []
         },
         {
           "kind": "function",
           "name": "hasOpenDisputeOlderThan",
-          "line": 602,
+          "line": 597,
           "called": [
             "disputeWindowBlocks",
             "latestStateRootSubmittedAtBlock"
@@ -908,7 +907,7 @@
         {
           "kind": "struct",
           "name": "ConstructorArgs",
-          "line": 618,
+          "line": 613,
           "called": [
             "IKnomosisDepositInbox",
             "attestor",
@@ -921,25 +920,25 @@
         {
           "kind": "error",
           "name": "ZeroSequencerStake",
-          "line": 680,
+          "line": 675,
           "called": []
         },
         {
           "kind": "error",
           "name": "ZeroDisputeWindow",
-          "line": 685,
+          "line": 680,
           "called": []
         },
         {
           "kind": "error",
           "name": "ZeroMaxAttestationStaleBlocks",
-          "line": 690,
+          "line": 685,
           "called": []
         },
         {
           "kind": "constructor",
           "name": "constructor",
-          "line": 692,
+          "line": 687,
           "called": [
             "AmmDisasterRecoveryRequired",
             "AmmRoleIsBridge",
@@ -981,7 +980,7 @@
         {
           "kind": "function",
           "name": "_requireAttestationFresh",
-          "line": 949,
+          "line": 944,
           "called": [
             "AttestationStale",
             "latestStateRootSubmittedAtBlock"
@@ -990,7 +989,7 @@
         {
           "kind": "function",
           "name": "_requireOperationalBreakersOpen",
-          "line": 962,
+          "line": 957,
           "called": [
             "DisputeCooldown",
             "IKnomosisMigration",
@@ -1005,7 +1004,7 @@
         {
           "kind": "modifier",
           "name": "circuitOpenExceptStaleness",
-          "line": 1002,
+          "line": 997,
           "called": [
             "_requireOperationalBreakersOpen"
           ]
@@ -1013,7 +1012,7 @@
         {
           "kind": "modifier",
           "name": "circuitOpen",
-          "line": 1011,
+          "line": 1006,
           "called": [
             "_requireAttestationFresh",
             "_requireOperationalBreakersOpen"
@@ -1022,13 +1021,13 @@
         {
           "kind": "modifier",
           "name": "withdrawalOpen",
-          "line": 1023,
+          "line": 1018,
           "called": []
         },
         {
           "kind": "modifier",
           "name": "onlyBoldCircuitBreaker",
-          "line": 1034,
+          "line": 1029,
           "called": [
             "NotBoldCircuitBreaker"
           ]
@@ -1036,7 +1035,7 @@
         {
           "kind": "modifier",
           "name": "onlyBoldAdmin",
-          "line": 1042,
+          "line": 1037,
           "called": [
             "NotBoldAdmin"
           ]
@@ -1044,7 +1043,7 @@
         {
           "kind": "modifier",
           "name": "onlyAmmDisasterRecovery",
-          "line": 1053,
+          "line": 1048,
           "called": [
             "NotAmmDisasterRecovery"
           ]
@@ -1052,7 +1051,7 @@
         {
           "kind": "event",
           "name": "DepositInitiated",
-          "line": 1066,
+          "line": 1061,
           "called": [
             "receiptHash"
           ]
@@ -1060,7 +1059,7 @@
         {
           "kind": "function",
           "name": "depositETH",
-          "line": 1076,
+          "line": 1071,
           "called": [
             "_pay",
             "_refund",
@@ -1071,7 +1070,7 @@
         {
           "kind": "function",
           "name": "depositERC20",
-          "line": 1094,
+          "line": 1089,
           "called": [
             "BoldDepositPaused",
             "BoldTvlCapReached",
@@ -1087,7 +1086,7 @@
         {
           "kind": "function",
           "name": "_pay",
-          "line": 1136,
+          "line": 1131,
           "called": [
             "ValueTooLow"
           ]
@@ -1095,13 +1094,13 @@
         {
           "kind": "function",
           "name": "_refund",
-          "line": 1144,
+          "line": 1139,
           "called": []
         },
         {
           "kind": "function",
           "name": "_recordInInbox",
-          "line": 1151,
+          "line": 1146,
           "called": [
             "ValueTooLow"
           ]
@@ -1109,7 +1108,7 @@
         {
           "kind": "function",
           "name": "_registerDeposit",
-          "line": 1172,
+          "line": 1167,
           "called": [
             "DepositInitiated",
             "TvlCapReached",
@@ -1123,7 +1122,7 @@
         {
           "kind": "event",
           "name": "DepositWithFeeInitiated",
-          "line": 1209,
+          "line": 1204,
           "called": [
             "receiptHash"
           ]
@@ -1131,7 +1130,7 @@
         {
           "kind": "function",
           "name": "depositETHWithFee",
-          "line": 1227,
+          "line": 1222,
           "called": [
             "FeeBpsAboveMax",
             "FeeBpsBelowMin",
@@ -1145,7 +1144,7 @@
         {
           "kind": "function",
           "name": "_registerDepositWithFee",
-          "line": 1268,
+          "line": 1263,
           "called": [
             "DepositWithFeeInitiated",
             "TvlCapReached",
@@ -1159,7 +1158,7 @@
         {
           "kind": "function",
           "name": "_ammSeedSplit",
-          "line": 1342,
+          "line": 1337,
           "called": [
             "ammDisabled"
           ]
@@ -1167,25 +1166,25 @@
         {
           "kind": "error",
           "name": "NotAmmDisasterRecovery",
-          "line": 1380,
+          "line": 1375,
           "called": []
         },
         {
           "kind": "error",
           "name": "AmmAlreadyDisabled",
-          "line": 1383,
+          "line": 1378,
           "called": []
         },
         {
           "kind": "event",
           "name": "AmmDisabled",
-          "line": 1390,
+          "line": 1385,
           "called": []
         },
         {
           "kind": "function",
           "name": "emergencyDisableAmm",
-          "line": 1406,
+          "line": 1397,
           "called": [
             "AmmAlreadyDisabled",
             "AmmDisabled",
@@ -1196,13 +1195,13 @@
         {
           "kind": "event",
           "name": "StateRootSubmitted",
-          "line": 1426,
+          "line": 1414,
           "called": []
         },
         {
           "kind": "function",
           "name": "submitStateRoot",
-          "line": 1433,
+          "line": 1421,
           "called": [
             "InvalidSignatureLength",
             "NonMonotonic",
@@ -1219,13 +1218,13 @@
         {
           "kind": "function",
           "name": "isStateRootReverted",
-          "line": 1472,
+          "line": 1460,
           "called": []
         },
         {
           "kind": "function",
           "name": "stateRootAt",
-          "line": 1479,
+          "line": 1467,
           "called": [
             "StateRootRecord",
             "isStateRootReverted"
@@ -1234,7 +1233,7 @@
         {
           "kind": "function",
           "name": "isStateRootFinalised",
-          "line": 1485,
+          "line": 1473,
           "called": [
             "StateRootRecord",
             "disputeWindowBlocks",
@@ -1244,7 +1243,7 @@
         {
           "kind": "event",
           "name": "WithdrawalRedeemed",
-          "line": 1496,
+          "line": 1484,
           "called": [
             "leafHash"
           ]
@@ -1252,19 +1251,19 @@
         {
           "kind": "struct",
           "name": "PendingWithdrawal",
-          "line": 1526,
+          "line": 1514,
           "called": []
         },
         {
           "kind": "struct",
           "name": "WithdrawalProof",
-          "line": 1540,
+          "line": 1528,
           "called": []
         },
         {
           "kind": "function",
           "name": "withdrawWithProof",
-          "line": 1546,
+          "line": 1534,
           "called": [
             "AlreadyRedeemed",
             "BridgeAccountingMismatch",
@@ -1289,7 +1288,7 @@
         {
           "kind": "function",
           "name": "_decodePendingWithdrawal",
-          "line": 1640,
+          "line": 1628,
           "called": [
             "PendingWithdrawal"
           ]
@@ -1297,7 +1296,7 @@
         {
           "kind": "function",
           "name": "_decodeWithdrawalProof",
-          "line": 1654,
+          "line": 1642,
           "called": [
             "InvalidProof"
           ]
@@ -1305,13 +1304,13 @@
         {
           "kind": "event",
           "name": "StateRootRangeReverted",
-          "line": 1692,
+          "line": 1680,
           "called": []
         },
         {
           "kind": "function",
           "name": "revertToPriorRoot",
-          "line": 1696,
+          "line": 1684,
           "called": [
             "NotDisputeVerifier",
             "StateRootRangeReverted",
@@ -1322,31 +1321,31 @@
         {
           "kind": "event",
           "name": "BoldCircuitClosed",
-          "line": 1741,
+          "line": 1729,
           "called": []
         },
         {
           "kind": "event",
           "name": "BoldCircuitOpened",
-          "line": 1744,
+          "line": 1732,
           "called": []
         },
         {
           "kind": "event",
           "name": "BoldCircuitClosedByAutoTrigger",
-          "line": 1750,
+          "line": 1738,
           "called": []
         },
         {
           "kind": "event",
           "name": "BoldTvlCapUpdated",
-          "line": 1755,
+          "line": 1743,
           "called": []
         },
         {
           "kind": "function",
           "name": "closeBoldCircuit",
-          "line": 1762,
+          "line": 1750,
           "called": [
             "BoldCircuitClosed",
             "onlyBoldCircuitBreaker"
@@ -1355,7 +1354,7 @@
         {
           "kind": "function",
           "name": "openBoldCircuit",
-          "line": 1771,
+          "line": 1759,
           "called": [
             "BoldCircuitOpened",
             "onlyBoldCircuitBreaker"
@@ -1364,7 +1363,7 @@
         {
           "kind": "function",
           "name": "closeBoldCircuitIfAnyLiquityBranchShutdown",
-          "line": 1800,
+          "line": 1788,
           "called": [
             "AutoCircuitTriggerDisabled",
             "BoldCircuitClosedByAutoTrigger",
@@ -1375,7 +1374,7 @@
         {
           "kind": "function",
           "name": "_readLiquityShutdownTime",
-          "line": 1850,
+          "line": 1838,
           "called": [
             "LiquityV2ReadFailed"
           ]
@@ -1383,7 +1382,7 @@
         {
           "kind": "function",
           "name": "setBoldTvlCap",
-          "line": 1873,
+          "line": 1861,
           "called": [
             "BoldTvlCapExceedsGlobal",
             "BoldTvlCapUpdated",
@@ -1393,7 +1392,7 @@
         {
           "kind": "receive",
           "name": "receive",
-          "line": 1885,
+          "line": 1873,
           "called": []
         }
       ]
@@ -2419,84 +2418,6 @@
             "bridge",
             "disputeVerifier"
           ]
-        }
-      ]
-    },
-    {
-      "module": "KnomosisIdentityRegistry",
-      "path": "solidity/src/contracts/KnomosisIdentityRegistry.sol",
-      "declaration_count": 9,
-      "declarations": [
-        {
-          "kind": "contract",
-          "name": "KnomosisIdentityRegistry",
-          "line": 22,
-          "called": [
-            "IKnomosisIdentityRegistry"
-          ]
-        },
-        {
-          "kind": "error",
-          "name": "PubkeyAddressMismatch",
-          "line": 31,
-          "called": []
-        },
-        {
-          "kind": "error",
-          "name": "WrongPubkeyLength",
-          "line": 36,
-          "called": []
-        },
-        {
-          "kind": "error",
-          "name": "AlreadyRegistered",
-          "line": 39,
-          "called": []
-        },
-        {
-          "kind": "error",
-          "name": "ZeroVersionTag",
-          "line": 45,
-          "called": [
-            "IdentityRecord",
-            "deploymentId"
-          ]
-        },
-        {
-          "kind": "constructor",
-          "name": "constructor",
-          "line": 67,
-          "called": [
-            "ZeroVersionTag",
-            "deploymentId"
-          ]
-        },
-        {
-          "kind": "function",
-          "name": "registerECDSA",
-          "line": 78,
-          "called": [
-            "AlreadyRegistered",
-            "IdentityRecord",
-            "PubkeyAddressMismatch",
-            "RegisteredECDSA",
-            "WrongPubkeyLength",
-            "isRegistered"
-          ]
-        },
-        {
-          "kind": "function",
-          "name": "lookup",
-          "line": 106,
-          "called": [
-            "IdentityRecord"
-          ]
-        },
-        {
-          "kind": "function",
-          "name": "isRegistered",
-          "line": 111,
-          "called": []
         }
       ]
     },
@@ -4376,13 +4297,13 @@
         {
           "kind": "function",
           "name": "emergencyDisableAmm",
-          "line": 17,
+          "line": 16,
           "called": []
         },
         {
           "kind": "function",
           "name": "ammDisabled",
-          "line": 25,
+          "line": 20,
           "called": []
         }
       ]
@@ -4597,51 +4518,6 @@
           "kind": "function",
           "name": "challengerBond",
           "line": 50,
-          "called": []
-        }
-      ]
-    },
-    {
-      "module": "IKnomosisIdentityRegistry",
-      "path": "solidity/src/interfaces/IKnomosisIdentityRegistry.sol",
-      "declaration_count": 6,
-      "declarations": [
-        {
-          "kind": "interface",
-          "name": "IKnomosisIdentityRegistry",
-          "line": 6,
-          "called": []
-        },
-        {
-          "kind": "struct",
-          "name": "IdentityRecord",
-          "line": 9,
-          "called": []
-        },
-        {
-          "kind": "function",
-          "name": "lookup",
-          "line": 14,
-          "called": [
-            "IdentityRecord"
-          ]
-        },
-        {
-          "kind": "function",
-          "name": "isRegistered",
-          "line": 16,
-          "called": []
-        },
-        {
-          "kind": "function",
-          "name": "registerECDSA",
-          "line": 18,
-          "called": []
-        },
-        {
-          "kind": "event",
-          "name": "RegisteredECDSA",
-          "line": 20,
           "called": []
         }
       ]
@@ -4921,7 +4797,7 @@
     {
       "module": "Admission",
       "path": "solidity/src/lib/Admission.sol",
-      "declaration_count": 16,
+      "declaration_count": 15,
       "declarations": [
         {
           "kind": "library",
@@ -4938,17 +4814,18 @@
         {
           "kind": "function",
           "name": "admits",
-          "line": 72,
+          "line": 71,
           "called": [
             "Approval",
             "Facts",
             "LedgerAction",
             "_applies",
-            "_bridgeRules",
             "_facts",
             "_ownPolicyPermits",
             "_tablePermits",
+            "_topUpAgreed",
             "_treasuriesSafe",
+            "_uint64",
             "_withinLimits",
             "deploymentId"
           ]
@@ -4956,7 +4833,7 @@
         {
           "kind": "function",
           "name": "_withinLimits",
-          "line": 96,
+          "line": 105,
           "called": [
             "LedgerAction",
             "Limits"
@@ -4965,7 +4842,7 @@
         {
           "kind": "function",
           "name": "_applies",
-          "line": 108,
+          "line": 117,
           "called": [
             "LedgerAction"
           ]
@@ -4973,7 +4850,7 @@
         {
           "kind": "function",
           "name": "_tablePermits",
-          "line": 129,
+          "line": 138,
           "called": [
             "Facts",
             "_grantAllows"
@@ -4982,7 +4859,7 @@
         {
           "kind": "function",
           "name": "_grantAllows",
-          "line": 146,
+          "line": 155,
           "called": [
             "Facts",
             "_has"
@@ -4991,13 +4868,13 @@
         {
           "kind": "function",
           "name": "_has",
-          "line": 167,
+          "line": 175,
           "called": []
         },
         {
           "kind": "function",
           "name": "_ownPolicyPermits",
-          "line": 178,
+          "line": 186,
           "called": [
             "Facts",
             "_readPolicy"
@@ -5006,7 +4883,7 @@
         {
           "kind": "function",
           "name": "_readPolicy",
-          "line": 195,
+          "line": 203,
           "called": [
             "Facts",
             "_listed"
@@ -5015,32 +4892,25 @@
         {
           "kind": "function",
           "name": "_listed",
-          "line": 234,
+          "line": 242,
           "called": [
             "next"
           ]
         },
         {
           "kind": "function",
-          "name": "_bridgeRules",
-          "line": 255,
+          "name": "_topUpAgreed",
+          "line": 263,
           "called": [
             "Facts",
-            "_poolDisabled",
             "_readPolicy",
             "_uint64"
           ]
         },
         {
           "kind": "function",
-          "name": "_poolDisabled",
-          "line": 288,
-          "called": []
-        },
-        {
-          "kind": "function",
           "name": "_treasuriesSafe",
-          "line": 297,
+          "line": 283,
           "called": [
             "Facts"
           ]
@@ -5048,7 +4918,7 @@
         {
           "kind": "function",
           "name": "_facts",
-          "line": 314,
+          "line": 300,
           "called": [
             "Facts",
             "_uint64"
@@ -5057,7 +4927,7 @@
         {
           "kind": "function",
           "name": "_uint64",
-          "line": 345,
+          "line": 331,
           "called": []
         }
       ]
@@ -6190,13 +6060,13 @@
         {
           "kind": "function",
           "name": "_roomTypeHash",
-          "line": 190,
+          "line": 176,
           "called": []
         },
         {
           "kind": "function",
           "name": "_packedWords",
-          "line": 243,
+          "line": 229,
           "called": [
             "FieldsWrongLength",
             "_layout"
@@ -6205,7 +6075,7 @@
         {
           "kind": "function",
           "name": "signingDigest",
-          "line": 279,
+          "line": 265,
           "called": [
             "Limits",
             "_packedWords",
@@ -6335,7 +6205,7 @@
         {
           "kind": "function",
           "name": "_keySize",
-          "line": 189,
+          "line": 188,
           "called": [
             "Cursor",
             "_byte"
@@ -6344,7 +6214,7 @@
         {
           "kind": "function",
           "name": "_plain",
-          "line": 199,
+          "line": 198,
           "called": [
             "Cursor",
             "_keySize",
@@ -6356,7 +6226,7 @@
         {
           "kind": "function",
           "name": "_policy",
-          "line": 246,
+          "line": 245,
           "called": [
             "Cursor",
             "_amount",
@@ -6367,7 +6237,7 @@
         {
           "kind": "function",
           "name": "_room",
-          "line": 269,
+          "line": 268,
           "called": [
             "Cursor",
             "_copy",
@@ -6378,7 +6248,7 @@
         {
           "kind": "function",
           "name": "_items",
-          "line": 283,
+          "line": 282,
           "called": [
             "Cursor",
             "_amount",
@@ -6389,7 +6259,7 @@
         {
           "kind": "function",
           "name": "_skip",
-          "line": 303,
+          "line": 302,
           "called": [
             "Cursor"
           ]
@@ -6397,7 +6267,7 @@
         {
           "kind": "function",
           "name": "_byte",
-          "line": 309,
+          "line": 308,
           "called": [
             "Cursor",
             "_skip",
@@ -6407,7 +6277,7 @@
         {
           "kind": "function",
           "name": "_short",
-          "line": 316,
+          "line": 315,
           "called": [
             "Cursor",
             "_byte",
@@ -6419,7 +6289,7 @@
         {
           "kind": "function",
           "name": "_item",
-          "line": 329,
+          "line": 328,
           "called": [
             "Cursor",
             "_byte",
@@ -6431,7 +6301,7 @@
         {
           "kind": "function",
           "name": "_amount",
-          "line": 336,
+          "line": 335,
           "called": [
             "Cursor",
             "_byte",
@@ -6441,19 +6311,19 @@
         {
           "kind": "function",
           "name": "_word",
-          "line": 342,
+          "line": 341,
           "called": []
         },
         {
           "kind": "function",
           "name": "_copy",
-          "line": 349,
+          "line": 348,
           "called": []
         },
         {
           "kind": "function",
           "name": "_zeros",
-          "line": 359,
+          "line": 358,
           "called": [
             "_word"
           ]
@@ -6461,7 +6331,7 @@
         {
           "kind": "function",
           "name": "_reverse",
-          "line": 369,
+          "line": 368,
           "called": []
         }
       ]
@@ -6811,7 +6681,7 @@
         {
           "kind": "function",
           "name": "planBalances4",
-          "line": 256,
+          "line": 245,
           "called": [
             "planBalances"
           ]
@@ -6819,25 +6689,25 @@
         {
           "kind": "function",
           "name": "_writesFit",
-          "line": 311,
+          "line": 300,
           "called": []
         },
         {
           "kind": "function",
           "name": "_creditsFit",
-          "line": 338,
+          "line": 326,
           "called": []
         },
         {
           "kind": "function",
           "name": "_planRooms",
-          "line": 356,
+          "line": 344,
           "called": []
         },
         {
           "kind": "function",
           "name": "_balancePreAt",
-          "line": 377,
+          "line": 365,
           "called": []
         }
       ]
@@ -6845,7 +6715,7 @@
     {
       "module": "StepWrites",
       "path": "solidity/src/lib/StepWrites.sol",
-      "declaration_count": 46,
+      "declaration_count": 45,
       "declarations": [
         {
           "kind": "library",
@@ -6856,31 +6726,31 @@
         {
           "kind": "function",
           "name": "isRoomAction",
-          "line": 54,
+          "line": 52,
           "called": []
         },
         {
           "kind": "struct",
           "name": "OpenedCell",
-          "line": 63,
+          "line": 61,
           "called": []
         },
         {
           "kind": "error",
           "name": "MalformedCellValue",
-          "line": 78,
+          "line": 76,
           "called": []
         },
         {
           "kind": "function",
           "name": "_readLittleEndian",
-          "line": 112,
+          "line": 110,
           "called": []
         },
         {
           "kind": "function",
           "name": "decodeCounter",
-          "line": 130,
+          "line": 128,
           "called": [
             "MalformedCellValue",
             "_readLittleEndian"
@@ -6889,7 +6759,7 @@
         {
           "kind": "function",
           "name": "decodeAmount",
-          "line": 147,
+          "line": 145,
           "called": [
             "MalformedCellValue",
             "_readLittleEndian"
@@ -6898,13 +6768,13 @@
         {
           "kind": "function",
           "name": "readFieldUint",
-          "line": 166,
+          "line": 164,
           "called": []
         },
         {
           "kind": "function",
           "name": "deriveCounterCellValue",
-          "line": 184,
+          "line": 182,
           "called": [
             "decodeCounter"
           ]
@@ -6912,13 +6782,13 @@
         {
           "kind": "struct",
           "name": "BudgetMoves",
-          "line": 195,
+          "line": 193,
           "called": []
         },
         {
           "kind": "function",
           "name": "canPay",
-          "line": 211,
+          "line": 209,
           "called": [
             "BudgetMoves",
             "decodeCounter"
@@ -6927,7 +6797,7 @@
         {
           "kind": "function",
           "name": "deriveBudgetCellValue",
-          "line": 228,
+          "line": 226,
           "called": [
             "BudgetMoves",
             "canPay",
@@ -6938,13 +6808,13 @@
         {
           "kind": "function",
           "name": "creditFits",
-          "line": 285,
+          "line": 283,
           "called": []
         },
         {
           "kind": "function",
           "name": "deriveTransferBalances",
-          "line": 293,
+          "line": 291,
           "called": [
             "creditFits"
           ]
@@ -6952,7 +6822,7 @@
         {
           "kind": "function",
           "name": "deriveCreditBalance",
-          "line": 318,
+          "line": 316,
           "called": [
             "creditFits"
           ]
@@ -6960,13 +6830,13 @@
         {
           "kind": "function",
           "name": "deriveDebitBalance",
-          "line": 328,
+          "line": 326,
           "called": []
         },
         {
           "kind": "function",
           "name": "deriveDepositBalance",
-          "line": 346,
+          "line": 344,
           "called": [
             "creditFits"
           ]
@@ -6974,15 +6844,7 @@
         {
           "kind": "function",
           "name": "deriveDepositWithFeeBalances",
-          "line": 380,
-          "called": [
-            "creditFits"
-          ]
-        },
-        {
-          "kind": "function",
-          "name": "deriveReclaimBalances",
-          "line": 419,
+          "line": 378,
           "called": [
             "creditFits"
           ]
@@ -6990,7 +6852,7 @@
         {
           "kind": "function",
           "name": "deriveReserveSwapBalances",
-          "line": 459,
+          "line": 438,
           "called": [
             "_reserveSwapDomainOk",
             "creditFits"
@@ -6999,13 +6861,13 @@
         {
           "kind": "function",
           "name": "_reserveSwapDomainOk",
-          "line": 530,
+          "line": 509,
           "called": []
         },
         {
           "kind": "function",
           "name": "deriveDeclaredPolicyCellValue",
-          "line": 575,
+          "line": 554,
           "called": [
             "actionFields"
           ]
@@ -7013,7 +6875,7 @@
         {
           "kind": "function",
           "name": "deriveRegistryFromFields",
-          "line": 592,
+          "line": 569,
           "called": [
             "actionFields"
           ]
@@ -7021,37 +6883,37 @@
         {
           "kind": "function",
           "name": "deriveRevokedPolicyCellValue",
-          "line": 608,
+          "line": 585,
           "called": []
         },
         {
           "kind": "function",
           "name": "deriveConsumedCellValue",
-          "line": 619,
+          "line": 596,
           "called": []
         },
         {
           "kind": "function",
           "name": "derivePendingCellValue",
-          "line": 645,
+          "line": 622,
           "called": []
         },
         {
           "kind": "struct",
           "name": "Cell",
-          "line": 666,
+          "line": 643,
           "called": []
         },
         {
           "kind": "error",
           "name": "FrontierMissingCell",
-          "line": 675,
+          "line": 652,
           "called": []
         },
         {
           "kind": "function",
           "name": "findOpened",
-          "line": 679,
+          "line": 656,
           "called": [
             "OpenedCell"
           ]
@@ -7059,7 +6921,7 @@
         {
           "kind": "function",
           "name": "openedValue",
-          "line": 699,
+          "line": 676,
           "called": [
             "FrontierMissingCell",
             "OpenedCell",
@@ -7069,7 +6931,7 @@
         {
           "kind": "function",
           "name": "openedNextWdId",
-          "line": 712,
+          "line": 689,
           "called": [
             "OpenedCell",
             "decodeCounter"
@@ -7078,31 +6940,31 @@
         {
           "kind": "error",
           "name": "ActionNotAdjudicable",
-          "line": 729,
+          "line": 706,
           "called": []
         },
         {
           "kind": "function",
           "name": "isAdjudicable",
-          "line": 752,
+          "line": 729,
           "called": []
         },
         {
           "kind": "error",
           "name": "ActionFieldsTooShort",
-          "line": 757,
+          "line": 734,
           "called": []
         },
         {
           "kind": "function",
           "name": "_fieldUint64",
-          "line": 763,
+          "line": 740,
           "called": []
         },
         {
           "kind": "function",
           "name": "_appendUniform",
-          "line": 779,
+          "line": 756,
           "called": [
             "Cell"
           ]
@@ -7110,7 +6972,7 @@
         {
           "kind": "function",
           "name": "deriveWriteSet",
-          "line": 807,
+          "line": 784,
           "called": [
             "ActionNotAdjudicable",
             "Cell",
@@ -7125,7 +6987,7 @@
         {
           "kind": "function",
           "name": "deriveReadSet",
-          "line": 934,
+          "line": 903,
           "called": [
             "Cell",
             "_fieldUint64",
@@ -7135,7 +6997,7 @@
         {
           "kind": "function",
           "name": "_roomWrites",
-          "line": 964,
+          "line": 930,
           "called": [
             "Cell",
             "_appendUniform",
@@ -7146,19 +7008,19 @@
         {
           "kind": "function",
           "name": "isPayout",
-          "line": 1016,
+          "line": 982,
           "called": []
         },
         {
           "kind": "function",
           "name": "payout",
-          "line": 1027,
+          "line": 993,
           "called": []
         },
         {
           "kind": "function",
           "name": "_need",
-          "line": 1039,
+          "line": 1005,
           "called": [
             "ActionFieldsTooShort"
           ]
@@ -7166,7 +7028,7 @@
         {
           "kind": "function",
           "name": "canonicalAbsentValue",
-          "line": 1070,
+          "line": 1036,
           "called": [
             "ActionNotAdjudicable"
           ]
@@ -7174,7 +7036,7 @@
         {
           "kind": "function",
           "name": "isCanonicallyAbsent",
-          "line": 1100,
+          "line": 1060,
           "called": [
             "canonicalAbsentValue"
           ]
@@ -7182,13 +7044,13 @@
         {
           "kind": "function",
           "name": "cellKey",
-          "line": 1123,
+          "line": 1083,
           "called": []
         },
         {
           "kind": "function",
           "name": "cellLeaf",
-          "line": 1134,
+          "line": 1094,
           "called": [
             "isCanonicallyAbsent"
           ]
@@ -7375,7 +7237,7 @@
         {
           "kind": "contract",
           "name": "AmmKillSwitchTest",
-          "line": 28,
+          "line": 24,
           "called": [
             "AmmTestBase",
             "DepositEventDecoder",
@@ -7385,13 +7247,13 @@
         {
           "kind": "event",
           "name": "AmmDisabled",
-          "line": 30,
+          "line": 26,
           "called": []
         },
         {
           "kind": "function",
           "name": "test_emergencyDisableAmm_onlyRole",
-          "line": 42,
+          "line": 38,
           "called": [
             "KnomosisBridge",
             "_deploySeededReady",
@@ -7401,7 +7263,7 @@
         {
           "kind": "function",
           "name": "test_constructor_functionalAmmRequiresRole",
-          "line": 67,
+          "line": 63,
           "called": [
             "KnomosisBridge",
             "_boldEnabledArgs",
@@ -7411,7 +7273,7 @@
         {
           "kind": "function",
           "name": "test_constructor_disabledAmmMayOptOutOfRole",
-          "line": 79,
+          "line": 75,
           "called": [
             "KnomosisBridge",
             "_boldEnabledArgs",
@@ -7422,7 +7284,7 @@
         {
           "kind": "function",
           "name": "test_constructor_ammRoleIsBridge_reverts",
-          "line": 95,
+          "line": 91,
           "called": [
             "KnomosisBridge",
             "_boldEnabledArgs",
@@ -7432,7 +7294,7 @@
         {
           "kind": "function",
           "name": "test_emergencyDisableAmm_flagOnly_andEmits",
-          "line": 115,
+          "line": 111,
           "called": [
             "AmmDisabled",
             "KnomosisBridge",
@@ -7443,7 +7305,7 @@
         {
           "kind": "function",
           "name": "test_ammDisabled_isMonotonic",
-          "line": 132,
+          "line": 128,
           "called": [
             "KnomosisBridge",
             "_deploySeededReady",
@@ -7453,7 +7315,7 @@
         {
           "kind": "function",
           "name": "test_ammDisabled_stopsSeeding_depositStillWorks",
-          "line": 150,
+          "line": 146,
           "called": [
             "DepositReceipt",
             "KnomosisBridge",
@@ -7465,7 +7327,7 @@
         {
           "kind": "function",
           "name": "test_ammDisabled_withdrawStillWorks_bothLegs",
-          "line": 173,
+          "line": 169,
           "called": [
             "KnomosisBridge",
             "MockBold",
@@ -7480,7 +7342,7 @@
         {
           "kind": "function",
           "name": "test_brakes_areIndependent",
-          "line": 219,
+          "line": 215,
           "called": [
             "KnomosisBridge",
             "_deploySeededReady",
@@ -7490,7 +7352,7 @@
         {
           "kind": "function",
           "name": "_finaliseAndRedeem",
-          "line": 238,
+          "line": 234,
           "called": [
             "KnomosisBridge",
             "_encodeWithdrawalLeaf",
@@ -11089,12 +10951,12 @@
     {
       "module": "ClaimRuns.t",
       "path": "solidity/test/ClaimRuns.t.sol",
-      "declaration_count": 26,
+      "declaration_count": 11,
       "declarations": [
         {
           "kind": "contract",
           "name": "RunInbox",
-          "line": 14,
+          "line": 12,
           "called": [
             "TestInbox"
           ]
@@ -11102,13 +10964,13 @@
         {
           "kind": "error",
           "name": "Overwritten",
-          "line": 15,
+          "line": 13,
           "called": []
         },
         {
           "kind": "function",
           "name": "slots",
-          "line": 17,
+          "line": 15,
           "called": [
             "Overwritten",
             "_slots"
@@ -11117,7 +10979,7 @@
         {
           "kind": "contract",
           "name": "RunRefuter",
-          "line": 24,
+          "line": 22,
           "called": [
             "IKnomosisRefuter",
             "RunInbox"
@@ -11126,7 +10988,7 @@
         {
           "kind": "constructor",
           "name": "constructor",
-          "line": 27,
+          "line": 25,
           "called": [
             "RunInbox"
           ]
@@ -11134,7 +10996,7 @@
         {
           "kind": "function",
           "name": "refuted",
-          "line": 31,
+          "line": 29,
           "called": [
             "post"
           ]
@@ -11142,201 +11004,69 @@
         {
           "kind": "contract",
           "name": "ClaimRunsTest",
-          "line": 48,
+          "line": 42,
           "called": [
-            "CrossCheckFramework"
+            "ClaimRunner"
           ]
-        },
-        {
-          "kind": "struct",
-          "name": "ClaimView",
-          "line": 49,
-          "called": []
-        },
-        {
-          "kind": "struct",
-          "name": "ChainView",
-          "line": 59,
-          "called": [
-            "ClaimView",
-            "closed",
-            "marker",
-            "reposted",
-            "slots"
-          ]
-        },
-        {
-          "kind": "struct",
-          "name": "ClaimStep",
-          "line": 71,
-          "called": [
-            "ChainView"
-          ]
-        },
-        {
-          "kind": "struct",
-          "name": "Known",
-          "line": 81,
-          "called": [
-            "KnomosisClaimChain",
-            "RunInbox"
-          ]
-        },
-        {
-          "kind": "receive",
-          "name": "receive",
-          "line": 104,
-          "called": []
         },
         {
           "kind": "function",
           "name": "test_generated_runs_match_lean",
-          "line": 106,
+          "line": 43,
           "called": [
-            "_skipWithReason"
+            "_replay"
           ]
         },
         {
           "kind": "function",
-          "name": "next",
-          "line": 124,
+          "name": "_deploy",
+          "line": 47,
+          "called": [
+            "KnomosisClaimChain",
+            "RunInbox",
+            "RunRefuter"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "_toInbox",
+          "line": 54,
+          "called": [
+            "ClaimStep",
+            "RunInbox"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "_witness",
+          "line": 63,
           "called": [
             "ClaimStep"
           ]
-        },
-        {
-          "kind": "function",
-          "name": "run",
-          "line": 138,
-          "called": [
-            "ClaimStep",
-            "KnomosisClaimChain",
-            "RunInbox",
-            "RunRefuter",
-            "_compare",
-            "_send",
-            "_where"
-          ]
-        },
-        {
-          "kind": "function",
-          "name": "_where",
-          "line": 167,
-          "called": []
-        },
-        {
-          "kind": "function",
-          "name": "_send",
-          "line": 182,
-          "called": [
-            "ChainView",
-            "ClaimStep",
-            "_call",
-            "_claim",
-            "_keep",
-            "_open",
-            "_placeBefore",
-            "_tip"
-          ]
-        },
-        {
-          "kind": "function",
-          "name": "_call",
-          "line": 278,
-          "called": []
-        },
-        {
-          "kind": "function",
-          "name": "_tip",
-          "line": 282,
-          "called": []
-        },
-        {
-          "kind": "function",
-          "name": "_claim",
-          "line": 287,
-          "called": [
-            "_blobs",
-            "_call",
-            "_keep",
-            "_tip"
-          ]
-        },
-        {
-          "kind": "function",
-          "name": "_keep",
-          "line": 319,
-          "called": [
-            "Known"
-          ]
-        },
-        {
-          "kind": "function",
-          "name": "_blobs",
-          "line": 327,
-          "called": []
-        },
-        {
-          "kind": "function",
-          "name": "_open",
-          "line": 337,
-          "called": []
-        },
-        {
-          "kind": "function",
-          "name": "_placeBefore",
-          "line": 352,
-          "called": [
-            "slots"
-          ]
-        },
-        {
-          "kind": "function",
-          "name": "_compare",
-          "line": 368,
-          "called": [
-            "ChainView",
-            "ClaimView",
-            "_has"
-          ]
-        },
-        {
-          "kind": "function",
-          "name": "_has",
-          "line": 405,
-          "called": []
         }
       ]
     },
     {
       "module": "ConstructorHardening.t",
       "path": "solidity/test/ConstructorHardening.t.sol",
-      "declaration_count": 11,
+      "declaration_count": 10,
       "declarations": [
         {
           "kind": "contract",
           "name": "ConstructorHardeningTest",
-          "line": 23,
+          "line": 22,
           "called": []
         },
         {
           "kind": "function",
           "name": "_code",
-          "line": 27,
+          "line": 26,
           "called": []
         },
         {
           "kind": "function",
-          "name": "test_registry_rejects_zero_version_tag",
-          "line": 34,
-          "called": [
-            "KnomosisIdentityRegistry"
-          ]
-        },
-        {
-          "kind": "function",
           "name": "_validEthArgs",
-          "line": 41,
+          "line": 33,
           "called": [
             "attestor",
             "disputeVerifier",
@@ -11349,7 +11079,7 @@
         {
           "kind": "function",
           "name": "test_bridge_valid_eth_only_constructs",
-          "line": 68,
+          "line": 60,
           "called": [
             "KnomosisBridge",
             "_validEthArgs"
@@ -11358,7 +11088,7 @@
         {
           "kind": "function",
           "name": "test_bridge_rejects_zero_dispute_window",
-          "line": 75,
+          "line": 67,
           "called": [
             "KnomosisBridge",
             "_validEthArgs"
@@ -11367,7 +11097,7 @@
         {
           "kind": "function",
           "name": "test_bridge_rejects_zero_attestation_stale_window",
-          "line": 83,
+          "line": 75,
           "called": [
             "KnomosisBridge",
             "_validEthArgs"
@@ -11376,7 +11106,7 @@
         {
           "kind": "function",
           "name": "_verifierArgs",
-          "line": 92,
+          "line": 84,
           "called": [
             "bridge",
             "challengerBond",
@@ -11388,7 +11118,7 @@
         {
           "kind": "function",
           "name": "test_verifier_rejects_codeless_bridge",
-          "line": 110,
+          "line": 102,
           "called": [
             "KnomosisDisputeVerifier",
             "_verifierArgs"
@@ -11397,7 +11127,7 @@
         {
           "kind": "function",
           "name": "test_stake_rejects_codeless_verifier",
-          "line": 118,
+          "line": 110,
           "called": [
             "KnomosisSequencerStake",
             "_code"
@@ -11406,7 +11136,7 @@
         {
           "kind": "function",
           "name": "test_multisig_rejects_codeless_bridge",
-          "line": 134,
+          "line": 126,
           "called": [
             "KnomosisAmmDisasterRecoveryMultisig"
           ]
@@ -12198,20 +11928,21 @@
     {
       "module": "InboxLog.t",
       "path": "solidity/test/CrossCheck/InboxLog.t.sol",
-      "declaration_count": 7,
+      "declaration_count": 5,
       "declarations": [
         {
           "kind": "contract",
           "name": "InboxLogCrossCheck",
-          "line": 17,
+          "line": 18,
           "called": [
+            "BlobFee",
             "CrossCheckFramework"
           ]
         },
         {
           "kind": "enum",
           "name": "Kind",
-          "line": 24,
+          "line": 25,
           "called": [
             "Relay"
           ]
@@ -12219,7 +11950,7 @@
         {
           "kind": "struct",
           "name": "Call",
-          "line": 31,
+          "line": 32,
           "called": [
             "Kind"
           ]
@@ -12227,7 +11958,7 @@
         {
           "kind": "function",
           "name": "test_every_entry_is_logged_as_lean_reads_it",
-          "line": 44,
+          "line": 45,
           "called": [
             "Call",
             "IKnomosisClaimChain",
@@ -12239,20 +11970,8 @@
         },
         {
           "kind": "function",
-          "name": "blobBaseFee",
-          "line": 86,
-          "called": []
-        },
-        {
-          "kind": "function",
-          "name": "_setBlobBaseFee",
-          "line": 91,
-          "called": []
-        },
-        {
-          "kind": "function",
           "name": "_assertLogged",
-          "line": 102,
+          "line": 87,
           "called": []
         }
       ]
@@ -14086,7 +13805,7 @@
         {
           "kind": "function",
           "name": "test_afterExecution_confirmAndRevoke_revert",
-          "line": 236,
+          "line": 233,
           "called": [
             "KnomosisAmmDisasterRecoveryMultisig",
             "_deployWired"
@@ -14095,7 +13814,7 @@
         {
           "kind": "function",
           "name": "test_revoke_blocksExecution_untilReconfirmed",
-          "line": 257,
+          "line": 254,
           "called": [
             "DisableConfirmationRevoked",
             "KnomosisAmmDisasterRecoveryMultisig",
@@ -14107,7 +13826,7 @@
         {
           "kind": "function",
           "name": "test_revoke_withoutConfirmation_reverts",
-          "line": 285,
+          "line": 282,
           "called": [
             "KnomosisAmmDisasterRecoveryMultisig",
             "_deployWired"
@@ -14116,7 +13835,7 @@
         {
           "kind": "function",
           "name": "test_expiredRound_resetsInsteadOfExecuting",
-          "line": 299,
+          "line": 296,
           "called": [
             "ConfirmationRoundExpired",
             "KnomosisAmmDisasterRecoveryMultisig",
@@ -14128,7 +13847,7 @@
         {
           "kind": "function",
           "name": "test_confirmationAtWindowBoundary_executes",
-          "line": 332,
+          "line": 329,
           "called": [
             "KnomosisAmmDisasterRecoveryMultisig",
             "KnomosisBridge",
@@ -14139,7 +13858,7 @@
         {
           "kind": "function",
           "name": "test_signersCannotBypassMultisig",
-          "line": 357,
+          "line": 354,
           "called": [
             "KnomosisBridge",
             "_deployWired",
@@ -14149,7 +13868,7 @@
         {
           "kind": "function",
           "name": "test_execution_leavesOtherBridgeControlsUntouched",
-          "line": 368,
+          "line": 365,
           "called": [
             "KnomosisAmmDisasterRecoveryMultisig",
             "KnomosisBridge",
@@ -14160,7 +13879,7 @@
         {
           "kind": "function",
           "name": "test_miswiredRole_thresholdConfirmRollsBack",
-          "line": 392,
+          "line": 389,
           "called": [
             "KnomosisAmmDisasterRecoveryMultisig",
             "KnomosisBridge",
@@ -14171,7 +13890,7 @@
         {
           "kind": "function",
           "name": "test_fullRevocation_restartsWindow",
-          "line": 424,
+          "line": 421,
           "called": [
             "KnomosisAmmDisasterRecoveryMultisig",
             "KnomosisBridge",
@@ -14182,7 +13901,7 @@
         {
           "kind": "function",
           "name": "test_sameSigner_rollsExpiredRound",
-          "line": 462,
+          "line": 459,
           "called": [
             "ConfirmationRoundExpired",
             "KnomosisAmmDisasterRecoveryMultisig",
@@ -14325,12 +14044,11 @@
         {
           "kind": "contract",
           "name": "KnomosisBridgeTest",
-          "line": 20,
+          "line": 19,
           "called": [
             "Deployer",
             "KnomosisBridge",
             "KnomosisDisputeVerifier",
-            "KnomosisIdentityRegistry",
             "KnomosisSequencerStake",
             "MockERC20",
             "attestor",
@@ -14341,7 +14059,7 @@
         {
           "kind": "event",
           "name": "DepositInitiated",
-          "line": 43,
+          "line": 41,
           "called": [
             "receiptHash"
           ]
@@ -14349,19 +14067,19 @@
         {
           "kind": "event",
           "name": "StateRootSubmitted",
-          "line": 51,
+          "line": 49,
           "called": []
         },
         {
           "kind": "event",
           "name": "StateRootRangeReverted",
-          "line": 59,
+          "line": 57,
           "called": []
         },
         {
           "kind": "function",
           "name": "setUp",
-          "line": 65,
+          "line": 63,
           "called": [
             "Deployer",
             "MockERC20",
@@ -14373,7 +14091,7 @@
         {
           "kind": "function",
           "name": "test_constructor_pins_immutables",
-          "line": 101,
+          "line": 98,
           "called": [
             "attestor",
             "bridge"
@@ -14382,7 +14100,7 @@
         {
           "kind": "function",
           "name": "test_no_admin_surface",
-          "line": 112,
+          "line": 109,
           "called": [
             "bridge"
           ]
@@ -14390,7 +14108,7 @@
         {
           "kind": "function",
           "name": "test_constructor_reverts_on_dispute_window_smaller_than_redemption",
-          "line": 128,
+          "line": 125,
           "called": [
             "Deployer",
             "attestor",
@@ -14400,7 +14118,7 @@
         {
           "kind": "function",
           "name": "test_depositETH_happy_path",
-          "line": 148,
+          "line": 145,
           "called": [
             "DepositInitiated",
             "bridge"
@@ -14409,19 +14127,19 @@
         {
           "kind": "function",
           "name": "test_depositETH_increments_nonce",
-          "line": 165,
+          "line": 162,
           "called": []
         },
         {
           "kind": "function",
           "name": "test_depositETH_reverts_on_tvl_cap",
-          "line": 175,
+          "line": 172,
           "called": []
         },
         {
           "kind": "function",
           "name": "test_depositERC20_happy_path",
-          "line": 185,
+          "line": 182,
           "called": [
             "bridge"
           ]
@@ -14429,7 +14147,7 @@
         {
           "kind": "function",
           "name": "test_depositERC20_reverts_on_unknown_resource_id",
-          "line": 196,
+          "line": 193,
           "called": [
             "bridge"
           ]
@@ -14437,7 +14155,7 @@
         {
           "kind": "function",
           "name": "test_depositERC20_reverts_on_token_mismatch",
-          "line": 204,
+          "line": 201,
           "called": [
             "MockERC20",
             "bridge"
@@ -14446,7 +14164,7 @@
         {
           "kind": "function",
           "name": "test_depositETH_via_native_resource_id_fails",
-          "line": 214,
+          "line": 211,
           "called": [
             "bridge"
           ]
@@ -14454,7 +14172,7 @@
         {
           "kind": "function",
           "name": "test_bare_eth_transfer_reverts",
-          "line": 224,
+          "line": 221,
           "called": [
             "bridge"
           ]
@@ -14462,7 +14180,7 @@
         {
           "kind": "function",
           "name": "test_submitStateRoot_happy_path",
-          "line": 234,
+          "line": 231,
           "called": [
             "StateRootSubmitted",
             "_signStateRoot",
@@ -14472,7 +14190,7 @@
         {
           "kind": "function",
           "name": "test_submitStateRoot_reverts_on_wrong_signer",
-          "line": 251,
+          "line": 248,
           "called": [
             "_stateRootDigest",
             "attestor",
@@ -14482,7 +14200,7 @@
         {
           "kind": "function",
           "name": "test_submitStateRoot_reverts_on_non_monotonic",
-          "line": 267,
+          "line": 264,
           "called": [
             "_signStateRoot"
           ]
@@ -14490,13 +14208,13 @@
         {
           "kind": "function",
           "name": "test_submitStateRoot_reverts_on_invalid_sig_length",
-          "line": 278,
+          "line": 275,
           "called": []
         },
         {
           "kind": "function",
           "name": "test_isStateRootFinalised_only_after_window",
-          "line": 284,
+          "line": 281,
           "called": [
             "_signStateRoot"
           ]
@@ -14504,7 +14222,7 @@
         {
           "kind": "function",
           "name": "test_breaker_AttestationStale_blocks_deposit",
-          "line": 301,
+          "line": 298,
           "called": [
             "_signStateRoot"
           ]
@@ -14512,13 +14230,13 @@
         {
           "kind": "function",
           "name": "test_breaker_AttestationStale_does_not_fire_on_initial_state",
-          "line": 312,
+          "line": 309,
           "called": []
         },
         {
           "kind": "function",
           "name": "test_breaker_AttestationStale_is_self_clearing",
-          "line": 320,
+          "line": 317,
           "called": [
             "_signStateRoot"
           ]
@@ -14526,7 +14244,7 @@
         {
           "kind": "function",
           "name": "test_submitStateRoot_still_carries_the_other_breakers",
-          "line": 343,
+          "line": 340,
           "called": [
             "_signStateRoot"
           ]
@@ -14534,19 +14252,19 @@
         {
           "kind": "function",
           "name": "test_breaker_DisputeCooldown_blocks_deposit",
-          "line": 359,
+          "line": 356,
           "called": []
         },
         {
           "kind": "function",
           "name": "test_revertToPriorRoot_only_disputeVerifier",
-          "line": 382,
+          "line": 379,
           "called": []
         },
         {
           "kind": "function",
           "name": "test_revertToPriorRoot_marks_records_reverted",
-          "line": 387,
+          "line": 384,
           "called": [
             "_signStateRoot"
           ]
@@ -14554,7 +14272,7 @@
         {
           "kind": "function",
           "name": "test_revertToPriorRoot_idempotent",
-          "line": 403,
+          "line": 400,
           "called": [
             "_signStateRoot"
           ]
@@ -14562,19 +14280,19 @@
         {
           "kind": "function",
           "name": "test_revertToPriorRoot_trips_cooldown",
-          "line": 415,
+          "line": 412,
           "called": []
         },
         {
           "kind": "function",
           "name": "test_hasOpenDisputeOlderThan_initial",
-          "line": 428,
+          "line": 425,
           "called": []
         },
         {
           "kind": "function",
           "name": "test_hasOpenDisputeOlderThan_after_root_within_window",
-          "line": 432,
+          "line": 429,
           "called": [
             "_signStateRoot"
           ]
@@ -14582,7 +14300,7 @@
         {
           "kind": "function",
           "name": "test_hasOpenDisputeOlderThan_after_window",
-          "line": 438,
+          "line": 435,
           "called": [
             "_signStateRoot"
           ]
@@ -14590,7 +14308,7 @@
         {
           "kind": "function",
           "name": "_stateRootDigest",
-          "line": 448,
+          "line": 445,
           "called": [
             "bridge"
           ]
@@ -14598,7 +14316,7 @@
         {
           "kind": "function",
           "name": "_signStateRoot",
-          "line": 463,
+          "line": 460,
           "called": [
             "_stateRootDigest",
             "digest"
@@ -14607,13 +14325,13 @@
         {
           "kind": "function",
           "name": "test_audit_revertToPriorRoot_initial_floor_is_max",
-          "line": 475,
+          "line": 472,
           "called": []
         },
         {
           "kind": "function",
           "name": "test_audit_revertToPriorRoot_lowers_floor",
-          "line": 479,
+          "line": 476,
           "called": [
             "StateRootRangeReverted",
             "_signStateRoot"
@@ -14622,7 +14340,7 @@
         {
           "kind": "function",
           "name": "test_audit_revertToPriorRoot_idempotent_at_same_floor",
-          "line": 498,
+          "line": 495,
           "called": [
             "_signStateRoot"
           ]
@@ -14630,7 +14348,7 @@
         {
           "kind": "function",
           "name": "test_audit_revertToPriorRoot_floor_only_decreases",
-          "line": 509,
+          "line": 506,
           "called": [
             "_signStateRoot"
           ]
@@ -14638,7 +14356,7 @@
         {
           "kind": "function",
           "name": "test_audit_revertToPriorRoot_O1_with_huge_gap",
-          "line": 527,
+          "line": 524,
           "called": [
             "_signStateRoot"
           ]
@@ -14646,7 +14364,7 @@
         {
           "kind": "function",
           "name": "test_audit_revertToPriorRoot_blocks_withdrawal_for_reverted_indices",
-          "line": 553,
+          "line": 550,
           "called": [
             "_signStateRoot"
           ]
@@ -14654,13 +14372,13 @@
         {
           "kind": "function",
           "name": "test_audit_BridgeAccountingMismatch_is_distinct_error_selector",
-          "line": 569,
+          "line": 566,
           "called": []
         },
         {
           "kind": "function",
           "name": "test_audit2_post_revert_submission_is_not_auto_reverted",
-          "line": 581,
+          "line": 578,
           "called": [
             "_signStateRoot"
           ]
@@ -14668,7 +14386,7 @@
         {
           "kind": "function",
           "name": "test_audit2_double_revert_extends_ceiling",
-          "line": 604,
+          "line": 601,
           "called": [
             "_signStateRoot"
           ]
@@ -14676,7 +14394,7 @@
         {
           "kind": "function",
           "name": "test_audit2_revert_lowers_floor_only",
-          "line": 625,
+          "line": 622,
           "called": [
             "_signStateRoot"
           ]
@@ -14684,7 +14402,7 @@
         {
           "kind": "function",
           "name": "test_audit2_constructor_reverts_on_zero_sequencerStake",
-          "line": 648,
+          "line": 645,
           "called": [
             "KnomosisBridge",
             "attestor",
@@ -14698,7 +14416,7 @@
         {
           "kind": "function",
           "name": "test_audit2_depositERC20_rejects_fee_on_transfer_token",
-          "line": 684,
+          "line": 681,
           "called": [
             "Deployer",
             "FeeOnTransferMockERC20",
@@ -14710,7 +14428,7 @@
         {
           "kind": "function",
           "name": "test_audit2_constructor_reverts_on_duplicate_tokens",
-          "line": 723,
+          "line": 720,
           "called": [
             "KnomosisBridge",
             "attestor",
@@ -15776,73 +15494,6 @@
       ]
     },
     {
-      "module": "KnomosisIdentityRegistry.t",
-      "path": "solidity/test/KnomosisIdentityRegistry.t.sol",
-      "declaration_count": 9,
-      "declarations": [
-        {
-          "kind": "contract",
-          "name": "KnomosisIdentityRegistryTest",
-          "line": 7,
-          "called": [
-            "KnomosisIdentityRegistry"
-          ]
-        },
-        {
-          "kind": "event",
-          "name": "RegisteredECDSA",
-          "line": 14,
-          "called": []
-        },
-        {
-          "kind": "function",
-          "name": "setUp",
-          "line": 25,
-          "called": [
-            "KnomosisIdentityRegistry"
-          ]
-        },
-        {
-          "kind": "function",
-          "name": "test_constructor_sets_deploymentId",
-          "line": 49,
-          "called": []
-        },
-        {
-          "kind": "function",
-          "name": "test_no_admin_role",
-          "line": 55,
-          "called": []
-        },
-        {
-          "kind": "function",
-          "name": "test_registerECDSA_happy_path",
-          "line": 86,
-          "called": [
-            "RegisteredECDSA"
-          ]
-        },
-        {
-          "kind": "function",
-          "name": "test_registerECDSA_revert_on_pubkey_address_mismatch",
-          "line": 103,
-          "called": []
-        },
-        {
-          "kind": "function",
-          "name": "test_registerECDSA_revert_on_wrong_pubkey_length",
-          "line": 117,
-          "called": []
-        },
-        {
-          "kind": "function",
-          "name": "test_registerECDSA_revert_on_re_registration",
-          "line": 125,
-          "called": []
-        }
-      ]
-    },
-    {
       "module": "KnomosisInbox.t",
       "path": "solidity/test/KnomosisInbox.t.sol",
       "declaration_count": 21,
@@ -16646,7 +16297,7 @@
         {
           "kind": "contract",
           "name": "KnomosisMigrationTest",
-          "line": 29,
+          "line": 28,
           "called": [
             "Deployer",
             "KnomosisBridge",
@@ -16659,7 +16310,7 @@
         {
           "kind": "event",
           "name": "MigrationProposed",
-          "line": 42,
+          "line": 41,
           "called": [
             "graceWindowBlocks",
             "migrationStateRoot",
@@ -16672,7 +16323,7 @@
         {
           "kind": "event",
           "name": "MigrationActivated",
-          "line": 50,
+          "line": 49,
           "called": [
             "predecessor",
             "successor"
@@ -16681,7 +16332,7 @@
         {
           "kind": "function",
           "name": "setUp",
-          "line": 54,
+          "line": 53,
           "called": [
             "Deployer",
             "attestor",
@@ -16692,7 +16343,7 @@
         {
           "kind": "function",
           "name": "test_min_grace_window_constant",
-          "line": 79,
+          "line": 78,
           "called": [
             "KnomosisBridge",
             "KnomosisMigration",
@@ -16705,7 +16356,7 @@
         {
           "kind": "function",
           "name": "test_constructor_reverts_on_zero_predecessor",
-          "line": 95,
+          "line": 94,
           "called": [
             "KnomosisMigration",
             "bridge"
@@ -16714,7 +16365,7 @@
         {
           "kind": "function",
           "name": "test_constructor_reverts_on_zero_successor",
-          "line": 104,
+          "line": 103,
           "called": [
             "KnomosisMigration",
             "bridge"
@@ -16723,7 +16374,7 @@
         {
           "kind": "function",
           "name": "test_constructor_reverts_on_self_migration",
-          "line": 113,
+          "line": 112,
           "called": [
             "KnomosisMigration",
             "bridge"
@@ -16732,7 +16383,7 @@
         {
           "kind": "function",
           "name": "test_constructor_reverts_on_grace_too_short",
-          "line": 122,
+          "line": 121,
           "called": [
             "KnomosisBridge",
             "KnomosisMigration",
@@ -16744,7 +16395,7 @@
         {
           "kind": "function",
           "name": "test_audit3_constructor_reverts_on_predecessor_does_not_reference",
-          "line": 140,
+          "line": 139,
           "called": [
             "KnomosisBridge",
             "KnomosisMigration",
@@ -16756,7 +16407,7 @@
         {
           "kind": "function",
           "name": "test_constructor_reverts_on_invalid_attestation",
-          "line": 167,
+          "line": 166,
           "called": [
             "KnomosisBridge",
             "KnomosisMigration",
@@ -16769,7 +16420,7 @@
         {
           "kind": "function",
           "name": "test_constructor_reverts_on_invalid_signature_length",
-          "line": 184,
+          "line": 183,
           "called": [
             "KnomosisBridge",
             "KnomosisMigration",
@@ -16781,7 +16432,7 @@
         {
           "kind": "function",
           "name": "test_full_migration_lifecycle",
-          "line": 199,
+          "line": 198,
           "called": [
             "KnomosisBridge",
             "KnomosisMigration",
@@ -16796,7 +16447,7 @@
         {
           "kind": "function",
           "name": "_setupMigratable",
-          "line": 285,
+          "line": 284,
           "called": [
             "KnomosisBridge",
             "_deployBridgeWithMigration",
@@ -16807,7 +16458,7 @@
         {
           "kind": "function",
           "name": "_deployBridgeWithMigration",
-          "line": 298,
+          "line": 297,
           "called": [
             "KnomosisBridge",
             "attestor",
@@ -16821,7 +16472,7 @@
         {
           "kind": "function",
           "name": "_signMigration",
-          "line": 332,
+          "line": 331,
           "called": [
             "KnomosisBridge",
             "deploymentId",
@@ -17775,12 +17426,11 @@
         {
           "kind": "contract",
           "name": "KnomosisSequencerStakeTest",
-          "line": 11,
+          "line": 10,
           "called": [
             "Deployer",
             "KnomosisBridge",
             "KnomosisDisputeVerifier",
-            "KnomosisIdentityRegistry",
             "KnomosisSequencerStake",
             "attestor",
             "bridge",
@@ -17790,7 +17440,7 @@
         {
           "kind": "event",
           "name": "Deposited",
-          "line": 28,
+          "line": 26,
           "called": [
             "sequencer"
           ]
@@ -17798,7 +17448,7 @@
         {
           "kind": "event",
           "name": "Withdrawn",
-          "line": 29,
+          "line": 27,
           "called": [
             "sequencer"
           ]
@@ -17806,13 +17456,13 @@
         {
           "kind": "event",
           "name": "Slashed",
-          "line": 30,
+          "line": 28,
           "called": []
         },
         {
           "kind": "function",
           "name": "setUp",
-          "line": 38,
+          "line": 36,
           "called": [
             "Deployer",
             "attestor",
@@ -17823,7 +17473,7 @@
         {
           "kind": "function",
           "name": "test_constructor_pins_immutables",
-          "line": 69,
+          "line": 66,
           "called": [
             "bridge",
             "sequencer"
@@ -17832,19 +17482,19 @@
         {
           "kind": "function",
           "name": "test_assertConsistent",
-          "line": 78,
+          "line": 75,
           "called": []
         },
         {
           "kind": "function",
           "name": "test_no_admin_surface",
-          "line": 84,
+          "line": 81,
           "called": []
         },
         {
           "kind": "function",
           "name": "test_deposit_happy_path",
-          "line": 101,
+          "line": 98,
           "called": [
             "Deposited",
             "sequencer"
@@ -17853,13 +17503,13 @@
         {
           "kind": "function",
           "name": "test_deposit_reverts_on_non_sequencer",
-          "line": 109,
+          "line": 106,
           "called": []
         },
         {
           "kind": "function",
           "name": "test_deposit_accumulates",
-          "line": 115,
+          "line": 112,
           "called": [
             "sequencer"
           ]
@@ -17867,7 +17517,7 @@
         {
           "kind": "function",
           "name": "test_withdraw_happy_path_when_no_open_dispute",
-          "line": 127,
+          "line": 124,
           "called": [
             "Withdrawn",
             "sequencer"
@@ -17876,7 +17526,7 @@
         {
           "kind": "function",
           "name": "test_withdraw_reverts_on_non_sequencer",
-          "line": 140,
+          "line": 137,
           "called": [
             "sequencer"
           ]
@@ -17884,7 +17534,7 @@
         {
           "kind": "function",
           "name": "test_withdraw_reverts_on_zero_amount",
-          "line": 148,
+          "line": 145,
           "called": [
             "sequencer"
           ]
@@ -17892,7 +17542,7 @@
         {
           "kind": "function",
           "name": "test_withdraw_reverts_on_overdraw",
-          "line": 156,
+          "line": 153,
           "called": [
             "sequencer"
           ]
@@ -17900,7 +17550,7 @@
         {
           "kind": "function",
           "name": "test_withdraw_blocked_during_dispute_window",
-          "line": 164,
+          "line": 161,
           "called": [
             "_signStateRoot",
             "sequencer"
@@ -17909,7 +17559,7 @@
         {
           "kind": "function",
           "name": "test_withdraw_succeeds_after_dispute_window",
-          "line": 178,
+          "line": 175,
           "called": [
             "_signStateRoot",
             "sequencer"
@@ -17918,7 +17568,7 @@
         {
           "kind": "function",
           "name": "test_slash_happy_path_50_percent",
-          "line": 195,
+          "line": 192,
           "called": [
             "Slashed",
             "sequencer"
@@ -17927,7 +17577,7 @@
         {
           "kind": "function",
           "name": "test_slash_reverts_on_non_disputeVerifier",
-          "line": 232,
+          "line": 229,
           "called": [
             "sequencer"
           ]
@@ -17935,7 +17585,7 @@
         {
           "kind": "function",
           "name": "test_slash_idempotent_per_disputeId",
-          "line": 240,
+          "line": 237,
           "called": [
             "sequencer"
           ]
@@ -17943,7 +17593,7 @@
         {
           "kind": "function",
           "name": "test_slash_distinct_disputeIds_independently_consumable",
-          "line": 255,
+          "line": 252,
           "called": [
             "sequencer"
           ]
@@ -17951,7 +17601,7 @@
         {
           "kind": "function",
           "name": "test_slash_sum_conservation",
-          "line": 271,
+          "line": 268,
           "called": [
             "sequencer"
           ]
@@ -17959,7 +17609,7 @@
         {
           "kind": "function",
           "name": "test_slash_reverts_on_zero_challenger",
-          "line": 295,
+          "line": 292,
           "called": [
             "sequencer"
           ]
@@ -17967,13 +17617,13 @@
         {
           "kind": "function",
           "name": "test_bare_eth_transfer_reverts",
-          "line": 307,
+          "line": 304,
           "called": []
         },
         {
           "kind": "function",
           "name": "_signStateRoot",
-          "line": 318,
+          "line": 315,
           "called": [
             "bridge",
             "digest"
@@ -17982,16 +17632,142 @@
       ]
     },
     {
+      "module": "L1Runs.t",
+      "path": "solidity/test/L1Runs.t.sol",
+      "declaration_count": 13,
+      "declarations": [
+        {
+          "kind": "contract",
+          "name": "L1RunsTest",
+          "line": 30,
+          "called": [
+            "BlobFee",
+            "ClaimRunner",
+            "SlotSigner"
+          ]
+        },
+        {
+          "kind": "struct",
+          "name": "Deployment",
+          "line": 31,
+          "called": [
+            "deploymentId"
+          ]
+        },
+        {
+          "kind": "struct",
+          "name": "Signature",
+          "line": 37,
+          "called": []
+        },
+        {
+          "kind": "struct",
+          "name": "InboxCall",
+          "line": 44,
+          "called": [
+            "KnomosisInbox",
+            "KnomosisRefuter",
+            "Signature",
+            "blobBaseFee",
+            "deploymentId"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "test_generated_l1_runs_match_lean",
+          "line": 67,
+          "called": [
+            "_replay"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "_deploy",
+          "line": 71,
+          "called": [
+            "CalldataActionSource",
+            "Deployment",
+            "IKnomosisClaimChain",
+            "KnomosisAdmission",
+            "KnomosisClaimChain",
+            "KnomosisInbox",
+            "KnomosisRefuter",
+            "KnomosisStepVMRoot",
+            "TwoSeats",
+            "deploymentId"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "hashOfTable",
+          "line": 88,
+          "called": []
+        },
+        {
+          "kind": "function",
+          "name": "_toInbox",
+          "line": 94,
+          "called": [
+            "ClaimStep",
+            "InboxCall",
+            "Signature",
+            "_calldata",
+            "_keepLogs",
+            "_repost",
+            "_setBlobBaseFee",
+            "_signSlot",
+            "deploymentId"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "_calldata",
+          "line": 115,
+          "called": [
+            "InboxCall"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "_keepLogs",
+          "line": 128,
+          "called": []
+        },
+        {
+          "kind": "function",
+          "name": "_repost",
+          "line": 150,
+          "called": []
+        },
+        {
+          "kind": "function",
+          "name": "_witness",
+          "line": 178,
+          "called": [
+            "ClaimStep",
+            "_batches"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "_batches",
+          "line": 189,
+          "called": []
+        }
+      ]
+    },
+    {
       "module": "RefutedSegments.t",
       "path": "solidity/test/RefutedSegments.t.sol",
-      "declaration_count": 17,
+      "declaration_count": 14,
       "declarations": [
         {
           "kind": "contract",
           "name": "RefutedSegmentsTest",
           "line": 26,
           "called": [
-            "CrossCheckFramework"
+            "CrossCheckFramework",
+            "SlotSigner"
           ]
         },
         {
@@ -18095,43 +17871,25 @@
           "called": [
             "Piece",
             "SegmentCase",
-            "_signSlot",
-            "_word"
+            "_elements",
+            "_signFor"
           ]
         },
         {
           "kind": "function",
           "name": "readAction",
-          "line": 211,
+          "line": 210,
           "called": []
         },
         {
           "kind": "function",
-          "name": "_word",
+          "name": "_signFor",
           "line": 215,
-          "called": []
-        },
-        {
-          "kind": "function",
-          "name": "_signSlot",
-          "line": 222,
           "called": [
             "Piece",
             "SegmentCase",
-            "_place"
+            "_signSlot"
           ]
-        },
-        {
-          "kind": "function",
-          "name": "digest",
-          "line": 252,
-          "called": []
-        },
-        {
-          "kind": "function",
-          "name": "_place",
-          "line": 263,
-          "called": []
         }
       ]
     },
@@ -19266,6 +19024,31 @@
       ]
     },
     {
+      "module": "BlobFee",
+      "path": "solidity/test/utils/BlobFee.sol",
+      "declaration_count": 3,
+      "declarations": [
+        {
+          "kind": "abstract_contract",
+          "name": "BlobFee",
+          "line": 10,
+          "called": []
+        },
+        {
+          "kind": "function",
+          "name": "blobBaseFee",
+          "line": 12,
+          "called": []
+        },
+        {
+          "kind": "function",
+          "name": "_setBlobBaseFee",
+          "line": 17,
+          "called": []
+        }
+      ]
+    },
+    {
       "module": "BoldTestSupport",
       "path": "solidity/test/utils/BoldTestSupport.sol",
       "declaration_count": 3,
@@ -19384,6 +19167,212 @@
       ]
     },
     {
+      "module": "ClaimRunner",
+      "path": "solidity/test/utils/ClaimRunner.sol",
+      "declaration_count": 24,
+      "declarations": [
+        {
+          "kind": "abstract_contract",
+          "name": "ClaimRunner",
+          "line": 19,
+          "called": [
+            "CrossCheckFramework"
+          ]
+        },
+        {
+          "kind": "struct",
+          "name": "ClaimView",
+          "line": 20,
+          "called": []
+        },
+        {
+          "kind": "struct",
+          "name": "ChainView",
+          "line": 30,
+          "called": [
+            "ClaimView",
+            "closed",
+            "marker",
+            "reposted",
+            "slots"
+          ]
+        },
+        {
+          "kind": "struct",
+          "name": "ClaimStep",
+          "line": 42,
+          "called": [
+            "ChainView"
+          ]
+        },
+        {
+          "kind": "struct",
+          "name": "Run",
+          "line": 53,
+          "called": [
+            "ClaimStep"
+          ]
+        },
+        {
+          "kind": "struct",
+          "name": "Known",
+          "line": 59,
+          "called": [
+            "IKnomosisInbox",
+            "KnomosisClaimChain"
+          ]
+        },
+        {
+          "kind": "receive",
+          "name": "receive",
+          "line": 82,
+          "called": []
+        },
+        {
+          "kind": "function",
+          "name": "_deploy",
+          "line": 85,
+          "called": []
+        },
+        {
+          "kind": "function",
+          "name": "_toInbox",
+          "line": 88,
+          "called": [
+            "ClaimStep"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "_witness",
+          "line": 91,
+          "called": [
+            "ClaimStep"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "_replay",
+          "line": 94,
+          "called": [
+            "_skipWithReason",
+            "file"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "next",
+          "line": 112,
+          "called": [
+            "Run"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "run",
+          "line": 126,
+          "called": [
+            "ClaimStep",
+            "Run",
+            "_compare",
+            "_deploy",
+            "_send",
+            "_where"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "_where",
+          "line": 155,
+          "called": []
+        },
+        {
+          "kind": "function",
+          "name": "_send",
+          "line": 170,
+          "called": [
+            "ChainView",
+            "ClaimStep",
+            "_call",
+            "_claim",
+            "_keep",
+            "_open",
+            "_placeBefore",
+            "_tip",
+            "_toInbox",
+            "_witness"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "_call",
+          "line": 260,
+          "called": []
+        },
+        {
+          "kind": "function",
+          "name": "_tip",
+          "line": 264,
+          "called": []
+        },
+        {
+          "kind": "function",
+          "name": "_claim",
+          "line": 269,
+          "called": [
+            "_blobs",
+            "_call",
+            "_keep",
+            "_tip"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "_keep",
+          "line": 301,
+          "called": [
+            "Known"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "_blobs",
+          "line": 309,
+          "called": []
+        },
+        {
+          "kind": "function",
+          "name": "_open",
+          "line": 319,
+          "called": []
+        },
+        {
+          "kind": "function",
+          "name": "_placeBefore",
+          "line": 334,
+          "called": [
+            "slots"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "_compare",
+          "line": 351,
+          "called": [
+            "ChainView",
+            "ClaimView",
+            "_has"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "_has",
+          "line": 390,
+          "called": []
+        }
+      ]
+    },
+    {
       "module": "Deployer",
       "path": "solidity/test/utils/Deployer.sol",
       "declaration_count": 6,
@@ -19391,17 +19380,16 @@
         {
           "kind": "contract",
           "name": "Deployer",
-          "line": 27,
+          "line": 26,
           "called": []
         },
         {
           "kind": "struct",
           "name": "Deployment",
-          "line": 34,
+          "line": 33,
           "called": [
             "KnomosisBridge",
             "KnomosisDisputeVerifier",
-            "KnomosisIdentityRegistry",
             "KnomosisSequencerStake",
             "bridge"
           ]
@@ -19409,7 +19397,7 @@
         {
           "kind": "struct",
           "name": "DeployParams",
-          "line": 47,
+          "line": 45,
           "called": [
             "attestor",
             "challengerBond",
@@ -19422,7 +19410,7 @@
         {
           "kind": "function",
           "name": "deployAll",
-          "line": 72,
+          "line": 70,
           "called": [
             "DeployParams",
             "Deployment",
@@ -19437,7 +19425,7 @@
         {
           "kind": "function",
           "name": "deployAllParams",
-          "line": 109,
+          "line": 107,
           "called": [
             "DeployParams",
             "Deployment",
@@ -19447,14 +19435,13 @@
         {
           "kind": "function",
           "name": "_deployAll",
-          "line": 119,
+          "line": 117,
           "called": [
             "DeployParams",
             "Deployment",
             "FreeInbox",
             "KnomosisBridge",
             "KnomosisDisputeVerifier",
-            "KnomosisIdentityRegistry",
             "KnomosisSequencerStake",
             "bridge",
             "challengerBond",
@@ -20234,6 +20221,46 @@
       ]
     },
     {
+      "module": "SlotSigner",
+      "path": "solidity/test/utils/SlotSigner.sol",
+      "declaration_count": 5,
+      "declarations": [
+        {
+          "kind": "abstract_contract",
+          "name": "SlotSigner",
+          "line": 13,
+          "called": []
+        },
+        {
+          "kind": "function",
+          "name": "_elements",
+          "line": 15,
+          "called": []
+        },
+        {
+          "kind": "function",
+          "name": "_signSlot",
+          "line": 26,
+          "called": [
+            "_elements",
+            "_place"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "digest",
+          "line": 38,
+          "called": []
+        },
+        {
+          "kind": "function",
+          "name": "_place",
+          "line": 50,
+          "called": []
+        }
+      ]
+    },
+    {
       "module": "StepVMRootProbeHarness",
       "path": "solidity/test/utils/StepVMRootProbeHarness.sol",
       "declaration_count": 10,
@@ -20329,6 +20356,7 @@
             "Batch",
             "IKnomosisInbox",
             "START",
+            "_batches",
             "_slots",
             "hasBatch",
             "reposted"
@@ -20362,7 +20390,8 @@
           "name": "addBatch",
           "line": 28,
           "called": [
-            "Batch"
+            "Batch",
+            "_batches"
           ]
         },
         {
@@ -20379,7 +20408,8 @@
           "line": 37,
           "called": [
             "Batch",
-            "WrongRecord"
+            "WrongRecord",
+            "_batches"
           ]
         }
       ]

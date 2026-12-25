@@ -46,7 +46,7 @@ struct Header {
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 struct Entry {
     /// The Lean constructor name — the canonical §11A.5 event-type name the
-    /// gateway must render (e.g. `"balanceChanged"`, `"ammReservesReclaimed"`).
+    /// gateway must render (e.g. `"balanceChanged"`, `"reserveSwapExecuted"`).
     kind: String,
     /// The frozen constructor tag (`0..=32`).
     tag: u64,
@@ -163,7 +163,7 @@ fn gateway_renders_every_frozen_lean_event_type() {
         tags_seen.insert(e.tag);
     }
     // Every live frozen tag is exercised.
-    assert_eq!(tags_seen.len(), 24);
+    assert_eq!(tags_seen.len(), 23);
     assert_eq!(
         tags_seen.iter().max().map(|tag| tag + 1),
         Some(fx.header.known_tag_count)

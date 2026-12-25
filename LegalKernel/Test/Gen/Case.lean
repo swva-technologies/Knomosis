@@ -253,11 +253,7 @@ def genState : Gen ExtendedState := do
       pending := pending.insert w
         { resource := ← genResource, recipient := ← genEthAddress,
           amount := ← range 1 40, l2LogIndex := ← range 0 20, wdId := w }
-  let bridge : BridgeState :=
-    { consumed, pending, nextWdId,
-      boldCircuitClosed := ← chance 1 8,
-      ammDisabled := ← chance 1 4 }
-  pure { base, nonces, registry, bridge, localPolicies := policies, budgets,
+  pure { base, nonces, registry, bridge := { consumed, pending, nextWdId }, localPolicies := policies, budgets,
          governance := ← genGovernance }
 
 /-- What the runtime keeps true of every state and the commitment
@@ -296,11 +292,6 @@ def genActionOfKind (es : ExtendedState) (signer : ActorId) (kind : Nat) : Gen A
   | 5  => pure (.reward r a (← genAmountFor (Laws.maxAmount - 1 - bal r a)))
   | 6  => pure (.distributeOthers r a (← genAmountFor 10))
   | 7  => pure (.proportionalDilute r a (← genAmountFor 10))
-  | 12 => do
-      -- Usually a first-time registration, which is all conjunct 7 admits.
-      let fresh := actors.filter fun x => es.registry[x]?.isNone
-      let who ← weighted genActor [(6, pick b fresh), (2, genActor), (1, pure a)]
-      pure (.registerIdentity who (← genKey))
   | 13 => pure (.deposit r a (← genAmountFor (Laws.maxAmount - 1 - bal r a)) (← range 0 7))
   | 14 => pure (.withdraw r a (← genAmountFor (bal r a)) (← genEthAddress))
   | 15 => pure (.declareLocalPolicy (← genDeclaredPolicy))
@@ -334,12 +325,6 @@ def genActionOfKind (es : ExtendedState) (signer : ActorId) (kind : Nat) : Gen A
       let held := es.budgets.balance signer
       pure (.sellBudget (← weighted genSmall
         [(3, range 0 (min held 50)), (1, pure (min (held + 1) (256 ^ 8 - 1)))]))
-  | 24 => do
-      let reserve ← weighted genActor [(3, pure ammReserveActor), (1, genActor)]
-      let pool ← weighted genActor [(3, pure gasPoolActor), (1, genActor)]
-      let amount ← weighted (genAmountFor (bal r reserve))
-        [(3, pure (bal r reserve)), (1, genAmountFor (bal r reserve))]
-      pure (.reclaimAmmReserves r amount reserve pool)
   | _  => do
       let reserve ← weighted genActor
         [(6, pure ammReserveActor), (1, genActor), (2, pure (Governance.treasuryOf 1))]
@@ -440,21 +425,26 @@ structure GenCase where
 def GenCase.config (c : GenCase) : RuntimeConfig :=
   { verify := mockVerify, policy := c.table.toPolicy, deploymentId := genDeploymentId }
 
-/-- The signer a kind is usually submitted by: the bridge actor for the
-    bridge-only kinds (`Action.isBridgeOnly`), a user for budget
-    purchases and sales (now and then the pool, which they refuse) and for swaps, any actor otherwise. -/
+/-- The signer a kind is usually submitted by: the bridge's account for a
+    deposit, a user for budget purchases and sales (now and then the pool,
+    which they refuse) and for swaps, any actor otherwise. -/
 def preferredSigner (kind : Nat) : Gen ActorId :=
-  if kind ∈ [12, 13, 19, 24] then pure bridgeActor
+  if kind ∈ [13, 19] then pure bridgeActor
   else if kind ∈ [20, 32] then weighted (pick 4 (actors.drop 3))
     [(5, pick 4 (actors.drop 3)), (1, pure gasPoolActor)]
   else if kind = 25 then pick 4 (actors.drop 3)
   else genActor
 
-/-- What the signer of `st` agreed to; a queued action has no limits. -/
+/-- How L1's inbox records an action under an account: the bridge's holds the
+    deposits, and no caller has it. -/
+def inboxOrigin (account : ActorId) : Origin :=
+  if account = bridgeActor then .deposited else .queued
+
+/-- What the signer of `st` agreed to; what is not signed has no limits. -/
 def limitsOf (st : LedgerAction) : Limits :=
   match st.origin with
   | .signed _ _ _ limits => limits
-  | .queued              => {}
+  | .queued | .deposited => {}
 
 /-- What the signer of an action that costs `charge` in turn `turn` might agree
     to: usually that or more, sometimes one unit or one turn too few. -/
@@ -489,21 +479,16 @@ def genCase : Gen GenCase := do
     else if kind = 19 && (← chance 1 4) then
       let full ← pick gasPoolActor [gasPoolActor, ammReserveActor]
       pure { es with base := setBalance es.base 0 full (Laws.maxAmount - 1 - (← below 3)) }
-    -- A pool that is off, as a sweep of it needs.
-    else if kind = 24 && (← chance 1 2) then
-      pure { es with bridge := { es.bridge with ammDisabled := true } }
     else pure es
   let (signer, action) ← if kind ∈ [26, 27, 28, 29, 30, 31] then genRoomStep es (Governance.turnOf idx) kind
     else do pure (signer, ← genActionOfKind es signer kind)
-  -- Most swaps meet a pool that is on, with liquidity on both sides, and
-  -- a user who holds the input.
+  -- Most swaps meet a pool with liquidity on both sides, and a user who holds the input.
   let es ← match action with
     | .reserveSwap r toR user amountIn _ reserve => do
         if ← chance 3 4 then
           let base := setBalance es.base r reserve (← range AmmMath.minimumLiquidity 3000)
           let base := setBalance base toR reserve (← range AmmMath.minimumLiquidity 3000)
-          pure { es with base := setBalance base r user (max amountIn (getBalance es.base r user))
-                         bridge := { es.bridge with ammDisabled := false } }
+          pure { es with base := setBalance base r user (max amountIn (getBalance es.base r user)) }
         else pure es
     -- A budget with hardly any room left for the units.
     | .topUpActionBudget recipient units => do
@@ -528,7 +513,12 @@ def genCase : Gen GenCase := do
   let charge ← range 0 4
   let terms :=
     { charge, poster := ← genActor, pay := ← range 0 charge, relayed := ← chance 1 3 }
-  pure { es, st := { action, signer, origin := .signed nonce sig terms (← genLimits charge turn) }, idx
+  -- A deposit is nearly always one that L1 recorded.
+  let signed := Origin.signed nonce sig terms (← genLimits charge turn)
+  let origin ← if signer = bridgeActor ∧ kind ∈ [13, 19] then
+      weighted (pure .deposited) [(7, pure .deposited), (1, pure signed)]
+    else pure signed
+  pure { es, st := { action, signer, origin }, idx
          table := ← genCaseTable signer action }
 
 /-- The first `n` cases of the stream `seed` names. -/

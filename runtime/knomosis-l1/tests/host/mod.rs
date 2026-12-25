@@ -62,13 +62,16 @@ pub(crate) struct Node {
 }
 
 /// Start the host on a new log in `dir`, with its L1 socket in it too, as
-/// `l1.sock`.
-pub(crate) fn start(binary: &Path, dir: &Path) -> Node {
+/// `l1.sock`.  Signatures name the deployment.
+pub(crate) fn start(binary: &Path, dir: &Path, deployment: &[u8]) -> Node {
     let handler = HandlerConfig::default();
     let told = Arc::clone(&handler.peers);
     let kernel = PersistentKernel::start(
         KernelCommand::new(binary, dir.join("log")),
-        &KernelSettings::default(),
+        &KernelSettings {
+            deployment_id: (!deployment.is_empty()).then(|| hex::encode(deployment)),
+            ..KernelSettings::default()
+        },
         Arc::clone(&told),
     )
     .expect("kernel starts");
@@ -106,10 +109,10 @@ pub(crate) fn replace_key(account: u64, key: &[u8]) -> Vec<u8> {
 }
 
 /// `freezeResource 0`, which nothing but the signature and the budget can
-/// stop, signed by an account.
-pub(crate) fn freeze(key: &ActionKey, account: u64, nonce: u128) -> Vec<u8> {
+/// stop, signed by an account for a deployment.
+pub(crate) fn freeze(key: &ActionKey, account: u64, nonce: u128, deployment: &[u8]) -> Vec<u8> {
     let action = Action::FreezeResource { r: 0 };
-    let input = signing_input(&action, account, nonce, Limits::NONE, &[]).unwrap();
+    let input = signing_input(&action, account, nonce, Limits::NONE, deployment).unwrap();
     encode_signed_action(
         &action,
         account,

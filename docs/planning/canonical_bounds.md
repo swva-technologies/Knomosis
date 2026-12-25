@@ -49,7 +49,7 @@ top-up, budget gates), `Bridge/State.lean` (`markConsumed`,
 |---|---|---|---|---|
 | 1 | `base_amt` | Law | `Laws.AmountBounded` (`< maxAmount = 2^256`) on every crediting law; DISCHARGED by `FaultProof.canonicalBounds_base_amt_of_reachable` | closed |
 | 2 | `nonces_val` | Trace | Each step advances one nonce by one: `expectsNonce_le_of_reachableIn` (step-indexed, owed a witness by CB.5) | A19-canonical-bounds |
-| 3 | `registry_size` | Gate | `registeredKeyFits`: `registerIdentity` and `replaceKey` admit only a 33-byte compressed key, and `replaceKey` the empty one too (DA.6a), the check the genesis-key sidecar makes | A19-canonical-bounds |
+| 3 | `registry_size` | Gate | `registeredKeyFits`: `replaceKey` admits only a 33-byte compressed key or the empty one, the check the genesis-key sidecar makes | A19-canonical-bounds |
 | 4 | `lp_pol` | Gate | `declareLocalPolicy` requires `LocalPolicy.fieldsBounded` (through `Action.fieldsBounded`): at most 1,024 bytes encoded, and every count and field under its head; `capAmount`, a wei amount, rides the 33-byte amount head | A22-13 closed |
 | 5 | `bs_cons_id` | Gate | `Action.fieldsBounded` requires `depositId < 2^64` | A19-canonical-bounds |
 | 6 | `bs_cons_rec` | Law and gate | `resource` is a `UInt64`, so it is bounded by type.  `amount` is the credit of a `deposit`, bounded by the law (`AmountBounded`), or `userAmount + poolAmount` of a `depositWithFee`, whose sum `Action.fieldsBounded` keeps under `2^256` | A19-canonical-bounds |

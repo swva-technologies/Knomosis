@@ -125,7 +125,6 @@ def handWritten : List Json :=
   , mkEntry "reward:canonical" (.reward 1 8 12) 4 5
   , mkEntry "distributeOthers:canonical" (.distributeOthers 1 7 9) 4 6
   , mkEntry "proportionalDilute:canonical" (.proportionalDilute 1 7 21) 4 7
-  , mkEntry "registerIdentity:canonical" (.registerIdentity 9 samplePk) 1 0
   , mkEntry "deposit:canonical" (.deposit 0 7 1000 42) 1 11
   , mkEntry "withdraw:canonical" (.withdraw 0 7 500 sampleRecipientL1) 7 12
   , mkEntry "declareLocalPolicy:canonical"
@@ -133,14 +132,12 @@ def handWritten : List Json :=
   , mkEntry "revokeLocalPolicy:canonical" .revokeLocalPolicy 7 14
   , mkEntry "depositWithFee:canonical" (.depositWithFee 1 1000 500 42 25) 1 17
   , mkEntry "topUpActionBudget:canonical" (.topUpActionBudget 7 5) 7 18
-  , mkEntry "reclaimAmmReserves:canonical" (.reclaimAmmReserves 0 777 3 2) 1 22
   , mkEntry "reserveSwap:canonical" (.reserveSwap 0 1 7 1000 900 3) 7 23
     -- Boundary rows.
   , mkEntry "transfer:max-u64-ids-wide-amount"
       (.transfer (UInt64.ofNat maxU64) (UInt64.ofNat maxU64)
         (UInt64.ofNat maxU64) (2 ^ 128 - 1)) maxU64 maxU64
-  , mkEntry "registerIdentity:empty-key"
-      (.registerIdentity 3 ByteArray.empty) 3 0
+  , mkEntry "replaceKey:empty-key" (.replaceKey 3 ByteArray.empty) 3 0
   , mkEntry "reserveSwap:max-amounts"
       (.reserveSwap 1 0 (UInt64.ofNat maxU64) (2 ^ 200) (2 ^ 199) 3)
       maxU64 1

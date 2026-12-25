@@ -231,10 +231,8 @@ def apiPins : TestCase := {
   name := "API pins"
   body := do
     let _ : ∀ (R : InboxRules) (calls : List L1Call) (turns : Nat),
-        4 + calls.length < 2 ^ 64 →
-        QueuedByCallers ((L1Inbox.ofCalls R calls).actionList turns) ∧
-          (depositIds ((L1Inbox.ofCalls R calls).actionList turns)).Nodup :=
-      @L1Inbox.actionList_from_inbox
+        (depositIds ((L1Inbox.ofCalls R calls).actionList turns)).Nodup :=
+      @L1Inbox.actionList_deposits_nodup
     let _ : ∀ (R : InboxRules) (calls : List L1Call) (turn : Nat),
         ∀ e ∈ (L1Inbox.ofCalls R calls).turnList turn, e.2.terms.pay ≤ e.2.terms.charge :=
       @L1Inbox.poster_pay_le_charges

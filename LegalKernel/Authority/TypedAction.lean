@@ -123,7 +123,6 @@ def typeHead : Action → String
       uint256 amount,"
   | .proportionalDilute .. => "ProportionalDilute(uint64 resource,uint64 excluded,\
       uint256 amount,"
-  | .registerIdentity .. => "RegisterIdentity(uint64 actor,bytes key,"
   | .deposit .. => "Deposit(uint64 resource,uint64 recipient,uint256 amount,\
       uint64 depositId,"
   | .withdraw .. => "Withdraw(uint64 resource,uint64 sender,uint256 amount,\
@@ -133,8 +132,6 @@ def typeHead : Action → String
   | .depositWithFee .. => "DepositWithFee(uint64 recipient,uint256 userAmount,\
       uint256 poolAmount,uint64 depositId,uint256 seedAmount,"
   | .topUpActionBudget .. => "TopUpActionBudget(uint64 recipient,uint64 units,"
-  | .reclaimAmmReserves .. => "ReclaimAmmReserves(uint64 resource,uint256 amount,\
-      uint64 reserveActor,uint64 poolActor,"
   | .reserveSwap .. => "ReserveSwap(uint64 fromResource,uint64 toResource,uint64 actor,\
       uint256 amountIn,uint256 minAmountOut,uint64 reserveActor,"
   | .room a => roomTypeHead a
@@ -184,7 +181,7 @@ def typedFields : Action → List TypedField
   | .distributeOthers r to a | .proportionalDilute r to a =>
       [.word r.toNat, .word to.toNat, .word a]
   | .freezeResource r => [.word r.toNat]
-  | .replaceKey actor pk | .registerIdentity actor pk => [.word actor.toNat, .blob pk]
+  | .replaceKey actor pk => [.word actor.toNat, .blob pk]
   | .deposit r to a d => [.word r.toNat, .word to.toNat, .word a, .word d]
   | .withdraw r s a l1 => [.word r.toNat, .word s.toNat, .word a, .word l1.val]
   | .declareLocalPolicy p => [.blob ⟨(Encodable.encode (T := LocalPolicy) p).toArray⟩]
@@ -192,8 +189,6 @@ def typedFields : Action → List TypedField
   | .depositWithFee to u p d seed =>
       [.word to.toNat, .word u, .word p, .word d, .word seed]
   | .topUpActionBudget to units => [.word to.toNat, .word units]
-  | .reclaimAmmReserves r a reserve pool =>
-      [.word r.toNat, .word a, .word reserve.toNat, .word pool.toNat]
   | .reserveSwap f t user i m reserve =>
       [.word f.toNat, .word t.toNat, .word user.toNat, .word i, .word m, .word reserve.toNat]
   | .room a => roomTypedFields a

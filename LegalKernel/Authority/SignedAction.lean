@@ -88,7 +88,7 @@ structure SignedAction where
   limits : Limits
   deriving Repr, DecidableEq
 
-/-! ## LedgerAction: a signed action or a queued one -/
+/-! ## LedgerAction: a signed action, a queued one or a deposit -/
 
 /-- What an action from a batch costs its signer, and what of that goes to
     whoever posted it (`docs/planning/slot_price_design.md`).  L1's record of
@@ -138,7 +138,11 @@ inductive Origin where
       has paid on L1, so it costs no budget either.  Only the reader of
       the inbox makes one; nothing a user can submit decodes to it. -/
   | queued
-  deriving Repr
+  /-- L1's record of deposits.  The bridge holds the money already, so
+      nobody has to consent, and no policy can refuse the credit.  Only the
+      reader of the inbox makes one. -/
+  | deposited
+  deriving Repr, DecidableEq
 
 /-- An action the ledger may run: what it does, for whom, and why it may
     think that they want it. -/
@@ -149,7 +153,14 @@ structure LedgerAction where
   signer : ActorId
   /-- What stands for that account's consent. -/
   origin : Origin
-  deriving Repr
+  deriving Repr, DecidableEq
+
+/-- The L1 deposit that an action credits, if it is one that does. -/
+def LedgerAction.depositId? (st : LedgerAction) : Option Bridge.DepositId :=
+  match st.action with
+  | .deposit _ _ _ d => some d
+  | .depositWithFee _ _ _ d _ => some d
+  | _ => none
 
 /-- A signed action, as the ledger runs it under some terms. -/
 @[coe] def SignedAction.toLedger (st : SignedAction) (terms : Terms := {}) : LedgerAction :=
@@ -161,26 +172,26 @@ instance : Coe SignedAction LedgerAction := ⟨(·.toLedger)⟩
 def LedgerAction.terms (st : LedgerAction) : Terms :=
   match st.origin with
   | .signed _ _ terms _ => terms
-  | .queued             => {}
+  | .queued | .deposited => {}
 
 /-- The nonces after `st`: a signature has used one. -/
 def LedgerAction.useNonce (st : LedgerAction) (es : ExtendedState) : ExtendedState :=
   { es with nonces := match st.origin with
       | .signed .. => (advanceNonce es st.signer).nonces
-      | .queued    => es.nonces }
+      | .queued | .deposited => es.nonces }
 
 /-- The nonce `a` signs with next, after `st`. -/
 theorem LedgerAction.expectsNonce_useNonce (st : LedgerAction) (es : ExtendedState)
     (a : ActorId) :
     expectsNonce (st.useNonce es) a = match st.origin with
       | .signed .. => if st.signer = a then expectsNonce es a + 1 else expectsNonce es a
-      | .queued    => expectsNonce es a := by
+      | .queued | .deposited => expectsNonce es a := by
   unfold useNonce
   split
   · split
     · next h => subst h; exact expectsNonce_strict_mono es st.signer
     · next h => exact expectsNonce_advance_other es st.signer a h
-  · rfl
+  all_goals rfl
 
 /-! ## Admissible (§8.2 / WU 3.6)
 
@@ -233,9 +244,8 @@ proof). -/
     policy-derived predicate, so no `LocalPolicyClause` can ever
     block a policy-management action by construction.
 
-    Returns `Bool` (not `Prop`) for consistency with the existing
-    `Action.isBridgeOnly` classifier and to make the disjunction
-    branch in `localPolicyPermits` directly decidable. -/
+    Returns `Bool` (not `Prop`) so that the disjunction branch in
+    `localPolicyPermits` is directly decidable. -/
 def isMetaPolicyAction : Action → Bool
   | .declareLocalPolicy _ => true
   | .revokeLocalPolicy    => true
@@ -280,11 +290,11 @@ instance instDecidableLocalPolicyPermits
     A signature counts when it carries the next nonce and verifies under
     the key the registry holds.  An empty key is a disabled one: nothing
     verifies under it, whatever the verifier says.  A queued action's
-    consent is on L1. -/
+    consent is on L1, and a deposit needs none. -/
 def Authentic (verify : PublicKey → ByteArray → Signature → Bool) (deploymentId : ByteArray)
     (es : ExtendedState) (st : LedgerAction) : Prop :=
   match st.origin with
-  | .queued => True
+  | .queued | .deposited => True
   | .signed nonce sig _ limits =>
     nonce = expectsNonce es st.signer ∧
       ∃ pk, es.registry[st.signer]? = some pk ∧ pk.size ≠ 0 ∧
@@ -296,6 +306,7 @@ instance instDecidableAuthentic (verify : PublicKey → ByteArray → Signature 
     Decidable (Authentic verify d es st) := by
   unfold Authentic
   split
+  · exact inferInstance
   · exact inferInstance
   · next nonce sig _ limits _ =>
     refine @instDecidableAnd _ _ _ ?_
@@ -323,8 +334,8 @@ def AdmissibleWith
     (verify : PublicKey → ByteArray → Signature → Bool)
     (P : AuthorityPolicy) (deploymentId : ByteArray)
     (es : ExtendedState) (st : LedgerAction) : Prop :=
-  -- 2. Authorisation predicate.
-  P.authorized st.signer st.action ∧
+  -- 2. Authorisation predicate.  A deposit is past refusing.
+  (st.origin ≠ .deposited → P.authorized st.signer st.action) ∧
   -- 1 + 3 + 4. The signer's consent.
   Authentic verify deploymentId es st ∧
   -- 5. The precondition of the law the action runs (KR.2: the same
@@ -336,7 +347,7 @@ def AdmissibleWith
   --    declared policy (defaulting to empty, which is vacuously
   --    permissive).  See `localPolicyPermits` and §6.2 of the
   --    actor-scoped policies plan.
-  localPolicyPermits es st.signer st.action
+  (st.origin ≠ .deposited → localPolicyPermits es st.signer st.action)
 
 /-- `AdmissibleWith` is **decidable** — and genuinely computable.  Every
     conjunct is decidable by an existing instance; the only non-routine
@@ -390,7 +401,7 @@ whole `∧` chain. -/
 theorem admissible_authorized
     {P : AuthorityPolicy} {es : ExtendedState} {st : LedgerAction}
     (h : Admissible P es st) :
-    P.authorized st.signer st.action := by
+    st.origin ≠ .deposited → P.authorized st.signer st.action := by
   obtain ⟨hAuth, _, _, _⟩ := h
   exact hAuth
 
@@ -412,7 +423,7 @@ theorem admissible_pre
 theorem admissible_localPolicy
     {P : AuthorityPolicy} {es : ExtendedState} {st : LedgerAction}
     (h : Admissible P es st) :
-    localPolicyPermits es st.signer st.action := by
+    st.origin ≠ .deposited → localPolicyPermits es st.signer st.action := by
   obtain ⟨_, _, _, hLP⟩ := h
   exact hLP
 
@@ -423,7 +434,7 @@ theorem admissibleWith_localPolicy
     {P : AuthorityPolicy} {d : ByteArray}
     {es : ExtendedState} {st : LedgerAction}
     (h : AdmissibleWith verify P d es st) :
-    localPolicyPermits es st.signer st.action := by
+    st.origin ≠ .deposited → localPolicyPermits es st.signer st.action := by
   obtain ⟨_, _, _, hLP⟩ := h
   exact hLP
 
@@ -437,9 +448,8 @@ that `apply_admissible` invokes after the kernel-level state advance. -/
 
 /-- Action-specific authority-layer effects.  For most actions, this
     is the identity (the kernel-level `apply_impl` is the entire
-    effect).  For `replaceKey actor newKey` and the
-    Workstream-B `registerIdentity actor pk`, the registry is
-    updated to insert `actor → newKey/pk`.
+    effect).  For `replaceKey actor newKey`, the registry is updated to
+    insert `actor → newKey`.
 
     The Genesis Plan §8.2 spec does not specify this hook (because
     its sketch put the registry in `AuthorityPolicy`, not
@@ -447,20 +457,11 @@ that `apply_admissible` invokes after the kernel-level state advance. -/
     `ExtendedState` so `replaceKey` can mutate it; this function
     encapsulates that mutation.
 
-    Workstream B (Ethereum integration §6.3) introduces
-    `registerIdentity` for first-time L1-derived identity events.
-    Its registry semantics is the same `kr.insert actor key`
-    operation that `replaceKey` uses; the distinction lives at the
-    `Action` (and `AuthorityPolicy`) layer, where deployments can
-    grant the bridge actor `registerIdentity` permission without
-    granting general `replaceKey` permission.
-
     Future authority actions (e.g. `revokeKey`, `delegateAuthority`)
     would extend this function with new branches; `apply_admissible`
     is unchanged. -/
 def applyActionToRegistry (kr : KeyRegistry) : Action → KeyRegistry
   | .replaceKey actor newKey       => kr.insert actor newKey
-  | .registerIdentity actor pk     => kr.insert actor pk
   -- Workstream-LX (LX.19): codegen-managed Lex
   -- `applyActionToRegistry` arms land between the fence markers
   -- below, *before* the named identity arms.  Empty in M1.  M2 allows
@@ -471,7 +472,7 @@ def applyActionToRegistry (kr : KeyRegistry) : Action → KeyRegistry
   -- Every other constructor, by name: a new `Action` must decide.
   | .transfer .. | .mint .. | .burn .. | .freezeResource .. | .reward ..
   | .distributeOthers .. | .proportionalDilute .. | .deposit .. | .withdraw ..
-  | .depositWithFee .. | .topUpActionBudget .. | .sellBudget .. | .reclaimAmmReserves ..
+  | .depositWithFee .. | .topUpActionBudget .. | .sellBudget ..
   | .reserveSwap .. | .room .. | .declareLocalPolicy .. | .revokeLocalPolicy => kr
 
 /-! ## Authority-layer local-policy update (Workstream LP / LP.5)
@@ -508,8 +509,8 @@ def applyActionToLocalPolicies
   -- Every other constructor, by name: a new `Action` must decide.
   | .transfer .. | .mint .. | .burn .. | .freezeResource .. | .reward ..
   | .distributeOthers .. | .proportionalDilute .. | .deposit .. | .withdraw ..
-  | .depositWithFee .. | .topUpActionBudget .. | .sellBudget .. | .reclaimAmmReserves ..
-  | .reserveSwap .. | .room .. | .replaceKey .. | .registerIdentity .. => lp
+  | .depositWithFee .. | .topUpActionBudget .. | .sellBudget ..
+  | .reserveSwap .. | .room .. | .replaceKey .. => lp
 
 /-! ## apply_admissible (§8.2 / WU 3.7)
 
@@ -648,7 +649,7 @@ theorem expectsNonce_after_apply_admissible_other
   rw [LedgerAction.expectsNonce_useNonce]
   split
   · exact if_neg hne
-  · rfl
+  all_goals rfl
 
 /-! ## Cross-actor independence
 
@@ -690,22 +691,14 @@ theorem replaceKey_updates_registry
 /-- After applying any registry-non-mutating action via
     `apply_admissible`, the registry is unchanged from the pre-
     application state.  A type-level statement that the kernel-
-    facing registry-mutation surface consists exactly of `replaceKey`
-    and (Workstream B) `registerIdentity`; every other action
-    preserves the registry.
-
-    The `hneReplace` hypothesis excludes `replaceKey`; the
-    `hneRegister` hypothesis excludes `registerIdentity`.  Both
-    must hold simultaneously for the conclusion to follow. -/
-theorem non_registry_mutating_preserves_registry
+    facing registry-mutation surface consists exactly of `replaceKey`. -/
+theorem non_replaceKey_preserves_registry
     (P : AuthorityPolicy) (es : ExtendedState)
     (st : LedgerAction) (h : Admissible P es st)
-    (hneReplace : ∀ actor newKey, st.action ≠ .replaceKey actor newKey)
-    (hneRegister : ∀ actor pk, st.action ≠ .registerIdentity actor pk) :
+    (hneReplace : ∀ actor newKey, st.action ≠ .replaceKey actor newKey) :
     (apply_admissible P es st h).registry = es.registry := by
   unfold apply_admissible apply_admissible_with applyActionToRegistry
-  -- The action is neither a `replaceKey` nor a `registerIdentity`,
-  -- so `applyActionToRegistry` returns the registry unchanged.  Since
+  -- The action is not a `replaceKey`, so `applyActionToRegistry` returns the registry unchanged.  Since
   -- `advanceNonce` and the `base` update don't touch the registry,
   -- the result is `es.registry`.
   cases hact : st.action with
@@ -717,7 +710,6 @@ theorem non_registry_mutating_preserves_registry
   | reward _ _ _                  => rfl
   | distributeOthers _ _ _        => rfl
   | proportionalDilute _ _ _      => rfl
-  | registerIdentity actor pk     => exact absurd hact (hneRegister actor pk)
   | deposit _ _ _ _               => rfl
   | withdraw _ _ _ _              => rfl
   | declareLocalPolicy _          => rfl
@@ -725,30 +717,15 @@ theorem non_registry_mutating_preserves_registry
   | depositWithFee _ _ _ _ _  => rfl
   | topUpActionBudget _ _     => rfl
   | sellBudget _              => rfl
-  | reclaimAmmReserves _ _ _ _    => rfl
   | reserveSwap _ _ _ _ _ _       => rfl
   | room _                        => rfl
   -- Workstream-LX (LX.19): codegen-managed Lex
-  -- `non_registry_mutating_preserves_registry` proof arms land
+  -- `non_replaceKey_preserves_registry` proof arms land
   -- between the fence markers below.  Each Lex law that compiles
-  -- to a non-replaceKey / non-registerIdentity action emits an
+  -- to a non-replaceKey action emits an
   -- `rfl`-shaped arm.  Empty in M1.
   -- BEGIN LEX-GENERATED (do not edit by hand)
   -- END LEX-GENERATED
-
-/-- Backward-compatibility alias for the pre-Workstream-B name
-    `non_replaceKey_preserves_registry`.  Now that `registerIdentity`
-    also mutates the registry (Workstream B.3), the lemma's content
-    name is `non_registry_mutating_preserves_registry`; the legacy
-    name is preserved as an alias so existing test signatures continue
-    to elaborate. -/
-theorem non_replaceKey_preserves_registry
-    (P : AuthorityPolicy) (es : ExtendedState)
-    (st : LedgerAction) (h : Admissible P es st)
-    (hneReplace : ∀ actor newKey, st.action ≠ .replaceKey actor newKey)
-    (hneRegister : ∀ actor pk, st.action ≠ .registerIdentity actor pk) :
-    (apply_admissible P es st h).registry = es.registry :=
-  non_registry_mutating_preserves_registry P es st h hneReplace hneRegister
 
 /-- After applying a `replaceKey actor₁ newKey` action via
     `apply_admissible`, *other* actors' registry entries are
@@ -763,44 +740,6 @@ theorem replaceKey_other_actor_untouched
       = es.registry[actor₂]? := by
   unfold apply_admissible apply_admissible_with applyActionToRegistry
   show ((advanceNonce { es with base := _ } signer).registry.insert actor₁ newKey)[actor₂]?
-    = es.registry[actor₂]?
-  rw [RBMap.find?_insert_other _ actor₁ actor₂ _ hne]
-  rfl
-
-/-! ## Authority-layer registry update for `registerIdentity` (Workstream B) -/
-
-/-- Workstream B.3 / §6.3 — after applying a `registerIdentity actor
-    pk` action via `apply_admissible`, the registry has
-    `actor → pk`.  The type-level statement that identity
-    registration actually inserts the new key.  Mirrors
-    `replaceKey_updates_registry`. -/
-theorem registerIdentity_updates_registry
-    (P : AuthorityPolicy) (es : ExtendedState)
-    (actor : ActorId) (pk : PublicKey)
-    (signer : ActorId) (origin : Origin)
-    (h : Admissible P es ⟨.registerIdentity actor pk, signer, origin⟩) :
-    (apply_admissible P es ⟨.registerIdentity actor pk, signer, origin⟩ h).registry[actor]?
-      = some pk := by
-  unfold apply_admissible apply_admissible_with applyActionToRegistry
-  show ((advanceNonce { es with base := _ } signer).registry.insert actor pk)[actor]?
-    = some pk
-  exact RBMap.find?_insert_self _ actor pk
-
-/-- After applying a `registerIdentity actor₁ pk` action via
-    `apply_admissible`, *other* actors' registry entries are
-    unchanged.  Cross-actor independence at the registry level for
-    Workstream B's identity-registration flow.  Mirrors
-    `replaceKey_other_actor_untouched`. -/
-theorem registerIdentity_other_actor_untouched
-    (P : AuthorityPolicy) (es : ExtendedState)
-    (actor₁ : ActorId) (pk : PublicKey)
-    (signer : ActorId) (origin : Origin)
-    (h : Admissible P es ⟨.registerIdentity actor₁ pk, signer, origin⟩)
-    (actor₂ : ActorId) (hne : actor₁ ≠ actor₂) :
-    (apply_admissible P es ⟨.registerIdentity actor₁ pk, signer, origin⟩ h).registry[actor₂]?
-      = es.registry[actor₂]? := by
-  unfold apply_admissible apply_admissible_with applyActionToRegistry
-  show ((advanceNonce { es with base := _ } signer).registry.insert actor₁ pk)[actor₂]?
     = es.registry[actor₂]?
   rw [RBMap.find?_insert_other _ actor₁ actor₂ _ hne]
   rfl
@@ -933,7 +872,6 @@ theorem non_meta_preserves_localPolicies
   | reward _ _ _                  => rfl
   | distributeOthers _ _ _        => rfl
   | proportionalDilute _ _ _      => rfl
-  | registerIdentity _ _          => rfl
   | deposit _ _ _ _               => rfl
   | withdraw _ _ _ _              => rfl
   | declareLocalPolicy p          => exact absurd hact (hneDeclare p)
@@ -941,7 +879,6 @@ theorem non_meta_preserves_localPolicies
   | depositWithFee _ _ _ _ _  => rfl
   | topUpActionBudget _ _     => rfl
   | sellBudget _              => rfl
-  | reclaimAmmReserves _ _ _ _    => rfl
   | reserveSwap _ _ _ _ _ _       => rfl
   | room _                        => rfl
 
@@ -968,7 +905,6 @@ theorem localPolicies_other_actor_untouched
   | reward _ _ _                  => rfl
   | distributeOthers _ _ _        => rfl
   | proportionalDilute _ _ _      => rfl
-  | registerIdentity _ _          => rfl
   | deposit _ _ _ _               => rfl
   | withdraw _ _ _ _              => rfl
   | declareLocalPolicy policy     =>
@@ -982,7 +918,6 @@ theorem localPolicies_other_actor_untouched
   | depositWithFee _ _ _ _ _  => rfl
   | topUpActionBudget _ _     => rfl
   | sellBudget _              => rfl
-  | reclaimAmmReserves _ _ _ _    => rfl
   | reserveSwap _ _ _ _ _ _       => rfl
   | room _                        => rfl
 
@@ -1007,9 +942,9 @@ registry unchanged.
 Indexed by `Action`, not `Transition`.  `applyActionToRegistry`
 dispatches on `Action`; multiple `Action` constructors compile to
 definitionally-equal `Transition` values (e.g. `replaceKey`,
-`registerIdentity`, `declareLocalPolicy`, `revokeLocalPolicy` all
-compile to `Laws.freezeResource 0`); among those, `replaceKey` and
-`registerIdentity` mutate the registry while the others do not.
+`declareLocalPolicy`, `revokeLocalPolicy` all compile to
+`Laws.freezeResource 0`); among those, only `replaceKey` mutates the
+registry.
 A typeclass on `Transition` could not distinguish them; the
 `Action`-indexed form can.
 
@@ -1024,10 +959,9 @@ surface. -/
 /-- `RegistryPreserving a` — applying `a`'s authority-layer effect
     leaves the `KeyRegistry` unchanged pointwise.  Trivial for
     every `Action` constructor that does NOT mutate the registry —
-    i.e. all but `replaceKey` and `registerIdentity`.
+    i.e. all but `replaceKey`.
 
-    `replaceKey` and `registerIdentity` are deliberately *not*
-    instances (they would be false): `applyActionToRegistry kr
+    `replaceKey` is deliberately *not* an instance (it would be false): `applyActionToRegistry kr
     (.replaceKey actor newKey) = kr.insert actor newKey`, which is
     not pointwise-equal to `kr` in general.  Lean's `inferInstance`
     fails for these by construction, serving as the negative
@@ -1044,7 +978,7 @@ One instance per kernel-built-in `Action` constructor that does
 NOT mutate the registry — every constructor except the two
 registry-mutating ones.  Each reduces to `rfl` via the catch-all
 `_ => kr` branch of `applyActionToRegistry`.  The two deliberate
-absences (`replaceKey`, `registerIdentity`) make Lean's
+absence (`replaceKey`) makes Lean's
 `inferInstance` fail for those constructors; downstream callers
 needing "this action preserves the registry" automatically
 discover the exclusion. -/
@@ -1131,13 +1065,6 @@ instance topUpActionBudget_registryPreserving (recipient : ActorId) (units : Nat
 /-- `sellBudget` preserves the registry. -/
 @[api] instance sellBudget_registryPreserving (units : Nat) :
     RegistryPreserving (.sellBudget units) where
-  preserves := fun _ => rfl
-
-/-- Workstream GP (GP.11.10): `reclaimAmmReserves` preserves the
-    registry.  The reserve sweep moves balances only. -/
-instance reclaimAmmReserves_registryPreserving
-    (r : ResourceId) (amount : Amount) (reserveActor poolActor : ActorId) :
-    RegistryPreserving (.reclaimAmmReserves r amount reserveActor poolActor) where
   preserves := fun _ => rfl
 
 /-- Workstream SB: `reserveSwap` preserves the registry.  All four

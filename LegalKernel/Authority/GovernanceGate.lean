@@ -35,18 +35,17 @@ def Action.debits (action : Action) (signer : ActorId) : List (ResourceId × Act
   | .transfer r sender _ _ | .withdraw r sender _ _ | .burn r sender _ => [(r, sender)]
   | .topUpActionBudget _ _ => [(0, signer)]
   | .sellBudget _ => [(0, Bridge.gasPoolActor)]
-  | .reclaimAmmReserves r _ reserveActor _ => [(r, reserveActor)]
   | .reserveSwap r toR user _ _ reserveActor => [(r, user), (toR, reserveActor)]
   | .room a => (a.payment?.map fun (r, treasury, _, _) => (r, treasury)).toList
   -- Every other constructor, by name: a new `Action` must decide.
   | .mint .. | .reward .. | .distributeOthers .. | .proportionalDilute .. | .deposit ..
-  | .depositWithFee .. | .freezeResource .. | .replaceKey .. | .registerIdentity ..
+  | .depositWithFee .. | .freezeResource .. | .replaceKey ..
   | .declareLocalPolicy .. | .revokeLocalPolicy => []
 
 /-- The accounts an action takes money from, or writes the key of. -/
 def Action.controls (action : Action) (signer : ActorId) : List ActorId :=
   match action with
-  | .replaceKey actor _ | .registerIdentity actor _ => [actor]
+  | .replaceKey actor _ => [actor]
   | _ => (action.debits signer).map Prod.snd
 
 /-- **The rooms after one action**, taken in turn `now`; `none` where a

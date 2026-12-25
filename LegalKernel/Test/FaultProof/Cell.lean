@@ -31,11 +31,11 @@ namespace LegalKernel.Test.FaultProof.Cell
 
 /-- Tests for the cell-proof shape primitives. -/
 def tests : List TestCase :=
-  [ { name := "CellTag.kindIndex pins every tag index in [0, 14]"
+  [ { name := "CellTag.kindIndex pins every tag index"
     , body := do
         -- 0–6 are FROZEN: they are mirrored in the Solidity `CellKind`
         -- enum and pinned by the cross-stack corpus, so a reorder here
-        -- is a consensus split.  7–14 append to them.  Every
+        -- is a consensus split.  The rest append to them.  Every
         -- constructor is listed, so a new tag added without a decision
         -- about its index fails this test rather than drifting.
         assertEq (expected := 0) (actual := (CellTag.balance 1 2).kindIndex) "balance"
@@ -45,17 +45,8 @@ def tests : List TestCase :=
         assertEq (expected := 4) (actual := (CellTag.bridgeConsumed 100).kindIndex) "bridgeConsumed"
         assertEq (expected := 5) (actual := (CellTag.bridgePending 50).kindIndex) "bridgePending"
         assertEq (expected := 6) (actual := CellTag.bridgeNextWdId.kindIndex) "bridgeNextWdId"
-        -- Kinds 7/8 are the RETIRED book-mirror cells — permanent
-        -- holes; the neighbouring pins (6 above, 9 below) guard them.
-        assertEq (expected := 9) (actual := CellTag.bridgeBoldCircuitClosed.kindIndex)
-          "bridgeBoldCircuitClosed"
-        assertEq (expected := 10) (actual := CellTag.bridgeBoldTvlCap.kindIndex)
-          "bridgeBoldTvlCap"
-        assertEq (expected := 11)
-          (actual := CellTag.bridgeBoldTotalLockedValue.kindIndex)
-          "bridgeBoldTotalLockedValue"
-        assertEq (expected := 12) (actual := CellTag.bridgeAmmDisabled.kindIndex)
-          "bridgeAmmDisabled"
+        -- Kinds 7 to 12 and 14 are retired; the neighbouring pins guard
+        -- the holes.
         assertEq (expected := 13) (actual := (CellTag.budget 5).kindIndex)
           "budget"
         assertEq (expected := 15) (actual := (CellTag.room 5).kindIndex) "room"
@@ -109,9 +100,7 @@ def tests : List TestCase :=
         let cases : List (CellTag × ByteArray) :=
           [ (.balance 1 7, amt9)
           , (.nonce 7, nat9)
-          , (.bridgeNextWdId, nat9)
-          , (.bridgeBoldTvlCap, amt9)
-          , (.bridgeBoldTotalLockedValue, amt9) ]
+          , (.bridgeNextWdId, nat9) ]
         for (t, v) in cases do
           assertEq (expected := v.toList)
             (actual := (getCellValue (setCell es t v) t).toList)
@@ -148,7 +137,7 @@ def tests : List TestCase :=
         let others : List CellTag :=
           [ .balance 1 8, .balance 2 7, .nonce 7, .registry 7, .localPolicy 7
           , .bridgeConsumed 3, .bridgePending 4, .bridgeNextWdId
-          , .bridgeBoldTvlCap, .bridgeAmmDisabled, .budget 7
+          , .budget 7
           , .room 1, .role 1 7, .proposal 1 7, .vote 1 7 7 ]
         for t in others do
           assertEq (expected := (getCellValue es t).toList)
@@ -182,8 +171,6 @@ def tests : List TestCase :=
           , .nonce 5, .registry 5, .localPolicy 5, .budget 5
           , .bridgeConsumed 9, .bridgePending 9
           , .bridgeNextWdId
-          , .bridgeBoldCircuitClosed, .bridgeBoldTvlCap
-          , .bridgeBoldTotalLockedValue, .bridgeAmmDisabled
           , .room 5, .role 5 6, .role 6 5, .proposal 5 6, .proposal 6 5
           , .vote 5 6 7, .vote 5 7 6, .vote 6 5 7 ]
         for t in tags do
@@ -234,7 +221,7 @@ def tests : List TestCase :=
         -- `flatKey` is the single source of truth the JSON formatter
         -- and the fixture writer both consume; this pins that it
         -- really is the composition of the two projections.
-        for t in [CellTag.balance 3 4, .budget 9, .bridgeAmmDisabled,
+        for t in [CellTag.balance 3 4, .budget 9, .bridgeNextWdId,
                   .bridgeConsumed 77] do
           let (k, a, b) := t.flatKey
           assertEq (expected := t.kindIndex) (actual := k) "kind agrees"

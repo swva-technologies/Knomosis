@@ -30,6 +30,7 @@ import LegalKernel.Runtime.ReplayProtection
 import LegalKernel.Bridge.PolicyTables
 import LegalKernel.Bridge.Inbox
 import LegalKernel.Runtime.QueuedAction
+import LegalKernel.Runtime.KeyOwner
 import LegalKernel.Runtime.L1Deposits
 import LegalKernel.Runtime.PosterPay
 import LegalKernel.Runtime.SignedLimits
@@ -346,11 +347,11 @@ def binaryCfg : Runtime.RuntimeConfig :=
   { verify := fun _ _ _ => true, policy := binaryTable.toPolicy, deploymentId := ByteArray.empty }
 
 /-- Actor `7` holds 1000 wei and 10 budget units, which the pool holds the
-    ETH for; it and the bridge are registered. -/
+    ETH for, and a key. -/
 def witnessGenesis : ExtendedState :=
   { base := setBalance (setBalance genesisState 0 7 1000) 0 gasPoolActor (10 * weiPerBudgetUnit)
   , nonces := NonceState.empty
-  , registry := (KeyRegistry.empty.register bridgeActor witnessKey).register 7 witnessKey
+  , registry := KeyRegistry.empty.register 7 witnessKey
   , budgets := BudgetState.empty.credit 7 10 }
 
 /-- What the actions below cost: 2 units, of which actor `8`, who posts
@@ -394,8 +395,6 @@ theorem witnessGenesisCanonical : ExtendedState.CanonicalBounds witnessGenesis w
   bs_pend_id := by decide
   bs_pend_wd := by decide
   bs_nxt := by decide
-  bs_tvlCap := by decide
-  bs_totalLocked := by decide
   budget_val := BudgetState.balance_lt (by decide) (by decide)
   gov_room := by decide
   gov_effect := by decide
@@ -437,20 +436,20 @@ theorem stateCellsWellFormed_of_runtimeReachable_witness :
 def replayWitnessLog : List (Nat × LedgerAction) :=
   [(0, witnessSend 100 0), (1, witnessSend 100 0), (2, witnessSend 50 1), (3, witnessSend 25 2)]
 
-/-- One deposit submitted twice, the second time re-signed as a
-    `depositWithFee` with the same id, then two fresh deposits. -/
+/-- One deposit submitted twice, the second time as a `depositWithFee`
+    with the same id, then two fresh deposits. -/
 def depositReplayWitnessLog : List (Nat × LedgerAction) :=
-  [ (0, { action := .deposit 0 7 5 70, signer := bridgeActor, origin := .signed 0 default }),
-    (1, { action := .depositWithFee 7 5 0 70 0, signer := bridgeActor, origin := .signed 1 default }),
-    (2, { action := .deposit 0 7 5 71, signer := bridgeActor, origin := .signed 1 default }),
-    (3, { action := .deposit 0 7 5 72, signer := bridgeActor, origin := .signed 2 default }) ]
+  [ (0, { action := .deposit 0 7 5 70, signer := bridgeActor, origin := .deposited }),
+    (1, { action := .depositWithFee 7 5 0 70 0, signer := bridgeActor, origin := .deposited }),
+    (2, { action := .deposit 0 7 5 71, signer := bridgeActor, origin := .deposited }),
+    (3, { action := .deposit 0 7 5 72, signer := bridgeActor, origin := .deposited }) ]
 
 /-- The repeated transfer, folded from `witnessGenesis`. -/
 @[witness_for Runtime.nonce_never_reused]
 theorem nonce_never_reused_witness : witness_type% Runtime.nonce_never_reused :=
   ⟨binaryCfg, ⟨0, witnessGenesis⟩, replayWitnessLog, trivial⟩
 
-/-- The re-signed deposit, folded from `witnessGenesis`. -/
+/-- The repeated deposit, folded from `witnessGenesis`. -/
 @[witness_for Runtime.deposit_never_reapplied]
 theorem deposit_never_reapplied_witness : witness_type% Runtime.deposit_never_reapplied :=
   ⟨binaryCfg, ⟨0, witnessGenesis⟩, depositReplayWitnessLog, trivial⟩
@@ -579,6 +578,22 @@ theorem disabled_key_never_signs_witness : witness_type% Runtime.disabled_key_ne
     { action := .revokeLocalPolicy, signer := 7, nonce := 0, sig := default, limits := {} }, witnessTerms, .empty,
     by decide, rfl, trivial⟩
 
+/-! ## AD.8: whose key it is -/
+
+/-- Account `7`, which has no key, queues its first. -/
+theorem firstKey_runs : ∃ es', Runtime.runtimeStep binaryCfg
+    { witnessGenesis with registry := KeyRegistry.empty } 0
+    ⟨.replaceKey 7 ⟨Array.replicate 33 2⟩, 7, .queued⟩ = .ok es' ∧
+      es'.registry[(7 : ActorId)]? ≠ (KeyRegistry.empty)[(7 : ActorId)]? := by
+  refine ⟨_, rfl, ?_⟩
+  decide
+
+/-- Account `7`'s first key. -/
+@[witness_for Runtime.key_changes_only_by_owner]
+theorem key_changes_only_by_owner_witness : witness_type% Runtime.key_changes_only_by_owner :=
+  let ⟨es', h, h_key⟩ := firstKey_runs
+  ⟨binaryCfg, Runtime.keysOwnerBound_binaryTable, _, es', 0, _, h, 7, h_key, trivial⟩
+
 /-! ## SQ: a signer's limits -/
 
 /-- Actor `7` agrees to pay up to 3 units, up to turn 4. -/
@@ -636,34 +651,26 @@ theorem l1WitnessRecord_accepted : Runtime.BridgeAccepts bridgedResources l1Witn
 /-- Actor `7` has a key and a budget, and nobody has any money. -/
 theorem l1Witness_deployment : Runtime.DepositsFromL1 binaryCfg
     binaryTable bridgedResources nonceWitnessGenesis :=
-  Runtime.depositsFromL1_binaryTable rfl
+  ⟨rfl, binaryTable_bridgeBacked,
     ⟨fun k hk => by simp [nonceWitnessGenesis, ExtendedState.empty, BridgeState.empty] at hk,
-      by intro r _; rfl⟩ rfl rfl rfl
+      by intro r _; rfl⟩, rfl⟩
 
 /-- The entries. -/
 def l1WitnessList : List (Nat × Runtime.ListEntry) :=
   [(0, .queued 7 .revokeLocalPolicy), (1, .deposit 1), (2, .deposit 0), (3, .deposit 2)]
-
-/-- None of them speaks for the bridge. -/
-theorem l1WitnessList_callers : Runtime.QueuedByCallers l1WitnessList := by
-  intro idx account action h
-  simp only [l1WitnessList, List.mem_cons, Prod.mk.injEq, List.not_mem_nil, or_false,
-    Runtime.ListEntry.queued.injEq, reduceCtorEq, and_false] at h
-  obtain ⟨_, rfl, _⟩ := h
-  decide
 
 /-- The books after the list hold deposit 1. -/
 @[witness_for Runtime.only_recorded_deposits_credited]
 theorem only_recorded_deposits_credited_witness :
     witness_type% Runtime.only_recorded_deposits_credited :=
   ⟨binaryCfg, _, _, _, l1WitnessRecord, l1WitnessList, l1Witness_deployment,
-    l1WitnessRecord_accepted, l1WitnessList_callers, 1, ⟨0, 5000000100⟩, rfl, trivial⟩
+    l1WitnessRecord_accepted, 1, ⟨0, 5000000100⟩, rfl, trivial⟩
 
 /-- The deposit that buys budget, first of the three. -/
 @[witness_for Runtime.deposit_always_applies]
 theorem deposit_always_applies_witness : witness_type% Runtime.deposit_always_applies :=
   ⟨binaryCfg, _, _, _, l1WitnessRecord, l1WitnessList, l1Witness_deployment,
-    l1WitnessRecord_accepted, l1WitnessList_callers, by decide,
+    l1WitnessRecord_accepted, by decide,
     l1WitnessList.take 1, l1WitnessList.drop 2, 1, 1, ⟨7, 0, 100, 5000000000, 1000000000⟩,
     rfl, rfl, by decide +kernel, trivial⟩
 

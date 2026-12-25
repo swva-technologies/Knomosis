@@ -11,11 +11,11 @@ import {KnomosisStepVMRoot} from "src/contracts/KnomosisStepVMRoot.sol";
 import {IKnomosisInbox} from "src/interfaces/IKnomosisInbox.sol";
 import {CBEEncode} from "src/lib/CBEEncode.sol";
 import {PolicyTableDecode} from "src/lib/PolicyTableDecode.sol";
-import {SignInput} from "src/lib/SignInput.sol";
 import {SlotReader} from "src/lib/SlotReader.sol";
 import {StepWrites} from "src/lib/StepWrites.sol";
 import {CalldataActionSource} from "./BlobActionSource.t.sol";
 import {CrossCheckFramework} from "./CrossCheck/Framework.t.sol";
+import {SlotSigner} from "./utils/SlotSigner.sol";
 import {TestInbox} from "./utils/TestInbox.sol";
 
 /// @title RefutedSegmentsTest
@@ -24,7 +24,7 @@ import {TestInbox} from "./utils/TestInbox.sol";
 ///         segments of `LegalKernel/Test/Gen/Segments.lean`.
 /// @dev    Lean writes a mark for a signature that counts, and this test
 ///         signs in its place, with the nonce and the key of the cells.
-contract RefutedSegmentsTest is CrossCheckFramework {
+contract RefutedSegmentsTest is CrossCheckFramework, SlotSigner {
     /// @notice A batch: nothing (0), slots of a blob that a turn's holder
     ///         posted (1) or somebody relayed (3), or an action from the queue
     ///         or a deposit (2).
@@ -198,13 +198,12 @@ contract RefutedSegmentsTest is CrossCheckFramework {
                 slot = p.end;
                 continue;
             }
-            bytes32[] memory elements = new bytes32[](p.data.length / 32);
-            for (uint256 j = 0; j < elements.length; ++j) elements[j] = _word(p.data, 32 * j);
+            bytes32[] memory elements = _elements(p.data);
             for (; slot < end && slot < p.end; ++slot) {
                 SlotReader.Posted memory a = SlotReader.read(elements, 4 * (slot - p.first));
                 if (!a.found || !StepWrites.isAdjudicable(a.kind)) continue;
                 StepWrites.OpenedCell[] memory cells = c.steps[steps++].opened;
-                if (keccak256(a.approval.signature) == mark) _signSlot(c, p, slot - p.first, a, cells);
+                if (keccak256(a.approval.signature) == mark) _signFor(c, p, slot - p.first, a, cells);
             }
         }
     }
@@ -213,14 +212,8 @@ contract RefutedSegmentsTest is CrossCheckFramework {
         return SlotReader.readAction(short);
     }
 
-    function _word(bytes memory data, uint256 from) private pure returns (bytes32 word) {
-        assembly ("memory-safe") {
-            word := mload(add(add(data, 32), from))
-        }
-    }
-
     /// Sign the action of a slot, if its signer's key is one of ours.
-    function _signSlot(
+    function _signFor(
         SegmentCase memory c,
         Piece memory p,
         uint256 slot,
@@ -239,30 +232,7 @@ contract RefutedSegmentsTest is CrossCheckFramework {
             }
         }
         if (secret == 0) return;
-        (uint8 v, bytes32 r, bytes32 s) =
-            vm.sign(secret, this.digest(a, nonce, c.deploymentId));
-        bytes memory signature = abi.encodePacked(r, s, v);
-        // The signature follows the signer, a number after its length.
-        uint256 from = 1 + uint8(p.data[128 * slot + 2]);
-        for (uint256 i = 0; i < 65; ++i) {
-            p.data[128 * slot + _place(from + i)] = signature[i];
-        }
+        _signSlot(p.data, slot, secret, nonce, c.deploymentId);
         ++signed;
-    }
-
-    function digest(SlotReader.Posted calldata a, uint64 nonce, bytes32 id)
-        external
-        pure
-        returns (bytes32)
-    {
-        return SignInput.signingDigest(
-            a.kind, a.fields, a.signer, nonce, a.approval.limits, abi.encodePacked(id));
-    }
-
-    /// Where a byte of an action stands among the bytes of its slots: a slot
-    /// has a byte before its 123, and an element one before its 31.
-    function _place(uint256 i) private pure returns (uint256) {
-        uint256 inSlot = 1 + i % 123;
-        return 128 * (i / 123) + 32 * (inSlot / 31) + 1 + inSlot % 31;
     }
 }

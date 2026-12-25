@@ -20,9 +20,9 @@ proptest! {
         actor in 0u64..=u64::from(u32::MAX),
         pubkey in proptest::collection::vec(any::<u8>(), 0..200),
     ) {
-        let action = Action::RegisterIdentity {
+        let action = Action::ReplaceKey {
             actor,
-            pk: PublicKey::from_bytes(&pubkey),
+            new_key: PublicKey::from_bytes(&pubkey),
         };
         let e1 = encode_action(&action).unwrap();
         let e2 = encode_action(&action).unwrap();
@@ -30,22 +30,22 @@ proptest! {
     }
 }
 
-// `encode_action` distinguishes distinct register-identity actions.
+// `encode_action` distinguishes distinct replace-key actions.
 proptest! {
     #[test]
-    fn encode_action_distinguishes_distinct_register_identities(
+    fn encode_action_distinguishes_distinct_key_changes(
         a1 in 0u64..1_000_000u64,
         a2 in 1_000_001u64..2_000_000u64,
         pubkey in proptest::collection::vec(any::<u8>(), 0..32),
     ) {
         prop_assume!(a1 != a2);
-        let action1 = Action::RegisterIdentity {
+        let action1 = Action::ReplaceKey {
             actor: a1,
-            pk: PublicKey::from_bytes(&pubkey),
+            new_key: PublicKey::from_bytes(&pubkey),
         };
-        let action2 = Action::RegisterIdentity {
+        let action2 = Action::ReplaceKey {
             actor: a2,
-            pk: PublicKey::from_bytes(&pubkey),
+            new_key: PublicKey::from_bytes(&pubkey),
         };
         let e1 = encode_action(&action1).unwrap();
         let e2 = encode_action(&action2).unwrap();

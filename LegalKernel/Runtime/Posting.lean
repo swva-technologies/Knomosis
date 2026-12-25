@@ -43,7 +43,7 @@ def postedSlots (first : Nat) : Nat → List LogEntry → Option (List Stream)
   | _, [] => some []
   | used, e :: log =>
     match e.action.origin with
-    | .queued => none
+    | .queued | .deposited => none
     | .signed _ sig _ limits =>
       let content := PostedAction.encode ⟨e.action.action, e.action.signer, sig, limits⟩
       let s := e.position - first
@@ -125,6 +125,7 @@ private theorem runList_action (cfg : RuntimeConfig) (record : List L1Deposit)
       obtain ⟨prev, position, ⟨action, signer, origin⟩, post⟩ := e
       cases origin with
       | queued => cases h_slots
+      | deposited => cases h_slots
       | signed nonce sig terms limits =>
         simp only [postedSlots] at h_slots
         split at h_slots

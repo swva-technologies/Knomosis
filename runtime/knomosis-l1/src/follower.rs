@@ -20,14 +20,14 @@ use std::time::{Duration, Instant};
 
 use knomosis_kernel_process::peers::{HolderRequest, Promise, PublishRequest, WaitingRequest};
 use knomosis_kernel_process::wire::{
-    read_reply, write_request, FollowRequest, Followed, PostedSlots, PostingFees, PostingRequest,
-    RelayRequest, Relayable, SettleRequest, Status, WireError, SLOT_BYTES,
+    read_reply, write_request, FollowRequest, Followed, ForgetRequest, PostedSlots, PostingFees,
+    PostingRequest, RelayRequest, Relayable, SettleRequest, Status, WireError, SLOT_BYTES,
 };
 
 use crate::feed::{node_of, Feed};
 use crate::inbox::{
-    follow_request, Address, Entry, Inbox, Posting, Relay, Word, CLOSING_BLOCKS, TURN_BLOCKS,
-    TURN_SLOTS,
+    follow_request, Address, Entry, Inbox, Posting, Relay, Word, CLOSING_BLOCKS, PERIOD_TURNS,
+    TURN_BLOCKS, TURN_SLOTS,
 };
 use crate::poster::Poster;
 use crate::promises::{Kept, Store};
@@ -213,9 +213,8 @@ fn session(
     poll: Duration,
     poster: Option<&mut Poster>,
 ) -> Result<Infallible, FollowError> {
-    let stream = UnixStream::connect(socket).map_err(WireError::from)?;
-    let mut host = Host(stream);
-    let log = host.follow(0, &SettleRequest { turn: 0 }.payload())?;
+    let mut host = Host::connect(socket)?;
+    let log = host.standing()?;
     let mut session = Session {
         source,
         poster,
@@ -224,6 +223,7 @@ fn session(
         told: BTreeMap::new(),
         open: BTreeMap::new(),
         relayed: BTreeMap::new(),
+        forgotten: 0,
     };
     loop {
         // What is read after this is no older than what is final here.
@@ -248,8 +248,14 @@ fn session(
 pub(crate) struct Host(UnixStream);
 
 impl Host {
+    /// Connect to a host's `--l1-socket`.
+    pub(crate) fn connect(socket: &Path) -> Result<Self, FollowError> {
+        let stream = UnixStream::connect(socket).map_err(WireError::from)?;
+        Ok(Self(stream))
+    }
+
     /// Ask something about a turn, and return the answer's text.
-    fn ask(&mut self, turn: u64, payload: &[u8]) -> Result<String, FollowError> {
+    pub(crate) fn ask(&mut self, turn: u64, payload: &[u8]) -> Result<String, FollowError> {
         write_request(&mut self.0, payload).map_err(WireError::from)?;
         let reply = read_reply(&mut self.0)?;
         if reply.status != Status::Ok {
@@ -294,6 +300,11 @@ impl Host {
         Ok(Relayable::parse(&text)?)
     }
 
+    /// Where the kernel's log stands.
+    pub(crate) fn standing(&mut self) -> Result<Followed, FollowError> {
+        self.follow(0, &SettleRequest { turn: 0 }.payload())
+    }
+
     /// Tell the kernel something about a turn, and hear where its log stands.
     fn follow(&mut self, turn: u64, payload: &[u8]) -> Result<Followed, FollowError> {
         Ok(Followed::parse(&self.ask(turn, payload)?)?)
@@ -328,6 +339,9 @@ struct Session<'a> {
     /// What the blobs of the relayed batches hold, by turn, hash and number
     /// of slots.
     relayed: BTreeMap<(u64, Word, u32), Vec<u8>>,
+    /// The first period whose claims had not settled when the kernel was last
+    /// told.
+    forgotten: u64,
 }
 
 impl Session<'_> {
@@ -369,6 +383,13 @@ impl Session<'_> {
                 forgotten.map_err(FollowError::Store)?;
             }
             turn += 1;
+        }
+        // Nobody asks for the states of a period once its claims are settled.
+        let marker = self.source.inbox.marker()?;
+        if self.forgotten < marker {
+            let turn = marker * PERIOD_TURNS;
+            self.log = self.host.follow(turn, &ForgetRequest { turn }.payload())?;
+            self.forgotten = marker;
         }
         // The turn before takes no more actions now, so all of it is promised
         // after this.

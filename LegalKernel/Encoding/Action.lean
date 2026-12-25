@@ -41,7 +41,7 @@ The constructor-tag map (frozen):
   | 9   | RETIRED (`disputeWithdraw`) | the decoder refuses the tag; never reuse |
   | 10  | RETIRED (`verdict`) | the decoder refuses the tag; never reuse |
   | 11  | RETIRED (`rollback`) | the decoder refuses the tag; never reuse |
-  | 12  | `registerIdentity`   | `actor`, `pk` (CBE bstr)                                |
+  | 12  | RETIRED (`registerIdentity`) | the decoder refuses the tag; never reuse |
   | 13  | `deposit`            | `r`, `recipient`, `amount`, `depositId`                 |
   | 14  | `withdraw`           | `r`, `sender`, `amount`, `recipientL1` (CBE bstr 20B)   |
   | 15  | `declareLocalPolicy` | `policy` (encoded via `Encoding.LocalPolicy`)           |
@@ -53,7 +53,7 @@ The constructor-tag map (frozen):
   | 21  | RETIRED (`topUpActionBudgetFor`) | the decoder refuses the tag; never reuse |
   | 22  | RETIRED (`claimBudgetRefund`) | the decoder refuses the tag; never reuse |
   | 23  | RETIRED (`ammSwap`)  | the excised L1-AMM mirror — the decoder refuses tag 23; never reuse |
-  | 24  | `reclaimAmmReserves` | `r`, `amount`, `reserveActor`, `poolActor`              |
+  | 24  | RETIRED (`reclaimAmmReserves`) | the decoder refuses the tag; never reuse  |
   | 25  | `reserveSwap`        | `fromResource`, `toResource`, `user`, `amountIn`, `minAmountOut`, `reserveActor` |
   | 26 to 31 | `room`          | the `RoomAction`'s own (`Encoding.Governance`)          |
   | 32  | `sellBudget`         | `units`                                                 |
@@ -113,7 +113,6 @@ def Action.fieldsBounded : Action → Prop
       r.toNat < 256 ^ 8 ∧ e.toNat < 256 ^ 8 ∧ a < 256 ^ 32
   | .proportionalDilute r e tr    =>
       r.toNat < 256 ^ 8 ∧ e.toNat < 256 ^ 8 ∧ tr < 256 ^ 32
-  | .registerIdentity actor pk    => actor.toNat < 256 ^ 8 ∧ pk.size < 256 ^ 8
   | .deposit r recipient amount d =>
       r.toNat < 256 ^ 8 ∧ recipient.toNat < 256 ^ 8 ∧
       amount < 256 ^ 32 ∧ d < 256 ^ 8
@@ -134,10 +133,6 @@ def Action.fieldsBounded : Action → Prop
   | .topUpActionBudget recipient units =>
       recipient.toNat < 256 ^ 8 ∧ units < 256 ^ 8
   | .sellBudget units => units < 256 ^ 8
-  -- Workstream GP (GP.11.10): reclaimAmmReserves.
-  | .reclaimAmmReserves r amount reserveActor poolActor =>
-      r.toNat < 256 ^ 8 ∧ amount < 256 ^ 32 ∧
-      reserveActor.toNat < 256 ^ 8 ∧ poolActor.toNat < 256 ^ 8
   -- Workstream SB: reserveSwap.
   | .reserveSwap fromResource toResource user amountIn minAmountOut reserveActor =>
       fromResource.toNat < 256 ^ 8 ∧ toResource.toNat < 256 ^ 8 ∧
@@ -201,10 +196,6 @@ def Action.encode : Action → Stream
       Encodable.encode (T := Nat) r.toNat ++
       Encodable.encode (T := Nat) e.toNat ++
       encodeAmount tr
-  | .registerIdentity actor pk    =>
-      Encodable.encode (T := Nat) 12 ++
-      Encodable.encode (T := Nat) actor.toNat ++
-      Encodable.encode (T := ByteArray) pk
   | .deposit r recipient amount d =>
       Encodable.encode (T := Nat) 13 ++
       Encodable.encode (T := Nat) r.toNat ++
@@ -241,15 +232,6 @@ def Action.encode : Action → Stream
       Encodable.encode (T := Nat) units
   | .sellBudget units =>
       Encodable.encode (T := Nat) 32 ++ Encodable.encode (T := Nat) units
-  -- Tags 21 to 23 are RETIRED: no encode arm, and the decoder refuses
-  -- them below.
-  -- Workstream GP (GP.11.10): reclaimAmmReserves.
-  | .reclaimAmmReserves r amount reserveActor poolActor =>
-      Encodable.encode (T := Nat) 24 ++
-      Encodable.encode (T := Nat) r.toNat ++
-      encodeAmount amount ++
-      Encodable.encode (T := Nat) reserveActor.toNat ++
-      Encodable.encode (T := Nat) poolActor.toNat
   -- Workstream SB: reserveSwap.
   | .reserveSwap fromResource toResource user amountIn minAmountOut reserveActor =>
       Encodable.encode (T := Nat) 25 ++
@@ -384,14 +366,6 @@ def Action.decode (s : Stream) : Except DecodeError (Action × Stream) :=
         | .error e' => .error e'
       | .error e' => .error e'
     | .error e' => .error e'
-  | .ok (12, s₁) =>
-    -- registerIdentity (actor, pk)
-    match Action.readUInt64Field s₁ with
-    | .ok (actor, s₂) =>
-      match Encodable.decode (T := ByteArray) s₂ with
-      | .ok (pk, s₃) => .ok (.registerIdentity actor pk, s₃)
-      | .error e => .error e
-    | .error e => .error e
   | .ok (13, s₁) =>
     -- deposit (r, recipient, amount, depositId)
     match Action.readUInt64Field s₁ with
@@ -467,23 +441,8 @@ def Action.decode (s : Stream) : Except DecodeError (Action × Stream) :=
     match Action.readNatField s₁ with
     | .ok (units, s₂) => .ok (.sellBudget units, s₂)
     | .error e => .error e
-  -- Tags 21 to 23 are RETIRED: they fall through to the unknown-tag
+  -- Tags 21 to 24 are RETIRED: they fall through to the unknown-tag
   -- refusal below, exactly like a never-assigned tag.
-  | .ok (24, s₁) =>
-    -- reclaimAmmReserves (r, amount, reserveActor, poolActor)
-    match Action.readUInt64Field s₁ with
-    | .ok (r, s₂) =>
-      match Action.readAmountField s₂ with
-      | .ok (amount, s₃) =>
-        match Action.readUInt64Field s₃ with
-        | .ok (reserveActor, s₄) =>
-          match Action.readUInt64Field s₄ with
-          | .ok (poolActor, s₅) =>
-            .ok (.reclaimAmmReserves r amount reserveActor poolActor, s₅)
-          | .error e => .error e
-        | .error e => .error e
-      | .error e => .error e
-    | .error e => .error e
   | .ok (25, s₁) =>
     -- reserveSwap (fromResource, toResource, user, amountIn,
     --              minAmountOut, reserveActor)
@@ -709,21 +668,6 @@ theorem action_roundtrip (a : Action) (rest : Stream) (h : Action.fieldsBounded 
     rw [readUInt64Field_roundtrip e _]
     dsimp only
     rw [readAmountField_roundtrip tr rest h3]
-  | registerIdentity actor pk =>
-    obtain ⟨_, h2⟩ := h
-    show Action.decode (Action.encode (.registerIdentity actor pk) ++ rest) = .ok (_, rest)
-    unfold Action.encode Action.decode
-    rw [show
-      Encodable.encode (T := Nat) 12 ++ Encodable.encode (T := Nat) actor.toNat ++
-        Encodable.encode (T := ByteArray) pk ++ rest =
-      Encodable.encode (T := Nat) 12 ++ (Encodable.encode (T := Nat) actor.toNat ++
-        (Encodable.encode (T := ByteArray) pk ++ rest))
-        from by simp [List.append_assoc]]
-    rw [nat_roundtrip 12 _ (by decide)]
-    dsimp only
-    rw [readUInt64Field_roundtrip actor _]
-    dsimp only
-    rw [byteArray_roundtrip pk rest h2]
   | deposit r recipient amount d =>
     obtain ⟨_, _, h3, h4⟩ := h
     show Action.decode (Action.encode (.deposit r recipient amount d) ++ rest) = .ok (_, rest)
@@ -832,31 +776,6 @@ theorem action_roundtrip (a : Action) (rest : Stream) (h : Action.fieldsBounded 
     rw [readUInt64Field_roundtrip recipient _]
     dsimp only
     rw [readNatField_roundtrip units rest h2]
-  | reclaimAmmReserves r amount reserveActor poolActor =>
-    obtain ⟨_, h2, _, _⟩ := h
-    show Action.decode (Action.encode
-            (.reclaimAmmReserves r amount reserveActor poolActor) ++ rest)
-        = .ok (_, rest)
-    unfold Action.encode Action.decode
-    rw [show
-      Encodable.encode (T := Nat) 24 ++ Encodable.encode (T := Nat) r.toNat ++
-        encodeAmount amount ++
-        Encodable.encode (T := Nat) reserveActor.toNat ++
-        Encodable.encode (T := Nat) poolActor.toNat ++ rest =
-      Encodable.encode (T := Nat) 24 ++ (Encodable.encode (T := Nat) r.toNat ++
-        (encodeAmount amount ++
-        (Encodable.encode (T := Nat) reserveActor.toNat ++
-        (Encodable.encode (T := Nat) poolActor.toNat ++ rest))))
-        from by simp [List.append_assoc]]
-    rw [nat_roundtrip 24 _ (by decide)]
-    dsimp only
-    rw [readUInt64Field_roundtrip r _]
-    dsimp only
-    rw [readAmountField_roundtrip amount _ h2]
-    dsimp only
-    rw [readUInt64Field_roundtrip reserveActor _]
-    dsimp only
-    rw [readUInt64Field_roundtrip poolActor rest]
   | reserveSwap fromResource toResource user amountIn minAmountOut reserveActor =>
     obtain ⟨_, _, _, h4, h5, _⟩ := h
     show Action.decode (Action.encode
@@ -951,7 +870,6 @@ theorem Action.tag_matches_encode_tag (a : Action) :
   | reward r to am                => exact ⟨_, rfl⟩
   | distributeOthers r e am       => exact ⟨_, rfl⟩
   | proportionalDilute r e tr     => exact ⟨_, rfl⟩
-  | registerIdentity actor pk     => exact ⟨_, rfl⟩
   | deposit r recipient amount d  => exact ⟨_, rfl⟩
   | withdraw r sender amount rcp  => exact ⟨_, rfl⟩
   | declareLocalPolicy p          => exact ⟨_, rfl⟩
@@ -963,7 +881,6 @@ theorem Action.tag_matches_encode_tag (a : Action) :
     rfl
   | depositWithFee _ _ _ _ _  => exact ⟨_, rfl⟩
   | topUpActionBudget _ _     => exact ⟨_, rfl⟩
-  | reclaimAmmReserves _ _ _ _    => exact ⟨_, rfl⟩
   | reserveSwap _ _ _ _ _ _       => exact ⟨_, rfl⟩
   | room _                        => exact ⟨_, rfl⟩
   | sellBudget _                  => exact ⟨_, rfl⟩

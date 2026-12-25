@@ -44,7 +44,7 @@ and the SVC step-VM + SC SMT cross-stack corpora.
   │ AmmDisasterRecoveryMultisig   │      │                          │
   └──────────────────────────────┘      └──────────────────────────┘
             ▲   watch + refute                    │ replay/audit
-            └──────── watcher, plan unit DG.4b (≥1 independent) ────┘
+            └──────── `knomosis-l1 --watch` (≥1 independent) ───────┘
 ```
 
 ## 3. Go / no-go readiness checklist
@@ -80,9 +80,10 @@ and the SVC step-VM + SC SMT cross-stack corpora.
       required step.
 
 ### 3.3 Liveness / watchtower (the IC-3 assumption)
-- [ ] ≥1 **independent** watcher running and funded (plan unit
-      DG.4b); alerting when settlement falls behind.
-- [ ] Re-org tolerance + persistence of the watcher verified against the testnet.
+- [ ] ≥1 **independent** watcher running and funded
+      (`knomosis-l1 --watch`, `fault_proof_runbook.md` §6); alerting when settlement falls behind.
+- [ ] Re-org tolerance + persistence of the watcher verified against the testnet
+      (on a local L1: `runtime/knomosis-l1/tests/live_chaos.rs`).
 
 ### 3.4 Acceptance
 - [x] **Local devnet end-to-end** — `make devnet`

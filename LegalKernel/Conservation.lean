@@ -754,7 +754,7 @@ class LocalTo (S : List ResourceId) (t : Transition) : Prop where
 
     Every kernel-level identity transition (`Laws.freezeResource _`,
     which is what the Action ctors `freezeResource`, `replaceKey`,
-    `registerIdentity`, `declareLocalPolicy`, `revokeLocalPolicy`
+    `declareLocalPolicy`, `revokeLocalPolicy`
     all compile to) preserves freeze for every resource set
     *unconditionally*: the post-state's `balances` field is the same
     as the pre-state's. -/

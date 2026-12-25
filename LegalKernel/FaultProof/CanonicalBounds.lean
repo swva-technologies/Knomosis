@@ -64,10 +64,6 @@ structure ExtendedState.CanonicalBounds (es : ExtendedState) : Prop where
                p.2.wdId < 256 ^ 8
   /-- The bridge nextWdId fits. -/
   bs_nxt : es.bridge.nextWdId < 256 ^ 8
-  /-- GP.11.8: BOLD TVL cap fits. -/
-  bs_tvlCap : es.bridge.boldTvlCap < 256 ^ 32
-  /-- GP.11.8: BOLD total locked value fits. -/
-  bs_totalLocked : es.bridge.boldTotalLockedValue < 256 ^ 32
   /-- Every actor's budget fits. -/
   budget_val : ∀ a : ActorId, es.budgets.balance a < 256 ^ 8
   /-- Each room's charter hash is a hash. -/

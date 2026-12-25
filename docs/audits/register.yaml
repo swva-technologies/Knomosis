@@ -305,7 +305,7 @@
   status: closed
   owner: AR.21
   evidence:
-    - test: LegalKernel/Laws/Withdraw.lean::AR.21 / m-4
+    - test: "LegalKernel/Test/Laws/Withdraw.lean::precondition: zero withdrawal"
     - suite: withdraw
 
 - id: A19-m-5
@@ -906,10 +906,12 @@
   source: docs/audits/22-full-codebase-sweep.md#verified-findings-verifier-severity-critical-first
   title: "Observer is deadline-blind: it never claims an opponent's timeout, never checks tx inclusion, and never escalates fees"
   severity: major
-  status: open
+  status: closed
   owner: DG.4b
   evidence:
-    - note: "The game had deadlines to miss; it is deleted by DG.1c and a refutation has none. Still open: nothing yet watches the claim chain, checks that its transaction was included or re-prices a stuck one; DG.4b owns it. The deleted observer's transaction sender, runtime/knomosis-faultproof-observer at commit ff6b6a2a, is its starting point"
+    - test: runtime/knomosis-l1/tests/live_claims.rs::only_true_roots_settle
+    - test: runtime/knomosis-l1/tests/poster.rs::a_turn_is_posted_until_it_lands
+    - note: "The game had deadlines to miss; it is deleted by DG.1c and a refutation has none. knomosis-l1 --watch refutes, claims and settles, and its sender looks for every transaction until it is included and sends a stuck one again with higher fees"
 
 - id: A22-25
   source: docs/audits/22-full-codebase-sweep.md#verified-findings-verifier-severity-critical-first
@@ -1055,7 +1057,7 @@
   status: closed
   owner: AR
   evidence:
-    - test: "LegalKernel/Test/FaultProof/Cell.lean::CellTag.kindIndex pins every tag index in [0, 14]"
+    - test: "LegalKernel/Test/FaultProof/Cell.lean::CellTag.kindIndex pins every tag index"
     - note: "Refuted by the audit's verifier: CellTag.decode covers all fifteen tags (fixed in the pass that produced audit 22). The codec had no production reader and RX.8a deleted it"
 
 - id: A22-39
@@ -1338,7 +1340,7 @@
   status: closed
   owner: AR
   evidence:
-    - test: "LegalKernel/Test/FaultProof/Cell.lean::CellTag.kindIndex pins every tag index in [0, 14]"
+    - test: "LegalKernel/Test/FaultProof/Cell.lean::CellTag.kindIndex pins every tag index"
     - note: "Refuted by the audit's second pass; same subject as the first refuted entry, and the codec is deleted"
 
 - id: A22-66
@@ -1468,11 +1470,11 @@
   source: docs/planning/remediation_plan.md
   title: "registerIdentity is authorised by the one bridge key, which can therefore give any account without a key a key of its choosing"
   severity: major
-  status: open
+  status: closed
   owner: AD.8
   evidence:
-    - decl: Action.isBridgeOnly
-    - note: "No unit deleted this power before 2026-12-22. AD.8 deletes the action and the bridge actor's key; an account's bound L1 address sets its first key through the queue"
+    - decl: key_changes_only_by_owner
+    - note: "AD.8 deletes the action, the bridge's policy and the contract that logged registrations. A deposit is admitted by its origin, and an account's first key is a replaceKey its own L1 address queues"
 
 - id: REM-11
   source: docs/planning/remediation_plan.md
