@@ -24,14 +24,12 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use std::time::Duration;
 
-use host::{
-    freeze, production_binary, replace_key, start, submit, submit_when_open, Node, ACCOUNT,
-};
+use host::{freeze, production_binary, replace_key, start, submit, Node, ACCOUNT};
 use knomosis_action::key::ActionKey;
 use knomosis_kernel_process::peers::{Promise, PromisesRequest};
 use knomosis_kernel_process::wire::{
     read_reply, read_request, write_reply, write_request, EventsRequest, LoggedEvents, Reply,
-    Status, SUBMIT,
+    RootsRequest, Status, SUBMIT,
 };
 use knomosis_kernel_process::Query;
 use knomosis_l1::inbox::{
@@ -303,6 +301,15 @@ fn no_sequencer_keeps_an_action_out() {
             open.is_some_and(|(open, charge)| open == turn && (charge != 0) == (holder != [0; 20]))
         });
 
+        // A holder that had the turn before as well takes actions into that one
+        // until its node has seen L1's new block.
+        for (node, takes) in [(partial, Conduct::LeavesOut), (breaker, Conduct::Breaks)] {
+            let roots = RootsRequest { turn }.payload();
+            wait_for("the holder's node does not follow", || {
+                conduct != takes || node.process.follow(&roots).unwrap().status == Status::Ok
+            });
+        }
+
         // The turn before was posted, or what it left out is relayed.
         if before == Conduct::LeavesOut {
             wait_for("the turn is not posted", || posted(turn - 1));
@@ -317,8 +324,6 @@ fn no_sequencer_keeps_an_action_out() {
                 let idle = users.iter_mut().skip(i).step_by(2);
                 let user = idle.into_iter().find(|user| user.waits.is_none()).unwrap();
                 let takes = conduct == Conduct::Breaks || (conduct, i) == (Conduct::LeavesOut, 1);
-                // The holder's node may see L1's new block a little later.
-                let submit = if takes { submit_when_open } else { submit };
                 let (code, reason) = submit(honest.clients, &user.action());
                 assert_eq!(code, if takes { 0 } else { 3 }, "{conduct:?}: {reason}");
                 user.waits = Some((turn, conduct));

@@ -15,7 +15,7 @@
       "**/*.rs"
     ],
     "digest_algorithm": "sha256",
-    "source_digest": "6a6277688d1b4d2dafd14aef6031eb5498cdae491c91ecf7aec743e705900ac7"
+    "source_digest": "5807fe7f9542674c3311e72d494d1c7c8ec572ff755ba7d70fa873e0073ce2b6"
   },
   "summary": {
     "module_count": 194,
@@ -46174,6 +46174,7 @@
             "Promise",
             "PromisesRequest",
             "Reply",
+            "RootsRequest",
             "SUBMIT",
             "Status",
             "TURN_BLOCKS",
@@ -46191,7 +46192,6 @@
             "start",
             "start_of",
             "submit",
-            "submit_when_open",
             "wait_for",
             "word",
             "write_reply",
@@ -46201,7 +46201,7 @@
         {
           "kind": "const",
           "name": "QUEUE_BLOCKS",
-          "line": 47,
+          "line": 45,
           "called": [
             "TURN_BLOCKS"
           ]
@@ -46209,31 +46209,31 @@
         {
           "kind": "const",
           "name": "PAIRS",
-          "line": 51,
+          "line": 49,
           "called": []
         },
         {
           "kind": "const",
           "name": "STOPPED_TURNS",
-          "line": 54,
+          "line": 52,
           "called": []
         },
         {
           "kind": "enum",
           "name": "Conduct",
-          "line": 58,
+          "line": 56,
           "called": []
         },
         {
           "kind": "impl",
           "name": "Conduct",
-          "line": 69,
+          "line": 67,
           "called": []
         },
         {
           "kind": "fn",
           "name": "turns",
-          "line": 73,
+          "line": 71,
           "called": [
             "CLOSING_BLOCKS",
             "QUEUE_BLOCKS",
@@ -46244,7 +46244,7 @@
         {
           "kind": "struct",
           "name": "User",
-          "line": 84,
+          "line": 82,
           "called": [
             "ActionKey",
             "Conduct",
@@ -46255,13 +46255,13 @@
         {
           "kind": "impl",
           "name": "User",
-          "line": 94,
+          "line": 92,
           "called": []
         },
         {
           "kind": "fn",
           "name": "action",
-          "line": 96,
+          "line": 94,
           "called": [
             "account",
             "freeze",
@@ -46271,7 +46271,7 @@
         {
           "kind": "fn",
           "name": "leave_out",
-          "line": 103,
+          "line": 101,
           "called": [
             "Reply",
             "SUBMIT",
@@ -46293,7 +46293,7 @@
         {
           "kind": "fn",
           "name": "entries",
-          "line": 137,
+          "line": 135,
           "called": [
             "LoggedEvents",
             "Node",
@@ -46311,7 +46311,7 @@
         {
           "kind": "fn",
           "name": "turn_of",
-          "line": 151,
+          "line": 149,
           "called": [
             "LoggedEvents",
             "TURN_SLOTS",
@@ -46326,7 +46326,7 @@
         {
           "kind": "fn",
           "name": "slash",
-          "line": 160,
+          "line": 158,
           "called": [
             "L1",
             "Node",
@@ -46363,7 +46363,7 @@
         {
           "kind": "fn",
           "name": "relayed",
-          "line": 199,
+          "line": 197,
           "called": [
             "L1",
             "_",
@@ -46376,7 +46376,7 @@
         {
           "kind": "fn",
           "name": "no_sequencer_keeps_an_action_out",
-          "line": 210,
+          "line": 208,
           "called": [
             "ACCOUNT",
             "Address",
@@ -46386,6 +46386,7 @@
             "PERIOD_TURNS",
             "Purse",
             "QUEUE_BLOCKS",
+            "RootsRequest",
             "STOPPED_TURNS",
             "TURN_BLOCKS",
             "User",
@@ -46434,6 +46435,7 @@
             "over",
             "paid",
             "path",
+            "payload",
             "peers",
             "posted",
             "posting",
@@ -46450,6 +46452,7 @@
             "relays",
             "replace_key",
             "root",
+            "roots",
             "runs",
             "saturating_sub",
             "seen",
@@ -46459,7 +46462,6 @@
             "start_of",
             "stop",
             "submit",
-            "submit_when_open",
             "text",
             "turn",
             "turn_of",
