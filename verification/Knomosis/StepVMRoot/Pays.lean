@@ -110,7 +110,7 @@ theorem Planned.grow (hf : Free m f)
   refine ⟨h.grown.trans hf g, h1, Nat.le_trans h2 g.le, ⟨w a1 ?_ ?_, w a2 ?_ ?_, w a3 ?_ ?_, w a4 ?_ ?_,
     w a5 ?_ ?_, w a6 ?_ ?_, w a7 ?_ ?_⟩, ⟨w b1 ?_ ?_, w b2 ?_ ?_, w b3 ?_ ?_, w b4 ?_ ?_, w b5 ?_ ?_,
     w b6 ?_ ?_⟩, ⟨r1, Nat.le_trans r2 g.le, fun i hi => ?_⟩⟩
-  all_goals first | omega | skip
+  all_goals try omega
   obtain ⟨t, e, ht, ht'⟩ := h.records.item i hi
   exact ⟨t, (g.same.wordAt (by omega) (by omega)).trans e, ht.grown g, ht'⟩
 
@@ -134,7 +134,7 @@ theorem Planned.set {bal0' bal1' bal2' fits' applies' r' : Nat} {rs' : Nat → L
     (h1.wordAt (by omega) (by omega)).trans c3.zero⟩, h.grown.le,
     h.grown.same.trans (h1.part (by omega) (by omega))⟩, c1, c2, hp, ⟨w b1 ?_ ?_, w b2 ?_ ?_, w b3 ?_ ?_,
     w b4 ?_ ?_, w b5 ?_ ?_, w b6 ?_ ?_⟩, ⟨r1, r2, fun i hi => ?_⟩⟩
-  all_goals first | omega | skip
+  all_goals try omega
   obtain ⟨t, e, ht, ht'⟩ := hr.item i hi
   refine ⟨t, (h2.wordAt (by omega) (by omega)).trans e, ?_, ht'⟩
   have hh := ht.high
@@ -184,8 +184,8 @@ theorem isSwap_enter {k : Nat} {ret : U256} (hk : k < 256) :
   steps [code 146, kind_byte hk, kind_byte' hk, yes_eq (show k < 2 ^ 256 by omega) (show 33 < 2 ^ 256 by omega),
     yes_eq (show k < 2 ^ 256 by omega) (show 34 < 2 ^ 256 by omega), yes_not, yes_eq_zero]
   by_cases h : k = 33
-  · simp only [h, true_or, not_true_eq_false, not_false_eq_true, ite_true, ite_false]
-  · simp only [h, false_or, not_false_eq_true, ite_true, ite_false, not_true_eq_false]
+  · simp only [h, true_or, not_true_eq_false, not_false_eq_true, ite_true]
+  · simp only [h, false_or, not_false_eq_true, ite_false, not_true_eq_false]
 
 /-- An action whose law is in a contract of its own. -/
 def HasLaw (k : Nat) : Prop := (26 ≤ k ∧ k ≤ 31) ∨ k = 33 ∨ k = 34

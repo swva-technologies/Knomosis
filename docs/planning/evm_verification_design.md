@@ -175,9 +175,30 @@ MV.1 splits into these units, each of size L.
 | MV.1b | The walk: `SmtMultiVerifier.roots` equals `SmtMultiProof.root` |
 | MV.1c | The derived cells: `StepWrites` equals `derivedCellValue`, kind by kind |
 | MV.1d | The entry point: calldata decoding, the verdict on every input |
+| MV.1e | `KnomosisStepLaws`, the contract that the step contract asks about rooms and swaps (added when SR.1 split it off) |
 
 MV.2 adds `KnomosisAdmission`, the slot reader and the refuter by the same
 method.  There the BLS12-381 precompiles stay assumptions, as planned.
+
+## 8. The step contract is its specification
+
+The owner approved both statements on 2026-12-25.  Their text is in
+`verification/Knomosis/StepVMRoot/Contract.lean` and `Honest.lean`.
+
+- `contract_correct`.  Take any call of the deployed `KnomosisStepVMRoot`
+  whose call data pose a step of the ledger.  If it returns, it returns the
+  root that `verifierPostRootMultiWith` over keccak-256 computes from the
+  bundle in the call data, and whether the action applies.  If it reverts,
+  the call data hold no bundle that can be read and that the verifier
+  accepts.
+- `honest_short`.  An honest bundle has at most 24 cells and witnesses.  The
+  contract refuses more than 32, which the specification does not.
+
+The first assumes four things: keccak-256 has no collision among one call's
+own inputs (`CollisionFree`), the call data are shorter than 2^25 bytes, the
+gas rules are today's, and `KnomosisStepLaws` answers as the specification
+does (`LawsKept`).  Unit MV.1e proves the last one.  A run that is out of gas
+is outside the theorem and belongs to MV.2.
 
 ## Sources
 

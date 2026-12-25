@@ -73,7 +73,7 @@ Each guarantee below cites the theorem or test suite that backs it.  Where the c
 
 **The mirrors.**
 
-- **Mechanically mirrored Solidity and Rust.**  Today the mirrors are hand-written and checked against Lean on fixture corpora (`crosscheck-step-vm`, `crosscheck-smt-multi-proof`, `solidity/test/CrossCheck/`, `./scripts/verify_keccak_crossstack.sh`); no mirror is yet proved equal to its Lean specification.  The claim is open debt `debt-mechanical-mirroring`, closed by MV.1d with target M4, and M4 is not tagged until it closes.
+- **Mechanically mirrored Solidity and Rust.**  Today the mirrors are hand-written and checked against Lean on fixture corpora (`crosscheck-step-vm`, `crosscheck-smt-multi-proof`, `solidity/test/CrossCheck/`, `./scripts/verify_keccak_crossstack.sh`); one is proved equal to its Lean specification: `contract_correct` (`verification/`) says so of the deployed bytes of `KnomosisStepVMRoot`, which decides one step of a dispute, where the contract that it asks about rooms and swaps keeps to its own specification.  The claim is open debt `debt-mechanical-mirroring`, closed by MV.1e with target M4, and M4 is not tagged until it closes.
 
 The canonical design specification is [`docs/GENESIS_PLAN.md`](docs/GENESIS_PLAN.md). Day-to-day engineering rules and validation workflow are in [`AGENTS.md`](AGENTS.md) / [`CLAUDE.md`](CLAUDE.md).
 

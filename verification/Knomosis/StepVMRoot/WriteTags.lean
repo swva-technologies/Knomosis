@@ -101,9 +101,10 @@ theorem early_balance {j : Nat} {r : ResourceId} {u : ActorId} (hj : j < 3)
     | _ =>
       rw [e] at h hl
       simp [Action.writeCells] at hl
-      try omega
       all_goals
-        obtain rfl : j = 2 := by omega
-        simp [Action.writeCells, Action.readCells] at h
+        first
+          | omega
+          | (obtain rfl : j = 2 := by omega
+             simp [Action.writeCells, Action.readCells] at h)
 
 end Knomosis.StepVMRoot

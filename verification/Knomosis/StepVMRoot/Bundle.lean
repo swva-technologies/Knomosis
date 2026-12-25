@@ -395,7 +395,7 @@ theorem verifier_post {st : Authority.LedgerAction} {pf c : U256} {new : Nat →
       (proofAt ctx pf).root keccak false (((List.range n).map (openedOf ctx o tag new)).map (·.2.1)) := by
   unfold verifierPostRootMultiWith
   rw [hadj, (shape_ok (st := st) (new := new) hcd hpf hm hs hnd hf hok).2 hroot]
-  simp only [Bool.and_self, if_true]
+  simp only [Bool.and_self, ite_true]
   cases hg : bundleWidthGate st (bundleOf ctx o pf n tag) with
   | false =>
     have e : ((List.range n).map (openedOf ctx o tag new)).map (·.2.1) = ((List.range n).map (openedOf ctx o tag new)).map (·.1) := by
@@ -418,7 +418,7 @@ theorem verifier_post {st : Authority.LedgerAction} {pf c : U256} {new : Nat →
     have hokr : ∀ t ∈ (List.range n).map (openedOf ctx o tag new), t.Ok := fun t ht => by
       obtain ⟨i, hi, rfl⟩ := List.mem_map.1 ht
       exact hok i (List.mem_range.1 hi)
-    simp only [Bool.not_true, Bool.false_eq_true, if_false, h1, hsome, Option.bind_eq_bind, Option.bind_some]
+    simp only [Bool.not_true, Bool.false_eq_true, ite_false, h1, hsome, Option.bind_eq_bind, Option.bind_some]
     exact (root_perm hcd hpf hm hs hokr (h3.symm.map _) hroot).2
 
 end Knomosis.StepVMRoot

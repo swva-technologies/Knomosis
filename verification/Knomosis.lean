@@ -8,12 +8,7 @@
 -/
 
 import Knomosis.Axioms
-import Knomosis.Evm.Answer
-import Knomosis.StepVMRoot.Bytes
-import Knomosis.StepVMRoot.RoomFits
-import Knomosis.StepVMRoot.Roots
-import Knomosis.StepVMRoot.Bundle
-import Knomosis.StepVMRoot.Step
+import Knomosis.StepVMRoot.Honest
 
 /-!
 Knomosis: what is proved about the bytes of the L1 contracts (remediation

@@ -304,7 +304,7 @@ theorem derive_registry {f : Nat} (hA : ActionIn ctx a k d xs signer charge post
 
 /-- **A policy's cell**: the policy declared, or nothing. -/
 theorem derive_policy {f : Nat} (hA : ActionIn ctx a k d xs signer charge poster pay)
-    (hf : Free m f) (hf' : f + 2 ^ 34 < 2 ^ 64) (hcd : ctx.calldata.length < 2 ^ 32)
+    (hf : Free m f) (hf' : f + 2 ^ 34 < 2 ^ 64)
     (h : Gives Q m f s (if k = 15 then xs else [])) :
     Derives ctx Q 3 xs.length d pos q a o n i p ret s m := by
   unfold Derives
@@ -661,7 +661,7 @@ theorem moved_ends {M : Memory} (hf : Free M f)
 end Moves
 
 /-- **A budget's cell**. -/
-theorem derive_budget {l f p r bal0 bal1 bal2 fits applies f0 recipient units sg sum po py tg : Nat} {m0 : Memory}
+theorem derive_budget {l f p r bal0 bal1 bal2 fits applies f0 recipient units sum po py tg : Nat} {m0 : Memory}
     {rs : Nat → List UInt8} (hA : ActionIn ctx a k d xs signer charge poster pay)
     (P : Planned m0 m f0 p f r bal0 bal1 bal2 fits applies recipient units signer sum po py rs)
     (hf0 : Free m0 f0) (hu : units < 2 ^ 64) (hre : recipient < 2 ^ 64) (hsum : sum < 2 ^ 256)
@@ -749,9 +749,9 @@ theorem derive_budget {l f p r bal0 bal1 bal2 fits applies f0 recipient units sg
 
 /-- One place of the plan's balances. -/
 theorem balance_round {M : Memory} {f b qc j v : Nat} {cells : List Raw} {x y : U256} (hc : ListAt M f qc cells)
-    (hcl : cells.length < 2 ^ 20) (hb : M.wordAt (b + 32 * j) = v.toU256) (hb' : b + 96 ≤ f) (hj : j < 3)
+    (hb : M.wordAt (b + 32 * j) = v.toU256) (hb' : b + 96 ≤ f) (hj : j < 3)
     (hx : keyAAt ctx o i = x) (hy : keyBAt ctx o i = y) (hn : n < 2 ^ 20) (hi : i < n) (hfine : ¬ Fine ctx o i → ∀ z, Q (.reverted z))
-    (hj' : j + 1 < cells.length) (hv : v < 2 ^ 256) (hf' : f + 160 < 2 ^ 64) (hqc : qc < 2 ^ 64)
+    (hj' : j + 1 < cells.length) (hv : v < 2 ^ 256) (hf' : f + 160 < 2 ^ 64)
     (h : cells[j + 1] = (Nat.toU256 0, x, y) → ∀ M', Grown M M' f (f + 96) → Held M' (f + 96) f (encodeAmount v) →
       Q (.returned ⟨f.toU256 :: s, M'⟩))
     (hno : cells[j + 1] ≠ (Nat.toU256 0, x, y) → ∀ M', Grown M M' f f → Enter prog ctx 209 ⟨(j + 1).toU256 :: o ::
@@ -851,7 +851,7 @@ theorem balance_loop {f b qc : Nat} {v : Nat → Nat} {cells : List Raw} {x y : 
     steps_mem [code 209, hq, w, show j < 3 by omega, ite_true, gt, one, ite_false, more]
     by_cases hl : j + 1 < cells.length
     · rw [show yes (j + 1 < cells.length) = yes True by simp only [yes, hl]]
-      refine balance_round (hc.grown g1) hcl (v := v j) ?_ hb' (by omega) hx hy hn hi hfine hl (hv j (by omega)) hf' hqc
+      refine balance_round (hc.grown g1) (v := v j) ?_ hb' (by omega) hx hy hn hi hfine hl (hv j (by omega)) hf'
         (fun e M' g' hd => h j (by omega) hl e _ (g.trans hf (g1.trans g.free g')) hd)
         fun e M' g' => ?_
       · rw [wordAt_extend]; exact hb j (by omega)
@@ -893,7 +893,7 @@ theorem threeAt {f a b c d k l i j : Nat} {u v w : U256} {N : Memory} (hf : Free
 theorem derive_balance {l f p qc r bal0 bal1 bal2 fits applies f0 recipient units sg sum po py : Nat} {m0 : Memory}
     {rs : Nat → List UInt8} {cells : List Raw} {x y : U256}
     (P : Planned m0 m f0 p f r bal0 bal1 bal2 fits applies recipient units sg sum po py rs)
-    (hc : ListAt m f qc cells) (hcl : cells.length < 2 ^ 20) (hz : kindAt ctx o i = 0) (hx : keyAAt ctx o i = x) (hy : keyBAt ctx o i = y)
+    (hc : ListAt m f qc cells) (hcl : cells.length < 2 ^ 20) (hx : keyAAt ctx o i = x) (hy : keyBAt ctx o i = y)
     (hf0 : Free m0 f0) (hf' : f + 2 ^ 34 < 2 ^ 64) (hn : n < 2 ^ 20) (hi : i < n)
     (hfine : ¬ Fine ctx o i → ∀ z, Q (.reverted z)) (hv0 : bal0 < 2 ^ 256) (hv1 : bal1 < 2 ^ 256) (hv2 : bal2 < 2 ^ 256)
     (h : ∀ j < 3, ∀ hj : j + 1 < cells.length, cells[j + 1] = (Nat.toU256 0, x, y) →

@@ -68,6 +68,11 @@ theorem counter_cell (h : .bridgeNextWdId ∈ verifierCells st id) : kindOf st.a
 
 /-! ### The call -/
 
+/-- **The counter of withdrawals as the opened cells give it**: zero where none of them is the counter. -/
+def Counter (ctx : CallContext) (o : U256) (n id : Nat) : Prop :=
+  (∀ i < n, kindAt ctx o i ≠ Nat.toU256 6) ∧ id = 0 ∨
+    ∃ i < n, kindAt ctx o i = Nat.toU256 6 ∧ decodeNatCellValue ⟨(valueAt ctx o i).toArray⟩ = some id
+
 /-- **The call data as the entry point has read them**: the arrays start at `x` and `pf`, the action at `act`. -/
 structure Asked (ctx : CallContext) (x act pf d : U256) (n : Nat) (st : LedgerAction) (position : Nat)
     (queued relayed : Bool) : Prop where
@@ -95,17 +100,17 @@ structure Asked (ctx : CallContext) (x act pf d : U256) (n : Nat) (st : LedgerAc
   /-- The place is an index of 8 bytes. -/
   index : position < 2 ^ 64
   /-- No two cells of the step have one place in the tree. -/
-  keys : ∀ id < 2 ^ 64, KeyInjectiveOn keccak (verifierCells st id)
+  keys : ∀ id, Counter ctx (x + Nat.toU256 36) n id → KeyInjectiveOn keccak (verifierCells st id)
   /-- No value of theirs, old or new, has the digest of the absent one without being it. -/
   distinct : ∀ tag : Nat → CellTag, (∀ i < n, rawAt ctx (x + Nat.toU256 36) i = rawOf (tag i)) →
     ∀ i < n, ∀ v, (bundleValueAt (bundleOf ctx (x + Nat.toU256 36) pf n tag) (tag i) = some v ∨
-      ∃ plan, derivedCellValue (bundleValueAt (bundleOf ctx (x + Nat.toU256 36) pf n tag)) st position plan (tag i) = some v) →
+      ∃ plan, plannedBalances (bundleBalanceReader (bundleOf ctx (x + Nat.toU256 36) pf n tag)) st.action st.signer = some plan ∧
+        derivedCellValue (bundleValueAt (bundleOf ctx (x + Nat.toU256 36) pf n tag)) st position plan (tag i) = some v) →
       Distinct (tag i) v.data.toList
 
 /-- The bundle's counter is what the contract found. -/
 theorem nextId_of {o : U256} (hraw : ∀ i < n, rawAt ctx o i = rawOf (tag i)) (hnd : ((List.range n).map tag).Nodup)
-    (h : (∀ i < n, kindAt ctx o i ≠ Nat.toU256 6) ∧ id = 0 ∨
-      ∃ i < n, kindAt ctx o i = Nat.toU256 6 ∧ decodeNatCellValue ⟨(valueAt ctx o i).toArray⟩ = some id) :
+    (h : Counter ctx o n id) :
     bundleNextWdId (bundleOf ctx o pf n tag) = id := by
   have hk (i : Nat) (hi : i < n) : kindAt ctx o i = (tag i).kindIndex.toU256 := congrArg Prod.fst (hraw i hi)
   unfold bundleNextWdId
@@ -172,9 +177,7 @@ theorem front_enter (A : Asked ctx x act pf d n st position queued relayed)
   have hfine : (¬ ∀ i < n, Fine ctx (x + Nat.toU256 36) i) → ∀ z, Q' (.reverted z) := fun h => hrev' fun _ _ h' => h h'.fine
   -- Once the counter is known, the rest is the same for all.
   have key (m' : Memory) (f' id : Nat) (hm' : Free m' f') (hf' : f' ≤ 2 ^ 35) (hid : id < 2 ^ 64)
-      (h : (∀ i < n, kindAt ctx (x + Nat.toU256 36) i ≠ Nat.toU256 6) ∧ id = 0 ∨
-        ∃ i < n, kindAt ctx (x + Nat.toU256 36) i = Nat.toU256 6 ∧
-          decodeNatCellValue ⟨(valueAt ctx (x + Nat.toU256 36) i).toArray⟩ = some id) :
+      (h : Counter ctx (x + Nat.toU256 36) n id) :
       Enter prog ctx 112 ⟨(Nat.toU256 4 + act) :: Nat.toU256 0xdcc :: pre :: id.toU256 :: x :: act :: a :: s, m'⟩
         (Then prog ctx t_0dcc_c253 Q') := by
     have hA := A.at
@@ -207,12 +210,12 @@ theorem front_enter (A : Asked ctx x act pf d n st position queued relayed)
       · have h1 := C.raw
         have h2 := C.all
         rw [frontierCells, hback tag C] at h2
-        exact opens_of_frontier (fun i hi => (h1 i hi).2) hcells (A.keys id hid) h2
-      obtain ⟨tag, h1, h2, h3⟩ := frontier_of_opens ho hcells (A.keys id hid)
+        exact opens_of_frontier (fun i hi => (h1 i hi).2) hcells (A.keys id h) h2
+      obtain ⟨tag, h1, h2, h3⟩ := frontier_of_opens ho hcells (A.keys id h)
       have hb := nextId_of (pf := pf) (fun i hi => (h1 i hi).2) h2 h
       have C : Called ctx x act pf d n tag st position queued relayed :=
         ⟨A.data, A.few, A.length, A.proof, by rw [frontierCells, hb]; exact h1, h2, by rw [frontierCells, hb]; exact h3,
-          by rw [frontierCells, hb]; exact hcells, by rw [frontierCells, hb]; exact A.keys id hid, hj, inWords_of_bounded hw,
+          by rw [frontierCells, hb]; exact hcells, by rw [frontierCells, hb]; exact A.keys id h, hj, inWords_of_bounded hw,
           A.action, A.flags, A.signed, A.cost, A.place, A.index, A.distinct tag fun i hi => (h1 i hi).2⟩
       have := whole_enter (pre := pre) (s := q.toU256 :: (verifierWriteCells st id).length.toU256 :: n.toU256 :: rp.toU256 ::
           q.toU256 :: x :: (verifierWriteCells st id).length.toU256 :: a :: s) hQ hQ' ?_ C

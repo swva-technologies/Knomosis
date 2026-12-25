@@ -157,13 +157,9 @@ theorem planned_credit {k : Nat} (hk : k = 1 ∨ k = 5) (h : BytesIn ctx d xs)
     · simp only [h0, Nat.lt_irrefl, false_and, ↓reduceIte, not_true_eq_false,
         yes_false]
     · by_cases h1 : x + amt < 2 ^ 256
-      · simp only [h0, h1, Nat.pos_of_ne_zero h0, and_true, ↓reduceIte, not_false_eq_true,
-        not_true_eq_false,
-          yes_true, yes_false]
+      · simp only [h0, h1, Nat.pos_of_ne_zero h0, and_true, ↓reduceIte, yes_true]
         steps_mem [sum_enter h1]
-      · simp only [h0, h1, Nat.pos_of_ne_zero h0, and_false, ↓reduceIte, not_false_eq_true,
-        not_true_eq_false,
-          yes_true, yes_false]
+      · simp only [h0, h1, Nat.pos_of_ne_zero h0, and_false, ↓reduceIte, yes_false]
 
 /-- **A debit**: `burn` and `withdraw`. -/
 theorem planned_debit {k : Nat} (hk : k = 2 ∨ k = 14) (h : BytesIn ctx d xs)
@@ -183,13 +179,9 @@ theorem planned_debit {k : Nat} (hk : k = 2 ∨ k = 14) (h : BytesIn ctx d xs)
     · simp only [h0, Nat.lt_irrefl, false_and, ↓reduceIte, not_true_eq_false,
         yes_false]
     · by_cases h1 : amt ≤ x
-      · simp only [h0, h1, Nat.pos_of_ne_zero h0, and_true, ↓reduceIte, not_false_eq_true,
-        not_true_eq_false,
-          yes_true, yes_false]
+      · simp only [h0, h1, Nat.pos_of_ne_zero h0, and_true, ↓reduceIte, yes_true]
         steps_mem [less_enter h1 hx]
-      · simp only [h0, h1, Nat.pos_of_ne_zero h0, and_false, ↓reduceIte, not_false_eq_true,
-        not_true_eq_false,
-          yes_true, yes_false]
+      · simp only [h0, h1, Nat.pos_of_ne_zero h0, and_false, ↓reduceIte, yes_false]
 
 /-- **A deposit.** -/
 theorem planned_deposit (h : BytesIn ctx d xs)
@@ -204,11 +196,9 @@ theorem planned_deposit (h : BytesIn ctx d xs)
     yes_eq_zero, yes_wraps' hx hz, yes_gt hz hx, not_not]
   unfold deposited
   by_cases h1 : x + amt < 2 ^ 256
-  · simp only [h1, ↓reduceIte, not_false_eq_true, not_true_eq_false,
-          yes_true, yes_false]
+  · simp only [h1, ↓reduceIte, yes_true]
     steps_mem [sum_enter h1]
-  · simp only [h1, ↓reduceIte, not_false_eq_true, not_true_eq_false,
-          yes_true, yes_false]
+  · simp only [h1, ↓reduceIte, yes_false]
 
 /-- The wei of a number of budget units. -/
 theorem wei_word {units : Nat} (hu : units < 2 ^ 64) :
@@ -366,7 +356,7 @@ theorem shared_enter {acc z user pool seed : Nat} (hx : x < 2 ^ 256) (hy : y < 2
   have three_one : ¬ 3 = 1 := by omega
   by_cases a1 : acc = 1
   · subst a1
-    simp only [↓reduceIte, not_true_eq_false, one_three]
+    simp only [↓reduceIte, one_three]
     by_cases h3 : nx + net < 2 ^ 256
     swap
     · steps_lit [code 91, yes_wraps' h1 hd, h3, yes_eq_zero, false_and,
@@ -380,7 +370,7 @@ theorem shared_enter {acc z user pool seed : Nat} (hx : x < 2 ^ 256) (hy : y < 2
         not_not, ite_true, ite_false, yes_true, yes_false, and_false, and_true]
   by_cases a3 : acc = 3
   · subst a3
-    simp only [↓reduceIte, not_false_eq_true, three_one]
+    simp only [↓reduceIte, three_one]
     by_cases h3 : y + net < 2 ^ 256
     swap
     · steps_lit [code 91, yes_wraps' hy hd, h3, yes_eq_zero, false_and,
@@ -392,7 +382,7 @@ theorem shared_enter {acc z user pool seed : Nat} (hx : x < 2 ^ 256) (hy : y < 2
     · steps_lit [code 91, code 92, code 93, code 94, yes_wraps' hy hd, h3, sum_enter h3, b3,
         yes_wraps' h1 hs, h4, yes_eq_zero, yes_not, true_and, one_three,
         not_not, ite_true, ite_false, yes_true, yes_false, and_false, and_true]
-  · simp only [↓reduceIte, not_false_eq_true, a1, a3] at b3 ⊢
+  · simp only [↓reduceIte, a1, a3] at b3 ⊢
     by_cases h3 : y + net < 2 ^ 256
     swap
     · steps_lit [code 91, yes_wraps' hy hd, h3, yes_eq_zero, false_and,

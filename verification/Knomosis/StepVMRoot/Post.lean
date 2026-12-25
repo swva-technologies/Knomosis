@@ -61,7 +61,7 @@ theorem value_balance {id f0 f p qc r fits applies acc units sg sum po py l : Na
       Gives Q m f s (encodeAmount (bal j)) :=
     hsome ⟨(encodeAmount (bal j)).toArray⟩ (by
       show (plannedBalanceAt plan r' u).map _ = _; rw [hplan j hj r' u e]; rfl)
-  refine derive_balance (cells := (verifierCells st id).map rawOf) P hc hcells (congrArg Prod.fst hraw)
+  refine derive_balance (cells := (verifierCells st id).map rawOf) P hc hcells
     (congrArg (fun c : Raw => c.2.1) hraw) (congrArg (fun c : Raw => c.2.2) hraw) hf0 hf hn hi
     hfi (hbal 0 (by omega)) (hbal 1 (by omega)) (hbal 2 (by omega)) (fun j hj hl e => ?_) (fun h => ?_)
   · rw [List.getElem_map] at e
@@ -162,7 +162,7 @@ theorem value_of {id pos f0 f p qc r fits applies : Nat} {plan : List ((Resource
       show deriveBudgetCellValue v1 v2 st u = _
       unfold deriveBudgetCellValue
       rw [e1', e2']; rfl
-    refine derive_budget (tg := u.toNat) (sg := 0) hA P hf0 hunits (buyerOf st.action).toNat_lt hsum hf hn hi hcd hr ?_ u.toNat_lt
+    refine derive_budget (tg := u.toNat) hA P hf0 hunits (buyerOf st.action).toNat_lt hsum hf hn hi hcd hr ?_ u.toNat_lt
       st.terms.poster.toNat_lt hpay ((O.first (budget_bounded u)).2 ⟨hi, htag⟩) (fun h => hnone ?_) (fun h => hnone ?_)
       (fun c t h1 h2 => ?_) fun c t h1 h2 => hsome _ (hd' h1 h2)
     · exact ex
@@ -202,7 +202,7 @@ theorem value_of {id pos f0 f p qc r fits applies : Nat} {plan : List ((Resource
         show ∀ v, (uint64BE v).data.toList.length = 8 from fun _ => rfl]
       omega
   | localPolicy u =>
-    refine derive_policy hA hf' (by omega) hcd ?_
+    refine derive_policy hA hf' (by omega) ?_
     rcases writes_policy ht with ⟨p, ha⟩ | ha
     · have := hsome (deriveDeclaredPolicyCellValue p) (by rw [derivedCellValue, ha])
       rw [ha]; exact this

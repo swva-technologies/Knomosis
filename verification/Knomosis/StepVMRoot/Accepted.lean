@@ -71,8 +71,9 @@ theorem plan_needs {a : Action} {signer : ActorId} {id : Nat} {r : ResourceId} {
       rcases hm with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
     all_goals first | exact h.1 | exact h.2
   | _ =>
-    simp [Action.writeCells] at hm <;> first
-      | (obtain ⟨rfl, rfl⟩ := hm; first | exact credit_needs h | exact debit_needs h | exact withdraw_needs h | exact deposit_needs h)
+    simp [Action.writeCells] at hm
+    all_goals first
+      | (obtain ⟨rfl, rfl⟩ := hm; first | exact credit_needs h | exact debit_needs h | exact deposit_needs h)
       | (have h := transfer_needs h; rcases hm with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ <;> first | exact h.1 | exact h.2)
       | (have h := fee_needs h; rcases hm with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ <;> first | exact h.1 | exact h.2.1 | exact h.2.2)
 
@@ -195,7 +196,7 @@ theorem accepted {H : ByteArray → ByteArray} {pre r : StateCommit} {position :
     obtain ⟨h1, h2⟩ := Bool.and_eq_true_iff.1 hc
     refine ⟨h1, h2, fun hg => ?_⟩
     rw [hg] at h
-    simp only [Bool.not_true, Bool.false_eq_true, if_false, Option.bind_eq_bind, Option.bind_eq_some_iff] at h
+    simp only [Bool.not_true, Bool.false_eq_true, ite_false, Option.bind_eq_bind, Option.bind_eq_some_iff] at h
     obtain ⟨plan, h3, post, h4, -⟩ := h
     refine ⟨plan, h3, fun t ht => ?_⟩
     have hm : t ∈ multiFrontierOf H st (bundleNextWdId b) :=

@@ -113,7 +113,7 @@ theorem fee_plan {a : ActorId} {u p q x y z : Nat} (hx : read 0 a = some x) (hy 
       simp only [show (1 : ActorId) ≠ 3 by decide, ite_false, ite_true]
       by_cases h : x + u < 2 ^ 256 ∧ q ≤ p ∧ x + u + (p - q) < 2 ^ 256 ∧ z + q < 2 ^ 256
       · have h' : x + u < 2 ^ 256 ∧ x + u + (p - q) < 2 ^ 256 ∧ q ≤ p ∧ z + q < 2 ^ 256 := ⟨h.1, h.2.2.1, h.2.1, h.2.2.2⟩
-        simp only [ite_eq_left h, ite_eq_left h', show (1 : ActorId) ≠ 3 by decide, show (3 : ActorId) ≠ 1 by decide, ite_false]
+        simp only [ite_eq_left h, ite_eq_left h', show (3 : ActorId) ≠ 1 by decide, ite_false]
       · have h' : ¬ (x + u < 2 ^ 256 ∧ x + u + (p - q) < 2 ^ 256 ∧ q ≤ p ∧ z + q < 2 ^ 256) :=
           fun h' => h ⟨h'.1, h'.2.2.1, h'.2.1, h'.2.2.2⟩
         simp only [ite_eq_right h, ite_eq_right h']
@@ -123,14 +123,14 @@ theorem fee_plan {a : ActorId} {u p q x y z : Nat} (hx : read 0 a = some x) (hy 
         simp only [show (3 : ActorId) ≠ 1 by decide, ite_false, ite_true]
         by_cases h : x + u < 2 ^ 256 ∧ q ≤ p ∧ y + (p - q) < 2 ^ 256 ∧ x + u + q < 2 ^ 256
         · have h' : x + u < 2 ^ 256 ∧ y + (p - q) < 2 ^ 256 ∧ q ≤ p ∧ x + u + q < 2 ^ 256 := ⟨h.1, h.2.2.1, h.2.1, h.2.2.2⟩
-          simp only [ite_eq_left h, ite_eq_left h', show (1 : ActorId) ≠ 3 by decide, show (3 : ActorId) ≠ 1 by decide, ite_true, ite_false]
+          simp only [ite_eq_left h, ite_eq_left h']
         · have h' : ¬ (x + u < 2 ^ 256 ∧ y + (p - q) < 2 ^ 256 ∧ q ≤ p ∧ x + u + q < 2 ^ 256) :=
             fun h' => h ⟨h'.1, h'.2.2.1, h'.2.1, h'.2.2.2⟩
           simp only [ite_eq_right h, ite_eq_right h']
       · simp only [c1, c3, ite_false]
         by_cases h : x + u < 2 ^ 256 ∧ q ≤ p ∧ y + (p - q) < 2 ^ 256 ∧ z + q < 2 ^ 256
         · have h' : x + u < 2 ^ 256 ∧ y + (p - q) < 2 ^ 256 ∧ q ≤ p ∧ z + q < 2 ^ 256 := ⟨h.1, h.2.2.1, h.2.1, h.2.2.2⟩
-          simp only [ite_eq_left h, ite_eq_left h', show (1 : ActorId) ≠ 3 by decide, show (3 : ActorId) ≠ 1 by decide, Ne.symm c1, Ne.symm c3, ite_false]
+          simp only [ite_eq_left h, ite_eq_left h', Ne.symm c1, Ne.symm c3, ite_false]
         · have h' : ¬ (x + u < 2 ^ 256 ∧ y + (p - q) < 2 ^ 256 ∧ q ≤ p ∧ z + q < 2 ^ 256) :=
             fun h' => h ⟨h'.1, h'.2.2.1, h'.2.1, h'.2.2.2⟩
           simp only [ite_eq_right h, ite_eq_right h']

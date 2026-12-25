@@ -294,7 +294,8 @@ structure Called (ctx : CallContext) (x act pf d : U256) (n : Nat) (tag : Nat �
   index : position < 2 ^ 64
   /-- No value of theirs, old or new, has the digest of the absent one without being it. -/
   distinct : ∀ i < n, ∀ v, (bundleValueAt (bundleOf ctx (x + Nat.toU256 36) pf n tag) (tag i) = some v ∨
-    ∃ plan, derivedCellValue (bundleValueAt (bundleOf ctx (x + Nat.toU256 36) pf n tag)) st position plan (tag i) = some v) →
+    ∃ plan, plannedBalances (bundleBalanceReader (bundleOf ctx (x + Nat.toU256 36) pf n tag)) st.action st.signer = some plan ∧
+      derivedCellValue (bundleValueAt (bundleOf ctx (x + Nat.toU256 36) pf n tag)) st position plan (tag i) = some v) →
     Distinct (tag i) v.data.toList
 
 section Called
@@ -353,9 +354,10 @@ theorem answer_enter (C : Called ctx x act pf d n tag st position queued relayed
       (bundleNextWdId (bundleOf ctx (x + Nat.toU256 36) pf n tag)) position plan fits i) := fun i hi => by
     unfold newOf
     split
-    · cases h : derivedCellValue (bundleValueAt (bundleOf ctx (x + Nat.toU256 36) pf n tag)) st position plan (tag i) with
+    · next hw =>
+      cases h : derivedCellValue (bundleValueAt (bundleOf ctx (x + Nat.toU256 36) pf n tag)) st position plan (tag i) with
       | none => exact hread i hi
-      | some v => exact C.distinct i hi v (.inr ⟨plan, h⟩)
+      | some v => exact C.distinct i hi v (.inr ⟨plan, (hplan hw.1).1, h⟩)
     · exact hread i hi
   have hcd : ctx.calldata.length < 2 ^ 63 := by have := C.data; omega
   refine verdict_enter (bal := bal) (rs := rs) (plan := plan) (position := position) C.data C.few hf' C.length hfit happ hc C.bounded P O hr

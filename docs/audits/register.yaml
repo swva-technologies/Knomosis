@@ -15,7 +15,7 @@
   title: "README claims mechanically mirrored Solidity and Rust; the mirrors are hand-written and corpus-checked only"
   severity: high
   status: open
-  owner: MV.1d
+  owner: MV.1e
   evidence:
     - suite: crosscheck-step-vm
     - note: "Closure target M4; M4 is not tagged until MV.1 proves the L1 verifier path equal to its Lean specification"
