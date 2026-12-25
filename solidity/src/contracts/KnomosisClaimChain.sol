@@ -137,7 +137,7 @@ contract KnomosisClaimChain is IKnomosisClaimChain {
     uint256 private constant REFUTATION_BYTES = 131_072;
 
     /// @dev The gas of a claim and of settling a period by it.
-    uint256 private constant CLAIM_GAS = 165_000;
+    uint256 private constant CLAIM_GAS = 175_000;
 
     /// @dev The blob gas of one blob (EIP-4844).
     uint256 private constant BLOB_GAS = 131_072;

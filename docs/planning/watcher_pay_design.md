@@ -105,7 +105,7 @@ When a period settles by a claim, `KnomosisClaimChain` sets aside a 128th of
 the pot for it.
 
 1. **The first complete claim** gets its cost: the gas of a claim and of
-   settling, 165,000, and its blobs, at the prices of the block it was made
+   settling, 175,000, and its blobs, at the prices of the block it was made
    in.  At most half of what is set aside.
 2. **The rest** is shared equally by all claims that were made in time, the
    first included.
@@ -136,14 +136,14 @@ three rows hold at any.
 
 | | Gas a day | Entries a day that pay for it |
 |---|---|---|
-| The first claim of each period, and settling it | 660,000 | 66 |
+| The first claim of each period, and settling it | 700,000 | 70 |
 | Another watcher that joins each period and collects monthly | 272,000 | 27 |
-| **Three watchers** | 1.5 million | **147** |
+| **Three watchers** | 1.5 million | **152** |
 | The use of 17 ETH at 3% a year, at a base fee of 1 gwei | 1.4 million for each | 140 for each |
 
 An entry is a deposit, or a slot of an action in the queue.
 
-- Under some 66 entries a day the pot does not cover the claims.  Whoever
+- Under some 70 entries a day the pot does not cover the claims.  Whoever
   wants the chain to run pays for them, as with the first sequencers.
 - At 150 a day three watchers have their gas.  At 570 a day they have the
   cost of their capital too.

@@ -275,7 +275,7 @@ DISPUTE_PINS=(
     "src/lib/ClaimClock.sol|uint256 internal constant RELEASE_BLOCKS = 7200;"
     "src/lib/ClaimClock.sol|uint256 internal constant PAID_BLOCKS = 600;"
     "src/contracts/KnomosisInbox.sol|uint256 public constant POT_SLOT_GAS = 10_000;"
-    "src/contracts/KnomosisClaimChain.sol|uint256 private constant CLAIM_GAS = 165_000;"
+    "src/contracts/KnomosisClaimChain.sol|uint256 private constant CLAIM_GAS = 175_000;"
     "script/DeploySepolia.s.sol|cfg.claimBond = vm.envOr(\"KNOMOSIS_CLAIM_BOND\", uint256(17 ether));"
 )
 

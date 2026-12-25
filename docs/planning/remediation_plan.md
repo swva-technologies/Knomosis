@@ -253,7 +253,7 @@ ground addresses, takes 8.2M gas and 110 KB for its whole transaction.  All
 actions a day, with something posted in every turn and one blob per
 posting and per claim at the EIP-7918 floor price (8,192 gas each).
 Measured on the finished contracts, whole transactions with their storage
-reused: a posting 54,485 gas, a claim 52,945 and its settlement 110,261.
+reused: a posting 54,485 gas, a claim 59,879 and its settlement 114,404.
 Servers, bonds and watcher funding are left out.
 
 | L1 rules | L1 gas a day | Per action at 5 gwei | Per action at 100 gwei |

@@ -20,7 +20,7 @@ contract WatcherPayTest is ClaimTestBase, BlobFee {
     uint256 internal constant FEE = 1000;
 
     /// What the first claim costs.
-    uint256 internal constant COST = (165_000 gwei + 131_072 * FEE) / 1 gwei * 1 gwei;
+    uint256 internal constant COST = (175_000 gwei + 131_072 * FEE) / 1 gwei * 1 gwei;
 
     address internal carol = makeAddr("carol");
 
