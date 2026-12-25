@@ -522,6 +522,15 @@ impl Inbox {
         number(&view(&self.rpc, &self.claims, "marker()", &[])?).ok_or(L1Error::Answer("a period"))
     }
 
+    /// What that was in the newest block that L1 has finalised, so that every
+    /// period before it has settled for good.
+    pub(crate) fn final_marker(&self) -> Result<u64, L1Error> {
+        let marker = self
+            .rpc
+            .final_call(&self.claims, &call_data("marker()", &[]))?;
+        number(&marker).ok_or(L1Error::Answer("a period"))
+    }
+
     /// The randomness of a period, which is zero as long as nobody has drawn
     /// it.
     ///

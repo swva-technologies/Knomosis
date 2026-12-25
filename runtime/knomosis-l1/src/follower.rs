@@ -404,8 +404,10 @@ impl Session<'_> {
             }
             turn += 1;
         }
-        // Said each time, because the kernel may have started again.
-        let periods = self.source.inbox.marker()?;
+        // Said each time, because the kernel may have started again.  L1 can
+        // take back a settlement that is not final, and with it the claims
+        // that only the states before them can judge.
+        let periods = self.source.inbox.final_marker()?;
         let confirmed = ConfirmedRequest { periods }.payload();
         self.log = self.host.follow(newest, &confirmed)?;
         // The turn before takes no more actions now, so all of it is promised

@@ -319,12 +319,9 @@ impl ClaimChain {
         self.inbox.marker()
     }
 
-    /// What that was in the newest block that L1 has finalised, so that every
-    /// period before it has settled for good.
+    /// The first period that has not settled for good.
     pub(crate) fn final_marker(&self) -> Result<u64, L1Error> {
-        let data = call_data("marker()", &[]);
-        let marker = self.inbox.rpc.final_call(&self.address, &data)?;
-        number(&marker).ok_or(L1Error::Answer("a period"))
+        self.inbox.final_marker()
     }
 
     /// Whether the chain is closed for good.
