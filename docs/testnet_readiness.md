@@ -1,6 +1,6 @@
 # Knomosis — Testnet-Readiness Assessment
 
-**Date:** 2026-06-14 (updated 2026-08-08)
+**Date:** 2026-06-14 (updated 2026-12-25)
 **Status:** Workstream P2 deliverable.  Companion to
 `docs/audits/20-production-security-review-and-external-audit-scope.md`
 and `docs/economic_incentive_analysis.md`.
@@ -10,7 +10,7 @@ and `docs/economic_incentive_analysis.md`.
 > **go/no-go readiness gate** for that deployment: it inventories the
 > shipped operational surface, maps it to a deployment topology, and
 > gives a checklist + honest gap analysis.  Operational facts verified
-> against source on 2026-08-08.
+> against source on 2026-12-25.
 
 ---
 
@@ -59,20 +59,11 @@ and the SVC step-VM + SC SMT cross-stack corpora.
       `scripts/economic_simulation.py`.
 
 ### 3.2 Trust-binding hardening (from the security review)
-- [ ] **F-1:** run `knomosis hash-check` in the deploy pipeline — the
-      gate is **implemented** (exit 1 on the FNV-1a-64 fallback, exit 0
-      on a production-grade hash) — so the 64-bit fallback can **never**
-      reach production.
-- [ ] **F-2:** verifier-identifier assert — **done** (run
-      `knomosis verify-check` in the deploy pipeline; exit 1 on the
-      Lean-opaque fallback). Cdylib **SHA-256 artefact pin — done for
-      both** adaptors: `scripts/verify_secp256k1_link.sh`
-      (`knomosis-verify-secp256k1`) and `scripts/verify_keccak_link.sh`
-      (`knomosis-hash-keccak256`) record / `--check` the staticlib
-      SHA-256 and prove the fallback→production flip (CI:
-      `ci-verify-secp256k1.yml`, `ci-hash-keccak256-link.yml`).
-      **Remaining:** run the `--check` pin in the deploy pipeline as a
-      required step.
+- [x] **F-1 / F-2:** the deployment refuses the fallback hash and the fallback
+      verifier.  `scripts/deploy_sepolia_launch.sh` first runs
+      `scripts/verify_release_crypto.sh`, which links both production
+      adaptors into one binary, has `hash-check` and `verify-check` pass on it
+      and fail on the fallback build, and leaves it for the L2 stack.
 
 ### 3.3 Liveness / watchtower (the IC-3 assumption)
 - [ ] ≥2 **independent** archives of blobs (`BLOBS_ADDR`, runbook §6), and a node
@@ -171,8 +162,8 @@ operator runbooks.  The system is *functionally* deployable to a
 testnet today.
 
 **Gaps before a *value-bearing* public testnet** (ordered):
-1. The **F-1 / F-2 trust-binding hardening** (security review §7) — the
-   single most important pre-deployment code items.
+1. ~~The **F-1 / F-2 trust-binding hardening**~~ **Shipped:** the launch
+   script's first step (§3.2).
 2. ~~A **deployment parameterisation guide** encoding the incentive conditions so
    bonds/caps/stakes/fees are sized, not guessed.~~ **Shipped:**
    `docs/deployment_parameters.md` enumerates every immutable constructor
@@ -195,4 +186,4 @@ testnet today.
 F.3 acceptance suite against deployed contracts, with a watcher) can run
 **now** and is the right next operational step — it exercises the whole
 stack end-to-end and de-risks the runbooks.  Gating a *value-bearing*
-testnet on items 1–2 (and ideally 5) is the responsible sequence.
+testnet on the sizing of item 2 (and ideally 5) is the responsible sequence.
