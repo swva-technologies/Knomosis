@@ -319,6 +319,14 @@ impl ClaimChain {
         self.inbox.marker()
     }
 
+    /// What that was in the newest block that L1 has finalised, so that every
+    /// period before it has settled for good.
+    pub(crate) fn final_marker(&self) -> Result<u64, L1Error> {
+        let data = call_data("marker()", &[]);
+        let marker = self.inbox.rpc.final_call(&self.address, &data)?;
+        number(&marker).ok_or(L1Error::Answer("a period"))
+    }
+
     /// Whether the chain is closed for good.
     pub(crate) fn is_closed(&self) -> Result<bool, L1Error> {
         Ok(self.view("closed()", &[])? != [0; 32])
@@ -353,6 +361,13 @@ impl ClaimChain {
     pub(crate) fn is_claim(&self, claim: &Claim) -> Result<bool, L1Error> {
         let data = call(&format!("isClaim({CLAIM})"), &[claim.part()]);
         Ok(self.inbox.rpc.eth_call(&self.address, &data)? == word(1))
+    }
+
+    /// Whether that was so in the newest block that L1 has finalised.  A claim
+    /// that was final and is not made any more then is gone for good.
+    pub(crate) fn was_claim(&self, claim: &Claim) -> Result<bool, L1Error> {
+        let data = call(&format!("isClaim({CLAIM})"), &[claim.part()]);
+        Ok(self.inbox.rpc.final_call(&self.address, &data)? == word(1))
     }
 
     /// The claims made in some blocks.

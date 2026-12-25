@@ -283,12 +283,13 @@ impl Watcher {
     /// Watch over one connection until something fails: a round for each new
     /// block.
     fn session(&mut self, socket: &Path, poll: Duration) -> Result<Infallible, WatchError> {
-        let marker = self.chain.marker()?;
+        let settled = self.chain.final_marker()?;
         let mut session = Session {
             watcher: self,
             host: Host::connect(socket)?,
             // A claim comes after its period, and older ones have settled.
-            read: marker * PERIOD_BLOCKS,
+            read: settled * PERIOD_BLOCKS,
+            settled,
             claims: BTreeMap::new(),
             blobs: BTreeMap::new(),
             truths: BTreeMap::new(),
@@ -309,6 +310,8 @@ struct Session<'a> {
     host: Host,
     /// The first block whose claims were not read.
     read: u64,
+    /// The first period that has not settled for good.
+    settled: u64,
     /// The claims by period and bond.
     claims: BTreeMap<(u64, u64), Seen>,
     /// The last block that each of their blobs came with.  A claim may have
@@ -336,14 +339,16 @@ impl Session<'_> {
         // What is read after this is no older than what is final here.
         let finalised = chain.inbox.finalised()?;
         let marker = chain.marker()?;
+        // Only what is final goes for good: L1 may take back the rest.
+        self.settled = chain.final_marker()?;
         self.read_claims(finalised)?;
+        let settled = self.settled;
         self.claims
-            .retain(|(period, _), _| marker < period + RING_PERIODS);
-        self.truths.retain(|period, _| marker <= *period);
+            .retain(|(period, _), _| settled < period + RING_PERIODS);
+        self.truths.retain(|period, _| settled <= *period);
 
         // The kernel says which turns are final, and may be behind.
-        let settled = self.host.standing()?.settled;
-        let ready = settled / PERIOD_TURNS;
+        let ready = self.host.standing()?.settled / PERIOD_TURNS;
         let keys: Vec<_> = self.claims.keys().copied().collect();
         for key in keys {
             if key.0 < ready {
@@ -464,14 +469,17 @@ impl Session<'_> {
     /// under way.
     fn refute(&mut self, key: (u64, u64), marker: u64, head: u64) -> Result<bool, WatchError> {
         let Some(falsehood) = self.judge(key, marker)? else {
-            if key.0 < marker {
+            if key.0 < self.settled {
                 self.claims.remove(&key);
             }
             return Ok(false);
         };
         let (period, bond) = key;
-        if !self.watcher.chain.is_claim(&self.claims[&key].claim)? {
-            self.claims.remove(&key);
+        let claim = &self.claims[&key].claim;
+        if !self.watcher.chain.is_claim(claim)? {
+            if !self.watcher.chain.was_claim(claim)? {
+                self.claims.remove(&key);
+            }
             return Ok(false);
         }
         if let Some(seen) = self.claims.get_mut(&key).filter(|seen| !seen.told) {

@@ -204,9 +204,17 @@ impl Rpc {
 
     /// What a contract answers to a call.
     pub(crate) fn eth_call(&self, to: &[u8; 20], data: &[u8]) -> Result<Vec<u8>, L1Error> {
+        self.eth_call_at(to, data, "latest")
+    }
+
+    /// What it answered in the newest block that L1 has finalised.
+    pub(crate) fn final_call(&self, to: &[u8; 20], data: &[u8]) -> Result<Vec<u8>, L1Error> {
+        self.eth_call_at(to, data, "finalized")
+    }
+
+    fn eth_call_at(&self, to: &[u8; 20], data: &[u8], block: &str) -> Result<Vec<u8>, L1Error> {
         let call = json!({"to": shown(to), "data": shown(data)});
-        bytes(&self.call("eth_call", &json!([call, "latest"]))?)
-            .ok_or(L1Error::Answer("a contract's"))
+        bytes(&self.call("eth_call", &json!([call, block]))?).ok_or(L1Error::Answer("a contract's"))
     }
 
     /// How much gas a call by `from` takes, or nothing if it would fail.

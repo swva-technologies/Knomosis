@@ -15,11 +15,11 @@
       "**/*.rs"
     ],
     "digest_algorithm": "sha256",
-    "source_digest": "8c6409e13653bedb0fc71d1c9ffd24b4f214cccc553d430c4d401e67ebfb6bc4"
+    "source_digest": "89ee5ddc732ab43f6d332e62e84b48062b781d996d718b12f9f583f2aff53e7f"
   },
   "summary": {
     "module_count": 183,
-    "declaration_count": 4072
+    "declaration_count": 4076
   },
   "modules": [
     {
@@ -35554,7 +35554,7 @@
     {
       "module": "runtime::knomosis-l1::src::claims",
       "path": "runtime/knomosis-l1/src/claims.rs",
-      "declaration_count": 48,
+      "declaration_count": 50,
       "declarations": [
         {
           "kind": "const",
@@ -35931,8 +35931,23 @@
         },
         {
           "kind": "fn",
+          "name": "final_marker",
+          "line": 323,
+          "called": [
+            "L1Error",
+            "address",
+            "call_data",
+            "final_call",
+            "inbox",
+            "marker",
+            "number",
+            "rpc"
+          ]
+        },
+        {
+          "kind": "fn",
           "name": "is_closed",
-          "line": 322,
+          "line": 330,
           "called": [
             "L1Error",
             "view"
@@ -35941,7 +35956,7 @@
         {
           "kind": "fn",
           "name": "settled_before",
-          "line": 327,
+          "line": 335,
           "called": [
             "L1Error",
             "Word",
@@ -35953,7 +35968,7 @@
         {
           "kind": "fn",
           "name": "is_locked",
-          "line": 333,
+          "line": 341,
           "called": [
             "Address",
             "L1Error",
@@ -35971,7 +35986,7 @@
         {
           "kind": "fn",
           "name": "bond_of",
-          "line": 340,
+          "line": 348,
           "called": [
             "Address",
             "L1Error",
@@ -35996,7 +36011,7 @@
         {
           "kind": "fn",
           "name": "is_claim",
-          "line": 352,
+          "line": 360,
           "called": [
             "Claim",
             "L1Error",
@@ -36012,8 +36027,25 @@
         },
         {
           "kind": "fn",
+          "name": "was_claim",
+          "line": 367,
+          "called": [
+            "Claim",
+            "L1Error",
+            "address",
+            "call",
+            "claim",
+            "final_call",
+            "inbox",
+            "part",
+            "rpc",
+            "word"
+          ]
+        },
+        {
+          "kind": "fn",
           "name": "claims",
-          "line": 358,
+          "line": 373,
           "called": [
             "CLAIMED",
             "L1Error",
@@ -36037,7 +36069,7 @@
         {
           "kind": "fn",
           "name": "blobs_with",
-          "line": 372,
+          "line": 387,
           "called": [
             "L1Error",
             "Word",
@@ -36058,7 +36090,7 @@
         {
           "kind": "fn",
           "name": "rivals",
-          "line": 387,
+          "line": 402,
           "called": [
             "Claim",
             "L1Error",
@@ -36081,7 +36113,7 @@
         {
           "kind": "fn",
           "name": "can_strike",
-          "line": 400,
+          "line": 415,
           "called": [
             "Claim",
             "Err",
@@ -36101,7 +36133,7 @@
         {
           "kind": "fn",
           "name": "has_batch",
-          "line": 417,
+          "line": 432,
           "called": [
             "L1Error",
             "address",
@@ -36115,7 +36147,7 @@
         {
           "kind": "fn",
           "name": "is_claimable",
-          "line": 430,
+          "line": 445,
           "called": [
             "DATA_BLOCKS",
             "EXIT_BLOCKS",
@@ -36138,7 +36170,7 @@
         {
           "kind": "fn",
           "name": "has_reached",
-          "line": 446,
+          "line": 461,
           "called": [
             "L1Error",
             "Word",
@@ -39073,7 +39105,7 @@
     {
       "module": "runtime::knomosis-l1::src::rpc",
       "path": "runtime/knomosis-l1/src/rpc.rs",
-      "declaration_count": 27,
+      "declaration_count": 29,
       "declarations": [
         {
           "kind": "const",
@@ -39233,6 +39265,24 @@
           "line": 205,
           "called": [
             "L1Error",
+            "eth_call_at"
+          ]
+        },
+        {
+          "kind": "fn",
+          "name": "final_call",
+          "line": 210,
+          "called": [
+            "L1Error",
+            "eth_call_at"
+          ]
+        },
+        {
+          "kind": "fn",
+          "name": "eth_call_at",
+          "line": 214,
+          "called": [
+            "L1Error",
             "bytes",
             "call",
             "json",
@@ -39242,7 +39292,7 @@
         {
           "kind": "fn",
           "name": "gas_of",
-          "line": 212,
+          "line": 220,
           "called": [
             "Err",
             "L1Error",
@@ -39256,7 +39306,7 @@
         {
           "kind": "fn",
           "name": "number",
-          "line": 231,
+          "line": 239,
           "called": [
             "L1Error",
             "call",
@@ -39267,7 +39317,7 @@
         {
           "kind": "struct",
           "name": "Beacon",
-          "line": 238,
+          "line": 246,
           "called": [
             "Endpoint"
           ]
@@ -39275,13 +39325,13 @@
         {
           "kind": "impl",
           "name": "Beacon",
-          "line": 240,
+          "line": 248,
           "called": []
         },
         {
           "kind": "fn",
           "name": "new",
-          "line": 246,
+          "line": 254,
           "called": [
             "L1Error"
           ]
@@ -39289,7 +39339,7 @@
         {
           "kind": "fn",
           "name": "blob",
-          "line": 256,
+          "line": 264,
           "called": [
             "BlobProver",
             "L1Error",
@@ -39311,7 +39361,7 @@
         {
           "kind": "fn",
           "name": "bytes",
-          "line": 273,
+          "line": 281,
           "called": [
             "Value",
             "as_str",
@@ -39321,7 +39371,7 @@
         {
           "kind": "fn",
           "name": "quantity",
-          "line": 278,
+          "line": 286,
           "called": [
             "Value",
             "as_str",
@@ -39331,7 +39381,7 @@
         {
           "kind": "fn",
           "name": "shown",
-          "line": 283,
+          "line": 291,
           "called": [
             "bytes"
           ]
@@ -39339,7 +39389,7 @@
         {
           "kind": "mod",
           "name": "tests",
-          "line": 288,
+          "line": 296,
           "called": [
             "Endpoint",
             "L1Error",
@@ -39349,7 +39399,7 @@
         {
           "kind": "fn",
           "name": "urls",
-          "line": 296,
+          "line": 304,
           "called": [
             "Err",
             "_",
@@ -39362,7 +39412,7 @@
         {
           "kind": "fn",
           "name": "answered",
-          "line": 324,
+          "line": 332,
           "called": [
             "L1Error",
             "_",
@@ -39383,7 +39433,7 @@
         {
           "kind": "fn",
           "name": "answers",
-          "line": 348,
+          "line": 356,
           "called": [
             "Err",
             "_",
@@ -40025,19 +40075,20 @@
             "WatchError",
             "blobs",
             "claims",
+            "final_marker",
             "head",
             "host",
             "inbox",
-            "marker",
             "read",
             "round",
+            "settled",
             "watcher"
           ]
         },
         {
           "kind": "struct",
           "name": "Session",
-          "line": 306,
+          "line": 307,
           "called": [
             "Host",
             "Seen",
@@ -40048,13 +40099,14 @@
             "claims",
             "host",
             "read",
+            "settled",
             "watcher"
           ]
         },
         {
           "kind": "struct",
           "name": "Ready",
-          "line": 321,
+          "line": 324,
           "called": [
             "Address",
             "Due"
@@ -40063,7 +40115,7 @@
         {
           "kind": "impl",
           "name": "Session<'_>",
-          "line": 328,
+          "line": 331,
           "called": [
             "Session",
             "_"
@@ -40072,7 +40124,7 @@
         {
           "kind": "fn",
           "name": "round",
-          "line": 330,
+          "line": 333,
           "called": [
             "PERIOD_TURNS",
             "RING_PERIODS",
@@ -40082,6 +40134,7 @@
             "claim",
             "claims",
             "collect",
+            "final_marker",
             "finalised",
             "head",
             "host",
@@ -40102,7 +40155,7 @@
         {
           "kind": "fn",
           "name": "read_claims",
-          "line": 369,
+          "line": 374,
           "called": [
             "L1Error",
             "PERIOD_BLOCKS",
@@ -40127,7 +40180,7 @@
         {
           "kind": "fn",
           "name": "truth",
-          "line": 391,
+          "line": 396,
           "called": [
             "PERIOD_TURNS",
             "RootsRequest",
@@ -40151,7 +40204,7 @@
         {
           "kind": "fn",
           "name": "judge",
-          "line": 410,
+          "line": 415,
           "called": [
             "BLOB_ELEMENTS",
             "Falsehood",
@@ -40180,7 +40233,7 @@
         {
           "kind": "fn",
           "name": "blob",
-          "line": 443,
+          "line": 448,
           "called": [
             "BlobProver",
             "L1Error",
@@ -40200,7 +40253,7 @@
         {
           "kind": "fn",
           "name": "opening",
-          "line": 453,
+          "line": 458,
           "called": [
             "BLOB_ELEMENTS",
             "Segment",
@@ -40219,7 +40272,7 @@
         {
           "kind": "fn",
           "name": "refute",
-          "line": 464,
+          "line": 469,
           "called": [
             "WatchError",
             "address",
@@ -40236,13 +40289,15 @@
             "refutation",
             "seen",
             "send",
+            "settled",
+            "was_claim",
             "watcher"
           ]
         },
         {
           "kind": "fn",
           "name": "refutation",
-          "line": 500,
+          "line": 508,
           "called": [
             "PERIOD_TURNS",
             "Ready",
@@ -40282,7 +40337,7 @@
         {
           "kind": "fn",
           "name": "is_true",
-          "line": 556,
+          "line": 564,
           "called": [
             "claim",
             "claims",
@@ -40297,7 +40352,7 @@
         {
           "kind": "fn",
           "name": "true_claims",
-          "line": 564,
+          "line": 572,
           "called": [
             "_",
             "claims",
@@ -40310,7 +40365,7 @@
         {
           "kind": "fn",
           "name": "settle",
-          "line": 572,
+          "line": 580,
           "called": [
             "STAND_BLOCKS",
             "WatchError",
@@ -40337,7 +40392,7 @@
         {
           "kind": "fn",
           "name": "claim",
-          "line": 607,
+          "line": 615,
           "called": [
             "CLAIM_GAS",
             "NAMED_DEPTH",
@@ -40370,7 +40425,7 @@
         {
           "kind": "fn",
           "name": "opened",
-          "line": 649,
+          "line": 657,
           "called": [
             "BlobProver",
             "ProofError",
@@ -40383,7 +40438,7 @@
         {
           "kind": "fn",
           "name": "unless_host",
-          "line": 656,
+          "line": 664,
           "called": [
             "Err",
             "WatchError"
@@ -40392,13 +40447,13 @@
         {
           "kind": "impl",
           "name": "Watcher",
-          "line": 667,
+          "line": 675,
           "called": []
         },
         {
           "kind": "fn",
           "name": "ready",
-          "line": 669,
+          "line": 677,
           "called": [
             "Address",
             "Due",
@@ -40419,7 +40474,7 @@
         {
           "kind": "fn",
           "name": "send",
-          "line": 687,
+          "line": 695,
           "called": [
             "BlobProver",
             "Call",
@@ -40443,7 +40498,7 @@
         {
           "kind": "fn",
           "name": "send_if_ready",
-          "line": 718,
+          "line": 726,
           "called": [
             "Address",
             "Due",
@@ -40456,7 +40511,7 @@
         {
           "kind": "fn",
           "name": "bond",
-          "line": 732,
+          "line": 740,
           "called": [
             "L1Error",
             "address",
