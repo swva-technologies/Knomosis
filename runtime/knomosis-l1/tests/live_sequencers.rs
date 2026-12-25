@@ -322,6 +322,14 @@ fn no_sequencer_keeps_an_action_out() {
                 let (code, reason) = submit(honest.clients, &user.action());
                 assert_eq!(code, if takes { 0 } else { 3 }, "{conduct:?}: {reason}");
                 user.waits = Some((turn, conduct));
+                // The relayer brings what was promised once it is broken, but
+                // what it did not hear of by the next turn at once.
+                if conduct == Conduct::Breaks {
+                    let event = [number(1), number(user.account), number(user.nonce)];
+                    wait_for("the promise does not come", || {
+                        turn_of(&entries(honest, turn), &event) == Some(turn)
+                    });
+                }
             }
             let new = key(0x60 + u8::try_from(turn % 2).unwrap()).public_key_compressed();
             let into = |turn: u64| inbox.entries(turn).unwrap().len();

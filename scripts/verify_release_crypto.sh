@@ -40,6 +40,7 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+cd "${ROOT}"
 
 # shellcheck disable=SC1090,SC1091
 [ -f "${HOME}/.elan/env" ] && source "${HOME}/.elan/env"
