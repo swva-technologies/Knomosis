@@ -9,11 +9,12 @@
 //!
 //! A local L1 node has the whole suite, deployed as on Sepolia.  Some people
 //! queue actions, all in the first period.  Two watchers claim the roots after
-//! them, the second with the blobs of the first.  Three others each claim
-//! something false: another root after the queue's segment, another root to
-//! start from, and too few roots.  Each loses its bond, the first after its
-//! segment has run in several transactions.  A week later the true roots
-//! settle, and the empty periods after them.
+//! them, the second with the blobs of the first.  Five others work together
+//! against them, and each claims something false: another root after the queue's
+//! segment, the same once more, another root at the end alone, another root to
+//! start from, and too few roots.  The first watcher alone has all their bonds
+//! burned, though a segment does not fit into one of its transactions.  A week
+//! later the true roots settle, and the empty periods after them.
 //!
 //! Somebody also buys the withdrawal that one of the people made.  Its
 //! recipient has the money before anything settles, and the buyer after.
@@ -155,7 +156,7 @@ fn only_true_roots_settle() {
     let found = l1.problems(dir, Vec::new());
     assert_eq!(
         found.iter().filter(|line| others(line)).count(),
-        3,
+        cheaters.len(),
         "{found:?}"
     );
     l1.mine_to(made + FINAL);

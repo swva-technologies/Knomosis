@@ -42,11 +42,9 @@ on:
       - 'runtime/Cargo.toml'
       - 'runtime/Cargo.lock'
       - 'runtime/rust-toolchain.toml'
-      - 'LegalKernel/Bridge/VerifyAdaptor.lean'
       - 'Main.lean'
-      - 'LegalKernel/Authority/**'
-      - 'LegalKernel/FaultProof/**'
-      - 'LegalKernel/Runtime/**'
+      - 'LegalKernel/**'
+      - '!LegalKernel/Test/**'
       - 'lakefile.lean'
       - 'lean-toolchain'
       - 'scripts/verify_secp256k1_link.sh'
@@ -75,11 +73,9 @@ on:
       - 'runtime/Cargo.toml'
       - 'runtime/Cargo.lock'
       - 'runtime/rust-toolchain.toml'
-      - 'LegalKernel/Bridge/VerifyAdaptor.lean'
       - 'Main.lean'
-      - 'LegalKernel/Authority/**'
-      - 'LegalKernel/FaultProof/**'
-      - 'LegalKernel/Runtime/**'
+      - 'LegalKernel/**'
+      - '!LegalKernel/Test/**'
       - 'lakefile.lean'
       - 'lean-toolchain'
       - 'scripts/verify_secp256k1_link.sh'
@@ -90,9 +86,9 @@ on:
       - 'runtime/knomosis-gateway/**'
       - '.github/workflows/ci-verify-secp256k1.yml'
   schedule:
-    # Nightly at 06:30 UTC — backstop for link / symbol drift originating
-    # outside the path-filtered PR surface (offset from the keccak
-    # nightly at 06:00 to spread runner load).
+    # Nightly at 06:30 UTC, for what the paths above miss and for another
+    # storm on L1 (offset from the keccak nightly at 06:00 to spread runner
+    # load).
     - cron: '30 6 * * *'
   workflow_dispatch:
 
@@ -117,7 +113,7 @@ jobs:
     name: secp256k1 verifier production-link (F-2)
     runs-on: ubuntu-latest
     # Budget: the Rust staticlibs, four links of the Lean `knomosis`, the
-    # contracts' build and some five minutes of end-to-end tests.
+    # contracts' build and some seven minutes of end-to-end tests.
     timeout-minutes: 60
     steps:
       - name: Checkout
@@ -192,5 +188,8 @@ jobs:
       - name: Run the whole system end to end
         # A binary with both production adaptors, the daemons and the
         # deployed contracts on a local L1.  The script says which tests.
+        # Every night has a storm of its own; the log names its seed.
+        env:
+          KNOMOSIS_CHAOS_SEED: ${{ github.event_name == 'schedule' && github.run_number || 0 }}
         shell: bash
         run: ./scripts/e2e.sh

@@ -283,9 +283,9 @@ impl Story {
         truth
     }
 
-    /// Three people each claim something false about the first period: another
-    /// root after the queue's segment, another root to start from, and too few
-    /// roots.  Their bonds.
+    /// Five people each claim something false about the first period: another
+    /// root after the queue's segment, the same once more, another root at the
+    /// end alone, another root to start from, and too few roots.  Their bonds.
     pub(crate) fn cheat(&self, truth: &Truth) -> Vec<u64> {
         let place = self.at.place();
         let mut elements = truth.elements.clone();
@@ -294,8 +294,12 @@ impl Story {
         }
         let mut other = truth.start;
         other[31] ^= 1;
+        let mut last = truth.elements.clone();
+        last[59][31] ^= 1;
         let cheats = [
+            (truth.start, elements.clone()),
             (truth.start, elements),
+            (truth.start, last),
             (other, truth.elements.clone()),
             // A blob without a root is one of zeros, and those are the roots
             // of an empty ledger.
