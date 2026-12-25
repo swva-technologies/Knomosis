@@ -15,11 +15,11 @@
       "**/*.rs"
     ],
     "digest_algorithm": "sha256",
-    "source_digest": "a5044846180398b89c99c7b2b3c24e4f9e776c628a22363444041079783259b7"
+    "source_digest": "6a6277688d1b4d2dafd14aef6031eb5498cdae491c91ecf7aec743e705900ac7"
   },
   "summary": {
     "module_count": 194,
-    "declaration_count": 4349
+    "declaration_count": 4351
   },
   "modules": [
     {
@@ -37242,7 +37242,7 @@
     {
       "module": "runtime::knomosis-l1::src::buyer",
       "path": "runtime/knomosis-l1/src/buyer.rs",
-      "declaration_count": 44,
+      "declaration_count": 46,
       "declarations": [
         {
           "kind": "const",
@@ -37544,21 +37544,32 @@
             "SOLD",
             "_",
             "address_word",
-            "amount",
             "bridge",
-            "get",
             "inbox",
             "last",
             "logs",
-            "number",
             "rpc",
+            "sale",
             "start"
           ]
         },
         {
           "kind": "fn",
+          "name": "sale",
+          "line": 278,
+          "called": [
+            "Word",
+            "amount",
+            "get",
+            "number",
+            "ok",
+            "price"
+          ]
+        },
+        {
+          "kind": "fn",
           "name": "is_paid",
-          "line": 277,
+          "line": 284,
           "called": [
             "Address",
             "Inbox",
@@ -37574,7 +37585,7 @@
         {
           "kind": "fn",
           "name": "buyer_of",
-          "line": 282,
+          "line": 289,
           "called": [
             "Address",
             "Inbox",
@@ -37595,7 +37606,7 @@
         {
           "kind": "fn",
           "name": "record_call",
-          "line": 294,
+          "line": 301,
           "called": [
             "WithdrawalWords",
             "Word",
@@ -37607,7 +37618,7 @@
         {
           "kind": "struct",
           "name": "Session",
-          "line": 302,
+          "line": 309,
           "called": [
             "Buyer",
             "Host",
@@ -37622,7 +37633,7 @@
         {
           "kind": "impl",
           "name": "Session<'_>",
-          "line": 316,
+          "line": 323,
           "called": [
             "Session",
             "_"
@@ -37631,7 +37642,7 @@
         {
           "kind": "fn",
           "name": "round",
-          "line": 319,
+          "line": 326,
           "called": [
             "ActError",
             "MOST_DEPTH",
@@ -37669,7 +37680,7 @@
         {
           "kind": "fn",
           "name": "learn",
-          "line": 379,
+          "line": 386,
           "called": [
             "ActError",
             "MadeRequest",
@@ -37698,7 +37709,7 @@
         {
           "kind": "fn",
           "name": "wanted",
-          "line": 408,
+          "line": 415,
           "called": [
             "CLOSING_BLOCKS",
             "KNOWN_BLOCKS",
@@ -37728,7 +37739,7 @@
         {
           "kind": "fn",
           "name": "act",
-          "line": 434,
+          "line": 441,
           "called": [
             "ActError",
             "BUY_GAS",
@@ -37783,7 +37794,7 @@
         {
           "kind": "fn",
           "name": "amount_word",
-          "line": 513,
+          "line": 520,
           "called": [
             "Word",
             "amount",
@@ -37794,21 +37805,23 @@
         {
           "kind": "mod",
           "name": "tests",
-          "line": 520,
+          "line": 527,
           "called": [
             "Due",
             "MOST_DOUBLINGS",
             "Record",
+            "SOLD",
             "Sent",
             "Terms",
             "amount_word",
+            "sale",
             "word"
           ]
         },
         {
           "kind": "fn",
           "name": "record",
-          "line": 523,
+          "line": 530,
           "called": [
             "Record",
             "amount",
@@ -37820,7 +37833,7 @@
         {
           "kind": "fn",
           "name": "the_fee_over_a_sale",
-          "line": 537,
+          "line": 544,
           "called": [
             "ends",
             "fee",
@@ -37830,8 +37843,19 @@
         },
         {
           "kind": "fn",
+          "name": "a_sale_at_any_price",
+          "line": 567,
+          "called": [
+            "SOLD",
+            "price",
+            "sale",
+            "word"
+          ]
+        },
+        {
+          "kind": "fn",
           "name": "the_offer",
-          "line": 560,
+          "line": 577,
           "called": [
             "Terms",
             "amount",
@@ -37846,7 +37870,7 @@
         {
           "kind": "fn",
           "name": "a_purchase_that_does_not_land",
-          "line": 582,
+          "line": 599,
           "called": [
             "MOST_DOUBLINGS",
             "Sent",

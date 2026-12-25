@@ -270,8 +270,15 @@ pub(crate) fn bought(
     let topics = [&[*SOLD][..], &[], &[address_word(by)]];
     let blocks = inbox.start + first..=inbox.start + last;
     inbox.rpc.logs(bridge, &topics, blocks, |_, topics, data| {
-        Some((number(topics.get(1)?)?, amount(data)?))
+        sale(topics, data)
     })
+}
+
+/// The number and the price in a sale's log.  A price that a `u128` does not
+/// hold is read as the highest that one does.
+fn sale(topics: &[Word], data: &[u8]) -> Option<(u64, u128)> {
+    let price: &Word = data.try_into().ok()?;
+    Some((number(topics.get(1)?)?, amount(price).unwrap_or(u128::MAX)))
 }
 
 /// Whether L1 has paid a withdrawal.
@@ -519,7 +526,7 @@ fn amount_word(amount: u128) -> Word {
 
 #[cfg(test)]
 mod tests {
-    use super::{amount_word, word, Due, Record, Sent, Terms, MOST_DOUBLINGS};
+    use super::{amount_word, sale, word, Due, Record, Sent, Terms, MOST_DOUBLINGS, SOLD};
 
     fn record(amount: u128, max_fee: u128) -> Record {
         let words = [
@@ -557,6 +564,16 @@ mod tests {
 
     /// It is bought once the fee is what the operator wants, for one that L1
     /// takes for a few blocks more.
+    #[test]
+    fn a_sale_at_any_price() {
+        let topics = [*SOLD, word(7), word(1)];
+        let mut price = word(9);
+        assert_eq!(sale(&topics, &price), Some((7, 9)));
+        price[0] = 1;
+        assert_eq!(sale(&topics, &price), Some((7, u128::MAX)));
+        assert_eq!(sale(&topics, &price[1..]), None);
+    }
+
     #[test]
     fn the_offer() {
         let terms = Terms {
