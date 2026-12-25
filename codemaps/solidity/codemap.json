@@ -15,7 +15,7 @@
       "**/*.sol"
     ],
     "digest_algorithm": "sha256",
-    "source_digest": "3cbd135990691b9b365733f82c21e170f9e8d95e5b3963301f5f9324b3dbd457"
+    "source_digest": "6ef0a3163823f3fdc1c5b449fce25537212fb8599438247e0e8e6572780b43b8"
   },
   "summary": {
     "module_count": 116,

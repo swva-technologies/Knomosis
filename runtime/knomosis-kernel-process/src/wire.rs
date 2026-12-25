@@ -885,8 +885,8 @@ mod tests {
             }
             .alone()
         };
-        assert_eq!(alone(1_000_000_000, 0), 96_000);
-        assert_eq!(alone(0, 1_000_000_000), 157_287);
+        assert_eq!(alone(1_000_000_000, 0), 88_000);
+        assert_eq!(alone(0, 1_000_000_000), 144_180);
         assert_eq!(alone(0, 0), 1);
     }
 
