@@ -131,6 +131,20 @@ theorem weigh_insert (f : κ → V → Nat) (m : TreeMap κ V cmp) (k : κ) (v :
   rw [h, weigh_insert_absent f v TreeMap.getElem?_erase_self, ← weigh_erase f m k]
   omega
 
+/-- Different keys weigh no more than the whole map. -/
+theorem weigh_keys_le (f : κ → V → Nat) : ∀ {ks : List κ}, ks.Nodup → ∀ m : TreeMap κ V cmp,
+    (ks.map fun k => m[k]?.elim 0 (f k)).sum ≤ weigh f m
+  | [], _, _ => Nat.zero_le _
+  | k :: ks, h, m => by
+    obtain ⟨h_k, h⟩ := List.nodup_cons.mp h
+    have h_rest : (ks.map fun k => m[k]?.elim 0 (f k)) =
+        ks.map fun k' => (m.erase k)[k']?.elim 0 (f k') := by
+      refine List.map_congr_left fun k' hk' => ?_
+      rw [TreeMap.getElem?_erase, if_neg fun h_eq => h_k ?_]
+      rwa [LawfulEqCmp.eq_of_compare h_eq]
+    rw [List.map_cons, List.sum_cons, h_rest, ← weigh_erase f m k, Nat.add_comm]
+    exact Nat.add_le_add_right (weigh_keys_le f h _) _
+
 end Weigh
 
 /-! ## What a log says -/
@@ -974,6 +988,40 @@ theorem Tracked.can_settle {s : SwapState} (h : Tracked floor L s reserve)
   rcases hr with hr | hr <;> rw [hr]
   · exact hY
   · exact hX
+
+/-- **The reserve holds what every open order gets.** -/
+theorem Tracked.orders_covered {s : SwapState} (h : Tracked floor L s reserve) (r : ResourceId) :
+    weigh (fun k o => if paidIn k.1.2 = r then
+        (s.round? k.1.1).elim 0 (·.round.out k.1.2 o.amount) else 0) s.orders ≤ reserve r := by
+  rcases h with ⟨_, rfl, _⟩ | ⟨R, p, -, hb⟩
+  · exact Nat.zero_le _
+  -- The orders paid in `r` are those that paid in one other resource.
+  have side {r' : ResourceId} (h_r : Swappable r')
+      (h_side : ∀ (k : OrderKey) (o : Order), s.orders[k]? = some o → (paidIn k.1.2 = r ↔ k.1.2 = r')) :
+      weigh (fun k o => if paidIn k.1.2 = r then
+        (s.round? k.1.1).elim 0 (·.round.out k.1.2 o.amount) else 0) s.orders ≤
+        p.close.owed r' := by
+    refine Nat.le_trans (Nat.le_of_eq (weigh_congr fun k o h_o => ?_)) (hb.close.debt r' h_r)
+    obtain ⟨rec, h_rec⟩ := Option.isSome_iff_exists.mp (hb.order k o h_o).2.2.2.2.1
+    have h_round : s.round? k.1.1 = some rec := h_rec
+    simp only [h_side k o h_o, p.not_runs_close, not_false_eq_true, and_true, h_round,
+      Option.elim_some, (hb.record _ _ h_rec).1]
+    split
+    · next h => rw [h]
+    · rfl
+  have swappable {k : OrderKey} {o : Order} (h : s.orders[k]? = some o) : Swappable k.1.2 :=
+    (hb.order k o h).2.1
+  obtain ⟨h_x, h_y⟩ := hb.close.owed_le
+  by_cases h₀ : r = 0
+  · subst h₀
+    refine Nat.le_trans (side (.inr rfl) fun k o h_o => ?_) h_x
+    rcases swappable h_o with h | h <;> simp [h, paidIn]
+  · by_cases h₁ : r = 1
+    · subst h₁
+      refine Nat.le_trans (side (.inl rfl) fun k o h_o => ?_) h_y
+      rcases swappable h_o with h | h <;> simp [h, paidIn]
+    · refine Nat.le_trans (Nat.le_of_eq (weigh_eq_zero fun k o h_o => if_neg ?_)) (Nat.zero_le _)
+      rcases swappable h_o with h | h <;> simp only [h, paidIn] <;> exact fun h => by simp_all
 
 /-- What the pool owes of resource `r` once its last round is closed. -/
 def SwapState.owes (s : SwapState) (r : ResourceId) : Amount :=

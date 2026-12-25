@@ -39,6 +39,12 @@ theorem guard_eq_some {p : Prop} [Decidable p] {u : Unit} :
     (guard p : Option Unit) = some u ↔ p := by
   by_cases h : p <;> simp [guard, h]
 
+/-- What follows a guard is reached where the guard holds. -/
+theorem guard_bind_eq_some {p : Prop} [Decidable p] {β : Type} {f : Unit → Option β} {b : β} :
+    (guard p >>= f) = some b ↔ p ∧ f () = some b := by
+  rw [Option.bind_eq_bind, Option.bind_eq_some_iff]
+  exact ⟨fun ⟨_, h, h'⟩ => ⟨guard_eq_some.mp h, h'⟩, fun ⟨h, h'⟩ => ⟨(), guard_eq_some.mpr h, h'⟩⟩
+
 namespace Governance
 
 open Std

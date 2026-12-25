@@ -5360,6 +5360,37 @@ The bridge reads no verdict and rolls nothing back.  A false claim about a
 state root is refuted before it settles (§15B), and until a root settles
 the bridge pays nothing against it (§15D.5).
 
+**The exit.**  A chain that cannot settle any more is closed for good, by
+anybody, 31 days after the end of the first period with a batch that has not
+settled (`ClaimChain.Transaction.close`).  Whatever can settle that period
+has the last of those days to do it.  From then on the bridge pays everybody
+against the last settled root, and what came after it does not count
+(`LegalKernel/Runtime/Exit.lean`):
+
+| Owed | Paid to |
+|---|---|
+| An account's balances, and its unspent budget at 1 gwei a unit | The L1 address that has the account's number |
+| A room's money | The L1 address in its charter |
+| A deposit that the root does not credit | Its depositor |
+| An unsettled swap order: what its round pays | The account's L1 address |
+| A withdrawal in the root | Its owner, as before; none is sold any more |
+
+A period holds whole swap rounds, so every round in a settled root is over.
+The swap pool's reserve and what the gas pool holds beyond the budgets have no
+owner on L1 and stay locked.
+
+  * `exit_claim_sound` — what the bridge pays for a claim shown to it is
+    what the last settled state owes by it.
+  * `exit_claim_complete` — whatever that state owes can be shown, with
+    openings anybody can build.
+  * `exit_paid_once` — no withdrawal and no claim is paid twice, in any order
+    of calls, before the chain is closed and after.
+  * `exit_covered` — all of it together is never more of an asset than was
+    deposited, so the last to come is paid too.
+  * `ClaimChain.exit_only_when_stuck` — nobody can close the chain while one
+    claimant claims the truth in time, false claims are refuted within a day
+    and that claimant's claim is settled when it can be.
+
 ### 15D.7 EIP-712 signing surface
 
 What a user signs to act on the ledger is the typed data of §8.8.5.
@@ -6147,6 +6178,7 @@ one-line summary, and a link to the amending discussion.
 | 1.70     | 2026-12-24 | **An archive of blobs** (unit DA.8 of the remediation plan).  A node or a watcher keeps every blob that it reads (`knomosis-l1 --blobs`) and gives them to others (`--blobs-listen`) in a beacon node's own form, so a node that starts after beacon nodes have dropped the blobs reaches the same roots from L1 and one honest archive. |
 | 1.71     | 2026-12-24 | **What an operator watches** (unit OP.5 of the remediation plan).  `knomosis-l1 --check` looks once at L1, the ledger, the claims, the postings, the addresses that pay and the bridge, and names what a person has to see to; `docs/operations_runbook.md` says what that is and how keys are kept. |
 | 1.72     | 2026-12-24 | **Swaps clear in rounds at one price** (units SR.1 to SR.3 of the remediation plan; design in `docs/planning/swap_rounds_design.md`).  Actions 33 (`order`) and 34 (`settle`) and cells 19 to 21 are new; `reserveSwap` (`Action` 25) and its event (23) are deleted on every stack and their indices are permanent holes.  The step laws of rooms and swaps move to `KnomosisStepLaws` for the limit on a contract's size.  The gateway serves the running round and an account's orders in place of the quote (§8.12). |
+| 1.73     | 2026-12-24 | **What the bridge pays once the chain is closed** (unit BF.8a of the remediation plan).  The Lean model of the exit, with its five theorems (§15D.6).  Its Solidity is unit BF.8b. |
 
 ---
 

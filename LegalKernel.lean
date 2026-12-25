@@ -263,6 +263,9 @@ import LegalKernel.FaultProof.SmtProof
 import LegalKernel.FaultProof.MultiProof
 import LegalKernel.FaultProof.WithdrawalClaim
 import LegalKernel.FaultProof.WithdrawalSale
+import LegalKernel.FaultProof.ClaimChainExit
+import LegalKernel.Runtime.Exit
+import LegalKernel.Runtime.ExitCover
 import LegalKernel.FaultProof.StepVariants
 import LegalKernel.FaultProof.StepWriteSets
 import LegalKernel.FaultProof.Terminate
@@ -289,6 +292,7 @@ import LegalKernel.FaultProof.ProductionApply
 import LegalKernel.Meta.Headlines
 import LegalKernel.Meta.HashWitnesses
 import LegalKernel.Meta.ClaimWitnesses
+import LegalKernel.Meta.ExitWitnesses
 import LegalKernel.Meta.GovernanceWitnesses
 import LegalKernel.Meta.SwapWitnesses
 import LegalKernel.Meta.Witnesses

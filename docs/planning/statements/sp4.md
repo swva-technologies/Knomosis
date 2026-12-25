@@ -34,6 +34,7 @@ AD.2a's admission check is written once over the final budget rule.
 - **2026-12-24.**  The owner approved the four theorems of SR.1 as written.
 - **2026-12-24.**  The owner approved the three headline statements that name
   the field `swaps` (`headlines.md`).
+- **2026-12-24.**  The owner approved the five theorems of BF.8a as written.
 
 ## RX.9 and RX.10: prepaid budgets
 
@@ -989,3 +990,171 @@ theorem starts from, and nothing else changes:
 `Authority.localPolicy_meta_action_independent`,
 `Runtime.queued_ignores_nonce` and `Runtime.queued_needs_no_budget`.
 Status: approved.
+
+## BF.8a: what the bridge pays once the chain is closed
+
+Modules: `LegalKernel/Runtime/Exit.lean`, `LegalKernel/Runtime/ExitCover.lean`,
+`LegalKernel/FaultProof/ClaimChainExit.lean`.  When a chain may be closed is
+RF.1's `ClaimChain.Transaction.close` (`sp3.md`).  From then on the bridge pays
+against the last settled root:
+
+```lean
+def payee (book : AddressBook) (es : ExtendedState) (a : ActorId) : Option EthAddress :=
+  let to :=
+    if a = gasPoolActor ∨ a = ammReserveActor then none
+    else if a < firstTreasury then book.lookupRev a
+    else (es.governance.room? (a - firstTreasury)).map (·.exitAddress)
+  to.filter (· ≠ EthAddress.zero)
+
+/-- The payment of `amount` to an account; `none` for nothing. -/
+def payTo (book : AddressBook) (es : ExtendedState) (a : ActorId) (r : ResourceId) (amount : Nat) :
+    Option Payment :=
+  if amount = 0 then none else (payee book es a).map (⟨·, r, amount⟩)
+
+namespace ExitClaim
+
+/-- **What the bridge pays for a claim** when the last settled state is `es`;
+    `none` if it pays nothing. -/
+def payment (book : AddressBook) (record : List L1Deposit) (es : ExtendedState) :
+    ExitClaim → Option Payment
+  | balance r a => payTo book es a r (getBalance es.base r a)
+  | budget a => payTo book es a 0 (weiPerBudgetUnit * es.budgets.balance a)
+  | deposit id => record[id]?.bind fun d =>
+    if es.bridge.consumed[id]? = none then
+      payTo book es d.recipient d.resource (d.userAmount + d.poolAmount)
+    else none
+  | order n r a => (es.swaps.round? n).bind fun round =>
+    (es.swaps.order? n r a).bind fun order =>
+      payTo book es a (paidIn r) (round.round.out r order.amount)
+```
+
+Whoever wants to be paid shows the cells that say what it is owed
+(`ExitClaim.cells`), each with a proof (`ExitClaim.shown`).  `ExitBook` is what
+the bridge remembers: the sales and payments of withdrawals, the root the chain
+was closed at, and the claims paid.  It refuses a sale once the chain is closed.
+
+### What the reviewer is asked
+
+1. **Whom the bridge pays** (`payee`).  Nobody for the gas pool and the swap
+   pool, whose money stays locked, and nobody for an account without an address.
+2. **An open order gets what its round pays**, never its money back.  A settled
+   root ends a period, and a period holds whole rounds.
+3. **`Attended`** asks for three transactions, each of which anybody can send.
+   That they are enough is the last theorem.
+
+### `exit_claim_sound`
+status: approved · unit: BF.8a · headline
+
+```lean
+theorem exit_claim_sound {H : ByteArray → ByteArray} (hH : Hash32 H) (book : AddressBook)
+    (record : List L1Deposit) (es : ExtendedState) (c : ExitClaim) (openings : List Opening)
+    (h_wf : StateCellsWellFormed es) (h_bounds : ExtendedState.CanonicalBounds es)
+    (h_ids : record.length ≤ 2 ^ 64)
+    (h_cf : CollisionFreeOn (c.preimages H record es openings) (cutHash H)) (p : Payment)
+    (h : c.shown H book record (commitExtendedStateWith H es) openings = some p) :
+    c.payment book record es = some p
+```
+
+- **In words.**  What the bridge pays for a claim that it is shown is what the state with
+  that root owes by it: to whom, of what, and how much.  The hash has no
+  collision among the strings involved.
+- **Witness.**  The 600 units of ETH of account 7, whose third deposit is not credited yet.
+
+### `exit_claim_complete`
+status: approved · unit: BF.8a · headline
+
+```lean
+theorem exit_claim_complete {H : ByteArray → ByteArray} (hH : Hash32 H) (book : AddressBook)
+    (record : List L1Deposit) (es : ExtendedState) (c : ExitClaim)
+    (h_wf : StateCellsWellFormed es) (h_bounds : ExtendedState.CanonicalBounds es)
+    (h_ids : record.length ≤ 2 ^ 64)
+    (h_cf : CollisionFreeOn ((c.keyCells record es).map cellKeyPreimage) H) :
+    c.shown H book record (commitExtendedStateWith H es) (c.openings H record es) =
+      c.payment book record es
+```
+
+- **In words.**  Whatever a state owes can be shown, by openings that anybody can build from
+  the state.
+- **Witness.**  The same claim.
+
+### `exit_paid_once`
+status: approved · unit: BF.8a · headline
+
+```lean
+theorem exit_paid_once {H : ByteArray → ByteArray} (book : AddressBook) (record : List L1Deposit)
+    (es : ExtendedState) (root : StateCommit) (calls : List Call)
+    (h : ∀ c ∈ calls, c.OfLedger H book record es root) :
+    let b := run H book record {} calls
+    (b.withdrawals.paid.map (·.wd.wdId)).Nodup ∧ (b.paid.map (·.1)).Nodup ∧
+      (∀ p ∈ b.withdrawals.paid,
+        es.bridge.pending[p.wd.wdId]? = some p.wd ∧ p.to = b.withdrawals.ownerOf p.wd) ∧
+      ∀ p ∈ b.paid, p.1.payment book record es = some p.2
+```
+
+- **In words.**  Whatever calls are made, in whatever order, before the chain is closed and
+  after: no withdrawal is paid twice and no claim is; each withdrawal is the
+  ledger's and went to its owner, and each claim was paid what the last settled
+  state owes by it.
+- **Witness.**  The chain is closed, and account 7 claims its ETH, its budget and its third
+  deposit, each twice.
+
+### `exit_covered`
+status: approved · unit: BF.8a · headline
+
+```lean
+theorem exit_covered {H : ByteArray → ByteArray} {cfg : RuntimeConfig} {T : PolicyTable}
+    {bridged : List ResourceId} {genesis : ExtendedState} {record : List L1Deposit}
+    {list : List (Nat × ListEntry)}
+    (h_deployment : DepositsFromL1 cfg T bridged genesis)
+    (h_record : BridgeAccepts bridged record)
+    (h_pool : PoolGuardedPolicy cfg.policy) (h_reserve : ReserveGuardedPolicy cfg.policy)
+    (h_budgets : weiPerBudgetUnit * genesis.budgets.total ≤ getBalance genesis.base 0 gasPoolActor)
+    (h_swaps : genesis.swaps = .empty)
+    (h_order : list.Pairwise (·.1 < ·.1)) (h_pay : ∀ e ∈ list, e.2.terms.pay ≤ e.2.terms.charge)
+    (book : AddressBook) (root : StateCommit) (calls : List ExitBook.Call)
+    (h_calls : ∀ c ∈ calls, c.OfLedger H book record (runList cfg record genesis list) root) :
+    let b := ExitBook.run H book record {} calls
+    ∀ r ∈ bridged, b.withdrawals.paidOut r + b.paidOut r ≤ depositedOnL1 record r
+```
+
+- **In words.**  For each bridged asset, the withdrawals paid before and after the chain was
+  closed and everything the exit pays are together at most what L1 ever took in
+  deposits.
+- **Witness.**  The same calls, over a ledger with three deposits.
+
+### `exit_only_when_stuck`
+status: approved · unit: BF.8a · headline
+
+```lean
+theorem exit_only_when_stuck (R : Refuter Root) (L : Ledger Root) (genesis : Root)
+    (ts : List (Nat × Transaction Root)) (bond : Nat)
+    (h_R : R.Decides L ((init genesis).run R ts)) (h_idle : L.Idle ((init genesis).run R ts))
+    (h_honest : Honest R L ((init genesis).run R ts) bond (init genesis) ts)
+    (h_attended : Attended R bond (init genesis) ts) :
+    ((init genesis).run R ts).closed = none
+```
+
+- **In words.**  Nobody can close a chain that is attended (`Attended`): one claimant has
+  claimed the period in time, nothing refutable has stood for a day, and that
+  claimant's claim is settled within the notice day once it can be.
+- **Witness.**  A dispute that is refuted and settled, after which somebody tries to close the
+  chain.  `open_chain_needs_refuter` in `ClaimChainControls.lean` closes a chain
+  whose refuter always fails, and `open_chain_needs_attendance` one that nobody
+  watches.
+
+`Attended` is:
+
+```lean
+def Attended (R : Refuter Root) (bond : Nat) :
+    ClaimChain Root → List (Nat × Transaction Root) → Prop
+  | _, [] => True
+  | c, t :: ts =>
+    (c.hasBatch c.marker = true → exitOpens c.marker ≤ t.1 →
+      ∃ k ∈ c.claims, k.bond = bond ∧ k.period = c.marker ∧ k.since.isSome = true) ∧
+    (∀ k ∈ c.claims, c.marker ≤ k.period → k.since.any (· + cutoffBlocks ≤ t.1) = true →
+      ∀ s : SegmentId, s.period = k.period → c.isSegment s = true →
+        R.refuted s (c.before k s) (k.element s.place) = false) ∧
+    (exitOpens c.marker + noticeBlocks ≤ t.1 →
+      (c.step R t.1 (.settle (some bond))).isNone = true) ∧
+    Attended R bond (c.next R t) ts
+```

@@ -414,6 +414,11 @@ The Genesis Plan promises a small set of type-level guarantees
 | RF | Every settled root is true | `FaultProof.ClaimChain.settled_root_true` | `FaultProof/ClaimChainProofs.lean` |
 | RF | An honest claimant loses nothing | `FaultProof.ClaimChain.honest_bond_safe` | `FaultProof/ClaimChainProofs.lean` |
 | RF | A true claim settles | `FaultProof.ClaimChain.true_claim_settles` | `FaultProof/ClaimChainProofs.lean` |
+| BF | The exit opens only when the chain is stuck | `FaultProof.ClaimChain.exit_only_when_stuck` | `FaultProof/ClaimChainExit.lean` |
+| BF | The exit pays only what the ledger owes | `Runtime.ExitClaim.exit_claim_sound` | `Runtime/Exit.lean` |
+| BF | Everything the ledger owes can be claimed at the exit | `Runtime.ExitClaim.exit_claim_complete` | `Runtime/Exit.lean` |
+| BF | The exit pays each thing once | `Runtime.ExitBook.exit_paid_once` | `Runtime/Exit.lean` |
+| BF | The bridge holds enough for everything the exit pays | `Runtime.exit_covered` | `Runtime/ExitCover.lean` |
 | RF | The ledger's own refuter decides every segment | `FaultProof.ClaimChain.Setting.refuter_decides` | `FaultProof/ClaimChainRefuter.lean` |
 
 <!-- headline-table:end -->

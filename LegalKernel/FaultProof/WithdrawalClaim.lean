@@ -59,25 +59,30 @@ def withdrawalPreimages (H : ByteArray → ByteArray) (es : ExtendedState) (wd :
         smtPreimages H smtDepth (stateCellEntries H es))) ++
     (withdrawalCells es wd).map cellKeyPreimage
 
-/-- The keys are told apart, once no two of their pre-images collide. -/
-private theorem withdrawalCells_keyInjective {es : ExtendedState} {wd : PendingWithdrawal}
-    (h_wf : StateCellsWellFormed es) (h_id : wd.wdId < 256 ^ 8)
-    (h_cf : CollisionFreeOn ((withdrawalCells es wd).map cellKeyPreimage) H) :
-    KeyInjectiveOn H (withdrawalCells es wd) :=
-  keyInjectiveOn_of_collisionFree _ h_cf fun t ht => (List.mem_cons.mp ht).elim
-    (fun h => h ▸ ⟨Nat.lt_of_lt_of_le h_id (by decide), Nat.pow_pos (by decide)⟩) (h_wf t)
+/-- The keys of `ts` and of the state are told apart, once no two of their
+    pre-images collide. -/
+theorem keyInjective_shown {es : ExtendedState} {ts : List CellTag}
+    (h_wf : StateCellsWellFormed es) (h_ts : ∀ t ∈ ts, t.KeyBounded)
+    (h_cf : CollisionFreeOn ((ts ++ stateCellTags es).map cellKeyPreimage) H) :
+    KeyInjectiveOn H (ts ++ stateCellTags es) :=
+  keyInjectiveOn_of_collisionFree _ h_cf fun t ht => (List.mem_append.mp ht).elim (h_ts t) (h_wf t)
 
 /-- What the two lemmas about one cell ask of the state. -/
-private theorem separated (hH : Hash32 H) {es : ExtendedState} {wd : PendingWithdrawal}
-    (h_inj : KeyInjectiveOn H (withdrawalCells es wd)) :
+theorem separated_shown (hH : Hash32 H) {es : ExtendedState} {ts : List CellTag}
+    (h_inj : KeyInjectiveOn H (ts ++ stateCellTags es)) :
     BitsDistinctBelow smtDepth (stateCellEntries H es) ∧
-      ∀ u, getCellValue es u ≠ canonicalAbsentValue u →
-        smtCellKey H u = smtCellKey H (.bridgePending wd.wdId) → u = .bridgePending wd.wdId := by
-  have live u (h : getCellValue es u ≠ canonicalAbsentValue u) : u ∈ withdrawalCells es wd :=
-    List.mem_cons_of_mem _ (mem_stateCellTags_of_live es u h)
+      ∀ t ∈ ts, ∀ u, getCellValue es u ≠ canonicalAbsentValue u →
+        smtCellKey H u = smtCellKey H t → u = t := by
+  have live u (h : getCellValue es u ≠ canonicalAbsentValue u) : u ∈ ts ++ stateCellTags es :=
+    List.mem_append_right _ (mem_stateCellTags_of_live es u h)
   exact ⟨stateCellEntries_bitsDistinct_of_live hH es fun t u ht hu =>
       h_inj t (live t ht) u (live u hu),
-    fun u hu => h_inj u (live u hu) _ (List.mem_cons_self ..)⟩
+    fun t ht u hu => h_inj u (live u hu) t (List.mem_append_left _ ht)⟩
+
+/-- The key of a withdrawal's cell fits. -/
+private theorem pending_keyBounded {id : WithdrawalId} (h_id : id < 256 ^ 8) :
+    ∀ t ∈ [CellTag.bridgePending id], t.KeyBounded := fun _ ht =>
+  List.mem_singleton.mp ht ▸ ⟨Nat.lt_of_lt_of_le h_id (by decide), Nat.pow_pos (by decide)⟩
 
 /-- **L1 pays only withdrawals of the ledger.**  If a record passes the
     check against a state's root, the state has exactly that withdrawal,
@@ -89,9 +94,10 @@ theorem withdrawal_claim_sound (hH : Hash32 H) (es : ExtendedState) (wd : Pendin
     (h_cf : CollisionFreeOn (withdrawalPreimages H es wd p) (cutHash H))
     (h : withdrawalOpens H (commitExtendedStateWith H es) wd p = true) :
     es.bridge.pending[wd.wdId]? = some wd := by
-  obtain ⟨h_distinct, h_key⟩ := separated hH (withdrawalCells_keyInjective h_wf h_fits.2.2.2
-    ((collisionFreeOn_of_cutHash h_cf).mono fun _ hx => List.mem_append_right _ hx))
-  have h_eq := verifyStateCell_sound hH es _ _ p h_distinct h_key
+  obtain ⟨h_distinct, h_key⟩ := separated_shown hH
+    (keyInjective_shown h_wf (pending_keyBounded h_fits.2.2.2)
+      ((collisionFreeOn_of_cutHash h_cf).mono fun _ hx => List.mem_append_right _ hx))
+  have h_eq := verifyStateCell_sound hH es _ _ p h_distinct (h_key _ (List.mem_singleton_self _))
     (h_cf.mono fun _ hx => List.mem_append_left _ hx) h
   rw [getCellValue_bridgePending] at h_eq
   cases h_get : es.bridge.pending[wd.wdId]? with
@@ -121,8 +127,10 @@ theorem withdrawal_claim_complete (hH : Hash32 H) (es : ExtendedState) (wd : Pen
     (h : es.bridge.pending[wd.wdId]? = some wd) :
     withdrawalOpens H (commitExtendedStateWith H es) wd
       (proveStateCells H es [.bridgePending wd.wdId]) = true := by
-  obtain ⟨h_distinct, h_key⟩ := separated hH (withdrawalCells_keyInjective h_wf h_id h_cf)
-  have := verifyStateCell_proveStateCells hH es (.bridgePending wd.wdId) h_distinct h_key
+  obtain ⟨h_distinct, h_key⟩ := separated_shown hH
+    (keyInjective_shown h_wf (pending_keyBounded h_id) h_cf)
+  have := verifyStateCell_proveStateCells hH es (.bridgePending wd.wdId) h_distinct
+    (h_key _ (List.mem_singleton_self _))
   rwa [getCellValue_bridgePending, h] at this
 
 end FaultProof

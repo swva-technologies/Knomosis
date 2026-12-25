@@ -9,6 +9,7 @@
 
 
 import LegalKernel.Meta.ClaimWitnesses
+import LegalKernel.FaultProof.ClaimChainExit
 import LegalKernel.Test.Framework
 
 /-!
@@ -98,6 +99,31 @@ theorem honest_bond_needs_watcher :
     [(52225, .settle (some 0)), (52226, .burnSettled 1 ⟨0, 0, 0⟩)] 1 (countingRefuter_decides _)
     (counting_idle _ (by decide +kernel)) (by decide +kernel) (by decide +kernel) (by simp))
     (by decide +kernel)
+
+/-- A true claim, and a false one shown against it that nobody removes. -/
+def blocked : Run :=
+  [ (0, .bond), (0, .bond), (1, .record 0 1 false), (1825, .claim 0 0 0 (always 1) true),
+    (1826, .claim 1 0 0 (always 7) true), (1827, .showRival 0 1 ⟨0, 0, 0⟩), (300000, .close) ]
+
+/-- **With a refuter that never refutes, anybody can close the chain**, however
+    well it is attended: the false claim holds the true one up for good. -/
+theorem open_chain_needs_refuter :
+    ¬ ∀ (R : Refuter Nat) (L : Ledger Nat) (genesis : Nat) (ts : Run) (bond : Nat),
+      L.Idle ((init genesis).run R ts) →
+      Honest R L ((init genesis).run R ts) bond (init genesis) ts →
+      Attended R bond (init genesis) ts → ((init genesis).run R ts).closed = none := fun h =>
+  absurd (h ⟨fun _ _ _ => false⟩ countingLedger 0 blocked 0
+    (counting_idle _ (by decide +kernel)) (by decide +kernel) (by decide +kernel))
+    (by decide +kernel)
+
+/-- **Without a watcher, too**, though the refuter would refute the claim. -/
+theorem open_chain_needs_attendance :
+    ¬ ∀ (R : Refuter Nat) (L : Ledger Nat) (genesis : Nat) (ts : Run) (bond : Nat),
+      R.Decides L ((init genesis).run R ts) → L.Idle ((init genesis).run R ts) →
+      Honest R L ((init genesis).run R ts) bond (init genesis) ts →
+      ((init genesis).run R ts).closed = none := fun h =>
+  absurd (h countingRefuter countingLedger 0 blocked 0 (countingRefuter_decides _)
+    (counting_idle _ (by decide +kernel)) (by decide +kernel)) (by decide +kernel)
 
 /-! ## Rules
 

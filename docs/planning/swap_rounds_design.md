@@ -130,7 +130,7 @@ statements in `statements/sp4.md`).
 
 | Unit | Change |
 |---|---|
-| BF.8a | The exit also pays open orders. A round that is over in the last settled state pays its outputs; an order of a round still running gets back what it paid in. Without this rule the money of open orders would be stuck in two accounts nobody can sign for |
+| BF.8a | The exit also pays open orders, what their round pays them. A settled root ends a period and a period holds whole rounds, so no order in it is of a round still running. Without this rule the money of open orders would be stuck in an account nobody can sign for |
 | SR.3 | `reserveSwap` and the quote page of the gateway go; the gateway serves the running round and an account's open orders |
 | GP rows of the threat model | The holder of a turn can no longer place swaps around a user's |
 

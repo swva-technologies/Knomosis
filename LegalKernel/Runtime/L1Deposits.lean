@@ -156,7 +156,7 @@ private theorem runtimeStep_bridge {cfg : RuntimeConfig} {es es' : ExtendedState
   rfl
 
 /-- What credit `id` adds to resource `r`. -/
-private def creditAt (record : List L1Deposit) (r : ResourceId) (id : DepositId) : Nat :=
+def creditAt (record : List L1Deposit) (r : ResourceId) (id : DepositId) : Nat :=
   match record[id]? with
   | some d => d.entry.amountAt r
   | none => 0
@@ -306,7 +306,7 @@ private theorem credited_genesis {cfg : RuntimeConfig} {T : PolicyTable}
     cases h
 
 /-- Distinct deposits come to no more than the record. -/
-private theorem credits_le_record (record : List L1Deposit) (r : ResourceId) :
+theorem credits_le_record (record : List L1Deposit) (r : ResourceId) :
     ∀ ids : List Nat, ids.Nodup →
       (ids.map (creditAt record r)).sum ≤ depositedOnL1 record r := by
   suffices ∀ (n : Nat) (ids : List Nat), ids.Nodup →
@@ -344,6 +344,15 @@ private theorem credits_le_record (record : List L1Deposit) (r : ResourceId) :
         (h_small id h_id).imp_left fun h => by
           have : id ≠ n := fun h_eq => h_in (h_eq ▸ h_id)
           omega) (Nat.le_add_right _ _)
+
+/-- The books agree after any list. -/
+theorem books_runList {cfg : RuntimeConfig} {T : PolicyTable} {bridged : List ResourceId}
+    {genesis : ExtendedState} {record : List L1Deposit} (list : List (Nat × ListEntry))
+    (h_deployment : DepositsFromL1 cfg T bridged genesis)
+    (h_record : BridgeAccepts bridged record) :
+    BridgeGenesisOk bridged (runList cfg record genesis list) :=
+  (credited_runList h_deployment h_record list [] genesis
+    (credited_genesis h_deployment record)).books
 
 /-- **Nothing is credited but what L1 recorded.**  Whatever a list holds,
     every credit in the ledger's books belongs to a deposit the list named
