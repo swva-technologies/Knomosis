@@ -44,11 +44,13 @@ structure PostingCost where
 
 namespace PostingCost
 
-/-- The gas of a posting, and one sixtieth of the claims of its period. -/
-def gasOfPosting : Nat := 57000
+/-- The gas of a posting, and one sixtieth of the claims of its period, by the
+    prices of the Glamsterdam fork (`docs/planning/slot_price_design.md` §2). -/
+def gasOfPosting : Nat := 80000
 
-/-- The gas of relaying a batch, with the return of what it paid too much. -/
-def gasOfRelay : Nat := 72000
+/-- The gas of relaying a batch, with the return of what it paid too much, by
+    the same prices. -/
+def gasOfRelay : Nat := 110000
 
 /-- The blob gas of one blob (EIP-4844). -/
 def gasOfBlob : Nat := 131072

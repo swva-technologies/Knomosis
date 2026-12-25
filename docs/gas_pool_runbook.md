@@ -234,11 +234,16 @@ in their bridging UX; the `withdrawWithProof` exit leg is a measured
 | Auto-trigger close (first branch, ETH, in shutdown) | 53 661 | 64 | ~$4.8 |
 | Auto-trigger close (last branch, rETH, in shutdown) | 69 181 | 64 | ~$6.2 |
 | Auto-trigger probe (no shutdown — reverts) | 47 356 | 64 | ~$4.3 |
-| `executeStepToRootMulti` (one action, 7 distinct cells) | 186 250 | 14 228 | ~$16.8 |
-| `executeStepToRootMulti` (one action, one cell deduped, 6 cells) | 169 900 | 13 516 | ~$15.3 |
+| `executeStepToRootMulti` (one action, 7 distinct cells) | 189 581 | 14 228 | ~$17.1 |
+| `executeStepToRootMulti` (one action, one cell deduped, 6 cells) | 173 113 | 13 516 | ~$15.6 |
 | `KnomosisInbox.post` (one full blob, after the first lap) | 54 485 | 356 | ~$4.9 |
 | `KnomosisInbox.enqueue` (a transfer, after the first lap) | 64 481 | 780 | ~$5.8 |
 | `KnomosisInbox.relay` (one full blob, after the first lap) | 64 259 | 356 | ~$5.8 |
+| `KnomosisClaimChain.claim` (one blob, after the first lap) | 52 945 | 1 300 | ~$4.8 |
+| `KnomosisClaimChain.join` (after the first lap) | 47 673 | 2 712 | ~$4.3 |
+| `KnomosisClaimChain.settle` (one claim, no rival) | 110 261 | 3 224 | ~$9.9 |
+| `KnomosisClaimChain.refute` (the dearest segment, in a ground state) | 8 233 691 | 1 516 212 | ~$741.0 |
+| `KnomosisRefuter.advance` (one swap order, each cell 256 levels deep) | 5 761 400 | 1 523 980 | ~$518.5 |
 <!-- END GP.11.9 GENERATED BASELINE TABLE -->
 
 ### 4.3 Cost-structure observations
@@ -304,20 +309,21 @@ the committed baseline, which is why adjacent variant rows exist):
   before the user signs — at 100 gwei the typical first fee-split
   deposit is ~$43, the exit leg ~$32, not the reference-price
   figures.
+
 ### 4.5 What an action costs on L1
 
 A turn of 6 minutes has one posting, whatever is in it, and a claim covers
 60 turns.  So the L1 cost of an action falls with the number of actions that
-share the turn.  Estimated L1 gas per action, blob gas at its lowest price
-(`docs/planning/blob_da_design.md` §7.2; DG.7 replaces the estimates):
+share the turn.  L1 gas per action, from the measured postings and claims,
+blob gas at its lowest price (`docs/planning/blob_da_design.md` §7.2):
 
 | Actions in the turn | Gas per action now | After the Glamsterdam fork |
 |---:|---:|---:|
-| 1 | 46,309 | 53,509 |
-| 4 (about 1,000 a day) | 11,577 | 13,377 |
-| 36 | 1,286 | 1,486 |
-| 360 | 129 | 149 |
-| 3,272 (a full turn) | 22 | 24 |
+| 1 | 65,534 | 80,947 |
+| 4 (about 1,000 a day) | 16,383 | 20,237 |
+| 36 | 1,820 | 2,249 |
+| 360 | 182 | 225 |
+| 3,272 (a full turn) | 28 | 33 |
 
 The measured posting is the `inboxPost_fullBlob` row of §4.2.  It is the
 first posting of its period, which also marks the period as used and draws
@@ -357,7 +363,7 @@ actions it posted (Genesis Plan §15E.6, `abi.md` §10.2.3).  Nobody claims
 anything, and no key guards the gas pool.
 
   * **How much.**  At most 1.1 times what the posting cost on L1, by a
-    formula: 57,000 gas at the block's base fee, and the blobs at its blob
+    formula: 80,000 gas at the block's base fee, and the blobs at its blob
     base fee.  The formula has a margin for one sixtieth of a period's
     claims.  A tip to the block's builder is not in it.
   * **What lowers it.**  An action that does not run pays nothing, and its

@@ -15,11 +15,11 @@
       "**/*.rs"
     ],
     "digest_algorithm": "sha256",
-    "source_digest": "93b22dd8bf7fea9322093c700d89275881ea4896310fc8d3387c48a3879936e8"
+    "source_digest": "b7746d6d7400590f7604b6e0221d10f1ce9ea3a091ca0f386cb2c5e3a0e13bbd"
   },
   "summary": {
     "module_count": 193,
-    "declaration_count": 4297
+    "declaration_count": 4304
   },
   "modules": [
     {
@@ -20712,6 +20712,7 @@
             "Newest",
             "Peers",
             "log",
+            "newest",
             "peers"
           ]
         },
@@ -20746,6 +20747,7 @@
             "len",
             "lock",
             "log",
+            "newest",
             "point",
             "range",
             "rest",
@@ -20856,6 +20858,7 @@
             "kernel",
             "log",
             "name",
+            "newest",
             "peers",
             "source",
             "subscriber"
@@ -21051,6 +21054,7 @@
             "collect",
             "entries",
             "log",
+            "newest",
             "peers"
           ]
         },
@@ -37828,6 +37832,7 @@
             "head",
             "inbox",
             "json",
+            "newest",
             "push",
             "quantity",
             "rpc",
@@ -37975,7 +37980,7 @@
     {
       "module": "runtime::knomosis-l1::src::claims",
       "path": "runtime/knomosis-l1/src/claims.rs",
-      "declaration_count": 50,
+      "declaration_count": 51,
       "declarations": [
         {
           "kind": "const",
@@ -38231,8 +38236,20 @@
         },
         {
           "kind": "fn",
+          "name": "add_blobs",
+          "line": 230,
+          "called": [
+            "Claim",
+            "call",
+            "claim",
+            "part",
+            "word"
+          ]
+        },
+        {
+          "kind": "fn",
           "name": "join",
-          "line": 224,
+          "line": 238,
           "called": [
             "Claim",
             "Word",
@@ -38246,7 +38263,7 @@
         {
           "kind": "fn",
           "name": "settle",
-          "line": 239,
+          "line": 253,
           "called": [
             "Claim",
             "Word",
@@ -38264,7 +38281,7 @@
         {
           "kind": "fn",
           "name": "settle_empty",
-          "line": 248,
+          "line": 262,
           "called": [
             "call_data"
           ]
@@ -38272,7 +38289,7 @@
         {
           "kind": "fn",
           "name": "advance",
-          "line": 254,
+          "line": 268,
           "called": [
             "Word",
             "call",
@@ -38285,7 +38302,7 @@
         {
           "kind": "struct",
           "name": "Made",
-          "line": 269,
+          "line": 283,
           "called": [
             "Claim",
             "Word",
@@ -38296,7 +38313,7 @@
         {
           "kind": "struct",
           "name": "ClaimChain",
-          "line": 279,
+          "line": 293,
           "called": [
             "Address",
             "Inbox",
@@ -38307,13 +38324,13 @@
         {
           "kind": "impl",
           "name": "ClaimChain",
-          "line": 287,
+          "line": 301,
           "called": []
         },
         {
           "kind": "fn",
           "name": "open",
-          "line": 293,
+          "line": 307,
           "called": [
             "Inbox",
             "L1Error",
@@ -38327,7 +38344,7 @@
         {
           "kind": "fn",
           "name": "view",
-          "line": 304,
+          "line": 318,
           "called": [
             "L1Error",
             "Word",
@@ -38339,7 +38356,7 @@
         {
           "kind": "fn",
           "name": "number",
-          "line": 308,
+          "line": 322,
           "called": [
             "L1Error",
             "Word",
@@ -38349,7 +38366,7 @@
         {
           "kind": "fn",
           "name": "marker",
-          "line": 317,
+          "line": 331,
           "called": [
             "L1Error",
             "inbox"
@@ -38358,7 +38375,7 @@
         {
           "kind": "fn",
           "name": "final_marker",
-          "line": 322,
+          "line": 336,
           "called": [
             "L1Error",
             "inbox"
@@ -38367,7 +38384,7 @@
         {
           "kind": "fn",
           "name": "is_closed",
-          "line": 327,
+          "line": 341,
           "called": [
             "L1Error",
             "view"
@@ -38376,7 +38393,7 @@
         {
           "kind": "fn",
           "name": "settled_before",
-          "line": 332,
+          "line": 346,
           "called": [
             "L1Error",
             "Word",
@@ -38389,7 +38406,7 @@
         {
           "kind": "fn",
           "name": "is_locked",
-          "line": 338,
+          "line": 352,
           "called": [
             "Address",
             "L1Error",
@@ -38407,7 +38424,7 @@
         {
           "kind": "fn",
           "name": "bond_of",
-          "line": 345,
+          "line": 359,
           "called": [
             "Address",
             "L1Error",
@@ -38432,7 +38449,7 @@
         {
           "kind": "fn",
           "name": "is_claim",
-          "line": 357,
+          "line": 371,
           "called": [
             "Claim",
             "L1Error",
@@ -38449,7 +38466,7 @@
         {
           "kind": "fn",
           "name": "was_claim",
-          "line": 364,
+          "line": 378,
           "called": [
             "Claim",
             "L1Error",
@@ -38466,7 +38483,7 @@
         {
           "kind": "fn",
           "name": "claims",
-          "line": 370,
+          "line": 384,
           "called": [
             "CLAIMED",
             "L1Error",
@@ -38490,7 +38507,7 @@
         {
           "kind": "fn",
           "name": "blobs_with",
-          "line": 384,
+          "line": 398,
           "called": [
             "L1Error",
             "Word",
@@ -38511,7 +38528,7 @@
         {
           "kind": "fn",
           "name": "rivals",
-          "line": 399,
+          "line": 413,
           "called": [
             "Claim",
             "L1Error",
@@ -38535,7 +38552,7 @@
         {
           "kind": "fn",
           "name": "can_strike",
-          "line": 412,
+          "line": 426,
           "called": [
             "Claim",
             "Err",
@@ -38556,7 +38573,7 @@
         {
           "kind": "fn",
           "name": "has_batch",
-          "line": 429,
+          "line": 443,
           "called": [
             "L1Error",
             "address",
@@ -38571,7 +38588,7 @@
         {
           "kind": "fn",
           "name": "is_claimable",
-          "line": 442,
+          "line": 456,
           "called": [
             "DATA_BLOCKS",
             "EXIT_BLOCKS",
@@ -38595,7 +38612,7 @@
         {
           "kind": "fn",
           "name": "has_reached",
-          "line": 458,
+          "line": 472,
           "called": [
             "L1Error",
             "Word",
@@ -39276,6 +39293,7 @@
             "inbox",
             "keep",
             "log",
+            "newest",
             "next",
             "open",
             "pass_on",
@@ -42579,7 +42597,7 @@
     {
       "module": "runtime::knomosis-l1::src::watcher",
       "path": "runtime/knomosis-l1/src/watcher.rs",
-      "declaration_count": 48,
+      "declaration_count": 49,
       "declarations": [
         {
           "kind": "const",
@@ -42609,20 +42627,26 @@
         },
         {
           "kind": "const",
-          "name": "MOST_DOUBLINGS",
+          "name": "TRANSACTION_BLOBS",
           "line": 54,
           "called": []
         },
         {
           "kind": "const",
+          "name": "MOST_DOUBLINGS",
+          "line": 57,
+          "called": []
+        },
+        {
+          "kind": "const",
           "name": "NAMED_DEPTH",
-          "line": 58,
+          "line": 61,
           "called": []
         },
         {
           "kind": "struct",
           "name": "Truth",
-          "line": 62,
+          "line": 65,
           "called": [
             "Word",
             "elements",
@@ -42632,13 +42656,13 @@
         {
           "kind": "impl",
           "name": "Truth",
-          "line": 71,
+          "line": 74,
           "called": []
         },
         {
           "kind": "fn",
           "name": "new",
-          "line": 75,
+          "line": 78,
           "called": [
             "Word",
             "_",
@@ -42662,7 +42686,7 @@
         {
           "kind": "fn",
           "name": "read",
-          "line": 93,
+          "line": 96,
           "called": [
             "ActError",
             "Host",
@@ -42688,7 +42712,7 @@
         {
           "kind": "fn",
           "name": "places",
-          "line": 106,
+          "line": 109,
           "called": [
             "Segment",
             "collect",
@@ -42700,7 +42724,7 @@
         {
           "kind": "fn",
           "name": "before",
-          "line": 114,
+          "line": 117,
           "called": [
             "Segment",
             "at",
@@ -42714,7 +42738,7 @@
         {
           "kind": "fn",
           "name": "last",
-          "line": 125,
+          "line": 128,
           "called": [
             "Segment",
             "before",
@@ -42727,7 +42751,7 @@
         {
           "kind": "fn",
           "name": "first_false",
-          "line": 133,
+          "line": 136,
           "called": [
             "Segment",
             "Word",
@@ -42743,7 +42767,7 @@
         {
           "kind": "enum",
           "name": "Falsehood",
-          "line": 141,
+          "line": 144,
           "called": [
             "Segment"
           ]
@@ -42751,7 +42775,7 @@
         {
           "kind": "fn",
           "name": "judge",
-          "line": 156,
+          "line": 159,
           "called": [
             "Claim",
             "Falsehood",
@@ -42770,7 +42794,7 @@
         {
           "kind": "enum",
           "name": "Due",
-          "line": 175,
+          "line": 178,
           "called": [
             "Claim"
           ]
@@ -42778,7 +42802,7 @@
         {
           "kind": "struct",
           "name": "Seen",
-          "line": 189,
+          "line": 192,
           "called": [
             "Claim",
             "Segment",
@@ -42789,7 +42813,7 @@
         {
           "kind": "struct",
           "name": "Party",
-          "line": 201,
+          "line": 204,
           "called": [
             "Due",
             "Rpc",
@@ -42803,7 +42827,7 @@
         {
           "kind": "struct",
           "name": "Watcher",
-          "line": 218,
+          "line": 221,
           "called": [
             "Blobs",
             "ClaimChain",
@@ -42814,13 +42838,13 @@
         {
           "kind": "impl",
           "name": "Watcher",
-          "line": 224,
+          "line": 227,
           "called": []
         },
         {
           "kind": "fn",
           "name": "new",
-          "line": 231,
+          "line": 234,
           "called": [
             "Blobs",
             "Inbox",
@@ -42832,7 +42856,7 @@
         {
           "kind": "fn",
           "name": "acting",
-          "line": 242,
+          "line": 245,
           "called": [
             "ActionKey",
             "MAX_GAS",
@@ -42848,7 +42872,7 @@
         {
           "kind": "fn",
           "name": "with_max_gas",
-          "line": 256,
+          "line": 259,
           "called": [
             "MAX_GAS",
             "min"
@@ -42857,7 +42881,7 @@
         {
           "kind": "fn",
           "name": "watch",
-          "line": 265,
+          "line": 268,
           "called": [
             "Err",
             "session"
@@ -42866,7 +42890,7 @@
         {
           "kind": "fn",
           "name": "session",
-          "line": 275,
+          "line": 278,
           "called": [
             "ActError",
             "PERIOD_BLOCKS",
@@ -42886,7 +42910,7 @@
         {
           "kind": "struct",
           "name": "Session",
-          "line": 298,
+          "line": 301,
           "called": [
             "Host",
             "Seen",
@@ -42904,7 +42928,7 @@
         {
           "kind": "struct",
           "name": "Ready",
-          "line": 315,
+          "line": 318,
           "called": [
             "Address",
             "Due"
@@ -42913,7 +42937,7 @@
         {
           "kind": "impl",
           "name": "Session<'_>",
-          "line": 322,
+          "line": 325,
           "called": [
             "Session",
             "_"
@@ -42922,7 +42946,7 @@
         {
           "kind": "fn",
           "name": "round",
-          "line": 324,
+          "line": 327,
           "called": [
             "ActError",
             "PERIOD_TURNS",
@@ -42954,7 +42978,7 @@
         {
           "kind": "fn",
           "name": "read_claims",
-          "line": 365,
+          "line": 368,
           "called": [
             "L1Error",
             "PERIOD_BLOCKS",
@@ -42980,7 +43004,7 @@
         {
           "kind": "fn",
           "name": "truth",
-          "line": 387,
+          "line": 390,
           "called": [
             "ActError",
             "Truth",
@@ -42993,7 +43017,7 @@
         {
           "kind": "fn",
           "name": "judge",
-          "line": 396,
+          "line": 399,
           "called": [
             "ActError",
             "BLOB_ELEMENTS",
@@ -43023,7 +43047,7 @@
         {
           "kind": "fn",
           "name": "blob",
-          "line": 429,
+          "line": 432,
           "called": [
             "BlobProver",
             "L1Error",
@@ -43042,7 +43066,7 @@
         {
           "kind": "fn",
           "name": "opening",
-          "line": 439,
+          "line": 442,
           "called": [
             "ActError",
             "BLOB_ELEMENTS",
@@ -43061,7 +43085,7 @@
         {
           "kind": "fn",
           "name": "refute",
-          "line": 450,
+          "line": 453,
           "called": [
             "ActError",
             "address",
@@ -43087,7 +43111,7 @@
         {
           "kind": "fn",
           "name": "refutation",
-          "line": 489,
+          "line": 492,
           "called": [
             "ActError",
             "PERIOD_TURNS",
@@ -43128,7 +43152,7 @@
         {
           "kind": "fn",
           "name": "is_true",
-          "line": 545,
+          "line": 548,
           "called": [
             "claim",
             "claims",
@@ -43143,7 +43167,7 @@
         {
           "kind": "fn",
           "name": "true_claims",
-          "line": 553,
+          "line": 556,
           "called": [
             "_",
             "claims",
@@ -43157,7 +43181,7 @@
         {
           "kind": "fn",
           "name": "settle",
-          "line": 561,
+          "line": 564,
           "called": [
             "ActError",
             "STAND_BLOCKS",
@@ -43184,41 +43208,53 @@
         {
           "kind": "fn",
           "name": "claim",
-          "line": 596,
+          "line": 599,
           "called": [
             "ActError",
+            "BLOB_ELEMENTS",
             "CLAIM_GAS",
             "NAMED_DEPTH",
             "Ready",
+            "TRANSACTION_BLOBS",
+            "Word",
             "address",
             "blobs",
             "blobs_of",
             "block_hash",
             "bond",
             "claims",
+            "collect",
             "elements",
+            "find",
+            "get",
             "has_batch",
             "head",
             "inbox",
             "is_claimable",
             "key",
+            "left",
+            "len",
             "marker",
             "min",
+            "next",
             "period",
             "read",
             "ready",
             "send",
             "send_if_ready",
+            "sent",
             "start",
+            "take",
             "true_claims",
             "truth",
+            "waiting",
             "watcher"
           ]
         },
         {
           "kind": "fn",
           "name": "opened",
-          "line": 638,
+          "line": 653,
           "called": [
             "BlobProver",
             "ProofError",
@@ -43231,7 +43267,7 @@
         {
           "kind": "fn",
           "name": "unless_host",
-          "line": 645,
+          "line": 660,
           "called": [
             "ActError",
             "Err"
@@ -43240,13 +43276,13 @@
         {
           "kind": "impl",
           "name": "Watcher",
-          "line": 656,
+          "line": 671,
           "called": []
         },
         {
           "kind": "fn",
           "name": "ready",
-          "line": 658,
+          "line": 673,
           "called": [
             "Address",
             "Due",
@@ -43267,7 +43303,7 @@
         {
           "kind": "fn",
           "name": "send",
-          "line": 676,
+          "line": 691,
           "called": [
             "BlobProver",
             "Call",
@@ -43291,7 +43327,7 @@
         {
           "kind": "fn",
           "name": "send_if_ready",
-          "line": 707,
+          "line": 722,
           "called": [
             "ActError",
             "Address",
@@ -43304,7 +43340,7 @@
         {
           "kind": "fn",
           "name": "bond",
-          "line": 721,
+          "line": 736,
           "called": [
             "L1Error",
             "address",
@@ -43405,7 +43441,7 @@
     {
       "module": "runtime::knomosis-l1::tests::claims::mod",
       "path": "runtime/knomosis-l1/tests/claims/mod.rs",
-      "declaration_count": 23,
+      "declaration_count": 26,
       "declarations": [
         {
           "kind": "const",
@@ -43495,6 +43531,7 @@
             "hex",
             "join",
             "json",
+            "newest",
             "node",
             "number",
             "read",
@@ -43505,7 +43542,7 @@
         {
           "kind": "fn",
           "name": "lock",
-          "line": 102,
+          "line": 103,
           "called": [
             "ActionKey",
             "CHAIN",
@@ -43520,7 +43557,7 @@
         {
           "kind": "fn",
           "name": "is_locked",
-          "line": 109,
+          "line": 110,
           "called": [
             "CHAIN",
             "ask",
@@ -43531,7 +43568,7 @@
         {
           "kind": "fn",
           "name": "claim_logs",
-          "line": 115,
+          "line": 116,
           "called": [
             "CHAIN",
             "Value",
@@ -43548,7 +43585,7 @@
         {
           "kind": "fn",
           "name": "claimed",
-          "line": 126,
+          "line": 127,
           "called": [
             "as_str",
             "bond",
@@ -43559,43 +43596,78 @@
         {
           "kind": "fn",
           "name": "claim",
-          "line": 133,
+          "line": 134,
           "called": [
             "ActionKey",
             "BLOB_BYTES",
             "CHAIN",
-            "Fees",
-            "Transaction",
-            "Value",
             "Word",
-            "address",
             "as_str",
             "blob",
             "bond",
-            "call",
             "call_data",
             "claimed",
-            "contract",
-            "count",
             "elements",
-            "fees",
-            "hash",
-            "hex",
-            "json",
             "key",
-            "node",
-            "number",
-            "signed",
+            "newest",
+            "quantity",
+            "send_blobs",
             "start",
-            "transaction",
             "wait_for",
             "word"
           ]
         },
         {
+          "kind": "fn",
+          "name": "newest",
+          "line": 154,
+          "called": [
+            "Value",
+            "call",
+            "json",
+            "node"
+          ]
+        },
+        {
+          "kind": "fn",
+          "name": "send_blobs",
+          "line": 160,
+          "called": [
+            "ActionKey",
+            "BlobProver",
+            "Fees",
+            "Transaction",
+            "address",
+            "as_str",
+            "blobs",
+            "call",
+            "contract",
+            "count",
+            "fees",
+            "hex",
+            "json",
+            "key",
+            "newest",
+            "node",
+            "number",
+            "quantity",
+            "signed",
+            "transaction"
+          ]
+        },
+        {
+          "kind": "fn",
+          "name": "quantity",
+          "line": 193,
+          "called": [
+            "Value",
+            "as_str"
+          ]
+        },
+        {
           "kind": "struct",
           "name": "Story",
-          "line": 180,
+          "line": 198,
           "called": [
             "L1",
             "Node",
@@ -43607,7 +43679,7 @@
         {
           "kind": "fn",
           "name": "key",
-          "line": 190,
+          "line": 208,
           "called": [
             "ActionKey"
           ]
@@ -43615,13 +43687,13 @@
         {
           "kind": "impl",
           "name": "Story",
-          "line": 194,
+          "line": 212,
           "called": []
         },
         {
           "kind": "fn",
           "name": "begin",
-          "line": 197,
+          "line": 215,
           "called": [
             "ACCOUNT",
             "PERIOD_TURNS",
@@ -43649,7 +43721,7 @@
         {
           "kind": "fn",
           "name": "withdraw",
-          "line": 220,
+          "line": 238,
           "called": [
             "ACCOUNT",
             "PAID",
@@ -43668,7 +43740,7 @@
         {
           "kind": "fn",
           "name": "paid",
-          "line": 233,
+          "line": 251,
           "called": [
             "PAID",
             "Value",
@@ -43696,7 +43768,7 @@
         {
           "kind": "fn",
           "name": "truth",
-          "line": 253,
+          "line": 271,
           "called": [
             "PERIOD_TURNS",
             "RootsRequest",
@@ -43720,7 +43792,7 @@
         {
           "kind": "fn",
           "name": "cheat",
-          "line": 270,
+          "line": 288,
           "called": [
             "Truth",
             "address",
@@ -43741,7 +43813,7 @@
         {
           "kind": "fn",
           "name": "settled",
-          "line": 296,
+          "line": 314,
           "called": [
             "CHAIN",
             "PERIOD_TURNS",
@@ -44799,6 +44871,7 @@
             "KernelProcess",
             "REFUTED",
             "RootsRequest",
+            "SEGMENT_SLOTS",
             "StepsRequest",
             "TURN_SLOTS",
             "advance",
@@ -45102,49 +45175,64 @@
     {
       "module": "runtime::knomosis-l1::tests::live_claims",
       "path": "runtime/knomosis-l1/tests/live_claims.rs",
-      "declaration_count": 7,
+      "declaration_count": 9,
       "declarations": [
         {
           "kind": "mod",
           "name": "claims",
-          "line": 26,
+          "line": 29,
           "called": []
         },
         {
           "kind": "mod",
           "name": "host",
-          "line": 28,
+          "line": 31,
           "called": []
         },
         {
           "kind": "mod",
           "name": "live",
-          "line": 30,
+          "line": 33,
           "called": [
+            "BLOB_BYTES",
+            "BlobProver",
             "FINAL",
             "L1",
             "PAID",
+            "PERIOD_TURNS",
             "POLL",
             "Purse",
             "STAND_BLOCKS",
             "Story",
+            "TURN_BLOCKS",
             "Terms",
+            "Value",
+            "call_data",
             "claims",
+            "hex",
+            "json",
             "key",
             "period_closes",
-            "wait_for"
+            "wait_for",
+            "word"
           ]
         },
         {
           "kind": "const",
           "name": "LITTLE_GAS",
-          "line": 47,
+          "line": 51,
+          "called": []
+        },
+        {
+          "kind": "const",
+          "name": "BUSY",
+          "line": 55,
           "called": []
         },
         {
           "kind": "fn",
           "name": "watch",
-          "line": 51,
+          "line": 59,
           "called": [
             "ActionKey",
             "L1",
@@ -45163,7 +45251,7 @@
         {
           "kind": "fn",
           "name": "buy",
-          "line": 61,
+          "line": 69,
           "called": [
             "ActionKey",
             "L1",
@@ -45182,39 +45270,75 @@
         },
         {
           "kind": "fn",
-          "name": "only_true_roots_settle",
-          "line": 75,
+          "name": "post_long_turn",
+          "line": 84,
           "called": [
+            "ActionKey",
+            "BLOB_BYTES",
+            "BUSY",
+            "L1",
+            "PERIOD_TURNS",
+            "TURN_BLOCKS",
+            "address",
+            "call_data",
+            "draw",
+            "enrich",
+            "inbox",
+            "mine_to",
+            "post",
+            "send",
+            "send_blobs",
+            "slots",
+            "turn",
+            "wait_for",
+            "word"
+          ]
+        },
+        {
+          "kind": "fn",
+          "name": "only_true_roots_settle",
+          "line": 102,
+          "called": [
+            "BUSY",
             "FINAL",
             "LITTLE_GAS",
             "PAID",
             "Purse",
             "STAND_BLOCKS",
+            "Value",
             "address",
             "all",
             "amount",
+            "as_str",
             "ask",
             "at",
             "balance",
             "bond",
             "buy",
             "cheat",
+            "claim_logs",
             "claimed",
             "count",
+            "enter",
             "head",
+            "hex",
             "inbox",
             "is_locked",
             "json",
             "jump_to",
             "key",
+            "last",
             "len",
             "lock",
+            "log",
+            "logs",
             "marker",
             "mine_to",
             "node",
             "of",
             "path",
             "period_closes",
+            "post_long_turn",
             "price",
             "problems",
             "process",

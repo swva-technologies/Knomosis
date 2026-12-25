@@ -121,21 +121,26 @@ price that pays for a quiet turn overcharges a busy one:
 
 **Instead, the batch shares its cost.**
 
-    cost  = 57,000 gas · base fee + blobs · 131,072 · blob base fee
+    cost  = 80,000 gas · base fee + blobs · 131,072 · blob base fee
     price = ⌈cost · 1.2 / slots⌉,  at least 1 budget unit
 
-`slots` is the number of slots the batch recorded.  57,000 gas is the
-posting (54,485 measured) and one sixtieth of the claims of a period,
-rounded up.  DG.7 compares it with the finished inbox.  Of the 1.2, 1 pays the poster's cost, 0.1 is the poster's
-margin, and 0.1 goes to the pool that pays watchers (DG.8).
+`slots` is the number of slots the batch recorded.  80,000 gas is the
+posting and one sixtieth of the claims of a period, rounded up, at the
+prices of the Glamsterdam fork: 76,900 for the dearest posting, the first
+of its period, and 3,200.  Today they take 54,485 and 2,700 (measured, DG.7), so
+until the fork a poster gets back about a third more than it pays.  At
+today's prices the number would be 57,000, and after the fork every quiet
+turn would cost its poster money.  Of the 1.2, 1 pays the poster's cost,
+0.1 is the poster's margin, and 0.1 goes to the pool that pays watchers
+(DG.8).
 
 | Slots in the batch | Gas per slot | At 1 gwei |
 |---|---|---|
-| 1 | 68,400 | 0.0000684 ETH |
-| 4 (about 1,000 actions a day) | 17,100 | 0.0000171 ETH |
-| 36 | 1,900 | 0.0000019 ETH |
-| 360 | 190 | 0.00000019 ETH |
-| 3,272 | 21 | 0.00000002 ETH |
+| 1 | 96,000 | 0.000096 ETH |
+| 4 (about 1,000 actions a day) | 24,000 | 0.000024 ETH |
+| 36 | 2,667 | 0.0000027 ETH |
+| 360 | 267 | 0.00000027 ETH |
+| 3,272 | 29 | 0.00000003 ETH |
 
 Blob gas comes on top.  At the lowest blob price it adds 8,192 gas per
 blob.
@@ -271,7 +276,7 @@ everybody else out for the price of a blob a turn.
 The fee is locked in the inbox.  It is also part of the batch's cost, so the
 actions that run share it like the rest:
 
-    cost  = 72,000 gas · base fee + 131,072 · blob base fee + fee for the place
+    cost  = 110,000 gas · base fee + 131,072 · blob base fee + fee for the place
     price = ⌈cost · 1.2 / slots⌉,  and the relayer gets ⌊cost · 1.1 / slots⌋
 
 A relayer gets no more for slots that do nothing, so it pays for its own
@@ -279,9 +284,9 @@ padding.
 
 | Transfers in the batch | Fee for the place, gas | Each pays at 1 gwei |
 |---|---|---|
-| 1 | 16,000 | 0.000106 ETH |
-| 8 | 16,000 | 0.0000132 ETH |
-| 100 | 208,000 | 0.0000034 ETH |
+| 1 | 16,000 | 0.000151 ETH |
+| 8 | 16,000 | 0.0000189 ETH |
+| 100 | 208,000 | 0.0000038 ETH |
 | 1,024 | 2,048,000 | 0.0000025 ETH |
 
 So a busy relayed batch is dearer than a holder's posting, and users have a

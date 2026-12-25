@@ -18,7 +18,10 @@ import {SettledWithdrawal} from "test/utils/SettledWithdrawal.sol";
 import {boldArgs} from "test/utils/BridgeArgs.sol";
 import {MockBoldOz} from "test/utils/MockBoldOz.sol";
 import {MockLiquityV2TroveManager} from "test/utils/MockLiquityV2.sol";
+import {KnomosisClaimChain} from "src/contracts/KnomosisClaimChain.sol";
+import {InboxTestBase} from "./utils/InboxTestBase.sol";
 import {OpenChain} from "./utils/OpenChain.sol";
+import {RefutationMeter} from "./utils/RefutationMeter.sol";
 
 /// @title BenchmarkGasV1_3Base
 /// @notice Workstream GP.11.9 — gas-cost benchmarks for the v1.3 L1
@@ -909,5 +912,126 @@ contract BenchmarkGasV1_3InboxTest is BenchmarkGasV1_3Base, IKnomosisClaimChain,
         vm.prank(SEQUENCER);
         inbox.post(60 + LAP, SLOTS);
         assertEq(inbox.slots(60 + LAP), SLOTS, "a full blob");
+    }
+}
+
+/// @title BenchmarkGasV1_3ClaimTest
+/// @notice What a claimant pays for a period: the claim, or one that joins
+///         somebody else's, and settling it a week later.  Both write over
+///         the records of an earlier lap.
+/// forge-config: default.isolate = false
+contract BenchmarkGasV1_3ClaimTest is BenchmarkGasV1_3Base, InboxTestBase {
+    uint256 internal constant LAP = 128;
+    bytes32 internal constant ROOT = bytes32(uint256(2) << 248 | 77);
+
+    uint256[2] internal bonds;
+
+    function setUp() public override {
+        super.setUp();
+        vm.deal(even, 10 * BOND);
+        vm.startPrank(even);
+        bonds = [chain.lockBond{value: BOND}(), chain.lockBond{value: BOND}()];
+        vm.stopPrank();
+        _drawFor(1);
+        _post(60, 1024);
+        _settleEmpty(1);
+        _goto(_closes(1));
+        KnomosisClaimChain.Claim memory k = _claim(1);
+        _call(_join(k));
+        _goto(k.since + 7 * DAY);
+        _call(_settling(k));
+        // The next lap.
+        _settleAndDraw(1 + LAP);
+        _post(60 * (1 + LAP), 1024);
+        _settleEmpty(1 + LAP);
+        _goto(_closes(1 + LAP));
+    }
+
+    function _closes(uint256 period) private pure returns (uint256) {
+        return (period + 1) * PERIOD + 25;
+    }
+
+    function _claiming(uint256 period) private returns (bytes memory) {
+        vm.blobhashes(_blobs(99, 1));
+        uint256 seen = block.number - 1;
+        return abi.encodeCall(chain.claim, (bonds[0], period, ROOT, seen, blockhash(seen), true));
+    }
+
+    function _claim(uint256 period) private returns (KnomosisClaimChain.Claim memory) {
+        _call(_claiming(period));
+        uint256 made = block.number - start;
+        return KnomosisClaimChain.Claim(bonds[0], period, ROOT, _blobs(99, 1), made, made);
+    }
+
+    function _join(KnomosisClaimChain.Claim memory k) private view returns (bytes memory) {
+        uint256 seen = block.number - 1;
+        return abi.encodeCall(chain.join, (bonds[1], ROOT, k, seen, blockhash(seen)));
+    }
+
+    /// With an opening that the precompile accepts.
+    function _settling(KnomosisClaimChain.Claim memory k) private returns (bytes memory) {
+        vm.mockCall(address(0x0a), "", abi.encode(uint256(4096), _fieldOrder()));
+        bytes memory opening = abi.encodePacked(ROOT, k.blobs[0], new bytes(64));
+        return abi.encodeCall(chain.settle, (k, opening, new uint256[](0)));
+    }
+
+    function _call(bytes memory data) private {
+        vm.prank(even);
+        (bool ok,) = address(chain).call(data);
+        assertTrue(ok);
+    }
+
+    /// @dev As in `BenchmarkGasV1_3InboxTest`.  `more` is what a mock leaves
+    ///      out.
+    function _measure(string memory name, bytes memory data, uint256 more) private {
+        _call(data);
+        Vm.Gas memory gas = vm.lastCallGas();
+        assertEq(gas.gasRefunded, 0, "no refund");
+        uint256 calldataGas = _calldataGas(data);
+        vm.snapshotValue(SNAP_GROUP, name, 21_000 + calldataGas + gas.gasTotalUsed + more);
+        vm.snapshotValue(SNAP_GROUP, string.concat(name, ".calldata_gas"), calldataGas);
+    }
+
+    function test_gas_claim() public {
+        _measure("claim_oneBlob", _claiming(1 + LAP), 0);
+    }
+
+    function test_gas_claimJoin() public {
+        KnomosisClaimChain.Claim memory k = _claim(1 + LAP);
+        _measure("claim_join", _join(k), 0);
+    }
+
+    function test_gas_claimSettle() public {
+        KnomosisClaimChain.Claim memory k = _claim(1 + LAP);
+        _goto(k.since + 7 * DAY);
+        // The point evaluation precompile costs 50,000 (EIP-4844).
+        _measure("claim_settle", _settling(k), 50_000);
+    }
+}
+
+/// @title BenchmarkGasV1_3RefutationTest
+/// @notice The dearest refutations of `DearRefutations.t.sol`: a segment of
+///         swap orders, and one order in a state where nothing more can be
+///         ground (remediation plan DG.7).
+/// forge-config: default.isolate = false
+contract BenchmarkGasV1_3RefutationTest is BenchmarkGasV1_3Base, RefutationMeter {
+    function setUp() public override {
+        super.setUp();
+    }
+
+    function _case(string memory name) private view returns (SegmentCase memory) {
+        string memory json = vm.readFile("test/CrossCheck/fixtures/dear_segments.json");
+        return abi.decode(vm.parseJsonBytes(json, name), (SegmentCase));
+    }
+
+    function test_gas_refute_orders() public {
+        (, bytes memory data) = _refute(_case(".orders"), SNAP_GROUP, "refute_orders");
+        vm.snapshotValue(SNAP_GROUP, "refute_orders.calldata_gas", _calldataGas(data));
+    }
+
+    function test_gas_advance_deepestOrder() public {
+        (, bytes memory data) =
+            _advance(_case(".deepestOrder"), 1, SNAP_GROUP, "advance_deepestOrder");
+        vm.snapshotValue(SNAP_GROUP, "advance_deepestOrder.calldata_gas", _calldataGas(data));
     }
 }

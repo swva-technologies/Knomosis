@@ -70,8 +70,8 @@ def ranges : TestCase := {
   name := "a turn runs the queue, then the deposits, then the posting"
   body := do
     let base := 120 * 3272
-    let entries := [(base, "q4"), (base + 8, "d0")]
-    assertEq (entries ++ (List.range 8).map fun i => (base + 16 + i, s!"p{8 - i}"))
+    let entries := [(base, "q4"), (base + 4, "d0")]
+    assertEq (entries ++ (List.range 8).map fun i => (base + 8 + i, s!"p{8 - i}"))
       (shown filled 120) "all three"
     assertEq entries (shown (filled.dropLast) 120) "nobody posts"
     let twoBlobs := shown (seated ++ [call 21 3601 (.post 120 (blank 1032))]) 120
@@ -79,13 +79,13 @@ def ranges : TestCase := {
       "an action does not run on into the next blob"
     assertEq [] (shown filled 121) "the next turn is empty"
     let inbox := L1Inbox.ofCalls rules filled
-    assertEq 24 (inbox.slotsOf 120) "its slots"
+    assertEq 16 (inbox.slotsOf 120) "its slots"
     assertEq (some 5) ((inbox.record[0]?).map (·.recipient.toNat)) "the depositor has an account"
     -- Later calls go to later turns.
     let later := filled ++ [call 11 3655 (.queue .revokeLocalPolicy 200),
       call 1 3655 (.deposit (address 11) 0 1 0 0)]
     assertEq (shown filled 120) (shown later 120) "turn 120 has closed"
-    assertEq [(124 * 3272, "q4"), (124 * 3272 + 8, "d1")] (shown later 124) "they run in turn 124"
+    assertEq [(124 * 3272, "q4"), (124 * 3272 + 4, "d1")] (shown later 124) "they run in turn 124"
 }
 
 /-- Relayed batches stand between the deposits and the posting, in whole
@@ -96,22 +96,22 @@ def relayed : TestCase := {
     let base := 120 * 3272
     let relays := [call 31 3532 (.relay (blank 9) 200), call 32 3533 (.relay (blank 1) 200)]
     let quiet := filled.dropLast ++ relays
-    let batches := (List.range 9).map (fun i => (base + 16 + i, s!"p{9 - i}")) ++ [(base + 32, "p1")]
-    let entries := [(base, "q4"), (base + 8, "d0")] ++ batches
+    let batches := (List.range 9).map (fun i => (base + 8 + i, s!"p{9 - i}")) ++ [(base + 20, "p1")]
+    let entries := [(base, "q4"), (base + 4, "d0")] ++ batches
     assertEq entries (shown quiet 120) "nobody posts"
-    assertEq (entries ++ [(base + 40, "p2"), (base + 41, "p1")])
+    assertEq (entries ++ [(base + 24, "p2"), (base + 25, "p1")])
       (shown (quiet ++ [call 21 3601 (.post 120 (blank 2))]) 120) "the holder comes last"
     let turnsOf (calls : List L1Call) : List (Nat × Nat × Nat) :=
       ((L1Inbox.ofCalls rules calls).relays.reverse.map (·.place)).map fun p =>
         (p.turn, p.first, p.slots)
-    assertEq [(120, 0, 16), (120, 16, 8)] (turnsOf quiet) "their places"
-    let full := quiet ++ [call 31 3534 (.relay (blank 1000) 200), call 31 3535 (.relay (blank 1) 200)]
-    assertEq [(120, 0, 16), (120, 16, 8), (120, 24, 1000), (121, 0, 8)] (turnsOf full) "a full range"
+    assertEq [(120, 0, 12), (120, 12, 4)] (turnsOf quiet) "their places"
+    let full := quiet ++ [call 31 3534 (.relay (blank 1008) 200), call 31 3535 (.relay (blank 1) 200)]
+    assertEq [(120, 0, 12), (120, 12, 4), (120, 16, 1008), (121, 0, 4)] (turnsOf full) "a full range"
     -- What the inbox does not take.
     let refused (c : L1Call) : Bool := turnsOf (quiet ++ [c]) == turnsOf quiet
     assert (refused (call 31 3535 (.relay [] 200))) "nothing"
     assert (refused (call 31 3535 (.relay (blank 1025) 200))) "more than a blob"
-    assert (refused (call 31 3535 (.relay (blank 1008) 120))) "later than its caller accepts"
+    assert (refused (call 31 3535 (.relay (blank 1009) 120))) "later than its caller accepts"
     assert (refused (call 31 3680 (.relay (blank 1) 200))) "a paused turn"
 }
 
@@ -125,8 +125,8 @@ def relayPricing : TestCase := {
       (L1Inbox.ofCalls rules (known ++ calls)).relays[0]?.map (·.rates)
     let fees (fee : Nat) : PostingFees := ⟨4, 10 ^ 9, 1, some fee⟩
     let small := call 31 3532 (.relay (blank 9) 200)
-    assertEq (some ((fees (16 * 2000 * 10 ^ 9)).rates 9)) (ratesOf [small]) "two segments"
-    assertEq (some ((fees (16 * 2250 * 10 ^ 9)).rates 9))
+    assertEq (some ((fees (12 * 2000 * 10 ^ 9)).rates 9)) (ratesOf [small]) "three segments"
+    assertEq (some ((fees (12 * 2250 * 10 ^ 9)).rates 9))
       (ratesOf [call 31 3531 (.relay (blank 1024) 200), small]) "an eighth more, a turn later"
     assertEq (some true) ((ratesOf [small]).map (·.relayed)) "marked as relayed"
 }
@@ -148,8 +148,8 @@ def refusals : TestCase := {
     assert (posts (call 21 3601 (.post 120 (blank 3272)))) "a whole turn"
     assert (!posts (call 21 3602 (.post 120 (blank 8))) filled) "twice"
     let entries := filled.dropLast
-    assert (posts (call 21 3601 (.post 120 (blank 3256))) entries) "what the entries leave"
-    assert (!posts (call 21 3601 (.post 120 (blank 3257))) entries) "one more than that"
+    assert (posts (call 21 3601 (.post 120 (blank 3264))) entries) "what the entries leave"
+    assert (!posts (call 21 3601 (.post 120 (blank 3265))) entries) "one more than that"
     assert (posts (call 20 3691 (.post 123 (blank 8)))) "a later turn"
     assert (!posts (call 20 3751 (.post 125 (blank 8)))) "a paused turn"
     assert (!posts (call 21 5401 (.post 180 (blank 8)))) "a period nobody drew for"

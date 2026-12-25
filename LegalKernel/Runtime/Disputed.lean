@@ -31,9 +31,7 @@ namespace Runtime
 
 open LegalKernel.Authority
 open LegalKernel.FaultProof
-
-/-- The slots of a segment (`ClaimClock.SEGMENT_SLOTS`). -/
-def segmentSlots : Nat := 8
+open LegalKernel.Governance (segmentSlots)
 
 /-- The bundle an honest party shows for an action in this state. -/
 def CommittedState.bundle (cs : CommittedState) (st : LedgerAction) : MultiBundle :=

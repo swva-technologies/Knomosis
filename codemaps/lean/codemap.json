@@ -15,11 +15,11 @@
       "**/*.lean"
     ],
     "digest_algorithm": "sha256",
-    "source_digest": "a8c7e42e260972a815682c41dc1d1dd40e5f3856913bca01b7179104623b3920"
+    "source_digest": "cedce4da0bc699cd8b851ccb94b23434882b462048d13a5887abd2de6060c685"
   },
   "summary": {
-    "module_count": 479,
-    "declaration_count": 7604
+    "module_count": 480,
+    "declaration_count": 7638
   },
   "modules": [
     {
@@ -801,7 +801,8 @@
             "LedgerAction",
             "deposited",
             "limits",
-            "signed"
+            "signed",
+            "turn"
           ]
         },
         {
@@ -2259,6 +2260,7 @@
             "ActorId",
             "charge",
             "pay",
+            "poster",
             "relayed"
           ]
         },
@@ -2278,6 +2280,7 @@
           "called": [
             "ActorId",
             "pay",
+            "poster",
             "price",
             "relayed"
           ]
@@ -2291,6 +2294,7 @@
             "Terms",
             "charge",
             "pay",
+            "poster",
             "rates",
             "relayed"
           ]
@@ -3165,6 +3169,7 @@
           "line": 87,
           "called": [
             "Effect",
+            "charter",
             "payout",
             "ruleMembers"
           ]
@@ -3175,6 +3180,7 @@
           "line": 93,
           "called": [
             "Effect",
+            "charter",
             "payout"
           ]
         },
@@ -3195,6 +3201,7 @@
           "line": 113,
           "called": [
             "SwapAction",
+            "order",
             "settle"
           ]
         },
@@ -3253,6 +3260,7 @@
           "called": [
             "Effect",
             "TypedField",
+            "charter",
             "charterHash",
             "exitAddress",
             "payout",
@@ -3277,6 +3285,7 @@
           "called": [
             "RoomAction",
             "TypedField",
+            "charter",
             "charterHash",
             "choiceText",
             "effectFields",
@@ -3294,6 +3303,7 @@
           "called": [
             "SwapAction",
             "TypedField",
+            "order",
             "settle",
             "word"
           ]
@@ -3514,7 +3524,8 @@
             "charge",
             "encodeUint256BE",
             "id_inj",
-            "short_inj"
+            "short_inj",
+            "turn"
           ]
         },
         {
@@ -5478,7 +5489,8 @@
           "called": [
             "Inbox",
             "LedgerAction",
-            "inbox"
+            "inbox",
+            "turn"
           ]
         },
         {
@@ -5535,7 +5547,8 @@
             "AddressBook",
             "BookSound",
             "EthAddress",
-            "lookup"
+            "lookup",
+            "other"
           ]
         },
         {
@@ -5619,6 +5632,7 @@
           "name": "turnOpens",
           "line": 40,
           "called": [
+            "turn",
             "turnBlocks"
           ]
         },
@@ -5628,6 +5642,7 @@
           "line": 43,
           "called": [
             "closingBlocks",
+            "turn",
             "turnOpens"
           ]
         },
@@ -5680,14 +5695,17 @@
           "kind": "structure",
           "name": "Placement",
           "line": 79,
-          "called": []
+          "called": [
+            "turn"
+          ]
         },
         {
           "kind": "def",
           "name": "usedIn",
           "line": 90,
           "called": [
-            "Placement"
+            "Placement",
+            "turn"
           ]
         },
         {
@@ -5695,7 +5713,8 @@
           "name": "backlog",
           "line": 96,
           "called": [
-            "Placement"
+            "Placement",
+            "turn"
           ]
         },
         {
@@ -5731,6 +5750,7 @@
             "InboxEntry",
             "Placement",
             "horizonTurns",
+            "turn",
             "turnBlocks"
           ]
         },
@@ -5769,7 +5789,8 @@
           "called": [
             "InboxEntry",
             "Placement",
-            "place"
+            "place",
+            "turn"
           ]
         },
         {
@@ -5797,6 +5818,7 @@
           "line": 169,
           "called": [
             "Placement",
+            "turn",
             "usedIn"
           ]
         },
@@ -5807,6 +5829,7 @@
           "called": [
             "Placement",
             "lastTurn",
+            "turn",
             "usedIn",
             "usedIn_eq_zero"
           ]
@@ -5847,6 +5870,7 @@
           "called": [
             "Placement",
             "next",
+            "turn",
             "usedIn"
           ]
         },
@@ -5857,6 +5881,7 @@
           "called": [
             "Placement",
             "next",
+            "turn",
             "usedIn"
           ]
         },
@@ -5883,6 +5908,7 @@
           "line": 269,
           "called": [
             "InboxEntry",
+            "turn",
             "usedIn"
           ]
         },
@@ -5903,6 +5929,7 @@
           "called": [
             "Placement",
             "lastTurn",
+            "turn",
             "usedIn"
           ]
         },
@@ -5916,6 +5943,7 @@
             "lastTurn",
             "place",
             "record",
+            "turn",
             "usedIn"
           ]
         },
@@ -5927,6 +5955,7 @@
             "Placement",
             "backlog",
             "least",
+            "turn",
             "usedIn"
           ]
         },
@@ -5937,7 +5966,8 @@
           "called": [
             "InboxEntry",
             "InboxEntry.due",
-            "Placement"
+            "Placement",
+            "turn"
           ]
         },
         {
@@ -5955,6 +5985,7 @@
             "next",
             "place",
             "record",
+            "turn",
             "turnBlocks",
             "usedIn"
           ]
@@ -6534,7 +6565,8 @@
             "listed",
             "periodTurns",
             "pick",
-            "seats"
+            "seats",
+            "turn"
           ]
         },
         {
@@ -6546,7 +6578,8 @@
             "Seat",
             "drawnSeat",
             "pick",
-            "seats"
+            "seats",
+            "turn"
           ]
         },
         {
@@ -6622,7 +6655,8 @@
             "periodTurns",
             "pick",
             "place",
-            "seats"
+            "seats",
+            "turn"
           ]
         },
         {
@@ -6645,7 +6679,8 @@
             "periodTurns",
             "pick",
             "seats",
-            "trans"
+            "trans",
+            "turn"
           ]
         }
       ]
@@ -7730,6 +7765,7 @@
             "localPolicy_roundtrip",
             "mint",
             "nat_roundtrip",
+            "order",
             "order_fields_roundtrip",
             "proportionalDilute",
             "readAmountField_roundtrip",
@@ -8797,7 +8833,8 @@
             "cborHeadDecode",
             "cborHeadEncode",
             "decode",
-            "encode"
+            "encode",
+            "other"
           ]
         },
         {
@@ -8809,7 +8846,8 @@
             "cbeTagUint",
             "cborHeadDecode",
             "cborHeadEncode",
-            "cborHeadRoundtrip_append"
+            "cborHeadRoundtrip_append",
+            "other"
           ]
         },
         {
@@ -9247,7 +9285,8 @@
             "cborHeadDecode",
             "cborHeadEncode",
             "decode",
-            "encode"
+            "encode",
+            "other"
           ]
         },
         {
@@ -9261,7 +9300,8 @@
             "cbeTagArray",
             "cborHeadDecode",
             "cborHeadEncode",
-            "cborHeadRoundtrip_append"
+            "cborHeadRoundtrip_append",
+            "other"
           ]
         },
         {
@@ -9641,6 +9681,7 @@
             "encodeAmount",
             "key",
             "policy",
+            "poster",
             "room",
             "units"
           ]
@@ -9663,6 +9704,7 @@
             "budgetSold",
             "key",
             "policy",
+            "poster",
             "room",
             "units"
           ]
@@ -9732,6 +9774,7 @@
             "Effect",
             "Room",
             "Room.fieldsBounded",
+            "charter",
             "charterHash",
             "payout"
           ]
@@ -9802,6 +9845,7 @@
           "called": [
             "Effect",
             "Encodable",
+            "charter",
             "charterHash",
             "decode",
             "decodeAmount",
@@ -9933,6 +9977,7 @@
             "Effect.fieldsBounded",
             "Stream",
             "amount_roundtrip",
+            "charter",
             "ethAddress_roundtrip",
             "hash_roundtrip",
             "instEncodableEffect",
@@ -10163,7 +10208,8 @@
             "DecodeError",
             "LocalPolicyClause",
             "Stream",
-            "decodeAmount"
+            "decodeAmount",
+            "other"
           ]
         },
         {
@@ -11169,6 +11215,7 @@
             "freezeResource",
             "key",
             "mint",
+            "order",
             "proportionalDilute",
             "reward",
             "room",
@@ -11223,6 +11270,7 @@
             "distributeOthers",
             "freezeResource",
             "mint",
+            "order",
             "proportionalDilute",
             "readAmount",
             "readBytes",
@@ -11290,6 +11338,7 @@
             "key",
             "key_size_le",
             "mint",
+            "order",
             "proportionalDilute",
             "registeredKeyFits",
             "reward",
@@ -12615,7 +12664,8 @@
             "decode",
             "decodeAmount",
             "encode",
-            "encodeAmount"
+            "encodeAmount",
+            "round"
           ]
         },
         {
@@ -12626,7 +12676,8 @@
             "Encodable",
             "RoundRecord",
             "decode",
-            "encode"
+            "encode",
+            "round"
           ]
         },
         {
@@ -12716,6 +12767,7 @@
           "line": 137,
           "called": [
             "SwapAction",
+            "order",
             "settle"
           ]
         },
@@ -12727,6 +12779,7 @@
             "Stream",
             "SwapAction",
             "encodeAmount",
+            "order",
             "settle"
           ]
         },
@@ -12738,7 +12791,8 @@
             "DecodeError",
             "Stream",
             "SwapAction",
-            "decodeAmount"
+            "decodeAmount",
+            "order"
           ]
         },
         {
@@ -12765,6 +12819,7 @@
             "SwapAction.decodeOrder",
             "SwapAction.encodeFields",
             "amount_roundtrip",
+            "order",
             "uInt64_roundtrip"
           ]
         },
@@ -12856,6 +12911,7 @@
             "distributeOthers",
             "freezeResource",
             "mint",
+            "order",
             "proportionalDilute",
             "reward",
             "room",
@@ -12879,6 +12935,7 @@
             "depositWithFee",
             "deposited",
             "expectsNonce",
+            "order",
             "room",
             "signed",
             "units",
@@ -13119,6 +13176,7 @@
             "budgetSold",
             "key",
             "policy",
+            "poster",
             "room",
             "units"
           ]
@@ -13588,7 +13646,8 @@
             "LocalPolicy.fieldsBounded",
             "Pool.fieldsBounded",
             "Room.fieldsBounded",
-            "Round.fieldsBounded"
+            "Round.fieldsBounded",
+            "round"
           ]
         },
         {
@@ -13895,10 +13954,12 @@
             "Turn",
             "deposit",
             "key",
+            "order",
             "policy",
             "pool",
             "proposal",
-            "room"
+            "room",
+            "round"
           ]
         },
         {
@@ -13915,11 +13976,13 @@
             "key",
             "keyCellValue",
             "natCellValue",
+            "order",
             "policy",
             "policyCellValue",
             "pool",
             "proposal",
             "room",
+            "round",
             "withdrawalCellValue"
           ]
         },
@@ -13934,10 +13997,12 @@
             "balance",
             "deposit",
             "key",
+            "order",
             "policy",
             "pool",
             "proposal",
-            "room"
+            "room",
+            "round"
           ]
         },
         {
@@ -14459,24 +14524,24 @@
     {
       "module": "LegalKernel.FaultProof.ClaimChain",
       "path": "LegalKernel/FaultProof/ClaimChain.lean",
-      "declaration_count": 48,
+      "declaration_count": 47,
       "declarations": [
         {
           "kind": "namespace",
           "name": "LegalKernel",
-          "line": 36,
-          "called": []
-        },
-        {
-          "kind": "namespace",
-          "name": "FaultProof",
           "line": 37,
           "called": []
         },
         {
           "kind": "namespace",
-          "name": "ClaimChain",
+          "name": "FaultProof",
           "line": 38,
+          "called": []
+        },
+        {
+          "kind": "namespace",
+          "name": "ClaimChain",
+          "line": 39,
           "called": [
             "Bridge",
             "closingBlocks",
@@ -14489,7 +14554,7 @@
         {
           "kind": "def",
           "name": "periodBlocks",
-          "line": 45,
+          "line": 46,
           "called": [
             "periodTurns",
             "turnBlocks"
@@ -14498,73 +14563,67 @@
         {
           "kind": "def",
           "name": "standBlocks",
-          "line": 48,
+          "line": 49,
           "called": []
         },
         {
           "kind": "def",
           "name": "cutoffBlocks",
-          "line": 52,
+          "line": 53,
           "called": []
         },
         {
           "kind": "def",
           "name": "dataBlocks",
-          "line": 55,
+          "line": 56,
           "called": []
         },
         {
           "kind": "def",
           "name": "pauseBlocks",
-          "line": 59,
+          "line": 60,
           "called": []
         },
         {
           "kind": "def",
           "name": "exitBlocks",
-          "line": 63,
+          "line": 64,
           "called": []
         },
         {
           "kind": "def",
           "name": "noticeBlocks",
-          "line": 67,
+          "line": 68,
           "called": []
         },
         {
           "kind": "def",
           "name": "releaseBlocks",
-          "line": 71,
+          "line": 72,
           "called": []
         },
         {
           "kind": "def",
           "name": "ringPeriods",
-          "line": 74,
+          "line": 75,
           "called": []
         },
         {
           "kind": "def",
           "name": "turnSlots",
-          "line": 77,
-          "called": []
-        },
-        {
-          "kind": "def",
-          "name": "segmentSlots",
-          "line": 80,
+          "line": 78,
           "called": []
         },
         {
           "kind": "def",
           "name": "claimElements",
-          "line": 83,
+          "line": 81,
           "called": []
         },
         {
           "kind": "def",
           "name": "periodOpens",
-          "line": 86,
+          "line": 84,
           "called": [
             "periodTurns",
             "turnOpens"
@@ -14573,7 +14632,7 @@
         {
           "kind": "def",
           "name": "periodCloses",
-          "line": 89,
+          "line": 87,
           "called": [
             "closingBlocks",
             "periodOpens"
@@ -14582,7 +14641,7 @@
         {
           "kind": "def",
           "name": "exitOpens",
-          "line": 92,
+          "line": 90,
           "called": [
             "exitBlocks",
             "periodOpens"
@@ -14591,13 +14650,15 @@
         {
           "kind": "structure",
           "name": "SegmentId",
-          "line": 98,
-          "called": []
+          "line": 96,
+          "called": [
+            "turn"
+          ]
         },
         {
           "kind": "structure",
           "name": "Refuter",
-          "line": 109,
+          "line": 107,
           "called": [
             "SegmentId"
           ]
@@ -14605,7 +14666,7 @@
         {
           "kind": "structure",
           "name": "Claim",
-          "line": 114,
+          "line": 112,
           "called": [
             "start"
           ]
@@ -14613,7 +14674,7 @@
         {
           "kind": "structure",
           "name": "Settled",
-          "line": 133,
+          "line": 131,
           "called": [
             "ClaimChain"
           ]
@@ -14621,7 +14682,7 @@
         {
           "kind": "structure",
           "name": "ClaimChain",
-          "line": 146,
+          "line": 144,
           "called": [
             "Claim",
             "Settled",
@@ -14633,13 +14694,13 @@
         {
           "kind": "namespace",
           "name": "ClaimChain",
-          "line": 167,
+          "line": 165,
           "called": []
         },
         {
           "kind": "def",
           "name": "init",
-          "line": 172,
+          "line": 170,
           "called": [
             "ClaimChain",
             "claims",
@@ -14650,7 +14711,7 @@
         {
           "kind": "def",
           "name": "marker",
-          "line": 177,
+          "line": 175,
           "called": [
             "ClaimChain"
           ]
@@ -14658,7 +14719,7 @@
         {
           "kind": "def",
           "name": "rootBefore",
-          "line": 180,
+          "line": 178,
           "called": [
             "ClaimChain"
           ]
@@ -14666,7 +14727,7 @@
         {
           "kind": "def",
           "name": "inRing",
-          "line": 186,
+          "line": 184,
           "called": [
             "ClaimChain",
             "Settled",
@@ -14676,26 +14737,27 @@
         {
           "kind": "def",
           "name": "segments",
-          "line": 192,
+          "line": 190,
           "called": [
             "ClaimChain",
             "periodTurns",
-            "segmentSlots"
+            "turn"
           ]
         },
         {
           "kind": "def",
           "name": "hasBatch",
-          "line": 196,
+          "line": 194,
           "called": [
             "ClaimChain",
-            "periodTurns"
+            "periodTurns",
+            "turn"
           ]
         },
         {
           "kind": "def",
           "name": "isSegment",
-          "line": 200,
+          "line": 198,
           "called": [
             "ClaimChain",
             "SegmentId",
@@ -14705,7 +14767,7 @@
         {
           "kind": "def",
           "name": "SegmentId.place",
-          "line": 204,
+          "line": 202,
           "called": [
             "SegmentId",
             "periodTurns"
@@ -14714,7 +14776,7 @@
         {
           "kind": "def",
           "name": "Claim.element",
-          "line": 207,
+          "line": 205,
           "called": [
             "Claim",
             "join",
@@ -14724,17 +14786,18 @@
         {
           "kind": "def",
           "name": "turnEnd",
-          "line": 210,
+          "line": 208,
           "called": [
             "Claim",
             "ClaimChain",
-            "SegmentId.place"
+            "SegmentId.place",
+            "turn"
           ]
         },
         {
           "kind": "def",
           "name": "before",
-          "line": 214,
+          "line": 212,
           "called": [
             "Claim",
             "ClaimChain",
@@ -14745,7 +14808,7 @@
         {
           "kind": "def",
           "name": "endRoot",
-          "line": 221,
+          "line": 219,
           "called": [
             "Claim",
             "ClaimChain",
@@ -14755,7 +14818,7 @@
         {
           "kind": "def",
           "name": "claimOf",
-          "line": 224,
+          "line": 222,
           "called": [
             "Claim",
             "ClaimChain"
@@ -14764,7 +14827,7 @@
         {
           "kind": "def",
           "name": "burn",
-          "line": 229,
+          "line": 227,
           "called": [
             "ClaimChain",
             "claims"
@@ -14773,7 +14836,7 @@
         {
           "kind": "def",
           "name": "dataEnds",
-          "line": 233,
+          "line": 231,
           "called": [
             "ClaimChain",
             "dataBlocks",
@@ -14783,18 +14846,19 @@
         {
           "kind": "def",
           "name": "paused",
-          "line": 239,
+          "line": 237,
           "called": [
             "ClaimChain",
             "pauseBlocks",
             "periodBlocks",
+            "turn",
             "turnOpens"
           ]
         },
         {
           "kind": "def",
           "name": "claimable",
-          "line": 247,
+          "line": 245,
           "called": [
             "ClaimChain",
             "exitOpens",
@@ -14805,7 +14869,7 @@
         {
           "kind": "def",
           "name": "putClaim",
-          "line": 253,
+          "line": 251,
           "called": [
             "Claim",
             "ClaimChain",
@@ -14816,7 +14880,7 @@
         {
           "kind": "def",
           "name": "isFree",
-          "line": 260,
+          "line": 258,
           "called": [
             "ClaimChain",
             "releaseBlocks"
@@ -14825,7 +14889,7 @@
         {
           "kind": "def",
           "name": "canSettle",
-          "line": 267,
+          "line": 265,
           "called": [
             "Claim",
             "ClaimChain",
@@ -14835,19 +14899,21 @@
         {
           "kind": "inductive",
           "name": "Transaction",
-          "line": 274,
+          "line": 272,
           "called": [
             "SegmentId",
             "join",
+            "other",
             "record",
             "settle",
-            "start"
+            "start",
+            "turn"
           ]
         },
         {
           "kind": "def",
           "name": "act",
-          "line": 317,
+          "line": 315,
           "called": [
             "ClaimChain",
             "Refuter",
@@ -14859,6 +14925,7 @@
             "exitOpens",
             "join",
             "noticeBlocks",
+            "other",
             "periodCloses",
             "periodTurns",
             "record",
@@ -14867,6 +14934,7 @@
             "settled",
             "standBlocks",
             "start",
+            "turn",
             "turnCloses",
             "turnOpens",
             "turnSlots"
@@ -14875,7 +14943,7 @@
         {
           "kind": "def",
           "name": "step",
-          "line": 389,
+          "line": 387,
           "called": [
             "ClaimChain",
             "Refuter",
@@ -14886,7 +14954,7 @@
         {
           "kind": "def",
           "name": "run",
-          "line": 395,
+          "line": 393,
           "called": [
             "ClaimChain",
             "FaultProof",
@@ -15087,7 +15155,8 @@
           "name": "Ledger.runSegments",
           "line": 34,
           "called": [
-            "Ledger"
+            "Ledger",
+            "turn"
           ]
         },
         {
@@ -15292,6 +15361,7 @@
             "settle",
             "settled",
             "standBlocks",
+            "turn",
             "turnCloses"
           ]
         },
@@ -15317,11 +15387,13 @@
             "burn",
             "claimOf_some",
             "join",
+            "other",
             "record",
             "settle",
             "settled",
             "standBlocks",
-            "start"
+            "start",
+            "turn"
           ]
         },
         {
@@ -15333,7 +15405,8 @@
             "SegmentId",
             "periodCloses",
             "periodTurns",
-            "ringPeriods"
+            "ringPeriods",
+            "turn"
           ]
         },
         {
@@ -15343,6 +15416,7 @@
           "called": [
             "ClaimChain",
             "genesis",
+            "turn",
             "turnCloses"
           ]
         },
@@ -15379,7 +15453,8 @@
           "line": 392,
           "called": [
             "Later",
-            "genesis"
+            "genesis",
+            "turn"
           ]
         },
         {
@@ -15448,7 +15523,8 @@
             "Later",
             "Refuter",
             "Transaction",
-            "record"
+            "record",
+            "turn"
           ]
         },
         {
@@ -15529,7 +15605,8 @@
             "record",
             "ringPeriods",
             "shown",
-            "trans"
+            "trans",
+            "turn"
           ]
         },
         {
@@ -16163,7 +16240,8 @@
           "called": [
             "ClaimChain",
             "SegmentId",
-            "periodTurns"
+            "periodTurns",
+            "turn"
           ]
         },
         {
@@ -21180,7 +21258,8 @@
             "mem_halves",
             "multiWalk",
             "multiWalk_succ_cases",
-            "opened"
+            "opened",
+            "other"
           ]
         },
         {
@@ -22414,6 +22493,7 @@
             "distributeOthers",
             "freezeResource",
             "mint",
+            "order",
             "policy",
             "proportionalDilute",
             "reward",
@@ -22478,6 +22558,7 @@
             "ActorId",
             "CellTag",
             "balance",
+            "order",
             "settle"
           ]
         },
@@ -22488,6 +22569,7 @@
           "called": [
             "CellTag",
             "balance",
+            "order",
             "settle"
           ]
         },
@@ -23010,7 +23092,9 @@
             "CellDatum",
             "CellTag",
             "SwapState",
-            "pool"
+            "order",
+            "pool",
+            "round"
           ]
         },
         {
@@ -23103,6 +23187,7 @@
             "SwapState.runRound",
             "ammReserveActor",
             "compare",
+            "order",
             "paidIn",
             "settle",
             "swapDatum"
@@ -26359,7 +26444,7 @@
     {
       "module": "LegalKernel.Governance.Action",
       "path": "LegalKernel/Governance/Action.lean",
-      "declaration_count": 22,
+      "declaration_count": 23,
       "declarations": [
         {
           "kind": "namespace",
@@ -26468,6 +26553,7 @@
             "ResourceId",
             "RoomAction",
             "firstTreasury",
+            "other",
             "room",
             "treasuryOf_ne"
           ]
@@ -26480,8 +26566,14 @@
         },
         {
           "kind": "def",
+          "name": "segmentSlots",
+          "line": 98,
+          "called": []
+        },
+        {
+          "kind": "def",
           "name": "turnOf",
-          "line": 96,
+          "line": 101,
           "called": [
             "Turn",
             "slotsPerTurn"
@@ -26490,7 +26582,7 @@
         {
           "kind": "def",
           "name": "VoteRule.valid",
-          "line": 100,
+          "line": 105,
           "called": [
             "VoteRule"
           ]
@@ -26498,39 +26590,43 @@
         {
           "kind": "def",
           "name": "Effect.valid",
-          "line": 104,
+          "line": 109,
           "called": [
             "Effect",
+            "charter",
             "payout"
           ]
         },
         {
           "kind": "def",
           "name": "Effect.cancellable",
-          "line": 110,
+          "line": 115,
           "called": [
             "Effect",
+            "charter",
             "payout"
           ]
         },
         {
           "kind": "def",
           "name": "Room.ruleFor",
-          "line": 115,
+          "line": 120,
           "called": [
             "Effect",
             "Room",
             "VoteRule",
+            "charter",
             "payout"
           ]
         },
         {
           "kind": "def",
           "name": "Room.enact",
-          "line": 120,
+          "line": 125,
           "called": [
             "Effect",
             "Room",
+            "charter",
             "charterHash",
             "exitAddress",
             "payout",
@@ -26541,7 +26637,7 @@
         {
           "kind": "def",
           "name": "Proposal.passes",
-          "line": 127,
+          "line": 132,
           "called": [
             "Proposal"
           ]
@@ -26549,7 +26645,7 @@
         {
           "kind": "def",
           "name": "Proposal.closes",
-          "line": 135,
+          "line": 140,
           "called": [
             "Proposal"
           ]
@@ -26557,7 +26653,7 @@
         {
           "kind": "def",
           "name": "Proposal.enactable",
-          "line": 138,
+          "line": 143,
           "called": [
             "Proposal",
             "Turn"
@@ -26566,7 +26662,7 @@
         {
           "kind": "def",
           "name": "Proposal.addVote",
-          "line": 143,
+          "line": 148,
           "called": [
             "Choice",
             "Proposal"
@@ -26575,7 +26671,7 @@
         {
           "kind": "def",
           "name": "RoomAction.apply",
-          "line": 153,
+          "line": 158,
           "called": [
             "ActorId",
             "Governance",
@@ -26677,6 +26773,7 @@
             "EthAddress",
             "ResourceId",
             "VoteRule",
+            "charter",
             "charterHash",
             "exitAddress",
             "payout",
@@ -31495,6 +31592,7 @@
           "line": 53,
           "called": [
             "LedgerAction",
+            "order",
             "settle",
             "signed"
           ]
@@ -32322,7 +32420,8 @@
           "called": [
             "Terms",
             "charge",
-            "pay"
+            "pay",
+            "poster"
           ]
         },
         {
@@ -33142,7 +33241,8 @@
             "Stream",
             "action",
             "deposit",
-            "post"
+            "post",
+            "turn"
           ]
         },
         {
@@ -33184,7 +33284,8 @@
           "called": [
             "SlotRates",
             "Stream",
-            "rates"
+            "rates",
+            "turn"
           ]
         },
         {
@@ -33257,6 +33358,7 @@
           "line": 153,
           "called": [
             "L1Inbox",
+            "turn",
             "usedIn",
             "wholeSegments"
           ]
@@ -33267,6 +33369,7 @@
           "line": 156,
           "called": [
             "L1Inbox",
+            "turn",
             "usedIn",
             "wholeSegments"
           ]
@@ -33277,6 +33380,7 @@
           "line": 161,
           "called": [
             "L1Inbox",
+            "turn",
             "usedIn"
           ]
         },
@@ -33286,7 +33390,8 @@
           "line": 165,
           "called": [
             "L1Inbox",
-            "Posting"
+            "Posting",
+            "turn"
           ]
         },
         {
@@ -33309,7 +33414,8 @@
             "L1Inbox",
             "Posting",
             "Stream",
-            "rates"
+            "rates",
+            "turn"
           ]
         },
         {
@@ -33333,7 +33439,8 @@
             "PostingFees",
             "Stream",
             "relayEntry",
-            "relayFee"
+            "relayFee",
+            "turn"
           ]
         },
         {
@@ -33370,7 +33477,8 @@
             "InboxRules",
             "L1Inbox",
             "holder",
-            "periodTurns"
+            "periodTurns",
+            "turn"
           ]
         },
         {
@@ -33382,6 +33490,7 @@
             "L1Call",
             "L1Inbox",
             "Stream",
+            "turn",
             "turnCloses",
             "turnOpens"
           ]
@@ -33436,7 +33545,8 @@
             "post",
             "queueCall",
             "queueLane",
-            "seats"
+            "seats",
+            "turn"
           ]
         },
         {
@@ -33457,7 +33567,8 @@
           "line": 261,
           "called": [
             "DepositEntry",
-            "DepositId"
+            "DepositId",
+            "turn"
           ]
         },
         {
@@ -33468,7 +33579,8 @@
             "ListEntry",
             "RelayEntry",
             "blobRest",
-            "posted"
+            "posted",
+            "turn"
           ]
         },
         {
@@ -33482,7 +33594,8 @@
             "deposit",
             "depositAt",
             "posted",
-            "relayedAt"
+            "relayedAt",
+            "turn"
           ]
         },
         {
@@ -33490,7 +33603,8 @@
           "name": "slotsOf",
           "line": 291,
           "called": [
-            "L1Inbox"
+            "L1Inbox",
+            "turn"
           ]
         },
         {
@@ -33499,7 +33613,8 @@
           "line": 294,
           "called": [
             "L1Inbox",
-            "ListEntry"
+            "ListEntry",
+            "turn"
           ]
         },
         {
@@ -33584,6 +33699,7 @@
             "posted",
             "relayed",
             "relayedAt",
+            "turn",
             "usedIn"
           ]
         },
@@ -33598,7 +33714,8 @@
             "entriesEnd",
             "entryAt",
             "queueEnd",
-            "slotsOf"
+            "slotsOf",
+            "turn"
           ]
         },
         {
@@ -33612,6 +33729,7 @@
             "Placement",
             "closingBlocks",
             "delayBlocks",
+            "turn",
             "turnBlocks",
             "turnCloses",
             "turnOpens"
@@ -33642,6 +33760,7 @@
             "relayedAt",
             "same",
             "step",
+            "turn",
             "turnCloses",
             "usedIn"
           ]
@@ -33656,6 +33775,7 @@
             "calls",
             "ofCalls",
             "sameTurn_step",
+            "turn",
             "turnCloses",
             "turnList"
           ]
@@ -33691,7 +33811,8 @@
             "relayOf",
             "relayPlaces",
             "step",
-            "takesRelay"
+            "takesRelay",
+            "turn"
           ]
         },
         {
@@ -33749,7 +33870,8 @@
           "name": "mem_turnList",
           "line": 618,
           "called": [
-            "L1Inbox"
+            "L1Inbox",
+            "turn"
           ]
         },
         {
@@ -33893,6 +34015,7 @@
             "post",
             "postingOf",
             "step",
+            "turn",
             "turnCloses",
             "turnOpens"
           ]
@@ -33924,6 +34047,7 @@
           "called": [
             "L1Inbox",
             "ListEntry",
+            "turn",
             "turns"
           ]
         },
@@ -33951,7 +34075,8 @@
             "DepositEntry",
             "DepositId",
             "depositAt",
-            "next"
+            "next",
+            "turn"
           ]
         },
         {
@@ -33962,7 +34087,8 @@
             "RelayEntry",
             "posted",
             "rates",
-            "relayedAt"
+            "relayedAt",
+            "turn"
           ]
         },
         {
@@ -33976,7 +34102,8 @@
             "depositAt_sound",
             "entryAt",
             "next",
-            "relayedAt_posted"
+            "relayedAt_posted",
+            "turn"
           ]
         },
         {
@@ -33996,6 +34123,7 @@
             "depositIds",
             "entryAt_deposit",
             "ofCalls",
+            "turn",
             "turns"
           ]
         }
@@ -34407,6 +34535,8 @@
             "guard_eq_some",
             "key",
             "nextSwaps",
+            "order",
+            "round",
             "settle"
           ]
         },
@@ -34646,7 +34776,7 @@
     {
       "module": "LegalKernel.Runtime.Disputed",
       "path": "LegalKernel/Runtime/Disputed.lean",
-      "declaration_count": 9,
+      "declaration_count": 8,
       "declarations": [
         {
           "kind": "namespace",
@@ -34660,19 +34790,14 @@
           "line": 29,
           "called": [
             "LegalKernel.Authority",
-            "LegalKernel.FaultProof"
+            "LegalKernel.FaultProof",
+            "segmentSlots"
           ]
         },
         {
           "kind": "def",
-          "name": "segmentSlots",
-          "line": 35,
-          "called": []
-        },
-        {
-          "kind": "def",
           "name": "CommittedState.bundle",
-          "line": 38,
+          "line": 36,
           "called": [
             "CommittedState",
             "LedgerAction",
@@ -34684,7 +34809,7 @@
         {
           "kind": "theorem",
           "name": "CommittedState.bundle_of",
-          "line": 42,
+          "line": 40,
           "called": [
             "CommittedState.of",
             "ExtendedState",
@@ -34700,7 +34825,7 @@
         {
           "kind": "def",
           "name": "bundlesFrom",
-          "line": 49,
+          "line": 47,
           "called": [
             "CommittedState",
             "MultiBundle",
@@ -34716,13 +34841,13 @@
         {
           "kind": "namespace",
           "name": "History",
-          "line": 62,
+          "line": 60,
           "called": []
         },
         {
           "kind": "def",
           "name": "turnRoots",
-          "line": 66,
+          "line": 64,
           "called": [
             "ContentHash",
             "History",
@@ -34731,13 +34856,14 @@
             "l1Root",
             "segmentSlots",
             "start",
+            "turn",
             "zeroHash"
           ]
         },
         {
           "kind": "def",
           "name": "segmentSteps",
-          "line": 79,
+          "line": 77,
           "called": [
             "History",
             "LegalKernel",
@@ -34749,7 +34875,8 @@
             "bundlesFrom",
             "cfg",
             "entries",
-            "segmentSlots"
+            "segmentSlots",
+            "turn"
           ]
         }
       ]
@@ -34873,7 +35000,9 @@
             "ResourceId",
             "RoundId",
             "balance",
-            "deposit"
+            "deposit",
+            "order",
+            "round"
           ]
         },
         {
@@ -34933,9 +35062,11 @@
             "balance",
             "deposit",
             "getBalance",
+            "order",
             "paidIn",
             "payTo",
             "record",
+            "round",
             "weiPerBudgetUnit"
           ]
         },
@@ -34960,6 +35091,7 @@
             "L1Deposit",
             "balance",
             "deposit",
+            "order",
             "payeeCells",
             "record"
           ]
@@ -35053,6 +35185,7 @@
             "firstTreasury",
             "getBalance",
             "next",
+            "order",
             "payTo",
             "payee",
             "payeeCells",
@@ -35466,8 +35599,10 @@
             "ledgerSum_eq_listSum",
             "next",
             "nodup_picked",
+            "order",
             "payTo_le",
             "record",
+            "round",
             "sum_picked",
             "totalDeposited",
             "totalWithdrawn",
@@ -35967,7 +36102,8 @@
             "RuntimeConfig",
             "before",
             "cfg",
-            "inCommon"
+            "inCommon",
+            "turn"
           ]
         },
         {
@@ -36010,7 +36146,8 @@
             "runRead",
             "run_listed",
             "sound_cut",
-            "stateAt_eq_replayWith"
+            "stateAt_eq_replayWith",
+            "turn"
           ]
         }
       ]
@@ -38112,7 +38249,9 @@
             "charge",
             "decodeAccount",
             "deposited",
+            "other",
             "pay",
+            "poster",
             "relayed"
           ]
         },
@@ -38583,7 +38722,8 @@
             "LedgerAction",
             "RuntimeState",
             "place",
-            "slotsPerBlob"
+            "slotsPerBlob",
+            "turn"
           ]
         },
         {
@@ -38918,7 +39058,8 @@
           "name": "paidIn",
           "line": 157,
           "called": [
-            "L1Inbox"
+            "L1Inbox",
+            "turn"
           ]
         },
         {
@@ -38933,6 +39074,7 @@
             "paidIn",
             "posted",
             "rates",
+            "turn",
             "turnList"
           ]
         },
@@ -38948,7 +39090,8 @@
             "ofCalls",
             "postedIn",
             "posted_by_holder",
-            "relayed_by_call"
+            "relayed_by_call",
+            "turn"
           ]
         },
         {
@@ -38964,6 +39107,7 @@
             "ofCalls",
             "rates_pay_le",
             "relayedAt",
+            "turn",
             "turnList"
           ]
         },
@@ -39051,7 +39195,8 @@
             "History",
             "Stream",
             "postedSlots",
-            "start"
+            "start",
+            "turn"
           ]
         },
         {
@@ -39611,7 +39756,8 @@
             "cfg",
             "rates",
             "runtimeStep",
-            "slotsPerBlob"
+            "slotsPerBlob",
+            "turn"
           ]
         },
         {
@@ -39627,7 +39773,8 @@
             "rates",
             "relayRun",
             "relayedSlots",
-            "slotsPerBlob"
+            "slotsPerBlob",
+            "turn"
           ]
         },
         {
@@ -39641,7 +39788,8 @@
             "SlotRates",
             "cfg",
             "rates",
-            "relayRun"
+            "relayRun",
+            "turn"
           ]
         },
         {
@@ -39658,7 +39806,8 @@
             "rates",
             "relayRun",
             "relayedSlots",
-            "slotsPerBlob"
+            "slotsPerBlob",
+            "turn"
           ]
         },
         {
@@ -39678,7 +39827,8 @@
             "relayRun_sublist",
             "relayedSlots",
             "slotsPerBlob",
-            "trans"
+            "trans",
+            "turn"
           ]
         },
         {
@@ -40302,7 +40452,8 @@
             "lease",
             "settle",
             "steps",
-            "submit"
+            "submit",
+            "turn"
           ]
         },
         {
@@ -40334,10 +40485,12 @@
             "deposit",
             "fees",
             "postedFrom",
+            "poster",
             "readEntries",
             "readShortAction",
             "readSlot",
-            "slotLength"
+            "slotLength",
+            "turn"
           ]
         },
         {
@@ -40374,6 +40527,7 @@
             "beToNat",
             "fees",
             "follow",
+            "poster",
             "priced",
             "readActions",
             "readList",
@@ -40510,7 +40664,8 @@
           "called": [
             "History",
             "RuntimeConfig",
-            "cfg"
+            "cfg",
+            "turn"
           ]
         },
         {
@@ -40522,7 +40677,8 @@
             "RuntimeConfig",
             "cfg",
             "settledPath",
-            "settledText"
+            "settledText",
+            "turn"
           ]
         },
         {
@@ -40537,7 +40693,8 @@
             "RuntimeState",
             "cfg",
             "empty",
-            "settled"
+            "settled",
+            "turn"
           ]
         },
         {
@@ -40561,7 +40718,8 @@
             "next",
             "nextSlot",
             "policy",
-            "settled"
+            "settled",
+            "turn"
           ]
         },
         {
@@ -40637,7 +40795,8 @@
             "settled",
             "settledPath",
             "settledText",
-            "standing"
+            "standing",
+            "turn"
           ]
         },
         {
@@ -40649,7 +40808,8 @@
             "Server",
             "confirmedPath",
             "standing",
-            "startSave"
+            "startSave",
+            "turn"
           ]
         },
         {
@@ -40658,7 +40818,8 @@
           "line": 545,
           "called": [
             "Server",
-            "lease"
+            "lease",
+            "turn"
           ]
         },
         {
@@ -40681,7 +40842,8 @@
             "renew",
             "saveKept",
             "standing",
-            "truncateFile"
+            "truncateFile",
+            "turn"
           ]
         },
         {
@@ -40715,6 +40877,7 @@
             "steps",
             "submit",
             "table",
+            "turn",
             "withdrawalAbi",
             "withdrawalCall",
             "withdrawalsMade"
@@ -40843,25 +41006,25 @@
         {
           "kind": "def",
           "name": "gasOfPosting",
-          "line": 47,
+          "line": 48,
           "called": []
         },
         {
           "kind": "def",
           "name": "gasOfRelay",
-          "line": 50,
+          "line": 52,
           "called": []
         },
         {
           "kind": "def",
           "name": "gasOfBlob",
-          "line": 53,
+          "line": 55,
           "called": []
         },
         {
           "kind": "def",
           "name": "wei",
-          "line": 56,
+          "line": 58,
           "called": [
             "PostingCost",
             "gasOfBlob",
@@ -40872,7 +41035,7 @@
         {
           "kind": "def",
           "name": "tenths",
-          "line": 62,
+          "line": 64,
           "called": [
             "PostingCost"
           ]
@@ -40880,7 +41043,7 @@
         {
           "kind": "def",
           "name": "price",
-          "line": 66,
+          "line": 68,
           "called": [
             "PostingCost"
           ]
@@ -40888,7 +41051,7 @@
         {
           "kind": "def",
           "name": "pay",
-          "line": 71,
+          "line": 73,
           "called": [
             "PostingCost"
           ]
@@ -40896,7 +41059,7 @@
         {
           "kind": "theorem",
           "name": "pay_le_price",
-          "line": 74,
+          "line": 76,
           "called": [
             "PostingCost"
           ]
@@ -40904,7 +41067,7 @@
         {
           "kind": "theorem",
           "name": "pay_le_cost_plus_margin",
-          "line": 79,
+          "line": 81,
           "called": [
             "PostingCost",
             "tenths"
@@ -40913,7 +41076,7 @@
         {
           "kind": "theorem",
           "name": "cost_le_price",
-          "line": 87,
+          "line": 89,
           "called": [
             "PostingCost",
             "tenths"
@@ -40922,7 +41085,7 @@
         {
           "kind": "theorem",
           "name": "price_pos",
-          "line": 99,
+          "line": 101,
           "called": [
             "PostingCost"
           ]
@@ -40930,15 +41093,16 @@
         {
           "kind": "structure",
           "name": "PostingFees",
-          "line": 105,
+          "line": 107,
           "called": [
-            "ActorId"
+            "ActorId",
+            "poster"
           ]
         },
         {
           "kind": "def",
           "name": "PostingFees.cost",
-          "line": 118,
+          "line": 120,
           "called": [
             "PostingCost",
             "PostingFees",
@@ -40949,7 +41113,7 @@
         {
           "kind": "def",
           "name": "PostingFees.rates",
-          "line": 123,
+          "line": 125,
           "called": [
             "LegalKernel",
             "PostingFees",
@@ -41430,6 +41594,7 @@
             "cfg",
             "guard_eq_some",
             "nextSwaps",
+            "order",
             "reserveOf",
             "runtimeStep",
             "runtimeStep_fields",
@@ -41817,6 +41982,7 @@
             "Amount",
             "ResourceId",
             "RoundId",
+            "order",
             "settle"
           ]
         },
@@ -41826,6 +41992,7 @@
           "line": 44,
           "called": [
             "SwapAction",
+            "order",
             "settle"
           ]
         },
@@ -41839,6 +42006,7 @@
             "ResourceId",
             "SwapAction",
             "ammReserveActor",
+            "order",
             "paidIn",
             "settle"
           ]
@@ -41848,7 +42016,8 @@
           "name": "Pool.close",
           "line": 59,
           "called": [
-            "Pool"
+            "Pool",
+            "round"
           ]
         },
         {
@@ -41859,7 +42028,8 @@
             "Amount",
             "Pool",
             "ResourceId",
-            "RoundId"
+            "RoundId",
+            "round"
           ]
         },
         {
@@ -41908,7 +42078,9 @@
             "Turn",
             "ammReserveActor",
             "before",
+            "order",
             "pool",
+            "round",
             "roundOf",
             "settle",
             "sizeLimit",
@@ -42054,7 +42226,8 @@
             "ActorId",
             "Amount",
             "OrderKey",
-            "SwapAction"
+            "SwapAction",
+            "order"
           ]
         },
         {
@@ -42096,7 +42269,8 @@
             "Amount",
             "ResourceId",
             "RoundId",
-            "SwapLog"
+            "SwapLog",
+            "order"
           ]
         },
         {
@@ -42171,7 +42345,8 @@
             "ResourceId",
             "RoundId",
             "SwapLog",
-            "SwapLog.Ordered"
+            "SwapLog.Ordered",
+            "order"
           ]
         },
         {
@@ -42243,6 +42418,7 @@
             "Swappable",
             "compare",
             "least",
+            "order",
             "ordered",
             "record",
             "sound",
@@ -42267,7 +42443,8 @@
             "Pool.close",
             "Round.outX",
             "Round.outY",
-            "Round.zero"
+            "Round.zero",
+            "round"
           ]
         },
         {
@@ -42340,6 +42517,7 @@
             "OrderKey",
             "RoundId",
             "next",
+            "order",
             "ordered",
             "record",
             "start_reserve",
@@ -42369,7 +42547,8 @@
             "ResourceId",
             "RoundId",
             "SwapLog",
-            "SwapLog.taken"
+            "SwapLog.taken",
+            "order"
           ]
         },
         {
@@ -42382,7 +42561,8 @@
             "ResourceId",
             "RoundId",
             "SwapLog",
-            "SwapLog.settled"
+            "SwapLog.settled",
+            "order"
           ]
         },
         {
@@ -42414,9 +42594,11 @@
             "least",
             "minimumLiquidity",
             "next",
+            "order",
             "ordered",
             "orderedUnder",
             "record",
+            "round",
             "sound",
             "weigh",
             "weigh_congr",
@@ -42488,6 +42670,7 @@
             "RoundRecord",
             "le_weigh",
             "next",
+            "order",
             "ordered",
             "paidIn",
             "pay_reserve",
@@ -42547,6 +42730,7 @@
           "called": [
             "Booked",
             "RoundId",
+            "order",
             "ordered",
             "record",
             "weigh_eq_zero"
@@ -42580,6 +42764,7 @@
             "Amount",
             "ResourceId",
             "SwapAction",
+            "order",
             "paidIn",
             "settle"
           ]
@@ -42599,6 +42784,7 @@
             "Tracked",
             "guard_eq_some",
             "next",
+            "order",
             "settle"
           ]
         },
@@ -43094,7 +43280,8 @@
           "called": [
             "Amount",
             "Round",
-            "RoundId"
+            "RoundId",
+            "round"
           ]
         },
         {
@@ -43102,7 +43289,8 @@
           "name": "RoundRecord",
           "line": 55,
           "called": [
-            "Round"
+            "Round",
+            "round"
           ]
         },
         {
@@ -43272,7 +43460,8 @@
           "called": [
             "Terms",
             "charge",
-            "pay"
+            "pay",
+            "poster"
           ]
         },
         {
@@ -44606,6 +44795,7 @@
             "fits",
             "lastTurn",
             "oneOfEach",
+            "other",
             "reward",
             "signedFields",
             "signingInput",
@@ -45770,7 +45960,8 @@
           "name": "Entry",
           "line": 79,
           "called": [
-            "Outcome"
+            "Outcome",
+            "digest"
           ]
         },
         {
@@ -45795,6 +45986,7 @@
           "called": [
             "Entry",
             "Outcome",
+            "digest",
             "vectorBytes"
           ]
         },
@@ -45911,6 +46103,7 @@
           "called": [
             "Event",
             "budgetSold",
+            "order",
             "room",
             "settle"
           ]
@@ -46678,6 +46871,7 @@
             "deposit",
             "pool",
             "seed",
+            "user",
             "word"
           ]
         },
@@ -46699,7 +46893,8 @@
           "called": [
             "ReadEntry",
             "posted",
-            "readEntries"
+            "readEntries",
+            "turn"
           ]
         },
         {
@@ -46736,6 +46931,7 @@
             "lease",
             "posted",
             "relayed",
+            "turn",
             "word"
           ]
         },
@@ -46776,6 +46972,7 @@
             "lease",
             "mixed",
             "request",
+            "turn",
             "turns",
             "usedIn"
           ]
@@ -47583,6 +47780,7 @@
           "line": 39,
           "called": [
             "Effect",
+            "charter",
             "rule"
           ]
         },
@@ -47685,7 +47883,8 @@
           "name": "pick",
           "line": 37,
           "called": [
-            "encodeUint256BE"
+            "encodeUint256BE",
+            "turn"
           ]
         },
         {
@@ -47695,7 +47894,8 @@
           "called": [
             "holder",
             "place",
-            "taken"
+            "taken",
+            "turn"
           ]
         },
         {
@@ -47727,6 +47927,7 @@
             "place",
             "range",
             "seats",
+            "turn",
             "val",
             "weighted"
           ]
@@ -48020,6 +48221,7 @@
             "mint",
             "pay",
             "post",
+            "poster",
             "probes",
             "signed",
             "stepFunction",
@@ -48107,6 +48309,7 @@
             "mint",
             "num",
             "pay",
+            "poster",
             "probes",
             "reward",
             "signed",
@@ -48133,6 +48336,7 @@
             "burn",
             "cells",
             "charge",
+            "charter",
             "charterHash",
             "deposit",
             "depositWithFee",
@@ -48142,8 +48346,10 @@
             "freezeResource",
             "mint",
             "num",
+            "order",
             "pay",
             "payout",
+            "poster",
             "probes",
             "proportionalDilute",
             "reward",
@@ -48224,6 +48430,7 @@
             "ActorId",
             "Round",
             "SwapAction",
+            "order",
             "settle",
             "slotsPerTurn",
             "third"
@@ -48380,6 +48587,7 @@
             "PendingWithdrawal",
             "below",
             "ethAddressBound",
+            "other",
             "range"
           ]
         },
@@ -48929,6 +49137,7 @@
             "covered",
             "gasPoolActor",
             "pay",
+            "poster",
             "signed",
             "transfer",
             "weiPerBudgetUnit",
@@ -49342,7 +49551,8 @@
           "called": [
             "TestCase",
             "assertEq",
-            "entry"
+            "entry",
+            "turn"
           ]
         },
         {
@@ -50797,6 +51007,7 @@
             "distributeOthers",
             "freezeResource",
             "mint",
+            "order",
             "proportionalDilute",
             "reward",
             "room",
@@ -50841,6 +51052,7 @@
             "TestCase",
             "assertEq",
             "bytes",
+            "other",
             "retiredActionTags"
           ]
         },
@@ -50909,13 +51121,14 @@
           "line": 22,
           "called": [
             "LegalKernel.Authority",
-            "LegalKernel.Test.Gen"
+            "LegalKernel.Test.Gen",
+            "segmentSlots"
           ]
         },
         {
           "kind": "def",
           "name": "someSig",
-          "line": 29,
+          "line": 30,
           "called": [
             "Signature",
             "wireSignatureSize"
@@ -50924,7 +51137,7 @@
         {
           "kind": "def",
           "name": "posted",
-          "line": 34,
+          "line": 35,
           "called": [
             "Action",
             "PostedAction",
@@ -50937,7 +51150,7 @@
         {
           "kind": "def",
           "name": "generated",
-          "line": 38,
+          "line": 39,
           "called": [
             "Action.fieldsBounded",
             "Gen",
@@ -50952,7 +51165,7 @@
         {
           "kind": "def",
           "name": "sizes",
-          "line": 47,
+          "line": 48,
           "called": [
             "Action",
             "ActorId",
@@ -50965,13 +51178,14 @@
             "rows",
             "toSlots",
             "transfer",
+            "user",
             "withdraw"
           ]
         },
         {
           "kind": "def",
           "name": "generatedRoundTrip",
-          "line": 66,
+          "line": 67,
           "called": [
             "TestCase",
             "assert",
@@ -50990,7 +51204,7 @@
         {
           "kind": "def",
           "name": "largestPolicy",
-          "line": 82,
+          "line": 83,
           "called": [
             "Action.fieldsBounded",
             "LocalPolicy",
@@ -51009,7 +51223,7 @@
         {
           "kind": "def",
           "name": "malformed",
-          "line": 95,
+          "line": 96,
           "called": [
             "PostedAction.decode",
             "Stream",
@@ -51031,7 +51245,7 @@
         {
           "kind": "def",
           "name": "randomSlots",
-          "line": 129,
+          "line": 130,
           "called": [
             "TestCase",
             "assert",
@@ -51050,7 +51264,7 @@
         {
           "kind": "def",
           "name": "expansion",
-          "line": 147,
+          "line": 148,
           "called": [
             "ExtendedState",
             "ExtendedState.empty",
@@ -51070,7 +51284,7 @@
         {
           "kind": "def",
           "name": "openList",
-          "line": 160,
+          "line": 161,
           "called": [
             "Stream",
             "VectorCommitment"
@@ -51079,7 +51293,7 @@
         {
           "kind": "theorem",
           "name": "openList_binding",
-          "line": 165,
+          "line": 166,
           "called": [
             "Opening",
             "PositionBindingOn",
@@ -51089,7 +51303,7 @@
         {
           "kind": "def",
           "name": "openings",
-          "line": 171,
+          "line": 172,
           "called": [
             "Stream",
             "TestCase",
@@ -51105,6 +51319,7 @@
             "posted",
             "postedCodec",
             "row",
+            "segmentSlots",
             "slotResult",
             "slotResults",
             "slotToElements",
@@ -51117,7 +51332,7 @@
         {
           "kind": "def",
           "name": "pins",
-          "line": 210,
+          "line": 211,
           "called": [
             "AdmissibleWith",
             "AuthorityPolicy",
@@ -51159,7 +51374,7 @@
         {
           "kind": "def",
           "name": "tests",
-          "line": 239,
+          "line": 240,
           "called": [
             "BlobSlotsTests",
             "LegalKernel.Test.Encoding",
@@ -51578,6 +51793,7 @@
           "called": [
             "Event",
             "budgetSold",
+            "order",
             "room",
             "settle"
           ]
@@ -51671,7 +51887,8 @@
             "Event.decode",
             "TestCase",
             "assertEq",
-            "bytes"
+            "bytes",
+            "other"
           ]
         },
         {
@@ -51683,6 +51900,7 @@
             "TestCase",
             "assertEq",
             "bytes",
+            "other",
             "retiredEventTags"
           ]
         },
@@ -52620,7 +52838,8 @@
             "Bridge.DepositRecord.encodeAsBytes",
             "TestCase",
             "assert",
-            "base"
+            "base",
+            "other"
           ]
         },
         {
@@ -53498,7 +53717,8 @@
             "LedgerAction",
             "SignedAction",
             "charge",
-            "pay"
+            "pay",
+            "poster"
           ]
         },
         {
@@ -54552,6 +54772,7 @@
             "charge",
             "empty",
             "pay",
+            "poster",
             "signed"
           ]
         },
@@ -54925,6 +55146,7 @@
             "Transaction",
             "claims",
             "join",
+            "other",
             "real",
             "start"
           ]
@@ -54979,6 +55201,7 @@
             "Transaction",
             "exitOpens",
             "join",
+            "other",
             "periodCloses",
             "real",
             "standBlocks",
@@ -55024,7 +55247,8 @@
             "pauseBlocks",
             "periodOpens",
             "real",
-            "record"
+            "record",
+            "turn"
           ]
         },
         {
@@ -55417,6 +55641,7 @@
             "opened",
             "openedAt",
             "openedOf",
+            "other",
             "post",
             "proveCells",
             "proveStateCells",
@@ -55575,6 +55800,7 @@
           "called": [
             "SlotRates",
             "pay",
+            "poster",
             "price"
           ]
         },
@@ -56125,6 +56351,7 @@
             "charge",
             "empty",
             "pay",
+            "poster",
             "signed"
           ]
         },
@@ -56210,6 +56437,7 @@
             "padded",
             "pay",
             "post",
+            "poster",
             "productionApplyBudget",
             "productionApplyBudget_expectsNonce_signer",
             "proportionalDilute",
@@ -56267,6 +56495,7 @@
             "charge",
             "empty",
             "pay",
+            "poster",
             "signed"
           ]
         },
@@ -56881,6 +57110,7 @@
           "called": [
             "Gen",
             "below",
+            "charter",
             "genActor",
             "genEthAddress",
             "genHash",
@@ -56912,6 +57142,7 @@
             "rooms",
             "rule",
             "steward",
+            "user",
             "weighted"
           ]
         },
@@ -56943,6 +57174,7 @@
             "getBalance",
             "pool",
             "range",
+            "round",
             "weighted"
           ]
         },
@@ -56981,6 +57213,7 @@
             "governance",
             "mockPubKey",
             "next",
+            "policies",
             "range",
             "resources",
             "room",
@@ -56994,7 +57227,8 @@
           "name": "wellFormed",
           "line": 302,
           "called": [
-            "ExtendedState"
+            "ExtendedState",
+            "round"
           ]
         },
         {
@@ -57055,6 +57289,7 @@
             "genRule",
             "key",
             "nextGovernance",
+            "other",
             "pick",
             "room",
             "steps",
@@ -57077,10 +57312,12 @@
             "genSmall",
             "getBalance",
             "nextSwaps",
+            "order",
             "pick",
             "pool",
             "range",
             "rich",
+            "round",
             "settle",
             "weighted"
           ]
@@ -57116,6 +57353,7 @@
             "drawn",
             "genGrant",
             "kinds",
+            "other",
             "pick",
             "range",
             "row",
@@ -57197,6 +57435,7 @@
             "charge",
             "lastTurn",
             "range",
+            "turn",
             "weighted"
           ]
         },
@@ -57233,12 +57472,14 @@
             "passed",
             "pay",
             "pick",
+            "poster",
             "preferredSigner",
             "range",
             "relayed",
             "setBalance",
             "signed",
             "table",
+            "turn",
             "units",
             "weighted"
           ]
@@ -57457,7 +57698,8 @@
             "chance",
             "periodTurns",
             "pick",
-            "range"
+            "range",
+            "turn"
           ]
         },
         {
@@ -57505,6 +57747,7 @@
             "pick",
             "range",
             "record",
+            "turn",
             "turnBlocks",
             "turnSlots",
             "weighted"
@@ -57526,6 +57769,7 @@
             "genClaim",
             "genSegment",
             "join",
+            "other",
             "pick",
             "pickClaim",
             "range",
@@ -57648,9 +57892,11 @@
             "blobAbi",
             "join",
             "nats",
+            "other",
             "record",
             "settle",
-            "start"
+            "start",
+            "turn"
           ]
         },
         {
@@ -57768,6 +58014,471 @@
       ]
     },
     {
+      "module": "LegalKernel.Test.Gen.DearSegments",
+      "path": "LegalKernel/Test/Gen/DearSegments.lean",
+      "declaration_count": 34,
+      "declarations": [
+        {
+          "kind": "namespace",
+          "name": "LegalKernel.Test.Gen.DearSegments",
+          "line": 33,
+          "called": [
+            "Json",
+            "LegalKernel",
+            "LegalKernel.Authority",
+            "LegalKernel.Bridge",
+            "LegalKernel.FaultProof",
+            "LegalKernel.Runtime",
+            "LegalKernel.Test",
+            "LegalKernel.Test.Bridge.CrossCheck",
+            "LegalKernel.Test.Gen",
+            "LegalKernel.Test.Gen.Segments",
+            "hexFromBytes",
+            "segmentSlots",
+            "writeHashDependentFixture"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "neighbours",
+          "line": 52,
+          "called": [
+            "SmtEntries",
+            "hashBytes",
+            "init",
+            "key",
+            "keyBit",
+            "uint256BE"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "policies",
+          "line": 68,
+          "called": [
+            "PolicyTable",
+            "rows"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "config",
+          "line": 74,
+          "called": [
+            "RuntimeConfig",
+            "policy"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "turn",
+          "line": 77,
+          "called": []
+        },
+        {
+          "kind": "def",
+          "name": "user",
+          "line": 84,
+          "called": [
+            "ActorId"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "other",
+          "line": 87,
+          "called": [
+            "ActorId"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "poster",
+          "line": 90,
+          "called": [
+            "ActorId"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "room",
+          "line": 93,
+          "called": []
+        },
+        {
+          "kind": "def",
+          "name": "rule",
+          "line": 96,
+          "called": []
+        },
+        {
+          "kind": "def",
+          "name": "digest",
+          "line": 100,
+          "called": []
+        },
+        {
+          "kind": "def",
+          "name": "address",
+          "line": 103,
+          "called": [
+            "EthAddress",
+            "bytes",
+            "ethAddressBound"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "policy",
+          "line": 112,
+          "called": [
+            "LocalPolicy",
+            "user"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "rich",
+          "line": 116,
+          "called": [
+            "Amount"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "round",
+          "line": 119,
+          "called": [
+            "rich"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "charter",
+          "line": 122,
+          "called": [
+            "address",
+            "digest",
+            "rule"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "payout",
+          "line": 125,
+          "called": [
+            "other"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "proposal",
+          "line": 128,
+          "called": [
+            "opened",
+            "rule"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "before",
+          "line": 133,
+          "called": [
+            "ExtendedState",
+            "ResourceId",
+            "address",
+            "ammReserveActor",
+            "base",
+            "bridge",
+            "charter",
+            "charterHash",
+            "digest",
+            "empty",
+            "exitAddress",
+            "gasPoolActor",
+            "genesisState",
+            "governance",
+            "other",
+            "ourKey",
+            "payout",
+            "policy",
+            "pool",
+            "poster",
+            "proposal",
+            "registrar",
+            "rich",
+            "room",
+            "rooms",
+            "round",
+            "rule",
+            "segmentSlots",
+            "setBalance",
+            "steward",
+            "user"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "record",
+          "line": 173,
+          "called": [
+            "Amount",
+            "L1Deposit",
+            "other",
+            "pool",
+            "seed",
+            "segmentSlots"
+          ]
+        },
+        {
+          "kind": "inductive",
+          "name": "Row",
+          "line": 181,
+          "called": [
+            "Action",
+            "Stream",
+            "action",
+            "bytes",
+            "deposit",
+            "signed"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "limits",
+          "line": 192,
+          "called": [
+            "Limits",
+            "lastTurn"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "slotsOf",
+          "line": 195,
+          "called": [
+            "Action",
+            "PostedAction.encode",
+            "Signature",
+            "Stream",
+            "action",
+            "limits",
+            "mark",
+            "toSlots",
+            "user"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "order",
+          "line": 199,
+          "called": [
+            "Action",
+            "turn"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "settle",
+          "line": 203,
+          "called": [
+            "Action",
+            "other"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "transfer",
+          "line": 207,
+          "called": [
+            "Action",
+            "other",
+            "user"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "topUp",
+          "line": 210,
+          "called": [
+            "Action",
+            "other"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "segments",
+          "line": 214,
+          "called": [
+            "Action",
+            "Row",
+            "Stream",
+            "action",
+            "address",
+            "burn",
+            "bytes",
+            "charter",
+            "deposit",
+            "digest",
+            "distributeOthers",
+            "freezeResource",
+            "mint",
+            "order",
+            "other",
+            "ourKey",
+            "payout",
+            "policy",
+            "reward",
+            "room",
+            "row",
+            "rule",
+            "segmentSlots",
+            "set",
+            "settle",
+            "signed",
+            "slotsOf",
+            "topUp",
+            "transfer",
+            "user",
+            "withdraw"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "batches",
+          "line": 263,
+          "called": [
+            "Action",
+            "ActorId",
+            "Batch",
+            "ListEntry",
+            "PostingFees",
+            "Row",
+            "Stream",
+            "action",
+            "before",
+            "bridgeActor",
+            "bytes",
+            "deposit",
+            "encodeShortAction",
+            "entry",
+            "fees",
+            "listed",
+            "posted",
+            "poster",
+            "record",
+            "row",
+            "rows",
+            "segmentSlots",
+            "signed",
+            "slotsOf",
+            "user"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "segmentLine",
+          "line": 289,
+          "called": [
+            "ExtendedState",
+            "MultiBundle",
+            "Row",
+            "after",
+            "asked",
+            "batches",
+            "before",
+            "bundles",
+            "caseAbi",
+            "cells",
+            "config",
+            "entries",
+            "entryAt",
+            "getCellValue",
+            "hashBytes",
+            "init",
+            "isAsked",
+            "l1Root",
+            "multiFrontierOf",
+            "neighbours",
+            "opened",
+            "openedOf",
+            "policies",
+            "proveCells",
+            "record",
+            "rows",
+            "seg",
+            "segmentSlots",
+            "smtCellKey",
+            "smtDepth",
+            "smtRoot",
+            "stateCellEntries",
+            "steps",
+            "turn"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "deepestLine",
+          "line": 318,
+          "called": [
+            "order",
+            "segmentLine",
+            "signed",
+            "smtDepth"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "write",
+          "line": 323,
+          "called": [
+            "deepestLine",
+            "isKeccak256Linked",
+            "rows",
+            "segmentLine",
+            "segments"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "kindsOf",
+          "line": 335,
+          "called": [
+            "Row",
+            "action",
+            "bytes",
+            "deposit",
+            "record",
+            "row",
+            "rows",
+            "signed"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "tests",
+          "line": 342,
+          "called": [
+            "FaultProofAdjudicable",
+            "Json",
+            "LegalKernel.Test.Gen.DearSegments",
+            "TestCase",
+            "assert",
+            "deepestLine",
+            "encode",
+            "genSegments",
+            "kindsOf",
+            "order",
+            "rows",
+            "segmentLine",
+            "segmentSlots",
+            "signed",
+            "writeHashDependentFixture"
+          ]
+        }
+      ]
+    },
+    {
       "module": "LegalKernel.Test.Gen.Distribution",
       "path": "LegalKernel/Test/Gen/Distribution.lean",
       "declaration_count": 9,
@@ -57872,13 +58583,14 @@
             "LegalKernel.Test.Gen.ClaimRuns",
             "LegalKernel.Test.Gen.Segments",
             "address",
+            "segmentSlots",
             "table"
           ]
         },
         {
           "kind": "def",
           "name": "bridge",
-          "line": 51,
+          "line": 52,
           "called": [
             "EthAddress",
             "address"
@@ -57887,7 +58599,7 @@
         {
           "kind": "def",
           "name": "sequencers",
-          "line": 54,
+          "line": 55,
           "called": [
             "EthAddress",
             "address"
@@ -57896,7 +58608,7 @@
         {
           "kind": "def",
           "name": "rootNumber",
-          "line": 57,
+          "line": 58,
           "called": [
             "ExtendedState",
             "commitExtendedState",
@@ -57906,7 +58618,7 @@
         {
           "kind": "structure",
           "name": "Ran",
-          "line": 61,
+          "line": 62,
           "called": [
             "ExtendedState",
             "SegmentId",
@@ -57917,7 +58629,7 @@
         {
           "kind": "structure",
           "name": "World",
-          "line": 72,
+          "line": 73,
           "called": [
             "Chain",
             "ExtendedState",
@@ -57930,7 +58642,7 @@
         {
           "kind": "def",
           "name": "World.start",
-          "line": 89,
+          "line": 90,
           "called": [
             "ExtendedState",
             "World",
@@ -57944,32 +58656,35 @@
         {
           "kind": "namespace",
           "name": "World",
-          "line": 94,
+          "line": 95,
           "called": []
         },
         {
           "kind": "def",
           "name": "rules",
-          "line": 99,
+          "line": 100,
           "called": [
             "InboxRules",
-            "bridge"
+            "bridge",
+            "turn"
           ]
         },
         {
           "kind": "def",
           "name": "entries",
-          "line": 102,
+          "line": 103,
           "called": [
             "ListEntry",
             "SegmentId",
-            "periodTurns"
+            "periodTurns",
+            "segmentSlots",
+            "turn"
           ]
         },
         {
           "kind": "def",
           "name": "ran?",
-          "line": 108,
+          "line": 109,
           "called": [
             "Ran",
             "SegmentId"
@@ -57978,7 +58693,7 @@
         {
           "kind": "def",
           "name": "ledger",
-          "line": 112,
+          "line": 113,
           "called": [
             "Ledger",
             "after",
@@ -57988,7 +58703,7 @@
         {
           "kind": "def",
           "name": "setting",
-          "line": 116,
+          "line": 117,
           "called": [
             "Setting",
             "cfg",
@@ -58002,7 +58717,7 @@
         {
           "kind": "def",
           "name": "bundles",
-          "line": 124,
+          "line": 125,
           "called": [
             "MultiBundle",
             "SegmentId",
@@ -58014,7 +58729,7 @@
         {
           "kind": "def",
           "name": "judge",
-          "line": 128,
+          "line": 129,
           "called": [
             "Refuter",
             "hashBytes",
@@ -58026,7 +58741,7 @@
         {
           "kind": "def",
           "name": "runPeriod",
-          "line": 133,
+          "line": 134,
           "called": [
             "World",
             "config",
@@ -58038,7 +58753,7 @@
         {
           "kind": "def",
           "name": "advance",
-          "line": 143,
+          "line": 144,
           "called": [
             "World",
             "periodCloses"
@@ -58047,7 +58762,7 @@
         {
           "kind": "def",
           "name": "ahead",
-          "line": 150,
+          "line": 151,
           "called": [
             "ExtendedState",
             "World",
@@ -58060,7 +58775,7 @@
         {
           "kind": "inductive",
           "name": "Move",
-          "line": 159,
+          "line": 160,
           "called": [
             "L1Call",
             "Transaction",
@@ -58070,15 +58785,16 @@
         {
           "kind": "def",
           "name": "lastRecorded",
-          "line": 166,
+          "line": 167,
           "called": [
-            "L1Inbox"
+            "L1Inbox",
+            "turn"
           ]
         },
         {
           "kind": "def",
           "name": "World.call",
-          "line": 178,
+          "line": 179,
           "called": [
             "L1Call",
             "World",
@@ -58087,13 +58803,14 @@
             "periodAt",
             "posted",
             "record",
-            "ringPeriods"
+            "ringPeriods",
+            "turn"
           ]
         },
         {
           "kind": "def",
           "name": "World.move",
-          "line": 195,
+          "line": 196,
           "called": [
             "Move",
             "World",
@@ -58103,7 +58820,7 @@
         {
           "kind": "def",
           "name": "addressOf",
-          "line": 200,
+          "line": 201,
           "called": [
             "ActorId",
             "EthAddress",
@@ -58116,7 +58833,7 @@
         {
           "kind": "def",
           "name": "genCall",
-          "line": 208,
+          "line": 209,
           "called": [
             "EthAddress",
             "Gen",
@@ -58144,6 +58861,7 @@
             "rates",
             "readShortAction",
             "sequencers",
+            "turn",
             "turnBlocks",
             "weighted"
           ]
@@ -58151,7 +58869,7 @@
         {
           "kind": "structure",
           "name": "Seen",
-          "line": 254,
+          "line": 255,
           "called": [
             "Chain",
             "Move",
@@ -58162,7 +58880,7 @@
         {
           "kind": "structure",
           "name": "GenRun",
-          "line": 266,
+          "line": 267,
           "called": [
             "Seen",
             "World",
@@ -58172,7 +58890,7 @@
         {
           "kind": "def",
           "name": "extend",
-          "line": 275,
+          "line": 276,
           "called": [
             "Move",
             "Seen",
@@ -58184,7 +58902,7 @@
         {
           "kind": "def",
           "name": "genRun",
-          "line": 282,
+          "line": 283,
           "called": [
             "Gen",
             "GenRun",
@@ -58207,7 +58925,7 @@
         {
           "kind": "def",
           "name": "genRuns",
-          "line": 311,
+          "line": 312,
           "called": [
             "GenRun",
             "genRun",
@@ -58218,7 +58936,7 @@
         {
           "kind": "def",
           "name": "signatures",
-          "line": 317,
+          "line": 318,
           "called": [
             "Abi",
             "World",
@@ -58227,13 +58945,14 @@
             "periodTurns",
             "posted",
             "signed",
-            "states"
+            "states",
+            "turn"
           ]
         },
         {
           "kind": "def",
           "name": "callAbi",
-          "line": 334,
+          "line": 335,
           "called": [
             "Abi",
             "L1Call",
@@ -58253,13 +58972,15 @@
             "signatures",
             "signed",
             "slotToElements",
-            "uint256BE"
+            "turn",
+            "uint256BE",
+            "user"
           ]
         },
         {
           "kind": "def",
           "name": "stepsAbi",
-          "line": 356,
+          "line": 357,
           "called": [
             "SegmentId",
             "World",
@@ -58273,7 +58994,7 @@
         {
           "kind": "def",
           "name": "runLine",
-          "line": 362,
+          "line": 363,
           "called": [
             "GenRun",
             "bytes",
@@ -58295,7 +59016,7 @@
         {
           "kind": "def",
           "name": "write",
-          "line": 377,
+          "line": 378,
           "called": [
             "Rng.ofSeed",
             "genRun",
@@ -58308,7 +59029,7 @@
         {
           "kind": "def",
           "name": "tests",
-          "line": 392,
+          "line": 393,
           "called": [
             "GenRun",
             "L1Msg",
@@ -58460,7 +59181,7 @@
     {
       "module": "LegalKernel.Test.Gen.Segments",
       "path": "LegalKernel/Test/Gen/Segments.lean",
-      "declaration_count": 30,
+      "declaration_count": 31,
       "declarations": [
         {
           "kind": "namespace",
@@ -58476,13 +59197,14 @@
             "LegalKernel.Test.Bridge.CrossCheck",
             "LegalKernel.Test.FaultProof.SlotVerifier",
             "hexFromBytes",
+            "segmentSlots",
             "table"
           ]
         },
         {
           "kind": "def",
           "name": "ourKeys",
-          "line": 51,
+          "line": 52,
           "called": [
             "PublicKey",
             "uint256BE"
@@ -58491,7 +59213,7 @@
         {
           "kind": "def",
           "name": "ourKey",
-          "line": 63,
+          "line": 64,
           "called": [
             "ActorId",
             "PublicKey",
@@ -58501,7 +59223,7 @@
         {
           "kind": "def",
           "name": "mark",
-          "line": 66,
+          "line": 67,
           "called": [
             "Signature",
             "empty",
@@ -58511,7 +59233,7 @@
         {
           "kind": "def",
           "name": "verify",
-          "line": 69,
+          "line": 70,
           "called": [
             "PublicKey",
             "Signature",
@@ -58522,7 +59244,7 @@
         {
           "kind": "def",
           "name": "config",
-          "line": 73,
+          "line": 74,
           "called": [
             "RuntimeConfig",
             "deploymentId",
@@ -58534,7 +59256,7 @@
         {
           "kind": "inductive",
           "name": "Content",
-          "line": 79,
+          "line": 80,
           "called": [
             "ActorId",
             "ListEntry",
@@ -58549,7 +59271,7 @@
         {
           "kind": "structure",
           "name": "Batch",
-          "line": 89,
+          "line": 90,
           "called": [
             "Content"
           ]
@@ -58557,7 +59279,7 @@
         {
           "kind": "def",
           "name": "entryAt",
-          "line": 98,
+          "line": 99,
           "called": [
             "Batch",
             "ListEntry",
@@ -58570,35 +59292,37 @@
         {
           "kind": "structure",
           "name": "GenSegment",
-          "line": 106,
+          "line": 107,
           "called": [
             "Batch",
             "ExtendedState",
             "L1Deposit",
             "batches",
-            "record"
+            "record",
+            "turn"
           ]
         },
         {
           "kind": "namespace",
           "name": "GenSegment",
-          "line": 118,
+          "line": 119,
           "called": []
         },
         {
           "kind": "def",
           "name": "seg",
-          "line": 121,
+          "line": 122,
           "called": [
             "GenSegment",
             "ListEntry",
-            "entryAt"
+            "entryAt",
+            "segmentSlots"
           ]
         },
         {
           "kind": "def",
           "name": "bundles",
-          "line": 126,
+          "line": 127,
           "called": [
             "GenSegment",
             "MultiBundle",
@@ -58610,7 +59334,7 @@
         {
           "kind": "def",
           "name": "before",
-          "line": 130,
+          "line": 131,
           "called": [
             "GenSegment",
             "commitExtendedState",
@@ -58620,7 +59344,7 @@
         {
           "kind": "def",
           "name": "after",
-          "line": 133,
+          "line": 134,
           "called": [
             "GenSegment",
             "commitExtendedState",
@@ -58632,7 +59356,7 @@
         {
           "kind": "def",
           "name": "verdict",
-          "line": 137,
+          "line": 138,
           "called": [
             "GenSegment",
             "MultiBundle",
@@ -58649,7 +59373,7 @@
         {
           "kind": "def",
           "name": "genDeposit",
-          "line": 146,
+          "line": 147,
           "called": [
             "Gen",
             "L1Deposit",
@@ -58664,7 +59388,7 @@
         {
           "kind": "def",
           "name": "genAimedAction",
-          "line": 156,
+          "line": 157,
           "called": [
             "Action",
             "ActorId",
@@ -58681,13 +59405,14 @@
             "liveActionTags",
             "ourKey",
             "pick",
-            "preferredSigner"
+            "preferredSigner",
+            "turn"
           ]
         },
         {
           "kind": "def",
           "name": "genOurState",
-          "line": 170,
+          "line": 171,
           "called": [
             "ExtendedState",
             "Gen",
@@ -58699,7 +59424,7 @@
         {
           "kind": "def",
           "name": "genPosted",
-          "line": 178,
+          "line": 179,
           "called": [
             "ExtendedState",
             "Gen",
@@ -58717,6 +59442,7 @@
             "rates",
             "set",
             "toSlots",
+            "turn",
             "weighted",
             "wireBytes",
             "wireSignatureSize"
@@ -58725,7 +59451,7 @@
         {
           "kind": "def",
           "name": "genPostedSlots",
-          "line": 194,
+          "line": 195,
           "called": [
             "ExtendedState",
             "Gen",
@@ -58737,13 +59463,14 @@
             "genPosted",
             "rates",
             "record",
-            "run"
+            "run",
+            "turn"
           ]
         },
         {
           "kind": "def",
           "name": "genBatch",
-          "line": 206,
+          "line": 207,
           "called": [
             "Action",
             "ActorId",
@@ -58766,18 +59493,20 @@
             "listed",
             "pick",
             "posted",
+            "poster",
             "range",
             "readShortAction",
             "record",
             "room",
             "slotCount",
+            "turn",
             "weighted"
           ]
         },
         {
           "kind": "def",
           "name": "genSegment",
-          "line": 241,
+          "line": 242,
           "called": [
             "Gen",
             "GenSegment",
@@ -58794,13 +59523,15 @@
             "record",
             "replicateGen",
             "run",
-            "start"
+            "segmentSlots",
+            "start",
+            "turn"
           ]
         },
         {
           "kind": "def",
           "name": "genSegments",
-          "line": 265,
+          "line": 267,
           "called": [
             "GenSegment",
             "genSegment",
@@ -58811,7 +59542,7 @@
         {
           "kind": "def",
           "name": "batchAbi",
-          "line": 271,
+          "line": 273,
           "called": [
             "Abi",
             "Batch",
@@ -58827,7 +59558,7 @@
         {
           "kind": "def",
           "name": "states",
-          "line": 283,
+          "line": 285,
           "called": [
             "ExtendedState",
             "L1Deposit",
@@ -58841,7 +59572,7 @@
         {
           "kind": "def",
           "name": "askedSteps",
-          "line": 290,
+          "line": 292,
           "called": [
             "ExtendedState",
             "L1Deposit",
@@ -58859,29 +59590,48 @@
         },
         {
           "kind": "def",
-          "name": "segmentLine",
-          "line": 298,
+          "name": "caseAbi",
+          "line": 300,
           "called": [
-            "GenSegment",
-            "askedSteps",
+            "Abi",
+            "Batch",
+            "MultiBundle",
+            "PolicyTable",
+            "StateCommit",
+            "after",
             "batchAbi",
+            "batches",
+            "before",
             "bytes",
-            "commitExtendedState",
-            "encode",
             "genDeploymentId",
-            "hexFromBytes",
-            "states",
+            "policies",
             "stepAbi",
             "steps",
-            "table",
-            "uint256BE",
+            "turn",
             "word"
           ]
         },
         {
           "kind": "def",
+          "name": "segmentLine",
+          "line": 314,
+          "called": [
+            "GenSegment",
+            "askedSteps",
+            "caseAbi",
+            "commitExtendedState",
+            "encode",
+            "hexFromBytes",
+            "states",
+            "steps",
+            "table",
+            "uint256BE"
+          ]
+        },
+        {
+          "kind": "def",
           "name": "write",
-          "line": 316,
+          "line": 324,
           "called": [
             "Rng.ofSeed",
             "isKeccak256Linked",
@@ -58892,7 +59642,7 @@
         {
           "kind": "def",
           "name": "tests",
-          "line": 329,
+          "line": 337,
           "called": [
             "CommittedState.bundle_of",
             "CommittedState.of",
@@ -58919,6 +59669,7 @@
             "mark",
             "posted",
             "readEntries",
+            "segmentSlots",
             "shown",
             "slotCount",
             "stateCellTags",
@@ -59271,6 +60022,7 @@
           "called": [
             "Gen",
             "below",
+            "charter",
             "payout",
             "wireAddress",
             "wireAmount",
@@ -59309,6 +60061,7 @@
             "distributeOthers",
             "freezeResource",
             "mint",
+            "order",
             "pick",
             "proportionalDilute",
             "reward",
@@ -59502,6 +60255,7 @@
           "line": 48,
           "called": [
             "RoomAction",
+            "charter",
             "charterHash",
             "exitAddress",
             "opening",
@@ -59593,6 +60347,7 @@
             "assert",
             "assertEq",
             "burn",
+            "charter",
             "charterHash",
             "empty",
             "exitAddress",
@@ -59682,6 +60437,7 @@
           "called": [
             "Effect",
             "address",
+            "charter",
             "hash",
             "payout",
             "rule"
@@ -59695,6 +60451,7 @@
             "GovernanceState",
             "RoomId",
             "address",
+            "charter",
             "hash",
             "payout",
             "proposal",
@@ -59886,7 +60643,8 @@
             "TestCase",
             "bootstrapFromAttestedSnapshotWith",
             "goodAttestation",
-            "mockVerify"
+            "mockVerify",
+            "other"
           ]
         },
         {
@@ -59914,6 +60672,7 @@
             "attestorRegistry",
             "bootstrapFromAttestedSnapshotWith",
             "mockVerify",
+            "other",
             "tamperedAttestation"
           ]
         },
@@ -60210,6 +60969,7 @@
             "Snapshot",
             "TestCase",
             "bootstrapFromSnapshot",
+            "other",
             "wrongSeedHash"
           ]
         },
@@ -60906,6 +61666,7 @@
             "long_trace_headline",
             "missingDebt",
             "moduleOf?",
+            "other",
             "parseBaseline",
             "probeAxiom",
             "probeThm",
@@ -60920,6 +61681,7 @@
             "two_hypotheses",
             "unconsumed",
             "unwitnessed",
+            "user",
             "users",
             "verdict",
             "withAxiomConsumer",
@@ -61788,7 +62550,8 @@
           "line": 39,
           "called": [
             "InboxRules",
-            "address"
+            "address",
+            "turn"
           ]
         },
         {
@@ -61844,6 +62607,7 @@
             "place",
             "posted",
             "rules",
+            "turn",
             "turnList"
           ]
         },
@@ -61954,6 +62718,7 @@
             "known",
             "post",
             "postedIn",
+            "poster",
             "price",
             "rates",
             "rules",
@@ -61994,6 +62759,7 @@
             "calls",
             "holderOf",
             "rules",
+            "turn",
             "val"
           ]
         },
@@ -62035,6 +62801,7 @@
             "post",
             "posted",
             "relayFees",
+            "turn",
             "turnList",
             "turns",
             "wei"
@@ -62815,6 +63582,7 @@
             "assertEq",
             "exitBook",
             "holderAddress",
+            "order",
             "runtimeFold",
             "swapCfg",
             "swapRunLog",
@@ -63929,7 +64697,8 @@
             "TestCase",
             "decodeFrame",
             "dummyEntry",
-            "encodeFrame"
+            "encodeFrame",
+            "other"
           ]
         },
         {
@@ -63940,7 +64709,8 @@
             "TestCase",
             "decodeFrame",
             "dummyEntry",
-            "encodeFrame"
+            "encodeFrame",
+            "other"
           ]
         },
         {
@@ -64367,6 +65137,7 @@
             "bootstrapFromSnapshot",
             "genesis",
             "hashStream",
+            "other",
             "policy",
             "takeSnapshot",
             "zeroHash"
@@ -64390,6 +65161,7 @@
             "assertEq",
             "bootstrapFromSnapshot",
             "genesis",
+            "other",
             "policy",
             "takeSnapshot",
             "zeroHash"
@@ -64446,6 +65218,7 @@
             "bootstrapFromSnapshot",
             "genesis",
             "hashStream",
+            "other",
             "policy",
             "replay",
             "takeSnapshot",
@@ -65186,6 +65959,7 @@
             "entry",
             "genesis",
             "hashStream",
+            "other",
             "replay",
             "syntheticEntry"
           ]
@@ -65197,6 +65971,7 @@
           "called": [
             "TestCase",
             "genesis",
+            "other",
             "replay",
             "syntheticEntry"
           ]
@@ -65226,6 +66001,7 @@
             "chainBroken",
             "genesis",
             "hashStream",
+            "other",
             "policy",
             "replayFromSeedWith",
             "seed",
@@ -65244,6 +66020,7 @@
             "action",
             "genesis",
             "hashStream",
+            "other",
             "replay",
             "syntheticEntry",
             "transfer30"
@@ -65440,13 +66217,14 @@
             "LegalKernel.Runtime",
             "LegalKernel.Test",
             "es0",
+            "segmentSlots",
             "testDeploymentId"
           ]
         },
         {
           "kind": "def",
           "name": "sign",
-          "line": 34,
+          "line": 35,
           "called": [
             "Signature",
             "hashBytes"
@@ -65455,7 +66233,7 @@
         {
           "kind": "def",
           "name": "cfg",
-          "line": 37,
+          "line": 38,
           "called": [
             "RuntimeConfig",
             "deploymentId",
@@ -65468,13 +66246,13 @@
         {
           "kind": "def",
           "name": "interval",
-          "line": 41,
+          "line": 42,
           "called": []
         },
         {
           "kind": "def",
           "name": "transfers",
-          "line": 45,
+          "line": 46,
           "called": [
             "Action",
             "Limits",
@@ -65490,7 +66268,7 @@
         {
           "kind": "def",
           "name": "bytesOf",
-          "line": 51,
+          "line": 52,
           "called": [
             "SignedAction"
           ]
@@ -65498,13 +66276,13 @@
         {
           "kind": "def",
           "name": "request",
-          "line": 54,
+          "line": 55,
           "called": []
         },
         {
           "kind": "def",
           "name": "question",
-          "line": 57,
+          "line": 58,
           "called": [
             "beU64",
             "empty",
@@ -65514,7 +66292,7 @@
         {
           "kind": "def",
           "name": "entryBytes",
-          "line": 62,
+          "line": 63,
           "called": [
             "Stream",
             "action",
@@ -65525,7 +66303,7 @@
         {
           "kind": "def",
           "name": "relayBytes",
-          "line": 68,
+          "line": 69,
           "called": [
             "PostingFees",
             "Stream",
@@ -65538,7 +66316,7 @@
         {
           "kind": "def",
           "name": "noFees",
-          "line": 75,
+          "line": 76,
           "called": [
             "PostingFees"
           ]
@@ -65546,7 +66324,7 @@
         {
           "kind": "def",
           "name": "least",
-          "line": 78,
+          "line": 79,
           "called": [
             "SlotRates",
             "price"
@@ -65555,7 +66333,7 @@
         {
           "kind": "def",
           "name": "turnHead",
-          "line": 82,
+          "line": 83,
           "called": [
             "beU32",
             "beU64",
@@ -65563,13 +66341,14 @@
             "lease",
             "noFees",
             "posted",
-            "question"
+            "question",
+            "turn"
           ]
         },
         {
           "kind": "def",
           "name": "turnFrame",
-          "line": 88,
+          "line": 89,
           "called": [
             "Action",
             "Stream",
@@ -65585,13 +66364,14 @@
             "noFees",
             "posted",
             "slotToElements",
+            "turn",
             "turnHead"
           ]
         },
         {
           "kind": "def",
           "name": "talk",
-          "line": 98,
+          "line": 99,
           "called": [
             "Server",
             "assertEq",
@@ -65606,22 +66386,23 @@
         {
           "kind": "def",
           "name": "withLog",
-          "line": 116,
+          "line": 117,
           "called": []
         },
         {
           "kind": "def",
           "name": "opened",
-          "line": 120,
+          "line": 121,
           "called": [
             "lease",
+            "turn",
             "turnFrame"
           ]
         },
         {
           "kind": "def",
           "name": "serverOn",
-          "line": 124,
+          "line": 125,
           "called": [
             "Server",
             "cfg",
@@ -65635,7 +66416,7 @@
         {
           "kind": "def",
           "name": "entriesOf",
-          "line": 134,
+          "line": 135,
           "called": [
             "LogEntry",
             "entries",
@@ -65645,7 +66426,7 @@
         {
           "kind": "def",
           "name": "accepted",
-          "line": 140,
+          "line": 141,
           "called": [
             "LogEntry",
             "entries"
@@ -65654,7 +66435,7 @@
         {
           "kind": "def",
           "name": "writeLog",
-          "line": 144,
+          "line": 145,
           "called": [
             "accepted",
             "assertEq",
@@ -65670,7 +66451,7 @@
         {
           "kind": "def",
           "name": "rootAt",
-          "line": 150,
+          "line": 151,
           "called": [
             "LogEntry",
             "entries"
@@ -65679,7 +66460,7 @@
         {
           "kind": "def",
           "name": "coldAnswer",
-          "line": 155,
+          "line": 156,
           "called": [
             "LogEntry",
             "answer",
@@ -65693,7 +66474,7 @@
         {
           "kind": "def",
           "name": "requestsDecode",
-          "line": 161,
+          "line": 162,
           "called": [
             "PostingFees",
             "Request",
@@ -65729,7 +66510,7 @@
         {
           "kind": "def",
           "name": "sessionMatchesColdReplay",
-          "line": 219,
+          "line": 220,
           "called": [
             "TestCase",
             "accepted",
@@ -65752,7 +66533,7 @@
         {
           "kind": "def",
           "name": "keptStates",
-          "line": 244,
+          "line": 245,
           "called": [
             "History",
             "TestCase",
@@ -65772,7 +66553,7 @@
         {
           "kind": "def",
           "name": "restartFromSnapshot",
-          "line": 268,
+          "line": 269,
           "called": [
             "ExtendedState",
             "TestCase",
@@ -65786,6 +66567,7 @@
             "interval",
             "loadSnapshot",
             "next",
+            "other",
             "question",
             "request",
             "rootAt",
@@ -65802,7 +66584,7 @@
         {
           "kind": "def",
           "name": "snapshotIsChecked",
-          "line": 299,
+          "line": 300,
           "called": [
             "TestCase",
             "assert",
@@ -65821,7 +66603,7 @@
         {
           "kind": "def",
           "name": "oneWriter",
-          "line": 311,
+          "line": 312,
           "called": [
             "TestCase",
             "assert",
@@ -65837,7 +66619,7 @@
         {
           "kind": "def",
           "name": "posted",
-          "line": 320,
+          "line": 321,
           "called": [
             "Action",
             "ActorId",
@@ -65854,7 +66636,7 @@
         {
           "kind": "def",
           "name": "followsL1",
-          "line": 327,
+          "line": 328,
           "called": [
             "Action",
             "CommittedState.of",
@@ -65872,6 +66654,7 @@
             "entriesOf",
             "es0",
             "follow",
+            "other",
             "pay",
             "posted",
             "question",
@@ -65887,7 +66670,7 @@
         {
           "kind": "def",
           "name": "followsPrices",
-          "line": 368,
+          "line": 369,
           "called": [
             "PostingFees",
             "TestCase",
@@ -65908,7 +66691,7 @@
         {
           "kind": "def",
           "name": "refusesPastLimits",
-          "line": 391,
+          "line": 392,
           "called": [
             "TestCase",
             "assertEq",
@@ -65926,7 +66709,7 @@
         {
           "kind": "def",
           "name": "choosesForRelayers",
-          "line": 403,
+          "line": 404,
           "called": [
             "PostingFees",
             "SignedAction",
@@ -65952,7 +66735,7 @@
         {
           "kind": "def",
           "name": "answersWatchers",
-          "line": 434,
+          "line": 435,
           "called": [
             "ExtendedState",
             "ListEntry",
@@ -65977,11 +66760,13 @@
             "request",
             "runList",
             "segmentBundles",
+            "segmentSlots",
             "serverOn",
             "shown",
             "steps",
             "talk",
             "transfer",
+            "turn",
             "turnFrame",
             "withLog"
           ]
@@ -65989,7 +66774,7 @@
         {
           "kind": "def",
           "name": "laterTurnsRunAgain",
-          "line": 467,
+          "line": 468,
           "called": [
             "Action",
             "SignedAction",
@@ -66016,7 +66801,7 @@
         {
           "kind": "def",
           "name": "settledTurnsStay",
-          "line": 498,
+          "line": 499,
           "called": [
             "TestCase",
             "assertEq",
@@ -66032,7 +66817,7 @@
         {
           "kind": "def",
           "name": "provesWithdrawals",
-          "line": 516,
+          "line": 517,
           "called": [
             "Action",
             "TestCase",
@@ -66071,7 +66856,7 @@
         {
           "kind": "def",
           "name": "eventsFrom",
-          "line": 558,
+          "line": 559,
           "called": [
             "ExtendedState",
             "ExtendedState.empty",
@@ -66089,7 +66874,7 @@
         {
           "kind": "def",
           "name": "readersGetEvents",
-          "line": 574,
+          "line": 575,
           "called": [
             "TestCase",
             "assertEq",
@@ -66114,7 +66899,7 @@
         {
           "kind": "def",
           "name": "readersGoBack",
-          "line": 594,
+          "line": 595,
           "called": [
             "TestCase",
             "after",
@@ -66129,6 +66914,7 @@
             "serverOn",
             "talk",
             "transfer",
+            "turn",
             "turnFrame",
             "withLog"
           ]
@@ -66136,7 +66922,7 @@
         {
           "kind": "def",
           "name": "farReadersWait",
-          "line": 614,
+          "line": 615,
           "called": [
             "TestCase",
             "assertEq",
@@ -66147,6 +66933,7 @@
             "serverOn",
             "settled",
             "talk",
+            "turn",
             "withLog",
             "writeLog"
           ]
@@ -66154,7 +66941,7 @@
         {
           "kind": "def",
           "name": "submissionsNeedAnOpenTurn",
-          "line": 630,
+          "line": 631,
           "called": [
             "Action",
             "LedgerAction",
@@ -66187,7 +66974,7 @@
         {
           "kind": "def",
           "name": "postedBy",
-          "line": 671,
+          "line": 672,
           "called": [
             "Server",
             "Stream",
@@ -66197,13 +66984,14 @@
             "handle",
             "reply",
             "request",
-            "slotOfElements"
+            "slotOfElements",
+            "turn"
           ]
         },
         {
           "kind": "def",
           "name": "postsWhatItRan",
-          "line": 683,
+          "line": 684,
           "called": [
             "Action",
             "LedgerAction",
@@ -66240,7 +67028,7 @@
         {
           "kind": "def",
           "name": "badFrames",
-          "line": 723,
+          "line": 724,
           "called": [
             "TestCase",
             "assert",
@@ -66256,7 +67044,7 @@
         {
           "kind": "def",
           "name": "apiStable",
-          "line": 735,
+          "line": 736,
           "called": [
             "CommittedState",
             "CommittedState.of",
@@ -66305,7 +67093,7 @@
         {
           "kind": "def",
           "name": "tests",
-          "line": 783,
+          "line": 784,
           "called": [
             "LegalKernel.Test.Runtime",
             "Serve",
@@ -66896,6 +67684,7 @@
             "action",
             "charge",
             "pay",
+            "poster",
             "signed",
             "widthGate"
           ]
@@ -66968,7 +67757,8 @@
             "depositWithFee",
             "gateAdmits",
             "nonceWitnessGenesis",
-            "pool"
+            "pool",
+            "user"
           ]
         },
         {
@@ -67114,6 +67904,7 @@
           "line": 36,
           "called": [
             "SwapAction",
+            "order",
             "settle"
           ]
         },
@@ -67201,7 +67992,8 @@
           "called": [
             "ActorId",
             "SwapAction",
-            "Turn"
+            "Turn",
+            "order"
           ]
         },
         {
@@ -67244,6 +68036,7 @@
             "commitExtendedState",
             "funded",
             "getCellValue",
+            "order",
             "ordered",
             "pool",
             "refuses",
@@ -68322,7 +69115,8 @@
           "name": "PropertyKind.ofString",
           "line": 87,
           "called": [
-            "PropertyKind"
+            "PropertyKind",
+            "other"
           ]
         },
         {
@@ -68399,6 +69193,7 @@
             "burn",
             "freezeResource",
             "mint",
+            "other",
             "reward"
           ]
         },
@@ -68413,6 +69208,7 @@
             "burn",
             "freezeResource",
             "mint",
+            "other",
             "reward"
           ]
         },
@@ -68446,6 +69242,7 @@
             "burn",
             "freezeResource",
             "mint",
+            "other",
             "reward"
           ]
         },
@@ -68459,6 +69256,7 @@
             "burn",
             "freezeResource",
             "mint",
+            "other",
             "reward"
           ]
         },
@@ -68472,6 +69270,7 @@
             "burn",
             "freezeResource",
             "mint",
+            "other",
             "reward"
           ]
         },
@@ -69542,6 +70341,7 @@
             "freezeResource",
             "lookupProofOverride",
             "mint",
+            "other",
             "parsePropertyList",
             "reward",
             "synth_conservative",
@@ -70213,6 +71013,7 @@
             "fixtureRegistry",
             "fixtureReservedRange",
             "formatRegistry",
+            "other",
             "parseRegistry",
             "parseRegistryLine",
             "stripWhitespace",
@@ -73431,7 +74232,7 @@
         {
           "kind": "def",
           "name": "runHashSuites",
-          "line": 210,
+          "line": 211,
           "called": [
             "failed",
             "runAll"
@@ -73440,7 +74241,7 @@
         {
           "kind": "def",
           "name": "report",
-          "line": 243,
+          "line": 245,
           "called": [
             "failed"
           ]
@@ -73448,7 +74249,7 @@
         {
           "kind": "def",
           "name": "runSuites",
-          "line": 253,
+          "line": 255,
           "called": [
             "failed",
             "report",
@@ -73459,7 +74260,7 @@
         {
           "kind": "def",
           "name": "main",
-          "line": 455,
+          "line": 457,
           "called": [
             "corpus",
             "report",
@@ -73735,7 +74536,8 @@
           "called": [
             "User",
             "isProjectModule",
-            "ownerOf"
+            "ownerOf",
+            "user"
           ]
         },
         {
@@ -74281,7 +75083,9 @@
           "kind": "def",
           "name": "fileOfModule",
           "line": 54,
-          "called": []
+          "called": [
+            "other"
+          ]
         },
         {
           "kind": "def",
@@ -76828,6 +77632,7 @@
             "itemHeads_split",
             "padded",
             "pay",
+            "poster",
             "question",
             "relayed",
             "step",
@@ -77585,6 +78390,7 @@
             "address_length",
             "bytes_length",
             "cellBytes",
+            "charter",
             "num",
             "num_length",
             "rule_length"
@@ -77608,6 +78414,7 @@
             "and_mask",
             "and_mask'",
             "cellBytes",
+            "charter",
             "charter_split",
             "code",
             "effectTag",
@@ -77953,6 +78760,7 @@
             "next_enter",
             "prog",
             "room",
+            "turn",
             "wordAt_extend",
             "wordAt_other",
             "wordAt_same",
@@ -79487,6 +80295,7 @@
             "counted",
             "known",
             "least",
+            "round",
             "sizeLimit",
             "sound"
           ]
@@ -79552,6 +80361,7 @@
             "ordered_enter",
             "payIn_enter",
             "prog",
+            "round",
             "run_enter",
             "sizes_enter",
             "small_of_sound",
@@ -80256,6 +81066,7 @@
             "VoteRule",
             "at_loop",
             "cellBytes",
+            "charter",
             "code",
             "effectTag",
             "effect_length",
@@ -80309,6 +81120,7 @@
             "and_mask'",
             "bytes_length",
             "cellBytes",
+            "charter",
             "code",
             "effectTag",
             "effectTag_lt",
@@ -81485,6 +82297,7 @@
             "lt_zero",
             "next",
             "next_enter",
+            "other",
             "prog",
             "same",
             "steps",
@@ -82353,7 +83166,8 @@
           "line": 26,
           "called": [
             "Pool",
-            "St"
+            "St",
+            "round"
           ]
         },
         {
@@ -82721,8 +83535,10 @@
             "Pool.over",
             "Round",
             "fits",
+            "order",
             "pay",
-            "pool"
+            "pool",
+            "round"
           ]
         },
         {
@@ -83005,6 +83821,7 @@
             "Named.rule",
             "Tagged",
             "Tagged.inj",
+            "charter",
             "effectFields",
             "effectText",
             "has_start",
@@ -83124,6 +83941,7 @@
             "Proposal",
             "Stored",
             "cellBytes",
+            "charter",
             "effectFields",
             "effectText",
             "effect_ok",
@@ -83313,6 +84131,7 @@
             "prog",
             "record_length",
             "reply",
+            "round",
             "roundOf",
             "sizeLimit",
             "taken",
@@ -83392,6 +84211,7 @@
             "RoundRecord",
             "SwapAction",
             "SwapState",
+            "order",
             "settle"
           ]
         },
@@ -83480,7 +84300,9 @@
             "Order",
             "Pool",
             "RoundRecord",
+            "order",
             "pool",
+            "round",
             "sizeLimit"
           ]
         },
@@ -83625,6 +84447,7 @@
             "openedOf",
             "openedState",
             "opened_sound",
+            "order",
             "settle"
           ]
         },
@@ -83729,6 +84552,7 @@
             "has_skip32",
             "has_skip8",
             "least",
+            "order",
             "uint256BE",
             "uint64BE"
           ]
@@ -83765,6 +84589,7 @@
             "paidOf",
             "poolOf",
             "recordOf",
+            "round",
             "sizeLimit"
           ]
         },
@@ -83832,6 +84657,7 @@
             "openedOf",
             "openedState",
             "opened_sound",
+            "order",
             "order_answer",
             "order_apply",
             "order_apply_none",
@@ -83842,6 +84668,7 @@
             "prog",
             "recordOf",
             "reserveOf",
+            "round",
             "swapValues",
             "swap_bad",
             "swap_bounded",
@@ -83882,6 +84709,7 @@
             "prog",
             "recordOf",
             "reserveOf",
+            "round",
             "settle",
             "settle_answer",
             "settle_apply",
@@ -83916,6 +84744,7 @@
             "admissionCells",
             "empty",
             "fieldsOf",
+            "order",
             "order_answers",
             "prog",
             "settle",
@@ -84023,10 +84852,12 @@
             "cellBytes",
             "guard_bind",
             "least",
+            "order",
             "paidOf",
             "pool",
             "poolOf",
             "recordOf",
+            "round",
             "roundOf",
             "running_iff"
           ]
@@ -84046,6 +84877,7 @@
             "cellBytes",
             "guard_some",
             "least",
+            "order",
             "paidOf",
             "poolOf",
             "recordOf",
@@ -84075,6 +84907,7 @@
             "pool",
             "poolOf",
             "recordOf",
+            "round",
             "roundOf",
             "settle"
           ]
@@ -84097,6 +84930,7 @@
             "paidOf",
             "poolOf",
             "recordOf",
+            "round",
             "roundOf",
             "settle",
             "settle_apply"
@@ -84201,6 +85035,7 @@
           "line": 71,
           "called": [
             "Effect",
+            "charter",
             "payout"
           ]
         },
@@ -84299,6 +85134,7 @@
             "address_length",
             "bytes_length",
             "cborAmountHeadEncode_length",
+            "charter",
             "encodeAmount",
             "num",
             "num_length",
@@ -84904,6 +85740,7 @@
             "deposited",
             "mint",
             "moved",
+            "order",
             "payout",
             "pool",
             "reward",
@@ -84913,6 +85750,7 @@
             "shared",
             "transfer",
             "units",
+            "user",
             "withdraw"
           ]
         },
@@ -84958,6 +85796,7 @@
             "Knomosis.StepVMRoot",
             "balances_two",
             "burn",
+            "charter",
             "deposit",
             "depositWithFee",
             "distributeOthers",
@@ -84967,6 +85806,7 @@
             "mint",
             "newBalances",
             "newBalances_applies",
+            "order",
             "payout",
             "planned_credit",
             "planned_debit",
@@ -85023,6 +85863,7 @@
           "called": [
             "Field",
             "address",
+            "charter",
             "hash",
             "num",
             "payout",
@@ -85048,6 +85889,7 @@
           "name": "effectOf",
           "line": 47,
           "called": [
+            "charter",
             "payout"
           ]
         },
@@ -85086,6 +85928,7 @@
           "called": [
             "Field.bytes",
             "address_bytes",
+            "charter",
             "effectFields",
             "hash_bytes",
             "payout",
@@ -85132,6 +85975,7 @@
           "name": "effect_ok",
           "line": 104,
           "called": [
+            "charter",
             "effectFields",
             "payout",
             "rule_ok",
@@ -85262,7 +86106,8 @@
             "Knomosis.Evm",
             "LegalKernel",
             "LegalKernel.Authority",
-            "LegalKernel.FaultProof"
+            "LegalKernel.FaultProof",
+            "poster"
           ]
         },
         {
@@ -85293,7 +86138,8 @@
             "LocalPolicyClause.fieldsBounded",
             "depositWithFee",
             "pool",
-            "seed"
+            "seed",
+            "user"
           ]
         },
         {
@@ -85423,7 +86269,8 @@
           "line": 123,
           "called": [
             "Raw",
-            "Writes"
+            "Writes",
+            "poster"
           ]
         },
         {
@@ -85453,6 +86300,7 @@
             "burn_writes",
             "cancelProposal_writes",
             "castVote_writes",
+            "charter",
             "declarePolicy_writes",
             "deposit",
             "depositWithFee",
@@ -85470,9 +86318,11 @@
             "mint_writes",
             "num",
             "openRoom_writes",
+            "order",
             "order_writes",
             "paidIn_nat",
             "payout",
+            "poster",
             "proportionalDilute",
             "propose_writes",
             "rawOf",
@@ -85514,6 +86364,7 @@
             "freezeResource",
             "kindOf",
             "mint",
+            "order",
             "order_reads",
             "paidIn_nat",
             "plain_reads",
@@ -86119,6 +86970,7 @@
             "mint",
             "moved",
             "newBalances",
+            "order",
             "payout",
             "plannedBalanceAt",
             "plannedBalances",
@@ -86894,7 +87746,8 @@
           "line": 319,
           "called": [
             "pool",
-            "seed"
+            "seed",
+            "user"
           ]
         },
         {
@@ -86911,6 +87764,7 @@
             "seed",
             "shared",
             "sum_enter",
+            "user",
             "yes",
             "yes_eq",
             "yes_eq_zero",
@@ -86939,7 +87793,8 @@
             "shared",
             "shared_enter",
             "uint256BE",
-            "uint64BE"
+            "uint64BE",
+            "user"
           ]
         },
         {
@@ -88275,6 +89130,7 @@
             "Res",
             "charge",
             "pay",
+            "poster",
             "units"
           ]
         },
@@ -88302,6 +89158,7 @@
           "line": 31,
           "called": [
             "pay",
+            "poster",
             "units"
           ]
         },
@@ -88354,6 +89211,7 @@
             "low64'",
             "opened_enter",
             "pay",
+            "poster",
             "prog",
             "steps",
             "sub_eq_zero_iff",
@@ -88473,6 +89331,7 @@
             "charge",
             "concat_enter",
             "pay",
+            "poster",
             "prog"
           ]
         },
@@ -88491,6 +89350,7 @@
             "kindAt",
             "kind_enter",
             "pay",
+            "poster",
             "prog"
           ]
         },
@@ -88616,6 +89476,7 @@
             "encodeBytesList",
             "eq_word",
             "pay",
+            "poster",
             "toNat_word"
           ]
         },
@@ -88634,6 +89495,7 @@
             "charge",
             "kind_word",
             "pay",
+            "poster",
             "room_enter",
             "toNat_word",
             "word_sub_eq_zero"
@@ -88680,6 +89542,7 @@
             "kind_word",
             "natCellValue",
             "pay",
+            "poster",
             "sum_enter",
             "toNat_word",
             "uint256BE",
@@ -88784,6 +89647,7 @@
             "natToBytesLE_length",
             "pay",
             "pendingBytes",
+            "poster",
             "prog",
             "room_enter",
             "sizeOf_enter",
@@ -88810,6 +89674,7 @@
             "less_enter",
             "low64",
             "pay",
+            "poster",
             "units",
             "yes_eq",
             "yes_eq_zero"
@@ -88828,6 +89693,7 @@
             "charged",
             "code",
             "pay",
+            "poster",
             "prog",
             "units"
           ]
@@ -88846,6 +89712,7 @@
             "charge",
             "charged",
             "pay",
+            "poster",
             "prog",
             "units"
           ]
@@ -88863,6 +89730,7 @@
             "charged_enter",
             "low64",
             "pay",
+            "poster",
             "sum_enter",
             "trans",
             "units",
@@ -88882,6 +89750,7 @@
             "charge",
             "code",
             "pay",
+            "poster",
             "prog",
             "units"
           ]
@@ -88899,6 +89768,7 @@
             "Then",
             "charge",
             "pay",
+            "poster",
             "prog",
             "units"
           ]
@@ -88919,6 +89789,7 @@
             "low64",
             "paid_enter",
             "pay",
+            "poster",
             "prog",
             "sum_enter",
             "units",
@@ -88964,6 +89835,7 @@
             "natCellValue",
             "opened_enter",
             "pay",
+            "poster",
             "prog",
             "steps",
             "then_returned",
@@ -89002,6 +89874,7 @@
             "keyBAt",
             "kind_word",
             "next_enter",
+            "other",
             "prog",
             "toNat_word",
             "yes"
@@ -90365,6 +91238,7 @@
             "act",
             "code",
             "lit_sub",
+            "poster",
             "prog"
           ]
         },
@@ -91291,6 +92165,7 @@
             "Raw",
             "Res",
             "act",
+            "poster",
             "prog"
           ]
         },
@@ -91309,7 +92184,8 @@
           "name": "raw",
           "line": 84,
           "called": [
-            "Raw"
+            "Raw",
+            "poster"
           ]
         },
         {
@@ -91345,6 +92221,7 @@
             "k1",
             "k2",
             "low64",
+            "poster",
             "raw",
             "steps",
             "then_returned",
@@ -91365,6 +92242,7 @@
             "k1",
             "k2",
             "low64",
+            "poster",
             "raw",
             "steps",
             "uint64BE"
@@ -91384,6 +92262,7 @@
             "k1",
             "k2",
             "low64",
+            "poster",
             "raw",
             "steps",
             "uint64BE"
@@ -91403,6 +92282,7 @@
             "k1",
             "k2",
             "low64",
+            "poster",
             "raw",
             "steps",
             "uint64BE"
@@ -91422,6 +92302,7 @@
             "k1",
             "k2",
             "low64",
+            "poster",
             "raw",
             "steps",
             "uint64BE"
@@ -91439,6 +92320,7 @@
             "k1",
             "k2",
             "low64",
+            "poster",
             "raw",
             "steps"
           ]
@@ -91455,6 +92337,7 @@
             "k1",
             "k2",
             "low64",
+            "poster",
             "raw",
             "steps"
           ]
@@ -91473,6 +92356,7 @@
             "k1",
             "k2",
             "low64",
+            "poster",
             "raw",
             "steps",
             "then_returned",
@@ -91493,6 +92377,7 @@
             "k1",
             "k2",
             "low64",
+            "poster",
             "raw",
             "steps",
             "uint64BE"
@@ -91512,6 +92397,7 @@
             "k1",
             "k2",
             "low64",
+            "poster",
             "raw",
             "steps",
             "then_returned",
@@ -91531,6 +92417,7 @@
             "k1",
             "k2",
             "low64",
+            "poster",
             "raw",
             "steps"
           ]
@@ -91706,7 +92593,8 @@
           "called": [
             "BytesIn",
             "Free",
-            "room"
+            "room",
+            "turn"
           ]
         },
         {
@@ -91726,6 +92614,7 @@
             "item_enter",
             "prog",
             "room",
+            "turn",
             "wordAt_extend",
             "wordAt_other",
             "wordAt_same",
@@ -92818,6 +93707,7 @@
             "Res",
             "charge",
             "pay",
+            "poster",
             "units"
           ]
         },
@@ -92839,6 +93729,7 @@
             "low64",
             "low64'",
             "pay",
+            "poster",
             "prog",
             "steps",
             "sum_enter",
@@ -92882,6 +93773,7 @@
             "charge",
             "fits",
             "pay",
+            "poster",
             "units"
           ]
         },
@@ -92896,6 +93788,7 @@
             "charge",
             "fits",
             "pay",
+            "poster",
             "trans",
             "units"
           ]
@@ -92913,6 +93806,7 @@
             "charge",
             "fits",
             "pay",
+            "poster",
             "trans",
             "units"
           ]
@@ -92928,6 +93822,7 @@
             "charge",
             "fits",
             "pay",
+            "poster",
             "trans",
             "units",
             "wordAt_other",
@@ -92945,6 +93840,7 @@
             "charge",
             "fits",
             "pay",
+            "poster",
             "trans",
             "units",
             "wordAt_other",
@@ -92993,6 +93889,7 @@
             "isRoom_enter",
             "isSwap_enter",
             "pay",
+            "poster",
             "prog",
             "steps",
             "units",
@@ -93025,6 +93922,7 @@
             "low64'",
             "opened_enter",
             "pay",
+            "poster",
             "prog",
             "steps",
             "units",
@@ -93201,6 +94099,7 @@
             "dataOf",
             "lenOf",
             "pay",
+            "poster",
             "wordOf"
           ]
         },
@@ -93285,6 +94184,7 @@
           "called": [
             "charge",
             "pay",
+            "poster",
             "units"
           ]
         },
@@ -93320,6 +94220,7 @@
             "code",
             "low64",
             "pay",
+            "poster",
             "prog",
             "room_enter",
             "room_ok",
@@ -93372,6 +94273,7 @@
             "charge",
             "movedBudget",
             "pay",
+            "poster",
             "units"
           ]
         },
@@ -93588,6 +94490,7 @@
             "bytesArg",
             "charge",
             "pay",
+            "poster",
             "relayed",
             "yes"
           ]
@@ -93973,6 +94876,7 @@
             "bytesArg_length",
             "charge",
             "pay",
+            "poster",
             "relayed"
           ]
         },
@@ -94025,6 +94929,7 @@
             "next",
             "passed",
             "pay",
+            "poster",
             "prog",
             "push",
             "putBytes_enter",
@@ -94054,7 +94959,8 @@
             "LegalKernel.FaultProof",
             "Raw",
             "Res",
-            "act"
+            "act",
+            "poster"
           ]
         },
         {
@@ -94127,6 +95033,7 @@
             "code",
             "index0",
             "low64",
+            "poster",
             "prog",
             "raw",
             "steps",
@@ -94710,6 +95617,7 @@
             "charge",
             "fits",
             "pay",
+            "poster",
             "trans",
             "units",
             "wordAt_other",
@@ -94730,6 +95638,7 @@
             "fits",
             "key",
             "pay",
+            "poster",
             "prog",
             "units",
             "yes",
@@ -94760,6 +95669,7 @@
             "key",
             "next",
             "pay",
+            "poster",
             "prog",
             "push",
             "reply",
@@ -94811,6 +95721,7 @@
             "fits",
             "passed",
             "pay",
+            "poster",
             "prog",
             "question",
             "question_enter",
@@ -94867,6 +95778,7 @@
             "passed",
             "pay",
             "plan_balances",
+            "poster",
             "prog",
             "question",
             "relayed",
@@ -95127,6 +96039,7 @@
             "low64'",
             "num",
             "pair_word",
+            "poster",
             "prog",
             "raw",
             "readFirst_enter",
@@ -95148,6 +96061,7 @@
             "Writes",
             "k1",
             "k2",
+            "poster",
             "raw",
             "room",
             "steps"
@@ -95165,6 +96079,7 @@
             "k1",
             "k2",
             "low64",
+            "poster",
             "raw",
             "readUint_enter",
             "room",
@@ -95183,6 +96098,7 @@
             "k1",
             "k2",
             "num",
+            "poster",
             "raw",
             "room",
             "steps",
@@ -95201,6 +96117,7 @@
             "k1",
             "k2",
             "num",
+            "poster",
             "raw",
             "room",
             "steps",
@@ -95220,6 +96137,7 @@
             "k2",
             "low64",
             "num",
+            "poster",
             "raw",
             "room",
             "steps",
@@ -95240,6 +96158,7 @@
             "k2",
             "lit_eqCheck",
             "num",
+            "poster",
             "raw",
             "room",
             "steps",
@@ -95285,6 +96204,7 @@
             "low64",
             "num",
             "payout_enter",
+            "poster",
             "raw",
             "room",
             "steps",
@@ -96509,6 +97429,7 @@
             "Res",
             "charge",
             "pay",
+            "poster",
             "units"
           ]
         },
@@ -96523,6 +97444,7 @@
             "charge",
             "fits",
             "pay",
+            "poster",
             "units",
             "wordAt_other",
             "wordAt_same"
@@ -96541,6 +97463,7 @@
             "charge",
             "code",
             "pay",
+            "poster",
             "prog",
             "units",
             "yes"
@@ -96568,6 +97491,7 @@
             "credit_fits",
             "fits_store",
             "pay",
+            "poster",
             "prog",
             "steps",
             "units",
@@ -96584,6 +97508,7 @@
             "BudgetIs",
             "HasRoom",
             "pay",
+            "poster",
             "units"
           ]
         },
@@ -96594,6 +97519,7 @@
           "called": [
             "HasRoom",
             "pay",
+            "poster",
             "units"
           ]
         },
@@ -96660,6 +97586,7 @@
             "code",
             "pay",
             "plan_new",
+            "poster",
             "prog",
             "steps",
             "store_balances",
@@ -96694,6 +97621,7 @@
             "Making",
             "Raw",
             "Same",
+            "poster",
             "prog",
             "set",
             "trans"
@@ -96709,6 +97637,7 @@
             "Writes",
             "code",
             "k1",
+            "poster",
             "raw",
             "steps"
           ]
@@ -96753,6 +97682,7 @@
             "lit_sub",
             "low64",
             "pair_word",
+            "poster",
             "raw",
             "steps",
             "uint64BE"
@@ -96788,6 +97718,7 @@
             "low64",
             "paidIn_enter",
             "pair_word",
+            "poster",
             "raw",
             "steps",
             "uint64BE"
@@ -96808,6 +97739,7 @@
             "k1",
             "k2",
             "low64",
+            "poster",
             "raw",
             "steps",
             "uint64BE"

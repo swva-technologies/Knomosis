@@ -22,7 +22,7 @@ roots that these contracts settle, and from nothing else.
 |---|---|
 | `KnomosisInbox` | Records what each turn posted, draws the holders of the turns, and takes blobs again |
 | `KnomosisClaimChain` | Bonds, claims, rivals, settled roots, and the closing of the chain |
-| `KnomosisRefuter` | Re-runs a disputed segment of eight slots |
+| `KnomosisRefuter` | Re-runs a disputed segment of four slots |
 | `KnomosisAdmission` | Says whether the ledger admits an action |
 | `KnomosisStepVMRoot` | The state root after an admitted action |
 | `KnomosisStepLaws` | The laws of rooms and swap rounds, for the contract above, whose constructor creates it |
@@ -65,7 +65,7 @@ empty and settles by itself.
 
 The holder, `seats.holder(turn, draw)`, sends one transaction with up to four
 blobs and calls `post(turn, segments)`.  `segments` is the number of segments
-of eight slots in them, at most 409, and every blob but the last is full.
+of four slots in them, at most 818, and every blob but the last is full.
 
 | Revert | Meaning |
 |---|---|

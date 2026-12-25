@@ -107,25 +107,25 @@ contract KnomosisInboxQueueTest is InboxTestBase {
         _post(64, 32);
 
         _goto(66 * 30);
-        assertEq(inbox.slots(63), 16);
+        assertEq(inbox.slots(63), 12);
         _assertQueued(a);
         _assertQueued(b);
         // Slots up to the segment's end are empty, and so is the holder's part.
         IKnomosisInbox.Batch memory gap = inbox.batch(63, 11, "");
         assertEq(gap.content, 0);
         assertEq(gap.first, 11);
-        assertEq(gap.end, 16);
-        IKnomosisInbox.Batch memory rest = inbox.batch(63, 16, "");
+        assertEq(gap.end, 12);
+        IKnomosisInbox.Batch memory rest = inbox.batch(63, 12, "");
         assertEq(rest.content, 0);
         assertEq(rest.end, 3272);
 
-        assertEq(inbox.slots(64), 16 + 32);
+        assertEq(inbox.slots(64), 12 + 32);
         _assertQueued(c);
-        assertEq(records[64].first, 16);
-        IKnomosisInbox.Batch memory posted = inbox.batch(64, 16, _record(64));
+        assertEq(records[64].first, 12);
+        IKnomosisInbox.Batch memory posted = inbox.batch(64, 12, _record(64));
         assertEq(posted.content, records[64].blobs[0]);
-        assertEq(posted.first, 16);
-        assertEq(posted.end, 48);
+        assertEq(posted.first, 12);
+        assertEq(posted.end, 44);
     }
 
     /// The turn's limit counts the queue's range.
@@ -234,7 +234,7 @@ contract KnomosisInboxQueueTest is InboxTestBase {
         inbox.enqueue(new bytes(1231), ANY);
         inbox.enqueue(new bytes(1230), ANY);
         inbox.enqueue(new bytes(1), ANY);
-        assertEq(inbox.slots(3), 16);
+        assertEq(inbox.slots(3), 12);
     }
 
     function test_a_call_that_is_refused_changes_nothing() public {

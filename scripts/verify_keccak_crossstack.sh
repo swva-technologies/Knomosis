@@ -325,6 +325,11 @@ for ((done_segments = 0; done_segments < SEGMENTS; done_segments += SEGMENT_BATC
     KNOMOSIS_SEGMENT_FILE=cache/segments/cases KNOMOSIS_SEGMENT_COUNT="${SEGMENT_BATCH}" \
         consume test/RefutedSegments.t.sol test_generated_segments_match_lean
 done
+# The dearest segments that somebody can prepare (DG.7) fit in a transaction.
+DEAR="${SEGMENT_DIR}/dear"
+.lake/build/bin/Tests dear-segments "${DEAR}"
+KNOMOSIS_DEAR_SEGMENTS=cache/segments/dear KNOMOSIS_DEAR_SEGMENT_COUNT="$(wc -l < "${DEAR}")" \
+    consume test/DearRefutations.t.sol test_every_segment_fits_a_transaction
 rm -rf "${SEGMENT_DIR}"
 
 # ------------------------------------------------------------------

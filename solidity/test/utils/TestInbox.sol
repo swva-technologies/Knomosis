@@ -12,7 +12,7 @@ contract TestInbox is IKnomosisInbox {
     mapping(uint256 turn => uint256 count) internal _slots;
     mapping(uint256 period => bool) public hasBatch;
     mapping(uint256 period => uint256) public reposted;
-    mapping(uint256 turn => Batch[]) internal _batches;
+    mapping(uint256 turn => mapping(bytes32 record => bool)) internal _batches;
 
     error WrongRecord();
 
@@ -25,22 +25,23 @@ contract TestInbox is IKnomosisInbox {
         reposted[period] = inBlock;
     }
 
-    /// The batch's record is its number in the turn, encoded.
-    function addBatch(uint256 turn, Batch calldata b) external returns (bytes memory) {
-        _batches[turn].push(b);
-        return abi.encode(_batches[turn].length - 1);
+    /// The batch's record is the batch, encoded, and is kept as its hash.
+    function addBatch(uint256 turn, Batch calldata b) external returns (bytes memory record_) {
+        record_ = abi.encode(b);
+        _batches[turn][keccak256(record_)] = true;
     }
 
     function slots(uint256 turn) external view virtual returns (uint256) {
         return _slots[turn];
     }
 
-    function batch(uint256 turn, uint256 slot, bytes calldata number)
+    function batch(uint256 turn, uint256 slot, bytes calldata record_)
         external
         view
         returns (Batch memory b)
     {
-        b = _batches[turn][abi.decode(number, (uint256))];
+        if (!_batches[turn][keccak256(record_)]) revert WrongRecord();
+        b = abi.decode(record_, (Batch));
         if (slot < b.first || slot >= b.end) revert WrongRecord();
     }
 }

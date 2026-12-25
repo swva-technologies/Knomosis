@@ -903,7 +903,7 @@ the client must drain.
 | `4` settle | a turn (u64) | the same as `follow` |
 | `5` events | a position (u64); or a number of entries (u64) and the hash of the last of them (32 bytes) | the events of the next entries, at most 64 of them |
 | `9` relay | a turn, how many turns the batch waits for its place, the relayer's account, base fee and blob base fee (u64 each), then signed actions, each a length (u32) and CBE | the numbers of the actions to relay, counted from 0 in the order of the request, then the field elements of their slots in hex, with spaces between |
-| `11` roots | a turn (u64) that has been followed | the state root before the turn and the ones after each of its 409 segments, in hex as a claim has them (§15), with spaces between |
+| `11` roots | a turn (u64) that has been followed | the state root before the turn and the ones after each of its 818 segments, in hex as a claim has them (§15), with spaces between |
 | `12` steps | as `follow`, for a whole turn that has been followed, with a segment's number in the place of the lease | the deployment's policy table in hex, then a line for each action of the segment whose cells L1 asks for: its slot in the turn, a space, and its ABI-encoded `KnomosisRefuter.Step` (§15) in hex |
 | `13` confirmed | how many periods L1 has settled (u64) | the same as `follow` |
 | `14` withdrawal | a withdrawal's number (u64) | the call of `withdrawWithProof` (§13.3) that has L1 pay it, in hex |
@@ -1262,7 +1262,7 @@ A posting has one price a slot, which L1's record of it fixes
 blobs, in a block with these fees in wei:
 
 ```text
-cost  = 57000 * baseFee + b * 131072 * blobBaseFee
+cost  = 80000 * baseFee + b * 131072 * blobBaseFee
 price = max(1, ceil(12 * cost / (10 * n * 10^9)))    budget units
 pay   = floor(11 * cost / (10 * n * 10^9))           budget units
 ```
@@ -1273,8 +1273,8 @@ what the signer's `maxCharge` limits.  An action that does not run pays
 nothing.  Queued actions and deposits were paid for on L1.
 
 The slots of a relayed batch are priced in the same way, by the batch's own
-record: `b` is 1, the poster is whoever relayed it, the gas is 72000 in
-place of 57000, and the fee that the inbox took for its place is added to
+record: `b` is 1, the poster is whoever relayed it, the gas is 110000 in
+place of 80000, and the fee that the inbox took for its place is added to
 `cost`.
 
 A budget unit is 1 gwei of ETH in the gas pool, which holds one for every
@@ -2310,7 +2310,7 @@ the calldata of a claim, which the stored hash commits to:
 
 `KnomosisRefuter` (one per deployment; it has no owner):
 
-  * `refuted(uint256 turn, uint256 segment, bytes32 pre, bytes32 post, bytes witness) view returns (bool)` — whether the eight slots of a segment, run from `pre`, reach another root than `post`: Lean's `FaultProof.refuteSegment`.  A claimed root is a state root with its last byte moved to the front (`L1Root.sol`): that byte is 0, 1 or 2, so the word fits a field element of a blob.  `witness` is the ABI encoding of a `Witness(uint256 from, bytes policyTable, Shown[] batches, Step[] steps)`: the batches that hold the slots, each a `Shown(bytes record, bytes data)` with the opening of its blob slots, up to nine past the last one run, or the queued action in its short form; and for each action a `Step(OpenedCell[] opened, Proof proof)`, except one of the two bulk kinds.  Whatever does not open reverts, so it is never a verdict.
+  * `refuted(uint256 turn, uint256 segment, bytes32 pre, bytes32 post, bytes witness) view returns (bool)` — whether the four slots of a segment, run from `pre`, reach another root than `post`: Lean's `FaultProof.refuteSegment`.  A claimed root is a state root with its last byte moved to the front (`L1Root.sol`): that byte is 0, 1 or 2, so the word fits a field element of a blob.  `witness` is the ABI encoding of a `Witness(uint256 from, bytes policyTable, Shown[] batches, Step[] steps)`: the batches that hold the slots, each a `Shown(bytes record, bytes data)` with the opening of its blob slots, up to nine past the last one run, or the queued action in its short form; and for each action a `Step(OpenedCell[] opened, Proof proof)`, except one of the two bulk kinds.  Whatever does not open reverts, so it is never a verdict.
   * `advance(uint256 turn, uint256 segment, bytes32 pre, uint256 to, Witness w)` — runs the first `to` slots, from `w.from` on, and keeps the root they reach; `reached(uint256 turn, uint256 segment, bytes32 pre, uint256 slots) view returns (bool found, bytes32 root)` reads it.  A `Witness` whose `from` is not 0 goes on from there.
 
 `KnomosisStepVMRoot`:

@@ -93,8 +93,8 @@ seeded the pool in the meantime are in it.
   on L1.
 - **Cells touched:** at most 9 by an order and 8 by a settlement, the
   signer's nonce and the budgets included.  An ordinary transfer touches 5.
-  DG.7 has to measure a segment of eight orders.  If it does not fit, the
-  segment shrinks, as it would for any other kind.
+  A segment of four orders is the dearest there is: refuting it takes 8.2M
+  gas and 110 KB (DG.7).
 
 **What the pool keeps.**  The total owed is rounded down once and each
 payment again, so up to one unit per order stays in what is owed.

@@ -111,6 +111,16 @@ ROWS: list[tuple[str, str]] = [
     ("inboxEnqueue_transfer", "`KnomosisInbox.enqueue` (a transfer, after the first lap)"),
     # The same for signed actions of anybody.  The fee for the place comes on top.
     ("inboxRelay_fullBlob", "`KnomosisInbox.relay` (one full blob, after the first lap)"),
+    # What a claimant pays for a period, beside the blob, and a week later.
+    ("claim_oneBlob", "`KnomosisClaimChain.claim` (one blob, after the first lap)"),
+    ("claim_join", "`KnomosisClaimChain.join` (after the first lap)"),
+    ("claim_settle", "`KnomosisClaimChain.settle` (one claim, no rival)"),
+    # The most that a false claim costs whoever refutes it.
+    ("refute_orders", "`KnomosisClaimChain.refute` (the dearest segment, in a ground state)"),
+    (
+        "advance_deepestOrder",
+        "`KnomosisRefuter.advance` (one swap order, each cell 256 levels deep)",
+    ),
 ]
 
 

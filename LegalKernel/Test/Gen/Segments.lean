@@ -17,7 +17,7 @@ LegalKernel.Test.Gen.Segments — generated segments of a claim, and the
 corpus that holds `KnomosisRefuter` to them (remediation plan DG.1b,
 Genesis Plan §15D.9).
 
-A segment is drawn as L1 sees it: batches that hold its eight slots, each
+A segment is drawn as L1 sees it: batches that hold its slots, each
 with its own place, some of them begun before the segment or going on
 after it.  A posting is a row of slots, so an action can run past the
 segment or past its batch.  The entries of the segment follow from the
@@ -39,6 +39,7 @@ open LegalKernel.Authority
 open LegalKernel.Bridge
 open LegalKernel.Encoding
 open LegalKernel.FaultProof
+open LegalKernel.Governance (segmentSlots)
 open LegalKernel.FaultProof.StepVMCoherence
 open LegalKernel.Runtime
 open LegalKernel.Test
@@ -103,7 +104,7 @@ def entryAt (batches : List Batch) (slot : Nat) : ListEntry :=
   | some ⟨first, _, .listed e _ _⟩ => if slot = first then e else .posted {} []
   | _ => .posted {} []
 
-/-- Eight slots of a turn and the state before them. -/
+/-- The slots of a segment and the state before them. -/
 structure GenSegment where
   /-- The state before. -/
   es : ExtendedState
@@ -120,7 +121,7 @@ namespace GenSegment
 
 /-- The segment's entries, each with its place in the action list. -/
 def seg (g : GenSegment) : List (Nat × ListEntry) :=
-  (List.range' (8 * g.segment) 8).map fun slot =>
+  (List.range' (segmentSlots * g.segment) segmentSlots).map fun slot =>
     (g.turn * Governance.slotsPerTurn + slot, entryAt g.batches slot)
 
 /-- The bundles an honest party shows. -/
@@ -244,13 +245,14 @@ def genSegment : Gen GenSegment := do
   let record ← replicateGen 8 genDeposit
   let turn ← range 0 9
   let segment ← range 0 30
-  let start := 8 * segment
+  let start := segmentSlots * segment
+  let stop := start + segmentSlots
   let mut now := es
   let mut batches := []
   let mut slot := start
-  while slot < start + 8 do
-    let b ← genBatch now record turn slot (start + 8 - slot)
-    for s in List.range' slot (min b.stop (start + 8) - slot) do
+  while slot < stop do
+    let b ← genBatch now record turn slot (stop - slot)
+    for s in List.range' slot (min b.stop stop - slot) do
       now := (entryAt [b] s).run config record now (turn * Governance.slotsPerTurn + s)
     -- The first may have begun before the segment.
     let early ← if slot = start && 0 < segment && (← chance 1 2) then range 1 3 else pure 0
@@ -294,22 +296,28 @@ def askedSteps (record : List L1Deposit) (es : ExtendedState) (seg : List (Nat �
     fun (((idx, e), es), b) =>
       if (e.action? record es).any (isAsked ·.action) then some (idx, b) else none
 
-/-- The segment as the consumer's `SegmentCase`, in hex.  A mark says how many
-    steps come before a slot and what the root is there. -/
+/-- A segment as the consumer's `SegmentCase`.  A mark says how many steps come
+    before a slot and what the root is there. -/
+def caseAbi (policies : PolicyTable) (turn segment : Nat) (before after : ByteArray)
+    (batches : List Batch) (steps : List MultiBundle) (marks : List (Nat × StateCommit)) : Abi :=
+  .struct
+    [ .bytes (Encoding.PolicyTable.encodeAsBytes policies)
+    , .word genDeploymentId
+    , .nat turn
+    , .nat segment
+    , .word before
+    , .word after
+    , .array (batches.map batchAbi)
+    , .array (steps.map stepAbi)
+    , .array (marks.map fun (steps, root) => .struct [.nat steps, .word root]) ]
+
+/-- The segment's case, in hex. -/
 def segmentLine (g : GenSegment) : String :=
   let steps := askedSteps g.record g.es g.seg
   let marks := (states g.record g.es g.seg).map fun ((idx, _), es) =>
-    Abi.struct [.nat (steps.countP (·.1 < idx)), .word (commitExtendedState es)]
-  hexFromBytes <| uint256BE 32 ++ (Abi.struct
-    [ .bytes (Encoding.PolicyTable.encodeAsBytes table)
-    , .word genDeploymentId
-    , .nat g.turn
-    , .nat g.segment
-    , .word g.before
-    , .word g.after
-    , .array (g.batches.map batchAbi)
-    , .array (steps.map (stepAbi ·.2))
-    , .array marks ]).encode
+    (steps.countP (·.1 < idx), commitExtendedState es)
+  hexFromBytes <| uint256BE 32 ++
+    (caseAbi table g.turn g.segment g.before g.after g.batches (steps.map (·.2)) marks).encode
 
 /-- Write the first `n` segments of the stream `seed` names to `path`, one
     per line.  Refused on a fallback-hash build, whose roots the EVM cannot
@@ -335,16 +343,16 @@ def tests : List TestCase :=
         let mut late := 0
         let mut cut := 0
         for g in genSegments 41 120 do
-          for (slot, (_, e)) in (List.range' (8 * g.segment) 8).zip g.seg do
+          for (slot, (_, e)) in (List.range' (segmentSlots * g.segment) segmentSlots).zip g.seg do
             if let some st := e.action? g.record g.es then
               kinds := st.action.tag :: kinds
               if let .posted .. := e then
                 let taken := slotCount (PostedAction.encode
                   { action := st.action, signer := st.signer, sig := mark, limits := limitsOf st })
-                if slot + taken > 8 * g.segment + 8 then late := late + 1
+                if slot + taken > segmentSlots * (g.segment + 1) then late := late + 1
             else if let .posted _ ((n :: _) :: rest) := e then
               if n.toNat > rest.length + 1 && n.toNat ≤ 10 then cut := cut + 1
-          if (g.batches.head?.map (·.first)).any (· < 8 * g.segment) then early := early + 1
+          if (g.batches.head?.map (·.first)).any (· < segmentSlots * g.segment) then early := early + 1
         for k in liveActionTags do
           assert (kinds.contains k) s!"kind {k} is never read"
         assert (early ≥ 10 && late ≥ 3 && cut ≥ 3)

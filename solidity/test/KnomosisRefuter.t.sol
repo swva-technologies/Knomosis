@@ -62,7 +62,7 @@ contract TestAdmission {
 ///         against Lean.
 contract KnomosisRefuterTest is Test {
     uint256 private constant TURN = 4;
-    uint256 private constant SEGMENT = 2;
+    uint256 private constant SEGMENT = 4;
     /// The first slot of the segment.
     uint256 private constant START = 16;
     uint64 private constant SIGNER = 7;
@@ -75,9 +75,9 @@ contract KnomosisRefuterTest is Test {
     uint256 private constant POSTING = 1100;
     uint256 private constant BASE_FEE = 100 gwei;
     uint256 private constant BLOB_BASE_FEE = 5 gwei;
-    /// 7,010,720 gwei of cost: 6,373.4 a slot, with a fifth and a tenth more.
-    uint256 private constant PRICE = 7649;
-    uint256 private constant PAY = 7010;
+    /// 9,310,720 gwei of cost: 8,464.3 a slot, with a fifth and a tenth more.
+    uint256 private constant PRICE = 10_158;
+    uint256 private constant PAY = 9310;
 
     TestInbox private inbox;
     KnomosisRefuter private refuter;
@@ -96,18 +96,18 @@ contract KnomosisRefuterTest is Test {
 
     function test_slots_run_in_order() public {
         bytes memory data;
-        for (uint8 i = 0; i < 8; ++i) {
+        for (uint8 i = 0; i < 4; ++i) {
             data = bytes.concat(data, _freeze(i));
         }
         bytes32 root = _start();
-        for (uint8 i = 0; i < 8; ++i) {
+        for (uint8 i = 0; i < 4; ++i) {
             root = _after(root, _frozen(i), START + i);
         }
-        _assertReaches(root, _posted(START, data), 8);
+        _assertReaches(root, _posted(START, data), 4);
     }
 
     function test_what_the_ledger_refuses_changes_nothing() public {
-        bytes memory data = bytes.concat(_freeze(1), _freeze(99), _freeze(98), _freeze(2), _nothing(4));
+        bytes memory data = bytes.concat(_freeze(1), _freeze(99), _freeze(98), _freeze(2));
         bytes32 root = _after(_start(), _frozen(1), START);
         _assertReaches(_after(root, _frozen(2), START + 3), _posted(START, data), 4);
     }
@@ -115,15 +115,15 @@ contract KnomosisRefuterTest is Test {
     /// No cells are asked for a kind that no dispute can settle.
     function test_a_bulk_action_needs_no_step() public {
         bytes memory bulk = _slots(bytes.concat(_head(), hex"06000000"));
-        _assertReaches(_start(), _posted(START, bytes.concat(bulk, _nothing(7))), 0);
+        _assertReaches(_start(), _posted(START, bytes.concat(bulk, _nothing(3))), 0);
     }
 
     function test_an_action_may_go_on_after_the_segment() public {
         bytes memory long = _slots(bytes.concat(_head(), bytes1(POLICY), _policy()));
         assertEq(long.length, 128 * 9);
-        bytes memory data = bytes.concat(_nothing(7), long);
+        bytes memory data = bytes.concat(_nothing(3), long);
         LedgerAction memory action = LedgerAction(POLICY, _policy(), SIGNER, false, 9 * PRICE, POSTER, 9 * PAY, false);
-        _assertReaches(_after(_start(), action, START + 7), _posted(START, data), 1);
+        _assertReaches(_after(_start(), action, START + 3), _posted(START, data), 1);
     }
 
     function test_an_action_ends_with_its_batch() public {
@@ -133,52 +133,52 @@ contract KnomosisRefuterTest is Test {
             cut[i] = long[i];
         }
         KnomosisRefuter.Shown[] memory batches = new KnomosisRefuter.Shown[](2);
-        batches[0] = _posted(START - 1, cut);
+        batches[0] = _posted(START - 5, cut);
         // The next batch goes on as the action would have.
         bytes memory rest = new bytes(128);
         for (uint256 i = 0; i < 128; ++i) {
             rest[i] = long[cut.length + i];
         }
-        batches[1] = _posted(START + 7, rest);
+        batches[1] = _posted(START + 3, rest);
         _assertReaches(_start(), batches, 0);
     }
 
     function test_a_queued_action_runs_in_its_first_slot() public {
         KnomosisRefuter.Shown[] memory batches = new KnomosisRefuter.Shown[](4);
         batches[0] = _queued(START - 2, START + 1, 5);
-        batches[1] = _queued(START + 1, START + 4, 6);
-        batches[2] = _record(false, "", START + 4, START + 7);
-        batches[3] = _queued(START + 7, START + 9, 7);
+        batches[1] = _queued(START + 1, START + 2, 6);
+        batches[2] = _record(false, "", START + 2, START + 3);
+        batches[3] = _queued(START + 3, START + 5, 7);
         bytes32 root = _after(_start(), _queuedFreeze(6), START + 1);
-        _assertReaches(_after(root, _queuedFreeze(7), START + 7), batches, 2);
+        _assertReaches(_after(root, _queuedFreeze(7), START + 3), batches, 2);
     }
 
     function test_every_slot_may_be_of_another_batch() public {
-        KnomosisRefuter.Shown[] memory batches = new KnomosisRefuter.Shown[](8);
+        KnomosisRefuter.Shown[] memory batches = new KnomosisRefuter.Shown[](4);
         bytes32 root = _start();
-        for (uint8 i = 0; i < 8; ++i) {
+        for (uint8 i = 0; i < 4; ++i) {
             batches[i] = _queued(START + i, START + i + 1, i);
             root = _after(root, _queuedFreeze(i), START + i);
         }
-        _assertReaches(root, batches, 8);
+        _assertReaches(root, batches, 4);
     }
 
     /// An action the inbox recorded from bytes that are none does nothing.
     function test_queued_bytes_that_are_no_action_do_nothing() public {
         KnomosisRefuter.Shown[] memory batches = new KnomosisRefuter.Shown[](2);
         batches[0] = _record(false, hex"0301", START, START + 1);
-        batches[1] = _record(false, "", START + 1, START + 8);
+        batches[1] = _record(false, "", START + 1, START + 4);
         _assertReaches(_start(), batches, 0);
     }
 
     // ----------------------------------------------------------- In two parts
 
     function test_a_segment_runs_in_parts() public {
-        bytes memory data = bytes.concat(_freeze(1), _freeze(2), _freeze(3), _nothing(5));
+        bytes memory data = bytes.concat(_freeze(1), _freeze(2), _freeze(3), _nothing(1));
         KnomosisRefuter.Shown memory shown = _posted(START, data);
         bytes32 two = _after(_after(_start(), _frozen(1), START), _frozen(2), START + 1);
         vm.expectRevert(KnomosisRefuter.NotReached.selector);
-        refuter.advance(TURN, SEGMENT, PRE, 5, _witness(2, _one(shown), 1));
+        refuter.advance(TURN, SEGMENT, PRE, 3, _witness(2, _one(shown), 1));
         refuter.advance(TURN, SEGMENT, PRE, 1, _witness(0, _one(shown), 1));
         refuter.advance(TURN, SEGMENT, PRE, 2, _witness(1, _one(shown), 1));
         _assertReached(TURN, SEGMENT, PRE, 2, two);
@@ -196,7 +196,7 @@ contract KnomosisRefuterTest is Test {
 
     /// The root of an empty ledger is 0, and that counts as reached.
     function test_an_empty_ledger_runs_in_parts() public {
-        KnomosisRefuter.Shown[] memory batches = _one(_posted(START, _nothing(8)));
+        KnomosisRefuter.Shown[] memory batches = _one(_posted(START, _nothing(4)));
         refuter.advance(TURN, SEGMENT, 0, 3, _witness(0, batches, 0));
         _assertReached(TURN, SEGMENT, 0, 3, 0);
         bytes memory rest = abi.encode(_witness(3, batches, 0));
@@ -204,16 +204,16 @@ contract KnomosisRefuterTest is Test {
     }
 
     function test_only_the_slots_of_a_segment_run() public {
-        KnomosisRefuter.Shown[] memory batches = _one(_posted(START, _nothing(8)));
+        KnomosisRefuter.Shown[] memory batches = _one(_posted(START, _nothing(4)));
         vm.expectRevert(KnomosisRefuter.NoSuchSlots.selector);
-        refuter.advance(TURN, SEGMENT, PRE, 8, _witness(0, batches, 0));
+        refuter.advance(TURN, SEGMENT, PRE, 4, _witness(0, batches, 0));
         vm.expectRevert(KnomosisRefuter.NoSuchSlots.selector);
         refuter.advance(TURN, SEGMENT, PRE, 0, _witness(0, batches, 0));
         refuter.advance(TURN, SEGMENT, PRE, 3, _witness(0, batches, 0));
         vm.expectRevert(KnomosisRefuter.NoSuchSlots.selector);
         refuter.advance(TURN, SEGMENT, PRE, 3, _witness(3, batches, 0));
         vm.expectRevert(KnomosisRefuter.NoSuchSlots.selector);
-        refuter.refuted(TURN, SEGMENT, PRE, PRE, abi.encode(_witness(8, batches, 0)));
+        refuter.refuted(TURN, SEGMENT, PRE, PRE, abi.encode(_witness(4, batches, 0)));
         vm.expectRevert(KnomosisRefuter.NoSuchSlots.selector);
         refuter.refuted(
             TURN, SEGMENT, PRE, PRE, abi.encode(_witness(type(uint256).max, batches, 0))
@@ -223,31 +223,31 @@ contract KnomosisRefuterTest is Test {
     // -------------------------------------------------- What proves nothing
 
     function test_what_is_not_shown_reverts() public {
-        KnomosisRefuter.Shown memory shown = _posted(START, bytes.concat(_freeze(1), _nothing(7)));
+        KnomosisRefuter.Shown memory shown = _posted(START, bytes.concat(_freeze(1), _nothing(3)));
         _assertProvesNothing(_witness(0, _one(shown), 0), "a missing step");
         KnomosisRefuter.Witness memory w = _witness(0, _one(shown), 1);
         w.steps[0].opened = new StepWrites.OpenedCell[](0);
         _assertProvesNothing(w, "cells that do not open");
         _assertProvesNothing(_witness(0, new KnomosisRefuter.Shown[](0), 1), "a missing batch");
 
-        bytes memory other = bytes.concat(_freeze(2), _nothing(7));
+        bytes memory other = bytes.concat(_freeze(2), _nothing(3));
         vm.expectRevert(IActionSource.BadOpening.selector);
         _refuted(_witness(0, _one(KnomosisRefuter.Shown(shown.record, other)), 1));
 
-        shown = _posted(START + 8, _nothing(8));
+        shown = _posted(START + 4, _nothing(4));
         vm.expectRevert(TestInbox.WrongRecord.selector);
         _refuted(_witness(0, _one(shown), 0));
     }
 
     function test_another_queued_action_reverts() public {
-        KnomosisRefuter.Shown memory shown = _queued(START, START + 8, 1);
+        KnomosisRefuter.Shown memory shown = _queued(START, START + 4, 1);
         shown.data = _short(2);
         vm.expectRevert(KnomosisRefuter.WrongAction.selector);
         _refuted(_witness(0, _one(shown), 1));
     }
 
     function test_the_first_byte_of_a_root_counts() public {
-        bytes memory witness = abi.encode(_witness(0, _one(_posted(START, _nothing(8))), 0));
+        bytes memory witness = abi.encode(_witness(0, _one(_posted(START, _nothing(4))), 0));
         assertFalse(refuter.refuted(TURN, SEGMENT, PRE, PRE, witness));
         assertTrue(
             refuter.refuted(TURN, SEGMENT, PRE, PRE ^ bytes32(uint256(1) << 248), witness)

@@ -21,7 +21,7 @@ were checked on 2026-12-23.
 A blob is a row of 1,024 slots of 124 bytes.  The first byte of a slot
 says how many slots its action takes, or zero.  A transfer takes one
 slot and the largest legal action takes ten.  A turn has 3,272 slots, in
-409 segments of eight, and every batch starts on a segment boundary.  So
+818 segments of four, and every batch starts on a segment boundary.  So
 re-running a segment opens at most one blob, in at most two cells of
 64 elements, for about 0.95M gas.  Everything a dispute needs is a
 function of the slot itself and the nine after it.
@@ -50,14 +50,15 @@ and M5 fall after it.  Four changes matter here.
 
 | Change | Effect on us |
 |---|---|
-| EIP-7976: transaction data costs at least 64 gas a byte | None on a refutation: its 114 KB set a floor of 7.5M gas, below the 12.2M it uses.  A transaction of 128 KB has a floor of 8.4M |
+| EIP-7976: transaction data costs at least 64 gas a byte | None on a refutation: its 110 KB set a floor of 7.0M gas, below the 8.2M it uses.  A transaction of 128 KB has a floor of 8.4M |
 | EIP-8037: a new storage slot costs 97,920 gas for its state | Rings that are reused pay it once.  It is charged from a budget of its own first, outside the EIP-7825 cap |
 | EIP-8038: writing an existing slot costs about 7,200 gas more | About 7,200 gas more for each storage slot a posting overwrites.  Section 6 therefore keeps a record in one slot |
 | EIP-7954: contracts may be 64 KB | The refuter would no longer have to be split, but its code costs 1,530 gas a byte to deploy.  RF.0 decides |
 
 No change to the blob limits, the EIP-7825 cap or the price of the
-BLS12-381 precompiles is on the fork's list (EIP-7773).  DG.7 measures
-under the rules in force at that time.
+BLS12-381 precompiles is on the fork's list (EIP-7773).  DG.7 measured
+under today's rules and added the new prices by hand, because Foundry does
+not run the fork yet.
 
 ## 3. The blob
 
@@ -182,21 +183,22 @@ The plan's target of 100 bytes for a transfer is met.
 
 ## 5. A turn
 
-**The limit.**  A claim lists 60 turns of roots in 6 blobs of 4,096
-elements: 24,576 roots, or 409 for each turn.  One root covers 8 slots,
-so a turn has **3,272 slots**.  That is 9 actions a second when every
+**The limit.**  A claim lists 60 turns of roots in 12 blobs of 4,096
+elements: 49,152 roots, of which 818 for each turn are used.  One root covers
+4 slots, so a turn has **3,272 slots**.  That is 9 actions a second when every
 slot holds one.  The limit comes from the claim and not from L1's blob
-space.  Two things could raise it later, a longer segment or a second
-transaction of claim blobs, and both wait for DG.7's gas figures.
+space.  L1 takes six blobs in a transaction, so the claim of a busy period
+takes two.  The first plan had segments of 8 slots and claims of 6 blobs;
+DG.7 found that refuting 8 slots does not always fit a transaction.
 
 **Log positions.**  Every turn takes 3,272 positions in the log, used or
 not.  The governance clock (`governance_laws_design.md`) relies on it.
 
 **Every batch starts on a segment boundary.**  The slot count of a batch
-is rounded up to a multiple of eight, and the padding belongs to the
-batch and does nothing.  This is a new rule.  Without it, eight relayed
+is rounded up to a multiple of four, and the padding belongs to the
+batch and does nothing.  This is a new rule.  Without it, four relayed
 batches of one slot each would share a segment, and the refutation would
-have to open eight blobs with eight pairings.  With it a segment lies in
+have to open four blobs with four pairings.  With it a segment lies in
 one batch, a refutation opens one record and one commitment, and the
 openings always cover the same two cells or fewer.  A relayer pays for
 its padding.  Queue entries and deposits are read from calldata and need
@@ -208,10 +210,10 @@ because the sizes come from the layout.
 
 | Range | Slots | Segments | What it carries |
 |---|---|---|---|
-| Queue entries | 104 | 13 | 25,000 slots a day |
-| Deposits | 96 | 12 | 23,000 deposits a day |
-| Relayed batches | 1,024 | 128 | One full blob: 2.8 actions a second with every sequencer silent |
-| Holder | 2,048 | 256 | Two full blobs, and whatever the ranges before it leave unused |
+| Queue entries | 104 | 26 | 25,000 slots a day |
+| Deposits | 96 | 24 | 23,000 deposits a day |
+| Relayed batches | 1,024 | 256 | One full blob: 2.8 actions a second with every sequencer silent |
+| Holder | 2,048 | 512 | Two full blobs, and whatever the ranges before it leave unused |
 
 The first three are fixed before the turn opens, so the holder knows its
 first slot and its limit from the start.  With nothing queued, it may use
@@ -235,10 +237,10 @@ account and the fee that its place cost.
 
 ### 7.1 Opening a segment
 
-A segment of 8 slots is 32 elements, half a cell.  The last action may
-run on for nine more slots.  That is at most 68 elements, and because
-segments start at element 0 or 32 of a cell, they always lie in **two
-cells**.
+A segment of 4 slots is 16 elements, a quarter of a cell.  The last action
+may run on for nine more slots.  That is at most 52 elements, and because
+segments start at element 0, 16, 32 or 48 of a cell, they always lie in
+**two cells**.
 
 | Cells opened in one check | Execution gas, measured |
 |---|---|
@@ -251,9 +253,7 @@ This is `BlobActionSource` on real proofs from `c-kzg` 2.1.8 under the
 Osaka gas schedule (`test_gas_of_openings`); the trial's prototype needed
 854,087 for two cells.  With its transaction data, two cells cost about
 0.9M, or 5.3% of the EIP-7825 cap.  The largest legal action costs no more to open than
-two transfers side by side.  The trial's dearest segment used the same
-slot size and two spare cells, so its 12.2M already contains more than
-this.
+two transfers side by side.
 
 The prototype had two faults, and DA.3's tests cover both.  It compressed
 the commitment of an all-zero blob wrongly, and it accepted a cell index
@@ -262,19 +262,20 @@ past the end of the blob.
 ### 7.2 Posting an action
 
 L1 gas per action, blob gas converted at the lowest blob price.  A
-posting overwrites one slot (36,314 gas, measured, and 7,200 more after
-Glamsterdam), and a turn carries one sixtieth of a 108,000-gas claim.
-Estimates until DG.7.
+posting takes 54,485 gas (measured, DG.7), and a turn carries one sixtieth of
+its period's claim and settlement, 163,206 gas and the claim's own blobs.
+Glamsterdam adds 7,200 gas for every storage slot that is overwritten, two
+in a posting and four in a claim and its settlement.
 
 | Actions in the turn | Actions a second | Blobs | Gas per action now | After Glamsterdam |
 |---|---|---|---|---|
-| 1 | 0.003 | 1 | 46,309 | 53,509 |
-| 4 (about 1,000 a day) | 0.01 | 1 | 11,577 | 13,377 |
-| 36 | 0.1 | 1 | 1,286 | 1,486 |
-| 360 | 1 | 1 | 129 | 149 |
-| 1,024 | 2.8 | 1 | 45 | 52 |
-| 2,048 | 5.7 | 2 | 27 | 30 |
-| 3,272 | 9.1 | 4 | 22 | 24 |
+| 1 | 0.003 | 1 | 65,534 | 80,947 |
+| 4 (about 1,000 a day) | 0.01 | 1 | 16,383 | 20,237 |
+| 36 | 0.1 | 1 | 1,820 | 2,249 |
+| 360 | 1 | 1 | 182 | 225 |
+| 1,024 | 2.8 | 1 | 64 | 79 |
+| 2,048 | 5.7 | 2 | 37 | 44 |
+| 3,272 | 9.1 | 4 | 28 | 33 |
 
 Blob gas is 128 per slot in a full blob.  The blob itself is dear only in
 an almost empty turn.
@@ -393,7 +394,7 @@ for this note.  `alloy` builds the same format with
 |---|---|
 | DA.1a | Slot of 124 bytes, first byte as in §3.1, run-on of 9.  Short numbers in place of varints, and nothing omitted for being equal to the signer |
 | DA.3 | At most two cells per segment; one commitment per refutation |
-| DA.6a | A batch's slot count is a multiple of eight.  `batch_slots_disjoint` is unchanged, because the padding belongs to the batch |
+| DA.6a | A batch's slot count is a multiple of four.  `batch_slots_disjoint` is unchanged, because the padding belongs to the batch |
 | DA.6b | D = 64 blocks, and the price curve of §7.3 |
 | DG.2 | One storage slot per batch record |
 | SQ.0 | Starts from the ranges of §5 |

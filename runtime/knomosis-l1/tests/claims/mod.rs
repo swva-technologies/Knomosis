@@ -37,7 +37,7 @@ const CHAIN: &str = "KnomosisClaimChain";
 pub(crate) const FINAL: u64 = 100;
 
 /// The slots of the queue's segment that are used.
-const USED: u32 = 7;
+const USED: u32 = 3;
 
 /// Who gets the ether that leaves the ledger in the first period, and how much
 /// that is.
@@ -79,10 +79,11 @@ impl L1 {
             .stdin(File::open(file).unwrap())
             .output();
         let mut state: Value = serde_json::from_slice(&read.unwrap().stdout).unwrap();
-        // What is left out stays as it is.
+        // What is left out stays as it is.  The daemons may have made blocks
+        // since the dump, so that says which one is the newest.
         let old = json!(format!(
             "{:#x}",
-            self.node.number("eth_blockNumber").unwrap()
+            state["best_block_number"].as_u64().unwrap()
         ));
         let mut blocks = state["blocks"].as_array().unwrap().iter();
         let newest = blocks.find(|block| block["header"]["number"] == old);
@@ -134,47 +135,64 @@ impl L1 {
     pub(crate) fn claim(&self, key: &ActionKey, bond: u64, start: Word, elements: &[Word]) {
         let mut blob = elements.concat();
         blob.resize(BLOB_BYTES, 0);
+        let block = self.newest();
+        let named = [
+            word(quantity(&block["number"])),
+            hex::decode(&block["hash"].as_str().unwrap()[2..])
+                .unwrap()
+                .try_into()
+                .unwrap(),
+        ];
+        let data = call_data(
+            "claim(uint256,uint256,bytes32,uint256,bytes32,bool)",
+            &[word(bond), word(0), start, named[0], named[1], word(1)],
+        );
+        self.send_blobs(key, CHAIN, data, &[BlobProver::new(&blob).unwrap()]);
+        wait_for("the claim is not made", || self.claimed(bond).is_some());
+    }
+
+    /// The newest block.
+    fn newest(&self) -> Value {
         let latest = json!(["latest", false]);
-        let block = self.node.call("eth_getBlockByNumber", &latest).unwrap();
-        let number =
-            |value: &Value| u64::from_str_radix(&value.as_str().unwrap()[2..], 16).unwrap();
-        let hash = hex::decode(&block["hash"].as_str().unwrap()[2..]).unwrap();
+        self.node.call("eth_getBlockByNumber", &latest).unwrap()
+    }
+
+    /// Send a transaction with blobs to a contract.
+    pub(crate) fn send_blobs(
+        &self,
+        key: &ActionKey,
+        contract: &str,
+        data: Vec<u8>,
+        blobs: &[BlobProver],
+    ) {
         let count = json!([hex(&key.address()), "latest"]);
         let gwei = 1_000_000_000;
         let transaction = Transaction {
             chain_id: self.node.number("eth_chainId").unwrap(),
-            nonce: number(&self.node.call("eth_getTransactionCount", &count).unwrap()),
+            nonce: quantity(&self.node.call("eth_getTransactionCount", &count).unwrap()),
             fees: Fees {
                 tip: gwei,
-                gas: 2 * u128::from(number(&block["baseFeePerGas"])) + gwei,
+                gas: 2 * u128::from(quantity(&self.newest()["baseFeePerGas"])) + gwei,
                 blob_gas: gwei,
             },
             gas_limit: 500_000,
-            to: hex::decode(&self.contract(CHAIN).as_str().unwrap()[2..])
+            to: hex::decode(&self.contract(contract).as_str().unwrap()[2..])
                 .unwrap()
                 .try_into()
                 .unwrap(),
             value: 0,
-            data: call_data(
-                "claim(uint256,uint256,bytes32,uint256,bytes32,bool)",
-                &[
-                    word(bond),
-                    word(0),
-                    start,
-                    word(number(&block["number"])),
-                    hash.try_into().unwrap(),
-                    word(1),
-                ],
-            ),
+            data,
         };
-        let raw = transaction
-            .signed(key, &[BlobProver::new(&blob).unwrap()])
-            .unwrap();
+        let raw = transaction.signed(key, blobs).unwrap();
         self.node
             .call("eth_sendRawTransaction", &json!([hex(&raw)]))
             .unwrap();
-        wait_for("the claim is not made", || self.claimed(bond).is_some());
     }
+}
+
+/// A number as L1's node writes it.
+fn quantity(value: &Value) -> u64 {
+    u64::from_str_radix(&value.as_str().unwrap()[2..], 16).unwrap()
 }
 
 /// A host that follows L1, and some people who have queued actions.
@@ -207,7 +225,7 @@ impl Story {
         }
         let used = |turn: &u64| l1.inbox.slots(*turn).unwrap() != 0;
         let turn = (0..PERIOD_TURNS).find(used).unwrap();
-        assert_eq!(l1.inbox.slots(turn).unwrap(), 8);
+        assert_eq!(l1.inbox.slots(turn).unwrap(), 4);
         let at = Segment {
             turn: turn.try_into().unwrap(),
             index: 0,

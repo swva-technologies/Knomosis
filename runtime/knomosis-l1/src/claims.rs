@@ -205,9 +205,15 @@ pub(crate) fn show_rival(
     )
 }
 
-/// Claim the roots in the transaction's blobs.  `named` is the number and the
-/// hash of a block after the period.
-pub(crate) fn claim(bond: u64, period: u64, start: Word, named: (u64, Word)) -> Vec<u8> {
+/// Claim the roots in the transaction's blobs, which are all of them if
+/// `is_last`.  `named` is the number and the hash of a block after the period.
+pub(crate) fn claim(
+    bond: u64,
+    period: u64,
+    start: Word,
+    named: (u64, Word),
+    is_last: bool,
+) -> Vec<u8> {
     call_data(
         "claim(uint256,uint256,bytes32,uint256,bytes32,bool)",
         &[
@@ -216,8 +222,16 @@ pub(crate) fn claim(bond: u64, period: u64, start: Word, named: (u64, Word)) -> 
             start,
             word(named.0),
             named.1,
-            word(1),
+            word(is_last.into()),
         ],
+    )
+}
+
+/// Add the transaction's blobs to a claim that waits for them.
+pub(crate) fn add_blobs(claim: &Claim, is_last: bool) -> Vec<u8> {
+    call(
+        &format!("addBlobs({CLAIM},bool)"),
+        &[claim.part(), Part::Word(word(is_last.into()))],
     )
 }
 

@@ -58,30 +58,30 @@ contract KnomosisInboxRelayTest is InboxTestBase {
     function test_batches_take_whole_segments_in_line() public {
         _goto(3532);
         _assertPlace(_relay(1, 9), 120, 0);
-        _assertPlace(_relay(2, 1), 120, 16);
-        _assertPlace(_relay(3, 1000), 120, 24);
+        _assertPlace(_relay(2, 1), 120, 12);
+        _assertPlace(_relay(3, 1008), 120, 16);
         _assertPlace(_relay(4, 1), 121, 0);
         assertEq(inbox.slots(120), 1024);
-        assertEq(inbox.slots(121), 8);
+        assertEq(inbox.slots(121), 4);
         assertTrue(inbox.hasBatch(2));
     }
 
     function test_a_place_costs_an_eighth_more_for_every_turn_of_waiting() public {
         _goto(3532);
-        assertEq(_relay(1, 9).placeFee, 16 * 2000 gwei, "two segments");
+        assertEq(_relay(1, 9).placeFee, 12 * 2000 gwei, "three segments");
         assertEq(_relay(2, 1008).placeFee, 1008 * 2000 gwei);
-        assertEq(_relay(3, 9).placeFee, 16 * 2250 gwei, "a turn later");
+        assertEq(_relay(3, 9).placeFee, 12 * 2250 gwei, "a turn later");
         // The same number of blocks later nobody waits any more.
         _goto(3532 + 60);
-        assertEq(_relay(4, 9).placeFee, 16 * 2000 gwei);
+        assertEq(_relay(4, 9).placeFee, 12 * 2000 gwei);
     }
 
     function test_what_the_call_brings_above_the_fee_goes_back() public {
         vm.blobhashes(_blobs(1, 1));
         vm.prank(rick);
         inbox.relay{value: 1 ether}(9, 1000);
-        assertEq(address(inbox).balance, 16 * 2000 gwei);
-        assertEq(rick.balance, 1000 ether - 16 * 2000 gwei);
+        assertEq(address(inbox).balance, 12 * 2000 gwei);
+        assertEq(rick.balance, 1000 ether - 12 * 2000 gwei);
     }
 
     function test_the_record_has_the_blocks_fees_and_the_relayers_account() public {
@@ -160,23 +160,23 @@ contract KnomosisInboxRelayTest is InboxTestBase {
         KnomosisInbox.Relay memory b = _relay(2, 1);
         assertEq(a.turn, 33);
         _goto(35 * 30);
-        assertEq(inbox.slots(33), 32);
+        assertEq(inbox.slots(33), 20);
         bytes memory record = abi.encode(a);
-        _assertBatch(inbox.batch(33, 8, record), a.blob, 8, 17);
-        _assertBatch(inbox.batch(33, 16, record), a.blob, 8, 17);
-        _assertBatch(inbox.batch(33, 17, record), 0, 17, 24);
-        _assertBatch(inbox.batch(33, 23, record), 0, 17, 24);
-        _assertBatch(inbox.batch(33, 24, abi.encode(b)), b.blob, 24, 25);
-        _assertBatch(inbox.batch(33, 32, ""), 0, 32, 3272);
+        _assertBatch(inbox.batch(33, 4, record), a.blob, 4, 13);
+        _assertBatch(inbox.batch(33, 12, record), a.blob, 4, 13);
+        _assertBatch(inbox.batch(33, 13, record), 0, 13, 16);
+        _assertBatch(inbox.batch(33, 15, record), 0, 13, 16);
+        _assertBatch(inbox.batch(33, 16, abi.encode(b)), b.blob, 16, 17);
+        _assertBatch(inbox.batch(33, 20, ""), 0, 20, 3272);
 
-        IKnomosisInbox.Batch memory got = inbox.batch(33, 8, record);
+        IKnomosisInbox.Batch memory got = inbox.batch(33, 4, record);
         assertTrue(got.relayed);
         assertEq(got.sharing, 9);
         assertEq(got.account, 4);
         assertEq(got.baseFee, a.baseFee);
         assertEq(got.blobBaseFee, a.blobBaseFee);
         assertEq(got.placeFee, a.placeFee);
-        got = inbox.batch(33, 17, record);
+        got = inbox.batch(33, 13, record);
         assertFalse(got.relayed);
         assertEq(got.sharing, 0);
 
@@ -203,7 +203,7 @@ contract KnomosisInboxRelayTest is InboxTestBase {
         vm.expectRevert(KnomosisInbox.WrongRecord.selector);
         inbox.batch(a.turn, 0, abi.encode(b));
         vm.expectRevert(KnomosisInbox.WrongRecord.selector);
-        inbox.batch(a.turn, 16, abi.encode(a));
+        inbox.batch(a.turn, 12, abi.encode(a));
         --a.placeFee;
         vm.expectRevert(KnomosisInbox.WrongRecord.selector);
         inbox.batch(a.turn, 0, abi.encode(a));

@@ -41,7 +41,7 @@ abstract contract InboxTestBase is Test {
     KnomosisClaimChain internal chain;
     uint256 internal start;
 
-    address internal bridge;
+    address internal recorder;
     address internal even = makeAddr("even");
     address internal odd = makeAddr("odd");
 
@@ -53,7 +53,7 @@ abstract contract InboxTestBase is Test {
         start = block.number;
         ISequencerSeats seats = new TwoSeats(even, odd);
         address to = vm.computeCreateAddress(address(this), vm.getNonce(address(this)) + 1);
-        inbox = new KnomosisInbox(IKnomosisClaimChain(to), seats, bridge);
+        inbox = new KnomosisInbox(IKnomosisClaimChain(to), seats, recorder);
         // The clock is the inbox's, whenever the chain is deployed.
         vm.roll(start + 3);
         chain = new KnomosisClaimChain(inbox, IKnomosisRefuter(address(0)), BOND, bytes32(GENESIS));

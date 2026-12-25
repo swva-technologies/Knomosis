@@ -47,7 +47,7 @@ library ClaimClock {
     uint256 internal constant RING_PERIODS = 128;
 
     /// @dev Slots in a segment, after each of which a claim has a root.
-    uint256 internal constant SEGMENT_SLOTS = 8;
+    uint256 internal constant SEGMENT_SLOTS = 4;
 
     /// @dev Slots in a turn.  The log keeps as many positions for it, used or
     ///      not (Lean's `Governance.slotsPerTurn`).

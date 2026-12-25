@@ -15,10 +15,10 @@ contract SlotPriceTest is Test {
     uint256 private constant SLOTS = 3272;
 
     function test_a_quiet_day_and_a_busy_one() public pure {
-        // One blob and one slot: 57,000 gas and 131,072 of blob gas.
+        // One blob and one slot: 80,000 gas and 131,072 of blob gas.
         (uint256 price, uint256 pay) = SlotPrice.rates(1, 1 gwei, 1 gwei, 0, false);
-        assertEq(price, 225_687, "1.2 times 188,072, rounded up");
-        assertEq(pay, 206_879, "1.1 times, rounded down");
+        assertEq(price, 253_287, "1.2 times 211,072, rounded up");
+        assertEq(pay, 232_179, "1.1 times, rounded down");
         // The 1,025th slot takes a second blob.
         (price, pay) = SlotPrice.rates(1024, 0, 1 gwei, 0, false);
         assertEq(price, 154);
@@ -26,10 +26,10 @@ contract SlotPriceTest is Test {
         (price, pay) = SlotPrice.rates(1025, 0, 1 gwei, 0, false);
         assertEq(price, 307);
         assertEq(pay, 281);
-        // Relaying takes 72,000 gas, and the fee for the place is on top.
+        // Relaying takes 110,000 gas, and the fee for the place is on top.
         (price, pay) = SlotPrice.rates(10, 1 gwei, 0, 8000 gwei, true);
-        assertEq(price, 9600);
-        assertEq(pay, 8800);
+        assertEq(price, 14_160);
+        assertEq(pay, 12_980);
     }
 
     function test_a_slot_always_costs_something() public pure {
@@ -52,7 +52,7 @@ contract SlotPriceTest is Test {
         placeFee = bound(placeFee, 0, type(uint128).max);
         (uint256 price, uint256 pay) =
             SlotPrice.rates(slots, baseFee, blobBaseFee, placeFee, relayed);
-        uint256 cost = (relayed ? 72_000 : 57_000) * baseFee + (slots + 1023) / 1024 * 131_072 * blobBaseFee
+        uint256 cost = (relayed ? 110_000 : 80_000) * baseFee + (slots + 1023) / 1024 * 131_072 * blobBaseFee
             + placeFee;
         assertGt(price, 0);
         assertLe(pay, price);

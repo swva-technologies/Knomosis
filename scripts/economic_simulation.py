@@ -109,7 +109,7 @@ def blocks_until_broke(base_fee_gwei: float, budget_eth: float) -> int:
 # `LegalKernel/Runtime/SlotPrice.lean`'s numbers, in budget units (gwei).
 # --------------------------------------------------------------------------
 
-POSTING_GAS = 57_000
+POSTING_GAS = 80_000
 BLOB_GAS = 131_072
 SLOTS_PER_BLOB = 1_024
 TURNS_PER_DAY = BLOCKS_PER_DAY // 30

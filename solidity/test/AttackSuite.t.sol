@@ -320,41 +320,48 @@ contract AttackSuiteTest is ClaimTestBase {
         uint256 a = _lock(alice);
         uint256 m = _bond();
         _goto(_closes(0));
-        uint256 end = GENESIS + 24_540;
+        uint256 end = GENESIS + 49_080;
         KnomosisClaimChain.Claim memory good = _full(alice, a, end);
         KnomosisClaimChain.Claim memory bad = _full(mallory, m, end + 1);
 
-        uint256 place = 59 + 60 * 408;
+        uint256 place = 59 + 60 * 817;
         bytes memory opening = _open(good, place);
         bytes memory other = _open(bad, place);
-        chain.showRival(good, bad, _seg(59, 408), opening, other);
+        chain.showRival(good, bad, _seg(59, 817), opening, other);
         bytes memory pre = _open(good, place - 60);
         vm.expectRevert(KnomosisClaimChain.NothingShown.selector);
-        chain.refute(good, _seg(59, 408), pre, opening, "");
-        _refute(bad, 59, 408);
+        chain.refute(good, _seg(59, 817), pre, opening, "");
+        _refute(bad, 59, 817);
         _goto(good.since + STAND);
         chain.settle(good, opening, _dead(bad.bond));
         _assertSettled(1, end);
     }
 
-    /// A claim of six blobs, of which only the last one's end is made up.
+    /// A claim of twelve blobs in two transactions.  Only the last one's end is
+    /// made up.
     function _full(address who, uint256 bond, uint256 end)
         private
         returns (KnomosisClaimChain.Claim memory)
     {
-        bytes32[] memory blobs = new bytes32[](6);
-        for (uint256 i = 0; i < 5; ++i) {
-            blobs[i] = keccak256(abi.encode(end, i));
+        uint256[] memory roots = new uint256[](4024);
+        roots[4023] = end;
+        roots[3963] = GENESIS + 49_079;
+        bytes32[] memory blobs = new bytes32[](12);
+        bytes32[][2] memory parts = [new bytes32[](6), new bytes32[](6)];
+        for (uint256 i = 0; i < 12; ++i) {
+            blobs[i] = i == 11 ? _blob(roots) : keccak256(abi.encode(end, i));
+            parts[i / 6][i % 6] = blobs[i];
         }
-        uint256[] memory roots = new uint256[](4060);
-        roots[4059] = end;
-        roots[3999] = GENESIS + 24_539;
-        blobs[5] = _blob(roots);
-        vm.blobhashes(blobs);
         uint256 made = vm.getBlockNumber() - start;
         bytes32 named = blockhash(vm.getBlockNumber() - 1);
-        vm.prank(who);
-        chain.claim(bond, 0, bytes32(GENESIS), vm.getBlockNumber() - 1, named, true);
+        vm.startPrank(who);
+        vm.blobhashes(parts[0]);
+        chain.claim(bond, 0, bytes32(GENESIS), vm.getBlockNumber() - 1, named, false);
+        vm.blobhashes(parts[1]);
+        chain.addBlobs(
+            KnomosisClaimChain.Claim(bond, 0, bytes32(GENESIS), parts[0], made, 0), true
+        );
+        vm.stopPrank();
         return KnomosisClaimChain.Claim(bond, 0, bytes32(GENESIS), blobs, made, made);
     }
 

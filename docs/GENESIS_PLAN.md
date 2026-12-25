@@ -4708,7 +4708,7 @@ holds.  On L1 `BlobActionSource` proves which slots a blob holds, from
 the versioned hash its transaction recorded, and `SlotReader.sol` reads
 them.  `KnomosisAdmission` is the L1 mirror of the admission check, for
 one deployment's policy table, and agrees with Lean on the generated
-corpus.  `KnomosisRefuter` puts these together: it runs the eight slots of
+corpus.  `KnomosisRefuter` puts these together: it runs the four slots of
 a segment from the root before it and says whether they reach another root
 than the claimed one, as Lean's `refuteSegment` does.  An action from the
 L1 queue and a deposit run in the same way, without a signature, a nonce
@@ -4737,7 +4737,7 @@ its queue, deposits and relayed batches run whatever its holder does
 (`queued_runs`, `deposit_runs`, `relayed_included`).
 
 A period is 6 hours, 60 turns.  After it closes, anyone with a bond claims
-the root at the end of every segment of 8 slots in it.  Anyone may show in
+the root at the end of every segment of 4 slots in it.  Anyone may show in
 one transaction that a segment does not lead from one claimed root to the
 next.  That burns the bond and removes every claim it backs.  Two claims
 that differ are rivals, and a claim settles after standing seven days,
@@ -4778,7 +4778,7 @@ L1 verifier; its soundness and completeness are theorems (§15B.2).
     turn will hold; if the turn closes with anything else there, whoever
     shows the signed promise burns the bond.
   * `KnomosisClaimChain`: bonds, claims, rivals and settled roots.
-  * `KnomosisRefuter`: runs the eight slots of a segment.
+  * `KnomosisRefuter`: runs the four slots of a segment.
   * `BlobActionSource`: proves what the slots of a blob hold.
   * `KnomosisAdmission`: whether the ledger admits an action, from the
     opened cells and the deployment's policy table.
@@ -5717,12 +5717,12 @@ These fix what the posting cost and the price of a slot in it
 (`LegalKernel/Runtime/SlotPrice.lean`):
 
 ```
-cost  = 57,000 · base fee + blobs · 131,072 · blob base fee
+cost  = 80,000 · base fee + blobs · 131,072 · blob base fee
 price = max(1, ⌈12 · cost / (10 · n)⌉)     in gwei, which are budget units
 pay   = ⌊11 · cost / (10 · n)⌋
 ```
 
-A relayed batch takes 72,000 gas in place of 57,000, and the fee for its
+A relayed batch takes 110,000 gas in place of 80,000, and the fee for its
 place is on top.
 
 An action that runs and fills `k` slots takes `k · price` units from its
@@ -6181,6 +6181,7 @@ one-line summary, and a link to the amending discussion.
 | 1.73     | 2026-12-24 | **What the bridge pays once the chain is closed** (unit BF.8a of the remediation plan).  The Lean model of the exit, with its five theorems (§15D.6).  Its Solidity is unit BF.8b. |
 | 1.74     | 2026-12-24 | **Proofs about the deployed bytes** (unit MV.1a of the remediation plan).  `verification/` is a package of its own whose proofs start from the bytes of `KnomosisStepVMRoot`, and CI compares those with what `solidity/` compiles to.  The contracts are built without a metadata hash. |
 | 1.75     | 2026-12-25 | **The step contract is its specification** (units MV.1b to MV.1e of the remediation plan).  `contract_correct` proves, from the deployed bytes of `KnomosisStepVMRoot` and of `KnomosisStepLaws`, which it asks about rooms and swaps, that a call which poses a step returns the root of `verifierPostRootMultiWith` and whether the action applies, or reverts where the call holds no readable bundle that the verifier accepts. |
+| 1.76     | 2026-12-25 | **A segment has four slots** (unit DG.7).  Refuting eight slots of swap orders takes more transaction data than L1 nodes relay; four always fit, at no more than 8.2M gas and 110 KB.  A claim has up to twelve blobs, in two transactions.  The slot price counts 80,000 gas for a posting and 110,000 for a relayed batch, what they take after L1's Glamsterdam fork. |
 
 ---
 

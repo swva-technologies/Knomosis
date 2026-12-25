@@ -19,7 +19,7 @@ use knomosis_kernel_process::KernelProcess;
 use knomosis_l1::blobs::{Archive, Blobs};
 use knomosis_l1::check::Check;
 use knomosis_l1::follower::{follow, Source};
-use knomosis_l1::inbox::{call_data, word, Address, Inbox, TURN_BLOCKS, TURN_SLOTS};
+use knomosis_l1::inbox::{call_data, word, Address, Inbox, SEGMENT_SLOTS, TURN_BLOCKS, TURN_SLOTS};
 use knomosis_l1::poster::Poster;
 use knomosis_l1::promises::Store;
 use knomosis_l1::refutation::ClosedTurn;
@@ -283,10 +283,10 @@ impl L1 {
         let blobs = Blobs::new(&[&self.beacon], None).unwrap();
         let closed = ClosedTurn::read(&self.inbox, &blobs, turn).unwrap();
         let roots = RootsRequest::read_answer(&ask(&RootsRequest { turn }.payload())).unwrap();
-        assert_eq!(roots.len(), 1 + TURN_SLOTS as usize / 8);
+        assert_eq!(roots.len(), 1 + (TURN_SLOTS / SEGMENT_SLOTS) as usize);
         let used = u32::try_from(self.inbox.slots(turn).unwrap()).unwrap();
         let mut actions = 0;
-        for segment in 0..=used.div_ceil(8) {
+        for segment in 0..=used.div_ceil(SEGMENT_SLOTS) {
             let steps = StepsRequest {
                 segment,
                 turn: closed.request(),
@@ -309,15 +309,15 @@ impl L1 {
                 let answer = self.node.call("eth_call", &json!([call, "latest"]));
                 answer.unwrap() == hex(&word(1))
             };
-            let whole = closed.witness(segment, 0..8, &steps).unwrap();
+            let whole = closed.witness(segment, 0..SEGMENT_SLOTS, &steps).unwrap();
             assert!(!refuted(post, &whole), "segment {segment} of turn {turn}");
             assert!(refuted(other, &whole), "segment {segment} of turn {turn}");
             // The same in two transactions.
-            let half = closed.witness(segment, 0..3, &steps).unwrap();
+            let half = closed.witness(segment, 0..2, &steps).unwrap();
             // The struct itself, without its offset.
-            let advance = start(ADVANCE, word(3), &half[32..]);
+            let advance = start(ADVANCE, word(2), &half[32..]);
             self.send([0xB8; 20], "KnomosisRefuter", &advance, 0);
-            let rest = closed.witness(segment, 3..8, &steps).unwrap();
+            let rest = closed.witness(segment, 2..SEGMENT_SLOTS, &steps).unwrap();
             assert!(!refuted(post, &rest), "segment {segment} of turn {turn}");
             assert!(refuted(other, &rest), "segment {segment} of turn {turn}");
         }

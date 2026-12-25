@@ -4,84 +4,28 @@
 //  Copyright (C) 2026  Adam Hall
 pragma solidity 0.8.36;
 
-import {Vm} from "forge-std/Vm.sol";
 import {KnomosisAdmission} from "src/contracts/KnomosisAdmission.sol";
 import {KnomosisRefuter} from "src/contracts/KnomosisRefuter.sol";
 import {KnomosisStepVMRoot} from "src/contracts/KnomosisStepVMRoot.sol";
 import {IKnomosisInbox} from "src/interfaces/IKnomosisInbox.sol";
-import {CBEEncode} from "src/lib/CBEEncode.sol";
-import {PolicyTableDecode} from "src/lib/PolicyTableDecode.sol";
-import {SlotReader} from "src/lib/SlotReader.sol";
-import {StepWrites} from "src/lib/StepWrites.sol";
+import {ClaimClock} from "src/lib/ClaimClock.sol";
 import {CalldataActionSource} from "./BlobActionSource.t.sol";
 import {CrossCheckFramework} from "./CrossCheck/Framework.t.sol";
-import {SlotSigner} from "./utils/SlotSigner.sol";
+import {SegmentCases} from "./utils/SegmentCases.sol";
 import {TestInbox} from "./utils/TestInbox.sol";
 
 /// @title RefutedSegmentsTest
 /// @notice `KnomosisRefuter` reaches the roots that
 ///         `LegalKernel/FaultProof/Refutation.lean` reaches, on the random
 ///         segments of `LegalKernel/Test/Gen/Segments.lean`.
-/// @dev    Lean writes a mark for a signature that counts, and this test
-///         signs in its place, with the nonce and the key of the cells.
-contract RefutedSegmentsTest is CrossCheckFramework, SlotSigner {
-    /// @notice A batch: nothing (0), slots of a blob that a turn's holder
-    ///         posted (1) or somebody relayed (3), or an action from the queue
-    ///         or a deposit (2).
-    struct Piece {
-        uint256 kind;
-        uint256 account;
-        uint256 first;
-        uint256 end;
-        uint256 sharing;
-        uint256 baseFee;
-        uint256 blobBaseFee;
-        uint256 placeFee;
-        bytes data;
-    }
-
-    /// @notice How many steps come before a slot, and the root there.
-    struct Mark {
-        uint256 steps;
-        bytes32 root;
-    }
-
-    /// @notice Lean's `segmentLine`.
-    struct SegmentCase {
-        bytes policyTable;
-        bytes32 deploymentId;
-        uint256 turn;
-        uint256 segment;
-        bytes32 pre;
-        bytes32 post;
-        Piece[] pieces;
-        KnomosisRefuter.Step[] steps;
-        Mark[] marks;
-    }
-
-    /// @dev The secret keys 1 to this one are ours.
-    uint256 private constant KEYS = 8;
-
+contract RefutedSegmentsTest is CrossCheckFramework, SegmentCases {
     KnomosisStepVMRoot private step;
     CalldataActionSource private source;
-    mapping(bytes32 cell => uint256 secret) private secretOf;
-    bytes32 private mark;
-
-    uint256 private signed;
     uint256 private moved;
 
     function setUp() public {
         step = new KnomosisStepVMRoot();
         source = new CalldataActionSource();
-        for (uint256 secret = 1; secret <= KEYS; ++secret) {
-            Vm.Wallet memory w = vm.createWallet(secret);
-            bytes1 parity = w.publicKeyY % 2 == 0 ? bytes1(0x02) : bytes1(0x03);
-            secretOf[keccak256(CBEEncode.bytesValue(abi.encodePacked(parity, w.publicKeyX)))] =
-            secret;
-        }
-        bytes memory m = new bytes(65);
-        m[0] = 0xff;
-        mark = keccak256(m);
     }
 
     function test_generated_segments_match_lean() public {
@@ -93,7 +37,7 @@ contract RefutedSegmentsTest is CrossCheckFramework, SlotSigner {
         uint256 count = 0;
         while (this.next(path, count)) ++count;
         assertEq(count, vm.envUint("KNOMOSIS_SEGMENT_COUNT"), "segments in the file");
-        assertGt(signed, count, "signed actions");
+        assertGt(signed, count / 2, "signed actions");
         assertGt(moved, count / 2, "segments that change the state");
     }
 
@@ -142,13 +86,13 @@ contract RefutedSegmentsTest is CrossCheckFramework, SlotSigner {
         if (c.pre != c.post) ++moved;
 
         // Stop after some slots and go on from there.
-        uint256 k = 1 + number % 7;
+        uint256 k = 1 + number % (ClaimClock.SEGMENT_SLOTS - 1);
         refuter.advance(c.turn, c.segment, c.pre, k, w);
         (bool found, bytes32 root) = refuter.reached(c.turn, c.segment, c.pre, k);
         assertTrue(found, name);
         assertEq(root, c.marks[k].root, string.concat(name, "the root on the way"));
         w.from = k;
-        w.batches = _from(c, shown, 8 * c.segment + k);
+        w.batches = _from(c, shown, ClaimClock.SEGMENT_SLOTS * c.segment + k);
         w.steps = new KnomosisRefuter.Step[](c.steps.length - c.marks[k].steps);
         for (uint256 i = 0; i < w.steps.length; ++i) {
             w.steps[i] = c.steps[c.marks[k].steps + i];
@@ -177,62 +121,5 @@ contract RefutedSegmentsTest is CrossCheckFramework, SlotSigner {
         while (c.pieces[passed].end <= slot) ++passed;
         rest = new KnomosisRefuter.Shown[](shown.length - passed);
         for (uint256 i = 0; i < rest.length; ++i) rest[i] = shown[passed + i];
-    }
-
-    function hashOfTable(bytes calldata table) external pure returns (bytes32) {
-        return PolicyTableDecode.hash(table);
-    }
-
-    // --------------------------------------------------------------- Signing
-
-    /// Put a signature wherever Lean put a mark, and count the steps.
-    function _sign(SegmentCase memory c) private returns (uint256 steps) {
-        (uint256 slot, uint256 end) = (8 * c.segment, 8 * c.segment + 8);
-        for (uint256 i = 0; slot < end; ++i) {
-            Piece memory p = c.pieces[i];
-            if (p.kind == 2 && slot == p.first) {
-                (bool found, uint8 kind,) = this.readAction(p.data);
-                if (found && StepWrites.isAdjudicable(kind)) ++steps;
-            }
-            if (p.kind % 2 == 0) {
-                slot = p.end;
-                continue;
-            }
-            bytes32[] memory elements = _elements(p.data);
-            for (; slot < end && slot < p.end; ++slot) {
-                SlotReader.Posted memory a = SlotReader.read(elements, 4 * (slot - p.first));
-                if (!a.found || !StepWrites.isAdjudicable(a.kind)) continue;
-                StepWrites.OpenedCell[] memory cells = c.steps[steps++].opened;
-                if (keccak256(a.approval.signature) == mark) _signFor(c, p, slot - p.first, a, cells);
-            }
-        }
-    }
-
-    function readAction(bytes calldata short) external pure returns (bool, uint8, bytes memory) {
-        return SlotReader.readAction(short);
-    }
-
-    /// Sign the action of a slot, if its signer's key is one of ours.
-    function _signFor(
-        SegmentCase memory c,
-        Piece memory p,
-        uint256 slot,
-        SlotReader.Posted memory a,
-        StepWrites.OpenedCell[] memory cells
-    ) private {
-        uint256 secret = 0;
-        uint64 nonce = 0;
-        for (uint256 i = 0; i < cells.length; ++i) {
-            if (cells[i].keyA != a.signer) continue;
-            if (cells[i].cellKind == StepWrites.CELL_REGISTRY) {
-                secret = secretOf[keccak256(cells[i].preValue)];
-            }
-            if (cells[i].cellKind == StepWrites.CELL_NONCE) {
-                nonce = uint64(StepWrites.decodeCounter(cells[i].preValue));
-            }
-        }
-        if (secret == 0) return;
-        _signSlot(p.data, slot, secret, nonce, c.deploymentId);
-        ++signed;
     }
 }

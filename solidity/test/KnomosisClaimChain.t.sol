@@ -263,14 +263,14 @@ contract KnomosisClaimChainTest is ClaimTestBase {
         chain.settle(k, end, none);
     }
 
-    function test_a_claim_has_one_to_six_blobs_and_young_ones() public {
+    function test_a_claim_has_one_to_twelve_blobs_and_young_ones() public {
         _record(0);
         uint256 bond = _lock(alice);
         uint256 made = _closes(0);
         _goto(made);
         bytes32 named = blockhash(vm.getBlockNumber() - 1);
-        bytes32[] memory blobs = new bytes32[](7);
-        for (uint256 i = 0; i < 7; ++i) {
+        bytes32[] memory blobs = new bytes32[](13);
+        for (uint256 i = 0; i < 13; ++i) {
             blobs[i] = keccak256(abi.encode(i));
         }
         vm.startPrank(alice);
@@ -280,7 +280,7 @@ contract KnomosisClaimChainTest is ClaimTestBase {
         _expect(KnomosisClaimChain.WrongBlobs.selector);
         chain.claim(bond, 0, bytes32(GENESIS), vm.getBlockNumber() - 1, named, true);
         assembly ("memory-safe") {
-            mstore(blobs, 6)
+            mstore(blobs, 12)
         }
         vm.blobhashes(blobs);
         chain.claim(bond, 0, bytes32(GENESIS), vm.getBlockNumber() - 1, named, false);
@@ -397,7 +397,7 @@ contract KnomosisClaimChainTest is ClaimTestBase {
 
     function test_a_claim_without_a_blob_for_a_root_is_false() public {
         // 70 segments in turn 3: the last one's place is in a second blob.
-        inbox.record(3, 560);
+        inbox.record(3, 280);
         uint256 bond = _lock(bob);
         _goto(_closes(0));
         KnomosisClaimChain.Claim memory k = _claim(bob, bond, 0, GENESIS, _truth(0, GENESIS));
@@ -519,7 +519,7 @@ contract KnomosisClaimChainTest is ClaimTestBase {
 
     function test_two_missing_roots_do_not_differ() public {
         // 70 segments in turn 3: the last one's place is in a second blob.
-        inbox.record(3, 560);
+        inbox.record(3, 280);
         uint256 a = _lock(alice);
         uint256 b = _lock(bob);
         _goto(_closes(0));

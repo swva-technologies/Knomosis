@@ -41,7 +41,7 @@ def tests : List TestCase :=
         let mut moved := 0
         let mut queued := 0
         let mut deposited := 0
-        for g in genSegments 11 120 do
+        for g in genSegments 11 240 do
           assert (g.verdict g.after = .upheld) "the true root"
           -- One wrong byte, a byte on top, and no blob for the place.
           for false_ in [spoil g.after 1, spoil g.after 31, spoil g.after 0, .empty] do
@@ -64,7 +64,7 @@ def tests : List TestCase :=
   , { name := "what does not open proves nothing, except against what is no root"
     , body := do
         let mut tried := 0
-        for g in genSegments 12 40 do
+        for g in genSegments 12 80 do
           for ((_, e), i) in g.seg.zipIdx do
             -- A kind no dispute settles is refused before any cell is read.
             if (e.action? g.record g.es).any (FaultProofAdjudicable ·.action) then

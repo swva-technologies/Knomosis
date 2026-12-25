@@ -367,7 +367,7 @@ contract KnomosisInboxTest is InboxTestBase {
 
     function test_a_settled_period_needs_no_blobs() public {
         _threePostings();
-        _claimAndSettle(1, 256);
+        _claimAndSettle(1, 512);
         vm.expectRevert(KnomosisInbox.NotNeeded.selector);
         inbox.repost(1, false, new KnomosisInbox.Relay[](0), _shown(60, 70, 119));
     }

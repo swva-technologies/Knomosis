@@ -174,8 +174,8 @@ fn keys_and_budget_come_from_l1() {
     open(3);
     assert_eq!(submit_when_open(addr, &freezing(&key, 0)), no_budget);
     open(4);
-    // They go behind the inbox's part of the turn, into its second eight slots.
-    for (nonce, seq) in [(0, 4 * TURN_SLOTS + 9), (1, 4 * TURN_SLOTS + 10)] {
+    // They go behind the inbox's part of the turn, into its second segment.
+    for (nonce, seq) in [(0, 4 * TURN_SLOTS + 5), (1, 4 * TURN_SLOTS + 6)] {
         let accepted = (0, seq.to_string());
         assert_eq!(submit_when_open(addr, &freezing(&key, nonce)), accepted);
     }

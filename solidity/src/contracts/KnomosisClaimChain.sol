@@ -95,7 +95,7 @@ contract KnomosisClaimChain is IKnomosisClaimChain {
     error AlreadyClaimed();
     error NotARoot();
     /// @notice No blob came with the transaction, or the claim would have more
-    ///         than six.
+    ///         than twelve.
     error WrongBlobs();
     /// @notice There is no such claim, or it is not in the state this needs.
     error NoSuchClaim();
@@ -108,9 +108,9 @@ contract KnomosisClaimChain is IKnomosisClaimChain {
     error NoRecord();
     error CannotClose();
 
-    /// @dev The most blobs a claim may have.  They hold the 409 segments of 60
-    ///      full turns.
-    uint256 private constant CLAIM_BLOBS = 6;
+    /// @dev The most blobs a claim may have.  They hold the 818 segments of each of
+    ///      60 full turns, and come in two transactions, as one takes six.
+    uint256 private constant CLAIM_BLOBS = 12;
 
     /// @dev What a claim has where its blobs hold no root.
     bytes32 private constant NONE = bytes32(type(uint256).max);

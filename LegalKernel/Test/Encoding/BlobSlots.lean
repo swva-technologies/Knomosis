@@ -24,6 +24,7 @@ namespace BlobSlotsTests
 
 open LegalKernel.Encoding
 open LegalKernel.Authority
+open LegalKernel.Governance (segmentSlots)
 open LegalKernel.Test.Gen
 
 /-- A signature of the right length. -/
@@ -177,10 +178,10 @@ def openings : TestCase := {
     -- The batch ends inside a long action, whose rest is not the batch's.
     let long := posted (.declareLocalPolicy
       { clauses := [.requireRecipientIn 1 ((List.range 109).map UInt64.ofNat)] })
-    let empty := (8 - (used + 4) % 8) % 8
+    let empty := (segmentSlots - (used + 4) % segmentSlots) % segmentSlots
     let row := blobEncode postedCodec ps empty ++ toSlots long.encode
     let size := used + empty + 4
-    assertEq 0 (size % 8) "whole segments"
+    assertEq 0 (size % segmentSlots) "whole segments"
     let data := row.flatMap slotToElements
     let whole := slotResults postedCodec ((slotsOfElements data).take size)
     assertEq ps (whole.filterMap id) "the batch without the action it cuts"
