@@ -6,7 +6,7 @@
 // under certain conditions. See: https://github.com/swva-technologies/Knomosis/blob/main/LICENSE
 
 //! The whole suite on a local L1 node, deployed as on Sepolia, and what tests
-//! do with it.  `scripts/verify_posting.sh` starts the node.
+//! do with it.  `scripts/e2e.sh` starts the node.
 
 use std::io::{BufRead, BufReader, Write};
 use std::net::TcpListener;
@@ -16,12 +16,15 @@ use std::time::{Duration, Instant};
 use knomosis_action::key::ActionKey;
 use knomosis_kernel_process::wire::{RootsRequest, SegmentSteps, Status, StepsRequest};
 use knomosis_kernel_process::KernelProcess;
+use knomosis_l1::blobs::{Archive, Blobs};
+use knomosis_l1::check::Check;
 use knomosis_l1::follower::{follow, Source};
 use knomosis_l1::inbox::{call_data, word, Address, Inbox, TURN_BLOCKS, TURN_SLOTS};
 use knomosis_l1::poster::Poster;
 use knomosis_l1::promises::Store;
 use knomosis_l1::refutation::ClosedTurn;
-use knomosis_l1::rpc::{Beacon, L1Error, Rpc};
+use knomosis_l1::rpc::{L1Error, Rpc};
+use knomosis_l1::terms::Purse;
 use serde_json::{json, Value};
 
 use crate::host::replace_key;
@@ -100,6 +103,11 @@ fn beacon() -> String {
     url
 }
 
+/// The blobs that the node whose files are in `dir` keeps.
+pub(crate) fn archive(dir: &Path) -> Archive {
+    Archive::open(dir.join("blobs")).unwrap()
+}
+
 /// Wait until something holds.
 pub(crate) fn wait_for(what: &str, holds: impl Fn() -> bool) {
     let deadline = Instant::now() + Duration::from_mins(1);
@@ -136,7 +144,7 @@ impl L1 {
     /// a SKIPPED line) without the variable.
     pub(crate) fn open() -> Option<Self> {
         let Some(path) = std::env::var_os("KNOMOSIS_L1_MANIFEST") else {
-            eprintln!("SKIPPED: scripts/verify_posting.sh runs this test");
+            eprintln!("SKIPPED: scripts/e2e.sh runs this test");
             return None;
         };
         let manifest: Value = serde_json::from_slice(&std::fs::read(path).unwrap()).unwrap();
@@ -179,16 +187,25 @@ impl L1 {
         send(&self.node, from, self.contract(to), data, ether);
     }
 
+    /// What an operator of the host whose files are in `dir` has to look at.
+    pub(crate) fn problems(&self, dir: &Path, purses: Vec<Purse>) -> Vec<String> {
+        let promises = Store::open(dir.join("promises")).unwrap();
+        let socket = dir.join("l1.sock");
+        let check = Check::new(self.inbox.clone(), socket, Some(promises), purses);
+        check.unwrap().problems()
+    }
+
     /// Take from an address what it could pay L1 with.
     pub(crate) fn impoverish(&self, who: &Address) {
         self.tell("anvil_setBalance", &json!([hex(who), "0x0"]));
     }
 
-    /// What `knomosis-l1` reads for the host whose files are in `dir`.
-    fn source(&self, dir: &Path) -> Source {
+    /// What `knomosis-l1` reads for the host whose files are in `dir`, where it
+    /// keeps the blobs that `server` has.
+    fn source(&self, dir: &Path, server: &str) -> Source {
         Source {
             inbox: Inbox::open(Rpc::new(NODE).unwrap(), self.address).unwrap(),
-            beacon: Beacon::new(&self.beacon).unwrap(),
+            blobs: Blobs::new(&[server], Some(archive(dir))).unwrap(),
             promises: Store::open(dir.join("promises")).unwrap(),
             local_nodes: true,
         }
@@ -196,7 +213,12 @@ impl L1 {
 
     /// Run `knomosis-l1` for the host whose files are in `dir`.
     pub(crate) fn follow(&self, dir: &Path, poster: Option<Poster>) {
-        let source = self.source(dir);
+        self.follow_with(dir, &self.beacon, poster);
+    }
+
+    /// The same, where `server` stands in for the beacon node.
+    pub(crate) fn follow_with(&self, dir: &Path, server: &str, poster: Option<Poster>) {
+        let source = self.source(dir, server);
         let socket = dir.join("l1.sock");
         std::thread::spawn(move || follow(&source, &socket, POLL, poster));
     }
@@ -258,8 +280,8 @@ impl L1 {
             assert_eq!(reply.status, Status::Ok, "{}", reply.text);
             reply.text
         };
-        let beacon = Beacon::new(&self.beacon).unwrap();
-        let closed = ClosedTurn::read(&self.inbox, &beacon, turn).unwrap();
+        let blobs = Blobs::new(&[&self.beacon], None).unwrap();
+        let closed = ClosedTurn::read(&self.inbox, &blobs, turn).unwrap();
         let roots = RootsRequest::read_answer(&ask(&RootsRequest { turn }.payload())).unwrap();
         assert_eq!(roots.len(), 1 + TURN_SLOTS as usize / 8);
         let used = u32::try_from(self.inbox.slots(turn).unwrap()).unwrap();

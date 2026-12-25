@@ -4776,18 +4776,12 @@ weaker because:
   * Any non-adjudicator with a Knomosis node + bond also
     satisfies it.
 
-**In force operationally**, with one carve-out.  The upgrade was
-contingent on L1 adjudicating a step, which it does (§15B.2), so every
-deployment whose roots go through the claim chain holds the
-1-honest-challenger assumption.  The bridge itself still pays against the
-attested roots of `KnomosisBridge.submitStateRoot`; plan unit BF.2 moves
-it to the claim chain.  The carve-out is the
-bulk pair: `distributeOthers` / `proportionalDilute` are not
-fault-proof-adjudicable (`FaultProofAdjudicable` is false on
-exactly those two), so a deployment whose table authorises them keeps
-the M-of-N adjudicator-quorum backstop for those actions; a
-fault-proof-only deployment, which is every deployment the binary runs,
-refuses them at admission.
+**In force.**  L1 adjudicates every step (§15B.2), the bridge pays only
+against roots the claim chain has settled (§15D.5), and no contract has an
+adjudicator any more.  The bulk pair, `distributeOthers` and
+`proportionalDilute`, is not fault-proof-adjudicable
+(`FaultProofAdjudicable` is false on exactly those two): every deployment
+the binary runs refuses them at admission.
 
 ### 15B.8 The tree and the step verifier
 
@@ -4976,18 +4970,10 @@ new opaque (a hash, a verifier) ships as `opaque`, not `axiom`;
 
 The integration adopts the **optimistic rollup** deployment shape:
 
-  * **L1 (Ethereum).**  Four immutable contracts mirror the kernel's
-    deployment-facing surface:
-      - `KnomosisBridge.sol` — L1 escrow for deposits + post-finalisation
-        withdrawal redemption.
-      - `KnomosisDisputeVerifier.sol` (v1) — three-variant dispute pipeline.
-      - `KnomosisSequencerStake.sol` — bondable escrow for the sequencer's
-        L1 stake (slashable on upheld disputes).
-      - `KnomosisMigration.sol` — attested handoff between predecessor and
-        successor bridge deployments.
-    Beside them, the six contracts that hold the L2's actions and roots
-    (§15B.5), and two multisigs that go with the roles they hold (plan
-    units BF.6a and BF.7).
+  * **L1 (Ethereum).**  `KnomosisBridge.sol` holds what was deposited and
+    pays withdrawals that a settled root proves.  Beside it are the
+    contracts that hold the L2's actions and roots (§15B.5).  All are
+    immutable, and nobody has a role on any of them (§15D.8.2).
   * **L2 (Knomosis kernel + Bridge).**  The Lean kernel runs as the
     sequencer's authoritative engine.  `knomosis-l1` reads what
     `KnomosisInbox` logged for each turn, the queued actions and the
@@ -5002,8 +4988,8 @@ The integration adopts the **optimistic rollup** deployment shape:
 ```
 ┌────────────────────────────── Ethereum L1 ──────────────────────────────┐
 │                                                                          │
-│  KnomosisBridge          KnomosisInbox            KnomosisDisputeVerifier │
-│  KnomosisSequencerStake  KnomosisMigration             [+ claims, §15B.5]       │
+│  KnomosisBridge    KnomosisInbox    KnomosisSequencerBond                │
+│  KnomosisClaimChain    KnomosisRefuter    [and its parts, §15B.5]        │
 │                                                                          │
 └──────────┬─────────────────────────────────────────┬──────────────────────┘
            │  (events: Deposited / Queued / …)       │  (state roots, disputes)
@@ -5020,8 +5006,7 @@ The integration adopts the **optimistic rollup** deployment shape:
 └──────────────────────────────────────────────────────────────────────────┘
 ```
 
-**Acceptance-test scenario** (the seven-step end-to-end script that
-F.3 testnet-acceptance dry-runs):
+**Acceptance scenario:**
 
   1. Alice deposits 1 ETH to `KnomosisBridge.sol` via `depositETH(1 ether)`.
   2. The inbox gives the deposit a slot in a later turn, and the ledger
@@ -5296,7 +5281,7 @@ removes it.  So the root that settles a period says which withdrawals the
 ledger has made, and there is no other tree of them.
 
 `KnomosisBridge.withdrawWithProof` takes a settled period, the record of a
-withdrawal and an opening of its cell (`docs/abi.md` §13.4).  It makes the
+withdrawal and an opening of its cell (`docs/abi.md` §13.3).  It makes the
 check `withdrawalOpens` (`LegalKernel/FaultProof/WithdrawalClaim.lean`)
 against `KnomosisClaimChain.confirmedStateRoot`, and pays each `wdId` once.
 
@@ -5334,20 +5319,11 @@ L1 has finalised, for the fee that its operator wants and with as much money as
 the operator lets it tie up, and collects a week later
 (`docs/fault_proof_runbook.md` §8).
 
-### 15D.6 Dispute-pipeline integration
+### 15D.6 Disputes and the bridge
 
-**L1 mirror.**  `KnomosisDisputeVerifier.sol` (v1, Workstream
-E.2) ports two claim variants (`nonceMismatch`,
-`doubleApply`) to L1; a bad signature is settled by running the
-slot (§15B.2); the
-`finalizeUpheld(verdict, sigs)` entry point triggers the L1-side
-rollback (calling `KnomosisBridge.revertToPriorRoot(...)`).  Quorum + slashing is
-enforced on the L1 side via `KnomosisSequencerStake.slash(...)`.
-The bridge still pays against its attested roots; plan unit BF.2 moves it to
-the claim chain, and the quorum goes with the attestor.
-
-See `docs/abi.md` §13.3 for the frozen claim-variant indices and
-`§13.5 – §13.7` for the EIP-712 signature shapes.
+The bridge reads no verdict and rolls nothing back.  A false claim about a
+state root is refuted before it settles (§15B), and until a root settles
+the bridge pays nothing against it (§15D.5).
 
 ### 15D.7 EIP-712 signing surface
 
@@ -5355,13 +5331,8 @@ What a user signs to act on the ledger is the typed data of §8.8.5.
 `SignInput.sol` rebuilds its digest from the fields a slot holds, and
 `KnomosisAdmission` recovers the signer from it.
 
-`LegalKernel/Bridge/Eip712.lean` holds the domain of the messages that
-live on L1: state-root attestations, dispute verdicts and migration
-attestations.  Their domain separator hashes `name`, `version`, the L1
-`chainId`, `rollupId` (`0` today) and `verifyingContract`, and
-`eip712DomainSeparator_distinguishes` proves that distinct parameters
-give distinct separators.  `solidity/src/lib/KnomosisEip712.sol` is its
-L1 mirror; the F.1.x corpora hold the two together.
+`LegalKernel/Bridge/Eip712.lean` holds what every such digest is built
+from.  No contract takes another kind of signature.
 
 **Signature normalisation.**  Production deployments link the
 Workstream-RH-A.1 secp256k1 verifier which enforces low-s
@@ -5376,9 +5347,9 @@ The contracts are immutable and share the libraries of
 full per-contract inventory lives in `solidity/README.md` and
 `docs/abi.md` §13 + §15; the highlights are:
 
-**Workstream-E contracts (E.1 – E.5):**
+**The bridge:**
 
-  * `KnomosisBridge.sol` (E.1) — L1 escrow for deposits +
+  * `KnomosisBridge.sol` — L1 escrow for deposits +
     withdrawals.  Implements `depositETH(uint256) / depositERC20(...)`,
     the user-chosen fee-split entry
     `depositETHWithFee(uint256 amount, uint16 chosenFeeBps)` (GP.5.1; splits
@@ -5392,61 +5363,31 @@ full per-contract inventory lives in `solidity/README.md` and
     (chainid 1) it must equal the constitutional `BOLD_TOKEN_ADDRESS`
     pin, off-mainnet it is an operator-supplied `symbol()=="BOLD"`
     token, and `boldTokenAddress = address(0)` disables it — see
-    `docs/deployment_parameters.md` §5),
-    `submitStateRoot(...)` (attestor-signed), and
+    `docs/deployment_parameters.md` §4) — and
     `withdrawWithProof(period, withdrawal, proof)`, which pays against a
-    root that `KnomosisClaimChain` has settled (§15D.5).  Four automatic
-    circuit-breakers (`AttestationStale`, `DisputeCooldown`,
-    `TvlCapReached`, `MigrationActivated`) fire on
-    deterministic public-state predicates.  No generic admin /
-    `pause()` / `transferOwnership(...)` surface (the
-    `test_no_admin_surface` invariant still holds).  The lone
-    privileged surface is the GP.5.5 BOLD safety hardening: two
-    tightly-scoped immutable roles — `boldCircuitBreaker` (pause /
-    resume the BOLD *deposit* leg via `closeBoldCircuit` /
-    `openBoldCircuit`; the companion permissionless depeg
-    auto-trigger `closeBoldCircuitIfAnyLiquityBranchShutdown` reads
-    `shutdownTime()` from each of three constitutionally-pinned
-    Liquity V2 branch `TroveManager`s and closes the circuit if any
-    branch is in shutdown) and `boldAdmin` (tune the per-BOLD TVL
-    cap within `[0, tvlCap]` via `setBoldTvlCap`) — neither of which
-    can move funds, alter state roots, change any immutable, touch
-    the ETH leg, or halt withdrawals (the "deposits halted,
-    withdrawals continue" posture for a BOLD depeg).  The two roles
-    MUST be distinct addresses and neither may be the bridge itself
-    (constructor-enforced).  The deployment gives each to its own
-    M-of-N `KnomosisRoleMultisig` confined to that role's functions,
-    never a single key (BF.3; `docs/TRUST_MODEL.md`).  Plan unit
-    BF.6a deletes both roles: the cap becomes fixed at deployment and
-    the public Liquity-shutdown trigger mandatory.
-  * `KnomosisDisputeVerifier.sol` (E.2, v1) — Two-variant
-    dispute pipeline (`nonceMismatch`, `doubleApply`).  Upheld verdicts trigger
-    `KnomosisBridge.revertToPriorRoot(...)` and
-    `KnomosisSequencerStake.slash(...)`.
+    root that `KnomosisClaimChain` has settled (§15D.5).  What stops a
+    deposit is fixed at deployment: each asset has a limit on how much of
+    it may be locked, which starts low and rises by the same amount with
+    each block (`limitOf`).  BOLD has one more: once Liquity V2 has shut down any
+    of its three branches, whose `TroveManager` addresses are pinned,
+    anybody may call `closeBoldCircuitIfAnyLiquityBranchShutdown()`, and
+    deposits of BOLD stop for good.  A branch that cannot be read (revert,
+    no code, wrong shape, more gas than the fixed limit) counts as not shut
+    down.  Withdrawals never stop.  On mainnet the three addresses must
+    have code; on another chain nothing is behind them, and the call
+    reverts.
   * No contract holds keys.  An account's first key is a `replaceKey`
     its own address queues in `KnomosisInbox`, which authorises an
     entry by its caller; a key is replaced or disabled there too.
     Contract wallets need no key at all: they act through the queue.
-  * `KnomosisSequencerStake.sol` (E.4) — Sequencer's L1-bond
-    escrow.  Slashable on upheld disputes:
-    `slashRatioBps * stake / 10_000` goes to the challenger,
-    residual to the immutable burn address.
-  * `KnomosisMigration.sol` (E.5) — Attested handoff between
-    predecessor and successor `KnomosisBridge` deployments.
-    `MIN_GRACE_WINDOW_BLOCKS = 216_000` (≈ 30 days @ 12 s
-    blocks); bidirectional consent via constructor assertion;
-    one-way `activated` flag; no role gating on `activate()`.
 
-**Actions and roots:** the six contracts of §15B.5.
+**Actions and roots:** the contracts of §15B.5.
 
 **Shared libraries:**
 
-  * `KnomosisEip712.sol` — EIP-712 domain + struct-hash helpers for
-    the L1-scoped messages.
   * `SignInput.sol` — the digest of a signed ledger action (§8.8.5).
   * `CBEDecode.sol` — CBE byte decoder mirroring the Lean codec.
   * `SmtMultiVerifier.sol` — state-tree multiproof verifier.
-  * `CREATE3.sol` — proxy-factory deploy for cyclic references.
   * `CellOpening.sol`, `KzgSetup.sol` — KZG openings of blob cells.
   * `SlotReader.sol` — the action a blob slot holds, or nothing.
   * `StepWrites.sol` — cell keys, leaves and write sets.
@@ -5455,41 +5396,34 @@ full per-contract inventory lives in `solidity/README.md` and
 
 #### 15D.8.1 Cross-contract reference shape
 
-Every Knomosis Solidity contract exposes
-`deploymentId()` (returning
-`keccak256(abi.encode(block.chainid, address(this), knomosisVersionTag))`)
-plus the immutable cross-references it depends on
-(`attestor()` / `disputeVerifier()` / `bridge()` / etc.).
-`assertConsistent()` is the post-deploy auditor surface;
-it verifies the symmetric reference (`verifier.bridge().disputeVerifier()
-== address(this)`) and is callable by anyone (`view`,
-no revert).
+A contract holds the others it calls as immutables.  The bridge's
+`deploymentId()`,
+`keccak256(abi.encode(block.chainid, address(this), knomosisVersionTag))`,
+is the salt of every signed action, and `KnomosisAdmission` holds the same
+value.  Where two contracts name each other, the deployment computes the
+later address from the deployer's nonce and compares it once the contract is
+there (`solidity/script/DeploySepolia.s.sol`).
 
 #### 15D.8.2 Immutability discipline
 
 Per `solidity/README.md` "Immutability discipline" and the
 audit posture pinned at Workstream-E landing:
 
-  * **No proxy.**  Each contract deploys to its final address
-    via `CREATE2` (production) or `CREATE3` (test fixtures, to
-    break the cross-contract reference cycle).
+  * **No proxy.**  Each contract stays as it was deployed.
   * **No `initialize`.**  Every field is set in the constructor;
     nothing is later mutable.
-  * **No admin role.**  Cross-contract authority is encoded as
-    `address public immutable`.
-  * **No `pause()`.**  Halts are automatic, triggered by public
-    state predicates.
-  * **Recovery via dispute pipeline and refutation, not via
-    code.**  Bad state transitions are reverted by upheld
-    disputes, and a false claim is deleted; bad code is
-    replaced by deploying a new immutable contract +
-    `KnomosisMigration` handoff.
-
-The forge test suite includes
-`test_no_admin_surface` assertions on every contract that
-confirm canonical admin selectors (`pause()`, `unpause()`,
-`transferOwnership(...)`, `grantRole(...)`, `upgradeTo(...)`)
-are not callable.
+  * **No role.**  No function compares its caller with an address, beyond
+    whose money or claim it is, and the calls of one contract by another.
+    `solidity/scripts/check_no_roles.py` reads the compiled contracts and
+    fails on any other use of the caller, so a role cannot come back
+    unnoticed (CI runs it).
+  * **No `pause()`.**  What stops a deposit is the state everybody sees:
+    a cap that is full, or a branch of Liquity V2 that is shut down.
+  * **Recovery by refutation, not by code.**  A false claim is deleted
+    before it settles.  Nobody can repair or replace a deployed contract:
+    a mistake in one that pays out wrongly cannot be undone, so no
+    deployment holds real money before plan units MV.2 and MV.3 prove
+    the contracts that hold or release it.
 
 #### 15D.8.3 Two-reviewer policy for Solidity changes
 
@@ -5534,9 +5468,7 @@ sides on every PR.
     round-trip.
   * **F.1.5** — What `withdrawWithProof` opens, against
     `withdrawalOpens` (`withdrawal_claim.json`).
-  * **F.1.6** — EIP-712 domain separator + struct hash across
-    a coverage matrix of `DomainParams`.
-  * **F.1.7** — `deploymentId` derivation cross-stack
+  * **F.1.6** — `deploymentId` derivation cross-stack
     agreement.
 
 **Per-suite coverage (Workstream-H + SC):**
@@ -5573,15 +5505,11 @@ cross-stack scope is expandable:
     (`runtime/tests/cross-stack/README.md`).
   * Workstream-F.4 property-based test extension scopes Lean
     `Plausible` fuzzing into the same corpus pipeline.
-  * Workstream-F.3 testnet acceptance dry-run
-    (`make testnet-acceptance-dryrun` in `solidity/`) exercises
-    the seven-step end-to-end acceptance scenario against a
-    local Anvil fork.
 
 ### 15D.10 Non-goals and v2 deferrals
 
 The Workstream-E MVP is deliberately scoped to the seven-step
-end-to-end acceptance test of §15D.1.  The following items are
+acceptance scenario of §15D.1.  The following items are
 **out of scope** for the current Ethereum integration; each is
 either deferred to a v2 amendment or assigned to a separate
 workstream.
@@ -5599,11 +5527,8 @@ workstream.
      optimistic-only.  ZK extension is candidate Phase-7
      scope.  Cross-reference: `docs/dev_history/phase_7_plan.md`
      §P7.C ("Zero-Knowledge Admissibility Proofs").
-  3. **Fraud proofs for the v1 pipeline.**  The v1
-     `KnomosisDisputeVerifier` used one-shot fraud proofs under a
-     quorum.  §15B replaces them with one-transaction refutation and a
-     strictly weaker trust model (`1-of-anyone-honest` replaces
-     `M-of-N-adjudicators-honest`).
+  3. **Interactive fraud proofs.**  §15B refutes a false claim in one
+     transaction.
   4. **ERC-4337 account abstraction.**  Smart-contract
      wallets are in scope through the L1 forced-inclusion queue
      (plan units DA.6a to DA.6c); ERC-4337's `UserOperation`
@@ -5619,23 +5544,12 @@ workstream.
      is "the sequencer is paid out-of-band"; on-chain gas
      markets, fee burning, and EIP-1559-style fee
      dynamics are post-MVP.
-  7. **Sequencer decentralisation.**  The MVP runs a
-     single sequencer with a published attestation key.
-     In scope since the 2026-12-22 decision: bonded turns
-     drawn from L1 randomness with an open fallback (plan
-     workstream SQ); the attestation key goes with BF.2.
-  8. **L1 escape hatch (`forceWithdraw`).**  No
-     unilateral L1-side withdrawal mechanism; users must
-     wait for the sequencer to attest a snapshot.  A
-     separate hatch stays out of scope: a withdrawal queued
-     on L1 (plan units DA.6a to DA.6c) is processed whoever
-     sequences, and anyone may post and claim (SQ, DG.1a).
-  9. **`preconditionFalse` / `oracleMisreported` Solidity
-     variants.**  Deferred to v2.  Adding them requires a
-     new dispute-verifier deployment plus a
-     `KnomosisMigration` handoff (no in-place extension path
-     — Solidity contracts are immutable per §15D.8.2).
-  10. **Multi-resource bridges.**  The original MVP bridge
+  7. **A separate way out on L1 (`forceWithdraw`).**  A withdrawal
+     queued in `KnomosisInbox` runs whoever sequences, and anyone may
+     post and claim.  A chain that has settled nothing for 30 days can be
+     closed by anybody, and users are then paid from its last settled
+     state (plan units BF.8a and BF.8b).
+  8. **Multi-resource bridges.**  The original MVP bridge
       handled a single resource family; the shipped
       `KnomosisBridge` has since grown a constructor-time
       ERC-20 resource registry (parallel `erc20ResourceIds[]` /
@@ -5644,18 +5558,11 @@ workstream.
       resource 1.  Resources remain fixed at construction —
       adding one post-deploy is still a new-deployment
       composition, not a code-level extension.
-  11. **DAO governance for tunable parameters.**  The MVP's
-      bridge / verifier parameters are immutable
-      constructor arguments.  Parameterised governance
-      (e.g. tuning `slashRatioBps` via on-chain proposal)
-      is deferred to the parameterised-laws workstream;
-      cross-reference
-      `docs/dev_history/parameterized_laws_landing_plan.md`.
+  9. **Governance of the contracts' parameters.**  Every parameter
+      is an immutable constructor argument, and nobody can change one.
 
-Each non-goal is reachable via the existing migration mechanism
-(`KnomosisMigration`): a deployment that needs a non-goal feature
-deploys a new immutable contract suite and uses the attested handoff to
-retire the old one.
+A deployment that needs one of these deploys new contracts, and its users
+withdraw from the old bridge and deposit in the new one.
 
 ---
 
@@ -5791,25 +5698,10 @@ The trust table in §1.4 is amended with an operational assumption:
 deployment operators set sane fee bounds.
 Cryptographic assumptions and TCB scope are unchanged.
 
-The GP.5.5 BOLD safety hardening (§15D.8) adds one further *operational*
-trust surface on the L1 mirror only: two tightly-scoped immutable roles
-on `KnomosisBridge` — `boldCircuitBreaker` (pause / resume the BOLD
-deposit leg) and `boldAdmin` (tune the per-BOLD TVL cap within
-`[0, tvlCap]`).  Their authority is deliberately minimal: they cannot
-move funds, alter state roots, change any immutable, touch the ETH leg,
-or halt withdrawals, and each is held by an M-of-N `KnomosisRoleMultisig`
-(BF.3), so a compromised quorum degrades availability of
-*new BOLD deposits* at worst — it cannot cause loss of escrowed value
-or affect L2 kernel guarantees.  The optional Liquity-V2 branch-shutdown
-auto-trigger is permissionless and can only *close* the circuit when
-any of the three constitutionally-pinned Liquity V2 collateral-branch
-`TroveManager`s reports a non-zero `shutdownTime` (the definitive
-on-chain depeg signal); its only trust inputs are the three pinned
-TroveManager addresses (under the GP.5.2 cap-audit gate), and a
-faulting TroveManager (revert, no code, wrong-shape return, mutating
-callee, gas griefing — all bounded by a 100k staticcall gas cap)
-degrades cleanly to manual operation (`LiquityV2ReadFailed`).  No
-cryptographic assumption, no kernel TCB delta, no new axiom.
+What bounds a loss in BOLD on L1 (its cap, and the end of BOLD deposits
+once Liquity V2 has shut a branch down; §15D.8) needs no trust in anybody:
+the cap is fixed at deployment and the call is open to all.  Its inputs are
+the three pinned `TroveManager` addresses.
 
 ### 15E.9 Topping up someone else's budget
 
@@ -5882,7 +5774,7 @@ stays in general escrow — there are no L1 reserve books to accrue;
 Workstream AX excised the embedded L1 AMM entirely, pre-deployment),
 and the deposit runs on L2 from the inbox's record, with the split in it
 (`docs/abi.md` §16.7).  The L2 pool is the ONE venue
-(`gas_pool_runbook.md` §9.6): one spot price, no protocol-internal
+(`gas_pool_runbook.md` §4.6): one spot price, no protocol-internal
 arbitrage channel, and no swap-mirror pipeline to build.  Nobody
 can switch the pool off, and nothing sweeps its reserves.
 
@@ -6218,9 +6110,13 @@ one-line summary, and a link to the amending discussion.
 | 1.62     | 2026-12-24 | **The bridge authorises nothing on L2** (unit AD.8 of the remediation plan, which closes REM-10).  A deposit has an origin of its own, `deposited`, and is admitted because L1 recorded it, whatever the policy table says; the ledger refuses a deposit of any other origin.  `registerIdentity` (action 12), the bridge's policy and the contract `KnomosisIdentityRegistry` are deleted, and the number is never used again.  `replaceKey` is the only action that writes a key, and `key_changes_only_by_owner` proves that a key cell changes only by an action signed with the key it holds or queued by the account's own L1 address (§15D). |
 | 1.63     | 2026-12-24 | **L1 pays withdrawals against settled roots** (unit BF.1 of the remediation plan).  `withdrawWithProof` opens the withdrawal's own cell of the state tree under a root that `KnomosisClaimChain` has settled, by the same tree proof as a dispute, and the attestor's roots pay nothing any more.  `withdrawal_claim_sound` and `withdrawal_claim_complete` prove that exactly the ledger's withdrawals pass.  The separate withdrawal tree of height 64, its proofs and `knomosis withdrawal-proof` are deleted on every stack (§15D.5). |
 | 1.64     | 2026-12-24 | **A node makes the call that pays a withdrawal** (unit BF.1b of the remediation plan).  The kernel process keeps the state after the last period that L1 has settled, and answers for a withdrawal with the call of `withdrawWithProof`; the host's event listener and the gateway's `GET /v1/withdrawals/{withdrawal}` pass it on (§15D.5, `docs/abi.md` §8.2 and §11.2). |
-| 1.65     | 2026-12-24 | **A withdrawal names the highest fee its owner gives up to be paid early** (units WD.1 and WD.2 of the remediation plan).  `Action.withdraw` and its EIP-712 type gain `maxFee`, and the ledger's record of a withdrawal holds it beside the position of the slot that made it, so that a sale on L1 can take both from the record (§15D.3, §15D.4, `docs/abi.md` §5.1, §10 and §13.4). |
-| 1.66     | 2026-12-24 | **A withdrawal can be sold on L1 while the bridge cannot pay it yet** (units WD.1 and WD.3 of the remediation plan).  `KnomosisBridge.buyWithdrawal` has the buyer pay the recipient at once and records who the bridge will pay; the model is `PayoutBook`, with `withdrawal_paid_once`, `sale_leaves_escrow` and `sale_price_fair` (§15D.5, `docs/abi.md` §13.4). |
+| 1.65     | 2026-12-24 | **A withdrawal names the highest fee its owner gives up to be paid early** (units WD.1 and WD.2 of the remediation plan).  `Action.withdraw` and its EIP-712 type gain `maxFee`, and the ledger's record of a withdrawal holds it beside the position of the slot that made it, so that a sale on L1 can take both from the record (§15D.3, §15D.4, `docs/abi.md` §5.1, §10 and §13.3). |
+| 1.66     | 2026-12-24 | **A withdrawal can be sold on L1 while the bridge cannot pay it yet** (units WD.1 and WD.3 of the remediation plan).  `KnomosisBridge.buyWithdrawal` has the buyer pay the recipient at once and records who the bridge will pay; the model is `PayoutBook`, with `withdrawal_paid_once`, `sale_leaves_escrow` and `sale_price_fair` (§15D.5, `docs/abi.md` §13.3). |
 | 1.67     | 2026-12-24 | **A program that buys withdrawals** (unit WD.4 of the remediation plan).  `knomosis-l1 --buy` buys what its own node has in final turns, inside its operator's limits, and collects once the claims have settled (§15D.5). |
+| 1.68     | 2026-12-24 | **Nobody has a role on L1** (units BF.2 and BF.6a of the remediation plan, which close A21-2.1).  The attestor and its state roots, the adjudicators with `KnomosisDisputeVerifier` and the stake behind it, the breaker and the administrator of BOLD, the switch of the swap pool, signed migrations and both multisigs are deleted.  The caps are fixed at deployment, and deposits of BOLD end for good once anybody shows that Liquity V2 has shut a branch down.  `solidity/scripts/check_no_roles.py` fails if a contract asks for its caller outside a short list.  So nobody can pause or repair a contract either (§15D.6, §15D.8). |
+| 1.69     | 2026-12-24 | **Deposit limits on a fixed schedule** (unit BF.7 of the remediation plan, which closes REM-11).  Each asset is counted for itself, and what may be locked of it starts at an amount fixed at deployment and rises by another with each block, for ever and with no caller (§15D.8; `docs/deployment_parameters.md` §4).  The total cap, which added amounts of ETH and BOLD, is gone.  `BridgeInvariants.t.sol` runs random deposits, claims, refutations, sales and withdrawals, and checks that the bridge never pays out more of an asset than was deposited (unit BF.4). |
+| 1.70     | 2026-12-24 | **An archive of blobs** (unit DA.8 of the remediation plan).  A node or a watcher keeps every blob that it reads (`knomosis-l1 --blobs`) and gives them to others (`--blobs-listen`) in a beacon node's own form, so a node that starts after beacon nodes have dropped the blobs reaches the same roots from L1 and one honest archive. |
+| 1.71     | 2026-12-24 | **What an operator watches** (unit OP.5 of the remediation plan).  `knomosis-l1 --check` looks once at L1, the ledger, the claims, the postings, the addresses that pay and the bridge, and names what a person has to see to; `docs/operations_runbook.md` says what that is and how keys are kept. |
 
 ---
 

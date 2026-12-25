@@ -12,13 +12,9 @@ LegalKernel.Bridge.Eip712: the parts of EIP-712 every typed signature
 here shares (Genesis Plan §15D.7).
 
 EIP-712 signs `0x19 ‖ 0x01 ‖ domainSeparator ‖ structHash`.  This module
-holds the prefix, the 32-byte number encoding, and the domain separator
-of the L1-scoped messages (`KnomosisEip712.sol`).  What a user signs to
-act on the ledger is `Authority/TypedAction.lean`.
-
-The L1 domain declares `verifyingContract` as `bytes` and adds a
-`rollupId`; a type string fixes how its members are encoded, so a
-compliant signer computes these same bytes.
+holds the prefix and the 32-byte number encoding.  What a user signs to
+act on the ledger is `Authority/TypedAction.lean`; L1 verifies no other
+signature.
 
 It also holds `CollisionFreeOn`, the one form in which this project
 assumes anything about a hash: a hypothesis on the finite set of inputs
@@ -133,7 +129,7 @@ theorem byteArray_append_inj_of_size_left
   exact ⟨byteArray_eq_of_data_toList_eq a c h_a,
          byteArray_eq_of_data_toList_eq b d h_b⟩
 
-/-! ## EIP-712 prefix and type strings -/
+/-! ## EIP-712 prefix -/
 
 /-- The EIP-712 magic bytes "\x19\x01" prefix.  Required by the
     EIP-712 spec to distinguish typed-data signatures from raw
@@ -143,33 +139,6 @@ def eip712Prefix : ByteArray := ByteArray.mk #[0x19, 0x01]
 /-- The EIP-712 prefix is exactly 2 bytes.  Used in the
     fixed-size-boundary extraction proofs. -/
 theorem eip712Prefix_size : eip712Prefix.size = 2 := rfl
-
-/-- The canonical EIP-712 type string for the Knomosis-on-Ethereum
-    domain separator.  Five fields: `name`, `version`, `chainId`,
-    `rollupId`, `verifyingContract`.  The first two are standard
-    EIP-712 `EIP712Domain` fields; `chainId` is the L1 chain id;
-    `rollupId` is our deployment-specific extension; and
-    `verifyingContract` is declared `bytes` (rather than the
-    standard `address`) so the EIP-712 spec's
-    "hash-before-encoding" rule applies — matching the hash-based
-    canonicalisation in `domainPreHash`.  Hashed once per
-    deployment to produce `eip712DomainTypeHash`. -/
-def eip712DomainTypeString : String :=
-  "EIP712Domain(string name,string version,uint256 chainId," ++
-  "uint256 rollupId,bytes verifyingContract)"
-
-variable {H : ByteArray → ByteArray}
-
-/-- The 32-byte type hash for the EIP-712 domain.  Equals
-    `keccak256(eip712DomainTypeString)` under a production
-    keccak256 binding. -/
-def eip712DomainTypeHash (H : ByteArray → ByteArray) : ByteArray :=
-  H eip712DomainTypeString.toUTF8
-
-/-- The domain type hash has size 32 (matching the unified hash
-    width). -/
-theorem eip712DomainTypeHash_size (hH : Hash32 H) : (eip712DomainTypeHash H).size = 32 :=
-  hH _
 
 /-! ## 32-byte big-endian uint encoding
 
@@ -219,8 +188,8 @@ theorem encodeUint256BE_injective
              Except.ok (n₂, []) := hr₁.symm.trans hr₂
   exact (Prod.mk.injEq _ _ _ _).mp (Except.ok.inj heq) |>.1
 
-/-- `2 ^ 64 ≤ 256 ^ 32` — used to widen UInt64-bounded nonces /
-    chainIds to the `< 256 ^ 32` precondition of
+/-- `2 ^ 64 ≤ 256 ^ 32` — used to widen UInt64-bounded numbers
+    to the `< 256 ^ 32` precondition of
     `encodeUint256BE_injective`. -/
 private theorem pow_2_64_le_pow_256_32 : (2 : Nat) ^ 64 ≤ 256 ^ 32 := by
   have h : (256 : Nat) ^ 32 = 2 ^ 256 := by
@@ -230,188 +199,12 @@ private theorem pow_2_64_le_pow_256_32 : (2 : Nat) ^ 64 ≤ 256 ^ 32 := by
   exact Nat.pow_le_pow_right (by decide : (1 : Nat) ≤ 2) (by decide : 64 ≤ 256)
 
 /-- Convenience: `encodeUint256BE` is injective on UInt64-bounded
-    inputs (which is the deployment-relevant case for `chainId`
-    and `rollupId`). -/
+    inputs. -/
 theorem encodeUint256BE_injective_uint64
     (n₁ n₂ : Nat) (h₁ : n₁ < 2 ^ 64) (h₂ : n₂ < 2 ^ 64)
     (h : encodeUint256BE n₁ = encodeUint256BE n₂) : n₁ = n₂ := by
   have hb₁ : n₁ < 256 ^ 32 := Nat.lt_of_lt_of_le h₁ pow_2_64_le_pow_256_32
   have hb₂ : n₂ < 256 ^ 32 := Nat.lt_of_lt_of_le h₂ pow_2_64_le_pow_256_32
   exact encodeUint256BE_injective n₁ n₂ hb₁ hb₂ h
-
-/-! ## Domain separator -/
-
-/-- EIP-712 domain parameters.  Bundled as a structure so the
-    `eip712DomainSeparator_distinguishes` theorem can quantify
-    over all five fields uniformly. -/
-structure DomainParams where
-  /-- Application name, e.g. `"KnomosisRollup"`.  Hashed for
-      canonicalisation. -/
-  name : ByteArray
-  /-- Protocol version, e.g. `"1"`.  Hashed for canonicalisation. -/
-  version : ByteArray
-  /-- The L1 chain id: these messages are verified by a contract on L1,
-      so their replay protection is scoped to its chain. -/
-  chainId : Nat
-  /-- Deployment-specific rollup id.  `0` today. -/
-  rollupId : Nat
-  /-- L1 contract address that verifies signatures (the
-      `KnomosisBridge.sol` deployment).  Hashed in our canonical
-      form (deviation from EIP-712 spec, which left-pads). -/
-  verifyingContract : ByteArray
-  deriving DecidableEq
-
-/-- The canonical pre-hash bytes for the domain separator.
-    Concatenates the six 32-byte fields in EIP-712 order. -/
-def domainPreHash (H : ByteArray → ByteArray) (p : DomainParams) : ByteArray :=
-  eip712DomainTypeHash H ++
-  H p.name ++
-  H p.version ++
-  encodeUint256BE p.chainId ++
-  encodeUint256BE p.rollupId ++
-  H p.verifyingContract
-
-/-- The EIP-712 domain separator.  Equals `keccak256(domainPreHash p)`
-    under production. -/
-def eip712DomainSeparator (H : ByteArray → ByteArray) (p : DomainParams) : ByteArray :=
-  H (domainPreHash H p)
-
-/-- The domain separator has size 32. -/
-theorem eip712DomainSeparator_size (hH : Hash32 H) (p : DomainParams) :
-    (eip712DomainSeparator H p).size = 32 :=
-  hH _
-
-/-! ## `eip712DomainSeparator_distinguishes`
-
-Distinct `DomainParams` produce distinct `eip712DomainSeparator`
-outputs under collision-free hashing.
-
-The proof argues that distinct params produce distinct
-`domainPreHash` byte sequences (by injectivity of the per-field
-encodings), and collision-free hashing preserves
-distinguishability.
-
-For the per-field injectivity:
-  * `name` and `version` differ ⇒ `hashBytes name`, `hashBytes
-    version` differ (under collision-free `hashBytes`).
-  * `chainId` and `rollupId` differ ⇒ their 32-byte BE encodings
-    differ at fixed positions.
-  * `verifyingContract` differs ⇒ `hashBytes verifyingContract`
-    differs.
-
-Composing these via fixed-size-boundary extraction gives
-`domainPreHash`-injectivity. -/
-
-/-- The pre-images `domainPreHash_injective` hashes: the three
-    variable-width `DomainParams` fields, for both parameter sets.
-    The fixed-width fields (`chainId`, `rollupId`) are recovered by
-    encoding injectivity, not by hashing, so they do not appear. -/
-def domainPreHashPreimages (p₁ p₂ : DomainParams) : List ByteArray :=
-  [ p₁.name, p₂.name
-  , p₁.version, p₂.version
-  , p₁.verifyingContract, p₂.verifyingContract ]
-
-/-- Auxiliary: `domainPreHash` is injective on `DomainParams`
-    under collision-free hashing of the variable-width fields.
-
-    The `chainId` and `rollupId` fields require additional
-    bounded-input hypotheses (since `encodeUint256BE` is only
-    injective for inputs `< 2^256`), which we supply as side
-    conditions.  Real-world `chainId`s and `rollupId`s fit in
-    `uint64` (well below the bound). -/
-theorem domainPreHash_injective
-    (hH : Hash32 H) (p₁ p₂ : DomainParams)
-    (hcf : CollisionFreeOn (domainPreHashPreimages p₁ p₂) H)
-    (hcb₁ : p₁.chainId < 256 ^ 32) (hcb₂ : p₂.chainId < 256 ^ 32)
-    (hrb₁ : p₁.rollupId < 256 ^ 32) (hrb₂ : p₂.rollupId < 256 ^ 32)
-    (h : domainPreHash H p₁ = domainPreHash H p₂) :
-    p₁ = p₂ := by
-  unfold domainPreHash at h
-  -- The concatenation tree is left-associative.  We peel off fields
-  -- right-to-left at fixed 32-byte boundaries, producing one field
-  -- equality per peel.  Each `byteArray_append_inj_of_size_left`
-  -- call discharges the `.size` equality with a chain of
-  -- `ByteArray.size_append` rewrites + the per-field size lemmas.
-  -- 1) Peel verifyingContract:
-  have h_size₅ :
-      (eip712DomainTypeHash H ++ H p₁.name ++ H p₁.version ++
-          encodeUint256BE p₁.chainId ++ encodeUint256BE p₁.rollupId).size =
-      (eip712DomainTypeHash H ++ H p₂.name ++ H p₂.version ++
-          encodeUint256BE p₂.chainId ++ encodeUint256BE p₂.rollupId).size := by
-    simp only [ByteArray.size_append, eip712DomainTypeHash_size hH,
-      hH _, encodeUint256BE_size]
-  obtain ⟨h_left₅, h_vc⟩ :=
-    byteArray_append_inj_of_size_left _ _ _ _ h h_size₅
-  have hvc : p₁.verifyingContract = p₂.verifyingContract :=
-    hcf.apply (by simp [domainPreHashPreimages])
-      (by simp [domainPreHashPreimages]) h_vc
-  -- 2) Peel rollupId:
-  have h_size₄ :
-      (eip712DomainTypeHash H ++ H p₁.name ++ H p₁.version ++
-          encodeUint256BE p₁.chainId).size =
-      (eip712DomainTypeHash H ++ H p₂.name ++ H p₂.version ++
-          encodeUint256BE p₂.chainId).size := by
-    simp only [ByteArray.size_append, eip712DomainTypeHash_size hH,
-      hH _, encodeUint256BE_size]
-  obtain ⟨h_left₄, h_rid⟩ :=
-    byteArray_append_inj_of_size_left _ _ _ _ h_left₅ h_size₄
-  have hrid : p₁.rollupId = p₂.rollupId :=
-    encodeUint256BE_injective _ _ hrb₁ hrb₂ h_rid
-  -- 3) Peel chainId:
-  have h_size₃ :
-      (eip712DomainTypeHash H ++ H p₁.name ++ H p₁.version).size =
-      (eip712DomainTypeHash H ++ H p₂.name ++ H p₂.version).size := by
-    simp only [ByteArray.size_append, eip712DomainTypeHash_size hH,
-      hH _]
-  obtain ⟨h_left₃, h_cid⟩ :=
-    byteArray_append_inj_of_size_left _ _ _ _ h_left₄ h_size₃
-  have hcid : p₁.chainId = p₂.chainId :=
-    encodeUint256BE_injective _ _ hcb₁ hcb₂ h_cid
-  -- 4) Peel version:
-  have h_size₂ :
-      (eip712DomainTypeHash H ++ H p₁.name).size =
-      (eip712DomainTypeHash H ++ H p₂.name).size := by
-    simp only [ByteArray.size_append, eip712DomainTypeHash_size hH,
-      hH _]
-  obtain ⟨h_left₂, h_ver⟩ :=
-    byteArray_append_inj_of_size_left _ _ _ _ h_left₃ h_size₂
-  have hver : p₁.version = p₂.version :=
-    hcf.apply (by simp [domainPreHashPreimages])
-      (by simp [domainPreHashPreimages]) h_ver
-  -- 5) Peel name (the only remaining field at the leftmost position):
-  have h_size₁ :
-      (eip712DomainTypeHash H).size = (eip712DomainTypeHash H).size := rfl
-  obtain ⟨_, h_name⟩ :=
-    byteArray_append_inj_of_size_left _ _ _ _ h_left₂ h_size₁
-  have hname : p₁.name = p₂.name :=
-    hcf.apply (by simp [domainPreHashPreimages])
-      (by simp [domainPreHashPreimages]) h_name
-  -- Combine all field equalities into structure equality.
-  cases p₁; cases p₂
-  simp_all
-
-/-- Theorem #25: distinct `DomainParams` produce distinct
-    `eip712DomainSeparator` values, under collision-free hashing
-    plus bounded-input hypotheses on `chainId` and `rollupId`.
-
-    The bounded-input hypothesis is satisfied for every real-world
-    chain (Ethereum mainnet uses chainId = 1; the largest
-    standardised chainId fits in `uint64`).  At the deployment
-    boundary, the runtime adaptor enforces the bound. -/
-theorem eip712DomainSeparator_distinguishes
-    (hH : Hash32 H) (p₁ p₂ : DomainParams)
-    (hcf : CollisionFreeOn
-      (domainPreHash H p₁ :: domainPreHash H p₂ :: domainPreHashPreimages p₁ p₂) H)
-    (hcb₁ : p₁.chainId < 256 ^ 32) (hcb₂ : p₂.chainId < 256 ^ 32)
-    (hrb₁ : p₁.rollupId < 256 ^ 32) (hrb₂ : p₂.rollupId < 256 ^ 32)
-    (h_neq : p₁ ≠ p₂) :
-    eip712DomainSeparator H p₁ ≠ eip712DomainSeparator H p₂ := by
-  intro h_eq
-  apply h_neq
-  unfold eip712DomainSeparator at h_eq
-  have h_pre : domainPreHash H p₁ = domainPreHash H p₂ :=
-    hcf.apply (by simp) (by simp) h_eq
-  exact domainPreHash_injective hH p₁ p₂
-    (hcf.mono (fun _ hx => by simp [hx])) hcb₁ hcb₂ hrb₁ hrb₂ h_pre
 
 end LegalKernel.Bridge

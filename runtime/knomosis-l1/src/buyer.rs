@@ -32,7 +32,7 @@ use knomosis_kernel_process::wire::{MadeRequest, WithdrawalRequest, WithdrawalWo
 use crate::claims::{period_closes, ClaimChain, STAND_BLOCKS};
 use crate::follower::{ActError, FollowError, Host};
 use crate::inbox::{
-    address, address_word, call_data, keccak, number, view, word, Address, Inbox, Word,
+    address_word, amount, call_data, keccak, number, view, word, Address, Inbox, Word,
     CLOSING_BLOCKS, PERIOD_TURNS, TURN_BLOCKS, TURN_SLOTS,
 };
 use crate::rpc::L1Error;
@@ -191,8 +191,7 @@ impl Buyer {
         terms: Vec<Terms>,
         max_base_fee: u64,
     ) -> Result<Self, L1Error> {
-        let bridge = address(view(&inbox.rpc, &inbox.address, "BRIDGE()", &[])?)
-            .ok_or(L1Error::Answer("an inbox's bridge"))?;
+        let bridge = inbox.bridge()?;
         Ok(Self {
             chain: ClaimChain::open(inbox)?,
             bridge,
@@ -486,14 +485,6 @@ impl Session<'_> {
         }
         Ok(true)
     }
-}
-
-/// The amount in a word, if a `u128` holds it.
-fn amount(word: &[u8]) -> Option<u128> {
-    let (high, low) = word.split_at_checked(16)?;
-    high.iter()
-        .all(|byte| *byte == 0)
-        .then(|| low.try_into().ok().map(u128::from_be_bytes))?
 }
 
 /// An amount as a word.

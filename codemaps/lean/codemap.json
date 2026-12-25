@@ -15,11 +15,11 @@
       "**/*.lean"
     ],
     "digest_algorithm": "sha256",
-    "source_digest": "34eabe5df843639aca2a359b72861f88e31b46c6b34b11f17f891b4e7faac2cb"
+    "source_digest": "871839fcdba8f23f65c235051816f33090b94972fef8b0e62fe3c7217ce800d0"
   },
   "summary": {
-    "module_count": 355,
-    "declaration_count": 5772
+    "module_count": 354,
+    "declaration_count": 5724
   },
   "modules": [
     {
@@ -2427,6 +2427,7 @@
             "LedgerAction",
             "PublicKey",
             "Signature",
+            "deploymentId",
             "deposited",
             "expectsNonce",
             "limits",
@@ -2463,6 +2464,7 @@
             "LedgerAction",
             "PublicKey",
             "Signature",
+            "deploymentId",
             "deposited",
             "localPolicyPermits",
             "verify"
@@ -3312,7 +3314,9 @@
           "kind": "def",
           "name": "domainPreimage",
           "line": 215,
-          "called": []
+          "called": [
+            "deploymentId"
+          ]
         },
         {
           "kind": "def",
@@ -3325,6 +3329,7 @@
             "Nonce",
             "SigningInput",
             "action",
+            "deploymentId",
             "domainPreimage",
             "eip712Prefix",
             "limits",
@@ -3363,6 +3368,7 @@
             "Limits",
             "Nonce",
             "action",
+            "deploymentId",
             "domainPreimage",
             "fieldBlobs",
             "limits",
@@ -4032,6 +4038,7 @@
             "PublicKey",
             "Signature",
             "bulkTags",
+            "deploymentId",
             "deposited",
             "verify"
           ]
@@ -4141,6 +4148,7 @@
             "applyActionToBridgeState",
             "apply_admissible_with",
             "bridge",
+            "deploymentId",
             "verify"
           ]
         },
@@ -4817,12 +4825,12 @@
     {
       "module": "LegalKernel.Bridge.Eip712",
       "path": "LegalKernel/Bridge/Eip712.lean",
-      "declaration_count": 26,
+      "declaration_count": 16,
       "declarations": [
         {
           "kind": "namespace",
           "name": "LegalKernel.Bridge",
-          "line": 32,
+          "line": 28,
           "called": [
             "LegalKernel.Runtime"
           ]
@@ -4830,19 +4838,19 @@
         {
           "kind": "def",
           "name": "Hash32",
-          "line": 64,
+          "line": 60,
           "called": []
         },
         {
           "kind": "def",
           "name": "CollisionFreeOn",
-          "line": 72,
+          "line": 68,
           "called": []
         },
         {
           "kind": "theorem",
           "name": "CollisionFreeOn.apply",
-          "line": 76,
+          "line": 72,
           "called": [
             "CollisionFreeOn"
           ]
@@ -4850,7 +4858,7 @@
         {
           "kind": "theorem",
           "name": "CollisionFreeOn.mono",
-          "line": 84,
+          "line": 80,
           "called": [
             "CollisionFreeOn"
           ]
@@ -4858,7 +4866,7 @@
         {
           "kind": "theorem",
           "name": "CollisionFreeOn.append_left",
-          "line": 91,
+          "line": 87,
           "called": [
             "CollisionFreeOn"
           ]
@@ -4866,7 +4874,7 @@
         {
           "kind": "theorem",
           "name": "CollisionFreeOn.append_right",
-          "line": 97,
+          "line": 93,
           "called": [
             "CollisionFreeOn"
           ]
@@ -4874,13 +4882,13 @@
         {
           "kind": "theorem",
           "name": "byteArray_eq_of_data_toList_eq",
-          "line": 109,
+          "line": 105,
           "called": []
         },
         {
           "kind": "theorem",
           "name": "byteArray_append_inj_of_size_left",
-          "line": 122,
+          "line": 118,
           "called": [
             "byteArray_eq_of_data_toList_eq"
           ]
@@ -4888,40 +4896,19 @@
         {
           "kind": "def",
           "name": "eip712Prefix",
-          "line": 140,
+          "line": 136,
           "called": []
         },
         {
           "kind": "theorem",
           "name": "eip712Prefix_size",
-          "line": 144,
+          "line": 140,
           "called": []
-        },
-        {
-          "kind": "def",
-          "name": "eip712DomainTypeString",
-          "line": 156,
-          "called": []
-        },
-        {
-          "kind": "def",
-          "name": "eip712DomainTypeHash",
-          "line": 165,
-          "called": []
-        },
-        {
-          "kind": "theorem",
-          "name": "eip712DomainTypeHash_size",
-          "line": 170,
-          "called": [
-            "Hash32",
-            "eip712DomainTypeHash"
-          ]
         },
         {
           "kind": "def",
           "name": "encodeUint256BE",
-          "line": 182,
+          "line": 151,
           "called": [
             "natToBytesLE"
           ]
@@ -4929,7 +4916,7 @@
         {
           "kind": "theorem",
           "name": "encodeUint256BE_size",
-          "line": 186,
+          "line": 155,
           "called": [
             "encodeUint256BE",
             "natToBytesLE",
@@ -4939,7 +4926,7 @@
         {
           "kind": "theorem",
           "name": "encodeUint256BE_injective",
-          "line": 194,
+          "line": 163,
           "called": [
             "DecodeError",
             "Stream",
@@ -4951,93 +4938,18 @@
         {
           "kind": "theorem",
           "name": "pow_2_64_le_pow_256_32",
-          "line": 224,
+          "line": 193,
           "called": []
         },
         {
           "kind": "theorem",
           "name": "encodeUint256BE_injective_uint64",
-          "line": 234,
+          "line": 202,
           "called": [
+            "LegalKernel.Bridge",
             "encodeUint256BE",
             "encodeUint256BE_injective",
             "pow_2_64_le_pow_256_32"
-          ]
-        },
-        {
-          "kind": "structure",
-          "name": "DomainParams",
-          "line": 246,
-          "called": []
-        },
-        {
-          "kind": "def",
-          "name": "domainPreHash",
-          "line": 265,
-          "called": [
-            "DomainParams",
-            "eip712DomainTypeHash",
-            "encodeUint256BE"
-          ]
-        },
-        {
-          "kind": "def",
-          "name": "eip712DomainSeparator",
-          "line": 275,
-          "called": [
-            "DomainParams",
-            "domainPreHash"
-          ]
-        },
-        {
-          "kind": "theorem",
-          "name": "eip712DomainSeparator_size",
-          "line": 279,
-          "called": [
-            "DomainParams",
-            "Hash32",
-            "eip712DomainSeparator"
-          ]
-        },
-        {
-          "kind": "def",
-          "name": "domainPreHashPreimages",
-          "line": 308,
-          "called": [
-            "DomainParams"
-          ]
-        },
-        {
-          "kind": "theorem",
-          "name": "domainPreHash_injective",
-          "line": 321,
-          "called": [
-            "CollisionFreeOn",
-            "DomainParams",
-            "Hash32",
-            "byteArray_append_inj_of_size_left",
-            "domainPreHash",
-            "domainPreHashPreimages",
-            "eip712DomainTypeHash",
-            "eip712DomainTypeHash_size",
-            "encodeUint256BE",
-            "encodeUint256BE_injective",
-            "encodeUint256BE_size"
-          ]
-        },
-        {
-          "kind": "theorem",
-          "name": "eip712DomainSeparator_distinguishes",
-          "line": 400,
-          "called": [
-            "CollisionFreeOn",
-            "DomainParams",
-            "Hash32",
-            "LegalKernel.Bridge",
-            "domainPreHash",
-            "domainPreHashPreimages",
-            "domainPreHash_injective",
-            "eip712DomainSeparator"
           ]
         }
       ]
@@ -11617,6 +11529,7 @@
             "PublicKey",
             "Signature",
             "SignedAction",
+            "deploymentId",
             "expandProjection",
             "expectsNonce",
             "projectSigned",
@@ -13180,6 +13093,7 @@
             "PublicKey",
             "Signature",
             "apply_bridge_admissible_with",
+            "deploymentId",
             "refl",
             "step",
             "verify"
@@ -13216,6 +13130,7 @@
             "PublicKey",
             "Signature",
             "apply_bridge_admissible_with",
+            "deploymentId",
             "refl",
             "step",
             "verify"
@@ -13523,25 +13438,25 @@
         {
           "kind": "def",
           "name": "natCellValue",
-          "line": 68,
+          "line": 67,
           "called": []
         },
         {
           "kind": "def",
           "name": "keyCellValue",
-          "line": 75,
+          "line": 74,
           "called": []
         },
         {
           "kind": "def",
           "name": "policyCellValue",
-          "line": 79,
+          "line": 78,
           "called": []
         },
         {
           "kind": "def",
           "name": "depositCellValue",
-          "line": 83,
+          "line": 82,
           "called": [
             "Bridge.DepositRecord.encode"
           ]
@@ -13549,7 +13464,7 @@
         {
           "kind": "def",
           "name": "withdrawalCellValue",
-          "line": 87,
+          "line": 86,
           "called": [
             "Bridge.PendingWithdrawal.encode"
           ]
@@ -13557,7 +13472,7 @@
         {
           "kind": "theorem",
           "name": "getCellValue_balance",
-          "line": 97,
+          "line": 96,
           "called": [
             "ActorId",
             "ExtendedState",
@@ -13570,7 +13485,7 @@
         {
           "kind": "theorem",
           "name": "getCellValue_nonce",
-          "line": 101,
+          "line": 100,
           "called": [
             "ActorId",
             "ExtendedState",
@@ -13581,7 +13496,7 @@
         {
           "kind": "theorem",
           "name": "getCellValue_registry",
-          "line": 105,
+          "line": 104,
           "called": [
             "ActorId",
             "ExtendedState",
@@ -13592,7 +13507,7 @@
         {
           "kind": "theorem",
           "name": "getCellValue_localPolicy",
-          "line": 113,
+          "line": 112,
           "called": [
             "ActorId",
             "ExtendedState",
@@ -13603,7 +13518,7 @@
         {
           "kind": "theorem",
           "name": "getCellValue_bridgeNextWdId",
-          "line": 121,
+          "line": 120,
           "called": [
             "ExtendedState",
             "getCellValue",
@@ -13613,7 +13528,7 @@
         {
           "kind": "theorem",
           "name": "getCellValue_budget",
-          "line": 125,
+          "line": 124,
           "called": [
             "ActorId",
             "ExtendedState",
@@ -13624,7 +13539,7 @@
         {
           "kind": "theorem",
           "name": "getCellValue_bridgeConsumed",
-          "line": 132,
+          "line": 131,
           "called": [
             "DepositId",
             "ExtendedState",
@@ -13635,7 +13550,7 @@
         {
           "kind": "theorem",
           "name": "getCellValue_bridgePending",
-          "line": 143,
+          "line": 142,
           "called": [
             "ExtendedState",
             "WithdrawalId",
@@ -13646,7 +13561,7 @@
         {
           "kind": "inductive",
           "name": "CellDatum",
-          "line": 156,
+          "line": 155,
           "called": [
             "Choice",
             "Proposal",
@@ -13662,7 +13577,7 @@
         {
           "kind": "def",
           "name": "CellDatum.value",
-          "line": 179,
+          "line": 178,
           "called": [
             "CellDatum",
             "amountCellValue",
@@ -13683,7 +13598,7 @@
         {
           "kind": "def",
           "name": "cellDatum",
-          "line": 192,
+          "line": 191,
           "called": [
             "CellDatum",
             "CellTag",
@@ -13699,7 +13614,7 @@
         {
           "kind": "theorem",
           "name": "getCellValue_eq_value",
-          "line": 207,
+          "line": 206,
           "called": [
             "CellTag",
             "ExtendedState",
@@ -13714,7 +13629,7 @@
         {
           "kind": "abbrev",
           "name": "CellValueReader",
-          "line": 224,
+          "line": 223,
           "called": [
             "CellTag"
           ]
@@ -13722,7 +13637,7 @@
         {
           "kind": "theorem",
           "name": "getElem?_writeEntry_ne",
-          "line": 234,
+          "line": 233,
           "called": [
             "Encodable",
             "writeEntry"
@@ -13731,7 +13646,7 @@
         {
           "kind": "theorem",
           "name": "cellDatum_setCell_ne",
-          "line": 257,
+          "line": 256,
           "called": [
             "CellTag",
             "CellTag.kindIndex",
@@ -13746,7 +13661,7 @@
         {
           "kind": "theorem",
           "name": "getCellValue_setCell_ne",
-          "line": 339,
+          "line": 338,
           "called": [
             "CellTag",
             "ExtendedState",
@@ -17210,6 +17125,7 @@
             "Signature",
             "apply_admissible_with_eq_kernelCoreApply",
             "apply_bridge_admissible_with",
+            "deploymentId",
             "productionApply",
             "verify"
           ]
@@ -29205,6 +29121,7 @@
           "line": 37,
           "called": [
             "RuntimeConfig",
+            "deploymentId",
             "empty",
             "policy",
             "verify"
@@ -30403,6 +30320,7 @@
           "line": 684,
           "called": [
             "RuntimeConfig",
+            "deploymentId",
             "policy",
             "slot_step_total",
             "verify"
@@ -31362,6 +31280,7 @@
           "name": "denyAllCfg",
           "line": 296,
           "called": [
+            "deploymentId",
             "policy",
             "verify"
           ]
@@ -31429,6 +31348,7 @@
           "name": "binaryCfg",
           "line": 337,
           "called": [
+            "deploymentId",
             "policy",
             "verify"
           ]
@@ -32042,6 +31962,7 @@
           "called": [
             "AuthorityPolicy.unrestricted",
             "acceptAll",
+            "deploymentId",
             "policy",
             "verify"
           ]
@@ -33156,7 +33077,8 @@
           "called": [
             "ActorId",
             "Signature",
-            "Snapshot"
+            "Snapshot",
+            "deploymentId"
           ]
         },
         {
@@ -33174,7 +33096,8 @@
             "Snapshot.encode",
             "Stream",
             "cbeTagBytes",
-            "cborHeadEncode"
+            "cborHeadEncode",
+            "deploymentId"
           ]
         },
         {
@@ -33264,6 +33187,7 @@
             "RuntimeState",
             "attestorRegistry",
             "bootstrapFromSnapshotWith",
+            "deploymentId",
             "policy",
             "verify",
             "verifyAttestationWith"
@@ -33285,6 +33209,7 @@
             "Verify",
             "attestorRegistry",
             "bootstrapFromAttestedSnapshotWith",
+            "deploymentId",
             "policy"
           ]
         }
@@ -35300,7 +35225,7 @@
     {
       "module": "LegalKernel.Runtime.HexFormat",
       "path": "LegalKernel/Runtime/HexFormat.lean",
-      "declaration_count": 5,
+      "declaration_count": 6,
       "declarations": [
         {
           "kind": "namespace",
@@ -35333,8 +35258,17 @@
           "name": "decodeHex",
           "line": 47,
           "called": [
-            "LegalKernel.Runtime.HexFormat",
             "decodeDigits"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "decodeHexArg",
+          "line": 51,
+          "called": [
+            "LegalKernel.Runtime.HexFormat",
+            "decodeDigits",
+            "digits"
           ]
         }
       ]
@@ -36376,6 +36310,7 @@
           "called": [
             "RuntimeConfig",
             "Verify",
+            "deploymentId",
             "policy",
             "verify"
           ]
@@ -36960,6 +36895,7 @@
             "CommittedState",
             "ContentHash",
             "SlotRates",
+            "deploymentId",
             "next",
             "policy",
             "rates"
@@ -36974,6 +36910,7 @@
             "RuntimeConfig",
             "RuntimeState",
             "Signature",
+            "deploymentId",
             "policy",
             "verify"
           ]
@@ -37044,6 +36981,7 @@
             "Signature",
             "SignedAction",
             "acceptedEntry",
+            "deploymentId",
             "entry",
             "extractEvents",
             "next",
@@ -37104,6 +37042,7 @@
             "PublicKey",
             "RuntimeState",
             "Signature",
+            "deploymentId",
             "entries",
             "genesis",
             "loadAndTruncate",
@@ -37128,6 +37067,7 @@
             "RuntimeState",
             "Verify",
             "bootstrapWith",
+            "deploymentId",
             "genesis",
             "policy"
           ]
@@ -37145,6 +37085,7 @@
             "RuntimeState",
             "Signature",
             "Snapshot",
+            "deploymentId",
             "entries",
             "loadAndTruncate",
             "next",
@@ -37170,6 +37111,7 @@
             "Snapshot",
             "Verify",
             "bootstrapFromSnapshotWith",
+            "deploymentId",
             "policy"
           ]
         },
@@ -38134,6 +38076,7 @@
             "ReplayError",
             "Signature",
             "chainBroken",
+            "deploymentId",
             "next",
             "policy",
             "runtimeStep",
@@ -38426,6 +38369,7 @@
             "Verify",
             "attestorPk",
             "cfg",
+            "deploymentId",
             "entries",
             "loadAttestedSnapshot",
             "loadSnapshot",
@@ -38453,7 +38397,8 @@
           "name": "GlobalFlags",
           "line": 228,
           "called": [
-            "PublicKey"
+            "PublicKey",
+            "deploymentId"
           ]
         },
         {
@@ -38472,7 +38417,8 @@
             "GlobalFlags",
             "GlobalFlags.withError",
             "LegalKernel.Runtime.ReplayCli",
-            "decodeHex"
+            "decodeHexArg",
+            "deploymentId"
           ]
         }
       ]
@@ -38942,6 +38888,7 @@
             "RuntimeState",
             "Server",
             "cfg",
+            "deploymentId",
             "entries",
             "genesis",
             "interval",
@@ -39493,6 +39440,7 @@
             "AuthorityPolicy",
             "PublicKey",
             "Signature",
+            "deploymentId",
             "policy",
             "verify"
           ]
@@ -42278,7 +42226,9 @@
           "kind": "structure",
           "name": "Entry",
           "line": 55,
-          "called": []
+          "called": [
+            "deploymentId"
+          ]
         },
         {
           "kind": "def",
@@ -42319,7 +42269,8 @@
           "name": "cornerEntries",
           "line": 91,
           "called": [
-            "Entry"
+            "Entry",
+            "deploymentId"
           ]
         },
         {
@@ -42329,6 +42280,7 @@
           "called": [
             "Entry",
             "Gen",
+            "deploymentId",
             "genNat"
           ]
         },
@@ -42339,6 +42291,7 @@
           "called": [
             "Entry",
             "cornerEntries",
+            "deploymentId",
             "genEntry",
             "seed"
           ]
@@ -42440,7 +42393,9 @@
           "kind": "structure",
           "name": "Entry",
           "line": 102,
-          "called": []
+          "called": [
+            "deploymentId"
+          ]
         },
         {
           "kind": "def",
@@ -42467,6 +42422,7 @@
           "line": 145,
           "called": [
             "concatBytes",
+            "deploymentId",
             "encodeAddressLeftPadded",
             "encodeUint256BE"
           ]
@@ -42476,6 +42432,7 @@
           "name": "computeReceiptHash",
           "line": 158,
           "called": [
+            "deploymentId",
             "hashBytes",
             "receiptPreimage"
           ]
@@ -42523,6 +42480,7 @@
             "Entry",
             "computeDeploymentId",
             "computeReceiptHash",
+            "deploymentId",
             "hash",
             "projectDepositId"
           ]
@@ -42727,7 +42685,7 @@
         {
           "kind": "def",
           "name": "realVectors",
-          "line": 127,
+          "line": 126,
           "called": [
             "Outcome",
             "malformed"
@@ -42736,7 +42694,7 @@
         {
           "kind": "def",
           "name": "mkRealEntry",
-          "line": 153,
+          "line": 152,
           "called": [
             "Entry",
             "Outcome",
@@ -42746,7 +42704,7 @@
         {
           "kind": "def",
           "name": "allEntries",
-          "line": 164,
+          "line": 163,
           "called": [
             "Entry",
             "mkRealEntry"
@@ -42755,7 +42713,7 @@
         {
           "kind": "def",
           "name": "Entry.toJson",
-          "line": 169,
+          "line": 168,
           "called": [
             "Entry",
             "Json",
@@ -42765,7 +42723,7 @@
         {
           "kind": "def",
           "name": "entriesToJson",
-          "line": 179,
+          "line": 178,
           "called": [
             "Entry",
             "Entry.toJson",
@@ -42775,7 +42733,7 @@
         {
           "kind": "def",
           "name": "buildFixture",
-          "line": 185,
+          "line": 184,
           "called": [
             "Json",
             "allEntries",
@@ -42787,13 +42745,13 @@
         {
           "kind": "def",
           "name": "fixtureName",
-          "line": 202,
+          "line": 201,
           "called": []
         },
         {
           "kind": "def",
           "name": "tests",
-          "line": 208,
+          "line": 207,
           "called": [
             "EcdsaVerify",
             "LegalKernel.Test.Bridge.CrossCheck",
@@ -44016,311 +43974,6 @@
       ]
     },
     {
-      "module": "LegalKernel.Test.Bridge.CrossCheck.MigrationAttestation",
-      "path": "LegalKernel/Test/Bridge/CrossCheck/MigrationAttestation.lean",
-      "declaration_count": 29,
-      "declarations": [
-        {
-          "kind": "namespace",
-          "name": "LegalKernel.Test.Bridge.CrossCheck",
-          "line": 53,
-          "called": [
-            "LegalKernel",
-            "LegalKernel.Bridge",
-            "LegalKernel.Runtime",
-            "LegalKernel.Test"
-          ]
-        },
-        {
-          "kind": "namespace",
-          "name": "MigrationAttestation",
-          "line": 61,
-          "called": []
-        },
-        {
-          "kind": "def",
-          "name": "minGraceWindowBlocks",
-          "line": 66,
-          "called": []
-        },
-        {
-          "kind": "def",
-          "name": "migrationDomainName",
-          "line": 72,
-          "called": []
-        },
-        {
-          "kind": "def",
-          "name": "migrationDomainVersion",
-          "line": 75,
-          "called": []
-        },
-        {
-          "kind": "def",
-          "name": "knomosisMigrationTypeString",
-          "line": 88,
-          "called": []
-        },
-        {
-          "kind": "inductive",
-          "name": "Direction",
-          "line": 95,
-          "called": []
-        },
-        {
-          "kind": "inductive",
-          "name": "ExpectedOutcome",
-          "line": 104,
-          "called": [
-            "accepted"
-          ]
-        },
-        {
-          "kind": "def",
-          "name": "ExpectedOutcome.toString",
-          "line": 114,
-          "called": [
-            "ExpectedOutcome",
-            "accepted"
-          ]
-        },
-        {
-          "kind": "structure",
-          "name": "Entry",
-          "line": 120,
-          "called": [
-            "Direction",
-            "ExpectedOutcome"
-          ]
-        },
-        {
-          "kind": "def",
-          "name": "migrationTypeHash",
-          "line": 173,
-          "called": [
-            "hashBytes"
-          ]
-        },
-        {
-          "kind": "def",
-          "name": "encodeUint256BE",
-          "line": 180,
-          "called": []
-        },
-        {
-          "kind": "def",
-          "name": "concatBytes",
-          "line": 184,
-          "called": []
-        },
-        {
-          "kind": "def",
-          "name": "migrationStructHash",
-          "line": 189,
-          "called": [
-            "concatBytes",
-            "encodeUint256BE",
-            "hashBytes",
-            "migrationTypeHash"
-          ]
-        },
-        {
-          "kind": "def",
-          "name": "eip712Prefix",
-          "line": 202,
-          "called": []
-        },
-        {
-          "kind": "def",
-          "name": "computeDigest",
-          "line": 208,
-          "called": [
-            "concatBytes",
-            "eip712Prefix",
-            "hashBytes"
-          ]
-        },
-        {
-          "kind": "def",
-          "name": "migrationDomainSeparator",
-          "line": 217,
-          "called": [
-            "hashBytes"
-          ]
-        },
-        {
-          "kind": "def",
-          "name": "genBytes",
-          "line": 230,
-          "called": [
-            "Gen",
-            "GenState",
-            "genUInt8"
-          ]
-        },
-        {
-          "kind": "def",
-          "name": "mkEntry",
-          "line": 244,
-          "called": [
-            "Direction",
-            "Entry",
-            "ExpectedOutcome",
-            "computeDigest",
-            "migrationDomainSeparator",
-            "migrationStructHash"
-          ]
-        },
-        {
-          "kind": "def",
-          "name": "genHappyEntry",
-          "line": 271,
-          "called": [
-            "Entry",
-            "Gen",
-            "accepted",
-            "genBytes",
-            "genNat",
-            "genUInt64Wide",
-            "minGraceWindowBlocks",
-            "mkEntry"
-          ]
-        },
-        {
-          "kind": "def",
-          "name": "genHappyEntries",
-          "line": 296,
-          "called": [
-            "Entry",
-            "Gen",
-            "GenState",
-            "entries",
-            "genHappyEntry"
-          ]
-        },
-        {
-          "kind": "def",
-          "name": "boundaryEntries",
-          "line": 308,
-          "called": [
-            "Entry",
-            "ExpectedOutcome",
-            "Gen",
-            "GenState",
-            "accepted",
-            "entries",
-            "genBytes",
-            "minGraceWindowBlocks",
-            "mkEntry"
-          ]
-        },
-        {
-          "kind": "def",
-          "name": "crossReplayEntries",
-          "line": 345,
-          "called": [
-            "Entry",
-            "Gen",
-            "GenState",
-            "accepted",
-            "entries",
-            "genBytes",
-            "minGraceWindowBlocks",
-            "mkEntry"
-          ]
-        },
-        {
-          "kind": "def",
-          "name": "auditDirectionEntries",
-          "line": 369,
-          "called": [
-            "Direction",
-            "Entry",
-            "ExpectedOutcome",
-            "Gen",
-            "GenState",
-            "accepted",
-            "entries",
-            "genBytes",
-            "minGraceWindowBlocks",
-            "mkEntry"
-          ]
-        },
-        {
-          "kind": "def",
-          "name": "Direction.toString",
-          "line": 401,
-          "called": [
-            "Direction"
-          ]
-        },
-        {
-          "kind": "def",
-          "name": "Entry.toJson",
-          "line": 406,
-          "called": [
-            "Entry",
-            "Json",
-            "hexFromBytes"
-          ]
-        },
-        {
-          "kind": "def",
-          "name": "buildFixture",
-          "line": 427,
-          "called": [
-            "Entry.toJson",
-            "Json",
-            "allEntries",
-            "auditDirectionEntries",
-            "boundaryEntries",
-            "crossReplayEntries",
-            "genHappyEntries",
-            "hashImplementationIdentifier",
-            "isKeccak256Linked",
-            "knomosisMigrationTypeString",
-            "migrationDomainName",
-            "migrationDomainVersion",
-            "minGraceWindowBlocks",
-            "seed"
-          ]
-        },
-        {
-          "kind": "def",
-          "name": "fixtureName",
-          "line": 456,
-          "called": []
-        },
-        {
-          "kind": "def",
-          "name": "tests",
-          "line": 463,
-          "called": [
-            "LegalKernel.Test.Bridge.CrossCheck",
-            "MigrationAttestation",
-            "TestCase",
-            "accepted",
-            "auditDirectionEntries",
-            "boundaryEntries",
-            "buildFixture",
-            "computeDigest",
-            "crossReplayEntries",
-            "encode",
-            "fixtureName",
-            "genHappyEntries",
-            "isKeccak256Linked",
-            "knomosisMigrationTypeString",
-            "migrationDomainSeparator",
-            "migrationStructHash",
-            "readSeed",
-            "seed",
-            "skipWithReason",
-            "writeHashDependentFixture"
-          ]
-        }
-      ]
-    },
-    {
       "module": "LegalKernel.Test.Bridge.CrossCheck.MultiProof",
       "path": "LegalKernel/Test/Bridge/CrossCheck/MultiProof.lean",
       "declaration_count": 18,
@@ -45051,6 +44704,7 @@
             "Action",
             "Json",
             "SignedAction",
+            "deploymentId",
             "hexFromBytes"
           ]
         },
@@ -45063,6 +44717,7 @@
             "Json",
             "Limits",
             "action",
+            "deploymentId",
             "fixtureDeploymentId",
             "fixtureSig",
             "lastTurn",
@@ -45089,6 +44744,7 @@
           "called": [
             "Json",
             "burn",
+            "deploymentId",
             "deposit",
             "depositWithFee",
             "distributeOthers",
@@ -45134,6 +44790,7 @@
           "line": 163,
           "called": [
             "Json",
+            "deploymentId",
             "handWritten",
             "mkRow"
           ]
@@ -45803,7 +45460,7 @@
     {
       "module": "LegalKernel.Test.Bridge.Eip712",
       "path": "LegalKernel/Test/Bridge/Eip712.lean",
-      "declaration_count": 25,
+      "declaration_count": 13,
       "declarations": [
         {
           "kind": "namespace",
@@ -45824,25 +45481,8 @@
         },
         {
           "kind": "def",
-          "name": "testDomain",
-          "line": 31,
-          "called": [
-            "DomainParams"
-          ]
-        },
-        {
-          "kind": "def",
-          "name": "altDomain",
-          "line": 44,
-          "called": [
-            "DomainParams",
-            "testDomain"
-          ]
-        },
-        {
-          "kind": "def",
           "name": "prefixIsTwoBytes",
-          "line": 50,
+          "line": 31,
           "called": [
             "TestCase",
             "assertEq"
@@ -45851,7 +45491,7 @@
         {
           "kind": "def",
           "name": "prefixFirstByte",
-          "line": 56,
+          "line": 37,
           "called": [
             "TestCase",
             "assertEq"
@@ -45860,7 +45500,7 @@
         {
           "kind": "def",
           "name": "prefixSecondByte",
-          "line": 65,
+          "line": 46,
           "called": [
             "TestCase",
             "assertEq"
@@ -45868,86 +45508,8 @@
         },
         {
           "kind": "def",
-          "name": "domainTypeStringExact",
-          "line": 85,
-          "called": [
-            "TestCase",
-            "assertEq",
-            "eip712DomainTypeString"
-          ]
-        },
-        {
-          "kind": "def",
-          "name": "domainTypeStringContractIsBytes",
-          "line": 94,
-          "called": [
-            "TestCase",
-            "assertEq",
-            "eip712DomainTypeString"
-          ]
-        },
-        {
-          "kind": "def",
-          "name": "domainSeparatorSize",
-          "line": 106,
-          "called": [
-            "TestCase",
-            "assertEq",
-            "eip712DomainSeparator",
-            "hashBytes",
-            "testDomain"
-          ]
-        },
-        {
-          "kind": "def",
-          "name": "domainPreHashSize",
-          "line": 113,
-          "called": [
-            "TestCase",
-            "assertEq",
-            "domainPreHash",
-            "hashBytes",
-            "testDomain"
-          ]
-        },
-        {
-          "kind": "def",
-          "name": "domainTypeHashSize",
-          "line": 120,
-          "called": [
-            "TestCase",
-            "assertEq",
-            "eip712DomainTypeHash",
-            "hashBytes"
-          ]
-        },
-        {
-          "kind": "def",
-          "name": "dsDeterministic",
-          "line": 128,
-          "called": [
-            "TestCase",
-            "eip712DomainSeparator",
-            "hashBytes",
-            "testDomain"
-          ]
-        },
-        {
-          "kind": "def",
-          "name": "crossDomainsDistinguishable",
-          "line": 143,
-          "called": [
-            "TestCase",
-            "altDomain",
-            "eip712DomainSeparator",
-            "hashBytes",
-            "testDomain"
-          ]
-        },
-        {
-          "kind": "def",
           "name": "encodeUintSize",
-          "line": 157,
+          "line": 57,
           "called": [
             "TestCase",
             "assertEq",
@@ -45957,7 +45519,7 @@
         {
           "kind": "def",
           "name": "encodeUintZero",
-          "line": 166,
+          "line": 66,
           "called": [
             "TestCase",
             "encodeUint256BE"
@@ -45966,7 +45528,7 @@
         {
           "kind": "def",
           "name": "encodeUintOne",
-          "line": 181,
+          "line": 81,
           "called": [
             "TestCase",
             "assertEq",
@@ -45976,7 +45538,7 @@
         {
           "kind": "def",
           "name": "encodeUintInjectiveValueLevel",
-          "line": 199,
+          "line": 99,
           "called": [
             "TestCase",
             "encodeUint256BE"
@@ -45984,37 +45546,8 @@
         },
         {
           "kind": "def",
-          "name": "dsDistinguishesAPI",
-          "line": 209,
-          "called": [
-            "CollisionFreeOn",
-            "DomainParams",
-            "Hash32",
-            "TestCase",
-            "domainPreHash",
-            "domainPreHashPreimages",
-            "eip712DomainSeparator",
-            "eip712DomainSeparator_distinguishes"
-          ]
-        },
-        {
-          "kind": "def",
-          "name": "domainPreHashInjectiveAPI",
-          "line": 227,
-          "called": [
-            "CollisionFreeOn",
-            "DomainParams",
-            "Hash32",
-            "TestCase",
-            "domainPreHash",
-            "domainPreHashPreimages",
-            "domainPreHash_injective"
-          ]
-        },
-        {
-          "kind": "def",
           "name": "encodeUintInjectiveAPI",
-          "line": 242,
+          "line": 109,
           "called": [
             "TestCase",
             "encodeUint256BE",
@@ -46024,7 +45557,7 @@
         {
           "kind": "def",
           "name": "encodeUintSizeAPI",
-          "line": 253,
+          "line": 120,
           "called": [
             "TestCase",
             "encodeUint256BE",
@@ -46034,7 +45567,7 @@
         {
           "kind": "def",
           "name": "prefixSizeAPI",
-          "line": 262,
+          "line": 129,
           "called": [
             "TestCase",
             "eip712Prefix_size"
@@ -46042,34 +45575,12 @@
         },
         {
           "kind": "def",
-          "name": "dsSizeAPI",
-          "line": 270,
-          "called": [
-            "DomainParams",
-            "Hash32",
-            "TestCase",
-            "eip712DomainSeparator",
-            "eip712DomainSeparator_size"
-          ]
-        },
-        {
-          "kind": "def",
           "name": "tests",
-          "line": 279,
+          "line": 137,
           "called": [
             "Eip712Tests",
             "LegalKernel.Test.Bridge",
             "TestCase",
-            "crossDomainsDistinguishable",
-            "domainPreHashInjectiveAPI",
-            "domainPreHashSize",
-            "domainSeparatorSize",
-            "domainTypeHashSize",
-            "domainTypeStringContractIsBytes",
-            "domainTypeStringExact",
-            "dsDeterministic",
-            "dsDistinguishesAPI",
-            "dsSizeAPI",
             "encodeUintInjectiveAPI",
             "encodeUintInjectiveValueLevel",
             "encodeUintOne",
@@ -46850,6 +46361,7 @@
           "line": 88,
           "called": [
             "RuntimeConfig",
+            "deploymentId",
             "mockVerify",
             "policy",
             "verify"
@@ -48382,6 +47894,7 @@
             "blobDecode",
             "blobDecode_blobEncode",
             "blobEncode",
+            "deploymentId",
             "elementsPerSlot",
             "empty",
             "expandProjection",
@@ -52773,6 +52286,7 @@
           "line": 37,
           "called": [
             "RuntimeConfig",
+            "deploymentId",
             "genDeploymentId",
             "mockVerify",
             "policy",
@@ -53270,6 +52784,7 @@
             "bytes",
             "charge",
             "commitExtendedState",
+            "deploymentId",
             "deposit",
             "depositWithFee",
             "distributeOthers",
@@ -54290,6 +53805,7 @@
           "called": [
             "GenCase",
             "RuntimeConfig",
+            "deploymentId",
             "genDeploymentId",
             "mockVerify",
             "policy",
@@ -55664,6 +55180,7 @@
           "line": 73,
           "called": [
             "RuntimeConfig",
+            "deploymentId",
             "genDeploymentId",
             "policy",
             "verify"
@@ -56959,6 +56476,7 @@
             "attestorActor",
             "attestorPk",
             "cliDeploymentId",
+            "deploymentId",
             "genesisSnap",
             "mockSign"
           ]
@@ -57075,7 +56593,8 @@
             "KeyRegistry",
             "RuntimeState",
             "TestCase",
-            "bootstrapFromAttestedSnapshot"
+            "bootstrapFromAttestedSnapshot",
+            "deploymentId"
           ]
         },
         {
@@ -57137,6 +56656,7 @@
             "ExtendedState.empty",
             "TestCase",
             "bootstrap",
+            "deploymentId",
             "deploymentId1",
             "deploymentId2"
           ]
@@ -57174,6 +56694,7 @@
             "assertEq",
             "base",
             "bootstrapWith",
+            "deploymentId",
             "deploymentId1",
             "deploymentId2",
             "genesis",
@@ -57224,7 +56745,7 @@
     {
       "module": "LegalKernel.Test.Integration.ReplayCliFlags",
       "path": "LegalKernel/Test/Integration/ReplayCliFlags.lean",
-      "declaration_count": 7,
+      "declaration_count": 8,
       "declarations": [
         {
           "kind": "namespace",
@@ -57252,7 +56773,7 @@
         },
         {
           "kind": "def",
-          "name": "parsesWellFormedFlags",
+          "name": "acceptsPrefixedHex",
           "line": 87,
           "called": [
             "TestCase",
@@ -57262,8 +56783,18 @@
         },
         {
           "kind": "def",
+          "name": "parsesWellFormedFlags",
+          "line": 100,
+          "called": [
+            "TestCase",
+            "assertEq",
+            "parseGlobalFlags"
+          ]
+        },
+        {
+          "kind": "def",
           "name": "requireAttestationIsImplemented",
-          "line": 109,
+          "line": 122,
           "called": [
             "PublicKey",
             "TestCase",
@@ -57275,7 +56806,7 @@
         {
           "kind": "def",
           "name": "emptyArgsParseCleanly",
-          "line": 130,
+          "line": 143,
           "called": [
             "TestCase",
             "assertEq",
@@ -57285,7 +56816,7 @@
         {
           "kind": "def",
           "name": "tests",
-          "line": 139,
+          "line": 152,
           "called": [
             "LegalKernel.Test.Integration.ReplayCliFlags",
             "TestCase",
@@ -59301,6 +58832,7 @@
             "attestationSigningInput",
             "attestorId",
             "baseSnap",
+            "deploymentId",
             "mockPubKey",
             "mockSign",
             "testDeploymentId"
@@ -59353,6 +58885,7 @@
             "attestorId",
             "attestorRegistry",
             "baseSnap",
+            "deploymentId",
             "mockVerify",
             "testDeploymentId",
             "verifyAttestationWith"
@@ -59539,6 +59072,7 @@
           "called": [
             "CommittedState.of",
             "RuntimeState",
+            "deploymentId",
             "es0",
             "next",
             "policy",
@@ -59583,6 +59117,7 @@
             "ExtendedState",
             "LedgerAction",
             "ProcessError",
+            "deploymentId",
             "mockVerify",
             "policy",
             "runtimeStep",
@@ -61297,6 +60832,7 @@
             "CommittedState.of",
             "RuntimeState",
             "TestCase",
+            "deploymentId",
             "genesis",
             "next",
             "policy",
@@ -61313,6 +60849,7 @@
             "CommittedState.of",
             "RuntimeState",
             "TestCase",
+            "deploymentId",
             "genesis",
             "next",
             "policy",
@@ -61329,6 +60866,7 @@
             "CommittedState.of",
             "RuntimeState",
             "TestCase",
+            "deploymentId",
             "genesis",
             "next",
             "policy",
@@ -61453,6 +60991,7 @@
             "CommittedState.of",
             "RuntimeState",
             "TestCase",
+            "deploymentId",
             "genesis",
             "next",
             "policy",
@@ -61468,6 +61007,7 @@
           "called": [
             "TestCase",
             "bootstrap",
+            "deploymentId",
             "genesis",
             "policy"
           ]
@@ -61480,6 +61020,7 @@
             "CommittedState.of",
             "RuntimeState",
             "TestCase",
+            "deploymentId",
             "genesis",
             "next",
             "policy",
@@ -61737,6 +61278,7 @@
             "RuntimeState",
             "TestCase",
             "assertEq",
+            "deploymentId",
             "es0",
             "getBalance",
             "mkSignedAction",
@@ -61761,6 +61303,7 @@
             "State",
             "TestCase",
             "base",
+            "deploymentId",
             "emptyState",
             "mkSignedAction",
             "mockPubKey",
@@ -61795,6 +61338,7 @@
             "RuntimeState",
             "TestCase",
             "assertEq",
+            "deploymentId",
             "es0_oneShot",
             "getBalance",
             "mkSignedAction",
@@ -61818,6 +61362,7 @@
             "RuntimeState",
             "TestCase",
             "assertEq",
+            "deploymentId",
             "es0_oneShot",
             "mkSignedAction",
             "mockVerify",
@@ -61840,6 +61385,7 @@
             "RuntimeState",
             "TestCase",
             "assertEq",
+            "deploymentId",
             "es0_oneShot",
             "mkSignedAction",
             "mockVerify",
@@ -61863,6 +61409,7 @@
             "RuntimeState",
             "TestCase",
             "assertEq",
+            "deploymentId",
             "entries",
             "es0",
             "hashEncodable",
@@ -61949,6 +61496,7 @@
           "line": 37,
           "called": [
             "RuntimeConfig",
+            "deploymentId",
             "mockVerify",
             "policy",
             "testDeploymentId",
@@ -62278,6 +61826,7 @@
           "line": 37,
           "called": [
             "RuntimeConfig",
+            "deploymentId",
             "mockVerify",
             "policy",
             "testDeploymentId",
@@ -62438,6 +61987,7 @@
           "line": 37,
           "called": [
             "RuntimeConfig",
+            "deploymentId",
             "policy",
             "sign",
             "testDeploymentId",
@@ -62783,6 +62333,7 @@
             "assert",
             "assertEq",
             "cfg",
+            "deploymentId",
             "es0",
             "interval",
             "openLog",
@@ -63494,6 +63045,7 @@
           "line": 43,
           "called": [
             "RuntimeConfig",
+            "deploymentId",
             "mockVerify",
             "policy",
             "testDeploymentId",
@@ -63538,6 +63090,7 @@
             "assert",
             "assertEq",
             "cfg",
+            "deploymentId",
             "entries",
             "fixtures",
             "genesis",
@@ -63568,6 +63121,7 @@
             "action",
             "assertEq",
             "cfg",
+            "deploymentId",
             "entry",
             "fixtures",
             "forged",
@@ -64188,6 +63742,7 @@
             "AuthorityBinding",
             "InvariantClaim",
             "LawBinding",
+            "deploymentId",
             "resources"
           ]
         },
@@ -64199,6 +63754,7 @@
             "AuthorityBinding",
             "InvariantClaim",
             "LawBinding",
+            "deploymentId",
             "resources"
           ]
         },
@@ -64209,6 +63765,7 @@
           "called": [
             "bytes",
             "claims",
+            "deploymentId",
             "resources"
           ]
         },
@@ -64234,6 +63791,7 @@
           "line": 443,
           "called": [
             "claims",
+            "deploymentId",
             "encodeManifestHashInput",
             "resources"
           ]
@@ -64354,6 +63912,7 @@
             "ParsedDeployment",
             "claims",
             "decodeHex",
+            "deploymentId",
             "encodeManifestHashInput",
             "invariantClaimKindTag",
             "invariantClaimScopeTag",
@@ -64404,6 +63963,7 @@
             "deploymentAuthorityPolicyDefName",
             "deploymentClaimDefName",
             "deploymentDefName",
+            "deploymentId",
             "deploymentIdDefName",
             "deploymentManifestHashDefName",
             "next",
@@ -65612,6 +65172,7 @@
             "Deployment",
             "TestCase",
             "assertEq",
+            "deploymentId",
             "fixtureDeploymentId",
             "resources"
           ]
@@ -67420,6 +66981,7 @@
           "name": "fixtureDeployment",
           "line": 467,
           "called": [
+            "deploymentId",
             "resources"
           ]
         },
@@ -69748,7 +69310,7 @@
     {
       "module": "Main",
       "path": "Main.lean",
-      "declaration_count": 26,
+      "declaration_count": 27,
       "declarations": [
         {
           "kind": "def",
@@ -69856,6 +69418,7 @@
           "called": [
             "LogConfig",
             "cfg",
+            "deploymentId",
             "entries",
             "replayWith",
             "run",
@@ -69870,6 +69433,7 @@
             "LogConfig",
             "bootstrap",
             "cfg",
+            "deploymentId",
             "run"
           ]
         },
@@ -69881,6 +69445,7 @@
             "LogConfig",
             "bootstrap",
             "cfg",
+            "deploymentId",
             "run",
             "saveSnapshot",
             "takeSnapshot"
@@ -69904,6 +69469,7 @@
             "LogConfig",
             "LogQuery",
             "cfg",
+            "deploymentId",
             "entries",
             "genesis",
             "interval",
@@ -69917,6 +69483,7 @@
           "called": [
             "LogConfig",
             "cfg",
+            "deploymentId",
             "run"
           ]
         },
@@ -69949,29 +69516,37 @@
         },
         {
           "kind": "def",
-          "name": "parseGlobalFlags",
-          "line": 415,
+          "name": "deploymentId",
+          "line": 408,
           "called": [
             "GlobalFlags",
-            "decodeHex"
+            "decodeHexArg"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "parseGlobalFlags",
+          "line": 426,
+          "called": [
+            "GlobalFlags"
           ]
         },
         {
           "kind": "def",
           "name": "warnIfNoDeploymentId",
-          "line": 433,
+          "line": 444,
           "called": []
         },
         {
           "kind": "def",
           "name": "logPathOf?",
-          "line": 442,
+          "line": 453,
           "called": []
         },
         {
           "kind": "def",
           "name": "main",
-          "line": 452,
+          "line": 463,
           "called": [
             "cfg",
             "cmdBootstrap",
@@ -70075,7 +69650,7 @@
         {
           "kind": "def",
           "name": "runHashSuites",
-          "line": 210,
+          "line": 209,
           "called": [
             "failed",
             "runAll"
@@ -70084,7 +69659,7 @@
         {
           "kind": "def",
           "name": "report",
-          "line": 246,
+          "line": 243,
           "called": [
             "failed"
           ]
@@ -70092,7 +69667,7 @@
         {
           "kind": "def",
           "name": "runSuites",
-          "line": 256,
+          "line": 253,
           "called": [
             "failed",
             "report",
@@ -70103,7 +69678,7 @@
         {
           "kind": "def",
           "name": "main",
-          "line": 457,
+          "line": 454,
           "called": [
             "corpus",
             "report",

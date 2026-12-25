@@ -171,22 +171,4 @@ log "production-linked verify-check exits 0 (production verifier + functional se
 # ECDSA-signed actions are admitted, then refused with InsufficientBudget.
 # The signed message holds keccak256 digests, so a signature made outside
 # Lean verifies only in a binary that links the production hash as well.
-log "building knomosis with both production adaptors for the over-the-wire test ..."
-KECCAK_TARGET="${ROOT}/runtime/target/keccak-ffi-verify"
-( cd runtime && LEAN_SYSROOT="${LEAN_PREFIX}" CARGO_TARGET_DIR="${KECCAK_TARGET}" \
-    cargo build -p knomosis-hash-keccak256 --features lean-ffi --release )
-KECCAK_A="${KECCAK_TARGET}/release/libknomosis_hash_keccak256.a"
-rm -f "${ROOT}/.lake/build/bin/knomosis" 2>/dev/null || true
-KNOMOSIS_HASH_BACKEND=keccak256 KNOMOSIS_KECCAK_STATICLIB="${KECCAK_A}" \
-    KNOMOSIS_VERIFY_STATICLIB="${VERIFY_A}" lake build knomosis >/dev/null 2>&1
-PRODUCTION_BIN="${ROOT}/runtime/target/knomosis-production-linked"
-cp "${ROOT}/.lake/build/bin/knomosis" "${PRODUCTION_BIN}"
-log "running the over-the-wire Lean budget test against ${PRODUCTION_BIN} ..."
-( cd runtime && KNOMOSIS_PRODUCTION_BINARY="${PRODUCTION_BIN}" KNOMOSIS_REQUIRE_PRODUCTION_BINARY=1 \
-    cargo test -p knomosis-l1 --test production_kernel )
-log "InsufficientBudget is exercised over the wire, by Lean."
-
-# The same binary behind sequencers' seats, on deployed contracts.
-KNOMOSIS_PRODUCTION_BINARY="${PRODUCTION_BIN}" ./scripts/verify_posting.sh
-
 log "PASSED — secp256k1 verifier links; verify-check flips fallback(1) -> production(0)."

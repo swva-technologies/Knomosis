@@ -26,10 +26,9 @@
 > *parametric* economic analysis: that document states the *conditions*;
 > this one says *which knob* and *how to turn it*.
 >
-> **All parameters below are immutable after construction** (changing one
-> requires a full `KnomosisMigration` redeploy).  Size them once,
-> correctly.  Parameter facts verified against the contract source on
-> 2026-06-16.
+> **All parameters below are immutable after construction**, and nobody can
+> change one: another value takes another deployment.  Size them once,
+> correctly.
 
 ---
 
@@ -45,8 +44,7 @@ python3 scripts/economic_simulation.py        # prints the tables and asserts IC
 It models the claims about state roots, and prints what
 false claims cost an attacker and a watcher at a range of gas prices.  Set the bond
 and the highest base fee you allow for in its constants, and confirm that the
-checks still pass before fixing the numbers below.  Record the chosen values
-in the deployment manifest and the `make testnet-acceptance` fixtures.
+checks still pass before fixing the numbers below.
 
 ---
 
@@ -71,42 +69,43 @@ Both must be the L2's own: the hash of the table that `knomosis policy-table`
 prints, and the bridge's `deploymentId`.  `DeploySepolia.s.sol` computes the
 first from the table and reads the second off the bridge.
 
-## 4. KnomosisSequencerStake — the stake behind the first dispute verifier
+`KnomosisSequencerBond` has none: its bond of 4 ETH, the draws and the delays
+are constants.
 
-It says nothing about who may post.  That is `KnomosisSequencerBond`, whose
-bond of 4 ETH, draws and delays are constants.
-
-
-`constructor(bytes32 knomosisVersionTag, address sequencer,
-address disputeVerifier, address bridge, uint256 slashRatioBps,
-uint64 disputeWindowBlocks, address burnAddress)`
-
-| Parameter | Unit | Guidance |
-|-----------|------|----------|
-| `slashRatioBps` | bps | Fraction of the slashed sequencer stake paid to the successful challenger; the remainder burns to `burnAddress`.  Size the challenger share ≥ the challenger's cost .  **Note (audit-21 finding 2.1):** the first upheld dispute consumes 100 % of `totalStaked`; under a multi-concurrent-dispute model, escrow per-dispute portions instead. |
-| `disputeWindowBlocks` | L1 blocks | Window to open a sequencer-stake dispute. |
-| `burnAddress` | address | Sink for the non-challenger slash remainder. |
-
-## 5. KnomosisBridge — custody, fees, TVL, BOLD, AMM
+## 4. KnomosisBridge — custody, limits, fees, BOLD, AMM
 
 `constructor(ConstructorArgs args)` — the economically-load-bearing fields:
 
 | Field | Unit | IC / guard | Guidance |
 |-------|------|-----------|----------|
-| `tvlCap` | wei | §5 (exposure bound) | Global ceiling on bridged value.  Bounds total at-risk capital; start conservative on a young deployment and raise via migration as confidence grows. |
+| `ethLimit`, `boldLimit`, `erc20Limits` | wei, wei per block | §5 (exposure bound) | How much of each asset the bridge may hold: `start` at deployment, `perBlock` more with each block.  Public (`limitOf`), and nobody can move it.  Sized below. |
 | `minFeeBps` / `maxFeeBps` | bps | §5 (user picks fee) | The band within which a depositor **chooses** the pool fee.  The deployer cannot extract via a high default (the *user* picks); a malicious user paying a high fee only gifts the sequencer.  **Constructor guards:** `minFeeBps ≤ maxFeeBps` and `maxFeeBps ≤ MAX_FEE_BPS_CAP (= 5000 bps = 50 %)`.  Size the band to the real L1-cost-recovery range. |
-| `boldTvlCap` | wei | §5 (per-asset bound) | Per-BOLD TVL sub-cap.  **Guard:** `≤ tvlCap` (`BoldTvlCapExceedsGlobal`).  Bounds single-asset (BOLD) exposure; the circuit breaker + Liquity auto-trigger are the dynamic complements. |
 | `ammSeedRatioBps` | bps | §5 | Fraction of each pool-fee deposit routed to AMM liquidity.  **Guard:** `≤ MAX_AMM_SEED_RATIO_BPS`.  `0` disables the AMM (pre-v1.3 behaviour). |
-| `boldCircuitBreaker` | address | §5 | Emergency BOLD-pause role.  Cannot move funds / alter roots / change immutables.  Held by a `KnomosisRoleMultisig` (`KNOMOSIS_BOLD_BREAKER_SIGNERS` / `_THRESHOLD`, floor 2) that may call only `closeBoldCircuit` / `openBoldCircuit` (BF.3, audit-21 B.2). |
-| `boldAdmin` | address | §5 | `setBoldTvlCap` role.  Held by its own `KnomosisRoleMultisig` (`KNOMOSIS_BOLD_ADMIN_SIGNERS` / `_THRESHOLD`) that may call only `setBoldTvlCap`; distinct from `boldCircuitBreaker`. |
-| `ammDisasterRecovery` | address | §5 | The only caller of `emergencyDisableAmm()`.  **Guard:** required non-zero on a *functional* AMM (BOLD-enabled with `ammSeedRatioBps > 0`) — `AmmDisasterRecoveryRequired`; `!= address(this)`.  **Set this to the `KnomosisAmmDisasterRecoveryMultisig` (§6).** |
 
-Wiring/identity fields (`knomosisVersionTag`, `deploymentId`, `attestor`,
-`disputeVerifier`, `sequencerStake`, `migration`, `boldTokenAddress`,
-`erc20ResourceIds`/`erc20TokenAddrs`, and the `disputeWindowBlocks` /
-`maxRedemptionWindowBlocks` / `maxAttestationStaleBlocks` / `cooldownBlocks`
-windows) are correctness/topology parameters — set them per the deployment
-topology in `docs/testnet_readiness.md` §2, not by economic sizing.  The
+**The limits.**  A limit bounds what an unknown fault in a contract can take,
+because nobody can pause the bridge or rescue what is in it.  It refuses
+deposits alone: a withdrawal never asks for it.
+
+* *Each asset for itself.*  A fault in one token, or the fall of its price,
+  has nothing to do with how much of another is held, and an amount of BOLD
+  added to an amount of ETH is no amount of anything.
+* *The start* is what may be lost before the deployment has shown anything.
+  The defaults are 100 ETH and 250,000 BOLD, the same order of value.  Take
+  less where a loss of that size could not be borne.
+* *The slope* is a tenth of the start a day (over 7,200 blocks: 1,388,888 gwei
+  of ETH, and 3.47 BOLD, a block).  A withdrawal waits seven days for its
+  claim to settle.  In that time the limit grows by 0.7 of the start, so
+  whoever decides that too much is at risk is out before it has doubled.  It
+  is twice the start after ten days, and ten times after ninety.
+* *No last limit.*  A ceiling that nobody can move would need a new
+  deployment and an exit of everybody just when the ledger has shown that it
+  holds.  Both fields have 128 bits, so that no limit reaches 2^192 before
+  block 2^63, which keeps every sum of deposits inside what the ledger can
+  credit.
+
+The others (`knomosisVersionTag`, `inbox`, `boldTokenAddress`,
+`erc20ResourceIds`/`erc20TokenAddrs`) say what the bridge is wired to and
+are not sized.  The
 `boldTokenAddress` is **chain-conditional** (a Genesis-Plan §13.6 amendment):
 on **mainnet** (chainid 1) it must be `address(0)` (BOLD opt-out) or the
 canonical `BOLD_TOKEN_ADDRESS` pin — the mainnet authenticity guard is
@@ -115,30 +114,23 @@ devnet) it may be `address(0)` **or** an operator-supplied chain-native BOLD
 token, authenticated by the retained code-presence + `symbol() == "BOLD"`
 cross-check (there is no canonical mainnet BOLD to pin off-chain).  The
 effective token is exposed by the bridge's `boldToken()` immutable and every
-runtime BOLD path resolves through it; the Liquity auto-trigger stays off
-off-mainnet (its TroveManager oracles are mainnet-only).  See
+runtime BOLD path resolves through it.  On mainnet the three TroveManagers
+of Liquity V2 must have code; elsewhere there are none, and only the limit
+holds.  See
 `docs/sepolia_deployment_runbook.md` §4.3 for the Sepolia BOLD workflow.
 
-## 6. KnomosisAmmDisasterRecoveryMultisig — the AMM kill switch (§5)
-
-`constructor(address bridge, address[] signers, uint256 threshold)`
-
-| Parameter | IC / guard | Guidance |
-|-----------|-----------|----------|
-| `signers` (N) + `threshold` (M-of-N) | §5 | The `M`-of-`N` quorum that can fire `emergencyDisableAmm`.  **Constructor guard:** `threshold ≥ MIN_DISABLE_THRESHOLD (= 3)`; signers must be distinct, non-zero, and not the bridge/self.  Choose `N` and the signer set so that **collusion of `threshold` signers is costlier than the AMM reserve value** (a single — or `threshold − 1` — compromised key cannot trigger recovery).  A 7-day group-expiry bounds a stale-quorum attack. |
-
-## 7. Off-Solidity parameters
+## 5. Off-Solidity parameters
 
 None.  The price of a slot and what a poster earns follow L1's fees by rule
 (IC-6; `docs/economic_incentive_analysis.md` §4).
 
-## 8. Operational (non-parameter) prerequisites
+## 6. Operational (non-parameter) prerequisites
 
 - **(IC-3) Watchtower liveness** — run ≥1 **independent**, funded
   watcher; alert when settlement falls behind
   ([`fault_proof_runbook.md`](fault_proof_runbook.md) §6 and §7).  No constructor
   value substitutes for this.
-- **Key custody** — the keys of sequencers' seats and the multisig signers; see `docs/testnet_readiness.md` §3.5.
+- **Key custody** — the keys of sequencers' seats; see `docs/operations_runbook.md` §3.
 - **Trust-binding gates** — run `knomosis hash-check` + `knomosis
   verify-check` (and the `--check` artefact pins,
   `scripts/verify_{secp256k1,keccak}_link.sh`) in the deploy pipeline so a
@@ -149,5 +141,4 @@ None.  The price of a slot and what a poster earns follow L1's fees by rule
 *This guide is the parameter-sizing complement to
 `docs/economic_incentive_analysis.md`.  Run
 `scripts/economic_simulation.py` to turn its IC conditions into concrete
-floors for the values above; record the chosen values in the deployment
-manifest before `make testnet-acceptance`.*
+floors for the values above.*

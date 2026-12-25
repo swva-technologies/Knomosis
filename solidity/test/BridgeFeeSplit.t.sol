@@ -6,7 +6,7 @@ import {Test} from "forge-std/Test.sol";
 import {KnomosisBridge} from "src/contracts/KnomosisBridge.sol";
 import {DepositEventDecoder} from "test/utils/DepositEventDecoder.sol";
 import {FeeSplitMath} from "test/utils/FeeSplitMath.sol";
-import {freeInbox} from "./utils/FreeInbox.sol";
+import {bridgeArgs, fixedLimit} from "./utils/BridgeArgs.sol";
 
 /// @title BridgeFeeSplitTest
 /// @notice The user-chosen fee deposit, `depositETHWithFee`: the one
@@ -25,52 +25,20 @@ contract BridgeFeeSplitTest is Test, DepositEventDecoder {
         vm.deal(bob, type(uint128).max);
     }
 
-    /// @notice A standalone bridge, BOLD disabled, with no successor.
-    function _deploy(uint16 minFeeBps, uint16 maxFeeBps, uint256 tvlCap)
+    function _deploy(uint16 minFeeBps, uint16 maxFeeBps, uint128 ethLimit)
         internal
         returns (KnomosisBridge)
     {
-        return _deployWithMigration(minFeeBps, maxFeeBps, tvlCap, address(0));
+        KnomosisBridge.ConstructorArgs memory args = bridgeArgs();
+        args.minFeeBps = minFeeBps;
+        args.maxFeeBps = maxFeeBps;
+        args.ethLimit = fixedLimit(ethLimit);
+        return new KnomosisBridge(args);
     }
 
-    /// @notice `_deploy` with a chosen successor contract.
-    function _deployWithMigration(
-        uint16 minFeeBps,
-        uint16 maxFeeBps,
-        uint256 tvlCap,
-        address migration
-    ) internal returns (KnomosisBridge) {
-        return new KnomosisBridge(
-            KnomosisBridge.ConstructorArgs({
-                knomosisVersionTag: keccak256("knomosis-fee-split-test"),
-                attestor: address(0xA11CE),
-                disputeVerifier: address(0xDEAD),
-                sequencerStake: address(0xBEEF),
-                migration: migration,
-                disputeWindowBlocks: 100,
-                maxRedemptionWindowBlocks: 50,
-                maxAttestationStaleBlocks: 200,
-                cooldownBlocks: 50,
-                tvlCap: tvlCap,
-                inbox: freeInbox(),
-                minFeeBps: minFeeBps,
-                maxFeeBps: maxFeeBps,
-                boldTokenAddress: address(0),
-                boldTvlCap: 0,
-                boldCircuitBreaker: address(0),
-                boldAdmin: address(0),
-                enableLiquityAutoCircuitTrigger: false,
-                ammSeedRatioBps: 0,
-                ammDisasterRecovery: address(0),
-                erc20ResourceIds: new uint64[](0),
-                erc20TokenAddrs: new address[](0)
-            })
-        );
-    }
-
-    /// @notice The full `[0, 5000]` fee range and no TVL ceiling.
+    /// @notice The full `[0, 5000]` fee range and no limit.
     function _defaultBridge() internal returns (KnomosisBridge) {
-        return _deploy(0, 5000, 2 ** 192);
+        return _deploy(0, 5000, type(uint128).max);
     }
 
     /// @notice Deposit as `user`.  Includes the `vm.prank`, so a caller
@@ -84,7 +52,7 @@ contract BridgeFeeSplitTest is Test, DepositEventDecoder {
 
     /// @notice Deposit and check the emitted receipt field by field
     ///         against the reference, then the bridge's own accounting:
-    ///         TVL and balance grow by the full deposit and the nonce
+    ///         what is locked and the balance grow by the full deposit and the nonce
     ///         advances.
     /// @return want The reference receipt, for hand-computed comparison.
     function _depositAndCheck(
@@ -97,7 +65,7 @@ contract BridgeFeeSplitTest is Test, DepositEventDecoder {
         (want.userAmount, want.poolAmount) = FeeSplitMath.split(amount, feeBps);
         want.nonce = bridge.depositNonce(user);
         want.receiptHash = _receiptHashOf(bridge.deploymentId(), want);
-        uint256 tvlBefore = bridge.totalLockedValue();
+        uint256 lockedBefore = bridge.lockedOf(0);
         uint256 balanceBefore = address(bridge).balance;
 
         vm.recordLogs();
@@ -114,7 +82,7 @@ contract BridgeFeeSplitTest is Test, DepositEventDecoder {
         assertEq(got.receiptHash, want.receiptHash, "event receiptHash");
 
         assertEq(want.userAmount + want.poolAmount, amount, "split must conserve the deposit");
-        assertEq(bridge.totalLockedValue(), tvlBefore + amount, "TVL grows by full deposit");
+        assertEq(bridge.lockedOf(0), lockedBefore + amount, "the full deposit is locked");
         assertEq(address(bridge).balance, balanceBefore + amount, "bridge received the deposit");
         assertEq(bridge.depositNonce(user), want.nonce + 1, "nonce increments");
     }
@@ -132,7 +100,7 @@ contract BridgeFeeSplitTest is Test, DepositEventDecoder {
 
     function test_minFee_smallestPool() public {
         // minFeeBps = 50 (0.5%); the smallest admissible pool credit.
-        KnomosisBridge bridge = _deploy(50, 5000, 2 ** 192);
+        KnomosisBridge bridge = _deploy(50, 5000, type(uint128).max);
         DepositReceipt memory rcpt = _depositAndCheck(bridge, alice, 1_000_000, 50);
         assertEq(rcpt.poolAmount, 5000, "0.5% of 1e6");
         assertEq(rcpt.userAmount, 995_000, "remainder to user");
@@ -170,13 +138,13 @@ contract BridgeFeeSplitTest is Test, DepositEventDecoder {
 
     function test_singleAllowedFee_minEqualsMax() public {
         // minFeeBps == maxFeeBps: exactly one admissible fee value.
-        KnomosisBridge bridge = _deploy(250, 250, 2 ** 192);
+        KnomosisBridge bridge = _deploy(250, 250, type(uint128).max);
         DepositReceipt memory rcpt = _depositAndCheck(bridge, alice, 1_000_000, 250);
         assertEq(rcpt.poolAmount, 25_000, "2.5% of 1e6");
     }
 
     // ------------------------------------------------------------------
-    // Nonce + TVL accounting
+    // Nonces and what is locked
     // ------------------------------------------------------------------
 
     function test_nonce_incrementsAcrossDeposits() public {
@@ -199,11 +167,11 @@ contract BridgeFeeSplitTest is Test, DepositEventDecoder {
         assertEq(bridge.depositNonce(alice), 2);
     }
 
-    function test_tvl_accumulatesAcrossDeposits() public {
+    function test_whatIsLocked_accumulatesAcrossDeposits() public {
         KnomosisBridge bridge = _defaultBridge();
         _depositAndCheck(bridge, alice, 3 ether, 100);
         _depositAndCheck(bridge, bob, 5 ether, 4000);
-        assertEq(bridge.totalLockedValue(), 8 ether, "TVL = sum of full deposits");
+        assertEq(bridge.lockedOf(0), 8 ether, "the sum of full deposits");
     }
 
     // ------------------------------------------------------------------
@@ -260,7 +228,7 @@ contract BridgeFeeSplitTest is Test, DepositEventDecoder {
         // A deployment that forbids any fee: min == max == 0.  Only
         // chosenFeeBps == 0 is admissible (a pure balance deposit); any
         // positive fee reverts FeeBpsAboveMax.
-        KnomosisBridge bridge = _deploy(0, 0, 2 ** 192);
+        KnomosisBridge bridge = _deploy(0, 0, type(uint128).max);
         DepositReceipt memory rcpt = _depositAndCheck(bridge, alice, 1 ether, 0);
         assertEq(rcpt.poolAmount, 0, "forced zero pool");
         assertEq(rcpt.userAmount, 1 ether, "full amount to user");
@@ -278,19 +246,19 @@ contract BridgeFeeSplitTest is Test, DepositEventDecoder {
     function test_revert_zeroDeposit_takesPrecedenceOverFeeCheck() public {
         // minFeeBps = 100; a zero-value call still reverts ZeroDeposit
         // (the value guard fires before the fee-range guards).
-        KnomosisBridge bridge = _deploy(100, 5000, 2 ** 192);
+        KnomosisBridge bridge = _deploy(100, 5000, type(uint128).max);
         vm.expectRevert(KnomosisBridge.ZeroDeposit.selector);
         _deposit(bridge, alice, 0, 200);
     }
 
     function test_revert_feeBelowMin() public {
-        KnomosisBridge bridge = _deploy(100, 5000, 2 ** 192);
+        KnomosisBridge bridge = _deploy(100, 5000, type(uint128).max);
         vm.expectRevert(abi.encodeWithSelector(KnomosisBridge.FeeBpsBelowMin.selector, uint16(99)));
         _deposit(bridge, alice, 1 ether, 99);
     }
 
     function test_revert_feeAboveMax() public {
-        KnomosisBridge bridge = _deploy(0, 1000, 2 ** 192);
+        KnomosisBridge bridge = _deploy(0, 1000, type(uint128).max);
         vm.expectRevert(
             abi.encodeWithSelector(KnomosisBridge.FeeBpsAboveMax.selector, uint16(1001))
         );
@@ -308,22 +276,22 @@ contract BridgeFeeSplitTest is Test, DepositEventDecoder {
         _deposit(bridge, alice, 1 ether, 10001);
     }
 
-    function test_revert_tvlCapReached() public {
-        // Cap at 1e18; a 2e18 deposit exceeds it.
+    function test_revert_limitReached() public {
+        // Limit 1e18; a 2e18 deposit exceeds it.
         KnomosisBridge bridge = _deploy(0, 5000, 1 ether);
-        vm.expectRevert(KnomosisBridge.TvlCapReached.selector);
+        vm.expectRevert(abi.encodeWithSelector(KnomosisBridge.LimitReached.selector, 1 ether));
         _deposit(bridge, alice, 2 ether, 100);
     }
 
-    function test_revert_tvlCap_firesOnFullValue_notUserAmount() public {
-        // Cap at 1e18.  A deposit of exactly 1e18 at 50% fee has
-        // userAmount = 0.5e18, but the cap must fire on the FULL
-        // 1e18 + 1, proving fee manipulation cannot bypass the cap.
+    function test_revert_limit_countsTheFullValue_notUserAmount() public {
+        // Limit 1e18.  A deposit of exactly 1e18 at 50% fee has
+        // userAmount = 0.5e18, but the limit counts the FULL
+        // 1e18 + 1, proving fee manipulation cannot bypass the limit.
         KnomosisBridge bridge = _deploy(0, 5000, 1 ether);
-        // The full-cap deposit lands (TVL == cap).
+        // A deposit of the whole limit lands.
         _depositAndCheck(bridge, alice, 1 ether, 5000);
-        // A further 1-unit deposit pushes TVL over the cap.
-        vm.expectRevert(KnomosisBridge.TvlCapReached.selector);
+        // A further 1-unit deposit is one too many.
+        vm.expectRevert(abi.encodeWithSelector(KnomosisBridge.LimitReached.selector, 1 ether));
         _deposit(bridge, bob, 1, 0);
     }
 
@@ -423,7 +391,7 @@ contract BridgeFeeSplitTest is Test, DepositEventDecoder {
                 KnomosisBridge.MinFeeBpsExceedsMax.selector, uint16(2000), uint16(1000)
             )
         );
-        _deploy(2000, 1000, 2 ** 192);
+        _deploy(2000, 1000, type(uint128).max);
     }
 
     function test_revert_constructor_minExceedsMax_takesPrecedence() public {
@@ -435,14 +403,14 @@ contract BridgeFeeSplitTest is Test, DepositEventDecoder {
                 KnomosisBridge.MinFeeBpsExceedsMax.selector, uint16(5001), uint16(5000)
             )
         );
-        _deploy(5001, 5000, 2 ** 192);
+        _deploy(5001, 5000, type(uint128).max);
     }
 
     function test_revert_constructor_maxExceedsCap() public {
         vm.expectRevert(
             abi.encodeWithSelector(KnomosisBridge.MaxFeeBpsExceedsCap.selector, uint16(5001))
         );
-        _deploy(0, 5001, 2 ** 192);
+        _deploy(0, 5001, type(uint128).max);
     }
 
     function test_revert_constructor_maxExceedsCap_minEqualsMax() public {
@@ -450,11 +418,11 @@ contract BridgeFeeSplitTest is Test, DepositEventDecoder {
         vm.expectRevert(
             abi.encodeWithSelector(KnomosisBridge.MaxFeeBpsExceedsCap.selector, uint16(6000))
         );
-        _deploy(6000, 6000, 2 ** 192);
+        _deploy(6000, 6000, type(uint128).max);
     }
 
     function test_constructor_pins_feeSplitImmutables() public {
-        KnomosisBridge bridge = _deploy(25, 1234, 2 ** 192);
+        KnomosisBridge bridge = _deploy(25, 1234, type(uint128).max);
         assertEq(bridge.minFeeBps(), 25);
         assertEq(bridge.maxFeeBps(), 1234);
     }
@@ -485,17 +453,6 @@ contract BridgeFeeSplitTest is Test, DepositEventDecoder {
         assertEq(bridge.depositNonce(alice), 2, "depositETHWithFee consumes nonce 1");
     }
 
-    function test_revert_circuitBroken_byActivatedMigration() public {
-        // depositETHWithFee carries the `circuitOpen` modifier, so an
-        // activated migration halts it exactly as it halts depositETH.
-        KnomosisBridge bridge = _deployWithMigration(
-            0, 5000, 2 ** 192, address(new MockActivatedMigration())
-        );
-        vm.expectRevert(KnomosisBridge.MigrationActivated.selector);
-        vm.prank(alice);
-        bridge.depositETHWithFee{value: 1 ether}(1 ether, 100);
-    }
-
     // ------------------------------------------------------------------
     // GP.5.1.h — fuzz: conservation + differential against reference
     // ------------------------------------------------------------------
@@ -518,19 +475,10 @@ contract BridgeFeeSplitTest is Test, DepositEventDecoder {
         uint16 maxF = 1000;
         // Map into [maxF + 1, type(uint16).max] = [1001, 65535].
         feeBps = uint16(uint256(maxF) + 1 + (uint256(feeBps) % (uint256(type(uint16).max) - maxF)));
-        KnomosisBridge bridge = _deploy(0, maxF, 2 ** 192);
+        KnomosisBridge bridge = _deploy(0, maxF, type(uint128).max);
         vm.deal(alice, v);
         vm.expectRevert(abi.encodeWithSelector(KnomosisBridge.FeeBpsAboveMax.selector, feeBps));
         vm.prank(alice);
         bridge.depositETHWithFee{value: v}(v, feeBps);
-    }
-}
-
-/// @notice Minimal migration mock whose `activated()` returns true.
-///         Used to confirm `depositETHWithFee` respects the
-///         `circuitOpen` breaker (`MigrationActivated`).
-contract MockActivatedMigration {
-    function activated() external pure returns (bool) {
-        return true;
     }
 }

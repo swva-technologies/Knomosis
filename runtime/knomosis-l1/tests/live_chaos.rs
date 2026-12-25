@@ -15,7 +15,7 @@
 //!
 //! `KNOMOSIS_CHAOS_SEED`, a number, makes another storm.
 //!
-//! `scripts/verify_posting.sh` starts the node and runs this test.  Without
+//! `scripts/e2e.sh` starts the node and runs this test.  Without
 //! `KNOMOSIS_L1_MANIFEST`, the deployment's manifest, it reports SKIPPED.
 
 #![cfg(unix)]

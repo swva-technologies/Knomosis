@@ -17,12 +17,13 @@
 //! At last both sequencers fail, and that node brings a client's action to L1
 //! itself, for which it is paid.
 //!
-//! `scripts/verify_posting.sh` starts the node and runs this test.  Without
+//! `scripts/e2e.sh` starts the node and runs this test.  Without
 //! `KNOMOSIS_L1_MANIFEST`, the deployment's manifest, it reports SKIPPED.
 
 #![cfg(unix)]
 
 mod host;
+#[allow(dead_code)] // the other tests need the rest
 mod live;
 
 use host::{freeze, production_binary, start, submit_when_open, Node, ACCOUNT};
@@ -32,9 +33,10 @@ use knomosis_kernel_process::wire::{EventsRequest, SLOT_BYTES};
 use knomosis_kernel_process::Query;
 use knomosis_l1::inbox::{call_data, word, PERIOD_TURNS, TURN_BLOCKS};
 use knomosis_l1::poster::Poster;
-use live::{hex, number, start_of, wait_for, L1};
+use live::{archive, hex, number, start_of, wait_for, L1};
 use serde_json::json;
 use sha3::{Digest, Keccak256};
+use std::net::TcpListener;
 
 #[test]
 #[allow(clippy::too_many_lines)] // one story, told in its order
@@ -163,11 +165,15 @@ fn sequencers_take_turns() {
     posted(turn, 0);
 
     // A node that starts now, with no seat and no word from the others, has
-    // the same ledger once the turns are closed.  It relays.
+    // the same ledger once the turns are closed.  Beacon nodes have dropped
+    // the blobs, so it has them from the first node's archive.  It relays.
     l1.mine_to((turn + 2) * TURN_BLOCKS + 25);
     let dir = tempfile::tempdir().unwrap();
     let reader = start(&binary, dir.path(), &l1.deployment);
-    l1.follow(dir.path(), Some(Poster::new(stranger).relaying()));
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let url = format!("http://{}", listener.local_addr().unwrap());
+    archive(dirs[0].path()).serve(listener);
+    l1.follow_with(dir.path(), &url, Some(Poster::new(stranger).relaying()));
     for turn in first_turn..=turn {
         let after = root(&nodes[0], start_of(turn + 1));
         assert_ne!(after, root(&nodes[0], start_of(turn)), "turn {turn}");

@@ -239,11 +239,10 @@ name the precise swap-points and consuming theorems.
     is no post-deployment patch path for code defects.
   * **Originating workstream.**  Workstream E (Solidity
     contracts); ratified by Workstream F (cross-stack).
-  * **Failure mode.**  A bug in a deployed contract is
-    addressed by deploying a successor and using
-    `KnomosisMigration.activate()` to retire the predecessor.
-    There is **no in-place upgrade path**; the immutability
-    discipline is load-bearing.
+  * **Failure mode.**  A bug in a deployed contract stays:
+    there is **no upgrade path**, and nobody can pause or
+    rescue it.  Users of a bridge that still settles withdraw and
+    deposit in a new one.
 
 ### 2.6 Cross-references for TA-2.X
 

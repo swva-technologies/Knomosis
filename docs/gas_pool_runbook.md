@@ -8,138 +8,29 @@
 
 # Knomosis Gas-Pool Operator Runbook
 
-This document is the operator-facing companion to
-`docs/dev_history/unified_gas_pool_plan.md` (the Workstream-GP
-engineering plan) and the Genesis-Plan §15E amendment.  It covers the
-day-to-day operation of the L1 `KnomosisBridge` BOLD safety surface
-introduced in **WU GP.5.5: BOLD-specific safety hardening** — the
-per-currency circuit breaker, the Liquity-V2 depeg auto-trigger, and
-the per-BOLD TVL cap — plus the optional `knomosis-host` fair
-scheduler (§8), the L1 gas economics of the v1.3 operations
-(§9, **WU GP.11.9**), and the embedded-AMM disaster-recovery
-procedure (§10, **WU GP.11.10**).
-
-The mechanisms here are *deployment-side, L1-only* operational
-controls.  They do not touch the Lean kernel, its theorems, or the
-ledger's state; they
-are the analogue of the four automatic `circuitOpen` breakers, but
-scoped and operator-controlled.
+This document is the operator-facing companion to the Genesis-Plan §15E
+amendment: what bounds the bridge's exposure to BOLD (§1), what to watch
+(§2), the optional fair scheduler of `knomosis-host` (§3), what the L1
+operations cost (§4), and what a poster earns (§5).
 
 ---
 
-## 1. Roles
+## 1. What bounds a loss in BOLD
 
-A BOLD-enabled deployment pins three **immutable** roles in the
-`KnomosisBridge` constructor.  All are tightly scoped — none can
-move funds, alter state roots, change any immutable, halt the ETH leg,
-or stop withdrawals.
+Nobody can pause the bridge or change a limit.  Two rules hold on their own,
+and neither touches ETH deposits or any withdrawal.
 
-| Role                  | Powers                                                              | Suggested key custody            |
-|-----------------------|---------------------------------------------------------------------|----------------------------------|
-| `boldCircuitBreaker`  | `closeBoldCircuit()`, `openBoldCircuit()` — pause / resume BOLD deposits | `KnomosisRoleMultisig`, M-of-N (default 2), on-call signers (fast) |
-| `boldAdmin`           | `setBoldTvlCap(uint256)` — tune the per-BOLD TVL cap within `[0, tvlCap]` | `KnomosisRoleMultisig`, M-of-N (default 2), deliberate signers |
-| `ammDisasterRecovery` | `emergencyDisableAmm()` — ONE-WAY pause of the embedded AMM (§10)   | **3-of-N multisig** (operator + community representatives + auditor; see §10.2) |
+**The limit.**  What is locked in BOLD, `lockedOf(1)` (deposits less
+withdrawals), never goes above `limitOf(1)`, which rises by a fixed amount with
+each block.  A deposit past it reverts `LimitReached`; a withdrawal, or time,
+makes room.  ETH has its own, `limitOf(0)`.
 
-The split is deliberate (least privilege): the frequently-used
-emergency-pause key cannot change the cap, the parameter-tuning
-key cannot pause, and the one-way AMM kill switch sits behind the
-heaviest custody of the three because its effect cannot be rolled
-back within a deployment.  The permissionless `closeBoldCircuitIf
-AnyLiquityBranchShutdown()` auto-trigger needs no role — anyone may
-call it — but only *closes* (never opens) the circuit, and only when
-the on-chain depeg signal fires.
-
-All three roles are `address public immutable`: they are fixed at
-deployment and cannot be rotated.  Choose keys accordingly, and plan a
-full redeploy + `KnomosisMigration` handoff if a role key must change.
-A FUNCTIONAL AMM (BOLD-enabled with `ammSeedRatioBps > 0`) cannot opt
-out of `ammDisasterRecovery` — the constructor rejects `address(0)`
-with `AmmDisasterRecoveryRequired`.
-
----
-
-## 2. The safety posture: deposits halted, withdrawals continue
-
-Closing the BOLD circuit halts **only** BOLD deposits (`depositERC20` for
-resource 1).  It does
-**not** stop:
-
-* ETH deposits (`depositETH` / `depositETHWithFee`),
-* BOLD or ETH **withdrawals** (`withdrawWithProof`),
-* state-root submission, dispute handling, or the fault-proof game.
-
-This is the standard "deposits halted, withdrawals continue" incident
-posture used by established bridges (Optimism, Arbitrum).  During a
-BOLD depeg or other BOLD-specific incident, you stop accepting *new*
-BOLD into the pool while existing reserves remain fully redeemable.
-
----
-
-## 3. The BOLD circuit breaker
-
-### 3.1 When to close the BOLD circuit
-
-Close the circuit (manually, via `closeBoldCircuit()`, or let the
-auto-trigger fire) when any of the following holds:
-
-* **Off-chain price signal.**  A trusted off-chain oracle / price feed
-  shows BOLD trading **below $0.95 or above $1.05 for a sustained
-  window (> 24 h)**.
-* **Liquity-V2 governance change.**  Liquity V2 governance announces a
-  parameter change that materially alters BOLD economics (collateral
-  set, interest-rate controller, redemption mechanics).
-* **Anomalous flow.**  BOLD inflows or outflows exceed **10× the recent
-  baseline**, which should also fire an on-call alert.
-* **On-chain depeg signal.**  Any Liquity V2 collateral branch
-  (ETH / wstETH / rETH `TroveManager`) reports a non-zero
-  `shutdownTime` (see §4) — the auto-trigger automates exactly this
-  case.
-
-### 3.2 How to close
-
-* **Manual:** the `boldCircuitBreaker` multisig's signers each call
-  `confirm(abi.encodeCall(KnomosisBridge.closeBoldCircuit, ()))`; the
-  threshold-th confirmation calls `closeBoldCircuit()`.
-  Emits `BoldCircuitClosed(timestamp)`.  Idempotent (re-closing is a
-  harmless no-op).
-* **Automated:** any address calls
-  `closeBoldCircuitIfAnyLiquityBranchShutdown()` on a deployment that
-  opted in (`enableLiquityAutoCircuitTrigger == true`).  See §4.
-
-After closing, confirm `boldCircuitClosed() == true` and that a test BOLD
-`depositERC20` reverts `BoldDepositPaused`.
-
-### 3.3 How to reopen
-
-Reopen **only** after the incident resolves:
-
-1. Wait for the off-chain price signal to confirm BOLD back **inside
-   its peg band for a sustained window (> 12 h)**.
-2. If the auto-trigger fired, confirm Liquity V2 has reactivated the
-   shutdown branch (its `shutdownTime` would still read non-zero —
-   Liquity-V2 `shutdownTime` is monotonic — but governance / the
-   recovery flow restores normal redemption to the remaining
-   branches).  In practice "reopen the BOLD circuit" is an explicit
-   risk-acceptance decision: BOLD is still backed by whatever
-   collateral mix is currently active.
-3. Run a manual sanity check: the bridge's BOLD balance
-   (`BOLD.balanceOf(bridge)`) reconciles with `boldTotalLockedValue()`
-   and the L2 accounting equation (GENESIS_PLAN §15D.4).
-4. The `boldCircuitBreaker` multisig's quorum confirms
-   `openBoldCircuit()`, which then runs.  Emits
-   `BoldCircuitOpened(timestamp)`.
-
----
-
-## 4. The Liquity-V2 branch-shutdown auto-trigger
-
-`closeBoldCircuitIfAnyLiquityBranchShutdown()` reads `shutdownTime()`
-from each of the three Liquity V2 collateral-branch `TroveManager`
-contracts (interface `ILiquityV2TroveManager`) and closes the BOLD
-circuit if **any** branch reports a non-zero `shutdownTime` — the
-canonical Liquity-V2 on-chain signal that a collateral branch has been
-wound down (oracle failure, governance vote, etc.).  The branches
-checked, in order:
+**The end of BOLD deposits.**  Liquity V2 keeps one `TroveManager` for each
+collateral, and `shutdownTime` in it is set when that branch is shut down
+and never cleared.  From then on no BOLD is lent against that collateral and
+its loans are wound up, so what backs BOLD has changed for good.  Anybody may then call `closeBoldCircuitIfAnyLiquityBranchShutdown()`, and
+every later deposit of BOLD reverts `BoldDepositPaused`.  It cannot be
+undone.  The pinned addresses:
 
 | Branch | `TroveManager` address                       |
 |--------|----------------------------------------------|
@@ -147,165 +38,31 @@ checked, in order:
 | wstETH | `0xA2895d6A3bf110561Dfe4b71cA539d84e1928B22` |
 | rETH   | `0xb2B2ABEb5C357a234363FF5D180912D319e3e19e` |
 
-These three addresses are **constitutional pins** —
-`address public constant LIQUITY_V2_TROVE_MANAGER_*` in the bridge —
-each protected by the GP.5.2 source-level `audit_compile_time_caps.sh`
-gate AND a runtime `test_troveManagerConstants_pinned`.  Changing any
-of them is a Genesis-Plan §13.6 amendment.
-
-### 4.1 Why branch shutdown is the canonical depeg signal
-
-Liquity V2's `shutdownTime` is set on a `TroveManager` the moment its
-collateral branch is wound down — by governance, by an oracle-failure
-trigger, or by a circuit-breaker condition internal to Liquity.  Once
-non-zero, it is **monotonic** (never resets to zero).  A shutdown
-branch means BOLD's backing on that collateral type is no longer
-actively managed: BOLD continues to redeem against the remaining
-healthy branches, but the collateral mix has materially changed.
-That is the moment Knomosis should halt **new** BOLD deposits — the
-existing reserves stay redeemable, but the bridge stops accepting
-fresh BOLD into the pool while the situation resolves.
-
-This signal is strictly stronger than a price-feed depeg threshold:
-it requires no external oracle, it is a Liquity-internal protocol
-event (not market noise), and it is binary (zero / non-zero) rather
-than continuous.
-
-### 4.2 Opt-in and failure modes
-
-* The auto-trigger is **opt-in per deployment**
-  (`enableLiquityAutoCircuitTrigger`).  Deployments preferring
-  operator-only control set it `false`;
-  `closeBoldCircuitIfAnyLiquityBranchShutdown()` then reverts
-  `AutoCircuitTriggerDisabled`.  Deployments on non-Liquity chains
-  MUST leave it `false` (the constructor's code-presence check on the
-  three TroveManager pins enforces this — `LiquityOracleHasNoCode`
-  fires at deploy time if Liquity V2 is not deployed at the pins on
-  the target chain).
-* It is **idempotent**: if the circuit is already closed it returns
-  without touching any TroveManager.  Safe to call repeatedly.
-* Per-call gas is **bounded**.  Each TroveManager read is
-  `staticcall`'d with a hard 100 000-gas cap
-  (`LIQUITY_ORACLE_READ_GAS`).  A normal public-storage getter for
-  `shutdownTime` costs ~3-5k gas; the cap exists purely to bound a
-  malicious-Liquity-upgrade griefing surface (without it, an
-  adversarial TroveManager that consumes all forwarded gas could
-  burn a keeper bot's whole 30M-gas transaction).
-* On the **close** path, the read short-circuits on the first
-  non-zero `shutdownTime` (one staticcall when ETH is shutdown; two
-  when ETH is healthy but wstETH is shutdown; etc.).  The event
-  records which branch fired and that branch's `shutdownTime`.
-* On the **no-shutdown** path, all three branches are read; the call
-  reverts `NoLiquityBranchShutdown`.
-* If a TroveManager reverts, returns the wrong number of bytes (e.g.
-  a future Liquity-V2 ABI change), runs out of code (e.g. a
-  self-destruct under a pre-Cancun fork), exceeds the 100k gas cap,
-  or attempts a state mutation inside the staticcall context, the
-  call reverts `LiquityV2ReadFailed`.  The bridge reads each
-  TroveManager via low-level `staticcall` with strict `success` +
-  `returndata.length == 32` guards, so every fault class routes
-  uniformly to that single error (rather than splitting between
-  caught `try`/`catch` and opaque reverts).  The staticcall context
-  additionally forbids any state mutation by the callee, so a
-  malicious or buggy TroveManager cannot corrupt bridge state.
-  **Operator action on `LiquityV2ReadFailed`:** treat the auto-trigger
-  as unavailable and fall back to the manual `closeBoldCircuit()`
-  path; investigate whether Liquity V2 was redeployed / changed /
-  upgraded with an incompatible ABI.
-
-### 4.3 Deployment note
-
-When `enableLiquityAutoCircuitTrigger` is set, the constructor
-requires **all three** `LIQUITY_V2_TROVE_MANAGER_*` pinned addresses
-to hold contract code at deploy time (fails loudly with
-`LiquityOracleHasNoCode` otherwise).  This works because the address
-pins are mainnet-specific: a deployment on any chain WHERE Liquity V2
-has deployed those exact addresses will pass; any other chain will
-fail closed.  On non-Liquity chains, set
-`enableLiquityAutoCircuitTrigger = false` and drive the circuit
-manually via `closeBoldCircuit()`.
+  * One branch that is shut down is enough, whatever the others answer.
+  * With none shut down the call reverts `NoLiquityBranchShutdown`, or
+    `LiquityV2ReadFailed` if one of them could not be read: it reverted, has
+    no code, answered in another shape or used more than 100,000 gas.
+  * A price of BOLD away from a dollar closes nothing.  A deposit is worth
+    what was deposited, and the depositor chose it.
+  * On mainnet the constructor refuses to take BOLD unless all three have
+    code.  Elsewhere there is no Liquity V2, and only the cap holds.
 
 ---
 
-## 5. The per-BOLD TVL cap
+## 2. Monitoring checklist
 
-`boldTvlCap` bounds the per-currency BOLD locked value
-(`boldTotalLockedValue`, tracked as net BOLD = deposits − withdrawals)
-independently of — and no looser than — the global `tvlCap`.
-
-* **Fail-closed default.**  A deployment that leaves `boldTvlCap` at 0
-  rejects **every** BOLD deposit (`BoldTvlCapReached`) until the
-  `boldAdmin` raises it.  Set a deliberate positive value at deploy
-  time (constructor arg) or via `setBoldTvlCap` before opening to
-  BOLD users.
-* **Tightening only.**  `setBoldTvlCap(newCap)` reverts
-  `BoldTvlCapExceedsGlobal` if `newCap > tvlCap`.  The per-BOLD cap can
-  only tighten the deployment's overall reserve commitment.
-* **Composition.**  Because `boldTvlCap ≤ tvlCap` always holds and
-  `boldTotalLockedValue` tracks net BOLD, passing the BOLD cap implies
-  passing the global cap.  When ETH reserves are 0 the two coincide.
-* **Withdrawals free room.**  A BOLD `withdrawWithProof` decrements
-  `boldTotalLockedValue`, so redeemed BOLD frees per-BOLD cap room for
-  future deposits.
-
-### 5.1 Using the cap as a graduated response
-
-The cap is a softer lever than the circuit breaker.  During a *mild*
-BOLD scare you may prefer to **lower** the cap (slow new BOLD inflow)
-rather than fully **close** the circuit (halt it).  Lowering the cap
-below the current `boldTotalLockedValue` does not claw back existing
-deposits — it simply rejects new ones until withdrawals bring the net
-total back under the new cap.
+* `knomosis-l1 --check` (`docs/operations_runbook.md`) reports when more than
+  90% of `limitOf(id)` is locked, or the bridge has less than `lockedOf(id)`.
+* On mainnet, watch `shutdownTime()` of the three TroveManagers and have a bot
+  make the call above at once.  Alert on `BoldCircuitClosed`, which names
+  the branch.
+* Alert on `LiquityV2ReadFailed` from that bot.
+* Watch the depth of the L2 swap pool: a thin side means a small swap moves
+  the price far.
 
 ---
 
-## 6. Monitoring checklist
-
-* Alert when `boldTotalLockedValue()` approaches `boldTvlCap()`
-  (e.g. > 90%).
-* Alert when `boldCircuitClosed()` flips (subscribe to
-  `BoldCircuitClosed` / `BoldCircuitOpened` /
-  `BoldCircuitClosedByAutoTrigger`).
-* Alert when any Liquity V2 collateral branch (`TroveManager`) reports
-  a non-zero `shutdownTime` (so a keeper bot can call the auto-trigger
-  immediately, and operators can pre-empt or confirm the close).
-* Periodically reconcile `BOLD.balanceOf(bridge)` against
-  `boldTotalLockedValue()` and the L2 accounting equation.
-* Alert on any `LiquityV2ReadFailed` from a keeper calling the
-  auto-trigger — the oracle may have changed.
-* Alert when AMM reserve depth drops: either leg below
-  `MIN_VIABLE_DEPTH_USD = $10 000` (an operator-chosen monitoring
-  threshold — not an on-chain constant) is a §10.1 disaster-recovery
-  trigger condition (page the on-call operator; start the 24-hour
-  arbitrage-recovery clock).
-* Alert when `ammDisabled()` flips / the `AmmDisabled` event fires —
-  the kill switch is one-way, so this is always a major incident
-  marker (§10).
-* Alert on any `DisableConfirmed` event from the disaster-recovery
-  multisig — a quorum is forming; all signers and operators should
-  be aware in real time.
-
----
-
-## 7. Quick reference
-
-| Action                          | Function                                  | Caller               | Event                            |
-|---------------------------------|-------------------------------------------|----------------------|----------------------------------|
-| Pause BOLD deposits             | `closeBoldCircuit()`                      | `boldCircuitBreaker` | `BoldCircuitClosed`              |
-| Resume BOLD deposits            | `openBoldCircuit()`                      | `boldCircuitBreaker` | `BoldCircuitOpened`             |
-| Auto-pause on depeg             | `closeBoldCircuitIfAnyLiquityBranchShutdown()` | anyone (opt-in) | `BoldCircuitClosedByAutoTrigger` |
-| Adjust per-BOLD TVL cap         | `setBoldTvlCap(uint256)`                  | `boldAdmin`          | `BoldTvlCapUpdated`             |
-| **Disable AMM (one-way; §10)**  | `emergencyDisableAmm()`                   | `ammDisasterRecovery` (3-of-N multisig) | `AmmDisabled`  |
-| Confirm AMM disable             | `confirmDisable()` on the multisig        | multisig signer      | `DisableConfirmed` / `AmmDisableExecuted` |
-| Withdraw a disable confirmation | `revokeConfirmation()` on the multisig    | multisig signer      | `DisableConfirmationRevoked`     |
-| Read pause state                | `boldCircuitClosed()`                     | anyone (view)        | —                                |
-| Read kill-switch state          | `ammDisabled()`                           | anyone (view)        | —                                |
-| Read per-BOLD locked value      | `boldTotalLockedValue()`                  | anyone (view)        | —                                |
-| Read per-BOLD cap               | `boldTvlCap()`                            | anyone (view)        | —                                |
-
----
-
-## 8. Fair sequencing (`knomosis-host`; optional, FQ Rung 0)
+## 3. Fair sequencing (`knomosis-host`; optional, FQ Rung 0)
 
 The `knomosis-host` admission front-end can run an optional per-actor
 **fair scheduler** that bounds, under contention for the single serial
@@ -363,10 +120,10 @@ indicates the host is saturated overall.
 See `docs/dev_history/GP.8_SEQUENCER_INTEGRATION_PLAN.md` §2 (design) and
 §2.6 (the trust/safety invariants) for the full treatment.
 
-### 8.1 Action budgets
+### 3.1 Action budgets
 
 A signed action pays for its slots from its signer's prepaid budget, and
-most of that goes to whoever posted it (§11).  One unit is 1 gwei of ETH.
+most of that goes to whoever posted it (§5).  One unit is 1 gwei of ETH.
 An actor gets units from an ETH deposit's fee, by signing
 `topUpActionBudget`, which pays the gas pool, or by posting.  The credit
 lands before the charge, so an empty budget is never stuck while its owner
@@ -376,14 +133,14 @@ is nothing to configure.
 
 ---
 
-## 9. Gas economics (v1.3 L1 operations; WU GP.11.9)
+## 4. Gas economics (v1.3 L1 operations; WU GP.11.9)
 
 Every v1.3 L1 operation — plus the `withdrawWithProof` exit legs that
 complete a user's round trip — has a committed, CI-gated gas baseline
 so deployments can budget L1 costs, UIs can quote bridging fees, and
 review catches performance regressions mechanically.
 
-### 9.1 Where the numbers come from
+### 4.1 Where the numbers come from
 
 The deterministic forge suite
 `solidity/test/BenchmarkGasV1_3.t.sol` measures each operation as a
@@ -403,9 +160,7 @@ benchmark:
   transaction target pre-warmed (EIP-2929).  Test-harness overhead is
   excluded by construction.  This is measured, not modelled — the
   isolated-vs-unisolated deltas decode to the gas as
-  `21 000 + calldata − refunds` on every GP.11.9 benchmark (e.g.
-  `closeBoldCircuit` +21 064 = 21 000 + 64 calldata;
-  a BOLD `depositERC20` +14 184 = 21 000 + 784 − 2 800
+  `21 000 + calldata − refunds` on every GP.11.9 benchmark (e.g. a BOLD `depositERC20` +14 184 = 21 000 + 784 − 2 800
   reentrancy-guard reset − 4 800 allowance-clear refund).
 * **Calldata gas** (`<name>.calldata_gas`) — the exact EIP-2028
   intrinsic cost (16/non-zero byte, 4/zero byte) of the canonical
@@ -415,13 +170,13 @@ benchmark:
   small-call rows.
 
 The committed baseline is
-`solidity/test/BenchmarkGasV1_3.gas-baseline.json`; the table in §9.2
+`solidity/test/BenchmarkGasV1_3.gas-baseline.json`; the table in §4.2
 is **generated from it** — measurement and documentation cannot drift
 apart:
 
 ```bash
 cd solidity
-make snapshot-gas           # re-measure; promote the baseline; regenerate §9.2
+make snapshot-gas           # re-measure; promote the baseline; regenerate §4.2
 make snapshot-gas-check     # the CI gate (see below)
 make snapshot-gas-selftest  # behavioural self-tests for the gate + generator
 ```
@@ -434,7 +189,7 @@ make snapshot-gas-selftest  # behavioural self-tests for the gate + generator
   exactly the plan's ">5 % increase fails CI");
 * benchmark-set drift fails (a benchmark added, removed, or renamed
   without `make snapshot-gas` — stale baselines cannot linger);
-* a §9.2 table out of sync with the committed baseline fails;
+* a §4.2 table out of sync with the committed baseline fails;
 * improvements beyond 5% **warn** without failing: nobody's unrelated
   PR is blocked by somebody else's optimisation, but the nudge to
   ratchet the baseline (and table) keeps the documented numbers
@@ -454,38 +209,31 @@ usd ≈ user-tx gas × gas-price-gwei × eth-usd × 10⁻⁹
 (To recover the execution component:
 `execution ≈ user-tx − 21 000 − calldata + refunds`.)  Worked
 examples at 30 gwei and $3 000/ETH: a first-time `depositETHWithFee`
-is a measured 148 950 gas ≈ **$13.4** of L1 gas, which the user absorbs
+is a measured 143 789 gas ≈ **$12.9** of L1 gas, which the user absorbs
 in their bridging UX; the `withdrawWithProof` exit leg is a measured
-102 780 gas for ETH and 119 181 for BOLD, ≈ **$9.3–10.7** (see §9.3).
+105 303 gas for ETH and 121 653 for BOLD, ≈ **$9.5–10.9** (see §4.3).
 
-### 9.2 Baseline table
+### 4.2 Baseline table
 
 <!-- BEGIN GP.11.9 GENERATED BASELINE TABLE (regenerate: cd solidity && make snapshot-gas) -->
 *This table is generated from the committed baseline `solidity/test/BenchmarkGasV1_3.gas-baseline.json` by `solidity/scripts/generate_gas_runbook_table.py`; edit neither by hand.  The user-tx column is the value MEASURED under forge's isolated mode — the full transaction gas (intrinsic + calldata + execution, refunds netted); $ at 30 gwei and $3 000/ETH.*
 
 | Operation (scenario) | User tx (gas, measured) | of which calldata (gas) | $ @ 30 gwei, $3k/ETH |
 |---|---:|---:|---:|
-| `depositETH` (v1.0 reference, first deposit) | 142 757 | 264 | ~$12.8 |
-| `depositETHWithFee` (first deposit) | 149 038 | 404 | ~$13.4 |
-| `depositETHWithFee` (repeat deposit) | 109 781 | 404 | ~$9.9 |
-| `depositETHWithFee` (repeat, migration-wired bridge) | 112 885 | 404 | ~$10.2 |
-| `depositERC20` of BOLD (first deposit) | 177 177 | 912 | ~$15.9 |
-| `depositERC20` of BOLD (repeat deposit) | 137 920 | 912 | ~$12.4 |
-| `depositERC20` of BOLD with ETH for budget (repeat deposit) | 194 910 | 984 | ~$17.5 |
+| `depositETH` (v1.0 reference, first deposit) | 142 567 | 264 | ~$12.8 |
+| `depositETHWithFee` (first deposit) | 146 265 | 404 | ~$13.2 |
+| `depositETHWithFee` (repeat deposit) | 107 008 | 404 | ~$9.6 |
+| `depositERC20` of BOLD (first deposit) | 167 188 | 912 | ~$15.0 |
+| `depositERC20` of BOLD (repeat deposit) | 127 931 | 912 | ~$11.5 |
+| `depositERC20` of BOLD with ETH for budget (repeat deposit) | 190 101 | 984 | ~$17.1 |
 | BOLD `approve` (prerequisite, fresh allowance) | 45 961 | 644 | ~$4.1 |
-| `buyWithdrawal` ETH | 72 032 | 1 756 | ~$6.5 |
-| `buyWithdrawal` BOLD | 86 337 | 1 768 | ~$7.8 |
-| `withdrawWithProof` ETH (24 siblings) | 105 777 | 14 536 | ~$9.5 |
-| `withdrawWithProof` BOLD (24 siblings) | 122 196 | 14 548 | ~$11.0 |
-| `closeBoldCircuit` | 44 808 | 64 | ~$4.0 |
-| `openBoldCircuit` | 23 012 | 64 | ~$2.1 |
-| `setBoldTvlCap` | 28 095 | 276 | ~$2.5 |
-| `emergencyDisableAmm` | 44 877 | 64 | ~$4.0 |
-| `confirmDisable` (3-of-N multisig, non-final confirmation) | 59 615 | 64 | ~$5.4 |
-| `confirmDisable` (3-of-N multisig, threshold-th — executes disable) | 107 866 | 64 | ~$9.7 |
-| Auto-trigger close (first branch, ETH, in shutdown) | 53 706 | 64 | ~$4.8 |
-| Auto-trigger close (last branch, rETH, in shutdown) | 68 962 | 64 | ~$6.2 |
-| Auto-trigger probe (no shutdown — reverts) | 47 166 | 64 | ~$4.2 |
+| `buyWithdrawal` ETH | 71 856 | 1 756 | ~$6.5 |
+| `buyWithdrawal` BOLD | 86 098 | 1 768 | ~$7.7 |
+| `withdrawWithProof` ETH (24 siblings) | 105 429 | 14 536 | ~$9.5 |
+| `withdrawWithProof` BOLD (24 siblings) | 116 739 | 14 548 | ~$10.5 |
+| Auto-trigger close (first branch, ETH, in shutdown) | 53 661 | 64 | ~$4.8 |
+| Auto-trigger close (last branch, rETH, in shutdown) | 69 181 | 64 | ~$6.2 |
+| Auto-trigger probe (no shutdown — reverts) | 47 356 | 64 | ~$4.3 |
 | `executeStepToRootMulti` (one action, 7 distinct cells) | 186 250 | 14 228 | ~$16.8 |
 | `executeStepToRootMulti` (one action, one cell deduped, 6 cells) | 169 900 | 13 516 | ~$15.3 |
 | `KnomosisInbox.post` (one full blob, after the first lap) | 54 485 | 356 | ~$4.9 |
@@ -493,7 +241,7 @@ in their bridging UX; the `withdrawWithProof` exit leg is a measured
 | `KnomosisInbox.relay` (one full blob, after the first lap) | 64 259 | 356 | ~$5.8 |
 <!-- END GP.11.9 GENERATED BASELINE TABLE -->
 
-### 9.3 Cost-structure observations
+### 4.3 Cost-structure observations
 
 Deltas between rows (useful when judging a future regression; all from
 the committed baseline, which is why adjacent variant rows exist):
@@ -506,23 +254,17 @@ the committed baseline, which is why adjacent variant rows exist):
   of a repeat deposit's gas, 17k of it only until the ring of records has
   gone round once, after 32 days.  Its fee comes on top: 20 000 gas at the base
   fee, more with a backlog.
-* **Fee-split machinery overhead ≈ 6k gas.**  `depositETHWithFee`
+* **Fee-split machinery overhead ≈ 4k gas.**  `depositETHWithFee`
   (first) minus the plain `depositETH` reference: the fee arithmetic,
   the AMM seed split, the longer action and receipt, and the slightly
   larger calldata, all-in.
 * **BOLD premium ≈ 28k gas.**  `depositERC20` of BOLD minus
   `depositETHWithFee`: the `transferFrom` pull, the two `balanceOf`
   delta reads, the allowance write (its clear-to-zero refund already
-  netted), and the per-BOLD TVL accounting.
+  netted), and what is counted as locked in BOLD.
 * **Budget with a token deposit ≈ 56k gas.**  `forBudget` adds the
   second, all-fee deposit in the same transaction, with its own entry in
   the inbox and its own fee.
-* **Migration-wired premium ≈ 3.1k gas per operation.**  Production
-  deployments that pre-wire a predicted `KnomosisMigration` successor
-  (solidity/README, "Production deployment notes") pay one external
-  `activated()` read in every `circuitOpen` operation — measured by
-  the "migration-wired" deposit row (+3 104).  Initial deployments
-  with `migration = address(0)` skip it.
 * **Exact vs infinite approval: refunds can invert a per-transaction
   story.**  Clearing a BOLD allowance to zero earns a 4 800 EIP-3529
   refund, but per FLOW the exact-approval shape needs a fresh ~46k
@@ -530,17 +272,17 @@ the committed baseline, which is why adjacent variant rows exist):
   ~46k approve once — so infinite approval wins from the second
   operation onward.  The trade applies to BOLD's `depositERC20`.
 * **The exit leg costs about what a repeat deposit does.**
-  `withdrawWithProof` costs a measured ~103k for ETH and ~119k for BOLD,
+  `withdrawWithProof` costs a measured ~105k for ETH and ~122k for BOLD,
   of which ~14.4k is calldata.  The benchmark's proof has 24 siblings,
   what a state of some 16 million cells asks for; each doubling of the
   state adds one more, some 500 gas of calldata and one hash.  Operators
   quoting "bridging cost" should quote deposit + withdrawal.
 * **Keeper-probe budgeting.**  The no-shutdown probe row (a measured
-  47 100 per probe ≈ $4.2 at the reference prices) is measured through
+  47 400 per probe ≈ $4.3 at the reference prices) is measured through
   a plain low-level call — no test cheatcode interferes with the
   revert — so it is the keeper bot's true recurring cost.
 
-### 9.4 Caveats and calibration notes
+### 4.4 Caveats and calibration notes
 
 * **Mock fidelity.**  BOLD is modelled by `MockBoldOz` — the real
   vendored OpenZeppelin v5 `ERC20` implementation (production BOLD's
@@ -553,23 +295,16 @@ the committed baseline, which is why adjacent variant rows exist):
   thousands.
 * **Refunds are netted.**  Under isolated mode each benchmark is its
   own transaction, so EIP-3529 refunds (allowance clears, the
-  reentrancy-guard reset, `openBoldCircuit`'s flag clear) are already
+  reentrancy-guard reset) are already
   reflected in the measured numbers — there is no refund correction
   left for the reader to apply.  (The 1/5-of-used-gas refund cap is
   never binding for these shapes.)
 * **UI guidance.**  Wallets / bridge UIs should compute the estimate
-  at the *current* gas price using the §9.1 formula and display it
+  at the *current* gas price using the §4.1 formula and display it
   before the user signs — at 100 gwei the typical first fee-split
-  deposit is ~$20, the exit leg ~$258, not the reference-price
+  deposit is ~$43, the exit leg ~$32, not the reference-price
   figures.
-* **Plan-sketch reconciliation.**  The GP.11.9 plan sketch quoted
-  rough envelopes estimated before measurement.  The isolated-mode
-  baselines here are the canonical numbers and land at or below every
-  sketched envelope (e.g. deposits "~80–120k" vs a measured 61 514
-  first fee-split deposit; the no-shutdown probe "up to ~100k" vs a
-  measured 47 100).
-
-### 9.5 What an action costs on L1
+### 4.5 What an action costs on L1
 
 A turn of 6 minutes has one posting, whatever is in it, and a claim covers
 60 turns.  So the L1 cost of an action falls with the number of actions that
@@ -584,7 +319,7 @@ share the turn.  Estimated L1 gas per action, blob gas at its lowest price
 | 360 | 129 | 149 |
 | 3,272 (a full turn) | 22 | 24 |
 
-The measured posting is the `inboxPost_fullBlob` row of §9.2.  It is the
+The measured posting is the `inboxPost_fullBlob` row of §4.2.  It is the
 first posting of its period, which also marks the period as used and draws
 the holders of the next one; the others of the period write one word less
 each.
@@ -592,7 +327,7 @@ each.
 A refutation is paid only when a claim is false, and the false claim's bond
 pays for it (`docs/economic_incentive_analysis.md` §2).
 
-### 9.6 One AMM venue: the L2 reserve swap
+### 4.6 One AMM venue: the L2 reserve swap
 
 The deployment runs **one AMM venue**: the **L2 reserve swap**
 (`Laws.reserveSwap`, Action 25) over the L2 reserve actor's live
@@ -608,161 +343,14 @@ mirror at Action 23 — was **excised before any deployment existed**
 excision closes what would otherwise be a standing two-venue price
 gap: one pool means one spot price, no arbitrage channel to monitor,
 and no L1→L2 swap-mirror pipeline to build.  What an L2 swap costs on L1
-is in §9.5; users needing L1-side ETH↔BOLD
+is in §4.5; users needing L1-side ETH↔BOLD
 conversion use an external DEX.  Action index 23 and Event tag 21
 are permanent holes: the decoders on all three stacks refuse them
 like never-assigned tags, and they must never be reused.
 
 ---
 
-## 10. Ending the pool's funding (`emergencyDisableAmm`; WU GP.11.10)
-
-The L1 bridge has a **one-way switch** that ends the funding of the swap
-pool: `emergencyDisableAmm()`, callable only by the immutable
-`ammDisasterRecovery` role.  Plan unit BF.6a deletes it.  Once fired:
-
-* deposit-time AMM seeding stops (`_ammSeedSplit` early-outs, so
-  the whole pool fee goes to the gas pool
-  and the emitted `ammSeedAmount` is 0);
-* the pool itself keeps running: `reserveSwap` (Action 25) trades
-  against the reserves it has, and nothing on the ledger can halt it,
-  sweep it or pay it out;
-* everything else keeps working: deposits (both legs), withdrawals
-  (`withdrawWithProof`), state-root submission, disputes, and the
-  BOLD circuit breaker are all untouched.
-
-The flag-only semantics and its monotonicity are pinned as forge tests
-(`AmmKillSwitch.t.sol`).
-
-**One-way by design.**  `ammDisabled` cannot be unset.  Reactivating
-the seeding requires a fresh `KnomosisBridge` deployment via
-`KnomosisMigration`.  The asymmetry is deliberate: disabling is light
-(one quorum), re-enabling is heavy (full migration) — that prevents
-flip-flopping mid-crisis and is strictly stricter than the toggling
-BOLD circuit breaker (§3).  A second `emergencyDisableAmm` reverts
-`AmmAlreadyDisabled()`.
-
-### 10.1 When to invoke
-
-Invoke `emergencyDisableAmm()` when any of the following holds:
-
-* **Reserve-depth pathology.**  Either leg of the L2 reserve
-  actor's balances drops below `MIN_VIABLE_DEPTH_USD = $10 000` (at
-  spot prices) AND arbitrage has not restored depth within
-  **24 hours**.  A thin leg means even tiny swaps cause huge
-  slippage — the pool is functionally stuck even though the curve
-  has mathematically not "drained" (the no-drain theorem
-  `reserveSwap_no_reserve_drain` still holds).
-* **Math bug suspected.**  Any reproducible discrepancy between the
-  Lean fixture reference (the `crosscheck-amm-getamountout` corpus
-  or the kind-25 `step_vm.json` rows) and the Solidity step-VM
-  quote derivation.
-* **Liquity V2 unreachable.**  Persistent `LiquityV2ReadFailed`
-  errors AND operator-side monitoring confirms a Liquity-V2 contract
-  failure (not just an integration bug on our side).  Note: a mere
-  depeg is the *circuit breaker's* job (§3) — reach for the kill
-  switch only when the BOLD leg is operationally broken, not merely
-  re-pricing.
-* **Audit-flagged critical issue.**  An independent auditor reports
-  a severity-critical vulnerability in the AMM swap math and the
-  fix requires a redeploy.
-
-The §6 monitoring checklist carries the matching alerts (reserve
-depth below `MIN_VIABLE_DEPTH_USD`, `AmmDisabled`,
-`DisableConfirmed`).
-
-### 10.2 The 3-of-N disaster-recovery multisig
-
-The `ammDisasterRecovery` role MUST be a **3-of-N multisig** holding
-operator + community-representative + auditor keys — never a single
-hot key.  The repository ships the audited reference implementation,
-`KnomosisAmmDisasterRecoveryMultisig.sol`:
-
-* **Single-purpose.**  The contract can do exactly one thing: call
-  `emergencyDisableAmm()` on its immutable `bridge` once `threshold`
-  distinct signers have confirmed.  No generic execution surface, no
-  value transfer, no signer rotation, no upgradability.
-* **Constructor-enforced 3-of-N floor.**  `threshold < 3` reverts
-  `ThresholdBelowMinimum` at deployment — the GP.11.10 quorum rule
-  is mechanical, not a checklist item.  Signers must be non-zero,
-  pairwise distinct, not the bridge, and not the multisig itself.
-* **The final signature is the trigger.**  The `threshold`-th
-  `confirmDisable()` fires the bridge call in the same transaction —
-  in a disaster there is no separate execute step to forget or
-  front-run.
-* **Stale confirmations expire as a group.**  A confirmation round
-  lasts `CONFIRMATION_WINDOW = 7 days` from its first signature; a
-  confirmation arriving later discards the stale approvals and opens
-  a fresh round.  Approvals gathered during one incident can never
-  silently combine with a later signature to fire the one-way switch
-  out of context.  Signers should still `revokeConfirmation()`
-  promptly when an incident resolves without a disable — the window
-  is the backstop, not the discipline.
-
-Deployments may substitute any battle-tested multisig (e.g. a Safe)
-at the same custody bar; the bridge only sees an address.
-
-**Deployment wiring.**  Both pins are immutable, so one side deploys
-against the other's *predicted* CREATE address (the same pattern as
-pre-wired `KnomosisMigration` successors):
-
-1. Predict the bridge address (deployer nonce + 1).
-2. Deploy `KnomosisAmmDisasterRecoveryMultisig(predictedBridge,
-   signers, 3)`.
-3. Deploy `KnomosisBridge` with
-   `ammDisasterRecovery = address(multisig)`.
-4. Verify `multisig.bridge() == address(bridge)` and
-   `bridge.ammDisasterRecovery() == address(multisig)` before
-   accepting traffic.
-
-### 10.3 Firing procedure
-
-1. The proposing signer confirms on-chain
-   (`multisig.confirmDisable()`) and pages the other signers with
-   the incident summary (which §10.1 condition fired, evidence
-   links).
-2. Each agreeing signer independently verifies the condition and
-   confirms.  Watch `confirmationCount()` / `DisableConfirmed`.
-3. The third (threshold-th) confirmation executes
-   `emergencyDisableAmm()` atomically.  Confirm
-   `bridge.ammDisabled() == true` and that the `AmmDisabled(uint256)`
-   event fired with the expected timestamp.
-4. If the incident resolves before quorum: every confirmed signer
-   calls `revokeConfirmation()`.  Do not rely solely on the 7-day
-   expiry.
-
-### 10.4 Recovery decision tree (post-disable)
-
-1. **Run a post-mortem (1–7 days).**  Root-cause the trigger
-   condition; reconcile the L2 reserve actor's balances against the
-   bridge escrow (`address(bridge).balance` /
-   `BOLD.balanceOf(bridge)`) and the L2 accounting equation.
-2. **Decide: redeploy or degraded mode.**
-   * **Redeploy path:** prepare a new `KnomosisBridge` deployment
-     via `KnomosisMigration` (with corrected parameters or patched
-     code).  The escrow carries over physically; the L2 pool is
-     re-seeded from post-migration deposits per the new
-     deployment's `ammSeedRatioBps`.
-   * **Degraded path:** operate with a pool that no deposit funds.  All other v1.3
-     mechanisms (fee-split deposits, budgets, circuit breaker) remain
-     fully functional.
-
-### 10.5 Cost
-
-All three legs are measured in §9.2 (isolated mode — full
-transaction gas, refunds netted).  At 30 gwei / $3 000 ETH:
-
-| Leg | Gas (measured) | $ |
-|---|---:|---:|
-| `confirmDisable` (each non-final signer) | 59 615 | ~$5.4 |
-| `confirmDisable` (threshold-th signer — executes the disable through the bridge) | 107 795 | ~$9.7 |
-| `emergencyDisableAmm` (direct `ammDisasterRecovery` call, no multisig) | 44 806 | ~$4.0 |
-
-A full 3-of-N multisig firing therefore costs two non-final
-confirms plus one executing confirm — about **$20** total.  Gas
-cost is never a reason to delay firing it.
-
-## 11. What a poster earns
+## 5. What a poster earns
 
 Whoever posts a turn is paid by the ledger, out of the budgets of the
 actions it posted (Genesis Plan §15E.6, `abi.md` §10.2.3).  Nobody claims

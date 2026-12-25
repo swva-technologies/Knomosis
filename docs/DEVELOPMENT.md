@@ -335,7 +335,7 @@ variables so no endpoint or secret is committed. The `foundry.toml`
 | `MAINNET_RPC_URL` | `--rpc-url mainnet` | Mainnet endpoint (mainnet deploys) |
 | `ETHERSCAN_API_KEY` | `--verify` | Etherscan v2 key (verifies on every chain) |
 | `KNOMOSIS_DEPLOYER_ACCOUNT` / `PRIVATE_KEY` | `make deploy-sepolia` | signer: a forge keystore account name (recommended — key stays off argv) or a raw key (fallback, `ps`-visible; shadow testnet only) |
-| `KNOMOSIS_ATTESTOR` / `_SEQUENCER` / `_TREASURY` / `_ADJUDICATOR` / `_BOLD_TOKEN` / … | `DeploySepolia.s.sol` | actor addresses + economics (all have testnet-sane defaults; see the runbook §4.4) |
+| `KNOMOSIS_ETH_LIMIT` / `KNOMOSIS_BOLD_TOKEN` / … | `DeploySepolia.s.sol` | the economics, all with testnet-sane defaults, and the genesis root and policy table, which have none (`docs/sepolia_deployment_runbook.md` §4.4). |
 
 The full parameter reference is `docs/sepolia_deployment_runbook.md` §4.4 and
 the sizing guidance is `docs/deployment_parameters.md`.
@@ -495,14 +495,14 @@ and the fault-proof / SMT / step-VM plans.
 cd solidity
 ./scripts/vendor-deps.sh        # one-time: vendor OZ v5.0.2 + forge-std v1.9.4
 forge build
-forge test                      # ~630 tests across 53 suites
+forge test                      # ~480 tests across 55 suites
 make test-cross-stack           # CrossCheck/ only (Lean ↔ Solidity equivalence)
 make audit-caps                 # GP.5.2 constitutional fee-split-cap gate
 make audit-caps-selftest        # proves the cap gate actually trips
 make snapshot-gas-check         # GP.11.9 gas-benchmark regression gate
 make snapshot-gas               # regenerate the gas baseline + runbook table
 make snapshot-gas-selftest      # self-tests for the gas gate itself
-make testnet-acceptance-dryrun  # in-memory deploy dry-run
+make check-no-roles             # no contract has a privileged role
 # (the deploy-* / devnet targets are covered in §10.5)
 ```
 
@@ -593,9 +593,14 @@ Proves that linking the real secp256k1 adaptor flips `verify-check` from
 fallback (exit 1) to production (exit 0). Mirrored by CI's
 `ci-verify-secp256k1.yml`.
 
-The binary then runs behind real hosts, on contracts deployed to a local L1
-(`scripts/verify_posting.sh`): once with two sequencers that take turns, and
-once with three dishonest ones.
+**The whole system** runs with `cd solidity && make e2e` (`scripts/e2e.sh`),
+in some ten minutes, on contracts deployed to a local L1.  It builds the
+binary with both production adaptors, unless `KNOMOSIS_PRODUCTION_BINARY` names
+one.  First `scripts/knomosis_l2_sepolia_stack.sh` starts every daemon as an
+operator would, and a user goes from a deposit to a paid withdrawal through the
+gateway.  Then come two sequencers that take turns, three dishonest ones, false
+claims, and an L1 that takes blocks back.  `./scripts/e2e.sh live_stack` runs
+one of the tests alone.
 
 ### 10.3 Deploy-readiness gates (F-1 / F-2) — fail-closed by design
 
@@ -634,22 +639,16 @@ The on-disk frame formats and the full CLI ABI are specified in
 
 ### 10.5 Deploying to a public testnet (Sepolia)
 
-`solidity/script/DeploySepolia.s.sol` (via `make deploy-sepolia`) deploys the
-**full nine-contract genesis suite** to Sepolia as individual transactions —
-unlike the F.3 `TestnetAcceptance.s.sol`, which uses the `test/utils/Deployer`
-CREATE3 *bundler* (a 42 KB harness over EIP-170 that needs
-`--disable-code-size-limit`). Every production contract is under the
-24 576-byte cap (largest: `KnomosisAdmission`, 23 010 B), so `DeploySepolia` needs
-no code-size accommodation against a real RPC. It breaks the two immutable
-constructor cycles with plain-nonce CREATE prediction, verifies the post-deploy
-invariants (`assertConsistent()` on both clusters, `bridge.migration() ==
-address(0)`, `deploymentId` self-consistency), source-verifies on Etherscan
+`solidity/script/DeploySepolia.s.sol` (via `make deploy-sepolia`) deploys
+every contract to Sepolia, each in a transaction of its own.  Contracts that
+name each other are given addresses computed from the deployer's nonce, which
+the script compares once they are there.  It source-verifies on Etherscan
 (`--verify`), and emits a machine-readable manifest at
 `solidity/deployments/<network>.json`.
 
-**Launch kit (the fast path).** For a value-bearing BOLD+AMM launch the only
+**Launch kit (the fast path).** The only
 manual inputs are: fund the deployer EOA, fill
-`solidity/deploy.sepolia.env.example` with your custodied addresses / signer,
+`solidity/deploy.sepolia.env.example` with your parameters and signer,
 and provide `SEPOLIA_RPC_URL` + `ETHERSCAN_API_KEY`. Then one command runs the
 whole flow (F-1/F-2 gate → forked dry-run → confirm → broadcast + verify →
 manifest → optional L2 stack):
@@ -667,9 +666,9 @@ monitoring/alerting, key-custody/rotation, and watchtower ops — is
 cd solidity
 make deploy-sepolia-dryrun     # bare in-memory sim (ETH-only; writes the manifest)
 # real broadcast (needs SEPOLIA_RPC_URL, a signer [KNOMOSIS_DEPLOYER_ACCOUNT keystore
-# or PRIVATE_KEY], ETHERSCAN_API_KEY + actors):
+# or PRIVATE_KEY], ETHERSCAN_API_KEY):
 make deploy-sepolia
-make deploy-local              # full BOLD+AMM suite vs a live anvil (MockBold)
+make deploy-local              # everything, on a live anvil, with a stand-in for BOLD
 ```
 
 Run the F-1/F-2 trust-binding gates
@@ -684,20 +683,8 @@ references a real on-chain token (the bridge constructor cross-checks its
 --fork-url $SEPOLIA_RPC_URL`) rather than using the bare in-memory
 `make deploy-sepolia-dryrun`, which has no BOLD token deployed.
 
-> **Foundry version — `--broadcast` constructor-arg decoding.** Use a **stable
-> `foundry` release** for the real broadcast. Some foundry **dev builds** (e.g.
-> the `1.6.0-v1.7.0` build this repo previously pinned — now bumped to v1.7.1,
-> whose behaviour on this exact path is not re-verified in the sandbox) carry a
-> regression that, under `via_ir`, mis-locates the init-code/args boundary when
-> assembling the broadcast for a `constructor(tuple)` carrying a non-empty
-> dynamic array *plus* immutables (here `KnomosisDisputeVerifier`) — it aborts
-> `type check failed for "offset (usize)"` **before sending any transaction**.
-> The deploy *logic* is unaffected (the in-memory dry-run and the F.3
-> `TestnetAcceptance` suite pass), and a stable foundry decodes the args
-> correctly. **Preflight your toolchain** with `make deploy-local` against a
-> local `anvil` (a full `--broadcast` of the suite) before the real Sepolia
-> run; if it reproduces the `offset (usize)` abort, upgrade foundry
-> (`foundryup`) to a stable release.
+Use a **stable `foundry` release** for the real broadcast, and try it with
+`make deploy-local` against a local `anvil` first.
 
 ### 10.6 L2 stack + Licio gateway bring-up
 
@@ -1203,7 +1190,7 @@ changed.  The release gate restores nothing.
 | `ci-solidity.yml` | `solidity/**` (+ gas runbook) | **caps-audit job:** `make audit-caps` + self-test + gas-gate self-tests + runbook sync (toolchain-free, fast). **forge job:** vendor deps · `forge build` · Solidity strict-warnings gate · `forge test` (CI profile, fuzz 1000) · method-selector cross-stack pin · `make snapshot-gas-check` |
 | `ci-gateway.yml` | `docs/api/**` + gateway crate | Redocly lint of the gateway OpenAPI contract (`docs/api/gateway.openapi.yaml`) — the BFF-facing protocol gate. (The gateway's Rust gates ride `ci-rust.yml`.) |
 | `ci-keccak-crossstack.yml` | `**.lean`, the adaptor, `solidity/{src,test}/**`, daily | Links the real keccak adaptor, regenerates the Lean↔EVM corpora, which must equal the committed ones, and runs the contracts on generated corpora (all three toolchains); daily also every Lean suite under keccak and the step verifier's coverage. |
-| `ci-verify-secp256k1.yml` | verifier surface, daily | Proves linking the real secp256k1 adaptor flips `verify-check` to exit 0 with the production identifier + functional self-test. Then honest and dishonest sequencers on deployed contracts (`verify_posting.sh`). |
+| `ci-verify-secp256k1.yml` | verifier surface, daily | Proves linking the real secp256k1 adaptor flips `verify-check` to exit 0 with the production identifier + functional self-test. Then the whole system on deployed contracts (`e2e.sh`). |
 | `ci-hash-keccak256-link.yml` | hash-adaptor surface, daily | Proves linking the real keccak256 hash adaptor flips `hash-check` to exit 0, and records/verifies the staticlib SHA-256 pin. |
 | `ci-release-gate.yml` | version tags (`v*`) + dispatch | F-1/F-2 release gate: builds ONE `knomosis` with BOTH production adaptors linked and requires `hash-check` AND `verify-check` to pass on that single binary. |
 

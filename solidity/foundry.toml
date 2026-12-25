@@ -34,6 +34,7 @@ fs_permissions = [
 gas_reports = ["*"]
 verbosity = 2
 fuzz = { runs = 256 }
+invariant = { runs = 64, depth = 64, fail_on_revert = true }
 # Silence solc warnings raised by VENDORED code, and only by vendored code.
 #
 # All 63 of them are `Warning (6335)` — `error` will become a reserved

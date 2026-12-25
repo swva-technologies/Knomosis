@@ -25,7 +25,7 @@ them.
 > **The only manual inputs a launch requires** (everything else is
 > automated by the wrapper):
 > 1. **Fund the deployer EOA** with Sepolia ETH.
-> 2. **Fill the env template** with your custodied addresses / signer.
+> 2. **Fill the env template** with your parameters and signer.
 > 3. **Provide** `SEPOLIA_RPC_URL` + `ETHERSCAN_API_KEY`.
 
 ---
@@ -39,11 +39,7 @@ them.
       (`cd runtime && cargo build --workspace`). See runbook §1.
 - [ ] **Foundry broadcast preflight.** Use a **stable** `foundry` release and
       confirm it broadcasts the full suite: `make deploy-local` against a local
-      `anvil` must succeed. Some foundry *dev builds* regress on the
-      `KnomosisDisputeVerifier` `constructor(tuple)` broadcast decode
-      (`type check failed for "offset (usize)"`, before any tx is sent); the
-      deploy logic is unaffected but the broadcast aborts. See
-      `DEVELOPMENT.md` §10.5.
+      `anvil` must succeed.
 - [ ] **Parameters sized.** Run `python3 scripts/economic_simulation.py`
       with YOUR claim bond and highest gas price; confirm its asserts
       pass with the values you will use. Record them. See
@@ -55,12 +51,9 @@ them.
       `KNOMOSIS_POLICY_TABLE` (the `encoding` line of `knomosis
       policy-table` with the same flags; required). The filled copy is
       git-ignored — never commit it.
-- [ ] **Keys custodied** (see §5 for the full inventory). Each on-chain role
-      (attestor, sequencer, adjudicators, BOLD breaker/admin, the
-      AMM multisig signers) is an address whose key you control — **none is
-      the deployer EOA**, and the AMM multisig has ≥ 3 distinct signers.
-- [ ] **Deployer EOA funded** with enough Sepolia ETH for ~14
-      contract-creation txs + the AMM seed (a few test-ETH is ample).
+- [ ] **Keys custodied** (§4.3). No contract has a role to give: the deployer has no
+      say after the deployment.
+- [ ] **Deployer EOA funded** for eight contract creations (runbook §1).
 - [ ] **RPC + Etherscan** set (`SEPOLIA_RPC_URL`, `ETHERSCAN_API_KEY`).
 
 ## 1. Deploy (one command)
@@ -71,7 +64,7 @@ them.
 
 The wrapper runs, fail-fast, in order: env validation → **F-1/F-2
 trust-binding gate** (a fallback crypto adaptor can never reach a
-value-bearing deploy) → **in-memory dry-run** (catches config errors with no
+value-bearing deploy) → **dry-run on a fork** (catches config errors with no
 gas) → **confirm** → **real broadcast + Etherscan verify** → prints the
 addresses manifest. Add `--with-l2-stack` to bring up the L2 daemons against
 the manifest in the same run, or `--dry-run` to stop before broadcasting.
@@ -84,9 +77,8 @@ the manifest in the same run, or `--dry-run` to stop before broadcasting.
 
 - [ ] **Manifest sanity.** Every contract address is present and non-zero.
       See runbook §5.
-- [ ] **On-chain wiring.** `bridge.migration() == 0` at genesis; the
-      disaster-recovery multisig is the bridge's `ammDisasterRecovery` and its
-      threshold is ≥ 3; the BOLD token resolves (`bridge.boldToken()`).
+- [ ] **On-chain wiring.** `bridge.boldToken()` is the token you gave, and
+      `bridge.inbox()` the inbox of the manifest.
 - [ ] **Runtime crypto grade.** The binary you will run reports production
       crypto: `knomosis hash-check` **and** `knomosis verify-check` both exit
       0 (F-1/F-2 on the *deployed* binary, not just the build gate).
@@ -113,43 +105,27 @@ the manifest in the same run, or `--dry-run` to stop before broadcasting.
 - [ ] **≥ 1 independent, funded watcher** that replays the L2 and compares
       every claimed root (`knomosis-l1 --watch`, `docs/fault_proof_runbook.md`
       §6).
-- [ ] **Alert on late settlement:** page long before the oldest unsettled
-      period is nine days old, when posting stops.
 - [ ] Run a **second, independently-operated** watcher before the bridge
       holds material value (do not co-locate them).
 
 ### 4.2 Monitoring + alerting
-- [ ] **TVL vs caps:** alert as bridged value approaches `tvlCap` /
-      `boldTvlCap` (raising a cap needs a migration — lead time).
-- [ ] **Dispute / challenge events:** surface every `Claimed`, `BondBurned`,
-      `RivalShown` and `ChainClosed` event and every dispute filing; a false
-      claim nobody has refuted is an incident.
-- [ ] **BOLD circuit breaker + AMM state:** alert on any pause / disable.
-      See `docs/gas_pool_runbook.md` §6.
-- [ ] **Gateway + indexer health:** `/readyz`, request-error rate, indexer
-      cursor lag behind the L1 tip, SSE stream count vs `--sse-max-streams`.
+- [ ] **`knomosis-l1 --check` runs every five minutes**, and a failure reaches a
+      person (`docs/operations_runbook.md` §1 and §2).  Something outside the
+      machine notices when it stops.
+- [ ] **Liquity V2 (mainnet):** alert on `BoldCircuitClosed`, which ends
+      deposits of BOLD for good. See `docs/gas_pool_runbook.md` §1.
+- [ ] **Gateway:** `/readyz`, request-error rate, SSE stream count vs
+      `--sse-max-streams`.
 
 ### 4.3 Key custody + rotation
-- [ ] **Inventory** (each held separately; NOT the deployer EOA):
-      `attestor`, `sequencer`, the `adjudicator` set, the
-      keys of sequencers' seats, the BOLD `circuitBreaker` +
-      `admin` (distinct), and the **AMM multisig signers**.
-- [ ] **Multisig hygiene:** BOLD breaker/admin and the AMM disaster-recovery
-      signers are multisigs (audit-21 B.2). Collusion of `threshold` AMM
-      signers must cost more than the AMM reserve value. The multisig's 7-day
-      group-expiry bounds a stale-quorum attack — track it.
-- [ ] **Rotation:** immutable on-chain roles (attestor, sequencer,
-      the fixed adjudicator set, BOLD roles) can only be changed by a
-      `KnomosisMigration` redeploy — plan rotations as migrations. Off-chain
-      keys (watcher, L1 submitter, gateway bearer tokens) rotate freely;
-      schedule a cadence and rotate on any suspected exposure.
+- [ ] The keys of seats, watchers and buyers and the gateway's tokens are kept,
+      copied and replaced as `docs/operations_runbook.md` §3 says.
 
 ### 4.4 Incident response
-- [ ] **AMM emergency:** the disaster-recovery multisig fires
-      `emergencyDisableAmm()` (3-of-N); the L2 reserve-reclamation flow
-      follows. Runbook: `docs/gas_pool_runbook.md`.
-- [ ] **BOLD emergency:** the `circuitBreaker` pauses the BOLD leg
-      (pause-only; it cannot move funds).
+- [ ] **A false claim:** refute it (`docs/fault_proof_runbook.md` §6). It is
+      the one thing that can be stopped: nobody can pause a contract.
+- [ ] **Liquity V2 shuts a branch down (mainnet):** anybody calls
+      `closeBoldCircuitIfAnyLiquityBranchShutdown()`; withdrawals go on.
 - [ ] **Teardown / redeploy** procedure: runbook §10.
 
 ## 5. Sign-off

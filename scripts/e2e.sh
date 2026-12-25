@@ -6,24 +6,36 @@
 # This is free software, and you are welcome to redistribute it
 # under certain conditions. See: https://github.com/swva-technologies/Knomosis/blob/main/LICENSE
 
-# Sequencers' seats on real contracts: deploy the suite to a local L1 node and
-# run a test of `runtime/knomosis-l1/tests` against it.  Without arguments that
-# is `live_l1`, where two sequencers do what they should, then
-# `live_sequencers`, where three do not, `live_claims`, where some people claim
-# false roots, and `live_chaos`, where L1 is hard to reach besides and takes
-# blocks back.  Each has its own L1.
+# The whole system on one machine: a local L1 node with the suite deployed as on
+# Sepolia, the ledger's `knomosis` binary with both production adaptors, and
+# the daemons around it.  Each test of `runtime/knomosis-l1/tests` gets an L1 of
+# its own.  Without arguments:
 #
-# KNOMOSIS_PRODUCTION_BINARY is a `knomosis` with both production adaptors;
-# scripts/verify_secp256k1_link.sh builds one and runs this script.
-# Needs foundry and cargo, and port 8545.
+#   live_stack        the programs as an operator runs them, by
+#                     scripts/knomosis_l2_sepolia_stack.sh: a user deposits,
+#                     acts through the gateway and is paid on L1
+#   production_kernel a user who arrives through L1 alone, against the binary
+#   live_l1           two sequencers do what they should
+#   live_sequencers   three do not
+#   live_claims       some people claim false roots
+#   live_chaos        L1 is hard to reach besides, and takes blocks back
+#
+# KNOMOSIS_PRODUCTION_BINARY is such a `knomosis`; without it
+# scripts/verify_release_crypto.sh builds one.  Needs foundry, cargo and jq, and
+# port 8545.  Some ten minutes, half of them for the binary.
 
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 export PATH="/usr/local/foundry/bin:${PATH}"
 export KNOMOSIS_L1_MANIFEST="${ROOT}/solidity/deployments/anvil.json"
-: "${KNOMOSIS_PRODUCTION_BINARY:?a knomosis binary with both production adaptors}"
+if [ -z "${KNOMOSIS_PRODUCTION_BINARY:-}" ]; then
+    "${ROOT}/scripts/verify_release_crypto.sh"
+    KNOMOSIS_PRODUCTION_BINARY="${ROOT}/runtime/target/knomosis-production"
+fi
 export KNOMOSIS_PRODUCTION_BINARY
+# A test that finds no binary fails, and does not skip.
+export KNOMOSIS_REQUIRE_PRODUCTION_BINARY=1
 # The contracts judge claims by the ledger's own policy, from its own start.
 KNOMOSIS_POLICY_TABLE="$("${KNOMOSIS_PRODUCTION_BINARY}" policy-table | sed -n 's/^encoding //p')"
 export KNOMOSIS_POLICY_TABLE
@@ -35,7 +47,9 @@ export FOUNDRY_OFFLINE=true
 NODE=
 trap '[ -z "${NODE}" ] || kill "${NODE}" 2>/dev/null || true' EXIT
 
-[ $# -gt 0 ] || set -- live_l1 live_sequencers live_claims live_chaos
+[ $# -gt 0 ] || set -- live_stack production_kernel live_l1 live_sequencers live_claims live_chaos
+# The programs that live_stack starts.
+( cd "${ROOT}/runtime" && cargo build -p knomosis-host -p knomosis-l1 -p knomosis-indexer -p knomosis-gateway )
 for test in "$@"; do
     # The node keeps 2 GB of old states on disk otherwise, and leaves them
     # there.  The tests take back fewer blocks than it keeps in memory.
@@ -55,4 +69,4 @@ for test in "$@"; do
     wait "${NODE}" || true
     NODE=
 done
-echo "verify_posting: PASSED"
+echo "e2e: PASSED"

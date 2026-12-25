@@ -91,8 +91,10 @@ cd solidity && forge build && forge test
 cd solidity && make test-cross-stack      # F.1.x equivalence suite
 cd solidity && make corpus-check          # regenerate every Lean-emitted corpus under keccak; fail on drift
 cd solidity && make audit-caps            # fee-split cap gate (+ audit-caps-selftest)
+cd solidity && make check-no-roles        # no contract compares its caller with an address, outside a short list
 cd solidity && make snapshot-gas-check    # gas-benchmark gate (snapshot-gas regenerates)
 cd solidity && make devnet                # live anvil deploy + verify
+cd solidity && make e2e                   # the whole system on a local L1 (~10 min)
 cd solidity && make deploy-sepolia-dryrun # in-memory full-suite deploy + manifest
 cd solidity && make deploy-sepolia        # REAL broadcast: see docs/sepolia_deployment_runbook.md
 ./scripts/knomosis_l2_sepolia_stack.sh    # L2 daemon stack + gateway for the Licio BFF
@@ -434,7 +436,7 @@ modifying any non-TCB property needs one reviewer.
 | SB, AX | L2 AMM; L1-AMM excision (the L2 pool is the one venue; `Action` 8–12, 17, 18, 21–24 and `Event` 5–7, 13–15, 18, 19, 21, 22 are permanent holes) | Complete |
 | CA, EI | Chain-level bridge accounting; encoder injectivity | Complete; accounting over runtime traces is plan workstream CB |
 | GP, FQ | Gas pool, budgets, AMM; fair queuing | GP.10 ratification open |
-| AR | Audit remediation | In progress: 126 findings (audits 19 to 22): 105 closed, 5 superseded, 8 accepted, 8 open (1 critical, high or major), each open one owned by a plan unit; generated from `docs/audits/register.yaml` |
+| AR | Audit remediation | In progress: 126 findings (audits 19 to 22): 107 closed, 5 superseded, 7 accepted, 7 open (1 critical, high or major), each open one owned by a plan unit; generated from `docs/audits/register.yaml` |
 | — | Post-audit remediation (`docs/planning/remediation_plan.md`) | Phase 0 complete; Phase 1 in progress; M1 to M5 ahead |
 | 7 | Genesis Plan phase 7: advanced capabilities | Frozen until M4 |
 
@@ -465,7 +467,7 @@ every match.  Commit messages are out of scope.
 ## Current development status
 
 The version (`kernelVersion` in `LegalKernel.lean`, mirrored from
-`lakefile.lean`, currently `0.14.53`) is the single build identifier,
+`lakefile.lean`, currently `0.14.58`) is the single build identifier,
 surfaced by `knomosis info`.  Approximate test counts (only monotonic
 growth is expected; nothing pins them):
 
@@ -473,7 +475,7 @@ growth is expected; nothing pins them):
 |---------|-------|-----------------|
 | Lean | ~2 320 in 154 suites | `lake test` |
 | Rust | ~2 130 across 15 crates | `cd runtime && cargo test --workspace` |
-| Solidity | ~630 in 53 forge suites | `cd solidity && forge test` |
+| Solidity | ~485 in 56 forge suites | `cd solidity && forge test` |
 
 A bare `lake test` runs on the FALLBACK hash, where the hash-dependent
 cross-stack assertions report `SKIPPED`; `./scripts/verify_keccak_crossstack.sh`

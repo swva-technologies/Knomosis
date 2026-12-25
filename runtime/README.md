@@ -68,13 +68,17 @@ it needs.  Current state:
     it brings signed actions that no holder has run within a turn to L1 in
     a batch of its own, for which its key needs no seat
     (`docs/planning/open_sequencing_design.md` §9).  It keeps the
-    promises on disk (`--promises`), and nothing else.  With `--watch`, in a
+    promises on disk (`--promises`), and with `--blobs` every blob that it
+    reads, which `--blobs-listen` gives to nodes that come after beacon
+    nodes have dropped them.  With `--watch`, in a
     process of its own, it holds the claims about the ledger's roots to
     what the ledger has, and has L1 burn the bonds of false ones; with
     `--claim` it claims and settles every period
     (`docs/fault_proof_runbook.md` §5 and §6).  With `--buy`, in another
     process, it buys withdrawals that the bridge cannot pay yet, inside
-    limits that its operator sets (the runbook's §8).
+    limits that its operator sets (the runbook's §8).  With `--check` it
+    looks at all of this once and names what a person has to see to
+    (`docs/operations_runbook.md`).
   * **`knomosis-host`** — RH-C network adaptor.  Library + binary.
     Listens on TCP / TLS-on-TCP (via `rustls` + `aws-lc-rs`) /
     Unix-socket and accepts length-prefixed CBE-encoded
@@ -274,6 +278,7 @@ runtime/
 │       ├── live_claims.rs           — three false claims there, and a true one
 │       ├── live_l1.rs               — two sequencers on real contracts, on `anvil`
 │       ├── live_sequencers.rs       — three dishonest ones there, then none
+│       ├── live_stack.rs            — every program, from a deposit to a withdrawal
 │       ├── poster.rs                — what is sent, and when
 │       ├── relayer.rs               — which actions a relayer sends
 │       └── production_kernel.rs     — a user who arrives through L1 alone

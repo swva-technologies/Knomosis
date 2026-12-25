@@ -9,7 +9,8 @@ import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import {KnomosisBridge} from "src/contracts/KnomosisBridge.sol";
 import {SmtMultiVerifier} from "src/lib/SmtMultiVerifier.sol";
 
-import {AmmTestBase} from "./utils/AmmTestBase.sol";
+import {BoldTestSupport} from "./utils/BoldTestSupport.sol";
+import {boldArgs} from "./utils/BridgeArgs.sol";
 import {OpenChain} from "./utils/OpenChain.sol";
 import {SettledWithdrawal} from "./utils/SettledWithdrawal.sol";
 
@@ -44,7 +45,7 @@ contract Greedy {
 /// @notice What `buyWithdrawal` takes, what it refuses, and whom the bridge
 ///         pays afterwards.
 /// @dev    `test/CrossCheck/WithdrawalSale.t.sol` holds both to Lean's model.
-contract WithdrawalSaleTest is AmmTestBase, SettledWithdrawal {
+contract WithdrawalSaleTest is BoldTestSupport, SettledWithdrawal {
     uint64 private constant BOLD_RESOURCE = 1;
     address private constant RECIPIENT = address(0xE7B1);
     address private constant BUYER = address(0xB1);
@@ -61,12 +62,12 @@ contract WithdrawalSaleTest is AmmTestBase, SettledWithdrawal {
     KnomosisBridge.PendingWithdrawal private wd;
     SmtMultiVerifier.Proof private proof;
 
-    function setUp() public override {
+    function setUp() public {
         _etchBold();
-        bridge = new KnomosisBridge(_boldEnabledArgs());
+        bridge = new KnomosisBridge(boldArgs(BOLD));
         vm.deal(address(this), 10 ether);
         bridge.depositETH{value: 10 ether}(10 ether);
-        _pend(NATIVE_ETH, RECIPIENT);
+        _pend(0, RECIPIENT);
         vm.deal(BUYER, 10 ether);
         vm.roll(TOP);
     }
@@ -133,12 +134,12 @@ contract WithdrawalSaleTest is AmmTestBase, SettledWithdrawal {
         _buy(MAX_FEE, AMOUNT - MAX_FEE, "");
         assertEq(RECIPIENT.balance, AMOUNT - MAX_FEE);
         assertEq(BUYER.balance, 9 ether + MAX_FEE);
-        assertEq(bridge.totalLockedValue(), 10 ether, "a sale is no payment");
+        assertEq(bridge.lockedOf(0), 10 ether, "a sale is no payment");
 
         _buy(0, AMOUNT, _selector(KnomosisBridge.AlreadySold.selector));
 
         vm.expectEmit(address(bridge));
-        emit KnomosisBridge.WithdrawalRedeemed(wd.wdId, BUYER, NATIVE_ETH, AMOUNT, period);
+        emit KnomosisBridge.WithdrawalRedeemed(wd.wdId, BUYER, 0, AMOUNT, period);
         bridge.withdrawWithProof(period, wd, proof);
         assertEq(BUYER.balance, 10 ether + MAX_FEE);
         assertEq(RECIPIENT.balance, AMOUNT - MAX_FEE);
@@ -176,7 +177,7 @@ contract WithdrawalSaleTest is AmmTestBase, SettledWithdrawal {
         vm.roll(TOP);
         bridge.withdrawWithProof(period, wd, proof);
         _buy(0, AMOUNT, _selector(KnomosisBridge.AlreadyRedeemed.selector));
-        _pend(NATIVE_ETH, address(0));
+        _pend(0, address(0));
         _buy(0, AMOUNT, _selector(KnomosisBridge.InvalidRecipient.selector));
     }
 
@@ -222,7 +223,7 @@ contract WithdrawalSaleTest is AmmTestBase, SettledWithdrawal {
     ///         that calls the bridge again gains nothing.
     function test_aRecipientThatRunsCodeGainsNothing() public {
         Greedy recipient = new Greedy(bridge);
-        _pend(NATIVE_ETH, address(recipient));
+        _pend(0, address(recipient));
         recipient.tryAgain(
             abi.encodeCall(bridge.buyWithdrawal, (wd, 0, TOP - 1, blockhash(TOP - 1)))
         );

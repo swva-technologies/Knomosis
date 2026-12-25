@@ -56,7 +56,7 @@ abstract contract ClaimTestBase is Test {
     mapping(bytes32 blob => uint256[]) internal held;
     uint256[] internal none;
 
-    function setUp() public {
+    function setUp() public virtual {
         vm.roll(5_000_000);
         inbox = new TestInbox();
         chain = new KnomosisClaimChain(

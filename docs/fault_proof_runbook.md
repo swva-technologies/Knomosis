@@ -13,9 +13,8 @@ settle its state roots.  The rules and the reasons for them are in
 [`planning/refutation_protocol_design.md`](planning/refutation_protocol_design.md),
 the byte formats in [`abi.md`](abi.md).
 
-`knomosis-l1` posts, claims and watches.  **What is missing:** the bridge pays
-withdrawals from attested roots until BF.6 of the plan.  So these contracts
-can be deployed and exercised, but nothing of value rests on them yet.
+`knomosis-l1` posts, claims and watches.  The bridge pays withdrawals from the
+roots that these contracts settle, and from nothing else.
 
 ## 1. The contracts
 
@@ -43,8 +42,8 @@ checked.
       the highest gas price the deployment allows for.  The default of 17 ETH
       covers 1,013 gwei.  `scripts/economic_simulation.py` (IC-7) shows what
       an attack costs at that size.
-- [ ] The sequencer has deposited its stake.  Without a stake no turn has a
-      holder and nobody can post.
+- [ ] Somebody will buy a seat in `KnomosisSequencerBond`.  Without one no
+      turn has a holder, and actions reach L1 by the queue and by relays alone.
 - [ ] The three stacks agree under keccak-256:
       `./scripts/verify_keccak_crossstack.sh`.
 
@@ -160,7 +159,7 @@ is honest and can get one transaction into L1 within seven days.
 
 The bridge pays a withdrawal about a week after it was made.  Whoever has the
 money can pay its owner at once, for a fee, and take the bridge's payment
-(`docs/abi.md` §13.4).  Run this beside a node of your own, whose `knomosis-l1`
+(`docs/abi.md` §13.3).  Run this beside a node of your own, whose `knomosis-l1`
 follows L1:
 
 ```bash

@@ -5,7 +5,10 @@
 // This is free software, and you are welcome to redistribute it
 // under certain conditions. See: https://github.com/swva-technologies/Knomosis/blob/main/LICENSE
 
-//! The limits within which withdrawals are bought (`buyer`).
+//! What an operator gives a program as numbers: the limits within which it buys
+//! withdrawals (`buyer`), and what an address should have (`check`).
+
+use crate::inbox::{read_address, Address};
 
 /// On what terms to buy withdrawals of a resource.  Amounts are in its smallest
 /// unit.
@@ -40,6 +43,27 @@ impl Terms {
     pub fn fee(&self, amount: u128) -> u128 {
         self.least
             .saturating_add(share(amount, self.millionths.into(), 1_000_000))
+    }
+}
+
+/// An address and the ether it should have.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct Purse {
+    /// The address.
+    pub owner: Address,
+    /// The least it should have, in wei.
+    pub least: u128,
+}
+
+impl Purse {
+    /// Read `ADDRESS:LEAST`.
+    #[must_use]
+    pub fn parse(text: &str) -> Option<Self> {
+        let (owner, least) = text.split_once(':')?;
+        Some(Self {
+            owner: read_address(owner)?,
+            least: least.parse().ok()?,
+        })
     }
 }
 

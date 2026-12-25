@@ -391,6 +391,14 @@ pub(crate) fn view(
         .map_err(|_| L1Error::Answer("a contract's"))
 }
 
+/// The amount in a word, if a `u128` holds it.
+pub(crate) fn amount(word: &[u8]) -> Option<u128> {
+    let (high, low) = word.split_at_checked(16)?;
+    high.iter()
+        .all(|byte| *byte == 0)
+        .then(|| low.try_into().ok().map(u128::from_be_bytes))?
+}
+
 /// An address as a word.
 pub(crate) fn address_word(address: &Address) -> Word {
     let mut word = [0; 32];
@@ -486,6 +494,12 @@ impl Inbox {
             start,
             chain_id,
         })
+    }
+
+    /// The bridge that puts deposits in it.
+    pub(crate) fn bridge(&self) -> Result<Address, L1Error> {
+        address(view(&self.rpc, &self.address, "BRIDGE()", &[])?)
+            .ok_or(L1Error::Answer("an inbox's bridge"))
     }
 
     /// The node's newest block, counted from the opening of turn 0.

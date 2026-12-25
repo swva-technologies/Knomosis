@@ -5,7 +5,8 @@
 pragma solidity 0.8.36;
 
 import {KnomosisBridge} from "src/contracts/KnomosisBridge.sol";
-import {AmmTestBase} from "../utils/AmmTestBase.sol";
+import {BoldTestSupport} from "../utils/BoldTestSupport.sol";
+import {boldArgs} from "../utils/BridgeArgs.sol";
 import {FreeInbox} from "../utils/FreeInbox.sol";
 import {CrossCheckFramework} from "./Framework.t.sol";
 
@@ -13,7 +14,7 @@ import {CrossCheckFramework} from "./Framework.t.sol";
 /// @notice `KnomosisBridge.withdrawWithProof` says of a record, a proof and a
 ///         root what Lean's `withdrawalOpens` says, on the claims that
 ///         `LegalKernel.Test.Bridge.CrossCheck.WithdrawalClaim` writes.
-contract WithdrawalClaimCrossCheck is CrossCheckFramework, AmmTestBase {
+contract WithdrawalClaimCrossCheck is CrossCheckFramework, BoldTestSupport {
     struct Claim {
         bytes32 root;
         bytes call;
@@ -26,7 +27,7 @@ contract WithdrawalClaimCrossCheck is CrossCheckFramework, AmmTestBase {
         Claim[] memory claims = abi.decode(vm.parseJsonBytes(json, ".claimsHex"), (Claim[]));
 
         _etchBold();
-        KnomosisBridge bridge = new KnomosisBridge(_boldEnabledArgs());
+        KnomosisBridge bridge = new KnomosisBridge(boldArgs(BOLD));
         uint256 opened = 0;
         for (uint256 i = 0; i < claims.length; ++i) {
             Claim memory c = claims[i];

@@ -14,8 +14,11 @@
 # `verify-check` to exit 0 with the production identifier (so the gate
 # genuinely distinguishes production from fallback, not vacuously).
 #
-# All orchestration lives in `scripts/verify_secp256k1_link.sh`; this
-# workflow just provisions lean + rust + foundry and runs it.
+# Then `scripts/e2e.sh` runs the whole system against a local L1, with a binary
+# that has both production adaptors.
+#
+# All orchestration lives in the two scripts; this workflow provisions lean,
+# rust and foundry and runs them.
 
 name: CI (Verify secp256k1 Link)
 
@@ -47,7 +50,11 @@ on:
       - 'lakefile.lean'
       - 'lean-toolchain'
       - 'scripts/verify_secp256k1_link.sh'
-      - 'scripts/verify_posting.sh'
+      - 'scripts/e2e.sh'
+      - 'scripts/verify_release_crypto.sh'
+      - 'scripts/knomosis_l2_sepolia_stack.sh'
+      - 'runtime/knomosis-indexer/**'
+      - 'runtime/knomosis-gateway/**'
       - '.github/workflows/ci-verify-secp256k1.yml'
   push:
     branches:
@@ -76,7 +83,11 @@ on:
       - 'lakefile.lean'
       - 'lean-toolchain'
       - 'scripts/verify_secp256k1_link.sh'
-      - 'scripts/verify_posting.sh'
+      - 'scripts/e2e.sh'
+      - 'scripts/verify_release_crypto.sh'
+      - 'scripts/knomosis_l2_sepolia_stack.sh'
+      - 'runtime/knomosis-indexer/**'
+      - 'runtime/knomosis-gateway/**'
       - '.github/workflows/ci-verify-secp256k1.yml'
   schedule:
     # Nightly at 06:30 UTC — backstop for link / symbol drift originating
@@ -105,9 +116,8 @@ jobs:
   verify-secp256k1-link:
     name: secp256k1 verifier production-link (F-2)
     runs-on: ubuntu-latest
-    # Budget: one Rust staticlib build (--features lean-ffi) plus two
-    # Lean `knomosis` exe links (default + production-linked), and the
-    # contracts' build.
+    # Budget: the Rust staticlibs, four links of the Lean `knomosis`, the
+    # contracts' build and some five minutes of end-to-end tests.
     timeout-minutes: 60
     steps:
       - name: Checkout
@@ -175,9 +185,12 @@ jobs:
         # (F-2a), asserts the default build's verify-check exits 1
         # (fail-closed baseline), links the adaptor and asserts
         # verify-check exits 0 (F-2b).  A green run proves the gate
-        # distinguishes production from fallback.  Then the production
-        # binary runs behind the host, once for a user who arrives through
-        # L1 alone, once for two sequencers on deployed contracts, and once
-        # for three dishonest ones there.
+        # distinguishes production from fallback.
         shell: bash
         run: ./scripts/verify_secp256k1_link.sh
+
+      - name: Run the whole system end to end
+        # A binary with both production adaptors, the daemons and the
+        # deployed contracts on a local L1.  The script says which tests.
+        shell: bash
+        run: ./scripts/e2e.sh

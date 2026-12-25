@@ -7,8 +7,6 @@ import {Vm} from "forge-std/Vm.sol";
 import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 
 import {KnomosisBridge} from "src/contracts/KnomosisBridge.sol";
-import {KnomosisAmmDisasterRecoveryMultisig} from
-    "src/contracts/KnomosisAmmDisasterRecoveryMultisig.sol";
 import {KnomosisInbox} from "src/contracts/KnomosisInbox.sol";
 import {IKnomosisClaimChain} from "src/interfaces/IKnomosisClaimChain.sol";
 import {ISequencerSeats} from "src/interfaces/ISequencerSeats.sol";
@@ -17,31 +15,15 @@ import {StepWrites} from "src/lib/StepWrites.sol";
 import {StepVMRootProbeHarness} from "test/utils/StepVMRootProbeHarness.sol";
 import {SmtMultiVerifier} from "src/lib/SmtMultiVerifier.sol";
 import {SettledWithdrawal} from "test/utils/SettledWithdrawal.sol";
+import {boldArgs} from "test/utils/BridgeArgs.sol";
 import {MockBoldOz} from "test/utils/MockBoldOz.sol";
 import {MockLiquityV2TroveManager} from "test/utils/MockLiquityV2.sol";
 import {OpenChain} from "./utils/OpenChain.sol";
 
-/// @title InactiveMigration
-/// @notice Minimal stand-in for a deployed-but-not-yet-activated
-///         `KnomosisMigration` successor.  The bridge consults exactly one
-///         selector on its `migration` immutable (`activated()`, from the
-///         `circuitOpen` modifier), so the
-///         stand-in implements exactly that.  Lets the benchmark suite
-///         measure the per-operation cost of the external `activated()`
-///         read that every migration-wired deployment pays.
-contract InactiveMigration {
-    /// @notice Always inactive — the live-predecessor configuration.
-    function activated() external pure returns (bool) {
-        return false;
-    }
-}
-
 /// @title BenchmarkGasV1_3Base
 /// @notice Workstream GP.11.9 — gas-cost benchmarks for the v1.3 L1
 ///         operations (`depositETHWithFee`, a BOLD `depositERC20`, the BOLD
-///         `approve` prerequisite, and both
-///         approval shapes, the BOLD circuit-breaker surface, the AMM kill
-///         switch, the Liquity auto-trigger paths, and the
+///         `approve` prerequisite, the Liquity shutdown trigger's paths, and the
 ///         `withdrawWithProof` exit legs) plus the fault proof's
 ///         terminal step (`KnomosisStepVMRoot.executeStepToRootMulti`, in
 ///         both its distinct-cell and duplicate-cell shapes), so
@@ -58,7 +40,7 @@ contract InactiveMigration {
 ///         warns on improvements beyond 5% (ratchet them into the
 ///         baseline), and verifies the runbook table is in sync.
 ///         Operator-facing numbers + the $-cost methodology live in
-///         `docs/gas_pool_runbook.md` §9.
+///         `docs/gas_pool_runbook.md` §4.
 ///
 /// @dev    Measurement discipline:
 ///
@@ -74,9 +56,8 @@ contract InactiveMigration {
 ///            Test-harness overhead (pranks, asserts, calldata
 ///            abi-encoding) is excluded by construction.  Empirically
 ///            verified: isolated-vs-unisolated deltas decode to the gas
-///            as `21 000 + calldata − refunds` on all 21 GP.11.9
-///            benchmarks (e.g. `closeBoldCircuit` +21 064 = 21 000 + 64;
-///            `depositERC20` = 21 000 + calldata − 2 800
+///            as `21 000 + calldata − refunds` on every GP.11.9
+///            benchmark (e.g. `depositERC20` = 21 000 + calldata − 2 800
 ///            reentrancy-guard reset − 4 800 allowance-clear refund).
 ///         2. Alongside every gas entry the helper records
 ///            `<name>.calldata_gas` — the exact EIP-2028 intrinsic
@@ -88,9 +69,8 @@ contract InactiveMigration {
 ///            scenario, so the recorded values are byte-stable for the
 ///            pinned (forge 1.7.1, solc 0.8.20, foundry.toml) toolchain.
 ///         4. Scenario state is staged entirely in `setUp`; scenarios
-///            needing different pre-staged state (circuit already closed,
-///            a Liquity branch in shutdown, a migration-wired bridge, a
-///            settled withdrawal) live in separate contracts below.
+///            needing different pre-staged state (a Liquity branch in
+///            shutdown, a settled withdrawal) live in separate contracts below.
 ///            Companion `test_sanity_*` tests pin every scenario
 ///            assumption AND every benchmarked operation's effects, so a
 ///            `setUp` refactor cannot silently change what is measured.
@@ -118,11 +98,6 @@ abstract contract BenchmarkGasV1_3Base is Test, BoldTestSupport {
     address internal constant LIQUITY_TM_ETH = 0x7bcb64B2c9206a5B699eD43363f6F98D4776Cf5A;
     address internal constant LIQUITY_TM_WSTETH = 0xA2895d6A3bf110561Dfe4b71cA539d84e1928B22;
     address internal constant LIQUITY_TM_RETH = 0xb2B2ABEb5C357a234363FF5D180912D319e3e19e;
-
-    /// @dev Safety roles (must be distinct, non-bridge addresses).
-    address internal constant BREAKER = address(0xB12E6B6E);
-    address internal constant BOLD_ADMIN = address(0xAD814);
-    address internal constant AMM_DR = address(0xA33D6);
 
     /// @dev Mirrors of `RESOURCE_ID_NATIVE_ETH` / `RESOURCE_ID_BOLD`.
     uint64 internal constant NATIVE_ETH = 0;
@@ -211,59 +186,17 @@ abstract contract BenchmarkGasV1_3Base is Test, BoldTestSupport {
         vm.etch(LIQUITY_TM_RETH, tmCode);
     }
 
-    /// @notice The canonical benchmark deployment: BOLD-enabled, AMM at
-    ///         the production-recommended 30% seed ratio, Liquity
-    ///         auto-trigger enabled, kill-switch role wired, keyed
-    ///         attestor, full `[0, 5000]` fee band.
-    /// @param  migration_ The migration immutable: `address(0)` for the
-    ///         initial-deployment shape (no successor planned), or a
-    ///         not-yet-activated successor for the migration-wired shape
-    ///         (every `circuitOpen` operation then
-    ///         pays an external `activated()` read).
-    function _deployBridge(address migration_) internal returns (KnomosisBridge) {
-        return _deployBridgeWithRecovery(migration_, AMM_DR);
-    }
-
-    /// @notice `_deployBridge` with an explicit `ammDisasterRecovery`
-    ///         role — the GP.11.10 disaster-recovery benchmarks wire the
-    ///         reference 3-of-N multisig in as the role.
-    function _deployBridgeWithRecovery(address migration_, address recovery_)
-        internal
-        returns (KnomosisBridge)
-    {
-        uint64[] memory rids = new uint64[](0);
-        address[] memory toks = new address[](0);
-        // The bridge comes right after the inbox.
+    /// @notice The canonical benchmark deployment: BOLD, the
+    ///         production-recommended 30% seed ratio, and an inbox to record
+    ///         its deposits in, which comes right before it.
+    function _deployBridge() internal returns (KnomosisBridge) {
         OpenChain chain = new OpenChain();
-        KnomosisInbox recorder = new KnomosisInbox(
+        KnomosisBridge.ConstructorArgs memory args = boldArgs(BOLD);
+        args.inbox = new KnomosisInbox(
             chain, chain, vm.computeCreateAddress(address(this), vm.getNonce(address(this)) + 1)
         );
-        return new KnomosisBridge(
-            KnomosisBridge.ConstructorArgs({
-                knomosisVersionTag: keccak256("knomosis-gas-benchmark-v1_3"),
-                attestor: address(0xA77E57),
-                disputeVerifier: address(0xDEAD),
-                sequencerStake: address(0xBEEF),
-                migration: migration_,
-                disputeWindowBlocks: 100,
-                maxRedemptionWindowBlocks: 50,
-                maxAttestationStaleBlocks: 200,
-                cooldownBlocks: 50,
-                tvlCap: 2 ** 192,
-                inbox: recorder,
-                minFeeBps: 0,
-                maxFeeBps: 5000,
-                boldTokenAddress: BOLD,
-                boldTvlCap: 2 ** 192,
-                boldCircuitBreaker: BREAKER,
-                boldAdmin: BOLD_ADMIN,
-                enableLiquityAutoCircuitTrigger: true,
-                ammSeedRatioBps: SEED_RATIO_BPS,
-                ammDisasterRecovery: recovery_,
-                erc20ResourceIds: rids,
-                erc20TokenAddrs: toks
-            })
-        );
+        args.ammSeedRatioBps = SEED_RATIO_BPS;
+        return new KnomosisBridge(args);
     }
 
     /// @notice Mint `amount` BOLD to `user` and approve `b` for exactly
@@ -278,8 +211,8 @@ abstract contract BenchmarkGasV1_3Base is Test, BoldTestSupport {
     }
 
     /// @notice Pre-warm `b` to its steady-state shape: the LP's two
-    ///         deposits make `totalLockedValue` and
-    ///         `boldTotalLockedValue` non-zero, so every benchmarked
+    ///         deposits lock some ETH and
+    ///         some BOLD, so every benchmarked
     ///         call runs against warm (non-zero) accounting slots.
     ///         (The excised L1 AMM's book staging is gone with the
     ///         books; the LIVE pool is L2 state no L1 benchmark
@@ -314,7 +247,7 @@ contract BenchmarkGasV1_3DepositsTest is BenchmarkGasV1_3Base {
 
     function setUp() public {
         _etchMocks();
-        bridge = _deployBridge(address(0));
+        bridge = _deployBridge();
         _seedPool(bridge);
 
         vm.deal(alice, 1000 ether);
@@ -452,8 +385,8 @@ contract BenchmarkGasV1_3DepositsTest is BenchmarkGasV1_3Base {
     function test_sanity_depositScenarioAssumptions() public view {
         assertEq(bridge.depositNonce(alice), 0, "alice is a first-time depositor");
         assertEq(bridge.depositNonce(bob), 2, "bob has deposited twice");
-        assertGt(bridge.totalLockedValue(), 0, "pool pre-warmed");
-        assertGt(bridge.boldTotalLockedValue(), 0, "BOLD pool pre-warmed");
+        assertGt(bridge.lockedOf(0), 0, "pool pre-warmed");
+        assertGt(bridge.lockedOf(1), 0, "BOLD pool pre-warmed");
         assertEq(
             MockBoldOz(BOLD).allowance(alice, address(bridge)),
             BENCH_BOLD_AMOUNT,
@@ -481,23 +414,23 @@ contract BenchmarkGasV1_3DepositsTest is BenchmarkGasV1_3Base {
     /// @notice The benchmarked operations actually do what their labels
     ///         say (effects checked once, outside the measured calls).
     function test_sanity_depositEffects() public {
-        uint256 tvlBefore = bridge.totalLockedValue();
+        uint256 ethBefore = bridge.lockedOf(0);
         uint256 aliceEthBefore = alice.balance;
         vm.prank(alice);
         bridge.depositETHWithFee{value: BENCH_ETH_AMOUNT}(BENCH_ETH_AMOUNT, BENCH_FEE_BPS);
         assertEq(bridge.depositNonce(alice), 1, "nonce bumped");
-        assertEq(bridge.totalLockedValue(), tvlBefore + BENCH_ETH_AMOUNT, "TVL grew by deposit");
+        assertEq(bridge.lockedOf(0), ethBefore + BENCH_ETH_AMOUNT, "the ETH is locked");
         assertEq(
             alice.balance, aliceEthBefore - BENCH_ETH_AMOUNT, "deposit value paid by the depositor"
         );
 
-        uint256 boldTvlBefore = bridge.boldTotalLockedValue();
+        uint256 boldBefore = bridge.lockedOf(1);
         vm.prank(bob);
         bridge.depositERC20(BOLD_RID, IERC20(BOLD), BENCH_BOLD_AMOUNT, 0);
         assertEq(
-            bridge.boldTotalLockedValue(),
-            boldTvlBefore + BENCH_BOLD_AMOUNT,
-            "BOLD TVL grew by deposit"
+            bridge.lockedOf(1),
+            boldBefore + BENCH_BOLD_AMOUNT,
+            "the BOLD is locked"
         );
         assertEq(
             MockBoldOz(BOLD).allowance(bob, address(bridge)),
@@ -515,167 +448,6 @@ contract BenchmarkGasV1_3DepositsTest is BenchmarkGasV1_3Base {
     }
 }
 
-/// @title BenchmarkGasV1_3MigrationWiredTest
-/// @notice GP.11.9 — the migration-wired deployment shape.  Production
-///         deployments are encouraged to pre-wire a predicted
-///         `KnomosisMigration` successor address (solidity/README,
-///         "Production deployment notes"); every `circuitOpen` operation
-///         (deposits, state-root submission) then
-///         pays an external `activated()` read on the successor.  These
-///         rows measure that recurring premium against the unwired rows
-///         of the same shape in the deposit / swap suites.
-contract BenchmarkGasV1_3MigrationWiredTest is BenchmarkGasV1_3Base {
-    /// @dev Repeat depositor on the migration-wired bridge.
-    address internal bob = address(0xB0B);
-
-    InactiveMigration internal successor;
-
-    function setUp() public {
-        _etchMocks();
-        successor = new InactiveMigration();
-        bridge = _deployBridge(address(successor));
-        _seedPool(bridge);
-
-        vm.deal(bob, 1000 ether);
-
-        // Stage bob as a repeat depositor (one prior deposit),
-        // mirroring the unwired repeat-shape scenario so the
-        // wired-vs-unwired delta is the ONLY difference.
-        vm.prank(bob);
-        bridge.depositETHWithFee{value: BENCH_ETH_AMOUNT}(BENCH_ETH_AMOUNT, BENCH_FEE_BPS);
-    }
-
-    /// @notice `depositETHWithFee`, repeat shape, on a migration-wired
-    ///         bridge (the `circuitOpen` modifier's `activated()` read
-    ///         is the delta against `depositETHWithFee_repeatDeposit`).
-    function test_gas_depositETHWithFee_repeat_migrationWired() public {
-        _bench(
-            "depositETHWithFee_repeat_migrationWired",
-            bob,
-            address(bridge),
-            BENCH_ETH_AMOUNT,
-            abi.encodeCall(bridge.depositETHWithFee, (BENCH_ETH_AMOUNT, BENCH_FEE_BPS)),
-            true
-        );
-    }
-
-
-    /// @notice Pins the migration wiring + the staged repeat shape.
-    function test_sanity_migrationWiredAssumptions() public view {
-        assertEq(bridge.migration(), address(successor), "migration wired");
-        assertFalse(successor.activated(), "successor not activated");
-        assertEq(bridge.depositNonce(bob), 1, "bob is a repeat depositor");
-    }
-
-    /// @notice The wired bridge's operations still succeed (the breaker
-    ///         only fires once the successor ACTIVATES).
-    function test_sanity_migrationWiredEffects() public {
-        vm.prank(bob);
-        bridge.depositETHWithFee{value: BENCH_ETH_AMOUNT}(BENCH_ETH_AMOUNT, BENCH_FEE_BPS);
-        assertEq(bridge.depositNonce(bob), 2, "wired deposit succeeded");
-    }
-}
-
-/// @title BenchmarkGasV1_3BreakerTest
-/// @notice GP.11.9 operator-surface benchmarks from the genesis state
-///         (circuit open, AMM enabled): the manual `closeBoldCircuit`,
-///         the `setBoldTvlCap` tune, and the one-way `emergencyDisableAmm`
-///         kill switch.
-contract BenchmarkGasV1_3BreakerTest is BenchmarkGasV1_3Base {
-    function setUp() public {
-        _etchMocks();
-        bridge = _deployBridge(address(0));
-    }
-
-    /// @notice Manual BOLD circuit close by the `boldCircuitBreaker` role.
-    function test_gas_closeBoldCircuit() public {
-        _bench(
-            "closeBoldCircuit",
-            BREAKER,
-            address(bridge),
-            0,
-            abi.encodeCall(bridge.closeBoldCircuit, ()),
-            true
-        );
-    }
-
-    /// @notice Per-BOLD TVL-cap tune by the `boldAdmin` role (non-zero →
-    ///         non-zero storage write).
-    function test_gas_setBoldTvlCap() public {
-        _bench(
-            "setBoldTvlCap",
-            BOLD_ADMIN,
-            address(bridge),
-            0,
-            abi.encodeCall(bridge.setBoldTvlCap, (1_000_000 ether)),
-            true
-        );
-    }
-
-    /// @notice One-way AMM kill switch by the `ammDisasterRecovery` role.
-    function test_gas_emergencyDisableAmm() public {
-        _bench(
-            "emergencyDisableAmm",
-            AMM_DR,
-            address(bridge),
-            0,
-            abi.encodeCall(bridge.emergencyDisableAmm, ()),
-            true
-        );
-    }
-
-    /// @notice Pins the genesis pre-state + the operations' effects.
-    function test_sanity_breakerEffects() public {
-        assertFalse(bridge.boldCircuitClosed(), "circuit starts open");
-        assertFalse(bridge.ammDisabled(), "AMM starts enabled");
-        assertEq(bridge.boldTvlCap(), 2 ** 192, "cap starts at max");
-
-        vm.prank(BREAKER);
-        bridge.closeBoldCircuit();
-        assertTrue(bridge.boldCircuitClosed(), "circuit closed");
-
-        vm.prank(BOLD_ADMIN);
-        bridge.setBoldTvlCap(1_000_000 ether);
-        assertEq(bridge.boldTvlCap(), 1_000_000 ether, "cap tuned");
-
-        vm.prank(AMM_DR);
-        bridge.emergencyDisableAmm();
-        assertTrue(bridge.ammDisabled(), "AMM disabled");
-    }
-}
-
-/// @title BenchmarkGasV1_3BreakerReopenTest
-/// @notice GP.11.9 — `openBoldCircuit` measured from the closed-circuit
-///         state (staged in `setUp`, NOT inside the measured call).
-contract BenchmarkGasV1_3BreakerReopenTest is BenchmarkGasV1_3Base {
-    function setUp() public {
-        _etchMocks();
-        bridge = _deployBridge(address(0));
-        vm.prank(BREAKER);
-        bridge.closeBoldCircuit();
-    }
-
-    /// @notice Manual BOLD circuit reopen by the `boldCircuitBreaker` role.
-    function test_gas_openBoldCircuit() public {
-        _bench(
-            "openBoldCircuit",
-            BREAKER,
-            address(bridge),
-            0,
-            abi.encodeCall(bridge.openBoldCircuit, ()),
-            true
-        );
-    }
-
-    /// @notice Pins the closed pre-state + the reopen effect.
-    function test_sanity_reopenEffects() public {
-        assertTrue(bridge.boldCircuitClosed(), "circuit staged closed");
-        vm.prank(BREAKER);
-        bridge.openBoldCircuit();
-        assertFalse(bridge.boldCircuitClosed(), "circuit reopened");
-    }
-}
-
 /// @title BenchmarkGasV1_3AutoTriggerFirstBranchTest
 /// @notice GP.11.9 — the permissionless Liquity auto-trigger's FAST close
 ///         path: the first-checked branch (ETH) is in shutdown, so the
@@ -686,7 +458,7 @@ contract BenchmarkGasV1_3AutoTriggerFirstBranchTest is BenchmarkGasV1_3Base {
 
     function setUp() public {
         _etchMocks();
-        bridge = _deployBridge(address(0));
+        bridge = _deployBridge();
         vm.deal(keeper, 1 ether);
         MockLiquityV2TroveManager(LIQUITY_TM_ETH).setShutdownTime(12_345);
     }
@@ -705,7 +477,6 @@ contract BenchmarkGasV1_3AutoTriggerFirstBranchTest is BenchmarkGasV1_3Base {
 
     /// @notice Pins the staged branch states + the close effect.
     function test_sanity_firstBranchEffects() public {
-        assertTrue(bridge.enableLiquityAutoCircuitTrigger(), "auto-trigger enabled");
         assertEq(MockLiquityV2TroveManager(LIQUITY_TM_ETH).shutdownTime(), 12_345, "ETH shutdown");
         assertEq(MockLiquityV2TroveManager(LIQUITY_TM_WSTETH).shutdownTime(), 0, "wstETH healthy");
         assertEq(MockLiquityV2TroveManager(LIQUITY_TM_RETH).shutdownTime(), 0, "rETH healthy");
@@ -724,7 +495,7 @@ contract BenchmarkGasV1_3AutoTriggerLastBranchTest is BenchmarkGasV1_3Base {
 
     function setUp() public {
         _etchMocks();
-        bridge = _deployBridge(address(0));
+        bridge = _deployBridge();
         vm.deal(keeper, 1 ether);
         MockLiquityV2TroveManager(LIQUITY_TM_RETH).setShutdownTime(12_345);
     }
@@ -765,7 +536,7 @@ contract BenchmarkGasV1_3AutoTriggerNoShutdownTest is BenchmarkGasV1_3Base {
 
     function setUp() public {
         _etchMocks();
-        bridge = _deployBridge(address(0));
+        bridge = _deployBridge();
         vm.deal(keeper, 1 ether);
     }
 
@@ -815,7 +586,7 @@ contract BenchmarkGasV1_3WithdrawalsTest is BenchmarkGasV1_3Base, SettledWithdra
 
     function setUp() public {
         _etchMocks();
-        bridge = _deployBridge(address(0));
+        bridge = _deployBridge();
         vm.deal(alice, 1000 ether);
         vm.prank(alice);
         bridge.depositETHWithFee{value: 2 ether}(2 ether, BENCH_FEE_BPS);
@@ -868,109 +639,21 @@ contract BenchmarkGasV1_3WithdrawalsTest is BenchmarkGasV1_3Base, SettledWithdra
     /// @notice The measured calls pay.
     function test_sanity_withdrawalEffects() public {
         (uint256 locked, uint256 lockedBold) =
-            (bridge.totalLockedValue(), bridge.boldTotalLockedValue());
+            (bridge.lockedOf(0), bridge.lockedOf(1));
         (uint256 eth, uint256 bold) = (alice.balance, MockBoldOz(BOLD).balanceOf(alice));
         assertGt(eth, 0, "recipient already holds ETH");
         assertGt(bold, 0, "recipient already holds BOLD");
 
         bridge.withdrawWithProof(ethPeriod, ethWithdrawal, ethProof);
         assertEq(alice.balance, eth + ETH_AMOUNT, "ETH paid out");
-        assertEq(bridge.totalLockedValue(), locked - ETH_AMOUNT, "TVL");
-        assertEq(bridge.boldTotalLockedValue(), lockedBold, "BOLD TVL");
+        assertEq(bridge.lockedOf(0), locked - ETH_AMOUNT, "ETH locked");
+        assertEq(bridge.lockedOf(1), lockedBold, "BOLD still locked");
         assertTrue(bridge.isRedeemed(ethWithdrawal.wdId), "marked");
         assertFalse(bridge.isRedeemed(boldWithdrawal.wdId), "the other is not");
 
         bridge.withdrawWithProof(boldPeriod, boldWithdrawal, boldProof);
         assertEq(MockBoldOz(BOLD).balanceOf(alice), bold + BOLD_AMOUNT, "BOLD paid out");
-        assertEq(bridge.boldTotalLockedValue(), lockedBold - BOLD_AMOUNT, "BOLD TVL");
-    }
-}
-
-/// @notice GP.11.10 disaster-recovery costs: the multisig confirmation
-///         flow against the production 3-of-5 wiring.  Two benchmarks:
-///         a NON-final confirmation (the recurring per-signer cost) and
-///         the threshold-th confirmation, which atomically fires
-///         `emergencyDisableAmm()` on the bridge — the full
-///         crisis-resolution transaction.  (The direct single-key
-///         `emergencyDisableAmm` row remains the BreakerTest scenario's
-///         benchmark; these rows price the multisig custody the
-///         GP.11.10 spec mandates.)
-contract BenchmarkGasV1_3DisasterRecoveryTest is BenchmarkGasV1_3Base {
-    KnomosisAmmDisasterRecoveryMultisig internal multisig;
-
-    address internal constant DR_OPERATOR = address(0xD811);
-    address internal constant DR_COMMUNITY_A = address(0xD812);
-    address internal constant DR_COMMUNITY_B = address(0xD813);
-    address internal constant DR_AUDITOR = address(0xD814);
-    address internal constant DR_BACKUP = address(0xD815);
-
-    function setUp() public {
-        _etchMocks();
-        address[] memory signers = new address[](5);
-        signers[0] = DR_OPERATOR;
-        signers[1] = DR_COMMUNITY_A;
-        signers[2] = DR_COMMUNITY_B;
-        signers[3] = DR_AUDITOR;
-        signers[4] = DR_BACKUP;
-        // Production predicted-address wiring, cycle broken BRIDGE-FIRST so
-        // the multisig sees a code-bearing bridge (it now rejects a codeless
-        // bridge): the multisig lands at nonce + 3, after the bridge and the
-        // two contracts it records deposits in, and the bridge binds that
-        // predicted multisig address as `ammDisasterRecovery`.
-        address predictedMultisig =
-            vm.computeCreateAddress(address(this), vm.getNonce(address(this)) + 3);
-        bridge = _deployBridgeWithRecovery(address(0), predictedMultisig);
-        multisig = new KnomosisAmmDisasterRecoveryMultisig(address(bridge), signers, 3);
-        _seedPool(bridge);
-        // Stage the FIRST confirmation, so the non-final benchmark
-        // measures the recurring (second-signature) shape and the
-        // executing benchmark only needs one more staged signature.
-        vm.prank(DR_OPERATOR);
-        multisig.confirmDisable();
-    }
-
-    /// @notice A non-final `confirmDisable` (the second of three): the
-    ///         recurring per-signer confirmation cost.
-    function test_gas_confirmDisable_nonFinal() public {
-        _bench(
-            "confirmDisable_nonFinal",
-            DR_COMMUNITY_A,
-            address(multisig),
-            0,
-            abi.encodeCall(multisig.confirmDisable, ()),
-            true
-        );
-        assertEq(multisig.confirmationCount(), 2, "two live confirmations");
-        assertFalse(bridge.ammDisabled(), "below threshold: switch not fired");
-    }
-
-    /// @notice The threshold-th `confirmDisable`: includes the atomic
-    ///         `emergencyDisableAmm()` bridge call (the kill-switch
-    ///         SSTORE + both events) — the full crisis-resolution
-    ///         transaction a deployment should budget for.
-    function test_gas_confirmDisable_executes() public {
-        vm.prank(DR_COMMUNITY_A);
-        multisig.confirmDisable(); // staged second signature (unbenched)
-        _bench(
-            "confirmDisable_executes",
-            DR_AUDITOR,
-            address(multisig),
-            0,
-            abi.encodeCall(multisig.confirmDisable, ()),
-            true
-        );
-        assertTrue(multisig.executed(), "threshold reached");
-        assertTrue(bridge.ammDisabled(), "the bridge switch fired atomically");
-    }
-
-    /// @notice Pins the staged scenario: the multisig holds the role,
-    ///         one confirmation is live, and the AMM is enabled.
-    function test_sanity_disasterRecoveryScenarioAssumptions() public view {
-        assertEq(bridge.ammDisasterRecovery(), address(multisig), "multisig holds the role");
-        assertEq(multisig.threshold(), 3, "3-of-5 quorum");
-        assertEq(multisig.confirmationCount(), 1, "one staged confirmation");
-        assertFalse(multisig.executed(), "not executed in the staged state");
-        assertFalse(bridge.ammDisabled(), "AMM live in the staged state");
+        assertEq(bridge.lockedOf(1), lockedBold - BOLD_AMOUNT, "BOLD locked");
     }
 }
 

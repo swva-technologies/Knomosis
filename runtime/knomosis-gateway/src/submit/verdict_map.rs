@@ -75,9 +75,14 @@ fn map_verdict(response: &VerdictResponse) -> RouteOutcome {
         Verdict::ParseError => Problem::new("parse-error", "Malformed action bytes", 400)
             .with_detail("the host could not decode the submitted SignedAction")
             .into_outcome(),
-        // The host's worker queue is full — backpressure.
+        // The host cannot take the action now, and says why: no turn is open,
+        // the turn's holder is out of reach, or its queue is full.
         Verdict::Busy => Problem::new("busy", "Host busy", 503)
-            .with_detail("the host worker queue is full; retry with backoff")
+            .with_detail(if response.reason.is_empty() {
+                "the host cannot take the action now; retry with backoff".to_string()
+            } else {
+                format!("{}; retry with backoff", response.reason)
+            })
             .with_retry_after_ms(1000)
             .into_outcome()
             .with_header("Retry-After", "1"),
@@ -186,8 +191,12 @@ mod tests {
 
     #[test]
     fn busy_and_saturated_are_503_with_retry_after() {
-        let (status, _, headers) = ok(Ok(VerdictResponse::from_verdict(Verdict::Busy)));
+        let (status, body, headers) = ok(Ok(VerdictResponse::with_reason(
+            Verdict::Busy,
+            "NoTurnOpen",
+        )));
         assert_eq!(status, 503);
+        assert_eq!(body["detail"], "NoTurnOpen; retry with backoff");
         assert!(headers
             .iter()
             .any(|(n, _)| n.eq_ignore_ascii_case("Retry-After")));

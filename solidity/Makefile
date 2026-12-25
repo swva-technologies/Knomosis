@@ -25,15 +25,12 @@ corpus-check:
 # Line/statement/branch/function coverage.
 #
 # `--ir-minimum` is REQUIRED: the production contracts (e.g.
-# KnomosisStepVM, KnomosisBridge) need `via_ir` to compile (stack-too-deep
+# KnomosisStepVMRoot) need `via_ir` to compile (stack-too-deep
 # otherwise), but forge's coverage instrumentation cannot rewrite fully
 # optimized via_ir output — so `forge coverage` without a flag falls back
 # to legacy codegen and dies stack-too-deep.  `--ir-minimum` enables
-# via_ir at minimum optimization, which forge CAN instrument.  The test
-# harness was made stack-fit for that reduced-optimization path (see
-# `test/utils/Deployer.sol`'s `DeployParams` struct + `_deployAll`), so
-# this target compiles + runs end-to-end.  `coverage-lcov` emits
-# `lcov.info` for CI / IDE consumption.
+# via_ir at minimum optimization, which forge CAN instrument.
+# `coverage-lcov` emits `lcov.info` for CI / IDE consumption.
 .PHONY: coverage
 coverage:
 	forge coverage --ir-minimum --report summary
@@ -127,82 +124,40 @@ audit-caps:
 audit-caps-selftest:
 	./scripts/audit_compile_time_caps_selftest.sh
 
+# No contract has a privileged role: every question that code under `src/`
+# asks about its caller is on the short list in the script.
+.PHONY: check-no-roles
+check-no-roles:
+	./scripts/check_no_roles.py
+
 .PHONY: vendor-deps
 vendor-deps:
 	./scripts/vendor-deps.sh
 
-# Workstream F.3 — testnet acceptance.
-#
-# Required environment variables for a real testnet run:
-#   RPC_URL         — Sepolia / Holesky RPC endpoint
-#   PRIVATE_KEY     — deployer EOA's private key
-#   KNOMOSIS_ATTESTOR  — production attestor address
-#   KNOMOSIS_SEQUENCER — production sequencer address
-#   KNOMOSIS_ADJUDICATOR — production adjudicator-multisig base address
-#                       (the script derives 3 from this base)
-#
-# Optional tuning variables (defaults match testnet):
-#   KNOMOSIS_DISPUTE_WINDOW    (default 50,400 blocks ≈ 7d)
-#   KNOMOSIS_MAX_REDEMPTION    (default 2,628,000 blocks ≈ 1y)
-#   KNOMOSIS_ATTEST_STALE      (default 7,200 blocks ≈ 1d)
-#   KNOMOSIS_COOLDOWN          (default 7,200 blocks ≈ 1d)
-#   KNOMOSIS_TVL_CAP           (default 100,000 ether)
-#   KNOMOSIS_SLASH_BPS         (default 5,000 = 50%)
-.PHONY: testnet-acceptance
-testnet-acceptance:
-	@if [ -z "$$RPC_URL" ]; then \
-		echo "error: RPC_URL not set" >&2; exit 1; \
-	fi
-	forge script script/TestnetAcceptance.s.sol \
-		--rpc-url $$RPC_URL \
-		--broadcast \
-		--slow
-
-# Local dry-run against an in-memory anvil fork.  Useful for
-# operator validation before committing to a broadcast.
-.PHONY: testnet-acceptance-dryrun
-testnet-acceptance-dryrun:
-	forge script script/TestnetAcceptance.s.sol
-
-# Local devnet end-to-end: spins up a LIVE anvil node, BROADCAST-deploys
-# the full suite to it, and verifies against the DEPLOYED contracts
-# (on-chain bytecode + live reads) — the live-node counterpart to the
-# in-memory dry-run above (closes docs/testnet_readiness.md §3.4).
+# Deploy to a local anvil that this starts, and check what is there.
 .PHONY: devnet
 devnet:
 	./scripts/local_devnet.sh
 
+# The whole system against a local anvil: the ledger with its production
+# cryptography, the daemons, and users, sequencers and claimants, honest and
+# not.  About ten minutes.
+.PHONY: e2e
+e2e:
+	../scripts/e2e.sh
+
 # ---------------------------------------------------------------------------
-# Unified public-testnet deployment (Sepolia) — see
-# docs/sepolia_deployment_runbook.md.
+# Deployment to Sepolia (docs/sepolia_deployment_runbook.md).
 #
-# `DeploySepolia.s.sol` deploys the FULL production suite (9 genesis
-# contracts) as individual transactions via plain-nonce CREATE prediction —
-# no `test/utils/Deployer` bundler, so NO `--disable-code-size-limit` — and
-# emits a machine-readable manifest at `deployments/<network>.json` that the
-# L2 daemon stack, the gateway, and the Licio client consume.
-#
-# Required env for a real broadcast:
-#   SEPOLIA_RPC_URL   — Sepolia JSON-RPC endpoint (resolved by the `sepolia`
-#                       rpc alias in foundry.toml)
-#   PRIVATE_KEY       — funded deployer EOA key (or edit for --account/--ledger)
-#   ETHERSCAN_API_KEY — for --verify source-verification
-# Actor addresses (attestor/sequencer/treasury/adjudicator/BOLD roles) and the
-# economic parameters are env-driven with testnet-sane defaults; size them per
-# docs/deployment_parameters.md.  Set KNOMOSIS_BOLD_TOKEN to the Sepolia BOLD
-# test token to enable the BOLD + AMM legs (off-mainnet the chain-conditional
-# bridge accepts an operator-supplied symbol-validated token).
+# `DeploySepolia.s.sol` deploys every contract in a transaction of its own and
+# writes `deployments/<network>.json`.  A real one needs SEPOLIA_RPC_URL,
+# ETHERSCAN_API_KEY and a signer; `deploy.sepolia.env.example` lists the rest.
 .PHONY: deploy-sepolia-dryrun
 deploy-sepolia-dryrun:
 	mkdir -p deployments
-	# The genesis state commit is REQUIRED by the script (a real
-	# deployment must name its anchor; a silent default would let a
-	# broadcast anchor to garbage).  The dry-run supplies an explicit,
-	# obviously-synthetic placeholder.
-	# The policy table is REQUIRED too; the dry-run uses the binary's
-	# default table (`knomosis policy-table` with no genesis flags):
-	# every kind allowed, fault-proof-only (no bulk action; AD.5).
-	KNOMOSIS_GENESIS_STATE_COMMIT=$$(cast keccak "knomosis.dryrun.genesis" | sed "s/..$$/01/") \
+	# Both have no default.  Here: a made-up root, and the binary's default
+	# table (`knomosis policy-table` with no genesis flags).
+	KNOMOSIS_GENESIS_STATE_COMMIT=$$(cast keccak "knomosis.dryrun.genesis" | sed "s/..$$/02/") \
 	KNOMOSIS_POLICY_TABLE=0x040000000000000000040000000000000000000100000000000000000100000000000000 \
 		forge script script/DeploySepolia.s.sol
 
@@ -226,23 +181,14 @@ deploy-sepolia:
 		echo "error: set KNOMOSIS_DEPLOYER_ACCOUNT (a forge keystore, recommended) or PRIVATE_KEY (raw key, shadow-testnet only)" >&2; exit 1; \
 	fi
 
-# Local live-anvil deploy of the FULL BOLD+AMM suite against an in-script
-# MockBold (non-mainnet only).  Requires a running `anvil` on 127.0.0.1:8545.
-# Every role goes to accounts that anvil has the keys of.  The policy table is
-# KNOMOSIS_POLICY_TABLE, or one that allows every kind, and the ledger starts
-# from KNOMOSIS_GENESIS_STATE_COMMIT, or from a made-up root.
-ANVIL_1 := 0x70997970C51812dc3A010C7d01b50e0d17dc79C8
-ANVIL_2 := 0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC
-ANVIL_3 := 0x90F79bf6EB2c4f870365E785982E1f101E93b906
-ANVIL_SET := $(ANVIL_1),$(ANVIL_2),$(ANVIL_3)
+# Deploy to a local `anvil` on 127.0.0.1:8545, with a stand-in for BOLD.  The
+# policy table is KNOMOSIS_POLICY_TABLE, or one that allows every kind, and the
+# ledger starts from KNOMOSIS_GENESIS_STATE_COMMIT, or from a made-up root.
 .PHONY: deploy-local
 deploy-local:
 	mkdir -p deployments
 	KNOMOSIS_GENESIS_STATE_COMMIT=$${KNOMOSIS_GENESIS_STATE_COMMIT:-$$(cast keccak "knomosis.local.genesis" | sed "s/..$$/02/")} \
 	KNOMOSIS_POLICY_TABLE=$${KNOMOSIS_POLICY_TABLE:-0x040000000000000000040000000000000000000100000000000000000100000000000000} \
-	KNOMOSIS_ATTESTOR=$(ANVIL_1) KNOMOSIS_SEQUENCER=$(ANVIL_2) \
-	KNOMOSIS_ADJUDICATORS=$(ANVIL_SET) KNOMOSIS_AMM_MULTISIG_SIGNERS=$(ANVIL_SET) \
-	KNOMOSIS_BOLD_BREAKER_SIGNERS=$(ANVIL_SET) KNOMOSIS_BOLD_ADMIN_SIGNERS=$(ANVIL_SET) \
 	forge script script/DeploySepoliaLocal.s.sol \
 		--rpc-url anvil --broadcast --slow \
 		--private-key 0xac0974bec39a17e36ba4a6b4d238ff944bacb478cbed5efcae784d7bf4f2ff80

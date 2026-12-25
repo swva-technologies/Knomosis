@@ -16,7 +16,7 @@ import {
 } from "test/utils/MockBold.sol";
 import {SmtMultiVerifier} from "src/lib/SmtMultiVerifier.sol";
 import {SettledWithdrawal} from "test/utils/SettledWithdrawal.sol";
-import {freeInbox} from "./utils/FreeInbox.sol";
+import {boldArgs, fixedLimit} from "./utils/BridgeArgs.sol";
 
 /// @title BoldDepositTest
 /// @notice BOLD through the bridge: the constructor's authenticity
@@ -34,59 +34,37 @@ contract BoldDepositTest is Test, DepositEventDecoder, SettledWithdrawal, BoldTe
     /// @dev Mirror of `KnomosisBridge.RESOURCE_ID_BOLD`.
     uint64 private constant RESOURCE_BOLD = 1;
 
-    /// @dev The roles a BOLD-enabled deployment requires.  The circuit
-    ///      breaker's own suite is `BoldCircuitBreaker.t.sol`.
-    address private constant BOLD_BREAKER = address(0xB12E6B6E);
-    address private constant BOLD_ADMIN = address(0xAD814);
-    address private constant AMM_DR = address(0xA33D6);
-
     function setUp() public {
         _etchBold();
     }
 
-    /// @notice Deploy with a chosen BOLD token, TVL ceiling and map of
+    /// @notice Deploy with a chosen BOLD token, limit of ether and map of
     ///         other ERC-20s.  The swap pool is on, so a deposit that
     ///         seeded it would show.
     function _deploy(
         address boldAddr,
-        uint256 tvlCap,
+        uint128 ethLimit,
         uint64[] memory rids,
         address[] memory toks
     ) internal returns (KnomosisBridge) {
-        return new KnomosisBridge(
-            KnomosisBridge.ConstructorArgs({
-                knomosisVersionTag: keccak256("knomosis-bold-deposit-test"),
-                attestor: address(0xA77E57),
-                disputeVerifier: address(0xDEAD),
-                sequencerStake: address(0xBEEF),
-                migration: address(0),
-                disputeWindowBlocks: 100,
-                maxRedemptionWindowBlocks: 50,
-                maxAttestationStaleBlocks: 200,
-                cooldownBlocks: 50,
-                tvlCap: tvlCap,
-                inbox: freeInbox(),
-                minFeeBps: 0,
-                maxFeeBps: 5000,
-                boldTokenAddress: boldAddr,
-                boldTvlCap: tvlCap,
-                boldCircuitBreaker: BOLD_BREAKER,
-                boldAdmin: BOLD_ADMIN,
-                enableLiquityAutoCircuitTrigger: false,
-                ammSeedRatioBps: 5000,
-                ammDisasterRecovery: AMM_DR,
-                erc20ResourceIds: rids,
-                erc20TokenAddrs: toks
-            })
-        );
+        KnomosisBridge.ConstructorArgs memory args = boldArgs(boldAddr);
+        args.ethLimit = fixedLimit(ethLimit);
+        args.ammSeedRatioBps = 5000;
+        args.erc20ResourceIds = rids;
+        args.erc20TokenAddrs = toks;
+        args.erc20Limits = new KnomosisBridge.Limit[](toks.length);
+        for (uint256 i = 0; i < toks.length; ++i) {
+            args.erc20Limits[i] = args.boldLimit;
+        }
+        return new KnomosisBridge(args);
     }
 
-    /// @notice No other ERC-20 and no TVL ceiling.
+    /// @notice No other ERC-20 and no limit.
     function _deployToken(address boldAddr) internal returns (KnomosisBridge) {
-        return _deploy(boldAddr, 2 ** 192, new uint64[](0), new address[](0));
+        return _deploy(boldAddr, type(uint128).max, new uint64[](0), new address[](0));
     }
 
-    /// @notice One extra resource and no TVL ceiling.
+    /// @notice One extra resource and no limit.
     function _deployWithResource(address boldAddr, uint64 rid, address tok)
         internal
         returns (KnomosisBridge)
@@ -95,7 +73,7 @@ contract BoldDepositTest is Test, DepositEventDecoder, SettledWithdrawal, BoldTe
         rids[0] = rid;
         address[] memory toks = new address[](1);
         toks[0] = tok;
-        return _deploy(boldAddr, 2 ** 192, rids, toks);
+        return _deploy(boldAddr, type(uint128).max, rids, toks);
     }
 
     /// @notice Deposit `amount` BOLD as alice with `value` wei alongside.
@@ -136,8 +114,8 @@ contract BoldDepositTest is Test, DepositEventDecoder, SettledWithdrawal, BoldTe
     // Deposits
     // ------------------------------------------------------------------
 
-    /// @notice A plain BOLD deposit locks the full amount, in both TVL
-    ///         counters, and pays the gas pool nothing.
+    /// @notice A plain BOLD deposit locks the full amount, and pays the
+    ///         gas pool nothing.
     function testFuzz_deposit_locksTheFullAmount(uint256 amount) public {
         amount = (amount % 1e30) + 1;
         KnomosisBridge bridge = _deployToken(BOLD);
@@ -150,15 +128,15 @@ contract BoldDepositTest is Test, DepositEventDecoder, SettledWithdrawal, BoldTe
         assertEq(_countDeposits(logs, PLAIN_SIG), 1, "one plain deposit");
         assertEq(_countDeposits(logs, FEE_SIG), 0, "no fee deposit without ETH");
         assertEq(MockBold(BOLD).balanceOf(address(bridge)), amount, "bridge holds the BOLD");
-        assertEq(bridge.totalLockedValue(), amount, "TVL");
-        assertEq(bridge.boldTotalLockedValue(), amount, "BOLD TVL");
+        assertEq(bridge.lockedOf(1), amount, "BOLD is locked");
+        assertEq(bridge.lockedOf(0), 0, "and no ETH");
         assertEq(bridge.depositNonce(alice), 1, "one nonce");
     }
 
     /// @notice ETH sent along is a second deposit, all of it pool fee,
     ///         so the depositor arrives with action budget.  Each deposit
-    ///         takes its own nonce, and the ETH counts toward the global
-    ///         TVL but not BOLD's.
+    ///         takes its own nonce, and each asset is counted for
+    ///         itself.
     function testFuzz_deposit_ethAlongBuysBudget(uint256 amount, uint256 value) public {
         amount = (amount % 1e30) + 1;
         value = (value % 1e24) + 1;
@@ -181,18 +159,18 @@ contract BoldDepositTest is Test, DepositEventDecoder, SettledWithdrawal, BoldTe
         assertEq(r.receiptHash, _receiptHashOf(bridge.deploymentId(), r), "receipt");
 
         assertEq(address(bridge).balance, value, "bridge holds the ETH");
-        assertEq(bridge.totalLockedValue(), amount + value, "TVL counts both");
-        assertEq(bridge.boldTotalLockedValue(), amount, "BOLD TVL counts BOLD only");
+        assertEq(bridge.lockedOf(0), value, "the ETH is ETH");
+        assertEq(bridge.lockedOf(1), amount, "the BOLD is BOLD");
         assertEq(bridge.depositNonce(alice), 2, "two nonces");
     }
 
-    /// @notice The global cap sees the ETH too, and the whole deposit
+    /// @notice The ETH alongside has ETH's limit, and the whole deposit
     ///         reverts with it.
-    function test_revert_deposit_ethAlongPastTheCap() public {
-        KnomosisBridge bridge = _deploy(BOLD, 1 ether, new uint64[](0), new address[](0));
+    function test_revert_deposit_ethAlongPastItsLimit() public {
+        KnomosisBridge bridge = _deploy(BOLD, 0, new uint64[](0), new address[](0));
         _mintApprove(bridge, alice, 1 ether);
         vm.deal(alice, 1);
-        vm.expectRevert(KnomosisBridge.TvlCapReached.selector);
+        vm.expectRevert(abi.encodeWithSelector(KnomosisBridge.LimitReached.selector, 0));
         _deposit(bridge, 1 ether, 1);
         assertEq(MockBold(BOLD).balanceOf(alice), 1 ether, "BOLD returned with the revert");
     }
@@ -208,8 +186,9 @@ contract BoldDepositTest is Test, DepositEventDecoder, SettledWithdrawal, BoldTe
         tok.approve(address(bridge), 5);
         vm.prank(alice);
         bridge.depositERC20{value: 3}(7, tok, 5, 3);
-        assertEq(bridge.totalLockedValue(), 8, "TVL counts both");
-        assertEq(bridge.boldTotalLockedValue(), 0, "BOLD TVL untouched");
+        assertEq(bridge.lockedOf(7), 5, "the token");
+        assertEq(bridge.lockedOf(0), 3, "the ETH");
+        assertEq(bridge.lockedOf(1), 0, "no BOLD");
         assertEq(bridge.depositNonce(alice), 2, "two nonces");
     }
 
@@ -263,20 +242,6 @@ contract BoldDepositTest is Test, DepositEventDecoder, SettledWithdrawal, BoldTe
         assertTrue(b.boldEnabled(), "BOLD enabled off-mainnet with an operator token");
         assertEq(b.boldToken(), tok, "effective boldToken is the operator-supplied token");
         assertEq(b.resourceToken(RESOURCE_BOLD), tok, "BOLD resource bound to the operator token");
-    }
-
-    /// @notice The mainnet ACCEPT branch: at chainid 1 the canonical
-    ///         BOLD_TOKEN_ADDRESS pin is REQUIRED, and a construction WITH the
-    ///         pinned token succeeds.  The effective `boldToken` IS the pin, so
-    ///         every runtime BOLD path on mainnet is byte-identical to the
-    ///         pre-amendment contract.  (`setUp()` already etched a conformant
-    ///         MockBold at the pinned address.)
-    function test_constructor_boldAcceptsPinnedTokenOnMainnet() public {
-        vm.chainId(1);
-        KnomosisBridge b = _deployToken(BOLD);
-        assertTrue(b.boldEnabled(), "BOLD enabled at chainid 1 with the canonical pin");
-        assertEq(b.boldToken(), BOLD, "effective boldToken is the canonical pin on mainnet");
-        assertEq(b.resourceToken(RESOURCE_BOLD), BOLD, "BOLD resource bound to the pin on mainnet");
     }
 
     function test_revert_constructor_boldSymbolMismatch() public {
@@ -417,8 +382,8 @@ contract BoldDepositTest is Test, DepositEventDecoder, SettledWithdrawal, BoldTe
         vm.expectRevert();
         _deposit(bridge, 1 ether, 0);
 
-        // No state changed: TVL still zero, nonce unchanged.
-        assertEq(bridge.totalLockedValue(), 0, "no TVL on failed transfer");
+        // No state changed: nothing locked, nonce unchanged.
+        assertEq(bridge.lockedOf(1), 0, "nothing locked on failed transfer");
         assertEq(bridge.depositNonce(alice), 0, "no nonce bump on failed transfer");
     }
 
@@ -429,7 +394,7 @@ contract BoldDepositTest is Test, DepositEventDecoder, SettledWithdrawal, BoldTe
         MockBold(BOLD).mint(alice, 1 ether);
         vm.expectRevert();
         _deposit(bridge, 1 ether, 0);
-        assertEq(bridge.totalLockedValue(), 0, "no TVL on missing allowance");
+        assertEq(bridge.lockedOf(1), 0, "nothing locked on missing allowance");
     }
 
     function test_revert_insufficientBalance() public {
@@ -440,7 +405,7 @@ contract BoldDepositTest is Test, DepositEventDecoder, SettledWithdrawal, BoldTe
         MockBold(BOLD).approve(address(bridge), 1 ether);
         vm.expectRevert();
         _deposit(bridge, 1 ether, 0);
-        assertEq(bridge.totalLockedValue(), 0, "no TVL on insufficient balance");
+        assertEq(bridge.lockedOf(1), 0, "nothing locked on insufficient balance");
     }
 
     function test_feeOnTransfer_isolatedToBold_ethUnaffected() public {
@@ -452,7 +417,7 @@ contract BoldDepositTest is Test, DepositEventDecoder, SettledWithdrawal, BoldTe
         vm.deal(alice, 1 ether);
         vm.prank(alice);
         bridge.depositETHWithFee{value: 1 ether}(1 ether, 100);
-        assertEq(bridge.totalLockedValue(), 1 ether, "ETH leg unaffected by BOLD token quirk");
+        assertEq(bridge.lockedOf(0), 1 ether, "ETH leg unaffected by BOLD token quirk");
     }
 
     // ------------------------------------------------------------------
@@ -468,7 +433,7 @@ contract BoldDepositTest is Test, DepositEventDecoder, SettledWithdrawal, BoldTe
         _mintApprove(bridge, alice, 1 ether);
         _deposit(bridge, 1 ether, 0);
         assertEq(MockBold(BOLD).balanceOf(address(bridge)), 1 ether, "bridge holds 1 BOLD");
-        assertEq(bridge.totalLockedValue(), 1 ether, "TVL == deposit");
+        assertEq(bridge.lockedOf(1), 1 ether, "and counts it");
 
         address recipient = address(0xBEEFCAFE);
         uint256 amount = 400_000;
@@ -480,7 +445,7 @@ contract BoldDepositTest is Test, DepositEventDecoder, SettledWithdrawal, BoldTe
         bridge.withdrawWithProof(period, wd, proof);
         assertEq(MockBold(BOLD).balanceOf(recipient), amount, "recipient has the BOLD");
         assertEq(MockBold(BOLD).balanceOf(address(bridge)), 1 ether - amount, "bridge paid it");
-        assertEq(bridge.totalLockedValue(), 1 ether - amount, "TVL debited by withdrawal");
+        assertEq(bridge.lockedOf(1), 1 ether - amount, "and counts that");
 
         vm.expectRevert(KnomosisBridge.AlreadyRedeemed.selector);
         bridge.withdrawWithProof(period, wd, proof);

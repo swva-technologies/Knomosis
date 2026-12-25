@@ -424,11 +424,11 @@ fn a_blob_is_checked_against_l1() {
     let source = common::serve(&chain, dir.path());
     let hash = versioned_hash(&blob);
     let root = source.inbox.beacon_root(4).unwrap();
-    let found = source.beacon.blob(&root, &hash).unwrap();
+    let found = source.blobs.blob(&root, &hash).unwrap();
     assert_eq!(found.blob(), blob);
     let mut other = hash;
     other[31] ^= 1;
-    assert!(source.beacon.blob(&root, &other).is_err());
+    assert!(source.blobs.blob(&root, &other).is_err());
     // The newest block has none behind it that names its beacon block.
     assert!(source.inbox.beacon_root(9).is_err());
 }

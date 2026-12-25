@@ -386,8 +386,8 @@ structure GlobalFlags where
   /-- `--allow-fallback-hash` present (suppress the fallback-hash
       startup warning). -/
   allowFallbackHash : Bool := false
-  /-- `--deployment-id <hex>` decoded value, if supplied. -/
-  deploymentId : Option ByteArray := none
+  /-- The `--deployment-id` value as given, if supplied. -/
+  deploymentIdSpec : Option String := none
   /-- `--genesis-key ACTOR:PUBKEYHEX` values, in command-line order:
       the genesis key registry (`GenesisKeySidecar`).  Without one, no
       signer is registered and no signed action is admissible. -/
@@ -402,6 +402,17 @@ namespace GlobalFlags
     `--genesis-key`. -/
 def logConfig (g : GlobalFlags) : Except String LogConfig :=
   return { genesisKeys := ← GenesisKeySidecar.parseEntries g.genesisKeySpecs }
+
+/-- The deployment id the flags give, if any.  A malformed one is an error and
+    never the empty id, under which every signature made for the deployment
+    would be refused. -/
+def deploymentId (g : GlobalFlags) : Except String (Option ByteArray) :=
+  match g.deploymentIdSpec with
+  | none => .ok none
+  | some hex =>
+    match decodeHexArg hex with
+    | some id => .ok (some id)
+    | none => .error s!"--deployment-id expects an even-length hex string, got {repr hex}"
 
 end GlobalFlags
 
@@ -418,7 +429,7 @@ def parseGlobalFlags (args : List String) : GlobalFlags :=
     match xs with
     | [] => {}
     | "--allow-fallback-hash" :: rest => { go rest with allowFallbackHash := true }
-    | "--deployment-id" :: hex :: rest => { go rest with deploymentId := decodeHex hex }
+    | "--deployment-id" :: hex :: rest => { go rest with deploymentIdSpec := some hex }
     | "--genesis-key" :: spec :: rest =>
       let g := go rest
       { g with genesisKeySpecs := spec :: g.genesisKeySpecs }
@@ -457,6 +468,11 @@ def main (args : List String) : IO UInt32 := do
       IO.eprintln s!"error: {msg}"
       return 2
     | .ok c => pure c
+  let depId? ← match flags.deploymentId with
+    | .error msg =>
+      IO.eprintln s!"error: {msg}"
+      return 2
+    | .ok id? => pure id?
   -- On a log-touching subcommand the settings are the log's: a flag must
   -- agree with its sidecar, and a setting without a flag is read back.
   let cfg ← match logPathOf? flags.rest with
@@ -468,7 +484,6 @@ def main (args : List String) : IO UInt32 := do
         return 2
       | .ok c => pure c
   let allowFallbackHash := flags.allowFallbackHash
-  let depId? := flags.deploymentId
   let depId : ByteArray := depId?.getD ByteArray.empty
   match flags.rest with
   | [] => cmdHelp

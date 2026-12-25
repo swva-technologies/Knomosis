@@ -7,7 +7,8 @@ pragma solidity 0.8.36;
 import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 
 import {KnomosisBridge} from "src/contracts/KnomosisBridge.sol";
-import {AmmTestBase} from "../utils/AmmTestBase.sol";
+import {BoldTestSupport} from "../utils/BoldTestSupport.sol";
+import {boldArgs} from "../utils/BridgeArgs.sol";
 import {FreeInbox} from "../utils/FreeInbox.sol";
 import {CrossCheckFramework} from "./Framework.t.sol";
 
@@ -16,7 +17,7 @@ import {CrossCheckFramework} from "./Framework.t.sol";
 ///         Lean's `PayoutBook.act` does, and the same people get the same, on
 ///         the run that `LegalKernel.Test.Bridge.CrossCheck.WithdrawalSale`
 ///         writes.
-contract WithdrawalSaleCrossCheck is CrossCheckFramework, AmmTestBase {
+contract WithdrawalSaleCrossCheck is CrossCheckFramework, BoldTestSupport {
     struct Case {
         uint256 number;
         address sender;
@@ -38,7 +39,7 @@ contract WithdrawalSaleCrossCheck is CrossCheckFramework, AmmTestBase {
         Case[] memory cases = abi.decode(vm.parseJsonBytes(json, ".casesHex"), (Case[]));
 
         _etchBold();
-        KnomosisBridge bridge = new KnomosisBridge(_boldEnabledArgs());
+        KnomosisBridge bridge = new KnomosisBridge(boldArgs(BOLD));
         vm.deal(address(this), HELD);
         bridge.depositETH{value: HELD}(HELD);
         _mintApprove(bridge, address(this), HELD);

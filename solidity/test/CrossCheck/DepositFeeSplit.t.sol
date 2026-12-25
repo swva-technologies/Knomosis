@@ -6,7 +6,7 @@ import {BoldTestSupport} from "test/utils/BoldTestSupport.sol";
 import {DepositEventDecoder} from "test/utils/DepositEventDecoder.sol";
 import {FeeSplitMath} from "test/utils/FeeSplitMath.sol";
 import {CrossCheckFramework} from "./Framework.t.sol";
-import {freeInbox} from "../utils/FreeInbox.sol";
+import {boldArgs} from "../utils/BridgeArgs.sol";
 
 /// @title DepositFeeSplitCrossCheck
 /// @notice Solidity-side consumer of `deposit_fee_split.json`, which the
@@ -138,31 +138,8 @@ contract DepositFeeSplitCrossCheck is CrossCheckFramework, DepositEventDecoder, 
 
     /// @notice A fresh bridge at the full fee range and `ammSeedRatioBps`.
     function _deployBridge(uint16 ammSeedRatioBps) internal returns (KnomosisBridge) {
-        return new KnomosisBridge(
-            KnomosisBridge.ConstructorArgs({
-                knomosisVersionTag: keccak256("knomosis-fee-split-crosscheck"),
-                attestor: address(0xA11CE),
-                disputeVerifier: address(0xDEAD),
-                sequencerStake: address(0xBEEF),
-                migration: address(0),
-                disputeWindowBlocks: 100,
-                maxRedemptionWindowBlocks: 50,
-                maxAttestationStaleBlocks: 200,
-                cooldownBlocks: 50,
-                tvlCap: 2 ** 192,
-                inbox: freeInbox(),
-                minFeeBps: 0,
-                maxFeeBps: 5000,
-                boldTokenAddress: BOLD,
-                boldTvlCap: 2 ** 192,
-                boldCircuitBreaker: address(0xB12E6B6E),
-                boldAdmin: address(0xAD814),
-                enableLiquityAutoCircuitTrigger: false,
-                ammSeedRatioBps: ammSeedRatioBps,
-                ammDisasterRecovery: address(0xA33D6),
-                erc20ResourceIds: new uint64[](0),
-                erc20TokenAddrs: new address[](0)
-            })
-        );
+        KnomosisBridge.ConstructorArgs memory args = boldArgs(BOLD);
+        args.ammSeedRatioBps = ammSeedRatioBps;
+        return new KnomosisBridge(args);
     }
 }

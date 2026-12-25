@@ -2,9 +2,8 @@
 
 L1 mirror of Knomosis's kernel: **immutable contracts, with their shared
 libraries and interfaces,** that anchor deposits, the
-L2's actions, claims about its state roots and their refutation, withdrawals,
-the dispute pipeline, sequencer staking, and the attested-handoff
-migration mechanism.
+L2's actions, claims about its state roots and their refutation, and
+withdrawals.
 
 The full design rationale lives in
 [`docs/dev_history/ethereum_integration_plan.md`](../docs/dev_history/ethereum_integration_plan.md)
@@ -27,14 +26,10 @@ solidity/
 │   │   ├── KnomosisAdmission.sol                 — whether the ledger admits an action
 │   │   ├── KnomosisBridge.sol             (E.1)  — L1 escrow
 │   │   ├── KnomosisClaimChain.sol                — claims, bonds and settled roots (DG.1a)
-│   │   ├── KnomosisDisputeVerifier.sol    (E.2)  — three-variant dispute pipeline
 │   │   ├── KnomosisInbox.sol                     — what each turn runs, and who may post
 │   │   ├── KnomosisRefuter.sol                   — re-runs a disputed segment (DG.1b)
 │   │   ├── KnomosisSequencerBond.sol             — whose turn it is, and their bonds (SQ.2)
-│   │   ├── KnomosisSequencerStake.sol     (E.4)  — sequencer slash escrow
-│   │   ├── KnomosisMigration.sol          (E.5)  — attested handoff
-│   │   ├── KnomosisStepVMRoot.sol         (H)    — the state root after one action (pure)
-│   │   └── KnomosisAmmDisasterRecoveryMultisig.sol (GP.11.10) — 3-of-N AMM kill-switch quorum
+│   │   └── KnomosisStepVMRoot.sol         (H)    — the state root after one action (pure)
 │   ├── interfaces/                            — what the contracts call of each
 │   │                                            other and of others
 │   └── lib/
@@ -46,9 +41,7 @@ solidity/
 │       ├── CBEEncode.sol        — CBE value encoders (inverse of CBEDecode)
 │       ├── CellOpening.sol      — proves what cells of an EIP-4844 blob hold (EIP-2537)
 │       ├── ClaimClock.sol       — the claim chain's lengths (mirrors Lean FaultProof/ClaimChain)
-│       ├── CREATE3.sol          — proxy-factory deploy for cyclic refs
 │       ├── ElementOpening.sol   — proves one element of an EIP-4844 blob
-│       ├── KnomosisEip712.sol   — EIP-712 domain + struct-hash helpers
 │       ├── KzgSetup.sol         — the trusted setup's G1 points, as a contract's code
 │       ├── L1Root.sol           — a state root as a field element of a blob
 │       ├── LedgerAction.sol     — an action as the L1 checks take it
@@ -65,6 +58,7 @@ solidity/
 ├── scripts/
 │   ├── audit_compile_time_caps*.sh   — GP.5.2 cap gate + self-test
 │   ├── check_gas_baseline.py         — GP.11.9 gas-regression gate
+│   ├── check_no_roles.py             — no contract has a privileged role
 │   ├── generate_gas_runbook_table.py — GP.11.9 runbook-table generator
 │   ├── local_devnet.sh               — live-anvil deploy + verify (`make devnet`)
 │   └── vendor-deps.sh                — pinned dependency vendoring
@@ -75,13 +69,10 @@ solidity/
     ├── CrossCheck/*.t.sol       — cross-stack suites (Lean ↔ Solidity)
     ├── goldens/                 — F.2 mainnet keccak cross-stack
     │                               golden vectors (own README)
-    └── utils/                   — Deployer.sol (CREATE3 harness),
-                                    MockERC20.sol, MockBold.sol,
-                                    MockBoldOz.sol, MockLiquityV2.sol,
-                                    and 11 more shared helpers
+    └── utils/                   — mocks and shared helpers
 ```
 
-Total: **~825 forge tests passing across 62 suites** (`forge test`;
+Total: **~480 forge tests passing across 55 suites** (`forge test`;
 fuzz and property tests additionally report per-test run counts).
 None are skipped: the hash-dependent cross-check corpora are keccak
 artifacts by construction (the Lean fixture writers refuse to author
@@ -116,12 +107,11 @@ make audit-caps-selftest          # self-test: prove the gate trips
 make snapshot-gas-check           # GP.11.9 gas-benchmark regression gate
 make snapshot-gas                 # regenerate the GP.11.9 baseline + runbook table
 make snapshot-gas-selftest        # self-tests for the GP.11.9 gate + generator
-make testnet-acceptance-dryrun    # F.3 testnet acceptance dry-run
-make testnet-acceptance           # F.3 LIVE testnet run (needs RPC_URL + keys)
-make devnet                       # F.3 LIVE anvil deploy + verify vs deployed
-make deploy-sepolia-dryrun        # unified full-suite deploy (in-memory; manifest)
+make check-no-roles               # no contract has a privileged role
+make devnet                       # start anvil, deploy to it and check
+make deploy-sepolia-dryrun        # the whole deployment in memory
 make deploy-sepolia               # REAL Sepolia broadcast + Etherscan verify
-make deploy-local                 # full BOLD+AMM suite vs a live anvil
+make deploy-local                 # the whole deployment on a running anvil
 make coverage                     # line/branch coverage (via --ir-minimum)
 make coverage-lcov                # coverage as lcov.info for CI / IDE
 make vendor-deps                  # pinned dependency vendoring (as above)
@@ -162,60 +152,19 @@ the slower contract build.
 Per §4.8 / §20 of the integration plan, every contract here is
 deployed immutably:
 
-* **No proxy.** Each contract goes straight to its final address
-  (mainnet via `CREATE2` with deterministic salts; tests via
-  `CREATE3` to break cyclic references between bridge, verifier,
-  stake, and the fault-proof game).
-* **No `initialize`.** Constructors set every field; nothing is
-  later mutable.
-* **No generic admin role.** Each cross-contract authority is
-  encoded as `address public immutable`.  The one human-operator
-  surface is the GP.5.5 BOLD safety hardening: the immutable
-  `boldCircuitBreaker` / `boldAdmin` roles can pause/resume the BOLD
-  *deposit* leg (`closeBoldCircuit` / `openBoldCircuit`) and tune the
-  per-BOLD TVL cap within `[0, tvlCap]` (`setBoldTvlCap`) — and
-  nothing else.  They cannot move funds, alter state roots, change
-  any immutable, touch the ETH leg, or halt withdrawals.  This is a
-  tightly-scoped guardian, not an owner; least privilege is enforced
-  by separate roles (the breaker cannot set the cap; the admin cannot
-  pause).
-* **No `pause()` function.** Whole-system halts use the automatic
-  circuit breakers in `KnomosisBridge.sol` (§9.1.4): `AttestationStale`,
-  `DisputeCooldown`, `TvlCapReached`, `MigrationActivated`. Each
-  fires on a deterministic public-state predicate; no privileged
-  caller is involved.  (The GP.5.5 `boldCircuitClosed` breaker above
-  is BOLD-deposit-scoped and operator-toggleable; it deliberately
-  does *not* halt withdrawals — the standard "deposits halted,
-  withdrawals continue" posture during a BOLD depeg incident.)
-* **Recovery via the dispute pipeline, not via code.** Bad state
-  transitions are reverted by upheld disputes, and false claims are
-  deleted; bad code is replaced by deploying a new immutable contract
-  and using `KnomosisMigration` to attest the handoff.
-
-The forge test suite includes a `test_no_admin_surface` assertion
-on every contract that confirms canonical admin selectors
-(`pause()`, `unpause()`, `transferOwnership(...)`, `grantRole(...)`,
-`upgradeTo(...)`) are not callable.
-
-## CREATE3 deployment
-
-The bridge ↔ verifier ↔ stake cycle is broken
-at deployment time using `CREATE3` (`src/lib/CREATE3.sol`), which
-derives each contract's address from `(deployer, salt)` alone —
-independent of init-code. This lets the predicted addresses be
-baked into each contract's `immutable` constructor arguments before
-deployment.
-
-The standard CREATE3 proxy (init-code
-`0x67363d3d37363d34f03d5260086018f3`) does not propagate inner
-constructor reverts: a failed inner CREATE returns 0 from the
-proxy, and the `deploy` helper detects that via a post-deploy
-`code.length == 0` check. This is the documented behaviour of
-every standard CREATE3 implementation (Solady, Solmate).
-Production deployment scripts that need bubbled revert reasons
-must use a bespoke proxy; the `KnomosisMigration` test fixtures use
-direct `new ...(...)` deployment so constructor revert reasons
-propagate verbatim.
+* **No proxy, no `initialize`.** Constructors set every field that says how a
+  contract behaves, and each contract stays as it was deployed.
+* **No role.** No function compares its caller with an address, beyond whose
+  money or claim it is, and the calls of one contract by another.
+  `make check-no-roles` reads what `solc` makes of the sources and fails on a
+  question about the caller that is not on its short list.
+* **No `pause()`.** What stops a deposit is the state everybody sees: an
+  asset at its limit (`LimitReached`), or for BOLD a branch of
+  Liquity V2 that is shut down (`BoldDepositPaused`).  Nothing stops a
+  withdrawal.
+* **Recovery by refutation, not by code.** A false claim about a state root is
+  deleted before it settles.  A bug in a contract that pays out wrongly cannot
+  be undone.
 
 ## Cross-stack equivalence
 
@@ -228,8 +177,6 @@ Specifically:
 * `KnomosisBridge.withdrawWithProof` opens exactly what
   `LegalKernel.FaultProof.withdrawalOpens` opens, and `buyWithdrawal` sells
   what `PayoutBook.act` sells.
-* `KnomosisEip712`'s domain separator matches
-  `LegalKernel.Bridge.eip712DomainSeparator`.
 * `SignInput`'s digest is the hash of `Authority.signingInput`, and
   Foundry's own EIP-712 agrees.
 * `KnomosisBridge`'s `receiptHash` derivation matches
@@ -242,8 +189,7 @@ Specifically:
 
 The Lean side (`LegalKernel/Test/Bridge/CrossCheck/*` and
 `LegalKernel/Test/FaultProof/CrossCheck/*`) generates JSON fixtures
-across seven Workstream-F sub-suites plus three Workstream-H
-sub-suites. The Solidity side (`solidity/test/CrossCheck/*`)
+for them. The Solidity side (`solidity/test/CrossCheck/*`)
 consumes the fixtures via `vm.readFile` + `vm.parseJson` and
 asserts byte equality against the recorded Lean outputs. The
 hash-dependent fixtures are keccak artifacts by construction (the
@@ -261,26 +207,20 @@ This regenerates every fixture under real keccak in
 `solidity/test/CrossCheck/fixtures/`, and fails if a committed byte
 moved; the regenerated files are left to review and commit.
 
-## Workstream E contracts (E.1 – E.5)
-
-### `KnomosisBridge.sol` (E.1)
+## `KnomosisBridge.sol`
 
 The L1 escrow for deposits and withdrawals.
 
 | WU     | Function                                             |
 |--------|------------------------------------------------------|
 | E.1.1  | `depositETH(uint256)` / `depositERC20(...)` — deposit entry |
-| E.1.2  | `submitStateRoot(...)` — attestor-signed state root  |
 | E.1.3  | `withdrawWithProof(...)` — pay a withdrawal of a settled period |
 | WD.3   | `buyWithdrawal(...)` — buy one whose period has not settled |
-| E.1.4  | `circuitOpen` modifier — automatic state-driven halt |
-| E.1.5  | `revertToPriorRoot(...)` — dispute-triggered rollback |
 | GP.5.1 | `depositETHWithFee(uint256 amount, uint16 chosenFeeBps)` — user-chosen fee-split deposit |
 | GP.5.4 | `depositERC20(uint64, IERC20, uint256, uint256 forBudget)` payable — BOLD, with ETH along for action budget |
-| GP.5.5 | `closeBoldCircuit()` / `openBoldCircuit()` / `closeBoldCircuitIfAnyLiquityBranchShutdown()` / `setBoldTvlCap(uint256)` — BOLD circuit breaker + per-BOLD TVL cap |
+| GP.5.5 | `closeBoldCircuitIfAnyLiquityBranchShutdown()` — ends deposits of BOLD for good |
 | GP.11.1 | `ammSeedRatioBps()` — the immutable deposit-seed ratio + its cap (the embedded-AMM reserve books this WU scaffolded were EXCISED under the one-AMM L2-primary topology) |
 | GP.11.2 | deposit-side AMM seed split — `_registerDepositWithFee` computes `floor(poolAmount * ammSeedRatioBps / 10000)` per fee-split deposit; the split is carried in `DepositWithFeeInitiated.ammSeedAmount`, bound in the `receiptHash`, and credited to the L2 reserve actor by the kernel (the backing wei stays in general escrow) |
-| GP.11.3 | `emergencyDisableAmm()` — one-way switch that ends the seeding of the L2 AMM (`ammDisasterRecovery` role); sets `ammDisabled` (the L1 `ammSwap` entry point this WU shipped was excised with the L1 venue) |
 | GP.11.9 | gas-cost benchmarks — `test/BenchmarkGasV1_3.t.sol` (per-call gas + exact calldata cost) + committed `test/BenchmarkGasV1_3.gas-baseline.json` + `make snapshot-gas{,-check,-selftest}` + one-sided >5%-increase CI gate + generated runbook table |
 
 **Deposits go through the inbox.**  Each is recorded in `KnomosisInbox`
@@ -325,21 +265,14 @@ class — so the tripwire cannot be silently disabled by a later edit.
 Both layers run on every Solidity PR via
 `.github/workflows/ci-solidity.yml`: the `caps-audit` job runs the gate
 + self-test (no toolchain, fast), and the `forge` job runs the runtime
-pin alongside the full suite.  The gate audits two files:
-`KnomosisBridge.sol` — the authoritative source of these caps — and
-`KnomosisAmmDisasterRecoveryMultisig.sol` (pinning the GP.11.10
-governance constants `MIN_DISABLE_THRESHOLD` / `MAX_SIGNERS` /
-`CONFIRMATION_WINDOW`).  Changing any cap is a
+pin alongside the full suite.  Changing any cap is a
 Genesis-Plan §13.6 amendment that triggers the two-reviewer rule; the
 gate's `CAPS` table must be updated in the same PR.  GP.5.5 extends the
 same gate with three address pins for the constitutional Liquity V2
 per-branch TroveManagers (`LIQUITY_V2_TROVE_MANAGER_ETH /
-_WSTETH / _RETH` — the contracts whose `shutdownTime()` the BOLD
-auto-trigger reads) AND the cap
-(`LIQUITY_ORACLE_READ_GAS = 100k` — the per-TroveManager staticcall
-gas cap that bounds malicious-callee griefing), all under the
-identical dual-layer protection (source gate + runtime pins
-`test_troveManagerConstants_pinned` / `test_liquityOracleReadGas_pinned`);
+_WSTETH / _RETH` — the contracts whose `shutdownTime()` ends deposits of
+BOLD), under the same two layers
+(`test_troveManagerConstants_pinned`);
 the self-test also confirms that the gate reads a declaration
 forge-fmt wrapped over two lines.  GP.11.1 adds the constitutional cap
 `MAX_AMM_SEED_RATIO_BPS = 8000` (the 80% cap on the deposit→AMM seed
@@ -360,10 +293,8 @@ this WU originally scaffolded (`ammReserveEth` / `ammReserveBold`)
 were excised under the one-AMM L2-primary topology — the pool's
 reserves are the L2 reserve actor's ordinary balances.  Coverage:
 `test/AmmStorage.t.sol` (cap pinned, seed-ratio store/validate incl.
-the `> MAX` reverts and an accept/reject fuzz pair, a
-no-AMM-setter-selector probe for the "no admin mutation surface"
-criterion, the ratio-invariance of the canonical deposit event, and
-a constructor-guard ordering pin).
+the `> MAX` reverts and the ratio-invariance of the canonical deposit
+event).
 
 **GP.11.2 deposit-side AMM seed split.**  A fee deposit's seed leg is
 `ammSeedAmount = floor(poolAmount * ammSeedRatioBps / 10000)`, computed
@@ -371,7 +302,7 @@ by the `view _ammSeedSplit(poolAmount)` helper: 0 when the AMM is
 disabled, when BOLD is, or when the seed floors to zero.  The gas pool
 keeps `poolAmount - ammSeedAmount`.  The seed is credited to the L2
 reserve actor by the kernel; its backing wei stays in the bridge's
-general escrow (ordinary TVL — there are no L1 reserve books).  The
+general escrow (there are no L1 reserve books).  The
 split is carried in the `DepositWithFeeInitiated` event and bound in the
 receipt, `keccak256(abi.encode(deploymentId, sender, 0, userAmount,
 poolAmount, ammSeedAmount, depositorNonce))` with the ETH resource id
@@ -413,82 +344,26 @@ constitutional pins are guarded both at runtime (`test_boldConstants_pinned`)
 and source-level (the GP.5.2 `audit_compile_time_caps.sh` gate, extended
 with address / string checks).
 
-**GP.5.5 BOLD safety hardening.**  Three BOLD-specific defence-in-depth
-mechanisms not present for the ETH leg, all gated by tightly-scoped
-immutable operator roles with strict least-privilege separation
-(`boldCircuitBreaker` — the pause role — and `boldAdmin` — the
-cap-tuning role — MUST be distinct addresses AND neither may be the
-bridge itself; `BoldRolesNotDistinct` / `BoldRoleIsBridge` enforce).
-`DeploySepolia` gives each role to its own M-of-N
-`KnomosisRoleMultisig`, confined to that role's functions (BF.3):
+**What bounds a loss.**  Nobody can move either limit:
 
-1. **Per-currency circuit breaker.**  `closeBoldCircuit()` /
-   `openBoldCircuit()` (`onlyBoldCircuitBreaker`) toggle
-   `boldCircuitClosed`, which `depositERC20` checks for BOLD.  A closed BOLD circuit halts *only*
-   BOLD deposits — ETH deposits and *all* withdrawals (including BOLD)
-   keep working (the "deposits halted, withdrawals continue" posture
-   used by established bridges during a depeg event).
-2. **Liquity-V2 branch-shutdown auto-trigger.**
-   `closeBoldCircuitIfAnyLiquityBranchShutdown()` is permissionless and
-   opt-in per deployment (`enableLiquityAutoCircuitTrigger`): it reads
-   `shutdownTime()` from each of the three constitutionally-pinned
-   Liquity V2 collateral-branch TroveManagers
-   (`LIQUITY_V2_TROVE_MANAGER_ETH` / `_WSTETH` / `_RETH` — addresses
-   pinned as compile-time `address public constant` under the GP.5.2
-   audit gate) and closes the circuit if *any* branch reports a
-   non-zero `shutdownTime` (the canonical Liquity-V2 on-chain signal
-   that a collateral branch has been wound down — oracle failure,
-   governance vote, etc.).  Early-return on first detection saves gas
-   on the close path and records the first-detected branch's address
-   + `shutdownTime` in the event for monitoring.  Each read is made
-   via low-level `staticcall` with strict `success` +
-   `returndata.length == 32` guards AND a 100k-gas forwarding cap
-   (`LIQUITY_ORACLE_READ_GAS`), so EVERY oracle fault (revert, absent
-   code, wrong / oversized return, mutating-callee under staticcall,
-   gas griefing) routes uniformly to a clean `LiquityV2ReadFailed` —
-   a single auditable signal to fall back to manual mode.  The
-   staticcall context also forbids any SSTORE in the inner frame, so
-   a re-entrant TroveManager cannot corrupt bridge state by EVM
-   construction.  The call is idempotent when already closed.
-3. **Per-BOLD TVL cap.**  `boldTotalLockedValue` tracks net BOLD
-   (deposits − withdrawals) separately from the global
-   `totalLockedValue`; `_registerDepositWithFee` rejects a BOLD
-   deposit that would push it past `boldTvlCap`, and
-   `withdrawWithProof` decrements it on a BOLD redemption.  `boldTvlCap`
-   is set initially in the constructor and adjustable by `boldAdmin`
-   via `setBoldTvlCap`, bounded above by the global `tvlCap` so the
-   per-BOLD cap can only *tighten* the deployment's reserve
-   commitment; it defaults to 0 (fails closed) when a deployer leaves
-   it unset.
+1. **How much of each asset may be locked.**  `lockedOf(id)` counts one
+   asset's deposits less its withdrawals, and a deposit that would take it
+   above `limitOf(id)` reverts.  The constructor fixes where the limit of each
+   asset starts and how much every block adds to it; a withdrawal never asks
+   for it.  `docs/deployment_parameters.md` §4 sizes them.
+2. **The end of deposits of BOLD.**  Liquity V2 records in each branch's
+   TroveManager when it shut the branch down, which it cannot take back.
+   `closeBoldCircuitIfAnyLiquityBranchShutdown()` reads the three pinned
+   TroveManagers, and once one reports it, deposits of BOLD revert for good.
+   Anybody may call it.  Each is read by `staticcall` with a fixed gas limit
+   (`LIQUITY_ORACLE_READ_GAS`), and one that reverts, has no code or answers
+   in another shape counts as not shut down: the call then reports
+   `LiquityV2ReadFailed`.  A mainnet deployment that takes BOLD needs code at
+   all three.  On other chains there is no Liquity V2, and only the cap holds.
 
-Coverage: `test/BoldCircuitBreaker.t.sol` (incl. a stateful
-Foundry-invariant suite — manual + auto circuit toggling, access
-control + least-privilege separation + roles-not-distinct +
-role-is-bridge + TM-distinctness constructor guards, per-branch
-shutdown detection across all three Liquity branches, multi-shutdown
-short-circuit, all-healthy revert, the per-BOLD cap composing with
-the global cap, fail-closed at cap 0, the per-branch oracle-fault /
-idempotency paths, two end-to-end tests proving withdrawals continue
-while the circuit is closed and that the per-BOLD counter decrements
-on withdrawal, four fuzz tests (cap invariant + any-branch-shutdown
-with event-content assertion + setter bounds + constructor bounds),
-per-branch oracle-fault tests for FOUR fault classes (wrong-size /
-oversized / revert / code-removed) × three branches = 12 cases,
-three mutating-callee tests proving the staticcall context blocks
-SSTORE, three constructor-revert-ordering pins, a malicious-BOLD
-reentrancy attack test on `depositERC20`, two grief-bounded
-gas tests pinning the `LIQUITY_ORACLE_READ_GAS` cap, seven
-gas-regression smoke tests, and three Foundry-invariant tests
-(`boldTotalLockedValue <= totalLockedValue`,
-`boldTotalLockedValue == sum of admitted deposits`,
-`boldTvlCap <= tvlCap`) driven by a `BoldHandler` over 128 000 random
-call sequences), with the programmable Liquity oracles in
-`test/utils/MockLiquityV2.sol` (five variants:
-`MockLiquityV2TroveManager`, `WrongSizeLiquityV2`, `OversizedLiquityV2`,
-`ReentrantLiquityV2`, `MutatingLiquityV2`) and the `ReentrantBold`
-mock in `test/utils/MockBold.sol`.  The operator runbook
-(`docs/gas_pool_runbook.md`) documents when to close / reopen the
-circuit and the branch-shutdown signal calibration.
+ETH deposits and every withdrawal go on.  Coverage:
+`test/BoldCircuitBreaker.t.sol`, with the oracles of
+`test/utils/MockLiquityV2.sol`.
 
 **GP.11.9 gas-cost benchmarks.**  `test/BenchmarkGasV1_3.t.sol` pins a
 deterministic gas baseline for every v1.3 L1 operation and the
@@ -496,16 +371,13 @@ round-trip exit legs: `depositETHWithFee` / a BOLD `depositERC20` in
 first-deposit and repeat shapes, the BOLD `approve` prerequisite
 (measured against the OZ-faithful `MockBoldOz`, whose
 `_spendAllowance` skips the allowance write at max allowance exactly
-like production BOLD), the migration-wired deposit variant (a
-deployment that pre-wires a `KnomosisMigration` successor pays an
-external `activated()` read per `circuitOpen` operation — measured
-at ~3.1k gas), the BOLD circuit-breaker surface, the Liquity
-auto-trigger's fast / worst / no-shutdown paths, `emergencyDisableAmm`,
+like production BOLD), the end of BOLD deposits at the first branch,
+at the last and with none shut down,
 `buyWithdrawal` and `withdrawWithProof` on both legs (the latter with 24
 siblings), and
 a plain-`depositETH` v1.0 reference row.  (The `ammSwap_*` rows left
 with the excised L1 venue; the user swap is an L2 action whose L1
-cost is the amortised per-action share, runbook §9.5.)  The suite runs under forge's
+cost is the amortised per-action share, runbook §4.5.)  The suite runs under forge's
 isolated mode (`--isolate`, enforced by the make targets), so each
 `vm.snapshotGasLastCall` value is the FULL user-transaction gas
 (intrinsic + calldata + execution, EIP-3529 refunds netted; deltas
@@ -515,7 +387,7 @@ exact EIP-2028 calldata cost of its canonical calldata
 (`vm.snapshotValue`, `<name>.calldata_gas`) as a breakdown, with
 companion `test_sanity_*` tests pinning every scenario assumption.  The
 committed baseline (`test/BenchmarkGasV1_3.gas-baseline.json`) and the
-runbook §9.2 table generated from it
+runbook §4.2 table generated from it
 (`scripts/generate_gas_runbook_table.py`) are regenerated together by
 `make snapshot-gas`; the `make snapshot-gas-check` CI gate
 (`scripts/check_gas_baseline.py`) fails on any per-benchmark gas
@@ -523,51 +395,7 @@ increase beyond 5% (one-sided, per the GP.11.9 plan rule), on
 benchmark-set drift, and on a stale runbook table, while improvements
 beyond 5% warn (ratchet them in).  Both scripts carry behavioural
 self-tests (`make snapshot-gas-selftest`).  Operator-facing numbers
-and the $-cost methodology live in `docs/gas_pool_runbook.md` §9.
-
-### `KnomosisDisputeVerifier.sol` (E.2)
-
-The v1 L1 dispute pipeline. Two claim variants ship
-(BF.6a deletes the contract):
-
-| WU    | Variant                                                      |
-|-------|--------------------------------------------------------------|
-| E.2.1 | `fileDispute(...)` + CBE-decode helper library               |
-| E.2.3 | `checkNonceMismatch(...)` — replays log prefix nonce-only    |
-| E.2.4 | `checkDoubleApply(...)` — `(signer, nonce)` collision check  |
-| E.2.5 | `finalizeUpheld(...)` — quorum + slash + rollback            |
-
-A bad signature is settled by the fault proof's last step, not here.
-`preconditionFalse` and `oracleMisreported` are deferred to v2;
-adding them requires a new dispute-verifier deployment + migration.
-
-### `KnomosisSequencerStake.sol` (E.4)
-
-The sequencer's ETH stake escrow. Slashed by the dispute verifier
-on `.upheld` finalisation: `slashRatioBps * stake / 10_000` goes
-to the challenger; the residual is sent to the immutable burn
-address. Withdrawal lock-up enforced via the bridge's
-`hasOpenDisputeOlderThan` getter.
-
-### `KnomosisMigration.sol` (E.5)
-
-The one-shot, attested handoff between a predecessor and a
-successor `KnomosisBridge`. Replaces the upgradeable-proxy mechanism
-that other rollup designs use for code-level recovery.
-
-* `MIN_GRACE_WINDOW_BLOCKS = 216_000` (≈ 30 days @ 12s blocks) —
-  a Solidity `constant` baked into the bytecode; cannot be
-  weakened by any constructor argument.
-* Constructor verifies the predecessor's attestor's ECDSA
-  signature over the canonical EIP-712 wrap of the migration
-  record.
-* Bidirectional consent: constructor asserts
-  `predecessor.migration() == address(this)` (the predecessor
-  freezes post-activation; the successor remains operational so
-  users can interact with it).
-* `activated` is one-way; once `true`, never reverts.
-* Anyone can call `activate()` after the grace window — no role
-  gating.
+and the $-cost methodology live in `docs/gas_pool_runbook.md` §4.
 
 ## Actions and roots on L1
 
@@ -594,72 +422,10 @@ claim with one transaction.  How to operate the contracts is in
   for the slots, `KnomosisAdmission` for the ledger's rules and
   `KnomosisStepVMRoot` for the state root after an action.
 
-## Workstream GP.11.10 contract (AMM disaster recovery)
-
-### `KnomosisAmmDisasterRecoveryMultisig.sol`
-
-The reference 3-of-N multisig for the bridge's `ammDisasterRecovery`
-kill-switch role (operator + community representatives + auditor per
-the GP.11.10 custody spec).  Single-purpose by construction: its only
-capability is calling `emergencyDisableAmm()` on the immutable
-`bridge` once `threshold` distinct signers confirm within one
-7-day confirmation round.
-
-* `MIN_DISABLE_THRESHOLD = 3` — the 3-of-N floor is
-  constructor-enforced (`ThresholdBelowMinimum` otherwise), not a
-  deployment-checklist promise.
-* The threshold-th `confirmDisable()` fires the bridge call
-  atomically — in a disaster the final signature IS the trigger; no
-  separate execute step to forget, grief, or front-run.
-* `revokeConfirmation()` lets a signer stand down; stale approvals
-  additionally expire as a group (`CONFIRMATION_WINDOW = 7 days`,
-  O(1) round-roll), so approvals from one incident can never combine
-  with a later signature to fire the one-way switch out of context.
-* Wiring: deploy the multisig against the *predicted* bridge CREATE
-  address, then the bridge with
-  `ammDisasterRecovery = address(multisig)` — the same pre-wiring
-  pattern as predicted `KnomosisMigration` successors.  Operator
-  procedure: `docs/gas_pool_runbook.md` §10.
-
 ## Production deployment notes
 
-* Use `CREATE3` for all cyclic contracts so cross-references resolve
-  to predictable addresses.
-* The bridge's `migration` immutable should be set to a *predicted*
-  `KnomosisMigration` `CREATE3` address at predecessor deployment time.
-  At the initial deployment the predicted address can be
-  `address(0)` (no migration planned); future deployments override.
+* `script/DeploySepolia.s.sol` deploys everything.  Contracts that name each
+  other are given addresses computed from the deployer's nonce, which the
+  script compares once they are there (`docs/fault_proof_runbook.md` §1).
 * Run `forge test` on the deployment artefacts as a smoke check
   before proposing on-chain.
-* The "no admin surface" assertion in F.3 (testnet acceptance)
-  doubles as a safety check that no upgradeable-proxy bytecode has
-  accidentally crept in.
-* The inbox names the claim chain, so its address is predicted; the order
-  is in `docs/fault_proof_runbook.md` §1.
-
-## Future: actor-scoped policies (Workstream LP)
-
-Workstream LP (actor-scoped policies) is complete on the Lean side
-but the Solidity-side mirror is **not yet implemented**. When
-landed, it will require:
-
-  1. A CBE decoder in `solidity/src/lib/CBEDecode.sol` for the
-     `LocalPolicy` and `LocalPolicyClause` types, mirroring the
-     Lean codec line-for-line with the same size limit
-     (`MAX_POLICY_ENCODE_BYTES = 1024`).
-  2. An admissibility-check call in
-     `KnomosisBridge.depositETH` / `depositERC20` that consults the
-     depositor's L2 `localPolicies` lookup before crediting
-     (defensive layer; the L2 admissibility check already enforces
-     this — the Solidity-side check is for fast L1 user feedback).
-  3. Two new event-listener mappings for `LocalPolicyDeclared` /
-     `LocalPolicyRevoked` in the indexer.
-
-A future `KnomosisDisputeVerifier` extension may add a sixth claim
-variant (`localPolicyMisreported`) for adjudicating disputes about
-whether a particular L2 transaction violated the actor's declared
-policy. See
-[`docs/dev_history/actor_scoped_policies_plan.md`](../docs/dev_history/actor_scoped_policies_plan.md)
-for the full engineering plan and
-[`docs/abi.md`](../docs/abi.md) §5.4 for the canonical on-disk byte
-layouts.

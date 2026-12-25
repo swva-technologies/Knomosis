@@ -30,6 +30,9 @@
 # not match.  The load-bearing guarantee is the production-link + dual
 # fail-closed assertion above, not byte-pinning.
 #
+# The binary that passed is left at runtime/target/knomosis-production; the
+# build directory gets the default one back.
+#
 # Usage:  scripts/verify_release_crypto.sh
 # Exit:   0  both adaptors link into one binary and both checks flip
 #            fallback(1) -> production(0); non-zero on any failure.
@@ -37,6 +40,7 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+cd "${ROOT}"
 
 # shellcheck disable=SC1090,SC1091
 [ -f "${HOME}/.elan/env" ] && source "${HOME}/.elan/env"
@@ -141,5 +145,9 @@ if ! .lake/build/bin/knomosis verify-check; then
     echo "verify_release_crypto: FATAL — both-adaptors verify-check exited non-zero (secp256k1 not linked / self-test failed?)." >&2; exit 1
 fi
 log "production-linked hash-check + verify-check BOTH exit 0 on a single binary — F-1/F-2 release gate verified."
+
+RELEASE_BIN="${ROOT}/runtime/target/knomosis-production"
+cp .lake/build/bin/knomosis "${RELEASE_BIN}"
+log "the binary is ${RELEASE_BIN}"
 
 log "PASSED — one knomosis binary links BOTH production adaptors; both checks flip fallback(1) -> production(0)."

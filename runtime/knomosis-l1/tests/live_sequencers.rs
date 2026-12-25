@@ -38,6 +38,7 @@ use knomosis_l1::inbox::{
     call_data, word, Address, CLOSING_BLOCKS, PERIOD_TURNS, TURN_BLOCKS, TURN_SLOTS,
 };
 use knomosis_l1::poster::Poster;
+use knomosis_l1::terms::Purse;
 use live::{hex, number, start_of, wait_for, L1};
 use serde_json::json;
 use sha3::{Digest, Keccak256};
@@ -321,6 +322,14 @@ fn no_sequencer_keeps_an_action_out() {
                 let (code, reason) = submit(honest.clients, &user.action());
                 assert_eq!(code, if takes { 0 } else { 3 }, "{conduct:?}: {reason}");
                 user.waits = Some((turn, conduct));
+                // The relayer brings what was promised once it is broken, but
+                // what it did not hear of by the next turn at once.
+                if conduct == Conduct::Breaks {
+                    let event = [number(1), number(user.account), number(user.nonce)];
+                    wait_for("the promise does not come", || {
+                        turn_of(&entries(honest, turn), &event) == Some(turn)
+                    });
+                }
             }
             let new = key(0x60 + u8::try_from(turn % 2).unwrap()).public_key_compressed();
             let into = |turn: u64| inbox.entries(turn).unwrap().len();
@@ -346,6 +355,13 @@ fn no_sequencer_keeps_an_action_out() {
             relayed(&l1, turn + 1, opened + CLOSING_BLOCKS - TURN_BLOCKS);
             // It may have had the turn before that too, and lost its bond.
             if inbox.holder(turn - 1).unwrap() != [0; 20] {
+                let owner = owners[2];
+                let found = l1.problems(dirs[2].path(), vec![Purse { owner, least: 0 }]);
+                let of_turn = format!("in turn {}", turn - 1);
+                assert!(
+                    found.iter().any(|line| line.ends_with(&of_turn)),
+                    "{found:?}"
+                );
                 slash(&l1, breaker, turn - 1);
             }
         }
