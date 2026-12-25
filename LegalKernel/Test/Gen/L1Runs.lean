@@ -393,7 +393,7 @@ def write (seed n : Nat) (path : System.FilePath) : IO UInt32 := do
 def tests : List TestCase :=
   [ { name := "runs reach everything the three contracts do, and a watcher keeps them true"
     , body := do
-        let runs := genRuns 68 24
+        let runs := genRuns 62 24
         let moves := runs.flatMap (·.moves)
         let call (p : L1Msg → Bool) (taken : Bool) : Nat :=
           moves.countP fun m => m.taken = taken && match m.move with | .call c => p c.msg | _ => false

@@ -160,14 +160,14 @@ theorem bool_roundtrip (v : Bool) (rest : Stream) :
       | .ok (1, rest) => Except.ok (true, rest)
       | .ok (other, _) => Except.error (DecodeError.invalidConstructorIndex other)
       | .error e => Except.error e) = .ok (false, rest)
-    rw [cborHeadRoundtrip_append cbeTagUint 0 rest (by decide)]
+    simp only [cborHeadRoundtrip_append cbeTagUint 0 rest (by decide)]
   | true =>
     show (match cborHeadDecode (cborHeadEncode cbeTagUint 1 ++ rest) cbeTagUint with
       | .ok (0, rest) => Except.ok ((false : Bool), rest)
       | .ok (1, rest) => Except.ok (true, rest)
       | .ok (other, _) => Except.error (DecodeError.invalidConstructorIndex other)
       | .error e => Except.error e) = .ok (true, rest)
-    rw [cborHeadRoundtrip_append cbeTagUint 1 rest (by decide)]
+    simp only [cborHeadRoundtrip_append cbeTagUint 1 rest (by decide)]
 
 /-- `Bool` round-trip without a suffix.  Specialisation of
     `bool_roundtrip` to `rest = []`. -/
@@ -679,7 +679,7 @@ theorem option_roundtrip {α : Type} [Encodable α]
         | .error e => Except.error e
       | .ok (other, _) => Except.error (DecodeError.invalidConstructorIndex other)
       | .error e => Except.error e) = .ok (none, rest)
-    rw [cborHeadRoundtrip_append cbeTagArray 0 rest (by decide)]
+    simp only [cborHeadRoundtrip_append cbeTagArray 0 rest (by decide)]
   | some v =>
     show (match cborHeadDecode
             (cborHeadEncode cbeTagArray 1 ++ Encodable.encode v ++ rest) cbeTagArray with
@@ -693,9 +693,7 @@ theorem option_roundtrip {α : Type} [Encodable α]
     rw [show cborHeadEncode cbeTagArray 1 ++ Encodable.encode v ++ rest =
             cborHeadEncode cbeTagArray 1 ++ (Encodable.encode v ++ rest)
             from by simp [List.append_assoc]]
-    rw [cborHeadRoundtrip_append cbeTagArray 1 _ (by decide)]
-    dsimp only
-    rw [h v rest]
+    simp only [cborHeadRoundtrip_append cbeTagArray 1 _ (by decide), h v rest]
 
 /-! ### `UInt8` / `UInt16` / `UInt32` / `UInt64`
 

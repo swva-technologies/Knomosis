@@ -9,6 +9,12 @@ evm_version = "osaka"
 optimizer = true
 optimizer_runs = 200
 via_ir = true
+# The contracts' code ends where their code ends.  By default solc appends a
+# hash of the sources, and the proofs about the deployed bytes
+# (`verification/`) would have to treat those bytes as code: one of them can
+# look like the target of a jump.
+cbor_metadata = false
+bytecode_hash = "none"
 fs_permissions = [
     { access = "read-write", path = "./test/fixtures" },
     # DeploySepolia.s.sol writes the deployment manifest (addresses +

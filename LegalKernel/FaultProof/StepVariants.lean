@@ -54,7 +54,7 @@ def RoomAction.writeCells (signer : ActorId) : Governance.RoomAction → List Ce
 
 /-- The cells a room action reads and does not write. -/
 def RoomAction.readCells (signer : ActorId) : Governance.RoomAction → List CellTag
-  | .propose room _ _ => [.room room, .role room signer]
+  | .propose room _ _ => [.role room signer, .room room]
   | .castVote room _ _ => [.role room signer]
   | .cancelProposal room _ => [.room room]
   | .openRoom .. | .setRole .. | .enact .. => []

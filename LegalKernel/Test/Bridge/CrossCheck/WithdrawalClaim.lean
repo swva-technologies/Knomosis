@@ -67,7 +67,8 @@ def genWithdrawals : Gen ExtendedState := do
 def changeRecord (wd : PendingWithdrawal) : Gen PendingWithdrawal := do
   let other (n bits : Nat) : Gen Nat := do pure ((n + (← range 1 1000)) % 2 ^ bits)
   match ← below 6 with
-  | 0 => pure { wd with resource := wd.resource + 1 }
+  -- The other resource that the bridge pays in.
+  | 0 => pure { wd with resource := (wd.resource + 1) % 2 }
   | 1 => pure { wd with recipient := ⟨(wd.recipient.val + 1) % ethAddressBound,
                                       Nat.mod_lt _ (Nat.two_pow_pos 160)⟩ }
   | 2 => pure { wd with amount := ← other wd.amount 256 }

@@ -82,10 +82,12 @@ Both have one author and change daily.  We pin a commit of each, and the
 axiom sweep covers our theorems and all they rest on, so a claim of
 theirs is checked here and not believed.
 
-**Tried on our side:** `LegalKernel` builds on Lean v4.37.1 without a
-change, an error or a warning (164 jobs, under two minutes).  One package
-can therefore import our specification and their semantics.  The
-kernel's own toolchain need not move.
+**Tried on our side:** what MV.1b compares the walk with, the state tree
+and its proofs (`LegalKernel.FaultProof.SmtProof` and all it imports),
+builds on Lean v4.37.1 as well as on ours.  One package can therefore
+import our specification and their semantics, and the kernel's own
+toolchain need not move.  The cells and the step functions need a few
+proofs written in a way that both versions accept, which MV.1c does.
 
 **The hash.**  Every fault-proof theorem holds for any `H` with 32-byte
 outputs (`Hash32 H`), so MV takes `H` to be Jaune's `keccak256`, a plain
@@ -173,9 +175,37 @@ MV.1 splits into these units, each of size L.
 | MV.1b | The walk: `SmtMultiVerifier.roots` equals `SmtMultiProof.root` |
 | MV.1c | The derived cells: `StepWrites` equals `derivedCellValue`, kind by kind |
 | MV.1d | The entry point: calldata decoding, the verdict on every input |
+| MV.1e | `KnomosisStepLaws`, the contract that the step contract asks about rooms and swaps (added when SR.1 split it off) |
 
 MV.2 adds `KnomosisAdmission`, the slot reader and the refuter by the same
 method.  There the BLS12-381 precompiles stay assumptions, as planned.
+
+## 8. The step contract is its specification
+
+The owner approved both statements on 2026-12-25.  Their text is in
+`verification/Knomosis/Contract.lean` and `StepVMRoot/Honest.lean`.
+
+- `contract_correct`.  Take any call of the deployed `KnomosisStepVMRoot`
+  whose call data pose a step of the ledger.  If it returns, it returns the
+  root that `verifierPostRootMultiWith` over keccak-256 computes from the
+  bundle in the call data, and whether the action applies.  If it reverts,
+  the call data hold no bundle that can be read and that the verifier
+  accepts.
+- `honest_short`.  An honest bundle has at most 24 cells and witnesses.  The
+  contract refuses more than 32, which the specification does not.
+
+The first assumes four things: keccak-256 has no collision among one call's
+own inputs (`CollisionFree`), the call data are shorter than 2^25 bytes, the
+gas rules are today's, and the call to the laws' contract runs the bytes of
+`KnomosisStepLaws` and does not halt exceptionally (`LawsInPlace`).  What
+those bytes answer is proved: `room_answers` (`StepLaws/Law.lean`) and
+`swap_answers` (`StepLaws/SwapLaw.lean`).  A run that is out of gas is
+outside the theorem and belongs to MV.2.
+
+The proofs found two places where `SwapSteps` left the specification, both
+only on cells that no ledger reaches: an order whose total passes the size
+limit, and a round that says it has no order left.  Both are fixed, and the
+generated corpus now draws such cells.
 
 ## Sources
 

@@ -154,11 +154,12 @@ library SwapSteps {
 
         uint256 least = _least(r, from, paid);
         if (least == 0 || least < StepWrites.readFieldUint(fields, 48, 32)) return false;
-        if (orders == type(uint64).max) return false;
+        uint256 total = amount + paid;
+        if (orders == type(uint64).max || total >= SIZE_LIMIT) return false;
 
         cells[POOL] = _poolValue(pool);
         cells[ROUND] = _roundValue(r, cells[ORDER].length == 0 ? orders + 1 : orders);
-        cells[ORDER] = CBEEncode.amountValue(amount + paid);
+        cells[ORDER] = CBEEncode.amountValue(total);
         return true;
     }
 
@@ -192,8 +193,9 @@ library SwapSteps {
         }
 
         cells[POOL] = _poolValue(pool);
-        // A round is stored while it has an unpaid order.
-        cells[ROUND] = orders == 1 ? bytes("") : _roundValue(round, orders - 1);
+        // A round is stored while it has an unpaid order.  Lean's `UInt64`
+        // wraps for one that has none.
+        unchecked { cells[ROUND] = orders == 1 ? bytes("") : _roundValue(round, orders - 1); }
         cells[ORDER] = "";
         return true;
     }

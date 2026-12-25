@@ -1,0 +1,109 @@
+# Knomosis  - A Societal Kernel
+# Copyright (C) 2026  Adam Hall
+# This program comes with ABSOLUTELY NO WARRANTY.
+# This is free software, and you are welcome to redistribute it
+# under certain conditions. See: https://github.com/swva-technologies/Knomosis/blob/main/LICENSE
+
+# The proofs about the L1 contracts' bytes (`verification/README.md`).
+#
+# Compiles the contracts, has Lean check a certificate for their bytes and
+# every proof about them, and compares the bytes that the proofs name with
+# the compiled ones.  It runs when the contracts, their compiler settings, the
+# specification of a step or the proofs change.
+#
+# Every third-party action is pinned to a full commit SHA, with its version in
+# the comment above it.
+
+name: CI (Bytecode proofs)
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - 'solidity/src/**'
+      - 'solidity/foundry.toml'
+      - 'solidity/scripts/vendor-deps.sh'
+      - 'LegalKernel/**'
+      - '!LegalKernel/Test/**'
+      - '!LegalKernel/Runtime/**'
+      - 'LegalKernel/Runtime/Hash.lean'
+      - 'verification/**'
+      - '.github/workflows/ci-bytecode.yml'
+  pull_request:
+    branches:
+      - main
+    paths:
+      - 'solidity/src/**'
+      - 'solidity/foundry.toml'
+      - 'solidity/scripts/vendor-deps.sh'
+      - 'LegalKernel/**'
+      - '!LegalKernel/Test/**'
+      - '!LegalKernel/Runtime/**'
+      - 'LegalKernel/Runtime/Hash.lean'
+      - 'verification/**'
+      - '.github/workflows/ci-bytecode.yml'
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+# Read-only token; no workflow step writes to the repo.
+permissions:
+  contents: read
+
+jobs:
+  proofs:
+    name: proofs about the deployed bytes
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - name: Checkout
+        # actions/checkout v4.3.1.
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+
+      - name: Install Foundry v1.7.1 and solc 0.8.36
+        # The same artefacts and hashes as `ci-solidity.yml`.
+        run: |
+          set -euo pipefail
+          mkdir -p "$HOME/.foundry/bin"
+          curl -sSfL --retry 5 --retry-delay 3 --retry-connrefused https://github.com/foundry-rs/foundry/releases/download/v1.7.1/foundry_v1.7.1_linux_amd64.tar.gz -o /tmp/foundry.tar.gz
+          echo "cf7e688ed0c4c48adffca788b496076e31060b67ac5afe1e43dbb5499c20c88b  /tmp/foundry.tar.gz" | sha256sum -c -
+          tar xzf /tmp/foundry.tar.gz -C "$HOME/.foundry/bin"
+          echo "$HOME/.foundry/bin" >> "$GITHUB_PATH"
+          curl -sSfL --retry 5 --retry-delay 3 --retry-connrefused https://github.com/ethereum/solidity/releases/download/v0.8.36/solc-static-linux -o /tmp/solc
+          echo "c8d35afdddc3cd2743ee88b8f25e0fecd16e2bdd5f2120f37e52cd9cc45ae0e6  /tmp/solc" | sha256sum -c -
+          sudo install -m 0755 /tmp/solc /usr/local/bin/solc
+
+      - name: Vendor dependencies (OpenZeppelin v5.0.2 + forge-std v1.9.4)
+        working-directory: solidity
+        run: make vendor-deps
+
+      - name: Install Lean
+        # leanprover/lean-action v1.5.0, for the toolchain of
+        # `verification/lean-toolchain`.
+        uses: leanprover/lean-action@38fbc41a8c28c4cbaec22d7f7de508ec2e7c0dd9
+        with:
+          lake-package-directory: verification
+          auto-config: false
+          build: false
+          test: false
+          lint: false
+          use-github-cache: false
+          use-mathlib-cache: false
+
+      - name: Restore what was compiled before
+        # actions/cache v5.1.0.  Lake compiles again what changed, by content
+        # hash.  Mathlib is not in it: it has a cache of its own.
+        uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25
+        with:
+          path: |
+            verification/.lake/build
+            verification/.lake/kernel
+            verification/.lake/packages/jaune/.lake/build
+            verification/.lake/packages/blanc/.lake/build
+          key: bytecode-${{ runner.os }}-${{ hashFiles('verification/lean-toolchain', 'verification/lake-manifest.json') }}-${{ github.sha }}
+          restore-keys: bytecode-${{ runner.os }}-${{ hashFiles('verification/lean-toolchain', 'verification/lake-manifest.json') }}-
+
+      - name: Check the proofs against the compiled bytes
+        run: verification/check.sh

@@ -105,6 +105,7 @@ cd solidity && make deploy-sepolia        # REAL broadcast: see docs/sepolia_dep
 ./scripts/verify_keccak_link.sh [--check]     # hash-adaptor link proof + SHA-256 pin
 ./scripts/verify_release_crypto.sh        # both adaptors in one binary (release gate)
 python3 scripts/economic_simulation.py    # incentive envelope (IC-6, IC-7)
+./verification/check.sh                   # proofs about the L1 contracts' bytes (verification/README.md)
 
 # Rust (runtime/README.md; toolchain pinned in runtime/rust-toolchain.toml).
 cd runtime && cargo build --workspace --all-targets
@@ -165,6 +166,7 @@ knomosis/
 ├── Tools/, tools/                         -- audit binaries; ratchet baseline / allowlists
 ├── codemaps/                              -- generated navigation maps (CI gate)
 ├── solidity/                              -- L1 contracts (solidity/README.md)
+├── verification/                          -- proofs about the contracts' bytes; a package and toolchain of its own
 ├── runtime/                               -- Rust host runtime (runtime/README.md)
 ├── scripts/                               -- setup, codemaps, register gate, cross-stack scripts
 ├── .github/workflows/                     -- ci.yml plus per-stack lanes
@@ -295,9 +297,8 @@ closure target, never a weaker claim.
   `kernelVersion`, `runtime/Cargo.toml` `[workspace.package] version`
   (commit the regenerated `Cargo.lock` and `runtime/fuzz/Cargo.lock`), `solidity/foundry.toml` if it
   has one, the gateway contract's `info.version` in
-  `docs/api/gateway.openapi.yaml`, and the `README.md` badge and
-  version row.  Standalone
-  doc-only PRs bump too; doc edits inside a workstream PR do not.
+  `docs/api/gateway.openapi.yaml`, and the `README.md` badge and version row.
+  Standalone doc-only PRs bump too; doc edits inside a workstream PR do not.
 
 ## Type-level design properties
 
@@ -448,8 +449,7 @@ modifying any non-TCB property needs one reviewer.
 
 Read `docs/planning/remediation_plan.md` before starting new work.
 Per-workstream history is in `docs/dev_history/` (including
-`claude_md_reference.md`, the workstream reference this file used to
-carry) and in git history.
+`claude_md_reference.md`) and in git history.
 
 ## Documentation rules
 
@@ -473,7 +473,7 @@ every match.  Commit messages are out of scope.
 ## Current development status
 
 The version (`kernelVersion` in `LegalKernel.lean`, mirrored from
-`lakefile.lean`, currently `0.14.60`) is the single build identifier,
+`lakefile.lean`, currently `0.14.61`) is the single build identifier,
 surfaced by `knomosis info`.  Approximate test counts (only monotonic
 growth is expected; nothing pins them):
 

@@ -38,7 +38,7 @@
   <a href="https://github.com/swva-technologies/Knomosis/actions/workflows/ci-solidity.yml">
     <img alt="Solidity CI" src="https://img.shields.io/github/actions/workflow/status/swva-technologies/Knomosis/ci-solidity.yml?branch=main&label=Solidity%20CI" />
   </a>
-  <img alt="Version" src="https://img.shields.io/badge/version-v0.14.60-blue" />
+  <img alt="Version" src="https://img.shields.io/badge/version-v0.14.61-blue" />
   <img alt="Lean" src="https://img.shields.io/badge/Lean-4.29.1-10b981" />
   <img alt="License" src="https://img.shields.io/badge/license-GPL--3.0--or--later-informational" />
 </p>
@@ -73,7 +73,7 @@ Each guarantee below cites the theorem or test suite that backs it.  Where the c
 
 **The mirrors.**
 
-- **Mechanically mirrored Solidity and Rust.**  Today the mirrors are hand-written and checked against Lean on fixture corpora (`crosscheck-step-vm`, `crosscheck-smt-multi-proof`, `solidity/test/CrossCheck/`, `./scripts/verify_keccak_crossstack.sh`); no mirror is yet proved equal to its Lean specification.  The claim is open debt `debt-mechanical-mirroring`, closed by MV.1 with target M4, and M4 is not tagged until it closes.
+- **Mechanically mirrored Solidity and Rust.**  The two contracts that decide one step of a dispute, `KnomosisStepVMRoot` and `KnomosisStepLaws`, are proved equal to their Lean specification from their deployed bytes: `contract_correct` (`verification/Knomosis/Contract.lean`).  The other contracts and the Rust host are written by hand and checked against Lean on fixture corpora (`crosscheck-step-vm`, `crosscheck-smt-multi-proof`, `solidity/test/CrossCheck/`, `./scripts/verify_keccak_crossstack.sh`).  Units MV.2 and MV.3 prove the rest of the L1 path, and no deployment holds real money before they close.
 
 The canonical design specification is [`docs/GENESIS_PLAN.md`](docs/GENESIS_PLAN.md). Day-to-day engineering rules and validation workflow are in [`AGENTS.md`](AGENTS.md) / [`CLAUDE.md`](CLAUDE.md).
 
@@ -81,7 +81,7 @@ The canonical design specification is [`docs/GENESIS_PLAN.md`](docs/GENESIS_PLAN
 
 | Attribute | Value |
 |---|---|
-| Version | `v0.14.60` |
+| Version | `v0.14.61` |
 | Lean toolchain | `v4.29.1` (pinned in `lean-toolchain`) |
 | TCB core | `LegalKernel/Kernel.lean`, `LegalKernel/RBMapLemmas.lean` |
 | Lean ecosystem dependency policy | Lean core + Std core only in kernel TCB |

@@ -942,9 +942,9 @@ theorem derivedCellValue_of_reads (es : ExtendedState) (st : LedgerAction) (idx 
   | bridgePending w =>
       rcases writeCells_of_mem_verifierWriteCells _ _ _ h_w (by simp) with h | ⟨h_eq, r, s, amt, rcp, maxFee, h_act⟩
       · exact absurd h (by
-          cases st.action <;>
-            simp [Action.writeCells, not_mem_roomAction_writeCells, CellTag.isRoom,
-    not_mem_swapAction_writeCells, CellTag.isSwap])
+          have hr (a) := not_mem_roomAction_writeCells (t := .bridgePending w) st.signer a rfl nofun
+          have hs (a) := not_mem_swapAction_writeCells (t := .bridgePending w) st.signer a rfl nofun
+          cases st.action <;> simp [Action.writeCells, hr, hs])
       · injection h_eq with hw
         subst hw
         show (match st.action with
@@ -1150,19 +1150,20 @@ private theorem verifierCells_keyBounded (st : LedgerAction) (n : Nat)
   have wide {d : Nat} (h : d < 256 ^ 8) : d < 256 ^ 32 := Nat.lt_of_lt_of_le h (by decide)
   intro t ht
   refine CellTag.keyBounded_of_bridge (fun d he => wide ?_) (fun w he => wide ?_) <;> subst he
-  · cases h_act : st.action <;> simp_all only [verifierCells, verifierWriteCells, Action.writeCells,
+  · have hr (a) := not_mem_roomAction_writeCells (t := .bridgeConsumed d) st.signer a rfl nofun
+    have hr' (a) := not_mem_roomAction_readCells (t := .bridgeConsumed d) st.signer a rfl
+    have hs (a) := not_mem_swapAction_writeCells (t := .bridgeConsumed d) st.signer a rfl nofun
+    have hs' (a) := not_mem_swapAction_readCells (t := .bridgeConsumed d) a nofun
+    cases h_act : st.action <;> simp_all only [verifierCells, verifierWriteCells, Action.writeCells,
       Action.readCells, Action.fieldsBounded, List.mem_append, List.mem_cons, List.not_mem_nil,
-      reduceCtorEq, or_false, false_or, CellTag.bridgeConsumed.injEq, CellTag.isRoom,
-      not_mem_roomAction_writeCells, not_mem_roomAction_readCells,
-      CellTag.isSwap, not_mem_swapAction_writeCells, not_mem_swapAction_readCells,
-      ne_eq, not_false_eq_true,
-      implies_true]
-  · cases h_act : st.action <;> simp_all only [verifierCells, verifierWriteCells, Action.writeCells,
+      reduceCtorEq, or_false, false_or, CellTag.bridgeConsumed.injEq]
+  · have hr (a) := not_mem_roomAction_writeCells (t := .bridgePending w) st.signer a rfl nofun
+    have hr' (a) := not_mem_roomAction_readCells (t := .bridgePending w) st.signer a rfl
+    have hs (a) := not_mem_swapAction_writeCells (t := .bridgePending w) st.signer a rfl nofun
+    have hs' (a) := not_mem_swapAction_readCells (t := .bridgePending w) a nofun
+    cases h_act : st.action <;> simp_all only [verifierCells, verifierWriteCells, Action.writeCells,
       Action.readCells, List.mem_append, List.mem_cons, List.not_mem_nil, reduceCtorEq, or_false,
-      false_or, CellTag.bridgePending.injEq, CellTag.isRoom, not_mem_roomAction_writeCells,
-      not_mem_roomAction_readCells,
-      CellTag.isSwap, not_mem_swapAction_writeCells, not_mem_swapAction_readCells,
-      ne_eq, not_false_eq_true, implies_true]
+      false_or, CellTag.bridgePending.injEq]
 
 /-- **The step's cells have distinct keys.** -/
 theorem stepCells_keyInjective (es : ExtendedState) (st : LedgerAction) (n : Nat)

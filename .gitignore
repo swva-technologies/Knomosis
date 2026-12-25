@@ -10,6 +10,14 @@
 /lakefile.olean
 /lake-packages/
 
+# Proofs about the contracts' bytes: Lake's artefacts, and the certificate
+# that `verification/lift.sh` makes from the bytes.
+/verification/.lake/
+/verification/Knomosis/Lift/
+
+# Files that the Lex macros write below the directory they are built in.
+/verification/Lex/
+
 # Lean editor / language-server scratch.
 *.olean
 *.ilean

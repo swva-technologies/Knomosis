@@ -228,9 +228,10 @@ theorem action_encode_length_le (a : Action) (hbounded : Action.fieldsBounded a)
     simp only [Action.encode, List.length_append, nat_encode_length, encodeAmount_length,
       byteArray_encode_length, Bridge.EthAddress.toBytes_size,
       LocalPolicy.MAX_POLICY_ENCODE_BYTES] <;>
-    simp only [registeredKeyFits, decide_eq_true_eq, compressedKeySize] at hkey <;>
+    simp only [registeredKeyFits, compressedKeySize] at hkey <;>
     first
     | omega
+    | (have := of_decide_eq_true hkey; omega)
     | exact Nat.add_le_add_left hbounded.2.2 9
 
 /-- **An accepted action is small enough to dispute.**  One that passes

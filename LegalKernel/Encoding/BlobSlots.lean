@@ -51,7 +51,7 @@ def slotsPerBlob : Nat := 1024
 def elementContentBytes : Nat := 31
 
 /-- Field elements in a slot. -/
-def elementsPerSlot : Nat := 4
+abbrev elementsPerSlot : Nat := 4
 
 /-! ## Slots as field elements -/
 
