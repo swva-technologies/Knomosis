@@ -94,7 +94,7 @@ theorem signer_mem_writeCells (a : Action) (signer : ActorId) :
 theorem admission_congr {verify : PublicKey → ByteArray → Signature → Bool}
     {P : AuthorityPolicy} {d : ByteArray} {es es' : ExtendedState} {st : LedgerAction}
     {idx : Nat} (h_adj : FaultProofAdjudicable st.action = true)
-    (h : ∀ t ∈ admissionCells st.action st.signer, cellDatum es t = cellDatum es' t) :
+    (h : ∀ t ∈ admissionCells st, cellDatum es t = cellDatum es' t) :
     (BridgeAdmissibleWith verify P d es st ↔ BridgeAdmissibleWith verify P d es' st) ∧
       stepGatesAdmit es st idx = stepGatesAdmit es' st idx := by
   have written {t : CellTag} (ht : t ∈ st.action.writeCells st.signer) :
@@ -103,7 +103,8 @@ theorem admission_congr {verify : PublicKey → ByteArray → Signature → Bool
   have read {t : CellTag} (ht : t ∈ st.action.readCells st.signer) :
       cellDatum es t = cellDatum es' t :=
     h t (List.mem_cons_of_mem _ (List.mem_append_right _ ht))
-  have h_cost : es.actionCost = es'.actionCost := CellDatum.counter.inj (h _ List.mem_cons_self)
+  have h_poster : es.budgets.balance st.terms.poster = es'.budgets.balance st.terms.poster :=
+    CellDatum.counter.inj (h _ List.mem_cons_self)
   have h_nonce : expectsNonce es st.signer = expectsNonce es' st.signer :=
     CellDatum.counter.inj (written (signer_mem_writeCells _ _).1)
   have budget {x : ActorId} (hx : CellTag.budget x ∈ st.action.writeCells st.signer) :
@@ -140,7 +141,7 @@ theorem admission_congr {verify : PublicKey → ByteArray → Signature → Bool
     · exact forall_congr' fun _ => forall_congr' fun _ => forall_congr' fun _ => forall_congr'
         fun _ => forall_congr' fun _ => forall_congr' fun _ => forall_congr' fun h_act => by
           rw [disabled (by simp [h_act, Action.readCells])]
-  · have h_width : widthGate st.action es = widthGate st.action es' := by
+  · have h_width : widthGate st es = widthGate st es' := by
       have h_id : withdrawalIdFits st.action es.bridge.nextWdId
           = withdrawalIdFits st.action es'.bridge.nextWdId := by
         cases h_act : st.action with
@@ -148,12 +149,10 @@ theorem admission_congr {verify : PublicKey → ByteArray → Signature → Bool
           rw [CellDatum.counter.inj
             (written (t := .bridgeNextWdId) (by simp [h_act, Action.writeCells]))]
         | _ => rfl
-      have h_credit : budgetCreditFits st.action es.budgets.balance
-          = budgetCreditFits st.action es'.budgets.balance := by
-        unfold budgetCreditFits
-        cases h_c : budgetCredit st.action with
-        | none => rfl
-        | some p => simp only [budget (mem_writeCells_budget_credited _ _ _ _ h_c)]
+      have h_credit : budgetCreditFits st es.budgets.balance
+          = budgetCreditFits st es'.budgets.balance :=
+        budgetCreditFits_congr
+          (fun _ _ h_c => budget (mem_writeCells_budget_credited _ _ _ _ h_c)) h_poster
       unfold widthGate widthGateAt
       rw [h_id, h_credit]
     have h_topUp : topUpGate st.action st.signer es = topUpGate st.action st.signer es' := by
@@ -163,10 +162,10 @@ theorem admission_congr {verify : PublicKey → ByteArray → Signature → Bool
         unfold delegatedTopUpConsentBool
         rw [policy (by simp [h_act, Action.readCells])]
       · rfl
-    have h_pays : (nextBudgets (st.cost es.actionCost) st.action st.signer es.budgets).isSome
-        = (nextBudgets (st.cost es'.actionCost) st.action st.signer es'.budgets).isSome := by
+    have h_pays : (nextBudgets st.terms st.action st.signer es.budgets).isSome
+        = (nextBudgets st.terms st.action st.signer es'.budgets).isSome := by
       rw [Bool.eq_iff_iff, Option.isSome_iff_ne_none, Option.isSome_iff_ne_none, ne_eq, ne_eq,
-        nextBudgets_eq_none_iff, nextBudgets_eq_none_iff, h_cost,
+        nextBudgets_eq_none_iff, nextBudgets_eq_none_iff,
         budget (signer_mem_writeCells _ _).2]
     have h_rooms := (nextGovernance_congr (Governance.turnOf idx) st.action st.signer
       fun t ht => roomDatum_of_cellDatum (h t (List.mem_cons_of_mem _ ht))).1
@@ -180,7 +179,7 @@ theorem admission_congr {verify : PublicKey → ByteArray → Signature → Bool
     missing cell admits nothing. -/
 def verifierAdmissible (verify : PublicKey → ByteArray → Signature → Bool) (T : PolicyTable)
     (d : ByteArray) (read : CellValueReader) (st : LedgerAction) (l2LogIndex : Nat) : Bool :=
-  match openedState read (admissionCells st.action st.signer) with
+  match openedState read (admissionCells st) with
   | none    => false
   | some es => FaultProofAdjudicable st.action &&
       decide (BridgeAdmissibleWith verify T.toPolicy d es st) && stepGatesAdmit es st l2LogIndex
@@ -191,7 +190,7 @@ theorem verifierAdmissible_of_reads
     (verify : PublicKey → ByteArray → Signature → Bool) (T : PolicyTable) (d : ByteArray)
     (es : ExtendedState) (st : LedgerAction) (idx : Nat) (read : CellValueReader)
     (h_adj : FaultProofAdjudicable st.action = true) (h_bounds : ExtendedState.CanonicalBounds es)
-    (h_read : ∀ t ∈ admissionCells st.action st.signer, read t = some (getCellValue es t)) :
+    (h_read : ∀ t ∈ admissionCells st, read t = some (getCellValue es t)) :
     verifierAdmissible verify T d read st idx
       = decide (BridgeAdmissibleWith verify T.toPolicy d es st ∧ stepGatesAdmit es st idx = true) := by
   obtain ⟨es', h_opened, h_cells⟩ := openedState_of_reads es h_bounds read _ h_read
@@ -221,13 +220,13 @@ theorem verifierAdmissible_iff {H : ByteArray → ByteArray} (hH : Hash32 H)
     (h_wf : StateCellsWellFormed es) (h_bounds : ExtendedState.CanonicalBounds es)
     (h_cf : CollisionFreeOn (verifierPreimages H es st b) (cutHash H))
     (h_adj : FaultProofAdjudicable st.action = true)
-    (h_ok : bundleShapeOk H (commitExtendedStateWith H es) st.action st.signer b = true) :
+    (h_ok : bundleShapeOk H (commitExtendedStateWith H es) st b = true) :
     verifierAdmissible verify T d (bundleValueAt b) st idx = true ↔
       BridgeAdmissibleWith verify T.toPolicy d es st ∧ stepGatesAdmit es st idx = true := by
   by_cases h_action : Action.fieldsBounded st.action
   case neg =>
     unfold verifierAdmissible
-    cases openedState (bundleValueAt b) (admissionCells st.action st.signer) <;>
+    cases openedState (bundleValueAt b) (admissionCells st) <;>
       simp [stepGatesAdmit_of_unbounded _ _ h_action]
   obtain ⟨h_src, h_read⟩ := bundleReads_of_shapeOk hH es st b h_wf h_bounds h_action h_cf h_ok
   have h_inj := (stepCells_keyInjective es st _ h_wf h_action (bundleNextWdId_lt b)

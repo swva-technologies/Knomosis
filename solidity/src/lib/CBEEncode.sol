@@ -75,8 +75,7 @@ library CBEEncode {
     /// @notice Encode a `Nat` as the canonical 9-byte CBE uint.
     ///
     /// @dev    The form every counter-shaped cell takes: nonces, the
-    ///         withdrawal-id counter, budgets, the action cost, and
-    ///         the 0/1 booleans.
+    ///         withdrawal-id counter, budgets, and the 0/1 booleans.
     ///
     /// @param  n the value; must be below `2^64`.
     /// @return the 9-byte encoding.

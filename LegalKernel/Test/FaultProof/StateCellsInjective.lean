@@ -56,8 +56,7 @@ def populated : ExtendedState :=
               { resource := 1
               , recipient := LegalKernel.Bridge.EthAddress.zero
               , amount := 25, l2LogIndex := 9 } }
-  , budgets  := (∅ : BudgetState).insert 7 50
-  , actionCost  := 3 }
+  , budgets  := (∅ : BudgetState).insert 7 50 }
 
 /-- Tags that are absent from `populated` in every keyed sub-state. -/
 def absentTags : List CellTag :=

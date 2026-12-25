@@ -61,7 +61,14 @@ it needs.  Current state:
     it reads from a beacon node, holding each blob to the hash L1 has, so
     that the ledger's log follows L1 whoever posted.  With `--key-file`, the
     key of a sequencer's seat, it lets the ledger take signed actions in
-    that seat's turns and posts them to L1 in blobs.  It keeps no state.
+    that seat's turns, signs a promise for each, and posts them to L1 in
+    blobs.  The key's address needs an account on the ledger, which is paid
+    for them.  It asks the holders of the other turns for their promises, so
+    the ledger runs those actions too before L1 has them.  With `--relay`
+    it brings signed actions that no holder has run within a turn to L1 in
+    a batch of its own, for which its key needs no seat
+    (`docs/planning/open_sequencing_design.md` §9).  It keeps the
+    promises on disk (`--promises`), and nothing else.
   * **`knomosis-host`** — RH-C network adaptor.  Library + binary.
     Listens on TCP / TLS-on-TCP (via `rustls` + `aws-lc-rs`) /
     Unix-socket and accepts length-prefixed CBE-encoded
@@ -69,8 +76,10 @@ it needs.  Current state:
     implementation (`MockKernel` for tests, `PersistentKernel` over
     one long-lived `knomosis serve` process) and returns a verdict byte + optional UTF-8 reason.  Bounded
     mpsc queue with `Busy` overflow strategy.  With `--events-listen`
-    it streams the events of the log.  See
-    `docs/abi.md` §10 and §11 for the wire formats.
+    it streams the events of the log.  In a turn that another sequencer
+    holds it sends actions to that one's node, and with `--peer-listen` it
+    takes them from other nodes.  See
+    `docs/abi.md` §10, §11 and §11B for the wire formats.
   * **`knomosis-kernel-process`** — the client of `knomosis serve`
     (`docs/abi.md` §8.2).  Library.  Starts the process, frames
     requests, bounds each answer in time and size, drains stderr on
@@ -240,13 +249,18 @@ runtime/
 │   │   ├── rpc.rs                   — an L1 node over HTTP: JSON-RPC, and blobs
 │   │   ├── inbox.rs                 — the inbox's logs → a turn's list
 │   │   ├── follower.rs              — turn after turn, to the host's socket
+│   │   ├── feed.rs                  — what a turn's holder promises, from its node
+│   │   ├── promises.rs              — what was promised, on disk
 │   │   ├── poster.rs                — posts a seat's turns, and draws
+│   │   ├── relayer.rs               — brings what no holder ran to L1
 │   │   ├── transaction.rs           — L1 transactions, with blobs or without
 │   │   └── main.rs                  — the command line
 │   └── tests/
 │       ├── inbox_log.rs             — held to `inbox_log.json`
-│       ├── live_l1.rs               — a seat on real contracts, on `anvil`
+│       ├── live_l1.rs               — two sequencers on real contracts, on `anvil`
+│       ├── live_sequencers.rs       — three dishonest ones there, then none
 │       ├── poster.rs                — what is sent, and when
+│       ├── relayer.rs               — which actions a relayer sends
 │       └── production_kernel.rs     — a user who arrives through L1 alone
 ├── knomosis-event-stream/              — RH-D the host's event stream: frames
 │                                       and a client (library)

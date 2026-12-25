@@ -28,7 +28,7 @@ private def trivialSignedAction : SignedAction :=
   { action := .freezeResource 0
   , signer := 1
   , nonce  := 0
-  , sig    := ByteArray.empty }
+  , sig    := ByteArray.empty, limits := {} }
 
 /-- A `depositWithFee` signed action crediting actor 10 with 30 wei and
     paying 20 wei to the pools, 8 of them to the swap pool. -/
@@ -36,7 +36,7 @@ private def depositWithFeeSignedAction : SignedAction :=
   { action := .depositWithFee 10 30 20 42 8
   , signer := Bridge.bridgeActor
   , nonce  := 0
-  , sig    := ByteArray.empty }
+  , sig    := ByteArray.empty, limits := {} }
 
 /-- A `topUpActionBudget` signed action: signer 50 buys itself 30
     units. -/
@@ -44,7 +44,7 @@ private def topUpActionBudgetSignedAction : SignedAction :=
   { action := .topUpActionBudget 50 30
   , signer := 50
   , nonce  := 0
-  , sig    := ByteArray.empty }
+  , sig    := ByteArray.empty, limits := {} }
 
 /-- Tests for `recomputeCommitment` and the kernel leg of the step. -/
 def tests : List TestCase :=

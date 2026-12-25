@@ -12,7 +12,7 @@ The USER-facing L2 constant-product swap: precondition semantics
 (including the slippage floor and the zero-output refusal), the
 four-write apply shape priced by the in-kernel quote, conservation at
 BOTH resources, the constant-product k-invariant checked on values,
-the AuthorityPolicy user/reserve binding, and term-level API pins for
+the policy table's user/reserve binding, and term-level API pins for
 every headline theorem.
 
 The quote fixture is worked by hand so the suite is non-circular:
@@ -26,7 +26,7 @@ reserves 10000/10000, input 1000, fee 30 bps ⇒
 import LegalKernel.Laws.ReserveSwap
 import LegalKernel.Authority.Action
 import LegalKernel.Authority.LocalPolicySemantics
-import LegalKernel.Bridge.AmmReservePolicy
+import LegalKernel.Bridge.PolicyTables
 import LegalKernel.Bridge.Admissible
 import LegalKernel.Runtime.Replay
 import LegalKernel.Events.Types
@@ -270,34 +270,22 @@ def tests : List TestCase :=
               = Laws.reserveSwap 0 1 9 1000 900 3 := rfl
         pure ()
     }
-  , -- ## The AuthorityPolicy binding (fund safety)
+  , -- ## The binary's policy table binds a swap (fund safety)
     { name := "binding: user = signer and reserveActor = ammReserveActor"
     , body := do
         -- The legitimate self-signed canonical swap is authorised.
-        assert (decide (Bridge.reserveSwapBindingPolicy.authorized 9
+        assert (decide (Bridge.binaryTable.toPolicy.authorized 9
             (.reserveSwap 0 1 9 1000 900 Bridge.ammReserveActor)))
           "self swap against the canonical reserve authorised"
         -- A third party cannot name someone else as `user`.
-        assert (¬ decide (Bridge.reserveSwapBindingPolicy.authorized 8
+        assert (¬ decide (Bridge.binaryTable.toPolicy.authorized 8
             (.reserveSwap 0 1 9 1000 900 Bridge.ammReserveActor)))
           "third-party user rejected"
         -- The counterparty must be the canonical reserve, never a
         -- victim's balances.
-        assert (¬ decide (Bridge.reserveSwapBindingPolicy.authorized 9
+        assert (¬ decide (Bridge.binaryTable.toPolicy.authorized 9
             (.reserveSwap 0 1 9 1000 900 7)))
           "non-canonical counterparty rejected"
-        -- Non-swap actions are unconstrained by the binding.
-        assert (decide (Bridge.reserveSwapBindingPolicy.authorized 9
-            (.transfer 0 9 7 5)))
-          "the binding is a no-op outside tag 25"
-    }
-  , -- ## Deny lists: neither reserved actor may SIGN a reserveSwap
-    { name := "deny lists: tag 25 denied for the pool and the reserve"
-    , body := do
-        assert (decide ((25 : Nat) ∈ Bridge.gasPoolDeniedTags))
-          "tag 25 ∈ gasPoolDeniedTags"
-        assert (decide ((25 : Nat) ∈ Bridge.ammReserveDeniedTags))
-          "tag 25 ∈ ammReserveDeniedTags"
     }
   , -- ## Event vocabulary (frozen tags 23/24)
     { name := "events: reserveSwapExecuted = 23, reserveSeeded = 24"
@@ -394,7 +382,7 @@ def tests : List TestCase :=
           { esOn with bridge := { esOn.bridge with ammDisabled := true } }
         let st : Authority.SignedAction :=
           { action := .reserveSwap 0 1 9 1000 900 3
-          , signer := 9, nonce := 0, sig := ByteArray.empty }
+          , signer := 9, nonce := 0, sig := ByteArray.empty, limits := {} }
         let st : Authority.LedgerAction := st
         let gate := fun (es : Authority.ExtendedState) =>
           decide (∀ fr tr user amountIn minAmountOut reserveActor,

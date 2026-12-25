@@ -26,7 +26,7 @@ const ACTORS: u64 = 4;
 type Step = (u8, u64, u64, u64);
 
 fn step() -> impl Strategy<Value = Step> {
-    (0u8..4, 0..ACTORS, 0..ACTORS, 0u64..1_000_000)
+    (0u8..5, 0..ACTORS, 0..ACTORS, 0u64..1_000_000)
 }
 
 /// Turn a step into an event and apply it to the model.  A charge is
@@ -58,11 +58,22 @@ fn event(model: &mut HashMap<u64, u64>, (kind, actor, payer, n): Step) -> Event 
             *budget -= amount;
             Event::BudgetConsumed { actor, amount }
         }
-        _ => Event::GasPoolClaim {
-            resource: 0,
-            sequencer: actor,
-            amount: Amount::from_u64(n),
-        },
+        3 => {
+            let units = n.min(*budget);
+            *budget -= units;
+            Event::BudgetSold {
+                seller: actor,
+                units,
+                amount: Amount::from_u64(units),
+            }
+        }
+        _ => {
+            *budget += n;
+            Event::PosterPaid {
+                poster: actor,
+                units: n,
+            }
+        }
     }
 }
 

@@ -54,7 +54,7 @@ def tests : List TestCase :=
               match e with
               | .queued .. => queued := queued + 1
               | .deposit _ => deposited := deposited + 1
-              | .posted _ => pure ()
+              | .posted .. => pure ()
             es := next
           if g.before != g.after then
             assert (g.verdict g.before = .refuted) "a claim that nothing happened"
@@ -94,8 +94,7 @@ def tests : List TestCase :=
             (T : PolicyTable), cfg.policy = T.toPolicy → T.faultProofOnly = true →
             ∀ (record : List L1Deposit) (es : ExtendedState) (seg : List (Nat × ListEntry))
             (post : ByteArray) (bundles : List MultiBundle), SegmentReady es seg →
-            CollisionFreeOn ((stateCellTags es).map cellKeyPreimage ++
-              segmentPreimages H cfg record es seg bundles) (cutHash H) →
+            CollisionFreeOn (segmentPreimages H cfg record es seg bundles) (cutHash H) →
             refuteSegment H cfg.verify T cfg.deploymentId record seg
               (l1Root (commitExtendedStateWith H es)) post bundles ≠ .badWitness →
             (refuteSegment H cfg.verify T cfg.deploymentId record seg
@@ -106,8 +105,7 @@ def tests : List TestCase :=
             (T : PolicyTable), cfg.policy = T.toPolicy → T.faultProofOnly = true →
             ∀ (record : List L1Deposit) (es : ExtendedState) (seg : List (Nat × ListEntry))
             (post : ByteArray), SegmentReady es seg → (∀ e ∈ seg, e.2.Fits record) →
-            CollisionFreeOn ((stateCellTags es).map cellKeyPreimage ++
-              segmentKeyPreimages cfg record es seg) H →
+            CollisionFreeOn (segmentKeyPreimages cfg record es seg) H →
             refuteSegment H cfg.verify T cfg.deploymentId record seg
                 (l1Root (commitExtendedStateWith H es)) post (segmentBundles H cfg record es seg) =
               if post = l1Root (commitExtendedStateWith H (runList cfg record es seg))

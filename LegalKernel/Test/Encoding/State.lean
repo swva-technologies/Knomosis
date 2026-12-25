@@ -336,30 +336,26 @@ def extendedStateLPDeterministic : TestCase := {
     else throw <| IO.userError "encoding non-deterministic"
 }
 
-/-! ## Budgets and the action cost -/
+/-! ## Budgets -/
 
-/-- `ExtendedState` round-trip preserves the budgets and the action
-    cost. -/
+/-- `ExtendedState` round-trip preserves the budgets. -/
 def extendedStateBudgetFieldsRoundtrip : TestCase := {
-  name := "ExtendedState round-trip preserves budgets and actionCost"
+  name := "ExtendedState round-trip preserves budgets"
   body := do
     let es : Authority.ExtendedState :=
-      { ExtendedState.empty with budgets := BudgetState.empty.credit 7 42, actionCost := 3 }
+      { ExtendedState.empty with budgets := BudgetState.empty.credit 7 42 }
     match Encodable.decode (T := Authority.ExtendedState) (Encodable.encode es) with
     | .ok (es', _) =>
       assertEq (expected := 42) (actual := es'.budgets.balance 7) "budget survives"
-      assertEq (expected := 3) (actual := es'.actionCost) "actionCost survives"
     | .error e => throw <| IO.userError s!"decode failed: {repr e}"
 }
 
-/-- States differing only in one budget or only in the action cost
-    encode differently. -/
+/-- States differing only in one budget encode differently. -/
 def extendedStateEncodeSensitiveToBudgetFields : TestCase := {
-  name := "ExtendedState.encode is sensitive to budgets and actionCost"
+  name := "ExtendedState.encode is sensitive to budgets"
   body := do
     let base := ExtendedState.empty
     let bytes := Encodable.encode (T := Authority.ExtendedState)
-    assert (bytes base ≠ bytes { base with actionCost := 2 }) "actionCost must be encoded"
     assert (bytes base ≠ bytes { base with budgets := BudgetState.empty.credit 42 3 })
       "budgets must be encoded"
 }

@@ -34,22 +34,26 @@ open LegalKernel.Test.MockCrypto
 def depl : ByteArray := ByteArray.mk #[0xCA, 0xFE, 0xBA, 0xBE]
 
 /-- Actors 10 and 20 hold a million gwei each; both, the bridge and the
-    gas pool are registered; actor 10 has a budget of 5 and an action
-    costs 2. -/
+    gas pool are registered; actor 10 has a budget of 5. -/
 def start : ExtendedState :=
   { ExtendedState.empty with
     base := [10, 20, gasPoolActor].foldl
       (fun s a => setBalance s 0 a (1000000 * weiPerBudgetUnit)) genesisState
     registry := [bridgeActor, gasPoolActor, 10, 20].foldl
       (fun r a => r.register a (mockPubKey a.toNat)) KeyRegistry.empty
-    budgets := BudgetState.empty.credit 10 5
-    actionCost := 2 }
+    budgets := BudgetState.empty.credit 10 5 }
+
+/-- Actor 8 posts the actions, for one unit of the two each costs. -/
+def rates : Terms := { charge := 2, poster := 8, pay := 1 }
+
+/-- What `signer`'s actions cost: the bridge's are not signed. -/
+def termsFor (signer : ActorId) : Terms := if signer = bridgeActor then {} else rates
 
 /-- `action`, signed by `signer` with the nonce `es` expects. -/
 def signed (es : ExtendedState) (signer : ActorId) (action : Action) : SignedAction :=
   let nonce := expectsNonce es signer
   { action, signer, nonce,
-    sig := mockSign (mockPubKey signer.toNat) (signingInput action signer nonce depl) }
+    sig := mockSign (mockPubKey signer.toNat) (signingInput action signer nonce {} depl), limits := {} }
 
 /-- One action through the runtime's entry; `none` when a gate or the
     budget refuses it, an error when it is not even admissible. -/
@@ -57,7 +61,7 @@ def run (es : ExtendedState) (signer : ActorId) (action : Action) :
     IO (Option ExtendedState) :=
   let st := signed es signer action
   if h : BridgeAdmissibleWith mockVerify AuthorityPolicy.unrestricted depl es st then
-    pure (apply_bridge_admissible_with_budget mockVerify _ depl es st 0 h)
+    pure (apply_bridge_admissible_with_budget mockVerify _ depl es (st.toLedger (termsFor signer)) 0 h)
   else throw (IO.userError s!"{repr action} is not admissible")
 
 /-- `run`, expecting acceptance. -/
@@ -80,11 +84,12 @@ def consenting (es : ExtendedState) (delegates : List ActorId) : ExtendedState :
 
 /-- The suite. -/
 def tests : List TestCase :=
-  [ { name := "an action costs its signer the action cost and nobody else anything"
+  [ { name := "an action costs its signer the charge, pays its poster and nobody else"
     , body := do
         let es ← accept start 10 (move 10)
         assertEq (expected := 3) (actual := es.budgets.balance 10) "5 - 2"
         assertEq (expected := 0) (actual := es.budgets.balance 20) "recipient"
+        assertEq (expected := 1) (actual := es.budgets.balance 8) "poster"
         assertEq (expected := start.bridge.nextWdId) (actual := es.bridge.nextWdId) "bridge" }
   , { name := "a signer who cannot pay is refused, at the exact boundary"
     , body := do
@@ -94,14 +99,17 @@ def tests : List TestCase :=
         let exact := { start with budgets := BudgetState.empty.credit 20 2 }
         let es ← accept exact 20 (.transfer 0 20 10 1)
         assertEq (expected := 0) (actual := es.budgets.balance 20) "spent to zero" }
-  , { name := "the empty state charges one unit, and holds no budget"
+  , { name := "a poster is paid for its own actions too"
     , body := do
-        assertEq (expected := 1) (actual := ExtendedState.empty.actionCost) "default cost"
-        assertEq (expected := 0) (actual := ExtendedState.empty.budgets.total) "no budget" }
-  , { name := "the bridge actor is not charged"
+        let budgets := nextBudgets rates .revokeLocalPolicy 8 (BudgetState.empty.credit 8 2)
+        assertEq (expected := some 1) (actual := budgets.map (·.balance 8)) "2 - 2 + 1"
+        assert (nextBudgets rates .revokeLocalPolicy 8 (BudgetState.empty.credit 8 1)).isNone
+          "its pay cannot cover its own charge" }
+  , { name := "what the bridge does is not charged"
     , body := do
         let es ← accept start bridgeActor (.deposit 0 20 7 1)
-        assertEq (expected := start.budgets.toList) (actual := es.budgets.toList) "budgets" }
+        for a in [bridgeActor, 10, 20] do
+          assertEq (start.budgets.balance a) (es.budgets.balance a) s!"budget of {a}" }
   , { name := "a fee deposit buys one unit per gwei the pool keeps"
     , body := do
         -- 9 gwei and a remainder reach the pool; 3 gwei seed the reserve.
@@ -126,6 +134,16 @@ def tests : List TestCase :=
         assertEq (expected := getBalance start.base 0 gasPoolActor + 40 * weiPerBudgetUnit)
           (actual := getBalance es.base 0 gasPoolActor) "pool is paid"
         refuse "a top-up below its own cost, from nothing" start 20 (.topUpActionBudget 20 1) }
+  , { name := "selling budget takes the units and pays the exact price from the pool"
+    , body := do
+        let es ← accept start 10 (.sellBudget 3)
+        assertEq (expected := 0) (actual := es.budgets.balance 10) "5 - 2 - 3"
+        assertEq (expected := getBalance start.base 0 10 + 3 * weiPerBudgetUnit)
+          (actual := getBalance es.base 0 10) "the seller is paid"
+        assertEq (expected := getBalance start.base 0 gasPoolActor - 3 * weiPerBudgetUnit)
+          (actual := getBalance es.base 0 gasPoolActor) "by the pool"
+        refuse "the units and the charge, one short" start 10 (.sellBudget 4)
+        refuse "nothing to sell" start 20 (.sellBudget 1) }
   , { name := "a top-up for another actor needs that actor's consent"
     , body := do
         refuse "no clause" start 10 (.topUpActionBudget 20 9)
@@ -163,17 +181,17 @@ def tests : List TestCase :=
           (.depositWithFee 20 7 (12 * weiPerBudgetUnit + 5) 1 (3 * weiPerBudgetUnit))
         let es ← accept es 20 (.topUpActionBudget 20 40)
         let es ← accept es 20 (.transfer 0 20 10 1)
-        assertEq (expected := 5 + 9 + 38 - 2) (actual := es.budgets.total) "total"
+        assertEq (expected := 5 + 9 + 38 - 2 + 2) (actual := es.budgets.total) "total"
         assert (covered start && covered es) "the pool covers every unspent unit" }
   , { name := "budget theorems: term-level API"
     , body := do
-        let _moves : ∀ {cost : Nat} {action : Action} {signer : ActorId} {b b' : BudgetState},
-            nextBudgets cost action signer b = some b' → ∀ a,
-            b'.balance a + budgetChargeTo cost signer a =
-              b.balance a + budgetCreditTo action a :=
+        let _moves : ∀ {terms : Terms} {action : Action} {signer : ActorId} {b b' : BudgetState},
+            nextBudgets terms action signer b = some b' → ∀ a,
+            b'.balance a + budgetChargeTo (terms.charge + budgetSold action) signer a =
+              b.balance a + budgetCreditTo action a + terms.payTo a :=
           @budget_changes_only_by_grant_or_charge
-        let _never : ∀ (cost units : Nat) (signer : ActorId) (b : BudgetState), cost ≤ units →
-            (nextBudgets cost (.topUpActionBudget signer units) signer b).isSome :=
+        let _never : ∀ (terms : Terms) (units : Nat) (signer : ActorId) (b : BudgetState),
+            terms.charge ≤ units → (nextBudgets terms (.topUpActionBudget signer units) signer b).isSome :=
           @topUp_never_stranded
         let _consent : ∀ (es : ExtendedState) (recipient signer : ActorId),
             delegatedTopUpConsentBool es recipient signer = true ↔

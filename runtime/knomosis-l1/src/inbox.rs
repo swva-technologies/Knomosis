@@ -10,9 +10,13 @@
 //! `tests/inbox_log.rs` holds [`Entry::decode`] and [`follow_request`] to
 //! the logs and requests Lean writes; the contract is held to the same logs.
 
+use std::net::SocketAddr;
 use std::sync::LazyLock;
 
-use knomosis_kernel_process::wire::{FollowRequest, InboxEntry};
+use knomosis_kernel_process::peers::Promise;
+use knomosis_kernel_process::wire::{
+    FollowRequest, InboxEntry, PostedSlots, PostingFees, RelayedSlots,
+};
 use serde_json::{json, Value};
 use sha3::{Digest, Keccak256};
 
@@ -70,8 +74,8 @@ pub fn call_data(signature: &str, arguments: &[Word]) -> Vec<u8> {
     data
 }
 
-/// The first topics of the logs that carry an entry: the queue's and the
-/// deposits'.
+/// The first topics of the logs that carry an entry with its action: the
+/// queue's and the deposits'.
 pub static TOPICS: LazyLock<[Word; 2]> = LazyLock::new(|| {
     ["Queued", "Deposited"].map(|event| {
         keccak(&format!(
@@ -82,8 +86,55 @@ pub static TOPICS: LazyLock<[Word; 2]> = LazyLock::new(|| {
 
 /// The first topic of the log of a posting.
 pub static POSTED: LazyLock<Word> = LazyLock::new(|| {
-    keccak("Posted(uint256,(uint256,uint256,uint256,address,bytes32[],uint256,uint256,bytes32))")
+    keccak("Posted(uint256,(uint256,uint256,uint256,uint64,bytes32[],uint256,uint256,bytes32))")
 });
+
+/// The first topic of the log of a relayed batch.
+pub static RELAYED: LazyLock<Word> = LazyLock::new(|| {
+    keccak("Relayed(uint256,(uint256,uint256,uint256,uint64,bytes32,uint256,uint256,uint256))")
+});
+
+/// A batch that somebody relayed, as L1 logs it.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct Relay {
+    /// The turn it runs in.
+    pub turn: u64,
+    /// Its first slot, counted from the start of the relayed batches' part.
+    pub first: u32,
+    /// How many slots it has, and what they cost but for their place.
+    pub fees: PostingFees,
+    /// The versioned hash of its blob.
+    pub blob: Word,
+    /// What the inbox took for its place, in wei.
+    pub place_fee: u128,
+}
+
+impl Relay {
+    /// Read a batch from a log's topics and data.
+    #[must_use]
+    pub fn decode(topics: &[Word], data: &[u8]) -> Option<Self> {
+        let [event, turn] = topics else {
+            return None;
+        };
+        let word = |i: usize| data.get(32 * i..32 * i + 32);
+        let (high, place_fee) = word(7)?.split_at(16);
+        let relay = Self {
+            turn: number(word(0)?)?,
+            first: number(word(1)?)?,
+            fees: PostingFees {
+                slots: number(word(2)?)?,
+                poster: number(word(3)?)?,
+                base_fee: number(word(5)?)?,
+                blob_base_fee: number(word(6)?)?,
+            },
+            blob: word(4)?.try_into().ok()?,
+            place_fee: u128::from_be_bytes(place_fee.try_into().ok()?),
+        };
+        let as_logged =
+            *event == *RELAYED && number(turn) == Some(relay.turn) && high.iter().all(|b| *b == 0);
+        as_logged.then_some(relay)
+    }
+}
 
 /// What the holder of a turn posted, as L1 logs it.
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -92,8 +143,8 @@ pub struct Posting {
     pub turn: u64,
     /// Its first slot: the one behind the turn's entries.
     pub first: u32,
-    /// How many segments it has.
-    pub segments: u32,
+    /// How many slots it has, whose posting costs so much.
+    pub fees: PostingFees,
     /// The versioned hashes of its blobs.
     pub blobs: Vec<Word>,
 }
@@ -112,7 +163,12 @@ impl Posting {
         let posting = Self {
             turn: number(word(1)?)?,
             first: number(word(2)?)?,
-            segments: number(word(3)?)?,
+            fees: PostingFees {
+                slots: number(word(3)?)?,
+                poster: number(word(4)?)?,
+                base_fee: number(word(6)?)?,
+                blob_base_fee: number(word(7)?)?,
+            },
             blobs: (10..10 + count)
                 .map(|i| word(i)?.try_into().ok())
                 .collect::<Option<_>>()?,
@@ -176,6 +232,11 @@ impl Entry {
     }
 }
 
+/// As many slots, filled up to whole segments.
+fn whole_segments(slots: u32) -> Option<u32> {
+    slots.checked_next_multiple_of(SEGMENT_SLOTS)
+}
+
 /// Where the entries of one part of a turn begin, from `start` on, and where
 /// the part ends.  L1 places each right behind the one before it, so a gap
 /// means that a log is missing.
@@ -197,35 +258,61 @@ fn place(
         });
         used = used.saturating_add(entry.slots);
     }
-    used.checked_next_multiple_of(SEGMENT_SLOTS)
+    whole_segments(used)
         .and_then(|used| start.checked_add(used))
         .ok_or(L1Error::Answer("a turn's entries"))
 }
 
 /// The request that has the ledger follow `turn`, whose entries are these:
-/// the queue's come first, then the deposits.
+/// the queue's come first, then the deposits, then the relayed batches, each
+/// with its slots' field elements.
 ///
 /// # Errors
 ///
-/// An entry is missing or of another turn.
+/// An entry or a batch is missing or of another turn.
 pub fn follow_request(
     turn: u64,
     lease: u32,
+    fees: PostingFees,
     entries: Vec<Entry>,
+    mut relays: Vec<(Relay, Vec<u8>)>,
 ) -> Result<FollowRequest, L1Error> {
-    if entries.iter().any(|entry| entry.turn != turn) {
+    if entries.iter().any(|entry| entry.turn != turn)
+        || relays.iter().any(|(relay, _)| relay.turn != turn)
+    {
         return Err(L1Error::Answer("the turn's entries"));
     }
     let (deposits, queue): (Vec<_>, Vec<_>) =
         entries.into_iter().partition(|entry| entry.is_deposit);
     let mut placed = Vec::new();
     let queue_end = place(queue, 0, &mut placed)?;
-    let stop = place(deposits, queue_end, &mut placed)?;
+    let start = place(deposits, queue_end, &mut placed)?;
+    let mut stop = start;
+    let mut relayed = Vec::new();
+    relays.sort_by_key(|(relay, _)| relay.first);
+    for (relay, elements) in relays {
+        if start.checked_add(relay.first) != Some(stop) {
+            return Err(L1Error::Answer("every relayed batch of the turn"));
+        }
+        relayed.push(RelayedSlots {
+            posted: PostedSlots {
+                first: stop,
+                elements,
+            },
+            fees: relay.fees,
+            place_fee: relay.place_fee,
+        });
+        stop = whole_segments(relay.fees.slots)
+            .and_then(|slots| stop.checked_add(slots))
+            .ok_or(L1Error::Answer("a relayed batch's slots"))?;
+    }
     Ok(FollowRequest {
         turn,
         stop,
         lease,
+        fees,
         entries: placed,
+        relayed,
         posted: None,
     })
 }
@@ -237,16 +324,62 @@ pub struct Inbox {
     pub(crate) address: Address,
     /// The contract that says who holds a turn.
     seats: Address,
+    /// The contract that says whether postings are paused.
+    claims: Address,
     /// The block that turn 0 opens in.
     start: u64,
+    /// The chain's id.
+    pub(crate) chain_id: u64,
 }
 
 /// What a view of a contract answers.
-fn view(rpc: &Rpc, to: &Address, signature: &str, arguments: &[Word]) -> Result<Word, L1Error> {
+fn view_bytes(
+    rpc: &Rpc,
+    to: &Address,
+    signature: &str,
+    arguments: &[Word],
+) -> Result<Vec<u8>, L1Error> {
     let call = json!({"to": shown(to), "data": shown(&call_data(signature, arguments))});
-    bytes(&rpc.call("eth_call", &json!([call, "latest"]))?)
-        .and_then(|answer| answer.try_into().ok())
-        .ok_or(L1Error::Answer("a contract's"))
+    bytes(&rpc.call("eth_call", &json!([call, "latest"]))?).ok_or(L1Error::Answer("a contract's"))
+}
+
+/// What a view that returns one word answers.
+fn view(rpc: &Rpc, to: &Address, signature: &str, arguments: &[Word]) -> Result<Word, L1Error> {
+    view_bytes(rpc, to, signature, arguments)?
+        .try_into()
+        .map_err(|_| L1Error::Answer("a contract's"))
+}
+
+/// An address as a word.
+fn address_word(address: &Address) -> Word {
+    let mut word = [0; 32];
+    word[12..].copy_from_slice(address);
+    word
+}
+
+/// What a holder signs to promise something in a turn
+/// (`KnomosisSequencerBond.promiseHash`), for the contract `bond`.
+#[must_use]
+pub fn promise_message(chain_id: u64, bond: &Address, turn: u64, promise: &Promise) -> Vec<u8> {
+    let hash = |words: &[Word]| Word::from(Keccak256::digest(words.concat()));
+    let domain = hash(&[
+        keccak(
+            "EIP712Domain(string name,string version,uint256 chainId,address verifyingContract)",
+        ),
+        keccak("Knomosis sequencer"),
+        keccak("1"),
+        word(chain_id),
+        address_word(bond),
+    ]);
+    let body = hash(&[
+        keccak("Promise(uint256 turn,bytes32 opening,uint32 first,uint32 slots,bytes32 content)"),
+        word(turn),
+        promise.opening,
+        word(promise.first.into()),
+        word(promise.slots().into()),
+        Keccak256::digest(&promise.elements).into(),
+    ]);
+    [&[0x19, 0x01], &domain[..], &body[..]].concat()
 }
 
 /// The address in a word.
@@ -283,9 +416,8 @@ impl Accounts {
     ///
     /// The node does not answer.
     pub fn of(&self, owner: &Address) -> Result<Option<u64>, L1Error> {
-        let mut argument = [0; 32];
-        argument[12..].copy_from_slice(owner);
-        let account = view(&self.rpc, &self.inbox, "accountOf(address)", &[argument])?;
+        let owner = [address_word(owner)];
+        let account = view(&self.rpc, &self.inbox, "accountOf(address)", &owner)?;
         let account = number(&account).ok_or(L1Error::Answer("an account"))?;
         Ok(Some(account).filter(|account| *account != 0))
     }
@@ -300,13 +432,18 @@ impl Inbox {
     pub fn open(rpc: Rpc, inbox: Address) -> Result<Self, L1Error> {
         let start = number(&view(&rpc, &inbox, "START()", &[])?)
             .ok_or(L1Error::Answer("an inbox's first block"))?;
-        let seats = address(view(&rpc, &inbox, "SEATS()", &[])?)
-            .ok_or(L1Error::Answer("an inbox's seats"))?;
+        let contract = |name| {
+            address(view(&rpc, &inbox, name, &[])?).ok_or(L1Error::Answer("an inbox's contract"))
+        };
+        let (seats, claims) = (contract("SEATS()")?, contract("CHAIN()")?);
+        let chain_id = rpc.number("eth_chainId")?;
         Ok(Self {
             rpc,
             address: inbox,
             seats,
+            claims,
             start,
+            chain_id,
         })
     }
 
@@ -316,9 +453,10 @@ impl Inbox {
     ///
     /// The node does not answer.
     pub fn head(&self) -> Result<u64, L1Error> {
-        let head = quantity(&self.rpc.call("eth_blockNumber", &json!([]))?)
-            .ok_or(L1Error::Answer("a block number"))?;
-        Ok(head.saturating_sub(self.start))
+        Ok(self
+            .rpc
+            .number("eth_blockNumber")?
+            .saturating_sub(self.start))
     }
 
     /// The newest block that L1 has finalised, counted in the same way.
@@ -350,6 +488,10 @@ impl Inbox {
     ///
     /// The node does not answer.
     pub fn holder(&self, turn: u64) -> Result<Address, L1Error> {
+        // Nobody may while the claims are far behind.
+        if view(&self.rpc, &self.claims, "paused(uint256)", &[word(turn)])? != [0; 32] {
+            return Ok([0; 20]);
+        }
         let draw = self.draw(turn / PERIOD_TURNS)?;
         let holder = view(
             &self.rpc,
@@ -358,6 +500,81 @@ impl Inbox {
             &[word(turn), draw],
         )?;
         address(holder).ok_or(L1Error::Answer("a turn's holder"))
+    }
+
+    /// Where the owner of a seat says that its node is.
+    ///
+    /// # Errors
+    ///
+    /// The L1 node does not answer.
+    pub fn node(&self, owner: &Address) -> Result<Option<SocketAddr>, L1Error> {
+        let owner = [address_word(owner)];
+        let answer = view_bytes(&self.rpc, &self.seats, "nodes(address)", &owner)?;
+        // The offset of the text, its length and its bytes.
+        let text = || {
+            let length = usize::try_from(number::<u32>(answer.get(32..64)?)?).ok()?;
+            std::str::from_utf8(answer.get(64..)?.get(..length)?).ok()
+        };
+        // An owner may write anything there.
+        Ok(text().and_then(|text| text.parse().ok()))
+    }
+
+    /// What the holder of a turn signs to promise something in it.
+    #[must_use]
+    pub fn promise_message(&self, turn: u64, promise: &Promise) -> Vec<u8> {
+        promise_message(self.chain_id, &self.seats, turn, promise)
+    }
+
+    /// The hash of the block that opened a turn.
+    ///
+    /// # Errors
+    ///
+    /// The node does not answer, or does not have the block.
+    pub fn opening(&self, turn: u64) -> Result<Word, L1Error> {
+        let number = format!("{:#x}", self.start + turn * TURN_BLOCKS);
+        let block = self
+            .rpc
+            .call("eth_getBlockByNumber", &json!([number, false]))?;
+        bytes(&block["hash"])
+            .and_then(|hash| hash.try_into().ok())
+            .ok_or(L1Error::Answer("a block's hash"))
+    }
+
+    /// The number of an address's account, or 0 if it has none.
+    ///
+    /// # Errors
+    ///
+    /// The node does not answer.
+    pub fn account(&self, owner: &Address) -> Result<u64, L1Error> {
+        let accounts = Accounts {
+            rpc: self.rpc.clone(),
+            inbox: self.address,
+        };
+        Ok(accounts.of(owner)?.unwrap_or(0))
+    }
+
+    /// What a posting by `poster` would cost at the fees of a block, counted
+    /// from the opening of turn 0.
+    ///
+    /// # Errors
+    ///
+    /// The node does not answer, or does not have the block.
+    pub fn fees_at(&self, block: u64, poster: &Address) -> Result<PostingFees, L1Error> {
+        let block = self.start + block;
+        let history = self
+            .rpc
+            .call("eth_feeHistory", &json!(["0x1", format!("{block:#x}"), []]))?;
+        let fee = |name| quantity(&history[name][0]).ok_or(L1Error::Answer("a block's fees"));
+        // A node may answer for the blocks that it has instead.
+        if quantity(&history["oldestBlock"]) != Some(block) {
+            return Err(L1Error::Answer("the block asked for"));
+        }
+        Ok(PostingFees {
+            slots: 0,
+            poster: self.account(poster)?,
+            base_fee: fee("baseFeePerGas")?,
+            blob_base_fee: fee("baseFeePerBlobGas")?,
+        })
     }
 
     /// How many slots a turn has: its entries', and its holder's once those
@@ -419,14 +636,81 @@ impl Inbox {
     ///
     /// The node does not answer, or not with an inbox's logs.
     pub fn entries(&self, turn: u64) -> Result<Vec<Entry>, L1Error> {
-        // The blocks that can place an entry in the turn.
+        self.placed(turn, &*TOPICS, |_, topics, data| {
+            Entry::decode(topics, data)
+        })
+    }
+
+    /// The batches relayed into `turn`, which has opened, each with the block
+    /// that it is in.
+    ///
+    /// # Errors
+    ///
+    /// The node does not answer, or not with an inbox's logs.
+    pub fn relays(&self, turn: u64) -> Result<Vec<(u64, Relay)>, L1Error> {
+        self.placed(turn, &[*RELAYED], |log, topics, data| {
+            Some((self.block_of(log)?, Relay::decode(topics, data)?))
+        })
+    }
+
+    /// The logs of the blocks that can place something in `turn`.
+    fn placed<T>(
+        &self,
+        turn: u64,
+        events: &[Word],
+        read: impl Fn(&Value, &[Word], &[u8]) -> Option<T>,
+    ) -> Result<Vec<T>, L1Error> {
         let Some(last) = (turn * TURN_BLOCKS).checked_sub(DELAY_BLOCKS) else {
             return Ok(Vec::new());
         };
         let first = turn.saturating_sub(HORIZON_TURNS) * TURN_BLOCKS;
-        self.logs(turn, first, last, &*TOPICS, |_, topics, data| {
-            Entry::decode(topics, data)
-        })
+        self.logs(turn, first, last, events, read)
+    }
+
+    /// The block a log is in, counted from the opening of turn 0.
+    fn block_of(&self, log: &Value) -> Option<u64> {
+        quantity(&log["blockNumber"])?.checked_sub(self.start)
+    }
+
+    /// Whether L1 has one of these transactions, in the newest block or before.
+    ///
+    /// # Errors
+    ///
+    /// The node does not answer.
+    pub(crate) fn has_any(&self, transactions: &[Value]) -> Result<bool, L1Error> {
+        for hash in transactions {
+            match self.rpc.call("eth_getTransactionReceipt", &json!([hash])) {
+                Ok(_) => return Ok(true),
+                Err(L1Error::Nothing) => {}
+                Err(error) => return Err(error),
+            }
+        }
+        Ok(false)
+    }
+
+    /// Where a relayed batch of so many slots would go if the next block had
+    /// it: its turn, how many turns that is after the first it could have had,
+    /// and the fee at the newest block's base fee.
+    ///
+    /// # Errors
+    ///
+    /// The node does not answer, or no turn has room.
+    pub fn relay_place(&self, slots: u32, head: u64) -> Result<(u64, u64, u128), L1Error> {
+        let answer = view_bytes(
+            &self.rpc,
+            &self.address,
+            "relayQuote(uint256)",
+            &[word(slots.into())],
+        )?;
+        let read = || {
+            let (high, fee) = answer.get(64..96)?.split_at(16);
+            let turn: u64 = number(answer.get(..32)?)?;
+            let due = (head + 1 + DELAY_BLOCKS).div_ceil(TURN_BLOCKS);
+            let fee = u128::from_be_bytes(fee.try_into().ok()?);
+            let fits = high.iter().all(|byte| *byte == 0);
+            fits.then_some((turn.max(due), turn.saturating_sub(due), fee))
+        };
+        read().ok_or(L1Error::Answer("a place"))
     }
 
     /// What was posted in `turn` before the block `head`, and in which block.
@@ -442,8 +726,7 @@ impl Inbox {
             return Ok(None);
         }
         let read = |log: &Value, topics: &[Word], data: &[u8]| {
-            let block = quantity(&log["blockNumber"])?.checked_sub(self.start)?;
-            Some((block, Posting::decode(topics, data)?))
+            Some((self.block_of(log)?, Posting::decode(topics, data)?))
         };
         let mut found = self.logs(turn, opening, last, &[*POSTED], read)?;
         // L1 takes one for each turn.

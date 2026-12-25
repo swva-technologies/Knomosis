@@ -82,6 +82,10 @@ inductive ProcessError where
       the `knomosis serve` boundary (`docs/abi.md` §8.2) instead of a
       generic exit-status string. -/
   | budgetRejected
+  /-- The action would cost more than its signer agreed to, or comes after
+      the last turn it may run in (`limitsGate`).  Signed again with other
+      limits it may run. -/
+  | pastLimits
   deriving Repr, DecidableEq
 
 /-! ## The step -/
@@ -96,9 +100,10 @@ def runtimeStep (cfg : RuntimeConfig) (es : ExtendedState) (idx : Nat)
             es st idx h with
     | some es' => .ok es'
     | none     =>
-      match nextGovernance (turnOf idx) st.action st.signer es.governance with
-      | some _ => .error .budgetRejected
-      | none   => .error .notAdmissible
+      match limitsGate st (turnOf idx), nextGovernance (turnOf idx) st.action st.signer es.governance with
+      | false, _     => .error .pastLimits
+      | true, some _ => .error .budgetRejected
+      | true, none   => .error .notAdmissible
   else
     .error .notAdmissible
 
@@ -118,7 +123,8 @@ def runtimeStep (cfg : RuntimeConfig) (es : ExtendedState) (idx : Nat)
     split
     · rename_i happ; simp [happ, h]
     · rename_i happ
-      cases nextGovernance (turnOf idx) st.action st.signer es.governance <;> simp [happ]
+      cases limitsGate st (turnOf idx) <;>
+        cases nextGovernance (turnOf idx) st.action st.signer es.governance <;> simp [happ]
   · rename_i h; simp [h]
 
 /-! ## The fold -/
@@ -218,6 +224,25 @@ theorem runtimeFold_induction {cfg : RuntimeConfig}
       rcases List.mem_cons.mp hmem with rfl | h
       · exact ⟨p.state, pos, es', hok⟩
       · exact ih st h) p l st hmem
+
+/-- Every logged action was in the list. -/
+theorem runtimeFoldLogged_mem {cfg : RuntimeConfig} {p : ReplayPoint}
+    {l : List (Nat × LedgerAction)} {st : LedgerAction} (h : st ∈ runtimeFoldLogged cfg p l) :
+    ∃ e ∈ l, e.2 = st := by
+  induction l generalizing p with
+  | nil => nomatch h
+  | cons e rest ih =>
+    have later {p : ReplayPoint} (h : st ∈ runtimeFoldLogged cfg p rest) :
+        ∃ e' ∈ e :: rest, e'.2 = st :=
+      (ih h).imp fun _ h => ⟨List.mem_cons_of_mem _ h.1, h.2⟩
+    simp only [runtimeFoldLogged] at h
+    split at h
+    · split at h
+      · rcases List.mem_cons.mp h with rfl | h
+        · exact ⟨e, List.mem_cons_self, rfl⟩
+        · exact later h
+      · exact later h
+    · exact later h
 
 /-- The state a runtime reaches from `genesis` over `log`. -/
 def runtimeReplay (cfg : RuntimeConfig) (genesis : ExtendedState)

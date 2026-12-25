@@ -147,7 +147,10 @@ pub fn start(mut config: Config) -> Result<(Config, DevProfile), DevError> {
         events.entry(seq, entry);
     }
     let last = log.len() as u64;
-    events.settle(last).entry(last + 1, &demo_live_entry());
+    events
+        .open(1, 57_600)
+        .settle(last)
+        .entry(last + 1, &demo_live_entry());
     config.events_addr = Some(events.addr());
 
     // 4) The mock L1 node.

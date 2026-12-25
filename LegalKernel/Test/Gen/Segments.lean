@@ -80,8 +80,8 @@ def config : RuntimeConfig :=
 inductive Content where
   /-- Nothing: slots nobody used. -/
   | nothing
-  /-- A blob's slots. -/
-  | posted (slots : List Stream)
+  /-- A blob's slots.  They are of a batch of `count`, at those fees. -/
+  | posted (count : Nat) (fees : PostingFees) (slots : List Stream)
   /-- An action from the queue or a deposit: the entry, whom it acts for and
       its short form. -/
   | listed (entry : ListEntry) (account : ActorId) (short : Stream)
@@ -98,9 +98,10 @@ structure Batch where
 /-- What slot `slot` of the turn does. -/
 def entryAt (batches : List Batch) (slot : Nat) : ListEntry :=
   match batches.find? fun b => b.first ≤ slot ∧ slot < b.stop with
-  | some ⟨first, _, .posted slots⟩ => .posted (slots.drop (slot - first))
-  | some ⟨first, _, .listed e _ _⟩ => if slot = first then e else .posted []
-  | _ => .posted []
+  | some ⟨first, _, .posted count fees slots⟩ =>
+      .posted (fees.rates count) (slots.drop (slot - first))
+  | some ⟨first, _, .listed e _ _⟩ => if slot = first then e else .posted {} []
+  | _ => .posted {} []
 
 /-- Eight slots of a turn and the state before them. -/
 structure GenSegment where
@@ -155,7 +156,7 @@ def genDeposit : Gen L1Deposit := do
     one of ours. -/
 def genAimedAction (es : ExtendedState) (turn : Nat) : Gen (ActorId × Action) := do
   let kind ← pick 0 liveActionTags
-  if kind ≥ 26 then genRoomStep es (UInt64.ofNat turn) kind
+  if kind ∈ [26, 27, 28, 29, 30, 31] then genRoomStep es (UInt64.ofNat turn) kind
   else
     let signer ← preferredSigner kind
     let key (key : PublicKey) : Gen PublicKey := do
@@ -174,11 +175,13 @@ def genOurState : Gen ExtendedState := do
     if ← chance 9 10 then registry := registry.insert a (ourKey a)
   pure { es with registry }
 
-/-- The slots of one posted action, or of something that is none. -/
-def genPosted (es : ExtendedState) (turn : Nat) : Gen (List Stream) := do
+/-- The slots of one action posted at `rates`, or of something that is none. -/
+def genPosted (es : ExtendedState) (rates : SlotRates) (turn : Nat) : Gen (List Stream) := do
   let (signer, action) ← genAimedAction es turn
   let sig ← weighted (pure mark) [(9, pure mark), (1, wireBytes wireSignatureSize)]
-  let slots := toSlots (PostedAction.encode { action, signer, sig })
+  let slotsUnder (limits : Limits) :=
+    toSlots (PostedAction.encode { action, signer, sig, limits })
+  let slots := slotsUnder (← genLimits (rates.terms (slotsUnder {}).length).charge turn)
   match ← below 12 with
   | 0 => pure [List.replicate 124 0]
   -- A slot too few or too many, and a byte that is not the writer's.
@@ -208,16 +211,25 @@ def genBatch (es : ExtendedState) (record : List L1Deposit) (turn first room : N
       (1, do pure ⟨first, first + (← range 1 room), .nothing⟩),
       (3, do
         let wanted ← weighted (pure room) [(3, pure room), (1, range 1 room)]
+        -- Fees at which a slot costs a few units.
+        let count ← range 1 Governance.slotsPerTurn
+        let isRelay ← chance 1 3
+        let placeFee ← range 0 (10 ^ 9 * count)
+        let fees : PostingFees :=
+          { poster := ← genActor, baseFee := ← range 0 (40000 * count),
+            blobBaseFee := ← range 0 15000000
+            relay? := if isRelay then some placeFee else none }
+        let rates := fees.rates count
         let mut now := es
         let mut slots := []
         while slots.length < wanted do
-          let more ← genPosted now turn
-          now := (ListEntry.posted more).run config record now
+          let more ← genPosted now rates turn
+          now := (ListEntry.posted rates more).run config record now
             (turn * Governance.slotsPerTurn + first + slots.length)
           slots := slots ++ more
         -- Sometimes the batch ends inside an action.
         if ← chance 1 4 then slots := slots.take wanted
-        pure ⟨first, first + slots.length, .posted slots⟩) ]
+        pure ⟨first, first + slots.length, .posted count fees slots⟩) ]
 
 /-- A segment, each action aimed at the state the ones before it leave. -/
 def genSegment : Gen GenSegment := do
@@ -236,9 +248,9 @@ def genSegment : Gen GenSegment := do
     -- The first may have begun before the segment.
     let early ← if slot = start && 0 < segment && (← chance 1 2) then range 1 3 else pure 0
     batches := batches ++ [match b.content with
-      | .posted slots => { b with
+      | .posted count fees slots => { b with
           first := b.first - early
-          content := .posted (List.replicate early (List.replicate 124 0) ++ slots) }
+          content := .posted count fees (List.replicate early (List.replicate 124 0) ++ slots) }
       | _ => b]
     slot := b.stop
   pure { es, record, turn, segment, batches }
@@ -248,13 +260,18 @@ def genSegments (seed n : Nat) : List GenSegment := (replicateGen n genSegment).
 
 /-! ## The corpus -/
 
-/-- A batch as the consumer's `Piece`. -/
+/-- A batch as the consumer's `Piece`.  Its account is whom the entry acts for,
+    or whom the posting pays. -/
 def batchAbi (b : Batch) : Abi :=
-  let (kind, account, data) : Nat × Nat × Stream := match b.content with
-    | .nothing => (0, 0, [])
-    | .posted slots => (1, 0, (slots.flatMap slotToElements).flatten)
-    | .listed _ account short => (2, account.toNat, short)
-  .struct [.nat kind, .nat account, .nat b.first, .nat b.stop, .bytes ⟨data.toArray⟩]
+  let (kind, account, count, fees, data) : Nat × Nat × Nat × PostingFees × Stream :=
+    match b.content with
+    | .nothing => (0, 0, 0, ⟨0, 0, 0, none⟩, [])
+    | .posted count fees slots =>
+        (if fees.relay?.isSome then 3 else 1, fees.poster.toNat, count, fees, (slots.flatMap slotToElements).flatten)
+    | .listed _ account short => (2, account.toNat, 0, ⟨0, 0, 0, none⟩, short)
+  .struct [.nat kind, .nat account, .nat b.first, .nat b.stop,
+    .nat count, .nat fees.baseFee, .nat fees.blobBaseFee, .nat (fees.relay?.getD 0),
+    .bytes ⟨data.toArray⟩]
 
 /-- Whether the refuter asks for the cells of an action: a dispute can settle
     it, and its fields are ones an action can have. -/
@@ -311,11 +328,11 @@ def tests : List TestCase :=
           for (slot, (_, e)) in (List.range' (8 * g.segment) 8).zip g.seg do
             if let some st := e.action? g.record g.es then
               kinds := st.action.tag :: kinds
-              if let .posted _ := e then
+              if let .posted .. := e then
                 let taken := slotCount (PostedAction.encode
-                  { action := st.action, signer := st.signer, sig := mark })
+                  { action := st.action, signer := st.signer, sig := mark, limits := limitsOf st })
                 if slot + taken > 8 * g.segment + 8 then late := late + 1
-            else if let .posted ((n :: _) :: rest) := e then
+            else if let .posted _ ((n :: _) :: rest) := e then
               if n.toNat > rest.length + 1 && n.toNat ≤ 10 then cut := cut + 1
           if (g.batches.head?.map (·.first)).any (· < 8 * g.segment) then early := early + 1
         for k in liveActionTags do

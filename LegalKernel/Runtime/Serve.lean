@@ -17,7 +17,7 @@ the log follow what L1 has of a turn (`Runtime.Follow`), or one of the log
 questions of `Runtime.LogQuery`, or give a reader the events of the next entries
 (`Runtime.EventStream`).  An action can be submitted once the
 turn's entries from L1's inbox are in the log, because it goes behind
-them.  An action costs the cells it writes,
+them.  An action takes the time its written cells take,
 whatever the length of the log.
 
 What L1 has finalised of a turn cannot change any more.  Once the server is
@@ -35,12 +35,14 @@ policy.  Without a usable one it replays from genesis.
 This module is non-TCB.
 -/
 
+import LegalKernel.Runtime.SlotPrice
 import LegalKernel.Bridge.InboxSchedule
 import LegalKernel.Runtime.EventStream
 import LegalKernel.Runtime.Follow
 import LegalKernel.Runtime.LogQuery
 import LegalKernel.Runtime.Loop
 import LegalKernel.Runtime.Posting
+import LegalKernel.Runtime.Relay
 
 namespace LegalKernel
 namespace Runtime
@@ -81,17 +83,22 @@ inductive Request where
   /-- Kind 1: answer a question about the log. -/
   | query (q : LogQuery)
   /-- Kind 2: `list` is what L1 has of turn `turn` before its slot `stop`.
-      Actions may be submitted behind it for `lease` seconds more. -/
-  | follow (turn stop lease : Nat) (list : List (Nat × ListEntry))
-  /-- Kind 3: what does the holder of `turn` post from its slot `first` on?
-      The answer is the field elements of its blobs, in hex, without the
-      zeros at the end of the last one. -/
-  | posting (turn first : Nat)
+      Actions may be submitted behind it for `lease` seconds more, at
+      `fees`. -/
+  | follow (turn stop lease : Nat) (fees : PostingFees) (list : List (Nat × ListEntry))
+  /-- Kind 3: what does the holder of `turn` post, whose first slot is
+      `first`, from the slot `used` of its posting on?  The answer is the
+      field elements, in hex, to the end of the last action. -/
+  | posting (turn first used : Nat)
   /-- Kind 4: L1 has finalised what it has of every turn before `turn`, so
       the log keeps its entries of them for good. -/
   | settle (turn : Nat)
   /-- Kind 5: the events of the entries from `cursor` on. -/
   | events (cursor : EventCursor)
+  /-- Kind 9: which of `wanted` would run in a batch relayed to `turn`, whose
+      place costs `waits` steps more, at `fees`?  The answer is their numbers
+      in the request and the batch's field elements, in hex. -/
+  | relay (turn waits : Nat) (fees : PostingFees) (wanted : List Relayable)
   deriving DecidableEq
 
 /-- The bytes of a posted slot's field elements. -/
@@ -102,13 +109,21 @@ def readSlot (frame : ByteArray) (off : Nat) : Stream :=
   slotOfElements <| (List.range Encoding.elementsPerSlot).map fun k =>
     (frame.extract (off + 32 * k) (off + 32 * (k + 1))).data.toList
 
-/-- Read what a turn has before slot `last` from `off` on: runs of posted
-    slots (0, the first slot, a 4-byte count and the slots' field elements as
-    the blobs have them, the first slot being the first of a blob) and entries of
-    the inbox (1, the slot, the account, a 4-byte length and the action in
-    its short form), in the order of their slots.  A deposit is an action of
-    the bridge's account, as the inbox records it.  Each uses up a unit of
-    `fuel`. -/
+/-- Read what a turn has before slot `last` from `off` on, in the order of
+    the slots:
+
+    * 0, posted slots: the first slot, a 4-byte count and the slots' field
+      elements as the blobs have them, the first slot being the first of a
+      blob;
+    * 1, an entry of the inbox: the slot, the account, a 4-byte length and the
+      action in its short form.  A deposit is an action of the bridge's
+      account, as the inbox records it;
+    * 2, a relayed batch: the first slot, a 4-byte count, the relayer's
+      account, the two fees of its block, 16 bytes of what the inbox took for
+      its place, and the slots.
+
+    Each uses up a unit of `fuel`.  `priced` gives the posted slots their
+    rates. -/
 def readList (frame : ByteArray) (turn last : Nat) :
     Nat → Nat → Nat → Option (List (Nat × ListEntry))
   | 0, _, _ => none
@@ -120,14 +135,16 @@ def readList (frame : ByteArray) (turn last : Nat) :
       let first := beToNat frame (off + 1) 8
       let position := turn * Governance.slotsPerTurn + first
       let bytes (at_ len : Nat) : Stream := (frame.extract at_ (at_ + len)).data.toList
+      let slotsAt (at_ count : Nat) : List Stream :=
+        (List.range count).map fun i => readSlot frame (at_ + slotLength * i)
       if first < slot then none
       else if kind = 0 then
         let count := beToNat frame (off + 9) 4
         let stop := off + 13 + slotLength * count
         if last < first + count ∨ frame.size < stop then none
         else
-          let slots := (List.range count).map fun i => readSlot frame (off + 13 + slotLength * i)
-          (postedFrom position 0 slots ++ ·) <$> readList frame turn last fuel (first + count) stop
+          (postedFrom {} position 0 (slotsAt (off + 13) count) ++ ·) <$>
+            readList frame turn last fuel (first + count) stop
       else if kind = 1 then
         let account := beToNat frame (off + 9) 8
         let len := beToNat frame (off + 17) 4
@@ -141,7 +158,48 @@ def readList (frame : ByteArray) (turn last : Nat) :
           | some (action, []) =>
             ((position, .queued (UInt64.ofNat account) action) :: ·) <$> rest
           | _ => rest
+      else if kind = 2 then
+        let count := beToNat frame (off + 9) 4
+        let fees : PostingFees :=
+          { poster := UInt64.ofNat (beToNat frame (off + 13) 8)
+            baseFee := beToNat frame (off + 21) 8
+            blobBaseFee := beToNat frame (off + 29) 8
+            relay? := some (beToNat frame (off + 37) 16) }
+        let stop := off + 53 + slotLength * count
+        if last < first + count ∨ frame.size < stop then none
+        else
+          (postedFrom (fees.rates count) position 0 (slotsAt (off + 53) count) ++ ·) <$>
+            readList frame turn last fuel (first + count) stop
       else none
+
+/-- Read signed actions from `off` to the end of the frame, each behind its
+    4-byte length, and number them from `n` on.  One that does not decode is
+    left out.  Each uses up a unit of `fuel`. -/
+def readActions (frame : ByteArray) : Nat → Nat → Nat → Option (List Relayable)
+  | 0, _, _ => none
+  | fuel + 1, n, off =>
+    if frame.size = off then some []
+    else
+      let stop := off + 4 + beToNat frame off 4
+      if frame.size < stop then none
+      else
+        let rest := readActions frame fuel (n + 1) stop
+        match Encodable.decodeAllBytes (T := SignedAction) (frame.extract (off + 4) stop) with
+        | .ok st => ((n, st) :: ·) <$> rest
+        | .error _ => rest
+
+/-- A turn's list at what its holder's slots cost: that of a posting of
+    `posted` slots, or, while they are only promised, of one that ends with
+    the action.  The
+    first byte of a slot is the number that its action fills. -/
+def priced (rates : Nat → SlotRates) (posted : Nat) (list : List (Nat × ListEntry)) :
+    List (Nat × ListEntry) :=
+  let first := (list.find? (·.2.byHolder)).elim 0 (·.1)
+  list.map fun (position, entry) => (position, match entry with
+    | .posted { relayed := false, .. } slots =>
+      let filled := ((slots.head?.bind List.head?).getD 0).toNat
+      .posted (rates (if posted = 0 then position - first + filled else posted)) slots
+    | entry => entry)
 
 /-- Read a request; `none` if the kind is unknown or the body is not the
     length its kind has. -/
@@ -153,13 +211,21 @@ def Request.decode (frame : ByteArray) : Option Request :=
     | 1, 8 => some (.query (.stateRoot (arg 0)))
     | 2, _ =>
       let stop := beToNat frame 9 4
-      if frame.size < 17 ∨ Governance.slotsPerTurn < stop then none
-      else .follow (arg 0) stop (beToNat frame 13 4) <$>
-        readList frame (arg 0) stop (stop + 1) 0 17
-    | 3, 12 => some (.posting (arg 0) (beToNat frame 9 4))
+      let fees : PostingFees :=
+        { poster := UInt64.ofNat (beToNat frame 21 8), baseFee := beToNat frame 29 8
+          blobBaseFee := beToNat frame 37 8 }
+      if frame.size < 45 ∨ Governance.slotsPerTurn < stop then none
+      else (.follow (arg 0) stop (beToNat frame 13 4) fees <|
+        priced fees.rates (beToNat frame 17 4) ·) <$> readList frame (arg 0) stop (stop + 1) 0 45
+    | 3, 16 => some (.posting (arg 0) (beToNat frame 9 4) (beToNat frame 13 4))
     | 4, 8 => some (.settle (arg 0))
     | 5, 8 => some (.events (.start (arg 0)))
     | 5, 40 => some (.events (.behind (arg 0) (frame.extract 9 41)))
+    | 9, _ =>
+      let fees : PostingFees :=
+        { poster := UInt64.ofNat (arg 2), baseFee := arg 3, blobBaseFee := arg 4 }
+      if frame.size < 41 ∨ Bridge.horizonTurns < arg 1 then none
+      else .relay (arg 0) (arg 1) fees <$> readActions frame frame.size 0 41
     | _, _ => none
 
 /-- What a request came to.  The status bytes of a submission are the
@@ -172,7 +238,8 @@ inductive Status where
   /-- The request or the action in it does not decode. -/
   | malformed
   /-- Not now, but later.  No action can be placed, because no turn is open
-      or the open one is full, and nothing is said of the action.  Or the
+      or the open one is full, or the action has to be relayed, and nothing
+      else is said of it.  Or the
       events asked for are being worked out. -/
   | busy
   deriving DecidableEq, Repr
@@ -310,9 +377,8 @@ structure Server where
   /-- Until when actions may be submitted into the turn before that one, in
       milliseconds of the monotonic clock. -/
   openTo  : Nat := 0
-  /-- What the last request to follow a turn said: the turn, the slot and the
-      list. -/
-  told    : Option (Nat × Nat × List (Nat × ListEntry)) := none
+  /-- The last request to follow a turn that was done, without its lease. -/
+  told    : ByteArray := .empty
   /-- Where the readers of the events are. -/
   readers : List EventReader := []
   /-- The log, locked for as long as this holds it. -/
@@ -367,11 +433,13 @@ def lastSeq (sv : Server) : Nat := sv.history.entries.back?.elim 0 (·.position 
 /-- Process one submitted action.  It goes into the turn that is open, and
     into no other: the entries of a later one are not known yet.  The answer
     is the number of its entry.  A refusal says whether the nonce is spent,
-    since the action may then be in the log already. -/
+    since the action may then be in the log already.  A "relay only" action
+    waits for a relayer. -/
 def submit (sv : Server) (action : ByteArray) : IO (Server × Reply) := do
   match Encodable.decodeAllBytes (T := SignedAction) action with
   | .error e => return (sv, .text .malformed s!"{repr e}")
   | .ok st =>
+    if st.limits.relayOnly then return (sv, .text .busy "RelayOnly")
     if sv.openTo ≤ (← IO.monoMsNow) then return (sv, .text .busy "NoTurnOpen")
     if sv.turn ≤ sv.rs.placeOf st / Governance.slotsPerTurn then
       return (sv, .text .busy "TurnFull")
@@ -385,6 +453,7 @@ def submit (sv : Server) (action : ByteArray) : IO (Server × Reply) := do
         return (sv, .text .refused "NonceSpent")
       return (sv, .text .refused <| match e with
         | .budgetRejected => "InsufficientBudget"
+        | .pastLimits => "PastLimits"
         | .notAdmissible => "NotAdmissible")
 
 /-- How many entries two logs that share the first `count` have in common.
@@ -412,24 +481,28 @@ def settle (sv : Server) (turn : Nat) : IO (Server × Reply) := do
   let sv := { sv with settled := turn }
   return (sv, standing sv)
 
+/-- Take actions into `turn` for `lease` seconds more, if it is the newest. -/
+def renew (sv : Server) (turn lease : Nat) : IO Server := do
+  if turn + 1 < sv.turn then return sv
+  return { sv with openTo := (← IO.monoMsNow) + lease * 1000 }
+
 /-- Make the log follow what L1 has of `turn` before slot `stop`
     (`History.follow`): cut it where it parts from that, and append what the
     list and the later actions left.  If this is the newest turn, actions
-    may be submitted behind `stop` for `lease` seconds more.
+    may be submitted behind `stop` for `lease` seconds more, at `fees`.
 
     The answer is `standing`.  A turn past the one wanted does nothing, so a
     client that is told of an earlier turn goes on from there, after a
-    restart as well.  Neither does a settled one.  Saying the same again only
-    renews the lease. -/
-def follow (sv : Server) (turn stop lease : Nat) (list : List (Nat × ListEntry)) :
-    IO (Server × Reply) := do
-  let answer (sv : Server) : Server × Reply := (sv, standing sv)
-  if sv.turn < turn ∨ turn < sv.settled then return answer sv
-  let now ← IO.monoMsNow
-  let openTo := if sv.turn ≤ turn + 1 then now + lease * 1000 else sv.openTo
-  if sv.told = some (turn, stop, list) then return answer { sv with openTo }
+    restart as well.  Neither does a settled one.  `told` is the request
+    without its lease. -/
+def follow (sv : Server) (turn stop lease : Nat) (fees : PostingFees) (list : List (Nat × ListEntry))
+    (told : ByteArray) : IO (Server × Reply) := do
+  if sv.turn < turn ∨ turn < sv.settled then return (sv, standing sv)
+  let sv ← renew sv turn lease
   let rs := sv.rs
   let first := turn * Governance.slotsPerTurn
+  -- What is posted or promised begins where the holder's blobs do.
+  let blobs := (list.find? (·.2.byHolder)).elim (first + stop) (·.1)
   match sv.history.follow sv.cfg [] rs.toCommittedState first (first + stop) list with
   | .error e => return (sv, .text .refused s!"replay failed: {repr e}")
   | .ok (stays, history, cs) =>
@@ -443,25 +516,38 @@ def follow (sv : Server) (turn stop lease : Nat) (list : List (Nat × ListEntry)
     let rs := { rs with
       toCommittedState := cs, prevHash := history.prevHashAt size, logIndex := size
       next := max rs.next (max (first + stop) (nextSlot history.entries.toList))
-      blobs := if sv.turn ≤ turn + 1 then first + stop else rs.blobs }
+      blobs := if sv.turn ≤ turn + 1 then blobs else rs.blobs
+      rates := if sv.turn ≤ turn + 1 then fees.rates else rs.rates }
     let sv ← saveKept { sv with
-      history, rs, openTo, turn := max sv.turn (turn + 1), told := some (turn, stop, list)
+      history, rs, told, turn := max sv.turn (turn + 1)
       saved := if stays < sv.saved then 0 else sv.saved }
-    return answer sv
+    return (sv, standing sv)
 
-/-- Answer one request. -/
+/-- Answer one request.  To say again what was said last of the newest turn
+    only renews its lease. -/
 def handle (sv : Server) (frame : ByteArray) : IO (Server × Reply) := do
+  let said := frame.extract 0 13 ++ frame.extract 17 frame.size
+  if 17 ≤ frame.size && said == sv.told then
+    let sv ← renew sv (beToNat frame 1 8) (beToNat frame 13 4)
+    return (sv, standing sv)
   match Request.decode frame with
   | none => return (sv, .text .malformed "unknown request")
   | some (.submit action) => submit sv action
-  | some (.follow turn stop lease list) => follow sv turn stop lease list
+  | some (.follow turn stop lease fees list) => follow sv turn stop lease fees list said
   | some (.settle turn) => settle sv turn
-  | some (.posting turn first) =>
-    match sv.history.posting turn first with
+  | some (.posting turn first used) =>
+    match sv.history.posting turn first used with
     | some slots =>
       let elements := (slots.flatMap slotToElements).flatten
       return (sv, .text .ok (HexFormat.bytesHex ⟨elements.toArray⟩))
     | none => return (sv, .text .refused "the turn's actions do not fit its blobs")
+  | some (.relay turn waits fees wanted) =>
+    let rates (slots : Nat) : SlotRates :=
+      { fees with relay? := some (relayFee (L1Inbox.wholeSegments slots) fees.baseFee waits) }.rates slots
+    let chosen := relayChoice sv.cfg turn rates sv.rs.state wanted
+    let elements := ((relaySlots chosen).flatMap slotToElements).flatten
+    return (sv, .text .ok <|
+      " ".intercalate (chosen.map (toString ·.1) ++ [HexFormat.bytesHex ⟨elements.toArray⟩]))
   | some (.events cursor) =>
     match sv.history.events sv.cfg sv.readers (sv.settled * Governance.slotsPerTurn) cursor with
     | .ok (text?, readers, history) =>

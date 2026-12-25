@@ -308,7 +308,6 @@ fn bench_config(fixture: &Fixture, max_connections: usize) -> Config {
         listen: "127.0.0.1:0".parse().expect("loopback addr"),
         max_connections,
         indexer_db: Some(fixture.db_path.clone()),
-        action_cost: 1,
         deployment_id: "knx-gw-bench".to_string(),
         host_addr: None,
         events_addr: None,

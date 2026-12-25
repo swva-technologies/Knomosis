@@ -5,6 +5,7 @@
 pragma solidity 0.8.36;
 
 import {CBEDecode} from "./CBEDecode.sol";
+import {LedgerAction} from "./LedgerAction.sol";
 import {RoomFields} from "./RoomFields.sol";
 import {RoomSteps} from "./RoomSteps.sol";
 import {StepWrites} from "./StepWrites.sol";
@@ -22,10 +23,9 @@ import {StepWrites} from "./StepWrites.sol";
 ///         signer who IS the pool actor), cheaply, by anyone.  So the
 ///         pair is planned once, up front, from BOTH pre-values.
 ///
-///         The balance cells are always write-set positions 0 and 1:
-///         `StepWrites.deriveWriteSet` emits a variant's own cells
-///         before the uniform nonce/budget pair, and every
-///         balance-writing variant leads with them.  That is what lets
+///         The balance cells always come right after the poster's
+///         budget, which leads the write set: every balance-writing
+///         variant puts them before its other cells.  That is what lets
 ///         the plan be a handful of scalars rather than a map.
 ///
 ///         **Field offsets are the silent-failure surface.**  Every
@@ -44,11 +44,11 @@ library StepPlan {
     ///         does not survive passing five loose values plus the
     ///         openings under `via_ir`.
     struct Plan {
-        /// @dev Post-value of write-set cell 0 when it is a balance.
+        /// @dev Post-value of the first balance cell, if any.
         uint256 newBal0;
-        /// @dev ...and of cell 1.
+        /// @dev ...and of the second.
         uint256 newBal1;
-        /// @dev ...and of cells 2 and 3 — used only by `reserveSwap`
+        /// @dev ...and of the third and fourth — used only by `reserveSwap`
         ///      (kind 25), the first FOUR-balance-cell variant (the
         ///      user and the reserve each move at both swap
         ///      resources).  Every other variant leaves them at their
@@ -56,10 +56,8 @@ library StepPlan {
         uint256 newBal2;
         /// @dev See `newBal2`.
         uint256 newBal3;
-        /// @dev The actor the action buys budget for, if it buys any.
-        uint64 creditRecipient;
-        /// @dev The units it buys; zero where it buys none.
-        uint256 creditUnits;
+        /// @dev What the action does to budgets.
+        StepWrites.BudgetMoves budget;
         /// @dev The room cells after a room action, in the order of
         ///      their kinds; empty for every other action.
         bytes[4] rooms;
@@ -81,34 +79,46 @@ library StepPlan {
 
     /// @notice Everything one step's cells are derived from, read off the
     ///         action and the cells it opens.
-    /// @param  actionKind the action's kind, one the fault proof
-    ///         adjudicates.
-    /// @param  fields     its fields.
-    /// @param  signer     its signer.
+    /// @param  action     the action, of a kind the fault proof adjudicates.
     /// @param  logIndex   the step's position in the log.
     /// @param  cells      the step's write set; more may follow it.
     /// @param  opened     the cells with their proven values.
     /// @return plan       the plan.
     function planStep(
-        uint8 actionKind,
-        bytes calldata fields,
-        uint64 signer,
+        LedgerAction calldata action,
         uint256 logIndex,
         StepWrites.Cell[] memory cells,
         StepWrites.OpenedCell[] calldata opened
     ) internal pure returns (Plan memory plan) {
-        (plan.creditRecipient, plan.creditUnits) = planCredit(actionKind, fields);
-        plan.fits = _writesFit(actionKind, fields, opened, plan);
+        (uint8 kind, bytes calldata fields) = (action.kind, action.fields);
+        (uint64 recipient, uint256 units) = planCredit(kind, fields);
+        plan.budget = StepWrites.BudgetMoves({
+            recipient: recipient,
+            units: units,
+            signer: action.signer,
+            charge: action.charge + soldUnits(kind, fields),
+            poster: action.poster,
+            pay: action.pay
+        });
+        plan.fits = _writesFit(kind, fields, opened)
+            && _creditsFit(plan.budget, recipient, units, opened)
+            && _creditsFit(plan.budget, action.poster, action.pay, opened);
         if (!plan.fits) return plan;
         (plan.applies, plan.newBal0, plan.newBal1, plan.newBal2, plan.newBal3) =
             planBalances4(
-                actionKind, fields, signer,
+                kind, fields, action.signer,
                 _balancePreAt(cells, opened, 0), _balancePreAt(cells, opened, 1),
                 _balancePreAt(cells, opened, 2), _balancePreAt(cells, opened, 3));
-        if (actionKind >= StepWrites.FIRST_ROOM_ACTION
-            && !_planRooms(plan.rooms, actionKind, fields, signer, logIndex, opened)) {
+        if (StepWrites.isRoomAction(kind)
+            && !_planRooms(plan.rooms, kind, fields, action.signer, logIndex, opened)) {
             plan.applies = false;
         }
+    }
+
+    /// @notice The units an action sells back to the gas pool.  Mirrors
+    ///         `Authority.budgetSold`.
+    function soldUnits(uint8 actionKind, bytes calldata fields) internal pure returns (uint256) {
+        return actionKind == 32 ? StepWrites.readFieldUint(fields, 0, 8) : 0;
     }
 
     /// @notice The actor and the units an action buys budget for.
@@ -148,8 +158,8 @@ library StepPlan {
     ///         answer: a false root over such a step could not be
     ///         refuted.
     ///
-    /// @param  pre0 the PRE-STATE value of write-set cell 0.
-    /// @param  pre1 the PRE-STATE value of write-set cell 1 (zero when
+    /// @param  pre0 the PRE-STATE value of the first balance cell.
+    /// @param  pre1 the PRE-STATE value of the second (zero when
     ///         the variant writes only one balance).
     function planBalances(
         uint8 actionKind,
@@ -200,6 +210,13 @@ library StepPlan {
             return StepWrites.deriveTransferBalances(
                 pre0, pre1, signer, StepWrites.GAS_POOL_ACTOR,
                 StepWrites.WEI_PER_BUDGET_UNIT * StepWrites.readFieldUint(fields, 8, 8)
+            );
+        }
+        if (actionKind == 32) {
+            // sellBudget: units @0.  The same, back.
+            return StepWrites.deriveTransferBalances(
+                pre0, pre1, StepWrites.GAS_POOL_ACTOR, signer,
+                StepWrites.WEI_PER_BUDGET_UNIT * StepWrites.readFieldUint(fields, 0, 8)
             );
         }
         if (actionKind == 24) {
@@ -295,8 +312,7 @@ library StepPlan {
     function _writesFit(
         uint8 actionKind,
         bytes calldata fields,
-        StepWrites.OpenedCell[] calldata opened,
-        Plan memory plan
+        StepWrites.OpenedCell[] calldata opened
     ) private pure returns (bool) {
         // replaceKey, registerIdentity: an actor id, then the key.  An
         // empty one in a replaceKey switches the actor's signing off.
@@ -311,23 +327,33 @@ library StepPlan {
         if (actionKind == 14) {
             return StepWrites.openedNextWdId(opened) < type(uint64).max;
         }
-        if (actionKind == 19) {
-            if (!StepWrites.creditFits(
-                    StepWrites.readFieldUint(fields, 8, 32),
-                    StepWrites.readFieldUint(fields, 40, 32))) return false;
-        } else if (actionKind != 20) {
-            return true;
-        }
-        // Units that fit no cell are refused before the cell is read.
-        if (plan.creditUnits > type(uint64).max) return false;
-        return StepWrites.decodeCounter(
-            StepWrites.openedValue(opened, StepWrites.CELL_BUDGET, plan.creditRecipient, 0)
-        ) + plan.creditUnits <= type(uint64).max;
+        // Bytes that encode no room action are refused, whatever fits.
+        if (StepWrites.isRoomAction(actionKind)) RoomFields.actionWords(actionKind, fields);
+        return actionKind != 19 || StepWrites.creditFits(
+            StepWrites.readFieldUint(fields, 8, 32), StepWrites.readFieldUint(fields, 40, 32));
     }
 
-    /// @dev The room cells after a room action.  The action's fields and
-    ///      every room cell have to be encodings, whatever the law decides.
-    ///      Returns whether the law applies.
+    /// @dev Whether an actor's budget still fits its cell with `units` more,
+    ///      and with whatever else the step gives it.  Mirrors
+    ///      `Authority.budgetCreditFits`.
+    function _creditsFit(
+        StepWrites.BudgetMoves memory m,
+        uint64 actor,
+        uint256 units,
+        StepWrites.OpenedCell[] calldata opened
+    ) private pure returns (bool) {
+        if (units == 0) return true;
+        // What fits no cell is refused before the cell is read.
+        if (m.units > type(uint64).max || m.pay > type(uint64).max) return false;
+        return StepWrites.decodeCounter(
+            StepWrites.openedValue(opened, StepWrites.CELL_BUDGET, actor, 0)
+        ) + (actor == m.recipient ? m.units : 0) + (actor == m.poster ? m.pay : 0)
+            <= type(uint64).max;
+    }
+
+    /// @dev The room cells after a room action.  Every room cell has to be
+    ///      an encoding, whatever the law decides.  Returns whether the law
+    ///      applies.
     function _planRooms(
         bytes[4] memory rooms,
         uint8 actionKind,
@@ -336,7 +362,6 @@ library StepPlan {
         uint256 logIndex,
         StepWrites.OpenedCell[] calldata opened
     ) private pure returns (bool) {
-        RoomFields.actionWords(actionKind, fields);
         for (uint256 i = 0; i < opened.length; i++) {
             uint8 kind = opened[i].cellKind;
             if (kind < StepWrites.CELL_ROOM) continue;
@@ -347,15 +372,15 @@ library StepPlan {
         return RoomSteps.run(rooms, actionKind, fields, signer, logIndex);
     }
 
-    /// @dev Write-set position `i`'s proven pre-value when it is a
-    ///      balance cell, else zero (the plan ignores that slot).
-    ///      Positions 0 to 3 are the cells the plan's four balances
-    ///      belong to.
+    /// @dev The proven pre-value of the plan's balance `i`, or zero where the
+    ///      step has none.  The balances follow the poster's budget, which
+    ///      leads the write set.
     function _balancePreAt(
         StepWrites.Cell[] memory cells,
         StepWrites.OpenedCell[] calldata opened,
         uint256 i
     ) private pure returns (uint256) {
+        ++i;
         return cells.length > i && cells[i].kind == StepWrites.CELL_BALANCE
             ? StepWrites.decodeAmount(StepWrites.openedValue(
                 opened, StepWrites.CELL_BALANCE, cells[i].keyA, cells[i].keyB))

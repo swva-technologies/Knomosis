@@ -129,7 +129,7 @@ each number in as few bytes as it needs
 |---|---|
 | Signer | Short number |
 | Signature | The 65 bytes, as they are |
-| Flags, highest price per slot, last turn (from SQ.8a on) | 1 byte ("relay only" is bit 0, the rest must be 0), then two short numbers |
+| The signer's limits: relay only, the most it may cost, its last turn | 1 byte, 1 or 0, then two short numbers |
 | Kind | 1 byte, the frozen `Action` index |
 | The action's fields | Accounts, resources, counts and amounts as short numbers; a key as one byte for its length, 33 or 0, then its bytes; an L1 address as 20 bytes; a policy in the CBE encoding the ledger stores |
 | Chain, deployment, nonce | Not written |
@@ -153,26 +153,26 @@ neither is worth a rule that three stacks have to agree on.
 which every step opens anyway.  An action signed for another nonce then
 fails its signature check and does nothing, as it does today.  A replayed
 action fails the same way.  A queued action has no signature, nonce,
-price or last turn on the wire: its origin says who sent it.
+limits on the wire: its origin says who sent it.
 
 ### 4.1 Byte targets
 
 Assumed: account numbers below 2^24, amounts below 2^64 wei (18 ETH).
-The third column adds 9 bytes for the fields of SQ.8a, with a price and a
-turn number of 3 bytes each.  A test pins the second column.
+The limits take 9 of the bytes, with a cost and a turn number of 3 bytes
+each.  A test pins the second column.
 
-| Kind | CBE today, signed | Projection today | With SQ.8a | Slots |
-|---|---|---|---|---|
-| `transfer` | 161 | 89 | 98 | 1 |
-| `withdraw` | 181 | 105 | 114 | 1 |
-| `reserveSwap` | 203 | 97 | 106 | 1 |
-| `replaceKey` | 152 | 108 | 117 | 1 |
-| `topUpActionBudget` | 119 | 78 | 87 | 1 |
-| `revokeLocalPolicy` | 101 | 70 | 79 | 1 |
-| `declareLocalPolicy`, policy of P bytes | 101 + P | 70 + P | 79 + P | 1 up to P = 44 |
-| `declareLocalPolicy`, largest policy (1,024 bytes) | 1,125 | 1,094 | 1,103 | 9 |
-| `castVote` (GL.2a, estimate) | | | about 90 | 1 |
-| `openRoom`, `propose` (estimate) | | | 115 to 175 | 1 or 2 |
+| Kind | CBE, signed | Projection | Slots |
+|---|---|---|---|
+| `transfer` | 188 | 98 | 1 |
+| `withdraw` | 208 | 114 | 1 |
+| `reserveSwap` | 230 | 106 | 1 |
+| `replaceKey` | 179 | 117 | 1 |
+| `topUpActionBudget` | 146 | 87 | 1 |
+| `revokeLocalPolicy` | 128 | 79 | 1 |
+| `declareLocalPolicy`, policy of P bytes | 128 + P | 79 + P | 1 up to P = 44 |
+| `declareLocalPolicy`, largest policy (1,024 bytes) | 1,152 | 1,103 | 9 |
+| `castVote` (GL.2a, estimate) | | about 90 | 1 |
+| `openRoom`, `propose` (estimate) | | 115 to 175 | 1 or 2 |
 
 With every number at its longest, the largest action is 1,118 bytes: ten
 slots.  That is well inside `MAX_SIGNED_ACTION_BYTES`, because the
@@ -227,6 +227,9 @@ for a posting, the hash of the turn's opening block.  A record spread
 over three slots would cost about 10,000 gas more per posting now and
 24,000 more after Glamsterdam.  This is an estimate from the write
 prices.
+
+A relayed batch has a record of its own, with one blob, its relayer's
+account and the fee that its place cost.
 
 ## 7. What it costs
 
@@ -299,7 +302,9 @@ above the floor is burned.  With a floor of 20,000 gas at a base fee of
 A user behind a two-hour flood pays 0.0002 ETH for the slot.  Without a
 flood it pays the floor.  Deposits and relayed batches use the same curve
 on their own ranges, and nothing is accepted for a turn more than 60
-turns ahead.
+turns ahead.  The floor of a relayed slot is 2,000 gas, a tenth of the
+queue's, because that range has ten times the slots: to fill either costs
+the same (`open_sequencing_design.md` §9).
 
 ## 8. Data has to outlive the dispute
 

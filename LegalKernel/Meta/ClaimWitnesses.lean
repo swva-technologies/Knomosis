@@ -133,24 +133,10 @@ theorem transferSetting_ready (s : ClaimChain.SegmentId) :
   · subst h_s; exact transferSegment_ready
   · rw [show transferSetting.entries s = [] from if_neg h_s]
     rcases transferSetting_states s with h | h <;> rw [h]
-    · exact ⟨transferSegment_ready.cells, transferSegment_ready.bounds,
-        transferSegment_ready.anchored, nofun, fun a =>
+    · exact ⟨transferSegment_ready.cells, transferSegment_ready.bounds, nofun, fun a =>
           Nat.lt_of_le_of_lt (Nat.le_add_right _ _) (transferSegment_ready.nonces a)⟩
     · exact SegmentReady.run provableConfig [] transferSegment [] oneHolder
         (by rw [List.append_nil]; exact transferSegment_ready)
-
-/-- The cell keys of the state after the transfer do not collide. -/
-theorem afterTransfer_keys :
-    CollisionFreeOn ((stateCellTags afterTransfer).map cellKeyPreimage) (cutHash checksumHash) :=
-  separate
-
-/-- Nor do those of any state of the chain, where nothing runs. -/
-theorem transferSetting_keys (s : ClaimChain.SegmentId) :
-    CollisionFreeOn ((stateCellTags (transferSetting.stateBefore transferChain s)).map
-      cellKeyPreimage) (cutHash checksumHash) := by
-  rcases transferSetting_states s with h | h <;> rw [h]
-  · exact transferSegment_collisionFree.mono fun _ => List.mem_append_left _
-  · exact afterTransfer_keys
 
 /-- The chain with the honest bundles is one L1 can judge. -/
 theorem transferSetting_sound :
@@ -163,7 +149,7 @@ theorem transferSetting_sound :
   fits s _ e h_e := by
     by_cases h_s : s = ⟨0, 0, 0⟩
     · subst h_s
-      rw [List.mem_singleton.mp (show e ∈ [(0, ListEntry.posted transferSlots)] from h_e)]
+      rw [List.mem_singleton.mp (show e ∈ [(0, ListEntry.posted {} transferSlots)] from h_e)]
       trivial
     · rw [show transferSetting.entries s = [] from if_neg h_s] at h_e; cases h_e
   honest _ _ := List.mem_singleton_self _
@@ -171,15 +157,13 @@ theorem transferSetting_sound :
     by_cases h_s : s = ⟨0, 0, 0⟩
     · subst h_s; exact transferSegment_keys
     · rw [show transferSetting.entries s = [] from if_neg h_s]
-      refine collisionFreeOn_of_cutHash ((transferSetting_keys s).mono fun x h_x => ?_)
-      exact (List.mem_append.mp h_x).resolve_right List.not_mem_nil
+      exact fun _ h_x => nomatch h_x
   collisionFree s _ bundles h_b := by
     rw [List.mem_singleton.mp h_b]
     by_cases h_s : s = ⟨0, 0, 0⟩
     · subst h_s; exact transferSegment_collisionFree
     · rw [show transferSetting.entries s = [] from if_neg h_s]
-      refine (transferSetting_keys s).mono fun x h_x => ?_
-      exact (List.mem_append.mp h_x).resolve_right List.not_mem_nil
+      exact fun _ h_x => nomatch h_x
 
 /-- That chain, judged by the ledger's own refuter. -/
 @[witness_for ClaimChain.Setting.refuter_decides]

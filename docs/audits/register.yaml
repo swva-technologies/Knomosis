@@ -672,7 +672,7 @@
     - decl: faultProofAdjudicable_eq_false_iff
     - decl: BridgeAdmissibleWith.not_bulk_of_faultProofOnly
     - decl: runtimeFoldLogged_adjudicable
-    - decl: binaryTable_agrees
+    - decl: binaryTable_authorized_iff
     - test: LegalKernel/Test/Runtime/Step.lean::faultProofOnlyExcludesBulk
     - note: "BridgeAdmissibleWith conjunct 11 refuses the bulk kinds when the policy sets faultProofOnly (AuthorityPolicy field, carried by PolicyTable.toPolicy, kept through union/intersect); every action a fault-proof-only runtime logs is adjudicable. The knomosis binary's table is always fault-proof-only (binaryTable_faultProofOnly)"
 
@@ -777,9 +777,9 @@
   status: closed
   owner: CB.6
   evidence:
-    - decl: pool_drain_bounded_on_runtime_trace
+    - decl: pool_covers_unspent_budget
     - decl: binaryTable_poolGuarded
-    - note: "CB.6 capped refunds and CB.5 counted them in the bound; RX.10 deleted them, so the pool's own capped transfers are its only outflow under PoolGuardedPolicy, which the binary's table satisfies"
+    - note: "RX.10 deleted refunds and SQ.6 the pool's own transfers: ETH leaves the pool only for budget units sold back to it, and it always holds at least one unit's price for each unit unspent (pool_covers_unspent_budget), under PoolGuardedPolicy, which the binary's table satisfies"
 
 - id: A22-13
   source: docs/audits/22-full-codebase-sweep.md#verified-findings-verifier-severity-critical-first
@@ -971,9 +971,9 @@
     - file: LegalKernel/Events/Extract.lean
     - file: runtime/knomosis-gateway/src/reads/pools.rs
     - test: LegalKernel/Test/Events/Extract.lean::transferEmitsThreeEvents
-    - test: LegalKernel/Test/Events/Extract.lean::ordinaryTransferEmitsNoPoolClaim
+    - test: LegalKernel/Test/Events/Extract.lean::sellBudgetEmitsSold
     - test: runtime/knomosis-gateway/src/reads/pools.rs::pool_view_renders_contract_shape_per_resource
-    - note: "extractEvents emits gasPoolClaim on every gas-pool to sequencer transfer, and the pool view is the pool actor's ledger cell, net of every outflow"
+    - note: "extractEvents emits budgetSold for the only payment the pool makes (SQ.6 retired gasPoolClaim with the pool's own key), and the pool view is the pool actor's ledger cell, net of every outflow"
 
 - id: A22-31
   source: docs/audits/22-full-codebase-sweep.md#verified-findings-verifier-severity-critical-first
@@ -1371,7 +1371,7 @@
   owner: CB.5
   evidence:
     - decl: binaryRule_allows
-    - decl: binaryTable_agrees
+    - decl: binaryTable_authorized_iff
     - suite: authority-policy-table
     - note: "Found while proving the CB.5 pool-drain bound. binaryRule self-binds transfer, replaceKey, withdraw and reserveSwap (signerBinding); the deployment table's rows already bound their signers"
 
@@ -1520,10 +1520,10 @@
   evidence:
     - decl: nonce_never_reused_witness
     - decl: deposit_never_reapplied_witness
-    - decl: pool_drain_bounded_on_runtime_trace_witness
+    - decl: pool_covers_unspent_budget_witness
     - decl: expectsNonce_le_of_reachableIn_witness
-    - suite: bridge-runtime-pool-drain
-    - note: "The four step-level replay and drain headlines are deleted and restated over RuntimeReachable; each witness runs a trace with three accepted steps (the suite counts them)"
+    - suite: bridge-gas-pool-cover
+    - note: "The step-level replay and drain headlines are deleted and restated over RuntimeReachable (SQ.6 replaced the drain bound with the pool's cover); each witness runs a trace with three accepted steps (the suite counts them)"
 
 - id: DEBT-witness-HP.4b
   source: CLAUDE.md#type-level-design-properties

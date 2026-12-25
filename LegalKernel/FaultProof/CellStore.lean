@@ -64,7 +64,7 @@ def amountCellValue (n : Nat) : ByteArray :=
   ByteArray.mk (Encoding.encodeAmount n).toArray
 
 /-- The byte form of a counter or flag cell: the 9-byte CBE uint
-    head.  Nonces, the next-withdrawal id, the budgets, the action cost
+    head.  Nonces, the next-withdrawal id, the budgets
     and the two bridge flags. -/
 def natCellValue (n : Nat) : ByteArray :=
   ByteArray.mk (Encodable.encode (T := Nat) n).toArray
@@ -139,10 +139,6 @@ theorem getCellValue_bridgeConsumed (es : ExtendedState) (d : DepositId) :
   rw [Std.TreeMap.contains_eq_isSome_getElem?]
   cases h : es.bridge.consumed[d]? <;> simp [depositCellValue]
 
-/-- The action-cost cell reads the uint head over the cost. -/
-theorem getCellValue_actionCost (es : ExtendedState) :
-    getCellValue es .actionCost = natCellValue es.actionCost := rfl
-
 /-- A pending-withdrawal cell reads the encoded payload, or the
     absent marker. -/
 theorem getCellValue_bridgePending (es : ExtendedState) (w : WithdrawalId) :
@@ -210,7 +206,6 @@ def cellDatum (es : ExtendedState) : CellTag → CellDatum
   | .bridgeBoldTotalLockedValue => .amount es.bridge.boldTotalLockedValue
   | .bridgeAmmDisabled          => .flag es.bridge.ammDisabled
   | .budget a                   => .counter (es.budgets.balance a)
-  | .actionCost                 => .counter es.actionCost
   | .room r                     => .room (es.governance.room? r)
   | .role r a                   => .role (es.governance.role? r a)
   | .proposal r n               => .proposal (es.governance.proposal? r n)

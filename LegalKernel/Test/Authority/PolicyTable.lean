@@ -63,6 +63,15 @@ def boundSwapTable : PolicyTable where
   default := { grants := [{ kind := 25, selfBound := true, counterparties := some [3] }]
              , otherKinds := true }
 
+/-- Actor 7 may transfer its own ETH and BOLD to actor 2, up to a cap each. -/
+def cappedTable : PolicyTable where
+  rows := [ { signer := 7
+            , rule := { grants := [{ kind := 0, resources := some [0, 1], selfBound := true
+                                   , counterparties := some [2]
+                                   , amountCaps := [(0, 100), (1, 50)] }]
+                      , otherKinds := false } } ]
+  default := .allowAll
+
 /-- A sample of actions covering every restriction a row can express. -/
 def sampleActions : List Action :=
   [ .transfer 0 1 2 5, .transfer 0 1 2 500, .transfer 1 1 2 5, .transfer 2 1 2 5
@@ -71,7 +80,7 @@ def sampleActions : List Action :=
   , .reserveSwap 0 1 7 5 1 3, .reserveSwap 0 1 8 5 1 3, .reserveSwap 0 1 7 5 1 4 ]
 
 /-- Signers covering the restricted actors and an unrestricted one. -/
-def sampleSigners : List ActorId := [gasPoolActor, sequencerActor, ammReserveActor, 7, 8, 99]
+def sampleSigners : List ActorId := [gasPoolActor, ammReserveActor, 7, 8, 99]
 
 /-- Tests for `PolicyTable`. -/
 def tests : List TestCase :=
@@ -89,17 +98,13 @@ def tests : List TestCase :=
     }
   , { name := "transfer row: sender, receiver and cap"
     , body := do
-        let t := gasPoolTable 100 50
-        assert (t.permits gasPoolActor (.transfer 0 gasPoolActor sequencerActor 100))
-          "at the ETH cap"
-        assert (!t.permits gasPoolActor (.transfer 0 gasPoolActor sequencerActor 101))
-          "over the ETH cap"
-        assert (!t.permits gasPoolActor (.transfer 1 gasPoolActor sequencerActor 51))
-          "over the BOLD cap"
-        assert (!t.permits gasPoolActor (.transfer 0 gasPoolActor 99 1)) "wrong receiver"
-        assert (!t.permits gasPoolActor (.transfer 0 99 sequencerActor 1)) "sender not signer"
-        assert (!t.permits gasPoolActor (.transfer 2 gasPoolActor sequencerActor 1))
-          "resource outside scope"
+        let t := cappedTable
+        assert (t.permits 7 (.transfer 0 7 2 100)) "at the ETH cap"
+        assert (!t.permits 7 (.transfer 0 7 2 101)) "over the ETH cap"
+        assert (!t.permits 7 (.transfer 1 7 2 51)) "over the BOLD cap"
+        assert (!t.permits 7 (.transfer 0 7 99 1)) "wrong receiver"
+        assert (!t.permits 7 (.transfer 0 99 2 1)) "sender not signer"
+        assert (!t.permits 7 (.transfer 2 7 2 1)) "resource outside scope"
     }
   , { name := "WellFormed is decidable and rejects duplicate signers"
     , body := do
@@ -152,46 +157,16 @@ def tests : List TestCase :=
         assert (!boundSwapTable.permits 7 (.reserveSwap 0 1 8 5 1 3)) "someone else's swap"
         assert (!boundSwapTable.permits 7 (.reserveSwap 0 1 7 5 1 4)) "a non-reserve counterparty"
         assert (boundSwapTable.permits 7 (.transfer 0 8 2 5)) "other kinds stay open"
+    }
+  , { name := "the binary's table: what it authorises, and what it refuses"
+    , body := do
+        let t := binaryTable
         for a in sampleSigners do
           for act in sampleActions do
-            assert (boundSwapTable.permits a act ==
-                decide (Bridge.reserveSwapBindingPolicy.authorized a act)) "binding agrees"
-    }
-  , { name := "shipped tables agree with the hand-written policies on the sample"
-    , body := do
-        for a in sampleSigners do
-          for act in sampleActions do
-            assert (unrestrictedTable.permits a act ==
-                decide (AuthorityPolicy.unrestricted.authorized a act)) "unrestricted"
-            assert ((gasPoolTable 100 50).permits a act ==
-                decide ((gasPoolAuthorityPolicy 100 50).authorized a act)) "gas pool"
-            assert (ammReserveTable.permits a act ==
-                decide (ammReserveAuthorityPolicy.authorized a act)) "AMM reserve"
-    }
-  , { name := "the deployment table agrees with the composed policy on the sample"
-    , body := do
-        let gasCfg : GasPoolConfig := { maxDrainPerActionEth := 100, maxDrainPerActionBold := 50 }
-        for gas in [none, some gasCfg] do
-          for amm in [none, some ({} : AmmReserveConfig)] do
-            for a in sampleSigners do
-              for act in sampleActions do
-                assert ((deploymentTable gas amm).permits a act ==
-                    decide ((deploymentPolicy gas amm).authorized a act))
-                  s!"deployment table, signer {a}"
-    }
-  , { name := "the binary's table refuses every unbacked supply mover (CB.2)"
-    , body := do
-        let gasCfg : GasPoolConfig := { maxDrainPerActionEth := 100, maxDrainPerActionBold := 50 }
-        for gas in [none, some gasCfg] do
-          for amm in [none, some ({} : AmmReserveConfig)] do
-            let t := binaryTable gas amm
-            assert (decide (BridgeBackedPolicy bridgedResources t)) "bridge-backed"
-            for a in sampleSigners do
-              for act in sampleActions do
-                assert (t.permits a act == ((deploymentTable gas amm).permits a act &&
-                    !(unbackedMoverTags.contains act.tag) && decide (signerBinding a act)))
-                  s!"binary table, signer {a}"
-        let t := binaryTable none none
+            assert (unrestrictedTable.permits a act) "unrestricted"
+            assert (t.permits a act == decide (a ≠ gasPoolActor ∧ a ≠ ammReserveActor ∧
+                act.tag ∉ unbackedMoverTags ∧ signerBinding a act)) s!"binary table, signer {a}"
+        assert (decide (BridgeBackedPolicy bridgedResources t)) "bridge-backed"
         assert (!t.permits 7 (.mint 0 7 5)) "no minting of bridged ETH"
         assert (!t.permits 7 (.mint 9 7 5)) "nor of any other resource"
         assert (!t.permits 7 (.burn 1 7 5)) "no burning of bridged BOLD"
@@ -204,20 +179,10 @@ def tests : List TestCase :=
         assert (!t.permits 7 (.reserveSwap 0 1 7 5 1 gasPoolActor))
           "no swap against a reserve other than the AMM's"
         assert (t.permits 7 (.reserveSwap 0 1 7 5 1 ammReserveActor)) "control: own swap passes"
-        assert ((deploymentTable none none).permits 7 (.transfer 0 8 7 5))
-          "control: the unbound deployment table admits the theft"
-        assert (decide (BridgeBackedPolicy bridgedResources (binaryTable none none)) &&
-          !decide (BridgeBackedPolicy bridgedResources (deploymentTable none none)))
-          "control: the unrefused table is not bridge-backed"
-    }
-  , { name := "the AMM deployment binds swaps and silences the reserve"
-    , body := do
-        let t := deploymentTable none (some {})
-        assert (t.permits 7 (.reserveSwap 0 1 7 5 1 ammReserveActor)) "own swap"
-        assert (!t.permits 7 (.reserveSwap 0 1 8 5 1 ammReserveActor)) "someone else's swap"
-        assert (!t.permits 7 (.reserveSwap 0 1 7 5 1 4)) "a non-canonical reserve"
-        assert (!t.permits ammReserveActor (.transfer 0 ammReserveActor 7 1)) "reserve signs"
-        assert (t.permits 7 (.transfer 0 7 8 1)) "other kinds pass"
+        assert (t.permits 7 (.sellBudget 5)) "anyone sells its own budget"
+        for a in [gasPoolActor, ammReserveActor] do
+          assert (!t.permits a (.transfer 0 a 7 1) && !t.permits a (.sellBudget 1))
+            "the pool and the reserve sign nothing"
     }
   , { name := "API pins"
     , body := do
@@ -270,39 +235,22 @@ def tests : List TestCase :=
             ∀ (p : Runtime.ReplayPoint) (log : List (Nat × LedgerAction)) (st : LedgerAction),
             st ∈ Runtime.runtimeFoldLogged cfg p log → FaultProofAdjudicable st.action = true :=
           @runtimeFoldLogged_adjudicable
-        let _ : ∀ (gas : Option GasPoolConfig) (amm : Option AmmReserveConfig)
-            (a : ActorId) (act : Action),
-            (binaryTable gas amm).toPolicy.authorized a act ↔
-              (deploymentPolicy gas amm).authorized a act ∧ act.tag ∉ unbackedMoverTags ∧
+        let _ : ∀ (a : ActorId) (act : Action),
+            binaryTable.toPolicy.authorized a act ↔
+              a ≠ gasPoolActor ∧ a ≠ ammReserveActor ∧ act.tag ∉ unbackedMoverTags ∧
                 signerBinding a act :=
-          @binaryTable_agrees
+          @binaryTable_authorized_iff
         let _ : ∀ (a : ActorId) (act : Action),
             binaryRule.allows a act = true ↔ act.tag ∉ unbackedMoverTags ∧
               signerBinding a act :=
           @binaryRule_allows
-        let _ : ∀ (gas : Option GasPoolConfig) (amm : Option AmmReserveConfig),
-            BridgeBackedPolicy bridgedResources (binaryTable gas amm) :=
-          @binaryTable_bridgeBacked
-        let _ : ∀ (gas : Option GasPoolConfig) (amm : Option AmmReserveConfig),
-            (binaryTable gas amm).toPolicy.faultProofOnly = true :=
-          @binaryTable_faultProofOnly
+        let _ : BridgeBackedPolicy bridgedResources binaryTable := binaryTable_bridgeBacked
+        let _ : binaryTable.toPolicy.faultProofOnly = true := binaryTable_faultProofOnly
+        let _ : PoolGuardedPolicy binaryTable.toPolicy := binaryTable_poolGuarded
         let _ : ∀ (a : ActorId) (act : Action),
             unrestrictedTable.toPolicy.authorized a act ↔
               AuthorityPolicy.unrestricted.authorized a act :=
           @unrestrictedTable_agrees
-        let _ : ∀ (mEth mBold : Amount) (a : ActorId) (act : Action),
-            (gasPoolTable mEth mBold).toPolicy.authorized a act ↔
-              (gasPoolAuthorityPolicy mEth mBold).authorized a act :=
-          @gasPoolTable_agrees
-        let _ : ∀ (a : ActorId) (act : Action),
-            ammReserveTable.toPolicy.authorized a act ↔
-              ammReserveAuthorityPolicy.authorized a act :=
-          @ammReserveTable_agrees
-        let _ : ∀ (gas : Option GasPoolConfig) (amm : Option AmmReserveConfig)
-            (a : ActorId) (act : Action),
-            (deploymentTable gas amm).toPolicy.authorized a act ↔
-              (deploymentPolicy gas amm).authorized a act :=
-          @deploymentTable_agrees
         pure ()
     }
   ]

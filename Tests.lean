@@ -99,7 +99,6 @@ import Lex.Test.Tools.DiagnosticCoverage
 import Lex.Test.DSL.Deployment
 import LegalKernel.Test.Tools.AuditBinaries
 import LegalKernel.Test.Deployments.UsdClearing
-import LegalKernel.Test.Deployments.GasPoolExample
 import Lex.Test.ExampleLex
 import Lex.Test.M2
 import LegalKernel.Test.Events.Types
@@ -119,9 +118,6 @@ import LegalKernel.Test.Runtime.ExtTransition
 import LegalKernel.Test.Runtime.WidthGate
 import LegalKernel.Test.Runtime.CanonicalReachable
 import LegalKernel.Test.Bridge.RuntimeAccounting
-import LegalKernel.Test.Runtime.ActionCostSidecar
-import LegalKernel.Test.Runtime.GasPoolSidecar
-import LegalKernel.Test.Runtime.AmmReserveSidecar
 import LegalKernel.Test.Gen.Case
 import LegalKernel.Test.Gen.Wire
 import LegalKernel.Test.Gen.Distribution
@@ -142,10 +138,7 @@ import LegalKernel.Test.Runtime.L1Deposits
 import LegalKernel.Test.Runtime.ActionList
 import LegalKernel.Test.Bridge.BridgeActor
 import LegalKernel.Test.Bridge.AmmMath
-import LegalKernel.Test.Bridge.GasPoolPolicy
-import LegalKernel.Test.Bridge.AmmReservePolicy
-import LegalKernel.Test.Bridge.PoolDrainBound
-import LegalKernel.Test.Bridge.RuntimePoolDrain
+import LegalKernel.Test.Bridge.GasPoolCover
 import LegalKernel.Test.Bridge.State
 import LegalKernel.Test.Bridge.Admissible
 import LegalKernel.Test.Bridge.Accounting
@@ -332,8 +325,6 @@ def runSuites : IO UInt32 := do
                                     Lex.Test.DSL.DeploymentTests.tests)
   failed := failed + (← runAll "deployments-usd-clearing"
                                     Deployments.UsdClearingTests.tests)
-  failed := failed + (← runAll "deployments-gas-pool-example"
-                                    Deployments.GasPoolExampleTests.tests)
   failed := failed + (← runAll "laws-example-lex"
                                     Lex.Test.ExampleLex.tests)
   failed := failed + (← runAll "laws-lex-m2"
@@ -356,12 +347,6 @@ def runSuites : IO UInt32 := do
   failed := failed + (← runAll "runtime-width-gate" Runtime.WidthGateTests.tests)
   failed := failed + (← runAll "runtime-canonical-reachable" Runtime.CanonicalReachableTests.tests)
   failed := failed + (← runAll "bridge-runtime-accounting" Bridge.RuntimeAccountingTests.tests)
-  failed := failed + (← runAll "runtime-action-cost-sidecar"
-                                    Runtime.ActionCostSidecarTests.tests)
-  failed := failed + (← runAll "runtime-gas-pool-sidecar"
-                                    Runtime.GasPoolSidecarTests.tests)
-  failed := failed + (← runAll "runtime-amm-reserve-sidecar"
-                                    Runtime.AmmReserveSidecarTests.tests)
   failed := failed + (← runAll "gen-distribution"  Gen.DistributionTests.tests)
   failed := failed + (← runAll "gen-step-corpus"   Gen.StepCorpus.tests)
   failed := failed + (← runAll "gen-claim-runs"    Gen.ClaimRuns.tests)
@@ -396,13 +381,7 @@ def runSuites : IO UInt32 := do
                                     Bridge.BridgeActorTests.tests)
   failed := failed + (← runAll "bridge-amm-math"
                                     Bridge.AmmMathTests.tests)
-  failed := failed + (← runAll "bridge-gas-pool-policy"
-                                    Bridge.GasPoolPolicyTests.tests)
-  failed := failed + (← runAll "bridge-amm-reserve-policy"
-                                    Bridge.AmmReservePolicyTests.tests)
-  failed := failed + (← runAll "bridge-pool-drain-bound"
-                                    Bridge.PoolDrainBoundTests.tests)
-  failed := failed + (← runAll "bridge-runtime-pool-drain" Bridge.RuntimePoolDrainTests.tests)
+  failed := failed + (← runAll "bridge-gas-pool-cover" Bridge.GasPoolCoverTests.tests)
   failed := failed + (← runAll "bridge-state"
                                     Bridge.StateTests.tests)
   failed := failed + (← runAll "bridge-admissible"

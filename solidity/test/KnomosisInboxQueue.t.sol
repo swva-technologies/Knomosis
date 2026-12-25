@@ -104,7 +104,7 @@ contract KnomosisInboxQueueTest is InboxTestBase {
         assertEq(a.turn, 63);
         assertEq(b.first, 3);
         assertEq(c.turn, 64);
-        _post(64, 4);
+        _post(64, 32);
 
         _goto(66 * 30);
         assertEq(inbox.slots(63), 16);
@@ -139,8 +139,8 @@ contract KnomosisInboxQueueTest is InboxTestBase {
         vm.blobhashes(_blobs(1, 4));
         vm.startPrank(odd);
         vm.expectRevert(KnomosisInbox.WrongBlobs.selector);
-        inbox.post(63, 397);
-        inbox.post(63, 396);
+        inbox.post(63, 3169);
+        inbox.post(63, 3168);
         vm.stopPrank();
         assertEq(inbox.slots(63), 3272);
     }
@@ -337,9 +337,9 @@ contract KnomosisInboxQueueTest is InboxTestBase {
         _goto(12 * DAY);
         vm.blobhashes(_blobs(1, 1));
         vm.expectRevert(KnomosisInbox.WrongBlobs.selector);
-        inbox.repost(0, false, new KnomosisInbox.Posting[](0));
+        inbox.repost(0, false, new KnomosisInbox.Relay[](0), new KnomosisInbox.Posting[](0));
         vm.blobhashes(new bytes32[](0));
-        inbox.repost(0, false, new KnomosisInbox.Posting[](0));
+        inbox.repost(0, false, new KnomosisInbox.Relay[](0), new KnomosisInbox.Posting[](0));
         assertEq(inbox.reposted(0), 12 * DAY);
     }
 

@@ -142,9 +142,6 @@ structure ExtendedState where
   localPolicies : LocalPolicies := LocalPolicies.empty
   /-- Every actor's unspent action budget (`Authority/Budget.lean`). -/
   budgets : BudgetState := BudgetState.empty
-  /-- The budget units one action costs its signer.  Fixed at genesis:
-      no action writes it. -/
-  actionCost : Nat := 1
   /-- Rooms, member roles, proposals and votes
       (`Governance/State.lean`). -/
   governance : Governance.GovernanceState := .empty

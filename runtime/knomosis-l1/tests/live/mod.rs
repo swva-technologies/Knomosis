@@ -1,0 +1,231 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Knomosis  - A Societal Kernel
+// Copyright (C) 2026  Adam Hall
+// This program comes with ABSOLUTELY NO WARRANTY.
+// This is free software, and you are welcome to redistribute it
+// under certain conditions. See: https://github.com/swva-technologies/Knomosis/blob/main/LICENSE
+
+//! The whole suite on a local L1 node, deployed as on Sepolia, and what tests
+//! do with it.  `scripts/verify_posting.sh` starts the node.
+
+use std::io::{BufRead, BufReader, Write};
+use std::net::TcpListener;
+use std::path::Path;
+use std::time::{Duration, Instant};
+
+use knomosis_action::key::ActionKey;
+use knomosis_l1::follower::{follow, Source};
+use knomosis_l1::inbox::{call_data, word, Address, Inbox, TURN_BLOCKS, TURN_SLOTS};
+use knomosis_l1::poster::Poster;
+use knomosis_l1::promises::Store;
+use knomosis_l1::rpc::{Beacon, L1Error, Rpc};
+use serde_json::{json, Value};
+
+use crate::host::replace_key;
+
+/// The local node.
+const NODE: &str = "http://127.0.0.1:8545";
+
+/// One ether, in wei.
+const ETHER: u128 = 1_000_000_000_000_000_000;
+
+/// How often a follower looks at L1.
+const POLL: Duration = Duration::from_millis(50);
+
+pub(crate) fn hex(bytes: &[u8]) -> String {
+    format!("0x{}", hex::encode(bytes))
+}
+
+/// Tell the node something.  It answers `null`, which [`Rpc`] does not take
+/// for a result.
+fn tell(node: &Rpc, method: &'static str, params: &Value) {
+    let answer = node.call(method, params);
+    assert!(
+        matches!(answer, Err(L1Error::Nothing)),
+        "{method}: {answer:?}"
+    );
+}
+
+/// Call a contract with ether, as `from`, which the node lets anybody be.
+fn send(node: &Rpc, from: Address, to: &Value, data: &[u8], ether: u128) {
+    let who = hex(&from);
+    let balance = format!("{:#x}", 100 * ETHER);
+    let call = json!({
+        "from": who, "to": to, "data": hex(data), "value": format!("{:#x}", ether * ETHER),
+        // The node's own guess is for the block before, and the first entry of
+        // a turn needs more.
+        "gas": "0x100000",
+    });
+    tell(node, "anvil_setBalance", &json!([who, balance]));
+    tell(node, "anvil_impersonateAccount", &json!([who]));
+    let hash = node.call("eth_sendTransaction", &json!([call])).unwrap();
+    let receipt = || node.call("eth_getTransactionReceipt", &json!([hash]));
+    wait_for("the call is not mined", || receipt().is_ok());
+    let receipt = receipt().unwrap();
+    assert_eq!(receipt["status"], "0x1", "{receipt}");
+}
+
+/// A beacon node for the local one, which keeps blobs but knows no beacon
+/// blocks: it goes by the hash alone.
+fn beacon() -> Beacon {
+    let server = TcpListener::bind("127.0.0.1:0").unwrap();
+    let url = format!("http://{}", server.local_addr().unwrap());
+    std::thread::spawn(move || {
+        let node = Rpc::new(NODE).unwrap();
+        for client in server.incoming() {
+            let mut lines = BufReader::new(client.unwrap());
+            let mut request = String::new();
+            lines.read_line(&mut request).unwrap();
+            let target = request.split(' ').nth(1).unwrap().to_owned();
+            while request != "\r\n" {
+                request.clear();
+                lines.read_line(&mut request).unwrap();
+            }
+            let (_, hash) = target.split_once("?versioned_hashes=").unwrap();
+            let blob = node.call("anvil_getBlobByHash", &json!([hash])).unwrap();
+            let answer = json!({"data": [blob]});
+            write!(lines.get_mut(), "HTTP/1.1 200 OK\r\n\r\n{answer}").unwrap();
+        }
+    });
+    Beacon::new(&url).unwrap()
+}
+
+/// Wait until something holds.
+pub(crate) fn wait_for(what: &str, holds: impl Fn() -> bool) {
+    let deadline = Instant::now() + Duration::from_mins(1);
+    while !holds() {
+        assert!(Instant::now() < deadline, "{what}");
+        std::thread::sleep(Duration::from_millis(50));
+    }
+}
+
+/// A number as events have it.
+pub(crate) fn number(n: u64) -> Vec<u8> {
+    [&[0], &n.to_le_bytes()[..]].concat()
+}
+
+/// The position of a turn's first slot.
+pub(crate) fn start_of(turn: u64) -> u64 {
+    turn * u64::from(TURN_SLOTS)
+}
+
+/// L1 with the contracts.
+pub(crate) struct L1 {
+    pub(crate) node: Rpc,
+    pub(crate) inbox: Inbox,
+    address: Address,
+    manifest: Value,
+    beacon: Beacon,
+}
+
+impl L1 {
+    /// The deployment that `KNOMOSIS_L1_MANIFEST` describes, or `None` (with
+    /// a SKIPPED line) without the variable.
+    pub(crate) fn open() -> Option<Self> {
+        let Some(path) = std::env::var_os("KNOMOSIS_L1_MANIFEST") else {
+            eprintln!("SKIPPED: scripts/verify_posting.sh runs this test");
+            return None;
+        };
+        let manifest: Value = serde_json::from_slice(&std::fs::read(path).unwrap()).unwrap();
+        let at = manifest["contracts"]["KnomosisInbox"].as_str().unwrap();
+        let address: Address = hex::decode(&at[2..]).unwrap().try_into().unwrap();
+        Some(Self {
+            node: Rpc::new(NODE).unwrap(),
+            inbox: Inbox::open(Rpc::new(NODE).unwrap(), address).unwrap(),
+            address,
+            manifest,
+            beacon: beacon(),
+        })
+    }
+
+    /// A contract's address, as the node takes it.
+    pub(crate) fn contract(&self, name: &str) -> &Value {
+        &self.manifest["contracts"][name]
+    }
+
+    /// Give a node an order.
+    pub(crate) fn tell(&self, method: &'static str, params: &Value) {
+        tell(&self.node, method, params);
+    }
+
+    /// Mine to a block, a turn at a time, because the node answers only when
+    /// it is done.  Every transaction has mined a block too.
+    pub(crate) fn mine_to(&self, block: u64) {
+        let mut more = block.saturating_sub(self.inbox.head().unwrap());
+        while more > 0 {
+            let some = more.min(TURN_BLOCKS);
+            self.tell("anvil_mine", &json!([format!("{some:#x}")]));
+            more -= some;
+        }
+    }
+
+    /// Call a contract with ether, as `from`.
+    pub(crate) fn send(&self, from: Address, to: &str, data: &[u8], ether: u128) {
+        send(&self.node, from, self.contract(to), data, ether);
+    }
+
+    /// Take from an address what it could pay L1 with.
+    pub(crate) fn impoverish(&self, who: &Address) {
+        self.tell("anvil_setBalance", &json!([hex(who), "0x0"]));
+    }
+
+    /// Run `knomosis-l1` for the host whose files are in `dir`.
+    pub(crate) fn follow(&self, dir: &Path, poster: Option<Poster>) {
+        let source = Source {
+            inbox: Inbox::open(Rpc::new(NODE).unwrap(), self.address).unwrap(),
+            beacon: self.beacon.clone(),
+            promises: Store::open(dir.join("promises")).unwrap(),
+            local_nodes: true,
+        };
+        let socket = dir.join("l1.sock");
+        std::thread::spawn(move || follow(&source, &socket, POLL, poster));
+    }
+
+    /// Buy the seat at `place`.
+    pub(crate) fn enter(&self, owner: Address, place: u64) {
+        let enter = call_data("enter(uint256)", &[word(place)]);
+        self.send(owner, "KnomosisSequencerBond", &enter, 4);
+    }
+
+    /// Say on L1 where a seat's node takes actions.
+    pub(crate) fn announce(&self, owner: Address, at: &str) {
+        let length = word(at.len().try_into().unwrap());
+        let mut announce = call_data("announce(string)", &[word(32), length]);
+        announce.extend(at.as_bytes());
+        announce.resize(4 + 3 * 32, 0);
+        self.send(owner, "KnomosisSequencerBond", &announce, 0);
+    }
+
+    /// Queue an action, to run in turn `latest` or before.
+    pub(crate) fn queue(&self, caller: Address, mut action: Vec<u8>, latest: u64) {
+        let length = word(action.len().try_into().unwrap());
+        action.resize(action.len().next_multiple_of(32), 0);
+        let mut enqueue = call_data("enqueue(bytes,uint256)", &[word(64), word(latest), length]);
+        enqueue.extend(action);
+        self.send(caller, "KnomosisInbox", &enqueue, 1);
+    }
+
+    /// Give an address the next account, and that a key, by the queue.
+    pub(crate) fn join(&self, caller: Address, account: u64, key: &ActionKey, latest: u64) {
+        let action = replace_key(account, &key.public_key_compressed());
+        self.queue(caller, action, latest);
+        assert_eq!(self.inbox.account(&caller).unwrap(), account);
+    }
+
+    /// Deposit half an ether, half of it for budget.
+    pub(crate) fn deposit(&self, caller: Address) {
+        let half = u64::try_from(ETHER / 2).unwrap();
+        let deposit = call_data(
+            "depositETHWithFee(uint256,uint16)",
+            &[word(half), word(5000)],
+        );
+        self.send(caller, "KnomosisBridge", &deposit, 1);
+    }
+
+    /// Set the base fee of the next block.  From there it falls by an eighth
+    /// with every empty one.
+    pub(crate) fn next_base_fee(&self, gwei: u64) {
+        let fee = format!("{:#x}", gwei * 1_000_000_000);
+        self.tell("anvil_setNextBlockBaseFeePerGas", &json!([fee]));
+    }
+}

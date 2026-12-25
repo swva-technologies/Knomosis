@@ -30,9 +30,9 @@ posting, an action from the queue or a deposit.
 `advance` runs a part of a segment and gives the root it reached, from
 which a later transaction may go on (`refuteFrom_append`).
 
-L1 holds 31 bytes of a root.  The byte it leaves out says whether the tree
-has a single cell, no cell, or a node at its top.  A ledger that is
-`Anchored` always has a node there, so nothing is lost (`wholeRoot`).
+L1 holds a root with its last byte, the kind of node at the top of the
+tree, moved to the front (`l1Root`).  That makes it a field element, so a
+blob can hold it, and loses nothing (`wholeRoot_l1Root`).
 
 This module is **not** part of the trusted computing base.
 -/
@@ -49,37 +49,32 @@ variable {H : ByteArray → ByteArray}
 
 /-! ## A root on L1 -/
 
-/-- A state root as L1 holds it: a zero byte, then the root's first 31.
-    That makes it a field element, so a blob can hold it. -/
-def l1Root (root : StateCommit) : ByteArray := ByteArray.mk #[0] ++ root.extract 0 31
+/-- A state root as L1 holds it: its last byte first.  That byte is 0, 1 or
+    2, so the whole is a field element. -/
+def l1Root (root : StateCommit) : ByteArray := root.extract 31 32 ++ root.extract 0 31
 
-/-- Has a claimed element the form of a root?  A place no blob of the claim
-    has holds the empty string, which has not. -/
-def isL1Root (e : ByteArray) : Bool := e.size == 32 && e.data[0]? == some 0
+/-- Is there a claimed root?  A place no blob of the claim has holds the
+    empty string. -/
+def isL1Root (e : ByteArray) : Bool := e.size == 32
 
-/-- The root that L1 holds `e` of, if its tree has a node at its top. -/
-def wholeRoot (e : ByteArray) : StateCommit := e.extract 1 32 ++ ByteArray.mk #[2]
+/-- The root that L1 holds as `e`. -/
+def wholeRoot (e : ByteArray) : StateCommit := e.extract 1 32 ++ e.extract 0 1
 
-/-- A root on L1 has the form of one. -/
+/-- A root on L1 is there. -/
 theorem isL1Root_l1Root {root : StateCommit} (h : root.size = 32) :
     isL1Root (l1Root root) = true := by
-  have h_size : (l1Root root).size = 32 := by
-    rw [l1Root, ByteArray.size_append, ByteArray.size_extract, h]; rfl
-  have h_top : (l1Root root).data[0]? = some 0 := by
-    rw [l1Root, ByteArray.data_append, Array.getElem?_append_left (by decide)]; rfl
-  rw [isL1Root, h_size, h_top]; rfl
+  simp [isL1Root, l1Root, ByteArray.size_append, ByteArray.size_extract, h]
 
-/-- L1 loses nothing of a root whose tree has a node at its top. -/
-theorem wholeRoot_l1Root {root : StateCommit} (h : root.size = 32)
-    (h_node : floats root = false) : wholeRoot (l1Root root) = root := by
-  have h_len : root.data.toList.length = 32 := by simpa using h
-  have h_last : root.data.toList[31]? = some 2 := by simpa [floats] using h_node
-  apply ByteArray.ext; apply Array.toList_inj.mp
-  have h_cut : (wholeRoot (l1Root root)).data.toList = root.data.toList.take 31 ++ [2] := by
-    simp [wholeRoot, l1Root]
-  rw [h_cut]
-  obtain ⟨h_lt, h_get⟩ := List.getElem?_eq_some_iff.mp h_last
-  rw [← h_get, List.take_append_getElem, List.take_of_length_le (by omega)]
+/-- L1 loses nothing of a root. -/
+theorem wholeRoot_l1Root {root : StateCommit} (h : root.size = 32) :
+    wholeRoot (l1Root root) = root := by
+  have h_first : (root.extract 31 32).size = 1 := by simp [ByteArray.size_extract, h]
+  have h_rest : (root.extract 0 31).size = 31 := by simp [ByteArray.size_extract, h]
+  unfold wholeRoot l1Root
+  rw [ByteArray.extract_append_eq_right h_first.symm (by rw [h_first, h_rest]),
+    ByteArray.extract_append_eq_left h_first.symm,
+    ByteArray.extract_append_extract]
+  simp [← h]
 
 /-! ## The verdict -/
 
@@ -88,7 +83,7 @@ theorem wholeRoot_l1Root {root : StateCommit} (h : root.size = 32)
 def entryPostRoot (H : ByteArray → ByteArray) (verify : PublicKey → ByteArray → Signature → Bool)
     (T : PolicyTable) (d : ByteArray) (record : List L1Deposit) (preRoot : StateCommit) (idx : Nat)
     (b : MultiBundle) : ListEntry → Option StateCommit
-  | .posted slots => slotPostRoot H verify T d preRoot idx slots b
+  | .posted rates slots => slotPostRoot H verify T d preRoot idx rates slots b
   | .queued account action => actionPostRoot H verify T d preRoot idx ⟨action, account, .queued⟩ b
   | .deposit id => match record[id]? with
     | some deposit => actionPostRoot H verify T d preRoot idx (deposit.ledgerAction id) b
@@ -116,7 +111,7 @@ inductive Verdict where
   deriving Repr, DecidableEq
 
 /-- What L1 says of the claim that `post` follows once the entries of `seg`
-    have run from `root`.  A `post` that is not a root is false whatever the
+    have run from `root`.  A `post` that is not there is false whatever the
     entries do. -/
 def refuteFrom (H : ByteArray → ByteArray) (verify : PublicKey → ByteArray → Signature → Bool)
     (T : PolicyTable) (d : ByteArray) (record : List L1Deposit) (root : StateCommit)
@@ -165,15 +160,6 @@ theorem advance_append (verify : PublicKey → ByteArray → Signature → Bool)
 
 /-! ## The ledger's side -/
 
-/-- **An anchored ledger's tree always has a node at its top**: it has a
-    price for an action and an account with a key, and neither ever goes
-    away. -/
-structure Anchored (es : ExtendedState) : Prop where
-  /-- An action has a price. -/
-  cost : es.actionCost ≠ 0
-  /-- An account has a key. -/
-  key : ∃ (a : ActorId) (pk : PublicKey), es.registry[a]? = some pk
-
 /-- What has to hold before some entries of the list for L1 to judge them.
     It holds at every entry if it holds at genesis (`SegmentReady.run`). -/
 structure SegmentReady (es : ExtendedState) (seg : List (Nat × ListEntry)) : Prop where
@@ -181,24 +167,10 @@ structure SegmentReady (es : ExtendedState) (seg : List (Nat × ListEntry)) : Pr
   cells : StateCellsWellFormed es
   /-- So does every field. -/
   bounds : ExtendedState.CanonicalBounds es
-  /-- The tree has a node at its top. -/
-  anchored : Anchored es
   /-- The places in the list fit eight bytes. -/
   index : ∀ e ∈ seg, e.1 < 256 ^ 8
   /-- So does every nonce, to the end. -/
   nonces : ∀ a, expectsNonce es a + seg.length < 256 ^ 8
-
-/-- An action keeps an anchor. -/
-private theorem anchored_step {cfg : RuntimeConfig} {es es' : ExtendedState} {idx : Nat}
-    {st : LedgerAction} (hok : runtimeStep cfg es idx st = .ok es') (h : Anchored es) :
-    Anchored es' := by
-  obtain ⟨_, _, _, h_reg, _, _, h_cost, _⟩ := runtimeStep_fields cfg es es' idx st hok
-  refine ⟨h_cost ▸ h.cost, ?_⟩
-  obtain ⟨a, pk, h_a⟩ := h.key
-  rw [h_reg]
-  have insert (b : ActorId) (new : PublicKey) : ∃ a pk, (es.registry.insert b new)[a]? = some pk :=
-    ⟨b, new, by simp⟩
-  cases st.action <;> first | exact ⟨a, pk, h_a⟩ | exact insert _ _
 
 /-- Room to the end of a segment is room for its first entry. -/
 private theorem headRoom_one {es : ExtendedState} {idx n : Nat} (h_index : idx < 256 ^ 8)
@@ -214,7 +186,7 @@ theorem SegmentReady.step (cfg : RuntimeConfig) (record : List L1Deposit) {es : 
   have h_tail : ∀ x ∈ seg, x.1 < 256 ^ 8 := fun x hx => h.index x (List.mem_cons_of_mem _ hx)
   have h_len : ∀ a, expectsNonce es a + (seg.length + 1) < 256 ^ 8 := h.nonces
   have h_still : SegmentReady es seg :=
-    ⟨h.cells, h.bounds, h.anchored, h_tail, fun a => Nat.lt_of_succ_lt (h_len a)⟩
+    ⟨h.cells, h.bounds, h_tail, fun a => Nat.lt_of_succ_lt (h_len a)⟩
   rw [ListEntry.run_eq_action]
   cases e.action? record es with
   | none => exact h_still
@@ -231,7 +203,7 @@ theorem SegmentReady.step (cfg : RuntimeConfig) (record : List L1Deposit) {es : 
         canonicalBounds_of_runtimeReachable cfg ⟨idx, es⟩ ⟨idx + 1, es'⟩ h.bounds h_room h_reach
       have h_cells : StateCellsWellFormed es' :=
         stateCellsWellFormed_of_runtimeReachable cfg ⟨idx, es⟩ ⟨idx + 1, es'⟩ h.cells h_reach
-      refine ⟨h_cells, h_bounds, anchored_step hok h.anchored, h_tail, fun a => ?_⟩
+      refine ⟨h_cells, h_bounds, h_tail, fun a => ?_⟩
       have h_nonce := (runtimeStep_fields cfg es es' idx st hok).2.1 a
       refine Nat.lt_of_le_of_lt
         (Nat.add_le_add_right h_nonce seg.length) ?_
@@ -250,43 +222,6 @@ theorem SegmentReady.step (cfg : RuntimeConfig) (record : List L1Deposit) {es : 
 /-- A state root is 32 bytes. -/
 private theorem commit_size (hH : Hash32 H) (es : ExtendedState) :
     (commitExtendedStateWith H es).size = 32 := smtRoot_size hH _ _
-
-/-- L1 loses nothing of an anchored ledger's root: it is a node's. -/
-theorem wholeRoot_commit (hH : Hash32 H) {es : ExtendedState}
-    (h_wf : StateCellsWellFormed es) (h_bounds : ExtendedState.CanonicalBounds es)
-    (h : Anchored es)
-    (h_cf : CollisionFreeOn ((stateCellTags es).map cellKeyPreimage) H) :
-    wholeRoot (l1Root (commitExtendedStateWith H es)) = commitExtendedStateWith H es := by
-  refine wholeRoot_l1Root (commit_size hH es) ?_
-  obtain ⟨a, pk, h_a⟩ := h.key
-  have h_inj := keyInjectiveOn_of_collisionFree _ h_cf h_wf
-  have h_distinct : BitsDistinctBelow smtDepth (stateCellEntries H es) :=
-    stateCellEntries_bitsDistinct_of_live hH es fun t u ht hu =>
-      h_inj t (mem_stateCellTags_of_live es t ht) u (mem_stateCellTags_of_live es u hu)
-  -- The key's cell and the price's both hold a value.
-  have h_key : getCellValue es (.registry a) ≠ canonicalAbsentValue (.registry a) := by
-    simp only [getCellValue, h_a, canonicalAbsentValue]
-    exact fun h_eq => encode_key_ne_nil pk (by simpa using congrArg (·.data.toList) h_eq)
-  have h_cost : getCellValue es .actionCost ≠ canonicalAbsentValue .actionCost := fun h_eq => by
-    have := (decodeNatCellValue_natCellValue _ h_bounds.cost_val).symm.trans
-      ((congrArg decodeNatCellValue h_eq).trans (decodeNatCellValue_natCellValue 0 (by decide)))
-    exact h.cost (Option.some.inj this)
-  have h_reg := mem_stateCellEntries_of_ne_absent (H := H) es _
-    (registry_tag_enumerated es a pk h_a) h_key
-  have h_price := mem_stateCellEntries_of_ne_absent (H := H) es _
-    (singleton_tags_enumerated es .actionCost (by decide)) h_cost
-  cases h_f : floats (commitExtendedStateWith H es) with
-  | false => rfl
-  | true =>
-    have h_one := smtRoot_floats hH _ _ h_distinct h_f
-    match h_l : stateCellEntries H es, h_one with
-    | [x], _ =>
-      rw [h_l, List.mem_singleton] at h_reg h_price
-      have := h_inj _ (registry_tag_enumerated es a pk h_a) _
-        (singleton_tags_enumerated es .actionCost (by decide))
-        (congrArg Prod.fst (h_reg.trans h_price.symm))
-      cases this
-    | [], _ => rw [h_l] at h_reg; cases h_reg
 
 /-! ## The honest side -/
 
@@ -325,7 +260,7 @@ def segmentKeyPreimages (cfg : RuntimeConfig) (record : List L1Deposit) :
     widths: L1 read them from bytes of those widths, and
     `Encoding.headResult_fits` says it of a slot. -/
 def _root_.LegalKernel.Runtime.ListEntry.Fits (record : List L1Deposit) : ListEntry → Prop
-  | .posted _ => True
+  | .posted .. => True
   | .queued _ action => Action.fieldsBounded action
   | .deposit id => ∀ d, record[id]? = some d → Action.fieldsBounded (d.action id)
 
@@ -363,8 +298,8 @@ private theorem entryPostRoot_sound (hH : Hash32 H) (cfg : RuntimeConfig) (T : P
       = some r) :
     r = commitExtendedStateWith H (e.run cfg record es idx) := by
   cases e with
-  | posted slots =>
-    refine osp_adjudicates_runtimeStep hH cfg T h_policy h_only es idx slots b r h_wf h_bounds ?_ h
+  | posted rates slots =>
+    refine osp_adjudicates_runtimeStep hH cfg T h_policy h_only es idx rates slots b r h_wf h_bounds ?_ h
     simp only [ListEntry.action?, slotPreimages] at h_cf ⊢
     cases h_slot : headResult postedCodec slots <;> simpa [h_slot] using h_cf
   | queued account action =>
@@ -407,15 +342,13 @@ theorem refute_sound (hH : Hash32 H) (cfg : RuntimeConfig) (T : PolicyTable)
     (h_policy : cfg.policy = T.toPolicy) (h_only : T.faultProofOnly = true)
     (record : List L1Deposit) (es : ExtendedState) (seg : List (Nat × ListEntry))
     (post : ByteArray) (bundles : List MultiBundle) (h_ready : SegmentReady es seg)
-    (h_cf : CollisionFreeOn ((stateCellTags es).map cellKeyPreimage ++
-      segmentPreimages H cfg record es seg bundles) (cutHash H))
+    (h_cf : CollisionFreeOn (segmentPreimages H cfg record es seg bundles) (cutHash H))
     (h : refuteSegment H cfg.verify T cfg.deploymentId record seg
       (l1Root (commitExtendedStateWith H es)) post bundles ≠ .badWitness) :
     refuteSegment H cfg.verify T cfg.deploymentId record seg
         (l1Root (commitExtendedStateWith H es)) post bundles = .refuted ↔
       post ≠ l1Root (commitExtendedStateWith H (runList cfg record es seg)) := by
-  have h_whole := wholeRoot_commit hH h_ready.cells h_ready.bounds h_ready.anchored
-    (collisionFreeOn_of_cutHash (h_cf.mono fun _ hx => List.mem_append_left _ hx))
+  have h_whole := wholeRoot_l1Root (commit_size hH es)
   unfold refuteSegment refuteFrom at h ⊢
   rw [h_whole] at h ⊢
   split at h
@@ -430,7 +363,7 @@ theorem refute_sound (hH : Hash32 H) (cfg : RuntimeConfig) (T : PolicyTable)
     · exact absurd rfl h
     · next r h_run =>
       obtain rfl := advance_sound hH cfg T h_policy h_only record seg es bundles r h_ready
-        (h_cf.mono fun _ hx => List.mem_append_right _ hx) h_run
+        h_cf h_run
       split
       · next h_eq => exact iff_of_false (by decide) (not_not_intro h_eq.symm)
       · next h_ne => exact iff_of_true rfl (Ne.symm h_ne)
@@ -448,12 +381,12 @@ private theorem entryPostRoot_complete (hH : Hash32 H) (cfg : RuntimeConfig) (T 
         (entryBundle H record es e) e
       = some (commitExtendedStateWith H (e.run cfg record es idx)) := by
   cases e with
-  | posted slots =>
-    have h_bundle : entryBundle H record es (.posted slots) = slotBundle H es slots := by
+  | posted rates slots =>
+    have h_bundle : entryBundle H record es (.posted rates slots) = slotBundle H es rates slots := by
       simp only [entryBundle, ListEntry.action?, slotBundle]
       cases headResult postedCodec slots <;> rfl
     rw [h_bundle]
-    refine slot_step_total hH cfg T h_policy h_only es idx slots h_wf h_bounds ?_
+    refine slot_step_total hH cfg T h_policy h_only es idx rates slots h_wf h_bounds ?_
     simp only [ListEntry.action?, slotKeyPreimages] at h_cf ⊢
     cases h_slot : headResult postedCodec slots <;> simpa [h_slot] using h_cf
   | queued account action =>
@@ -495,17 +428,14 @@ theorem refute_complete (hH : Hash32 H) (cfg : RuntimeConfig) (T : PolicyTable)
     (h_policy : cfg.policy = T.toPolicy) (h_only : T.faultProofOnly = true)
     (record : List L1Deposit) (es : ExtendedState) (seg : List (Nat × ListEntry))
     (post : ByteArray) (h_ready : SegmentReady es seg) (h_fits : ∀ e ∈ seg, e.2.Fits record)
-    (h_cf : CollisionFreeOn ((stateCellTags es).map cellKeyPreimage ++
-      segmentKeyPreimages cfg record es seg) H) :
+    (h_cf : CollisionFreeOn (segmentKeyPreimages cfg record es seg) H) :
     refuteSegment H cfg.verify T cfg.deploymentId record seg
         (l1Root (commitExtendedStateWith H es)) post (segmentBundles H cfg record es seg) =
       if post = l1Root (commitExtendedStateWith H (runList cfg record es seg)) then .upheld
       else .refuted := by
-  have h_whole := wholeRoot_commit hH h_ready.cells h_ready.bounds h_ready.anchored
-    (h_cf.mono fun _ hx => List.mem_append_left _ hx)
+  have h_whole := wholeRoot_l1Root (commit_size hH es)
   unfold refuteSegment refuteFrom
-  rw [h_whole, advance_complete hH cfg T h_policy h_only record seg es h_ready h_fits
-    (h_cf.mono fun _ hx => List.mem_append_right _ hx)]
+  rw [h_whole, advance_complete hH cfg T h_policy h_only record seg es h_ready h_fits h_cf]
   by_cases h_eq : post = l1Root (commitExtendedStateWith H (runList cfg record es seg))
   · rw [if_pos h_eq, h_eq, if_neg (by rw [isL1Root_l1Root (commit_size hH _)]; decide)]
     exact if_pos rfl

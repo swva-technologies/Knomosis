@@ -59,7 +59,6 @@ top-up, budget gates), `Bridge/State.lean` (`markConsumed`,
 | 10 | `bs_tvlCap` | Genesis | No action writes it (`Bridge/Admissible.lean`: the mirror fields are constant under every action) | A19-canonical-bounds |
 | 11 | `bs_totalLocked` | Genesis | Same as 10 | A19-canonical-bounds |
 | 12 | `eb_val` | Gate | `budgetCreditFits` refuses a credit that would lift the budget to `2^64`; preserved by every accepted step (`runtimeStep_budgetsFit`) | A22-14, A22-15, A22-46 closed |
-| 13 | `bp_val` | Genesis | No action moves the action cost | A19-canonical-bounds |
 
 The first draft had twelve more fields, for the length of each map and
 the framed size of each inner map and record.  Only the injectivity of
@@ -71,7 +70,7 @@ encodings since the cell root replaced the concatenated commitment
 
 * Law: 1 field fully (`base_amt`), plus the amount parts of 6 and 8.
 * Trace: 2 fields (2, 7), plus the index part of 8.
-* Genesis: 3 fields (10, 11, 13).
+* Genesis: 2 fields (10, 11).
 * Gate: 5 fields (3, 4, 5, 9, 12), plus the fee-split sum in 6.
 
 ## Where the gate runs

@@ -28,7 +28,7 @@ use std::path::Path;
 use std::process::{Command, ExitCode};
 use std::time::{Duration, Instant};
 
-use knomosis_action::action::{Action, ActorId, Amount};
+use knomosis_action::action::{Action, ActorId, Amount, Limits};
 use knomosis_action::encoding::encode_signed_action;
 use knomosis_action::key::ActionKey;
 use knomosis_action::typed_action::signing_input;
@@ -36,7 +36,7 @@ use knomosis_bench::fixture::actor_private_scalar;
 use knomosis_bench::histogram::Histogram;
 use knomosis_cli_common::genesis::GenesisKey;
 use knomosis_host::kernel::persistent::KernelSettings;
-use knomosis_kernel_process::wire::{FollowRequest, InboxEntry, Reply, Status};
+use knomosis_kernel_process::wire::{FollowRequest, InboxEntry, PostingFees, Reply, Status};
 use knomosis_kernel_process::{KernelCommand, KernelProcess, Query};
 
 /// The accounts that sign transfers: actors 1000 to 1099.
@@ -151,7 +151,9 @@ fn open_turn(
         turn: *turn,
         stop: entries.len().next_multiple_of(8).try_into()?,
         lease: 24 * 3600,
+        fees: PostingFees::default(),
         entries,
+        relayed: Vec::new(),
         posted: None,
     };
     accepted(&kernel.follow(&request.payload())?)?;
@@ -246,9 +248,10 @@ impl Workload {
             &transfer,
             sender,
             nonce.into(),
+            Limits::NONE,
             &[],
         )?);
-        let wire = encode_signed_action(&transfer, sender, nonce.into(), &signature)?;
+        let wire = encode_signed_action(&transfer, sender, nonce.into(), Limits::NONE, &signature)?;
         loop {
             let started = Instant::now();
             let reply = kernel.submit(&wire)?;

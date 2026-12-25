@@ -130,7 +130,7 @@ contract KnomosisStepVMRoot {
         for (uint8 k = 0; k <= StepWrites.MAX_ACTION_KIND; k++) {
             if (!StepWrites.isAdjudicable(k)) continue;
             uint256 n =
-                StepWrites.deriveWriteSet(k, probeFields, 0, 0).length
+                StepWrites.deriveWriteSet(k, probeFields, 0, 0, 0).length
                     + StepWrites.deriveReadSet(k, probeFields, 0).length;
             if (n > widest) widest = n;
         }
@@ -190,8 +190,7 @@ contract KnomosisStepVMRoot {
         //    about it is caught the same way: `.bridgeNextWdId` is
         //    itself opened, so its claimed pre-value enters the PRE
         //    fold and a wrong one moves the aggregate off the root.
-        (StepWrites.Cell[] memory cells, uint256 writes) = _frontier(
-            action.kind, action.fields, action.signer, StepWrites.openedNextWdId(opened));
+        (StepWrites.Cell[] memory cells, uint256 writes) = _frontier(action, StepWrites.openedNextWdId(opened));
 
         // 2. The frontier: those cells, deduplicated.  Checked as a SET — every required cell is
         //    opened, and the counts agree — which with the strict
@@ -216,16 +215,15 @@ contract KnomosisStepVMRoot {
     /// @dev The write set followed by the read set, and the write set's
     ///      length.  The writes lead, so a cell that is in both is found
     ///      among them.
-    function _frontier(
-        uint8 actionKind,
-        bytes calldata actionFields,
-        uint64 signer,
-        uint256 nextWdIdPre
-    ) private pure returns (StepWrites.Cell[] memory cells, uint256 writes) {
-        StepWrites.Cell[] memory written =
-            StepWrites.deriveWriteSet(actionKind, actionFields, signer, nextWdIdPre);
+    function _frontier(LedgerAction calldata action, uint256 nextWdIdPre)
+        private
+        pure
+        returns (StepWrites.Cell[] memory cells, uint256 writes)
+    {
+        StepWrites.Cell[] memory written = StepWrites.deriveWriteSet(
+            action.kind, action.fields, action.signer, action.poster, nextWdIdPre);
         StepWrites.Cell[] memory read =
-            StepWrites.deriveReadSet(actionKind, actionFields, signer);
+            StepWrites.deriveReadSet(action.kind, action.fields, action.signer);
         writes = written.length;
         cells = new StepWrites.Cell[](writes + read.length);
         for (uint256 i = 0; i < writes; i++) cells[i] = written[i];
@@ -289,8 +287,7 @@ contract KnomosisStepVMRoot {
     ) private pure returns (SmtMultiVerifier.Cell[] memory leaves) {
         uint256 m = opened.length;
         leaves = new SmtMultiVerifier.Cell[](m);
-        StepPlan.Plan memory plan = StepPlan.planStep(
-            action.kind, action.fields, action.signer, l2LogIndex, cells, opened);
+        StepPlan.Plan memory plan = StepPlan.planStep(action, l2LogIndex, cells, opened);
 
         for (uint256 i = 0; i < m; i++) {
             uint8 kind = opened[i].cellKind;
@@ -310,13 +307,10 @@ contract KnomosisStepVMRoot {
     /// @dev Opened cell `i`'s post-value, derived from proven
     ///      pre-values and the action's own fields.
     ///
-    ///      The chained twin selects the balance slot by the write
-    ///      set's POSITION; here the cell arrives by identity, so the
-    ///      slot is found by matching against `cells[0]` / `cells[1]`.
-    ///      Those are the same two cells the plan was computed from,
-    ///      which is what keeps the two paths' arithmetic identical
-    ///      even at an alias, where both positions name one cell and
-    ///      the plan's two slots hold the same value.
+    ///      The cell arrives by identity, so a balance finds its place in
+    ///      the plan by matching the write set's own balance cells, which
+    ///      follow the poster's budget.  At an alias two of them name one
+    ///      cell, and the plan has the same value for both.
     function _deriveValueMulti(
         uint256 i,
         StepWrites.Cell[] memory cells,
@@ -328,35 +322,24 @@ contract KnomosisStepVMRoot {
         bytes calldata actionFields = action.fields;
         uint8 kind = opened[i].cellKind;
         if (kind == StepWrites.CELL_BALANCE) {
-            if (cells.length > 0 && cells[0].kind == StepWrites.CELL_BALANCE
-                && cells[0].keyA == opened[i].keyA && cells[0].keyB == opened[i].keyB) {
-                return CBEEncode.amountValue(plan.newBal0);
-            }
-            if (cells.length > 1 && cells[1].kind == StepWrites.CELL_BALANCE
-                && cells[1].keyA == opened[i].keyA && cells[1].keyB == opened[i].keyB) {
-                return CBEEncode.amountValue(plan.newBal1);
-            }
-            if (cells.length > 2 && cells[2].kind == StepWrites.CELL_BALANCE
-                && cells[2].keyA == opened[i].keyA && cells[2].keyB == opened[i].keyB) {
-                return CBEEncode.amountValue(plan.newBal2);
-            }
-            if (cells.length > 3 && cells[3].kind == StepWrites.CELL_BALANCE
-                && cells[3].keyA == opened[i].keyA && cells[3].keyB == opened[i].keyB) {
-                return CBEEncode.amountValue(plan.newBal3);
+            uint256[4] memory balances =
+                [plan.newBal0, plan.newBal1, plan.newBal2, plan.newBal3];
+            for (uint256 j = 0; j < 4 && j + 1 < cells.length; j++) {
+                StepWrites.Cell memory cell = cells[j + 1];
+                if (cell.kind == kind && cell.keyA == opened[i].keyA
+                    && cell.keyB == opened[i].keyB) {
+                    return CBEEncode.amountValue(balances[j]);
+                }
             }
             // Unreachable: `_requireFrontier` admitted this cell, so it
-            // is in the frontier, and only positions 0..3 are
-            // balances.
+            // is in the frontier, and only those four are balances.
             revert WriteSetMismatch(i);
         }
         if (kind >= StepWrites.CELL_ROOM) return plan.rooms[kind - StepWrites.CELL_ROOM];
         if (kind == StepWrites.CELL_BUDGET) {
             return StepWrites.deriveBudgetCellValue(
-                StepWrites.openedValue(opened, StepWrites.CELL_ACTION_COST, 0, 0),
                 StepWrites.openedValue(opened, StepWrites.CELL_BUDGET, action.signer, 0),
-                opened[i].preValue,
-                action.signer, action.queued, uint64(opened[i].keyA),
-                plan.creditRecipient, plan.creditUnits
+                opened[i].preValue, plan.budget, uint64(opened[i].keyA)
             );
         }
         if (kind == StepWrites.CELL_REGISTRY) {

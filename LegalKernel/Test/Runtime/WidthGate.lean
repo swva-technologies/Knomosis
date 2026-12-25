@@ -35,6 +35,11 @@ open LegalKernel.Meta.Witnesses (acceptAllCfg nonceWitnessGenesis)
 /-- A public key of `n` bytes. -/
 def keyOf (n : Nat) : PublicKey := ⟨Array.replicate n 0x02⟩
 
+/-- The width gate's verdict on `action`, signed by actor `7` and paying
+    actor `8` one unit. -/
+def gateAdmits (action : Action) (es : ExtendedState) : Bool :=
+  widthGate ⟨action, 7, .signed 0 default { charge := 1, poster := 8, pay := 1 }⟩ es
+
 /-- Actor `9`'s budget is `balance`. -/
 def withBudget (balance : Nat) : ExtendedState :=
   { nonceWitnessGenesis with
@@ -51,11 +56,11 @@ def keyLength : TestCase := {
   name := "BD.2a, DA.6a: a key has 33 bytes, or none in a key change"
   body := do
     for mk in [Action.registerIdentity 9, Action.replaceKey 9] do
-      assert (widthGate (mk (keyOf 33)) nonceWitnessGenesis) "33 bytes admitted"
+      assert (gateAdmits (mk (keyOf 33)) nonceWitnessGenesis) "33 bytes admitted"
       for n in [20, 32, 34, 64, 65] do
-        assert (! widthGate (mk (keyOf n)) nonceWitnessGenesis) s!"{n} bytes refused"
-    assert (widthGate (.replaceKey 9 .empty) nonceWitnessGenesis) "a key can be switched off"
-    assert (! widthGate (.registerIdentity 9 .empty) nonceWitnessGenesis)
+        assert (! gateAdmits (mk (keyOf n)) nonceWitnessGenesis) s!"{n} bytes refused"
+    assert (gateAdmits (.replaceKey 9 .empty) nonceWitnessGenesis) "a key can be switched off"
+    assert (! gateAdmits (.registerIdentity 9 .empty) nonceWitnessGenesis)
       "nobody starts with the empty key"
 }
 
@@ -65,7 +70,7 @@ def policyWidth : TestCase := {
   name := "BD.2a: an oversized local policy is refused, a wide wei cap is not"
   body := do
     let declare (c : List LocalPolicyClause) : Bool :=
-      widthGate (.declareLocalPolicy { clauses := c }) nonceWitnessGenesis
+      gateAdmits (.declareLocalPolicy { clauses := c }) nonceWitnessGenesis
     assert (declare [.capAmount 0 (2 ^ 64)]) "a cap of 2^64 wei is admitted"
     assert (declare [.capAmount 0 (2 ^ 256 - 1)]) "the widest cap is admitted"
     assert (! declare [.capAmount 0 (2 ^ 256)]) "a cap of 2^256 is refused"
@@ -101,10 +106,10 @@ def depositWidths : TestCase := {
   name := "BD.2a: deposit id and deposited amounts are bounded"
   body := do
     let fee (user pool id : Nat) : Bool :=
-      widthGate (.depositWithFee 9 user pool id pool) nonceWitnessGenesis
-    assert (widthGate (.deposit 0 9 1 (2 ^ 64 - 1)) nonceWitnessGenesis)
+      gateAdmits (.depositWithFee 9 user pool id pool) nonceWitnessGenesis
+    assert (gateAdmits (.deposit 0 9 1 (2 ^ 64 - 1)) nonceWitnessGenesis)
       "the last deposit id is admitted"
-    assert (! widthGate (.deposit 0 9 1 (2 ^ 64)) nonceWitnessGenesis)
+    assert (! gateAdmits (.deposit 0 9 1 (2 ^ 64)) nonceWitnessGenesis)
       "deposit id 2^64 refused"
     assert (fee 1 (2 ^ 256 - 2) 1) "the widest sum is admitted"
     assert (! fee 1 (2 ^ 256 - 1) 1) "a sum of 2^256 refused"
@@ -119,8 +124,8 @@ def budgetCeiling : TestCase := {
       [ fun n => .depositWithFee 9 1 (n * weiPerBudgetUnit) 1 0
       , fun n => .topUpActionBudget 9 n ]
     for mk in grants do
-      assert (widthGate (mk 5) (withBudget (2 ^ 64 - 6))) "2^64 - 1 is admitted"
-      assert (! widthGate (mk 6) (withBudget (2 ^ 64 - 6))) "2^64 is refused"
+      assert (gateAdmits (mk 5) (withBudget (2 ^ 64 - 6))) "2^64 - 1 is admitted"
+      assert (! gateAdmits (mk 6) (withBudget (2 ^ 64 - 6))) "2^64 is refused"
 }
 
 /-- The withdrawal counter stays under its head after the bump. -/
@@ -128,14 +133,14 @@ def withdrawalCounter : TestCase := {
   name := "BD.2a: a withdrawal that would lift the counter to 2^64 is refused"
   body := do
     let w : Action := .withdraw 0 9 1 ⟨1, by decide⟩
-    assert (widthGate w (withNextId (2 ^ 64 - 2))) "counter 2^64 - 1 is admitted"
-    assert (! widthGate w (withNextId (2 ^ 64 - 1))) "counter 2^64 is refused"
+    assert (gateAdmits w (withNextId (2 ^ 64 - 2))) "counter 2^64 - 1 is admitted"
+    assert (! gateAdmits w (withNextId (2 ^ 64 - 1))) "counter 2^64 is refused"
 }
 
 /-- Actor `7` declares a policy capping resource `0` at `cap`. -/
 def declareCap (cap : Nat) : SignedAction :=
   { action := .declareLocalPolicy { clauses := [.capAmount 0 cap] }
-    signer := 7, nonce := 0, sig := ⟨#[]⟩ }
+    signer := 7, nonce := 0, sig := ⟨#[]⟩, limits := {} }
 
 /-- The refusal is a no-op for the runtime, and the fault-proof core
     refuses with it. -/
@@ -177,14 +182,14 @@ def apiPins : TestCase := {
   body := do
     let _ : ∀ (cfg : RuntimeConfig) (es es' : ExtendedState) (idx : Nat) (st : LedgerAction),
         runtimeStep cfg es idx st = .ok es' →
-        widthGate st.action es = true :=
+        widthGate st es = true :=
       @widthGate_of_runtimeStep_ok
     let _ : ∀ (cfg : RuntimeConfig) (es : ExtendedState) (idx : Nat) (st : LedgerAction),
-        widthGate st.action es = false →
+        widthGate st es = false →
         ∃ e, runtimeStep cfg es idx st = .error e := @runtimeStep_refused_of_width
     let _ : ∀ (cfg : RuntimeConfig) (p : ReplayPoint) (pos : Nat) (st : LedgerAction)
         (rest : List (Nat × LedgerAction)),
-        widthGate st.action p.state = false →
+        widthGate st p.state = false →
         runtimeFold cfg p ((pos, st) :: rest) = runtimeFold cfg p rest ∧
           runtimeFoldLogged cfg p ((pos, st) :: rest) = runtimeFoldLogged cfg p rest :=
       @runtimeFold_skips_crossing
@@ -197,7 +202,7 @@ def apiPins : TestCase := {
           runtimeFoldLogged cfg p ((pos, st) :: rest) = runtimeFoldLogged cfg p rest :=
       @runtimeFold_skips_oversized
     let _ : ∀ {es : ExtendedState} {st : LedgerAction} {idx : Nat},
-        widthGate st.action es = false →
+        widthGate st es = false →
         FaultProof.stepFunction es st idx = es := @FaultProof.stepFunction_of_crossing
     let _ : ∀ (cfg : RuntimeConfig) (es es' : ExtendedState) (idx : Nat) (st : LedgerAction),
         BudgetsFit es.budgets →

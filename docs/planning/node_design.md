@@ -64,6 +64,12 @@ holder keeps its promises apart from the log until L1 has them (SQ.4).
 | Block 30 | The next turn opens | Posts its actions, and pays more if the transaction does not land |
 | Block 55 | The turn is closed.  Reads L1's list, compares, and runs L1's if it differs | The same.  What did not land goes into its next turn, or back to its sender |
 
+**Passing an action on.**  A client may send its action to any node.  One
+that does not hold the turn sends it straight to the holder's node, which
+answers for it, and an action that came from a node goes no further.  If the
+holder cannot be reached the client is told so: it can try again, or use the
+queue on L1.
+
 **The comparison** is over the actions of the turn's entries.  Equal lists
 give equal roots, because a root is a function of the root before the turn
 and the list.
@@ -85,9 +91,9 @@ was sent.  It is marked *confirming* until L1 has finalised its turn, 13 to
 
 An action that is confirming can still change, in three cases: its turn's
 posting does not land, L1 reorganises, or the holder posts something else
-than it said.  In the first two the action goes into a later turn, so a
-user sees the mark for longer.  An action that no longer runs there
-disappears.
+than it said.  The action then disappears, until its sender sends it again
+and it goes into a later turn.  Licio does that by itself, so a user sees
+the mark for longer.
 
 **The event stream** carries every event at once, with its position, and
 two marks:
@@ -114,10 +120,16 @@ is quick, and it is the same code that a start runs every time.
 | Whatever cannot be taken back outside the ledger, such as a withdrawal's payment | Waits for *final* |
 
 **From one node to the others.**  The holder of a turn runs its actions
-first.  It sends each to the other nodes with its promise, which it has
-signed.  They run it ahead of L1, as the holder does, and section 4 corrects
-all of them in the same way.  So a user sees the same on every node, and a
-node that gets no feed shows the actions when they are posted.
+first, and signs a promise for each.  The other nodes ask it for these
+promises (`docs/abi.md` §11B), check the signature and that no slot is
+promised twice, and run the actions ahead of L1, as the holder does.
+Section 4 corrects all of them in the same way.  So a user sees the same on
+every node, and a node that gets no promises shows the actions when they are
+posted.
+
+**The holder posts what it promised**, whatever its log says by then.  It
+writes a promise to disk before another node sees it, so neither a crash nor
+a reorganisation of L1 makes it break its word.
 
 "Final" means that L1's finalised block is past the turn's closing block.
 The kernel process keeps that position beside the log, and never drops an
@@ -152,14 +164,15 @@ keep that from happening, the program's lists are held to Lean's
 | 3 | OP.1 | It posts the turns of its seat |
 | 4 | DA.5 | It reads blobs, compares closed turns, and corrects the log |
 | 5 | OP.1b | The event stream gets its two marks.  The indexer's live part; the gateway answers from it; Licio shows the mark |
-| 6 | SQ.4 | Several sequencers: guesses, the feed of promises, forwarding to the holder, resubmission |
+| 6 | SQ.4 | Several sequencers: promises between the nodes, forwarding to the holder |
 
 After step 3 one sequencer runs the whole path.  After step 4 a stranger's
 node reaches the same roots from L1 alone.
 
-**Finding the holder.**  `KnomosisSequencerBond` gets one function that
-logs the address where a seat's owner takes actions.  It stores nothing.
-It comes with step 6.
+**Finding the holder.**  `KnomosisSequencerBond` keeps the address where a
+seat's owner takes actions, as the owner announced it.  It is stored and not
+logged, so a node that has just started reads it with one call and searches
+no old logs.  Nothing rests on it.
 
 ## 8. What the owner chose
 

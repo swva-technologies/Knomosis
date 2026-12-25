@@ -14,21 +14,23 @@ import {SlotReader} from "../lib/SlotReader.sol";
 /// @title KnomosisInbox
 /// @notice The list of what the ledger runs.  Whoever holds a turn posts its
 ///         actions in blobs, once, and L1 records which they are.  Anybody
-///         puts an action of its own in the queue, and the bridge puts every
-///         deposit behind it; both go first in a turn and ask no sequencer.
+///         puts an action of its own in the queue, the bridge puts every
+///         deposit behind it, and anybody relays a blob of users' signed
+///         actions; these go first in a turn and ask no sequencer.
 ///         What the actions do to the ledger nobody says here: state roots
 ///         are claimed elsewhere, by anybody
 ///         (`docs/planning/blob_da_design.md` §5 to §7;
 ///         `open_sequencing_design.md` §3, §4).
 ///
-///         Queue and deposits are two of Lean's `Bridge.Lane`, of 104 and of
-///         96 slots.  An entry gets its turn and slots when it is recorded
-///         and keeps them.  It needs no signature: the caller is who L1 says
-///         it is, and what it queues acts for its own account.  A deposit
-///         acts for the bridge, and only the bridge records one.
+///         Queue, deposits and relayed batches are three of Lean's
+///         `Bridge.Lane`, of 104, 96 and 1,024 slots.  An entry gets its turn
+///         and slots when it is recorded and keeps them.  A queued action
+///         needs no signature: the caller is who L1 says it is, and what it
+///         queues acts for its own account.  A deposit acts for the bridge,
+///         and only the bridge records one.
 /// @dev    A posting takes one storage word: the hash of its record without
-///         the last three bytes, which say how many segments it has and which
-///         lap round the ring it is from.  The record itself is in an event,
+///         the last three bytes, which say how many slots it has and which lap
+///         round the ring it is from.  The record itself is in an event,
 ///         and whoever needs it shows it.
 ///
 ///         The ring holds 128 periods.  A place is written again only for a
@@ -41,9 +43,10 @@ contract KnomosisInbox is IKnomosisInbox, IKnomosisDepositInbox {
     /// @notice What a turn's holder posted.
     /// @param  turn        the turn, counted from the first of all.
     /// @param  first       its first slot, the one after the entries.
-    /// @param  segments    how many segments of eight slots it has, from the
-    ///                     start of the first blob.
-    /// @param  poster      who posted.
+    /// @param  slots       how many it has, from the start of the first blob.
+    ///                     They share the posting's cost.
+    /// @param  poster      the account of whoever posted, or 0.  That is the
+    ///                     bridge's, which has no use for what it is paid.
     /// @param  blobs       the versioned hashes of its blobs.
     /// @param  baseFee     L1's prices in the block that recorded it.
     /// @param  blobBaseFee the same, for blobs.
@@ -51,8 +54,8 @@ contract KnomosisInbox is IKnomosisInbox, IKnomosisDepositInbox {
     struct Posting {
         uint256 turn;
         uint256 first;
-        uint256 segments;
-        address poster;
+        uint256 slots;
+        uint64 poster;
         bytes32[] blobs;
         uint256 baseFee;
         uint256 blobBaseFee;
@@ -74,18 +77,50 @@ contract KnomosisInbox is IKnomosisInbox, IKnomosisDepositInbox {
         bytes32 content;
     }
 
+    /// @notice Signed actions that somebody relayed, in one blob.
+    /// @param  turn        the turn they run in.
+    /// @param  first       their first slot, counted from the start of the
+    ///                     relayed batches' range.
+    /// @param  slots       how many slots they fill, from the start of the
+    ///                     blob, and share the cost.  The batch takes whole
+    ///                     segments.
+    /// @param  relayer     the account of whoever relayed them, or 0.
+    /// @param  blob        the versioned hash of the blob.
+    /// @param  baseFee     L1's prices in the block that recorded it.
+    /// @param  blobBaseFee the same, for blobs.
+    /// @param  placeFee    the fee that the call paid.
+    struct Relay {
+        uint256 turn;
+        uint256 first;
+        uint256 slots;
+        uint64 relayer;
+        bytes32 blob;
+        uint256 baseFee;
+        uint256 blobBaseFee;
+        uint256 placeFee;
+    }
+
+    /// @dev The ranges at the head of a turn, in their order.
+    enum Lane {
+        Queue,
+        Deposits,
+        Relayed
+    }
+
     /// @dev The slots of a turn that entries have taken.
     struct Taken {
         uint64 turn;
         uint8 queue;
         uint8 deposits;
+        uint16 relayed;
     }
 
     /// @dev The last turn with an entry, for each lane, and how many accounts
     ///      and deposits there are.
     struct Counts {
-        uint64 lastQueued;
-        uint64 lastDeposit;
+        uint40 lastQueued;
+        uint40 lastDeposit;
+        uint40 lastRelayed;
         uint64 accounts;
         uint64 deposits;
     }
@@ -105,18 +140,21 @@ contract KnomosisInbox is IKnomosisInbox, IKnomosisDepositInbox {
     /// @dev How far somebody has got in posting a period's blobs again.
     /// @param  since the block of the first of them, or 0.
     /// @param  turn  the next turn, in the period.
-    /// @param  blob  the next blob of that turn.
+    /// @param  part  the next batch of that turn: the first slot of a relayed
+    ///               one, or how many slots these have plus the number of a
+    ///               posted blob.
     struct Round {
         uint64 period;
         uint64 since;
         uint64 turn;
-        uint64 blob;
+        uint64 part;
     }
 
     event Posted(uint256 indexed turn, Posting posting);
     event Queued(uint256 indexed turn, uint64 indexed account, Entry entry, bytes action);
     /// @notice The bridge took a deposit.  `id` is its number on the ledger.
     event Deposited(uint256 indexed turn, uint64 indexed id, Entry entry, bytes action);
+    event Relayed(uint256 indexed turn, Relay batch);
     /// @notice An address has got its account number, for good.
     event AccountGiven(address indexed owner, uint64 indexed account);
     event Drawn(uint256 indexed period, uint256 draw);
@@ -155,10 +193,11 @@ contract KnomosisInbox is IKnomosisInbox, IKnomosisDepositInbox {
     /// @notice The chain is closed for good, and nothing would run.
     error ChainIsClosed();
 
-    /// @notice The slots at the head of every turn that are the queue's, and
-    ///         those after them for deposits.
+    /// @notice The slots at the head of every turn that are the queue's, those
+    ///         after them for deposits, and those for relayed batches.
     uint256 public constant QUEUE_SLOTS = 104;
     uint256 public constant DEPOSIT_SLOTS = 96;
+    uint256 public constant RELAY_SLOTS = 1024;
 
     /// @notice L1 blocks an entry waits, at the least, for its turn to open.
     uint256 public constant DELAY_BLOCKS = 64;
@@ -166,8 +205,11 @@ contract KnomosisInbox is IKnomosisInbox, IKnomosisDepositInbox {
     /// @notice How many turns ahead an entry can be placed.
     uint256 public constant HORIZON_TURNS = 60;
 
-    /// @notice What a slot of either costs with nobody waiting, in L1 gas.
+    /// @notice What a slot of the first two costs with nobody waiting, in L1
+    ///         gas, and one of a relayed batch.  To fill the queue's range costs
+    ///         as much as to fill the relayed batches'.
     uint256 public constant SLOT_GAS = 20_000;
+    uint256 public constant RELAY_SLOT_GAS = 2000;
 
     /// @dev The first number an account gets; the ledger keeps those below.
     uint64 private constant FIRST_ACCOUNT = 4;
@@ -179,13 +221,9 @@ contract KnomosisInbox is IKnomosisInbox, IKnomosisDepositInbox {
     uint8 private constant DEPOSIT = 13;
     uint8 private constant DEPOSIT_WITH_FEE = 19;
 
-    /// @dev Segments in a blob, and in a turn.
-    uint256 private constant BLOB_SEGMENTS = 128;
-    uint256 private constant TURN_SEGMENTS = ClaimClock.TURN_SLOTS / ClaimClock.SEGMENT_SLOTS;
-
-    /// @dev The last three bytes of a posting's word: nine bits of segments
-    ///      below fifteen of the lap, which last for 2,800 years.
-    uint256 private constant SEGMENT_BITS = 9;
+    /// @dev The last three bytes of a posting's word: twelve bits of slots
+    ///      below twelve of the lap, which last for 350 years.
+    uint256 private constant SLOT_BITS = 12;
     uint256 private constant TAG_BITS = 24;
 
     /// @inheritdoc IKnomosisInbox
@@ -221,9 +259,9 @@ contract KnomosisInbox is IKnomosisInbox, IKnomosisDepositInbox {
     /// @notice Post the blobs of this transaction as a turn's actions.  Only
     ///         its holder may, once, after the turn's opening block and before
     ///         the turn closes.
-    /// @param  segments how many segments of eight slots they hold.  Every blob
-    ///                  but the last is full.
-    function post(uint256 turn, uint256 segments) external {
+    /// @param  slots_ how many slots they hold.  Every blob but the last is
+    ///                full.
+    function post(uint256 turn, uint256 slots_) external {
         if (_now() <= ClaimClock.turnOpens(turn) || _now() >= ClaimClock.turnCloses(turn)) {
             revert NotOpen();
         }
@@ -235,11 +273,9 @@ contract KnomosisInbox is IKnomosisInbox, IKnomosisDepositInbox {
         if (period.draw == 0 || msg.sender != SEATS.holder(turn, period.draw)) revert NotHolder();
         if (_word(turn) != 0) revert AlreadyPosted();
         uint256 first = _entriesEnd(turn);
-        if (segments == 0 || segments > TURN_SEGMENTS - first / ClaimClock.SEGMENT_SLOTS) {
-            revert WrongBlobs();
-        }
+        if (slots_ == 0 || slots_ > ClaimClock.TURN_SLOTS - first) revert WrongBlobs();
 
-        bytes32[] memory blobs = new bytes32[]((segments + BLOB_SEGMENTS - 1) / BLOB_SEGMENTS);
+        bytes32[] memory blobs = new bytes32[]((slots_ + SlotReader.BLOB_SLOTS - 1) / SlotReader.BLOB_SLOTS);
         for (uint256 i = 0; i < blobs.length; ++i) {
             blobs[i] = blobhash(i);
         }
@@ -248,20 +284,20 @@ contract KnomosisInbox is IKnomosisInbox, IKnomosisDepositInbox {
         Posting memory posting = Posting(
             turn,
             first,
-            segments,
-            msg.sender,
+            slots_,
+            _accountOf[msg.sender],
             blobs,
             block.basefee,
             block.blobbasefee,
             blockhash(START + ClaimClock.turnOpens(turn))
         );
-        _postings[_place(turn)] = _hash(posting) | (_lap(number) << SEGMENT_BITS) | segments;
+        _postings[_place(turn)] = _hash(posting) | (_lap(number) << SLOT_BITS) | slots_;
         _mark(period);
         emit Posted(turn, posting);
         _draw();
     }
 
-    // --------------------------------------------------- Queue and deposits
+    // --------------------------------------------- Queue, deposits, relays
 
     /// @notice Queue an action for the caller's own account.  It runs in the
     ///         first turn that opens 64 blocks from now and has room for it
@@ -275,18 +311,42 @@ contract KnomosisInbox is IKnomosisInbox, IKnomosisDepositInbox {
     function enqueue(bytes calldata action, uint256 latest) external payable {
         uint256 slots_ = (action.length + SlotReader.CONTENT - 1) / SlotReader.CONTENT;
         if (slots_ == 0 || slots_ > SlotReader.MAX_ACTION_SLOTS) revert WrongSize();
-        (uint256 turn, uint256 first, uint256 fee) = _placeFor(false, slots_);
+        (uint256 turn, uint256 first, uint256 fee) = _placeFor(Lane.Queue, slots_);
         if (turn > latest) revert NoPlace();
         if (msg.value < fee) revert FeeTooLow(fee);
 
         Entry memory entry = Entry(turn, first, slots_, _accountFor(msg.sender), keccak256(action));
-        _record(false, entry);
+        _record(Lane.Queue, turn, first, slots_, keccak256(abi.encode(entry)));
         emit Queued(turn, entry.account, entry, action);
+        _giveBack(fee);
+    }
 
-        if (msg.value > fee) {
-            (bool ok,) = msg.sender.call{value: msg.value - fee}("");
-            if (!ok) revert TransferFailed();
+    /// @notice Put the blob of this transaction in line: signed actions of
+    ///         anybody, as a turn's holder would post them.  They run in the
+    ///         first turn that opens 64 blocks from now and has room for them.
+    ///         Those that run pay the caller's account the cost of the
+    ///         transaction, this fee included, and a tenth.
+    ///
+    ///         What the call brings above the fee goes back.  The fee stays
+    ///         here for good.
+    /// @param  slots_ how many slots the blob holds.
+    /// @param  latest the last turn the caller accepts.
+    function relay(uint256 slots_, uint256 latest) external payable {
+        if (slots_ == 0 || slots_ > RELAY_SLOTS || blobhash(0) == 0 || blobhash(1) != 0) {
+            revert WrongBlobs();
         }
+        uint256 whole = _roundUp(slots_);
+        (uint256 turn, uint256 first, uint256 fee) = _placeFor(Lane.Relayed, whole);
+        if (turn > latest) revert NoPlace();
+        if (CHAIN.paused(turn)) revert Paused();
+        if (msg.value < fee) revert FeeTooLow(fee);
+
+        Relay memory r = Relay(
+            turn, first, slots_, _accountOf[msg.sender], blobhash(0), block.basefee, block.blobbasefee, fee
+        );
+        _record(Lane.Relayed, turn, first, whole, keccak256(abi.encode(r)));
+        emit Relayed(turn, r);
+        _giveBack(fee);
     }
 
     /// @inheritdoc IKnomosisDepositInbox
@@ -298,7 +358,7 @@ contract KnomosisInbox is IKnomosisInbox, IKnomosisDepositInbox {
         uint256 seed
     ) external payable {
         if (msg.sender != BRIDGE) revert NotBridge();
-        (uint256 turn, uint256 first, uint256 fee) = _placeFor(true, 1);
+        (uint256 turn, uint256 first, uint256 fee) = _placeFor(Lane.Deposits, 1);
         if (msg.value < fee) revert FeeTooLow(fee);
 
         uint64 account = _accountFor(owner);
@@ -316,7 +376,7 @@ contract KnomosisInbox is IKnomosisInbox, IKnomosisDepositInbox {
                 _short(seed)
             );
         Entry memory entry = Entry(turn, first, 1, BRIDGE_ACCOUNT, keccak256(action));
-        _record(true, entry);
+        _record(Lane.Deposits, turn, first, 1, keccak256(abi.encode(entry)));
         emit Deposited(turn, id, entry, action);
     }
 
@@ -327,12 +387,21 @@ contract KnomosisInbox is IKnomosisInbox, IKnomosisDepositInbox {
         view
         returns (uint256 turn, uint256 first, uint256 fee)
     {
-        return _placeFor(false, slots_);
+        return _placeFor(Lane.Queue, slots_);
+    }
+
+    /// @notice The same for a relayed batch of so many slots.
+    function relayQuote(uint256 slots_)
+        external
+        view
+        returns (uint256 turn, uint256 first, uint256 fee)
+    {
+        return _placeFor(Lane.Relayed, _roundUp(slots_));
     }
 
     /// @inheritdoc IKnomosisDepositInbox
     function depositFee() external view returns (uint256 fee) {
-        (,, fee) = _placeFor(true, 1);
+        (,, fee) = _placeFor(Lane.Deposits, 1);
     }
 
     /// @notice The account of an address, or 0 if it has none.
@@ -355,9 +424,16 @@ contract KnomosisInbox is IKnomosisInbox, IKnomosisDepositInbox {
     ///         actions needs no blob: L1 logged them.
     /// @param  restart  begin with the first blob, whatever the caller posted
     ///                  before.
-    /// @param  postings the records of the turns that this transaction's blobs
-    ///                  belong to.
-    function repost(uint256 period, bool restart, Posting[] calldata postings) external {
+    /// @param  relays   the records of the relayed batches among this
+    ///                  transaction's blobs.  Those of a turn come before its
+    ///                  posting.
+    /// @param  postings the records of the postings that the others belong to.
+    function repost(
+        uint256 period,
+        bool restart,
+        Relay[] calldata relays,
+        Posting[] calldata postings
+    ) external {
         if (_now() < ClaimClock.periodCloses(period) || period < CHAIN.marker()) {
             revert NotNeeded();
         }
@@ -368,19 +444,32 @@ contract KnomosisInbox is IKnomosisInbox, IKnomosisDepositInbox {
             r = Round(uint64(period), uint64(_now()), 0, 0);
         }
         uint256 used = 0;
+        uint256 shownRelays = 0;
         uint256 shown = 0;
         while (r.turn < ClaimClock.PERIOD_TURNS) {
-            uint256 word = _word(period * ClaimClock.PERIOD_TURNS + r.turn);
+            uint256 turn = period * ClaimClock.PERIOD_TURNS + r.turn;
+            uint64 relayed = _takenIn(turn).relayed;
+            while (r.part < relayed && blobhash(used) != 0) {
+                Relay calldata b = relays[shownRelays++];
+                if (b.first != r.part || !_isRelay(turn, b)) revert WrongRecord();
+                if (blobhash(used++) != b.blob) revert WrongBlobs();
+                // At most a turn's slots.
+                // forge-lint: disable-next-line(unsafe-typecast)
+                r.part += uint64(_roundUp(b.slots));
+            }
+            if (r.part < relayed) break;
+            uint256 word = _word(turn);
             if (word != 0) {
                 if (blobhash(used) == 0) break;
                 Posting calldata p = postings[shown++];
                 if (_hash(p) != _hashOf(word)) revert WrongRecord();
-                while (r.blob < p.blobs.length && blobhash(used) != 0) {
-                    if (blobhash(used++) != p.blobs[r.blob++]) revert WrongBlobs();
+                uint256 end = relayed + p.blobs.length;
+                while (r.part < end && blobhash(used) != 0) {
+                    if (blobhash(used++) != p.blobs[r.part++ - relayed]) revert WrongBlobs();
                 }
-                if (r.blob < p.blobs.length) break;
-                r.blob = 0;
+                if (r.part < end) break;
             }
+            r.part = 0;
             ++r.turn;
         }
         if (blobhash(used) != 0) revert WrongBlobs();
@@ -414,17 +503,30 @@ contract KnomosisInbox is IKnomosisInbox, IKnomosisDepositInbox {
         uint256 first = queueEnd + _roundUp(taken.deposits);
         if (slot < queueEnd) return _entry(turn, slot, taken.queue, queueEnd, record);
         if (slot < first) return _entry(turn, slot, queueEnd + taken.deposits, first, record);
+        if (slot < first + taken.relayed) return _relay(turn, slot, first, record);
+        first += taken.relayed;
         uint256 word = _word(turn);
         uint256 used = _slotsOf(word);
         if (slot - first >= used) {
-            return Batch(false, 0, 0, first + used, ClaimClock.TURN_SLOTS);
+            return _noBlob(0, 0, first + used, ClaimClock.TURN_SLOTS);
         }
         Posting memory p = abi.decode(record, (Posting));
         if (_hash(p) != _hashOf(word)) revert WrongRecord();
-        uint256 size = BLOB_SEGMENTS * ClaimClock.SEGMENT_SLOTS;
+        uint256 size = SlotReader.BLOB_SLOTS;
         uint256 blob = (slot - first) / size;
         uint256 end = (blob + 1) * size;
-        return Batch(true, p.blobs[blob], 0, first + blob * size, first + (end < used ? end : used));
+        return Batch(
+            true,
+            p.blobs[blob],
+            p.poster,
+            first + blob * size,
+            first + (end < used ? end : used),
+            used,
+            p.baseFee,
+            p.blobBaseFee,
+            0,
+            false
+        );
     }
 
     /// @inheritdoc IKnomosisInbox
@@ -466,20 +568,27 @@ contract KnomosisInbox is IKnomosisInbox, IKnomosisDepositInbox {
     /// @dev Lean's `Lane.place`, and the fee: a slot costs an eighth more for
     ///      every turn the entry has to wait because of those before it.  The
     ///      first slot is counted from the start of the turn's range.
-    function _placeFor(bool isDeposit, uint256 slots_)
+    function _placeFor(Lane lane, uint256 slots_)
         private
         view
         returns (uint256 turn, uint256 first, uint256 fee)
     {
         if (CHAIN.closed() != 0) revert ChainIsClosed();
         uint256 due = (_now() + DELAY_BLOCKS + ClaimClock.TURN_BLOCKS - 1) / ClaimClock.TURN_BLOCKS;
-        turn = isDeposit ? _counts.lastDeposit : _counts.lastQueued;
+        turn = lane == Lane.Queue
+            ? _counts.lastQueued
+            : lane == Lane.Deposits ? _counts.lastDeposit : _counts.lastRelayed;
         if (turn < due) {
             turn = due;
         } else {
             Taken memory taken = _takenIn(turn);
-            first = isDeposit ? taken.deposits : taken.queue;
-            if (first + slots_ > (isDeposit ? DEPOSIT_SLOTS : QUEUE_SLOTS)) {
+            uint256 room;
+            (first, room) = lane == Lane.Queue
+                ? (taken.queue, QUEUE_SLOTS)
+                : lane == Lane.Deposits
+                    ? (taken.deposits, DEPOSIT_SLOTS)
+                    : (taken.relayed, RELAY_SLOTS);
+            if (first + slots_ > room) {
                 (turn, first) = (turn + 1, 0);
             }
         }
@@ -490,38 +599,50 @@ contract KnomosisInbox is IKnomosisInbox, IKnomosisDepositInbox {
                 || turn / ClaimClock.PERIOD_TURNS + 1 >= CHAIN.marker() + ClaimClock.RING_PERIODS
         ) revert NoPlace();
         // At most 60 turns, so the powers stay below 2^191.
-        fee = slots_ * SLOT_GAS * block.basefee * 9 ** (turn - due) / 8 ** (turn - due);
+        fee = slots_ * (lane == Lane.Relayed ? RELAY_SLOT_GAS : SLOT_GAS) * block.basefee
+            * 9 ** (turn - due) / 8 ** (turn - due);
     }
 
-    /// @dev Keep an entry at the end of its lane.
-    function _record(bool isDeposit, Entry memory entry) private {
-        uint256 place = _place(entry.turn);
-        Taken memory taken = _takenIn(entry.turn);
-        // All of them fit: a turn's ranges have 200 slots, and turns are
-        // counted in blocks.
+    /// @dev Keep the hash of an entry's record at the end of its lane.
+    function _record(Lane lane, uint256 turn, uint256 first, uint256 slots_, bytes32 hash)
+        private
+    {
+        Taken memory taken = _takenIn(turn);
+        // All of them fit: the queue and the deposits have 200 slots of a
+        // turn, the relayed batches 1,024, and turns are counted in blocks.
         // forge-lint: disable-start(unsafe-typecast)
-        taken.turn = uint64(entry.turn);
-        if (isDeposit) {
-            taken.deposits = uint8(entry.first + entry.slots);
-            _counts.lastDeposit = uint64(entry.turn);
+        taken.turn = uint64(turn);
+        if (lane == Lane.Queue) {
+            taken.queue = uint8(first + slots_);
+            _counts.lastQueued = uint40(turn);
+        } else if (lane == Lane.Deposits) {
+            taken.deposits = uint8(first + slots_);
+            _counts.lastDeposit = uint40(turn);
         } else {
-            taken.queue = uint8(entry.first + entry.slots);
-            _counts.lastQueued = uint64(entry.turn);
+            taken.relayed = uint16(first + slots_);
+            _counts.lastRelayed = uint40(turn);
         }
         // forge-lint: disable-end(unsafe-typecast)
-        _taken[place] = taken;
-        _entries[_entryPlace(isDeposit, entry.turn, entry.first)] = keccak256(abi.encode(entry));
-        _mark(_period(entry.turn / ClaimClock.PERIOD_TURNS));
+        _taken[_place(turn)] = taken;
+        _entries[_entryPlace(lane, turn, first)] = hash;
+        _mark(_period(turn / ClaimClock.PERIOD_TURNS));
         _draw();
     }
 
     /// @dev Where the entry is kept that begins at a slot of its range.
-    function _entryPlace(bool isDeposit, uint256 turn, uint256 first)
-        private
-        pure
-        returns (uint256)
-    {
-        return _place(turn) * (QUEUE_SLOTS + DEPOSIT_SLOTS) + (isDeposit ? QUEUE_SLOTS : 0) + first;
+    function _entryPlace(Lane lane, uint256 turn, uint256 first) private pure returns (uint256) {
+        uint256 range = lane == Lane.Queue
+            ? 0
+            : lane == Lane.Deposits ? QUEUE_SLOTS : QUEUE_SLOTS + DEPOSIT_SLOTS;
+        return _place(turn) * (QUEUE_SLOTS + DEPOSIT_SLOTS + RELAY_SLOTS) + range + first;
+    }
+
+    /// @dev Send back what the call brought above the fee.
+    function _giveBack(uint256 fee) private {
+        if (msg.value > fee) {
+            (bool ok,) = msg.sender.call{value: msg.value - fee}("");
+            if (!ok) revert TransferFailed();
+        }
     }
 
     /// @dev The account number of an address, a new one if it has none.
@@ -554,7 +675,7 @@ contract KnomosisInbox is IKnomosisInbox, IKnomosisDepositInbox {
     function _takenIn(uint256 turn) private view returns (Taken memory taken) {
         taken = _taken[_place(turn)];
         if (taken.turn > turn) revert Gone();
-        if (taken.turn < turn) return Taken(0, 0, 0);
+        if (taken.turn < turn) return Taken(0, 0, 0, 0);
     }
 
     /// @dev A range ends with a segment, and one without entries has no slots.
@@ -562,10 +683,10 @@ contract KnomosisInbox is IKnomosisInbox, IKnomosisDepositInbox {
         return used == 0 ? 0 : ClaimClock.segments(used) * ClaimClock.SEGMENT_SLOTS;
     }
 
-    /// @dev The slot after both ranges.
+    /// @dev The slot after all three ranges.
     function _entriesEnd(uint256 turn) private view returns (uint256) {
         Taken memory taken = _takenIn(turn);
-        return _roundUp(taken.queue) + _roundUp(taken.deposits);
+        return _roundUp(taken.queue) + _roundUp(taken.deposits) + taken.relayed;
     }
 
     /// @dev What holds a slot of a range that is taken up to `used` and ends
@@ -575,7 +696,7 @@ contract KnomosisInbox is IKnomosisInbox, IKnomosisDepositInbox {
         view
         returns (Batch memory)
     {
-        if (slot >= used) return Batch(false, 0, 0, used, end);
+        if (slot >= used) return _noBlob(0, 0, used, end);
         Entry memory e = abi.decode(record, (Entry));
         bool isDeposit = e.account == BRIDGE_ACCOUNT;
         // Deposits come after the queue, and an entry of an earlier lap names
@@ -583,9 +704,46 @@ contract KnomosisInbox is IKnomosisInbox, IKnomosisDepositInbox {
         uint256 first = e.first + (isDeposit ? _roundUp(_takenIn(turn).queue) : 0);
         if (
             e.turn != turn || slot < first || slot >= first + e.slots
-                || keccak256(abi.encode(e)) != _entries[_entryPlace(isDeposit, turn, e.first)]
+                || keccak256(abi.encode(e)) != _entries[
+                    _entryPlace(isDeposit ? Lane.Deposits : Lane.Queue, turn, e.first)
+                ]
         ) revert WrongRecord();
-        return Batch(false, e.content, e.account, first, first + e.slots);
+        return _noBlob(e.content, e.account, first, first + e.slots);
+    }
+
+    /// @dev What holds a slot of the relayed batches' range, which begins at
+    ///      `start`: a batch, or the slots that fill up its last segment.
+    function _relay(uint256 turn, uint256 slot, uint256 start, bytes calldata record)
+        private
+        view
+        returns (Batch memory)
+    {
+        Relay memory r = abi.decode(record, (Relay));
+        uint256 first = start + r.first;
+        uint256 end = first + r.slots;
+        if (slot < first || slot >= first + _roundUp(r.slots) || !_isRelay(turn, r)) {
+            revert WrongRecord();
+        }
+        if (slot >= end) return _noBlob(0, 0, end, first + _roundUp(r.slots));
+        return Batch(
+            true, r.blob, r.relayer, first, end, r.slots, r.baseFee, r.blobBaseFee, r.placeFee, true
+        );
+    }
+
+    /// @dev Whether that is the record of a turn's relayed batch.  One of an
+    ///      earlier lap names an earlier turn.
+    function _isRelay(uint256 turn, Relay memory r) private view returns (bool) {
+        return r.turn == turn
+            && keccak256(abi.encode(r)) == _entries[_entryPlace(Lane.Relayed, turn, r.first)];
+    }
+
+    /// @dev An entry, or slots nobody used.
+    function _noBlob(bytes32 content, uint64 account, uint256 first, uint256 end)
+        private
+        pure
+        returns (Batch memory)
+    {
+        return Batch(false, content, account, first, end, 0, 0, 0, 0, false);
     }
 
     /// @dev Something was recorded in the period.
@@ -605,13 +763,13 @@ contract KnomosisInbox is IKnomosisInbox, IKnomosisDepositInbox {
     }
 
     function _slotsOf(uint256 word) private pure returns (uint256) {
-        return (word - ((word >> SEGMENT_BITS) << SEGMENT_BITS)) * ClaimClock.SEGMENT_SLOTS;
+        return word - ((word >> SLOT_BITS) << SLOT_BITS);
     }
 
     /// @dev The word of a turn's posting, or 0 if it has none.
     function _word(uint256 turn) private view returns (uint256 word) {
         word = _postings[_place(turn)];
-        uint256 there = (word - _hashOf(word)) >> SEGMENT_BITS;
+        uint256 there = (word - _hashOf(word)) >> SLOT_BITS;
         uint256 lap = _lap(turn / ClaimClock.PERIOD_TURNS);
         if (there > lap) revert Gone();
         if (there < lap) return 0;

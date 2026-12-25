@@ -155,17 +155,6 @@ def tests : List TestCase :=
           (commitExtendedState base != commitExtendedState withBudget)
           "a differing budgets ledger must change the state root"
     }
-  , { name := "state root reflects actionCost"
-    , body := do
-        let base : Authority.ExtendedState := { base := genesisState
-                                              , nonces := Authority.NonceState.empty
-                                              , registry := Authority.KeyRegistry.empty }
-        let otherCost : Authority.ExtendedState :=
-          { base with actionCost := 2 }
-        Test.assert
-          (commitExtendedState base != commitExtendedState otherCost)
-          "a differing actionCost must change the state root"
-    }
   , { name := "top-level root reflects ammDisabled on populated states"
     , body := do
         let es0 := ExtendedState.empty

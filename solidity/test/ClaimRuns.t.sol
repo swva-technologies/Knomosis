@@ -7,6 +7,7 @@ pragma solidity 0.8.36;
 import {KnomosisClaimChain} from "src/contracts/KnomosisClaimChain.sol";
 import {IKnomosisRefuter} from "src/interfaces/IKnomosisRefuter.sol";
 import {BlobDomain} from "src/lib/BlobDomain.sol";
+import {L1Root} from "src/lib/L1Root.sol";
 import {CrossCheckFramework} from "./CrossCheck/Framework.t.sol";
 import {TestInbox} from "./utils/TestInbox.sol";
 
@@ -84,7 +85,7 @@ contract ClaimRunsTest is CrossCheckFramework {
     }
 
     uint256 internal constant BOND = 1 ether;
-    uint256 internal constant NOT_A_ROOT = 1 << 248;
+    uint256 internal constant BLANK = 1 << 248;
 
     // State of a run; a run is a call that is undone.
     RunInbox internal inbox;
@@ -142,7 +143,7 @@ contract ClaimRunsTest is CrossCheckFramework {
         vm.roll(5_000_000);
         start = vm.getBlockNumber();
         inbox = new RunInbox();
-        chain = new KnomosisClaimChain(inbox, new RunRefuter(inbox), BOND, bytes32(uint256(2)));
+        chain = new KnomosisClaimChain(inbox, new RunRefuter(inbox), BOND, bytes32(0));
         uint256 last = 0;
         for (uint256 i = 0; i < steps.length; ++i) {
             ClaimStep calldata step = steps[i];
@@ -338,9 +339,9 @@ contract ClaimRunsTest is CrossCheckFramework {
         if (place / 4096 >= of_.length) return "";
         bytes32 blob = of_[place / 4096];
         uint256 index = place % 4096;
-        // In the file 0 is no root, and a root is one more than its number.
+        // In the file 0 is blank, and any other is one more than its number.
         uint256 value = index < held[blob].length ? held[blob][index] : 0;
-        opening = abi.encodePacked(value == 0 ? NOT_A_ROOT : value - 1, blob, index, uint256(0));
+        opening = abi.encodePacked(value == 0 ? BLANK : value - 1, blob, index, uint256(0));
         vm.mockCall(
             address(0x0a),
             abi.encodePacked(blob, BlobDomain.point(index), opening),
@@ -370,7 +371,7 @@ contract ClaimRunsTest is CrossCheckFramework {
         if (c.marker != 0) {
             assertEq(
                 chain.confirmedStateRoot(c.marker - 1),
-                bytes32((c.root << 8) | 2),
+                L1Root.whole(bytes32(c.root)),
                 string.concat(where_, "root")
             );
         }

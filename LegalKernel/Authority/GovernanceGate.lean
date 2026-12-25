@@ -34,6 +34,7 @@ def Action.debits (action : Action) (signer : ActorId) : List (ResourceId × Act
   match action with
   | .transfer r sender _ _ | .withdraw r sender _ _ | .burn r sender _ => [(r, sender)]
   | .topUpActionBudget _ _ => [(0, signer)]
+  | .sellBudget _ => [(0, Bridge.gasPoolActor)]
   | .reclaimAmmReserves r _ reserveActor _ => [(r, reserveActor)]
   | .reserveSwap r toR user _ _ reserveActor => [(r, user), (toR, reserveActor)]
   | .room a => (a.payment?.map fun (r, treasury, _, _) => (r, treasury)).toList

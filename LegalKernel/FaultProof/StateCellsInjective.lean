@@ -277,7 +277,6 @@ theorem getCellValue_of_not_mem (es : ExtendedState) (t : CellTag)
   | bridgeBoldTotalLockedValue =>
     exact absurd (singleton_tags_enumerated es _ (by decide)) h
   | bridgeAmmDisabled => exact absurd (singleton_tags_enumerated es _ (by decide)) h
-  | actionCost => exact absurd (singleton_tags_enumerated es _ (by decide)) h
   | room r => exact entry (fun v hv => by simp [governanceCellTags]; exact ⟨v, hv⟩)
   | role r a => exact entry (fun v hv => by simp [governanceCellTags]; exact ⟨v, hv⟩)
   | proposal r n => exact entry (fun v hv => by simp [governanceCellTags]; exact ⟨v, hv⟩)

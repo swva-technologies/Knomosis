@@ -13,8 +13,9 @@ LegalKernel.Authority.TypedAction: what a wallet signs (Genesis Plan
 
 A signature on this ledger is over EIP-712 typed data, the one form a
 browser or hardware wallet will sign and can show.  Every kind of action
-has its own type, whose members are the action's own fields, the signer
-and the nonce, so the wallet's screen names what is being approved:
+has its own type, whose members are the action's own fields, the signer,
+the nonce and the signer's limits, so the wallet's screen names what is
+being approved:
 
 ```
 0x19 ‖ 0x01 ‖ H(domain) ‖ H(H(type string) ‖ member₁ ‖ … ‖ memberₙ)
@@ -31,7 +32,7 @@ made for one deployment says nothing to another, and there is no
 `chainId` for a wallet to compare with the network it is on.
 
 `signingInputWith_injective` is the guarantee: one signed message names
-one action, one signer, one nonce and one deployment.
+one action, one signer, one nonce, one set of limits and one deployment.
 
 This module is not part of the trusted computing base.
 -/
@@ -48,6 +49,19 @@ namespace Authority
 open LegalKernel.Bridge
 open LegalKernel.Encoding
 open LegalKernel.Governance
+
+/-! ## The signer's limits -/
+
+/-- What the signer of an action agrees to.  Past any of these the action
+    does nothing, costs nothing and leaves its nonce unused. -/
+structure Limits where
+  /-- The most budget units the action may cost. -/
+  maxCharge : UInt64 := 0xFFFFFFFFFFFFFFFF
+  /-- The last turn it may run in. -/
+  lastTurn  : Turn := 0xFFFFFFFFFFFFFFFF
+  /-- Whether it may not run in a turn holder's posting. -/
+  relayOnly : Bool := false
+  deriving Repr, DecidableEq
 
 /-! ## The typed form of each action -/
 
@@ -81,56 +95,59 @@ def effectName : Effect → String
   | .officers .. => "Officers"
   | .payout .. => "Payout"
 
-/-- The EIP-712 type of a room action.  A proposal has one type for each
-    effect, so the wallet names what is being proposed. -/
-def roomTypeString : RoomAction → String
+/-- A room action's type up to the members every type ends with.  A proposal
+    has one type for each effect, so the wallet names what is being
+    proposed. -/
+def roomTypeHead : RoomAction → String
   | .openRoom .. => "OpenRoom(uint64 room,uint64 registrar,uint64 steward,bytes charterHash,\
-      address exitAddress," ++ ruleMembers ++ ",uint64 signer,uint64 nonce)"
-  | .setRole .. => "SetRole(uint64 room,uint64 actor,bool member,uint64 signer,uint64 nonce)"
+      address exitAddress," ++ ruleMembers ++ ","
+  | .setRole .. => "SetRole(uint64 room,uint64 actor,bool member,"
   | .propose _ _ e => "Propose" ++ effectName e ++ "(uint64 room,uint64 proposal," ++
-      effectMembers e ++ ",uint64 signer,uint64 nonce)"
-  | .castVote .. => "CastVote(uint64 room,uint64 proposal,string choice,\
-      uint64 signer,uint64 nonce)"
-  | .cancelProposal .. => "CancelProposal(uint64 room,uint64 proposal,\
-      uint64 signer,uint64 nonce)"
+      effectMembers e ++ ","
+  | .castVote .. => "CastVote(uint64 room,uint64 proposal,string choice,"
+  | .cancelProposal .. => "CancelProposal(uint64 room,uint64 proposal,"
   | .enact _ _ e => "Enact" ++ effectName e ++ "(uint64 room,uint64 proposal," ++
-      effectMembers e ++ ",uint64 signer,uint64 nonce)"
+      effectMembers e ++ ","
 
-/-- The EIP-712 type of an action: its name and its members, which end
-    with the signer and the nonce.  This string is what the wallet reads
-    the names on its screen from. -/
-def typeString : Action → String
+/-- An action's type up to the members every type ends with: its name and
+    its own members. -/
+def typeHead : Action → String
   | .transfer .. => "Transfer(uint64 resource,uint64 sender,uint64 recipient,\
-      uint256 amount,uint64 signer,uint64 nonce)"
-  | .mint .. => "Mint(uint64 resource,uint64 recipient,uint256 amount,\
-      uint64 signer,uint64 nonce)"
-  | .burn .. => "Burn(uint64 resource,uint64 actor,uint256 amount,\
-      uint64 signer,uint64 nonce)"
-  | .freezeResource .. => "FreezeResource(uint64 resource,uint64 signer,uint64 nonce)"
-  | .replaceKey .. => "ReplaceKey(uint64 actor,bytes newKey,uint64 signer,uint64 nonce)"
-  | .reward .. => "Reward(uint64 resource,uint64 recipient,uint256 amount,\
-      uint64 signer,uint64 nonce)"
+      uint256 amount,"
+  | .mint .. => "Mint(uint64 resource,uint64 recipient,uint256 amount,"
+  | .burn .. => "Burn(uint64 resource,uint64 actor,uint256 amount,"
+  | .freezeResource .. => "FreezeResource(uint64 resource,"
+  | .replaceKey .. => "ReplaceKey(uint64 actor,bytes newKey,"
+  | .reward .. => "Reward(uint64 resource,uint64 recipient,uint256 amount,"
   | .distributeOthers .. => "DistributeOthers(uint64 resource,uint64 excluded,\
-      uint256 amount,uint64 signer,uint64 nonce)"
+      uint256 amount,"
   | .proportionalDilute .. => "ProportionalDilute(uint64 resource,uint64 excluded,\
-      uint256 amount,uint64 signer,uint64 nonce)"
-  | .registerIdentity .. => "RegisterIdentity(uint64 actor,bytes key,\
-      uint64 signer,uint64 nonce)"
+      uint256 amount,"
+  | .registerIdentity .. => "RegisterIdentity(uint64 actor,bytes key,"
   | .deposit .. => "Deposit(uint64 resource,uint64 recipient,uint256 amount,\
-      uint64 depositId,uint64 signer,uint64 nonce)"
+      uint64 depositId,"
   | .withdraw .. => "Withdraw(uint64 resource,uint64 sender,uint256 amount,\
-      address recipientL1,uint64 signer,uint64 nonce)"
-  | .declareLocalPolicy .. => "DeclareLocalPolicy(bytes policy,uint64 signer,uint64 nonce)"
-  | .revokeLocalPolicy => "RevokeLocalPolicy(uint64 signer,uint64 nonce)"
+      address recipientL1,"
+  | .declareLocalPolicy .. => "DeclareLocalPolicy(bytes policy,"
+  | .revokeLocalPolicy => "RevokeLocalPolicy("
   | .depositWithFee .. => "DepositWithFee(uint64 recipient,uint256 userAmount,\
-      uint256 poolAmount,uint64 depositId,uint256 seedAmount,uint64 signer,uint64 nonce)"
-  | .topUpActionBudget .. => "TopUpActionBudget(uint64 recipient,uint64 units,\
-      uint64 signer,uint64 nonce)"
+      uint256 poolAmount,uint64 depositId,uint256 seedAmount,"
+  | .topUpActionBudget .. => "TopUpActionBudget(uint64 recipient,uint64 units,"
   | .reclaimAmmReserves .. => "ReclaimAmmReserves(uint64 resource,uint256 amount,\
-      uint64 reserveActor,uint64 poolActor,uint64 signer,uint64 nonce)"
+      uint64 reserveActor,uint64 poolActor,"
   | .reserveSwap .. => "ReserveSwap(uint64 fromResource,uint64 toResource,uint64 actor,\
-      uint256 amountIn,uint256 minAmountOut,uint64 reserveActor,uint64 signer,uint64 nonce)"
-  | .room a => roomTypeString a
+      uint256 amountIn,uint256 minAmountOut,uint64 reserveActor,"
+  | .room a => roomTypeHead a
+  | .sellBudget .. => "SellBudget(uint64 units,"
+
+/-- The members every type ends with. -/
+def signedMembers : String :=
+  "uint64 signer,uint64 nonce,uint64 maxCharge,uint64 lastTurn,bool relayOnly)"
+
+/-- The EIP-712 type of an action: its name, its own members and those that
+    every type ends with.  This string is what the wallet reads the names on
+    its screen from. -/
+def typeString (action : Action) : String := typeHead action ++ signedMembers
 
 /-- A rule's members. -/
 def ruleFields (r : VoteRule) : List TypedField :=
@@ -180,10 +197,13 @@ def typedFields : Action → List TypedField
   | .reserveSwap f t user i m reserve =>
       [.word f.toNat, .word t.toNat, .word user.toNat, .word i, .word m, .word reserve.toNat]
   | .room a => roomTypedFields a
+  | .sellBudget units => [.word units]
 
 /-- Every member of the struct that is signed. -/
-def signedFields (action : Action) (signer : ActorId) (nonce : Nonce) : List TypedField :=
-  typedFields action ++ [.word signer.toNat, .word nonce]
+def signedFields (action : Action) (signer : ActorId) (nonce : Nonce) (limits : Limits) :
+    List TypedField :=
+  typedFields action ++ [.word signer.toNat, .word nonce, .word limits.maxCharge.toNat,
+    .word limits.lastTurn.toNat, .word limits.relayOnly.toNat]
 
 /-! ## The signed message -/
 
@@ -194,8 +214,8 @@ def encodeFields (H : ByteArray → ByteArray) : List TypedField → ByteArray
 
 /-- What the struct hash is taken over. -/
 def structPreimage (H : ByteArray → ByteArray) (action : Action) (signer : ActorId)
-    (nonce : Nonce) : ByteArray :=
-  H (typeString action).toUTF8 ++ encodeFields H (signedFields action signer nonce)
+    (nonce : Nonce) (limits : Limits) : ByteArray :=
+  H (typeString action).toUTF8 ++ encodeFields H (signedFields action signer nonce limits)
 
 /-- What the domain separator is taken over. -/
 def domainPreimage (H : ByteArray → ByteArray) (deploymentId : ByteArray) : ByteArray :=
@@ -206,11 +226,12 @@ def domainPreimage (H : ByteArray → ByteArray) (deploymentId : ByteArray) : By
     the L1 hash it once more before the elliptic-curve step, as `Verify`
     does. -/
 def signingInputWith (H : ByteArray → ByteArray) (action : Action) (signer : ActorId)
-    (nonce : Nonce) (deploymentId : ByteArray) : SigningInput :=
-  eip712Prefix ++ H (domainPreimage H deploymentId) ++ H (structPreimage H action signer nonce)
+    (nonce : Nonce) (limits : Limits) (deploymentId : ByteArray) : SigningInput :=
+  eip712Prefix ++ H (domainPreimage H deploymentId) ++
+    H (structPreimage H action signer nonce limits)
 
 /-- The message a signature on this ledger is over. -/
-def signingInput : Action → ActorId → Nonce → ByteArray → SigningInput :=
+def signingInput : Action → ActorId → Nonce → Limits → ByteArray → SigningInput :=
   signingInputWith Runtime.hashBytes
 
 /-! ## One message, one action -/
@@ -223,15 +244,15 @@ def fieldBlobs : List TypedField → List ByteArray
 
 /-- Everything `signingInputWith` hashes for one message. -/
 def signingPreimages (H : ByteArray → ByteArray) (action : Action) (signer : ActorId)
-    (nonce : Nonce) (deploymentId : ByteArray) : List ByteArray :=
-  domainPreimage H deploymentId :: deploymentId :: structPreimage H action signer nonce ::
-    (typeString action).toUTF8 :: fieldBlobs (signedFields action signer nonce)
+    (nonce : Nonce) (limits : Limits) (deploymentId : ByteArray) : List ByteArray :=
+  domainPreimage H deploymentId :: deploymentId :: structPreimage H action signer nonce limits ::
+    (typeString action).toUTF8 :: fieldBlobs (signedFields action signer nonce limits)
 
 variable {H : ByteArray → ByteArray}
 
 /-- The message is always 66 bytes: the prefix and two hashes. -/
 @[api] theorem signingInputWith_size (hH : Hash32 H) (a : Action) (s : ActorId) (n : Nonce)
-    (d : ByteArray) : (signingInputWith H a s n d).size = 66 := by
+    (l : Limits) (d : ByteArray) : (signingInputWith H a s n l d).size = 66 := by
   simp only [signingInputWith, ByteArray.size_append, hH _]
   rfl
 
@@ -267,6 +288,27 @@ theorem id_inj {m n : UInt64} (h : encodeUint256BE m.toNat = encodeUint256BE n.t
     m = n :=
   UInt64.toNat_inj.mp (encodeUint256BE_injective_uint64 _ _ m.toNat_lt n.toNat_lt h)
 
+/-- The same for a yes or no. -/
+theorem bool_inj {a b : Bool} (h : encodeUint256BE a.toNat = encodeUint256BE b.toNat) : a = b := by
+  have := word_inj (Nat.lt_of_lt_of_le a.toNat_lt (by decide))
+    (Nat.lt_of_lt_of_le b.toNat_lt (by decide)) h
+  cases a <;> cases b <;> first | rfl | cases this
+
+/-- The words of a nonce and of the signer's limits name them. -/
+private theorem limits_inj {n₁ n₂ : Nonce} {l₁ l₂ : Limits} (hn₁ : n₁ < 256 ^ 8) (hn₂ : n₂ < 256 ^ 8)
+    (h : encodeUint256BE n₁ = encodeUint256BE n₂ ∧
+      encodeUint256BE l₁.maxCharge.toNat = encodeUint256BE l₂.maxCharge.toNat ∧
+      encodeUint256BE l₁.lastTurn.toNat = encodeUint256BE l₂.lastTurn.toNat ∧
+      encodeUint256BE l₁.relayOnly.toNat = encodeUint256BE l₂.relayOnly.toNat) :
+    n₁ = n₂ ∧ l₁ = l₂ := by
+  obtain ⟨charge₁, turn₁, relay₁⟩ := l₁
+  obtain ⟨charge₂, turn₂, relay₂⟩ := l₂
+  obtain ⟨hn, hc, ht, hr⟩ := h
+  cases id_inj hc
+  cases id_inj ht
+  cases bool_inj hr
+  exact ⟨short_inj hn₁ hn₂ hn, rfl⟩
+
 /-- A voter's word names the choice. -/
 private theorem choiceText_inj {a b : Choice} (h : (choiceText a).toUTF8 = (choiceText b).toUTF8) :
     a = b := by
@@ -275,26 +317,22 @@ private theorem choiceText_inj {a b : Choice} (h : (choiceText a).toUTF8 = (choi
 
 attribute [local irreducible] encodeUint256BE UInt64.toNat in
 /-- Two signed room actions of one type with one list of words are one
-    action, by one signer, at one nonce.  Strategy: the type string fixes
+    action, by one signer, at one nonce, under one set of limits.  Strategy: the type string fixes
     the kind and the effect's kind, so the members line up; peel them off
     one at a time. -/
 private theorem roomSignedFields_inj (hH : Hash32 H) {a b : RoomAction} {s₁ s₂ : ActorId}
-    {n₁ n₂ : Nonce} (ha : RoomAction.fieldsBounded a) (hb : RoomAction.fieldsBounded b)
-    (hn₁ : n₁ < 256 ^ 8) (hn₂ : n₂ < 256 ^ 8) (hstr : roomTypeString a = roomTypeString b)
-    (hcf : ∀ x ∈ fieldBlobs (signedFields (.room a) s₁ n₁),
-      ∀ y ∈ fieldBlobs (signedFields (.room b) s₂ n₂), H x = H y → x = y)
-    (h : encodeFields H (signedFields (.room a) s₁ n₁)
-      = encodeFields H (signedFields (.room b) s₂ n₂)) : a = b ∧ s₁ = s₂ ∧ n₁ = n₂ := by
+    {n₁ n₂ : Nonce} {l₁ l₂ : Limits} (ha : RoomAction.fieldsBounded a) (hb : RoomAction.fieldsBounded b)
+    (hn₁ : n₁ < 256 ^ 8) (hn₂ : n₂ < 256 ^ 8) (hstr : roomTypeHead a = roomTypeHead b)
+    (hcf : ∀ x ∈ fieldBlobs (signedFields (.room a) s₁ n₁ l₁),
+      ∀ y ∈ fieldBlobs (signedFields (.room b) s₂ n₂ l₂), H x = H y → x = y)
+    (h : encodeFields H (signedFields (.room a) s₁ n₁ l₁)
+      = encodeFields H (signedFields (.room b) s₂ n₂ l₂)) : a = b ∧ s₁ = s₂ ∧ n₁ = n₂ ∧ l₁ = l₂ := by
   have addr {x y : EthAddress} (h : encodeUint256BE x.val = encodeUint256BE y.val) : x = y :=
     Fin.ext (word_inj (Nat.lt_trans x.isLt (by decide)) (Nat.lt_trans y.isLt (by decide)) h)
-  have bool {x y : Bool} (h : encodeUint256BE x.toNat = encodeUint256BE y.toNat) : x = y := by
-    have := word_inj (Nat.lt_of_lt_of_le x.toNat_lt (by decide))
-      (Nat.lt_of_lt_of_le y.toNat_lt (by decide)) h
-    cases x <;> cases y <;> first | rfl | cases this
   cases a <;> cases b <;> (try rename Effect => e₁; cases e₁) <;>
     (try rename Effect => e₂; cases e₂) <;> (repeat (rename VoteRule => r; cases r)) <;>
     first
-    | (exfalso; simp [roomTypeString, effectName, effectMembers, ruleMembers] at hstr; done)
+    | (exfalso; simp [roomTypeHead, effectName, effectMembers, ruleMembers] at hstr; done)
     | skip
   all_goals
     replace h := encodeFields_inj hH _ _ (by rfl) h
@@ -307,46 +345,46 @@ private theorem roomSignedFields_inj (hH : Hash32 H) {a b : RoomAction} {s₁ s�
   all_goals repeat first
     | cases id_inj h.1; replace h := h.2
     | cases addr h.1; replace h := h.2
-    | cases bool h.1; replace h := h.2
+    | cases bool_inj h.1; replace h := h.2
     | cases word_inj ha hb h.1; replace h := h.2
     | cases choiceText_inj (hcf h.1); replace h := h.2
     | cases hcf h.1; replace h := h.2
   all_goals
-    cases short_inj hn₁ hn₂ h
-    exact ⟨rfl, rfl, rfl⟩
+    obtain ⟨rfl, rfl⟩ := limits_inj hn₁ hn₂ h
+    exact ⟨rfl, rfl, rfl, rfl⟩
 
 /-- The type string names the kind: two actions of one type have the same
     constructor. -/
-theorem ctorIdx_eq_of_typeString (a₁ a₂ : Action) (h : typeString a₁ = typeString a₂) :
+theorem ctorIdx_eq_of_typeHead (a₁ a₂ : Action) (h : typeHead a₁ = typeHead a₂) :
     a₁.ctorIdx = a₂.ctorIdx := by
-  have room (a : RoomAction) : ∀ b, typeString (.room a) = typeString b →
+  have room (a : RoomAction) : ∀ b, typeHead (.room a) = typeHead b →
       b.ctorIdx = (Action.room a).ctorIdx := by
     intro b h
     cases b <;> first
       | rfl
       | (exfalso; cases a <;> (try rename Effect => e; cases e) <;>
-          simp [typeString, roomTypeString, effectName, effectMembers, ruleMembers] at h)
+          simp [typeHead, roomTypeHead, effectName, effectMembers, ruleMembers] at h)
   cases a₁ <;> cases a₂ <;> first
     | rfl
     | exact room _ _ h.symm
     | exact (room _ _ h).symm
-    | simp [typeString] at h
+    | simp [typeHead] at h
 
 attribute [local irreducible] encodeUint256BE UInt64.toNat in
 /-- **One signed message names one action, by one signer, at one nonce,
-    in one deployment.**  So what the wallet shows is what the ledger
+    under one set of limits, in one deployment.**  So what the wallet shows is what the ledger
     runs, and a signature cannot be used for anything else or anywhere
     else.  The bounds are the ones admission checks: a number past its
     width would be cut. -/
 @[headline "E-A" "One signed message names one action"]
 theorem signingInputWith_injective (hH : Hash32 H) (a₁ a₂ : Action) (s₁ s₂ : ActorId)
-    (n₁ n₂ : Nonce) (d₁ d₂ : ByteArray)
+    (n₁ n₂ : Nonce) (l₁ l₂ : Limits) (d₁ d₂ : ByteArray)
     (ha₁ : Action.fieldsBounded a₁) (ha₂ : Action.fieldsBounded a₂)
     (hn₁ : n₁ < 256 ^ 8) (hn₂ : n₂ < 256 ^ 8)
     (hcf : CollisionFreeOn
-      (signingPreimages H a₁ s₁ n₁ d₁ ++ signingPreimages H a₂ s₂ n₂ d₂) H)
-    (h : signingInputWith H a₁ s₁ n₁ d₁ = signingInputWith H a₂ s₂ n₂ d₂) :
-    a₁ = a₂ ∧ s₁ = s₂ ∧ n₁ = n₂ ∧ d₁ = d₂ := by
+      (signingPreimages H a₁ s₁ n₁ l₁ d₁ ++ signingPreimages H a₂ s₂ n₂ l₂ d₂) H)
+    (h : signingInputWith H a₁ s₁ n₁ l₁ d₁ = signingInputWith H a₂ s₂ n₂ l₂ d₂) :
+    a₁ = a₂ ∧ s₁ = s₂ ∧ n₁ = n₂ ∧ l₁ = l₂ ∧ d₁ = d₂ := by
   obtain ⟨hleft, hstruct⟩ := byteArray_append_inj_of_size_left _ _ _ _ h
     (by simp only [ByteArray.size_append, hH _])
   obtain ⟨_, hdomain⟩ := byteArray_append_inj_of_size_left _ _ _ _ hleft rfl
@@ -357,9 +395,10 @@ theorem signingInputWith_injective (hH : Hash32 H) (a₁ a₂ : Action) (s₁ s�
   -- The kind: the struct's first word is its type.
   have hpre := hcf.apply (by simp [signingPreimages]) (by simp [signingPreimages]) hstruct
   obtain ⟨htype, hfields⟩ := byteArray_append_inj_of_size_left _ _ _ _ hpre (by rw [hH, hH])
-  have hstr := String.toByteArray_inj.mp
+  have hstr : typeString a₁ = typeString a₂ := String.toByteArray_inj.mp
     (hcf.apply (by simp [signingPreimages]) (by simp [signingPreimages]) htype)
-  have hctor := ctorIdx_eq_of_typeString a₁ a₂ hstr
+  replace hstr : typeHead a₁ = typeHead a₂ := (String.append_left_inj _).mp hstr
+  have hctor := ctorIdx_eq_of_typeHead a₁ a₂ hstr
   clear h hleft hdomain hdom hsalt hstruct hpre htype
   subst hd
   have hsum : ∀ {m n : Nat}, m + n < 256 ^ 32 → m < 256 ^ 32 ∧ n < 256 ^ 32 :=
@@ -370,10 +409,10 @@ theorem signingInputWith_injective (hH : Hash32 H) (a₁ a₂ : Action) (s₁ s�
     | (exfalso; simp [Action.ctorIdx] at hctor; done)
     | skip
   case room.room a b =>
-    obtain ⟨rfl, rfl, rfl⟩ := roomSignedFields_inj hH ha₁ ha₂ hn₁ hn₂ hstr (fun x hx y hy =>
+    obtain ⟨rfl, rfl, rfl, rfl⟩ := roomSignedFields_inj hH ha₁ ha₂ hn₁ hn₂ hstr (fun x hx y hy =>
       hcf.apply (List.mem_append_left _ (List.mem_append_right [_, _, _, _] hx))
         (List.mem_append_right _ (List.mem_append_right [_, _, _, _] hy))) hfields
-    exact ⟨rfl, rfl, rfl, rfl⟩
+    exact ⟨rfl, rfl, rfl, rfl, rfl⟩
   clear hstr
   all_goals
     replace hfields := encodeFields_inj hH _ _ (by rfl) hfields
@@ -386,26 +425,26 @@ theorem signingInputWith_injective (hH : Hash32 H) (a₁ a₂ : Action) (s₁ s�
     obtain ⟨hto, hu, hp, hd, he, hs, hn⟩ := hfields
     cases id_inj hto; cases word_inj (hsum hu₁).1 (hsum hu₂).1 hu
     cases word_inj (hsum hu₁).2 (hsum hu₂).2 hp; cases short_inj hd₁ hd₂ hd
-    cases word_inj he₁ he₂ he; cases id_inj hs; cases short_inj hn₁ hn₂ hn
-    exact ⟨rfl, rfl, rfl, rfl⟩
+    cases word_inj he₁ he₂ he; cases id_inj hs; obtain ⟨rfl, rfl⟩ := limits_inj hn₁ hn₂ hn
+    exact ⟨rfl, rfl, rfl, rfl, rfl⟩
   case withdraw.withdraw =>
     obtain ⟨hr, hf, ha, hl, hs, hn⟩ := hfields
     cases id_inj hr; cases id_inj hf; cases word_inj ha₁.2.2 ha₂.2.2 ha
     cases Fin.ext (word_inj (Nat.lt_trans (Fin.isLt _) (by decide))
       (Nat.lt_trans (Fin.isLt _) (by decide)) hl)
-    cases id_inj hs; cases short_inj hn₁ hn₂ hn
-    exact ⟨rfl, rfl, rfl, rfl⟩
+    cases id_inj hs; obtain ⟨rfl, rfl⟩ := limits_inj hn₁ hn₂ hn
+    exact ⟨rfl, rfl, rfl, rfl, rfl⟩
   case declareLocalPolicy.declareLocalPolicy =>
     obtain ⟨hp, hs, hn⟩ := hfields
     have hbytes := hcf.apply (by simp [signingPreimages, signedFields, typedFields, fieldBlobs])
       (by simp [signingPreimages, signedFields, typedFields, fieldBlobs]) hp
     cases localPolicy_encode_injective _ _ ha₁ ha₂
       (congrArg (·.data.toList) hbytes)
-    cases id_inj hs; cases short_inj hn₁ hn₂ hn
-    exact ⟨rfl, rfl, rfl, rfl⟩
+    cases id_inj hs; obtain ⟨rfl, rfl⟩ := limits_inj hn₁ hn₂ hn
+    exact ⟨rfl, rfl, rfl, rfl, rfl⟩
   case revokeLocalPolicy.revokeLocalPolicy =>
-    cases id_inj hfields.1; cases short_inj hn₁ hn₂ hfields.2
-    exact ⟨rfl, rfl, rfl, rfl⟩
+    cases id_inj hfields.1; obtain ⟨rfl, rfl⟩ := limits_inj hn₁ hn₂ hfields.2
+    exact ⟨rfl, rfl, rfl, rfl, rfl⟩
   all_goals repeat first
     | cases id_inj hfields.1; replace hfields := hfields.2
     | cases word_inj (by simp only [ha₁]) (by simp only [ha₂]) hfields.1
@@ -416,8 +455,8 @@ theorem signingInputWith_injective (hH : Hash32 H) (a₁ a₂ : Action) (s₁ s�
         (by simp [signingPreimages, signedFields, typedFields, fieldBlobs]) hfields.1
       replace hfields := hfields.2
   all_goals
-    cases short_inj hn₁ hn₂ hfields
-    exact ⟨rfl, rfl, rfl, rfl⟩
+    obtain ⟨rfl, rfl⟩ := limits_inj hn₁ hn₂ hfields
+    exact ⟨rfl, rfl, rfl, rfl, rfl⟩
 
 end Authority
 end LegalKernel

@@ -53,7 +53,7 @@ namespace EventCbe
 
 /-- The frozen `Event` tag-space CEILING (mirrors the Rust
     `event_type::KNOWN_EVENT_TAG_COUNT`), retired tags included. -/
-def knownTagCount : Nat := 31
+def knownTagCount : Nat := 33
 
 /-- Encode an `Event` with Lean's canonical `Event.encode` and return
     the `0x`-prefixed lowercase hex of the byte stream — the
@@ -77,7 +77,6 @@ def eventKind : Event → String
   | .localPolicyRevoked ..         => "localPolicyRevoked"
   | .depositWithFeeCredited ..     => "depositWithFeeCredited"
   | .actionBudgetTopUp ..          => "actionBudgetTopUp"
-  | .gasPoolClaim ..               => "gasPoolClaim"
   | .budgetConsumed ..             => "budgetConsumed"
   | .ammReservesReclaimed ..       => "ammReservesReclaimed"
   | .reserveSwapExecuted ..        => "reserveSwapExecuted"
@@ -88,6 +87,8 @@ def eventKind : Event → String
   | .room _ (.castVote ..)         => "voteCast"
   | .room _ (.cancelProposal ..)   => "proposalCancelled"
   | .room _ (.enact ..)            => "proposalEnacted"
+  | .posterPaid ..                 => "posterPaid"
+  | .budgetSold ..                 => "budgetSold"
 
 /-- A non-zero 20-byte `EthAddress` for the `withdrawalRequested`
     entry. -/
@@ -121,7 +122,6 @@ def canonicalEvents : List Event :=
   , .localPolicyRevoked 9
   , .depositWithFeeCredited 7 900 100 50 12
   , .actionBudgetTopUp 9 7 10 10000000000
-  , .gasPoolClaim 0 2 250
   , .budgetConsumed 42 1
   -- Tag 21 (`ammSwapExecuted`) is RETIRED — the fixture carries no
   -- vector for it, and the Rust sweep names the hole explicitly.
@@ -129,14 +129,15 @@ def canonicalEvents : List Event :=
   , .reserveSwapExecuted 0 1 7 500 480 3
   , .reserveSeeded 0 400 3 42 ]
   ++ Governance.Laws.sampleRoomActions.map (.room 9)
+  ++ [ .posterPaid 8 3, .budgetSold 7 3 3000000000 ]
 
-/-- The gas-pool-family edge-value events (tags 16..20),
+/-- The gas-pool-family edge-value events,
     exercising the Rust head peek across field magnitudes. -/
 def gasPoolEdgeEvents : List Event :=
   [ .depositWithFeeCredited 0 0 0 0 0
   , .actionBudgetTopUp 0 0 0 0
-  , .gasPoolClaim 0 0 0
-  , .gasPoolClaim 18446744073709551615 18446744073709551615 18446744073709551615
+  , .budgetSold 0 0 0
+  , .budgetSold 18446744073709551615 18446744073709551615 18446744073709551615
   , .budgetConsumed 0 0 ]
 
 /-- The fixture entries: at least one vector per live tag,
@@ -182,24 +183,19 @@ def jsonShapePreserving : TestCase := {
     assertEq entries.length occ "expectedCbe occurrences"
 }
 
-/-- Non-circular ground-truth pin: `gasPoolClaim 0 2 250` encodes to
-    the exact 60-byte hex below (tag-18 head + two uint heads + one
-    amount head), independent of the encoder under test. -/
-def gasPoolClaimGroundTruth : TestCase := {
-  name := "GP.6.3: gasPoolClaim canonical hex pinned to ground truth"
+/-- Non-circular ground-truth pin: the exact 60 bytes of
+    `budgetSold 7 3 250`, spelled out by hand. -/
+def budgetSoldGroundTruth : TestCase := {
+  name := "GP.6.3: budgetSold canonical hex pinned to ground truth"
   body := do
-    let hex := encodeEventHex (Event.gasPoolClaim 0 2 250)
-    -- Spell the 60-byte stream explicitly: tag 18, r 0, sequencer 2 as
-    -- 9-byte uint heads (0x00 ‖ 8-byte LE), then amount 250 as a
-    -- 33-byte amount head (0x06 ‖ 32-byte LE).
     let want :=
       "0x" ++
-      "001200000000000000" ++   -- tag = 18 (0x12)
-      "000000000000000000" ++   -- r = 0
-      "000200000000000000" ++   -- sequencer = 2
+      "002000000000000000" ++   -- tag = 32 (0x20)
+      "000700000000000000" ++   -- seller = 7
+      "000300000000000000" ++   -- units = 3
       "06fa" ++                 -- amount = 250 (0xfa), amount tag
       "00000000000000000000000000000000000000000000000000000000000000"
-    assertEq want hex "gasPoolClaim ground-truth hex"
+    assertEq want (encodeEventHex (Event.budgetSold 7 3 250)) "budgetSold ground-truth hex"
 }
 
 /-- Write (or verify) the fixture file under
@@ -214,7 +210,7 @@ def writeFixtureFile : TestCase := {
 def tests : List TestCase :=
   [ canonicalCoversAllTags
   , jsonShapePreserving
-  , gasPoolClaimGroundTruth
+  , budgetSoldGroundTruth
   , writeFixtureFile ]
 
 end EventCbe

@@ -68,8 +68,7 @@ pub enum StateError {
 #[derive(Debug)]
 pub struct AppState {
     /// The validated gateway configuration.  Handlers read deployment
-    /// parameters (the deployment id, the action cost, …) from
-    /// here as the endpoints that need them land.
+    /// parameters such as the deployment id from here.
     pub config: Config,
     /// What the reads and the events are answered from, present iff
     /// `--indexer-db` was configured.  When `None`, they answer `503`.

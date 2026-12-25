@@ -147,18 +147,9 @@ inductive Event
       Frozen index 17. -/
   | actionBudgetTopUp      (recipient signer : ActorId) (units : Nat)
                             (amount : Amount)
-  /-- The gas pool was drained by `amount` units of `resource` to
-      `sequencerActor` (Workstream GP §15E v1.0).  `extractEvents`
-      emits it, after the two `balanceChanged` events, for every
-      `transfer` from `Bridge.gasPoolActor` to `Bridge.sequencerActor`
-      that moved a positive amount (the drain `gasPoolPolicy` permits);
-      the indexer's pool view drains on it.  Frozen index 18. -/
-  | gasPoolClaim          (resource : ResourceId) (sequencer : ActorId)
-                            (amount : Amount)
   /-- `actor` was charged `amount` units of action budget for an action
-      it signed.  Every successful action of a signer other than the
-      bridge emits it, so an indexer's budget view is what was bought
-      minus what was charged.  Frozen index 20. -/
+      it signed.  An actor's budget is what was bought for it and paid to
+      it, minus what it was charged and what it sold.  Frozen index 20. -/
   | budgetConsumed         (actor : ActorId) (amount : Nat)
   /-- An `Action.reclaimAmmReserves` was applied (Workstream
       GP.11.10): the disabled AMM's frozen L2 reserve balance at
@@ -204,6 +195,12 @@ inductive Event
       one for each kind of room action: opened, role set, proposed,
       voted, cancelled, enacted. -/
   | room                   (signer : ActorId) (action : Governance.RoomAction)
+  /-- `poster`, who posted the turn this action stands in, was paid
+      `units` of action budget for it.  Frozen index 31. -/
+  | posterPaid             (poster : ActorId) (units : Nat)
+  /-- `seller` gave up `units` of its action budget, and the gas pool paid
+      it `amount` wei for them.  Frozen index 32. -/
+  | budgetSold             (seller : ActorId) (units : Nat) (amount : Amount)
   deriving Repr, DecidableEq
 
 /-! ## §8.9.1.bis Event constructor-index projection (AR.6)
@@ -236,7 +233,7 @@ above):
   15 — RETIRED (`faultProofGameSettled`; never reuse)
   16 — `depositWithFeeCredited`  (Workstream GP §15E v1.0)
   17 — `actionBudgetTopUp`       (Workstream GP §15E v1.0)
-  18 — `gasPoolClaim`            (Workstream GP §15E v1.0)
+  18 — RETIRED (`gasPoolClaim`; never reuse)
   19 — RETIRED (`delegatedActionBudgetTopUp`; never reuse)
   20 — `budgetConsumed`          (Workstream GP / GP.6.4)
   21 — RETIRED (`ammSwapExecuted`; the excised L1-AMM mirror — never reuse)
@@ -244,6 +241,8 @@ above):
   23 — `reserveSwapExecuted`     (Workstream SB)
   24 — `reserveSeeded`           (Workstream SB)
   25 to 30 — `room`: opened, role set, proposed, voted, cancelled, enacted
+  31 — `posterPaid`
+  32 — `budgetSold`
 
 The regression-tier pins live in `LegalKernel/Test/Events/Types.lean`. -/
 
@@ -263,12 +262,13 @@ def Event.tag : Event → Nat
   | .localPolicyRevoked   _           => 12
   | .depositWithFeeCredited _ _ _ _ _ => 16
   | .actionBudgetTopUp    _ _ _ _     => 17
-  | .gasPoolClaim         _ _ _       => 18
   | .budgetConsumed       _ _         => 20
   | .ammReservesReclaimed _ _ _ _    => 22
   | .reserveSwapExecuted  _ _ _ _ _ _ => 23
   | .reserveSeeded        _ _ _ _    => 24
   | .room                 _ a        => a.tag - 1
+  | .posterPaid           _ _        => 31
+  | .budgetSold           _ _ _      => 32
 
 /-! ## Convenience predicates -/
 
@@ -300,7 +300,6 @@ def Event.actor : Event → Option ActorId
   | .localPolicyRevoked a         => some a
   | .depositWithFeeCredited a _ _ _ _ => some a
   | .actionBudgetTopUp a _ _ _        => some a
-  | .gasPoolClaim _ s _               => some s
   -- GP.6.4: the actor whose budget was debited.
   | .budgetConsumed a _                             => some a
   -- GP.11.10: the reserve actor whose balance was swept (indexers
@@ -313,6 +312,7 @@ def Event.actor : Event → Option ActorId
   -- Workstream SB: the reserve actor credited by the seed leg.
   | .reserveSeeded _ _ ra _                         => some ra
   | .room signer _                                  => some signer
+  | .posterPaid a _ | .budgetSold a _ _             => some a
 
 /-- The resource that this event affects, if any. -/
 def Event.resource : Event → Option ResourceId
@@ -322,7 +322,7 @@ def Event.resource : Event → Option ResourceId
   | .depositCredited r _ _ _       => some r
   | .depositWithFeeCredited _ _ _ _ _ => some 0
   | .actionBudgetTopUp _ _ _ _     => some 0
-  | .gasPoolClaim r _ _            => some r
+  | .budgetSold _ _ _              => some 0
   | .ammReservesReclaimed r _ _ _  => some r
   | .reserveSeeded r _ _ _         => some r
   | _                              => none

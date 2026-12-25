@@ -52,7 +52,7 @@ def transferAction : SignedAction :=
   { action := .transfer 1 1 2 30
   , signer := 1
   , nonce  := 0
-  , sig    := ⟨Array.replicate wireSignatureSize 0xAA⟩ }
+  , sig    := ⟨Array.replicate wireSignatureSize 0xAA⟩, limits := {} }
 
 /-- `bootstrap` of an empty log returns the fresh runtime state. -/
 def bootstrapEmpty : TestCase := {
@@ -93,8 +93,8 @@ def processInadmissible : TestCase := {
       let present ← path.pathExists
       if present then
         throw <| IO.userError "BUG: file written despite admissibility failure"
-    | .error .budgetRejected =>
-      throw <| IO.userError "BUG: base-inadmissible action mis-reported as .budgetRejected"
+    | .error e =>
+      throw <| IO.userError s!"BUG: base-inadmissible action mis-reported as {repr e}"
 }
 
 /-- `processPure` is deterministic: equal inputs yield equal
@@ -132,8 +132,8 @@ def processPureRejection : TestCase := {
     match processPure rs transferAction with
     | .ok _ => throw <| IO.userError "BUG: accepted inadmissible action"
     | .error .notAdmissible => pure ()
-    | .error .budgetRejected =>
-      throw <| IO.userError "BUG: base-inadmissible action mis-reported as .budgetRejected"
+    | .error e =>
+      throw <| IO.userError s!"BUG: base-inadmissible action mis-reported as {repr e}"
 }
 
 /-- Bootstrap then bootstrap again: a fresh log followed by a
@@ -367,8 +367,8 @@ def processSignedActionReadsDeploymentIdField : TestCase := {
     match (← processSignedAction rs transferAction) with
     | .ok _ => throw <| IO.userError "BUG: accepted under production Verify"
     | .error .notAdmissible => pure ()
-    | .error .budgetRejected =>
-      throw <| IO.userError "BUG: production-Verify rejection mis-reported as .budgetRejected"
+    | .error e =>
+      throw <| IO.userError s!"BUG: production-Verify rejection mis-reported as {repr e}"
 }
 
 /-- AR.2.2 regression: a non-empty `RuntimeState.deploymentId`

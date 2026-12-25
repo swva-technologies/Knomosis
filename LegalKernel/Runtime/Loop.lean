@@ -86,6 +86,9 @@ structure RuntimeState extends CommittedState where
   /-- Where the first blob of the turn's holder begins, if that is not the
       turn's first slot: behind what L1's inbox has of the turn. -/
   blobs    : Nat := 0
+  /-- What a slot costs and pays in a posting of so many slots.  Without a
+      turn to post in, nothing. -/
+  rates    : Nat → SlotRates := fun _ => {}
   /-- Filesystem path of the log file.  `processSignedAction`
       appends to this path; `bootstrap` reads from it on startup. -/
   logPath  : System.FilePath
@@ -112,13 +115,6 @@ def RuntimeState.config (rs : RuntimeState)
     (verify : PublicKey → ByteArray → Signature → Bool) : RuntimeConfig :=
   { verify, policy := rs.policy, deploymentId := rs.deploymentId }
 
-/-- How many slots an action takes: a signed one as many as its posted
-    bytes fill, and a queued one is one entry. -/
-def _root_.LegalKernel.Authority.LedgerAction.slots (st : LedgerAction) : Nat :=
-  match st.origin with
-  | .signed _ sig => slotCount (PostedAction.encode ⟨st.action, st.signer, sig⟩)
-  | .queued => 1
-
 /-- Where a submitted action goes: at the first slot nothing has used, or at
     the start of the next blob if the rest of this one is too short, or of the
     next turn. -/
@@ -131,6 +127,13 @@ def RuntimeState.placeOf (rs : RuntimeState) (st : LedgerAction) : Nat :=
     else first + (used / slotsPerBlob + 1) * slotsPerBlob
   if place + st.slots ≤ turn + Governance.slotsPerTurn then place
   else turn + Governance.slotsPerTurn
+
+/-- What an action placed at `position` is charged, as if the posting ended
+    with it (`docs/planning/slot_price_design.md` §3).  Once the turn is
+    posted it runs again at the price L1 records. -/
+def RuntimeState.termsAt (rs : RuntimeState) (position : Nat) (st : LedgerAction) : Terms :=
+  let first := max rs.blobs (position / Governance.slotsPerTurn * Governance.slotsPerTurn)
+  (rs.rates (position + st.slots - first)).terms st.slots
 
 /-- The runtime state after an action was accepted into `next` and logged
     as `entry`. -/
@@ -183,6 +186,7 @@ def processPureWith (verify : PublicKey → ByteArray → Signature → Bool)
     (d : ByteArray) (rs : RuntimeState) (st : SignedAction) :
     Except ProcessError ProcessResult :=
   let position := rs.placeOf st
+  let st := st.toLedger (rs.termsAt position st)
   match runtimeStep { rs.config verify with deploymentId := d } rs.state position st with
   | .ok newState =>
     let next := rs.toCommittedState.advance newState st

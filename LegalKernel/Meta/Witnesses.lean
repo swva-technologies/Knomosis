@@ -27,11 +27,12 @@ import LegalKernel.Bridge.RuntimeAccounting
 import LegalKernel.Bridge.WithdrawalRoot
 import LegalKernel.Runtime.LogFile
 import LegalKernel.Runtime.ReplayProtection
-import LegalKernel.Bridge.RuntimePoolDrain
+import LegalKernel.Bridge.PolicyTables
 import LegalKernel.Bridge.Inbox
 import LegalKernel.Runtime.QueuedAction
 import LegalKernel.Runtime.L1Deposits
-import LegalKernel.Runtime.ActionList
+import LegalKernel.Runtime.PosterPay
+import LegalKernel.Runtime.SignedLimits
 import LegalKernel.Runtime.ExtTransition
 import LegalKernel.Runtime.CanonicalReachable
 
@@ -93,7 +94,7 @@ def witnessKey : PublicKey := ⟨#[1]⟩
 
 /-- A signed transfer with a 65-byte signature. -/
 def sampleSigned : SignedAction :=
-  { action := sampleAction, signer := 1, nonce := 0, sig := ByteArray.mk (Array.replicate 65 7) }
+  { action := sampleAction, signer := 1, nonce := 0, sig := ByteArray.mk (Array.replicate 65 7), limits := {} }
 
 /-- The sample signed action round-trips. -/
 @[witness_for signedAction_roundtrip]
@@ -336,45 +337,51 @@ theorem chain_accounting_equation_witness : witness_type% Bridge.chain_accountin
 /-! ## Runtime traces under the binary's table
 
 The witnesses below run real runtime traces: a verifier that accepts
-every signature, the binary's table with a gas pool, and a genesis
-whose signers are registered and hold a budget, so their
-submissions are logged (`Test/Bridge/RuntimePoolDrain.lean` checks the
-step counts). -/
+every signature, the binary's table, and a genesis whose signers are
+registered and hold a budget, so their submissions are logged
+(`Test/Bridge/GasPoolCover.lean` checks what they come to). -/
 
-/-- A gas pool capped at 100 wei of ETH and 50 of BOLD per transfer. -/
-def witnessGasCfg : GasPoolConfig := { maxDrainPerActionEth := 100, maxDrainPerActionBold := 50 }
+/-- A runtime configuration under the binary's table. -/
+def binaryCfg : Runtime.RuntimeConfig :=
+  { verify := fun _ _ _ => true, policy := binaryTable.toPolicy, deploymentId := ByteArray.empty }
 
-/-- A runtime configuration under the binary's table with that pool. -/
-def binaryPoolCfg : Runtime.RuntimeConfig :=
-  { verify := fun _ _ _ => true, policy := (binaryTable (some witnessGasCfg) none).toPolicy,
-    deploymentId := ByteArray.empty }
-
-/-- The pool holds 1000 ETH; the pool, the bridge and actor `7` are
-    registered; the pool holds a budget of 10 actions. -/
+/-- Actor `7` holds 1000 wei and 10 budget units, which the pool holds the
+    ETH for; it and the bridge are registered. -/
 def witnessGenesis : ExtendedState :=
-  { base := setBalance genesisState 0 gasPoolActor 1000
+  { base := setBalance (setBalance genesisState 0 7 1000) 0 gasPoolActor (10 * weiPerBudgetUnit)
   , nonces := NonceState.empty
-  , registry := ((KeyRegistry.empty.register gasPoolActor witnessKey).register
-      bridgeActor witnessKey).register 7 witnessKey
-  , budgets := BudgetState.empty.credit gasPoolActor 10 }
+  , registry := (KeyRegistry.empty.register bridgeActor witnessKey).register 7 witnessKey
+  , budgets := BudgetState.empty.credit 7 10 }
 
-/-- Three capped pool transfers to the sequencer, and between them actor
-    `7`'s attempt to transfer the pool's balance to itself. -/
+/-- What the actions below cost: 2 units, of which actor `8`, who posts
+    them, gets 1. -/
+def witnessTerms : Terms := { charge := 2, poster := 8, pay := 1 }
+
+/-- Actor `7` sends `amount` wei to actor `8`. -/
+def witnessSend (amount : Amount) (nonce : Nonce) : LedgerAction :=
+  { action := .transfer 0 7 8 amount, signer := 7, origin := .signed nonce default witnessTerms }
+
+/-- Two transfers, a sale of budget, and between them actor `7`'s attempt to
+    take the pool's ETH without selling any. -/
 def poolWitnessLog : List (Nat × LedgerAction) :=
-  [ (0, { action := .transfer 0 gasPoolActor sequencerActor 100, signer := gasPoolActor, origin := .signed 0 default }),
-    (1, { action := .transfer 0 gasPoolActor 7 900, signer := 7, origin := .signed 0 default }),
-    (2, { action := .transfer 0 gasPoolActor sequencerActor 50, signer := gasPoolActor, origin := .signed 1 default }),
-    (3, { action := .transfer 0 gasPoolActor sequencerActor 25, signer := gasPoolActor, origin := .signed 2 default }) ]
+  [ (0, witnessSend 100 0),
+    (1, { action := .transfer 0 gasPoolActor 7 900, signer := 7
+          origin := .signed 1 default witnessTerms }),
+    (2, { action := .sellBudget 3, signer := 7, origin := .signed 1 default witnessTerms }),
+    (3, witnessSend 25 2) ]
 
-/-- The binary's table discharges both policy hypotheses, along the
-    three logged pool transfers of `poolWitnessLog`. -/
-@[witness_for Bridge.pool_drain_bounded_on_runtime_trace]
-theorem pool_drain_bounded_on_runtime_trace_witness :
-    witness_type% Bridge.pool_drain_bounded_on_runtime_trace :=
-  ⟨binaryPoolCfg, 100, 50, 0, binaryTable_pool_authorized witnessGasCfg none,
-    binaryTable_poolGuarded (some witnessGasCfg) none 0, ⟨0, witnessGenesis⟩, _,
-    Runtime.runtime_trace_reachable binaryPoolCfg ⟨0, witnessGenesis⟩ poolWitnessLog,
-    trivial⟩
+/-- The binary's table guards the pool along `poolWitnessLog`, whose
+    postings pay less than they charge. -/
+@[witness_for Bridge.pool_covers_unspent_budget]
+theorem pool_covers_unspent_budget_witness :
+    witness_type% Bridge.pool_covers_unspent_budget :=
+  ⟨binaryCfg, binaryTable_poolGuarded, ⟨0, witnessGenesis⟩, poolWitnessLog,
+    by
+      have h_all : ∀ e ∈ poolWitnessLog, e.2.terms.pay ≤ e.2.terms.charge := by decide
+      intro st h
+      obtain ⟨e, h_e, rfl⟩ := Runtime.runtimeFoldLogged_mem h
+      exact h_all e h_e,
+    by decide, trivial⟩
 
 /-- Every field of the pool genesis fits its head. -/
 theorem witnessGenesisCanonical : ExtendedState.CanonicalBounds witnessGenesis where
@@ -390,7 +397,6 @@ theorem witnessGenesisCanonical : ExtendedState.CanonicalBounds witnessGenesis w
   bs_tvlCap := by decide
   bs_totalLocked := by decide
   budget_val := BudgetState.balance_lt (by decide) (by decide)
-  cost_val := by decide
   gov_room := by decide
   gov_effect := by decide
 
@@ -408,12 +414,12 @@ theorem witnessGenesisHeadRoom : Runtime.HeadRoom ⟨0, witnessGenesis⟩ 100000
 @[witness_for Runtime.canonicalBounds_of_runtimeReachable]
 theorem canonicalBounds_of_runtimeReachable_witness :
     witness_type% Runtime.canonicalBounds_of_runtimeReachable :=
-  ⟨binaryPoolCfg, ⟨0, witnessGenesis⟩, _, witnessGenesisCanonical,
+  ⟨binaryCfg, ⟨0, witnessGenesis⟩, _, witnessGenesisCanonical,
     witnessGenesisHeadRoom.mono (by
-      have h := Runtime.runtimeFold_idx_le binaryPoolCfg ⟨0, witnessGenesis⟩ poolWitnessLog 4
+      have h := Runtime.runtimeFold_idx_le binaryCfg ⟨0, witnessGenesis⟩ poolWitnessLog 4
         (by decide) (by decide)
       omega),
-    Runtime.runtime_trace_reachable binaryPoolCfg ⟨0, witnessGenesis⟩ poolWitnessLog, trivial⟩
+    Runtime.runtime_trace_reachable binaryCfg ⟨0, witnessGenesis⟩ poolWitnessLog, trivial⟩
 
 /-- The pool genesis has well-formed cells. -/
 theorem witnessGenesisCells : StateCellsWellFormed witnessGenesis := by
@@ -424,15 +430,12 @@ theorem witnessGenesisCells : StateCellsWellFormed witnessGenesis := by
 @[witness_for Runtime.stateCellsWellFormed_of_runtimeReachable]
 theorem stateCellsWellFormed_of_runtimeReachable_witness :
     witness_type% Runtime.stateCellsWellFormed_of_runtimeReachable :=
-  ⟨binaryPoolCfg, ⟨0, witnessGenesis⟩, _, witnessGenesisCells,
-    Runtime.runtime_trace_reachable binaryPoolCfg ⟨0, witnessGenesis⟩ poolWitnessLog, trivial⟩
+  ⟨binaryCfg, ⟨0, witnessGenesis⟩, _, witnessGenesisCells,
+    Runtime.runtime_trace_reachable binaryCfg ⟨0, witnessGenesis⟩ poolWitnessLog, trivial⟩
 
-/-- A pool transfer submitted twice, then the pool's next two. -/
+/-- A transfer submitted twice, then the signer's next two. -/
 def replayWitnessLog : List (Nat × LedgerAction) :=
-  [ (0, { action := .transfer 0 gasPoolActor sequencerActor 100, signer := gasPoolActor, origin := .signed 0 default }),
-    (1, { action := .transfer 0 gasPoolActor sequencerActor 100, signer := gasPoolActor, origin := .signed 0 default }),
-    (2, { action := .transfer 0 gasPoolActor sequencerActor 50, signer := gasPoolActor, origin := .signed 1 default }),
-    (3, { action := .transfer 0 gasPoolActor sequencerActor 25, signer := gasPoolActor, origin := .signed 2 default }) ]
+  [(0, witnessSend 100 0), (1, witnessSend 100 0), (2, witnessSend 50 1), (3, witnessSend 25 2)]
 
 /-- One deposit submitted twice, the second time re-signed as a
     `depositWithFee` with the same id, then two fresh deposits. -/
@@ -445,12 +448,12 @@ def depositReplayWitnessLog : List (Nat × LedgerAction) :=
 /-- The repeated transfer, folded from `witnessGenesis`. -/
 @[witness_for Runtime.nonce_never_reused]
 theorem nonce_never_reused_witness : witness_type% Runtime.nonce_never_reused :=
-  ⟨binaryPoolCfg, ⟨0, witnessGenesis⟩, replayWitnessLog, trivial⟩
+  ⟨binaryCfg, ⟨0, witnessGenesis⟩, replayWitnessLog, trivial⟩
 
 /-- The re-signed deposit, folded from `witnessGenesis`. -/
 @[witness_for Runtime.deposit_never_reapplied]
 theorem deposit_never_reapplied_witness : witness_type% Runtime.deposit_never_reapplied :=
-  ⟨binaryPoolCfg, ⟨0, witnessGenesis⟩, depositReplayWitnessLog, trivial⟩
+  ⟨binaryCfg, ⟨0, witnessGenesis⟩, depositReplayWitnessLog, trivial⟩
 
 /-! ## DA.6a: the L1 inbox -/
 
@@ -483,19 +486,20 @@ theorem queued_acts_only_as_caller_witness : witness_type% Inbox.queued_acts_onl
 def listWitnessRules : Runtime.InboxRules := ⟨⟨1, by decide⟩, fun _ _ _ => 0, fun _ => false⟩
 
 /-- Address 20 takes a seat, somebody draws for period 2, and turn 120 gets
-    an action, a deposit and a posting. -/
+    an action, a deposit, a relayed batch and a posting. -/
 def listWitnessCalls : List Runtime.L1Call :=
-  [⟨⟨20, by decide⟩, 10, 0, .seat (.enter 0)⟩,
-    ⟨⟨9, by decide⟩, 1900, 5, .draw⟩,
-    ⟨⟨11, by decide⟩, 3530, 0, .queue .revokeLocalPolicy 200⟩,
-    ⟨⟨1, by decide⟩, 3531, 0, .deposit ⟨12, by decide⟩ 0 7 0 0⟩,
-    ⟨⟨20, by decide⟩, 3601, 0, .post 120 (List.replicate 8 [0])⟩]
+  [⟨⟨20, by decide⟩, 10, 0, 10 ^ 9, 1, .seat (.enter 0)⟩,
+    ⟨⟨9, by decide⟩, 1900, 5, 10 ^ 9, 1, .draw⟩,
+    ⟨⟨11, by decide⟩, 3530, 0, 10 ^ 9, 1, .queue .revokeLocalPolicy 200⟩,
+    ⟨⟨1, by decide⟩, 3531, 0, 10 ^ 9, 1, .deposit ⟨12, by decide⟩ 0 7 0 0⟩,
+    ⟨⟨13, by decide⟩, 3532, 0, 10 ^ 9, 1, .relay [[0]] 200⟩,
+    ⟨⟨20, by decide⟩, 3601, 0, 10 ^ 9, 1, .post 120 (List.replicate 8 [0])⟩]
 
 /-- A call after turn 120 has closed. -/
 @[witness_for Runtime.L1Inbox.order_from_l1]
 theorem order_from_l1_witness : witness_type% Runtime.L1Inbox.order_from_l1 :=
   ⟨listWitnessRules, listWitnessCalls,
-    [⟨⟨11, by decide⟩, 3655, 0, .queue .revokeLocalPolicy 200⟩], 120, by decide, trivial⟩
+    [⟨⟨11, by decide⟩, 3655, 0, 10 ^ 9, 1, .queue .revokeLocalPolicy 200⟩], 120, by decide, trivial⟩
 
 /-- The same history with its three calls of sequencers. -/
 @[witness_for Runtime.L1Inbox.entries_ignore_sequencers]
@@ -516,9 +520,31 @@ theorem queued_runs_witness : witness_type% Runtime.L1Inbox.queued_runs :=
 theorem deposit_runs_witness : witness_type% Runtime.L1Inbox.deposit_runs :=
   ⟨listWitnessRules, listWitnessCalls, 0, Nat.lt_of_lt_of_eq Nat.one_pos (Eq.symm rfl), trivial⟩
 
+/-- The relayed batch, which has one slot. -/
+@[witness_for Runtime.L1Inbox.relayed_included]
+theorem relayed_included_witness : witness_type% Runtime.L1Inbox.relayed_included :=
+  ⟨listWitnessRules, listWitnessCalls, _,
+    List.mem_of_getElem? (show (Runtime.L1Inbox.ofCalls listWitnessRules
+      listWitnessCalls).relays[0]? = some _ from rfl), 0, Nat.one_pos, trivial⟩
+
 /-- The posting. -/
 @[witness_for Runtime.L1Inbox.posted_by_holder]
 theorem posted_by_holder_witness : witness_type% Runtime.L1Inbox.posted_by_holder :=
+  ⟨listWitnessRules, listWitnessCalls, trivial⟩
+
+/-- The turn of the posting, whose slots hold no action. -/
+@[witness_for Runtime.L1Inbox.poster_pay_le_charges]
+theorem poster_pay_le_charges_witness :
+    witness_type% Runtime.L1Inbox.poster_pay_le_charges :=
+  let ⟨e, he⟩ := List.exists_mem_of_ne_nil
+    ((Runtime.L1Inbox.ofCalls listWitnessRules listWitnessCalls).turnList 120)
+    (List.ne_nil_of_length_eq_add_one (show _ = 31 + 1 from rfl))
+  ⟨listWitnessRules, listWitnessCalls, 120, e, he, trivial⟩
+
+/-- The posting and the relayed batch. -/
+@[witness_for Runtime.L1Inbox.poster_pay_le_cost_plus_margin]
+theorem poster_pay_le_cost_plus_margin_witness :
+    witness_type% Runtime.L1Inbox.poster_pay_le_cost_plus_margin :=
   ⟨listWitnessRules, listWitnessCalls, trivial⟩
 
 /-- A seat taken, one given up and one slashed, all in the period of the
@@ -530,28 +556,50 @@ theorem holder_fixed_witness : witness_type% holder_fixed :=
     by decide, [⟨2, ⟨20, by decide⟩, 2, none, false⟩], trivial⟩
 
 /-- Actor `7` revokes its policy through the inbox, with no budget. -/
-theorem queuedWitness_runs : ∃ es', Runtime.runtimeStep binaryPoolCfg
+theorem queuedWitness_runs : ∃ es', Runtime.runtimeStep binaryCfg
     { witnessGenesis with budgets := BudgetState.empty } 0
     ⟨.revokeLocalPolicy, 7, .queued⟩ = .ok es' := ⟨_, rfl⟩
 
 /-- Actor `7`, whose nonce a thief has moved. -/
 @[witness_for Runtime.queued_ignores_nonce]
 theorem queued_ignores_nonce_witness : witness_type% Runtime.queued_ignores_nonce :=
-  ⟨binaryPoolCfg, witnessGenesis, 0, .revokeLocalPolicy, 7,
+  ⟨binaryCfg, witnessGenesis, 0, .revokeLocalPolicy, 7,
     (advanceNonce witnessGenesis 7).nonces, trivial⟩
 
 /-- Actor `7`, who has no budget at all. -/
 @[witness_for Runtime.queued_needs_no_budget]
 theorem queued_needs_no_budget_witness : witness_type% Runtime.queued_needs_no_budget :=
   let ⟨es', h⟩ := queuedWitness_runs
-  ⟨binaryPoolCfg, _, es', 0, .revokeLocalPolicy, 7, h, trivial⟩
+  ⟨binaryCfg, _, es', 0, .revokeLocalPolicy, 7, h, trivial⟩
 
 /-- Actor `7`, whose key is switched off. -/
 @[witness_for Runtime.disabled_key_never_signs]
 theorem disabled_key_never_signs_witness : witness_type% Runtime.disabled_key_never_signs :=
-  ⟨binaryPoolCfg, { witnessGenesis with registry := KeyRegistry.empty.register 7 .empty }, 0,
-    { action := .revokeLocalPolicy, signer := 7, nonce := 0, sig := default }, .empty,
+  ⟨binaryCfg, { witnessGenesis with registry := KeyRegistry.empty.register 7 .empty }, 0,
+    { action := .revokeLocalPolicy, signer := 7, nonce := 0, sig := default, limits := {} }, witnessTerms, .empty,
     by decide, rfl, trivial⟩
+
+/-! ## SQ: a signer's limits -/
+
+/-- Actor `7` agrees to pay up to 3 units, up to turn 4. -/
+def limitedSend : SignedAction :=
+  { action := .transfer 0 7 8 100, signer := 7, nonce := 0, sig := default
+  , limits := { maxCharge := 3, lastTurn := 4 } }
+
+/-- It runs at 2 units, in turn 0. -/
+theorem limitedSend_runs : ∃ es', Runtime.runtimeStep binaryCfg witnessGenesis 0
+    (limitedSend.toLedger witnessTerms) = .ok es' := ⟨_, rfl⟩
+
+/-- An action inside its limits. -/
+@[witness_for Runtime.charge_le_signed_max]
+theorem charge_le_signed_max_witness : witness_type% Runtime.charge_le_signed_max :=
+  let ⟨es', h⟩ := limitedSend_runs
+  ⟨binaryCfg, witnessGenesis, es', 0, limitedSend, witnessTerms, h, trivial⟩
+
+/-- The same action at 4 units. -/
+@[witness_for Runtime.past_limits_is_noop]
+theorem past_limits_is_noop_witness : witness_type% Runtime.past_limits_is_noop :=
+  ⟨binaryCfg, witnessGenesis, 0, limitedSend, { charge := 4 }, .inl (by decide), trivial⟩
 
 /-! ## C-3: the trace-length bound on the nonce head -/
 
@@ -586,9 +634,9 @@ theorem l1WitnessRecord_accepted : Runtime.BridgeAccepts bridgedResources l1Witn
     all_goals decide
 
 /-- Actor `7` has a key and a budget, and nobody has any money. -/
-theorem l1Witness_deployment : Runtime.DepositsFromL1 binaryPoolCfg
-    (binaryTable (some witnessGasCfg) none) bridgedResources nonceWitnessGenesis :=
-  Runtime.depositsFromL1_binaryTable (some witnessGasCfg) none rfl
+theorem l1Witness_deployment : Runtime.DepositsFromL1 binaryCfg
+    binaryTable bridgedResources nonceWitnessGenesis :=
+  Runtime.depositsFromL1_binaryTable rfl
     ⟨fun k hk => by simp [nonceWitnessGenesis, ExtendedState.empty, BridgeState.empty] at hk,
       by intro r _; rfl⟩ rfl rfl rfl
 
@@ -608,13 +656,13 @@ theorem l1WitnessList_callers : Runtime.QueuedByCallers l1WitnessList := by
 @[witness_for Runtime.only_recorded_deposits_credited]
 theorem only_recorded_deposits_credited_witness :
     witness_type% Runtime.only_recorded_deposits_credited :=
-  ⟨binaryPoolCfg, _, _, _, l1WitnessRecord, l1WitnessList, l1Witness_deployment,
+  ⟨binaryCfg, _, _, _, l1WitnessRecord, l1WitnessList, l1Witness_deployment,
     l1WitnessRecord_accepted, l1WitnessList_callers, 1, ⟨0, 5000000100⟩, rfl, trivial⟩
 
 /-- The deposit that buys budget, first of the three. -/
 @[witness_for Runtime.deposit_always_applies]
 theorem deposit_always_applies_witness : witness_type% Runtime.deposit_always_applies :=
-  ⟨binaryPoolCfg, _, _, _, l1WitnessRecord, l1WitnessList, l1Witness_deployment,
+  ⟨binaryCfg, _, _, _, l1WitnessRecord, l1WitnessList, l1Witness_deployment,
     l1WitnessRecord_accepted, l1WitnessList_callers, by decide,
     l1WitnessList.take 1, l1WitnessList.drop 2, 1, 1, ⟨7, 0, 100, 5000000000, 1000000000⟩,
     rfl, rfl, by decide +kernel, trivial⟩

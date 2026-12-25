@@ -129,6 +129,17 @@ theorem continuationSlots_slot_length (n : Nat) (bs : Stream) :
     · simp [slotContentBytes]; omega
     · exact ih _ s h
 
+/-- A continuation slot begins with 0. -/
+theorem continuationSlots_zero (n : Nat) (bs : Stream) :
+    ∀ slot ∈ continuationSlots n bs, ∃ content, slot = 0 :: content := by
+  induction n generalizing bs with
+  | zero => intro _ h; cases h
+  | succ n ih =>
+    intro slot h
+    rcases List.mem_cons.mp h with rfl | h
+    · exact ⟨_, rfl⟩
+    · exact ih _ slot h
+
 /-- Every slot of an action is 124 bytes. -/
 @[api] theorem toSlots_slot_length (bs : Stream) :
     ∀ slot ∈ toSlots bs, slot.length = slotContentBytes + 1 := by
@@ -205,6 +216,11 @@ def headResult {α : Type} (c : SlotCodec α) (slots : List Stream) : Option α 
     match c.decode (claimed.flatMap (·.drop 1)) with
     | none   => none
     | some a => if toSlots (c.encode a) = claimed then some a else none
+
+/-- A slot whose first byte is 0 starts nothing. -/
+theorem headResult_zero {α : Type} (c : SlotCodec α) (content : Stream) (rest : List Stream)
+    (n : Nat) : headResult c (((0 :: content) :: rest).take n) = none := by
+  cases n <;> rfl
 
 /-- The slots of a posting from its slot `s` to the end of the blob that
     slot is in.  A posting fills its blobs one after the other, and an action

@@ -55,8 +55,7 @@ def populated : ExtendedState :=
               { resource := 1
               , recipient := LegalKernel.Bridge.EthAddress.zero
               , amount := 25, l2LogIndex := 9 } }
-  , budgets  := (∅ : BudgetState).insert 7 50
-  , actionCost  := 3 }
+  , budgets  := (∅ : BudgetState).insert 7 50 }
 
 /-- Tests. -/
 def tests : List TestCase :=
@@ -69,15 +68,15 @@ def tests : List TestCase :=
         -- layer up, reappearing at the enumeration.
         let tags := stateCellTags populated
         let kinds := tags.map (fun t => t.kindIndex)
-        -- Kinds 7/8 are the RETIRED book-mirror holes: nothing may
-        -- enumerate them, and every LIVE kind must appear.
-        for k in (List.range 15).filter (fun k => k ≠ 7 ∧ k ≠ 8) do
+        -- Kinds 7, 8 and 14 are retired: nothing may enumerate them,
+        -- and every live kind must appear.
+        for k in (List.range 14).filter (fun k => k ≠ 7 ∧ k ≠ 8) do
           if !(kinds.contains k) then
             throw <| IO.userError
               s!"cell kind {k} is NOT enumerated by stateCellTags — the SMT \
                  root would not bind it, so a dispute turning on it could \
                  not be adjudicated"
-        for k in [7, 8] do
+        for k in [7, 8, 14] do
           if kinds.contains k then
             throw <| IO.userError
               s!"RETIRED cell kind {k} must not be enumerated"

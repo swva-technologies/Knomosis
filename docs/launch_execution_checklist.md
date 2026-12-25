@@ -19,7 +19,7 @@ them.
 - Fill-in env template: `solidity/deploy.sepolia.env.example`
 - One-command wrapper: `scripts/deploy_sepolia_launch.sh`
 - Dispute and watching ops: `docs/fault_proof_runbook.md`
-- Gas-pool / claim ops: `docs/gas_pool_runbook.md`
+- Gas pool, budgets and posters' pay: `docs/gas_pool_runbook.md`
 - Readiness gates: `docs/testnet_readiness.md` §3
 
 > **The only manual inputs a launch requires** (everything else is
@@ -123,17 +123,16 @@ the manifest in the same run, or `--dry-run` to stop before broadcasting.
 - [ ] **Dispute / challenge events:** surface every `Claimed`, `BondBurned`,
       `RivalShown` and `ChainClosed` event and every dispute filing; a false
       claim nobody has refuted is an incident.
-- [ ] **BOLD circuit breaker + AMM state:** alert on any pause / disable and
-      on what the sequencer claims from the gas pool. See `docs/gas_pool_runbook.md`
-      §8 / §11.
+- [ ] **BOLD circuit breaker + AMM state:** alert on any pause / disable.
+      See `docs/gas_pool_runbook.md` §6.
 - [ ] **Gateway + indexer health:** `/readyz`, request-error rate, indexer
       cursor lag behind the L1 tip, SSE stream count vs `--sse-max-streams`.
 
 ### 4.3 Key custody + rotation
 - [ ] **Inventory** (each held separately; NOT the deployer EOA):
       `attestor`, `sequencer`, the `adjudicator` set, the
-      `gasPoolActor` / `sequencerActor`, the BOLD `circuitBreaker` +
-      `admin` (distinct), the L1 submitter, and the **AMM multisig signers**.
+      keys of sequencers' seats, the BOLD `circuitBreaker` +
+      `admin` (distinct), and the **AMM multisig signers**.
 - [ ] **Multisig hygiene:** BOLD breaker/admin and the AMM disaster-recovery
       signers are multisigs (audit-21 B.2). Collusion of `threshold` AMM
       signers must cost more than the AMM reserve value. The multisig's 7-day

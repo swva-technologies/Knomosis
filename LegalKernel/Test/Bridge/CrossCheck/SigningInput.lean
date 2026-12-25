@@ -27,8 +27,8 @@ binds, beside Foundry's own EIP-712
 `encoding.rs` writes the CBE action, the message and the signed action
 (`runtime/knomosis-action/tests/lean_encoders.rs`).  Licio builds the
 last two in TypeScript, beside viem's EIP-712.  Each rebuilds
-every row from `(kind, fieldsHex, signer, nonce, deploymentIdHex,
-sigHex)` alone.
+every row from `(kind, fieldsHex, signer, nonce, maxCharge, lastTurn, relayOnly,
+deploymentIdHex, sigHex)` alone.
 
 The message holds two digests, so only a keccak build writes the corpus
 (`writeHashDependentFixture`).
@@ -78,21 +78,26 @@ def mkRow (category : String) (st : SignedAction) (deploymentId : ByteArray) : J
     , ("kind",            .num (StepVMCoherence.actionKindByte st.action).toNat)
     , ("signer",          .num st.signer.toNat)
     , ("nonce",           .num st.nonce)
+    , ("maxCharge",       .num st.limits.maxCharge.toNat)
+    , ("lastTurn",        .num st.limits.lastTurn.toNat)
+    , ("relayOnly",       .bool st.limits.relayOnly)
     , ("deploymentIdHex", .str (hexFromBytes deploymentId))
     , ("sigHex",          .str (hexFromBytes st.sig))
     , ("fieldsHex",       .str (hexFromBytes (StepVMCoherence.actionFieldsForL1 st.action)))
     , ("typeString",      .str (Authority.typeString st.action))
     , ("cbeActionHex",    .str (hexFromBytes cbe))
     , ("signingInputHex", .str (hexFromBytes
-        (Authority.signingInput st.action st.signer st.nonce deploymentId)))
+        (Authority.signingInput st.action st.signer st.nonce st.limits deploymentId)))
     , ("signedActionHex", .str (hexFromBytes
         (ByteArray.mk (Encodable.encode (T := SignedAction) st).toArray)))
     ]
 
 /-- A hand-written row. -/
 def mkEntry (category : String) (action : Action) (signer nonce : Nat)
-    (deploymentId : ByteArray := fixtureDeploymentId) : Json :=
-  mkRow category { action, signer := UInt64.ofNat signer, nonce, sig := fixtureSig } deploymentId
+    (deploymentId : ByteArray := fixtureDeploymentId)
+    (limits : Limits := { maxCharge := 40000, lastTurn := 12 }) : Json :=
+  mkRow category { action, signer := UInt64.ofNat signer, nonce, sig := fixtureSig, limits }
+    deploymentId
 
 /-! ## Sample payloads for the opaque variants -/
 
@@ -139,6 +144,9 @@ def handWritten : List Json :=
   , mkEntry "reserveSwap:max-amounts"
       (.reserveSwap 1 0 (UInt64.ofNat maxU64) (2 ^ 200) (2 ^ 199) 3)
       maxU64 1
+  , mkEntry "transfer:no-limits" (.transfer 1 7 8 30) 7 3 (limits := {})
+  , mkEntry "transfer:relay-only" (.transfer 1 7 8 30) 7 3
+      (limits := { maxCharge := 0, lastTurn := 0, relayOnly := true })
   , mkEntry "transfer:empty-deployment-id" (.transfer 1 7 8 30) 7 3
       (deploymentId := ByteArray.empty)
   ]
@@ -163,10 +171,10 @@ def entries : List Json :=
 /-- The fixture's JSON value: header + entries. -/
 def buildFixture : Json :=
   let header : Json := .obj
-    [ ("identifier", .str "knomosis-faultproof/signing-input/v3")
+    [ ("identifier", .str "knomosis-faultproof/signing-input/v4")
     , ("count",      .num entries.length)
     , ("note",
-        .str "typeString, cbeActionHex, signingInputHex and signedActionHex are Lean's; every encoder must reproduce them from (kind, fieldsHex, signer, nonce, deploymentIdHex, sigHex) alone")
+        .str "typeString, cbeActionHex, signingInputHex and signedActionHex are Lean's; every encoder must reproduce them from (kind, fieldsHex, signer, nonce, maxCharge, lastTurn, relayOnly, deploymentIdHex, sigHex) alone")
     ]
   .obj [ ("header", header), ("entries", .arr entries) ]
 

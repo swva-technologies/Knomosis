@@ -17,7 +17,7 @@ contract StepVMRootDepositSeedProxy {
         pure
         returns (StepWrites.Cell[] memory)
     {
-        return StepWrites.deriveWriteSet(actionKind, fields, signer, 0);
+        return StepWrites.deriveWriteSet(actionKind, fields, signer, 9, 0);
     }
 
     function planBalances4(
@@ -89,26 +89,26 @@ contract StepVMRootDepositSeedTest is Test {
     function test_writeSet_is_the_three_legs_plus_records() public view {
         StepWrites.Cell[] memory cells =
             proxy.deriveWriteSet(19, _fields(RECIPIENT, 7, 3, 2), SIGNER);
-        assertEq(cells.length, 7, "seven cells");
-        assertEq(cells[0].kind, 0, "cell 0 balance");
-        assertEq(cells[0].keyA, 0, "cell 0 resource");
-        assertEq(cells[0].keyB, RECIPIENT, "cell 0 recipient");
+        assertEq(cells.length, 8, "seven cells");
         assertEq(cells[1].kind, 0, "cell 1 balance");
-        assertEq(cells[1].keyB, StepWrites.GAS_POOL_ACTOR, "cell 1 pool");
+        assertEq(cells[1].keyA, 0, "cell 1 resource");
+        assertEq(cells[1].keyB, RECIPIENT, "cell 1 recipient");
         assertEq(cells[2].kind, 0, "cell 2 balance");
-        assertEq(cells[2].keyA, 0, "cell 2 resource");
+        assertEq(cells[2].keyB, StepWrites.GAS_POOL_ACTOR, "cell 2 pool");
+        assertEq(cells[3].kind, 0, "cell 3 balance");
+        assertEq(cells[3].keyA, 0, "cell 3 resource");
         assertEq(
-            cells[2].keyB, StepWrites.AMM_RESERVE_ACTOR,
-            "cell 2 reserve"
+            cells[3].keyB, StepWrites.AMM_RESERVE_ACTOR,
+            "cell 3 reserve"
         );
-        assertEq(cells[3].kind, 4, "cell 3 bridgeConsumed");
-        assertEq(cells[3].keyA, 42, "cell 3 depositId");
-        assertEq(cells[4].kind, 1, "cell 4 nonce");
-        assertEq(cells[4].keyA, SIGNER, "cell 4 signer");
-        assertEq(cells[5].kind, 13, "cell 5 budget");
+        assertEq(cells[4].kind, 4, "cell 4 bridgeConsumed");
+        assertEq(cells[4].keyA, 42, "cell 4 depositId");
+        assertEq(cells[5].kind, 1, "cell 5 nonce");
         assertEq(cells[5].keyA, SIGNER, "cell 5 signer");
         assertEq(cells[6].kind, 13, "cell 6 budget");
-        assertEq(cells[6].keyA, RECIPIENT, "cell 6 credited actor");
+        assertEq(cells[6].keyA, SIGNER, "cell 6 signer");
+        assertEq(cells[7].kind, 13, "cell 7 budget");
+        assertEq(cells[7].keyA, RECIPIENT, "cell 7 credited actor");
     }
 
     /// @notice One byte short of the layout is refused.

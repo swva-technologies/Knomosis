@@ -58,8 +58,6 @@ def tests : List TestCase :=
           "bridgeAmmDisabled"
         assertEq (expected := 13) (actual := (CellTag.budget 5).kindIndex)
           "budget"
-        assertEq (expected := 14) (actual := CellTag.actionCost.kindIndex)
-          "actionCost"
         assertEq (expected := 15) (actual := (CellTag.room 5).kindIndex) "room"
         assertEq (expected := 16) (actual := (CellTag.role 5 6).kindIndex) "role"
         assertEq (expected := 17) (actual := (CellTag.proposal 5 6).kindIndex) "proposal"
@@ -151,7 +149,7 @@ def tests : List TestCase :=
           [ .balance 1 8, .balance 2 7, .nonce 7, .registry 7, .localPolicy 7
           , .bridgeConsumed 3, .bridgePending 4, .bridgeNextWdId
           , .bridgeBoldTvlCap, .bridgeAmmDisabled, .budget 7
-          , .actionCost, .room 1, .role 1 7, .proposal 1 7, .vote 1 7 7 ]
+          , .room 1, .role 1 7, .proposal 1 7, .vote 1 7 7 ]
         for t in others do
           assertEq (expected := (getCellValue es t).toList)
             (actual := (getCellValue es' t).toList)
@@ -186,7 +184,6 @@ def tests : List TestCase :=
           , .bridgeNextWdId
           , .bridgeBoldCircuitClosed, .bridgeBoldTvlCap
           , .bridgeBoldTotalLockedValue, .bridgeAmmDisabled
-          , .actionCost
           , .room 5, .role 5 6, .role 6 5, .proposal 5 6, .proposal 6 5
           , .vote 5 6 7, .vote 5 7 6, .vote 6 5 7 ]
         for t in tags do
@@ -238,7 +235,7 @@ def tests : List TestCase :=
         -- and the fixture writer both consume; this pins that it
         -- really is the composition of the two projections.
         for t in [CellTag.balance 3 4, .budget 9, .bridgeAmmDisabled,
-                  .bridgeConsumed 77, .actionCost] do
+                  .bridgeConsumed 77] do
           let (k, a, b) := t.flatKey
           assertEq (expected := t.kindIndex) (actual := k) "kind agrees"
           assertEq (expected := t.keyParts.1) (actual := a) "keyA agrees"

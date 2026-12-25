@@ -25,13 +25,18 @@ import {TestInbox} from "./utils/TestInbox.sol";
 /// @dev    Lean writes a mark for a signature that counts, and this test
 ///         signs in its place, with the nonce and the key of the cells.
 contract RefutedSegmentsTest is CrossCheckFramework {
-    /// @notice A batch: nothing (0), slots of a blob (1) or an action from
-    ///         the queue or a deposit (2).
+    /// @notice A batch: nothing (0), slots of a blob that a turn's holder
+    ///         posted (1) or somebody relayed (3), or an action from the queue
+    ///         or a deposit (2).
     struct Piece {
         uint256 kind;
         uint256 account;
         uint256 first;
         uint256 end;
+        uint256 sharing;
+        uint256 baseFee;
+        uint256 blobBaseFee;
+        uint256 placeFee;
         bytes data;
     }
 
@@ -118,7 +123,10 @@ contract RefutedSegmentsTest is CrossCheckFramework {
             bytes32 content = p.kind == 0 ? bytes32(0) : keccak256(p.data);
             bytes memory number_ = inbox.addBatch(
                 c.turn,
-                IKnomosisInbox.Batch(p.kind == 1, content, uint64(p.account), p.first, p.end)
+                IKnomosisInbox.Batch(
+                    p.kind % 2 == 1, content, uint64(p.account), p.first, p.end,
+                    p.sharing, p.baseFee, p.blobBaseFee, p.placeFee, p.kind == 3
+                )
             );
             shown[i] = KnomosisRefuter.Shown(number_, p.data);
         }
@@ -128,7 +136,7 @@ contract RefutedSegmentsTest is CrossCheckFramework {
         bytes memory witness = abi.encode(w);
         assertFalse(_refuted(refuter, c, c.post, witness), string.concat(name, "the true root"));
         assertTrue(_refuted(refuter, c, c.post ^ bytes32(uint256(1)), witness), name);
-        assertTrue(_refuted(refuter, c, c.post | bytes32(uint256(1) << 248), witness), name);
+        assertTrue(_refuted(refuter, c, c.post ^ bytes32(uint256(1) << 248), witness), name);
         assertTrue(_refuted(refuter, c, 0, witness), name);
         assertEq(_refuted(refuter, c, c.pre, witness), c.pre != c.post, name);
         if (c.pre != c.post) ++moved;
@@ -136,11 +144,9 @@ contract RefutedSegmentsTest is CrossCheckFramework {
         // Stop after some slots and go on from there.
         uint256 k = 1 + number % 7;
         refuter.advance(c.turn, c.segment, c.pre, k, w);
-        assertEq(
-            refuter.reached(c.turn, c.segment, c.pre, k),
-            c.marks[k].root,
-            string.concat(name, "the root on the way")
-        );
+        (bool found, bytes32 root) = refuter.reached(c.turn, c.segment, c.pre, k);
+        assertTrue(found, name);
+        assertEq(root, c.marks[k].root, string.concat(name, "the root on the way"));
         w.from = k;
         w.batches = _from(c, shown, 8 * c.segment + k);
         w.steps = new KnomosisRefuter.Step[](c.steps.length - c.marks[k].steps);
@@ -188,7 +194,7 @@ contract RefutedSegmentsTest is CrossCheckFramework {
                 (bool found, uint8 kind,) = this.readAction(p.data);
                 if (found && StepWrites.isAdjudicable(kind)) ++steps;
             }
-            if (p.kind != 1) {
+            if (p.kind % 2 == 0) {
                 slot = p.end;
                 continue;
             }
@@ -198,7 +204,7 @@ contract RefutedSegmentsTest is CrossCheckFramework {
                 SlotReader.Posted memory a = SlotReader.read(elements, 4 * (slot - p.first));
                 if (!a.found || !StepWrites.isAdjudicable(a.kind)) continue;
                 StepWrites.OpenedCell[] memory cells = c.steps[steps++].opened;
-                if (keccak256(a.signature) == mark) _signSlot(c, p, slot - p.first, a, cells);
+                if (keccak256(a.approval.signature) == mark) _signSlot(c, p, slot - p.first, a, cells);
             }
         }
     }
@@ -234,7 +240,7 @@ contract RefutedSegmentsTest is CrossCheckFramework {
         }
         if (secret == 0) return;
         (uint8 v, bytes32 r, bytes32 s) =
-            vm.sign(secret, this.digest(a.kind, a.fields, a.signer, nonce, c.deploymentId));
+            vm.sign(secret, this.digest(a, nonce, c.deploymentId));
         bytes memory signature = abi.encodePacked(r, s, v);
         // The signature follows the signer, a number after its length.
         uint256 from = 1 + uint8(p.data[128 * slot + 2]);
@@ -244,12 +250,13 @@ contract RefutedSegmentsTest is CrossCheckFramework {
         ++signed;
     }
 
-    function digest(uint8 kind, bytes calldata fields, uint64 signer, uint64 nonce, bytes32 id)
+    function digest(SlotReader.Posted calldata a, uint64 nonce, bytes32 id)
         external
         pure
         returns (bytes32)
     {
-        return SignInput.signingDigest(kind, fields, signer, nonce, abi.encodePacked(id));
+        return SignInput.signingDigest(
+            a.kind, a.fields, a.signer, nonce, a.approval.limits, abi.encodePacked(id));
     }
 
     /// Where a byte of an action stands among the bytes of its slots: a slot

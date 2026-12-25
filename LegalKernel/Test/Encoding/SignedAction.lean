@@ -29,7 +29,7 @@ def signedTransferRT : TestCase := {
       action := .transfer 1 2 3 4,
       signer := 5,
       nonce  := 7,
-      sig    := ⟨Array.replicate wireSignatureSize 0xAA⟩
+      sig    := ⟨Array.replicate wireSignatureSize 0xAA⟩, limits := {}
     }
     match Encodable.decode (T := SignedAction) (Encodable.encode st) with
     | .ok (st', rest) =>
@@ -51,7 +51,7 @@ def signedReplaceKeyRT : TestCase := {
       action := .replaceKey 10 pk,
       signer := 10,
       nonce  := 0,
-      sig    := sig
+      sig    := sig, limits := {}
     }
     match Encodable.decode (T := SignedAction) (Encodable.encode st) with
     | .ok (st', _) =>
@@ -66,7 +66,7 @@ def signatureLengthRefused : TestCase := {
   body := do
     for n in [0, 1, 64, 66, 256] do
       let st : SignedAction :=
-        { action := .transfer 1 2 3 4, signer := 2, nonce := 0, sig := ⟨Array.replicate n 0xAA⟩ }
+        { action := .transfer 1 2 3 4, signer := 2, nonce := 0, sig := ⟨Array.replicate n 0xAA⟩, limits := {} }
       match Encodable.decode (T := SignedAction) (Encodable.encode st) with
       | .ok _ => throw <| IO.userError s!"a {n}-byte signature decoded"
       | .error _ => pure ()
@@ -83,11 +83,11 @@ def longestAction : TestCase := {
   body := do
     let signed (n : Nat) : SignedAction :=
       { action := .declareLocalPolicy (allowlist n), signer := 2, nonce := 0
-      , sig := ⟨Array.replicate wireSignatureSize 0xAA⟩ }
+      , sig := ⟨Array.replicate wireSignatureSize 0xAA⟩, limits := {} }
     let longest := (LocalPolicy.MAX_POLICY_ENCODE_BYTES - 36) / 9
     let bytes := Encodable.encode (signed longest)
     assertEq (36 + 9 * longest) (LocalPolicy.encode (allowlist longest)).length "policy size"
-    assertEq (36 + 9 * longest + 101) bytes.length "action size"
+    assertEq (36 + 9 * longest + 128) bytes.length "action size"
     assert (decide (bytes.length ≤ MAX_SIGNED_ACTION_BYTES)) "inside the limit"
     match Encodable.decode (T := SignedAction) bytes with
     | .ok (st, _) => assertEq (signed longest).action st.action "it round-trips"
@@ -102,7 +102,7 @@ def signedActionLengthAPI : TestCase := {
   name := "signedAction_encode_length_le API stability"
   body := do
     let _proof : ∀ (st : SignedAction) (es : ExtendedState),
-        widthGate st.action es = true →
+        widthGate st es = true →
         st.sig.size = wireSignatureSize →
         (Encodable.encode (T := SignedAction) st).length ≤ MAX_SIGNED_ACTION_BYTES :=
       signedAction_encode_length_le

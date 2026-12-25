@@ -28,7 +28,7 @@ production verifier, `knomosis-verify-secp256k1`, accepts).
 The registry is part of the encoded `ExtendedState`, so it participates
 in every log entry's post-state hash.  Restarting a log under a
 different genesis registry would surface as an opaque hash mismatch
-deep in replay; as for the budget and gas-pool configs, the binary
+deep in replay, so the binary
 persists the registry in a sidecar next to the log, and every
 log-touching command and the `knomosis-replay` auditor run under it
 (`Runtime.LogConfig`).

@@ -98,6 +98,7 @@ def wireAction (kind : Nat) : Gen Action := do
   | 16 => pure .revokeLocalPolicy
   | 19 => pure (.depositWithFee (← wireId) (← wireAmount) (← wireAmount) (← wireNat 8) (← wireAmount))
   | 20 => pure (.topUpActionBudget (← wireId) (← wireNat 8))
+  | 32 => pure (.sellBudget (← wireNat 8))
   | 24 => pure (.reclaimAmmReserves (← wireId) (← wireAmount) (← wireId) (← wireId))
   | 25 => pure (.reserveSwap (← wireId) (← wireId) (← wireId) (← wireAmount) (← wireAmount)
                   (← wireId))
@@ -109,11 +110,15 @@ def wireAction (kind : Nat) : Gen Action := do
   | 30 => pure (.room (.cancelProposal (← wireId) (← wireId)))
   | _  => pure (.room (.enact (← wireId) (← wireId) (← wireEffect)))
 
+/-- A signer's limits. -/
+def wireLimits : Gen Limits := do
+  pure { maxCharge := ← wireId, lastTurn := ← wireId, relayOnly := ← chance 1 4 }
+
 /-- A signed action of constructor index `kind`, with a signature of the
     admitted length. -/
 def wireSignedAction (kind : Nat) : Gen SignedAction := do
   pure { action := ← wireAction kind, signer := ← wireId, nonce := ← wireNat 8,
-         sig := ← wireBytes wireSignatureSize }
+         sig := ← wireBytes wireSignatureSize, limits := ← wireLimits }
 
 /-! ## Slots -/
 
@@ -148,7 +153,7 @@ def wireWindow (kind : Nat) : Gen (List Encoding.Stream) := do
     pure (.declareLocalPolicy { clauses := [.requireRecipientIn 1 allowed] })
   let action ← weighted (wireAction kind) [(8, wireAction kind), (if kind = 15 then 4 else 0, long)]
   let slots := Encoding.toSlots
-    (← wirePosted { action, signer := ← wireId, sig := ← wireBytes wireSignatureSize })
+    (← wirePosted { action, signer := ← wireId, sig := ← wireBytes wireSignatureSize, limits := ← wireLimits })
   let slots ← match ← below 12 with
     | 0 => pure (slots.modifyHead (·.set 0 (← wireByte)))
     | 1 => pure (slots.eraseIdx (← below slots.length))

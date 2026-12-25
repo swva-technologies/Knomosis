@@ -4,7 +4,9 @@
 //  Copyright (C) 2026  Adam Hall
 pragma solidity 0.8.36;
 
+import {Limits} from "src/lib/LedgerAction.sol";
 import {SignInput} from "src/lib/SignInput.sol";
+import {StepWrites} from "src/lib/StepWrites.sol";
 import {CrossCheckFramework} from "./Framework.t.sol";
 
 /// @dev Foundry's own EIP-712, which the vendored `Vm` does not declare.
@@ -31,13 +33,17 @@ contract SigningInputCrossCheck is CrossCheckFramework {
     string internal constant FIXTURE = "test/CrossCheck/fixtures/signing_input.json";
 
     /// The corpus schema this suite is written against.
-    string internal constant IDENTIFIER = "knomosis-faultproof/signing-input/v3";
+    string internal constant IDENTIFIER = "knomosis-faultproof/signing-input/v4";
+
+    /// Limits for the rows that revert before anyone reads them.
+    Limits internal none;
 
     struct Row {
         uint8 kind;
         bytes fields;
         uint64 signer;
         uint64 nonce;
+        Limits limits;
         bytes deploymentId;
         string typeString;
         bytes message;
@@ -48,6 +54,11 @@ contract SigningInputCrossCheck is CrossCheckFramework {
         r.fields = _bytes(json, base, ".fieldsHex");
         r.signer = uint64(vm.parseJsonUint(json, string.concat(base, ".signer")));
         r.nonce = uint64(vm.parseJsonUint(json, string.concat(base, ".nonce")));
+        r.limits = Limits(
+            uint64(vm.parseJsonUint(json, string.concat(base, ".maxCharge"))),
+            uint64(vm.parseJsonUint(json, string.concat(base, ".lastTurn"))),
+            vm.parseJsonBool(json, string.concat(base, ".relayOnly"))
+        );
         r.deploymentId = _bytes(json, base, ".deploymentIdHex");
         r.typeString = vm.parseJsonString(json, string.concat(base, ".typeString"));
         r.message = _bytes(json, base, ".signingInputHex");
@@ -72,8 +83,8 @@ contract SigningInputCrossCheck is CrossCheckFramework {
             string memory base = string.concat(".entries[", vm.toString(i), "]");
             beginEntry(base);
             Row memory r = _row(json, base);
-            bytes32 digest =
-                this.signingDigest(r.kind, r.fields, r.signer, r.nonce, r.deploymentId);
+            bytes32 digest = this.signingDigest(
+                r.kind, r.fields, r.signer, r.nonce, r.limits, r.deploymentId);
             assertEq(digest, keccak256(r.message), string.concat("Lean differs at ", base));
             assertEq(
                 digest,
@@ -85,12 +96,12 @@ contract SigningInputCrossCheck is CrossCheckFramework {
 
     /// Retired kinds and the first unassigned one revert.
     function test_unknown_and_retired_kinds_revert() public {
-        uint8[10] memory refused = [8, 9, 10, 11, 17, 18, 21, 22, 23, 32];
+        uint8[10] memory refused = [8, 9, 10, 11, 17, 18, 21, 22, 23, 33];
         for (uint256 i = 0; i < refused.length; i++) {
             vm.expectRevert(
                 abi.encodeWithSelector(SignInput.UnknownActionKind.selector, refused[i])
             );
-            this.signingDigest(refused[i], "", 0, 0, "");
+            this.signingDigest(refused[i], "", 0, 0, none, "");
         }
     }
 
@@ -103,7 +114,7 @@ contract SigningInputCrossCheck is CrossCheckFramework {
                     SignInput.FieldsWrongLength.selector, 0, lengths[i], 56
                 )
             );
-            this.signingDigest(0, new bytes(lengths[i]), 0, 0, "");
+            this.signingDigest(0, new bytes(lengths[i]), 0, 0, none, "");
         }
     }
 
@@ -112,7 +123,7 @@ contract SigningInputCrossCheck is CrossCheckFramework {
         vm.expectRevert(
             abi.encodeWithSelector(SignInput.FieldsWrongLength.selector, 4, 7, 8)
         );
-        this.signingDigest(4, new bytes(7), 0, 0, "");
+        this.signingDigest(4, new bytes(7), 0, 0, none, "");
     }
 
     /// @dev External because the library reads the fields as calldata.
@@ -121,9 +132,10 @@ contract SigningInputCrossCheck is CrossCheckFramework {
         bytes calldata fields,
         uint64 signer,
         uint64 nonce,
+        Limits calldata limits,
         bytes calldata deploymentId
     ) external pure returns (bytes32) {
-        return SignInput.signingDigest(kind, fields, signer, nonce, deploymentId);
+        return SignInput.signingDigest(kind, fields, signer, nonce, limits, deploymentId);
     }
 
     /// @dev The `eth_signTypedData_v4` document of a row.  Its members
@@ -138,11 +150,9 @@ contract SigningInputCrossCheck is CrossCheckFramework {
         for (uint256 i = 0; i < members.length; i++) {
             string[] memory m = vm.split(members[i], " ");
             string memory value;
-            if (i == members.length - 2) {
-                value = vm.toString(uint256(r.signer));
-            } else if (i == members.length - 1) {
-                value = vm.toString(uint256(r.nonce));
-            } else if (r.kind >= 26) {
+            if (i + 5 >= members.length) {
+                value = _signed(r, i + 5 - members.length);
+            } else if (StepWrites.isRoomAction(r.kind)) {
                 // An effect's tag names no member: the type does.
                 if (i == 2 && (r.kind == 28 || r.kind == 31)) offset += 9;
                 (value, offset) = _roomField(r.fields, offset, m[0]);
@@ -163,6 +173,13 @@ contract SigningInputCrossCheck is CrossCheckFramework {
             vm.toString(keccak256(r.deploymentId)),
             string.concat('"},"message":{', values, "}}")
         );
+    }
+
+    /// @dev The value of the `i`th of the members every type ends in.
+    function _signed(Row memory r, uint256 i) internal pure returns (string memory) {
+        if (i == 4) return vm.toString(r.limits.relayOnly);
+        return vm.toString(uint256(
+            i == 0 ? r.signer : i == 1 ? r.nonce : i == 2 ? r.limits.maxCharge : r.limits.lastTurn));
     }
 
     /// @dev The value of the field of type `t` at `offset`, and where the

@@ -65,7 +65,6 @@ def sampleEvents : List Event :=
   , .localPolicyRevoked 9
   , .depositWithFeeCredited 7 900 100 50 12
   , .actionBudgetTopUp 9 7 10 500
-  , .gasPoolClaim 0 2 250
   , .budgetConsumed 42 1
   -- The retired tags have no sample; the negative control below pins
   -- the decoder's refusal.
@@ -73,6 +72,7 @@ def sampleEvents : List Event :=
   , .reserveSwapExecuted 0 1 9 1000 993 3
   , .reserveSeeded 0 2500 3 12 ]
   ++ Governance.Laws.sampleRoomActions.map (.room 9)
+  ++ [ .posterPaid 8 3, .budgetSold 7 3 3000000000 ]
 
 /-- The frozen tag every `Event` constructor must carry, spelled out
     by hand rather than read back from `Event.tag` — so this table is
@@ -99,8 +99,7 @@ def requiredTag : Event → Nat
   | .localPolicyRevoked         .. => 12
   | .depositWithFeeCredited     .. => 16
   | .actionBudgetTopUp          .. => 17
-  | .gasPoolClaim               .. => 18
-  -- 19 is retired: reserved, never reused.
+  -- 18 and 19 are retired: reserved, never reused.
   | .budgetConsumed             .. => 20
   -- 21 is the RETIRED `ammSwapExecuted` index — reserved, never reused.
   | .ammReservesReclaimed       .. => 22
@@ -112,6 +111,8 @@ def requiredTag : Event → Nat
   | .room _ (.castVote ..)         => 28
   | .room _ (.cancelProposal ..)   => 29
   | .room _ (.enact ..)            => 30
+  | .posterPaid                 .. => 31
+  | .budgetSold                 .. => 32
 
 /-- Assert that `e` encodes and decodes back to itself, consuming
     the whole stream (no trailing bytes). -/
@@ -132,7 +133,7 @@ def roundtripAllConstructors : TestCase := {
       assertRoundtrips e
 }
 
-/-- The round-trip sweep covers exactly the live frozen tags, 0..30
+/-- The round-trip sweep covers exactly the live frozen tags, 0..32
     minus the retired ones, in order (catches an omitted constructor in `sampleEvents`), and each
     sample's `Event.tag` agrees with the hand-spelled `requiredTag`
     table (catches a renumbering). -/
@@ -141,7 +142,7 @@ def roundtripCoversAllTags : TestCase := {
   body := do
     let tags := (sampleEvents.map Event.tag).eraseReps
     assertEq liveEventTags tags
-      "sample tags are 0..30 minus the retired ones, in order"
+      "sample tags are 0..32 minus the retired ones, in order"
     -- Non-circular cross-check against the total `requiredTag` match:
     -- `Event.tag` must agree with the independently spelled table, so
     -- a renumbering of either is caught here rather than silently
@@ -151,24 +152,14 @@ def roundtripCoversAllTags : TestCase := {
         s!"Event.tag agrees with requiredTag for tag {requiredTag e}"
 }
 
-/-- Non-circular byte-layout pin: `gasPoolClaim 0 2 250` (tag 18)
-    encodes to three 9-byte CBE uint heads plus one 33-byte amount
-    head (60 bytes), beginning with the hand-spelled `0x00`-tag +
-    little-endian-18 head. -/
-def gasPoolClaimByteLayout : TestCase := {
-  name := "gasPoolClaim byte layout pinned"
+/-- Non-circular byte-layout pin: `budgetSold 7 3 250` is three 9-byte
+    uint heads (tag 32, seller, units) and one 33-byte amount head. -/
+def budgetSoldByteLayout : TestCase := {
+  name := "budgetSold byte layout pinned"
   body := do
-    let bytes := Encodable.encode (T := Event) (Event.gasPoolClaim 0 2 250)
-    -- tag(18) + resource(0) + sequencer(2) are 9-byte uint heads;
-    -- amount(250) is a 33-byte amount head.  3 × 9 + 33 = 60.
-    assertEq (60 : Nat) bytes.length "gasPoolClaim encoded length"
-    -- Leading head: 0x00 then 18 in the lowest LE byte, then 7 zeros.
-    let head := bytes.take 9
-    assertEq ([0x00, 18, 0, 0, 0, 0, 0, 0, 0] : List UInt8) head "gasPoolClaim tag head"
-    -- The `amount = 250` field is a 33-byte amount head at offset 27:
-    -- tag 0x06 then 250 (0xfa) in the lowest LE byte, then 31 zeros.
-    assertEq ([0x06, 250, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] : List UInt8)
-      ((bytes.drop 27).take 33) "gasPoolClaim amount field head"
+    let bytes := Encodable.encode (T := Event) (Event.budgetSold 7 3 250)
+    let head (b : UInt8) : List UInt8 := [0x00, b, 0, 0, 0, 0, 0, 0, 0]
+    assertEq (head 32 ++ head 7 ++ head 3 ++ [0x06, 250] ++ List.replicate 31 0) bytes "bytes"
 }
 
 /-- The leading 9-byte CBE head of every event's encoding equals
@@ -186,7 +177,7 @@ def leadingTagHeadMatchesTag : TestCase := {
         s!"leading head for tag {Event.tag e}"
 }
 
-/-- The GP-family events (16/17/18/20) encode to distinct byte
+/-- The GP-family events (16/17/20/32) encode to distinct byte
     sequences (their tags differ, so the leading heads differ).
     GP.6.4 added tag 20 (`budgetConsumed`) to the family. -/
 def gasPoolFamilyDistinct : TestCase := {
@@ -196,13 +187,13 @@ def gasPoolFamilyDistinct : TestCase := {
       (Event.depositWithFeeCredited 7 900 100 50 12)).take 9
     let h17 := (Encodable.encode (T := Event)
       (Event.actionBudgetTopUp 9 7 10 500)).take 9
-    let h18 := (Encodable.encode (T := Event)
-      (Event.gasPoolClaim 0 2 250)).take 9
+    let h32 := (Encodable.encode (T := Event)
+      (Event.budgetSold 7 3 250)).take 9
     let h20 := (Encodable.encode (T := Event)
       (Event.budgetConsumed 42 1)).take 9
     assert
-      (h16 != h17 && h16 != h18 && h16 != h20 &&
-       h17 != h18 && h17 != h20 && h18 != h20)
+      (h16 != h17 && h16 != h32 && h16 != h20 &&
+       h17 != h32 && h17 != h20 && h32 != h20)
       "gas-pool-family leading heads must be pairwise distinct"
 }
 
@@ -287,7 +278,7 @@ def localPolicyDeclaredPolicyIsByteString : TestCase := {
 def tests : List TestCase :=
   [ roundtripAllConstructors
   , roundtripCoversAllTags
-  , gasPoolClaimByteLayout
+  , budgetSoldByteLayout
   , localPolicyDeclaredPolicyIsByteString
   , leadingTagHeadMatchesTag
   , gasPoolFamilyDistinct

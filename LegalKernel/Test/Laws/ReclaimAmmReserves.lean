@@ -24,7 +24,6 @@ stability for every headline theorem.
 
 import LegalKernel.Laws.ReclaimAmmReserves
 import LegalKernel.Bridge.Admissible
-import LegalKernel.Bridge.AmmReservePolicy
 import LegalKernel.Events.Extract
 import LegalKernel.Encoding.Event
 import LegalKernel.Test.Framework
@@ -229,13 +228,6 @@ def tests : List TestCase :=
           (actual := bridgeAuthorizedAction (.reclaimAmmReserves 0 5000 3 1))
           "isBridgeOnly ⊆ bridgeAuthorizedAction holds for the sweep"
     }
-  , { name := "gasPoolPolicy + ammReservePolicy both deny signing tag 24"
-    , body := do
-        -- Neither reserved actor may SIGN the sweep (it is
-        -- bridge-signed): tag 24 is in both deny-lists.
-        assert ((24 : Nat) ∈ gasPoolDeniedTags) "pool actor denied tag 24"
-        assert ((24 : Nat) ∈ ammReserveDeniedTags) "reserve actor denied tag 24"
-    }
     -- ## Event wiring (frozen index 22)
   , { name := "extractEvents emits ammReservesReclaimed (tag 22)"
     , body := do
@@ -243,7 +235,7 @@ def tests : List TestCase :=
           base := setBalance ExtendedState.empty.base 0 3 5000 }
         let st : SignedAction :=
           { action := .reclaimAmmReserves 0 5000 3 1,
-            signer := bridgeActor, nonce := 0, sig := ByteArray.empty }
+            signer := bridgeActor, nonce := 0, sig := ByteArray.empty, limits := {} }
         let post := { es with
           base := step_impl es.base (reclaimAmmReserves 0 5000 3 1) }
         let evs := Events.extractEvents es post st

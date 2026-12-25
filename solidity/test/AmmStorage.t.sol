@@ -248,7 +248,7 @@ contract AmmStorageTest is Test, BoldTestSupport, DepositEventDecoder {
     ///         seeds NOTHING even with a positive `ammSeedRatioBps`, because
     ///         an ETH<->BOLD pool can never swap without a BOLD leg, so any
     ///         seeded ETH would be permanently unswappable.  Every ETH fee
-    ///         therefore stays sequencer-claimable free pool: the emitted
+    ///         therefore goes to the gas pool: the emitted
     ///         `ammSeedAmount` is 0, while the FULL deposit still credits
     ///         TVL.  Pins the `_ammSeedSplit` `!boldEnabled` guard.
     function test_boldDisabled_seedsNothing_despitePositiveRatio() public {

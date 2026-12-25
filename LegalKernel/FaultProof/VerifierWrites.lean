@@ -34,12 +34,12 @@ it is the largest remaining piece of the state-root swap.
     so the derivation is a single proof.
   * **The budget**, for every actor.  `deriveBudget` reads
     `Authority.nextBudgets` at one actor.  It takes three cells: the
-    target's own, the signer's, because a signer who cannot pay leaves
-    every budget as it was, and the action cost.
+    target's own and the signer's, because a signer who cannot pay
+    leaves every budget as it was.
 
   * **The balances**, for every variant that writes one — transfer,
     mint, reward, burn, deposit, withdraw, depositWithFee,
-    topUpActionBudget, reclaimAmmReserves, reserveSwap.  This is the per-variant part, and
+    topUpActionBudget, sellBudget, reclaimAmmReserves, reserveSwap.  This is the per-variant part, and
     the only part the L1 handlers already compute; what they do NOT do
     is either of the two things every derivation here does:
 
@@ -98,7 +98,7 @@ open LegalKernel.Runtime
 
 /-! ## The counter cells
 
-The nonce, the withdrawal counter, the budgets and the action cost are
+The nonce, the withdrawal counter and the budgets are
 one CBE `Nat` each. -/
 
 /-- The number a counter cell holds.
@@ -191,59 +191,53 @@ theorem deriveNonceCellValue_correct
 The second cell every action writes, and one equation for all of them:
 the purchase is credited, then the signer is charged. -/
 
-/-- **One actor's budget after a step**, from the action cost and the
-    pre-budgets of the signer and the actor.  A signer who cannot pay
-    leaves every budget as it was, so the target's own cell is not
+/-- **One actor's budget after a step**, from what L1 says of the posting
+    and the pre-budgets of the signer and the actor.  A signer who cannot
+    pay leaves every budget as it was, so the target's own cell is not
     enough: a derivation that read it alone would credit a recipient on
     a step nobody paid for. -/
-def deriveBudget (cost signerPre targetPre : Nat) (action : Action)
-    (signer target : ActorId) : Nat :=
-  if signer ≠ Bridge.bridgeActor ∧ signerPre + budgetCreditTo action signer < cost then
-    targetPre
+def deriveBudget (st : LedgerAction) (signerPre targetPre : Nat) (target : ActorId) : Nat :=
+  if signerPre + budgetCreditTo st.action st.signer < st.terms.charge + budgetSold st.action then targetPre
   else
-    targetPre + budgetCreditTo action target - budgetChargeTo cost signer target
+    targetPre + budgetCreditTo st.action target + st.terms.payTo target -
+      budgetChargeTo (st.terms.charge + budgetSold st.action) st.signer target
 
 /-- **The verifier's budget is the sequencer's**, for every actor. -/
 theorem deriveBudget_correct
     (es : ExtendedState) (st : LedgerAction) (idx : Nat) (a : ActorId) :
-    deriveBudget (st.cost es.actionCost) (es.budgets.balance st.signer) (es.budgets.balance a)
-        st.action st.signer a
+    deriveBudget st (es.budgets.balance st.signer) (es.budgets.balance a) a
       = (productionApplyBudget es st idx).budgets.balance a := by
-  show _ = ((nextBudgets (st.cost es.actionCost) st.action st.signer es.budgets).getD
+  show _ = ((nextBudgets st.terms st.action st.signer es.budgets).getD
     es.budgets).balance a
   unfold deriveBudget
-  cases h : nextBudgets (st.cost es.actionCost) st.action st.signer es.budgets with
+  cases h : nextBudgets st.terms st.action st.signer es.budgets with
   | none => rw [if_pos ((nextBudgets_eq_none_iff _ _ _ _).mp h)]; rfl
   | some b' =>
-    have h_ne : ¬ nextBudgets (st.cost es.actionCost) st.action st.signer es.budgets = none := by
+    have h_ne : ¬ nextBudgets st.terms st.action st.signer es.budgets = none := by
       simp [h]
     rw [if_neg fun hc => h_ne ((nextBudgets_eq_none_iff _ _ _ _).mpr hc)]
     have := budget_changes_only_by_grant_or_charge h a
     show _ = b'.balance a
     omega
 
-/-- **The verifier's budget write**, from three proven cells: the action
-    cost, the signer's budget and the target's own. -/
-def deriveBudgetCellValue (costValue signerValue targetValue : ByteArray)
+/-- **The verifier's budget write**, from two proven cells: the signer's
+    budget and the target's own. -/
+def deriveBudgetCellValue (signerValue targetValue : ByteArray)
     (st : LedgerAction) (target : ActorId) : Option ByteArray := do
-  let cost ← decodeNatCellValue costValue
   let signerPre ← decodeNatCellValue signerValue
   let targetPre ← decodeNatCellValue targetValue
-  return natCellValue (deriveBudget (st.cost cost) signerPre targetPre st.action st.signer target)
+  return natCellValue (deriveBudget st signerPre targetPre target)
 
 /-- **The verifier's budget write is the sequencer's, in bytes.** -/
 theorem deriveBudgetCellValue_correct
     (es : ExtendedState) (st : LedgerAction) (idx : Nat) (a : ActorId)
-    (h_cost : es.actionCost < 256 ^ 8)
     (h_budget : ∀ x : ActorId, es.budgets.balance x < 256 ^ 8) :
-    deriveBudgetCellValue (getCellValue es .actionCost)
-        (getCellValue es (.budget st.signer)) (getCellValue es (.budget a)) st a
+    deriveBudgetCellValue (getCellValue es (.budget st.signer)) (getCellValue es (.budget a)) st a
       = some (getCellValue (productionApplyBudget es st idx) (.budget a)) := by
-  rw [getCellValue_actionCost, getCellValue_budget, getCellValue_budget, getCellValue_budget,
+  rw [getCellValue_budget, getCellValue_budget, getCellValue_budget,
     ← deriveBudget_correct es st idx a]
   unfold deriveBudgetCellValue
-  rw [decodeNatCellValue_natCellValue _ h_cost, decodeNatCellValue_natCellValue _ (h_budget _),
-    decodeNatCellValue_natCellValue _ (h_budget _)]
+  rw [decodeNatCellValue_natCellValue _ (h_budget _), decodeNatCellValue_natCellValue _ (h_budget _)]
   rfl
 
 /-! ## Balance cells

@@ -20,7 +20,7 @@ use std::sync::atomic::AtomicBool;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use knomosis_action::action::Action;
+use knomosis_action::action::{Action, Limits};
 use knomosis_action::encoding::encode_signed_action;
 use knomosis_action::key::ActionKey;
 use knomosis_action::typed_action::signing_input;
@@ -28,6 +28,8 @@ use knomosis_host::frame::encode_frame;
 use knomosis_host::kernel::persistent::{KernelSettings, PersistentKernel};
 use knomosis_host::l1_socket::L1Socket;
 use knomosis_host::listener::tcp::TcpListener;
+use knomosis_host::listener::HandlerConfig;
+use knomosis_host::peers::{PeerListener, Peers};
 use knomosis_host::server::{Server, ServerConfigBuilder};
 use knomosis_kernel_process::{KernelCommand, KernelProcess};
 
@@ -47,40 +49,75 @@ pub(crate) fn production_binary() -> Option<PathBuf> {
     path
 }
 
-/// Start the host on a new log in `dir`, with its L1 socket at `socket`.  It
-/// runs until the test ends.
-pub(crate) fn start(binary: &Path, dir: &Path, socket: &Path) -> (Arc<KernelProcess>, SocketAddr) {
+/// A host that runs until the test ends.
+pub(crate) struct Node {
+    /// Its kernel.
+    pub(crate) process: Arc<KernelProcess>,
+    /// Where it takes clients' actions.
+    pub(crate) clients: SocketAddr,
+    /// What it was told about the turns.
+    pub(crate) told: Arc<Peers>,
+    /// Where it takes other nodes' requests.
+    pub(crate) peers: SocketAddr,
+}
+
+/// Start the host on a new log in `dir`, with its L1 socket in it too, as
+/// `l1.sock`.
+pub(crate) fn start(binary: &Path, dir: &Path) -> Node {
+    let handler = HandlerConfig::default();
+    let told = Arc::clone(&handler.peers);
     let kernel = PersistentKernel::start(
         KernelCommand::new(binary, dir.join("log")),
         &KernelSettings::default(),
+        Arc::clone(&told),
     )
     .expect("kernel starts");
     let process = kernel.process();
-    let l1 = L1Socket::bind(socket).unwrap();
-    let serving = Arc::clone(&process);
-    std::thread::spawn(move || l1.serve(&serving));
-    let listener = TcpListener::bind("127.0.0.1:0".parse().unwrap()).unwrap();
-    let addr = listener.local_addr().unwrap();
+    let l1 = L1Socket::bind(&dir.join("l1.sock")).unwrap();
+    let serving = (Arc::clone(&process), Arc::clone(&told));
+    std::thread::spawn(move || l1.serve(&serving.0, &serving.1));
+    let any = "127.0.0.1:0".parse().unwrap();
+    let listener = TcpListener::bind(any).unwrap();
+    let clients = listener.local_addr().unwrap();
+    let peer_listener = PeerListener::bind(any).unwrap();
+    let peers = peer_listener.local_addr().unwrap();
     let config = ServerConfigBuilder::new()
         .tcp(listener)
+        .peers(peer_listener)
+        .handler(handler)
         .build(Box::new(kernel))
         .unwrap();
     std::thread::spawn(move || Server::new(config).run(Arc::new(AtomicBool::new(false))));
-    (process, addr)
+    Node {
+        process,
+        clients,
+        told,
+        peers,
+    }
 }
 
-/// `replaceKey` of [`ACCOUNT`] in its short form.
-pub(crate) fn replace_key(key: &[u8]) -> Vec<u8> {
-    let length = u8::try_from(key.len()).unwrap();
-    [&[4, 1, 4, length], key].concat()
+/// `replaceKey` of an account below 256 in its short form.
+pub(crate) fn replace_key(account: u64, key: &[u8]) -> Vec<u8> {
+    let [account, length] = [
+        u8::try_from(account).unwrap(),
+        u8::try_from(key.len()).unwrap(),
+    ];
+    [&[4, 1, account, length], key].concat()
 }
 
 /// `freezeResource 0`, which nothing but the signature and the budget can
-/// stop, signed by [`ACCOUNT`].
-pub(crate) fn freeze(key: &ActionKey, nonce: u128) -> Vec<u8> {
+/// stop, signed by an account.
+pub(crate) fn freeze(key: &ActionKey, account: u64, nonce: u128) -> Vec<u8> {
     let action = Action::FreezeResource { r: 0 };
-    let input = signing_input(&action, ACCOUNT, nonce, &[]).unwrap();
-    encode_signed_action(&action, ACCOUNT, nonce, &key.sign_keccak256(&input)).unwrap()
+    let input = signing_input(&action, account, nonce, Limits::NONE, &[]).unwrap();
+    encode_signed_action(
+        &action,
+        account,
+        nonce,
+        Limits::NONE,
+        &key.sign_keccak256(&input),
+    )
+    .unwrap()
 }
 
 /// Submit one framed request and read `(verdict byte, reason)`.

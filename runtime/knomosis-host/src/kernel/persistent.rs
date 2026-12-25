@@ -12,10 +12,10 @@ use std::process::{Command, Stdio};
 use std::sync::Arc;
 
 use knomosis_cli_common::genesis::GenesisKey;
-use knomosis_kernel_process::wire::Status;
 use knomosis_kernel_process::{KernelCommand, KernelProcess, KernelProcessError};
 
 use super::{Kernel, KernelResponse};
+use crate::peers::Peers;
 use crate::verdict::Verdict;
 
 /// The deployment's settings, each a flag of the `knomosis` binary.  The
@@ -25,11 +25,6 @@ use crate::verdict::Verdict;
 pub struct KernelSettings {
     /// The deployment id, in hex.
     pub deployment_id: Option<String>,
-    /// What one action costs, in budget units (one unit is a gwei).
-    pub action_cost: Option<u64>,
-    /// The gas pool's per-action drain caps in ETH and BOLD (GP.7.4);
-    /// `None` is a deployment without the pool.
-    pub gas_pool: Option<(u64, u64)>,
     /// The genesis key registry.
     pub genesis_keys: Vec<GenesisKey>,
     /// Run a binary built on the fallback hash or verifier.  For tests and
@@ -45,13 +40,6 @@ impl KernelSettings {
         let mut set = |flag: &str, value: String| flags.extend([flag.to_owned(), value]);
         if let Some(hex) = &self.deployment_id {
             set("--deployment-id", hex.clone());
-        }
-        if let Some(cost) = self.action_cost {
-            set("--action-cost", cost.to_string());
-        }
-        if let Some((eth, bold)) = self.gas_pool {
-            set("--gas-pool-eth-cap", eth.to_string());
-            set("--gas-pool-bold-cap", bold.to_string());
         }
         for key in &self.genesis_keys {
             set("--genesis-key", key.to_string());
@@ -90,6 +78,8 @@ pub enum PersistentKernelError {
 #[derive(Debug)]
 pub struct PersistentKernel {
     process: Arc<KernelProcess>,
+    /// Keeps the actions that have to wait.
+    peers: Arc<Peers>,
 }
 
 impl PersistentKernel {
@@ -102,6 +92,7 @@ impl PersistentKernel {
     pub fn start(
         mut command: KernelCommand,
         settings: &KernelSettings,
+        peers: Arc<Peers>,
     ) -> Result<Self, PersistentKernelError> {
         if !settings.allow_fallback_crypto {
             check_production_crypto(&command)?;
@@ -109,7 +100,7 @@ impl PersistentKernel {
         command.flag(settings.flags());
         let process = Arc::new(KernelProcess::new(command));
         process.start()?;
-        Ok(Self { process })
+        Ok(Self { process, peers })
     }
 
     /// The process, which has to be told what L1 has before it takes an
@@ -142,24 +133,19 @@ fn check_production_crypto(command: &KernelCommand) -> Result<(), PersistentKern
 
 impl Kernel for PersistentKernel {
     fn submit(&self, signed_action_bytes: &[u8]) -> KernelResponse {
-        match self.process.submit(signed_action_bytes) {
-            Ok(reply) => {
-                let verdict = match reply.status {
-                    Status::Ok => Verdict::Ok,
-                    Status::Refused => Verdict::NotAdmissible,
-                    Status::Malformed => Verdict::ParseError,
-                    // No turn is open, or it is full; the next one may do.
-                    Status::Busy => Verdict::Busy,
-                };
-                KernelResponse::with_reason(verdict, reply.text)
-            }
+        let response = match self.process.submit(signed_action_bytes) {
+            Ok(reply) => reply.into(),
             // Nothing is known about the action, so the client is told to
             // try again: an action is accepted once.
             Err(e) => {
                 tracing::error!(error = %e, "the kernel gave no verdict");
                 KernelResponse::with_reason(Verdict::Busy, "KernelUnavailable")
             }
+        };
+        if response.verdict == Verdict::Busy {
+            self.peers.keep(signed_action_bytes);
         }
+        response
     }
 
     fn identifier(&self) -> &'static str {
@@ -171,9 +157,11 @@ impl Kernel for PersistentKernel {
 mod tests {
     use super::{KernelSettings, PersistentKernel};
     use crate::kernel::Kernel;
+    use crate::peers::Peers;
     use crate::verdict::Verdict;
     use std::sync::Arc;
 
+    use knomosis_kernel_process::peers::WaitingRequest;
     use knomosis_kernel_process::{KernelCommand, KernelProcess};
 
     /// Every setting reaches the binary under its own flag, and one that is
@@ -184,8 +172,6 @@ mod tests {
         let (first, second) = ("02".repeat(33), "03".repeat(33));
         let settings = KernelSettings {
             deployment_id: Some("ab12".to_owned()),
-            action_cost: Some(2),
-            gas_pool: Some((1000, 3000)),
             genesis_keys: vec![
                 format!("6:{first}").parse().unwrap(),
                 format!("7:{second}").parse().unwrap(),
@@ -193,9 +179,7 @@ mod tests {
             allow_fallback_crypto: true,
         };
         let expected = format!(
-            "--deployment-id ab12 --action-cost 2 \
-             --gas-pool-eth-cap 1000 --gas-pool-bold-cap 3000 \
-             --genesis-key 6:{first} --genesis-key 7:{second} --allow-fallback-hash"
+            "--deployment-id ab12 --genesis-key 6:{first} --genesis-key 7:{second} --allow-fallback-hash"
         );
         let expected: Vec<_> = expected.split_whitespace().collect();
         assert_eq!(settings.flags(), expected);
@@ -225,9 +209,13 @@ request
         .unwrap();
         let mut command = KernelCommand::new("/bin/sh", dir.path().join("log"));
         command.flag([script]);
+        let peers = Arc::new(Peers::default());
         let kernel = PersistentKernel {
             process: Arc::new(KernelProcess::new(command)),
+            peers: Arc::clone(&peers),
         };
+        // A relayer asks, and later gets the two that were to come back.
+        assert!(peers.tell(&[WaitingRequest::KIND]).is_some());
         for (verdict, reason) in [
             (Verdict::Ok, "7"),
             (Verdict::NotAdmissible, "why"),
@@ -241,5 +229,7 @@ request
                 (verdict, reason)
             );
         }
+        let waiting = peers.tell(&[WaitingRequest::KIND]).unwrap().text;
+        assert_eq!(WaitingRequest::read_answer(&waiting).unwrap(), [b"x", b"x"]);
     }
 }

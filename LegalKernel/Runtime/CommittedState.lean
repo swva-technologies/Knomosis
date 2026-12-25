@@ -58,7 +58,7 @@ theorem CommittedState.root_of (es : ExtendedState) :
 /-- The cells `st` writes in `es` and the cells `es` holds have distinct
     keys: no hash collision among the keys one step touches. -/
 def StepKeysDistinct (es : ExtendedState) (st : LedgerAction) : Prop :=
-  KeyInjectiveOn hashBytes (st.action.writeCellsAt es st.signer ++ stateCellTags es)
+  KeyInjectiveOn hashBytes (st.writeCellsAt es ++ stateCellTags es)
 
 /-- Advancing a state's own tree gives the post-state's own tree. -/
 theorem CommittedState.advance_of (es : ExtendedState) (st : LedgerAction) (idx : Nat)

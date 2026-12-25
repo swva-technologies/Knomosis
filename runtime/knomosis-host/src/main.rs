@@ -22,6 +22,7 @@ use knomosis_host::kernel::Kernel;
 use knomosis_host::listener::tcp::TcpListener;
 use knomosis_host::listener::tls::TlsListener;
 use knomosis_host::listener::HandlerConfig;
+use knomosis_host::peers::{PeerListener, Peers};
 use knomosis_host::server::{Server, ServerConfigBuilder};
 use knomosis_host::tls::TlsConfigBuilder;
 use knomosis_host::{HOST_IDENTIFIER, PROTOCOL_VERSION};
@@ -85,7 +86,8 @@ fn main() -> ExitCode {
     );
 
     // 4. Construct kernel.
-    let (kernel, process) = match build_kernel(&cfg) {
+    let peers = Arc::new(Peers::default());
+    let (kernel, process) = match build_kernel(&cfg, &peers) {
         Ok(built) => built,
         Err(e) => {
             error!(error = ?e, "kernel construction failed");
@@ -103,6 +105,7 @@ fn main() -> ExitCode {
             max_concurrent_connections: cfg.max_concurrent_connections,
             connection_timeout: cfg.connection_timeout,
             persistent_connections: cfg.persistent_connections,
+            peers: Arc::clone(&peers),
             ..HandlerConfig::default()
         });
 
@@ -151,11 +154,21 @@ fn main() -> ExitCode {
         }
     }
 
+    if let Some(addr) = cfg.peer_listen {
+        match PeerListener::bind(addr) {
+            Ok(l) => builder = builder.peers(l),
+            Err(e) => {
+                error!(addr = %addr, error = ?e, "peer listener bind failed");
+                return ExitCode::from(OperatorExitCode::OperatorAction.as_i32() as u8);
+            }
+        }
+    }
+
     if let (Some(addr), Some(process)) = (cfg.events_listen, &process) {
         match EventListener::bind(addr) {
             Ok(events) => {
-                let process = Arc::clone(process);
-                drop(std::thread::spawn(move || events.serve(&process)));
+                let (process, peers) = (Arc::clone(process), Arc::clone(&peers));
+                drop(std::thread::spawn(move || events.serve(&process, &peers)));
             }
             Err(e) => {
                 error!(addr = %addr, error = ?e, "event listener bind failed");
@@ -168,7 +181,7 @@ fn main() -> ExitCode {
     if let (Some(path), Some(process)) = (&cfg.l1_socket, process) {
         match L1Socket::bind(path) {
             // It serves until the process ends, like the server.
-            Ok(socket) => drop(std::thread::spawn(move || socket.serve(&process))),
+            Ok(socket) => drop(std::thread::spawn(move || socket.serve(&process, &peers))),
             Err(e) => {
                 error!(path = ?path, error = ?e, "L1 socket bind failed");
                 return ExitCode::from(OperatorExitCode::OperatorAction.as_i32() as u8);
@@ -207,12 +220,9 @@ type BuiltKernel = (Box<dyn Kernel>, Option<Arc<KernelProcess>>);
 /// (MockKernel) or `knomosis_binary` + `knomosis_log` are both set
 /// (PersistentKernel).  The validation step has already gated out
 /// the inconsistent cases.
-fn build_kernel(cfg: &Config) -> Result<BuiltKernel, KernelBuildError> {
+fn build_kernel(cfg: &Config, peers: &Arc<Peers>) -> Result<BuiltKernel, KernelBuildError> {
     if cfg.use_mock_kernel {
         info!("constructing MockKernel (test / dev mode)");
-        if cfg.action_cost.is_some() {
-            warn!("the MockKernel keeps no budgets; --action-cost has no effect on it");
-        }
         Ok((Box::new(MockKernel::new()), None))
     } else {
         let binary = cfg
@@ -231,13 +241,15 @@ fn build_kernel(cfg: &Config) -> Result<BuiltKernel, KernelBuildError> {
         }
         let settings = KernelSettings {
             deployment_id: cfg.deployment_id.clone(),
-            action_cost: cfg.action_cost,
-            gas_pool: cfg.gas_pool_caps(),
             genesis_keys: cfg.genesis_keys.clone(),
             allow_fallback_crypto: cfg.allow_fallback_crypto,
         };
         info!(?binary, ?log, ?settings, "starting the kernel");
-        let kernel = PersistentKernel::start(KernelCommand::new(binary, log), &settings)?;
+        let kernel = PersistentKernel::start(
+            KernelCommand::new(binary, log),
+            &settings,
+            Arc::clone(peers),
+        )?;
         let process = kernel.process();
         Ok((Box::new(kernel), Some(process)))
     }
@@ -260,11 +272,16 @@ fn _silence(_: ConfigError) {}
 
 #[cfg(test)]
 mod tests {
-    use super::build_kernel;
     use knomosis_host::config::Config;
+    use knomosis_host::peers::Peers;
     use knomosis_host::verdict::Verdict;
     #[cfg(unix)]
     use std::path::PathBuf;
+
+    /// The kernel of a host that has heard from no other node.
+    fn build_kernel(cfg: &Config) -> Result<super::BuiltKernel, super::KernelBuildError> {
+        super::build_kernel(cfg, &Peers::default().into())
+    }
 
     /// A CBE uint head (`[0x00] ++ LE`).
     fn cbe_uint(n: u64) -> Vec<u8> {
@@ -305,13 +322,12 @@ mod tests {
     }
 
     /// Budget admission is the Lean kernel's alone: the mock keeps no
-    /// budgets and admits every action, whatever `--action-cost` says.
+    /// budgets and admits every action.
     #[test]
     fn mock_kernel_charges_nothing() {
         let mut cfg = Config::defaults();
         cfg.tcp_listen = Some("127.0.0.1:0".parse().unwrap());
         cfg.use_mock_kernel = true;
-        cfg.action_cost = Some(1);
         cfg.validate().unwrap();
         let kernel = build_kernel(&cfg).unwrap().0;
         let sa = transfer_signed_action(10);

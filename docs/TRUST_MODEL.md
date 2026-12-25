@@ -21,7 +21,7 @@ are properties of the code, not of a running system.
 
 | You trust | Why, today | Removed by |
 |---|---|---|
-| **One sequencer** | One node orders and writes the L2 log.  It can censor and it can halt.  L1 is open already: `KnomosisSequencerBond` gives a seat to anybody with a bond, and only the seat drawn for a turn may post in it, but no node follows the turns yet. | SQ.4, SQ.5 (nodes that follow the turns); DA.6a–d bound what the holder of a turn can censor and carry the chain, alone or in relayed batches, when every holder is silent |
+| **The holder of a turn** | For the six minutes of a turn one node orders the signed actions, and it can leave some out or take none.  Anybody can have a seat with a bond (`KnomosisSequencerBond`), and the turns are drawn, so the next one goes to somebody else.  An action it has promised costs it the bond if it is not posted.  The L1 queue reaches the ledger past every holder, and so do batches of signed actions that anybody relays (`relayed_included`). | Tested on the real contracts with one silent, one censoring and one that breaks its promises, then none at all (`live_sequencers.rs`) |
 | **One attestor key on the withdrawal path** | `KnomosisBridge` pays `withdrawWithProof` against roots signed by the immutable `attestor` (`KnomosisBridge.sol`), not against the roots `KnomosisClaimChain` has settled.  The claims are not on the funds path. | BF.1 (withdrawals read the settled root), BF.2 (attestor, `submitStateRoot` and `revertToPriorRoot` removed) |
 
 ### Privileged roles (inventory)
@@ -55,7 +55,7 @@ same discipline.
 | You trust | Why, today | Removed by |
 |---|---|---|
 | **Somebody to keep the blobs** | A node reaches every state root from L1 and a beacon node alone, with no word from a sequencer, but beacon nodes drop a blob after about 18 days.  A node that comes later needs the blobs from somebody who kept them, and nothing keeps them yet. | DA.8 (two archives), DA.9 (this line rewritten to blob retention, at least one archive that keeps the data of an unsettled period (DA.8), and the KZG assumptions) |
-| **The sequencer to include your transaction** | L1 has a queue that asks no sequencer: `KnomosisInbox.enqueue` gives an action its turn, and the refuter holds every claimed root to it.  Nothing runs it on L2 yet.  Until a node reads the queue, a contract wallet, which has no key to sign with, cannot act, and nobody can disable a stolen key without signing with it. | DA.6c (nodes run the queue: a costly flood can delay an entry but nobody can refuse it, and its L1 caller authorises it), DA.6d (anyone may relay a batch of other users' signed actions); with SQ.2, the queue is processed even when every sequencer has stopped |
+| **Someone to bring your transaction to L1** | Not the sequencer.  L1 has a queue that asks none: `KnomosisInbox.enqueue` gives an action its turn, its L1 caller authorises it, and every node runs it there (`queued_runs`).  A user with only an L2 key needs one node that relays, `knomosis-l1 --relay`: it brings an action to L1 that no sequencer has run within a turn, and needs no seat for it (`relayed_included`).  A costly flood can delay both, and nobody can refuse them. | Tested on the real contracts with every sequencer stopped (`live_sequencers.rs`) |
 
 ## Disputes
 
@@ -129,10 +129,10 @@ binary's table makes it for every signer without a row
 (`Bridge.binaryRule_allows`, `signerBinding`), and its rows bind their
 own signers, so a registered key moves only its own balance
 (`Bridge.binaryTable_agrees`).  A deployment that ratifies another
-table owes the same binding.  The gas pool's drain bound
-(`Bridge.pool_drain_bounded_on_runtime_trace`) holds under a second
-obligation, `PoolGuardedPolicy`: no signer but the pool is authorised
-an action that debits the pool.  The binary's table
+table owes the same binding.  That the gas pool
+always covers the unspent budgets (`Bridge.pool_covers_unspent_budget`)
+holds under a second obligation, `PoolGuardedPolicy`: nobody is authorised
+an action that takes the pool's ETH but by selling budget.  The binary's table
 meets it by proof (`Bridge.binaryTable_poolGuarded`).  Out of scope: compromise of the host operating
 system or hardware, a soundness bug in Lean's type checker, and
 liveness of the network that carries transactions to the sequencer.

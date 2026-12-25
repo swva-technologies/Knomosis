@@ -18,7 +18,8 @@
 #   knomosis-l1            (follows the inbox contract; the ledger takes its
 #                           keys, deposits and queued actions from it, and
 #                           opens each turn with them; reads back what was
-#                           posted; posts the turns of your sequencer's seat)
+#                           posted; posts the turns of your sequencer's seat,
+#                           and gets those of others from their nodes)
 #   knomosis-indexer       (stores what is final in a SQLite read model)
 #   knomosis-gateway       (fronts host+indexer for Licio; auth on)
 #
@@ -57,11 +58,6 @@ GW_LISTEN="${GW_LISTEN:-127.0.0.1:8080}"
 GW_TOKEN="${GW_TOKEN:-}"
 GW_CORS_ORIGIN="${GW_CORS_ORIGIN:-}"   # e.g. http://localhost:5173 for browser-direct
 
-# Budget units one action costs, part of the genesis of the log.  An actor
-# buys units with an ETH deposit fee or a top-up; one never credited can
-# submit nothing.
-ACTION_COST="${ACTION_COST:-1}"
-
 # Fallback crypto.  knomosis-host refuses a KNOMOSIS_BIN whose `hash-check` or
 # `verify-check` fails (a plain `lake build` binary: FNV hash, reject-all
 # verifier).  Build the release binary with scripts/verify_release_crypto.sh, or
@@ -81,8 +77,18 @@ L1_RPC_URL="${L1_RPC_URL:-}"
 L1_BEACON_URL="${L1_BEACON_URL:-}"
 
 # The L1 key, in hex, that holds a sequencer's seat; only its owner may read
-# the file.  Without one the stack follows L1 and takes no signed action.
+# the file.  Without one the stack follows L1, and sends signed actions to the
+# node whose turn it is.
 SEQUENCER_KEY_FILE="${SEQUENCER_KEY_FILE:-}"
+
+# Where the other sequencers' nodes reach the host, such as 0.0.0.0:7656.  Only
+# a node with a seat needs it, and the seat's owner announces the public
+# address on L1 (see the runbook).
+PEER_ADDR="${PEER_ADDR:-}"
+
+# Anything here makes the node relay as well: with the key above it brings
+# signed actions to L1 that no sequencer has run within a turn.
+RELAY="${RELAY:-}"
 
 # ---------------------------------------------------------------------------
 log()  { echo "[l2-stack] $*"; }
@@ -122,11 +128,8 @@ log "deploymentId:  ${DEPLOYMENT_ID}"
 log "bridge:        ${BRIDGE_ADDR}"
 
 # PT.2: the host must admit against the policy table the deployment committed
-# to.  The host runs the kernel with no gas-pool or AMM-reserve genesis flags,
-# so its table is `knomosis policy-table` with none (fault-proof-only: the
-# stack settles by the fault proof, so no bulk action is admitted; AD.5);
-# a manifest naming another
-# table means this stack would admit a different policy than the one deployed.
+# to: a manifest naming another table than `knomosis policy-table` prints
+# means this stack would admit a different policy than the one deployed.
 # The hash is keccak-256, so a fallback-crypto smoke run cannot check it.
 if [ "${ALLOW_FALLBACK_CRYPTO}" = "1" ]; then
     log "WARNING: ALLOW_FALLBACK_CRYPTO=1, the policy table is not checked against the manifest"
@@ -208,18 +211,16 @@ wait_file() {  # path, timeout_s — wait for a file to exist (e.g. the indexer 
 # ---------------------------------------------------------------------------
 # Launch the core L2 stack (dependency order)
 # ---------------------------------------------------------------------------
-log "action cost: ${ACTION_COST} budget unit(s)"
-
 HOST_ARGS=(
     --listen "${HOST_ADDR}"
     --events-listen "${EVENTS_ADDR}"
     --knomosis-log "${EVENT_LOG}"
     --knomosis-binary "${KNOMOSIS_BIN}"
     --deployment-id "${DEPLOYMENT_ID}"
-    --action-cost "${ACTION_COST}"
     --l1-socket "${L1_SOCKET}"
     --persistent-connections
 )
+[ -z "${PEER_ADDR}" ] || HOST_ARGS+=(--peer-listen "${PEER_ADDR}")
 if [ "${ALLOW_FALLBACK_CRYPTO}" = "1" ]; then
     log "WARNING: ALLOW_FALLBACK_CRYPTO=1, the host will drive a fallback-crypto kernel"
     HOST_ARGS+=(--insecure-allow-fallback-crypto)
@@ -230,11 +231,15 @@ HOST_ARGS+=("${GENESIS_KEY_ARGS[@]}")
 spawn host "${RUST_BIN_DIR}/knomosis-host" "${HOST_ARGS[@]}"
 wait_tcp "${HOST_ADDR}" || die "host did not open ${HOST_ADDR}"
 
-L1_ARGS=(--l1-rpc "${L1_RPC_URL}" --l1-beacon "${L1_BEACON_URL}" --inbox "${INBOX_ADDR}" --host-socket "${L1_SOCKET}")
+L1_ARGS=(--l1-rpc "${L1_RPC_URL}" --l1-beacon "${L1_BEACON_URL}" --inbox "${INBOX_ADDR}" --host-socket "${L1_SOCKET}"
+         --promises "${RUNDIR}/promises")
 if [ -n "${SEQUENCER_KEY_FILE}" ]; then
     L1_ARGS+=(--key-file "${SEQUENCER_KEY_FILE}")
+    if [ -n "${RELAY}" ]; then
+        L1_ARGS+=(--relay)
+    fi
 else
-    log "no SEQUENCER_KEY_FILE: the ledger takes no signed action"
+    log "no SEQUENCER_KEY_FILE: signed actions go to the nodes of other seats"
 fi
 spawn l1 "${RUST_BIN_DIR}/knomosis-l1" "${L1_ARGS[@]}"
 
@@ -254,7 +259,6 @@ GW_ARGS=(
     --inbox "${INBOX_ADDR}"
     --auth-token-file "${TOKEN_FILE}"
     --deployment-id "${DEPLOYMENT_ID}"
-    --action-cost "${ACTION_COST}"
 )
 [ -n "${GW_CORS_ORIGIN}" ] && GW_ARGS+=(--cors-origin "${GW_CORS_ORIGIN}")
 spawn gateway "${RUST_BIN_DIR}/knomosis-gateway" "${GW_ARGS[@]}"

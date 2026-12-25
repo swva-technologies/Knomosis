@@ -72,9 +72,10 @@ contract StepVMCrossCheckProxy {
         uint8 actionKind,
         bytes calldata fields,
         uint64 signer,
+        uint64 poster,
         uint256 nextWdIdPre
     ) external pure returns (StepWrites.Cell[] memory) {
-        return StepWrites.deriveWriteSet(actionKind, fields, signer, nextWdIdPre);
+        return StepWrites.deriveWriteSet(actionKind, fields, signer, poster, nextWdIdPre);
     }
 
     /// @dev Both round trips behind ONE boundary: they are asserted
@@ -318,17 +319,22 @@ contract StepVMCrossCheck is CrossCheckFramework {
             vm.parseJsonBytes(raw, string.concat(base, ".noncePostHex")),
             string.concat("nonce derivation mismatch at ", base)
         );
-        // The budget: the cost, the signer's budget and the target's.
+        // The budget: the signer's, the target's, and what moves them.
         assertEq(
             StepWrites.deriveBudgetCellValue(
-                vm.parseJsonBytes(raw, string.concat(base, ".actionCostHex")),
                 vm.parseJsonBytes(raw, string.concat(base, ".signerBudgetPreHex")),
                 vm.parseJsonBytes(raw, string.concat(base, ".targetBudgetPreHex")),
-                uint64(vm.parseJsonUint(raw, string.concat(base, ".signer"))),
-                false,
-                uint64(vm.parseJsonUint(raw, string.concat(base, ".target"))),
-                uint64(vm.parseJsonUint(raw, string.concat(base, ".creditRecipient"))),
-                vm.parseJsonUint(raw, string.concat(base, ".creditUnits"))
+                StepWrites.BudgetMoves({
+                    recipient: uint64(
+                        vm.parseJsonUint(raw, string.concat(base, ".creditRecipient"))),
+                    units: vm.parseJsonUint(raw, string.concat(base, ".creditUnits")),
+                    signer: uint64(vm.parseJsonUint(raw, string.concat(base, ".signer"))),
+                    charge: vm.parseJsonUint(raw, string.concat(base, ".charge"))
+                        + vm.parseJsonUint(raw, string.concat(base, ".sold")),
+                    poster: uint64(vm.parseJsonUint(raw, string.concat(base, ".poster"))),
+                    pay: vm.parseJsonUint(raw, string.concat(base, ".pay"))
+                }),
+                uint64(vm.parseJsonUint(raw, string.concat(base, ".target")))
             ),
             vm.parseJsonBytes(raw, string.concat(base, ".targetBudgetPostHex")),
             string.concat("budget derivation mismatch at ", base)
@@ -532,10 +538,10 @@ contract StepVMCrossCheck is CrossCheckFramework {
                 string.concat(".absentValueGoldens[", vm.toString(i), "]");
             uint8 cellKind =
                 uint8(vm.parseJsonUint(raw, string.concat(base, ".cellKind")));
-            // Cell kinds 7/8 (the excised bridgeAmmReserve* books) are
-            // permanent holes — a corpus carrying one has drifted.
+            // Cell kinds 7 and 8 (the excised bridgeAmmReserve* books) and
+            // 14 (a stored action cost) are permanent holes — a corpus carrying one has drifted.
             checkTrue(
-                cellKind != 7 && cellKind != 8,
+                cellKind != 7 && cellKind != 8 && cellKind != 14,
                 string.concat("retired cell kind in the corpus at ", base)
             );
             bytes memory expected =
@@ -553,9 +559,8 @@ contract StepVMCrossCheck is CrossCheckFramework {
                     string.concat("canonicalAbsentValue reverted ", describeRevert(err)));
             }
         }
-        // 19 assigned cell kinds (0..18) minus the two permanent holes
-        // left by the excised bridgeAmmReserve* books (7, 8).
-        assertEq(n, 17, "every live cell kind must be covered");
+        // 19 assigned cell kinds (0..18) less those three.
+        assertEq(n, 16, "every live cell kind must be covered");
     }
 
     /// @notice A NON-marker value is not classified as absent.
@@ -640,21 +645,15 @@ contract StepVMCrossCheck is CrossCheckFramework {
             kind,
             vm.parseJsonBytes(raw, string.concat(base, ".actionFieldsHex")),
             uint64(vm.parseJsonUint(raw, string.concat(base, ".signerNat"))),
+            uint64(vm.parseJsonUint(raw, string.concat(base, ".posterNat"))),
             vm.parseJsonUint(raw, string.concat(base, ".nextWdIdPre"))
         );
         uint256 m = vm.parseJsonUint(raw, string.concat(base, ".cellCount"));
-        // Lean's set is a whole step's, so it leads with the action
-        // cost.  `deriveWriteSet` is the action's share: the contract
-        // opens the cost cell itself, on every action.
-        assertEq(
-            vm.parseJsonUint(raw, string.concat(base, ".cells[0].cellKind")), 14,
-            string.concat("the action cost must lead at ", base)
-        );
-        assertEq(got.length + 1, m, string.concat("cell count at ", base));
+        assertEq(got.length, m, string.concat("cell count at ", base));
         for (uint256 j = 0; j < got.length; j++) {
-            beginEntry(string.concat("#", vm.toString(j + 1)));
+            beginEntry(string.concat("#", vm.toString(j)));
             string memory c =
-                string.concat(base, ".cells[", vm.toString(j + 1), "]");
+                string.concat(base, ".cells[", vm.toString(j), "]");
             checkEq(uint256(got[j].kind),
                 vm.parseJsonUint(raw, string.concat(c, ".cellKind")),
                 string.concat("cellKind at ", c));
@@ -678,20 +677,20 @@ contract StepVMCrossCheck is CrossCheckFramework {
         for (uint256 i = 0; i < refused.length; i++) {
             vm.expectRevert(abi.encodeWithSelector(
                 StepWrites.ActionNotAdjudicable.selector, refused[i]));
-            proxy.deriveWriteSet(refused[i], fields, 7, 0);
+            proxy.deriveWriteSet(refused[i], fields, 7, 6, 0);
         }
         // An unknown kind is refused too — a new `Action` constructor
         // must be considered rather than defaulting into the
-        // kernel-identity family.  32 is the first unassigned index.
+        // kernel-identity family.  33 is the first unassigned index.
         vm.expectRevert(
-            abi.encodeWithSelector(StepWrites.ActionNotAdjudicable.selector, uint8(32)));
-        proxy.deriveWriteSet(32, fields, 7, 0);
+            abi.encodeWithSelector(StepWrites.ActionNotAdjudicable.selector, uint8(33)));
+        proxy.deriveWriteSet(33, fields, 7, 6, 0);
         // ...and every adjudicable kind still derives.
         for (uint8 k = 0; k <= StepWrites.MAX_ACTION_KIND; k++) {
             beginEntry(string.concat("#", vm.toString(k)));
             if (!StepWrites.isAdjudicable(k)) continue;
-            checkGe(proxy.deriveWriteSet(k, fields, 7, 0).length, 2,
-                "every adjudicable kind writes at least the uniform pair");
+            checkGe(proxy.deriveWriteSet(k, fields, 7, 6, 0).length, 3,
+                "every adjudicable kind writes at least three budgets and nonces");
         }
     }
 

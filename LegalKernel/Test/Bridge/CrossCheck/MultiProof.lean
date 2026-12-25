@@ -91,8 +91,7 @@ def rich : ExtendedState :=
               { resource := 1
               , recipient := LegalKernel.Bridge.EthAddress.zero
               , amount := 25, l2LogIndex := 9 } }
-  , budgets  := (∅ : BudgetState).insert 7 50
-  , actionCost  := 3 }
+  , budgets  := (∅ : BudgetState).insert 7 50 }
 
 /-- A deliberately minimal state: two live balances and nothing else,
     every singleton at its canonical absent value.  It exists for the
@@ -105,12 +104,8 @@ def sparse : ExtendedState :=
                     (((∅ : BalanceMap).insert 7 100).insert 8 40) }
   { ExtendedState.empty with base := st }
 
-/-- A state whose tree is empty: every cell at its canonical absent
-    value. -/
-def bare : ExtendedState := { ExtendedState.empty with actionCost := 0 }
-
 /-- A state whose tree is one leaf. -/
-def lone : ExtendedState := setCell bare (.balance 1 7) (amountCellValue 100)
+def lone : ExtendedState := setCell .empty (.balance 1 7) (amountCellValue 100)
 
 /-- One probe: a name, the state it opens against, the cells its
     frontier opens, and the single write its step performs. -/
@@ -158,21 +153,18 @@ def probes : List Probe :=
     -- different code paths.
   , { name := "wide",    state := rich
     , cells := [.balance 1 7, .balance 1 8, .balance 1 12, .nonce 7,
-                .actionCost, .bridgePending 4, .budget 7]
+                .bridgeAmmDisabled, .bridgePending 4, .budget 7]
     , wrote := .balance 1 12,   value := amountCellValue 0 }
     -- Every live cell opened: the gap mask is all zeros and the
     -- sibling list is empty, so the walk takes the canonical
     -- empty-subtree branch at every single gap.
-    -- `.actionCost` is on the list because `ExtendedState.empty`
-    -- carries 1, which is not the absent 0 -- so even the emptiest
-    -- state has a live singleton, and omitting it leaves one sibling on the wire.
   , { name := "allOpened", state := sparse
-    , cells := [.balance 1 7, .balance 1 8, .actionCost]
+    , cells := [.balance 1 7, .balance 1 8]
     , wrote := .balance 1 8,    value := amountCellValue 41 }
     -- The absent cell's path meets the tree's only leaf.
   , { name := "loneLeaf",  state := lone, cells := [.balance 1 9]
     , wrote := .balance 1 9,    value := amountCellValue 3 }
-  , { name := "firstCell", state := bare, cells := [.nonce 7]
+  , { name := "firstCell", state := .empty, cells := [.nonce 7]
     , wrote := .nonce 7,        value := natCellValue 1 }
   ]
 

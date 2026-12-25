@@ -64,9 +64,8 @@ namespace Authority
 /-! ## SignedAction (§8.2 / WU 3.6) -/
 
 /-- A signed action carries serialisable data only: an `Action`, the
-    signer's `ActorId`, a per-actor `Nonce` for replay protection,
-    and a signature over the canonical encoding of `(action, signer,
-    nonce)` (Phase 4 supplies the encoding).
+    signer's `ActorId`, a per-actor `Nonce` for replay protection, the
+    signer's `Limits`, and a signature over all four (`signingInput`).
 
     `SignedAction` is the data network nodes exchange and that the
     log persists; the kernel's `apply_admissible` consumes one
@@ -82,18 +81,57 @@ structure SignedAction where
   /-- The signer's per-actor nonce.  Must equal `expectsNonce es
       signer` for admissibility condition 4 to hold. -/
   nonce  : Nonce
-  /-- The signature over the canonical encoding of `(action, signer,
-      nonce)` under the signer's registered public key. -/
+  /-- The signature over the other four members, under the signer's
+      registered public key. -/
   sig    : Signature
-  deriving Repr
+  /-- What the signer agrees to at most. -/
+  limits : Limits
+  deriving Repr, DecidableEq
 
 /-! ## LedgerAction: a signed action or a queued one -/
+
+/-- What an action from a batch costs its signer, and what of that goes to
+    whoever posted it (`docs/planning/slot_price_design.md`).  L1's record of
+    the batch fixes both. -/
+structure Terms where
+  /-- The budget units that the signer is charged. -/
+  charge : Nat := 0
+  /-- The account of whoever posted the action. -/
+  poster : ActorId := 0
+  /-- The budget units that the poster gets. -/
+  pay    : Nat := 0
+  /-- Whether it stands in a relayed batch, and not in what the turn's
+      holder posted. -/
+  relayed : Bool := false
+  deriving Repr, DecidableEq
+
+/-- What the terms pay one actor. -/
+def Terms.payTo (terms : Terms) (a : ActorId) : Nat :=
+  if terms.poster = a then terms.pay else 0
+
+/-- What a slot of a batch costs and pays, and whom it pays. -/
+structure SlotRates where
+  /-- The budget units that a signer is charged for a slot. -/
+  price  : Nat := 0
+  /-- The budget units that the poster gets for a slot. -/
+  pay    : Nat := 0
+  /-- The account of whoever posted. -/
+  poster : ActorId := 0
+  /-- Whether the batch was relayed. -/
+  relayed : Bool := false
+  deriving Repr, DecidableEq
+
+/-- The terms of an action of `slots` slots. -/
+def SlotRates.terms (rates : SlotRates) (slots : Nat) : Terms :=
+  { charge := slots * rates.price, poster := rates.poster, pay := slots * rates.pay,
+    relayed := rates.relayed }
 
 /-- What stands for the consent of an action's signer. -/
 inductive Origin where
   /-- The signer's own signature, used once: `nonce` is the next the
-      ledger expects. -/
-  | signed (nonce : Nonce) (sig : Signature)
+      ledger expects, and `limits` are what the signer agrees to at most.
+      `terms` come from the posting, not from the signer. -/
+  | signed (nonce : Nonce) (sig : Signature) (terms : Terms := {}) (limits : Limits := {})
   /-- The L1 inbox.  Ethereum has authenticated the caller, and the inbox
       recorded the entry under the caller's own account and gave it a slot
       that runs once, so there is no signature and no nonce.  The caller
@@ -113,18 +151,17 @@ structure LedgerAction where
   origin : Origin
   deriving Repr
 
-/-- A signed action, as the ledger runs it. -/
-@[coe] def SignedAction.toLedger (st : SignedAction) : LedgerAction :=
-  ⟨st.action, st.signer, .signed st.nonce st.sig⟩
+/-- A signed action, as the ledger runs it under some terms. -/
+@[coe] def SignedAction.toLedger (st : SignedAction) (terms : Terms := {}) : LedgerAction :=
+  ⟨st.action, st.signer, .signed st.nonce st.sig terms st.limits⟩
 
-instance : Coe SignedAction LedgerAction := ⟨SignedAction.toLedger⟩
+instance : Coe SignedAction LedgerAction := ⟨(·.toLedger)⟩
 
-/-- What running `st` costs its signer, where a signed action costs
-    `cost`. -/
-def LedgerAction.cost (st : LedgerAction) (cost : Nat) : Nat :=
+/-- What running `st` costs and pays.  A queued action was paid for on L1. -/
+def LedgerAction.terms (st : LedgerAction) : Terms :=
   match st.origin with
-  | .signed .. => cost
-  | .queued    => 0
+  | .signed _ _ terms _ => terms
+  | .queued             => {}
 
 /-- The nonces after `st`: a signature has used one. -/
 def LedgerAction.useNonce (st : LedgerAction) (es : ExtendedState) : ExtendedState :=
@@ -248,10 +285,10 @@ def Authentic (verify : PublicKey → ByteArray → Signature → Bool) (deploym
     (es : ExtendedState) (st : LedgerAction) : Prop :=
   match st.origin with
   | .queued => True
-  | .signed nonce sig =>
+  | .signed nonce sig _ limits =>
     nonce = expectsNonce es st.signer ∧
       ∃ pk, es.registry[st.signer]? = some pk ∧ pk.size ≠ 0 ∧
-        verify pk (signingInput st.action st.signer nonce deploymentId) sig = true
+        verify pk (signingInput st.action st.signer nonce limits deploymentId) sig = true
 
 /-- `Authentic` is decided by the one key the registry holds. -/
 instance instDecidableAuthentic (verify : PublicKey → ByteArray → Signature → Bool)
@@ -260,13 +297,13 @@ instance instDecidableAuthentic (verify : PublicKey → ByteArray → Signature 
   unfold Authentic
   split
   · exact inferInstance
-  · next nonce sig _ =>
+  · next nonce sig _ limits _ =>
     refine @instDecidableAnd _ _ _ ?_
     cases es.registry[st.signer]? with
     | none => exact isFalse (by rintro ⟨_, h, _⟩; cases h)
     | some pk =>
       exact decidable_of_iff (pk.size ≠ 0 ∧
-          verify pk (signingInput st.action st.signer nonce d) sig = true)
+          verify pk (signingInput st.action st.signer nonce limits d) sig = true)
         ⟨fun h => ⟨pk, rfl, h⟩, by rintro ⟨_, ⟨⟩, h⟩; exact h⟩
 
 /-- Audit-3.3 + 3.4: the §8.2 admissibility predicate parameterized
@@ -434,7 +471,7 @@ def applyActionToRegistry (kr : KeyRegistry) : Action → KeyRegistry
   -- Every other constructor, by name: a new `Action` must decide.
   | .transfer .. | .mint .. | .burn .. | .freezeResource .. | .reward ..
   | .distributeOthers .. | .proportionalDilute .. | .deposit .. | .withdraw ..
-  | .depositWithFee .. | .topUpActionBudget .. | .reclaimAmmReserves ..
+  | .depositWithFee .. | .topUpActionBudget .. | .sellBudget .. | .reclaimAmmReserves ..
   | .reserveSwap .. | .room .. | .declareLocalPolicy .. | .revokeLocalPolicy => kr
 
 /-! ## Authority-layer local-policy update (Workstream LP / LP.5)
@@ -471,7 +508,7 @@ def applyActionToLocalPolicies
   -- Every other constructor, by name: a new `Action` must decide.
   | .transfer .. | .mint .. | .burn .. | .freezeResource .. | .reward ..
   | .distributeOthers .. | .proportionalDilute .. | .deposit .. | .withdraw ..
-  | .depositWithFee .. | .topUpActionBudget .. | .reclaimAmmReserves ..
+  | .depositWithFee .. | .topUpActionBudget .. | .sellBudget .. | .reclaimAmmReserves ..
   | .reserveSwap .. | .room .. | .replaceKey .. | .registerIdentity .. => lp
 
 /-! ## apply_admissible (§8.2 / WU 3.7)
@@ -540,7 +577,7 @@ def apply_admissible_with
     family below — but unconditional (it reads off the body's `s'`
     directly, with no per-action hypotheses), so it serves as the
     base-reduction every `apply_admissible_with`-level balance proof
-    builds on (e.g. the GP.7.3 pool-drain bound). -/
+    builds on (e.g. the pool-cover proofs). -/
 theorem apply_admissible_with_base
     (verify : PublicKey → ByteArray → Signature → Bool)
     (P : AuthorityPolicy) (d : ByteArray) (es : ExtendedState)
@@ -687,6 +724,7 @@ theorem non_registry_mutating_preserves_registry
   | revokeLocalPolicy             => rfl
   | depositWithFee _ _ _ _ _  => rfl
   | topUpActionBudget _ _     => rfl
+  | sellBudget _              => rfl
   | reclaimAmmReserves _ _ _ _    => rfl
   | reserveSwap _ _ _ _ _ _       => rfl
   | room _                        => rfl
@@ -902,6 +940,7 @@ theorem non_meta_preserves_localPolicies
   | revokeLocalPolicy             => exact absurd hact hneRevoke
   | depositWithFee _ _ _ _ _  => rfl
   | topUpActionBudget _ _     => rfl
+  | sellBudget _              => rfl
   | reclaimAmmReserves _ _ _ _    => rfl
   | reserveSwap _ _ _ _ _ _       => rfl
   | room _                        => rfl
@@ -942,6 +981,7 @@ theorem localPolicies_other_actor_untouched
     exact LocalPolicies.lookup_revoke_other _ st.signer a h_ne
   | depositWithFee _ _ _ _ _  => rfl
   | topUpActionBudget _ _     => rfl
+  | sellBudget _              => rfl
   | reclaimAmmReserves _ _ _ _    => rfl
   | reserveSwap _ _ _ _ _ _       => rfl
   | room _                        => rfl
@@ -1086,6 +1126,11 @@ instance depositWithFee_registryPreserving
 /-- `topUpActionBudget` preserves the registry. -/
 instance topUpActionBudget_registryPreserving (recipient : ActorId) (units : Nat) :
     RegistryPreserving (.topUpActionBudget recipient units) where
+  preserves := fun _ => rfl
+
+/-- `sellBudget` preserves the registry. -/
+@[api] instance sellBudget_registryPreserving (units : Nat) :
+    RegistryPreserving (.sellBudget units) where
   preserves := fun _ => rfl
 
 /-- Workstream GP (GP.11.10): `reclaimAmmReserves` preserves the

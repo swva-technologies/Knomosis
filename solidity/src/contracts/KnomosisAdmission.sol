@@ -5,7 +5,7 @@
 pragma solidity 0.8.36;
 
 import {Admission} from "../lib/Admission.sol";
-import {LedgerAction} from "../lib/LedgerAction.sol";
+import {Approval, LedgerAction} from "../lib/LedgerAction.sol";
 import {PolicyTableDecode} from "../lib/PolicyTableDecode.sol";
 import {StepWrites} from "../lib/StepWrites.sol";
 
@@ -41,20 +41,20 @@ contract KnomosisAdmission {
     ///         the action, as the cells the step opens.
     /// @param  policyTable the deployment's policy table, encoded.
     /// @param  action      the action.
-    /// @param  signature   its signature; nobody reads that of a queued one.
+    /// @param  approval    its signer's approval; nobody reads that of a queued one.
     /// @param  logIndex    its position in the log.
     /// @param  opened      the cells the step opens.
     /// @return whether it does.
     function admits(
         bytes calldata policyTable,
         LedgerAction calldata action,
-        bytes calldata signature,
+        Approval calldata approval,
         uint256 logIndex,
         StepWrites.OpenedCell[] calldata opened
     ) external view returns (bool) {
         (PolicyTableDecode.Table memory table, bytes32 got) =
             PolicyTableDecode.decodeAndHash(policyTable);
         if (got != policyTableHash) revert PolicyTableMismatch(policyTableHash, got);
-        return Admission.admits(table, deploymentId, action, signature, logIndex, opened);
+        return Admission.admits(table, deploymentId, action, approval, logIndex, opened);
     }
 }

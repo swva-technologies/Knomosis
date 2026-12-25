@@ -202,7 +202,7 @@ deploy-sepolia-dryrun:
 	# The policy table is REQUIRED too; the dry-run uses the binary's
 	# default table (`knomosis policy-table` with no genesis flags):
 	# every kind allowed, fault-proof-only (no bulk action; AD.5).
-	KNOMOSIS_GENESIS_STATE_COMMIT=$$(cast keccak "knomosis.dryrun.genesis" | sed "s/..$$/02/") \
+	KNOMOSIS_GENESIS_STATE_COMMIT=$$(cast keccak "knomosis.dryrun.genesis" | sed "s/..$$/01/") \
 	KNOMOSIS_POLICY_TABLE=0x040000000000000000040000000000000000000100000000000000000100000000000000 \
 		forge script script/DeploySepolia.s.sol
 

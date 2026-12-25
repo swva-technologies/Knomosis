@@ -10,6 +10,7 @@ import {IKnomosisRefuter} from "../interfaces/IKnomosisRefuter.sol";
 import {BlobDomain} from "../lib/BlobDomain.sol";
 import {ClaimClock} from "../lib/ClaimClock.sol";
 import {ElementOpening} from "../lib/ElementOpening.sol";
+import {L1Root} from "../lib/L1Root.sol";
 
 /// @title KnomosisClaimChain
 /// @notice How state roots become final.  Anybody may claim the roots of a
@@ -114,9 +115,6 @@ contract KnomosisClaimChain is IKnomosisClaimChain {
     /// @dev What a claim has where its blobs hold no root.
     bytes32 private constant NONE = bytes32(type(uint256).max);
 
-    /// @dev The last byte of a state root whose tree has a node at the top.
-    uint256 private constant NODE = 2;
-
     IKnomosisInbox public immutable INBOX;
     IKnomosisRefuter public immutable REFUTER;
 
@@ -144,20 +142,20 @@ contract KnomosisClaimChain is IKnomosisClaimChain {
     mapping(uint256 bond => mapping(uint256 period => Rivals)) private _rivals;
     mapping(uint256 place => Settled) private _settled;
 
-    /// @param genesisRoot the state root the ledger starts from.  It has to be a
-    ///        node's, because claims leave out the byte that says so.
+    /// @param genesisRoot the state root the ledger starts from.
     constructor(
         IKnomosisInbox inbox,
         IKnomosisRefuter refuter,
         uint256 bondAmount,
         bytes32 genesisRoot
     ) {
-        if (uint8(uint256(genesisRoot)) != NODE) revert NotARoot();
+        bytes32 genesis = L1Root.pack(genesisRoot);
+        if (!L1Root.isPacked(genesis)) revert NotARoot();
         INBOX = inbox;
         REFUTER = refuter;
         BOND = bondAmount;
         START = inbox.START();
-        GENESIS = genesisRoot >> 8;
+        GENESIS = genesis;
     }
 
     modifier whileOpen() {
@@ -389,7 +387,7 @@ contract KnomosisClaimChain is IKnomosisClaimChain {
     /// @notice The state root after a settled period.  Once there is one it
     ///         stays, until 128 later periods have settled and this reverts.
     function confirmedStateRoot(uint256 period) external view returns (bytes32) {
-        return bytes32((uint256(_record(period).root) << 8) | NODE);
+        return L1Root.whole(_record(period).root);
     }
 
     /// @inheritdoc IKnomosisClaimChain
@@ -467,7 +465,7 @@ contract KnomosisClaimChain is IKnomosisClaimChain {
             number + 1 < START + ClaimClock.periodCloses(period) || named == 0
                 || blockhash(number) != named
         ) revert WrongBlock();
-        if (uint256(start) >> 248 != 0) revert NotARoot();
+        if (!L1Root.isPacked(start)) revert NotARoot();
         bytes32 there = _claims[bond][period % ClaimClock.RING_PERIODS];
         if (there != 0 && uint8(uint256(there)) == uint8(uint256(_lap(period)))) {
             revert AlreadyClaimed();
@@ -550,7 +548,6 @@ contract KnomosisClaimChain is IKnomosisClaimChain {
     {
         uint256 blob = place / BlobDomain.ELEMENTS;
         if (blob >= blobs.length) return NONE;
-        bytes32 root = ElementOpening.read(blobs[blob], place % BlobDomain.ELEMENTS, opening);
-        return uint256(root) >> 248 == 0 ? root : NONE;
+        return ElementOpening.read(blobs[blob], place % BlobDomain.ELEMENTS, opening);
     }
 }

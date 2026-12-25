@@ -23,16 +23,24 @@ use std::time::Duration;
 use common::{Chain, Log, ADDRESS};
 use knomosis_action::key::ActionKey;
 use knomosis_blob::{BlobProver, BLOB_BYTES};
-use knomosis_kernel_process::wire::{read_request, write_reply, Reply, Status};
+use knomosis_kernel_process::peers::HolderRequest;
+use knomosis_kernel_process::wire::{
+    read_request, write_reply, PostingFees, PostingRequest, Reply, Status, MAX_REQUEST_BYTES,
+};
 use knomosis_l1::follower::follow;
-use knomosis_l1::inbox::{follow_request, word, Entry, Posting, Word, POSTED, TOPICS, TURN_BLOCKS};
+use knomosis_l1::inbox::{
+    follow_request, word, Entry, Posting, Relay, Word, POSTED, RELAYED, TOPICS, TURN_BLOCKS,
+};
 use knomosis_l1::poster::Poster;
 use proptest::prelude::*;
 use serde_json::Value;
+use sha3::{Digest, Keccak256};
 
 /// The logs of every call, and the request for each turn.
 struct Corpus {
     logs: Vec<Log>,
+    /// What each call sent along: an action, or a batch's field elements.
+    sent: Vec<Vec<u8>>,
     requests: Vec<Vec<u8>>,
 }
 
@@ -62,41 +70,80 @@ fn corpus() -> Corpus {
         .collect();
     Corpus {
         logs,
+        sent: column("actions"),
         requests: column("requests"),
+    }
+}
+
+/// A turn's entries, and its batches with their field elements.
+type OfTurn = (Vec<Entry>, Vec<(Relay, Vec<u8>)>);
+
+impl Corpus {
+    /// What the logs of a turn say.
+    fn of_turn(&self, turn: u64) -> OfTurn {
+        let (mut entries, mut relays) = (Vec::new(), Vec::new());
+        for (log, sent) in self.logs.iter().zip(&self.sent) {
+            if let Some(entry) = Entry::decode(&log.topics, &log.data) {
+                entries.push(entry);
+            } else {
+                let relay = Relay::decode(&log.topics, &log.data).unwrap();
+                // In the corpus this hash stands in for the blob's.
+                assert_eq!(relay.blob, <Word>::from(Keccak256::digest(sent)));
+                relays.push((relay, sent.clone()));
+            }
+        }
+        entries.retain(|entry| entry.turn == turn);
+        relays.retain(|(relay, _)| relay.turn == turn);
+        (entries, relays)
+    }
+
+    /// The logs with the hashes of real blobs, and those with their blocks.
+    fn with_blobs(self) -> (Vec<Log>, Vec<(u64, Vec<u8>)>) {
+        let (mut logs, mut blobs) = (self.logs, Vec::new());
+        for (log, sent) in logs.iter_mut().zip(self.sent) {
+            if log.topics[0] == *RELAYED {
+                let mut blob = sent;
+                blob.resize(BLOB_BYTES, 0);
+                log.data[4 * 32..5 * 32].copy_from_slice(&versioned_hash(&blob));
+                blobs.push((log.block, blob));
+            }
+        }
+        (logs, blobs)
     }
 }
 
 /// How long the corpus leaves a turn open.
 const LEASE: u32 = 60;
 
+/// The fees that every request of the corpus names.
+const FEES: PostingFees = PostingFees {
+    slots: 7,
+    poster: 5,
+    base_fee: 3_000_000_000,
+    blob_base_fee: 2,
+};
+
 /// Every log reads as an entry, and a turn's entries make Lean's request.
 #[test]
 fn logs_make_leans_requests() {
-    let Corpus { logs, requests } = corpus();
-    let entries: Vec<Entry> = logs
-        .iter()
-        .map(|log| Entry::decode(&log.topics, &log.data).unwrap())
-        .collect();
-    assert!(entries.len() > 100 && requests.len() > 3);
-    for (turn, request) in (0..).zip(&requests) {
-        let mut of_turn: Vec<Entry> = entries.clone();
-        of_turn.retain(|entry| entry.turn == turn);
+    let corpus = corpus();
+    assert!(corpus.logs.len() > 100 && corpus.requests.len() > 3);
+    let follow = |turn, (entries, relays): OfTurn| {
+        follow_request(turn, LEASE, FEES, entries, relays).map(|request| request.payload())
+    };
+    for (turn, request) in (0..).zip(&corpus.requests) {
+        let (mut of_turn, mut relays) = corpus.of_turn(turn);
         assert_eq!(
-            hex::encode(
-                follow_request(turn, LEASE, of_turn.clone())
-                    .unwrap()
-                    .payload()
-            ),
+            hex::encode(follow(turn, (of_turn.clone(), relays.clone())).unwrap()),
             hex::encode(request),
             "turn {turn}"
         );
         // The order of the logs says nothing, and one that is missing shows
         // if another comes after it in its part of the turn.
         of_turn.reverse();
+        relays.reverse();
         assert_eq!(
-            follow_request(turn, LEASE, of_turn.clone())
-                .unwrap()
-                .payload(),
+            follow(turn, (of_turn.clone(), relays.clone())).unwrap(),
             *request
         );
         for kind in [false, true] {
@@ -105,11 +152,18 @@ fn logs_make_leans_requests() {
             if same.count() > 1 {
                 let mut cut = of_turn.clone();
                 cut.retain(|entry| !is_first(entry));
-                assert!(follow_request(turn, LEASE, cut).is_err(), "turn {turn}");
+                assert!(follow(turn, (cut, relays.clone())).is_err(), "turn {turn}");
             }
         }
+        if relays.len() > 1 {
+            relays.retain(|(relay, _)| relay.first != 0);
+            assert!(follow(turn, (of_turn, relays)).is_err(), "turn {turn}");
+        }
     }
-    assert!(follow_request(u64::MAX, LEASE, entries).is_err());
+    let (entries, relays) = corpus.of_turn(3);
+    assert!(!entries.is_empty() && !relays.is_empty());
+    assert!(follow(u64::MAX, (entries, Vec::new())).is_err());
+    assert!(follow(u64::MAX, (Vec::new(), relays)).is_err());
 }
 
 /// The log of a posting in a block.
@@ -119,12 +173,12 @@ fn posted(block: u64, posting: &Posting) -> Log {
         word(32),
         word(posting.turn),
         word(posting.first.into()),
-        word(posting.segments.into()),
-        [0; 32], // the poster, the fees and the opening's hash say nothing here
+        word(posting.fees.slots.into()),
+        word(posting.fees.poster),
         word(8 * 32),
-        [0; 32],
-        [0; 32],
-        [0; 32],
+        word(posting.fees.base_fee),
+        word(posting.fees.blob_base_fee),
+        [0; 32], // the opening's hash says nothing here
         word(count),
     ];
     words.extend(&posting.blobs);
@@ -145,14 +199,34 @@ fn versioned_hash(blob: &[u8]) -> Word {
 #[derive(Clone, Debug, Eq, PartialEq)]
 enum Told {
     /// To follow a turn: its number, whether that speaks of the whole turn,
-    /// the lease, and what is posted.
-    Turn(u64, bool, u32, Vec<u8>),
+    /// the lease, the fees, and what is posted.
+    Turn(u64, bool, u32, Vec<u8>, Vec<u8>),
     /// That the turns before this one are settled.
     Settled(u64),
 }
 
-/// Play the host with a kernel that keeps no log: it answers as `Serve`
-/// does, from `standing`, the turn wanted next and the first not settled.
+/// The part of a request that names the fees.
+fn header(fees: PostingFees) -> Vec<u8> {
+    let mut header = fees.slots.to_be_bytes().to_vec();
+    for number in [fees.poster, fees.base_fee, fees.blob_base_fee] {
+        header.extend(number.to_be_bytes());
+    }
+    header
+}
+
+/// The same while a turn's holder can still post: the fees of the block that
+/// opened the turn.
+fn opened(turn: u64) -> Vec<u8> {
+    header(PostingFees {
+        slots: 0,
+        poster: common::ACCOUNT,
+        base_fee: common::base_fee(turn * TURN_BLOCKS),
+        blob_base_fee: 7,
+    })
+}
+
+/// Play the host with a kernel that keeps no log, so there is nothing to
+/// promise: it answers as `Serve` does, from `standing`, the turn wanted next and the first not settled.
 /// The connection breaks once, before the answer to `breaks_at`.
 fn play_host(
     host: &UnixListener,
@@ -164,7 +238,13 @@ fn play_host(
     let mut broken = false;
     for client in host.incoming() {
         let mut client = client.unwrap();
-        while let Ok(request) = read_request(&mut client) {
+        while let Ok(request) = read_request(&mut client, MAX_REQUEST_BYTES) {
+            if matches!(request[0], PostingRequest::KIND | HolderRequest::KIND) {
+                let text = String::new();
+                let status = Status::Ok;
+                write_reply(&mut client, &Reply { status, text }).unwrap();
+                continue;
+            }
             let turn = u64::from_be_bytes(request[1..9].try_into().unwrap());
             let mut standing = standing.lock().unwrap();
             if request[0] == 4 {
@@ -179,8 +259,9 @@ fn play_host(
                 let whole = request[9..13] == 3272u32.to_be_bytes();
                 assert!(whole || request[9..13] == expected[9..13]);
                 let lease = u32::from_be_bytes(request[13..17].try_into().unwrap());
-                let behind = request[17..].strip_prefix(&expected[17..]).unwrap();
-                told.send(Told::Turn(turn, whole, lease, behind.to_vec()))
+                let behind = request[45..].strip_prefix(&expected[45..]).unwrap();
+                let fees = request[17..45].to_vec();
+                told.send(Told::Turn(turn, whole, lease, fees, behind.to_vec()))
                     .unwrap();
                 if turn == breaks_at && !std::mem::replace(&mut broken, true) {
                     break;
@@ -203,8 +284,11 @@ fn play_host(
 /// else of it.  The open turn takes actions only while the node's seat holds
 /// it.
 #[test]
+#[allow(clippy::too_many_lines)] // one story, told in its order
 fn the_follower_keeps_the_log_a_copy() {
-    let Corpus { logs, requests } = corpus();
+    let corpus = corpus();
+    let requests = corpus.requests.clone();
+    let (logs, relayed) = corpus.with_blobs();
     let open = 9;
     let seat = ActionKey::from_private_bytes(&[0x42; 32]).unwrap();
     let chain = Arc::new(Mutex::new(Chain {
@@ -213,16 +297,17 @@ fn the_follower_keeps_the_log_a_copy() {
         finalised: 2 * TURN_BLOCKS + 55,
         holder: seat.address(),
         logs,
+        blobs: relayed,
         drawn: true,
         // Every turn is posted.
         slots: 3272,
         ..Chain::default()
     }));
-    let source = common::serve(&chain);
     let dir = tempfile::tempdir().unwrap();
+    let source = common::serve(&chain, dir.path());
     let socket = dir.path().join("l1.sock");
     let host = UnixListener::bind(&socket).unwrap();
-    let poster = Poster::new(&source.inbox, seat).unwrap();
+    let poster = Poster::new(seat);
     let standing = Arc::new(Mutex::new((2, 1)));
     let (send, seen) = channel();
     let (kernel, entries_of) = (Arc::clone(&standing), requests.clone());
@@ -230,13 +315,13 @@ fn the_follower_keeps_the_log_a_copy() {
     std::thread::spawn(move || follow(&source, &socket, Duration::from_millis(20), Some(poster)));
 
     let next = || seen.recv_timeout(Duration::from_secs(20)).unwrap();
-    let the_open = |lease| Told::Turn(open, false, lease, Vec::new());
+    let the_open = |lease| Told::Turn(open, false, lease, opened(open), Vec::new());
     // The next word that is not about the open turn.
     let news = || std::iter::repeat_with(next).find(|told| *told != the_open(LEASE));
     // Nothing can be posted any more in a turn before the one before the
     // open one.
-    let whole = |turn| Told::Turn(turn, true, 0, Vec::new());
-    let guess = |turn| Told::Turn(turn, false, 0, Vec::new());
+    let whole = |turn| Told::Turn(turn, true, 0, header(PostingFees::default()), Vec::new());
+    let guess = |turn| Told::Turn(turn, false, 0, opened(turn), Vec::new());
     let first: Vec<Told> = std::iter::repeat_with(next).take(13).collect();
     let mut expected = vec![whole(1), Told::Settled(2), whole(2), Told::Settled(3)];
     expected.extend([whole(3), whole(4)]);
@@ -244,10 +329,12 @@ fn the_follower_keeps_the_log_a_copy() {
     expected.extend([3, 4, 5, 6, 7].map(whole));
     expected.extend([guess(8), the_open(LEASE)]);
     assert_eq!(first, expected);
+    // Every new block renews the lease.
+    chain.lock().unwrap().head += 1;
     assert_eq!(next(), the_open(LEASE));
 
     // The posting of the turn before the open one lands: two blobs, of which
-    // one has a segment of the turn.
+    // one has eleven slots of the turn.
     let first = u32::from_be_bytes(requests[8][9..13].try_into().unwrap());
     let blobs = [7, 8].map(|byte| {
         let mut blob = vec![0; BLOB_BYTES];
@@ -257,44 +344,66 @@ fn the_follower_keeps_the_log_a_copy() {
     let posting = Posting {
         turn: 8,
         first,
-        segments: 129,
+        fees: PostingFees {
+            slots: 1024 + 11,
+            ..FEES
+        },
         blobs: blobs.iter().map(|blob| versioned_hash(blob)).collect(),
     };
     let block = open * TURN_BLOCKS + 2;
     {
         let mut chain = chain.lock().unwrap();
         // The block has them in its own order.
-        chain.blobs = blobs.iter().rev().map(|b| (block, b.clone())).collect();
+        let own_order = blobs.iter().rev().map(|b| (block, b.clone()));
+        chain.blobs.extend(own_order);
         chain.logs.push(posted(block, &posting));
+        chain.head += 1;
     }
-    let slots = 129 * 8_u32;
+    let slots = posting.fees.slots;
     let mut behind = vec![0];
     behind.extend(u64::from(first).to_be_bytes());
     behind.extend(slots.to_be_bytes());
     behind.extend(&blobs[0]);
-    behind.extend(&blobs[1][..1024]);
-    assert_eq!(news(), Some(Told::Turn(8, true, 0, behind)));
+    behind.extend(&blobs[1][..11 * 128]);
+    assert_eq!(
+        news(),
+        Some(Told::Turn(8, true, 0, header(posting.fees), behind))
+    );
     // L1 drops the block again.
-    chain.lock().unwrap().logs.pop();
+    {
+        let mut chain = chain.lock().unwrap();
+        chain.logs.pop();
+        chain.head += 1;
+    }
     assert_eq!(news(), Some(guess(8)));
     // A kernel that has started again wants an earlier turn.
     standing.lock().unwrap().0 = 7;
+    chain.lock().unwrap().head += 1;
     assert_eq!(news(), Some(whole(7)));
     assert_eq!(news(), Some(guess(8)));
 
     // The next turn opens, and the one before is not posted in time.
-    chain.lock().unwrap().finalised += TURN_BLOCKS;
+    {
+        let mut chain = chain.lock().unwrap();
+        chain.finalised += TURN_BLOCKS;
+        chain.head += 1;
+    }
     assert_eq!(news(), Some(Told::Settled(4)));
     chain.lock().unwrap().head += TURN_BLOCKS;
-    let the_next = |lease| Told::Turn(10, false, lease, Vec::new());
+    let the_next = |lease| Told::Turn(10, false, lease, opened(10), Vec::new());
     let mut to_come = vec![whole(8), the_next(LEASE)];
     while !to_come.is_empty() {
         let told = next();
         to_come.retain(|expected| *expected != told);
     }
     // L1 gives the seat to another.
-    chain.lock().unwrap().holder = [0; 20];
-    while next() != the_next(0) {}
+    {
+        let mut chain = chain.lock().unwrap();
+        chain.holder = [0; 20];
+        chain.head += 1;
+    }
+    let nobodys = Told::Turn(10, false, 0, header(PostingFees::default()), Vec::new());
+    while next() != nobodys {}
 }
 
 /// A blob counts only if its hash is the one L1 has, whatever else the node
@@ -307,7 +416,8 @@ fn a_blob_is_checked_against_l1() {
         blobs: vec![(4, blob.clone())],
         ..Chain::default()
     }));
-    let source = common::serve(&chain);
+    let dir = tempfile::tempdir().unwrap();
+    let source = common::serve(&chain, dir.path());
     let hash = versioned_hash(&blob);
     let root = source.inbox.beacon_root(4).unwrap();
     let found = source.beacon.blob(&root, &hash).unwrap();
@@ -328,15 +438,17 @@ fn logs_of_another_contract_are_refused() {
         logs,
         ..Chain::default()
     }));
-    let inbox = common::serve(&chain).inbox;
-    let turn = u64::from_be_bytes(
-        chain.lock().unwrap().logs[0].topics[1][24..]
-            .try_into()
-            .unwrap(),
-    );
+    let dir = tempfile::tempdir().unwrap();
+    let inbox = common::serve(&chain, dir.path()).inbox;
+    let (index, turn) = {
+        let logs = &chain.lock().unwrap().logs;
+        let index = logs.iter().position(|log| TOPICS.contains(&log.topics[0]));
+        let turn = logs[index.unwrap()].topics[1][24..].try_into().unwrap();
+        (index.unwrap(), u64::from_be_bytes(turn))
+    };
     chain.lock().unwrap().head = turn * TURN_BLOCKS;
     assert!(!inbox.entries(turn).unwrap().is_empty());
-    chain.lock().unwrap().logs[0].emitter = [0xA2; 20];
+    chain.lock().unwrap().logs[index].emitter = [0xA2; 20];
     assert!(inbox.entries(turn).is_err());
 }
 
@@ -344,7 +456,7 @@ proptest! {
     /// Whatever a node sends, reading it ends without a panic.
     #[test]
     fn any_log_is_read_or_refused(
-        event in 0..4usize,
+        event in 0..5usize,
         words in proptest::collection::vec((0..4u8, any::<[u8; 32]>()), 0..12),
         cut in 0..32usize,
     ) {
@@ -360,7 +472,7 @@ proptest! {
         let mut data = words.concat();
         data.truncate(data.len().saturating_sub(cut));
         let mut topics = vec![word(1); 3];
-        if let Some(topic) = TOPICS.iter().chain([&*POSTED]).nth(event) {
+        if let Some(topic) = TOPICS.iter().chain([&*POSTED, &*RELAYED]).nth(event) {
             topics[0] = *topic;
         }
         if let Some(posting) = Posting::decode(&topics[..2], &data) {
@@ -368,7 +480,10 @@ proptest! {
         }
         if let Some(entry) = Entry::decode(&topics, &data) {
             prop_assert!(entry.action.len() <= data.len());
-            let _ = follow_request(1, LEASE, vec![entry]);
+            let _ = follow_request(1, LEASE, FEES, vec![entry], Vec::new());
+        }
+        if let Some(relay) = Relay::decode(&topics[..2], &data) {
+            let _ = follow_request(1, LEASE, FEES, Vec::new(), vec![(relay, data)]);
         }
     }
 }

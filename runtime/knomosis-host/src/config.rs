@@ -24,11 +24,9 @@
 //! | `--knomosis-log <PATH>`   | optional | The log the kernel writes and serves                |
 //! | `--l1-socket <PATH>`   | with the kernel | Unix socket on which `knomosis-l1` says what L1 has |
 //! | `--events-listen <ADDR>`| optional | TCP address of the event stream (`docs/abi.md` §11) |
+//! | `--peer-listen <ADDR>`  | optional | TCP address for the other sequencers' nodes (`docs/abi.md` §11B) |
 //! | `--deployment-id <H>`  | optional | Hex-encoded deployment id passed to knomosis binary     |
 //! | `--genesis-key <A:HEX>`| optional | Genesis key registry entry, repeatable (forwarded to knomosis) |
-//! | `--action-cost <C>`    | optional | Budget units one action costs (default 1)            |
-//! | `--gas-pool-eth-cap <N>`| optional | GP.7.4 gas-pool genesis: ETH-leg per-action cap     |
-//! | `--gas-pool-bold-cap <N>`| optional | GP.7.4 gas-pool genesis: BOLD-leg per-action cap   |
 //! | `--scheduler {fifo\|drr}`| optional | Worker scheduler (FQ Rung 0/1; default `fifo`)      |
 //! | `--per-flow-cap <N>`   | optional | DRR per-(conn,signer) backlog cap (default 64; drr only)|
 //! | `--max-flows <N>`      | optional | DRR distinct-connection cap (default 4096; drr only) |
@@ -135,6 +133,8 @@ pub struct Config {
     pub l1_socket: Option<PathBuf>,
     /// Where to serve the event stream.
     pub events_listen: Option<SocketAddr>,
+    /// Where the other sequencers' nodes reach this one.
+    pub peer_listen: Option<SocketAddr>,
     /// Hex-encoded deployment id (no `0x` prefix).
     pub deployment_id: Option<String>,
     /// Maximum queue depth.
@@ -172,15 +172,6 @@ pub struct Config {
     /// key registry, forwarded to the `knomosis` binary.  Without one no
     /// signer is registered, so no signed action is admissible.
     pub genesis_keys: Vec<GenesisKey>,
-    /// `--action-cost <C>` value: the budget units one action costs.
-    pub action_cost: Option<u64>,
-    /// `--gas-pool-eth-cap <N>` value (GP.7.4): the ETH-leg per-action
-    /// drain cap.  Supplying this OR `--gas-pool-bold-cap` enables the
-    /// gas-pool genesis wiring; a missing cap defaults to `0`.
-    pub gas_pool_eth_cap: Option<u64>,
-    /// `--gas-pool-bold-cap <N>` value (GP.7.4): the BOLD-leg per-action
-    /// drain cap.  See `gas_pool_eth_cap`.
-    pub gas_pool_bold_cap: Option<u64>,
     /// `--scheduler {fifo|drr}` (FQ Rung 0): the resolved worker
     /// scheduler.  Default [`Scheduler::Fifo`] preserves the historical
     /// behaviour byte-for-byte.  An unrecognised value leaves this at
@@ -238,6 +229,7 @@ impl Config {
             knomosis_log: None,
             l1_socket: None,
             events_listen: None,
+            peer_listen: None,
             deployment_id: None,
             max_queue_depth: crate::queue::DEFAULT_MAX_QUEUE_DEPTH,
             max_concurrent_connections: crate::listener::DEFAULT_MAX_CONCURRENT_CONNECTIONS,
@@ -246,29 +238,12 @@ impl Config {
             use_mock_kernel: false,
             allow_fallback_crypto: false,
             genesis_keys: Vec::new(),
-            action_cost: None,
-            gas_pool_eth_cap: None,
-            gas_pool_bold_cap: None,
             scheduler: Scheduler::Fifo,
             scheduler_unrecognized: None,
             per_flow_cap: DEFAULT_PER_FLOW_CAP,
             max_flows: DEFAULT_MAX_FLOWS,
             max_signers_per_conn: DEFAULT_MAX_SIGNERS_PER_CONN,
             max_conn_backlog: None,
-        }
-    }
-
-    /// The configured GP.7.4 gas-pool caps `(eth_cap, bold_cap)`, if the
-    /// gas pool is enabled.  `Some((eth, bold))` when EITHER
-    /// `--gas-pool-eth-cap` or `--gas-pool-bold-cap` is supplied (a
-    /// missing cap defaults to `0`, i.e. that leg cannot drain); `None`
-    /// when neither is supplied (gas pool disabled).  Forwarded to the
-    /// `knomosis` binary's gas-pool genesis wiring.
-    #[must_use]
-    pub fn gas_pool_caps(&self) -> Option<(u64, u64)> {
-        match (self.gas_pool_eth_cap, self.gas_pool_bold_cap) {
-            (None, None) => None,
-            (eth, bold) => Some((eth.unwrap_or(0), bold.unwrap_or(0))),
         }
     }
 
@@ -337,6 +312,9 @@ impl Config {
         }
         if self.use_mock_kernel && self.events_listen.is_some() {
             return Err(ConfigError::EventsOfMock);
+        }
+        if self.use_mock_kernel && self.peer_listen.is_some() {
+            return Err(ConfigError::PeersOfMock);
         }
         // Bounds check on numeric flags.
         if self.max_queue_depth == 0 {
@@ -502,6 +480,9 @@ pub enum ConfigError {
     /// `--events-listen` with the mock kernel.
     #[error("--mock has no events for --events-listen")]
     EventsOfMock,
+    /// `--peer-listen` with the mock kernel.
+    #[error("--mock has no turns for --peer-listen")]
+    PeersOfMock,
     /// The kernel has no `--l1-socket`, or the mock kernel has one.
     #[error(
         "the kernel takes no action before knomosis-l1 has opened a turn: \
@@ -681,44 +662,14 @@ pub fn parse_args(args: &[String]) -> Result<Config, ParseError> {
             "--events-listen" => {
                 cfg.events_listen = Some(parse_addr(&mut iter, "--events-listen")?);
             }
+            "--peer-listen" => {
+                cfg.peer_listen = Some(parse_addr(&mut iter, "--peer-listen")?);
+            }
             "--deployment-id" => {
                 let value = iter
                     .next()
                     .ok_or_else(|| ParseError::MissingValue("--deployment-id".into()))?;
                 cfg.deployment_id = Some(value.clone());
-            }
-            "--action-cost" => {
-                let value = iter
-                    .next()
-                    .ok_or_else(|| ParseError::MissingValue("--action-cost".into()))?;
-                let n = value.parse::<u64>().map_err(|e| ParseError::InvalidValue {
-                    flag: "--action-cost".into(),
-                    value: value.clone(),
-                    reason: e.to_string(),
-                })?;
-                cfg.action_cost = Some(n);
-            }
-            "--gas-pool-eth-cap" => {
-                let value = iter
-                    .next()
-                    .ok_or_else(|| ParseError::MissingValue("--gas-pool-eth-cap".into()))?;
-                let n = value.parse::<u64>().map_err(|e| ParseError::InvalidValue {
-                    flag: "--gas-pool-eth-cap".into(),
-                    value: value.clone(),
-                    reason: e.to_string(),
-                })?;
-                cfg.gas_pool_eth_cap = Some(n);
-            }
-            "--gas-pool-bold-cap" => {
-                let value = iter
-                    .next()
-                    .ok_or_else(|| ParseError::MissingValue("--gas-pool-bold-cap".into()))?;
-                let n = value.parse::<u64>().map_err(|e| ParseError::InvalidValue {
-                    flag: "--gas-pool-bold-cap".into(),
-                    value: value.clone(),
-                    reason: e.to_string(),
-                })?;
-                cfg.gas_pool_bold_cap = Some(n);
             }
             "--scheduler" => {
                 let value = iter
@@ -864,6 +815,8 @@ pub fn help_text(program_name: &str) -> String {
          \x20                           the kernel needs it and takes no action before\n\
          \x20 --events-listen <ADDR>    TCP address of the event stream, for the indexer and\n\
          \x20                           the gateway (a loopback or private one)\n\
+         \x20 --peer-listen <ADDR>      TCP address for the other sequencers' nodes, which\n\
+         \x20                           a sequencer announces on L1 and others may reach\n\
          \x20 --deployment-id <HEX>     32-byte deployment id (hex) passed to knomosis\n\
          \x20 --genesis-key <A:HEX>     Register actor A's 33-byte compressed secp256k1 key\n\
          \x20                           in the genesis registry (repeatable)\n\
@@ -871,9 +824,6 @@ pub fn help_text(program_name: &str) -> String {
          \x20                           verifier (tests / dev only; refused at start otherwise)\n\
          \n\
          Budget gate (GP.6.2; optional):\n\
-         \x20 --action-cost <C>         Budget units one action costs (default 1)\n\
-        \x20 --gas-pool-eth-cap <N>    Enable the GP.7.4 gas-pool genesis (ETH-leg per-action cap)\n\
-         \x20 --gas-pool-bold-cap <N>   Gas-pool BOLD-leg per-action cap (enables if either is set)\n\
          \x20 --scheduler <fifo|drr>    Worker scheduler (default fifo; drr = two-tier DRR)\n\
          \x20 --per-flow-cap <N>        DRR per-(conn,signer) backlog cap (default 64; drr only)\n\
          \x20 --max-flows <N>           DRR cap on distinct active connections (default 4096; drr only)\n\
@@ -1158,19 +1108,26 @@ mod tests {
         }
     }
 
-    /// The mock kernel has no events to serve.
+    /// The mock kernel has no events to serve and no turns to share.
     #[test]
-    fn events_need_the_kernel() {
-        let flags = [
-            "--listen",
-            "127.0.0.1:7654",
-            "--mock",
-            "--events-listen",
-            "127.0.0.1:7655",
-        ];
-        let cfg = parse_args(&args(&flags)).unwrap();
-        assert_eq!(cfg.events_listen, Some("127.0.0.1:7655".parse().unwrap()));
+    fn events_and_peers_need_the_kernel() {
+        let mock = |flag| {
+            let flags = [
+                "--listen",
+                "127.0.0.1:7654",
+                "--mock",
+                flag,
+                "127.0.0.1:7655",
+            ];
+            parse_args(&args(&flags)).unwrap()
+        };
+        let addr = Some("127.0.0.1:7655".parse().unwrap());
+        let cfg = mock("--events-listen");
+        assert_eq!(cfg.events_listen, addr);
         assert!(matches!(cfg.validate(), Err(ConfigError::EventsOfMock)));
+        let cfg = mock("--peer-listen");
+        assert_eq!(cfg.peer_listen, addr);
+        assert!(matches!(cfg.validate(), Err(ConfigError::PeersOfMock)));
     }
 
     /// Missing kernel choice fails.
@@ -1334,21 +1291,6 @@ mod tests {
         assert_send_sync::<ConfigError>();
     }
 
-    /// `--action-cost` parses, is left out by default, and refuses a
-    /// value that is not a number.
-    #[test]
-    fn action_cost_parses() {
-        let base = ["--listen", "127.0.0.1:7654", "--mock"];
-        assert_eq!(parse_args(&args(&base)).unwrap().action_cost, None);
-        let with = |value| parse_args(&args(&[&base[..], &["--action-cost", value]].concat()));
-        assert_eq!(with("3").unwrap().action_cost, Some(3));
-        assert!(matches!(
-            with("lots"),
-            Err(ParseError::InvalidValue { flag, .. }) if flag == "--action-cost"
-        ));
-        assert!(super::help_text("knomosis-host").contains("--action-cost"));
-    }
-
     /// `--genesis-key` is repeatable and refuses what the shared parser
     /// refuses.
     #[test]
@@ -1376,71 +1318,6 @@ mod tests {
                 other => panic!("{bad}: expected InvalidValue, got {other:?}"),
             }
         }
-    }
-
-    /// GP.7.4: both gas-pool caps parse and assemble into
-    /// `gas_pool_caps()`.
-    #[test]
-    fn gas_pool_flags_parse_and_assemble() {
-        let cfg = parse_args(&args(&[
-            "--listen",
-            "127.0.0.1:7654",
-            "--mock",
-            "--gas-pool-eth-cap",
-            "1000",
-            "--gas-pool-bold-cap",
-            "3000",
-        ]))
-        .unwrap();
-        cfg.validate().unwrap();
-        assert_eq!(cfg.gas_pool_caps(), Some((1000, 3000)));
-    }
-
-    /// GP.7.4: no gas-pool flags → gas pool disabled (back-compat).
-    #[test]
-    fn no_gas_pool_flags_disabled() {
-        let cfg = parse_args(&args(&["--listen", "127.0.0.1:7654", "--mock"])).unwrap();
-        assert!(cfg.gas_pool_caps().is_none());
-        cfg.validate().unwrap();
-    }
-
-    /// GP.7.4: supplying ONLY one cap enables the gas pool with the
-    /// other leg defaulting to `0` (that leg cannot drain).
-    #[test]
-    fn gas_pool_single_cap_defaults_other_to_zero() {
-        let cfg = parse_args(&args(&[
-            "--listen",
-            "127.0.0.1:7654",
-            "--mock",
-            "--gas-pool-eth-cap",
-            "1000",
-        ]))
-        .unwrap();
-        cfg.validate().unwrap();
-        assert_eq!(cfg.gas_pool_caps(), Some((1000, 0)));
-    }
-
-    /// GP.7.4: a non-numeric gas-pool cap is a parse error.
-    #[test]
-    fn gas_pool_invalid_cap_rejected() {
-        match parse_args(&args(&[
-            "--listen",
-            "127.0.0.1:7654",
-            "--mock",
-            "--gas-pool-eth-cap",
-            "not-a-number",
-        ])) {
-            Err(ParseError::InvalidValue { flag, .. }) => assert_eq!(flag, "--gas-pool-eth-cap"),
-            other => panic!("expected InvalidValue, got {other:?}"),
-        }
-    }
-
-    /// GP.7.4: help text mentions the gas-pool flags.
-    #[test]
-    fn help_text_mentions_gas_pool_flags() {
-        let text = super::help_text("knomosis-host");
-        assert!(text.contains("--gas-pool-eth-cap"));
-        assert!(text.contains("--gas-pool-bold-cap"));
     }
 
     // ----- FQ Rung 0: scheduler + DRR caps ---------------------------

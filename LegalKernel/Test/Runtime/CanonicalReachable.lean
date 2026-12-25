@@ -36,7 +36,7 @@ def funded : ExtendedState :=
 
 /-- Actor `7` withdraws one unit. -/
 def withdrawOne : SignedAction :=
-  { action := .withdraw 0 7 1 EthAddress.zero, signer := 7, nonce := 0, sig := ⟨#[]⟩ }
+  { action := .withdraw 0 7 1 EthAddress.zero, signer := 7, nonce := 0, sig := ⟨#[]⟩, limits := {} }
 
 /-- The log index a withdrawal records fits its head only while the
     trace has index room. -/

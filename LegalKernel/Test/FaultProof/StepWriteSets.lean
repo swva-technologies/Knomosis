@@ -52,12 +52,12 @@ def base : ExtendedState :=
   , nonces        := { next := (∅ : Std.TreeMap ActorId Nonce compare).insert 7 3 }
   , registry      := (∅ : KeyRegistry).insert 7 (ByteArray.mk #[1, 2, 3])
   , bridge        := { LegalKernel.Bridge.BridgeState.empty with nextWdId := 5 }
-  , budgets  := (∅ : BudgetState).insert 7 50
-  , actionCost  := 1 }
+  , budgets  := (∅ : BudgetState).insert 7 50 }
 
-/-- Sign an action as actor 7. -/
-def sign (a : Authority.Action) : SignedAction :=
-  { action := a, signer := 7, nonce := 3, sig := ByteArray.empty }
+/-- An action that actor 7 signed and actor 6 posted, under `terms`. -/
+def sign (a : Authority.Action)
+    (terms : Terms := { charge := 3, poster := 6, pay := 2 }) : LedgerAction :=
+  ⟨a, 7, .signed 3 .empty terms⟩
 
 /-- Cells outside every non-bulk action's write set, spanning each
     kind — so a footprint that leaked would show up here.
@@ -82,7 +82,7 @@ def probes : List CellTag :=
 def checkComplete (a : Authority.Action) : IO Unit := do
   let st := sign a
   let post := stepFunction base st 0
-  let declared := Authority.Action.writeCellsAt base a 7
+  let declared := (sign a).writeCellsAt base
   for t in probes do
     if declared.contains t then
       throw <| IO.userError
@@ -137,7 +137,7 @@ def tests : List TestCase :=
           "the withdrawal created a pending entry"
         assert (!(Authority.Action.writeCells wd 7).contains allocated)
           "which the STATIC declaration omits"
-        assert ((Authority.Action.writeCellsAt base wd 7).contains allocated)
+        assert (((sign wd).writeCellsAt base).contains allocated)
           "and the complete set names — this is why writeCellsAt exists"
         assert ((getCellValue post .bridgeNextWdId).toList
                   != (getCellValue base .bridgeNextWdId).toList)
@@ -160,7 +160,7 @@ def tests : List TestCase :=
         for bulk in [Authority.Action.distributeOthers 1 7 30,
                      .proportionalDilute 1 7 30] do
           let post := stepFunction base (sign bulk) 0
-          let declared := Authority.Action.writeCellsAt base bulk 7
+          let declared := (sign bulk).writeCellsAt base
           let escaped := [CellTag.balance 1 7, .balance 1 8, .balance 1 9,
                           .balance 1 20, .balance 2 8].filter (fun t =>
             !declared.contains t &&
@@ -176,24 +176,23 @@ def tests : List TestCase :=
         -- cell, and a cap is what stands between that and a step no
         -- honest sequencer can afford to defend.
         let bulk : Authority.Action := .distributeOthers 1 7 30
-        let declared := Authority.Action.writeCellsAt base bulk 7
+        let declared := (sign bulk).writeCellsAt base
         let recipients := Laws.bulkRecipients base.base 1 7
         assertEq (expected := recipients.length + 3)
           (actual := declared.length)
-          "declared = actionCost + nonce + budget + one cell per recipient"
+          "declared = poster + nonce + budget + one cell per recipient"
         -- The excluded actor is not credited, so it is not written.
         assert (!declared.contains (CellTag.balance 1 7))
           "the excluded actor must not be in the write set"
     }
-  , { name := "the action cost is declared by every step and moved by none"
+  , { name := "the poster's budget is declared by every step, and is paid"
     , body := do
-        -- Every charge reads it, so every step opens it.
         for a in [Authority.Action.transfer 1 7 8 30, .mint 1 8 5, .topUpActionBudget 7 2,
-                  .withdraw 1 7 5 LegalKernel.Bridge.EthAddress.zero] do
-          assert ((Authority.Action.writeCellsAt base a 7).contains .actionCost)
-            s!"{repr a} must declare the action cost cell"
-          assertEq (expected := base.actionCost) (actual := (stepFunction base (sign a) 0).actionCost)
-            s!"{repr a} must leave the action cost alone"
+                  .sellBudget 4, .withdraw 1 7 5 LegalKernel.Bridge.EthAddress.zero] do
+          assert (((sign a).writeCellsAt base).contains (.budget 6))
+            s!"{repr a} must declare the poster's budget cell"
+          assertEq (expected := 2) (actual := (stepFunction base (sign a) 0).budgets.balance 6)
+            s!"{repr a} must pay the poster"
     }
   , { name := "OBLIGATION: a bulk write set is not verifiable from the root"
     , body := do
@@ -219,7 +218,7 @@ def tests : List TestCase :=
         -- `docs/dev_history/state_root_merkleisation_plan.md` §4 step 3.
         let bulk : Authority.Action := .distributeOthers 1 7 30
         let post := stepFunction base (sign bulk) 0
-        let ts := Authority.Action.writeCellsAt base bulk 7
+        let ts := (sign bulk).writeCellsAt base
         -- Drop the LAST declared cell.  Every remaining opening is
         -- untouched, so the short bundle's own wire is consistent.
         let short := ts.take (ts.length - 1)
@@ -338,12 +337,13 @@ def tests : List TestCase :=
           , (.mint 1 8 5, 7)
           , (.topUpActionBudget 7 2, 7)
           , (.topUpActionBudget 8 2, 8)
-          , (.topUpActionBudget 8 2, 7) ]
+          , (.topUpActionBudget 8 2, 7)
+          , (.sellBudget 4, 7)
+          , (.sellBudget 4, 6) ]
         for (action, target) in cases do
           let st := sign action
           let post := stepFunction base st 0
           match deriveBudgetCellValue
-                  (getCellValue base CellTag.actionCost)
                   (getCellValue base (CellTag.budget st.signer))
                   (getCellValue base (CellTag.budget target))
                   st target with
@@ -361,19 +361,17 @@ def tests : List TestCase :=
         -- The charge is checked against the SIGNER's budget but gates
         -- the write to EVERY actor, so a recipient must not be
         -- credited on a step the signer could not afford.
-        let starved : ExtendedState := { base with actionCost := 9999 }
         let action : Authority.Action := .topUpActionBudget 8 2
-        let st := sign action
-        let post := stepFunction starved st 0
-        for target in [(7 : ActorId), 8] do
+        let st := sign action { charge := 9999, poster := 6, pay := 2 }
+        let post := stepFunction base st 0
+        for target in [(7 : ActorId), 8, 6] do
           match deriveBudgetCellValue
-                  (getCellValue starved CellTag.actionCost)
-                  (getCellValue starved (CellTag.budget st.signer))
-                  (getCellValue starved (CellTag.budget target))
+                  (getCellValue base (CellTag.budget st.signer))
+                  (getCellValue base (CellTag.budget target))
                   st target with
           | some derived =>
             assertEq
-              (expected := (getCellValue starved (CellTag.budget target)).toList)
+              (expected := (getCellValue base (CellTag.budget target)).toList)
               (actual := derived.toList)
               s!"an unpaid charge must leave actor {target} alone"
             assertEq
@@ -418,6 +416,8 @@ def tests : List TestCase :=
           (deriveDepositWithFeeBalances read 0 8 Bridge.gasPoolActor 5 1 1 Bridge.ammReserveActor)
         check (.topUpActionBudget 8 2)
           (deriveTransferBalances read 0 7 Bridge.gasPoolActor (2 * weiPerBudgetUnit))
+        check (.sellBudget 2)
+          (deriveTransferBalances read 0 Bridge.gasPoolActor 7 (2 * weiPerBudgetUnit))
         check (.reclaimAmmReserves 1 25 9 8) (deriveReclaimBalances read 1 9 8 25)
     }
   , { name := "a partial reader derives nothing"
@@ -511,9 +511,9 @@ def tests : List TestCase :=
         -- bundle's shape before hashing anything.
         let a : Authority.Action := .transfer 1 7 8 30
         assertEq
-          (expected := (CellTag.actionCost :: Authority.Action.writeCells a 7).map
+          (expected := (CellTag.budget 6 :: Authority.Action.writeCells a 7).map
             (fun t => repr t |>.pretty))
-          (actual := (Authority.Action.writeCellsAt base a 7).map
+          (actual := ((sign a).writeCellsAt base).map
             (fun t => repr t |>.pretty))
           "an adjudicable non-withdraw write set is static"
     }
@@ -537,8 +537,7 @@ def tests : List TestCase :=
         -- quietly leaving the other unadjudicable.
         let _budget : ∀ (es : ExtendedState) (st : LedgerAction) (idx : Nat)
             (a : ActorId),
-            deriveBudget (st.cost es.actionCost) (es.budgets.balance st.signer)
-                (es.budgets.balance a) st.action st.signer a
+            deriveBudget st (es.budgets.balance st.signer) (es.budgets.balance a) a
               = (productionApplyBudget es st idx).budgets.balance a :=
           deriveBudget_correct
         pure ()
@@ -550,17 +549,11 @@ def tests : List TestCase :=
         -- reintroduced the hypotheses would fail HERE rather than
         -- quietly narrowing what L1 can adjudicate.
         let _complete : ∀ (es : ExtendedState) (st : LedgerAction) (idx : Nat),
-            WriteSetComplete es (stepFunction es st idx) st.action st.signer :=
+            WriteSetComplete es (stepFunction es st idx) st :=
           writeSetComplete_stepFunction
-        let _nonce : ∀ (es : ExtendedState) (action : Authority.Action) (signer : ActorId),
-            CellTag.nonce signer ∈ Authority.Action.writeCellsAt es action signer :=
-          mem_writeCellsAt_nonce
-        let _budget : ∀ (es : ExtendedState) (action : Authority.Action) (signer : ActorId),
-            CellTag.budget signer ∈ Authority.Action.writeCellsAt es action signer :=
-          mem_writeCellsAt_budget_signer
-        let _cost : ∀ (es : ExtendedState) (st : LedgerAction) (idx : Nat),
-            (productionApplyBudget es st idx).actionCost = es.actionCost :=
-          fun _ _ _ => rfl
+        let _declared : ∀ {es : ExtendedState} {st : LedgerAction} {t : CellTag},
+            t ∈ st.action.writeCells st.signer → t ∈ st.writeCellsAt es :=
+          mem_writeCellsAt
         -- The fold-level statement now lives on the multiproof
         -- (`verifierPostRootMulti_complete`, pinned in
         -- `faultproof-terminate`); what belongs HERE is the per-variant

@@ -109,8 +109,8 @@ inductive CellTag
   | bridgeAmmDisabled
   /-- An actor's action budget.  Tag 13. -/
   | budget (actor : ActorId)
-  /-- The budget one action costs its signer.  Tag 14. -/
-  | actionCost
+  -- Kind 14 (`actionCost`) is RETIRED: what an action is charged comes
+  -- from L1's record of its posting, not from the state.
   /-- A room.  Tag 15. -/
   | room (room : RoomId)
   /-- The turn an account became a member of a room.  Tag 16. -/
@@ -130,7 +130,7 @@ inductive CellTag
     holes, never reused),
     9 = bridgeBoldCircuitClosed, 10 = bridgeBoldTvlCap,
     11 = bridgeBoldTotalLockedValue, 12 = bridgeAmmDisabled,
-    13 = budget, 14 = actionCost, 15 = room, 16 = role,
+    13 = budget, 14 = RETIRED, 15 = room, 16 = role,
     17 = proposal, 18 = vote.
 
     **0–6 are frozen** (they are mirrored in the Solidity `CellKind`
@@ -150,15 +150,15 @@ def CellTag.kindIndex : CellTag → Nat
   | .bridgeBoldTotalLockedValue => 11
   | .bridgeAmmDisabled          => 12
   | .budget _              => 13
-  | .actionCost               => 14
+  -- 14 is the RETIRED action cost, a reserved hole.
   | .room _                   => 15
   | .role _ _                 => 16
   | .proposal _ _             => 17
   | .vote _ _ _               => 18
 
 /-- The two key components of a `CellTag`.  Singleton cells (the
-    bridge scalars, the action cost) carry `(0, 0)`; the
-    kind index is what distinguishes them. -/
+    bridge scalars) carry `(0, 0)`; the kind index is what
+    distinguishes them. -/
 def CellTag.keyParts : CellTag → Nat × Nat
   | .balance r a                => (r.toNat, a.toNat)
   | .nonce a                    => (a.toNat, 0)
@@ -173,7 +173,6 @@ def CellTag.keyParts : CellTag → Nat × Nat
   | .bridgeBoldTotalLockedValue => (0, 0)
   | .bridgeAmmDisabled          => (0, 0)
   | .budget a              => (a.toNat, 0)
-  | .actionCost               => (0, 0)
   | .room r                   => (r.toNat, 0)
   | .role r a                 => (r.toNat, a.toNat)
   -- A proposal's room and number share a word: two 8-byte halves.

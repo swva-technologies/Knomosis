@@ -11,8 +11,7 @@ interface IKnomosisRefuter {
     /// @notice Whether the ledger, run from `pre` over the segment, reaches
     ///         something else than `post`.
     /// @dev    Reverts if the witness does not show what the segment does.
-    ///         Both roots are the first 31 bytes of a state root below a zero
-    ///         byte.
+    ///         Both roots are as claims have them (`L1Root`).
     /// @param  turn    the turn, counted from the first of all.
     /// @param  segment the segment's number in it.
     /// @param  witness the records, slots and cells the segment needs.

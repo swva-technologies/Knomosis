@@ -70,7 +70,6 @@ def corpusTags : List CellTag :=
   , .bridgeBoldTvlCap
   , .bridgeBoldTotalLockedValue
   , .bridgeAmmDisabled
-  , .actionCost
   , .room 5
   , .role 5 6
   , .proposal 5 6

@@ -104,6 +104,10 @@ contract KnomosisSequencerBond is ISequencerSeats, EIP712 {
 
     Seat[] public seats;
 
+    /// @notice Where the owner of a seat takes actions from other nodes, as it
+    ///         says itself: an IP address and a port, `192.0.2.1:7656`.
+    mapping(address owner => string) public nodes;
+
     /// @dev How many places count in a period's draw.
     Checkpoints.Trace224 private _counts;
 
@@ -153,6 +157,12 @@ contract KnomosisSequencerBond is ISequencerSeats, EIP712 {
         if (seat.slashed) return;
         (bool ok,) = seat.owner.call{value: BOND}("");
         if (!ok) revert TransferFailed();
+    }
+
+    /// @notice Say where the caller's node is.  Nothing rests on it: whoever
+    ///         does not find a turn's holder uses the queue.
+    function announce(string calldata node) external {
+        nodes[msg.sender] = node;
     }
 
     // ------------------------------------------------------------ Promises

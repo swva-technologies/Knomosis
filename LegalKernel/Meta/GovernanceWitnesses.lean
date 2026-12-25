@@ -47,7 +47,6 @@ def roomGenesis : ExtendedState :=
   { ExtendedState.empty with
     registry := (((KeyRegistry.empty.register 7 roomKey).register 8 roomKey).register 9
       roomKey).register 10 roomKey
-    actionCost := 0
     base := setBalance ExtendedState.empty.base 0 (treasuryOf 1) 100 }
 
 /-- Three of five must vote and most approve; one turn to vote in, and the

@@ -47,14 +47,14 @@ library StepWrites {
     uint8 internal constant CELL_AMM_DISABLED = 12;
     /// @notice An account's budget.
     uint8 internal constant CELL_BUDGET = 13;
-    /// @notice What an action costs.  Every step reads it and none moves it.
-    uint8 internal constant CELL_ACTION_COST = 14;
     /// @notice The first of the four room cell kinds, a room; then a
     ///         role, a proposal and a vote.
     uint8 internal constant CELL_ROOM = 15;
 
-    /// @notice The first room action kind.
-    uint8 internal constant FIRST_ROOM_ACTION = 26;
+    /// @notice Whether an action is a room's.
+    function isRoomAction(uint8 actionKind) internal pure returns (bool) {
+        return actionKind >= 26 && actionKind <= 31;
+    }
 
     /// @notice One opened cell in a MULTIPROOF bundle: its identity and
     ///         its PRE-state value, and no proof of its own.
@@ -62,7 +62,7 @@ library StepWrites {
     /// @dev    `preValue` is not trusted: it enters the walk that has to
     ///         reproduce the pre-state root.
     struct OpenedCell {
-        /// @dev The cell-kind discriminator (0..18, less the holes 7 and 8).
+        /// @dev The cell-kind discriminator (0..18, less the holes 7, 8 and 14).
         uint8 cellKind;
         /// @dev First key: resource / actor / depositId / withdrawal id.
         uint256 keyA;
@@ -75,11 +75,10 @@ library StepWrites {
     /// @notice A cell value did not decode as the shape its kind
     ///         requires.
     /// @dev    Fail-closed, and deliberately not a default: a nonce
-    ///         defaulting to zero is a replay, and an action cost
-    ///         defaulting to zero is free actions.
+    ///         defaulting to zero is a replay.
     error MalformedCellValue();
 
-    /// @notice The bridge actor, exempt from the action cost.
+    /// @notice The bridge actor.
     ///         Mirrors `LegalKernel.Bridge.bridgeActor`.
     uint64 internal constant BRIDGE_ACTOR = 0;
 
@@ -124,7 +123,7 @@ library StepWrites {
     }
 
     /// @notice Decode a counter cell: a nonce, the withdrawal counter,
-    ///         a budget or the action cost.
+    ///         or a budget.
     /// @dev    The residual must be EMPTY: a cell holds exactly one
     ///         encoded value, so trailing bytes mean the responder
     ///         appended something, and accepting them would let two
@@ -191,65 +190,53 @@ library StepWrites {
         return CBEEncode.uintValue(decodeCounter(preValue) + 1);
     }
 
-    /// @notice What a step charges its signer, and whether the signer has it.
-    /// @dev    Mirrors `Authority.nextBudgets`: the bridge pays nothing, nor
-    ///         does a queued action, and the credit counts before the charge.
-    /// @param  costValue       the action cost's cell value.
-    /// @param  signerValue     the signer's budget cell value.
-    /// @param  signer          the action's signer.
-    /// @param  queued          whether it came through the L1 inbox.
-    /// @param  creditRecipient the actor the action buys budget for.
-    /// @param  creditUnits     the units it buys.
-    /// @return pays whether the signer can pay.
-    /// @return cost what the step costs.
-    function charge(
-        bytes memory costValue,
-        bytes memory signerValue,
-        uint64 signer,
-        bool queued,
-        uint64 creditRecipient,
-        uint256 creditUnits
-    ) internal pure returns (bool pays, uint256 cost) {
-        cost = decodeCounter(costValue);
-        if (queued || signer == BRIDGE_ACTOR) cost = 0;
-        pays = decodeCounter(signerValue)
-            + (creditRecipient == signer ? creditUnits : 0) >= cost;
+    /// @notice What a step does to budgets, in units.
+    /// @dev    Mirrors `Authority.nextBudgets`: the purchase is credited,
+    ///         then the signer is charged, then the poster is paid.
+    struct BudgetMoves {
+        /// @dev Whom the action buys budget for, and how many units; none
+        ///      where that is zero.
+        uint64 recipient;
+        uint256 units;
+        /// @dev Who pays, and what: the slots and the units it sells.
+        uint64 signer;
+        uint256 charge;
+        /// @dev Whoever posted the action, and what it gets.
+        uint64 poster;
+        uint256 pay;
     }
 
-    /// @notice An actor's budget after a step: what the action credits
-    ///         it, less what the action charges it.
+    /// @notice Whether the signer can pay, its own purchase included.
+    /// @param  signerValue the signer's budget cell value.
+    /// @param  m           what the step does to budgets.
+    function canPay(bytes memory signerValue, BudgetMoves memory m) internal pure returns (bool) {
+        return decodeCounter(signerValue) + (m.recipient == m.signer ? m.units : 0) >= m.charge;
+    }
+
+    /// @notice An actor's budget after a step.
     ///
-    /// @dev    Mirrors `VerifierWrites.deriveBudgetCellValue`.  Three
-    ///         cells, each load-bearing: the action cost, the signer's
-    ///         budget and the target's own.  A signer who cannot pay
-    ///         leaves EVERY budget as it was, so a derivation reading
-    ///         the target's cell alone would credit a recipient on a
-    ///         step nobody paid for.  The credit counts first, so a
-    ///         purchase can pay for itself.
+    /// @dev    Mirrors `VerifierWrites.deriveBudgetCellValue`.  A signer
+    ///         who cannot pay leaves EVERY budget as it was, so a
+    ///         derivation reading the target's cell alone would credit a
+    ///         recipient on a step nobody paid for.
     ///
-    ///         The caller has checked that the credit fits the cell
+    ///         The caller has checked that the credits fit the cell
     ///         (`Authority.budgetCreditFits`), so nothing here wraps.
-    ///
-    /// @param  queued          whether the action came through the L1 inbox.
-    /// @param  creditRecipient the actor the action buys budget for;
-    ///         ignored when `creditUnits` is zero.
-    /// @param  creditUnits     the units it buys.
+    /// @param  signerValue the signer's budget cell value.
+    /// @param  targetValue the actor's own.
+    /// @param  m           what the step does to budgets.
+    /// @param  target      the actor.
     function deriveBudgetCellValue(
-        bytes memory costValue,
         bytes memory signerValue,
         bytes memory targetValue,
-        uint64 signer,
-        bool queued,
-        uint64 target,
-        uint64 creditRecipient,
-        uint256 creditUnits
+        BudgetMoves memory m,
+        uint64 target
     ) internal pure returns (bytes memory) {
-        (bool pays, uint256 cost) =
-            charge(costValue, signerValue, signer, queued, creditRecipient, creditUnits);
         uint256 post = decodeCounter(targetValue);
-        if (pays) {
-            if (target == creditRecipient) post += creditUnits;
-            if (target == signer) post -= cost;
+        if (canPay(signerValue, m)) {
+            if (target == m.recipient) post += m.units;
+            if (target == m.poster) post += m.pay;
+            if (target == m.signer) post -= m.charge;
         }
         return CBEEncode.uintValue(post);
     }
@@ -743,7 +730,7 @@ library StepWrites {
     error ActionNotAdjudicable(uint8 actionKind);
 
     /// @notice The highest frozen `Action` dispatcher index.
-    uint8 internal constant MAX_ACTION_KIND = 31;
+    uint8 internal constant MAX_ACTION_KIND = 32;
 
     /// @dev    One bit per kind up to `MAX_ACTION_KIND` that has no
     ///         derivable write set: the bulk pair 6 and 7, and the retired kinds
@@ -812,6 +799,8 @@ library StepWrites {
     ///         (`uint64BE` identifiers, `uint256BE` amounts), so a
     ///         one-field slip still decodes to a plausible actor id.
     ///
+    /// @param  poster  whoever posted the action.  Its budget leads the set,
+    ///         and the balances follow it.
     /// @param  nextWdIdPre the proven `.bridgeNextWdId` pre-value; the
     ///         ONLY variant that uses it is `withdraw`, whose pending
     ///         cell it keys — the one place a verifier reads a cell to
@@ -820,82 +809,83 @@ library StepWrites {
         uint8 actionKind,
         bytes calldata fields,
         uint64 signer,
+        uint64 poster,
         uint256 nextWdIdPre
     ) internal pure returns (Cell[] memory out) {
         // Balance cells are kind 0; registry 2; localPolicy 3;
         // bridgeConsumed 4; bridgePending 5; bridgeNextWdId 6.
         if (actionKind == 0) {                          // transfer
             _need(actionKind, fields, 56);
-            out = new Cell[](4);
+            out = new Cell[](5);
             uint64 r = _fieldUint64(fields, 0);
-            out[0] = Cell({kind: 0, keyA: r, keyB: _fieldUint64(fields, 8)});
-            out[1] = Cell({kind: 0, keyA: r, keyB: _fieldUint64(fields, 16)});
-            _appendUniform(out, 2, signer);
+            out[1] = Cell({kind: 0, keyA: r, keyB: _fieldUint64(fields, 8)});
+            out[2] = Cell({kind: 0, keyA: r, keyB: _fieldUint64(fields, 16)});
+            _appendUniform(out, 3, signer);
         } else if (actionKind == 1 || actionKind == 2 || actionKind == 5) {
             // mint / burn / reward: `r || actor || amount`.
             _need(actionKind, fields, 48);
-            out = new Cell[](3);
-            out[0] = Cell({
+            out = new Cell[](4);
+            out[1] = Cell({
                 kind: 0, keyA: _fieldUint64(fields, 0), keyB: _fieldUint64(fields, 8)});
-            _appendUniform(out, 1, signer);
+            _appendUniform(out, 2, signer);
         } else if (actionKind == 4 || actionKind == 12) {
             // replaceKey / registerIdentity: `actor || key-bytes`.
             _need(actionKind, fields, 8);
-            out = new Cell[](3);
-            out[0] = Cell({kind: 2, keyA: _fieldUint64(fields, 0), keyB: 0});
-            _appendUniform(out, 1, signer);
+            out = new Cell[](4);
+            out[1] = Cell({kind: 2, keyA: _fieldUint64(fields, 0), keyB: 0});
+            _appendUniform(out, 2, signer);
         } else if (actionKind == 15 || actionKind == 16) {
             // declareLocalPolicy / revokeLocalPolicy: the SIGNER's cell.
-            out = new Cell[](3);
-            out[0] = Cell({kind: 3, keyA: signer, keyB: 0});
-            _appendUniform(out, 1, signer);
+            out = new Cell[](4);
+            out[1] = Cell({kind: 3, keyA: signer, keyB: 0});
+            _appendUniform(out, 2, signer);
         } else if (actionKind == 13) {                  // deposit
             _need(actionKind, fields, 56);
-            out = new Cell[](4);
-            out[0] = Cell({
+            out = new Cell[](5);
+            out[1] = Cell({
                 kind: 0, keyA: _fieldUint64(fields, 0), keyB: _fieldUint64(fields, 8)});
-            _appendUniform(out, 1, signer);
+            _appendUniform(out, 2, signer);
             // depositId sits AFTER the 32-byte amount, at 48.
-            out[3] = Cell({kind: 4, keyA: _fieldUint64(fields, 48), keyB: 0});
+            out[4] = Cell({kind: 4, keyA: _fieldUint64(fields, 48), keyB: 0});
         } else if (actionKind == 14) {                  // withdraw
             _need(actionKind, fields, 68);
-            out = new Cell[](5);
-            out[0] = Cell({
+            out = new Cell[](6);
+            out[1] = Cell({
                 kind: 0, keyA: _fieldUint64(fields, 0), keyB: _fieldUint64(fields, 8)});
-            _appendUniform(out, 1, signer);
-            out[3] = Cell({kind: 6, keyA: 0, keyB: 0});
+            _appendUniform(out, 2, signer);
+            out[4] = Cell({kind: 6, keyA: 0, keyB: 0});
             // The state-keyed cell: `Action.writeCells` cannot name it,
             // which is why `Action.stateWriteCells` exists.
-            out[4] = Cell({kind: 5, keyA: nextWdIdPre, keyB: 0});
+            out[5] = Cell({kind: 5, keyA: nextWdIdPre, keyB: 0});
         } else if (actionKind == 19) {                  // depositWithFee
             // recipient @0, userAmount @8, poolAmount @40, depositId
             // @72, seedAmount @80.  The balance cells LEAD the set, so
             // the plan's slots 0..2 are the three chained credits.
             _need(actionKind, fields, 112);
-            out = new Cell[](7);
+            out = new Cell[](8);
             uint64 recipient = _fieldUint64(fields, 0);
-            out[0] = Cell({kind: 0, keyA: 0, keyB: recipient});
-            out[1] = Cell({kind: 0, keyA: 0, keyB: GAS_POOL_ACTOR});
-            out[2] = Cell({kind: 0, keyA: 0, keyB: AMM_RESERVE_ACTOR});
-            out[3] = Cell({kind: 4, keyA: _fieldUint64(fields, 72), keyB: 0});
-            _appendUniform(out, 4, signer);
-            out[6] = Cell({kind: 13, keyA: recipient, keyB: 0});
+            out[1] = Cell({kind: 0, keyA: 0, keyB: recipient});
+            out[2] = Cell({kind: 0, keyA: 0, keyB: GAS_POOL_ACTOR});
+            out[3] = Cell({kind: 0, keyA: 0, keyB: AMM_RESERVE_ACTOR});
+            out[4] = Cell({kind: 4, keyA: _fieldUint64(fields, 72), keyB: 0});
+            _appendUniform(out, 5, signer);
+            out[7] = Cell({kind: 13, keyA: recipient, keyB: 0});
         } else if (actionKind == 20) {                  // topUpActionBudget
             // recipient @0, units @8.  The signer pays the gas pool.
             _need(actionKind, fields, 16);
-            out = new Cell[](5);
-            out[0] = Cell({kind: 0, keyA: 0, keyB: signer});
-            out[1] = Cell({kind: 0, keyA: 0, keyB: GAS_POOL_ACTOR});
-            _appendUniform(out, 2, signer);
-            out[4] = Cell({kind: 13, keyA: _fieldUint64(fields, 0), keyB: 0});
+            out = new Cell[](6);
+            out[1] = Cell({kind: 0, keyA: 0, keyB: signer});
+            out[2] = Cell({kind: 0, keyA: 0, keyB: GAS_POOL_ACTOR});
+            _appendUniform(out, 3, signer);
+            out[5] = Cell({kind: 13, keyA: _fieldUint64(fields, 0), keyB: 0});
         } else if (actionKind == 24) {                  // reclaimAmmReserves
             // Both actors follow the 32-byte amount at offset 8.
             _need(actionKind, fields, 56);
-            out = new Cell[](4);
+            out = new Cell[](5);
             uint64 r = _fieldUint64(fields, 0);
-            out[0] = Cell({kind: 0, keyA: r, keyB: _fieldUint64(fields, 40)});
-            out[1] = Cell({kind: 0, keyA: r, keyB: _fieldUint64(fields, 48)});
-            _appendUniform(out, 2, signer);
+            out[1] = Cell({kind: 0, keyA: r, keyB: _fieldUint64(fields, 40)});
+            out[2] = Cell({kind: 0, keyA: r, keyB: _fieldUint64(fields, 48)});
+            _appendUniform(out, 3, signer);
         } else if (actionKind == 25) {                  // reserveSwap
             // fromResource @0, toResource @8, user @16, then the two
             // 32-byte amounts; the reserve actor follows BOTH at @88.
@@ -904,30 +894,37 @@ library StepWrites {
             // user credit at to) — the first variant whose plan is a
             // quad rather than a pair.
             _need(actionKind, fields, 96);
-            out = new Cell[](6);
+            out = new Cell[](7);
             uint64 fromResource = _fieldUint64(fields, 0);
             uint64 toResource = _fieldUint64(fields, 8);
             uint64 user = _fieldUint64(fields, 16);
             uint64 reserveActor = _fieldUint64(fields, 88);
-            out[0] = Cell({kind: 0, keyA: fromResource, keyB: user});
-            out[1] = Cell({kind: 0, keyA: fromResource, keyB: reserveActor});
-            out[2] = Cell({kind: 0, keyA: toResource, keyB: reserveActor});
-            out[3] = Cell({kind: 0, keyA: toResource, keyB: user});
-            _appendUniform(out, 4, signer);
-        } else if (actionKind >= 26 && actionKind <= 31) {
+            out[1] = Cell({kind: 0, keyA: fromResource, keyB: user});
+            out[2] = Cell({kind: 0, keyA: fromResource, keyB: reserveActor});
+            out[3] = Cell({kind: 0, keyA: toResource, keyB: reserveActor});
+            out[4] = Cell({kind: 0, keyA: toResource, keyB: user});
+            _appendUniform(out, 5, signer);
+        } else if (actionKind == 32) {                  // sellBudget
+            // units @0.  The gas pool pays the signer.
+            _need(actionKind, fields, 8);
+            out = new Cell[](5);
+            out[1] = Cell({kind: 0, keyA: 0, keyB: GAS_POOL_ACTOR});
+            out[2] = Cell({kind: 0, keyA: 0, keyB: signer});
+            _appendUniform(out, 3, signer);
+        } else if (isRoomAction(actionKind)) {
             out = _roomWrites(actionKind, fields, signer);
         } else {
             // freezeResource writes nothing but the uniform pair.  The
             // bulk pair, the retired kinds and unknown kinds are
             // refused: no write set can be VERIFIED for them.
             if (!isAdjudicable(actionKind)) revert ActionNotAdjudicable(actionKind);
-            out = new Cell[](2);
-            _appendUniform(out, 0, signer);
+            out = new Cell[](3);
+            _appendUniform(out, 1, signer);
         }
+        out[0] = Cell({kind: CELL_BUDGET, keyA: poster, keyB: 0});
     }
 
-    /// @notice The cells a step opens without writing them: the action
-    ///         cost every step reads, and the cells admission reads.
+    /// @notice The cells a step opens without writing them, for admission.
     ///
     /// @dev    Those are the signer's key and policy, the policy of an
     ///         actor whose budget somebody else tops up, and the AMM kill
@@ -942,22 +939,21 @@ library StepWrites {
     {
         bool swapPool = actionKind == 24 || actionKind == 25;
         out = new Cell[](
-            actionKind == 28 ? 5
-                : swapPool || actionKind == 20 || actionKind == 29 || actionKind == 30 ? 4 : 3
+            actionKind == 28 ? 4
+                : swapPool || actionKind == 20 || actionKind == 29 || actionKind == 30 ? 3 : 2
         );
-        out[0] = Cell({kind: 14, keyA: 0, keyB: 0});
-        out[1] = Cell({kind: 2, keyA: signer, keyB: 0});
-        out[2] = Cell({kind: 3, keyA: signer, keyB: 0});
+        out[0] = Cell({kind: 2, keyA: signer, keyB: 0});
+        out[1] = Cell({kind: 3, keyA: signer, keyB: 0});
         if (swapPool) {
-            out[3] = Cell({kind: 12, keyA: 0, keyB: 0});
+            out[2] = Cell({kind: 12, keyA: 0, keyB: 0});
         } else if (actionKind == 20) {
             _need(actionKind, fields, 16);
-            out[3] = Cell({kind: 3, keyA: _fieldUint64(fields, 0), keyB: 0});
+            out[2] = Cell({kind: 3, keyA: _fieldUint64(fields, 0), keyB: 0});
         } else if (actionKind >= 28 && actionKind <= 30) {
             // propose reads the room and the signer's role; a vote the
             // role; a cancellation the room.
             (uint64 room,) = CBEDecode.readUint(fields, 0);
-            if (actionKind != 30) out[3] = Cell({kind: 16, keyA: room, keyB: signer});
+            if (actionKind != 30) out[2] = Cell({kind: 16, keyA: room, keyB: signer});
             if (actionKind != 29) out[out.length - 1] = Cell({kind: 15, keyA: room, keyB: 0});
         }
     }
@@ -965,7 +961,7 @@ library StepWrites {
     /// @dev What a room action writes.  Mirrors
     ///      `FaultProof.RoomAction.writeCells`: rooms are kind 15, roles
     ///      16, proposals 17 and votes 18.  Its fields are the ledger's own
-    ///      encoding, not packed.
+    ///      encoding, not packed.  The first place is the caller's.
     function _roomWrites(uint8 actionKind, bytes calldata fields, uint64 signer)
         private
         pure
@@ -974,43 +970,43 @@ library StepWrites {
         (uint64 room, uint256 offset) = CBEDecode.readUint(fields, 0);
         Cell memory roomCell = Cell({kind: 15, keyA: room, keyB: 0});
         if (actionKind == 26) {                         // openRoom
-            out = new Cell[](3);
-            out[0] = roomCell;
-            _appendUniform(out, 1, signer);
+            out = new Cell[](4);
+            out[1] = roomCell;
+            _appendUniform(out, 2, signer);
             return out;
         }
         // The account, or the proposal's number.
         (uint64 second,) = CBEDecode.readUint(fields, offset);
         if (actionKind == 27) {                         // setRole
-            out = new Cell[](4);
-            out[0] = roomCell;
-            out[1] = Cell({kind: 16, keyA: room, keyB: second});
-            _appendUniform(out, 2, signer);
+            out = new Cell[](5);
+            out[1] = roomCell;
+            out[2] = Cell({kind: 16, keyA: room, keyB: second});
+            _appendUniform(out, 3, signer);
             return out;
         }
         uint256 number = uint256(room) << 64 | second;
         Cell memory proposal = Cell({kind: 17, keyA: number, keyB: 0});
         if (actionKind == 28 || actionKind == 30) {     // propose, cancelProposal
-            out = new Cell[](3);
-            out[0] = proposal;
-            _appendUniform(out, 1, signer);
-        } else if (actionKind == 29) {                  // castVote
             out = new Cell[](4);
-            out[0] = proposal;
-            out[1] = Cell({kind: 18, keyA: number, keyB: signer});
-            _appendUniform(out, 2, signer);
-        } else if (isPayout(actionKind, fields)) {      // enact: a payment
-            (uint64 r, uint64 recipient,) = payout(fields);
-            out = new Cell[](5);
-            out[0] = Cell({kind: 0, keyA: r, keyB: RoomFields.treasuryOf(room)});
-            out[1] = Cell({kind: 0, keyA: r, keyB: recipient});
-            out[2] = proposal;
-            _appendUniform(out, 3, signer);
-        } else {                                        // enact: the room itself
-            out = new Cell[](4);
-            out[0] = roomCell;
             out[1] = proposal;
             _appendUniform(out, 2, signer);
+        } else if (actionKind == 29) {                  // castVote
+            out = new Cell[](5);
+            out[1] = proposal;
+            out[2] = Cell({kind: 18, keyA: number, keyB: signer});
+            _appendUniform(out, 3, signer);
+        } else if (isPayout(actionKind, fields)) {      // enact: a payment
+            (uint64 r, uint64 recipient,) = payout(fields);
+            out = new Cell[](6);
+            out[1] = Cell({kind: 0, keyA: r, keyB: RoomFields.treasuryOf(room)});
+            out[2] = Cell({kind: 0, keyA: r, keyB: recipient});
+            out[3] = proposal;
+            _appendUniform(out, 4, signer);
+        } else {                                        // enact: the room itself
+            out = new Cell[](5);
+            out[1] = roomCell;
+            out[2] = proposal;
+            _appendUniform(out, 3, signer);
         }
     }
 
@@ -1070,7 +1066,7 @@ library StepWrites {
     ///         while producing different leaves, and the fold would
     ///         reach a root the sequencer never published.
     ///
-    /// @param  cellKind the cell-kind discriminator (0..18, less the holes 7 and 8).
+    /// @param  cellKind the cell-kind discriminator (0..18, less the holes 7, 8 and 14).
     /// @return the canonical absent bytes for that kind.
     function canonicalAbsentValue(uint8 cellKind)
         internal
@@ -1078,13 +1074,13 @@ library StepWrites {
         returns (bytes memory)
     {
         // Balances and the two bridge amount scalars ride the amount
-        // head; nonces, the withdrawal counter, the 0/1 flags, budgets
-        // and the action cost ride the uint head.
+        // head; nonces, the withdrawal counter, the 0/1 flags and budgets
+        // ride the uint head.
         if (cellKind == 0 || cellKind == 10 || cellKind == 11) {
             return CBEEncode.amountValue(0);
         }
         if (cellKind == 1 || cellKind == 6 || cellKind == 9
-            || (cellKind >= 12 && cellKind <= 14)) {
+            || cellKind == 12 || cellKind == 13) {
             return CBEEncode.uintValue(0);
         }
         // Registry, local policy, the two bridge records and the four
@@ -1121,7 +1117,7 @@ library StepWrites {
     ///         rather than packed because Lean's deposit and withdrawal
     ///         ids are unbounded naturals.
     ///
-    /// @param  cellKind the cell-kind discriminator (0..18, less the holes 7 and 8).
+    /// @param  cellKind the cell-kind discriminator (0..18, less the holes 7, 8 and 14).
     /// @param  keyA     resource / actor / deposit id / withdrawal id;
     ///                  0 for the singletons.
     /// @param  keyB     the actor of a balance cell; 0 otherwise.

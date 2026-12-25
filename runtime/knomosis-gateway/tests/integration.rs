@@ -28,7 +28,7 @@ use std::net::{SocketAddr, TcpListener, TcpStream};
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::Arc;
 use std::thread::{self, JoinHandle};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use knomosis_gateway::config::{Config, LogFormat, SseConfig};
 use knomosis_gateway::http::spawn_plain_listener;
@@ -159,7 +159,6 @@ fn start_harness_cfg(
         listen: "127.0.0.1:0".parse().unwrap(),
         max_connections: 4,
         indexer_db: Some(db_path),
-        action_cost: 5,
         deployment_id: "knx-integration".to_string(),
         host_addr,
         events_addr,
@@ -779,6 +778,35 @@ fn balance(actor: u64, amount: u64) -> [Event; 1] {
         old_value: Amount::from_u64(0),
         new_value: Amount::from_u64(amount),
     }]
+}
+
+/// Whoever signs is proposed limits that leave room for the fees to double,
+/// once a turn is open.
+#[test]
+fn limits_follow_the_open_turn() {
+    let host = MockEvents::start().unwrap();
+    let h = start_harness_events(&host, SseConfig::default());
+    let none = get(h.addr, "/v1/limits");
+    assert_eq!(none.status, 503);
+    assert_eq!(none.json()["title"], "Limits Unavailable");
+    host.open(120, 57_600);
+    let deadline = Instant::now() + Duration::from_secs(10);
+    let limits = loop {
+        let answer = get(h.addr, "/v1/limits");
+        if answer.status == 200 || deadline < Instant::now() {
+            break answer.json();
+        }
+        std::thread::sleep(Duration::from_millis(20));
+    };
+    assert_eq!(limits["turn"], "120");
+    assert_eq!(limits["maxCharge"], "115220");
+    assert_eq!(limits["lastTurn"], "130");
+    // Nobody can post in the next turn.
+    host.open(121, 0);
+    while get(h.addr, "/v1/limits").status == 200 {
+        assert!(Instant::now() < deadline, "the old price is still there");
+        std::thread::sleep(Duration::from_millis(20));
+    }
 }
 
 /// The final entries come in pages, and what is live is on the stream and in

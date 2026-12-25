@@ -366,20 +366,14 @@ See `docs/dev_history/GP.8_SEQUENCER_INTEGRATION_PLAN.md` §2 (design) and
 
 ### 8.1 Action budgets
 
-Every action but the bridge actor's is charged against its signer's
-prepaid budget.  One unit is 1 gwei of ETH.  There is one setting:
-
-| Flag | Meaning |
-|------|---------|
-| `--action-cost <C>` | Units charged per action (default 1; 0 is refused). |
-
-The cost is part of the genesis state, so it is fixed for the life of the
-log and the `<LOG>.actioncost` sidecar pins it (`abi.md` §10.2.3).  An
-actor gets units from an ETH deposit's fee or by signing
-`topUpActionBudget`, which pays the gas pool; the credit lands before the
-charge, so an empty budget is never stuck while its owner holds ETH.  An
-actor who cannot pay is refused with `InsufficientBudget`.  Units do not
-expire and are not refunded.
+A signed action pays for its slots from its signer's prepaid budget, and
+most of that goes to whoever posted it (§11).  One unit is 1 gwei of ETH.
+An actor gets units from an ETH deposit's fee, by signing
+`topUpActionBudget`, which pays the gas pool, or by posting.  The credit
+lands before the charge, so an empty budget is never stuck while its owner
+holds ETH.  An actor who cannot pay is refused with `InsufficientBudget`.
+Units do not expire, and `sellBudget` turns them back into L2 ETH.  There
+is nothing to configure.
 
 ---
 
@@ -473,13 +467,13 @@ round trip (see §9.3).
 
 | Operation (scenario) | User tx (gas, measured) | of which calldata (gas) | $ @ 30 gwei, $3k/ETH |
 |---|---:|---:|---:|
-| `depositETH` (v1.0 reference, first deposit) | 142 030 | 264 | ~$12.8 |
-| `depositETHWithFee` (first deposit) | 148 292 | 404 | ~$13.3 |
-| `depositETHWithFee` (repeat deposit) | 109 035 | 404 | ~$9.8 |
-| `depositETHWithFee` (repeat, migration-wired bridge) | 112 139 | 404 | ~$10.1 |
-| `depositERC20` of BOLD (first deposit) | 176 347 | 912 | ~$15.9 |
-| `depositERC20` of BOLD (repeat deposit) | 137 090 | 912 | ~$12.3 |
-| `depositERC20` of BOLD with ETH for budget (repeat deposit) | 193 413 | 984 | ~$17.4 |
+| `depositETH` (v1.0 reference, first deposit) | 142 657 | 264 | ~$12.8 |
+| `depositETHWithFee` (first deposit) | 148 918 | 404 | ~$13.4 |
+| `depositETHWithFee` (repeat deposit) | 109 661 | 404 | ~$9.9 |
+| `depositETHWithFee` (repeat, migration-wired bridge) | 112 765 | 404 | ~$10.1 |
+| `depositERC20` of BOLD (first deposit) | 176 974 | 912 | ~$15.9 |
+| `depositERC20` of BOLD (repeat deposit) | 137 717 | 912 | ~$12.4 |
+| `depositERC20` of BOLD with ETH for budget (repeat deposit) | 194 666 | 984 | ~$17.5 |
 | BOLD `approve` (prerequisite, fresh allowance) | 45 961 | 644 | ~$4.1 |
 | `withdrawWithProof` ETH (canonical 64-sibling proof) | 247 369 | 38 148 | ~$22.3 |
 | `withdrawWithProof` BOLD (canonical 64-sibling proof) | 263 663 | 38 172 | ~$23.7 |
@@ -492,10 +486,11 @@ round trip (see §9.3).
 | Auto-trigger close (first branch, ETH, in shutdown) | 53 646 | 64 | ~$4.8 |
 | Auto-trigger close (last branch, rETH, in shutdown) | 68 902 | 64 | ~$6.2 |
 | Auto-trigger probe (no shutdown — reverts) | 47 103 | 64 | ~$4.2 |
-| `executeStepToRootMulti` (one action, 7 distinct cells) | 172 095 | 13 040 | ~$15.5 |
-| `executeStepToRootMulti` (one action, one cell deduped, 6 cells) | 156 674 | 12 328 | ~$14.1 |
-| `KnomosisInbox.post` (one full blob, after the first lap) | 52 077 | 356 | ~$4.7 |
-| `KnomosisInbox.enqueue` (a transfer, after the first lap) | 64 369 | 780 | ~$5.8 |
+| `executeStepToRootMulti` (one action, 7 distinct cells) | 188 148 | 14 228 | ~$16.9 |
+| `executeStepToRootMulti` (one action, one cell deduped, 6 cells) | 171 725 | 13 516 | ~$15.5 |
+| `KnomosisInbox.post` (one full blob, after the first lap) | 54 485 | 356 | ~$4.9 |
+| `KnomosisInbox.enqueue` (a transfer, after the first lap) | 64 459 | 780 | ~$5.8 |
+| `KnomosisInbox.relay` (one full blob, after the first lap) | 64 237 | 356 | ~$5.8 |
 <!-- END GP.11.9 GENERATED BASELINE TABLE -->
 
 ### 9.3 Cost-structure observations
@@ -633,15 +628,14 @@ The L2 AMM ships a **one-way kill switch** on the L1 bridge:
   (Action 25) — the `BridgeAdmissibleWith` conjunct requires
   `ammDisabled = false`;
 * deposit-time AMM seeding stops (`_ammSeedSplit` early-outs, so
-  the whole pool fee routes to sequencer-claimable free reserves
+  the whole pool fee goes to the gas pool
   and the emitted `ammSeedAmount` is 0);
 * the L2 reserve actor's balances are **preserved** — nothing is
   zeroed, moved, or paid out by the disable itself.  They are then
-  re-tagged as free gas-pool funds through the bridge-attested
+  moved to the gas pool through the bridge-attested
   `Action.reclaimAmmReserves` exact sweep (§10.4), which is
-  admissible only under `ammDisabled = true`, after which the
-  sequencer claims them through the existing `gasPoolPolicy`
-  mechanism;
+  admissible only under `ammDisabled = true`.  They stay there: the
+  pool pays out only to whoever sells budget;
 * everything else keeps working: deposits (both legs), withdrawals
   (`withdrawWithProof`), state-root submission, disputes, and the
   BOLD circuit breaker are all untouched.  ETH↔BOLD conversion
@@ -767,14 +761,10 @@ pre-wired `KnomosisMigration` successors):
    sweep is EXACT — the action's `amount` must equal the reserve
    actor's entire balance at that resource, machine-checked by the
    law's precondition — and moves the frozen liquidity from
-   `ammReserveActor` to `gasPoolActor`, where it becomes ordinary
-   sequencer-claimable free-pool funds.  Admission rejects the
+   `ammReserveActor` to `gasPoolActor`, where it stays.  Admission rejects the
    sweep while the mirror is unset
    (`reclaim_inadmissible_while_amm_enabled`), so it can never
-   front-run the disaster it recovers from.  Sequencer claims
-   against the reclaimed funds go through the unchanged
-   `gasPoolPolicy` per-action caps (the GP.7.2/GP.7.3 drain bounds
-   still apply — the kill switch loosens NO outflow discipline).
+   front-run the disaster it recovers from.
    Indexers observe the sweep as `Event.ammReservesReclaimed`
    (frozen Event index 22).
 3. **Decide: redeploy or degraded mode.**
@@ -783,11 +773,10 @@ pre-wired `KnomosisMigration` successors):
      code).  The escrow carries over physically; the L2 pool is
      re-seeded from post-migration deposits per the new
      deployment's `ammSeedRatioBps`.
-   * **Degraded path:** operate permanently without the AMM.  The
-     sequencer converts ETH↔BOLD on external L1 DEXes; document
-     the expected per-claim MEV/fee cost increase.  All other v1.3
-     mechanisms (fee-split deposits, budgets, gas-pool claims,
-     circuit breaker) remain fully functional.
+   * **Degraded path:** operate permanently without the AMM.
+     Users convert ETH↔BOLD on external L1 DEXes.  All other v1.3
+     mechanisms (fee-split deposits, budgets, circuit breaker) remain
+     fully functional.
 
 ### 10.5 State-root visibility (the Lean-side mirror)
 
@@ -832,43 +821,25 @@ A full 3-of-N multisig firing therefore costs two non-final
 confirms plus one executing confirm — about **$20** total.  Gas
 cost is never a reason to delay firing it.
 
-## 11. Sequencer reimbursement claims (GP.8 Track B)
+## 11. What a poster earns
 
-The sequencer pays real L1 ETH/BOLD to submit state roots; it
-reimburses itself from the gas pool (`gasPoolActor`, `ActorId 1`) by
-submitting a **reimbursement claim** — a single `transfer` of the leg
-from `gasPoolActor` to `sequencerActor` (`ActorId 2`), signed by the
-pool key.  It is signed like any
-other action and admitted under the GP.7.4 `gasPoolPolicy` (see `abi.md` §10.2.5).
+Whoever posts a turn is paid by the ledger, out of the budgets of the
+actions it posted (Genesis Plan §15E.6, `abi.md` §10.2.3).  Nobody claims
+anything, and no key guards the gas pool.
 
-### 11.1 Provisioning (or claims fail closed)
-
-`gasPoolActor` is **not** budget-exempt (only `bridgeActor` is), and
-every budget starts at zero.  Before the first claim:
-
-  * **Register the `gasPoolActor` key** (at genesis) and hold it behind a KMS.
-  * **Fund the budgets.**  Register the `sequencerActor` key too, send it
-    some L2 ETH from any account, and have it sign
-    `topUpActionBudget 2 <units>` for itself and then
-    `topUpActionBudget 1 <units>` for the pool, whose genesis policy lets
-    the sequencer and nobody else do so.  The pool cannot buy its own
-    budget, since it would be paying itself.  Each claim is charged the
-    action cost.
-  * **Track the nonce** — advance it monotonically per claim
-    (`AdmissibleWith` requires `nonce = expectsNonce`).
-
-A mis-provisioned pool actor simply *cannot* claim (it fails with
-`InsufficientBudget` or a nonce error) — a fail-closed property, not a
-vulnerability, but a real prerequisite.
-
-### 11.2 Cadence, cap, and the honour-system bound
-
-  * **Cap.** A claim over the leg's `maxDrainPerAction`
-    (`--gas-pool-{eth,bold}-cap`) is refused.  Across `n` admitted claims the leg balance falls
-    by at most `n × cap` (proven: GP.7.3 `pool_drain_bounded_on_runtime_trace`).
-  * **Cadence.** Claims are periodic and infrequent.  A claim the pool's
-    budget cannot pay for is refused; top it up first.
-  * **Honour system.** `amount` is the operator's *estimate* of L1
-    gas spent — not a proven receipt.  Size the cap so the worst-case
-    over-claim is an acceptable loss.  Set the claimed `amount` from your
-    L1 submitter's actual gas accounting between claims.
+  * **How much.**  At most 1.1 times what the posting cost on L1, by a
+    formula: 57,000 gas at the block's base fee, and the blobs at its blob
+    base fee.  The formula has a margin for one sixtieth of a period's
+    claims.  A tip to the block's builder is not in it.
+  * **What lowers it.**  An action that does not run pays nothing, and its
+    slots count.  `knomosis-l1` posts what the ledger ran, so that happens
+    only when L1 had something else for the turn.  The pay for a slot is
+    rounded down to a whole gwei, so a posting can lose up to one gwei a
+    slot.
+  * **Into which account.**  The one the inbox gave the address that posts.
+    Get it first, by a deposit from that address or an action it queues:
+    `knomosis-l1` does not start with a key whose address has none.
+  * **Taking it out.**  Pay arrives as budget.  Sign `sellBudget <units>`
+    with the account's key for L2 ETH, one gwei a unit, and withdraw that
+    like any other balance.  The pool always has it
+    (`pool_covers_unspent_budget`).

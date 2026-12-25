@@ -554,7 +554,7 @@ def sampleActions : List Action :=
   -- the decoder's refusal instead.
   , .reclaimAmmReserves 0 5000 77 88
   , .reserveSwap 0 1 9 1000 990 3 ]
-  ++ Governance.Laws.sampleRoomActions.map .room
+  ++ Governance.Laws.sampleRoomActions.map .room ++ [.sellBudget 3]
 
 /-- The frozen tag every `Action` constructor must carry.  Total over
     `Action` — see the section note above. -/
@@ -582,8 +582,9 @@ def requiredActionTag : Action → Nat
   | .room (.castVote ..)       => 29
   | .room (.cancelProposal ..) => 30
   | .room (.enact ..)          => 31
+  | .sellBudget           .. => 32
 
-/-- The sweep covers exactly the live frozen tags — 0..31 minus the
+/-- The sweep covers exactly the live frozen tags — 0..32 minus the
     retired ones — in order, and `Action.tag` agrees with the
     hand-spelled table. -/
 def actionSweepCoversAllTags : TestCase := {
@@ -591,7 +592,7 @@ def actionSweepCoversAllTags : TestCase := {
   body := do
     let tags := (sampleActions.map Action.tag).eraseReps
     assertEq liveActionTags tags
-      "sample tags are 0..31 minus the retired ones, in order"
+      "sample tags are 0..32 minus the retired ones, in order"
     for a in sampleActions do
       assertEq (requiredActionTag a) (Action.tag a)
         s!"Action.tag agrees with requiredActionTag for tag {requiredActionTag a}"

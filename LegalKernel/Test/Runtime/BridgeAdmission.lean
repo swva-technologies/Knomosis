@@ -127,9 +127,9 @@ def mkRuntimeState (path : System.FilePath) : RuntimeState :=
 def mkSignedAction (action : Action) (signer : ActorId) (es : ExtendedState) :
     SignedAction :=
   let nonce := expectsNonce es signer
-  let msg := signingInput action signer nonce testDeploymentId
+  let msg := signingInput action signer nonce {} testDeploymentId
   let sig := mockSign (mockPubKey signer.toNat) msg
-  ⟨action, signer, nonce, sig⟩
+  ⟨action, signer, nonce, sig, {}⟩
 
 /-! ## RB.3 — Happy-path bridge actions through `processSignedActionWith` -/
 
@@ -205,9 +205,8 @@ def depositReplayRejected : TestCase := {
         -- Verify the log index did NOT advance.
         assertEq (expected := 1) (actual := pr1.state.logIndex)
           "logIndex unchanged by rejected replay"
-      | .error .budgetRejected =>
-        throw <| IO.userError
-          "BUG: deposit-replay rejection was .budgetRejected (expected .notAdmissible)"
+      | .error e =>
+        throw <| IO.userError s!"BUG: deposit-replay rejection was {repr e} (expected .notAdmissible)"
     | .error e =>
       throw <| IO.userError s!"first deposit unexpectedly rejected: {repr e}"
     safeRemoveFile (System.FilePath.mk tmp)
@@ -278,9 +277,8 @@ def depositByNonBridgeSignerRejected : TestCase := {
       throw <| IO.userError "BUG: deposit by non-bridge actor admitted (RB.3 conjunct 8 didn't fire)"
     | .error .notAdmissible =>
       pure ()  -- Expected.
-    | .error .budgetRejected =>
-      throw <| IO.userError
-        "BUG: non-bridge deposit rejection was .budgetRejected (expected .notAdmissible)"
+    | .error e =>
+      throw <| IO.userError s!"BUG: non-bridge deposit rejection was {repr e} (expected .notAdmissible)"
     safeRemoveFile (System.FilePath.mk tmp)
 }
 
@@ -303,9 +301,8 @@ def reregistrationRejected : TestCase := {
       throw <| IO.userError "BUG: re-registration admitted (RB.3 conjunct 7 didn't fire)"
     | .error .notAdmissible =>
       pure ()  -- Expected.
-    | .error .budgetRejected =>
-      throw <| IO.userError
-        "BUG: re-registration rejection was .budgetRejected (expected .notAdmissible)"
+    | .error e =>
+      throw <| IO.userError s!"BUG: re-registration rejection was {repr e} (expected .notAdmissible)"
     safeRemoveFile (System.FilePath.mk tmp)
 }
 

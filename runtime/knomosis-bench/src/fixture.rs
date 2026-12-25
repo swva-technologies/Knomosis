@@ -55,7 +55,7 @@
 
 use std::sync::Arc;
 
-use knomosis_action::action::{Action, ActorId, Amount, Nonce, ResourceId};
+use knomosis_action::action::{Action, ActorId, Amount, Limits, Nonce, ResourceId};
 use knomosis_action::encoding::{encode_signed_action, EncodeError};
 use knomosis_action::key::{ActionKey, InvalidKey};
 use knomosis_action::typed_action::signing_input;
@@ -394,13 +394,14 @@ pub fn generate(config: &FixtureConfig) -> Result<Fixture, FixtureError> {
 
         // Compute the signing input (mirrors Lean's
         // `Authority.signingInput`).
-        let input_bytes = signing_input(&action, sender, nonce, &config.deployment_id)?;
+        let input_bytes =
+            signing_input(&action, sender, nonce, Limits::NONE, &config.deployment_id)?;
 
         // Sign keccak256(signing_input).
         let sig = actor_keys[sender_index].sign_keccak256(&input_bytes);
 
         // Emit the SignedAction CBE bytes.
-        let wire = encode_signed_action(&action, sender, nonce, &sig)?;
+        let wire = encode_signed_action(&action, sender, nonce, Limits::NONE, &sig)?;
         payloads.push(wire);
     }
 
@@ -638,7 +639,7 @@ mod tests {
             // we want to know about if it drifts.  See encoding.rs
             // for the structure.  `encode_signed_action` is:
             //   action_bytes ‖ encode_u64(signer) ‖ encode_nonce(nonce)
-            //                ‖ encode_byte_string(sig)
+            //                ‖ 3 limits ‖ encode_byte_string(sig)
             // Transfer's action_bytes is tag(9) + r(9) + sender(9) +
             // receiver(9) + amount(33) = 69 bytes: the four
             // identifier-shaped fields on the 9-byte CBE uint head and
@@ -647,16 +648,17 @@ mod tests {
             //   signer   at 69..78  (CBE uint, 9 bytes)
             //   nonce    at 78..87  (CBE uint, 9 bytes — a counter, so
             //                        it stays narrow alongside amount)
-            //   sig head at 87..96  (CBE bytes head, 9 bytes)
-            //   sig      at 96..161 (the 65-byte wire signature
+            //   limits   at 87..114 (three CBE uints)
+            //   sig head at 114..123 (CBE bytes head, 9 bytes)
+            //   sig      at 123..188 (the 65-byte wire signature
             //                        `(r ‖ s ‖ v)`)
-            // Total = 161 bytes.
-            assert!(payload.len() >= 9 * 7 + 33 + 65);
+            // Total = 188 bytes.
+            assert!(payload.len() >= 9 * 10 + 33 + 65);
             // sender field offset = 9 (after tag) + 9 (r) = 18; then
             // we want bytes [19..27] for the LE u64 sender.
             let sender_le = &payload[19..27];
             let sender_u64 = u64::from_le_bytes(sender_le.try_into().unwrap());
-            assert_eq!(payload.len(), 161);
+            assert_eq!(payload.len(), 188);
             // signer u64 (bytes 70..78, little-endian — past the
             // 9-byte head's tag at 69)
             let signer_le = &payload[70..78];
@@ -682,10 +684,10 @@ mod tests {
         let fixture = generate(&cfg).unwrap();
         assert!(!fixture.is_empty());
         assert_eq!(fixture.len(), 4);
-        // Every Transfer payload is 161 bytes (proved in
+        // Every Transfer payload is 188 bytes (proved in
         // `per_actor_nonces_strictly_increase`).
-        assert!((fixture.average_payload_bytes() - 161.0).abs() < 0.001);
-        assert_eq!(fixture.max_payload_bytes(), 161);
+        assert!((fixture.average_payload_bytes() - 188.0).abs() < 0.001);
+        assert_eq!(fixture.max_payload_bytes(), 188);
     }
 
     /// `MAX_SCALAR_ATTEMPT_INDEX` and `MAX_SCALAR_ATTEMPTS` are

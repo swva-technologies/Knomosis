@@ -11,12 +11,17 @@
 //! follows L1 through `knomosis-host` to it.
 
 use std::io::{Read, Write};
+use std::net::TcpStream;
+use std::time::{Duration, Instant};
 
 /// The longest request frame the kernel reads (Lean `maxRequestBytes`).
 pub const MAX_REQUEST_BYTES: usize = 512 * 1024;
 
 /// The longest reply a client accepts: more than a full turn's blobs in hex.
 pub const MAX_REPLY_BYTES: usize = 1024 * 1024;
+
+/// The first byte of the request to run an action, whose bytes follow.
+pub const SUBMIT: u8 = 0;
 
 /// What a request came to.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -28,7 +33,8 @@ pub enum Status {
     /// The request, or the action in it, does not decode.
     Malformed,
     /// Not now, but later.  No action can be placed, whatever it says,
-    /// because no turn is open or the open one is full.  Or the events asked
+    /// because no turn is open or the open one is full, or it has to be
+    /// relayed.  Or the events asked
     /// for are being worked out.
     Busy,
 }
@@ -69,7 +75,7 @@ pub struct InboxEntry {
     pub action: Vec<u8>,
 }
 
-/// What the holder of a turn posted in it.
+/// What a blob or more has for a turn.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct PostedSlots {
     /// The first slot.
@@ -79,8 +85,57 @@ pub struct PostedSlots {
     pub elements: Vec<u8>,
 }
 
+impl PostedSlots {
+    /// Append the first slot and the number of slots.
+    fn write_head(&self, out: &mut Vec<u8>) {
+        // A turn has 3,272 slots.
+        let slots = u32::try_from(self.elements.len() / SLOT_BYTES).unwrap_or(u32::MAX);
+        out.extend_from_slice(&u64::from(self.first).to_be_bytes());
+        out.extend_from_slice(&slots.to_be_bytes());
+    }
+}
+
+/// What fixes the price of a turn's posted slots, and who is paid for them.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub struct PostingFees {
+    /// How many slots the posting has.  Zero if there is none yet: each
+    /// action then costs what it would if the posting ended with it.
+    pub slots: u32,
+    /// The account of whoever posts, or 0.
+    pub poster: u64,
+    /// The base fee of the posting's block, in wei.  As long as there is no
+    /// posting, that of the block that opened the turn stands in for it.
+    pub base_fee: u64,
+    /// The same for blob gas.
+    pub blob_base_fee: u64,
+}
+
+impl PostingFees {
+    /// What an action costs its signer in a posting of nothing else, to the
+    /// unit for one of one slot: 1.2 times the posting's own cost, in units of
+    /// a gwei.  The ledger's price is Lean's `PostingCost.rates`; this is for
+    /// advice to those who sign.
+    #[must_use]
+    pub fn alone(&self) -> u64 {
+        // The gas of a posting with its share of the claims, and of a blob.
+        let cost = 57_000 * u128::from(self.base_fee) + 131_072 * u128::from(self.blob_base_fee);
+        u64::try_from((12 * cost).div_ceil(10_000_000_000).max(1)).unwrap_or(u64::MAX)
+    }
+}
+
 /// The bytes of a slot's four field elements.
 pub const SLOT_BYTES: usize = 4 * 32;
+
+/// Users' signed actions that somebody relayed.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct RelayedSlots {
+    /// The slots they fill, and what those hold.
+    pub posted: PostedSlots,
+    /// What fixes their price, but for the fee, and who is paid for them.
+    pub fees: PostingFees,
+    /// What the inbox took for their place, in wei.
+    pub place_fee: u128,
+}
 
 /// What L1 has of a turn, for the log to follow.
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -91,8 +146,12 @@ pub struct FollowRequest {
     pub stop: u32,
     /// How many seconds more actions may be submitted behind it.
     pub lease: u32,
-    /// The entries before `stop`, in the order of their slots.
+    /// What the posted slots cost.
+    pub fees: PostingFees,
+    /// The queue's entries and the deposits, in the order of their slots.
     pub entries: Vec<InboxEntry>,
+    /// The batches relayed behind them, in the same order.
+    pub relayed: Vec<RelayedSlots>,
     /// What was posted behind them.
     pub posted: Option<PostedSlots>,
 }
@@ -108,6 +167,14 @@ impl FollowRequest {
         out.extend_from_slice(&self.turn.to_be_bytes());
         out.extend_from_slice(&self.stop.to_be_bytes());
         out.extend_from_slice(&self.lease.to_be_bytes());
+        out.extend_from_slice(&self.fees.slots.to_be_bytes());
+        for number in [
+            self.fees.poster,
+            self.fees.base_fee,
+            self.fees.blob_base_fee,
+        ] {
+            out.extend_from_slice(&number.to_be_bytes());
+        }
         for entry in &self.entries {
             // An action L1 takes is at most 17 slots long.
             let length = u32::try_from(entry.action.len()).unwrap_or(u32::MAX);
@@ -117,12 +184,23 @@ impl FollowRequest {
             out.extend_from_slice(&length.to_be_bytes());
             out.extend_from_slice(&entry.action);
         }
+        for RelayedSlots {
+            posted,
+            fees,
+            place_fee,
+        } in &self.relayed
+        {
+            out.push(2);
+            posted.write_head(&mut out);
+            for number in [fees.poster, fees.base_fee, fees.blob_base_fee] {
+                out.extend_from_slice(&number.to_be_bytes());
+            }
+            out.extend_from_slice(&place_fee.to_be_bytes());
+            out.extend_from_slice(&posted.elements);
+        }
         if let Some(posted) = &self.posted {
-            // A turn has 3,272 slots.
-            let slots = u32::try_from(posted.elements.len() / SLOT_BYTES).unwrap_or(u32::MAX);
             out.push(0);
-            out.extend_from_slice(&u64::from(posted.first).to_be_bytes());
-            out.extend_from_slice(&slots.to_be_bytes());
+            posted.write_head(&mut out);
             out.extend_from_slice(&posted.elements);
         }
         out
@@ -152,14 +230,15 @@ impl SettleRequest {
 }
 
 /// The question what the holder of a turn posts.  The answer's text is the
-/// field elements of its blobs, in hex, without the zeros at the end of the
-/// last one.
+/// slots' field elements, in hex, to the end of the last action.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct PostingRequest {
-    /// The turn, which takes no more actions.
+    /// The turn.
     pub turn: u64,
     /// The holder's first slot: the one after the entries of the inbox.
     pub first: u32,
+    /// How many slots of the posting to leave out.
+    pub used: u32,
 }
 
 impl PostingRequest {
@@ -172,8 +251,84 @@ impl PostingRequest {
         let mut out = vec![Self::KIND];
         out.extend_from_slice(&self.turn.to_be_bytes());
         out.extend_from_slice(&self.first.to_be_bytes());
+        out.extend_from_slice(&self.used.to_be_bytes());
         out
     }
+}
+
+/// The question which of some signed actions would run in a batch relayed
+/// now, at the price they would have together.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct RelayRequest<'a> {
+    /// The turn that the batch would run in.
+    pub turn: u64,
+    /// How many turns it waits for room.
+    pub waits: u64,
+    /// What fixes its price but for the place, and who is paid.
+    pub fees: PostingFees,
+    /// The actions, CBE-encoded.
+    pub actions: Vec<&'a [u8]>,
+}
+
+impl RelayRequest<'_> {
+    /// The kind of request that a payload begins with.
+    pub const KIND: u8 = 9;
+
+    /// The request frame's payload.
+    #[must_use]
+    pub fn payload(&self) -> Vec<u8> {
+        let mut out = vec![Self::KIND];
+        for number in [
+            self.turn,
+            self.waits,
+            self.fees.poster,
+            self.fees.base_fee,
+            self.fees.blob_base_fee,
+        ] {
+            out.extend_from_slice(&number.to_be_bytes());
+        }
+        for action in &self.actions {
+            write_action(&mut out, action);
+        }
+        out
+    }
+}
+
+/// The kernel's answer to a [`RelayRequest`].
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct Relayable {
+    /// Which of the actions, in ascending order.
+    pub chosen: Vec<usize>,
+    /// The batch: their slots' field elements.
+    pub elements: Vec<u8>,
+}
+
+impl Relayable {
+    /// Read the text of an [`Status::Ok`] reply.
+    ///
+    /// # Errors
+    ///
+    /// The text is something else.
+    pub fn parse(text: &str) -> Result<Self, WireError> {
+        let read = || {
+            let mut words: Vec<&str> = text.split(' ').collect();
+            let elements = hex::decode(words.pop()?).ok()?;
+            let chosen = words.iter().map(|n| n.parse().ok());
+            Some(Self {
+                chosen: chosen.collect::<Option<_>>()?,
+                elements,
+            })
+        };
+        read().ok_or(WireError::Protocol("not a batch"))
+    }
+}
+
+/// Append an action behind its length.
+pub(crate) fn write_action(out: &mut Vec<u8>, action: &[u8]) {
+    // At most as long as a request.
+    let length = u32::try_from(action.len()).unwrap_or(u32::MAX);
+    out.extend_from_slice(&length.to_be_bytes());
+    out.extend_from_slice(action);
 }
 
 /// A point of the log: how many entries come before it, and the hash of the
@@ -362,15 +517,60 @@ fn read_length(from: &mut impl Read) -> std::io::Result<usize> {
     Ok(u32::from_be_bytes(length) as usize)
 }
 
+/// A connection to another machine for one message, which has to be over by a
+/// deadline.  A socket's own timeouts begin anew with every byte, so whoever
+/// sends or takes one at a time could go on for ever.
+#[derive(Debug)]
+pub struct Until<'a> {
+    stream: &'a TcpStream,
+    deadline: Instant,
+}
+
+impl<'a> Until<'a> {
+    /// The connection, for as long as `time`.
+    #[must_use]
+    pub fn new(stream: &'a TcpStream, time: Duration) -> Self {
+        Self {
+            stream,
+            deadline: Instant::now() + time,
+        }
+    }
+
+    fn left(&self) -> std::io::Result<Option<Duration>> {
+        let left = self.deadline.saturating_duration_since(Instant::now());
+        if left.is_zero() {
+            return Err(std::io::ErrorKind::TimedOut.into());
+        }
+        Ok(Some(left))
+    }
+}
+
+impl Read for Until<'_> {
+    fn read(&mut self, bytes: &mut [u8]) -> std::io::Result<usize> {
+        self.stream.set_read_timeout(self.left()?)?;
+        self.stream.read(bytes)
+    }
+}
+
+impl Write for Until<'_> {
+    fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
+        self.stream.set_write_timeout(self.left()?)?;
+        self.stream.write(bytes)
+    }
+
+    fn flush(&mut self) -> std::io::Result<()> {
+        self.stream.flush()
+    }
+}
+
 /// Read a request's payload.
 ///
 /// # Errors
 ///
-/// The other end is gone, or claims a frame longer than
-/// [`MAX_REQUEST_BYTES`].
-pub fn read_request(from: &mut impl Read) -> std::io::Result<Vec<u8>> {
+/// The other end is gone, or claims a frame longer than `limit`.
+pub fn read_request(from: &mut impl Read, limit: usize) -> std::io::Result<Vec<u8>> {
     let length = read_length(from)?;
-    if length > MAX_REQUEST_BYTES {
+    if length > limit {
         return Err(std::io::Error::new(
             std::io::ErrorKind::InvalidData,
             "request too long",
@@ -410,8 +610,28 @@ pub fn read_reply(from: &mut impl Read) -> Result<Reply, WireError> {
 mod tests {
     use super::{
         read_reply, read_request, write_reply, write_request, Events, Followed, LogPoint,
-        LoggedEvents, Reply, Status, WireError, MAX_REQUEST_BYTES,
+        LoggedEvents, Reply, Status, Until, WireError, MAX_REQUEST_BYTES,
     };
+    use std::io::{Read, Write};
+    use std::net::TcpStream;
+    use std::time::{Duration, Instant};
+
+    /// The example of `docs/planning/slot_price_design.md` §3, a blob at a
+    /// gwei, a fraction of a unit, and the least there is.
+    #[test]
+    fn what_an_action_alone_costs() {
+        let alone = |base_fee, blob_base_fee| {
+            super::PostingFees {
+                base_fee,
+                blob_base_fee,
+                ..super::PostingFees::default()
+            }
+            .alone()
+        };
+        assert_eq!(alone(1_000_000_000, 0), 68_400);
+        assert_eq!(alone(0, 1_000_000_000), 157_287);
+        assert_eq!(alone(0, 0), 1);
+    }
 
     /// What is written is read back, and each status has the byte of
     /// `docs/abi.md` §8.2.
@@ -429,7 +649,10 @@ mod tests {
         }
         let mut frame = Vec::new();
         write_request(&mut frame, b"abc").unwrap();
-        assert_eq!(read_request(&mut &frame[..]).unwrap(), b"abc");
+        assert_eq!(
+            read_request(&mut &frame[..], MAX_REQUEST_BYTES).unwrap(),
+            b"abc"
+        );
     }
 
     /// A length no frame has, and a status there is not, are refused before
@@ -437,7 +660,7 @@ mod tests {
     #[test]
     fn impossible_frames_are_refused() {
         let too_long = u32::try_from(MAX_REQUEST_BYTES + 1).unwrap().to_be_bytes();
-        assert!(read_request(&mut &too_long[..]).is_err());
+        assert!(read_request(&mut &too_long[..], MAX_REQUEST_BYTES).is_err());
         for frame in [&[0, 0, 0, 0][..], &[1, 0, 0, 0], &[0, 0, 0, 1, 4]] {
             assert!(matches!(
                 read_reply(&mut &frame[..]),
@@ -493,5 +716,27 @@ mod tests {
         ] {
             assert!(Events::parse(&text).is_err(), "{text}");
         }
+    }
+
+    /// A deadline is for the whole message, however slowly its bytes come.
+    #[test]
+    fn a_trickle_ends_at_the_deadline() {
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let address = listener.local_addr().unwrap();
+        let slow = std::thread::spawn(move || {
+            let (mut stream, _) = listener.accept().unwrap();
+            while stream.write_all(&[0]).is_ok() {
+                std::thread::sleep(Duration::from_millis(10));
+            }
+        });
+        let stream = TcpStream::connect(address).unwrap();
+        let begun = Instant::now();
+        let mut message = [0; 4096];
+        let mut until = Until::new(&stream, Duration::from_millis(200));
+        assert!(until.read_exact(&mut message).is_err());
+        assert!(until.write(&[0]).is_err());
+        assert!(begun.elapsed() < Duration::from_secs(5));
+        drop(stream);
+        slow.join().unwrap();
     }
 }

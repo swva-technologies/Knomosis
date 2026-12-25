@@ -55,11 +55,11 @@ theorem queued_ignores_nonce (cfg : RuntimeConfig) (es : ExtendedState) (idx : N
         dsimp only [Option.map]
         cases nextGovernance (Governance.turnOf idx) action signer es.governance <;> rfl
     · unfold apply_bridge_admissible_with_budget
-      rw [show (widthGate action { es with nonces := nonces } &&
+      rw [show (widthGate ⟨action, signer, .queued⟩ { es with nonces := nonces } &&
         topUpGate action signer { es with nonces := nonces }) =
-        (widthGate action es && topUpGate action signer es) from rfl]
+        (widthGate ⟨action, signer, .queued⟩ es && topUpGate action signer es) from rfl]
       split
-      · cases nextBudgets (LedgerAction.cost ⟨action, signer, .queued⟩ es.actionCost) action signer
+      · cases nextBudgets (LedgerAction.terms ⟨action, signer, .queued⟩) action signer
             es.budgets with
         | none => rfl
         | some _ => cases nextGovernance (Governance.turnOf idx) action signer es.governance <;> rfl
@@ -69,24 +69,28 @@ theorem queued_ignores_nonce (cfg : RuntimeConfig) (es : ExtendedState) (idx : N
 
 /-- **A queued action needs no budget.**  One that runs still runs when
     any budget is smaller, an empty one included, and it changes a budget
-    only by what the action itself buys. -/
+    only by what the action itself buys or sells.  Only selling budget
+    needs budget: the units sold. -/
 @[headline "DA" "A queued action needs no budget"]
 theorem queued_needs_no_budget (cfg : RuntimeConfig) (es es' : ExtendedState) (idx : Nat)
     (action : Action) (signer : ActorId)
     (h : runtimeStep cfg es idx ⟨action, signer, .queued⟩ = .ok es') :
-    (∀ a, es'.budgets.balance a = es.budgets.balance a + budgetCreditTo action a) ∧
+    (∀ a, es'.budgets.balance a + budgetChargeTo (budgetSold action) signer a =
+        es.budgets.balance a + budgetCreditTo action a) ∧
       ∀ budgets : BudgetState, (∀ a, budgets.balance a ≤ es.budgets.balance a) →
+        budgetSold action ≤ budgets.balance signer →
         ∃ es'', runtimeStep cfg { es with budgets := budgets } idx ⟨action, signer, .queued⟩ =
           .ok es'' := by
   obtain ⟨h_adm, h_apply⟩ := (runtimeStep_ok_iff ..).mp h
-  obtain ⟨h_width, h_topUp, _, h_next, _, h_gov, rfl⟩ :=
+  obtain ⟨h_width, h_topUp, _, _, h_next, _, h_gov, rfl⟩ :=
     apply_bridge_admissible_with_budget_eq_some_iff.mp h_apply
-  refine ⟨fun a => ?_, fun budgets h_le => ?_⟩
+  refine ⟨fun a => ?_, fun budgets h_le h_sold => ?_⟩
   · have := budget_changes_only_by_grant_or_charge h_next a
-    simpa [LedgerAction.cost, budgetChargeTo] using this
-  · have h_width' : widthGate action { es with budgets := budgets } = true := by
+    simpa [LedgerAction.terms, Terms.payTo, budgetChargeTo] using this
+  · have h_width' : widthGate ⟨action, signer, .queued⟩ { es with budgets := budgets } = true := by
       unfold widthGate widthGateAt budgetCreditFits at h_width ⊢
-      simp only [Bool.and_eq_true] at h_width ⊢
+      simp only [LedgerAction.terms, BEq.rfl, Bool.true_or, Bool.and_true, Bool.and_eq_true]
+        at h_width ⊢
       refine ⟨h_width.1, ?_⟩
       have h_fits := h_width.2
       revert h_fits
@@ -96,21 +100,22 @@ theorem queued_needs_no_budget (cfg : RuntimeConfig) (es es' : ExtendedState) (i
         have := h_le actor
         omega
       · exact fun h => h
-    obtain ⟨budgets', h_next'⟩ : ∃ b, nextBudgets 0 action signer budgets = some b := by
+    obtain ⟨budgets', h_next'⟩ : ∃ b, nextBudgets {} action signer budgets = some b := by
       rw [← Option.isSome_iff_exists, Option.isSome_iff_ne_none, ne_eq, nextBudgets_eq_none_iff]
+      show ¬ _ < 0 + budgetSold action
       omega
     exact ⟨_, (runtimeStep_ok_iff ..).mpr ⟨h_adm,
       apply_bridge_admissible_with_budget_eq_some_iff.mpr
-        ⟨h_width', h_topUp, _, h_next', _, h_gov, rfl⟩⟩⟩
+        ⟨h_width', h_topUp, rfl, _, h_next', _, h_gov, rfl⟩⟩⟩
 
 /-- **A disabled key signs nothing.**  While the registry holds the empty key
     for an account, the runtime refuses every signed action of it, whatever
     the verifier says of the signature. -/
 @[headline "DA" "A disabled key signs nothing"]
 theorem disabled_key_never_signs (cfg : RuntimeConfig) (es : ExtendedState) (idx : Nat)
-    (st : SignedAction) (key : PublicKey) (h_key : es.registry[st.signer]? = some key)
+    (st : SignedAction) (terms : Terms) (key : PublicKey) (h_key : es.registry[st.signer]? = some key)
     (h_empty : key.size = 0) :
-    runtimeStep cfg es idx st = .error .notAdmissible := by
+    runtimeStep cfg es idx (st.toLedger terms) = .error .notAdmissible := by
   unfold runtimeStep
   rw [dif_neg]
   intro h

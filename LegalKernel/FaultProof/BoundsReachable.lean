@@ -235,6 +235,8 @@ theorem balancesBounded_apply_impl (a : Action) (signer : ActorId) (s : State)
   -- law's own credit reads it.
   | transfer r sender receiver amount =>
       exact balancesBounded_setBalance (balancesBounded_setBalance_sub hs) hpre.2.2
+  | sellBudget units =>
+      exact balancesBounded_setBalance (balancesBounded_setBalance_sub hs) hpre.2.2
   | topUpActionBudget recipient units =>
       exact balancesBounded_setBalance (balancesBounded_setBalance_sub hs) hpre.2.2
   | reclaimAmmReserves r amount reserveActor poolActor =>

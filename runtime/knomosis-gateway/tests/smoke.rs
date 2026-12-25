@@ -84,7 +84,6 @@ fn test_state() -> Arc<AppState> {
             listen: "127.0.0.1:0".parse().expect("loopback addr"),
             max_connections: 16,
             indexer_db: None,
-            action_cost: 1,
             deployment_id: String::new(),
             host_addr: None,
             events_addr: None,

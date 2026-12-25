@@ -304,7 +304,7 @@ def tests : List TestCase :=
         -- The charge is signer-keyed and fires whatever the action is.
         let signer : ActorId := 7
         let action : Action := .transfer 1 signer 8 5
-        let st : SignedAction := { action, signer, nonce := 0, sig := ByteArray.empty }
+        let st : LedgerAction := ⟨action, signer, .signed 0 .empty { charge := 1 }⟩
         assert ((Action.writeCells action signer).contains (.budget signer))
           "writeCells declares the budget write"
         let actions : List Action :=
@@ -332,8 +332,7 @@ def tests : List TestCase :=
         let es : ExtendedState :=
           { ExtendedState.empty with
               base := LegalKernel.setBalance ExtendedState.empty.base 1 signer 100
-            , budgets := BudgetState.empty.credit signer 50
-            , actionCost := 3 }
+            , budgets := BudgetState.empty.credit signer 50 }
         let after := productionApplyBudget es st 0
         assert (stepGatesAdmit es st 0) "the action is admitted"
         assert ((getCellValue es (.budget signer)).toList
@@ -348,17 +347,14 @@ def tests : List TestCase :=
     }
   , { name := "productionApplyBudget models the budget leg"
     , body := do
-        -- The runtime charges the signer's budget on every
-        -- non-bridgeActor action, which `productionApply` alone does
-        -- not model.  Budget cells are tag 13, so the root binds them.
+        -- The runtime charges a signer for its slots, which
+        -- `productionApply` alone does not model.
         let signer : ActorId := 7
-        let st : SignedAction :=
-          { action := .transfer 1 7 8 0, signer, nonce := 0
-          , sig := ByteArray.empty }
+        let st : LedgerAction :=
+          ⟨.transfer 1 7 8 0, signer, .signed 0 ByteArray.empty { charge := 1 }⟩
         let es : ExtendedState :=
           { ExtendedState.empty with
-              actionCost := 3
-            , budgets := (∅ : BudgetState).insert signer 50 }
+              budgets := (∅ : BudgetState).insert signer 50 }
         let viaBudget := productionApplyBudget es st 0
         let viaBridge := productionApply es st 0
         assert ((getCellValue viaBudget (.budget signer)).toList
@@ -367,16 +363,6 @@ def tests : List TestCase :=
         assert ((commitExtendedState viaBudget).toList
                   != (commitExtendedState viaBridge).toList)
           "and therefore the root"
-        -- `bridgeActor` is exempt from the charge, so its budget
-        -- cell does not move.
-        let stBridge : SignedAction :=
-          { action := .transfer 1 0 8 0, signer := LegalKernel.Bridge.bridgeActor
-          , nonce := 0, sig := ByteArray.empty }
-        assertEq (expected := (getCellValue (productionApply es stBridge 0)
-                    (.budget LegalKernel.Bridge.bridgeActor)).toList)
-          (actual := (getCellValue (productionApplyBudget es stBridge 0)
-                    (.budget LegalKernel.Bridge.bridgeActor)).toList)
-          "bridgeActor is exempt from the charge"
     }
   , { name := "API stability: the production-faithful core"
     , body := do

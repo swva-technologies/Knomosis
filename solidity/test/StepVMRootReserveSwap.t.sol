@@ -18,7 +18,7 @@ contract StepVMRootReserveSwapProxy {
         pure
         returns (StepWrites.Cell[] memory)
     {
-        return StepWrites.deriveWriteSet(actionKind, fields, signer, 0);
+        return StepWrites.deriveWriteSet(actionKind, fields, signer, 9, 0);
     }
 
     function planBalances4(
@@ -171,7 +171,7 @@ contract StepVMRootReserveSwapTest is Test {
 
     function test_kind25_is_adjudicable() public pure {
         assertTrue(StepWrites.isAdjudicable(25), "reserveSwap is adjudicable");
-        assertFalse(StepWrites.isAdjudicable(32), "32 is unknown");
+        assertFalse(StepWrites.isAdjudicable(33), "33 is unknown");
         assertFalse(StepWrites.isAdjudicable(6), "bulk stays excluded");
         assertFalse(StepWrites.isAdjudicable(7), "bulk stays excluded");
     }
@@ -181,28 +181,28 @@ contract StepVMRootReserveSwapTest is Test {
     function test_writeSet_is_the_quad_plus_uniform_pair() public view {
         StepWrites.Cell[] memory cells =
             proxy.deriveWriteSet(25, _fields(1000, 900), USER);
-        assertEq(cells.length, 6, "six cells");
+        assertEq(cells.length, 7, "six cells");
         // user debit at from.
-        assertEq(cells[0].kind, 0, "cell 0 balance");
-        assertEq(cells[0].keyA, FROM, "cell 0 resource");
-        assertEq(cells[0].keyB, USER, "cell 0 actor");
-        // reserve credit at from.
         assertEq(cells[1].kind, 0, "cell 1 balance");
         assertEq(cells[1].keyA, FROM, "cell 1 resource");
-        assertEq(cells[1].keyB, RESERVE, "cell 1 actor");
-        // reserve debit at to.
+        assertEq(cells[1].keyB, USER, "cell 1 actor");
+        // reserve credit at from.
         assertEq(cells[2].kind, 0, "cell 2 balance");
-        assertEq(cells[2].keyA, TO, "cell 2 resource");
+        assertEq(cells[2].keyA, FROM, "cell 2 resource");
         assertEq(cells[2].keyB, RESERVE, "cell 2 actor");
-        // user credit at to.
+        // reserve debit at to.
         assertEq(cells[3].kind, 0, "cell 3 balance");
         assertEq(cells[3].keyA, TO, "cell 3 resource");
-        assertEq(cells[3].keyB, USER, "cell 3 actor");
+        assertEq(cells[3].keyB, RESERVE, "cell 3 actor");
+        // user credit at to.
+        assertEq(cells[4].kind, 0, "cell 4 balance");
+        assertEq(cells[4].keyA, TO, "cell 4 resource");
+        assertEq(cells[4].keyB, USER, "cell 4 actor");
         // The uniform pair, keyed by the signer.
-        assertEq(cells[4].kind, 1, "cell 4 nonce");
-        assertEq(cells[4].keyA, USER, "cell 4 signer");
-        assertEq(cells[5].kind, 13, "cell 5 budget");
+        assertEq(cells[5].kind, 1, "cell 5 nonce");
         assertEq(cells[5].keyA, USER, "cell 5 signer");
+        assertEq(cells[6].kind, 13, "cell 6 budget");
+        assertEq(cells[6].keyA, USER, "cell 6 signer");
     }
 
     function test_writeSet_rejects_short_fields() public {

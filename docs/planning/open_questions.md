@@ -1306,12 +1306,12 @@ ships this layout.
   * OQ-GP-1 to OQ-GP-4 — RESOLVED (RX.9, RX.10): budgets have no free
     tier, epoch, conversion price or cap left to calibrate.
   * OQ-GP-5 — Delegated top-up allowlist UX and revocation flow.
-  * OQ-GP-6 — Per-resource gas-pool drain-cap defaults.
+  * OQ-GP-6 — RESOLVED (SQ.6): nobody draws on the gas pool, so it has no caps.
   * OQ-GP-7 — BOLD-circuit emergency closure operational policy.
   * OQ-GP-8 — Event-index compatibility and indexer rollout policy.
-  * OQ-GP-9 — Sequencer reimbursement cadence and batch sizing.
+  * OQ-GP-9 — RESOLVED (SQ.6): the ledger pays whoever posts, action by action.
   * OQ-GP-10 — Bridge-actor automation failure-domain isolation.
-  * OQ-GP-11 — RESOLVED: budgets and the action cost are cells of the
+  * OQ-GP-11 — RESOLVED: budgets are cells of the
     state root, so the terminal step derives every credit and charge
     (`docs/GENESIS_PLAN.md` §15E.9).
 

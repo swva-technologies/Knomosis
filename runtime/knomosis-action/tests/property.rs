@@ -7,7 +7,7 @@
 
 //! Properties of the encoders over random actions.
 
-use knomosis_action::action::{Action, PublicKey};
+use knomosis_action::action::{Action, Limits, PublicKey};
 use knomosis_action::encoding::encode_action;
 use knomosis_action::typed_action::signing_input;
 
@@ -64,8 +64,8 @@ proptest! {
     ) {
         prop_assume!(d1 != d2);
         let action = Action::FreezeResource { r: 0 };
-        let s1 = signing_input(&action, signer, nonce, &d1).unwrap();
-        let s2 = signing_input(&action, signer, nonce, &d2).unwrap();
+        let s1 = signing_input(&action, signer, nonce, Limits::NONE, &d1).unwrap();
+        let s2 = signing_input(&action, signer, nonce, Limits::NONE, &d2).unwrap();
         prop_assert_ne!(s1, s2);
     }
 }
@@ -81,8 +81,8 @@ proptest! {
     ) {
         prop_assume!(n1 != n2);
         let action = Action::FreezeResource { r: 0 };
-        let s1 = signing_input(&action, signer, n1, &deployment).unwrap();
-        let s2 = signing_input(&action, signer, n2, &deployment).unwrap();
+        let s1 = signing_input(&action, signer, n1, Limits::NONE, &deployment).unwrap();
+        let s2 = signing_input(&action, signer, n2, Limits::NONE, &deployment).unwrap();
         prop_assert_ne!(s1, s2);
     }
 }

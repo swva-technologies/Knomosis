@@ -25,6 +25,8 @@ const HEARTBEAT: Duration = Duration::from_secs(1);
 struct Log {
     entries: Vec<(u64, Vec<Vec<u8>>)>,
     settled: u64,
+    /// The open turn, and what an action costs in it.
+    turn: Option<(u64, u64)>,
     /// How often entries were taken back.
     backs: u64,
     /// Counts the changes.
@@ -71,6 +73,9 @@ impl Shared {
             }
             at = log.entries.last().map_or(at, |(seq, _)| at.max(*seq));
             frames.push(Frame::Final { seq: log.settled });
+            if let Some((turn, charge)) = log.turn {
+                frames.push(Frame::Turn { turn, charge });
+            }
             drop(log);
             for frame in frames {
                 frame.write(&mut peer)?;
@@ -139,6 +144,12 @@ impl MockEvents {
     /// Everything up to `seq` is final.
     pub fn settle(&self, seq: u64) -> &Self {
         self.shared.change(|log| log.settled = seq);
+        self
+    }
+
+    /// A turn is open, and an action costs `charge` in it.
+    pub fn open(&self, turn: u64, charge: u64) -> &Self {
+        self.shared.change(|log| log.turn = Some((turn, charge)));
         self
     }
 

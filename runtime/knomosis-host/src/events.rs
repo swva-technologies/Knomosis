@@ -33,6 +33,7 @@ use knomosis_kernel_process::wire::{
 use knomosis_kernel_process::{KernelProcess, KernelProcessError};
 
 use crate::listener::ConnectionSlot;
+use crate::peers::Peers;
 
 /// The most subscribers at once.  They are the operator's own programs: an
 /// indexer and some gateways.
@@ -157,6 +158,8 @@ impl Batch {
 /// The log's events, for any number of subscribers.
 struct Source<L> {
     log: L,
+    /// Who knows what the open turn costs.
+    peers: Arc<Peers>,
     newest: Mutex<Option<Newest>>,
 }
 
@@ -216,6 +219,8 @@ impl<L: Log> Source<L> {
         let mut marked = None;
         // Everything it has up to here is final.
         let mut firm = None;
+        // The open turn it was told of.
+        let mut told = None;
         loop {
             let seen = self.log.changes();
             let batch = self.next(from)?;
@@ -256,6 +261,11 @@ impl<L: Log> Source<L> {
             }
             if !batch.all && 0 < shown {
                 continue;
+            }
+            let open = self.peers.open_turn().filter(|_| live);
+            if let Some((turn, charge)) = open.filter(|_| told != open) {
+                told = open;
+                Frame::Turn { turn, charge }.write(to)?;
             }
             to.flush()?;
             if !self.log.wait_change(seen, HEARTBEAT) {
@@ -306,9 +316,10 @@ impl EventListener {
     }
 
     /// Serve subscribers for as long as the process lives.
-    pub fn serve(&self, kernel: &Arc<KernelProcess>) {
+    pub fn serve(&self, kernel: &Arc<KernelProcess>, peers: &Arc<Peers>) {
         let source = Arc::new(Source {
             log: Arc::clone(kernel),
+            peers: Arc::clone(peers),
             newest: Mutex::new(None),
         });
         let subscribers = Arc::new(AtomicUsize::new(0));
@@ -356,8 +367,9 @@ mod tests {
         Events, EventsRequest, Frame, KernelProcessError, Log, LogPoint, LoggedEvents, Scope,
         Source, Subscribe, MAX_EVENT_ENTRIES,
     };
+    use knomosis_kernel_process::peers::HolderRequest;
     use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
-    use std::sync::Mutex;
+    use std::sync::{Arc, Mutex};
     use std::time::Duration;
 
     /// Entries, each a position and a byte, and the final mark.
@@ -459,6 +471,7 @@ mod tests {
         };
         Source {
             log,
+            peers: Arc::default(),
             newest: Mutex::new(None),
         }
     }
@@ -542,6 +555,35 @@ mod tests {
             let frames = stream(&source(&[(&long, settled)]), Scope::Live, 0);
             assert_eq!(frames.len(), 201);
             assert_eq!(frames[200], Frame::Final { seq: settled });
+        }
+    }
+
+    /// Whoever sees every entry hears once what the open turn costs, and that
+    /// it costs nothing when nobody can post in it or L1 is not followed.
+    #[test]
+    fn a_live_subscriber_hears_of_the_open_turn() {
+        let heard = |scope, lease, charge| {
+            let source = source(&STATES[..3]);
+            let turn = HolderRequest {
+                lease,
+                turn: 7,
+                charge,
+                node: None,
+            };
+            source.peers.tell(&turn.payload()).unwrap();
+            let frames = stream(&source, scope, 0);
+            let turns = frames
+                .into_iter()
+                .filter(|f| matches!(f, Frame::Turn { .. }));
+            turns.collect::<Vec<_>>()
+        };
+        for (lease, charge, told) in [(60, 9, 9), (60, 0, 0), (0, 9, 0)] {
+            let turn = Frame::Turn {
+                turn: 7,
+                charge: told,
+            };
+            assert_eq!(heard(Scope::Live, lease, charge), [turn]);
+            assert_eq!(heard(Scope::Final, lease, charge), []);
         }
     }
 

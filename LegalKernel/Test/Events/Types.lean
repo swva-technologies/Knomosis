@@ -248,7 +248,7 @@ Frozen indices: 0 — `balanceChanged`, 1 — `nonceAdvanced`,
 11 — `localPolicyDeclared`, 12 — `localPolicyRevoked`,
 13 to 15 — retired, 16 — `depositWithFeeCredited`
 (Workstream GP), 17 — `actionBudgetTopUp` (Workstream GP),
-18 — `gasPoolClaim` (Workstream GP), 19 — retired,
+18 and 19 — retired,
 20 — `budgetConsumed` (Workstream GP / GP.6.4). -/
 
 -- 0
@@ -290,10 +290,7 @@ example (recipient : ActorId) (ua pa : Amount) (units : Nat)
 -- 17 — Workstream GP (actionBudgetTopUp)
 example (recipient signer : ActorId) (units : Nat) (amount : Amount) :
     Event.tag (.actionBudgetTopUp recipient signer units amount) = 17 := rfl
--- 18 — Workstream GP (gasPoolClaim)
-example (r : ResourceId) (seq : ActorId) (am : Amount) :
-    Event.tag (.gasPoolClaim r seq am) = 18 := rfl
--- 19 is retired.
+-- 18 and 19 are retired.
 -- 20 — Workstream GP / GP.6.4 (budgetConsumed)
 example (a : ActorId) (amount : Nat) :
     Event.tag (.budgetConsumed a amount) = 20 := rfl

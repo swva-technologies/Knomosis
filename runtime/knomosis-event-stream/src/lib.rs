@@ -17,6 +17,9 @@
 //!   final.
 //! - [`Frame::Back`]: forget everything after this number.  What replaces it
 //!   follows.  It is never before the last final mark.
+//!
+//! A live stream also says what an action costs in the open turn
+//! ([`Frame::Turn`]), for those who sign one.
 
 use std::io::{BufReader, Read, Write};
 use std::net::{SocketAddr, TcpStream};
@@ -105,6 +108,14 @@ pub enum Frame {
         /// The mark.
         seq: u64,
     },
+    /// A turn is open.
+    Turn {
+        /// The turn.
+        turn: u64,
+        /// What an action costs its signer if its posting holds nothing else,
+        /// in budget units; 0 if nobody can post in the turn.
+        charge: u64,
+    },
 }
 
 /// Why a stream ended.
@@ -147,18 +158,19 @@ pub fn split_events(mut bytes: &[u8]) -> Option<Vec<Vec<u8>>> {
 
 impl Frame {
     /// Send the frame: the 4-byte length of the rest, the kind, the sequence
-    /// number and an entry's events.
+    /// number or the turn, and an entry's events or the turn's charge.
     ///
     /// # Errors
     ///
     /// The other end is gone.
     pub fn write(&self, to: &mut impl Write) -> std::io::Result<()> {
-        let (kind, seq, events) = match self {
+        let (kind, number, rest) = match self {
             Self::Entry { seq, events } => (0, seq, join_events(events)),
             Self::Final { seq } => (1, seq, Vec::new()),
             Self::Back { seq } => (2, seq, Vec::new()),
+            Self::Turn { turn, charge } => (3, turn, charge.to_be_bytes().to_vec()),
         };
-        let length = 9 + events.len();
+        let length = 9 + rest.len();
         if length > MAX_FRAME_BYTES {
             return Err(std::io::Error::new(
                 std::io::ErrorKind::InvalidInput,
@@ -169,8 +181,8 @@ impl Frame {
         // Checked above.
         frame.extend_from_slice(&u32::try_from(length).unwrap_or(u32::MAX).to_be_bytes());
         frame.push(kind);
-        frame.extend_from_slice(&seq.to_be_bytes());
-        frame.extend_from_slice(&events);
+        frame.extend_from_slice(&number.to_be_bytes());
+        frame.extend_from_slice(&rest);
         to.write_all(&frame)
     }
 
@@ -188,17 +200,25 @@ impl Frame {
         }
         let mut frame = vec![0; length];
         from.read_exact(&mut frame)?;
-        let Some((&[kind, ref seq @ ..], events)) = frame.split_first_chunk::<9>() else {
+        let Some((&[kind, ref number @ ..], rest)) = frame.split_first_chunk::<9>() else {
             unreachable!("the length is at least 9");
         };
-        let seq = u64::from_be_bytes(*seq);
-        match (kind, events) {
+        let seq = u64::from_be_bytes(*number);
+        match (kind, rest) {
             (0, events) => Ok(Self::Entry {
                 seq,
                 events: split_events(events).ok_or(StreamError::Protocol("cut event"))?,
             }),
             (1, []) => Ok(Self::Final { seq }),
             (2, []) => Ok(Self::Back { seq }),
+            (3, charge) => Ok(Self::Turn {
+                turn: seq,
+                charge: u64::from_be_bytes(
+                    charge
+                        .try_into()
+                        .map_err(|_| StreamError::Protocol("cut turn"))?,
+                ),
+            }),
             _ => Err(StreamError::Protocol("unknown kind")),
         }
     }
@@ -269,6 +289,12 @@ mod tests {
             (
                 Frame::Back { seq: 7 },
                 &[0, 0, 0, 9, 2, 0, 0, 0, 0, 0, 0, 0, 7],
+            ),
+            (
+                Frame::Turn { turn: 7, charge: 9 },
+                &[
+                    0, 0, 0, 17, 3, 0, 0, 0, 0, 0, 0, 0, 7, 0, 0, 0, 0, 0, 0, 0, 9,
+                ],
             ),
         ] {
             let mut written = Vec::new();

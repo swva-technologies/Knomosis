@@ -57,38 +57,37 @@ censorship on L1 itself, which is inherited from L1.
 IC-4 and IC-5 went with the L2 dispute pipeline and its filing stake, IC-1
 and IC-2 with the two-party game.
 
-## 4. The gas pool & sequencer reimbursement
+## 4. The gas pool & what posters earn
 
-**Mechanism (verified — `GasPoolPolicy.lean`, GP.7.3).** Pool outflow is
-capped per action (`maxDrainPerAction{Eth,Bold}`) to `sequencerActor`
-only, and `pool_drain_bounded_on_runtime_trace` proves the leg-`r`
-balance falls by ≤ `n × legCap` across `n` logged steps of any
-runtime trace.  The v1
-reimbursement is **honour-system**: `amount` is *not* proven to equal
-real L1 gas spent (§2.9 of the GP.8 plan).
+**Mechanism (proved in Lean).**  A posting has one price a slot, which L1's
+record of it fixes (`Runtime/SlotPrice.lean`).  An action that runs pays it
+from its signer's prepaid budget, and the poster gets eleven twelfths of it,
+in the same step.  The gas pool's ETH covers every unspent budget at all
+times (`pool_covers_unspent_budget`) and leaves it only when somebody sells
+budget.  Nobody signs for the pool.
 
 **Incentive analysis.**
 
-- The **absolute loss is bounded** (per action by the cap, per trace by
-  GP.7.3) regardless of operator honesty — this is the load-bearing
-  protection and it is *proven*.
-- A fully-malicious sequencer can keep claiming up to the cap
-  irrespective of real spend; this is accepted because (i) the cap
-  bounds it, (ii) the sequencer is *already* trusted for liveness (it
-  can censor/stall regardless), and (iii) the claims are
-  public, so a sustained over-claim is visible.  **The reimbursement adds no new
-  trust beyond the liveness trust already placed in the sequencer.**
-- **(IC-6)** A deployment should size `maxDrainPerAction` so that the *honest*
-  reimbursement clears but the *worst-case* over-claim, at the claim
-  rate its operators would notice and stop, is an acceptable loss.
-  Paying posters by rule (plan unit SQ.6) removes the honour system.
+- **(IC-6) Posting pays, and never by much.**  A poster gets at most what its
+  actions were charged (`poster_pay_le_charges`) and at most 1.1 times what
+  the formula says the posting cost (`poster_pay_le_cost_plus_margin`).  When
+  every action runs it gets that much, but for rounding: at most one gwei a
+  slot.  The price is a function of the posting's own block, so it follows a
+  gas spike at once; `scripts/economic_simulation.py` replays one.
+- **Filling a posting with one's own actions earns nothing.**  The poster is
+  charged 1.2 for every 1.1 it gets back.
+- **What the formula leaves out** is the tip to the block's builder, which a
+  poster pays itself, out of the tenth above cost.
+- **A price can rise between signing and posting.**  Every action names the
+  most it may cost and its last turn, and does nothing past either
+  (`charge_le_signed_max`, `past_limits_is_noop`).
 
 ## 5. The AMM & disaster recovery
 
 - **No extraction beyond fees.**  The L2 AMM is constant-product; the
   reserve actor's balances move *only* as the user-signed
-  `reserveSwap`'s counterparty while live (`ammReservePolicy` is
-  deny-all on the reserve key's own signatures, GP.11.6) — there is no
+  `reserveSwap`'s counterparty while live (the policy table lets
+  the reserve sign nothing, `binaryTable_authorized_iff`) — there is no
   path for an operator to withdraw reserves except the fee accrual and
   the post-disaster sweep.
 - **The kill switch is a circuit breaker, not an extraction vector.**
@@ -103,7 +102,7 @@ real L1 gas spent (§2.9 of the GP.8 plan).
 - **BOLD circuit breaker + TVL cap** bound the protocol's exposure to a
   single bridged asset; the **user picks the fee** (`MIN_FEE_BPS ≤ fee ≤
   MAX_FEE_BPS`), so the *deployer* cannot extract via a high default and
-  a malicious *user* paying a high fee only gifts the sequencer.
+  a malicious *user* paying a high fee only buys budget.
 
 ### 5.1 One venue (Workstream SB + the L1-AMM excision)
 
@@ -126,8 +125,8 @@ embedded L1 AMM was excised before any deployment existed, which
   L1-side ETH↔BOLD conversion uses external DEXes.
 - **The swap cannot be delegated or spoofed.**  The
   `AuthorityPolicy` binds `user = signer` for tag 25
-  (`reserveSwapUserBinding`), and both deny lists keep the
-  pool/reserve keys unable to SIGN a swap — a compromised
+  (`signerBinding`), and the pool and the reserve sign
+  nothing — a compromised
   reserve-actor key cannot trade against itself to drain via
   price manipulation.
 - **The kill switch is admission-enforced.**  Once `ammDisabled` is
@@ -140,11 +139,11 @@ embedded L1 AMM was excised before any deployment existed, which
 
 | # | Risk | Status / recommendation |
 |---|------|--------------------------|
-| E-1 | **Parameter sizing is a deployment responsibility, not a proof.** Bonds, stakes, caps, fees are immutable constructor values; incentive-compatibility depends entirely on choosing them correctly. | **`docs/deployment_parameters.md`** is the per-parameter sizing guide (every immutable constructor value → its IC condition + guard + guidance); the **calibration harness is shipped** — `scripts/economic_simulation.py` turns IC-7 into numbers (what an attack on the claims costs). |
-| E-2 | **Single-sequencer trust** for liveness + the honour-system reimbursement. | Inherent to the v1 design; one honest watcher bounds *safety* loss; open sequencing (plan workstream SQ, adopted 2026-12-22) and posters paid by rule (SQ.6) are the de-trusting path. |
+| E-1 | **Parameter sizing is a deployment responsibility, not a proof.** Bonds, stakes, caps, fees are immutable constructor values; incentive-compatibility depends entirely on choosing them correctly. | **`docs/deployment_parameters.md`** is the per-parameter sizing guide (every immutable constructor value → its IC condition + guard + guidance); the **calibration harness is shipped** — `scripts/economic_simulation.py` turns IC-6 and IC-7 into numbers (what posters earn through a gas spike, what an attack on the claims costs). |
+| E-2 | **A turn's holder may be silent or censor.** | Anybody can hold a seat and turns go round; the L1 queue takes an action no holder wants (`forced_included`); one honest watcher bounds *safety* loss.  `live_sequencers.rs` runs both on the real contracts against bad holders. |
 | E-3 | **Watchtower liveness** (IC-3) — safety degrades to "honest party must watch in time". | Operationally guarantee ≥1 independent observer; monitor how far settlement is behind. |
 | E-4 | **MEV / ordering.**  The sequencer orders L2 actions; the fair-queuing scheduler (FQ/GP.8 Track A) bounds *burst-starvation*, not value-extractive reordering. | Out of scope for the safety proofs; analyse per-deployment; document the ordering policy. |
-| E-5 | **No formal mechanism-design proof.**  The conditions are argued, not mechanised. | **Quantified** by `scripts/economic_simulation.py`: a deterministic simulation of the claims with `--assert` invariant checks (a green run confirms that IC-7 holds).  Not a *mechanised* proof (it is a numeric model, not a Lean theorem), but it removes the "invented numbers" gap E-1 warned of and is CI-runnable. |
+| E-5 | **No formal mechanism-design proof.**  The conditions are argued, not mechanised. | **Quantified** by `scripts/economic_simulation.py`: a deterministic simulation of the claims with `--assert` invariant checks (a green run confirms that IC-6 and IC-7 hold).  Not a *mechanised* proof (it is a numeric model, not a Lean theorem), but it removes the "invented numbers" gap E-1 warned of and is CI-runnable. |
 
 **Bottom line.**  The *safety* economics are sound and proven-bounded
 (loss is capped regardless of adversary behaviour).  The *liveness*
@@ -157,4 +156,4 @@ target gas price.
 
 `scripts/economic_simulation.py` is the numeric counterpart to this
 document.  It prints what false claims cost an attacker and a watcher, and
-exits non-zero if IC-7 does not hold.
+exits non-zero if IC-6 or IC-7 does not hold.

@@ -34,7 +34,7 @@
 //! | 15  | RETIRED | a permanent hole; never reuse |
 //! | 16  | `DepositWithFeeCredited`       | `recipient, user_amount, pool_amount, units, deposit_id`          |
 //! | 17  | `ActionBudgetTopUp`            | `recipient, signer, units, amount`                                |
-//! | 18  | `GasPoolClaim`                 | `resource, sequencer, amount`                                     |
+//! | 18  | RETIRED | a permanent hole; never reuse |
 //! | 19  | RETIRED | a permanent hole; never reuse |
 //! | 20  | `BudgetConsumed`               | `actor, amount`                                                   |
 //! | 21  | RETIRED (`ammSwapExecuted`)    | the excised L1-AMM mirror's event — a permanent hole; never reuse |
@@ -42,10 +42,11 @@
 //! | 23  | `ReserveSwapExecuted`          | `from_resource, to_resource, user, amount_in, amount_out, ra`     |
 //! | 24  | `ReserveSeeded`                | `resource, amount, reserve_actor, deposit_id`                     |
 //! | 25 to 30 | `Room`                    | `signer`, then the room action's fields ([`crate::room`])         |
+//! | 31  | `PosterPaid`                   | `poster, units`                                                   |
+//! | 32  | `BudgetSold`                   | `seller, units, amount`                                           |
 //!
-//! Tags 16, 17, 18 and 20 are the gas-pool family: 16 and 17 credit an
-//! actor's action budget, 20 debits it, so together they carry the
-//! budget exactly.  The decoder refuses a retired tag like a
+//! Tags 16, 17 and 31 credit an actor's action budget, 20 and 32 debit
+//! it, so together they carry the budget exactly.  The decoder refuses a retired tag like a
 //! never-assigned one.  Tags 23/24 (Workstream SB) are the USER-swap
 //! execution event (with a user party and kernel-derived amounts) and
 //! the deposit-seed attribution event.
@@ -225,25 +226,13 @@ pub enum Event {
         /// ETH paid to the gas pool.
         amount: Amount,
     },
-    /// The gas pool was drained by `amount` units of `resource`
-    /// to `sequencer` (Workstream GP §15E v1.0).  Reserved for
-    /// future GP.7 work — the gas-pool actor's transfer policy
-    /// authorises this drain via `gasPoolPolicy`.  Tag 18.
-    GasPoolClaim {
-        /// Resource drained.
-        resource: ResourceId,
-        /// Sequencer actor receiving the drain.
-        sequencer: ActorId,
-        /// Amount drained.
-        amount: Amount,
-    },
     /// An actor was charged for an action it signed.  The kernel emits
     /// it on every admission whose signer is not the bridge actor.
     /// Tag 20.
     BudgetConsumed {
         /// Actor whose budget was debited.
         actor: ActorId,
-        /// Units charged: the action cost.
+        /// Units charged: what the action's slots cost in its turn.
         amount: BudgetUnits,
     },
     /// The disabled AMM's frozen L2 reserve balance was swept into
@@ -305,6 +294,24 @@ pub enum Event {
         /// What was done.
         action: RoomAction,
     },
+    /// Whoever posted the turn that an action stands in was paid for it.
+    /// Tag 31.
+    PosterPaid {
+        /// The account that posted.
+        poster: ActorId,
+        /// Budget units credited to `poster`.
+        units: BudgetUnits,
+    },
+    /// `seller` gave up `units` of its budget, and the gas pool paid it
+    /// `amount` of ETH for them.  Tag 32.
+    BudgetSold {
+        /// Actor whose budget was debited.
+        seller: ActorId,
+        /// Budget units sold.
+        units: BudgetUnits,
+        /// ETH the gas pool paid.
+        amount: Amount,
+    },
 }
 
 impl Event {
@@ -325,12 +332,13 @@ impl Event {
             Self::LocalPolicyRevoked { .. } => 12,
             Self::DepositWithFeeCredited { .. } => 16,
             Self::ActionBudgetTopUp { .. } => 17,
-            Self::GasPoolClaim { .. } => 18,
             Self::BudgetConsumed { .. } => 20,
             Self::AmmReservesReclaimed { .. } => 22,
             Self::ReserveSwapExecuted { .. } => 23,
             Self::ReserveSeeded { .. } => 24,
             Self::Room { action, .. } => action.event_tag(),
+            Self::PosterPaid { .. } => 31,
+            Self::BudgetSold { .. } => 32,
         }
     }
 
@@ -363,7 +371,8 @@ impl Event {
             | Self::DepositWithFeeCredited { recipient, .. }
             | Self::ActionBudgetTopUp { recipient, .. } => Some(*recipient),
             Self::WithdrawalRequested { sender, .. } => Some(*sender),
-            Self::GasPoolClaim { sequencer, .. } => Some(*sequencer),
+            Self::PosterPaid { poster, .. } => Some(*poster),
+            Self::BudgetSold { seller, .. } => Some(*seller),
             // Tags 22/24 project the reserve actor; tag 23 projects
             // the swapping USER (per Lean's `Event.actor` — indexers
             // key trade history on the user; the reserve legs
@@ -385,12 +394,11 @@ impl Event {
             | Self::RewardIssued { resource, .. }
             | Self::WithdrawalRequested { resource, .. }
             | Self::DepositCredited { resource, .. }
-            | Self::GasPoolClaim { resource, .. }
             | Self::AmmReservesReclaimed { resource, .. }
             | Self::ReserveSeeded { resource, .. } => Some(*resource),
-            Self::DepositWithFeeCredited { .. } | Self::ActionBudgetTopUp { .. } => {
-                Some(RESOURCE_ID_ETH)
-            }
+            Self::DepositWithFeeCredited { .. }
+            | Self::ActionBudgetTopUp { .. }
+            | Self::BudgetSold { .. } => Some(RESOURCE_ID_ETH),
             _ => None,
         }
     }
@@ -503,13 +511,21 @@ mod tests {
             17
         );
         assert_eq!(
-            Event::GasPoolClaim {
-                resource: 0,
-                sequencer: 0,
+            Event::PosterPaid {
+                poster: 0,
+                units: 0,
+            }
+            .tag(),
+            31
+        );
+        assert_eq!(
+            Event::BudgetSold {
+                seller: 0,
+                units: 0,
                 amount: Amount::from_u64(0),
             }
             .tag(),
-            18
+            32
         );
         assert_eq!(
             Event::BudgetConsumed {
@@ -634,11 +650,11 @@ mod tests {
         assert!(!Event::IdentityRevoked { actor: 0 }.is_balance_change());
     }
 
-    /// The gas-pool family's `actor()` and `resource()` projections
-    /// match Lean's: fees and top-ups are ETH, and a top-up projects
-    /// the actor credited, not the one who paid.
+    /// The budget events' `actor()` and `resource()` projections
+    /// match Lean's: fees, top-ups and sales are ETH, and a top-up
+    /// projects the actor credited, not the one who paid.
     #[test]
-    fn gas_pool_family_projections() {
+    fn budget_event_projections() {
         let deposit = Event::DepositWithFeeCredited {
             recipient: 42,
             user_amount: Amount::from_u64(100),
@@ -656,13 +672,19 @@ mod tests {
         };
         assert_eq!(top_up.actor(), Some(55));
         assert_eq!(top_up.resource(), Some(RESOURCE_ID_ETH));
-        let claim = Event::GasPoolClaim {
-            resource: 9,
-            sequencer: 2,
-            amount: Amount::from_u64(1000),
+        let paid = Event::PosterPaid {
+            poster: 2,
+            units: 9,
         };
-        assert_eq!(claim.actor(), Some(2));
-        assert_eq!(claim.resource(), Some(9));
+        assert_eq!(paid.actor(), Some(2));
+        assert_eq!(paid.resource(), None);
+        let sold = Event::BudgetSold {
+            seller: 8,
+            units: 9,
+            amount: Amount::from_u64(9_000_000_000),
+        };
+        assert_eq!(sold.actor(), Some(8));
+        assert_eq!(sold.resource(), Some(RESOURCE_ID_ETH));
         let consumed = Event::BudgetConsumed {
             actor: 99,
             amount: 1,

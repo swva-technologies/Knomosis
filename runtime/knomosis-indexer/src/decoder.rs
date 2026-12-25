@@ -521,11 +521,6 @@ pub fn decode_event(payload: &[u8]) -> Result<Event, DecodeError> {
             units: cursor.read_uint()?,
             amount: cursor.read_amount()?,
         },
-        18 => Event::GasPoolClaim {
-            resource: cursor.read_uint()?,
-            sequencer: cursor.read_uint()?,
-            amount: cursor.read_amount()?,
-        },
         20 => Event::BudgetConsumed {
             actor: cursor.read_uint()?,
             amount: cursor.read_uint()?,
@@ -551,6 +546,15 @@ pub fn decode_event(payload: &[u8]) -> Result<Event, DecodeError> {
             deposit_id: cursor.read_uint()?,
         },
         25..=30 => cursor.read_room_event(tag)?,
+        31 => Event::PosterPaid {
+            poster: cursor.read_uint()?,
+            units: cursor.read_uint()?,
+        },
+        32 => Event::BudgetSold {
+            seller: cursor.read_uint()?,
+            units: cursor.read_uint()?,
+            amount: cursor.read_amount()?,
+        },
         other => return Err(DecodeError::UnknownTag { tag: other }),
     };
     // Reject trailing bytes — the encoder is supposed to produce a
@@ -815,15 +819,6 @@ pub fn encode_event(event: &Event) -> Vec<u8> {
             write_uint(&mut out, *units);
             write_amount(&mut out, *amount);
         }
-        Event::GasPoolClaim {
-            resource,
-            sequencer,
-            amount,
-        } => {
-            write_uint(&mut out, *resource);
-            write_uint(&mut out, *sequencer);
-            write_amount(&mut out, *amount);
-        }
         Event::BudgetConsumed { actor, amount } => {
             write_uint(&mut out, *actor);
             write_uint(&mut out, *amount);
@@ -873,6 +868,19 @@ pub fn encode_event(event: &Event) -> Vec<u8> {
             write_uint(&mut out, *signer);
             write_uint(&mut out, *room);
             write_room_action(&mut out, action);
+        }
+        Event::PosterPaid { poster, units } => {
+            write_uint(&mut out, *poster);
+            write_uint(&mut out, *units);
+        }
+        Event::BudgetSold {
+            seller,
+            units,
+            amount,
+        } => {
+            write_uint(&mut out, *seller);
+            write_uint(&mut out, *units);
+            write_amount(&mut out, *amount);
         }
     }
     out
@@ -1042,16 +1050,22 @@ mod tests {
         assert_eq!(decode_event(&encode_event(&e)).unwrap(), e);
     }
 
-    /// Round-trip: `GasPoolClaim` (GP tag 18).
+    /// Round-trip: `PosterPaid` (tag 31) and `BudgetSold` (tag 32).
     #[test]
-    fn round_trip_gas_pool_claim() {
-        let e = Event::GasPoolClaim {
-            resource: 0,
-            sequencer: 2,
-            amount: Amount::from_u64(5000),
-        };
-        let bytes = encode_event(&e);
-        assert_eq!(decode_event(&bytes).unwrap(), e);
+    fn round_trip_poster_paid_and_budget_sold() {
+        for e in [
+            Event::PosterPaid {
+                poster: 1025,
+                units: 54,
+            },
+            Event::BudgetSold {
+                seller: 1025,
+                units: 54,
+                amount: Amount::from_u64(54_000_000_000),
+            },
+        ] {
+            assert_eq!(decode_event(&encode_event(&e)).unwrap(), e);
+        }
     }
 
     /// Round-trip: `BudgetConsumed` (GP tag 20, GP.6.4).

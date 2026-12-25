@@ -64,12 +64,20 @@ def es0 : ExtendedState :=
 /-- Build a mockSign-valid `SignedAction` for the given action,
     signer (whose nonce is `expectsNonce es signer`), against
     `testDeploymentId`. -/
-def mkSignedAction (action : Action) (signer : ActorId) (es : ExtendedState) :
-    SignedAction :=
+def mkSignedAction (action : Action) (signer : ActorId) (es : ExtendedState)
+    (limits : Limits := {}) : SignedAction :=
   let nonce := expectsNonce es signer
-  let msg := signingInput action signer nonce testDeploymentId
+  let msg := signingInput action signer nonce limits testDeploymentId
   let sig := mockSign (mockPubKey signer.toNat) msg
-  ⟨action, signer, nonce, sig⟩
+  ⟨action, signer, nonce, sig, limits⟩
+
+/-- Every slot costs one budget unit, and nobody is paid. -/
+def onePerSlot : Nat → SlotRates := fun _ => { price := 1 }
+
+/-- `st` at one budget unit per slot, as the loop runs it under
+    `onePerSlot`. -/
+def priced (st : SignedAction) : LedgerAction :=
+  st.toLedger ((onePerSlot 0).terms (st : LedgerAction).slots)
 
 /-! ## Tests -/
 
@@ -222,6 +230,7 @@ def genesisDefaultDeniesAdmission : TestCase := {
     let rs0 : RuntimeState :=
       { CommittedState.of esGenesisDefault with
         policy       := policy
+      , rates        := onePerSlot
       , prevHash     := zeroHash
       , logIndex     := 0
       , next         := 0
@@ -237,9 +246,8 @@ def genesisDefaultDeniesAdmission : TestCase := {
       if (← System.FilePath.mk tmp |>.pathExists) then
         IO.FS.removeFile tmp
         throw <| IO.userError "BUG: log was written despite rejection"
-    | .error .notAdmissible =>
-      throw <| IO.userError
-        "BUG: genesis-default rejection was .notAdmissible (expected .budgetRejected)"
+    | .error e =>
+      throw <| IO.userError s!"BUG: genesis-default rejection was {repr e} (expected .budgetRejected)"
 }
 
 /-- `es0` with a budget of exactly one action each. -/
@@ -254,6 +262,7 @@ def budgetGateFirstActionSucceeds : TestCase := {
     let rs0 : RuntimeState :=
       { CommittedState.of es0_oneShot with
         policy       := policy
+      , rates        := onePerSlot
       , prevHash     := zeroHash
       , logIndex     := 0
       , next         := 0
@@ -280,6 +289,7 @@ def budgetGateExhaustionRejects : TestCase := {
     let rs0 : RuntimeState :=
       { CommittedState.of es0_oneShot with
         policy       := policy
+      , rates        := onePerSlot
       , prevHash     := zeroHash
       , logIndex     := 0
       , next         := 0
@@ -300,9 +310,8 @@ def budgetGateExhaustionRejects : TestCase := {
         -- is unchanged from the first action's outcome.
         assertEq (expected := 1) (actual := pr.state.logIndex)
           "logIndex unchanged by rejected second action"
-      | .error .notAdmissible =>
-        throw <| IO.userError
-          "BUG: budget-exhaustion rejection was .notAdmissible (expected .budgetRejected)"
+      | .error e =>
+        throw <| IO.userError s!"BUG: budget-exhaustion rejection was {repr e} (expected .budgetRejected)"
     | .error e =>
       throw <| IO.userError s!"first action setup failed: {repr e}"
     IO.FS.removeFile tmp
@@ -319,6 +328,7 @@ def budgetGateOtherActorUnaffected : TestCase := {
     let rs0 : RuntimeState :=
       { CommittedState.of es0_oneShot with
         policy       := policy
+      , rates        := onePerSlot
       , prevHash     := zeroHash
       , logIndex     := 0
       , next         := 0
@@ -344,8 +354,7 @@ def budgetGateOtherActorUnaffected : TestCase := {
 
 /-- Each runtime step is `stepFunction` of the state before, which is
     what a refutation re-runs.  The logged entries replay to the
-    same final state, and fail from a genesis with another action
-    cost. -/
+    same final state, and fail from another genesis. -/
 def stepsAreAdjudicatedAndReplay : TestCase := {
   name := "each runtime step is stepFunction; the log replays only from its own genesis"
   body := do
@@ -353,6 +362,7 @@ def stepsAreAdjudicatedAndReplay : TestCase := {
     let mut rs : RuntimeState :=
       { CommittedState.of es0 with
         policy       := policy
+      , rates        := onePerSlot
       , prevHash     := zeroHash
       , logIndex     := 0
       , next         := 0
@@ -364,7 +374,7 @@ def stepsAreAdjudicatedAndReplay : TestCase := {
       match (← processSignedActionWith mockVerify testDeploymentId rs st) with
       | .error e => throw <| IO.userError s!"action {i} rejected: {repr e}"
       | .ok pr =>
-        assertEq (hashEncodable (FaultProof.stepFunction rs.state st i)).toList
+        assertEq (hashEncodable (FaultProof.stepFunction rs.state (priced st) i)).toList
           (hashEncodable pr.state.state).toList s!"entry {i} is stepFunction of the state before"
         assertEq (9 - i) (pr.state.state.budgets.balance 10) s!"entry {i} cost one unit"
         rs := pr.state
@@ -374,9 +384,9 @@ def stepsAreAdjudicatedAndReplay : TestCase := {
     | .ok st =>
       assertEq (hashEncodable rs.state).toList (hashEncodable st.state).toList
         "replay reproduces the runtime final state"
-    match replayWith mockVerify testDeploymentId policy { es0 with actionCost := 2 } entries with
+    match replayWith mockVerify testDeploymentId policy { es0 with budgets := es0.budgets.credit 10 1 } entries with
     | .ok _ =>
-      throw <| IO.userError "BUG: a genesis with another action cost replayed the log"
+      throw <| IO.userError "BUG: a genesis with another budget replayed the log"
     | .error _ => pure ()
     IO.FS.removeFile tmp
 }

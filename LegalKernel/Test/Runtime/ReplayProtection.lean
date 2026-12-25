@@ -45,7 +45,7 @@ def esBridge : ExtendedState :=
 /-- A signed action at an explicit nonce. -/
 def signedAt (action : Action) (signer : ActorId) (nonce : Nonce) : SignedAction :=
   ⟨action, signer, nonce,
-    mockSign (mockPubKey signer.toNat) (signingInput action signer nonce testDeploymentId)⟩
+    mockSign (mockPubKey signer.toNat) (signingInput action signer nonce {} testDeploymentId), {}⟩
 
 /-- A transfer submitted twice is logged once. -/
 def transferReplay : TestCase := {

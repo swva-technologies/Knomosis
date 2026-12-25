@@ -124,6 +124,8 @@ ROWS: list[tuple[str, str]] = [
     ("inboxPost_fullBlob", "`KnomosisInbox.post` (one full blob, after the first lap)"),
     # What the sequencer cannot refuse.  The queue's fee comes on top.
     ("inboxEnqueue_transfer", "`KnomosisInbox.enqueue` (a transfer, after the first lap)"),
+    # The same for signed actions of anybody.  The fee for the place comes on top.
+    ("inboxRelay_fullBlob", "`KnomosisInbox.relay` (one full blob, after the first lap)"),
 ]
 
 

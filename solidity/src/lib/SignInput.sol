@@ -5,6 +5,7 @@
 pragma solidity 0.8.36;
 
 import {CBEDecode} from "./CBEDecode.sol";
+import {Limits} from "./LedgerAction.sol";
 import {RoomFields} from "./RoomFields.sol";
 
 /// @title SignInput
@@ -15,7 +16,7 @@ import {RoomFields} from "./RoomFields.sol";
 /// @dev    Lean's `Authority.signingInput`
 ///         (`LegalKernel/Authority/TypedAction.lean`) is the byte
 ///         authority.  Every kind has its own EIP-712 type, whose members
-///         are the action's fields, the signer and the nonce.  The packed
+///         are the action's fields, the signer, the nonce and the limits.  The packed
 ///         fields are those same members big-endian and narrow, so each
 ///         one is widened to a word, and a byte string is hashed.  A room
 ///         action's fields are the ledger's own encoding (`RoomFields`).
@@ -59,7 +60,7 @@ library SignInput {
         if (kind == 0) {
             return (
                 keccak256(
-                    "Transfer(uint64 resource,uint64 sender,uint64 recipient,uint256 amount,uint64 signer,uint64 nonce)"
+                    "Transfer(uint64 resource,uint64 sender,uint64 recipient,uint256 amount,uint64 signer,uint64 nonce,uint64 maxCharge,uint64 lastTurn,bool relayOnly)"
                 ),
                 hex"08080820"
             );
@@ -67,7 +68,7 @@ library SignInput {
         if (kind == 1) {
             return (
                 keccak256(
-                    "Mint(uint64 resource,uint64 recipient,uint256 amount,uint64 signer,uint64 nonce)"
+                    "Mint(uint64 resource,uint64 recipient,uint256 amount,uint64 signer,uint64 nonce,uint64 maxCharge,uint64 lastTurn,bool relayOnly)"
                 ),
                 hex"080820"
             );
@@ -75,24 +76,24 @@ library SignInput {
         if (kind == 2) {
             return (
                 keccak256(
-                    "Burn(uint64 resource,uint64 actor,uint256 amount,uint64 signer,uint64 nonce)"
+                    "Burn(uint64 resource,uint64 actor,uint256 amount,uint64 signer,uint64 nonce,uint64 maxCharge,uint64 lastTurn,bool relayOnly)"
                 ),
                 hex"080820"
             );
         }
         if (kind == 3) {
-            return (keccak256("FreezeResource(uint64 resource,uint64 signer,uint64 nonce)"), hex"08");
+            return (keccak256("FreezeResource(uint64 resource,uint64 signer,uint64 nonce,uint64 maxCharge,uint64 lastTurn,bool relayOnly)"), hex"08");
         }
         if (kind == 4) {
             return (
-                keccak256("ReplaceKey(uint64 actor,bytes newKey,uint64 signer,uint64 nonce)"),
+                keccak256("ReplaceKey(uint64 actor,bytes newKey,uint64 signer,uint64 nonce,uint64 maxCharge,uint64 lastTurn,bool relayOnly)"),
                 hex"0800"
             );
         }
         if (kind == 5) {
             return (
                 keccak256(
-                    "Reward(uint64 resource,uint64 recipient,uint256 amount,uint64 signer,uint64 nonce)"
+                    "Reward(uint64 resource,uint64 recipient,uint256 amount,uint64 signer,uint64 nonce,uint64 maxCharge,uint64 lastTurn,bool relayOnly)"
                 ),
                 hex"080820"
             );
@@ -100,7 +101,7 @@ library SignInput {
         if (kind == 6) {
             return (
                 keccak256(
-                    "DistributeOthers(uint64 resource,uint64 excluded,uint256 amount,uint64 signer,uint64 nonce)"
+                    "DistributeOthers(uint64 resource,uint64 excluded,uint256 amount,uint64 signer,uint64 nonce,uint64 maxCharge,uint64 lastTurn,bool relayOnly)"
                 ),
                 hex"080820"
             );
@@ -108,21 +109,21 @@ library SignInput {
         if (kind == 7) {
             return (
                 keccak256(
-                    "ProportionalDilute(uint64 resource,uint64 excluded,uint256 amount,uint64 signer,uint64 nonce)"
+                    "ProportionalDilute(uint64 resource,uint64 excluded,uint256 amount,uint64 signer,uint64 nonce,uint64 maxCharge,uint64 lastTurn,bool relayOnly)"
                 ),
                 hex"080820"
             );
         }
         if (kind == 12) {
             return (
-                keccak256("RegisterIdentity(uint64 actor,bytes key,uint64 signer,uint64 nonce)"),
+                keccak256("RegisterIdentity(uint64 actor,bytes key,uint64 signer,uint64 nonce,uint64 maxCharge,uint64 lastTurn,bool relayOnly)"),
                 hex"0800"
             );
         }
         if (kind == 13) {
             return (
                 keccak256(
-                    "Deposit(uint64 resource,uint64 recipient,uint256 amount,uint64 depositId,uint64 signer,uint64 nonce)"
+                    "Deposit(uint64 resource,uint64 recipient,uint256 amount,uint64 depositId,uint64 signer,uint64 nonce,uint64 maxCharge,uint64 lastTurn,bool relayOnly)"
                 ),
                 hex"08082008"
             );
@@ -130,23 +131,23 @@ library SignInput {
         if (kind == 14) {
             return (
                 keccak256(
-                    "Withdraw(uint64 resource,uint64 sender,uint256 amount,address recipientL1,uint64 signer,uint64 nonce)"
+                    "Withdraw(uint64 resource,uint64 sender,uint256 amount,address recipientL1,uint64 signer,uint64 nonce,uint64 maxCharge,uint64 lastTurn,bool relayOnly)"
                 ),
                 hex"08082014"
             );
         }
         if (kind == 15) {
             return (
-                keccak256("DeclareLocalPolicy(bytes policy,uint64 signer,uint64 nonce)"), hex"00"
+                keccak256("DeclareLocalPolicy(bytes policy,uint64 signer,uint64 nonce,uint64 maxCharge,uint64 lastTurn,bool relayOnly)"), hex"00"
             );
         }
         if (kind == 16) {
-            return (keccak256("RevokeLocalPolicy(uint64 signer,uint64 nonce)"), "");
+            return (keccak256("RevokeLocalPolicy(uint64 signer,uint64 nonce,uint64 maxCharge,uint64 lastTurn,bool relayOnly)"), "");
         }
         if (kind == 19) {
             return (
                 keccak256(
-                    "DepositWithFee(uint64 recipient,uint256 userAmount,uint256 poolAmount,uint64 depositId,uint256 seedAmount,uint64 signer,uint64 nonce)"
+                    "DepositWithFee(uint64 recipient,uint256 userAmount,uint256 poolAmount,uint64 depositId,uint256 seedAmount,uint64 signer,uint64 nonce,uint64 maxCharge,uint64 lastTurn,bool relayOnly)"
                 ),
                 hex"0820200820"
             );
@@ -154,7 +155,7 @@ library SignInput {
         if (kind == 20) {
             return (
                 keccak256(
-                    "TopUpActionBudget(uint64 recipient,uint64 units,uint64 signer,uint64 nonce)"
+                    "TopUpActionBudget(uint64 recipient,uint64 units,uint64 signer,uint64 nonce,uint64 maxCharge,uint64 lastTurn,bool relayOnly)"
                 ),
                 hex"0808"
             );
@@ -162,7 +163,7 @@ library SignInput {
         if (kind == 24) {
             return (
                 keccak256(
-                    "ReclaimAmmReserves(uint64 resource,uint256 amount,uint64 reserveActor,uint64 poolActor,uint64 signer,uint64 nonce)"
+                    "ReclaimAmmReserves(uint64 resource,uint256 amount,uint64 reserveActor,uint64 poolActor,uint64 signer,uint64 nonce,uint64 maxCharge,uint64 lastTurn,bool relayOnly)"
                 ),
                 hex"08200808"
             );
@@ -170,9 +171,15 @@ library SignInput {
         if (kind == 25) {
             return (
                 keccak256(
-                    "ReserveSwap(uint64 fromResource,uint64 toResource,uint64 actor,uint256 amountIn,uint256 minAmountOut,uint64 reserveActor,uint64 signer,uint64 nonce)"
+                    "ReserveSwap(uint64 fromResource,uint64 toResource,uint64 actor,uint256 amountIn,uint256 minAmountOut,uint64 reserveActor,uint64 signer,uint64 nonce,uint64 maxCharge,uint64 lastTurn,bool relayOnly)"
                 ),
                 hex"080808202008"
+            );
+        }
+        if (kind == 32) {
+            return (
+                keccak256("SellBudget(uint64 units,uint64 signer,uint64 nonce,uint64 maxCharge,uint64 lastTurn,bool relayOnly)"),
+                hex"08"
             );
         }
         revert UnknownActionKind(kind);
@@ -184,52 +191,52 @@ library SignInput {
     function _roomTypeHash(uint8 kind, bytes calldata fields) private pure returns (bytes32) {
         if (kind == 26) {
             return keccak256(
-                "OpenRoom(uint64 room,uint64 registrar,uint64 steward,bytes charterHash,address exitAddress,uint64 charterQuorumBps,uint64 charterThresholdBps,uint64 charterMinApprovals,uint64 charterWindow,uint64 charterDelay,uint64 charterGrace,uint64 payoutQuorumBps,uint64 payoutThresholdBps,uint64 payoutMinApprovals,uint64 payoutWindow,uint64 payoutDelay,uint64 payoutGrace,uint64 signer,uint64 nonce)"
+                "OpenRoom(uint64 room,uint64 registrar,uint64 steward,bytes charterHash,address exitAddress,uint64 charterQuorumBps,uint64 charterThresholdBps,uint64 charterMinApprovals,uint64 charterWindow,uint64 charterDelay,uint64 charterGrace,uint64 payoutQuorumBps,uint64 payoutThresholdBps,uint64 payoutMinApprovals,uint64 payoutWindow,uint64 payoutDelay,uint64 payoutGrace,uint64 signer,uint64 nonce,uint64 maxCharge,uint64 lastTurn,bool relayOnly)"
             );
         }
         if (kind == 27) {
             return keccak256(
-                "SetRole(uint64 room,uint64 actor,bool member,uint64 signer,uint64 nonce)"
+                "SetRole(uint64 room,uint64 actor,bool member,uint64 signer,uint64 nonce,uint64 maxCharge,uint64 lastTurn,bool relayOnly)"
             );
         }
         if (kind == 29) {
             return keccak256(
-                "CastVote(uint64 room,uint64 proposal,string choice,uint64 signer,uint64 nonce)"
+                "CastVote(uint64 room,uint64 proposal,string choice,uint64 signer,uint64 nonce,uint64 maxCharge,uint64 lastTurn,bool relayOnly)"
             );
         }
         if (kind == 30) {
             return keccak256(
-                "CancelProposal(uint64 room,uint64 proposal,uint64 signer,uint64 nonce)"
+                "CancelProposal(uint64 room,uint64 proposal,uint64 signer,uint64 nonce,uint64 maxCharge,uint64 lastTurn,bool relayOnly)"
             );
         }
         (uint64 effect,) = CBEDecode.readUint(fields, RoomFields.EFFECT_AT);
         if (kind == 28) {
             if (effect == RoomFields.CHARTER) {
                 return keccak256(
-                    "ProposeCharter(uint64 room,uint64 proposal,bytes charterHash,address exitAddress,uint64 charterQuorumBps,uint64 charterThresholdBps,uint64 charterMinApprovals,uint64 charterWindow,uint64 charterDelay,uint64 charterGrace,uint64 payoutQuorumBps,uint64 payoutThresholdBps,uint64 payoutMinApprovals,uint64 payoutWindow,uint64 payoutDelay,uint64 payoutGrace,uint64 signer,uint64 nonce)"
+                    "ProposeCharter(uint64 room,uint64 proposal,bytes charterHash,address exitAddress,uint64 charterQuorumBps,uint64 charterThresholdBps,uint64 charterMinApprovals,uint64 charterWindow,uint64 charterDelay,uint64 charterGrace,uint64 payoutQuorumBps,uint64 payoutThresholdBps,uint64 payoutMinApprovals,uint64 payoutWindow,uint64 payoutDelay,uint64 payoutGrace,uint64 signer,uint64 nonce,uint64 maxCharge,uint64 lastTurn,bool relayOnly)"
                 );
             }
             if (effect == RoomFields.OFFICERS) {
                 return keccak256(
-                    "ProposeOfficers(uint64 room,uint64 proposal,uint64 registrar,uint64 steward,uint64 signer,uint64 nonce)"
+                    "ProposeOfficers(uint64 room,uint64 proposal,uint64 registrar,uint64 steward,uint64 signer,uint64 nonce,uint64 maxCharge,uint64 lastTurn,bool relayOnly)"
                 );
             }
             return keccak256(
-                "ProposePayout(uint64 room,uint64 proposal,uint64 resource,uint64 recipient,uint256 amount,uint64 signer,uint64 nonce)"
+                "ProposePayout(uint64 room,uint64 proposal,uint64 resource,uint64 recipient,uint256 amount,uint64 signer,uint64 nonce,uint64 maxCharge,uint64 lastTurn,bool relayOnly)"
             );
         }
         if (effect == RoomFields.CHARTER) {
             return keccak256(
-                "EnactCharter(uint64 room,uint64 proposal,bytes charterHash,address exitAddress,uint64 charterQuorumBps,uint64 charterThresholdBps,uint64 charterMinApprovals,uint64 charterWindow,uint64 charterDelay,uint64 charterGrace,uint64 payoutQuorumBps,uint64 payoutThresholdBps,uint64 payoutMinApprovals,uint64 payoutWindow,uint64 payoutDelay,uint64 payoutGrace,uint64 signer,uint64 nonce)"
+                "EnactCharter(uint64 room,uint64 proposal,bytes charterHash,address exitAddress,uint64 charterQuorumBps,uint64 charterThresholdBps,uint64 charterMinApprovals,uint64 charterWindow,uint64 charterDelay,uint64 charterGrace,uint64 payoutQuorumBps,uint64 payoutThresholdBps,uint64 payoutMinApprovals,uint64 payoutWindow,uint64 payoutDelay,uint64 payoutGrace,uint64 signer,uint64 nonce,uint64 maxCharge,uint64 lastTurn,bool relayOnly)"
             );
         }
         if (effect == RoomFields.OFFICERS) {
             return keccak256(
-                "EnactOfficers(uint64 room,uint64 proposal,uint64 registrar,uint64 steward,uint64 signer,uint64 nonce)"
+                "EnactOfficers(uint64 room,uint64 proposal,uint64 registrar,uint64 steward,uint64 signer,uint64 nonce,uint64 maxCharge,uint64 lastTurn,bool relayOnly)"
             );
         }
         return keccak256(
-            "EnactPayout(uint64 room,uint64 proposal,uint64 resource,uint64 recipient,uint256 amount,uint64 signer,uint64 nonce)"
+            "EnactPayout(uint64 room,uint64 proposal,uint64 resource,uint64 recipient,uint256 amount,uint64 signer,uint64 nonce,uint64 maxCharge,uint64 lastTurn,bool relayOnly)"
         );
     }
 
@@ -267,6 +274,7 @@ library SignInput {
     /// @param  signer the signer's actor id.
     /// @param  nonce the nonce the signature attests: the one the
     ///         pre-state expects, the only admissible value.
+    /// @param  limits what the signer holds the action to.
     /// @param  deploymentId the deployment's id.
     /// @return what `ecrecover` takes.
     function signingDigest(
@@ -274,6 +282,7 @@ library SignInput {
         bytes calldata fields,
         uint64 signer,
         uint64 nonce,
+        Limits memory limits,
         bytes memory deploymentId
     ) internal pure returns (bytes32) {
         bytes32 typeHash;
@@ -285,7 +294,7 @@ library SignInput {
             (typeHash, words) = _packedWords(kind, fields);
         }
         bytes32 structHash = keccak256(
-            abi.encodePacked(typeHash, words, uint256(signer), uint256(nonce)));
+            abi.encodePacked(typeHash, words, uint256(signer), uint256(nonce), abi.encode(limits)));
         return keccak256(
             abi.encodePacked(hex"1901", domainSeparator(deploymentId), structHash));
     }

@@ -37,7 +37,7 @@ payouts work this way since LI.2; the other three follow in GL.7.
 | Asset code (`ETH`, `BOLD`, an ERC-20) | `ResourceId`: 0 = ETH, 1 = BOLD, ERC-20s by the bridge's `erc20ResourceIds` | the deployment manifest; Licio's pin |
 | Proposal id, grant id | a proposal id in the governance state; a grant IS a passed payout proposal | the ledger |
 | Bounty id | none on the ledger (see bounty contribution below) | Licio |
-| `nonce`, `expiration`, `deploymentId` | the `SignedAction` nonce, and the EIP-712 domain's salt | the ledger.  `expiration` becomes the action's last turn (SQ.8a) |
+| `nonce`, `expiration`, `deploymentId` | the `SignedAction` nonce, and the EIP-712 domain's salt | the ledger.  `expiration` is the action's `lastTurn` |
 | `amount` (minor units, uint256) | `Amount`, `< 2^256` | identical |
 
 ## The mapping

@@ -45,12 +45,11 @@ intermediate state would be one it cannot re-derive.
 ## Fund-safety layering (who can move whose balance)
 
   * The USER's balance moves only debited-by-`amountIn` /
-    credited-by-the-quote, and the deployment `AuthorityPolicy` binds
-    `user = signer` for this tag
-    (`Bridge.reserveSwapUserBinding`) — a third party cannot name
+    credited-by-the-quote, and the binary's policy table binds
+    `user = signer` for this tag (`Bridge.signerBinding`) — a third party cannot name
     someone else as `user`.
-  * The RESERVE actor never signs this action (its `LocalPolicy`
-    denies every tag but 23, and local policies gate signers); its
+  * The RESERVE actor never signs this action (`Bridge.binaryTable`
+    denies it everything); its
     balances move here the way `reclaimAmmReserves` moves them —
     as a counterparty under a law whose shape is proven safe
     (no-drain + k-monotone + conservation).

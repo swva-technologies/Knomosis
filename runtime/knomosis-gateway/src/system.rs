@@ -92,8 +92,6 @@ struct InfoDto {
     indexer_seq: String,
     #[serde(rename = "indexerSchemaVersion")]
     indexer_schema_version: Option<u32>,
-    #[serde(rename = "actionCost")]
-    action_cost: String,
 }
 
 /// `GET /v1/info` — deployment + protocol metadata.
@@ -123,9 +121,51 @@ pub fn info_view(state: &AppState) -> RouteOutcome {
         submit_protocol_version: knomosis_host::PROTOCOL_VERSION,
         indexer_seq: indexer_seq.to_string(),
         indexer_schema_version,
-        action_cost: state.config.action_cost.to_string(),
     };
     let body = serde_json::to_string(&dto).unwrap_or_else(|_| "{}".to_string());
+    RouteOutcome::json(200, body)
+}
+
+/// How many slots the longest action has.  Each slot's price is rounded up.
+const MAX_ACTION_SLOTS: u64 = 10;
+
+/// How many turns behind the open one an action may still run in: about an
+/// hour.
+const TURNS_AHEAD: u64 = 10;
+
+/// The OpenAPI `Limits` schema.
+#[derive(Debug, Eq, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct LimitsDto {
+    turn: String,
+    max_charge: String,
+    last_turn: String,
+}
+
+impl LimitsDto {
+    /// Twice what an action costs that has a posting to itself, so that it
+    /// runs even if fees double before its turn is posted.
+    fn new(turn: u64, charge: u64) -> Self {
+        let max_charge = charge.saturating_add(MAX_ACTION_SLOTS).saturating_mul(2);
+        Self {
+            turn: turn.to_string(),
+            max_charge: max_charge.to_string(),
+            last_turn: turn.saturating_add(TURNS_AHEAD).to_string(),
+        }
+    }
+}
+
+/// `GET /v1/limits` — limits to propose to whoever signs an action now.
+#[must_use]
+pub fn limits_view(state: &AppState) -> RouteOutcome {
+    let open = state.index.as_ref().and_then(|index| index.open_turn());
+    let Some((turn, charge)) = open.filter(|(_, charge)| *charge != 0) else {
+        return Problem::new("limits-unavailable", "Limits Unavailable", 503)
+            .with_detail("no turn is open that this gateway knows the price of")
+            .into_outcome();
+    };
+    let limits = LimitsDto::new(turn, charge);
+    let body = serde_json::to_string(&limits).unwrap_or_else(|_| "{}".to_string());
     RouteOutcome::json(200, body)
 }
 
@@ -353,7 +393,6 @@ mod tests {
         let mut cfg = Config::test_default();
         cfg.indexer_db = Some(path);
         cfg.deployment_id = "knx-devnet".to_string();
-        cfg.action_cost = 5;
         let state = AppState::new(cfg).expect("open state");
 
         let o = info_view(&state);
@@ -369,7 +408,6 @@ mod tests {
             v["indexerSchemaVersion"],
             knomosis_storage::migration::target_schema_version()
         );
-        assert_eq!(v["actionCost"], "5");
         drop(writer);
     }
 
@@ -382,7 +420,6 @@ mod tests {
         assert_eq!(v["deploymentId"], "");
         // No indexer → null schema version.
         assert!(v["indexerSchemaVersion"].is_null());
-        assert_eq!(v["actionCost"], "1");
         drop(state);
     }
 

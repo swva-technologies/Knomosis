@@ -11,10 +11,12 @@
 
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::TcpListener;
+use std::path::Path;
 use std::sync::{Arc, Mutex};
 
 use knomosis_l1::follower::Source;
 use knomosis_l1::inbox::{word, Inbox, Word};
+use knomosis_l1::promises::Store;
 use knomosis_l1::rpc::{Beacon, Rpc};
 use serde_json::{json, Value};
 
@@ -24,8 +26,19 @@ pub(crate) const ADDRESS: [u8; 20] = [0xA1; 20];
 /// Its seats' contract.
 const SEATS: [u8; 20] = [0xC3; 20];
 
+/// The contract of the claims.
+const CLAIMS: [u8; 20] = [0xC4; 20];
+
 /// The block that turn 0 opens in.
 const START: u64 = 1000;
+
+/// The account of every address.
+pub(crate) const ACCOUNT: u64 = 1025;
+
+/// The base fee of a block, counted from [`START`].
+pub(crate) fn base_fee(block: u64) -> u64 {
+    100 + block
+}
 
 /// A log, in a block counted from [`START`].
 #[derive(Clone, Debug)]
@@ -53,6 +66,8 @@ pub(crate) struct Chain {
     pub(crate) drawn: bool,
     /// The slot after the last one taken, in every turn.
     pub(crate) slots: u64,
+    /// The turn that a relayed batch gets, and what a segment there costs.
+    pub(crate) place: (u64, u64),
     /// How many transactions of any address have landed.
     pub(crate) nonce: u64,
     /// Every transaction sent to the node.
@@ -84,27 +99,55 @@ impl Chain {
                 }
                 json!({
                     "number": format!("{number:#x}"),
+                    "hash": hex(&word(number)),
                     "baseFeePerGas": "0x64",
                     "parentBeaconBlockRoot": hex(&word(number - 1)),
+                })
+            }
+            "eth_feeHistory" => {
+                assert_eq!((&params[0], &params[2]), (&json!("0x1"), &json!([])));
+                let number = params[1].as_str().unwrap().strip_prefix("0x").unwrap();
+                let block = u64::from_str_radix(number, 16).unwrap() - START;
+                // Each list has the next block's fee too.
+                let fees = [block, block + 1].map(|b| format!("{:#x}", base_fee(b)));
+                json!({
+                    "oldestBlock": params[1],
+                    "baseFeePerGas": fees,
+                    "baseFeePerBlobGas": ["0x7", "0x8"],
+                    "gasUsedRatio": [0.5],
                 })
             }
             "eth_maxPriorityFeePerGas" => json!("0x3"),
             "eth_blobBaseFee" => json!("0x7"),
             "eth_getTransactionCount" => json!(format!("{:#x}", self.nonce)),
+            "eth_getTransactionReceipt" => {
+                let landed = |nonce| params[0] == hex(&word(nonce));
+                (0..self.nonce).find(|nonce| landed(*nonce)).into()
+            }
             "eth_sendRawTransaction" => {
                 self.sent.push(params[0].as_str().unwrap().to_owned());
-                json!(hex(&[0; 32]))
+                json!(hex(&word(self.nonce)))
             }
             "eth_call" => {
-                let (selector, _) = params[0]["data"].as_str().unwrap().split_at(10);
-                let word = |bytes: &[u8]| json!(format!("0x{:0>64}", hex::encode(bytes)));
+                let (selector, argument) = params[0]["data"].as_str().unwrap().split_at(10);
+                let one = |bytes: &[u8]| json!(format!("0x{:0>64}", hex::encode(bytes)));
+                let place = || {
+                    let slots = u64::from_str_radix(&argument[48..], 16).unwrap();
+                    let (turn, fee) = self.place;
+                    let words = [turn, 0, fee * slots.div_ceil(8)].map(word);
+                    json!(hex(&words.concat()))
+                };
                 // The selectors are `cast sig`'s.
                 let (to, answer) = match selector {
-                    "0xba9a061a" => (ADDRESS, word(&START.to_be_bytes())),
-                    "0x94736694" => (ADDRESS, word(&SEATS)),
-                    "0x82f4eab1" => (ADDRESS, word(&[self.drawn.into()])),
-                    "0x387dd9e9" => (ADDRESS, word(&self.slots.to_be_bytes())),
-                    "0x039ac391" => (SEATS, word(&self.holder)),
+                    "0xba9a061a" => (ADDRESS, one(&START.to_be_bytes())),
+                    "0x94736694" => (ADDRESS, one(&SEATS)),
+                    "0x43ee8213" => (ADDRESS, one(&CLAIMS)),
+                    "0x00dde10e" => (CLAIMS, one(&[0])),
+                    "0x82f4eab1" => (ADDRESS, one(&[self.drawn.into()])),
+                    "0x387dd9e9" => (ADDRESS, one(&self.slots.to_be_bytes())),
+                    "0x83a02ab0" => (ADDRESS, place()),
+                    "0x8086b8ba" => (ADDRESS, one(&ACCOUNT.to_be_bytes())),
+                    "0x039ac391" => (SEATS, one(&self.holder)),
                     other => panic!("the follower called {other}"),
                 };
                 assert_eq!(params[0]["to"], hex(&to));
@@ -151,8 +194,8 @@ impl Chain {
     }
 }
 
-/// Serve `chain` as a node does, and open its inbox.
-pub(crate) fn serve(chain: &Arc<Mutex<Chain>>) -> Source {
+/// Serve `chain` as a node does, open its inbox, and keep promises in `dir`.
+pub(crate) fn serve(chain: &Arc<Mutex<Chain>>, dir: &Path) -> Source {
     let server = TcpListener::bind("127.0.0.1:0").unwrap();
     let url = format!("http://{}", server.local_addr().unwrap());
     let chain = Arc::clone(chain);
@@ -190,5 +233,7 @@ pub(crate) fn serve(chain: &Arc<Mutex<Chain>>) -> Source {
     Source {
         inbox: Inbox::open(Rpc::new(&url).unwrap(), ADDRESS).unwrap(),
         beacon: Beacon::new(&url).unwrap(),
+        promises: Store::open(dir.join("promises")).unwrap(),
+        local_nodes: true,
     }
 }

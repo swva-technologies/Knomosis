@@ -24,7 +24,7 @@ pub struct Fees {
     pub blob_gas: u128,
 }
 
-/// A call of a contract that sends no ether.
+/// A call of a contract.
 #[derive(Clone, Debug)]
 pub struct Transaction {
     /// The chain.
@@ -37,6 +37,8 @@ pub struct Transaction {
     pub gas_limit: u64,
     /// The contract.
     pub to: Address,
+    /// How much ether it sends, in wei.
+    pub value: u128,
     /// The call.
     pub data: Vec<u8>,
 }
@@ -96,7 +98,7 @@ impl Transaction {
             number(self.fees.gas),
             number(self.gas_limit.into()),
             string(&self.to),
-            number(0),
+            number(self.value),
             string(&self.data),
             list(&[]),
         ];
@@ -160,6 +162,7 @@ mod tests {
             },
             gas_limit: 250_000,
             to: [0xab; 20],
+            value: 0,
             data: call_data("post(uint256,uint256)", &[word(124), word(1)]),
         };
         assert_eq!(

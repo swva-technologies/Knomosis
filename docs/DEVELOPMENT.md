@@ -542,7 +542,7 @@ Two first-party Python scripts; both run on stdlib only (no `pip install`):
 
 ```bash
 python3 scripts/regenerate_codemaps.py   # regenerate codemaps/*/codemap.json (CI gate)
-python3 scripts/economic_simulation.py   # economic-incentive simulation (IC-7)
+python3 scripts/economic_simulation.py   # economic-incentive simulation (IC-6, IC-7)
 ```
 
 - **`regenerate_codemaps.py`** is deterministic — it reads only tracked source
@@ -593,6 +593,10 @@ Proves that linking the real secp256k1 adaptor flips `verify-check` from
 fallback (exit 1) to production (exit 0). Mirrored by CI's
 `ci-verify-secp256k1.yml`.
 
+The binary then runs behind real hosts, on contracts deployed to a local L1
+(`scripts/verify_posting.sh`): once with two sequencers that take turns, and
+once with three dishonest ones.
+
 ### 10.3 Deploy-readiness gates (F-1 / F-2) — fail-closed by design
 
 The default build links **non-production fallbacks** for the two non-Lean trust
@@ -623,7 +627,6 @@ fail-closed property. The two gates differ in strength:
 .lake/build/bin/knomosis info
 .lake/build/bin/knomosis bootstrap /tmp/test.log
 .lake/build/bin/knomosis-replay /tmp/test.log     # reproduces the final StateHash
-.lake/build/bin/knomosis gas-pool-demo            # end-to-end unified-gas-pool deployment
 ```
 
 The on-disk frame formats and the full CLI ABI are specified in
@@ -1013,15 +1016,13 @@ Selected; `LegalKernel/Test/` holds the full catalogue.
 - `faultproof-smt` — the compressed tree: hash kinds, floating leaves,
   order independence.
 - `encoding-injectivity` — EI.2–EI.8 injectivity ladder.
-- `bridge-gas-pool-policy` — GP.7.2 gas-pool policy characterisation.
-- `bridge-pool-drain-bound` — GP.7.3 inductive pool-drain bound.
-- `bridge-amm-reserve-policy` — GP.11.6 AMM reserve policy.
+- `bridge-gas-pool-cover` — a run that sells budget and pays posters, after
+  which the gas pool still covers every budget.
 - `crosscheck-amm-getamountout` — GP.11.7 tri-stack `AmmMath.getAmountOut`
   fixture corpus (the swap-execution corpus went with the Workstream AX
   L1-AMM excision).
 - `faultproof-state-root` — the published root moves with every
   sub-state, and the bridge mirror fields round-trip.
-- `deployments-gas-pool-example` — GP.7.4 end-to-end genesis ratification.
 - `bridge-chain-accounting` — CA §7.6.4 / §7.6.5 chain conservation,
   solvency, and the unconditional escrow identity (closes m-16).
 
@@ -1197,7 +1198,7 @@ changed.  The release gate restores nothing.
 | `ci-solidity.yml` | `solidity/**` (+ gas runbook) | **caps-audit job:** `make audit-caps` + self-test + gas-gate self-tests + runbook sync (toolchain-free, fast). **forge job:** vendor deps · `forge build` · Solidity strict-warnings gate · `forge test` (CI profile, fuzz 1000) · method-selector cross-stack pin · `make snapshot-gas-check` |
 | `ci-gateway.yml` | `docs/api/**` + gateway crate | Redocly lint of the gateway OpenAPI contract (`docs/api/gateway.openapi.yaml`) — the BFF-facing protocol gate. (The gateway's Rust gates ride `ci-rust.yml`.) |
 | `ci-keccak-crossstack.yml` | `**.lean`, the adaptor, `solidity/{src,test}/**`, daily | Links the real keccak adaptor, regenerates the Lean↔EVM corpora, which must equal the committed ones, and runs the contracts on generated corpora (all three toolchains); daily also every Lean suite under keccak and the step verifier's coverage. |
-| `ci-verify-secp256k1.yml` | verifier surface, daily | Proves linking the real secp256k1 adaptor flips `verify-check` to exit 0 with the production identifier + functional self-test. |
+| `ci-verify-secp256k1.yml` | verifier surface, daily | Proves linking the real secp256k1 adaptor flips `verify-check` to exit 0 with the production identifier + functional self-test. Then honest and dishonest sequencers on deployed contracts (`verify_posting.sh`). |
 | `ci-hash-keccak256-link.yml` | hash-adaptor surface, daily | Proves linking the real keccak256 hash adaptor flips `hash-check` to exit 0, and records/verifies the staticlib SHA-256 pin. |
 | `ci-release-gate.yml` | version tags (`v*`) + dispatch | F-1/F-2 release gate: builds ONE `knomosis` with BOTH production adaptors linked and requires `hash-check` AND `verify-check` to pass on that single binary. |
 

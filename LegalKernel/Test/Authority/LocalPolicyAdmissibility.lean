@@ -66,9 +66,9 @@ def setupES : ExtendedState :=
 def mkSignedAction (action : Action) (signer : ActorId) (es : ExtendedState) :
     SignedAction :=
   let nonce := expectsNonce es signer
-  let msg := signingInput action signer nonce testDeploymentId
+  let msg := signingInput action signer nonce {} testDeploymentId
   let sig := mockSign (mockPubKey signer.toNat) msg
-  ⟨action, signer, nonce, sig⟩
+  ⟨action, signer, nonce, sig, {}⟩
 
 /-! ## LP.11 scenarios -/
 

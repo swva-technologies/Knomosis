@@ -92,7 +92,7 @@ contract KnomosisSequencerBondTest is Test {
         vm.blobhashes(blobs);
         vm.recordLogs();
         vm.prank(alice);
-        inbox.post(TURN, 2);
+        inbox.post(TURN, 16);
         record = abi.encode(abi.decode(vm.getRecordedLogs()[0].data, (KnomosisInbox.Posting)));
         vm.blobhashes(new bytes32[](0));
     }
@@ -167,6 +167,16 @@ contract KnomosisSequencerBondTest is Test {
             if (bond.holder(turn + 60, draw) == bob) ++bobs;
         }
         assertGt(bobs, 40);
+    }
+
+    function test_an_owner_says_where_its_node_is() public {
+        vm.prank(alice);
+        bond.announce("192.0.2.1:7656");
+        assertEq(bond.nodes(alice), "192.0.2.1:7656");
+        assertEq(bond.nodes(address(this)), "");
+        vm.prank(alice);
+        bond.announce("");
+        assertEq(bond.nodes(alice), "");
     }
 
     function test_only_the_holder_posts() public {

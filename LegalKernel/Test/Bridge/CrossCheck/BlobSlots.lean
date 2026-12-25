@@ -43,11 +43,12 @@ def generated : List SignedAction :=
     Gen.replicateGen rowsPerKind (Gen.wireSignedAction kind)).run' 2).filter fun st =>
       decide (Action.fieldsBounded st.action) && registeredKeyFits st.action
 
-/-- The largest action: a policy at its limit and the widest signer. -/
+/-- The largest action: a policy at its limit, and the widest signer and limits. -/
 def largest : SignedAction :=
   { action := .declareLocalPolicy
       { clauses := [.requireRecipientIn 1 ((List.range 109).map UInt64.ofNat)] }
-    signer := 0xFFFFFFFFFFFFFFFF, nonce := 1, sig := ⟨Array.replicate wireSignatureSize 0xAB⟩ }
+    signer := 0xFFFFFFFFFFFFFFFF, nonce := 1, sig := ⟨Array.replicate wireSignatureSize 0xAB⟩
+    limits := { relayOnly := true } }
 
 /-- The corpus, in order of kind. -/
 def actions : List SignedAction :=
@@ -70,13 +71,15 @@ def lengthPrefixed (s : Stream) : Stream :=
   UInt8.ofNat (s.length / 256) :: UInt8.ofNat s.length :: s
 
 /-- One reading: the window, and what it holds.  An action is its signer in
-    8 bytes, its signature, its kind and the fields the step verifier takes;
+    8 bytes, its signature, its limits in 8, 8 and 1, its kind and the fields
+    the step verifier takes;
     nothing is the empty string. -/
 def reading (els : List Stream) : Stream :=
   lengthPrefixed els.flatten ++ lengthPrefixed (match readWindow els with
     | none   => []
-    | some p => (uint64BE p.signer.toNat ++ p.sig).data.toList ++
-        UInt8.ofNat p.action.tag :: (actionFieldsForL1 p.action).data.toList)
+    | some p => (uint64BE p.signer.toNat ++ p.sig ++ uint64BE p.limits.maxCharge.toNat ++
+          uint64BE p.limits.lastTurn.toNat).data.toList ++
+        UInt8.ofNat p.limits.relayOnly.toNat :: UInt8.ofNat p.action.tag :: (actionFieldsForL1 p.action).data.toList)
 
 /-- Bytes as a JSON string. -/
 def hexStream (s : Stream) : Json := .str (hexFromBytes ⟨s.toArray⟩)
@@ -84,7 +87,7 @@ def hexStream (s : Stream) : Json := .str (hexFromBytes ⟨s.toArray⟩)
 /-- The reader's fixture: every reading, one after the other. -/
 def buildReadsFixture : Json :=
   .obj
-    [ ("identifier", .str "knomosis-blob/slot-reads/v2")
+    [ ("identifier", .str "knomosis-blob/slot-reads/v3")
     , ("readsHex", hexStream (windows.flatMap reading)) ]
 
 /-- The suite. -/

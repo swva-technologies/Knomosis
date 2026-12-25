@@ -24,6 +24,7 @@
 //! than before means the action was accepted, and the same number means it
 //! is still to be sent.
 
+pub mod peers;
 pub mod wire;
 
 use std::ffi::OsString;
@@ -35,8 +36,8 @@ use std::sync::{Condvar, Mutex, PoisonError};
 use std::time::Duration;
 
 use wire::{
-    Events, EventsRequest, FollowRequest, Followed, PostingRequest, Reply, SettleRequest, Status,
-    WireError, MAX_REQUEST_BYTES,
+    Events, EventsRequest, FollowRequest, Followed, PostingRequest, RelayRequest, Reply,
+    SettleRequest, Status, WireError, MAX_REQUEST_BYTES, SUBMIT,
 };
 
 /// How long the child may take over one request.
@@ -316,7 +317,7 @@ impl KernelProcess {
                 text: format!("{} bytes are no signed action", action.len()),
             });
         }
-        let payload = [&[0], action].concat();
+        let payload = [&[SUBMIT], action].concat();
         self.with_state(|state| {
             // A log this process has not read yet has no entry count to
             // compare with.
@@ -349,7 +350,7 @@ impl KernelProcess {
 
     /// Answer the program that follows L1.  `payload` is a
     /// [`FollowRequest`]'s, and the reply's text a [`Followed`], or it is a
-    /// [`PostingRequest`]'s.
+    /// [`PostingRequest`]'s or a [`RelayRequest`]'s.
     ///
     /// # Errors
     ///
@@ -358,10 +359,10 @@ impl KernelProcess {
     pub fn follow(&self, payload: &[u8]) -> Result<Reply, KernelProcessError> {
         let kind = payload.first().copied();
         let follows = matches!(kind, Some(FollowRequest::KIND | SettleRequest::KIND));
-        if !follows && kind != Some(PostingRequest::KIND) {
+        if !follows && !matches!(kind, Some(PostingRequest::KIND | RelayRequest::KIND)) {
             return Ok(Reply {
                 status: Status::Malformed,
-                text: "neither about L1's turns nor about one to post".to_owned(),
+                text: "neither about L1's turns nor about what to send there".to_owned(),
             });
         }
         self.with_state(|state| {

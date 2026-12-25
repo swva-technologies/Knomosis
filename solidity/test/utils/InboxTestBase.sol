@@ -82,16 +82,16 @@ abstract contract InboxTestBase is Test {
     }
 
     /// Post a turn in the block after its opening, by whoever holds it.
-    function _post(uint256 turn, uint256 segments) internal {
+    function _post(uint256 turn, uint256 slots) internal {
         _goto(turn * 30 + 1);
-        _postNow(turn, segments);
+        _postNow(turn, slots);
     }
 
-    function _postNow(uint256 turn, uint256 segments) internal {
-        vm.blobhashes(_blobs(turn, (segments + 127) / 128));
+    function _postNow(uint256 turn, uint256 slots) internal {
+        vm.blobhashes(_blobs(turn, (slots + 1023) / 1024));
         vm.recordLogs();
         vm.prank(turn % 2 == 0 ? even : odd);
-        inbox.post(turn, segments);
+        inbox.post(turn, slots);
         Vm.Log memory log = vm.getRecordedLogs()[0];
         assertEq(log.topics[0], KnomosisInbox.Posted.selector);
         assertEq(uint256(log.topics[1]), turn);
@@ -141,9 +141,9 @@ abstract contract InboxTestBase is Test {
         bytes32[] memory blobs = _blobs(99, blob + 1);
         vm.blobhashes(blobs);
         uint256 seen = block.number - 1;
-        chain.claim(bond, period, bytes32(uint256(77)), seen, blockhash(seen), true);
+        chain.claim(bond, period, bytes32(uint256(2) << 248 | 77), seen, blockhash(seen), true);
         KnomosisClaimChain.Claim memory k = KnomosisClaimChain.Claim(
-            bond, period, bytes32(uint256(77)), blobs, block.number - start, block.number - start
+            bond, period, bytes32(uint256(2) << 248 | 77), blobs, block.number - start, block.number - start
         );
         _goto(k.since + 7 * DAY);
         vm.mockCall(address(0x0a), "", abi.encode(uint256(4096), _fieldOrder()));

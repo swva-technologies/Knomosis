@@ -76,9 +76,9 @@ def frameMagic1 : UInt8 := 0x4E
 def frameMagic2 : UInt8 := 0x4F
 
 /-- The version of the log format, the fourth byte of every frame.
-    Version 3 gives an entry its position and its action's origin; version 2
-    held signed actions at consecutive positions. -/
-def logFormatVersion : UInt8 := 3
+    Version 4 gives a signed action what it was charged and whom that
+    paid. -/
+def logFormatVersion : UInt8 := 4
 
 /-- The 4-byte frame magic header as a `Stream`.  Prefixes every
     encoded `LogEntry` frame on disk. -/
@@ -140,31 +140,41 @@ structure LogEntry where
 
 Field order: `[prevHash, position, action, postStateHash]`.  Each
 `ContentHash` is encoded as a CBE byte string.  An action starts with
-its origin: 0 and a `SignedAction`, or 1, the action and its account.
-Only the log reads the second form. -/
+its origin: 0, a `SignedAction` and its terms, 1, the action and its
+account, or 2, as 0 but from a relayed batch.  Only the log reads these forms. -/
 
 /-- Encode an action with its origin. -/
 def encodeLedgerAction (st : LedgerAction) : Stream :=
   match st.origin with
-  | .signed nonce sig =>
-    Encodable.encode (T := Nat) 0 ++
-      Encodable.encode (T := SignedAction) ⟨st.action, st.signer, nonce, sig⟩
+  | .signed nonce sig terms limits =>
+    Encodable.encode (T := Nat) (if terms.relayed then 2 else 0) ++
+      Encodable.encode (T := SignedAction) ⟨st.action, st.signer, nonce, sig, limits⟩ ++
+      Encodable.encode (T := Nat) terms.charge ++
+      Encodable.encode (T := Nat) terms.poster.toNat ++ Encodable.encode (T := Nat) terms.pay
   | .queued =>
     Encodable.encode (T := Nat) 1 ++ Encodable.encode (T := Action) st.action ++
       Encodable.encode (T := Nat) st.signer.toNat
+
+/-- Decode an account number. -/
+def decodeAccount (s : Stream) : Except DecodeError (ActorId × Stream) := do
+  let (account, s) ← Encodable.decode (T := Nat) s
+  if account < 2 ^ 64 then return (UInt64.ofNat account, s)
+  else throw (.invalidLength s!"account {account} does not fit 8 bytes")
 
 /-- Decode an action with its origin. -/
 def decodeLedgerAction (s : Stream) : Except DecodeError (LedgerAction × Stream) := do
   let (origin, s) ← Encodable.decode (T := Nat) s
   match origin with
-  | 0 =>
+  | 0 | 2 =>
     let (st, s) ← Encodable.decode (T := SignedAction) s
-    return (st.toLedger, s)
+    let (charge, s) ← Encodable.decode (T := Nat) s
+    let (poster, s) ← decodeAccount s
+    let (pay, s) ← Encodable.decode (T := Nat) s
+    return (st.toLedger { charge, poster, pay, relayed := origin = 2 }, s)
   | 1 =>
     let (action, s) ← Encodable.decode (T := Action) s
-    let (signer, s) ← Encodable.decode (T := Nat) s
-    if signer < 2 ^ 64 then return (⟨action, UInt64.ofNat signer, .queued⟩, s)
-    else throw (.invalidLength s!"account {signer} does not fit 8 bytes")
+    let (signer, s) ← decodeAccount s
+    return (⟨action, signer, .queued⟩, s)
   | other => throw (.invalidConstructorIndex other)
 
 instance instEncodableLedgerAction : Encodable LedgerAction where

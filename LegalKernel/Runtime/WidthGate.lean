@@ -48,14 +48,14 @@ open LegalKernel.Bridge
 /-- An accepted step passed the width gate. -/
 @[api] theorem widthGate_of_runtimeStep_ok (cfg : RuntimeConfig) (es es' : ExtendedState)
     (idx : Nat) (st : LedgerAction) (hok : runtimeStep cfg es idx st = .ok es') :
-    widthGate st.action es = true := by
+    widthGate st es = true := by
   obtain ⟨h, happ⟩ := (runtimeStep_ok_iff cfg es es' idx st).mp hok
   exact (apply_bridge_admissible_with_budget_eq_some_iff.mp happ).1
 
 /-- An action the width gate refuses never produces a state. -/
 @[api] theorem runtimeStep_refused_of_width (cfg : RuntimeConfig) (es : ExtendedState)
     (idx : Nat) (st : LedgerAction)
-    (hcross : widthGate st.action es = false) :
+    (hcross : widthGate st es = false) :
     ∃ e, runtimeStep cfg es idx st = .error e := by
   cases hstep : runtimeStep cfg es idx st with
   | error e => exact ⟨e, rfl⟩
@@ -69,7 +69,7 @@ open LegalKernel.Bridge
     same state, same position, and nothing logged. -/
 @[api] theorem runtimeFold_skips_crossing (cfg : RuntimeConfig) (p : ReplayPoint)
     (pos : Nat) (st : LedgerAction) (rest : List (Nat × LedgerAction))
-    (hcross : widthGate st.action p.state = false) :
+    (hcross : widthGate st p.state = false) :
     runtimeFold cfg p ((pos, st) :: rest) = runtimeFold cfg p rest ∧
       runtimeFoldLogged cfg p ((pos, st) :: rest) = runtimeFoldLogged cfg p rest := by
   obtain ⟨e, he⟩ := runtimeStep_refused_of_width cfg p.state pos st hcross
@@ -88,8 +88,8 @@ open LegalKernel.Bridge
     runtimeFold cfg p ((pos, st.toLedger) :: rest) = runtimeFold cfg p rest ∧
       runtimeFoldLogged cfg p ((pos, st.toLedger) :: rest) = runtimeFoldLogged cfg p rest := by
   refine runtimeFold_skips_crossing cfg p pos st rest ?_
-  show widthGate st.action p.state = false
-  cases hgate : widthGate st.action p.state with
+  show widthGate st p.state = false
+  cases hgate : widthGate st p.state with
   | false => rfl
   | true =>
     exact absurd (Encoding.signedAction_encode_length_le st _ hgate hsig)
@@ -110,22 +110,11 @@ def BudgetsFit (b : BudgetState) : Prop :=
     (hok : runtimeStep cfg es idx st = .ok es') :
     BudgetsFit es'.budgets := by
   obtain ⟨h, happ⟩ := (runtimeStep_ok_iff cfg es es' idx st).mp hok
-  obtain ⟨hgate, _, b, hb, _, _, rfl⟩ := apply_bridge_admissible_with_budget_eq_some_iff.mp happ
+  obtain ⟨hgate, _, _, b, hb, _, _, rfl⟩ := apply_bridge_admissible_with_budget_eq_some_iff.mp happ
   intro a
   have hmove := budget_changes_only_by_grant_or_charge hb a
-  have hcredit : es.budgets.balance a + budgetCreditTo st.action a < 256 ^ 8 := by
-    simp only [widthGate, widthGateAt, Bool.and_eq_true] at hgate
-    have hfits := hgate.2
-    unfold budgetCreditFits at hfits
-    unfold budgetCreditTo
-    cases hc : budgetCredit st.action with
-    | none => exact hfit a
-    | some p =>
-      rw [hc] at hfits
-      dsimp only at hfits ⊢
-      split
-      · rename_i ha; rw [← ha]; exact of_decide_eq_true hfits
-      · exact hfit a
+  simp only [widthGate, widthGateAt, Bool.and_eq_true] at hgate
+  have hcredit := budget_lt_of_fits hgate.2 a (hfit a)
   show b.balance a < 256 ^ 8
   omega
 

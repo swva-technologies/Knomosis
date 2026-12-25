@@ -11,7 +11,8 @@ import {KnomosisStepVMRoot} from "src/contracts/KnomosisStepVMRoot.sol";
 import {IActionSource} from "src/interfaces/IActionSource.sol";
 import {IKnomosisInbox} from "src/interfaces/IKnomosisInbox.sol";
 import {CBEEncode} from "src/lib/CBEEncode.sol";
-import {LedgerAction} from "src/lib/LedgerAction.sol";
+import {L1Root} from "src/lib/L1Root.sol";
+import {Approval, LedgerAction} from "src/lib/LedgerAction.sol";
 import {SmtMultiVerifier} from "src/lib/SmtMultiVerifier.sol";
 import {StepWrites} from "src/lib/StepWrites.sol";
 import {CalldataActionSource} from "./BlobActionSource.t.sol";
@@ -29,8 +30,13 @@ contract TestStep {
         SmtMultiVerifier.Proof calldata
     ) external pure returns (bytes32) {
         if (opened.length == 0) revert Unopened();
-        return keccak256(abi.encode(pre, action, index));
+        return stepped(pre, action, index);
     }
+}
+
+/// @notice That root.  It ends as a tree's does.
+function stepped(bytes32 pre, LedgerAction memory action, uint256 index) pure returns (bytes32) {
+    return (keccak256(abi.encode(pre, action, index)) >> 8 << 8) | bytes32(uint256(2));
 }
 
 /// @notice Refuses to freeze resource 99.
@@ -38,7 +44,7 @@ contract TestAdmission {
     function admits(
         bytes calldata,
         LedgerAction calldata action,
-        bytes calldata,
+        Approval calldata,
         uint256,
         StepWrites.OpenedCell[] calldata
     ) external pure returns (bool) {
@@ -58,7 +64,16 @@ contract KnomosisRefuterTest is Test {
     uint64 private constant SIGNER = 7;
     uint8 private constant FREEZE = 3;
     uint8 private constant POLICY = 15;
-    bytes32 private constant PRE = bytes32(uint256(0xabcd));
+    bytes32 private constant PRE = bytes32(uint256(2) << 248 | 0xabcd);
+
+    /// A posting of 1,100 slots, so of two blobs, in a block with these fees.
+    uint64 private constant POSTER = 9;
+    uint256 private constant POSTING = 1100;
+    uint256 private constant BASE_FEE = 100 gwei;
+    uint256 private constant BLOB_BASE_FEE = 5 gwei;
+    /// 7,010,720 gwei of cost: 6,373.4 a slot, with a fifth and a tenth more.
+    uint256 private constant PRICE = 7649;
+    uint256 private constant PAY = 7010;
 
     TestInbox private inbox;
     KnomosisRefuter private refuter;
@@ -103,7 +118,7 @@ contract KnomosisRefuterTest is Test {
         bytes memory long = _slots(bytes.concat(_head(), bytes1(POLICY), _policy()));
         assertEq(long.length, 128 * 9);
         bytes memory data = bytes.concat(_nothing(7), long);
-        LedgerAction memory action = LedgerAction(POLICY, _policy(), SIGNER, false);
+        LedgerAction memory action = LedgerAction(POLICY, _policy(), SIGNER, false, 9 * PRICE, POSTER, 9 * PAY, false);
         _assertReaches(_after(_start(), action, START + 7), _posted(START, data), 1);
     }
 
@@ -152,17 +167,26 @@ contract KnomosisRefuterTest is Test {
         refuter.advance(TURN, SEGMENT, PRE, 5, _witness(2, _one(shown), 1));
         refuter.advance(TURN, SEGMENT, PRE, 1, _witness(0, _one(shown), 1));
         refuter.advance(TURN, SEGMENT, PRE, 2, _witness(1, _one(shown), 1));
-        assertEq(refuter.reached(TURN, SEGMENT, PRE, 2), two);
+        _assertReached(TURN, SEGMENT, PRE, 2, two);
         bytes32 root = _after(two, _frozen(3), START + 2);
         bytes memory rest = abi.encode(_witness(2, _one(shown), 1));
-        assertFalse(refuter.refuted(TURN, SEGMENT, PRE, root >> 8, rest));
-        assertTrue(refuter.refuted(TURN, SEGMENT, PRE, two >> 8, rest));
+        assertFalse(refuter.refuted(TURN, SEGMENT, PRE, L1Root.pack(root), rest));
+        assertTrue(refuter.refuted(TURN, SEGMENT, PRE, L1Root.pack(two), rest));
 
         // What was reached is known of that turn, segment and root alone.
-        assertEq(refuter.reached(TURN + 1, SEGMENT, PRE, 2), 0);
-        assertEq(refuter.reached(TURN, SEGMENT + 1, PRE, 2), 0);
-        assertEq(refuter.reached(TURN, SEGMENT, 0, 2), 0);
-        assertEq(refuter.reached(TURN, SEGMENT, PRE, 3), 0);
+        _assertNotReached(TURN + 1, SEGMENT, PRE, 2);
+        _assertNotReached(TURN, SEGMENT + 1, PRE, 2);
+        _assertNotReached(TURN, SEGMENT, 0, 2);
+        _assertNotReached(TURN, SEGMENT, PRE, 3);
+    }
+
+    /// The root of an empty ledger is 0, and that counts as reached.
+    function test_an_empty_ledger_runs_in_parts() public {
+        KnomosisRefuter.Shown[] memory batches = _one(_posted(START, _nothing(8)));
+        refuter.advance(TURN, SEGMENT, 0, 3, _witness(0, batches, 0));
+        _assertReached(TURN, SEGMENT, 0, 3, 0);
+        bytes memory rest = abi.encode(_witness(3, batches, 0));
+        assertFalse(refuter.refuted(TURN, SEGMENT, 0, 0, rest));
     }
 
     function test_only_the_slots_of_a_segment_run() public {
@@ -208,18 +232,39 @@ contract KnomosisRefuterTest is Test {
         _refuted(_witness(0, _one(shown), 1));
     }
 
-    function test_a_claim_with_a_first_byte_is_no_root() public {
+    function test_the_first_byte_of_a_root_counts() public {
         bytes memory witness = abi.encode(_witness(0, _one(_posted(START, _nothing(8))), 0));
         assertFalse(refuter.refuted(TURN, SEGMENT, PRE, PRE, witness));
         assertTrue(
-            refuter.refuted(TURN, SEGMENT, PRE, PRE | bytes32(uint256(1) << 248), witness)
+            refuter.refuted(TURN, SEGMENT, PRE, PRE ^ bytes32(uint256(1) << 248), witness)
         );
     }
 
     // --------------------------------------------------------------- Helpers
 
+    function _assertReached(
+        uint256 turn,
+        uint256 segment,
+        bytes32 pre,
+        uint256 slots,
+        bytes32 root
+    ) private view {
+        (bool found, bytes32 there) = refuter.reached(turn, segment, pre, slots);
+        assertTrue(found);
+        assertEq(there, root);
+    }
+
+    function _assertNotReached(uint256 turn, uint256 segment, bytes32 pre, uint256 slots)
+        private
+        view
+    {
+        (bool found, bytes32 there) = refuter.reached(turn, segment, pre, slots);
+        assertFalse(found);
+        assertEq(there, 0);
+    }
+
     function _start() private pure returns (bytes32) {
-        return bytes32((uint256(PRE) << 8) | 2);
+        return L1Root.whole(PRE);
     }
 
     function _after(bytes32 pre, LedgerAction memory action, uint256 slot)
@@ -227,21 +272,21 @@ contract KnomosisRefuterTest is Test {
         pure
         returns (bytes32)
     {
-        return keccak256(abi.encode(pre, action, TURN * 3272 + slot));
+        return stepped(pre, action, TURN * 3272 + slot);
     }
 
     function _frozen(uint8 resource) private pure returns (LedgerAction memory) {
-        return LedgerAction(FREEZE, abi.encodePacked(uint64(resource)), SIGNER, false);
+        return LedgerAction(FREEZE, abi.encodePacked(uint64(resource)), SIGNER, false, PRICE, POSTER, PAY, false);
     }
 
     function _queuedFreeze(uint8 resource) private pure returns (LedgerAction memory) {
-        return LedgerAction(FREEZE, abi.encodePacked(uint64(resource)), SIGNER, true);
+        return LedgerAction(FREEZE, abi.encodePacked(uint64(resource)), SIGNER, true, 0, 0, 0, false);
     }
 
-    /// The signer and the signature.
+    /// The signer, the signature and the limits: 255 units, and turn 255.
     function _head() private pure returns (bytes memory) {
         // forge-lint: disable-next-line(unsafe-typecast)
-        return abi.encodePacked(uint8(1), uint8(SIGNER), new bytes(65)); // SIGNER is 7
+        return abi.encodePacked(uint8(1), uint8(SIGNER), new bytes(65), hex"0001ff01ff"); // SIGNER is 7
     }
 
     function _short(uint8 resource) private pure returns (bytes memory) {
@@ -291,7 +336,15 @@ contract KnomosisRefuterTest is Test {
     {
         bytes32 content = data.length == 0 ? bytes32(0) : keccak256(data);
         return KnomosisRefuter.Shown(
-            inbox.addBatch(TURN, IKnomosisInbox.Batch(posted, content, SIGNER, first, end)), data
+            inbox.addBatch(
+                TURN,
+                posted
+                    ? IKnomosisInbox.Batch(
+                        true, content, POSTER, first, end, POSTING, BASE_FEE, BLOB_BASE_FEE, 0, false
+                    )
+                    : IKnomosisInbox.Batch(false, content, SIGNER, first, end, 0, 0, 0, 0, false)
+            ),
+            data
         );
     }
 
@@ -358,8 +411,8 @@ contract KnomosisRefuterTest is Test {
         view
     {
         bytes memory witness = abi.encode(_witness(0, batches, steps));
-        assertFalse(refuter.refuted(TURN, SEGMENT, PRE, root >> 8, witness), "the true root");
-        assertTrue(refuter.refuted(TURN, SEGMENT, PRE, (root >> 8) ^ bytes32(uint256(1)), witness));
+        assertFalse(refuter.refuted(TURN, SEGMENT, PRE, L1Root.pack(root), witness), "the true root");
+        assertTrue(refuter.refuted(TURN, SEGMENT, PRE, L1Root.pack(root) ^ bytes32(uint256(1)), witness));
         if (steps != 0) _assertProvesNothing(_witness(0, batches, steps - 1), "one step less");
     }
 }

@@ -151,8 +151,8 @@ def signingInputDistinguishesDeployments : TestCase := {
   name := "signingInput distinguishes deployments (Audit-3.4)"
   body := do
     let action : Action := .transfer 1 10 20 30
-    let b1 := signingInput action 10 0 testDeploymentId
-    let b2 := signingInput action 10 0 altDeploymentId
+    let b1 := signingInput action 10 0 {} testDeploymentId
+    let b2 := signingInput action 10 0 {} altDeploymentId
     if b1.toList = b2.toList then
       throw <| IO.userError "signingInput produced same bytes for distinct deploymentIds"
     else pure ()
@@ -164,8 +164,8 @@ def signingInputDeterministicPerDeployment : TestCase := {
   name := "signingInput deterministic per deploymentId (Audit-3.4)"
   body := do
     let action : Action := .transfer 1 10 20 30
-    let b1 := signingInput action 10 0 testDeploymentId
-    let b2 := signingInput action 10 0 testDeploymentId
+    let b1 := signingInput action 10 0 {} testDeploymentId
+    let b2 := signingInput action 10 0 {} testDeploymentId
     assertEq (expected := b1.toList) (actual := b2.toList) "deterministic"
 }
 
@@ -179,7 +179,7 @@ def crossDeploymentReplayRejected : TestCase := {
     let action : Action := .transfer 1 10 20 30
     let pk := mockPubKey 10
     -- Sign under deployment A.
-    let msgA := signingInput action 10 0 testDeploymentId
+    let msgA := signingInput action 10 0 {} testDeploymentId
     let sigA := mockSign pk msgA
     -- mockVerify accepts the sig against the bytes that produced it.
     if !mockVerify pk msgA sigA then
@@ -188,7 +188,7 @@ def crossDeploymentReplayRejected : TestCase := {
     -- (because mockVerify ignores msg).  This is a known limitation: the
     -- mock is too permissive to model real cross-deployment-replay.
     -- The REAL property at the spec level is: the *bytes* differ.
-    let msgB := signingInput action 10 0 altDeploymentId
+    let msgB := signingInput action 10 0 {} altDeploymentId
     if msgA.toList = msgB.toList then
       throw <| IO.userError
         "signingInput is supposed to differ across deploymentIds, but bytes are equal"

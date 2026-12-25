@@ -112,8 +112,7 @@ contract KnomosisBridge is IKnomosisBridge, ReentrancyGuard {
     ///         `ammSeedRatioBps` above the compile-time
     ///         `MAX_AMM_SEED_RATIO_BPS` ceiling.  A higher ratio would
     ///         commit too large a fraction of every pool-fee deposit to
-    ///         locked AMM liquidity, risking starvation of the
-    ///         sequencer's free-pool claims during peak L1-gas periods.
+    ///         AMM liquidity, which buys the depositor no action budget.
     error AmmSeedRatioExceedsMax(uint16 ammSeedRatioBps);
 
     /// @notice Constructor guard (GP.11.3): the `ammDisasterRecovery` kill-
@@ -293,11 +292,11 @@ contract KnomosisBridge is IKnomosisBridge, ReentrancyGuard {
     address public immutable boldToken;
 
     /// @notice Compile-time fraction (in basis points) of every pool-fee
-    ///         deposit that flows to AMM liquidity rather than the free
-    ///         pool reserves the sequencer can claim.  Set once at
+    ///         deposit that flows to AMM liquidity rather than the gas
+    ///         pool, whose ETH is the users' action budgets.  Set once at
     ///         deployment time and immutable thereafter; e.g. 5000 bps =
-    ///         50% of each fee deposit seeds AMM liquidity and 50% stays
-    ///         as free pool reserves.  Validated `<= MAX_AMM_SEED_RATIO_BPS`
+    ///         50% of each fee deposit seeds AMM liquidity and 50% goes
+    ///         to the gas pool.  Validated `<= MAX_AMM_SEED_RATIO_BPS`
     ///         in the constructor.  A value of 0 disables the pool at
     ///         construction (no deposit ever seeds the L2 reserve
     ///         actor, so the L2 swap's minimum-liquidity floor refuses
@@ -350,11 +349,8 @@ contract KnomosisBridge is IKnomosisBridge, ReentrancyGuard {
     // ---- Embedded-AMM compile-time caps (Workstream GP.11.1) ----
 
     /// @notice Compile-time hard cap on the AMM seed ratio (8000 bps =
-    ///         80%).  At the cap only 20% of pool fees stay claimable by
-    ///         the sequencer for immediate L1-gas reimbursement; the rest
-    ///         is committed to AMM liquidity.  Higher ratios risk starving
-    ///         sequencer claims during peak L1-gas periods, so this cap is
-    ///         the structural defence enforced on `ammSeedRatioBps` at
+    ///         80%).  At the cap only 20% of a deposit's fee buys action
+    ///         budget; the rest is AMM liquidity.  Enforced on `ammSeedRatioBps` at
     ///         construction (`AmmSeedRatioExceedsMax` otherwise).
     /// @dev    Constitutional cap; a change is a Genesis-Plan §13.6
     ///         amendment, pinned in source by
@@ -718,8 +714,8 @@ contract KnomosisBridge is IKnomosisBridge, ReentrancyGuard {
         // ---- Embedded-AMM seed-ratio validation (Workstream GP.11.1) ----
         // The seed ratio is bounded above by the constitutional
         // MAX_AMM_SEED_RATIO_BPS so a deployment cannot commit so much of
-        // each fee deposit to locked AMM liquidity that sequencer claims
-        // starve.  0 is admissible and disables the AMM (no deposit seeds
+        // each fee deposit to AMM liquidity that it buys next to no
+        // budget.  0 is admissible and disables the AMM (no deposit seeds
         // the reserves), preserving the pre-v1.3 behaviour exactly.
         if (args.ammSeedRatioBps > MAX_AMM_SEED_RATIO_BPS) {
             revert AmmSeedRatioExceedsMax(args.ammSeedRatioBps);
@@ -1358,8 +1354,8 @@ contract KnomosisBridge is IKnomosisBridge, ReentrancyGuard {
         // swap, so a seed split would only divert ETH fees toward a
         // reserve actor that can never trade them back.  A BOLD-disabled
         // deployment therefore splits NOTHING regardless of the
-        // configured ratio — the whole poolAmount stays
-        // sequencer-claimable free pool.  This is load-bearing, not mere
+        // configured ratio — the whole poolAmount goes
+        // to the gas pool.  This is load-bearing, not mere
         // defence in depth: the constructor's
         // `AmmDisasterRecoveryRequired` guard is nested under
         // `boldEnabled`, so a `ratio > 0 && !boldEnabled` deployment is
