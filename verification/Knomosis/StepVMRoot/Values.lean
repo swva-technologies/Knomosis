@@ -435,7 +435,7 @@ theorem getD_reverse (w : U256) {i : Nat} (hi : i < 32) :
 /-- **`decodeCounter`** reads the number of a counter's cell value, and refuses other bytes. -/
 theorem decode_enter {f p : Nat} {v : List UInt8} {ret : U256} (hf : Free m f)
     (hv : Held m f p v)
-    (hr : decodeNatCellValue ⟨v.toArray⟩ = none → ∀ o, Q (.reverted o))
+    (hr : ¬ IsCounter v → ∀ o, Q (.reverted o))
     (h : ∀ m' n, Grown m m' f f → n < 2 ^ 64 → decodeNatCellValue ⟨v.toArray⟩ = some n →
       Q (.returned ⟨n.toU256 :: s, m'⟩)) :
     Enter prog ctx decodeFn ⟨p.toU256 :: ret :: s, m⟩ Q := by
@@ -458,6 +458,6 @@ theorem decode_enter {f p : Nat} {v : List UInt8} {ret : U256} (hf : Free m f)
     rw [Nat.testBit_shiftRight, Nat.testBit_shiftRight, Nat.testBit_mod_two_pow]
     simp only [show 8 * i + j < 64 by omega, decide_true, Bool.true_and]
   · steps [U256.eqCheck_eq_zero_iff, ne_eq, not_true_eq_false, ite_false]
-    exact hr (decodeNat_none hc) _
+    exact hr hc _
 
 end Knomosis.StepVMRoot

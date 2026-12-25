@@ -28,24 +28,24 @@ open Jaune Blanc.Lift
 
 /-- `f` from `s` ends, in a way `Q` accepts. -/
 def Ends (fs : List SFunc) (ctx : CallContext) (f : SFunc) (s : St) (Q : Res → Prop) : Prop :=
-  ∃ n r, run fs ctx n f s = some r ∧ Q r
+  ∃ n r, run fs ctx none n f s = some r ∧ Q r
 
 variable {fs : List SFunc} {ctx : CallContext} {n : Nat} {f g : SFunc} {s : List U256} {m : Memory}
   {x y z d w : U256} {r : Res} {Q : Res → Prop}
 
 /-- More fuel changes no answer. -/
-theorem run_succ : ∀ {n f s r},
-    run fs ctx n f s = some r → run fs ctx (n + 1) f s = some r := by
+theorem run_succ : ∀ {n rd f s r},
+    run fs ctx rd n f s = some r → run fs ctx rd (n + 1) f s = some r := by
   intro n
   induction n with
-  | zero => intro f s r h; simp [run] at h
+  | zero => intro rd f s r h; simp [run] at h
   | succ n ih =>
-    intro f s r h
+    intro rd f s r h
     unfold run at h
     split at h
     all_goals try (simp at h; done)
     all_goals (have he := Nat.succ.inj ‹n + 1 = _›; subst he)
-    all_goals unfold run
+    all_goals rw [run]
     · split at h <;> rename_i hw
       · simp only [hw, ite_true]; exact ih h
       · simp only [hw, ite_false]; exact ih h
@@ -57,8 +57,10 @@ theorem run_succ : ∀ {n f s r},
     · exact h
     · exact h
     · exact h
-    · obtain ⟨g, hg, h⟩ := Option.bind_eq_some_iff.1 h
-      exact Option.bind_eq_some_iff.2 ⟨g, hg, ih h⟩
+    · split at h
+      · exact h
+      · obtain ⟨g, hg, h⟩ := Option.bind_eq_some_iff.1 h
+        exact Option.bind_eq_some_iff.2 ⟨g, hg, ih h⟩
     · exact ih h
     · obtain ⟨g, hg, h⟩ := Option.bind_eq_some_iff.1 h
       exact Option.bind_eq_some_iff.2 ⟨g, hg, ih h⟩
@@ -69,8 +71,8 @@ theorem run_succ : ∀ {n f s r},
       cases q <;> first | exact h | exact ih h
 
 /-- More fuel changes no answer. -/
-theorem run_le {n k f s r} (h : run fs ctx n f s = some r) (hk : n ≤ k) :
-    run fs ctx k f s = some r := by
+theorem run_le {n k rd f s r} (h : run fs ctx rd n f s = some r) (hk : n ≤ k) :
+    run fs ctx rd k f s = some r := by
   induction hk with
   | refl => exact h
   | step _ ih => exact run_succ ih
@@ -80,7 +82,7 @@ theorem Ends.mono {Q' : Res → Prop} {s : St} (h : Ends fs ctx f s Q) (hq : ∀
     Ends fs ctx f s Q' := let ⟨n, r, h, hr⟩ := h; ⟨n, r, h, hq r hr⟩
 
 /-- One step of `run` is one step of `Ends`. -/
-theorem Ends.step {s s' : St} (h : ∀ n, run fs ctx (n + 1) f s = run fs ctx n g s') :
+theorem Ends.step {s s' : St} (h : ∀ n, run fs ctx none (n + 1) f s = run fs ctx none n g s') :
     Ends fs ctx f s Q ↔ Ends fs ctx g s' Q := by
   constructor
   · rintro ⟨n, r, hn, hr⟩
@@ -90,7 +92,7 @@ theorem Ends.step {s s' : St} (h : ∀ n, run fs ctx (n + 1) f s = run fs ctx n 
   · rintro ⟨n, r, hn, hr⟩; exact ⟨n + 1, r, (h n).trans hn, hr⟩
 
 /-- An instruction that ends the run ends it with its result. -/
-theorem Ends.fin {s : St} {q} (h : ∀ n, run fs ctx (n + 1) f s = some q) :
+theorem Ends.fin {s : St} {q} (h : ∀ n, run fs ctx none (n + 1) f s = some q) :
     Ends fs ctx f s Q ↔ Q q := by
   constructor
   · rintro ⟨n, r, hn, hr⟩
@@ -148,6 +150,7 @@ theorem Enter.of {k} {s : St} (hg : fs[k]? = some g) : Enter fs ctx k s Q ↔ En
 /-- What the caller needs of a call: its own continuation from the return, or an abort. -/
 def Then (fs : List SFunc) (ctx : CallContext) (f : SFunc) (Q : Res → Prop) : Res → Prop
   | .returned q => Ends fs ctx f q Q
+  | .asks g q ks => Q (.asks g q (ks ++ [f]))
   | r => Q r
 
 /-- A call of an internal function: its return goes on with the caller's code. -/
@@ -195,6 +198,14 @@ def Then (fs : List SFunc) (ctx : CallContext) (f : SFunc) (Q : Res → Prop) : 
 
 /-- A finished call ends the caller too. -/
 @[evm_step] theorem then_finished {o} : Then fs ctx f Q (.finished o) ↔ Q (.finished o) := Iff.rfl
+
+/-- A `STATICCALL` stops the run at its question. -/
+@[evm_step] theorem ends_staticcall {q : St} :
+    Ends fs ctx (.next (.plain .gas) (.next (.message .staticcall) f)) q Q ↔ Q (.asks f q []) := Ends.fin fun _ => rfl
+
+/-- A question asked in a function is asked by its caller. -/
+@[evm_step] theorem then_asks {q ks} : Then fs ctx f Q (.asks g q ks) ↔ Q (.asks g q (ks ++ [f])) :=
+  Iff.rfl
 
 /-! ### The instructions -/
 
@@ -342,10 +353,11 @@ exceptionally ends in a way that `Q` accepts, if the program does. -/
 theorem bytes_sound {code : ByteArray} {c : Cert} (hc : Cert.check code c = true)
     {x : Frame.Running} {ex : Frame.Exit} (hcode : x.context.code = code) (hpc : x.pc = 0)
     (hstops : Stops ex) (t : Frame.Run x (.exit (.ok ex)))
-    (h : Enter c.prog x.context 0 (.of x.state) Q) : ∃ r : Res, r.Of (.halted ex) ∧ Q r := by
+    (h : Enter c.prog x.context 0 (.of x.state) Q) :
+    ∃ r : Res, r.Of (StepIn ⟨x, .ok ex, t⟩) c.prog x.context (.halted ex) ∧ Q r := by
   obtain ⟨f, hf, n, r, hr, hq⟩ := h
-  obtain ⟨g, hg, hrun⟩ := lift_sound hc ProgMessageLaw.of_all hcode hpc hstops t
+  obtain ⟨g, hg, hrun⟩ := lift_sound_located_checked hc hcode hpc hstops t
   cases hf.symm.trans hg
-  exact ⟨r, run_sound hrun hstops hr, hq⟩
+  exact ⟨r, run_sound StepIn.run hrun hstops .none hr, hq⟩
 
 end Knomosis.Evm

@@ -414,7 +414,7 @@ theorem PendAt.levels {m : Memory} {top : Nat} :
 
 variable (L) in
 /-- The cells, sorted, in an array at `base` that the walk leaves alone. -/
-structure CellsAt (m : Memory) (base : Nat) (cs : List Cell) : Prop where
+structure LeavesAt (m : Memory) (base : Nat) (cs : List Cell) : Prop where
   /-- There are as many as the pending array has places. -/
   count : cs.length = L.n
   /-- No address overflows. -/
@@ -432,7 +432,7 @@ theorem at_settle {q : St} : Ends prog ctx t_13c0_c171 q Q ↔ Enter prog ctx se
   (Enter.of (show prog[settleLoop]? = some t_13c0_c171 from rfl)).symm
 
 /-- **One cell's start**: its hashes, and the level where it meets the next. -/
-theorem cell_enter {m₀ : Memory} {cs : List Cell} {base : Nat} (hc : CellsAt L m₀ base cs)
+theorem leafWord_enter {m₀ : Memory} {cs : List Cell} {base : Nat} (hc : LeavesAt L m₀ base cs)
     {ap x : U256} {i top g : Nat} {s : List U256} {P : List Pending} {m : Memory}
     (hi : i < cs.length) (hS : State L W m₀ m g top P)
     (hne : ∀ h : i + 1 < cs.length, cs[i].path ≠ cs[i + 1].path)
@@ -502,7 +502,7 @@ theorem at_finish {q : St} : Ends prog ctx t_1228_c171 q Q ↔ Finish ctx q Q :=
 /-- **The walk of the deployed code is `runCells`.** -/
 theorem cell_loop (R : Reads ctx pf W sib) (hunfit : R.Unfit Q)
     {m₀ : Memory} {cs : List Cell} {base : Nat}
-    (hc : CellsAt L m₀ base cs) (hn : m₀.wordAt L.pend = L.n.toU256) (hsm : L.n < 2 ^ 32)
+    (hc : LeavesAt L m₀ base cs) (hn : m₀.wordAt L.pend = L.n.toU256) (hsm : L.n < 2 ^ 32)
     (hne : ∀ j (h : j + 1 < cs.length), cs[j].path ≠ cs[j + 1].path) {ap x : U256} {s : List U256} :
     ∀ (k i top g : Nat) (P : List Pending) (m : Memory), i + k = L.n → State L W m₀ m g top P →
     top ≤ L.free + 96 * i → P.length ≤ i → g + 256 * P.length ≤ 512 * i →
@@ -538,7 +538,7 @@ theorem cell_loop (R : Reads ctx pf W sib) (hunfit : R.Unfit Q)
         · rw [h0]; decide
         · exact Nat.le_of_lt ((Nat.log2_lt h0).2
             (Nat.xor_lt_two_pow (U256.toNat_lt _) (U256.toNat_lt _)))
-    refine cell_enter hc hil hS (hne i) fun m1 hS1 => ?_
+    refine leafWord_enter hc hil hS (hne i) fun m1 hS1 => ?_
     refine settle_loop R hunfit hn he (by omega) P 0 g _ _ m1 (by omega) (by omega) (by omega)
       hS1 ?_ ?_
     · intro h

@@ -101,7 +101,7 @@ theorem ready_enter {base n F top : Nat} {os : List Placed} {m₀ m : Memory} {T
         have := U256.toNat_lt (dataOf ctx pf pf)
         rw [U256.toNat_add, toNat_word (by omega), Nat.lowBits_eq]; omega]
   have hlen : (T.map Prod.snd).length = n := by rw [List.length_map, hT]
-  have hcells : CellsAt L m3 base (T.map Prod.snd) := by
+  have hcells : LeavesAt L m3 base (T.map Prod.snd) := by
     refine ⟨hlen, by omega, fun a h1 h2 => ?_, ?_, fun j hj => ?_⟩
     · exact ⟨by omega, by omega, Or.inl (by omega), Or.inl (by omega)⟩
     · exact (hold.wordAt (by omega) (by omega)).trans hS.count

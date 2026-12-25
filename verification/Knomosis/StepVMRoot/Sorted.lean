@@ -27,7 +27,7 @@ theorem at_place {q : St} : Ends prog ctx t_14d6_c26 q Q ↔ Enter prog ctx plac
   (Enter.of (show prog[placeLoop]? = some t_14d6_c26 from rfl)).symm
 
 /-- **An opened cell's turn**: the code takes the one that the array `lv` names. -/
-theorem opened_enter {lv o i q top : Nat} {wn ap x wp : U256} {s : List U256}
+theorem openedCount_enter {lv o i q top : Nat} {wn ap x wp : U256} {s : List U256}
     (hlv : lv + 32 + 32 * o < 2 ^ 64) (hi : i < n) (hn : n < 2 ^ 64) (hio : i < o)
     (ho : m.wordAt lv = o.toU256) (hq : m.wordAt (lv + 32 + 32 * i) = q.toU256)
     (hlt : lv + 32 + 32 * o ≤ top) (h0 : 96 ≤ lv)
@@ -224,7 +224,7 @@ theorem sort_loop {lv F wat : Nat} {os : List Placed} {m₀ : Memory} {ap x wp :
         Memory.wordAt_eq_of_agreeOn fun j _ _ => hm.rest j (by omega) (by omega) (by omega)
       have hq := hnames i hio
       rw [Nat.zero_add, ← hold _ (by omega) (by omega), ← hci] at hq
-      refine opened_enter (o := os.length) (by omega) (by omega) (by omega) hio
+      refine openedCount_enter (o := os.length) (by omega) (by omega) (by omega) hio
         ((hold _ h0 (by omega)).trans hcount) hq (by omega) h0 hm.free (by omega)
         fun m1 h1 h2 => ?_
       have hk := keep m1 _ h1 (by omega) h2
