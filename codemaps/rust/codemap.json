@@ -15,11 +15,11 @@
       "**/*.rs"
     ],
     "digest_algorithm": "sha256",
-    "source_digest": "ad9819289e971e5dd650460bcc2182aafe7fcd296bdaf20b59854e5186ef1411"
+    "source_digest": "d2805036dfa89db6a75c083cf82f298a947ceeb78b98ec2891ca7011c6aafa59"
   },
   "summary": {
     "module_count": 186,
-    "declaration_count": 4146
+    "declaration_count": 4152
   },
   "modules": [
     {
@@ -35842,7 +35842,7 @@
     {
       "module": "runtime::knomosis-l1::src::buyer",
       "path": "runtime/knomosis-l1/src/buyer.rs",
-      "declaration_count": 36,
+      "declaration_count": 42,
       "declarations": [
         {
           "kind": "const",
@@ -35852,38 +35852,44 @@
         },
         {
           "kind": "const",
+          "name": "KNOWN_BLOCKS",
+          "line": 45,
+          "called": []
+        },
+        {
+          "kind": "const",
           "name": "MOST_DEPTH",
-          "line": 46,
+          "line": 48,
           "called": []
         },
         {
           "kind": "const",
           "name": "BUY_GAS",
-          "line": 50,
+          "line": 52,
           "called": []
         },
         {
           "kind": "const",
           "name": "COLLECT_GAS",
-          "line": 53,
+          "line": 55,
           "called": []
         },
         {
           "kind": "const",
           "name": "MOST_DOUBLINGS",
-          "line": 56,
+          "line": 59,
           "called": []
         },
         {
           "kind": "const",
           "name": "RECORD",
-          "line": 59,
+          "line": 62,
           "called": []
         },
         {
           "kind": "static",
           "name": "SOLD",
-          "line": 62,
+          "line": 65,
           "called": [
             "Word",
             "keccak"
@@ -35892,7 +35898,7 @@
         {
           "kind": "struct",
           "name": "Record",
-          "line": 67,
+          "line": 70,
           "called": [
             "WithdrawalWords",
             "amount",
@@ -35904,13 +35910,13 @@
         {
           "kind": "impl",
           "name": "Record",
-          "line": 78,
+          "line": 81,
           "called": []
         },
         {
           "kind": "fn",
           "name": "read",
-          "line": 80,
+          "line": 83,
           "called": [
             "TURN_SLOTS",
             "WithdrawalWords",
@@ -35927,7 +35933,7 @@
         {
           "kind": "fn",
           "name": "period",
-          "line": 93,
+          "line": 96,
           "called": [
             "PERIOD_TURNS",
             "turn"
@@ -35936,7 +35942,7 @@
         {
           "kind": "fn",
           "name": "ends",
-          "line": 98,
+          "line": 101,
           "called": [
             "STAND_BLOCKS",
             "period",
@@ -35946,7 +35952,7 @@
         {
           "kind": "fn",
           "name": "highest_fee",
-          "line": 104,
+          "line": 107,
           "called": [
             "CLOSING_BLOCKS",
             "RISE_BLOCKS",
@@ -35961,28 +35967,55 @@
         {
           "kind": "fn",
           "name": "offer",
-          "line": 119,
+          "line": 122,
           "called": [
-            "PATIENCE_BLOCKS",
             "Terms",
             "amount",
             "fee",
             "head",
             "highest_fee",
             "min",
-            "terms"
+            "terms",
+            "until"
           ]
         },
         {
           "kind": "enum",
           "name": "Due",
-          "line": 129,
+          "line": 130,
           "called": []
         },
         {
           "kind": "struct",
+          "name": "Sent",
+          "line": 137,
+          "called": [
+            "Due",
+            "until"
+          ]
+        },
+        {
+          "kind": "impl",
+          "name": "Sent",
+          "line": 146,
+          "called": []
+        },
+        {
+          "kind": "fn",
+          "name": "next",
+          "line": 149,
+          "called": [
+            "MOST_DOUBLINGS",
+            "PATIENCE_BLOCKS",
+            "head",
+            "over",
+            "until"
+          ]
+        },
+        {
+          "kind": "struct",
           "name": "Buyer",
-          "line": 136,
+          "line": 166,
           "called": [
             "Address",
             "ClaimChain",
@@ -35996,13 +36029,13 @@
         {
           "kind": "impl",
           "name": "Buyer",
-          "line": 145,
+          "line": 175,
           "called": []
         },
         {
           "kind": "fn",
           "name": "new",
-          "line": 151,
+          "line": 181,
           "called": [
             "ActionKey",
             "Inbox",
@@ -36020,7 +36053,7 @@
         {
           "kind": "fn",
           "name": "buy",
-          "line": 170,
+          "line": 200,
           "called": [
             "Err",
             "session"
@@ -36029,7 +36062,7 @@
         {
           "kind": "fn",
           "name": "session",
-          "line": 180,
+          "line": 210,
           "called": [
             "ActError",
             "Session",
@@ -36047,7 +36080,7 @@
         {
           "kind": "fn",
           "name": "bought",
-          "line": 201,
+          "line": 231,
           "called": [
             "L1Error",
             "SOLD",
@@ -36068,7 +36101,7 @@
         {
           "kind": "fn",
           "name": "is_paid",
-          "line": 213,
+          "line": 243,
           "called": [
             "L1Error",
             "id",
@@ -36080,8 +36113,23 @@
         },
         {
           "kind": "fn",
+          "name": "was_paid",
+          "line": 249,
+          "called": [
+            "L1Error",
+            "call_data",
+            "final_call",
+            "id",
+            "inbox",
+            "paid",
+            "rpc",
+            "word"
+          ]
+        },
+        {
+          "kind": "fn",
           "name": "is_sold",
-          "line": 219,
+          "line": 256,
           "called": [
             "L1Error",
             "Record",
@@ -36098,7 +36146,7 @@
         {
           "kind": "fn",
           "name": "record_call",
-          "line": 229,
+          "line": 266,
           "called": [
             "Record",
             "Word",
@@ -36111,12 +36159,12 @@
         {
           "kind": "struct",
           "name": "Session",
-          "line": 237,
+          "line": 274,
           "called": [
             "Buyer",
-            "Due",
             "Host",
             "Record",
+            "Sent",
             "bought",
             "buyer",
             "host",
@@ -36128,7 +36176,7 @@
         {
           "kind": "impl",
           "name": "Session<'_>",
-          "line": 257,
+          "line": 293,
           "called": [
             "Session",
             "_"
@@ -36137,11 +36185,10 @@
         {
           "kind": "fn",
           "name": "round",
-          "line": 260,
+          "line": 296,
           "called": [
             "ActError",
             "MOST_DEPTH",
-            "_",
             "act",
             "address",
             "at",
@@ -36168,13 +36215,14 @@
             "sender",
             "sent",
             "settled",
-            "wanted"
+            "wanted",
+            "was_paid"
           ]
         },
         {
           "kind": "fn",
           "name": "learn",
-          "line": 317,
+          "line": 356,
           "called": [
             "ActError",
             "MadeRequest",
@@ -36203,9 +36251,10 @@
         {
           "kind": "fn",
           "name": "wanted",
-          "line": 346,
+          "line": 385,
           "called": [
             "CLOSING_BLOCKS",
+            "KNOWN_BLOCKS",
             "TURN_BLOCKS",
             "_",
             "amount",
@@ -36231,7 +36280,7 @@
         {
           "kind": "fn",
           "name": "act",
-          "line": 372,
+          "line": 411,
           "called": [
             "ActError",
             "BUY_GAS",
@@ -36239,8 +36288,8 @@
             "Call",
             "Due",
             "Err",
-            "MOST_DOUBLINGS",
-            "PATIENCE_BLOCKS",
+            "KNOWN_BLOCKS",
+            "Sent",
             "WithdrawalRequest",
             "_",
             "address",
@@ -36261,7 +36310,6 @@
             "id",
             "inbox",
             "is_sold",
-            "min",
             "next",
             "offer",
             "payload",
@@ -36269,20 +36317,20 @@
             "record_call",
             "resource",
             "rpc",
-            "saturating_sub",
             "send",
             "sender",
             "sent",
             "start",
             "terms",
             "text",
+            "until",
             "word"
           ]
         },
         {
           "kind": "fn",
           "name": "amount",
-          "line": 446,
+          "line": 490,
           "called": [
             "ok",
             "word"
@@ -36291,7 +36339,7 @@
         {
           "kind": "fn",
           "name": "amount_word",
-          "line": 454,
+          "line": 498,
           "called": [
             "Word",
             "amount",
@@ -36302,9 +36350,12 @@
         {
           "kind": "mod",
           "name": "tests",
-          "line": 461,
+          "line": 505,
           "called": [
+            "Due",
+            "MOST_DOUBLINGS",
             "Record",
+            "Sent",
             "Terms",
             "amount_word",
             "word"
@@ -36313,7 +36364,7 @@
         {
           "kind": "fn",
           "name": "record",
-          "line": 464,
+          "line": 508,
           "called": [
             "Record",
             "amount",
@@ -36325,7 +36376,7 @@
         {
           "kind": "fn",
           "name": "the_fee_over_a_sale",
-          "line": 478,
+          "line": 522,
           "called": [
             "ends",
             "fee",
@@ -36336,7 +36387,7 @@
         {
           "kind": "fn",
           "name": "the_offer",
-          "line": 501,
+          "line": 545,
           "called": [
             "Terms",
             "amount",
@@ -36346,6 +36397,21 @@
             "record",
             "resource",
             "terms"
+          ]
+        },
+        {
+          "kind": "fn",
+          "name": "a_purchase_that_does_not_land",
+          "line": 567,
+          "called": [
+            "MOST_DOUBLINGS",
+            "Sent",
+            "at",
+            "head",
+            "last",
+            "next",
+            "sent",
+            "until"
           ]
         }
       ]

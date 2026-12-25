@@ -32,8 +32,8 @@ use knomosis_kernel_process::wire::{MadeRequest, WithdrawalRequest, WithdrawalWo
 use crate::claims::{period_closes, ClaimChain, STAND_BLOCKS};
 use crate::follower::{ActError, FollowError, Host};
 use crate::inbox::{
-    address, address_word, keccak, number, view, word, Address, Inbox, Word, CLOSING_BLOCKS,
-    PERIOD_TURNS, TURN_BLOCKS, TURN_SLOTS,
+    address, address_word, call_data, keccak, number, view, word, Address, Inbox, Word,
+    CLOSING_BLOCKS, PERIOD_TURNS, TURN_BLOCKS, TURN_SLOTS,
 };
 use crate::rpc::L1Error;
 use crate::sender::{Call, Sender, PATIENCE_BLOCKS};
@@ -42,8 +42,10 @@ use crate::terms::{share, Terms};
 /// For how many blocks a sale's highest fee rises (`SALE_RISE_BLOCKS`).
 const RISE_BLOCKS: u64 = 300;
 
-/// How far back the block may be that a purchase names, so that L1 still knows
-/// it when the purchase lands.  L1 knows 256.
+/// For how many blocks L1 knows the block that a purchase names.
+const KNOWN_BLOCKS: u64 = 256;
+
+/// How far back that block may be, so that the purchase has time to land.
 const MOST_DEPTH: u64 = 240;
 
 /// The most gas of a purchase.  The recipient's own code runs in it, and is
@@ -53,8 +55,9 @@ const BUY_GAS: u64 = 200_000;
 /// The most gas of the call that pays a withdrawal.
 const COLLECT_GAS: u64 = 1_000_000;
 
-/// How often fees are doubled at most: whatever this program sends can wait.
-const MOST_DOUBLINGS: u64 = 1;
+/// How often fees are doubled at most.  They are after a few blocks, and then
+/// only for a purchase that takes the place of one that L1 would refuse by then.
+const MOST_DOUBLINGS: u32 = 6;
 
 /// The type of a `PendingWithdrawal` in a function's signature.
 const RECORD: &str = "(uint64,address,uint256,uint256,uint64,uint64)";
@@ -116,11 +119,9 @@ impl Record {
     }
 
     /// The fee to buy it for after the block `head`: the highest one that L1
-    /// takes in each of the next few blocks, if that is enough.
-    fn offer(&self, terms: &Terms, head: u64) -> Option<u128> {
-        let fee = self
-            .highest_fee(head)?
-            .min(self.highest_fee(head + PATIENCE_BLOCKS)?);
+    /// takes in each block up to `until`, if that is enough.
+    fn offer(&self, terms: &Terms, head: u64, until: u64) -> Option<u128> {
+        let fee = self.highest_fee(head)?.min(self.highest_fee(until)?);
         (terms.fee(self.amount) <= fee).then_some(fee)
     }
 }
@@ -130,6 +131,35 @@ impl Record {
 enum Due {
     Buy(u64),
     Collect(u64),
+}
+
+/// What was sent last.
+#[derive(Clone, Copy, Debug)]
+struct Sent {
+    due: Due,
+    /// The block it was first sent after.
+    since: u64,
+    doublings: u32,
+    /// The last block in which L1 takes it.
+    until: u64,
+}
+
+impl Sent {
+    /// What to send after the block `head` in its place, if L1 takes that up to
+    /// `until`.  It stays as it is as long as it may land.
+    fn next(self, head: u64, until: u64) -> Self {
+        let late = self.doublings == 0 && self.since + PATIENCE_BLOCKS <= head;
+        let over = self.until <= head + PATIENCE_BLOCKS;
+        if self.doublings < MOST_DOUBLINGS && (late || over) {
+            Self {
+                doublings: self.doublings + 1,
+                until,
+                ..self
+            }
+        } else {
+            self
+        }
+    }
 }
 
 /// Whoever buys withdrawals.
@@ -216,6 +246,13 @@ impl Buyer {
         Ok(view(rpc, &self.bridge, "isRedeemed(uint64)", &[word(id)])? != [0; 32])
     }
 
+    /// Whether it has for good.
+    fn was_paid(&self, id: u64) -> Result<bool, L1Error> {
+        let data = call_data("isRedeemed(uint64)", &[word(id)]);
+        let paid = self.chain.inbox.rpc.final_call(&self.bridge, &data)?;
+        Ok(paid == word(1))
+    }
+
     /// Whether somebody has bought a withdrawal.
     fn is_sold(&self, record: &Record) -> Result<bool, L1Error> {
         let rpc = &self.chain.inbox.rpc;
@@ -242,13 +279,12 @@ struct Session<'a> {
     next: u64,
     /// The first block whose sales are not final.
     read: u64,
-    /// What was bought in final blocks and is not known to be paid: the prices,
-    /// by number.
+    /// What was bought in final blocks and is not paid for good: the prices, by
+    /// number.
     bought: BTreeMap<u64, u128>,
     /// The withdrawals that were bought or still may be.
     records: BTreeMap<u64, Record>,
-    /// What was sent last, and in which block first.
-    sent: Option<(Due, u64)>,
+    sent: Option<Sent>,
     /// The withdrawals whose purchase landed or was overtaken.  They are not
     /// tried again: one whose recipient does not take the money would cost gas
     /// for ever.
@@ -291,6 +327,9 @@ impl Session<'_> {
         }
         for id in paid {
             bought.remove(&id);
+            if self.bought.contains_key(&id) && self.buyer.was_paid(id)? {
+                self.bought.remove(&id);
+            }
         }
         if head <= finalised + MOST_DEPTH && !self.buyer.chain.is_closed()? {
             due.extend(
@@ -300,8 +339,8 @@ impl Session<'_> {
             );
         }
         // Whatever is under way goes on.
-        if let Some((sent, _)) = self.sent {
-            if let Some(at) = due.iter().position(|other| *other == sent) {
+        if let Some(sent) = self.sent {
+            if let Some(at) = due.iter().position(|other| *other == sent.due) {
                 due.swap(0, at);
             }
         }
@@ -356,7 +395,7 @@ impl Session<'_> {
         for terms in &self.buyer.terms {
             let room = terms.most.saturating_sub(tied(terms.resource));
             wanted.extend(self.records.iter().filter_map(|(id, record)| {
-                let fee = record.offer(terms, head)?;
+                let fee = record.offer(terms, head, finalised + KNOWN_BLOCKS)?;
                 let fits = record.resource == terms.resource
                     && !bought.contains_key(id)
                     && !self.tried.contains(id)
@@ -377,11 +416,13 @@ impl Session<'_> {
         };
         let buyer = &mut *self.buyer;
         let inbox = &buyer.chain.inbox;
-        let (data, value, most_gas) = match due {
+        let (data, value, most_gas, until) = match due {
             Due::Buy(_) => {
                 let terms = buyer.terms.iter();
                 let mut terms = terms.filter(|terms| terms.resource == record.resource);
-                let Some(fee) = terms.next().and_then(|terms| record.offer(terms, head)) else {
+                let until = finalised + KNOWN_BLOCKS;
+                let terms = terms.next();
+                let Some(fee) = terms.and_then(|terms| record.offer(terms, head, until)) else {
                     return Ok(false);
                 };
                 let ether = record.resource == 0;
@@ -389,12 +430,13 @@ impl Session<'_> {
                 let more = [amount_word(fee), word(inbox.start + finalised), named];
                 let signature = format!("buyWithdrawal({RECORD},uint256,uint256,bytes32)");
                 let price = if ether { record.amount - fee } else { 0 };
-                (record_call(&signature, record, &more), price, BUY_GAS)
+                let data = record_call(&signature, record, &more);
+                (data, price, BUY_GAS, until)
             }
             Due::Collect(_) => match self.host.ask(0, &WithdrawalRequest { id }.payload()) {
                 Ok(text) => {
                     let data = hex::decode(text).map_err(|_| L1Error::Answer("a call"))?;
-                    (data, 0, COLLECT_GAS)
+                    (data, 0, COLLECT_GAS, u64::MAX)
                 }
                 // The kernel does not know yet that the period has settled.
                 Err(FollowError::Refused { .. }) => return Ok(false),
@@ -404,7 +446,7 @@ impl Session<'_> {
         let from = buyer.sender.address();
         let gas = inbox.rpc.gas_of(&from, &buyer.bridge, value, &data)?;
         let Some(gas) = gas.filter(|gas| *gas <= most_gas) else {
-            if self.sent.take_if(|(sent, _)| *sent == due).is_some() {
+            if self.sent.take_if(|sent| sent.due == due).is_some() {
                 // It may have landed, and then has to be counted first.
                 self.tried.insert(id);
                 return Ok(true);
@@ -416,12 +458,16 @@ impl Session<'_> {
             }
             return Ok(false);
         };
-        let since = match self.sent {
-            Some((sent, since)) if sent == due => since,
-            _ => head,
+        let sent = match self.sent {
+            Some(sent) if sent.due == due => sent.next(head, until),
+            _ => Sent {
+                due,
+                since: head,
+                doublings: 0,
+                until,
+            },
         };
-        self.sent = Some((due, since));
-        let doublings = (head.saturating_sub(since) / PATIENCE_BLOCKS).min(MOST_DOUBLINGS);
+        self.sent = Some(sent);
         let call = Call {
             due,
             to: buyer.bridge,
@@ -431,9 +477,7 @@ impl Session<'_> {
             value,
             blobs: &[],
         };
-        let landed = buyer
-            .sender
-            .send(inbox, None, call, doublings.try_into().unwrap_or(0))?;
+        let landed = buyer.sender.send(inbox, None, call, sent.doublings)?;
         if landed {
             tracing::info!(?due, "on L1");
             self.sent = None;
@@ -460,7 +504,7 @@ fn amount_word(amount: u128) -> Word {
 
 #[cfg(test)]
 mod tests {
-    use super::{amount_word, word, Record, Terms};
+    use super::{amount_word, word, Due, Record, Sent, Terms, MOST_DOUBLINGS};
 
     fn record(amount: u128, max_fee: u128) -> Record {
         let words = [
@@ -508,14 +552,39 @@ mod tests {
         };
         let sold = record(1_000_000, 3000);
         assert_eq!(terms.fee(sold.amount), 1500);
-        assert_eq!(sold.offer(&terms, 204), None);
-        assert_eq!(sold.offer(&terms, 205), Some(1500));
-        assert_eq!(sold.offer(&terms, 300), Some(2450));
-        assert_eq!(sold.offer(&terms, 26_300), None);
-        let larger = record(1_000_000_000, 3_000_000);
-        let falling = larger.offer(&terms, 20_000).unwrap();
-        assert_eq!(Some(falling), larger.highest_fee(20_003));
-        assert!(falling < larger.highest_fee(20_000).unwrap());
-        assert_eq!(record(1_000_000, 1499).offer(&terms, 355), None);
+        assert_eq!(sold.offer(&terms, 204, 364), None);
+        assert_eq!(sold.offer(&terms, 205, 365), Some(1500));
+        assert_eq!(sold.offer(&terms, 300, 460), Some(2450));
+        assert_eq!(sold.offer(&terms, 26_200, 26_360), None);
+        let falling = sold.offer(&terms, 20_000, 20_160).unwrap();
+        assert_eq!(Some(falling), sold.highest_fee(20_160));
+        assert!(falling < sold.highest_fee(20_000).unwrap());
+        assert_eq!(sold.offer(&terms, 52_100, 52_260), None);
+        assert_eq!(record(1_000_000, 1499).offer(&terms, 355, 515), None);
+    }
+
+    /// Its fees are doubled once, and a new one is sent before L1 refuses it.
+    #[test]
+    fn a_purchase_that_does_not_land() {
+        let first = Sent {
+            due: Due::Buy(0),
+            since: 100,
+            doublings: 0,
+            until: 290,
+        };
+        let at = |sent: Sent, head: u64| {
+            let next = sent.next(head, head + 190);
+            (next.doublings, next.until)
+        };
+        assert_eq!(at(first, 102), (0, 290));
+        assert_eq!(at(first, 103), (1, 293));
+        let second = first.next(103, 293);
+        assert_eq!(at(second, 289), (1, 293));
+        assert_eq!(at(second, 290), (2, 480));
+        let last = Sent {
+            doublings: MOST_DOUBLINGS,
+            ..second
+        };
+        assert_eq!(at(last, 290), (MOST_DOUBLINGS, 293));
     }
 }
