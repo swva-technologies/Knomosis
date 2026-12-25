@@ -15,11 +15,11 @@
       "**/*.lean"
     ],
     "digest_algorithm": "sha256",
-    "source_digest": "5824d0c0b743493e8e3f44cf0af402b2bf5dd47a306640f3ee5561e1b3eb1a6a"
+    "source_digest": "34eabe5df843639aca2a359b72861f88e31b46c6b34b11f17f891b4e7faac2cb"
   },
   "summary": {
     "module_count": 355,
-    "declaration_count": 5771
+    "declaration_count": 5772
   },
   "modules": [
     {
@@ -39198,7 +39198,7 @@
     {
       "module": "LegalKernel.Runtime.SlotPrice",
       "path": "LegalKernel/Runtime/SlotPrice.lean",
-      "declaration_count": 17,
+      "declaration_count": 18,
       "declarations": [
         {
           "kind": "namespace",
@@ -39234,31 +39234,30 @@
         },
         {
           "kind": "def",
-          "name": "gasOfBlob",
+          "name": "gasOfRelay",
           "line": 50,
           "called": []
         },
         {
           "kind": "def",
-          "name": "wei",
+          "name": "gasOfBlob",
           "line": 53,
+          "called": []
+        },
+        {
+          "kind": "def",
+          "name": "wei",
+          "line": 56,
           "called": [
             "PostingCost",
             "gasOfBlob",
-            "gasOfPosting"
+            "gasOfPosting",
+            "gasOfRelay"
           ]
         },
         {
           "kind": "def",
           "name": "tenths",
-          "line": 58,
-          "called": [
-            "PostingCost"
-          ]
-        },
-        {
-          "kind": "def",
-          "name": "price",
           "line": 62,
           "called": [
             "PostingCost"
@@ -39266,8 +39265,16 @@
         },
         {
           "kind": "def",
+          "name": "price",
+          "line": 66,
+          "called": [
+            "PostingCost"
+          ]
+        },
+        {
+          "kind": "def",
           "name": "pay",
-          "line": 67,
+          "line": 71,
           "called": [
             "PostingCost"
           ]
@@ -39275,7 +39282,7 @@
         {
           "kind": "theorem",
           "name": "pay_le_price",
-          "line": 70,
+          "line": 74,
           "called": [
             "PostingCost"
           ]
@@ -39283,7 +39290,7 @@
         {
           "kind": "theorem",
           "name": "pay_le_cost_plus_margin",
-          "line": 75,
+          "line": 79,
           "called": [
             "PostingCost",
             "tenths"
@@ -39292,7 +39299,7 @@
         {
           "kind": "theorem",
           "name": "cost_le_price",
-          "line": 83,
+          "line": 87,
           "called": [
             "PostingCost",
             "tenths"
@@ -39301,7 +39308,7 @@
         {
           "kind": "theorem",
           "name": "price_pos",
-          "line": 95,
+          "line": 99,
           "called": [
             "PostingCost"
           ]
@@ -39309,7 +39316,7 @@
         {
           "kind": "structure",
           "name": "PostingFees",
-          "line": 101,
+          "line": 105,
           "called": [
             "ActorId"
           ]
@@ -39317,7 +39324,7 @@
         {
           "kind": "def",
           "name": "PostingFees.cost",
-          "line": 114,
+          "line": 118,
           "called": [
             "PostingCost",
             "PostingFees",
@@ -39328,7 +39335,7 @@
         {
           "kind": "def",
           "name": "PostingFees.rates",
-          "line": 119,
+          "line": 123,
           "called": [
             "LegalKernel",
             "PostingFees",

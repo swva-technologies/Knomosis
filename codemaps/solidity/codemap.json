@@ -15,11 +15,11 @@
       "**/*.sol"
     ],
     "digest_algorithm": "sha256",
-    "source_digest": "8f699d5381bddaf01084fe40e7d5f41b0f96e7bfdde7a3ece702cea70398cd2b"
+    "source_digest": "f3ea8907aab00c091aac01d3ac44a12467af741d1b3232f7195a6b0d4df408bd"
   },
   "summary": {
-    "module_count": 132,
-    "declaration_count": 2279
+    "module_count": 134,
+    "declaration_count": 2300
   },
   "modules": [
     {
@@ -6143,7 +6143,7 @@
         {
           "kind": "function",
           "name": "rates",
-          "line": 28,
+          "line": 33,
           "called": [
             "blobBaseFee",
             "slots"
@@ -7683,6 +7683,269 @@
           "line": 403,
           "called": [
             "_deployFull"
+          ]
+        }
+      ]
+    },
+    {
+      "module": "AttackSuite.t",
+      "path": "solidity/test/AttackSuite.t.sol",
+      "declaration_count": 19,
+      "declarations": [
+        {
+          "kind": "contract",
+          "name": "AttackSuiteTest",
+          "line": 33,
+          "called": [
+            "ClaimTestBase"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "_attack",
+          "line": 47,
+          "called": [
+            "_before",
+            "_open",
+            "_seg",
+            "_segments",
+            "post"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "_before",
+          "line": 64,
+          "called": [
+            "_open",
+            "_segments"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "_refute",
+          "line": 73,
+          "called": [
+            "_before",
+            "_open",
+            "_seg",
+            "post"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "_bond",
+          "line": 80,
+          "called": [
+            "_lock"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "_lie",
+          "line": 86,
+          "called": [
+            "_claim",
+            "_truth",
+            "roots"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "_assertSettled",
+          "line": 95,
+          "called": []
+        },
+        {
+          "kind": "function",
+          "name": "test_many_false_claims_delay_nothing",
+          "line": 102,
+          "called": [
+            "_assertSettled",
+            "_attack",
+            "_bond",
+            "_claimed",
+            "_endOpening",
+            "_goto",
+            "_lie",
+            "_open",
+            "_refute",
+            "_seg"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "test_false_claims_on_true_ones_and_true_ones_on_false",
+          "line": 122,
+          "called": [
+            "_assertSettled",
+            "_attack",
+            "_bond",
+            "_claim",
+            "_closes",
+            "_endOpening",
+            "_goto",
+            "_lie",
+            "_lock",
+            "_record",
+            "_refute",
+            "_settle",
+            "_truth"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "test_two_blobs_with_the_same_roots_are_no_rivals",
+          "line": 155,
+          "called": [
+            "_assertSettled",
+            "_attack",
+            "_claim",
+            "_claimed",
+            "_goto",
+            "_lock",
+            "_open",
+            "_seg",
+            "_settle",
+            "_truth",
+            "roots"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "test_a_week_of_false_claims_under_one_bond",
+          "line": 179,
+          "called": [
+            "_assertSettled",
+            "_bond",
+            "_claim",
+            "_closes",
+            "_goto",
+            "_lie",
+            "_lock",
+            "_record",
+            "_refute",
+            "_settle",
+            "_truth"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "test_a_claim_of_zeros_is_refuted",
+          "line": 203,
+          "called": [
+            "_bond",
+            "_closes",
+            "_goto",
+            "_one",
+            "_record",
+            "_seg"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "test_a_cheat_that_refutes_itself_loses_its_bond",
+          "line": 223,
+          "called": [
+            "_bond",
+            "_closes",
+            "_goto",
+            "_lie",
+            "_open",
+            "_record",
+            "_seg",
+            "post"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "test_true_claims_dropped_in_their_last_hour",
+          "line": 240,
+          "called": [
+            "_assertSettled",
+            "_bond",
+            "_claim",
+            "_closes",
+            "_goto",
+            "_join",
+            "_lie",
+            "_lock",
+            "_record",
+            "_refute",
+            "_settle",
+            "_truth"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "test_a_false_claim_after_the_cut_off_delays_nothing",
+          "line": 274,
+          "called": [
+            "_assertSettled",
+            "_bond",
+            "_claimed",
+            "_goto",
+            "_lie",
+            "_open",
+            "_seg",
+            "_settle"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "test_no_claim_outlasts_the_blobs",
+          "line": 292,
+          "called": [
+            "_attach",
+            "_bond",
+            "_goto",
+            "_record",
+            "_truth"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "test_a_period_with_every_slot_used",
+          "line": 315,
+          "called": [
+            "_assertSettled",
+            "_bond",
+            "_closes",
+            "_dead",
+            "_full",
+            "_goto",
+            "_lock",
+            "_open",
+            "_refute",
+            "_seg"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "_full",
+          "line": 340,
+          "called": [
+            "_blob",
+            "roots"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "test_a_chain_starts_again_after_months",
+          "line": 362,
+          "called": [
+            "_assertSettled",
+            "_attack",
+            "_bond",
+            "_claim",
+            "_closes",
+            "_goto",
+            "_lie",
+            "_lock",
+            "_record",
+            "_refute",
+            "_settle",
+            "_truth"
           ]
         }
       ]
@@ -14511,187 +14774,20 @@
     {
       "module": "KnomosisClaimChain.t",
       "path": "solidity/test/KnomosisClaimChain.t.sol",
-      "declaration_count": 67,
+      "declaration_count": 43,
       "declarations": [
         {
           "kind": "contract",
-          "name": "TestRefuter",
-          "line": 15,
-          "called": [
-            "IKnomosisRefuter",
-            "TestInbox"
-          ]
-        },
-        {
-          "kind": "error",
-          "name": "BadWitness",
-          "line": 18,
-          "called": []
-        },
-        {
-          "kind": "constructor",
-          "name": "constructor",
-          "line": 20,
-          "called": [
-            "TestInbox"
-          ]
-        },
-        {
-          "kind": "function",
-          "name": "refuted",
-          "line": 24,
-          "called": [
-            "BadWitness",
-            "post"
-          ]
-        },
-        {
-          "kind": "contract",
           "name": "KnomosisClaimChainTest",
-          "line": 38,
+          "line": 12,
           "called": [
-            "KnomosisClaimChain",
-            "TestInbox"
+            "ClaimTestBase"
           ]
-        },
-        {
-          "kind": "function",
-          "name": "setUp",
-          "line": 59,
-          "called": [
-            "KnomosisClaimChain",
-            "TestInbox",
-            "TestRefuter"
-          ]
-        },
-        {
-          "kind": "function",
-          "name": "_goto",
-          "line": 72,
-          "called": []
-        },
-        {
-          "kind": "function",
-          "name": "_closes",
-          "line": 76,
-          "called": []
-        },
-        {
-          "kind": "function",
-          "name": "_lock",
-          "line": 80,
-          "called": []
-        },
-        {
-          "kind": "function",
-          "name": "_truth",
-          "line": 86,
-          "called": [
-            "_segments"
-          ]
-        },
-        {
-          "kind": "function",
-          "name": "_segments",
-          "line": 101,
-          "called": [
-            "slots"
-          ]
-        },
-        {
-          "kind": "function",
-          "name": "_blob",
-          "line": 106,
-          "called": []
-        },
-        {
-          "kind": "function",
-          "name": "_one",
-          "line": 111,
-          "called": []
-        },
-        {
-          "kind": "function",
-          "name": "_attach",
-          "line": 116,
-          "called": [
-            "_blob",
-            "_one"
-          ]
-        },
-        {
-          "kind": "function",
-          "name": "_open",
-          "line": 122,
-          "called": []
-        },
-        {
-          "kind": "function",
-          "name": "_open",
-          "line": 132,
-          "called": []
-        },
-        {
-          "kind": "function",
-          "name": "_seg",
-          "line": 139,
-          "called": []
-        },
-        {
-          "kind": "function",
-          "name": "_claim",
-          "line": 147,
-          "called": [
-            "_attach",
-            "roots"
-          ]
-        },
-        {
-          "kind": "function",
-          "name": "_endOpening",
-          "line": 165,
-          "called": [
-            "_open",
-            "_segments"
-          ]
-        },
-        {
-          "kind": "function",
-          "name": "_settle",
-          "line": 169,
-          "called": [
-            "_endOpening"
-          ]
-        },
-        {
-          "kind": "function",
-          "name": "_record",
-          "line": 175,
-          "called": []
-        },
-        {
-          "kind": "function",
-          "name": "_claimed",
-          "line": 181,
-          "called": [
-            "_claim",
-            "_closes",
-            "_goto",
-            "_lock",
-            "_record",
-            "_truth"
-          ]
-        },
-        {
-          "kind": "function",
-          "name": "_expect",
-          "line": 188,
-          "called": []
         },
         {
           "kind": "function",
           "name": "test_genesis_has_to_be_a_node",
-          "line": 194,
+          "line": 15,
           "called": [
             "KnomosisClaimChain",
             "TestRefuter",
@@ -14701,7 +14797,7 @@
         {
           "kind": "function",
           "name": "test_a_claim_settles_after_seven_days_and_its_bond_is_free_a_day_later",
-          "line": 200,
+          "line": 21,
           "called": [
             "_claimed",
             "_endOpening",
@@ -14712,7 +14808,7 @@
         {
           "kind": "function",
           "name": "test_a_bond_has_one_size_and_one_owner",
-          "line": 229,
+          "line": 50,
           "called": [
             "_expect",
             "_lock"
@@ -14721,7 +14817,7 @@
         {
           "kind": "function",
           "name": "test_a_bond_waits_for_the_last_of_its_periods",
-          "line": 242,
+          "line": 63,
           "called": [
             "_claim",
             "_closes",
@@ -14736,7 +14832,7 @@
         {
           "kind": "function",
           "name": "_refuseClaim",
-          "line": 265,
+          "line": 86,
           "called": [
             "_attach",
             "_expect",
@@ -14746,7 +14842,7 @@
         {
           "kind": "function",
           "name": "test_a_period_is_claimed_once_closed_and_while_its_data_is_young",
-          "line": 273,
+          "line": 94,
           "called": [
             "_claim",
             "_closes",
@@ -14760,7 +14856,7 @@
         {
           "kind": "function",
           "name": "test_a_claim_has_to_end_before_the_exit_opens",
-          "line": 287,
+          "line": 108,
           "called": [
             "_claim",
             "_goto",
@@ -14773,7 +14869,7 @@
         {
           "kind": "function",
           "name": "test_an_empty_or_settled_period_takes_no_claim",
-          "line": 298,
+          "line": 119,
           "called": [
             "_closes",
             "_goto",
@@ -14784,7 +14880,7 @@
         {
           "kind": "function",
           "name": "test_the_named_block_is_a_recent_one_after_the_period",
-          "line": 307,
+          "line": 128,
           "called": [
             "_attach",
             "_closes",
@@ -14798,7 +14894,7 @@
         {
           "kind": "function",
           "name": "test_a_start_is_a_root",
-          "line": 329,
+          "line": 150,
           "called": [
             "_attach",
             "_closes",
@@ -14812,7 +14908,7 @@
         {
           "kind": "function",
           "name": "test_a_period_is_claimed_once_and_its_place_is_used_again",
-          "line": 340,
+          "line": 161,
           "called": [
             "_claim",
             "_claimed",
@@ -14828,7 +14924,7 @@
         {
           "kind": "function",
           "name": "testFuzz_only_the_claim_itself_is_known",
-          "line": 362,
+          "line": 183,
           "called": [
             "_claimed"
           ]
@@ -14836,7 +14932,7 @@
         {
           "kind": "function",
           "name": "test_a_claim_with_blobs_to_come_is_not_a_claim_yet",
-          "line": 378,
+          "line": 199,
           "called": [
             "_attach",
             "_blob",
@@ -14858,7 +14954,7 @@
         {
           "kind": "function",
           "name": "test_a_claim_has_one_to_six_blobs_and_young_ones",
-          "line": 444,
+          "line": 265,
           "called": [
             "_closes",
             "_expect",
@@ -14870,14 +14966,8 @@
         },
         {
           "kind": "function",
-          "name": "_join",
-          "line": 480,
-          "called": []
-        },
-        {
-          "kind": "function",
           "name": "test_a_joined_claim_has_its_own_time",
-          "line": 493,
+          "line": 301,
           "called": [
             "_claimed",
             "_endOpening",
@@ -14890,7 +14980,7 @@
         {
           "kind": "function",
           "name": "test_old_blobs_are_not_joined",
-          "line": 508,
+          "line": 316,
           "called": [
             "_claimed",
             "_expect",
@@ -14902,7 +14992,7 @@
         {
           "kind": "function",
           "name": "_false",
-          "line": 524,
+          "line": 332,
           "called": [
             "_claim",
             "_closes",
@@ -14916,7 +15006,7 @@
         {
           "kind": "function",
           "name": "test_a_true_root_is_not_refuted",
-          "line": 536,
+          "line": 344,
           "called": [
             "_claimed",
             "_expect",
@@ -14928,7 +15018,7 @@
         {
           "kind": "function",
           "name": "test_a_false_first_root_is_refuted_from_the_start",
-          "line": 552,
+          "line": 360,
           "called": [
             "_expect",
             "_false",
@@ -14940,7 +15030,7 @@
         {
           "kind": "function",
           "name": "test_a_false_root_is_refuted_from_the_segment_before",
-          "line": 564,
+          "line": 372,
           "called": [
             "_false",
             "_open",
@@ -14951,7 +15041,7 @@
         {
           "kind": "function",
           "name": "test_a_false_root_is_refuted_from_the_turn_before",
-          "line": 572,
+          "line": 380,
           "called": [
             "_false",
             "_open",
@@ -14962,7 +15052,7 @@
         {
           "kind": "function",
           "name": "test_what_is_no_root_is_false",
-          "line": 581,
+          "line": 389,
           "called": [
             "_false",
             "_open",
@@ -14973,7 +15063,7 @@
         {
           "kind": "function",
           "name": "test_a_claim_without_a_blob_for_a_root_is_false",
-          "line": 589,
+          "line": 397,
           "called": [
             "_claim",
             "_closes",
@@ -14989,7 +15079,7 @@
         {
           "kind": "function",
           "name": "test_an_opening_of_something_else_is_refused",
-          "line": 607,
+          "line": 415,
           "called": [
             "_claimed",
             "_expect",
@@ -15001,7 +15091,7 @@
         {
           "kind": "function",
           "name": "test_one_refutation_removes_every_claim_of_the_bond",
-          "line": 617,
+          "line": 425,
           "called": [
             "_claim",
             "_closes",
@@ -15018,7 +15108,7 @@
         {
           "kind": "function",
           "name": "test_a_settled_period_is_not_refuted",
-          "line": 629,
+          "line": 437,
           "called": [
             "_expect",
             "_false",
@@ -15032,7 +15122,7 @@
         {
           "kind": "function",
           "name": "_rivals",
-          "line": 640,
+          "line": 448,
           "called": [
             "_claim",
             "_claimed",
@@ -15043,14 +15133,8 @@
         },
         {
           "kind": "function",
-          "name": "_dead",
-          "line": 651,
-          "called": []
-        },
-        {
-          "kind": "function",
           "name": "test_a_claim_waits_for_its_rival_to_go",
-          "line": 656,
+          "line": 459,
           "called": [
             "_dead",
             "_expect",
@@ -15063,7 +15147,7 @@
         {
           "kind": "function",
           "name": "test_rivals_are_struck_off_ahead_of_settlement",
-          "line": 688,
+          "line": 491,
           "called": [
             "_dead",
             "_goto",
@@ -15075,7 +15159,7 @@
         {
           "kind": "function",
           "name": "test_rivals_have_one_start_and_different_roots",
-          "line": 700,
+          "line": 503,
           "called": [
             "_expect",
             "_join",
@@ -15088,7 +15172,7 @@
         {
           "kind": "function",
           "name": "test_two_missing_roots_do_not_differ",
-          "line": 716,
+          "line": 519,
           "called": [
             "_claim",
             "_closes",
@@ -15102,7 +15186,7 @@
         {
           "kind": "function",
           "name": "test_a_rival_shown_in_the_last_day_does_not_count",
-          "line": 728,
+          "line": 531,
           "called": [
             "_expect",
             "_goto",
@@ -15114,7 +15198,7 @@
         {
           "kind": "function",
           "name": "test_a_false_start_burns_when_the_marker_comes",
-          "line": 741,
+          "line": 544,
           "called": [
             "_claim",
             "_closes",
@@ -15128,7 +15212,7 @@
         {
           "kind": "function",
           "name": "test_a_false_start_neither_settles_nor_hides_a_true_one",
-          "line": 753,
+          "line": 556,
           "called": [
             "_claim",
             "_claimed",
@@ -15142,7 +15226,7 @@
         {
           "kind": "function",
           "name": "test_a_claim_unlike_the_settled_one_burns",
-          "line": 766,
+          "line": 569,
           "called": [
             "_expect",
             "_goto",
@@ -15154,7 +15238,7 @@
         {
           "kind": "function",
           "name": "test_periods_settle_in_order",
-          "line": 790,
+          "line": 593,
           "called": [
             "_claim",
             "_closes",
@@ -15170,7 +15254,7 @@
         {
           "kind": "function",
           "name": "test_an_empty_period_settles_by_itself",
-          "line": 808,
+          "line": 611,
           "called": [
             "_closes",
             "_expect",
@@ -15181,7 +15265,7 @@
         {
           "kind": "function",
           "name": "test_a_claim_without_an_end_does_not_settle",
-          "line": 820,
+          "line": 623,
           "called": [
             "_claim",
             "_closes",
@@ -15194,7 +15278,7 @@
         {
           "kind": "function",
           "name": "test_a_stuck_chain_closes_after_a_month_and_a_day",
-          "line": 832,
+          "line": 635,
           "called": [
             "_claimed",
             "_endOpening",
@@ -15207,7 +15291,7 @@
         {
           "kind": "function",
           "name": "test_after_the_end_false_claims_burn_for_a_day_and_then_bonds_are_free",
-          "line": 864,
+          "line": 667,
           "called": [
             "_claim",
             "_claimed",
@@ -15224,7 +15308,7 @@
         {
           "kind": "function",
           "name": "test_an_idle_chain_does_not_close",
-          "line": 885,
+          "line": 688,
           "called": [
             "_expect",
             "_goto"
@@ -15233,7 +15317,7 @@
         {
           "kind": "function",
           "name": "test_a_turn_is_paused_by_the_period_nine_days_before_it_opens",
-          "line": 893,
+          "line": 696,
           "called": [
             "_goto"
           ]
@@ -16551,7 +16635,7 @@
     {
       "module": "KnomosisRefuter.t",
       "path": "solidity/test/KnomosisRefuter.t.sol",
-      "declaration_count": 43,
+      "declaration_count": 44,
       "declarations": [
         {
           "kind": "contract",
@@ -16712,8 +16796,21 @@
         },
         {
           "kind": "function",
+          "name": "test_every_slot_may_be_of_another_batch",
+          "line": 151,
+          "called": [
+            "START",
+            "_after",
+            "_assertReaches",
+            "_queued",
+            "_queuedFreeze",
+            "_start"
+          ]
+        },
+        {
+          "kind": "function",
           "name": "test_queued_bytes_that_are_no_action_do_nothing",
-          "line": 152,
+          "line": 162,
           "called": [
             "START",
             "_assertReaches",
@@ -16724,7 +16821,7 @@
         {
           "kind": "function",
           "name": "test_a_segment_runs_in_parts",
-          "line": 161,
+          "line": 171,
           "called": [
             "START",
             "_after",
@@ -16742,7 +16839,7 @@
         {
           "kind": "function",
           "name": "test_an_empty_ledger_runs_in_parts",
-          "line": 183,
+          "line": 193,
           "called": [
             "START",
             "_assertReached",
@@ -16755,7 +16852,7 @@
         {
           "kind": "function",
           "name": "test_only_the_slots_of_a_segment_run",
-          "line": 191,
+          "line": 201,
           "called": [
             "START",
             "_nothing",
@@ -16767,7 +16864,7 @@
         {
           "kind": "function",
           "name": "test_what_is_not_shown_reverts",
-          "line": 210,
+          "line": 220,
           "called": [
             "START",
             "_assertProvesNothing",
@@ -16782,7 +16879,7 @@
         {
           "kind": "function",
           "name": "test_another_queued_action_reverts",
-          "line": 227,
+          "line": 237,
           "called": [
             "START",
             "_one",
@@ -16795,7 +16892,7 @@
         {
           "kind": "function",
           "name": "test_the_first_byte_of_a_root_counts",
-          "line": 234,
+          "line": 244,
           "called": [
             "START",
             "_nothing",
@@ -16807,7 +16904,7 @@
         {
           "kind": "function",
           "name": "_assertReached",
-          "line": 244,
+          "line": 254,
           "called": [
             "slots"
           ]
@@ -16815,7 +16912,7 @@
         {
           "kind": "function",
           "name": "_assertNotReached",
-          "line": 256,
+          "line": 266,
           "called": [
             "slots"
           ]
@@ -16823,13 +16920,13 @@
         {
           "kind": "function",
           "name": "_start",
-          "line": 265,
+          "line": 275,
           "called": []
         },
         {
           "kind": "function",
           "name": "_after",
-          "line": 269,
+          "line": 279,
           "called": [
             "LedgerAction",
             "stepped"
@@ -16838,7 +16935,7 @@
         {
           "kind": "function",
           "name": "_frozen",
-          "line": 277,
+          "line": 287,
           "called": [
             "LedgerAction"
           ]
@@ -16846,7 +16943,7 @@
         {
           "kind": "function",
           "name": "_queuedFreeze",
-          "line": 281,
+          "line": 291,
           "called": [
             "LedgerAction"
           ]
@@ -16854,19 +16951,19 @@
         {
           "kind": "function",
           "name": "_head",
-          "line": 286,
+          "line": 296,
           "called": []
         },
         {
           "kind": "function",
           "name": "_short",
-          "line": 291,
+          "line": 301,
           "called": []
         },
         {
           "kind": "function",
           "name": "_freeze",
-          "line": 297,
+          "line": 307,
           "called": [
             "_head",
             "_short",
@@ -16876,7 +16973,7 @@
         {
           "kind": "function",
           "name": "_policy",
-          "line": 302,
+          "line": 312,
           "called": [
             "_array"
           ]
@@ -16884,31 +16981,31 @@
         {
           "kind": "function",
           "name": "_array",
-          "line": 311,
+          "line": 321,
           "called": []
         },
         {
           "kind": "function",
           "name": "_nothing",
-          "line": 315,
+          "line": 325,
           "called": []
         },
         {
           "kind": "function",
           "name": "_slots",
-          "line": 320,
+          "line": 330,
           "called": []
         },
         {
           "kind": "function",
           "name": "_record",
-          "line": 332,
+          "line": 342,
           "called": []
         },
         {
           "kind": "function",
           "name": "_posted",
-          "line": 350,
+          "line": 360,
           "called": [
             "_record"
           ]
@@ -16916,7 +17013,7 @@
         {
           "kind": "function",
           "name": "_queued",
-          "line": 357,
+          "line": 367,
           "called": [
             "_record",
             "_short"
@@ -16925,31 +17022,31 @@
         {
           "kind": "function",
           "name": "_one",
-          "line": 364,
+          "line": 374,
           "called": []
         },
         {
           "kind": "function",
           "name": "_witness",
-          "line": 373,
+          "line": 383,
           "called": []
         },
         {
           "kind": "function",
           "name": "_refuted",
-          "line": 386,
+          "line": 396,
           "called": []
         },
         {
           "kind": "function",
           "name": "_assertProvesNothing",
-          "line": 390,
+          "line": 400,
           "called": []
         },
         {
           "kind": "function",
           "name": "_assertReaches",
-          "line": 400,
+          "line": 410,
           "called": [
             "_one"
           ]
@@ -16957,7 +17054,7 @@
         {
           "kind": "function",
           "name": "_assertReaches",
-          "line": 408,
+          "line": 418,
           "called": [
             "_assertProvesNothing",
             "_witness"
@@ -18345,13 +18442,13 @@
         {
           "kind": "function",
           "name": "test_a_slot_always_costs_something",
-          "line": 30,
+          "line": 34,
           "called": []
         },
         {
           "kind": "function",
           "name": "testFuzz_prices_cover_the_cost",
-          "line": 37,
+          "line": 41,
           "called": [
             "blobBaseFee",
             "slots"
@@ -18360,7 +18457,7 @@
         {
           "kind": "function",
           "name": "testFuzz_l1_loses_nothing_of_a_root",
-          "line": 57,
+          "line": 63,
           "called": []
         }
       ]
@@ -19366,6 +19463,200 @@
           "kind": "function",
           "name": "_has",
           "line": 390,
+          "called": []
+        }
+      ]
+    },
+    {
+      "module": "ClaimTestBase",
+      "path": "solidity/test/utils/ClaimTestBase.sol",
+      "declaration_count": 25,
+      "declarations": [
+        {
+          "kind": "contract",
+          "name": "TestRefuter",
+          "line": 14,
+          "called": [
+            "IKnomosisRefuter",
+            "TestInbox"
+          ]
+        },
+        {
+          "kind": "error",
+          "name": "BadWitness",
+          "line": 17,
+          "called": []
+        },
+        {
+          "kind": "constructor",
+          "name": "constructor",
+          "line": 19,
+          "called": [
+            "TestInbox"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "refuted",
+          "line": 23,
+          "called": [
+            "BadWitness",
+            "post"
+          ]
+        },
+        {
+          "kind": "abstract_contract",
+          "name": "ClaimTestBase",
+          "line": 37,
+          "called": [
+            "KnomosisClaimChain",
+            "TestInbox"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "setUp",
+          "line": 58,
+          "called": [
+            "KnomosisClaimChain",
+            "TestInbox",
+            "TestRefuter"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "_goto",
+          "line": 71,
+          "called": []
+        },
+        {
+          "kind": "function",
+          "name": "_closes",
+          "line": 75,
+          "called": []
+        },
+        {
+          "kind": "function",
+          "name": "_lock",
+          "line": 79,
+          "called": []
+        },
+        {
+          "kind": "function",
+          "name": "_truth",
+          "line": 85,
+          "called": [
+            "_segments"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "_segments",
+          "line": 100,
+          "called": [
+            "slots"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "_blob",
+          "line": 105,
+          "called": []
+        },
+        {
+          "kind": "function",
+          "name": "_one",
+          "line": 110,
+          "called": []
+        },
+        {
+          "kind": "function",
+          "name": "_attach",
+          "line": 115,
+          "called": [
+            "_blob",
+            "_one"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "_open",
+          "line": 121,
+          "called": []
+        },
+        {
+          "kind": "function",
+          "name": "_open",
+          "line": 131,
+          "called": []
+        },
+        {
+          "kind": "function",
+          "name": "_seg",
+          "line": 138,
+          "called": []
+        },
+        {
+          "kind": "function",
+          "name": "_claim",
+          "line": 146,
+          "called": [
+            "_attach",
+            "roots"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "_endOpening",
+          "line": 164,
+          "called": [
+            "_open",
+            "_segments"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "_settle",
+          "line": 168,
+          "called": [
+            "_endOpening"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "_record",
+          "line": 174,
+          "called": []
+        },
+        {
+          "kind": "function",
+          "name": "_claimed",
+          "line": 180,
+          "called": [
+            "_claim",
+            "_closes",
+            "_goto",
+            "_lock",
+            "_record",
+            "_truth"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "_expect",
+          "line": 187,
+          "called": []
+        },
+        {
+          "kind": "function",
+          "name": "_join",
+          "line": 191,
+          "called": []
+        },
+        {
+          "kind": "function",
+          "name": "_dead",
+          "line": 204,
           "called": []
         }
       ]
