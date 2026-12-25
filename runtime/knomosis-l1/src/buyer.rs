@@ -171,6 +171,12 @@ pub struct Buyer {
     /// Nothing is sent while a block's base fee is higher, in wei.
     max_base_fee: u64,
     sender: Sender<Due>,
+    /// What `sender` has under way.
+    sent: Option<Sent>,
+    /// The withdrawals whose purchase landed or was overtaken.  They are not
+    /// tried again: one whose recipient does not take the money would cost gas
+    /// for ever.
+    tried: BTreeSet<u64>,
 }
 
 impl Buyer {
@@ -193,6 +199,8 @@ impl Buyer {
             terms,
             max_base_fee,
             sender: Sender::new(key),
+            sent: None,
+            tried: BTreeSet::new(),
         })
     }
 
@@ -216,8 +224,6 @@ impl Buyer {
             read: 0,
             bought: BTreeMap::new(),
             records: BTreeMap::new(),
-            sent: None,
-            tried: BTreeSet::new(),
         };
         loop {
             let head = session.buyer.chain.inbox.head()?;
@@ -284,11 +290,6 @@ struct Session<'a> {
     bought: BTreeMap<u64, u128>,
     /// The withdrawals that were bought or still may be.
     records: BTreeMap<u64, Record>,
-    sent: Option<Sent>,
-    /// The withdrawals whose purchase landed or was overtaken.  They are not
-    /// tried again: one whose recipient does not take the money would cost gas
-    /// for ever.
-    tried: BTreeSet<u64>,
 }
 
 impl Session<'_> {
@@ -339,7 +340,7 @@ impl Session<'_> {
             );
         }
         // Whatever is under way goes on.
-        if let Some(sent) = self.sent {
+        if let Some(sent) = self.buyer.sent {
             if let Some(at) = due.iter().position(|other| *other == sent.due) {
                 due.swap(0, at);
             }
@@ -398,7 +399,7 @@ impl Session<'_> {
                 let fee = record.offer(terms, head, finalised + KNOWN_BLOCKS)?;
                 let fits = record.resource == terms.resource
                     && !bought.contains_key(id)
-                    && !self.tried.contains(id)
+                    && !self.buyer.tried.contains(id)
                     && record.turn * TURN_BLOCKS + CLOSING_BLOCKS <= finalised + 1
                     && record.amount - fee <= room;
                 fits.then_some(*id)
@@ -446,9 +447,9 @@ impl Session<'_> {
         let from = buyer.sender.address();
         let gas = inbox.rpc.gas_of(&from, &buyer.bridge, value, &data)?;
         let Some(gas) = gas.filter(|gas| *gas <= most_gas) else {
-            if self.sent.take_if(|sent| sent.due == due).is_some() {
+            if buyer.sent.take_if(|sent| sent.due == due).is_some() {
                 // It may have landed, and then has to be counted first.
-                self.tried.insert(id);
+                buyer.tried.insert(id);
                 return Ok(true);
             }
             if matches!(due, Due::Buy(_)) && buyer.is_sold(record)? {
@@ -458,7 +459,7 @@ impl Session<'_> {
             }
             return Ok(false);
         };
-        let sent = match self.sent {
+        let sent = match buyer.sent {
             Some(sent) if sent.due == due => sent.next(head, until),
             _ => Sent {
                 due,
@@ -467,7 +468,7 @@ impl Session<'_> {
                 until,
             },
         };
-        self.sent = Some(sent);
+        buyer.sent = Some(sent);
         let call = Call {
             due,
             to: buyer.bridge,
@@ -480,8 +481,8 @@ impl Session<'_> {
         let landed = buyer.sender.send(inbox, None, call, sent.doublings)?;
         if landed {
             tracing::info!(?due, "on L1");
-            self.sent = None;
-            self.tried.insert(id);
+            buyer.sent = None;
+            buyer.tried.insert(id);
         }
         Ok(true)
     }

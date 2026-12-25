@@ -14,6 +14,7 @@
 
 use std::io::{Read, Write};
 use std::net::{TcpStream, ToSocketAddrs};
+use std::ops::RangeInclusive;
 use std::time::Duration;
 
 use knomosis_blob::BlobProver;
@@ -23,6 +24,10 @@ use serde_json::{json, Value};
 /// slots of 124 bytes, whatever the callers paid, and a blob is asked for on
 /// its own.
 pub const MAX_RESPONSE_BYTES: u64 = 10 * 1024 * 1024;
+
+/// How many blocks' logs are asked for at once: a day's, so that an answer
+/// stays below that however long ago the first block was.
+const LOG_BLOCKS: usize = 7_200;
 
 /// How long a connection, or one read or write on it, may take.
 const TIMEOUT: Duration = Duration::from_secs(10);
@@ -170,7 +175,7 @@ impl Rpc {
         &self,
         address: &[u8; 20],
         topics: &[&[[u8; 32]]],
-        blocks: std::ops::RangeInclusive<u64>,
+        blocks: RangeInclusive<u64>,
         read: impl Fn(&Value, &[[u8; 32]], &[u8]) -> Option<T>,
     ) -> Result<Vec<T>, L1Error> {
         let address = shown(address);
@@ -178,12 +183,7 @@ impl Rpc {
             [] => Value::Null,
             any => any.iter().map(|topic| shown(topic)).collect(),
         };
-        let filter = json!([{
-            "address": address,
-            "fromBlock": format!("{:#x}", blocks.start()),
-            "toBlock": format!("{:#x}", blocks.end()),
-            "topics": topics.iter().map(topic).collect::<Value>(),
-        }]);
+        let topics: Value = topics.iter().map(topic).collect();
         let one = |log: &Value| {
             // A node that ignores the filter is not one to follow.
             if !log["address"].as_str()?.eq_ignore_ascii_case(&address) {
@@ -196,10 +196,24 @@ impl Rpc {
                 .collect();
             read(log, &topics?, &bytes(&log["data"])?)
         };
-        self.call("eth_getLogs", &filter)?
-            .as_array()
-            .and_then(|logs| logs.iter().map(one).collect())
-            .ok_or(L1Error::Answer("a contract's logs"))
+        let mut found = Vec::new();
+        for first in blocks.clone().step_by(LOG_BLOCKS) {
+            let last = (first + LOG_BLOCKS as u64 - 1).min(*blocks.end());
+            let filter = json!([{
+                "address": address,
+                "fromBlock": format!("{first:#x}"),
+                "toBlock": format!("{last:#x}"),
+                "topics": topics,
+            }]);
+            let logs = self.call("eth_getLogs", &filter)?;
+            let logs = logs
+                .as_array()
+                .ok_or(L1Error::Answer("a contract's logs"))?;
+            for log in logs {
+                found.push(one(log).ok_or(L1Error::Answer("a contract's log"))?);
+            }
+        }
+        Ok(found)
     }
 
     /// What a contract answers to a call.
@@ -306,6 +320,7 @@ mod tests {
     use serde_json::json;
     use std::io::{Read, Write};
     use std::net::TcpListener;
+    use std::thread::JoinHandle;
 
     /// A URL's host, port and path, and what is no such URL.
     #[test]
@@ -336,23 +351,37 @@ mod tests {
         }
     }
 
-    /// Call a server that answers with these bytes.
-    fn answered(answer: &'static str) -> Result<serde_json::Value, L1Error> {
+    /// A server that answers `calls` calls with the same bytes, and what it was
+    /// asked.
+    fn server(calls: usize, answer: &'static str) -> (Rpc, JoinHandle<Vec<String>>) {
         let server = TcpListener::bind("127.0.0.1:0").unwrap();
         let rpc = Rpc::new(&format!("http://{}", server.local_addr().unwrap())).unwrap();
-        let serving = std::thread::spawn(move || {
+        let answered = move || {
             let (mut client, _) = server.accept().unwrap();
             let mut request = Vec::new();
-            while !request.ends_with(b"}") {
+            let whole = |request: &[u8]| {
+                let head = request.windows(4).position(|end| end == b"\r\n\r\n");
+                head.is_some_and(|head| {
+                    serde_json::from_slice::<serde_json::Value>(&request[head + 4..]).is_ok()
+                })
+            };
+            while !whole(&request) {
                 let mut byte = [0];
                 client.read_exact(&mut byte).unwrap();
                 request.push(byte[0]);
             }
             client.write_all(answer.as_bytes()).unwrap();
             String::from_utf8(request).unwrap()
-        });
+        };
+        let serving = std::thread::spawn(move || (0..calls).map(|_| answered()).collect());
+        (rpc, serving)
+    }
+
+    /// Call a server that answers with these bytes.
+    fn answered(answer: &'static str) -> Result<serde_json::Value, L1Error> {
+        let (rpc, serving) = server(1, answer);
         let result = rpc.call("eth_test", &json!([]));
-        let request = serving.join().unwrap();
+        let request = serving.join().unwrap().remove(0);
         assert!(request.starts_with("POST / HTTP/1.0\r\n"), "{request}");
         assert!(request.contains(r#""method":"eth_test""#), "{request}");
         result
@@ -383,6 +412,30 @@ mod tests {
         }
         for answer in ["HTTP/1.1 429 Too Many Requests\r\n\r\n", "", "junk"] {
             assert!(matches!(answered(answer), Err(L1Error::Http(_))));
+        }
+    }
+
+    /// A long history is asked for a day at a time, and each block once.
+    #[test]
+    fn logs_of_many_blocks() {
+        let log = "HTTP/1.1 200 OK\r\n\r\n{\"result\":[{\"address\":\
+                   \"0x0707070707070707070707070707070707070707\",\"topics\":[],\"data\":\"0x05\"}]}";
+        let (rpc, serving) = server(3, log);
+        let read = |_: &_, _: &[_], data: &[u8]| data.first().copied();
+        let found = rpc.logs(&[7; 20], &[], 100..=14_500, read).unwrap();
+        assert_eq!(found, [5; 3]);
+        let asked = serving.join().unwrap();
+        for (request, (first, last)) in
+            asked
+                .iter()
+                .zip([(100, 7_299), (7_300, 14_499), (14_500, 14_500)])
+        {
+            let first = format!(r#""fromBlock":"{first:#x}""#);
+            let last = format!(r#""toBlock":"{last:#x}""#);
+            assert!(
+                request.contains(&first) && request.contains(&last),
+                "{request}"
+            );
         }
     }
 }

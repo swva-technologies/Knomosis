@@ -15,11 +15,11 @@
       "**/*.rs"
     ],
     "digest_algorithm": "sha256",
-    "source_digest": "d2805036dfa89db6a75c083cf82f298a947ceeb78b98ec2891ca7011c6aafa59"
+    "source_digest": "98a6f6c986d639698fea8427d2eca22f0a844b224e09b0ce87e3c53eb0b8f63d"
   },
   "summary": {
     "module_count": 186,
-    "declaration_count": 4152
+    "declaration_count": 4155
   },
   "modules": [
     {
@@ -36021,21 +36021,23 @@
             "ClaimChain",
             "Due",
             "Sender",
+            "Sent",
             "Terms",
             "sender",
+            "sent",
             "terms"
           ]
         },
         {
           "kind": "impl",
           "name": "Buyer",
-          "line": 175,
+          "line": 181,
           "called": []
         },
         {
           "kind": "fn",
           "name": "new",
-          "line": 181,
+          "line": 187,
           "called": [
             "ActionKey",
             "Inbox",
@@ -36046,6 +36048,7 @@
             "key",
             "rpc",
             "sender",
+            "sent",
             "terms",
             "view"
           ]
@@ -36053,7 +36056,7 @@
         {
           "kind": "fn",
           "name": "buy",
-          "line": 200,
+          "line": 208,
           "called": [
             "Err",
             "session"
@@ -36062,7 +36065,7 @@
         {
           "kind": "fn",
           "name": "session",
-          "line": 210,
+          "line": 218,
           "called": [
             "ActError",
             "Session",
@@ -36073,14 +36076,13 @@
             "inbox",
             "next",
             "read",
-            "round",
-            "sent"
+            "round"
           ]
         },
         {
           "kind": "fn",
           "name": "bought",
-          "line": 231,
+          "line": 237,
           "called": [
             "L1Error",
             "SOLD",
@@ -36101,7 +36103,7 @@
         {
           "kind": "fn",
           "name": "is_paid",
-          "line": 243,
+          "line": 249,
           "called": [
             "L1Error",
             "id",
@@ -36114,7 +36116,7 @@
         {
           "kind": "fn",
           "name": "was_paid",
-          "line": 249,
+          "line": 255,
           "called": [
             "L1Error",
             "call_data",
@@ -36129,7 +36131,7 @@
         {
           "kind": "fn",
           "name": "is_sold",
-          "line": 256,
+          "line": 262,
           "called": [
             "L1Error",
             "Record",
@@ -36146,7 +36148,7 @@
         {
           "kind": "fn",
           "name": "record_call",
-          "line": 266,
+          "line": 272,
           "called": [
             "Record",
             "Word",
@@ -36159,24 +36161,22 @@
         {
           "kind": "struct",
           "name": "Session",
-          "line": 274,
+          "line": 280,
           "called": [
             "Buyer",
             "Host",
             "Record",
-            "Sent",
             "bought",
             "buyer",
             "host",
             "next",
-            "read",
-            "sent"
+            "read"
           ]
         },
         {
           "kind": "impl",
           "name": "Session<'_>",
-          "line": 293,
+          "line": 294,
           "called": [
             "Session",
             "_"
@@ -36185,7 +36185,7 @@
         {
           "kind": "fn",
           "name": "round",
-          "line": 296,
+          "line": 297,
           "called": [
             "ActError",
             "MOST_DEPTH",
@@ -36222,7 +36222,7 @@
         {
           "kind": "fn",
           "name": "learn",
-          "line": 356,
+          "line": 357,
           "called": [
             "ActError",
             "MadeRequest",
@@ -36251,7 +36251,7 @@
         {
           "kind": "fn",
           "name": "wanted",
-          "line": 385,
+          "line": 386,
           "called": [
             "CLOSING_BLOCKS",
             "KNOWN_BLOCKS",
@@ -36280,7 +36280,7 @@
         {
           "kind": "fn",
           "name": "act",
-          "line": 411,
+          "line": 412,
           "called": [
             "ActError",
             "BUY_GAS",
@@ -36330,7 +36330,7 @@
         {
           "kind": "fn",
           "name": "amount",
-          "line": 490,
+          "line": 491,
           "called": [
             "ok",
             "word"
@@ -36339,7 +36339,7 @@
         {
           "kind": "fn",
           "name": "amount_word",
-          "line": 498,
+          "line": 499,
           "called": [
             "Word",
             "amount",
@@ -36350,7 +36350,7 @@
         {
           "kind": "mod",
           "name": "tests",
-          "line": 505,
+          "line": 506,
           "called": [
             "Due",
             "MOST_DOUBLINGS",
@@ -36364,7 +36364,7 @@
         {
           "kind": "fn",
           "name": "record",
-          "line": 508,
+          "line": 509,
           "called": [
             "Record",
             "amount",
@@ -36376,7 +36376,7 @@
         {
           "kind": "fn",
           "name": "the_fee_over_a_sale",
-          "line": 522,
+          "line": 523,
           "called": [
             "ends",
             "fee",
@@ -36387,7 +36387,7 @@
         {
           "kind": "fn",
           "name": "the_offer",
-          "line": 545,
+          "line": 546,
           "called": [
             "Terms",
             "amount",
@@ -36402,7 +36402,7 @@
         {
           "kind": "fn",
           "name": "a_purchase_that_does_not_land",
-          "line": 567,
+          "line": 568,
           "called": [
             "MOST_DOUBLINGS",
             "Sent",
@@ -40043,24 +40043,30 @@
     {
       "module": "runtime::knomosis-l1::src::rpc",
       "path": "runtime/knomosis-l1/src/rpc.rs",
-      "declaration_count": 29,
+      "declaration_count": 32,
       "declarations": [
         {
           "kind": "const",
           "name": "MAX_RESPONSE_BYTES",
-          "line": 24,
+          "line": 25,
+          "called": []
+        },
+        {
+          "kind": "const",
+          "name": "LOG_BLOCKS",
+          "line": 29,
           "called": []
         },
         {
           "kind": "const",
           "name": "TIMEOUT",
-          "line": 27,
+          "line": 32,
           "called": []
         },
         {
           "kind": "enum",
           "name": "L1Error",
-          "line": 31,
+          "line": 36,
           "called": [
             "Value",
             "from"
@@ -40069,7 +40075,7 @@
         {
           "kind": "struct",
           "name": "Endpoint",
-          "line": 59,
+          "line": 64,
           "called": [
             "address",
             "path"
@@ -40078,13 +40084,13 @@
         {
           "kind": "impl",
           "name": "Endpoint",
-          "line": 65,
+          "line": 70,
           "called": []
         },
         {
           "kind": "fn",
           "name": "new",
-          "line": 67,
+          "line": 72,
           "called": [
             "Err",
             "L1Error",
@@ -40102,7 +40108,7 @@
         {
           "kind": "fn",
           "name": "send",
-          "line": 93,
+          "line": 98,
           "called": [
             "Err",
             "L1Error",
@@ -40129,7 +40135,7 @@
         {
           "kind": "fn",
           "name": "connect",
-          "line": 123,
+          "line": 128,
           "called": [
             "Err",
             "TIMEOUT",
@@ -40141,7 +40147,7 @@
         {
           "kind": "struct",
           "name": "Rpc",
-          "line": 137,
+          "line": 142,
           "called": [
             "Endpoint"
           ]
@@ -40149,13 +40155,13 @@
         {
           "kind": "impl",
           "name": "Rpc",
-          "line": 139,
+          "line": 144,
           "called": []
         },
         {
           "kind": "fn",
           "name": "new",
-          "line": 145,
+          "line": 150,
           "called": [
             "L1Error"
           ]
@@ -40163,7 +40169,7 @@
         {
           "kind": "fn",
           "name": "call",
-          "line": 154,
+          "line": 159,
           "called": [
             "Err",
             "L1Error",
@@ -40179,9 +40185,10 @@
         {
           "kind": "fn",
           "name": "logs",
-          "line": 168,
+          "line": 173,
           "called": [
             "L1Error",
+            "LOG_BLOCKS",
             "Value",
             "address",
             "as_str",
@@ -40190,17 +40197,19 @@
             "collect",
             "end",
             "json",
+            "last",
             "log",
+            "min",
             "ok",
+            "push",
             "read",
-            "shown",
-            "start"
+            "shown"
           ]
         },
         {
           "kind": "fn",
           "name": "eth_call",
-          "line": 205,
+          "line": 219,
           "called": [
             "L1Error",
             "eth_call_at"
@@ -40209,7 +40218,7 @@
         {
           "kind": "fn",
           "name": "final_call",
-          "line": 210,
+          "line": 224,
           "called": [
             "L1Error",
             "eth_call_at"
@@ -40218,7 +40227,7 @@
         {
           "kind": "fn",
           "name": "eth_call_at",
-          "line": 214,
+          "line": 228,
           "called": [
             "L1Error",
             "bytes",
@@ -40230,7 +40239,7 @@
         {
           "kind": "fn",
           "name": "gas_of",
-          "line": 221,
+          "line": 235,
           "called": [
             "Err",
             "L1Error",
@@ -40244,7 +40253,7 @@
         {
           "kind": "fn",
           "name": "number",
-          "line": 246,
+          "line": 260,
           "called": [
             "L1Error",
             "call",
@@ -40255,7 +40264,7 @@
         {
           "kind": "struct",
           "name": "Beacon",
-          "line": 253,
+          "line": 267,
           "called": [
             "Endpoint"
           ]
@@ -40263,13 +40272,13 @@
         {
           "kind": "impl",
           "name": "Beacon",
-          "line": 255,
+          "line": 269,
           "called": []
         },
         {
           "kind": "fn",
           "name": "new",
-          "line": 261,
+          "line": 275,
           "called": [
             "L1Error"
           ]
@@ -40277,7 +40286,7 @@
         {
           "kind": "fn",
           "name": "blob",
-          "line": 271,
+          "line": 285,
           "called": [
             "BlobProver",
             "L1Error",
@@ -40299,7 +40308,7 @@
         {
           "kind": "fn",
           "name": "bytes",
-          "line": 288,
+          "line": 302,
           "called": [
             "Value",
             "as_str",
@@ -40309,7 +40318,7 @@
         {
           "kind": "fn",
           "name": "quantity",
-          "line": 293,
+          "line": 307,
           "called": [
             "Value",
             "as_str",
@@ -40319,7 +40328,7 @@
         {
           "kind": "fn",
           "name": "shown",
-          "line": 298,
+          "line": 312,
           "called": [
             "bytes"
           ]
@@ -40327,7 +40336,7 @@
         {
           "kind": "mod",
           "name": "tests",
-          "line": 303,
+          "line": 317,
           "called": [
             "Endpoint",
             "L1Error",
@@ -40337,7 +40346,7 @@
         {
           "kind": "fn",
           "name": "urls",
-          "line": 311,
+          "line": 326,
           "called": [
             "Err",
             "_",
@@ -40349,20 +40358,35 @@
         },
         {
           "kind": "fn",
-          "name": "answered",
-          "line": 339,
+          "name": "server",
+          "line": 355,
           "called": [
-            "L1Error",
+            "Rpc",
             "_",
             "answer",
+            "answered",
             "as_bytes",
-            "call",
             "client",
-            "join",
-            "json",
+            "collect",
+            "end",
+            "head",
             "local_addr",
             "push",
             "read_exact",
+            "request",
+            "rpc"
+          ]
+        },
+        {
+          "kind": "fn",
+          "name": "answered",
+          "line": 380,
+          "called": [
+            "L1Error",
+            "answer",
+            "call",
+            "join",
+            "json",
             "request",
             "rpc",
             "server"
@@ -40371,7 +40395,7 @@
         {
           "kind": "fn",
           "name": "answers",
-          "line": 363,
+          "line": 392,
           "called": [
             "Err",
             "_",
@@ -40380,6 +40404,23 @@
             "json",
             "ok",
             "refused"
+          ]
+        },
+        {
+          "kind": "fn",
+          "name": "logs_of_many_blocks",
+          "line": 419,
+          "called": [
+            "_",
+            "asked",
+            "join",
+            "last",
+            "log",
+            "logs",
+            "read",
+            "request",
+            "rpc",
+            "server"
           ]
         }
       ]
