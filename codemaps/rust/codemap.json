@@ -15,7 +15,7 @@
       "**/*.rs"
     ],
     "digest_algorithm": "sha256",
-    "source_digest": "0d268c4c091a1fc59bfc7b3f3ae3d2f01a134e35d0e89eb7ef58351576151842"
+    "source_digest": "a5044846180398b89c99c7b2b3c24e4f9e776c628a22363444041079783259b7"
   },
   "summary": {
     "module_count": 194,
@@ -41171,7 +41171,7 @@
         {
           "kind": "fn",
           "name": "run_exit",
-          "line": 441,
+          "line": 440,
           "called": [
             "Err",
             "OperatorExitCode",

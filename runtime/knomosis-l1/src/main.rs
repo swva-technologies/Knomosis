@@ -436,7 +436,6 @@ fn open_blobs(options: &Options) -> Result<knomosis_l1::blobs::Blobs, OperatorEx
     Blobs::new(&options.l1_beacons, archive).map_err(|e| refused(&e))
 }
 
-/// Print what somebody has to look at.
 /// Print what a closed chain pays an owner.
 #[cfg(unix)]
 fn run_exit(inbox: knomosis_l1::inbox::Inbox, socket: &Path, owner: Owner) -> OperatorExitCode {
@@ -469,6 +468,7 @@ fn run_exit(inbox: knomosis_l1::inbox::Inbox, socket: &Path, owner: Owner) -> Op
     OperatorExitCode::Success
 }
 
+/// Print what somebody has to look at.
 #[cfg(unix)]
 fn run_check(
     inbox: knomosis_l1::inbox::Inbox,
