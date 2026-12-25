@@ -15,7 +15,7 @@
       "**/*.sol"
     ],
     "digest_algorithm": "sha256",
-    "source_digest": "86ee9f105bb60ab3e225df3536fc7ea33e978fb1e8ac5529e88876b07f537dff"
+    "source_digest": "0651cb83d80bcd6fe1b003014e834908c0b7d6ebf143278de6ddbdc7f3114235"
   },
   "summary": {
     "module_count": 131,
@@ -92,31 +92,31 @@
         {
           "kind": "function",
           "name": "_requireManifestUnderDeployments",
-          "line": 484,
+          "line": 486,
           "called": []
         },
         {
           "kind": "function",
           "name": "_requireEnvFits",
-          "line": 512,
+          "line": 514,
           "called": []
         },
         {
           "kind": "function",
           "name": "_deriveSet",
-          "line": 527,
+          "line": 529,
           "called": []
         },
         {
           "kind": "function",
           "name": "_requireDistinctNonZero",
-          "line": 550,
+          "line": 552,
           "called": []
         },
         {
           "kind": "function",
           "name": "_readRoleQuorum",
-          "line": 567,
+          "line": 569,
           "called": [
             "RoleQuorum",
             "_deriveSet",
@@ -126,7 +126,7 @@
         {
           "kind": "function",
           "name": "_requireRoleQuorumForBroadcast",
-          "line": 584,
+          "line": 586,
           "called": [
             "RoleQuorum"
           ]
@@ -134,7 +134,7 @@
         {
           "kind": "function",
           "name": "_deployRoleMultisig",
-          "line": 593,
+          "line": 595,
           "called": [
             "KnomosisRoleMultisig",
             "RoleQuorum",
@@ -144,13 +144,13 @@
         {
           "kind": "function",
           "name": "_networkName",
-          "line": 605,
+          "line": 607,
           "called": []
         },
         {
           "kind": "function",
           "name": "_deployAll",
-          "line": 620,
+          "line": 622,
           "called": [
             "BlobActionSource",
             "DeployConfig",
@@ -186,7 +186,7 @@
         {
           "kind": "function",
           "name": "_logSummary",
-          "line": 803,
+          "line": 805,
           "called": [
             "Deployed"
           ]
@@ -194,7 +194,7 @@
         {
           "kind": "function",
           "name": "_writeManifest",
-          "line": 825,
+          "line": 827,
           "called": [
             "DeployConfig",
             "Deployed",
@@ -6100,7 +6100,7 @@
         {
           "kind": "function",
           "name": "rates",
-          "line": 28,
+          "line": 33,
           "called": [
             "blobBaseFee",
             "slots"
@@ -18278,13 +18278,13 @@
         {
           "kind": "function",
           "name": "test_a_slot_always_costs_something",
-          "line": 30,
+          "line": 34,
           "called": []
         },
         {
           "kind": "function",
           "name": "testFuzz_prices_cover_the_cost",
-          "line": 37,
+          "line": 41,
           "called": [
             "blobBaseFee",
             "slots"
@@ -18293,7 +18293,7 @@
         {
           "kind": "function",
           "name": "testFuzz_l1_loses_nothing_of_a_root",
-          "line": 57,
+          "line": 63,
           "called": []
         }
       ]
