@@ -284,6 +284,8 @@ the data of its own call as long as it likes for almost nothing.
 
 Watchers are paid from fees instead (DG.8).
 
+An `advance` is not refunded (section 10).
+
 **What a cheat gets by refuting itself.**  At most the refund of 128 KB
 that it did not pay for, 8.4 million gas.  That is half the bond at a base
 fee of 1,000 gwei, and a two-hundredth at 10 gwei.  The rest is lost.
@@ -544,8 +546,10 @@ Everything above restates decisions already taken, except these.
 
 1. **Joining has the 10-day limit too.**  The plan did not say how old the
    blobs of a claim may be when somebody joins it.
-2. **An unused `advance` is not refunded.**  The plan refunds the
-   transactions that produced the deletion; this says what that excludes.
+2. **An `advance` is not refunded.**  The plan refunds the transactions that
+   produced the deletion.  The dearest refutation fits in one with room to
+   spare (DG.7), so `advance` is there only for a day when L1's gas costs
+   have doubled, and paying for it would have the refuter keep books.
 3. **The two-party game keeps its present proofs until it is deleted**
    (section 11).
 

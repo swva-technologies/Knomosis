@@ -11,7 +11,7 @@ Remediation-plan unit DG.8.  A state root is safe if one honest party
 replays the ledger and refutes every false claim within seven days.  This
 note says how that work is paid for.
 
-**Status: for the owner's review.  Section 8 lists the points to decide.**
+**Status: approved by the owner on 2026-12-25, and built.**
 
 ## 1. In one paragraph
 
@@ -117,7 +117,7 @@ more.
 
 | Rule | Because |
 |---|---|
-| A 128th for each period, whatever came in during it | A quiet month still pays, and one flood is no jackpot. Records of 128 periods are kept, so all that can still be collected never exceeds the pot |
+| A 128th for each period, whatever came in during it | A quiet month still pays, and one flood is no jackpot. Records of 128 periods are kept, so what can still be collected is about the pot at most, and the inbox never pays more than the pot holds |
 | No prize for being first, only the cost | Whoever holds most turns knows the roots first and would win every time |
 | At most half for the first | Somebody could claim with needless blobs at the pot's expense, period after period |
 | Every claim in time is paid, not only those with the settled claim's blobs | Whoever settles could otherwise pick a claim that nobody has joined and take all |
@@ -181,7 +181,7 @@ who watches.  Each paid watcher gives up its later pay and may lose 17 ETH.
 3. **The sizes:** 10,000 gas for each slot of an entry, a 128th for each period, two
    hours to claim, at most half for the first.
 
-## 9. What would be tested
+## 9. What is tested
 
 Forge tests, with the contracts' own runs of DG.3:
 
@@ -189,7 +189,7 @@ Forge tests, with the contracts' own runs of DG.3:
   first its cost.
 - A burned bond pays nothing and collects nothing, and the ether of the
   claim chain falls by released bonds and refunds alone.
-- All that can be collected never exceeds the pot, over random runs.
+- Nobody is ever paid more than the pot holds.
 - A late claim settles a period and is paid nothing.
 - One claim cannot collect twice.
 

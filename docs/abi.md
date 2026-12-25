@@ -1264,7 +1264,7 @@ blobs, in a block with these fees in wei:
 
 ```text
 cost  = 80000 * baseFee + b * 131072 * blobBaseFee
-price = max(1, ceil(12 * cost / (10 * n * 10^9)))    budget units
+price = max(1, ceil(11 * cost / (10 * n * 10^9)))    budget units
 pay   = floor(11 * cost / (10 * n * 10^9))           budget units
 ```
 
@@ -2223,6 +2223,7 @@ the name says otherwise.
 | `EXIT_BLOCKS` | 216,000 | an unsettled period this old lets L1 close, 30 days |
 | `NOTICE_BLOCKS` | 7,200 | the notice before L1 closes, 1 day |
 | `RELEASE_BLOCKS` | 7,200 | how long after a close a bond stays locked, 1 day |
+| `PAID_BLOCKS` | 600 | a claim that is complete so soon after its period closed is paid, 2 hours |
 | `RING_PERIODS` | 128 | periods whose records L1 keeps |
 | `SEGMENT_SLOTS` | 8 | slots one refutation runs |
 | `TURN_SLOTS` | 3,272 | slots of a turn |
@@ -2242,6 +2243,7 @@ batches.  They are Lean's (`LegalKernel/Bridge/Inbox.lean`,
 | `HORIZON_TURNS` | 60 | how many turns ahead an entry may be placed |
 | `SLOT_GAS` | 20,000 | L1 gas a slot costs, times `(9/8)` for every turn the entry waits because of those before it |
 | `RELAY_SLOT_GAS` | 2,000 | the same for a slot of a relayed batch |
+| `POT_SLOT_GAS` | 10,000 | what of `SLOT_GAS` goes to the pot that pays claimants |
 
 `KnomosisSequencerBond` has those of its seats.  The last two are Lean's
 (`LegalKernel/Bridge/Seats.lean`), held by the `sequencer_seats.json`
@@ -2292,7 +2294,8 @@ corpus.
     be claimed again after its blobs expired.
   * `batch(uint256 turn, uint256 slot, bytes record) view`,
     `slots(uint256 turn) view`, `hasBatch(uint256 period) view`,
-    `reposted(uint256 period) view`, `drawOf(uint256 period) view` — what
+    `reposted(uint256 period) view`, `drawOf(uint256 period) view`,
+    `pot() view` (in gwei) — what
     the claim chain, the refuter and the seats read.  `record` is the ABI
     encoding of the `Entry`, `Relay` or `Posting` that holds the slot; what is stored
     commits to it.  A turn has the queue's slots first, then the deposits',
@@ -2341,7 +2344,14 @@ the calldata of a claim, which the stored hash commits to:
     `clearRivals(uint256 bond, uint256 period, uint256[] dead)`
   * `burnStart(Claim)`, `burnSettled(Claim, Segment, bytes opening, bytes32[] settledBlobs, bytes settledOpening)`
     — burn the bond of a claim that contradicts a settled period.
+    These two and `refute` pay the caller its gas out of the bond, at the
+    base fee plus 2 gwei (`solidity/src/lib/Refund.sol`); so does `slash` on
+    `KnomosisSequencerBond`.
   * `settle(Claim, bytes opening, uint256[] dead)`, `settleEmpty()`, `close()`
+  * `collect(Claim[])` — pays the caller for its claims that were complete
+    within 600 blocks of their period's close, a day after the period settled
+    (`docs/planning/watcher_pay_design.md`).  The money is the inbox's pot, and
+    `payFromPot` there answers this contract alone.
   * `lastStateRoot() view returns (bytes32)` — the root of the last settled
     period, or the genesis root before one has settled.
   * `confirmedStateRoot(uint256 period) view returns (bytes32)`,

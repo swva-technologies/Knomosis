@@ -43,6 +43,10 @@ library ClaimClock {
     ///      has settled: a day.
     uint256 internal constant RELEASE_BLOCKS = 7200;
 
+    /// @dev A claim that is complete this soon after its period closed is paid:
+    ///      two hours (`docs/planning/watcher_pay_design.md`).
+    uint256 internal constant PAID_BLOCKS = 600;
+
     /// @dev Periods L1 keeps records for.
     uint256 internal constant RING_PERIODS = 128;
 

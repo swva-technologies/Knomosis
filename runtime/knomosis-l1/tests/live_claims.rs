@@ -14,7 +14,8 @@
 //! segment, the same once more, another root at the end alone, another root to
 //! start from, and too few roots.  The first watcher alone has all their bonds
 //! burned, though a segment does not fit into one of its transactions.  A week
-//! later the true roots settle, and the empty periods after them.
+//! later the true roots settle, and the empty periods after them.  Somebody
+//! else has claimed them too, by hand, and is paid for it a day after.
 //!
 //! Somebody also buys the withdrawal that one of the people made.  Its
 //! recipient has the money before anything settles, and the buyer after.
@@ -42,7 +43,7 @@ use knomosis_blob::{BlobProver, BLOB_BYTES};
 use knomosis_kernel_process::wire::MadeRequest;
 use knomosis_l1::blobs::Blobs;
 use knomosis_l1::buyer::Buyer;
-use knomosis_l1::claims::{period_closes, STAND_BLOCKS};
+use knomosis_l1::claims::{period_closes, PERIOD_BLOCKS, STAND_BLOCKS};
 use knomosis_l1::exit::{Exit, ExitError};
 use knomosis_l1::inbox::{call_data, word, Address, PERIOD_TURNS, TURN_BLOCKS};
 use knomosis_l1::terms::{Owner, Purse, Terms};
@@ -70,11 +71,11 @@ const HOLDER: Address = [0x79; 20];
 const MONTH: u64 = 31 * 7200 + PERIOD_TURNS * TURN_BLOCKS * 2;
 
 /// Watch the claims for the host whose files are in `dir`, with a key that has
-/// some ether, and claim too.
-fn watch(l1: &L1, dir: &Path, key: ActionKey, max_gas: u64) {
+/// some ether, and maybe claim too.
+fn watch(l1: &L1, dir: &Path, key: ActionKey, max_gas: u64, claims: bool) {
     l1.enrich(&key.address());
     let watcher = Watcher::new(l1.inbox.clone(), Blobs::new(&[&l1.beacon], None).unwrap()).unwrap();
-    let watcher = watcher.acting(key, None, true).with_max_gas(max_gas);
+    let watcher = watcher.acting(key, None, claims).with_max_gas(max_gas);
     let socket = dir.join("l1.sock");
     std::thread::spawn(move || watcher.watch(&socket, POLL));
 }
@@ -136,13 +137,17 @@ fn only_true_roots_settle() {
     let bonds = [0, 1].map(|i: usize| l1.lock(&watchers[i]));
     let [first, second] = watchers;
     let owner = first.address();
-    watch(l1, dir, first, LITTLE_GAS);
+    watch(l1, dir, first, LITTLE_GAS, true);
     l1.mine_to(period_closes(0));
     assert!(l1.claimed(bonds[0]).is_none());
     l1.mine_to(period_closes(0) + FINAL);
     until("nobody claims", &|| l1.claimed(bonds[0]).is_some());
 
     let truth = story.truth();
+    let third = key(0x34);
+    l1.enrich(&third.address());
+    let by_hand = l1.lock(&third);
+    l1.claim(&third, by_hand, truth.start, &truth.elements);
     let (recipient, amount) = PAID;
     assert_eq!(l1.balance(&recipient), 0);
     buy(l1, dir, key(0x33));
@@ -173,9 +178,11 @@ fn only_true_roots_settle() {
     assert!((1..4).any(kept), "the segment ran in one transaction");
 
     // The second watcher joins the first one's claim.
-    watch(l1, dir, second, 1 << 24);
+    watch(l1, dir, second, 1 << 24, true);
     until("nobody joins", &|| l1.claimed(bonds[1]).is_some());
     assert_eq!(l1.claimed(bonds[1]), l1.claimed(bonds[0]));
+
+    watch(l1, dir, third, 1 << 24, false);
 
     // Only the true claim is left, and the watcher has little ether.
     let purse = |least| vec![Purse { owner, least }];
@@ -222,6 +229,12 @@ fn only_true_roots_settle() {
     assert_eq!(l1.balance(&recipient), price);
     until("empty periods do not settle", &|| 5 < marker());
     assert!(bonds.iter().all(|bond| l1.is_locked(*bond)));
+
+    // Somebody that has claimed but does not go on is paid a day later.
+    let pot = || l1.ask("KnomosisInbox", "pot()", &[]);
+    let full = pot();
+    l1.mine_to(l1.inbox.head().unwrap() + 5 * PERIOD_BLOCKS);
+    until("nobody collects", &|| pot() != full);
 
     everybody_leaves(l1, dir);
 }

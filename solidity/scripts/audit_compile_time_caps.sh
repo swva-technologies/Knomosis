@@ -37,7 +37,8 @@
 #
 # DG.6 adds what makes a false claim dear and its refutation free: the two
 # bonds, how long a claim stands, and what a refund pays (DISPUTE_PINS).  A
-# larger tip or a longer call would let a cheat take its own bond back.
+# larger tip or a longer call would let a cheat take its own bond back.  DG.8
+# adds what pays for claims, and for which.
 #
 # Changing any of these values is a Genesis-Plan §13.6 amendment and
 # triggers the two-reviewer rule.  This gate is the fast tripwire that
@@ -272,6 +273,9 @@ DISPUTE_PINS=(
     "src/lib/ClaimClock.sol|uint256 internal constant STAND_BLOCKS = 50_400;"
     "src/lib/ClaimClock.sol|uint256 internal constant CUTOFF_BLOCKS = 7200;"
     "src/lib/ClaimClock.sol|uint256 internal constant RELEASE_BLOCKS = 7200;"
+    "src/lib/ClaimClock.sol|uint256 internal constant PAID_BLOCKS = 600;"
+    "src/contracts/KnomosisInbox.sol|uint256 public constant POT_SLOT_GAS = 10_000;"
+    "src/contracts/KnomosisClaimChain.sol|uint256 private constant CLAIM_GAS = 165_000;"
     "script/DeploySepolia.s.sol|cfg.claimBond = vm.envOr(\"KNOMOSIS_CLAIM_BOND\", uint256(17 ether));"
 )
 

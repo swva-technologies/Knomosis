@@ -40,8 +40,11 @@ ALLOWED = {
     ("KnomosisInbox", "post", "compared"): "the seat drawn for the turn is its owner's",
     ("KnomosisInbox", "enqueue", "_accountFor()"): "looks up the caller's own account",
     ("KnomosisInbox", "deposit", "compared"): "only the bridge has taken a deposit's money",
+    ("KnomosisInbox", "payFromPot", "compared"): "only the claim chain knows who has claimed",
     ("KnomosisSequencerBond", "giveUp", "compared"): "a seat is its owner's",
     ("KnomosisClaimChain", "release", "compared"): "a bond is its owner's",
+    ("KnomosisClaimChain", "collect", "compared"): "a bond is its owner's",
+    ("KnomosisClaimChain", "collect", "payFromPot()"): "whom the inbox pays",
     ("KnomosisClaimChain", "_claimable", "compared"): "a bond is its owner's",
 }
 

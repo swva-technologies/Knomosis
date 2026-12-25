@@ -29,9 +29,9 @@ library SlotPrice {
     /// @param  placeFee    what the inbox took for the place of a relayed
     ///                     batch, in wei; 0 for a posting.
     /// @param  relayed     whether it is a relayed batch.
-    /// @return price 1.2 times a slot's share of the cost, rounded up, and at
+    /// @return price 1.1 times a slot's share of the cost, rounded up, and at
     ///         least 1.
-    /// @return pay   1.1 times the share, rounded down.
+    /// @return pay   the same, rounded down.
     function rates(
         uint256 slots,
         uint256 baseFee,
@@ -43,7 +43,7 @@ library SlotPrice {
         uint256 cost = (relayed ? RELAY_GAS : POSTING_GAS) * baseFee
             + blobs * BLOB_GAS * blobBaseFee + placeFee;
         uint256 tenths = 10 * slots * 1 gwei;
-        price = (12 * cost + tenths - 1) / tenths;
+        price = (11 * cost + tenths - 1) / tenths;
         if (price == 0) price = 1;
         pay = 11 * cost / tenths;
     }

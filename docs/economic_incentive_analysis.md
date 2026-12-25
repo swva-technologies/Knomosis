@@ -41,10 +41,12 @@ bond.
   days settles.  This is the standard assumption of an optimistic rollup
   and **must be guaranteed operationally**: run at least one independent
   watcher.  Nobody is paid for finding a false claim, because the cheat
-  could collect that itself; watchers are paid from fees (plan unit DG.8).
+  could collect that itself.  Whoever claims every period in time under a
+  bond is paid from half the fees of the queue and the deposits; some 150
+  entries a day pay the gas of three (`docs/planning/watcher_pay_design.md`).
 - **(IC-7) A false bond costs its owner at least ten times what its
   refutation costs a watcher, and the refutations fit the time there is.**
-  The refund (plan unit DG.6) is the gas used at the block's base fee and a
+  The refund (`solidity/src/lib/Refund.sol`) is the gas used at the block's base fee and a
   fixed tip, so a watcher loses only the tip above that.  A bond of 17 ETH
   pays for the dearest transaction L1 allows at up to 1,013 gwei.  To outrun
   one refutation in each block an attacker needs 43,200 bonds, 734,400 ETH.
@@ -61,8 +63,8 @@ and IC-2 with the two-party game.
 
 **Mechanism (proved in Lean).**  A posting has one price a slot, which L1's
 record of it fixes (`Runtime/SlotPrice.lean`).  An action that runs pays it
-from its signer's prepaid budget, and the poster gets eleven twelfths of it,
-in the same step.  The gas pool's ETH covers every unspent budget at all
+from its signer's prepaid budget, and the poster gets all of it but what
+rounding takes, in the same step.  The gas pool's ETH covers every unspent budget at all
 times (`pool_covers_unspent_budget`) and leaves it only when somebody sells
 budget.  Nobody signs for the pool.
 
@@ -75,7 +77,7 @@ budget.  Nobody signs for the pool.
   slot.  The price is a function of the posting's own block, so it follows a
   gas spike at once; `scripts/economic_simulation.py` replays one.
 - **Filling a posting with one's own actions earns nothing.**  The poster is
-  charged 1.2 for every 1.1 it gets back.
+  charged for them what it gets for them, and the others pay less.
 - **What the formula leaves out** is the tip to the block's builder, which a
   poster pays itself, out of the tenth above cost.
 - **A price can rise between signing and posting.**  Every action names the

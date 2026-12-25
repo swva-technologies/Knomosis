@@ -235,9 +235,11 @@ impl Story {
         Some(story)
     }
 
-    /// The first person deposits, and withdraws some of it a turn later.
+    /// The first person deposits, at a price of gas that leaves something for
+    /// the watchers, and withdraws some of it a turn later.
     fn withdraw(&self) {
         let person = u8::try_from(ACCOUNT).unwrap();
+        self.l1.next_base_fee(1);
         self.l1.deposit([person; 20]);
         let deposited = self.l1.inbox.head().unwrap();
         self.l1.mine_to(deposited + TURN_BLOCKS);
@@ -276,11 +278,12 @@ impl Story {
         };
         wait_for("the host lags", || roots(PERIOD_TURNS - 1).is_some());
         let turns: Vec<_> = (0..PERIOD_TURNS)
-            .map(|turn| (1, roots(turn).unwrap()))
+            .map(|turn| {
+                let segments = self.l1.inbox.slots(turn).unwrap().div_ceil(8).max(1);
+                (segments.try_into().unwrap(), roots(turn).unwrap())
+            })
             .collect();
-        let truth = Truth::new(&turns).unwrap();
-        assert_eq!(truth.elements.len(), 60);
-        truth
+        Truth::new(&turns).unwrap()
     }
 
     /// Five people each claim something false about the first period: another

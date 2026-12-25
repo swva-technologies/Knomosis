@@ -29,7 +29,7 @@ L1 records of every posting its slots `n`, its blobs, the base fee and the
 blob base fee of its block, and the account of whoever posted.
 
     cost  = 80,000 · base fee + blobs · 131,072 · blob base fee      (gwei)
-    price = ⌈12 · cost / (10 · n)⌉ budget units, at least 1
+    price = ⌈11 · cost / (10 · n)⌉ budget units, at least 1
     pay   = ⌊11 · cost / (10 · n)⌋ budget units
 
 An action that runs and fills `k` slots
@@ -40,8 +40,8 @@ An action that runs and fills `k` slots
 
 An action that does not run pays nothing.  So a posting pays at most
 `n · pay`, which is at most 1.1 times its cost, and at most what its actions
-were charged.  The units that nobody gets leave their ETH in the pool, for
-the watchers (DG.8).
+were charged.  Rounding aside the poster gets all of it.  The watchers are
+paid from the queue's and the deposits' fees (`watcher_pay_design.md` §4).
 
 Queued actions and deposits are not in a posting.  Their caller has paid on
 L1, so they are charged nothing and pay nobody.

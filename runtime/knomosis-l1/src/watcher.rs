@@ -17,7 +17,8 @@
 //! it lets nothing false through (`isTrue_of_watch_none`).
 //!
 //! If asked to, it also claims every period under a bond of its own, and
-//! settles what can be.
+//! settles what can be.  L1 pays for claims that come early, and the watcher
+//! collects that every other week, or at once when it does not claim any more.
 //!
 //! It goes only by what L1 has finalised, which costs some fifteen minutes of
 //! the seven days that a claim stands.
@@ -60,6 +61,14 @@ const MOST_DOUBLINGS: u64 = 6;
 /// How many blocks before the newest one the block is that a claim names, so
 /// that L1 does not drop it easily.
 const NAMED_DEPTH: u64 = 8;
+
+/// How long the watcher lets its pay lie, in periods that have settled since.
+/// A record is gone after `RING_PERIODS`, counted in claimed periods.
+const COLLECT_PERIODS: u64 = 64;
+
+/// How many periods have to settle after a claim's own before it is asked for.
+/// The contract pays a day after the period has settled.
+const DAY_PERIODS: u64 = 5;
 
 /// The roots of a period that is final on L1, as the ledger has them.
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -187,6 +196,8 @@ enum Due {
     Settle(u64),
     /// Claiming a period with the blobs from this one on.
     Claim(u64, usize),
+    /// Taking the pay for claims, the oldest of which is of a period.
+    Collect(u64),
 }
 
 /// A claim that L1 has finalised.
@@ -281,10 +292,12 @@ impl Watcher {
         let mut session = Session {
             watcher: self,
             host: Host::connect(socket)?,
-            // A claim comes after its period, and older ones have settled.
-            read: settled * PERIOD_BLOCKS,
+            // A claim comes after its period, and nothing burns or pays for
+            // older ones.
+            read: settled.saturating_sub(RING_PERIODS) * PERIOD_BLOCKS,
             settled,
             claims: BTreeMap::new(),
+            unpaid: BTreeMap::new(),
             blobs: BTreeMap::new(),
             truths: BTreeMap::new(),
         };
@@ -308,6 +321,8 @@ struct Session<'a> {
     settled: u64,
     /// The claims by period and bond.
     claims: BTreeMap<(u64, u64), Seen>,
+    /// The own ones that have settled and are to be paid.
+    unpaid: BTreeMap<(u64, u64), Claim>,
     /// The last block that each of their blobs came with.  A claim may have
     /// the blobs of an earlier one, or bring the same ones again after beacon
     /// nodes have dropped those.
@@ -339,6 +354,8 @@ impl Session<'_> {
         let settled = self.settled;
         self.claims
             .retain(|(period, _), _| settled < period + RING_PERIODS);
+        self.unpaid
+            .retain(|(period, _), _| settled < period + RING_PERIODS);
         self.truths.retain(|period, _| settled <= *period);
 
         // The kernel says which turns are final, and may be behind.
@@ -354,15 +371,15 @@ impl Session<'_> {
                 }
             }
         }
-        if self
-            .watcher
-            .party
-            .as_ref()
-            .is_some_and(|party| party.claims)
-        {
-            let _ = self.settle(marker, ready, head)? || self.claim(marker, ready, head)?;
+        let Some(party) = &self.watcher.party else {
+            return Ok(());
+        };
+        let claims = party.claims;
+        if claims && (self.settle(marker, ready, head)? || self.claim(marker, ready, head)?) {
+            return Ok(());
         }
-        Ok(())
+        let patience = if claims { COLLECT_PERIODS } else { DAY_PERIODS };
+        self.collect(patience, head)
     }
 
     /// Read the claims up to a block that is final.
@@ -454,6 +471,7 @@ impl Session<'_> {
     fn refute(&mut self, key: (u64, u64), marker: u64, head: u64) -> Result<bool, ActError> {
         let Some(falsehood) = self.judge(key, marker)? else {
             if key.0 < self.settled {
+                self.keep_if_paid(key)?;
                 self.claims.remove(&key);
             }
             return Ok(false);
@@ -647,6 +665,51 @@ impl Session<'_> {
             }
         }
         Ok(false)
+    }
+
+    /// Remember a true claim that has settled, if it is the watcher's own and
+    /// L1 pays for it.
+    fn keep_if_paid(&mut self, key: (u64, u64)) -> Result<(), L1Error> {
+        let Some(party) = &self.watcher.party else {
+            return Ok(());
+        };
+        let (claim, owner) = (&self.claims[&key].claim, party.sender.address());
+        if claim.is_paid() && self.watcher.chain.is_locked(key.1, &owner)? {
+            self.unpaid.insert(key, claim.clone());
+        }
+        Ok(())
+    }
+
+    /// Take the pay for the own claims, if there is one for a period that
+    /// `patience` others have settled after.
+    fn collect(&mut self, patience: u64, head: u64) -> Result<(), ActError> {
+        let settled = self.settled;
+        let is_due = |period: u64, others: u64| period + others < settled;
+        let Some(((oldest, _), _)) = self.unpaid.first_key_value() else {
+            return Ok(());
+        };
+        if !is_due(*oldest, patience) {
+            return Ok(());
+        }
+        let chain = self.watcher.chain.clone();
+        let mut due = Vec::new();
+        for (key, claim) in &self.unpaid {
+            if is_due(key.0, DAY_PERIODS) {
+                due.push((*key, chain.was_claim(claim)?));
+            }
+        }
+        // The contract forgets a claim when it pays for it.
+        for (key, _) in due.iter().filter(|(_, stands)| !stands) {
+            self.unpaid.remove(key);
+        }
+        due.retain(|(_, stands)| *stands);
+        let Some(((oldest, _), _)) = due.first() else {
+            return Ok(());
+        };
+        let claims: Vec<_> = due.iter().map(|(key, _)| &self.unpaid[key]).collect();
+        let (due, data) = (Due::Collect(*oldest), claims::collect(&claims));
+        self.watcher.send_if_ready(due, chain.address, data, head)?;
+        Ok(())
     }
 }
 

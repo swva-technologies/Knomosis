@@ -17,18 +17,18 @@ contract SlotPriceTest is Test {
     function test_a_quiet_day_and_a_busy_one() public pure {
         // One blob and one slot: 80,000 gas and 131,072 of blob gas.
         (uint256 price, uint256 pay) = SlotPrice.rates(1, 1 gwei, 1 gwei, 0, false);
-        assertEq(price, 253_287, "1.2 times 211,072, rounded up");
-        assertEq(pay, 232_179, "1.1 times, rounded down");
+        assertEq(price, 232_180, "1.1 times 211,072, rounded up");
+        assertEq(pay, 232_179, "and rounded down");
         // The 1,025th slot takes a second blob.
         (price, pay) = SlotPrice.rates(1024, 0, 1 gwei, 0, false);
-        assertEq(price, 154);
+        assertEq(price, 141);
         assertEq(pay, 140);
         (price, pay) = SlotPrice.rates(1025, 0, 1 gwei, 0, false);
-        assertEq(price, 307);
+        assertEq(price, 282);
         assertEq(pay, 281);
         // Relaying takes 110,000 gas, and the fee for the place is on top.
         (price, pay) = SlotPrice.rates(10, 1 gwei, 0, 8000 gwei, true);
-        assertEq(price, 14_160);
+        assertEq(price, 12_980);
         assertEq(pay, 12_980);
     }
 
@@ -57,7 +57,7 @@ contract SlotPriceTest is Test {
         assertGt(price, 0);
         assertLe(pay, price);
         assertLe(10 * slots * pay * 1 gwei, 11 * cost);
-        assertGe(10 * slots * price * 1 gwei, 12 * cost);
+        assertGe(10 * slots * price * 1 gwei, 11 * cost);
     }
 
     /// `wholeRoot_l1Root`, and a root on L1 is a field element.

@@ -104,8 +104,12 @@ cast send "$CLAIM_CHAIN" 'release(uint256)' "$number" --rpc-url "$RPC" --interac
 3. If somebody's true claim is already there, `join` it and pay for no blob.
 4. After seven days, `settle`.  Periods settle in order, and an empty one
    with `settleEmpty`.
-5. A day after the last period claimed under the bond has settled, take the
-   bond back.
+5. A day after a period has settled, `collect` pays for the claims of it that
+   were complete within 600 blocks, two hours, of its close: a share of what
+   the queue and the deposits brought in, and its cost to the first.  The
+   record lasts some three weeks.
+6. A day after the last period claimed under the bond has settled, take the
+   bond back.  `collect` first, for without the bond nothing is paid.
 
 ## 6. Watching
 
@@ -133,6 +137,9 @@ before it is sent, and gets a higher fee while it is not included.  Without
   `slash` on `KnomosisSequencerBond` pays by the same rule out of 4 ETH.
 - **`--claim`** needs a bond (§5).  Without it the watcher refutes, and leaves
   claiming to others.
+- **Its pay** the watcher collects by itself, every other week.  To stop, start
+  it once more without `--claim`: then it collects as soon as it can, and nine
+  days later all of it is there and the bond can go back.
 - **`--private-rpc`** is a block builder's private endpoint.  A refutation
   that loses the race there costs nothing.
 - **The node** should not be a sequencer's.  To refute something from before

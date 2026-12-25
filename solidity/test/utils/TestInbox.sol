@@ -31,6 +31,14 @@ contract TestInbox is IKnomosisInbox {
         _batches[turn][keccak256(record_)] = true;
     }
 
+    function pot() external view returns (uint256) {
+        return address(this).balance / 1 gwei;
+    }
+
+    function payFromPot(address to, uint256 amount) external {
+        payable(to).transfer(amount * 1 gwei);
+    }
+
     function slots(uint256 turn) external view virtual returns (uint256) {
         return _slots[turn];
     }
