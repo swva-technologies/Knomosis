@@ -549,7 +549,8 @@ Everything above restates decisions already taken, except these.
 2. **An `advance` is not refunded.**  The plan refunds the transactions that
    produced the deletion.  The dearest refutation fits in one with room to
    spare (DG.7), so `advance` is there only for a day when L1's gas costs
-   have doubled, and paying for it would have the refuter keep books.
+   have doubled, and paying for it would have the refuter keep books.  Decided
+   by the owner on 2026-12-25.
 3. **The two-party game keeps its present proofs until it is deleted**
    (section 11).
 
