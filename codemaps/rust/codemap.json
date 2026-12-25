@@ -15,11 +15,11 @@
       "**/*.rs"
     ],
     "digest_algorithm": "sha256",
-    "source_digest": "93dcc2fd4e9a8a9d97603d5bf593c4e10d9f8d153dbc0f4c506fda83861dcc96"
+    "source_digest": "0d268c4c091a1fc59bfc7b3f3ae3d2f01a134e35d0e89eb7ef58351576151842"
   },
   "summary": {
     "module_count": 194,
-    "declaration_count": 4347
+    "declaration_count": 4349
   },
   "modules": [
     {
@@ -38782,7 +38782,7 @@
     {
       "module": "runtime::knomosis-l1::src::exit",
       "path": "runtime/knomosis-l1/src/exit.rs",
-      "declaration_count": 17,
+      "declaration_count": 19,
       "declarations": [
         {
           "kind": "const",
@@ -38803,9 +38803,15 @@
           "called": []
         },
         {
+          "kind": "const",
+          "name": "DEPOSITS_AT_ONCE",
+          "line": 42,
+          "called": []
+        },
+        {
           "kind": "enum",
           "name": "ExitError",
-          "line": 42,
+          "line": 46,
           "called": [
             "FollowError",
             "Open",
@@ -38815,7 +38821,7 @@
         {
           "kind": "impl",
           "name": "From<L1Error> for ExitError",
-          "line": 54,
+          "line": 58,
           "called": [
             "ExitError",
             "L1Error"
@@ -38824,7 +38830,7 @@
         {
           "kind": "fn",
           "name": "from",
-          "line": 55,
+          "line": 59,
           "called": [
             "L1Error"
           ]
@@ -38832,7 +38838,7 @@
         {
           "kind": "struct",
           "name": "Exit",
-          "line": 62,
+          "line": 66,
           "called": [
             "Address",
             "ClaimChain",
@@ -38842,13 +38848,13 @@
         {
           "kind": "impl",
           "name": "Exit",
-          "line": 68,
+          "line": 72,
           "called": []
         },
         {
           "kind": "fn",
           "name": "new",
-          "line": 74,
+          "line": 78,
           "called": [
             "Inbox",
             "L1Error",
@@ -38859,7 +38865,7 @@
         {
           "kind": "fn",
           "name": "payments",
-          "line": 88,
+          "line": 92,
           "called": [
             "Err",
             "ExitError",
@@ -38880,48 +38886,68 @@
         {
           "kind": "fn",
           "name": "of_account",
-          "line": 106,
+          "line": 110,
+          "called": [
+            "Address",
+            "DEPOSITS_AT_ONCE",
+            "ExitError",
+            "Host",
+            "PERIOD_TURNS",
+            "Payment",
+            "_",
+            "account",
+            "action",
+            "collect",
+            "deposit",
+            "deposits",
+            "deposits_from",
+            "host",
+            "inbox",
+            "is_for",
+            "last",
+            "last_root",
+            "marker",
+            "pages",
+            "turn"
+          ]
+        },
+        {
+          "kind": "fn",
+          "name": "pages",
+          "line": 136,
           "called": [
             "Address",
             "Err",
             "ExitError",
             "Host",
             "OwedRequest",
-            "PERIOD_TURNS",
             "Payment",
+            "Word",
             "_",
             "account",
-            "action",
             "ask",
             "bridge",
             "call",
-            "collect",
-            "deposit",
             "deposits",
-            "deposits_from",
             "eth_call",
             "host",
             "inbox",
             "is_empty",
-            "is_for",
             "is_paid",
             "last",
-            "last_root",
             "len",
-            "marker",
             "payload",
             "push",
             "request",
             "root",
             "rpc",
-            "text",
-            "turn"
+            "text"
           ]
         },
         {
           "kind": "fn",
           "name": "withdrawals",
-          "line": 150,
+          "line": 174,
           "called": [
             "Address",
             "Err",
@@ -38956,7 +38982,7 @@
         {
           "kind": "fn",
           "name": "is_paid",
-          "line": 202,
+          "line": 226,
           "called": [
             "Value",
             "call_data",
@@ -38966,7 +38992,7 @@
         {
           "kind": "fn",
           "name": "is_for",
-          "line": 208,
+          "line": 232,
           "called": [
             "DEPOSIT",
             "DEPOSIT_WITH_FEE",
@@ -38983,7 +39009,7 @@
         {
           "kind": "mod",
           "name": "tests",
-          "line": 230,
+          "line": 254,
           "called": [
             "is_for",
             "is_paid"
@@ -38992,7 +39018,7 @@
         {
           "kind": "fn",
           "name": "what_the_bridge_has_paid",
-          "line": 235,
+          "line": 259,
           "called": [
             "is_paid",
             "json"
@@ -39001,7 +39027,7 @@
         {
           "kind": "fn",
           "name": "whose_a_deposit_is",
-          "line": 244,
+          "line": 268,
           "called": [
             "account",
             "action",

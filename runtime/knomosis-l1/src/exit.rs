@@ -26,7 +26,7 @@ use serde_json::Value;
 use crate::buyer;
 use crate::claims::ClaimChain;
 use crate::follower::{FollowError, Host};
-use crate::inbox::{address_word, call_data, number, Address, Inbox, PERIOD_TURNS};
+use crate::inbox::{address_word, call_data, number, Address, Inbox, Word, PERIOD_TURNS};
 use crate::rpc::{shown, L1Error};
 use crate::terms::Owner;
 
@@ -37,6 +37,10 @@ const FIRST_TREASURY: u64 = 1 << 63;
 const DEPOSIT: u8 = 13;
 /// The first byte of one that credits a deposit with a fee.
 const DEPOSIT_WITH_FEE: u8 = 19;
+
+/// The most deposits in a request, which holds 512 KiB.  Each takes a slot, so
+/// at most 140 bytes.
+const DEPOSITS_AT_ONCE: usize = 1000;
 
 /// Why there are no calls.
 #[derive(Debug, thiserror::Error)]
@@ -114,17 +118,37 @@ impl Exit {
         // What was deposited before that has been credited.
         let mut deposits = inbox.deposits_from(self.chain.marker()? * PERIOD_TURNS)?;
         deposits.retain(|deposit| is_for(&deposit.action, account));
-        let mut request = OwedRequest {
-            account,
-            skipped: 0,
-            owner,
-            deposits: deposits
-                .into_iter()
-                .map(|deposit| (deposit.turn, deposit.first, deposit.action))
-                .collect(),
-        };
+        let deposits: Vec<_> = deposits
+            .into_iter()
+            .map(|deposit| (deposit.turn, deposit.first, deposit.action))
+            .collect();
         let last = self.chain.last_root()?;
         let mut owed = Vec::new();
+        // The account's own payments come before those for deposits.
+        let own = self.pages(host, &mut owed, last, (account, owner), 0, &[])?;
+        for deposits in deposits.chunks(DEPOSITS_AT_ONCE) {
+            self.pages(host, &mut owed, last, (account, owner), own, deposits)?;
+        }
+        Ok(owed)
+    }
+
+    /// Add what the kernel says of an account behind the first `skipped`
+    /// payments, page by page, and return how many payments there are.
+    fn pages(
+        &self,
+        host: &mut Host,
+        owed: &mut Vec<Payment>,
+        last: Word,
+        (account, owner): (u64, Address),
+        skipped: u64,
+        deposits: &[(u64, u32, Vec<u8>)],
+    ) -> Result<u64, ExitError> {
+        let mut request = OwedRequest {
+            account,
+            skipped,
+            owner,
+            deposits: deposits.to_vec(),
+        };
         loop {
             let text = host.ask(0, &request.payload())?;
             let (root, more) = OwedRequest::read_answer(&text).map_err(FollowError::from)?;
@@ -132,11 +156,11 @@ impl Exit {
                 return Err(ExitError::Behind);
             }
             if more.is_empty() {
-                return Ok(owed);
+                return Ok(request.skipped);
             }
             request.skipped += more.len() as u64;
             for payment in more {
-                match inbox.rpc.eth_call(&self.bridge, &payment.call) {
+                match self.chain.inbox.rpc.eth_call(&self.bridge, &payment.call) {
                     Err(L1Error::Refused { error, .. }) if is_paid(&error) => {}
                     // A call that fails for another reason is still owed.
                     Ok(_) | Err(L1Error::Refused { .. }) => owed.push(payment),
