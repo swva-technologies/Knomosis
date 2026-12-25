@@ -227,7 +227,7 @@ real BOLD token, use `make deploy-local` (a live anvil node) or
 | `KNOMOSIS_AMM_MULTISIG_SIGNER` / `_COUNT` / `_THRESHOLD` | base / 5 / 3 | AMM disaster-recovery 3-of-N multisig (the keyless base+count derivation — dry-run / test only) |
 | `KNOMOSIS_SLASH_BPS` | 5000 | sequencer-stake slash ratio |
 | `KNOMOSIS_CLAIM_BOND` | 17e | wei a claimant of state roots locks, burned whole when one of its roots is false |
-| `KNOMOSIS_GENESIS_STATE_COMMIT` | **required** | the state root before the first action, the root before period 0 on the claim chain: `knomosis genesis-root` under the host's genesis flags prints it.  The script refuses one that does not end in `01` or `02`, which means the genesis has no registered key |
+| `KNOMOSIS_GENESIS_STATE_COMMIT` | **required** | the state root before the first action, the root before period 0 on the claim chain: `knomosis genesis-root` under the host's genesis flags prints it.  It is 0 for a ledger that starts empty, with no `--genesis-key`.  The script refuses what cannot be a state root |
 | `KNOMOSIS_POLICY_TABLE` | **required** | the L2 authority policy as its canonical `PolicyTable` encoding (PT.2): `knomosis policy-table` under the host's genesis flags prints it; the script decodes it (refusing a non-canonical table) and writes `policyTable` and `policyTableHash` to the manifest, which `knomosis_l2_sepolia_stack.sh` checks before starting the host |
 | `KNOMOSIS_VERIFIER_CHALLENGER_BOND` | 0.05e | wei a challenger posts to `KnomosisDisputeVerifier.fileDispute` — refunded on UPHELD, forfeited to the sequencer on REJECTED |
 | `KNOMOSIS_MANIFEST_OUT` | `deployments/<network>.json` | manifest output path |

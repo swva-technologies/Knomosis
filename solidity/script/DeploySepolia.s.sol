@@ -303,15 +303,13 @@ contract DeploySepolia is Script {
 
         // `docs/planning/refutation_protocol_design.md` derives the default.
         cfg.claimBond = vm.envOr("KNOMOSIS_CLAIM_BOND", uint256(17 ether));
-        // REQUIRED: `commitExtendedState` of the ledger's genesis state.  Its
-        // last byte is 1 if that has one cell, such as a single key, and 2 if
-        // it has more.  A genesis with no key is refused here, and so is what
-        // the claim chain would refuse, before anything is deployed.
+        // REQUIRED: `commitExtendedState` of the ledger's genesis state.  The
+        // claim chain refuses a value that cannot be one (`L1Root.isPacked`),
+        // so refuse it here, before anything is deployed.
         cfg.genesisStateCommit = vm.envBytes32("KNOMOSIS_GENESIS_STATE_COMMIT");
-        uint8 kind = uint8(uint256(cfg.genesisStateCommit));
         require(
-            kind == 1 || kind == 2,
-            "KNOMOSIS_GENESIS_STATE_COMMIT is not the root of a state (its last byte must be 01 or 02)"
+            uint8(uint256(cfg.genesisStateCommit)) <= 2,
+            "KNOMOSIS_GENESIS_STATE_COMMIT is not a state root (its last byte is 00, 01 or 02)"
         );
 
         // PT.2: the L2's authority policy, REQUIRED like the genesis
