@@ -603,6 +603,7 @@ version = "0.14.63"
 dependencies = [
  "hex",
  "knomosis-action",
+ "knomosis-amount",
  "knomosis-blob",
  "knomosis-cli-common",
  "knomosis-kernel-process",
