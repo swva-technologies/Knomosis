@@ -144,7 +144,7 @@ fn only_true_roots_settle() {
     until("nobody claims", &|| l1.claimed(bonds[0]).is_some());
 
     let truth = story.truth();
-    let third = key(0x34);
+    let third = key(0x36);
     l1.enrich(&third.address());
     let by_hand = l1.lock(&third);
     l1.claim(&third, by_hand, truth.start, &truth.elements);

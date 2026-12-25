@@ -20,7 +20,9 @@ use knomosis_host::events::EventListener;
 use knomosis_kernel_process::wire::RootsRequest;
 use knomosis_kernel_process::Query;
 use knomosis_l1::claims::Segment;
-use knomosis_l1::inbox::{call_data, word, Address, Word, PERIOD_TURNS, TURN_BLOCKS};
+use knomosis_l1::inbox::{
+    call_data, word, Address, Word, PERIOD_TURNS, SEGMENT_SLOTS, TURN_BLOCKS,
+};
 use knomosis_l1::transaction::{Fees, Transaction};
 use knomosis_l1::watcher::Truth;
 use serde_json::{json, Value};
@@ -279,7 +281,8 @@ impl Story {
         wait_for("the host lags", || roots(PERIOD_TURNS - 1).is_some());
         let turns: Vec<_> = (0..PERIOD_TURNS)
             .map(|turn| {
-                let segments = self.l1.inbox.slots(turn).unwrap().div_ceil(8).max(1);
+                let slots = self.l1.inbox.slots(turn).unwrap();
+                let segments = slots.div_ceil(SEGMENT_SLOTS.into()).max(1);
                 (segments.try_into().unwrap(), roots(turn).unwrap())
             })
             .collect();

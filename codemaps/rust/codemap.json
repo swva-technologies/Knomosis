@@ -15,7 +15,7 @@
       "**/*.rs"
     ],
     "digest_algorithm": "sha256",
-    "source_digest": "42faf1b06ba276c7389038af42004dbc75205d4e2ab6aa477b4fcc7773980b16"
+    "source_digest": "2f0ed54112e4aee140658916a4428080465f0a088b3069e70206fa5a527a3bc2"
   },
   "summary": {
     "module_count": 195,
@@ -43984,25 +43984,25 @@
         {
           "kind": "const",
           "name": "CHAIN",
-          "line": 33,
+          "line": 35,
           "called": []
         },
         {
           "kind": "const",
           "name": "FINAL",
-          "line": 36,
+          "line": 38,
           "called": []
         },
         {
           "kind": "const",
           "name": "USED",
-          "line": 39,
+          "line": 41,
           "called": []
         },
         {
           "kind": "const",
           "name": "PAID",
-          "line": 43,
+          "line": 45,
           "called": [
             "Address"
           ]
@@ -44010,13 +44010,13 @@
         {
           "kind": "impl",
           "name": "L1",
-          "line": 45,
+          "line": 47,
           "called": []
         },
         {
           "kind": "fn",
           "name": "ask",
-          "line": 47,
+          "line": 49,
           "called": [
             "Word",
             "answer",
@@ -44032,7 +44032,7 @@
         {
           "kind": "fn",
           "name": "balance",
-          "line": 55,
+          "line": 57,
           "called": [
             "Address",
             "as_str",
@@ -44046,7 +44046,7 @@
         {
           "kind": "fn",
           "name": "enrich",
-          "line": 62,
+          "line": 64,
           "called": [
             "Address",
             "ETHER",
@@ -44059,7 +44059,7 @@
         {
           "kind": "fn",
           "name": "jump_to",
-          "line": 71,
+          "line": 73,
           "called": [
             "Value",
             "as_bytes",
@@ -44080,7 +44080,7 @@
         {
           "kind": "fn",
           "name": "lock",
-          "line": 103,
+          "line": 105,
           "called": [
             "ActionKey",
             "CHAIN",
@@ -44095,7 +44095,7 @@
         {
           "kind": "fn",
           "name": "is_locked",
-          "line": 110,
+          "line": 112,
           "called": [
             "CHAIN",
             "ask",
@@ -44106,7 +44106,7 @@
         {
           "kind": "fn",
           "name": "claim_logs",
-          "line": 116,
+          "line": 118,
           "called": [
             "CHAIN",
             "Value",
@@ -44123,7 +44123,7 @@
         {
           "kind": "fn",
           "name": "claimed",
-          "line": 127,
+          "line": 129,
           "called": [
             "as_str",
             "bond",
@@ -44134,7 +44134,7 @@
         {
           "kind": "fn",
           "name": "claim",
-          "line": 134,
+          "line": 136,
           "called": [
             "ActionKey",
             "BLOB_BYTES",
@@ -44158,7 +44158,7 @@
         {
           "kind": "fn",
           "name": "newest",
-          "line": 154,
+          "line": 156,
           "called": [
             "Value",
             "call",
@@ -44169,7 +44169,7 @@
         {
           "kind": "fn",
           "name": "send_blobs",
-          "line": 160,
+          "line": 162,
           "called": [
             "ActionKey",
             "BlobProver",
@@ -44196,7 +44196,7 @@
         {
           "kind": "fn",
           "name": "quantity",
-          "line": 193,
+          "line": 195,
           "called": [
             "Value",
             "as_str"
@@ -44205,7 +44205,7 @@
         {
           "kind": "struct",
           "name": "Story",
-          "line": 198,
+          "line": 200,
           "called": [
             "L1",
             "Node",
@@ -44217,7 +44217,7 @@
         {
           "kind": "fn",
           "name": "key",
-          "line": 208,
+          "line": 210,
           "called": [
             "ActionKey"
           ]
@@ -44225,13 +44225,13 @@
         {
           "kind": "impl",
           "name": "Story",
-          "line": 212,
+          "line": 214,
           "called": []
         },
         {
           "kind": "fn",
           "name": "begin",
-          "line": 215,
+          "line": 217,
           "called": [
             "ACCOUNT",
             "PERIOD_TURNS",
@@ -44259,7 +44259,7 @@
         {
           "kind": "fn",
           "name": "withdraw",
-          "line": 239,
+          "line": 241,
           "called": [
             "ACCOUNT",
             "PAID",
@@ -44279,7 +44279,7 @@
         {
           "kind": "fn",
           "name": "paid",
-          "line": 253,
+          "line": 255,
           "called": [
             "PAID",
             "Value",
@@ -44307,10 +44307,11 @@
         {
           "kind": "fn",
           "name": "truth",
-          "line": 273,
+          "line": 275,
           "called": [
             "PERIOD_TURNS",
             "RootsRequest",
+            "SEGMENT_SLOTS",
             "Truth",
             "_",
             "collect",
@@ -44332,7 +44333,7 @@
         {
           "kind": "fn",
           "name": "cheat",
-          "line": 291,
+          "line": 294,
           "called": [
             "Truth",
             "address",
@@ -44354,7 +44355,7 @@
         {
           "kind": "fn",
           "name": "settled",
-          "line": 321,
+          "line": 324,
           "called": [
             "CHAIN",
             "PERIOD_TURNS",
