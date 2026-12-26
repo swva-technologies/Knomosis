@@ -276,7 +276,7 @@ private theorem EthAddress.foldl_decode_go (k n : Nat) (h : n < 256 ^ k) :
 theorem EthAddress.ofBytes_toBytes (a : EthAddress) :
     EthAddress.ofBytes (EthAddress.toBytes a) = some a := by
   unfold EthAddress.ofBytes
-  rw [if_pos (EthAddress.toBytes_size a)]
+  rw [ite_eq_left (EthAddress.toBytes_size a)]
   -- Now we need to compute the BE-decode of `EthAddress.toBytes a`.
   show (
     let n : Nat :=
@@ -308,7 +308,7 @@ theorem EthAddress.ofBytes_toBytes (a : EthAddress) :
         if h : n < ethAddressBound then some ⟨n, h⟩ else none) = some a
   rw [h_decode]
   show (if h : a.val < ethAddressBound then some ⟨a.val, h⟩ else none) = some a
-  rw [dif_pos a.isLt]
+  rw [dite_eq_left a.isLt]
 
 /-! ## AddressBook structure -/
 

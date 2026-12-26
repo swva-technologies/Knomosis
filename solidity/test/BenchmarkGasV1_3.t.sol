@@ -70,7 +70,7 @@ import {RefutationMeter} from "./utils/RefutationMeter.sol";
 ///            about 1.3 kB, and the small calls next to nothing.
 ///         3. NO fuzz / invariant tests — every benchmark is a fixed
 ///            scenario, so the recorded values are byte-stable for the
-///            pinned (forge 1.7.1, solc 0.8.20, foundry.toml) toolchain.
+///            pinned (forge 1.11.0, solc 0.8.20, foundry.toml) toolchain.
 ///         4. Scenario state is staged entirely in `setUp`; scenarios
 ///            needing different pre-staged state (a Liquity branch in
 ///            shutdown, a settled withdrawal) live in separate contracts below.
@@ -974,7 +974,7 @@ contract BenchmarkGasV1_3ClaimTest is BenchmarkGasV1_3Base, InboxTestBase {
 
     /// With an opening that the precompile accepts.
     function _settling(KnomosisClaimChain.Claim memory k) private returns (bytes memory) {
-        vm.mockCall(address(0x0a), "", abi.encode(uint256(4096), _fieldOrder()));
+        vm.mockCall(address(0x0a), bytes(""), abi.encode(uint256(4096), _fieldOrder()));
         bytes memory opening = abi.encodePacked(ROOT, k.blobs[0], new bytes(64));
         return abi.encodeCall(chain.settle, (k, opening, new uint256[](0)));
     }

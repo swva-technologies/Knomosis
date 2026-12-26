@@ -117,8 +117,8 @@ jobs:
     timeout-minutes: 60
     steps:
       - name: Checkout
-        # actions/checkout v4.3.1 (same SHA pinned across the CI suite).
-        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+        # actions/checkout v7.0.1 (same SHA pinned across the CI suite).
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
 
       - name: Set up Lean
         uses: ./.github/actions/setup-lean
@@ -133,16 +133,16 @@ jobs:
           rustc --version
 
       - name: Cache cargo artifacts
-        # Swatinem/rust-cache v2.7.7 (same SHA pinned by ci-rust.yml).  The
+        # Swatinem/rust-cache v2.9.3 (same SHA pinned by ci-rust.yml).  The
         # verify staticlib is built into an isolated, rm-rf'd target dir by
         # the script (FFI shim rebuilt each run), so only dependency
         # downloads are accelerated here.
-        uses: Swatinem/rust-cache@f0deed1e0edfc6a9be95417288c0e1099b1eeec3
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0
         with:
           workspaces: runtime
           shared-key: verify-secp256k1-link
 
-      - name: Install Foundry v1.7.1
+      - name: Install Foundry v1.11.0
         # Version-pinned release tarball (matches ci-solidity.yml /
         # solidity/README.md / scripts/setup.sh's FOUNDRY_SHA256_X86); avoids a
         # third-party action that cannot be SHA-pinned here.  `--retry` guards
@@ -153,8 +153,8 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p "$HOME/.foundry/bin"
-          curl -sSfL --retry 5 --retry-delay 3 --retry-connrefused https://github.com/foundry-rs/foundry/releases/download/v1.7.1/foundry_v1.7.1_linux_amd64.tar.gz -o /tmp/foundry.tar.gz
-          echo "cf7e688ed0c4c48adffca788b496076e31060b67ac5afe1e43dbb5499c20c88b  /tmp/foundry.tar.gz" | sha256sum -c -
+          curl -sSfL --retry 5 --retry-delay 3 --retry-connrefused https://github.com/foundry-rs/foundry/releases/download/v1.11.0/foundry_v1.11.0_linux_amd64.tar.gz -o /tmp/foundry.tar.gz
+          echo "efd0d8fedb6d8d07c33a66ce3743fe146b63d5f7f673f3e5b77538a0e9088b99  /tmp/foundry.tar.gz" | sha256sum -c -
           tar xzf /tmp/foundry.tar.gz -C "$HOME/.foundry/bin"
           "$HOME/.foundry/bin/forge" --version
           echo "$HOME/.foundry/bin" >> "$GITHUB_PATH"
@@ -170,7 +170,7 @@ jobs:
           sudo install -m 0755 /tmp/solc /usr/local/bin/solc
           solc --version
 
-      - name: Vendor Solidity dependencies (OpenZeppelin v5.0.2 + forge-std v1.9.4)
+      - name: Vendor Solidity dependencies (OpenZeppelin v5.7.0 + forge-std v1.18.0)
         # solidity/lib/* is gitignored; the verify script runs `forge
         # test`, which needs the pinned snapshots restored first.
         working-directory: solidity

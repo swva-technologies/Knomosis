@@ -32,7 +32,7 @@ namespace LegalKernel.Test.Umbrella
 def tests : List TestCase :=
   [ { name := "kernelVersion is non-empty"
     , body := do
-        assert (kernelVersion.length > 0) "kernel version empty"
+        assertThat (kernelVersion.length > 0) "kernel version empty"
     }
   ]
 

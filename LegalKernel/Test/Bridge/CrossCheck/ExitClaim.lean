@@ -203,10 +203,10 @@ def tests : List TestCase :=
             assertEq none c.pays s!"changed: {c.change}"
         for change in ["", "owner", "claim", "count", "root", "deposit", "opening"] do
           let n := cases.countP (·.change == change)
-          assert (n ≥ 15) s!"{n} claims changed in: {change}"
+          assertThat (n ≥ 15) s!"{n} claims changed in: {change}"
         for kind in ["treasury", "balance", "budget", "deposit", "order"] do
           let n := cases.countP fun c => c.change.isEmpty && kindOf c.claim == kind && c.pays.isSome
-          assert (n ≥ 4) s!"{n} claims are paid of the kind: {kind}" }
+          assertThat (n ≥ 4) s!"{n} claims are paid of the kind: {kind}" }
   , { name := "a node finds all that an account is owed"
     , body := do
         for es in Gen.run' (seed := 12) (replicateGen 3 genState) do
@@ -224,7 +224,7 @@ def tests : List TestCase :=
               let openings := c.openings hashBytes record es
               let p ← c.shown hashBytes book record cs.root openings
               pure (p.resource, p.amount, (c.call (holderOf a) (deposits.find? (.deposit ·.id = c)) openings).getD .empty)
-            assert (paid == wanted) s!"account {a}: {paid.length} payments and not {wanted.length}" }
+            assertThat (paid == wanted) s!"account {a}: {paid.length} payments and not {wanted.length}" }
   , { name := "API: a node's openings are the ones that L1 pays for"
     , body := do
         let _ : ∀ (es : ExtendedState) (record : List L1Deposit) (c : Runtime.ExitClaim),

@@ -94,7 +94,7 @@ def loopFoldReplayAgree : TestCase := {
         s!"{label}: runtimeReplay = IO loop"
       let .ok (entries, _, err?) ← readAllEntries (System.FilePath.mk tmp)
         | throw <| IO.userError s!"{label}: the log is refused"
-      assert err?.isNone s!"{label}: the log decodes cleanly"
+      assertThat err?.isNone s!"{label}: the log decodes cleanly"
       assertEq rs.logIndex entries.length s!"{label}: one log entry per acceptance"
       match replayWith mockVerify testDeploymentId policy genesis entries with
       | .error e => throw <| IO.userError s!"{label}: replayWith failed: {repr e}"
@@ -215,7 +215,7 @@ def signedLimits : TestCase := {
     assertEq 1 (runtimeFoldLogged cfg ⟨0, es0⟩ submitted).length "signed again, it runs"
     let relayed := (at_ { limits with relayOnly := true }).toLedger
       { (priced (at_ {})).terms with relayed := true }
-    assert (runtimeStep cfg es0 lastSlot relayed).isOk "relayed"
+    assertThat (runtimeStep cfg es0 lastSlot relayed).isOk "relayed"
 }
 
 /-- AD.5: a fault-proof-only deployment refuses a bulk action at
@@ -238,7 +238,7 @@ def faultProofOnlyExcludesBulk : TestCase := {
     let submitted : List (Nat × LedgerAction) := [(0, bulk), (1, xfer)]
     let logged := runtimeFoldLogged fpCfg ⟨0, es0⟩ submitted
     assertEq 1 logged.length "one submission logged"
-    assert (logged.all (fun st => FaultProof.FaultProofAdjudicable st.action))
+    assertThat (logged.all (fun st => FaultProof.FaultProofAdjudicable st.action))
       "every logged action is adjudicable"
     -- Without the flag the bulk action is logged, which spends the
     -- nonce, so the transfer behind it is stale and skipped.

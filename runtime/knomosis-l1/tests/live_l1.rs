@@ -203,6 +203,9 @@ fn sequencers_take_turns() {
         &freeze(&key, ACCOUNT, nonce, &l1.deployment),
     );
     assert_eq!(answer, (0, (start_of(silent) + 1).to_string()));
+    // The relayer offers an action from the turn after the one it hears of it in.
+    l1.mine_to(l1.inbox.head().unwrap() + 1);
+    wait_for("the relayer does not ask", || !reader.told.has_waiting());
     l1.mine_to((silent + 1) * TURN_BLOCKS + 24);
     l1.next_base_fee(20);
     l1.mine_to((silent + 1) * TURN_BLOCKS + 25);

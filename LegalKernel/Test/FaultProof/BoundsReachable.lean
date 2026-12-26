@@ -51,9 +51,9 @@ def tests : List TestCase :=
     , body := do
         -- If every state were bounded, the theorem would say nothing.
         -- A state AT the ceiling is representable and is not bounded.
-        assert (decide (getBalance (stateAt nearMax) 1 10 < Laws.maxAmount))
+        assertThat (decide (getBalance (stateAt nearMax) 1 10 < Laws.maxAmount))
           "one under the ceiling is bounded"
-        assert (!decide (getBalance (stateAt Laws.maxAmount) 1 10 < Laws.maxAmount))
+        assertThat (!decide (getBalance (stateAt Laws.maxAmount) 1 10 < Laws.maxAmount))
           "AT the ceiling is NOT bounded — so the predicate constrains"
     }
   , { name := "a mint that would cross the ceiling is refused"
@@ -62,9 +62,9 @@ def tests : List TestCase :=
         -- Crediting 1 lands exactly on the ceiling, where `encodeAmount`
         -- would truncate to the canonically-absent value.  The
         -- precondition must reject it.
-        assert (!decide ((Laws.mint 1 10 1).pre s))
+        assertThat (!decide ((Laws.mint 1 10 1).pre s))
           "mint over the ceiling fails its precondition"
-        assert (decide ((Laws.mint 1 10 0 |>.pre s) = False) ||
+        assertThat (decide ((Laws.mint 1 10 0 |>.pre s) = False) ||
                 !decide ((Laws.mint 1 10 0).pre s))
           "a zero mint is refused for the separate positivity reason"
     }
@@ -82,7 +82,7 @@ def tests : List TestCase :=
         -- The negative control for the two cases above: the conjunct
         -- refuses over-ceiling credits WITHOUT refusing ordinary ones.
         let s := stateAt 100
-        assert (decide ((Laws.mint 1 10 50).pre s)) "an ordinary mint is admitted"
+        assertThat (decide ((Laws.mint 1 10 50).pre s)) "an ordinary mint is admitted"
         assertEq (expected := 150)
                  (actual := getBalance (step_impl s (Laws.mint 1 10 50)) 1 10)
                  "and it lands"
@@ -93,7 +93,7 @@ def tests : List TestCase :=
         -- Exercised at the largest legal balance, where a credit would
         -- fail.
         let s := stateAt nearMax
-        assert (decide ((Laws.burn 1 10 5).pre s)) "burn at the ceiling is admitted"
+        assertThat (decide ((Laws.burn 1 10 5).pre s)) "burn at the ceiling is admitted"
         assertEq (expected := nearMax - 5)
                  (actual := getBalance (step_impl s (Laws.burn 1 10 5)) 1 10)
                  "and it debits"
@@ -106,14 +106,14 @@ def tests : List TestCase :=
         -- half the ceiling the two answers differ.
         let big := Laws.maxAmount / 2 + 10
         let s := stateAt big
-        assert (decide ((Laws.transfer 1 10 10 big).pre s))
+        assertThat (decide ((Laws.transfer 1 10 10 big).pre s))
           "a whole-balance self-transfer is admitted"
         assertEq (expected := big)
                  (actual := getBalance (step_impl s (Laws.transfer 1 10 10 big)) 1 10)
                  "and conserves the actor's balance"
         -- The pre-state reading would have been `big + big`, over the
         -- ceiling — shown here so the case cannot pass vacuously.
-        assert (!decide (big + big < Laws.maxAmount))
+        assertThat (!decide (big + big < Laws.maxAmount))
           "the pre-state reading really would have exceeded the ceiling"
     }
   , { name := "a cross-actor transfer over the ceiling is refused"
@@ -123,8 +123,8 @@ def tests : List TestCase :=
         let s : State :=
           { balances := (∅ : Std.TreeMap ResourceId BalanceMap compare).insert 1
               (((∅ : BalanceMap).insert 10 100).insert 20 nearMax) }
-        assert (decide (getBalance s 1 10 ≥ 50)) "the sender can afford it"
-        assert (!decide ((Laws.transfer 1 10 20 50).pre s))
+        assertThat (decide (getBalance s 1 10 ≥ 50)) "the sender can afford it"
+        assertThat (!decide ((Laws.transfer 1 10 20 50).pre s))
           "but the receiver would cross the ceiling, so it is refused"
         assertEq (expected := nearMax)
                  (actual := getBalance (step_impl s (Laws.transfer 1 10 20 50)) 1 20)

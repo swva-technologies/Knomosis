@@ -8,18 +8,14 @@ import {Test} from "forge-std/Test.sol";
 
 /// @notice What a refund has to be (`src/lib/Refund.sol`).
 abstract contract RefundAssert is Test {
-    /// @dev The refund pays all of a transaction, and not much more.
-    /// @param used   the gas of the call itself.
-    /// @param length the bytes of its data.
-    function assertRefunded(uint256 refund, uint256 used, uint256 length, uint256 baseFee)
-        internal
-        pure
-    {
-        uint256 call = used + 16 * length;
-        uint256 least = 64 * length;
-        uint256 paid = 21_000 + (call < least ? least : call);
+    /// @dev The refund pays all of the last transaction, and not much more: a
+    ///      transaction's own gas is less than what is paid for it since
+    ///      Glamsterdam (EIP-2780).  The test has to run with `isolate`, so that
+    ///      the call is a transaction.
+    function assertRefunded(uint256 refund, uint256 baseFee) internal view {
+        uint256 paid = vm.lastFrameGas().gasTotalUsed;
         uint256 price = baseFee + 2 gwei;
         assertGe(refund, paid * price, "the refuter is whole");
-        assertLe(refund, (paid + 5_000) * price, "and gains nothing");
+        assertLe(refund, (paid + 15_000) * price, "and gains little");
     }
 }

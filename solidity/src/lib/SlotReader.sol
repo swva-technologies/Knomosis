@@ -81,6 +81,8 @@ library SlotReader {
         if (slots == 0) return posted;
         uint256 start = c.pos;
 
+        // A number read from eight bytes, or one, fits in as many.
+        // forge-lint: disable-next-line(unsafe-typecast)
         uint64 signer = uint64(_short(c, 8));
         bytes memory signature = _copy(c.pos, SIGNATURE);
         _skip(c, SIGNATURE);
@@ -117,12 +119,15 @@ library SlotReader {
         uint256 flags = _byte(c);
         if (flags > 1) c.bad = true;
         limits.relayOnly = flags == 1;
+        // forge-lint: disable-next-line(unsafe-typecast)
         limits.maxCharge = uint64(_short(c, 8));
+        // forge-lint: disable-next-line(unsafe-typecast)
         limits.lastTurn = uint64(_short(c, 8));
     }
 
     /// @dev Read an action's kind and fields.
     function _action(Cursor memory c) private pure returns (uint8 kind, bytes memory fields) {
+        // forge-lint: disable-next-line(unsafe-typecast)
         kind = uint8(_byte(c));
         fields = kind == 15
             ? _policy(c)
@@ -272,6 +277,7 @@ library SlotReader {
         _items(c, RoomFields.actionFields(kind));
         if (RoomFields.hasEffect(kind)) {
             uint256 tag = c.pos;
+            // forge-lint: disable-next-line(unsafe-typecast)
             bytes memory effect = RoomFields.effectFields(uint64(_item(c, CBEDecode.TAG_UINT)));
             if (effect.length == 0) c.bad = true;
             if (!c.bad) c.pos = tag;

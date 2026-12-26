@@ -80,9 +80,9 @@ theorem deposit_step_supply
     exact hp
   by_cases hr : r₀ = r
   · subst hr
-    rw [if_pos rfl]
+    rw [ite_eq_left rfl]
     exact Laws.totalSupply_after_deposit r₀ recip amt dpid es.base hpre
-  · rw [if_neg hr]
+  · rw [ite_eq_right hr]
     exact Laws.deposit_conserves_other_resource r₀ r recip amt dpid es.base hr
 
 /-- The base-state advance of a `withdraw` bridge step reduces to the
@@ -120,13 +120,13 @@ theorem withdraw_step_supply
   rw [withdraw_step_base haction h]
   by_cases hr : r₀ = r
   · subst hr
-    rw [if_pos rfl]
+    rw [ite_eq_left rfl]
     have hpre : (Laws.withdraw r₀ sender amt rcp).pre es.base := by
       have hp := h.1.2.2.1
       rw [haction] at hp
       exact hp
     exact Laws.totalSupply_after_withdraw r₀ sender amt rcp es.base hpre
-  · rw [if_neg hr, Nat.add_zero]
+  · rw [ite_eq_right hr, Nat.add_zero]
     exact Laws.withdraw_conserves_other_resource r₀ r sender amt rcp es.base hr
 
 /-- §8.1 master-lemma fold over three successive same-resource credits:
@@ -173,7 +173,7 @@ private theorem totalSupply_after_depositWithFee
       reserveActor)) r
       = TotalSupply s r + (userAmount + poolAmount) := by
   have hseed : seedAmount ≤ poolAmount := hpre.2.2.1
-  rw [step_impl, if_pos hpre]
+  rw [step_impl, ite_eq_left hpre]
   calc TotalSupply ((Laws.depositWithFee r recipient poolActor userAmount poolAmount seedAmount
       reserveActor).apply_impl s) r
       = TotalSupply s r
@@ -219,10 +219,10 @@ theorem depositWithFee_step_supply
     exact hp
   by_cases hr : (0 : ResourceId) = r
   · subst hr
-    rw [if_pos rfl]
+    rw [ite_eq_left rfl]
     exact totalSupply_after_depositWithFee 0 recip gasPoolActor ua pa sa
       ammReserveActor es.base hpre
-  · rw [if_neg hr, Nat.add_zero]
+  · rw [ite_eq_right hr, Nat.add_zero]
     unfold TotalSupply
     rw [Laws.depositWithFee_other_resource_untouched 0 r recip gasPoolActor ua pa
           sa ammReserveActor es.base hr]

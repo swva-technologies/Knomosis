@@ -26,7 +26,9 @@ with status 0 if there is nothing.  It needs no key and changes nothing.
 wei it should have, and may be repeated.  If one of them has a seat, the check
 also looks at whether L1 has what it promised.
 
-Run it every five minutes, and have the machine tell you when it fails:
+The stack script runs it every five minutes and tells `ALERT_CMD` what it finds
+(`docs/sepolia_deployment_runbook.md` §6.2).  Without that script, have the
+machine do it:
 
 ```ini
 # /etc/systemd/system/knomosis-check.service
@@ -105,7 +107,7 @@ goes back only to the address that locked it, by a call from that key.
   different things, which costs the bond.
 - Run each program as a user of its own, on an encrypted disk.
 - Keep little ether on the address: what `--purse` asks for, and as much again.
-  A posting costs up to 250,000 gas and its blobs, a refutation up to 16.8
+  A posting costs up to 300,000 gas and its blobs, a refutation up to 16.8
   million gas.
 
 **Replacing one.**  A seat and a bond belong to their key for good, so a new key
@@ -118,7 +120,7 @@ gets new ones.
 - *Watcher.*  Lock a bond with the new key and start a watcher with it.  Then
   stop the old one.  A day after its last claim has settled, about eight days
   later, `release(bond)` pays its bond back.
-- *Gateway token.*  Write the new one into the token file, restart the gateway,
+- *Gateway token.*  Write the new one into the token file, restart the stack,
   and change the clients.
 
 **When one may have leaked.**

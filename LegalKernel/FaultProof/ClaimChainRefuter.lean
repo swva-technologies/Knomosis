@@ -115,7 +115,7 @@ def refuter (H : ByteArray → ByteArray) (shown : SegmentId → List (List Mult
 theorem ledger_after (s : SegmentId) :
     (S.ledger c H).after s (element H (S.stateBefore c s)) =
       element H (runList S.cfg S.record (S.stateBefore c s) (S.entries s)) := by
-  simp only [ledger, if_true]
+  simp only [ledger, ite_true]
 
 /-- The true root before a segment is the root of the ledger's state
     there. -/
@@ -184,7 +184,7 @@ theorem refuter_decides {shown : SegmentId → List (List MultiBundle)} (h : S.S
   · intro h_ne
     refine ⟨_, h.honest s h_s, ?_⟩
     exact (refute_complete h.hash S.cfg S.table h.policy h.provable S.record _ _ _
-      (h.ready s h_s) (h.fits s h_s) (h.keys s h_s)).trans (if_neg h_ne)
+      (h.ready s h_s) (h.fits s h_s) (h.keys s h_s)).trans (ite_eq_right h_ne)
 
 end Setting
 end ClaimChain

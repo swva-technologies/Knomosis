@@ -145,6 +145,8 @@ library StepPlan {
         } else {
             return (0, 0);
         }
+        // The field has eight bytes, as have the others that become a uint64.
+        // forge-lint: disable-next-line(unsafe-typecast)
         recipient = uint64(StepWrites.readFieldUint(fields, 0, 8));
     }
 
@@ -173,7 +175,9 @@ library StepPlan {
             // transfer: r @0, sender @8, receiver @16, amount @24 (32).
             return StepWrites.deriveTransferBalances(
                 pre0, pre1,
+                // forge-lint: disable-next-line(unsafe-typecast)
                 uint64(StepWrites.readFieldUint(fields, 8, 8)),
+                // forge-lint: disable-next-line(unsafe-typecast)
                 uint64(StepWrites.readFieldUint(fields, 16, 8)),
                 StepWrites.readFieldUint(fields, 24, 32)
             );
@@ -230,6 +234,7 @@ library StepPlan {
             // SwapSettle: the reserve pays the account @16, amount @24 (32).
             return StepWrites.deriveTransferBalances(
                 pre0, pre1, StepWrites.AMM_RESERVE_ACTOR,
+                // forge-lint: disable-next-line(unsafe-typecast)
                 uint64(StepWrites.readFieldUint(fields, 16, 8)),
                 StepWrites.readFieldUint(fields, 24, 32)
             );
@@ -269,6 +274,7 @@ library StepPlan {
             // poolAmount @40 (32), seedAmount @80 (32).
             (applies, new0, new1, new2) = StepWrites.deriveDepositWithFeeBalances(
                 pre0, pre1, pre2,
+                // forge-lint: disable-next-line(unsafe-typecast)
                 uint64(StepWrites.readFieldUint(fields, 0, 8)),
                 StepWrites.readFieldUint(fields, 8, 32),
                 StepWrites.readFieldUint(fields, 40, 32),

@@ -35,7 +35,7 @@ def tests : List TestCase :=
   [ { name := "example Lex law's transition.pre is True on every state"
     , body := do
         let s := emptyState
-        assert (decide (example_example_lex_only_law_transition.pre s))
+        assertThat (decide (example_example_lex_only_law_transition.pre s))
           "True precondition on emptyState"
     }
   , { name := "example Lex law's apply_impl is the identity"

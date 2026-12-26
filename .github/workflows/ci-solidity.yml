@@ -93,8 +93,8 @@ jobs:
     timeout-minutes: 10
     steps:
       - name: Checkout
-        # actions/checkout v4.3.1 (same SHA pinned by ci.yml / ci-rust.yml).
-        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+        # actions/checkout v7.0.1 (same SHA pinned by ci.yml / ci-rust.yml).
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
 
       - name: make audit-caps (constitutional cap-drift gate)
         # Pure grep/sed; asserts the constitutional constants (MAX_FEE_BPS_CAP among
@@ -138,10 +138,10 @@ jobs:
       FOUNDRY_PROFILE: ci
     steps:
       - name: Checkout
-        # actions/checkout v4.3.1.
-        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+        # actions/checkout v7.0.1.
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
 
-      - name: Install Foundry v1.7.1
+      - name: Install Foundry v1.11.0
         # Version-pinned release tarball (matches solidity/README.md +
         # scripts/setup.sh's FOUNDRY_SHA256_X86); avoids a third-party action
         # that cannot be SHA-pinned here.  `--retry` guards against transient
@@ -152,8 +152,8 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p "$HOME/.foundry/bin"
-          curl -sSfL --retry 5 --retry-delay 3 --retry-connrefused https://github.com/foundry-rs/foundry/releases/download/v1.7.1/foundry_v1.7.1_linux_amd64.tar.gz -o /tmp/foundry.tar.gz
-          echo "cf7e688ed0c4c48adffca788b496076e31060b67ac5afe1e43dbb5499c20c88b  /tmp/foundry.tar.gz" | sha256sum -c -
+          curl -sSfL --retry 5 --retry-delay 3 --retry-connrefused https://github.com/foundry-rs/foundry/releases/download/v1.11.0/foundry_v1.11.0_linux_amd64.tar.gz -o /tmp/foundry.tar.gz
+          echo "efd0d8fedb6d8d07c33a66ce3743fe146b63d5f7f673f3e5b77538a0e9088b99  /tmp/foundry.tar.gz" | sha256sum -c -
           tar xzf /tmp/foundry.tar.gz -C "$HOME/.foundry/bin"
           "$HOME/.foundry/bin/forge" --version
           echo "$HOME/.foundry/bin" >> "$GITHUB_PATH"
@@ -177,7 +177,7 @@ jobs:
       - name: forge version (PATH check)
         run: forge --version
 
-      - name: Vendor dependencies (OpenZeppelin v5.0.2 + forge-std v1.9.4)
+      - name: Vendor dependencies (OpenZeppelin v5.7.0 + forge-std v1.18.0)
         # lib/* is gitignored; restore the pinned snapshots for CI.
         run: make vendor-deps
 

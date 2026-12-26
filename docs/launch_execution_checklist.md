@@ -37,9 +37,9 @@ them.
 - [ ] **Toolchain present.** `foundry` (`forge`/`cast`), the Lean toolchain
       (`./scripts/setup.sh`), and the Rust workspace build
       (`cd runtime && cargo build --workspace`). See runbook §1.
-- [ ] **Foundry broadcast preflight.** Use a **stable** `foundry` release and
-      confirm it broadcasts the full suite: `make deploy-local` against a local
-      `anvil` must succeed.
+- [ ] **Foundry broadcast preflight.** `forge --version` says 1.11.0, and
+      `make deploy-local` succeeds against a local
+      `anvil --hardfork amsterdam --gas-limit 60000000` (runbook §4.2).
 - [ ] **Parameters sized.** Run `python3 scripts/economic_simulation.py`
       with YOUR claim bond and highest gas price; confirm its asserts
       pass with the values you will use. Record them. See
@@ -53,7 +53,7 @@ them.
       git-ignored — never commit it.
 - [ ] **Keys custodied** (§4.3). No contract has a role to give: the deployer has no
       say after the deployment.
-- [ ] **Deployer EOA funded** for eight contract creations (runbook §1).
+- [ ] **Deployer EOA funded** for ≈182M gas (runbook §1).
 - [ ] **RPC + Etherscan** set (`SEPOLIA_RPC_URL`, `ETHERSCAN_API_KEY`).
 
 ## 1. Deploy (one command)
@@ -71,6 +71,7 @@ the manifest in the same run, or `--dry-run` to stop before broadcasting.
 
 - [ ] Dry-run passed (consistent deployment).
 - [ ] Broadcast + Etherscan source-verification succeeded.
+- [ ] If it stopped part of the way: `--resume`, never a new run (runbook §4.2).
 - [ ] Manifest written to `solidity/deployments/sepolia.json`.
 
 ## 2. Post-deploy verification
@@ -89,6 +90,10 @@ the manifest in the same run, or `--dry-run` to stop before broadcasting.
 - [ ] **L2 daemons up** against the manifest:
       `MANIFEST=solidity/deployments/sepolia.json ./scripts/knomosis_l2_sepolia_stack.sh`
       (or the wrapper's `--with-l2-stack`). See runbook §6.
+- [ ] **The beacon node keeps every blob** (runbook §6.1).
+- [ ] **systemd runs the stack**, and `ALERT_CMD` reaches a person: stop one
+      daemon by hand and see that the message comes (runbook §6.2).
+- [ ] **A second machine** runs a watcher and the archive (runbook §6.3).
 - [ ] **Gateway healthy.** `/healthz` 200; `/readyz` reports the indexer +
       upstreams ready; `/v1/info` shows the expected admission stage and
       wire versions. Auth is fail-closed (token file present,
@@ -109,8 +114,9 @@ the manifest in the same run, or `--dry-run` to stop before broadcasting.
       holds material value (do not co-locate them).
 
 ### 4.2 Monitoring + alerting
-- [ ] **`knomosis-l1 --check` runs every five minutes**, and a failure reaches a
-      person (`docs/operations_runbook.md` §1 and §2).  Something outside the
+- [ ] **`knomosis-l1 --check` runs every five minutes**, as the stack script does
+      by itself, and a failure reaches a person (`docs/operations_runbook.md` §1
+      and §2).  Something outside the
       machine notices when it stops.
 - [ ] **Liquity V2 (mainnet):** alert on `BoldCircuitClosed`, which ends
       deposits of BOLD for good. See `docs/gas_pool_runbook.md` §1.

@@ -67,7 +67,7 @@ termination_by wanted.length
     unfold relayRun
     split
     · split
-      · exact (ih _ _).cons₂ r
+      · exact (ih _ _).cons_cons r
       · exact (ih _ _).cons r
     · exact (ih _ _).cons r
 

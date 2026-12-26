@@ -212,7 +212,7 @@ def tests : List TestCase :=
   [ { name := "lexlaw-emitted transition's `pre` is True on a representative state"
     , body := do
         let s := emptyState
-        assert (decide (example_example_lex_only_law_transition.pre s))
+        assertThat (decide (example_example_lex_only_law_transition.pre s))
           "pre is True on emptyState"
     }
   , { name := "lexlaw-emitted transition's `apply_impl` is the identity"
@@ -236,7 +236,7 @@ def tests : List TestCase :=
         let path :=
           (LegalKernel.Tools.Lex.codegenInputPath "example.example_lex_only_law")
         let exists? ← path.pathExists
-        assert exists? s!"codegen-input file at {path.toString} should exist"
+        assertThat exists? s!"codegen-input file at {path.toString} should exist"
     }
   , { name := "lexlaw codegen-input file parses as a valid LawDecl"
     , body := do
@@ -316,7 +316,7 @@ def tests : List TestCase :=
         assertEq (expected := initialContent) (actual := after) "initial write"
         -- No `.tmp` should remain.
         let tmpExists ← (testPath.toString ++ ".tmp" : System.FilePath).pathExists
-        assert (!tmpExists) "no .tmp left behind after atomic rename"
+        assertThat (!tmpExists) "no .tmp left behind after atomic rename"
         -- Cleanup.
         IO.FS.removeFile testPath
     }
@@ -397,7 +397,7 @@ def tests : List TestCase :=
         -- Pre-fix: would have been `L022: \`revoke_key revoke_key alice\` used...`
         -- Post-fix: `L022: \`revoke_key alice\` used...`
         let parts := msg.splitOn "revoke_key"
-        assert (parts.length == 2)
+        assertThat (parts.length == 2)
           s!"`revoke_key` should appear exactly once in the diagnostic, got: {msg}"
     }
   ]

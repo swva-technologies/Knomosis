@@ -65,11 +65,11 @@ stack against that manifest, (3) expose the gateway to Licio's BFF.
 
 | Need | How |
 |------|-----|
-| Toolchains | `./scripts/setup.sh --build` (Lean + Foundry + solc 0.8.36); `cd runtime && cargo build --release` (the Rust daemons) |
-| A funded **Sepolia deployer EOA** | Nine contracts, ≈24M gas; 0.8 test-ETH covers that at 30 gwei. Get test-ETH from a Sepolia faucet. |
+| Toolchains | `./scripts/setup.sh --build` (Lean + Foundry 1.11.0 + solc 0.8.36); `cd runtime && cargo build --release` (the Rust daemons) |
+| A funded **Sepolia deployer EOA** | Nine contracts, ≈182M gas under Sepolia's rules since the Glamsterdam fork, where a byte of code costs 1,530 gas; 4 test-ETH cover that at 20 gwei. Get test-ETH from a Sepolia faucet. |
 | A **Sepolia RPC endpoint** | Alchemy / Infura / a public endpoint → `SEPOLIA_RPC_URL` |
 | An **Etherscan API key** (Sepolia) | For `--verify` source-verification → `ETHERSCAN_API_KEY` (one Etherscan v2 key verifies on every chain) |
-| An **L1 node of your own** | `knomosis-l1` reads the inbox through it over plain HTTP, and the ledger believes it → `L1_RPC_URL` (§6).  Its beacon part serves the blobs of posted turns, which are checked → `L1_BEACON_URL` |
+| An **L1 node of your own** | `knomosis-l1` reads the inbox through it over plain HTTP, and the ledger believes it → `L1_RPC_URL` (§6).  Its beacon part serves the blobs of posted turns, which are checked → `L1_BEACON_URL`.  It has to keep **every** blob, which a beacon node does only when told (§6) |
 | A **sequencer's key** with ≥ 4.1 test-ETH | It buys the seat (a bond of 4 ETH) and pays for posting → `SEQUENCER_KEY_FILE` (§6) |
 | A **claimant's key** with the claim bond and 1 test-ETH | It claims the state roots, and nothing settles without one → `WATCHER_KEY_FILE` (§6).  The bond is 17 ETH by default; where that much test-ETH is hard to get, set `KNOMOSIS_CLAIM_BOND` lower before you deploy (§4.4), which makes a false claim cheaper |
 
@@ -157,8 +157,20 @@ export KNOMOSIS_POLICY_TABLE=0x...    # REQUIRED: the L2 authority policy,
 make deploy-sepolia                   # broadcasts + verifies on Etherscan
 ```
 
-> **Foundry version.** Use a **stable** `foundry` release for the broadcast,
-> and try it with `make deploy-local` against a local `anvil` first.
+> **Foundry version.** Use the pinned one, 1.11.0, which `./scripts/setup.sh`
+> installs.  Releases before it do not know Sepolia's gas prices, and a
+> deployment with them runs out of gas.  Try it first against a local node
+> with the same rules: `anvil --hardfork amsterdam --gas-limit 60000000`, then
+> `make deploy-local`.
+
+**When it stops part of the way,** say because the RPC failed, do not start it
+again: a new run deploys everything anew at other addresses.  Go on with the
+transactions that are left, from the same directory and with the same settings:
+
+```bash
+forge script script/DeploySepolia.s.sol --rpc-url sepolia --broadcast --verify \
+  --slow --gas-estimate-multiplier 110 --account "$KNOMOSIS_DEPLOYER_ACCOUNT" --resume
+```
 
 ### 4.3 BOLD + AMM on Sepolia (optional)
 
@@ -166,11 +178,13 @@ BOLD is **chain-conditional** (Genesis-Plan §13.6 amendment; see
 `docs/deployment_parameters.md` §4): on **mainnet** the bridge requires the
 canonical `BOLD_TOKEN_ADDRESS` pin; on **Sepolia** (or any non-mainnet chain)
 it accepts an **operator-supplied** BOLD token that has code and whose
-`symbol()` is `"BOLD"`. To take BOLD, deploy or point at a
-Sepolia BOLD test token and set:
+`symbol()` is `"BOLD"`. To take BOLD, deploy the test token of this
+repository, whose deployer gets all there is and hands it out, and set:
 
 ```bash
-export KNOMOSIS_BOLD_TOKEN=0x...            # a Sepolia ERC-20 with symbol() == "BOLD"
+(cd solidity && forge create script/TestBold.sol:TestBold --rpc-url "$SEPOLIA_RPC_URL" \
+  --account "$KNOMOSIS_DEPLOYER_ACCOUNT" --broadcast)
+export KNOMOSIS_BOLD_TOKEN=0x...            # what it printed after "Deployed to:"
 export KNOMOSIS_AMM_SEED_RATIO_BPS=1000     # >0 makes the AMM functional (10%)
 make deploy-sepolia
 ```
@@ -179,7 +193,7 @@ When `KNOMOSIS_BOLD_TOKEN` is unset the deployment is **ETH-only** — a
 fully valid first-testnet shape. To rehearse the full BOLD + AMM deploy path with no
 real BOLD token, use `make deploy-local` (a live anvil node) or
 `forge script script/DeploySepoliaLocal.s.sol` (in-memory), which stands up a
-`MockBold` and deploys everything against it.
+`TestBold` and deploys everything against it.
 
 ### 4.4 Full env-var reference
 
@@ -364,6 +378,77 @@ start otherwise.
 
 ---
 
+### 6.1 What the L1 node has to serve
+
+`knomosis-l1` asks for the newest block every second, and reads the state and
+the logs of the turns that are not settled at each new one, some 20 calls.  The
+watcher does the same.  A free plan of a provider is likely too small for that
+(an estimate: count your own calls for an hour), so run a node of your own.  A
+provider that allows only short ranges of blocks for logs is fine: the programs
+ask for half as much when it refuses.
+
+The beacon node has to serve all the blobs of a block.  By default one keeps
+only a few columns of each and answers without the rest.  Start it with:
+
+| Client | Option |
+|---|---|
+| Lighthouse, Lodestar | `--supernode` |
+| Prysm | `--semi-supernode` |
+| Teku | `--p2p-subscribe-all-custody-subnets-enabled` |
+
+### 6.2 Keeping it up
+
+The script starts a part that stops again, and every five minutes asks
+`knomosis-l1 --check` what needs a person
+(`docs/operations_runbook.md` §1).  It writes both to its output, and gives
+each line to the command in `ALERT_CMD` as its argument, the same one at most
+once an hour.  `PURSES` names the addresses that pay, and the least wei each
+should have.  A command for a chat's webhook:
+
+```bash
+#!/bin/sh
+# /usr/local/bin/tell-the-operator
+exec curl -fsS -m 20 --json "$(jq -n --arg text "$1" '{text: $text}')" "https://…"
+```
+
+For the machine's own restarts, have systemd run the script, as a user of its
+own.  `/etc/knomosis.env` holds the settings, a `NAME=value` a line:
+
+```ini
+# /etc/systemd/system/knomosis.service
+[Unit]
+Description=Knomosis node
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=knomosis
+WorkingDirectory=/home/knomosis/Knomosis
+EnvironmentFile=/etc/knomosis.env
+ExecStart=/home/knomosis/Knomosis/scripts/knomosis_l2_sepolia_stack.sh
+Restart=always
+RestartSec=10
+
+[Install]
+WantedBy=multi-user.target
+```
+
+`systemctl enable --now knomosis` starts it, and `journalctl -u knomosis -f`
+shows its output.  The gateway's token stays the same from one start to the
+next, in `$RUNDIR/gateway-token`.  To change it, write another there and
+restart.
+
+### 6.3 A second machine
+
+One machine that is down for a month ends the ledger: 31 days after a period
+that did not settle, anybody can close it.  And what one disk loses, such as
+the blobs that L1 no longer has, is gone.  So run the script on a second
+machine too, without the sequencer's key, as a watcher with a key and a bond
+of its own (`WATCHER_KEY_FILE`, `CLAIM=1`) and as an archive
+(`BLOBS_ADDR=0.0.0.0:7657`).
+
+---
+
 ## 7. The gateway for the Licio client
 
 The **gateway** (`runtime/knomosis-gateway/`, contract
@@ -473,7 +558,7 @@ auth-token file perms, optional `--tls-listen` / `--cors-origin`, read-only
 
 ## 10. Teardown
 
-Ctrl-C the launcher (it stops every daemon in reverse order). The run
+Ctrl-C the launcher, or `systemctl stop knomosis` (it stops every daemon in reverse order). The run
 directory (`.knomosis-l2-run/` by default: the event log, the indexer SQLite,
 the generated token file, daemon logs) persists for inspection — delete it to
 reset. The L1 contracts are **immutable**; there is no on-chain teardown (a

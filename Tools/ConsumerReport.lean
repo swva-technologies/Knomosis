@@ -78,7 +78,7 @@ def usersOf (env : Environment) : Std.HashMap Name (Array User) := Id.run do
         | some (.thmInfo _) => true
         | _ => false
       let user : User := { name := owner, module := m, isTheorem := isThm }
-      let used := c.type.getUsedConstants ++ (c.value?.map (·.getUsedConstants)).getD #[]
+      let used := c.type.getUsedConstants ++ ((c.value? (allowOpaque := true)).map (·.getUsedConstants)).getD #[]
       for u in used do
         if ownerOf u == owner then continue
         let prev := acc.getD u #[]

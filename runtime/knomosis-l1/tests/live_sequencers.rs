@@ -33,7 +33,7 @@ use knomosis_kernel_process::wire::{
 };
 use knomosis_kernel_process::Query;
 use knomosis_l1::inbox::{
-    call_data, word, Address, CLOSING_BLOCKS, PERIOD_TURNS, TURN_BLOCKS, TURN_SLOTS,
+    call_data, word, Address, CLOSING_BLOCKS, PERIOD_TURNS, RELAYED, TURN_BLOCKS, TURN_SLOTS,
 };
 use knomosis_l1::poster::Poster;
 use knomosis_l1::terms::Purse;
@@ -193,14 +193,21 @@ fn slash(l1: &L1, node: &Node, turn: u64) {
     assert_eq!(holder(), hex(&[0; 32]));
 }
 
-/// Wait until something was relayed since the block `since`, in `turn` or
-/// later.
-fn relayed(l1: &L1, turn: u64, since: u64) {
+/// Wait until something was relayed since the block `since`.
+fn relayed(l1: &L1, since: u64) {
+    let behind = l1.inbox.head().unwrap() - since;
+    let newest = l1.node.call("eth_blockNumber", &json!([])).unwrap();
+    let newest = newest.as_str().unwrap().trim_start_matches("0x");
+    let first = u64::from_str_radix(newest, 16).unwrap() - behind;
+    let relays = json!([{
+        "address": l1.contract("KnomosisInbox"),
+        "topics": [hex(&*RELAYED)],
+        "fromBlock": format!("{first:#x}"),
+        "toBlock": "latest",
+    }]);
     wait_for("nothing is relayed", || {
-        (turn..turn + 6).any(|turn| {
-            let relays = l1.inbox.relays(turn).unwrap();
-            relays.iter().any(|(block, _)| since <= *block)
-        })
+        let relays = l1.node.call("eth_getLogs", &relays).unwrap();
+        !relays.as_array().unwrap().is_empty()
     });
 }
 
@@ -316,7 +323,7 @@ fn no_sequencer_keeps_an_action_out() {
         }
         let missed = |user: &User| user.waits.is_some_and(|(since, _)| since + 1 == turn);
         if before != Conduct::Breaks && users.iter().any(missed) {
-            relayed(&l1, turn + 1, opened);
+            relayed(&l1, opened);
         }
 
         if !over {
@@ -337,10 +344,11 @@ fn no_sequencer_keeps_an_action_out() {
                 }
             }
             let new = key(0x60 + u8::try_from(turn % 2).unwrap()).public_key_compressed();
-            let into = |turn: u64| inbox.entries(turn).unwrap().len();
-            let slots: Vec<usize> = (turn..turn + 6).map(into).collect();
+            // Turns that have not opened have what is queued and relayed.
+            let into = |turn: u64| inbox.slots(turn).unwrap();
+            let slots: Vec<u64> = (turn + 1..turn + 6).map(into).collect();
             l1.queue(caller, replace_key(joined, &new), turn + 5);
-            let runs = (turn..turn + 6)
+            let runs = (turn + 1..turn + 6)
                 .zip(slots)
                 .find(|(turn, n)| into(*turn) != *n);
             let (runs, _) = runs.unwrap();
@@ -357,7 +365,7 @@ fn no_sequencer_keeps_an_action_out() {
         l1.mine_to(opened + CLOSING_BLOCKS - TURN_BLOCKS);
         if before == Conduct::Breaks {
             assert!(!posted(turn - 1));
-            relayed(&l1, turn + 1, opened + CLOSING_BLOCKS - TURN_BLOCKS);
+            relayed(&l1, opened + CLOSING_BLOCKS - TURN_BLOCKS);
             // It may have had the turn before that too, and lost its bond.
             if inbox.holder(turn - 1).unwrap() != [0; 20] {
                 let owner = owners[2];

@@ -164,7 +164,7 @@ def depositReplayRejected : TestCase := {
   body := do
     let st := recorded (.deposit 1 10 25 99)
     let es ← accepted es0 0 st
-    assert (step es 1 st matches .error .notAdmissible) "the same deposit again"
+    assertThat (step es 1 st matches .error .notAdmissible) "the same deposit again"
 }
 
 /-- A properly-signed user-initiated withdrawal appends a
@@ -205,7 +205,7 @@ def withdrawAppendsToPending : TestCase := {
         assertEq (expected := (2 : Nat)) (actual := wd.maxFee) "wd.maxFee"
         assertEq (expected := (0 : Nat)) (actual := wd.position)
           "wd.position = rs.logIndex"
-        assert (wd.recipient.toBytes.toList = rcp.toBytes.toList)
+        assertThat (wd.recipient.toBytes.toList = rcp.toBytes.toList)
           "wd.recipient bytes match"
       | none =>
         throw <| IO.userError "pending entry at index 0 missing"
@@ -225,7 +225,7 @@ def forgedDepositRejected : TestCase := {
     for signer in [10, bridgeActor] do
       for st in [(mkSignedAction (.deposit 1 10 50 42) signer es0 : LedgerAction),
           ⟨.deposit 1 10 50 42, signer, .queued⟩] do
-        assert (step es0 0 st matches .error .notAdmissible) s!"a deposit by {signer}"
+        assertThat (step es0 0 st matches .error .notAdmissible) s!"a deposit by {signer}"
 }
 
 /-- L1's record is a source of deposits and of nothing else. -/
@@ -233,7 +233,7 @@ def onlyDepositsRecorded : TestCase := {
   name := "RB.3: an action that is no deposit is rejected as one"
   body := do
     for action in [Action.mint 1 10 5, .replaceKey 10 (mockPubKey 999)] do
-      assert (step es0 0 (recorded action) matches .error .notAdmissible) s!"kind {action.tag}"
+      assertThat (step es0 0 (recorded action) matches .error .notAdmissible) s!"kind {action.tag}"
 }
 
 /-! ## RB.3 — Non-bridge actions regression -/
@@ -292,7 +292,7 @@ def multiStepBridgeChain : TestCase := {
     let es ← accepted es0 0 (recorded (.deposit 1 10 30 100))
     let es ← accepted es 1 (recorded (.deposit 1 10 20 200))
     assertEq (expected := 150) (actual := getBalance es.base 1 10) "both credited"
-    assert (es.bridge.isConsumed 100 && es.bridge.isConsumed 200) "both ids consumed"
+    assertThat (es.bridge.isConsumed 100 && es.bridge.isConsumed 200) "both ids consumed"
     let es ← accepted es 2 (mkSignedAction (.withdraw 1 10 50 EthAddress.zero 2) 10 es)
     assertEq (expected := 100) (actual := getBalance es.base 1 10) "sender debited"
     assertEq (expected := 1) (actual := es.bridge.nextWdId) "one withdrawal"

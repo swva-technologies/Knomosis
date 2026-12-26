@@ -55,7 +55,7 @@ theorem countingRefuter_decides (c : ClaimChain Nat) :
 /-- A turn with no batch does nothing in it. -/
 theorem counting_idle (c : ClaimChain Nat) (h : c.slots 0 ≠ 0) : countingLedger.Idle c := by
   intro s r h_s
-  refine if_neg fun h_eq => h ?_
+  refine ite_eq_right fun h_eq => h ?_
   rw [h_eq] at h_s; exact h_s
 
 /-- The dispute, which settles at the true root, 1. -/
@@ -120,7 +120,7 @@ theorem transferSetting_states (s : ClaimChain.SegmentId) :
     · subst h_s; rfl
     · show runList provableConfig [] _ (if s = ⟨0, 0, 0⟩ then transferSegment else []) =
         states (if s = ⟨0, 0, 0⟩ then _ else _)
-      rw [if_neg h_s, if_neg h_s]; rfl
+      rw [ite_eq_right h_s, ite_eq_right h_s]; rfl
   rw [h]
   cases countingLedger.before chain s
   · exact .inl rfl
@@ -131,7 +131,7 @@ theorem transferSetting_ready (s : ClaimChain.SegmentId) :
     SegmentReady (transferSetting.stateBefore transferChain s) (transferSetting.entries s) := by
   by_cases h_s : s = ⟨0, 0, 0⟩
   · subst h_s; exact transferSegment_ready
-  · rw [show transferSetting.entries s = [] from if_neg h_s]
+  · rw [show transferSetting.entries s = [] from ite_eq_right h_s]
     rcases transferSetting_states s with h | h <;> rw [h]
     · exact ⟨transferSegment_ready.cells, transferSegment_ready.bounds, nofun, fun a =>
           Nat.lt_of_le_of_lt (Nat.le_add_right _ _) (transferSegment_ready.nonces a)⟩
@@ -151,18 +151,18 @@ theorem transferSetting_sound :
     · subst h_s
       rw [List.mem_singleton.mp (show e ∈ [(0, ListEntry.posted {} transferSlots)] from h_e)]
       trivial
-    · rw [show transferSetting.entries s = [] from if_neg h_s] at h_e; cases h_e
+    · rw [show transferSetting.entries s = [] from ite_eq_right h_s] at h_e; cases h_e
   honest _ _ := List.mem_singleton_self _
   keys s _ := by
     by_cases h_s : s = ⟨0, 0, 0⟩
     · subst h_s; exact transferSegment_keys
-    · rw [show transferSetting.entries s = [] from if_neg h_s]
+    · rw [show transferSetting.entries s = [] from ite_eq_right h_s]
       exact fun _ h_x => nomatch h_x
   collisionFree s _ bundles h_b := by
     rw [List.mem_singleton.mp h_b]
     by_cases h_s : s = ⟨0, 0, 0⟩
     · subst h_s; exact transferSegment_collisionFree
-    · rw [show transferSetting.entries s = [] from if_neg h_s]
+    · rw [show transferSetting.entries s = [] from ite_eq_right h_s]
       exact fun _ h_x => nomatch h_x
 
 /-- That chain, judged by the ledger's own refuter. -/

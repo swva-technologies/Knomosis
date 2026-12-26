@@ -253,6 +253,8 @@ contract KnomosisInbox is IKnomosisInbox, IKnomosisDepositInbox {
     /// @dev Account numbers; 0 is nobody's.
     mapping(address owner => uint64) private _accountOf;
 
+    // The deployment reads back that the contracts name each other.
+    // forge-lint: disable-next-line(missing-zero-check)
     constructor(IKnomosisClaimChain chain, ISequencerSeats seats, address bridge) {
         START = block.number;
         CHAIN = chain;
@@ -319,7 +321,8 @@ contract KnomosisInbox is IKnomosisInbox, IKnomosisDepositInbox {
     function enqueue(bytes calldata action, uint256 latest) external payable {
         uint256 slots_ = (action.length + SlotReader.CONTENT - 1) / SlotReader.CONTENT;
         if (slots_ == 0 || slots_ > SlotReader.MAX_ACTION_SLOTS) revert WrongSize();
-        (uint256 turn, uint256 first, uint256 fee) = _placeFor(Lane.Queue, slots_);
+        (uint256 turn, uint256 first, uint256 fee) =
+            _placeFor(Lane.Queue, slots_, block.basefee);
         if (turn > latest) revert NoPlace();
         if (msg.value < fee) revert FeeTooLow(fee);
 
@@ -344,7 +347,8 @@ contract KnomosisInbox is IKnomosisInbox, IKnomosisDepositInbox {
             revert WrongBlobs();
         }
         uint256 whole = _roundUp(slots_);
-        (uint256 turn, uint256 first, uint256 fee) = _placeFor(Lane.Relayed, whole);
+        (uint256 turn, uint256 first, uint256 fee) =
+            _placeFor(Lane.Relayed, whole, block.basefee);
         if (turn > latest) revert NoPlace();
         if (CHAIN.paused(turn)) revert Paused();
         if (msg.value < fee) revert FeeTooLow(fee);
@@ -366,7 +370,8 @@ contract KnomosisInbox is IKnomosisInbox, IKnomosisDepositInbox {
         uint256 seed
     ) external payable {
         if (msg.sender != BRIDGE) revert NotBridge();
-        (uint256 turn, uint256 first, uint256 fee) = _placeFor(Lane.Deposits, 1);
+        (uint256 turn, uint256 first, uint256 fee) =
+            _placeFor(Lane.Deposits, 1, block.basefee);
         if (msg.value < fee) revert FeeTooLow(fee);
 
         uint64 account = _accountFor(owner);
@@ -379,27 +384,29 @@ contract KnomosisInbox is IKnomosisInbox, IKnomosisDepositInbox {
     }
 
     /// @notice What a queued action of so many slots would get now: its turn,
-    ///         its first slot and its fee.
-    function quote(uint256 slots_)
+    ///         its first slot, and its fee in a block with the base fee
+    ///         `baseFee`.  The caller names that, because a node runs a call
+    ///         without a gas price at a base fee of zero.
+    function quote(uint256 slots_, uint256 baseFee)
         external
         view
         returns (uint256 turn, uint256 first, uint256 fee)
     {
-        return _placeFor(Lane.Queue, slots_);
+        return _placeFor(Lane.Queue, slots_, baseFee);
     }
 
     /// @notice The same for a relayed batch of so many slots.
-    function relayQuote(uint256 slots_)
+    function relayQuote(uint256 slots_, uint256 baseFee)
         external
         view
         returns (uint256 turn, uint256 first, uint256 fee)
     {
-        return _placeFor(Lane.Relayed, _roundUp(slots_));
+        return _placeFor(Lane.Relayed, _roundUp(slots_), baseFee);
     }
 
     /// @inheritdoc IKnomosisDepositInbox
-    function depositFee() external view returns (uint256 fee) {
-        (,, fee) = _placeFor(Lane.Deposits, 1);
+    function depositFee(uint256 baseFee) external view returns (uint256 fee) {
+        (,, fee) = _placeFor(Lane.Deposits, 1, baseFee);
     }
 
     /// @inheritdoc IKnomosisDepositInbox
@@ -529,6 +536,8 @@ contract KnomosisInbox is IKnomosisInbox, IKnomosisDepositInbox {
             true,
             p.blobs[blob],
             p.poster,
+            // `size` is a whole number of slots.
+            // forge-lint: disable-next-line(divide-before-multiply)
             first + blob * size,
             first + (end < used ? end : used),
             used,
@@ -568,6 +577,8 @@ contract KnomosisInbox is IKnomosisInbox, IKnomosisDepositInbox {
     // --------------------------------------------------------------- The pot
 
     /// @inheritdoc IKnomosisInbox
+    // The chain names its claimant or its caller.
+    // forge-lint: disable-next-line(missing-zero-check)
     function payFromPot(address to, uint256 amount) external {
         if (msg.sender != address(CHAIN)) revert NotTheChain();
         uint256 left = _counts.pot;
@@ -596,7 +607,7 @@ contract KnomosisInbox is IKnomosisInbox, IKnomosisDepositInbox {
     /// @dev Lean's `Lane.place`, and the fee: a slot costs an eighth more for
     ///      every turn the entry has to wait because of those before it.  The
     ///      first slot is counted from the start of the turn's range.
-    function _placeFor(Lane lane, uint256 slots_)
+    function _placeFor(Lane lane, uint256 slots_, uint256 baseFee)
         private
         view
         returns (uint256 turn, uint256 first, uint256 fee)
@@ -627,7 +638,7 @@ contract KnomosisInbox is IKnomosisInbox, IKnomosisDepositInbox {
                 || turn / ClaimClock.PERIOD_TURNS + 1 >= CHAIN.marker() + ClaimClock.RING_PERIODS
         ) revert NoPlace();
         // At most 60 turns, so the powers stay below 2^191.
-        fee = slots_ * (lane == Lane.Relayed ? RELAY_SLOT_GAS : SLOT_GAS) * block.basefee
+        fee = slots_ * (lane == Lane.Relayed ? RELAY_SLOT_GAS : SLOT_GAS) * baseFee
             * 9 ** (turn - due) / 8 ** (turn - due);
     }
 

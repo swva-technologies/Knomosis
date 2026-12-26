@@ -48,7 +48,7 @@ def saleTrace : TestCase := {
     assertEq (875 + 3 * weiPerBudgetUnit) (getBalance es.base 0 7) "the seller was paid"
     assertEq (1 : Nat) (es.budgets.balance 7) "10 units, less 3 sold and 3 charges of 2"
     assertEq (3 : Nat) (es.budgets.balance 8) "the poster got 1 unit for each action"
-    assert (covered es) "covered"
+    assertThat (covered es) "covered"
 }
 
 /-- Selling needs the units: the charge comes first, and the action's own
@@ -70,11 +70,11 @@ def controls : TestCase := {
   body := do
     let theft : List (Nat × LedgerAction) :=
       [(0, ⟨.transfer 0 gasPoolActor 7 weiPerBudgetUnit, 7, .queued⟩)]
-    assert (covered (after binaryTable.toPolicy theft)) "the table refuses the theft"
-    assert (! covered (after AuthorityPolicy.unrestricted theft)) "units without ETH"
+    assertThat (covered (after binaryTable.toPolicy theft)) "the table refuses the theft"
+    assertThat (! covered (after AuthorityPolicy.unrestricted theft)) "units without ETH"
     let greedy := [(0, { witnessSend 1 0 with
       origin := .signed 0 default { charge := 1, poster := 8, pay := 2 } })]
-    assert (! covered (after binaryTable.toPolicy greedy)) "units made of nothing"
+    assertThat (! covered (after binaryTable.toPolicy greedy)) "units made of nothing"
 }
 
 /-- The witnesses' traces are not vacuous: three steps of each log are

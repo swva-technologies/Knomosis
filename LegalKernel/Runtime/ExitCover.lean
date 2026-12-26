@@ -61,9 +61,9 @@ private theorem runList_fold (cfg : RuntimeConfig) (record : List L1Deposit) :
       | ok es' =>
         obtain ⟨log, h_log, h_logged⟩ := ih ⟨e.1 + 1, es'⟩ (fun x hx => h_e x hx) h_order h_pay'
         refine ⟨(e.1, st) :: log, ?_, fun x hx => ?_⟩
-        · simp only [runtimeFold, if_pos (h_from e List.mem_cons_self), h_step]
+        · simp only [runtimeFold, ite_eq_left (h_from e List.mem_cons_self), h_step]
           exact h_log
-        · simp only [runtimeFoldLogged, if_pos (h_from e List.mem_cons_self), h_step] at hx
+        · simp only [runtimeFoldLogged, ite_eq_left (h_from e List.mem_cons_self), h_step] at hx
           rcases List.mem_cons.mp hx with rfl | hx
           · rw [ListEntry.action_terms record p.state e.2 _ h_a]
             exact h_pay e List.mem_cons_self
@@ -192,7 +192,7 @@ private theorem claims_covered {record : List L1Deposit}
       · subst h
         simp only [balanceOf, budgetOf, depositOf, orderOf]
         split <;> simp
-      · rw [if_neg fun h' => h h'.1.symm]; exact Nat.zero_le _
+      · rw [ite_eq_right fun h' => h h'.1.symm]; exact Nat.zero_le _
     | deposit id =>
       simp only [ExitClaim.payment]
       cases h_d : record[id]? with

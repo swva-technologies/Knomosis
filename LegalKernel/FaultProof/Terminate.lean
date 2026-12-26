@@ -1298,10 +1298,9 @@ private theorem verifierPostRootMultiWith_of_reads (es : ExtendedState) (st : Le
       = multiFrontierOf H st es.bridge.nextWdId :=
     congrArg (frontierOf H) h_cells
   unfold verifierPostRootMultiWith
-  simp only [h_ts, h_id, h_adj, h_ok, Bool.and_self, if_true,
+  simp only [h_ts, h_id, h_adj, h_ok, Bool.and_self, ite_true,
     bundleWidthGate_of_reads es st b h_read h_bounds h_inj, h_width, Bool.not_true,
-    Bool.false_eq_true, if_false, pure_bind,
-    plannedBalances_of_reads es st b h_read h_bounds h_inj, h_plan,
+    Bool.false_eq_true, ite_false, plannedBalances_of_reads es st b h_read h_bounds h_inj, h_plan,
     mapM_eq_openedOf _ (stepFunction es st idx) _ (fun t ht =>
       postCellValue_of_reads es st idx b h_adj h_read h_bounds h_inj h_width t ht plan h_plan),
     Option.bind_eq_bind, Option.bind_some]
@@ -1319,7 +1318,7 @@ private theorem verifierPostRootMultiWith_of_crossing (es : ExtendedState) (st :
       = some (commitExtendedStateWith H (stepFunction es st idx)) := by
   unfold verifierPostRootMultiWith
   rw [stepFunction_of_crossing h_width]
-  simp only [h_adj, h_ok, Bool.and_self, if_true,
+  simp only [h_adj, h_ok, Bool.and_self, ite_true,
     bundleWidthGate_of_reads es st b h_read h_bounds h_inj, h_width, Bool.not_false,
     Option.bind_eq_bind]
   rfl
@@ -1413,16 +1412,16 @@ theorem verifierPostRootMulti_sound (hH : Hash32 H) (es : ExtendedState) (st : L
     case neg =>
       rw [stepFunction_of_crossing (by simp [widthGate, widthGateAt, h_action])]
       unfold verifierPostRootMultiWith at h
-      rw [if_pos h_ok] at h
+      rw [ite_eq_left h_ok] at h
       simp only [bundleWidthGate, widthGateAt, h_action, decide_false, Bool.false_and,
-        Bool.not_false, if_true] at h
+        Bool.not_false, ite_true] at h
       exact (Option.some.inj h).symm
     obtain ⟨h_adj, h_shape⟩ := Bool.and_eq_true_iff.mp h_ok
     rw [verifierPostRootMultiWith_of_shapeOk hH es st idx b h_wf h_bounds h_action h_cf h_adj
       h_shape] at h
     exact (Option.some.inj h).symm
   · unfold verifierPostRootMultiWith at h
-    rw [if_neg h_ok] at h
+    rw [ite_eq_right h_ok] at h
     cases h
 
 /-- **The verifier refuses exactly what it should**: an action the fault

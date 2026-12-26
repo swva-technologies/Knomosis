@@ -32,8 +32,11 @@ use crate::sender::{blobs_of, Call, SendError, Sender, PATIENCE_BLOCKS};
 /// so its fees grow by 32 at most.
 const DRAW_PATIENCE_BLOCKS: u64 = 5 * TURN_BLOCKS;
 
-/// More gas than either call uses.
-const GAS_LIMIT: u64 = 250_000;
+/// More gas than a draw, a posting or a relayed batch uses.  In its first 32
+/// days the inbox fills its rings, and every record is a new storage slot, for
+/// which L1 takes 97,920 gas (EIP-8037).  The first posting of a period writes
+/// two of them.
+const GAS_LIMIT: u64 = 500_000;
 
 /// What a transaction is for.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]

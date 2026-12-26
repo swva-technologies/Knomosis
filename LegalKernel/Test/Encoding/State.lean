@@ -242,7 +242,7 @@ def encoderSeparatesBalancesDifferingByNarrowModulus : TestCase := {
     let eLo := BalanceMap.encode bmLo
     let eHi := BalanceMap.encode bmHi
     assertEq eLo.length eHi.length "same width"
-    assert (eLo != eHi) "BUG: balances differing by 2^64 collided on the encoder"
+    assertThat (eLo != eHi) "BUG: balances differing by 2^64 collided on the encoder"
 }
 
 /-- Encode-decode-encode idempotence: encoding a state, decoding it,
@@ -356,7 +356,7 @@ def extendedStateEncodeSensitiveToBudgetFields : TestCase := {
   body := do
     let base := ExtendedState.empty
     let bytes := Encodable.encode (T := Authority.ExtendedState)
-    assert (bytes base ≠ bytes { base with budgets := BudgetState.empty.credit 42 3 })
+    assertThat (bytes base ≠ bytes { base with budgets := BudgetState.empty.credit 42 3 })
       "budgets must be encoded"
 }
 
@@ -379,8 +379,8 @@ def decoderReadsLargeMap : TestCase := {
     let pairs := (List.range 300000).map fun i => (i, i)
     match decodeMap (K := Nat) (V := Nat) (encodeSortedPairs pairs) with
     | .ok (decoded, rest) =>
-      assert (decoded == pairs) "the pairs read back"
-      assert rest.isEmpty "nothing is left"
+      assertThat (decoded == pairs) "the pairs read back"
+      assertThat rest.isEmpty "nothing is left"
     | .error e => throw <| IO.userError s!"{repr e}"
 }
 

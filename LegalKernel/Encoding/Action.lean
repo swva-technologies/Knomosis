@@ -481,7 +481,7 @@ theorem readUInt64Field_roundtrip (n : UInt64) (rest : Stream) :
     have : (2 : Nat) ^ 64 = 18446744073709551616 := by decide
     have : n.toNat < 2 ^ 64 := UInt64.toNat_lt n
     omega
-  rw [dif_pos hp]
+  rw [dite_eq_left hp]
   congr 1
   congr 1
   show UInt64.ofNat n.toNat = n

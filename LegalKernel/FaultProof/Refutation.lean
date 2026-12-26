@@ -353,12 +353,12 @@ theorem refute_sound (hH : Hash32 H) (cfg : RuntimeConfig) (T : PolicyTable)
   rw [h_whole] at h ⊢
   split at h
   · next h_form =>
-    rw [if_pos h_form]
+    rw [ite_eq_left h_form]
     refine iff_of_true rfl fun h_eq => ?_
     rw [h_eq, isL1Root_l1Root (commit_size hH _)] at h_form
     cases h_form
   · next h_form =>
-    rw [if_neg h_form]
+    rw [ite_eq_right h_form]
     split at h
     · exact absurd rfl h
     · next r h_run =>
@@ -437,12 +437,12 @@ theorem refute_complete (hH : Hash32 H) (cfg : RuntimeConfig) (T : PolicyTable)
   unfold refuteSegment refuteFrom
   rw [h_whole, advance_complete hH cfg T h_policy h_only record seg es h_ready h_fits h_cf]
   by_cases h_eq : post = l1Root (commitExtendedStateWith H (runList cfg record es seg))
-  · rw [if_pos h_eq, h_eq, if_neg (by rw [isL1Root_l1Root (commit_size hH _)]; decide)]
-    exact if_pos rfl
-  · rw [if_neg h_eq]
+  · rw [ite_eq_left h_eq, h_eq, ite_eq_right (by rw [isL1Root_l1Root (commit_size hH _)]; decide)]
+    exact ite_eq_left rfl
+  · rw [ite_eq_right h_eq]
     split
     · rfl
-    · exact if_neg (Ne.symm h_eq)
+    · exact ite_eq_right (Ne.symm h_eq)
 
 end FaultProof
 end LegalKernel

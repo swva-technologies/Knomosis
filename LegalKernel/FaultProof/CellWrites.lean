@@ -180,7 +180,7 @@ private theorem getElem?_writeEntry_self {κ α : Type} {cmp : κ → κ → Ord
   | some v =>
     have hd := h v rfl
     unfold writeEntry entryCellValue
-    rw [if_neg (byteArray_mk_size_ne_zero _ (h_ne v))]
+    rw [ite_eq_right (byteArray_mk_size_ne_zero _ (h_ne v))]
     simp only [hd]
     exact Std.TreeMap.getElem?_insert_self
 
@@ -252,19 +252,19 @@ theorem cellDatum_setCell_getCellValue
   | registry a =>
     cases h_r : source.registry[a]? with
     | none =>
-      exact absent rfl (by rw [getCellValue_registry, h_r]) rfl (by simp only [setCell, hz, if_true])
+      exact absent rfl (by rw [getCellValue_registry, h_r]) rfl (by simp only [setCell, hz, ite_true])
     | some pk =>
       have hne : ¬ (keyCellValue pk).size = 0 := byteArray_mk_size_ne_zero _
         (by simp [Encodable.encode, encodeBytesList, cborHeadEncode])
       have hd : Encodable.decode (T := ByteArray) (keyCellValue pk).data.toList = .ok (pk, []) := by
         simpa [keyCellValue] using byteArray_roundtrip_empty pk
           (registry_size_lt_of_canonicalBounds source a pk h_r h_bounds)
-      simp only [setCell, getCellValue_registry, h_r, hne, if_false, hd, cellDatum,
+      simp only [setCell, getCellValue_registry, h_r, hne, ite_false, hd, cellDatum,
         LegalKernel.RBMap.find?_insert_self]
   | localPolicy a =>
     cases h_p : source.localPolicies[a]? with
     | none =>
-      simp only [setCell, getCellValue_localPolicy, h_p, hz, if_true, cellDatum,
+      simp only [setCell, getCellValue_localPolicy, h_p, hz, ite_true, cellDatum,
         LocalPolicies.revoke, Std.TreeMap.getElem?_erase_self]
     | some p =>
       have hne : ¬ (policyCellValue p).size = 0 := byteArray_mk_size_ne_zero _
@@ -273,26 +273,26 @@ theorem cellDatum_setCell_getCellValue
           = .ok (p, []) := by
         simpa [policyCellValue] using localPolicy_roundtrip_empty p
           (localPolicy_bounded_of_canonicalBounds source a p h_p h_bounds)
-      simp only [setCell, getCellValue_localPolicy, h_p, hne, if_false, hd, cellDatum,
+      simp only [setCell, getCellValue_localPolicy, h_p, hne, ite_false, hd, cellDatum,
         LocalPolicies.declare, LegalKernel.RBMap.find?_insert_self]
   | bridgeConsumed d =>
     cases h_d : source.bridge.consumed[d]? with
     | none =>
       exact absent rfl (by rw [getCellValue_bridgeConsumed, h_d]) rfl
-        (by simp only [setCell, hz, if_true])
+        (by simp only [setCell, hz, ite_true])
     | some rec =>
       have hne : ¬ (depositCellValue rec).size = 0 := byteArray_mk_size_ne_zero _
         (by simp [Bridge.DepositRecord.encode, Encodable.encode, cborHeadEncode])
       have hd : Bridge.DepositRecord.decode (depositCellValue rec).data.toList = .ok (rec, []) := by
         simpa [depositCellValue] using depositRecord_roundtrip rec []
           (depositRecord_bounded_of_canonicalBounds source d rec h_d h_bounds)
-      simp only [setCell, getCellValue_bridgeConsumed, h_d, hne, if_false, hd, cellDatum,
+      simp only [setCell, getCellValue_bridgeConsumed, h_d, hne, ite_false, hd, cellDatum,
         BridgeState.markConsumed, LegalKernel.RBMap.find?_insert_self]
   | bridgePending w =>
     cases h_w : source.bridge.pending[w]? with
     | none =>
       exact absent rfl (by rw [getCellValue_bridgePending, h_w]) rfl
-        (by simp only [setCell, hz, if_true])
+        (by simp only [setCell, hz, ite_true])
     | some pw =>
       obtain ⟨h_res, h_amt, h_fee, h_idx, h_wid⟩ :=
         pendingWithdrawal_bounded_of_canonicalBounds source w pw h_w h_bounds
@@ -301,13 +301,13 @@ theorem cellDatum_setCell_getCellValue
       have hd : Bridge.PendingWithdrawal.decode (withdrawalCellValue pw).data.toList = .ok (pw, []) := by
         simpa [withdrawalCellValue] using
           pendingWithdrawal_roundtrip pw [] h_res h_amt h_fee h_idx h_wid
-      simp only [setCell, getCellValue_bridgePending, h_w, hne, if_false, hd, cellDatum,
+      simp only [setCell, getCellValue_bridgePending, h_w, hne, ite_false, hd, cellDatum,
         LegalKernel.RBMap.find?_insert_self]
   | bridgeNextWdId =>
     simp only [setCell, getCellValue_bridgeNextWdId, nat h_bounds.bs_nxt, cellDatum]
   | budget a =>
     simp only [setCell, getCellValue_budget, cellDatum, nat (h_bounds.budget_val a),
-      BudgetState.balance_insert, if_true]
+      BudgetState.balance_insert, ite_true]
   | room r =>
     exact congrArg CellDatum.room (getElem?_writeEntry_self _ _ _
       (fun v => by cases v <;> simp [Encodable.encode, cborHeadEncode]) fun v hv => by
@@ -333,7 +333,7 @@ theorem cellDatum_setCell_getCellValue
       have hd := pool_roundtrip p [] (h_bounds.swap_pool p h)
       rw [List.append_nil] at hd
       unfold writeOption entryCellValue
-      rw [if_neg (byteArray_mk_size_ne_zero _ (by simp [Encodable.encode, cborHeadEncode]))]
+      rw [ite_eq_right (byteArray_mk_size_ne_zero _ (by simp [Encodable.encode, cborHeadEncode]))]
       simp only [hd]
   | swapRound n =>
     exact congrArg CellDatum.round (getElem?_writeEntry_self _ _ _
@@ -597,7 +597,7 @@ theorem openedState_of_reads (es : ExtendedState) (h_bounds : ExtendedState.Cano
   · refine ⟨_, ?_, h_datum⟩
     unfold openedState
     rw [h_ws]
-    refine if_pos (List.all_eq_true.mpr fun c hc => ?_)
+    refine ite_eq_left (List.all_eq_true.mpr fun c hc => ?_)
     obtain ⟨t, ht, rfl⟩ := List.mem_map.mp hc
     rw [Bool.or_eq_true, beq_iff_eq, getCellValue_eq_value, h_datum t ht, ← getCellValue_eq_value]
     exact .inr rfl

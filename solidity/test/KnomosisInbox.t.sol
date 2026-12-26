@@ -238,10 +238,12 @@ contract KnomosisInboxTest is InboxTestBase {
         _post(60, 1);
         _goto(2 * PERIOD + 30);
         vm.blobhashes(_blobs(3, 1));
-        bytes32 named = blockhash(block.number - 1);
+        uint256 last = vm.getBlockNumber() - 1;
+        // forge-lint: disable-next-line(environment-read-across-mutation)
+        bytes32 named = blockhash(last);
         vm.prank(even);
         vm.expectRevert(KnomosisClaimChain.NotYourBond.selector);
-        chain.claim(0, 1, bytes32(uint256(2) << 248 | 77), block.number - 1, named, true);
+        chain.claim(0, 1, bytes32(uint256(2) << 248 | 77), last, named, true);
         _claimAndSettle(1, 1);
         assertEq(chain.marker(), 2);
     }

@@ -38,16 +38,16 @@ def tests : List TestCase :=
   [ { name := "stepping the tree gives the post-state's tree, for every action kind"
     , body := do
         let cases := genCases 5150 600
-        assert (liveActionTags.all fun k => cases.any (·.st.action.tag == k))
+        assertThat (liveActionTags.all fun k => cases.any (·.st.action.tag == k))
           "the corpus reaches every live action kind"
         for c in cases do
           let post := stepFunction c.es c.st c.idx
           let tree := stepTree hashBytes c.es post c.st (stateTree hashBytes c.es)
-          assert (tree.hash hashBytes == commitExtendedState post)
+          assertThat (tree.hash hashBytes == commitExtendedState post)
             s!"kind {c.st.action.tag}: the incremental root is the published one"
-          assert (shape tree == shape (stateTree hashBytes post))
+          assertThat (shape tree == shape (stateTree hashBytes post))
             s!"kind {c.st.action.tag}: and so is every subtree"
-          assert ((stepAbi (stepBundle hashBytes c.es (stateTree hashBytes c.es) c.st)).encode ==
+          assertThat ((stepAbi (stepBundle hashBytes c.es (stateTree hashBytes c.es) c.st)).encode ==
               (stepAbi (stepMultiBundle c.es c.st)).encode)
             s!"kind {c.st.action.tag}: and the proof of its cells"
     }
@@ -58,8 +58,8 @@ def tests : List TestCase :=
         let v := ByteArray.mk #[7]
         let one := SmtTree.empty.set hashBytes k₁ (some v) smtDepth
         let two := one.set hashBytes k₂ (some v) smtDepth
-        assert (two.hash hashBytes != one.hash hashBytes) "the second entry moves the root"
-        assert (shape (two.set hashBytes k₂ none smtDepth) == shape one)
+        assertThat (two.hash hashBytes != one.hash hashBytes) "the second entry moves the root"
+        assertThat (shape (two.set hashBytes k₂ none smtDepth) == shape one)
           "clearing it restores the tree"
     }
   , { name := "the tree's proof opens the neighbours that the whole state's does"
@@ -68,7 +68,7 @@ def tests : List TestCase :=
         for c in genCases 77 200 do
           let bundle := stepBundle hashBytes c.es (stateTree hashBytes c.es) c.st
           shown := shown + bundle.proof.witnesses.length
-        assert (shown > 200) s!"only {shown} neighbours"
+        assertThat (shown > 200) s!"only {shown} neighbours"
         let _ : ∀ {H : ByteArray → ByteArray} (_ : Hash32 H) (es : ExtendedState) (st : LedgerAction),
             KeyInjectiveOn H (stateCellTags es) →
               stepBundle H es (stateTree H es) st = stepMultiBundleWith H es st :=

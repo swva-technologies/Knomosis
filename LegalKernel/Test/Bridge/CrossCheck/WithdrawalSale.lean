@@ -175,7 +175,7 @@ def tests : List TestCase :=
           , ("not paid", fun c => !c.taken && !isBuy c) ]
         for (kind, p) in kinds do
           let n := cases.countP p
-          assert (n ≥ 5) s!"{kind}: {n}" }
+          assertThat (n ≥ 5) s!"{kind}: {n}" }
   , { name := "the fee over a sale"
     , body := do
         let wd : PendingWithdrawal :=

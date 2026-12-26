@@ -84,12 +84,12 @@ theorem opens_openedOf (es : ExtendedState) (ts : List CellTag)
   intro o ho
   obtain ⟨t, ht, rfl⟩ := List.mem_map.mp ho
   by_cases h_abs : getCellValue es t = canonicalAbsentValue t
-  · simp only [openedAt, if_pos h_abs, Opens]
+  · simp only [openedAt, ite_eq_left h_abs, Opens]
     intro v h_v
     obtain ⟨u, _, h_eq, hu_ne⟩ := stateCellEntries_spec es _ h_v
     have h_u : u = t := h_key t ht u hu_ne (congrArg Prod.fst h_eq).symm
     exact hu_ne (h_u ▸ h_abs)
-  · simp only [openedAt, if_neg h_abs]
+  · simp only [openedAt, ite_eq_right h_abs]
     have h_tag : t ∈ stateCellTags es := mem_stateCellTags_of_live es t h_abs
     exact opens_of_mem (mem_stateCellEntries_of_ne_absent es t h_tag h_abs)
 
@@ -105,12 +105,12 @@ theorem opens_getCellValue (es : ExtendedState) (t : CellTag) (value : ByteArray
     (h : Opens H (stateCellEntries H es) (openedAt H t value)) :
     value = getCellValue es t := by
   by_cases h_v : value = canonicalAbsentValue t
-  · simp only [openedAt, if_pos h_v, Opens] at h
+  · simp only [openedAt, ite_eq_left h_v, Opens] at h
     refine Classical.byContradiction fun h_ne => ?_
     have h_live : getCellValue es t ≠ canonicalAbsentValue t := fun h_a => h_ne (h_v.trans h_a.symm)
     have h_tag : t ∈ stateCellTags es := mem_stateCellTags_of_live es t h_live
     exact h _ (mem_stateCellEntries_of_ne_absent es t h_tag h_live)
-  · simp only [openedAt, if_neg h_v, Opens] at h
+  · simp only [openedAt, ite_eq_right h_v, Opens] at h
     obtain ⟨v, h_mem, h_hash⟩ := h
     obtain ⟨u, _, h_eq, hu⟩ := stateCellEntries_spec es _ h_mem
     have h_u : u = t := h_key u hu (congrArg Prod.fst h_eq).symm

@@ -26,7 +26,7 @@ if cast block-number --rpc-url "${RPC}" >/dev/null 2>&1; then
     die "something already answers at ${RPC}"
 fi
 MANIFEST="deployments/.devnet.$$.json"
-anvil --silent --host 127.0.0.1 --port 8545 &
+anvil --silent --hardfork amsterdam --gas-limit 60000000 --host 127.0.0.1 --port 8545 &
 ANVIL_PID=$!
 trap 'kill "${ANVIL_PID}" 2>/dev/null || true; rm -f "${MANIFEST}"' EXIT
 for _ in $(seq 1 30); do

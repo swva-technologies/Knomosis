@@ -195,7 +195,7 @@ make snapshot-gas-selftest  # behavioural self-tests for the gate + generator
   ratchet the baseline (and table) keeps the documented numbers
   honest.
 
-Baselines are stable only for the pinned toolchain (Foundry v1.7.1,
+Baselines are stable only for the pinned toolchain (Foundry v1.11.0,
 solc 0.8.36, the committed `foundry.toml`) — regenerate with exactly
 that toolchain.
 
@@ -220,30 +220,30 @@ in their bridging UX; the `withdrawWithProof` exit leg is a measured
 
 | Operation (scenario) | User tx (gas, measured) | of which calldata (gas) | $ @ 30 gwei, $3k/ETH |
 |---|---:|---:|---:|
-| `depositETH` (v1.0 reference, first deposit) | 145 589 | 264 | ~$13.1 |
-| `depositETHWithFee` (first deposit) | 149 320 | 404 | ~$13.4 |
-| `depositETHWithFee` (repeat deposit) | 110 123 | 404 | ~$9.9 |
-| `depositERC20` of BOLD (first deposit) | 170 345 | 912 | ~$15.3 |
-| `depositERC20` of BOLD (repeat deposit) | 131 148 | 912 | ~$11.8 |
-| `depositERC20` of BOLD with ETH for budget (repeat deposit) | 194 323 | 984 | ~$17.5 |
-| BOLD `approve` (prerequisite, fresh allowance) | 45 961 | 644 | ~$4.1 |
-| `buyWithdrawal` ETH | 78 072 | 1 756 | ~$7.0 |
-| `buyWithdrawal` BOLD | 92 383 | 1 768 | ~$8.3 |
-| `withdrawWithProof` ETH (24 siblings) | 105 418 | 14 536 | ~$9.5 |
-| `withdrawWithProof` BOLD (24 siblings) | 116 725 | 14 548 | ~$10.5 |
-| Auto-trigger close (first branch, ETH, in shutdown) | 53 801 | 64 | ~$4.8 |
-| Auto-trigger close (last branch, rETH, in shutdown) | 69 381 | 64 | ~$6.2 |
-| Auto-trigger probe (no shutdown — reverts) | 47 556 | 64 | ~$4.3 |
-| `executeStepToRootMulti` (one action, 7 distinct cells) | 189 581 | 14 228 | ~$17.1 |
-| `executeStepToRootMulti` (one action, one cell deduped, 6 cells) | 173 113 | 13 516 | ~$15.6 |
-| `KnomosisInbox.post` (one full blob, after the first lap) | 54 709 | 356 | ~$4.9 |
-| `KnomosisInbox.enqueue` (a transfer, after the first lap) | 65 175 | 780 | ~$5.9 |
-| `KnomosisInbox.relay` (one full blob, after the first lap) | 64 463 | 356 | ~$5.8 |
-| `KnomosisClaimChain.claim` (one blob, after the first lap) | 59 879 | 1 300 | ~$5.4 |
-| `KnomosisClaimChain.join` (after the first lap) | 48 809 | 2 712 | ~$4.4 |
-| `KnomosisClaimChain.settle` (one claim, no rival) | 114 404 | 3 224 | ~$10.3 |
-| `KnomosisClaimChain.refute` (the dearest segment, in a ground state) | 8 241 306 | 1 516 212 | ~$741.7 |
-| `KnomosisRefuter.advance` (one swap order, each cell 256 levels deep) | 5 761 347 | 1 523 980 | ~$518.5 |
+| `depositETH` (v1.0 reference, first deposit) | 432 152 | 264 | ~$38.9 |
+| `depositETHWithFee` (first deposit) | 435 882 | 404 | ~$39.2 |
+| `depositETHWithFee` (repeat deposit) | 227 845 | 404 | ~$20.5 |
+| `depositERC20` of BOLD (first deposit) | 465 373 | 912 | ~$41.9 |
+| `depositERC20` of BOLD (repeat deposit) | 257 336 | 912 | ~$23.2 |
+| `depositERC20` of BOLD with ETH for budget (repeat deposit) | 424 107 | 984 | ~$38.2 |
+| BOLD `approve` (prerequisite, fresh allowance) | 127 881 | 644 | ~$11.5 |
+| `buyWithdrawal` ETH | 169 838 | 1 756 | ~$15.3 |
+| `buyWithdrawal` BOLD | 196 671 | 1 768 | ~$17.7 |
+| `withdrawWithProof` ETH (24 siblings) | 117 116 | 14 536 | ~$10.5 |
+| `withdrawWithProof` BOLD (24 siblings) | 140 125 | 14 548 | ~$12.6 |
+| Auto-trigger close (first branch, ETH, in shutdown) | 136 195 | 64 | ~$12.3 |
+| Auto-trigger close (last branch, rETH, in shutdown) | 152 523 | 64 | ~$13.7 |
+| Auto-trigger probe (no shutdown — reverts) | 42 678 | 64 | ~$3.8 |
+| `executeStepToRootMulti` (one action, 7 distinct cells) | 191 384 | 14 228 | ~$17.2 |
+| `executeStepToRootMulti` (one action, one cell deduped, 6 cells) | 175 000 | 13 516 | ~$15.8 |
+| `KnomosisInbox.post` (one full blob, after the first lap) | 76 331 | 356 | ~$6.9 |
+| `KnomosisInbox.enqueue` (a transfer, after the first lap) | 101 078 | 780 | ~$9.1 |
+| `KnomosisInbox.relay` (one full blob, after the first lap) | 100 388 | 356 | ~$9.0 |
+| `KnomosisClaimChain.claim` (one blob, after the first lap) | 81 923 | 1 300 | ~$7.4 |
+| `KnomosisClaimChain.join` (after the first lap) | 63 253 | 2 712 | ~$5.7 |
+| `KnomosisClaimChain.settle` (one claim, no rival) | 128 592 | 3 224 | ~$11.6 |
+| `KnomosisClaimChain.refute` (the dearest segment, in a ground state) | 8 262 606 | 1 516 212 | ~$743.6 |
+| `KnomosisRefuter.advance` (one swap order, each cell 256 levels deep) | 5 770 247 | 1 523 980 | ~$519.3 |
 <!-- END GP.11.9 GENERATED BASELINE TABLE -->
 
 ### 4.3 Cost-structure observations

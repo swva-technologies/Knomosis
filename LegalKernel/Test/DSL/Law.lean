@@ -86,19 +86,19 @@ def transferDSLPreMatches : TestCase := {
     let r_act : ActorId := 3
     -- Case A: amount > 0 and balance ≥ amount → both pres true.
     let s_funded : State := setBalance ({ balances := ∅ }) r s_act 10
-    assert (decide ((transferDSL r s_act r_act 5).pre s_funded)
+    assertThat (decide ((transferDSL r s_act r_act 5).pre s_funded)
             = decide ((Laws.transfer r s_act r_act 5).pre s_funded))
       "case A: funded + amount > 0 → both pres agree"
     -- Case B: amount = 0 → BOTH pres FALSE (the positivity clause
     -- is what distinguishes from a "balance check only" form).
-    assert (decide ((transferDSL r s_act r_act 0).pre s_funded) = false)
+    assertThat (decide ((transferDSL r s_act r_act 0).pre s_funded) = false)
       "case B: amount = 0 → DSL pre false (positivity clause active)"
-    assert (decide ((Laws.transfer r s_act r_act 0).pre s_funded) = false)
+    assertThat (decide ((Laws.transfer r s_act r_act 0).pre s_funded) = false)
       "case B: amount = 0 → Laws.transfer pre false"
     -- Case C: amount > balance → both pres false.
-    assert (decide ((transferDSL r s_act r_act 100).pre s_funded) = false)
+    assertThat (decide ((transferDSL r s_act r_act 100).pre s_funded) = false)
       "case C: insufficient → DSL pre false"
-    assert (decide ((Laws.transfer r s_act r_act 100).pre s_funded) = false)
+    assertThat (decide ((Laws.transfer r s_act r_act 100).pre s_funded) = false)
       "case C: insufficient → Laws.transfer pre false"
 }
 

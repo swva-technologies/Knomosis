@@ -75,7 +75,7 @@ def forged : TestCase := {
     let key : PublicKey := ⟨Array.replicate 33 2⟩
     for entry in [post 7 (.replaceKey bridgeActor key), post bridgeActor (.replaceKey bridgeActor key),
         .queued 7 (.replaceKey bridgeActor key)] do
-      assert (after [(0, entry)]).registry[bridgeActor]?.isNone "the bridge has no key"
+      assertThat (after [(0, entry)]).registry[bridgeActor]?.isNone "the bridge has no key"
 }
 
 /-- Ids that name nothing new. -/
@@ -100,12 +100,12 @@ def limits : TestCase := {
         | .error _ => true
       | none => false
     let top := Laws.maxAmount - 1
-    assert (! refuses [⟨7, 1, top, 0, 0⟩]) "the largest amount"
-    assert (refuses [⟨7, 1, top, 0, 0⟩, ⟨7, 1, 1, 0, 0⟩]) "one more"
-    assert (refuses [⟨7, 0, 1, 5, 6⟩]) "a part larger than the whole"
-    assert (! refuses [⟨7, 0, 1, 5, 5⟩]) "all of it to the swap pool"
+    assertThat (! refuses [⟨7, 1, top, 0, 0⟩]) "the largest amount"
+    assertThat (refuses [⟨7, 1, top, 0, 0⟩, ⟨7, 1, 1, 0, 0⟩]) "one more"
+    assertThat (refuses [⟨7, 0, 1, 5, 6⟩]) "a part larger than the whole"
+    assertThat (! refuses [⟨7, 0, 1, 5, 5⟩]) "all of it to the swap pool"
     -- The one limit the bridge does not see.
-    assert (refuses [⟨7, 0, 1, 2 ^ 64 * weiPerBudgetUnit, 0⟩]) "more budget than fits"
+    assertThat (refuses [⟨7, 0, 1, 2 ^ 64 * weiPerBudgetUnit, 0⟩]) "more budget than fits"
 }
 
 /-- The statements downstream units rely on. -/

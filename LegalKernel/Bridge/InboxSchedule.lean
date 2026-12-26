@@ -172,7 +172,7 @@ theorem usedIn_eq_zero {turn : Nat} {placed : List Placement}
   induction placed with
   | nil => rfl
   | cons p ps ih =>
-    simp only [usedIn, if_neg (h p (List.mem_cons_self ..)), Nat.zero_add]
+    simp only [usedIn, ite_eq_right (h p (List.mem_cons_self ..)), Nat.zero_add]
     exact ih fun q hq => h q (List.mem_cons_of_mem _ hq)
 
 /-- A turn after the last is empty. -/
@@ -247,7 +247,7 @@ theorem end_le_usedIn {placed : List Placement} (h : lane.Packed placed) :
     intro p hp
     simp only [usedIn]
     rcases List.mem_cons.mp hp with rfl | hp
-    · rw [if_pos rfl]; omega
+    · rw [ite_eq_left rfl]; omega
     · exact Nat.le_trans (ih h_ps p hp) (Nat.le_add_left _ _)
 
 /-- An older placement of the same turn ends before a newer one begins. -/
@@ -314,14 +314,14 @@ theorem fullSince_record {since : Nat} {placed : List Placement}
         replace h2 : turn < lastTurn placed := h2
         have h_ne := Nat.ne_of_gt h2
         dsimp only [usedIn]
-        rw [if_neg h_ne, Nat.zero_add]
+        rw [ite_eq_right h_ne, Nat.zero_add]
         exact h turn (Nat.le_trans h_since h1) h2
       case isFalse h_room =>
         intro h2
         replace h2 : turn < lastTurn placed + 1 := h2
         have h_ne := Nat.ne_of_gt h2
         dsimp only [usedIn]
-        rw [if_neg h_ne, Nat.zero_add]
+        rw [ite_eq_right h_ne, Nat.zero_add]
         rcases Nat.lt_or_eq_of_le (Nat.le_of_lt_succ h2) with hlt | rfl
         · exact h turn (Nat.le_trans h_since h1) hlt
         · omega
@@ -441,7 +441,7 @@ theorem forced_included (es : List InboxEntry) (e : InboxEntry)
     rw [List.foldl_append, List.foldl_cons]
     refine lane.mem_foldl_record later _ ?_
     show _ ∈ lane.record (lane.schedule es) e
-    rw [record, if_pos ha]
+    rw [record, ite_eq_left ha]
     exact List.mem_cons_self ..
 
 end Lane

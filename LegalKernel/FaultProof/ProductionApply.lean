@@ -177,13 +177,13 @@ def stepFunction (es : ExtendedState) (st : LedgerAction) (position : Nat) :
 theorem stepFunction_of_width {es : ExtendedState} {st : LedgerAction} {idx : Nat}
     (h : widthGate st es = true) :
     stepFunction es st idx = productionApplyBudget es st idx :=
-  if_pos h
+  ite_eq_left h
 
 /-- **Where it refuses, the step is a no-op.** -/
 @[api] theorem stepFunction_of_crossing {es : ExtendedState} {st : LedgerAction} {idx : Nat}
     (h : widthGate st es = false) :
     stepFunction es st idx = es :=
-  if_neg (by simp [h])
+  ite_eq_right (by simp [h])
 
 /-- The step's gates open with the width gate. -/
 theorem widthGate_of_stepGatesAdmit {es : ExtendedState} {st : LedgerAction}

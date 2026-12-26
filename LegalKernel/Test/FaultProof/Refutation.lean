@@ -42,10 +42,10 @@ def tests : List TestCase :=
         let mut queued := 0
         let mut deposited := 0
         for g in genSegments 11 240 do
-          assert (g.verdict g.after = .upheld) "the true root"
+          assertThat (g.verdict g.after = .upheld) "the true root"
           -- One wrong byte, a byte on top, and no blob for the place.
           for false_ in [spoil g.after 1, spoil g.after 31, spoil g.after 0, .empty] do
-            assert (g.verdict false_ = .refuted) "a false one"
+            assertThat (g.verdict false_ = .refuted) "a false one"
           let mut es := g.es
           for (idx, e) in g.seg do
             let next := e.run config g.record es idx
@@ -57,8 +57,8 @@ def tests : List TestCase :=
               | .posted .. => pure ()
             es := next
           if g.before != g.after then
-            assert (g.verdict g.before = .refuted) "a claim that nothing happened"
-        assert (moved ≥ 100 && queued ≥ 20 && deposited ≥ 20)
+            assertThat (g.verdict g.before = .refuted) "a claim that nothing happened"
+        assertThat (moved ≥ 100 && queued ≥ 20 && deposited ≥ 20)
           s!"{moved} entries ran, {queued} queued and {deposited} deposits"
     }
   , { name := "what does not open proves nothing, except against what is no root"
@@ -72,9 +72,9 @@ def tests : List TestCase :=
               let bad := g.bundles.set i { b with cells := b.cells.drop 1 }
               tried := tried + 1
               for claimed in [g.after, spoil g.after 5] do
-                assert (g.verdict claimed bad = .badWitness) "a cell is missing"
-              assert (g.verdict .empty bad = .refuted) "no cell is needed"
-        assert (tried ≥ 100) s!"{tried} tried"
+                assertThat (g.verdict claimed bad = .badWitness) "a cell is missing"
+              assertThat (g.verdict .empty bad = .refuted) "no cell is needed"
+        assertThat (tried ≥ 100) s!"{tried} tried"
     }
   , { name := "a refutation may stop and go on between any two entries"
     , body := do

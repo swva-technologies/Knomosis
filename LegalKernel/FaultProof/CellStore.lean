@@ -249,9 +249,9 @@ theorem getElem?_writeEntry_ne {κ α : Type} {cmp : κ → κ → Ordering} [St
   have hc : cmp k' k ≠ .eq := fun he => h (Std.LawfulEqCmp.eq_of_compare he)
   unfold writeEntry
   split
-  · rw [Std.TreeMap.getElem?_erase, if_neg hc]
+  · rw [Std.TreeMap.getElem?_erase, ite_eq_right hc]
   · split
-    · rw [Std.TreeMap.getElem?_insert, if_neg hc]
+    · rw [Std.TreeMap.getElem?_insert, ite_eq_right hc]
     · rfl
 
 set_option linter.unusedSimpArgs false in
@@ -332,7 +332,7 @@ theorem cellDatum_setCell_ne (es : ExtendedState) (t t₀ : CellTag) (v : ByteAr
       have hne : a' ≠ a := fun he => h (by rw [he])
       simp only [setCell]
       split
-      · simp only [cellDatum, BudgetState.balance_insert, if_neg hne]
+      · simp only [cellDatum, BudgetState.balance_insert, ite_eq_right hne]
       · rfl
     all_goals
       refine congrArg _ (getElem?_writeEntry_ne _ _ fun he => h ?_)

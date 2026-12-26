@@ -283,7 +283,7 @@ theorem runtimeFold_append (cfg : RuntimeConfig) (p : ReplayPoint)
     runtimeReplay cfg genesis (log ++ [(pos, st)]) = es' := by
   rw [runtimeReplay_append]
   unfold runtimeReplay at hok
-  simp only [runtimeFold, if_pos h_pos, hok]
+  simp only [runtimeFold, ite_eq_left h_pos, hok]
 
 end Runtime
 end LegalKernel

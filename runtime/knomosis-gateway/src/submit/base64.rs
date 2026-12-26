@@ -32,7 +32,7 @@ pub fn decode(input: &str) -> Option<Vec<u8>> {
     }
     let mut out = Vec::with_capacity(bytes.len() / 4 * 3);
     let last = bytes.len() / 4 - 1;
-    for (i, chunk) in bytes.chunks_exact(4).enumerate() {
+    for (i, chunk) in bytes.as_chunks::<4>().0.iter().enumerate() {
         // `=` is only ever legal in positions 2-3 of the final quad; in
         // positions 0-1 it is not an alphabet byte and `sextet` rejects
         // it below, so we only count padding in the trailing two.

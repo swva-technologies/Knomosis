@@ -641,8 +641,11 @@ theorem l1WitnessRecord_accepted : Runtime.BridgeAccepts bridgedResources l1Witn
   bounded r := by
     simp only [Runtime.depositedOnL1, l1WitnessRecord, List.map_cons, List.map_nil,
       List.sum_cons, List.sum_nil, Runtime.L1Deposit.entry, DepositRecord.amountAt]
-    repeat' split
-    all_goals decide
+    by_cases h_eth : 0 = r
+    · subst h_eth; decide
+    · by_cases h_bold : 1 = r
+      · subst h_bold; decide
+      · simp only [h_eth, h_bold, ite_false]; decide
 
 /-- Actor `7` has a key and a budget, and nobody has any money. -/
 theorem l1Witness_deployment : Runtime.DepositsFromL1 binaryCfg

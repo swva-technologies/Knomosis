@@ -217,7 +217,7 @@ theorem transfer_conserves
   -- Reduce step_impl to apply_impl, then unfold transfer so the goal
   -- exposes the two literal `setBalance` writes.
   rw [step_impl]
-  simp only [if_pos hpre]
+  simp only [ite_eq_left hpre]
   show TotalSupply ((transfer r sender receiver amount).apply_impl s) r
        = TotalSupply s r
   simp only [transfer]
@@ -261,7 +261,7 @@ theorem transfer_other_resource_untouched
   rw [step_impl]
   -- Two cases: precondition holds (apply_impl runs) or fails (no-op).
   by_cases hpre : (transfer r sender receiver amount).pre s
-  · simp only [if_pos hpre]
+  · simp only [ite_eq_left hpre]
     -- Both setBalance writes go through `s.balances.insert r ...`; reading
     -- at r' ≠ r passes through unchanged via `find?_insert_other`.
     show ((setBalance
@@ -270,7 +270,7 @@ theorem transfer_other_resource_untouched
     unfold setBalance
     -- Outer-level: two nested `s.balances.insert r ...` calls; both invisible at r'.
     rw [RBMap.find?_insert_other _ r r' _ h, RBMap.find?_insert_other _ r r' _ h]
-  · simp only [if_neg hpre]
+  · simp only [ite_eq_right hpre]
 
 /-- §4.11.2: per-actor balance is preserved at any resource `r' ≠ r`
     after a transfer at `r`.  Cross-resource independence is what

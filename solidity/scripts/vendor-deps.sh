@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: GPL-3.0-or-later
-# Vendor OpenZeppelin contracts v5.0.2 + forge-std v1.9.4 into ./lib/.
-# Idempotent — re-running with the deps already installed is a no-op.
+# Vendor OpenZeppelin contracts v5.7.0 + forge-std v1.18.0 into ./lib/.
+# Idempotent — re-running with these commits already there is a no-op.
 #
 # **Pinned by commit, not by tag.**  This script runs before every CI
 # `forge build` / `forge test` AND before the live Sepolia deploy
@@ -33,12 +33,12 @@ ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 LIB_DIR="${ROOT_DIR}/lib"
 
 OZ_REPO="https://github.com/OpenZeppelin/openzeppelin-contracts"
-OZ_TAG="v5.0.2"
-OZ_SHA="dbb6104ce834628e473d2173bbc9d47f81a9eec3"
+OZ_TAG="v5.7.0"
+OZ_SHA="cab19933c33c2ad1d4c7a84864a3601dddfd16f3"
 
 FS_REPO="https://github.com/foundry-rs/forge-std"
-FS_TAG="v1.9.4"
-FS_SHA="1eea5bae12ae557d589f9f0f0edae2faa47cb262"
+FS_TAG="v1.18.0"
+FS_SHA="429be6ed31a005436cf769b5919680a53d3cefac"
 
 mkdir -p "${LIB_DIR}"
 
@@ -84,7 +84,7 @@ vendor_commit() {
     # dependency needs one for this build: `foundry.toml`'s remappings
     # reach only `lib/openzeppelin-contracts/contracts/` and
     # `lib/forge-std/src/`, OpenZeppelin's submodules are test-only
-    # fixtures outside that path, and forge-std v1.9.4 vendors its
+    # fixtures outside that path, and forge-std v1.18.0 vendors its
     # assertions directly rather than depending on `ds-test`.  Should a
     # future bump need one, the gitlink SHA is recorded IN the commit
     # pinned above, so it is content-addressed by the same pin and
@@ -94,18 +94,21 @@ vendor_commit() {
     # a submodule of this repository, and a nested repository confuses
     # `forge` and `git status`.
     find "${dest}.tmp" -name .git -maxdepth 3 -exec rm -rf {} + 2>/dev/null || true
+    echo "${sha}" > "${dest}.tmp/.pin"
+    rm -rf "${dest}"
     mv "${dest}.tmp" "${dest}"
 }
 
-if [[ ! -d "${LIB_DIR}/openzeppelin-contracts" ]]; then
-    vendor_commit "${OZ_REPO}" "${OZ_TAG}" "${OZ_SHA}" \
-        "${LIB_DIR}/openzeppelin-contracts" "OpenZeppelin contracts"
-fi
+# What is there from another pin is replaced.
+vendor() {
+    local sha="$3" dest="$4"
+    if [[ "$(cat "${dest}/.pin" 2>/dev/null)" != "${sha}" ]]; then
+        vendor_commit "$@"
+    fi
+}
 
-if [[ ! -d "${LIB_DIR}/forge-std" ]]; then
-    vendor_commit "${FS_REPO}" "${FS_TAG}" "${FS_SHA}" \
-        "${LIB_DIR}/forge-std" "forge-std"
-fi
+vendor "${OZ_REPO}" "${OZ_TAG}" "${OZ_SHA}" "${LIB_DIR}/openzeppelin-contracts" "OpenZeppelin contracts"
+vendor "${FS_REPO}" "${FS_TAG}" "${FS_SHA}" "${LIB_DIR}/forge-std" "forge-std"
 
 echo "Vendored dependencies are up to date."
 echo "  ${LIB_DIR}/openzeppelin-contracts (${OZ_TAG} @ ${OZ_SHA})"

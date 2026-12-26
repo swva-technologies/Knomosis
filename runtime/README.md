@@ -172,7 +172,7 @@ under the amount-widening work (AM.1) that replaced the Rust side's
 ```
 runtime/
 ├── Cargo.toml                       — workspace manifest
-├── rust-toolchain.toml              — pinned Rust channel (1.97)
+├── rust-toolchain.toml              — pinned Rust channel (1.101)
 ├── deny.toml                        — cargo-deny supply-chain policy
 │                                     (the ci-cargo-deny.yml gate)
 ├── README.md                        — this file
@@ -356,7 +356,7 @@ runtime/
 cd runtime/
 
 # Build every member crate.  Reads rust-toolchain.toml; first run
-# downloads the pinned 1.97 stable channel via rustup.
+# downloads the pinned 1.101 stable channel via rustup.
 cargo build --workspace --all-targets
 
 # Run every member crate's tests (~2 000 across the 15 crates).
@@ -479,7 +479,7 @@ corpus, who writes it and which test reads it.
 
 ## Pinned toolchain
 
-The Rust channel is pinned in `rust-toolchain.toml` to **1.97
+The Rust channel is pinned in `rust-toolchain.toml` to **1.101
 stable**, matching the workspace's `rust-version` MSRV.  Bumping
 the channel is a workspace-level PR per the engineering plan §7
 risk register; sub-streams cannot silently drift the toolchain.

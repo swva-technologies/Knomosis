@@ -147,6 +147,8 @@ impl L1 {
             eprintln!("SKIPPED: scripts/e2e.sh runs this test");
             return None;
         };
+        // A client that fails says why there, and then tries again.
+        let _ = knomosis_cli_common::logging::init(tracing::Level::WARN);
         let manifest: Value = serde_json::from_slice(&std::fs::read(path).unwrap()).unwrap();
         let bytes = |value: &Value| hex::decode(&value.as_str().unwrap()[2..]).unwrap();
         let at = &manifest["contracts"]["KnomosisInbox"];

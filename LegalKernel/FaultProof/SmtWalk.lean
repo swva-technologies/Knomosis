@@ -229,7 +229,7 @@ theorem multiWalk_gapLow (h_l : lowHalf d opened = []) (h_h : highHalf d opened 
       | _ => none := by
   match opened, h_l, h_h with
   | [],     _,   h_h => exact absurd rfl h_h
-  | _ :: _, h_l, _   => rw [multiWalk, if_pos (by rw [h_l]; rfl)]
+  | _ :: _, h_l, _   => rw [multiWalk, ite_eq_left (by rw [h_l]; rfl)]
 
 /-- The walk where only the left half is opened. -/
 theorem multiWalk_gapHigh (h_l : lowHalf d opened ≠ []) (h_h : highHalf d opened = []) :
@@ -240,7 +240,7 @@ theorem multiWalk_gapHigh (h_l : lowHalf d opened ≠ []) (h_h : highHalf d open
       | _ => none := by
   match opened, h_l, h_h with
   | [],     h_l, _   => exact absurd rfl h_l
-  | _ :: _, h_l, h_h => rw [multiWalk, if_neg (by simpa using h_l), if_pos (by rw [h_h]; rfl)]
+  | _ :: _, h_l, h_h => rw [multiWalk, ite_eq_right (by simpa using h_l), ite_eq_left (by rw [h_h]; rfl)]
 
 /-- The walk where both halves are opened. -/
 theorem multiWalk_merge (h_l : lowHalf d opened ≠ []) (h_h : highHalf d opened ≠ []) :
@@ -253,7 +253,7 @@ theorem multiWalk_merge (h_l : lowHalf d opened ≠ []) (h_h : highHalf d opened
       | none => none := by
   match opened, h_l, h_h with
   | [],     h_l, _   => exact absurd rfl h_l
-  | _ :: _, h_l, h_h => rw [multiWalk, if_neg (by simpa using h_l), if_neg (by simpa using h_h)]
+  | _ :: _, h_l, h_h => rw [multiWalk, ite_eq_right (by simpa using h_l), ite_eq_right (by simpa using h_h)]
 
 variable {entries : SmtEntries} {keyed : List (ByteArray × α)}
 
@@ -264,7 +264,7 @@ theorem multiSiblings_gapLow (h_l : lowHalf d keyed = []) (h_h : highHalf d keye
         ++ [smtRoot H d (lowHalf d entries)] := by
   match keyed, h_l, h_h with
   | [],     _,   h_h => exact absurd rfl h_h
-  | _ :: _, h_l, _   => rw [multiSiblings, if_pos (by rw [h_l]; rfl)]
+  | _ :: _, h_l, _   => rw [multiSiblings, ite_eq_left (by rw [h_l]; rfl)]
 
 /-- The gaps where only the left half is opened. -/
 theorem multiSiblings_gapHigh (h_l : lowHalf d keyed ≠ []) (h_h : highHalf d keyed = []) :
@@ -274,7 +274,7 @@ theorem multiSiblings_gapHigh (h_l : lowHalf d keyed ≠ []) (h_h : highHalf d k
   match keyed, h_l, h_h with
   | [],     h_l, _   => exact absurd rfl h_l
   | _ :: _, h_l, h_h =>
-    rw [multiSiblings, if_neg (by simpa using h_l), if_pos (by rw [h_h]; rfl)]
+    rw [multiSiblings, ite_eq_right (by simpa using h_l), ite_eq_left (by rw [h_h]; rfl)]
 
 /-- The gaps where both halves are opened. -/
 theorem multiSiblings_merge (h_l : lowHalf d keyed ≠ []) (h_h : highHalf d keyed ≠ []) :
@@ -284,28 +284,28 @@ theorem multiSiblings_merge (h_l : lowHalf d keyed ≠ []) (h_h : highHalf d key
   match keyed, h_l, h_h with
   | [],     h_l, _   => exact absurd rfl h_l
   | _ :: _, h_l, h_h =>
-    rw [multiSiblings, if_neg (by simpa using h_l), if_neg (by simpa using h_h)]
+    rw [multiSiblings, ite_eq_right (by simpa using h_l), ite_eq_right (by simpa using h_h)]
 
 /-- The gap count where only the right half is opened. -/
 theorem gapCount_gapLow (h_l : lowHalf d keyed = []) (h_h : highHalf d keyed ≠ []) :
     gapCount (d + 1) keyed = gapCount d (highHalf d keyed) + 1 := by
   match keyed, h_l, h_h with
   | [],     _,   h_h => exact absurd rfl h_h
-  | _ :: _, h_l, _   => rw [gapCount, if_pos (by rw [h_l]; rfl)]
+  | _ :: _, h_l, _   => rw [gapCount, ite_eq_left (by rw [h_l]; rfl)]
 
 /-- The gap count where only the left half is opened. -/
 theorem gapCount_gapHigh (h_l : lowHalf d keyed ≠ []) (h_h : highHalf d keyed = []) :
     gapCount (d + 1) keyed = gapCount d (lowHalf d keyed) + 1 := by
   match keyed, h_l, h_h with
   | [],     h_l, _   => exact absurd rfl h_l
-  | _ :: _, h_l, h_h => rw [gapCount, if_neg (by simpa using h_l), if_pos (by rw [h_h]; rfl)]
+  | _ :: _, h_l, h_h => rw [gapCount, ite_eq_right (by simpa using h_l), ite_eq_left (by rw [h_h]; rfl)]
 
 /-- The gap count where both halves are opened. -/
 theorem gapCount_merge (h_l : lowHalf d keyed ≠ []) (h_h : highHalf d keyed ≠ []) :
     gapCount (d + 1) keyed = gapCount d (lowHalf d keyed) + gapCount d (highHalf d keyed) := by
   match keyed, h_l, h_h with
   | [],     h_l, _   => exact absurd rfl h_l
-  | _ :: _, h_l, h_h => rw [gapCount, if_neg (by simpa using h_l), if_neg (by simpa using h_h)]
+  | _ :: _, h_l, h_h => rw [gapCount, ite_eq_right (by simpa using h_l), ite_eq_right (by simpa using h_h)]
 
 /-- The guard where only the right half is opened. -/
 theorem guarded_gapLow (h_l : lowHalf d keyed = []) (h_h : highHalf d keyed ≠ []) :
@@ -314,7 +314,7 @@ theorem guarded_gapLow (h_l : lowHalf d keyed = []) (h_h : highHalf d keyed ≠ 
         (highHalf d entries = [] → (lowHalf d entries).length ≠ 1) := by
   match keyed, h_l, h_h with
   | [],     _,   h_h => exact absurd rfl h_h
-  | _ :: _, h_l, _   => rw [Guarded, if_pos (by rw [h_l]; rfl)]
+  | _ :: _, h_l, _   => rw [Guarded, ite_eq_left (by rw [h_l]; rfl)]
 
 /-- The guard where only the left half is opened. -/
 theorem guarded_gapHigh (h_l : lowHalf d keyed ≠ []) (h_h : highHalf d keyed = []) :
@@ -323,7 +323,7 @@ theorem guarded_gapHigh (h_l : lowHalf d keyed ≠ []) (h_h : highHalf d keyed =
         (lowHalf d entries = [] → (highHalf d entries).length ≠ 1) := by
   match keyed, h_l, h_h with
   | [],     h_l, _   => exact absurd rfl h_l
-  | _ :: _, h_l, h_h => rw [Guarded, if_neg (by simpa using h_l), if_pos (by rw [h_h]; rfl)]
+  | _ :: _, h_l, h_h => rw [Guarded, ite_eq_right (by simpa using h_l), ite_eq_left (by rw [h_h]; rfl)]
 
 /-- The guard where both halves are opened. -/
 theorem guarded_merge (h_l : lowHalf d keyed ≠ []) (h_h : highHalf d keyed ≠ []) :
@@ -332,7 +332,7 @@ theorem guarded_merge (h_l : lowHalf d keyed ≠ []) (h_h : highHalf d keyed ≠
         Guarded d (highHalf d entries) (highHalf d keyed) := by
   match keyed, h_l, h_h with
   | [],     h_l, _   => exact absurd rfl h_l
-  | _ :: _, h_l, h_h => rw [Guarded, if_neg (by simpa using h_l), if_neg (by simpa using h_h)]
+  | _ :: _, h_l, h_h => rw [Guarded, ite_eq_right (by simpa using h_l), ite_eq_right (by simpa using h_h)]
 
 end Unfold
 
@@ -516,7 +516,7 @@ theorem multiWalk_succ_cases {strict : Bool} {d : Nat} {opened : List OpenedCell
         obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj h)
         refine ⟨s, r', h_l, h_h, rfl, fun hs => by simpa [hs] using h_ok, rfl, ?_⟩
         match opened, h_ne with
-        | _ :: _, _ => rw [walkPairs, if_pos (by rw [h_l]; rfl), h_w]
+        | _ :: _, _ => rw [walkPairs, ite_eq_left (by rw [h_l]; rfl), h_w]
   · refine Or.inr (Or.inl ?_)
     rw [multiWalk_gapHigh h_l h_h] at h
     match h_w : multiWalk H strict d (lowHalf d opened) sibs, h with
@@ -529,7 +529,7 @@ theorem multiWalk_succ_cases {strict : Bool} {d : Nat} {opened : List OpenedCell
         refine ⟨s, l', h_l, h_h, rfl, fun hs => by simpa [hs] using h_ok, rfl, ?_⟩
         match opened, h_ne with
         | _ :: _, _ =>
-          rw [walkPairs, if_neg (by simpa using h_l), if_pos (by rw [h_h]; rfl), h_w]
+          rw [walkPairs, ite_eq_right (by simpa using h_l), ite_eq_left (by rw [h_h]; rfl), h_w]
   · refine Or.inr (Or.inr ?_)
     rw [multiWalk_merge h_l h_h] at h
     match h_w : multiWalk H strict d (lowHalf d opened) sibs, h with
@@ -541,7 +541,7 @@ theorem multiWalk_succ_cases {strict : Bool} {d : Nat} {opened : List OpenedCell
         refine ⟨l', r', mid, h_l, h_h, rfl, h_w', rfl, ?_⟩
         match opened, h_ne with
         | _ :: _, _ =>
-          rw [walkPairs, if_neg (by simpa using h_l), if_neg (by simpa using h_h), h_w]
+          rw [walkPairs, ite_eq_right (by simpa using h_l), ite_eq_right (by simpa using h_h), h_w]
           simp only [h_w']
 
 /-- What a walk returns unread is a suffix of the wire. -/
@@ -1308,8 +1308,8 @@ theorem gapWitnesses_complete :
       have app_ne : ∀ {l w : List OpenedCell}, l ≠ [] → l ++ w ≠ [] := by
         intro l w h h_c; exact h (List.append_eq_nil_iff.mp h_c).1
       rcases level_cases k h_ne with ⟨h_l, h_h⟩ | ⟨h_l, h_h⟩ | ⟨h_l, h_h⟩
-      · have e_l : wl = loneLeaf H (highHalf k entries) (lowHalf k entries) := if_pos h_l
-        have e_h : wh = gapWitnesses H k (highHalf k entries) (highHalf k opened) := if_neg h_h
+      · have e_l : wl = loneLeaf H (highHalf k entries) (lowHalf k entries) := ite_eq_left h_l
+        have e_h : wh = gapWitnesses H k (highHalf k entries) (highHalf k opened) := ite_eq_right h_h
         have ih_h := ih (highHalf k entries) _ h_do.high
         rw [← e_h, ← h_high] at ih_h
         rw [h_l, List.nil_append] at h_low
@@ -1322,8 +1322,8 @@ theorem gapWitnesses_complete :
           refine ⟨bitsDistinctBelow_of_halves (h_low' ▸ List.pairwise_singleton _ _) ih_h.1,
             (guarded_merge (by rw [h_low']; simp) ne_h).mpr ⟨?_, ih_h.2⟩⟩
           rw [h_low', h_g]; exact guarded_singleton k e _
-      · have e_l : wl = gapWitnesses H k (lowHalf k entries) (lowHalf k opened) := if_neg h_l
-        have e_h : wh = loneLeaf H (lowHalf k entries) (highHalf k entries) := if_pos h_h
+      · have e_l : wl = gapWitnesses H k (lowHalf k entries) (lowHalf k opened) := ite_eq_right h_l
+        have e_h : wh = loneLeaf H (lowHalf k entries) (highHalf k entries) := ite_eq_left h_h
         have ih_l := ih (lowHalf k entries) _ h_do.low
         rw [← e_l, ← h_low] at ih_l
         rw [h_h, List.nil_append] at h_high
@@ -1336,8 +1336,8 @@ theorem gapWitnesses_complete :
           refine ⟨bitsDistinctBelow_of_halves ih_l.1 (h_high' ▸ List.pairwise_singleton _ _),
             (guarded_merge ne_l (by rw [h_high']; simp)).mpr ⟨ih_l.2, ?_⟩⟩
           rw [h_high', h_g]; exact guarded_singleton k e _
-      · have e_l : wl = gapWitnesses H k (lowHalf k entries) (lowHalf k opened) := if_neg h_l
-        have e_h : wh = gapWitnesses H k (highHalf k entries) (highHalf k opened) := if_neg h_h
+      · have e_l : wl = gapWitnesses H k (lowHalf k entries) (lowHalf k opened) := ite_eq_right h_l
+        have e_h : wh = gapWitnesses H k (highHalf k entries) (highHalf k opened) := ite_eq_right h_h
         have ih_l := ih (lowHalf k entries) _ h_do.low
         have ih_h := ih (highHalf k entries) _ h_do.high
         rw [← e_l, ← h_low] at ih_l

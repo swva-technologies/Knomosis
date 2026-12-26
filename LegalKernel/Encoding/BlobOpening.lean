@@ -89,9 +89,9 @@ theorem slotsOfElements_run (els : List Stream) (s n : Nat)
   simp only [slotsOfElements_getElem?, List.getElem?_take, List.getElem?_drop,
     List.length_take, List.length_drop, elementsPerSlot] at h ⊢
   by_cases hk : k < n
-  · rw [if_pos (by omega), if_pos hk, if_pos (by omega), List.drop_take, List.take_take,
+  · rw [ite_eq_left (by omega), ite_eq_left hk, ite_eq_left (by omega), List.drop_take, List.take_take,
       List.drop_drop, Nat.min_eq_left (by omega), Nat.mul_add]
-  · rw [if_neg (by omega), if_neg hk]
+  · rw [ite_eq_right (by omega), ite_eq_right hk]
 
 /-! ## What an opening decides -/
 
@@ -140,9 +140,9 @@ def slotsToOpen (size s k : Nat) : Nat := min (k + (maxActionSlots - 1)) (size -
   simp only [List.getElem?_take, List.getElem?_drop, slotsToOpen, maxActionSlots]
   by_cases hj : j < 10
   · by_cases hin : s + i + j < size
-    · rw [if_pos hj, if_pos hj, if_pos (by omega), if_pos (by omega)]
-    · rw [if_pos hj, if_pos hj, if_neg (by omega), if_neg (by omega)]
-  · rw [if_neg hj, if_neg hj]
+    · rw [ite_eq_left hj, ite_eq_left hj, ite_eq_left (by omega), ite_eq_left (by omega)]
+    · rw [ite_eq_left hj, ite_eq_left hj, ite_eq_right (by omega), ite_eq_right (by omega)]
+  · rw [ite_eq_right hj, ite_eq_right hj]
 
 end Encoding
 end LegalKernel

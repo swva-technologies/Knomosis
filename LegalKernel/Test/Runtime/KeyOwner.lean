@@ -44,9 +44,9 @@ def fromTheQueue : TestCase := {
   name := "an account sets its first key, and the next, from L1"
   body := do
     let first := runOrSkip binaryCfg nonceWitnessGenesis 0 ⟨.replaceKey 9 (keyOf 2), 9, .queued⟩
-    assert (first.registry[(9 : ActorId)]? = some (keyOf 2)) "the first"
-    assert (keyAfter ⟨.replaceKey 9 (keyOf 3), 9, .queued⟩ first = some (keyOf 3)) "the next"
-    assert (keyAfter ⟨.replaceKey 9 (keyOf 3), 9, .signed 0 default {}⟩ first = some (keyOf 3))
+    assertThat (first.registry[(9 : ActorId)]? = some (keyOf 2)) "the first"
+    assertThat (keyAfter ⟨.replaceKey 9 (keyOf 3), 9, .queued⟩ first = some (keyOf 3)) "the next"
+    assertThat (keyAfter ⟨.replaceKey 9 (keyOf 3), 9, .signed 0 default {}⟩ first = some (keyOf 3))
       "a signed one"
 }
 
@@ -57,8 +57,8 @@ def notByOthers : TestCase := {
     let action := Action.replaceKey 9 (keyOf 2)
     for signer in [bridgeActor, gasPoolActor, 7] do
       for origin in [Origin.queued, .deposited, .signed 0 default {}] do
-        assert (keyAfter ⟨action, signer, origin⟩).isNone s!"{signer}, {reprStr origin}"
-    assert (keyAfter ⟨action, 9, .signed 0 default {}⟩).isNone "a signature without a key"
+        assertThat (keyAfter ⟨action, signer, origin⟩).isNone s!"{signer}, {reprStr origin}"
+    assertThat (keyAfter ⟨action, 9, .signed 0 default {}⟩).isNone "a signature without a key"
 }
 
 /-- The statements downstream units rely on. -/

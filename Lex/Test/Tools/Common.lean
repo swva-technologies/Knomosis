@@ -108,7 +108,7 @@ def tests : List TestCase :=
         match parseRegistry fixtureBadRegistry with
         | .ok entries =>
             let violations := validateRegistry entries
-            assert (violations.length > 0) "duplicate-index registry should violate"
+            assertThat (violations.length > 0) "duplicate-index registry should violate"
         | .error _ => throw (IO.userError "expected ok parse")
     }
   , { name := "validateRegistry rejects non-legalkernel.* in reserved range (L006 / rule 7)"
@@ -116,7 +116,7 @@ def tests : List TestCase :=
         match parseRegistry fixtureReservedRange with
         | .ok entries =>
             let violations := validateRegistry entries
-            assert (violations.any (fun v => v.code == "L006"))
+            assertThat (violations.any (fun v => v.code == "L006"))
               "L006 violation expected"
         | .error _ => throw (IO.userError "expected ok parse")
     }
@@ -125,11 +125,11 @@ def tests : List TestCase :=
         match parseRegistry fixtureGap with
         | .ok entries =>
             let violations := validateRegistry entries
-            assert (violations.any (fun v => v.code == "L007"))
+            assertThat (violations.any (fun v => v.code == "L007"))
               "L007 gap violation expected"
             -- Verify the line number is correctly captured (line 2,
             -- where `legalkernel.mint` has index 2 instead of 1).
-            assert (violations.any (fun v => v.code == "L007" && v.line == 2))
+            assertThat (violations.any (fun v => v.code == "L007" && v.line == 2))
               "violation should anchor at line 2"
         | .error _ => throw (IO.userError "expected ok parse")
     }
@@ -138,7 +138,7 @@ def tests : List TestCase :=
         match parseRegistry fixtureOutOfOrder with
         | .ok entries =>
             let violations := validateRegistry entries
-            assert (violations.any (fun v => v.code == "L007"))
+            assertThat (violations.any (fun v => v.code == "L007"))
               "L007 out-of-order violation expected"
         | .error _ => throw (IO.userError "expected ok parse")
     }
@@ -151,7 +151,7 @@ def tests : List TestCase :=
         assertEq (expected := Severity.warning) (actual := d.severity)
           "severity field is warning"
         let formatted := d.format
-        assert (formatted.startsWith "x.lean:4:12: warning: L013:") "warning prefix"
+        assertThat (formatted.startsWith "x.lean:4:12: warning: L013:") "warning prefix"
     }
   , { name := "walkLeanFiles handles a non-existent directory"
     , body := do
@@ -208,7 +208,7 @@ def tests : List TestCase :=
             { fileName := "x.lean", startPos := { line := 4, column := 12 } }
             "msg"
         let formatted := d.format
-        assert (formatted.startsWith "x.lean:4:12: error: L007: msg") "header shape"
+        assertThat (formatted.startsWith "x.lean:4:12: error: L007: msg") "header shape"
     }
   , { name := "LawDecl JSON round-trip produces equal canonical bytes"
     , body := do
@@ -250,7 +250,7 @@ def tests : List TestCase :=
   , { name := "codegenInputPath joins under the canonical directory"
     , body := do
         let path := codegenInputPath "legalkernel.transfer"
-        assert (path.toString.endsWith "legalkernel_transfer.json") "path suffix"
+        assertThat (path.toString.endsWith "legalkernel_transfer.json") "path suffix"
     }
   -- Audit-3 regression: PropertyClaim codec is structurally
   -- invariant.  Pre-fix the encoder tried to parse each `args`
@@ -319,7 +319,7 @@ def tests : List TestCase :=
             -- the diagnostic was vague.
             let schemaParts := msg.splitOn "schema_version"
             let versionParts := msg.splitOn "version"
-            assert (schemaParts.length > 1 || versionParts.length > 1)
+            assertThat (schemaParts.length > 1 || versionParts.length > 1)
               s!"diagnostic should reference schema_version; got: {msg}"
         | .ok _ => throw (IO.userError "expected error on bad schema_version")
     }
@@ -373,7 +373,7 @@ def tests : List TestCase :=
         let content ← IO.FS.readFile path
         match LawDecl.fromJson content with
         | .ok decl =>
-          assert (decl.satisfies.find? (fun c => c.name == "conservative") |>.isNone)
+          assertThat (decl.satisfies.find? (fun c => c.name == "conservative") |>.isNone)
             "mint should NOT claim conservative (mint is non-conservative by design)"
         | .error e => throw (IO.userError s!"sidecar parse failed: {e}")
     }
@@ -383,9 +383,9 @@ def tests : List TestCase :=
         let content ← IO.FS.readFile path
         match LawDecl.fromJson content with
         | .ok decl =>
-          assert (decl.satisfies.find? (fun c => c.name == "conservative") |>.isNone)
+          assertThat (decl.satisfies.find? (fun c => c.name == "conservative") |>.isNone)
             "burn should NOT claim conservative"
-          assert (decl.satisfies.find? (fun c => c.name == "monotonic") |>.isNone)
+          assertThat (decl.satisfies.find? (fun c => c.name == "monotonic") |>.isNone)
             "burn should NOT claim monotonic"
         | .error e => throw (IO.userError s!"sidecar parse failed: {e}")
     }
@@ -395,9 +395,9 @@ def tests : List TestCase :=
         let content ← IO.FS.readFile path
         match LawDecl.fromJson content with
         | .ok decl =>
-          assert (decl.satisfies.find? (fun c => c.name == "conservative") |>.isNone)
+          assertThat (decl.satisfies.find? (fun c => c.name == "conservative") |>.isNone)
             "withdraw should NOT claim conservative"
-          assert (decl.satisfies.find? (fun c => c.name == "monotonic") |>.isNone)
+          assertThat (decl.satisfies.find? (fun c => c.name == "monotonic") |>.isNone)
             "withdraw should NOT claim monotonic"
         | .error e => throw (IO.userError s!"sidecar parse failed: {e}")
     }
@@ -407,7 +407,7 @@ def tests : List TestCase :=
         let content ← IO.FS.readFile path
         match LawDecl.fromJson content with
         | .ok decl =>
-          assert (decl.satisfies.find? (fun c => c.name == "registry_preserving") |>.isNone)
+          assertThat (decl.satisfies.find? (fun c => c.name == "registry_preserving") |>.isNone)
             "replaceKey should NOT claim registry_preserving (mutates registry)"
         | .error e => throw (IO.userError s!"sidecar parse failed: {e}")
     }
@@ -420,7 +420,7 @@ def tests : List TestCase :=
           for prop in ["conservative", "monotonic", "local",
                        "freeze_preserving", "nonce_advances",
                        "registry_preserving"] do
-            assert (decl.satisfies.find? (fun c => c.name == prop) |>.isSome)
+            assertThat (decl.satisfies.find? (fun c => c.name == prop) |>.isSome)
               s!"transfer should claim {prop}"
         | .error e => throw (IO.userError s!"sidecar parse failed: {e}")
     }
@@ -433,11 +433,11 @@ def tests : List TestCase :=
         match LawDecl.fromJson content with
         | .ok decl =>
           let localClaim := decl.satisfies.find? (fun c => c.name == "local")
-          assert localClaim.isSome
+          assertThat localClaim.isSome
             "transfer should have a `local` claim with the unquoted name"
           -- Negative: there should NOT be a claim with the name «local» (with quotes).
           let quoted := decl.satisfies.find? (fun c => c.name == "«local»")
-          assert quoted.isNone
+          assertThat quoted.isNone
             "the French-quote chars must NOT appear in the JSON name"
         | .error e => throw (IO.userError s!"sidecar parse failed: {e}")
     }

@@ -15,11 +15,11 @@
       "**/*.sol"
     ],
     "digest_algorithm": "sha256",
-    "source_digest": "e9876ba4018edbf1a302045b155099e4ce016322ac9c5b41854efbf2bff19661"
+    "source_digest": "7f0802faea05721bae373b455adb5c25bcc8a811bc3b0249167d5bbd644c4bce"
   },
   "summary": {
-    "module_count": 116,
-    "declaration_count": 1787
+    "module_count": 117,
+    "declaration_count": 1789
   },
   "modules": [
     {
@@ -144,7 +144,7 @@
           "line": 15,
           "called": [
             "DeployConfig",
-            "MockBold",
+            "TestBold",
             "_deployAll",
             "_readConfig"
           ]
@@ -166,6 +166,25 @@
           "kind": "function",
           "name": "commitment",
           "line": 13,
+          "called": []
+        }
+      ]
+    },
+    {
+      "module": "TestBold",
+      "path": "solidity/script/TestBold.sol",
+      "declaration_count": 2,
+      "declarations": [
+        {
+          "kind": "contract",
+          "name": "TestBold",
+          "line": 13,
+          "called": []
+        },
+        {
+          "kind": "constructor",
+          "name": "constructor",
+          "line": 16,
           "called": []
         }
       ]
@@ -473,7 +492,7 @@
         {
           "kind": "event",
           "name": "DepositInitiated",
-          "line": 557,
+          "line": 558,
           "called": [
             "receiptHash"
           ]
@@ -481,7 +500,7 @@
         {
           "kind": "function",
           "name": "depositETH",
-          "line": 567,
+          "line": 568,
           "called": [
             "_pay",
             "_refund",
@@ -491,7 +510,7 @@
         {
           "kind": "function",
           "name": "depositERC20",
-          "line": 583,
+          "line": 584,
           "called": [
             "BoldDepositPaused",
             "TransferAmountMismatch",
@@ -505,7 +524,7 @@
         {
           "kind": "function",
           "name": "_pay",
-          "line": 617,
+          "line": 618,
           "called": [
             "ValueTooLow"
           ]
@@ -513,13 +532,13 @@
         {
           "kind": "function",
           "name": "_refund",
-          "line": 625,
+          "line": 626,
           "called": []
         },
         {
           "kind": "function",
           "name": "_recordInInbox",
-          "line": 632,
+          "line": 633,
           "called": [
             "ValueTooLow"
           ]
@@ -527,7 +546,7 @@
         {
           "kind": "function",
           "name": "_lock",
-          "line": 648,
+          "line": 649,
           "called": [
             "LimitReached",
             "limitOf"
@@ -536,7 +555,7 @@
         {
           "kind": "function",
           "name": "_registerDeposit",
-          "line": 661,
+          "line": 662,
           "called": [
             "DepositInitiated",
             "ZeroDeposit",
@@ -548,7 +567,7 @@
         {
           "kind": "event",
           "name": "DepositWithFeeInitiated",
-          "line": 694,
+          "line": 695,
           "called": [
             "receiptHash"
           ]
@@ -556,7 +575,7 @@
         {
           "kind": "function",
           "name": "depositETHWithFee",
-          "line": 712,
+          "line": 713,
           "called": [
             "FeeBpsAboveMax",
             "FeeBpsBelowMin",
@@ -569,7 +588,7 @@
         {
           "kind": "function",
           "name": "_registerDepositWithFee",
-          "line": 752,
+          "line": 753,
           "called": [
             "DepositWithFeeInitiated",
             "_ammSeedSplit",
@@ -581,19 +600,19 @@
         {
           "kind": "function",
           "name": "_ammSeedSplit",
-          "line": 814,
+          "line": 815,
           "called": []
         },
         {
           "kind": "event",
           "name": "WithdrawalRedeemed",
-          "line": 836,
+          "line": 837,
           "called": []
         },
         {
           "kind": "event",
           "name": "WithdrawalSold",
-          "line": 846,
+          "line": 847,
           "called": [
             "record"
           ]
@@ -601,31 +620,31 @@
         {
           "kind": "error",
           "name": "NotOnSale",
-          "line": 850,
-          "called": []
-        },
-        {
-          "kind": "error",
-          "name": "AlreadySold",
           "line": 851,
           "called": []
         },
         {
           "kind": "error",
+          "name": "AlreadySold",
+          "line": 852,
+          "called": []
+        },
+        {
+          "kind": "error",
           "name": "FeeTooHigh",
-          "line": 853,
+          "line": 854,
           "called": []
         },
         {
           "kind": "error",
           "name": "WrongBlock",
-          "line": 856,
+          "line": 857,
           "called": []
         },
         {
           "kind": "struct",
           "name": "PendingWithdrawal",
-          "line": 863,
+          "line": 864,
           "called": [
             "record"
           ]
@@ -633,7 +652,7 @@
         {
           "kind": "function",
           "name": "buyWithdrawal",
-          "line": 886,
+          "line": 887,
           "called": [
             "AlreadyRedeemed",
             "AlreadySold",
@@ -656,7 +675,7 @@
         {
           "kind": "function",
           "name": "highestFee",
-          "line": 918,
+          "line": 919,
           "called": [
             "NotOnSale",
             "PendingWithdrawal",
@@ -666,7 +685,7 @@
         {
           "kind": "function",
           "name": "recordOf",
-          "line": 934,
+          "line": 935,
           "called": [
             "PendingWithdrawal"
           ]
@@ -674,7 +693,7 @@
         {
           "kind": "function",
           "name": "_turnOf",
-          "line": 948,
+          "line": 949,
           "called": [
             "PendingWithdrawal"
           ]
@@ -682,7 +701,7 @@
         {
           "kind": "function",
           "name": "_tokenOf",
-          "line": 953,
+          "line": 954,
           "called": [
             "UnsupportedResource"
           ]
@@ -690,7 +709,7 @@
         {
           "kind": "function",
           "name": "withdrawWithProof",
-          "line": 969,
+          "line": 970,
           "called": [
             "AlreadyRedeemed",
             "InvalidProof",
@@ -707,7 +726,7 @@
         {
           "kind": "function",
           "name": "_release",
-          "line": 996,
+          "line": 997,
           "called": [
             "BridgeAccountingMismatch",
             "_tokenOf"
@@ -716,61 +735,61 @@
         {
           "kind": "function",
           "name": "isRedeemed",
-          "line": 1010,
+          "line": 1011,
           "called": []
         },
         {
           "kind": "struct",
           "name": "Opening",
-          "line": 1029,
+          "line": 1030,
           "called": []
         },
         {
           "kind": "event",
           "name": "ExitPaid",
-          "line": 1036,
+          "line": 1037,
           "called": []
         },
         {
           "kind": "error",
           "name": "ChainIsClosed",
-          "line": 1041,
+          "line": 1042,
           "called": []
         },
         {
           "kind": "error",
           "name": "ChainIsOpen",
-          "line": 1043,
+          "line": 1044,
           "called": []
         },
         {
           "kind": "error",
           "name": "NothingOwed",
-          "line": 1046,
+          "line": 1047,
           "called": []
         },
         {
           "kind": "error",
           "name": "NotTheOwner",
-          "line": 1048,
+          "line": 1049,
           "called": []
         },
         {
           "kind": "error",
           "name": "NoSuchDeposit",
-          "line": 1050,
+          "line": 1051,
           "called": []
         },
         {
           "kind": "error",
           "name": "WrongOpenings",
-          "line": 1052,
+          "line": 1053,
           "called": []
         },
         {
           "kind": "function",
           "name": "exitBalance",
-          "line": 1059,
+          "line": 1060,
           "called": [
             "Opening",
             "_claim",
@@ -780,7 +799,7 @@
         {
           "kind": "function",
           "name": "exitBudget",
-          "line": 1072,
+          "line": 1073,
           "called": [
             "Opening",
             "_claim",
@@ -790,7 +809,7 @@
         {
           "kind": "function",
           "name": "exitOrder",
-          "line": 1088,
+          "line": 1089,
           "called": [
             "NothingOwed",
             "Opening",
@@ -802,7 +821,7 @@
         {
           "kind": "function",
           "name": "exitDeposit",
-          "line": 1109,
+          "line": 1110,
           "called": [
             "NoSuchDeposit",
             "NothingOwed",
@@ -814,7 +833,7 @@
         {
           "kind": "function",
           "name": "_claim",
-          "line": 1126,
+          "line": 1127,
           "called": [
             "ChainIsOpen",
             "NotTheOwner",
@@ -827,7 +846,7 @@
         {
           "kind": "function",
           "name": "_open",
-          "line": 1155,
+          "line": 1156,
           "called": [
             "InvalidProof",
             "Opening",
@@ -837,7 +856,7 @@
         {
           "kind": "function",
           "name": "_payExit",
-          "line": 1168,
+          "line": 1169,
           "called": [
             "ExitPaid",
             "NothingOwed",
@@ -847,13 +866,13 @@
         {
           "kind": "event",
           "name": "BoldCircuitClosed",
-          "line": 1181,
+          "line": 1182,
           "called": []
         },
         {
           "kind": "function",
           "name": "closeBoldCircuitIfAnyLiquityBranchShutdown",
-          "line": 1191,
+          "line": 1192,
           "called": [
             "BoldCircuitClosed",
             "LiquityV2ReadFailed",
@@ -864,13 +883,13 @@
         {
           "kind": "function",
           "name": "_readLiquityShutdownTime",
-          "line": 1215,
+          "line": 1216,
           "called": []
         },
         {
           "kind": "receive",
           "name": "receive",
-          "line": 1245,
+          "line": 1249,
           "called": []
         }
       ]
@@ -1481,7 +1500,7 @@
         {
           "kind": "function",
           "name": "_inTime",
-          "line": 570,
+          "line": 572,
           "called": [
             "Claim"
           ]
@@ -1489,7 +1508,7 @@
         {
           "kind": "function",
           "name": "_countPaid",
-          "line": 574,
+          "line": 576,
           "called": [
             "Claim",
             "Pay",
@@ -1500,7 +1519,7 @@
         {
           "kind": "function",
           "name": "_settle",
-          "line": 587,
+          "line": 589,
           "called": [
             "PeriodSettled",
             "Settled",
@@ -1512,7 +1531,7 @@
         {
           "kind": "function",
           "name": "_record",
-          "line": 593,
+          "line": 595,
           "called": [
             "NoRecord",
             "Settled",
@@ -1523,7 +1542,7 @@
         {
           "kind": "function",
           "name": "_rootBefore",
-          "line": 599,
+          "line": 601,
           "called": [
             "_record"
           ]
@@ -1531,13 +1550,13 @@
         {
           "kind": "function",
           "name": "_segments",
-          "line": 604,
+          "line": 606,
           "called": []
         },
         {
           "kind": "function",
           "name": "_place",
-          "line": 609,
+          "line": 611,
           "called": [
             "NoSuchSegment",
             "Segment",
@@ -1547,7 +1566,7 @@
         {
           "kind": "function",
           "name": "_rootBeforeSegment",
-          "line": 617,
+          "line": 619,
           "called": [
             "Claim",
             "Segment",
@@ -1558,7 +1577,7 @@
         {
           "kind": "function",
           "name": "_rootAfter",
-          "line": 632,
+          "line": 634,
           "called": []
         }
       ]
@@ -1816,7 +1835,7 @@
         {
           "kind": "constructor",
           "name": "constructor",
-          "line": 255,
+          "line": 257,
           "called": [
             "CHAIN",
             "IKnomosisClaimChain",
@@ -1827,7 +1846,7 @@
         {
           "kind": "function",
           "name": "post",
-          "line": 269,
+          "line": 271,
           "called": [
             "AlreadyPosted",
             "NotHolder",
@@ -1852,7 +1871,7 @@
         {
           "kind": "function",
           "name": "enqueue",
-          "line": 318,
+          "line": 320,
           "called": [
             "Entry",
             "FeeTooLow",
@@ -1868,7 +1887,7 @@
         {
           "kind": "function",
           "name": "relay",
-          "line": 341,
+          "line": 344,
           "called": [
             "FeeTooLow",
             "NoPlace",
@@ -1886,7 +1905,7 @@
         {
           "kind": "function",
           "name": "deposit",
-          "line": 360,
+          "line": 364,
           "called": [
             "Deposit",
             "Deposited",
@@ -1902,7 +1921,7 @@
         {
           "kind": "function",
           "name": "quote",
-          "line": 382,
+          "line": 389,
           "called": [
             "_placeFor"
           ]
@@ -1910,7 +1929,7 @@
         {
           "kind": "function",
           "name": "relayQuote",
-          "line": 391,
+          "line": 398,
           "called": [
             "_placeFor",
             "_roundUp"
@@ -1919,7 +1938,7 @@
         {
           "kind": "function",
           "name": "depositFee",
-          "line": 400,
+          "line": 407,
           "called": [
             "_placeFor"
           ]
@@ -1927,7 +1946,7 @@
         {
           "kind": "function",
           "name": "hasDeposit",
-          "line": 405,
+          "line": 412,
           "called": [
             "Deposit",
             "Entry",
@@ -1938,13 +1957,13 @@
         {
           "kind": "function",
           "name": "accountOf",
-          "line": 417,
+          "line": 424,
           "called": []
         },
         {
           "kind": "function",
           "name": "draw",
-          "line": 422,
+          "line": 429,
           "called": [
             "NothingToDraw",
             "_draw",
@@ -1954,7 +1973,7 @@
         {
           "kind": "function",
           "name": "repost",
-          "line": 440,
+          "line": 447,
           "called": [
             "NotNeeded",
             "Period",
@@ -1978,7 +1997,7 @@
         {
           "kind": "function",
           "name": "batch",
-          "line": 503,
+          "line": 510,
           "called": [
             "Batch",
             "NoSuchSlot",
@@ -2002,7 +2021,7 @@
         {
           "kind": "function",
           "name": "slots",
-          "line": 542,
+          "line": 551,
           "called": [
             "_entriesEnd",
             "_slotsOf",
@@ -2012,7 +2031,7 @@
         {
           "kind": "function",
           "name": "hasBatch",
-          "line": 547,
+          "line": 556,
           "called": [
             "_period"
           ]
@@ -2020,7 +2039,7 @@
         {
           "kind": "function",
           "name": "reposted",
-          "line": 552,
+          "line": 561,
           "called": [
             "_period"
           ]
@@ -2028,7 +2047,7 @@
         {
           "kind": "function",
           "name": "drawOf",
-          "line": 558,
+          "line": 567,
           "called": [
             "_period",
             "draw"
@@ -2037,13 +2056,13 @@
         {
           "kind": "function",
           "name": "pot",
-          "line": 563,
+          "line": 572,
           "called": []
         },
         {
           "kind": "function",
           "name": "payFromPot",
-          "line": 570,
+          "line": 581,
           "called": [
             "CHAIN",
             "NotTheChain",
@@ -2053,7 +2072,7 @@
         {
           "kind": "function",
           "name": "_now",
-          "line": 582,
+          "line": 593,
           "called": [
             "START"
           ]
@@ -2061,19 +2080,19 @@
         {
           "kind": "function",
           "name": "_lap",
-          "line": 586,
+          "line": 597,
           "called": []
         },
         {
           "kind": "function",
           "name": "_place",
-          "line": 591,
+          "line": 602,
           "called": []
         },
         {
           "kind": "function",
           "name": "_placeFor",
-          "line": 598,
+          "line": 609,
           "called": [
             "ChainIsClosed",
             "Lane",
@@ -2086,7 +2105,7 @@
         {
           "kind": "function",
           "name": "_record",
-          "line": 634,
+          "line": 645,
           "called": [
             "Lane",
             "Taken",
@@ -2102,7 +2121,7 @@
         {
           "kind": "function",
           "name": "_entryPlace",
-          "line": 664,
+          "line": 675,
           "called": [
             "Lane",
             "_place"
@@ -2111,7 +2130,7 @@
         {
           "kind": "function",
           "name": "_giveBack",
-          "line": 672,
+          "line": 683,
           "called": [
             "TransferFailed"
           ]
@@ -2119,7 +2138,7 @@
         {
           "kind": "function",
           "name": "_accountFor",
-          "line": 680,
+          "line": 691,
           "called": [
             "AccountGiven"
           ]
@@ -2127,7 +2146,7 @@
         {
           "kind": "function",
           "name": "_credit",
-          "line": 691,
+          "line": 702,
           "called": [
             "Deposit",
             "_short"
@@ -2136,13 +2155,13 @@
         {
           "kind": "function",
           "name": "_short",
-          "line": 712,
+          "line": 723,
           "called": []
         },
         {
           "kind": "function",
           "name": "_takenIn",
-          "line": 727,
+          "line": 738,
           "called": [
             "Gone",
             "Taken",
@@ -2152,13 +2171,13 @@
         {
           "kind": "function",
           "name": "_roundUp",
-          "line": 734,
+          "line": 745,
           "called": []
         },
         {
           "kind": "function",
           "name": "_entriesEnd",
-          "line": 739,
+          "line": 750,
           "called": [
             "Taken",
             "_roundUp",
@@ -2168,7 +2187,7 @@
         {
           "kind": "function",
           "name": "_entry",
-          "line": 746,
+          "line": 757,
           "called": [
             "Batch",
             "Entry",
@@ -2183,7 +2202,7 @@
         {
           "kind": "function",
           "name": "_relay",
-          "line": 768,
+          "line": 779,
           "called": [
             "Batch",
             "Relay",
@@ -2197,7 +2216,7 @@
         {
           "kind": "function",
           "name": "_isRelay",
-          "line": 787,
+          "line": 798,
           "called": [
             "Relay",
             "_entryPlace"
@@ -2206,7 +2225,7 @@
         {
           "kind": "function",
           "name": "_noBlob",
-          "line": 793,
+          "line": 804,
           "called": [
             "Batch"
           ]
@@ -2214,7 +2233,7 @@
         {
           "kind": "function",
           "name": "_mark",
-          "line": 802,
+          "line": 813,
           "called": [
             "Period",
             "_keep"
@@ -2223,7 +2242,7 @@
         {
           "kind": "function",
           "name": "_hash",
-          "line": 809,
+          "line": 820,
           "called": [
             "Posting",
             "_hashOf"
@@ -2232,19 +2251,19 @@
         {
           "kind": "function",
           "name": "_hashOf",
-          "line": 813,
+          "line": 824,
           "called": []
         },
         {
           "kind": "function",
           "name": "_slotsOf",
-          "line": 817,
+          "line": 828,
           "called": []
         },
         {
           "kind": "function",
           "name": "_word",
-          "line": 822,
+          "line": 833,
           "called": [
             "Gone",
             "_hashOf",
@@ -2255,7 +2274,7 @@
         {
           "kind": "function",
           "name": "_period",
-          "line": 831,
+          "line": 842,
           "called": [
             "Gone",
             "Period"
@@ -2264,7 +2283,7 @@
         {
           "kind": "function",
           "name": "_keep",
-          "line": 838,
+          "line": 849,
           "called": [
             "Period"
           ]
@@ -2272,7 +2291,7 @@
         {
           "kind": "function",
           "name": "_draw",
-          "line": 844,
+          "line": 855,
           "called": [
             "Drawn",
             "Period",
@@ -2772,7 +2791,7 @@
         {
           "kind": "function",
           "name": "laws",
-          "line": 95,
+          "line": 97,
           "called": [
             "KnomosisStepLaws"
           ]
@@ -2780,19 +2799,19 @@
         {
           "kind": "function",
           "name": "assertConsistent",
-          "line": 112,
+          "line": 114,
           "called": []
         },
         {
           "kind": "function",
           "name": "widestFrontier",
-          "line": 139,
+          "line": 141,
           "called": []
         },
         {
           "kind": "function",
           "name": "executeStepToRootMulti",
-          "line": 199,
+          "line": 201,
           "called": [
             "LedgerAction",
             "PreRootMismatch",
@@ -2805,7 +2824,7 @@
         {
           "kind": "function",
           "name": "_frontier",
-          "line": 239,
+          "line": 241,
           "called": [
             "LedgerAction",
             "read"
@@ -2814,13 +2833,13 @@
         {
           "kind": "function",
           "name": "_firstIndex",
-          "line": 256,
+          "line": 258,
           "called": []
         },
         {
           "kind": "function",
           "name": "_frontierSize",
-          "line": 268,
+          "line": 270,
           "called": [
             "_firstIndex"
           ]
@@ -2828,7 +2847,7 @@
         {
           "kind": "function",
           "name": "_requireFrontier",
-          "line": 285,
+          "line": 287,
           "called": [
             "FrontierLengthMismatch",
             "_frontierSize"
@@ -2837,7 +2856,7 @@
         {
           "kind": "function",
           "name": "_leaves",
-          "line": 302,
+          "line": 304,
           "called": [
             "LedgerAction",
             "_deriveValueMulti",
@@ -2848,7 +2867,7 @@
         {
           "kind": "function",
           "name": "_deriveValueMulti",
-          "line": 335,
+          "line": 337,
           "called": [
             "LedgerAction",
             "WriteSetMismatch",
@@ -2859,7 +2878,7 @@
         {
           "kind": "function",
           "name": "_deriveConsumed",
-          "line": 401,
+          "line": 405,
           "called": []
         }
       ]
@@ -2980,13 +2999,13 @@
         {
           "kind": "function",
           "name": "depositFee",
-          "line": 47,
+          "line": 48,
           "called": []
         },
         {
           "kind": "function",
           "name": "deposit",
-          "line": 57,
+          "line": 58,
           "called": []
         }
       ]
@@ -3527,13 +3546,13 @@
         {
           "kind": "function",
           "name": "_twiddles",
-          "line": 159,
+          "line": 161,
           "called": []
         },
         {
           "kind": "function",
           "name": "_setTerm",
-          "line": 168,
+          "line": 170,
           "called": [
             "point"
           ]
@@ -3541,13 +3560,13 @@
         {
           "kind": "function",
           "name": "_setSetupTerms",
-          "line": 181,
+          "line": 183,
           "called": []
         },
         {
           "kind": "function",
           "name": "_pairingHolds",
-          "line": 196,
+          "line": 198,
           "called": []
         }
       ]
@@ -4107,7 +4126,7 @@
         {
           "kind": "function",
           "name": "_put",
-          "line": 270,
+          "line": 272,
           "called": [
             "record"
           ]
@@ -4115,7 +4134,7 @@
         {
           "kind": "function",
           "name": "_copy",
-          "line": 279,
+          "line": 281,
           "called": [
             "record"
           ]
@@ -4123,7 +4142,7 @@
         {
           "kind": "function",
           "name": "_startsWith",
-          "line": 286,
+          "line": 288,
           "called": [
             "record"
           ]
@@ -4353,7 +4372,7 @@
         {
           "kind": "function",
           "name": "readAction",
-          "line": 98,
+          "line": 100,
           "called": [
             "Cursor",
             "_action"
@@ -4362,7 +4381,7 @@
         {
           "kind": "function",
           "name": "_limits",
-          "line": 115,
+          "line": 117,
           "called": [
             "Cursor",
             "Limits",
@@ -4373,7 +4392,7 @@
         {
           "kind": "function",
           "name": "_action",
-          "line": 124,
+          "line": 128,
           "called": [
             "Cursor",
             "_byte",
@@ -4385,7 +4404,7 @@
         {
           "kind": "function",
           "name": "_claim",
-          "line": 134,
+          "line": 139,
           "called": [
             "Cursor",
             "slots"
@@ -4394,7 +4413,7 @@
         {
           "kind": "function",
           "name": "_layout",
-          "line": 170,
+          "line": 175,
           "called": [
             "Cursor"
           ]
@@ -4402,7 +4421,7 @@
         {
           "kind": "function",
           "name": "_keySize",
-          "line": 189,
+          "line": 194,
           "called": [
             "Cursor",
             "_byte"
@@ -4411,7 +4430,7 @@
         {
           "kind": "function",
           "name": "_plain",
-          "line": 199,
+          "line": 204,
           "called": [
             "Cursor",
             "_keySize",
@@ -4423,7 +4442,7 @@
         {
           "kind": "function",
           "name": "_policy",
-          "line": 246,
+          "line": 251,
           "called": [
             "Cursor",
             "_amount",
@@ -4434,7 +4453,7 @@
         {
           "kind": "function",
           "name": "_room",
-          "line": 269,
+          "line": 274,
           "called": [
             "Cursor",
             "_copy",
@@ -4445,7 +4464,7 @@
         {
           "kind": "function",
           "name": "_items",
-          "line": 283,
+          "line": 289,
           "called": [
             "Cursor",
             "_amount",
@@ -4456,7 +4475,7 @@
         {
           "kind": "function",
           "name": "_skip",
-          "line": 303,
+          "line": 309,
           "called": [
             "Cursor"
           ]
@@ -4464,7 +4483,7 @@
         {
           "kind": "function",
           "name": "_byte",
-          "line": 309,
+          "line": 315,
           "called": [
             "Cursor",
             "_skip",
@@ -4474,7 +4493,7 @@
         {
           "kind": "function",
           "name": "_short",
-          "line": 316,
+          "line": 322,
           "called": [
             "Cursor",
             "_byte",
@@ -4486,7 +4505,7 @@
         {
           "kind": "function",
           "name": "_item",
-          "line": 329,
+          "line": 335,
           "called": [
             "Cursor",
             "_byte",
@@ -4498,7 +4517,7 @@
         {
           "kind": "function",
           "name": "_amount",
-          "line": 336,
+          "line": 342,
           "called": [
             "Cursor",
             "_byte",
@@ -4508,19 +4527,19 @@
         {
           "kind": "function",
           "name": "_word",
-          "line": 342,
+          "line": 348,
           "called": []
         },
         {
           "kind": "function",
           "name": "_copy",
-          "line": 349,
+          "line": 355,
           "called": []
         },
         {
           "kind": "function",
           "name": "_zeros",
-          "line": 359,
+          "line": 365,
           "called": [
             "_word"
           ]
@@ -4528,7 +4547,7 @@
         {
           "kind": "function",
           "name": "_reverse",
-          "line": 369,
+          "line": 375,
           "called": []
         }
       ]
@@ -4801,13 +4820,13 @@
         {
           "kind": "function",
           "name": "planBalances",
-          "line": 164,
+          "line": 166,
           "called": []
         },
         {
           "kind": "function",
           "name": "planBalances3",
-          "line": 254,
+          "line": 259,
           "called": [
             "planBalances"
           ]
@@ -4815,19 +4834,19 @@
         {
           "kind": "function",
           "name": "_writesFit",
-          "line": 292,
+          "line": 298,
           "called": []
         },
         {
           "kind": "function",
           "name": "_creditsFit",
-          "line": 318,
+          "line": 324,
           "called": []
         },
         {
           "kind": "function",
           "name": "_balancePreAt",
-          "line": 338,
+          "line": 344,
           "called": []
         }
       ]
@@ -4886,13 +4905,13 @@
         {
           "kind": "function",
           "name": "isCounter",
-          "line": 142,
+          "line": 144,
           "called": []
         },
         {
           "kind": "function",
           "name": "decodeAmount",
-          "line": 157,
+          "line": 159,
           "called": [
             "MalformedCellValue",
             "_readLittleEndian"
@@ -4901,13 +4920,13 @@
         {
           "kind": "function",
           "name": "readFieldUint",
-          "line": 176,
+          "line": 178,
           "called": []
         },
         {
           "kind": "function",
           "name": "deriveCounterCellValue",
-          "line": 194,
+          "line": 196,
           "called": [
             "decodeCounter"
           ]
@@ -4915,7 +4934,7 @@
         {
           "kind": "struct",
           "name": "BudgetMoves",
-          "line": 205,
+          "line": 207,
           "called": [
             "pay"
           ]
@@ -4923,7 +4942,7 @@
         {
           "kind": "function",
           "name": "canPay",
-          "line": 221,
+          "line": 223,
           "called": [
             "BudgetMoves",
             "decodeCounter"
@@ -4932,7 +4951,7 @@
         {
           "kind": "function",
           "name": "deriveBudgetCellValue",
-          "line": 238,
+          "line": 240,
           "called": [
             "BudgetMoves",
             "canPay",
@@ -4943,13 +4962,13 @@
         {
           "kind": "function",
           "name": "creditFits",
-          "line": 295,
+          "line": 297,
           "called": []
         },
         {
           "kind": "function",
           "name": "deriveTransferBalances",
-          "line": 303,
+          "line": 305,
           "called": [
             "creditFits"
           ]
@@ -4957,7 +4976,7 @@
         {
           "kind": "function",
           "name": "deriveCreditBalance",
-          "line": 328,
+          "line": 330,
           "called": [
             "creditFits"
           ]
@@ -4965,13 +4984,13 @@
         {
           "kind": "function",
           "name": "deriveDebitBalance",
-          "line": 338,
+          "line": 340,
           "called": []
         },
         {
           "kind": "function",
           "name": "deriveDepositBalance",
-          "line": 356,
+          "line": 358,
           "called": [
             "creditFits"
           ]
@@ -4979,7 +4998,7 @@
         {
           "kind": "function",
           "name": "deriveDepositWithFeeBalances",
-          "line": 390,
+          "line": 392,
           "called": [
             "creditFits"
           ]
@@ -4987,7 +5006,7 @@
         {
           "kind": "function",
           "name": "deriveDeclaredPolicyCellValue",
-          "line": 452,
+          "line": 454,
           "called": [
             "actionFields"
           ]
@@ -4995,7 +5014,7 @@
         {
           "kind": "function",
           "name": "deriveRegistryFromFields",
-          "line": 467,
+          "line": 469,
           "called": [
             "actionFields"
           ]
@@ -5003,37 +5022,37 @@
         {
           "kind": "function",
           "name": "deriveRevokedPolicyCellValue",
-          "line": 483,
+          "line": 485,
           "called": []
         },
         {
           "kind": "function",
           "name": "deriveConsumedCellValue",
-          "line": 494,
+          "line": 496,
           "called": []
         },
         {
           "kind": "function",
           "name": "derivePendingCellValue",
-          "line": 514,
+          "line": 516,
           "called": []
         },
         {
           "kind": "struct",
           "name": "Cell",
-          "line": 537,
+          "line": 539,
           "called": []
         },
         {
           "kind": "error",
           "name": "FrontierMissingCell",
-          "line": 546,
+          "line": 548,
           "called": []
         },
         {
           "kind": "function",
           "name": "findOpened",
-          "line": 550,
+          "line": 552,
           "called": [
             "OpenedCell"
           ]
@@ -5041,7 +5060,7 @@
         {
           "kind": "function",
           "name": "openedValue",
-          "line": 570,
+          "line": 572,
           "called": [
             "FrontierMissingCell",
             "OpenedCell",
@@ -5051,7 +5070,7 @@
         {
           "kind": "function",
           "name": "openedNextWdId",
-          "line": 583,
+          "line": 585,
           "called": [
             "OpenedCell",
             "decodeCounter"
@@ -5060,31 +5079,31 @@
         {
           "kind": "error",
           "name": "ActionNotAdjudicable",
-          "line": 600,
+          "line": 602,
           "called": []
         },
         {
           "kind": "function",
           "name": "isAdjudicable",
-          "line": 623,
+          "line": 625,
           "called": []
         },
         {
           "kind": "error",
           "name": "ActionFieldsTooShort",
-          "line": 628,
+          "line": 630,
           "called": []
         },
         {
           "kind": "function",
           "name": "_fieldUint64",
-          "line": 634,
+          "line": 636,
           "called": []
         },
         {
           "kind": "function",
           "name": "_appendUniform",
-          "line": 650,
+          "line": 652,
           "called": [
             "Cell"
           ]
@@ -5092,7 +5111,7 @@
         {
           "kind": "function",
           "name": "deriveWriteSet",
-          "line": 678,
+          "line": 680,
           "called": [
             "ActionNotAdjudicable",
             "Cell",
@@ -5109,7 +5128,7 @@
         {
           "kind": "function",
           "name": "deriveReadSet",
-          "line": 795,
+          "line": 797,
           "called": [
             "Cell",
             "_fieldUint64",
@@ -5120,13 +5139,13 @@
         {
           "kind": "function",
           "name": "_paidIn",
-          "line": 826,
+          "line": 828,
           "called": []
         },
         {
           "kind": "function",
           "name": "_roomWrites",
-          "line": 834,
+          "line": 836,
           "called": [
             "Cell",
             "_appendUniform",
@@ -5137,19 +5156,19 @@
         {
           "kind": "function",
           "name": "isPayout",
-          "line": 886,
+          "line": 888,
           "called": []
         },
         {
           "kind": "function",
           "name": "payout",
-          "line": 897,
+          "line": 899,
           "called": []
         },
         {
           "kind": "function",
           "name": "_need",
-          "line": 909,
+          "line": 911,
           "called": [
             "ActionFieldsTooShort"
           ]
@@ -5157,7 +5176,7 @@
         {
           "kind": "function",
           "name": "canonicalAbsentValue",
-          "line": 940,
+          "line": 942,
           "called": [
             "ActionNotAdjudicable"
           ]
@@ -5165,7 +5184,7 @@
         {
           "kind": "function",
           "name": "isCanonicallyAbsent",
-          "line": 964,
+          "line": 966,
           "called": [
             "canonicalAbsentValue"
           ]
@@ -5173,13 +5192,13 @@
         {
           "kind": "function",
           "name": "cellKey",
-          "line": 987,
+          "line": 989,
           "called": []
         },
         {
           "kind": "function",
           "name": "cellLeaf",
-          "line": 998,
+          "line": 1000,
           "called": [
             "isCanonicallyAbsent"
           ]
@@ -5518,7 +5537,7 @@
         {
           "kind": "function",
           "name": "test_gas_seedingOverhead",
-          "line": 203,
+          "line": 209,
           "called": [
             "_deploy",
             "_warmDepositGas"
@@ -5527,7 +5546,7 @@
         {
           "kind": "function",
           "name": "_warmDepositGas",
-          "line": 217,
+          "line": 223,
           "called": [
             "KnomosisBridge"
           ]
@@ -5535,7 +5554,7 @@
         {
           "kind": "function",
           "name": "testFuzz_seed_conservation",
-          "line": 232,
+          "line": 238,
           "called": [
             "_deploy",
             "_depositAndCheck"
@@ -8647,7 +8666,7 @@
         {
           "kind": "function",
           "name": "_deployBridge",
-          "line": 139,
+          "line": 142,
           "called": [
             "KnomosisBridge",
             "boldArgs"
@@ -11281,7 +11300,7 @@
         {
           "kind": "function",
           "name": "test_a_refuter_gets_its_gas_back",
-          "line": 373,
+          "line": 374,
           "called": [
             "_false",
             "_open",
@@ -11293,7 +11312,7 @@
         {
           "kind": "function",
           "name": "test_a_refund_is_at_most_the_bond",
-          "line": 388,
+          "line": 386,
           "called": [
             "_false",
             "_lock",
@@ -11305,7 +11324,7 @@
         {
           "kind": "function",
           "name": "test_a_false_root_is_refuted_from_the_segment_before",
-          "line": 401,
+          "line": 399,
           "called": [
             "_false",
             "_open",
@@ -11316,7 +11335,7 @@
         {
           "kind": "function",
           "name": "test_a_false_root_is_refuted_from_the_turn_before",
-          "line": 409,
+          "line": 407,
           "called": [
             "_false",
             "_open",
@@ -11327,7 +11346,7 @@
         {
           "kind": "function",
           "name": "test_what_is_no_root_is_false",
-          "line": 418,
+          "line": 416,
           "called": [
             "_false",
             "_open",
@@ -11338,7 +11357,7 @@
         {
           "kind": "function",
           "name": "test_a_claim_without_a_blob_for_a_root_is_false",
-          "line": 426,
+          "line": 424,
           "called": [
             "_claim",
             "_closes",
@@ -11354,7 +11373,7 @@
         {
           "kind": "function",
           "name": "test_an_opening_of_something_else_is_refused",
-          "line": 444,
+          "line": 442,
           "called": [
             "_claimed",
             "_expect",
@@ -11366,7 +11385,7 @@
         {
           "kind": "function",
           "name": "test_one_refutation_removes_every_claim_of_the_bond",
-          "line": 454,
+          "line": 452,
           "called": [
             "_claim",
             "_closes",
@@ -11383,7 +11402,7 @@
         {
           "kind": "function",
           "name": "test_a_settled_period_is_not_refuted",
-          "line": 466,
+          "line": 464,
           "called": [
             "_expect",
             "_false",
@@ -11397,7 +11416,7 @@
         {
           "kind": "function",
           "name": "_rivals",
-          "line": 477,
+          "line": 475,
           "called": [
             "_claim",
             "_claimed",
@@ -11409,7 +11428,7 @@
         {
           "kind": "function",
           "name": "test_a_claim_waits_for_its_rival_to_go",
-          "line": 488,
+          "line": 486,
           "called": [
             "_dead",
             "_expect",
@@ -11422,7 +11441,7 @@
         {
           "kind": "function",
           "name": "test_rivals_are_struck_off_ahead_of_settlement",
-          "line": 520,
+          "line": 518,
           "called": [
             "_dead",
             "_goto",
@@ -11434,7 +11453,7 @@
         {
           "kind": "function",
           "name": "test_rivals_have_one_start_and_different_roots",
-          "line": 532,
+          "line": 530,
           "called": [
             "_expect",
             "_join",
@@ -11447,7 +11466,7 @@
         {
           "kind": "function",
           "name": "test_two_missing_roots_do_not_differ",
-          "line": 548,
+          "line": 546,
           "called": [
             "_claim",
             "_closes",
@@ -11461,7 +11480,7 @@
         {
           "kind": "function",
           "name": "test_a_rival_shown_in_the_last_day_does_not_count",
-          "line": 560,
+          "line": 558,
           "called": [
             "_expect",
             "_goto",
@@ -11473,7 +11492,7 @@
         {
           "kind": "function",
           "name": "test_a_false_start_burns_when_the_marker_comes",
-          "line": 573,
+          "line": 571,
           "called": [
             "_claim",
             "_closes",
@@ -11487,7 +11506,7 @@
         {
           "kind": "function",
           "name": "test_a_false_start_neither_settles_nor_hides_a_true_one",
-          "line": 585,
+          "line": 583,
           "called": [
             "_claim",
             "_claimed",
@@ -11501,7 +11520,7 @@
         {
           "kind": "function",
           "name": "test_a_claim_unlike_the_settled_one_burns",
-          "line": 598,
+          "line": 596,
           "called": [
             "_expect",
             "_goto",
@@ -11513,7 +11532,7 @@
         {
           "kind": "function",
           "name": "test_periods_settle_in_order",
-          "line": 622,
+          "line": 620,
           "called": [
             "_claim",
             "_closes",
@@ -11529,7 +11548,7 @@
         {
           "kind": "function",
           "name": "test_an_empty_period_settles_by_itself",
-          "line": 640,
+          "line": 638,
           "called": [
             "_closes",
             "_expect",
@@ -11540,7 +11559,7 @@
         {
           "kind": "function",
           "name": "test_a_claim_without_an_end_does_not_settle",
-          "line": 652,
+          "line": 650,
           "called": [
             "_claim",
             "_closes",
@@ -11553,7 +11572,7 @@
         {
           "kind": "function",
           "name": "test_a_stuck_chain_closes_after_a_month_and_a_day",
-          "line": 664,
+          "line": 662,
           "called": [
             "_claimed",
             "_endOpening",
@@ -11566,7 +11585,7 @@
         {
           "kind": "function",
           "name": "test_after_the_end_false_claims_burn_for_a_day_and_then_bonds_are_free",
-          "line": 696,
+          "line": 694,
           "called": [
             "_claim",
             "_claimed",
@@ -11583,7 +11602,7 @@
         {
           "kind": "function",
           "name": "test_an_idle_chain_does_not_close",
-          "line": 717,
+          "line": 715,
           "called": [
             "_expect",
             "_goto"
@@ -11592,7 +11611,7 @@
         {
           "kind": "function",
           "name": "test_a_turn_is_paused_by_the_period_nine_days_before_it_opens",
-          "line": 725,
+          "line": 723,
           "called": [
             "_goto"
           ]
@@ -12053,7 +12072,7 @@
         {
           "kind": "function",
           "name": "test_no_blobs_while_the_oldest_period_is_too_old",
-          "line": 248,
+          "line": 250,
           "called": [
             "_blobs",
             "_drawFor",
@@ -12065,7 +12084,7 @@
         {
           "kind": "function",
           "name": "_threePostings",
-          "line": 267,
+          "line": 269,
           "called": [
             "_drawFor",
             "_post"
@@ -12074,19 +12093,19 @@
         {
           "kind": "function",
           "name": "_some",
-          "line": 280,
+          "line": 282,
           "called": []
         },
         {
           "kind": "function",
           "name": "_shown",
-          "line": 291,
+          "line": 293,
           "called": []
         },
         {
           "kind": "function",
           "name": "test_posting_a_period_again_at_once",
-          "line": 304,
+          "line": 306,
           "called": [
             "_goto",
             "_shown",
@@ -12096,7 +12115,7 @@
         {
           "kind": "function",
           "name": "test_posting_a_period_again_in_pieces",
-          "line": 317,
+          "line": 319,
           "called": [
             "_goto",
             "_shown",
@@ -12107,7 +12126,7 @@
         {
           "kind": "function",
           "name": "test_posting_again_takes_the_same_blobs_in_order",
-          "line": 345,
+          "line": 347,
           "called": [
             "_goto",
             "_shown",
@@ -12118,7 +12137,7 @@
         {
           "kind": "function",
           "name": "test_a_settled_period_needs_no_blobs",
-          "line": 367,
+          "line": 369,
           "called": [
             "_claimAndSettle",
             "_shown",
@@ -13349,7 +13368,7 @@
         {
           "kind": "function",
           "name": "test_an_accuser_gets_its_gas_back",
-          "line": 281,
+          "line": 282,
           "called": [
             "_aliceAlone",
             "_assertRefunded",
@@ -13362,7 +13381,7 @@
         {
           "kind": "function",
           "name": "_assertRefunded",
-          "line": 296,
+          "line": 297,
           "called": [
             "_signed",
             "assertRefunded",
@@ -13372,7 +13391,7 @@
         {
           "kind": "function",
           "name": "slashAgain",
-          "line": 312,
+          "line": 310,
           "called": [
             "_slash"
           ]
@@ -13380,7 +13399,7 @@
         {
           "kind": "function",
           "name": "test_a_posting_that_ends_before_it_breaks_a_promise",
-          "line": 316,
+          "line": 314,
           "called": [
             "_aliceAlone",
             "_assertBroken",
@@ -13392,7 +13411,7 @@
         {
           "kind": "function",
           "name": "test_silence_breaks_a_promise",
-          "line": 323,
+          "line": 321,
           "called": [
             "_aliceAlone",
             "_assertBroken",
@@ -13403,7 +13422,7 @@
         {
           "kind": "function",
           "name": "test_the_slot_of_an_entry_breaks_a_promise",
-          "line": 329,
+          "line": 327,
           "called": [
             "_aliceAlone",
             "_assertBroken",
@@ -13416,7 +13435,7 @@
         {
           "kind": "function",
           "name": "test_what_no_turn_can_hold_breaks_a_promise",
-          "line": 343,
+          "line": 341,
           "called": [
             "_aliceAlone",
             "_assertBroken",
@@ -13428,7 +13447,7 @@
         {
           "kind": "function",
           "name": "test_a_turn_can_still_keep_its_promise_until_it_closes",
-          "line": 358,
+          "line": 356,
           "called": [
             "_aliceAlone",
             "_closed",
@@ -13439,7 +13458,7 @@
         {
           "kind": "function",
           "name": "test_a_reorganised_opening_block_ends_a_promise",
-          "line": 367,
+          "line": 365,
           "called": [
             "_aliceAlone",
             "_closed",
@@ -13450,12 +13469,13 @@
         {
           "kind": "function",
           "name": "test_a_broken_promise_can_be_shown_for_8191_blocks",
-          "line": 375,
+          "line": 373,
           "called": [
             "_aliceAlone",
             "_assertBroken",
             "_closed",
             "_goto",
+            "_opened",
             "_promise"
           ]
         },
@@ -14329,25 +14349,25 @@
         {
           "kind": "function",
           "name": "_selector",
-          "line": 91,
+          "line": 92,
           "called": []
         },
         {
           "kind": "function",
           "name": "test_theFeeRisesForAnHourAndFallsToNothing",
-          "line": 95,
+          "line": 96,
           "called": []
         },
         {
           "kind": "function",
           "name": "test_theFeeIsNeverMoreThanTheAmount",
-          "line": 119,
+          "line": 120,
           "called": []
         },
         {
           "kind": "function",
           "name": "test_theBuyerPaysNowAndIsPaidLater",
-          "line": 130,
+          "line": 131,
           "called": [
             "_buy",
             "_selector"
@@ -14356,7 +14376,7 @@
         {
           "kind": "function",
           "name": "test_aTokenChangesHandsTheSameWay",
-          "line": 147,
+          "line": 148,
           "called": [
             "_buy",
             "_mintApprove",
@@ -14368,7 +14388,7 @@
         {
           "kind": "function",
           "name": "test_refusesWhatDoesNotFit",
-          "line": 163,
+          "line": 164,
           "called": [
             "_buy",
             "_pend",
@@ -14378,13 +14398,13 @@
         {
           "kind": "function",
           "name": "test_namesABlockOfThisChain",
-          "line": 185,
+          "line": 186,
           "called": []
         },
         {
           "kind": "function",
           "name": "test_aSaleOfWhatNeverHappenedCostsOnlyItsBuyer",
-          "line": 203,
+          "line": 204,
           "called": [
             "_buy"
           ]
@@ -14392,7 +14412,7 @@
         {
           "kind": "function",
           "name": "test_aRecipientThatRunsCodeGainsNothing",
-          "line": 223,
+          "line": 224,
           "called": [
             "Greedy",
             "_buy",
@@ -15761,7 +15781,7 @@
         {
           "kind": "function",
           "name": "assertRefunded",
-          "line": 13,
+          "line": 14,
           "called": []
         }
       ]

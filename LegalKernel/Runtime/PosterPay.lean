@@ -250,7 +250,7 @@ theorem poster_pay_le_cost_plus_margin (R : InboxRules) (calls : List L1Call) :
     · exact batch_pay_le _ _
     · have : s.queueEnd p.turn ≤ s.depositsEnd p.turn := Nat.le_add_right _ _
       have : s.depositsEnd p.turn ≤ s.entriesEnd p.turn := Nat.le_add_right _ _
-      rw [entryAt, if_neg (by omega), if_neg (by omega), if_neg (by omega), h_in,
+      rw [entryAt, ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_right (by omega), h_in,
         Nat.add_sub_cancel_left]
   · intro r h_r
     obtain ⟨before, c, after, latest, h_eq, h_msg, _, h_batch⟩ := relayed_by_call R calls r h_r

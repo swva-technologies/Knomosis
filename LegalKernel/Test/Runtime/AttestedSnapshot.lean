@@ -169,7 +169,7 @@ def attestationDomainPrefixPresent : TestCase := {
     -- Skip the 9-byte CBE bytestring head (1 tag + 8 LE length).
     let domainPart := bytes.drop 9 |>.take attestedSnapshotDomain.toUTF8.size
     let expectedDomain := attestedSnapshotDomain.toUTF8.data.toList
-    assert (domainPart = expectedDomain)
+    assertThat (domainPart = expectedDomain)
       s!"attested-snapshot domain prefix missing"
 }
 

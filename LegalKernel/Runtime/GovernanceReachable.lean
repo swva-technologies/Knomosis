@@ -78,7 +78,6 @@ private theorem nextGovernance_other {now : Turn} {action : Action} {signer : Ac
   | room a => exact absurd rfl (hne a)
   | _ =>
     unfold nextGovernance at h
-    dsimp only at h
     split at h
     · next hall =>
       cases h
@@ -143,7 +142,7 @@ private theorem apply_proposal {now : Turn} {signer : ActorId} {g g' : Governanc
       · simp_all
       · cases c' <;> simp_all [Proposal.addVote]
     · have hk' (c) : ¬(room' = room ∧ n' = n ∧ c' = c) := fun h => hk (by rw [h.1, h.2.1])
-      simp only [hk, hk', if_false, decide_false, Bool.false_eq_true]
+      simp only [hk, hk', ite_false, decide_false, Bool.false_eq_true]
       exact ⟨fun _ => rfl, fun _ h _ => h, fun _ h _ => .inl h⟩
   case cancelProposal =>
     obtain ⟨_, _, p, hp, _, ⟨_, hpend, _⟩, rfl⟩ := h
@@ -365,10 +364,10 @@ private theorem runtimeStep_payout {cfg : RuntimeConfig} {es es' : ExtendedState
       Option.pure_def, Option.some.injEq] at hg
   case payout =>
     obtain ⟨pr, hp, _, ⟨_, hpend, _⟩, hg⟩ := hg
-    exact ⟨pr, hp, hpend, by rw [← hg, proposal?_insert, if_pos rfl]⟩
+    exact ⟨pr, hp, hpend, by rw [← hg, proposal?_insert, ite_eq_left rfl]⟩
   all_goals
     obtain ⟨pr, hp, _, ⟨_, hpend, _⟩, _, _, hg⟩ := hg
-    exact ⟨pr, hp, hpend, by rw [← hg, proposal?_insert, if_pos rfl]⟩
+    exact ⟨pr, hp, hpend, by rw [← hg, proposal?_insert, ite_eq_left rfl]⟩
 
 /-- A payment lowers its source by at most its amount. -/
 private theorem transfer_source_le (s : State) (r : ResourceId) (source to : ActorId)
@@ -419,7 +418,11 @@ private theorem runtimeStep_treasury {cfg : RuntimeConfig} {es es' : ExtendedSta
           obtain ⟨pr, hp, _⟩ := runtimeStep_payout hok
           obtain ⟨rfl, htreasury⟩ := Prod.mk.inj (List.mem_singleton.mp hdebit)
           cases treasuryOf_injective h_room (hnum.proposals _ _ hp) htreasury
-          simpa [payoutFrom] using transfer_source_le es.base r (treasuryOf room') to amount
+          have h_le : getBalance es.base r (treasuryOf room') ≤
+              getBalance (step_impl es.base (Action.toTransition
+                (.room (.enact room' n (.payout r to amount))) signer)) r (treasuryOf room') + amount :=
+            transfer_source_le es.base r (treasuryOf room') to amount
+          simpa [payoutFrom] using h_le
         | _ => cases hdebit
       | _ => cases hdebit
     | replaceKey => cases hdebit
@@ -520,7 +523,7 @@ theorem treasury_outflow_requires_enactment (cfg : RuntimeConfig) (p : ReplayPoi
           have hne := treasuryOf_ne
             ((nextGovernance_other hg (by simp)).2 a (List.mem_singleton_self _)) room
           exact (TreeMap.getElem?_insert ..).trans
-            (by rw [if_neg (fun he => hne (LawfulEqCmp.eq_of_compare he).symm)]; exact h)
+            (by rw [ite_eq_right (fun he => hne (LawfulEqCmp.eq_of_compare he).symm)]; exact h)
         | _ => exact h
       · exact ih p h
     · exact ih p h

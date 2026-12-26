@@ -187,7 +187,7 @@ def gasPoolFamilyDistinct : TestCase := {
       (Event.budgetSold 7 3 250)).take 9
     let h20 := (Encodable.encode (T := Event)
       (Event.budgetConsumed 42 1)).take 9
-    assert
+    assertThat
       (h16 != h17 && h16 != h32 && h16 != h20 &&
        h17 != h32 && h17 != h20 && h32 != h20)
       "gas-pool-family leading heads must be pairwise distinct"

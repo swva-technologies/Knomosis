@@ -119,7 +119,7 @@ def tests : List TestCase :=
         let st := sign (.transfer 1 7 8 30)
         let post := stepFunction base st 0
         for t in [CellTag.balance 1 7, .balance 1 8, .nonce 7, .budget 7] do
-          assert ((getCellValue post t).toList != (getCellValue base t).toList)
+          assertThat ((getCellValue post t).toList != (getCellValue base t).toList)
             s!"declared cell {repr t} did NOT move"
     }
   , { name := "withdraw moves bridgePending at the pre-state's counter"
@@ -129,14 +129,14 @@ def tests : List TestCase :=
         let wd : Authority.Action := .withdraw 1 7 5 LegalKernel.Bridge.EthAddress.zero 2
         let post := stepFunction base (sign wd) 0
         let allocated : CellTag := .bridgePending base.bridge.nextWdId
-        assert ((getCellValue post allocated).toList
+        assertThat ((getCellValue post allocated).toList
                   != (getCellValue base allocated).toList)
           "the withdrawal created a pending entry"
-        assert (!(Authority.Action.writeCells wd 7).contains allocated)
+        assertThat (!(Authority.Action.writeCells wd 7).contains allocated)
           "which the STATIC declaration omits"
-        assert (((sign wd).writeCellsAt base).contains allocated)
+        assertThat (((sign wd).writeCellsAt base).contains allocated)
           "and the complete set names — this is why writeCellsAt exists"
-        assert ((getCellValue post .bridgeNextWdId).toList
+        assertThat ((getCellValue post .bridgeNextWdId).toList
                   != (getCellValue base .bridgeNextWdId).toList)
           "and the counter moved too"
     }
@@ -162,7 +162,7 @@ def tests : List TestCase :=
                           .balance 1 20, .balance 2 8].filter (fun t =>
             !declared.contains t &&
               (getCellValue post t).toList != (getCellValue base t).toList)
-          assert escaped.isEmpty
+          assertThat escaped.isEmpty
             s!"{repr bulk} moved a balance cell outside its write set: {repr escaped}"
     }
   , { name := "a bulk write set names exactly the credited actors"
@@ -179,14 +179,14 @@ def tests : List TestCase :=
           (actual := declared.length)
           "declared = poster + nonce + budget + one cell per recipient"
         -- The excluded actor is not credited, so it is not written.
-        assert (!declared.contains (CellTag.balance 1 7))
+        assertThat (!declared.contains (CellTag.balance 1 7))
           "the excluded actor must not be in the write set"
     }
   , { name := "the poster's budget is declared by every step, and is paid"
     , body := do
         for a in [Authority.Action.transfer 1 7 8 30, .mint 1 8 5, .topUpActionBudget 7 2,
                   .sellBudget 4, .withdraw 1 7 5 LegalKernel.Bridge.EthAddress.zero 2] do
-          assert (((sign a).writeCellsAt base).contains (.budget 6))
+          assertThat (((sign a).writeCellsAt base).contains (.budget 6))
             s!"{repr a} must declare the poster's budget cell"
           assertEq (expected := 2) (actual := (stepFunction base (sign a) 0).budgets.balance 6)
             s!"{repr a} must pay the poster"
@@ -219,17 +219,17 @@ def tests : List TestCase :=
         -- Drop the LAST declared cell.  Every remaining opening is
         -- untouched, so the short bundle's own wire is consistent.
         let short := ts.take (ts.length - 1)
-        assert (short.length + 1 == ts.length) "the probe dropped exactly one cell"
+        assertThat (short.length + 1 == ts.length) "the probe dropped exactly one cell"
         let walkOf : List CellTag → Option StateCommit := fun cells =>
           (proveStateCells hashBytes base cells).root hashBytes false
             (openedOf hashBytes post cells)
         match walkOf ts, walkOf short with
         | some honestRoot, some shortRoot =>
-          assert (shortRoot.toList != honestRoot.toList)
+          assertThat (shortRoot.toList != honestRoot.toList)
             "an incomplete bulk bundle must reach a DIFFERENT root"
           -- ...and that is the whole problem: the walk ACCEPTED it.
           -- A verifier with only the pre-root has seen nothing wrong.
-          assert true "the short bundle walked successfully"
+          assertThat true "the short bundle walked successfully"
         | _, none =>
           throw <| IO.userError
             "the walk rejected the short bundle — if this ever becomes \
@@ -321,7 +321,7 @@ def tests : List TestCase :=
           "a trailing byte must derive nothing"
         -- ...and the unpadded value still works, so the check above is
         -- rejecting the padding rather than everything.
-        assert (deriveCounterCellValue honest |>.isSome)
+        assertThat (deriveCounterCellValue honest |>.isSome)
           "the honest cell must still derive"
     }
   , { name := "the verifier derives the budget write from proven cells"
@@ -423,12 +423,12 @@ def tests : List TestCase :=
         -- balance, and a responder who omits an opening must not get a
         -- value of their choosing.
         let blind : BalanceReader := fun _ _ => none
-        assert (deriveTransferBalances blind 1 7 8 30 |>.isNone)
+        assertThat (deriveTransferBalances blind 1 7 8 30 |>.isNone)
           "a blind reader must derive nothing"
         -- Half-blind: the sender opens, the receiver does not.
         let partial_ : BalanceReader := fun r a =>
           if a == 7 then some (LegalKernel.getBalance base.base r a) else none
-        assert (deriveTransferBalances partial_ 1 7 8 30 |>.isNone)
+        assertThat (deriveTransferBalances partial_ 1 7 8 30 |>.isNone)
           "one missing opening must be enough to refuse"
     }
   , { name := "the verifier derives the registry, policy and bridge cells"
@@ -453,7 +453,7 @@ def tests : List TestCase :=
         -- keys off the map, so the two are different cell values.
         check .revokeLocalPolicy (CellTag.localPolicy 7)
           deriveRevokedPolicyCellValue
-        assert (deriveRevokedPolicyCellValue.toList
+        assertThat (deriveRevokedPolicyCellValue.toList
                   != (deriveDeclaredPolicyCellValue
                        Authority.LocalPolicy.empty).toList)
           "revoked and declared-empty must not be the same cell value"
@@ -491,11 +491,11 @@ def tests : List TestCase :=
         for a in [Authority.Action.transfer 1 7 8 30, .mint 1 8 5,
                   .withdraw 1 7 5 LegalKernel.Bridge.EthAddress.zero 2,
                   .deposit 1 8 5 3] do
-          assert (FaultProofAdjudicable a)
+          assertThat (FaultProofAdjudicable a)
             s!"{repr a} must be adjudicable"
         for a in [Authority.Action.distributeOthers 1 7 30,
                   .proportionalDilute 1 7 30] do
-          assert (!FaultProofAdjudicable a)
+          assertThat (!FaultProofAdjudicable a)
             s!"{repr a} must NOT be adjudicable — its write set is not \
                re-derivable from the pre-root"
         -- And the write set of an adjudicable, non-withdraw action IS

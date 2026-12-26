@@ -109,7 +109,7 @@ contract KnomosisBridgeTest is Test {
         uint256 limit = uint256(start) + 1;
         assertEq(bridge.limitOf(0), limit);
         _fill(limit);
-        vm.roll(block.number + blocks);
+        vm.roll(vm.getBlockNumber() + blocks);
         assertEq(bridge.limitOf(0), limit + uint256(blocks) * (uint256(perBlock) + 1));
         limit = bridge.limitOf(0);
         if (blocks != 0) _fill(limit);

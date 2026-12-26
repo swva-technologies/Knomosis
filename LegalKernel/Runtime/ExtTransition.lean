@@ -68,14 +68,14 @@ def ext_step_impl (es : ExtendedState) (t : ExtTransition) : ExtendedState :=
 theorem ext_impl_noop_if_not_pre (es : ExtendedState) (t : ExtTransition)
     (h : ¬ t.pre es) : ext_step_impl es t = es := by
   unfold ext_step_impl
-  exact if_neg h
+  exact ite_eq_right h
 
 /-- Refinement: a step whose precondition holds is the effect. -/
 @[headline "KR.6" "Refinement over the extended state"]
 theorem ext_impl_refines_spec (es : ExtendedState) (t : ExtTransition)
     (h : t.pre es) : ext_step_impl es t = t.apply_impl es := by
   unfold ext_step_impl
-  exact if_pos h
+  exact ite_eq_left h
 
 /-- The states reachable from `es0` by guarded steps of transitions in
     `T`. -/
@@ -136,7 +136,7 @@ theorem runtimeStep_ext (cfg : RuntimeConfig) (es es' : ExtendedState) (idx : Na
   refine ⟨runtimeTransition cfg idx st, hpre, ?_⟩
   rw [ext_impl_refines_spec _ _ hpre]
   show es' = if h : _ then _ else _
-  rw [dif_pos h, happ]
+  rw [dite_eq_left h, happ]
   rfl
 
 /-- The runtime's transitions preserve the amount bound.  Strategy: the
@@ -150,7 +150,7 @@ theorem runtimeStep_ext (cfg : RuntimeConfig) (es es' : ExtendedState) (idx : Na
   rw [ext_impl_refines_spec _ _ hpre]
   obtain ⟨h, hs⟩ := hpre
   show BalancesBounded (if h : _ then _ else _)
-  rw [dif_pos h]
+  rw [dite_eq_left h]
   cases hres : apply_bridge_admissible_with_budget cfg.verify cfg.policy
       cfg.deploymentId es st idx h with
   | none => rw [hres] at hs; exact absurd hs (by decide)

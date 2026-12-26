@@ -30,9 +30,10 @@
 # default (the bearer token stays server-side).  For a browser-direct client,
 # set GW_CORS_ORIGIN and terminate TLS (see the runbook §7).
 #
-# This is an operator convenience launcher for a SHADOW/test deployment.  A
-# production deployment uses supervised services (systemd/k8s), real key
-# custody, and monitoring — see docs/testnet_readiness.md §3.5.
+# A part that stops is started again, and every five minutes the script looks
+# for what needs a person (`knomosis-l1 --check`).  ALERT_CMD is told of both.
+# Run the script itself under systemd, so that it survives a reboot
+# (docs/sepolia_deployment_runbook.md §6.2).
 #
 # Exit codes: 0 clean shutdown · 1 a launch/health step failed · 2 a
 # prerequisite (binary/tool/manifest) is missing.
@@ -56,8 +57,9 @@ HOST_ADDR="${HOST_ADDR:-127.0.0.1:9101}"
 EVENTS_ADDR="${EVENTS_ADDR:-127.0.0.1:9102}"
 GW_LISTEN="${GW_LISTEN:-127.0.0.1:8080}"
 
-# Gateway bearer token for the Licio BFF.  Auto-generated if unset; written to
-# a chmod-600 file (the gateway refuses a world-readable token file).
+# Gateway bearer token for the Licio BFF.  If unset it is the one of the last
+# run, or a new one the first time; written to a chmod-600 file (the gateway
+# refuses a world-readable token file).
 GW_TOKEN="${GW_TOKEN:-}"
 GW_CORS_ORIGIN="${GW_CORS_ORIGIN:-}"   # e.g. http://localhost:5173 for browser-direct
 
@@ -108,13 +110,23 @@ RELAY="${RELAY:-}"
 WATCHER_KEY_FILE="${WATCHER_KEY_FILE:-}"
 CLAIM="${CLAIM:-}"
 
+# A command that is run with one argument, a line of text, when a part has
+# stopped or something needs a person.  The same text comes at most once an
+# hour.  Without one it is only in this script's output.
+ALERT_CMD="${ALERT_CMD:-}"
+
+# Addresses that pay for transactions and the least each should have, as
+# space-separated ADDRESS:WEI entries.  One that has less is reported, and so
+# is what a sequencer among them promised and did not post.
+PURSES="${PURSES:-}"
+
 # ---------------------------------------------------------------------------
 log()  { echo "[l2-stack] $*"; }
 die()  { echo "[l2-stack] ERROR: $*" >&2; exit "${2:-1}"; }
 need() { command -v "$1" >/dev/null 2>&1 || die "missing required tool: $1" 2; }
 
 usage() {
-    sed -n '9,38p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
+    sed -n '9,40p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
     exit 0
 }
 if [ "${1:-}" = "--help" ] || [ "${1:-}" = "-h" ]; then usage; fi
@@ -170,7 +182,9 @@ INDEXER_DB="${RUNDIR}/indexer.sqlite"
 TOKEN_FILE="${RUNDIR}/gateway-token"
 L1_SOCKET="${RUNDIR}/l1.sock"
 
-if [ -z "${GW_TOKEN}" ]; then
+if [ -z "${GW_TOKEN}" ] && [ -s "${TOKEN_FILE}" ]; then
+    GW_TOKEN="$(cat "${TOKEN_FILE}")"
+elif [ -z "${GW_TOKEN}" ]; then
     GW_TOKEN="$(head -c 24 /dev/urandom | od -An -tx1 | tr -d ' \n')"
 fi
 umask 077
@@ -182,32 +196,51 @@ chmod 600 "${TOKEN_FILE}"
 # ---------------------------------------------------------------------------
 declare -a PIDS=()
 declare -a NAMES=()
+declare -a COMMANDS=()
 cleanup() {
     log "shutting down (${#PIDS[@]} daemons) ..."
     # Reverse order: gateway first, host last.
     for ((i=${#PIDS[@]}-1; i>=0; i--)); do
-        if kill -0 "${PIDS[i]}" 2>/dev/null; then
-            kill "${PIDS[i]}" 2>/dev/null || true
-        fi
+        kill "${PIDS[i]}" 2>/dev/null || true
     done
-    wait 2>/dev/null || true
+    wait "${PIDS[@]}" 2>/dev/null || true
     log "stopped."
 }
 trap cleanup EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
 
+launch() {  # index: start the program, and note its process id
+    local name="${NAMES[$1]}"
+    eval "${COMMANDS[$1]}" >>"${RUNDIR}/${name}.out" 2>&1 &
+    PIDS[$1]="$!"
+    echo "$!" > "${RUNDIR}/${name}.pid"
+}
+
 spawn() {
-    local name="$1"; shift
+    local name="$1" i="${#NAMES[@]}"; shift
     log "starting ${name}: $*"
-    "$@" >"${RUNDIR}/${name}.out" 2>&1 &
-    PIDS+=("$!"); NAMES+=("${name}")
+    NAMES+=("${name}"); COMMANDS+=("exec $(printf '%q ' "$@")")
+    : > "${RUNDIR}/${name}.out"
+    launch "${i}"
     # Fail fast if it dies immediately.
     sleep 1
-    if ! kill -0 "$!" 2>/dev/null; then
+    if ! kill -0 "${PIDS[i]}" 2>/dev/null; then
         echo "----- ${name} output -----" >&2; tail -20 "${RUNDIR}/${name}.out" >&2 || true
         die "${name} failed to start"
     fi
+}
+
+# A signal is handled at once during a wait, and only after any other command.
+run_and_wait() { "$@" & wait "$!"; }
+
+declare -A ALERTED=()
+alert() {
+    log "ALERT: $1"
+    [ -n "${ALERT_CMD}" ] || return 0
+    [ $((SECONDS - ${ALERTED[$1]:--3600})) -ge 3600 ] || return 0
+    ALERTED[$1]="${SECONDS}"
+    run_and_wait timeout 30 "${ALERT_CMD}" "$1" || log "ALERT_CMD failed"
 }
 
 wait_tcp() {  # host:port, timeout_s
@@ -298,6 +331,15 @@ GW_ARGS=(
 spawn gateway "${RUST_BIN_DIR}/knomosis-gateway" "${GW_ARGS[@]}"
 wait_tcp "${GW_LISTEN}" || die "gateway did not open ${GW_LISTEN}"
 
+CHECK=(
+    "${RUST_BIN_DIR}/knomosis-l1" --check
+    --l1-rpc "${L1_RPC_URL}"
+    --inbox "${INBOX_ADDR}"
+    --host-socket "${L1_SOCKET}"
+    --promises "${RUNDIR}/promises"
+)
+for purse in ${PURSES}; do CHECK+=(--purse "${purse}"); done
+
 # ---------------------------------------------------------------------------
 # Ready — print the Licio connection info
 # ---------------------------------------------------------------------------
@@ -311,8 +353,29 @@ log "  OpenAPI contract:           docs/api/gateway.openapi.yaml"
 log "  Health:  curl http://${GW_LISTEN}/readyz"
 log "  Info:    curl -H \"Authorization: Bearer \$(cat ${TOKEN_FILE})\" http://${GW_LISTEN}/v1/info"
 log "Run dir (logs/sqlite/log):    ${RUNDIR}"
-log "What needs a person:          knomosis-l1 --check --l1-rpc ${L1_RPC_URL} --inbox ${INBOX_ADDR} --host-socket ${L1_SOCKET} --promises ${RUNDIR}/promises"
+log "What needs a person:          ${CHECK[*]}"
 log "Ctrl-C to tear the stack down."
 echo
 
-wait
+# ---------------------------------------------------------------------------
+# Keep it up
+# ---------------------------------------------------------------------------
+CHECK_SECONDS=300
+checked="${SECONDS}"
+while true; do
+    run_and_wait sleep 5
+    for i in "${!PIDS[@]}"; do
+        if ! kill -0 "${PIDS[i]}" 2>/dev/null; then
+            launch "${i}"
+            alert "${NAMES[i]} stopped and was started again; see ${RUNDIR}/${NAMES[i]}.out"
+        fi
+    done
+    if [ $((SECONDS - checked)) -ge "${CHECK_SECONDS}" ]; then
+        checked="${SECONDS}"
+        # Status 2 and a line for each thing, or another status and an error.
+        if ! run_and_wait timeout 120 "${CHECK[@]}" >"${RUNDIR}/check.out" 2>&1; then
+            [ -s "${RUNDIR}/check.out" ] || echo "the check did not end" > "${RUNDIR}/check.out"
+            while IFS= read -r line; do alert "${line}"; done < "${RUNDIR}/check.out"
+        fi
+    fi
+done

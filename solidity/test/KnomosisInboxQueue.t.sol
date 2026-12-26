@@ -64,7 +64,7 @@ contract KnomosisInboxQueueTest is InboxTestBase {
         internal
         returns (KnomosisInbox.Entry memory entry)
     {
-        (,, uint256 fee) = inbox.quote((action.length + 122) / 123);
+        (,, uint256 fee) = inbox.quote((action.length + 122) / 123, block.basefee);
         vm.deal(who, fee);
         vm.recordLogs();
         vm.prank(who);
@@ -205,7 +205,7 @@ contract KnomosisInboxQueueTest is InboxTestBase {
     function test_a_wallet_of_two_of_three_queues_when_two_agree() public {
         address cat = makeAddr("cat");
         TwoOfThree wallet = new TwoOfThree(ann, ben, cat);
-        (,, uint256 fee) = inbox.quote(1);
+        (,, uint256 fee) = inbox.quote(1, block.basefee);
         vm.deal(address(wallet), fee);
         bytes memory data = abi.encodeCall(KnomosisInbox.enqueue, (hex"0301", ANY));
         vm.prank(ann);
@@ -239,7 +239,7 @@ contract KnomosisInboxQueueTest is InboxTestBase {
 
     function test_a_call_that_is_refused_changes_nothing() public {
         vm.fee(1 gwei);
-        (uint256 turn,, uint256 fee) = inbox.quote(1);
+        (uint256 turn,, uint256 fee) = inbox.quote(1, block.basefee);
         vm.deal(ann, 1 ether);
         vm.startPrank(ann);
         vm.expectRevert(KnomosisInbox.NoPlace.selector);
@@ -260,7 +260,7 @@ contract KnomosisInboxQueueTest is InboxTestBase {
         _enqueue(ann, _action(1));
         _goto(127 * PERIOD - 3 * 30 + 1);
         vm.expectRevert(KnomosisInbox.NoPlace.selector);
-        inbox.quote(1);
+        inbox.quote(1, block.basefee);
         _goto(127 * PERIOD - 3 * 30 - 4);
         assertEq(_enqueue(ann, _action(1)).turn, 127 * 60 - 1);
         assertEq(inbox.drawOf(127), 2, "the entry drew");
@@ -332,7 +332,7 @@ contract KnomosisInboxQueueTest is InboxTestBase {
         uint256 floor = 20_000 gwei;
         uint256 paid = 0;
         for (uint256 turns = 0; turns < 58; ++turns) {
-            (uint256 turn, uint256 first, uint256 fee) = inbox.quote(1);
+            (uint256 turn, uint256 first, uint256 fee) = inbox.quote(1, block.basefee);
             assertEq(turn, 3 + turns);
             assertEq(first, 0);
             paid += fee;
@@ -347,7 +347,7 @@ contract KnomosisInboxQueueTest is InboxTestBase {
         }
         // Turn 61 is past the horizon.
         vm.expectRevert(KnomosisInbox.NoPlace.selector);
-        inbox.quote(1);
+        inbox.quote(1, block.basefee);
         assertGt(address(inbox).balance, 100 * paid);
     }
 

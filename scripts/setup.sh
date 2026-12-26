@@ -116,7 +116,7 @@ LAKE_BUILD_TARGETS=(
 )
 
 # Build every target above.  The pinned toolchain's Lake (5.0.0 /
-# Lean 4.29.1) has no `-j` / `--jobs` flag — it parallelises across
+# Lean 4.37.1) has no `-j` / `--jobs` flag — it parallelises across
 # the machine's logical cores automatically — so no job count is (or
 # can be) passed.
 run_full_lake_build() {
@@ -144,36 +144,36 @@ ELAN_INSTALLER_URL="https://raw.githubusercontent.com/leanprover/elan/87f5ec2f56
 ELAN_INSTALLER_SHA256="4bacca9502cb89736fe63d2685abc2947cfbf34dc87673504f1bb4c43eda9264"
 
 # elan binary release.  v4.2.1 is the latest stable elan as of the
-# v4.29.1 toolchain bump.
+# v4.37.1 toolchain bump.
 ELAN_BINARY_VERSION="v4.2.1"
 ELAN_BINARY_SHA256_X86="4e717523217af592fa2d7b9c479410a31816c065d66ccbf0c2149337cfec0f5c"
 ELAN_BINARY_SHA256_ARM="bb78726ace6a912c7122a389018bcd69d9122ce04659800101392f7db380d3b3"
 
 # Lean toolchain archives.  To regenerate after a version bump:
-#   v="$(cut -d: -f2 lean-toolchain)"  # e.g. v4.29.1
+#   v="$(cut -d: -f2 lean-toolchain)"  # e.g. v4.37.1
 #   for arch in linux linux_aarch64; do
 #     for ext in tar.zst zip; do
 #       curl -fsSL "https://github.com/leanprover/lean4/releases/download/${v}/lean-${v#v}-${arch}.${ext}" \
 #         | sha256sum
 #     done
 #   done
-# Pinned to the v4.29.1 release (latest stable as of 2026-04-16).
-LEAN_TOOLCHAIN_SHA256_ZST_X86="bf062d29556d655685fb287563c249ad6a8fde34352c18b5e32568a595c1aec1"
-LEAN_TOOLCHAIN_SHA256_ZST_ARM="1ccdfb7f924901f4b73a4b4eb169e5b3dc74f6836521b47e733ea25f2abfc0dc"
-LEAN_TOOLCHAIN_SHA256_ZIP_X86="357acb30fca2212986fdc8b83dbe88e8f5610efc060f6e3515079c56a92d276f"
-LEAN_TOOLCHAIN_SHA256_ZIP_ARM="171cd3426c3f43ca49b5affad15633e4d9f1e983df536a208883097680872816"
+# Pinned to the v4.37.1 release (latest stable as of 2026-12-26).
+LEAN_TOOLCHAIN_SHA256_ZST_X86="dd354d8f12414de3ca9c53290c70c38f4272bd6d6c9b659da24fd3438873bea1"
+LEAN_TOOLCHAIN_SHA256_ZST_ARM="58a922df91f3ffb084639f0cacc2cf370716c520a41d26c2a4da7e22fc31078f"
+LEAN_TOOLCHAIN_SHA256_ZIP_X86="989267d989e6fa830df3106dc5fccddc97abf63e3ad9e19e697f47df62e5094c"
+LEAN_TOOLCHAIN_SHA256_ZIP_ARM="8cb24d17a0aeab2d3d81b2113e31775e5130a5b0da61afd6f1f1675371ca2f21"
 
 # Foundry (forge / cast / anvil / chisel) toolchain.  Workstream E (the
 # Solidity mirror of the kernel) needs `forge` to build / test the
-# contracts under `solidity/`.  Pinned to v1.7.1; bumping requires
+# contracts under `solidity/`.  Pinned to v1.11.0; bumping requires
 # recomputing the SHAs in the same commit.  Regenerate via:
 #   for arch in amd64 arm64; do
-#     curl -fsSL "https://github.com/foundry-rs/foundry/releases/download/v1.7.1/foundry_v1.7.1_linux_${arch}.tar.gz" \
+#     curl -fsSL "https://github.com/foundry-rs/foundry/releases/download/v1.11.0/foundry_v1.11.0_linux_${arch}.tar.gz" \
 #       | sha256sum
 #   done
-FOUNDRY_VERSION="v1.7.1"
-FOUNDRY_SHA256_X86="cf7e688ed0c4c48adffca788b496076e31060b67ac5afe1e43dbb5499c20c88b"
-FOUNDRY_SHA256_ARM="c8fe8fa09ae3aba2c81b510c6f9da3a9d468029b9580e690b245b3f0aea687ae"
+FOUNDRY_VERSION="v1.11.0"
+FOUNDRY_SHA256_X86="efd0d8fedb6d8d07c33a66ce3743fe146b63d5f7f673f3e5b77538a0e9088b99"
+FOUNDRY_SHA256_ARM="cd35b56bfe3522b5cf2c60315ae687ae25a271abe0dcfbecd19712a3eb606c9c"
 
 # solc 0.8.36 static binary (linux x86_64 only — the upstream v0.8.36
 # release does not ship an ARM static binary; ARM users must build
@@ -198,7 +198,7 @@ fi
 # value flows directly into curl URLs and elan toolchain identifiers.
 if ! echo "${TOOLCHAIN}" | grep -qE '^[A-Za-z0-9._-]+/[A-Za-z0-9._-]+:[A-Za-z0-9._-]+$'; then
   echo "error: lean-toolchain has malformed value '${TOOLCHAIN}'" >&2
-  echo "       expected 'org/repo:tag' (e.g. leanprover/lean4:v4.29.1)" >&2
+  echo "       expected 'org/repo:tag' (e.g. leanprover/lean4:v4.37.1)" >&2
   exit 1
 fi
 TOOLCHAIN_ORG="$(echo "${TOOLCHAIN}" | cut -d/ -f1)"
@@ -235,10 +235,10 @@ _path_writable_or_creatable() {
 
 # Match a `--version` line for an EXACT version token, not an arbitrary
 # substring.  The pinned version must be delimited by a non-version character
-# (or a string edge) on BOTH sides, so a future "1.7.10" / "0.8.360" release is
-# NOT accepted as the pinned "1.7.1" / "0.8.36".  Dots in the pin are escaped so
+# (or a string edge) on BOTH sides, so a future "1.11.01" / "0.8.360" release is
+# NOT accepted as the pinned "1.11.0" / "0.8.36".  Dots in the pin are escaped so
 # they match literally (not as the regex "any char").  Handles both observed
-# forge formats ("1.7.1-stable" and "...-v1.7.1") and the solc format.  Reads
+# forge formats ("1.11.0-stable" and "...-v1.11.0") and the solc format.  Reads
 # the version output on stdin; returns grep's exit status.
 _version_token_match() {
   local ver_re
@@ -453,9 +453,9 @@ do_solidity_install() {
 
   # ---- Verify the freshly-installed toolchain runs + is the pin ----
   # `forge --version` embeds the release tag but the exact format varies by
-  # build (e.g. "...-v1.7.1" vs "1.7.1-stable"), so match the v-stripped version
+  # build (e.g. "...-v1.11.0" vs "1.11.0-stable"), so match the v-stripped version
   # as a bounded TOKEN (`_version_token_match`) rather than a bare substring —
-  # otherwise a future "1.7.10" would satisfy the "1.7.1" pin.  The solc check
+  # otherwise a future "1.11.01" would satisfy the "1.11.0" pin.  The solc check
   # below uses the same helper for the same reason ("0.8.36" vs "0.8.360").
   if ! "${foundry_install_dir}/forge" --version 2>/dev/null | _version_token_match "${FOUNDRY_VERSION#v}"; then
     echo "error: forge at ${foundry_install_dir} is not the pinned ${FOUNDRY_VERSION} (or fails to run)" >&2
@@ -588,6 +588,22 @@ bin_sha256_snapshot_verify() {
   return 0
 }
 
+# Direct symlinks so lean / lake / leanc are on PATH immediately, even if elan
+# registration fails.  Those of another version are replaced; elan's own
+# programs, which find the version by themselves, are left alone.
+link_toolchain() {
+  local bin link
+  [ -x "${ELAN_HOME_DIR}/toolchains/${TOOLCHAIN_DIR_NAME}/bin/lean" ] || return 0
+  for bin in lean lake leanc leanmake; do
+    link="${ELAN_HOME_DIR}/bin/${bin}"
+    case "$(readlink "${link}" 2>/dev/null || true)" in
+      "${ELAN_HOME_DIR}/toolchains/"*) ;;
+      *) [ ! -e "${link}" ] || continue ;;
+    esac
+    ln -sfn "${ELAN_HOME_DIR}/toolchains/${TOOLCHAIN_DIR_NAME}/bin/${bin}" "${link}"
+  done
+}
+
 # -------- Fast-path: skip setup if everything is already ready --------
 fast_path_ready() {
   if [ -f "${ELAN_ENV_FILE}" ]; then
@@ -622,6 +638,7 @@ fast_path_ready() {
         exit 1
         ;;
   esac
+  link_toolchain
   return 0
 }
 
@@ -864,13 +881,7 @@ SETTINGSEOF
     fi
   fi
 
-  # Direct symlinks so lean / lake / leanc are on PATH immediately,
-  # even if elan registration fails.
-  for bin in lean lake leanc leanmake; do
-    if [ -x "${toolchain_dir}/bin/${bin}" ] && [ ! -e "${elan_bin_dir}/${bin}" ]; then
-      ln -sf "${toolchain_dir}/bin/${bin}" "${elan_bin_dir}/${bin}"
-    fi
-  done
+  link_toolchain
 
   # shellcheck disable=SC1090
   source "${ELAN_ENV_FILE}"
@@ -928,6 +939,7 @@ if [ ! -x "${local_tc_dir}/bin/lean" ]; then
   fi
 else
   log_elapsed "Lean toolchain ${TOOLCHAIN} is already installed"
+  link_toolchain
 fi
 
 ensure_elan_env_file

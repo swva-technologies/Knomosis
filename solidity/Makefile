@@ -1,5 +1,5 @@
 # Knomosis Solidity contracts — operator-facing build / test / deploy targets.
-# Pinned toolchain: Foundry v1.7.1, solc 0.8.36.
+# Pinned toolchain: Foundry v1.11.0, solc 0.8.36.
 
 .PHONY: all
 all: build test
@@ -84,7 +84,7 @@ coverage-lcov:
 # `FORGE_SNAPSHOT_CHECK=false` guards against an exported environment
 # override flipping forge's cheatcode snapshots from record mode into its
 # built-in exact-match compare mode.  Baselines are stable for the pinned
-# (forge 1.7.1, solc 0.8.36, foundry.toml) toolchain; regenerating with a
+# (forge 1.11.0, solc 0.8.36, foundry.toml) toolchain; regenerating with a
 # different toolchain may shift numbers and fail the check.
 SNAPSHOT_GAS_BASELINE = test/BenchmarkGasV1_3.gas-baseline.json
 SNAPSHOT_GAS_FRESH    = snapshots/BenchmarkGasV1_3.json
@@ -170,15 +170,21 @@ deploy-sepolia-dryrun:
 #   PRIVATE_KEY — a raw hex key.  FALLBACK for a NO-VALUE shadow testnet ONLY
 #     (it is visible via `ps`/`/proc` for the duration of the broadcast) —
 #     never use it for a key holding real value.
+#
+# DEPLOY_GAS is the gas limit of each creation, in hundredths of what the
+# simulation used.  The largest, KnomosisStepVMRoot with its laws, uses 46.3
+# million of a block's 60 million, so forge's own 130 would not fit any block.
+DEPLOY_GAS := --gas-estimate-multiplier 110
+
 .PHONY: deploy-sepolia
 deploy-sepolia:
 	@if [ -z "$$SEPOLIA_RPC_URL" ]; then echo "error: SEPOLIA_RPC_URL not set" >&2; exit 1; fi
 	mkdir -p deployments
 	@if [ -n "$$KNOMOSIS_DEPLOYER_ACCOUNT" ]; then \
-		forge script script/DeploySepolia.s.sol --rpc-url sepolia --broadcast --verify --slow --account "$$KNOMOSIS_DEPLOYER_ACCOUNT"; \
+		forge script script/DeploySepolia.s.sol --rpc-url sepolia --broadcast --verify --slow $(DEPLOY_GAS) --account "$$KNOMOSIS_DEPLOYER_ACCOUNT"; \
 	elif [ -n "$$PRIVATE_KEY" ]; then \
 		echo "WARNING: PRIVATE_KEY is passed on the command line (ps/proc-visible). Prefer KNOMOSIS_DEPLOYER_ACCOUNT (a forge keystore) for a funded key." >&2; \
-		forge script script/DeploySepolia.s.sol --rpc-url sepolia --broadcast --verify --slow --private-key "$$PRIVATE_KEY"; \
+		forge script script/DeploySepolia.s.sol --rpc-url sepolia --broadcast --verify --slow $(DEPLOY_GAS) --private-key "$$PRIVATE_KEY"; \
 	else \
 		echo "error: set KNOMOSIS_DEPLOYER_ACCOUNT (a forge keystore, recommended) or PRIVATE_KEY (raw key, shadow-testnet only)" >&2; exit 1; \
 	fi
@@ -192,7 +198,7 @@ deploy-local:
 	KNOMOSIS_GENESIS_STATE_COMMIT=$${KNOMOSIS_GENESIS_STATE_COMMIT:-$$(cast keccak "knomosis.local.genesis" | sed "s/..$$/02/")} \
 	KNOMOSIS_POLICY_TABLE=$${KNOMOSIS_POLICY_TABLE:-0x040000000000000000040000000000000000000100000000000000000100000000000000} \
 	forge script script/DeploySepoliaLocal.s.sol \
-		--rpc-url anvil --broadcast --slow \
+		--rpc-url anvil --broadcast --start-fresh --slow $(DEPLOY_GAS) \
 		--private-key 0xac0974bec39a17e36ba4a6b4d238ff944bacb478cbed5efcae784d7bf4f2ff80
 
 .PHONY: clean

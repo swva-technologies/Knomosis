@@ -562,6 +562,8 @@ contract KnomosisClaimChain is IKnomosisClaimChain {
     function _put(Claim memory k) private {
         _claims[k.bond][k.period % ClaimClock.RING_PERIODS] = _word(k);
         Bond storage b = bonds[k.bond];
+        // Periods are counted in blocks.
+        // forge-lint: disable-next-line(unsafe-typecast)
         if (b.claimed <= k.period) b.claimed = uint64(k.period + 1);
         emit Claimed(k.bond, k.period, k);
         if (k.since != 0 && _inTime(k)) _countPaid(k);

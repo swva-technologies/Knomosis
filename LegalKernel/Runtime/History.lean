@@ -338,8 +338,8 @@ theorem sound_push (cfg : RuntimeConfig) (h : History) (entry : LogEntry)
     unfold replaySegment
     rw [h_last, h_prev, h_first]
     simp only [replayLoopWith, replayStepWith, entry, acceptedEntry, ne_eq, not_true_eq_false,
-      if_false, Nat.not_lt.mpr h_pos, hrun]
-    rw [if_neg (Decidable.not_not.mpr rfl)]
+      ite_false, Nat.not_lt.mpr h_pos, hrun]
+    rw [ite_eq_right (Decidable.not_not.mpr rfl)]
   exact ⟨sound_push cfg h _ next hs h_next, by simpa [History.push] using h_next⟩
 
 /-- An action placed in a live history leaves a live one, one entry longer,

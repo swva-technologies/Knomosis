@@ -40,7 +40,7 @@ contract Ledger is IKnomosisDepositInbox, IKnomosisRefuter {
         CHAIN = chain;
     }
 
-    function depositFee() external pure returns (uint256) {
+    function depositFee(uint256) external pure returns (uint256) {
         return 0;
     }
 

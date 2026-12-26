@@ -86,6 +86,8 @@ contract KnomosisStepVMRoot {
 
     /// @notice Create the contract with the laws of rooms and swap rounds.
     constructor() {
+        // The assertion is about the creation itself.
+        // forge-lint: disable-next-line(assert-state-change)
         assert(new KnomosisStepLaws() == laws());
     }
 
@@ -360,6 +362,8 @@ contract KnomosisStepVMRoot {
         if (kind == StepWrites.CELL_BUDGET) {
             return StepWrites.deriveBudgetCellValue(
                 StepWrites.openedValue(opened, StepWrites.CELL_BUDGET, action.signer, 0),
+                // The key of a budget cell is an account.
+                // forge-lint: disable-next-line(unsafe-typecast)
                 opened[i].preValue, plan.budget, uint64(opened[i].keyA)
             );
         }

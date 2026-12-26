@@ -115,7 +115,7 @@ private theorem before_firstFalse {L : Ledger Root} {c : ClaimChain Root} {k : C
       | none => rw [h_r] at h_start; cases h_start
       | some r => rw [h_r] at h_start; exact ⟨r, rfl, of_decide_eq_true h_start⟩
     simp only [act, h_k, h_root, bind, Option.bind, guard]
-    rw [if_pos ⟨h_ring, fun h => h_ne h.symm⟩]
+    rw [ite_eq_left ⟨h_ring, fun h => h_ne h.symm⟩]
     rfl
   · split at h
     · next h_ok =>
@@ -126,7 +126,7 @@ private theorem before_firstFalse {L : Ledger Root} {c : ClaimChain Root} {k : C
       have h_ne : k.element s.place ≠ some (L.after s (L.before c s)) := by
         simpa using List.find?_some h_s
       simp only [act, h_p, h_k, bind, Option.bind, guard]
-      rw [if_pos ⟨h_since, h_m, h_seg, by rw [h_before]; exact (h_R s _ h_seg).mpr h_ne⟩]
+      rw [ite_eq_left ⟨h_since, h_m, h_seg, by rw [h_before]; exact (h_R s _ h_seg).mpr h_ne⟩]
       rfl
     · cases h
 
@@ -138,7 +138,7 @@ private theorem before_firstFalse {L : Ledger Root} {c : ClaimChain Root} {k : C
     (h_settled : ∀ r, c.rootBefore k.period = some r → r = L.rootAt c k.period)
     (h : watch L c k = none) : k.IsTrue L c := by
   unfold watch at h
-  rw [if_neg, if_pos ⟨h_since, h_m, h_start⟩, Option.map_eq_none_iff] at h
+  rw [ite_eq_right, ite_eq_left ⟨h_since, h_m, h_start⟩, Option.map_eq_none_iff] at h
   · refine ⟨h_start, fun s h_p h_s => ?_⟩
     simpa using List.find?_eq_none.mp h s (mem_segmentsOf.mpr ⟨h_p, h_s⟩)
   · rintro ⟨-, h_any⟩

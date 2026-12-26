@@ -88,7 +88,7 @@ def longestAction : TestCase := {
     let bytes := Encodable.encode (signed longest)
     assertEq (36 + 9 * longest) (LocalPolicy.encode (allowlist longest)).length "policy size"
     assertEq (36 + 9 * longest + 128) bytes.length "action size"
-    assert (decide (bytes.length ≤ MAX_SIGNED_ACTION_BYTES)) "inside the limit"
+    assertThat (decide (bytes.length ≤ MAX_SIGNED_ACTION_BYTES)) "inside the limit"
     match Encodable.decode (T := SignedAction) bytes with
     | .ok (st, _) => assertEq (signed longest).action st.action "it round-trips"
     | .error _ => throw <| IO.userError "the longest action did not decode"

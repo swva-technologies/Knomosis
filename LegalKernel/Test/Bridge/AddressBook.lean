@@ -63,13 +63,13 @@ def tests : List TestCase :=
   [ -- ## Empty fixture
     { name := "empty.lookup returns none for any address"
     , body := do
-        assert (empty.lookup addr1 = none) "addr1 not in empty"
-        assert (empty.lookup addr2 = none) "addr2 not in empty"
+        assertThat (empty.lookup addr1 = none) "addr1 not in empty"
+        assertThat (empty.lookup addr2 = none) "addr2 not in empty"
     }
   , { name := "empty.lookupRev returns none for any id"
     , body := do
-        assert (empty.lookupRev 0 = none) "id 0 not in empty"
-        assert (empty.lookupRev 1 = none) "id 1 not in empty"
+        assertThat (empty.lookupRev 0 = none) "id 0 not in empty"
+        assertThat (empty.lookupRev 1 = none) "id 1 not in empty"
     }
   , { name := "empty.nextActorId = 4 (reserves ids 0/1/2/3 for bridge/gasPool/sequencer/ammReserve)"
     , body := do
@@ -88,9 +88,9 @@ def tests : List TestCase :=
   , { name := "EthAddress.ofBytes rejects wrong-size input"
     , body := do
         let bs := ByteArray.mk (Array.mk (List.replicate 19 (0 : UInt8)))
-        assert (EthAddress.ofBytes bs = none) "19-byte input rejected"
+        assertThat (EthAddress.ofBytes bs = none) "19-byte input rejected"
         let bs' := ByteArray.mk (Array.mk (List.replicate 21 (0 : UInt8)))
-        assert (EthAddress.ofBytes bs' = none) "21-byte input rejected"
+        assertThat (EthAddress.ofBytes bs' = none) "21-byte input rejected"
     }
   , -- ## Assign happy paths
     { name := "assign on empty: addr1 → id = 4 (first non-reserved slot)"
@@ -127,12 +127,12 @@ def tests : List TestCase :=
         let (b1, _) := empty.assign addr1
         let (b2, _) := b1.assign addr2
         let (b3, _) := b2.assign addr3
-        assert (b3.lookup addr1 = some 4) "addr1 → 4"
-        assert (b3.lookup addr2 = some 5) "addr2 → 5"
-        assert (b3.lookup addr3 = some 6) "addr3 → 6"
-        assert (b3.lookupRev 4 = some addr1) "rev 4"
-        assert (b3.lookupRev 5 = some addr2) "rev 5"
-        assert (b3.lookupRev 6 = some addr3) "rev 6"
+        assertThat (b3.lookup addr1 = some 4) "addr1 → 4"
+        assertThat (b3.lookup addr2 = some 5) "addr2 → 5"
+        assertThat (b3.lookup addr3 = some 6) "addr3 → 6"
+        assertThat (b3.lookupRev 4 = some addr1) "rev 4"
+        assertThat (b3.lookupRev 5 = some addr2) "rev 5"
+        assertThat (b3.lookupRev 6 = some addr3) "rev 6"
     }
   , -- ## Cross-actor independence
     { name := "assign addr1, then addr2: addr1 still mapped"
@@ -157,8 +157,8 @@ def tests : List TestCase :=
         -- For any addr / id, lookup ↔ lookupRev gives an empty equivalence.
         let h := addressBook_invariant empty empty_consistent addr1 (1 : ActorId)
         -- The iff is between two `none`-options, so both sides are False.
-        assert (¬ (empty.lookup addr1 = some 1)) "lookup is none"
-        assert (¬ (empty.lookupRev 1 = some addr1)) "lookupRev is none"
+        assertThat (¬ (empty.lookup addr1 = some 1)) "lookup is none"
+        assertThat (¬ (empty.lookupRev 1 = some addr1)) "lookupRev is none"
         let _ := h  -- API stability: theorem applies
         pure ()
     }

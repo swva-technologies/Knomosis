@@ -109,7 +109,7 @@ theorem nextBudgets_eq_none_iff (terms : Terms) (action : Action) (signer : Acto
     (b : BudgetState) (h : terms.charge ≤ units) :
     (nextBudgets terms (.topUpActionBudget signer units) signer b).isSome := by
   rw [Option.isSome_iff_ne_none, ne_eq, nextBudgets_eq_none_iff]
-  simp only [budgetCreditTo, budgetCredit, budgetSold, if_true]
+  simp only [budgetCreditTo, budgetCredit, budgetSold, ite_true]
   omega
 
 /-- What an action adds to the sum of all budgets. -/
@@ -235,7 +235,7 @@ theorem budget_lt_of_fits {st : LedgerAction} {budgetOf : ActorId → Nat}
         have := of_decide_eq_true h_target
         rw [h_eq] at this; omega
       · simpa [budgetCreditTo, h_c, h_eq] using h_a
-  · have h_eq : st.terms.poster = a := Decidable.byContradiction fun h => h_paid (if_neg h)
+  · have h_eq : st.terms.poster = a := Decidable.byContradiction fun h => h_paid (ite_eq_right h)
     rcases h_poster with h_zero | h_fits
     · exact absurd (by simp [Terms.payTo, h_zero]) h_paid
     · rw [h_eq] at h_fits; exact of_decide_eq_true h_fits

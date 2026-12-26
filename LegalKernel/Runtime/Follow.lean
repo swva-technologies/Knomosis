@@ -53,7 +53,7 @@ open LegalKernel.Authority LegalKernel.Bridge LegalKernel.Encoding LegalKernel.F
       split
       · next es' hok =>
         obtain ⟨log, h_log⟩ := ih es' (e.1 + 1) h_head h_tail
-        exact ⟨(e.1, st) :: log, by simp only [runtimeFold, if_pos h_le, hok, h_log]⟩
+        exact ⟨(e.1, st) :: log, by simp only [runtimeFold, ite_eq_left h_le, hok, h_log]⟩
       · exact ih es first (fun e' he => h_first e' (List.mem_cons_of_mem _ he)) h_tail
 
 /-! ## A list as a node has it
@@ -249,7 +249,7 @@ private theorem runList_inCommon (cfg : RuntimeConfig)
         dsimp only at h_kept ⊢
         split at h_kept
         · next h_same =>
-          rw [if_pos h_same]
+          rw [ite_eq_left h_same]
           simp only [replayLoopWith] at h_kept
           split at h_kept
           · next cs₁ hstep =>
@@ -261,7 +261,7 @@ private theorem runList_inCommon (cfg : RuntimeConfig)
           · cases h_kept
         · next h_other =>
           cases h_kept
-          rw [if_neg h_other]; rfl
+          rw [ite_eq_right h_other]; rfl
 
 /-! ## Following a turn -/
 
@@ -323,7 +323,7 @@ private theorem run_listed {cfg : RuntimeConfig} {h : History}
       | none => rfl
       | some st =>
         rw [h_action, Option.bind_some, History.place,
-          if_pos (h_after e List.mem_cons_self)] at h_none
+          ite_eq_left (h_after e List.mem_cons_self)] at h_none
         simp only [Option.map_some, Option.getD_some, runOrSkip]
         split at h_none
         · cases h_none
@@ -416,7 +416,7 @@ private theorem position_lt_of_lt_countBefore {h : History} {position k : Nat} {
         have h_k : k < h.entries.size := by omega
         have h_at : (h₁.cut (k + 1)).entries[k]? = some h.entries[k] := by
           simp only [cut, h_entries]
-          rw [Array.getElem?_extract, if_pos (by omega), Nat.zero_add,
+          rw [Array.getElem?_extract, ite_eq_left (by omega), Nat.zero_add,
             Array.getElem?_eq_getElem h_k]
         simp only [nextAt, h_at, Option.map_some, Option.getD_some]
         by_cases h_empty : kept = []
@@ -430,7 +430,7 @@ private theorem position_lt_of_lt_countBefore {h : History} {position k : Nat} {
           have h_last : kept[kept.length - 1]? = some h.entries[k] := by
             have h_sum : h.countBefore first + kept.length = k + 1 := h_n
             generalize kept.length = n at h_kept h_len h_sum ⊢
-            rw [h_kept, List.getElem?_take, if_pos (by omega), List.getElem?_drop,
+            rw [h_kept, List.getElem?_take, ite_eq_left (by omega), List.getElem?_drop,
               Array.getElem?_toList, show h.countBefore first + (n - 1) = k by omega,
               Array.getElem?_eq_getElem h_k]
           exact List.mem_of_getElem? h_last

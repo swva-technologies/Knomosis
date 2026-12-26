@@ -224,7 +224,7 @@ def tests : List TestCase :=
         -- TotalSupplyEquals 1 999 fundedState is FALSE (actual is 150).
         -- We check this is well-formed (decidable) and false.
         let actualSupply := TotalSupply fundedState 1
-        assert (decide (actualSupply ≠ 999))
+        assertThat (decide (actualSupply ≠ 999))
           "fundedState's r=1 supply should not equal 999"
         assertEq (expected := (150 : Nat))
                  (actual   := actualSupply)
@@ -298,10 +298,10 @@ def tests : List TestCase :=
         -- Step 4: transfer 30 from actor 1 to actor 2 (zero-sum) ⟹ supply 170.
         let s4 := step_impl s3 (transfer 7 1 2 30)
         -- Per-step non-decrease assertions.
-        assert (decide (TotalSupply s0 7 ≤ TotalSupply s1 7)) "step 1 non-decreasing"
-        assert (decide (TotalSupply s1 7 ≤ TotalSupply s2 7)) "step 2 non-decreasing"
-        assert (decide (TotalSupply s2 7 ≤ TotalSupply s3 7)) "step 3 non-decreasing"
-        assert (decide (TotalSupply s3 7 ≤ TotalSupply s4 7)) "step 4 non-decreasing"
+        assertThat (decide (TotalSupply s0 7 ≤ TotalSupply s1 7)) "step 1 non-decreasing"
+        assertThat (decide (TotalSupply s1 7 ≤ TotalSupply s2 7)) "step 2 non-decreasing"
+        assertThat (decide (TotalSupply s2 7 ≤ TotalSupply s3 7)) "step 3 non-decreasing"
+        assertThat (decide (TotalSupply s3 7 ≤ TotalSupply s4 7)) "step 4 non-decreasing"
         -- Final supply check: 0 + 100 + 50 + (10 * 2) + 0 = 170.
         assertEq (expected := (170 : Nat)) (actual := TotalSupply s4 7) "final supply"
     }

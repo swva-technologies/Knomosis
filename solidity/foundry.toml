@@ -6,6 +6,13 @@ test = "test"
 script = "script"
 solc = "/usr/local/bin/solc"
 evm_version = "osaka"
+# The rules that the tests and the deployment run under: those of Sepolia,
+# and of mainnet from the Glamsterdam fork on.  The code itself uses nothing
+# newer than Osaka.
+hardfork = "amsterdam"
+# Gas is measured around a call within one test.  With a transaction for each
+# call the measure would have the 21,000 of a transaction in it.
+isolate = false
 optimizer = true
 optimizer_runs = 200
 via_ir = true
@@ -66,6 +73,20 @@ fuzz = { runs = 1000 }
 remappings = [
     "@openzeppelin/contracts/=lib/openzeppelin-contracts/contracts/",
     "forge-std/=lib/forge-std/src/",
+]
+
+# `forge lint` runs in every build, and CI fails on a warning.  These rules ask
+# what the contracts mean to do everywhere: a verifier reads what a stranger
+# sends in loops and refuses it in them, or asks another of our contracts for
+# each action; a variable starts at zero, as the language says; and the bridge
+# pays people, and logs it once they are paid.
+[lint]
+exclude_lints = [
+    "require-revert-in-loop",
+    "calls-loop",
+    "uninitialized-local",
+    "arbitrary-send-eth",
+    "reentrancy-events",
 ]
 
 [fmt]

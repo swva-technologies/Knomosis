@@ -158,7 +158,7 @@ def tests : List TestCase :=
         for e in entries (← readSeed) do
           assertEq (expected := e.msgValue) (actual := e.userAmount + e.poolAmount)
             s!"{e.category}: user + pool = value"
-          assert (e.ammSeedAmount ≤ e.poolAmount) s!"{e.category}: seed exceeds the pool amount"
+          assertThat (e.ammSeedAmount ≤ e.poolAmount) s!"{e.category}: seed exceeds the pool amount"
           assertEq (expected := 192) (actual := e.receiptTail.size) s!"{e.category}: tail size"
     }
   , { name := "deposit split: hand-computed values"
@@ -170,7 +170,7 @@ def tests : List TestCase :=
   , { name := "deposit split: most entries seed the swap pool"
     , body := do
         let seeded := (entries (← readSeed)).filter (·.ammSeedAmount > 0)
-        assert (seeded.length ≥ 50) s!"only {seeded.length} entries bind a non-zero seed"
+        assertThat (seeded.length ≥ 50) s!"only {seeded.length} entries bind a non-zero seed"
     }
   , { name := "deposit split: write deposit_fee_split.json"
     , body := do writeHashDependentFixture fixtureName (buildFixture (← readSeed)).encode

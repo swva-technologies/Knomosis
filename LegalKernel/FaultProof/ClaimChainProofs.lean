@@ -442,7 +442,7 @@ theorem Effect.later {R : Refuter Root} {c c' : ClaimChain Root} {t : Transactio
     (h : Effect R c t c') : Later c c' := by
   cases h with
   | record turn n h h_ring =>
-    refine ⟨rfl, Nat.le_refl _, fun turn' h' => if_neg fun h_eq => ?_⟩
+    refine ⟨rfl, Nat.le_refl _, fun turn' h' => ite_eq_right fun h_eq => ?_⟩
     subst h_eq; omega
   | _ => exact ⟨rfl, Nat.le_refl _, fun _ _ => rfl⟩
 
@@ -581,8 +581,8 @@ theorem Inv.effect {R : Refuter Root} {c c' : ClaimChain Root} {t : Transaction 
         c.claims.map fun x => if x.bond = k.bond ∧ x.period = s.period
           then { x with rivals := k'.bond :: x.rivals } else x := by
       by_cases h_x : x.bond = k.bond ∧ x.period = s.period
-      · exact ⟨k'.bond :: x.rivals, List.mem_map.mpr ⟨x, hx, if_pos h_x⟩⟩
-      · exact ⟨x.rivals, List.mem_map.mpr ⟨x, hx, if_neg h_x⟩⟩
+      · exact ⟨k'.bond :: x.rivals, List.mem_map.mpr ⟨x, hx, ite_eq_left h_x⟩⟩
+      · exact ⟨x.rivals, List.mem_map.mpr ⟨x, hx, ite_eq_right h_x⟩⟩
     refine ⟨?_, shown fun x hx _ => h.bonded x hx, shown fun x hx _ => h.over x hx, h.fresh, h.ring,
       ?_⟩
     · intro y hy y' hy' h₁ h₂
@@ -594,7 +594,7 @@ theorem Inv.effect {R : Refuter Root} {c c' : ClaimChain Root} {t : Transaction 
     · intro y hy r hr
       obtain ⟨x, hx, rfl⟩ := List.mem_map.mp hy
       by_cases h_x : x.bond = k.bond ∧ x.period = s.period
-      · rw [if_pos h_x] at hr ⊢
+      · rw [ite_eq_left h_x] at hr ⊢
         obtain rfl : x = k := h.unique x hx k h_mem h_x.1 (h_x.2.trans h_p.symm)
         rcases List.mem_cons.mp hr with rfl | hr
         · refine ⟨h.fresh _ (h.bonded k' h_mem'), fun _ _ => ?_⟩
@@ -604,7 +604,7 @@ theorem Inv.effect {R : Refuter Root} {c c' : ClaimChain Root} {t : Transaction 
           obtain ⟨z, h₁, h₂⟩ := (h.rivals x hx r hr).2 hb hm
           obtain ⟨rs, h_rs⟩ := there z h₁
           exact ⟨_, h_rs, h₂⟩
-      · rw [if_neg h_x] at hr ⊢
+      · rw [ite_eq_right h_x] at hr ⊢
         refine ⟨(h.rivals x hx r hr).1, fun hb hm => ?_⟩
         obtain ⟨z, h₁, h₂⟩ := (h.rivals x hx r hr).2 hb hm
         obtain ⟨rs, h_rs⟩ := there z h₁
@@ -903,8 +903,8 @@ private theorem safe_effect {R : Refuter Root} {L : Ledger Root} {c c' f : Claim
   | rival k k' s h_k h_k' h_s h_since h_start h_ne =>
     refine ⟨h_live, Nat.le_refl _, fun x hx _ _ _ => ?_⟩
     by_cases h_x : x.bond = k.bond ∧ x.period = s.period
-    · exact ⟨k'.bond :: x.rivals, List.mem_map.mpr ⟨x, hx, if_pos h_x⟩⟩
-    · exact ⟨x.rivals, List.mem_map.mpr ⟨x, hx, if_neg h_x⟩⟩
+    · exact ⟨k'.bond :: x.rivals, List.mem_map.mpr ⟨x, hx, ite_eq_left h_x⟩⟩
+    · exact ⟨x.rivals, List.mem_map.mpr ⟨x, hx, ite_eq_right h_x⟩⟩
   | settleClaim | settleEmpty =>
     all_goals
       refine ⟨h_live, ?_, fun k hk _ _ _ => ⟨k.rivals, hk⟩⟩
@@ -991,7 +991,7 @@ theorem honest_bond_safe (R : Refuter Root) (L : Ledger Root) (genesis : Root)
 /-- A guard that holds. -/
 private theorem bind_guard {p : Prop} [Decidable p] {β : Type} {f : Unit → Option β} (h : p) :
     (guard p >>= f) = f () := by
-  unfold guard; rw [if_pos h]; rfl
+  unfold guard; rw [ite_eq_left h]; rfl
 
 /-- A true claim whose time is over settles, or a rival of it can be refuted;
     seen from a later chain `f`. -/
@@ -1029,7 +1029,7 @@ theorem Inv.settles_or_refutes {R : Refuter Root} {L : Ledger Root} {c f : Claim
         ⟨Bool.and_eq_true_iff.mpr ⟨h₁, h_time⟩, h₂⟩, h₃⟩
     have h_find : c.claimOf k.bond c.marker = some k := h_next ▸ h_inv.claimOf h_k
     unfold step
-    rw [if_pos h_block]
+    rw [ite_eq_left h_block]
     simp only [act]
     rw [bind_guard h_open]
     refine Option.bind_eq_some_iff.mpr ⟨k, h_find, ?_⟩
@@ -1056,7 +1056,7 @@ theorem Inv.settles_or_refutes {R : Refuter Root} {L : Ledger Root} {c f : Claim
       by simp [burn]⟩
     have h_find : c.claimOf r s'.period = some k' := by rw [h_p', ← h_b]; exact h_inv.claimOf h_k'
     unfold step
-    rw [if_pos h_block]
+    rw [ite_eq_left h_block]
     simp only [act]
     refine Option.bind_eq_some_iff.mpr ⟨k', h_find, ?_⟩
     rw [bind_guard ⟨h_since, Nat.le_of_eq (h_p'.trans (h_p.trans h_next)).symm, h_seg', h_ref⟩]

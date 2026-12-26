@@ -113,7 +113,7 @@ def tests : List TestCase :=
         same (climb 3 node) (rootOf [lo, hi]) "three levels above the node"
         -- NEGATIVE CONTROL: were a node to float like a leaf, the same
         -- pair of leaves parting at another level would share this root.
-        assert (node.toList != (rootOf [lo, hi]).toList) "the level is part of the root"
+        assertThat (node.toList != (rootOf [lo, hi]).toList) "the level is part of the root"
     }
   , { name := "three entries"
     , body := do

@@ -108,7 +108,7 @@ theorem totalSupply_after_burn
     TotalSupply (step_impl s (burn r fromActor amount)) r + amount =
     TotalSupply s r := by
   rw [step_impl]
-  simp only [if_pos hpre]
+  simp only [ite_eq_left hpre]
   show TotalSupply ((burn r fromActor amount).apply_impl s) r + amount =
        TotalSupply s r
   simp only [burn]
@@ -135,11 +135,11 @@ theorem burn_other_resource_untouched
     s.balances[r']? := by
   rw [step_impl]
   by_cases hpre : (burn r fromActor amount).pre s
-  · simp only [if_pos hpre]
+  · simp only [ite_eq_left hpre]
     show ((burn r fromActor amount).apply_impl s).balances[r']? = s.balances[r']?
     simp only [burn, setBalance]
     rw [RBMap.find?_insert_other _ r r' _ h]
-  · simp only [if_neg hpre]
+  · simp only [ite_eq_right hpre]
 
 /-- Pointwise per-actor balance preservation at any `r' ≠ r`. -/
 theorem burn_does_not_touch_other_resources

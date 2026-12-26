@@ -459,8 +459,8 @@ def necessityTests : List TestCase :=
         let enc (n : Nat) := ByteArray.mk (Encoding.encodeAmount n).toArray
         let H := fun x => hashBytes (if x == enc 90 then enc 100 else x)
         let st := sign (.transfer 1 7 8 30)
-        assert (!steered H base st (stepMultiBundleWith H base st)) "the honest bundle is right"
-        assert (steered H base st (claiming H base st (.balance 1 7) (enc 90)))
+        assertThat (!steered H base st (stepMultiBundleWith H base st)) "the honest bundle is right"
+        assertThat (steered H base st (claiming H base st (.balance 1 7) (enc 90)))
           "the false balance is accepted"
     }
   , { name := "an action wider than a cell key steers nothing"
@@ -468,19 +468,19 @@ def necessityTests : List TestCase :=
         -- The deposit id aliases one the state has consumed.
         let es := withDeposit narrowId
         let st := sign (.deposit 1 8 5 wideId)
-        assert (!decide (Encoding.Action.fieldsBounded st.action)) "the action is too wide"
+        assertThat (!decide (Encoding.Action.fieldsBounded st.action)) "the action is too wide"
         let b := claiming hashBytes es st (.bridgeConsumed wideId)
           (getCellValue es (.bridgeConsumed narrowId))
         assertEq (expected := some (commitExtendedState es))
           (actual := verifierPostRootMulti (commitExtendedState es) st 0 b)
           "the aliased record opens, and the step is a no-op"
-        assert (!steered hashBytes es st b) "so is the published one"
+        assertThat (!steered hashBytes es st b) "so is the published one"
     }
   , { name := "a state key wider than its word steers the root"
     , body := do
         let es := withDeposit wideId
         let st := sign (.deposit 1 8 5 narrowId)
-        assert (steered hashBytes es st (claiming hashBytes es st (.bridgeConsumed narrowId)
+        assertThat (steered hashBytes es st (claiming hashBytes es st (.bridgeConsumed narrowId)
           (getCellValue es (.bridgeConsumed wideId)))) "the aliased record is accepted"
     }
   , { name := "a balance wider than its head steers the root"
@@ -489,7 +489,7 @@ def necessityTests : List TestCase :=
         -- bundle itself reads 5 and the transfer looks unfunded.
         let es : ExtendedState := { base with base := setBalance base.base 1 7 (2 ^ 256 + 5) }
         let st := sign (.transfer 1 7 8 30)
-        assert (steered hashBytes es st (stepMultiBundle es st)) "the no-op is accepted"
+        assertThat (steered hashBytes es st (stepMultiBundle es st)) "the no-op is accepted"
     }
   ]
 

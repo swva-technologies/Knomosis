@@ -119,7 +119,7 @@ theorem totalSupply_after_mint
     TotalSupply (step_impl s (mint r to amount)) r =
     TotalSupply s r + amount := by
   rw [step_impl]
-  simp only [if_pos hpre]
+  simp only [ite_eq_left hpre]
   show TotalSupply ((mint r to amount).apply_impl s) r =
        TotalSupply s r + amount
   simp only [mint]
@@ -150,11 +150,11 @@ theorem mint_other_resource_untouched
     s.balances[r']? := by
   rw [step_impl]
   by_cases hpre : (mint r to amount).pre s
-  · simp only [if_pos hpre]
+  · simp only [ite_eq_left hpre]
     show ((mint r to amount).apply_impl s).balances[r']? = s.balances[r']?
     simp only [mint, setBalance]
     rw [RBMap.find?_insert_other _ r r' _ h]
-  · simp only [if_neg hpre]
+  · simp only [ite_eq_right hpre]
 
 /-- Pointwise per-actor balance preservation at any `r' ≠ r`.  Direct
     consequence of `mint_other_resource_untouched` collapsed at the

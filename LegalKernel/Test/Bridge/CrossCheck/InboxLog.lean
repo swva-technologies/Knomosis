@@ -212,11 +212,11 @@ def tests : List TestCase :=
         let mixed := turns.filter fun t =>
           inbox.queueEnd t > 8 ∧ usedIn t inbox.depositPlaces > 1 ∧
             (batches.filter (·.place.turn = t)).length > 1
-        assert (mixed.length ≥ 3) s!"turns with several of each: {mixed}"
-        assert (turns.any (inbox.entriesEnd · = 0)) "a turn without entries" }
+        assertThat (mixed.length ≥ 3) s!"turns with several of each: {mixed}"
+        assertThat (turns.any (inbox.entriesEnd · = 0)) "a turn without entries" }
   , { name := "a request reads back as its turn"
     , body := for turn in turns do
-        assert (Serve.Request.decode ⟨(request turn).toArray⟩ =
+        assertThat (Serve.Request.decode ⟨(request turn).toArray⟩ =
           some (.follow turn (inbox.entriesEnd turn) lease fees (entriesOf turn))) s!"turn {turn}" }
   , { name := "write inbox_log.json fixture file"
     , body := CrossCheck.writeHashDependentFixture "inbox_log.json" buildFixture.encodeIndented } ]

@@ -103,7 +103,6 @@ private theorem refresh_ofEntries (hH : Hash32 H) (es : ExtendedState) {U : List
       (SmtTree.setEntry entries (smtCellKey H c) (presentValue es c))
       (fun t ht => h_c t (List.mem_cons_of_mem _ ht))
       (fun t v h => by
-        dsimp only at h
         split at h
         · next h_t => exact h_t ▸ h_c c List.mem_cons_self
         · exact h_U t v h)
@@ -112,8 +111,8 @@ private theorem refresh_ofEntries (hH : Hash32 H) (es : ExtendedState) {U : List
         rw [SmtTree.mem_setEntry, h_g]
         constructor
         · rintro (⟨h_k, h_v⟩ | ⟨⟨t, h_k, h_v⟩, h_ne⟩)
-          · exact ⟨c, h_k, (if_pos rfl).trans h_v⟩
-          · exact ⟨t, h_k, (if_neg fun h : t = c => h_ne (h ▸ h_k)).trans h_v⟩
+          · exact ⟨c, h_k, (ite_eq_left rfl).trans h_v⟩
+          · exact ⟨t, h_k, (ite_eq_right fun h : t = c => h_ne (h ▸ h_k)).trans h_v⟩
         · rintro ⟨t, h_k, h_v⟩
           dsimp only at h_v
           split at h_v

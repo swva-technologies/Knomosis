@@ -41,6 +41,8 @@ library SlotPrice {
     ) internal pure returns (uint256 price, uint256 pay) {
         uint256 blobs = (slots + SlotReader.BLOB_SLOTS - 1) / SlotReader.BLOB_SLOTS;
         uint256 cost = (relayed ? RELAY_GAS : POSTING_GAS) * baseFee
+            // A blob is paid whole.
+            // forge-lint: disable-next-line(divide-before-multiply)
             + blobs * BLOB_GAS * blobBaseFee + placeFee;
         uint256 tenths = 10 * slots * 1 gwei;
         price = (11 * cost + tenths - 1) / tenths;

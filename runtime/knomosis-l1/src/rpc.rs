@@ -59,6 +59,18 @@ pub enum L1Error {
     Answer(&'static str),
 }
 
+impl L1Error {
+    /// Whether a smaller request may be answered.  One that came too soon after
+    /// others is not, and more of them would only make it worse.
+    fn may_be_too_much(&self) -> bool {
+        match self {
+            Self::Answer(_) | Self::Refused { .. } => true,
+            Self::Http(status) => status.split(' ').nth(1) != Some("429"),
+            Self::Nothing | Self::Url(_) | Self::Io(_) => false,
+        }
+    }
+}
+
 /// Where a server is.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub(crate) struct Endpoint {
@@ -207,8 +219,9 @@ impl Rpc {
                 "topics": topics,
             }]);
             let logs = match self.call("eth_getLogs", &filter) {
-                // A long answer is cut off, and some nodes refuse to give one.
-                Err(L1Error::Answer(_) | L1Error::Refused { .. }) if first < last => {
+                // A long answer is cut off, and some nodes refuse to give one,
+                // in the answer or by HTTP.
+                Err(error) if first < last && error.may_be_too_much() => {
                     count = (last - first).div_ceil(2);
                     continue;
                 }
@@ -397,19 +410,22 @@ mod tests {
                    \"0x0707070707070707070707070707070707070707\",\"topics\":[],\"data\":\"0x05\"}]}";
         let cut = &log[..log.len() - 9];
         let refused = "HTTP/1.1 200 OK\r\n\r\n{\"error\":{\"code\":-32005}}";
+        let too_long = "HTTP/1.1 413 Payload Too Large\r\n\r\n";
         let read = |_: &_, _: &[_], data: &[u8]| data.first().copied();
         let day = (100, 7_299);
         for (answers, blocks) in [
             (vec![log; 3], vec![day, (7_300, 14_499), (14_500, 14_500)]),
             (
-                vec![cut, refused, log, log, log, log],
+                vec![cut, too_long, refused, log, log, log, log, log],
                 vec![
                     day,
                     (100, 3_699),
                     (100, 1_899),
-                    (1_900, 5_499),
-                    (5_500, 12_699),
-                    (12_700, 14_500),
+                    (100, 999),
+                    (1_000, 2_799),
+                    (2_800, 6_399),
+                    (6_400, 13_599),
+                    (13_600, 14_500),
                 ],
             ),
         ] {
@@ -428,6 +444,11 @@ mod tests {
                 );
             }
         }
+        // A node that has had too many requests gets no more of them.
+        let (rpc, serving) = server(vec!["HTTP/1.1 429 Too Many Requests\r\n\r\n"]);
+        let busy = rpc.logs(&[7; 20], &[], 100..=14_500, read);
+        assert!(matches!(busy, Err(L1Error::Http(_))));
+        assert_eq!(serving.join().unwrap().len(), 1);
         // One block's logs cannot be asked for in parts.
         let (rpc, _serving) = server(vec![refused]);
         let one = rpc.logs(&[7; 20], &[], 5..=5, read);

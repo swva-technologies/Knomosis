@@ -114,7 +114,7 @@ private def stripWhitespace (s : String) : String :=
   String.ofList r
 
 /-- True iff `s` starts with `pfx`.  Implemented over `List Char`
-    to sidestep Lean 4.29.1's `String.Slice` / `String.Pos.Raw` API
+    to sidestep the `String.Slice` / `String.Pos.Raw` API
     churn. -/
 private def hasPrefix (s : String) (pfx : String) : Bool :=
   let rec go : List Char → List Char → Bool

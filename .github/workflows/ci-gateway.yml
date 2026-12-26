@@ -65,8 +65,8 @@ jobs:
     timeout-minutes: 10
     steps:
       - name: Checkout
-        # actions/checkout v4.3.1 (SHA pinned, matches ci-rust.yml).
-        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+        # actions/checkout v7.0.1 (SHA pinned, matches ci-rust.yml).
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
 
       - name: Show Node toolchain (pre-installed on ubuntu-latest)
         shell: bash

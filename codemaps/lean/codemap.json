@@ -15,11 +15,11 @@
       "**/*.lean"
     ],
     "digest_algorithm": "sha256",
-    "source_digest": "4c635fcab5048f812ed367f0fe53b982d36bee14b5cb16229804ea3b933ca0d3"
+    "source_digest": "24d827885cd0c2baa78e23168f3867da6aa7a024203c46958f23bac98ab513c5"
   },
   "summary": {
     "module_count": 482,
-    "declaration_count": 7671
+    "declaration_count": 7675
   },
   "modules": [
     {
@@ -22611,7 +22611,7 @@
         {
           "kind": "theorem",
           "name": "refresh_stateTree",
-          "line": 129,
+          "line": 128,
           "called": [
             "CellTag",
             "ExtendedState",
@@ -22636,7 +22636,7 @@
         {
           "kind": "theorem",
           "name": "stepTree_stateTree",
-          "line": 157,
+          "line": 156,
           "called": [
             "ExtendedState",
             "Hash32",
@@ -22653,7 +22653,7 @@
         {
           "kind": "theorem",
           "name": "incrementalRoot_eq_commitExtendedState",
-          "line": 166,
+          "line": 165,
           "called": [
             "ExtendedState",
             "FaultProof",
@@ -24580,7 +24580,7 @@
         {
           "kind": "theorem",
           "name": "verifierPostRootMultiWith_of_crossing",
-          "line": 1310,
+          "line": 1309,
           "called": [
             "BundleReads",
             "ExtendedState",
@@ -24602,7 +24602,7 @@
         {
           "kind": "theorem",
           "name": "stepFunction_off_frontier",
-          "line": 1327,
+          "line": 1326,
           "called": [
             "CellTag",
             "ExtendedState",
@@ -24621,7 +24621,7 @@
         {
           "kind": "theorem",
           "name": "mem_stepCells_of_live",
-          "line": 1338,
+          "line": 1337,
           "called": [
             "CellTag",
             "ExtendedState",
@@ -24642,7 +24642,7 @@
         {
           "kind": "theorem",
           "name": "verifierPostRootMultiWith_of_shapeOk",
-          "line": 1350,
+          "line": 1349,
           "called": [
             "Action.fieldsBounded",
             "CollisionFreeOn",
@@ -24694,7 +24694,7 @@
         {
           "kind": "theorem",
           "name": "verifierPostRootMulti_sound",
-          "line": 1402,
+          "line": 1401,
           "called": [
             "Action.fieldsBounded",
             "CollisionFreeOn",
@@ -24723,7 +24723,7 @@
         {
           "kind": "theorem",
           "name": "verifierPostRootMulti_eq_none_iff",
-          "line": 1432,
+          "line": 1431,
           "called": [
             "Action.fieldsBounded",
             "CollisionFreeOn",
@@ -24746,7 +24746,7 @@
         {
           "kind": "theorem",
           "name": "verifierPostRootMulti_complete",
-          "line": 1458,
+          "line": 1457,
           "called": [
             "Action.fieldsBounded",
             "BundleReads",
@@ -24792,7 +24792,7 @@
         {
           "kind": "def",
           "name": "stepMultiPostRoot",
-          "line": 1508,
+          "line": 1507,
           "called": [
             "ExtendedState",
             "FaultProof",
@@ -30045,7 +30045,7 @@
     {
       "module": "LegalKernel.Meta.ExitWitnesses",
       "path": "LegalKernel/Meta/ExitWitnesses.lean",
-      "declaration_count": 21,
+      "declaration_count": 25,
       "declarations": [
         {
           "kind": "namespace",
@@ -30165,22 +30165,60 @@
           ]
         },
         {
-          "kind": "theorem",
-          "name": "exitClaims_preimages",
+          "kind": "def",
+          "name": "Separated",
           "line": 90,
           "called": [
             "CollisionFreeOn",
+            "ExitClaim",
             "checksumHash",
             "cutHash",
-            "exitClaims",
             "exitState",
             "l1WitnessRecord"
           ]
         },
         {
           "kind": "theorem",
-          "name": "exitClaims_shown",
+          "name": "exitBalance_separated",
+          "line": 95,
+          "called": [
+            "Separated",
+            "balance"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "exitBudget_separated",
           "line": 98,
+          "called": [
+            "Separated"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "exitDeposit_separated",
+          "line": 101,
+          "called": [
+            "Separated",
+            "deposit"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "exitClaims_preimages",
+          "line": 104,
+          "called": [
+            "Separated",
+            "exitBalance_separated",
+            "exitBudget_separated",
+            "exitClaims",
+            "exitDeposit_separated"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "exitClaims_shown",
+          "line": 113,
           "called": [
             "ExitClaim",
             "checksumHash",
@@ -30199,7 +30237,7 @@
         {
           "kind": "theorem",
           "name": "exit_claim_complete_witness",
-          "line": 108,
+          "line": 123,
           "called": [
             "balance",
             "checksumHash",
@@ -30216,7 +30254,7 @@
         {
           "kind": "theorem",
           "name": "exit_claim_sound_witness",
-          "line": 115,
+          "line": 130,
           "called": [
             "balance",
             "checksumHash",
@@ -30235,7 +30273,7 @@
         {
           "kind": "def",
           "name": "exitCalls",
-          "line": 124,
+          "line": 139,
           "called": [
             "checksumHash",
             "commitExtendedStateWith",
@@ -30247,7 +30285,7 @@
         {
           "kind": "theorem",
           "name": "exitCalls_ofLedger",
-          "line": 130,
+          "line": 145,
           "called": [
             "checksumHash",
             "commitExtendedStateWith",
@@ -30261,7 +30299,7 @@
         {
           "kind": "theorem",
           "name": "exit_paid_once_witness",
-          "line": 141,
+          "line": 156,
           "called": [
             "checksumHash",
             "exitBook",
@@ -30275,7 +30313,7 @@
         {
           "kind": "theorem",
           "name": "exit_covered_witness",
-          "line": 146,
+          "line": 161,
           "called": [
             "binaryCfg",
             "binaryTable",
@@ -30297,7 +30335,7 @@
         {
           "kind": "theorem",
           "name": "exit_only_when_stuck_witness",
-          "line": 156,
+          "line": 171,
           "called": [
             "LegalKernel",
             "Meta",
@@ -31626,7 +31664,7 @@
         {
           "kind": "theorem",
           "name": "refute_complete_witness",
-          "line": 743,
+          "line": 744,
           "called": [
             "checksumHash",
             "checksumHash_size",
@@ -31643,7 +31681,7 @@
         {
           "kind": "theorem",
           "name": "transferSegment_collisionFree",
-          "line": 749,
+          "line": 750,
           "called": [
             "CollisionFreeOn",
             "ListEntry.action?",
@@ -31662,7 +31700,7 @@
         {
           "kind": "theorem",
           "name": "refute_sound_witness",
-          "line": 760,
+          "line": 762,
           "called": [
             "LegalKernel.Meta.Witnesses",
             "checksumHash",
@@ -33173,7 +33211,7 @@
         {
           "kind": "theorem",
           "name": "l1Witness_deployment",
-          "line": 647,
+          "line": 650,
           "called": [
             "ExtendedState.empty",
             "binaryCfg",
@@ -33186,7 +33224,7 @@
         {
           "kind": "def",
           "name": "l1WitnessList",
-          "line": 654,
+          "line": 657,
           "called": [
             "deposit"
           ]
@@ -33194,7 +33232,7 @@
         {
           "kind": "theorem",
           "name": "only_recorded_deposits_credited_witness",
-          "line": 659,
+          "line": 662,
           "called": [
             "binaryCfg",
             "l1WitnessList",
@@ -33206,7 +33244,7 @@
         {
           "kind": "theorem",
           "name": "deposit_always_applies_witness",
-          "line": 666,
+          "line": 669,
           "called": [
             "binaryCfg",
             "l1WitnessList",
@@ -33218,7 +33256,7 @@
         {
           "kind": "def",
           "name": "freezeAt",
-          "line": 673,
+          "line": 676,
           "called": [
             "LedgerAction",
             "action",
@@ -33229,7 +33267,7 @@
         {
           "kind": "theorem",
           "name": "nonceWitness_adm0",
-          "line": 677,
+          "line": 680,
           "called": [
             "AuthorityPolicy.unrestricted",
             "BridgeAdmissibleWith",
@@ -33241,7 +33279,7 @@
         {
           "kind": "abbrev",
           "name": "nonceWitness1",
-          "line": 682,
+          "line": 685,
           "called": [
             "AuthorityPolicy.unrestricted",
             "ExtendedState",
@@ -33255,7 +33293,7 @@
         {
           "kind": "theorem",
           "name": "nonceWitness_adm1",
-          "line": 687,
+          "line": 690,
           "called": [
             "AuthorityPolicy.unrestricted",
             "BridgeAdmissibleWith",
@@ -33267,7 +33305,7 @@
         {
           "kind": "abbrev",
           "name": "nonceWitness2",
-          "line": 692,
+          "line": 695,
           "called": [
             "AuthorityPolicy.unrestricted",
             "ExtendedState",
@@ -33281,7 +33319,7 @@
         {
           "kind": "theorem",
           "name": "nonceWitness_adm2",
-          "line": 697,
+          "line": 700,
           "called": [
             "AuthorityPolicy.unrestricted",
             "BridgeAdmissibleWith",
@@ -33294,7 +33332,7 @@
         {
           "kind": "theorem",
           "name": "expectsNonce_le_of_reachableIn_witness",
-          "line": 703,
+          "line": 706,
           "called": [
             "AuthorityPolicy.unrestricted",
             "acceptAll",
@@ -33311,19 +33349,19 @@
         {
           "kind": "def",
           "name": "refusedExt",
-          "line": 713,
+          "line": 716,
           "called": []
         },
         {
           "kind": "def",
           "name": "acceptedExt",
-          "line": 716,
+          "line": 719,
           "called": []
         },
         {
           "kind": "theorem",
           "name": "ext_impl_noop_if_not_pre_witness",
-          "line": 720,
+          "line": 723,
           "called": [
             "ExtendedState.empty",
             "refusedExt"
@@ -33332,7 +33370,7 @@
         {
           "kind": "theorem",
           "name": "ext_impl_refines_spec_witness",
-          "line": 726,
+          "line": 729,
           "called": [
             "ExtendedState.empty",
             "acceptedExt"
@@ -33341,7 +33379,7 @@
         {
           "kind": "def",
           "name": "acceptAllCfg",
-          "line": 731,
+          "line": 734,
           "called": [
             "AuthorityPolicy.unrestricted",
             "acceptAll",
@@ -33353,7 +33391,7 @@
         {
           "kind": "theorem",
           "name": "firstFreezeAdmitted",
-          "line": 735,
+          "line": 738,
           "called": [
             "acceptAllCfg",
             "freezeAt",
@@ -33364,7 +33402,7 @@
         {
           "kind": "theorem",
           "name": "ext_invariant_preservation_witness",
-          "line": 742,
+          "line": 745,
           "called": [
             "BalancesBounded",
             "acceptAllCfg",
@@ -33379,7 +33417,7 @@
         {
           "kind": "theorem",
           "name": "firstFreezeBudgeted",
-          "line": 751,
+          "line": 754,
           "called": [
             "AuthorityPolicy.unrestricted",
             "acceptAll",
@@ -33392,7 +33430,7 @@
         {
           "kind": "theorem",
           "name": "runtimeStep_ext_witness",
-          "line": 757,
+          "line": 760,
           "called": [
             "LegalKernel.Meta.Witnesses",
             "acceptAllCfg",
@@ -34090,6 +34128,7 @@
             "late_place",
             "next",
             "postedIn",
+            "postingOf",
             "queueCall",
             "queueLane",
             "relayEntry",
@@ -34873,7 +34912,7 @@
         {
           "kind": "theorem",
           "name": "swaps_cases",
-          "line": 290,
+          "line": 289,
           "called": [
             "Action",
             "ActorId",
@@ -34897,7 +34936,7 @@
         {
           "kind": "structure",
           "name": "HeadRoom",
-          "line": 350,
+          "line": 349,
           "called": [
             "ReplayPoint",
             "expectsNonce"
@@ -34906,7 +34945,7 @@
         {
           "kind": "theorem",
           "name": "HeadRoom.mono",
-          "line": 357,
+          "line": 356,
           "called": [
             "HeadRoom",
             "ReplayPoint"
@@ -34915,7 +34954,7 @@
         {
           "kind": "theorem",
           "name": "headRoom_step",
-          "line": 366,
+          "line": 365,
           "called": [
             "ExtendedState",
             "HeadRoom",
@@ -34930,7 +34969,7 @@
         {
           "kind": "theorem",
           "name": "canonicalBounds_step",
-          "line": 383,
+          "line": 382,
           "called": [
             "BalancesBounded",
             "ExtendedState",
@@ -34964,7 +35003,7 @@
         {
           "kind": "theorem",
           "name": "canonicalBounds_of_runtimeReachable",
-          "line": 462,
+          "line": 461,
           "called": [
             "ExtendedState.CanonicalBounds",
             "HeadRoom",
@@ -36910,7 +36949,7 @@
         {
           "kind": "theorem",
           "name": "proposal?_insert",
-          "line": 88,
+          "line": 87,
           "called": [
             "ActorId",
             "Choice",
@@ -36930,7 +36969,7 @@
         {
           "kind": "def",
           "name": "tally",
-          "line": 100,
+          "line": 99,
           "called": [
             "Choice",
             "GovernanceState",
@@ -36942,7 +36981,7 @@
         {
           "kind": "theorem",
           "name": "count_addVote",
-          "line": 104,
+          "line": 103,
           "called": [
             "Choice",
             "Proposal",
@@ -36954,7 +36993,7 @@
         {
           "kind": "theorem",
           "name": "apply_proposal",
-          "line": 112,
+          "line": 111,
           "called": [
             "ActorId",
             "GovernanceState",
@@ -36977,7 +37016,7 @@
         {
           "kind": "theorem",
           "name": "runtimeStep_proposal",
-          "line": 174,
+          "line": 173,
           "called": [
             "ExtendedState",
             "LedgerAction",
@@ -36999,7 +37038,7 @@
         {
           "kind": "theorem",
           "name": "runtimeStep_vote",
-          "line": 193,
+          "line": 192,
           "called": [
             "ActorId",
             "ExtendedState",
@@ -37023,7 +37062,7 @@
         {
           "kind": "theorem",
           "name": "vote_counted_once",
-          "line": 236,
+          "line": 235,
           "called": [
             "LedgerAction",
             "ReplayPoint",
@@ -37038,7 +37077,7 @@
         {
           "kind": "theorem",
           "name": "tally_fold",
-          "line": 243,
+          "line": 242,
           "called": [
             "Choice",
             "LedgerAction",
@@ -37059,7 +37098,7 @@
         {
           "kind": "theorem",
           "name": "tally_eq_votes_cast",
-          "line": 258,
+          "line": 257,
           "called": [
             "Choice",
             "GovernanceState.empty",
@@ -37083,7 +37122,7 @@
         {
           "kind": "theorem",
           "name": "enacted_fold",
-          "line": 268,
+          "line": 267,
           "called": [
             "LedgerAction",
             "ProposalId",
@@ -37100,7 +37139,7 @@
         {
           "kind": "theorem",
           "name": "enacted_requires_quorum",
-          "line": 289,
+          "line": 288,
           "called": [
             "GovernanceState.empty",
             "GovernanceState.proposal?",
@@ -37121,7 +37160,7 @@
         {
           "kind": "structure",
           "name": "RoomsNumbered",
-          "line": 305,
+          "line": 304,
           "called": [
             "GovernanceState",
             "Proposal",
@@ -37135,7 +37174,7 @@
         {
           "kind": "theorem",
           "name": "runtimeStep_numbered",
-          "line": 313,
+          "line": 312,
           "called": [
             "ExtendedState",
             "LedgerAction",
@@ -37161,7 +37200,7 @@
         {
           "kind": "theorem",
           "name": "runtimeStep_payout",
-          "line": 353,
+          "line": 352,
           "called": [
             "ActorId",
             "Effect",
@@ -37184,7 +37223,7 @@
         {
           "kind": "theorem",
           "name": "transfer_source_le",
-          "line": 373,
+          "line": 372,
           "called": [
             "ActorId",
             "Amount",
@@ -37200,7 +37239,7 @@
         {
           "kind": "theorem",
           "name": "treasuryOf_injective",
-          "line": 386,
+          "line": 385,
           "called": [
             "RoomId",
             "firstTreasury",
@@ -37210,8 +37249,9 @@
         {
           "kind": "theorem",
           "name": "runtimeStep_treasury",
-          "line": 399,
+          "line": 398,
           "called": [
+            "Action.toTransition",
             "ExtendedState",
             "LedgerAction",
             "ResourceId",
@@ -37231,6 +37271,7 @@
             "runtimeStep",
             "runtimeStep_fields",
             "runtimeStep_payout",
+            "step_impl",
             "transfer_source_le",
             "treasuryOf",
             "treasuryOf_injective",
@@ -37240,7 +37281,7 @@
         {
           "kind": "theorem",
           "name": "treasury_fold",
-          "line": 432,
+          "line": 435,
           "called": [
             "LedgerAction",
             "ReplayPoint",
@@ -37265,7 +37306,7 @@
         {
           "kind": "theorem",
           "name": "treasury_outflow_requires_enactment",
-          "line": 461,
+          "line": 464,
           "called": [
             "GovernanceState.empty",
             "LedgerAction",
@@ -37295,7 +37336,7 @@
         {
           "kind": "theorem",
           "name": "treasury_keyless",
-          "line": 502,
+          "line": 505,
           "called": [
             "LedgerAction",
             "LegalKernel",
@@ -38699,6 +38740,7 @@
           "line": 95,
           "called": [
             "LogConfig",
+            "asked",
             "resolveKeys"
           ]
         },
@@ -39917,9 +39959,9 @@
             "ActorId",
             "BudgetState",
             "ExtendedState",
+            "LedgerAction",
             "LedgerAction.terms",
             "RuntimeConfig",
-            "Terms.payTo",
             "action",
             "budgetChargeTo",
             "budgetCreditFits",
@@ -39940,7 +39982,7 @@
         {
           "kind": "theorem",
           "name": "disabled_key_never_signs",
-          "line": 116,
+          "line": 119,
           "called": [
             "ExtendedState",
             "LegalKernel.Runtime",
@@ -43301,7 +43343,7 @@
         {
           "kind": "theorem",
           "name": "Booked.can_pay",
-          "line": 824,
+          "line": 823,
           "called": [
             "Booked",
             "Order",
@@ -43312,7 +43354,7 @@
         {
           "kind": "theorem",
           "name": "Booked.owed_le",
-          "line": 839,
+          "line": 837,
           "called": [
             "Booked"
           ]
@@ -43320,7 +43362,7 @@
         {
           "kind": "def",
           "name": "Tracked",
-          "line": 849,
+          "line": 847,
           "called": [
             "Amount",
             "Booked",
@@ -43333,7 +43375,7 @@
         {
           "kind": "theorem",
           "name": "Tracked.gift",
-          "line": 854,
+          "line": 852,
           "called": [
             "Amount",
             "ResourceId",
@@ -43344,7 +43386,7 @@
         {
           "kind": "theorem",
           "name": "Booked.empty",
-          "line": 860,
+          "line": 858,
           "called": [
             "Booked",
             "RoundId",
@@ -43357,7 +43399,7 @@
         {
           "kind": "theorem",
           "name": "Tracked.run",
-          "line": 876,
+          "line": 874,
           "called": [
             "Amount",
             "Booked",
@@ -43378,7 +43420,7 @@
         {
           "kind": "def",
           "name": "SwapAction.Moves",
-          "line": 910,
+          "line": 908,
           "called": [
             "Amount",
             "ResourceId",
@@ -43391,7 +43433,7 @@
         {
           "kind": "theorem",
           "name": "Tracked.step",
-          "line": 916,
+          "line": 914,
           "called": [
             "ActorId",
             "Amount",
@@ -43411,7 +43453,7 @@
         {
           "kind": "theorem",
           "name": "Tracked.can_settle",
-          "line": 949,
+          "line": 947,
           "called": [
             "ActorId",
             "Booked",
@@ -43433,7 +43475,7 @@
         {
           "kind": "theorem",
           "name": "Tracked.orders_covered",
-          "line": 992,
+          "line": 990,
           "called": [
             "Order",
             "OrderKey",
@@ -43452,7 +43494,7 @@
         {
           "kind": "def",
           "name": "SwapState.owes",
-          "line": 1026,
+          "line": 1024,
           "called": [
             "Amount",
             "ResourceId",
@@ -43462,7 +43504,7 @@
         {
           "kind": "theorem",
           "name": "Tracked.solvent",
-          "line": 1031,
+          "line": 1029,
           "called": [
             "LegalKernel",
             "SwapState",
@@ -44012,8 +44054,8 @@
             "LocalPolicy",
             "PublicKey",
             "TestCase",
-            "assert",
             "assertEq",
+            "assertThat",
             "burn",
             "distributeOthers",
             "emptyState",
@@ -44164,7 +44206,7 @@
             "ActorId",
             "ExtendedState",
             "action",
-            "assert",
+            "assertThat",
             "run"
           ]
         },
@@ -44205,8 +44247,8 @@
             "accept",
             "action",
             "ammReserveActor",
-            "assert",
             "assertEq",
+            "assertThat",
             "balance",
             "bridgeActor",
             "budgetChargeTo",
@@ -44294,7 +44336,7 @@
             "PublicKey",
             "TestCase",
             "act",
-            "assert",
+            "assertThat",
             "k1",
             "k2",
             "key",
@@ -44729,8 +44771,8 @@
             "PublicKey",
             "TestCase",
             "advanceNonce",
-            "assert",
             "assertEq",
+            "assertThat",
             "base",
             "emptyState",
             "expectsNonce",
@@ -44866,7 +44908,7 @@
             "TestCase",
             "act",
             "ammReserveActor",
-            "assert",
+            "assertThat",
             "backedTable",
             "binaryRule_allows",
             "binaryTable",
@@ -44979,7 +45021,7 @@
             "TestCase",
             "action",
             "advanceNonce",
-            "assert",
+            "assertThat",
             "expectsNonce",
             "fundedExtendedState",
             "limits",
@@ -44988,7 +45030,7 @@
           ]
         },
         {
-          "kind": "def",
+          "kind": "theorem",
           "name": "mkAdmissible",
           "line": 154,
           "called": [
@@ -45025,8 +45067,8 @@
             "apply_admissible",
             "apply_admissible_base",
             "apply_admissible_registry",
-            "assert",
             "assertEq",
+            "assertThat",
             "base",
             "burn",
             "deposited",
@@ -45056,8 +45098,8 @@
             "TestCase",
             "action",
             "advanceNonce",
-            "assert",
             "assertEq",
+            "assertThat",
             "expectsNonce",
             "fundedExtendedState",
             "limits",
@@ -45081,7 +45123,7 @@
             "TestCase",
             "applyActionToRegistry",
             "apply_admissible",
-            "assert",
+            "assertThat",
             "k1",
             "k2",
             "non_replaceKey_preserves_registry",
@@ -45409,8 +45451,8 @@
             "Limits",
             "Nonce",
             "TestCase",
-            "assert",
             "assertEq",
+            "assertThat",
             "base",
             "declaredTypes",
             "fits",
@@ -45600,8 +45642,8 @@
             "addr2",
             "addr3",
             "addressBook_invariant",
-            "assert",
             "assertEq",
+            "assertThat",
             "assign_fresh_actorId",
             "assign_fresh_actorId_le",
             "assign_idempotent_for_known",
@@ -45705,8 +45747,8 @@
             "TestCase",
             "ammReserveActor",
             "ammReserveActor_ne_bridgeActor",
-            "assert",
             "assertEq",
+            "assertThat",
             "assign_preserves_reserved_invariant",
             "book",
             "bridgeActor",
@@ -45854,8 +45896,8 @@
             "BlobSlots",
             "LegalKernel.Test.Bridge.CrossCheck",
             "TestCase",
-            "assert",
             "assertEq",
+            "assertThat",
             "blobDecode",
             "blobEncode",
             "liveActionTags",
@@ -45953,8 +45995,8 @@
             "CellTag",
             "LegalKernel.Test.Bridge.CrossCheck",
             "TestCase",
-            "assert",
             "assertEq",
+            "assertThat",
             "cellKeyPreimage",
             "check",
             "corpusTags",
@@ -46079,7 +46121,7 @@
             "Json.encode",
             "LegalKernel.Test.Bridge.CrossCheck.ClaimWatch",
             "TestCase",
-            "assert",
+            "assertThat",
             "buildFixture",
             "encode",
             "encoded",
@@ -46243,8 +46285,8 @@
             "DepositFeeSplit",
             "LegalKernel.Test.Bridge.CrossCheck",
             "TestCase",
-            "assert",
             "assertEq",
+            "assertThat",
             "bpsShare",
             "bpsShare_le",
             "buildFixture",
@@ -47119,8 +47161,8 @@
             "L1Deposit",
             "LegalKernel.Test.Bridge.CrossCheck",
             "TestCase",
-            "assert",
             "assertEq",
+            "assertThat",
             "balance",
             "book",
             "cases",
@@ -47879,8 +47921,8 @@
             "InboxLog",
             "LegalKernel.Test.Bridge.CrossCheck",
             "TestCase",
-            "assert",
             "assertEq",
+            "assertThat",
             "entriesOf",
             "fees",
             "follow",
@@ -48041,7 +48083,7 @@
             "LegalKernel.Test.Bridge.CrossCheck",
             "QueuedEntry",
             "TestCase",
-            "assert"
+            "assertThat"
           ]
         }
       ]
@@ -48431,8 +48473,8 @@
             "ExtendedState",
             "LegalKernel.Test.Bridge.CrossCheck.MultiProof",
             "TestCase",
-            "assert",
             "assertEq",
+            "assertThat",
             "canonicalAbsentValue",
             "cells",
             "commitExtendedState",
@@ -48653,8 +48695,8 @@
             "PolicyTableCorpus",
             "Stream",
             "TestCase",
-            "assert",
             "assertEq",
+            "assertThat",
             "check",
             "corpusTables",
             "decodeAll",
@@ -48886,7 +48928,7 @@
             "Row",
             "SequencerSeats",
             "TestCase",
-            "assert",
+            "assertThat",
             "place"
           ]
         }
@@ -49582,8 +49624,8 @@
             "TestCase",
             "WithdrawalClaim",
             "WithdrawalFits",
-            "assert",
             "assertEq",
+            "assertThat",
             "cellKeyPreimage",
             "claims",
             "commitExtendedStateWith",
@@ -49801,8 +49843,8 @@
             "TestCase",
             "WithdrawalSale",
             "address",
-            "assert",
             "assertEq",
+            "assertThat",
             "calls",
             "cases",
             "kinds",
@@ -50018,8 +50060,8 @@
           "called": [
             "TestCase",
             "after",
-            "assert",
             "assertEq",
+            "assertThat",
             "covered",
             "gasPoolActor",
             "getBalance",
@@ -50052,7 +50094,7 @@
             "LedgerAction",
             "TestCase",
             "after",
-            "assert",
+            "assertThat",
             "charge",
             "covered",
             "gasPoolActor",
@@ -50495,8 +50537,8 @@
             "InboxEntry",
             "Placement",
             "TestCase",
-            "assert",
             "assertEq",
+            "assertThat",
             "entry",
             "lastTurn",
             "placed"
@@ -50511,8 +50553,8 @@
             "InboxCall",
             "TestCase",
             "address",
-            "assert",
             "assertEq",
+            "assertThat",
             "call",
             "calls",
             "inbox",
@@ -50549,8 +50591,8 @@
           "called": [
             "LedgerAction",
             "TestCase",
-            "assert",
             "assertEq",
+            "assertThat",
             "charge",
             "empty",
             "expectsNonce",
@@ -50568,7 +50610,7 @@
           "line": 137,
           "called": [
             "TestCase",
-            "assert",
+            "assertThat",
             "freezeResource",
             "nonceWitnessGenesis",
             "refuses",
@@ -50689,8 +50731,8 @@
           "line": 55,
           "called": [
             "TestCase",
-            "assert",
             "assertEq",
+            "assertThat",
             "sampleActions",
             "unbackedMoverTags"
           ]
@@ -50705,8 +50747,8 @@
             "TestCase",
             "TotalSupply",
             "applyActionToBridgeState",
-            "assert",
             "assertEq",
+            "assertThat",
             "fundedState",
             "getBalance",
             "hashEncodable",
@@ -50761,8 +50803,8 @@
             "TestCase",
             "TotalSupply",
             "ammReserveActor",
-            "assert",
             "assertEq",
+            "assertThat",
             "bridgedGenesis",
             "deposit",
             "entry",
@@ -50885,8 +50927,8 @@
             "TestCase",
             "WithdrawalId",
             "appendWithdrawal",
-            "assert",
             "assertEq",
+            "assertThat",
             "compare",
             "depositRecord_roundtrip",
             "encoded",
@@ -51226,8 +51268,8 @@
             "TotalSupply",
             "TotalSupplyEquals",
             "Transition",
-            "assert",
             "assertEq",
+            "assertThat",
             "burn",
             "cases",
             "distributeOthers",
@@ -51329,7 +51371,7 @@
             "ResourceId",
             "State",
             "TestCase",
-            "assert",
+            "assertThat",
             "balances",
             "setBalance",
             "transferDSL"
@@ -51489,7 +51531,7 @@
             "ActorId",
             "TestCase",
             "act",
-            "assert",
+            "assertThat",
             "centralBankActor",
             "mint",
             "transfer"
@@ -52111,8 +52153,8 @@
           "line": 67,
           "called": [
             "TestCase",
-            "assert",
             "assertEq",
+            "assertThat",
             "blobDecode",
             "blobEncode",
             "elementsPerSlot",
@@ -52132,8 +52174,8 @@
             "Action.fieldsBounded",
             "LocalPolicy",
             "TestCase",
-            "assert",
             "assertEq",
+            "assertThat",
             "blobDecode",
             "blobEncode",
             "limits",
@@ -52171,8 +52213,8 @@
           "line": 130,
           "called": [
             "TestCase",
-            "assert",
             "assertEq",
+            "assertThat",
             "below",
             "blobDecode",
             "blobEncode",
@@ -52230,8 +52272,8 @@
           "called": [
             "Stream",
             "TestCase",
-            "assert",
             "assertEq",
+            "assertThat",
             "blobEncode",
             "elementsPerSlot",
             "empty",
@@ -52788,7 +52830,7 @@
           "called": [
             "Event",
             "TestCase",
-            "assert"
+            "assertThat"
           ]
         },
         {
@@ -52967,7 +53009,7 @@
           "called": [
             "BalanceMap.encode",
             "TestCase",
-            "assert",
+            "assertThat",
             "genTreeMap"
           ]
         },
@@ -53006,7 +53048,7 @@
           "line": 232,
           "called": [
             "TestCase",
-            "assert",
+            "assertThat",
             "cbeTagBytes",
             "cbeTagUint",
             "cborHeadEncode"
@@ -53018,7 +53060,7 @@
           "line": 242,
           "called": [
             "TestCase",
-            "assert",
+            "assertThat",
             "cbeTagUint",
             "cborHeadEncode"
           ]
@@ -53052,7 +53094,7 @@
           "called": [
             "Stream",
             "TestCase",
-            "assert"
+            "assertThat"
           ]
         },
         {
@@ -53094,7 +53136,7 @@
           "line": 347,
           "called": [
             "TestCase",
-            "assert",
+            "assertThat",
             "encodeSortedPairs"
           ]
         },
@@ -53104,7 +53146,7 @@
           "line": 359,
           "called": [
             "TestCase",
-            "assert",
+            "assertThat",
             "encodeSortedPairs"
           ]
         },
@@ -53114,7 +53156,7 @@
           "line": 372,
           "called": [
             "TestCase",
-            "assert",
+            "assertThat",
             "encodeSortedPairs"
           ]
         },
@@ -53187,7 +53229,7 @@
           "line": 477,
           "called": [
             "TestCase",
-            "assert"
+            "assertThat"
           ]
         },
         {
@@ -53222,7 +53264,7 @@
             "PublicKey",
             "ResourceId",
             "TestCase",
-            "assert",
+            "assertThat",
             "k1",
             "k2"
           ]
@@ -53255,7 +53297,7 @@
           "line": 601,
           "called": [
             "TestCase",
-            "assert"
+            "assertThat"
           ]
         },
         {
@@ -53264,7 +53306,7 @@
           "line": 623,
           "called": [
             "TestCase",
-            "assert"
+            "assertThat"
           ]
         },
         {
@@ -53299,7 +53341,7 @@
             "BalanceMap",
             "BalanceMap.encode",
             "TestCase",
-            "assert",
+            "assertThat",
             "genTreeMap"
           ]
         },
@@ -53313,7 +53355,7 @@
             "BalanceMap",
             "BalanceMap.encode",
             "TestCase",
-            "assert",
+            "assertThat",
             "genTreeMap"
           ]
         },
@@ -53324,7 +53366,7 @@
           "called": [
             "BalanceMap.encode",
             "TestCase",
-            "assert",
+            "assertThat",
             "genTreeMap"
           ]
         },
@@ -53370,7 +53412,7 @@
           "called": [
             "BalanceMap.encodeAsBytes",
             "TestCase",
-            "assert",
+            "assertThat",
             "genTreeMap"
           ]
         },
@@ -53434,7 +53476,7 @@
           "called": [
             "State.encode",
             "TestCase",
-            "assert",
+            "assertThat",
             "genState",
             "genState_alt"
           ]
@@ -53449,7 +53491,7 @@
             "ResourceId",
             "State.encode",
             "TestCase",
-            "assert",
+            "assertThat",
             "balances"
           ]
         },
@@ -53577,7 +53619,7 @@
             "Nonce",
             "NonceState.encode",
             "TestCase",
-            "assert",
+            "assertThat",
             "compare",
             "genNonceState_single",
             "next"
@@ -53592,7 +53634,7 @@
             "Nonce",
             "NonceState.encode",
             "TestCase",
-            "assert",
+            "assertThat",
             "compare",
             "genNonceState_single",
             "next"
@@ -53652,7 +53694,7 @@
             "ActorId",
             "KeyRegistry.encodeMap",
             "TestCase",
-            "assert",
+            "assertThat",
             "genKeyRegistry_single"
           ]
         },
@@ -53664,7 +53706,7 @@
             "ActorId",
             "KeyRegistry.encodeMap",
             "TestCase",
-            "assert",
+            "assertThat",
             "genKeyRegistry_single"
           ]
         },
@@ -53738,7 +53780,7 @@
             "ActorId",
             "LocalPolicies.encodeMap",
             "TestCase",
-            "assert",
+            "assertThat",
             "genLocalPolicies_single"
           ]
         },
@@ -53760,7 +53802,7 @@
             "Bridge.DepositRecord.encode",
             "Bridge.DepositRecord.encodeAsBytes",
             "TestCase",
-            "assert",
+            "assertThat",
             "base",
             "other"
           ]
@@ -53773,7 +53815,7 @@
             "Bridge.DepositRecord.decode",
             "Bridge.DepositRecord.encode",
             "TestCase",
-            "assert",
+            "assertThat",
             "cases"
           ]
         },
@@ -53830,7 +53872,7 @@
           "called": [
             "Bridge.BridgeState.encodeConsumed",
             "TestCase",
-            "assert",
+            "assertThat",
             "compare",
             "genBridgeState_single_consumed"
           ]
@@ -53841,7 +53883,7 @@
           "line": 1331,
           "called": [
             "TestCase",
-            "assert"
+            "assertThat"
           ]
         },
         {
@@ -53861,7 +53903,7 @@
           "called": [
             "Bridge.PendingWithdrawal.encode",
             "TestCase",
-            "assert"
+            "assertThat"
           ]
         },
         {
@@ -53904,7 +53946,7 @@
           "called": [
             "Bridge.BridgeState.encode",
             "TestCase",
-            "assert",
+            "assertThat",
             "genBridgeState_single_consumed"
           ]
         },
@@ -53914,8 +53956,8 @@
           "line": 1490,
           "called": [
             "TestCase",
-            "assert",
             "assertEq",
+            "assertThat",
             "encodeAmount"
           ]
         },
@@ -53925,7 +53967,7 @@
           "line": 1516,
           "called": [
             "TestCase",
-            "assert",
+            "assertThat",
             "encodeAmount"
           ]
         },
@@ -53947,7 +53989,7 @@
           "line": 1548,
           "called": [
             "TestCase",
-            "assert",
+            "assertThat",
             "encodeAmount",
             "encodeAmount_ne_encodeNat"
           ]
@@ -54122,7 +54164,7 @@
             "LocalPolicyClause.fieldsBounded",
             "Stream",
             "TestCase",
-            "assert",
+            "assertThat",
             "bytes",
             "cCap",
             "cDeny",
@@ -54216,8 +54258,8 @@
             "TestCase",
             "action",
             "allowlist",
-            "assert",
             "assertEq",
+            "assertThat",
             "bytes",
             "limits",
             "signed",
@@ -54456,8 +54498,8 @@
             "BalanceMap",
             "BalanceMap.encode",
             "TestCase",
-            "assert",
-            "assertEq"
+            "assertEq",
+            "assertThat"
           ]
         },
         {
@@ -54520,7 +54562,7 @@
           "called": [
             "ExtendedState.empty",
             "TestCase",
-            "assert",
+            "assertThat",
             "base",
             "bytes"
           ]
@@ -54542,7 +54584,7 @@
           "line": 375,
           "called": [
             "TestCase",
-            "assert",
+            "assertThat",
             "decodeMap",
             "encodeSortedPairs"
           ]
@@ -55145,8 +55187,8 @@
             "ExtendedState",
             "SignedAction",
             "TestCase",
-            "assert",
             "assertEq",
+            "assertThat",
             "base",
             "distributeOthers",
             "dummySig",
@@ -55165,8 +55207,8 @@
             "ResourceId",
             "TestCase",
             "affectedActors",
-            "assert",
             "assertEq",
+            "assertThat",
             "preBulkWithLiveZero"
           ]
         },
@@ -55179,8 +55221,8 @@
             "KeyRegistry.empty",
             "SignedAction",
             "TestCase",
-            "assert",
             "assertEq",
+            "assertThat",
             "balances",
             "base",
             "dummySig",
@@ -55526,8 +55568,8 @@
             "ActorId",
             "LegalKernel.Test.FaultProof.AbsentCellCreation",
             "TestCase",
-            "assert",
             "assertEq",
+            "assertThat",
             "balances",
             "deposit_creates_balance_cell",
             "getBalance",
@@ -55591,8 +55633,8 @@
             "Signature",
             "State",
             "TestCase",
-            "assert",
             "assertEq",
+            "assertThat",
             "balances",
             "balancesBounded_admissible_step",
             "balancesBounded_apply_impl",
@@ -55637,8 +55679,8 @@
             "ExtendedState.empty",
             "LegalKernel.Test.FaultProof.Cell",
             "TestCase",
-            "assert",
             "assertEq",
+            "assertThat",
             "balance",
             "bridge",
             "bytes",
@@ -55729,8 +55771,8 @@
             "action",
             "amountCellValue",
             "applyCellWrites",
-            "assert",
             "assertEq",
+            "assertThat",
             "balance",
             "balances",
             "base",
@@ -56418,8 +56460,8 @@
             "LegalKernel.Test.FaultProof.HashGeneric",
             "SignedAction",
             "TestCase",
-            "assert",
             "assertEq",
+            "assertThat",
             "balance",
             "base",
             "cellsWith",
@@ -56538,8 +56580,8 @@
             "SmtMultiProof.root_of_agree",
             "SmtMultiProof.root_proveCells",
             "TestCase",
-            "assert",
             "assertEq",
+            "assertThat",
             "balance",
             "base",
             "buildMultiProof",
@@ -56637,8 +56679,8 @@
             "TestCase",
             "action",
             "advance",
-            "assert",
             "assertEq",
+            "assertThat",
             "bundles",
             "cells",
             "cfg",
@@ -56795,8 +56837,8 @@
             "StateCommit",
             "Stream",
             "TestCase",
-            "assert",
             "assertEq",
+            "assertThat",
             "cells",
             "cfg",
             "commitExtendedState",
@@ -56903,8 +56945,8 @@
             "LegalKernel.Test.FaultProof.Smt",
             "SmtEntries",
             "TestCase",
-            "assert",
             "assertEq",
+            "assertThat",
             "base",
             "bitsDistinctBelow_of_keys_pairwise_ne",
             "byteArray_eq_of_keyBits_eq",
@@ -56977,8 +57019,8 @@
             "ExtendedState",
             "LegalKernel.Test.FaultProof.StateCells",
             "TestCase",
-            "assert",
             "assertEq",
+            "assertThat",
             "balance",
             "base",
             "check",
@@ -57046,8 +57088,8 @@
             "StateCellsWellFormed",
             "TestCase",
             "absentTags",
-            "assert",
             "assertEq",
+            "assertThat",
             "balance",
             "base",
             "canonicalAbsentValue",
@@ -57101,7 +57143,7 @@
             "LegalKernel.Test.FaultProof.StateRoot",
             "TestCase",
             "advanceNonce",
-            "assert",
+            "assertThat",
             "base",
             "bridge",
             "commitExtendedState",
@@ -57145,7 +57187,7 @@
             "LedgerAction",
             "LegalKernel.Test.FaultProof.StateTree",
             "TestCase",
-            "assert",
+            "assertThat",
             "cases",
             "commitExtendedState",
             "encode",
@@ -57208,8 +57250,8 @@
             "after",
             "apply_bridge_admissible_with_budget_eq",
             "apply_bridge_admissible_with_eq_productionApply",
-            "assert",
             "assertEq",
+            "assertThat",
             "base",
             "bigEndian",
             "burn",
@@ -57323,8 +57365,8 @@
             "TestCase",
             "WriteSetComplete",
             "action",
-            "assert",
             "assertEq",
+            "assertThat",
             "balance",
             "base",
             "burn",
@@ -57622,8 +57664,8 @@
           "called": [
             "ExtendedState",
             "TestCase",
-            "assert",
             "assertEq",
+            "assertThat",
             "balance",
             "base",
             "claiming",
@@ -57720,8 +57762,8 @@
             "TestCase",
             "accepted",
             "admissionCells",
-            "assert",
             "assertEq",
+            "assertThat",
             "bundleShapeOk",
             "bundleValueAt",
             "cases",
@@ -57798,7 +57840,7 @@
         },
         {
           "kind": "def",
-          "name": "assert",
+          "name": "assertThat",
           "line": 87,
           "called": []
         },
@@ -58919,8 +58961,8 @@
           "called": [
             "LegalKernel.Test.Gen.ClaimRuns",
             "TestCase",
-            "assert",
             "assertEq",
+            "assertThat",
             "bytes",
             "elementsFrom",
             "empty",
@@ -59391,7 +59433,7 @@
             "Json",
             "LegalKernel.Test.Gen.DearSegments",
             "TestCase",
-            "assert",
+            "assertThat",
             "deepestLine",
             "encode",
             "genSegments",
@@ -59476,7 +59518,7 @@
             "LegalKernel.Test.Gen.DistributionTests",
             "TestCase",
             "accepted",
-            "assert",
+            "assertThat",
             "corpus",
             "fingerprint",
             "genCases",
@@ -59755,7 +59797,8 @@
             "Gen",
             "World",
             "address",
-            "pick"
+            "pick",
+            "users"
           ]
         },
         {
@@ -59964,8 +60007,8 @@
             "LegalKernel.Test.Gen.L1Runs",
             "SegmentId",
             "TestCase",
-            "assert",
             "assertEq",
+            "assertThat",
             "busy",
             "call",
             "deposit",
@@ -60583,7 +60626,7 @@
             "action",
             "asked",
             "askedSteps",
-            "assert",
+            "assertThat",
             "bundlesFrom",
             "config",
             "cut",
@@ -60852,8 +60895,8 @@
             "FaultProofAdjudicable",
             "LegalKernel.Test.Gen.StepCorpus",
             "TestCase",
-            "assert",
             "assertEq",
+            "assertThat",
             "attempts",
             "bytes",
             "commitExtendedState",
@@ -61252,7 +61295,7 @@
             "RoomAction",
             "Turn",
             "accepts",
-            "assert",
+            "assertThat",
             "run",
             "steps"
           ]
@@ -61272,8 +61315,8 @@
             "VoteRule",
             "accepts",
             "act",
-            "assert",
             "assertEq",
+            "assertThat",
             "burn",
             "charter",
             "charterHash",
@@ -61404,7 +61447,7 @@
           "line": 54,
           "called": [
             "Encodable",
-            "assert"
+            "assertThat"
           ]
         },
         {
@@ -61422,8 +61465,8 @@
             "Room",
             "Room.fieldsBounded",
             "TestCase",
-            "assert",
             "assertEq",
+            "assertThat",
             "bytes",
             "canonicalAbsentValue",
             "charterHash",
@@ -62027,8 +62070,8 @@
             "ResourceId",
             "TestCase",
             "TotalSupply",
-            "assert",
             "assertEq",
+            "assertThat",
             "burn",
             "burn_conserves_other_resource",
             "burn_does_not_touch_other_resources",
@@ -62066,8 +62109,8 @@
             "ResourceId",
             "TestCase",
             "TotalSupply",
-            "assert",
             "assertEq",
+            "assertThat",
             "deposit",
             "deposit_conserves_other_resource",
             "deposit_does_not_touch_other_resources",
@@ -62102,8 +62145,8 @@
             "LegalKernel.Test.Laws.DepositWithFeeTests",
             "ResourceId",
             "TestCase",
-            "assert",
             "assertEq",
+            "assertThat",
             "depositWithFee",
             "depositWithFee_other_resource_untouched",
             "emptyState",
@@ -62149,8 +62192,8 @@
             "State",
             "TestCase",
             "TotalSupply",
-            "assert",
             "assertEq",
+            "assertThat",
             "bulkRecipients",
             "distributeOthers",
             "distributeOthers_excluded_unchanged",
@@ -62236,8 +62279,8 @@
             "ResourceId",
             "TestCase",
             "TotalSupply",
-            "assert",
             "assertEq",
+            "assertThat",
             "emptyState",
             "getBalance",
             "mint",
@@ -62307,8 +62350,8 @@
             "State",
             "TestCase",
             "TotalSupply",
-            "assert",
             "assertEq",
+            "assertThat",
             "bulkRecipients",
             "emptyState",
             "fixtureF1",
@@ -62351,8 +62394,8 @@
             "ResourceId",
             "TestCase",
             "TotalSupply",
-            "assert",
             "assertEq",
+            "assertThat",
             "emptyState",
             "getBalance",
             "reward",
@@ -62399,8 +62442,8 @@
             "LegalKernel.Test.Laws.TransferTests",
             "TestCase",
             "TotalSupply",
-            "assert",
             "assertEq",
+            "assertThat",
             "fund",
             "getBalance",
             "setBalance",
@@ -62444,8 +62487,8 @@
             "ResourceId",
             "TestCase",
             "TotalSupply",
-            "assert",
             "assertEq",
+            "assertThat",
             "emptyState",
             "getBalance",
             "getBalance_setBalance_same",
@@ -63568,8 +63611,8 @@
           "called": [
             "L1Call",
             "TestCase",
-            "assert",
             "assertEq",
+            "assertThat",
             "base",
             "batches",
             "blank",
@@ -63612,8 +63655,8 @@
             "L1Call",
             "TestCase",
             "address",
-            "assert",
             "assertEq",
+            "assertThat",
             "before",
             "blank",
             "call",
@@ -63636,8 +63679,8 @@
             "SlotRates",
             "TestCase",
             "address",
-            "assert",
             "assertEq",
+            "assertThat",
             "before",
             "blank",
             "bridgeActor",
@@ -63900,7 +63943,7 @@
           "line": 164,
           "called": [
             "TestCase",
-            "assert",
+            "assertThat",
             "attestationSigningInput",
             "baseSnap",
             "bytes",
@@ -64149,7 +64192,7 @@
           "called": [
             "TestCase",
             "accepted",
-            "assert",
+            "assertThat",
             "deposit",
             "es0",
             "recorded",
@@ -64162,8 +64205,8 @@
           "line": 178,
           "called": [
             "TestCase",
-            "assert",
             "assertEq",
+            "assertThat",
             "es0",
             "getBalance",
             "mkRuntimeState",
@@ -64182,7 +64225,7 @@
           "called": [
             "LedgerAction",
             "TestCase",
-            "assert",
+            "assertThat",
             "bridgeActor",
             "deposit",
             "es0",
@@ -64197,7 +64240,7 @@
           "called": [
             "TestCase",
             "action",
-            "assert",
+            "assertThat",
             "es0",
             "mockPubKey",
             "recorded",
@@ -64249,8 +64292,8 @@
             "TestCase",
             "WithdrawalId",
             "accepted",
-            "assert",
             "assertEq",
+            "assertThat",
             "deposit",
             "es0",
             "getBalance",
@@ -64369,7 +64412,7 @@
             "TestCase",
             "WithdrawalId",
             "acceptAllCfg",
-            "assert",
+            "assertThat",
             "fits",
             "funded",
             "runtimeStep",
@@ -64641,8 +64684,8 @@
             "TestCase",
             "acceptAllCfg",
             "admits",
-            "assert",
             "assertEq",
+            "assertThat",
             "expectsNonce",
             "ext_step_impl",
             "freezeAt",
@@ -64742,8 +64785,8 @@
             "ExtendedState.empty",
             "LegalKernel.Test.Runtime.GenesisKeySidecarTests",
             "TestCase",
-            "assert",
             "assertEq",
+            "assertThat",
             "bytesHex",
             "decode",
             "encode",
@@ -64784,8 +64827,8 @@
           "line": 32,
           "called": [
             "TestCase",
-            "assert",
             "assertEq",
+            "assertThat",
             "ballotKey",
             "final",
             "getBalance",
@@ -65121,7 +65164,7 @@
           "called": [
             "ActorId",
             "TestCase",
-            "assert",
+            "assertThat",
             "binaryCfg",
             "keyAfter",
             "keyOf",
@@ -65137,7 +65180,7 @@
           "called": [
             "TestCase",
             "action",
-            "assert",
+            "assertThat",
             "bridgeActor",
             "deposited",
             "gasPoolActor",
@@ -65263,8 +65306,8 @@
             "TestCase",
             "action",
             "after",
-            "assert",
             "assertEq",
+            "assertThat",
             "bridgeActor",
             "deposit",
             "depositWithFee",
@@ -65293,7 +65336,7 @@
           "called": [
             "L1Deposit",
             "TestCase",
-            "assert",
+            "assertThat",
             "binaryCfg",
             "deposit",
             "genesis",
@@ -65409,7 +65452,8 @@
           "name": "resolved",
           "line": 56,
           "called": [
-            "LogConfig"
+            "LogConfig",
+            "asked"
           ]
         },
         {
@@ -65466,6 +65510,7 @@
           "called": [
             "LogConfig",
             "RuntimeState",
+            "asked",
             "bootstrapWith",
             "mockVerify",
             "resolved",
@@ -65484,8 +65529,9 @@
             "RuntimeConfig",
             "TestCase",
             "after",
-            "assert",
+            "asked",
             "assertEq",
+            "assertThat",
             "before",
             "cfg",
             "cleanup",
@@ -65819,8 +65865,8 @@
             "Stream",
             "TestCase",
             "accepted",
-            "assert",
             "assertEq",
+            "assertThat",
             "dummyEntry",
             "encodeFrame",
             "entries",
@@ -66687,8 +66733,8 @@
             "BridgeAdmissibleWith",
             "TestCase",
             "apply_certified",
-            "assert",
             "assertEq",
+            "assertThat",
             "cfg",
             "es0",
             "hashEncodable",
@@ -66705,8 +66751,8 @@
             "BridgeAdmissibleWith",
             "TestCase",
             "apply_bridge_admissible_with",
-            "assert",
             "assertEq",
+            "assertThat",
             "cfg",
             "es0",
             "hashEncodable",
@@ -67036,8 +67082,8 @@
           "called": [
             "LedgerAction.usedNonce?",
             "TestCase",
-            "assert",
             "assertEq",
+            "assertThat",
             "cfg",
             "es0",
             "mkSignedAction",
@@ -67415,7 +67461,7 @@
             "Stream",
             "TestCase",
             "after",
-            "assert",
+            "assertThat",
             "beU32",
             "beU64",
             "credit",
@@ -67472,8 +67518,8 @@
           "called": [
             "History",
             "TestCase",
-            "assert",
             "assertEq",
+            "assertThat",
             "cfg",
             "entries",
             "entriesOf",
@@ -67493,8 +67539,8 @@
             "ExtendedState",
             "TestCase",
             "accepted",
-            "assert",
             "assertEq",
+            "assertThat",
             "bytesOf",
             "entries",
             "entriesOf",
@@ -67522,8 +67568,8 @@
           "line": 308,
           "called": [
             "TestCase",
-            "assert",
             "assertEq",
+            "assertThat",
             "cfg",
             "deploymentId",
             "es0",
@@ -67541,7 +67587,7 @@
           "line": 320,
           "called": [
             "TestCase",
-            "assert",
+            "assertThat",
             "cfg",
             "es0",
             "interval",
@@ -67715,8 +67761,8 @@
             "SignedAction",
             "Stream",
             "TestCase",
-            "assert",
             "assertEq",
+            "assertThat",
             "before",
             "bytesOf",
             "entries",
@@ -67757,8 +67803,8 @@
             "Action",
             "TestCase",
             "action",
-            "assert",
             "assertEq",
+            "assertThat",
             "bytesOf",
             "cfg",
             "commitExtendedState",
@@ -67912,8 +67958,8 @@
             "LedgerAction",
             "SignedAction",
             "TestCase",
-            "assert",
             "assertEq",
+            "assertThat",
             "before",
             "bytesOf",
             "cfg",
@@ -67963,8 +68009,8 @@
             "Server",
             "SignedAction",
             "TestCase",
-            "assert",
             "assertEq",
+            "assertThat",
             "beU32",
             "beU64",
             "before",
@@ -67996,8 +68042,8 @@
           "line": 767,
           "called": [
             "TestCase",
-            "assert",
             "assertEq",
+            "assertThat",
             "beU32",
             "cut",
             "loop",
@@ -68323,8 +68369,8 @@
             "CommittedState.of",
             "RuntimeState",
             "TestCase",
-            "assert",
             "assertEq",
+            "assertThat",
             "cfg",
             "deploymentId",
             "entries",
@@ -68417,8 +68463,8 @@
           "called": [
             "Limits",
             "TestCase",
-            "assert",
             "assertEq",
+            "assertThat",
             "cfg",
             "charge",
             "es0",
@@ -68440,8 +68486,8 @@
             "LedgerAction",
             "RuntimeConfig",
             "TestCase",
-            "assert",
             "assertEq",
+            "assertThat",
             "cfg",
             "distributeOthers",
             "es0",
@@ -68681,7 +68727,7 @@
           "line": 54,
           "called": [
             "TestCase",
-            "assert",
+            "assertThat",
             "empty",
             "gateAdmits",
             "keyOf",
@@ -68695,8 +68741,8 @@
           "called": [
             "LocalPolicyClause",
             "TestCase",
-            "assert",
             "assertEq",
+            "assertThat",
             "gateAdmits",
             "largest",
             "nonceWitnessGenesis"
@@ -68709,7 +68755,7 @@
           "called": [
             "LocalPolicyClause",
             "TestCase",
-            "assert"
+            "assertThat"
           ]
         },
         {
@@ -68718,7 +68764,7 @@
           "line": 101,
           "called": [
             "TestCase",
-            "assert",
+            "assertThat",
             "deposit",
             "depositWithFee",
             "gateAdmits",
@@ -68734,7 +68780,7 @@
           "called": [
             "Action",
             "TestCase",
-            "assert",
+            "assertThat",
             "depositWithFee",
             "gateAdmits",
             "weiPerBudgetUnit",
@@ -68748,7 +68794,7 @@
           "called": [
             "Action",
             "TestCase",
-            "assert",
+            "assertThat",
             "gateAdmits",
             "withNextId",
             "withdraw"
@@ -68772,8 +68818,8 @@
             "ActorId",
             "TestCase",
             "acceptAllCfg",
-            "assert",
             "assertEq",
+            "assertThat",
             "declareCap",
             "expectsNonce",
             "nonceWitnessGenesis",
@@ -68790,8 +68836,8 @@
             "TestCase",
             "acceptAllCfg",
             "action",
-            "assert",
             "assertEq",
+            "assertThat",
             "declareCap",
             "expectsNonce",
             "keyOf",
@@ -68946,7 +68992,7 @@
             "SwapAction",
             "Turn",
             "accepts",
-            "assert",
+            "assertThat",
             "step",
             "steps"
           ]
@@ -68995,8 +69041,8 @@
             "TestCase",
             "accepts",
             "ammReserveActor",
-            "assert",
             "assertEq",
+            "assertThat",
             "balances",
             "canonicalAbsentValue",
             "commitExtendedState",
@@ -69132,7 +69178,7 @@
           "called": [
             "LegalKernel.Test.Umbrella",
             "TestCase",
-            "assert"
+            "assertThat"
           ]
         }
       ]
@@ -70718,7 +70764,7 @@
           "line": 102,
           "called": [
             "TestCase",
-            "assert",
+            "assertThat",
             "computeManifestHash",
             "fixtureDeploymentId"
           ]
@@ -70729,7 +70775,7 @@
           "line": 119,
           "called": [
             "TestCase",
-            "assert",
+            "assertThat",
             "computeManifestHash"
           ]
         },
@@ -70750,7 +70796,7 @@
           "line": 142,
           "called": [
             "TestCase",
-            "assert",
+            "assertThat",
             "computeManifestHash",
             "fixtureDeploymentId"
           ]
@@ -70761,8 +70807,8 @@
           "line": 154,
           "called": [
             "TestCase",
-            "assert",
             "assertEq",
+            "assertThat",
             "decodeHex"
           ]
         },
@@ -70801,7 +70847,7 @@
           "called": [
             "AuthorityPolicy.unrestricted",
             "TestCase",
-            "assert",
+            "assertThat",
             "invariantClaimKindTag"
           ]
         },
@@ -70821,8 +70867,8 @@
           "line": 256,
           "called": [
             "TestCase",
-            "assert",
-            "assertEq"
+            "assertEq",
+            "assertThat"
           ]
         },
         {
@@ -71011,7 +71057,7 @@
           "line": 532,
           "called": [
             "TestCase",
-            "assert",
+            "assertThat",
             "computeManifestHash",
             "fixtureDeploymentId"
           ]
@@ -71268,8 +71314,8 @@
             "Lex.Test.DSL.LawTests",
             "TestCase",
             "after",
-            "assert",
             "assertEq",
+            "assertThat",
             "bytes",
             "emptyState"
           ]
@@ -71300,8 +71346,8 @@
             "PropertyKind.ofString",
             "SynthError.toString",
             "TestCase",
-            "assert",
             "assertEq",
+            "assertThat",
             "burn",
             "dispatchSynthesizer",
             "dispatchSynthesizerResourceAware",
@@ -71345,7 +71391,7 @@
           "called": [
             "Lex.Test.ExampleLex",
             "TestCase",
-            "assert",
+            "assertThat",
             "emptyState"
           ]
         }
@@ -71461,7 +71507,7 @@
             "ResourceId",
             "State",
             "TestCase",
-            "assert",
+            "assertThat",
             "emptyState",
             "setBalance"
           ]
@@ -71475,7 +71521,7 @@
             "ResourceId",
             "State",
             "TestCase",
-            "assert",
+            "assertThat",
             "emptyState"
           ]
         },
@@ -71504,7 +71550,7 @@
             "ResourceId",
             "State",
             "TestCase",
-            "assert",
+            "assertThat",
             "emptyState",
             "setBalance"
           ]
@@ -71518,7 +71564,7 @@
             "ResourceId",
             "State",
             "TestCase",
-            "assert",
+            "assertThat",
             "emptyState"
           ]
         },
@@ -71531,7 +71577,7 @@
             "ResourceId",
             "State",
             "TestCase",
-            "assert",
+            "assertThat",
             "emptyState"
           ]
         },
@@ -71544,7 +71590,7 @@
             "ResourceId",
             "State",
             "TestCase",
-            "assert",
+            "assertThat",
             "emptyState",
             "setBalance"
           ]
@@ -71558,7 +71604,7 @@
             "ResourceId",
             "State",
             "TestCase",
-            "assert",
+            "assertThat",
             "emptyState"
           ]
         },
@@ -71862,8 +71908,8 @@
             "Lex.Test.Tools.CodegenTests",
             "RegistryEntry",
             "TestCase",
-            "assert",
             "assertEq",
+            "assertThat",
             "base",
             "beginFenceMarker",
             "codegenInputsDir",
@@ -71964,8 +72010,8 @@
             "PropertyClaim",
             "RegistryEntry",
             "TestCase",
-            "assert",
             "assertEq",
+            "assertThat",
             "atomicWriteIfChanged",
             "codegenInputFileName",
             "codegenInputPath",
@@ -72108,8 +72154,8 @@
             "PreNode",
             "TestCase",
             "allV1Codes",
-            "assert",
             "assertEq",
+            "assertThat",
             "code",
             "entry",
             "isDeferred",
@@ -72149,7 +72195,7 @@
           "line": 64,
           "called": [
             "TestCase",
-            "assert",
+            "assertThat",
             "computeLawDiff",
             "fixtureLawDecl"
           ]
@@ -72161,7 +72207,7 @@
           "called": [
             "TestCase",
             "after",
-            "assert",
+            "assertThat",
             "computeLawDiff",
             "fixtureLawDecl"
           ]
@@ -72173,7 +72219,7 @@
           "called": [
             "TestCase",
             "after",
-            "assert",
+            "assertThat",
             "computeLawDiff",
             "fixtureLawDecl"
           ]
@@ -72185,7 +72231,7 @@
           "called": [
             "TestCase",
             "after",
-            "assert",
+            "assertThat",
             "computeLawDiff",
             "fixtureLawDecl"
           ]
@@ -72197,7 +72243,7 @@
           "called": [
             "TestCase",
             "after",
-            "assert",
+            "assertThat",
             "computeLawDiff",
             "fixtureLawDecl"
           ]
@@ -72209,7 +72255,7 @@
           "called": [
             "TestCase",
             "after",
-            "assert",
+            "assertThat",
             "before",
             "computeLawDiff",
             "fixtureLawDecl"
@@ -72222,7 +72268,7 @@
           "called": [
             "TestCase",
             "after",
-            "assert",
+            "assertThat",
             "before",
             "computeLawDiff",
             "fixtureLawDecl"
@@ -72235,7 +72281,7 @@
           "called": [
             "TestCase",
             "after",
-            "assert",
+            "assertThat",
             "before",
             "computeLawDiff",
             "fixtureLawDecl"
@@ -72351,7 +72397,7 @@
           "called": [
             "TestCase",
             "after",
-            "assert",
+            "assertThat",
             "fixtureLawDecl",
             "hasRefinementProof"
           ]
@@ -72362,7 +72408,7 @@
           "line": 282,
           "called": [
             "TestCase",
-            "assert",
+            "assertThat",
             "fixtureLawDecl",
             "hasRefinementProof"
           ]
@@ -72384,7 +72430,7 @@
           "called": [
             "TestCase",
             "after",
-            "assert",
+            "assertThat",
             "checkRefinementProof",
             "fixtureLawDecl"
           ]
@@ -72484,7 +72530,7 @@
           "called": [
             "TestCase",
             "after",
-            "assert",
+            "assertThat",
             "computeDeploymentDiff",
             "fixtureLawDecl",
             "formatLawDiff"
@@ -72498,7 +72544,7 @@
             "LawDecl.fromJson",
             "LawDecl.toCanonicalJson",
             "TestCase",
-            "assert",
+            "assertThat",
             "computeLawDiff",
             "fixtureLawDecl"
           ]
@@ -72615,7 +72661,7 @@
           "line": 597,
           "called": [
             "TestCase",
-            "assert",
+            "assertThat",
             "isSafeGitRef"
           ]
         },
@@ -72625,7 +72671,7 @@
           "line": 609,
           "called": [
             "TestCase",
-            "assert",
+            "assertThat",
             "isSafeGitRef"
           ]
         },
@@ -72635,7 +72681,7 @@
           "line": 618,
           "called": [
             "TestCase",
-            "assert",
+            "assertThat",
             "isSafeGitRef"
           ]
         },
@@ -72645,7 +72691,7 @@
           "line": 629,
           "called": [
             "TestCase",
-            "assert",
+            "assertThat",
             "parseLawDeclFromGitRef"
           ]
         },
@@ -72655,7 +72701,7 @@
           "line": 649,
           "called": [
             "TestCase",
-            "assert",
+            "assertThat",
             "isSafeGitRef"
           ]
         },
@@ -72665,7 +72711,7 @@
           "line": 660,
           "called": [
             "TestCase",
-            "assert",
+            "assertThat",
             "isSafeGitPath"
           ]
         },
@@ -72684,7 +72730,7 @@
           "line": 697,
           "called": [
             "TestCase",
-            "assert",
+            "assertThat",
             "gitLsTree"
           ]
         },
@@ -72695,7 +72741,7 @@
           "called": [
             "TestCase",
             "after",
-            "assert",
+            "assertThat",
             "before",
             "computeLawDiff",
             "fixtureLawDecl"
@@ -72755,7 +72801,7 @@
           "line": 780,
           "called": [
             "TestCase",
-            "assert",
+            "assertThat",
             "isSafeGitPath"
           ]
         },
@@ -72766,7 +72812,7 @@
           "called": [
             "TestCase",
             "after",
-            "assert",
+            "assertThat",
             "computeLawDiff",
             "fixtureLawDecl"
           ]
@@ -72810,7 +72856,7 @@
           "line": 872,
           "called": [
             "TestCase",
-            "assert"
+            "assertThat"
           ]
         },
         {
@@ -72819,7 +72865,7 @@
           "line": 887,
           "called": [
             "TestCase",
-            "assert"
+            "assertThat"
           ]
         },
         {
@@ -72913,7 +72959,7 @@
           "line": 35,
           "called": [
             "TestCase",
-            "assert",
+            "assertThat",
             "formatLexSource"
           ]
         },
@@ -72923,7 +72969,7 @@
           "line": 51,
           "called": [
             "TestCase",
-            "assert",
+            "assertThat",
             "formatLexSource"
           ]
         },
@@ -72933,7 +72979,7 @@
           "line": 77,
           "called": [
             "TestCase",
-            "assert",
+            "assertThat",
             "formatLexSource"
           ]
         },
@@ -72943,7 +72989,7 @@
           "line": 89,
           "called": [
             "TestCase",
-            "assert",
+            "assertThat",
             "formatLexSource"
           ]
         },
@@ -72953,7 +72999,7 @@
           "line": 104,
           "called": [
             "TestCase",
-            "assert",
+            "assertThat",
             "formatLexSource"
           ]
         },
@@ -72983,7 +73029,7 @@
           "line": 140,
           "called": [
             "TestCase",
-            "assert",
+            "assertThat",
             "canonicalClauseOrder",
             "isClauseStartLine"
           ]
@@ -72994,7 +73040,7 @@
           "line": 150,
           "called": [
             "TestCase",
-            "assert",
+            "assertThat",
             "isClauseStartLine"
           ]
         },
@@ -73034,7 +73080,7 @@
           "line": 206,
           "called": [
             "TestCase",
-            "assert",
+            "assertThat",
             "formatLexSource"
           ]
         },
@@ -73044,7 +73090,7 @@
           "line": 218,
           "called": [
             "TestCase",
-            "assert",
+            "assertThat",
             "formatLexSource"
           ]
         },
@@ -73064,7 +73110,7 @@
           "line": 263,
           "called": [
             "TestCase",
-            "assert",
+            "assertThat",
             "formatLexSource"
           ]
         },
@@ -73074,7 +73120,7 @@
           "line": 285,
           "called": [
             "TestCase",
-            "assert",
+            "assertThat",
             "formatLexSource"
           ]
         },
@@ -73084,7 +73130,7 @@
           "line": 306,
           "called": [
             "TestCase",
-            "assert",
+            "assertThat",
             "formatLexSource",
             "stripWhitespace"
           ]
@@ -73095,7 +73141,7 @@
           "line": 324,
           "called": [
             "TestCase",
-            "assert",
+            "assertThat",
             "formatLexSource",
             "stripWhitespace"
           ]
@@ -73106,7 +73152,7 @@
           "line": 343,
           "called": [
             "TestCase",
-            "assert",
+            "assertThat",
             "formatLexSource"
           ]
         },
@@ -73116,7 +73162,7 @@
           "line": 365,
           "called": [
             "TestCase",
-            "assert",
+            "assertThat",
             "formatLexSource"
           ]
         },
@@ -73126,8 +73172,8 @@
           "line": 392,
           "called": [
             "TestCase",
-            "assert",
             "assertEq",
+            "assertThat",
             "formatLexSource"
           ]
         },
@@ -73187,8 +73233,8 @@
             "Lex.Test.Tools.Lint",
             "RegistryEntry",
             "TestCase",
-            "assert",
             "assertEq",
+            "assertThat",
             "entries",
             "lintCodegenAgainstRegistry",
             "lintRegistry"
@@ -75098,6 +75144,7 @@
           "name": "main",
           "line": 463,
           "called": [
+            "asked",
             "cfg",
             "cmdBootstrap",
             "cmdGenesisRoot",
@@ -75350,9 +75397,7 @@
           "kind": "def",
           "name": "axiomsOf",
           "line": 37,
-          "called": [
-            "run"
-          ]
+          "called": []
         },
         {
           "kind": "structure",
@@ -76703,13 +76748,13 @@
         {
           "kind": "def",
           "name": "listToString",
-          "line": 68,
+          "line": 67,
           "called": []
         },
         {
           "kind": "def",
           "name": "trimChars",
-          "line": 71,
+          "line": 70,
           "called": [
             "reverse"
           ]
@@ -76717,13 +76762,13 @@
         {
           "kind": "def",
           "name": "stripComment",
-          "line": 76,
+          "line": 75,
           "called": []
         },
         {
           "kind": "def",
           "name": "cleanLine",
-          "line": 81,
+          "line": 80,
           "called": [
             "listToString",
             "stripComment",
@@ -76733,7 +76778,7 @@
         {
           "kind": "def",
           "name": "parseImport",
-          "line": 93,
+          "line": 92,
           "called": [
             "listToString",
             "trimChars"
@@ -76742,7 +76787,7 @@
         {
           "kind": "def",
           "name": "importsOf",
-          "line": 105,
+          "line": 104,
           "called": [
             "cleanLine",
             "parseImport"
@@ -76751,7 +76796,7 @@
         {
           "kind": "def",
           "name": "readAllowlist",
-          "line": 113,
+          "line": 112,
           "called": [
             "cleanLine",
             "readFileSafe",
@@ -76761,7 +76806,7 @@
         {
           "kind": "def",
           "name": "isAllowed",
-          "line": 130,
+          "line": 129,
           "called": [
             "allowlist",
             "tcbInternalImports"
@@ -76770,7 +76815,7 @@
         {
           "kind": "def",
           "name": "auditModule",
-          "line": 135,
+          "line": 134,
           "called": [
             "allowlist",
             "importsOf",
@@ -76781,7 +76826,7 @@
         {
           "kind": "def",
           "name": "main",
-          "line": 145,
+          "line": 144,
           "called": [
             "allowlist",
             "auditModule",

@@ -122,7 +122,7 @@ theorem totalSupply_after_withdraw
     TotalSupply (step_impl s (withdraw r sender amount recipientL1)) r + amount =
     TotalSupply s r := by
   rw [step_impl]
-  simp only [if_pos hpre]
+  simp only [ite_eq_left hpre]
   show TotalSupply ((withdraw r sender amount recipientL1).apply_impl s) r + amount =
        TotalSupply s r
   simp only [withdraw]
@@ -147,12 +147,12 @@ theorem withdraw_other_resource_untouched
     s.balances[r']? := by
   rw [step_impl]
   by_cases hpre : (withdraw r sender amount recipientL1).pre s
-  · simp only [if_pos hpre]
+  · simp only [ite_eq_left hpre]
     show ((withdraw r sender amount recipientL1).apply_impl s).balances[r']? =
          s.balances[r']?
     simp only [withdraw, setBalance]
     rw [RBMap.find?_insert_other _ r r' _ h]
-  · simp only [if_neg hpre]
+  · simp only [ite_eq_right hpre]
 
 /-- Pointwise per-actor balance preservation at any `r' ≠ r`. -/
 theorem withdraw_does_not_touch_other_resources
@@ -185,13 +185,13 @@ theorem withdraw_other_actor_untouched
     getBalance s r sender' := by
   rw [step_impl]
   by_cases hpre : (withdraw r sender amount recipientL1).pre s
-  · simp only [if_pos hpre]
+  · simp only [ite_eq_left hpre]
     show getBalance ((withdraw r sender amount recipientL1).apply_impl s) r sender' =
          getBalance s r sender'
     simp only [withdraw]
     exact getBalance_setBalance_other s r r sender sender'
       (getBalance s r sender - amount) (Or.inr hne)
-  · simp only [if_neg hpre]
+  · simp only [ite_eq_right hpre]
 
 /-! ## Non-monotonicity / Non-conservation -/
 

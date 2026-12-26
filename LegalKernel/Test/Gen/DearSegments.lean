@@ -347,7 +347,7 @@ def tests : List TestCase :=
         for g in genSegments 41 120 do
           for (_, e) in g.seg do
             if let some st := e.action? g.record g.es then
-              assert (!FaultProofAdjudicable st.action || held.contains st.action.tag)
+              assertThat (!FaultProofAdjudicable st.action || held.contains st.action.tag)
                 s!"kind {st.action.tag}"
     }
   , { name := "dear_segments.json has the dearest segment and the dearest slot"

@@ -86,8 +86,8 @@ jobs:
     timeout-minutes: 20
     steps:
       - name: Checkout
-        # actions/checkout v4.3.1 (SHA vetted in ci-rust.yml).
-        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+        # actions/checkout v7.0.1 (SHA vetted in ci-rust.yml).
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
 
       - name: Install Rust toolchain (per rust-toolchain.toml)
         shell: bash
@@ -96,20 +96,19 @@ jobs:
           cargo --version
 
       - name: Cache cargo artifacts
-        # Swatinem/rust-cache v2.7.7 (SHA vetted in ci-rust.yml).  Caches
+        # Swatinem/rust-cache v2.9.3 (SHA vetted in ci-rust.yml).  Caches
         # the registry + the built `cargo-deny` binary across runs.
-        uses: Swatinem/rust-cache@f0deed1e0edfc6a9be95417288c0e1099b1eeec3
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0
         with:
           workspaces: runtime
           shared-key: gw-cargo-deny
           cache-all-crates: true
 
       - name: Install cargo-deny
-        # Built with a recent `stable` (NOT the project's pinned 1.83, which
-        # cargo-deny 0.19's MSRV exceeds) — cargo-deny is a standalone tool, so
-        # its build toolchain is independent of the workspace's.  Pinned to the
-        # EXACT `=0.20.2` (the latest 0.20.x) for a reproducible tool build — a
-        # bare `^0.20` would silently adopt a future 0.20.x with different lint
+        # Built with a recent `stable`, not the workspace's pin — cargo-deny is
+        # a standalone tool.  Pinned to the
+        # EXACT `=0.22.3` for a reproducible tool build — a
+        # bare `^0.22` would silently adopt a future 0.22.x with different lint
         # behaviour or a different transitive build graph on a clean CI run,
         # matching the exact-pin discipline the fuzz lane uses for cargo-fuzz.
         # (0.16.x can no longer load the RustSec advisory DB — its bundled `cvss`
@@ -117,7 +116,7 @@ jobs:
         # Bump this version intentionally.  `--locked` pins the tool's own deps.
         run: |
           rustup toolchain install stable --profile minimal --no-self-update
-          cargo +stable install cargo-deny --locked --version "=0.20.2"
+          cargo +stable install cargo-deny --locked --version "=0.22.3"
 
       - name: cargo deny check (runtime workspace)
         run: cargo deny --manifest-path Cargo.toml check
@@ -129,13 +128,4 @@ jobs:
         # plus `NCSA` for the LLVM libFuzzer runtime `libfuzzer-sys` bundles).
         # `check --config fuzz/deny.toml` (the path is relative to the `runtime`
         # working-directory) selects the fuzz policy, never the parent's.
-        env:
-          # cargo-deny shells out to `cargo metadata`; the fuzz tree pulls
-          # edition2024 crates the workspace's pinned 1.83 cargo cannot parse,
-          # so force the freshly-installed `stable` (>= 1.85) for the metadata
-          # resolution.  (The runtime check above stays on the native 1.83 —
-          # that workspace has no edition2024 deps.)
-          RUSTUP_TOOLCHAIN: stable
-        # cargo-deny 0.20 moved `--config` (and `--manifest-path`) to TOP-LEVEL
-        # flags before the `check` subcommand (0.19 took `--config` after it).
         run: cargo deny --manifest-path fuzz/Cargo.toml --config fuzz/deny.toml check

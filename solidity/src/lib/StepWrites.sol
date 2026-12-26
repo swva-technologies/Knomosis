@@ -136,6 +136,8 @@ library StepWrites {
     ///         distinct bundles derive the same write.
     function decodeCounter(bytes memory value) internal pure returns (uint256) {
         if (!isCounter(value)) revert MalformedCellValue();
+        // The counter has eight bytes.
+        // forge-lint: disable-next-line(unsafe-typecast)
         return uint64(_readLittleEndian(value, 1));
     }
 

@@ -15,14 +15,14 @@ def tests : List TestCase :=
   [ { name := "precondition: bounded three-leg split admits"
     , body := do
         let t := depositWithFee 1 10 99 7 3 2 55
-        assert (decide (t.pre emptyState)) "in-range split admits"
+        assertThat (decide (t.pre emptyState)) "in-range split admits"
     }
   , { name := "precondition: over-seed split refused"
     , body := do
         -- `seedAmount = 4 > poolAmount = 3`: the third conjunct fails,
         -- so the split is refused rather than truncated.
         let t := depositWithFee 1 10 99 7 3 4 55
-        assert (!decide (t.pre emptyState)) "seed > pool is refused"
+        assertThat (!decide (t.pre emptyState)) "seed > pool is refused"
     }
   , { name := "credits recipient, pool (net), and reserve"
     , body := do

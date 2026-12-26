@@ -54,7 +54,7 @@ def certifiedTransfer : TestCase := {
         assertEq (hashEncodable (ct.t.apply_impl es0.base)).toList
           (hashEncodable ((Action.toTransition st.action st.signer).apply_impl es0.base)).toList
           "the certificate carries the action's own transition"
-        assert ((hashEncodable es'.base).toList != (hashEncodable es0.base).toList)
+        assertThat ((hashEncodable es'.base).toList != (hashEncodable es0.base).toList)
           "control: the transfer moved a balance"
       else
         throw <| IO.userError "BUG: an accepted step was not admissible at its state"
@@ -72,7 +72,7 @@ def budgetLegOnly : TestCase := {
     | .ok es' =>
       if h : BridgeAdmissibleWith c.verify c.policy c.deploymentId es0 st then
         let unbudgeted := apply_bridge_admissible_with c.verify c.policy c.deploymentId es0 st 1 h
-        assert ((hashEncodable es').toList != (hashEncodable unbudgeted).toList)
+        assertThat ((hashEncodable es').toList != (hashEncodable unbudgeted).toList)
           "control: the budget leg changed budgets"
         assertEq (hashEncodable (offBudget es')).toList (hashEncodable (offBudget unbudgeted)).toList
           "AgreeOffBudget es' (apply_bridge_admissible_with es0 st)"

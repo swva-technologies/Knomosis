@@ -48,19 +48,19 @@ def tests : List TestCase :=
   [ { name := "precondition: F1 with totalReward > 0 and sumOthers > 0 ⇒ true"
     , body := do
         let t := proportionalDilute 1 2 10
-        assert (decide (t.pre fixtureF1)) "F1 precondition should accept"
+        assertThat (decide (t.pre fixtureF1)) "F1 precondition should accept"
     }
   , { name := "precondition: totalReward = 0 ⇒ false"
     , body := do
         let t := proportionalDilute 1 2 0
-        assert (! decide (t.pre fixtureF1)) "totalReward = 0 should reject"
+        assertThat (! decide (t.pre fixtureF1)) "totalReward = 0 should reject"
     }
   , { name := "precondition: sumOthers = 0 ⇒ false"
     , body := do
         -- F3: only the excluded actor has any balance.
         let s := setBalance emptyState 1 2 100
         let t := proportionalDilute 1 2 10
-        assert (! decide (t.pre s)) "sumOthers = 0 should reject"
+        assertThat (! decide (t.pre s)) "sumOthers = 0 should reject"
     }
   , { name := "F1 — actor 1 balance after = 30 + 10*30/80 = 33"
     , body := do
@@ -94,7 +94,7 @@ def tests : List TestCase :=
     , body := do
         let s' := step_impl fixtureF1 (proportionalDilute 1 2 10)
         let distributed := TotalSupply s' 1 - TotalSupply fixtureF1 1
-        assert (decide (distributed ≤ 10))
+        assertThat (decide (distributed ≤ 10))
           "distributed amount must be ≤ totalReward"
     }
   , { name := "F2 — exact division (no dust): actor 1 gets full 10"
@@ -171,9 +171,9 @@ def tests : List TestCase :=
         -- which a `≤`-only pin would not distinguish from equality.
         let s := fixtureF1
         let t := proportionalDilute 1 2 10
-        assert (TotalSupply (step_impl s t) 1 ≤ TotalSupply s 1 + 10)
+        assertThat (TotalSupply (step_impl s t) 1 ≤ TotalSupply s 1 + 10)
           "the dust bound holds numerically on F1"
-        assert (TotalSupply (step_impl s t) 1 < TotalSupply s 1 + 10)
+        assertThat (TotalSupply (step_impl s t) 1 < TotalSupply s 1 + 10)
           "and F1 really does discard dust, so the bound is not equality"
     }
   , { name := "proportionalDilute_isMonotonic instance resolves"

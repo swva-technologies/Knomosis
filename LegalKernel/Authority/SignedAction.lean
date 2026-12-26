@@ -648,7 +648,7 @@ theorem expectsNonce_after_apply_admissible_other
   show expectsNonce (st.useNonce { es with base := _ }) a' = _
   rw [LedgerAction.expectsNonce_useNonce]
   split
-  · exact if_neg hne
+  · exact ite_eq_right hne
   all_goals rfl
 
 /-! ## Cross-actor independence

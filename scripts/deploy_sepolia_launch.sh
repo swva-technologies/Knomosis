@@ -125,6 +125,9 @@ if [ "${#missing[@]}" -gt 0 ]; then
 fi
 
 command -v forge >/dev/null 2>&1 || die "forge (Foundry) not found on PATH; install per docs/sepolia_deployment_runbook.md §1"
+foundry="$(sed -n 's/^FOUNDRY_VERSION="v\(.*\)"$/\1/p' "${ROOT}/scripts/setup.sh")"
+forge --version | grep -qF "${foundry}" \
+  || die "forge is not Foundry ${foundry}, whose gas prices are Sepolia's; run ./scripts/setup.sh --solidity-only"
 
 log "env validated"
 log "  deployer:   ${KNOMOSIS_DEPLOYER_ACCOUNT:-<raw PRIVATE_KEY>}"
@@ -187,7 +190,8 @@ fi
 
 log "broadcasting to Sepolia + verifying sources on Etherscan…"
 ( cd "${ROOT}/solidity" && make deploy-sepolia ) \
-  || die "deploy FAILED during broadcast/verify — inspect the forge output above."
+  || die "deploy FAILED during broadcast/verify — inspect the forge output above.
+  Do not start again if a transaction was sent: go on with --resume (docs/sepolia_deployment_runbook.md §4.2)."
 
 _manifest_out="${KNOMOSIS_MANIFEST_OUT:-deployments/sepolia.json}"
 MANIFEST="${ROOT}/solidity/${_manifest_out}"

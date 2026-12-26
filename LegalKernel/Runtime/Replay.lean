@@ -217,7 +217,7 @@ theorem replayLoopWith_ok_eq_runtimeFold (cfg : RuntimeConfig) (next : Nat)
     split at hok
     · next cs₁ hstep =>
       obtain ⟨es₁, h_next, hrun, rfl, _⟩ := replayStepWith_ok cfg cs cs₁ prevHash e next hstep
-      simp only [List.map_cons, LogEntry.placed, runtimeFold, if_pos h_next, hrun]
+      simp only [List.map_cons, LogEntry.placed, runtimeFold, ite_eq_left h_next, hrun]
       exact ih (e.position + 1) _ _ hok
     · cases hok
 
@@ -264,7 +264,7 @@ theorem replayLoopWith_ok_committed (cfg : RuntimeConfig) (next : Nat)
       have h_fold (l : List LogEntry) :
           runtimeFold cfg ⟨next, es⟩ ((e :: l).map LogEntry.placed) =
             runtimeFold cfg ⟨e.position + 1, es₁⟩ (l.map LogEntry.placed) := by
-        simp only [List.map_cons, LogEntry.placed, runtimeFold, if_pos h_next, hrun]
+        simp only [List.map_cons, LogEntry.placed, runtimeFold, ite_eq_left h_next, hrun]
       obtain ⟨h_end, h_rest⟩ := ih (e.position + 1) _ es₁ hok fun l₁ e' l₂ h => by
         have := h_keys (e :: l₁) e' l₂ (by rw [h]; rfl)
         rwa [h_fold] at this
@@ -356,7 +356,7 @@ theorem replayLoopWith_runtimeLog (cfg : RuntimeConfig) (next : Nat) (prevHash :
           (LogEntry.hash (acceptedEntry prevHash pos st (cs.advance es' st))) (cs.advance es' st)
         constructor
         · simp only [replayLoopWith, replayStepWith, acceptedEntry, ne_eq, not_true_eq_false,
-            if_false, Nat.not_lt.mpr h_pos, hstep]
+            ite_false, Nat.not_lt.mpr h_pos, hstep]
           exact h_replay
         · refine Eq.trans h_fold ?_
           rw [ReplayPoint.mk.injEq]

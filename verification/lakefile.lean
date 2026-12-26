@@ -15,8 +15,7 @@ Proofs about the bytes of the L1 contracts (remediation plan §11.3).
 
 A package of its own, so that the kernel keeps its rule of no external
 dependencies: these proofs need an EVM (`jaune`), a checker that turns bytes
-into a program (`blanc`) and Mathlib, on another toolchain.  `README.md` says
-how to build it.
+into a program (`blanc`) and Mathlib.  `README.md` says how to build it.
 -/
 package «knomosis-verification» where
   -- Mathlib is built for the module system, and these files have no

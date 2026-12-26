@@ -2622,7 +2622,7 @@ and this document.
 
 **Phase 0 status.** All five WUs complete.
 
-- WU 0.1: `lean-toolchain` pinned to `leanprover/lean4:v4.29.1`
+- WU 0.1: `lean-toolchain` pinned to `leanprover/lean4:v4.37.1`
   (the latest stable Lean release as of 2026-04-16); `lakefile.lean`,
   `Main.lean`, and `.gitignore` in place; `scripts/setup.sh`
   installs the toolchain with SHA-256 verification of every artefact

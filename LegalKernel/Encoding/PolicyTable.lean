@@ -369,7 +369,7 @@ theorem PolicyRow.decode_encode (row : PolicyRow) (rest : Stream)
       from PolicyRule.decode_encode default _ hdef
         (show (Encodable.encode (T := PolicyRule) default).length < _ by omega)]; simp only []
   rw [bool_roundtrip]; dsimp only
-  rw [if_pos h]
+  rw [ite_eq_left h]
 
 /-- **The encoding is injective on canonical tables**, so the hash of
     the bytes commits to the table. -/

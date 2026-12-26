@@ -211,12 +211,12 @@ theorem proportionalDilute_other_resource_untouched
     s.balances[r']? := by
   rw [step_impl]
   by_cases hpre : (proportionalDilute r excluded totalReward).pre s
-  · simp only [if_pos hpre]
+  · simp only [ite_eq_left hpre]
     show (((proportionalDilute r excluded totalReward).apply_impl s)).balances[r']?
        = s.balances[r']?
     simp only [proportionalDilute]
     exact foldl_setBalance_at_r_other_resource_untouched _ s r r' _ h
-  · simp only [if_neg hpre]
+  · simp only [ite_eq_right hpre]
 
 /-- Pointwise per-actor balance preservation at any `r' ≠ r`. -/
 theorem proportionalDilute_does_not_touch_other_resources
@@ -245,7 +245,7 @@ theorem proportionalDilute_excluded_unchanged
     getBalance (step_impl s (proportionalDilute r excluded totalReward)) r excluded =
     getBalance s r excluded := by
   rw [step_impl]
-  simp only [if_pos hpre]
+  simp only [ite_eq_left hpre]
   show getBalance ((proportionalDilute r excluded totalReward).apply_impl s) r excluded
      = getBalance s r excluded
   simp only [proportionalDilute]
@@ -292,7 +292,7 @@ theorem totalSupply_after_proportionalDilute
     ((bulkRecipients s r excluded).map
       (fun kv => totalReward * kv.2 / sumOthers s r excluded)).sum := by
   rw [step_impl]
-  simp only [if_pos hpre]
+  simp only [ite_eq_left hpre]
   show TotalSupply ((proportionalDilute r excluded totalReward).apply_impl s) r = _
   simp only [proportionalDilute]
   exact foldl_setBalance_proportional_totalSupply _ s r totalReward _
@@ -428,8 +428,8 @@ theorem proportionalDilute_not_conservative
   have h_neq : non_excluded ≠ excluded := by
     show (if excluded = 0 then (1 : ActorId) else (0 : ActorId)) ≠ excluded
     by_cases h : excluded = 0
-    · rw [if_pos h, h]; decide
-    · rw [if_neg h]; exact Ne.symm h
+    · rw [ite_eq_left h, h]; decide
+    · rw [ite_eq_right h]; exact Ne.symm h
   -- Fixture: actor non_excluded holds totalReward at resource r.
   let s : State := setBalance genesisState r non_excluded totalReward
   have hT0 : TotalSupply s r = totalReward := by

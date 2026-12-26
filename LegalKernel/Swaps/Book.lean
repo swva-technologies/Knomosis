@@ -140,7 +140,7 @@ theorem weigh_keys_le (f : κ → V → Nat) : ∀ {ks : List κ}, ks.Nodup → 
     have h_rest : (ks.map fun k => m[k]?.elim 0 (f k)) =
         ks.map fun k' => (m.erase k)[k']?.elim 0 (f k') := by
       refine List.map_congr_left fun k' hk' => ?_
-      rw [TreeMap.getElem?_erase, if_neg fun h_eq => h_k ?_]
+      rw [TreeMap.getElem?_erase, ite_eq_right fun h_eq => h_k ?_]
       rwa [LawfulEqCmp.eq_of_compare h_eq]
     rw [List.map_cons, List.sum_cons, h_rest, ← weigh_erase f m k, Nat.add_comm]
     exact Nat.add_le_add_right (weigh_keys_le f h _) _
@@ -188,7 +188,7 @@ theorem SwapLog.not_ordered {L : SwapLog} {k : OrderKey} (h : ¬ L.Ordered k) :
     L.paidInto k = 0 ∧ L.asked k = 0 := by
   have h_all : ∀ e ∈ L, orderedUnder k e = (0, 0) := by
     rintro ⟨signer, ⟨n, r, q, m⟩ | _⟩ he
-    · refine if_neg fun hk => h ⟨q, m, ?_⟩
+    · refine ite_eq_right fun hk => h ⟨q, m, ?_⟩
       subst hk
       exact he
     · rfl
@@ -210,7 +210,7 @@ theorem SwapLog.taken_eq_zero {L : SwapLog} {n : RoundId} (h : ∀ k : OrderKey,
     have h_l := ih fun k hk ⟨q, m, he⟩ => h k hk ⟨q, m, List.mem_cons_of_mem _ he⟩
     rw [List.map_cons, List.sum_cons, h_l]
     obtain ⟨signer, ⟨n', r', q, m⟩ | _⟩ := e
-    · exact if_neg fun hk => h ((n', r'), signer) hk.1 ⟨q, m, List.mem_cons_self⟩
+    · exact ite_eq_right fun hk => h ((n', r'), signer) hk.1 ⟨q, m, List.mem_cons_self⟩
     · rfl
 
 /-- One more entry pays in what it orders. -/
@@ -370,7 +370,7 @@ theorem Booked.close (h : Booked floor L rounds orders reserve R p) :
     paid := fun k out hk => ⟨(h.paid k out hk).1, (h.paid k out hk).2.1, (h.paid k out hk).2.2.1, p.not_runs_close _⟩
     live := fun r _ => ?_, debt := fun r hr => ?_, reserve := .inl ⟨rfl, ?_⟩ }
   · exact Nat.le_trans (Nat.le_of_eq (weigh_eq_zero fun k o _ =>
-      if_neg fun hk => p.not_runs_close _ hk.2)) (Nat.zero_le _)
+      ite_eq_right fun hk => p.not_runs_close _ hk.2)) (Nat.zero_le _)
   · rw [p.owed_close r, show weigh _ orders = weigh (fun k o =>
         (if k.1.2 = r ∧ ¬ p.Runs k.1.1 then (R k.1.1).out r o.amount else 0) +
           if k.1.2 = r ∧ p.Runs k.1.1 then p.round.out r o.amount else 0) orders from
@@ -404,7 +404,7 @@ theorem Booked.start (h : Booked floor L rounds orders reserve R p) (h_zero : p.
   have h_idle {k : OrderKey} (hk : L.Ordered k) : ¬ (p.start n reserve).Runs k.1.1 :=
     fun hr => h_ne hk hr.1.symm
   refine
-    { totals := fun m => ?_, running := .inl (if_pos rfl).symm, minimum := fun k => ?_
+    { totals := fun m => ?_, running := .inl (ite_eq_left rfl).symm, minimum := fun k => ?_
       accounts := h.accounts
       ordered := fun k hk => ?_, order := fun k o hk => ?_, record := fun m rec hm => ?_
       paid := fun k out hk => ?_, once := h.once, live := fun r _ => ?_, debt := fun r hr => ?_
@@ -413,26 +413,26 @@ theorem Booked.start (h : Booked floor L rounds orders reserve R p) (h_zero : p.
     · next he => subst he; exact ⟨(L.taken_eq_zero h_new 0).symm, (L.taken_eq_zero h_new 1).symm⟩
     · exact h.totals m
   · by_cases hk : L.Ordered k
-    · rw [if_neg (h_ne hk)]; exact h.minimum k
+    · rw [ite_eq_right (h_ne hk)]; exact h.minimum k
     · rw [(L.not_ordered hk).2]; exact Nat.zero_le _
   · have := h.ordered k hk
-    rw [if_neg (h_ne hk)]
+    rw [ite_eq_right (h_ne hk)]
     exact ⟨this.1, Nat.le_trans this.2.1 h_le, this.2.2⟩
   · have := h.order k o hk
-    rw [if_neg (h_ne this.2.2.2.1)]
+    rw [ite_eq_right (h_ne this.2.2.2.1)]
     exact this
   · have := h.record m rec hm
     have hne : m ≠ n := fun he => by rw [he, h_none] at hm; cases hm
-    rw [if_neg hne]
+    rw [ite_eq_right hne]
     exact ⟨this.1, Nat.le_trans this.2.1 h_le, this.2.2⟩
   · obtain ⟨hk, ho, hn, _⟩ := h.paid k out hk
-    rw [if_neg (h_ne hk)]
+    rw [ite_eq_right (h_ne hk)]
     exact ⟨hk, ho, Nat.le_trans hn h_le, h_idle hk⟩
   · exact Nat.le_trans (Nat.le_of_eq (weigh_eq_zero fun k o hk =>
-      if_neg fun hr => h_idle (h.order k o hk).2.2.2.1 hr.2)) (Nat.zero_le _)
+      ite_eq_right fun hr => h_idle (h.order k o hk).2.2.2.1 hr.2)) (Nat.zero_le _)
   · refine Nat.le_trans (Nat.le_of_eq (weigh_congr fun k o hk => ?_)) (h.debt r hr)
     have hk := (h.order k o hk).2.2.2.1
-    simp only [h_closed, h_idle hk, h_ne hk, if_false]
+    simp only [h_closed, h_idle hk, h_ne hk, ite_false]
   · rcases h.reserve with ⟨_, hx, hy, hf⟩ | ⟨hx, hy, hf⟩
     · exact start_reserve _ _ _ _ hx hy hf
     · rw [h_zero] at hx hy hf
@@ -510,7 +510,7 @@ theorem Booked.order_step (h : Booked floor L rounds orders reserve R p) {signer
   have h_one : 1 ≤ (R p.number).least r q := Nat.le_trans (Nat.le_max_left 1 m) h_min
   have h_asked : m ≤ (R p.number).least r q := Nat.le_trans (Nat.le_max_right 1 m) h_min
   refine
-    { totals := fun n => ?_, running := .inl (if_pos rfl).symm, minimum := fun k => ?_
+    { totals := fun n => ?_, running := .inl (ite_eq_left rfl).symm, minimum := fun k => ?_
       accounts := fun k hk => ((L.ordered_append_order ..).mp hk).elim (h.accounts k)
         fun he => he ▸ h_signer
       ordered := fun k hk => ?_, order := fun k o hk => ?_, record := fun n rec hn => ?_
@@ -540,7 +540,7 @@ theorem Booked.order_step (h : Booked floor L rounds orders reserve R p) {signer
       · split
         · exact .inl rfl
         · exact h_or
-    · rw [if_pos rfl, if_pos ReflCmp.compare_self]
+    · rw [ite_eq_left rfl, ite_eq_left ReflCmp.compare_self]
       exact ⟨h_sound, Nat.le_refl _, .inl rfl⟩
   · rw [TreeMap.getElem?_insert] at hk
     rw [h_least, L.settled_append_order, L.paidInto_append, L.ordered_append_order,
@@ -551,7 +551,7 @@ theorem Booked.order_step (h : Booked floor L rounds orders reserve R p) {signer
       cases hk
       refine ⟨by rw [← h_prev]; simp [orderedUnder], hr, ?_, .inr rfl, ?_, fun out h_out => ?_⟩
       · exact Nat.le_trans h_one (Round.least_mono _ _ (Nat.le_add_left _ _))
-      · rw [if_pos ReflCmp.compare_self]; rfl
+      · rw [ite_eq_left ReflCmp.compare_self]; rfl
       · exact (h.paid _ out h_out).2.2.2 h_now
     · next h_eq =>
       have h_key : ((p.number, r), signer) ≠ k := fun he => h_eq (he ▸ ReflCmp.compare_self)
@@ -567,33 +567,33 @@ theorem Booked.order_step (h : Booked floor L rounds orders reserve R p) {signer
     · next h_eq =>
       obtain rfl := LawfulEqCmp.eq_of_compare h_eq
       cases hn
-      refine ⟨(if_pos rfl).symm, Nat.le_refl _, ?_⟩
+      refine ⟨(ite_eq_left rfl).symm, Nat.le_refl _, ?_⟩
       have h_old : (rounds[p.number]?.elim 0 (·.orders)).toNat =
           weigh (fun (k : OrderKey) (_ : Order) => if k.1.1 = p.number then 1 else 0) orders := by
         cases h_r : rounds[p.number]? with
         | some rec => exact (h.record _ rec h_r).2.2
         | none =>
-          refine (weigh_eq_zero fun k o hk => if_neg fun he => ?_).symm
+          refine (weigh_eq_zero fun k o hk => ite_eq_right fun he => ?_).symm
           have := (h.order k o hk).2.2.2.2.1
           rw [he, h_r] at this
           cases this
       cases h_k : orders[((p.number, r), signer)]? with
       | some o => simp [h_k] at h_w ⊢; rw [h_old]; exact h_w.symm
       | none =>
-        simp only [Option.isSome_none, Bool.false_eq_true, if_false]
+        simp only [Option.isSome_none, Bool.false_eq_true, ite_false]
         rw [UInt64.toNat_add, show UInt64.toNat 1 = 1 from rfl, Nat.mod_eq_of_lt h_count, h_old]
         simp [h_k] at h_w ⊢
         exact h_w.symm
     · next h_eq =>
       have hne : p.number ≠ n := fun he => h_eq (he ▸ ReflCmp.compare_self)
       obtain ⟨h_a, h_n, h_c⟩ := h.record n rec hn
-      refine ⟨by rw [h_a, if_neg (Ne.symm hne)], h_n, h_c.trans ?_⟩
+      refine ⟨by rw [h_a, ite_eq_right (Ne.symm hne)], h_n, h_c.trans ?_⟩
       cases h_k : orders[((p.number, r), signer)]? <;> simp [h_k, hne] at h_w ⊢ <;> exact h_w.symm
   · rw [L.settled_append_order] at hk
     obtain ⟨h_o, h_out, h_n, h_c⟩ := h.paid k out hk
     have hn : k.1.1 ≠ p.number := fun he => h_c (he ▸ h_now)
     have h_key : ((p.number, r), signer) ≠ k := fun he => hn (he ▸ rfl)
-    rw [L.ordered_append_order, L.paidInto_append, if_neg hn, h_runs]
+    rw [L.ordered_append_order, L.paidInto_append, ite_eq_right hn, h_runs]
     refine ⟨.inl h_o, by rw [h_out]; simp [orderedUnder, h_key], h_n, h_c⟩
   · rw [L.settled_append_order]; exact h.once
   · have h_w := weigh_insert (fun (k : OrderKey) (o : Order) =>
@@ -618,7 +618,7 @@ theorem Booked.order_step (h : Booked floor L rounds orders reserve R p) {signer
       (Eq.trans ?_ (h_w.trans ?_))
     · by_cases hc : p.Runs k.1.1
       · simp [hc]
-      · rw [if_neg fun he : k.1.1 = p.number => hc (he ▸ h_now)]
+      · rw [ite_eq_right fun he : k.1.1 = p.number => hc (he ▸ h_now)]
     · cases orders[((p.number, r), signer)]? <;> simp [h_now]
     · simp [h_now]
   · rcases h.reserve with ⟨hz, _⟩ | ⟨hx, hy, hf⟩
@@ -640,7 +640,7 @@ theorem Pool.pay_spec {r : ResourceId} (hr : Swappable r) {out : Amount} {p' : P
   unfold Pool.pay at h
   rcases hr with rfl | rfl
   all_goals
-    simp only [if_true, if_false, (by decide : ¬ (1 : ResourceId) = 0),
+    simp only [ite_true, ite_false, (by decide : ¬ (1 : ResourceId) = 0),
       Option.ite_none_right_eq_some, Option.some.injEq] at h
     obtain ⟨h_le, rfl⟩ := h
     refine ⟨rfl, rfl, fun r' hr' => ?_⟩
@@ -691,7 +691,7 @@ theorem Booked.settle_step (h : Booked floor L rounds orders reserve R p) (signe
   have h_cell := weigh_erase (fun (k : OrderKey) (_ : Order) => if k.1.1 = n then 1 else 0) orders
     ((n, r), a)
   rw [h_order] at h_cell
-  simp only [Option.elim_some, if_true] at h_cell
+  simp only [Option.elim_some, ite_true] at h_cell
   have h_old {k' : OrderKey} {o' : Order} (hk : (orders.erase ((n, r), a))[k']? = some o') :
       k' ≠ ((n, r), a) ∧ orders[k']? = some o' := by
     rw [TreeMap.getElem?_erase] at hk
@@ -727,8 +727,7 @@ theorem Booked.settle_step (h : Booked floor L rounds orders reserve R p) (signe
         · next hc =>
           have h_n := LawfulEqCmp.eq_of_compare hc
           have := le_weigh (fun (k : OrderKey) (_ : Order) => if k.1.1 = n then 1 else 0) hk
-          dsimp only at this
-          rw [if_pos h_n.symm] at this
+          rw [ite_eq_left h_n.symm] at this
           have := h_one.mp h1
           omega
         · exact h_s
@@ -747,7 +746,7 @@ theorem Booked.settle_step (h : Booked floor L rounds orders reserve R p) (signe
       have := weigh_erase (fun (k : OrderKey) (_ : Order) => if k.1.1 = m then 1 else 0) orders
         ((n, r), a)
       rw [h_order] at this
-      simp only [Option.elim_some, if_neg hne, Nat.add_zero] at this
+      simp only [Option.elim_some, ite_eq_right hne, Nat.add_zero] at this
       exact ⟨h_a, h_number ▸ h_n, h_c.trans this.symm⟩
     split at hm
     · rw [TreeMap.getElem?_erase] at hm
@@ -780,7 +779,7 @@ theorem Booked.settle_step (h : Booked floor L rounds orders reserve R p) (signe
   · have h_w := weigh_erase (fun (k : OrderKey) (o : Order) =>
       if k.1.2 = r' ∧ p.Runs k.1.1 then o.amount else 0) orders ((n, r), a)
     rw [h_order] at h_w
-    simp only [Option.elim_some, h_over, and_false, if_false, Nat.add_zero] at h_w
+    simp only [Option.elim_some, h_over, and_false, ite_false, Nat.add_zero] at h_w
     simp only [h_runs, h_same]
     rw [h_w]
     exact h.live r' hr'
@@ -796,8 +795,8 @@ theorem Booked.settle_step (h : Booked floor L rounds orders reserve R p) (signe
     refine Nat.le_trans (Nat.le_of_eq ?_) (h_w ▸ h_d)
     congr 1
     by_cases h_r : r = r'
-    · subst h_r; rw [if_pos rfl, if_pos rfl, ← h_out, h_round]
-    · rw [if_neg h_r, if_neg (Ne.symm h_r)]
+    · subst h_r; rw [ite_eq_left rfl, ite_eq_left rfl, ← h_out, h_round]
+    · rw [ite_eq_right h_r, ite_eq_right (Ne.symm h_r)]
   · have hX := h_owed 1 (.inr rfl)
     have hY := h_owed 0 (.inl rfl)
     have h_res (r' : ResourceId) :
@@ -832,8 +831,7 @@ theorem Booked.can_pay (h : Booked floor L rounds orders reserve R p) {k : Order
   · exact Nat.le_trans h_least ((R k.1.1).least_le_out (h.ordered k h_ord).1 _ _)
   · have h_w := le_weigh (fun (k' : OrderKey) (o : Order) =>
       if k'.1.2 = k.1.2 ∧ ¬ p.Runs k'.1.1 then (R k'.1.1).out k.1.2 o.amount else 0) h_order
-    dsimp only at h_w
-    rw [if_pos ⟨rfl, h_over⟩] at h_w
+    rw [ite_eq_left ⟨rfl, h_over⟩] at h_w
     exact Nat.le_trans h_w (h.debt _ hr)
 
 /-- The reserve holds what a closed pool owes. -/
@@ -882,7 +880,7 @@ private theorem Tracked.run {s : SwapState} (h : Tracked floor L s reserve) {n :
   · cases h_run
     have := (Booked.empty (floor := floor) (reserve := reserve) n hf).start rfl (UInt64.le_refl n)
       (fun k _ ⟨_, _, hk⟩ => nomatch hk) (by simp)
-    exact ⟨rfl, _, this, (if_pos rfl).symm⟩
+    exact ⟨rfl, _, this, (ite_eq_left rfl).symm⟩
   · unfold SwapState.runRound at h_run
     rw [hp] at h_run
     dsimp only at h_run
@@ -904,7 +902,7 @@ private theorem Tracked.run {s : SwapState} (h : Tracked floor L s reserve) {n :
             cases hr : s.rounds[n]? with
             | none => rfl
             | some rec => exact absurd (hb.record n rec hr).2.1 (UInt64.not_le.mpr hlt))
-        exact ⟨rfl, _, this, (if_pos rfl).symm⟩
+        exact ⟨rfl, _, this, (ite_eq_left rfl).symm⟩
       · cases h_run
 
 /-- How an action moves what the reserve holds. -/
@@ -976,8 +974,8 @@ theorem Tracked.can_settle {s : SwapState} (h : Tracked floor L s reserve)
     unfold Pool.pay
     unfold Pool.owed at h_owed
     split
-    · next h0 => rw [if_pos h0] at h_owed; exact ⟨_, if_pos h_owed⟩
-    · next h0 => rw [if_neg h0] at h_owed; exact ⟨_, if_pos h_owed⟩
+    · next h0 => rw [ite_eq_left h0] at h_owed; exact ⟨_, ite_eq_left h_owed⟩
+    · next h0 => rw [ite_eq_right h0] at h_owed; exact ⟨_, ite_eq_left h_owed⟩
   obtain ⟨s', h_apply⟩ : ∃ s', (SwapAction.settle k.1.1 k.1.2 k.2
       (rec.round.out k.1.2 o.amount)).apply now signer reserve s = some s' := by
     simp only [SwapAction.apply, Option.bind_eq_bind, Option.bind_eq_some_iff,
@@ -1020,7 +1018,7 @@ theorem Tracked.orders_covered {s : SwapState} (h : Tracked floor L s reserve) (
     · subst h₁
       refine Nat.le_trans (side (.inl rfl) fun k o h_o => ?_) h_y
       rcases swappable h_o with h | h <;> simp [h, paidIn]
-    · refine Nat.le_trans (Nat.le_of_eq (weigh_eq_zero fun k o h_o => if_neg ?_)) (Nat.zero_le _)
+    · refine Nat.le_trans (Nat.le_of_eq (weigh_eq_zero fun k o h_o => ite_eq_right ?_)) (Nat.zero_le _)
       rcases swappable h_o with h | h <;> simp only [h, paidIn] <;> exact fun h => by simp_all
 
 /-- What the pool owes of resource `r` once its last round is closed. -/

@@ -41,7 +41,7 @@ def tests : List TestCase :=
     , body := do
         match (← lintRegistry) with
         | .ok (entries, diags) =>
-            assert (entries.length > 0) "registry should have entries"
+            assertThat (entries.length > 0) "registry should have entries"
             assertEq (expected := (0 : Nat)) (actual := diags.length)
               "no diagnostics on clean registry"
         | .error msg =>
@@ -58,7 +58,7 @@ def tests : List TestCase :=
         IO.FS.writeFile path contents
         match (← lintRegistry path) with
         | .ok (_entries, diags) =>
-            assert (diags.any (fun d => d.code == "L005"))
+            assertThat (diags.any (fun d => d.code == "L005"))
               "L005 diagnostic expected"
         | .error msg =>
             throw (IO.userError s!"unexpected internal failure: {msg}")
@@ -74,7 +74,7 @@ def tests : List TestCase :=
         IO.FS.writeFile path contents
         match (← lintRegistry path) with
         | .ok (_entries, diags) =>
-            assert (diags.any (fun d => d.code == "L006"))
+            assertThat (diags.any (fun d => d.code == "L006"))
               "L006 diagnostic expected"
         | .error msg =>
             throw (IO.userError s!"unexpected internal failure: {msg}")
@@ -90,7 +90,7 @@ def tests : List TestCase :=
         IO.FS.writeFile path contents
         match (← lintRegistry path) with
         | .ok (_entries, diags) =>
-            assert (diags.any (fun d => d.code == "L007"))
+            assertThat (diags.any (fun d => d.code == "L007"))
               "L007 diagnostic expected"
         | .error msg =>
             throw (IO.userError s!"unexpected internal failure: {msg}")
@@ -130,8 +130,8 @@ def tests : List TestCase :=
             firstRelease := "v0.1.0"
             sourceLine := 1 }
         let diags := lintCodegenAgainstRegistry [badDecl] [registryEntry]
-        assert (diags.length > 0) "expected at least one diagnostic"
-        assert (diags.any (fun d => d.code == "L007"))
+        assertThat (diags.length > 0) "expected at least one diagnostic"
+        assertThat (diags.any (fun d => d.code == "L007"))
           "L007 cross-check violation expected"
     }
   ]

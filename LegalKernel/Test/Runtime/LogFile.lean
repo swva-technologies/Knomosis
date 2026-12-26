@@ -392,7 +392,7 @@ def onlyATornAppendIsDropped : TestCase := {
     for (label, s, expected) in refused do
       match ← load s with
       | .ok _ => throw <| IO.userError s!"{label}: accepted"
-      | .error c => assert (expected c.error) s!"{label}: {repr c}"
+      | .error c => assertThat (expected c.error) s!"{label}: {repr c}"
       assertEq s (← IO.FS.readBinFile path).toList s!"{label}: the file is untouched"
     let torn : List (String × Stream) :=
       [ ("a frame cut short", frame ++ frame ++ frame.take 40)
@@ -404,7 +404,7 @@ def onlyATornAppendIsDropped : TestCase := {
     for (label, s) in torn do
       let (entries, err?) ← accepted (← load s)
       assertEq (2 : Nat) entries.length s!"{label}: the entries before it are kept"
-      assert err?.isSome s!"{label}: the drop is reported"
+      assertThat err?.isSome s!"{label}: the drop is reported"
       assertEq (frame ++ frame) (← IO.FS.readBinFile path).toList s!"{label}: and dropped"
     IO.FS.removeFile path
 }

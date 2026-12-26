@@ -74,8 +74,8 @@ jobs:
     timeout-minutes: 30
     steps:
       - name: Checkout
-        # actions/checkout v4.3.1 (latest stable v4 as of pin date).
-        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+        # actions/checkout v7.0.1.
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
 
       - name: Set up Lean
         id: lean
@@ -87,8 +87,8 @@ jobs:
       - name: Save the compiled modules
         # The one save of the cache that `setup-lean` restores.
         if: github.event_name == 'push'
-        # actions/cache v5.1.0.
-        uses: actions/cache/save@caa296126883cff596d87d8935842f9db880ef25
+        # actions/cache v6.1.0.
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
         with:
           path: |
             .lake/build/lib

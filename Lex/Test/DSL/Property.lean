@@ -135,21 +135,21 @@ def tests : List TestCase :=
     , body := do
         let msg := SynthError.toString (.resourceInFreezeSet "r1")
         let parts := msg.splitOn "freeze"
-        assert (parts.length > 1)
+        assertThat (parts.length > 1)
           s!"diagnostic should mention freeze; got: {msg}"
     }
   , { name := "audit-3: SynthError.toString for emptySignedBy mentions lex_signed_by"
     , body := do
         let msg := SynthError.toString (.emptySignedBy "alice")
         let parts := msg.splitOn "lex_signed_by"
-        assert (parts.length > 1)
+        assertThat (parts.length > 1)
           s!"diagnostic should mention lex_signed_by; got: {msg}"
     }
   , { name := "audit-3: SynthError.toString for userDefinedNoOverride mentions lex_proof"
     , body := do
         let msg := SynthError.toString (.userDefinedNoOverride "Foo")
         let parts := msg.splitOn "lex_proof"
-        assert (parts.length > 1)
+        assertThat (parts.length > 1)
           s!"diagnostic should mention lex_proof override; got: {msg}"
     }
   , { name := "synth_conservative fails on bareTerm"
@@ -316,7 +316,7 @@ def tests : List TestCase :=
           [{ property := "monotonic", tacticBlock := "exact distributeOthers_isMonotonic _ _ _" }]
         match lookupProofOverride overrides "monotonic" with
         | some src =>
-            assert (src.length > 0) "override source non-empty"
+            assertThat (src.length > 0) "override source non-empty"
         | none => throw (IO.userError "expected override hit")
     }
   , { name := "lookupProofOverride returns none on miss"

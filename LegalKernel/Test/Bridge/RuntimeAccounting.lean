@@ -61,7 +61,7 @@ def supplyClassAgreement : TestCase := {
         (actual := a.supplyClass == .unbacked) s!"unbacked iff mover tag: {repr a}"
       assertEq (expected := bridgeActions.contains a)
         (actual := a.supplyClass == .bridgeBacked) s!"bridge-backed iff BridgeAction: {repr a}"
-    assert ((sampleActions.filter (·.supplyClass == .unbacked)).length == 5)
+    assertThat ((sampleActions.filter (·.supplyClass == .unbacked)).length == 5)
       "control: the sample holds all five unbacked kinds"
 }
 
@@ -70,11 +70,11 @@ def neutralStep : TestCase := {
   name := "CB.1: a neutral transfer leaves the bridge ledger and supply unchanged"
   body := do
     let a : Action := .transfer 0 1 2 5
-    assert (a.supplyClass == .neutral) "transfer is neutral"
+    assertThat (a.supplyClass == .neutral) "transfer is neutral"
     let s' := step_impl fundedState (Action.toTransition a 1)
     assertEq (expected := TotalSupply fundedState 0) (actual := TotalSupply s' 0)
       "supply of resource 0 unchanged"
-    assert (getBalance s' 0 2 == 5) "control: the transfer moved value"
+    assertThat (getBalance s' 0 2 == 5) "control: the transfer moved value"
     let bs := ExtendedState.empty.bridge
     assertEq (hashEncodable (applyActionToBridgeState bs a 0)).toList (hashEncodable bs).toList
       "bridge ledger unchanged"
@@ -109,7 +109,7 @@ def runtimeTrace : TestCase := {
       , signed (.mint 3 10 3000)
       , signed (.transfer 3 10 ammReserveActor 500)
       , signed (.withdraw 1 10 1000 rcp 2) ]
-    assert (ledgerBalanced bridgedGenesis 1) "genesis is balanced"
+    assertThat (ledgerBalanced bridgedGenesis 1) "genesis is balanced"
     let mut es := bridgedGenesis
     let mut idx := 0
     for entry in steps do
@@ -118,7 +118,7 @@ def runtimeTrace : TestCase := {
       | .ok es' =>
         es := es'
         idx := idx + 1
-        assert (ledgerBalanced es 1) s!"balanced after step {idx}"
+        assertThat (ledgerBalanced es 1) s!"balanced after step {idx}"
     assertEq (expected := 5000) (actual := totalDeposited es 1) "deposited"
     assertEq (expected := 1000) (actual := totalWithdrawn es 1) "withdrawn"
     assertEq (expected := 4000) (actual := TotalSupply es.base 1) "supply"

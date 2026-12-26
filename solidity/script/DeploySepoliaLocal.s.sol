@@ -5,7 +5,7 @@
 pragma solidity 0.8.36;
 
 import {DeploySepolia} from "script/DeploySepolia.s.sol";
-import {MockBold} from "test/utils/MockBold.sol";
+import {TestBold} from "script/TestBold.sol";
 
 /// @title DeploySepoliaLocal
 /// @notice `DeploySepolia` for a local node (`make deploy-local`): it deploys a
@@ -15,7 +15,7 @@ import {MockBold} from "test/utils/MockBold.sol";
 contract DeploySepoliaLocal is DeploySepolia {
     function run() external override {
         vm.broadcast();
-        MockBold bold = new MockBold();
+        TestBold bold = new TestBold();
 
         DeployConfig memory cfg = _readConfig();
         cfg.boldToken = address(bold);

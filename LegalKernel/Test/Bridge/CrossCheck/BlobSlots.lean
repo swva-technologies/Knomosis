@@ -95,18 +95,18 @@ def tests : List TestCase :=
   [ { name := "every live kind is in the blob corpus, and it reads back"
     , body := do
         for k in liveActionTags do
-          assert (actions.any (·.action.tag == k)) s!"kind {k} is missing"
+          assertThat (actions.any (·.action.tag == k)) s!"kind {k} is missing"
         let ps := actions.map projectSigned
         let slots := blobEncode postedCodec ps 0
-        assert (slots.length ≤ slotsPerBlob) "the corpus fits one blob"
+        assertThat (slots.length ≤ slotsPerBlob) "the corpus fits one blob"
         assertEq ps (blobDecode postedCodec slots) "round trip" }
   , { name := "the windows hold every kind, and as many that hold nothing"
     , body := do
         let read := windows.map readWindow
         for k in liveActionTags do
-          assert (read.any fun r => r.any (·.action.tag == k)) s!"kind {k} is never read"
+          assertThat (read.any fun r => r.any (·.action.tag == k)) s!"kind {k} is never read"
         let nothing := (read.filter Option.isNone).length
-        assert (3 * nothing ≥ read.length) s!"{nothing} of {read.length} hold nothing" }
+        assertThat (3 * nothing ≥ read.length) s!"{nothing} of {read.length} hold nothing" }
   , { name := "write slot_reads.json fixture file"
     , body := CrossCheck.writeFixture "slot_reads.json" buildReadsFixture.encodeIndented } ]
 

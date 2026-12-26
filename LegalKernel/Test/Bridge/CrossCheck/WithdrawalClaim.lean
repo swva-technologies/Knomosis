@@ -122,7 +122,7 @@ def tests : List TestCase :=
           assertEq (expected := c.change.isEmpty) (actual := c.opens) s!"changed: {c.change}"
         for change in ["", "record", "root", "proof"] do
           let n := claims.countP (·.change == change)
-          assert (n ≥ 60) s!"{n} claims changed in: {change}" }
+          assertThat (n ≥ 60) s!"{n} claims changed in: {change}" }
   , { name := "API: a record that passes is the ledger's"
     , body := do
         let _ : ∀ {H : ByteArray → ByteArray} (_ : Hash32 H) (es : ExtendedState)

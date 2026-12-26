@@ -45,7 +45,7 @@ theorem charge_le_signed_max (cfg : RuntimeConfig) (es es' : ExtendedState) (idx
     apply_bridge_admissible_with_budget_eq_some_iff.mp h_apply
   have h_moves := budget_changes_only_by_grant_or_charge h_next st.signer
   simp only [limitsGate, SignedAction.toLedger, Bool.and_eq_true, decide_eq_true_eq] at h_limits
-  simp only [budgetChargeTo, SignedAction.toLedger, LedgerAction.terms, if_true] at h_moves
+  simp only [budgetChargeTo, SignedAction.toLedger, LedgerAction.terms, ite_true] at h_moves
   show _ ≤ budgets.balance st.signer + _ + _
   have := h_limits.1.1
   omega

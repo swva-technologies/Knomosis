@@ -115,10 +115,10 @@ def tests : List TestCase :=
           , ("a slashed seat", count fun r => r.kind == 2 && r.taken)
           , ("a turn with a holder", count fun r => r.holder.isSome)
           , ("a turn without one", count fun r => r.holder.isNone) ] do
-          assert (n ≥ 20) s!"{what}: {n}"
+          assertThat (n ≥ 20) s!"{what}: {n}"
         -- A place that somebody had before.
         let entered := (rows.filter fun r => r.kind == 0 && r.taken).map (·.place)
-        assert (entered.length ≥ entered.eraseDups.length + 20) "places used again" }
+        assertThat (entered.length ≥ entered.eraseDups.length + 20) "places used again" }
   , { name := "write sequencer_seats.json fixture file"
     , body := CrossCheck.writeHashDependentFixture "sequencer_seats.json"
         buildFixture.encodeIndented } ]

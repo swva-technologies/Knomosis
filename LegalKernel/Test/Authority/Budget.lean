@@ -77,7 +77,7 @@ def accept (es : ExtendedState) (signer : ActorId) (action : Action) : IO Extend
 
 /-- `run`, expecting refusal by a gate or the budget. -/
 def refuse (why : String) (es : ExtendedState) (signer : ActorId) (action : Action) : IO Unit := do
-  assert (← run es signer action).isNone why
+  assertThat (← run es signer action).isNone why
 
 /-- A one-wei transfer, which buys nothing. -/
 def move (sender : ActorId) : Action := .transfer 0 sender 20 1
@@ -108,7 +108,7 @@ def tests : List TestCase :=
     , body := do
         let budgets := nextBudgets rates .revokeLocalPolicy 8 (BudgetState.empty.credit 8 2)
         assertEq (expected := some 1) (actual := budgets.map (·.balance 8)) "2 - 2 + 1"
-        assert (nextBudgets rates .revokeLocalPolicy 8 (BudgetState.empty.credit 8 1)).isNone
+        assertThat (nextBudgets rates .revokeLocalPolicy 8 (BudgetState.empty.credit 8 1)).isNone
           "its pay cannot cover its own charge" }
   , { name := "a deposit is not charged"
     , body := do
@@ -171,7 +171,7 @@ def tests : List TestCase :=
     , body := do
         for units in [0, 1000001] do
           let st := signed start 10 (.topUpActionBudget 10 units)
-          assert (!decide (BridgeAdmissibleWith mockVerify AuthorityPolicy.unrestricted
+          assertThat (!decide (BridgeAdmissibleWith mockVerify AuthorityPolicy.unrestricted
             depl start st)) s!"{units} units" }
   , { name := "a credit that would pass the budget's 8-byte head is refused"
     , body := do
@@ -187,7 +187,7 @@ def tests : List TestCase :=
         let es ← accept es 20 (.topUpActionBudget 20 40)
         let es ← accept es 20 (.transfer 0 20 10 1)
         assertEq (expected := 5 + 9 + 38 - 2 + 2) (actual := es.budgets.total) "total"
-        assert (covered start && covered es) "the pool covers every unspent unit" }
+        assertThat (covered start && covered es) "the pool covers every unspent unit" }
   , { name := "budget theorems: term-level API"
     , body := do
         let _moves : ∀ {terms : Terms} {action : Action} {signer : ActorId} {b b' : BudgetState},

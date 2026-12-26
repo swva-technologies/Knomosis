@@ -57,16 +57,16 @@ def tests : List TestCase :=
     }
   , { name := "parseEntries refuses malformed entries"
     , body := do
-        assert (failed (parseEntries ["10"])) "no colon"
-        assert (failed (parseEntries [s!"x:{keyA}"])) "non-numeric actor"
-        assert (failed (parseEntries [s!"18446744073709551616:{keyA}"])) "actor past 64 bits"
-        assert (failed (parseEntries [s!"0:{keyA}"])) "the bridge"
-        assert (failed (parseEntries ["10:02ab"])) "short key"
-        assert (failed (parseEntries ["10:04" ++ String.ofList (List.replicate 64 '1')]))
+        assertThat (failed (parseEntries ["10"])) "no colon"
+        assertThat (failed (parseEntries [s!"x:{keyA}"])) "non-numeric actor"
+        assertThat (failed (parseEntries [s!"18446744073709551616:{keyA}"])) "actor past 64 bits"
+        assertThat (failed (parseEntries [s!"0:{keyA}"])) "the bridge"
+        assertThat (failed (parseEntries ["10:02ab"])) "short key"
+        assertThat (failed (parseEntries ["10:04" ++ String.ofList (List.replicate 64 '1')]))
           "uncompressed prefix"
-        assert (failed (parseEntries ["10:0" ++ String.ofList (List.replicate 65 '1')]))
+        assertThat (failed (parseEntries ["10:0" ++ String.ofList (List.replicate 65 '1')]))
           "odd-length hex"
-        assert (failed (parseEntries [s!"10:{keyA}", s!"10:{keyB}"])) "repeated actor"
+        assertThat (failed (parseEntries [s!"10:{keyA}", s!"10:{keyB}"])) "repeated actor"
     }
   , { name := "the sidecar round-trips, in ascending actor order"
     , body := do
@@ -75,8 +75,8 @@ def tests : List TestCase :=
           match decode (encode keys) with
           | some keys' => assertEq [(7, keyB), (10, keyA)] (shown keys') "canonical order"
           | none => throw <| IO.userError "decode failed"
-          assert ((encode keys).startsWith magic) "magic prefix"
-          assert ((decode "knomosis-genesiskeys/v0 0:00").isNone) "wrong magic"
+          assertThat ((encode keys).startsWith magic) "magic prefix"
+          assertThat ((decode "knomosis-genesiskeys/v0 0:00").isNone) "wrong magic"
         | .error e => throw <| IO.userError e
     }
   , { name := "withGenesisKeys registers each key and is the identity on none"
@@ -85,8 +85,8 @@ def tests : List TestCase :=
         | .ok keys =>
           let es := withGenesisKeys ExtendedState.empty keys
           assertEq (some keyA) ((es.registry.lookup 10).map bytesHex) "actor 10 registered"
-          assert ((es.registry.lookup 11).isNone) "actor 11 not registered"
-          assert ((withGenesisKeys ExtendedState.empty []).registry.isEmpty) "no keys, empty registry"
+          assertThat ((es.registry.lookup 11).isNone) "actor 11 not registered"
+          assertThat ((withGenesisKeys ExtendedState.empty []).registry.isEmpty) "no keys, empty registry"
         | .error e => throw <| IO.userError e
     }
   , { name := "writeSidecarIfAbsent and load"
@@ -95,9 +95,9 @@ def tests : List TestCase :=
         let some keys := (parseEntries [s!"10:{keyA}"]).toOption
           | throw <| IO.userError "parse"
         writeSidecarIfAbsent log []
-        assert (!(← (sidecarPath log).pathExists)) "no keys, no sidecar"
+        assertThat (!(← (sidecarPath log).pathExists)) "no keys, no sidecar"
         writeSidecarIfAbsent log keys
-        assert (← (sidecarPath log).pathExists) "keys, sidecar written"
+        assertThat (← (sidecarPath log).pathExists) "keys, sidecar written"
         match ← load log with
         | .ok loaded => assertEq [(10, keyA)] (shown loaded) "auditor reload"
         | .error e => throw <| IO.userError e

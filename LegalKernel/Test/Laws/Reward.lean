@@ -31,13 +31,13 @@ def tests : List TestCase :=
     , body := do
         let s := emptyState
         let t := reward 1 10 50
-        assert (decide (t.pre s)) "reward with positive amount should accept"
+        assertThat (decide (t.pre s)) "reward with positive amount should accept"
     }
   , { name := "precondition: zero amount ⇒ false"
     , body := do
         let s := emptyState
         let t := reward 1 10 0
-        assert (! decide (t.pre s)) "reward with zero amount should reject"
+        assertThat (! decide (t.pre s)) "reward with zero amount should reject"
     }
   , { name := "reward credits recipient's balance"
     , body := do

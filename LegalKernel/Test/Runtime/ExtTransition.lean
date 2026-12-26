@@ -40,17 +40,17 @@ def guarded : TestCase := {
   name := "KR.6: the runtime transition admits a fresh action and refuses its replay"
   body := do
     let t := runtimeTransition acceptAllCfg 0 (freezeAt 0)
-    assert (admits t nonceWitnessGenesis) "the first freeze is admitted"
+    assertThat (admits t nonceWitnessGenesis) "the first freeze is admitted"
     let es1 := ext_step_impl nonceWitnessGenesis t
     assertEq (1 : Nat) (expectsNonce es1 7) "the step advanced actor 7's nonce"
-    assert (!admits (runtimeTransition acceptAllCfg 1 (freezeAt 0)) es1)
+    assertThat (!admits (runtimeTransition acceptAllCfg 1 (freezeAt 0)) es1)
       "the replay is refused"
     let es2 := ext_step_impl es1 (runtimeTransition acceptAllCfg 1 (freezeAt 0))
     assertEq (1 : Nat) (expectsNonce es2 7) "a refused step changes nothing"
     match runtimeStep acceptAllCfg nonceWitnessGenesis 0 (freezeAt 0) with
     | .ok es' =>
       assertEq (expectsNonce es' 7) (expectsNonce es1 7) "the nonce agrees with runtimeStep"
-    | .error _ => assert false "runtimeStep accepts the first freeze"
+    | .error _ => assertThat false "runtimeStep accepts the first freeze"
 }
 
 /-- Term-level API pins. -/

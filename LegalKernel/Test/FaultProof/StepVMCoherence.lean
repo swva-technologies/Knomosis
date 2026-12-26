@@ -290,7 +290,7 @@ def tests : List TestCase :=
         let signer : ActorId := 7
         let action : Action := .transfer 1 signer 8 5
         let st : LedgerAction := ⟨action, signer, .signed 0 .empty { charge := 1 }⟩
-        assert ((Action.writeCells action signer).contains (.budget signer))
+        assertThat ((Action.writeCells action signer).contains (.budget signer))
           "writeCells declares the budget write"
         let actions : List Action :=
           [ .transfer 1 7 8 5, .mint 1 8 5, .burn 1 8 5, .freezeResource 1
@@ -305,10 +305,10 @@ def tests : List TestCase :=
               s!"writeCells omits the budget for kind {actionKindByte a}"
         -- And the two crediting variants additionally declare the
         -- RECIPIENT's cell, because that is where the credit lands.
-        assert ((Action.writeCells (.depositWithFee 8 5 1 3 1) signer).contains
+        assertThat ((Action.writeCells (.depositWithFee 8 5 1 3 1) signer).contains
                   (.budget 8))
           "depositWithFee declares the recipient's budget cell"
-        assert ((Action.writeCells (.topUpActionBudget 8 1) signer).contains
+        assertThat ((Action.writeCells (.topUpActionBudget 8 1) signer).contains
                   (.budget 8))
           "topUpActionBudget declares the recipient's budget cell"
         -- A state whose signer can pay.
@@ -317,14 +317,14 @@ def tests : List TestCase :=
               base := LegalKernel.setBalance ExtendedState.empty.base 1 signer 100
             , budgets := BudgetState.empty.credit signer 50 }
         let after := productionApplyBudget es st 0
-        assert (stepGatesAdmit es st 0) "the action is admitted"
-        assert ((getCellValue es (.budget signer)).toList
+        assertThat (stepGatesAdmit es st 0) "the action is admitted"
+        assertThat ((getCellValue es (.budget signer)).toList
                   != (getCellValue after (.budget signer)).toList)
           "but the production advance moves the cell"
         -- And it moves the published root, so a step VM that omitted
         -- the write would compute a root no state has.
         let omitted : ExtendedState := { after with budgets := es.budgets }
-        assert ((commitExtendedState omitted).toList
+        assertThat ((commitExtendedState omitted).toList
                   != (commitExtendedState after).toList)
           "omitting it lands on a different root"
     }
@@ -340,10 +340,10 @@ def tests : List TestCase :=
               budgets := (∅ : BudgetState).insert signer 50 }
         let viaBudget := productionApplyBudget es st 0
         let viaBridge := productionApply es st 0
-        assert ((getCellValue viaBudget (.budget signer)).toList
+        assertThat ((getCellValue viaBudget (.budget signer)).toList
                   != (getCellValue viaBridge (.budget signer)).toList)
           "the budget leg moves the signer's budget cell"
-        assert ((commitExtendedState viaBudget).toList
+        assertThat ((commitExtendedState viaBudget).toList
                   != (commitExtendedState viaBridge).toList)
           "and therefore the root"
     }

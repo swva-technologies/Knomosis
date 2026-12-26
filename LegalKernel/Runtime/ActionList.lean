@@ -327,7 +327,7 @@ theorem depositPlaces_step (R : InboxRules) (s : L1Inbox) (c : L1Call) :
     · next h =>
       refine .inr ?_
       simp only [depositPlaces, drawn_fields, List.map_cons] at h ⊢
-      rw [Lane.record, if_pos h.2]
+      rw [Lane.record, ite_eq_left h.2]
     · exact .inl rfl
   iterate 2
     · split
@@ -347,7 +347,7 @@ theorem queuePlaces_step (R : InboxRules) (s : L1Inbox) (c : L1Call) :
     split
     · next h =>
       refine .inr ⟨action, latest, h_msg, ?_⟩
-      simp only [drawn_fields, Inbox.record, if_pos h, Lane.record]; rfl
+      simp only [drawn_fields, Inbox.record, ite_eq_left h, Lane.record]; rfl
     · exact .inl rfl
   · split
     · exact .inl (by simp only [drawn_fields]; rfl)
@@ -430,12 +430,12 @@ private theorem sameTurn_step (R : InboxRules) (s : L1Inbox) (c : L1Call) {turn 
       have h_queue : (s.queue.record queueLane (queueCall c action latest)).queue =
           ⟨queueLane.place s.queue.places (queueCall c action latest).entry,
             ⟨action, (s.queue.book.assign c.caller).2, .queued⟩⟩ :: s.queue.queue := by
-        unfold Inbox.record; rw [if_pos h_takes]; rfl
+        unfold Inbox.record; rw [ite_eq_left h_takes]; rfl
       refine ⟨?_, fun slot => ?_, rfl, fun _ => rfl, rfl, fun _ => rfl, rfl⟩
       · show usedIn turn (List.map _ (s.queue.record queueLane _).queue) = _
         rw [h_queue]
         show (if _ then _ else 0) + _ = _
-        rw [if_neg h_late, Nat.zero_add]; rfl
+        rw [ite_eq_right h_late, Nat.zero_add]; rfl
       · show Option.map _ ((s.queue.record queueLane _).queue.find? _) = _
         rw [h_queue, List.find?_cons_of_neg]
         · rfl
@@ -446,9 +446,9 @@ private theorem sameTurn_step (R : InboxRules) (s : L1Inbox) (c : L1Call) {turn 
       have h_late := late_place depositLane s.depositPlaces (depositEntry c) h
       refine ⟨rfl, fun _ => rfl, ?_, fun slot => ?_, rfl, fun _ => rfl, rfl⟩
       · show (if _ then _ else 0) + _ = _
-        rw [if_neg h_late, Nat.zero_add]; rfl
+        rw [ite_eq_right h_late, Nat.zero_add]; rfl
       · simp only [depositAt]
-        rw [if_neg fun h => h_late h.1]
+        rw [ite_eq_right fun h => h_late h.1]
     · exact same
   · next slots latest _ =>
     split
@@ -457,7 +457,7 @@ private theorem sameTurn_step (R : InboxRules) (s : L1Inbox) (c : L1Call) {turn 
         late_place relayLane s.relayPlaces (relayEntry c slots latest) h
       refine ⟨rfl, fun _ => rfl, rfl, fun _ => rfl, ?_, fun slot => ?_, rfl⟩
       · show (if _ then _ else 0) + _ = _
-        rw [if_neg h_late, Nat.zero_add]; rfl
+        rw [ite_eq_right h_late, Nat.zero_add]; rfl
       · simp only [relayedAt]
         rw [List.find?_cons_of_neg (by simpa using fun h => absurd h h_late)]
     · exact same
@@ -470,7 +470,7 @@ private theorem sameTurn_step (R : InboxRules) (s : L1Inbox) (c : L1Call) {turn 
         rw [h_eq] at this
         omega
       simp only [postedIn]
-      rw [List.find?_cons_of_neg (by simpa using h_other)]
+      rw [List.find?_cons_of_neg (by simp [postingOf, h_other])]
     · exact same
   · exact draws _ same
   · exact ⟨rfl, fun _ => rfl, rfl, fun _ => rfl, rfl, fun _ => rfl, rfl⟩
@@ -606,7 +606,7 @@ private theorem laid_ofCalls (R : InboxRules) (calls : List L1Call) : Laid (ofCa
     · exact ⟨h.relays, h.relaySlots⟩
     · constructor
       · have := relayLane.packed_record h.relays (relayEntry c slots latest)
-        rwa [Lane.record, if_pos h_takes.1] at this
+        rwa [Lane.record, ite_eq_left h_takes.1] at this
       · intro r hr
         rcases List.mem_cons.mp hr with rfl | hr
         · show slots.length ≤ (relayLane.place _ _).slots
@@ -641,7 +641,7 @@ theorem queued_runs (R : InboxRules) (calls : List L1Call) :
     omega
   have h_entry : s.entryAt e.place.turn e.place.first =
       .queued e.action.signer e.action.action := by
-    rw [entryAt, if_pos h_first, Inbox.actionAt_of_packed h.queue h.queueSlots e he]
+    rw [entryAt, ite_eq_left h_first, Inbox.actionAt_of_packed h.queue h.queueSlots e he]
   rw [← h_entry]
   exact mem_turnList (by unfold slotsOf entriesEnd depositsEnd; omega)
 
@@ -662,7 +662,7 @@ private theorem depositAt_place {ds : List DepositEntry}
         List.mem_map_of_mem (List.getElem_mem _)
       have h_before := (List.pairwise_cons.mp (depositLane.pairwise_of_packed h)).1 _ h_mem
       have h_some := h_pos _ (List.mem_cons_of_mem _ h_mem)
-      rw [depositAt, if_neg fun h_eq => ?_]
+      rw [depositAt, ite_eq_right fun h_eq => ?_]
       · exact ih h.2.2.2 (fun p hp => h_pos p (List.mem_cons_of_mem _ hp)) h_lt
       · have := h_before h_eq.1.symm
         omega
@@ -694,7 +694,7 @@ theorem deposit_runs (R : InboxRules) (calls : List L1Call) (id : DepositId)
     omega
   have h_entry : s.entryAt d.place.turn (s.queueEnd d.place.turn + d.place.first) =
       .deposit id := by
-    rw [entryAt, if_neg (by omega), if_pos (by unfold depositsEnd; omega),
+    rw [entryAt, ite_eq_right (by omega), ite_eq_left (by unfold depositsEnd; omega),
       Nat.add_sub_cancel_left, h_at]
   rw [← h_entry, Nat.add_assoc]
   exact mem_turnList (by unfold slotsOf entriesEnd depositsEnd; omega)
@@ -739,7 +739,7 @@ theorem relayed_entries (R : InboxRules) (calls : List L1Call) :
       s.entriesEnd r.place.turn := by unfold entriesEnd; omega
   refine ⟨by omega, fun i h_i => ?_⟩
   have : s.queueEnd r.place.turn ≤ s.depositsEnd r.place.turn := Nat.le_add_right _ _
-  rw [entryAt, if_neg (by omega), if_neg (by omega), if_pos (by omega), Nat.add_assoc,
+  rw [entryAt, ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_left (by omega), Nat.add_assoc,
     Nat.add_sub_cancel_left, relayedAt_place h.relays r h_r i (by omega)]
 
 /-- A relayed batch is the one a call put there. -/
@@ -918,7 +918,7 @@ private theorem queue_given (R : InboxRules) (calls : List L1Call)
     all_goals
       next h_takes =>
       unfold Inbox.record
-      rw [if_pos h_takes]
+      rw [ite_eq_left h_takes]
       first
       | exact (h_assign _).1
       | intro e he

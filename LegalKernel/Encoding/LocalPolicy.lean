@@ -223,7 +223,7 @@ theorem localPolicyClause_roundtrip
       have h2 : (2 : Nat) ^ 64 = 18446744073709551616 := by decide
       have : r.toNat < 2 ^ 64 := UInt64.toNat_lt r
       omega
-    rw [dif_pos hP]
+    rw [dite_eq_left hP]
     rw [list_roundtrip actorId_elem_roundtrip allow rest hAllowLen]
     -- The decoded resource: r.toNat.toUInt64 = r.
     show Except.ok (LocalPolicyClause.requireRecipientIn r.toNat.toUInt64 allow, rest)
@@ -256,7 +256,7 @@ theorem localPolicyClause_roundtrip
       have h2 : (2 : Nat) ^ 64 = 18446744073709551616 := by decide
       have : r.toNat < 2 ^ 64 := UInt64.toNat_lt r
       omega
-    rw [dif_pos hP]
+    rw [dite_eq_left hP]
     rw [amount_roundtrip max rest hMax]
     dsimp only
     show Except.ok (LocalPolicyClause.capAmount r.toNat.toUInt64 max, rest)
@@ -372,7 +372,7 @@ theorem localPolicy_roundtrip
   -- After the rewrite the match reduces; take the true branch of the
   -- size check, and structure eta closes the goal.
   dsimp only
-  rw [if_pos hSize]
+  rw [ite_eq_left hSize]
 
 /-- Empty-suffix round-trip for `LocalPolicy`. -/
 theorem localPolicy_roundtrip_empty

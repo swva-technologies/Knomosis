@@ -95,11 +95,11 @@ theorem divBelow_bit_ne :
     intro a b i h
     unfold divBelow at h
     by_cases hne : keyBit a k != keyBit b k
-    · rw [if_pos hne] at h
+    · rw [ite_eq_left hne] at h
       have : i = k := by simpa using h.symm
       subst this
       exact fun heq => by simp [heq] at hne
-    · rw [if_neg hne] at h
+    · rw [ite_eq_right hne] at h
       exact ih a b i h
 
 /-- `divBelow` reports a level below its bound. -/
@@ -112,10 +112,10 @@ theorem divBelow_lt :
     intro a b i h
     unfold divBelow at h
     by_cases hne : keyBit a k != keyBit b k
-    · rw [if_pos hne] at h
+    · rw [ite_eq_left hne] at h
       have : i = k := by simpa using h.symm
       omega
-    · rw [if_neg hne] at h
+    · rw [ite_eq_right hne] at h
       exact Nat.lt_succ_of_lt (ih a b i h)
 
 /-- Where `divBelow` reports nothing the two keys agree, at every bit
@@ -132,8 +132,8 @@ theorem divBelow_none_agree :
     intro a b h i hi
     unfold divBelow at h
     by_cases hne : keyBit a k != keyBit b k
-    · rw [if_pos hne] at h; exact absurd h (by simp)
-    · rw [if_neg hne] at h
+    · rw [ite_eq_left hne] at h; exact absurd h (by simp)
+    · rw [ite_eq_right hne] at h
       rcases Nat.lt_succ_iff_lt_or_eq.mp hi with hi' | hi'
       · exact ih a b h i hi'
       · subst hi'; simpa using hne
@@ -179,7 +179,7 @@ theorem pathLess_irrefl (a : ByteArray) : pathLess a a = false := by
     intro d
     induction d with
     | zero => rfl
-    | succ k ih => unfold divBelow; rw [if_neg (by simp), ih]
+    | succ k ih => unfold divBelow; rw [ite_eq_right (by simp), ih]
   rw [h]
 
 /-- **At most two adjacent entries merge at a level.**
@@ -241,10 +241,10 @@ theorem divBelow_agree_above :
     intro a b i j h hij hj
     unfold divBelow at h
     by_cases hne : keyBit a k != keyBit b k
-    · rw [if_pos hne] at h
+    · rw [ite_eq_left hne] at h
       have : i = k := by simpa using h.symm
       omega
-    · rw [if_neg hne] at h
+    · rw [ite_eq_right hne] at h
       rcases Nat.lt_or_ge j k with hjk | hjk
       · exact ih a b i j h hij hjk
       · have : j = k := by omega
@@ -264,7 +264,7 @@ theorem divBelow_eq_of :
     intro a b k hk hne hab
     unfold divBelow
     by_cases hm : keyBit a m != keyBit b m
-    · rw [if_pos hm]
+    · rw [ite_eq_left hm]
       -- `m` is a difference, and everything strictly above `k` agrees,
       -- so `m` cannot be above `k`; with `k < m + 1` it must BE `k`.
       have : k = m := by
@@ -272,7 +272,7 @@ theorem divBelow_eq_of :
         · exact absurd (hab m h (Nat.lt_succ_self m)) (by simpa using hm)
         · omega
       rw [this]
-    · rw [if_neg hm]
+    · rw [ite_eq_right hm]
       have hkm : k < m := by
         rcases Nat.lt_or_ge k m with h | h
         · exact h
@@ -830,7 +830,7 @@ theorem pathSort_of_pathSorted (l : List CellTag) (h : pathSorted H l = true) : 
         have h' : (pathLess (smtCellKey H t) (smtCellKey H u) && pathSorted H (u :: us)) = true := h
         exact (Bool.and_eq_true_iff.mp h').1
       show (if pathLess (smtCellKey H t) (smtCellKey H u) then _ else _) = _
-      rw [if_pos h_lt]
+      rw [ite_eq_left h_lt]
 
 /-- **An honest bundle has the right shape**: the frontier itself passes
     the check it is compared against. -/
@@ -908,7 +908,7 @@ theorem plannedBalanceAt?_of_mem (plan : List ((ResourceId × ActorId) × Nat))
           | u :: us => if (us.all fun q => q.2 == u.2) = true then some u.2 else none)
         = some v
     simp only []
-    rw [if_pos h_tail, hw]
+    rw [ite_eq_left h_tail, hw]
 
 /-- A consistent plan's lookup agrees with the first matching entry —
     so refusing costs nothing on any plan an action can produce. -/
@@ -920,6 +920,6 @@ theorem plannedBalanceAt?_of_aliasConsistent
     plannedBalanceAt? plan r a = some v.2 := by
   unfold plannedBalanceAt?
   rw [h_filter]
-  simp only [h_all, if_true]
+  simp only [h_all, ite_true]
 
 end LegalKernel.FaultProof

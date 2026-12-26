@@ -43,7 +43,7 @@ theorem queued_ignores_nonce (cfg : RuntimeConfig) (es : ExtendedState) (idx : N
   unfold runtimeStep
   by_cases h : BridgeAdmissibleWith cfg.verify cfg.policy cfg.deploymentId es
       ⟨action, signer, .queued⟩
-  · rw [dif_pos h, dif_pos (h_adm.mpr h)]
+  · rw [dite_eq_left h, dite_eq_left (h_adm.mpr h)]
     rw [show apply_bridge_admissible_with_budget cfg.verify cfg.policy cfg.deploymentId
         { es with nonces := nonces } ⟨action, signer, .queued⟩ idx (h_adm.mpr h) =
         (apply_bridge_admissible_with_budget cfg.verify cfg.policy cfg.deploymentId
@@ -66,7 +66,7 @@ theorem queued_ignores_nonce (cfg : RuntimeConfig) (es : ExtendedState) (idx : N
         | some _ => cases nextGovernance (Governance.turnOf idx) action signer es.governance <;>
             cases nextSwaps (Governance.turnOf idx) action signer es.base es.swaps <;> rfl
       · rfl
-  · rw [dif_neg h, dif_neg (mt h_adm.mp h)]
+  · rw [dite_eq_right h, dite_eq_right (mt h_adm.mp h)]
     rfl
 
 /-- **A queued action needs no budget.**  One that runs still runs when
@@ -88,7 +88,9 @@ theorem queued_needs_no_budget (cfg : RuntimeConfig) (es es' : ExtendedState) (i
     apply_bridge_admissible_with_budget_eq_some_iff.mp h_apply
   refine ⟨fun a => ?_, fun budgets h_le h_sold => ?_⟩
   · have := budget_changes_only_by_grant_or_charge h_next a
-    simpa [LedgerAction.terms, Terms.payTo, budgetChargeTo] using this
+    have h_free : (⟨action, signer, .queued⟩ : LedgerAction).terms.payTo a = 0 := ite_self 0
+    rw [h_free] at this
+    simpa [LedgerAction.terms, budgetChargeTo] using this
   · have h_width' : widthGate ⟨action, signer, .queued⟩ { es with budgets := budgets } = true := by
       unfold widthGate widthGateAt budgetCreditFits at h_width ⊢
       simp only [LedgerAction.terms, BEq.rfl, Bool.true_or, Bool.and_true, Bool.and_eq_true]
@@ -98,9 +100,10 @@ theorem queued_needs_no_budget (cfg : RuntimeConfig) (es es' : ExtendedState) (i
       revert h_fits
       split
       · next actor units _ =>
-        simp only [decide_eq_true_eq]
+        intro h
+        have h := of_decide_eq_true h
         have := h_le actor
-        omega
+        exact decide_eq_true (by omega)
       · exact fun h => h
     obtain ⟨budgets', h_next'⟩ : ∃ b, nextBudgets {} action signer budgets = some b := by
       rw [← Option.isSome_iff_exists, Option.isSome_iff_ne_none, ne_eq, nextBudgets_eq_none_iff]
@@ -119,7 +122,7 @@ theorem disabled_key_never_signs (cfg : RuntimeConfig) (es : ExtendedState) (idx
     (h_empty : key.size = 0) :
     runtimeStep cfg es idx (st.toLedger terms) = .error .notAdmissible := by
   unfold runtimeStep
-  rw [dif_neg]
+  rw [dite_eq_right]
   intro h
   obtain ⟨_, key', h_key', h_size, _⟩ := h.toAdmissibleWith.2.1
   rw [show es.registry[st.signer]? = some key' from h_key'] at h_key

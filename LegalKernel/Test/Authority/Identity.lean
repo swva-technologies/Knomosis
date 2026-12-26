@@ -42,79 +42,79 @@ def tests : List TestCase :=
   [ -- KeyRegistry basics.
     { name := "KeyRegistry.empty.lookup returns none"
     , body := do
-        assert (KeyRegistry.empty.lookup 1 = none) "empty has no entries"
+        assertThat (KeyRegistry.empty.lookup 1 = none) "empty has no entries"
     }
   , { name := "KeyRegistry.register then lookup returns some"
     , body := do
         let kr := KeyRegistry.empty.register 1 k1
-        assert (kr.lookup 1 = some k1) "register-then-lookup round-trip"
+        assertThat (kr.lookup 1 = some k1) "register-then-lookup round-trip"
     }
   , { name := "KeyRegistry.register then lookup at other actor returns none"
     , body := do
         let kr := KeyRegistry.empty.register 1 k1
-        assert (kr.lookup 2 = none) "other actor still missing"
+        assertThat (kr.lookup 2 = none) "other actor still missing"
     }
   , { name := "KeyRegistry.revoke removes the entry"
     , body := do
         let kr := (KeyRegistry.empty.register 1 k1).revoke 1
-        assert (kr.lookup 1 = none) "revoked actor returns none"
+        assertThat (kr.lookup 1 = none) "revoked actor returns none"
     }
   , { name := "KeyRegistry.register overwrites the existing key"
     , body := do
         let kr := (KeyRegistry.empty.register 1 k1).register 1 k2
-        assert (kr.lookup 1 = some k2) "second register wins"
+        assertThat (kr.lookup 1 = some k2) "second register wins"
     }
   , { name := "KeyRegistry.mergeLeftBiased: left wins on collision"
     , body := do
         let kr1 := KeyRegistry.empty.register 1 k1
         let kr2 := KeyRegistry.empty.register 1 k2
         let merged := KeyRegistry.mergeLeftBiased kr1 kr2
-        assert (merged.lookup 1 = some k1) "left key wins"
+        assertThat (merged.lookup 1 = some k1) "left key wins"
     }
   , { name := "KeyRegistry.mergeLeftBiased: disjoint keys both present"
     , body := do
         let kr1 := KeyRegistry.empty.register 1 k1
         let kr2 := KeyRegistry.empty.register 2 k2
         let merged := KeyRegistry.mergeLeftBiased kr1 kr2
-        assert (merged.lookup 1 = some k1) "left actor present"
-        assert (merged.lookup 2 = some k2) "right actor present"
+        assertThat (merged.lookup 1 = some k1) "left actor present"
+        assertThat (merged.lookup 2 = some k2) "right actor present"
     }
 
   -- AuthorityPolicy basics.
   , { name := "AuthorityPolicy.empty rejects every action"
     , body := do
         let P := AuthorityPolicy.empty
-        assert (! decide (P.authorized 0 (.transfer 1 2 3 4))) "empty policy rejects"
+        assertThat (! decide (P.authorized 0 (.transfer 1 2 3 4))) "empty policy rejects"
     }
   , { name := "AuthorityPolicy.unrestricted permits every action"
     , body := do
         let P := AuthorityPolicy.unrestricted
-        assert (decide (P.authorized 0 (.transfer 1 2 3 4))) "unrestricted permits"
+        assertThat (decide (P.authorized 0 (.transfer 1 2 3 4))) "unrestricted permits"
     }
 
   -- AuthorityPolicy combinators.
   , { name := "AuthorityPolicy.union: empty ∪ unrestricted permits"
     , body := do
         let P := AuthorityPolicy.union AuthorityPolicy.empty AuthorityPolicy.unrestricted
-        assert (decide (P.authorized 0 (.mint 1 2 3))) "union permits via right"
+        assertThat (decide (P.authorized 0 (.mint 1 2 3))) "union permits via right"
     }
   , { name := "AuthorityPolicy.intersect: empty ∩ unrestricted rejects"
     , body := do
         let P := AuthorityPolicy.intersect AuthorityPolicy.empty AuthorityPolicy.unrestricted
-        assert (! decide (P.authorized 0 (.mint 1 2 3))) "intersect rejects via empty"
+        assertThat (! decide (P.authorized 0 (.mint 1 2 3))) "intersect rejects via empty"
     }
   , { name := "AuthorityPolicy.intersect: unrestricted ∩ unrestricted permits"
     , body := do
         let P := AuthorityPolicy.intersect AuthorityPolicy.unrestricted AuthorityPolicy.unrestricted
-        assert (decide (P.authorized 0 (.mint 1 2 3))) "both unrestricted permits"
+        assertThat (decide (P.authorized 0 (.mint 1 2 3))) "both unrestricted permits"
     }
   , { name := "AuthorityPolicy.singleton permits the matching pair only"
     , body := do
         let target : Action := .transfer 1 10 20 30
         let P := AuthorityPolicy.singleton 5 target
-        assert (decide (P.authorized 5 target)) "matching pair permitted"
-        assert (! decide (P.authorized 6 target)) "wrong actor rejected"
-        assert (! decide (P.authorized 5 (.mint 1 10 30))) "wrong action rejected"
+        assertThat (decide (P.authorized 5 target)) "matching pair permitted"
+        assertThat (! decide (P.authorized 6 target)) "wrong actor rejected"
+        assertThat (! decide (P.authorized 5 (.mint 1 10 30))) "wrong action rejected"
     }
   , { name := "AuthorityPolicy.union of two singletons covers both"
     , body := do
@@ -123,10 +123,10 @@ def tests : List TestCase :=
         let P := AuthorityPolicy.union
                   (AuthorityPolicy.singleton 5 act1)
                   (AuthorityPolicy.singleton 7 act2)
-        assert (decide (P.authorized 5 act1)) "first permitted"
-        assert (decide (P.authorized 7 act2)) "second permitted"
-        assert (! decide (P.authorized 5 act2)) "wrong actor for second"
-        assert (! decide (P.authorized 7 act1)) "wrong actor for first"
+        assertThat (decide (P.authorized 5 act1)) "first permitted"
+        assertThat (decide (P.authorized 7 act2)) "second permitted"
+        assertThat (! decide (P.authorized 5 act2)) "wrong actor for second"
+        assertThat (! decide (P.authorized 7 act1)) "wrong actor for first"
     }
 
   -- WU 3.3: KeyRegistry semantic theorems (term-level API stability).
@@ -164,14 +164,14 @@ def tests : List TestCase :=
   , { name := "KeyRegistry: revoke then lookup at revoked actor returns none"
     , body := do
         let kr := (KeyRegistry.empty.register 1 k1).revoke 1
-        assert (kr.lookup 1 = none) "revoked actor returns none (value-level)"
+        assertThat (kr.lookup 1 = none) "revoked actor returns none (value-level)"
     }
   , { name := "KeyRegistry: revoke at one actor leaves others intact"
     , body := do
         let kr := (KeyRegistry.empty.register 1 k1).register 2 k2
         let kr' := kr.revoke 1
-        assert (kr'.lookup 1 = none) "actor 1 revoked"
-        assert (kr'.lookup 2 = some k2) "actor 2 untouched"
+        assertThat (kr'.lookup 1 = none) "actor 1 revoked"
+        assertThat (kr'.lookup 2 = some k2) "actor 2 untouched"
     }
 
   -- WU 3.3: AuthorityPolicy combinator semantic theorems (term-level API).
@@ -220,16 +220,16 @@ def tests : List TestCase :=
         let act : Action := .transfer 1 10 20 30
         let P := AuthorityPolicy.singleton 5 act
         let merged := AuthorityPolicy.union P AuthorityPolicy.empty
-        assert (decide (merged.authorized 5 act)) "P-permitted survives"
-        assert (! decide (merged.authorized 6 act)) "P-rejected survives"
+        assertThat (decide (merged.authorized 5 act)) "P-permitted survives"
+        assertThat (! decide (merged.authorized 6 act)) "P-rejected survives"
     }
   , { name := "AuthorityPolicy.intersect_unrestricted: P ∩ unrestricted ≡ P"
     , body := do
         let act : Action := .transfer 1 10 20 30
         let P := AuthorityPolicy.singleton 5 act
         let intersected := AuthorityPolicy.intersect P AuthorityPolicy.unrestricted
-        assert (decide (intersected.authorized 5 act)) "P-permitted survives"
-        assert (! decide (intersected.authorized 6 act)) "P-rejected survives"
+        assertThat (decide (intersected.authorized 5 act)) "P-permitted survives"
+        assertThat (! decide (intersected.authorized 6 act)) "P-rejected survives"
     }
   ]
 

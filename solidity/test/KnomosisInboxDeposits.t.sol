@@ -87,7 +87,7 @@ contract KnomosisInboxDepositsTest is InboxTestBase {
     // ------------------------------------------------------ What is recorded
 
     function test_a_deposit_of_ether_is_credited_to_the_callers_account() public {
-        uint256 fee = inbox.depositFee();
+        uint256 fee = inbox.depositFee(block.basefee);
         assertEq(fee, 20_000 gwei);
         vm.recordLogs();
         vm.prank(ann);
@@ -224,8 +224,8 @@ contract KnomosisInboxDepositsTest is InboxTestBase {
         }
         assertEq(inbox.slots(3), 96);
         assertEq(inbox.slots(4), 4);
-        assertEq(inbox.depositFee(), 20_000 gwei * 9 / 8);
-        (uint256 turn, uint256 first, uint256 fee) = inbox.quote(1);
+        assertEq(inbox.depositFee(block.basefee), 20_000 gwei * 9 / 8);
+        (uint256 turn, uint256 first, uint256 fee) = inbox.quote(1, block.basefee);
         assertEq(turn, 3);
         assertEq(first, 0);
         assertEq(fee, 20_000 gwei);
@@ -243,7 +243,7 @@ contract KnomosisInboxDepositsTest is InboxTestBase {
     function test_the_fee_is_never_paid_from_deposits() public {
         vm.prank(ann);
         vault.depositETH{value: 10 ether}(9 ether);
-        uint256 fee = inbox.depositFee();
+        uint256 fee = inbox.depositFee(block.basefee);
         vm.startPrank(ben);
         vm.expectRevert(abi.encodeWithSelector(KnomosisBridge.ValueTooLow.selector, 1 ether + fee));
         vault.depositETH{value: 1 ether}(1 ether);

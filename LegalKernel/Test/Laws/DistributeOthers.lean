@@ -39,13 +39,13 @@ def tests : List TestCase :=
     , body := do
         let s := emptyState
         let t := distributeOthers 1 2 50
-        assert (decide (t.pre s)) "distributeOthers with positive amount should accept"
+        assertThat (decide (t.pre s)) "distributeOthers with positive amount should accept"
     }
   , { name := "precondition: zero amount ⇒ false"
     , body := do
         let s := emptyState
         let t := distributeOthers 1 2 0
-        assert (! decide (t.pre s)) "distributeOthers with zero amount should reject"
+        assertThat (! decide (t.pre s)) "distributeOthers with zero amount should reject"
     }
   , { name := "F1 — actor 1 (non-excluded) gains amount"
     , body := do

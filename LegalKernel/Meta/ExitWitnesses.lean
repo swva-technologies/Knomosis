@@ -88,12 +88,27 @@ theorem exitState_canonical : ExtendedState.CanonicalBounds exitState where
 def exitClaims : List ExitClaim := [.balance 0 7, .budget 7, .deposit 2]
 
 /-- Nothing the check of an honest claim hashes collides. -/
-theorem exitClaims_preimages : ∀ c ∈ exitClaims,
-    CollisionFreeOn (c.preimages checksumHash l1WitnessRecord exitState
-      (c.openings checksumHash l1WitnessRecord exitState)) (cutHash checksumHash) := by
+def Separated (c : ExitClaim) : Prop :=
+  CollisionFreeOn (c.preimages checksumHash l1WitnessRecord exitState
+    (c.openings checksumHash l1WitnessRecord exitState)) (cutHash checksumHash)
+
+/-- Not for the ETH. -/
+theorem exitBalance_separated : Separated (.balance 0 7) := separate
+
+/-- Not for the budget. -/
+theorem exitBudget_separated : Separated (.budget 7) := separate
+
+/-- Not for the deposit. -/
+theorem exitDeposit_separated : Separated (.deposit 2) := separate
+
+/-- Not for any of them. -/
+theorem exitClaims_preimages : ∀ c ∈ exitClaims, Separated c := by
   intro c hc
   simp only [exitClaims, List.mem_cons, List.not_mem_nil, or_false] at hc
-  rcases hc with rfl | rfl | rfl <;> exact separate
+  rcases hc with rfl | rfl | rfl
+  · exact exitBalance_separated
+  · exact exitBudget_separated
+  · exact exitDeposit_separated
 
 /-- What each is shown to be worth is what the state owes. -/
 theorem exitClaims_shown (c : ExitClaim) (hc : c ∈ exitClaims) :

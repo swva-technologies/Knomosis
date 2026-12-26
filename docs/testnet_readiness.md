@@ -135,7 +135,7 @@ and the SVC step-VM + SC SMT cross-stack corpora.
       PR + a bounded per-target `fuzz-smoke`, longer on a weekly
       schedule; crash/OOM/hang reproducers uploaded as artifacts).  The
       libFuzzer crate is a separate workspace, `exclude`d from the pinned
-      stable `1.97` workspace so `cargo …--workspace` stays green.
+      stable `1.101` workspace so `cargo …--workspace` stays green.
 - [ ] Open sequencing live: three independent sequencers, then none,
       with relayed batches carrying the chain.  On a local L1 this is
       tested, with three dishonest ones

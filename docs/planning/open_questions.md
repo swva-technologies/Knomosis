@@ -145,7 +145,7 @@ OQ-CA-1 (L1EscrowLedger type ownership)
 
 | ID | Topic | Status | Urgency | Recommendation |
 |----|-------|--------|---------|----------------|
-| OQ-X-1 | Rust toolchain pinning strategy | RESOLVED | (resolved — stable 1.97 pinned) | (a) Pin minor; quarterly bump |
+| OQ-X-1 | Rust toolchain pinning strategy | RESOLVED | (resolved — stable 1.101 pinned) | (a) Pin minor; quarterly bump |
 | OQ-X-2 | Cross-stack fixture corpus storage format | RESOLVED | (resolved — JSON in-tree) | (a) In-tree CBE goldens |
 | OQ-X-3 | Multi-deployment shared infrastructure | OPEN | Before Phase 7 | (a) Single-deployment for v1 |
 | OQ-X-4 | Mathlib in non-TCB modules | RESOLVED-DEFAULT | Long-term | (a) No Mathlib until specifically justified |
@@ -214,12 +214,12 @@ OQ-CA-1 (L1EscrowLedger type ownership)
 cadence aligned with Lean toolchain bumps.
 
 **Status.**  RESOLVED in favour of (a).  The pin is now stable
-`1.97` (`runtime/rust-toolchain.toml`), succeeding the original
+`1.101` (`runtime/rust-toolchain.toml`), succeeding the original
 `1.83`, with the workspace-level bump discipline the
 recommendation asked for documented in the toolchain file's
 header: a channel bump is a single workspace-wide PR verified
 across the full build / test / clippy / fmt gate, and
-`[workspace.package].rust-version = "1.97"` mirrors the
+`[workspace.package].rust-version = "1.101"` mirrors the
 constraint in `Cargo.toml`.
 
 ---

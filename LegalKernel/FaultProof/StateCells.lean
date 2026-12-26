@@ -117,7 +117,7 @@ theorem mem_stateCellEntries_of_ne_absent (es : ExtendedState) (t : CellTag)
   refine List.mem_filterMap.mpr ⟨t, h_mem, ?_⟩
   show (if getCellValue es t = canonicalAbsentValue t then none
         else some (smtCellKey H t, getCellValue es t)) = _
-  rw [if_neg h_ne]
+  rw [ite_eq_right h_ne]
 
 /-- Conversely, every entry came from an enumerated tag whose value
     is not the canonical absent one.  Together with the lemma above
@@ -132,11 +132,11 @@ theorem stateCellEntries_spec (es : ExtendedState) :
   by_cases h_abs : getCellValue es t = canonicalAbsentValue t
   · rw [show (if getCellValue es t = canonicalAbsentValue t then none
               else some (smtCellKey H t, getCellValue es t)) = none from
-      if_pos h_abs] at h_eq
+      ite_eq_left h_abs] at h_eq
     exact absurd h_eq (by simp)
   · rw [show (if getCellValue es t = canonicalAbsentValue t then none
               else some (smtCellKey H t, getCellValue es t))
-            = some (smtCellKey H t, getCellValue es t) from if_neg h_abs] at h_eq
+            = some (smtCellKey H t, getCellValue es t) from ite_eq_right h_abs] at h_eq
     exact ⟨t, ht, (Option.some.inj h_eq).symm, h_abs⟩
 
 /-! ## The SMT state root -/

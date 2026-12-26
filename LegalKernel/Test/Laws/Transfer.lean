@@ -49,19 +49,19 @@ def tests : List TestCase :=
     , body := do
         let s := fund 100
         let t := transfer 1 10 20 30
-        assert (decide (t.pre s)) "should accept"
+        assertThat (decide (t.pre s)) "should accept"
     }
   , { name := "precondition: insufficient balance ⇒ false"
     , body := do
         let s := fund 5
         let t := transfer 1 10 20 30
-        assert (! decide (t.pre s)) "should reject (insufficient)"
+        assertThat (! decide (t.pre s)) "should reject (insufficient)"
     }
   , { name := "precondition: zero amount ⇒ false"
     , body := do
         let s := fund 100
         let t := transfer 1 10 20 0
-        assert (! decide (t.pre s)) "should reject (zero amount)"
+        assertThat (! decide (t.pre s)) "should reject (zero amount)"
     }
   , { name := "legal transfer moves balance to receiver"
     , body := do

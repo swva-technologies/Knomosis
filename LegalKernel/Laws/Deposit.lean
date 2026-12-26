@@ -115,7 +115,7 @@ theorem totalSupply_after_deposit
     TotalSupply (step_impl s (deposit r recipient amount depositId)) r =
     TotalSupply s r + amount := by
   rw [step_impl]
-  simp only [if_pos hpre]
+  simp only [ite_eq_left hpre]
   show TotalSupply ((deposit r recipient amount depositId).apply_impl s) r =
        TotalSupply s r + amount
   simp only [deposit]
@@ -134,12 +134,12 @@ theorem deposit_other_resource_untouched
     s.balances[r']? := by
   rw [step_impl]
   by_cases hpre : (deposit r recipient amount depositId).pre s
-  · simp only [if_pos hpre]
+  · simp only [ite_eq_left hpre]
     show ((deposit r recipient amount depositId).apply_impl s).balances[r']? =
          s.balances[r']?
     simp only [deposit, setBalance]
     rw [RBMap.find?_insert_other _ r r' _ h]
-  · simp only [if_neg hpre]
+  · simp only [ite_eq_right hpre]
 
 /-- Pointwise per-actor balance preservation at any `r' ≠ r`. -/
 theorem deposit_does_not_touch_other_resources
@@ -174,13 +174,13 @@ theorem deposit_other_actor_untouched
     getBalance s r recipient' := by
   rw [step_impl]
   by_cases hpre : (deposit r recipient amount depositId).pre s
-  · simp only [if_pos hpre]
+  · simp only [ite_eq_left hpre]
     show getBalance ((deposit r recipient amount depositId).apply_impl s) r recipient' =
          getBalance s r recipient'
     simp only [deposit]
     exact getBalance_setBalance_other s r r recipient recipient'
       (getBalance s r recipient + amount) (Or.inr hne)
-  · simp only [if_neg hpre]
+  · simp only [ite_eq_right hpre]
 
 /-! ## Non-conservation -/
 

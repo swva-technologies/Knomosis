@@ -76,7 +76,7 @@ theorem runOrSkip_of_admitted {cfg : RuntimeConfig} {es : ExtendedState} {idx : 
     (hgate : stepGatesAdmit es st idx = true) :
     runOrSkip cfg es idx st = stepFunction es st idx := by
   have hok := (runtimeStep_ok_iff cfg es _ idx st).mpr
-    ⟨hadm, by rw [apply_bridge_admissible_with_budget_eq, if_pos hgate]⟩
+    ⟨hadm, by rw [apply_bridge_admissible_with_budget_eq, ite_eq_left hgate]⟩
   simp only [runOrSkip, hok]
   exact (stepFunction_of_width (widthGate_of_stepGatesAdmit hgate)).symm
 
@@ -174,17 +174,17 @@ private theorem runOrSkip_of_not_adjudicable {cfg : RuntimeConfig} {T : PolicyTa
   unfold actionPostRoot at h
   cases h_adj : FaultProofAdjudicable st.action with
   | false =>
-    rw [if_pos h_adj] at h
+    rw [ite_eq_left h_adj] at h
     rw [runOrSkip_of_not_adjudicable h_policy h_only h_adj, Option.some.inj h]
   | true =>
-    rw [if_neg (by simp [h_adj])] at h
+    rw [ite_eq_right (by simp [h_adj])] at h
     cases h_ok : bundleShapeOk H (commitExtendedStateWith H es) st b with
-    | false => rw [if_pos h_ok] at h; cases h
+    | false => rw [ite_eq_left h_ok] at h; cases h
     | true =>
       have h_iff := verifierAdmissible_iff hH cfg.verify T cfg.deploymentId es st idx b h_wf
         h_bounds h_cf h_adj h_ok
       rw [← h_policy] at h_iff
-      rw [if_neg (by simp [h_ok])] at h
+      rw [ite_eq_right (by simp [h_ok])] at h
       split at h
       · next h_v =>
         have h_run := h_iff.mp h_v
@@ -226,20 +226,20 @@ private theorem admissionCells_of_reads {es : ExtendedState} {st : LedgerAction}
       = some (commitExtendedStateWith H (runOrSkip cfg es idx st)) := by
   unfold actionPostRoot
   cases h_adj : FaultProofAdjudicable st.action with
-  | false => rw [if_pos rfl, runOrSkip_of_not_adjudicable h_policy h_only h_adj]
+  | false => rw [ite_eq_left rfl, runOrSkip_of_not_adjudicable h_policy h_only h_adj]
   | true =>
     have h_inj := (stepCells_keyInjective es st _ h_wf h_action h_bounds.bs_nxt h_cf).mono
       fun _ => List.mem_append_left _
     have h_adm := verifierAdmissible_of_reads cfg.verify T cfg.deploymentId es st idx _ h_adj
       h_bounds (admissionCells_of_reads h_inj (bundleReads_stepMultiBundle es st))
     rw [← h_policy] at h_adm
-    rw [if_neg (by simp), if_neg (by
+    rw [ite_eq_right (by simp), ite_eq_right (by
       simp [bundleShapeOk_stepMultiBundle hH h_adj h_wf h_bounds h_action h_cf]), h_adm]
     by_cases h_run : BridgeAdmissibleWith cfg.verify cfg.policy cfg.deploymentId es st ∧
         stepGatesAdmit es st idx = true
-    · rw [if_pos (decide_eq_true h_run), runOrSkip_of_admitted h_run.1 h_run.2]
+    · rw [ite_eq_left (decide_eq_true h_run), runOrSkip_of_admitted h_run.1 h_run.2]
       exact verifierPostRootMulti_complete hH es st idx h_adj h_wf h_bounds h_action h_cf
-    · rw [if_neg (by simpa using h_run), runOrSkip_of_refused h_run]
+    · rw [ite_eq_right (by simpa using h_run), runOrSkip_of_refused h_run]
 
 /-- On a bundle that reads the state, the verifier judges the very action
     the ledger runs: the bundle opens the nonce the ledger expects. -/
@@ -304,8 +304,8 @@ theorem osp_adjudicates_runtimeStep (hH : Hash32 H) (cfg : RuntimeConfig) (T : P
           else none := by
         unfold actionPostRoot
         by_cases h_a : FaultProofAdjudicable p.action = false
-        · exact (if_pos h_a).trans (if_pos h_a).symm
-        · exact (if_neg h_a).trans ((if_pos h_ok).trans (if_neg h_a).symm)
+        · exact (ite_eq_left h_a).trans (ite_eq_left h_a).symm
+        · exact (ite_eq_right h_a).trans ((ite_eq_left h_ok).trans (ite_eq_right h_a).symm)
       simp only [slotPostRoot, h_slot] at h
       exact (h_same _).trans ((h_same _).symm.trans h)
 

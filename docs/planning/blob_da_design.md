@@ -57,8 +57,8 @@ and M5 fall after it.  Four changes matter here.
 
 No change to the blob limits, the EIP-7825 cap or the price of the
 BLS12-381 precompiles is on the fork's list (EIP-7773).  DG.7 measured
-under today's rules and added the new prices by hand, because Foundry does
-not run the fork yet.
+under the rules before the fork and added the new prices by hand.  Since
+Foundry 1.11.0 the tests and the whole-system runs use the fork's own.
 
 ## 3. The blob
 
@@ -371,7 +371,7 @@ libraries' commitments and proofs also guards the setup.  The 64 points and
 the one G2 point the L1 contract holds are derived from the same file by
 a script, and DA.3's tests check them.
 
-**Tools.**  Foundry 1.7.1 sends blob transactions in the PeerDAS format
+**Tools.**  Foundry sends blob transactions in the PeerDAS format
 (`cast send --blob`), and `anvil --hardfork osaka` accepted one in a test
 for this note.  `alloy` builds the same format with
 `BlobTransactionSidecarEip7594`.

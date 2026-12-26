@@ -289,9 +289,9 @@ private def auditTransferRejectsZero : TestCase := {
     let r' : ActorId := 20
     let s_funded : State := setBalance emptyState r s 100
     -- Both Lex and hand-written forms reject amount = 0.
-    assert (decide ¬ (legalkernel_transfer_transition r s r' 0).pre s_funded)
+    assertThat (decide ¬ (legalkernel_transfer_transition r s r' 0).pre s_funded)
       "lex form rejects amount = 0"
-    assert (decide ¬ (Laws.transfer r s r' 0).pre s_funded)
+    assertThat (decide ¬ (Laws.transfer r s r' 0).pre s_funded)
       "hand-written form rejects amount = 0"
 }
 
@@ -303,9 +303,9 @@ private def auditProportionalDiluteRejectsEmpty : TestCase := {
     let excluded : ActorId := 10
     let s_empty : State := emptyState
     -- sumOthers s_empty 1 10 = 0; the pre rejects.
-    assert (decide ¬ (legalkernel_proportionalDilute_transition r excluded 100).pre s_empty)
+    assertThat (decide ¬ (legalkernel_proportionalDilute_transition r excluded 100).pre s_empty)
       "lex form rejects empty sumOthers"
-    assert (decide ¬ (Laws.proportionalDilute r excluded 100).pre s_empty)
+    assertThat (decide ¬ (Laws.proportionalDilute r excluded 100).pre s_empty)
       "hand-written form rejects empty sumOthers"
 }
 
@@ -346,7 +346,7 @@ private def auditBurnTruncates : TestCase := {
     let actor : ActorId := 10
     -- Insufficient balance: pre rejects.
     let s_underfunded : State := setBalance emptyState r actor 3
-    assert (decide ¬ (legalkernel_burn_transition r actor 5).pre s_underfunded)
+    assertThat (decide ¬ (legalkernel_burn_transition r actor 5).pre s_underfunded)
       "lex form rejects under-funded"
 }
 
@@ -361,10 +361,10 @@ private def auditMintRejectsZero : TestCase := {
     let to : ActorId := 10
     let s : State := emptyState
     -- Lex form: precondition fails on amount=0.
-    assert (decide ¬ (legalkernel_mint_transition r to 0).pre s)
+    assertThat (decide ¬ (legalkernel_mint_transition r to 0).pre s)
       "lex form rejects mint amount=0"
     -- Hand-written form: same.
-    assert (decide ¬ (Laws.mint r to 0).pre s) "hand-written agrees"
+    assertThat (decide ¬ (Laws.mint r to 0).pre s) "hand-written agrees"
 }
 
 /-- Audit-6: `reward` with `amount = 0` is rejected by precondition.
@@ -378,9 +378,9 @@ private def auditRewardRejectsZero : TestCase := {
     let r : ResourceId := 1
     let to : ActorId := 10
     let s : State := emptyState
-    assert (decide ¬ (legalkernel_reward_transition r to 0).pre s)
+    assertThat (decide ¬ (legalkernel_reward_transition r to 0).pre s)
       "lex form rejects reward amount=0"
-    assert (decide ¬ (Laws.reward r to 0).pre s) "hand-written agrees"
+    assertThat (decide ¬ (Laws.reward r to 0).pre s) "hand-written agrees"
 }
 
 /-- Audit-6: `withdraw` rejects when balance is insufficient.
@@ -397,10 +397,10 @@ private def auditWithdrawRejectsInsufficient : TestCase := {
       ⟨0, by decide⟩
     let s : State := setBalance emptyState r sender 3
     -- amount = 5 > balance = 3: lex form rejects.
-    assert (decide ¬ (legalkernel_withdraw_transition r sender 5 recipient).pre s)
+    assertThat (decide ¬ (legalkernel_withdraw_transition r sender 5 recipient).pre s)
       "lex form rejects under-funded withdraw"
     -- amount = 3 = balance: lex form accepts.
-    assert (decide ((legalkernel_withdraw_transition r sender 3 recipient).pre s))
+    assertThat (decide ((legalkernel_withdraw_transition r sender 3 recipient).pre s))
       "lex form accepts exactly-funded withdraw"
 }
 
@@ -417,9 +417,9 @@ private def auditDepositAcceptsZero : TestCase := {
     let depositId : Bridge.DepositId := 0
     let s : State := emptyState
     -- Pre is `True`, accepts every amount.
-    assert (decide ((legalkernel_deposit_transition r recipient 0 depositId).pre s))
+    assertThat (decide ((legalkernel_deposit_transition r recipient 0 depositId).pre s))
       "lex form's precondition admits amount=0"
-    assert (decide ((legalkernel_deposit_transition r recipient 100 depositId).pre s))
+    assertThat (decide ((legalkernel_deposit_transition r recipient 100 depositId).pre s))
       "lex form's precondition admits amount=100"
 }
 

@@ -111,7 +111,7 @@ def manifestHashDistinguishesIdentifier : TestCase := {
     let h2 := computeManifestHash
       "ex.different" fixtureDeploymentId "1.0.0"
       [("USD", 1)] laws auth []
-    assert (h1.toList != h2.toList)
+    assertThat (h1.toList != h2.toList)
       "distinct identifiers must produce distinct manifest hashes"
 }
 
@@ -124,7 +124,7 @@ def manifestHashDistinguishesDeploymentId : TestCase := {
     let did2 := ByteArray.mk (Array.replicate 32 (1 : UInt8))
     let h1 := computeManifestHash "ex.deploy" did1 "1.0.0" [] [] [] []
     let h2 := computeManifestHash "ex.deploy" did2 "1.0.0" [] [] [] []
-    assert (h1.toList != h2.toList)
+    assertThat (h1.toList != h2.toList)
       "distinct deployment IDs must produce distinct manifest hashes"
 }
 
@@ -145,7 +145,7 @@ def manifestHashDistinguishesVersion : TestCase := {
   body := do
     let h1 := computeManifestHash "ex" fixtureDeploymentId "1.0.0" [] [] [] []
     let h2 := computeManifestHash "ex" fixtureDeploymentId "2.0.0" [] [] [] []
-    assert (h1.toList != h2.toList)
+    assertThat (h1.toList != h2.toList)
       "distinct versions must produce distinct manifest hashes"
 }
 
@@ -161,7 +161,7 @@ def hexDecodeAllZeros : TestCase := {
       assertEq (expected := 32) (actual := bs.size)
         "decoded size = 32 bytes"
       let allZeros := bs.toList.all (fun b => b == 0)
-      assert allZeros "all bytes are zero"
+      assertThat allZeros "all bytes are zero"
     | none =>
       throw (IO.userError "expected decoded ByteArray, got none")
 }
@@ -212,9 +212,9 @@ def invariantClaimKindTagDistinct : TestCase := {
     let tagM := invariantClaimKindTag .monotonicLawSet
     let tagC := invariantClaimKindTag .conservativeLawSet
     let tagF := invariantClaimKindTag .freezePreservingLawSet
-    assert (tagM != tagC) "monotonic ≠ conservative tag"
-    assert (tagC != tagF) "conservative ≠ freezePreserving tag"
-    assert (tagM != tagF) "monotonic ≠ freezePreserving tag"
+    assertThat (tagM != tagC) "monotonic ≠ conservative tag"
+    assertThat (tagC != tagF) "conservative ≠ freezePreserving tag"
+    assertThat (tagM != tagF) "monotonic ≠ freezePreserving tag"
 }
 
 /-! ## LX.31 / LX.32 / LX.33 — End-to-end macro invocation
@@ -260,7 +260,7 @@ def deploymentMacroEmitsIdConstant : TestCase := {
     let id : ByteArray := minimalTestDeployment_id
     assertEq (expected := 32) (actual := id.size) "_id is 32 bytes"
     let allZeros := id.toList.all (fun b => b == 0)
-    assert allZeros "_id is all zeros (matches input hex)"
+    assertThat allZeros "_id is all zeros (matches input hex)"
 }
 
 /-- The emitted `_id` matches the `Deployment` record's
@@ -544,7 +544,7 @@ def manifestHashClaimListInjective : TestCase := {
     let h2 := computeManifestHash
       "ex.deploy" fixtureDeploymentId "1.0.0"
       [] [] [] claimsB
-    assert (h1.toList != h2.toList)
+    assertThat (h1.toList != h2.toList)
       "claims with comma-collision shapes MUST produce distinct hashes"
 }
 

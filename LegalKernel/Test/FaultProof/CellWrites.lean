@@ -108,7 +108,7 @@ def tests : List TestCase :=
         -- though the intermediate state was different and the
         -- underlying `Std.TreeMap` was rebuilt twice.
         let moved := applyCellWrites base [(.balance 1 7, amountCellValue 70)]
-        assert ((commitExtendedState moved).toList != (commitExtendedState base).toList)
+        assertThat ((commitExtendedState moved).toList != (commitExtendedState base).toList)
           "a write moves the root"
         let back := applyCellWrites moved [(.balance 1 7, amountCellValue 100)]
         assertEq (expected := (commitExtendedState base).toList)
@@ -125,7 +125,7 @@ def tests : List TestCase :=
         assertEq (expected := (canonicalAbsentValue (CellTag.balance 1 8)).toList)
           (actual := (getCellValue zeroed (.balance 1 8)).toList)
           "the zeroed cell reads as canonically absent"
-        assert (!((stateCellEntries LegalKernel.Runtime.hashBytes zeroed).map (fun p => p.1.toList)).contains
+        assertThat (!((stateCellEntries LegalKernel.Runtime.hashBytes zeroed).map (fun p => p.1.toList)).contains
                   (smtCellKey LegalKernel.Runtime.hashBytes (CellTag.balance 1 8)).toList)
           "and contributes no entry to the root"
     }
@@ -177,10 +177,10 @@ def tests : List TestCase :=
         let action := step (.mint 1 7 5)
         let post := applyCellWrites base [(.balance 1 8, amountCellValue 999)]
         let rebuilt := applyCellWrites base (stepCellWrites base post action)
-        assert ((getCellValue rebuilt (.balance 1 8)).toList
+        assertThat ((getCellValue rebuilt (.balance 1 8)).toList
                   != (getCellValue post (.balance 1 8)).toList)
           "the undeclared cell is NOT reproduced"
-        assert ((commitExtendedState rebuilt).toList != (commitExtendedState post).toList)
+        assertThat ((commitExtendedState rebuilt).toList != (commitExtendedState post).toList)
           "so the roots differ — which is what completeness rules out"
     }
   , { name := "withdraw's complete write set names the allocated cell"
@@ -195,9 +195,9 @@ def tests : List TestCase :=
           { base with bridge := { base.bridge with nextWdId := 5 } }
         let static := Authority.Action.writeCells wd 7
         let complete := (step wd).writeCellsAt seeded
-        assert (!static.contains (.bridgePending 5))
+        assertThat (!static.contains (.bridgePending 5))
           "the static declaration omits the allocated cell"
-        assert (complete.contains (.bridgePending 5))
+        assertThat (complete.contains (.bridgePending 5))
           "the complete set names it, keyed by the pre-state's counter"
         assertEq (expected := static.length + 2) (actual := complete.length)
           "and adds it and the poster's budget"
@@ -249,7 +249,7 @@ def tests : List TestCase :=
           "the zeroed write leaves a LIVE zero entry"
         assertEq (expected := (none : Option Amount)) (actual := lookup never)
           "while the never-written map has no entry at all"
-        assert (lookup zeroed != lookup never)
+        assertThat (lookup zeroed != lookup never)
           "so the maps differ pointwise — map agreement is a FALSE hypothesis here"
     }
   ]
