@@ -15,7 +15,7 @@
       "**/*.sol"
     ],
     "digest_algorithm": "sha256",
-    "source_digest": "efc446761aba787f454cae848e6521efdd129873ae8be15b160888aa3b813aa5"
+    "source_digest": "e9876ba4018edbf1a302045b155099e4ce016322ac9c5b41854efbf2bff19661"
   },
   "summary": {
     "module_count": 116,
@@ -8103,7 +8103,7 @@
         {
           "kind": "function",
           "name": "test_refusesAnotherPeriod",
-          "line": 76,
+          "line": 80,
           "called": [
             "_settle"
           ]
@@ -8111,7 +8111,7 @@
         {
           "kind": "function",
           "name": "test_refusesMoreThanTheBridgeHolds",
-          "line": 84,
+          "line": 88,
           "called": [
             "_settleWithdrawal"
           ]
@@ -8119,7 +8119,7 @@
         {
           "kind": "function",
           "name": "test_refusesTheZeroAddress",
-          "line": 99,
+          "line": 103,
           "called": [
             "_settleWithdrawal"
           ]
@@ -8127,7 +8127,7 @@
         {
           "kind": "function",
           "name": "test_refusesAResourceWithoutAToken",
-          "line": 109,
+          "line": 113,
           "called": [
             "_settleWithdrawal"
           ]
@@ -8135,7 +8135,7 @@
         {
           "kind": "function",
           "name": "_settle",
-          "line": 122,
+          "line": 126,
           "called": [
             "FreeInbox",
             "settle"
