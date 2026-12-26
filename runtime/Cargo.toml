@@ -97,13 +97,13 @@ exclude = [
 # version here propagates to every member crate via
 # `version.workspace = true`.
 [workspace.package]
-version = "0.14.64"
+version = "0.14.65"
 edition = "2021"
 # `rust-version` documents the workspace's minimum-supported-Rust-
 # version (MSRV).  `rust-toolchain.toml` pins the build channel; this
 # field gates `cargo` itself before any compilation begins.  Bumping
 # the MSRV is a workspace-level PR, not a per-crate one.
-rust-version = "1.97"
+rust-version = "1.101"
 license = "GPL-3.0-or-later"
 repository = "https://github.com/swva-technologies/Knomosis"
 publish = false
@@ -118,7 +118,7 @@ publish = false
 # add their own dependencies (e.g. `k256`, `sha3`, `tokio`, `ethers`)
 # to this table when they need them.
 [workspace.dependencies]
-thiserror = "1.0"
+thiserror = "2.0"
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", default-features = false, features = ["fmt", "env-filter"] }
 # `signal-hook` provides the gateway's SIGTERM/SIGINT graceful-shutdown
@@ -126,7 +126,7 @@ tracing-subscriber = { version = "0.3", default-features = false, features = ["f
 # `unsafe`, so a hand-rolled handler is not an option); `default-features
 # = false` drops the channel/iterator helpers we do not use, keeping just
 # the atomic-flag registration (`signal_hook::flag::register`).
-signal-hook = { version = "0.3", default-features = false }
+signal-hook = { version = "0.4", default-features = false }
 
 # RH-A cryptographic adaptor dependencies.  Pinned to minor versions
 # per the plan §7 risk register: silent major-version bumps in audited
@@ -149,7 +149,7 @@ signal-hook = { version = "0.3", default-features = false }
 #     scripts.  Build-dependency only; not in the production
 #     binary.
 k256 = { version = "0.14", default-features = false, features = ["ecdsa", "arithmetic"] }
-sha3 = { version = "0.10", default-features = false }
+sha3 = { version = "0.12", default-features = false }
 subtle = { version = "2.6", default-features = false }
 # `crypto-bigint` — the const-generic big-integer arithmetic behind
 # `knomosis-amount`'s 256-bit accounting scalar.  Already in the
@@ -186,14 +186,11 @@ sha2 = { version = "0.11", default-features = false }
 #     typed RPC envelopes; `serde_json` is the actual codec.  Both
 #     serve `knomosis-l1` and the gateway.
 #   * `tempfile` — dev-only; used across the workspace for isolated
-#     tempdir creation.  Pinned at `~3.14`, chosen when the workspace
-#     MSRV was 1.83 (newer tempfile needs Rust >= 1.85 for
-#     `edition2024`); the 1.97 pin now satisfies that, so the range
-#     can widen whenever a bump is otherwise warranted.
+#     tempdir creation.
 #     Workspace-shared so every dev-dep tempfile stays in sync.
 serde = { version = "1.0", default-features = false, features = ["derive", "alloc"] }
 serde_json = { version = "1.0", default-features = false, features = ["alloc"] }
-tempfile = "~3.14"
+tempfile = "3.27"
 
 # RH-C (knomosis-host network adaptor) TLS dependencies.  Pinned to
 # minor versions per the plan §7 risk register.

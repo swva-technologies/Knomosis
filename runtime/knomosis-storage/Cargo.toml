@@ -125,8 +125,6 @@ manual_find = "allow"
 if_then_some_else_none = "allow"
 # `unnested_or_patterns` is purely stylistic.
 unnested_or_patterns = "allow"
-# `from_iter_instead_of_collect` is purely stylistic.
-from_iter_instead_of_collect = "allow"
 # `iter_without_into_iter` is a pedantic style variation.
 iter_without_into_iter = "allow"
 # `for_kv_map` fires on `for (k, _v) in map.iter()` patterns.

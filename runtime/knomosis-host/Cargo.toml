@@ -56,10 +56,6 @@ knomosis-cli-common = { workspace = true }
 knomosis-event-stream = { path = "../knomosis-event-stream" }
 # `knomosis-kernel-process` runs `knomosis serve`, the Lean kernel.
 knomosis-kernel-process = { path = "../knomosis-kernel-process" }
-# `knomosis-amount` supplies the 256-bit `Amount` this crate's
-# wire-decoded value fields carry.  See that crate's docs for why
-# the width is exactly 256 bits.
-knomosis-amount = { path = "../knomosis-amount" }
 # `thiserror` derives our typed errors with `Display` /
 # `std::error::Error` impls and `#[from]` conversions.
 thiserror = { workspace = true }
@@ -97,6 +93,8 @@ proptest = { workspace = true }
 [lints.clippy]
 all = { level = "warn", priority = -1 }
 pedantic = { level = "warn", priority = -1 }
+# `assert!(x.is_empty())` says what it means.
+assert_is_empty = "allow"
 # `missing_errors_doc` / `missing_panics_doc` are pedantic lints
 # whose value is the rustc `missing_docs` lint, which fires on every
 # public surface.  We already require that.

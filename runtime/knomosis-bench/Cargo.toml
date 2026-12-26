@@ -94,8 +94,7 @@ serde = { workspace = true }
 serde_json = { workspace = true }
 # `tempfile` is needed by the binary's standalone-Unix mode for
 # auto-allocating a 0700-mode parent tempdir when no explicit
-# `--unix-socket <PATH>` is supplied.  Workspace pin at ~3.14
-# (newer requires Rust 1.85).
+# `--unix-socket <PATH>` is supplied.
 tempfile = { workspace = true }
 
 # [dev-dependencies] is intentionally empty at this landing.
@@ -106,6 +105,8 @@ tempfile = { workspace = true }
 [lints.clippy]
 all = { level = "warn", priority = -1 }
 pedantic = { level = "warn", priority = -1 }
+# `assert!(x.is_empty())` says what it means.
+assert_is_empty = "allow"
 # `missing_errors_doc` / `missing_panics_doc` are pedantic lints whose
 # value is the rustc `missing_docs` lint, which already fires on every
 # public surface.  Workspace convention.

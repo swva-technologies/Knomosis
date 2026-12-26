@@ -36,9 +36,7 @@ tracing-subscriber = { workspace = true }
 [dev-dependencies]
 # Workspace-pinned: tempfile lives in `Cargo.toml`'s
 # `[workspace.dependencies]` so every dev-dep tempfile across the
-# Rust host workspace stays at the same version.  See the
-# tempfile-related comment in the workspace manifest for the MSRV
-# coupling rationale.
+# Rust host workspace stays at the same version.
 tempfile = { workspace = true }
 
 [lints.clippy]

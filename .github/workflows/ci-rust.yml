@@ -128,8 +128,8 @@ jobs:
     timeout-minutes: 60
     steps:
       - name: Checkout
-        # actions/checkout v4.3.1.
-        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+        # actions/checkout v7.0.1.
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
 
       - name: Install Rust toolchain (per rust-toolchain.toml)
         # The pinned channel lives in `runtime/rust-toolchain.toml`
@@ -148,12 +148,12 @@ jobs:
           cargo fmt --version
 
       - name: Cache cargo artifacts
-        # Swatinem/rust-cache v2.7.7 (current as of pin date).
+        # Swatinem/rust-cache v2.9.3 (current as of pin date).
         # Caches the cargo registry, the git checkout cache, and
         # the per-workspace `target/` directory.  Keyed on
         # `Cargo.lock` so a dependency bump invalidates cleanly.
         # SHA verified against the v2.7.7 release tag on GitHub.
-        uses: Swatinem/rust-cache@f0deed1e0edfc6a9be95417288c0e1099b1eeec3
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0
         with:
           workspaces: runtime
           shared-key: rh-h-workspace

@@ -15,7 +15,7 @@
 #
 # This is the nightly-only counterpart to the STABLE proptest fuzz that
 # already rides `ci-rust.yml` (`read_request_*`, `decode_event_*`,
-# `decoder_fuzz_*`): the pinned stable 1.83 workspace toolchain cannot
+# `decoder_fuzz_*`): the workspace's stable toolchain cannot
 # build a libFuzzer harness (it needs nightly + the LLVM sanitizer
 # runtime), so the `fuzz/` crate is a SEPARATE workspace, `exclude`d from
 # `runtime/Cargo.toml`, and built ONLY here.  `cargo build/test/clippy
@@ -91,7 +91,7 @@ env:
   # static.rust-lang.org.  To bump: pick a newer date, confirm `rustup
   # toolchain install <date> --component rust-src` and a local `cargo
   # +<date> fuzz build` both succeed, then update this one value.
-  RUST_NIGHTLY: 'nightly-2026-07-09'
+  RUST_NIGHTLY: 'nightly-2026-12-18'
 
 jobs:
   # ---------------------------------------------------------------------
@@ -105,8 +105,8 @@ jobs:
     timeout-minutes: 30
     steps:
       - name: Checkout
-        # actions/checkout v4.3.1 (same SHA pinned across the CI suite).
-        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+        # actions/checkout v7.0.1 (same SHA pinned across the CI suite).
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
 
       - name: Install nightly Rust (libFuzzer needs nightly + sanitizers)
         shell: bash
@@ -115,18 +115,15 @@ jobs:
           rustup run "${RUST_NIGHTLY}" rustc --version
 
       - name: Cache cargo artifacts
-        # Swatinem/rust-cache v2.7.7 (same SHA pinned across the CI suite).
-        uses: Swatinem/rust-cache@f0deed1e0edfc6a9be95417288c0e1099b1eeec3
+        # Swatinem/rust-cache v2.9.3 (same SHA pinned across the CI suite).
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0
         with:
           workspaces: runtime/fuzz
           shared-key: fuzz-nightly
 
       - name: Install cargo-fuzz (pinned)
         shell: bash
-        # Compile cargo-fuzz with NIGHTLY's cargo: this step runs under
-        # `runtime/` where `rust-toolchain.toml` pins stable 1.83, but
-        # cargo-fuzz's dep tree needs `edition2024` (only nightly's cargo
-        # parses it — 1.83 errors "feature `edition2024` is required").
+        # With the nightly, the one toolchain this lane installs.
         run: cargo "+${RUST_NIGHTLY}" install cargo-fuzz --locked --version "${CARGO_FUZZ_VERSION}"
 
       - name: Verify the committed fuzz lockfile is up to date
@@ -138,8 +135,7 @@ jobs:
         # one (defeating the lockfile-pinning intent).  `cargo metadata
         # --locked` fails iff the lockfile is out of date vs. the manifest, so
         # the build / run steps below always exercise exactly the committed
-        # lock.  Uses the pinned nightly cargo (the fuzz tree pulls edition2024
-        # crates the workspace's 1.83 cargo cannot parse).
+        # lock.
         run: cargo "+${RUST_NIGHTLY}" metadata --manifest-path fuzz/Cargo.toml --locked --format-version 1 > /dev/null
 
       - name: cargo fuzz build (compile all targets)
@@ -179,7 +175,7 @@ jobs:
             lean: event_decode_oracle
     steps:
       - name: Checkout
-        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
 
       - name: Install nightly Rust
         shell: bash
@@ -188,17 +184,14 @@ jobs:
           rustup run "${RUST_NIGHTLY}" rustc --version
 
       - name: Cache cargo artifacts
-        uses: Swatinem/rust-cache@f0deed1e0edfc6a9be95417288c0e1099b1eeec3
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0
         with:
           workspaces: runtime/fuzz
           shared-key: fuzz-nightly
 
       - name: Install cargo-fuzz (pinned)
         shell: bash
-        # Compile cargo-fuzz with NIGHTLY's cargo: this step runs under
-        # `runtime/` where `rust-toolchain.toml` pins stable 1.83, but
-        # cargo-fuzz's dep tree needs `edition2024` (only nightly's cargo
-        # parses it — 1.83 errors "feature `edition2024` is required").
+        # With the nightly, the one toolchain this lane installs.
         run: cargo "+${RUST_NIGHTLY}" install cargo-fuzz --locked --version "${CARGO_FUZZ_VERSION}"
 
       - name: Verify the committed fuzz lockfile is up to date
@@ -210,8 +203,7 @@ jobs:
         # one (defeating the lockfile-pinning intent).  `cargo metadata
         # --locked` fails iff the lockfile is out of date vs. the manifest, so
         # the build / run steps below always exercise exactly the committed
-        # lock.  Uses the pinned nightly cargo (the fuzz tree pulls edition2024
-        # crates the workspace's 1.83 cargo cannot parse).
+        # lock.
         run: cargo "+${RUST_NIGHTLY}" metadata --manifest-path fuzz/Cargo.toml --locked --format-version 1 > /dev/null
 
       - name: Set up Lean
@@ -248,9 +240,9 @@ jobs:
             -print_final_stats=1
 
       - name: Upload crash reproducer (on failure)
-        # actions/upload-artifact v4.6.2.
+        # actions/upload-artifact v7.0.2.
         if: failure()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: fuzz-artifacts-${{ matrix.target }}
           path: runtime/fuzz/artifacts/${{ matrix.target }}/
