@@ -17,6 +17,8 @@
 #   production_kernel a user who arrives through L1 alone, against the binary
 #   live_l1           two sequencers do what they should
 #   live_sequencers   three do not
+#   live_postings     orders of one swap round at two sequencers, and slots that
+#                     nobody should have posted
 #   live_claims       some people claim false roots
 #   live_chaos        L1 is hard to reach besides, and takes blocks back
 #
@@ -47,7 +49,7 @@ export FOUNDRY_OFFLINE=true
 NODE=
 trap '[ -z "${NODE}" ] || kill "${NODE}" 2>/dev/null || true' EXIT
 
-[ $# -gt 0 ] || set -- live_stack production_kernel live_l1 live_sequencers live_claims live_chaos
+[ $# -gt 0 ] || set -- live_stack production_kernel live_l1 live_sequencers live_postings live_claims live_chaos
 # The programs that live_stack starts.
 ( cd "${ROOT}/runtime" && cargo build -p knomosis-host -p knomosis-l1 -p knomosis-indexer -p knomosis-gateway )
 for test in "$@"; do

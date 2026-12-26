@@ -66,11 +66,12 @@ stack against that manifest, (3) expose the gateway to Licio's BFF.
 | Need | How |
 |------|-----|
 | Toolchains | `./scripts/setup.sh --build` (Lean + Foundry + solc 0.8.36); `cd runtime && cargo build --release` (the Rust daemons) |
-| A funded **Sepolia deployer EOA** | Eight contracts, ≈23M gas; ~0.7 test-ETH covers that at 30 gwei. Get test-ETH from a Sepolia faucet. |
+| A funded **Sepolia deployer EOA** | Nine contracts, ≈24M gas; 0.8 test-ETH covers that at 30 gwei. Get test-ETH from a Sepolia faucet. |
 | A **Sepolia RPC endpoint** | Alchemy / Infura / a public endpoint → `SEPOLIA_RPC_URL` |
 | An **Etherscan API key** (Sepolia) | For `--verify` source-verification → `ETHERSCAN_API_KEY` (one Etherscan v2 key verifies on every chain) |
 | An **L1 node of your own** | `knomosis-l1` reads the inbox through it over plain HTTP, and the ledger believes it → `L1_RPC_URL` (§6).  Its beacon part serves the blobs of posted turns, which are checked → `L1_BEACON_URL` |
 | A **sequencer's key** with ≥ 4.1 test-ETH | It buys the seat (a bond of 4 ETH) and pays for posting → `SEQUENCER_KEY_FILE` (§6) |
+| A **claimant's key** with the claim bond and 1 test-ETH | It claims the state roots, and nothing settles without one → `WATCHER_KEY_FILE` (§6).  The bond is 17 ETH by default; where that much test-ETH is hard to get, set `KNOMOSIS_CLAIM_BOND` lower before you deploy (§4.4), which makes a false claim cheaper |
 
 Never put a funded private key in a committed file or in shell history for a
 value-bearing deployment.  `make deploy-sepolia` therefore prefers a Foundry

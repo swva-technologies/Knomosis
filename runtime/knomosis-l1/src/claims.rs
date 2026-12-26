@@ -14,7 +14,7 @@ use std::sync::LazyLock;
 
 use serde_json::json;
 
-use crate::abi::{bytes, tuple, words, Part};
+use crate::abi::{array, bytes, tuple, words, Part};
 use crate::inbox::{
     address, address_word, call_data, keccak, number, view, view_bytes, word, Address, Inbox, Word,
     CLOSING_BLOCKS, PERIOD_TURNS, TURN_BLOCKS,
@@ -33,6 +33,10 @@ pub const DATA_BLOCKS: u64 = 72_000;
 /// A claim's time ends so long after its period
 /// (`ClaimClock.EXIT_BLOCKS`).
 pub const EXIT_BLOCKS: u64 = 216_000;
+
+/// A claim that is complete this soon after its period closed is paid
+/// (`ClaimClock.PAID_BLOCKS`).
+const PAID_BLOCKS: u64 = 600;
 
 /// The type of a `Claim` in a function's signature.
 const CLAIM: &str = "(uint256,uint256,bytes32,bytes32[],uint256,uint256)";
@@ -135,16 +139,25 @@ impl Claim {
         as_logged.then_some(claim)
     }
 
+    /// Whether it is paid once its period has settled by some claim.
+    pub(crate) const fn is_paid(&self) -> bool {
+        self.since != 0 && self.since < period_closes(self.period) + PAID_BLOCKS
+    }
+
     /// The struct as an argument.
     fn part(&self) -> Part {
-        Part::Tail(tuple(&[
+        Part::Tail(self.tuple())
+    }
+
+    fn tuple(&self) -> Vec<u8> {
+        tuple(&[
             Part::Word(word(self.bond)),
             Part::Word(word(self.period)),
             Part::Word(self.start),
             words(&self.blobs),
             Part::Word(word(self.oldest)),
             Part::Word(word(self.since)),
-        ]))
+        ])
     }
 }
 
@@ -257,6 +270,12 @@ pub(crate) fn settle(claim: &Claim, opening: &[u8], dead: &[u64]) -> Vec<u8> {
         &format!("settle({CLAIM},bytes,uint256[])"),
         &[claim.part(), bytes(opening), words(&dead)],
     )
+}
+
+/// Take the pay for claims.
+pub(crate) fn collect(claims: &[&Claim]) -> Vec<u8> {
+    let claims = claims.iter().map(|claim| claim.tuple()).collect();
+    call(&format!("collect({CLAIM}[])"), &[array(claims)])
 }
 
 /// Settle a period in which nothing happened.

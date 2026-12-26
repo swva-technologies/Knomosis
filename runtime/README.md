@@ -276,8 +276,10 @@ runtime/
 │       ├── claim_watch.rs           — the watcher's rule, held to `claim_watch.json`
 │       ├── inbox_log.rs             — held to `inbox_log.json`
 │       ├── live_chaos.rs            — the same while everything goes wrong that can
-│       ├── live_claims.rs           — three false claims there, and a true one
+│       ├── live_claims.rs           — five false claims there, and a true one
 │       ├── live_l1.rs               — two sequencers on real contracts, on `anvil`
+│       ├── live_postings.rs         — a swap round across two sequencers there, and
+│       │                              postings with slots that do nothing
 │       ├── live_sequencers.rs       — three dishonest ones there, then none
 │       ├── live_stack.rs            — every program, from a deposit to a withdrawal
 │       ├── poster.rs                — what is sent, and when

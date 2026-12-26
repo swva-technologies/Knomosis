@@ -270,10 +270,12 @@ burned for a day, and then every bond that is left is free.
 highest gas price the design allows for.  At 1,000 gwei that is about 17
 ETH.  A claimant locks it once.
 
-**A refuted bond burns whole.**  The refuter gets back the gas of the
-transactions that led to the deletion, `advance` included, and no more.
-Transaction data is counted by formula.  The price is the block's base
-fee plus a small fixed tip.
+**A refuted bond burns whole.**  The refuter gets back the gas of its
+transaction and no more (`solidity/src/lib/Refund.sol`).  The price is the
+block's base fee plus a small fixed tip.  Transaction data is counted by
+formula: 16 gas a byte beside the work, or 64 gas a byte in all if that is
+more (EIP-7976).  It is counted up to 128 KB, because a contract can make
+the data of its own call as long as it likes for almost nothing.
 
 - A reward taken from the bond would go to the cheat, who can refute
   itself first from another address.
@@ -282,10 +284,11 @@ fee plus a small fixed tip.
 
 Watchers are paid from fees instead (DG.8).
 
-**Several transactions, one refund.**  Each stored root notes who paid
-for it and how much gas it took.  A refutation that goes on from it pays
-that party as well.  All refunds of one deletion together are at most the
-bond.  An `advance` that no refutation uses is not refunded.
+An `advance` is not refunded (section 10).
+
+**What a cheat gets by refuting itself.**  At most the refund of 128 KB
+that it did not pay for, 8.4 million gas.  That is half the bond at a base
+fee of 1,000 gwei, and a two-hundredth at 10 gwei.  The rest is lost.
 
 **Losing the race.**  Two watchers may send the same refutation.  The
 second one's transaction fails early, but still pays for its data.  A
@@ -306,7 +309,7 @@ block:
 | Hold a period up until the chain closes | 180,000 bonds, 3.1M ETH |
 | Keep refutations out by filling blocks | All the ETH there is within about half an hour, since full blocks raise the base fee by an eighth each |
 
-**Parameters for DG.6.**  A bond of 17 ETH; a fixed tip of 2 gwei; T,
+**Parameters.**  A bond of 17 ETH; a fixed tip of 2 gwei; T,
 cut-off and release as in section 1.  The refund is whole up to 1,013
 gwei, tip included.
 
@@ -543,8 +546,11 @@ Everything above restates decisions already taken, except these.
 
 1. **Joining has the 10-day limit too.**  The plan did not say how old the
    blobs of a claim may be when somebody joins it.
-2. **An unused `advance` is not refunded.**  The plan refunds the
-   transactions that produced the deletion; this says what that excludes.
+2. **An `advance` is not refunded.**  The plan refunds the transactions that
+   produced the deletion.  The dearest refutation fits in one with room to
+   spare (DG.7), so `advance` is there only for a day when L1's gas costs
+   have doubled, and paying for it would have the refuter keep books.  Decided
+   by the owner on 2026-12-25.
 3. **The two-party game keeps its present proofs until it is deleted**
    (section 11).
 

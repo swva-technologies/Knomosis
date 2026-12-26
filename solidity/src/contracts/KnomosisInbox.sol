@@ -115,14 +115,15 @@ contract KnomosisInbox is IKnomosisInbox, IKnomosisDepositInbox {
         uint16 relayed;
     }
 
-    /// @dev The last turn with an entry, for each lane, and how many accounts
-    ///      and deposits there are.
+    /// @dev The last turn with an entry, for each lane, how many accounts and
+    ///      deposits there are, and the pot, in gwei.
     struct Counts {
-        uint40 lastQueued;
-        uint40 lastDeposit;
-        uint40 lastRelayed;
-        uint64 accounts;
-        uint64 deposits;
+        uint32 lastQueued;
+        uint32 lastDeposit;
+        uint32 lastRelayed;
+        uint48 accounts;
+        uint48 deposits;
+        uint64 pot;
     }
 
     /// @dev What is kept of a period.  An untouched word is that of period 0.
@@ -190,6 +191,7 @@ contract KnomosisInbox is IKnomosisInbox, IKnomosisDepositInbox {
     error FeeTooLow(uint256 fee);
     error TransferFailed();
     error NotBridge();
+    error NotTheChain();
     /// @notice The chain is closed for good, and nothing would run.
     error ChainIsClosed();
 
@@ -210,6 +212,10 @@ contract KnomosisInbox is IKnomosisInbox, IKnomosisDepositInbox {
     ///         as much as to fill the relayed batches'.
     uint256 public constant SLOT_GAS = 20_000;
     uint256 public constant RELAY_SLOT_GAS = 2000;
+
+    /// @notice What of `SLOT_GAS` goes to the pot
+    ///         (`docs/planning/watcher_pay_design.md` §4).
+    uint256 public constant POT_SLOT_GAS = 10_000;
 
     /// @dev The first number an account gets; the ledger keeps those below.
     uint64 private constant FIRST_ACCOUNT = 4;
@@ -303,8 +309,10 @@ contract KnomosisInbox is IKnomosisInbox, IKnomosisDepositInbox {
     ///         first turn that opens 64 blocks from now and has room for it
     ///         behind the entries before it.  Nobody has to agree.
     ///
-    ///         What the call brings above the fee goes back.  The fee stays
-    ///         here for good, so nobody gains by filling the queue.
+    ///         What the call brings above the fee goes back.  Half of what
+    ///         it costs with nobody waiting is for those who claim state roots;
+    ///         the rest stays here for good, so nobody gains by filling the
+    ///         queue.
     /// @param  action the action in its short form.  One that is malformed, or
     ///                that the ledger refuses, does nothing in its turn.
     /// @param  latest the last turn the caller accepts.
@@ -552,6 +560,24 @@ contract KnomosisInbox is IKnomosisInbox, IKnomosisDepositInbox {
         return _period(period).draw;
     }
 
+    /// @inheritdoc IKnomosisInbox
+    function pot() external view returns (uint256) {
+        return _counts.pot;
+    }
+
+    // --------------------------------------------------------------- The pot
+
+    /// @inheritdoc IKnomosisInbox
+    function payFromPot(address to, uint256 amount) external {
+        if (msg.sender != address(CHAIN)) revert NotTheChain();
+        uint256 left = _counts.pot;
+        if (amount > left) amount = left;
+        // forge-lint: disable-next-line(unsafe-typecast)
+        _counts.pot = uint64(left - amount);
+        (bool ok,) = to.call{value: amount * 1 gwei}("");
+        if (!ok) revert TransferFailed();
+    }
+
     // -------------------------------------------------------------- Internals
 
     function _now() private view returns (uint256) {
@@ -612,17 +638,21 @@ contract KnomosisInbox is IKnomosisInbox, IKnomosisDepositInbox {
         Taken memory taken = _takenIn(turn);
         // All of them fit: the queue and the deposits have 200 slots of a
         // turn, the relayed batches 1,024, and turns are counted in blocks.
+        // The pot is in gwei, and the inbox has it.
         // forge-lint: disable-start(unsafe-typecast)
         taken.turn = uint64(turn);
         if (lane == Lane.Queue) {
             taken.queue = uint8(first + slots_);
-            _counts.lastQueued = uint40(turn);
+            _counts.lastQueued = uint32(turn);
         } else if (lane == Lane.Deposits) {
             taken.deposits = uint8(first + slots_);
-            _counts.lastDeposit = uint40(turn);
+            _counts.lastDeposit = uint32(turn);
         } else {
             taken.relayed = uint16(first + slots_);
-            _counts.lastRelayed = uint40(turn);
+            _counts.lastRelayed = uint32(turn);
+        }
+        if (lane != Lane.Relayed) {
+            _counts.pot += uint64(slots_ * POT_SLOT_GAS * block.basefee / 1 gwei);
         }
         // forge-lint: disable-end(unsafe-typecast)
         _taken[_place(turn)] = taken;

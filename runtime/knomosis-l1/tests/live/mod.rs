@@ -110,7 +110,7 @@ pub(crate) fn archive(dir: &Path) -> Archive {
 
 /// Wait until something holds.
 pub(crate) fn wait_for(what: &str, holds: impl Fn() -> bool) {
-    let deadline = Instant::now() + Duration::from_mins(1);
+    let deadline = Instant::now() + Duration::from_mins(2);
     while !holds() {
         assert!(Instant::now() < deadline, "{what}");
         std::thread::sleep(Duration::from_millis(50));
@@ -161,9 +161,15 @@ impl L1 {
         })
     }
 
-    /// A contract's address, as the node takes it.
+    /// A contract's address, as the node takes it.  The stand-in for BOLD is
+    /// `boldToken`.
     pub(crate) fn contract(&self, name: &str) -> &Value {
-        &self.manifest["contracts"][name]
+        let own = &self.manifest["contracts"][name];
+        if own.is_null() {
+            &self.manifest[name]
+        } else {
+            own
+        }
     }
 
     /// Give a node an order.

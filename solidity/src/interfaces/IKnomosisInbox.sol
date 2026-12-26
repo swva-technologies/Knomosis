@@ -65,4 +65,11 @@ interface IKnomosisInbox {
     /// @notice The block, from the chain's first, in which the blobs of a
     ///         period were last posted again; 0 if never.
     function reposted(uint256 period) external view returns (uint256);
+
+    /// @notice What there is for those who claim state roots, in gwei.
+    function pot() external view returns (uint256);
+
+    /// @notice Pay a claimant from the pot, as much as is in it at the most.
+    ///         Only the claim chain can.
+    function payFromPot(address to, uint256 amount) external;
 }

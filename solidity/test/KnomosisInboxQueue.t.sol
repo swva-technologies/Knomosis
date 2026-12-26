@@ -299,6 +299,32 @@ contract KnomosisInboxQueueTest is InboxTestBase {
         vm.stopPrank();
     }
 
+    /// A backlog makes a place dearer, and what goes to the pot stays the same.
+    function test_half_of_the_floor_is_for_those_who_claim() public {
+        vm.fee(3 gwei);
+        vm.deal(ann, 1 ether);
+        vm.startPrank(ann);
+        inbox.enqueue{value: 0.1 ether}(_action(2), ANY);
+        assertEq(inbox.pot(), 2 * 10_000 * 3);
+        for (uint256 i = 0; i < 20; ++i) inbox.enqueue{value: 0.1 ether}(_action(10), ANY);
+        assertEq(inbox.pot(), 202 * 10_000 * 3);
+        assertGt(address(inbox).balance, 202 * 20_000 * 3 gwei);
+        vm.expectRevert(KnomosisInbox.NotTheChain.selector);
+        inbox.payFromPot(ann, 1);
+        vm.stopPrank();
+
+        address who = address(0xCA501);
+        vm.startPrank(address(chain));
+        inbox.payFromPot(who, 60_000);
+        assertEq(who.balance, 60_000 gwei);
+        inbox.payFromPot(who, type(uint256).max);
+        assertEq(who.balance, 202 * 30_000 * 1 gwei, "no more than there is");
+        assertEq(inbox.pot(), 0);
+        vm.expectRevert(KnomosisInbox.TransferFailed.selector);
+        inbox.payFromPot(address(this), 0);
+        vm.stopPrank();
+    }
+
     /// The table of `blob_da_design.md` §7.3: at 1 gwei a slot costs 3.2, 10.5,
     /// 111 and 1,173 times the floor behind 10, 20, 40 and 60 turns.
     function test_the_price_grows_an_eighth_for_every_turn_of_backlog() public {

@@ -220,6 +220,22 @@ sym_missing="${TMP}/sym_missing.sol"
 grep -vE "constant EXPECTED_BOLD_SYMBOL[[:space:]]*=" "${SRC}" >"${sym_missing}"
 expect 1 "missing EXPECTED_BOLD_SYMBOL rejected" "${sym_missing}"
 
+# --- REJECT: each dispute pin with another digit, and behind a comment. ---
+pins="$(sed -n '/^DISPUTE_PINS=(/,/^)/p' "${GATE}" | grep '|')"
+root="${TMP}/root"
+while IFS='|' read -r file declaration; do
+    file="${file#*\"}"
+    name="$(sed -E 's/.* ([A-Z_]+) = .*/\1/; s/.*(claimBond) .*/\1/' <<<"${declaration}")"
+    for tamper in "s/([0-9])( [a-z]+)?(\)*;)/\10\2\3/" "s,^,// ,"; do
+        rm -rf "${root}"
+        mkdir -p "${root}"
+        cp -r "${SCRIPT_DIR}/../src" "${SCRIPT_DIR}/../script" "${root}/"
+        sed -E "/(constant|cfg\.)[[:space:]]*${name} =/${tamper}" \
+            "${SCRIPT_DIR}/../${file}" >"${root}/${file}"
+        expect 1 "${file}: a tampered ${name} rejected" "${SRC}" "${root}"
+    done
+done <<<"${pins}"
+
 # --- ENV ERROR: a missing audited file. ---
 expect 2 "missing audited file reported as env error" "${TMP}/does_not_exist.sol"
 

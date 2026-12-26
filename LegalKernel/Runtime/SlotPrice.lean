@@ -64,10 +64,10 @@ def wei (c : PostingCost) : Nat :=
     is divided by. -/
 private def tenths (c : PostingCost) : Nat := 10 * c.slots * 10 ^ 9
 
-/-- **What a slot costs**, in budget units: 1.2 times its share of the cost,
+/-- **What a slot costs**, in budget units: 1.1 times its share of the cost,
     rounded up, and at least 1. -/
 def price (c : PostingCost) : Nat :=
-  max 1 ((12 * c.wei + (c.tenths - 1)) / c.tenths)
+  max 1 ((11 * c.wei + (c.tenths - 1)) / c.tenths)
 
 /-- **What the poster gets for a slot**, in budget units: 1.1 times its share
     of the cost, rounded down. -/
@@ -86,15 +86,15 @@ def pay (c : PostingCost) : Nat := 11 * c.wei / c.tenths
       = c.pay * c.tenths := by unfold tenths; ac_rfl
     _ ≤ 11 * c.wei := h
 
-/-- **What a full posting is charged covers its cost and both tenths.** -/
+/-- **What a full posting is charged covers its cost and a tenth.** -/
 @[api] theorem cost_le_price (c : PostingCost) (h : 0 < c.slots) :
-    12 * c.wei ≤ 10 * (c.slots * c.price * 10 ^ 9) := by
+    11 * c.wei ≤ 10 * (c.slots * c.price * 10 ^ 9) := by
   have h_pos : 0 < c.tenths := by unfold tenths; omega
-  have h_up : 12 * c.wei ≤ (12 * c.wei + (c.tenths - 1)) / c.tenths * c.tenths := by
-    have := Nat.lt_div_mul_add h_pos (a := 12 * c.wei + (c.tenths - 1))
+  have h_up : 11 * c.wei ≤ (11 * c.wei + (c.tenths - 1)) / c.tenths * c.tenths := by
+    have := Nat.lt_div_mul_add h_pos (a := 11 * c.wei + (c.tenths - 1))
     omega
-  calc 12 * c.wei
-      ≤ (12 * c.wei + (c.tenths - 1)) / c.tenths * c.tenths := h_up
+  calc 11 * c.wei
+      ≤ (11 * c.wei + (c.tenths - 1)) / c.tenths * c.tenths := h_up
     _ ≤ c.price * c.tenths := Nat.mul_le_mul_right _ (Nat.le_max_right 1 _)
     _ = 10 * (c.slots * c.price * 10 ^ 9) := by unfold tenths; ac_rfl
 

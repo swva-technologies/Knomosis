@@ -31,7 +31,19 @@ runs:
   steps:
     # leanprover/lean-action v1.5.0.  Only the toolchain: every job runs its
     # own `lake` commands, and the action's cache is saved before they do.
-    - uses: leanprover/lean-action@38fbc41a8c28c4cbaec22d7f7de508ec2e7c0dd9
+    - id: toolchain
+      continue-on-error: true
+      uses: leanprover/lean-action@38fbc41a8c28c4cbaec22d7f7de508ec2e7c0dd9
+      with:
+        auto-config: false
+        build: false
+        test: false
+        lint: false
+        use-github-cache: false
+
+    # Once more, for a download that the server refused.
+    - if: steps.toolchain.outcome == 'failure'
+      uses: leanprover/lean-action@38fbc41a8c28c4cbaec22d7f7de508ec2e7c0dd9
       with:
         auto-config: false
         build: false

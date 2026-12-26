@@ -381,7 +381,7 @@ def followsPrices : TestCase := {
     writeLog log 1
     let slots := posted (.transfer 1 10 20 1) 10 0
     let n := slots.length
-    -- 1.2 units a slot: 2 is what 1.2 times that rounds up to.
+    -- 1.2 units a slot: 1.1 times that lies between one and two.
     let fees : PostingFees := ⟨20, 15000 * n, 0, none⟩
     assertEq (2, 1) ((fees.rates n).price, (fees.rates n).pay) "rates"
     let sv ← serverOn log

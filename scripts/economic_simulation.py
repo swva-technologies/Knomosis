@@ -127,7 +127,7 @@ class Posting:
         return POSTING_GAS * self.base_fee_wei + blobs * BLOB_GAS * self.blob_base_fee_wei
 
     def price(self) -> int:
-        return max(1, -(-12 * self.cost_wei() // (10 * self.slots * 10**9)))
+        return max(1, -(-11 * self.cost_wei() // (10 * self.slots * 10**9)))
 
     def pay(self) -> int:
         return 11 * self.cost_wei() // (10 * self.slots * 10**9)

@@ -11,13 +11,15 @@ import {BlobDomain} from "../lib/BlobDomain.sol";
 import {ClaimClock} from "../lib/ClaimClock.sol";
 import {ElementOpening} from "../lib/ElementOpening.sol";
 import {L1Root} from "../lib/L1Root.sol";
+import {Refund} from "../lib/Refund.sol";
 
 /// @title KnomosisClaimChain
 /// @notice How state roots become final.  Anybody may claim the roots of a
 ///         period under a bond, and anybody may delete a false claim with one
-///         transaction, which burns the bond and every claim under it.  A
-///         period settles by a claim that has stood seven days, starts from
-///         the root before it and has no living rival
+///         transaction, which burns the bond and every claim under it and
+///         gets back its gas and no more.  A period settles by a claim that
+///         has stood seven days, starts from the root before it and has no
+///         living rival
 ///         (`docs/planning/refutation_protocol_design.md`).
 /// @dev    The state machine is `LegalKernel/FaultProof/ClaimChain.lean`, and
 ///         `ClaimChainProofs.lean` has what is proved of it.  Every block here
@@ -66,6 +68,20 @@ contract KnomosisClaimChain is IKnomosisClaimChain {
         uint256 inBlock;
     }
 
+    /// @dev Who is paid for a period, and how much, in gwei
+    ///      (`docs/planning/watcher_pay_design.md` §5).
+    /// @param  first  the bond of the first claim that came in time, and
+    ///                `cost` what that claim and its settling cost.
+    /// @param  claims how many came in time.
+    /// @param  share  what each of them gets, once the period has settled.
+    struct Pay {
+        uint32 period;
+        uint32 claims;
+        uint64 first;
+        uint64 cost;
+        uint64 share;
+    }
+
     struct Rivals {
         uint256 count;
         mapping(uint256 bond => bool) shown;
@@ -79,6 +95,8 @@ contract KnomosisClaimChain is IKnomosisClaimChain {
     event Claimed(uint256 indexed bond, uint256 indexed period, Claim claim);
     event RivalShown(uint256 indexed bond, uint256 indexed period, uint256 rival);
     event PeriodSettled(uint256 indexed period, bytes32 root);
+    /// @notice The bond's owner was paid for its claim of the period, in gwei.
+    event Collected(uint256 indexed bond, uint256 indexed period, uint256 amount);
     event ChainClosed();
 
     /// @notice The chain is closed for good.
@@ -107,10 +125,22 @@ contract KnomosisClaimChain is IKnomosisClaimChain {
     /// @notice The period has not settled, or its record is gone.
     error NoRecord();
     error CannotClose();
+    /// @notice The claim came too late to be paid, or its period settled less
+    ///         than a day ago.
+    error NotPaid();
 
     /// @dev The most blobs a claim may have.  They hold the 818 segments of each of
     ///      60 full turns, and come in two transactions, as one takes six.
     uint256 private constant CLAIM_BLOBS = 12;
+
+    /// @dev The most bytes of a refutation: what the nodes of L1 pass on.
+    uint256 private constant REFUTATION_BYTES = 131_072;
+
+    /// @dev The gas of a claim and of settling a period by it.
+    uint256 private constant CLAIM_GAS = 175_000;
+
+    /// @dev The blob gas of one blob (EIP-4844).
+    uint256 private constant BLOB_GAS = 131_072;
 
     /// @dev What a claim has where its blobs hold no root.
     bytes32 private constant NONE = bytes32(type(uint256).max);
@@ -141,6 +171,7 @@ contract KnomosisClaimChain is IKnomosisClaimChain {
     mapping(uint256 bond => mapping(uint256 place => bytes32)) private _claims;
     mapping(uint256 bond => mapping(uint256 period => Rivals)) private _rivals;
     mapping(uint256 place => Settled) private _settled;
+    mapping(uint256 place => Pay) private _pay;
 
     /// @param genesisRoot the state root the ledger starts from.
     constructor(
@@ -161,6 +192,16 @@ contract KnomosisClaimChain is IKnomosisClaimChain {
     modifier whileOpen() {
         if (closed != 0) revert IsClosed();
         _;
+    }
+
+    /// @dev Burn a bond and pay the caller its gas out of it.
+    modifier burns(uint256 bond) {
+        uint256 before = gasleft();
+        _;
+        // What the refund leaves stays here, and nobody can take it out.
+        delete bonds[bond];
+        emit BondBurned(bond);
+        Refund.pay(before, BOND, REFUTATION_BYTES);
     }
 
     // ---------------------------------------------------------------- Bonds
@@ -250,7 +291,7 @@ contract KnomosisClaimChain is IKnomosisClaimChain {
         bytes calldata pre,
         bytes calldata post,
         bytes calldata witness
-    ) external {
+    ) external burns(k.bond) {
         _complete(k);
         if (k.period < marker) revert TooLate();
         bytes32 rootAfter = _rootAfter(k.blobs, _place(k.period, s), post);
@@ -268,7 +309,6 @@ contract KnomosisClaimChain is IKnomosisClaimChain {
                     )
             ) revert NothingShown();
         }
-        _burn(k.bond);
     }
 
     /// @notice Show against a claim another one with the same start and another
@@ -312,10 +352,9 @@ contract KnomosisClaimChain is IKnomosisClaimChain {
 
     /// @notice Burn the bond of a claim that starts from another root than the
     ///         one that settled before its period.
-    function burnStart(Claim calldata k) external {
+    function burnStart(Claim calldata k) external burns(k.bond) {
         _known(k);
         if (k.start == _rootBefore(k.period)) revert NothingShown();
-        _burn(k.bond);
     }
 
     /// @notice Burn the bond of a claim that has another root than the one its
@@ -327,14 +366,13 @@ contract KnomosisClaimChain is IKnomosisClaimChain {
         bytes calldata opening,
         bytes32[] calldata settledBlobs,
         bytes calldata settledOpening
-    ) external {
+    ) external burns(k.bond) {
         _complete(k);
         if (keccak256(abi.encodePacked(settledBlobs)) != _record(k.period).blobs) {
             revert NothingShown();
         }
         uint256 place = _place(k.period, s);
         if (_rootAfter(k.blobs, place, opening) == _rootAfter(settledBlobs, place, settledOpening)) revert NothingShown();
-        _burn(k.bond);
     }
 
     // ------------------------------------------------------------ Settlement
@@ -358,6 +396,16 @@ contract KnomosisClaimChain is IKnomosisClaimChain {
         uint256 place = _place(k.period, Segment(turn, _segments(k.period, turn) - 1));
         bytes32 root = _rootAfter(k.blobs, place, opening);
         if (root == NONE) revert CannotSettle();
+        Pay storage pay = _pay[k.period % ClaimClock.RING_PERIODS];
+        if (pay.period == k.period && pay.claims != 0) {
+            // As much for each period of the ring, whatever came in during it.
+            uint256 aside = INBOX.pot() / ClaimClock.RING_PERIODS;
+            uint256 cost = pay.cost;
+            if (cost > aside / 2) cost = aside / 2;
+            // Neither is more than the pot, which has 64 bits.
+            // forge-lint: disable-next-line(unsafe-typecast)
+            (pay.cost, pay.share) = (uint64(cost), uint64((aside - cost) / pay.claims));
+        }
         _settle(root, keccak256(abi.encodePacked(k.blobs)));
     }
 
@@ -368,6 +416,30 @@ contract KnomosisClaimChain is IKnomosisClaimChain {
             revert CannotSettle();
         }
         _settle(_rootBefore(period), 0);
+    }
+
+    /// @notice Take the pay for claims under the caller's bond, a day after
+    ///         their periods have settled.  Whoever was wrong has burned by
+    ///         then.  A period's record lasts until the one 128 after it is
+    ///         claimed, and `release` ends the claims too.
+    function collect(Claim[] calldata ks) external whileOpen {
+        uint256 total = 0;
+        for (uint256 i = 0; i < ks.length; ++i) {
+            Claim calldata k = ks[i];
+            _complete(k);
+            if (bonds[k.bond].owner != msg.sender) revert NotYourBond();
+            Pay memory pay = _pay[k.period % ClaimClock.RING_PERIODS];
+            if (
+                !_inTime(k) || pay.period != k.period
+                    || _record(k.period).inBlock + ClaimClock.RELEASE_BLOCKS > _now()
+            ) revert NotPaid();
+            // Without its word the claim is not paid again.
+            delete _claims[k.bond][k.period % ClaimClock.RING_PERIODS];
+            uint256 amount = uint256(pay.share) + (k.bond == pay.first ? pay.cost : 0);
+            emit Collected(k.bond, k.period, amount);
+            total += amount;
+        }
+        INBOX.payFromPot(msg.sender, total);
     }
 
     /// @notice Close the chain for good: a period with a batch is unsettled 31
@@ -492,12 +564,25 @@ contract KnomosisClaimChain is IKnomosisClaimChain {
         Bond storage b = bonds[k.bond];
         if (b.claimed <= k.period) b.claimed = uint64(k.period + 1);
         emit Claimed(k.bond, k.period, k);
+        if (k.since != 0 && _inTime(k)) _countPaid(k);
     }
 
-    /// @dev The money stays here and nobody can take it out.
-    function _burn(uint256 bond) private {
-        delete bonds[bond];
-        emit BondBurned(bond);
+    /// @dev Is a complete claim one that is paid?
+    function _inTime(Claim memory k) private pure returns (bool) {
+        return k.since < ClaimClock.periodCloses(k.period) + ClaimClock.PAID_BLOCKS;
+    }
+
+    function _countPaid(Claim memory k) private {
+        Pay storage pay = _pay[k.period % ClaimClock.RING_PERIODS];
+        if (pay.period == k.period && pay.claims != 0) {
+            ++pay.claims;
+            return;
+        }
+        uint256 cost = (CLAIM_GAS * block.basefee
+                + k.blobs.length * BLOB_GAS * block.blobbasefee) / 1 gwei;
+        // Periods last six hours, a bond is dear, and the cost is in gwei.
+        // forge-lint: disable-next-line(unsafe-typecast)
+        _pay[k.period % ClaimClock.RING_PERIODS] = Pay(uint32(k.period), 1, uint64(k.bond), uint64(cost), 0);
     }
 
     function _settle(bytes32 root, bytes32 blobs) private {

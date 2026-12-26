@@ -35,6 +35,11 @@
 #
 #   MAX_AMM_SEED_RATIO_BPS = 8000 (uint16; 80% max pool->AMM seed ratio)
 #
+# DG.6 adds what makes a false claim dear and its refutation free: the two
+# bonds, how long a claim stands, and what a refund pays (DISPUTE_PINS).  A
+# larger tip or a longer call would let a cheat take its own bond back.  DG.8
+# adds what pays for claims, and for which.
+#
 # Changing any of these values is a Genesis-Plan §13.6 amendment and
 # triggers the two-reviewer rule.  This gate is the fast tripwire that
 # fails loudly if a value drifts in source WITHOUT that process — a
@@ -49,11 +54,12 @@
 # runs in well under a second and never blocks on a toolchain install.
 #
 # Usage:
-#   scripts/audit_compile_time_caps.sh [path/to/KnomosisBridge.sol]
+#   scripts/audit_compile_time_caps.sh [path/to/KnomosisBridge.sol [root]]
 #
 # The optional argument overrides the audited file; it defaults to the
 # canonical location relative to this script, and is the seam used by
 # the tamper-detection checks documented in the unified-gas-pool plan.
+# `root` does the same for the directory the DISPUTE_PINS are read under.
 #
 # Exit codes:
 #   0  every cap carries its canonical value
@@ -64,6 +70,8 @@ set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 CONTRACT="${1:-${SCRIPT_DIR}/../src/contracts/KnomosisBridge.sol}"
+
+ROOT="${2:-${SCRIPT_DIR}/..}"
 
 if [[ ! -f "${CONTRACT}" ]]; then
     echo "audit_compile_time_caps: error: contract file not found: ${CONTRACT}" >&2
@@ -248,6 +256,39 @@ else
     fi
 fi
 
+# ------------------------------------------------------------------
+# Dispute pins (DG.6) — a file and a declaration that it has once, outside
+# comments, exactly as written here.
+# ------------------------------------------------------------------
+
+DISPUTE_PINS=(
+    "src/contracts/KnomosisSequencerBond.sol|uint256 public constant BOND = 4 ether;"
+    "src/contracts/KnomosisSequencerBond.sol|uint256 private constant ACCUSATION_BYTES = 16_384;"
+    "src/contracts/KnomosisClaimChain.sol|uint256 private constant REFUTATION_BYTES = 131_072;"
+    "src/lib/Refund.sol|uint256 private constant TIP = 2 gwei;"
+    "src/lib/Refund.sol|uint256 private constant TRANSACTION_GAS = 21_000;"
+    "src/lib/Refund.sol|uint256 private constant UNMEASURED_GAS = 12_000;"
+    "src/lib/Refund.sol|uint256 private constant BYTE_GAS = 16;"
+    "src/lib/Refund.sol|uint256 private constant LEAST_BYTE_GAS = 64;"
+    "src/lib/ClaimClock.sol|uint256 internal constant STAND_BLOCKS = 50_400;"
+    "src/lib/ClaimClock.sol|uint256 internal constant CUTOFF_BLOCKS = 7200;"
+    "src/lib/ClaimClock.sol|uint256 internal constant RELEASE_BLOCKS = 7200;"
+    "src/lib/ClaimClock.sol|uint256 internal constant PAID_BLOCKS = 600;"
+    "src/contracts/KnomosisInbox.sol|uint256 public constant POT_SLOT_GAS = 10_000;"
+    "src/contracts/KnomosisClaimChain.sol|uint256 private constant CLAIM_GAS = 175_000;"
+    "script/DeploySepolia.s.sol|cfg.claimBond = vm.envOr(\"KNOMOSIS_CLAIM_BOND\", uint256(17 ether));"
+)
+
+for spec in "${DISPUTE_PINS[@]}"; do
+    IFS='|' read -r file declaration <<<"${spec}"
+    count="$(strip_solidity_comments "${ROOT}/${file}" | grep -cF "${declaration}" || true)"
+    if [[ "${count}" != "1" ]]; then
+        fail "${file}: expected \`${declaration}\` once, found it ${count} times"
+    else
+        echo "audit_compile_time_caps: ok: ${file}: ${declaration}"
+    fi
+done
+
 if (( failures > 0 )); then
     {
         echo "audit_compile_time_caps: ${failures} cap check(s) FAILED — see above."
@@ -263,4 +304,4 @@ fi
 # gate grew a seventh without it moving — a gate whose own report drifts
 # from what it actually checked is the shape of problem it exists to
 # catch.
-echo "audit_compile_time_caps: ${#CAPS[@]} compile-time caps + ${#ADDRESS_PINS[@]} address pins + 1 symbol pin verified."
+echo "audit_compile_time_caps: ${#CAPS[@]} compile-time caps + ${#ADDRESS_PINS[@]} address pins + 1 symbol pin + ${#DISPUTE_PINS[@]} dispute pins verified."

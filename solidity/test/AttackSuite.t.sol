@@ -227,13 +227,20 @@ contract AttackSuiteTest is ClaimTestBase {
         _goto(_closes(0));
         KnomosisClaimChain.Claim memory bad = _lie(bond, 0, GENESIS, 0);
         bytes memory post = _open(bad, 0);
-        vm.txGasPrice(1000 gwei);
+        vm.fee(1000 gwei);
         vm.startPrank(mallory);
-        chain.refute(bad, _seg(0, 0), "", post, "");
+        // As a contract could make it: for the longest call it gets the most,
+        // whatever the call has cost.
+        bytes memory long = abi.encodePacked(
+            abi.encodeCall(chain.refute, (bad, _seg(0, 0), "", post, "")), new bytes(1 << 20)
+        );
+        (bool ok,) = address(chain).call(long);
+        assertTrue(ok);
         vm.expectRevert(KnomosisClaimChain.NotYourBond.selector);
         chain.release(bond);
         vm.stopPrank();
-        assertEq(mallory.balance, 0);
+        assertGt(mallory.balance, 0);
+        assertLt(mallory.balance, BOND * 11 / 20, "hardly more than half comes back");
     }
 
     /// Mallory claims what is true, and burns the bond when others have come

@@ -12,6 +12,7 @@ import {IActionSource} from "../interfaces/IActionSource.sol";
 import {ISequencerSeats} from "../interfaces/ISequencerSeats.sol";
 import {IKnomosisInbox} from "../interfaces/IKnomosisInbox.sol";
 import {ClaimClock} from "../lib/ClaimClock.sol";
+import {Refund} from "../lib/Refund.sol";
 import {SlotReader} from "../lib/SlotReader.sol";
 import {KnomosisInbox} from "./KnomosisInbox.sol";
 
@@ -81,6 +82,10 @@ contract KnomosisSequencerBond is ISequencerSeats, EIP712 {
 
     /// @notice What a seat costs, for as long as somebody has it.
     uint256 public constant BOND = 4 ether;
+
+    /// @dev The most bytes of a call that shows a broken promise: the slots of
+    ///      one action take three cells of a blob at most.
+    uint256 private constant ACCUSATION_BYTES = 16_384;
 
     /// @notice How often a draw tries to find a seat that is taken.
     uint256 public constant DRAW_TRIES = 32;
@@ -169,8 +174,8 @@ contract KnomosisSequencerBond is ISequencerSeats, EIP712 {
 
     /// @notice Show that the holder of a turn broke a promise: the turn has
     ///         closed, and holds something else in those slots, or nothing.
-    ///         The bond burns.  Nobody gets a part of it, because a sequencer
-    ///         could accuse itself.
+    ///         The bond burns.  The caller gets its gas back and nobody gets
+    ///         more, because a sequencer could accuse itself.
     /// @dev    Nothing excuses the holder, neither silence nor a full queue nor
     ///         the posting pause.  All of that is known when the turn opens.
     /// @param  signature the holder's, 65 bytes, over the EIP-712 form.
@@ -183,6 +188,7 @@ contract KnomosisSequencerBond is ISequencerSeats, EIP712 {
         bytes calldata record,
         bytes calldata opening
     ) external {
+        uint256 before = gasleft();
         if (block.number < START + ClaimClock.turnCloses(p.turn)) {
             revert NotClosed();
         }
@@ -192,6 +198,7 @@ contract KnomosisSequencerBond is ISequencerSeats, EIP712 {
         if (!found || seats[place].owner != signer || seats[place].slashed) revert NotHolder();
         if (_kept(p, record, opening)) revert PromiseKept();
         _slash(place);
+        Refund.pay(before, BOND, ACCUSATION_BYTES);
     }
 
     /// @notice What the holder of a turn signs.
@@ -243,7 +250,7 @@ contract KnomosisSequencerBond is ISequencerSeats, EIP712 {
         emit Left(place, seat.leaves);
     }
 
-    /// @dev The money stays here and nobody can take it out.
+    /// @dev What the refund leaves stays here, and nobody can take it out.
     function _slash(uint256 place) internal {
         Seat storage seat = seats[place];
         seat.slashed = true;
