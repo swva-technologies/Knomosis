@@ -1,0 +1,45 @@
+# Weekly pull requests for what has a newer version.  Security fixes come at
+# once.  Nothing is merged without a review: a changed dependency is a change
+# of the code we ship.  `scripts/check_updates.py` looks after the pins that
+# Dependabot cannot read (docs/DEVELOPMENT.md §4).
+version: 2
+updates:
+  - package-ecosystem: "cargo"
+    directories:
+      - "/runtime"
+      - "/runtime/fuzz"
+    schedule:
+      interval: "weekly"
+    # A version that is withdrawn is so within days, and so is one that somebody
+    # smuggled in.
+    cooldown:
+      default-days: 7
+    # Also what our crates depend on in turn: Cargo.lock pins those.
+    allow:
+      - dependency-type: "all"
+    groups:
+      compatible:
+        update-types:
+          - "minor"
+          - "patch"
+
+  - package-ecosystem: "rust-toolchain"
+    directory: "/runtime"
+    schedule:
+      interval: "weekly"
+    cooldown:
+      default-days: 7
+
+  - package-ecosystem: "github-actions"
+    directories:
+      - "/"
+      - "/.github/actions/*"
+    schedule:
+      interval: "weekly"
+    cooldown:
+      default-days: 7
+    groups:
+      # One change for all, because every workflow pins the same commits.
+      actions:
+        patterns:
+          - "*"

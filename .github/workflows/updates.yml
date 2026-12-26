@@ -1,0 +1,46 @@
+name: Updates
+
+# Every week: is there a newer version of what Dependabot cannot read, Lean,
+# Foundry, the Solidity libraries and some tools (scripts/check_updates.py)?
+# One open issue has the list, and it is closed when nothing is behind.
+on:
+  schedule:
+    - cron: '0 7 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: updates
+
+jobs:
+  updates:
+    name: Pinned versions
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        # actions/checkout v7.0.1 (same SHA pinned across the CI suite).
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+
+      - name: Compare the pins with the newest versions
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TITLE: Pinned versions that are behind
+        run: |
+          status=0
+          ./scripts/check_updates.py > behind.md || status=$?
+          [ "${status}" -le 1 ] || exit "${status}"
+          cat behind.md | tee -a "${GITHUB_STEP_SUMMARY}"
+          issue="$(gh issue list --state open --author 'app/github-actions' --limit 200 \
+            --json number,title --jq ".[] | select(.title == env.TITLE) | .number" | head -n 1)"
+          if [ "${status}" -eq 0 ]; then
+            [ -z "${issue}" ] || gh issue close "${issue}" --comment 'Nothing is behind any more.'
+          elif [ -n "${issue}" ]; then
+            gh issue edit "${issue}" --body-file behind.md
+          else
+            gh issue create --title "${TITLE}" --body-file behind.md
+          fi
