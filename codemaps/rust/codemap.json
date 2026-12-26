@@ -15,7 +15,7 @@
       "**/*.rs"
     ],
     "digest_algorithm": "sha256",
-    "source_digest": "a787b9b484d895e72e34bd780879a72e1c58ef16d789bb3f09ed8faa75cfac30"
+    "source_digest": "61f4875afbe692fccdd8f86e181b4f99bc35f5d6741aea1ee29977f959d94e25"
   },
   "summary": {
     "module_count": 195,
@@ -43939,9 +43939,11 @@
             "claims",
             "head",
             "key",
+            "len",
             "period",
             "push",
-            "send_if_ready",
+            "ready",
+            "send",
             "settled",
             "was_claim",
             "watcher"
@@ -43950,7 +43952,7 @@
         {
           "kind": "fn",
           "name": "opened",
-          "line": 709,
+          "line": 713,
           "called": [
             "BlobProver",
             "ProofError",
@@ -43963,7 +43965,7 @@
         {
           "kind": "fn",
           "name": "unless_host",
-          "line": 716,
+          "line": 720,
           "called": [
             "ActError",
             "Err"
@@ -43972,13 +43974,13 @@
         {
           "kind": "impl",
           "name": "Watcher",
-          "line": 727,
+          "line": 731,
           "called": []
         },
         {
           "kind": "fn",
           "name": "ready",
-          "line": 729,
+          "line": 733,
           "called": [
             "Address",
             "Due",
@@ -43999,7 +44001,7 @@
         {
           "kind": "fn",
           "name": "send",
-          "line": 747,
+          "line": 751,
           "called": [
             "BlobProver",
             "Call",
@@ -44023,7 +44025,7 @@
         {
           "kind": "fn",
           "name": "can_collect",
-          "line": 779,
+          "line": 783,
           "called": [
             "Claim",
             "L1Error",
@@ -44036,7 +44038,7 @@
         {
           "kind": "fn",
           "name": "send_if_ready",
-          "line": 786,
+          "line": 790,
           "called": [
             "ActError",
             "Address",
@@ -44049,7 +44051,7 @@
         {
           "kind": "fn",
           "name": "bond",
-          "line": 800,
+          "line": 804,
           "called": [
             "L1Error",
             "address",

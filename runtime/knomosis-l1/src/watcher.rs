@@ -696,12 +696,16 @@ impl Session<'_> {
         for key in gone {
             self.unpaid.remove(&key);
         }
-        let Some((oldest, _)) = due.first() else {
-            return Ok(());
-        };
-        let claims: Vec<_> = due.iter().map(|key| &self.unpaid[key]).collect();
-        let (due, data) = (Due::Collect(*oldest), claims::collect(&claims));
-        self.watcher.send_if_ready(due, chain.address, data, head)?;
+        // Later rounds take what does not fit in one transaction.
+        while let Some((oldest, _)) = due.first() {
+            let claims: Vec<_> = due.iter().map(|key| &self.unpaid[key]).collect();
+            let (oldest, data) = (Due::Collect(*oldest), claims::collect(&claims));
+            if let Some(ready) = self.watcher.ready(oldest, chain.address, data)? {
+                self.watcher.send(ready, &[], head)?;
+                break;
+            }
+            due.truncate(due.len() / 2);
+        }
         Ok(())
     }
 }
