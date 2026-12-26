@@ -15,7 +15,7 @@
       "**/*.rs"
     ],
     "digest_algorithm": "sha256",
-    "source_digest": "ef50cf38ef938adb327463ebe91a530c1fba3914e3a163e6b19456483994126a"
+    "source_digest": "a787b9b484d895e72e34bd780879a72e1c58ef16d789bb3f09ed8faa75cfac30"
   },
   "summary": {
     "module_count": 195,
@@ -43297,15 +43297,9 @@
           "called": []
         },
         {
-          "kind": "const",
-          "name": "DAY_PERIODS",
-          "line": 70,
-          "called": []
-        },
-        {
           "kind": "struct",
           "name": "Truth",
-          "line": 74,
+          "line": 70,
           "called": [
             "Word",
             "elements",
@@ -43315,13 +43309,13 @@
         {
           "kind": "impl",
           "name": "Truth",
-          "line": 83,
+          "line": 79,
           "called": []
         },
         {
           "kind": "fn",
           "name": "new",
-          "line": 87,
+          "line": 83,
           "called": [
             "Word",
             "_",
@@ -43345,7 +43339,7 @@
         {
           "kind": "fn",
           "name": "read",
-          "line": 105,
+          "line": 101,
           "called": [
             "ActError",
             "Host",
@@ -43371,7 +43365,7 @@
         {
           "kind": "fn",
           "name": "places",
-          "line": 118,
+          "line": 114,
           "called": [
             "Segment",
             "collect",
@@ -43383,7 +43377,7 @@
         {
           "kind": "fn",
           "name": "before",
-          "line": 126,
+          "line": 122,
           "called": [
             "Segment",
             "at",
@@ -43397,7 +43391,7 @@
         {
           "kind": "fn",
           "name": "last",
-          "line": 137,
+          "line": 133,
           "called": [
             "Segment",
             "before",
@@ -43410,7 +43404,7 @@
         {
           "kind": "fn",
           "name": "first_false",
-          "line": 145,
+          "line": 141,
           "called": [
             "Segment",
             "Word",
@@ -43426,7 +43420,7 @@
         {
           "kind": "enum",
           "name": "Falsehood",
-          "line": 153,
+          "line": 149,
           "called": [
             "Segment"
           ]
@@ -43434,7 +43428,7 @@
         {
           "kind": "fn",
           "name": "judge",
-          "line": 168,
+          "line": 164,
           "called": [
             "Claim",
             "Falsehood",
@@ -43453,7 +43447,7 @@
         {
           "kind": "enum",
           "name": "Due",
-          "line": 187,
+          "line": 183,
           "called": [
             "Claim"
           ]
@@ -43461,7 +43455,7 @@
         {
           "kind": "struct",
           "name": "Seen",
-          "line": 203,
+          "line": 199,
           "called": [
             "Claim",
             "Segment",
@@ -43472,7 +43466,7 @@
         {
           "kind": "struct",
           "name": "Party",
-          "line": 215,
+          "line": 211,
           "called": [
             "Due",
             "Rpc",
@@ -43486,7 +43480,7 @@
         {
           "kind": "struct",
           "name": "Watcher",
-          "line": 232,
+          "line": 228,
           "called": [
             "Blobs",
             "ClaimChain",
@@ -43497,13 +43491,13 @@
         {
           "kind": "impl",
           "name": "Watcher",
-          "line": 238,
+          "line": 234,
           "called": []
         },
         {
           "kind": "fn",
           "name": "new",
-          "line": 245,
+          "line": 241,
           "called": [
             "Blobs",
             "Inbox",
@@ -43515,7 +43509,7 @@
         {
           "kind": "fn",
           "name": "acting",
-          "line": 256,
+          "line": 252,
           "called": [
             "ActionKey",
             "MAX_GAS",
@@ -43531,7 +43525,7 @@
         {
           "kind": "fn",
           "name": "with_max_gas",
-          "line": 270,
+          "line": 266,
           "called": [
             "MAX_GAS",
             "min"
@@ -43540,7 +43534,7 @@
         {
           "kind": "fn",
           "name": "watch",
-          "line": 279,
+          "line": 275,
           "called": [
             "Err",
             "session"
@@ -43549,7 +43543,7 @@
         {
           "kind": "fn",
           "name": "session",
-          "line": 289,
+          "line": 285,
           "called": [
             "ActError",
             "PERIOD_BLOCKS",
@@ -43571,7 +43565,7 @@
         {
           "kind": "struct",
           "name": "Session",
-          "line": 314,
+          "line": 310,
           "called": [
             "Claim",
             "Host",
@@ -43590,7 +43584,7 @@
         {
           "kind": "struct",
           "name": "Ready",
-          "line": 333,
+          "line": 329,
           "called": [
             "Address",
             "Due"
@@ -43599,7 +43593,7 @@
         {
           "kind": "impl",
           "name": "Session<'_>",
-          "line": 340,
+          "line": 336,
           "called": [
             "Session",
             "_"
@@ -43608,11 +43602,10 @@
         {
           "kind": "fn",
           "name": "round",
-          "line": 342,
+          "line": 338,
           "called": [
             "ActError",
             "COLLECT_PERIODS",
-            "DAY_PERIODS",
             "PERIOD_TURNS",
             "RING_PERIODS",
             "_",
@@ -43642,7 +43635,7 @@
         {
           "kind": "fn",
           "name": "read_claims",
-          "line": 385,
+          "line": 381,
           "called": [
             "L1Error",
             "PERIOD_BLOCKS",
@@ -43668,7 +43661,7 @@
         {
           "kind": "fn",
           "name": "truth",
-          "line": 407,
+          "line": 403,
           "called": [
             "ActError",
             "Truth",
@@ -43681,7 +43674,7 @@
         {
           "kind": "fn",
           "name": "judge",
-          "line": 416,
+          "line": 412,
           "called": [
             "ActError",
             "BLOB_ELEMENTS",
@@ -43711,7 +43704,7 @@
         {
           "kind": "fn",
           "name": "blob",
-          "line": 449,
+          "line": 445,
           "called": [
             "BlobProver",
             "L1Error",
@@ -43730,7 +43723,7 @@
         {
           "kind": "fn",
           "name": "opening",
-          "line": 459,
+          "line": 455,
           "called": [
             "ActError",
             "BLOB_ELEMENTS",
@@ -43749,7 +43742,7 @@
         {
           "kind": "fn",
           "name": "refute",
-          "line": 470,
+          "line": 466,
           "called": [
             "ActError",
             "address",
@@ -43776,7 +43769,7 @@
         {
           "kind": "fn",
           "name": "refutation",
-          "line": 510,
+          "line": 506,
           "called": [
             "ActError",
             "PERIOD_TURNS",
@@ -43817,7 +43810,7 @@
         {
           "kind": "fn",
           "name": "is_true",
-          "line": 566,
+          "line": 562,
           "called": [
             "claim",
             "claims",
@@ -43832,7 +43825,7 @@
         {
           "kind": "fn",
           "name": "true_claims",
-          "line": 574,
+          "line": 570,
           "called": [
             "_",
             "claims",
@@ -43846,7 +43839,7 @@
         {
           "kind": "fn",
           "name": "settle",
-          "line": 582,
+          "line": 578,
           "called": [
             "ActError",
             "STAND_BLOCKS",
@@ -43873,7 +43866,7 @@
         {
           "kind": "fn",
           "name": "claim",
-          "line": 617,
+          "line": 613,
           "called": [
             "ActError",
             "BLOB_ELEMENTS",
@@ -43920,7 +43913,7 @@
         {
           "kind": "fn",
           "name": "keep_if_paid",
-          "line": 671,
+          "line": 667,
           "called": [
             "L1Error",
             "address",
@@ -43936,12 +43929,12 @@
         {
           "kind": "fn",
           "name": "collect",
-          "line": 684,
+          "line": 680,
           "called": [
             "ActError",
-            "DAY_PERIODS",
             "_",
             "address",
+            "can_collect",
             "claim",
             "claims",
             "head",
@@ -43957,7 +43950,7 @@
         {
           "kind": "fn",
           "name": "opened",
-          "line": 716,
+          "line": 709,
           "called": [
             "BlobProver",
             "ProofError",
@@ -43970,7 +43963,7 @@
         {
           "kind": "fn",
           "name": "unless_host",
-          "line": 723,
+          "line": 716,
           "called": [
             "ActError",
             "Err"
@@ -43979,13 +43972,13 @@
         {
           "kind": "impl",
           "name": "Watcher",
-          "line": 734,
+          "line": 727,
           "called": []
         },
         {
           "kind": "fn",
           "name": "ready",
-          "line": 736,
+          "line": 729,
           "called": [
             "Address",
             "Due",
@@ -44006,7 +43999,7 @@
         {
           "kind": "fn",
           "name": "send",
-          "line": 754,
+          "line": 747,
           "called": [
             "BlobProver",
             "Call",
@@ -44029,8 +44022,21 @@
         },
         {
           "kind": "fn",
+          "name": "can_collect",
+          "line": 779,
+          "called": [
+            "Claim",
+            "L1Error",
+            "address",
+            "claim",
+            "period",
+            "ready"
+          ]
+        },
+        {
+          "kind": "fn",
           "name": "send_if_ready",
-          "line": 785,
+          "line": 786,
           "called": [
             "ActError",
             "Address",
@@ -44043,7 +44049,7 @@
         {
           "kind": "fn",
           "name": "bond",
-          "line": 799,
+          "line": 800,
           "called": [
             "L1Error",
             "address",

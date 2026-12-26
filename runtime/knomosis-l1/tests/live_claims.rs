@@ -238,7 +238,7 @@ fn only_true_roots_settle() {
 fn collects(l1: &L1) {
     let pot = || l1.ask("KnomosisInbox", "pot()", &[]);
     let full = pot();
-    l1.mine_to(l1.inbox.head().unwrap() + 5 * PERIOD_BLOCKS);
+    l1.mine_to(l1.inbox.head().unwrap() + 4 * PERIOD_BLOCKS);
     wait_for("nobody collects", || {
         l1.tell("anvil_mine", &json!(["0x1"]));
         pot() != full

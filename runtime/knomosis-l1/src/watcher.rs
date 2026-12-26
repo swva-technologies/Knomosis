@@ -66,10 +66,6 @@ const NAMED_DEPTH: u64 = 8;
 /// A record is gone after `RING_PERIODS`, counted in claimed periods.
 const COLLECT_PERIODS: u64 = 64;
 
-/// How many periods have to settle after a claim's own before it is asked for.
-/// The contract pays a day after the period has settled.
-const DAY_PERIODS: u64 = 5;
-
 /// The roots of a period that is final on L1, as the ledger has them.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct Truth {
@@ -351,11 +347,11 @@ impl Session<'_> {
         // Only what is final goes for good: L1 may take back the rest.
         self.settled = chain.final_marker()?;
         self.read_claims(finalised)?;
+        // What the contract has forgotten by now cannot be judged or paid.
+        let is_kept = |period: u64| marker < period + RING_PERIODS;
+        self.claims.retain(|(period, _), _| is_kept(*period));
+        self.unpaid.retain(|(period, _), _| is_kept(*period));
         let settled = self.settled;
-        self.claims
-            .retain(|(period, _), _| settled < period + RING_PERIODS);
-        self.unpaid
-            .retain(|(period, _), _| settled < period + RING_PERIODS);
         self.truths.retain(|period, _| settled <= *period);
 
         // The kernel says which turns are final, and may be behind.
@@ -378,7 +374,7 @@ impl Session<'_> {
         if claims && (self.settle(marker, ready, head)? || self.claim(marker, ready, head)?) {
             return Ok(());
         }
-        let patience = if claims { COLLECT_PERIODS } else { DAY_PERIODS };
+        let patience = if claims { COLLECT_PERIODS } else { 0 };
         self.collect(patience, head)
     }
 
@@ -680,33 +676,30 @@ impl Session<'_> {
         Ok(())
     }
 
-    /// Take the pay for the own claims, if there is one for a period that
-    /// `patience` others have settled after.
+    /// Take the pay for the own claims that L1 would pay for now, if the oldest
+    /// one has been left for `patience` periods.
     fn collect(&mut self, patience: u64, head: u64) -> Result<(), ActError> {
-        let settled = self.settled;
-        let is_due = |period: u64, others: u64| period + others < settled;
-        let Some(((oldest, _), _)) = self.unpaid.first_key_value() else {
-            return Ok(());
-        };
-        if !is_due(*oldest, patience) {
+        let oldest = self.unpaid.first_key_value();
+        if oldest.is_none_or(|((period, _), _)| self.settled <= period + patience) {
             return Ok(());
         }
         let chain = self.watcher.chain.clone();
-        let mut due = Vec::new();
+        let (mut gone, mut due) = (Vec::new(), Vec::new());
         for (key, claim) in &self.unpaid {
-            if is_due(key.0, DAY_PERIODS) {
-                due.push((*key, chain.was_claim(claim)?));
+            // The contract forgets a claim when it pays for it.
+            if !chain.was_claim(claim)? {
+                gone.push(*key);
+            } else if self.watcher.can_collect(claim)? {
+                due.push(*key);
             }
         }
-        // The contract forgets a claim when it pays for it.
-        for (key, _) in due.iter().filter(|(_, stands)| !stands) {
-            self.unpaid.remove(key);
+        for key in gone {
+            self.unpaid.remove(&key);
         }
-        due.retain(|(_, stands)| *stands);
-        let Some(((oldest, _), _)) = due.first() else {
+        let Some((oldest, _)) = due.first() else {
             return Ok(());
         };
-        let claims: Vec<_> = due.iter().map(|(key, _)| &self.unpaid[key]).collect();
+        let claims: Vec<_> = due.iter().map(|key| &self.unpaid[key]).collect();
         let (due, data) = (Due::Collect(*oldest), claims::collect(&claims));
         self.watcher.send_if_ready(due, chain.address, data, head)?;
         Ok(())
@@ -780,6 +773,14 @@ impl Watcher {
             party.sent = None;
         }
         Ok(landed)
+    }
+
+    /// Whether L1 would pay for a claim now, which it does a day after the
+    /// period has settled.
+    fn can_collect(&self, claim: &Claim) -> Result<bool, L1Error> {
+        let data = claims::collect(&[claim]);
+        let ready = self.ready(Due::Collect(claim.period), self.chain.address, data)?;
+        Ok(ready.is_some())
     }
 
     /// Send a call if L1 would take it, and say whether it is under way.
