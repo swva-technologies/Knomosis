@@ -154,6 +154,7 @@ import LegalKernel.Test.Bridge.CrossCheck.BlobSlots
 import LegalKernel.Test.Bridge.CrossCheck.InboxLog
 import LegalKernel.Test.Bridge.CrossCheck.InboxQueue
 import LegalKernel.Test.Bridge.CrossCheck.SequencerSeats
+import LegalKernel.Test.Bridge.CrossCheck.ExitClaim
 import LegalKernel.Test.Bridge.CrossCheck.WithdrawalClaim
 import LegalKernel.Test.Bridge.CrossCheck.WithdrawalSale
 import LegalKernel.Test.Bridge.CrossCheck.ClaimWatch
@@ -230,6 +231,7 @@ def runHashSuites : IO Nat := do
   failed := failed + (← runAll "crosscheck-dear-segments" Gen.DearSegments.tests)
   failed := failed + (← runAll "crosscheck-room-records" Bridge.CrossCheck.RoomRecords.tests)
   failed := failed + (← runAll "crosscheck-swap-records" Bridge.CrossCheck.SwapRecords.tests)
+  failed := failed + (← runAll "crosscheck-exit-claim" Bridge.CrossCheck.ExitClaim.tests)
   failed := failed + (← runAll "crosscheck-withdrawal-claim"
     Bridge.CrossCheck.WithdrawalClaim.tests)
   failed := failed + (← runAll "crosscheck-withdrawal-sale"

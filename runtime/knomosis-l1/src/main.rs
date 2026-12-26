@@ -15,7 +15,7 @@ use std::path::{Path, PathBuf};
 use knomosis_action::key::ActionKey;
 use knomosis_cli_common::exit::OperatorExitCode;
 use knomosis_l1::inbox::read_address;
-use knomosis_l1::terms::{Purse, Terms};
+use knomosis_l1::terms::{Owner, Purse, Terms};
 
 const USAGE: &str = "\
 knomosis-l1: tells the ledger what L1 has of each turn
@@ -33,6 +33,8 @@ Usage:
               --key-file <PATH>
   knomosis-l1 --check --l1-rpc <URL> --inbox <ADDRESS> --host-socket <PATH>
               [--promises <DIR>] [--purse <ADDRESS:WEI>]...
+  knomosis-l1 --exit <OWNER> --l1-rpc <URL> --inbox <ADDRESS>
+              --host-socket <PATH>
 
   --l1-rpc <URL>         the Ethereum node's JSON-RPC, http://host[:port][/path]
   --l1-beacon <URL>      a beacon node's API, http://host[:port][/path], for the
@@ -83,6 +85,12 @@ Usage:
                          end with status 2 if there is any
   --purse <ADDRESS:WEI>  report if the address has less, and, with --promises, if
                          what it promised in a turn was not posted
+  --exit <OWNER>         once nothing can settle any more and the claim chain is
+                         closed: print what the bridge still pays an owner, an
+                         address or room:NUMBER, and the call for each payment.
+                         Anybody can send the calls, with any wallet, and the
+                         money goes to the owner, or to the address in the
+                         room's charter
   --help / -h            print this text
   --version / -v         print the version
 ";
@@ -99,7 +107,7 @@ enum Command {
 #[derive(Debug, Eq, PartialEq)]
 struct Options {
     l1_rpc: String,
-    /// Empty for a buyer and a check, which read no blobs.
+    /// Empty for a task that reads no blobs.
     l1_beacons: Vec<String>,
     blobs: Option<PathBuf>,
     blobs_listen: Option<SocketAddr>,
@@ -133,6 +141,8 @@ enum Task {
         promises: Option<PathBuf>,
         purses: Vec<Purse>,
     },
+    /// Print what a closed chain pays an owner.
+    Exit { owner: Owner },
 }
 
 /// The flags that have no value.
@@ -145,10 +155,11 @@ const SWITCHES: [&str; 5] = [
 ];
 
 /// The flags that have one.
-const VALUES: [&str; 12] = [
+const VALUES: [&str; 13] = [
     "--blobs",
     "--blobs-listen",
     "--buy",
+    "--exit",
     "--host-socket",
     "--inbox",
     "--key-file",
@@ -217,6 +228,10 @@ fn read_task(flags: &mut Flags) -> Result<Task, String> {
                 .collect::<Result<_, _>>()?,
         });
     }
+    if let Some(owner) = flags.last("--exit") {
+        let read = Owner::parse(&owner).ok_or(format!("no owner: {owner:?}"))?;
+        return Ok(Task::Exit { owner: read });
+    }
     let terms = read_terms(&flags.all("--buy"))?;
     if !terms.is_empty() {
         let fee = flags.need("--max-base-fee")?;
@@ -254,7 +269,7 @@ fn parse(mut args: impl Iterator<Item = String>) -> Result<Command, String> {
 
     let task = read_task(&mut flags)?;
     let key_file = match &task {
-        Task::Check { .. } => None,
+        Task::Check { .. } | Task::Exit { .. } => None,
         Task::Buy { .. }
         | Task::Follow { relay: true, .. }
         | Task::Watch { claim: true, .. }
@@ -369,6 +384,7 @@ fn run(options: Options) -> OperatorExitCode {
         Err(code) => return code,
     };
     match options.task {
+        Task::Exit { owner } => run_exit(inbox, socket, owner),
         Task::Check { promises, purses } => run_check(inbox, options.host_socket, promises, purses),
         Task::Follow {
             promises,
@@ -418,6 +434,38 @@ fn open_blobs(options: &Options) -> Result<knomosis_l1::blobs::Blobs, OperatorEx
             .serve(std::net::TcpListener::bind(at).map_err(failed)?);
     }
     Blobs::new(&options.l1_beacons, archive).map_err(|e| refused(&e))
+}
+
+/// Print what a closed chain pays an owner.
+#[cfg(unix)]
+fn run_exit(inbox: knomosis_l1::inbox::Inbox, socket: &Path, owner: Owner) -> OperatorExitCode {
+    use knomosis_l1::exit::Exit;
+
+    let exit = match Exit::new(inbox) {
+        Ok(exit) => exit,
+        Err(e) => return refused(&e),
+    };
+    let payments = match exit.payments(socket, owner) {
+        Ok(payments) => payments,
+        Err(e) => {
+            eprintln!("knomosis-l1: {e}");
+            return OperatorExitCode::OperatorAction;
+        }
+    };
+    if payments.is_empty() {
+        println!("The bridge owes this owner nothing, or has paid it.");
+    } else {
+        let bridge = hex::encode(exit.bridge);
+        println!("Send each of these calls to the bridge, 0x{bridge}, in any order.");
+    }
+    for payment in payments {
+        let call = hex::encode(&payment.call);
+        println!(
+            "\n{}: {} of resource {}\n0x{call}",
+            payment.what, payment.amount, payment.resource
+        );
+    }
+    OperatorExitCode::Success
 }
 
 /// Print what somebody has to look at.
@@ -536,14 +584,14 @@ fn run(_: Options) -> OperatorExitCode {
 
 #[cfg(test)]
 mod tests {
-    use super::{parse, Command, Options, Purse, Task, Terms};
+    use super::{parse, Command, Options, Owner, Purse, Task, Terms};
 
     fn parsed(line: &str) -> Result<Command, String> {
         parse(line.split_whitespace().map(str::to_owned))
     }
 
     /// What all tasks share, and a line for each task.
-    fn lines() -> [String; 5] {
+    fn lines() -> [String; 6] {
         let address = "0x".to_owned() + &"ab".repeat(20);
         let shared =
             format!("--l1-rpc http://a --l1-beacon http://b --inbox {address} --host-socket /s");
@@ -558,13 +606,17 @@ mod tests {
             "{} --check --purse {address}:9",
             shared.replace(" --l1-beacon http://b", "")
         );
-        [shared, follow, watch, buy, check]
+        let exit = format!(
+            "{} --exit room:7",
+            shared.replace(" --l1-beacon http://b", "")
+        );
+        [shared, follow, watch, buy, check, exit]
     }
 
     /// Each task has its own flags, and the address has 20 bytes.
     #[test]
     fn command_lines() {
-        let [_, follow, watch, buy, check] = lines();
+        let [_, follow, watch, buy, check, exit] = lines();
         let following = |relay, local_nodes| Task::Follow {
             promises: "/p".into(),
             relay,
@@ -592,6 +644,8 @@ mod tests {
                 least: 9,
             }],
         };
+        let exiting = |owner| Task::Exit { owner };
+        let to_address = format!("--exit 0x{}", "ab".repeat(20));
         for (line, more, key_file, task) in [
             (&follow, "", None, following(false, false)),
             (
@@ -617,12 +671,19 @@ mod tests {
             (&buy, "", Some("/k"), buying),
             (&check, "", None, checking(None)),
             (&check, "--promises /p", None, checking(Some("/p"))),
+            (&exit, "", None, exiting(Owner::Room(7))),
+            (
+                &exit,
+                &to_address,
+                None,
+                exiting(Owner::Address([0xab; 20])),
+            ),
         ] {
             assert_eq!(
                 parsed(&format!("{line} {more}")).unwrap(),
                 Command::Run(Box::new(Options {
                     l1_rpc: "http://a".to_owned(),
-                    l1_beacons: if [&buy, &check].contains(&line) {
+                    l1_beacons: if [&buy, &check, &exit].contains(&line) {
                         Vec::new()
                     } else {
                         vec!["http://b".to_owned()]
@@ -644,7 +705,7 @@ mod tests {
     /// Flags that do not go together, lack a value or have a bad one.
     #[test]
     fn bad_command_lines() {
-        let [shared, follow, watch, buy, check] = lines();
+        let [shared, follow, watch, buy, check, exit] = lines();
         for bad in [
             "",
             &shared,
@@ -681,6 +742,12 @@ mod tests {
             &format!("{check} --purse 9"),
             &format!("{check} --l1-beacon http://b"),
             &check.replace(" --check", ""),
+            &format!("{exit} --check"),
+            &format!("{exit} --key-file /k"),
+            &format!("{exit} --l1-beacon http://b"),
+            &exit.replace("room:7", "7"),
+            &exit.replace("room:7", "room:"),
+            &exit.replace("room:7", "room:9223372036854775808"),
         ] {
             assert!(parsed(bad).is_err(), "{bad}");
         }
@@ -689,7 +756,7 @@ mod tests {
     /// Blobs come from one server or more, and are kept and served if asked.
     #[test]
     fn where_blobs_come_from() {
-        let [_, _, watch, _, _] = lines();
+        let [_, _, watch, _, _, _] = lines();
         let archive = Some("/b".into());
         for (more, servers, blobs, blobs_listen) in [
             (

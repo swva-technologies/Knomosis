@@ -116,7 +116,7 @@ def cells (record : List L1Deposit) : ExitClaim → List CellTag
   | deposit id => match record[id]? with
     | some d => .bridgeConsumed id :: payeeCells d.recipient
     | none => []
-  | order n r a => .swapRound n :: .swapOrder n r a :: payeeCells a
+  | order n r a => .swapOrder n r a :: .swapRound n :: payeeCells a
 
 /-- A cell's bytes and the proof that the state has them. -/
 abbrev Opening := ByteArray × SmtMultiProof
@@ -187,9 +187,9 @@ theorem payment_congr (book : AddressBook) (record : List L1Deposit) {es es' : E
         h_payTo d.recipient fun t ht => h t (List.mem_cons_of_mem _ ht)]
   | order n r a =>
     have h₁ : es.swaps.round? n = es'.swaps.round? n :=
-      CellDatum.round.inj (h (.swapRound n) List.mem_cons_self)
+      CellDatum.round.inj (h (.swapRound n) (List.mem_cons_of_mem _ List.mem_cons_self))
     have h₂ : es.swaps.order? n r a = es'.swaps.order? n r a :=
-      CellDatum.order.inj (h (.swapOrder n r a) (List.mem_cons_of_mem _ List.mem_cons_self))
+      CellDatum.order.inj (h (.swapOrder n r a) List.mem_cons_self)
     rw [payment, payment, h₁, h₂,
       h_payTo a fun t ht => h t (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ ht))]
 

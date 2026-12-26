@@ -32,7 +32,7 @@ fixed at deployment, and what else may happen is open to everybody.
 
 | You trust | Why, today | Removed by |
 |---|---|---|
-| **The contracts, for good** | With no role left, nobody can pause, repair or rescue a contract: a bug that pays out wrongly cannot be undone. | MV.2 (the refutation path) and MV.3 (the other contracts that hold or release funds) prove them, and no deployment holds real money before that.  A chain that only stops settling gets a fixed rule: after 30 days anyone may close the bridge, and users are paid from the last settled state (BF.8a, BF.8b) |
+| **The contracts, for good** | With no role left, nobody can pause, repair or rescue a contract: a bug that pays out wrongly cannot be undone. | MV.2 (the refutation path) and MV.3 (the other contracts that hold or release funds) prove them, and no deployment holds real money before that.  A chain that only stops settling gets a fixed rule: after 31 days anyone may close the chain, and the bridge pays users from the last settled state (`docs/operations_runbook.md` §5) |
 
 ## Data availability and censorship
 

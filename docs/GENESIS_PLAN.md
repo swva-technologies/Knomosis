@@ -5379,6 +5379,15 @@ A period holds whole swap rounds, so every round in a settled root is over.
 The swap pool's reserve and what the gas pool holds beyond the budgets have no
 owner on L1 and stay locked.
 
+The bridge takes these claims in `exitBalance`, `exitBudget`, `exitOrder` and
+`exitDeposit`, each with the openings of the cells that prove it, and
+`exit_claim.json` holds what it decides and pays to the model on random states
+and claims.  From the closing on it sells no withdrawal, the inbox takes no
+deposit, action or posting, and the claim chain no claim.  An owner needs no key
+and no server for it: `knomosis-l1 --exit` has a node that has followed the
+ledger write the calls (`LegalKernel/Runtime/ExitCalls.lean`), and anybody may
+send them.
+
   * `exit_claim_sound` — what the bridge pays for a claim shown to it is
     what the last settled state owes by it.
   * `exit_claim_complete` — whatever that state owes can be shown, with
@@ -5616,7 +5625,7 @@ workstream.
      queued in `KnomosisInbox` runs whoever sequences, and anyone may
      post and claim.  A chain that has settled nothing for 30 days can be
      closed by anybody, and users are then paid from its last settled
-     state (plan units BF.8a and BF.8b).
+     state (§15D.6).
   8. **Multi-resource bridges.**  The original MVP bridge
       handled a single resource family; the shipped
       `KnomosisBridge` has since grown a constructor-time
@@ -6182,6 +6191,7 @@ one-line summary, and a link to the amending discussion.
 | 1.74     | 2026-12-24 | **Proofs about the deployed bytes** (unit MV.1a of the remediation plan).  `verification/` is a package of its own whose proofs start from the bytes of `KnomosisStepVMRoot`, and CI compares those with what `solidity/` compiles to.  The contracts are built without a metadata hash. |
 | 1.75     | 2026-12-25 | **The step contract is its specification** (units MV.1b to MV.1e of the remediation plan).  `contract_correct` proves, from the deployed bytes of `KnomosisStepVMRoot` and of `KnomosisStepLaws`, which it asks about rooms and swaps, that a call which poses a step returns the root of `verifierPostRootMultiWith` and whether the action applies, or reverts where the call holds no readable bundle that the verifier accepts. |
 | 1.76     | 2026-12-25 | **A segment has four slots** (unit DG.7).  Refuting eight slots of swap orders takes more transaction data than L1 nodes relay; four always fit, at no more than 8.2M gas and 110 KB.  A claim has up to twelve blobs, in two transactions.  The slot price counts 80,000 gas for a posting and 110,000 for a relayed batch, what they take after L1's Glamsterdam fork. |
+| 1.77     | 2026-12-25 | **The bridge pays everybody out of a closed chain** (unit BF.8b).  `KnomosisBridge` pays balances, budgets, swap orders and deposits against the last settled root, each once, and sells no withdrawal any more (§15D.6).  `knomosis-l1 --exit` prints an owner's calls. |
 
 ---
 

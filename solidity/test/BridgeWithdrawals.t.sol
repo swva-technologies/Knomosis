@@ -70,7 +70,11 @@ contract BridgeWithdrawalsTest is BoldTestSupport, SettledWithdrawal {
         else if (which == 4) other.maxFee ^= bound(change, 1, type(uint256).max);
         else other.wdId ^= narrow;
         // forge-lint: disable-end(unsafe-typecast)
-        vm.expectRevert(KnomosisBridge.InvalidProof.selector);
+        vm.expectRevert(
+            other.recipientL1 == address(0)
+                ? KnomosisBridge.InvalidRecipient.selector
+                : KnomosisBridge.InvalidProof.selector
+        );
         bridge.withdrawWithProof(period, other, proof);
     }
 

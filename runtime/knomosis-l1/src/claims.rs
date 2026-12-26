@@ -343,6 +343,11 @@ impl ClaimChain {
         Ok(self.view("closed()", &[])? != [0; 32])
     }
 
+    /// The root after the last settled period, or that of the ledger's start.
+    pub(crate) fn last_root(&self) -> Result<Word, L1Error> {
+        self.view("lastStateRoot()", &[])
+    }
+
     /// The root that settled before a period, which is not period 0.
     pub(crate) fn settled_before(&self, period: u64) -> Result<Word, L1Error> {
         self.view("confirmedStateRoot(uint256)", &[word(period - 1)])

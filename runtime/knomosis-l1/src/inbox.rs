@@ -697,6 +697,19 @@ impl Inbox {
         })
     }
 
+    /// The deposits that L1 has for the turns from `turn` on.
+    pub(crate) fn deposits_from(&self, turn: u64) -> Result<Vec<Entry>, L1Error> {
+        let first = self.start + turn.saturating_sub(HORIZON_TURNS) * TURN_BLOCKS;
+        let blocks = first..=self.start + self.head()?;
+        let mut deposits =
+            self.rpc
+                .logs(&self.address, &[&TOPICS[1..]], blocks, |_, topics, data| {
+                    Entry::decode(topics, data)
+                })?;
+        deposits.retain(|deposit| turn <= deposit.turn);
+        Ok(deposits)
+    }
+
     /// The batches relayed into `turn`, which has opened, each with the block
     /// that it is in.
     ///

@@ -20,4 +20,9 @@ interface IKnomosisClaimChain {
     /// @notice The state root after a settled period.  Once there is one it
     ///         stays, until 128 later periods have settled and this reverts.
     function confirmedStateRoot(uint256 period) external view returns (bytes32);
+
+    /// @notice The state root after the last settled period, or the one the
+    ///         ledger starts from if none has settled.  Once the chain is
+    ///         closed it stays.
+    function lastStateRoot() external view returns (bytes32);
 }

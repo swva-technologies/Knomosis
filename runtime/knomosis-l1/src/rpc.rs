@@ -24,9 +24,9 @@ use serde_json::{json, Value};
 /// its own.
 pub const MAX_RESPONSE_BYTES: u64 = 10 * 1024 * 1024;
 
-/// How many blocks' logs are asked for at once: a day's, so that an answer
-/// stays below that however long ago the first block was.
-const LOG_BLOCKS: usize = 7_200;
+/// How many blocks' logs are asked for at once: a day's, or fewer where an
+/// answer would be longer than that.
+const LOG_BLOCKS: u64 = 7_200;
 
 /// How long a connection, or one read or write on it, may take.
 const TIMEOUT: Duration = Duration::from_secs(10);
@@ -196,15 +196,26 @@ impl Rpc {
             read(log, &topics?, &bytes(&log["data"])?)
         };
         let mut found = Vec::new();
-        for first in blocks.clone().step_by(LOG_BLOCKS) {
-            let last = (first + LOG_BLOCKS as u64 - 1).min(*blocks.end());
+        let (mut first, end) = blocks.into_inner();
+        let mut count = LOG_BLOCKS;
+        while first <= end {
+            let last = (first + count - 1).min(end);
             let filter = json!([{
                 "address": address,
                 "fromBlock": format!("{first:#x}"),
                 "toBlock": format!("{last:#x}"),
                 "topics": topics,
             }]);
-            let logs = self.call("eth_getLogs", &filter)?;
+            let logs = match self.call("eth_getLogs", &filter) {
+                // A long answer is cut off, and some nodes refuse to give one.
+                Err(L1Error::Answer(_) | L1Error::Refused { .. }) if first < last => {
+                    count = (last - first).div_ceil(2);
+                    continue;
+                }
+                logs => logs?,
+            };
+            first = last + 1;
+            count = (2 * count).min(LOG_BLOCKS);
             let logs = logs
                 .as_array()
                 .ok_or(L1Error::Answer("a contract's logs"))?;
@@ -314,12 +325,12 @@ mod tests {
         }
     }
 
-    /// A server that answers `calls` calls with the same bytes, and what it was
+    /// A server that gives one call after another these answers, and what it was
     /// asked.
-    fn server(calls: usize, answer: &'static str) -> (Rpc, JoinHandle<Vec<String>>) {
+    fn server(answers: Vec<&'static str>) -> (Rpc, JoinHandle<Vec<String>>) {
         let server = TcpListener::bind("127.0.0.1:0").unwrap();
         let rpc = Rpc::new(&format!("http://{}", server.local_addr().unwrap())).unwrap();
-        let answered = move || {
+        let answered = move |answer: &str| {
             let (mut client, _) = server.accept().unwrap();
             let mut request = Vec::new();
             let whole = |request: &[u8]| {
@@ -336,13 +347,13 @@ mod tests {
             client.write_all(answer.as_bytes()).unwrap();
             String::from_utf8(request).unwrap()
         };
-        let serving = std::thread::spawn(move || (0..calls).map(|_| answered()).collect());
+        let serving = std::thread::spawn(move || answers.into_iter().map(answered).collect());
         (rpc, serving)
     }
 
     /// Call a server that answers with these bytes.
     fn answered(answer: &'static str) -> Result<serde_json::Value, L1Error> {
-        let (rpc, serving) = server(1, answer);
+        let (rpc, serving) = server(vec![answer]);
         let result = rpc.call("eth_test", &json!([]));
         let request = serving.join().unwrap().remove(0);
         assert!(request.starts_with("POST / HTTP/1.0\r\n"), "{request}");
@@ -378,27 +389,48 @@ mod tests {
         }
     }
 
-    /// A long history is asked for a day at a time, and each block once.
+    /// A long history is asked for a day at a time, or less if the node does not
+    /// give that much, and each block is read once.
     #[test]
     fn logs_of_many_blocks() {
         let log = "HTTP/1.1 200 OK\r\n\r\n{\"result\":[{\"address\":\
                    \"0x0707070707070707070707070707070707070707\",\"topics\":[],\"data\":\"0x05\"}]}";
-        let (rpc, serving) = server(3, log);
+        let cut = &log[..log.len() - 9];
+        let refused = "HTTP/1.1 200 OK\r\n\r\n{\"error\":{\"code\":-32005}}";
         let read = |_: &_, _: &[_], data: &[u8]| data.first().copied();
-        let found = rpc.logs(&[7; 20], &[], 100..=14_500, read).unwrap();
-        assert_eq!(found, [5; 3]);
-        let asked = serving.join().unwrap();
-        for (request, (first, last)) in
-            asked
-                .iter()
-                .zip([(100, 7_299), (7_300, 14_499), (14_500, 14_500)])
-        {
-            let first = format!(r#""fromBlock":"{first:#x}""#);
-            let last = format!(r#""toBlock":"{last:#x}""#);
-            assert!(
-                request.contains(&first) && request.contains(&last),
-                "{request}"
-            );
+        let day = (100, 7_299);
+        for (answers, blocks) in [
+            (vec![log; 3], vec![day, (7_300, 14_499), (14_500, 14_500)]),
+            (
+                vec![cut, refused, log, log, log, log],
+                vec![
+                    day,
+                    (100, 3_699),
+                    (100, 1_899),
+                    (1_900, 5_499),
+                    (5_500, 12_699),
+                    (12_700, 14_500),
+                ],
+            ),
+        ] {
+            let read_once = answers.iter().filter(|answer| **answer == log).count();
+            let (rpc, serving) = server(answers);
+            let found = rpc.logs(&[7; 20], &[], 100..=14_500, read).unwrap();
+            assert_eq!(found, vec![5; read_once]);
+            let asked = serving.join().unwrap();
+            assert_eq!(asked.len(), blocks.len());
+            for (request, (first, last)) in asked.iter().zip(blocks) {
+                let first = format!(r#""fromBlock":"{first:#x}""#);
+                let last = format!(r#""toBlock":"{last:#x}""#);
+                assert!(
+                    request.contains(&first) && request.contains(&last),
+                    "{request}"
+                );
+            }
         }
+        // One block's logs cannot be asked for in parts.
+        let (rpc, _serving) = server(vec![refused]);
+        let one = rpc.logs(&[7; 20], &[], 5..=5, read);
+        assert!(matches!(one, Err(L1Error::Refused { .. })));
     }
 }

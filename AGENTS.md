@@ -412,13 +412,13 @@ The Genesis Plan promises a small set of type-level guarantees
 | WD | Each withdrawal is paid once, to its owner | `FaultProof.PayoutBook.withdrawal_paid_once` | `FaultProof/WithdrawalSale.lean` |
 | WD | A seller gives up no more than it agreed to | `FaultProof.PayoutBook.sale_price_fair` | `FaultProof/WithdrawalSale.lean` |
 | WD | A sale moves nothing of the bridge's | `FaultProof.PayoutBook.sale_leaves_escrow` | `FaultProof/WithdrawalSale.lean` |
+| BF | The exit pays only what the ledger owes | `Runtime.ExitClaim.exit_claim_sound` | `Runtime/Exit.lean` |
+| BF | Everything the ledger owes can be claimed at the exit | `Runtime.ExitClaim.exit_claim_complete` | `Runtime/Exit.lean` |
+| BF | The exit pays each thing once | `Runtime.ExitBook.exit_paid_once` | `Runtime/Exit.lean` |
 | RF | Every settled root is true | `FaultProof.ClaimChain.settled_root_true` | `FaultProof/ClaimChainProofs.lean` |
 | RF | An honest claimant loses nothing | `FaultProof.ClaimChain.honest_bond_safe` | `FaultProof/ClaimChainProofs.lean` |
 | RF | A true claim settles | `FaultProof.ClaimChain.true_claim_settles` | `FaultProof/ClaimChainProofs.lean` |
 | BF | The exit opens only when the chain is stuck | `FaultProof.ClaimChain.exit_only_when_stuck` | `FaultProof/ClaimChainExit.lean` |
-| BF | The exit pays only what the ledger owes | `Runtime.ExitClaim.exit_claim_sound` | `Runtime/Exit.lean` |
-| BF | Everything the ledger owes can be claimed at the exit | `Runtime.ExitClaim.exit_claim_complete` | `Runtime/Exit.lean` |
-| BF | The exit pays each thing once | `Runtime.ExitBook.exit_paid_once` | `Runtime/Exit.lean` |
 | BF | The bridge holds enough for everything the exit pays | `Runtime.exit_covered` | `Runtime/ExitCover.lean` |
 | RF | The ledger's own refuter decides every segment | `FaultProof.ClaimChain.Setting.refuter_decides` | `FaultProof/ClaimChainRefuter.lean` |
 
@@ -473,7 +473,7 @@ every match.  Commit messages are out of scope.
 ## Current development status
 
 The version (`kernelVersion` in `LegalKernel.lean`, mirrored from
-`lakefile.lean`, currently `0.14.62`) is the single build identifier,
+`lakefile.lean`, currently `0.14.63`) is the single build identifier,
 surfaced by `knomosis info`.  Approximate test counts (only monotonic
 growth is expected; nothing pins them):
 

@@ -390,6 +390,11 @@ contract KnomosisClaimChain is IKnomosisClaimChain {
     }
 
     /// @inheritdoc IKnomosisClaimChain
+    function lastStateRoot() external view returns (bytes32) {
+        return L1Root.whole(_rootBefore(marker));
+    }
+
+    /// @inheritdoc IKnomosisClaimChain
     function paused(uint256 turn) external view returns (bool) {
         uint256 opens = ClaimClock.turnOpens(turn);
         if (opens <= ClaimClock.PAUSE_BLOCKS) return false;

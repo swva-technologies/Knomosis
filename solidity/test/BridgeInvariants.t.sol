@@ -44,6 +44,15 @@ contract Ledger is IKnomosisDepositInbox, IKnomosisRefuter {
         return 0;
     }
 
+    // Only the exit asks for these.
+    function accountOf(address) external pure returns (uint64) {
+        return 0;
+    }
+
+    function hasDeposit(uint256, uint256, Deposit calldata) external pure returns (bool) {
+        return false;
+    }
+
     function deposit(address, uint64 resource, uint256 forOwner, uint256 forPool, uint256)
         external
         payable

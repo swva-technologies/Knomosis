@@ -1571,6 +1571,67 @@ status: approved
           LegalKernel.Bridge.totalWithdrawn x1 x4
 ```
 
+## LegalKernel.Runtime.ExitClaim.exit_claim_sound
+status: approved
+```lean
+∀ {x0 : ByteArray → ByteArray},
+  LegalKernel.Bridge.Hash32 x0 →
+    ∀ (x2 : LegalKernel.Bridge.AddressBook) (x3 : List LegalKernel.Runtime.L1Deposit)
+      (x4 : LegalKernel.Authority.ExtendedState) (x5 : LegalKernel.Runtime.ExitClaim)
+      (x6 : List LegalKernel.Runtime.ExitClaim.Opening),
+      LegalKernel.FaultProof.StateCellsWellFormed x4 →
+        LegalKernel.FaultProof.ExtendedState.CanonicalBounds x4 →
+          x3.length ≤ 2 ^ 64 →
+            LegalKernel.Bridge.CollisionFreeOn
+                (LegalKernel.Runtime.ExitClaim.preimages x0 x3 x4 x5 x6)
+                (LegalKernel.FaultProof.cutHash x0) →
+              ∀ (x11 : LegalKernel.Runtime.Payment),
+                LegalKernel.Runtime.ExitClaim.shown x0 x2 x3
+                      (LegalKernel.FaultProof.commitExtendedStateWith x0 x4) x5 x6 =
+                    Option.some x11 →
+                  LegalKernel.Runtime.ExitClaim.payment x2 x3 x4 x5 = Option.some x11
+```
+
+## LegalKernel.Runtime.ExitClaim.exit_claim_complete
+status: approved
+```lean
+∀ {x0 : ByteArray → ByteArray},
+  LegalKernel.Bridge.Hash32 x0 →
+    ∀ (x2 : LegalKernel.Bridge.AddressBook) (x3 : List LegalKernel.Runtime.L1Deposit)
+      (x4 : LegalKernel.Authority.ExtendedState) (x5 : LegalKernel.Runtime.ExitClaim),
+      LegalKernel.FaultProof.StateCellsWellFormed x4 →
+        LegalKernel.FaultProof.ExtendedState.CanonicalBounds x4 →
+          x3.length ≤ 2 ^ 64 →
+            LegalKernel.Bridge.CollisionFreeOn
+                (List.map LegalKernel.FaultProof.cellKeyPreimage
+                  (LegalKernel.Runtime.ExitClaim.keyCells x3 x4 x5))
+                x0 →
+              LegalKernel.Runtime.ExitClaim.shown x0 x2 x3
+                  (LegalKernel.FaultProof.commitExtendedStateWith x0 x4) x5
+                  (LegalKernel.Runtime.ExitClaim.openings x0 x3 x4 x5) =
+                LegalKernel.Runtime.ExitClaim.payment x2 x3 x4 x5
+```
+
+## LegalKernel.Runtime.ExitBook.exit_paid_once
+status: approved
+```lean
+∀ {x0 : ByteArray → ByteArray} (x1 : LegalKernel.Bridge.AddressBook)
+  (x2 : List LegalKernel.Runtime.L1Deposit) (x3 : LegalKernel.Authority.ExtendedState)
+  (x4 : LegalKernel.FaultProof.StateCommit) (x5 : List LegalKernel.Runtime.ExitBook.Call),
+  (∀ (x6 : LegalKernel.Runtime.ExitBook.Call),
+      x6 ∈ x5 → LegalKernel.Runtime.ExitBook.Call.OfLedger x0 x1 x2 x3 x4 x6) →
+    have x7 := LegalKernel.Runtime.ExitBook.run x0 x1 x2 { } x5;
+    (List.map (fun x8 => x8.wd.wdId) x7.withdrawals.paid).Nodup ∧
+      (List.map (fun x8 => x8.fst) x7.paid).Nodup ∧
+        (∀ (x8 : LegalKernel.FaultProof.Payout),
+            x8 ∈ x7.withdrawals.paid →
+              x3.bridge.pending[x8.wd.wdId]? = Option.some x8.wd ∧
+                x8.to = x7.withdrawals.ownerOf x8.wd) ∧
+          ∀ (x8 : LegalKernel.Runtime.ExitClaim × LegalKernel.Runtime.Payment),
+            x8 ∈ x7.paid →
+              LegalKernel.Runtime.ExitClaim.payment x1 x2 x3 x8.fst = Option.some x8.snd
+```
+
 ## LegalKernel.FaultProof.ClaimChain.settled_root_true
 status: approved
 ```lean
@@ -1725,67 +1786,6 @@ status: approved
           (LegalKernel.FaultProof.ClaimChain.run x2 (LegalKernel.FaultProof.ClaimChain.init x4)
                 x5).closed =
             Option.none
-```
-
-## LegalKernel.Runtime.ExitClaim.exit_claim_sound
-status: approved
-```lean
-∀ {x0 : ByteArray → ByteArray},
-  LegalKernel.Bridge.Hash32 x0 →
-    ∀ (x2 : LegalKernel.Bridge.AddressBook) (x3 : List LegalKernel.Runtime.L1Deposit)
-      (x4 : LegalKernel.Authority.ExtendedState) (x5 : LegalKernel.Runtime.ExitClaim)
-      (x6 : List LegalKernel.Runtime.ExitClaim.Opening),
-      LegalKernel.FaultProof.StateCellsWellFormed x4 →
-        LegalKernel.FaultProof.ExtendedState.CanonicalBounds x4 →
-          x3.length ≤ 2 ^ 64 →
-            LegalKernel.Bridge.CollisionFreeOn
-                (LegalKernel.Runtime.ExitClaim.preimages x0 x3 x4 x5 x6)
-                (LegalKernel.FaultProof.cutHash x0) →
-              ∀ (x11 : LegalKernel.Runtime.Payment),
-                LegalKernel.Runtime.ExitClaim.shown x0 x2 x3
-                      (LegalKernel.FaultProof.commitExtendedStateWith x0 x4) x5 x6 =
-                    Option.some x11 →
-                  LegalKernel.Runtime.ExitClaim.payment x2 x3 x4 x5 = Option.some x11
-```
-
-## LegalKernel.Runtime.ExitClaim.exit_claim_complete
-status: approved
-```lean
-∀ {x0 : ByteArray → ByteArray},
-  LegalKernel.Bridge.Hash32 x0 →
-    ∀ (x2 : LegalKernel.Bridge.AddressBook) (x3 : List LegalKernel.Runtime.L1Deposit)
-      (x4 : LegalKernel.Authority.ExtendedState) (x5 : LegalKernel.Runtime.ExitClaim),
-      LegalKernel.FaultProof.StateCellsWellFormed x4 →
-        LegalKernel.FaultProof.ExtendedState.CanonicalBounds x4 →
-          x3.length ≤ 2 ^ 64 →
-            LegalKernel.Bridge.CollisionFreeOn
-                (List.map LegalKernel.FaultProof.cellKeyPreimage
-                  (LegalKernel.Runtime.ExitClaim.keyCells x3 x4 x5))
-                x0 →
-              LegalKernel.Runtime.ExitClaim.shown x0 x2 x3
-                  (LegalKernel.FaultProof.commitExtendedStateWith x0 x4) x5
-                  (LegalKernel.Runtime.ExitClaim.openings x0 x3 x4 x5) =
-                LegalKernel.Runtime.ExitClaim.payment x2 x3 x4 x5
-```
-
-## LegalKernel.Runtime.ExitBook.exit_paid_once
-status: approved
-```lean
-∀ {x0 : ByteArray → ByteArray} (x1 : LegalKernel.Bridge.AddressBook)
-  (x2 : List LegalKernel.Runtime.L1Deposit) (x3 : LegalKernel.Authority.ExtendedState)
-  (x4 : LegalKernel.FaultProof.StateCommit) (x5 : List LegalKernel.Runtime.ExitBook.Call),
-  (∀ (x6 : LegalKernel.Runtime.ExitBook.Call),
-      x6 ∈ x5 → LegalKernel.Runtime.ExitBook.Call.OfLedger x0 x1 x2 x3 x4 x6) →
-    have x7 := LegalKernel.Runtime.ExitBook.run x0 x1 x2 { } x5;
-    (List.map (fun x8 => x8.wd.wdId) x7.withdrawals.paid).Nodup ∧
-      (List.map (fun x8 => x8.fst) x7.paid).Nodup ∧
-        (∀ (x8 : LegalKernel.FaultProof.Payout),
-            x8 ∈ x7.withdrawals.paid →
-              x3.bridge.pending[x8.wd.wdId]? = Option.some x8.wd ∧
-                x8.to = x7.withdrawals.ownerOf x8.wd) ∧
-          ∀ (x8 : LegalKernel.Runtime.ExitClaim × LegalKernel.Runtime.Payment),
-            x8 ∈ x7.paid →
-              LegalKernel.Runtime.ExitClaim.payment x1 x2 x3 x8.fst = Option.some x8.snd
 ```
 
 ## LegalKernel.Runtime.exit_covered

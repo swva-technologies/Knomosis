@@ -38,11 +38,13 @@ use std::path::Path;
 use claims::{key, Story, FINAL, PAID};
 use knomosis_action::key::ActionKey;
 use knomosis_blob::{BlobProver, BLOB_BYTES};
+use knomosis_kernel_process::wire::MadeRequest;
 use knomosis_l1::blobs::Blobs;
 use knomosis_l1::buyer::Buyer;
 use knomosis_l1::claims::{period_closes, STAND_BLOCKS};
-use knomosis_l1::inbox::{call_data, word, PERIOD_TURNS, TURN_BLOCKS};
-use knomosis_l1::terms::{Purse, Terms};
+use knomosis_l1::exit::{Exit, ExitError};
+use knomosis_l1::inbox::{call_data, word, Address, PERIOD_TURNS, TURN_BLOCKS};
+use knomosis_l1::terms::{Owner, Purse, Terms};
 use knomosis_l1::watcher::Watcher;
 use live::{hex, wait_for, L1, POLL};
 use serde_json::{json, Value};
@@ -54,6 +56,17 @@ const LITTLE_GAS: u64 = 800_000;
 /// The period whose claim takes two transactions, the first in which somebody
 /// who entered in the first period has turns.
 const BUSY: u64 = 2;
+
+/// The first person, who has account 4 and deposits.
+const OWNER: Address = [4; 20];
+
+/// Who sells a withdrawal by hand, and who buys it.
+const SELLER: Address = [0x78; 20];
+const HOLDER: Address = [0x79; 20];
+
+/// The blocks after which a period that began before can be closed: 31 days
+/// after its end.
+const MONTH: u64 = 31 * 7200 + PERIOD_TURNS * TURN_BLOCKS * 2;
 
 /// Watch the claims for the host whose files are in `dir`, with a key that has
 /// some ether, and claim too.
@@ -105,6 +118,7 @@ fn only_true_roots_settle() {
         return;
     };
     let (l1, dir) = (&story.l1, story.dir.path());
+    withdraw_more(l1);
     let sequencer = key(0x34);
     l1.enter(sequencer.address(), 0);
 
@@ -134,6 +148,7 @@ fn only_true_roots_settle() {
     until("nobody buys", &|| l1.balance(&recipient) != 0);
     let price = l1.balance(&recipient);
     assert!((amount - 9..=amount - 5).contains(&price), "{price}");
+    buy_by_hand(&story);
     let cheaters = story.cheat(&truth);
     let made = l1.inbox.head().unwrap();
     let others = |of: &str| of.contains("other roots of period 0");
@@ -206,4 +221,84 @@ fn only_true_roots_settle() {
     assert_eq!(l1.balance(&recipient), price);
     until("empty periods do not settle", &|| 5 < marker());
     assert!(bonds.iter().all(|bond| l1.is_locked(*bond)));
+
+    everybody_leaves(l1, dir);
+}
+
+/// Two withdrawals that the buyer does not want, since they give nothing for
+/// being paid at once.  One goes to who makes it, the other to [`SELLER`].
+fn withdraw_more(l1: &L1) {
+    for recipient in [OWNER, SELLER] {
+        let [person, ..] = OWNER;
+        let action = [&[14, 0, 1, person, 2, 0, 1], &recipient[..], &[0]].concat();
+        l1.queue(OWNER, action, PERIOD_TURNS - 1);
+    }
+}
+
+/// [`HOLDER`] buys the second for nothing off, and does not collect it.
+fn buy_by_hand(story: &Story) {
+    let made = MadeRequest { first: 1 }.payload();
+    let made = story.node.process.follow(&made).unwrap().text;
+    let made = MadeRequest::read_answer(&made).unwrap();
+    assert_eq!(made.len(), 2);
+    let l1 = &story.l1;
+    let mut buy = call_data(
+        "buyWithdrawal((uint64,address,uint256,uint256,uint64,uint64),uint256,uint256,bytes32)",
+        &[],
+    );
+    buy.extend_from_slice(&made[1]);
+    let [number, hash] = l1.named();
+    buy.extend([word(0), number, hash].concat());
+    l1.pay(HOLDER, "KnomosisBridge", &buy, 256);
+    assert_eq!(l1.balance(&SELLER), 256);
+}
+
+/// Another deposit is not claimed for a month.  Then anybody closes the chain,
+/// and has its owner paid it and everything they have on the ledger.
+fn everybody_leaves(l1: &L1, dir: &Path) {
+    let anybody = key(0x35).address();
+    let call = |contract: &str, data: &[u8]| l1.send(anybody, contract, data, 0);
+    let exit = Exit::new(l1.inbox.clone()).unwrap();
+    let of = |owner| exit.payments(&dir.join("l1.sock"), Owner::Address(owner));
+    let payments = || of(OWNER);
+
+    l1.deposit(OWNER);
+    let deposited = l1.inbox.head().unwrap();
+    assert!(matches!(payments(), Err(ExitError::Open)));
+    l1.jump_to(dir, deposited + MONTH);
+    // The periods before the deposit's are empty.
+    let is = |view: &str| l1.ask("KnomosisClaimChain", view, &[]) != word(0);
+    let settle = call_data("settleEmpty()", &[]);
+    let batch = |period| l1.ask("KnomosisInbox", "hasBatch(uint256)", &[word(period)]) == word(1);
+    while !batch(l1.inbox.marker().unwrap()) {
+        call("KnomosisClaimChain", &settle);
+    }
+    call("KnomosisClaimChain", &call_data("close()", &[]));
+    assert!(is("closed()"));
+
+    wait_for("the node does not get to the last settled state", || {
+        !matches!(payments(), Err(ExitError::Behind))
+    });
+    let owed = payments().unwrap();
+    let what: Vec<_> = owed.iter().map(|payment| payment.what.as_str()).collect();
+    assert_eq!(what, ["balance", "budget", "deposit", "withdrawal"]);
+    let before = l1.balance(&OWNER);
+    for payment in &owed {
+        call("KnomosisBridge", &payment.call);
+    }
+    let paid: u128 = owed
+        .iter()
+        .map(|payment| payment.amount.parse::<u128>().unwrap())
+        .sum();
+    assert_eq!(l1.balance(&OWNER), before + paid);
+    assert_eq!(payments().unwrap(), []);
+
+    // Who bought a withdrawal is owed it, and who sold it is not.
+    assert_eq!(of(SELLER).unwrap(), []);
+    let bought = of(HOLDER).unwrap();
+    assert_eq!(bought.len(), 1);
+    let before = l1.balance(&HOLDER);
+    call("KnomosisBridge", &bought[0].call);
+    assert_eq!(l1.balance(&HOLDER), before + 256);
+    assert_eq!(of(HOLDER).unwrap(), []);
 }

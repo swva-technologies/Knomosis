@@ -135,20 +135,20 @@ impl L1 {
     pub(crate) fn claim(&self, key: &ActionKey, bond: u64, start: Word, elements: &[Word]) {
         let mut blob = elements.concat();
         blob.resize(BLOB_BYTES, 0);
-        let block = self.newest();
-        let named = [
-            word(quantity(&block["number"])),
-            hex::decode(&block["hash"].as_str().unwrap()[2..])
-                .unwrap()
-                .try_into()
-                .unwrap(),
-        ];
+        let named = self.named();
         let data = call_data(
             "claim(uint256,uint256,bytes32,uint256,bytes32,bool)",
             &[word(bond), word(0), start, named[0], named[1], word(1)],
         );
         self.send_blobs(key, CHAIN, data, &[BlobProver::new(&blob).unwrap()]);
         wait_for("the claim is not made", || self.claimed(bond).is_some());
+    }
+
+    /// The number and the hash of the newest block.
+    pub(crate) fn named(&self) -> [Word; 2] {
+        let block = self.newest();
+        let hash = hex::decode(&block["hash"].as_str().unwrap()[2..]).unwrap();
+        [word(quantity(&block["number"])), hash.try_into().unwrap()]
     }
 
     /// The newest block.

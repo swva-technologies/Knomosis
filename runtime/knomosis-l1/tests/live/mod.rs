@@ -59,11 +59,11 @@ fn tell(node: &Rpc, method: &'static str, params: &Value) {
 }
 
 /// Call a contract with ether, as `from`, which the node lets anybody be.
-fn send(node: &Rpc, from: Address, to: &Value, data: &[u8], ether: u128) {
+fn send(node: &Rpc, from: Address, to: &Value, data: &[u8], wei: u128) {
     let who = hex(&from);
     let balance = format!("{:#x}", 100 * ETHER);
     let call = json!({
-        "from": who, "to": to, "data": hex(data), "value": format!("{:#x}", ether * ETHER),
+        "from": who, "to": to, "data": hex(data), "value": format!("{wei:#x}"),
         // The node's own guess is for the block before, and the first entry of
         // a turn needs more.
         "gas": "0xf00000",
@@ -184,7 +184,12 @@ impl L1 {
 
     /// Call a contract with ether, as `from`.
     pub(crate) fn send(&self, from: Address, to: &str, data: &[u8], ether: u128) {
-        send(&self.node, from, self.contract(to), data, ether);
+        self.pay(from, to, data, ether * ETHER);
+    }
+
+    /// The same, for an amount in wei.
+    pub(crate) fn pay(&self, from: Address, to: &str, data: &[u8], wei: u128) {
+        send(&self.node, from, self.contract(to), data, wei);
     }
 
     /// What an operator of the host whose files are in `dir` has to look at.

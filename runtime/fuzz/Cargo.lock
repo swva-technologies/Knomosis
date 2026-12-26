@@ -479,7 +479,7 @@ dependencies = [
 
 [[package]]
 name = "knomosis-action"
-version = "0.14.62"
+version = "0.14.63"
 dependencies = [
  "k256",
  "knomosis-amount",
@@ -489,7 +489,7 @@ dependencies = [
 
 [[package]]
 name = "knomosis-amount"
-version = "0.14.62"
+version = "0.14.63"
 dependencies = [
  "crypto-bigint",
  "serde",
@@ -498,7 +498,7 @@ dependencies = [
 
 [[package]]
 name = "knomosis-blob"
-version = "0.14.62"
+version = "0.14.63"
 dependencies = [
  "blst",
  "c-kzg",
@@ -509,7 +509,7 @@ dependencies = [
 
 [[package]]
 name = "knomosis-cli-common"
-version = "0.14.62"
+version = "0.14.63"
 dependencies = [
  "thiserror",
  "tracing",
@@ -518,7 +518,7 @@ dependencies = [
 
 [[package]]
 name = "knomosis-event-stream"
-version = "0.14.62"
+version = "0.14.63"
 dependencies = [
  "thiserror",
 ]
@@ -537,7 +537,7 @@ dependencies = [
 
 [[package]]
 name = "knomosis-gateway"
-version = "0.14.62"
+version = "0.14.63"
 dependencies = [
  "aws-lc-rs",
  "knomosis-amount",
@@ -559,7 +559,7 @@ dependencies = [
 
 [[package]]
 name = "knomosis-host"
-version = "0.14.62"
+version = "0.14.63"
 dependencies = [
  "hex",
  "knomosis-amount",
@@ -575,7 +575,7 @@ dependencies = [
 
 [[package]]
 name = "knomosis-indexer"
-version = "0.14.62"
+version = "0.14.63"
 dependencies = [
  "k256",
  "knomosis-amount",
@@ -590,7 +590,7 @@ dependencies = [
 
 [[package]]
 name = "knomosis-kernel-process"
-version = "0.14.62"
+version = "0.14.63"
 dependencies = [
  "hex",
  "thiserror",
@@ -599,10 +599,11 @@ dependencies = [
 
 [[package]]
 name = "knomosis-l1"
-version = "0.14.62"
+version = "0.14.63"
 dependencies = [
  "hex",
  "knomosis-action",
+ "knomosis-amount",
  "knomosis-blob",
  "knomosis-cli-common",
  "knomosis-kernel-process",
@@ -614,7 +615,7 @@ dependencies = [
 
 [[package]]
 name = "knomosis-storage"
-version = "0.14.62"
+version = "0.14.63"
 dependencies = [
  "knomosis-amount",
  "rusqlite",
